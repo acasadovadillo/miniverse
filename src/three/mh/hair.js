@@ -157,24 +157,31 @@ export const hairTextureReady = () => !strandTex || !!strandTex.userData.ready;
 // One material per pass and kind (hair, beard): the colour, roots, ends, grey and highlights from uniforms; the light as
 // hair takes it, wrapped round and with two highlights along the strands (Kajiya and Kay: a white one, and a second of the
 // hair's colour a little lower)
-function hairMaterial(soft) {
+// (beard: its cards denser, BEARD_SOLID times their strands' alpha: a beard is a mass, and with the gaps of a head's locks
+// its strands, cut one by one, read as dots)
+const BEARD_SOLID = 1.8, BEARD_BIAS = '1.0';   // (and its texture read that many mip levels blurrier)
+// (and most of it blended, the soft pass, not cut: only what is surer than BEARD_CUT is cut out; the cards are drawn inner
+// first, so the blend needs no sorting)
+const BEARD_CUT = 0.75;
+function hairMaterial(soft, beard = false) {
   const U = {
+    solidK: { value: beard ? BEARD_SOLID : 1 },
     hairC: { value: new THREE.Color('#4a2c1c') }, greyC: { value: new THREE.Color('#d6d2ca') }, hlC: { value: new THREE.Color('#e8c878') },
     greyK: { value: 0 }, hlK: { value: 0 }, rootK: { value: 0.62 }, specK: { value: 1 },
   };
   const m = new THREE.MeshStandardMaterial({ map: strands(), side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
   if (soft) Object.assign(m, { transparent: true, depthWrite: false });
-  else m.alphaTest = 0.45;
+  else m.alphaTest = beard ? BEARD_CUT : 0.45;
   m.userData.env = 0.05;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hdir; attribute vec4 hk; varying vec3 vHDir; varying vec4 vHk;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHk = hk; vHDir = normalize((modelViewMatrix * vec4(hdir, 0.0)).xyz);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 hairC, greyC, hlC; uniform float greyK, hlK, rootK, specK; varying vec3 vHDir; varying vec4 vHk;
+uniform vec3 hairC, greyC, hlC; uniform float greyK, hlK, rootK, specK, solidK; varying vec3 vHDir; varying vec4 vHk;
 float hairSpec = 1.0, hairShift = 0.0, hairRound = 0.0;`)
       .replace('#include <map_fragment>', `
-vec4 s4 = texture2D(map, vMapUv);
+vec4 s4 = texture2D(map, vMapUv${beard ? ', ' + BEARD_BIAS : ''});   // (a beard's, a little blurred: its strands, thinner than a pixel, merge into locks)
 float along = vHk.x, crand = vHk.y, ao = vHk.z, occ = vHk.w;
 float colN = floor(vMapUv.x * 8.0), ul = fract(vMapUv.x * 8.0);
 float sid = floor(ul * 44.0) + floor(crand * 61.0) * 45.0 + colN * 7.0;
@@ -189,7 +196,7 @@ vec2 tdx = dFdx(vMapUv * vec2(1024.0, 512.0)), tdy = dFdy(vMapUv * vec2(1024.0, 
 a *= 1.0 + 0.24 * max(0.0, 0.5 * log2(max(dot(tdx, tdx), dot(tdy, tdy))));
 // (the inner layers (their cards a little shaded, ao under 0.95) are nearly solid: under the locks on top they are the
 // hair's mass, so no gap between the outer cards shows the scalp, the neck or the sky)
-a = min(1.0, a * (1.0 + 1.3 * smoothstep(0.95, 0.88, ao)));
+a = min(1.0, a * solidK * (1.0 + 1.3 * smoothstep(0.95, 0.88, ao)));
 // (between the strands not grey but a deeper shade of the same colour: light hair goes golden or rose in its shadows, so
 // blond and pink read as a mass of hair, not as pale stripes on dark ones)
 float hLum = dot(hairC, vec3(0.2126, 0.7152, 0.0722));
@@ -211,7 +218,7 @@ diffuseColor.a *= a;
 // (the highlight: each strand's a little higher or lower, only on the strands, less in the shade; curls in small points)
 hairShift = (h1 - 0.5) * 0.08 + (crand - 0.5) * 0.14;   // (mostly per lock: the band of light runs across the hair, broken lock by lock)
 hairSpec = (colN == 4.0 ? 0.35 : 1.0) * (0.55 + 0.45 * s4.r) * shade;
-${soft ? 'if (diffuseColor.a > 0.46 || diffuseColor.a < 0.03) discard;' : ''}`)
+${soft ? `if (diffuseColor.a > ${beard ? BEARD_CUT + 0.01 : 0.46} || diffuseColor.a < 0.03) discard;` : ''}`)
       // (cut out at a fixed threshold; what it leaves, the soft pass blends. A threshold changing from pixel to pixel (a
       // dither) was tried in the polish: it left grain at 1x, with no frames to average it over)
       .replace('#include <alphatest_fragment>', soft ? '' : 'if (diffuseColor.a < 0.45) discard;')
@@ -235,7 +242,7 @@ vec3 nonPerturbedNormal = normal;`)
     // (the cut pass is opaque where it draws: a see-through canvas (the creator's) would show its partial alpha as white)
     if (!soft) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.0;');
   };
-  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c');
+  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c') + (beard ? 'b' : '');
   m.userData.U = U;
   return m;
 }
@@ -293,8 +300,8 @@ export function hairMeshes(f, ground, mat) {
     g.morphAttributes.position = f.morphs.map(d => { const a = new Float32Array(n * 6); for (let i = 0; i < a.length; i++) a[i] = d[i] * M; return new THREE.BufferAttribute(a, 3); });
     g.morphTargetsRelative = true;
   }
-  const cut = new THREE.Mesh(g, mat(`${f.kind}:cut`, () => hairMaterial(false)));
-  const soft = new THREE.Mesh(g, mat(`${f.kind}:soft`, () => hairMaterial(true)));
+  const bd = f.kind === 'ownbeard', cut = new THREE.Mesh(g, mat(`${f.kind}:cut`, () => hairMaterial(false, bd)));
+  const soft = new THREE.Mesh(g, mat(`${f.kind}:soft`, () => hairMaterial(true, bd)));
   cut.name = `${f.kind}:${f.name}`; soft.name = `${f.kind}soft:${f.name}`;
   soft.renderOrder = 3; soft.castShadow = false;
   return [cut, soft];
