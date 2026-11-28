@@ -46,6 +46,7 @@ const softPass = n => /soft:/.test(n);
 const CURLY = new Set(['rizado', 'afro']);   // (hair.js styles drawn as one mass at the middle level)
 export const LEVEL_M = [8, 30];    // m: near under the first, middle under the second
 export const NEAR_MAX = 6;         // people drawn whole at once
+const NECK_X = 0.075;              // m either side of the neck's bone (in the spine: the throat is 10-15 cm in front of it): the neck's skin, not the shoulders' (lowGeometry)
 const KEEP_FREE = 16;              // shapes nobody wears kept for a while (a neighbour going into a house and out; the
                                    // village's, made beforehand: prebuildMh)
 
@@ -388,7 +389,7 @@ class MhShape {
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
     const tone = t0n.clone().multiply(LOW_TONE).multiplyScalar(1 - 0.42 * Math.min(1, lum));   // (the lighter, the more)
-    const out = new Float32Array(nv * 4), push = new Float32Array(nv), neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y);
+    const out = new Float32Array(nv * 4), push = new Float32Array(nv), neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
     const eyeC = IRIS.clone().lerp(tone, 0.3);
@@ -408,9 +409,12 @@ class MhShape {
         // dark mask; only a headscarf goes over the neck)
         if ((arm && layers[L].apron) || y < layers[L].minY - 0.01 || (layers[L].upper && (y < this.J.body.y - 0.02 || isLeg(i)) && !arm) || (layers[L].scarf && front(x, y, z)) || (!layers[L].scarf && y > neckTop) || (layers[L].apron && nn[i * 3 + 2] < 0.35)) continue;   // (the apron: only what faces forward, never the thighs' sides)
         const q = layers[L].near(x, y, z, layers[L].apron ? 0.04 : arm ? 0.12 : b && shown[b.d] ? 0.06 : 0.08);   // (wide sleeves stand well off the arm)
-        if (q && along(q) > -0.025) { g = q; gl = layers[L]; }
+        // (and on the neck only what the garment covers, over it and up to it: the 6-8 cm round a collar took the skin of the
+        // neck, and the low head's wide triangles spread its colour up over the jaw)
+        if (q && along(q) > -0.025 && !(y > neckLow && Math.abs(x - this.J.neck.x) < NECK_X && z > this.J.neck.z - 0.1 && z < this.J.neck.z + 0.17 && (q.y < y - 0.015 || along(q) < 0.006))) { g = q; gl = layers[L]; }
       }   // (the low body may stand a little out of a garment)
-      let h = f || front(x, y, z) ? null : hair.near(x, y, z, 0.05);
+      // (curls are drawn as their own mass: what they paint stops at the neck, or patches of their colour lay on the shoulders)
+      let h = f || front(x, y, z) || (this.curly && y < neckTop) ? null : hair.near(x, y, z, 0.05);
       if (g && h && along(h) > along(g) + 0.004) g = null;   // (long hair over the clothes: the hair)
       const bd = f || g ? null : beard.near(x, y, z, 0.015);
       const sk = !g && y < hipY && !arm ? skirt.get(Math.floor(y / SK)) : null;
@@ -475,7 +479,7 @@ class MhShape {
       for (let v = 0; v < robe.n; v++) {
         const r = at + v, x = robe.pos[v * 3], y = robe.pos[v * 3 + 1], z = robe.pos[v * 3 + 2], nz = robe.nor[v * 3 + 2];
         // (the hull a little lighter than the painted hair: the near one's shine lifts a dark hair's mass)
-        let c = robe === hull ? (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v]).addScalar(0.03) : null, tr = 0;
+        let c = robe === hull ? (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v]).addScalar(0.03 + 0.12 * hull.lift[v]) : null, tr = 0;
         for (const reach of [0.1, 0.3]) for (let L = layers.length - 1; L >= 0 && !c; L--) {
           const Ly = layers[L];
           if (robe === panel ? !Ly.apron : Ly.upper || Ly.scarf || (Ly.apron && (nz < 0.35 || reach > 0.1))) continue;
@@ -593,7 +597,7 @@ class MhShape {
       }
     }
     // (a cell with a few strays is not hair; a hole between two of hair, closed; then a little smoothed)
-    const has = Uint8Array.from(cnt, (k, o) => (k >= (o < NC ? 1 : 12) ? 1 : 0));   // (the crown's ring: any hair there)
+    const has = Uint8Array.from(cnt, (k, o) => (k >= (o < NC ? 1 : Math.max(2, Math.round(12 * HULL_CELLS))) ? 1 : 0));   // (the crown's ring: any hair there)
     // (out to most of the hair, not its farthest stray curl: between its mean and its farthest)
     for (let o = 0; o < NC * NR; o++) if (cnt[o]) rad[o] = sum[o] / cnt[o] + 0.6 * (rad[o] - sum[o] / cnt[o]);
     for (let r = 0; r < NR; r++) for (let j = 0; j < NC; j++) {
@@ -618,7 +622,7 @@ class MhShape {
       if (has[o] && cnt[o] && [r * NC + (j + NC - 1) % NC, r * NC + (j + 1) % NC, r < NR - 1 ? o + NC : -1].some(q => q >= 0 && !has[q])) { sm[o] = Math.min(sm[o], sum[o] / cnt[o]); edge[o] = 1; }
     }
     // (the vertices: the rows, and the crown's point over them, as far out as the top row on average)
-    const n = NC * NR + 1, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), shade = new Float32Array(n);
+    const n = NC * NR + 1, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), shade = new Float32Array(n), lift = new Float32Array(n);
     let top = 0, tn = 0;
     for (let r = 0; r < NR; r++) for (let j = 0; j < NC; j++) {
       const o = r * NC + j, phi = HULL_TOP - r * (HULL_TOP - HULL_LOW) / (NR - 1), th = (j / NC - 0.5) * TAU;
@@ -626,9 +630,12 @@ class MhShape {
       // (towards where its hair is: a cell's hair may be only in its upper part, by the ear)
       const l = Math.hypot(dir[o * 3], dir[o * 3 + 1], dir[o * 3 + 2]);
       if (l > 0) { dx = 0.3 * dx + 0.7 * dir[o * 3] / l; dy = 0.3 * dy + 0.7 * dir[o * 3 + 1] / l; dz = 0.3 * dz + 0.7 * dir[o * 3 + 2] / l; const k = 1 / Math.hypot(dx, dy, dz); dx *= k; dy *= k; dz *= k; }
-      pos.set([c.x + dx * sm[o], c.y + dy * sm[o], c.z + dz * sm[o]], o * 3); nor.set([dx, dy, dz], o * 3);
-      // (darker underneath, where the light does not reach, and in clumps)
-      shade[o] = (1 - 0.3 * Math.max(0, -dy)) * (0.86 + 0.28 * noise3(dx * 3 + 7, dy * 3, dz * 3)) * (edge[o] ? 0.8 : 1);
+      // (in lumps, the curls: out and in by up to CURL, not at the hairline, which meets the head)
+      const curl = edge[o] ? 0 : noise3(dx * CURL_F + 3, dy * CURL_F, dz * CURL_F - 5) - 0.5, R = sm[o] + 2 * CURL * curl;
+      pos.set([c.x + dx * R, c.y + dy * R, c.z + dz * R], o * 3); nor.set([dx, dy, dz], o * 3);
+      // (darker underneath, where the light does not reach, in clumps, and between the curls)
+      lift[o] = Math.max(0, curl) * Math.max(0.3, dy + 0.6);   // (and the light on their tops: dark hair shows its curls by it)
+      shade[o] = (1 - 0.3 * Math.max(0, -dy)) * (0.86 + 0.28 * noise3(dx * 3 + 7, dy * 3, dz * 3)) * (0.78 + 0.44 * (curl + 0.5)) * (edge[o] ? 0.8 : 1);
       if (r === 0 && has[o]) { top += sm[o]; tn++; }
     }
     const P = NC * NR;
@@ -642,7 +649,7 @@ class MhShape {
       if (has[b] && has[e] && has[d]) tris.push(b, d, e);
     }
     if (!tris.length) return null;
-    return { n, pos, nor, si, sw, tris, shade };
+    return { n, pos, nor, si, sw, tris, shade, lift };
   }
   // The holes' edges (edges of one triangle only, over the shared vertices) within 3.5 cm of an eye: a triangle from each
   // to a new point at the eye's front (its render vertex: any of that shared vertex's; new points as -1, -2…)
@@ -796,7 +803,9 @@ const LOW_TONE = new THREE.Color(1, 0.93, 0.88);
 // (the garments that hang free below the hips: the robe; how many vertices round it)
 const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
 // (curly hair's hull: directions round, rows from HULL_TOP down to HULL_LOW, radians of elevation)
-const HULL_COLS = 18, HULL_ROWS = 9, HULL_TOP = 1.4, HULL_LOW = -1.2;
+const HULL_COLS = 30, HULL_ROWS = 14, HULL_TOP = 1.4, HULL_LOW = -1.2;
+const HULL_CELLS = 18 * 9 / (HULL_COLS * HULL_ROWS);   // (how much a cell holds against the first hull's, 18 x 9: its threshold)
+const CURL = 0.014, CURL_F = 11;   // m in and out, and how many to the head's round: the curls' lumps
 // A garment's colour at a point of a worn piece (tear 1) or a torn one (2): from afar its holes are a few darker patches,
 // the skin showing in the worst of them; a worn one, faded patches. By a noise in space (about 10 cm patches)
 function worn(c, tear, x, y, z, skin) {

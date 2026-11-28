@@ -45,8 +45,8 @@ export function weightsFor(D, mh, sex) {
   }
   for (const [age, wa] of kid ? [] : ages) {
     if (wa <= 0) continue;
-    for (const [mus, wm] of lv(m.muscle)) for (const [wt, ww] of lv(m.weight)) {
-      const w = wa * wm * ww;
+    for (const [mus, wt, wc] of corners(m.muscle, m.weight)) {
+      const w = wa * wc;
       if (Math.abs(w) > 1e-4) out.push([`universal-${S}-${age}-${mus}muscle-${wt}weight`, w]);
       // (a woman's chest: MakeHuman's cup, min or max, at this same corner)
       const c = clamp(num(m.chest) / 100, -1, 1);
@@ -64,6 +64,16 @@ export function weightsFor(D, mh, sex) {
     else if (v < 0 && s.neg) out.push([s.neg, -v]);
   }
   return out;
+}
+
+// The muscle x weight corners and their weights: as MakeHuman blends them (bilinear), but with what the two do together held
+// to CROSS (muscle and weight both past MakeHuman's own range, RANGE, multiplied: up to 4 times the corner of a strong heavy
+// body, whose shoulders rose over its ears). Each alone goes as far as before
+const CROSS = 1.5;
+function corners(muscle, weight) {
+  const xm = clamp(num(muscle) / 100, -1, 1) * RANGE, xw = clamp(num(weight) / 100, -1, 1) * RANGE, am = Math.abs(xm), aw = Math.abs(xw);
+  const M = xm > 0 ? 'max' : 'min', W = xw > 0 ? 'max' : 'min', c = Math.min(am * aw, CROSS);
+  return [['average', 'average', 1 - am - aw + c], [M, 'average', am - c], ['average', W, aw - c], [M, W, c]].filter(k => Math.abs(k[2]) > 1e-6);
 }
 
 // The blended base (decimetres): every kept vertex, helpers and joint cubes too
