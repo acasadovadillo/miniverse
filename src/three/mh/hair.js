@@ -9,7 +9,7 @@
 // wrote them (inner layers first): no sorting, so nothing flickers.
 import * as THREE from 'three';
 import { mhUrl } from './data.js';
-import { yearsOf } from './shape.js';
+import { yearsOf, joint } from './shape.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
 
@@ -85,7 +85,33 @@ export const HIGHLIGHT_COLOURS = ['#e8c878', '#f0e0b0', '#c87a3a', '#a8442a', '#
 
 // ---- Fitting: the points on the blended body (decimetres), then the cards' two edges ----
 // (k mixes the cut style into the grown one)
-function fitPoints(D, s, v, k) {
+// (what hangs far off the skin, a ponytail, a braid, a bun, goes with the head as one piece, as a hat: bound
+// to the skin, each point to its own triangle, a turn of that triangle moved it centimetres and neighbours bound to two
+// triangles split apart, the tail zigzagging into X's. From RIGID[0] decimetres off the skin to RIGID[1], from one to the other)
+const RIGID = [0.35, 0.9];
+// (only the tied styles' tails and buns: loose hair lies on the shoulders and the back, and must follow them)
+const TIED = new Set(['coleta', 'coletas', 'trenza', 'mono']);
+function fitPoints(D, s, v, k, rigid = false) {
+  const fp = fitOn(D, s, v, k);
+  if (!rigid || v === D.pos) return fp;
+  const base = fitOn(D, s, D.pos, k), H = headFrame(D, v), H0 = headFrame(D, D.pos), sc = H.size / H0.size, n = s.n;
+  for (let i = 0; i < n; i++) {
+    const o = i * 3, ox = s.off0[o] + (s.off1[o] - s.off0[o]) * k, oy = s.off0[o + 1] + (s.off1[o + 1] - s.off0[o + 1]) * k, oz = s.off0[o + 2] + (s.off1[o + 2] - s.off0[o + 2]) * k;
+    const f = Math.hypot(ox, oy, oz), r = f <= RIGID[0] ? 0 : f >= RIGID[1] ? 1 : ((f - RIGID[0]) / (RIGID[1] - RIGID[0])) ** 2 * (3 - 2 * (f - RIGID[0]) / (RIGID[1] - RIGID[0]));
+    if (!r) continue;
+    for (let c = 0; c < 3; c++) {
+      const rigid = H.at[c] + (base.P[o + c] - H0.at[c]) * sc;
+      fp.P[o + c] += (rigid - fp.P[o + c]) * r; fp.T[o + c] += (base.T[o + c] - fp.T[o + c]) * r; fp.N[o + c] += (base.N[o + c] - fp.N[o + c]) * r;
+    }
+  }
+  return fp;
+}
+// The head's place and size: its joint, and the eyes' distance
+function headFrame(D, v) {
+  const at = joint(D, v, 'joint-head'), l = joint(D, v, 'joint-l-eye'), r = joint(D, v, 'joint-r-eye');
+  return { at, size: Math.hypot(l[0] - r[0], l[1] - r[1], l[2] - r[2]) || 1 };
+}
+function fitOn(D, s, v, k) {
   const n = s.n, P = new Float32Array(n * 3), T = new Float32Array(n * 3), N = new Float32Array(n * 3), O = new Float32Array(n), idx = D.body.idx, rm = D.body.rmap;
   for (let i = 0; i < n; i++) {
     const t = s.tri[i] * 3, a = rm[idx[t]] * 3, b = rm[idx[t + 1]] * 3, c = rm[idx[t + 2]] * 3;
@@ -258,9 +284,9 @@ export function hairFits(D, v, look) {
   const add = (kind, name, k) => {
     const s = style(H, name);
     if (!s) return;
-    const wk = kind === 'ownbeard' ? 0.7 + 0.3 * k : 1, fit = w => cardVerts(s, fitPoints(D, s, w, k), wk);
+    const wk = kind === 'ownbeard' ? 0.7 + 0.3 * k : 1, rigid = TIED.has(name), fit = w => cardVerts(s, fitPoints(D, s, w, k, rigid), wk);
     const f = { kind, name, s, k, v: fit(v), refit: fit, fp: null, female: look.sex !== 'chico' };
-    f.fp = fitPoints(D, s, v, k);
+    f.fp = fitPoints(D, s, v, k, rigid);
     out.push(f);
   };
   if (hs && !(SHELLS && SHELL_HAIR[hs]?.only)) add('ownhair', hs, Math.max(0, Math.min(3, look.hairGrow | 0)) / 3);   // (the afro: shells alone)
@@ -354,11 +380,15 @@ export const stubbleOf = look => beardOf(look).stubble;
 // (ingame.js) leaves them out as it leaves the cards' soft pass. ?capas=0: off, the cards of before.
 export const SHELLS = (() => { try { return new URLSearchParams(location.search).get('capas') !== '0'; } catch { return true; } })();
 // Per hairstyle: layers, length (metres, cut and grown), how many hairs, how thick, which way they lean
+const BASE_FUR = { n: 5, L: [0.004, 0.007], den: 1, r: 0.4, lean: 1.3, base: true };
 const SHELL_HAIR = {
   rapado: { n: 6, L: [0.003, 0.012], den: 0.95, r: 0.38, lean: 0.4, only: true, far: 0.4, fine: 1.7 }, calvo: { n: 5, L: [0.005, 0.011], den: 0.85, r: 0.36, lean: 0.8 },
   corto: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.9 }, tupe: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.9 },
   pinchos: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.7 }, afro: { n: 8, L: [0.042, 0.052], den: 1, r: 0.55, lean: 0.05, only: true, puff: 1 },
   rizado: { n: 6, L: [0.012, 0.016], den: 1, r: 0.48, lean: 0.3 },
+  // (and under the cards of the long and the tied styles, a short combed base over the scalp: between their cards the scalp
+  // showed, and the cards over a pulled-back head read as tiles)
+  ...Object.fromEntries(['coleta', 'coletas', 'mono', 'monos', 'trenza', 'trenzas', 'coletaAlta', 'largo', 'melena', 'ondas', 'tazon', 'rastas'].map(k => [k, BASE_FUR])),
 };
 const SHELL_BEARD = { n: 6, den: 1, r: 0.42, lean: 1.1 };
 function furMaterial() {

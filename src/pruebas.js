@@ -2760,7 +2760,7 @@ async function soloTests(game) {
     check(D.hair && D.hair.head.ntri === D.body.idx.length / 3, `the hair pack, bound to this body: ${D.hair?.head.ntri}`);
     const styles = D.hair.head.styles;
     for (const [name] of LOOK_OPTIONS.hairStyle) { const st = H.HAIR_STYLE[name]; check(st && styles[st]?.kind === 'hair', `${name}: ${st}`); }
-    for (const [name, info] of Object.entries(styles)) check(info.tris >= (info.kind === 'hair' ? 1500 : 300) && info.tris <= 5000, `${name}: ${info.tris} triangles`);
+    for (const [name, info] of Object.entries(styles)) check(info.tris >= (info.kind === 'hair' ? 1500 : 300) && info.tris <= 9000, `${name}: ${info.tris} triangles`);   // (9000: the tied styles' narrower scalp cards and their tails, 2026-11-28)
     check(['bigote', 'perilla', 'candado', 'completa', 'larga'].every(b => styles['beard_' + b]), 'the five beards');
     const look = { ...LOOK, sex: 'chico', hairStyle: 'largo', beard: 'completa' }, box = o => new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
     ensureMh(look);

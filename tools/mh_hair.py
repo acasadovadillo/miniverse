@@ -370,8 +370,19 @@ def transport(pts):
 
 
 def tail_axis(ctx, start, d0, L, radius, grav_from=0.05):
-    """The axis of a ponytail or a braid: from the tie, hanging, kept a radius out of the neck and the back."""
-    return ctx.walk(start, d0.normalized(), lambda x, t: d0, L, lambda t: radius(t), lambda t: sm(grav_from, grav_from + 0.25, t), hug=0.0)
+    """The axis of a ponytail or a braid: from the tie, hanging, kept a radius out of the neck and the back; then smoothed:
+    pushed out of the back step by step it zigzagged, and the cards round it crossed into X's."""
+    pts = ctx.walk(start, d0.normalized(), lambda x, t: d0, L, lambda t: radius(t), lambda t: sm(grav_from, grav_from + 0.25, t), hug=0.0)
+    return smooth_line(pts, 6)
+
+
+def smooth_line(pts, iters):
+    """A polyline's inner points averaged with their neighbours (the first one, at the tie, stays; the last follows)."""
+    p = [q.copy() for q in pts]
+    for _ in range(iters):
+        q = [p[0]] + [(p[i - 1] + p[i] * 2 + p[i + 1]) / 4 for i in range(1, len(p) - 1)] + ([(p[-2] + p[-1]) / 2] if len(p) > 1 else [])
+        p = q
+    return p
 
 
 def tail_cards(ctx, axis0, axis1, radius, n_around, col, width_k, seed, ao=(0.55, 1.0), twist=0.6, nseg=None):
@@ -779,15 +790,18 @@ class Styles:
         def length(r, g):
             return (nearest_tie(r) - r).length * 1.8
 
-        layers = [(90, 0.1, 0.32, 0.012, 'dense', 0.9), (100, 0.09, 0.2, 0.032, 'clump', 0.96), (90, 0.08, 0.14, 0.05, 'clump', 1.0)]
+        # (narrower and more: the cards of before, 2-3 cm wide, read as tiles on a pulled-back head; under them, hair.js lays a
+        # short combed fur, so no scalp shows between)
+        layers = [(160, 0.07, 0.16, 0.012, 'dense', 0.9), (180, 0.06, 0.11, 0.03, 'clump', 0.96), (150, 0.055, 0.08, 0.045, 'clump', 1.0)]
         cards = fuzz_layer(ctx, seed + 7, 160) + scalp_layers(ctx, flow, length, lambda t, h0: h0, lambda t: 0.0, layers, seed, cut=cut, hug=1.0, nseg=6)
         for k, (T, d0) in enumerate(ties):
             if tail == 'tail':
                 L0, L1 = 2.3, 2.9
-                rad = lambda f: 0.1 + 0.16 * sm(0, 0.15, f) - 0.14 * sm(0.5, 1, f)
+                # (more ribbons, narrower, hardly twisted, the tail thinning less: those of before crossed into an X below)
+                rad = lambda f: 0.1 + 0.14 * sm(0, 0.15, f) - 0.08 * sm(0.5, 1, f)
                 a0 = tail_axis(ctx, T, d0, L0, lambda t: 0.2, 0.0)
                 a1 = tail_axis(ctx, T, d0, L1, lambda t: 0.2, 0.0)
-                cards += tail_cards(ctx, a0, a1, rad, 16 if len(ties) == 1 else 11, COL['dense'], 1.35, seed + 50 + k, nseg=8 if len(ties) == 1 else 7, twist=0.25, ao=(0.7, 1.0))
+                cards += tail_cards(ctx, a0, a1, rad, 26 if len(ties) == 1 else 16, COL['dense'], 0.9, seed + 50 + k, nseg=10 if len(ties) == 1 else 8, twist=0.08, ao=(0.7, 1.0))
             elif tail == 'bun':
                 axis = (T - B.C).normalized()
                 cards += bun_cards(ctx, T, axis, 0.34, 6, COL['coarse'], seed + 60 + k, 0.4)
@@ -796,7 +810,8 @@ class Styles:
                 rad = lambda f: 0.15 - 0.06 * sm(0.6, 1, f)
                 a0 = tail_axis(ctx, T, d0, L0, lambda t: 0.14, 0.0)
                 a1 = tail_axis(ctx, T, d0, L1, lambda t: 0.14, 0.0)
-                cards += braid_cards(ctx, a0, a1, rad, COL['coarse'], seed + 70 + k)
+                # (a rope of locks twisted round the axis, as the tail's: the woven pairs of ribbons of before crossed into a tangle)
+                cards += tail_cards(ctx, a0, a1, rad, 16, COL['coarse'], 1.0, seed + 70 + k, nseg=28, twist=2 * math.pi * 3.5, ao=(0.6, 1.0))
                 # (the brush under the last tie)
                 e0, e1 = a0[-1], a1[-1]
                 b0 = tail_axis(ctx, e0, DOWN, 0.35, lambda t: 0.1)
