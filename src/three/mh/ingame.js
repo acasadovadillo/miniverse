@@ -123,6 +123,11 @@ export function setUploader(renderer) {
     renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(was);
     g.morphAttributes = mo; mesh.geometry = EMPTY_G;
   };
+  // (and its little program made now, at the start: the first body sent up paid for it, 70-780 ms, on whatever frame that
+  // was, maybe a neighbour's walking into view)
+  const tri = new THREE.BufferGeometry();
+  tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  UP(tri); tri.dispose();
 }
 const EMPTY_G = new THREE.BufferGeometry();
 // The shape, made now if it is not (the player at the start, behind the dark screen), with one more wearing it
