@@ -453,7 +453,10 @@ class MhShape {
     const nc = cards.reduce((k, c) => k + c.p.g.attributes.position.count, 0), np = plugs.pts.length, N = n + np + nc + sheets.reduce((k, S) => k + S.n, 0);
     const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), lc = new Float32Array(N * 4), uv = new Float32Array(N * 2);
     const si = new Uint8Array(N * 4), sw = new Float32Array(N * 4), head = Math.max(0, toSkel[BONES.indexOf('head')]);
+    // (the rest given way too now and then: some 35 ms in one step with long hair and a robe)
+    if (late()) yield;
     for (let r = 0; r < n; r++) {
+      if ((r & 1023) === 0 && late()) yield;
       const i = rm[r];
       for (let k = 0; k < 3; k++) { pos[r * 3 + k] = pv[i * 3 + k] + nn[i * 3 + k] * push[i]; nor[r * 3 + k] = nn[i * 3 + k]; }
       for (let k = 0; k < 4; k++) { lc[r * 4 + k] = out[i * 4 + k]; si[r * 4 + k] = Math.max(0, toSkel[lod.skin.idx[i * 4 + k]]); sw[r * 4 + k] = lod.skin.w[i * 4 + k]; }
@@ -466,6 +469,7 @@ class MhShape {
     for (const t of plugs.tris) index.push(t < 0 ? n + (-t - 1) : t);
     let at = n + np;
     for (const { p, keep: ix, hat } of cards) {
+      if (late()) yield;
       const a = p.g.attributes.position, nr = p.g.attributes.normal, c = hat ? null : tint(p.mat, 0.8), att = p.g.attributes.att;
       const two = hat && [U(p.mat).c1.value.clone().multiplyScalar(0.75), U(p.mat).c2.value.clone().multiplyScalar(0.75)];
       for (let i = 0; i < a.count; i++) {
@@ -482,6 +486,7 @@ class MhShape {
     // apron's)
     for (const robe of sheets) {
       for (let v = 0; v < robe.n; v++) {
+        if ((v & 127) === 0 && late()) yield;
         const r = at + v, x = robe.pos[v * 3], y = robe.pos[v * 3 + 1], z = robe.pos[v * 3 + 2], nz = robe.nor[v * 3 + 2];
         // (the hull a little lighter than the painted hair: the near one's shine lifts a dark hair's mass)
         let c = robe === hull ? (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v]).addScalar(0.03 + 0.12 * hull.lift[v]) : null, tr = 0;

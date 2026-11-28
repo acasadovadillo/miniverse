@@ -12,10 +12,11 @@ import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
 import { clothMaterial } from './cloth.js';
 import { skinLayers, layerUniforms } from './skin.js';
-import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshes, shellOnly, furOf } from './hair.js';
+import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
+const EXPR_CACHE = new Map(), EXPR_KEEP = 24;   // (the expressions per origin: MhPerson steps)
 const BABY_THROAT = 0.7, BABY_MOUTH = 0.25;   // (decimetres below the neck's joint and the mouth's: see the skin under the clothes)
 
 // ---- Textures: one copy each, shared by every person ----
@@ -442,7 +443,20 @@ export class MhPerson {
     const v = yield* blendSteps(D, look.mh, sex, late), nb = D.head.nbody;
     // (the expressions depend only on the origin: kept while it stays, and copied, since a giant is squeezed below)
     const m0 = look.mh?.macro || {}, exKey = [m0.af, m0.as, m0.ca].join();
-    if (this.exKey !== exKey) { this.exKey = exKey; this.ex0 = expressions(D, look.mh, this.expr); this.exDense = this.ex0.map(e => dense(e, D.nv)); }
+    // (and shared by everybody of that origin, the last EXPR_KEEP of them: each made them again, some 20 ms)
+    if (this.exKey !== exKey) {
+      this.exKey = exKey;
+      const ck = exKey + '|' + this.expr.join();
+      let c = EXPR_CACHE.get(ck);
+      if (!c) {
+        if (late()) yield;
+        c = { ex0: expressions(D, look.mh, this.expr) };
+        c.exDense = c.ex0.map(e => dense(e, D.nv));
+        if (EXPR_CACHE.size >= EXPR_KEEP) EXPR_CACHE.delete(EXPR_CACHE.keys().next().value);
+      } else EXPR_CACHE.delete(ck);
+      EXPR_CACHE.set(ck, c);
+      this.ex0 = c.ex0; this.exDense = c.exDense;
+    }
     const ex = this.ex0.map(e => ({ id: e.id, idx: e.idx, d: e.d.slice() }));
     lap('blend');
     if (late()) yield;
@@ -553,7 +567,7 @@ export class MhPerson {
     body.name = 'body';
     this.root.add(body);
     if (late()) yield;
-    for (const sh of shellMeshes(bodyGeo, look, (k, make) => this.mat(k, make), hatF && capFur(hatF, ground))) this.root.add(sh);   // (P4: the fur of the beards and the short hair)
+    for (const sh of yield* shellMeshesSteps(bodyGeo, look, (k, make) => this.mat(k, make), hatF && capFur(hatF, ground), late)) this.root.add(sh);   // (P4: the fur of the beards and the short hair)
     this.eyes = [];
     for (const f of fitted) {
       if (late()) yield;

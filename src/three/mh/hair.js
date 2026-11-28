@@ -410,10 +410,17 @@ diffuseColor.rgb *= fc;`)
 // and the materials' cache. Returns the meshes (none with ?capas=0 or nothing to cover)
 // (cap: a hat's, P6: the hair's copies pressed into its crown, headwear.js capFur)
 export function shellMeshes(bodyGeo, look, mat, cap = null) {
+  const it = shellMeshesSteps(bodyGeo, look, mat, cap, () => false);
+  let r;
+  while (!(r = it.next()).done);
+  return r.value;
+}
+// The same, giving way (yield) between the two when late() says so: each is some 10-40 ms (person.js builds in the game's frames)
+export function* shellMeshesSteps(bodyGeo, look, mat, cap = null, late = () => false) {
   if (!SHELLS) return [];
   const out = [], hs = hairStyleOf(look), bd = beardOf(look), grow = Math.max(0, Math.min(3, look.hairGrow | 0)) / 3;
   const H = SHELL_HAIR[hs];
-  if (H) out.push(shellMesh(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ?? 1, H.fine ?? 1));
+  if (H) { out.push(shellMesh(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ?? 1, H.fine ?? 1)); if (late()) yield; }
   if (bd.shape) {
     const z = ZONES[bd.shape], L = bd.shape === 'larga' ? 0.014 : 0.004 + 0.011 * bd.k;
     out.push(shellMesh(bodyGeo, 'beard', bodyGeo.attributes.beardZone, z, SHELL_BEARD.n, L, SHELL_BEARD.den, SHELL_BEARD.r, SHELL_BEARD.lean, [0, -1, 0.15], true, mat));
@@ -423,14 +430,26 @@ export function shellMeshes(bodyGeo, look, mat, cap = null) {
 // The zone's weights spread over the skin a few edges each way (an average with the neighbours, the seams' twin vertices
 // as one): the source masks change in a few millimetres, and a cut that sharp shows as a jagged line of hairs. Spread
 // outwards, the hairs thin and shorten over a centimetre or two past it
-function blurWeights(w, idx, pos, iters) {
-  const nv = w.length, weld = new Int32Array(nv), keys = new Map();
+// (the seams' twins found once: every body has the same vertices, in the same order, and the twins stand together in any
+// shape; found by position for the first, then kept by count)
+const WELD = new Map();
+function weldOf(pos) {
+  const nv = pos.count;
+  let weld = WELD.get(nv);
+  if (weld) return weld;
+  weld = new Int32Array(nv);
+  const keys = new Map();
   for (let i = 0; i < nv; i++) {
     const k = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`;
     let g = keys.get(k);
     if (g === undefined) keys.set(k, (g = i));
     weld[i] = g;
   }
+  WELD.set(nv, weld);
+  return weld;
+}
+function blurWeights(w, idx, pos, iters) {
+  const nv = w.length, weld = weldOf(pos);
   // (only the triangles near the zone: those with any weight, and their neighbours as the weights spread)
   const sum = new Float32Array(nv), cnt = new Float32Array(nv);
   let cur = new Float32Array(nv);
