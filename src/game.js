@@ -863,6 +863,7 @@ export class Game {
     if (this.carry.refuse()) return;
     if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
+    if ((o.tent || o.placed === 'tent') && !(await this.rest.toTent(o))) return;   // (to its mouth first, rest.js)
     this.busy = true;
     const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), t('bed.nothing')]);
     this.busy = false;

@@ -6,7 +6,7 @@
 // con su nombre encima.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
-import { poseTime, LYING } from '../posemotion.js';
+import { poseTime, LYING, lowLie } from '../posemotion.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
 import { ANIMALS } from '../art/farm.js';
@@ -612,8 +612,9 @@ export class Actors {
       // animate(), y fuera se acumularía en los fotogramas sin pose (el tronco giraría sin parar o el cuerpo se hundiría)
       // (into a pose, out of it or from one to another: the way between, drawn over a moment; trFrame, trBones)
       const sig = pz ? `${pz.kind}|${Math.round((pz.yaw || 0) * 20)}|${Math.round((pz.h || 0) * 50)}` : '';
-      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', pz?.kind || '');
-      m.poseSig = sig; m.poseKind = pz?.kind || '';
+      const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', pz?.kind || '', low || m.poseLow);
+      m.poseSig = sig; m.poseKind = pz?.kind || ''; m.poseLow = low;
       P.turn(dt);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
@@ -705,9 +706,9 @@ export class Actors {
   // standing) puts it, over poseTime: the hip goes from one place to the other and the body turns about it, so sitting down
   // lowers it onto the seat and lying down tips it back. Lying down, first down onto the hip, then back; getting up, first up
   // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
-  trStart(m, P, from, to) {
+  trStart(m, P, from, to, duck = false) {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
-    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = poseTime(from, to); tr.fromK = from; tr.toK = to;
+    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
     tr.on = true;
     // (the bones as they were drawn: what they come from)
@@ -728,6 +729,12 @@ export class Actors {
     if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
     else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
     else { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
+    // (through a tent's mouth: bent low while the hip goes in or out under its canvas, trFrame's wh)
+    if (tr.duck && lie) {
+      const d = Math.sin(Math.PI * Math.min(1, Math.max(0, tr.lieTo ? k / 0.6 : (k - 0.3) / 0.7)));
+      if (P.torso) P.torso.rotation.x += 0.75 * d; if (P.head) P.head.rotation.x -= 0.3 * d;
+      for (const l of P.legs) l.rotation.x -= 0.35 * d; for (const sh of P.shins || []) sh.rotation.x += 0.5 * d;
+    }
   }
   trFrame(m, P, dt) {
     m.root.updateMatrix(); P.root.updateMatrix(); P.r.root.updateMatrix();
@@ -777,7 +784,12 @@ export class Actors {
     if (ids !== m.kitIds || bag !== m.kitBag) { m.kitIds = ids; m.kitBag = bag; m.kitPlaced = placeKit(ids, { bag }); }
     // (arms busy with something big: carry.js, the weight inventory; see kit.js shownOf)
     const hk = kindOf(m.holding), swim = m.swimK > 0.5, ride = !!(e.mount || e.boat || e.aboard), arms = e.armsBusy || null, S = (m.kitSig ||= {});
-    const pc = poseClass(pz?.kind === 'bath' ? 'sit' : pz?.kind || (lying ? 'lie' : ''), { ride, crouch: !!e.crouch && !pz && !swim });   // (in the tub, as sitting)
+    const cls = k => poseClass(k === 'bath' ? 'sit' : k, { ride, crouch: !!e.crouch && !pz && !swim });   // (in the tub, as sitting)
+    let pc = cls(pz?.kind || (lying ? 'lie' : ''));
+    // (on the way into a pose or out of it, trFrame: as standing while the body is still mostly up, so they go down with it
+    // and come up with it, and not at once when the pose starts or ends)
+    const tr = m.tr;
+    if (tr?.on && (!tr.fromK || !tr.toK)) pc = (!tr.toK ? tr.k >= 0.55 : tr.k < 0.3) ? cls('') : cls(tr.fromK || tr.toK);
     if (S.p !== m.kitPlaced || S.h !== hk || S.s !== swim || S.c !== pc || S.a !== arms) {
       Object.assign(S, { p: m.kitPlaced, h: hk, s: swim, c: pc, a: arms });
       // (the backpack and the pose go in the key too: the same places, but somewhere else on the body)

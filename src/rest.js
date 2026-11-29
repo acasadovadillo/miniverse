@@ -15,12 +15,15 @@ import { poseTime, RISE_LOCK } from './posemotion.js';
 const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
 // (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
 const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
+// (the tent's canvas, three/places3d.js tent: half its length and half its width; where one stands before its mouth to go in,
+// and comes out to; how far out from its sides one goes round it)
+const TENT_L = 0.95, TENT_W = 0.96, MOUTH = 0.55, ROUND = 0.6, ARRIVE = 0.14, TURN = 0.3, GIVE_UP = 4;
 const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 
 export class Rest {
   constructor(game) { this.game = game; }
   get p() { return this.game.player; }
-  reset() { if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; }
+  reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; }
   // Mirando hacia (dx, dy): el ángulo del modelo (z+ hacia delante)
   static yaw(dx, dy) { return Math.atan2(dx, dy); }
 
@@ -64,6 +67,41 @@ export class Rest {
     const [x, y] = at(TENT_U, TENT_Z);
     this.take({ kind: 'lie', yaw: o.yaw || 0, h: TENT_H, tent: true }, x, y);
     this.twin = null;
+  }
+  // Before lying in a tent: walking up to its mouth (round its corner from a side or from behind, never through the canvas),
+  // turned to it. Resolves true there (or there already; or stopped by something on the way: in from where one is, as
+  // before), false when a key, a dialogue or a change of scene stops it (game.js bed asks only then)
+  toTent(o) {
+    const p = this.p;
+    this.cancelWalk();
+    if (!p || p.pose || p.mount || p.boat || p.aboard || p.swim) return Promise.resolve(true);
+    const s = Math.sin(o.yaw || 0), c = Math.cos(o.yaw || 0), at = (u, z) => [o.x + u * c + z * s, o.y - u * s + z * c];
+    const dx = p.x - o.x, dy = p.y - o.y, u = dx * c - dy * s, z = dx * s + dy * c, side = u < 0 ? -1 : 1, out = TENT_W + ROUND, way = [];
+    if (z < -TENT_L + 0.2 && Math.abs(u) < out) way.push(at(side * out, -TENT_L - ROUND));   // (behind it: round its back corner)
+    if (z < TENT_L + 0.2) way.push(at(side * out, TENT_L + MOUTH));                          // (beside it: to its front corner)
+    way.push(at(TENT_U, TENT_L + MOUTH));
+    const face = () => { p.face = { x: -s, y: -c }; p.dir = [-s, -c]; };
+    const end = way[way.length - 1];
+    if (Math.hypot(p.x - end[0], p.y - end[1]) <= ARRIVE) { face(); return Promise.resolve(true); }
+    return new Promise(done => { this.walk = { way, face, done, scene: this.game.scene, t: 0, best: Infinity, stuck: 0 }; });
+  }
+  cancelWalk(there = false) {
+    const W = this.walk;
+    if (!W) return;
+    this.walk = null;
+    if (this.p) { this.p.steer = null; if (there) { this.p.vx = this.p.vy = 0; W.face(); } }
+    W.done(there);
+  }
+  walkOn(dt) {
+    const W = this.walk, g = this.game, p = this.p;
+    if (!W) return;
+    if (!p || keys.up || keys.down || keys.left || keys.right || keys.space || g.scene !== W.scene || g.busy || hud.dialogOpen || g.mode !== 'play' || p.pose || p.mount || p.swim || g.windowsOpen) { this.cancelWalk(false); return; }
+    W.t += dt || 0;
+    const [x, y] = W.way[0], last = W.way.length === 1, d = Math.hypot(x - p.x, y - p.y);
+    if (d <= (last ? ARRIVE : TURN)) { W.way.shift(); W.best = Infinity; W.stuck = 0; if (last) this.cancelWalk(true); return; }
+    if (d < W.best - 0.02) { W.best = d; W.stuck = 0; } else W.stuck += dt || 0;
+    if (W.stuck > 0.6 || W.t > GIVE_UP) { this.cancelWalk(true); return; }
+    p.steer = { x: (x - p.x) / d, y: (y - p.y) / d };
   }
   // Sitting on the edge of a jetty (explore.js jettyEdge: the spot, facing out over the water): the hip on its planks, the
   // legs hanging. pose.edge: the seat is the deck (actors.js, another player seen on it)
@@ -143,7 +181,8 @@ export class Rest {
     this.back = null;
   }
   // Moverse levanta; con una postura no se usa nada (E: levantarse). pose.min: not before (thrown off a horse, horse.js)
-  update() {
+  update(dt) {
+    this.walkOn(dt);
     const p = this.p;
     if (p?.pose && !this.game.family.scene && !(p.pose.min > this.game.time) && (keys.up || keys.down || keys.left || keys.right)) this.stand();   // (mientras salen los corazones, no)
   }

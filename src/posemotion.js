@@ -6,6 +6,9 @@ export const LYING = new Set(['lie', 'floorLie']);
 const DOWN = { sit: 0.7, floorSit: 0.9, bath: 0.9, lie: 1.2, floorLie: 1.0 };
 const UP = { sit: 0.6, floorSit: 0.8, bath: 0.8, lie: 1.0, floorLie: 0.9 };
 export const RISE_LOCK = 0.8;
+// Lying low on bedding on the ground: in a tent (rest.js tentLie, h 0.2; a bed's is 0.6). Only kind and h go on the network,
+// so the others' tents are known by this too: the way in and out goes ducking through the mouth (three/actors.js)
+export const lowLie = pz => pz?.kind === 'lie' && (pz.h ?? 1) < 0.4;
 // from, to: pose kinds, or '' standing
 export function poseTime(from, to) {
   if (!from) return DOWN[to] ?? 0.7;
