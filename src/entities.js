@@ -210,9 +210,11 @@ export class Player extends Person {
   // Movimiento con las teclas, que siguen la pantalla: arriba es hacia donde mira la cámara
   update(dt, keys, scene) {
     if (this.mount || this.boat || this.pushing) this.crouch = false;   // (agachado no se monta ni se rema; nor pushing the wheelbarrow)
-    const sx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), sy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    // (getting up from a seat, a bed or the floor: still for a moment, rest.js stand)
+    const rising = this.riseUntil > performance.now();
+    const sx = rising ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0), sy = rising ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     // (steer: a way to walk of the world's, { x, y } of length 1, when no key says one: walking up to a door, doorwalk.js)
-    const st = !sx && !sy && this.steer ? this.steer : null;
+    const st = !sx && !sy && this.steer && !rising ? this.steer : null;
     const l = st ? 1 : Math.hypot(sx, sy);
     if (this.mount || this.boat || this.aboard || this.ghost || this.pose) { this.swim = false; this.dive = 0; }
     // (en el agua: nadando, más despacio y agachado no frena, que es para hundirse; andando, cuanto más hondo más cuesta)

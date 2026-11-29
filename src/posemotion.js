@@ -1,0 +1,14 @@
+// How long it takes to get into a pose and out of it (the user, 2026-11-29: «animations when sitting down, lying down and
+// getting up»). three/actors.js draws the way between standing and the pose (or between two poses) in this time, for
+// anyone (the player, the others, the neighbours: it follows what their pose says, nothing more goes on the network); rest.js
+// keeps the player from walking off while they get up (most of it: RISE_LOCK).
+export const LYING = new Set(['lie', 'floorLie']);
+const DOWN = { sit: 0.7, floorSit: 0.9, bath: 0.9, lie: 1.2, floorLie: 1.0 };
+const UP = { sit: 0.6, floorSit: 0.8, bath: 0.8, lie: 1.0, floorLie: 0.9 };
+export const RISE_LOCK = 0.8;
+// from, to: pose kinds, or '' standing
+export function poseTime(from, to) {
+  if (!from) return DOWN[to] ?? 0.7;
+  if (!to) return UP[from] ?? 0.6;
+  return LYING.has(from) !== LYING.has(to) ? 0.9 : 0.6;   // (from one pose to another: sitting up, lying back, another seat)
+}

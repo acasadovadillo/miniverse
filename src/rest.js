@@ -10,6 +10,7 @@ import { nearX } from './world/planet.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { poseTime, RISE_LOCK } from './posemotion.js';
 
 const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
 // (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
@@ -126,13 +127,14 @@ export class Rest {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y];   // (al levantarse, vuelve aquí)
-    Object.assign(p, { pose, x, y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false });
+    Object.assign(p, { pose, x, y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, riseUntil: 0 });
     Audio.place();
     return true;
   }
   stand() {
     const p = this.p;
     if (!p?.pose) return;
+    p.riseUntil = performance.now() + poseTime(p.pose.kind, '') * RISE_LOCK * 1000;   // (getting up: no walking off meanwhile, entities.js; three/actors.js draws it)
     p.pose = null;
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)

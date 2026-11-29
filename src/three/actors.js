@@ -6,6 +6,7 @@
 // con su nombre encima.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
+import { poseTime, LYING } from '../posemotion.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
 import { ANIMALS } from '../art/farm.js';
@@ -48,6 +49,10 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
 const SEAT_HIP = 0.36, LIE_LEN = 1.36, KID_REF = 0.66;
+// (the way into a pose: its scratch, and the bones it blends)
+const TR = { live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
+const ease = k => k * k * (3 - 2 * k);
+function* trBonesOf(P) { for (const list of [P.legs, P.shins, P.arms, P.fore]) if (list) for (const o of list) if (o) yield o; if (P.torso) yield P.torso; if (P.head) yield P.head; }
 // In the tub (pose kind 'bath', body.js bathe; another player's: 'sit' with st.ba): the hip this high over the tub's
 // ground plus the pose's h, on the tub's floor (models.js TUB) with the legs straight forward
 const BATH_HIP = 0.26;
@@ -554,6 +559,7 @@ export class Actors {
     if (e.kid || m.kind === 'person') {   // (tumbados, boca arriba, con la cabeza hacia la almohada; sentados, más abajo)
       m.root.rotation.order = 'YXZ';
       m.root.rotation.x = lying ? -Math.PI / 2 : 0;
+      m.root.rotation.z = 0;   // (a way in or out of a pose leaves its own turn: trFrame)
       m.root.rotation.y = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;
       y += pz ? pz.h : lying ? e.h || 0 : 0;
       if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
@@ -604,6 +610,10 @@ export class Actors {
       // grade; desfasadas, para que no les toque a todas en el mismo fotograma). Girar, siempre: crew.js lee hacia dónde
       // mira. Todo lo que escribe en los huesos va dentro de este bloque: lo que suma (+= y -=) parte de la pose de
       // animate(), y fuera se acumularía en los fotogramas sin pose (el tronco giraría sin parar o el cuerpo se hundiría)
+      // (into a pose, out of it or from one to another: the way between, drawn over a moment; trFrame, trBones)
+      const sig = pz ? `${pz.kind}|${Math.round((pz.yaw || 0) * 20)}|${Math.round((pz.h || 0) * 50)}` : '';
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', pz?.kind || '');
+      m.poseSig = sig; m.poseKind = pz?.kind || '';
       P.turn(dt);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
@@ -631,7 +641,7 @@ export class Actors {
       m.acc = (m.acc ?? Math.random() / 15) + dt;
       const bones = m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
       if (bones) m.acc = 0;
-      if (bones) this.poseBones(m, e, P, pz, lying, bdt, game);
+      if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); }
       if (P.mhFresh) this.mhFresh(m, P);
       if (m.hand) {   // (los jugadores: la barriga, si espera un bebé, y la mochila, si la lleva; no son huesos)
         const made = P.setBelly(this.game.family.bellyOf(e));
@@ -687,6 +697,63 @@ export class Actors {
       m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);
     }
     m.root.position.set(x, y, z);
+    if (m.kind === 'person' && m.person) this.trFrame(m, m.person, dt);
+  }
+
+  // ---------- into a pose and out of it (posemotion.js) ----------
+  // From the body as it was last drawn (m.bodyF: its frame, the feet's origin, in the world) to the body as the new pose (or
+  // standing) puts it, over poseTime: the hip goes from one place to the other and the body turns about it, so sitting down
+  // lowers it onto the seat and lying down tips it back. Lying down, first down onto the hip, then back; getting up, first up
+  // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
+  trStart(m, P, from, to) {
+    const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
+    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = poseTime(from, to); tr.fromK = from; tr.toK = to;
+    tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
+    tr.on = true;
+    // (the bones as they were drawn: what they come from)
+    const b = tr.bones; b.length = 0;
+    for (const o of trBonesOf(P)) b.push(o.rotation.x, o.rotation.y, o.rotation.z);
+    tr.bodyY = P.body?.position.y ?? 0;
+  }
+  trBones(m, P) {
+    const tr = m.tr;
+    if (!tr?.on) return;
+    const k = Math.min(1, tr.k), w = ease(k), bump = Math.sin(Math.PI * k), b = tr.bones;
+    let i = 0;
+    for (const o of trBonesOf(P)) { o.rotation.x = b[i] + (o.rotation.x - b[i]) * w; o.rotation.y = b[i + 1] + (o.rotation.y - b[i + 1]) * w; o.rotation.z = b[i + 2] + (o.rotation.z - b[i + 2]) * w; i += 3; }
+    if (P.body) P.body.position.y = tr.bodyY + (P.body.position.y - tr.bodyY) * w;
+    // (the gesture of the way: lying down or getting up from lying, through sitting, the knees up; to or from a seat, leaning
+    // forward over the feet with the hands out; to or from the floor, deep down on the knees)
+    const lie = tr.lieTo || tr.lieFrom, floor = tr.fromK === 'floorSit' || tr.toK === 'floorSit', A = P.arms || [];
+    if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
+    else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
+    else { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
+  }
+  trFrame(m, P, dt) {
+    m.root.updateMatrix(); P.root.updateMatrix(); P.r.root.updateMatrix();
+    const live = TR.live.multiplyMatrices(m.root.matrix, P.root.matrix).multiply(P.r.root.matrix);
+    const tr = m.tr;
+    if (tr?.on) {
+      tr.k += dt / tr.dur;
+      const hy = P.hipY || 0.9;
+      TR.p0.set(0, hy, 0).applyMatrix4(tr.from); TR.p1.set(0, hy, 0).applyMatrix4(live);
+      // (far apart, it was not a pose: a teleport, a death, coming into sight; nothing in between)
+      if (tr.k >= 1 || TR.p0.distanceTo(TR.p1) > 3) tr.on = false;
+      else {
+        const k = tr.k, cl = v => Math.min(1, Math.max(0, v));
+        const wh = ease(tr.lieTo ? cl(k / 0.6) : tr.lieFrom ? cl((k - 0.3) / 0.7) : k), wr = ease(tr.lieTo ? cl((k - 0.3) / 0.7) : tr.lieFrom ? cl(k / 0.65) : k);
+        tr.from.decompose(TR.v, TR.q0, TR.s); live.decompose(TR.v, TR.q1, TR.s);   // (position, turn, scale: the scale is the live one)
+        TR.q0.slerp(TR.q1, wr); TR.p0.lerp(TR.p1, wh);
+        TR.v.set(0, hy, 0).multiply(TR.s).applyQuaternion(TR.q0); TR.p0.sub(TR.v);
+        // (the body's frame wanted; the root's, that with what is inside it undone)
+        TR.f.compose(TR.p0, TR.q0, TR.s);
+        TR.inv.multiplyMatrices(P.root.matrix, P.r.root.matrix).invert();
+        TR.m.multiplyMatrices(TR.f, TR.inv).decompose(m.root.position, m.root.quaternion, m.root.scale);
+        (m.bodyF ||= new THREE.Matrix4()).copy(TR.f);
+        return;
+      }
+    }
+    (m.bodyF ||= new THREE.Matrix4()).copy(live);
   }
 
   // A MakeHuman body just put on (realperson.js wearMh): the tools on the body placed again on its fits, and the player's
