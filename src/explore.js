@@ -30,6 +30,13 @@ import { hud } from './ui/hud.js';
 import { t, fmt, getLang } from './i18n.js';
 const DRINK_DECOR = /^(spring:|stone_trough|trough|abrevadero|fountain)/;   // (the things of a place that hold water to drink: formedAct)
 const REGROW = 6;   // days a place's crop takes to grow again once taken (reap)
+// What else of a place one takes (the user, 2026-11-29: «the settlements are inert: one has to be able to use their things»): the
+// thing it is, what it gives, how many (from, to) and the days it takes to be there again (reap). A barrel gives what its folk live on
+const TAKES = [[/^(hayrick|hay_pile)/, 'heno', 2, 3, 4], [/^firewood/, 'madera', 1, 2, 3], [/^log_pile/, 'madera', 2, 3, 5], [/^plank_stack/, 'tablas', 2, 3, 5], [/^charcoal_heap/, 'carbon', 2, 3, 5], [/^ore_cart:full/, 'hierro', 1, 2, 6], [/^colmena/, 'miel', 1, 1, 5], [/^hide_rack/, 'piel', 1, 1, 7], [/^spoil_heap/, 'piedra', 2, 3, 3], [/^barril/, null, 1, 2, 4]];
+const BARREL = { farmers: 'potato', shepherds: 'lana', miners: 'carbon', fishing: 'manzana', woodcutters: 'manzana' };
+const SHELF = { farmers: 'trigo', shepherds: 'lana', miners: 'cobre', fishing: 'cuerda', woodcutters: 'tablas' };
+// (and the furniture of its houses, by its piece: what it gives (by the trade, or one thing), how many and in how many days)
+const HOUSE_TAKES = { barril: [BARREL, 1, 2, 4], estanteria: [SHELF, 1, 2, 5], comoda: ['tela', 1, 1, 6], armario: ['tela', 1, 2, 6], mesita: ['cuerda', 1, 1, 6] };
 
 const NINE = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -669,10 +676,10 @@ export class Explore {
   }
   // A crop of a place taken (d.reaped of the place's chunk, by its key: the day): it grows again in REGROW days
   reapRec(poi, create = false) { return this.world.delta(Math.floor(poi.x / CHUNK), Math.floor(poi.y / CHUNK), create); }
-  reaped(poi, o) { const day = this.reapRec(poi)?.reaped?.[`${poi.key}|${o.key}`]; return day !== undefined && this.game.days.dayIndex - day < REGROW; }
-  reap(poi, o, id) {
-    const g = this.game, d = this.reapRec(poi, true), n = 1 + Math.floor(ihash(Math.floor(o.x), Math.floor(o.y), g.days.dayIndex) * 2);
-    if (this.reaped(poi, o)) return;
+  reaped(poi, o, days = REGROW) { const day = this.reapRec(poi)?.reaped?.[`${poi.key}|${o.key}`]; return day !== undefined && this.game.days.dayIndex - day < days; }
+  reap(poi, o, id, [lo, hi, days] = [1, 2, REGROW]) {
+    const g = this.game, d = this.reapRec(poi, true), n = lo + Math.floor(ihash(Math.floor(o.x), Math.floor(o.y), g.days.dayIndex) * (hi - lo + 1));
+    if (this.reaped(poi, o, days)) return;
     (d.reaped ||= {})[`${poi.key}|${o.key}`] = g.days.dayIndex;
     const left = g.inv.add(id, n);
     if (left) g.gather.throwOut(id, left);
@@ -684,6 +691,16 @@ export class Explore {
     // (somebody of the place a few steps off sees it)
     const who = (residentsOf(this, poi) || []).find(q => q.here && Math.hypot(q.x - o.x, q.y - o.y) < 12);
     if (who) g.gather.float(t('place.crop.seen', { name: who.name }), '#ffb0a0');
+  }
+  // Is the tile (tx, ty) a piece of a place of now (a hamlet's, the majada's)? Their lamps are lit and put out by anybody (game.js)
+  placeTile(tx, ty) {
+    for (const q of this.formedAround(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))) if (this.planOf(q)?.placed?.[`${tx},${ty}`]) return true;
+    return false;
+  }
+  // Sitting on a place's stone bench: on the side of it one comes from (it has no back)
+  sitOn(o) {
+    const p = this.game.player, s = Math.sin(o.yaw || 0), c = Math.cos(o.yaw || 0), z = (p.x - o.x) * s + (p.y - o.y) * c;
+    this.game.rest.sit({ placed: 'stone_bench', x: o.x, y: o.y, yaw: (o.yaw || 0) + (z < 0 ? Math.PI : 0) });
   }
   // What there is to do with what a place of now has near (x, y): its fires, its mine, its hatch, its people
   formedAct(p, poi) {
@@ -701,6 +718,19 @@ export class Explore {
       if (DRINK_DECOR.test(o.decor) && this.game.needs) out.push({ x: o.x, y: o.y, hx: 0.6, hy: 0.6, h: 0.9, lift: o.z || 0, act: () => ({ text: t('needs.drink_water'), run: () => this.game.needs.drinkAt(o.x, o.y) }) });
       const c = /^crop:([^:]+):(\d)$/.exec(o.decor);
       if (c && +c[2] >= 3 && ITEMS[c[1]] && !this.reaped(poi, o)) out.push({ x: o.x, y: o.y, hx: 0.5, hy: 0.5, h: 0.6, lift: o.z || 0, act: () => ({ text: t('place.crop.take', { item: ITEMS[c[1]].name.toLowerCase() }), run: () => this.reap(poi, o, c[1]) }) });
+      const k = TAKES.find(r => r[0].test(o.decor)), id = k && (k[1] || BARREL[L.specialty] || 'manzana');
+      if (k && ITEMS[id] && !this.reaped(poi, o, k[4])) out.push({ x: o.x, y: o.y, hx: 0.6, hy: 0.6, h: 1, lift: o.z || 0, act: () => ({ text: t('place.take', { item: ITEMS[id].name.toLowerCase() }), run: () => this.reap(poi, o, id, k.slice(2)) }) });
+      if (o.decor === 'stone_bench') out.push({ x: o.x, y: o.y, hx: 0.9, hy: 0.4, h: 0.5, lift: o.z || 0, act: () => ({ text: t('place.sit'), run: () => this.sitOn(o) }) });
+      if (o.decor.startsWith('bell_frame')) out.push({ x: o.x, y: o.y, hx: 0.8, hy: 0.6, h: 2.4, lift: o.z || 0, act: () => ({ text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink() }) });
+    }
+    // (the barrels, the chests of drawers and the shelves inside its houses: pieces, not things of its own; each by its tile)
+    for (const [key, v] of Object.entries(L.placed)) {
+      const k = HOUSE_TAKES[v.split('@')[0]];
+      if (!k) continue;
+      const [tx, ty] = key.split(',').map(Number), o = { x: tx + 0.5, y: ty + 0.5, key: `b:${key}` }, id = typeof k[0] === 'string' ? k[0] : k[0][L.specialty] || 'manzana';
+      if (!near(o.x, o.y, 1.8) || !ITEMS[id] || this.reaped(poi, o, k[3]) || this.world.fixedGone?.(tx, ty)) continue;
+      const text = v.startsWith('barril') ? t('place.barrel.take', { item: ITEMS[id].name.toLowerCase() }) : t('place.take', { item: ITEMS[id].name.toLowerCase() });
+      out.push({ x: o.x, y: o.y, hx: 0.4, hy: 0.4, h: 0.9, lift: L.lvl || 0, act: () => ({ text, run: () => this.reap(poi, o, id, k.slice(1)) }) });
     }
     for (const who of residentsOf(this, poi) || []) if (who.here && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who) }) });
     return out;

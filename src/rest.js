@@ -11,7 +11,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
-const SEAT = 0.14, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
+const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
 const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 
 export class Rest {
@@ -30,7 +30,7 @@ export class Rest {
     if (o.placed === 'sofa' || o.placed === 'pew') { const [sx, sy] = sideOf(yaw); if (Math.hypot(x + sx - p.x, y + sy - p.y) < Math.hypot(x - p.x, y - p.y)) { x += sx; y += sy; } }
     const soft = o.placed === 'sofa' || o.placed === 'sillon';   // (en el sofá y en el sillón, más hundido y algo más adelante)
     const barber = o.placed === 'barber_chair', pew = o.placed === 'pew', fwd = soft ? 0.05 : pew ? 0 : barber ? -0.1 : -0.04;
-    this.take({ kind: 'sit', yaw, h: soft ? SOFA : o.placed === 'taburete' ? STOOL : barber ? BARBER : pew ? PEW : SEAT }, x + Math.sin(yaw) * fwd, y + Math.cos(yaw) * fwd);
+    this.take({ kind: 'sit', yaw, h: soft ? SOFA : o.placed === 'taburete' ? STOOL : o.placed === 'stone_bench' ? BENCH : barber ? BARBER : pew ? PEW : SEAT }, x + Math.sin(yaw) * fwd, y + Math.cos(yaw) * fwd);
   }
   // En una cama: boca arriba, con la cabeza en la almohada (la casilla de la cabecera). En la doble, del lado
   // que quede más cerca y esté libre (twin: dónde está el otro lado, para saber quién se tumba ahí: ver la familia)
