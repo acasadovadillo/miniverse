@@ -183,7 +183,7 @@ export class Player extends Person {
   get headUnder() { return diving && this.swim && this.sink + this.dive > HEAD_UNDER; }
   // Saltar (desde el suelo; en barca no)
   jump() {
-    if (this.boat || this.aboard || this.airborne || this.pushing || this.driving) return;   // (pushing the wheelbarrow, no jumping; nor with a cart behind)
+    if (this.boat || this.aboard || this.airborne || this.pushing || this.driving || this.down) return;   // (pushing the wheelbarrow, no jumping; nor with a cart behind)
     // Nadando, el espacio sube (lo mira update); junto a la orilla, salta a ella: sale del agua desde donde flota
     if (this.swim) {
       if (!this.shore || this.dive >= 0.05) return;   // (diving, Space only comes up: the jump out is at the surface)
@@ -211,7 +211,7 @@ export class Player extends Person {
   update(dt, keys, scene) {
     if (this.mount || this.boat || this.pushing) this.crouch = false;   // (agachado no se monta ni se rema; nor pushing the wheelbarrow)
     // (getting up from a seat, a bed or the floor: still for a moment, rest.js stand)
-    const rising = this.riseUntil > performance.now();
+    const rising = this.riseUntil > performance.now() || !!this.down;   // (or on the ground: down.js)
     const sx = rising ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0), sy = rising ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     // (steer: a way to walk of the world's, { x, y } of length 1, when no key says one: walking up to a door, doorwalk.js)
     const st = !sx && !sy && this.steer && !rising ? this.steer : null;
@@ -346,7 +346,7 @@ export class Player extends Person {
     else if (this.z > this.floor || this.vz > 0) {
       this.vz -= GRAVITY * dt;
       this.z += this.vz * dt;
-      if (this.z <= this.floor) { const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.inside || this.underRoof); if (!this.floor) this.onLand?.(); } }
+      if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.inside || this.underRoof); if (!this.floor) this.onLand?.(); } }
     }
     const before = Math.floor(this.step);
     this.step = moved < 0.002 ? 0 : this.step + moved * 3.2;

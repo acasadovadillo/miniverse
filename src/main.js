@@ -60,14 +60,15 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   const fishCard = new FishCard(game);   // (the catch card, src/ui/fishcard.js)
   game.onFrame = () => { menusFrame?.(); try { fieldHud.frame(); } catch (e) { reportFault(e, 'FieldHud.frame'); } try { fishCard.frame(); } catch (e) { reportFault(e, 'FishCard.frame'); } };
   const b = game.build;
+  const down = () => !!game.player?.down;   // (on the ground: nothing is done, down.js)
   initInput({
     frontKey: e => menus.frontKey(e),   // (a menu screen of ui/frontend.js open: the keys are its own)
     chat: prefix => chat.open(prefix),
-    use: () => (hud.dialogOpen ? game.action() : b.on ? b.place() : game.talk.takesClick ? game.talk.click() : game.gather.use()),   // (talking, the click is the talk's; with a bow in hand, it draws it: talk.js bow)
-    jump: () => (hud.dialogOpen ? game.action() : game.fishing.space() ? null : game.player?.pose ? game.rest.stand() : game.player?.jump()),
+    use: () => (down() ? null : hud.dialogOpen ? game.action() : b.on ? b.place() : game.talk.takesClick ? game.talk.click() : game.brawl.use() || game.gather.use()),   // (on somebody in reach, a punch: brawl.js)   // (talking, the click is the talk's; with a bow in hand, it draws it: talk.js bow)
+    jump: () => (down() ? null : hud.dialogOpen ? game.action() : game.fishing.space() ? null : game.player?.pose ? game.rest.stand() : game.player?.jump()),
     drop: all => game.toss(all),
-    posture: hold => game.rest.posture(hold),   // (Shift alone: a tap or a hold; rest.js posture)
-    crouch: on => { const p = game.player; if (p && !p.mount && !p.boat && !p.aboard && !p.pose && !(p.swim && DIVING)) p.crouch = on ?? !p.crouch; },   // (the second tap of W stands up)
+    posture: hold => (down() ? false : game.rest.posture(hold)),   // (Shift alone: a tap or a hold; rest.js posture)
+    crouch: on => { const p = game.player; if (p && !p.down && !p.mount && !p.boat && !p.aboard && !p.pose && !(p.swim && DIVING)) p.crouch = on ?? !p.crouch; },   // (the second tap of W stands up)
     swimming: () => DIVING && !!game.player?.swim,   // (swimming, Shift dives: neither its tap nor its hold is a posture, and a fast swim goes on)
     build: () => (game.mode === 'play' && !game.busy && game.gamemode !== 'spectator' ? b.toggle() : false),
     building: () => b.on && game.mode === 'play',
@@ -77,7 +78,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     paint: (x, y, drag) => b.place(game.tileAtScreen(x, y), drag, [x, y]),
     unpaint: (x, y, drag) => b.removeAt(game.tileAtScreen(x, y), drag, [x, y]),
     release: () => b.release(),
-    social: (down, src, x, y) => (down ? game.social.press(src, x, y) : game.social.release(src)),   // (Y or right click on someone: social.js)
+    social: (press, src, x, y) => (press ? (down() ? null : game.social.press(src, x, y)) : game.social.release(src)),   // (Y or right click on someone: social.js)
     socialCancel: () => game.social.cancel(),
     whistle: () => game.horse.whistle(),   // (N: Plan F, src/horse.js)
     ride: k => (game.player?.mount && !game.busy && !hud.dialogOpen ? (k === 'pat' ? game.horse.pat() : game.horse.trick('rear')) : false),   // (G and H riding)
@@ -90,7 +91,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     size: () => game.gather.nextSize(),
     erase: () => { if (b.on) b.remove(); else game.altAction(); },
     eraseEnd: () => { game.altRelease(); if (b.held || game.plans.holding) b.release(); },   // (X let go of: what it was holding is off)
-    interact: () => game.action(),
+    interact: () => (down() ? null : game.action()),
     pause: () => menus.togglePause(),
     map: () => menus.toggleMap(),
     mapPress: () => quick.press(() => menus.toggleMap()),   // (M: a tap, the map; held, the places near. false: not now, the map at once)

@@ -2558,6 +2558,7 @@
  "needs.starved": "You starved",
  "needs.dehydrated": "You died of thirst",
  "needs.drowned": "You drowned",
+ "needs.fell": "You fell to your death",
  "needs.slept": "You slept well: you'll tire more slowly for a while",
  "needs.napped": "You had a nap",
  "needs.sleep.mobs": "You can't sleep with creatures nearby",
@@ -4907,5 +4908,16 @@
  "nature.fact.howl": "Packs howl at night, every few minutes",
  "nature.fact.scavenge": "A gut pile or a carcass left out overnight in its range is visited: gut and carry home soon",
  "controls.predators.keys": "Wolves and foxes",
- "controls.predators": "Wolf packs live far from the village, in the pines and the snow: you hear them howl at night and find their kills (E takes a little meat); they keep away from people. A gut pile or an ungutted carcass left out overnight where they live is eaten by morning (indoors, by a table or in the village it is safe). Only on hard, on winter nights, a pack may follow somebody carrying meat or bloody, and nip once: a torch or an arrow sends them off. The horse shies at a wolf close by, and your dog growls when it smells one. Foxes come round open coops at night if there is no dog. A wolf's hide makes a rug or a coat lining at the loom"
+ "controls.predators": "Wolf packs live far from the village, in the pines and the snow: you hear them howl at night and find their kills (E takes a little meat); they keep away from people. A gut pile or an ungutted carcass left out overnight where they live is eaten by morning (indoors, by a table or in the village it is safe). Only on hard, on winter nights, a pack may follow somebody carrying meat or bloody, and nip once: a torch or an arrow sends them off. The horse shies at a wolf close by, and your dog growls when it smells one. Foxes come round open coops at night if there is no dog. A wolf's hide makes a rug or a coat lining at the loom",
+ "brawl.ko_them": "{name}, knocked out",
+ "brawl.ko_you": "You were knocked out",
+ "brawl.challenged_them": "You challenge {name}: if they hit back, the fight is on",
+ "brawl.challenged_you": "{name} challenges you to a fight: hit back to accept",
+ "brawl.on": "Fight with {name}",
+ "brawl.over": "The fight is over",
+ "brawl.npc.fight": ["Want a fight? Come on, then!", "Nobody hits me!", "You'll regret that!"],
+ "brawl.npc.flee": ["Help! Ramiro!", "Ow! Someone's hitting me! Ramiro!", "Leave me alone! Ramirooo!"],
+ "brawl.npc.beaten": ["All right, all right… you win.", "Ugh… this isn't over.", "That's enough, isn't it?"],
+ "brawl.npc.won": ["And don't you forget it!", "Had enough?", "Think twice next time."],
+ "rep.why.assault": "Hitting a neighbour"
 }

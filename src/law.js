@@ -204,6 +204,8 @@ export class Law {
   wasReturned(layer, tx, ty, what) { const k = `${layer}:${tx},${ty}`, yes = this.returned.get(k) === what; if (yes) this.returned.delete(k); return yes; }
   // (social.js, ?shove=1) Somebody was shoved: they are the witness
   shoved(id, e) { return this.crime(id === RAMIRO ? 'shove_constable' : 'shove', { x: e.x, y: e.y }); }
+  // (brawl.js) Somebody was punched (once a fight) or knocked out: they are the witness
+  assaulted(id, e) { return this.crime(id === RAMIRO ? 'assault_constable' : 'assault', { x: e.x, y: e.y }); }
   // What who saw it says: 'Thief! Ramiro will hear about this'
   witnessLine(id) { const temper = PEOPLE[id]?.temper, l = [...tList(`law.witness.${temper}`), ...tList('law.witness')]; return l.length ? any(l) : ''; }
 
@@ -274,6 +276,8 @@ export class Law {
   free(T) { return T.ok && !T.ride && !T.sleeping && !T.talking && !this.jailedId(T.id) && !this.sheltered(T.x, T.y); }
   sees(n, T, range) {
     const x = nearX(T.x, n.x), d = Math.hypot(x - n.x, T.y - n.y);
+    // (you yourself: only if he has noticed you, stealth.js; crouched in the dark round a corner he loses you)
+    if (T.self && this.game.stealth && d > 1.5 && !this.game.stealth.seenBy(RAMIRO)) return false;
     return d <= range && this.world.reaches(n.x, n.y, x, T.y);
   }
   // Ten times a second

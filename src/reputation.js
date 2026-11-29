@@ -136,9 +136,11 @@ export class Reputation {
   // speak from inside), in the tavern Anselmo at his place; if not, any neighbor in sight within SEEN_R. { n, inside } or null
   witness(x, y, house) {
     const N = this.game.neighbors, w = this.game.world;
-    if (house === 'taberna') { const a = N.people.find(n => n.id === 'anselmo' && !n.hidden && (n.spot?.room === 'taberna' || !ROUTINES)); if (a) return { n: a, inside: false }; }
-    else { const owner = N.people.find(n => n.def.home === house && n.atHome); if (owner) return { n: owner, inside: owner.hidden }; }
-    const dark = !!this.game.days?.isNight?.(), near = [w.nilo, ...N.people.filter(n => !n.hidden && !n.asleep)].filter(n => n && Math.hypot(n.x - x, n.y - y) <= (dark && n === w.nilo ? NILO_NIGHT : SEEN_R) && (!w.reaches || w.reaches(n.x, n.y, x, y)));
+    // (stealth.js: only who has seen you; the owner at home hears you, unless you go crouched and not right by them)
+    const S = this.game.stealth, p = this.game.player, saw = n => !S || S.seenBy(n === w.nilo ? 'nilo' : n.id);
+    if (house === 'taberna') { const a = N.people.find(n => n.id === 'anselmo' && !n.hidden && (n.spot?.room === 'taberna' || !ROUTINES)); if (a && (saw(a) || !p?.crouch)) return { n: a, inside: false }; }
+    else { const owner = N.people.find(n => n.def.home === house && n.atHome); if (owner && (!p?.crouch || saw(owner) || Math.hypot(owner.x - x, owner.y - y) < 2.5)) return { n: owner, inside: owner.hidden }; }
+    const dark = !!this.game.days?.isNight?.(), near = [w.nilo, ...N.people.filter(n => !n.hidden && !n.asleep)].filter(n => n && Math.hypot(n.x - x, n.y - y) <= (dark && n === w.nilo ? NILO_NIGHT : SEEN_R) && (!w.reaches || w.reaches(n.x, n.y, x, y)) && saw(n));
     near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return near[0] ? { n: near[0], inside: false } : null;
   }

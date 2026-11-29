@@ -174,6 +174,9 @@ export class Combat {
     try { g.crew?.onDeath?.(keep); g.barrow?.onDeath?.(); g.cart?.onDeath?.(); g.ranch?.onDeath?.(); g.needs?.stopDrinking?.(); } catch (e) { reportFault(e, 'Combat.die'); }
     const dropped = keep ? 0 : this.dropAll();
     if (!keep && g.xp?.points) { g.xp.lose(); hud.toast(t('death.xp_lost'), 'warn'); }
+    // (the body falls first, loose: down.js, three/ragdoll.js; then the dark)
+    const p0 = g.player, down = p0?.down;
+    if (g.down?.knock('dead', { v: down ? [0, 0, 0] : [(p0.vx || 0) * 0.5, 0, (p0.vy || 0) * 0.5] })) await new Promise(r => setTimeout(r, 1800));
     await hud.fade(true);
     g.body?.applyGrowth();   // (hair and beard grown, while it is dark)
     g.addMoney(-lost);
@@ -182,6 +185,7 @@ export class Combat {
     // (out of the tub or the chair where you fell, without the step back to it, and no scrub: body.js onDeath)
     try { g.body?.onDeath?.(); } catch (e) { reportFault(e, 'Body.onDeath'); }
     g.goHome();
+    g.down?.clear();
     this.hp = HP_MAX; this.paint();
     g.view3d.snap();
     // (lo de donde se reaparece, a oscuras y por tandas, como al entrar: si no, al destapar había un parón de más de un

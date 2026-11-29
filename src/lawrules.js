@@ -2,11 +2,11 @@
 // how a bounty goes down by itself and how long the cell is. And what a player's record may hold: anything else is left out
 //   law[playerId] = { name, look, bounty, crimes: [[ms, kind, n, key?]], since, clean (the day of the last crime), cut (the last day it
 //     went down), jail: { until (real ms), mins } | null, chases }
-export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0 };
+export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200 };
 // The most one of them can cost (what a guest asks for is capped: live.js 'crime')
-const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500 };
+const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200 };
 export const KINDS = Object.keys(FINES);
-export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable'];   // (what each game says of itself; evade is the host's)
+export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable'];   // (what each game says of itself; evade is the host's)
 export const WANTED = 100, HUNTED = 400, BOUNTY_MAX = 2000, CRIMES_KEPT = 12;
 export const SIGHT = { fined: 6, wanted: 14, hunted: 24 };       // tiles: how far Ramiro sees you
 export const SPEEDS = { walk: 2.6, wanted: 4.3, hunted: 4.6 };   // tiles/s (the player: 3.2 walking, 5.3 sprinting)

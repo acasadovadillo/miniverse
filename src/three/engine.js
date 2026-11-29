@@ -331,7 +331,7 @@ export class View3D {
     // comes up: diveK. CAM, the saved camera, does not change)
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
     c.diveK = (c.diveK || 0) + ((dive ? 1 : 0) - (c.diveK || 0)) * ease(7);
-    if (CAM.first && !menu) return this.firstPerson(game, scene, c, dt);
+    if (CAM.first && !menu && !p?.down) return this.firstPerson(game, scene, c, dt);   // (on the ground, the body loose: from behind, down.js)
     if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
     CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + c.pvel * dt));
     if (CAM.pitch === PITCH.min || CAM.pitch === PITCH.max) c.pvel = 0;
@@ -566,7 +566,7 @@ export class View3D {
     } else this.cave.update(game, dt);
     // (lo que tardan los actores, de media cada medio segundo: para F3 y el banco)
     { const t0 = performance.now(); this.actors.update(game, scene, sdt, t); const ms = performance.now() - t0; this.actorsAcc = (this.actorsAcc || 0) + ms; this.actorsN = (this.actorsN || 0) + 1; this.actorsT = (this.actorsT || 0) + dt; if (this.actorsT >= 0.5) { this.actorsMs = this.actorsAcc / this.actorsN; this.actorsAcc = this.actorsN = this.actorsT = 0; } }
-    this.first = CAM.first && !!game.player && !!game.scene;
+    this.first = CAM.first && !!game.player && !!game.scene && !game.player.down;
     { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35); }   // (ver draw; vadeando con el agua por debajo de la rodilla, casi todo el cuerpo queda fuera y vale la silueta de siempre, que lo deja ver tras los árboles)
     this.updateViewmodel(game, this.first);
     this.routine3d.update(game, scene, sdt);

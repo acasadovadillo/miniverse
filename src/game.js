@@ -51,6 +51,9 @@ import { EVENT } from './senses.js';
 import { Rest } from './rest.js';
 import { Crew } from './crew.js';
 import { DoorWalk } from './doorwalk.js';
+import { Down } from './down.js';
+import { Brawl } from './brawl.js';
+import { Stealth } from './stealth.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
 import { HOTBAR, extraOf } from './inventory.js';
@@ -239,6 +242,9 @@ export class Game {
     this.predators = this.addSystem(new Predators(this));   // wolves and foxes: packs, howls, kill sites, scavengers (src/predators.js, Plan R3-5; after wildlife, whose list holds them)
     this.visitors = this.addSystem(new Visitors(this));   // the birds and the rabbits seen coming to the garden (src/visitors.js; after wildlife: they count together)
     this.rest = this.addSystem(new Rest(this));
+    this.down = this.addSystem(new Down(this));   // (on the ground, the body loose: src/down.js, three/ragdoll.js)
+    this.brawl = this.addSystem(new Brawl(this));
+    this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
     this.neighbors = this.addSystem(new Neighbors(this));
@@ -376,6 +382,7 @@ export class Game {
     this.player.onJump = () => (this.player.mount ? this.horse.jumpSpend() : this.needs.spend(RATES.jump, true));
     this.player.canJump = () => !this.player.mount || this.horse.canJump();
     this.player.onRide = ev => this.horse.onRide(ev);   // (riding: a sliding stop, a refusal, a crash: horse.js)
+    this.player.onFall = v => this.down.fell(v);   // (a landing from high up: src/down.js)
     this.player.onLand = () => this.farm.trample(this.player);   // (caer de un salto sobre tierra labrada la deshace)
     this.player.onSplash = (x, y, n) => { this.gather.splash(x, y, n); Audio.splash(); };   // (al caer al agua o saltar de ella)
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };

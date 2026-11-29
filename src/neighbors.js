@@ -362,6 +362,7 @@ export class Neighbors {
       const who = this.game.talk?.holder(n) || this.game.tables?.holder(n) || null;   // (you, or another player, talking with them: talk.js; or playing with them: tablegames.js)
       if (n.talkWith !== who) n.talkWith = who;
       n.lookedAt = !!who || n.hold > 0;
+      if (this.game.brawl?.drive(n, dt)) continue;   // (in a fist fight: brawl.js moves them)
       if (n.def.law && this.game.law?.drive(n, dt)) continue;   // (after somebody: law.js moves him)
       n.update(dt, now);
       // (si le han quitado la silla o el taburete, de pie; si vuelve a haberlo, sentado)

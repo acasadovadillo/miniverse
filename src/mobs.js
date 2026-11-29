@@ -27,7 +27,8 @@ const RING = [14, 26];                          // a qué distancia de quien jue
 const AWAY = 12, FAR = 48, AROUND = 40;         // nunca más cerca de nadie; más lejos de todos, se van; los que cuentan
 const CHASE = 10, BITE = 0.6;                   // a qué distancia persiguen y muerden
 export const LURE_S = 20, LURE_PULL = 22;       // (guards) how long a thrown rattle sounds, and from how far it pulls them
-const RESLEEP = 20;                             // (guards) the calm at their post before they sleep again
+const RESLEEP = 20;
+const GUARD_SEES = 4;                           // (guards) how near someone crouched must be to be noticed                             // (guards) the calm at their post before they sleep again
 const SPAWN_EVERY = 1, SEND_EVERY = 0.15;
 const NIGHT_TYPES = [['limo', 0.55], ['esqueleto', 0.45]];
 const GM = ['survival', 'creative', 'survival', 'spectator'];   // (el modo de los demás, por su número)
@@ -135,7 +136,7 @@ export class Mobs {
     if (m.sleep) { m.dir = [0, 0]; return; }   // (a guard asleep: nothing at all)
     let t = null, td = CHASE;
     const outside = !inBounds(m.x, m.y);   // (desde fuera no se persigue a quien está en el pueblo)
-    for (const q of fighters) { const d = distOf(q.x, q.y, m.x, m.y); if (d < td && !(outside && inBounds(q.x, q.y))) { td = d; t = q; } }
+    for (const q of fighters) { const d = distOf(q.x, q.y, m.x, m.y); if (d < td && !(m.guard && q.crouch && d > GUARD_SEES) && !(outside && inBounds(q.x, q.y))) { td = d; t = q; } }   // (a guard does not go after someone crouched unless near: stealth.js)
     let vx = 0, vy = 0;
     // (a guard awake: to a lure before anybody; with nobody near, back to its post, and to sleep)
     const goal = m.guard ? this.lureFor(m) || (!t && m.post ? { x: m.post[0], y: m.post[1], post: true } : null) : null;

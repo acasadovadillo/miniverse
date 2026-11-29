@@ -7,6 +7,8 @@
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { poseTime, LYING, lowLie } from '../posemotion.js';
+import { Ragdoll } from './ragdoll.js';
+import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
 import { ANIMALS } from '../art/farm.js';
@@ -541,6 +543,7 @@ export class Actors {
       if (P && m.root.visible) { const d = this.view.camera.position.distanceTo(V3.set(x, y, z)); if (P.mhb) this.mhGrade(m, P, d); else if (P.mhWant) this.mhWait.push([P, d]); }
       return;
     }
+    if (m.kind === 'person' && m.person) this.downStart(m, e, scene, x, z);
     let pz = e.pose;
     // (another player in a tub: their state says 'sit' with ba, so an older game sees them sitting; here, the bath pose.
     // The pose object is new with each message: the bath one is made again only then)
@@ -634,7 +637,7 @@ export class Actors {
         if (e.mount && !pz && e.depth > 0) y = WATER_Y - e.depth + (e.z || 0);
       }
       const bath = pz?.kind === 'bath';
-      if (m.hand) m.hand.visible = m.swimK < 0.5 && !lying && (pz?.kind !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && !bath && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
+      if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !lying && (pz?.kind !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && !bath && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
       if (bath || m.foam) this.foam(m, P, bath ? pz : null);
       // (cómo se ve, con la altura ya puesta: alguien en lo alto de una torre, mirado allí arriba, tiene los pies a 12 m del suelo)
       const tier = this.grade(m, e, x, y + P.root.position.y, z, lying);
@@ -698,7 +701,44 @@ export class Actors {
       m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);
     }
     m.root.position.set(x, y, z);
-    if (m.kind === 'person' && m.person) this.trFrame(m, m.person, dt);
+    if (m.kind === 'person' && m.person) { if (!this.downFrame(m, m.person, scene, dt)) this.trFrame(m, m.person, dt); }
+  }
+
+  // ---------- on the ground, the body loose (src/down.js, three/ragdoll.js) ----------
+  // Before this frame's pose (the bones are still as last drawn): a new fall starts from them; the end of one, getting up
+  downStart(m, e, scene, x, z) {
+    const D = e.down, R = m.rag;
+    if (D && D.seq !== m.downSeq) {
+      m.downSeq = D.seq;
+      const ground = (gx, gz) => this.view.groundY(scene, gx, gz);
+      const v = D.v || [0, 0, 0], r = new Ragdoll(m.person, ground, [v[0], v[1], v[2]], D.hit ? { node: D.hit, v: D.hv ? [D.hv[0], D.hv[1], D.hv[2]] : [v[0] * 1.5, v[1], v[2] * 1.5] } : null, (gx, gz) => scene.collidersNear?.(gx, gz));
+      if (r.ok && R?.ok) { r.q0 = R.q0; r.p0 = R.p0; }   // (down again while down: the game's own pose is still the one of before)
+      m.rag = r.ok ? r : null;
+      if (m.tr) m.tr.on = false;
+      m.bodyF = null;
+      return;
+    }
+    R?.restore();
+    if (!D && R && !R.up) {
+      if (Math.hypot(R.hip.x - x, R.hip.z - z) > 8) { m.rag = null; return; }   // (somewhere else now: come back, or a teleport)
+      R.rise(RISE_S);
+    }
+  }
+  // After this frame's pose: the fall (the hips' place is where the root goes) or getting up; true while it draws
+  downFrame(m, P, scene, dt) {
+    const R = m.rag;
+    if (!R) return false;
+    if (R.up) {
+      if (R.rising(dt)) { m.bodyF = null; return true; }
+      m.rag = null;
+      return false;
+    }
+    const h = R.hip;
+    m.root.position.set(h.x, this.view.groundY(scene, h.x, h.z), h.z);
+    R.step(dt);
+    R.apply();
+    m.bodyF = null;
+    return true;
   }
 
   // ---------- into a pose and out of it (posemotion.js) ----------
@@ -790,6 +830,7 @@ export class Actors {
     // and come up with it, and not at once when the pose starts or ends)
     const tr = m.tr;
     if (tr?.on && (!tr.fromK || !tr.toK)) pc = (!tr.toK ? tr.k >= 0.55 : tr.k < 0.3) ? cls('') : cls(tr.fromK || tr.toK);
+    if (m.rag && !(m.rag.up?.k >= 0.6)) pc = cls('lie');   // (on the ground, the body loose, and most of the way up: as lying)
     if (S.p !== m.kitPlaced || S.h !== hk || S.s !== swim || S.c !== pc || S.a !== arms) {
       Object.assign(S, { p: m.kitPlaced, h: hk, s: swim, c: pc, a: arms });
       // (the backpack and the pose go in the key too: the same places, but somewhere else on the body)
@@ -1155,6 +1196,8 @@ export class Actors {
     if (m.swimK) this.swimBones(m, P);
     if (e.mount) this.reinArms(m, P);
     if (!busy && (m.leadK > 0 || e.leads)) this.leadBones(m, e, P, dt, pz);   // (the reins of the horse it leads)
+    if (e.fight && !busy && !pz && !e.mount && !m.swimK) this.guardBones(m, P, dt);   // (in a fist fight: the guard, brawl.js)
+    else if (m.guardK) m.guardK = 0;
     if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));   // (with the arms busy, no gesture)
     if (e.mount && !e.driving) {
       // (astride a broader back)
@@ -1216,6 +1259,13 @@ export class Actors {
     if (k >= 1) { delete e.emote; P.head.rotation.z = 0; }
   }
 
+  // The guard of a fist fight (brawl.js, e.fight): the fists up before the chin, the elbows in, a little bent forward; eased in
+  guardBones(m, P, dt) {
+    const k = (m.guardK = Math.min(1, (m.guardK || 0) + dt * 5)), w = k * k * (3 - 2 * k);
+    P.arms.forEach((A, i) => { const s = i === 0 ? -1 : 1; A.rotation.x += (-1.2 - A.rotation.x) * w; A.rotation.z += (s * 0.3 - A.rotation.z) * w; const F = P.fore?.[i]; if (F) F.rotation.x += (-2.05 - F.rotation.x) * w; });
+    if (P.torso) P.torso.rotation.x += 0.1 * w;
+    if (P.head) P.head.rotation.x -= 0.06 * w;
+  }
   // Nadando: dónde va la raíz de la persona (la altura de sus pies de pie), con la brazada que lleva (m.swimS: su momento
   // p, de 0 a 1, y s, lo que nada de 0, quieto, a 1). La brazada sigue a lo que avanza (una cada 1,6 m) y, quieto, va
   // despacio. bed: el fondo, del que no baja. De paso, las gotas y el sonido de cada brazada
@@ -1432,6 +1482,9 @@ export const EMOTES = {
   pull: { dur: 1.0, pose: (k, s) => ({ ax: keys(PULL.ax, k), az: s * 0.1, fx: keys(PULL.fx, k), tx: keys(PULL.tx, k), hx: 0.05 }) },
   // kiss (the wedding, missions/wedding.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
   // tilted, held a moment and back
+  // (a fist fight, brawl.js: a straight one from the guard, and a hook from the side across; each lands about a third in)
+  punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, hx: -0.06 }; } },
+  hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, hx: -0.05 }; } },
   kiss: { dur: 2.0, both: true, pose: (k, s) => { const a = Math.min(1, k * 3.2, (1 - k) * 3), q = a * a * (3 - 2 * a); return { ax: -0.62 * q, az: -s * 0.42 * q, fx: -1.05 * q, tx: 0.16 * q, hx: 0.1 * q, hz: 0.2 * q }; } },
   // whistle: the fingers to the mouth, the head up a touch, held for about half a second
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },

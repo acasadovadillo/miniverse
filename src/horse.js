@@ -67,7 +67,7 @@ const WADE_WASH = 0.6, WASH = 0.02;  // wading deeper than this (m) washes the l
 const DIRT_KM = 0.1, DIRT_WET_KM = 0.15, DIRT_WRITE = 10, DIRT_STEP = 0.05;   // §1.7; a.dirt at most every 10 s, by 0.05
 const SPOOK_TICK = 0.25, MOB_R = 5, BOAR_R = 4, WOLF_R = 15, THUNDER_K = 0.25, CALM_WINDOW = 3, CALM_FOR = 60;
 const SLIDE_S = 0.85, SAY_EVERY = 4;   // s: the sliding stop's pose; between two texts about the same refusal
-const REAR_S = 1.2, TOSS_S = 0.6, FALL_S = 1.1, PAT_S = 1.3;   // (PAT_S: the gesture's length, between two pats in the saddle)
+const REAR_S = 1.2, TOSS_S = 0.6, FALL_S = 1.1, PAT_S = 1.3, THROWN_S = 2.2;   // (PAT_S: the gesture's length, between two pats in the saddle)
 const PROMPT_S = 4, PROMPT_STILL = 1, CLAIM_AFTER = 1;   // s: the get-off prompt after mounting, or standing; a claim of the seat after coming out of a cave
 const HALT = { brush: 3.2, feed: 2, pat: 2 };            // s it stands still for each care
 const JUMP_MIN = 32, JUMP_SPAN = 8, JUMP_OVER = 40, JUMP_CONE = Math.PI / 3;   // §1.3: the jump-in spot, behind the camera
@@ -544,7 +544,9 @@ export class Horse {
     g.gather.float(t('horse.thrown', { name: a.name }), '#ffb0a0');
     // (sitting on the ground for a moment, as you fell; walking gets you up after the first half)
     Audio.dump?.();
-    if (!g.dying && !g.carry?.held && !p.depth && g.rest?.floor('floorSit')) { p.pose.min = g.time + FALL_S / 2; this.fallUntil = g.time + FALL_S; }
+    // (thrown forward and down, the body loose: down.js; in the water or carrying something, sitting on the ground as before)
+    if (!g.dying && !p.depth && g.down?.knock('thrown', { v: [fx * 4.5, 2.2, fy * 4.5], s: THROWN_S, hit: 'torso' })) {}
+    else if (!g.dying && !g.carry?.held && !p.depth && g.rest?.floor('floorSit')) { p.pose.min = g.time + FALL_S / 2; this.fallUntil = g.time + FALL_S; }
     if (!g.live?.guest) {
       const w = g.world;
       for (const s of [1, 0.6, 0.3]) {

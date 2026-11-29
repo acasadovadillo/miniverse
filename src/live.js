@@ -30,6 +30,7 @@ import { EMOTE_KINDS } from './social.js';
 import { BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
+import { DOWN_KINDS } from './down.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -105,6 +106,9 @@ class RemotePlayer extends Person {
     this.freshBath = !!st.fr;
     this.diveTo = st.na && Number.isFinite(st.dv) ? Math.max(0, Math.min(DIVE_NET, st.dv)) : 0;
     this.sleeping = !!st.zz;
+    this.fight = !!st.fi;   // (in a fist fight: the guard, brawl.js)
+    // (on the ground, the body loose: down.js; [seq, kind, vx, vup, vy, hit]. three/ragdoll.js runs it here too)
+    this.down = Array.isArray(st.dn) && Number.isFinite(st.dn[0]) ? (this.down?.seq === st.dn[0] ? this.down : { seq: st.dn[0], kind: DOWN_KINDS[st.dn[1]] || 'ko', v: [+st.dn[2] || 0, +st.dn[3] || 0, +st.dn[4] || 0].map(v => Math.max(-12, Math.min(12, v))), hit: typeof st.dn[5] === 'string' ? st.dn[5].slice(0, 8) : null }) : null;
     this.fb = cleanFb(st.fb);   // (their fishing line, fishing.js net: an older game sends none)
     this.fg = this.fb && (st.fg === 1 || st.fg === 2 || st.fg === 3) ? st.fg : 0;   // (their rig, fishing.js netRig: 0 the float)
     this.rr = cleanRr(st.rr);   // (their rod on its rest, rodrest.js net: an older game sends none)
@@ -514,7 +518,8 @@ export class Live {
         break;
       // Alguien llama a una puerta: suena si estás cerca (y, si es la tuya, te avisa)
       case 'greet': if (!Profile.server && this.joined) g.social.heard(conn, peer, m); break;   // (someone greets: social.js)
-      case 'tk': if (!Profile.server && this.joined) g.talk?.heard(conn, peer, m); break;   // (someone talks with a neighbour: talk.js)
+      case 'tk': if (!Profile.server && this.joined) g.talk?.heard(conn, peer, m); break;
+      case 'bw': if (!Profile.server && this.joined) g.brawl?.heard(conn, peer, m); break;   // (a fist fight: brawl.js)   // (someone talks with a neighbour: talk.js)
       case 'wed': if (!Profile.server && this.joined) g.missions?.heardWed(conn, peer, m); break;   // (a proposal and its answer: missions/wedding.js)
       case 'nw': if (!Profile.server && this.joined) g.gossip?.heard(conn, peer, m); break;   // (your partner did something good: gossip.js)
       // The law (law.js): where Ramiro is and who is arrested (from whoever runs the world), what a guest says they did or asks for
@@ -1010,7 +1015,7 @@ export class Live {
     }
     this.sent += dt;
     const sc = g.scene === g.world ? 'world' : null;
-    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && p.pose?.kind === 'lie' ? 1 : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, ac: accentOf(p.name, g.ui?.accent) };
+    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && p.pose?.kind === 'lie' ? 1 : undefined, fi: g.brawl?.stance ? 1 : undefined, dn: p.down ? [p.down.seq, Math.max(0, DOWN_KINDS.indexOf(p.down.kind)), r2(p.down.v[0]), r2(p.down.v[1]), r2(p.down.v[2]), p.down.hit || undefined] : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, ac: accentOf(p.name, g.ui?.accent) };
     const key = JSON.stringify(st);
     if (this.sent < SEND_EVERY || (key === this.lastSent && this.sent < IDLE_EVERY)) return;
     this.sent = 0; this.lastSent = key;
