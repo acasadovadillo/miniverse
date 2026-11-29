@@ -270,7 +270,7 @@ export class Body {
 
   // ---------- the surface, every frame (§2.3) ----------
   surfaceStep(dt, p) {
-    const g = this.game, sc = g.scene, w = g.world, inWorld = sc === w, out = inWorld && !g.indoors;
+    const g = this.game, sc = g.scene, w = g.world, inWorld = sc === w, out = inWorld && !g.indoors && !p.pose?.tent;   // (in a tent: under its canvas, rest.js)
     const info = g.days?.info || {}, rainDay = !!info.rain, raining = out && rainDay, wade = !!p.wading && !p.swim;
     const still = !!(p.pose || p.boat || p.aboard || p.mount);
     // Snow: settles outdoors while it snows (not under a roof); melts indoors, by a fire and above 1 °C, into wet. (Before
@@ -367,7 +367,7 @@ export class Body {
     this.cl = clothesOf(g.inv?.equip, this.cl);
     const cave = sc?.kind === 'grid';
     e.cave = cave;
-    e.indoors = !!g.indoors;
+    e.indoors = !!g.indoors || !!p.pose?.tent;   // (in a tent: out of the wind and the rain, rest.js)
     e.Tl = TEMP.tlRef;
     if (!cave && sc === w && w?.gen) e.Tl = climate(p.x, p.y, w.gen.seed, this._clim).Tl;
     e.season = days?.localSeason ?? 0;
@@ -456,7 +456,7 @@ export class Body {
     out.length = 0;
     const g = this.game, p = g.player;
     if (!p || !this.counts) return out;
-    const eq = g.inv?.equip || {}, snowing = !!g.days?.info?.snow && g.scene === g.world && !g.indoors;
+    const eq = g.inv?.equip || {}, snowing = !!g.days?.info?.snow && g.scene === g.world && !g.indoors && !p.pose?.tent;
     // good news (in REMARKS order)
     const today = g.days?.dayIndex;
     if (this.freshUntil - FRESH_MS + FRESH_REMARK_MS > Date.now()) out.push('fresh');

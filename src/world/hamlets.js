@@ -346,6 +346,7 @@ export function landmarkLayout(id) {
     P.add(turnBlueprint(hutBlueprint('tejado_gris'), 0, -9, -6, [6, 6]));
     P.pen(-2, -7, 8, 3, 'valla_piedra', [[-2, -2], [-2, -1]]);
     P.put('spring:trough', -7.2, 4.2, Math.PI * 0.9, { r: 2 }).put('stone_trough', 2.2, -5.6).put('hayrick', 6, -4.6).put('firewood', -10.4, -3, Math.PI / 2).put('stone_bench', -3.6, 1.8).put('chop_block', -10.8, 1.2);
+    P.put('comedero', 4.2, -1.4, 0.1);   // (in the fold, after the rest: the keys of what was there before stay as they were)
     P.path(-6, 0, -6, 0).path(-6, 1, -4, 1).path(-3, -2, -3, 1);
     P.work(0.5, -1, -1.2);
   } else if (id === 'santuario') {

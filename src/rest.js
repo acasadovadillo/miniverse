@@ -12,6 +12,8 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
 const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
+// (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
+const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
 const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 
 export class Rest {
@@ -39,6 +41,7 @@ export class Rest {
     const p = this.p, along = dirOf(o.yaw);
     // (como en Minecraft: con criaturas cerca no se puede descansar)
     if (this.game.gamemode === 'survival' && this.game.mobs?.near(p.x, p.y, 8)) { hud.toast('No puedes descansar: hay criaturas cerca', 'warn'); return; }
+    if (o.tent || o.placed === 'tent') return this.tentLie(o);
     const foot = o.placed === 'cama_nino' ? 0.85 : 1.05;   // (de los pies a la cabecera)
     const spot = (x, y) => [x + along[0] * foot, y + along[1] * foot];
     // (a neighbour asleep in it: their house)
@@ -52,6 +55,23 @@ export class Rest {
     }
     this.take({ kind: 'lie', yaw: Rest.yaw(-along[0], -along[1]) + Math.PI, h: BED }, at[0], at[1]);
     this.twin = p.pose ? twin : null;
+  }
+  // In a tent (a place's, explore.js, or one built: its mouth to +z, three/places3d.js tent): on its bedding, the head on the
+  // pillow at the back, the feet to the mouth. pose.tent: under its canvas, no rain nor snow (body.js)
+  tentLie(o) {
+    const s = Math.sin(o.yaw || 0), c = Math.cos(o.yaw || 0), at = (u, z) => [o.x + u * c + z * s, o.y - u * s + z * c];
+    const [x, y] = at(TENT_U, TENT_Z);
+    this.take({ kind: 'lie', yaw: o.yaw || 0, h: TENT_H, tent: true }, x, y);
+    this.twin = null;
+  }
+  // Sitting on the edge of a jetty (explore.js jettyEdge: the spot, facing out over the water): the hip on its planks, the
+  // legs hanging. pose.edge: the seat is the deck (actors.js, another player seen on it)
+  edge(x, y, yaw) {
+    if (this.game.carry?.refuse()) return;
+    const p = this.p;
+    if (!p || p.swim) return;
+    if (p.pose) this.stand();
+    this.take({ kind: 'sit', yaw, h: EDGE, edge: true }, x, y);
   }
   // In a tub (banera: two tiles long, the taps at the anchor's end): sitting with the back at the far end, facing the
   // taps. body.bathe checks first (the arms, the water, another bather) and runs the bath

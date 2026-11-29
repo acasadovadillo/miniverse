@@ -8,7 +8,7 @@ import { towerColliders, lighthouseColliders, chestSpot, poiModel, TOWER, GALLER
 import { wrapIndex, dxOf } from './world/planet.js';
 import { Lookout } from './lookout.js';
 import { houseBlueprint, houseSize, byChunk } from './world/blueprints.js';
-import { hamletPlan, campPlan, campOf, wreckPlan, templePlan, keeperPlan, landmarkPlan, liveryOf, deckHeight, deckBox, deckColliders } from './world/hamlets.js';
+import { hamletPlan, campPlan, campOf, wreckPlan, templePlan, keeperPlan, landmarkPlan, liveryOf, deckHeight, deckBox, deckColliders, JETTY_Y } from './world/hamlets.js';
 import { placeBoxes, bounds, solidsOf, hull } from './world/fit.js';
 import { torParts, greatR } from './world/treedims.js';
 import { B, WATER_Y } from './world/biomes.js';
@@ -36,6 +36,10 @@ const TAKES = [[/^(hayrick|hay_pile)/, 'heno', 2, 3, 4], [/^firewood/, 'madera',
 const BARREL = { farmers: 'potato', shepherds: 'lana', miners: 'carbon', fishing: 'manzana', woodcutters: 'manzana' };
 const SHELF = { farmers: 'trigo', shepherds: 'lana', miners: 'cobre', fishing: 'cuerda', woodcutters: 'tablas' };
 // (and the furniture of its houses, by its piece: what it gives (by the trade, or one thing), how many and in how many days)
+// (a place's feeder: two of hay fill it, and it stays full this many days; what one gets for it, once a day: feed)
+const FEED_HAY = 2, FEED_DAYS = 3, FEED_REP = 3;
+// (sitting on a jetty's edge: how far in from it the hip goes, and how near one has to be)
+const EDGE_IN = 0.15, EDGE_NEAR = 1.4;
 const HOUSE_TAKES = { barril: [BARREL, 1, 2, 4], estanteria: [SHELF, 1, 2, 5], comoda: ['tela', 1, 1, 6], armario: ['tela', 1, 2, 6], mesita: ['cuerda', 1, 1, 6] };
 
 const NINE = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -565,6 +569,7 @@ export class Explore {
       } else if (o.decor.startsWith('signpost')) { const m = this.postOf(p, o); out.objects.push(m ? { ...o, decor: m } : o); }
       else if (camp === 1 && o.decor.startsWith('tent:')) out.objects.push({ ...o, decor: o.decor.replace(':open', ':shut'), key: `${o.key}:shut` });
       else if (o.decor.startsWith('crop:') && this.reaped(p, o)) continue;   // (taken: the bare tilled earth stays, reap)
+      else if (o.decor === 'comedero') { const f = this.fed(p, o); out.objects.push({ ...o, decor: f ? 'comedero:2' : 'comedero:0', key: `${o.key}:${f ? 1 : 0}` }); }   // (empty but for a few strands, till somebody fills it: feed)
       else out.objects.push(o);
       if (o.walk) continue;
       const m = o.decor, local = solidsOf(m);
@@ -697,6 +702,53 @@ export class Explore {
     for (const q of this.formedAround(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))) if (this.planOf(q)?.placed?.[`${tx},${ty}`]) return true;
     return false;
   }
+  // A place's feeder filled with hay (d.fed of the place's chunk, by its key: the day): full for FEED_DAYS. Filling it is
+  // thanked: the reputation, once a day, and whoever of the place is near says so
+  fed(poi, o) { const day = this.reapRec(poi)?.fed?.[`${poi.key}|${o.key}`]; return day !== undefined && this.game.days.dayIndex - day < FEED_DAYS; }
+  feed(poi, o) {
+    const g = this.game;
+    if (this.fed(poi, o)) return;
+    if (g.gamemode === 'survival' && g.inv.count('heno') < FEED_HAY) { g.gather.float(t('place.feed.need', { n: FEED_HAY }), '#ffb0a0'); Audio.error(); return; }
+    if (g.gamemode === 'survival') g.inv.remove('heno', FEED_HAY);
+    const d = this.reapRec(poi, true), today = g.days.dayIndex, fed = (d.fed ||= {});
+    const first = !Object.entries(fed).some(([k, v]) => k.startsWith(`${poi.key}|`) && v === today);   // (the thanks, once a day for the place)
+    fed[`${poi.key}|${o.key}`] = today;
+    Audio.place();
+    this.world.delta(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK), true);
+    this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
+    if (first) g.rep?.change(FEED_REP, 'feed');
+    const who = (residentsOf(this, poi) || []).find(q => q.here && Math.hypot(q.x - o.x, q.y - o.y) < 14);
+    g.gather.float(who ? t('place.feed.thanks', { name: who.name }) : t('place.feed.done'), '#bdf0a0');
+    g.onSave?.();
+  }
+  // Where one would sit on the edge of a jetty d (a place's or one built), from p standing on it: the nearest of its far end and
+  // its two sides that has water under the legs, with the hip EDGE_IN from it, facing out; or null (not on it, or too far)
+  // (boats: [[x, y]] moored by it, none under the legs)
+  jettyEdge(p, d, boats = null) {
+    if (!d || d.kind !== 'jetty') return null;
+    const s = Math.sin(d.yaw), c = Math.cos(d.yaw), dx = p.x - d.x, dy = p.y - d.y, z = dx * s + dy * c, u = dx * c - dy * s;
+    if (Math.abs(u) > 0.97 || z < -0.55 || z > d.L - 0.36) return null;
+    const cl = (v, a, b) => Math.max(a, Math.min(b, v)), W = 0.97 - EDGE_IN, far = d.L - 0.36 - EDGE_IN;
+    // (local u, z of the spot and the way it faces, local too)
+    const spots = [[cl(u, -0.6, 0.6), far, 0, 1], [W, cl(z, 1.5, far - 0.4), 1, 0], [-W, cl(z, 1.5, far - 0.4), -1, 0]];
+    let best = null;
+    for (const [su, sz, fu, fz] of spots) {
+      const r = Math.hypot(su - u, sz - z);
+      if (r > EDGE_NEAR || (best && r >= best.r)) continue;
+      const x = d.x + su * c + sz * s, y = d.y - su * s + sz * c, wx = fu * c + fz * s, wy = -fu * s + fz * c;
+      if (!this.world.natWater(x + wx * 0.6, y + wy * 0.6) || boats?.some(b => Math.hypot(b[0] - x - wx * 0.6, b[1] - y - wy * 0.6) < 1.5)) continue;
+      best = { r, x, y, yaw: Math.atan2(wx, wy) };
+    }
+    return best;
+  }
+  edgeAct(e) { return { x: e.x, y: e.y, hx: 0.45, hy: 0.45, h: 0.5, lift: JETTY_Y, act: () => ({ text: t('place.jetty.sit'), run: () => this.game.rest.edge(e.x, e.y, e.yaw) }) }; }
+  // The edge of a jetty one has built, under p (game.js aim and E): its act, or null
+  builtEdge(p) { const d = this.world.deckOf?.(Math.floor(p.x), Math.floor(p.y)), e = d && this.jettyEdge(p, d); return e ? this.edgeAct(e) : null; }
+  // Is there a seat of a place at (x, y), a stone bench or a log? (another player seen sitting there: three/actors.js)
+  seatAt(x, y) {
+    for (const q of this.formedAround(Math.floor(x / CHUNK), Math.floor(y / CHUNK))) { const L = this.planOf(q); if (L) for (const list of L.objs.values()) for (const o of list) if (/^(stone_bench|log$)/.test(o.decor || '') && Math.hypot(o.x - x, o.y - y) < 1.1) return true; }
+    return false;
+  }
   // Sitting on a place's stone bench: on the side of it one comes from (it has no back)
   sitOn(o) {
     const p = this.game.player, s = Math.sin(o.yaw || 0), c = Math.cos(o.yaw || 0), z = (p.x - o.x) * s + (p.y - o.y) * c;
@@ -721,8 +773,17 @@ export class Explore {
       const k = TAKES.find(r => r[0].test(o.decor)), id = k && (k[1] || BARREL[L.specialty] || 'manzana');
       if (k && ITEMS[id] && !this.reaped(poi, o, k[4])) out.push({ x: o.x, y: o.y, hx: 0.6, hy: 0.6, h: 1, lift: o.z || 0, act: () => ({ text: t('place.take', { item: ITEMS[id].name.toLowerCase() }), run: () => this.reap(poi, o, id, k.slice(2)) }) });
       if (o.decor === 'stone_bench') out.push({ x: o.x, y: o.y, hx: 0.9, hy: 0.4, h: 0.5, lift: o.z || 0, act: () => ({ text: t('place.sit'), run: () => this.sitOn(o) }) });
+      // (a tent: lie in it, or sleep, as in a bed; shut with a traveller asleep in it, taken: travellers.js. A deserted camp's,
+      // shut, one may still crawl in)
+      if (o.decor.startsWith('tent:')) {
+        const taken = poi.kind === 'campamento' && !this.deserted(poi) && this.game.travellers?.campState(poi) === 1;
+        out.push({ x: o.x, y: o.y, hx: 1, hy: 1, h: 1.5, lift: o.z || 0, act: () => (taken ? { text: t('place.tent.taken'), run: () => Audio.error() } : { text: this.game.carry?.dropFirst?.() || t('place.tent.use'), run: () => this.game.bed({ tent: true, fixed: true, x: o.x, y: o.y, yaw: o.yaw || 0 }) }) });
+      }
+      if (o.decor === 'comedero' && !this.fed(poi, o)) out.push({ x: o.x, y: o.y, hx: 0.55, hy: 0.35, h: 0.5, lift: o.z || 0, act: () => ({ text: t('place.feed.fill'), run: () => this.feed(poi, o) }) });
       if (o.decor.startsWith('bell_frame')) out.push({ x: o.x, y: o.y, hx: 0.8, hy: 0.6, h: 2.4, lift: o.z || 0, act: () => ({ text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink() }) });
     }
+    // (its jetty: sitting on the edge, the legs over the water; with the rod, one fishes seated: fishing.js)
+    for (const d of L.decks) { const e = this.jettyEdge(p, d, L.boats); if (e) out.push(this.edgeAct(e)); }
     // (the barrels, the chests of drawers and the shelves inside its houses: pieces, not things of its own; each by its tile)
     for (const [key, v] of Object.entries(L.placed)) {
       const k = HOUSE_TAKES[v.split('@')[0]];
@@ -740,6 +801,7 @@ export class Explore {
     if (scene === this.world) {
       for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traders.get(q.key); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q) }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
       for (const q of this.ownLights(p, 2.6)) return this.ownLightAction(q);
+      { const e = this.builtEdge(p); if (e) return e.act(); }
       const H = this.hamletNear(p.x, p.y, 2.2), poi = H?.kind === 'aldea' ? H : this.poiNear(p.x, p.y, 2.2);
       if (!poi) return null;
       if (poi.kind === 'cueva' && Math.hypot(p.x - poi.x, p.y - poi.y) < 2.2) return { text: t('place.cave.enter'), run: () => this.enterCave(poi, 1) };
@@ -798,6 +860,7 @@ export class Explore {
     const g = this.game, out = [];
     if (scene === this.world) {
       for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) for (const a of this.formedAct(p, q)) out.push({ kind: 'sys', e: a.who || null, box: box(a.x, a.y, a.hx, a.hy, 0, a.who ? g.view3d?.personHeight?.(a.who, 1.6) ?? 1.6 : a.h), act: a.act });
+      { const e = this.builtEdge(p); if (e) out.push({ kind: 'sys', e: null, box: box(e.x, e.y, e.hx, e.hy, 0, e.h), act: e.act }); }
       for (const q of this.ownLights(p, 4)) { if (p.tower?.gallery && p.floor > 4) out.push({ kind: 'sys', e: null, box: box(q.x, q.y + 1.14, 0.42, 0.4, GALLERY.H - 0.06, GALLERY.H + 0.16), act: () => this.ownLightAction(q) }); else out.push({ kind: 'sys', e: null, box: box(q.x, q.y, 1.2, 1.2, 0, 4), act: () => this.ownLightAction(q) }); }
       const H = this.hamletNear(p.x, p.y, 4), poi = H?.kind === 'aldea' ? H : this.poiNear(p.x, p.y, 4);
       if (!poi) return out.length ? out : null;

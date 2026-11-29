@@ -804,6 +804,7 @@ export class Game {
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: o.fixed ? null : pick };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
+    if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
     if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || 'Sentarse', run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
@@ -860,7 +861,7 @@ export class Game {
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
   async bed(o) {
     if (this.carry.refuse()) return;
-    if (!o.fixed) this.bedSpawn(o);   // (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
+    if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     this.busy = true;
     const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), t('bed.nothing')]);
