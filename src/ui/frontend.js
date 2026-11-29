@@ -336,7 +336,7 @@ export function paneNav(el, { skip = null } = {}) {
 // ← → or A D change it (with Shift, four steps), Enter flips a choice of two, R puts def back (or calls onReset). colours: a
 // swatch for each value, which can be clicked. disabled: it is seen and cannot be changed. other: what it says with a value that is
 // none of them
-export function optionRow({ label, desc = '', get, set, values, min, max, step = 1, def, onReset, colours, disabled = false, other }) {
+export function optionRow({ label, desc = '', get, set, values, min, max, step = 1, def, onReset, colours, disabled = false, other, format }) {
   const range = min !== undefined, opts = range ? null : values || [[true, t('common.yes')], [false, t('common.no')]];
   const el = make('div', 'row fe-opt'), prev = make('button', 'fe-arrow', '‹'), val = make('b'), next = make('button', 'fe-arrow', '›');
   el.dataset.desc = desc;
@@ -364,7 +364,7 @@ export function optionRow({ label, desc = '', get, set, values, min, max, step =
   }
   function refresh() {
     const v = get();
-    if (range) { val.textContent = String(v); bar.style.setProperty('--v', String((v - min) / (max - min))); return; }
+    if (range) { val.textContent = format ? format(v) : String(v); bar.style.setProperty('--v', String((v - min) / (max - min))); return; }
     const i = opts.findIndex(o => o[0] === v);
     val.textContent = opts[i]?.[1] ?? other ?? String(v ?? '');
     if (sw) [...sw.children].forEach((b, k) => b.classList.toggle('on', k === i));

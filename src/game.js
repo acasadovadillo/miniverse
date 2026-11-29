@@ -163,6 +163,9 @@ export const RULES = { keepInventory: false, doMobSpawning: true, doWeatherCycle
 const TAVERN_SEATS = new Set(['silla', 'taburete', 'barber_chair']);   // (en la taberna, quien quiere se sienta)
 // (no key held: what a rearing horse's rider moves with, horse.js held; frozen, never written)
 const NO_KEYS = Object.freeze({ up: false, down: false, left: false, right: false, run: false, sprint: false, use: false, space: false, dive: false, mapFast: false });
+// The beds and the seats of anybody's house, a neighbour's or a hamlet's, are used as one's own (the user's list, 2026-11-29: «any
+// bed can be used»); the rest of what is fixed there is not touched
+const REST_ANY = new Set(['cama', 'cama_nino', 'cama_doble', 'silla', 'taburete', 'sofa', 'sillon', 'pew']);
 const AIM_REACH = 2;   // lo que se apunta con el ratón se usa si está a esto como mucho (casillas)
 const LIGHTS = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'post_lantern']);
 const BEDS = new Set(['cama', 'cama_nino', 'cama_doble']);   // lo colocado que se apaga y se enciende con E
@@ -640,7 +643,7 @@ export class Game {
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
-    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost') && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y))).sort((a, b) => dist(a) - dist(b));
+    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || REST_ANY.has(o.placed)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y))).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
     if (o) return this.inB(this.placedAction(o, true), o);
     const hearth = sc.hearthNear?.(p.x, p.y);
@@ -685,7 +688,7 @@ export class Game {
     const sees = (x, y) => !sc.reaches || sc.reaches(p.x, p.y, x, y);
     // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
-      if ((o.fixed && !STATIONS[o.placed] && !FIRE_MS[o.placed] && o.placed !== 'signpost' && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !sees(o.x, o.y))) continue;
+      if ((o.fixed && !STATIONS[o.placed] && !FIRE_MS[o.placed] && o.placed !== 'signpost' && !REST_ANY.has(o.placed) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !sees(o.x, o.y))) continue;
       // (en el establo abierto se entra: sus paredes, por separado, y el tejado desde fuera)
       if (o.placed === 'establo' && o.model !== 'establo:shut') {
         const yaw = o.yaw ?? yawOf(o.rot), walls = solidsOf('establo').filter(s => s[1] < 1), roof = this.ranch.houseAround(p) === o ? [] : [[-2, 1.95, -1.5, 2, 3, 1.5]];
@@ -797,7 +800,7 @@ export class Game {
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: o.fixed ? null : pick };
-    if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: pick };   // (with something in the arms: put it down first, carry.js)
+    if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew') return { text: this.carry.dropFirst() || 'Sentarse', run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
@@ -854,8 +857,8 @@ export class Game {
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
   async bed(o) {
     if (this.carry.refuse()) return;
-    this.bedSpawn(o);   // (como en Minecraft: usar la cama la hace tu punto de reaparición)
-    if (o.placed === 'cama_doble') return this.family.bed(o);
+    if (!o.fixed) this.bedSpawn(o);   // (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
+    if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     this.busy = true;
     const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), t('bed.nothing')]);
     this.busy = false;

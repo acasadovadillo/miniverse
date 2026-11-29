@@ -19,7 +19,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 
 // The years of a look (age slider 0..100 = 25..90; a child, mh.kid, counts as 25: the young skin, no grey)
-export const yearsOf = mh => (mh?.kid ? 25 : 25 + clamp(num(mh?.macro?.age, 0), 0, 100) * 0.65);
+// (macro.years: the years chosen in the creator, 20 to 65 (ui/creatornew.js), its age set to match)
+export const yearsOf = mh => (mh?.kid ? 25 : Number.isFinite(mh?.macro?.years) ? clamp(mh.macro.years, 18, 90) : 25 + clamp(num(mh?.macro?.age, 0), 0, 100) * 0.65);
 // A child (mh.kid, folk.js kidMh): MakeHuman's child shape (its 11-year-old) taken a little past itself, away from the
 // young adult, for the head and the limbs of a child of six or seven; then scaled to the game's child height, about 1.16 m
 // (the height slider: 6 % either way). Only the lean and heavy corners: no muscle, chest, height nor proportions

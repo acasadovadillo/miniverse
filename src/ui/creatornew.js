@@ -16,6 +16,25 @@ export const NEW_PAGES = ['cuerpo', 'cabeza', 'ajuste', 'piel', 'cara', 'pelo'];
 export const NEW_SHOTS = { cuerpo: 'body', cabeza: 'face', ajuste: 'close', piel: 'close', cara: 'close', pelo: 'face' };
 const ORIGINS = ['af', 'as', 'ca'];
 const BODY = [['height', -100, 100], ['weight', -100, 100], ['muscle', -100, 100], ['age', 0, 100], ['chest', -100, 100], ['prop', -100, 100]];
+// Height, weight and age in the player's own units (the user's list, 2026-11-29): cm, kg and years, turned into MakeHuman's
+// sliders. The height each origin and sex stands at with its slider at 0 (MhPerson.height, measured), and how far the
+// slider takes it: down 16.5 cm at -100, up 32.7 cm at +100 (twice MakeHuman's own range), never over 1.95 m (person.js)
+const BASE_CM = { chica: { ca: 161.8, af: 168.3, as: 150.7 }, chico: { ca: 176.6, af: 183.2, as: 164.7 } }, DOWN_CM = 0.165, UP_CM = 0.327, TOP_CM = 195;
+const CM = [134, 195], KG = [35, 140], YEARS = [20, 65];
+export function baseCm(look) {
+  const m = look.mh?.macro || {}, B = BASE_CM[look.sex === 'chico' ? 'chico' : 'chica'], w = Object.fromEntries(ORIGINS.map(o => [o, Math.max(0, m[o] ?? (o === 'ca' ? 100 : 0))]));
+  const sum = ORIGINS.reduce((a, o) => a + w[o], 0) || 1;
+  return ORIGINS.reduce((a, o) => a + B[o] * w[o] / sum, 0) - 0.03 * Math.max(0, m.age || 0);
+}
+export const cmOf = look => { const h = look.mh?.macro?.height || 0, b = baseCm(look); return Math.min(TOP_CM, b + (h < 0 ? DOWN_CM : UP_CM) * h); };
+const heightFor = (look, cm) => { const b = baseCm(look); return Math.max(-100, Math.min(100, Math.round((cm - b) / (cm < b ? DOWN_CM : UP_CM)))); };
+// (the body's mass: its index from the weight slider (thin to heavy, 17 to 32.5) and the muscle, times the height squared)
+const bmiOf = m => 21.5 + ((m.weight || 0) < 0 ? 0.045 : 0.11) * (m.weight || 0) + 0.03 * (m.muscle || 0);
+export const kgOf = look => bmiOf(look.mh?.macro || {}) * (cmOf(look) / 100) ** 2;
+const weightFor = (look, kg) => { const m = look.mh?.macro || {}, bmi = kg / (cmOf(look) / 100) ** 2 - 21.5 - 0.03 * (m.muscle || 0); return Math.max(-100, Math.min(100, Math.round(bmi / (bmi < 0 ? 0.045 : 0.11)))); };
+// (years: MakeHuman's age is 25 to 90; under 25 the young body; the years chosen kept to be shown as chosen)
+export const yearsOfLook = look => { const m = look.mh?.macro || {}; return Math.max(YEARS[0], Math.min(YEARS[1], Math.round(m.years ?? 25 + (m.age || 0) * 0.65))); };
+const setYears = (m, y) => { m.years = y; m.age = Math.max(0, Math.round((y - 25) / 0.65)); };
 // The face sliders' groups, in the order the creator shows them (the sliders themselves come with the data: mh_pack.py)
 const GROUPS = ['eyes', 'brows', 'nose', 'mouth', 'jaw', 'cheeks', 'forehead', 'ears', 'head'];
 const FACE_IDS = {
@@ -43,6 +62,7 @@ export function ensureMh(look) {
   if (!SKIN_TONES.includes(look.skin)) look.skin = nearestTone(look.skin || '#c99c76');   // (a tone of before: the nearest of the new palette)
   const p = presetOf(look.mh.preset), sex = look.sex === 'chico' ? 'chico' : 'chica';
   if (p && p.sex !== sex) look.mh = { ...fromPreset(samePlace(p.id, sex), look.mh.macro), skin: look.mh.skin, ...(look.mh.eye2 && { eye2: look.mh.eye2 }) };   // (the sex changed: the same head of the other)
+  if (look.mh.macro?.years != null) setYears(look.mh.macro, look.mh.macro.years);   // (the years chosen, over the head's own age)
   return look.mh;
 }
 // (what is saved, packMh: folk.js, where game.js finds it too)
@@ -96,7 +116,7 @@ export class DualPreview {
 export function newRows({ add: add0, look, rebuild, preview }) {
   const mh = () => ensureMh(look), extras = [], created = new Map();
   const add = (pg, id, opt, o) => { created.set(id, opt.el); add0(pg, id, opt, o); };
-  const range = (pg, id, label, min, max, get, set, o = {}) => add(pg, id, optionRow({ label, min, max, step: 5, def: o.def ?? 0, get, set: v => { set(v); rebuild(); } }), o);
+  const range = (pg, id, label, min, max, get, set, o = {}) => add(pg, id, optionRow({ label, min, max, step: o.step ?? 5, def: o.def ?? 0, format: o.format, get, set: v => { set(v); rebuild(); } }), o);
   // Body: the origin (three, mixed as they are: a third each is an even mix) and the six of the body
   const rows = {
     origins: () => ORIGINS.forEach(o => range('cuerpo', 'origin_' + o, t(`gui.creator.row.origin_${o}`), 0, 100, () => mh().macro[o] ?? (o === 'ca' ? 100 : 0), v => {
@@ -105,54 +125,19 @@ export function newRows({ add: add0, look, rebuild, preview }) {
       m[o] = v;
       if (!ORIGINS.some(k => m[k] > 0)) m[o] = 5;   // (never none)
     }, { def: o === 'ca' ? 100 : 0, desc: 'gui.creator.desc.origin' })),
-    body: () => BODY.forEach(([id, min, max]) => range('cuerpo', 'body_' + id, t(`gui.creator.row.${id}`), min, max, () => mh().macro[id] ?? 0, v => { mh().macro[id] = v; },
-      { desc: `gui.creator.desc.${id}` })),
+    body: () => BODY.forEach(([id, min, max]) => {
+      const o = { desc: `gui.creator.desc.${id}` }, label = t(`gui.creator.row.${id}`);
+      if (id === 'height') range('cuerpo', 'body_height', label, CM[0], CM[1], () => Math.round(cmOf(look)), v => { mh().macro.height = heightFor(look, v); }, { ...o, step: 1, def: Math.round(baseCm(look)), format: v => `${v} cm` });
+      else if (id === 'weight') range('cuerpo', 'body_weight', label, KG[0], KG[1], () => Math.round(kgOf(look)), v => { mh().macro.weight = weightFor(look, v); }, { ...o, step: 1, def: Math.round(bmiOf({}) * (cmOf(look) / 100) ** 2), format: v => `${v} kg` });
+      else if (id === 'age') range('cuerpo', 'body_age', label, YEARS[0], YEARS[1], () => yearsOfLook(look), v => { setYears(mh().macro, v); }, { ...o, step: 1, def: 25, format: v => t('gui.creator.years', { n: v }) });
+      else range('cuerpo', 'body_' + id, label, min, max, () => mh().macro[id] ?? 0, v => { mh().macro[id] = v; }, o);
+    }),
   };
-  // Head: the light to judge the skin, the heads of the sex (‹ name ›) and their portraits
+  // Head: the light to judge the skin and the mood
   function headRows() {
     add('cabeza', 'light', optionRow({ label: t('gui.creator.row.light'), values: LIGHT_IDS.map(id => [id, t(`gui.creator.light.${id}`)]), get: () => preview.state.light, set: id => preview.setLight(id) }));
     add('cabeza', 'mood', optionRow({ label: t('gui.creator.row.mood'), values: MOOD_IDS.map(id => [id, t(`gui.creator.mood.${id}`)]), get: () => preview.state.mood, set: id => preview.setMood(id) }), { desc: 'gui.creator.desc.mood' });
-    const all = () => presetsFor(look.sex === 'chico' ? 'chico' : 'chica');
-    const head = optionRow({ label: t('gui.creator.row.head'), values: PRESETS.map(p => [p.id, t(`mh.preset.${p.id}`)]), get: () => mh().preset, set: id => pickHead(id) });
-    // (← → go round the heads of this sex only)
-    const step = d => { const list = all(), i = list.findIndex(p => p.id === mh().preset); pickHead(list[(i + d + list.length) % list.length].id); head.refresh(); paintGrid(); };
-    const key = head.key;
-    head.key = e => { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code]; if (d) { if (!e.repeat) step(d); return true; } return key(e); };
-    add('cabeza', 'head', head, { desc: 'gui.creator.desc.head' });
-    const grid = document.createElement('div');
-    grid.className = 'cr-heads';
-    extras.push({ el: grid, after: 'head' });
-    let painted = '';
-    function paintGrid() {
-      const list = all(), key = list.map(p => p.id).join() + '|' + [look.skin, look.hair, look.hairStyle, look.eyes].join();
-      for (const b of grid.children) b.classList.toggle('on', b.dataset.id === mh().preset);
-      if (key === painted) return;
-      painted = key;
-      grid.replaceChildren(...list.map(p => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.tabIndex = -1; b.dataset.id = p.id; b.title = t(`mh.preset.${p.id}`);
-        b.classList.toggle('on', p.id === mh().preset);
-        const c = document.createElement('canvas'); c.width = 84; c.height = 100;
-        const name = document.createElement('span'); name.textContent = t(`mh.preset.${p.id}`);
-        b.append(c, name);
-        b.onclick = () => { pickHead(p.id); head.refresh(); paintGrid(); };
-        return b;
-      }));
-      // (each portrait drawn by the preview between two frames, with your colours and hair)
-      preview.loading.then(P => {
-        for (const b of grid.children) {
-          const p = presetOf(b.dataset.id), canvas = b.firstChild;
-          P.portrait({ ...look, mh: fromPreset(p, mh().macro) }, out => { const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(out, 0, 0, canvas.width, canvas.height); });
-        }
-      });
-    }
-    headRows.paint = paintGrid;
-  }
-  function pickHead(id) {
-    const p = presetOf(id);
-    if (!p) return;
-    look.mh = fromPreset(p, mh().macro);
-    rebuild();
+    // (the named heads and their portraits are gone, the user's list, 2026-11-29: the face is made in Fine tune, or at random)
   }
   // Fine tune: back to the head, then the sliders by groups
   function fineRows() {
@@ -220,11 +205,9 @@ export function newRows({ add: add0, look, rebuild, preview }) {
         x.row = at;
       }
     },
-    // Shown with their rows; the grid painted when it shows
+    // Shown with their rows
     paint() {
       for (const x of extras) x.el.hidden = !x.row || x.row.hidden;
-      const grid = extras.find(x => x.after === 'head');
-      if (grid && !grid.el.hidden) headRows.paint?.();
     },
   };
 }
@@ -233,6 +216,7 @@ export function newRows({ add: add0, look, rebuild, preview }) {
 export function randomNew(look) {
   const pick = a => a[Math.floor(Math.random() * a.length)], r = randomMh(look);
   look.mh = r.mh; look.skin = r.skin; look.eyes = r.eyes; look.hair = r.hair;
+  setYears(look.mh.macro, Math.max(YEARS[0], Math.min(YEARS[1], Math.round(20 + Math.random() * 45))));   // (20 to 65 years)
   // (now and then freckles, a mole or two, a little blush)
   const sk = look.mh.skin = { seed: 1 + Math.floor(Math.random() * 998) };
   if (Math.random() < 0.3 && SKIN_TONES.indexOf(look.skin) < 6) sk.freckles = 20 + Math.round(Math.random() * 12) * 5;

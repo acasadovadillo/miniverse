@@ -785,7 +785,9 @@ export class Fx {
       seen.add(f);
       let el = this.tags.get(f);
       if (!el) { el = document.createElement('div'); el.className = 'floater'; el.textContent = f.text; el.style.color = f.color; this.layer.appendChild(el); this.tags.set(f, el); }
-      const y = this.view.groundY(game.scene, f.x, f.y) + 2.1 + (f.row || 0) * 0.32 + f.t * 0.6;
+      // (over the player's own head when it rose where they stand: a tall body's or a child's, not at a fixed 2.1 m)
+      const pm = this.view.actors?.player, pl = game.player, by = pm?.person?.head && pl && Math.hypot(f.x - pl.x, f.y - pl.y) < 0.8 ? (pm.person.head.getWorldPosition(v3), v3.y + 0.42) : this.view.groundY(game.scene, f.x, f.y) + 2.1;
+      const y = by + (f.row || 0) * 0.32 + f.t * 0.6;
       v3.set(f.x, y, f.y).project(cam);
       el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, -50%)`;
       el.style.opacity = String(Math.min(1, 2.5 - f.t * 1.8));

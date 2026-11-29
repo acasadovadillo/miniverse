@@ -11,6 +11,7 @@ import { photoBases } from './textures.js';
 import * as THREE from 'three';
 import { Outline } from './outline.js';
 import { AimDot } from '../ui/aimdot.js';
+import { AnimalMarks } from './animalmarks.js';
 import { CAM, PITCH, DIST, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
@@ -575,6 +576,7 @@ export class View3D {
     this.tables3d.update(game, scene, dt);
     this.landmarks.update(game, scene, t);   // (before fx: it gives the far beams)
     this.fx.update(game, scene, sdt, t);
+    (this.marks ||= new AnimalMarks(this)).update(game, scene);   // (a heart and a fork and knife over the animals: animalmarks.js)
     routeGround(this, game, scene, t);   // (the marked route on the ground: nothing at all without one, route3d.js)
     this.arrows.update(game, scene);
     this.guts.update(game, scene);

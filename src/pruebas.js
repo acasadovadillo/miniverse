@@ -2988,7 +2988,7 @@ async function soloTests(game) {
     $('s-menu').classList.add('show'); game.mainMenu.open(); game.mainMenu.use(null, null); $('m-multi').click();
     check([...document.querySelectorAll('#cr-tabs .fe-tab')].map(b => b.dataset.tab).join() === 'cuerpo,cabeza,ajuste,piel,cara,pelo', 'the six pages');
     const pages = { cuerpo: ['name', 'sex', 'origin_af', 'origin_as', 'origin_ca', 'body_height', 'body_weight', 'body_muscle', 'body_age', 'body_chest', 'body_prop', 'outfit', 'cloth', 'outer', 'accent'],
-      cabeza: ['light', 'mood', 'head'], ajuste: ['reset_face', ...FACE_SLIDERS.map(id => 'face_' + id)],
+      cabeza: ['light', 'mood'], ajuste: ['reset_face', ...FACE_SLIDERS.map(id => 'face_' + id)],
       piel: ['tone', 'freckles', 'moles', 'vitiligo', 'blush', 'blushC', 'kohl', 'kohlC', 'scar', 'scarK', 'tattoo', 'tattooK', 'tattooC'], cara: ['eyes', 'eye2', 'brows'], pelo: ['hairStyle', 'hair', 'beard', 'grey', 'hl', 'hlC'] };
     for (const [pg, ids] of Object.entries(pages)) {
       document.querySelector(`#cr-tabs [data-tab=${pg}]`).click();
@@ -2996,13 +2996,14 @@ async function soloTests(game) {
       check(![...document.querySelectorAll('#cr-rows .row:not([hidden])')].some(r => /mh\.|gui\./.test(r.textContent)), `${pg}: a raw key`);
       check(document.querySelectorAll('#cr-rows h4.cr-group:not([hidden])').length === (pg === 'ajuste' ? 9 : 0), `${pg}: the group titles of the fine tune`);
     }
+    // (the named heads are gone, 2026-11-29; height, weight and age in cm, kg and years, 20 to 65)
     document.querySelector('#cr-tabs [data-tab=cabeza]').click();
-    const grid = document.querySelector('#cr-rows .cr-heads'), headName = () => crRow('head').querySelector('b').textContent;
-    check(grid && !grid.hidden && grid.children.length === presetsFor(saved?.player?.look?.sex || 'chica').length, 'the grid of heads');
-    const first = headName();
-    while (!crRow('head').classList.contains('sel')) pauseKey('ArrowDown');
-    pauseKey('ArrowRight'); check(headName() !== first && grid.querySelector('.on')?.title === headName(), `→ the next head: ${first} ${headName()}`);
-    grid.children[5].click(); check(headName() === grid.children[5].title, 'a click on a portrait');
+    check(!document.querySelector('#cr-rows .cr-heads') && !crRow('head'), 'no named heads');
+    document.querySelector('#cr-tabs [data-tab=cuerpo]').click();
+    const val = id => crRow(id).querySelector('b').textContent, h0 = val('body_height');
+    check(/^\d{3} cm$/.test(h0) && /^\d{2,3} kg$/.test(val('body_weight')) && /^(2\d|[3-5]\d|6[0-5]) (years|años)$/.test(val('body_age')), `cm, kg, years: ${h0} ${val('body_weight')} ${val('body_age')}`);
+    while (!crRow('body_height').classList.contains('sel')) pauseKey('ArrowDown');
+    pauseKey('ArrowRight'); check(parseInt(val('body_height')) === parseInt(h0) + 1, `a centimetre more: ${h0} ${val('body_height')}`);
     document.querySelector('#cr-tabs [data-tab=ajuste]').click();
     const nose = crRow('face_nose_length'), v0 = nose.querySelector('b').textContent;
     while (!nose.classList.contains('sel')) pauseKey('ArrowDown');

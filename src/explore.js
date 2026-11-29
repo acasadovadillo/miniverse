@@ -28,6 +28,8 @@ import { apagada } from './opciones.js';
 import { ITEMS, PLACE_ITEMS, FIRE_MS, FIRE_FUEL } from './items.js';
 import { hud } from './ui/hud.js';
 import { t, fmt, getLang } from './i18n.js';
+const DRINK_DECOR = /^(spring:|stone_trough|trough|abrevadero|fountain)/;   // (the things of a place that hold water to drink: formedAct)
+const REGROW = 6;   // days a place's crop takes to grow again once taken (reap)
 
 const NINE = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -555,6 +557,7 @@ export class Explore {
         if (lit) out.lights.push({ x: o.x, y: o.y, z: 6, r: 60 });
       } else if (o.decor.startsWith('signpost')) { const m = this.postOf(p, o); out.objects.push(m ? { ...o, decor: m } : o); }
       else if (camp === 1 && o.decor.startsWith('tent:')) out.objects.push({ ...o, decor: o.decor.replace(':open', ':shut'), key: `${o.key}:shut` });
+      else if (o.decor.startsWith('crop:') && this.reaped(p, o)) continue;   // (taken: the bare tilled earth stays, reap)
       else out.objects.push(o);
       if (o.walk) continue;
       const m = o.decor, local = solidsOf(m);
@@ -664,6 +667,24 @@ export class Explore {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const p = this.poi(cx + dx, cy + dy); if (!p || Math.hypot(p.x - x, p.y - y) >= r + (p.form && p.kind === 'aldea' ? 24 : sizeOf(p))) continue; if (p.kind === 'aldea') return p; other ||= p; }
     return other;
   }
+  // A crop of a place taken (d.reaped of the place's chunk, by its key: the day): it grows again in REGROW days
+  reapRec(poi, create = false) { return this.world.delta(Math.floor(poi.x / CHUNK), Math.floor(poi.y / CHUNK), create); }
+  reaped(poi, o) { const day = this.reapRec(poi)?.reaped?.[`${poi.key}|${o.key}`]; return day !== undefined && this.game.days.dayIndex - day < REGROW; }
+  reap(poi, o, id) {
+    const g = this.game, d = this.reapRec(poi, true), n = 1 + Math.floor(ihash(Math.floor(o.x), Math.floor(o.y), g.days.dayIndex) * 2);
+    if (this.reaped(poi, o)) return;
+    (d.reaped ||= {})[`${poi.key}|${o.key}`] = g.days.dayIndex;
+    const left = g.inv.add(id, n);
+    if (left) g.gather.throwOut(id, left);
+    g.gather.float(`+${n} ${ITEMS[id].name}`, '#fff3c0');
+    Audio.blip();
+    this.world.delta(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK), true);   // (its chunk drawn again without it)
+    this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
+    g.onSave?.();
+    // (somebody of the place a few steps off sees it)
+    const who = (residentsOf(this, poi) || []).find(q => q.here && Math.hypot(q.x - o.x, q.y - o.y) < 12);
+    if (who) g.gather.float(t('place.crop.seen', { name: who.name }), '#ffb0a0');
+  }
   // What there is to do with what a place of now has near (x, y): its fires, its mine, its hatch, its people
   formedAct(p, poi) {
     const L = this.planOf(poi), out = [];
@@ -673,6 +694,14 @@ export class Explore {
     if (L.hatch && near(L.hatch[0], L.hatch[1], 2.6)) out.push({ x: L.hatch[0], y: L.hatch[1], hx: 0.85, hy: 0.85, h: 0.4, lift: L.lvl || 0, act: () => ({ text: t('place.temple.enter'), run: () => this.enterDungeon(poi) }) });
     if (poi.kind === 'faro' && L.chest && near(...L.chest, 1.6)) { const d = this.world.delta(Math.floor(poi.x / CHUNK), Math.floor(poi.y / CHUNK)), open = !!d?.opened?.[poi.key]; out.push({ x: L.chest[0], y: L.chest[1], hx: 0.45, hy: 0.45, h: 0.7, act: () => (open ? { text: t('place.chest.empty'), run: () => Audio.error() } : { text: t('place.chest.open'), run: () => this.openPoiChest(poi, this.world.delta(Math.floor(poi.x / CHUNK), Math.floor(poi.y / CHUNK), true)) }) }); }
     for (const list of L.objs.values()) for (const o of list) if (o.fireId && near(o.x, o.y, 2.6) && !o.decor.includes(':lit') && !this.fireLit(o.fireId, poi)) out.push({ x: o.x, y: o.y, hx: 0.5, hy: 0.5, h: o.decor.startsWith('brazier') ? 1.2 : 0.5, act: () => ({ text: t('fire.light'), run: () => this.lightFire(o, poi) }) });
+    // (what a place has to drink from: a spring's trough, a stone trough (the user's list, 2026-11-29: «the majada's trough
+    // cannot be drunk from»); and its ripe crops, taken: the folk of the place who see it say so)
+    for (const list of L.objs.values()) for (const o of list) {
+      if (!o.decor || !near(o.x, o.y, 2.4)) continue;
+      if (DRINK_DECOR.test(o.decor) && this.game.needs) out.push({ x: o.x, y: o.y, hx: 0.6, hy: 0.6, h: 0.9, lift: o.z || 0, act: () => ({ text: t('needs.drink_water'), run: () => this.game.needs.drinkAt(o.x, o.y) }) });
+      const c = /^crop:([^:]+):(\d)$/.exec(o.decor);
+      if (c && +c[2] >= 3 && ITEMS[c[1]] && !this.reaped(poi, o)) out.push({ x: o.x, y: o.y, hx: 0.5, hy: 0.5, h: 0.6, lift: o.z || 0, act: () => ({ text: t('place.crop.take', { item: ITEMS[c[1]].name.toLowerCase() }), run: () => this.reap(poi, o, c[1]) }) });
+    }
     for (const who of residentsOf(this, poi) || []) if (who.here && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who) }) });
     return out;
   }

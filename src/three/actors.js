@@ -439,6 +439,7 @@ export class Actors {
     if (m.kind === 'none') return;   // (sin modelo: ver make)
     this.pose(m, e, scene, dt, t, e === p ? game : null);
     if (m === this.player || e.remote) this.ghost(m, e === p ? game.gamemode === 'spectator' : e.gm === 3);   // (de espectador, medio transparente)
+    if (m.tag) tagOverHead(m);
   }
 
   // Mirar a quien se tiene al lado: quieto, sentado o tumbado, la cabeza (y un poco los hombros) se gira hacia la
@@ -1423,6 +1424,17 @@ function keys(list, k) {
   return list[list.length - 1][1];
 }
 
+// The name over the head at the head's own height, whoever's it is (a tall body, a child, riding, sitting, lying: the user's
+// list, 2026-11-29); a little over the top of the head, softly (its pose moves the head each frame)
+const TAG_V = new THREE.Vector3();
+function tagOverHead(m) {
+  const H = m.person?.head;
+  if (!H) return;
+  m.root.updateMatrixWorld(true);
+  H.getWorldPosition(TAG_V); m.root.worldToLocal(TAG_V);
+  const want = TAG_V.y + 0.34;
+  m.tag.position.y += (want - m.tag.position.y) * (Math.abs(want - m.tag.position.y) > 0.5 ? 1 : 0.25);
+}
 // El nombre encima de la cabeza (de los demás jugadores): se ve siempre, también a través de las paredes.
 // The label is painted once into a texture: if the game's font is not in yet, it is painted again (with its own width)
 // as soon as it arrives, so it never stays in the fallback font
