@@ -5208,5 +5208,9 @@
  "brawl.npc.flee": ["¡Socorro! ¡Ramiro!", "¡Ay! ¡Que me pegan! ¡Ramiro!", "¡Déjame en paz! ¡Ramirooo!"],
  "brawl.npc.beaten": ["Vale, vale… tú ganas.", "Uf… Esto no se va a quedar así.", "Ya está bien, ¿no?"],
  "brawl.npc.won": ["¡Y que no se te olvide!", "¿Has tenido bastante?", "La próxima vez, piénsatelo."],
- "rep.why.assault": "Pegar a un vecino"
+ "rep.why.assault": "Pegar a un vecino",
+ "gl.lost": "La tarjeta gráfica se ha reiniciado. Recuperando la imagen…",
+ "gl.saving": "Guardando la partida y recargando…",
+ "gl.lost_again": "La tarjeta gráfica se ha vuelto a reiniciar. Tu partida está guardada: recarga para seguir.",
+ "gl.reload": "Recargar"
 }

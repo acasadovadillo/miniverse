@@ -4919,5 +4919,9 @@
  "brawl.npc.flee": ["Help! Ramiro!", "Ow! Someone's hitting me! Ramiro!", "Leave me alone! Ramirooo!"],
  "brawl.npc.beaten": ["All right, all right… you win.", "Ugh… this isn't over.", "That's enough, isn't it?"],
  "brawl.npc.won": ["And don't you forget it!", "Had enough?", "Think twice next time."],
- "rep.why.assault": "Hitting a neighbour"
+ "rep.why.assault": "Hitting a neighbour",
+ "gl.lost": "The graphics card was reset. Getting the picture back…",
+ "gl.saving": "Saving the game and reloading…",
+ "gl.lost_again": "The graphics card was reset again. Your game is saved: reload to go on.",
+ "gl.reload": "Reload"
 }

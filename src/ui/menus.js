@@ -915,6 +915,50 @@ export function initMenus(game) {
   setInterval(() => { if (game.mode === 'play' && game.player) save(); }, AUTOSAVE_MS);
   const savedMsg = r => (r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
   addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host' }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
+  glRescue();
+
+  // The graphics card lost the picture (the browser reset it: the screen goes white, as the user saw, 2026-11-30). engine.js
+  // restored() makes it all again when the browser gives it back; if it does not within LOST_WAIT s, or it is lost again soon
+  // after, the game is saved and the page loaded again (once every RESCUE_GAP: if it keeps happening, a button instead)
+  function glRescue() {
+    const LOST_WAIT = 4000, AGAIN = 90000, RESCUE_GAP = 180000, KEY = 'miniverse-gl-rescue';
+    const canvas = game.view3d?.renderer?.domElement;
+    if (!canvas) return;
+    let lostAt = 0, restoredAt = 0, timer = null, box = null;
+    const note = (text, button) => {
+      if (!box) { box = document.createElement('div'); box.id = 'gl-lost'; box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#14161a;color:#eee;font:600 18px var(--font-ui,sans-serif);z-index:9999;text-align:center;padding:24px'; document.body.appendChild(box); }
+      box.innerHTML = '';
+      const p = document.createElement('div'); p.textContent = text; box.appendChild(p);
+      if (button) { const b = document.createElement('button'); b.textContent = t('gl.reload'); b.style.cssText = 'font:600 16px var(--font-ui,sans-serif);padding:10px 22px;border-radius:8px;border:0;cursor:pointer'; b.onclick = () => rescue(true); box.appendChild(b); }
+      box.style.display = 'flex';
+    };
+    const hide = () => { if (box) box.style.display = 'none'; };
+    const recent = () => { try { return Date.now() - (+sessionStorage.getItem(KEY) || 0) < RESCUE_GAP; } catch { return false; } };
+    async function rescue(byHand = false) {
+      clearTimeout(timer); timer = null;
+      if (!byHand && recent()) { note(t('gl.lost_again'), true); return; }
+      note(t('gl.saving'));
+      try { if (game.player && game.mode !== 'menu') await Promise.race([save({ upload: false }), new Promise(r => setTimeout(r, 6000))]); } catch (e) { reportFault(e, 'glRescue.save'); }
+      try { sessionStorage.setItem(KEY, String(Date.now())); } catch { /* a private window: no guard */ }
+      location.reload();
+    }
+    canvas.addEventListener('webglcontextlost', () => {
+      const now = Date.now(), soon = restoredAt && now - restoredAt < AGAIN;
+      lostAt = now;
+      console.warn('Gráfica: contexto perdido');
+      if (!game.player) return;   // (in the menus nothing is drawn with it: it comes back by itself)
+      note(t('gl.lost'));
+      clearTimeout(timer);
+      timer = setTimeout(() => rescue(), soon ? 600 : LOST_WAIT);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      restoredAt = Date.now();
+      clearTimeout(timer); timer = null;
+      // (back: drawn again within a moment, or saved and loaded again)
+      const drawn = game.view3d.drawn;
+      setTimeout(() => { if (game.view3d.drawn > drawn + 2 && !game.view3d.renderer.getContext().isContextLost()) hide(); else rescue(); }, 3000);
+    });
+  }
 
   function resume() { game.mode = 'play'; show(null); wins?.placeAll(); }
   // Plan CR P6: a character of before has its new face and body (game.js); once, as it comes in, it may retouch them (not in the
