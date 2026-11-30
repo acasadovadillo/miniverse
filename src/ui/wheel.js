@@ -1,5 +1,6 @@
 // The tool wheel, as in GTA and Red Dead: hold F and, after a moment (HOLD_MS), a ring with the nine slots of the hotbar
-// shows in the middle of the screen; the mouse picks one like a virtual stick (its direction, past a dead zone) or the
+// and, to the right, the empty hand (as GTA VI's unarmed: inventory.js bare, never filled with anything) shows in the
+// middle of the screen; the mouse picks one like a virtual stick (its direction, past a dead zone) or the
 // mouse wheel steps through them, and letting go of F equips it. A quick tap of F (let go before the ring shows) goes
 // back to what you held before (inv.back), without showing anything. Left click equips too; right click or Esc cancel.
 // Playing alone the game goes in slow motion while it is open (game.js, slowScale); with others in the world it cannot
@@ -22,7 +23,9 @@ const R_OUT = 170, R_IN = 84, GAP = 1.6;   // the ring (px) and the gap between 
 const HELP_TIMES = 3;           // the help line under the name, the first times (per account, like the key tips)
 const TIPS_KEY = 'pueblo-brotes:pistas';
 const SWALLOW_MAX = 3000;       // ms: the longest the click that closed it is waited for (see swallow)
-const SECTOR = 360 / HOTBAR;
+const N = HOTBAR + 1, SECTOR = 360 / N;   // (the ring: k 0 is the empty hand, to the right; k 1..9 the slots, clockwise)
+const angleOf = k => 90 + k * SECTOR;
+const kOf = sel => sel + 1, selOf = k => k - 1;   // (sel: -1 the empty hand, 0..8 a slot)
 
 const CSS = `
 #wheel-vignette { position: fixed; inset: 0; z-index: 27; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s ease, visibility 0s linear .12s;
@@ -37,7 +40,8 @@ const CSS = `
 #wheel path.on { fill: rgba(62, 68, 78, .82); stroke: #fff; stroke-width: 2.5; transform: scale(1.06); }
 #wheel .ws { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; transition: transform .08s ease-out; }
 #wheel .ws img { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .55)); }
-#wheel .ws img.hand { width: 32px; height: 32px; margin: 10px; opacity: .45; image-rendering: auto; filter: none; }
+#wheel .ws img.hand { width: 32px; height: 32px; margin: 10px; opacity: .9; image-rendering: auto; filter: none; }
+#wheel .ws img.none { visibility: hidden; }
 #wheel .ws b { position: absolute; right: 2px; bottom: 0; font: 600 16px/1 var(--font-ui); color: var(--ink); text-shadow: var(--shadow-text), 0 0 2px #000; }
 #wheel .wn { position: absolute; left: 50%; top: 50%; width: 20px; margin: -9px 0 0 -10px; text-align: center; font: 500 13px/18px var(--font-title); color: var(--ink-2); }
 #wheel .wn.on { color: #fff; }
@@ -72,7 +76,7 @@ function sector(a0, a1, r0, r1) {
   const p = (a, r) => { const q = (a - 90) * Math.PI / 180; return `${(Math.cos(q) * r).toFixed(2)} ${(Math.sin(q) * r).toFixed(2)}`; };
   return `M${p(a0, r1)} A${r1} ${r1} 0 0 1 ${p(a1, r1)} L${p(a1, r0)} A${r0} ${r0} 0 0 0 ${p(a0, r0)} Z`;
 }
-const at = (i, r) => { const q = (i * SECTOR - 90) * Math.PI / 180; return [Math.cos(q) * r, Math.sin(q) * r]; };
+const at = (k, r) => { const q = (angleOf(k) - 90) * Math.PI / 180; return [Math.cos(q) * r, Math.sin(q) * r]; };
 
 export class ToolWheel {
   constructor(game) {
@@ -90,12 +94,12 @@ export class ToolWheel {
     el.id = 'wheel';
     el.setAttribute('aria-hidden', 'true');
     const c = R_OUT + 10, paths = [], slots = [], nums = [];
-    for (let i = 0; i < HOTBAR; i++) {
-      const a = i * SECTOR;
+    for (let k = 0; k < N; k++) {
+      const a = angleOf(k);
       paths.push(`<path d="${sector(a - SECTOR / 2 + GAP / 2, a + SECTOR / 2 - GAP / 2, R_IN, R_OUT)}"/>`);
-      const [x, y] = at(i, (R_IN + R_OUT) / 2 - 4), [nx, ny] = at(i, R_OUT - 15);
+      const [x, y] = at(k, (R_IN + R_OUT) / 2 - 4), [nx, ny] = at(k, R_OUT - 15);
       slots.push(`<div class="ws" style="transform: translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><img alt=""><b></b></div>`);
-      nums.push(`<span class="wn" style="transform: translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)">${i + 1}</span>`);
+      nums.push(`<span class="wn" style="transform: translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)">${k ? k : ''}</span>`);
     }
     el.innerHTML = `<svg viewBox="${-c} ${-c} ${c * 2} ${c * 2}">${paths.join('')}</svg>${slots.join('')}${nums.join('')}` +
       '<div id="wheel-mid"><b id="wheel-name"></b><span id="wheel-uses"></span><small id="wheel-help"></small></div><i id="wheel-dot"></i>';
@@ -166,7 +170,7 @@ export class ToolWheel {
     this.pressAt = null; clearTimeout(this.timer); this.timer = null;
     this.isOpen = true;
     this.sx = this.sy = 0; this.reset();
-    this.sel = inv.selected; this.marked = -1;
+    this.sel = inv.bare ? -1 : inv.selected; this.marked = -1;
     // (what was being used stops: with the click held you would keep chopping in slow motion, or use the new tool as soon
     // as it is in hand; the bow lets go without shooting)
     keys.use = false;
@@ -188,7 +192,8 @@ export class ToolWheel {
     this.el.classList.remove('on'); this.vignette.classList.remove('on');
     keys.use = false;
     const inv = this.game.inv;
-    if (commit && this.sel !== inv.selected) inv.select(this.sel, true);
+    if (commit && this.sel === -1) inv.hand();
+    else if (commit && (this.sel !== inv.selected || inv.bare)) inv.select(this.sel, true);
   }
   // Closed without equipping. hard: the window lost the focus or the tab hid: the game at full speed at once
   cancel(hard = false) {
@@ -213,32 +218,33 @@ export class ToolWheel {
     this.sx = x; this.sy = y;
     if (Math.hypot(x, y) > DEAD) {
       const a = (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360;
-      this.sel = Math.round(a / SECTOR) % HOTBAR;
+      this.sel = selOf(((Math.round((a - 90) / SECTOR) % N) + N) % N);
     }
     this.mark();
   }
   // The mouse wheel: one slot more or less, and the stick back to the middle
   step(d) {
     if (!this.isOpen) return;
-    this.sel = (this.sel + d + HOTBAR) % HOTBAR;
+    this.sel = selOf((kOf(this.sel) + d + N) % N);
     this.sx = this.sy = 0;
     this.mark();
   }
   // The slot picked lit, its name in the middle, and the dot on the inner rim, toward where the stick points (only past
   // the dead zone: in the middle it would sit on the name)
   mark() {
-    const len = Math.hypot(this.sx, this.sy), out = len > DEAD, k = out ? (R_IN - 9) / len : 0;
-    this.dot.style.transform = `translate(${(this.sx * k).toFixed(1)}px, ${(this.sy * k).toFixed(1)}px)`;
+    const len = Math.hypot(this.sx, this.sy), out = len > DEAD, r = out ? (R_IN - 9) / len : 0;
+    this.dot.style.transform = `translate(${(this.sx * r).toFixed(1)}px, ${(this.sy * r).toFixed(1)}px)`;
     this.dot.style.opacity = out ? '' : '0';
-    if (this.sel === this.marked) return;
+    const k = kOf(this.sel);
+    if (k === this.marked) return;
     const was = this.marked;
-    this.marked = this.sel;
+    this.marked = k;
     if (was >= 0) {
       this.paths[was].classList.remove('on'); this.nums[was].classList.remove('on');
       const w = this.slots[was]; w.style.transform = `translate(${w.dataset.x}px, ${w.dataset.y}px)`;
     }
-    const s = this.slots[this.sel];
-    this.paths[this.sel].classList.add('on'); this.nums[this.sel].classList.add('on');
+    const s = this.slots[k];
+    this.paths[k].classList.add('on'); this.nums[k].classList.add('on');
     s.style.transform = `translate(${(s.dataset.x * 1.06).toFixed(1)}px, ${(s.dataset.y * 1.06).toFixed(1)}px) scale(1.1)`;
     this.paintMid();
   }
@@ -249,15 +255,16 @@ export class ToolWheel {
     const inv = this.game.inv;
     if (!force && inv.v === this.v) return;
     this.v = inv.v;
-    for (let i = 0; i < HOTBAR; i++) {
-      const s = inv.slots[i], el = this.slots[i], img = el.firstChild, n = el.lastChild;
+    for (let k = 0; k < N; k++) {
+      const s = k ? inv.slots[selOf(k)] : null, el = this.slots[k], img = el.firstChild, n = el.lastChild;
       const url = s ? itemIconUrl(s.id, s.color) : HAND;
       if (img.getAttribute('src') !== url) img.src = url;
-      img.classList.toggle('hand', !s);
+      img.classList.toggle('hand', !k);
+      img.classList.toggle('none', !!k && !s);   // (an empty slot: nothing; the empty hand is its own, to the right)
       n.textContent = s && s.n > 1 ? String(s.n) : '';
     }
     // (everything unlit, the number and the icon too: the slot lit when it last closed stayed gold and big)
-    for (let i = 0; i < HOTBAR; i++) {
+    for (let i = 0; i < N; i++) {
       const w = this.slots[i];
       this.paths[i].classList.remove('on'); this.nums[i].classList.remove('on');
       w.style.transform = `translate(${w.dataset.x}px, ${w.dataset.y}px)`;
@@ -268,8 +275,8 @@ export class ToolWheel {
   // The middle: the name of what is picked, its uses left (the bar as in the inventory, green to red), the arrows left
   // with the bow, and the help line the first times
   paintMid() {
-    const g = this.game, s = g.inv.slots[this.sel], def = s && ITEMS[s.id];
-    this.nameEl.textContent = def ? def.name : t('hud.wheel.hands');
+    const g = this.game, s = this.sel < 0 ? null : g.inv.slots[this.sel], def = s && ITEMS[s.id];
+    this.nameEl.textContent = def ? def.name : this.sel < 0 ? t('hud.wheel.hands') : t('hud.wheel.empty');
     this.nameEl.classList.toggle('empty', !def);
     let uses = '';
     if (def?.dur) {

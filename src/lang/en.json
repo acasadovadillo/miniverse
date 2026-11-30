@@ -4923,5 +4923,6 @@
  "gl.lost": "The graphics card was reset. Getting the picture back…",
  "gl.saving": "Saving the game and reloading…",
  "gl.lost_again": "The graphics card was reset again. Your game is saved: reload to go on.",
- "gl.reload": "Reload"
+ "gl.reload": "Reload",
+ "hud.wheel.empty": "Empty"
 }

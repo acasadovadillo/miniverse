@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-11-30.1">
+<meta name="miniverse-version" content="2026-11-30.2">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -251,6 +251,7 @@
 
   /* ---------- Barra rápida, vida, hambre y mochila ---------- */
   #hotbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 8px 8px; }
+  #hotbar-slots { display: none !important; }   /* (no bar of slots at the bottom: the tool wheel, F held, and the inventory, I; the user, 2026-11-30) */
   .slots { display: flex; gap: 4px; }
   .slot { position: relative; width: 44px; height: 44px; background: rgba(0, 0, 0, .35); border: 2px solid #6a4a2a; border-radius: 4px; cursor: pointer; touch-action: none; }
   .slot img { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; }

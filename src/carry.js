@@ -75,7 +75,7 @@ export class WeightInventory extends Inventory {
     // (what waited aside because it did not fit, and is known: to the list, now that there is room)
     if (this.equip.espalda) this.kept = this.kept.filter(e => { if (e.i < 0 && ITEMS[e.s.id] && !LEGACY_ITEMS[e.s.id]) { this.slots.push({ ...e.s }); return false; } return true; });
   }
-  get held() { return this.armsFull ? null : this.slots[this.selected]; }
+  get held() { return this.armsFull || this.bare ? null : this.slots[this.selected]; }
   // With a backpack there is always room for one more stack (the list); without one, the hotbar
   get cap() { return this.equip.espalda ? this.slots.length + 1 : HOTBAR; }
   // What all of it weighs (kg, one decimal): the slots and the armour worn (the clothes and the backpack on, nothing).
@@ -125,7 +125,7 @@ export class WeightInventory extends Inventory {
     for (const { i, s } of this.kept) { if (i >= 0 && i < SLOTS && !slots[i] && (i < HOTBAR || this.equip.espalda)) slots[i] = { ...s }; else keep.push({ ...s }); }
     for (const [k, it] of Object.entries(this.keptEquip)) { if (!equip[k]) equip[k] = { ...it }; else keep.push({ ...it, n: 1 }); }
     if (this.armsItem) keep.push({ id: this.armsItem.id, n: 1, arms: 1, ...(this.armsItem.day !== undefined && this.armsItem.day !== null && { day: this.armsItem.day }), ...(this.armsItem.cq && { cq: this.armsItem.cq }) });
-    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }), w: 1 };
+    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }), ...(this.bare && { hand: 1 }), w: 1 };
   }
 }
 

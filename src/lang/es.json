@@ -5212,5 +5212,6 @@
  "gl.lost": "La tarjeta gráfica se ha reiniciado. Recuperando la imagen…",
  "gl.saving": "Guardando la partida y recargando…",
  "gl.lost_again": "La tarjeta gráfica se ha vuelto a reiniciar. Tu partida está guardada: recarga para seguir.",
- "gl.reload": "Recargar"
+ "gl.reload": "Recargar",
+ "hud.wheel.empty": "Vacío"
 }

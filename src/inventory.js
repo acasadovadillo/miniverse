@@ -34,6 +34,9 @@ export class Inventory {
     this.kept = [];
     this.slots.forEach((s, i) => { if (s && !ITEMS[s.id]) { this.kept.push({ i, s }); this.slots[i] = null; } });
     this.selected = data?.selected ?? 0;
+    // The empty hand (the tool wheel's slot to the right, as GTA VI's unarmed: src/ui/wheel.js): nothing held, whatever is in
+    // the selected slot. It is no slot: nothing picked up ever goes into it. Saved as hand: 1
+    this.bare = !!data?.hand;
     this.equip = Object.fromEntries(Object.entries(data?.equip || {}).filter(([, v]) => v && ITEMS[v.id]));
     this.keptEquip = Object.fromEntries(Object.entries(data?.equip || {}).filter(([, v]) => v?.id && !ITEMS[v.id]));
     // (lo de keep que ya se conoce, a una casilla que se pueda usar: sin mochila, las suyas no)
@@ -51,7 +54,7 @@ export class Inventory {
     this.selectedAt = 0;
     this.armsFull = false;   // (both hands busy, pushing the wheelbarrow: nothing is in the hand. Carry.syncArms sets it, in either inventory)
   }
-  get held() { return this.armsFull ? null : this.slots[this.selected]; }
+  get held() { return this.armsFull || this.bare ? null : this.slots[this.selected]; }
   // Casillas que se pueden usar: la barra rápida y, con mochila, las suyas
   get cap() { const b = this.equip.espalda; return HOTBAR + (b ? ITEMS[b.id].bag || 0 : 0); }
   usable(i) { return i < this.cap; }
@@ -123,23 +126,31 @@ export class Inventory {
   // Otherwise only if it stayed PREV_MS (the mouse wheel goes through several slots in a row: those do not count)
   select(i, on = false) {
     const j = (i + HOTBAR) % HOTBAR;
-    if (j !== this.selected) {
+    if (j !== this.selected || this.bare) {
       const now = performance.now();
       if (on || now - this.selectedAt >= PREV_MS) this.remember();
       this.selectedAt = now;
     }
-    this.selected = j;
+    this.selected = j; this.bare = false;
     this.changed();
   }
-  remember() { this.prev = { slot: this.selected, id: this.held?.id ?? null }; }
+  // The empty hand (see bare): on purpose, as select's on
+  hand() {
+    if (this.bare) return;
+    this.remember(); this.selectedAt = performance.now();
+    this.bare = true;
+    this.changed();
+  }
+  remember() { this.prev = this.bare ? { slot: -1, id: null } : { slot: this.selected, id: this.held?.id ?? null }; }
   // Back to the one before (a tap of F). If that slot no longer has it (used up or moved), the same id elsewhere in the
   // hotbar; if it is not there, nothing (false)
   back() {
     const p = this.prev;
     if (!p) return false;
+    if (p.slot === -1) { if (this.bare) return false; this.hand(); return true; }
     let i = p.slot;
     if ((this.slots[i]?.id ?? null) !== p.id) i = p.id ? this.slots.findIndex((s, k) => k < HOTBAR && s?.id === p.id) : -1;
-    if (i < 0 || i === this.selected) return false;
+    if (i < 0 || (i === this.selected && !this.bare)) return false;
     this.select(i, true);
     return true;
   }
@@ -184,6 +195,6 @@ export class Inventory {
     const slots = this.slots.map(s => (s ? { ...s } : null)), equip = { ...this.equip }, keep = [], cap = this.cap;
     for (const { i, s } of this.kept) { const j = i >= 0 && i < cap && !slots[i] ? i : slots.findIndex((x, k) => !x && k < cap); if (j >= 0) slots[j] = { ...s }; else keep.push({ ...s }); }
     for (const [k, it] of Object.entries(this.keptEquip)) { if (!equip[k]) equip[k] = { ...it }; else keep.push({ ...it, n: 1 }); }
-    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }) };
+    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }), ...(this.bare && { hand: 1 }) };
   }
 }

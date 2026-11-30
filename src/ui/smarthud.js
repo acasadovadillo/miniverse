@@ -414,9 +414,10 @@ export class SmartHud {
     }
     // The hotbar: when you switch (with the name of what you hold now) or what is in it changes
     if (inv.v !== this.invV) { this.invV = inv.v; this.onInventory(g, inv, show); }
-    if (inv.selected !== this.sel) {
-      if (this.sel !== undefined) { show('slots', SHOW.slots); this.itemName(inv.held, T); }
-      this.sel = inv.selected;
+    const sel = inv.bare ? -1 : inv.selected;   // (the empty hand: inventory.js bare)
+    if (sel !== this.sel) {
+      if (this.sel !== undefined) { show('slots', SHOW.slots); this.itemName(inv.bare ? { hands: true } : inv.held, T); }
+      this.sel = sel;
       if (this.tip === 'hungry' || this.tip === 'thirsty') this.paintTip(this.tip);   // (the food or the drink taken: now it says to click)
     }
     // The first steps: whole when they change, then just the task
@@ -717,10 +718,10 @@ export class SmartHud {
   }
 
   itemName(s, T) {
-    const name = s && ITEMS[s.id]?.name;
+    const name = s?.hands ? t('hud.wheel.hands') : s && ITEMS[s.id]?.name;
     // (an empty slot: no name; a bow with no arrows: the red ring says it. Either way the name before goes, or it would
     // stay over the new slot)
-    if (!name || (ITEMS[s.id].bow && !this.game.archery.arrows())) { this.until.item = 0; return; }
+    if (!name || (ITEMS[s.id]?.bow && !this.game.archery.arrows())) { this.until.item = 0; return; }
     this.el.item.textContent = name;
     this.until.item = T + SHOW.name;
   }
