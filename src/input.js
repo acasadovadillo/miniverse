@@ -1,6 +1,6 @@
 // Teclado, ratón y controles táctiles. Guarda qué está pulsado y avisa de las acciones.
 import { Audio } from './audio.js';
-import { CAM, DIST, lookBy, aimCenter } from './camera.js';
+import { CAM, DIST, PITCH, lookBy, aimCenter } from './camera.js';
 
 // use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
 // dive: Shift held (swimming, it dives: entities.js diveStep; down is S, backwards, and has nothing to do with it)
@@ -26,6 +26,14 @@ export function syncLook(can) {
   document.body.classList.toggle('aim-free', want && !aimLock.locked);
   if (!want) { aimLock.asked = false; if (aimLock.locked) { aimLock.freed = true; document.exitPointerLock?.(); } }
   else if (!aimLock.locked && !aimLock.asked) askLock();
+}
+// The high camera turned and tilted with the mouse's middle button held (as in a strategy game; the user, 2026-12-01)
+let camDrag = false;
+const DRAG_YAW = 0.006, DRAG_PITCH = 0.004;
+function dragCam(dx, dy) {
+  if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;   // (it sometimes jumps hugely: ignored, as with the mouse look)
+  CAM.yaw -= dx * DRAG_YAW;
+  CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * DRAG_PITCH));
 }
 const held = new Map();   // tecla → [eje, sentido]
 function camAxes() {
@@ -164,8 +172,9 @@ export function initInput(h) {
     else if (!isShift && !e.repeat) shiftWithOther();   // (a held W's key repeat is not another key)
     if (isShift) keys.dive = true;   // (held: swimming, down; it never runs)
     // La cámara: flechas para girarla e inclinarla, + y − para acercarla (Cmd/Ctrl + sigue siendo el zoom del navegador)
-    // (en primera persona la cámara va con el ratón: las flechas andan, como WASD)
-    if (CAMKEYS[e.code] && !(aimCenter() && document.getElementById('c').requestPointerLock)) { held.set(e.code, CAMKEYS[e.code]); camAxes(); e.preventDefault(); return; }
+    // (en primera persona la cámara va con el ratón: las flechas andan, como WASD. Al hombro también la giran: mirar atrás,
+    // un poco arriba y abajo; the user, 2026-12-01)
+    if (CAMKEYS[e.code] && !(CAM.first && document.getElementById('c').requestPointerLock)) { held.set(e.code, CAMKEYS[e.code]); camAxes(); e.preventDefault(); return; }
     if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { held.set(e.code, ['zoom', zoomOf(e)]); camAxes(); e.preventDefault(); return; }
     // Chat: T lo abre; / lo abre con la barra ya escrita (sin que la tecla se escriba dos veces)
     if ((e.code === 'KeyT' || e.key === '/') && !e.repeat) { if (handlers.chat(e.key === '/' ? '/' : '')) e.preventDefault(); return; }
@@ -224,6 +233,8 @@ export function initInput(h) {
   // (with the tool wheel open the mouse is its own: wheel.js stops these on window before they get here; just in case)
   canvas.addEventListener('pointermove', e => {
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
+    if (camDrag && (e.buttons & 4)) { dragCam(e.movementX, e.movementY); return; }   // (the middle button held: turning the high camera)
+    if (camDrag) camDrag = false;
     if (aimLock.locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) lookBy(e.movementX, e.movementY); return; }   // (a veces da saltos enormes: se ignoran)
     if (e.pointerType === 'mouse') { handlers.mouse?.(e.clientX, e.clientY, true); handlers.hover?.(e.clientX, e.clientY); }   // la casilla bajo el ratón (para colocar)
     if (!handlers.building?.()) return;
@@ -238,6 +249,7 @@ export function initInput(h) {
     Audio.start();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();   // (si se escribía en un buscador, WASD vuelve a mover)
     if (e.pointerType === 'mouse' && aimLock.want && !aimLock.locked) { askLock(); return; }   // (este clic es para capturar el puntero)
+    if (e.pointerType === 'mouse' && e.button === 1 && !aimLock.locked && !CAM.first) { camDrag = true; e.preventDefault(); return; }   // (the middle button: turn the camera from above)
     if (handlers.building?.()) {
       handlers.point(e.clientX, e.clientY);
       if (e.button === 2) handlers.unpaint(e.clientX, e.clientY); else handlers.paint(e.clientX, e.clientY, false);
@@ -254,7 +266,8 @@ export function initInput(h) {
     keys.use = true;
     handlers.use();
   });
-  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') keys.use = false; if (socialBtn && e.button === SOCIAL_BUTTON) { socialBtn = false; handlers.social?.(false, 'mouse'); } handlers.release?.(); });
+  canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // (no autoscroll with the middle button)
+  addEventListener('pointerup', e => { if (e.button === 1) camDrag = false; if (e.pointerType === 'mouse') keys.use = false; if (socialBtn && e.button === SOCIAL_BUTTON) { socialBtn = false; handlers.social?.(false, 'mouse'); } handlers.release?.(); });
   let wheelAt = 0;
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
