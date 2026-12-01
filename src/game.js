@@ -882,6 +882,8 @@ export class Game {
     if (pick === 0) this.rest.lie(o);
     if (pick === 1) this.sleep(o);
   }
+  // Down to the ground and up, picking something up (three/actors.js pickup), if nothing else is going on with the body
+  bend() { const p = this.player; if (p && !p.mount && !p.boat && !p.aboard && !p.pose && !p.swim && !p.emote && this.social?.canEmote?.(p)) this.social.emote(p, 'pickup'); }
   // What the player's feet are on, for the sound of the steps (Audio.step): wood under a roof or on a built floor; the village
   // paths, rock and stone foundations, stone; otherwise what the tracks read (tracks.js surfaceAt): snow, mud, sand, soil, grass
   stepKind() {
@@ -1010,6 +1012,7 @@ export class Game {
     // Here and not only in B › Remove, so picking it up with X or moving it with B › Move counts the same)
     if (W) this.rep?.taken(o.layer, o.tile[0], o.tile[1], own, id);
     Audio.pickup();
+    this.bend();
     return true;
   }
   action() {

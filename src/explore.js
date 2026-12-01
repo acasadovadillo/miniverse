@@ -686,6 +686,7 @@ export class Explore {
     const g = this.game, d = this.reapRec(poi, true), n = lo + Math.floor(ihash(Math.floor(o.x), Math.floor(o.y), g.days.dayIndex) * (hi - lo + 1));
     if (this.reaped(poi, o, days)) return;
     (d.reaped ||= {})[`${poi.key}|${o.key}`] = g.days.dayIndex;
+    g.bend?.();   // (down to it: game.js bend)
     const left = g.inv.add(id, n);
     if (left) g.gather.throwOut(id, left);
     g.gather.float(`+${n} ${ITEMS[id].name}`, '#fff3c0');

@@ -481,6 +481,8 @@ export class Gathering {
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;
     if (!hurt && !hungry && !thirsty && !def.buff) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
+    // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts)
+    if (g.player && g.social?.canEmote?.(g.player) && !g.player.mount) { g.social.emote(g.player, 'bite'); if (g.player.emote) g.player.emote.item = it.id; }
     g.inv.take(slot, 1);
     // (los platos de la cocina quitan más hambre con cada nivel de cocina)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;

@@ -1087,6 +1087,8 @@ export function initMenus(game) {
     chestOpts = opts;
     chestUI.open(chest, tile, onChange, opts || {});
     wins.open('s-chest');
+    // (a chest of the world: bending over it to lift its lid, and its creak; the saddlebags, opts, as before)
+    if (!opts && game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
     const p = game.player;
     chestAt = p && !opts?.keep ? [p.x, p.y] : null;
   };

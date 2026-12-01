@@ -631,6 +631,7 @@ export class Farm {
   harvest(tx, ty, straw = 0, quiet = false) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k], crop = CROPS[c?.id], at = { x: tx + 0.5, y: ty + 0.5 };
     if (!crop || !this.ready(c)) return 0;
+    if (!quiet) g.bend?.();   // (down to the plant: game.js bend)
     const s = this.soilFor(d, k, tx, ty);
     let n = 0;
     if (c.bolt !== undefined) g.gather.spawnDrops(at, { drops: [[seedOf(c.id), ...BOLT_SEEDS]] });

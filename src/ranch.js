@@ -104,7 +104,7 @@ const hearts = n => '♥'.repeat(Math.ceil(n / 2)) || '·';
 const horseHearts = n => `${'♥'.repeat(Math.ceil((n || 0) / 2))} ${Math.round(n || 0)}/10`.trim();   // (a horse's: the number too, as its level goes by single hearts)
 const mineNow = m => m.to === me() && !!ITEMS[m.id];   // (lo enviado a ti que este juego conoce: lo de una versión más nueva, espera)
 
-class Animal {
+export class Animal {
   constructor(data) {
     Object.assign(this, { love: 0, ready: false, days: 0, petDay: -1, fedDay: -1, flip: false, step: 0, vx: 0, vy: 0, wait: Math.random() * 3, named: true }, data);
     this.more = unknownFields(data);   // (lo de una versión más nueva: se vuelve a guardar tal cual)
@@ -1450,6 +1450,7 @@ export class Ranch {
     if (g.carry?.held && g.scene === this.world && this.world.waterDepth(p.x, p.y) >= SWIM_IN) { g.carry.say(tr('carry.no_dismount_water', { item: noun('item', g.carry.held) })); Audio.error(); return; }
     g.horse?.onDismount?.(a);   // (its dirt, written now)
     p.mount = false;
+    p.riseUntil = performance.now() + 450;   // (down from the saddle: a moment, as three/actors.js draws it)
     p.horseAct = null; p.horseWinded = false;
     dropSprint();   // (never off a gallop straight into a sprint on foot)
     g.carry?.syncArms();

@@ -618,6 +618,10 @@ export class Actors {
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
       if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', pz?.kind || '', low || m.poseLow);
       m.poseSig = sig; m.poseKind = pz?.kind || ''; m.poseLow = low;
+      // (getting on a horse, into a boat or onto a cart, and off: the same way between, with the leg over the saddle or a step up)
+      const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
+      if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
+      m.vehSig = veh;
       P.turn(dt);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
@@ -747,9 +751,9 @@ export class Actors {
   // standing) puts it, over poseTime: the hip goes from one place to the other and the body turns about it, so sitting down
   // lowers it onto the seat and lying down tips it back. Lying down, first down onto the hip, then back; getting up, first up
   // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
-  trStart(m, P, from, to, duck = false) {
+  trStart(m, P, from, to, duck = false, veh = null) {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
-    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck;
+    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
     tr.on = true;
     // (the bones as they were drawn: what they come from)
@@ -769,7 +773,10 @@ export class Actors {
     const lie = tr.lieTo || tr.lieFrom, floor = tr.fromK === 'floorSit' || tr.toK === 'floorSit', A = P.arms || [];
     if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
     else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
-    else { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
+    else if (!tr.veh) { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
+    // (a horse: the far leg swung up over the saddle, the hands on it, leaning in; a boat or a cart: a step up or down)
+    if (tr.veh === 'horse') { if (P.legs[0]) { P.legs[0].rotation.x -= 1.25 * bump; P.legs[0].rotation.z += 0.75 * bump; } if (P.shins?.[0]) P.shins[0].rotation.x += 0.9 * bump; for (const a of A) a.rotation.x -= 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.35 * bump; }
+    else if (tr.veh) { if (P.legs[1]) P.legs[1].rotation.x -= 0.95 * bump; if (P.shins?.[1]) P.shins[1].rotation.x += 1.3 * bump; if (P.torso) P.torso.rotation.x += 0.3 * bump; for (const a of A) a.rotation.x -= 0.4 * bump; }
     // (through a tent's mouth: bent low while the hip goes in or out under its canvas, trFrame's wh)
     if (tr.duck && lie) {
       const d = Math.sin(Math.PI * Math.min(1, Math.max(0, tr.lieTo ? k / 0.6 : (k - 0.3) / 0.7)));
@@ -1262,6 +1269,10 @@ export class Actors {
     }
     const q = E.pose(k, 1, ride, a.amp);
     if (m.emTw && (q.ay === undefined || k >= 1)) { m.emTw = false; for (const A of P.arms) A.rotation.y = 0; }
+    // (the legs and the hips too, for those that go down: picking up, a chest)
+    if (q.lx && !ride) for (const l of P.legs) l.rotation.x += q.lx * sm;
+    if (q.kx && !ride) for (const sh of P.shins || []) sh.rotation.x += q.kx * sm;
+    if (q.drop && !ride && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
     if (q.hx) P.head.rotation.x += q.hx * sm;
     if (q.tx) P.torso.rotation.x += q.tx * sm;
     P.head.rotation.z = (q.hz || 0) * sm;
@@ -1403,7 +1414,7 @@ export class Actors {
     }
     m.lastSwing = g.swing;
     // (brushing a horse, the brush in the hand while the gesture lasts: g.brush for yours, another player's from their gesture)
-    const a = m.anim, show = a ? a.item : (g.brush ?? g.emote?.k === 'brush') ? BRUSH : id;
+    const a = m.anim, show = a ? a.item : g.emote?.k === 'bite' && g.emote.item ? g.emote.item : (g.brush ?? g.emote?.k === 'brush') ? BRUSH : id;
     if (m.holding !== show) {
       // (what was in the hand takes its own materials with it: the player's, for the outline, and a spectator's; they
       // piled up in m.mats with each switch)
@@ -1480,6 +1491,8 @@ const COW_SWIM = 0.92;
 // Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed; how much the trunk
 // leans per m/s² and jogging or running, and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
 // ikMax (m) each way, the leg's length for the bend
+// Getting on and off (trStart veh): how long, s
+const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8 };
 const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, accLean: 0.035, jog: 0.05, run: 0.1, leanMax: 0.2, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
 const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
 
@@ -1535,6 +1548,12 @@ export const EMOTES = {
   // (a fist fight, brawl.js: a straight one from the guard, and a hook from the side across; each lands about a third in)
   punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, hx: -0.06 }; } },
   hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, hx: -0.05 }; } },
+  // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item)
+  bite: { dur: 1.6, tool: true, pose: (k, s) => { const p = Math.max(0, Math.sin(k * Math.PI * 2.2)); return { ax: -0.95 - 0.75 * p, az: -s * 0.25, fx: -1.5 - 0.65 * p, hx: 0.06 }; } },
+  // (down to the ground, crouching, both hands to it, and up: picking something up)
+  pickup: { dur: 0.95, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.8 * x, az: s * 0.12 * x, fx: -0.25 * x, tx: 0.7 * x, hx: -0.28 * x, lx: -0.85 * x, kx: 1.55 * x, drop: 0.3 * x }; } },
+  // (bending over a chest, lifting its lid with both hands)
+  chest: { dur: 1.2, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * Math.min(1, k * 1.15)), u = Math.min(1, Math.max(0, (k - 0.25) / 0.4)); return { ax: -1.05 * x - 0.55 * u * x, az: s * 0.15 * x, fx: -0.6 * x, tx: 0.75 * x, hx: -0.2 * x, lx: -0.5 * x, kx: 1.0 * x, drop: 0.18 * x }; } },
   kiss: { dur: 2.0, both: true, pose: (k, s) => { const a = Math.min(1, k * 3.2, (1 - k) * 3), q = a * a * (3 - 2 * a); return { ax: -0.62 * q, az: -s * 0.42 * q, fx: -1.05 * q, tx: 0.16 * q, hx: 0.1 * q, hz: 0.2 * q }; } },
   // whistle: the fingers to the mouth, the head up a touch, held for about half a second
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
