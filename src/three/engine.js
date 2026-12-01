@@ -114,6 +114,9 @@ const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.di
 // The shoulder camera (shoulder): how far back (m) on foot, inside, in a cave, riding, drawing the bow and diving; how far to the
 // right of the head and how far over it; its field of view; how far it looks up and down; the ceiling inside a house over
 // the feet; what it keeps from what is in the way; how often the colliders round it are looked for (s)
+// The shoulder camera following the player (shoulder): from this speed (m/s), this long (ms) after it was last moved by hand,
+// how fast it turns (1/s, plus so much per m/s), never past this angle (rad: walking towards it)
+const FOLLOW = { speed: 0.8, wait: 1500, base: 0.5, perMs: 0.25, away: 2.4 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
 export class View3D {
@@ -396,6 +399,16 @@ export class View3D {
     if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
     const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
     this.camScene = cave ? null : scene;
+    // (as in GTA: moving, and a while after the mouse or the arrows last moved it, it comes round behind the player little by
+    // little, faster the faster they go; never when they walk towards it (it would spin round), and less the more sideways
+    // they go (else going to a side would circle for ever, the keys going with the camera))
+    const now = performance.now();
+    if (CAM.turn || CAM.tilt) CAM.touched = now;
+    const sp = Math.hypot(p.vx || 0, p.vy || 0);
+    if (sp > FOLLOW.speed && now - CAM.touched > FOLLOW.wait && !(game.archery?.k > 0) && !p.down && !game.busy && dt > 0) {
+      const want = Math.atan2(-p.vx, -p.vy), d = Math.atan2(Math.sin(want - CAM.yaw), Math.cos(want - CAM.yaw));
+      if (Math.abs(d) < FOLLOW.away) CAM.yaw += d * Math.min(1, dt * (FOLLOW.base + sp * FOLLOW.perMs) * Math.sqrt(Math.max(0, Math.cos(d))));
+    }
     const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
     let dist = ride ? SH.ride : cave ? SH.cave : inside ? SH.inside : SH.dist;
     if (fast) dist += 0.4;

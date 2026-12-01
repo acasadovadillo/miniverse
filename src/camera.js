@@ -6,7 +6,9 @@
 // view: the third person's camera (Ajustes › Pantalla › Cámara; the user, 2026-12-01): 'shoulder', close behind the right
 // shoulder, the mouse turns it and the dot in the middle aims (as in first person), as in Rockstar's games; or 'high', the one
 // of before, from above, with the cursor free
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder' };
+// touched: when the mouse or the arrows last moved it (performance.now()): the shoulder camera follows the player only a
+// while after that (engine.js shoulder)
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', touched: 0 };
 // The mouse turns the camera and the middle of the screen aims: first person and the shoulder camera
 export const aimCenter = () => CAM.first || CAM.view === 'shoulder';
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
@@ -17,7 +19,7 @@ export const DIST = { min: 7, max: 46 };
 
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
 const SENS = 0.0024;
-export function lookBy(dx, dy) { CAM.yaw -= dx * SENS; CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS)); }
+export function lookBy(dx, dy) { if (dx || dy) CAM.touched = performance.now(); CAM.yaw -= dx * SENS; CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS)); }
 
 // Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo
 export function screenToWorld(sx, sy) {
