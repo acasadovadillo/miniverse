@@ -32,7 +32,7 @@ let camDrag = false;
 const DRAG_YAW = 0.006, DRAG_PITCH = 0.004;
 function dragCam(dx, dy) {
   if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
-  CAM.touched = performance.now();   // (it sometimes jumps hugely: ignored, as with the mouse look)
+  CAM.touched = performance.now(); CAM.moveYaw = null;   // (it sometimes jumps hugely: ignored, as with the mouse look)
   CAM.yaw -= dx * DRAG_YAW;
   CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * DRAG_PITCH));
 }

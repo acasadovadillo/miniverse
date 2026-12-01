@@ -8,7 +8,9 @@
 // of before, from above, with the cursor free
 // touched: when the mouse or the arrows last moved it (performance.now()): the shoulder camera follows the player only a
 // while after that (engine.js shoulder)
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', touched: 0 };
+// moveYaw: while the shoulder camera comes round by itself, the keys keep the way they had (null: they go with the camera);
+// else holding S, towards it, would turn as it turns and it would spin for ever (engine.js shoulder, entities.js)
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', touched: 0, moveYaw: null };
 // The mouse turns the camera and the middle of the screen aims: first person and the shoulder camera
 export const aimCenter = () => CAM.first || CAM.view === 'shoulder';
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
@@ -19,11 +21,16 @@ export const DIST = { min: 7, max: 46 };
 
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
 const SENS = 0.0024;
-export function lookBy(dx, dy) { if (dx || dy) CAM.touched = performance.now(); CAM.yaw -= dx * SENS; CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS)); }
+export function lookBy(dx, dy) { if (dx || dy) { CAM.touched = performance.now(); CAM.moveYaw = null; } CAM.yaw -= dx * SENS; CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS)); }
 
 // Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo
 export function screenToWorld(sx, sy) {
   const s = Math.sin(CAM.yaw), c = Math.cos(CAM.yaw);
+  return [sx * c + sy * s, -sx * s + sy * c];
+}
+// The same for the walking keys: by the way they had while the camera comes round by itself (moveYaw)
+export function moveToWorld(sx, sy) {
+  const y = CAM.moveYaw ?? CAM.yaw, s = Math.sin(y), c = Math.cos(y);
   return [sx * c + sy * s, -sx * s + sy * c];
 }
 // Las personas miran hacia una de 8 vistas respecto a la pantalla: 'down' (de frente), 'front' (de frente en
