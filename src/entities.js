@@ -1,7 +1,7 @@
 // Entidades: cualquier cosa con posición que se mueve o se dibuja por sí misma (jugador, vecinos…).
 import { lerp, clamp } from './util.js';
 import { fromView, toView } from './iso.js';
-import { CAM, screenToWorld, viewFor, screenDirOf } from './camera.js';
+import { CAM, aimCenter, closeView, screenToWorld, viewFor, screenDirOf } from './camera.js';
 import { collide } from './physics.js';
 import { Audio } from './audio.js';
 import { towerFloor, galleryFloor } from './world/tower.js';
@@ -445,7 +445,7 @@ export class Player extends Person {
     if (up) v = -DIVE_UP * dt;
     else if (keys.dive) v = DIVE_DOWN * dt;
     // (first person, swimming forwards: looking down goes down, looking up comes up)
-    if (!this.forceRise && CAM.first && keys.up && ahead > 0 && Math.abs(CAM.look) > DIVE_PITCH) v -= Math.sin(CAM.look) * ahead * dt;
+    if (!this.forceRise && aimCenter() && keys.up && ahead > 0 && Math.abs(CAM.look) > DIVE_PITCH) v -= Math.sin(CAM.look) * ahead * dt;
     if (v > 0) {
       const s = Math.min(v, Math.max(0, Math.min(SINK, d - 0.55) - this.sink));   // (sink fills first, as it did crouching)
       this.sink += s; this.dive += v - s;

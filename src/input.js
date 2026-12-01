@@ -1,6 +1,6 @@
 // Teclado, ratón y controles táctiles. Guarda qué está pulsado y avisa de las acciones.
 import { Audio } from './audio.js';
-import { CAM, DIST, lookBy } from './camera.js';
+import { CAM, DIST, lookBy, aimCenter } from './camera.js';
 
 // use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
 // dive: Shift held (swimming, it dives: entities.js diveStep; down is S, backwards, and has nothing to do with it)
@@ -21,7 +21,7 @@ const CAMKEYS = { ArrowLeft: ['turn', 1], ArrowRight: ['turn', -1], ArrowUp: ['t
 export const aimLock = { want: false, locked: false, asked: false, freed: false, exitAt: 0 };
 const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; try { c.requestPointerLock?.()?.catch?.(() => {}); } catch { /* (sin puntero que capturar) */ } };
 export function syncLook(can) {
-  const want = aimLock.want = !!(CAM.first && can && !(document.activeElement instanceof HTMLInputElement));
+  const want = aimLock.want = !!(aimCenter() && can && !(document.activeElement instanceof HTMLInputElement));
   document.body.classList.toggle('aiming', want);
   document.body.classList.toggle('aim-free', want && !aimLock.locked);
   if (!want) { aimLock.asked = false; if (aimLock.locked) { aimLock.freed = true; document.exitPointerLock?.(); } }
@@ -165,7 +165,7 @@ export function initInput(h) {
     if (isShift) keys.dive = true;   // (held: swimming, down; it never runs)
     // La cámara: flechas para girarla e inclinarla, + y − para acercarla (Cmd/Ctrl + sigue siendo el zoom del navegador)
     // (en primera persona la cámara va con el ratón: las flechas andan, como WASD)
-    if (CAMKEYS[e.code] && !(CAM.first && document.getElementById('c').requestPointerLock)) { held.set(e.code, CAMKEYS[e.code]); camAxes(); e.preventDefault(); return; }
+    if (CAMKEYS[e.code] && !(aimCenter() && document.getElementById('c').requestPointerLock)) { held.set(e.code, CAMKEYS[e.code]); camAxes(); e.preventDefault(); return; }
     if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { held.set(e.code, ['zoom', zoomOf(e)]); camAxes(); e.preventDefault(); return; }
     // Chat: T lo abre; / lo abre con la barra ya escrita (sin que la tecla se escriba dos veces)
     if ((e.code === 'KeyT' || e.key === '/') && !e.repeat) { if (handlers.chat(e.key === '/' ? '/' : '')) e.preventDefault(); return; }

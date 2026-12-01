@@ -45,6 +45,8 @@ export const settingsRows = {
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves
     { id: 'fullscreen', group: G + 'screen', get: () => !!document.fullscreenElement, set: v => toggleFullscreen(v), def: false, off: () => (document.fullscreenEnabled ? null : { key: 'gui.settings.no_fullscreen' }) },
+    // The third person's camera: behind the shoulder (the mouse turns it, the middle aims) or from above (camera.js)
+    { id: 'camera', group: G + 'camera', key: 'camera', values: vals('camera', 'shoulder', 'high'), get: () => (Settings.v.camera === 'high' ? 'high' : 'shoulder') },
     { id: 'scale', group: G + 'screen', key: 'scale', values: vals('scale', 'auto', [1, 'max'], [2, 'high'], [3, 'medium'], [4, 'low']) },
     { id: 'big_text', group: G + 'comfort', key: 'bigText' },
     { id: 'no_flash', group: G + 'comfort', key: 'noFlash' },

@@ -12,7 +12,7 @@ import { mat as mat0, rockGeo } from './geo.js';
 import { stone, flagstone, rockFace, wood } from './textures.js';
 import { WATER_Y } from '../world/planet.js';
 import { getModel, modelMat } from './models.js';
-import { CAM } from '../camera.js';
+import { CAM, aimCenter, closeView } from '../camera.js';
 
 const STYLE = {
   cave: { floor: '#6a6058', wall: '#9a8e80', top: '#3a342e' },
@@ -291,8 +291,8 @@ export class Cave3D {
       }
     }
     if (p) this.cut.player.value.set(p.x, 0, p.y);
-    if (this.roof) this.roof.visible = !!CAM.first;   // (el techo, solo desde dentro: desde arriba taparía todo)
-    if (CAM.first) this.cut.toCam.value.set(0, 0);   // (en primera persona no se recortan las paredes)
+    if (this.roof) this.roof.visible = closeView();   // (el techo, solo desde dentro: desde arriba taparía todo)
+    if (closeView()) this.cut.toCam.value.set(0, 0);   // (en primera persona no se recortan las paredes)
     else this.cut.toCam.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw));
     // Lo de dentro se rehace cuando cambia (una veta picada, un cofre abierto, una reja, una antorcha…)
     const live = this.sc.live(), st = this.sc.state;

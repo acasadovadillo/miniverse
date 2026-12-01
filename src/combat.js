@@ -10,7 +10,7 @@ import { extraOf } from './inventory.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { XP_MOB, roll } from './xp.js';
-import { CAM } from './camera.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { reportFault } from './faults.js';
 import { t } from './i18n.js';
 import { DRY_EXERT, RATES } from './needs.js';
@@ -218,7 +218,7 @@ export class Combat {
   target(p, held, def) {
     if (!this.monsters?.length || def?.lure) return null;   // (the rattle in the hand: the click throws it, missions/strongbox.js)
     // (en primera persona, a la que está en la cruceta)
-    const g = this.game, aim = CAM.first && g.mouse ? g.aimed() : null, m = CAM.first && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p);
+    const g = this.game, aim = aimCenter() && g.mouse ? g.aimed() : null, m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p);
     if (!m && !def?.weapon) return null;
     return { tile: null, ok: true, auto: true, label: m ? `Atacar (${m.def.name.toLowerCase()})` : 'Atacar', use: () => this.attack(m, def) };
   }

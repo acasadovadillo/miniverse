@@ -41,7 +41,7 @@ import { BULKY } from '../carry-items.js';
 import { isGame } from '../quality.js';
 import { Profile } from '../accounts.js';
 import { Settings } from '../settings.js';
-import { CAM } from '../camera.js';
+import { CAM, aimCenter, closeView } from '../camera.js';
 import { reportFault } from '../faults.js';
 import { hud } from './hud.js';
 import { markAt } from './routemark.js';
@@ -774,7 +774,7 @@ export class SmartHud {
     const el = this.el.bow, n = g.archery.arrows(), k = g.archery.k;
     if (n) this.emptyText = undefined;
     else if (this.emptyText === undefined) { this.emptyText = !this.seen.has('bow0'); if (this.emptyText) { this.seen.add('bow0'); this.saveSeen(); } }
-    const m = CAM.first || !g.mouse?.in ? { x: innerWidth / 2, y: innerHeight / 2 } : g.mouse;
+    const m = aimCenter() || !g.mouse?.in ? { x: innerWidth / 2, y: innerHeight / 2 } : g.mouse;
     if (Math.abs(m.x - this.bowX) > 0.5 || Math.abs(m.y - this.bowY) > 0.5 || !(this.bowX >= 0)) {
       this.bowX = m.x; this.bowY = m.y;
       el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px)`;

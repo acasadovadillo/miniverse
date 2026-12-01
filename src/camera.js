@@ -3,7 +3,14 @@
 // pitch: inclinación (0 a ras de suelo, π/2 desde arriba); dist: lo lejos que está, en casillas.
 // turn, tilt y zoom: lo que piden las teclas ahora mismo (-1, 0 o 1); el dibujo lo convierte en movimiento suave.
 // first: en primera persona (la Z la cambia), con look la mirada hacia arriba (+) o hacia abajo (-).
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0 };
+// view: the third person's camera (Ajustes › Pantalla › Cámara; the user, 2026-12-01): 'shoulder', close behind the right
+// shoulder, the mouse turns it and the dot in the middle aims (as in first person), as in Rockstar's games; or 'high', the one
+// of before, from above, with the cursor free
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder' };
+// The mouse turns the camera and the middle of the screen aims: first person and the shoulder camera
+export const aimCenter = () => CAM.first || CAM.view === 'shoulder';
+// The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
+export const closeView = aimCenter;
 export const PITCH = { min: 0.07, max: 1.5 };
 export const LOOK = { min: -1.2, max: 1.2 };
 export const DIST = { min: 7, max: 46 };

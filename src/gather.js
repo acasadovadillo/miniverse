@@ -1,6 +1,6 @@
 // Recolectar: elegir lo que hay delante del jugador, golpearlo con la herramienta,
 // soltar lo que da y recogerlo. También los efectos: astillas, textos flotantes y el golpe de la herramienta.
-import { CAM } from './camera.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { ITEMS, HARVEST, GRASS_DROPS, TOOL_COST, CROPS, hitsFor, hungerOf, thirstOf, pctOf, itemNoun } from './items.js';
 import { seedOf } from './cropdata.js';
 import { foodDef } from './catch.js';
@@ -125,7 +125,7 @@ export class Gathering {
       if (!onTile && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < 2.6 && g.world.grassAt(tx, ty, g.days.dayIndex)) return { tile: [tx, ty], grass: true, ok: true, label: 'Segar la hierba' };
     }
     // (en primera persona, lo que está en la cruceta: un tronco alto, una mata baja)
-    const ray = CAM.first && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
+    const ray = aimCenter() && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
     if (ray) {
       let hit = null, near = Infinity;
       for (const o of g.scene.harvestablesNear(p.x, p.y)) {

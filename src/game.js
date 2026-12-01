@@ -3,7 +3,7 @@ import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
 import { itemIcon } from './art/items.js';
-import { camToSave, camFromSave, CAM } from './camera.js';
+import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
@@ -738,7 +738,7 @@ export class Game {
       if (more) for (const a of more) { a.sys = s; if (a.model) { const mb = this.shapeBox(a, sc); if (mb && !a.keepBox) a.box = mb; } out.push(a); }
     }
     // En primera persona, también las criaturas: se les pega a las que están en la cruceta
-    if (CAM.first) for (const m of this.combat.monsters || []) if (sees(m.x, m.y)) { const fly = MONSTERS[m.type].fly, tall = m.type === 'esqueleto' ? 1.4 : 0.7; out.push({ kind: 'monster', e: m, box: box(m.x, m.y, 0.4, 0.4, fly ? 0.9 : 0, fly ? 1.7 : tall) }); }
+    if (aimCenter()) for (const m of this.combat.monsters || []) if (sees(m.x, m.y)) { const fly = MONSTERS[m.type].fly, tall = m.type === 'esqueleto' ? 1.4 : 0.7; out.push({ kind: 'monster', e: m, box: box(m.x, m.y, 0.4, 0.4, fly ? 0.9 : 0, fly ? 1.7 : tall) }); }
     if (sc !== this.world) return out;
     // La gente, los animales y lo que se puede cosechar
     // (a person's box is as tall as the person drawn: the head is aimed at too)
@@ -1353,7 +1353,7 @@ export class Game {
   tileAtScreen(clientX, clientY) { return this.scene ? this.view3d.tileAt(clientX, clientY) : null; }
   // La casilla con la que se trabaja la tierra: un paso por delante o, en primera persona, la que está en la cruceta (si llega)
   aimTile() {
-    const p = this.player, mt = CAM.first ? this.mouseTile() : null;
+    const p = this.player, mt = aimCenter() ? this.mouseTile() : null;
     return mt && Math.hypot(mt[0] + 0.5 - p.x, mt[1] + 0.5 - p.y) < 2.5 ? mt : [Math.floor(p.x + p.face.x * 0.9), Math.floor(p.y + p.face.y * 0.9)];
   }
   // La casilla bajo el ratón mientras está sobre el juego (null si no), recalculada en cada fotograma: la
@@ -1485,7 +1485,7 @@ export class Game {
     if (!p.inside) this.explore();
     // Bajo un tejado: cambia el ambiente (sonido, lluvia, nombre del sitio) y se guarda, como al entrar en casa
     const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) : null;
-    this.view3d.world?.showInside?.(house && !CAM.first ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
+    this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
     const under = this.scene === this.world && (underRoof(this.world, p.x, p.y) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)
     this.room = under && !house && shelterOn() ? (this.roomWatch ||= new RoomWatch()).get(this.world, p.x, p.y, performance.now(), this.wear.raining) : null;

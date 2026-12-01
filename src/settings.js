@@ -18,13 +18,14 @@ import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { useLangSetting } from './i18n.js';
 import { applySkin, applyRouteColour } from './ui/skin.js';
+import { CAM } from './camera.js';
 
 const KEY = 'pueblo-brotes:ajustes';
 const VOLUMES = ['master', 'music', 'sfx', 'musicOn', 'musicMode'];
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', ride: 'realistic', blood: true,
-  prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true });
+  prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder' });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
@@ -53,6 +54,7 @@ export const Settings = {
   },
   apply() {
     const v = this.v;
+    CAM.view = v.camera === 'high' ? 'high' : 'shoulder';   // (the third person's camera: camera.js)
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx });
     Music.enabled = v.musicOn;
     Music.calm = this.musicMode === 'calm';

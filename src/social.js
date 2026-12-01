@@ -13,7 +13,7 @@
 import { t, tList, formatMessage } from './i18n.js';
 import { PEOPLE } from './neighbors.js';
 import { Profile } from './accounts.js';
-import { CAM } from './camera.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { nearX } from './world/planet.js';
 import { aabb, rayHits } from './world/fit.js';
 import { Audio } from './audio.js';
@@ -481,7 +481,7 @@ export class Social {
       if (this.ownRing) this.ring.lastChild.textContent = t('social.hold');
     }
     if (!this.ownRing) { this.ringK = -1; return; }
-    const x = CAM.first || h.x === null ? innerWidth / 2 : h.x, y = CAM.first || h.y === null ? innerHeight / 2 : h.y;
+    const x = aimCenter() || h.x === null ? innerWidth / 2 : h.x, y = aimCenter() || h.y === null ? innerHeight / 2 : h.y;
     if (x !== this.ringX || y !== this.ringY) { this.ringX = x; this.ringY = y; this.ring.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y - 17)}px)`; }
     const fill = Math.round(Math.min(1, k) * 100);
     if (fill !== this.ringK) { this.ringK = fill; this.ring.querySelector('.fg').setAttribute('stroke-dashoffset', String(100 - fill)); }

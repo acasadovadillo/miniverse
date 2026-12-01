@@ -19,7 +19,7 @@
 // The gestures talk and think (three/actors.js EMOTES) are drawn by each game and never sent: an old client would wave.
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { Profile } from './accounts.js';
-import { CAM } from './camera.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { SHOPS } from './economy.js';
 import { TRADES } from './trades.js';
 import { FISH, ITEMS, itemNoun } from './items.js';
@@ -318,7 +318,7 @@ export class Talk {
     if (T.line) { Audio.blip(); this.skip(T); } else if (T.menu) this.pick(T.menu.sel);
   }
   // The left button on the world: skips the line; with the pointer caught (first person) it picks too
-  click() { const T = this.cur; if (T?.line || (T && CAM.first && document.pointerLockElement)) this.press(); }
+  click() { const T = this.cur; if (T?.line || (T && aimCenter() && document.pointerLockElement)) this.press(); }
   skip(T) { this.game.social.subtitle(''); this.hush(T.e); this.endLine(T); }
   move(d) { const M = this.cur?.menu; if (!M) return; this.hover((M.sel + d + M.rows.length) % M.rows.length); Audio.blip(); }
   hover(i) { const T = this.cur, M = T?.menu; if (M && i !== M.sel && M.rows[i]) { M.sel = i; T.idle = 0; this.ui?.select(i); } }

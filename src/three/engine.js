@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { Outline } from './outline.js';
 import { AimDot } from '../ui/aimdot.js';
 import { AnimalMarks } from './animalmarks.js';
-import { CAM, PITCH, DIST, LOOK } from '../camera.js';
+import { CAM, aimCenter, closeView, PITCH, DIST, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
 import { latOf } from '../world/planet.js';
@@ -110,6 +110,11 @@ const UW_DAY = 2.4, UW_NIGHT = 0.16, UW_EASE = 0.3;
 const UW_MURK = new THREE.Color(), UW_OUT = new THREE.Color(), UW_C = {};
 // (the player's head under the water: the getter of entities.js, or the same rule for one from before it)
 const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.dive || 0) > 0.42));
+
+// The shoulder camera (shoulder): how far back (m) on foot, inside, in a cave, riding, drawing the bow and diving; how far to the
+// right of the head and how far over it; its field of view; how far it looks up and down; the ceiling inside a house over
+// the feet; what it keeps from what is in the way; how often the colliders round it are looked for (s)
+const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
 export class View3D {
   constructor(canvas) {
@@ -332,6 +337,7 @@ export class View3D {
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
     c.diveK = (c.diveK || 0) + ((dive ? 1 : 0) - (c.diveK || 0)) * ease(7);
     if (CAM.first && !menu && !p?.down) return this.firstPerson(game, scene, c, dt);   // (on the ground, the body loose: from behind, down.js)
+    if (CAM.view === 'shoulder' && !menu) return this.shoulder(game, scene, c, dt, ease, dive, cave);
     if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
     CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + c.pvel * dt));
     if (CAM.pitch === PITCH.min || CAM.pitch === PITCH.max) c.pvel = 0;
@@ -341,7 +347,7 @@ export class View3D {
     if (menu) { const t = game.time; tx = CENTER.x + Math.sin(t * 0.07) * 6; tz = CENTER.y + Math.cos(t * 0.05) * 5; ty = 0; CAM.yaw += dt * 0.05; }
     else { tx = p.x; tz = p.y; ty = this.feetY(scene, p); }
     // Dentro de una torre (y no en primera persona): lo que tape se recorta (ver models.js, TOWER_CUT)
-    { const inT = !menu && !cave && !!p.tower?.spiral && p.floor < p.tower.h - 0.3 && !CAM.first;   // (whichever tower: entities.js; up on the terrace nothing is in the way)
+    { const inT = !menu && !cave && !!p.tower?.spiral && p.floor < p.tower.h - 0.3 && !closeView();   // (whichever tower: entities.js; up on the terrace nothing is in the way)
       TOWER_CUT.inside.value = inT ? 1 : 0;
       if (inT) { TOWER_CUT.player.value.set(p.x, ty + (p.z || 0) - (p.floor || 0), p.y); TOWER_CUT.toCam.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw)); } }
     this.camScene = cave ? null : scene;   // (para camGround: lo cavado de ahí)
@@ -379,6 +385,68 @@ export class View3D {
     }
     this.camera.lookAt(c.target);
     setViewAngle(CAM.yaw - Math.PI / 4);   // el mapa gira con la cámara
+  }
+  // Over the shoulder (camera.js view 'shoulder'; the user, 2026-12-01, «more like Rockstar's games»): behind the right shoulder,
+  // the mouse turns it (CAM.yaw and CAM.look, as in first person) and the middle of the screen aims. Closer as soon as something
+  // is in the way (a wall, a trunk, the ground, a house that is not the one you are in), back out slowly; inside a house, a cave
+  // or under water, closer and lower; riding, higher and farther; drawing the bow, in close over the shoulder
+  shoulder(game, scene, c, dt, ease, dive, cave) {
+    CAM.look = Math.max(SH.lookMin, Math.min(SH.lookMax, CAM.look + c.pvel * dt * 1.6));
+    if (CAM.look === SH.lookMin || CAM.look === SH.lookMax) c.pvel = 0;
+    if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
+    const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
+    this.camScene = cave ? null : scene;
+    const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
+    let dist = ride ? SH.ride : cave ? SH.cave : inside ? SH.inside : SH.dist;
+    if (fast) dist += 0.4;
+    dist -= (dist - SH.aim) * k;
+    if (dive) dist = Math.min(dist, SH.dive);
+    // (the pivot: a little over the head, as the body is drawn: crouched, sitting, riding or on the ground it goes with it)
+    const head = this.actors.player?.person?.head, hy = head ? head.getWorldPosition(this.probe).y : feet + 1.55;
+    dirOf(CAM.yaw, 0, this.ray).negate();   // (forward, level)
+    const side = (inside || cave ? SH.sideIn : SH.side) * (1 - 0.35 * k), rx = -this.ray.z, rz = this.ray.x;
+    this.from.set(p.x + rx * side, Math.max(hy, feet + 0.5) + SH.over, p.y + rz * side);
+    if (!c.shOn || c.target.distanceTo(this.from) > 6) { c.target.copy(this.from); c.shOn = true; c.shD = dist; }
+    else c.target.lerp(this.from, ease(14));
+    c.low = 1;
+    // (to the camera: behind, and lower when looking up, higher when looking down)
+    const pitch = Math.max(-0.55, Math.min(1.1, 0.12 - CAM.look * 0.85));
+    dirOf(CAM.yaw, pitch, this.ray);
+    const reach = this.shoulderReach(scene, c.target, this.ray, dist, inside, cave);
+    c.shD ??= reach;
+    c.shD += (reach - c.shD) * (reach < c.shD ? 1 : ease(3));
+    const cp = this.camera.position.copy(c.target).addScaledVector(this.ray, c.shD);
+    if (!cave) cp.y = Math.max(cp.y, this.camGround(cp.x, cp.z) + 0.25);
+    if (inside) cp.y = Math.min(cp.y, feet + SH.ceiling);
+    if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
+    this.camera.lookAt(this.probe2.copy(cp).sub(this.ray));
+    const fov = SH.fov - 12 * k + (game.places?.look?.breath || 0);
+    if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    setViewAngle(CAM.yaw - Math.PI / 4);
+  }
+  // How far the shoulder camera can go back from (from) along (dir) before something is in the way: the ground, a house that
+  // is not the one you are in, and the scene's colliders (walls, doors, trunks, posts, rocks to their height), looked for round
+  // the pivot every SH.colsS s
+  shoulderReach(scene, from, dir, max, inside, cave) {
+    const t = performance.now();
+    if (!this.shCols || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - from.x) > 1.5 || Math.abs(this.shColsZ - from.z) > 1.5) {
+      this.shColsT = t; this.shColsX = from.x; this.shColsZ = from.z;
+      const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
+      this.shCols = all.filter(c => c.npc === undefined && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
+    }
+    const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin;
+    for (let d = 0.3; d <= max; d += 0.12) {
+      const q = this.probe.copy(from).addScaledVector(dir, d), g = cave ? null : this.camGround(q.x, q.z);
+      if (g !== null && q.y < g + 0.22) return Math.max(0.6, d - 0.15);
+      if (boxes) for (const h of boxes) if (h !== inside && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1 && q.y < h.top(q.x, q.z) + 0.3) return Math.max(0.5, d - M);
+      const g0 = g ?? 0;
+      for (const c of this.shCols) {
+        const top = c.top !== undefined ? g0 + c.top : c.low ? g0 + 1.1 : Infinity;
+        if (q.y > top + 0.1) continue;
+        if (c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12) return Math.max(0.5, d - M);
+      }
+    }
+    return max;
   }
   // Primera persona: la cámara en los ojos del jugador (sube y baja un poco al andar, con su cabeza);
   // ← → giran la mirada, ↑ ↓ miran arriba y abajo. El resto (mundo, luces, sombras) sigue al jugador.

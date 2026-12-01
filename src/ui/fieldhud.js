@@ -14,7 +14,7 @@
 // Cost: per frame it compares a few numbers and writes a transform only when the pointer moved; the tag's text is
 // worked out at 10 Hz and written only when it changes.
 import { t, tHtml, has, onLangChange } from '../i18n.js';
-import { CAM } from '../camera.js';
+import { CAM, aimCenter, closeView } from '../camera.js';
 import { Settings } from '../settings.js';
 import { hud } from './hud.js';
 
@@ -87,7 +87,7 @@ export class FieldHud {
     const tab = body.contains('hud-all') || !!(this.players ||= document.getElementById('players'))?.classList.contains('show');
     const play = !!p && g.mode === 'play' && !g.windowsOpen && !g.busy && !hud.dialogOpen && !g.wheel?.open && !tab && g.gamemode !== 'spectator';
     // Where the pointer is: the crosshair in first person (or with the mouse out of the window), else the cursor
-    const m = g.mouse, mx = CAM.first || !m?.in ? innerWidth / 2 : m.x, my = CAM.first || !m?.in ? innerHeight / 2 : m.y;
+    const m = g.mouse, mx = aimCenter() || !m?.in ? innerWidth / 2 : m.x, my = aimCenter() || !m?.in ? innerHeight / 2 : m.y;
     this.studyRing(g, play, mx, my);
     this.trackTag(g, play && !g.build?.on, mx, my, T);
   }

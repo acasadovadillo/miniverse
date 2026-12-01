@@ -17,7 +17,7 @@
 // que ya no está. Si no contesta (se ha ido, o su juego es de antes), se recoge sin más. Las de creativo (free) solo dan
 // flecha a quien juega en creativo: en supervivencia desaparecen sin dar nada, como en Minecraft.
 import { keys } from './input.js';
-import { CAM } from './camera.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
 import { Profile } from './accounts.js';
@@ -93,7 +93,7 @@ export class Archery {
   aim(p, speed) {
     const g = this.game, ground = g.view3d.groundY?.(g.scene, p.x, p.y) || 0, h = ground + (p.crouch ? 0.75 : 1.15) + (p.z || 0);
     const m = g.mouse;
-    if (CAM.first) {
+    if (aimCenter()) {
       const ray = g.view3d.rayAt?.(innerWidth / 2, innerHeight / 2);
       if (ray) return { o: [ray.o[0] + ray.d[0] * 0.5, ray.o[1] + ray.d[1] * 0.5 - 0.1, ray.o[2] + ray.d[2] * 0.5], d: ray.d, from: [ray.o[0], ray.o[1] - 0.1, ray.o[2]] };
     }
@@ -120,7 +120,7 @@ export class Archery {
   }
   // Mirar hacia donde se apunta mientras se tensa (en tercera persona: en primera ya mira hacia ahí)
   turnTo(p) {
-    if (CAM.first || !this.game.mouse?.in) return;
+    if (aimCenter() || !this.game.mouse?.in) return;
     const at = this.cursorPoint(this.game.mouse);
     if (!at) return;
     const dx = at[0] - p.x, dy = at[2] - p.y, l = Math.hypot(dx, dy);

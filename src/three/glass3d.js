@@ -7,7 +7,7 @@
 // A pane's uv go 0 to 1 along its sides (the edges).
 import * as THREE from 'three';
 import { Builder, mat } from './geo.js';
-import { CAM } from '../camera.js';
+import { CAM, aimCenter, closeView } from '../camera.js';
 import { PIECES, parsePlaced } from '../pieces.js';
 import { GLASS_WALL, GLASS_ROOF } from '../greenhouse.js';
 
@@ -132,7 +132,7 @@ export function paneFrame(view, game, dt, t) {
   // (the light that falls on what is white on it: the sky's and, on a clear day, some of the sun's)
   U.uAmb.value.copy(view.hemi.color).multiplyScalar(0.34 * view.hemi.intensity).add(C0.copy(view.sun.color).multiplyScalar(0.05 * view.sun.intensity));
   // (the cut: the house the player is in, coming and going)
-  const W = view.world, p = game.player, r = p && game.underGlass && game.scene === W.scene && !CAM.first ? W.regions.get(W.insideRegion) : null;
+  const W = view.world, p = game.player, r = p && game.underGlass && game.scene === W.scene && !closeView() ? W.regions.get(W.insideRegion) : null;
   if (r) { CUT.uCutP.value.set(p.x, view.groundY(W.scene, p.x, p.y), p.y); CUT.uCutB.value.set(r.box.x0 - 0.7, r.box.x1 + 0.7, r.box.y0 - 0.7, r.box.y1 + 0.7); }
   CUT.uCutC.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw));
   to(CUT.uCutK, r ? 1 : 0, r ? 6 : 1e3);

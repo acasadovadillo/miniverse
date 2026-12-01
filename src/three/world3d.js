@@ -15,7 +15,7 @@ import { CHUNK, GRASS_REGROW } from '../world/gen.js';
 import { bellGable, bellMesh } from './chapel3d.js';
 import * as village from '../world/village.js';
 import { PIECES } from '../pieces.js';
-import { CAM } from '../camera.js';
+import { CAM, aimCenter, closeView } from '../camera.js';
 import { Builder } from './geo.js';
 import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, tuftLods, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
@@ -994,7 +994,7 @@ export class World3D {
     for (const [fk, mats] of this.fadeMats) {
       const [region, side] = fk.split('|');
       let goal = 1;
-      if (region === inside && !CAM.first) goal = side === 'roof' ? 0 : N[side] && N[side][0] * toCam[0] + N[side][1] * toCam[1] > 0.12 ? 0 : 1;
+      if (region === inside && !closeView()) goal = side === 'roof' ? 0 : N[side] && N[side][0] * toCam[0] + N[side][1] * toCam[1] > 0.12 ? 0 : 1;
       const v = this.fade.get(fk) ?? 1;
       if (v === goal) continue;
       const o = goal > v ? Math.min(goal, v + dt * 4) : Math.max(goal, v - dt * 4);
