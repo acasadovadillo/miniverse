@@ -263,7 +263,7 @@ export class Talk {
         this.endLine(T);
         T.line = { me, t: 0, dur: dur || lineTime(text), done: held ? done : null };
         this.show(name, me ? accent.color : nameColor(T.e.look?.cloth), text, T.line.dur + 0.3);
-        if (!me) this.talking(T.e, T.def.temper);
+        if (!me) { this.talking(T.e, T.def.temper); this.game.social?.voice(T.e, text); }   // (their voice, murmured: social.js voice)
         else { const p = this.game.player; if (this.game.social.canEmote(p)) this.game.social.emote(p, 'talk', { amp: 0.8, local: true }); this.gesture(T.e, 'nod'); }
         if (!held) done();
       });

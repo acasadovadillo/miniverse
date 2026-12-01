@@ -50,6 +50,48 @@ function clop(t, hard, v) {
   o.connect(og).connect(sfx); o.start(t); o.stop(t + d + 0.02);
 }
 
+// ---- The ambience (ambience.js says how loud each is, four times a second) ----
+// Beds: looping noise, filtered as each sounds, swaying slowly of its own (an LFO on the filter and one on the gain), into a
+// bus of their own with a lowpass (indoors, as through the walls) and then the effects' bus. level 0..1 each
+const BED = {
+  wind: { type: 'bandpass', f: 420, q: 0.6, sway: 260, rate: 0.07, beat: 0.11, depth: 0.45, g: 0.09, pitch: 1 },
+  leaves: { type: 'highpass', f: 2600, q: 0.5, sway: 900, rate: 0.13, beat: 0.31, depth: 0.6, g: 0.035, pitch: 1 },
+  water: { type: 'lowpass', f: 650, q: 0.9, sway: 120, rate: 0.23, beat: 0.37, depth: 0.25, g: 0.07, pitch: 0.9 },
+  sea: { type: 'lowpass', f: 480, q: 0.6, sway: 160, rate: 0.05, beat: 0.09, depth: 0.85, g: 0.12, pitch: 0.7 },
+  murmur: { type: 'bandpass', f: 520, q: 1.4, sway: 220, rate: 0.9, beat: 1.7, depth: 0.55, g: 0.05, pitch: 1.3 },
+};
+const beds = {};
+let bedBus = null, bedLow = null;
+function bedOf(name) {
+  if (beds[name]) return beds[name];
+  const B = BED[name], t = ac.currentTime;
+  if (!bedBus) { bedBus = ac.createGain(); bedLow = lowPass(); bedBus.connect(bedLow).connect(sfx); }
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), amp = ac.createGain();
+  src.buffer = noise; src.loop = true; src.playbackRate.value = B.pitch;
+  f.type = B.type; f.frequency.value = B.f; f.Q.value = B.q;
+  g.gain.value = 0;
+  // (the sway: the filter wanders a little, the loudness breathes)
+  const lf = ac.createOscillator(), lfG = ac.createGain(), lb = ac.createOscillator(), lbG = ac.createGain();
+  lf.frequency.value = B.rate * (0.8 + Math.random() * 0.4); lfG.gain.value = B.sway; lf.connect(lfG).connect(f.frequency);
+  lb.frequency.value = B.beat * (0.8 + Math.random() * 0.4); lbG.gain.value = B.depth * 0.5; amp.gain.value = 1 - B.depth * 0.5; lb.connect(lbG).connect(amp.gain);
+  src.connect(f).connect(amp).connect(g).connect(bedBus);
+  src.start(t, Math.random()); lf.start(t); lb.start(t);
+  return (beds[name] = { g, B });
+}
+// A voice that murmurs (Audio.voice): a sawtooth at the speaker's pitch through two formants that change every syllable, a
+// breath of noise at some starts, and its pitch rising and falling as a sentence does
+function syllable(t, f0, d, v, rnd) {
+  const o = ac.createOscillator(), f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), g = ac.createGain(), mix = ac.createGain(), lp = ac.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * (0.95 + rnd() * 0.12), t); o.frequency.linearRampToValueAtTime(f0 * (0.9 + rnd() * 0.15), t + d);
+  f1.type = 'bandpass'; f1.frequency.value = 350 + rnd() * 450; f1.Q.value = 6;
+  f2.type = 'bandpass'; f2.frequency.value = 1000 + rnd() * 1300; f2.Q.value = 8;
+  lp.type = 'lowpass'; lp.frequency.value = 2600;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.025); g.gain.setValueAtTime(v, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(f1).connect(mix); o.connect(f2).connect(mix); mix.connect(lp).connect(g).connect(sfx);
+  o.start(t); o.stop(t + d + 0.02);
+  if (rnd() < 0.55) { const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); n.buffer = noise; nf.type = 'highpass'; nf.frequency.value = 2500 + rnd() * 2500; ng.gain.setValueAtTime(v * 0.35, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); n.connect(nf).connect(ng).connect(sfx); n.start(t, rnd() * 0.8, 0.05); }
+}
+
 let feedAt = -1;
 // The footsteps (Audio.step): filter, its frequency and Q, how loud, how long (s), and a low knock (Hz, how loud) or none
 const STEPS = {
@@ -363,6 +405,32 @@ export const Audio = {
   wade() { Audio.noiseHit(500 + Math.random() * 300, 0.18, 0.06, 'lowpass'); },   // (un paso con el agua por las rodillas)
   swim() { Audio.noiseHit(700 + Math.random() * 300, 0.32, 0.1, 'lowpass'); setTimeout(() => Audio.noiseHit(2600, 0.12, 0.03, 'highpass'), 60); },   // (una brazada: el agua que se aparta)
   splash() { Audio.noiseHit(1400, 0.3, 0.35, 'lowpass'); Audio.noiseHit(4000, 0.15, 0.1, 'highpass'); },
+  // The ambience's beds (see BED): { wind, leaves, water, sea, murmur } 0..1 each; indoors, as through the walls
+  beds(levels, indoors = false) {
+    if (!ac || !on) return;
+    const t = ac.currentTime;
+    for (const name in BED) { const L = levels[name] || 0; if (!L && !beds[name]) continue; const b = bedOf(name); b.g.gain.setTargetAtTime(L * b.B.g * (indoors ? 0.45 : 1), t, 1.2); }
+    bedLow?.frequency.setTargetAtTime(indoors ? 900 : 20000, t, 0.4);
+  },
+  // Somebody saying something, murmured (not words: their voice): f0 their pitch (a man about 120 Hz, a woman 210), n
+  // syllables, v how loud (by how far), seed their own way of saying it
+  voice(f0, n, v = 1, seed = 1) {
+    if (!ac || !on || !(v > 0.02)) return;
+    let s = Math.abs(Math.floor(seed)) % 233280;
+    const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    let t = ac.currentTime + 0.02;
+    for (let i = 0; i < n; i++) {
+      const d = 0.085 + rnd() * 0.08, k = 1 + 0.12 * Math.sin(i / Math.max(1, n - 1) * Math.PI) - (i === n - 1 ? 0.1 : 0);
+      syllable(t, f0 * k, d, 0.06 * v, rnd);
+      t += d + (rnd() < 0.18 ? 0.09 : 0.012);
+    }
+  },
+  // Little things of the ambience: a cricket's chirp, an owl's hoot, the forge's anvil, a dog far off, a laugh
+  cricket(v = 1) { if (!ac || !on) return; let t = ac.currentTime; const f = 4200 + Math.random() * 600; for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035); o.connect(g).connect(sfx); o.start(t); o.stop(t + 0.04); t += 0.05; } },
+  owl(v = 1) { if (!ac || !on) return; const t = ac.currentTime, hoot = (at, f, d) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 0.92, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.045 * v, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(sfx); o.start(at); o.stop(at + d + 0.02); }; hoot(t, 420, 0.35); hoot(t + 0.55, 400, 0.22); hoot(t + 0.85, 390, 0.6); },
+  anvil(v = 1) { const k = 0.95 + Math.random() * 0.1; tone([[1850 * k, 0.04, 'triangle', 0.05 * v], [2780 * k, 0.25, 'sine', 0.025 * v]]); Audio.noiseHit(3200, 0.03, 0.08 * v, 'highpass'); },
+  barkFar(v = 0.4) { tone([[300, 0.06, 'sawtooth', 0.03 * v], [230, 0.08, 'square', 0.02 * v]]); Audio.noiseHit(500, 0.08, 0.1 * v, 'lowpass'); },
+  laugh(v = 1, f0 = 150) { if (!ac || !on) return; let t = ac.currentTime; const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { syllable(t, f0 * (1.15 - i * 0.04), 0.09, 0.05 * v, Math.random); t += 0.14; } },
   // Lluvia de fondo: 0 = nada, 1 = lluvia, 2 = tormenta
   // (glass: on the roof of a greenhouse, over one's head: brighter, a patter)
   rain(level, glass = false) {

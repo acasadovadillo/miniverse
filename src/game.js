@@ -54,6 +54,7 @@ import { DoorWalk } from './doorwalk.js';
 import { Down } from './down.js';
 import { Brawl } from './brawl.js';
 import { Encounters } from './encounters.js';
+import { Ambience } from './ambience.js';
 import { Stealth } from './stealth.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
@@ -285,7 +286,8 @@ export class Game {
     this.rumours = this.addSystem(new Rumours(this));   // the places the neighbours tell you of (src/rumours.js; after places and talk)
     this.chatter = this.addSystem(new Chatter(this));   // the neighbours talking among themselves (src/chatter.js)
     this.travellers = this.addSystem(new Travellers(this));
-    this.encounters = this.addSystem(new Encounters(this));   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
+    this.encounters = this.addSystem(new Encounters(this));
+    this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.money = 0;
     this.buffs = {};             // efectos de comida: { rapido: hasta cuándo, incansable: … }
     // Slow motion (see slowScale): timeScale, where it is now; timeScaleTarget, where it goes; simScale, what the last

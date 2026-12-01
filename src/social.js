@@ -25,7 +25,8 @@ import { opcion } from './opciones.js';
 export const HOLD = 0.7;          // s held: provoke instead of greeting
 export const RING_FROM = 0.25;    // s held before the ring shows
 const SHOVE = opcion('shove') === '1', SHOVE_S = 1.6, SHOVE_R = 1.9;   // (the shove of Plan H §4.1, off by default: held on after provoking, s; tiles)
-export const GREET_R = 8;         // tiles: the farthest you can greet someone under the cursor
+export const GREET_R = 8;
+const VOICE_R = 18;               // m: a voice is heard this far (social.js voice)         // tiles: the farthest you can greet someone under the cursor
 export const COUNT_R = 4;         // tiles: the farthest a greeting counts for the friendship and the reputation
 const FRONT_R = 6, FRONT_COS = Math.cos(35 * Math.PI / 180);   // Y without anyone under the cursor: who is in front of you
 export const COOLDOWN = 1.2;      // s between two greetings
@@ -442,11 +443,23 @@ export class Social {
   say(e, text, { name = '', life = NPC_LIFE, mine = false } = {}) {
     if (!text || !this.ui) return;
     const g = this.game;
+    if (!mine && e !== g.player) this.voice(e, text);
     if (e === g.player && CAM.first) { this.subtitle(text, life); return; }
     if (g.windowsOpen) { const who = mine ? g.player?.name : name; this.subtitle(text, life, { who: who || '', color: 'var(--ink-2, #d8c8a8)' }); return; }
     this.bubbles = this.bubbles.filter(b => b.e !== e);
     this.bubbles.push({ e, text, name: mine ? '' : name, t: 0, life, mine });
     if (this.bubbles.length > MAX_BUBBLES) this.bubbles.shift();
+  }
+  // Their voice as they say it (audio.js voice: murmured, not words): their pitch by sex and age, as long as what they say,
+  // as loud as they are near (nothing beyond VOICE_R m)
+  voice(e, text) {
+    const p = this.game.player;
+    if (!p || !e || !text) return;
+    const d = Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y);
+    if (d > VOICE_R) return;
+    const name = e.name || e.def?.name || e.id || '', seed = [...String(name)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+    const f0 = (e.kid ? 270 : e.look?.sex === 'chica' ? 205 : 118) * (0.9 + (seed % 21) / 100);
+    Audio.voice(f0, Math.max(2, Math.min(12, Math.round(text.length / 6))), (1 - d / VOICE_R) * (this.game.indoors ? 0.7 : 1), seed + text.length);
   }
   // A line in the subtitle, under the one before (two at most); '' clears it
   // (who, color: whose line it is, before it in that colour)
