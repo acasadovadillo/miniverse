@@ -645,7 +645,7 @@ export class Actors {
       m.acc = (m.acc ?? Math.random() / 15) + dt;
       const bones = m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
       if (bones) m.acc = 0;
-      if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); }
+      if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; } }
       if (P.mhFresh) this.mhFresh(m, P);
       if (m.hand) {   // (los jugadores: la barriga, si espera un bebé, y la mochila, si la lleva; no son huesos)
         const made = P.setBelly(this.game.family.bellyOf(e));
@@ -700,6 +700,7 @@ export class Actors {
       // Herido: parpadea
       m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);
     }
+    if (m.kind === 'person' && m.ikDrop) y += m.ikDrop;   // (the hips down to the lower foot: footIK)
     m.root.position.set(x, y, z);
     if (m.kind === 'person' && m.person) { if (!this.downFrame(m, m.person, scene, dt)) this.trFrame(m, m.person, dt); }
   }
@@ -1147,7 +1148,15 @@ export class Actors {
   // caballo o en barca, y mirar a quien tiene al lado. dt: el tiempo desde la última pose (ver pose)
   poseBones(m, e, P, pz, lying, dt, game) {
     P.say = e.emote?.k === 'talk';   // (a MakeHuman body moves its mouth: three/mh/ingame.js)
-    P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : m.speed, e.gait);   // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
+    // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
+    // a turn; how fast the speed changes, to lean forward starting off and back stopping)
+    const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
+    const yawNow = P.root.rotation.y, wr = afoot && dt > 0 ? Math.atan2(Math.sin(yawNow - (m.yawWas ?? yawNow)), Math.cos(yawNow - (m.yawWas ?? yawNow))) / dt : 0;
+    m.yawWas = yawNow;
+    m.turnW = (m.turnW || 0) + (wr - (m.turnW || 0)) * Math.min(1, dt * 10);
+    const shuffle = afoot && m.speed < 0.3 && Math.abs(m.turnW) > WEIGHT.shuffle;   // (turning on the spot: small steps)
+    P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed, shuffle ? 0 : e.gait);
+    this.lean(m, P, afoot, dt);   // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
     }
@@ -1259,6 +1268,41 @@ export class Actors {
     if (k >= 1) { delete e.emote; P.head.rotation.z = 0; }
   }
 
+  // Leaning with the weight (on foot): forward as the speed grows, a little back as it falls, more forward running; to the side
+  // into a turn, by how fast it turns and how fast it goes
+  lean(m, P, afoot, dt) {
+    if (!afoot) { m.leanF = m.leanR = 0; m.spWas = m.speed; return; }
+    const acc = dt > 0 ? (m.speed - (m.spWas ?? m.speed)) / dt : 0;
+    m.spWas = m.speed;
+    m.accS = (m.accS || 0) + (acc - (m.accS || 0)) * Math.min(1, dt * 6);
+    const cl = (v, a) => Math.max(-a, Math.min(a, v)), k = Math.min(1, dt * 8);
+    const f = cl(m.accS * WEIGHT.accLean + (m.speed > 4 ? WEIGHT.run : m.speed > 2.4 ? WEIGHT.jog : 0), WEIGHT.leanMax), r = cl(-m.turnW * m.speed * WEIGHT.roll, WEIGHT.rollMax);
+    m.leanF = (m.leanF || 0) + (f - (m.leanF || 0)) * k;
+    m.leanR = (m.leanR || 0) + (r - (m.leanR || 0)) * k;
+    if (P.torso) { P.torso.rotation.x += m.leanF; P.torso.rotation.z += m.leanR; }
+    if (P.head) P.head.rotation.x -= m.leanF * 0.5;
+  }
+  // The feet on the ground where it slopes (standing and walking, near): the hips down as far as the lower foot, the other
+  // leg bent as much as its ground is higher. Read from where the feet were drawn last (a frame before: it does not show)
+  footIK(m, e, P, scene, x, z, pz, lying, dt) {
+    const B = P.r?.bones;
+    const on = !!B?.footL && !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed;
+    let drop = 0, hl = 0, hr = 0;
+    if (on) {
+      const g0 = this.view.groundY(scene, x, z), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
+      B.footL.getWorldPosition(IK.a); B.footR.getWorldPosition(IK.b);
+      const dl = cl(this.view.groundY(scene, IK.a.x, IK.a.z) - g0), dr = cl(this.view.groundY(scene, IK.b.x, IK.b.z) - g0);
+      drop = Math.min(0, dl, dr); hl = dl - drop; hr = dr - drop;
+    }
+    const k = Math.min(1, dt * 12);
+    m.ikDrop = (m.ikDrop || 0) + (drop - (m.ikDrop || 0)) * k; m.ikL = (m.ikL || 0) + (hl - (m.ikL || 0)) * k; m.ikR = (m.ikR || 0) + (hr - (m.ikR || 0)) * k;
+    // (P.legs, P.shins: [right, left])
+    for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
+      if (!(h > 0.004)) continue;
+      const a = Math.min(0.8, h / WEIGHT.legLen);
+      P.legs[i].rotation.x -= a * 0.9; if (P.shins?.[i]) P.shins[i].rotation.x += a * 1.8; if (foot) foot.rotation.x -= a * 0.9;
+    }
+  }
   // The guard of a fist fight (brawl.js, e.fight): the fists up before the chin, the elbows in, a little bent forward; eased in
   guardBones(m, P, dt) {
     const k = (m.guardK = Math.min(1, (m.guardK || 0) + dt * 5)), w = k * k * (3 - 2 * k);
@@ -1433,6 +1477,12 @@ const GESTURES = {
 // left: + raises it outwards). ax: the arm forward (negative raises it), az: sideways, fx: the elbow (negative bends it),
 // ay: the arm's turn about its length (- turns the forearm in), hx: the head (positive, down), hz: its tilt, tx: the trunk (positive, forward). How long it lasts, in seconds
 const COW_SWIM = 0.92;
+// Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed; how much the trunk
+// leans per m/s² and jogging or running, and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
+// ikMax (m) each way, the leg's length for the bend
+const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, accLean: 0.035, jog: 0.05, run: 0.1, leanMax: 0.2, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
+const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
+
 export const EMOTES = {
   wave: { dur: 1.1, pose: (k, s) => ({ ax: -2.55, az: s * (0.3 + 0.3 * Math.sin(k * Math.PI * 6)), fx: -0.5 }) },
   nod: { dur: 0.8, pose: k => ({ hx: 0.34 * Math.sin(k * Math.PI * 2) ** 2 }) },

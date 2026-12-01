@@ -48,6 +48,9 @@ const HORSE_DEEP = 1.25, SWIM_ROOT = 1.1, SINK = 0.55, SWIM_SPEED = 1.5, SWIM_RU
 export const GAIT = { foot: [3.2, 4.8, 5.8], ride: [3.2, 4.4, 5.3], row: [3.2, 5.3, 5.3], swim: [SWIM_SPEED, 1.85, SWIM_RUN] };
 const HEAD_ON = 0.75;   // (riding: a push back within some 40° of straight back is hitting it head on)
 const CROUCH_SPEED = 1.4, BOAT_MUL = 1.4, STOP_SWIM = 8;
+// On foot, with weight (the user, 2026-12-01: «movement with weight»): how fast the speed comes when going (a little under
+// half a second to a jog) and goes when letting go (a short, natural stop: the user's rule; a sprint a little longer)
+const FOOT = { accel: 7, stop: 13, stopFast: 8 };
 // Hunger from running, per metre (combat.exert): the sprint as the run of before, the jog less than half
 const EXERT = [0, 0.02, 0.05];
 // Diving (docs/planes/gta/PLAN-D-barras-buceo.md §4.4; ?buceo=0 turns it off: crouching sinks a little, as before).
@@ -228,7 +231,8 @@ export class Player extends Person {
     const speed = base * (this.swim ? 1 : wade) / (l || 1) * (this.speedMul || 1) * (this.boat ? BOAT_MUL : 1);
     // (nadando, cada brazada lleva; letting go of the keys always stops, at any speed and on anything: on foot, riding,
     // rowing and pushing in a fifth of a second or so, swimming in under half a second: STOP_SWIM)
-    const k = 1 - Math.exp(-dt * (this.swim ? (l ? 3 : STOP_SWIM) : 14));
+    const onFoot = !this.swim && !this.boat && !this.aboard && !this.mount && !this.ghost && !this.pushing, sp0 = Math.hypot(this.vx, this.vy);
+    const k = 1 - Math.exp(-dt * (this.swim ? (l ? 3 : STOP_SWIM) : !onFoot ? 14 : l ? FOOT.accel : sp0 > 4 ? FOOT.stopFast : FOOT.stop));
     const [dx, dy] = st ? [st.x, st.y] : screenToWorld(sx, sy);
     let wx = dx * speed, wy = dy * speed;
     // (pushing the wheelbarrow, only along it: forwards, or back at half the speed; the keys to a side turn it, see below)
@@ -346,11 +350,11 @@ export class Player extends Person {
     else if (this.z > this.floor || this.vz > 0) {
       this.vz -= GRAVITY * dt;
       this.z += this.vz * dt;
-      if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.inside || this.underRoof); if (!this.floor) this.onLand?.(); } }
+      if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); if (!this.floor) this.onLand?.(); } }
     }
     const before = Math.floor(this.step);
     this.step = moved < 0.002 ? 0 : this.step + moved * 3.2;
-    if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.inside || this.underRoof); }   // (en el agua, chapoteando)
+    if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
   // Riding, one step (horseride.js): what the keys ask, the slope and the water, what is ahead, and the horse's speed and
   // heading. l: how much the keys ask (0: nothing); (dx, dy): where, in the world. tier: gated by the load (never riding)

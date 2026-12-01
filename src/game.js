@@ -382,7 +382,8 @@ export class Game {
     this.player.onJump = () => (this.player.mount ? this.horse.jumpSpend() : this.needs.spend(RATES.jump, true));
     this.player.canJump = () => !this.player.mount || this.horse.canJump();
     this.player.onRide = ev => this.horse.onRide(ev);   // (riding: a sliding stop, a refusal, a crash: horse.js)
-    this.player.onFall = v => this.down.fell(v);   // (a landing from high up: src/down.js)
+    this.player.onFall = v => this.down.fell(v);
+    this.player.stepKind = () => this.stepKind();   // (what the feet are on, for the sound of the steps)   // (a landing from high up: src/down.js)
     this.player.onLand = () => this.farm.trample(this.player);   // (caer de un salto sobre tierra labrada la deshace)
     this.player.onSplash = (x, y, n) => { this.gather.splash(x, y, n); Audio.splash(); };   // (al caer al agua o saltar de ella)
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };
@@ -876,6 +877,16 @@ export class Game {
     this.busy = false;
     if (pick === 0) this.rest.lie(o);
     if (pick === 1) this.sleep(o);
+  }
+  // What the player's feet are on, for the sound of the steps (Audio.step): wood under a roof or on a built floor; the village
+  // paths, rock and stone foundations, stone; otherwise what the tracks read (tracks.js surfaceAt): snow, mud, sand, soil, grass
+  stepKind() {
+    const p = this.player, w = this.world;
+    if (!p) return 'grass';
+    if (p.inside || p.underRoof || this.scene !== w) return this.scene?.kind === 'grid' ? 'stone' : 'wood';
+    if (w.at?.('floor', Math.floor(p.x), Math.floor(p.y))) return 'wood';
+    const s = this.tracks?.surfaceAt?.(p.x, p.y);
+    return s === 'none' || !s ? 'stone' : s;
   }
   // Llamar a una puerta cerrada: suena para todos los de cerca; si es de un vecino y está en casa, contesta
   knockable(door) {
