@@ -72,8 +72,8 @@ export class Brawl {
   // Someone a punch can go to: a neighbour (not a child, not asleep or in bed), Nilo, or another player; in reach and in front
   target(c) {
     const p = this.p;
-    if (!c || !p || !(c.kind === 'npc' || c.kind === 'player')) return null;
-    if (c.kind === 'npc' && (c.e.asleep || c.e.hidden || c.e.down)) return null;
+    if (!c || !p || !(c.kind === 'npc' || c.kind === 'player' || (c.kind === 'traveller' && c.e.encounter))) return null;   // (a stranger of an encounter on the road: encounters.js)
+    if ((c.kind === 'npc' || c.kind === 'traveller') && (c.e.asleep || c.e.hidden || c.e.down)) return null;
     if (c.kind === 'player' && (c.e.down || c.e.mount || c.e.boat || c.e.swim)) return null;
     const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy);
     return d <= REACH ? c : null;
@@ -98,9 +98,9 @@ export class Brawl {
     const R = this.remote.get(id);
     if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]) }); g.social?.emote(e, 'stagger', { local: true }); return; }
     let F = this.npcs.get(id);
-    const first = !F;
+    const first = !F, stranger = !!e.encounter;   // (a stranger of an encounter on the road: no law, no village; encounters.js)
     if (!F) {
-      const temper = id === RAMIRO ? 'law' : PEOPLE[id]?.temper || 'kind';
+      const temper = stranger ? e.temper || 'kind' : id === RAMIRO ? 'law' : PEOPLE[id]?.temper || 'kind';
       F = { id, n: e, hp: HP, st: id === 'nilo' ? 'stand' : FIGHTERS.has(temper) ? 'fight' : id === RAMIRO ? 'stand' : 'flee', temper, t: 0, hitAt: g.time, punchT: rnd(NPC.every), seq: 0 };
       this.npcs.set(id, F);
       this.take(F);
@@ -109,17 +109,27 @@ export class Brawl {
     if (F.st === 'stand' && id !== 'nilo' && id !== RAMIRO) F.st = FIGHTERS.has(F.temper) ? 'fight' : 'flee';
     if (first || F.st === 'flee') F.fleeT = NPC.flee;
     // (the crime, the friendship and the village: once per fight, and again for a knock out)
-    if (first) {
+    if (first && !stranger) {
       g.law?.assaulted?.(id, e);
       g.rep?.change?.(-6, 'assault');
       if (id !== 'nilo') g.neighbors?.addPoints?.(id, -40);
       this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');
     }
-    if (F.hp <= 0) { this.npcDown(F, dir); g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
+    if (stranger) g.encounters?.hit?.(e, F, first);
+    if (F.hp <= 0) { this.npcDown(F, dir); if (!stranger) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
     // (the blow: a step back and the head snapping)
     g.social?.emote(e, 'stagger', { local: true }); F.emK = 'stagger';
     if (id !== 'nilo') { e.x += dir[0] * 0.18; e.y += dir[1] * 0.18; }
     this.sendNpc(F, true);
+  }
+  // Somebody who starts the fight themselves (an encounter's robber: encounters.js): after you, as a gruff neighbour would
+  start(e, temper = 'gruff') {
+    const g = this.game;
+    if (!e?.id || this.npcs.has(e.id)) return;
+    const F = { id: e.id, n: e, hp: HP, st: 'fight', temper, t: 0, hitAt: g.time, punchT: 0.6, seq: 0 };
+    this.npcs.set(e.id, F);
+    this.take(F);
+    this.stanceUntil = g.time + STANCE_S;
   }
   // A neighbour this game moves from now on (as law.js take; their routine takes them back after)
   take(F) {
@@ -187,7 +197,7 @@ export class Brawl {
       if (F.landT !== undefined && (F.landT -= dt) <= 0) {
         F.landT = undefined;
         const fx = n.dir?.[0] ?? 0, fy = n.dir?.[1] ?? 1, l = Math.hypot(fx, fy) || 1;
-        if (d <= REACH + 0.15 && (dx * fx + dy * fy) / (d * l) > FRONT && !p.down) this.hurtMe(Math.round(rnd(THEIRS)), [dx / d, dy / d], PEOPLE[F.id]?.name || '');
+        if (d <= REACH + 0.15 && (dx * fx + dy * fy) / (d * l) > FRONT && !p.down) this.hurtMe(Math.round(rnd(THEIRS)), [dx / d, dy / d], PEOPLE[F.id]?.name || F.n?.name || '');
         else Audio.swish();
       }
     }
@@ -213,7 +223,7 @@ export class Brawl {
   }
   line(F, key) {
     const l = tList(`${key}.${F.temper}`), list = l.length ? l : tList(key);
-    if (list.length) this.game.social?.say(F.n, formatMessage(any(list), { name: this.p?.name || '' }), { name: PEOPLE[F.id]?.name || '' });
+    if (list.length) this.game.social?.say(F.n, formatMessage(any(list), { name: this.p?.name || '' }), { name: PEOPLE[F.id]?.name || F.n?.name || '' });
   }
 
   // ---------- you, hit ----------

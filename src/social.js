@@ -157,7 +157,8 @@ export class Social {
     for (const n of g.neighbors.people) if (!n.hidden) out.push({ kind: 'npc', id: n.id, e: n, name: n.def.name });
     for (const [id, e] of g.family.ents) if (!e.baby && !e.lying) out.push({ kind: 'kid', id, e, name: e.name });
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
-    for (const e of g.works?.workers || []) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });   // (the crew's hired hands answer as strangers do: works.js)
+    for (const e of g.works?.workers || []) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
+    for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
     if (g.live.joined) for (const [conn, peer] of g.live.peers) if (peer.playing && !peer.server && peer.sc === 'world' && peer.entity && peer.entity.gm !== 3) out.push({ kind: 'player', id: peer.id, e: peer.entity, name: peer.name, conn, peer });
     return out;
   }
@@ -287,7 +288,7 @@ export class Social {
       }
     } else if (c?.kind === 'traveller') {
       // (a traveller of the roads: no friendship, no reputation; their own answer, here only)
-      const r = g.travellers.answer(c.e, a);
+      const r = c.e.encounter ? g.encounters.answer(c.e, a) : g.travellers.answer(c.e, a);
       this.later(() => this.reply(c.e, r.text, r.gesture, c.name, true));
     } else if (c) {
       const rel = c.kind === 'kid' ? 'friend' : this.relation(c.id);

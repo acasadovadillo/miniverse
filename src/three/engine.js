@@ -37,6 +37,7 @@ import { Landmarks } from './landmarks3d.js';
 import { RoutineView } from './routine3d.js';
 import { VisitorsView } from './visitors3d.js';
 import { BusinessView } from './business3d.js';
+import { EncounterView } from './encounters3d.js';
 import { LawView } from './poster3d.js';
 import { TableView } from './tg3d.js';
 import { routeGround } from './route3d.js';
@@ -153,7 +154,8 @@ export class View3D {
     this.kills = new KillView(this);   // (the wolves' kill sites: predators.js)
     this.landTint = new LandTint(this);   // (the village's land on the ground, with B or a shovel in hand: landtint3d.js)
     this.law3d = new LawView(this);   // (the posters on the village's board)
-    this.business3d = new BusinessView(this);   // (the goods on sale in the players' shops, and their slates)
+    this.business3d = new BusinessView(this);
+    this.encounters3d = new EncounterView(this);   // (what an encounter on the road has that is not a person: the cart on its side)   // (the goods on sale in the players' shops, and their slates)
     this.tables3d = new TableView(this);   // (the table games: the dice, the tiles, the pot)
     this.routine3d = new RoutineView(this);   // (the neighbours' routines: meals, the card, the windows, the bell)
     this.visitors3d = new VisitorsView(this);   // (the birds that come down to the garden: src/visitors.js)
@@ -653,6 +655,7 @@ export class View3D {
     this.routine3d.update(game, scene, sdt);
     this.visitors3d.update(game, scene);
     this.business3d.update(game, scene, sdt);
+    this.encounters3d.update(game, scene);
     this.law3d.update(game, scene, sdt);
     this.tables3d.update(game, scene, dt);
     this.landmarks.update(game, scene, t);   // (before fx: it gives the far beams)
