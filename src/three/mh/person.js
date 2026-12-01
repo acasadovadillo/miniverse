@@ -568,6 +568,7 @@ export class MhPerson {
     this.root.add(body);
     if (late()) yield;
     for (const sh of yield* shellMeshesSteps(bodyGeo, look, (k, make) => this.mat(k, make), hatF && capFur(hatF, ground), late)) this.root.add(sh);   // (P4: the fur of the beards and the short hair)
+    lap('shells');
     this.eyes = [];
     for (const f of fitted) {
       if (late()) yield;
@@ -588,7 +589,8 @@ export class MhPerson {
         idx = Uint16Array.from(k);
       }
       const g = geometry(f.v, f.P.nv, idx, f.d.rmap, f.d.uv, ground);
-      if (f.morphs) morphs(g, f.d.rmap, f.morphs);
+      if (late()) yield;
+      if (f.morphs) { morphs(g, f.d.rmap, f.morphs); if (late()) yield; }
       let mesh;
       if (f.kind === 'eyes') { this.eyeBalls(g); continue; }
       if (f.kind === 'brows') mesh = new THREE.Mesh(g, this.mat('brows:' + f.name, () => tinted(`brow-${f.name}.png`, { blendEdges: true })));
@@ -608,7 +610,9 @@ export class MhPerson {
       mesh.name = f.kind + ':' + f.name;
       if (f.kind === 'brows' || f.kind === 'lashes') mesh.renderOrder = 1;
       this.root.add(mesh);
+      lap('item:' + f.kind);
     }
+    lap('items');
     this.root.traverse(o => { if (o.isMesh) { o.castShadow = o.material.depthWrite !== false; o.receiveShadow = true; } });
     top = -Infinity;   // (a baby's head is under MakeHuman's origin: from no floor)
     for (let i = 0; i < nb; i++) top = Math.max(top, v[i * 3 + 1]);
@@ -619,6 +623,7 @@ export class MhPerson {
     this.width = wide * 2 * M;
     this.key = MhPerson.shapeKey(look);
     this.colour(look);
+    lap('colour');
     this.setExpression(this.face || {});
     this.tris = 0;
     this.root.traverse(o => { if (o.isMesh && !/^\w*soft:/.test(o.name)) this.tris += o.geometry.index.count / 3; });

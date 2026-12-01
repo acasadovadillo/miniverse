@@ -69,6 +69,7 @@ const SHAPES = new Map();
 // (the whole look but the backpack, which hangs from the bones: its clothes and their wear, the hair's and the beard's growth)
 const shapeKey = (look, mh) => JSON.stringify([{ ...look, mh: undefined, wear: look.wear && { ...look.wear, espalda: undefined } }, mh]);
 export const shapeReady = (look, mh) => !!SHAPES.get(shapeKey(look, mh))?.ready;
+export const mhSteps = () => [...SHAPES.values()].map(s => ({ ms: s.ms, max: s.maxStep || 0, at: s.maxAt || '', ready: s.ready }));   // (F3 and the tests: each shape's longest step and where)
 export const mhStats = () => { let free = 0; for (const s of SHAPES.values()) if (s.refs <= 0) free++; return { shapes: SHAPES.size, free }; };
 function trim() {
   const free = [...SHAPES].filter(([, s]) => s.refs <= 0 && s.ready).sort((a, b) => a[1].used - b[1].used);

@@ -445,15 +445,16 @@ export function shellMeshes(bodyGeo, look, mat, cap = null) {
   while (!(r = it.next()).done);
   return r.value;
 }
-// The same, giving way (yield) between the two when late() says so: each is some 10-40 ms (person.js builds in the game's frames)
+// The same, giving way (yield) when late() says so, between the two and inside each (its weights, every layer, every
+// expression of a beard): a whole one was 20-100 ms at once, a stumble (person.js builds in the game's frames)
 export function* shellMeshesSteps(bodyGeo, look, mat, cap = null, late = () => false) {
   if (!SHELLS) return [];
   const out = [], hs = hairStyleOf(look), bd = beardOf(look), grow = Math.max(0, Math.min(3, look.hairGrow | 0)) / 3;
   const H = SHELL_HAIR[hs];
-  if (H) { out.push(shellMesh(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ?? 1, H.fine ?? 1)); if (late()) yield; }
+  if (H) { out.push(yield* shellMeshSteps(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ?? 1, H.fine ?? 1, late)); if (late()) yield; }
   if (bd.shape) {
     const z = ZONES[bd.shape], L = bd.shape === 'larga' ? 0.014 : 0.004 + 0.011 * bd.k;
-    out.push(shellMesh(bodyGeo, 'beard', bodyGeo.attributes.beardZone, z, SHELL_BEARD.n, L, SHELL_BEARD.den, SHELL_BEARD.r, SHELL_BEARD.lean, [0, -1, 0.15], true, mat));
+    out.push(yield* shellMeshSteps(bodyGeo, 'beard', bodyGeo.attributes.beardZone, z, SHELL_BEARD.n, L, SHELL_BEARD.den, SHELL_BEARD.r, SHELL_BEARD.lean, [0, -1, 0.15], true, mat, null, 1, 1, 1, late));
   }
   return out.filter(Boolean);
 }
@@ -463,13 +464,14 @@ export function* shellMeshesSteps(bodyGeo, look, mat, cap = null, late = () => f
 // (the seams' twins found once: every body has the same vertices, in the same order, and the twins stand together in any
 // shape; found by position for the first, then kept by count)
 const WELD = new Map();
-function weldOf(pos) {
+function* weldOf(pos, late = () => false) {
   const nv = pos.count;
   let weld = WELD.get(nv);
   if (weld) return weld;
   weld = new Int32Array(nv);
   const keys = new Map();
   for (let i = 0; i < nv; i++) {
+    if ((i & 2047) === 0 && late()) yield;   // (the first time only, some 20-60 ms at once: given way)
     const k = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`;
     let g = keys.get(k);
     if (g === undefined) keys.set(k, (g = i));
@@ -478,13 +480,14 @@ function weldOf(pos) {
   WELD.set(nv, weld);
   return weld;
 }
-function blurWeights(w, idx, pos, iters) {
-  const nv = w.length, weld = weldOf(pos);
+function* blurWeights(w, idx, pos, iters, late = () => false) {
+  const nv = w.length, weld = yield* weldOf(pos, late);
   // (only the triangles near the zone: those with any weight, and their neighbours as the weights spread)
   const sum = new Float32Array(nv), cnt = new Float32Array(nv);
   let cur = new Float32Array(nv);
   for (let i = 0; i < nv; i++) cur[weld[i]] = Math.max(cur[weld[i]], w[i]);
   for (let it = 0; it < iters; it++) {
+    if (late()) yield;
     sum.fill(0); cnt.fill(0);
     for (let t = 0; t < idx.length; t += 3) {
       const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]], wa = cur[a], wb = cur[b], wc = cur[c];
@@ -497,7 +500,7 @@ function blurWeights(w, idx, pos, iters) {
   }
   for (let i = 0; i < nv; i++) w[i] = Math.max(w[i], cur[weld[i]]);   // (only outwards: inside, a narrow moustache stays full)
 }
-function shellMesh(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withMorphs, mat, cap = null, wMul = 1, far = 1, fine = 1) {
+function* shellMeshSteps(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withMorphs, mat, cap = null, wMul = 1, far = 1, fine = 1, late = () => false) {
   if (!wAttr) return null;
   const pos = bg.attributes.position, nor = bg.attributes.normal, uv = bg.attributes.uv, idx = bg.index.array, nv = pos.count;
   const w = new Float32Array(nv);
@@ -505,7 +508,9 @@ function shellMesh(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withMorphs,
     if (!zones) w[i] = Math.min(1, wAttr.getX(i) * wMul);
     else w[i] = Math.max(wAttr.getX(i) * zones[0], wAttr.getY(i) * zones[1], wAttr.getZ(i) * zones[2]);
   }
-  blurWeights(w, idx, pos, 2);
+  if (late()) yield;
+  yield* blurWeights(w, idx, pos, 2, late);
+  if (late()) yield;
   const tri = [], map = new Int32Array(nv).fill(-1), sel = [];
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t], b = idx[t + 1], c = idx[t + 2];
@@ -517,6 +522,7 @@ function shellMesh(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withMorphs,
   const m = sel.length, P = new Float32Array(m * n * 3), N = new Float32Array(m * n * 3), UVs = new Float32Array(m * n * 2), F = new Float32Array(m * n * 3);
   const f = new THREE.Vector3(...fall).normalize(), nn = new THREE.Vector3(), d = new THREE.Vector3();
   for (let l = 0; l < n; l++) {
+    if (late()) yield;
     const h = (l + 1) / n;
     for (let k = 0; k < m; k++) {
       const i = sel[k], o = (l * m + k) * 3;
@@ -544,11 +550,14 @@ function shellMesh(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withMorphs,
   g.setIndex(new THREE.BufferAttribute(index, 1));
   // (a beard follows the mouth: the skin's own expressions, the same for every copy)
   if (withMorphs && bg.morphAttributes.position?.length) {
-    g.morphAttributes.position = bg.morphAttributes.position.map(a => {
+    const list = [];
+    for (const a of bg.morphAttributes.position) {
+      if (late()) yield;
       const out = new Float32Array(m * n * 3);
       for (let l = 0; l < n; l++) for (let k = 0; k < m; k++) { const i = sel[k], o = (l * m + k) * 3; out[o] = a.getX(i); out[o + 1] = a.getY(i); out[o + 2] = a.getZ(i); }
-      return new THREE.BufferAttribute(out, 3);
-    });
+      list.push(new THREE.BufferAttribute(out, 3));
+    }
+    g.morphAttributes.position = list;
     g.morphTargetsRelative = true;
   }
   g.computeBoundingSphere();
