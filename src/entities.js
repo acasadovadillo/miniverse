@@ -1,7 +1,7 @@
 // Entidades: cualquier cosa con posición que se mueve o se dibuja por sí misma (jugador, vecinos…).
 import { lerp, clamp } from './util.js';
 import { fromView, toView } from './iso.js';
-import { CAM, aimCenter, closeView, screenToWorld, moveToWorld, viewFor, screenDirOf } from './camera.js';
+import { CAM, aimCenter, closeView, screenToWorld, viewFor, screenDirOf } from './camera.js';
 import { collide } from './physics.js';
 import { Audio } from './audio.js';
 import { towerFloor, galleryFloor } from './world/tower.js';
@@ -233,8 +233,7 @@ export class Player extends Person {
     // rowing and pushing in a fifth of a second or so, swimming in under half a second: STOP_SWIM)
     const onFoot = !this.swim && !this.boat && !this.aboard && !this.mount && !this.ghost && !this.pushing, sp0 = Math.hypot(this.vx, this.vy);
     const k = 1 - Math.exp(-dt * (this.swim ? (l ? 3 : STOP_SWIM) : !onFoot ? 14 : l ? FOOT.accel : sp0 > 4 ? FOOT.stopFast : FOOT.stop));
-    if (!sx && !sy) CAM.moveYaw = null;   // (keys let go: the next ones go with the camera again)
-    const [dx, dy] = st ? [st.x, st.y] : moveToWorld(sx, sy);
+    const [dx, dy] = st ? [st.x, st.y] : screenToWorld(sx, sy);
     let wx = dx * speed, wy = dy * speed;
     // (pushing the wheelbarrow, only along it: forwards, or back at half the speed; the keys to a side turn it, see below)
     const push = this.pushing && !this.ghost;

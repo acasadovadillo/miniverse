@@ -4929,7 +4929,7 @@
  "gui.settings.row.camera": "Third person",
  "gui.settings.row.camera.shoulder": "Over the shoulder",
  "gui.settings.row.camera.high": "From above",
- "gui.settings.desc.camera": "Over the shoulder: the camera sits behind your shoulder, the mouse turns it and you aim with the dot in the middle. From above: the old high camera, with the cursor free. Z switches to first person.",
+ "gui.settings.desc.camera": "Over the shoulder: the camera sits behind your shoulder. From above: the old high camera. Both turn with the arrows and the cursor stays free to point. Z switches to first person.",
  "enc.coins": "+{n} coins",
  "enc.greet": ["Afternoon.", "Hello, stranger."],
  "enc.insulted": ["What's your problem?", "Keep walking."],

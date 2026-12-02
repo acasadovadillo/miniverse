@@ -5218,7 +5218,7 @@
  "gui.settings.row.camera": "Tercera persona",
  "gui.settings.row.camera.shoulder": "Al hombro",
  "gui.settings.row.camera.high": "Desde arriba",
- "gui.settings.desc.camera": "Al hombro: la cámara va detrás de tu hombro, el ratón la gira y se apunta con el punto del centro. Desde arriba: la de antes, alta, con el cursor libre. Z cambia a primera persona.",
+ "gui.settings.desc.camera": "Al hombro: la cámara va detrás de tu hombro. Desde arriba: la de antes, alta. Las dos se giran con las flechas y el cursor queda libre para señalar. Z cambia a primera persona.",
  "enc.coins": "+{n} monedas",
  "enc.greet": ["Buenas.", "Hola, forastero."],
  "enc.insulted": ["¿Y a ti qué te pasa?", "Sigue tu camino."],
