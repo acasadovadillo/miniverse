@@ -7,9 +7,9 @@
 // traveller or a hired hand; Ramiro does not fight back (the law does: a bounty). The game of whoever started it moves that
 // neighbour while the fight lasts (as law.js moves Ramiro) and tells the others where they are ('bw' npc, four times a second).
 //
-// Players: only a fight both want. The first punch to another player does nothing but challenge them; if they punch back
-// within CONSENT_S, from then on the punches count, on both sides, until one is knocked out, they walk apart or nobody
-// punches for a while. No crime, no reputation. Each game counts what it takes ('bw' hit, from the one who punched).
+// Players: a punch that lands on another player counts as it does on a neighbour (the user, 2026-12-02: nobody is challenged
+// and nobody has to accept). It takes their fight health, and at nothing they are knocked out. No crime, no reputation. Each
+// game counts what it takes ('bw' hp, from the one who punched).
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { RAMIRO } from './law.js';
 import { RISE_S } from './down.js';
@@ -29,7 +29,7 @@ const HP = 100, REGEN = 9, REGEN_AFTER = 4;   // fight health, of yours and thei
 const MINE = [22, 30], THEIRS = [13, 19];       // what a punch takes: yours, a neighbour's
 const KO_S = 7, PLAYER_KO_S = 6;   // s on the ground knocked out
 const STANCE_S = 5;                 // s in the guard after the last punch given or taken
-const CONSENT_S = 25, FIGHT_S = 30, APART = 16;   // s to punch back for a fight to start; quiet this long or this far apart, over
+const APART = 16;                   // m: this far from you, a neighbour's fight is over
 const NPC = { speed: 3.3, run: 4.4, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
 const SEND_S = 0.25, REMOTE_S = 1.2;
 const FIGHTERS = new Set(['gruff', 'wry']);
@@ -44,8 +44,7 @@ export class Brawl {
     this.hp = HP; this.lastHurt = -1e9; this.gapT = 0; this.stanceUntil = -1e9; this.side = 0;
     this.npcs = new Map();    // id → what this game does with that neighbour: { n, st: 'fight' | 'flee' | 'ko' | 'up' | 'stand', hp, t, ... }
     this.remote = new Map();  // id → where another game says that neighbour is: { x, y, yaw, run, st, dn, until }
-    this.pvp = new Map();     // player id → { gave (s, the last punch you gave), took (the last they gave you), on (the fight is on) }
-    this.pending = null; this.sendT = 0; this.seq = 0;
+    this.pending = null; this.hitP = null; this.sendT = 0; this.seq = 0;
   }
   get p() { return this.game.player; }
   get stance() { const g = this.game; return !!this.p && !this.p.down && (g.time < this.stanceUntil || [...this.npcs.values()].some(F => F.st === 'fight')); }
@@ -244,17 +243,11 @@ export class Brawl {
   }
 
   // ---------- players ----------
+  // A punch that landed on another player: their own game counts it ('hp', heard below), and this one waits to see them fall
   hitPlayer(c, n, dir) {
-    const g = this.game, id = c.id, F = this.duel(id);
-    F.gave = g.time;
-    const on = this.isOn(F);
-    if (!on && !F.asked) { F.asked = true; hud.toast(t('brawl.challenged_them', { name: c.name }), 'social'); }
-    if (on && !F.on) { F.on = true; hud.toast(t('brawl.on', { name: c.name }), 'social'); }
-    this.send({ a: 'hp', to: id, n, dx: r2(dir[0]), dy: r2(dir[1]) });
+    this.send({ a: 'hp', to: c.id, n, dx: r2(dir[0]), dy: r2(dir[1]) });
+    this.hitP = { e: c.e, name: c.name, until: this.game.time + 1.5 };
   }
-  duel(id) { let F = this.pvp.get(id); if (!F) this.pvp.set(id, (F = { gave: -1e9, took: -1e9 })); return F; }
-  // Both punched each other within CONSENT_S, and nobody stopped: the fight is on
-  isOn(F) { const g = this.game; return !!F.on || (g.time - F.gave < CONSENT_S && g.time - F.took < CONSENT_S); }
 
   // ---------- the network ----------
   send(m) { const L = this.game.live; if (L?.joined && !Profile.server) L.net?.send({ t: 'bw', ...m }); }
@@ -288,13 +281,11 @@ export class Brawl {
       if (F && F.st !== 'ko' && F.st !== 'up') this.hitNpc({ kind: 'npc', id: m.id, e: F.n, name: PEOPLE[m.id]?.name || '' }, Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d]);
       return;
     }
-    // (a punch to you: only in a fight you both want)
+    // (a punch to you: it counts, as a neighbour's does; not where target() would not let one go, nor from too far)
     if (m.a === 'hp' && m.to === me()) {
-      const F = this.duel(peer.id), e = peer.entity;
-      F.took = g.time;
+      const e = peer.entity;
       if (!e || Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y) > REACH + 1.5) return;
-      if (!this.isOn(F)) { if (!F.told || g.time - F.told > 10) { F.told = g.time; hud.toast(t('brawl.challenged_you', { name: peer.name }), 'social'); } return; }
-      if (!F.on) { F.on = true; hud.toast(t('brawl.on', { name: peer.name }), 'social'); }
+      if (p.mount || p.boat || p.aboard || p.swim || g.gamemode === 'spectator') return;
       const d = Math.hypot(num(m.dx), num(m.dy)) || 1;
       this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name);
     }
@@ -309,14 +300,8 @@ export class Brawl {
     for (const F of [...this.npcs.values()]) if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);
     if (this.hp < HP && g.time - this.lastHurt > REGEN_AFTER) this.hp = Math.min(HP, this.hp + REGEN * dt);
     p.fight = this.stance;
-    // (a fight between players: over when apart, or quiet long enough)
-    for (const [id, F] of this.pvp) {
-      const q = [...(g.live?.peers?.values() || [])].find(x => x.id === id), e = q?.entity;
-      const far = !e || Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y) > APART;
-      if ((F.on && (far || (g.time - F.gave > FIGHT_S && g.time - F.took > FIGHT_S))) || (!F.on && g.time - Math.max(F.gave, F.took) > CONSENT_S + 5)) {
-        if (F.on) hud.toast(t('brawl.over'), 'social');
-        this.pvp.delete(id);
-      }
-    }
+    // (the player your last punch landed on, knocked out by it: said as a neighbour's is)
+    const K = this.hitP;
+    if (K && (K.e.down || g.time > K.until)) { this.hitP = null; if (K.e.down?.kind === 'ko') g.gather?.float?.(t('brawl.ko_them', { name: K.name }), '#ffb0a0'); }
   }
 }
