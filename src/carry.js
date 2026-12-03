@@ -680,7 +680,7 @@ export class Carry {
     G.cooldown = COOLDOWN;
     if (wait) { if (g.time - this.saidAt > SAY_EVERY) { this.saidAt = g.time; this.say(wait); Audio.error(); } return; }
     G.faceUse(o.x, o.y);
-    G.strikeAt(g.inv.held?.id || null, () => this.chop(o, slot));
+    G.strikeAt(g.inv.held?.id || null, () => this.chop(o, slot), undefined, 'golpe');   // (down to the log on the ground, not into a trunk)
   }
   // (the log still lying there: not split or taken meanwhile)
   chop(o, slot) {

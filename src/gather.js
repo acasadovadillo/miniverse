@@ -34,6 +34,7 @@ const sizesOf = id => (id === 'mesa_grande' ? [0, 2, 3, 5] : null);
 const rugK = id => Math.max(0, RUG_SIZES.findIndex(([w, h]) => w === ITEMS[id].size?.[0] && h === ITEMS[id].size?.[1]));
 
 const REACH = 1.7;          // alcance en casillas
+const HAND_SIDE = { hacha: 0.3, pico: 0.2, azada: 0.18, pala: 0.15 };   // m: where each long tool goes down, right of the body's middle (faceUse)
 const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   // (the soils with worms, and how often one is found)
 const COOLDOWN = 0.32;      // segundos entre golpes
 // Which system offered each target of pickTarget (a WeakMap: the targets are theirs, not to be written on)
@@ -78,15 +79,26 @@ export class Gathering {
   // Only the blows timed here (strike) say it too, swingDur, set right after: hold must play the very gesture the blow
   // was timed on (a click comes between frames, and by the next pose the cooldown has gone down a frame)
   get swing() { return this._swing; }
-  set swing(v) { this._swing = v; this.swingDur = 0; }
+  set swing(v) { this._swing = v; this.swingDur = 0; this.swingKind = null; this.swingReach = 0; }
   // Set the blow's gesture going and time its effect by it (cooldown already set): run lands HIT_K of it in (gestures.js)
   // (one blow at a time: a pending one lands first. Other systems split their blows the same way: carry.js split, farm.js
-  // pull, ranch.js muckOut, combat.js attack)
-  strikeAt(item, run, extra) {
-    const g = this.game, kind = gestureOf(item);
+  // pull, ranch.js muckOut, combat.js attack). kind: another gesture than the item's (the axe on a log: down to the ground;
+  // it goes on the network, live.js sk); reach: how far ahead of the body what it hits is, m (the axe's blade meets a trunk
+  // there: three/actors.js chopKeys)
+  strikeAt(item, run, extra, kind = gestureOf(item), reach = 0) {
+    const g = this.game;
     if (this.strike) this.flushStrike();
     this.swing = 0.25; this.swingItem = item; this.swingDur = gestureDur(kind, this.cooldown);
+    this.swingKind = kind !== gestureOf(item) ? kind : null; this.swingReach = reach;
     this.strike = { at: g.time + this.swingDur * HIT_K[kind], scene: g.scene, slot: g.inv.selected, held: g.inv.held || null, run, ...extra };
+  }
+  // How far ahead of the body the hoe's blade goes down in a tile, m: a little into it from its near side, as far as it reaches
+  // (three/actors.js hoeKeys)
+  tileReach(tx, ty) { const p = this.game.player; return Math.max(0.55, Math.min(0.9, Math.hypot(dxOf(tx + 0.5, p.x), ty + 0.5 - p.y) - 0.35)); }
+  // How far the face of a trunk (or of what has a collider round it) is from the player, m: from its centre, less its radius
+  faceOf(o) {
+    const p = this.game.player, c = this.game.scene.collidersNear?.(o.x, o.y)?.find(c => c.r > 0 && c.x !== undefined && Math.hypot(c.x - o.x, c.y - o.y) < 0.2);
+    return Math.hypot(dxOf(o.x, p.x), o.y - p.y) - (c?.r || 0.25);
   }
   pointTo(tile) { this.cursor = tile; this.cursorAt = performance.now(); }
   reset() { this.drops = []; this.parts = []; this.floaters = []; this.target = null; }
@@ -298,11 +310,11 @@ export class Gathering {
   }
 
   // Astillas que saltan de lo que se golpea (en el mundo: x, y de la rejilla y z de altura, en casillas)
-  chips(x, y, kind, n = 8) {
+  chips(x, y, kind, n = 8, z = 0.4, zr = 0.6) {
     const cols = CHIPS[kind] || CHIPS.wood;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 1.6;
-      this.parts.push({ x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: 0.4 + Math.random() * 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.5 + Math.random() * 2.5, t: 0, life: 0.5 + Math.random() * 0.3, col: cols[i % cols.length] });
+      this.parts.push({ x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: z + Math.random() * zr, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.5 + Math.random() * 2.5, t: 0, life: 0.5 + Math.random() * 0.3, col: cols[i % cols.length] });
     }
   }
 
@@ -388,7 +400,7 @@ export class Gathering {
     if (o && !hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
     // (facing what it hits: the tree, the rock, the tile. Plan U2)
     if (o) this.faceUse(o.x, o.y); else if (t?.tile && (tool === 'azada' || tool === 'pala' || t.grass)) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);
-    this.strikeAt(this.swingItem, () => this.blow(t, tool, held, slot, hits), { obj: o });
+    this.strikeAt(this.swingItem, () => this.blow(t, tool, held, slot, hits), { obj: o }, undefined, o && tool === 'hacha' ? this.faceOf(o) : !o && tool === 'azada' && t?.tile ? this.tileReach(...t.tile) : 0);
   }
 
   // The blow lands (or the one on its way, now): it is dropped if the world changed under it meanwhile. Another scene, what
@@ -407,11 +419,17 @@ export class Gathering {
   // Turn the body to what it uses (plan U2): on foot and standing (walking, it does not turn: pickTarget looks only ahead
   // then), not in first person (the camera says where it looks), not riding, rowing or seated. The body gets there in about
   // 0.15 s (realperson.js turn), before the blow lands
+  // A long tool goes down some way to the right of the body's middle, where the right hand holds it (HAND_SIDE m): the body
+  // turns that much to its left of what it uses, so the blade, not the hand, lands on it (an axe facing a trunk square went
+  // down past its side)
   faceUse(x, y) {
     const p = this.game.player;
     if (!p || aimCenter() || p.moving || p.mount || p.boat || p.aboard || p.pose || p.pushing) return;
-    const dx = dxOf(x, p.x), dy = y - p.y, d = Math.hypot(dx, dy);
-    if (d > 0.35 && d < 4) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; }
+    let dx = dxOf(x, p.x), dy = y - p.y, d = Math.hypot(dx, dy);
+    if (!(d > 0.35 && d < 4)) return;
+    const a = Math.asin(Math.min(0.5, (HAND_SIDE[ITEMS[this.game.inv.held?.id]?.tool] || 0) / d)), c = Math.cos(a), s = Math.sin(a);
+    [dx, dy] = [(dx * c + dy * s) / d, (dy * c - dx * s) / d];   // (turned a towards the body's left: (dy, -dx))
+    p.face = { x: dx, y: dy }; p.dir = [dx, dy];
   }
   // What a blow does, when the tool lands (use: hits, how many it takes; slot, where the tool was on the click)
   blow(t, tool, held, slot, hits) {
@@ -444,7 +462,9 @@ export class Gathering {
     const skill = { hacha: 'tala', pico: 'mineria', guadana: 'agricultura' }[rule.tool];
     if (skill) g.skills?.gain(skill, 0.5);
     o.shakeUntil = g.time + 0.18;
-    this.chips(o.x, o.y, rule.chips);
+    // (the axe's chips fly off the trunk's face where the blade bit, at the waist: three/actors.js chopKeys)
+    if (tool === 'hacha') { const p = g.player, dx = dxOf(p.x, o.x), dy = p.y - o.y, d = Math.hypot(dx, dy) || 1, r = Math.max(0, Math.hypot(dx, dy) - this.faceOf(o)) * 0.9; this.chips(o.x + dx / d * r, o.y + dy / d * r, rule.chips, 8, 0.85, 0.3); }
+    else this.chips(o.x, o.y, rule.chips);
     if (rule.chips === 'stone') Audio.clink(); else if (rule.chips === 'leaf' || rule.chips === 'twig') Audio.swish(); else Audio.chop();
     if (o.hits >= hits) {
       o.hits = 0;

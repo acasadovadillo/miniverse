@@ -711,7 +711,7 @@ export class Farm {
     if (!this.weedy(this.d(tx, ty), key(tx, ty)) || G.cooldown > 0) return;
     G.cooldown = PULL[hoe ? 1 : 0];
     G.faceUse(tx + 0.5, ty + 0.5);
-    G.strikeAt(hoe ? g.inv.held.id : null, () => this.pulled(tx, ty, hoe, slot));
+    G.strikeAt(hoe ? g.inv.held.id : null, () => this.pulled(tx, ty, hoe, slot), undefined, undefined, hoe ? G.tileReach(tx, ty) : 0);
   }
   pulled(tx, ty, hoe, slot) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty);

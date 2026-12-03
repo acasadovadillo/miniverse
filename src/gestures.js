@@ -4,18 +4,19 @@
 import { ITEMS } from './items.js';
 
 // How long each one lasts, in seconds, when nothing shortens it
-export const GESTURE_DUR = { golpe: 0.42, cavar: 0.45, palear: 0.5, barrer: 0.4, tajo: 0.36, regar: 0.7, lanzar: 0.6, nail: 0.55, mano: 0.3 };
-// The moment (0 to 1) the tool reaches what it hits: the lowest point of the axe's, the pick's, the hoe's and the shovel's
-// swing (measured on the bodies: docs/pruebas-arte/t10/golpes.js), the scythe across the middle of its sweep, the hand at
-// its farthest, the water pouring
-export const HIT_K = { golpe: 0.62, cavar: 0.64, palear: 0.54, barrer: 0.5, tajo: 0.55, regar: 0.3, lanzar: 0.55, nail: 0.55, mano: 0.45 };
+export const GESTURE_DUR = { golpe: 0.42, cavar: 0.45, palear: 0.5, barrer: 0.4, tajo: 0.36, regar: 0.7, lanzar: 0.6, nail: 0.55, mano: 0.3, chop: 0.42 };
+// The moment (0 to 1) the tool reaches what it hits: the lowest point of the pick's swing and of the axe's on a log on the
+// ground (golpe), the shovel's (measured on the bodies: docs/pruebas-arte/t10/golpes.js), the axe's blade biting into the
+// trunk (chop) and the hoe's into the ground ahead (cavar: docs/pruebas-arte/t10/a-reach.js), the scythe across the middle
+// of its sweep, the hand at its farthest, the water pouring
+export const HIT_K = { golpe: 0.62, cavar: 0.6, palear: 0.54, barrer: 0.5, tajo: 0.55, regar: 0.3, lanzar: 0.55, nail: 0.55, mano: 0.45, chop: 0.6 };
 
 // Which gesture a thing in the hand plays (none: the empty hand's)
 export function gestureOf(id) {
   const d = id && ITEMS[id];
   if (!d) return 'mano';
   if (d.weapon) return 'tajo';
-  return { hacha: 'golpe', pico: 'golpe', azada: 'cavar', pala: 'palear', guadana: 'barrer', red: 'barrer', regadera: 'regar', cana: 'lanzar', hammer: 'nail' }[d.tool] || 'golpe';
+  return { hacha: 'chop', pico: 'golpe', azada: 'cavar', pala: 'palear', guadana: 'barrer', red: 'barrer', regadera: 'regar', cana: 'lanzar', hammer: 'nail' }[d.tool] || 'golpe';
 }
 // How long one blow of it lasts: as long as it takes to be able to strike again (cooldown), so blows held down chain, but
 // never under 0.22 s nor over its own length

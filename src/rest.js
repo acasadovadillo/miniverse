@@ -27,7 +27,10 @@ const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
 // (the tent's canvas, three/places3d.js tent: half its length and half its width; where one stands before its mouth to go in,
 // and comes out to; how far out from its sides one goes round it; s walking there at most, at the stroll)
 const TENT_L = 0.95, TENT_W = 0.96, MOUTH = 0.55, ROUND = 0.6, ARRIVE = 0.14, TURN = 0.3, GIVE_UP = 6;
-const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
+const BATH = 0.12, BATH_HIP = 0.85;
+// Standing up off the floor, this much forward of where the hip was (onto the feet drawn in); out of a bed, beside it this
+// far from its middle (sitting on its edge first, three/actors.js BED_EDGE, the feet ahead of the hip), m
+const RISE_FWD = 0.3, BED_OUT = 0.72;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 
 export class Rest {
   constructor(game) { this.game = game; }
@@ -169,7 +172,7 @@ export class Rest {
       if (near && [-(L - D) + END_IN, hy - END_IN].some(k => Math.abs(floorAt(ax + fx * k, ay + fy * k, near, z) - z) > 0.05)) return false;
       spot = [ax + fx * D, ay + fy * D, ax, ay];
     } else if (pair) spot = h;   // (sitting up: where the hip lies, the same hinge reversed)
-    if (was) this.stand();
+    if (was) this.stand(false);   // (from one posture to the next: back where one stood, not a step forward off the floor)
     const yaw = Rest.yaw(fx, fy);
     if (pair) p.face = { x: fx, y: fy };
     // (lying: facing as one sat, the head behind; no half turn: actors.js draws a hinge about the hip, not a roll)
@@ -237,7 +240,7 @@ export class Rest {
     return true;
   }
   thud() { if (!this.thudAt) return; this.thudAt = 0; Audio.place(); }
-  stand() {
+  stand(onto = true) {
     const p = this.p;
     if (!p?.pose) return;
     // (getting up: no walking off meanwhile, entities.js, for most of the way three/actors.js draws (the same time, poseDur);
@@ -245,15 +248,39 @@ export class Rest {
     const now = performance.now(), lock = poseDur(p.pose.kind, '', lowLie(p.pose)) * RISE_LOCK * 1000;
     p.riseUntil = now + lock; p.riseCut = { until: p.riseUntil, from: now + lock * 2 / 3 };
     this.thudAt = 0;   // (up before it touched: no thud)
-    // (the pose left, for a take() in this same go, never later: from one pose to another, take's thud)
-    this.left = { kind: p.pose.kind, low: lowLie(p.pose) }; queueMicrotask(() => { this.left = null; });
+    // (the pose left, for a take() in this same go, never later: from one pose to another, take's thud; and standSpot)
+    this.left = { kind: p.pose.kind, low: lowLie(p.pose), pose: p.pose, scene: this.game.scene }; queueMicrotask(() => { this.left = null; });
     p.pose = null;
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)
     this.twin = null;
     this.hipAt = null;
-    if (this.back) [p.x, p.y, p.z] = this.back;
+    if (this.back) [p.x, p.y, p.z] = onto ? this.standSpot(this.left, this.back) : this.back;
     this.back = null;
+  }
+  // Where one stands up to (from the pose just left, pz, and where one stood before it, back): up off the floor, a little
+  // forward onto the feet (the legs drawn in, three/actors.js tr.rise); out of a bed, beside its edge, not back where one
+  // came from (one sits on the edge first and stands from there: tr.bed). Back there if that is in a wall, a tree, a rock,
+  // water, or off what one sat up on
+  standSpot(was, back) {
+    const p = this.p, pz = was?.pose, sc = this.game.scene, P = this.game.view3d?.actors?.player?.person, kid = P?.kid ? KID_REF : 1;
+    if (!pz || was.low || sc !== was.scene) return back;
+    const [fx, fy] = dirOf(pz.yaw || 0), z = back[2] || 0;
+    let x, y;
+    if (pz.kind === 'floorLie' || pz.kind === 'floorSit') { x = back[0] + fx * RISE_FWD * kid; y = back[1] + fy * RISE_FWD * kid; }
+    else if (pz.kind === 'lie') {
+      const D = P ? P.hipY - (P.height - LIE_LEN * kid) : HIP_D, hx = p.x - fx * D, hy = p.y - fy * D;
+      let vx = nearX(back[0], hx) - hx, vy = back[1] - hy;
+      const va = vx * fx + vy * fy; vx -= va * fx; vy -= va * fy;
+      const n = Math.hypot(vx, vy), out = BED_OUT * kid;
+      if (n <= out) return back;
+      const al = Math.max(-0.3, Math.min(0.3, va));
+      x = hx + fx * al + vx / n * out; y = hy + fy * al + vy / n * out;
+    } else return back;
+    if (this.wallAt(x, y, z) || sc?.water?.(Math.floor(x), Math.floor(y))) return back;
+    const near = z > 0.02 ? sc?.collidersNear?.(x, y) : null;
+    if (near && Math.abs(floorAt(x, y, near, z) - z) > 0.05) return back;
+    return [x, y, z];
   }
   // Moverse levanta; con una postura no se usa nada (E: levantarse). pose.min: not before (thrown off a horse, horse.js)
   update(dt) {

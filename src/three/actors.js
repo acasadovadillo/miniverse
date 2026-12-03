@@ -8,7 +8,7 @@ import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
-import { armIK, bendTrunk, legIK, ankleIn } from './ik.js';
+import { armIK, bendTrunk, legIK, ankleIn, pelvisPoint } from './ik.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
@@ -54,9 +54,18 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
 const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
+// Sitting on a bed's side on the way in or out of it (trFrame bedWay): the hip this far from the middle of the bed, and this
+// high over the floor (a chair's seat), m; and sitting on the floor, the hip this much higher than SEAT_HIP puts it (it went
+// 7 cm into the ground)
+const BED_EDGE = 0.38, BED_SEAT = 0.5, BED_FEET = 0.34, FLOOR_SIT_UP = 0.065;   // (BED_FEET: the feet that far out of the hip there)
+// Getting up off the floor (trFrame tr.rise): the hip's height over it in the squat, m. The feet planted for it and for a
+// bed's edge (plantFeet): each this far out from the middle, this far ahead and its ankle this high; over a mattress's edge
+// lifted this much
+const RISE_SQUAT = 0.4, PLANT = { side: 0.1, fwd: 0.03, ankle: 0.08, arc: 0.12 };
 // (the way into a pose: its scratch, and the bones it blends)
-const TR = { live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), r0: new THREE.Quaternion(), r1: new THREE.Quaternion(), e: new THREE.Euler(), a: { th: 0, ps: 0 }, b: { th: 0, ps: 0 } };
+const TR = { s2: new THREE.Vector3(), t: new THREE.Vector3(), live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), r0: new THREE.Quaternion(), r1: new THREE.Quaternion(), e: new THREE.Euler(), a: { th: 0, ps: 0 }, b: { th: 0, ps: 0 } };
 const ease = k => k * k * (3 - 2 * k);
+const up = (k, a, b) => ease(Math.max(0, Math.min(1, (k - a) / (b - a))));   // (eased from 0 at a to 1 at b)
 // (besides the limbs, the trunk's and the extremities' bones: every one a pose writes, so none jumps at the way's start)
 const TR_MORE = ['body', 'spine', 'neck', 'clavR', 'clavL', 'handR', 'handL', 'footR', 'footL'];
 function* trBonesOf(P) {
@@ -597,7 +606,18 @@ export class Actors {
       m.root.rotation.z = 0;   // (a way in or out of a pose leaves its own turn: trFrame)
       m.root.rotation.y = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;
       y += pz ? pz.h : lying ? e.h || 0 : 0;
-      if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
+      if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP + (pz.kind === 'floorSit' ? FLOOR_SIT_UP : 0)) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
+      // (on the floor on a slope: along the ground under the body, not level at one point's height: sitting, the heels went
+      // 11 cm into a slope; lying, the body floated 7 cm over it. Sitting, turned about the hip, not about the feet's origin)
+      m.slopeOff = null;
+      if ((pz?.kind === 'floorSit' || pz?.kind === 'floorLie') && m.person && scene.kind === 'world' && !(e.z > 0.02)) {
+        const S = this.floorSlope(m, scene, x, z, pz);
+        if (S) {
+          y += S.dy;
+          if (lying) m.root.rotation.x -= S.d;
+          else { const h = m.person.hipY, sn = Math.sin(S.d); m.root.rotation.x = -S.d; m.slopeOff = [S.fx * h * sn, S.fz * h * sn]; y += h * (1 - Math.cos(S.d)); }
+        }
+      }
     }
     if (m.kind === 'person') {
       const P = m.person;
@@ -762,6 +782,7 @@ export class Actors {
     }
     if (m.kind === 'person' && m.ikDrop) y += m.ikDrop;   // (the hips down to the lower foot: footIK)
     m.root.position.set(x, y, z);
+    if (m.slopeOff) { m.root.position.x += m.slopeOff[0]; m.root.position.z += m.slopeOff[1]; }
     if (m.kind === 'person' && m.person) { if (!this.downFrame(m, m.person, scene, dt)) this.trFrame(m, m.person, dt); if (m.ik?.due !== undefined) this.armPass(m, e, m.person); }
   }
   // The arms' IK requests (plan F2): a wrist to a point of the world, left by whoever posed the body this frame in
@@ -829,8 +850,14 @@ export class Actors {
     // (down from standing: the hip falls onto the seat and settles; up to standing: a moment's lean before the hip rises)
     tr.down = !veh && !from && !!to; tr.up = !veh && !!from && !to;
     // (to or from lying: the feet kept over the floor while the trunk comes up or goes back, trFrame; on the floor and in a
-    // tent the legs would go into it, by a bed's foot under it)
-    tr.guard = tr.lieTo || tr.lieFrom;
+    // tent the legs would go into it, by a bed's foot under it. Onto a seat and up off it too: the legs bend and straighten
+    // faster than the hip moves, and a foot went 12 cm into the floor halfway up from a chair)
+    tr.guard = tr.lieTo || tr.lieFrom || (!veh && (!from || !to));
+    // (up off the floor, lying or sitting: sit up, the knees drawn in, the weight forward over the feet into a squat, then
+    // up; the hip forward onto the feet, rest.js stand. And into a bed and out of it: by its edge, sitting there facing
+    // out with the feet on the floor, then lying back or standing up as off a chair. trFrame, trBones)
+    tr.rise = !veh && !duck && !to && (from === 'floorLie' || from === 'floorSit');
+    tr.bed = !veh && !duck && (tr.lieTo ? to === 'lie' : tr.lieFrom ? from === 'lie' : false) && !(tr.lieTo ? from : to);
     tr.first = true; tr.dPrev = undefined; tr.side = 1; tr.sounded = false;
     // (sitting on the floor to lying and back: the hip stays, rest.js floor; the trunk hinges, the legs stay flat)
     tr.floorPair = (from === 'floorSit' || from === 'floorLie') && (to === 'floorSit' || to === 'floorLie');
@@ -839,6 +866,34 @@ export class Actors {
     const b = tr.bones; b.length = 0;
     for (const o of trBonesOf(P)) b.push(o.rotation.x, o.rotation.y, o.rotation.z);
     tr.bodyY = P.body?.position.y ?? 0; tr.bodyX = P.body?.position.x ?? 0; tr.bodyZ = P.body?.position.z ?? 0;
+    // (where the ankles were drawn: the feet go from there to the floor by the standing end, plantFeet)
+    const B = P.r?.bones;
+    tr.ank = (tr.rise || tr.bed) && B?.footR && B.footL ? [B.footR.getWorldPosition(tr.ank?.[0] || new THREE.Vector3()), B.footL.getWorldPosition(tr.ank?.[1] || new THREE.Vector3())] : null;
+  }
+  // The feet on the floor by the standing end (tr.rise, tr.bed), the knees as they come by the hip (ik.js legIK): up off the
+  // floor, drawn in from where they lay along it and planted; out of a bed, swung down off it onto the floor beside it and
+  // planted there for sitting on its edge and standing up; into one, planted till sitting on the edge, then let go up onto
+  // it. By a weight over the bones as posed, w; the standing ankles a hip's width apart, an ankle's height up
+  plantFeet(m, P, tr, k, th, live) {
+    const e = live.elements, sc = TR.s.y * (P.kid ? KID_REF : 1);
+    let w, a;
+    if (tr.rise) { w = up(k, 0, 0.1) * (1 - up(k, 0.85, 1)); a = up(k, 0.05, 0.4); }
+    else if (tr.lieFrom) { w = up(k, 0.08, 0.28) * (1 - up(k, 0.88, 1)); a = up(k, 0.12, 0.48); }
+    else { w = up(k, 0.2, 0.38) * (1 - up(k, 0.5, 0.72)); a = 1; }   // (into a bed from where one stood, the feet come with the body till it sits)
+    if (!(w > 0.001) || (tr.bed && !tr.edge)) return;
+    // (the standing end's feet; by a bed, those of sitting on its edge facing out: bedWay)
+    let ox, oy, oz, fx, fz;
+    if (tr.bed) { ox = tr.edge.x; oy = tr.edge.y; oz = tr.edge.z; fx = Math.sin(tr.out); fz = Math.cos(tr.out); }
+    else { ox = e[12]; oy = e[13]; oz = e[14]; const f = Math.hypot(e[8], e[10]) || 1; fx = e[8] / f; fz = e[10] / f; }
+    const lx = fz, lz = -fx, B = P.r.bones;   // (the person's left)
+    for (let i = 0; i < 2; i++) {
+      const s = (i ? 1 : -1) * PLANT.side * sc, F = TR.s2.set(ox + lx * s + fx * PLANT.fwd * sc, oy + PLANT.ankle * sc, oz + lz * s + fz * PLANT.fwd * sc);
+      const T = TR.t.copy(tr.ank[i]).lerp(F, a);
+      if (tr.bed && tr.lieFrom) T.y += PLANT.arc * sc * Math.sin(Math.PI * a);   // (over the mattress's edge)
+      const L = P.legs[i], Sh = P.shins[i], Ft = i ? B.footL : B.footR, was = [L.rotation.x, L.rotation.y, L.rotation.z, Sh.rotation.x, Ft.rotation.x];
+      if (!legIK(P, i, pelvisPoint(P, T, TR.t), th)) continue;
+      if (w < 1) { L.rotation.set(was[0] + (L.rotation.x - was[0]) * w, was[1] + (L.rotation.y - was[1]) * w, was[2] + (L.rotation.z - was[2]) * w); Sh.rotation.x = was[3] + (Sh.rotation.x - was[3]) * w; Ft.rotation.x = was[4] + (Ft.rotation.x - was[4]) * w; }
+    }
   }
   trBones(m, P) {
     const tr = m.tr;
@@ -856,6 +911,26 @@ export class Actors {
     // (the floor's sit ⇄ lie: the thighs' blend and the pitch share one weight, so they always add up to flat on the ground;
     // on top, the back rounds, the chin to the chest, down onto the elbows and up off them)
     if (tr.floorPair) { if (P.torso) P.torso.rotation.x += 0.3 * bump; if (P.head) P.head.rotation.x += 0.3 * bump; for (const a of A) a.rotation.x += 0.45 * bump; for (const f of P.fore || []) f.rotation.x -= 1.0 * bump; }
+    else if (tr.rise) {
+      // (up off the floor: the knees drawn in to a squat (set, not added: from sitting they were bent already), the trunk
+      // sitting up off the floor, then well forward over the feet with the hands out to the knees, then up)
+      const knee = up(k, 0.05, 0.35) * (1 - up(k, 0.62, 1)), lean = 0.85 * up(k, 0.25, 0.5) * (1 - up(k, 0.62, 0.98)), sitUp = tr.fromK === 'floorLie' ? 0.3 * Math.sin(Math.PI * up(k, 0, 0.35)) : 0;
+      for (const l of P.legs) l.rotation.x += (-1.9 - l.rotation.x) * knee;
+      for (const sh of P.shins || []) sh.rotation.x += (2.1 - sh.rotation.x) * knee;
+      bendTrunk(P, lean + sitUp, false);
+      if (P.head) P.head.rotation.x -= 0.45 * lean;
+      for (const a of A) a.rotation.x -= 0.8 * lean; for (const f of P.fore || []) f.rotation.x -= 0.4 * lean;
+    }
+    else if (tr.bed) {
+      // (by the bed's edge: sitting on it, the thighs out level and the shins down, between lying and standing (trFrame);
+      // standing up off it leaning forward as off a chair, lying back with a hand behind)
+      // (into it: from the edge the legs swing up onto it straight, the thighs still forward, and only then lie back)
+      const seat = tr.lieFrom ? up(k, 0.12, 0.45) * (1 - up(k, 0.66, 0.95)) : up(k, 0.05, 0.34) * (1 - up(k, 0.66, 1)), knee = tr.lieFrom ? seat : seat * (1 - 0.9 * up(k, 0.5, 0.66));
+      for (const l of P.legs) l.rotation.x += (-1.45 - l.rotation.x) * seat;
+      for (const sh of P.shins || []) sh.rotation.x += (1.45 - sh.rotation.x) * knee;
+      const stand = tr.lieFrom ? Math.sin(Math.PI * up(k, 0.62, 1)) : Math.sin(Math.PI * up(k, 0, 0.38));
+      if (P.torso) P.torso.rotation.x += 0.42 * stand; if (P.head) P.head.rotation.x -= 0.2 * stand; for (const a of A) a.rotation.x -= 0.45 * stand;
+    }
     else if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
     else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
     else if (!tr.veh) { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
@@ -868,6 +943,51 @@ export class Actors {
       if (P.torso) P.torso.rotation.x += 0.75 * d; if (P.head) P.head.rotation.x -= 0.3 * d;
       for (const l of P.legs) l.rotation.x -= 0.35 * d; for (const sh of P.shins || []) sh.rotation.x += 0.5 * d;
     }
+  }
+  // On the floor on a slope (pose): the ground under the two ends of the body (lying: the head and the heels; sitting: the
+  // hip and the heels), as a pitch d (rad, + the heels higher) and how much higher than the ground at the root (x, z) that
+  // line is there, dy. Kept till the pose or the place changes; null on a step (a terrace's edge, a dug hole)
+  floorSlope(m, scene, x, z, pz) {
+    const key = x + ',' + z + ',' + pz.kind + ',' + pz.yaw;
+    if (m.slopeKey === key) return m.slope;
+    const P = m.person, kid = P.kid ? KID_REF : 1, lie = pz.kind === 'floorLie', a = lie ? LIE_LEN * kid : 0.1 * kid, b = lie ? P.height - LIE_LEN * kid : 0.75 * kid;
+    const fx = Math.sin(pz.yaw || 0), fz = Math.cos(pz.yaw || 0), G = this.view;
+    const g0 = G.groundY(scene, x, z), ga = G.groundY(scene, x - fx * a, z - fz * a), gb = G.groundY(scene, x + fx * b, z + fz * b), dg = gb - ga;
+    m.slopeKey = key;
+    return (m.slope = Math.abs(dg) > 0.35 ? null : { d: Math.max(-0.3, Math.min(0.3, Math.atan2(dg, a + b))), dy: ga + dg * a / (a + b) - g0, fx, fz });
+  }
+  // Into a bed or out of it by its edge (tr.bed): between lying (L) and standing (S), sitting on the bed's side facing out,
+  // the hip at a seat's height over the floor (no higher than lying) with the feet on it. Out: up and round onto the edge by
+  // half the way, a moment there, then up as off a chair; in, the other way. The hip in TR.p0 (the ends' hips in TR.p0 and
+  // TR.p1); returns the pitch and the heading
+  bedWay(tr, k, A, B, P, live) {
+    const cl = v => Math.min(1, Math.max(0, v)), L = tr.lieFrom ? A : B, Lp = tr.lieFrom ? TR.p0 : TR.p1, Sp = tr.lieFrom ? TR.p1 : TR.p0;
+    const ground = (tr.lieFrom ? live : tr.from).elements[13], sc = TR.s.y * (P.kid ? KID_REF : 1);
+    // (out of the bed towards the standing end, across it: its length along L's heading)
+    const fx = Math.sin(L.ps), fz = Math.cos(L.ps);
+    let vx = Sp.x - Lp.x, vz = Sp.z - Lp.z;
+    const va = vx * fx + vz * fz; vx -= va * fx; vz -= va * fz;
+    let n = Math.hypot(vx, vz);
+    if (n < 1e-3) { vx = fz; vz = -fx; n = 1; }
+    const ox = vx / n, oz = vz / n, out = Math.min(n, BED_EDGE * sc), al = Math.max(-0.15, Math.min(0.15, va));
+    const E = TR.v.set(Lp.x + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + oz * out + fz * al), eps = Math.atan2(ox, oz);
+    // (where the feet go down beside it, facing out: plantFeet)
+    (tr.edge ||= new THREE.Vector3()).set(E.x + ox * BED_FEET * sc, ground, E.z + oz * BED_FEET * sc); tr.out = eps;
+    const S = tr.lieFrom ? B : A, k1 = tr.lieFrom ? 0.5 : 0.38, k2 = tr.lieFrom ? 0.62 : 0.5;
+    let th, ps, from, to, w, wv;
+    if (k < k1) {
+      const u = k / k1;
+      if (tr.lieFrom) { const wp = ease(cl(u / 0.7)), wy = ease(cl((u - 0.2) / 0.8)); th = L.th * (1 - wp); ps = L.ps + wrapPi(eps - L.ps) * wy; from = Lp; to = E; w = wv = ease(u); }
+      else { const wy = ease(u); th = S.th * (1 - wy); ps = S.ps + wrapPi(eps - S.ps) * wy; from = Sp; to = E; w = wy; wv = Math.pow(Math.min(1, u / 0.85), 1.6); }
+    } else if (k < k2) { th = 0; ps = eps; from = to = E; w = wv = 0; }
+    else {
+      const u = (k - k2) / (1 - k2);
+      if (tr.lieFrom) { const wy = ease(u); th = S.th * wy; ps = eps + wrapPi(S.ps - eps) * wy; from = E; to = Sp; w = wv = ease(cl((u - 0.15) / 0.85)); }
+      else { const wy = ease(cl(u / 0.6)), wp = ease(cl((u - 0.35) / 0.65)); th = L.th * wp; ps = eps + wrapPi(L.ps - eps) * wy; from = E; to = Lp; w = wv = ease(u); }
+    }
+    const x = from.x + (to.x - from.x) * w, y = from.y + (to.y - from.y) * wv, z = from.z + (to.z - from.z) * w;
+    TR.p0.set(x, y, z);
+    return { th, ps };
   }
   trFrame(m, P, dt) {
     m.root.updateMatrix(); P.root.updateMatrix(); P.r.root.updateMatrix();
@@ -891,6 +1011,8 @@ export class Actors {
         // with the bones (tr.kb). Getting up from a seat: the hip waits a moment, the trunk leaning first)
         let wy, wp, wh;
         if (tr.floorPair) wy = wp = wh = ease(tr.kb);
+        // (up off the floor: sat up by 0.3 of the way; the hip forward over the feet from 0.35, its height below, riseY)
+        else if (tr.rise) { wp = tr.fromK === 'floorLie' ? ease(cl(k / 0.3)) : ease(k); wy = ease(k); wh = ease(cl((k - 0.35) / 0.6)); }
         else if (tr.lieTo) { wy = ease(cl(k / 0.4)); wh = ease(cl(k / 0.6)); wp = ease(cl((k - 0.35) / 0.65)); }
         else if (tr.lieFrom) { wp = ease(cl(k / 0.6)); wh = ease(cl((k - 0.3) / 0.7)); wy = ease(cl((k - 0.5) / 0.5)); }
         else { wy = wp = ease(k); wh = tr.up ? ease(cl((k - 0.15) / 0.85)) : wy; }
@@ -909,23 +1031,30 @@ export class Actors {
         TR.r0.setFromEuler(TR.e.set(A.th, A.ps, 0, 'YXZ')).invert().multiply(TR.q0);
         TR.r1.setFromEuler(TR.e.set(B.th, B.ps, 0, 'YXZ')).invert().multiply(TR.q1);
         TR.r0.slerp(TR.r1, wy);
-        const th = A.th + (B.th - A.th) * wp;
-        TR.q0.setFromEuler(TR.e.set(th, A.ps + d * wy, 0, 'YXZ')).multiply(TR.r0);
-        const y0 = TR.p0.y;
-        TR.p0.lerp(TR.p1, wh); TR.p0.y = y0 + (TR.p1.y - y0) * wv;
+        let th = A.th + (B.th - A.th) * wp, ps = A.ps + d * wy;
+        if (tr.bed) { const w = this.bedWay(tr, k, A, B, P, live); th = w.th; ps = w.ps; }
+        else {
+          const y0 = TR.p0.y, y1 = TR.p1.y;
+          TR.p0.lerp(TR.p1, wh); TR.p0.y = y0 + (y1 - y0) * wv;
+          // (up off the floor: the hip on it till the knees are in, up to a squat over the feet (RISE_SQUAT over the floor)
+          // by 0.62, then up)
+          if (tr.rise) { const sq = live.elements[13] + RISE_SQUAT * TR.s.y * (P.kid ? KID_REF : 1); TR.p0.y = y0 + (Math.max(y0, sq) - y0) * up(k, 0.35, 0.62) + (y1 - Math.max(y0, sq)) * up(k, 0.62, 1); }
+        }
+        TR.q0.setFromEuler(TR.e.set(th, ps, 0, 'YXZ')).multiply(TR.r0);
         if (tr.down) { const u = cl((k - 0.85) / 0.15); TR.p0.y -= 0.02 * TR.s.y * Math.sin(Math.PI * u) * (1 - u); }
         TR.v.set(0, hy, 0).multiply(TR.s).applyQuaternion(TR.q0); TR.p0.sub(TR.v);
         // (the body's frame wanted; the root's, that with what is inside it undone)
         TR.f.compose(TR.p0, TR.q0, TR.s);
         TR.inv.multiplyMatrices(P.root.matrix, P.r.root.matrix).invert();
         TR.m.multiplyMatrices(TR.f, TR.inv).decompose(m.root.position, m.root.quaternion, m.root.scale);
+        if ((tr.rise || tr.bed) && tr.ank) this.plantFeet(m, P, tr, k, th, live);
         // (to or from lying, on the floor, in a tent or by a bed: the trunk comes up before the hip, and the legs would go into the floor. The
         // ankles kept over the floor of the standing end (a tower's, a rock's: not the terrain), lifting the body as much as
         // they need: plan T2.3's guard. Measured on the bones as posed, so it holds for any body, a child's too. Over the
         // floor by an ankle's height upright, by nothing lying flat (a lying ankle is a hand's breadth lower than a standing
         // one): the ends are never lifted)
         if (tr.guard) {
-          const B2 = P.r?.bones, floorY = (tr.lieFrom ? live : tr.from).elements[13] + 0.06 * TR.s.y * (P.kid ? KID_REF : 1) * Math.max(0, Math.cos(th));   // (a child is built small, not scaled)
+          const B2 = P.r?.bones, floorY = (!tr.toK || (tr.fromK && tr.lieFrom) ? live : tr.from).elements[13] + 0.075 * TR.s.y * (P.kid ? KID_REF : 1) * Math.max(0, Math.cos(th));   // (the standing end's floor; a child is built small, not scaled)
           let low = Infinity;
           for (const ft of [B2?.footR, B2?.footL]) if (ft) low = Math.min(low, ft.getWorldPosition(TR.v).y);
           if (low < floorY) { m.root.position.y += floorY - low; TR.f.elements[13] += floorY - low; }
@@ -1303,7 +1432,7 @@ export class Actors {
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
-    if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt);
     else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
@@ -1765,8 +1894,10 @@ export class Actors {
   hold(m, g, dt) {
     const id = g.held, P = m.person;
     if (g.swing > (m.lastSwing || 0) + 1e-4) {
-      const kind = gestureOf(g.swingItem);
-      m.anim = { t: 0, item: g.swingItem, kind, dur: g.swingDur > 0 ? g.swingDur : gestureDur(kind, g.cooldown) };   // (swingDur: the length gather.js timed the blow on, to land at its HIT_K: gestures.js)
+      // (swingKind: a blow that plays another gesture than its item's, the axe on a log; swingReach: how far ahead what it hits
+      // is, the player's own: gather.js strikeAt)
+      const kind = g.swingKind && Object.hasOwn(GESTURES, g.swingKind) ? g.swingKind : gestureOf(g.swingItem), ge = GESTURES[kind];
+      m.anim = { t: 0, item: g.swingItem, kind, ge: typeof ge === 'function' ? ge(g.swingReach > 0 ? g.swingReach : null) : ge, dur: g.swingDur > 0 ? g.swingDur : gestureDur(kind, g.cooldown) };   // (swingDur: the length gather.js timed the blow on, to land at its HIT_K: gestures.js)
     }
     m.lastSwing = g.swing;
     // (brushing a horse, the brush in the hand while the gesture lasts: g.brush for yours, another player's from their gesture)
@@ -1799,8 +1930,9 @@ export class Actors {
       return;
     }
     a.t += dt;
-    const k = Math.min(1, a.t / a.dur), ge = GESTURES[a.kind];
+    const k = Math.min(1, a.t / a.dur), ge = a.ge;
     arm.rotation.x = keys(ge.arm, k);
+    if (ge.fore && P.fore) P.fore[T].rotation.x = keys(ge.fore, k);   // (the elbow: bent coming down, the blade straightened out at the blow)
     if (ge.side) arm.rotation.z = keys(ge.side, k) * mir;
     if (ge.twist) P.torso.rotation.y += keys(ge.twist, k) * mir;
     if (ge.lean) bendTrunk(P, keys(ge.lean, k), false);   // (0.32 at most: spine and chest; the hip stays, here before the crouch and the seat write the legs)
@@ -1820,9 +1952,12 @@ function fishArms(P, fp, lean = true) {
 // Gestos al usar lo que se lleva en la mano: claves [momento (0 a 1), valor] del giro del brazo hacia delante
 // (arm, negativo = levantarlo), hacia el lado (side), del tronco (twist, lean) y de la mano (tilt), y lo que
 // dura en segundos (gestures.js: also when each lands). Los golpes cogen impulso por encima de la cabeza y bajan deprisa.
+// A row may be a function of how far ahead what it hits is (m, the player's own; null: anyone else's, CHOP_S), and may say
+// fore: the elbow (negative bends it), as the arm's keys
 const GESTURES = {
   golpe: { dur: GESTURE_DUR.golpe, arm: [[0, 0], [0.38, -2.7], [0.62, 0.5], [1, 0]], twist: [[0, 0], [0.38, -0.25], [0.62, 0.15], [1, 0]], lean: [[0, 0], [0.38, -0.08], [0.62, 0.18], [1, 0]], side: [[0, 0], [0.38, 0.12], [1, 0]] },
-  cavar: { dur: GESTURE_DUR.cavar, arm: [[0, 0], [0.4, -2.6], [0.65, 0.85], [1, 0]], twist: [[0, 0], [0.4, -0.15], [1, 0]], lean: [[0, 0], [0.4, -0.1], [0.65, 0.3], [1, 0]] },
+  cavar: s => hoeKeys(s),
+  chop: s => chopKeys(s),
   palear: { dur: GESTURE_DUR.palear, arm: [[0, 0], [0.3, -1.1], [0.55, 0.45], [0.8, -0.7], [1, 0]], twist: [[0, 0], [0.3, -0.12], [0.8, 0.2], [1, 0]], lean: [[0, 0], [0.3, 0.05], [0.55, 0.32], [0.8, 0.05], [1, 0]], tilt: [[0, 0], [0.55, 0.35], [0.8, -0.25], [1, 0]] },
   barrer: { dur: GESTURE_DUR.barrer, arm: [[0, 0], [0.25, -1.2], [0.75, -1.15], [1, 0]], twist: [[0, 0], [0.25, 0.9], [0.72, -0.9], [1, 0]], side: [[0, 0], [0.25, -0.25], [0.72, 0.2], [1, 0]] },
   tajo: { dur: GESTURE_DUR.tajo, arm: [[0, 0], [0.32, -2.4], [0.62, 0.3], [1, 0]], side: [[0, 0], [0.32, 0.5], [0.62, -0.5], [1, 0]], twist: [[0, 0], [0.32, -0.4], [0.62, 0.4], [1, 0]] },
@@ -1832,6 +1967,22 @@ const GESTURES = {
   nail: { dur: GESTURE_DUR.nail, arm: [[0, 0], [0.34, -2.05], [0.55, -0.62], [0.68, -0.75], [1, 0]], twist: [[0, 0], [0.34, -0.14], [0.55, 0.08], [1, 0]], lean: [[0, 0], [0.34, -0.04], [0.55, 0.1], [1, 0]], side: [[0, 0], [0.34, 0.1], [0.55, -0.06], [1, 0]], tilt: [[0, 0], [0.34, -0.45], [0.55, 0.12], [1, 0]] },
   mano: { dur: GESTURE_DUR.mano, arm: [[0, 0], [0.4, -1.5], [1, 0]], twist: [[0, 0], [0.4, -0.25], [1, 0]] },
 };
+// The axe into a trunk (plan U review): up over the head with the elbow bent, down close to the body, and the arm and the
+// wrist straightened out at the blow (HIT_K 0.6) so the blade bites the trunk's face at the waist or the chest, s m ahead
+// of the body's centre (from 0.4 to 1.05: nearer, the arm lower and the haft up; further, the arm out and the haft level);
+// held in it a moment, then back. Not knowing (another player's), CHOP_S. Measured on the sheet a-reach.js
+const CHOP_S = 0.75, HOE_S = 0.75;
+function chopKeys(s) {
+  const u = Math.max(0, Math.min(1, ((s ?? CHOP_S) - 0.4) / 0.65)), arm = 0.25 - 1.25 * u, tilt = -0.6 + 1.5 * u;
+  return { dur: GESTURE_DUR.chop, arm: [[0, 0], [0.36, -2.5], [0.5, -1.6], [0.6, arm], [0.7, arm + 0.05], [1, 0]], fore: [[0, -0.1], [0.36, -1.2], [0.5, -1.0], [0.6, -0.12], [0.7, -0.15], [1, -0.1]], tilt: [[0, 0], [0.36, 0.6], [0.5, 0.45], [0.6, tilt], [0.7, tilt], [1, 0]], lean: [[0, 0], [0.36, -0.08], [0.6, 0.2], [0.7, 0.18], [1, 0]], twist: [[0, 0], [0.36, -0.25], [0.6, 0], [1, 0]], side: [[0, 0], [0.36, 0.12], [0.6, 0], [1, 0]] };
+}
+// The hoe (its haft as the scythe's): up over the shoulder, down with the back bent till the blade bites the ground s m ahead
+// (0.55 to 0.9: further, the arm out and the back lower; HIT_K 0.6), then drawn back along it towards the feet. Measured on
+// the sheet a-reach.js
+function hoeKeys(s) {
+  const u = Math.max(0, Math.min(1, ((s ?? HOE_S) - 0.55) / 0.35)), arm = -0.3 - 0.7 * u, tilt = 0.95 + 0.55 * u, lean = 0.7 + 0.15 * u;
+  return { dur: GESTURE_DUR.cavar, arm: [[0, 0], [0.38, -2.5], [0.6, arm], [0.75, arm + 0.35], [1, 0]], tilt: [[0, 0], [0.38, -0.3], [0.6, tilt], [0.75, Math.min(1.5, tilt + 0.3)], [1, 0]], twist: [[0, 0], [0.38, -0.15], [0.6, 0], [1, 0]], lean: [[0, 0], [0.38, -0.05], [0.6, lean], [0.75, lean - 0.1], [1, 0]] };
+}
 // The gestures of social.js: what each one does, at its moment k (0 to 1), with s the side of the arm (-1 the right, 1 the
 // left: + raises it outwards). ax: the arm forward (negative raises it), az: sideways, fx: the elbow (negative bends it),
 // ay: the arm's turn about its length (- turns the forearm in), hx: the head (positive, down), hz: its tilt, tx: the trunk (positive, forward). How long it lasts, in seconds
@@ -1853,14 +2004,16 @@ const STANCE = { yaw: -0.30, lean: 0.12, chin: 0.05, home: [[-0.10, -0.26], [0.1
 // the guard's lean leaves the fist some AIM_BASE under the other's jaw, and the shoulder turns the fist about AIM_LEVER m
 // up per rad (AIM_DOWN down: the arm nearer level, a longer lever; at 0.4 a 1.86 m one's jab went into a 1.63 m one's
 // chest): measured on the sheet (a-golpes.js) on MakeHuman bodies of 1.63, 1.75 and 1.86 m)
-const AIM_BASE = 0.07, AIM_LEVER = 0.4, AIM_DOWN = 0.6;
+// (AIM_UP: a taller one's chin is reached a little more than the lever says, the arm rising nearer level: at 1 a 1.63 m
+// one's jab met a 1.86 m one's throat, ~8 cm under the chin; review 2026-12-04)
+const AIM_BASE = 0.07, AIM_LEVER = 0.4, AIM_DOWN = 0.6, AIM_UP = 1.3;
 const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
 const arm4 = (a, b, x) => ({ ax: a.ax + (b.ax - a.ax) * x, ay: a.ay + (b.ay - a.ay) * x, az: a.az + (b.az - a.az) * x, fx: Math.max(-2.5, a.fx + (b.fx - a.fx) * x) });
-const aimUp = a => { const y = (a?.aim || 0) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
+const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
-const REEL = { w: 13, z: 0.45, kick: 7, side: 5, max: 0.6 };
+const REEL = { w: 13, z: 0.45, kick: 7, side: 8, max: 0.6 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much)
 // On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
 const KNEEL = { thigh: 0.15, knee: 0.05 };
 const STEP_V = new THREE.Vector3(), STEP_W = new THREE.Vector3(), STEP_M = new THREE.Matrix4(), STEP_I = new THREE.Matrix4();
@@ -2024,7 +2177,7 @@ const DRINK = {
   tx: [[0, 0.2], [0.25, 0.38], [0.5, 0.06], [0.7, 0.04], [1, 0.2]],
 };
 // Cuánto levanta el brazo ahora el gesto del jugador (0 si no está usando nada)
-export function swingArm(m) { const a = m?.anim; return a ? keys(GESTURES[a.kind].arm, Math.min(1, a.t / a.dur)) : 0; }
+export function swingArm(m) { const a = m?.anim; return a ? keys(a.ge.arm, Math.min(1, a.t / a.dur)) : 0; }
 // ¿Ha pasado un ciclo (de 0 a 1, que vuelve a empezar) por at, de a a b?
 const passed = (a, b, at) => (a <= b ? a < at && b >= at : a < at || b >= at);
 // El valor en el momento k, suavizado entre clave y clave
@@ -2349,7 +2502,8 @@ export function toolModel(id) {
     at(profile('scytheEdge', SCYTHE_EDGE, 0.016, 0.002), edge, [0, top - 0.02, 0]);
     at(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8), head, [0, top - 0.02, 0]);
   } else if (kind === 'azada') {
-    const top = haft(0.66);
+    // (a field hoe's long haft, as the scythe's: at 0.66 its blade never got down to the ground ahead, plan U review)
+    const top = haft(0.9);
     at(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 8), head, [0, top - 0.02, 0]);
     at(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 6), head, [0, top - 0.01, 0.04], [Math.PI / 2, 0, 0]);
     const plate = at(profile('hoe', HOE, 0.016), head, [0, top - 0.02, 0.09], [Math.PI - 0.35, 0, 0]);
