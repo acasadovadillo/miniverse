@@ -164,7 +164,7 @@ export class Rest {
   take(pose, x, y) {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
-    this.back = [p.x, p.y];   // (al levantarse, vuelve aquí)
+    this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, riseUntil: 0 });
     Audio.place();
     return true;
@@ -177,7 +177,7 @@ export class Rest {
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)
     this.twin = null;
-    if (this.back) [p.x, p.y] = this.back;
+    if (this.back) [p.x, p.y, p.z] = this.back;
     this.back = null;
   }
   // Moverse levanta; con una postura no se usa nada (E: levantarse). pose.min: not before (thrown off a horse, horse.js)

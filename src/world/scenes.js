@@ -242,6 +242,17 @@ for (const id of ['carcass_deer', 'carcass_hind', 'carcass_boar']) STORES[id] = 
 const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (con la puerta abierta o cerrada)
 // (the wedding arch: only its two posts are solid, one walks under it; three/wedding3d.js ARCH_POSTS)
 function archPosts(x, y, a, colliders) { const [ux, uy] = sideOf(a); for (const u of [-0.3, 1.3]) colliders.push({ x: x + ux * u, y: y + uy * u, r: 0.13 }); }
+// Beds and the crib: jumped onto and stood on (entities.js floorAt; walking, a wall as before). h: where the feet go, the
+// quilt's top in the model less FLOOR_H (the boards one stands on, which it stands on too); over: what the feet must clear to
+// get on (the crib's rails; a bed, its own h); at: [x0, z0, x1, z1], the footprint in the model (it is also the collider:
+// the tile's box was longer than the child's bed and wider than the crib, and one stood on air)
+const MATTRESS = { cama: { h: 0.5, at: [-0.49, -0.46, 0.49, 1.44] }, cama_doble: { h: 0.5, at: [-0.47, -0.46, 1.47, 1.44] }, cama_nino: { h: 0.42, at: [-0.43, -0.42, 0.43, 1.2] }, cuna: { h: 0.35, over: 0.75, at: [-0.4, -0.3, 0.4, 0.3] } };
+function mattressOf(id, x, y, a) {
+  const M = MATTRESS[id];
+  if (!M) return null;
+  const [x0, z0, x1, z1] = M.at;
+  return { h: M.h, over: M.over ?? M.h, foot: placeBoxes([[x0, 0, z0, x1, 1, z1]], x, y, a)[0] };
+}
 function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   Object.assign(o, { x, y, yaw: a, rot, free: true, glow: GLOW[id] });
   const [ux, uy] = sideOf(a), [vx, vy] = dirOf(a);
@@ -257,7 +268,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
   // (a hitching post is low: on horseback it is jumped, as a fence)
-  else colliders.push({ ...bounds(box), obb: box, free: true, ...(id === 'hitching_post' && { low: true }) });
+  else colliders.push({ ...bounds(box), obb: box, free: true, ...(id === 'hitching_post' && { low: true }), ...(MATTRESS[id] && { mattress: mattressOf(id, x, y, a) }) });
   for (const s of placeBoxes(local, x, y, a)) solids.push(s);
   return false;
 }
@@ -282,12 +293,14 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
     const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
     o.fx = [x0 + sx, x1 + sx]; o.fy = [y0 + sy, y1 + sy];
     if (id === 'wedding_arch') { archPosts(o.x, o.y, o.yaw, colliders); return false; }
-    colliders.push({ x0: x0 + 0.06 + sx, y0: y0 + 0.06 + sy, x1: x1 - 0.06 + sx, y1: y1 - 0.06 + sy });
+    const M = mattressOf(id, o.x, o.y, o.yaw);   // (a bed: its own footprint, which by tiles is never turned, so a plain box)
+    colliders.push(M ? { ...bounds(M.foot), mattress: M } : { x0: x0 + 0.06 + sx, y0: y0 + 0.06 + sy, x1: x1 - 0.06 + sx, y1: y1 - 0.06 + sy });
     // (la mesa grande se dibuja de su tamaño, centrada en lo que ocupa y sin girar)
     if (LONG[id] === 'table') Object.assign(o, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, yaw: 0, model: `mesa_grande:${x1 - x0}x${y1 - y0}` });
     return false;
   }
   if (id === 'silla' || id === 'antorcha' || id === 'maceta' || id === 'lampara' || id === 'cojin' || id === 'palomar' || id === 'rod_rest') colliders.push({ x: o.x, y: o.y, r: id === 'silla' || id === 'cojin' ? 0.3 : 0.2 });
+  else if (MATTRESS[id]) { const M = mattressOf(id, o.x, o.y, o.yaw); colliders.push({ ...bounds(M.foot), mattress: M }); }   // (the crib)
   else colliders.push({ x0: tx + 0.06 + sx, y0: ty + 0.06 + sy, x1: tx + 0.94 + sx, y1: ty + 0.94 + sy });
   return false;
 }

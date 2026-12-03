@@ -3,6 +3,7 @@ import { lerp, clamp } from './util.js';
 import { fromView, toView } from './iso.js';
 import { CAM, aimCenter, closeView, screenToWorld, viewFor, screenDirOf } from './camera.js';
 import { collide } from './physics.js';
+import { distTo } from './world/fit.js';
 import { Audio } from './audio.js';
 import { towerFloor, galleryFloor } from './world/tower.js';
 import { WATER_Y } from './world/planet.js';
@@ -73,7 +74,7 @@ const CLIMB = 0.12, CLIMB_MAX = 0.8, WADE_CLIMB = 0.5;
 export function floorAt(x, y, list, z = 0) {
   let h = 0;
   for (const c of list) {
-    if (c.top === undefined) continue;
+    if (c.top === undefined) { if (c.mattress && onMattress(c.mattress, x, y, z)) h = Math.max(h, c.mattress.h); continue; }
     if (c.spiral) { const f = towerFloor(c, x, y, z); if (f !== null) return f; continue; }   // (la escalera de la torre manda)
     if (c.gallery) { const f = galleryFloor(c, x, y, z); if (f !== null) return f; continue; }
     const R = c.r + 0.18, d = Math.hypot(x - c.x, y - c.y);
@@ -81,6 +82,13 @@ export function floorAt(x, y, list, z = 0) {
   }
   return h;
 }
+
+// A bed or a crib (scenes.js MATTRESS): flat at its h, only from above. One is on it with the feet no lower than ON_MAT
+// under its h and the middle within MAT_EDGE of its footprint (the feet still on its edge: stepping off, the push out of its
+// wall is then a few centimetres). Below, it is a wall, as before; over it (its rails: over), it is not
+const ON_MAT = 0.05, MAT_EDGE = 0.22;
+const onMattress = (M, x, y, z) => z > M.h - ON_MAT && distTo(M.foot, x, y) < MAT_EDGE;
+const overMattress = (M, x, y, z) => z > M.over - ON_MAT || onMattress(M, x, y, z);
 
 // The tower (its stairs) or the lighthouse (its gallery) one is in or on, or null: its collider (world/tower.js)
 function towerIn(near, x, y) {
@@ -254,7 +262,8 @@ export class Player extends Person {
       // (with something in the arms no fence is hopped: through the gate; riding, the big thing goes behind the saddle and the
       // horse jumps as always. Pushing the wheelbarrow the rocks and the tower stairs are walls: you would climb them and it not)
       // (riding, a tall rock is a wall too: the horse does not climb it. A small one it goes through, as before)
-      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin)), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only)
+      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && !this.mount && !this.pushing && overMattress(c.mattress, this.x, this.y, this.z))), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only; mattress: a bed jumped onto, on foot)
+      if (!this.mount) for (const c of near) if (c.mattress && c.mattress.over > c.mattress.h) this.keepIn(c.mattress, p);
       if (dug) collide(p, scene.digWalls(p.x, p.y, feet, this.airborne ? 0.05 : STEP_UP), RADIUS);   // (en el aire, sin el escalón: se sube lo que da el salto)
     }
     // (the horse hit something: head on at speed, a stumble)
@@ -355,6 +364,14 @@ export class Player extends Person {
     const before = Math.floor(this.step);
     this.step = moved < 0.002 ? 0 : this.step + moved * 3.2;
     if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
+  }
+  // In a crib, below its rails: no step that goes further out of it (sliding along x or y, if one does); out over them,
+  // with a jump (from its mattress it clears them even loaded: carry.js JUMP_MIN)
+  keepIn(M, p) {
+    if (this.z > M.over - ON_MAT || !onMattress(M, this.x, this.y, this.z)) return;
+    const F = M.foot, d0 = distTo(F, this.x, this.y);
+    if (distTo(F, p.x, p.y) <= d0) return;
+    if (distTo(F, p.x, this.y) <= d0) p.y = this.y; else if (distTo(F, this.x, p.y) <= d0) p.x = this.x; else { p.x = this.x; p.y = this.y; }
   }
   // Riding, one step (horseride.js): what the keys ask, the slope and the water, what is ahead, and the horse's speed and
   // heading. l: how much the keys ask (0: nothing); (dx, dy): where, in the world. tier: gated by the load (never riding)

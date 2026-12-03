@@ -154,7 +154,7 @@ export class Ragdoll {
       const p = X[n], g0 = this.ground(p.x, p.z), rad = RAD[n];
       // (out of a trunk or a wall sideways; onto a rock or a low thing from above)
       for (const c of this.near) {
-        const top = c.top !== undefined ? g0 + c.top : Infinity;
+        const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.h : Infinity;   // (a bed: onto its quilt, scenes.js MATTRESS)
         if (p.y - rad > top) continue;
         if (c.r !== undefined) {
           const dx = p.x - c.x, dz = p.z - c.y, d = Math.hypot(dx, dz), R = c.r + rad;

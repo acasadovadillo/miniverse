@@ -444,7 +444,7 @@ export class View3D {
       if (boxes) for (const h of boxes) if (h !== inside && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1 && q.y < h.top(q.x, q.z) + 0.3) return Math.max(0.5, d - M);
       const g0 = g ?? 0;
       for (const c of this.shCols) {
-        const top = c.top !== undefined ? g0 + c.top : c.low ? g0 + 1.1 : Infinity;
+        const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.over : c.low ? g0 + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
         if (q.y > top + 0.1) continue;
         if (c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12) return Math.max(0.5, d - M);
       }
