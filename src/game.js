@@ -672,8 +672,9 @@ export class Game {
   aimed() {
     const p = this.player, sc = this.scene, m = this.mouse;
     if (!m?.in || !sc || !p) return null;
-    if (m.aimFrame === this.frameNo) return m.aim;
-    m.aimFrame = this.frameNo; m.aim = null;
+    // (once per frame, unless the scene has changed since: what was just taken must not stay aimed at until the next frame)
+    if (m.aimFrame === this.frameNo && m.aimTouches === sc.touches) return m.aim;
+    m.aimFrame = this.frameNo; m.aimTouches = sc.touches; m.aim = null;
     const ray = this.rayNow();
     if (!ray) return null;
     const O = this.view3d.outliner;
@@ -938,10 +939,14 @@ export class Game {
     Audio.swish();
   }
   // Recoger una mochila del suelo: si no llevas, te la pones con lo que tenga dentro; si llevas, solo vacía
+  // (only the one that is still there: a second press on what was aimed a moment ago, or one another player has just
+  // taken, gives nothing. Before, a backpack taken twice was one more each time: unplace says whether it was there)
   takeBackpack(o) {
-    const sc = this.scene, inside = sc.chestAt(...o.tile) || [], full = inside.some(Boolean), inv = this.inv;
+    const sc = this.scene, inv = this.inv;
+    if (!this.backpackAt(o)) return;
+    const inside = sc.chestAt(...o.tile) || [], full = inside.some(Boolean);
     if (!inv.equip.espalda) {
-      sc.unplace(o);
+      if (sc.unplace(o) === false) return;
       inv.equip.espalda = { id: 'mochila', color: ITEMS.mochila.dye };
       // (the weight inventory: to its list, whatever it already carried in its slots past the hotbar)
       if (inv.weight) inside.forEach(s => { if (s && ITEMS[s.id]) inv.add(s.id, s.n, extraOf(s)); else if (s) inv.kept.push({ i: -1, s }); });
@@ -954,6 +959,8 @@ export class Game {
     if (full) { this.gather.float(t('gui.inventory.bag_have_one'), '#ffb0a0'); Audio.error(); return; }
     this.pickUp(o);
   }
+  // Is that backpack on the ground still there? (a scene without layers, the caves', has none: canPlace refuses it there)
+  backpackAt(o) { const sc = this.scene; return !!o?.tile && (!sc.ownAt || parsePlaced(sc.ownAt(o.layer || 'placed', ...o.tile) || '')[0] === 'mochila'); }
   // Dejar en el suelo, delante, la mochila que llevas puesta, con todo lo que lleve dentro
   dropBackpack() {
     const p = this.player, sc = this.scene, inv = this.inv;
@@ -964,6 +971,8 @@ export class Game {
     if (list && list.length > 27) return t('gui.inventory.bag_too_full');
     sc.place(tx, ty, 'mochila', 0);
     const chest = sc.chestAt(tx, ty);
+    // (it is put down whole or not at all: never one on the ground while the same one stays on the back)
+    if (!Array.isArray(chest)) { sc.unplace({ tile: [tx, ty], layer: 'placed', placed: 'mochila' }); return t('gui.inventory.no_room_bag'); }
     if (list) { list.forEach((i, j) => { chest[j] = inv.slots[i]; }); inv.slots.length = HOTBAR; }
     else for (let j = 0; j < 27; j++) { chest[j] = inv.slots[HOTBAR + j] || inv.takeKept(HOTBAR + j) || null; inv.slots[HOTBAR + j] = null; }   // (lo apartado que iba en ella, también)
     delete inv.equip.espalda;
@@ -1006,7 +1015,9 @@ export class Game {
     // (a watchtower: not while you are in it; of one that is not new, only a part comes back, as of the pieces: build.js)
     const tall = watchtower(o.placed), back = tall ? this.build.backOf({ layer: 'placed', tile: o.tile }, o.placed) : B?.cost;
     if (tall && this.player?.tower?.key === `w:${o.tile}`) { this.gather.float(t('why.watchtower.inside'), '#ffb0a0'); Audio.error(); return false; }
-    if (this.scene.unplace(o) === false && B) return false;
+    // (nothing comes back from what is no longer there: a second press on what was aimed a moment ago, or one taken by
+    // another player, would give one more each time)
+    if (this.scene.unplace(o) === false) return false;
     if (spill) this.gather.throwOut(...spill);
     if (!B) this.inv.add(id, 1);
     else if (!carry) for (const [m, n] of back) { const left = this.inv.add(m, n); if (left) this.gather.throwOut(m, left); }
