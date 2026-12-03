@@ -37,11 +37,17 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { EVENT } from './senses.js';
+import { STRIKES, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_MISS, SERIES, SERIES_TOOL, landS, travel } from './strikes.js';
 
-export const REACH = 1.55;          // m: a punch reaches someone this near (centre to centre) and in front
+// m: the farthest (centre to centre) a blow is ever begun from: a jab with the step in at somebody fleeing. Who can be hit,
+// and from how far, by the strike: strikes.js (STRIKES reach, STEP_IN, LUNGE), startOf
+export const REACH = STRIKES.punch.reach * 1.12 + LUNGE;   // (1.12: the longest arm, reachOf)
 const FRONT = 0.35;                 // cos: in front enough
-const LAND_S = 0.14;                // s into the punch when it lands
-const GAP_S = 0.42;                 // s between two punches of yours
+// (the gap between two blows of yours is the strike's own length, strikes.js dur; a click in its last EARLY of it is kept
+// and thrown the moment it ends: chaining never cuts a blow)
+const EARLY = 0.25;
+const NPC_MISS = 0.25;              // m past its reach at which a neighbour's blow went into the air
+const SERIES_RESET = 1.2;           // s without a blow, and the series starts again with the jab
 const HP = 100, REGEN = 9, REGEN_AFTER = 4;   // fight health, of yours and theirs; what comes back each second after that long
 const MINE = [22, 30], THEIRS = [13, 19];       // what a punch takes: yours, a neighbour's
 const KO_S = 7, PLAYER_KO_S = 6;   // s on the ground knocked out
@@ -56,14 +62,14 @@ const STANCE_S = 5;                 // s in the guard after the last punch given
 const APART = 16;                   // m: this far from you, a neighbour's fight is over
 const FOE_NEAR = 3;                 // m: a foe this near, and a click with nobody under the cursor is a punch at the air
 const LOCK_S = 0.12;                // s the body keeps facing the blow after it lands (entities.js faceLock)
-const COST = { punch: 5, hook: 5, air: 3 }, TIRED = 15, TIRED_GAP = 1.4, TIRED_HIT = 0.7;   // stamina per blow (needs.js); under TIRED, slower and softer
+const COST = { punch: 5, cross: 5, hook: 5, air: 3 }, TIRED = 15, TIRED_GAP = 1.4, TIRED_HIT = 0.7;   // stamina per blow (needs.js); under TIRED, slower and softer
 const SLOT = 50 * Math.PI / 180;    // the places round you of two or more fighting you, this far apart (seen from you)
 const APART_NPC = 0.6;              // m: two fighters never closer (they have no colliders of their own)
 const AWAY_S = 4;                   // s: riding, rowing or swimming away from a fight, and it is over
 // (speed closes in within 4 m, run is beyond it and fleeing; flee is how long they flee, s. The player's gaits are 1.4, 3.4
 // and 5.8 (entities.js GAIT.foot): a fighter runs faster than your stroll and slower than your jog, so jogging gets you away
 // and catches one who flees, as with the old 3.2/4.8 and his 4.4)
-const NPC = { speed: 2.0, run: 3.1, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
+const NPC = { speed: 2.0, run: 3.1, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s (how near they stand: their jab's reach, reachOf)
 const SEND_S = 0.25, REMOTE_S = 1.2;
 const FIGHTERS = new Set(['gruff', 'wry']);
 const fights = (id, temper) => FIGHTERS.has(temper) && !(own(PEOPLE, id) && PEOPLE[id].flees);   // (a neighbour who flees whatever his temper: the surgeon)
@@ -81,14 +87,15 @@ const me = () => Profile.id || 'me';
 export class Brawl {
   constructor(game) { this.game = game; this.reset(); }
   reset() {
-    this.hp = HP; this.lastHurt = -1e9; this.gapT = 0; this.stanceUntil = -1e9; this.side = 0;
+    this.hp = HP; this.lastHurt = -1e9; this.gapT = 0; this.stanceUntil = -1e9; this.side = 0; this.lastAt = -1e9; this.early = 0; this.queued = null;
     this.npcs = new Map();    // id → what this game does with that neighbour: { n, st: 'fight' | 'flee' | 'ko' | 'up' | 'stand', hp, t, ... }
     this.remote = new Map();  // id → where another game says that neighbour is: { x, y, yaw, run, st, dn, until }
     this.pending = null; this.hitP = null; this.sendT = 0; this.seq = 0; this.tick = 0; this.lastHn = null;
     this.pvp = new Map();     // player id → until when you and they are trading blows (a cursorless punch may go to them)
   }
   get p() { return this.game.player; }
-  get stance() { const g = this.game; return !!this.p && !this.p.down && (g.time < this.stanceUntil || [...this.npcs.values()].some(F => F.st === 'fight')); }
+  // (sprinting away, the guard is down: the time after the last blow does not keep it up, a fight going on does: plan C3)
+  get stance() { const g = this.game, p = this.p; return !!p && !p.down && ((g.time < this.stanceUntil && !p.sprinting) || [...this.npcs.values()].some(F => F.st === 'fight')); }
 
   // ---------- your punches ----------
   // Left click (main.js): true when it was a punch (then nothing else is done with the click). The first punch at somebody
@@ -100,21 +107,61 @@ export class Brawl {
     if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.() || g.gamemode === 'spectator' || g.scene !== g.world) return false;
     const m = g.mouse, c = (m?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null);
     if (!c) return this.whiff();
-    if (g.time < this.gapT) return true;
-    this.gapT = g.time + GAP_S * (this.tired() ? TIRED_GAP : 1);
+    if (this.busy('use')) return true;
     const [ex, ey] = this.at(c.e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1, fx = dx / d, fy = dy / d;
+    // (the series, jab, cross, jab, hook: its strike, its length and the frame its fist reaches, strikes.js)
+    const k = this.next(d, c), K = STRIKES[k], T = landS(k), reach = this.reachOf(p, k);
+    this.gapT = g.time + K.dur * (this.tired() ? TIRED_GAP : 1); this.early = EARLY * K.dur;
     p.face = { x: fx, y: fy }; p.dir = [dx, dy];
     // (the body keeps facing them until the blow lands, whatever the keys say: entities.js; and the blow is judged against
     // that direction, not against where the keys turned you meanwhile)
-    p.faceLock = { x: fx, y: fy, until: performance.now() + (LAND_S + LOCK_S) * 1000 };
-    // (a straight one with the free hand; with nothing in the other, now and then a hook with it: actors.js emote)
-    const hook = !g.inv?.held && (this.side = 1 - this.side) === 1;
-    S.emote(p, hook ? 'hook' : 'punch');
+    p.faceLock = { x: fx, y: fy, until: performance.now() + (T + LOCK_S) * 1000 };
+    // (the step in, plan B8: the fist meets them at its reach, carried by the body till the frame it lands; entities.js lunge.
+    // Short against somebody standing their ground, long at somebody running; none at somebody on the ground)
+    // (somebody standing straight, out of their guard: their chin further back, the step as much longer, UPRIGHT)
+    const up = c.e.fight ? 0 : UPRIGHT, step = c.e.down ? 0 : Math.min((this.fleeing(c) ? LUNGE : STEP_IN) + up, Math.max(0, d - reach + up));
+    // (left: the metres still to go, so the whole step is taken by the frame the blow lands, however the frames fall)
+    p.lunge = step > 0.01 ? { x: fx, y: fy, v: Math.min(LUNGE_V, step / T), left: step, until: performance.now() + (T + 0.1) * 1000 } : null;
+    S.emote(p, k);
+    if (p.emote?.k === k) { p.emote.aim = this.aimOf(p, c.e); p.emote.to = c.e; }   // (the fist at their chin, however tall: actors.js EMOTES; to: whom, drawn here, never sent)
     this.stanceUntil = g.time + STANCE_S;
     g.combat?.exert?.(0.15);
-    g.needs?.spend(hook ? COST.hook : COST.punch, true);   // (true: no refill for a moment, as a jump)
-    this.pending = { c, t: LAND_S, hook, fx, fy };
+    g.needs?.spend(COST[k] ?? COST.punch, true);   // (true: no refill for a moment, as a jump)
+    this.pending = { c, t: T, k, fx, fy };
     return true;
+  }
+  // A blow still being thrown: true (the click is spent). In its last EARLY of it, the click is kept (queued) and thrown the
+  // moment it ends (update): a quick double click chains two blows, it never cuts the first
+  busy(how) {
+    const g = this.game;
+    if (g.time >= this.gapT) return false;
+    if (g.time >= this.gapT - this.early) this.queued = how;
+    return true;
+  }
+  // The next strike of the series (strikes.js SERIES: with a tool in the right hand, only the left's). A fight's first blow,
+  // or one after a pause, is the jab; out of its reach (the hook is shorter), the jab
+  next(d, c) {
+    const g = this.game, L = g.inv?.held ? SERIES_TOOL : SERIES;
+    if (g.time - this.lastAt > SERIES_RESET) this.side = 0;
+    this.lastAt = g.time;
+    const k = L[this.side++ % L.length];
+    return !c || c.e.down || d <= this.reachOf(this.p, k) + (this.fleeing(c) ? LUNGE : STEP_IN) ? k : 'punch';
+  }
+  // Running from you (a neighbour fleeing, or anybody going faster than a jog's start): the long step in
+  fleeing(c) {
+    const F = c.kind === 'player' ? null : this.npcs.get(keyOf(c));
+    return F?.st === 'flee' || Math.hypot(c.e.vx || 0, c.e.vy || 0) > 2.5;
+  }
+  // How far a blow is begun from at c (centre to centre; lying, from where the body lies): a jab's reach and its step in
+  startOf(c) { return c.e.down ? DOWN_START : this.reachOf(this.p, 'punch') + (this.fleeing(c) ? LUNGE : STEP_IN); }   // (never from where the fist could not reach)
+  // How far (centre to centre) strike k of e meets the other's chin: strikes.js's, for a body of 1.75 m, by e's height (on
+  // the sheet, a-golpes.js: at 0.90 a 1.63 m jab stopped short, a 1.86 m one went into the face)
+  reachOf(e, k) { const h = this.game.view3d?.personHeight?.(e, 1.8) ?? 1.8; return (STRIKES[k] || STRIKES.punch).reach * Math.max(0.85, Math.min(1.12, (h - 0.05) / 1.75)); }
+  // How much higher the other's chin is than the thrower's (m; on the ground, the body at their hip's height): the strikes
+  // aim there (actors.js EMOTES aimUp)
+  aimOf(a, b) {
+    const v = this.game.view3d, h = e => (v?.personHeight?.(e, 1.6) ?? 1.6) * 0.87;
+    return Math.max(-1.1, Math.min(0.4, (b.down ? 0.25 : h(b)) - h(a)));
   }
   // Nobody to hit with a foe near (a neighbour fighting you within FOE_NEAR, or a player you are trading blows with): a
   // punch at the air, never the bread or the tool. Nobody near: false, and the click is the hand's (gather.js; an empty hand
@@ -130,13 +177,15 @@ export class Brawl {
   air(guard = false) {
     const g = this.game, p = this.p;
     if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held) return false;
-    if (g.time < this.gapT) return true;
-    this.gapT = g.time + GAP_S * (this.tired() ? TIRED_GAP : 1);
-    // (both hands in turn, as the aimed ones: use)
-    g.social?.emote(p, !g.inv?.held && (this.side = 1 - this.side) === 1 ? 'hook' : 'punch');
+    if (this.busy(guard ? 'airGuard' : 'air')) return true;
+    // (the series, as the aimed ones: use)
+    const k = this.next(0, null);
+    this.gapT = g.time + STRIKES[k].dur * (this.tired() ? TIRED_GAP : 1); this.early = EARLY * STRIKES[k].dur;
+    p.lunge = null;
+    g.social?.emote(p, k);
     if (guard) this.stanceUntil = g.time + STANCE_S;
     g.needs?.spend(COST.air, true);
-    this.pending = { c: null, t: LAND_S };
+    this.pending = { c: null, t: landS(k), k };
     return true;
   }
   tired() { const N = this.game.needs; return !!N?.staminaOn && N.stamina < TIRED; }
@@ -149,7 +198,7 @@ export class Brawl {
     const p = this.p;
     if (!c || !p || c.kind === 'kid' || !this.able(c)) return null;
     const [ex, ey] = this.at(c.e), d = Math.hypot(nearX(ex, p.x) - p.x, ey - p.y);
-    return d <= REACH && this.sees(p.x, p.y, ex, ey) ? c : null;
+    return d <= this.startOf(c) && this.sees(p.x, p.y, ex, ey) ? c : null;
   }
   // Somebody there to be punched at all, wherever they are (a kid is: target turns them down, under lets them stand in the
   // way): not hidden, not dead, not down of anything but a knock out, not asleep, not a player riding, rowing or swimming
@@ -219,11 +268,12 @@ export class Brawl {
   land(P) {
     const g = this.game, p = this.p, c = P.c;
     if (!c) { Audio.swish(); return; }   // (a punch at the air: air)
-    const e = c.e, [ex, ey] = this.at(e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1;
-    if (d > REACH + 0.2 || (d > 0.4 && (dx * P.fx + dy * P.fy) / d < FRONT) || e.dead || e.hidden || (e.down && e.down.kind !== 'ko') || !this.sees(p.x, p.y, ex, ey)) { Audio.swish(); return; }   // (it went into the air)
-    Audio.noiseHit(P.hook ? 150 : 190, 0.09, 0.55);
+    // (the fist reached no nearer than its reach and a little: it went into the air; on the ground, from where the body lies)
+    const e = c.e, [ex, ey] = this.at(e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1, K = STRIKES[P.k] || STRIKES.punch;
+    if (d > (e.down ? DOWN_MISS : this.reachOf(p, P.k) + MISS) || (d > 0.4 && (dx * P.fx + dy * P.fy) / d < FRONT) || e.dead || e.hidden || (e.down && e.down.kind !== 'ko') || !this.sees(p.x, p.y, ex, ey)) { Audio.swish(); return; }   // (it went into the air)
+    Audio.noiseHit(P.k === 'hook' ? 150 : P.k === 'cross' ? 170 : 190, 0.09, 0.55);
     if (g.scene === g.world) g.wildlife?.noise?.(p.x, p.y, EVENT.shout);
-    const n = Math.round(rnd(MINE) * (P.hook ? 1.15 : 1) * (this.tired() ? TIRED_HIT : 1)), dir = [dx / d, dy / d];
+    const n = Math.round(rnd(MINE) * K.dmg * (this.tired() ? TIRED_HIT : 1)), dir = travel(P.k, [dx / d, dy / d]);   // (a hook sends them aside)
     if (c.kind === 'player') this.hitPlayer(c, n, dir);
     else this.hitNpc(c, n, dir);
   }
@@ -402,27 +452,51 @@ export class Brawl {
       const away = !!(p.mount || p.boat || p.aboard || p.swim);
       if (away) { F.away = (F.away || 0) + dt; if (F.away > AWAY_S) { this.end(F); return; } } else F.away = 0;
       // (the first in comes up to you as it always did; the others round to their place: placeOf)
-      const [tx, ty, j] = this.placeOf(F, p), td = Math.hypot(tx - n.x, ty - n.y);
-      if (j === 0 ? d > NPC.near : td > 0.3 && d > NPC.near * 0.6) this.step(n, tx, ty, d > 4 ? NPC.run : NPC.speed, dt);
+      // (a blow on its way: its step in along it, the aim held, no turning; plan B8)
+      const [tx, ty, j] = this.placeOf(F, p), td = Math.hypot(tx - n.x, ty - n.y), near = this.reachOf(n, 'punch');
+      if (F.landT !== undefined) this.lunge(F, dt);
+      else if (j === 0 ? d > near : td > 0.3 && d > near * 0.6) this.step(n, tx, ty, d > 4 ? NPC.run : NPC.speed, dt);
       else { n.vx = n.vy = 0; n.faceTo(dx, dy); }
       this.apart(F);
       const sees = this.sees(n.x, n.y, p.x, p.y);
-      if ((F.punchT -= dt) <= 0 && d < REACH && !p.down && !away && sees) {
-        F.punchT = rnd(NPC.every); F.hook = !F.hook;
-        g.social?.emote(n, F.hook ? 'hook' : 'punch', { local: true }); F.emK = F.hook ? 'hook' : 'punch';
-        F.landT = LAND_S;
+      // (the next of their series, if it reaches with its step in: strikes.js)
+      const k = F.landT === undefined && F.punchT - dt <= 0 ? this.nextOf(F, d) : null;
+      if ((F.punchT -= dt) <= 0 && k && !p.down && !away && sees) {
+        const T = landS(k), step = Math.min(STEP_IN, Math.max(0, d - this.reachOf(n, k)));
+        F.punchT = rnd(NPC.every); F.si = (F.si ?? -1) + 1; F.k = k; F.aim = [dx / d, dy / d];
+        F.lunge = step > 0.01 ? { v: Math.min(LUNGE_V, step / T), t: T } : null;
+        g.social?.emote(n, k, { local: true }); F.emK = k;
+        if (n.emote?.k === k) { n.emote.aim = this.aimOf(n, p); n.emote.to = p; }
+        F.landT = T;
         this.sendNpc(F, true);
       }
       if (F.landT !== undefined && (F.landT -= dt) <= 0) {
-        F.landT = undefined;
-        const fx = n.dir?.[0] ?? 0, fy = n.dir?.[1] ?? 1, l = Math.hypot(fx, fy) || 1;
-        if (d <= REACH + 0.15 && (dx * fx + dy * fy) / (d * l) > FRONT && !p.down && !away && this.sees(n.x, n.y, p.x, p.y)) this.hurtMe(Math.round(rnd(THEIRS)), [dx / d, dy / d], PEOPLE[F.id]?.name || F.n?.name || '');
+        F.landT = undefined; F.lunge = null;
+        // (against the way it was thrown, F.aim: you stepping aside meanwhile is a miss)
+        const K = STRIKES[F.k] || STRIKES.punch, [fx, fy] = F.aim || [n.dir?.[0] ?? 0, n.dir?.[1] ?? 1], l = Math.hypot(fx, fy) || 1;
+        if (d <= this.reachOf(n, F.k) + NPC_MISS && (dx * fx + dy * fy) / (d * l) > FRONT && !p.down && !away && this.sees(n.x, n.y, p.x, p.y)) this.hurtMe(Math.round(rnd(THEIRS) * K.dmg), travel(F.k, [dx / d, dy / d]), PEOPLE[F.id]?.name || F.n?.name || '');
         else Audio.swish();
       }
     }
     if ((F.sendT = (F.sendT || 0) - dt) <= 0) this.sendNpc(F);
   }
-  // Where a fighter goes: NPC.near from you, the first of those fighting you straight in from where they are, each of the
+  // A neighbour's next strike (their series, as yours: strikes.js; a hired hand's hammer in the right hand, only the left's),
+  // or null when not even the jab reaches with its step in
+  nextOf(F, d) {
+    const L = F.n.tool ? SERIES_TOOL : SERIES, k = L[((F.si ?? -1) + 1) % L.length];
+    return d < this.reachOf(F.n, k) + STEP_IN ? k : d < this.reachOf(F.n, 'punch') + STEP_IN ? 'punch' : null;
+  }
+  // A neighbour's step in while their blow is on its way (plan B8): along the blow, F.aim, at its speed, against what is in
+  // the way as step is but never turned to where it moves (the aim stays) and no walking cycle of its own (the guard's
+  // planted feet draw it, actors.js)
+  lunge(F, dt) {
+    const n = F.n, L = F.lunge;
+    if (!L || !(dt > 0) || !(L.t > 0) || !F.aim) { n.vx = n.vy = 0; return; }
+    const s = Math.min(dt, L.t), q = this.slide(n, { x: n.x + F.aim[0] * L.v * s, y: n.y + F.aim[1] * L.v * s });
+    L.t -= dt;
+    n.vx = (q.x - n.x) / dt; n.vy = (q.y - n.y) / dt; n.x = q.x; n.y = q.y;
+  }
+  // Where a fighter goes: their jab's reach from you (reachOf), the first of those fighting you straight in from where they are, each of the
   // others SLOT to either side of that one in turn (seen from you), so two never come in from the same side. In this game's
   // x (nearX of the fighter's)
   placeOf(F, p) {
@@ -430,7 +504,8 @@ export class Brawl {
     const ax = nearX(A.n.x, p.x) - p.x, ay = A.n.y - p.y, l = Math.hypot(ax, ay) || 1;
     const a = j === 0 ? 0 : (j % 2 ? 1 : -1) * Math.ceil(j / 2) * SLOT, c = Math.cos(a), s = Math.sin(a);
     const ux = (ax * c - ay * s) / l, uy = (ax * s + ay * c) / l;
-    return [nearX(p.x, n.x) + ux * NPC.near, p.y + uy * NPC.near, j];
+    const near = this.reachOf(n, 'punch');
+    return [nearX(p.x, n.x) + ux * near, p.y + uy * near, j];
   }
   // Two fighters never melt into one: pushed apart to APART_NPC (they have no colliders, step leaves them out)
   apart(F) {
@@ -540,7 +615,7 @@ export class Brawl {
       this.remote.set(m.id, { x: m.x, y: m.y, yaw: m.yaw, run: !!m.run, st: m.st, dn, until: g.time + (m.st === 'end' ? 0.05 : REMOTE_S) });
       if (m.st === 'dead') g.deaths?.expect(m.id);   // (dead here too from now, until the world's record says so: deaths.js)
       if (m.id === 'nilo') { n.down = dn; n.fight = m.st === 'fight'; }
-      if (typeof m.em === 'string' && ['punch', 'hook', 'stagger'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
+      if (typeof m.em === 'string' && ['punch', 'hook', 'stagger', 'cross'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
       return;
     }
     // (a punch to a neighbour this game moves, from another player: counted here)
@@ -574,6 +649,8 @@ export class Brawl {
     const P = this.pending;
     this.tick++;
     if (P && (P.t -= dt) <= 0) { this.pending = null; if (!p.down) this.land(P); }
+    // (a click kept in the last of a blow: thrown now it is over, at whoever is under the cursor then)
+    if (this.queued && g.time >= this.gapT) { const q = this.queued; this.queued = null; if (!p.down) { if (q === 'use') this.use(); else this.air(q === 'airGuard'); } }
     // (Nilo, who is not one of the walking neighbours, and whoever only stands: run here)
     for (const F of [...this.npcs.values()]) {
       if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);

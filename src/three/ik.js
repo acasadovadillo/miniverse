@@ -152,8 +152,8 @@ export function bendTrunk(P, x, hinge = true) {
   }
 }
 const KEEP = [new THREE.Vector3(), new THREE.Vector3()], MB = [new THREE.Matrix4(), new THREE.Matrix4()];
-// Ankle i in the frame the body bone hangs in, from the bones' local transforms
-function ankleIn(P, i, out) {
+// Ankle i in the frame the body bone hangs in, from the bones' local transforms (also the guard's planted feet, actors.js)
+export function ankleIn(P, i, out) {
   const B = P.r.bones, F = i === 0 ? B.footR : B.footL;
   P.body.updateMatrix(); P.legs[i].updateMatrix(); P.shins[i].updateMatrix();
   MB[0].multiplyMatrices(P.body.matrix, P.legs[i].matrix); MB[1].multiplyMatrices(MB[0], P.shins[i].matrix);

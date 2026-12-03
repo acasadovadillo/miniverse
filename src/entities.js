@@ -277,6 +277,10 @@ export class Player extends Person {
     const R = this.mount && !this.boat && !this.ghost && !this.aboard ? this.riding(dt, l, dx, dy, tier, scene) : null;
     if (R) { this.vx = R.face.x * R.v; this.vy = R.face.y * R.v; }
     else { this.ride.on = false; this.vx = lerp(this.vx, wx, k); this.vy = lerp(this.vy, wy, k); }
+    // (a punch's step in, brawl.js use, plan B8: along the blow at its own speed while it lasts, and still the moment it ends,
+    // or the speed left would carry the body on into whom it hits. Through the same collision as any step)
+    const Lg = this.lunge;
+    if (Lg) { if (Lg.left > 0.001 && Lg.until > now && !rising && !R && !this.swim && dt > 0) { const v = Math.min(Lg.v, Lg.left / dt); Lg.left -= v * dt; this.vx = Lg.x * v; this.vy = Lg.y * v; } else { if (!R) this.vx = this.vy = 0; this.lunge = null; } }
     const p = { x: this.x + this.vx * dt, y: this.y + this.vy * dt };
     let near = null;
     // (cerca de lo cavado: dónde están los pies, de verdad, para las paredes de los hoyos y los montones de tierra)

@@ -198,10 +198,11 @@ export class RealPerson {
     this.dirty = true;
     if (this.mhb) { this.mhb.afterPose(); this.mhb.face(dt, !!this.say); }   // (say: talking, actors.js)
   }
-  turn(dt) {
+  // (rate: how fast, 1/s; a blow being thrown turns faster, actors.js: plan C8)
+  turn(dt, rate = 12) {
     let d = this.targetYaw - this.root.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.root.rotation.y += d * Math.min(1, dt * 12);
+    this.root.rotation.y += d * Math.min(1, dt * rate);
   }
   // El detalle: 0 de cerca, 1 de lejos (ver persona.js setLod)
   set lod(n) { if (this.mhb) return; if (n !== this.lodNow) { this.lodNow = n; this.r.setLod(n); } }   // (a MakeHuman body: mhLevel)

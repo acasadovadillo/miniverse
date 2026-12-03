@@ -8,7 +8,7 @@ import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
-import { armIK, bendTrunk } from './ik.js';
+import { armIK, bendTrunk, legIK, ankleIn } from './ik.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
@@ -27,6 +27,7 @@ import { mhOfLook } from './mh/folk.js';
 import { armband } from './law3d.js';
 import { apagada } from '../opciones.js';
 import { smoothstep } from '../util.js';
+import { STRIKES } from '../strikes.js';
 import { Audio } from '../audio.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
@@ -654,7 +655,8 @@ export class Actors {
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
       m.vehSig = veh;
-      P.turn(dt);
+      // (throwing a blow, the body turns to whom it hits at 30/s, not 12: at 12 the arm left 12° off at contact, plan C8)
+      P.turn(dt, STRIKES[e.emote?.k] ? 30 : 12);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
       // es lo que vale para lo demás); nadando, flota (swimY). De andar a nadar y al revés se pasa poco a poco (swimK)
@@ -694,6 +696,8 @@ export class Actors {
       else if (bones && m.acc > 0.5) { m.walk = m.speed * bdt; m.walkT = bdt; }
       if (bones) m.acc = 0;
       if (bones) {
+        // (the root where it goes this frame, for what is planted in the world while posing: the guard's feet, stanceLegs)
+        m.root.position.set(x, y + (m.ikDrop || 0), z); m.scene = scene;
         this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P);
         if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; }
         if (m.ik) m.ik.due = tier === 0 && !m.rag && !e.down;   // (the arms' requests: resolved below, with the root placed)
@@ -1272,6 +1276,7 @@ export class Actors {
   //  by planted feet (C: after emote, which moves the hip)  9 shivering, the face's mood (H)  10 lookAt, last (H)
   // Then, in pose: trBones, footIK, and the arms' IK requests (armPass) once the root is placed
   poseBones(m, e, P, pz, lying, dt, game) {
+    m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
@@ -1342,9 +1347,10 @@ export class Actors {
     if (m.swimK) this.swimBones(m, P);
     if (e.mount) this.reinArms(m, P);
     if (!busy && (m.leadK > 0 || e.leads)) this.leadBones(m, e, P, dt, pz);   // (the reins of the horse it leads)
-    // 6: (in a fist fight: the guard, brawl.js)
-    if (e.fight && !busy && !pz && !e.mount && !m.swimK) this.guardBones(m, P, dt);
-    else if (m.guardK) m.guardK = 0;
+    // 6: (in a fist fight: the guard, brawl.js; out of it, it fades. Sitting, riding, swimming or on the ground: gone at once)
+    const guard = e.fight && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag;
+    if (guard || (m.guardK > 0 && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag)) this.guardBones(m, e, P, dt, guard);
+    else if (m.guardK) { m.guardK = 0; m.guardAy = m.ft = m.ftStep = null; m.stW = m.stYaw = m.stK = 0; }
     // 7: a gesture (with the arms busy, none); the reel of a blow taken goes here, after it (C)
     if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));
     // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
@@ -1354,7 +1360,8 @@ export class Actors {
       if (w > 0.01) { P.legs[0].rotation.z += w; P.legs[1].rotation.z -= w; }
       this.riderBones(m, P);
     }
-    // 8: the stance's legs by planted feet go here (C)
+    // 8: the stance's legs by planted feet
+    if (m.stW > 0) this.stanceLegs(m, e, P, dt, m.scene);
     // 9: shivering with cold, standing still and with nothing else to do: shoulders up, arms hugging the chest, a small
     // tremble (an idle layer over the pose, eased in and out). Not in a fight: its hug wiped the guard. The face's mood (H)
     // goes after it
@@ -1365,6 +1372,8 @@ export class Actors {
     else m.shivK = 0;
     // 10: the head last: it reads what the gestures left (C)
     this.lookAt(m, e, dt, lying);
+    // (the guard's turned hips and a blow's turned trunk do not take the face away from whom they fight)
+    if (m.stYaw || m.emTy) P.head.rotation.y -= (m.stYaw || 0) + m.emTy;
   }
   // What the world has left on this person's body (body.surface()'s shape, 0..1), or null: the player's from their Body;
   // another player's from their messages (RemotePlayer.grime: the unpacked st.bd, or the packed int); a neighbour's, a
@@ -1388,50 +1397,97 @@ export class Actors {
   // A gesture to say something with the body (social.js: greeting, nodding, a shrug, provoking…), on top of the pose: it
   // eases in and out, and ends by itself (then animate() puts the arms back). e.emote = { k, t }. A player (player: true)
   // uses the free arm, the left one (the right holds the tool, or the reins on a horse), and the two-arm ones only with an
-  // empty hand; the neighbors, the right one. Swimming, none
+  // empty hand; the neighbors, the right one; a row with its arm (the strikes), that one. Swimming, none. Its channels: see
+  // EMOTES (plan C1)
   emote(m, e, P, dt, player) {
-    const a = e.emote, E = EMOTES[a.k];
-    if (!E || m.swimK > 0.5) { delete e.emote; if (m.emTw) { m.emTw = false; for (const A of P.arms) A.rotation.y = 0; } return; }
+    const a = e.emote;
+    let E = EMOTES[a.k];
+    if (!E || m.swimK > 0.5) { delete e.emote; m.emLast = null; if (m.emTw) { m.emTw = false; this.armsY(m, P); } return; }
+    // (a blow of the right hand is refused to whoever holds a tool in it, a hired hand's hammer too: the left's jab instead.
+    // brawl.js never asks for it; another player's game might)
+    if (E.arm === P.toolArm && (m.holding || e.tool)) E = EMOTES.punch;
     a.t += dt;
-    const k = Math.min(1, a.t / E.dur), w = Math.max(0, Math.min(1, k / 0.18, (1 - k) / 0.22)), sm = w * w * (3 - 2 * w);
-    // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. A fight's blows go with both
-    // hands in turn, brawl.js: the straight one with the free hand, the hook with the other unless it holds something)
-    // (eating with a tool in the right hand, the food is in the left: hold, m.food2)
-    const off = 1 - P.toolArm, one = E.tool ? (m.food2 ? off : P.toolArm) : a.k === 'punch' ? off : a.k === 'hook' ? (m.holding || e.tool ? off : P.toolArm) : player ? off : P.toolArm;
-    const arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount;
+    // (a blow at somebody drawn here, a.to (brawl.js, never sent): how much higher their head is than this one's, from the
+    // bones as last drawn, so it meets the chin of a tall one or a short one, guard or not)
+    if (a.to && STRIKES[a.k]) { const o = this.models.get(a.to)?.person?.r?.bones?.head, h = P.r?.bones?.head; if (o && h) a.aim = Math.max(-0.8, Math.min(0.5, o.getWorldPosition(STEP_V).y - h.getWorldPosition(STEP_W).y)); }
+    const k = Math.min(1, a.t / E.dur), tin = E.in ?? 0.18 * E.dur, tout = E.out ?? 0.22 * E.dur;
+    const w = Math.max(0, Math.min(1, a.t / tin, (E.dur - a.t) / tout)), sm = w * w * (3 - 2 * w);
+    // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. Eating with a tool in the right
+    // hand, the food is in the left: hold, m.food2)
+    const off = 1 - P.toolArm, one = E.arm ?? (E.tool ? (m.food2 ? off : P.toolArm) : player ? off : P.toolArm);
+    const arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount, gy = m.guardAy;
+    // (begun over another gesture still drawn, a blow cut short: the arms from how that one left them, over EM_FADE, not from
+    // the walk's or the guard's pose: no drop of a frame)
+    const L = m.emLast;
+    if (L && L.a !== a && L.w > 0.05 && this.time - L.at < 0.2) m.emFade = { a, t: 0, r: L.r.map(v => v.slice()) };
+    const Fd = m.emFade?.a === a ? m.emFade : null;
+    if (Fd) {
+      Fd.t += dt;
+      const f = 1 - ease(Math.min(1, Fd.t / EM_FADE));
+      if (f > 0) for (let i = 0; i < 2; i++) { const A = P.arms[i], F = P.fore?.[i], r = Fd.r[i]; A.rotation.x += (r[0] - A.rotation.x) * f; A.rotation.y += (r[1] - A.rotation.y) * f; A.rotation.z += (r[2] - A.rotation.z) * f; if (F) F.rotation.x += (r[3] - F.rotation.x) * f; }
+      else m.emFade = null;
+    }
     for (const i of arms) {
-      const q = E.pose(k, i === 0 ? -1 : 1, ride, a.amp), A = P.arms[i], F = P.fore?.[i];
+      const q = E.pose(k, i === 0 ? -1 : 1, ride, a.amp, a), A = P.arms[i], F = P.fore?.[i];
       if (q.ax !== undefined) A.rotation.x += (q.ax - A.rotation.x) * sm;
       if (q.az !== undefined) A.rotation.z += (q.az - A.rotation.z) * sm;
-      if (q.ay !== undefined) { A.rotation.y = q.ay * sm; m.emTw = true; }   // (animate() never writes it: put back below)
+      // (from the guard's twist of that arm, if there is one: or the fist jumps at the start and the end of a blow)
+      if (q.ay !== undefined) { const g0 = gy?.[i] || 0; A.rotation.y = g0 + (q.ay - g0) * sm; m.emTw = true; }
       if (F && q.fx !== undefined) F.rotation.x += (q.fx - F.rotation.x) * sm;
+      // (added on top of what the arm does: a blow taken)
+      if (q.dax) A.rotation.x += q.dax * sm;
+      if (q.daz) A.rotation.z += (i === 0 ? -1 : 1) * q.daz * sm;
+      if (F && q.dfx) F.rotation.x = Math.min(-0.05, F.rotation.x + q.dfx * sm);
     }
-    const q = E.pose(k, 1, ride, a.amp);
-    if (m.emTw && (q.ay === undefined || k >= 1)) { m.emTw = false; for (const A of P.arms) A.rotation.y = 0; }
-    // (the legs and the hips too, for those that go down: picking up, a chest)
-    if (q.lx && !ride) for (const l of P.legs) l.rotation.x += q.lx * sm;
-    if (q.kx && !ride) for (const sh of P.shins || []) sh.rotation.x += q.kx * sm;
-    if (q.drop && !ride && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
-    if (q.hx) P.head.rotation.x += q.hx * sm;
+    const q = E.pose(k, 1, ride, a.amp, a);   // (the body's channels as they always were: with the left's side)
+    if (m.emTw && (q.ay === undefined || k >= 1)) { m.emTw = false; this.armsY(m, P); }
+    // (the legs and the hips too, for those that go down: picking up, a chest; per leg, [right, left], for a knee that gives)
+    const pair = v => Array.isArray(v) ? v : [v, v], B = P.r?.bones;
+    if (!ride) {
+      if (q.lx) { const v = pair(q.lx); P.legs.forEach((l, i) => { l.rotation.x += v[i] * sm; }); }
+      if (q.kx && P.shins) { const v = pair(q.kx); P.shins.forEach((sh, i) => { sh.rotation.x += v[i] * sm; }); }
+      if (q.lxAbs) { const v = pair(q.lxAbs); P.legs.forEach((l, i) => { l.rotation.x += (v[i] - l.rotation.x) * sm; }); }
+      if (q.kxAbs && P.shins) { const v = pair(q.kxAbs); P.shins.forEach((sh, i) => { sh.rotation.x += (v[i] - sh.rotation.x) * sm; }); }
+      if (q.drop && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
+      // (the hip forward: in the guard its planted feet keep the soles where they are (stanceLegs, after this); out of it, both
+      // thighs turned back as far, the feet staying)
+      if (q.sz && P.body) { const d = q.sz * sm; P.body.position.z += d / (P.kid ? KID_REF : 1); if (!(m.stW > 0.01)) { const t = Math.asin(Math.max(-0.5, Math.min(0.5, d / 0.80))); for (const l of P.legs) l.rotation.x += t; } }
+    }
+    if (q.hx) { if (E.neck && B?.neck) { B.neck.rotation.x += 0.4 * q.hx * sm; P.head.rotation.x += 0.6 * q.hx * sm; } else P.head.rotation.x += q.hx * sm; }
     // (the trunk bends along the back and, deep enough, from the hip with the feet kept put: plan F3. Riding, seated or in a
     // boat the hip stays on its seat: spine and chest only)
     if (q.tx) bendTrunk(P, q.tx * sm, !ride && !e.pose && !e.boat && !e.aboard);
-    if (q.ty) P.torso.rotation.y += q.ty * sm * (one === 0 ? -1 : 1);   // (the hitting shoulder forward: + brings the right one)
+    // (the trunk's turn, shared by the spine and the chest (+ brings the right shoulder forward); the fist that is not
+    // throwing turned back as far, so it stays before the face; the head keeps to the front, poseBones)
+    if (q.ty) {
+      const y = q.ty * sm;
+      if (B?.spine) { B.spine.rotation.y += 0.4 * y; P.torso.rotation.y += 0.6 * y; } else P.torso.rotation.y += y;
+      m.emTy = y;
+      if (!E.both && !(1 - one === P.toolArm && m.holdTool)) P.arms[1 - one].rotation.y -= 0.8 * y;
+    }
+    if (q.tz) P.torso.rotation.z += q.tz * sm;
+    if (q.hy) m.emHy = q.hy * sm;
     P.head.rotation.z = (q.hz || 0) * sm;
     // (what is in that hand tipped up: drinking from the canteen. hold puts the right one back each pose; the left only holds a
     // food, untipped)
     if (q.tilt !== undefined) { const h = one === P.toolArm ? m.hand : m.hand2; if (h) h.rotation.x = k >= 1 ? 0 : q.tilt * sm; }
+    // (how this left the arms, for a gesture begun over it)
+    const Ls = (m.emLast ||= { r: [[0, 0, 0, 0], [0, 0, 0, 0]] });
+    Ls.a = a; Ls.w = sm; Ls.at = this.time;
+    for (let i = 0; i < 2; i++) { const A = P.arms[i], r = Ls.r[i]; r[0] = A.rotation.x; r[1] = A.rotation.y; r[2] = A.rotation.z; r[3] = P.fore?.[i]?.rotation.x ?? 0; }
     if (k >= 1) { delete e.emote; P.head.rotation.z = 0; }
   }
+  // The arms' turn about their length back to the guard's (0 out of it), at a gesture's end
+  armsY(m, P) { P.arms.forEach((A, i) => { A.rotation.y = m.guardAy?.[i] || 0; }); }
 
   // Leaning with the weight (on foot): forward as the speed grows, a little back as it falls, more forward running; to the side
   // into a turn, by how fast it turns and how fast it goes
   // The forward lean is shared by the hip (the legs turned back against it: the feet stay put), the spine and the chest; the
-  // head takes back half of it. The gaits' own pitch is persona.js's (WEIGHT.jog/run 0). Staggering from a blow (or reeling),
+  // head takes back half of it. The gaits' own pitch is persona.js's (WEIGHT.jog/run 0). Staggering from a blow (or reeling), or throwing one (its step in),
   // no lean: the speed has no sign, and a shove backwards would read as a start and pitch the chest forward
   lean(m, e, P, afoot, dt) {
     if (!afoot) { m.leanF = m.leanR = 0; m.spWas = m.speed; return; }
-    const acc = dt > 0 && e.emote?.k !== 'stagger' && !m.reel?.on ? (m.speed - (m.spWas ?? m.speed)) / dt : 0;
+    const acc = dt > 0 && e.emote?.k !== 'stagger' && !STRIKES[e.emote?.k] && !m.reel?.on ? (m.speed - (m.spWas ?? m.speed)) / dt : 0;
     m.spWas = m.speed;
     m.accS = (m.accS || 0) + (acc - (m.accS || 0)) * Math.min(1, dt * 6);
     const cl = (v, a) => Math.max(-a, Math.min(a, v)), k = Math.min(1, dt * 8);
@@ -1449,7 +1505,7 @@ export class Actors {
   footIK(m, e, P, scene, x, z, pz, lying, dt) {
     const B = P.r?.bones;
     // (not on the way into a pose or out of it, trFrame: the feet are not planted yet, and its bones start from how they were)
-    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && !m.tr.veh) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed;
+    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && !m.tr.veh) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed && !(m.stW > 0.01);   // (in the guard its own planted feet: stanceLegs)
     let drop = 0, hl = 0, hr = 0;
     if (on) {
       const g0 = this.view.groundY(scene, x, z), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
@@ -1466,12 +1522,77 @@ export class Actors {
       P.legs[i].rotation.x -= a * 0.9; if (P.shins?.[i]) P.shins[i].rotation.x += a * 1.8; if (foot) foot.rotation.x -= a * 0.9;
     }
   }
-  // The guard of a fist fight (brawl.js, e.fight): the fists up before the chin, the elbows in, a little bent forward; eased in
-  guardBones(m, P, dt) {
-    const k = (m.guardK = Math.min(1, (m.guardK || 0) + dt * 5)), w = k * k * (3 - 2 * k);
-    P.arms.forEach((A, i) => { const s = i === 0 ? -1 : 1; A.rotation.x += (-1.2 - A.rotation.x) * w; A.rotation.z += (s * 0.3 - A.rotation.z) * w; const F = P.fore?.[i]; if (F) F.rotation.x += (-2.05 - F.rotation.x) * w; });
-    if (P.torso) bendTrunk(P, 0.1 * w);
-    if (P.head) P.head.rotation.x -= 0.06 * w;
+  // The guard of a fist fight (brawl.js, e.fight; plan C3): orthodox, the left side ahead (GUARD, STANCE), eased in at 5/s and
+  // out at 4/s (on: in a fight; out of it, k fading). Walking it holds, sprinting the fists come down. The hips turn and the
+  // feet are planted (stanceLegs, after the gestures) while standing, stepping slowly or throwing a blow: m.stW, how much.
+  // The tool's arm is left to hold
+  guardBones(m, e, P, dt, on) {
+    const k = (m.guardK = on ? Math.min(1, (m.guardK || 0) + dt * 5) : Math.max(0, (m.guardK || 0) - dt * 4));
+    if (!(k > 0)) { m.guardK = 0; m.guardAy = m.ft = m.ftStep = null; m.stW = m.stYaw = m.stK = 0; return; }
+    const w = k * k * (3 - 2 * k) * (1 - smoothstep(2.6, 4.2, m.speed)), gy = (m.guardAy ||= [0, 0]);
+    for (let i = 0; i < 2; i++) {
+      gy[i] = 0;
+      if (i === P.toolArm && m.holdTool) continue;
+      const A = P.arms[i], G = GUARD[i], F = P.fore?.[i];
+      A.rotation.x += (G.ax - A.rotation.x) * w; A.rotation.z += (G.az - A.rotation.z) * w; A.rotation.y = gy[i] = G.ay * w;
+      if (F) F.rotation.x += (G.fx - F.rotation.x) * w;
+    }
+    // (the stance: with a blow, or under a stroll; crouched, or a gesture with legs of its own, none)
+    const ek = e.emote?.k, want = P.crouch > 0.01 || EMOTES[ek]?.nostance ? 0 : STRIKES[ek] || Math.abs(m.speed) < 1.2 ? 1 : 0;
+    m.stK = (m.stK || 0) + (want - (m.stK || 0)) * Math.min(1, dt * 8);
+    // (the hips turn with the planted feet; what the legs do not take, the spine does: the shoulders always turned, or a blow
+    // would go 13-20 cm aside whenever the stance lets go)
+    const wl = (m.stW = w * m.stK), sp = P.r?.bones?.spine;
+    P.body.rotation.y += STANCE.yaw * wl;
+    if (sp) sp.rotation.y += STANCE.yaw * (w - wl); else P.torso.rotation.y += STANCE.yaw * (w - wl);
+    m.stYaw = STANCE.yaw * w;
+    bendTrunk(P, STANCE.lean * w, false);
+    P.head.rotation.x += STANCE.chin * w;
+  }
+  // The guard's legs (plan C3): each foot planted in the world (m.ft, [right, left], x and z of the ankle) until it is too far
+  // from its home (STANCE.home, turned with the body), then a short step there and a little past; the hips a little lower,
+  // bobbing; the legs to the planted feet by legIK, the rear heel up. By m.stW over the walk's legs. Called after the gestures
+  // (a blow's hip forward, sz, is taken by the knees and the feet stay) with the root where it is drawn this frame
+  stanceLegs(m, e, P, dt, scene) {
+    const B = P.r?.bones, wl = m.stW, par = P.body?.parent;
+    if (!(wl > 0.002) || !B?.footL || !B.footR || !par || !P.shins || e.z - (e.floor || 0) > 0.03) { m.ft = m.ftStep = null; return; }
+    // (the ankle's height over the sole in the hips' parent's frame: the lower one of the walk's pose, measured standing)
+    const lo = Math.min(ankleIn(P, 0, STEP_V).y, ankleIn(P, 1, STEP_W).y);
+    if (m.ankH === undefined || Math.abs(m.speed) < 0.3) m.ankH = m.ankH === undefined ? lo : m.ankH + (lo - m.ankH) * Math.min(1, dt * 5);
+    P.root.updateWorldMatrix(true, false);
+    const R = P.root.matrixWorld, hs = (P.height || 1.75) / 1.75, home = STANCE.home.map(([x, z]) => { const v = STEP_V.set(x * hs, 0, z * hs).applyMatrix4(R); return [v.x, v.z]; });
+    const ft = m.ft || (m.ft = home.map(h => h.slice())), S = m.ftStep || (m.ftStep = [null, null]), dist = i => Math.hypot(home[i][0] - ft[i][0], home[i][1] - ft[i][1]);
+    for (let i = 0; i < 2; i++) if (dist(i) > STANCE.lost) { ft[i] = home[i].slice(); S[i] = null; }
+    // (a step: from where the foot was to its home and a little past along the way, eased, lifted midway)
+    for (let i = 0; i < 2; i++) if (S[i] && (S[i].u += dt / STANCE.stepT) >= 1) { ft[i] = S[i].to; S[i] = null; }
+    if (!S[0] || !S[1]) {
+      const busy = S[0] || S[1], free = busy ? (S[0] ? 1 : 0) : dist(0) > dist(1) ? 0 : 1;
+      if ((!busy || busy.u > 0.6) && !S[free] && dist(free) > STANCE.far * hs) {
+        const d = dist(free), ux = (home[free][0] - ft[free][0]) / d, uz = (home[free][1] - ft[free][1]) / d, o = Math.min(STANCE.over * hs, 0.5 * d);
+        S[free] = { u: 0, from: ft[free].slice(), to: [home[free][0] + ux * o, home[free][1] + uz * o] };
+      }
+    }
+    // (the hips lower, before the legs: the knees take it and the bob, the feet stay)
+    par.updateWorldMatrix(true, false);
+    const s0 = par.matrixWorld.getMaxScaleOnAxis() || 1;
+    P.body.position.y -= (STANCE.sink * hs + STANCE.bob * hs * wl * (0.5 + 0.5 * Math.sin(2 * Math.PI * STANCE.bobHz * this.time))) * wl / s0;
+    P.body.updateMatrix();
+    STEP_M.copy(P.body.matrix).invert();
+    const inv = STEP_I.copy(par.matrixWorld).invert(), g0 = scene && this.view?.groundY ? this.view.groundY(scene, R.elements[12], R.elements[14]) : null;
+    for (let i = 0; i < 2; i++) {
+      const st = S[i], u = st ? ease(Math.min(1, st.u)) : 0, x = st ? st.from[0] + (st.to[0] - st.from[0]) * u : ft[i][0], z = st ? st.from[1] + (st.to[1] - st.from[1]) * u : ft[i][1];
+      // (the ground under that foot, near the root's: a step on a slope)
+      const gy = g0 === null ? R.elements[13] : R.elements[13] + Math.max(-0.15, Math.min(0.15, this.view.groundY(scene, x, z) - g0));
+      const t = STEP_W.set(x, gy + (st ? STANCE.lift * hs * Math.sin(Math.PI * Math.min(1, st.u)) : 0), z).applyMatrix4(inv);
+      t.y += m.ankH;
+      t.applyMatrix4(STEP_M);
+      const Lg = P.legs[i], Sh = P.shins[i], Ft = i === 0 ? B.footR : B.footL, Tw = i === 0 ? B.toeR : B.toeL;
+      const lx = Lg.rotation.x, ly = Lg.rotation.y, lz = Lg.rotation.z, kx = Sh.rotation.x, fx = Ft.rotation.x;
+      if (!legIK(P, i, t, P.body.rotation.x)) continue;
+      // (the rear heel up, its toes flat)
+      if (i === 0) { Ft.rotation.x += STANCE.heel; if (Tw) Tw.rotation.x += (-STANCE.heel - Tw.rotation.x) * wl; }
+      if (wl < 1) { Lg.rotation.set(lx + (Lg.rotation.x - lx) * wl, ly + (Lg.rotation.y - ly) * wl, lz + (Lg.rotation.z - lz) * wl); Sh.rotation.x = kx + (Sh.rotation.x - kx) * wl; Ft.rotation.x = fx + (Ft.rotation.x - fx) * wl; }
+    }
   }
   // Nadando: dónde va la raíz de la persona (la altura de sus pies de pie), con la brazada que lleva (m.swimS: su momento
   // p, de 0 a 1, y s, lo que nada de 0, quieto, a 1). La brazada sigue a lo que avanza (una cada 1,6 m) y, quieto, va
@@ -1646,6 +1767,30 @@ const GESTURES = {
 // The gestures of social.js: what each one does, at its moment k (0 to 1), with s the side of the arm (-1 the right, 1 the
 // left: + raises it outwards). ax: the arm forward (negative raises it), az: sideways, fx: the elbow (negative bends it),
 // ay: the arm's turn about its length (- turns the forearm in), hx: the head (positive, down), hz: its tilt, tx: the trunk (positive, forward). How long it lasts, in seconds
+// More, all optional (emote, plan C1): ty the trunk's turn (+ brings the right shoulder forward; spine and chest share it),
+// tz its tilt, sz the hip forward (m), hy the head's turn (for the head's own driver); lx, kx a number or [right, left];
+// lxAbs, kxAbs the thighs and knees set (by the weight) whatever they were; dax, daz, dfx added to the arm (a blow taken);
+// tilt what is in the hand. A row may say arm (0 right, 1 left: always that hand), in and out (s of easing in and out,
+// else 0.18 and 0.22 of dur), neck (the head's hx through the neck too), nostance (the guard's planted feet let go)
+// The guard of a fist fight (plan C3), orthodox: [right = rear, left = lead], raw rotations (az not times the side). The
+// lead fist some 23 cm before the chin, the rear one by the jaw, the elbows by the ribs
+const GUARD = [{ ax: -0.60, ay: 0.75, az: 0.10, fx: -2.35 }, { ax: -0.85, ay: -0.30, az: 0.10, fx: -2.00 }];
+// Its stance: the hips turned yaw (rad: the left shoulder ahead), the trunk lean and the chin down (rad); the feet planted
+// in the world at home (the root's frame: x to the left, z ahead, m, for a body of 1.75), each stepping in stepT s when it is
+// far from home (lost: put there at once), over m past it, lifted lift m; the rear heel up heel rad; the hips sink m lower
+// and bob m at bobHz
+const STANCE = { yaw: -0.30, lean: 0.12, chin: 0.05, home: [[-0.10, -0.26], [0.11, 0.23]], stepT: 0.14, far: 0.12, lost: 0.5, over: 0.08, lift: 0.05, heel: 0.08, sink: 0.047, bob: 0.012, bobHz: 1.7 };
+// (the strikes' helpers: a part of k from a to b, 0..1; an arm between two of GUARD's shape by x (the elbow never past -2.5);
+// how far up to turn the arm for a chin a.aim m higher than one's own (brawl.js aimOf, or the heads drawn: emote). At aim 0
+// the guard's lean leaves the fist some AIM_BASE under the other's jaw, and the shoulder turns the fist about AIM_LEVER m
+// up per rad (AIM_DOWN down: the arm nearer level, a longer lever; at 0.4 a 1.86 m one's jab went into a 1.63 m one's
+// chest): measured on the sheet (a-golpes.js) on MakeHuman bodies of 1.63, 1.75 and 1.86 m)
+const AIM_BASE = 0.07, AIM_LEVER = 0.4, AIM_DOWN = 0.6;
+const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+const arm4 = (a, b, x) => ({ ax: a.ax + (b.ax - a.ax) * x, ay: a.ay + (b.ay - a.ay) * x, az: a.az + (b.az - a.az) * x, fx: Math.max(-2.5, a.fx + (b.fx - a.fx) * x) });
+const aimUp = a => { const y = (a?.aim || 0) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
+const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
+const STEP_V = new THREE.Vector3(), STEP_W = new THREE.Vector3(), STEP_M = new THREE.Matrix4(), STEP_I = new THREE.Matrix4();
 const COW_SWIM = 0.92;
 // Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed, the steps shuffleStep
 // of a stroll's (small steps: the walk table swings 27° forward and 16° back); how much the trunk
@@ -1706,9 +1851,24 @@ export const EMOTES = {
   pull: { dur: 1.0, pose: (k, s) => ({ ax: keys(PULL.ax, k), az: s * 0.1, fx: keys(PULL.fx, k), tx: keys(PULL.tx, k), hx: 0.05 }) },
   // kiss (the wedding, missions/wedding.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
   // tilted, held a moment and back
-  // (a fist fight, brawl.js: a straight one from the guard, and a hook from the side across; each lands about a third in)
-  punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, ty: -0.18 * x, hx: -0.06 }; } },
-  hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, ty: -0.45 * x, hx: -0.05 }; } },
+  // The strikes of a fist fight (brawl.js, strikes.js: their times, reach and when they land; plan C2), from the guard (GUARD)
+  // and back to it. punch, the jab: the lead (left) fist straight at the chin, a tiny feint back, an exit that whips at the
+  // end, held a moment at the contact (k 0.36), a slower return; the left shoulder ahead, the hip a little in
+  punch: { dur: STRIKES.punch.dur, arm: 1, in: 0.04, out: 0.08, pose: (k, s, r, amp, a) => {
+    const x = k < 0.10 ? -0.10 * Math.sin(Math.PI * k / 0.10) : k < 0.36 ? seg(k, 0.10, 0.36) ** 1.7 : k < 0.44 ? 1 : 1 - ease(seg(k, 0.44, 0.90)), p = Math.max(0, x);
+    return { ...arm4(GUARD[1], { ax: -1.80 - aimUp(a), ay: 0, az: 0.20, fx: -0.20 }, x), ty: -0.20 * x, sz: 0.06 * p, tx: 0.05 * p, hx: 0.04 * p }; } },
+  // The hook (left): the arm locked in an L, level and out, and the TRUNK sweeps it across: loaded, the strike to -0.40 (the
+  // contact, k 0.42), followed through to -0.80. The straight ones and the hook aim at the other's chin (aimUp)
+  hook: { dur: STRIKES.hook.dur, arm: 1, in: 0.04, out: 0.08, pose: (k, s, r, amp, a) => {
+    // (aimed up or down by the elbow and the forearm alike: the arm out level turns about its length with ax)
+    const u = 0.5 * aimUp(a), H = { ax: -0.35 - u, ay: -0.45, az: 1.60 + u, fx: -1.35 }, up = k < 0.22 ? ease(seg(k, 0, 0.22)) : k < 0.55 ? 1 : 1 - ease(seg(k, 0.55, 0.95));
+    const ty = k < 0.22 ? 0.25 * up : k < 0.42 ? 0.25 - 0.65 * seg(k, 0.22, 0.42) ** 1.5 : k < 0.55 ? -0.40 - 0.40 * seg(k, 0.42, 0.55) : -0.80 * (1 - ease(seg(k, 0.55, 0.95)));
+    return { ...arm4(GUARD[1], H, up), ty, sz: 0.08 * up, tx: 0.04 * up, tz: 0.06 * up }; } },
+  // The cross (right, the rear hand): x < 0 the wind-up (the right shoulder back, the weight on the rear foot), then the trunk
+  // turns 0.62 rad, the hip 10 cm forward and the rear knee gives; the contact at k 0.40
+  cross: { dur: STRIKES.cross.dur, arm: 0, in: 0.04, out: 0.08, pose: (k, s, r, amp, a) => {
+    const x = k < 0.16 ? -0.15 * Math.sin(Math.PI / 2 * k / 0.16) : k < 0.40 ? -0.15 + 1.15 * seg(k, 0.16, 0.40) ** 1.6 : k < 0.47 ? 1 : 1 - ease(seg(k, 0.47, 0.92)), p = Math.max(0, x);
+    return { ...arm4(GUARD[0], { ax: -1.85 - aimUp(a), ay: 0, az: 0, fx: -0.15 }, x), ty: 0.62 * x, sz: 0.10 * x, tx: 0.08 * p, hx: 0.05 * p, kx: [0.15 * p, 0] }; } },
   // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item.
   // Chewing in between, a small nod; the mouth moves at each bite, poseBones P.say. With a tool in the right hand, the left
   // one eats: hold, m.food2)

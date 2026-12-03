@@ -21,6 +21,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { apagada } from './opciones.js';
+import { landS } from './strikes.js';
 
 const OFF = apagada('encuentros');
 const FIRST = [80, 150], NEXT = [220, 420];   // s on the roads before the first one, and between one and the next
@@ -95,8 +96,9 @@ export class Encounters {
       E.a = this.person(s.x + ox * 0.4, s.y + oy * 0.4, 'gruff');
       E.a.pose = { kind: 'floorLie', yaw: Math.atan2(ux, uy), h: 0.14 };
     } else {
-      E.a = this.person(s.x - ux * 0.55, s.y - uy * 0.55, 'gruff');
-      E.b = this.person(s.x + ux * 0.55, s.y + uy * 0.55, 'gruff');
+      // (0.86 m apart: their straight blows meet the other's chin, strikes.js reach; plan B8)
+      E.a = this.person(s.x - ux * 0.43, s.y - uy * 0.43, 'gruff');
+      E.b = this.person(s.x + ux * 0.43, s.y + uy * 0.43, 'gruff');
       E.a.fight = E.b.fight = true; E.blowT = 0.8; E.turn = 0;
     }
     this.people = [E.a, E.b].filter(Boolean);
@@ -202,8 +204,10 @@ export class Encounters {
       a.faceTo(b.x - a.x, b.y - a.y); b.faceTo(a.x - b.x, a.y - b.y);
       if ((E.blowT -= dt) <= 0 && !E.over) {
         E.blowT = 0.9 + Math.random() * 0.7; E.turn = Math.random() < 0.6 ? 1 - E.turn : E.turn;
-        S?.emote(a, Math.random() < 0.5 ? 'punch' : 'hook', { local: true });
-        setTimeout(() => { if (this.cur === E && !E.player) { S?.emote(b, 'stagger', { local: true }); Audio.noiseHit?.(180, 0.08, 0.25); } }, 150);
+        // (jab or cross, the straight ones that reach from where they stand; the other reels the moment the fist lands)
+        const k = Math.random() < 0.5 ? 'punch' : 'cross';
+        S?.emote(a, k, { local: true });
+        setTimeout(() => { if (this.cur === E && !E.player) { S?.emote(b, 'stagger', { local: true }); Audio.noiseHit?.(180, 0.08, 0.25); } }, landS(k) * 1000);
       }
       if (E.t > 25 && !E.over) {
         E.over = true; E.a.fight = E.b.fight = false;
