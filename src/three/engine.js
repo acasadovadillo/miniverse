@@ -13,6 +13,7 @@ import { Outline } from './outline.js';
 import { AimDot } from '../ui/aimdot.js';
 import { AnimalMarks } from './animalmarks.js';
 import { CAM, aimCenter, closeView, PITCH, DIST, LOOK } from '../camera.js';
+import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
 import { latOf } from '../world/planet.js';
@@ -115,6 +116,10 @@ const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.di
 // The shoulder camera (shoulder): how far back (m) on foot, inside, in a cave, riding, drawing the bow and diving; how far to the
 // right of the head and how far over it; its field of view; how far it looks up and down; the ceiling inside a house over
 // the feet; what it keeps from what is in the way; how often the colliders round it are looked for (s)
+// The shoulder camera steering with the player (steer): the arrows' hand wins while held and this long (s) after; only going
+// within this angle (rad) of its forward; from this speed (m/s), at full rate from that one; the rate (1/s) per rad off, never
+// past max (rad/s); how fast that rate eases in, and out when it stops (1/s: out, at most max / easeOut rad more)
+const STEER = { hand: 1.5, cone: Math.PI / 3, minSpeed: 0.5, fullSpeed: 3.4, gain: 1.6, max: 1.0, ease: 4, easeOut: 10 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
 export class View3D {
@@ -388,9 +393,29 @@ export class View3D {
     this.camera.lookAt(c.target);
     setViewAngle(CAM.yaw - Math.PI / 4);   // el mapa gira con la cámara
   }
+  // Steering, as in GTA (the user, 2026-12-03: «debe seguir un poco al personaje si este gira levemente»): going forward-ish
+  // (W, alone or with A or D, and the way gone within STEER.cone of the camera's forward), its yaw eases towards that way,
+  // more the further off and the faster, so W+D curves round to the right (the keys go with the camera). Never with A or D
+  // alone, S or standing; nor while an arrow is held or for STEER.hand s after (handT: then it comes back by itself); nor
+  // drawing the bow, on the ground, talking or carried as a passenger. Riding, the way the horse goes. It never swings round
+  // behind the player (that, removed on 2026-12-02, was «un lío»)
+  steer(game, p, c, dt) {
+    const hand = CAM.turn || CAM.tilt;
+    c.handT = hand ? 0 : (c.handT ?? STEER.hand) + dt;
+    const sp = Math.hypot(p.vx || 0, p.vy || 0);
+    let want = 0, d = 0;
+    if (!hand && c.handT >= STEER.hand && keys.up && !keys.down && sp > STEER.minSpeed && !(game.archery?.k > 0) && !p.down && !p.aboard && !game.busy && !game.talk?.on && game.mode === 'play') {
+      const a = Math.atan2(-p.vx, -p.vy) - CAM.yaw;   // (the way gone as a camera yaw: forward is (-sin yaw, -cos yaw))
+      d = Math.atan2(Math.sin(a), Math.cos(a));
+      if (Math.abs(d) < STEER.cone) want = Math.sign(d) * Math.min(STEER.max, Math.abs(d) * STEER.gain) * Math.min(1, sp / STEER.fullSpeed);
+    }
+    // (eased in and out, never past the way gone; the arrows stop it at once)
+    c.steerV = hand || Math.abs(c.steerV || 0) < 1e-4 && !want ? 0 : (c.steerV || 0) + (want - (c.steerV || 0)) * Math.min(1, dt * (want ? STEER.ease : STEER.easeOut));
+    if (c.steerV && dt > 0) CAM.yaw += want ? Math.sign(c.steerV) * Math.min(Math.abs(c.steerV) * dt, Math.abs(d)) : c.steerV * dt;
+  }
   // Over the shoulder (camera.js view 'shoulder'; the user, 2026-12-01, «more like Rockstar's games»): behind the right shoulder,
-  // turned and tilted with the arrows only (CAM.yaw and CAM.look; the cursor stays free to point at things, as before:
-  // the user, 2026-12-02, it does not follow the player by itself). Closer as soon as something
+  // turned and tilted with the arrows (CAM.yaw and CAM.look; the cursor stays free to point at things, as before: the user,
+  // 2026-12-02), and steering a little with the player who curves going forward (steer, above). Closer as soon as something
   // is in the way (a wall, a trunk, the ground, a house that is not the one you are in), back out slowly; inside a house, a cave
   // or under water, closer and lower; riding, higher and farther; drawing the bow, in close over the shoulder
   shoulder(game, scene, c, dt, ease, dive, cave) {
@@ -399,6 +424,7 @@ export class View3D {
     if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
     const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
     this.camScene = cave ? null : scene;
+    this.steer(game, p, c, dt);
     const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
     let dist = ride ? SH.ride : cave ? SH.cave : inside ? SH.inside : SH.dist;
     if (fast) dist += 0.4;

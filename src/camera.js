@@ -4,7 +4,8 @@
 // turn, tilt y zoom: lo que piden las teclas ahora mismo (-1, 0 o 1); el dibujo lo convierte en movimiento suave.
 // first: en primera persona (la Z la cambia), con look la mirada hacia arriba (+) o hacia abajo (-).
 // view: the third person's camera (Ajustes › Pantalla › Cámara; the user, 2026-12-01): 'shoulder', close behind the right
-// shoulder, or 'high', the one of before, from above; both turned with the arrows only and the cursor free (the user, 2026-12-02)
+// shoulder, or 'high', the one of before, from above; both turned with the arrows and the cursor free (the user, 2026-12-02);
+// the shoulder one also steers a little with the player who curves going forward (engine.js steer; the user, 2026-12-03)
 export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder' };
 // The mouse turns the camera and the middle of the screen aims: first person only (the third person's camera, with the arrows)
 export const aimCenter = () => CAM.first;

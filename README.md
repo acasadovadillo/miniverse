@@ -67,7 +67,7 @@ La partida se guarda sola cada 15 segundos, al entrar o salir de una casa y al d
 | Pausa, con siete pestañas: Mapa, Resumen, Personaje, Diario, Progreso, Ajustes y Partida (Q y E cambian, 1–7 saltan, flechas o WASD, Intro, Esc o clic derecho para volver) | Esc o P | Botón ☰ |
 | Panel de depuración (fotogramas, simulación y dibujo, memoria, trozos, posición, bioma, luz, hora, entidades) | F3 | — |
 | Chat y comandos (`/help`; todos: `/list`, `/msg`, `/me`, `/seed`, `/light`; los op: `/gamemode`, `/tp`, `/give`, `/clear`, `/kill`, `/summon`, `/effect`, `/xp`, `/locate`, `/fill`, `/setblock`, `/spawnpoint`, `/setworldspawn`, `/say`, `/title`, `/weather`, `/gamerule`, `/difficulty`, `/defaultgamemode`, `/recipe`, `/achievement`, `/spectate`, `/time`) | T, o / para empezar con el comando | — |
-| Girar la cámara (suave, mientras se mantiene) | Flecha izquierda / flecha derecha | — |
+| Girar la cámara (suave, mientras se mantiene; con la cámara al hombro, además, al andar hacia delante girando un poco, W con A o D, a caballo también, la cámara sigue el giro poco a poco, como en GTA: nunca con A o D solas, S o parado, y tras tocar las flechas manda tu mano hasta 1,5 s después; `steer` en `src/three/engine.js`) | Flecha izquierda / flecha derecha | — |
 | Subir o bajar la cámara (de casi cenital a ras de suelo) | Flecha arriba / flecha abajo | — |
 | Acercar o alejar la cámara | + / − (o Ctrl + rueda, o pellizcar el panel táctil) | — |
 | Primera o tercera persona | Z (en primera persona, flecha arriba / abajo para mirar arriba y abajo) | — |
