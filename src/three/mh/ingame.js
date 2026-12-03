@@ -713,6 +713,8 @@ export class MhBody {
     this.r = r; this.height = S.height; this.eyeY = S.eyeY; this.bellyFront = S.bellyFront; this.exNames = S.exNames;
     // The persona's bones moved to the MakeHuman joints (each relative to its parent; the skirt at the hips)
     const bones = r.mesh.skeleton.bones, byName = r.bones;
+    // (the stand-in's leg, hip to ankle, before its bones move: the walk cycle's tables are for it, plan L3)
+    const leg = () => byName.shinL.position.length() + byName.footL.position.length(), leg0 = leg();
     for (const b of BONES) {
       const bone = byName[b], pa = bone.parent?.isBone ? bone.parent.name : null;
       bone.position.copy(J[b]);
@@ -721,7 +723,10 @@ export class MhBody {
     if (byName.skirt) byName.skirt.position.set(0, 0, 0);
     this.hipY = J.body.y; this.hipZ = J.body.z;
     this.kHip = J.body.y / (r.d?.cadera || J.body.y);
-    r.setStride?.(this.kHip);   // (its legs' stride: the walk cycle by this body's leg length, not the stand-in's)
+    // (its legs' stride: the walk cycle by this body's leg length, hip to ankle, not the stand-in's; the foot's travel is
+    // linear in it. Not kHip, which also counts the ankle's height over the sole: a child's or a short body's skated)
+    this.kLeg = leg() / leg0;
+    r.setStride?.(this.kLeg);
     // Its own skeleton object on the same bones, with the inverses of MakeHuman's rest. The ring person under it is a
     // stand-in of its sex (realperson.js), never drawn: its bones and its walk are what is used
     const rest = bones.map(b => new THREE.Matrix4().makeTranslation(...restOf(b).negate().toArray()));

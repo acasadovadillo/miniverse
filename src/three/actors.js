@@ -532,6 +532,7 @@ export class Actors {
     m.prev = [x, z];
     const v = dt > 0 ? Math.min(e.mount ? 12 : 8, d / dt) : 0;   // (a cap against jumps; on a horse higher: its gallop, 9.5, is not drawn at its trot)
     m.speed += (v - m.speed) * Math.min(1, dt * 10);
+    if (m.person && m.kind !== 'baby' && dt > 0 && d / dt <= 8) m.walk = (m.walk || 0) + d;   // (the metres walked till the bones are posed: the legs' cycle goes by them, poseBones; a jump is no walk)
     const yaw = e.yaw ?? facing(e);
     let y = view.groundY(scene, x, z);
     if (m.kind === 'baby') {
@@ -649,6 +650,7 @@ export class Actors {
       m.root.visible = tier !== 3;
       m.acc = (m.acc ?? Math.random() / 15) + dt;
       const bones = m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
+      if (tier === 3 || (bones && m.acc > 0.5)) m.walk = 0;   // (out of sight, or long unposed: coming back, no lunge of a step)
       if (bones) m.acc = 0;
       if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; } }
       if (P.mhFresh) this.mhFresh(m, P);
@@ -1170,7 +1172,11 @@ export class Actors {
     m.turnW = (m.turnW || 0) + (wr - (m.turnW || 0)) * Math.min(1, dt * 10);
     const shuffle = afoot && m.speed < 0.3 && Math.abs(m.turnW) > WEIGHT.shuffle;   // (turning on the spot: small steps)
     // (crouched, the legs swing half as far: its steps are half as long, so the cycle goes twice as fast for the feet to stay put)
-    P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed / (1 - 0.5 * Math.min(1, P.crouch || 0)), shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1);
+    // (the cycle by the metres walked since the last pose, plan L2: the legs stop and start with the body. Pushing the
+    // wheelbarrow walks too; on a horse, in a boat or a cart, swimming or sitting, no step)
+    const still = e.mount || e.boat || e.aboard || m.swimK > 0.5, ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
+    const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * dt); m.walk = 0;
+    P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);
     // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }

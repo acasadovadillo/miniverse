@@ -1282,7 +1282,10 @@ LOOK.parts.persona = (THREE, LOOK) => {
       root.updateMatrixWorld(true);
       mesh.bind(new THREE.Skeleton(huesos));
       root.userData = { body: porNombre.body, torso: porNombre.torso, head: porNombre.head, legs: [porNombre.legL, porNombre.legR], shins: [porNombre.shinL, porNombre.shinR], arms: [porNombre.armL, porNombre.armR], fore: [porNombre.foreL, porNombre.foreR], skirt: porNombre.skirt, neck: porNombre.neck };
-      let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0, pasoK = 1;   // (carrera: the run blend r of pose; gT: walk → trote; pasoK: setStride)
+      // (pasoK: the legs' length against the tables', setStride; an old ring person carries its height on the root: a child's
+      // 0.68, so its feet go 0.68 of the stride, and the cycle must go that much faster for them not to skate)
+      let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0, pasoK = look.escala > 0.3 && look.escala < 3 ? look.escala : 1;   // (carrera: the run blend r of pose; gT: walk → trote)
+      let vF = 0, quieto = 0;   // (by the distance: the speed it shows, filtered against a remote player's jitter, and how long it has been still)
       // De pie nadie está en firmes: carga el peso en una pierna, afloja la otra y gira un poco la cabeza. Cambia con la semilla
       const QP = { s: vari.lado, giro: vari.giro * 26, incl: vari.incl * 9, brazo: vari.brazo, miraY: 0, miraX: 0 };
       if (POST) for (const S of ['L', 'R']) porNombre['arm' + S].rotation.order = 'ZYX';
@@ -1358,17 +1361,38 @@ LOOK.parts.persona = (THREE, LOOK) => {
       // gait: 0 walk, 1 jog, 2 sprint (the player's three speeds: entities.js GAIT); undefined (the neighbours, a player of
       // a game from before), by the speed alone, as it always was. The run blend eases in and out with the gait. corto
       // (0..1, 1 a full stride) shortens the steps: the legs swing that much less and the cycle goes as much faster, so the
-      // feet stay put (turning on the spot, actors.js shuffle: small steps, not the stroll's long ones)
-      function update(dt, speed = 0, gait, corto = 1) {
+      // feet stay put (turning on the spot, actors.js shuffle: small steps, not the stroll's long ones).
+      // dist (m, what the body really moved since the last call: actors.js) drives the cycle by the distance, not by a
+      // filtered speed: the legs stop when the body does and start with it (plan L2). With it, a start lifts the free leg
+      // of the rest pose first, and a stop brings the legs together at once. The swing is mezcla of a stride, so the cycle
+      // goes by dist / (stride · mezcla): the foot down stays put while it grows. Without dist (the creator, the sheets, the
+      // tests), the speed alone as before
+      function update(dt, speed = 0, gait, corto = 1, dist) {
         tiempo += dt;
-        const ck = corto > 0.1 && corto < 1 ? corto : 1;
-        gT = sm(1.9, 3.0, speed); const obj = clamp(speed / 0.5) * ck;
-        mezcla += (obj - mezcla) * (1 - exp(-dt * 9));
+        const ck = corto > 0.1 && corto < 1 ? corto : 1, byD = dist !== undefined && dt > 0;
+        // (a child, or short legs, reach the trot later: the gaits go by the Froude number, v² over the leg)
+        gT = sm(1.9, 3.0, speed / sqrt(pasoK));
         const want = gait === 1 || gait === 2 ? gait * sm(1.9, 3.0, speed) : 0;
         carrera += (want - carrera) * (1 - exp(-dt * 6));
         if (abs(carrera - want) < 1e-3) carrera = want;
-        const paso = lerp(ZA, runOf(ZT, ZJ, ZS, carrera), gT);
-        fase = (fase + speed * dt / (paso * pasoK * ck)) % 1;
+        const paso = lerp(ZA, runOf(ZT, ZJ, ZS, carrera), gT) * pasoK;   // (a full stride of these legs)
+        if (!byD) {
+          const obj = clamp(speed / 0.5) * ck;
+          mezcla += (obj - mezcla) * (1 - exp(-dt * 9));
+          fase = (fase + speed * dt / (paso * ck)) % 1;
+          pose(fase, gT, mezcla, carrera);
+          return;
+        }
+        // (still: not moving now, and the filtered speed agrees, so one frame without a step from the network is no stop)
+        const vNow = dist / dt;
+        vF += (vNow - vF) * (1 - exp(-dt * 20));
+        quieto = vNow < 0.05 && vF < 0.3 ? quieto + dt : 0;
+        if (mezcla < 0.05 && vF > 0.2 && dist > 0) fase = QP.s > 0 ? 0.55 : 0.05;   // (the first step: the free leg of the rest pose is at toe-off, it lifts)
+        // (stopped, the legs come together where they are, at once: finishing the step to mid-stance first, as planned, slid
+        // the foot down more, the body having stopped already: 12-21 cm against 5-12, pasos.js)
+        const obj = quieto > 0 ? 0 : clamp(vF / 0.5) * ck;
+        mezcla += (obj - mezcla) * (1 - exp(-dt * 12));
+        fase = (fase + dist / (paso * max(0.3, mezcla))) % 1;
         pose(fase, gT, mezcla, carrera);
       }
       pose(0, 0, 0);
