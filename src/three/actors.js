@@ -1171,7 +1171,7 @@ export class Actors {
     const shuffle = afoot && m.speed < 0.3 && Math.abs(m.turnW) > WEIGHT.shuffle;   // (turning on the spot: small steps)
     // (crouched, the legs swing half as far: its steps are half as long, so the cycle goes twice as fast for the feet to stay put)
     P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed / (1 - 0.5 * Math.min(1, P.crouch || 0)), shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1);
-    this.lean(m, P, afoot, dt);   // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
+    // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
     }
@@ -1201,6 +1201,8 @@ export class Actors {
       P.head.rotation.x = -C.lean * 0.8 * c;
       if (m.holdTool && m.toolIdle && !busy && m.hand) { P.arms[P.toolArm].rotation.x += 0.2 * c; m.hand.rotation.x = -1.1 * c; }   // (a tool held crouching: upright beside the knee, not across the legs)
     } else P.head.rotation.x = busy === 'push' ? -(P.pushFit?.lean ?? 0.22) * 0.7 : 0;   // (leaning on the wheelbarrow, the head up: it looks ahead)
+    // (the weight's lean after the tool and the crouch, which write the trunk and the head: before them it never showed on a player)
+    this.lean(m, e, P, afoot, dt);
     if (pz?.kind === 'bath') bathBones(P);
     else if (pz && !lying) {   // sentado: los muslos hacia delante; en la silla, las piernas colgando; en el suelo, estiradas
       for (const l of P.legs) l.rotation.x = -Math.PI / 2;
@@ -1216,7 +1218,7 @@ export class Actors {
     else P.legs[0].rotation.z = P.legs[1].rotation.z = 0;
     // (seated or in a boat, the arm with the rod is the rod's: its cast, the line out, the fish held)
     if (casting !== null && pz && !lying) P.arms[P.toolArm].rotation.x = casting;
-    else if (m.fishOn && (pz || e.boat || e.aboard) && !lying) fishArms(P, m.fishOn);
+    else if (m.fishOn && (pz || e.boat || e.aboard) && !lying) fishArms(P, m.fishOn, pz?.kind === 'floorSit');   // (its lean is in already from hold, but for floorSit's, assigned since)
     if (m.swimK) this.swimBones(m, P);
     if (e.mount) this.reinArms(m, P);
     if (!busy && (m.leadK > 0 || e.leads)) this.leadBones(m, e, P, dt, pz);   // (the reins of the horse it leads)
@@ -1292,17 +1294,23 @@ export class Actors {
 
   // Leaning with the weight (on foot): forward as the speed grows, a little back as it falls, more forward running; to the side
   // into a turn, by how fast it turns and how fast it goes
-  lean(m, P, afoot, dt) {
+  // The forward lean is shared by the hip (the legs turned back against it: the feet stay put), the spine and the chest; the
+  // head takes back half of it. The gaits' own pitch is persona.js's (WEIGHT.jog/run 0). Staggering from a blow (or reeling),
+  // no lean: the speed has no sign, and a shove backwards would read as a start and pitch the chest forward
+  lean(m, e, P, afoot, dt) {
     if (!afoot) { m.leanF = m.leanR = 0; m.spWas = m.speed; return; }
-    const acc = dt > 0 ? (m.speed - (m.spWas ?? m.speed)) / dt : 0;
+    const acc = dt > 0 && e.emote?.k !== 'stagger' && !m.reel?.on ? (m.speed - (m.spWas ?? m.speed)) / dt : 0;
     m.spWas = m.speed;
     m.accS = (m.accS || 0) + (acc - (m.accS || 0)) * Math.min(1, dt * 6);
     const cl = (v, a) => Math.max(-a, Math.min(a, v)), k = Math.min(1, dt * 8);
-    const f = cl(m.accS * WEIGHT.accLean + (m.speed > WEIGHT.runV ? WEIGHT.run : m.speed > WEIGHT.jogV ? WEIGHT.jog : 0), WEIGHT.leanMax), r = cl(-m.turnW * m.speed * WEIGHT.roll, WEIGHT.rollMax);
-    m.leanF = (m.leanF || 0) + (f - (m.leanF || 0)) * k;
+    const fw = cl(m.accS * WEIGHT.accLean + (m.speed > WEIGHT.runV ? WEIGHT.run : m.speed > WEIGHT.jogV ? WEIGHT.jog : 0), WEIGHT.leanMax), r = cl(-m.turnW * m.speed * WEIGHT.roll, WEIGHT.rollMax);
+    m.leanF = (m.leanF || 0) + (fw - (m.leanF || 0)) * k;
     m.leanR = (m.leanR || 0) + (r - (m.leanR || 0)) * k;
-    if (P.torso) { P.torso.rotation.x += m.leanF; P.torso.rotation.z += m.leanR; }
-    if (P.head) P.head.rotation.x -= m.leanF * 0.5;
+    const f = m.leanF, sp = P.r?.bones?.spine;
+    P.body.rotation.x += 0.3 * f; for (const l of P.legs) l.rotation.x -= 0.3 * f;
+    if (sp) sp.rotation.x += 0.35 * f;
+    if (P.torso) { P.torso.rotation.x += (sp ? 0.35 : 0.7) * f; P.torso.rotation.z += m.leanR; }
+    if (P.head) P.head.rotation.x -= f * 0.5;
   }
   // The feet on the ground where it slopes (standing and walking, near): the hips down as far as the lower foot, the other
   // leg bent as much as its ground is higher. Read from where the feet were drawn last (a frame before: it does not show)
@@ -1445,7 +1453,8 @@ export class Actors {
     // (el brazo de la mano que lleva la herramienta, la derecha; los gestos se pensaron para la izquierda: de lado y
     // el giro del tronco, al revés)
     const T = P.toolArm, arm = P.arms[T], mir = T === 0 ? -1 : 1;
-    arm.rotation.z = 0; m.hand.rotation.x = 0; P.torso.rotation.x = 0;
+    // (the trunk is not zeroed: the walk's and the weight's lean stay; the tool's arm keeps the walk's opening unless a gesture commands it)
+    m.hand.rotation.x = 0; if (a || g.fishPose || g.bowPull > 0) arm.rotation.z = 0;
     m.fishOn = !a && g.fishPose ? g.fishPose : null; m.fishHeld = !!m.fishOn?.both;   // (fishing.js pose; another's, live.js st.fb)
     m.toolIdle = !a && !g.fishPose && !(g.bowPull > 0);   // (held, not in use: poseBones may carry it otherwise, crouching)
     pullBow(m.hand, g.bowPull || 0);
@@ -1467,15 +1476,16 @@ export class Actors {
     arm.rotation.x = keys(ge.arm, k);
     if (ge.side) arm.rotation.z = keys(ge.side, k) * mir;
     if (ge.twist) P.torso.rotation.y += keys(ge.twist, k) * mir;
-    if (ge.lean) P.torso.rotation.x = keys(ge.lean, k);
+    if (ge.lean) P.torso.rotation.x += keys(ge.lean, k);
     if (ge.tilt) m.hand.rotation.x = keys(ge.tilt, k);
     if (k >= 1) m.anim = null;
   }
 }
 
 // The arms fishing (fishing.js pose): the rod's arm out, or both forearms up with the catch across them
-function fishArms(P, fp) {
-  P.torso.rotation.x = fp.lean;
+// (lean: add the rod's lean to the trunk; false when it was added already this pose, hold then poseBones seated)
+function fishArms(P, fp, lean = true) {
+  if (lean) P.torso.rotation.x += fp.lean;
   if (!fp.both) { P.arms[P.toolArm].rotation.x = fp.arm; if (P.fore) P.fore[P.toolArm].rotation.x = -0.1; return; }
   for (let i = 0; i < 2; i++) { const A = P.arms[i]; A.rotation.x = -0.62; A.rotation.z = (i ? 1 : -1) * 0.12; if (P.fore) P.fore[i].rotation.x = -0.75; }
 }
@@ -1502,11 +1512,11 @@ const COW_SWIM = 0.92;
 // Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed, the steps shuffleStep
 // of a stroll's (small steps: the walk table swings 27° forward and 16° back); how much the trunk
 // leans per m/s² and jogging (over jogV: between the stroll, 1.4, and the jog, 3.4, of entities.js GAIT) or running (over
-// runV: past the jog, as the sprint and Ramiro's chase), and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
+// runV: past the jog, as the sprint and Ramiro's chase: both 0 now, persona.js pitches each gait), and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
 // ikMax (m) each way, the leg's length for the bend
 // Getting on and off (trStart veh): how long, s
 const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8 };
-const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, shuffleStep: 0.6, accLean: 0.035, jog: 0.05, run: 0.1, jogV: 2.4, runV: 4.3, leanMax: 0.2, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
+const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, shuffleStep: 0.6, accLean: 0.035, jog: 0, run: 0, jogV: 2.4, runV: 4.3, leanMax: 0.14, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
 const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
 
 export const EMOTES = {
