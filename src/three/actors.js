@@ -8,6 +8,7 @@ import { foodModel } from './food3d.js';
 import * as THREE from 'three';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
+import { armIK, bendTrunk } from './ik.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
 import { mat } from './geo.js';
@@ -682,14 +683,21 @@ export class Actors {
       const tier = this.grade(m, e, x, y + P.root.position.y, z, lying);
       m.root.visible = tier !== 3;
       m.acc = (m.acc ?? Math.random() / 15) + dt;
-      const bones = m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
+      // (a blow's hit-stop, m.freeze s (C6): the bones held as drawn, nothing to catch up after it)
+      const frozen = m.freeze > 0;
+      if (frozen) { m.freeze -= dt; m.acc = 0; }
+      const bones = !frozen && m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
       // (out of sight, nothing is walked; coming back into sight after long unposed, what it walked is taken from its speed,
       // not the metres since it left: no lunge of a step, and someone walking shows up mid-stride, not with the legs together
       // starting a step while the body already goes: distance 0 over 0.5 s read as a stop, persona.js update)
       if (tier === 3) m.walk = m.walkT = 0;
       else if (bones && m.acc > 0.5) { m.walk = m.speed * bdt; m.walkT = bdt; }
       if (bones) m.acc = 0;
-      if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; } }
+      if (bones) {
+        this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P);
+        if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; }
+        if (m.ik) m.ik.due = tier === 0 && !m.rag && !e.down;   // (the arms' requests: resolved below, with the root placed)
+      }
       if (P.mhFresh) this.mhFresh(m, P);
       if (m.hand) {   // (los jugadores: la barriga, si espera un bebé, y la mochila, si la lleva; no son huesos)
         const made = P.setBelly(this.game.family.bellyOf(e));
@@ -746,7 +754,19 @@ export class Actors {
     }
     if (m.kind === 'person' && m.ikDrop) y += m.ikDrop;   // (the hips down to the lower foot: footIK)
     m.root.position.set(x, y, z);
-    if (m.kind === 'person' && m.person) { if (!this.downFrame(m, m.person, scene, dt)) this.trFrame(m, m.person, dt); }
+    if (m.kind === 'person' && m.person) { if (!this.downFrame(m, m.person, scene, dt)) this.trFrame(m, m.person, dt); if (m.ik?.due !== undefined) this.armPass(m, e, m.person); }
+  }
+  // The arms' IK requests (plan F2): a wrist to a point of the world, left by whoever posed the body this frame in
+  // m.ik.arm[i] = { at: world Vector3, pole: world direction or null, w: 0..1 } (i: 0 right, 1 left; ik.js armIK). Resolved
+  // after everything else that moves the trunk (crouching, sitting, the gestures, the head, the way, the feet) and with the
+  // root where it is drawn this frame: worked out in poseBones the hand would trail by as much as the body moved since.
+  // Near only (further, the keyed gesture stays); not down or loose; riding, only the tool's arm (reinArms has the other).
+  // A request lives one pose: whoever wants it again leaves it again
+  armPass(m, e, P) {
+    const ik = m.ik, q = ik.arm;
+    if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
+    if (q) q[0] = q[1] = null;
+    ik.due = undefined;
   }
 
   // ---------- on the ground, the body loose (src/down.js, three/ragdoll.js) ----------
@@ -1246,6 +1266,11 @@ export class Actors {
 
   // La pose de los huesos de una persona: andar (animate), en el aire, lo que lleva en la mano, agachada, sentada, a
   // caballo o en barca, y mirar a quien tiene al lado. dt: el tiempo desde la última pose (ver pose)
+  // The order of what poses the bones, plan F4: each package adds its calls at its point, never reordering another's.
+  //  1 animate (L)  2 hold, the tool's gesture (U)  3 the air and the crouch (L)  4 lean (L)  5 seated, lying, bath,
+  //  vehicles (T2; the vehicle seat lines U's)  6 the guard, arms only (C)  7 emote, then the reel (C)  8 the stance's legs
+  //  by planted feet (C: after emote, which moves the hip)  9 shivering, the face's mood (H)  10 lookAt, last (H)
+  // Then, in pose: trBones, footIK, and the arms' IK requests (armPass) once the root is placed
   poseBones(m, e, P, pz, lying, dt, game) {
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
@@ -1262,14 +1287,12 @@ export class Actors {
     // plan T2.2; the player is held still meanwhile, rest.js, and a neighbour walks off for real)
     const still = e.mount || e.boat || e.aboard || m.swimK > 0.5 || (e.remote && m.tr?.on && !m.tr.veh), ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
     const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * Math.max(dt, m.walkT || 0)); m.walk = m.walkT = 0;
+    // 1: the walk
     P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);
     // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
-    if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
-      if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
-    }
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
-    // (después de andar: el golpe manda sobre el balanceo del brazo)
+    // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt);
     else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
@@ -1277,6 +1300,10 @@ export class Actors {
     // (the arms busy: something big in them, or the wheelbarrow's grips; riding or rowing with a big thing, the hands are free. carry3d.js)
     const busy = e.pushing ? 'push' : e.mount || e.boat || e.aboard ? null : e.armsBusy || (e.carrying && BULKY[e.carrying] ? BULKY[e.carrying].hold : null);
     if (busy === 'push') pushPose(P); else if (busy) holdPose(P, busy);
+    // 3: in the air, the legs drawn up; crouched
+    if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
+      if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
+    }
     // Agachado (Shift): las rodillas dobladas, el cuerpo más bajo y un poco echado hacia delante; andando, a pasitos
     const C = CROUCH;
     P.crouch = (P.crouch || 0) + ((e.crouch && !pz && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) ? 1 : 0) - (P.crouch || 0)) * Math.min(1, dt * 12);
@@ -1289,12 +1316,13 @@ export class Actors {
       let reach = 0;
       for (let i = 0; i < 2; i++) { const a = P.legs[i].rotation.x, b = a + P.shins[i].rotation.x; reach = Math.max(reach, Lt * Math.cos(a) + Ls * Math.cos(b)); }
       P.body.position.y -= Math.max(0, Lt + Ls - reach);
-      P.torso.rotation.x += C.lean * c;
+      bendTrunk(P, C.lean * c);   // (after the legs: the hip takes a little of it, the feet stay)
       P.head.rotation.x = -C.lean * 0.8 * c;
       if (m.holdTool && m.toolIdle && !busy && m.hand) { P.arms[P.toolArm].rotation.x += 0.2 * c; m.hand.rotation.x = -1.1 * c; }   // (a tool held crouching: upright beside the knee, not across the legs)
     } else P.head.rotation.x = busy === 'push' ? -(P.pushFit?.lean ?? 0.22) * 0.7 : 0;   // (leaning on the wheelbarrow, the head up: it looks ahead)
-    // (the weight's lean after the tool and the crouch, which write the trunk and the head: before them it never showed on a player)
+    // 4: (the weight's lean after the tool and the crouch, which write the trunk and the head: before them it never showed on a player)
     this.lean(m, e, P, afoot, dt);
+    // 5: seated, lying, in the tub, on a vehicle
     if (pz?.kind === 'bath') bathBones(P);
     else if (pz && !lying) {   // sentado: los muslos hacia delante; en la silla, las piernas colgando; en el suelo, estiradas
       for (const l of P.legs) l.rotation.x = -Math.PI / 2;
@@ -1314,22 +1342,28 @@ export class Actors {
     if (m.swimK) this.swimBones(m, P);
     if (e.mount) this.reinArms(m, P);
     if (!busy && (m.leadK > 0 || e.leads)) this.leadBones(m, e, P, dt, pz);   // (the reins of the horse it leads)
-    if (e.fight && !busy && !pz && !e.mount && !m.swimK) this.guardBones(m, P, dt);   // (in a fist fight: the guard, brawl.js)
+    // 6: (in a fist fight: the guard, brawl.js)
+    if (e.fight && !busy && !pz && !e.mount && !m.swimK) this.guardBones(m, P, dt);
     else if (m.guardK) m.guardK = 0;
-    if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));   // (with the arms busy, no gesture)
+    // 7: a gesture (with the arms busy, none); the reel of a blow taken goes here, after it (C)
+    if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));
+    // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
     if (e.mount && !e.driving) {
       // (astride a broader back)
       const U = m.horse?.userData, w = ((U?.wk || 1) * (U?.size || 1) - 1) * RIDE.astride;
       if (w > 0.01) { P.legs[0].rotation.z += w; P.legs[1].rotation.z -= w; }
       this.riderBones(m, P);
     }
-    // Shivering with cold, standing still and with nothing else to do: shoulders up, arms hugging the chest, a small
-    // tremble (an idle layer over the pose, eased in and out)
-    const shiver = !!m.surf?.shiver && !pz && !lying && !busy && !m.anim && !e.emote && m.speed < 0.3 && !(m.swimK > 0.05) && !e.mount && !e.boat && !e.aboard && !(P.crouch > 0.1);
+    // 8: the stance's legs by planted feet go here (C)
+    // 9: shivering with cold, standing still and with nothing else to do: shoulders up, arms hugging the chest, a small
+    // tremble (an idle layer over the pose, eased in and out). Not in a fight: its hug wiped the guard. The face's mood (H)
+    // goes after it
+    const shiver = !!m.surf?.shiver && !e.fight && !pz && !lying && !busy && !m.anim && !e.emote && m.speed < 0.3 && !(m.swimK > 0.05) && !e.mount && !e.boat && !e.aboard && !(P.crouch > 0.1);
     m.shivK = (m.shivK || 0) + ((shiver ? 1 : 0) - (m.shivK || 0)) * Math.min(1, dt * (shiver ? SHIVER.in : SHIVER.out));
     if (m.shivK > 0.01) { shiverBones(m, P, m.shivK, this.time, !!(game || e.remote)); m.shivTw = true; }
     else if (m.shivTw) { m.shivTw = false; for (const A of P.arms) A.rotation.y = 0; }
     else m.shivK = 0;
+    // 10: the head last: it reads what the gestures left (C)
     this.lookAt(m, e, dt, lying);
   }
   // What the world has left on this person's body (body.surface()'s shape, 0..1), or null: the player's from their Body;
@@ -1379,7 +1413,9 @@ export class Actors {
     if (q.kx && !ride) for (const sh of P.shins || []) sh.rotation.x += q.kx * sm;
     if (q.drop && !ride && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
     if (q.hx) P.head.rotation.x += q.hx * sm;
-    if (q.tx) P.torso.rotation.x += q.tx * sm;
+    // (the trunk bends along the back and, deep enough, from the hip with the feet kept put: plan F3. Riding, seated or in a
+    // boat the hip stays on its seat: spine and chest only)
+    if (q.tx) bendTrunk(P, q.tx * sm, !ride && !e.pose && !e.boat && !e.aboard);
     if (q.ty) P.torso.rotation.y += q.ty * sm * (one === 0 ? -1 : 1);   // (the hitting shoulder forward: + brings the right one)
     P.head.rotation.z = (q.hz || 0) * sm;
     // (what is in that hand tipped up: drinking from the canteen. hold puts the right one back each pose; the left only holds a
@@ -1434,7 +1470,7 @@ export class Actors {
   guardBones(m, P, dt) {
     const k = (m.guardK = Math.min(1, (m.guardK || 0) + dt * 5)), w = k * k * (3 - 2 * k);
     P.arms.forEach((A, i) => { const s = i === 0 ? -1 : 1; A.rotation.x += (-1.2 - A.rotation.x) * w; A.rotation.z += (s * 0.3 - A.rotation.z) * w; const F = P.fore?.[i]; if (F) F.rotation.x += (-2.05 - F.rotation.x) * w; });
-    if (P.torso) P.torso.rotation.x += 0.1 * w;
+    if (P.torso) bendTrunk(P, 0.1 * w);
     if (P.head) P.head.rotation.x -= 0.06 * w;
   }
   // Nadando: dónde va la raíz de la persona (la altura de sus pies de pie), con la brazada que lleva (m.swimS: su momento
@@ -1578,7 +1614,7 @@ export class Actors {
     arm.rotation.x = keys(ge.arm, k);
     if (ge.side) arm.rotation.z = keys(ge.side, k) * mir;
     if (ge.twist) P.torso.rotation.y += keys(ge.twist, k) * mir;
-    if (ge.lean) P.torso.rotation.x += keys(ge.lean, k);
+    if (ge.lean) bendTrunk(P, keys(ge.lean, k), false);   // (0.32 at most: spine and chest; the hip stays, here before the crouch and the seat write the legs)
     if (ge.tilt) m.hand.rotation.x = keys(ge.tilt, k);
     if (k >= 1) m.anim = null;
   }
