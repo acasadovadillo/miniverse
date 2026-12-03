@@ -85,17 +85,18 @@ export function placeKit(ids, { bag = false } = {}) {
   return out;
 }
 // What is drawn now: without the place of the kind in hand (swimming, the hand is empty and it goes back to its place),
-// nothing lying down or sitting (through the bed, the backrest, the seat or the ground), and riding (a horse, a boat)
-// nothing at the hips (through the saddle or the bench). The sword drawn leaves its scabbard hanging (SCABBARD).
+// nothing lying down (through the bed or the ground); sitting on a seat ('sit', the tub too) nothing on the back (through
+// the backrest), and on the floor ('floorSit') only what is on the back (the hip is on the ground: what hangs from the belt
+// would go into it); riding (a horse, a boat) nothing at the hips (through the saddle or the bench). The sword drawn leaves its scabbard hanging (SCABBARD).
 // arms: see BUSY_HIDES (with the arms busy, the tool in hand hangs in its place too)
 export const SCABBARD = 'espada:vaina';
 const HIP_SPOTS = new Set(['hipL', 'hipR']);
 export function shownOf(placed, held, { swimming = false, pose = null, arms = null } = {}) {
-  if (pose === 'lie' || pose === 'floorLie' || pose === 'sit' || pose === 'floorSit') return EMPTY;
-  const hk = swimming || arms ? null : kindOf(held), hide = BUSY_HIDES[arms] || EMPTY, ride = pose === 'ride';
+  if (pose === 'lie' || pose === 'floorLie') return EMPTY;
+  const hk = swimming || arms ? null : kindOf(held), hide = BUSY_HIDES[arms] || EMPTY, ride = pose === 'ride', seat = pose === 'sit', floor = pose === 'floorSit';
   let out = null;
   for (let i = 0; i < placed.length; i++) {
-    const p = placed[i], gone = hide.includes(p.spot) || (ride && HIP_SPOTS.has(p.spot));
+    const p = placed[i], gone = hide.includes(p.spot) || (ride && HIP_SPOTS.has(p.spot)) || (seat && BACK_SPOTS.has(p.spot)) || (floor && !BACK_SPOTS.has(p.spot));
     const swap = !gone && p.kind === hk && hk === 'espada' ? { ...p, id: SCABBARD } : null;
     if (!gone && p.kind !== hk) { if (out) out.push(p); continue; }
     if (!out) out = placed.slice(0, i);
@@ -103,6 +104,7 @@ export function shownOf(placed, held, { swimming = false, pose = null, arms = nu
   }
   return out || placed;
 }
-// The kind of pose that changes what shows or where (for the key of what is drawn): lying, sitting, riding (a horse, a
-// boat: the back ones go higher, over the saddle) and crouching (the hip ones tilt back, off the ground)
-export const poseClass = (kind, { ride = false, crouch = false } = {}) => (kind === 'lie' || kind === 'floorLie' ? 'lie' : kind === 'sit' || kind === 'floorSit' ? 'sit' : ride ? 'ride' : crouch ? 'crouch' : '');
+// The kind of pose that changes what shows or where (for the key of what is drawn): lying, sitting on a seat, sitting on
+// the floor, riding (a horse, a boat: the back ones go higher, over the saddle) and crouching (the hip ones tilt back, off
+// the ground)
+export const poseClass = (kind, { ride = false, crouch = false } = {}) => (kind === 'lie' || kind === 'floorLie' ? 'lie' : kind === 'sit' ? 'sit' : kind === 'floorSit' ? 'floorSit' : ride ? 'ride' : crouch ? 'crouch' : '');

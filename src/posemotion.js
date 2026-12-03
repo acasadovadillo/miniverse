@@ -3,9 +3,12 @@
 // anyone (the player, the others, the neighbours: it follows what their pose says, nothing more goes on the network); rest.js
 // keeps the player from walking off while they get up (most of it: RISE_LOCK).
 export const LYING = new Set(['lie', 'floorLie']);
-const DOWN = { sit: 0.7, floorSit: 0.9, bath: 0.9, lie: 1.2, floorLie: 1.0 };
-const UP = { sit: 0.6, floorSit: 0.8, bath: 0.8, lie: 1.0, floorLie: 0.9 };
-export const RISE_LOCK = 0.8;
+// (real times, plan T2.4: a body lowered by its legs takes a second or more; down onto the floor and up off it, longer)
+const DOWN = { sit: 1.1, floorSit: 1.6, bath: 1.8, lie: 2.2, floorLie: 2.6 };
+const UP = { sit: 1.0, floorSit: 1.7, bath: 1.8, lie: 2.0, floorLie: 2.3 };
+// (getting up, the player is held still for this much of the way: by time, not by where the drawn hip is; running lets
+// them off for its last third, entities.js riseCut)
+export const RISE_LOCK = 0.9;
 // Lying, from the root to the head and to the feet there is less than the body's height: the bed's length (three/actors.js
 // slides the body towards its feet by the rest); a child's, by KID_REF. rest.js reads them to put the hip where it was
 export const LIE_LEN = 1.36, KID_REF = 0.66;
@@ -20,5 +23,8 @@ export function poseTime(from, to) {
   // elbows and back than a plain pose to pose)
   if (from === 'floorSit' && to === 'floorLie') return 1.1;
   if (from === 'floorLie' && to === 'floorSit') return 1.2;
-  return LYING.has(from) !== LYING.has(to) ? 0.9 : 0.6;   // (from one pose to another: sitting up, lying back, another seat)
+  return 0.9;   // (from one pose to another: sitting up, lying back, another seat)
 }
+// The way's whole time: through a tent's mouth (low: lowLie), ducking, a quarter longer. three/actors.js trStart draws it in
+// this; rest.js stand holds the player for RISE_LOCK of it
+export const poseDur = (from, to, low = false) => poseTime(from, to) * (low ? 1.25 : 1);

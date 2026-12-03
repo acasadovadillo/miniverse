@@ -10,7 +10,7 @@ import { nearX } from './world/planet.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
-import { poseTime, RISE_LOCK, LIE_LEN, KID_REF } from './posemotion.js';
+import { poseDur, RISE_LOCK, LIE_LEN, KID_REF, lowLie } from './posemotion.js';
 import { floorAt } from './entities.js';
 import { collide } from './physics.js';
 
@@ -32,7 +32,7 @@ const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anch
 export class Rest {
   constructor(game) { this.game = game; }
   get p() { return this.game.player; }
-  reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; this.hipAt = null; }
+  reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; this.hipAt = null; this.thudAt = 0; }
   // Mirando hacia (dx, dy): el ángulo del modelo (z+ hacia delante)
   static yaw(dx, dy) { return Math.atan2(dx, dy); }
 
@@ -222,13 +222,20 @@ export class Rest {
     this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
     this.hipAt = null;   // (floor sets it again after a floorSit)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
-    Audio.place();
+    // (the thud when the body touches the seat, the bed or the floor: three/actors.js trFrame calls thud() as the way gets
+    // there; this time is in case the body is not drawn, in first person, a little after, so the drawn one comes first)
+    this.thudAt = performance.now() + (poseDur('', pose.kind, lowLie(pose)) * 0.85 + 0.15) * 1000;
     return true;
   }
+  thud() { if (!this.thudAt) return; this.thudAt = 0; Audio.place(); }
   stand() {
     const p = this.p;
     if (!p?.pose) return;
-    p.riseUntil = performance.now() + poseTime(p.pose.kind, '') * RISE_LOCK * 1000;   // (getting up: no walking off meanwhile, entities.js; three/actors.js draws it)
+    // (getting up: no walking off meanwhile, entities.js, for most of the way three/actors.js draws (the same time, poseDur);
+    // its last third, running lets them off: riseCut)
+    const now = performance.now(), lock = poseDur(p.pose.kind, '', lowLie(p.pose)) * RISE_LOCK * 1000;
+    p.riseUntil = now + lock; p.riseCut = { until: p.riseUntil, from: now + lock * 2 / 3 };
+    this.thudAt = 0;   // (up before it touched: no thud)
     p.pose = null;
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)
@@ -240,6 +247,7 @@ export class Rest {
   // Moverse levanta; con una postura no se usa nada (E: levantarse). pose.min: not before (thrown off a horse, horse.js)
   update(dt) {
     this.walkOn(dt);
+    if (this.thudAt && performance.now() >= this.thudAt) this.thud();
     const p = this.p;
     if (p?.pose && !this.game.family.scene && !(p.pose.min > this.game.time) && (keys.up || keys.down || keys.left || keys.right)) this.stand();   // (mientras salen los corazones, no)
   }

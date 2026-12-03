@@ -3491,6 +3491,9 @@ async function soloTests(game) {
     check(shownOf(placed, 'pico_hierro', { swimming: true }).length === placed.length, 'swimming, the one in hand leaves a gap');
     check(shownOf(placed, 'pico_hierro', { pose: 'lie' }).length === 0 && shownOf(placed, null, { pose: 'sit' }).length === 0, 'lying or sitting something shows');
     const armed = placeKit(kitOf(make(['espada', 'hacha_hierro', 'pico_hierro'])));
+    // (sitting on a seat, the hips show and the back does not; on the floor, the other way round)
+    check(shownOf(armed, null, { pose: 'sit' }).some(s => s.spot === 'hipL') && !shownOf(armed, null, { pose: 'sit' }).some(s => s.spot === 'backA'), 'on a seat: the back shows, or the hips do not');
+    check(shownOf(armed, null, { pose: 'floorSit' }).some(s => s.spot === 'backA') && !shownOf(armed, null, { pose: 'floorSit' }).some(s => s.spot.startsWith('hip')), 'on the floor: the hips show, or the back does not');
     check(shownOf(armed, null, { pose: 'ride' }).every(s => s.spot !== 'hipL' && s.spot !== 'hipR') && shownOf(armed, null, { pose: 'ride' }).some(s => s.spot === 'backA'), 'riding: the hips show, or the back does not');
     check(shownOf(armed, 'espada').find(s => s.spot === 'hipL')?.id === SCABBARD && shownOf(armed, 'espada').length === armed.length, 'the sword drawn: its scabbard does not stay');
     check(shownOf(placed, 'pico_hierro', { arms: 'across' }).every(s => s.spot !== 'backA' && s.spot !== 'backB'), 'arms busy across');

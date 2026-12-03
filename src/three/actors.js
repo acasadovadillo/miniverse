@@ -6,7 +6,7 @@
 // con su nombre encima.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
-import { poseTime, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
+import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
@@ -52,9 +52,26 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
 const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
 // (the way into a pose: its scratch, and the bones it blends)
-const TR = { live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
+const TR = { live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), r0: new THREE.Quaternion(), r1: new THREE.Quaternion(), e: new THREE.Euler(), a: { th: 0, ps: 0 }, b: { th: 0, ps: 0 } };
 const ease = k => k * k * (3 - 2 * k);
-function* trBonesOf(P) { for (const list of [P.legs, P.shins, P.arms, P.fore]) if (list) for (const o of list) if (o) yield o; if (P.torso) yield P.torso; if (P.head) yield P.head; }
+// (besides the limbs, the trunk's and the extremities' bones: every one a pose writes, so none jumps at the way's start)
+const TR_MORE = ['body', 'spine', 'neck', 'clavR', 'clavL', 'handR', 'handL', 'footR', 'footL'];
+function* trBonesOf(P) {
+  for (const list of [P.legs, P.shins, P.arms, P.fore]) if (list) for (const o of list) if (o) yield o;
+  if (P.torso) yield P.torso; if (P.head) yield P.head;
+  const B = P.r?.bones; if (B) for (const n of TR_MORE) if (B[n] && B[n] !== P.torso && B[n] !== P.head) yield B[n];
+}
+// A body's frame as a heading and a pitch (plan T2.1): th 0 standing, -π/2 face up, +π/2 face down; ps where it faces, as
+// a yaw (Ry(ps)·Rx(th), Euler 'YXZ'). On its side, where both go to nothing, face up with the head where its top points
+const UPV = new THREE.Vector3(), FWD = new THREE.Vector3();
+function yawPitch(q, out) {
+  UPV.set(0, 1, 0).applyQuaternion(q); FWD.set(0, 0, 1).applyQuaternion(q);
+  if (Math.hypot(FWD.y, UPV.y) < 0.35) { out.th = -Math.PI / 2; out.ps = Math.atan2(-UPV.x, -UPV.z); return out; }
+  const th = Math.atan2(-FWD.y, UPV.y), c = Math.cos(th), s = Math.sin(th);
+  out.th = th; out.ps = Math.atan2(FWD.x * c + UPV.x * s, FWD.z * c + UPV.z * s);
+  return out;
+}
+const wrapPi = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 // In the tub (pose kind 'bath', body.js bathe; another player's: 'sit' with st.ba): the hip this high over the tub's
 // ground plus the pose's h, on the tub's floor (models.js TUB) with the legs straight forward
 const BATH_HIP = 0.26;
@@ -551,6 +568,7 @@ export class Actors {
     }
     if (m.kind === 'person' && m.person) this.downStart(m, e, scene, x, z);
     let pz = e.pose;
+    m.seatSwap = false;
     // (another player in a tub: their state says 'sit' with ba, so an older game sees them sitting; here, the bath pose.
     // The pose object is new with each message: the bath one is made again only then)
     if (pz?.kind === 'sit' && e.remote && e.bathing) pz = m.bathPz?.src === pz ? m.bathPz : (m.bathPz = { kind: 'bath', yaw: pz.yaw, h: pz.h, src: pz });
@@ -561,7 +579,7 @@ export class Actors {
     if (pz?.kind === 'sit' && e.remote && scene.placedNear) {
       const sx = e.to ? (this.me && scene.kind === 'world' ? nearX(e.to[0], this.me.x) : e.to[0]) : x, sz = e.to ? e.to[1] : z;
       if (!m.seatAt || m.seatAt.t < t - 0.5 || m.seatAt.x !== sx || m.seatAt.z !== sz) m.seatAt = { t, x: sx, z: sz, ok: scene.placedNear(sx, sz, 1.5).some(o => SEATS.has(o.placed) && (scene.placedDist ? scene.placedDist(o, sx, sz) : Math.hypot(o.x - sx, o.y - sz)) < 0.7) || (scene.deckAt?.(sx, sz) ?? null) !== null || !!this.game?.places?.seatAt?.(sx, sz) };   // (on a jetty's edge, or on a place's bench or log: rest.js edge, explore.js)
-      if (!m.seatAt.ok) pz = { kind: 'floorSit', yaw: pz.yaw, h: -0.28 };
+      if (!m.seatAt.ok) { pz = { kind: 'floorSit', yaw: pz.yaw, h: -0.28 }; m.seatSwap = true; }
     }
     const lying = pz ? pz.kind === 'lie' || pz.kind === 'floorLie' : e.lying;
     if (pz) m.speed = 0;   // (sentado o tumbado, quieto)
@@ -621,10 +639,13 @@ export class Actors {
       // mira. Todo lo que escribe en los huesos va dentro de este bloque: lo que suma (+= y -=) parte de la pose de
       // animate(), y fuera se acumularía en los fotogramas sin pose (el tronco giraría sin parar o el cuerpo se hundiría)
       // (into a pose, out of it or from one to another: the way between, drawn over a moment; trFrame, trBones)
-      const sig = pz ? `${pz.kind}|${Math.round((pz.yaw || 0) * 20)}|${Math.round((pz.h || 0) * 50)}` : '';
+      // (a remote sitter put on the floor for want of the seat here is no new way: signed by what their messages say; a child
+      // lying with no pose object, family.js, is lying all the same)
+      const sp = m.seatSwap ? e.pose : pz, kind = pz?.kind || (lying ? 'lie' : '');
+      const sig = sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
-      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', pz?.kind || '', low || m.poseLow);
-      m.poseSig = sig; m.poseKind = pz?.kind || ''; m.poseLow = low;
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow);
+      m.poseSig = sig; m.poseKind = kind; m.poseLow = low;
       // (getting on a horse, into a boat or onto a cart, and off: the same way between, with the leg over the saddle or a step up)
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
@@ -648,7 +669,10 @@ export class Actors {
         if (e.mount && !pz && e.depth > 0) y = WATER_Y - e.depth + (e.z || 0);
       }
       const bath = pz?.kind === 'bath';
-      if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !lying && (pz?.kind !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && !bath && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
+      // (what shows in the hand and on the body goes by the pose; on the way into it or out of it, by the end the body is
+      // nearer, switched at the gesture's peak (k 0.5) while it moves, not on the key press nor on a body already still)
+      const trw = m.tr, showK = m.showK = !trw?.on || trw.veh ? kind : trw.k < 0.5 ? trw.fromK : trw.toK;
+      if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !LYING.has(showK) && (showK !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && showK !== 'bath' && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
       if (bath || m.foam) this.foam(m, P, bath ? pz : null);
       // (cómo se ve, con la altura ya puesta: alguien en lo alto de una torre, mirado allí arriba, tiene los pies a 12 m del suelo)
       const tier = this.grade(m, e, x, y + P.root.position.y, z, lying);
@@ -760,20 +784,28 @@ export class Actors {
 
   // ---------- into a pose and out of it (posemotion.js) ----------
   // From the body as it was last drawn (m.bodyF: its frame, the feet's origin, in the world) to the body as the new pose (or
-  // standing) puts it, over poseTime: the hip goes from one place to the other and the body turns about it, so sitting down
+  // standing) puts it, over poseDur: the hip goes from one place to the other and the body turns about it, so sitting down
   // lowers it onto the seat and lying down tips it back. Lying down, first down onto the hip, then back; getting up, first up
   // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
   trStart(m, P, from, to, duck = false, veh = null) {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
-    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = 0;
+    // (a way started while another still runs goes on moving: not from a standstill, plan T2.2)
+    const k0 = tr.on ? 0.12 : 0;
+    tr.from.copy(m.bodyF); tr.k = k0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseDur(from, to, duck); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = k0;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
+    // (down from standing: the hip falls onto the seat and settles; up to standing: a moment's lean before the hip rises)
+    tr.down = !veh && !from && !!to; tr.up = !veh && !!from && !to;
+    // (to or from lying: the feet kept over the floor while the trunk comes up or goes back, trFrame; on the floor and in a
+    // tent the legs would go into it, by a bed's foot under it)
+    tr.guard = tr.lieTo || tr.lieFrom;
+    tr.first = true; tr.dPrev = undefined; tr.side = 1; tr.sounded = false;
     // (sitting on the floor to lying and back: the hip stays, rest.js floor; the trunk hinges, the legs stay flat)
     tr.floorPair = (from === 'floorSit' || from === 'floorLie') && (to === 'floorSit' || to === 'floorLie');
     tr.on = true;
     // (the bones as they were drawn: what they come from)
     const b = tr.bones; b.length = 0;
     for (const o of trBonesOf(P)) b.push(o.rotation.x, o.rotation.y, o.rotation.z);
-    tr.bodyY = P.body?.position.y ?? 0;
+    tr.bodyY = P.body?.position.y ?? 0; tr.bodyX = P.body?.position.x ?? 0; tr.bodyZ = P.body?.position.z ?? 0;
   }
   trBones(m, P) {
     const tr = m.tr;
@@ -781,8 +813,10 @@ export class Actors {
     const k = Math.min(1, tr.k), w = ease(k), bump = Math.sin(Math.PI * k), b = tr.bones;
     tr.kb = k;   // (where the bones were put: the floor's pair pitches by it, trFrame, so legs and pitch never part by a frame)
     let i = 0;
-    for (const o of trBonesOf(P)) { o.rotation.x = b[i] + (o.rotation.x - b[i]) * w; o.rotation.y = b[i + 1] + (o.rotation.y - b[i + 1]) * w; o.rotation.z = b[i + 2] + (o.rotation.z - b[i + 2]) * w; i += 3; }
-    if (P.body) P.body.position.y = tr.bodyY + (P.body.position.y - tr.bodyY) * w;
+    for (const o of trBonesOf(P)) { if (i >= b.length) break; o.rotation.x = b[i] + (o.rotation.x - b[i]) * w; o.rotation.y = b[i + 1] + (o.rotation.y - b[i + 1]) * w; o.rotation.z = b[i + 2] + (o.rotation.z - b[i + 2]) * w; i += 3; }
+    if (P.body) { const q = P.body.position; q.set(tr.bodyX + (q.x - tr.bodyX) * w, tr.bodyY + (q.y - tr.bodyY) * w, tr.bodyZ + (q.z - tr.bodyZ) * w); }
+    // (sat down: the trunk gives a little as the hip lands, plan T2.4; trFrame drops the hip with it)
+    if (tr.down && !tr.lieTo) { const u = Math.min(1, Math.max(0, (k - 0.85) / 0.15)); if (P.torso) P.torso.rotation.x -= 0.10 * Math.sin(Math.PI * u); }
     // (the gesture of the way: lying down or getting up from lying, through sitting, the knees up; to or from a seat, leaning
     // forward over the feet with the hands out; to or from the floor, deep down on the knees)
     const lie = tr.lieTo || tr.lieFrom, floor = tr.fromK === 'floorSit' || tr.toK === 'floorSit', A = P.arms || [];
@@ -808,20 +842,60 @@ export class Actors {
     const tr = m.tr;
     if (tr?.on) {
       tr.k += dt / tr.dur;
+      // (the thud as the body touches the seat, the bed or the floor: the player's only, rest.js thud)
+      if (!tr.sounded && tr.toK && !tr.veh && tr.k >= 0.85) { tr.sounded = true; if (m === this.player) this.game?.rest?.thud?.(); }
       const hy = P.hipY || 0.9;
       TR.p0.set(0, hy, 0).applyMatrix4(tr.from); TR.p1.set(0, hy, 0).applyMatrix4(live);
-      // (far apart, it was not a pose: a teleport, a death, coming into sight; nothing in between)
-      if (tr.k >= 1 || TR.p0.distanceTo(TR.p1) > 3) tr.on = false;
+      // (far apart at the start, it was not a pose: a teleport, a death, coming into sight; nothing in between. Only then: a
+      // target that moves off later (a remote player arriving, the player walking away) is followed, not snapped to)
+      const far = tr.first && TR.p0.distanceTo(TR.p1) > 3; tr.first = false;
+      if (tr.k >= 1 || far) tr.on = false;
       else {
         const k = tr.k, cl = v => Math.min(1, Math.max(0, v));
-        const wh = ease(tr.floorPair ? tr.kb : tr.lieTo ? cl(k / 0.6) : tr.lieFrom ? cl((k - 0.3) / 0.7) : k), wr = tr.floorPair ? wh : ease(tr.lieTo ? cl((k - 0.3) / 0.7) : tr.lieFrom ? cl(k / 0.65) : k);   // (the floor's pair: no windows, the pitch with the bones)
+        // (the weights of the heading wy, the pitch wp and the hip wh, plan T2.1: lying down, first turn on the feet, down
+        // onto the hip, then back; getting up, up off the back onto the hip, then up, the turn last. The floor's pair: one,
+        // with the bones (tr.kb). Getting up from a seat: the hip waits a moment, the trunk leaning first)
+        let wy, wp, wh;
+        if (tr.floorPair) wy = wp = wh = ease(tr.kb);
+        else if (tr.lieTo) { wy = ease(cl(k / 0.4)); wh = ease(cl(k / 0.6)); wp = ease(cl((k - 0.35) / 0.65)); }
+        else if (tr.lieFrom) { wp = ease(cl(k / 0.6)); wh = ease(cl((k - 0.3) / 0.7)); wy = ease(cl((k - 0.5) / 0.5)); }
+        else { wy = wp = ease(k); wh = tr.up ? ease(cl((k - 0.15) / 0.85)) : wy; }
+        // (going down, the hip's height falls as weight does, faster till it lands (k^1.6, landing at 0.85 of its part of
+        // the way), then sinks 2 cm and comes back: plan T2.4)
+        const kh = tr.lieTo ? cl(k / 0.6) : k, wv = tr.down ? Math.pow(Math.min(1, kh / 0.85), 1.6) : wh;
         tr.from.decompose(TR.v, TR.q0, TR.s); live.decompose(TR.v, TR.q1, TR.s);   // (position, turn, scale: the scale is the live one)
-        TR.q0.slerp(TR.q1, wr); TR.p0.lerp(TR.p1, wh);
+        // (heading and pitch apart, never one slerp: a slerp between standing and lying with another heading is a roll about
+        // a tilted axis. Half a turn apart, always the same side; a target that turns meanwhile is followed without a jump)
+        const A = yawPitch(TR.q0, TR.a), B = yawPitch(TR.q1, TR.b);
+        let d = wrapPi(B.ps - A.ps);
+        if (tr.dPrev === undefined) { if (Math.abs(Math.abs(d) - Math.PI) < 0.05) d = Math.PI * tr.side; }
+        else d += 2 * Math.PI * Math.round((tr.dPrev - d) / (2 * Math.PI));
+        tr.dPrev = d;
+        // (what is left of each end once its heading and pitch are undone: a horse's or a bank's roll; nothing, mostly)
+        TR.r0.setFromEuler(TR.e.set(A.th, A.ps, 0, 'YXZ')).invert().multiply(TR.q0);
+        TR.r1.setFromEuler(TR.e.set(B.th, B.ps, 0, 'YXZ')).invert().multiply(TR.q1);
+        TR.r0.slerp(TR.r1, wy);
+        const th = A.th + (B.th - A.th) * wp;
+        TR.q0.setFromEuler(TR.e.set(th, A.ps + d * wy, 0, 'YXZ')).multiply(TR.r0);
+        const y0 = TR.p0.y;
+        TR.p0.lerp(TR.p1, wh); TR.p0.y = y0 + (TR.p1.y - y0) * wv;
+        if (tr.down) { const u = cl((k - 0.85) / 0.15); TR.p0.y -= 0.02 * TR.s.y * Math.sin(Math.PI * u) * (1 - u); }
         TR.v.set(0, hy, 0).multiply(TR.s).applyQuaternion(TR.q0); TR.p0.sub(TR.v);
         // (the body's frame wanted; the root's, that with what is inside it undone)
         TR.f.compose(TR.p0, TR.q0, TR.s);
         TR.inv.multiplyMatrices(P.root.matrix, P.r.root.matrix).invert();
         TR.m.multiplyMatrices(TR.f, TR.inv).decompose(m.root.position, m.root.quaternion, m.root.scale);
+        // (to or from lying, on the floor, in a tent or by a bed: the trunk comes up before the hip, and the legs would go into the floor. The
+        // ankles kept over the floor of the standing end (a tower's, a rock's: not the terrain), lifting the body as much as
+        // they need: plan T2.3's guard. Measured on the bones as posed, so it holds for any body, a child's too. Over the
+        // floor by an ankle's height upright, by nothing lying flat (a lying ankle is a hand's breadth lower than a standing
+        // one): the ends are never lifted)
+        if (tr.guard) {
+          const B2 = P.r?.bones, floorY = (tr.lieFrom ? live : tr.from).elements[13] + 0.06 * TR.s.y * Math.max(0, Math.cos(th));
+          let low = Infinity;
+          for (const ft of [B2?.footR, B2?.footL]) if (ft) low = Math.min(low, ft.getWorldPosition(TR.v).y);
+          if (low < floorY) { m.root.position.y += floorY - low; TR.f.elements[13] += floorY - low; }
+        }
         (m.bodyF ||= new THREE.Matrix4()).copy(TR.f);
         return;
       }
@@ -851,11 +925,8 @@ export class Actors {
     // (arms busy with something big: carry.js, the weight inventory; see kit.js shownOf)
     const hk = kindOf(m.holding), swim = m.swimK > 0.5, ride = !!(e.mount || e.boat || e.aboard), arms = e.armsBusy || null, S = (m.kitSig ||= {});
     const cls = k => poseClass(k === 'bath' ? 'sit' : k, { ride, crouch: !!e.crouch && !pz && !swim });   // (in the tub, as sitting)
-    let pc = cls(pz?.kind || (lying ? 'lie' : ''));
-    // (on the way into a pose or out of it, trFrame: as standing while the body is still mostly up, so they go down with it
-    // and come up with it, and not at once when the pose starts or ends)
-    const tr = m.tr;
-    if (tr?.on && (!tr.fromK || !tr.toK)) pc = (!tr.toK ? tr.k >= 0.55 : tr.k < 0.3) ? cls('') : cls(tr.fromK || tr.toK);
+    // (the pose, or on the way into it or out of it the end the body is nearer: pose(), m.showK)
+    let pc = cls(m.showK ?? (pz?.kind || (lying ? 'lie' : '')));
     if (m.rag && !(m.rag.up?.k >= 0.6)) pc = cls('lie');   // (on the ground, the body loose, and most of the way up: as lying)
     if (S.p !== m.kitPlaced || S.h !== hk || S.s !== swim || S.c !== pc || S.a !== arms) {
       Object.assign(S, { p: m.kitPlaced, h: hk, s: swim, c: pc, a: arms });
@@ -1183,7 +1254,9 @@ export class Actors {
     // (crouched, the legs swing half as far: its steps are half as long, so the cycle goes twice as fast for the feet to stay put)
     // (the cycle by the metres walked since the last pose, plan L2: the legs stop and start with the body. Pushing the
     // wheelbarrow walks too; on a horse, in a boat or a cart, swimming or sitting, no step)
-    const still = e.mount || e.boat || e.aboard || m.swimK > 0.5, ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
+    // (another player getting up does not step: their place eases back to where they stood up to, and that is no walk,
+    // plan T2.2; the player is held still meanwhile, rest.js, and a neighbour walks off for real)
+    const still = e.mount || e.boat || e.aboard || m.swimK > 0.5 || (e.remote && m.tr?.on && !m.tr.veh), ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
     const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * Math.max(dt, m.walkT || 0)); m.walk = m.walkT = 0;
     P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);
     // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
@@ -1331,7 +1404,8 @@ export class Actors {
   // leg bent as much as its ground is higher. Read from where the feet were drawn last (a frame before: it does not show)
   footIK(m, e, P, scene, x, z, pz, lying, dt) {
     const B = P.r?.bones;
-    const on = !!B?.footL && !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed;
+    // (not on the way into a pose or out of it, trFrame: the feet are not planted yet, and its bones start from how they were)
+    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && !m.tr.veh) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed;
     let drop = 0, hl = 0, hr = 0;
     if (on) {
       const g0 = this.view.groundY(scene, x, z), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
@@ -1341,8 +1415,8 @@ export class Actors {
     }
     const k = Math.min(1, dt * 12);
     m.ikDrop = (m.ikDrop || 0) + (drop - (m.ikDrop || 0)) * k; m.ikL = (m.ikL || 0) + (hl - (m.ikL || 0)) * k; m.ikR = (m.ikR || 0) + (hr - (m.ikR || 0)) * k;
-    // (P.legs, P.shins: [right, left])
-    for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
+    // (P.legs, P.shins: [right, left]. Not on a way, whose bones start from the drawn ones, IK and all)
+    if (!(m.tr?.on && !m.tr.veh)) for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
       if (!(h > 0.004)) continue;
       const a = Math.min(0.8, h / WEIGHT.legLen);
       P.legs[i].rotation.x -= a * 0.9; if (P.shins?.[i]) P.shins[i].rotation.x += a * 1.8; if (foot) foot.rotation.x -= a * 0.9;
