@@ -11,7 +11,9 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { poseTime, RISE_LOCK } from './posemotion.js';
+import { floorAt } from './entities.js';
 
+const LIE_END = 0.7;   // m: a body lain on the floor reaches a little further than this from where one stood, both ways (head and feet)
 const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
 // (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
 const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
@@ -130,9 +132,17 @@ export class Rest {
     const p = this.p;
     if (!p || p.boat || p.aboard || p.mount || this.game.busy) return false;
     if (p.swim || p.depth > 0.3) { hud.toast('En el agua no', 'warn'); return false; }   // (nadando, o con el agua por las rodillas)
-    if (p.pose) { const was = p.pose.kind; this.stand(); if (was === kind) return true; }
+    const was = p.pose?.kind;
+    if (was === kind) { this.stand(); return true; }
+    // (up on a bed or a rock, entities.js floorAt: sat or lain up there, not sunk to the ground under it; lying, only if
+    // the body's two ends are as high (it reaches a bit over LIE_END behind and ahead of where one stands, three/actors.js
+    // LIE_LEN): not half of it in the air off a bed's end. From another posture, from where one stands up: back)
+    const [bx, by, z] = was && this.back ? this.back : [p.x, p.y, p.floor || 0], lx = bx - p.face.x * 0.5, ly = by - p.face.y * 0.5;
+    const near = z > 0.02 && kind === 'floorLie' ? this.game.scene?.collidersNear?.(bx, by) : null;
+    if (near && [-LIE_END, LIE_END].some(k => Math.abs(floorAt(bx + p.face.x * k, by + p.face.y * k, near, z) - z) > 0.05)) return false;
+    if (was) this.stand();
     const yaw = Rest.yaw(p.face.x, p.face.y);
-    return !!this.take(kind === 'floorLie' ? { kind, yaw: yaw + Math.PI, h: FLOOR_LIE } : { kind, yaw, h: FLOOR_SIT }, kind === 'floorLie' ? p.x - p.face.x * 0.5 : p.x, kind === 'floorLie' ? p.y - p.face.y * 0.5 : p.y);
+    return !!this.take(kind === 'floorLie' ? { kind, yaw: yaw + Math.PI, h: FLOOR_LIE } : { kind, yaw, h: FLOOR_SIT }, kind === 'floorLie' ? lx : p.x, kind === 'floorLie' ? ly : p.y, z);
   }
   // Shift alone (input.js): a tap or a hold (SHIFT_HOLD). Standing: a tap crouches, a hold sits on the floor. Crouching: a
   // tap stands up, a hold sits. Sitting on the floor: a tap gets up crouching, a hold lies down face up. Lying on the
@@ -161,11 +171,12 @@ export class Rest {
     if (kind === 'floorLie' || keys.up || keys.down || keys.left || keys.right) return false;
     return this.floor(kind === 'floorSit' ? 'floorLie' : 'floorSit');
   }
-  take(pose, x, y) {
+  // z: how high the body is (on the floor up on a bed or a rock: floor; a seat or a bed, 0: its pose.h says it)
+  take(pose, x, y, z = 0) {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
-    Object.assign(p, { pose, x, y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, riseUntil: 0 });
+    Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
     Audio.place();
     return true;
   }

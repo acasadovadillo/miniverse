@@ -84,11 +84,20 @@ export function floorAt(x, y, list, z = 0) {
 }
 
 // A bed or a crib (scenes.js MATTRESS): flat at its h, only from above. One is on it with the feet no lower than ON_MAT
-// under its h and the middle within MAT_EDGE of its footprint (the feet still on its edge: stepping off, the push out of its
-// wall is then a few centimetres). Below, it is a wall, as before; over it (its rails: over), it is not
-const ON_MAT = 0.05, MAT_EDGE = 0.22;
-const onMattress = (M, x, y, z) => z > M.h - ON_MAT && distTo(M.foot, x, y) < MAT_EDGE;
+// under its h and the middle within MAT_EDGE of a bed's footprint (the heels or the toes still on its edge), or inside a
+// crib's (between its rails: never on them, nor beside them). Below, it is a wall, as before; over it (its rails: over), it
+// is not. Off it (stepped off its edge, or come down beside a crib after jumping over it), one slides out of its wall at
+// OFF_V while falling (Player.slipOff), not thrown out of it in a frame
+const ON_MAT = 0.05, MAT_EDGE = 0.08, OFF_V = 1.2;
+const matEdge = M => M.over > M.h ? 0 : MAT_EDGE;
+const onMattress = (M, x, y, z) => z > M.h - ON_MAT && distTo(M.foot, x, y) <= matEdge(M);
 const overMattress = (M, x, y, z) => z > M.over - ON_MAT || onMattress(M, x, y, z);
+// The mattress (scenes.js MATTRESS) that something lying at (x, y) lies on, or null (down.js getUp: up on it, not in it)
+export function mattressAt(list, x, y) {
+  let best = null;
+  for (const c of list || []) if (c.mattress && distTo(c.mattress.foot, x, y) <= matEdge(c.mattress) && (!best || c.mattress.h > best.h)) best = c.mattress;
+  return best;
+}
 
 // The tower (its stairs) or the lighthouse (its gallery) one is in or on, or null: its collider (world/tower.js)
 function towerIn(near, x, y) {
@@ -262,7 +271,20 @@ export class Player extends Person {
       // (with something in the arms no fence is hopped: through the gate; riding, the big thing goes behind the saddle and the
       // horse jumps as always. Pushing the wheelbarrow the rocks and the tower stairs are walls: you would climb them and it not)
       // (riding, a tall rock is a wall too: the horse does not climb it. A small one it goes through, as before)
-      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && !this.mount && !this.pushing && overMattress(c.mattress, this.x, this.y, this.z))), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only; mattress: a bed jumped onto, on foot)
+      // (a bed or a crib, on foot: not while over it, nor while sliding off it. matOver: those over last frame, within reach
+      // (high enough, every bed is «over» far away too); matSlip: those one slides off, until landing)
+      if (this.matSlip && (!this.airborne || this.mount || this.pushing)) this.matSlip = null;
+      const was = this.matOver, onFoot = !this.mount && !this.pushing;
+      this.matOver = null;
+      const offMat = c => {
+        const M = c.mattress;
+        if (!onFoot) return false;
+        if (overMattress(M, this.x, this.y, this.z)) { if (distTo(M.foot, this.x, this.y) < RADIUS + 0.5) (this.matOver ||= []).push(M); return true; }
+        if (was?.includes(M) && this.airborne && !this.matSlip?.includes(M)) (this.matSlip ||= []).push(M);
+        return !!this.matSlip?.includes(M);
+      };
+      collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && offMat(c))), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only; mattress: a bed jumped onto, on foot)
+      if (this.matSlip) for (const M of this.matSlip) this.slipOff(M, p, dt);
       if (!this.mount) for (const c of near) if (c.mattress && c.mattress.over > c.mattress.h) this.keepIn(c.mattress, p);
       if (dug) collide(p, scene.digWalls(p.x, p.y, feet, this.airborne ? 0.05 : STEP_UP), RADIUS);   // (en el aire, sin el escalón: se sube lo que da el salto)
     }
@@ -365,8 +387,19 @@ export class Player extends Person {
     this.step = moved < 0.002 ? 0 : this.step + moved * 3.2;
     if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
-  // In a crib, below its rails: no step that goes further out of it (sliding along x or y, if one does); out over them,
-  // with a jump (from its mattress it clears them even loaded: carry.js JUMP_MIN)
+  // Just off a bed or a crib, falling beside it (matSlip): no step further into its wall, and out of it at OFF_V, so one
+  // lands clear of it (what is left, little, collide pushes on landing)
+  slipOff(M, p, dt) {
+    const F = M.foot;
+    if (distTo(F, p.x, p.y) < distTo(F, this.x, this.y)) { p.x = this.x; p.y = this.y; }
+    const dx = p.x - F.x, dy = p.y - F.y, u = dx * F.ux + dy * F.uy, v = dx * F.vx + dy * F.vy;
+    const eu = u - clamp(u, -F.hx, F.hx), ev = v - clamp(v, -F.hy, F.hy), d = Math.hypot(eu, ev);
+    if (d < 1e-6 || d >= RADIUS) return;
+    const k = Math.min(RADIUS - d, OFF_V * dt) / d;
+    p.x += (eu * F.ux + ev * F.vx) * k; p.y += (eu * F.uy + ev * F.vy) * k;
+  }
+  // In a crib (its middle inside it: onMattress), below its rails: no step that goes further out of it (sliding along x or
+  // y, if one does); out over them, with a jump (from its mattress it clears them even loaded: carry.js JUMP_MIN)
   keepIn(M, p) {
     if (this.z > M.over - ON_MAT || !onMattress(M, this.x, this.y, this.z)) return;
     const F = M.foot, d0 = distTo(F, this.x, this.y);

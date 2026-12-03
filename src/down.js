@@ -4,6 +4,7 @@
 // three/actors.js runs it, for anyone whose state says so (the others: live.js st.dn; a neighbour: brawl.js). While down
 // nothing is done and nobody walks; then up, where the hips lay, getting up over a moment.
 import { Audio } from './audio.js';
+import { mattressAt } from './entities.js';
 
 export const DOWN_KINDS = ['ko', 'dead', 'fall', 'thrown'];
 const GRAVITY = 15;              // (entities.js)
@@ -49,7 +50,12 @@ export class Down {
     const g = this.game, p = this.p;
     if (!p?.down) return;
     const R = g.view3d?.actors?.player?.rag, h = R?.ok && !R.up ? R.hip : null;
-    if (h && Math.hypot(h.x - p.x, h.z - p.y) < 8 && !g.scene?.blocked?.(h.x, h.z)) { p.x = h.x; p.y = h.z; }
+    if (h && Math.hypot(h.x - p.x, h.z - p.y) < 8 && !g.scene?.blocked?.(h.x, h.z)) {
+      p.x = h.x; p.y = h.z;
+      // (fallen onto a bed's quilt, ragdoll.js: up on it, not inside it, where its wall would throw one out)
+      const M = mattressAt(g.scene?.collidersNear?.(p.x, p.y), p.x, p.y);
+      if (M) { p.z = M.h; p.vz = 0; }
+    }
     p.down = null;
     p.riseUntil = performance.now() + RISE_S * 1000 * 0.85;
   }
