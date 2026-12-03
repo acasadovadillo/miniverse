@@ -141,15 +141,18 @@ export class Rest {
     if (p.swim || p.depth > 0.3) { hud.toast('En el agua no', 'warn'); return false; }   // (nadando, o con el agua por las rodillas)
     const was = p.pose?.kind;
     if (was === kind) { this.stand(); return true; }
-    // (from another posture, from where one stands up: back. Lying, from sitting on the floor: the hip where it sat, hipAt;
-    // from standing (/lie) or anything else, where one stands. Read before stand() clears it)
-    const [bx, by, z] = was && this.back ? this.back : [p.x, p.y, p.floor || 0], h = was === 'floorSit' && this.hipAt || [bx, by];
+    // (from another posture, from where one stands up: back. Between sitting and lying on the floor: the hip where it is,
+    // hipAt (lying, where a wall slid it on), and the heading the body is drawn with, not the face the greeting turned (social
+    // act): the hinge, both ways. From standing (/lie) or anything else, where one stands. Read before stand() clears it)
+    const pair = (was === 'floorSit' || was === 'floorLie') && !!this.hipAt;
+    const [bx, by, z] = was && this.back ? this.back : [p.x, p.y, p.floor || 0], h = pair ? this.hipAt : [bx, by];
+    const [fx, fy] = pair ? dirOf(p.pose.yaw) : [p.face.x, p.face.y];
     let spot = null;
     if (kind === 'floorLie') {
       // (the lying frame, three/actors.js: the head at the spot − LIE_LEN·f, the feet at + a·f, a = height − LIE_LEN; the spot
       // ahead of the hip by D = hipY − a, so the hip stays and the trunk hinges back about it, the heels where they were)
       const P = this.game.view3d?.actors?.player?.person, L = P ? LIE_LEN * (P.kid ? KID_REF : 1) : LIE_LEN, hy = P?.hipY || HIP_Y;
-      const D = P ? hy - (P.height - L) : HIP_D, fx = p.face.x, fy = p.face.y;
+      const D = P ? hy - (P.height - L) : HIP_D;
       // (along the body from the hip slid on by s, every BACK_STEP from `from` to `to` ahead (− behind): a thin wall is not
       // jumped over. The trunk: from BACK_FROM behind the hip to the top of the head; the legs: from the hip to the heels)
       const top = L - D, line = (s, from, to) => { const n = Math.ceil(Math.abs(to - from) / BACK_STEP); for (let i = 0; i <= n; i++) { const k = s + from + (to - from) * i / n; if (this.wallAt(h[0] + fx * k, h[1] + fy * k, z)) return true; } return false; };
@@ -164,13 +167,17 @@ export class Rest {
       // the body's two ends are as high: not half of it in the air off a bed's end)
       const near = z > 0.02 ? this.game.scene?.collidersNear?.(ax, ay) : null;
       if (near && [-(L - D) + END_IN, hy - END_IN].some(k => Math.abs(floorAt(ax + fx * k, ay + fy * k, near, z) - z) > 0.05)) return false;
-      spot = [ax + fx * D, ay + fy * D];
-    }
+      spot = [ax + fx * D, ay + fy * D, ax, ay];
+    } else if (pair) spot = h;   // (sitting up: where the hip lies, the same hinge reversed)
     if (was) this.stand();
-    const yaw = Rest.yaw(p.face.x, p.face.y);
+    const yaw = Rest.yaw(fx, fy);
+    if (pair) p.face = { x: fx, y: fy };
     // (lying: facing as one sat, the head behind; no half turn: actors.js draws a hinge about the hip, not a roll)
     const ok = !!this.take(kind === 'floorLie' ? { kind, yaw, h: FLOOR_LIE } : { kind, yaw, h: FLOOR_SIT }, spot ? spot[0] : p.x, spot ? spot[1] : p.y, z);
-    if (ok && kind === 'floorSit') this.hipAt = [p.x, p.y];   // (where the hip sits: lying back keeps it there)
+    // (where the hip is: lying back and sitting up keep it there. Sat up after a slide, one stands up there too, not back
+    // against the wall)
+    if (ok) this.hipAt = kind === 'floorSit' ? [p.x, p.y] : [spot[2], spot[3]];
+    if (ok && pair && kind === 'floorSit') this.back = [p.x, p.y, z];
     return ok;
   }
   // Something solid where a body lying on the floor at (x, y) would be, z up: a wall, a fence, a bed's side, a tree (what
@@ -220,11 +227,13 @@ export class Rest {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
-    this.hipAt = null;   // (floor sets it again after a floorSit)
+    this.hipAt = null;   // (floor sets it again after a floorSit or a floorLie)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
     // (the thud when the body touches the seat, the bed or the floor: three/actors.js trFrame calls thud() as the way gets
-    // there; this time is in case the body is not drawn, in first person, a little after, so the drawn one comes first)
-    this.thudAt = performance.now() + (poseDur('', pose.kind, lowLie(pose)) * 0.85 + 0.15) * 1000;
+    // there; this time is in case the body is not drawn, in first person, a little after, so the drawn one comes first. By
+    // the way actors.js draws: from the pose just left in this same go (stand, left), or from standing)
+    const from = this.left;
+    this.thudAt = performance.now() + (poseDur(from?.kind || '', pose.kind, lowLie(pose) || !!from?.low) * 0.85 + 0.15) * 1000;
     return true;
   }
   thud() { if (!this.thudAt) return; this.thudAt = 0; Audio.place(); }
@@ -236,6 +245,8 @@ export class Rest {
     const now = performance.now(), lock = poseDur(p.pose.kind, '', lowLie(p.pose)) * RISE_LOCK * 1000;
     p.riseUntil = now + lock; p.riseCut = { until: p.riseUntil, from: now + lock * 2 / 3 };
     this.thudAt = 0;   // (up before it touched: no thud)
+    // (the pose left, for a take() in this same go, never later: from one pose to another, take's thud)
+    this.left = { kind: p.pose.kind, low: lowLie(p.pose) }; queueMicrotask(() => { this.left = null; });
     p.pose = null;
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)

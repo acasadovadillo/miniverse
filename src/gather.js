@@ -80,8 +80,11 @@ export class Gathering {
   get swing() { return this._swing; }
   set swing(v) { this._swing = v; this.swingDur = 0; }
   // Set the blow's gesture going and time its effect by it (cooldown already set): run lands HIT_K of it in (gestures.js)
+  // (one blow at a time: a pending one lands first. Other systems split their blows the same way: carry.js split, farm.js
+  // pull, ranch.js muckOut, combat.js attack)
   strikeAt(item, run, extra) {
     const g = this.game, kind = gestureOf(item);
+    if (this.strike) this.flushStrike();
     this.swing = 0.25; this.swingItem = item; this.swingDur = gestureDur(kind, this.cooldown);
     this.strike = { at: g.time + this.swingDur * HIT_K[kind], scene: g.scene, slot: g.inv.selected, held: g.inv.held || null, run, ...extra };
   }
@@ -372,7 +375,8 @@ export class Gathering {
     if (auto && !(this.target?.obj || this.target?.ok)) return;
     if (auto && def?.tool === 'pala') return;   // (la pala, clic a clic: mantenido, cavaría y soltaría sin parar)
     if (!g.scene.harvestablesNear) return;
-    const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = g.inv.selected;
+    // (slot: what the blow wears. The wheel's empty hand (inv.bare) leaves selected on a slot that holds a tool: none)
+    const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = held ? g.inv.selected : null;
     // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
     if (!auto && !held && !o && g.brawl?.air?.()) return;
     this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower)
@@ -458,15 +462,14 @@ export class Gathering {
     }
   }
 
+  // The shovel cannot dig there: said on the click (use), with no blow
+  noDig(t) { this.float(t?.why || tr('gather.shovel.no_dig'), '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; }
   // Cavar con la pala vacía (se llena) o soltar la tierra que lleva (se vacía): el suelo de la casilla baja o sube un bloque
   // (ver scenes.js, digTile). Si es la casilla que pisa uno, con ella: cae al hoyo o sube al montón, suave (z)
   // (slot: where the shovel was on the click, held what was in it: use checked it can dig there, flushStrike that it is
   // still there)
-  // (the shovel cannot dig there: said on the click, use, and again if shovel is called straight)
-  noDig(t) { this.float(t?.why || tr('gather.shovel.no_dig'), '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; }
   shovel(t, held, slot = this.game.inv.selected) {
     const g = this.game, p = g.player, up = !!ITEMS[held.id].empty;
-    if (!t?.shovel || !t.ok) return this.noDig(t);
     const [tx, ty] = t.tile, under = Math.floor(p.x) === tx && Math.floor(p.y) === ty && !p.boat, was = under ? g.world.surfaceAt(p.x, p.y) : 0;
     const wasWet = !!g.world.water(tx + 0.5, ty + 0.5), first = !up && !wasWet && g.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.dig?.[`${tx},${ty}`] === undefined;
     g.world.digTile(tx, ty, up ? 1 : -1, g.days.dayIndex);

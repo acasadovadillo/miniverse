@@ -230,18 +230,18 @@ export class Combat {
     }
     return best;
   }
-  // El gesto de pegar, acierte o no
-  swing() {
-    const g = this.game;
+  // El gesto de pegar, acierte o no: on the click; the swish and what the blow does (run) when the weapon gets there, as a
+  // tool's (gather.js strikeAt, plan U1)
+  swing(run) {
+    const g = this.game, h = g.inv.held?.id, def = h && ITEMS[h];
     g.gather.cooldown = 0.38;
-    g.gather.swing = 0.25;
-    g.gather.swingItem = g.inv.held?.id && (ITEMS[g.inv.held.id].weapon || ITEMS[g.inv.held.id].tool) ? g.inv.held.id : null;
-    Audio.swish();
+    g.gather.strikeAt(def && (def.weapon || def.tool) ? h : null, () => { Audio.swish(); run?.(); });
   }
-  // Un golpe que acierta: lo que cuesta y cuánto pega (con filo, y con la poción de fuerza, más)
-  blow(def) {
+  // Un golpe que acierta: lo que cuesta y cuánto pega (con filo, y con la poción de fuerza, más). slot: what was in the hand
+  // on the click (null: the empty hand, the wheel's included, wears nothing)
+  blow(def, slot) {
     const g = this.game, dmg = (def?.weapon || 1) + (g.skills?.level('combate') >= 5 ? 1 : 0) + (g.buffs.fuerza > g.time ? 2 : 0);
-    g.gather.wearOut();   // (el arma, o la herramienta con que se pega, se gasta)
+    g.gather.wearOut(slot);   // (el arma, o la herramienta con que se pega, se gasta)
     this.exert(0.1);
     g.needs?.spend(RATES.blow);   // (a blow costs a little stamina, but does not delay its refill)
     Audio.chop();
@@ -249,11 +249,14 @@ export class Combat {
     return dmg;
   }
   attack(m, def) {
-    this.swing();
-    if (!m) return;
-    const dmg = this.blow(def);
-    // (las de fuera son del mundo: el golpe se lo da quien lo lleva)
+    const g = this.game, slot = g.inv.held ? g.inv.selected : null;
+    this.swing(m && (() => this.land(m, def, slot)));
+  }
+  land(m, def, slot) {
     const g = this.game;
+    if (!m.world && !this.monsters?.includes(m)) return;   // (killed meanwhile; the world's, its keeper judges)
+    const dmg = this.blow(def, slot);
+    // (las de fuera son del mundo: el golpe se lo da quien lo lleva)
     if (m.world) { g.mobs.strike(m, dmg); return; }
     m.hp -= dmg; m.hurt = 0.4;
     if (m.hp <= 0) { this.scene.monsters.splice(this.scene.monsters.indexOf(m), 1); this.reward(m); }

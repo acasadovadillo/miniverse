@@ -140,7 +140,7 @@ export class Brawl {
     p.face = { x: fx, y: fy }; p.dir = [dx, dy];
     // (the body keeps facing them until the blow lands, whatever the keys say: entities.js; and the blow is judged against
     // that direction, not against where the keys turned you meanwhile)
-    p.faceLock = { x: fx, y: fy, until: performance.now() + (T + LOCK_S) * 1000 };
+    p.faceLock = { x: fx, y: fy, left: T + LOCK_S };   // (in game time, as the blow lands: entities.js counts it down)
     // (the step in, plan B8: the fist meets them at its reach, carried by the body till the frame it lands; entities.js lunge.
     // Short against somebody standing their ground, long at somebody running; none at somebody on the ground)
     // (somebody standing straight, out of their guard: their chin further back, the step as much longer, UPRIGHT)
@@ -471,8 +471,10 @@ export class Brawl {
     F.ground = (F.ground || 0) + 1; F.hitAt = g.time; F.t = Math.max(F.t, GROUND_KO);
     if (by) Audio.noiseHit(120, 0.16, 0.6);   // (yours sounded as it landed: land)
     if (F.ground >= LETHAL) { this.kill(F, c, dir, by); return; }
-    // (low and along the ground, no hop: the body shifts, it is not lifted; plan B13)
-    e.down = { seq: ++this.seq, kind: 'ko', v: [dir[0] * 0.4, 0.1, dir[1] * 0.4], hit: 'torso', hv: [dir[0] * 1.5, 0.25, dir[1] * 1.5] };
+    // (low and along the ground, no hop: the body shifts, it is not lifted; plan B13. Nilo, off his spot by nothing: he gets up
+    // there, npcDown)
+    const v = F.id === 'nilo' ? 0 : 0.4, hv = F.id === 'nilo' ? 0.6 : 1.5;
+    e.down = { seq: ++this.seq, kind: 'ko', v: [dir[0] * v, 0.1, dir[1] * v], hit: 'torso', hv: [dir[0] * hv, 0.25, dir[1] * hv] };
     this.sendNpc(F, true);
   }
   // Dead: the body lies there, loose (this game holds it BODY_S, or until you are BODY_FAR away), and the world is told

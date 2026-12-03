@@ -692,11 +692,12 @@ export class Actors {
       const frozen = m.freeze > 0;
       if (frozen) { m.freeze -= dt; m.acc = 0; }
       const bones = !frozen && m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
-      // (out of sight, nothing is walked; coming back into sight after long unposed, what it walked is taken from its speed,
-      // not the metres since it left: no lunge of a step, and someone walking shows up mid-stride, not with the legs together
-      // starting a step while the body already goes: distance 0 over 0.5 s read as a stop, persona.js update)
-      if (tier === 3) m.walk = m.walkT = 0;
-      else if (bones && m.acc > 0.5) { m.walk = m.speed * bdt; m.walkT = bdt; }
+      // (out of sight, nothing is walked; coming back into sight (after any time out of it, m.hid) or after long unposed, what
+      // it walked is taken from its speed, not the metres since it left: no lunge of a step, and someone walking shows up
+      // mid-stride, not with the legs together starting a step while the body already goes: a frame's metres over the whole
+      // gap read as a stop, persona.js update)
+      if (tier === 3) { m.walk = m.walkT = 0; m.hid = true; }
+      else if (bones && (m.hid || m.acc > 0.5)) { m.walk = m.speed * bdt; m.walkT = bdt; m.hid = false; }
       if (bones) m.acc = 0;
       if (bones) {
         // (the root where it goes this frame, for what is planted in the world while posing: the guard's feet, stanceLegs)
@@ -822,6 +823,7 @@ export class Actors {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
     // (a way started while another still runs goes on moving: not from a standstill, plan T2.2)
     const k0 = tr.on ? 0.12 : 0;
+    tr.last ||= new THREE.Vector3();
     tr.from.copy(m.bodyF); tr.k = k0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseDur(from, to, duck); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = k0;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
     // (down from standing: the hip falls onto the seat and settles; up to standing: a moment's lean before the hip rises)
@@ -877,9 +879,10 @@ export class Actors {
       if (!tr.sounded && tr.toK && !tr.veh && tr.k >= 0.85) { tr.sounded = true; if (m === this.player) this.game?.rest?.thud?.(); }
       const hy = P.hipY || 0.9;
       TR.p0.set(0, hy, 0).applyMatrix4(tr.from); TR.p1.set(0, hy, 0).applyMatrix4(live);
-      // (far apart at the start, it was not a pose: a teleport, a death, coming into sight; nothing in between. Only then: a
-      // target that moves off later (a remote player arriving, the player walking away) is followed, not snapped to)
-      const far = tr.first && TR.p0.distanceTo(TR.p1) > 3; tr.first = false;
+      // (far apart at the start, it was not a pose: a teleport, a death, coming into sight; nothing in between. Later, only a
+      // target that jumps between two frames (a /tp, a door into another scene): one that moves off (a remote player
+      // arriving, the player walking away) is followed, not snapped to)
+      const far = (tr.first ? TR.p0 : tr.last).distanceTo(TR.p1) > 3; tr.first = false; tr.last.copy(TR.p1);
       if (tr.k >= 1 || far) tr.on = false;
       else {
         const k = tr.k, cl = v => Math.min(1, Math.max(0, v));
@@ -922,7 +925,7 @@ export class Actors {
         // floor by an ankle's height upright, by nothing lying flat (a lying ankle is a hand's breadth lower than a standing
         // one): the ends are never lifted)
         if (tr.guard) {
-          const B2 = P.r?.bones, floorY = (tr.lieFrom ? live : tr.from).elements[13] + 0.06 * TR.s.y * Math.max(0, Math.cos(th));
+          const B2 = P.r?.bones, floorY = (tr.lieFrom ? live : tr.from).elements[13] + 0.06 * TR.s.y * (P.kid ? KID_REF : 1) * Math.max(0, Math.cos(th));   // (a child is built small, not scaled)
           let low = Infinity;
           for (const ft of [B2?.footR, B2?.footL]) if (ft) low = Math.min(low, ft.getWorldPosition(TR.v).y);
           if (low < floorY) { m.root.position.y += floorY - low; TR.f.elements[13] += floorY - low; }
@@ -1296,8 +1299,7 @@ export class Actors {
     const still = e.mount || e.boat || e.aboard || m.swimK > 0.5 || (e.remote && m.tr?.on && !m.tr.veh), ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
     const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * Math.max(dt, m.walkT || 0)); m.walk = m.walkT = 0;
     // 1: the walk
-    P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);
-    // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
+    P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);   // (gait: the player's three speeds, entities.js)
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
@@ -1324,7 +1326,7 @@ export class Actors {
       let reach = 0;
       for (let i = 0; i < 2; i++) { const a = P.legs[i].rotation.x, b = a + P.shins[i].rotation.x; reach = Math.max(reach, Lt * Math.cos(a) + Ls * Math.cos(b)); }
       P.body.position.y -= Math.max(0, Lt + Ls - reach);
-      bendTrunk(P, C.lean * c);   // (after the legs: the hip takes a little of it, the feet stay)
+      bendTrunk(P, C.lean * c, !pz);   // (after the legs: the hip takes a little of it, the feet stay; easing out onto a seat, no hinge under the seated legs)
       P.head.rotation.x = -C.lean * 0.8 * c;
       if (m.holdTool && m.toolIdle && !busy && m.hand) { P.arms[P.toolArm].rotation.x += 0.2 * c; m.hand.rotation.x = -1.1 * c; }   // (a tool held crouching: upright beside the knee, not across the legs)
     } else P.head.rotation.x = busy === 'push' ? -(P.pushFit?.lean ?? 0.22) * 0.7 : 0;   // (leaning on the wheelbarrow, the head up: it looks ahead)

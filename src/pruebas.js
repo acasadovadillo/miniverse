@@ -324,7 +324,7 @@ function openBig(game, x, y, r = 3) {
   const o = (game.scene.placedNear?.(x, y, r) || []).filter(q => BULKY[q.placed]).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!o) return false;
   if (BULKY[o.placed].prey) C.butcher(o);
-  else { selectTool(game, 'hacha'); for (let i = 0; i < 3; i++) { game.gather.cooldown = 0; C.split(o); } }
+  else { selectTool(game, 'hacha'); for (let i = 0; i < 3; i++) { game.gather.cooldown = 0; C.split(o); game.gather.flushStrike(); } }
   return true;
 }
 // B › Remove on that tile, holding it as a player does what is not his latest work (build.js needsHold): the hold is over at once
@@ -597,7 +597,7 @@ async function soloTests(game) {
     };
     const drops = [], floats = [];
     const g = { world, scene: world, time: 1, rules: {}, weatherLock: null, live: { guest: false }, ranch: { farm: { seen } }, stats: { add() {} }, skills: { gain() {}, bonus: () => 0 },
-      days: { dayIndex: 100, base, weatherFor: weather }, gather: { spawnDrops: (o, r) => drops.push(...r.drops), float: s => floats.push(s), chips() {}, spend: () => true }, player: { x: 0, y: ty, face: { x: 0, y: -1 } }, inv: { remove() {}, held: null, count: () => 0 } };
+      days: { dayIndex: 100, base, weatherFor: weather }, gather: { spawnDrops: (o, r) => drops.push(...r.drops), float: s => floats.push(s), chips() {}, spend: () => true, faceUse() {}, strikeAt(item, run) { this.strike = run; }, flushStrike() { const r = this.strike; this.strike = null; r?.(); } }, player: { x: 0, y: ty, face: { x: 0, y: -1 } }, inv: { remove() {}, held: null, count: () => 0 } };
     const F = new Farm(g);
     F.land = () => ({ Tl, swamp: false }); F.reset({});
     const at = (x = 0) => [x, ty], d = world.delta(0, Math.floor(ty / CHUNK), true);
@@ -890,7 +890,7 @@ async function soloTests(game) {
     const P = pestLab({ season: 0 }); P.crop('nabo', 2); P.d.weeds = { [P.k()]: P.day - 3 }; const said = P.F.status(...P.at()); check(said.includes(t('farm.state.weedy', { text: '' }).trim().replace(/^·\s*/, '')), said);
     P.g.aimTile = () => P.at(); const tg = P.F.target(P.g.player, null, null); check(tg?.label === t('farm.weed.pull') && tg.auto, JSON.stringify(tg));
     check(P.F.target(P.g.player, { id: 'azada' }, { tool: 'azada' })?.label === t('farm.weed.pull') && P.F.target(P.g.player, { id: 'hacha' }, { tool: 'hacha' }) === null, 'the hoe, or any tool');
-    P.g.gather.cooldown = 0; P.F.pull(...P.at()); check(P.d.weeds[P.k()] === undefined && P.c().id === 'nabo' && P.drops.some(r => r[0] === 'fibra') && P.g.gather.cooldown > 0.5, JSON.stringify([P.drops, P.g.gather.cooldown]));
+    P.g.gather.cooldown = 0; P.F.pull(...P.at()); P.g.gather.flushStrike(); check(P.d.weeds[P.k()] === undefined && P.c().id === 'nabo' && P.drops.some(r => r[0] === 'fibra') && P.g.gather.cooldown > 0.5, JSON.stringify([P.drops, P.g.gather.cooldown]));
     P.bed(1); P.d.weeds[P.k(1)] = P.day; P.F.pull(...P.at(1)); check(P.d.weeds[P.k(1)] !== undefined, 'two in one go');
     // (an old field: nothing on it; and weeds travel tile by tile)
     const O = farmLab({ season: 0 }); O.crop('nabo', 1); O.dawn(5, true); check(!O.d.weeds && !O.c().pd, 'an old field, dirty');
@@ -1065,7 +1065,7 @@ async function soloTests(game) {
       // (without the shovel it says so; with it, E on the house or the pile takes it all)
       inv().selected = inv().slots.findIndex(s => !s); check(aims[0].act().text.includes('12') && aims[0].act().text === t('farm.muck_out.need_shovel', { n: 12 }), aims[0].act().text); aims[0].act().run(); check(D(home).manure[hk] === 12, 'taken with the hands');
       const house = () => w().placedObjectAt(...home); check(R.objectAction(house()).text.includes(t('farm.stable_dirty', { text: '' })), R.objectAction(house()).text);
-      selectTool(game, 'pala'); game.gather.cooldown = 0; const n0 = inv().count('manure'); check(R.objectAction(house()).text === t('farm.muck_out', { n: 12 }), R.objectAction(house()).text); R.objectAction(house()).run(); check(inv().count('manure') === n0 + 12 && !D(home).manure[hk], `mucked out: ${inv().count('manure') - n0}`);
+      selectTool(game, 'pala'); game.gather.cooldown = 0; const n0 = inv().count('manure'); check(R.objectAction(house()).text === t('farm.muck_out', { n: 12 }), R.objectAction(house()).text); R.objectAction(house()).run(); game.gather.flushStrike(); check(inv().count('manure') === n0 + 12 && !D(home).manure[hk], `mucked out: ${inv().count('manure') - n0}`);
       check(!R.muckAction(home) && itemIcon('manure') && weightOf('manure') > 0 && priceOf('manure') === 2, 'an empty pile, or manure has no icon, weight or price');
       // (taken down, what it has falls out; the bin with something is not moved)
       D(home).manure[hk] = 3.5; check(R.spillOf(house()).join() === 'manure,3', `spills ${R.spillOf(house())}`);
@@ -1638,7 +1638,7 @@ async function soloTests(game) {
       const before = ['carne_vaca', 'piel', 'hueso'].map(count); let hits = 0;
       for (; R.animals.includes(a) && hits < 14; hits++) {
         put(); aimAt(a.x, 0.9, a.y); g.cooldown = 0; g.target = g.pickTarget(); check(g.target?.prey === a, `no le apunto: ${g.target?.label}`);
-        g.use();
+        g.use(); g.flushStrike();
         if (!hits) { check(a.hurt > 0, 'no parpadea'); check(a.panic > game.time, 'no huye'); await frames(30); check(Math.hypot(a.x - X - 1.4, a.y - Y) > 0.5, 'no se mueve al huir'); }
       }
       check(!R.animals.includes(a), `sigue viva tras ${hits} golpes`); check(hits >= 3 && hits <= 4, `${hits} golpes de espada`);
@@ -1648,7 +1648,7 @@ async function soloTests(game) {
       await goTo(game, X, Y);
       // La cría, solo un trozo de carne
       const lana = count('lana'), meat = count('carne_cordero'), c = R.summon('oveja', X + 1.4, Y); c.born = R.today; c.young = true; c.wait = 9999;
-      for (let i = 0; i < 9 && R.animals.includes(c); i++) game.hunt.hit(c, ITEMS.espada);
+      for (let i = 0; i < 9 && R.animals.includes(c); i++) { game.hunt.hit(c, ITEMS.espada); game.gather.flushStrike(); }
       check(!R.animals.includes(c), 'la cría sigue viva'); await collectDrops(game);
       check(count('carne_cordero') === meat + 1 && count('lana') === lana, 'la cría suelta de más');
       await goTo(game, X, Y); draw();
@@ -1670,7 +1670,7 @@ async function soloTests(game) {
       check(!W.list.includes(d) || Math.hypot(d.x - at2[0], d.y - at2[1]) > 1, 'no huye de quien va de pie');
       if (!W.list.includes(d)) W.list.push(d);
       d.x = X + 1.3; d.y = Y; const v = count('carne_venado');
-      for (let i = 0; i < 9 && W.list.includes(d); i++) { game.hunt.hit(d, ITEMS.espada); check(i || d.scared > game.time, 'no se asusta'); }
+      for (let i = 0; i < 9 && W.list.includes(d); i++) { game.hunt.hit(d, ITEMS.espada); game.gather.flushStrike(); check(i || d.scared > game.time, 'no se asusta'); }
       check(!W.list.includes(d), 'el ciervo sigue vivo'); check(!game.carry.bigNow || openBig(game, d.x, d.y), 'the deer left no carcass');
       await collectDrops(game); check(count('carne_venado') >= v + 1, 'el ciervo no suelta carne');   // (finished off with blows: one star, quality.js)
       // Todo lo que sueltan existe y vale algo, y la carne se asa en la cocina y alimenta más
@@ -1754,7 +1754,7 @@ async function soloTests(game) {
       check(document.body.classList.contains('aiming'), 'no sale la cruceta');
       check(game.aimed()?.e === m, `en la cruceta: ${game.aimed()?.kind}`);
       const t = g.pickTarget(); check(t?.use && t.label.includes('esqueleto'), `objetivo: ${t?.label}`);
-      const hp = m.hp; g.cooldown = 0; g.target = t; g.use(); check(m.hp < hp, 'no le pega');
+      const hp = m.hp; g.cooldown = 0; g.target = t; g.use(); g.flushStrike(); check(m.hp < hp, 'no le pega');
       // Sin apuntarle, no (aunque esté delante)
       CAM.yaw = 0.9; draw(); draw(); center(); check(game.aimed()?.e !== m, 'sigue en la cruceta sin mirarle');
       inv().add('espada', 1);
@@ -7218,7 +7218,7 @@ async function soloTests(game) {
     const down = near('log', p().x, p().y, 3); check(down, 'not on the ground');
     // The axe splits it where it lies: three blows, 2 wood
     selectTool(game, 'hacha');
-    const wood = inv().count('madera'); for (let i = 0; i < 3; i++) C.split(down);
+    const wood = inv().count('madera'); for (let i = 0; i < 3; i++) { C.split(down); game.gather.flushStrike(); }
     check(!near('log', down.x, down.y, 0), 'three blows and it is still there');
     await collectDrops(game); check(inv().count('madera') >= wood + 2, `wood: ${inv().count('madera') - wood}`);
     // The bench: 10 planks
