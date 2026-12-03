@@ -674,11 +674,18 @@ export class Carry {
     if (g.mouse) { const a = g.aimed(); return a?.kind === 'placed' && a.o.placed === 'log' ? a.o : null; }
     return (g.scene.placedNear?.(p.x, p.y, 1.7) || []).find(o => o.placed === 'log') || null;
   }
+  // (the axe's gesture on the click, facing the log; the blow when the edge comes down on it: gather.js strikeAt, plan U1)
   split(o) {
-    const g = this.game, k = String(o.tile), wait = this.notYours(o);
-    g.gather.cooldown = COOLDOWN;
+    const g = this.game, G = g.gather, wait = this.notYours(o), slot = g.inv.selected;
+    G.cooldown = COOLDOWN;
     if (wait) { if (g.time - this.saidAt > SAY_EVERY) { this.saidAt = g.time; this.say(wait); Audio.error(); } return; }
-    if (!g.gather.spend('hacha')) return;
+    G.faceUse(o.x, o.y);
+    G.strikeAt(g.inv.held?.id || null, () => this.chop(o, slot));
+  }
+  // (the log still lying there: not split or taken meanwhile)
+  chop(o, slot) {
+    const g = this.game, k = String(o.tile), raw = g.scene.at?.('placed', ...o.tile);
+    if (!raw || String(raw).split('@')[0] !== 'log' || !g.gather.spend('hacha', slot)) return;
     const n = (this.splits.get(k) || 0) + 1;
     g.gather.chips(o.x, o.y, 'wood');
     Audio.chop();

@@ -704,14 +704,21 @@ export class Farm {
     const more = this.status(tx, ty, 'under');
     return this.say('weeds', '', tx, ty, more ? `${t('farm.weed.pull')} · ${more}` : t('farm.weed.pull'));
   }
-  // Pull the weeds of a tile, by hand or with the hoe: a fiber and, now and then, some seeds
+  // Pull the weeds of a tile, by hand or with the hoe: a fiber and, now and then, some seeds. The gesture on the click, what
+  // it does when the hand or the hoe gets there (gather.js strikeAt, plan U1); weeds pulled meanwhile by someone else, nothing
   pull(tx, ty) {
-    const g = this.game, d = this.d(tx, ty), k = key(tx, ty), hoe = ITEMS[g.inv.held?.id]?.tool === 'azada';
-    if (!this.weedy(d, k) || g.gather.cooldown > 0) return;
-    if (hoe && !g.gather.spend('azada')) return;
+    const g = this.game, G = g.gather, hoe = ITEMS[g.inv.held?.id]?.tool === 'azada', slot = g.inv.selected;
+    if (!this.weedy(this.d(tx, ty), key(tx, ty)) || G.cooldown > 0) return;
+    G.cooldown = PULL[hoe ? 1 : 0];
+    G.faceUse(tx + 0.5, ty + 0.5);
+    G.strikeAt(hoe ? g.inv.held.id : null, () => this.pulled(tx, ty, hoe, slot));
+  }
+  pulled(tx, ty, hoe, slot) {
+    const g = this.game, d = this.d(tx, ty), k = key(tx, ty);
+    if (!this.weedy(d, k)) return;
+    if (hoe && !g.gather.spend('azada', slot)) return;
     delete d.weeds[k];
     this.forget();
-    g.gather.swing = 0.25; g.gather.swingItem = hoe ? g.inv.held.id : null; g.gather.cooldown = PULL[hoe ? 1 : 0];
     g.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: GRASS_DROPS });
     g.gather.chips(tx + 0.5, ty + 0.5, 'leaf', 8);
     this.world.touchAround(tx, ty);

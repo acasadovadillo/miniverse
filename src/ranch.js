@@ -1166,12 +1166,19 @@ export class Ranch {
     if (!this.emptyShovel()) { const text = tr(ITEMS[this.game.inv.held?.id]?.tool === 'pala' ? 'farm.muck_out.full_shovel' : 'farm.muck_out.need_shovel', { n }); return { text, run: () => { this.game.gather.float(text, '#ffb0a0'); Audio.error(); } }; }
     return { text: tr('farm.muck_out', { n }), run: () => this.muckOut(tile) };
   }
+  // (the shovel's gesture on the click, facing the pile; the pile taken when the blade gets there: gather.js strikeAt, plan U1)
   muckOut(tile) {
+    const g = this.game, d = this.world.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK)), k = `${tile[0]},${tile[1]}`;
+    if (Math.floor(d?.manure?.[k] || 0) < 1 || !this.emptyShovel() || g.gather.cooldown > 0) return;
+    const at = this.heapSpot(tile, d, k) || [tile[0] + 0.5, tile[1] + 0.5], slot = g.inv.selected;
+    g.gather.cooldown = 0.5;
+    g.gather.faceUse(at[0], at[1]);
+    g.gather.strikeAt(g.inv.held.id, () => this.mucked(tile, at, slot));
+  }
+  // (what is left of the pile then: mucked out meanwhile by someone else, nothing)
+  mucked(tile, at, slot) {
     const g = this.game, d = this.world.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK)), k = `${tile[0]},${tile[1]}`, n = Math.floor(d?.manure?.[k] || 0);
-    if (n < 1 || !this.emptyShovel() || g.gather.cooldown > 0) return;
-    const at = this.heapSpot(tile, d, k) || [tile[0] + 0.5, tile[1] + 0.5];
-    g.gather.swing = 0.25; g.gather.swingItem = g.inv.held.id; g.gather.cooldown = 0.5;
-    if (!g.gather.spend('pala')) return;
+    if (n < 1 || !this.emptyShovel() || !g.gather.spend('pala', slot)) return;
     const left = d.manure[k] - n;
     if (left > 0) d.manure[k] = left; else delete d.manure[k];
     const over = g.inv.add('manure', n);

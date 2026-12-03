@@ -111,11 +111,17 @@ export class Hunt {
     if (!e) return null;
     return { tile: null, ok: true, auto: true, prey: e, label: t('hunt.attack', { target: e.name || kindNoun(e) }), use: () => this.hit(e, def) };
   }
-  // Un golpe (lo da tu juego): si el mundo lo lleva otro, se lo pide
+  // Un golpe (lo da tu juego): si el mundo lo lleva otro, se lo pide. The gesture on the click, the blow when the weapon gets
+  // there (combat.js swing)
   hit(e, def) {
+    const g = this.game, slot = g.inv.held ? g.inv.selected : null;
+    g.combat.swing(() => this.struck(e, def, slot));
+  }
+  struck(e, def, slot) {
     const g = this.game, c = g.combat, p = g.player;
-    c.swing();
-    const dmg = c.blow(def);
+    // (dead or gone meanwhile, killed by an arrow or another player: nothing. A guest's word goes to the host, who judges)
+    if (!this.canHit(e) || g.scene !== g.world || (!g.live.guest && !g.ranch.animals.includes(e) && !g.wildlife.list.includes(e))) return;
+    const dmg = c.blow(def, slot);
     e.hurt = HURT;
     if (ANIMALS[e.type].wild) e.lockAsk = g.time;   // (if it bleeds, its trail is locked for you: see damage and wildlife netList)
     g.gather.chips(e.x, e.y, PREY[e.type].chips || 'dirt', 4);
