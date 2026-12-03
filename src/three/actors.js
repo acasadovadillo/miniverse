@@ -6,7 +6,7 @@
 // con su nombre encima.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
-import { poseTime, LYING, lowLie } from '../posemotion.js';
+import { poseTime, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
 import { RISE_S } from '../down.js';
 import { mesh, mergeInto, G, M } from './shapes.js';
@@ -50,7 +50,7 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // (asientos, camas y barca se calibraron con los muñecos de antes: la persona realista se ajusta a esas medidas. La
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
-const SEAT_HIP = 0.36, LIE_LEN = 1.36, KID_REF = 0.66;
+const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
 // (the way into a pose: its scratch, and the bones it blends)
 const TR = { live: new THREE.Matrix4(), f: new THREE.Matrix4(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), p1: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
 const ease = k => k * k * (3 - 2 * k);
@@ -585,7 +585,8 @@ export class Actors {
       P.r.root.position.y = lying ? -(P.height - LIE_LEN * (P.kid ? KID_REF : 1)) : 0;
       if ((e.kid && e.lying) || (pz && lying)) {}
       else if (pz) { P.facing = pz.yaw; P.root.rotation.y = pz.yaw; }
-      else if (yaw !== null) P.facing = yaw;
+      // (just up from lying: the heading at once, not swept round from 0 while the way runs; m.poseKind is still last frame's)
+      else if (yaw !== null) { P.facing = yaw; if (LYING.has(m.poseKind) && !lying) P.root.rotation.y = yaw; }
       if (e.mount && e.driving && e.cartPose) P.facing = e.cartPose.yaw;   // (on a cart's bench: facing as the cart; the horse turns apart, driveHorse)
       if (m.horse) {   // (el caballo del jinete, con el pelaje del suyo; and its saddlebags, as full as they look: horseFill 0..2)
         const coat = e.horseCoat || 'castano', f = e.horseFill, bagK = e.horseBags ? 1 + (f === 0 || f === 1 || f === 2 ? f : 1) : 0;
@@ -753,8 +754,10 @@ export class Actors {
   // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
   trStart(m, P, from, to, duck = false, veh = null) {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
-    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh;
+    tr.from.copy(m.bodyF); tr.k = 0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseTime(from, to) * (duck ? 1.25 : 1); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = 0;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
+    // (sitting on the floor to lying and back: the hip stays, rest.js floor; the trunk hinges, the legs stay flat)
+    tr.floorPair = (from === 'floorSit' || from === 'floorLie') && (to === 'floorSit' || to === 'floorLie');
     tr.on = true;
     // (the bones as they were drawn: what they come from)
     const b = tr.bones; b.length = 0;
@@ -765,13 +768,17 @@ export class Actors {
     const tr = m.tr;
     if (!tr?.on) return;
     const k = Math.min(1, tr.k), w = ease(k), bump = Math.sin(Math.PI * k), b = tr.bones;
+    tr.kb = k;   // (where the bones were put: the floor's pair pitches by it, trFrame, so legs and pitch never part by a frame)
     let i = 0;
     for (const o of trBonesOf(P)) { o.rotation.x = b[i] + (o.rotation.x - b[i]) * w; o.rotation.y = b[i + 1] + (o.rotation.y - b[i + 1]) * w; o.rotation.z = b[i + 2] + (o.rotation.z - b[i + 2]) * w; i += 3; }
     if (P.body) P.body.position.y = tr.bodyY + (P.body.position.y - tr.bodyY) * w;
     // (the gesture of the way: lying down or getting up from lying, through sitting, the knees up; to or from a seat, leaning
     // forward over the feet with the hands out; to or from the floor, deep down on the knees)
     const lie = tr.lieTo || tr.lieFrom, floor = tr.fromK === 'floorSit' || tr.toK === 'floorSit', A = P.arms || [];
-    if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
+    // (the floor's sit ⇄ lie: the thighs' blend and the pitch share one weight, so they always add up to flat on the ground;
+    // on top, the back rounds, the chin to the chest, down onto the elbows and up off them)
+    if (tr.floorPair) { if (P.torso) P.torso.rotation.x += 0.3 * bump; if (P.head) P.head.rotation.x += 0.3 * bump; for (const a of A) a.rotation.x += 0.45 * bump; for (const f of P.fore || []) f.rotation.x -= 1.0 * bump; }
+    else if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
     else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
     else if (!tr.veh) { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
     // (a horse: the far leg swung up over the saddle, the hands on it, leaning in; a boat or a cart: a step up or down)
@@ -796,7 +803,7 @@ export class Actors {
       if (tr.k >= 1 || TR.p0.distanceTo(TR.p1) > 3) tr.on = false;
       else {
         const k = tr.k, cl = v => Math.min(1, Math.max(0, v));
-        const wh = ease(tr.lieTo ? cl(k / 0.6) : tr.lieFrom ? cl((k - 0.3) / 0.7) : k), wr = ease(tr.lieTo ? cl((k - 0.3) / 0.7) : tr.lieFrom ? cl(k / 0.65) : k);
+        const wh = ease(tr.floorPair ? tr.kb : tr.lieTo ? cl(k / 0.6) : tr.lieFrom ? cl((k - 0.3) / 0.7) : k), wr = tr.floorPair ? wh : ease(tr.lieTo ? cl((k - 0.3) / 0.7) : tr.lieFrom ? cl(k / 0.65) : k);   // (the floor's pair: no windows, the pitch with the bones)
         tr.from.decompose(TR.v, TR.q0, TR.s); live.decompose(TR.v, TR.q1, TR.s);   // (position, turn, scale: the scale is the live one)
         TR.q0.slerp(TR.q1, wr); TR.p0.lerp(TR.p1, wh);
         TR.v.set(0, hy, 0).multiply(TR.s).applyQuaternion(TR.q0); TR.p0.sub(TR.v);

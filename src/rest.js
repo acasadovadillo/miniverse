@@ -10,10 +10,16 @@ import { nearX } from './world/planet.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
-import { poseTime, RISE_LOCK } from './posemotion.js';
+import { poseTime, RISE_LOCK, LIE_LEN, KID_REF } from './posemotion.js';
 import { floorAt } from './entities.js';
+import { collide } from './physics.js';
 
-const LIE_END = 0.7;   // m: a body lain on the floor reaches a little further than this from where one stood, both ways (head and feet)
+const END_IN = 0.15;   // m: up on a bed or a rock, the two points checked are this far in from the lying body's ends
+// Lying back from sitting on the floor: the hip stays where it sat and the head goes where the back was. If that is in a
+// wall, a fence or a bed's side, the body goes forward along where it faced, by SLIDE_STEP up to SLIDE_MAX, until the head
+// and the back (HEAD_R round) are clear; it lies anyway if they never are. Without a body (the server): the hip's height
+// and the spot's distance ahead of it (D, rest.js floor) of a 1.70 m one
+const SLIDE_STEP = 0.1, SLIDE_MAX = 0.6, HEAD_R = 0.12, BACK_FROM = 0.25, BACK_STEP = 0.2, HIP_Y = 0.9, HIP_D = 0.55;
 const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0.1, BED = 0.6, FLOOR_LIE = 0.14, FLOOR_SIT = -0.28;
 // (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
 const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
@@ -25,7 +31,7 @@ const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anch
 export class Rest {
   constructor(game) { this.game = game; }
   get p() { return this.game.player; }
-  reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; }
+  reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; this.hipAt = null; }
   // Mirando hacia (dx, dy): el ángulo del modelo (z+ hacia delante)
   static yaw(dx, dy) { return Math.atan2(dx, dy); }
 
@@ -134,15 +140,45 @@ export class Rest {
     if (p.swim || p.depth > 0.3) { hud.toast('En el agua no', 'warn'); return false; }   // (nadando, o con el agua por las rodillas)
     const was = p.pose?.kind;
     if (was === kind) { this.stand(); return true; }
-    // (up on a bed or a rock, entities.js floorAt: sat or lain up there, not sunk to the ground under it; lying, only if
-    // the body's two ends are as high (it reaches a bit over LIE_END behind and ahead of where one stands, three/actors.js
-    // LIE_LEN): not half of it in the air off a bed's end. From another posture, from where one stands up: back)
-    const [bx, by, z] = was && this.back ? this.back : [p.x, p.y, p.floor || 0], lx = bx - p.face.x * 0.5, ly = by - p.face.y * 0.5;
-    const near = z > 0.02 && kind === 'floorLie' ? this.game.scene?.collidersNear?.(bx, by) : null;
-    if (near && [-LIE_END, LIE_END].some(k => Math.abs(floorAt(bx + p.face.x * k, by + p.face.y * k, near, z) - z) > 0.05)) return false;
+    // (from another posture, from where one stands up: back. Lying, from sitting: the hip where it sat, hipAt; from standing
+    // (/lie), where one stands. Read before stand() clears it)
+    const [bx, by, z] = was && this.back ? this.back : [p.x, p.y, p.floor || 0], h = this.hipAt || [bx, by];
+    let spot = null;
+    if (kind === 'floorLie') {
+      // (the lying frame, three/actors.js: the head at the spot − LIE_LEN·f, the feet at + a·f, a = height − LIE_LEN; the spot
+      // ahead of the hip by D = hipY − a, so the hip stays and the trunk hinges back about it, the heels where they were)
+      const P = this.game.view3d?.actors?.player?.person, L = P ? LIE_LEN * (P.kid ? KID_REF : 1) : LIE_LEN, hy = P?.hipY || HIP_Y;
+      const D = P ? hy - (P.height - L) : HIP_D, fx = p.face.x, fy = p.face.y;
+      // (the trunk from BACK_FROM behind the hip to the top of the head, every BACK_STEP: a thin wall is not jumped over)
+      const top = L - D, hit = s => { for (let b = BACK_FROM; b < top + BACK_STEP; b += BACK_STEP) { const k = s - Math.min(b, top); if (this.wallAt(h[0] + fx * k, h[1] + fy * k, z)) return true; } return false; };
+      let s = 0;
+      while (s < SLIDE_MAX - 1e-6 && hit(s)) s += SLIDE_STEP;
+      if (hit(s)) s = 0;   // (never clear: lie where one is)
+      const ax = h[0] + fx * s, ay = h[1] + fy * s;   // (the hip: where it sat, unless the wall pushed it on)
+      // (up on a bed or a rock, entities.js floorAt: sat or lain up there, not sunk to the ground under it; lying, only if
+      // the body's two ends are as high: not half of it in the air off a bed's end)
+      const near = z > 0.02 ? this.game.scene?.collidersNear?.(ax, ay) : null;
+      if (near && [-(L - D) + END_IN, hy - END_IN].some(k => Math.abs(floorAt(ax + fx * k, ay + fy * k, near, z) - z) > 0.05)) return false;
+      spot = [ax + fx * D, ay + fy * D];
+    }
     if (was) this.stand();
     const yaw = Rest.yaw(p.face.x, p.face.y);
-    return !!this.take(kind === 'floorLie' ? { kind, yaw: yaw + Math.PI, h: FLOOR_LIE } : { kind, yaw, h: FLOOR_SIT }, kind === 'floorLie' ? lx : p.x, kind === 'floorLie' ? ly : p.y, z);
+    // (lying: facing as one sat, the head behind; no half turn: actors.js draws a hinge about the hip, not a roll)
+    const ok = !!this.take(kind === 'floorLie' ? { kind, yaw, h: FLOOR_LIE } : { kind, yaw, h: FLOOR_SIT }, spot ? spot[0] : p.x, spot ? spot[1] : p.y, z);
+    if (ok && kind === 'floorSit') this.hipAt = [p.x, p.y];   // (where the hip sits: lying back keeps it there)
+    return ok;
+  }
+  // Something solid where a head lying on the floor at (x, y) would be, z up: a wall, a fence, a bed's side, a tree (what
+  // stops one walking, physics.js collide; not the rocks one climbs nor what only stops one down at its foot), or a cave's rock
+  wallAt(x, y, z = 0) {
+    const sc = this.game.scene;
+    if (!sc) return false;
+    if (!sc.waterDepth && sc.blocked?.(x, y)) return true;
+    const near = sc.collidersNear?.(x, y);
+    if (!near?.length) return false;
+    const q = { x, y };
+    collide(q, near.filter(c => c.top === undefined && !c.dig && !c.pond && !(c.zmax !== undefined && z > c.zmax) && !(c.zmin !== undefined && z < c.zmin) && !(c.mattress && z > c.mattress.h - 0.05)), HEAD_R);
+    return Math.hypot(q.x - x, q.y - y) > 1e-4;
   }
   // Shift alone (input.js): a tap or a hold (SHIFT_HOLD). Standing: a tap crouches, a hold sits on the floor. Crouching: a
   // tap stands up, a hold sits. Sitting on the floor: a tap gets up crouching, a hold lies down face up. Lying on the
@@ -176,6 +212,7 @@ export class Rest {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
+    this.hipAt = null;   // (floor sets it again after a floorSit)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
     Audio.place();
     return true;
@@ -188,6 +225,7 @@ export class Rest {
     p.sleeping = false;   // (asleep in bed until you get up: needs.js sleep, st.zz)
     p.bathing = false;    // (in a tub: body.js, st.ba)
     this.twin = null;
+    this.hipAt = null;
     if (this.back) [p.x, p.y, p.z] = this.back;
     this.back = null;
   }
