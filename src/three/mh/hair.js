@@ -173,13 +173,13 @@ function statics(s) {
 let strandTex = null;
 function strands() {
   if (strandTex) return strandTex;
-  strandTex = new THREE.TextureLoader().load(mhUrl('hair-strands.png'), () => { strandTex.userData.ready = true; });
+  strandTex = new THREE.TextureLoader().load(mhUrl('hair-strands.png'), () => { strandTex.userData.ready = true; }, undefined, () => { strandTex.userData.failed = true; });
   strandTex.colorSpace = THREE.NoColorSpace;
   strandTex.wrapS = THREE.ClampToEdgeWrapping; strandTex.wrapT = THREE.RepeatWrapping;
   strandTex.anisotropy = 4;
   return strandTex;
 }
-export const hairTextureReady = () => !strandTex || !!strandTex.userData.ready;
+export const hairTextureReady = () => !strandTex || !!(strandTex.userData.ready || strandTex.userData.failed);   // (failed: nothing more to wait for)
 // One material per pass and kind (hair, beard): the colour, roots, ends, grey and highlights from uniforms; the light as
 // hair takes it, wrapped round and with two highlights along the strands (Kajiya and Kay: a white one, and a second of the
 // hair's colour a little lower)

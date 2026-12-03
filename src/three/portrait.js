@@ -76,7 +76,8 @@ const blank = () => { const c = document.createElement('canvas'); c.width = c.he
 const WAIT_MS = 20000;   // the longest a portrait waits for the pack and its photos; then it is painted as it is
 
 // El retrato de un look, como lienzo de PORTRAIT_SIZE × PORTRAIT_SIZE (fondo transparente). Until its person can be drawn
-// whole, an empty canvas that is not kept (portraitSoon waits for it); force: painted anyway (and kept if it has its body)
+// whole, an empty canvas that is not kept (portraitSoon waits for it); force: painted anyway, but kept only if whole (a
+// face painted before its photos came is black: the next ask paints it again)
 export function portrait3D(look, { force = false } = {}) {
   const k = JSON.stringify(look);
   if (cache.has(k)) return cache.get(k);
@@ -90,7 +91,7 @@ export function portrait3D(look, { force = false } = {}) {
     return out;
   }
   if (!force && !whole(p)) { p.mhb?.skel.dispose(); p.r.mesh.skeleton?.dispose(); p.dispose(); return blank(); }   // (its shape stays made: ingame.js keeps it)
-  const keep = !p.mhWant || !!p.mhb;
+  const keep = whole(p);
   const own = ownCopies(p);
   p.facing = 0.32;
   p.update(0.5, 0);

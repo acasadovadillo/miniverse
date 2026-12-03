@@ -14,11 +14,11 @@ let shownCoords = null, shownHint = null, shownHintKey, shownHint2, shownClock =
 function showFace(name) {
   const look = hud.faces[name.split('  ')[0]], box = $('dialog'), cv = $('dlg-face');
   box.classList.toggle('face', !!look);
+  showFace.look = look;   // (the face in sight now: a portrait still on its way for an earlier speaker is not painted over it)
   if (!look) return;
   const g = cv.getContext('2d'), put = pic => { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(pic, 0, 0, cv.width, cv.height); };
   if (portraitReady(look)) return put(portrait3D(look));
-  g.clearRect(0, 0, cv.width, cv.height);
-  showFace.look = look;   // (its body still on its way: painted when it can be drawn whole, if this face is still the one in sight)
+  g.clearRect(0, 0, cv.width, cv.height);   // (its body still on its way: painted when it can be drawn whole, if this face is still the one in sight)
   portraitSoon(look).then(pic => { if (showFace.look === look) put(pic); }).catch(() => { /* (no face) */ });
 }
 

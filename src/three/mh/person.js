@@ -36,7 +36,8 @@ const fitSide = (t, name) => {
 function tex(name, { srgb = true, onLoad = null } = {}) {
   let t = texCache.get(name);
   if (!t) {
-    t = new THREE.TextureLoader().load(mhUrl(name), () => { fitSide(t, name); t.userData.ready = true; for (const f of t.userData.wait) f(t.image); t.userData.wait = []; });
+    t = new THREE.TextureLoader().load(mhUrl(name), () => { fitSide(t, name); t.userData.ready = true; for (const f of t.userData.wait) f(t.image); t.userData.wait = []; },
+      undefined, () => { t.userData.failed = true; t.userData.wait = []; });   // (lost on the way: settled, so nobody waits for it; its material goes without)
     t.userData.wait = [];
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -45,8 +46,8 @@ function tex(name, { srgb = true, onLoad = null } = {}) {
   if (onLoad) { if (t.userData.ready) onLoad(t.image); else t.userData.wait.push(onLoad); }
   return t;
 }
-// Every texture asked for so far has arrived (portraits wait for it)
-export const texturesReady = () => [...texCache.values()].every(t => t.userData.ready);
+// Every texture asked for so far has arrived, or failed for good (portraits wait for it: one lost photo must not hold them all)
+export const texturesReady = () => [...texCache.values()].every(t => t.userData.ready || t.userData.failed);
 // The mean colour of a photo, linear (to take it out of the skin and keep only its detail); worked out once per image
 const MEANS = new WeakMap();
 function meanLinear(img) {
