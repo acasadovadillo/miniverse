@@ -5075,5 +5075,7 @@
  "journal.news.assault": "that you punched {who}",
  "boat.taken_first": "Someone else took that boat first",
  "gui.chest.lock_wait": "Opening the chest…",
- "gui.chest.lock_busy": "{name} is using this chest: wait until they close it"
+ "gui.chest.lock_busy": "{name} is using this chest: wait until they close it",
+ "net.cut": "Connection lost: reconnecting…",
+ "net.back": "Connected again"
 }

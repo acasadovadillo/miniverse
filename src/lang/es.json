@@ -5364,5 +5364,7 @@
  "journal.news.assault": "que le diste un puñetazo a {who}",
  "boat.taken_first": "Alguien se ha llevado esa barca antes",
  "gui.chest.lock_wait": "Abriendo el cofre…",
- "gui.chest.lock_busy": "{name} está usando este cofre: espera a que lo cierre"
+ "gui.chest.lock_busy": "{name} está usando este cofre: espera a que lo cierre",
+ "net.cut": "Se ha cortado la conexión: reconectando…",
+ "net.back": "Conectado de nuevo"
 }

@@ -34,6 +34,7 @@ import { DOWN_KINDS } from './down.js';
 import { Track } from './interp.js';
 import { apagada } from './opciones.js';
 import { boatsLost, BOATS_ON } from './crew.js';
+import { t } from './i18n.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -50,6 +51,9 @@ const INTERP_ON = !apagada('interp');     // (drawn from a timed buffer, interp.
 // same thing. ?pickup=0: optimistic, as before. ASK_WAIT: s before a guest asks again; LEFT_KEEP: s the host remembers
 // what is left of a drop it did not see thrown (a guest's word on its count is taken once, then the host's)
 const PICKUP_ON = !apagada('pickup'), ASK_WAIT = 3, LEFT_KEEP = 600, LEFT_MOST = 400;
+// A guest whose connection is cut keeps playing GRACE ms while it comes back (Net tries every 3 s); back in time, it sends
+// what it did meanwhile and takes the world as whoever runs it has it now (rejoin). ?reconnect=0: out to the menu at once
+const GRACE_ON = !apagada('reconnect'), GRACE = 20000;
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
@@ -278,13 +282,53 @@ export class Live {
     if (this.status === 'kicked') { this.dropAll(); return; }   // (te han echado o se ha cerrado: no se vuelve a intentar)
     const out = this.joined && (this.guest || !Profile.admin);
     this.dropAll();
-    if (out) this.leave('lost');   // (sin servidor solo juega el admin: los demás salen, el anfitrión guardando el mundo)
+    // (a guest waits a moment for the connection to come back: cutOff; whoever ran the world goes out as before, the others
+    // already run it without them)
+    if (out && GRACE_ON && this.guest && !Profile.server && this.game.player && !this.leaving) this.cutOff();
+    else if (out) this.leave('lost');   // (sin servidor solo juega el admin: los demás salen, el anfitrión guardando el mundo)
     if (this.status === 'error') return;
     this.setStatus('connecting');
     clearTimeout(this.lostTimer);
     this.lostTimer = setTimeout(() => { if (this.net && !this.net.ready && this.status === 'connecting') this.setStatus('error', 'Se ha cortado la conexión con el servidor.'); }, 10000);
   }
+  // (a guest) Cut off: it goes on playing here; out to the menu if it is not back within GRACE ms
+  cutOff() {
+    if (this.cut) return;
+    const c = this.cut = { at: Date.now(), timer: setTimeout(() => { if (this.cut === c) { this.cut = null; this.leave('lost'); } }, GRACE) };
+    hud.toast(t('net.cut'), 'net');
+  }
+  // (a guest) Back within the grace: once whoever runs the world is there again, what was done meanwhile goes to it first
+  // and then the world comes back as it has it (resync). No host in time, or no world: out, as before
+  async rejoin() {
+    const c = this.cut;
+    if (!c || c.busy) return;
+    c.busy = true;
+    try {
+      if (!(await this.waitHost(HOST_WAIT)) || this.cut !== c || !this.joined || !this.guest) throw new Error('no host');
+      this.retarget(this.hostConn);   // (this game's conn is a new one: what it sent per item before the cut, never acked, goes again)
+      this.flush();
+      const world = await this.requestWorld(true);
+      if (this.cut !== c || !this.joined) return;
+      this.resync(world);
+      clearTimeout(c.timer); this.cut = null;
+      hud.toast(t('net.back'), 'net');
+    } catch (e) {
+      if (this.cut === c) { clearTimeout(c.timer); this.cut = null; this.leave('lost'); }
+    }
+  }
+  // (a guest) The world as whoever runs it has it now, chunk by chunk, as its changes (applyChunk: the wheelbarrow, the
+  // chests' locks… see what changed). Caves are yours ('u:')
+  resync(world) {
+    const w = this.game.world;
+    for (const [k, d] of Array.isArray(world?.deltas) ? world.deltas : []) {
+      if (typeof k !== 'string' || k.startsWith('u:') || !d || typeof d !== 'object') continue;
+      const ops = diffChunk(w.deltas.get(k) || {}, d);
+      this.synced.set(k, copy(d));
+      if (ops.length) this.applyChunk(k, ops);
+    }
+  }
   close() {
+    clearTimeout(this.cut?.timer); this.cut = null;
     if (this.net && this.joined) this.net.send({ t: 'bye' });
     this.net?.close();
     this.net = null; this.url = null;
@@ -299,7 +343,7 @@ export class Live {
     if (this.net.need) this.giveKeys();
     // (el admin jugando solo en el mundo cuando aparece el servidor: lo lleva su juego, para que entren los demás)
     if (this.net.key && Profile.admin && this.game.player && !this.joined && this.newer === null) this.join(null, 'host');   // (newer: con una versión vieja, no)
-    if (this.net.key) { this.setStatus('on'); this.hi(null, true); }
+    if (this.net.key) { this.setStatus('on'); this.hi(null, true); if (this.cut) this.rejoin(); }   // (back after a cut: cutOff)
     else if (srv) this.setStatus('nokey');   // (el mundo del servidor: las claves se las da el servidor con su pase)
     else { this.setStatus('nokey'); this.net.sendPlain({ need: Profile.id }); }
   }
@@ -476,7 +520,7 @@ export class Live {
         this.changed();
         break;
       // El mundo compartido
-      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: con una versión vieja no entra)
+      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (m.re) this.resend(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: con una versión vieja no entra; re: a guest back from a cut)
       case 'world': if (this.wanted && peer.host) { clearTimeout(this.wanted.timer); this.wanted.resolve(m); this.wanted = null; } break;
       case 'w':
         if (fromHost) this.applyChunk(m.c, m.ops);
@@ -792,14 +836,22 @@ export class Live {
 
   // ---------- entrar en el mundo del anfitrión (invitado) ----------
   // Lo pide y espera a que llegue: { deltas, shared }
-  requestWorld() {
+  // re: back from a cut (rejoin): whoever runs the world also sends again what is everybody's (resend)
+  requestWorld(re = false) {
     const conn = this.hostConn;
     if (conn === null || !this.host?.playing) return Promise.reject(new Error('El anfitrión no está jugando ahora.'));
     if (this.wanted) { clearTimeout(this.wanted.timer); this.wanted.reject(new Error('superseded')); this.wanted = null; }   // (one left waiting, from the loading screen: menus.js enter)
     return new Promise((resolve, reject) => {
       this.wanted = { resolve, reject, timer: setTimeout(() => { this.wanted = null; reject(new Error('El mundo compartido no llega. Prueba otra vez.')); }, WORLD_WAIT) };
-      this.net.send({ t: 'want' }, conn);
+      this.net.send({ t: 'want', re: re ? 1 : undefined }, conn);
     });
+  }
+  // (whoever runs the world) To a guest back from a cut: what is everybody's that is not in the chunks, as it is now (it missed
+  // the changes), and soon the whole picture of the per-item collections (fullDue, to everybody)
+  resend(conn) {
+    const g = this.game;
+    for (const [name, b] of Object.entries(BLOBS)) if (!COLLECTIONS[name]) this.net.send({ t: 's', name, v: b.get(g) }, conn);
+    this.fullDue = true;
   }
   // (anfitrión) Se lo manda: antes, lo que hubiera pendiente a los que ya están, para que todos partan de lo mismo
   sendWorld(conn) {
@@ -851,7 +903,7 @@ export class Live {
     this.hi();
   }
   left() {
-    clearTimeout(this.waitTimer);
+    clearTimeout(this.waitTimer); clearTimeout(this.cut?.timer); this.cut = null;
     if (!this.joined) return;
     this.joined = false; this.role = null; this.solo = null;
     try { this.game.saddlebags?.left?.(); } catch (e) { console.warn(e); }   // (the saddlebags' lock stays there: the host clears it, its player gone)
