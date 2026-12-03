@@ -11059,10 +11059,10 @@ async function soloTests(game) {
       // The same cut and a trim: 40 and 25; a dye alone does not cut
       grow(); game.money = 1000; payBarber(game, p().look, { cut: true, trim: true }); check(game.money === 1000 - Math.round(40 * f) - Math.round(25 * f) && b.applied.hair === 0 && b.applied.beard === 0, `cut and trim: ${1000 - game.money}`);
       grow(); game.money = 1000; payBarber(game, { ...p().look, hair: '#e8c060' }); check(game.money === 1000 - Math.round(120 * f) && b.applied.hair === 3 && p().look.hair === '#e8c060', 'the dye');
-      // The mirror: the face yes; the cut, the style, the colour and the beard's shape no; shave and tidy free
+      // The mirror: the brows yes; the eyes (the surgeon's now), the cut, the style, the colour and the beard's shape no; shave and tidy free
       const l = p().look; game.money = 7;
       applyMirror(game, { ...l, hairStyle: 'cresta', hair: '#4a7ae8', beard: 'larga', eyes: '#3a6ab8', cloth: '#c83a3a' }, { act: 'tidy', grow: true });
-      check(p().look.hairStyle === l.hairStyle && p().look.hair === l.hair && p().look.beard === l.beard && p().look.cloth === l.cloth && p().look.eyes === '#3a6ab8', 'the mirror changes the style');
+      check(p().look.hairStyle === l.hairStyle && p().look.hair === l.hair && p().look.beard === l.beard && p().look.cloth === l.cloth && p().look.eyes === l.eyes, 'the mirror changes the style or the eyes');
       check(b.applied.beard === 0 && b.applied.hair === 3 && game.money === 7, 'tidying does not, or costs');
       b.shaveAt = now - 20 * 864e5; b.applyGrowth(); applyMirror(game, p().look, { grow: false }); check(!b.beardGrows && b.applied.beard === 0, 'the beard keeps growing'); b.beardGrows = true;
       applyMirror(game, p().look, { act: 'shave' }); check(p().look.beard === 'no' && b.applied.hair === 3, 'shaving');
