@@ -807,7 +807,7 @@ export class Carry {
     const g = this.game, p = g.player, sc = g.scene, out = [];
     if (!p || !sc?.placedNear) return out;
     for (const o of sc.placedNear(p.x, p.y, BUILD_STATION_REACH)) {
-      if (!CHESTS[o.placed] || o.fixed || o.unknown) continue;
+      if (!CHESTS[o.placed] || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;   // (another player has its window open: chestlock.js)
       const c = sc.chestAt?.(...o.tile);
       if (c) out.push({ o, c, d: Math.hypot(o.x - p.x, o.y - p.y) });
     }

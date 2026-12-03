@@ -5362,5 +5362,7 @@
  "npc.news.assault.gruff": ["Le pegaste a {who}. Prueba conmigo y verás."],
  "npc.pair.news.assault": ["{name} le dio un puñetazo a {who}, ¿lo viste?", "{name} y {who} llegaron a las manos."],
  "journal.news.assault": "que le diste un puñetazo a {who}",
- "boat.taken_first": "Alguien se ha llevado esa barca antes"
+ "boat.taken_first": "Alguien se ha llevado esa barca antes",
+ "gui.chest.lock_wait": "Abriendo el cofre…",
+ "gui.chest.lock_busy": "{name} está usando este cofre: espera a que lo cierre"
 }

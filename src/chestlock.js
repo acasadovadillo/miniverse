@@ -1,0 +1,195 @@
+// One writer at a time for a chest of the world, playing together (the roadmap's phase 0, docs/auditoria-ampliacion.md b.1).
+// Before, two players with the same chest open could both take the same stack (it doubled), or both put something in
+// (the last write won and the other's things were lost). The lock is world data, like the saddlebags' bagsBy
+// (saddlebags.js): d.chestBy[tile] = [playerId, worldClockSec], in the chest's chunk.
+//   - Opening the window takes it. Whoever decides the world (the host or the world server) takes it at once; a guest
+//     writes it and the window stays frozen until the host's changes bring it back as theirs (onHostOps). Held by
+//     another, the window shows the chest but nothing moves («Ana is using this chest») until it is free. The holder
+//     refreshes it every REFRESH s; whoever decides clears it when it is stale (STALE s) or its player has gone. Closing
+//     the window gives it back, in the same message as the last change made in it (the same chunk: one diff).
+//   - The host refuses a guest's change of a chest another holds, and a lock that is not free (arbitrateChests, called
+//     by live.js 'w' with the guest's changes, like barrow.js arbitrate): it goes back as it is here.
+//   - B and C (carry.js chests) and a crew (works.js chestsNear) never pay from a chest another holds.
+//   - The echo: whoever runs the world sends a guest's change back to everybody, the guest too. A guest's own earlier
+//     contents of a chest, coming back after it has moved more, used to undo its newer move with the things already in
+//     its backpack (a doubling). What this game sent of a chest in the last ECHO s is not put back into its world when it
+//     comes back (unecho, live.js applyChunk); what it knows of the host's (synced) still takes it.
+//   - Alone nothing is locked or saved. ?chestlock=0 (opciones.js): no lock, no echo filter: last write wins, as before.
+// Cost: nothing per frame without a chest window open; the sweep of whoever decides looks at every chunk every SWEEP s.
+import { apagada } from './opciones.js';
+import { Profile } from './accounts.js';
+import { CHUNK } from './world/gen.js';
+
+export const CHESTLOCK = { STALE: 45, REFRESH: 15, WAIT: 6, SWEEP: 5, FUTURE: 60, ECHO: 6, SENT: 6 };
+const FIELD = 'chestBy';
+const me = () => Profile.id || 'me';
+const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const lockOk = L => Array.isArray(L) && L.length === 2 && typeof L[0] === 'string' && Number.isFinite(L[1]);
+const tileOf = key => key.split(',').map(Number);
+
+// Pure (whoever runs the world): a guest's changes of one chunk, d as it is here. The changes of chests and their locks
+// that cannot go are sent back as they are here; the rest pass. by: the guest's player id; ctx: { clock, present(id) }.
+// → { ok, back }
+export function arbitrateChests(d, ops, by, ctx) {
+  const out = { ok: [], back: [] }, locks = { ...(isMap(d?.[FIELD]) ? d[FIELD] : {}) };
+  const held = L => lockOk(L) && ctx.clock - L[1] <= CHESTLOCK.STALE && ctx.present(L[0]);   // (stale or gone: as good as free)
+  const back = (f, c) => (d?.[f]?.[c] === undefined ? [f, c] : [f, c, copy(d[f][c])]);
+  // First the locks (what this message leaves of them): a chest change in the same message as its lock goes with it
+  for (const op of ops) {
+    const [f, c, v] = op;
+    if (f !== FIELD) continue;
+    if (typeof c !== 'string') { out.back.push([FIELD, null, copy(d?.[FIELD] || {})]); continue; }   // (the whole field: never from a guest)
+    const cur = locks[c], free = !held(cur) || cur[0] === by;
+    if (v === undefined || v === null) {
+      if (!cur || cur[0] === by) { delete locks[c]; out.ok.push(op); } else out.back.push(back(f, c));   // (only your own: stale ones are the host's to clear)
+    } else if (lockOk(v) && v[0] === by && by && v[1] <= ctx.clock + CHESTLOCK.FUTURE && free) { locks[c] = v; out.ok.push(op); }
+    else out.back.push(back(f, c));
+  }
+  const othersHold = c => held(locks[c]) && locks[c][0] !== by;
+  for (const op of ops) {
+    const [f, c] = op;
+    if (f === FIELD) continue;
+    if (f !== 'chest') { out.ok.push(op); continue; }
+    if (typeof c === 'string' ? othersHold(c) : Object.keys(locks).some(othersHold)) out.back.push(typeof c === 'string' ? back(f, c) : ['chest', null, copy(d?.chest || {})]);
+    else out.ok.push(op);
+  }
+  return out;
+}
+
+export class ChestLock {
+  constructor(game) {
+    this.game = game;
+    this.off = apagada('chestlock');
+    this.lock = null;          // this game's: { key 'tx,ty', tile, ok (confirmed), since (g.time), at (world clock of its last write), busy (who holds it) }
+    this.win = null;           // the tile whose window is open (also alone: joining with it open takes the lock then)
+    this.sent = new Map();     // 'chunk|tile' → [{ s: JSON of what this game sent, t }]: the echo filter
+    this.sweepAt = 0;
+  }
+  get clock() { return this.game.world?.clock || 0; }
+  get world() { return this.game.world; }
+  on() { const L = this.game.live; return !this.off && !!L?.joined; }
+  decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
+  present(id) {
+    if (!id) return false;
+    if (id === me()) return !!this.game.player && this.game.scene === this.game.world;
+    return !!this.game.ranch?.player?.(id);
+  }
+  nameOf(id) { return (id && this.game.live?.nameOf?.(id)) || '?'; }
+  dOf(tile) { return this.world?.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK)); }
+  // Who holds the chest at tile now (a stale lock, or one of a player gone, is nobody)
+  holder(tile) {
+    const L = this.dOf(tile)?.[FIELD]?.[`${tile[0]},${tile[1]}`];
+    return lockOk(L) && this.clock - L[1] <= CHESTLOCK.STALE && this.present(L[0]) ? L[0] : null;
+  }
+  // Another player holds it: B, C and the crews leave it alone
+  busy(tile) { if (!this.on() || !Array.isArray(tile)) return false; const h = this.holder(tile); return !!h && h !== me(); }
+  // May this game move the stacks of the chest at tile (its window)? Alone, always
+  mine(tile) { if (!this.on() || !Array.isArray(tile) || this.game.scene !== this.world) return true; const L = this.lock; return !!L && L.key === `${tile[0]},${tile[1]}` && L.ok; }
+  // For the window: 'ok', 'wait' or the name of whoever holds it
+  state(tile) {
+    if (this.mine(tile)) return 'ok';
+    const L = this.lock, h = this.holder(tile);
+    return L?.busy || (h && h !== me()) ? this.nameOf(L?.busy || h) : 'wait';
+  }
+  write(tile, v) {
+    const w = this.world, d = w.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK), true), key = `${tile[0]},${tile[1]}`;
+    if (v) (d[FIELD] ||= {})[key] = v;
+    else if (d[FIELD]) delete d[FIELD][key];   // (the field stays, empty: gone whole, the diff would send it whole, and a guest may not)
+    w.note(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK));
+  }
+  // The window opens on the chest at tile (or on another one: the one before is given back)
+  take(tile) {
+    if (!Array.isArray(tile)) return;
+    const key = `${tile[0]},${tile[1]}`;
+    if (this.lock?.key === key) return;
+    this.release();
+    this.win = [...tile];
+    if (!this.on() || this.game.scene !== this.world) return;
+    this.lock = { key, tile: [...tile], ok: false, since: this.game.time, at: 0, busy: null };
+    this.ask();
+  }
+  // Writes the lock if the chest is free (whoever decides has it then and there; a guest waits for the host's word)
+  ask() {
+    const L = this.lock, h = this.holder(L.tile);
+    if (h && h !== me()) { L.busy = h; L.ok = false; return; }
+    L.busy = null; L.since = this.game.time; L.at = Math.round(this.clock);
+    this.write(L.tile, [me(), L.at]);
+    L.ok = this.decides();
+  }
+  // The window closes: the lock goes (in the same diff as the last change made in it)
+  release() {
+    const L = this.lock;
+    this.lock = null; this.win = null;
+    if (!L || !this.world) return;
+    const cur = this.dOf(L.tile)?.[FIELD]?.[L.key];
+    if (lockOk(cur) && cur[0] === me()) this.write(L.tile, null);
+  }
+  // (a guest) The host's changes of chunk k: its word on this game's lock
+  onHostOps(k, ops) {
+    const L = this.lock;
+    if (!L || L.ok) return;
+    for (const [f, c, v] of ops) {
+      if (f === FIELD && c === L.key) { if (lockOk(v) && v[0] === me()) { L.ok = true; L.busy = null; } else { L.busy = lockOk(v) ? v[0] : null; L.since = this.game.time; } }
+      else if (f === FIELD && (c === null || c === undefined)) { const v2 = isMap(v) ? v[L.key] : undefined; if (lockOk(v2) && v2[0] === me()) L.ok = true; }
+    }
+  }
+  // (whoever runs the world) live.js 'w': a guest's changes of chunk k
+  arbitrate(peer, k, ops) {
+    if (this.off || !Array.isArray(ops) || !ops.some(([f]) => f === FIELD || f === 'chest')) return null;
+    return arbitrateChests(this.world.deltas.get(k), ops, peer?.id, { clock: this.clock, present: id => this.present(id) });
+  }
+  // (a guest) What this game sends of chests (live.js flush), for the echo filter
+  noteSent(k, ops) {
+    if (!this.on()) return;
+    const now = this.game.time;
+    for (const [f, c, v] of ops) {
+      if (f !== 'chest' || typeof c !== 'string') continue;
+      const id = `${k}|${c}`, list = (this.sent.get(id) || []).filter(e => now - e.t <= CHESTLOCK.ECHO);
+      list.push({ s: JSON.stringify(v ?? null), t: now });
+      if (list.length > CHESTLOCK.SENT) list.shift();
+      this.sent.set(id, list);
+    }
+    if (this.sent.size > 64) for (const [id, list] of this.sent) if (!list.some(e => now - e.t <= CHESTLOCK.ECHO)) this.sent.delete(id);
+  }
+  // (a guest) The host's changes of chunk k without the ones that only bring back what this game sent of a chest a moment
+  // ago (its own echo): those go to what it knows of the host's, not into its world
+  unecho(k, ops) {
+    if (!this.on() || !this.sent.size) return ops;
+    const now = this.game.time;
+    return ops.filter(([f, c, v]) => {
+      if (f !== 'chest' || typeof c !== 'string') return true;
+      const list = this.sent.get(`${k}|${c}`), s = JSON.stringify(v ?? null);
+      return !list?.some(e => now - e.t <= CHESTLOCK.ECHO && e.s === s);
+    });
+  }
+  update() {
+    if (!this.on()) { this.lock = null; if (this.sent.size) this.sent.clear(); return; }
+    const g = this.game;
+    if (this.win && !this.lock && g.scene === this.world) { const t = this.win; this.win = null; this.take(t); }   // (the window was open before playing together)
+    const L = this.lock;
+    if (L) {
+      if (g.scene !== this.world) this.release();
+      else if (L.ok) {
+        const h = this.holder(L.tile);
+        if (h !== me()) { L.ok = false; L.busy = h; L.since = g.time; }   // (cleared by whoever decides, or taken: frozen again)
+        else if (this.clock - L.at >= CHESTLOCK.REFRESH) { L.at = Math.round(this.clock); this.write(L.tile, [me(), L.at]); }
+      } else if (L.busy ? !this.holder(L.tile) || this.holder(L.tile) === me() : g.time - L.since > CHESTLOCK.WAIT) this.ask();   // (free again, or no word yet: ask again)
+    }
+    if (this.decides() && g.time - this.sweepAt >= CHESTLOCK.SWEEP) { this.sweepAt = g.time; this.sweep(); }
+  }
+  // (whoever decides) Stale locks are cleared: too old, or their player has gone
+  sweep() {
+    const w = this.world, mine = me();
+    if (!w?.deltas) return;
+    for (const [k, d] of w.deltas) {
+      const M = d?.[FIELD];
+      if (M === undefined || k.startsWith('u:')) continue;
+      if (!isMap(M)) { delete d[FIELD]; continue; }
+      for (const [key, L] of Object.entries(M)) {
+        if (L?.[0] === mine && this.lock?.key === key) continue;   // (this game's own: kept fresh by update)
+        if (!lockOk(L) || !(this.clock - L[1] <= CHESTLOCK.STALE) || !this.present(L[0])) this.write(tileOf(key), null);
+      }
+    }
+  }
+}

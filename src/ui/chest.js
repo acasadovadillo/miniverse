@@ -178,7 +178,19 @@ export function initChestUI(game, { onClose }) {
     for (const url of icons) { const img = document.createElement('img'); img.alt = ''; img.draggable = false; img.src = url; pv.append(img); }
   }
 
-  const frozen = () => !!may && !may();   // (the saddlebags' lock is not, or no longer, this game's: nothing moves)
+  // (the saddlebags' lock, or a chest's of the world, chestlock.js, is not, or no longer, this game's: nothing moves)
+  const frozen = () => (!!may && !may()) || (!!tile && !!game.chestlock && !game.chestlock.mine(tile));
+  let lockShown = 'ok';
+  // The chest's lock, said in the hint line: «Opening the chest…» or who is using it
+  function lockHint() {
+    const s = tile && game.chestlock ? game.chestlock.state(tile) : 'ok';
+    if (s === lockShown) return;
+    lockShown = s;
+    if (s === 'ok') { hint(); return; }
+    const el = $('ch-hint');
+    el.textContent = s === 'wait' ? t('gui.chest.lock_wait') : t('gui.chest.lock_busy', { name: s }); el.classList.add('no');
+    clearTimeout(hintTimer);
+  }
   function refuse(text) {
     const el = $('ch-hint');
     el.textContent = text; el.classList.add('no');
@@ -316,19 +328,21 @@ export function initChestUI(game, { onClose }) {
       if (!chest) return false;
       fit();
       if (JSON.stringify(chest) + loadsSig(loadsOf()) !== shown) refresh();
+      lockHint();
       return true;
     },
-    close() { tile = scene = source = onChange = titleOf = may = null; loadsEl.style.display = 'none'; endDrag(); },
+    close() { if (tile) game.chestlock?.release(); tile = scene = source = onChange = titleOf = may = null; loadsEl.style.display = 'none'; endDrag(); },
     // src: lo que hay dentro, solo para lo que no está en una casilla: una función que lo devuelve
     // opts: { title, may } (the saddlebags: see game.onChest in menus.js)
     open(src, at, cb, opts = {}) {
+      if (at) game.chestlock?.take(at); else if (tile) game.chestlock?.release();   // (playing together: one writer at a time, chestlock.js)
       tile = at; scene = game.scene; source = typeof src === 'function' ? src : () => src; onChange = cb;
       titleOf = typeof opts.title === 'function' ? opts.title : null; may = typeof opts.may === 'function' ? opts.may : null;
       const id = at && (game.scene.at?.('placed', ...at) || '').split('@')[0], c = CHESTS[id] ? id : 'cofre';
       into = at ? { name: ITEMS[c].name, g: CHESTS[c][1].startsWith('la ') ? 'f' : 'm' } : null; wardrobe = id === 'armario';
       kind = at ? c : 'saddlebags'; built = '';   // (drawn again: a new opening measures its own height)
       $('ch-title').textContent = at ? ITEMS[c].name : titleOf ? titleOf() : t('gui.chest.saddlebags');
-      clearTimeout(hintTimer); hint();
+      clearTimeout(hintTimer); hint(); lockShown = 'ok'; lockHint();
       endDrag();
       refresh(true);
       requestAnimationFrame(fit);

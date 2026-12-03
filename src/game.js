@@ -38,6 +38,7 @@ import { HorseCare } from './horsecare.js';
 import { HorseLead } from './horselead.js';
 import { HorseActs } from './horseacts.js';
 import { Saddlebags } from './saddlebags.js';
+import { ChestLock } from './chestlock.js';
 import { Freshness } from './freshness.js';
 import { Steps } from './steps.js';
 import { PlayTime } from './playtime.js';
@@ -232,6 +233,7 @@ export class Game {
     this.ranch = this.addSystem(new Ranch(this));
     this.horse = this.addSystem(new Horse(this));   // the horse from the saddle: bond, whistle (N), gallop stamina, spooks (Plan F, src/horse.js)
     this.saddlebags = this.addSystem(new Saddlebags(this));   // the horse's saddlebags: shared with the couple, one writer at a time (Plan F, src/saddlebags.js)
+    this.chestlock = this.addSystem(new ChestLock(this));   // a chest of the world: one writer at a time, playing together (src/chestlock.js)
     this.freshness = this.addSystem(new Freshness(this));   // the catch going off, and cleaning and salting it (src/freshness.js)
     this.horsecare = this.addSystem(new HorseCare(this));   // what the horse eats and drinks, its shoes, being sore (Plan R4-2, src/horsecare.js)
     this.horselead = this.addSystem(new HorseLead(this));   // led by the reins, and tied (Plan R4-4, src/horselead.js)

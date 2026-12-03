@@ -486,7 +486,8 @@ export class Live {
           // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
           const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), m.ops, edit) : [];
           if (BL.length) this.net.send({ t: 'boatno', c: m.c, ids: BL }, conn);
-          const TR = g.traps?.arbitrate(m.c, A ? A.rest : m.ops), free = TR ? TR.ok : A ? A.rest : m.ops;   // (the fish traps are only whoever decides': traps.js)
+          const CL = edit ? g.chestlock?.arbitrate(peer, m.c, A ? A.rest : m.ops) : null, base = CL ? CL.ok : A ? A.rest : m.ops;   // (a chest another holds, and the locks: chestlock.js)
+          const TR = g.traps?.arbitrate(m.c, base), free = TR ? TR.ok : base;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
           const TG = g.tables?.arbitrate(m.c, lawful), tab = TG ? TG.ok : lawful;   // (the table games are only whoever decides': tablegames.js)
@@ -495,6 +496,7 @@ export class Live {
           const W = edit ? g.wear?.arbitrate(m.c, rest) : null, ok = W ? W.ok : rest;   // (what they build is stamped here: wear.js)
           if (edit) { if (ok.length || mine.length) this.applyChunk(m.c, [...ok, ...mine]); if (W?.back.length) this.net.send({ t: 'w', c: m.c, ops: W.back }, conn); }
           else { if (mine.length) this.applyChunk(m.c, mine); if (rest.length) this.refuse(conn, peer, m.c, rest); }
+          if (CL?.back.length) this.net.send({ t: 'w', c: m.c, ops: CL.back }, conn);
           if (TR) this.net.send({ t: 'w', c: m.c, ops: TR.back }, conn);
           if (BZ?.back.length) this.net.send({ t: 'w', c: m.c, ops: BZ.back }, conn);
           if (LW) this.net.send({ t: 'w', c: m.c, ops: LW.back }, conn);
@@ -891,7 +893,7 @@ export class Live {
     for (const k of this.pending) {
       const cur = w.deltas.get(k), ops = diffChunk(this.synced.get(k), cur);
       this.synced.set(k, copy(cur) || {});
-      if (ops.length && (to !== null || !this.guest)) this.net.send({ t: 'w', c: k, ops }, to);
+      if (ops.length && (to !== null || !this.guest)) { this.net.send({ t: 'w', c: k, ops }, to); if (this.guest) this.game.chestlock?.noteSent(k, ops); }   // (what it sent of a chest: not undone by its echo, chestlock.js)
     }
     this.pending.clear();
   }
@@ -899,10 +901,10 @@ export class Live {
   // anfitrión, de un invitado: los aplica y, en su próxima vuelta, los reparte a todos.
   applyChunk(k, ops) {
     const w = this.game.world, [cx, cy] = k.split(',').map(Number);
-    applyOps(w.delta(cx, cy, true), ops);
+    applyOps(w.delta(cx, cy, true), this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops);   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
-    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site')) w.note(cx, cy);
+    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (tejados y vallas miran a sus vecinas)
@@ -912,6 +914,7 @@ export class Live {
     try { this.game.plans?.onOps(k, ops); } catch (e) { reportFault(e, 'Plans.onOps'); }   // (plans drawn or gone, or built over)
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
+    if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
   }
 
   // ---------- lo de todos, elemento a elemento ----------
