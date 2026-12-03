@@ -49,7 +49,8 @@ const EARLY = 0.25;
 const NPC_MISS = 0.25;              // m past its reach at which a neighbour's blow went into the air
 const SERIES_RESET = 1.2;           // s without a blow, and the series starts again with the jab
 const HP = 100, REGEN = 9, REGEN_AFTER = 4;   // fight health, of yours and theirs; what comes back each second after that long
-// What a punch takes: yours, a neighbour's (plan B10: 6-8 of yours knock one out in 3-5 s; theirs come with a warning, WIND)
+// What a jab takes, yours and a neighbour's (times its strike's dmg, strikes.js: cross ×1.3, hook ×1.6; plan B10: 6-8 of
+// yours knock one out in 3-5 s; theirs come with a warning, WIND)
 const MINE = [12, 16], THEIRS = [10, 14];
 const KO_S = 7, PLAYER_KO_S = 6;   // s on the ground knocked out
 // Killing with the fists (how long they are gone and how long the body lies: deaths.js DEAD_DAYS, BODY_S, BODY_FAR)
@@ -113,7 +114,7 @@ export class Brawl {
     this.pending = null; this.hitP = null; this.sendT = 0; this.seq = 0; this.tick = 0; this.lastHn = null;
     this.pvp = new Map();     // player id → until when you and they are trading blows (a cursorless punch may go to them)
     this.sore = new Map();    // id → { hp, at, gave }: a fight that ended a moment ago (plan B11)
-    this.watch = [];          // neighbours looking at a fight: { n, x, y, until, back }
+    this.watch = [];          // neighbours looking at a fight: { n, e: the one hit, until, back: they back off }
     this.slowUntil = 0;       // performance.now() ms: a knock-out's slow motion (game.js slowScale)
   }
   get p() { return this.game.player; }
@@ -713,7 +714,9 @@ export class Brawl {
       const n = W.n, e = W.e;
       if (g.time > W.until || n.hidden || n.pose || n.talkWith || this.holds(n.id)) return false;
       const dx = nearX(e.x, n.x) - n.x, dy = e.y - n.y, d = Math.hypot(dx, dy) || 1;
-      if (W.back && d < SHY_BACK && dt > 0) { const q = this.slide(n, { x: n.x - dx / d * 1.3 * dt, y: n.y - dy / d * 1.3 * dt }); n.x = q.x; n.y = q.y; }
+      // (moved off their spot: no longer drawn at it, so when the hold ends they walk back (neighbors.js update head) instead of
+      // being put there in one frame)
+      if (W.back && d < SHY_BACK && dt > 0) { const q = this.slide(n, { x: n.x - dx / d * 1.3 * dt, y: n.y - dy / d * 1.3 * dt }); n.x = q.x; n.y = q.y; n.still = false; }
       n.faceTo(dx, dy);
       return true;
     });
@@ -776,7 +779,7 @@ export class Brawl {
     const yaw = Math.atan2(n.dir?.[0] ?? 0, n.dir?.[1] ?? 1), D = n.down;
     if (!own(PEOPLE, F.id)) return;   // (a stranger's fight is this game's only: the others do not have that body)
     // (dn's fifth: 1, dead; a game from before reads a knock-out)
-    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined });
+    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined, wa: now && F.emK === 'windup' && STRIKES[F.k] ? STRIKES[F.k].arm : undefined });
     if (now) F.emK = null;
   }
   // A 'bw' from another player (live.js)
@@ -796,6 +799,8 @@ export class Brawl {
       if (m.st === 'dead') g.deaths?.expect(m.id);   // (dead here too from now, until the world's record says so: deaths.js)
       if (m.id === 'nilo') { n.down = dn; n.fight = m.st === 'fight'; }
       if (typeof m.em === 'string' && ['punch', 'hook', 'stagger', 'cross', 'windup', 'pound', 'flinch'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
+      // (the warning drawn with the hand that will throw, wa: 0 right, 1 left; a game from before sends none: the right)
+      if (m.em === 'windup' && (m.wa === 0 || m.wa === 1) && n.emote?.k === 'windup') n.emote.arm = m.wa;
       return;
     }
     // (a punch to a neighbour this game moves, from another player: counted here)

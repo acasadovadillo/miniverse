@@ -8,18 +8,18 @@
 //   reach  m centre to centre at which the fist meets the other's chin, for a body of 1.75 m (brawl.js reachOf scales it by
 //          the thrower's height; measured on the sheet docs/pruebas-arte/t10/a-golpes.js)
 //   push   m the blow shoves who takes it (B12, brawl.js kb), amp how hard it rocks them (C4, actors.js reel), dmg what it
-//          takes against a jab's; side: it lands from the side (the hook): who takes it goes off to the thrower's right as much
-//          as back (travel)
+//          takes against a jab's (plan B10.4: cross ×1.3, hook ×1.6, on brawl.js MINE/THEIRS); side: it lands from the
+//          side (the hook): who takes it goes off to the thrower's right as much as back (travel)
 //   sound  the body of its thud (audio.js punch): low-passed noise at f Hz, d s long, v loud
 export const STRIKES = {
   punch: { dur: 0.36, hit: 0.36, arm: 1, reach: 0.86, push: 0.12, amp: 0.7, dmg: 1 },
-  cross: { dur: 0.50, hit: 0.40, arm: 0, reach: 0.84, push: 0.22, amp: 1, dmg: 1.1 },
-  hook: { dur: 0.52, hit: 0.42, arm: 1, reach: 0.75, push: 0.15, amp: 1.15, dmg: 1.15, side: true },
+  cross: { dur: 0.50, hit: 0.40, arm: 0, reach: 0.84, push: 0.22, amp: 1, dmg: 1.3 },
+  hook: { dur: 0.52, hit: 0.42, arm: 1, reach: 0.75, push: 0.15, amp: 1.15, dmg: 1.6, side: true },
   // (on somebody knocked out on the ground, plan B13, C7: down on a knee and the fist down onto them; reach from the hip of
   // the one kneeling to the hip of the one lying)
   pound: { dur: 0.80, hit: 0.50, arm: 0, reach: 0.45, push: 0, amp: 0.6, dmg: 1 },
 };
-export const SOUND = { punch: [210, 0.07, 0.45], cross: [170, 0.10, 0.6], hook: [150, 0.10, 0.6], heavy: [110, 0.18, 0.75], pound: [120, 0.14, 0.6] };
+export const SOUND = { punch: [210, 0.07, 0.45], cross: [170, 0.10, 0.6], hook: [150, 0.10, 0.6], pound: [120, 0.14, 0.6] };
 // (the reaches: the plan's 0.90, 0.90 and 0.70 put on MakeHuman bodies, measured: a 1.63 m thrower's jab stopped 9-12 cm off
 // the other's face at 0.84, the cross 5 cm at 0.84, the hook 1 cm at 0.70; then the cross 9 cm short at 0.88 against a 1.86 m
 // one in guard: 0.84)

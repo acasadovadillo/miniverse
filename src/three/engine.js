@@ -122,8 +122,9 @@ const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.di
 const STEER = { hand: 1.5, cone: Math.PI / 3, minSpeed: 0.5, fullSpeed: 3.4, gain: 1.6, max: 1.0, ease: 4, easeOut: 10 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
-// The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°)
-const JOLT = { back: 18, rollBack: 14, fov: 20 };
+// The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
+// after s seconds it is over (what is left then: under 1/40000 of it)
+const JOLT = { back: 18, rollBack: 14, fov: 20, s: 0.6 };
 export class View3D {
   constructor(canvas) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_Q, stencil: true, powerPreference: 'high-performance' }));
@@ -422,11 +423,17 @@ export class View3D {
   // or under water, closer and lower; riding, higher and farther; drawing the bow, in close over the shoulder
   // A blow's jolt of the shoulder camera (brawl.js, plan C6): dist m along the blow (dx, dy: its way, in the world's plane) and
   // roll rad about the view, easing back in a few frames; the camera's own yaw never moves (no follow: the owner, 2026-12-02).
-  // Off with Ajustes › Display › Camera shake
+  // How much is left goes by the time since it (at): one taken in first person or with the high camera is long over when the
+  // shoulder camera comes back. Off with Ajustes › Comfort › Camera shake (Settings.v.shake)
   jolt(dx, dy, dist, roll = 0) {
     if (Settings.v.shake === false) return;
-    const J = (this.joltS ||= { v: new THREE.Vector3(), roll: 0 });
-    J.v.set(dx * dist, 0, dy * dist); J.roll = roll;
+    const J = (this.joltS ||= { v: new THREE.Vector3(), roll: 0, at: -1e9 });
+    J.v.set(dx * dist, 0, dy * dist); J.roll = roll; J.at = performance.now();
+  }
+  // What is left of the last jolt now: [what is left of its move (of 1), rad of roll], or null when it is over (JOLT.s after it)
+  joltNow() {
+    const J = this.joltS, age = J ? (performance.now() - J.at) / 1000 : Infinity;
+    return age >= 0 && age < JOLT.s ? [Math.exp(-JOLT.back * age), J.roll * Math.exp(-JOLT.rollBack * age)] : null;
   }
   shoulder(game, scene, c, dt, ease, dive, cave) {
     CAM.look = Math.max(SH.lookMin, Math.min(SH.lookMax, CAM.look + c.pvel * dt * 1.6));
@@ -460,12 +467,9 @@ export class View3D {
     if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
     this.camera.lookAt(this.probe2.copy(cp).sub(this.ray));
     // (a blow's jolt, given or taken: moved along it and rolled, both easing back at once; jolt)
-    const J = this.joltS;
+    const Jn = this.joltNow();
     let jd = 0;
-    if (J && (J.v.lengthSq() > 1e-8 || Math.abs(J.roll) > 1e-5)) {
-      jd = J.v.length(); cp.add(J.v); this.camera.rotateZ(J.roll);
-      J.v.multiplyScalar(Math.exp(-JOLT.back * dt)); J.roll *= Math.exp(-JOLT.rollBack * dt);
-    }
+    if (Jn) { jd = this.joltS.v.length() * Jn[0]; cp.addScaledVector(this.joltS.v, Jn[0]); this.camera.rotateZ(Jn[1]); }
     const fov = SH.fov - 12 * k + (game.places?.look?.breath || 0) - JOLT.fov * jd;
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
