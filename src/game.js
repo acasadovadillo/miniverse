@@ -939,8 +939,9 @@ export class Game {
     Audio.swish();
   }
   // Recoger una mochila del suelo: si no llevas, te la pones con lo que tenga dentro; si llevas, solo vacía
-  // (only the one that is still there: a second press on what was aimed a moment ago, or one another player has just
-  // taken, gives nothing. Before, a backpack taken twice was one more each time: unplace says whether it was there)
+  // (only the one that is still there in this game's copy of the world: a second press on what was aimed a moment ago
+  // gives nothing; before, a backpack taken twice was one more each time. unplace says whether it was there. Two players
+  // taking the same one before the change reaches the other are not caught here: nobody arbitrates placed things yet)
   takeBackpack(o) {
     const sc = this.scene, inv = this.inv;
     if (!this.backpackAt(o)) return;
@@ -1015,8 +1016,8 @@ export class Game {
     // (a watchtower: not while you are in it; of one that is not new, only a part comes back, as of the pieces: build.js)
     const tall = watchtower(o.placed), back = tall ? this.build.backOf({ layer: 'placed', tile: o.tile }, o.placed) : B?.cost;
     if (tall && this.player?.tower?.key === `w:${o.tile}`) { this.gather.float(t('why.watchtower.inside'), '#ffb0a0'); Audio.error(); return false; }
-    // (nothing comes back from what is no longer there: a second press on what was aimed a moment ago, or one taken by
-    // another player, would give one more each time)
+    // (nothing comes back from what is no longer there in this game's copy of the world: a second press on what was aimed
+    // a moment ago would give one more each time. Another player's take that has not reached this game yet is not caught)
     if (this.scene.unplace(o) === false) return false;
     if (spill) this.gather.throwOut(...spill);
     if (!B) this.inv.add(id, 1);

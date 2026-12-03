@@ -18,7 +18,8 @@ export class GridScene {
     if (!m.has(k)) m.set(k, { removed: {}, opened: {}, placed: {}, flags: {} });
     return m.get(k);
   }
-  touched() { this.game.world.dirty.add('u:' + this.id); this.cacheV = -1; }
+  // (touches: goes up with every change, as the world's, so what was aimed at is worked out again: game.js aimed)
+  touched() { this.game.world.dirty.add('u:' + this.id); this.cacheV = -1; this.touches = (this.touches || 0) + 1; }
   wall(tx, ty) { return tx < 0 || ty < 0 || tx >= this.w || ty >= this.h || this.grid[ty * this.w + tx] === 1; }
   blocked(x, y) { return this.wall(Math.floor(x), Math.floor(y)); }
   water() { return null; }
@@ -65,7 +66,8 @@ export class GridScene {
   // (nor in the water of a cave, nor beside its mouth, its pit or its rope, cavegen.js)
   canPlace(tx, ty, id) { const big = !!BULKY[id]; return (id === 'antorcha' || big) && !this.wall(tx, ty) && !this.pool?.[ty * this.w + tx] && !this.state.placed[`${tx},${ty}`] && !this.live().some(o => o.tile && (big && (o.ladder || o.pit || o.rope || o.mouth) ? Math.abs(o.tile[0] - tx) <= 1 && Math.abs(o.tile[1] - ty) <= 1 : o.tile[0] === tx && o.tile[1] === ty)); }
   place(tx, ty, id) { this.state.placed[`${tx},${ty}`] = id; this.touched(); }
-  unplace(o) { delete this.state.placed[`${o.tile[0]},${o.tile[1]}`]; this.touched(); }
+  // (false when nothing was there, as the world's: whoever takes it gives nothing back then, game.js pickUp)
+  unplace(o) { const k = `${o.tile[0]},${o.tile[1]}`; if (this.state.placed[k] === undefined) return false; delete this.state.placed[k]; this.touched(); return true; }
   placedNear(x, y, r) { return this.live().filter(o => o.placed && Math.hypot(o.x - x, o.y - y) < r); }
   chestAt() { return null; }
   chestTouched() {}
