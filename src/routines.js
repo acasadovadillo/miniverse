@@ -28,7 +28,7 @@ import { apagada } from './opciones.js';
 
 export const ROUTINES = !apagada('routines');
 const HOUR = 36e5, DAY = 864e5;
-export const SPEED = 2.2;            // tiles a second, walking
+export const SPEED = 1.3;            // tiles (m) a second, walking: an unhurried pace, a little under the player's stroll (1.4, entities.js GAIT)
 const BED_HOUR = 23, WAKE = 0.5, JITTER = 0.08;   // hours
 export const BELL_HOUR = 11 + 5 / 6;              // 11:50, Sundays: the bell calls
 const CALL = BELL_HOUR + 1 / 60;

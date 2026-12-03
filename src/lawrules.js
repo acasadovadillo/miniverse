@@ -10,7 +10,10 @@ export const KINDS = Object.keys(FINES);
 export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable'];   // (what each game says of itself; evade is the host's)
 export const WANTED = 100, HUNTED = 400, BOUNTY_MAX = 2000, CRIMES_KEPT = 12;
 export const SIGHT = { fined: 6, wanted: 14, hunted: 24 };       // tiles: how far Ramiro sees you
-export const SPEEDS = { walk: 2.6, wanted: 4.3, hunted: 4.6 };   // tiles/s (the player: 3.2 walking, 5.3 sprinting)
+// tiles/s. The design (PLAN-H §4.4): walking about as the player strolls, chasing at some 0.81 (wanted) and 0.86 (hunted) of
+// the player's sprint, so escaping needs the sprint and its stamina; the player: 1.4 strolling, 3.4 jogging (he catches a
+// jog), 5.8 sprinting (a full sprint gains about 20 tiles), entities.js GAIT
+export const SPEEDS = { walk: 1.3, wanted: 4.7, hunted: 5.0 };
 export const EVADE = 0.25, SURRENDER = 0.2, MINS_MAX = 5, COINS_A_MIN = 60;
 export const DECAY = 0.1, DECAY_MIN = 10, CLEAN_DAYS = 2;
 

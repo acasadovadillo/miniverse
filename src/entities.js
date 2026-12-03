@@ -42,16 +42,28 @@ const STEP_UP = 0.3;
 // lo que se hunde agachado (la cabeza, bajo el agua)
 export const SWIM_IN = 1.0, SWIM_OUT = 0.85;
 const HORSE_DEEP = 1.25, SWIM_ROOT = 1.1, SINK = 0.55, SWIM_SPEED = 1.5, SWIM_RUN = 2.2;
-// The three speeds (input.js gaitOf: 0 walk, 1 jog, 2 sprint), in m/s before speedMul (the load, the bow, a potion). Only
+// The three speeds (input.js gaitOf: 0 walk, 1 jog, 2 sprint), in m/s before speedMul (the load, the bow, a potion): a
+// calm stroll (1.4, a person out for a walk, about two steps a second: real/persona.js andar), a jog (3.4) and the sprint
+// (5.8). The user, 2026-12-03: «the first gear already looks like walking very fast; it has to be a calm stroll». Only
 // the sprint spends stamina (needs.js). Riding has its own: walk, canter and gallop, with the horse's weight (horseride.js,
 // Player.riding); ride here is only a spectator's. Rowing: the fast row of before from the jog up. Swimming: the jog is a
 // steady crawl that spends nothing; the sprint is the fast swim (it spends stamina and air). Crouching is always CROUCH_SPEED
-export const GAIT = { foot: [3.2, 4.8, 5.8], ride: [3.2, 4.4, 5.3], row: [3.2, 5.3, 5.3], swim: [SWIM_SPEED, 1.85, SWIM_RUN] };
+export const GAIT = { foot: [1.4, 3.4, 5.8], ride: [3.2, 4.4, 5.3], row: [3.2, 5.3, 5.3], swim: [SWIM_SPEED, 1.85, SWIM_RUN] };
 const HEAD_ON = 0.75;   // (riding: a push back within some 40° of straight back is hitting it head on)
-const CROUCH_SPEED = 1.4, BOAT_MUL = 1.4, STOP_SWIM = 8;
-// On foot, with weight (the user, 2026-12-01: «movement with weight»): how fast the speed comes when going (a little under
-// half a second to a jog) and goes when letting go (a short, natural stop: the user's rule; a sprint a little longer)
-const FOOT = { accel: 7, stop: 13, stopFast: 8 };
+// (crouched, a slow creep, slower than the stroll)
+export const CROUCH_SPEED = 0.9;
+const BOAT_MUL = 1.4, STOP_SWIM = 8;
+// On foot, with weight (the user, 2026-12-01: «movement with weight»): how fast the speed comes when going, by the tier
+// asked (a stroll in about a third of a second, a jog in a little under half, the sprint in some 0.6 s) and goes when
+// letting go (a short, natural stop: the user's rule; from a sprint, over stopFastV, a little longer)
+const FOOT = { accel: [9, 7, 5], stop: 13, stopFast: 8, stopFastV: 4 };
+// A load, the drawn bow or the wheelbarrow slow the stroll less than a run (a loaded person still walks near their pace,
+// what goes is the running): walking or crouched, a factor k under 1 slows by √k
+const walkMul = (k, walking) => (walking && k < 1 ? Math.sqrt(k) : k);
+// Metres of one footstep by speed (the sound of the steps; about what real/persona.js draws): short steps creeping, some
+// 0.7 m strolling, a metre jogging, longer sprinting
+const STEP_LEN = [[0, 0.4], [GAIT.foot[0], 0.68], [GAIT.foot[1], 1.0], [GAIT.foot[2], 1.15]];
+const stepLen = v => { let i = 1; while (i < STEP_LEN.length - 1 && v > STEP_LEN[i][0]) i++; const [a, la] = STEP_LEN[i - 1], [b, lb] = STEP_LEN[i]; return la + (lb - la) * Math.max(0, Math.min(1, (v - a) / (b - a))); };
 // Hunger from running, per metre (combat.exert): the sprint as the run of before, the jog less than half
 const EXERT = [0, 0.02, 0.05];
 // Diving (docs/planes/gta/PLAN-D-barras-buceo.md §4.4; ?buceo=0 turns it off: crouching sinks a little, as before).
@@ -245,11 +257,12 @@ export class Player extends Person {
     // (swimming under water, the walk and the jog both dive at DIVE_SPEED; the sprint is the fast swim, also under water)
     const base = this.swim ? (tier < 2 && this.dive > 0.3 ? DIVE_SPEED : GAIT.swim[tier])
       : this.crouch ? CROUCH_SPEED : (this.boat ? GAIT.row : this.mount ? GAIT.ride : GAIT.foot)[tier];
-    const speed = base * (this.swim ? 1 : wade) / (l || 1) * (this.speedMul || 1) * (this.boat ? BOAT_MUL : 1);
+    const afootNow = !this.swim && !this.boat && !this.mount, mul = walkMul(this.speedMul || 1, afootNow && (tier === 0 || this.crouch));
+    const speed = base * (this.swim ? 1 : wade) / (l || 1) * mul * (this.boat ? BOAT_MUL : 1);
     // (nadando, cada brazada lleva; letting go of the keys always stops, at any speed and on anything: on foot, riding,
     // rowing and pushing in a fifth of a second or so, swimming in under half a second: STOP_SWIM)
     const onFoot = !this.swim && !this.boat && !this.aboard && !this.mount && !this.ghost && !this.pushing, sp0 = Math.hypot(this.vx, this.vy);
-    const k = 1 - Math.exp(-dt * (this.swim ? (l ? 3 : STOP_SWIM) : !onFoot ? 14 : l ? FOOT.accel : sp0 > 4 ? FOOT.stopFast : FOOT.stop));
+    const k = 1 - Math.exp(-dt * (this.swim ? (l ? 3 : STOP_SWIM) : !onFoot ? 14 : l ? FOOT.accel[this.crouch ? 0 : tier] : sp0 > FOOT.stopFastV ? FOOT.stopFast : FOOT.stop));
     const [dx, dy] = st ? [st.x, st.y] : screenToWorld(sx, sy);
     let wx = dx * speed, wy = dy * speed;
     // (pushing the wheelbarrow, only along it: forwards, or back at half the speed; the keys to a side turn it, see below)
@@ -384,7 +397,8 @@ export class Player extends Person {
       if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); if (!this.floor) this.onLand?.(); } }
     }
     const before = Math.floor(this.step);
-    this.step = moved < 0.002 ? 0 : this.step + moved * 3.2;
+    // (one footstep every stepLen metres: two units of step, the sound on the odd ones)
+    this.step = moved < 0.002 ? 0 : this.step + moved * 2 / stepLen(dt > 0 ? moved / dt : 0);
     if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
   // Just off a bed or a crib, falling beside it (matSlip): no step further into its wall, and out of it at OFF_V, so one

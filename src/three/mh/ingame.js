@@ -721,6 +721,7 @@ export class MhBody {
     if (byName.skirt) byName.skirt.position.set(0, 0, 0);
     this.hipY = J.body.y; this.hipZ = J.body.z;
     this.kHip = J.body.y / (r.d?.cadera || J.body.y);
+    r.setStride?.(this.kHip);   // (its legs' stride: the walk cycle by this body's leg length, not the stand-in's)
     // Its own skeleton object on the same bones, with the inverses of MakeHuman's rest. The ring person under it is a
     // stand-in of its sex (realperson.js), never drawn: its bones and its walk are what is used
     const rest = bones.map(b => new THREE.Matrix4().makeTranslation(...restOf(b).negate().toArray()));

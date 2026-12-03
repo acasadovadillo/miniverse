@@ -18,8 +18,8 @@ const SEAT = 0.14, BENCH = 0.17, STOOL = 0.27, SOFA = 0.1, BARBER = 0.2, PEW = 0
 // (in a tent: across from the bedding's middle, toward the pillow; the body over the quilt. On a jetty's edge: the hip on the planks)
 const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
 // (the tent's canvas, three/places3d.js tent: half its length and half its width; where one stands before its mouth to go in,
-// and comes out to; how far out from its sides one goes round it)
-const TENT_L = 0.95, TENT_W = 0.96, MOUTH = 0.55, ROUND = 0.6, ARRIVE = 0.14, TURN = 0.3, GIVE_UP = 4;
+// and comes out to; how far out from its sides one goes round it; s walking there at most, at the stroll)
+const TENT_L = 0.95, TENT_W = 0.96, MOUTH = 0.55, ROUND = 0.6, ARRIVE = 0.14, TURN = 0.3, GIVE_UP = 6;
 const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 
 export class Rest {

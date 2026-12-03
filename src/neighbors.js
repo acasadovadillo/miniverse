@@ -203,7 +203,7 @@ class Neighbor extends Person {
     const g = this.goal(hour);
     if (g !== this.node && !this.path.length) { this.path = route(this.node, g); this.hidden = this.atHome = false; }
     if (!this.path.length) { this.vx = this.vy = 0; this.hidden = this.atHome = this.node.startsWith('door'); return; }
-    const [tx, ty] = NODES[this.path[0]], dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy), sp = 2.2;
+    const [tx, ty] = NODES[this.path[0]], dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy), sp = SPEED;
     if (d < 0.1) { this.node = this.path.shift(); return; }
     this.vx = (dx / d) * sp; this.vy = (dy / d) * sp;
     this.x += this.vx * dt; this.y += this.vy * dt;

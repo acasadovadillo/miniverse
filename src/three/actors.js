@@ -1162,7 +1162,8 @@ export class Actors {
     m.yawWas = yawNow;
     m.turnW = (m.turnW || 0) + (wr - (m.turnW || 0)) * Math.min(1, dt * 10);
     const shuffle = afoot && m.speed < 0.3 && Math.abs(m.turnW) > WEIGHT.shuffle;   // (turning on the spot: small steps)
-    P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed, shuffle ? 0 : e.gait);
+    // (crouched, the legs swing half as far: its steps are half as long, so the cycle goes twice as fast for the feet to stay put)
+    P.animate(dt, e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed / (1 - 0.5 * Math.min(1, P.crouch || 0)), shuffle ? 0 : e.gait);
     this.lean(m, P, afoot, dt);   // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
@@ -1287,7 +1288,7 @@ export class Actors {
     m.spWas = m.speed;
     m.accS = (m.accS || 0) + (acc - (m.accS || 0)) * Math.min(1, dt * 6);
     const cl = (v, a) => Math.max(-a, Math.min(a, v)), k = Math.min(1, dt * 8);
-    const f = cl(m.accS * WEIGHT.accLean + (m.speed > 4 ? WEIGHT.run : m.speed > 2.4 ? WEIGHT.jog : 0), WEIGHT.leanMax), r = cl(-m.turnW * m.speed * WEIGHT.roll, WEIGHT.rollMax);
+    const f = cl(m.accS * WEIGHT.accLean + (m.speed > WEIGHT.runV ? WEIGHT.run : m.speed > WEIGHT.jogV ? WEIGHT.jog : 0), WEIGHT.leanMax), r = cl(-m.turnW * m.speed * WEIGHT.roll, WEIGHT.rollMax);
     m.leanF = (m.leanF || 0) + (f - (m.leanF || 0)) * k;
     m.leanR = (m.leanR || 0) + (r - (m.leanR || 0)) * k;
     if (P.torso) { P.torso.rotation.x += m.leanF; P.torso.rotation.z += m.leanR; }
@@ -1489,11 +1490,12 @@ const GESTURES = {
 // ay: the arm's turn about its length (- turns the forearm in), hx: the head (positive, down), hz: its tilt, tx: the trunk (positive, forward). How long it lasts, in seconds
 const COW_SWIM = 0.92;
 // Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed; how much the trunk
-// leans per m/s² and jogging or running, and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
+// leans per m/s² and jogging (over jogV: between the stroll, 1.4, and the jog, 3.4, of entities.js GAIT) or running (over
+// runV: past the jog, as the sprint and Ramiro's chase), and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
 // ikMax (m) each way, the leg's length for the bend
 // Getting on and off (trStart veh): how long, s
 const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8 };
-const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, accLean: 0.035, jog: 0.05, run: 0.1, leanMax: 0.2, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
+const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, accLean: 0.035, jog: 0.05, run: 0.1, jogV: 2.4, runV: 4.3, leanMax: 0.2, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
 const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
 
 export const EMOTES = {

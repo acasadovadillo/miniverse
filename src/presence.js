@@ -60,7 +60,7 @@ export class Presence {
     } else r.vx = r.vy = r.speed = 0;
     r.x = q.x; r.y = q.y; r.at = now; r.e = e; r.crouch = !!e.crouch;
     const W = g.world, moving = r.speed > MOVING, held = r.me ? g.inv?.held?.id : e.held;
-    // (an old game does not say its gait: by the speed)
+    // (an old game does not say its gait: by the speed of its own gaits, a 3.2 walk and a 5.3 run)
     const gait = e.gait ?? (r.speed > 5.3 ? 2 : r.speed > 4 ? 1 : 0);
     let expo, noise = 0, hoof = false;
     if (e.pose) expo = EXPO.pose;

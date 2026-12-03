@@ -1233,7 +1233,10 @@ LOOK.parts.persona = (THREE, LOOK) => {
     // ------------------------------------------------------------ andar: tablas de 8 claves, fase ligada a la distancia
     const CL = {
       //       0 pisa talón ...................................... despegue ... vuelo
-      andar: { hip: [19, 16, 7, -3, -10, -3, 14, 21], knee: [4, 13, 7, 4, 9, 34, 52, 20], ank: [3, -5, -1, 7, 8, -14, 2, 6], toe: [0, 0, 0, 2, 14, 24, 2, 0] },
+      // The walk (the game's stroll, 1.4 m/s, and the neighbours' pace): a real stride, the thigh from 27° forward to 16°
+      // back and the knee giving a little as the heel lands, some 1.3 m a cycle for an adult (ZA), so a stroll is about
+      // two steps a second with the feet still on the ground (the table of before had 0.9 m: a hurried patter)
+      andar: { hip: [27, 23, 10, -5, -16, -6, 18, 29], knee: [4, 16, 8, 5, 12, 40, 63, 25], ank: [3, -6, -1, 8, 10, -16, 2, 6], toe: [0, 0, 0, 2, 16, 26, 2, 0] },
       trote: { hip: [28, 22, 8, -8, -22, -8, 18, 31], knee: [12, 28, 16, 10, 22, 58, 84, 36], ank: [2, -8, 4, 8, -4, -22, 0, 4], toe: [0, 0, 0, 4, 20, 30, 2, 0] },
       // The jog and the sprint (the three speeds of the game: update's gait 1 and 2) are runs: a short stance (the foot
       // down from 0 to CONTACT) and a flight, the knee folding under the hip and driving forward; the sprint, with more of it
@@ -1279,7 +1282,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       root.updateMatrixWorld(true);
       mesh.bind(new THREE.Skeleton(huesos));
       root.userData = { body: porNombre.body, torso: porNombre.torso, head: porNombre.head, legs: [porNombre.legL, porNombre.legR], shins: [porNombre.shinL, porNombre.shinR], arms: [porNombre.armL, porNombre.armR], fore: [porNombre.foreL, porNombre.foreR], skirt: porNombre.skirt, neck: porNombre.neck };
-      let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0;   // (carrera: the run blend r of pose; gT: walk → trote)
+      let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0, pasoK = 1;   // (carrera: the run blend r of pose; gT: walk → trote; pasoK: setStride)
       // De pie nadie está en firmes: carga el peso en una pierna, afloja la otra y gira un poco la cabeza. Cambia con la semilla
       const QP = { s: vari.lado, giro: vari.giro * 26, incl: vari.incl * 9, brazo: vari.brazo, miraY: 0, miraX: 0 };
       if (POST) for (const S of ['L', 'R']) porNombre['arm' + S].rotation.order = 'ZYX';
@@ -1362,7 +1365,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         carrera += (want - carrera) * (1 - exp(-dt * 6));
         if (abs(carrera - want) < 1e-3) carrera = want;
         const paso = lerp(ZA, runOf(ZT, ZJ, ZS, carrera), gT);
-        fase = (fase + speed * dt / paso) % 1;
+        fase = (fase + speed * dt / (paso * pasoK)) % 1;
         pose(fase, gT, mezcla, carrera);
       }
       pose(0, 0, 0);
@@ -1370,6 +1373,9 @@ LOOK.parts.persona = (THREE, LOOK) => {
       return {
         root, update, pose: (p, g = 0, w = 1, r = 0) => { mezcla = w; fase = p; carrera = r; pose(p, g, w, r); },
         seek: p => { fase = p; pose(p, gT, mezcla, carrera); },   // (the same gait at another phase: the art sheets)
+        // (legs longer or shorter than these, by k: the same bones moved to a MakeHuman body's joints, mh/ingame.js. The
+        // stride grows with them, so the cycle goes by k times the distance and the planted foot stays put)
+        setStride: k => { pasoK = k > 0.3 && k < 3 ? k : 1; },
         mirar: (y = 0, x = 0) => { QP.miraY = y; QP.miraX = x; QP.giro = 0; }, mesh, bones: porNombre, tris, trisL, atlas, look, d, zancadas: [ZA, ZT, ZJ, ZS], msLienzo, trisPelo, trisBarba,
         // El detalle: 0 de cerca, 1 de lejos (el otro índice, con los mismos vértices y el mismo esqueleto)
         setLod: n => { mesh.geometry = n ? geoL : geo; },

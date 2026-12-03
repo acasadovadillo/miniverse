@@ -29,8 +29,10 @@ export const DIFF_K = { peaceful: 0.75, easy: 0.75, normal: 1, hard: 1.15 };
 // ---------- what a player gives away ----------
 // How much of you there is to see: posture and motion
 export const EXPO = { still: 0.25, walk: 0.6, jog: 0.85, sprint: 1, crouchStill: 0.08, crouch: 0.3, pose: 0.05, rideStill: 0.35, ride: [0.45, 0.7, 1, 0.85], row: 0.45, swim: 0.3, draw: 0.05 };
-// How loud you go (before the ground and the rain). ride: by horse gait (entities.js GT: 0 walk, 1 trot, 2 gallop, 3 canter)
-export const NOISE = { crouch: 0.15, walk: 0.45, jog: 0.8, sprint: 1, ride: [0.5, 0.8, 1.2, 1], row: 0.3, swim: 0.35, push: 0.1 };
+// How loud you go (before the ground and the rain). ride: by horse gait (entities.js GT: 0 walk, 1 trot, 2 gallop, 3 canter).
+// walk: the calm stroll (1.4 m/s, entities.js GAIT), quieter than the brisk walk of before (0.45 at 3.2 m/s): the slower
+// approach gives an animal longer to listen, and this keeps the calibration of PLAN-R3 (src/pruebas.js 'calibration table')
+export const NOISE = { crouch: 0.15, walk: 0.35, jog: 0.8, sprint: 1, ride: [0.5, 0.8, 1.2, 1], row: 0.3, swim: 0.35, push: 0.1 };
 // Loud things: how loud, and for how long they are still heard (they fade out over it)
 export const EVENT = { tool: 1.2, arrow: 0.8, drop: 0.8, bark: 1.5, door: 0.8, shout: 0.8 };
 export const EVENT_S = 1, ARROW_R = 6;

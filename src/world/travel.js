@@ -23,7 +23,7 @@ import { MAX_EDGE } from './roads.js';
 export const TYPES = ['pedlar', 'pilgrim', 'woodcutter', 'fisher'];
 const SHARE = [0.32, 0.2, 0.26, 0.22];          // (how many of each, of every hundred)
 export const SLOT_M = 500, MAX_SLOTS = 3;       // a traveller a day for this much road
-export const SPEED = [1.55, 2.05];              // m/s: slower than the player's 3.2 walk
+export const SPEED = [1.15, 1.35];              // m/s: a long day's walk with a pack, slower than the player's 1.4 stroll
 export const START = [6.5, 11];                 // the hour they set out
 // Hours at each end (the pedlar sells in the hamlet, the pilgrim prays and rests; the woodcutter and the fisher come and go
 // between their work and the hamlet), and how many stretches of road a day at most

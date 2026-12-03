@@ -12,7 +12,7 @@ import { hud } from './ui/hud.js';
 export const REACH = 1.05;   // m from the door's middle: within arm's reach
 const STAND = 0.72;          // m from the door's line, where one stands to push it
 const FAR = 3.4;             // m: farther than this (or with something in the way), it is used from where you are, as before
-const GIVE_UP = 3;           // s walking at most
+const GIVE_UP = 4.5;         // s walking at most (at the stroll, entities.js GAIT)
 const ARRIVE = 0.12;         // m: there
 export const CONTACT = { push: 0.34, pull: 0.4 };   // s into the gesture when the hand meets the leaf (actors.js EMOTES)
 

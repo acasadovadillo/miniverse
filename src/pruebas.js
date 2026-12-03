@@ -108,7 +108,7 @@ import * as CARTM from './cart.js';   // (R4-5: the horse cart)
 import { CART, cartKey, parseCartKey, cleanCartKey, CART_TILT } from './carry-items.js';
 import { gatePair } from './pieces.js';
 import { GAME_VERSION } from './version.js';
-import { Player, barrowPen, GAIT, cartPen } from './entities.js';
+import { Player, barrowPen, GAIT, cartPen, CROUCH_SPEED } from './entities.js';
 import { horseModel, animateHorse, horseCadence, animalKey, setHorseDirt, disposeAnimal, HORSE_ACTS as HACTS } from './three/animals.js';
 import * as LEADS from './horselead.js';   // (R4-4: led by the reins, and tied)
 import * as CARE from './horsecare.js';   // (R4-2: looking after the horse)
@@ -6467,7 +6467,7 @@ async function soloTests(game) {
       check(list.length === Math.max(1, Math.min(3, Math.round(r.len / 500))), `${e.id}: ${list.length} for ${r.len.toFixed(0)} m`);
       for (const s of list) {
         A.night(s);
-        check(TV.TYPES.includes(s.type) && s.speed >= 1.5 && s.speed <= 2.1, `${s.id}: ${s.type} at ${s.speed}`);
+        check(TV.TYPES.includes(s.type) && s.speed >= TV.SPEED[0] && s.speed <= TV.SPEED[1] && s.speed < GAIT.foot[0], `${s.id}: ${s.type} at ${s.speed}`);
         for (let i = 1; i < s.legs.length; i++) if (s.legs[i].k !== TV.SLEEP && s.legs[i - 1].k !== TV.SLEEP) check(Math.abs(s.legs[i].t0 - s.legs[i - 1].t1) < 1e-6, `${s.id}: a gap in his day`);
         const first = s.legs[0]; check(!first || (first.t0 - D * 24 >= 6.5 && first.t0 - D * 24 <= 11), `${s.id}: sets out at ${first && (first.t0 - D * 24)}`);
         for (const q of s.legs) if (q.k === TV.WALK && !(s.camp && (q.s1 === s.camp.sj || q.s0 === s.camp.sj))) check(q.t1 - D * 24 <= 20.25 + 1e-6, `${s.id}: on the road after dusk`);
@@ -7302,8 +7302,8 @@ async function soloTests(game) {
     check(walk(null, sea, 240).swim, 'without it does not swim');
     const fence = [{ x: d[0] * 5.8, y: d[1] * 5.8, r: 5, low: true }];   // (a fence 0.8 m ahead: the near edge of a big low circle)
     const flat = { collidersNear: () => fence, digNear: () => null }, past = P => P.x * d[0] + P.y * d[1];
-    check(past(walk(null, flat, 45, true)) > 1, 'without it the jump does not pass the fence');
-    check(past(walk('log', flat, 45, true)) < 0.8, 'with the log the jump passes the fence');
+    check(past(walk(null, flat, 100, true)) > 1, 'without it the jump does not pass the fence');
+    check(past(walk('log', flat, 100, true)) < 0.8, 'with the log the jump passes the fence');
     // Slot mode: a log is its wood
     const S = new Inventory(); S.add('log', 1); check(S.count('madera') === 4 && !S.count('log'), 'slot mode keeps a log');
   });
@@ -8339,13 +8339,13 @@ async function soloTests(game) {
       needsBase(); I.slots.fill(null); I.changed();
       await goTo(game, 21, 26);
       const [w0, j0, s0] = GAIT.foot;
-      check(w0 === 3.2 && j0 > w0 && s0 > j0 && s0 <= 5.3 * 1.1 + 1e-9 && (j0 - w0) / (s0 - w0) >= 0.6 && (j0 - w0) / (s0 - w0) <= 0.7, `the numbers: ${GAIT.foot}`);
+      check(w0 >= 1.3 && w0 <= 1.6 && j0 >= 3.2 && j0 <= 3.6 && s0 >= 5.6 && s0 <= 6 && CROUCH_SPEED < w0, `the numbers (a stroll, a jog, a sprint): ${GAIT.foot}, crouched ${CROUCH_SPEED}`);
       let v = await at(false, false); check(near(v, w0) && p().gait === 0 && !p().jogging && !p().sprinting, `walk ${v}, gait ${p().gait}`);
       v = await at(true, false); check(near(v, j0) && p().gait === 1 && p().jogging && !p().sprinting, `jog ${v}, gait ${p().gait}`);
       v = await at(true, true); check(near(v, s0) && p().gait === 2 && p().sprinting && !p().jogging, `sprint ${v}, gait ${p().gait}`);
       keys.up = false; keys.run = keys.sprint = false; await frames(30); check(p().gait === 0 && !p().sprinting, `stopped: gait ${p().gait}`);
       // Crouching: always slow (the taps stand up first: see the taps test)
-      p().crouch = true; v = await at(false, false); check(near(v, 1.4) && p().gait === 0, `crouching ${v}`); p().crouch = false;
+      p().crouch = true; v = await at(false, false); check(near(v, CROUCH_SPEED) && p().gait === 0, `crouching ${v}`); p().crouch = false;
       // Riding: the walk, the canter and the gallop have the horse's own weight (the «montar» tests); here, the walk, and that
       // out of breath the rider's third press still asks for the gallop
       await goTo(game, 21, 26); p().mount = true; await frames(2);
@@ -8417,12 +8417,12 @@ async function soloTests(game) {
       for (let i = 0; i < 90; i++) { A.animate(1 / 60, 5.3); Bp.animate(1 / 60, 5.3, 0); }
       check(['legL', 'armL', 'body', 'foreR'].every(k => Math.abs(b(A)[k].rotation.x - b(Bp)[k].rotation.x) < 1e-9), 'without the gait the old look changed');
       const measure = (P, speed, gait) => { let lean = 0, arm = 0, elbow = 0, high = -9, low = 9; for (let i = 0; i < 180; i++) { P.animate(1 / 60, speed, gait); if (i < 60) continue; const B = b(P); lean += B.body.rotation.x; arm = Math.max(arm, Math.abs(B.armL.rotation.x)); elbow = Math.max(elbow, -B.foreL.rotation.x); high = Math.max(high, B.body.position.y); low = Math.min(low, B.body.position.y); } return { lean: lean / 120, arm, elbow, bob: high - low }; };
-      const W0 = measure(A, 3.2, 0), J = measure(A, 4.8, 1), S = measure(A, 5.8, 2);
+      const [fw, fj, fs] = GAIT.foot, W0 = measure(A, fw, 0), J = measure(A, fj, 1), S = measure(A, fs, 2);
       check(J.lean > W0.lean + 0.03 && S.lean > J.lean + 0.06, `the lean: ${W0.lean} ${J.lean} ${S.lean}`);
       check(J.arm > W0.arm && S.arm > J.arm + 0.15 && S.elbow > J.elbow && J.elbow > W0.elbow, `the arms: ${JSON.stringify([W0, J, S])}`);
       check(J.bob > 0.02 && S.bob > 0.02, `no flight: ${J.bob} ${S.bob}`);
-      const [ZA, ZT, ZJ, ZS] = A.r.zancadas, hz = [3.2 / ZT, 4.8 / ZJ, 5.8 / ZS];
-      check(hz[0] < hz[1] && hz[1] < hz[2] && hz[2] < 3, `cycles per second: ${hz}`);
+      const [ZA, ZT, ZJ, ZS] = A.r.zancadas, hz = [fw / ZA, fj / ZJ, fs / ZS];
+      check(hz[0] > 0.85 && hz[0] < 1.25 && hz[0] < hz[1] && hz[1] < hz[2] && hz[2] < 3, `cycles per second (the stroll about two steps a second): ${hz}`);
     } finally { A.dispose(); Bp.dispose(); }
   });
   await test('gait (english): the ridden horse walks, trots and gallops; a free horse as before', async () => {
@@ -8591,8 +8591,8 @@ async function soloTests(game) {
       needsBase(); I.slots.fill(null); I.changed(); await goTo(game, 21, 26);
       for (let k = 0; k < 3; k++) { const r = await letGoOfW(k); check(r.tier === k, `tier ${r.tier}, wanted ${k}`); stopped(r, `on foot, tier ${k}`); await goTo(game, 21, 26); }
       // S, A and D still move while held, and stop too
-      keys.down = true; await frames(40); check(speedNow() > 2, `S does not move: ${speedNow()}`); keyEv('KeyS', 'keyup'); await frames(30); check(speedNow() < 0.02 && !keys.down, `S let go: ${speedNow()}`);
-      keys.left = true; await frames(40); check(speedNow() > 2, `A does not move: ${speedNow()}`); keyEv('KeyA', 'keyup'); await frames(30); check(speedNow() < 0.02, `A let go: ${speedNow()}`);
+      keys.down = true; await frames(40); check(speedNow() > 1, `S does not move: ${speedNow()}`); keyEv('KeyS', 'keyup'); await frames(30); check(speedNow() < 0.02 && !keys.down, `S let go: ${speedNow()}`);
+      keys.left = true; await frames(40); check(speedNow() > 1, `A does not move: ${speedNow()}`); keyEv('KeyA', 'keyup'); await frames(30); check(speedNow() < 0.02, `A let go: ${speedNow()}`);
       // Cmd (macOS sends no keyup for W let go while Cmd is down): letting go of Cmd lets go of W
       clearKeys(); keyEv('KeyW', 'keydown'); keyEv('KeyW', 'keyup'); keyEv('KeyW', 'keydown'); keyEv('MetaLeft', 'keydown', { metaKey: true }); keyEv('MetaLeft', 'keyup');
       check(!keys.up && !keys.run && gaitOf(keys) === 0, `W stuck after Cmd: up ${keys.up}, tier ${gaitOf(keys)}`);
@@ -13396,7 +13396,7 @@ async function soloTests(game) {
     try {
       // Within sight, at 130: he runs, catches and asks
       stand(18.2, 40); at(18.6, 29); owe(130); game.money = 500; const pts = Rp().pts, far = []; run(1, () => far.push(ram.y)); check(L.con.st === 'chase' && L.chased && L.after === MID() && ram.gait === 2, `${L.con.st} ${ram.gait}`);
-      const sp = Math.hypot(ram.vx, ram.vy); check(sp > 4 && sp < 4.5, `runs at ${sp}`);
+      const sp = Math.hypot(ram.vx, ram.vy); check(Math.abs(sp - LR.SPEEDS.wanted) < 0.25 && sp > GAIT.foot[1] && sp < GAIT.foot[2], `runs at ${sp}`);
       blips.refresh(game, 1e9 + Math.random(), true); check(blips.list.some(b => b.kind === 'constable' && b.track), 'the dot');
       run(5); await sleep(0); check(asked.length === 1 && asked[0][0] === t('law.arrest.q', { n: 130, mins: 3 }) && asked[0][2].timeout === 30 && asked[0][2].pick === 1 && asked[0][1].length === 2, JSON.stringify(asked));
       check(!L.record() && game.money === 370 && Rp().pts === pts + 5 && !L.chased && hits === 0, `paid: ${game.money}, ${Rp().pts - pts}, ${hits}`);
@@ -16332,27 +16332,27 @@ async function soloTests(game) {
   };
   await test('senses (english): calibration table', async () => senseLab(L => {
     const rows = [], row = (name, v, lo, hi) => { rows.push(`${name} ${v === null ? 'never' : v.toFixed(1)}`); check(v !== null && v >= lo && v <= hi, `${name}: ${v === null ? 'never' : v.toFixed(1)} m, wanted ${lo}-${hi}`); };
-    row('walking, head up', noticedAt(L, 'walk', 3.2), 24, 36);
-    row('walking, head up, alarm', noticedAt(L, 'walk', 3.2, { at: SN.ALARM }), 19, 30);
-    row('walking, head down', noticedAt(L, 'walk', 3.2, { down: true }), 8, 12);
-    row('crouched, head up', noticedAt(L, 'crouch', 1.4), 12, 18);
-    row('crouched, head down', noticedAt(L, 'crouch', 1.4, { down: true }), 4, 6);
+    row('walking, head up', noticedAt(L, 'walk', GAIT.foot[0]), 24, 36);
+    row('walking, head up, alarm', noticedAt(L, 'walk', GAIT.foot[0], { at: SN.ALARM }), 19, 30);
+    row('walking, head down', noticedAt(L, 'walk', GAIT.foot[0], { down: true }), 8, 12);
+    row('crouched, head up', noticedAt(L, 'crouch', CROUCH_SPEED), 12, 18);
+    row('crouched, head down', noticedAt(L, 'crouch', CROUCH_SPEED, { down: true }), 4, 6);
     // (frozen: how close you can be for 20 s without it looking up)
     const frozen = down => { for (let d = 8; d > 0.5; d -= 0.1) { const a = L.deer(); L.W.alarm = () => { a.aw = 1; }; L.P.list = [L.who('crouchStill', a.x + d, a.y)]; let got = false; for (let i = 0; i < 80 && !got; i++) { a.grazing = down; L.W.sense(a, 0.25); got = a.aw >= SN.ALERT; } L.W.list = []; delete L.W.alarm; if (got) return d; } return null; };
     row('crouched and frozen, head up', frozen(false), 3.2, 4.8);
     check(frozen(true) === null || frozen(true) < 1.5, `frozen, head down: ${frozen(true)}`);
     rows.push(`frozen, head down ${frozen(true)?.toFixed(1) ?? 'never'}`);
     // (the range where the awareness starts to grow)
-    row('jogging in an autumn wood, heard', noticedAt(L, 'jog', 4.8, { at: 0.02, more: { ground: SN.groundNoise(B.FOREST, 2, false, false), hidden: 0.7 } }), 36, 54);
-    row('clean, walking, downwind, smelled', noticedAt(L, 'walk', 3.2, { at: 0.02, wind: Math.PI }), 32, 48);
+    row('jogging in an autumn wood, heard', noticedAt(L, 'jog', GAIT.foot[1], { at: 0.02, more: { ground: SN.groundNoise(B.FOREST, 2, false, false), hidden: 0.7 } }), 36, 54);
+    row('clean, walking, downwind, smelled', noticedAt(L, 'walk', GAIT.foot[0], { at: 0.02, wind: Math.PI }), 32, 48);
     // (by night, with the light gone, half as far; and what light and weather make of it)
-    L.hour = 1; row('walking, head up, by night', noticedAt(L, 'walk', 3.2), 11, 18); L.hour = 12;
-    row('walking, head up, in fog', noticedAt(L, 'walk', 3.2, { more: { sky: SN.weatherSight('niebla') } }), 11, 18);
-    row('boar, walking', noticedAt(L, 'walk', 3.2, { type: 'jabali' }), 9, 15);
+    L.hour = 1; row('walking, head up, by night', noticedAt(L, 'walk', GAIT.foot[0]), 11, 18); L.hour = 12;
+    row('walking, head up, in fog', noticedAt(L, 'walk', GAIT.foot[0], { more: { sky: SN.weatherSight('niebla') } }), 11, 18);
+    row('boar, walking', noticedAt(L, 'walk', GAIT.foot[0], { type: 'jabali' }), 9, 15);
     check(Math.abs(SN.lightAt(12, 0.5) - 1) < 1e-9 && Math.abs(SN.lightAt(6, 0.5) - 0.75) < 1e-9 && SN.lightAt(23, 0.5) === 0.5 && SN.lightAt(2, 0.6) === 0.6, 'the light by the hour');
     // Difficulty: easy and peaceful 0.75, hard 1.15
-    game.difficulty = 'easy'; const easy = noticedAt(L, 'walk', 3.2); game.difficulty = 'hard'; const hard = noticedAt(L, 'walk', 3.2); game.difficulty = 'normal';
-    const normal = noticedAt(L, 'walk', 3.2); check(easy < normal * 0.85 && hard > normal * 1.05, `difficulty: ${easy} ${normal} ${hard}`);
+    game.difficulty = 'easy'; const easy = noticedAt(L, 'walk', GAIT.foot[0]); game.difficulty = 'hard'; const hard = noticedAt(L, 'walk', GAIT.foot[0]); game.difficulty = 'normal';
+    const normal = noticedAt(L, 'walk', GAIT.foot[0]); check(easy < normal * 0.85 && hard > normal * 1.05, `difficulty: ${easy} ${normal} ${hard}`);
     console.log('senses table: ' + rows.join(' | '));
   }));
   await test('senses (english): sight by posture, cover and where it looks', async () => senseLab(L => {
@@ -16396,7 +16396,7 @@ async function soloTests(game) {
         }
         return { ok, at, times };
       };
-      const c = run('crouch', 1.4, 30, true), s = run('walk', 3.2, 30, false);
+      const c = run('crouch', CROUCH_SPEED, 30, true), s = run('walk', GAIT.foot[0], 30, false);
       console.log(`stalks: crouched ${c.ok}/30 reach 6 m (mean ${(c.times.reduce((x, y) => x + y, 0) / (c.times.length || 1)).toFixed(0)} s); standing and walking: ${s.ok}/30, they flee at ${Math.min(...s.at).toFixed(1)}-${Math.max(...s.at).toFixed(1)} m`);
       check(c.ok >= 24, `${c.ok} of 30 careful stalks reach 6 m`);
       check(s.ok === 0 && Math.min(...s.at) > 7, `walking upright: ${s.ok} get to 6 m, they flee at ${s.at.map(v => v.toFixed(1))}`);
