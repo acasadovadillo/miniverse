@@ -53,7 +53,9 @@ onVillageChange(placeOffice);
 const DAY = 864e5, THINK = 0.1, LOOK = 0.5, SEND = 0.25;
 const CATCH_R = 1.1, CATCH_S = 1, LOST_S = 20, CHASE_S = 90, OUT_R = 40, ASK_R = 1.7, ASK_FAR = 10;
 const HOLD_S = 40, ASK_S = 35, ANSWER_S = 30, REST_S = 60, ASK_AGAIN = 15 * 60, LATER_AGAIN = 30 * 60, MIN_CHASE = 6;   // s
-const REMOTE_S = 1.5, SNAP = 8, RETURN_S = 60, WAY_S = 0.5, CRIME_GAP = 0.9, LEASH_S = 0.25, SEC = 1;
+// (RETURN_S: how long he walks back after a chase before his day takes him again: 120 s at lawrules.js SPEEDS.walk 1.3 reach
+// the 156 m that 60 s did at the old 2.6)
+const REMOTE_S = 1.5, SNAP = 8, RETURN_S = 120, WAY_S = 0.5, CRIME_GAP = 0.9, LEASH_S = 0.25, SEC = 1;
 const STALL_R = 2.6, NEAR_R = 3, SAY_R = 24;
 const me = () => Profile.id || 'me';
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);

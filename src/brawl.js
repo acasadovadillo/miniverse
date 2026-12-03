@@ -50,7 +50,10 @@ const WITNESS_PTS = -60;            // friendship with who saw it
 const STALE = 90;                   // steps without being moved by its owner, and a stranger's fight is forgotten
 const STANCE_S = 5;                 // s in the guard after the last punch given or taken
 const APART = 16;                   // m: this far from you, a neighbour's fight is over
-const NPC = { speed: 3.3, run: 4.4, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
+// (speed closes in within 4 m, run is beyond it and fleeing; flee is how long they flee, s. The player's gaits are 1.4, 3.4
+// and 5.8 (entities.js GAIT.foot): a fighter runs faster than your stroll and slower than your jog, so jogging gets you away
+// and catches one who flees, as with the old 3.2/4.8 and his 4.4)
+const NPC = { speed: 2.0, run: 3.1, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
 const SEND_S = 0.25, REMOTE_S = 1.2;
 const FIGHTERS = new Set(['gruff', 'wry']);
 const TOUGH = new Set(['shepherds', 'woodcutters', 'miners']);   // (the hamlets' trades that hit back)
@@ -272,7 +275,7 @@ export class Brawl {
       if (Math.hypot(R.x - n.x, R.y - n.y) > 12) { n.x = R.x; n.y = R.y; }
       const k = 1 - Math.exp(-dt * 10), dx = (R.x - n.x) * k, dy = (R.y - n.y) * k;
       n.vx = dt > 0 ? dx / dt : 0; n.vy = dt > 0 ? dy / dt : 0; n.x += dx; n.y += dy; n.step += Math.hypot(dx, dy) * 3.2;
-      n.gait = R.run ? 2 : 0; n.fight = R.st === 'fight'; n.down = R.dn; n.pose = null; n.hidden = false; n.atHome = n.asleep = false;
+      n.gait = R.run ? 1 : 0; n.fight = R.st === 'fight'; n.down = R.dn; n.pose = null; n.hidden = false; n.atHome = n.asleep = false;
       n.faceTo(Math.sin(R.yaw), Math.cos(R.yaw));
       return true;
     }
@@ -333,7 +336,7 @@ export class Brawl {
     if (w.blocked?.(q.x, q.y) && !w.blocked(n.x, n.y)) { if (!w.blocked(q.x, n.y)) q.y = n.y; else if (!w.blocked(n.x, q.y)) q.x = n.x; else { q.x = n.x; q.y = n.y; } }
     const mx = q.x - n.x, my = q.y - n.y, m = Math.hypot(mx, my);
     n.vx = mx / dt; n.vy = my / dt; n.x = q.x; n.y = q.y; n.step += m * 3.2;
-    n.gait = speed > NPC.speed + 0.1 && m > 2 * dt ? 2 : 0;
+    n.gait = speed > NPC.speed + 0.1 && m > 2 * dt ? 1 : 0;   // (running: a jog, real/persona.js)
     n.faceTo(m > 0.2 * dt ? mx : dx, m > 0.2 * dt ? my : dy);
   }
   end(F) {
@@ -397,7 +400,7 @@ export class Brawl {
     const yaw = Math.atan2(n.dir?.[0] ?? 0, n.dir?.[1] ?? 1), D = n.down;
     if (!own(PEOPLE, F.id)) return;   // (a stranger's fight is this game's only: the others do not have that body)
     // (dn's fifth: 1, dead; a game from before reads a knock-out)
-    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait === 2 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined });
+    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined });
     if (now) F.emK = null;
   }
   // A 'bw' from another player (live.js)

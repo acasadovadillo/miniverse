@@ -1356,16 +1356,19 @@ LOOK.parts.persona = (THREE, LOOK) => {
         if (b.braid) b.braid.rotation.set(w * (0.05 + 0.1 * g + 0.035 * sin(4 * PI * p + 0.8)), 0, 0.05 * w * sin(2 * PI * p + 0.7));
       }
       // gait: 0 walk, 1 jog, 2 sprint (the player's three speeds: entities.js GAIT); undefined (the neighbours, a player of
-      // a game from before), by the speed alone, as it always was. The run blend eases in and out with the gait
-      function update(dt, speed = 0, gait) {
+      // a game from before), by the speed alone, as it always was. The run blend eases in and out with the gait. corto
+      // (0..1, 1 a full stride) shortens the steps: the legs swing that much less and the cycle goes as much faster, so the
+      // feet stay put (turning on the spot, actors.js shuffle: small steps, not the stroll's long ones)
+      function update(dt, speed = 0, gait, corto = 1) {
         tiempo += dt;
-        gT = sm(1.9, 3.0, speed); const obj = clamp(speed / 0.5);
+        const ck = corto > 0.1 && corto < 1 ? corto : 1;
+        gT = sm(1.9, 3.0, speed); const obj = clamp(speed / 0.5) * ck;
         mezcla += (obj - mezcla) * (1 - exp(-dt * 9));
         const want = gait === 1 || gait === 2 ? gait * sm(1.9, 3.0, speed) : 0;
         carrera += (want - carrera) * (1 - exp(-dt * 6));
         if (abs(carrera - want) < 1e-3) carrera = want;
         const paso = lerp(ZA, runOf(ZT, ZJ, ZS, carrera), gT);
-        fase = (fase + speed * dt / (paso * pasoK)) % 1;
+        fase = (fase + speed * dt / (paso * pasoK * ck)) % 1;
         pose(fase, gT, mezcla, carrera);
       }
       pose(0, 0, 0);

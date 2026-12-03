@@ -41,7 +41,9 @@ import { t, tList } from '../i18n.js';
 import { apagada } from '../opciones.js';
 
 export const ON = !apagada('boda') && !apagada('misiones');   // (?boda=0: no wedding offered here, nor the proposal; what the world has goes on)
-export const WINDOW = 7 * 864e5, LEAD_S = 45, VOW_FROM_S = 13, VOW_S = 240, NPC_S = 24, LINGER_S = 75, PAY_NPC = 400;
+// (LEAD_S: how long before the ceremony the guests and Nilo set off. 45 s at the old 2.2 m/s pace reached some 99 m;
+// at routines.js SPEED 1.3 the same 99 m take 76 s)
+export const WINDOW = 7 * 864e5, LEAD_S = 76, VOW_FROM_S = 13, VOW_S = 240, NPC_S = 24, LINGER_S = 75, PAY_NPC = 400;
 export const RINGS = 2, FEAST = { estofado: 3, pan: 2, wedding_cake: 1 }, GUESTS_MIN = 4, GUESTS_MAX = 10, GUEST_HEARTS = 2;
 export const PROPOSE_R = 3, ARCH_R = 6, BELL_R = 6, VOW_R = 8, SEE_R = 45, WATCH_R = 30, NPC_PAIR = ['marta', 'eusebio'];
 export const RESEND_MS = 8000, LOST_MS = 10 * 6e4, ASK_S = 30, ENGAGE_DAYS = 7, REP_WED = 40, FRIEND_WED = 60, FAR_NODE = 60;

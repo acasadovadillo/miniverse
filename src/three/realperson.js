@@ -189,10 +189,11 @@ export class RealPerson {
   // Andar y posar (los huesos) y girar hacia donde mira, por separado: el juego gira a todos en cada fotograma (crew.js lee
   // hacia dónde mira) y anima a los de lejos a menos fotogramas, con el tiempo que haya pasado desde la última vez
   // (gait: 0 walk, 1 jog, 2 sprint, or undefined to go by the speed alone: real/persona.js update)
-  update(dt, speed, gait) { this.animate(dt, speed, gait); this.turn(dt); }
-  animate(dt, speed, gait) {
+  // (corto: shorter steps, 0..1: real/persona.js update)
+  update(dt, speed, gait, corto) { this.animate(dt, speed, gait, corto); this.turn(dt); }
+  animate(dt, speed, gait, corto) {
     this.speed += (speed - this.speed) * Math.min(1, dt * 10);
-    this.r.update(dt, this.speed, gait);
+    this.r.update(dt, this.speed, gait, corto);
     this.dirty = true;
     if (this.mhb) { this.mhb.afterPose(); this.mhb.face(dt, !!this.say); }   // (say: talking, actors.js)
   }
