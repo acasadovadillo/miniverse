@@ -4,8 +4,9 @@
 //   v[key] = the day (days.realDay) they are back
 // key: a neighbour's id (PEOPLE: Nilo and Ramiro too), who is gone DEAD_DAYS days, as Rockstar does with the named people of
 // Red Dead Redemption 2; 'tv:<slot>' a traveller of the roads (travellers.js), 'hf:<place>:<i>' somebody of a hamlet, a
-// lighthouse or the fold (hamletfolk.js), 'wk:<site>:<i>' a hired hand of the crew (works.js): until their next day. The
-// strangers of an encounter (encounters.js) are nobody's record: they die with their encounter.
+// lighthouse or the fold (hamletfolk.js; 'hf:<place>:t' the hamlet's trader, explore.js), 'wk:<site>:<i>' a hired hand of
+// the crew (works.js): until their next day. The strangers of an encounter (encounters.js) are nobody's record: they die
+// with their encounter.
 //
 // While somebody is in it they are gone from everywhere: not drawn, not in their routine, their shop shut, nobody home, no
 // talk (neighbors.js buries them; Nilo, who is not one of the walking neighbours, is hidden here); Ramiro dead, no constable

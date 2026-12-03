@@ -38,6 +38,7 @@ const SHELF = { farmers: 'trigo', shepherds: 'lana', miners: 'cobre', fishing: '
 // (and the furniture of its houses, by its piece: what it gives (by the trade, or one thing), how many and in how many days)
 // (a place's feeder: two of hay fill it, and it stays full this many days; what one gets for it, once a day: feed)
 const FEED_HAY = 2, FEED_DAYS = 3, FEED_REP = 3;
+const TRADER_WALK = 1.15;   // m/s: a hamlet's trader back to the stall after a fist fight (tendTraders)
 // (sitting on a jetty's edge: how far in from it the hip goes, and how near one has to be)
 const EDGE_IN = 0.15, EDGE_NEAR = 1.4;
 const HOUSE_TAKES = { barril: [BARREL, 1, 2, 4], estanteria: [SHELF, 1, 2, 5], comoda: ['tela', 1, 1, 6], armario: ['tela', 1, 2, 6], mesita: ['cuerda', 1, 1, 6] };
@@ -604,6 +605,7 @@ export class Explore {
     if (this.places1 && !(g.time - this.warmAt < WARM_EVERY)) { this.warmAt = g.time; if (!this.sites.warm(p.x, p.y, WARM_R) && !this.warmMore(p)) this.warmAt = g.time + 1; }
     this.look.update();
     updateResidents(this, Math.min(0.1, dt || 0));
+    if (this.traders.size) this.tendTraders(Math.min(0.1, dt || 0));
     const near = this.poiNear(p.x, p.y, 12);
     if (near && !this.known(near)) {
       const again = this.oldFound.delete(near.key);
@@ -646,10 +648,29 @@ export class Explore {
       const r = k => ihash(poi.id, k, 1);
       const look = { sex: r(1) < 0.5 ? 'chico' : 'chica', skin: ['#f6c9a0', '#c98a5a', '#8a5234', '#e8b07a'][Math.floor(r(2) * 4)], hair: ['#2a1e1e', '#a8442a', '#e8c060', '#f0e6c8'][Math.floor(r(3) * 4)], eyes: '#3a2a1e', cloth: ['#b84a8a', '#2e8a8a', '#d8742a'][Math.floor(r(4) * 3)], pants: '#3a3a3a', hairStyle: ['corto', 'largo', 'mono'][Math.floor(r(5) * 3)], outfit: 'larga' };
       const L = this.planOf(poi), at = L ? L.trader : [poi.x, poi.y];
-      this.traders.set(poi.key, new Person({ x: at[0], y: at[1], look }));
+      // (fid: their key in a fist fight and among the dead, as a resident's: brawl.js, deaths.js; post: their place at the stall)
+      this.traders.set(poi.key, Object.assign(new Person({ x: at[0], y: at[1], look }), { name: t('place.trader.name'), fid: `hf:${poi.key}:t`, post: [at[0], at[1]] }));
     }
-    const who = this.traders.get(poi.key), folk = poi.form ? residentsOf(this, poi) : null;
-    return folk ? [who, ...folk.filter(q => q.here)] : [who];
+    const who = this.traders.get(poi.key), folk = poi.form ? residentsOf(this, poi) : null, list = who.hidden ? [] : [who];
+    return folk ? [...list, ...folk.filter(q => q.here)] : list;
+  }
+  // The trader of a hamlet, if there is anybody to trade with: at the stall, not dead of somebody's fists (deaths.js), nor
+  // lying on the ground or run off from a fight (brawl.js)
+  traderOf(poi) { const who = this.traders.get(poi.key); return who && !who.hidden && !who.down && Math.hypot(who.x - who.post[0], who.y - who.post[1]) < 0.6 ? who : null; }
+  // The traders, each at their stall. In a fist fight brawl.js moves them (and their body, dead of one, while it lies); dead,
+  // nobody is at the stall until the next day (deaths.js); left off their place by a fight, they walk back to it
+  tendTraders(dt) {
+    const g = this.game, p = g.player, D = g.deaths?.any() ? g.deaths : null;
+    for (const who of this.traders.values()) {
+      if (g.brawl?.drive(who, dt)) continue;
+      if (D?.gone(who.fid)) { who.hidden = who.dead = true; who.down = null; who.fight = false; who.vx = who.vy = 0; continue; }
+      const [x, y] = who.post, dx = x - who.x, dy = y - who.y, d = Math.hypot(dx, dy), step = TRADER_WALK * dt;
+      if (who.dead || who.hidden) { who.dead = who.hidden = false; who.x = x; who.y = y; }   // (back, or never written by whoever runs the world: as they were)
+      else if (d > 0.02 && d > step && Math.hypot(dxOf(who.x, p.x), who.y - p.y) < 70) { who.vx = dx / d * TRADER_WALK; who.vy = dy / d * TRADER_WALK; who.x += who.vx * dt; who.y += who.vy * dt; who.step += step * 3.2; who.faceTo(dx, dy); continue; }
+      else if (d > 0) { who.x = x; who.y = y; }
+      else continue;
+      who.vx = who.vy = 0; delete who.dir; who.view = 'front'; who.flip = false;   // (at the stall, looking as they did)
+    }
   }
   // What a hamlet's trader sells: by its trade (the farmers', what the trader always had)
   shopOf(poi) { const sp = poi.form && this.planOf(poi)?.specialty; return sp && sp !== 'farmers' ? `hamlet_${sp}` : 'viajero'; }
@@ -695,7 +716,7 @@ export class Explore {
     this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
     g.onSave?.();
     // (somebody of the place a few steps off sees it)
-    const who = (residentsOf(this, poi) || []).find(q => q.here && Math.hypot(q.x - o.x, q.y - o.y) < 12);
+    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && Math.hypot(q.x - o.x, q.y - o.y) < 12);   // (not lying knocked out or dead: brawl.js)
     if (who) g.gather.float(t('place.crop.seen', { name: who.name }), '#ffb0a0');
   }
   // Is the tile (tx, ty) a piece of a place of now (a hamlet's, the majada's)? Their lamps are lit and put out by anybody (game.js)
@@ -718,7 +739,7 @@ export class Explore {
     this.world.delta(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK), true);
     this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
     if (first) g.rep?.change(FEED_REP, 'feed');
-    const who = (residentsOf(this, poi) || []).find(q => q.here && Math.hypot(q.x - o.x, q.y - o.y) < 14);
+    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && Math.hypot(q.x - o.x, q.y - o.y) < 14);
     g.gather.float(who ? t('place.feed.thanks', { name: who.name }) : t('place.feed.done'), '#bdf0a0');
     g.onSave?.();
   }
@@ -794,13 +815,14 @@ export class Explore {
       const text = v.startsWith('barril') ? t('place.barrel.take', { item: ITEMS[id].name.toLowerCase() }) : t('place.take', { item: ITEMS[id].name.toLowerCase() });
       out.push({ x: o.x, y: o.y, hx: 0.4, hy: 0.4, h: 0.9, lift: L.lvl || 0, act: () => ({ text, run: () => this.reap(poi, o, id, k.slice(1)) }) });
     }
-    for (const who of residentsOf(this, poi) || []) if (who.here && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who) }) });
+    // (nobody talks lying on the ground, knocked out or dead, nor in the middle of a fist fight: brawl.js)
+    for (const who of residentsOf(this, poi) || []) if (who.here && !who.down && !who.fight && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who) }) });
     return out;
   }
   interact(p, scene) {
     const g = this.game;
     if (scene === this.world) {
-      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traders.get(q.key); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q) }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
+      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traderOf(q); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q) }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
       for (const q of this.ownLights(p, 2.6)) return this.ownLightAction(q);
       { const e = this.builtEdge(p); if (e) return e.act(); }
       const H = this.hamletNear(p.x, p.y, 2.2), poi = H?.kind === 'aldea' ? H : this.poiNear(p.x, p.y, 2.2);
@@ -809,7 +831,7 @@ export class Explore {
       if (poi.kind === 'templo' && !poi.form && p.y > poi.y + 1.2 && Math.abs(p.x - poi.x) < 1.6) return { text: t('place.temple.enter'), run: () => this.enterDungeon(poi) };
       if (poi.kind === 'faro') return this.lighthouseAction(poi);
       if (poi.kind === 'aldea') {
-        const who = this.traders.get(poi.key);
+        const who = this.traderOf(poi);
         if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.openShop(poi) };
         return null;
       }
@@ -876,7 +898,7 @@ export class Explore {
         if (p.tower?.gallery && p.floor > 4) out.push({ kind: 'sys', e: null, box: box(poi.x, poi.y + 1.14, 0.42, 0.4, GALLERY.H - 0.06, GALLERY.H + 0.16), act: () => this.lighthouseAction(poi) });
         else add(poi.x, poi.y, 1, 1, 4, () => this.lighthouseAction(poi), null, { model, exact: true });
       }
-      else if (poi.kind === 'aldea') { const who = this.traders.get(poi.key); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.openShop(poi) }), who); }
+      else if (poi.kind === 'aldea') { const who = this.traderOf(poi); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.openShop(poi) }), who); }
       else {
         const c = this.chestOf(poi);
         if (c && this.level(c, p)) out.push({ kind: 'sys', e: null, box: box(c.x, c.y, 0.45, 0.45, c.up || 0, (c.up || 0) + 0.7), model: { name: `treasure:${c.open ? 1 : 0}`, x: c.x, y: c.y, yaw: c.yaw || 0, lift: (poi.z || 0) + (c.up || 0) }, exact: true, act: () => {

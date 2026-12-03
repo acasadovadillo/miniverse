@@ -5264,5 +5264,6 @@
  "npc.killed.ines": ["Te… te he borrado del margen del mapa. Por lo que me hiciste."],
  "npc.killed.marta": ["Una pregunta nada más, {name}: ¿por qué? No, déjalo. No quiero saberlo."],
  "npc.killed.paco": ["A un animal no se le hace lo que tú me hiciste. Apártate."],
- "npc.killed.ramiro": ["{name}. Dejaste por muerto al alguacil, a puñetazos. Está apuntado. Con tinta."]
+ "npc.killed.ramiro": ["{name}. Dejaste por muerto al alguacil, a puñetazos. Está apuntado. Con tinta."],
+ "place.trader.name": "El mercader"
 }

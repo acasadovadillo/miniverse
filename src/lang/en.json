@@ -4975,5 +4975,6 @@
  "npc.killed.ines": ["I… I've rubbed you off the margin of the map. For what you did to me."],
  "npc.killed.marta": ["Just one question, {name}: why? No, leave it. I don't want to know."],
  "npc.killed.paco": ["You wouldn't do to an animal what you did to me. Step back."],
- "npc.killed.ramiro": ["{name}. You left the constable for dead, with your fists. It is written down. In ink."]
+ "npc.killed.ramiro": ["{name}. You left the constable for dead, with your fists. It is written down. In ink."],
+ "place.trader.name": "The trader"
 }

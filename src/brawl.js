@@ -57,7 +57,7 @@ const TOUGH = new Set(['shepherds', 'woodcutters', 'miners']);   // (the hamlets
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // The key of somebody in a fight, and in the record of the dead (deaths.js): a neighbour's id, an encounter's stranger's,
 // 'tv:' a traveller, 'wk:' a hired hand, 'hf:' somebody of a hamlet
-const keyOf = c => (c.kind !== 'traveller' || c.e.encounter || c.e.resident ? c.id : c.e.hired ? `wk:${c.id}` : `tv:${c.id}`);
+const keyOf = c => (c.kind !== 'traveller' || c.e.encounter || c.e.fid ? c.id : c.e.hired ? `wk:${c.id}` : `tv:${c.id}`);
 const daysOf = id => (own(PEOPLE, id) ? DEAD_DAYS : id.startsWith('tv:') ? TRAVELLER_DAYS : STRANGER_DAYS);
 const r2 = v => Math.round(v * 100) / 100;
 const any = l => l[Math.floor(Math.random() * l.length)] || '';
@@ -112,10 +112,11 @@ export class Brawl {
     return h && Number.isFinite(h.x) && Number.isFinite(h.z) && Math.hypot(nearX(h.x, e.x) - e.x, h.z - e.y) < 4 ? [h.x, h.z] : [e.x, e.y];
   }
   // Whom the cursor and the greeting (social.js pick) do not find: whoever lies knocked out at your feet (the body is not
-  // where they stood), and the people of the hamlets, who are not greeted with Y; in reach and in front
+  // where they stood), and the people of the hamlets and their traders, who are not greeted with Y; in reach and in front
   other() {
     const g = this.game, p = this.p, list = g.social.candidates().filter(c => c.e.down?.kind === 'ko');
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
+    for (const e of g.places?.traders?.values?.() || []) if (e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (hidden, dead: target says no)
     const fx = p.face?.x ?? 0, fy = p.face?.y ?? 1;
     let best = null, bd = Infinity;
     for (const c of list) {
@@ -354,15 +355,16 @@ export class Brawl {
     if (!p.down) { const w = g.world; const x = p.x + dir[0] * 0.15, y = p.y + dir[1] * 0.15; if (!w?.blocked?.(x, y)) { p.x = x; p.y = y; } }
   }
 
-  // A blow while you lie knocked out: it takes real health (combat.js), and at nothing you die of it, as of anything else
-  // (survival only: in creative nothing hurts). You stay down a little longer
+  // A blow while you lie knocked out: it takes real health (combat.js), and at nothing you die of it, as of anything else;
+  // and you stay down a little longer. Survival only: in creative nothing hurts, so nothing keeps you down either (you
+  // get up when the knock-out is over, as before, however many times you are hit)
   groundMe() {
     const g = this.game, p = this.p, D = p?.down;
-    if (!p || g.dying || D?.kind !== 'ko') return;
+    if (!p || g.dying || D?.kind !== 'ko' || !g.combat?.survival) return;
     D.until = Math.max(D.until, g.time + GROUND_KO);
     this.lastHurt = g.time;
     Audio.noiseHit(120, 0.16, 0.6);
-    if (g.combat?.survival) g.combat.hurt(GROUND_HP, 'beaten', 0);
+    g.combat.hurt(GROUND_HP, 'beaten', 0);
   }
 
   // ---------- players ----------

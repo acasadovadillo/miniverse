@@ -369,7 +369,8 @@ export class Neighbors {
       n.lookedAt = !!who || n.hold > 0;
       if (this.game.brawl?.drive(n, dt)) continue;   // (in a fist fight: brawl.js moves them; and their body, dead of one, while it lies)
       // (dead of somebody's fists, deaths.js: gone from everywhere until their day; back, where their day has them)
-      if (D?.gone(n.id)) { if (!n.buried) this.bury(n); continue; }
+      // (buried and seen again: another game's word of the body came back after it was taken for gone, brawl.js drive)
+      if (D?.gone(n.id)) { if (!n.buried || !n.hidden) this.bury(n); continue; }
       if (n.buried || n.dead) { n.buried = n.dead = false; n.placeAt(this.game.days.hour); }
       if (n.def.law && this.game.law?.drive(n, dt)) continue;   // (after somebody: law.js moves him)
       n.update(dt, now);

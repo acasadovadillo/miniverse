@@ -288,6 +288,7 @@ export class Law {
   constable(dt) {
     const g = this.game, n = this.man, K = this.con;
     if (!n || !this.active || g.deaths?.gone(RAMIRO)) { if (K.st !== 'routine') this.con = { st: 'routine' }; return; }   // (dead of somebody's fists, deaths.js: no constable until he is back)
+    if (n.down) { if (K.near) K.near = 0; return; }   // (knocked out on the ground, brawl.js: he catches and asks nobody until he is up)
     const L = this.targets(), T = K.tg ? L.find(q => q.id === K.tg) : null, lvl = K.tg ? levelOf(this.bounty(K.tg)) : null;
     K.t = (K.t || 0) + dt;
     if (K.st === 'routine' || K.st === 'return') {
