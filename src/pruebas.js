@@ -305,7 +305,7 @@ async function harvest(game, o, tool) {
   p.x = o.x + 0.8; p.y = o.y; p.face = { x: -1, y: 0 }; p.vx = p.vy = 0;
   await frames(2);
   const alive = () => w.harvestablesNear(o.x, o.y).some(k => k.key === o.key);
-  for (let i = 0; i < 20 && alive(); i++) { game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.obj, `no apunto a ${o.kind}`); game.gather.use(); await frames(2); }
+  for (let i = 0; i < 20 && alive(); i++) { game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.obj, `no apunto a ${o.kind}`); game.gather.use(); game.gather.flushStrike(); await frames(2); }
   check(!alive(), `${o.kind} sigue ahí`);
   await collectDrops(game);
 }
@@ -544,7 +544,7 @@ async function soloTests(game) {
     check(tile, 'no hay dónde labrar');
     selectTool(game, 'azada');
     p().x = tile[0] + 0.5; p().y = tile[1] + 1.4; p().face = { x: 0, y: -1 }; await frames(2);
-    game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.ok, 'la azada no apunta a la casilla'); game.gather.use();
+    game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.ok, 'la azada no apunta a la casilla'); game.gather.use(); game.gather.flushStrike();
     check(w().delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK))?.tilled[`${tile[0]},${tile[1]}`] !== undefined, 'la casilla no está labrada');
   });
   await test('segar cultivo (cut crop): the scythe cuts a growing crop and gives its seed back', async () => {
@@ -559,7 +559,7 @@ async function soloTests(game) {
     p().x = tx + 0.5; p().y = ty + 1.4; p().face = { x: 0, y: -1 }; await frames(2);
     game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget();
     check(game.gather.target?.ok && game.gather.target.label === t('farm.cut_crop'), `the scythe does not offer to cut it (${game.gather.target?.label || game.gather.target?.obj?.kind}; aim ${game.aimTile()}; tile ${tx},${ty})`);
-    const seeds = inv().count('semilla_trigo'); game.gather.use(); await frames(30);
+    const seeds = inv().count('semilla_trigo'); game.gather.use(); game.gather.flushStrike(); await frames(30);
     check(!game.farm.cropAt(tx, ty), 'the crop is still there');
     check(d()?.tilled[k] !== undefined, 'the tile is no longer tilled');
     await until(() => inv().count('semilla_trigo') > seeds, 4000, 'the seed to be picked up');
@@ -767,7 +767,7 @@ async function soloTests(game) {
       for (const [x, y] of tiles) w().touchAround(x, y);
       selectTool(game, 'guadana'); game.gather.cooldown = 0; F.forget(); game.mouse = null; p().x = tx + 0.5; p().y = ty + 1.4; p().face = { x: 0, y: -1 };
       game.gather.target = game.gather.pickTarget(); check(game.gather.target?.label === t('farm.reap'), `the scythe: ${game.gather.target?.label}`);
-      const n0 = inv().count('trigo'), s0 = inv().count('straw'); game.gather.use(); p().y = ty + 0.5; await frames(30);   // (among them, to pick all of it up)
+      const n0 = inv().count('trigo'), s0 = inv().count('straw'); game.gather.use(); game.gather.flushStrike(); p().y = ty + 0.5; await frames(30);   // (among them, to pick all of it up)
       check(tiles.every(([x, y]) => !F.cropAt(x, y)), 'not the three of them'); await until(() => inv().count('trigo') >= n0 + 9 && inv().count('straw') >= s0 + 3, 5000, 'the wheat and the straw');
       // (E on one gone to seed: its action says so; the frost warning names what is at risk; farm.seen is today's)
       d().crops[k] = { id: 'nabo', grow: 4, day: 1, hs: 1, hn: 1, ripe: 1, bolt: F.today }; check(F.cropAction(tx, ty).text.startsWith(t('farm.take_seeds')), F.cropAction(tx, ty).text);
@@ -1348,11 +1348,11 @@ async function soloTests(game) {
       delete d().soil?.[k]; w().till(tx, ty); await frames(2); F.forget(); const start = F.soilStartAt(tx, ty);
       check(d().soil?.[k] === undefined && F.status(tx, ty).includes(t('farm.soil.fertile')), `a new bed: ${F.status(tx, ty)}`);
       let T = aim('manure'); check(T?.ok && T.auto && T.label === t('farm.feed.spread', { item: itemNoun('manure'), f: start, to: Math.min(100, start + 25) }), T?.label);
-      const n0 = inv().count('manure'); game.gather.use(); check(d().soil[k][0] === Math.min(100, start + 25) && inv().count('manure') === n0 - 1, `${d().soil[k]}`);
+      const n0 = inv().count('manure'); game.gather.use(); game.gather.flushStrike(); check(d().soil[k][0] === Math.min(100, start + 25) && inv().count('manure') === n0 - 1, `${d().soil[k]}`);
       T = aim('manure'); check(T.ok && !T.auto, 'held down it would all go on one tile'); F.forget(); check(F.status(tx, ty).includes(t('farm.soil.rich')), F.status(tx, ty));
       const sig = game.view3d?.world?.signature?.(w(), Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), w().contentFor(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))); if (sig) check(sig.includes(`${k}${F.soilLook(d(), k)}1`), 'the chunk does not change its look');
       d().soil[k][0] = 100; T = aim('abono'); check(!T.ok && T.label === t('farm.feed.full'), T?.label); const a0 = inv().count('abono'); T.use(); check(inv().count('abono') === a0, 'spent for nothing');
-      d().soil[k][0] = 12; T = aim('abono'); check(T.ok && T.label.includes('12') && T.label.includes('32'), T.label); game.gather.use(); check(d().soil[k][0] === 32, `${d().soil[k]}`); F.forget(); check(F.status(tx, ty).includes(t('farm.soil.tired')), F.status(tx, ty));
+      d().soil[k][0] = 12; T = aim('abono'); check(T.ok && T.label.includes('12') && T.label.includes('32'), T.label); game.gather.use(); game.gather.flushStrike(); check(d().soil[k][0] === 32, `${d().soil[k]}`); F.forget(); check(F.status(tx, ty).includes(t('farm.soil.tired')), F.status(tx, ty));
       check(F.soilCount(tx, ty).tired >= 1 && F.journal().includes(t('farm.almanac.soil_help')), 'the diary');
       const was = getLang(); await setLang('en'); try { F.forget(); check(F.status(tx, ty).includes('tired') && !/farm\.|ranch\./.test(F.status(tx, ty) + F.journal() + game.ranch.journal()), F.status(tx, ty)); } finally { await setLang(was); }
       // (digging takes the earth away, with what it had)
@@ -1498,7 +1498,7 @@ async function soloTests(game) {
     const on = (season, dos) => { F.calAt = (day, y) => ({ ...real.call(F, day, y), season, dos: dos + day - F.today, year: 2026 }); w().touchAround(tx, ty); F.forget(); };
     try {
       inv().add('cherry_sapling', 1); const n0 = inv().count('cherry_sapling'); let T = aim('cherry_sapling');
-      check(T?.ok && T.label === t('farm.tree.plant_fruit', { tree: t('farm.tree.cherry') }), T?.label); game.gather.use();
+      check(T?.ok && T.label === t('farm.tree.plant_fruit', { tree: t('farm.tree.cherry') }), T?.label); game.gather.use(); game.gather.flushStrike();
       check(d().trees?.[k]?.kind === 'cherry' && d().trees[k].from === 10 && inv().count('cherry_sapling') === n0 - 1, JSON.stringify(d().trees?.[k]));
       await frames(3); aim(null); check(F.hint()?.text?.includes(t('farm.tree.sapling', { d: 3 })), `sapling: ${JSON.stringify(F.hint())}`);
       d().trees[k].day = F.today - 5; on(0, 30); await frames(3); aim(null); check(live()?.kind === 'cherry' && F.hint()?.text?.includes(t('farm.tree.young', { d: 5 })), `young: ${JSON.stringify(F.hint())} ${game.gather.target?.obj?.kind}`);
@@ -1774,7 +1774,7 @@ async function soloTests(game) {
     I.slots.fill(null); I.add('arco', 1); I.add('flecha', 10); I.select(I.slots.findIndex(s => s?.id === 'arco'));
     game.mouse = null; CAM.first = false;
     const shoot = async (held) => {   // tensa held segundos (de juego) y suelta
-      keys.use = true; game.gather.cooldown = 0; game.gather.use();
+      keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike();
       const steps = Math.round(held * 60); for (let i = 0; i < steps; i += 5) await frames(5);
       keys.use = false; await frames(1);
     };
@@ -1782,7 +1782,7 @@ async function soloTests(game) {
       await goTo(game, 62, 50); P.face = { x: 1, y: 0 };
       check(!game.gather.pickTarget()?.use && game.gather.pickTarget()?.label.includes('tensar'), `dice: ${game.gather.pickTarget()?.label}`);
       // Tensar: se anda despacio; soltar casi sin tensar, no gasta
-      keys.use = true; game.gather.cooldown = 0; game.gather.use(); await frames(2); check(A.drawT !== null && A.walk < 1 && P.drawing, `no se tensa: ${A.drawT} ${A.walk} ${P.drawing} ${game.busy} ${hud.dialogOpen} ${game.mode}`); keys.use = false; await frames(1);
+      keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); await frames(2); check(A.drawT !== null && A.walk < 1 && P.drawing, `no se tensa: ${A.drawT} ${A.walk} ${P.drawing} ${game.busy} ${hud.dialogOpen} ${game.mode}`); keys.use = false; await frames(1);
       check(!A.list.length && I.count('flecha') === 10, 'sin tensar sale una flecha');
       // A toda fuerza: sube y baja, y cae lejos
       await shoot(1.2); check(A.list.length === 1 && I.count('flecha') === 9, 'no sale ni se gasta');
@@ -1806,8 +1806,8 @@ async function soloTests(game) {
       check(!A.list.includes(c) && cow.hp === 12 - 6 && I.count('flecha') === before - 1, `a la vaca: vida ${cow.hp}`);
       R.remove(cow); R.gone.delete(cow.id);
       // Sin flechas, no; y tensar y cambiar de objeto cancela
-      I.remove('flecha', I.count('flecha')); keys.use = true; game.gather.cooldown = 0; game.gather.use(); check(A.drawT === null, 'tensa sin flechas'); keys.use = false;
-      I.add('flecha', 1); keys.use = true; game.gather.cooldown = 0; game.gather.use(); await frames(3); I.select(I.slots.findIndex(s => s?.id === 'arco') + 1); await frames(2); check(A.drawT === null, 'sigue tensando sin el arco'); keys.use = false;
+      I.remove('flecha', I.count('flecha')); keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); check(A.drawT === null, 'tensa sin flechas'); keys.use = false;
+      I.add('flecha', 1); keys.use = true; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); await frames(3); I.select(I.slots.findIndex(s => s?.id === 'arco') + 1); await frames(2); check(A.drawT === null, 'sigue tensando sin el arco'); keys.use = false;
       draw(); check(!!game.view3d.arrows.group.children.length, 'no se dibujan');
       check(RECIPES.some(r => r.out === 'arco') && RECIPES.some(r => r.out === 'flecha'), 'sin receta');
       check(itemIcon('arco') && itemIcon('flecha'), 'sin icono');
@@ -5107,7 +5107,7 @@ async function soloTests(game) {
     game.mouse = null; F.state = null; F.card = null; F.spooks = []; d.fished = undefined;
     const home = [POND.x, POND.y - POND.ry - 0.6];
     await goTo(game, ...home); [p().x, p().y] = home; p().vx = p().vy = 0; p().face = { x: 0, y: 1 }; p().pose = null; await frames(2);
-    const use = () => { if (I.held) I.held.dur = 80; game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.use, `the rod does not point at the water: ${game.gather.target?.label}`); game.gather.use(); };
+    const use = () => { if (I.held) I.held.dur = 80; game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.use, `the rod does not point at the water: ${game.gather.target?.label}`); game.gather.use(); game.gather.flushStrike(); };
     try { await fn({ F, I, d, use, home }); } finally {
       F.state = null; F.card = null; F.aim = null; delete game.rayNow; game.mouse = was.mouse; p().pose = null;
       F.records = was.rec; F.log = was.log; if (fished) d.fished = fished; else delete d.fished;
@@ -5270,9 +5270,9 @@ async function soloTests(game) {
   }));
   await test('fish (english): seated, and only the rod', atPond(async ({ F, I }) => {
     p().pose = { kind: 'floorSit', yaw: 0, h: -0.28 };   // (facing the pond, south)
-    game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); game.gather.use();
+    game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); game.gather.use(); game.gather.flushStrike();
     check(F.state?.phase === 'wait', 'seated, the rod does not cast'); await frames(3); check(F.state, 'seated, the line does not stay out'); F.state = null;
-    p().pose.yaw = Math.PI; game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); game.gather.use(); check(!F.state, 'it casts behind its back');
+    p().pose.yaw = Math.PI; game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); game.gather.use(); game.gather.flushStrike(); check(!F.state, 'it casts behind its back');
     p().pose = { kind: 'floorLie', yaw: 0, h: 0.14 }; check(!F.canUse(p()) && !game.gather.pickTarget()?.use, 'lying down, it casts');
     p().pose = { kind: 'floorSit', yaw: 0, h: -0.28 }; const sel = I.selected; I.selected = I.slots.findIndex(q => !q); check(!F.canUse(p()), 'a bare hand works seated'); I.selected = sel;
   }));
@@ -7202,7 +7202,7 @@ async function soloTests(game) {
       await goTo(game, o.x + sx, o.y + sy);
       selectTool(game, 'hacha'); p().x = o.x + sx; p().y = o.y + sy; p().face = { x: -Math.sign(sx), y: -Math.sign(sy) }; p().vx = p().vy = 0;
       const madera = inv().count('madera'), alive = () => w().harvestablesNear(o.x, o.y).some(k => k.key === o.key);
-      for (let i = 0; i < 20 && alive(); i++) { game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.obj, `not aiming at the ${o.kind}`); game.gather.use(); await frames(2); }
+      for (let i = 0; i < 20 && alive(); i++) { game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); check(game.gather.target?.obj, `not aiming at the ${o.kind}`); game.gather.use(); game.gather.flushStrike(); await frames(2); }
       check(!alive(), 'the tree is still there');
       const log = near('log', o.x, o.y, 2); check(log, `no log from ${[sx, sy]}`);
       const dl = Math.hypot(log.x - p().x, log.y - p().y), dt = Math.hypot(o.x - p().x, o.y - p().y);
@@ -10281,7 +10281,7 @@ async function soloTests(game) {
       p().mount = {}; check(P.why(e()) === t('build.why.riding'), 'riding'); p().mount = null;
       const hands = game.carry.handsBusy; game.carry.handsBusy = () => true; check(P.why(e()) === t('build.why.hands'), 'with the hands full'); game.carry.handsBusy = hands;
       I.slots[P.slot()] = null; check(P.why(e()) === t('build.hint.no_hammer'), 'without a hammer');
-      I.add('hammer', 1); p().pose = { kind: 'sit', yaw: 0, h: 0 }; game.gather.cooldown = 0; game.gather.use(); check(!P.strike, 'sitting'); p().pose = null;
+      I.add('hammer', 1); p().pose = { kind: 'sit', yaw: 0, h: 0 }; game.gather.cooldown = 0; game.gather.use(); game.gather.flushStrike(); check(!P.strike, 'sitting'); p().pose = null;
       // Doorways and spans: a wide roof is refused in the drawing too
       for (const id of ['cofre']) check(!planned(id), `${id} is drawn`);
       check(!planned('chimenea') && planned('post') && planned('valla'), 'what is drawn first');
@@ -12611,7 +12611,7 @@ async function soloTests(game) {
   const takeBox = async (M, chests) => { await boardNear(); M.ask({ ev: 'accept', kind: 'strongbox', chests }); return M.active; };
   const holdId = id => { const S = inv().slots, i = S.findIndex(q => q?.id === id); if (i < 0) return i; const k = i < 9 ? i : inv().selected; if (i !== k) { [S[i], S[k]] = [S[k], S[i]]; inv().changed(); } inv().select(k); return k; };
   const keyE = async () => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyE', key: 'e', bubbles: true })); await frames(2); };
-  const click = async () => { game.gather.cooldown = 0; const c = document.querySelector('canvas'); c?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0, bubbles: true })); dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', button: 0, bubbles: true })); await frames(2); };
+  const click = async () => { game.gather.cooldown = 0; const c = document.querySelector('canvas'); c?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0, bubbles: true })); dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', button: 0, bubbles: true })); game.gather.flushStrike(); await frames(2); };
   // The chest of the camp: stand by it and press E
   const atChest = async poi => {
     game.teleport(poi.x + 4, poi.y + 3); await readyGround(game, 6000); await frames(3);
@@ -12629,7 +12629,7 @@ async function soloTests(game) {
       game.mousePoint = () => [tx + 0.5, ty + 0.5];
       if (full) for (const [i2, k] of [[1, 1], [-1, 1], [1, 0], [-1, 0], [2, 1], [-2, 1], [0, 1]]) { game.mousePoint = () => [tx + i2 + 0.5, ty + k + 0.5]; if (game.gather.pickTarget()?.ok) break; }
       game.gather.cooldown = 0; game.gather.target = game.gather.pickTarget(); digLog.push(`${game.gather.target?.label || game.gather.target?.why || JSON.stringify(game.gather.target)} ${inv().held?.id} ${game.mobs.list.filter(m => m.guard).map(m => m.sleep ? 'z' : 'a').join('')}`);
-      if (useClick) await click(); else { game.gather.use(); await frames(2); }
+      if (useClick) await click(); else { game.gather.use(); game.gather.flushStrike(); await frames(2); }
       const k = inv().slots.findIndex(s => s?.id === 'pala_hierro' || s?.id === 'pala_llena'); if (k >= 0) inv().select(k);
       for (let f = 0; f < 6; f++) { M_run(0.2); await frames(1); }
     }

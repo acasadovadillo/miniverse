@@ -20,6 +20,7 @@ import { CHUNK } from './world/gen.js';
 import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
+import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -70,8 +71,20 @@ export class Gathering {
     this.cooldown = 0;
     this.swing = 0;
     this.swingItem = null;
+    this.strike = null;     // the blow on its way: what it does lands when the tool does (flushStrike, plan U1)
   }
 
+  // A new blow's gesture (three/actors.js hold): any system sets swing; its length then comes from the cooldown, as always.
+  // Only the blows timed here (strike) say it too, swingDur, set right after: hold must play the very gesture the blow
+  // was timed on (a click comes between frames, and by the next pose the cooldown has gone down a frame)
+  get swing() { return this._swing; }
+  set swing(v) { this._swing = v; this.swingDur = 0; }
+  // Set the blow's gesture going and time its effect by it (cooldown already set): run lands HIT_K of it in (gestures.js)
+  strikeAt(item, run, extra) {
+    const g = this.game, kind = gestureOf(item);
+    this.swing = 0.25; this.swingItem = item; this.swingDur = gestureDur(kind, this.cooldown);
+    this.strike = { at: g.time + this.swingDur * HIT_K[kind], scene: g.scene, slot: g.inv.selected, held: g.inv.held || null, run, ...extra };
+  }
   pointTo(tile) { this.cursor = tile; this.cursorAt = performance.now(); }
   reset() { this.drops = []; this.parts = []; this.floaters = []; this.target = null; }
 
@@ -142,7 +155,7 @@ export class Gathering {
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
       if (d > REACH) continue;
       const dot = d > 0.01 ? (dx * p.face.x + dy * p.face.y) / d : 1;
-      if (dot < 0.25 && d > 0.9) continue;
+      if (p.moving ? dot < 0.6 : dot < 0.25 && d > 0.9) continue;   // (walking, the body does not turn to it: only what is ahead, plan U2)
       const s = d - dot * 0.6;
       if (s < score) { score = s; best = o; }
     }
@@ -227,7 +240,8 @@ export class Gathering {
     const g = this.game, p = g.player;
     if (this.turn) this.turning();
     this.cooldown = Math.max(0, this.cooldown - dt);
-    this.swing = Math.max(0, this.swing - dt);
+    this._swing = Math.max(0, this._swing - dt);   // (not the setter: the length set with it stays)
+    if (this.strike && g.time + dt * 0.5 >= this.strike.at) this.flushStrike();   // (on the frame nearest the moment)
     this.target = this.pickTarget();
 
     // Objetos en el suelo: caen, rebotan y luego van hacia el jugador
@@ -323,9 +337,13 @@ export class Gathering {
 
   // Usar lo que se tiene en la mano (herramienta, comida o la mano vacía).
   // auto: el botón se mantiene pulsado; sigue golpeando, pero no come sin querer ni golpea al aire.
+  // A blow's effect (the sound, the chips, the hit counted, the earth turned) waits for the tool to land, HIT_K of its
+  // gesture in (gestures.js, plan U1): this.strike, run by update or by the next use. What is wrong (the wrong tool, a
+  // shovel that cannot dig there) is said on the click
   use(auto = false) {
     const g = this.game, p = g.player;
     if (!p || g.busy || hud.dialogOpen || g.talk?.takesClick || g.mode !== 'play' || this.cooldown > 0 || (p.pose && !g.fishing.canUse(p)) || p.swim || g.gamemode === 'spectator') return;   // (nadando, las manos son para nadar)
+    this.flushStrike();   // (a new use goes through: the blow still on its way lands first)
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
     if (def?.food || def?.heal || def?.buff) return auto ? undefined : this.eat(g.inv.selected);
@@ -336,25 +354,66 @@ export class Gathering {
     // offer (a crop to harvest…) waits until it is put away. Never with the button held, like eating)
     if (def?.canteen && !this.fills(this.target)) return auto ? undefined : this.sip(g.inv.selected);
     if (this.target?.use) {   // lo que propone otro sistema (sembrar, pescar…)
-      if (auto && !this.target.auto) return;
-      if (def?.tool && !this.target.still) { this.swing = 0.25; this.swingItem = held.id; }   // (también se ve el gesto: regar, lanzar la caña…; still: with the line out, fishing.js does its own)
-      const r = this.target.use();
+      const t = this.target, swing = def?.tool && !t.still;
+      if (auto && !t.auto) return;
+      if (swing) { this.swing = 0.25; this.swingItem = held.id; }   // (también se ve el gesto: regar, lanzar la caña…; still: with the line out, fishing.js does its own)
+      if (t.tile && !t.still) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);   // (watering, sowing, reaping: facing the tile, plan U2)
+      // (a tool's blow that says so, blow: the cooldown its use sets, or true if it sets none. It lands with the tool, and the
+      // cadence stays that one)
+      if (swing && t.blow) {
+        if (t.blow > 0) this.cooldown = t.blow * (this.tired() ? TIRED_SLOW : 1);
+        this.strikeAt(held.id, () => { const left = this.cooldown; t.use(); this.cooldown = left; }, { still: true });
+        return;
+      }
+      const r = t.use();
       if (def?.tool && this.tired()) this.cooldown *= TIRED_SLOW;
       return r;
     }
     if (auto && !(this.target?.obj || this.target?.ok)) return;
     if (auto && def?.tool === 'pala') return;   // (la pala, clic a clic: mantenido, cavaría y soltaría sin parar)
     if (!g.scene.harvestablesNear) return;
-    const tool = def?.tool || null, tier = def?.tier || 1, t = this.target;
+    const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = g.inv.selected;
     // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
-    if (!auto && !held && !t?.obj && g.brawl?.air?.()) return;
+    if (!auto && !held && !o && g.brawl?.air?.()) return;
     this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower)
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
+    // (said now, on the click: the shovel that cannot dig there, the wrong tool)
+    if (tool === 'pala' && !(t?.shovel && t.ok)) { this.float(t?.why || 'Ahí no', '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; return; }
+    const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? rule.hand : 0;
+    if (o && !hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
+    // (facing what it hits: the tree, the rock, the tile. Plan U2)
+    if (o) this.faceUse(o.x, o.y); else if (t?.tile && (tool === 'azada' || tool === 'pala' || t.grass)) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);
+    this.strikeAt(this.swingItem, () => this.blow(t, tool, held, slot, hits), { obj: o });
+  }
 
-    if (tool === 'pala') return this.shovel(t, held);
+  // The blow lands (or the one on its way, now): it is dropped if the world changed under it meanwhile. Another scene, what
+  // was in its slot is not there any more (broken, moved, swapped: a delayed blow would bring it back or wear the new one),
+  // what it hit gone (felled by someone else), the player knocked down or dead; with a blow of another system (still), also
+  // another slot selected, as that system reads the hand
+  flushStrike() {
+    const s = this.strike, g = this.game, p = g.player;
+    if (!s) return;
+    this.strike = null;
+    if (!p || g.scene !== s.scene || p.down || g.dying || (g.inv.slots[s.slot] || null) !== (s.held || null) || (s.still && g.inv.selected !== s.slot)) return;
+    if (s.obj && !g.scene.harvestablesNear?.(s.obj.x, s.obj.y).some(q => q === s.obj || (q.key === s.obj.key && q.x === s.obj.x && q.y === s.obj.y))) return;
+    s.run();
+  }
+  // Turn the body to what it uses (plan U2): on foot and standing (walking, it does not turn: pickTarget looks only ahead
+  // then), not in first person (the camera says where it looks), not riding, rowing or seated. The body gets there in about
+  // 0.15 s (realperson.js turn), before the blow lands
+  faceUse(x, y) {
+    const p = this.game.player;
+    if (!p || aimCenter() || p.moving || p.mount || p.boat || p.aboard || p.pose || p.pushing) return;
+    const dx = dxOf(x, p.x), dy = y - p.y, d = Math.hypot(dx, dy);
+    if (d > 0.35 && d < 4) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; }
+  }
+  // What a blow does, when the tool lands (use: hits, how many it takes; slot, where the tool was on the click)
+  blow(t, tool, held, slot, hits) {
+    const g = this.game;
+    if (tool === 'pala') return this.shovel(t, held, slot);
     if (tool === 'azada') {
-      if (!t?.ok || !this.spend('azada')) { if (!t?.ok) Audio.swish(); return; }
+      if (!t?.ok || !this.spend('azada', slot)) { if (!t?.ok) Audio.swish(); return; }
       g.world.till(...t.tile);
       this.worms(...t.tile);
       g.stats?.add('labrados', 1);
@@ -363,7 +422,7 @@ export class Gathering {
       return;
     }
     if (t?.grass && tool === 'guadana') {   // (la hierba de una casilla: da fibra y vuelve a salir)
-      if (!this.spend('guadana')) return;
+      if (!this.spend('guadana', slot)) return;
       const [tx, ty] = t.tile;
       g.world.mow(tx, ty, g.days.dayIndex);
       this.chips(tx + 0.5, ty + 0.5, 'leaf', 10);
@@ -375,9 +434,7 @@ export class Gathering {
     }
     if (!t?.obj) { Audio.swish(); return; }
     const o = t.obj, rule = HARVEST[o.kind];
-    const hits = tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? rule.hand : 0;
-    if (!hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
-    if (!this.spend(tool || 'mano')) return;
+    if (!this.spend(tool || 'mano', slot)) return;
     o.hits = (o.hits || 0) + 1;
     const skill = { hacha: 'tala', pico: 'mineria', guadana: 'agricultura' }[rule.tool];
     if (skill) g.skills?.gain(skill, 0.5);
@@ -402,8 +459,10 @@ export class Gathering {
 
   // Cavar con la pala vacía (se llena) o soltar la tierra que lleva (se vacía): el suelo de la casilla baja o sube un bloque
   // (ver scenes.js, digTile). Si es la casilla que pisa uno, con ella: cae al hoyo o sube al montón, suave (z)
-  shovel(t, held) {
-    const g = this.game, p = g.player, slot = g.inv.selected, up = !!ITEMS[held.id].empty;
+  // (slot: where the shovel was on the click, held what was in it: use checked it can dig there, flushStrike that it is
+  // still there)
+  shovel(t, held, slot = this.game.inv.selected) {
+    const g = this.game, p = g.player, up = !!ITEMS[held.id].empty;
     if (!t?.shovel || !t.ok) { this.float(t?.why || 'Ahí no', '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; return; }
     const [tx, ty] = t.tile, under = Math.floor(p.x) === tx && Math.floor(p.y) === ty && !p.boat, was = under ? g.world.surfaceAt(p.x, p.y) : 0;
     const wasWet = !!g.world.water(tx + 0.5, ty + 0.5), first = !up && !wasWet && g.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.dig?.[`${tx},${ty}`] === undefined;
@@ -413,7 +472,7 @@ export class Gathering {
     // (la misma pala, con su desgaste, llena o vacía; y luego se gasta un uso)
     g.inv.slots[slot] = { ...held, id: up ? ITEMS[held.id].empty : ITEMS[held.id].full };
     g.inv.changed();
-    this.spend('pala');
+    this.spend('pala', slot);
     // (en el agua de un canal, o al abrirlo y entrar el agua: salpica y suena a agua; la tierra que salta, solo si queda en
     // seco, que bajo el agua no se vería)
     if (wasWet || wet) { this.splash(tx + 0.5, ty + 0.5, 14, 1.3); g.view3d?.fx?.rippleAt?.(tx + 0.5, ty + 0.5, 1.4, 0.6); Audio.splash(); }
@@ -483,8 +542,8 @@ export class Gathering {
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;
     if (!hurt && !hungry && !thirsty && !def.buff) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
-    // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts)
-    if (g.player && g.social?.canEmote?.(g.player) && !g.player.mount) { g.social.emote(g.player, 'bite'); if (g.player.emote) g.player.emote.item = it.id; }
+    // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts. Riding too, plan U3)
+    this.gesture('bite', it.id);
     g.inv.take(slot, 1);
     // (los platos de la cocina quitan más hambre con cada nivel de cocina)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;
@@ -510,12 +569,20 @@ export class Gathering {
     if (!(s.sips > 0)) { this.float(tr('needs.canteen.empty', { item: itemNoun(s.id) }), '#ffb0a0'); Audio.error(); return false; }
     if (!g.needs || g.needs.thirst >= THIRST_MAX) { this.float(tr('needs.not_thirsty'), '#d8e8ff'); return false; }
     const was = g.needs.thirst;
+    this.gesture('sip', s.id);   // (to the mouth, tipped up: three/actors.js sip)
     if (!g.inv.infinite) { s.sips--; if (!s.sips) delete s.sips; }   // (empty: no sips at all, as one just made)
     g.needs.gulp(SIP);
     const got = g.needs.thirst - was;
     if (got > 0) this.float(tr('item.restores.thirst', { n: pctOf(got) }), FLOAT_THIRST);
     g.inv.changed();
     return true;
+  }
+  // The gesture of eating or drinking, with what goes to the mouth (the others see it too: live.js st.ei)
+  gesture(k, id) {
+    const g = this.game, p = g.player;
+    if (!p || !g.social?.canEmote?.(p)) return;
+    g.social.emote(p, k);
+    if (p.emote?.k === k) p.emote.item = id;
   }
   // Fill the canteen or the jug in that slot to the top (at a river, a lake or a well: whoever offers it checks the water).
   // false if it is not one, or it is already full

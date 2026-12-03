@@ -50,6 +50,9 @@ const TICK = 5;                   // s between two looks at the clock (who plays
 const WARN_FROM = 17, WARN_TO = 23, WARN_R = 64;   // the frost warning: between these hours, for the tender crops this near
 const NEWS_FROM = 6, NEWS_EVERY = 60, PULL = [0.6, 0.35];   // the garden's morning news: from this hour, looked for every so many s; s to pull the weeds of a tile, by hand or with the hoe
 const MULCH = new Set(['straw', 'heno']);
+// The cooldown of a watering and of a scythe's stroke through ripe wheat, s: their targets say it (blow) so gather.js lands them
+// with the tool's gesture, the cadence the same (plan U1)
+const WATER_CD = 0.3, REAP_CD = 0.35;
 // (the family a soil can be tired of, as it is said)
 const FAMILIES = new Map([['brassica', 'farm.family.brassica'], ['root', 'farm.family.root'], ['nightshade', 'farm.family.nightshade'], ['grass', 'farm.family.grass'], ['cucurbit', 'farm.family.cucurbit'], ['allium', 'farm.family.allium'], ['legume', 'farm.family.legume'], ['berry', 'farm.family.berry']]);
 const ALMANAC = { now: 0, glass_only: 1, wait: 2, no: 2, tonight: 2 };   // (the order of the crops in the diary)
@@ -437,7 +440,7 @@ export class Farm {
     if (g.scene !== this.world) return null;
     const [tx, ty] = g.aimTile(), d = this.d(tx, ty), k = key(tx, ty);
     const crop = d?.crops?.[k], tilled = d?.tilled[k] !== undefined, tile = [tx, ty];
-    if (def?.tool === 'guadana' && this.reapable(crop)) return { tile, ok: true, auto: true, label: t('farm.reap'), use: () => this.reap(tx, ty) };
+    if (def?.tool === 'guadana' && this.reapable(crop)) return { tile, ok: true, auto: true, blow: REAP_CD, label: t('farm.reap'), use: () => this.reap(tx, ty) };
     if (held?.id === CLOCHE && tilled && !d.cover?.[k] && !crop?.dead) {
       const tall = !!crop && BELL.big.has(crop.id);
       return { tile, ok: !tall, label: tall ? t('farm.cloche.tall', { crop: itemNoun(crop.id) }) : t('farm.cloche.put'), use: () => (tall ? this.no(t('farm.cloche.tall', { crop: itemNoun(crop.id) })) : this.putBell(tx, ty)) };
@@ -445,7 +448,7 @@ export class Farm {
     if (this.takes(crop) && !def?.place) return { tile, ok: true, label: this.cropText(crop), use: () => this.take(tx, ty) };
     // The scythe cuts down a crop that is not ready yet (to fix a mistake or clear the field); the seed comes back.
     // (Not one from a newer version this game doesn't know: it stays as it is.)
-    if (crop && CROPS[crop.id] && def?.tool === 'guadana') return { tile, ok: true, label: t('farm.cut_crop'), use: () => this.cut(tx, ty) };
+    if (crop && CROPS[crop.id] && def?.tool === 'guadana') return { tile, ok: true, blow: true, label: t('farm.cut_crop'), use: () => this.cut(tx, ty) };
     if ((!held || def?.tool === 'azada') && this.weedy(d, k)) return { tile, ok: true, auto: true, label: t('farm.weed.pull'), use: () => this.pull(tx, ty) };
     if (def?.seed) {
       if (!tilled || crop) return null;
@@ -457,7 +460,7 @@ export class Farm {
       // (or the well aimed at, measured to its middle: from a corner of the big one its far quarter is beyond reach)
       const wo = this.world.wellOf(tx, ty), water = this.waterAhead(p) || (wo && Math.hypot(wo.tx + wo.n / 2 - p.x, wo.ty + wo.n / 2 - p.y) < 2.4 + (wo.n - 1) * 0.75);
       if (water) return { tile: null, ok: true, label: t('farm.can.fill', { n: this.can, max: CAN_MAX }), use: () => this.refill() };
-      if (tilled) return { tile, ok: true, auto: true, label: t('farm.can.water', { n: this.can, max: CAN_MAX, soil: this.soilText(d, k) }), use: () => this.water(tx, ty) };
+      if (tilled) return { tile, ok: true, auto: true, blow: WATER_CD, label: t('farm.can.water', { n: this.can, max: CAN_MAX, soil: this.soilText(d, k) }), use: () => this.water(tx, ty) };
       return null;
     }
     if (FOOD[held?.id] && tilled) {
@@ -540,7 +543,7 @@ export class Farm {
     if (c?.dry && !c.dead) { delete c.dry; this.world.touchAround(tx, ty); }   // (a thirsty plant picks up)
     this.forget();
     this.can--;
-    g.gather.cooldown = 0.3;
+    g.gather.cooldown = WATER_CD;
     this.world.chestTouched(tx, ty);
     g.gather.chips(tx + 0.5, ty + 0.5, 'water', 8);
     Audio.noiseHit(1400, 0.25, 0.15, 'highpass');
@@ -677,7 +680,7 @@ export class Farm {
     const g = this.game, f = g.player.face, [sx, sy] = Math.abs(f.x) > Math.abs(f.y) ? [0, 1] : [1, 0];
     if (!g.gather.spend('guadana')) return;
     for (const i of [0, -1, 1]) if (this.reapable(this.cropAt(tx + i * sx, ty + i * sy))) this.harvest(tx + i * sx, ty + i * sy, 1, i !== 0);
-    g.gather.cooldown = 0.35;
+    g.gather.cooldown = REAP_CD;
     Audio.swish();
   }
   // Straw (or hay) over the bed: it keeps the water in and the frost a little off

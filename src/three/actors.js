@@ -35,6 +35,7 @@ import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './mod
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
 import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
+import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY } from '../carry-items.js';
 import { inBounds, distToPath } from '../world/village.js';
 // (saddlebags.js fillOf, read lazily as needs.js reads the gestures: a static import would pull the game's modules,
@@ -521,6 +522,8 @@ export class Actors {
         m.hand.position.set(0, -0.07, 0.03); person.hand.add(m.hand);   // (en el hueso de la mano derecha)
         // (las herramientas se hicieron para la mano izquierda: en la derecha, reflejadas, para que apunten hacia fuera)
         m.hand.scale.x = -1;
+        // (the left hand: what is eaten with a tool in the right one, plan U3; the tools' own side, not mirrored)
+        if (person.r.bones.handL) { m.hand2 = new THREE.Group(); m.hand2.position.set(0, -0.07, 0.03); person.r.bones.handL.add(m.hand2); }
         m.horse = horseModel(); m.horse.visible = false; root.add(m.horse);
         person.root.rotation.order = 'YXZ';   // (the rider tilts with a rearing horse about their own side axis: rideHorse)
         m.boat = boatModel(); m.boat.visible = false; root.add(m.boat);
@@ -673,6 +676,7 @@ export class Actors {
       // nearer, switched at the gesture's peak (k 0.5) while it moves, not on the key press nor on a body already still)
       const trw = m.tr, showK = m.showK = !trw?.on || trw.veh ? kind : trw.k < 0.5 ? trw.fromK : trw.toK;
       if (m.hand) m.hand.visible = !m.rag && m.swimK < 0.5 && !LYING.has(showK) && (showK !== 'floorSit' || ITEMS[m.holding]?.tool === 'cana') && showK !== 'bath' && !m.fishHeld;   // (nadando, lo de la mano se guarda; lying in bed or on the floor, too: no axe by the pillow; sitting on the floor, no shovel through the legs; nor in the tub)
+      if (m.hand2) m.hand2.visible = !!m.hand?.visible;   // (the left hand's food, the same)
       if (bath || m.foam) this.foam(m, P, bath ? pz : null);
       // (cómo se ve, con la altura ya puesta: alguien en lo alto de una torre, mirado allí arriba, tiene los pies a 12 m del suelo)
       const tier = this.grade(m, e, x, y + P.root.position.y, z, lying);
@@ -1243,7 +1247,7 @@ export class Actors {
   // La pose de los huesos de una persona: andar (animate), en el aire, lo que lleva en la mano, agachada, sentada, a
   // caballo o en barca, y mirar a quien tiene al lado. dt: el tiempo desde la última pose (ver pose)
   poseBones(m, e, P, pz, lying, dt, game) {
-    P.say = e.emote?.k === 'talk';   // (a MakeHuman body moves its mouth: three/mh/ingame.js)
+    P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -1266,7 +1270,7 @@ export class Actors {
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // (después de andar: el golpe manda sobre el balanceo del brazo)
-    if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush' }, dt);
+    if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt);
     else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
@@ -1358,7 +1362,8 @@ export class Actors {
     const k = Math.min(1, a.t / E.dur), w = Math.max(0, Math.min(1, k / 0.18, (1 - k) / 0.22)), sm = w * w * (3 - 2 * w);
     // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. A fight's blows go with both
     // hands in turn, brawl.js: the straight one with the free hand, the hook with the other unless it holds something)
-    const off = 1 - P.toolArm, one = E.tool ? P.toolArm : a.k === 'punch' ? off : a.k === 'hook' ? (m.holding || e.tool ? off : P.toolArm) : player ? off : P.toolArm;
+    // (eating with a tool in the right hand, the food is in the left: hold, m.food2)
+    const off = 1 - P.toolArm, one = E.tool ? (m.food2 ? off : P.toolArm) : a.k === 'punch' ? off : a.k === 'hook' ? (m.holding || e.tool ? off : P.toolArm) : player ? off : P.toolArm;
     const arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount;
     for (const i of arms) {
       const q = E.pose(k, i === 0 ? -1 : 1, ride, a.amp), A = P.arms[i], F = P.fore?.[i];
@@ -1377,6 +1382,9 @@ export class Actors {
     if (q.tx) P.torso.rotation.x += q.tx * sm;
     if (q.ty) P.torso.rotation.y += q.ty * sm * (one === 0 ? -1 : 1);   // (the hitting shoulder forward: + brings the right one)
     P.head.rotation.z = (q.hz || 0) * sm;
+    // (what is in that hand tipped up: drinking from the canteen. hold puts the right one back each pose; the left only holds a
+    // food, untipped)
+    if (q.tilt !== undefined) { const h = one === P.toolArm ? m.hand : m.hand2; if (h) h.rotation.x = k >= 1 ? 0 : q.tilt * sm; }
     if (k >= 1) { delete e.emote; P.head.rotation.z = 0; }
   }
 
@@ -1510,35 +1518,40 @@ export class Actors {
     b.head.rotation.x += tk * DIVE.head * down;
   }
 
+  // What one hand shows (grp: m.hand or m.hand2): a tool, the brush or a food; what was in it takes its own materials with
+  // it (the player's, for the outline, and a spectator's: they piled up in m.mats with each switch). True if it is a tool
+  inHand(m, grp, show) {
+    for (const c of grp.children) c.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.userData.solid) o.material.dispose();
+      else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
+    });
+    grp.clear();
+    const tm = show && show !== BRUSH && toolModel(show), tool = show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
+    if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
+    if (tool) grp.add(tool);
+    if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
+    return !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
+  }
   // La herramienta (o el arma) en la mano, y el gesto al usarla. Cada golpe nuevo (el temporizador swing de
   // la recolección vuelve a subir; en los demás jugadores, su cuenta de golpes) empieza una animación de su
   // herramienta, que dura como mucho lo que tarda en poder volver a golpear (así, con el clic pulsado, los
-  // golpes se encadenan). g: { held, swing, swingItem, cooldown }
+  // golpes se encadenan). g: { held, swing, swingItem, swingDur, cooldown }
   hold(m, g, dt) {
     const id = g.held, P = m.person;
     if (g.swing > (m.lastSwing || 0) + 1e-4) {
-      const kind = gestureOf(g.swingItem), base = GESTURES[kind].dur;
-      m.anim = { t: 0, item: g.swingItem, kind, dur: g.cooldown > 0 ? Math.max(0.22, Math.min(base, g.cooldown)) : base };
+      const kind = gestureOf(g.swingItem);
+      m.anim = { t: 0, item: g.swingItem, kind, dur: g.swingDur > 0 ? g.swingDur : gestureDur(kind, g.cooldown) };   // (swingDur: the length gather.js timed the blow on, to land at its HIT_K: gestures.js)
     }
     m.lastSwing = g.swing;
     // (brushing a horse, the brush in the hand while the gesture lasts: g.brush for yours, another player's from their gesture)
-    const a = m.anim, show = a ? a.item : g.emote?.k === 'bite' && g.emote.item ? g.emote.item : (g.brush ?? g.emote?.k === 'brush') ? BRUSH : id;
-    if (m.holding !== show) {
-      // (what was in the hand takes its own materials with it: the player's, for the outline, and a spectator's; they
-      // piled up in m.mats with each switch)
-      for (const c of m.hand.children) c.traverse(o => {
-        if (!o.isMesh) return;
-        if (o.userData.solid) o.material.dispose();
-        else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
-      });
-      m.hand.clear();
-      const tm = show && show !== BRUSH && toolModel(show), tool = show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
-      m.holdTool = !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
-      if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
-      if (tool) m.hand.add(tool);
-      if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
-      m.holding = show;
-    }
+    // (eating with a tool in the hand: it stays in the right one and the food goes to the left, which takes it to the mouth,
+    // emote() bite; with anything else, the food in the right hand while the gesture lasts. Plan U3)
+    const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
+    const show = a ? a.item : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
+    m.food2 = left;
+    if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; }
+    if (m.hand2 && m.holding2 !== (left ? bite : null)) { this.inHand(m, m.hand2, left ? bite : null); m.holding2 = left ? bite : null; }
     // (el brazo de la mano que lleva la herramienta, la derecha; los gestos se pensaron para la izquierda: de lado y
     // el giro del tronco, al revés)
     const T = P.toolArm, arm = P.arms[T], mir = T === 0 ? -1 : 1;
@@ -1581,18 +1594,18 @@ function fishArms(P, fp, lean = true) {
 
 // Gestos al usar lo que se lleva en la mano: claves [momento (0 a 1), valor] del giro del brazo hacia delante
 // (arm, negativo = levantarlo), hacia el lado (side), del tronco (twist, lean) y de la mano (tilt), y lo que
-// dura en segundos. Los golpes cogen impulso por encima de la cabeza y bajan deprisa.
+// dura en segundos (gestures.js: also when each lands). Los golpes cogen impulso por encima de la cabeza y bajan deprisa.
 const GESTURES = {
-  golpe: { dur: 0.42, arm: [[0, 0], [0.38, -2.7], [0.62, 0.5], [1, 0]], twist: [[0, 0], [0.38, -0.25], [0.62, 0.15], [1, 0]], lean: [[0, 0], [0.38, -0.08], [0.62, 0.18], [1, 0]], side: [[0, 0], [0.38, 0.12], [1, 0]] },
-  cavar: { dur: 0.45, arm: [[0, 0], [0.4, -2.6], [0.65, 0.85], [1, 0]], twist: [[0, 0], [0.4, -0.15], [1, 0]], lean: [[0, 0], [0.4, -0.1], [0.65, 0.3], [1, 0]] },
-  palear: { dur: 0.5, arm: [[0, 0], [0.3, -1.1], [0.55, 0.45], [0.8, -0.7], [1, 0]], twist: [[0, 0], [0.3, -0.12], [0.8, 0.2], [1, 0]], lean: [[0, 0], [0.3, 0.05], [0.55, 0.32], [0.8, 0.05], [1, 0]], tilt: [[0, 0], [0.55, 0.35], [0.8, -0.25], [1, 0]] },
-  barrer: { dur: 0.4, arm: [[0, 0], [0.25, -1.2], [0.75, -1.15], [1, 0]], twist: [[0, 0], [0.25, 0.9], [0.72, -0.9], [1, 0]], side: [[0, 0], [0.25, -0.25], [0.72, 0.2], [1, 0]] },
-  tajo: { dur: 0.36, arm: [[0, 0], [0.32, -2.4], [0.62, 0.3], [1, 0]], side: [[0, 0], [0.32, 0.5], [0.62, -0.5], [1, 0]], twist: [[0, 0], [0.32, -0.4], [0.62, 0.4], [1, 0]] },
-  regar: { dur: 0.7, arm: [[0, 0], [0.25, -0.9], [0.75, -0.9], [1, 0]], tilt: [[0, 0], [0.25, 1.5], [0.75, 1.5], [1, 0]] },
-  lanzar: { dur: 0.6, arm: [[0, 0], [0.3, -2.6], [0.55, -0.6], [1, 0]], twist: [[0, 0], [0.3, -0.2], [0.55, 0.1], [1, 0]] },
+  golpe: { dur: GESTURE_DUR.golpe, arm: [[0, 0], [0.38, -2.7], [0.62, 0.5], [1, 0]], twist: [[0, 0], [0.38, -0.25], [0.62, 0.15], [1, 0]], lean: [[0, 0], [0.38, -0.08], [0.62, 0.18], [1, 0]], side: [[0, 0], [0.38, 0.12], [1, 0]] },
+  cavar: { dur: GESTURE_DUR.cavar, arm: [[0, 0], [0.4, -2.6], [0.65, 0.85], [1, 0]], twist: [[0, 0], [0.4, -0.15], [1, 0]], lean: [[0, 0], [0.4, -0.1], [0.65, 0.3], [1, 0]] },
+  palear: { dur: GESTURE_DUR.palear, arm: [[0, 0], [0.3, -1.1], [0.55, 0.45], [0.8, -0.7], [1, 0]], twist: [[0, 0], [0.3, -0.12], [0.8, 0.2], [1, 0]], lean: [[0, 0], [0.3, 0.05], [0.55, 0.32], [0.8, 0.05], [1, 0]], tilt: [[0, 0], [0.55, 0.35], [0.8, -0.25], [1, 0]] },
+  barrer: { dur: GESTURE_DUR.barrer, arm: [[0, 0], [0.25, -1.2], [0.75, -1.15], [1, 0]], twist: [[0, 0], [0.25, 0.9], [0.72, -0.9], [1, 0]], side: [[0, 0], [0.25, -0.25], [0.72, 0.2], [1, 0]] },
+  tajo: { dur: GESTURE_DUR.tajo, arm: [[0, 0], [0.32, -2.4], [0.62, 0.3], [1, 0]], side: [[0, 0], [0.32, 0.5], [0.62, -0.5], [1, 0]], twist: [[0, 0], [0.32, -0.4], [0.62, 0.4], [1, 0]] },
+  regar: { dur: GESTURE_DUR.regar, arm: [[0, 0], [0.25, -0.9], [0.75, -0.9], [1, 0]], tilt: [[0, 0], [0.25, 1.5], [0.75, 1.5], [1, 0]] },
+  lanzar: { dur: GESTURE_DUR.lanzar, arm: [[0, 0], [0.3, -2.6], [0.55, -0.6], [1, 0]], twist: [[0, 0], [0.3, -0.2], [0.55, 0.1], [1, 0]] },
   // (the hammer: up beside the head and down in front of the chest, from the elbow)
-  nail: { dur: 0.55, arm: [[0, 0], [0.34, -2.05], [0.55, -0.62], [0.68, -0.75], [1, 0]], twist: [[0, 0], [0.34, -0.14], [0.55, 0.08], [1, 0]], lean: [[0, 0], [0.34, -0.04], [0.55, 0.1], [1, 0]], side: [[0, 0], [0.34, 0.1], [0.55, -0.06], [1, 0]], tilt: [[0, 0], [0.34, -0.45], [0.55, 0.12], [1, 0]] },
-  mano: { dur: 0.3, arm: [[0, 0], [0.4, -1.5], [1, 0]], twist: [[0, 0], [0.4, -0.25], [1, 0]] },
+  nail: { dur: GESTURE_DUR.nail, arm: [[0, 0], [0.34, -2.05], [0.55, -0.62], [0.68, -0.75], [1, 0]], twist: [[0, 0], [0.34, -0.14], [0.55, 0.08], [1, 0]], lean: [[0, 0], [0.34, -0.04], [0.55, 0.1], [1, 0]], side: [[0, 0], [0.34, 0.1], [0.55, -0.06], [1, 0]], tilt: [[0, 0], [0.34, -0.45], [0.55, 0.12], [1, 0]] },
+  mano: { dur: GESTURE_DUR.mano, arm: [[0, 0], [0.4, -1.5], [1, 0]], twist: [[0, 0], [0.4, -0.25], [1, 0]] },
 };
 // The gestures of social.js: what each one does, at its moment k (0 to 1), with s the side of the arm (-1 the right, 1 the
 // left: + raises it outwards). ax: the arm forward (negative raises it), az: sideways, fx: the elbow (negative bends it),
@@ -1660,8 +1673,10 @@ export const EMOTES = {
   // (a fist fight, brawl.js: a straight one from the guard, and a hook from the side across; each lands about a third in)
   punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, ty: -0.18 * x, hx: -0.06 }; } },
   hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, ty: -0.45 * x, hx: -0.05 }; } },
-  // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item)
-  bite: { dur: 1.6, tool: true, pose: (k, s) => { const p = Math.max(0, Math.sin(k * Math.PI * 2.2)); return { ax: -0.95 - 0.75 * p, az: -s * 0.25, fx: -1.5 - 0.65 * p, hx: 0.06 }; } },
+  // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item.
+  // Chewing in between, a small nod; the mouth moves at each bite, poseBones P.say. With a tool in the right hand, the left
+  // one eats: hold, m.food2)
+  bite: { dur: 2.2, tool: true, pose: (k, s) => { const p = Math.max(0, Math.sin(k * Math.PI * 2.2)); return { ax: -0.95 - 0.75 * p, az: -s * 0.25, fx: -1.5 - 0.65 * p, hx: 0.06 + 0.03 * Math.sin(k * Math.PI * 10) * (1 - p) }; } },
   // (down to the ground, crouching, both hands to it, and up: picking something up)
   pickup: { dur: 0.95, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.8 * x, az: s * 0.12 * x, fx: -0.25 * x, tx: 0.7 * x, hx: -0.28 * x, lx: -0.85 * x, kx: 1.55 * x, drop: 0.3 * x }; } },
   // (bending over a chest, lifting its lid with both hands)
@@ -1669,6 +1684,8 @@ export const EMOTES = {
   kiss: { dur: 2.0, both: true, pose: (k, s) => { const a = Math.min(1, k * 3.2, (1 - k) * 3), q = a * a * (3 - 2 * a); return { ax: -0.62 * q, az: -s * 0.42 * q, fx: -1.05 * q, tx: 0.16 * q, hx: 0.1 * q, hz: 0.2 * q }; } },
   // whistle: the fingers to the mouth, the head up a touch, held for about half a second
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
+  // A sip from the canteen or the jug in the hand (gather.js sip): up to the mouth, tipped up, the head back, and down
+  sip: { dur: 1.4, tool: true, pose: k => ({ ax: keys(SIP.ax, k), fx: keys(SIP.fx, k), hx: keys(SIP.hx, k), tilt: keys(SIP.tilt, k) }) },
 };
 // In the tub: sitting on its floor with the legs straight forward under the water, the back leaning on its end, the head
 // up to look ahead and the arms resting on the rims (after animate() and the crouch: written whole, not added)
@@ -1711,6 +1728,12 @@ const PULL = {
   fx: [[0, -0.4], [0.3, -0.12], [0.42, -0.15], [0.78, -1.45], [1, -0.4]],
   tx: [[0, 0], [0.3, 0.14], [0.42, 0.12], [0.78, -0.08], [1, 0]],
 };
+const SIP = {
+  ax: [[0, -0.3], [0.3, -1.15], [0.75, -1.15], [1, -0.3]],
+  fx: [[0, -0.6], [0.3, -2.0], [0.75, -2.0], [1, -0.6]],
+  hx: [[0, 0], [0.3, -0.25], [0.75, -0.3], [1, 0]],
+  tilt: [[0, 0], [0.3, 0.9], [0.75, 0.9], [1, 0]],
+};
 const DRINK = {
   ax: [[0, -0.2], [0.25, -0.55], [0.5, -1.05], [0.7, -1.05], [1, -0.2]],
   az: [[0, 0.1], [0.25, -0.12], [0.5, -0.22], [0.7, -0.22], [1, 0.1]],
@@ -1720,12 +1743,6 @@ const DRINK = {
 };
 // Cuánto levanta el brazo ahora el gesto del jugador (0 si no está usando nada)
 export function swingArm(m) { const a = m?.anim; return a ? keys(GESTURES[a.kind].arm, Math.min(1, a.t / a.dur)) : 0; }
-function gestureOf(id) {
-  const d = id && ITEMS[id];
-  if (!d) return 'mano';
-  if (d.weapon) return 'tajo';
-  return { hacha: 'golpe', pico: 'golpe', azada: 'cavar', pala: 'palear', guadana: 'barrer', red: 'barrer', regadera: 'regar', cana: 'lanzar', hammer: 'nail' }[d.tool] || 'golpe';
-}
 // ¿Ha pasado un ciclo (de 0 a 1, que vuelve a empezar) por at, de a a b?
 const passed = (a, b, at) => (a <= b ? a < at && b >= at : a < at || b >= at);
 // El valor en el momento k, suavizado entre clave y clave
