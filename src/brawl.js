@@ -132,7 +132,8 @@ export class Brawl {
     if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held) return false;
     if (g.time < this.gapT) return true;
     this.gapT = g.time + GAP_S * (this.tired() ? TIRED_GAP : 1);
-    g.social?.emote(p, 'punch');
+    // (both hands in turn, as the aimed ones: use)
+    g.social?.emote(p, !g.inv?.held && (this.side = 1 - this.side) === 1 ? 'hook' : 'punch');
     if (guard) this.stanceUntil = g.time + STANCE_S;
     g.needs?.spend(COST.air, true);
     this.pending = { c: null, t: LAND_S };
@@ -146,12 +147,17 @@ export class Brawl {
   // anything else). NEVER a child or a baby: the family's kids (kind 'kid') are no target
   target(c) {
     const p = this.p;
-    if (!c || !p || !(c.kind === 'npc' || c.kind === 'player' || c.kind === 'traveller')) return null;
-    if (c.e.dead || (c.e.down && c.e.down.kind !== 'ko')) return null;
-    if (c.kind !== 'player' && (c.e.asleep || c.e.hidden)) return null;
-    if (c.kind === 'player' && (c.e.mount || c.e.boat || c.e.swim)) return null;
+    if (!c || !p || c.kind === 'kid' || !this.able(c)) return null;
     const [ex, ey] = this.at(c.e), d = Math.hypot(nearX(ex, p.x) - p.x, ey - p.y);
     return d <= REACH && this.sees(p.x, p.y, ex, ey) ? c : null;
+  }
+  // Somebody there to be punched at all, wherever they are (a kid is: target turns them down, under lets them stand in the
+  // way): not hidden, not dead, not down of anything but a knock out, not asleep, not a player riding, rowing or swimming
+  able(c) {
+    if (!(c.kind === 'npc' || c.kind === 'player' || c.kind === 'traveller' || c.kind === 'kid')) return false;
+    if (c.e.hidden || c.e.dead || (c.e.down && c.e.down.kind !== 'ko')) return false;
+    if (c.kind === 'player' ? c.e.mount || c.e.boat || c.e.swim : c.e.asleep) return false;
+    return true;
   }
   // Where somebody is for a punch: knocked out, where the body lies (three/ragdoll.js: its hips), not where they stood
   at(e) {
@@ -163,17 +169,21 @@ export class Brawl {
   people() {
     const g = this.game, list = g.social.candidates();
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
-    for (const e of g.places?.traders?.values?.() || []) if (e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (hidden, dead: target says no)
+    for (const e of g.places?.traders?.values?.() || []) if (e.fid && !e.hidden) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (dead: target says no)
     return list;
   }
   // Who is under the cursor (in first person, the centre: game.js): the first one the camera's ray cuts, standing (their
   // box, as social.js pick) or knocked out (a low box round where the body lies, at), in sight; then target says whether a
-  // punch can go there. A kid in the way, or anybody out of reach, and nobody: null
+  // punch can go there. A kid in the way, or anybody out of reach, and nobody: null. Nor when the ray meets something
+  // else that is used first (game.js aimed: the pile, the barrel, the chest, the door, an animal in front of them): the
+  // click was meant for that. (Those who are not there to be punched, able, neither hide anybody nor are hit)
   under() {
     const g = this.game, p = this.p, w = g.world, v = g.view3d, ray = g.rayNow?.();
     if (!ray || !v?.groundY) return null;
     let best = null, bt = Infinity;
-    for (const c of this.people()) {
+    const list = this.people();
+    for (const c of list) {
+      if (!this.able(c)) continue;
       const [ax, ay] = this.at(c.e), ex = nearX(ax, p.x);
       if (Math.abs(ex - p.x) > REACH + 2 || Math.abs(ay - p.y) > REACH + 2) continue;
       const lying = !!c.e.down, r = lying ? 0.6 : c.kind === 'kid' ? 0.3 : 0.35, gy = v.groundY(w, ex, ay);
@@ -181,6 +191,10 @@ export class Brawl {
       const t = rayHits(ray.o, ray.d, { ...aabb(ex - r, ay - r, ex + r, ay + r), y0: gy, y1: gy + h });
       if (t !== null && t < bt && this.sees(p.x, p.y, ex, ay)) { bt = t; best = c; }
     }
+    if (!best) return null;
+    // (a person aimed at is weighed above, by their own box; anything else nearer along the ray wins the click)
+    const a = g.aimed?.();
+    if (a && a.t < bt && !(a.e && list.some(c => c.e === a.e))) return null;
     return this.target(best);
   }
   // With the guard up and nobody under the cursor: the one you are fighting, in front of you and in reach. Standing first
@@ -422,17 +436,22 @@ export class Brawl {
   apart(F) {
     for (const G of this.npcs.values()) if (G !== F && !G.n.down && G.st !== 'dead') {
       const ax = F.n.x - nearX(G.n.x, F.n.x), ay = F.n.y - G.n.y, l = Math.hypot(ax, ay);
-      if (l > 1e-3 && l < APART_NPC) { const k = (APART_NPC - l) / 2 / l; F.n.x += ax * k; F.n.y += ay * k; }
+      if (l > 1e-3 && l < APART_NPC) { const k = (APART_NPC - l) / 2 / l, q = this.slide(F.n, { x: F.n.x + ax * k, y: F.n.y + ay * k }); F.n.x = q.x; F.n.y = q.y; }
     }
+  }
+  // Where n ends up going to q, against what is in the way (step's colliders, sliding along a wall; never from a free spot
+  // into a blocked one)
+  slide(n, q) {
+    const w = this.game.world;
+    collide(q, w.collidersNear(n.x, n.y).filter(c => !c.shut && !c.pond && !c.dig && c.npc === undefined && c.top === undefined), 0.28);
+    if (w.blocked?.(q.x, q.y) && !w.blocked(n.x, n.y)) { if (!w.blocked(q.x, n.y)) q.y = n.y; else if (!w.blocked(n.x, q.y)) q.x = n.x; else { q.x = n.x; q.y = n.y; } }
+    return q;
   }
   // A step of a neighbour towards (tx, ty), stopping stop away, sliding along what is in the way (as law.js move)
   step(n, tx, ty, speed, dt, stop = 0) {
-    const w = this.game.world, dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
+    const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
     if (!(dt > 0) || d < stop + 0.02) { n.vx = n.vy = 0; return; }
-    const sp = Math.min(speed, (d - stop) / dt), q = { x: n.x + dx / d * sp * dt, y: n.y + dy / d * sp * dt };
-    const cols = w.collidersNear(n.x, n.y).filter(c => !c.shut && !c.pond && !c.dig && c.npc === undefined && c.top === undefined);
-    collide(q, cols, 0.28);
-    if (w.blocked?.(q.x, q.y) && !w.blocked(n.x, n.y)) { if (!w.blocked(q.x, n.y)) q.y = n.y; else if (!w.blocked(n.x, q.y)) q.x = n.x; else { q.x = n.x; q.y = n.y; } }
+    const sp = Math.min(speed, (d - stop) / dt), q = this.slide(n, { x: n.x + dx / d * sp * dt, y: n.y + dy / d * sp * dt });
     const mx = q.x - n.x, my = q.y - n.y, m = Math.hypot(mx, my);
     n.vx = mx / dt; n.vy = my / dt; n.x = q.x; n.y = q.y; n.step += m * 3.2;
     n.gait = speed > NPC.speed + 0.1 && m > 2 * dt ? 1 : 0;   // (running: a jog, real/persona.js)
