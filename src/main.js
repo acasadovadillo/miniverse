@@ -67,7 +67,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     use: () => (down() ? null : hud.dialogOpen ? hud.click() : b.on ? b.place() : game.talk.takesClick ? game.talk.click() : game.brawl.use() || game.gather.use()),   // (on somebody in reach, a punch: brawl.js)   // (talking, the click is the talk's; with a bow in hand, it draws it: talk.js bow)
     jump: () => (down() ? null : hud.dialogOpen ? game.action() : game.fishing.space() ? null : game.player?.pose ? game.rest.stand() : game.player?.jump()),
     drop: all => game.toss(all),
-    posture: hold => (down() ? false : game.rest.posture(hold)),   // (Shift alone: a tap or a hold; rest.js posture)
+    posture: hold => (down() || document.querySelector('#s-chest:hover') ? false : game.rest.posture(hold)),   // (Shift alone: a tap or a hold; rest.js posture. With the cursor on the container's window, Shift is its Shift+click: half a stack, ui/chest.js)
     crouch: on => { const p = game.player; if (p && !p.down && !p.mount && !p.boat && !p.aboard && !p.pose && !(p.swim && DIVING)) p.crouch = on ?? !p.crouch; },   // (the second tap of W stands up)
     swimming: () => DIVING && !!game.player?.swim,   // (swimming, Shift dives: neither its tap nor its hold is a posture, and a fast swim goes on)
     build: () => (game.mode === 'play' && !game.busy && game.gamemode !== 'spectator' ? b.toggle() : false),

@@ -16,6 +16,7 @@ import { itemIconUrl } from '../art/items.js';
 import { HOTBAR } from '../inventory.js';
 import { packRows } from './packlist.js';
 import { t, noun } from '../i18n.js';
+import { shiftWithOther } from '../input.js';
 
 const $ = id => document.getElementById(id);
 
@@ -55,6 +56,7 @@ const CSS = `
 .ch-sec-g { display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; }
 .ch-sec.shut .ch-sec-g { display: none; }
 body.ui-wood #ch-grid .slot.drop-ok { border-color: var(--gold); }
+#ch-ghost { position: fixed; width: 40px; height: 40px; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 60; }
 /* (the glass look: light headers, the player's colour on the one a stack goes to) */
 body:not(.ui-wood) .ch-sec-h { color: var(--ink); background: rgba(255, 255, 255, .07); border-radius: var(--r-s); transition: background-color var(--t-sel); }
 body:not(.ui-wood) .ch-sec-h:hover { background: rgba(255, 255, 255, .14); }
@@ -226,11 +228,15 @@ export function initChestUI(game, { onClose }) {
   }
 
   // Dragging a stack (from a cell of the chest, a slot of the hotbar or a row of the backpack): a press without moving
-  // is the click of always, on release
-  const ghost = $('inv-ghost');
+  // is the click of always, on release. The image that follows the cursor is this window's own, on the body: #inv-ghost
+  // lives in the inventory window (hidden while it is shut, and under this one when not), and its drags are its own
+  const ghost = document.createElement('img');
+  ghost.id = 'ch-ghost'; ghost.alt = ''; ghost.hidden = true; ghost.draggable = false;
+  document.body.append(ghost);
   let drag = null, hot = null;
   function grab(e, from, i) {
     e.preventDefault();
+    shiftWithOther();   // (Shift+click moves half: it does not crouch or sit too, as on the canvas, input.js)
     if (e.button > 0) return;
     drag = { from, i, x: e.clientX, y: e.clientY, shift: e.shiftKey, el: e.currentTarget, moving: false };
   }
@@ -248,7 +254,7 @@ export function initChestUI(game, { onClose }) {
   function endDrag() {
     if (drag?.el) drag.el.classList.remove('lift');
     drag = null; light(null);
-    if (ghost) ghost.hidden = true;
+    ghost.hidden = true;
   }
   window.addEventListener('pointermove', e => {
     if (!drag) return;
@@ -258,9 +264,9 @@ export function initChestUI(game, { onClose }) {
       const s = stackOf(drag);
       if (!s || frozen()) { drag = null; return; }
       drag.moving = true; drag.el?.classList.add('lift');
-      if (ghost) { ghost.src = itemIconUrl(s.id, s.color); ghost.hidden = false; }
+      ghost.src = itemIconUrl(s.id, s.color); ghost.hidden = false;
     }
-    if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
     const to = targetAt(e.clientX, e.clientY);
     light(to?.el && !(to.at === drag.i && drag.from === 'chest') ? to.el : null);
   }, true);
