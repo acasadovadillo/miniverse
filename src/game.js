@@ -1500,7 +1500,7 @@ export class Game {
     try { this.gather.update(dt); } catch (e) { reportFault(e, 'Gather.update'); }
     this.hook('update', dt);
     if (keys.use && !this.busy && !this.jumping && !this.build.on) this.gather.use(true);
-    if (this.busy || this.jumping || hud.dialogOpen || p.pose) { p.stop(); return; }
+    if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
     p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul();
     // (the three speeds, entities.js GAIT: the load and the arms stop the sprint, carry.js; overloaded or pushing the wheelbarrow,
     // only walking; out of stamina, a sprint drops to a jog, and sprinting again needs three new taps: input.js dropSprint)
@@ -1532,8 +1532,8 @@ export class Game {
   render() {
     this.frameNo++;
     // En primera persona el ratón mueve la cámara y se apunta con la cruceta, en el centro de la pantalla
-    syncLook(this.mode === 'play' && !this.busy && !hud.dialogOpen && !this.build.on && !!this.player && !this.windowsOpen);   // (con una ventana abierta, el cursor es para ella)
-    document.body.classList.toggle('talking', this.busy || hud.dialogOpen);   // (hablando, las ventanas se apartan)
+    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen);   // (con una ventana abierta, el cursor es para ella)
+    document.body.classList.toggle('talking', this.busy || hud.asking);   // (hablando, las ventanas se apartan; a subtitle alone leaves them)
     this.onFrame?.();
     if (aimLock.locked) { const c = this.mouse ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; }
     const p = this.player, m = this.mouse;

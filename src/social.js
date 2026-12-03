@@ -73,7 +73,7 @@ const CSS = `
 .say-bubble.mine::after { border-top-color: rgba(10, 12, 16, .88); }
 body.big-text .say-bubble { font-size: 20px; max-width: 320px; } body.big-text .say-bubble b { font-size: 14px; }
 #social-sub { position: fixed; left: 50%; bottom: max(17%, 152px); z-index: 23; width: max-content; max-width: min(680px, 62vw); transform: translateX(-50%);
-  color: #fff; font: 500 max(18px, calc(22 * var(--ui-s)))/1.35 var(--font-ui); text-align: center; text-wrap: balance; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .5); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s linear .2s; pointer-events: none; }
+  color: #fff; font: 500 max(18px, calc(22 * var(--ui-s)))/1.35 var(--font-ui); text-align: center; text-wrap: balance; white-space: pre-line; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .5); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s linear .2s; pointer-events: none; }
 #social-sub.on { opacity: 1; visibility: visible; transition: opacity .12s, visibility 0s; }
 #social-sub b { margin-right: 9px; font: 600 .95em/1.2 var(--font-title); letter-spacing: .06em; text-transform: uppercase; }
 body.big-text #social-sub { font-size: max(22px, calc(27 * var(--ui-s))); }
@@ -139,6 +139,7 @@ export class Social {
     this.ring = Object.assign(document.createElement('div'), { id: 'social-hold' });
     this.ring.innerHTML = '<svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="17"/><circle class="fg" cx="22" cy="22" r="17" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span></span>';
     document.body.append(this.sub, this.ring);
+    hud.subs = this;   // (hud.say and hud.ask show their lines here too)
   }
   get today() { return this.game.days.dayIndex; }
   reset() { this.hold = this.push = null; this.queue = []; this.bubbles = []; this.picked = null; this.back = null; this.showRing(-1); this.subtitle(''); }
@@ -461,6 +462,13 @@ export class Social {
     const name = e.name || e.def?.name || e.id || '', seed = [...String(name)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
     const f0 = (e.kid ? 270 : e.look?.sex === 'chica' ? 205 : 118) * (0.9 + (seed % 21) / 100);
     Audio.voice(f0, Math.max(2, Math.min(12, Math.round(text.length / 6))), (1 - d / VOICE_R) * (this.game.indoors ? 0.7 : 1), seed + text.length);
+  }
+  // A line of hud.say (ui/hud.js): the voice of who says it, if they are somebody near. e: them, if known; else a neighbour (or
+  // Nilo) by that name
+  speak(name, text, e = null) {
+    const g = this.game, who = String(name ?? '').split('  ')[0];
+    if (!e && who) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === who); e = id ? g.talk?.entity(id) : null; }
+    if (e && e !== g.player && !e.hidden) this.voice(e, text);
   }
   // A line in the subtitle, under the one before (two at most); '' clears it
   // (who, color: whose line it is, before it in that colour)

@@ -1,25 +1,77 @@
 // Interfaz durante la partida: aviso de interacción, diálogos, nombre del lugar y fundido a negro.
+// The lines and questions of say, ask and askText are GTA subtitles, as in a talk (talk.js): the speaker's name in their
+// colour and the line, at the bottom in the middle (social.js subtitle), no box and no portrait. A line lasts by its length
+// (readTime, counted while playing) and E, Space or a click skips it; a question's options are the talk's rows at the
+// bottom right (ui/talkui.js, #ask-list), its text up as the subtitle meanwhile. dialogOpen: a line or a question is up
+// (what waits for it keeps waiting); asking: a question, which keeps the player still and the cursor free. A line alone
+// does not stop the player: who wants that sets game.busy. One at a time: what comes meanwhile waits its turn
 import { Audio } from '../audio.js';
-import { portrait3D, portraitReady, portraitSoon } from '../three/portrait.js';
 import { t, fmt } from '../i18n.js';
 import { chip } from './frontend.js';
 import { feed, KINDS } from './feed.js';
 import { glyph } from './glyphs.js';
 import { HudLog } from './hudlog.js';
+import { accent } from './skin.js';
+import { tkStyle, tkRow, nameColor } from './talkui.js';
 
 const $ = id => document.getElementById(id);
 let shownCoords = null, shownHint = null, shownHintKey, shownHint2, shownClock = null, dialog = null;
 
-// Retrato de quien habla (si es una persona conocida): su cara en 3D. El nombre puede llevar detrás los corazones.
-function showFace(name) {
-  const look = hud.faces[name.split('  ')[0]], box = $('dialog'), cv = $('dlg-face');
-  box.classList.toggle('face', !!look);
-  showFace.look = look;   // (the face in sight now: a portrait still on its way for an earlier speaker is not painted over it)
-  if (!look) return;
-  const g = cv.getContext('2d'), put = pic => { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(pic, 0, 0, cv.width, cv.height); };
-  if (portraitReady(look)) return put(portrait3D(look));
-  g.clearRect(0, 0, cv.width, cv.height);   // (its body still on its way: painted when it can be drawn whole, if this face is still the one in sight)
-  portraitSoon(look).then(pic => { if (showFace.look === look) put(pic); }).catch(() => { /* (no face) */ });
+// ---------- the subtitles of say, ask and askText ----------
+const READ_MIN = 2.2, READ_MAX = 14, QUESTION = 1e6;   // s: a line of say (longer than a talk's: a page of the diary); a question's stays
+export const readTime = text => Math.max(READ_MIN, Math.min(READ_MAX, 1.8 + String(text).length / 15));
+const OTHER = 'var(--ink-2, #d8c8a8)';   // (a name that is nobody's: the board, a title)
+const waiting = [];   // what wants the screen after the line or question up now
+let ticking = false, askEl = null;
+const whoOf = name => String(name ?? '').split('  ')[0];   // (without the hearts after it)
+function colorOf(name) {
+  const who = whoOf(name), me = hud.subs?.game?.player;
+  if (me && who === me.name) return accent.color;
+  const look = hud.faces[who];
+  return look ? nameColor(look.cloth) : OTHER;
+}
+// d's line as the subtitle (one at a time), and still there while it lasts if something else cleared it
+function line(d) { const S = hud.subs; if (!S || !d.text) return; S.subtitle(''); S.subtitle(d.text, d.life, { who: whoOf(d.name), color: colorOf(d.name) }); }
+function keep(d) { const S = hud.subs, who = whoOf(d.name); if (S && d.text && !S.subLines.some(l => l.text === d.text && l.who === who)) S.subtitle(d.text, d.dur ? Math.max(0.3, d.dur - d.t) : d.life, { who: whoOf(d.name), color: colorOf(d.name) }); }
+function unline(d) {   // (only d's: a line said meanwhile by somebody else stays)
+  const S = hud.subs, who = whoOf(d.name);
+  if (!S || !d.text || !S.subLines.some(l => l.text === d.text && l.who === who)) return;
+  S.subLines = S.subLines.filter(l => !(l.text === d.text && l.who === who));
+  S.paintSub();
+}
+// Now, or when what is up is over
+function open(start) { if (dialog) waiting.push(start); else start(); }
+function close() {
+  dialog = null;
+  rows(null);
+  const n = waiting.shift();
+  if (n) n();
+}
+// Each frame while something is up: the line's time runs while playing (not in the pause, nor in a menu screen)
+function run() { if (!ticking) { ticking = true; requestAnimationFrame(tick); } }
+function tick(now) {
+  const d = dialog;
+  if (!d) { ticking = false; return; }
+  const dt = Math.min(0.1, Math.max(0, (now - (d.at ?? now)) / 1000));
+  d.at = now;
+  if (document.body.classList.contains('playing')) {
+    keep(d);
+    if (d.dur && (d.t += dt) >= d.dur) d.next(true);
+  }
+  requestAnimationFrame(tick);
+}
+// The question's rows (ui/talkui.js), or null: none
+function rows(list, sel = 0, hover, pick) {
+  if (typeof document === 'undefined') return [];
+  document.body.classList.toggle('ask-on', !!list);
+  if (!askEl && !list) return [];
+  if (!askEl) { tkStyle(); askEl = document.createElement('div'); askEl.id = 'ask-list'; askEl.className = 'tk-list'; askEl.setAttribute('role', 'listbox'); document.body.append(askEl); }
+  askEl.classList.toggle('on', !!list);
+  if (!list) return [];   // (the last ones fade where they were)
+  const els = list.map((text, i) => (text instanceof HTMLElement ? text : tkRow(text, i, hover, pick)));
+  askEl.replaceChildren(...els);
+  els.forEach((r, k) => r.classList.toggle('sel', k === sel));
+  return els;
 }
 
 // The prompt in sight
@@ -47,7 +99,8 @@ function big(title, sub) {
 
 export const hud = {
   get dialogOpen() { return !!dialog; },
-  faces: {},   // nombre → aspecto, para poner su retrato en los diálogos
+  faces: {},   // nombre → aspecto: their face in the Brief tab (ui/brief.js) and the colour of their name in the subtitles
+  subs: null,  // the subtitles and the voices (social.js Social, which sets itself here)
   log: new HudLog(),   // (the last lines said and the last notices: the pause's Brief tab)
 
   feed,        // the lines above the minimap (ui/feed.js); toast() is its old door
@@ -155,85 +208,74 @@ export const hud = {
     if (text !== shownCoords) { shownCoords = text; $('coords').textContent = text; }
   },
 
-  say(name, lines) {
-    return new Promise(resolve => {
+  // Lines said by name, one after another as subtitles; resolves after the last one. e: who says them, if known (their voice;
+  // else found by name: social.js speak)
+  say(name, lines, { e = null } = {}) {
+    const list = (Array.isArray(lines) ? lines : [lines]).filter(l => l != null && l !== '').map(String);
+    return new Promise(resolve => open(() => {
       let i = 0;
-      showFace(name);
-      $('dlg-name').textContent = name;
-      $('dlg-text').textContent = lines[0];
-      hud.log.say(name, lines[0]);
-      $('dialog').classList.add('show');
-      dialog = {
-        next() {
-          Audio.blip();
-          if (++i < lines.length) { $('dlg-text').textContent = lines[i]; hud.log.say(name, lines[i]); return; }
-          hud.closeDialog();
-          resolve();
-        },
+      const d = dialog = { name, text: '', t: 0, dur: 0, life: 0 };
+      const show = () => {
+        d.text = list[i]; d.t = 0; d.dur = readTime(d.text); d.life = d.dur + 0.3;
+        line(d); hud.log.say(name, d.text);
+        try { hud.subs?.speak(name, d.text, e); } catch { /* (no voice) */ }
       };
-    });
+      d.next = auto => {
+        if (dialog !== d) return;
+        if (!auto) Audio.blip();
+        unline(d);
+        if (++i < list.length) { show(); return; }
+        close(); resolve();
+      };
+      if (!list.length) { close(); resolve(); return; }
+      show(); run();
+    }));
   },
-  // Pregunta con opciones; devuelve el índice elegido. Se elige con clic, flechas o números, y se confirma con E, Espacio o clic.
-  // timeout (s): with nothing picked by then, option pick (law.js: an arrest does not wait for ever)
+  // Pregunta con opciones; devuelve el índice elegido. Se elige con el ratón, flechas, W/S o números, y se confirma con E, Espacio,
+  // Intro o clic en la fila. timeout (s): with nothing picked by then, option pick (law.js: an arrest does not wait for ever)
   ask(name, text, options, { timeout = 0, pick = 0 } = {}) {
-    return new Promise(resolve => {
+    return new Promise(resolve => open(() => {
       let sel = 0;
-      const mine = {};
-      if (timeout > 0) setTimeout(() => { if (dialog?.mine === mine) { sel = pick; dialog.next(); } }, timeout * 1000);
-      showFace(name);
-      if (hud.faces[name.split('  ')[0]]) hud.log.say(name, text);   // (somebody asks: what they say with it; not a menu's question)
-      $('dlg-name').textContent = name;
-      $('dlg-text').textContent = text;
-      const box = $('dlg-opts');
-      box.textContent = '';
-      const btns = options.map((o, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = `${i + 1}. ${o}`;
-        b.onclick = e => { e.stopPropagation(); sel = i; dialog.next(); };
-        box.append(b);
-        return b;
-      });
-      const paint = () => btns.forEach((b, i) => b.classList.toggle('on', i === sel));
+      const d = dialog = { name, text: String(text ?? ''), life: QUESTION };
+      if (hud.faces[whoOf(name)]) hud.log.say(name, d.text);   // (somebody asks: what they say with it; not a menu's question)
+      line(d);
+      const paint = () => els.forEach((r, k) => { r.classList.toggle('sel', k === sel); r.setAttribute('aria-selected', k === sel); });
+      d.move = dd => { sel = (sel + dd + options.length) % options.length; paint(); Audio.blip(); };
+      d.pick = i => { if (i < options.length) { sel = i; d.next(); } };
+      d.next = () => { if (dialog !== d) return; Audio.blip(); unline(d); close(); resolve(sel); };
+      const els = rows(options.map(String), 0, i => { if (i !== sel) { sel = i; paint(); } }, d.pick);
       paint();
-      $('dialog').classList.add('show', 'asking');
-      dialog = {
-        mine,
-        move(d) { sel = (sel + d + options.length) % options.length; paint(); Audio.blip(); },
-        pick(i) { if (i < options.length) { sel = i; this.next(); } },
-        next() {
-          Audio.blip();
-          box.textContent = '';
-          $('dialog').classList.remove('asking');
-          hud.closeDialog();
-          resolve(sel);
-        },
-      };
-    });
+      if (timeout > 0) setTimeout(() => { if (dialog === d) { sel = pick; d.next(); } }, timeout * 1000);
+      run();
+    }));
   },
   // Pide un texto (un nombre): se escribe y se acepta con Intro o con el botón. Si se deja vacío, def.
   askText(name, text, def = '') {
-    return new Promise(resolve => {
-      showFace(name);
-      $('dlg-name').textContent = name;
-      $('dlg-text').textContent = text;
-      const box = $('dlg-opts'), input = document.createElement('input'), ok = document.createElement('button');
-      box.textContent = '';
-      Object.assign(input, { type: 'text', maxLength: 16, value: def, className: 'dlg-input', autocomplete: 'off' });
-      ok.type = 'button'; ok.textContent = t('common.ok');
-      box.append(input, ok);
-      $('dialog').classList.add('show', 'asking');
-      const done = () => { const v = input.value.trim() || def; box.textContent = ''; Audio.blip(); hud.closeDialog(); resolve(v); };
-      ok.onclick = e => { e.stopPropagation(); done(); };
-      input.onclick = e => e.stopPropagation();
+    return new Promise(resolve => open(() => {
+      const d = dialog = { name, text: String(text ?? ''), life: QUESTION, move() {}, pick() {}, next() {} };   // (solo se cierra aceptando)
+      line(d);
+      const row = document.createElement('div'), input = document.createElement('input'), ok = chip(t('common.ok'));
+      row.className = 'tk field sel';
+      Object.assign(input, { type: 'text', maxLength: 16, value: def, autocomplete: 'off' });
+      input.setAttribute('aria-label', d.text);
+      row.append(input, ok);
+      const done = () => { if (dialog !== d) return; const v = input.value.trim() || def; Audio.blip(); unline(d); close(); resolve(v); };
+      ok.onpointerdown = e => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); done(); };
+      input.onpointerdown = e => e.stopPropagation();
       input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(); } };
-      dialog = { move() {}, pick() {}, next() {} };   // (solo se cierra aceptando)
+      rows([row]);
+      run();
       setTimeout(() => input.focus(), 30);
-    });
+    }));
   },
   get asking() { return !!dialog?.move; },
+  get saying() { return !!dialog && !dialog.move; },
   next() { dialog?.next(); },
-  closeDialog() { $('dialog').classList.remove('show', 'asking'); dialog = null; },
+  // The left button while something is up: it skips a line; a question is answered on its rows (with the pointer caught, in
+  // first person and no cursor, the click takes the one picked)
+  click() { if (dialog && (!dialog.move || document.pointerLockElement)) dialog.next(); },
+  // All of it gone (the game over): what was waiting too, and nobody's promise is kept
+  closeDialog() { const d = dialog; waiting.length = 0; dialog = null; if (d) unline(d); rows(null); },
 
   // Un texto grande en el centro de la pantalla (/title), que se va solo
   title(text) { big(text, ''); },
@@ -254,12 +296,14 @@ export const hud = {
     return new Promise(r => setTimeout(r, 280));
   },
 };
-$('dialog').addEventListener('click', () => { if (!hud.asking) hud.next(); });
-// Mover la elección con el teclado mientras hay una pregunta
+// Mover la elección con el teclado mientras hay una pregunta (not while a name is typed)
 addEventListener('keydown', e => {
-  if (!dialog?.move) return;
-  const k = e.code;
-  if (k === 'ArrowUp' || k === 'KeyW') { dialog.move(-1); e.preventDefault(); e.stopImmediatePropagation(); }
-  else if (k === 'ArrowDown' || k === 'KeyS') { dialog.move(1); e.preventDefault(); e.stopImmediatePropagation(); }
-  else if (/^Digit[1-9]$/.test(k)) { dialog.pick(+k.slice(5) - 1); e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!dialog?.move || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  const k = e.code, digit = /^(?:Digit|Numpad)([1-9])$/.exec(k);
+  if (k === 'ArrowUp' || k === 'KeyW') dialog.move(-1);
+  else if (k === 'ArrowDown' || k === 'KeyS') dialog.move(1);
+  else if (digit) { if (!e.repeat) dialog.pick(+digit[1] - 1); }
+  else if (k === 'Enter' || k === 'NumpadEnter') { if (!e.repeat) dialog.next(); }
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
 }, true);

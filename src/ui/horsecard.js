@@ -39,7 +39,7 @@ export const horseCard = {
     if (typeof document === 'undefined' || Profile.server || !game.horsecare || game.horsecare.off) return;
     if (!el?.isConnected) { el = document.createElement('div'); el.id = 'horse-card'; el.className = 'panel'; el.setAttribute('aria-hidden', 'true'); document.body.append(el); }
     const paint = () => { el.innerHTML = cardHtml(game, a); };
-    const again = () => { if (document.getElementById('dialog')?.classList.contains('show')) paint(); else this.hide(); };   // (the menu gone without an answer: the game over)
+    const again = () => { if (document.body.classList.contains('ask-on')) paint(); else this.hide(); };   // (the menu gone without an answer: the game over; ask-on: a question of hud.ask is up)
     paint();
     el.classList.add('show');
     clearInterval(timer);

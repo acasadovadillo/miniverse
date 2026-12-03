@@ -2108,7 +2108,7 @@ async function soloTests(game) {
     const A = game.archery, n = A.list.length; A.drawT = 1; p().drawing = true; pauseKey('KeyP'); check(A.drawT === null && !p().drawing, 'the bow stays drawn'); pauseKey('KeyP'); await frames(2); check(A.list.length === n, 'the bow shoots on coming back'); clean('the bow');
     // Not while busy, in a dialogue or in the dark; a held Esc does nothing
     game.busy = true; pauseKey('KeyP'); pauseKey('KeyM'); pauseKey('KeyJ'); check(!H.isOpen, 'it opens while busy'); game.busy = false;
-    const said = hud.say('Nilo', ['…']); pauseKey('KeyJ'); pauseKey('Escape'); check(!H.isOpen && hud.dialogOpen, 'it opens in a dialogue'); hud.next(); await said;
+    const said = hud.ask('Nilo', '…', ['a']); pauseKey('KeyJ'); pauseKey('Escape'); check(!H.isOpen && hud.dialogOpen, 'it opens in a question'); hud.next(); await said;
     $('fade').classList.add('on'); pauseKey('KeyP'); pauseKey('KeyM'); pauseKey('KeyJ'); check(!H.isOpen, 'it opens in the dark'); $('fade').classList.remove('on');
     pauseKey('KeyP'); check(!pauseKey('Escape', { repeat: true }).defaultPrevented && H.isOpen, 'a held Esc'); pauseKey('KeyP');
     // First person: the Esc that let go of the captured pointer opens it, and its own keydown, if it comes, does not close it
@@ -13005,7 +13005,7 @@ async function soloTests(game) {
     const keepNilo = { banco: game.craft.taught.has('banco'), told: game.hammerTold }; game.craft.taught.add('banco'); game.hammerTold = true;   // (Nilo's first words, over)
     try {
     hud.ask = (who, text, options) => { const want = wants.shift(), k = want == null ? options.length - 1 : options.findIndex(o => o.includes(want)); if (k < 0) misses.push(`«${want}» not in ${options}`); return Promise.resolve(k < 0 ? options.length - 1 : k); };
-    const clickSay = async () => { await until(() => document.querySelector('#dialog.show'), 3000, 'a line'); document.getElementById('dialog').click(); await sleep(5); };
+    const clickSay = async () => { await until(() => hud.saying, 3000, 'a line'); hud.click(); await sleep(5); };
     const talkTo = async (id, opt, there = false) => { const n = id === 'nilo' ? null : N.people.find(q => q.id === id); if (!n) { game.teleport(w().nilo.x - 1.1, w().nilo.y); await frames(2); } else if (there) { game.teleport(n.x + Math.sin(n.yaw ?? 0) * 1.1, n.y + Math.cos(n.yaw ?? 0) * 1.1); await frames(2); } else put(id, p().x + 1.1, p().y); N.talk(id, n || undefined); await toList(id); await pickOpt(opt); };
     // The ring, bought from Bruno (a gold ingot and an emerald)
     inv().add('lingote_oro', 1); inv().add('esmeralda', 1);

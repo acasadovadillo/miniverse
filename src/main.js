@@ -64,7 +64,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   initInput({
     frontKey: e => menus.frontKey(e),   // (a menu screen of ui/frontend.js open: the keys are its own)
     chat: prefix => chat.open(prefix),
-    use: () => (down() ? null : hud.dialogOpen ? game.action() : b.on ? b.place() : game.talk.takesClick ? game.talk.click() : game.brawl.use() || game.gather.use()),   // (on somebody in reach, a punch: brawl.js)   // (talking, the click is the talk's; with a bow in hand, it draws it: talk.js bow)
+    use: () => (down() ? null : hud.dialogOpen ? hud.click() : b.on ? b.place() : game.talk.takesClick ? game.talk.click() : game.brawl.use() || game.gather.use()),   // (on somebody in reach, a punch: brawl.js)   // (talking, the click is the talk's; with a bow in hand, it draws it: talk.js bow)
     jump: () => (down() ? null : hud.dialogOpen ? game.action() : game.fishing.space() ? null : game.player?.pose ? game.rest.stand() : game.player?.jump()),
     drop: all => game.toss(all),
     posture: hold => (down() ? false : game.rest.posture(hold)),   // (Shift alone: a tap or a hold; rest.js posture)

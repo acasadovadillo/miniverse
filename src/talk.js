@@ -30,7 +30,7 @@ import { talkContext, pickTopic, topicLines, forecastBy, moodOf, someOf, countOf
 import { nearX } from './world/planet.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
-import { TalkUI } from './ui/talkui.js';
+import { TalkUI, nameColor } from './ui/talkui.js';
 import { accent } from './ui/skin.js';
 import { carcassOffer, starsOf, starText } from './quality.js';
 import { t, tList, has, formatMessage, noun } from './i18n.js';
@@ -97,11 +97,7 @@ const roofed = (w, e) => !!w.roofAt?.(Math.floor(e.x), Math.floor(e.y));
 const inPlace = n => !!n && (ROUTINES ? n.spot?.room === 'taberna' : !!n.def.seat);
 export const goalKey = node => (String(node).startsWith('door') ? 'home' : String(node).startsWith('pond') ? 'pond' : String(node));
 // A neighbour's colour for their name: their clothes', light enough to read over anything
-export function nameColor(hex) {
-  const n = parseInt(String(hex || '#ffffff').slice(1), 16) || 0xffffff, c = [n >> 16 & 255, n >> 8 & 255, n & 255], top = Math.max(...c, 1);
-  const lit = c.map(v => v * 255 / top), L = (0.3 * lit[0] + 0.59 * lit[1] + 0.11 * lit[2]) / 255, k = L < 0.72 ? (0.72 - L) / (1 - L) : 0;
-  return `rgb(${lit.map(v => Math.round(v + (255 - v) * k)).join(', ')})`;
-}
+export { nameColor };   // (ui/talkui.js: hud's subtitles use it too)
 
 export class Talk {
   constructor(game) {

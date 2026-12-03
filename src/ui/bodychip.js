@@ -130,7 +130,7 @@ export class BodyChip {
     if (!id && !min && weather) id = cold >= C.freezeOn ? 'freezing' : cold >= C.fullMin ? 'cold' : heat >= C.fullMin ? 'hot' : null;
 
     // In a dialogue the minimal HUD shows only what is critical: the chip steps aside
-    const talking = min && (g.busy || hud.dialogOpen);
+    const talking = min && (g.busy || hud.asking);
     // Tab (or, in the full HUD, the mouse over the bars): the felt temperature too
     const feels = !talking && !b.off?.cold && Number.isFinite(b.feelC) && (min ? !!sh.on?.all : this.tabHeld || !!g.needsBar?.hover);
     if (talking) id = null;

@@ -97,7 +97,7 @@ export class Rest {
   walkOn(dt) {
     const W = this.walk, g = this.game, p = this.p;
     if (!W) return;
-    if (!p || keys.up || keys.down || keys.left || keys.right || keys.space || g.scene !== W.scene || g.busy || hud.dialogOpen || g.mode !== 'play' || p.pose || p.mount || p.swim || g.windowsOpen) { this.cancelWalk(false); return; }
+    if (!p || keys.up || keys.down || keys.left || keys.right || keys.space || g.scene !== W.scene || g.busy || hud.asking || g.mode !== 'play' || p.pose || p.mount || p.swim || g.windowsOpen) { this.cancelWalk(false); return; }
     W.t += dt || 0;
     const [x, y] = W.way[0], last = W.way.length === 1, d = Math.hypot(x - p.x, y - p.y);
     if (d <= (last ? ARRIVE : TURN)) { W.way.shift(); W.best = Infinity; W.stuck = 0; if (last) this.cancelWalk(true); return; }

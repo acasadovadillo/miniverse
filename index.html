@@ -118,20 +118,6 @@
   #prompt .chip.filling .fg { transition: none; }
   kbd { display: inline-block; min-width: 1.5em; padding: 0 6px; margin-right: 4px; border-radius: 4px; background: #fff3d6; color: #3a2414; font: 600 16px var(--font-ui); text-align: center; box-shadow: 0 2px 0 #b8935a; }
 
-  #dialog { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(640px, calc(100vw - 24px)); padding: 14px 18px 16px; font-size: 19px; line-height: 1.4; display: none; cursor: pointer; }
-  #dialog.show { display: block; }
-  #dialog .name { color: var(--gold); margin-bottom: 4px; font-weight: 600; }
-  #dlg-face { display: none; position: absolute; left: 14px; top: 14px; width: 96px; height: 96px; background: radial-gradient(circle at 50% 38%, #9a6a3e, #5a3820 72%); border: 2px solid var(--border, #e8c47a); border-radius: 4px; }
-  #dialog.face { padding-left: 128px; min-height: 128px; }
-  #dialog.face #dlg-face { display: block; }
-  #dialog .more { position: absolute; right: 14px; bottom: 8px; color: var(--gold); animation: blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  #dlg-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-  #dlg-opts:empty { display: none; }
-  .dlg-input { padding: 7px 9px; font-size: 18px; color: var(--cream); background: rgba(0, 0, 0, .35); border: 2px solid var(--gold); border-radius: 4px; outline: none; user-select: text; -webkit-user-select: text; }
-  #dlg-opts button { text-align: left; padding: 5px 10px; font-size: 17px; color: var(--dim); background: rgba(0, 0, 0, .25); border: 2px solid #6a4a2a; border-radius: 4px; cursor: pointer; }
-  #dlg-opts button.on { color: var(--gold); border-color: var(--border); background: #6a4424; }
-  #dialog.asking .more { display: none; }
   /* Chat (T) */
   /* (left, in the middle: under the bars, the body chip, the first steps and the help box (--chat-top), over the feed) */
   #chat { position: fixed; left: 16px; top: var(--chat-top); bottom: calc(var(--feed-b) + 208 * var(--ui-s)); width: min(440px, 34vw); display: flex; flex-direction: column; z-index: 24; pointer-events: none; transition: top .2s ease; }
@@ -416,7 +402,7 @@
   .ct-list dt { white-space: nowrap; color: var(--cream); }
   .ct-list dd { margin: 0; color: var(--dim); line-height: 1.35; }
   .ct-list kbd { font-size: 15px; }
-  body.big-text #prompt, body.big-text #hint, body.big-text #dialog { font-size: 22px; }
+  body.big-text #prompt, body.big-text #hint { font-size: 22px; }
   body.big-text #prompt .chip { min-width: 26px; height: 26px; line-height: 26px; font-size: 16px; }
   body.big-text .toast { font-size: calc(19 * var(--ui-s)); max-width: calc(460 * var(--ui-s)); }
   body.big-text .panel { font-size: 1.12em; }
@@ -1132,12 +1118,9 @@
   .sq:hover:not(:disabled) { color: #0c0e12; background: #fff; }
   button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* Tabs, choices and lists: the one chosen is a white bar with dark text */
-  .tabs button, .seg button, .cf-tab, .cf-size, #bb-cats button, .sh-tabs button, #dlg-opts button, .cf-fix, .bb-piece { color: rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .07); border-color: transparent; border-radius: var(--r-s); transition: background-color var(--t-sel), color var(--t-sel); }
-  .tabs button:hover, .seg button:hover, .cf-tab:hover, .cf-size:hover, #bb-cats button:hover, .sh-tabs button:hover, #dlg-opts button:hover, .cf-fix:hover:not(:disabled), .bb-piece:hover:not(:disabled) { color: var(--ink); background: rgba(255, 255, 255, .16); }
-  .tabs button.on, .seg button.on, .cf-tab.on, .cf-size.on, #bb-cats button.on, .sh-tabs button.on, #dlg-opts button.on, .bb-piece.on { color: #0c0e12; background: #fff; border-color: transparent; box-shadow: none; }
-  #dlg-opts { gap: 2px; }
-  #dlg-opts button { padding: 6px 12px; }
-  #dlg-opts button.on { font-weight: 600; }
+  .tabs button, .seg button, .cf-tab, .cf-size, #bb-cats button, .sh-tabs button, .cf-fix, .bb-piece { color: rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .07); border-color: transparent; border-radius: var(--r-s); transition: background-color var(--t-sel), color var(--t-sel); }
+  .tabs button:hover, .seg button:hover, .cf-tab:hover, .cf-size:hover, #bb-cats button:hover, .sh-tabs button:hover, .cf-fix:hover:not(:disabled), .bb-piece:hover:not(:disabled) { color: var(--ink); background: rgba(255, 255, 255, .16); }
+  .tabs button.on, .seg button.on, .cf-tab.on, .cf-size.on, #bb-cats button.on, .sh-tabs button.on, .bb-piece.on { color: #0c0e12; background: #fff; border-color: transparent; box-shadow: none; }
   .bb-piece, .bb-piece:hover:not(:disabled) { color: var(--ink); }
   .bb-piece.on, .bb-piece.on:hover:not(:disabled) { color: #0c0e12; background: #fff; }
   .bb-piece.on small { color: rgba(12, 14, 18, .72); } .bb-piece.on.poor small { color: #b3261e; }
@@ -1146,17 +1129,12 @@
   .lang-pick button.on { color: #0c0e12; background: #fff; }
   .lang-pick { border-radius: var(--r-s); }
   /* Fields */
-  .field input, .dlg-input, #inv-all-q, #chat-input { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: var(--r-s); color: var(--ink); }
-  .field input:focus, .dlg-input:focus, #inv-all-q:focus, #chat-input:focus { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); outline: none; }
+  .field input, #inv-all-q, #chat-input { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: var(--r-s); color: var(--ink); }
+  .field input:focus, #inv-all-q:focus, #chat-input:focus { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); outline: none; }
   #chat-input { background: rgba(10, 12, 16, .82); }
   .st-row { color: var(--ink); }
   .chat-line { background: rgba(10, 12, 16, .62); border-radius: var(--r-s); }
   .chat-line.sys { color: #ffd9a0; }
-  /* The dialogue */
-  #dialog { background: rgba(10, 12, 16, .9); }   /* (it lies over the hotbar) */
-  #dialog .name { color: var(--accent); letter-spacing: .02em; }
-  #dialog .more { color: var(--accent); }
-  #dlg-face { background: radial-gradient(circle at 50% 38%, #414750, #15181d 72%); border: 1px solid var(--hair); border-radius: var(--r-s); }
   /* Slots */
   .slot { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--r-s); }
   .slot:hover { border-color: rgba(255, 255, 255, .4); }
@@ -1234,7 +1212,6 @@
   <canvas id="held-map" hidden></canvas>
   <div id="compass" hidden><i></i></div>
   <div id="chat"><div id="chat-log"></div><input id="chat-input" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"></div>
-  <div id="dialog" class="panel"><canvas id="dlg-face" width="192" height="192"></canvas><div class="name" id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-opts"></div><div class="more">▼</div></div>
   <div id="toasts"></div>
 
   <!-- Inicio de sesión -->

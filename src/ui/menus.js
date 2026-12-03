@@ -1005,7 +1005,7 @@ export function initMenus(game) {
   function togglePause() {
     if (hub.isOpen) { hub.close(); return true; }
     if (game.mode === 'shop') { resume(); return true; }
-    if (game.busy || hud.dialogOpen) return false;   // (hablando, las ventanas no se ven: Esc no las toca)
+    if (game.busy || hud.asking) return false;   // (hablando, las ventanas no se ven: Esc no las toca; over a subtitle the pause opens, and its line waits)
     if (game.mode === 'play' && $('fade').classList.contains('on')) return false;   // (a oscuras, al entrar o en un salto: la pausa no se vería)
     if (game.mode === 'play' && wins.closeTop()) return true;   // (Esc: primero, la ventana de encima)
     if (game.mode === 'play' && game.build.on) { game.build.toggle(false); return true; }
@@ -1014,7 +1014,7 @@ export function initMenus(game) {
   // On one of its tabs at once (M, J, a click on the minimap); with it open there, it closes
   function toggleTab(id) {
     if (hub.isOpen) { if (hub.tab === id) hub.close(); else hub.open(id); return true; }
-    if (game.mode !== 'play' || game.busy || hud.dialogOpen) return false;
+    if (game.mode !== 'play' || game.busy || hud.asking) return false;
     if ($('fade').classList.contains('on')) return false;   // (a oscuras, al entrar o en un salto: no se vería)
     return hub.open(id);
   }
@@ -1119,7 +1119,7 @@ export function initMenus(game) {
     chestAt = p && !opts?.keep ? [p.x, p.y] : null;
   };
   function toggleInventory() {
-    if (game.mode !== 'play' || game.busy || hud.dialogOpen) return false;
+    if (game.mode !== 'play' || game.busy || hud.asking) return false;
     if (wins.isOpen('s-inv')) { wins.close('s-inv'); return true; }
     wins.open('s-inv');
     return true;
@@ -1127,13 +1127,13 @@ export function initMenus(game) {
 
   // ---------- Fabricar ----------
   function openCraft(station) {
-    if (game.mode !== 'play' || game.busy || hud.dialogOpen) return false;
+    if (game.mode !== 'play' || game.busy || hud.asking) return false;
     wins.open('s-craft');
     craftUI.open(station);
     return true;
   }
   function toggleCraft() {
-    if (game.mode === 'play' && !game.busy && !hud.dialogOpen && wins.isOpen('s-craft')) { wins.close('s-craft'); return true; }
+    if (game.mode === 'play' && !game.busy && !hud.asking && wins.isOpen('s-craft')) { wins.close('s-craft'); return true; }
     return openCraft();
   }
   game.onCraft = openCraft;

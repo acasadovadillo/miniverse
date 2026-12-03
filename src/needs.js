@@ -141,7 +141,7 @@ export class Needs {
     // 1. Mode: creative, spectator (the world server too) or no player: everything full
     if (!p || !this.survival) { this.fill(); return; }
     // 2. Busy (dialogue, the sleep fade, death, a jump in the dark): stamina comes back, nothing drains
-    if (g.busy || g.jumping || hud.dialogOpen) {
+    if (g.busy || g.jumping || hud.asking) {   // (a subtitle alone: you may be walking)
       if (this.drinking) this.stopDrinking();
       this.stamina = Math.min(this.cap, this.stamina + RATES.regen * dt);
       if (this.exhausted && this.stamina >= EXHAUST_CLEAR * this.cap) this.exhausted = false;

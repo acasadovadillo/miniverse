@@ -67,7 +67,7 @@ export class DoorWalk {
     const G = this.go;
     if (!G) return;
     const moved = keys.up || keys.down || keys.left || keys.right || keys.space;
-    if (!p || moved || g.scene !== G.scene || g.busy || hud.dialogOpen || g.mode !== 'play' || p.pose || p.mount || p.swim || g.windowsOpen) { this.cancel(); return; }
+    if (!p || moved || g.scene !== G.scene || g.busy || hud.asking || g.mode !== 'play' || p.pose || p.mount || p.swim || g.windowsOpen) { this.cancel(); return; }
     G.t += dt;
     const dx = G.sx - p.x, dy = G.sy - p.y, d = Math.hypot(dx, dy);
     if (d < G.best - 0.02) { G.best = d; G.stuck = 0; } else G.stuck += dt;

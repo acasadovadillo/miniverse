@@ -356,7 +356,7 @@ export class SmartHud {
     if (!p || !g.world || g.mode !== 'play') return;
     if (p !== this.player) this.start(p, T);
     const surv = g.gamemode === 'survival', spect = g.gamemode === 'spectator';
-    const talking = g.busy || hud.dialogOpen, wins = !!g.windowsOpen, all = T < this.allUntil, wheel = !!g.wheel?.open;
+    const talking = g.busy || hud.asking, wins = !!g.windowsOpen, all = T < this.allUntil, wheel = !!g.wheel?.open;
     this.showAll = all;   // (missions.js: the objective's line, in sight with Tab)
     const c = g.combat, inv = g.inv, show = (k, s) => { this.until[k] = Math.max(this.until[k] || 0, T + s); };
     const dt = Math.min(0.25, T - (this.last ?? T));

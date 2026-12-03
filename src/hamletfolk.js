@@ -78,7 +78,7 @@ export async function talkTo(places, poi, who) {
   }
   line ||= n % 2 ? t(`folk.${who.trade}.${1 + (n >> 1) % LINES}`) : t(`folk.any.${1 + (n >> 1) % LINES}`);
   g.busy = true;
-  await hud.say(who.name, [line]);
+  await hud.say(who.name, [line], { e: who });   // (their voice too)
   g.busy = false;
   who.talking = false;
   if (old && !who.path.length) who.faceTo(...old);
