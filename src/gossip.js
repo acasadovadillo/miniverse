@@ -55,7 +55,8 @@ const SAID_MAX = 48, PUBLIC_H = 1, SEEN_R = 12;   // told ids kept per neighbour
 const OPEN_CHANCE = 0.4, TOPIC_CHANCE = 0.4, VIA_CHANCE = 0.7, LONG_H = 7;   // (LONG_H: from so many hours away, «everyone says»)
 // Who tells whom, in hours. Any other neighbour hears it in the tavern; every other pair, a day
 const TIES = [['rosa', 'lia', 1], ['marta', 'anselmo', 1], ['eusebio', 'anselmo', 2], ['paco', 'anselmo', 2], ['ines', 'anselmo', 2], ['nilo', 'eusebio', 3],
-  ['rosa', 'marta', 3], ['nilo', 'rosa', 4], ['nilo', 'lia', 4], ['nilo', 'dani', 4], ['bruno', 'paco', 4], ['dani', 'marta', 4], ['bruno', 'anselmo', 5], ['lia', 'ines', 6]];
+  ['rosa', 'marta', 3], ['nilo', 'rosa', 4], ['nilo', 'lia', 4], ['nilo', 'dani', 4], ['bruno', 'paco', 4], ['dani', 'marta', 4], ['bruno', 'anselmo', 5], ['lia', 'ines', 6],
+  ['eusebio', 'octavio', 3], ['marta', 'octavio', 4]];   // (the surgeon hears it from the barber, his rival, and from the tailor: looks)
 const HUB = 'anselmo', HUB_H = 6, FAR_H = 24;
 const AWAKE = [7.5, 23], LATE = [9, 26];   // (the hours they are up: the tavern's people, until two)
 

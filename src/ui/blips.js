@@ -26,7 +26,7 @@ import { Profile } from '../accounts.js';
 import { t, getLang } from '../i18n.js';
 import { SHOPS } from '../economy.js';
 import { ROUTINES, shopState, hhmm } from '../routines.js';
-import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands } from '../world/village.js';
+import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands } from '../world/village.js';
 import { PEOPLE } from '../neighbors.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, distOf } from '../world/planet.js';
@@ -164,6 +164,10 @@ blips.source('village', (out, { game }) => {
   if (hasBuilding('law_office')) {
     const b = out.add('place', (LAW_OFFICE.x0 + LAW_OFFICE.x1) / 2, (LAW_OFFICE.y0 + LAW_OFFICE.y1) / 2);
     b.glyph = 'law'; b.color = '#c9d4e8'; b.name = say('place.law_office'); b.to = toOf('law_office', LAW_OFFICE.x0 + 4.5, LAW_OFFICE.y1 + 0.9, 'law_office');
+  }
+  if (hasBuilding('clinic')) {
+    const b = out.add('place', (CLINIC.x0 + CLINIC.x1) / 2, (CLINIC.y0 + CLINIC.y1) / 2);
+    b.glyph = 'clinic'; b.color = '#f0d8d4'; b.name = say('place.clinic'); b.to = toOf('clinic', CLINIC.x0 + 4.5, CLINIC.y1 + 0.9, 'clinic');
   }
   // The shops, where their keeper works (not those inside the tavern: it has its own), faded while they are closed
   const hour = game.days?.hour ?? 12;

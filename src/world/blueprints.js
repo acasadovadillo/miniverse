@@ -135,6 +135,25 @@ export function lawOfficeBlueprint({ x0, y0 }) {
 export function lawOfficePlan({ x0, y0 }) {
   return { cell: { x0: x0 + 0.62, y0: y0 + 0.62, x1: x0 + 4.38, y1: y0 + 4.38 }, inCell: [x0 + 2.9, y0 + 2.6], cellDoor: [x0 + 2, y0 + 4], out: [x0 + 4.5, y0 + 10.4], desk: [x0 + 6, y0 + 6.5], deskTile: [x0 + 5, y0 + 6], chair: [x0 + 6, y0 + 5], bunk: [x0 + 1, y0 + 1], bed: [x0 + 6, y0 + 1] };
 }
+// The surgeon's clinic (8×9, the village's site 'clinic'): limewash and red tile, a town doctor's house. In front, the
+// consulting room: the couch (a bed), his desk with his chair behind it and the patient's before it, a shelf, a lamp and his
+// diploma on the wall; at the back, through its own door, his room. Only pieces and furniture a player can build
+export function clinicBlueprint({ x0, y0 }) {
+  const w = 8, h = 9, placed = {}, floor = {}, roofs = {}, k = (x, y) => `${x},${y}`, x1 = x0 + w - 1, y1 = y0 + h - 1, mid = y0 + 4, P = (dx, dy, id) => { placed[k(x0 + dx, y0 + dy)] = id; };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { floor[k(x, y)] = y > mid ? 'suelo_piedra' : 'suelo_madera'; roofs[k(x, y)] = 'tejado_rojo'; }
+  for (let x = x0; x <= x1; x++) { placed[k(x, y0)] = 'limewash_wall'; placed[k(x, y1)] = 'limewash_wall'; placed[k(x, mid)] = 'limewash_wall'; }
+  for (let y = y0; y <= y1; y++) { placed[k(x0, y)] = 'limewash_wall'; placed[k(x1, y)] = 'limewash_wall'; }
+  P(4, 8, 'puerta'); P(5, 4, 'puerta');
+  for (const dx of [2, 6]) P(dx, 8, 'ventana_contraventanas');
+  P(0, 6, 'ventana'); P(7, 2, 'ventana'); P(2, 0, 'ventana'); P(7, 6, 'muro_cuadro');
+  P(1, 5, 'cama'); P(2, 5, 'lampara'); P(3, 5, 'estanteria'); P(5, 6, 'desk'); P(6, 5, 'silla'); P(6, 7, 'silla@2'); P(1, 7, 'maceta'); P(3, 6, 'candelabro');   // the consulting room
+  P(6, 1, 'cama'); P(5, 1, 'comoda'); P(1, 1, 'estanteria'); P(2, 1, 'estanteria'); P(1, 3, 'lampara');                                                         // his room
+  return { placed, floor, roof: roofs };
+}
+// Its places, from its corner: his chair (behind the desk, facing the door), the patient's, the couch, his bed and the door
+export function clinicPlan({ x0, y0 }) {
+  return { chair: [x0 + 6, y0 + 5], patient: [x0 + 6, y0 + 7], couch: [x0 + 1, y0 + 5], bed: [x0 + 6, y0 + 1], door: [x0 + 4, y0 + 8], room: { x0: x0 + 1, y0: y0 + 5, x1: x0 + 7, y1: y0 + 8 } };
+}
 // ---------- the houses of the hamlets (hamlets.js; PLAN-R7 §3.6.3) ----------
 // Three sizes (and one with a porch, 10 × 10 with it); of what they are built, by the land: thatch and timber frame in the meadows, limewash and red tile in the warm
 // south and by the sea, stone and slate in the north and the mountains, boards and thatch in the woods.

@@ -36,7 +36,7 @@ import { apagada } from './opciones.js';
 export const RULES = { crows, tiles };
 export const STAKES = [0, 5, 10, 25, 50, 100];
 // What each neighbour plays for at most (the others, LIMIT)
-export const LIMITS = { ines: 10, marta: 25, paco: 25, eusebio: 50, anselmo: 100 }, LIMIT = 25;
+export const LIMITS = { ines: 10, marta: 25, paco: 25, eusebio: 50, octavio: 50, anselmo: 100 }, LIMIT = 25;
 export const GAMES_A_DAY = 3, LOST_A_DAY = 150;      // with each neighbour: games, and coins they lose to you
 export const KIT = { dice: 'crows', tile_box: 'tiles' };
 const ON = !apagada('juegos');                        // (?juegos=0: no window, no offers and no new games with neighbours; what there is in the world goes on)

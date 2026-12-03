@@ -17,10 +17,11 @@
 //   @chapel   a pew (the project 'chapel'); the square until there is one
 //   @evening  a stroll, a visit to another neighbour or receiving one; @errand, something to see to
 //   @patrol   the constable's round, from point to point; @desk, at his desk in the law office (the project 'law_office')
+//   @surgery  the surgeon at his desk in the clinic (the site 'clinic'), seeing whoever comes
 //   @away     out of the village (those of the tavern: they come and go down the road); seat, their place in the tavern
 // A neighbour with only `schedule` (or only `seat` and `hours`) gets a day out of it: nothing else has to be written
-import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, WALK_NODES, WALK_EDGES, hasBuilding, onVillageChange } from './world/village.js';
-import { chapelPews, lawOfficePlan } from './world/blueprints.js';
+import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, WALK_NODES, WALK_EDGES, hasBuilding, onVillageChange } from './world/village.js';
+import { chapelPews, lawOfficePlan, clinicPlan } from './world/blueprints.js';
 import { SHOPS } from './economy.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
@@ -143,11 +144,21 @@ placeLaw();
 onVillageChange(placeLaw);
 const deskSpot = (kind = 'home') => spot(`law:${kind}`, () => ({ kind, goal: kind, node: 'door_law', via: [...LAW_IN, [LX + 5.7, LY + 5.4], [LAW.chair[0] + 0.5, LAW.chair[1] + 0.44]], yaw: S, pose: sit(S, STOOL), tile: LAW.chair, room: 'law_office', home: 'law_office', work: kind === 'law_desk' }));
 const lawBed = () => spot('bed:law', () => ({ kind: 'asleep', goal: 'home', node: 'door_law', via: [...LAW_IN, [LX + 5.5, LY + 4.5], [LX + 5.5, LY + 3.2], [LX + 5.9, LY + 2.6]], pose: { kind: 'lie', yaw: S, h: BED }, tile: LAW.bed, room: 'law_office', home: 'law_office' }));
+// The clinic: his chair behind the desk (at work, or at home in the evening), the patient's chair (a visitor's) and his bed
+// (world/blueprints.js clinicPlan: the same rooms as the law office's, so the same way in)
+let CLI, CLX, CLY, CLI_IN;
+const placeClinic = () => { CLI = clinicPlan(CLINIC); CLX = CLINIC.x0; CLY = CLINIC.y0; CLI_IN = [[CLX + 4.5, CLY + 8.5], [CLX + 4.5, CLY + 7.3], [CLX + 4.6, CLY + 5.6]]; };
+placeClinic();
+onVillageChange(placeClinic);
+const surgerySpot = (kind = 'home') => spot(`clinic:${kind}`, () => ({ kind, goal: kind, node: 'door_clinic', via: [...CLI_IN, [CLX + 5.7, CLY + 5.4], [CLI.chair[0] + 0.5, CLI.chair[1] + 0.44]], yaw: S, pose: sit(S), tile: CLI.chair, room: 'clinic', home: 'clinic', work: kind === 'clinic' }));
+const patientSpot = who => spot(`visit:clinic:${who}`, () => ({ kind: 'visit', goal: 'visit', node: 'door_clinic', via: [...CLI_IN.slice(0, 2), [CLX + 5.5, CLY + 7.5], [CLI.patient[0] + 0.5, CLI.patient[1] + 0.56]], yaw: N, pose: sit(N), tile: CLI.patient, room: 'clinic', who }));
+const clinicBed = () => spot('bed:clinic', () => ({ kind: 'asleep', goal: 'home', node: 'door_clinic', via: [...CLI_IN, [CLX + 5.5, CLY + 4.5], [CLX + 5.5, CLY + 3.2], [CLX + 5.9, CLY + 2.6]], pose: { kind: 'lie', yaw: S, h: BED }, tile: CLI.bed, room: 'clinic', home: 'clinic' }));
 const ROUNDS = ['plaza', 'board', 'p29', 'p34', 'p37', 'p41', 'p43', 'p46', 'p52', 'p55', 'p57', 'p46', 'p37', 'p29', 'easel'];
 // A stop of the round: a step aside of the point, where nobody else stands
 const roundSpot = node => spot(`round:${node}`, () => { const [x, y] = WALK_NODES[node]; return { kind: 'patrol', node, via: [[x + 0.62, y + 0.72]] }; });
 function chairOf(house, i, who, kind = 'home') {
   if (house === 'law_office') return deskSpot();
+  if (house === 'clinic') return kind === 'visit' ? patientSpot(who) : surgerySpot();
   const H = HOUSES[house], left = i % 2 === 0, x = H.x0 + (left ? 7.62 : 9.38), y = H.y0 + 4.5;
   return spot(`${kind}:${house}:${i % 2}:${kind === 'visit' ? who : ''}`, () => ({ kind, goal: kind, node: `door_${house}`, via: [...enter(H), [H.x0 + (left ? 6.9 : 9.4), H.y0 + 5.9], [x, y]],
     yaw: left ? E : W, pose: sit(left ? E : W), tile: [H.x0 + (left ? 7 : 9), H.y0 + 4], room: house, home: kind === 'home' ? house : null, who }));
@@ -155,6 +166,7 @@ function chairOf(house, i, who, kind = 'home') {
 // The bed (the second one of a house with two, along the west wall; world/blueprints.js)
 function bedOf(house, i) {
   if (house === 'law_office') return lawBed();
+  if (house === 'clinic') return clinicBed();
   const H = HOUSES[house], second = i > 0;
   return spot(`bed:${house}:${i}`, () => ({ kind: 'asleep', goal: 'home', node: `door_${house}`, via: [...enter(H), [H.x0 + 3.2, H.y0 + (second ? 6.6 : 3.9)], second ? [H.x0 + 2.4, H.y0 + 6.5] : [H.x0 + 2.3, H.y0 + 2.6]],
     pose: { kind: 'lie', yaw: second ? E : S, h: BED }, tile: [H.x0 + 1, H.y0 + (second ? 5 : 1)], room: house, home: house }));
@@ -213,7 +225,7 @@ export function visitOf(realDay) {
   const who = L[Math.floor(ihash(realDay, 32, 2671) * L.length)], to = L.filter(q => PEOPLE[q].home !== PEOPLE[who].home);
   return to.length ? { who, host: to[Math.floor(ihash(realDay, 33, 2671) * to.length)] } : null;
 }
-const ERRANDS = { bruno: ['shop_front', 'pond_s', 'plaza'], dani: ['shop_front', 'board', 'pond_s'], rosa: ['board', 'plaza'], lia: ['shop_front', 'board'] };
+const ERRANDS = { bruno: ['shop_front', 'pond_s', 'plaza'], dani: ['shop_front', 'board', 'pond_s'], rosa: ['board', 'plaza'], lia: ['shop_front', 'board'], octavio: ['shop_front', 'board', 'plaza'] };
 const shelter = (id, realDay, k) => (roll(id, realDay, 40 + k) < 0.45 && PEOPLE[id].home ? tavernSpot(seatIndex(id, realDay), false) : null);
 const chairAt = id => { const h = PEOPLE[id].home; return chairOf(h, residents(h).indexOf(id), null); };
 function resolve(id, token, realDay, i) {
@@ -230,6 +242,7 @@ function resolve(id, token, realDay, i) {
     case '@browse': return nodeSpot(id, ((q => (q !== 'shop_front' && !hasBuilding(q === 'browse_a' ? 'market_a' : 'market_b') ? 'shop_front' : q))(['browse_a', 'shop_front', 'browse_b'][(i + idNum(id)) % 3])));
     case '@chapel': return chapelSpot(id);
     case '@desk': return deskSpot('law_desk');
+    case '@surgery': return surgerySpot('clinic');
     case '@patrol': return roundSpot(ROUNDS[(i + Math.floor(roll(id, realDay, 9) * ROUNDS.length)) % ROUNDS.length]);
     case '@evening': {
       const v = visitOf(realDay);
@@ -364,6 +377,16 @@ export function openAt(id, shop, nowMs) {
 export function opensNext(id, shop, nowMs) {
   const step = 5 * 6e4;
   for (let t = Math.ceil(nowMs / step) * step, n = 0; n < 7 * 288; n++, t += step) if (openAt(id, shop, t)) { const ms = opening(id, shop, t, step, nowMs); return { hour: (ms % DAY) / HOUR, day: Math.floor(ms / DAY) - Math.floor(nowMs / DAY), ms }; }
+  return null;
+}
+// When neighbour id is next at work, a service without a shop (the surgeon at his desk): { hour, day (days from now), ms } or
+// null (not within a week). The hour is when that slot of theirs starts: they set off then, from next door
+export function worksNext(id, nowMs) {
+  const step = 5 * 6e4;
+  for (let t = Math.ceil(nowMs / step) * step, n = 0; n < 7 * 288; n++, t += step) {
+    const a = placeAt(id, t);
+    if (a.spot.work && !a.moving) { const ms = Math.max(nowMs, a.slot.start); return { hour: (ms % DAY) / HOUR, day: Math.floor(ms / DAY) - Math.floor(nowMs / DAY), ms }; }
+  }
   return null;
 }
 // (the hour they set off for the counter or the shop's hour, not the minute they get there)

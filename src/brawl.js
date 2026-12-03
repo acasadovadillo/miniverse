@@ -56,6 +56,7 @@ const APART = 16;                   // m: this far from you, a neighbour's fight
 const NPC = { speed: 2.0, run: 3.1, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
 const SEND_S = 0.25, REMOTE_S = 1.2;
 const FIGHTERS = new Set(['gruff', 'wry']);
+const fights = (id, temper) => FIGHTERS.has(temper) && !(own(PEOPLE, id) && PEOPLE[id].flees);   // (a neighbour who flees whatever his temper: the surgeon)
 const TOUGH = new Set(['shepherds', 'woodcutters', 'miners']);   // (the hamlets' trades that hit back)
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // The key of somebody in a fight, and in the record of the dead (deaths.js): a neighbour's id, an encounter's stranger's,
@@ -158,7 +159,7 @@ export class Brawl {
     const first = !F, stranger = !!e.encounter, known = own(PEOPLE, id);
     if (!F) {
       const temper = known ? (id === RAMIRO ? 'law' : PEOPLE[id].temper || 'kind') : e.temper || (e.hired || TOUGH.has(e.trade) ? 'gruff' : 'kind');
-      F = { id, n: e, hp: HP, st: id === 'nilo' ? 'stand' : FIGHTERS.has(temper) ? 'fight' : id === RAMIRO ? 'stand' : 'flee', temper, t: 0, hitAt: g.time, punchT: rnd(NPC.every), seq: 0, tick: this.tick };
+      F = { id, n: e, hp: HP, st: id === 'nilo' ? 'stand' : fights(id, temper) ? 'fight' : id === RAMIRO ? 'stand' : 'flee', temper, t: 0, hitAt: g.time, punchT: rnd(NPC.every), seq: 0, tick: this.tick };
       // (already on the ground, knocked out by somebody else: an encounter's loser. They stay there)
       if (e.down?.kind === 'ko') Object.assign(F, { st: 'ko', hp: 0, t: KO_S });
       e.bid = id;
@@ -168,7 +169,7 @@ export class Brawl {
     if (F.st === 'dead') return;
     if (F.st === 'ko') { this.ground(F, c, dir, by); return; }
     F.hp -= n; F.hitAt = g.time; F.calm = 0;
-    if (F.st === 'stand' && id !== 'nilo' && id !== RAMIRO) F.st = FIGHTERS.has(F.temper) ? 'fight' : 'flee';
+    if (F.st === 'stand' && id !== 'nilo' && id !== RAMIRO) F.st = fights(id, F.temper) ? 'fight' : 'flee';
     if (first || F.st === 'flee') F.fleeT = NPC.flee;
     // (the crime, the friendship and the village: once per fight, and again for a knock out)
     if (first && known) {

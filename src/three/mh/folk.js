@@ -24,6 +24,7 @@ const NAMED = {
   'chica|#ffe0c4|#a8442a|melena|tunica': ['ca_f6', { age: 35, weight: 10, chest: 10 }],                       // Marta, the tailor
   'chico|#c98a5a|#2a1e1e|rizado|tunica': ['ca_m4', { age: 65, weight: 20, muscle: 20, height: -10 }],        // Paco, older
   'chico|#d9a074|#4a4038|corto|larga': ['ca_m1', { age: 40, muscle: 40, weight: 15, height: 25 }],           // Ramiro, the constable
+  'chico|#ffe0c4|#2a1e1e|tupe|chaleco': ['ca_m8', { age: 20, weight: -20, muscle: -10, height: 20 }],        // Octavio, the surgeon: tall, lean, from the city
   'chico|#8a5234|#c8c4cc|corto|tunica': ['af_m5', { age: 80, weight: -10, height: -10, muscle: -30 }],       // Nilo, the elder
 };
 const keyOf = L => [L.sex, L.skin, L.hair, L.hairStyle, L.outfit].join('|');

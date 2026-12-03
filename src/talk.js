@@ -24,6 +24,7 @@ import { SHOPS } from './economy.js';
 import { TRADES } from './trades.js';
 import { FISH, ITEMS, itemNoun } from './items.js';
 import { openBarber } from './barber.js';
+import { openSurgeon } from './surgeon.js';
 import { ROUTINES, slotAt, hhmm } from './routines.js';
 import { talkContext, pickTopic, topicLines, forecastBy, moodOf, someOf, countOf, tierOf } from './talktopics.js';
 import { nearX } from './world/planet.js';
@@ -49,7 +50,7 @@ const WET = ['lluvia', 'tormenta', 'nieve'];
 export const lineTime = text => Math.max(2.2, Math.min(6, 1.8 + text.length / 18));   // s a line stays
 // Their gesture is as big as their character
 const AMP = { cheerful: 1, kind: 0.8, wry: 0.6, gruff: 0.4, shy: 0.3 };
-const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'trade']);   // (what a hunted player is refused; never Nilo's plans)
+const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'surgery', 'trade']);   // (what a hunted player is refused; never Nilo's plans)
 const AGAIN = '\u0000again', BACK = '\u0000back', NEXT = '\u0000next';   // (rows of its own)
 
 const registry = () => ({
@@ -71,6 +72,8 @@ opt('mend', 52, c => c.def.mends && (c.open || !c.shop), () => t('npc.opt.mend')
 opt('shoe', 53, c => c.id === 'bruno' && c.open && !!c.game.horsecare?.toShoe(c.npc), c => t('shop.bruno.shoe', { name: c.game.horsecare.toShoe(c.npc)?.name || '', price: c.game.horsecare.shoePrice() }), c => { const said = c.game.horsecare.farrier(c.npc); return said ? c.talk.say(c.id, [t('shop.bruno.shoe_done')]) : null; });
 opt('when', 51, c => !!c.npc && !!c.shop && !c.open && !c.cold, () => t('talk.opt.when'), c => c.talk.say(c.id, [c.N.whenText(c.id)]));
 opt('haircut', 54, c => c.def.service === 'barber' && c.N.inSeat(c.id), () => t('npc.opt.haircut'), c => ({ line: 'handoff', open: () => openBarber(c.game) }));
+// (the surgeon, at his desk in the clinic: the creator on your character, priced, surgeon.js; anywhere else, when to come)
+opt('surgery', 55, c => c.def.service === 'surgeon' && !!c.npc, () => t('npc.opt.surgery'), c => (c.N.inConsult(c.id) ? { line: 'handoff', open: () => openSurgeon(c.game) } : c.talk.say(c.id, [c.N.serviceWhen(c.id)])));
 opt('trade', 56, c => c.open && !!TRADES[c.id], () => t('npc.opt.trade'), c => ({ modal: true, open: () => c.N.trade(c.id) }));
 opt('plans', 58, c => c.id === 'nilo', () => t('npc.opt.plans'), c => ({ line: 'handoff', open: () => c.game.onShop?.('nilo') }));   // (the furniture's of always: economy.js, SHOPS.nilo)
 opt('house', 60, c => c.id === 'nilo' && !c.game.house.family && Profile.admin && !c.game.live.guest, () => t('npc.opt.house'),   // (the house is the world owner's)

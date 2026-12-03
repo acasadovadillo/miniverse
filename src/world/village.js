@@ -4,7 +4,7 @@
 // cartel, tablón, vitrina y puestos ocupan casillas enteras.
 import { clamp } from '../util.js';
 import { CHUNK } from './gen.js';
-import { houseBlueprint, tavernBlueprint, chapelBlueprint, lawOfficeBlueprint, byChunk } from './blueprints.js';
+import { houseBlueprint, tavernBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
 
 export const HOUSE = { x0: 15, y0: 7, x1: 27, y1: 17 };      // huella de tu casa (12×10 casillas)
 export const HOUSE_BIG = { x0: 13, y0: 5, x1: 29, y1: 17 };   // la casa ampliada (16×12), con la puerta en el mismo sitio
@@ -48,6 +48,8 @@ export const inPlot = (tx, ty) => { for (const r of PLOT) if (tx >= r.x0 && tx <
 // site was chosen (setVillage keeps these up to date; while one waits, its first site)
 export const CHAPEL = { x0: 5, y0: 61, x1: 12, y1: 72 };
 export const LAW_OFFICE = { x0: 21, y0: 62, x1: 29, y1: 71 };
+// The surgeon's clinic (8×9, its door in the south row; blueprints.js clinicBlueprint): where its site was chosen, the same way
+export const CLINIC = { x0: 37, y0: 33, x1: 45, y1: 42 };
 // Where they stood before 2026-11-26 (on the west strip, now the player's plot): no tree or rock grows there still
 const OLD_LOTS = [{ x0: 2, y0: 15, x1: 9, y1: 26 }, { x0: 1, y0: 3, x1: 9, y1: 12 }];
 const OLD_WAYS = [[[18.9, 29], [9.5, 28.5]], [[9.5, 28.5], [5.5, 26.6]], [[9.5, 28.5], [10.1, 25.4]], [[10.1, 25.4], [10, 14.6]], [[10, 14.6], [5.5, 13.5]], [[5.5, 13.5], [5.5, 12.3]]];
@@ -55,7 +57,8 @@ const OLD_WAYS = [[[18.9, 29], [9.5, 28.5]], [[9.5, 28.5], [5.5, 26.6]], [[9.5, 
 // first one with nothing of any player on it, once per world). A candidate: rect (what it stands on), ways (the paths it
 // brings, as lines of points), nodes and edges (the neighbours' walk to it: the same node names on every candidate), annex
 // (village land it adds outside BASE_BOUNDS) and front (the margin before its door, south). None touches PLOT
-export const SITE_ORDER = ['chapel', 'law_office', 'dani', 'fountain', 'market_a', 'market_b', 'dock'];
+// (a building added later goes last: what the others chose stays the same in every world, old or new)
+export const SITE_ORDER = ['chapel', 'law_office', 'dani', 'fountain', 'market_a', 'market_b', 'dock', 'clinic'];
 export const SITES = {
   chapel: [
     // (the south entrance: west of the road in, its door on a lane to the road)
@@ -85,6 +88,18 @@ export const SITES = {
   market_a: [{ rect: { x0: 24, y0: 27, x1: 26, y1: 28 }, ways: [], annex: [], nodes: { market_a: [25, 26.3], browse_a: [25, 28.9] }, edges: [['pond_w', 'market_a'], ['easel', 'browse_a']], margin: 1 }],
   market_b: [{ rect: { x0: 12, y0: 31, x1: 14, y1: 32 }, ways: [], annex: [], nodes: { market_b: [13, 30.3], browse_b: [13.2, 32.9] }, edges: [['p29', 'market_b'], ['p34', 'browse_b']], margin: 1 }],
   dock: [{ rect: { x0: 26, y0: 30, x1: 30, y1: 31 }, ways: [], annex: [], nodes: {}, edges: [], margin: 1 }],
+  // The surgeon's clinic (2026-12-03): east of the village, where nothing stood; an old world gets it on the first free one too
+  clinic: [
+    // (the east lane, past Rosa's door)
+    { rect: { x0: 37, y0: 33, x1: 45, y1: 42 }, ways: [[[28.5, 43], [41.5, 43.3], [41.5, 42.6]]], annex: [{ x0: 35, y0: 31, x1: 47, y1: 46 }],
+      nodes: { clinic_turn: [36, 43.2], door_clinic: [41.5, 42.8] }, edges: [['door_rosa', 'clinic_turn'], ['clinic_turn', 'door_clinic']] },
+    // (east of Dani's, on a lane from the street)
+    { rect: { x0: 36, y0: 47, x1: 44, y1: 56 }, ways: [[[16.1, 57.2], [33, 57.4], [40.5, 57.4], [40.5, 56.6]]], annex: [{ x0: 34, y0: 45, x1: 46, y1: 60 }],
+      nodes: { clinic_turn: [33, 57.4], door_clinic: [40.5, 56.8] }, edges: [['p57', 'clinic_turn'], ['clinic_turn', 'door_clinic']] },
+    // (beyond the pond)
+    { rect: { x0: 37, y0: 24, x1: 45, y1: 33 }, ways: [[[30.5, 30.8], [41.5, 33.9], [41.5, 33.4]]], annex: [{ x0: 35, y0: 22, x1: 47, y1: 37 }],
+      nodes: { clinic_turn: [41.5, 34.0], door_clinic: [41.5, 33.8] }, edges: [['pond_s', 'clinic_turn'], ['clinic_turn', 'door_clinic']] },
+  ],
 };
 // Each building's site in this world: the index of its candidate, or null while none is free (villagesites.js). Until
 // the world says (the workers and the tools, a fresh world), every building on its first site
@@ -130,7 +145,7 @@ const BASE_EDGES = [['plaza', 'board'], ['plaza', 'stall'], ['stall', 'pond_w'],
   ['p55', 'p57'], ['p57', 'road_s'], ['pond_w', 'shop_front']];
 export const WALK_NODES = { ...BASE_NODES };
 export const WALK_EDGES = [];
-// Lo que hay del pueblo ahora: the chosen sites' rectangles (LOTS: the chapel's and the law office's), the market stalls
+// Lo que hay del pueblo ahora: the chosen sites' rectangles (LOTS: the chapel's, the law office's and the clinic's), the market stalls
 export const LOTS = {};
 const MARKET = [];
 const rectOf = r => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 });
@@ -151,11 +166,12 @@ export function setVillage(v) {
     const c = siteOf(id);
     if (id === 'chapel' || id === 'law_office') Object.assign(id === 'chapel' ? CHAPEL : LAW_OFFICE, rectOf((c || SITES[id][0]).rect));
     if (id === 'dani') Object.assign(HOUSES.dani, rectOf((c || SITES.dani[0]).rect));
+    if (id === 'clinic') Object.assign(CLINIC, rectOf((c || SITES.clinic[0]).rect));
     // (its walk points are there even while it waits, at its first site, so that no plan of a day finds a point missing;
     // without its edges nobody walks to them)
     Object.assign(WALK_NODES, (c || SITES[id][0]).nodes);
     if (!c) continue;
-    if (id === 'chapel' || id === 'law_office') LOTS[id] = { ...rectOf(c.rect), name: id };
+    if (id === 'chapel' || id === 'law_office' || id === 'clinic') LOTS[id] = { ...rectOf(c.rect), name: id };
     if (id === 'market_a' || id === 'market_b') MARKET.push([c.rect.x0, c.rect.y0, id === 'market_a' ? 'stall2' : 'stall3']);
     for (const w of c.ways) { WAYS.push(w); for (let i = 0; i + 1 < w.length; i++) SPURS.push([w[i], w[i + 1]]); }
     for (const a of c.annex) { ANNEX.push(a); BOUNDS.x0 = Math.min(BOUNDS.x0, a.x0); BOUNDS.y0 = Math.min(BOUNDS.y0, a.y0); BOUNDS.x1 = Math.max(BOUNDS.x1, a.x1); BOUNDS.y1 = Math.max(BOUNDS.y1, a.y1); }
@@ -166,6 +182,7 @@ export function setVillage(v) {
 setVillage(null);
 export const inChapel = (x, y, m = 0) => hasBuilding('chapel') && x > CHAPEL.x0 - m && x < CHAPEL.x1 + m && y > CHAPEL.y0 - m && y < CHAPEL.y1 + m;
 export const inLawOffice = (x, y, m = 0) => hasBuilding('law_office') && x > LAW_OFFICE.x0 - m && x < LAW_OFFICE.x1 + m && y > LAW_OFFICE.y0 - m && y < LAW_OFFICE.y1 + m;
+export const inClinic = (x, y, m = 0) => hasBuilding('clinic') && x > CLINIC.x0 - m && x < CLINIC.x1 + m && y > CLINIC.y0 - m && y < CLINIC.y1 + m;
 // A neighbour's house stands (Dani's only where its site was chosen)
 export const houseStands = h => !h.site || hasBuilding(h.site);
 // La plaza: lo de alrededor de Nilo, del puesto de Rosa, del tablón y de la fuente
@@ -225,7 +242,7 @@ export function townDigWhy(tx, ty) {
 // Is this tile village land (what the maps tint and build mode shows: where the village says no)? Tiles of the player's plot
 // and of their own lot never are
 export const villageLand = (tx, ty) => inBounds(tx + 0.5, ty + 0.5) && !inPlot(tx, ty) && !!townDigWhy(tx, ty);
-const inHouse = (x, y, m = 0) => inTavern(x, y, m) || inChapel(x, y, m) || inLawOffice(x, y, m) || Object.values(HOUSES).some(h => houseStands(h) && x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
+const inHouse = (x, y, m = 0) => inTavern(x, y, m) || inChapel(x, y, m) || inLawOffice(x, y, m) || inClinic(x, y, m) || Object.values(HOUSES).some(h => houseStands(h) && x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
 // ¿Está dentro del solar de tu casa (el de la casa ampliada)? Ahí se puede construir aunque sea terreno del pueblo
 // The tile is of the lot of the player's house in the village, or of its eaves (the village keeps it: wear.js)
 export const onOwnLot = (tx, ty) => { const H = ownLot(); return tx >= H.x0 - 1 && tx <= H.x1 && ty >= H.y0 - 1 && ty <= H.y1; };
@@ -293,6 +310,7 @@ export function buildVillage() {
 
   if (hasBuilding('law_office')) { const lo = lawOfficeBlueprint(LAW_OFFICE); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], lo[layer]); }
   if (hasBuilding('chapel')) { const ch = chapelBlueprint(CHAPEL); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], ch[layer]); }
+  if (hasBuilding('clinic')) { const cl = clinicBlueprint(CLINIC); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], cl[layer]); }
 
   // Puesto de Rosa, tablón de encargos, la fuente, el mercado y el muelle (todo en casillas enteras; fx, fy: la huella de
   // lo que ocupa más de una)
@@ -317,6 +335,7 @@ export function buildVillage() {
   add(17.5, 26.5, { model: 'sign' }); colliders.push({ x: 17.5, y: 26.5, r: 0.25 });
   add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25 });   // (el cartel de la taberna)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
+  if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)
 
   // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player

@@ -33,7 +33,7 @@ export const TRAVELLERS = ['traveller_1', 'traveller_2'];
 const TOGETHER = 25 / 60;                        // hours: the same customer is not in two businesses closer than this
 const SLOT_MARGIN = 0.1;                         // hours kept free at each end of their free time
 // What each one spends in a visit, at most (a dearer thing, now and then: serve)
-const PURSE = { rosa: 140, lia: 110, bruno: 170, dani: 160, anselmo: 220, eusebio: 90, ines: 120, marta: 130, paco: 90, nilo: 0 };
+const PURSE = { rosa: 140, lia: 110, bruno: 170, dani: 160, anselmo: 220, eusebio: 90, ines: 120, marta: 130, paco: 90, octavio: 260, nilo: 0 };
 const TRAVEL_PURSE = 180, MEAL_PURSE = 130;
 
 // ---------- what they want ----------
@@ -48,7 +48,7 @@ const WANT = { dish: 1, drink: 0.8, dairy: 0.7, crop: 0.7, fruit: 0.7, fish: 0.6
 export const DEMAND = {
   rosa: { dairy: 3, flower: 3, fruit: 1.5 }, lia: { fish: 3, bait: 3, drink: 0.4 }, bruno: { ore: 3, dish: 1.5, tool: 1 }, dani: { gem: 3, cloth: 3, decor: 1.5 },
   anselmo: { crop: 3, dairy: 2, fruit: 3, meat: 2, fish: 1.2, dish: 0.3, drink: 0.3 }, eusebio: { dish: 1.6, drink: 1.2 }, ines: { wear: 1, flower: 1.5, gem: 0.6 },
-  marta: { cloth: 3, dish: 1.2 }, paco: { drink: 2, meat: 1.5, dish: 1.5 },
+  marta: { cloth: 3, dish: 1.2 }, paco: { drink: 2, meat: 1.5, dish: 1.5 }, octavio: { wear: 2, gem: 1.5, drink: 1.2, decor: 1 },
 };
 const classes = new Map();
 export function classOf(id) {

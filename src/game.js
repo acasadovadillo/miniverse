@@ -7,7 +7,7 @@ import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
-import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, houseStands, setFamilyHouse } from './world/village.js';
+import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, houseStands, setFamilyHouse } from './world/village.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { BUILDABLE } from './buildables.js';
 import { Caves } from './caves.js';
@@ -1107,6 +1107,7 @@ export class Game {
     if (inTavern(p.x, p.y)) return 'La taberna';
     if (inChapel(p.x, p.y)) return t('place.chapel');
     if (inLawOffice(p.x, p.y)) return t('place.law_office');
+    if (inClinic(p.x, p.y)) return t('place.clinic');
     return t('place.under_roof');
   }
   // The room by what is in it (structure.js roomAt): only in your house or in one that was built (its roof came with neither

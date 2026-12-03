@@ -35,7 +35,7 @@ import { t, tList, has, formatMessage } from './i18n.js';
 // knows none and sends you to HUB, who hears the travellers and knows of any
 export const SPECIALTY = {
   ines: ['templo', 'torre', 'aldea', 'faro'], lia: ['barco', 'faro'], bruno: ['cueva'], paco: ['campamento'], rosa: ['aldea'],
-  eusebio: ['torre', 'risco'], nilo: ['mina', 'torre'], dani: ['templo'], anselmo: null,
+  eusebio: ['torre', 'risco'], nilo: ['mina', 'torre'], dani: ['templo'], anselmo: null, octavio: ['aldea'],   // (he came through one, from the city)
 };
 const HUB = 'anselmo', MAPS = 'ines', WRECK = { npc: 'lia', kind: 'barco' };
 // A traveller of the roads (travellers.js: the pilgrim) tells of the places talked of on the roads; their rumour keeps their name (e[5])

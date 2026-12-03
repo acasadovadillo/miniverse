@@ -3,7 +3,7 @@
 // pequeños eventos y regalos. Nilo es el vecino de siempre: no se mueve de la plaza.
 import { Person } from './entities.js';
 import { ITEMS, CROPS, itemNoun } from './items.js';
-import { NILO, STALL, hasBuilding, WALK_NODES, WALK_EDGES } from './world/village.js';
+import { NILO, STALL, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
 import { mendPrice, SHOPS } from './economy.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -11,7 +11,7 @@ import { t, tHtml, tList, has, fmt, formatMessage } from './i18n.js';
 import { talkContext, pickTopic, moodOf, learn, thing, someOf, countOf, WISH_DAYS } from './talktopics.js';
 import { levelIndex, recent } from './reputation.js';
 import { tearStage, TEAR } from './clothing.js';
-import { ROUTINES, SPEED, placeAt, slotAt, opensNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm } from './routines.js';   // (a cycle too, the same way)
+import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm } from './routines.js';   // (a cycle too, the same way)
 import { wayRound } from './world/walkways.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
 
@@ -156,6 +156,23 @@ Object.assign(PEOPLE, {
     },
     loves: ['estofado', 'cerveza'], likes: ['pan', 'queso', 'carbon'], hates: ['baba', 'calavera'],
     events: { 3: { gift: [['estofado', 2]] } },
+  },
+});
+// Octavio, the surgeon (2026-12-03): came from the city, lives and works in his clinic (the site 'clinic'). While he is at his
+// desk, 'Surgery': the creator once more on your character, for a price (surgeon.js). service: what he does; flees: a fist
+// fight he runs from, calling Ramiro (brawl.js: his hands are his trade)
+Object.assign(PEOPLE, {
+  octavio: {
+    name: 'Octavio', temper: 'gruff', flees: true, service: 'surgeon', weather: { likes: ['sol'], hates: ['lluvia', 'tormenta'] }, home: 'clinic', site: 'clinic', work: 'clinic',
+    look: { sex: 'chico', skin: '#ffe0c4', hair: '#2a1e1e', eyes: '#7a7a8a', cloth: '#e8e0d0', pants: '#2e2c30', hairStyle: 'tupe', outfit: 'chaleco', beard: 'candado' },
+    schedule: [[0, 'door_clinic'], [12, 'plaza'], [14, 'door_clinic'], [19, 'pond_w'], [21, 'door_clinic']], eatOut: 0.5, evening: 'pond_w',
+    routine: {
+      work: [[0, '@home'], [8.5, '@surgery'], [13.5, '@lunch'], [15, '@surgery'], [19, '@errand'], [20, '@evening'], [21, '@dinner'], [23, '@home']],
+      sat: [[0, '@home'], [9.5, '@surgery'], [13.5, '@lunch'], [15, '@browse'], [17, 'plaza'], [21, '@dinner'], [23.5, '@home']],
+      sun: [[0, '@home'], [CALL, '@chapel'], [12.75, 'plaza'], [14, '@lunch_long'], [16, 'pond_w'], [20.5, '@home']],
+    },
+    loves: ['pearl', 'trufa', 'hidromiel'], likes: ['sidra', 'queso', 'miel', 'flores'], hates: ['manure', 'baba', 'anguila'],
+    events: { 3: { gift: [['soap', 3]] }, 6: { flag: 'surgeon_discount' } },
   },
 });
 for (const p of Object.values(PEOPLE)) hud.faces[p.name] = p.look;
@@ -393,6 +410,8 @@ export class Neighbors {
     return this.isWorking(id) && now >= a && now < b;
   }
   // Seated (or standing) in their own place of the tavern: the barber works there
+  // (the surgeon: in his consulting room, at work and there already, not on his way)
+  inConsult(id) { const n = this.people.find(p => p.id === id); return !!n && ROUTINES && !!n.spot?.work && !n.path.length && !n.buried && inClinic(n.x, n.y, 0.5); }
   inSeat(id) { const n = this.people.find(p => p.id === id); return !!n && (ROUTINES ? !!n.spot?.seat : !n.hidden); }
   // The same, as they say it (talk.js)
   whenText(id) {
@@ -400,6 +419,19 @@ export class Neighbors {
     if (!next) return this.awayText(id);
     const P = { time: hhmm(next.hour), day: t(`time.weekday.long.${weekdayOf(T.realDay + next.day)}`) };
     return next.day > 0 ? this.line(next.day === 1 ? 'npc.when.tomorrow' : 'npc.when.later', P) : this.say(id, 'when', P);
+  }
+  // When a neighbour with a service and no shop (the surgeon) sees people again, as they say it (talk.js): today at, tomorrow
+  // at, on a day at (npc.<service>.when…, theirs first)
+  serviceWhen(id) {
+    const def = PEOPLE[id], T = this.game.days, next = ROUTINES ? worksNext(id, T.now) : null, k = `${def?.service || 'service'}.when`;
+    if (!next) return this.say(id, `${k}.never`);
+    const P = { time: hhmm(next.hour), day: t(`time.weekday.long.${weekdayOf(T.realDay + next.day)}`) };
+    return this.say(id, next.day > 1 ? `${k}.later` : next.day === 1 ? `${k}.tomorrow` : `${k}.today`, P);
+  }
+  // The surgeon's word once he is done (surgeon.js; ui/menus.js closes his window): over his head, and in the log
+  surgeryDone() {
+    const n = this.people.find(q => q.def.service === 'surgeon' && !q.hidden && !q.down), text = n ? this.say(n.id, 'surgeon.done') : '';
+    if (text) this.game.social?.say(n, text, { name: PEOPLE[n.id].name });
   }
   // Why their shop is shut and when it opens, in words ('' if it is open)
   awayText(id) {

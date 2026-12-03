@@ -1,12 +1,13 @@
 // The village is built from day one (docs/planes/PLAN-pueblo-construido.md): the chapel, the law office, Dani's house, the
-// fountain, the market stalls and the dock stand from the start. Where each one stands in a world is chosen once, so that
+// fountain, the market stalls, the dock and the surgeon's clinic stand from the start. Where each one stands in a world is chosen once, so that
 // nothing of a player's is ever built over:
 //   - each has an ordered list of candidate sites (village.js SITES); only whoever runs the world chooses (alone, your game;
 //     together, the host, or the world server: the wheelbarrow's decides()), and a guest never writes it;
 //   - a candidate is taken only if its ground (what it stands on, its margin, its paths and the land it adds to the village)
 //     holds nothing of any player: built, planted, dug, tilled, a fence, a boat, the wheelbarrow, a trap… (siteBusy);
 //   - the choice is kept in the world (save.village, the shared record 'village': livesync.js) and never moves again. One
-//     with no free site waits and is looked at again each morning;
+//     with no free site waits and is looked at again each morning (and as the game starts: a building added later, like the
+//     clinic, comes to an old world at once, on the first of its sites that is free);
 //   - a game from before the change (save.projects, the board's projects): what stood there stays where it was, but the
 //     chapel and the law office, which stood against the player's garden, move to their site; whatever a player put in them
 //     stays where it is. Nothing of the chunks' deltas is changed, ever.
@@ -130,7 +131,7 @@ export class VillageSites {
     if (!this.game.world || !this.decides()) return;
     if (!this.v) { this.set(chooseSites(this.world, this.old)); this.tell(); return; }
     const D = this.game.days;
-    if (!D || D.hour < HOUR || this.look === D.dayIndex) return;
+    if (!D || (D.hour < HOUR && this.look !== -1) || this.look === D.dayIndex) return;
     this.look = D.dayIndex;
     if (!SITE_ORDER.some(id => this.v.sites[id] === null)) return;
     const next = chooseSites(this.world, null, this.v.sites);

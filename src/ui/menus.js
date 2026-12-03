@@ -3,6 +3,7 @@ import { initWindows } from './windows.js';
 import { Profile } from '../accounts.js';
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '../looks.js';
 import { barberStyles, barberBill, payBarber, applyMirror, applyRetouch, MIRROR_HIDES, RETOUCH_HIDES } from '../barber.js';
+import { surgeryBill, surgeryFactor, paySurgery, SURGEON_HIDES, SURGEON_OLD_HIDES } from '../surgeon.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
 import { opcion, CREADOR_NUEVO } from '../opciones.js';
@@ -531,7 +532,7 @@ export function initMenus(game) {
   // world server draws nobody up close and does not ask)
   if (NEW) setTimeout(() => { if (!Profile.server) import('../three/mh/ingame.js').then(m => m.mhData()).catch(e => console.warn('Miniverse: MakeHuman pack', e)); }, 3000);
   const preview = NEW ? new DualPreview($('cr-canvas')) : new CharacterPreview($('cr-canvas'));
-  const newMode = () => NEW && (!mirror || mirror.retouch);
+  const newMode = () => NEW && (!mirror || mirror.retouch || mirror.surgeon);
   // Pages (Q and E, or their tabs): body and clothes, face and hair (on the face and the hair, the camera comes closer to the head). Each has
   // its rows, «Label ‹ Value ›» (frontend.js optionRow). They are made again each time it opens (buildRows): the mirror and the
   // barber leave some out, and the language may be another
@@ -593,8 +594,8 @@ export function initMenus(game) {
   function paintRows() {
     for (const x of rows) {
       const here = mirror?.barber ? x.page !== 'cuerpo' : x.page === page;
-      x.el.hidden = !here || (x.win && x.win !== (mirror ? (mirror.barber ? 'barber' : mirror.retouch ? 'retouch' : 'mirror') : null)) || !!(x.key && mirror?.hides.includes(x.key))
-        || !!(mirror?.retouch && RETOUCH_HIDES.includes(x.id)) || !!x.hide?.();
+      x.el.hidden = !here || (x.win && x.win !== (mirror ? (mirror.barber ? 'barber' : mirror.retouch ? 'retouch' : mirror.surgeon ? 'surgeon' : 'mirror') : null)) || !!(x.key && mirror?.hides.includes(x.key))
+        || !!(mirror?.retouch && RETOUCH_HIDES.includes(x.id)) || !!(mirror?.surgeon && SURGEON_HIDES.includes(x.id)) || !!x.hide?.();
     }
     extra?.paint();
     L.settle();
@@ -715,6 +716,7 @@ export function initMenus(game) {
     const now = game.body?.applied, b = mirror.barber ? bill() : null, out = { ...look, wear: mirror.wear };
     const hair = now && !(b && b.cut) ? now.hair : 0, beard = now && !(b ? b.shave : mirror.act || !mirror.grow) ? now.beard : 0;
     if (!b && mirror.act === 'shave') out.beard = 'no';
+    if (mirror.surgeon && look.sex === 'chica') out.beard = 'no';   // (what the surgeon leaves: surgeon.js paySurgery)
     if (hair) out.hairGrow = hair;
     if (beard && look.sex === 'chico') out.beardGrow = beard;
     if (NEW) ensureMh(out);   // (the new person: a look of before gets its first head, only in the picture)
@@ -724,7 +726,14 @@ export function initMenus(game) {
   function paintMirror() {
     const mark = (id, on, text, price = '') => { const x = rowOf(id); x.mark.on = !!on; x.mark.price.textContent = price; x.el.firstChild.textContent = text; }, gone = (id, v) => { rowOf(id).mark.gone = v; };
     const grown = game.body?.applied, male = look.sex === 'chico', bearded = (look.beard || 'no') !== 'no';
-    if (mirror.barber) {
+    if (mirror.surgeon) {
+      // (the surgeon's bill: what each changed group costs, the total before paying, and whether you can afford it)
+      const b = surgeonBill(), poor = b.total > game.money, free = surgeryFactor(game) === 0;
+      billEl.textContent = b.lines.length ? [...b.lines.map(l => `${t('surgeon.line.' + l.id)}: ${free ? t('surgeon.free') : t('barber.price', { n: l.n })}`), free ? t('surgeon.free') : t('barber.total', { n: b.total })].join('  ·  ') : t('surgeon.nothing');
+      billEl.classList.toggle('poor', poor);
+      $('cr-err').textContent = poor ? t('surgeon.poor', { n: b.total }) : '';
+      setStartLabel(b.lines.length ? (b.total ? 'surgeon.pay' : 'surgeon.operate') : 'gui.creator.done');
+    } else if (mirror.barber) {
       const b = bill(), f = game.rep?.buyFactor() ?? 1, price = ask => t('barber.price', { n: barberBill(game.player.look, game.player.look, ask, f).total }), has = id => b.lines.some(l => l.id === id);
       mark('cut', mirror.cut || has('style'), t('barber.cut'), has('style') ? '' : price({ cut: true }));
       const stubble = !bearded && male && (grown?.beard || 0) > 0;
@@ -740,7 +749,7 @@ export function initMenus(game) {
       mark('shave', mirror.act === 'shave', t('mirror.shave'));
       mark('tidy', mirror.act === 'tidy', t('mirror.tidy'));
       mark('grow', mirror.grow, t('mirror.grow'));
-      tabOf('pelo').hidden = mirror.retouch || (!some && !male);   // (no beard to see to: no tab; the retouch leaves the hair to the barber)
+      tabOf('pelo').hidden = mirror.retouch || mirror.surgeon || (!some && !male);   // (no beard to see to: no tab; the retouch leaves the hair to the barber)
       if (tabOf('pelo').hidden && page === 'pelo') firstPage('cara');
     }
     paintRows();
@@ -748,29 +757,33 @@ export function initMenus(game) {
   game.onMirror = (mode = 'mirror') => {
     if (game.mode !== 'play' || !game.player) return false;
     // (retouch: the one of a character of before, its new face and body; the hair stays the barber's)
-    const barber = mode === 'barber', retouch = mode === 'retouch' && NEW, hides = retouch ? [] : MIRROR_HIDES[barber ? 'barber' : 'mirror'];
+    // (surgeon: the surgeon's, surgeon.js: the same pages as the retouch, and the sex, priced)
+    const barber = mode === 'barber', retouch = mode === 'retouch' && NEW, surgeon = mode === 'surgeon', hides = retouch || (surgeon && NEW) ? [] : surgeon ? SURGEON_OLD_HIDES : MIRROR_HIDES[barber ? 'barber' : 'mirror'];
     game.body?.applyGrowth();
     game.mode = 'mirror';
     const wear = { ...game.appearance().wear };
     if (barber && wear.cabeza?.id !== 'hijab') delete wear.cabeza;   // (the hat off, to see the hair; a hijab stays on)
-    mirror = { wear, hides, barber, retouch, cut: false, trim: false, act: null, grow: game.body?.beardGrows !== false, styles: barber ? barberStyles(game.player.look.hairStyle, game.player.look) : null };
+    mirror = { wear, hides, barber, retouch, surgeon, cut: false, trim: false, act: null, grow: game.body?.beardGrows !== false, styles: barber ? barberStyles(game.player.look.hairStyle, game.player.look) : null };
     Object.assign(look, DEFAULT_LOOK, game.player.look);
     if (look.mh) look.mh = JSON.parse(JSON.stringify(look.mh));   // (its own copy: the player's changes only when it is done)
-    if (NEW) { preview.use('new'); for (const id of ['cabeza', 'ajuste', 'piel']) tabOf(id).hidden = !retouch; }   // (P4: the new person, its hair and beard)
-    tabOf('pelo').hidden = retouch;
+    // (what the surgeon's bill is measured from: the look as the window shows it at first)
+    if (surgeon) { if (NEW) ensureMh(look); mirror.base = JSON.parse(JSON.stringify(look)); }
+    if (NEW) { preview.use('new'); for (const id of ['cabeza', 'ajuste', 'piel']) tabOf(id).hidden = !(retouch || surgeon); }   // (P4: the new person, its hair and beard)
+    tabOf('pelo').hidden = retouch || surgeon;
     if (typeof look.beard !== 'string') look.beard = look.beard ? 'completa' : 'no';   // (an old look's true)
     nameIn.value = game.player.name; nameIn.disabled = true;
-    $('cr-random').hidden = barber || retouch;
-    setTitle(barber ? 'barber.title' : retouch ? 'retouch.title' : 'mirror.title');
+    $('cr-random').hidden = barber || retouch || surgeon;
+    setTitle(barber ? 'barber.title' : retouch ? 'retouch.title' : surgeon ? 'surgeon.title' : 'mirror.title');
     setStartLabel('gui.creator.done');
-    billEl.hidden = !barber;
+    billEl.hidden = !barber && !surgeon;
     tabs.el.hidden = barber; tabLabel('mirror.beard');
     $('cr-err').textContent = '';
     spin = 0; turnTo(0); buildRows(); rebuild();
-    firstPage(retouch ? 'cuerpo' : 'cara');
+    firstPage(retouch || surgeon ? 'cuerpo' : 'cara');
     show('s-creator');
     return true;
   };
+  const surgeonBill = () => surgeryBill(mirror.base, look, surgeryFactor(game));
   function setTitle(key) { const h = document.querySelector('#s-creator h2'); h.dataset.i18n = key; applyDom(h); }
   function tabLabel(key) { tabOf('pelo').dataset.i18n = key; applyDom(tabOf('pelo')); }
   // Back to the creator as it is for a new character (also when the game ended with one of these windows open)
@@ -800,9 +813,20 @@ export function initMenus(game) {
   };
   // (the start button says "Done" at the mirror: through its data-i18n key, so a language switch keeps it right)
   function setStartLabel(key) { const b = $('cr-start'); b.dataset.i18n = key; applyDom(b); if (creatorOpen()) paintCreatorKeys(); }
-  const closeMirror = apply => {
-    const p = game.player, barber = mirror.barber;
-    if (apply && barber) {
+  const closeMirror = async apply => {
+    const p = game.player, barber = mirror.barber, surgeon = mirror.surgeon;
+    if (apply && surgeon) {
+      // (the total, asked before anything is taken; not enough coins: said, and the window stays; nothing changed: it just closes)
+      const m = mirror, b = surgeonBill();
+      if (b.lines.length) {
+        if (b.total > game.money) { Audio.error(); $('cr-err').textContent = t('surgeon.poor', { n: b.total }); return; }
+        if (b.total && !(await alertBox({ title: t('surgeon.confirm_title'), text: t('surgeon.confirm_text', { n: b.total, list: fmt.list(b.lines.map(l => t('surgeon.line.' + l.id).toLocaleLowerCase())) }), yes: t('surgeon.pay') }))) return;
+        if (mirror !== m || !game.player) return;   // (the window or the game went meanwhile)
+        if (paySurgery(game, look, m.base)) { Audio.error(); $('cr-err').textContent = t('surgeon.poor', { n: b.total }); return; }
+        Audio.craft(); save();
+        game.neighbors?.surgeryDone?.();
+      }
+    } else if (apply && barber) {
       // (not enough coins: the window says so and stays, nothing changes)
       if (payBarber(game, look, mirror)) { Audio.error(); $('cr-err').textContent = t('barber.poor'); return; }
       Audio.craft(); save();
@@ -812,7 +836,7 @@ export function initMenus(game) {
       applyMirror(game, look, mirror); save();
     }
     leaveMirror();
-    if (barber && p?.pose?.kind === 'sit') game.rest.stand();   // (up from the chair)
+    if ((barber || surgeon) && p?.pose?.kind === 'sit') game.rest.stand();   // (up from the chair)
     resume();
   };
   const leaveCreator = () => { if (mirror) closeMirror(false); else if (creatorFor === 'single') openSingle('sg-new'); else { openMenu(); menu.focus('m-multi'); } };
