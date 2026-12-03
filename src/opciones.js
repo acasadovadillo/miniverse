@@ -102,6 +102,7 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // and MakeHuman people in the game, src/three/mh/, are everyone's; ?creador=viejo or =0: the creator and the people of before. The
 // world server keeps the people of before anyway: folk.js)
 // And brands (src/brands.js): ?brands=0, the invented brand names even on the owner's Mac (src/brands.local.js is not read)
+// And vehicles (ROADMAP Phase 1, src/three/vehicle3d.js): ?vehicles=0, no vehicle model is ever fetched or drawn
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -109,7 +110,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   vinculo: null, alforjas: null, montar: 'arcade', cuidado: null, razas: null, riendas: null, carro: null,
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
-  soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', brands: null };
+  soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', brands: null, vehicles: null };
 
 // And contorno (?contorno=0: the yellow outline round what is aimed at, three/outline.js, in place of the white dot, ui/aimdot.js)
 // El valor tal cual (o null)
