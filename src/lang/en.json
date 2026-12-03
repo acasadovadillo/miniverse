@@ -5072,5 +5072,6 @@
  "npc.news.assault.shy": ["I heard about {who}… please don't be angry with me."],
  "npc.news.assault.gruff": ["You hit {who}. Try that with me and see."],
  "npc.pair.news.assault": ["{name} punched {who}, did you see?", "{name} and {who} came to blows."],
- "journal.news.assault": "that you punched {who}"
+ "journal.news.assault": "that you punched {who}",
+ "boat.taken_first": "Someone else took that boat first"
 }

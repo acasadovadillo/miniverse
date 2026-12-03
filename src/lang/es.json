@@ -5361,5 +5361,6 @@
  "npc.news.assault.shy": ["Me enteré de lo de {who}… por favor, no te enfades conmigo."],
  "npc.news.assault.gruff": ["Le pegaste a {who}. Prueba conmigo y verás."],
  "npc.pair.news.assault": ["{name} le dio un puñetazo a {who}, ¿lo viste?", "{name} y {who} llegaron a las manos."],
- "journal.news.assault": "que le diste un puñetazo a {who}"
+ "journal.news.assault": "que le diste un puñetazo a {who}",
+ "boat.taken_first": "Alguien se ha llevado esa barca antes"
 }

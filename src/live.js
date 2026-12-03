@@ -33,6 +33,7 @@ import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
 import { Track } from './interp.js';
 import { apagada } from './opciones.js';
+import { boatsLost, BOATS_ON } from './crew.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -482,6 +483,9 @@ export class Live {
         else if (this.takes(peer) && Array.isArray(m.ops)) {
           // (the wheelbarrow's fields are arbitrated apart, also far from where the guest is: barrow.js arbitrate)
           const edit = !peer.old && this.mayEdit(peer, m.c), B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, m.ops, edit) : null;
+          // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
+          const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), m.ops, edit) : [];
+          if (BL.length) this.net.send({ t: 'boatno', c: m.c, ids: BL }, conn);
           const TR = g.traps?.arbitrate(m.c, A ? A.rest : m.ops), free = TR ? TR.ok : A ? A.rest : m.ops;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
@@ -622,6 +626,7 @@ export class Live {
       }
       case 'grab': if (this.role === 'host' && this.joined && this.takes(peer)) this.grabbed(conn, m); break;   // (a guest asks to take a drop)
       case 'got': if (fromHost) this.gotten(m); break;   // (and the answer: how many are theirs)
+      case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8)); break;   // (a boat untied here was taken first: crew.js)
     }
   }
   // Si lo que pide alguien vale como de un op: lo es, o es el mundo del servidor (lo dice el servidor)
