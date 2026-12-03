@@ -18,6 +18,8 @@ python3 servidor.py 8000
 
 (`servidor.py` es como `python3 -m http.server`, pero evita que el navegador se quede con versiones viejas del código. Abrir `index.html` con doble clic no funciona: el código usa módulos de JavaScript y el navegador los bloquea sin servidor.)
 
+**Marcas.** Todos los nombres de marcas y modelos que enseña el juego (de momento, el primer vehículo) están en un solo archivo, `src/brands.js`, con nombres inventados: son los que ve todo el mundo en la web publicada. Los de verdad van en `src/brands.local.js`, que no se sube a git (`.gitignore`): para verlos en tu Mac, copia el ejemplo (`cp src/brands.local.example.js src/brands.local.js`) y juega desde esta carpeta (`jugar.command`, o `python3 servidor.py`; para jugar juntos con ellos, abre también `python3 multijugador.py --juego http://localhost:8000/`). El juego solo lo pide cuando se sirve desde este ordenador (localhost, 127.0.0.1), nunca en la web publicada ni en el mundo del servidor; cambia los nombres uno a uno y, si no está, se quedan los inventados. Los nombres no se guardan ni viajan por la red (van los ids), así que se juega igual con unos y con otros. `?brands=0` enseña los inventados también aquí.
+
 ### Primeros pasos
 
 Al entrar sale la pantalla de inicio de sesión. Las cuentas las crea el administrador (Alberto) y cada partida va cifrada con la contraseña de su jugador (ver *Cuentas*). La primera vez se entra con el código de invitación que da el administrador y se elige la contraseña.
@@ -448,6 +450,7 @@ src/arte.js            El arte: la paleta y sobrio()
 src/three/photos.js    Las texturas de fotos (assets/tex/) y su carga en segundo plano
 src/three/shapes.js    Piezas de los modelos hechos a mano (animales, monstruos, herramientas, barca)
 src/opciones.js        Los interruptores de la dirección para comparar cada mejora con lo de antes (?hierba=0…)
+src/brands.js          Los nombres de marcas y modelos (inventados); los de verdad, en src/brands.local.js (fuera de git; ejemplo: src/brands.local.example.js)
 src/three/impostor.js  Los árboles lejanos como impostores (la silueta horneada de cada especie)
 src/three/sunshadow.js Las sombras del sol con lo quieto guardado
 src/three/contact3d.js La sombra de contacto en el suelo (src/world/contact.js la calcula por trozo)
