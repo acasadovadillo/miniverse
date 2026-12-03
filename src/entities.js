@@ -260,8 +260,9 @@ export class Player extends Person {
     const base = this.swim ? (tier < 2 && this.dive > 0.3 ? DIVE_SPEED : GAIT.swim[tier])
       : this.crouch ? CROUCH_SPEED : (this.boat ? GAIT.row : this.mount ? GAIT.ride : GAIT.foot)[tier];
     const afootNow = !this.swim && !this.boat && !this.mount, mul = walkMul(this.speedMul || 1, afootNow && (tier === 0 || this.crouch));
-    // (a punch thrown: the body keeps facing whom it hits until the blow lands, the feet almost planted; brawl.js use)
-    const lock = this.faceLock && this.faceLock.until > performance.now() && !rising && !this.mount && !this.boat && !this.aboard && !this.swim && !this.pushing && !CAM.first ? this.faceLock : null;
+    // (a punch thrown: the body keeps facing whom it hits until the blow lands, the feet almost planted; brawl.js use. Its
+    // time left in game time, as the blow's: under load the keys never turn the chest away before it lands)
+    const lock = this.faceLock && (this.faceLock.left -= dt) > 0 && !rising && !this.mount && !this.boat && !this.aboard && !this.swim && !this.pushing && !CAM.first ? this.faceLock : null;
     if (!lock) this.faceLock = null;
     const speed = base * (this.swim ? 1 : wade) / (l || 1) * mul * (this.boat ? BOAT_MUL : 1) * (lock ? 0.45 : 1);
     // (nadando, cada brazada lleva; letting go of the keys always stops, at any speed and on anything: on foot, riding,

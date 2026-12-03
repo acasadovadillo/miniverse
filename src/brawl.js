@@ -106,7 +106,7 @@ export class Brawl {
     p.face = { x: fx, y: fy }; p.dir = [dx, dy];
     // (the body keeps facing them until the blow lands, whatever the keys say: entities.js; and the blow is judged against
     // that direction, not against where the keys turned you meanwhile)
-    p.faceLock = { x: fx, y: fy, until: performance.now() + (LAND_S + LOCK_S) * 1000 };
+    p.faceLock = { x: fx, y: fy, left: LAND_S + LOCK_S };   // (in game time, as the blow lands: entities.js counts it down)
     // (a straight one with the free hand; with nothing in the other, now and then a hook with it: actors.js emote)
     const hook = !g.inv?.held && (this.side = 1 - this.side) === 1;
     S.emote(p, hook ? 'hook' : 'punch');
@@ -306,7 +306,8 @@ export class Brawl {
     F.ground = (F.ground || 0) + 1; F.hitAt = g.time; F.t = Math.max(F.t, GROUND_KO);
     Audio.noiseHit(120, 0.16, 0.6);
     if (F.ground >= LETHAL) { this.kill(F, c, dir, by); return; }
-    e.down = { seq: ++this.seq, kind: 'ko', v: [dir[0] * 0.3, 0.5, dir[1] * 0.3], hit: 'torso', hv: [dir[0] * 1.6, 1.2, dir[1] * 1.6] };
+    const v = F.id === 'nilo' ? 0 : 0.3, hv = F.id === 'nilo' ? 0.6 : 1.6;   // (Nilo, off his spot by nothing: he gets up there, npcDown)
+    e.down = { seq: ++this.seq, kind: 'ko', v: [dir[0] * v, 0.5, dir[1] * v], hit: 'torso', hv: [dir[0] * hv, 1.2, dir[1] * hv] };
     this.sendNpc(F, true);
   }
   // Dead: the body lies there, loose (this game holds it BODY_S, or until you are BODY_FAR away), and the world is told
