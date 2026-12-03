@@ -10,7 +10,7 @@ import { Settings } from '../settings.js';
 import { madridMs, seasonOf } from '../time.js';
 import { ITEMS } from '../items.js';
 import { dressed } from '../looks.js';
-import { portrait3D } from '../three/portrait.js';
+import { portraitSoon } from '../three/portrait.js';
 import { reportFault } from '../faults.js';
 import { GAME_VERSION } from '../version.js';
 import { FE, list, legend, paneNav } from './frontend.js';
@@ -87,7 +87,13 @@ export function initMainMenu({ pick }) {
     if (look) soon(() => {
       if (faceLook !== key) return;
       if (!inSight()) { faceLook = null; return; }   // (gone playing meanwhile: the next time)
-      try { cv.getContext('2d').drawImage(portrait3D(look), 0, 0, cv.width, cv.height); } catch (e) { reportFault(e, 'MainMenu.face'); }
+      // (once the body can be drawn whole: right after loading, the MakeHuman pack and its photos are still on their way)
+      portraitSoon(look).then(pic => {
+        if (faceLook !== key) return;
+        if (!inSight()) { faceLook = null; return; }
+        const g = cv.getContext('2d');
+        g.clearRect(0, 0, cv.width, cv.height); g.drawImage(pic, 0, 0, cv.width, cv.height);
+      }).catch(e => reportFault(e, 'MainMenu.face'));
     });
   }
   function paintPlaying() { $('mm-playing').textContent = shown === 'shared' && save && live.names.length ? t('gui.menu.card.playing', { names: fmt.list(live.names), n: live.names.length }) : ''; }

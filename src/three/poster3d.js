@@ -1,7 +1,7 @@
 // The posters of who is wanted, on the village's board (law.js; docs/planes/gta/PLAN-H-pueblo-vivo.md §4.6): each a canvas with the
 // player's portrait, made when their record changes and only near the board
 import * as THREE from 'three';
-import { portrait3D } from './portrait.js';
+import { portraitSoon } from './portrait.js';
 import { BOARD } from '../world/village.js';
 import { reportFault } from '../faults.js';
 import { t, getLang } from '../i18n.js';
@@ -77,7 +77,7 @@ export class LawView {
     return s;
   }
   face(s, look) {
-    const make = () => { try { s.face = portrait3D(look); } catch (e) { reportFault(e, 'LawView.face'); } };   // (a person is built for it: when there is nothing to do)
+    const make = () => portraitSoon(look).then(pic => { s.face = pic; }).catch(e => reportFault(e, 'LawView.face'));   // (a person is built for it: when there is nothing to do)
     if (globalThis.requestIdleCallback) requestIdleCallback(make, { timeout: 3000 }); else setTimeout(make, 50);
   }
 }

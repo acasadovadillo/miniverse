@@ -7,7 +7,7 @@
 //   { title, text, hint?, done?: [n, total] (count: false, only its bar), goto?: 'tab:page' (what a click opens) }
 // Built when it is shown; while it is in sight, a new line paints it again (pausehub.js).
 import { t, fmt } from '../i18n.js';
-import { portrait3D, portraitReady } from '../three/portrait.js';
+import { portrait3D, portraitReady, portraitSoon } from '../three/portrait.js';
 import { nearX } from '../world/planet.js';
 import { PAGES as STORY_PAGES } from '../progress.js';
 import { STEPS } from '../steps.js';
@@ -93,8 +93,8 @@ export function paintFaces(el, soon) {
   for (const cv of el.querySelectorAll('[data-face]')) {
     const look = hud.faces[cv.dataset.face];
     if (!look) { cv.classList.add('none'); continue; }
-    const put = () => { try { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(portrait3D(look), 0, 0, cv.width, cv.height); } catch (e) { reportFault(e, 'Brief.face'); } };
-    if (portraitReady(look)) put(); else soon(() => { if (cv.isConnected) put(); });
+    const put = pic => { try { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(pic, 0, 0, cv.width, cv.height); } catch (e) { reportFault(e, 'Brief.face'); } };
+    if (portraitReady(look)) put(portrait3D(look)); else soon(() => { if (cv.isConnected) portraitSoon(look).then(pic => { if (cv.isConnected) put(pic); }).catch(e => reportFault(e, 'Brief.face')); });
   }
 }
 export function initBrief(game, { soon }) {

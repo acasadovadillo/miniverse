@@ -14,7 +14,7 @@ import { Audio } from '../audio.js';
 import { Profile } from '../accounts.js';
 import { clearKeys } from '../input.js';
 import { reportFault } from '../faults.js';
-import { portrait3D } from '../three/portrait.js';
+import { portraitSoon } from '../three/portrait.js';
 import { FE, tabStrip, list, legend, paneNav } from './frontend.js';
 import { hud } from './hud.js';
 import { initBrief } from './brief.js';
@@ -186,12 +186,13 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     if (!look || faceOf.get(cv) === look) return;
     soon(() => {
       if (!screen || !game.player) return;
-      try {
-        const src = portrait3D(look), g = cv.getContext('2d');
+      portraitSoon(look).then(src => {
+        if (!screen) return;
+        const g = cv.getContext('2d');
         g.clearRect(0, 0, cv.width, cv.height);
         g.drawImage(src, 0, 0, cv.width, cv.height);
         faceOf.set(cv, look);
-      } catch (e) { reportFault(e, 'PauseHub.portrait'); }
+      }).catch(e => reportFault(e, 'PauseHub.portrait'));
     });
   }
 

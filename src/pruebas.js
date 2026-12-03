@@ -2868,9 +2868,10 @@ async function soloTests(game) {
     check(N.mhb && calls > 5 && worst < 40, `made over ${calls} frames, the longest ${worst.toFixed(1)} ms`);
     N.dispose();
     // (the portrait of a player with look.mh: drawn from the MakeHuman body, something in its middle)
-    const { portrait3D } = await import('./three/portrait.js'), pic = portrait3D({ ...LOOK, mh: { preset: 'ca_f3', macro: { age: 20 } } });
+    // (waited for until its photos are there: drawn before, the skin was black, and kept so)
+    const { portraitSoon } = await import('./three/portrait.js'), pic = await portraitSoon({ ...LOOK, mh: { preset: 'ca_f3', macro: { age: 20 } } });
     const px = pic.getContext('2d').getImageData(pic.width >> 1, pic.height >> 1, 1, 1).data;
-    check(pic.width > 0 && px[3] > 0, `the portrait: ${pic.width} px, its middle ${[...px]}`);
+    check(pic.width > 0 && px[3] > 0 && px[0] + px[1] + px[2] > 90, `the portrait: ${pic.width} px, its middle ${[...px]}`);
   });
   await test('mh kids (english): the family\'s children wear a MakeHuman child\'s body, from their look and their parents\' (the same child always), dressed and with their hair, walking and lying as today, at three levels; a baby lies in its crib with one', async () => {
     const F = await import('./three/mh/folk.js'), I = await import('./three/mh/ingame.js'), { childLook, clothesFor, dressed } = await import('./looks.js');

@@ -9,7 +9,7 @@ import { HP_MAX, HUNGER_MAX } from '../combat.js';
 import { THIRST_MAX, STAMINA_MAX, REST_MAX } from '../needs.js';
 import { canTear, warmthOf } from '../clothing.js';
 import { itemIconUrl } from '../art/items.js';
-import { Figure, portrait3D, portraitReady } from '../three/portrait.js';
+import { Figure, portrait3D, portraitReady, portraitSoon } from '../three/portrait.js';
 import { nearX } from '../world/planet.js';
 import { inBounds } from '../world/village.js';
 import { Profile } from '../accounts.js';
@@ -105,7 +105,7 @@ function partnerHtml(game) {
 
 export function initCharPage(game, { soon }) {
   const cv = $('ps-char-face'), el = $('ps-char'), figure = new Figure(cv);
-  let open = false, drag = null, frame = 0, seen = '', seenYou = '';
+  let open = false, drag = null, frame = 0, seen = '', seenYou = '', settling = 0;
   const draw = () => {
     frame = 0;
     if (!open) return;
@@ -137,8 +137,8 @@ export function initCharPage(game, { soon }) {
     seenYou = you;
     slot.innerHTML = you;
     const face = slot.querySelector('canvas'), look = face && (partnerOf(game)?.peer?.entity?.look || null);
-    const put = () => { try { if (face.isConnected) face.getContext('2d').drawImage(portrait3D(look), 0, 0, face.width, face.height); } catch (e) { reportFault(e, 'CharPage.partner'); } };
-    if (look) { if (portraitReady(look)) put(); else soon(put); }
+    const put = pic => { try { if (face.isConnected) face.getContext('2d').drawImage(pic, 0, 0, face.width, face.height); } catch (e) { reportFault(e, 'CharPage.partner'); } };
+    if (look) { if (portraitReady(look)) put(portrait3D(look)); else soon(() => portraitSoon(look).then(put).catch(e => reportFault(e, 'CharPage.partner'))); }
     else face?.classList.add('none');
   }
   return {
@@ -148,12 +148,18 @@ export function initCharPage(game, { soon }) {
       el.scrollTop = 0;
       const look = game.appearance?.();
       // (the first of a look takes a while: the page first, then the body)
-      if (look) soon(() => { if (!open) return; try { figure.look(look, game.body?.counts ? game.body.surface() : null); draw(); } catch (e) { reportFault(e, 'CharPage.figure'); } });
+      // (and again while its MakeHuman pack or photos are on their way: drawn without them, it would be black)
+      const mine = ++settling, put = (n = 0) => {
+        if (!open || mine !== settling) return;
+        try { figure.look(look, game.body?.counts ? game.body.surface() : null); draw(); } catch (e) { reportFault(e, 'CharPage.figure'); return; }
+        if (!figure.ready && n < 130) setTimeout(() => put(n + 1), 150);
+      };
+      if (look) soon(() => put());
     },
     // (a slow tick of the hub: what the others or the world change meanwhile)
     live() { if (open) { card(); text(); } },
     leave() {
-      open = false; drag = null; seen = '';
+      open = false; drag = null; seen = ''; settling++;
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       figure.dispose();
       figure.angle = 0.3;

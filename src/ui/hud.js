@@ -1,6 +1,6 @@
 // Interfaz durante la partida: aviso de interacción, diálogos, nombre del lugar y fundido a negro.
 import { Audio } from '../audio.js';
-import { portrait3D } from '../three/portrait.js';
+import { portrait3D, portraitReady, portraitSoon } from '../three/portrait.js';
 import { t, fmt } from '../i18n.js';
 import { chip } from './frontend.js';
 import { feed, KINDS } from './feed.js';
@@ -15,9 +15,11 @@ function showFace(name) {
   const look = hud.faces[name.split('  ')[0]], box = $('dialog'), cv = $('dlg-face');
   box.classList.toggle('face', !!look);
   if (!look) return;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'), put = pic => { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(pic, 0, 0, cv.width, cv.height); };
+  if (portraitReady(look)) return put(portrait3D(look));
   g.clearRect(0, 0, cv.width, cv.height);
-  g.drawImage(portrait3D(look), 0, 0, cv.width, cv.height);
+  showFace.look = look;   // (its body still on its way: painted when it can be drawn whole, if this face is still the one in sight)
+  portraitSoon(look).then(pic => { if (showFace.look === look) put(pic); }).catch(() => { /* (no face) */ });
 }
 
 // The prompt in sight

@@ -5,6 +5,10 @@ import * as THREE from 'three';
 import { RealPerson } from './realperson.js';
 import { TONE_MAPPING, CURVA } from './look.js';
 import { STUDIO } from './preview.js';
+import { mhData, mhFailed } from './mh/ingame.js';
+import { texturesReady } from './mh/person.js';
+import { hairTextureReady } from './mh/hair.js';
+import { mhOfLook } from './mh/folk.js';
 
 export const PORTRAIT_SIZE = 192;
 const FOV = 24;
@@ -64,9 +68,16 @@ function sized(w, h) {
 }
 // Is the portrait of this look painted already? (then portrait3D is at once)
 export const portraitReady = look => cache.has(JSON.stringify(look));
+// Is this person whole, as it would be drawn in the world? A MakeHuman body wants its pack (it starts loading with the
+// first person; the main menu asks for a face long before the game does) and its photos: drawn without them, the skin
+// samples an empty texture and divides it by its mean, and the person came out black (and stayed so: portraits are kept)
+const whole = p => !p.mhWant || (!!p.mhb && texturesReady() && hairTextureReady());
+const blank = () => { const c = document.createElement('canvas'); c.width = c.height = PORTRAIT_SIZE; return c; };
+const WAIT_MS = 20000;   // the longest a portrait waits for the pack and its photos; then it is painted as it is
 
-// El retrato de un look, como lienzo de PORTRAIT_SIZE × PORTRAIT_SIZE (fondo transparente)
-export function portrait3D(look) {
+// El retrato de un look, como lienzo de PORTRAIT_SIZE × PORTRAIT_SIZE (fondo transparente). Until its person can be drawn
+// whole, an empty canvas that is not kept (portraitSoon waits for it); force: painted anyway (and kept if it has its body)
+export function portrait3D(look, { force = false } = {}) {
   const k = JSON.stringify(look);
   if (cache.has(k)) return cache.get(k);
   const { renderer, scene, camera } = R || setup();
@@ -74,11 +85,12 @@ export function portrait3D(look) {
   try { p = new RealPerson(look, { now: true }); }
   catch (err) {   // (si no se puede hacer, un retrato vacío: el juego sigue)
     console.warn('Miniverse: no se pudo hacer el retrato', err);
-    const out = document.createElement('canvas');
-    out.width = out.height = PORTRAIT_SIZE;
+    const out = blank();
     cache.set(k, out);
     return out;
   }
+  if (!force && !whole(p)) { p.mhb?.skel.dispose(); p.r.mesh.skeleton?.dispose(); p.dispose(); return blank(); }   // (its shape stays made: ingame.js keeps it)
+  const keep = !p.mhWant || !!p.mhb;
   const own = ownCopies(p);
   p.facing = 0.32;
   p.update(0.5, 0);
@@ -98,11 +110,23 @@ export function portrait3D(look) {
   p.r.mesh.skeleton?.dispose();
   p.mhb?.skel.dispose();   // (its bones' texture: one for each person painted would stay here)
   p.dispose();
-  const out = document.createElement('canvas');
-  out.width = out.height = PORTRAIT_SIZE;
+  const out = blank();
   out.getContext('2d').drawImage(renderer.domElement, 0, 0);
-  cache.set(k, out);
+  if (keep) cache.set(k, out);
   return out;
+}
+// The portrait of a look once its person can be drawn whole (the menus, before the game has loaded anything): the pack
+// first (cheap to ask, nothing is built meanwhile), then its photos, asked for by the first try
+export async function portraitSoon(look) {
+  const k = JSON.stringify(look), t0 = performance.now(), late = () => performance.now() - t0 > WAIT_MS;
+  const nap = () => new Promise(go => setTimeout(go, 150));
+  if (mhOfLook(look, false, false)) while (!cache.has(k) && !mhData() && !mhFailed() && !late()) await nap();   // (else no MakeHuman body: at once)
+  for (let tries = 0; !cache.has(k); tries++) {
+    if (late()) return portrait3D(look, { force: true });
+    if (!tries || (texturesReady() && hairTextureReady())) { const out = portrait3D(look); if (cache.has(k)) return out; }
+    await nap();
+  }
+  return cache.get(k);
 }
 
 // The whole body, standing, in a 2D canvas: the pause's Character page (src/ui/charpage.js). It is painted with the
@@ -112,22 +136,25 @@ export class Figure {
   static held = null;
   constructor(canvas) { this.canvas = canvas; this.angle = 0.3; this.person = null; this.own = null; this.lookNow = null; }
   look(look, surface = null) {
-    if (look !== this.lookNow || !this.person) {
+    if (look !== this.lookNow || !this.person || (this.person.mhWant && !this.person.mhb && mhData())) {   // (made before the pack had come: again)
       this.dispose();
       if (!R) setup();
       try { this.person = new RealPerson({ ...look }, { now: true }); } catch (err) { console.warn('Miniverse: no se pudo hacer la figura', err); return; }
       this.own = ownCopies(this.person);
-      this.lookNow = look;
+      this.lookNow = look; this.made = performance.now();
       this.person.update(0.5, 0);
     }
     try { this.person.setGrime?.(surface); } catch { /* (drawn clean) */ }
   }
+  // Can it be drawn whole? (not yet: the page draws it again a moment later, see charpage.js)
+  get ready() { return !this.person || whole(this.person); }
   // w × h: the canvas, in its own pixels
   draw(w, h) {
     const p = this.person, cv = this.canvas;
     if (!p || !(w > 0) || !(h > 0)) return;
     const { renderer, scene, camera } = R;
     cv.width = w; cv.height = h;
+    if (!this.ready && performance.now() - this.made < WAIT_MS) return;   // (empty until it can be drawn whole, never black)
     p.facing = this.angle; p.root.rotation.y = this.angle; p.root.position.y = 0;
     scene.add(p.root);
     const tall = p.height * 1.16, a = w / h, half = Math.tan(FOV / 2 * Math.PI / 180), d = Math.max(tall / 2 / half, 1.15 / 2 / (half * a));

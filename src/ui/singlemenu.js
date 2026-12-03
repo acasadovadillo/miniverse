@@ -5,7 +5,7 @@
 import { t, onLangChange } from '../i18n.js';
 import { FE, list, legend, alertBox } from './frontend.js';
 import { whenText, dayLine, lookOf } from './mainmenu.js';
-import { portrait3D } from '../three/portrait.js';
+import { portraitSoon } from '../three/portrait.js';
 import { reportFault } from '../faults.js';
 
 const $ = id => document.getElementById(id);
@@ -61,7 +61,8 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
     el.append(cv, text, button('sv-ren', PEN, 'gui.saves.rename', rename), button('sv-del', BIN, 'gui.saves.delete', remove));
     return el;
   }
-  // (the faces, one by one when there is a moment: the first of a look takes a while; three/portrait.js keeps them)
+  // (the faces, one by one when there is a moment: the first of a look takes a while, and waits for the MakeHuman pack and its
+  // photos; three/portrait.js keeps them)
   function paintFaces(rows) {
     const mine = ++faces;
     const next = i => {
@@ -69,8 +70,11 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
       soon(() => {
         if (mine !== faces || !saves) return;
         const { g, cv } = rows[i];
-        try { cv.getContext('2d').drawImage(portrait3D(lookOf(g.card)), 0, 0, cv.width, cv.height); } catch (e) { reportFault(e, 'SingleMenu.face'); }
-        next(i + 1);
+        portraitSoon(lookOf(g.card)).then(pic => {
+          if (mine !== faces || !saves) return;
+          const c = cv.getContext('2d');
+          c.clearRect(0, 0, cv.width, cv.height); c.drawImage(pic, 0, 0, cv.width, cv.height);
+        }).catch(e => reportFault(e, 'SingleMenu.face')).finally(() => next(i + 1));
       });
     };
     next(0);
