@@ -192,6 +192,9 @@ export class Actors {
   update(game, scene, dt, t) {
     const seen = new Set(), p = game.player && game.scene ? game.player : null;
     this.time += dt;
+    // (the time the bodies really moved in this frame: dt is the draw's, capped at 0.05 s, but the game steps by real time,
+    // up to 0.25 s a frame; at 12 fps a sprint moves 0.48 m in a frame of "0.05 s". For the legs' distance, pose)
+    { const now = performance.now(); this.liveDt = Math.max(dt, this.nowWas ? Math.min(0.25, (now - this.nowWas) / 1000) * (game.simScale ?? 1) : dt); this.nowWas = now; }
     this.prepView(scene);
     this.mhRank();
     this.prewarm(game);
@@ -532,7 +535,9 @@ export class Actors {
     m.prev = [x, z];
     const v = dt > 0 ? Math.min(e.mount ? 12 : 8, d / dt) : 0;   // (a cap against jumps; on a horse higher: its gallop, 9.5, is not drawn at its trot)
     m.speed += (v - m.speed) * Math.min(1, dt * 10);
-    if (m.person && m.kind !== 'baby' && dt > 0 && d / dt <= 8) m.walk = (m.walk || 0) + d;   // (the metres walked till the bones are posed: the legs' cycle goes by them, poseBones; a jump is no walk)
+    // (the metres walked till the bones are posed, and in how long: the legs' cycle goes by them, poseBones; a jump is no
+    // walk. By the frame's real time, not the capped dt: at 12 fps a sprint is no jump)
+    if (m.person && m.kind !== 'baby' && dt > 0) { const live = Math.max(dt, this.liveDt || 0); m.walkT = (m.walkT || 0) + live; if (d <= 8 * live) m.walk = (m.walk || 0) + d; }
     const yaw = e.yaw ?? facing(e);
     let y = view.groundY(scene, x, z);
     if (m.kind === 'baby') {
@@ -650,7 +655,11 @@ export class Actors {
       m.root.visible = tier !== 3;
       m.acc = (m.acc ?? Math.random() / 15) + dt;
       const bones = m.acc >= BONE_DT[tier], bdt = bones ? Math.min(0.5, m.acc) : 0;
-      if (tier === 3 || (bones && m.acc > 0.5)) m.walk = 0;   // (out of sight, or long unposed: coming back, no lunge of a step)
+      // (out of sight, nothing is walked; coming back into sight after long unposed, what it walked is taken from its speed,
+      // not the metres since it left: no lunge of a step, and someone walking shows up mid-stride, not with the legs together
+      // starting a step while the body already goes: distance 0 over 0.5 s read as a stop, persona.js update)
+      if (tier === 3) m.walk = m.walkT = 0;
+      else if (bones && m.acc > 0.5) { m.walk = m.speed * bdt; m.walkT = bdt; }
       if (bones) m.acc = 0;
       if (bones) { this.poseBones(m, e, P, pz, lying, bdt, game); if (m.tr) this.trBones(m, P); if (tier === 0) this.footIK(m, e, P, scene, x, z, pz, lying, bdt); else if (m.ikDrop) { m.ikDrop = m.ikL = m.ikR = 0; } }
       if (P.mhFresh) this.mhFresh(m, P);
@@ -1175,7 +1184,7 @@ export class Actors {
     // (the cycle by the metres walked since the last pose, plan L2: the legs stop and start with the body. Pushing the
     // wheelbarrow walks too; on a horse, in a boat or a cart, swimming or sitting, no step)
     const still = e.mount || e.boat || e.aboard || m.swimK > 0.5, ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
-    const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * dt); m.walk = 0;
+    const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * Math.max(dt, m.walkT || 0)); m.walk = m.walkT = 0;
     P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);
     // (saliendo del agua, ya andando: las piernas, a andar; gait: the player's three speeds, entities.js)
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas

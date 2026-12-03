@@ -1285,7 +1285,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       // (pasoK: the legs' length against the tables', setStride; an old ring person carries its height on the root: a child's
       // 0.68, so its feet go 0.68 of the stride, and the cycle must go that much faster for them not to skate)
       let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0, pasoK = look.escala > 0.3 && look.escala < 3 ? look.escala : 1;   // (carrera: the run blend r of pose; gT: walk → trote)
-      let vF = 0, quieto = 0;   // (by the distance: the speed it shows, filtered against a remote player's jitter, and how long it has been still)
+      let vF = 0, quieto = 0, salido = false;   // (by the distance: the speed it shows, filtered against a remote player's jitter, how long it has been still, and whether this start's first step is set)
       // De pie nadie está en firmes: carga el peso en una pierna, afloja la otra y gira un poco la cabeza. Cambia con la semilla
       const QP = { s: vari.lado, giro: vari.giro * 26, incl: vari.incl * 9, brazo: vari.brazo, miraY: 0, miraX: 0 };
       if (POST) for (const S of ['L', 'R']) porNombre['arm' + S].rotation.order = 'ZYX';
@@ -1387,7 +1387,12 @@ LOOK.parts.persona = (THREE, LOOK) => {
         const vNow = dist / dt;
         vF += (vNow - vF) * (1 - exp(-dt * 20));
         quieto = vNow < 0.05 && vF < 0.3 ? quieto + dt : 0;
-        if (mezcla < 0.05 && vF > 0.2 && dist > 0) fase = QP.s > 0 ? 0.55 : 0.05;   // (the first step: the free leg of the rest pose is at toe-off, it lifts)
+        // (the first step: the free leg of the rest pose is at toe-off, it lifts. By the raw speed, as the plan has it: the
+        // filtered one reaches 0.2 a frame after mezcla has passed 0.05 at a stroll's start, and the snap never fired. Once
+        // a start: at 144 Hz mezcla stays under 0.05 for frames, and snapping each one would hold the legs still)
+        if (quieto > 0) salido = false;
+        else if (!salido && mezcla < 0.05 && vNow > 0.2) { fase = QP.s > 0 ? 0.55 : 0.05; salido = true; }
+        else if (mezcla >= 0.05) salido = true;
         // (stopped, the legs come together where they are, at once: finishing the step to mid-stance first, as planned, slid
         // the foot down more, the body having stopped already: 12-21 cm against 5-12, pasos.js)
         const obj = quieto > 0 ? 0 : clamp(vF / 0.5) * ck;
