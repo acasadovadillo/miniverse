@@ -27,10 +27,10 @@ const TENT_U = -0.18, TENT_Z = 0.55, TENT_H = 0.2, EDGE = -0.3;
 // (the tent's canvas, three/places3d.js tent: half its length and half its width; where one stands before its mouth to go in,
 // and comes out to; how far out from its sides one goes round it; s walking there at most, at the stroll)
 const TENT_L = 0.95, TENT_W = 0.96, MOUTH = 0.55, ROUND = 0.6, ARRIVE = 0.14, TURN = 0.3, GIVE_UP = 6;
-const BATH = 0.12, BATH_HIP = 0.85;
+const BATH = 0.12, BATH_HIP = 0.85;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
 // Standing up off the floor, this much forward of where the hip was (onto the feet drawn in); out of a bed, beside it this
 // far from its middle (sitting on its edge first, three/actors.js BED_EDGE, the feet ahead of the hip), m
-const RISE_FWD = 0.3, BED_OUT = 0.72;   // the bather's h, and from the tub's anchor along its length to the hips (the taps' end at the feet)
+const RISE_FWD = 0.3, BED_OUT = 0.72;
 
 export class Rest {
   constructor(game) { this.game = game; }

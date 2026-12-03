@@ -58,6 +58,8 @@ const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
 // high over the floor (a chair's seat), m; and sitting on the floor, the hip this much higher than SEAT_HIP puts it (it went
 // 7 cm into the ground)
 const BED_EDGE = 0.38, BED_SEAT = 0.5, BED_FEET = 0.34, FLOOR_SIT_UP = 0.065;   // (BED_FEET: the feet that far out of the hip there)
+// (out of a bed by its edge only with the standing spot this far to a side of the lying hip, m: else no side is known, bedWay)
+const BED_ALONG = 0.2;
 // Getting up off the floor (trFrame tr.rise): the hip's height over it in the squat, m. The feet planted for it and for a
 // bed's edge (plantFeet): each this far out from the middle, this far ahead and its ankle this high; over a mattress's edge
 // lifted this much
@@ -615,7 +617,9 @@ export class Actors {
         if (S) {
           y += S.dy;
           if (lying) m.root.rotation.x -= S.d;
-          else { const h = m.person.hipY, sn = Math.sin(S.d); m.root.rotation.x = -S.d; m.slopeOff = [S.fx * h * sn, S.fz * h * sn]; y += h * (1 - Math.cos(S.d)); }
+          // (sitting, the root is not turned (the heading is P.root's): pitched about the person's own side, (cos yaw, 0, -sin yaw),
+          // not the world's X, or facing east the body rolled and the hip went off sideways)
+          else { const h = m.person.hipY, sn = Math.sin(S.d); m.root.quaternion.setFromAxisAngle(V3.set(S.fz, 0, -S.fx), -S.d); m.slopeOff = [S.fx * h * sn, S.fz * h * sn]; y += h * (1 - Math.cos(S.d)); }
         }
       }
     }
@@ -672,8 +676,10 @@ export class Actors {
       const sp = m.seatSwap ? e.pose : pz, kind = pz?.kind || (lying ? 'lie' : '');
       const sig = sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
-      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow);
-      m.poseSig = sig; m.poseKind = kind; m.poseLow = low;
+      // (on a jetty's edge the legs hang below the planks: no feet kept over the floor on the way, rest.js edge)
+      const hang = pz?.kind === 'sit' && (pz.edge || (pz.h ?? 0) < -0.1);
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow, null, hang || m.poseHang);
+      m.poseSig = sig; m.poseKind = kind; m.poseLow = low; m.poseHang = hang;
       // (getting on a horse, into a boat or onto a cart, and off: the same way between, with the leg over the saddle or a step up)
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
@@ -840,7 +846,7 @@ export class Actors {
   // standing) puts it, over poseDur: the hip goes from one place to the other and the body turns about it, so sitting down
   // lowers it onto the seat and lying down tips it back. Lying down, first down onto the hip, then back; getting up, first up
   // onto the hip, then to the feet. The bones go from how they were to how they are, with a gesture of the way on top
-  trStart(m, P, from, to, duck = false, veh = null) {
+  trStart(m, P, from, to, duck = false, veh = null, hang = false) {
     const tr = (m.tr ||= { from: new THREE.Matrix4(), bones: [] });
     // (a way started while another still runs goes on moving: not from a standstill, plan T2.2)
     const k0 = tr.on ? 0.12 : 0;
@@ -851,14 +857,15 @@ export class Actors {
     tr.down = !veh && !from && !!to; tr.up = !veh && !!from && !to;
     // (to or from lying: the feet kept over the floor while the trunk comes up or goes back, trFrame; on the floor and in a
     // tent the legs would go into it, by a bed's foot under it. Onto a seat and up off it too: the legs bend and straighten
-    // faster than the hip moves, and a foot went 12 cm into the floor halfway up from a chair)
-    tr.guard = tr.lieTo || tr.lieFrom || (!veh && (!from || !to));
+    // faster than the hip moves, and a foot went 12 cm into the floor halfway up from a chair. Not a seat with the legs
+    // hanging below the standing floor, hang: a jetty's edge; kept over the deck they lifted the body 0.4 m)
+    tr.guard = tr.lieTo || tr.lieFrom || (!veh && !hang && (!from || !to));
     // (up off the floor, lying or sitting: sit up, the knees drawn in, the weight forward over the feet into a squat, then
     // up; the hip forward onto the feet, rest.js stand. And into a bed and out of it: by its edge, sitting there facing
     // out with the feet on the floor, then lying back or standing up as off a chair. trFrame, trBones)
     tr.rise = !veh && !duck && !to && (from === 'floorLie' || from === 'floorSit');
     tr.bed = !veh && !duck && (tr.lieTo ? to === 'lie' : tr.lieFrom ? from === 'lie' : false) && !(tr.lieTo ? from : to);
-    tr.first = true; tr.dPrev = undefined; tr.side = 1; tr.sounded = false;
+    tr.first = true; tr.dPrev = undefined; tr.side = 1; tr.sounded = false; tr.bedSure = false;
     // (sitting on the floor to lying and back: the hip stays, rest.js floor; the trunk hinges, the legs stay flat)
     tr.floorPair = (from === 'floorSit' || from === 'floorLie') && (to === 'floorSit' || to === 'floorLie');
     tr.on = true;
@@ -967,9 +974,11 @@ export class Actors {
     const fx = Math.sin(L.ps), fz = Math.cos(L.ps);
     let vx = Sp.x - Lp.x, vz = Sp.z - Lp.z;
     const va = vx * fx + vz * fz; vx -= va * fx; vz -= va * fz;
-    let n = Math.hypot(vx, vz);
-    if (n < 1e-3) { vx = fz; vz = -fx; n = 1; }
-    const ox = vx / n, oz = vz / n, out = Math.min(n, BED_EDGE * sc), al = Math.max(-0.15, Math.min(0.15, va));
+    const n = Math.hypot(vx, vz);
+    // (standing along the bed's own line (a neighbour up where the bed's spot is, the player back at its foot or head): no
+    // side known, and one guessed may be a wall's. Decided once, on the way's first frame: the plain way, in place)
+    if (!tr.bedSure) { if (n < BED_ALONG) { tr.bed = false; return null; } tr.bedSure = true; }
+    const ox = vx / Math.max(n, 1e-6), oz = vz / Math.max(n, 1e-6), out = Math.min(n, BED_EDGE * sc), al = Math.max(-0.15, Math.min(0.15, va));
     const E = TR.v.set(Lp.x + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + oz * out + fz * al), eps = Math.atan2(ox, oz);
     // (where the feet go down beside it, facing out: plantFeet)
     (tr.edge ||= new THREE.Vector3()).set(E.x + ox * BED_FEET * sc, ground, E.z + oz * BED_FEET * sc); tr.out = eps;
@@ -1032,7 +1041,8 @@ export class Actors {
         TR.r1.setFromEuler(TR.e.set(B.th, B.ps, 0, 'YXZ')).invert().multiply(TR.q1);
         TR.r0.slerp(TR.r1, wy);
         let th = A.th + (B.th - A.th) * wp, ps = A.ps + d * wy;
-        if (tr.bed) { const w = this.bedWay(tr, k, A, B, P, live); th = w.th; ps = w.ps; }
+        const bw = tr.bed && this.bedWay(tr, k, A, B, P, live);
+        if (bw) { th = bw.th; ps = bw.ps; }
         else {
           const y0 = TR.p0.y, y1 = TR.p1.y;
           TR.p0.lerp(TR.p1, wh); TR.p0.y = y0 + (y1 - y0) * wv;
