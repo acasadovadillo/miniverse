@@ -111,8 +111,13 @@ export class Travellers {
     if (!P) { if (this.people.length) this.clear(); return; }
     if ((this.evalT -= dt) <= 0) { this.evalT = EVAL; this.look(P, p); }
     if (this.after && !g.windowsOpen && g.time > this.afterT) this.after = null;   // (the pedlar waits while you look at his goods)
-    const t0 = performance.now(), now = this.now;
-    for (const e of this.people) this.move(P, e, Math.min(0.1, dt || 0), now);
+    const t0 = performance.now(), now = this.now, B = g.brawl, D = g.deaths;
+    for (const e of this.people) {
+      if (B?.drive(e, dt)) continue;   // (in a fist fight, or lying dead of one: brawl.js moves them)
+      if (D?.gone(`tv:${e.tid}`)) { e.hidden = true; e.vx = e.vy = 0; continue; }   // (dead: nobody walks that day's road, deaths.js)
+      if (e.dead) { e.dead = false; e.down = null; }   // (never written by whoever runs the world, a game from before: on their way again)
+      this.move(P, e, Math.min(0.1, dt || 0), now);
+    }
     this.stats.frame = performance.now() - t0;
   }
   // Every EVAL s: who is out near you, who comes out and who goes; and the camps near
@@ -132,8 +137,11 @@ export class Travellers {
     const t2 = performance.now(), n = P.near(p.x, p.y, now, SCAN, this.found, edges), keep = new Set(), t3 = performance.now();
     // (the nearest first; those already out stay out until DROP)
     const list = this.found.slice(0, n).sort((a, b) => a.d - b.d);
+    const B = this.game.brawl, D = this.game.deaths;
     for (const o of list) {
       const had = this.people.find(e => e.tid === o.slot.id);
+      // (dead of somebody's fists, deaths.js: not out; the body stays while brawl.js holds it)
+      if (D?.gone(`tv:${o.slot.id}`)) { if (had && B?.holds(`tv:${had.tid}`)) keep.add(had); continue; }
       if (had) { if (o.d <= DROP && keep.size < MAX) keep.add(had); continue; }
       if (o.d > SPAWN || keep.size >= MAX) continue;
       const e = this.make(o.slot, o);
@@ -265,7 +273,7 @@ export class Travellers {
     if (this.off || sc !== this.world) return null;
     const out = [], g = this.game;
     for (const e of this.people) {
-      if (e.hidden || Math.hypot(dxOf(e.x, p.x), e.y - p.y) > 4) continue;
+      if (e.hidden || e.down || Math.hypot(dxOf(e.x, p.x), e.y - p.y) > 4) continue;   // (nobody talks lying on the ground: brawl.js)
       out.push({ kind: 'sys', e, box: box(nearX(e.x, p.x), e.y, 0.35, 0.35, 0, g.view3d?.personHeight?.(e, 1.6) ?? 1.6), act: () => this.action(e) });
     }
     for (const poi of this.near || []) {
@@ -278,7 +286,7 @@ export class Travellers {
   interact(p, sc) {
     if (this.off || sc !== this.world) return null;
     let best = null, bd = 1.7;
-    for (const e of this.people) { const d = Math.hypot(dxOf(e.x, p.x), e.y - p.y); if (!e.hidden && d < bd) { bd = d; best = e; } }
+    for (const e of this.people) { const d = Math.hypot(dxOf(e.x, p.x), e.y - p.y); if (!e.hidden && !e.down && d < bd) { bd = d; best = e; } }
     return best ? this.action(best) : null;
   }
   action(e) { return { text: t('traveller.talk', { name: e.name, trade: this.trade(e) }), run: () => this.talk(e) }; }

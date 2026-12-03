@@ -145,6 +145,7 @@ import { landPicture, landEdges } from './ui/landmask.js';
 import { Law, STALLS, OFFICE } from './law.js';
 import { canWheel } from './ui/wheel.js';
 import * as LR from './lawrules.js';
+import { Deaths, cleanDeaths, daysFor, DEAD_DAYS, STRANGER_DAYS, TRAVELLER_DAYS } from './deaths.js';
 import { Gossip, NEWS, NEWS_KINDS, knowsAt as gossipKnowsAt, ties as gossipTies, involved, SHARED_NEWS } from './gossip.js';
 import { Chatter, SLOT } from './chatter.js';
 import { BANDS, FAR as RUM_FAR, kindsOf, kindName as rumKind, aKind } from './rumours.js';
@@ -13296,7 +13297,7 @@ async function soloTests(game) {
   })());
   await test('law (english): the numbers and what a record may hold', async () => {
     check([0, 1, 99, 100, 399, 400, 2000].map(LR.levelOf).join() === ',fined,fined,wanted,wanted,hunted,hunted', 'levels');
-    check(LR.fineOf('theft_house', 1e9) === 140 && LR.fineOf('theft_house', -5) === 40 && LR.fineOf('theft_stall', 500) === 30 && LR.fineOf('murder', 50) === 0 && LR.fineOf('shove', NaN) === 60, 'fines');
+    check(LR.fineOf('theft_house', 1e9) === 140 && LR.fineOf('theft_house', -5) === 40 && LR.fineOf('theft_stall', 500) === 30 && LR.fineOf('arson', 50) === 0 && LR.fineOf('murder', 50) === 500 && LR.levelOf(LR.fineOf('murder', 0)) === 'hunted' && LR.fineOf('shove', NaN) === 60, 'fines');
     check([1, 60, 61, 130, 300, 2000].map(LR.minsOf).join() === '1,1,2,3,5,5' && LR.surrendered(130) === 104 && LR.evadeOf(130) === 33, 'minutes, surrender');
     // It goes down by itself: from the second clean day, 10 % and at least 10; days nobody played count; a clock that goes back does not
     const d = (b, clean, day, cut) => LR.decayed({ bounty: b, clean, ...(cut !== undefined && { cut }) }, day);
@@ -13305,6 +13306,34 @@ async function soloTests(game) {
     for (const bad of [null, 5, 'x', [], {}, { bounty: -3 }, { bounty: NaN }, { bounty: '130' }]) check(LR.cleanRecord(bad) === null, `taken: ${JSON.stringify(bad)}`);
     const q = LR.cleanRecord({ bounty: 1e9, name: '<b>\u0007Ana</b>' + 'x'.repeat(90), crimes: [[1, 'murder', 5], [2, 'evade', 9, 'k'], 'x', ...Array(40).fill([1, 'shove', 2])], jail: { until: 1e15, mins: 99 }, look: 'x', clean: 'x' }, 1000);
     check(q.bounty === 2000 && q.name.length <= 24 && !/[<>\u0007]/.test(q.name) && q.crimes.length <= 12 && q.look === null && q.jail.until === 1000 + 5 * 6e4 && q.jail.mins === 5, JSON.stringify(q).slice(0, 200));
+  });
+  await test('deaths (english): who is dead of somebody\'s fists, and until which day', async () => {
+    check(daysFor('rosa', 1) === DEAD_DAYS && daysFor('nilo') === DEAD_DAYS && daysFor('hf:1,2:0') === STRANGER_DAYS && daysFor('tv:a>b|3|0', 99) === TRAVELLER_DAYS && daysFor('wk:x:0', NaN) === STRANGER_DAYS, 'how long each is gone');
+    check(JSON.stringify(cleanDeaths({ rosa: 99, bruno: 10, 'tv:x': 99, bad: 'x', '': 12, old: 5, ramiro: 11.4 }, 10)) === JSON.stringify({ rosa: 10 + DEAD_DAYS, 'tv:x': 10 + TRAVELLER_DAYS, ramiro: 11 }) && JSON.stringify(cleanDeaths(null, 3)) === '{}' && JSON.stringify(cleanDeaths([1, 2], 3)) === '{}', 'a record from outside');
+    // Alone: written at once, saved, loaded, and out of the record on their day. A save from before: nobody is dead
+    const sent = [], g = { time: 0, saves: 0, days: { realDay: 10 }, live: null, onSave() { g.saves++; } }, D = new Deaths(g);
+    D.reset({});
+    check(!D.any() && !D.gone('rosa'), 'a save from before');
+    D.kill('rosa', { x: 1, y: 2 }, 1);
+    check(D.gone('rosa') && D.v.rosa === 10 + DEAD_DAYS && g.saves === 1, 'alone: written');
+    const out = {}, D2 = new Deaths(g);
+    D.save(out); D2.reset(JSON.parse(JSON.stringify(out)));
+    check(D2.gone('rosa') && !D2.gone('bruno'), 'saved and loaded');
+    g.days.realDay = 10 + DEAD_DAYS; g.time = 100; D.update(1.1);
+    check(!D.gone('rosa') && !D.any(), 'back on their day');
+    // A guest asks whoever runs the world and holds them as dead meanwhile; never answered (a game from before), they are back
+    g.live = { joined: true, role: 'guest', hostConn: 7, net: { send: (m, to) => sent.push([m, to]) } };
+    D.kill('bruno', { x: 3, y: 4 });
+    check(D.gone('bruno') && D.v.bruno === undefined && sent.length === 1 && sent[0][0].t === 'dead' && sent[0][0].id === 'bruno' && sent[0][1] === 7, 'a guest asks');
+    g.time += 30; D.update(1.1);
+    check(!D.gone('bruno'), 'never answered: back');
+    D.share({ bruno: g.days.realDay + 2, lia: g.days.realDay }); check(D.gone('bruno') && !D.gone('lia'), 'the record of whoever runs the world');
+    // Whoever runs the world takes a guest's word: only near where they are, one a second
+    g.live = { joined: true, role: 'host' };
+    const H = new Deaths(g), near = { id: 'p1', at: [1, 0] };
+    H.reset({});
+    check(!H.heard({ id: 'p1', at: [300, 0] }, { id: 'dani', x: 0, y: 0, n: 1 }) && H.heard(near, { id: 'dani', x: 0, y: 0, n: 1 }) && H.gone('dani') && H.v.dani === g.days.realDay + DEAD_DAYS, 'a guest\'s word, near');
+    check(!H.heard(near, { id: 'lia', x: 0, y: 0 }) && !H.heard({ id: 'p2', at: [1, 0] }, { id: '', x: 0, y: 0 }) && !H.heard({ id: 'p3', at: [1, 0] }, { id: 'paco', x: NaN, y: 0 }) && !H.gone('lia') && !H.gone('paco'), 'one a second, and nothing odd');
   });
   await test('law (english): what is a crime, and what never is', lawful(async ({ L, projects, P, crimes, at, stand }) => {
     const R = Rp(), wit = R.witness, seen = id => { R.witness = () => ({ n: nb(id), inside: false }); }, unseen = () => { R.witness = () => null; }, take = (what = 'lampara', own = false, x = 25) => R.taken('placed', x, 35, own, what), lamp = 40 + priceOf('lampara');
@@ -13531,7 +13560,7 @@ async function soloTests(game) {
       const P = { name: 'Alberto', sex: 'boy', who: 'Rosa', kid: 'Sara', ksex: 'girl', animal: 'Trueno', other: 'Bruno' }, en = l === 'en', show = (k, src, more) => { const s = formatMessage(src, { ...P, ...more }); if (!s || /[{}]|undefined|npc\.|gossip\./.test(s) || (en && /[ñ¿¡áéíóúÁÉÍÓÚ]/.test(s.replace(/Lía|Inés/g, '')))) bad.push(`${l} ${k}: ${s}`); };
       for (const kind of NEWS_KINDS) {
         if (kind === 'rumour_found' || kind === 'wedding' || kind === 'project') continue;   // (project: the village's projects are gone; old news of them is not told)
-        const item = { take_seen: 'rosa/cama', knock_night: 'bruno', project: 'fuente', big_catch: 'carpa', big_game: 'ciervo', new_horse: 'Trueno', kid_born: 'Sara', looked_for: 'rosa', hunt_code: 'young' }[kind] || 'fresa', e = E_(dayMs(WORKDAY), kind, ['project', 'kid_born', 'new_horse'].includes(kind) ? '*' : 'rosa', item), Q = Go().params(e);
+        const item = { take_seen: 'rosa/cama', knock_night: 'bruno', project: 'fuente', big_catch: 'carpa', big_game: 'ciervo', new_horse: 'Trueno', kid_born: 'Sara', looked_for: 'rosa', hunt_code: 'young', murder: 'bruno' }[kind] || 'fresa', e = E_(dayMs(WORKDAY), kind, ['project', 'kid_born', 'new_horse'].includes(kind) ? '*' : 'rosa', item), Q = Go().params(e);
         check(Q, `${l} ${kind}: no params`);
         for (const key of kind === 'project' || kind === 'kid_born' ? [kind, `${kind}_other`] : [kind]) {
           check(tList(`npc.news.${key}`).length, `${l} npc.news.${key}`);

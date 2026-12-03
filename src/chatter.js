@@ -63,7 +63,7 @@ export class Chatter {
     const a = placeAt(id, ms), s = a.spot;
     return a.moving || s.hidden || s.kind === 'asleep' || s.kind === 'away' ? null : { x: a.x, y: a.y, room: s.room, zone: s.room || s.kind };
   }
-  people() { return ['nilo', ...this.game.neighbors.people.map(n => n.id)].sort((a, b) => this.ids.indexOf(a) - this.ids.indexOf(b)); }
+  people() { const D = this.game.deaths; return ['nilo', ...this.game.neighbors.people.map(n => n.id)].filter(id => !D?.gone(id)).sort((a, b) => this.ids.indexOf(a) - this.ids.indexOf(b)); }
 
   // ---------- who, when and about what (pure) ----------
   plan(kind, slot) {
@@ -172,7 +172,7 @@ export class Chatter {
   near() {
     const g = this.game, p = g.player, out = this._near;
     out.length = 0;
-    const add = (id, e) => { if (e && !e.hidden && !e.asleep && Math.abs(nearX(e.x, p.x) - p.x) <= SEE && Math.abs(e.y - p.y) <= SEE && Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y) <= SEE) out.push([id, e]); };
+    const add = (id, e) => { if (e && !e.hidden && !e.asleep && !e.down && Math.abs(nearX(e.x, p.x) - p.x) <= SEE && Math.abs(e.y - p.y) <= SEE && Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y) <= SEE) out.push([id, e]); };
     add('nilo', g.world.nilo);
     for (const n of g.neighbors.people) add(n.id, n);
     return out;

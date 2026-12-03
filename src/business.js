@@ -321,7 +321,7 @@ export class Business {
     return b;
   }
   // ---------- the visits ----------
-  people() { return Object.keys(PEOPLE).filter(id => !PEOPLE[id].fixed && !PEOPLE[id].law && (!PEOPLE[id].site || hasBuilding(PEOPLE[id].site))); }
+  people() { const D = this.game.deaths; return Object.keys(PEOPLE).filter(id => !PEOPLE[id].fixed && !PEOPLE[id].law && (!PEOPLE[id].site || hasBuilding(PEOPLE[id].site)) && !D?.gone(id)); }   // (nor the dead: deaths.js)
   visitsOf(day) {
     const L = this.list().map(e => ({ ...e, d: this.far(e.key) })), T = this.game.days;
     const sig = L.map(e => `${e.key}${e.rec.kind}${e.rec.hours}${e.rec.sun}${Math.round(e.d)}`).sort().join('|') + `|${T?.base}|${this.people().length}`;

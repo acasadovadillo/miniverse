@@ -528,6 +528,7 @@ export class Live {
       case 'lawok': if (fromHost) g.law?.netOk(m); break;
       case 'crime': if (this.takes(peer) && !peer.old) g.law?.heardCrime(peer, m); break;
       case 'lawdo': if (this.takes(peer) && !peer.old) g.law?.heardDo(conn, peer, m); break;
+      case 'dead': if (this.takes(peer) && !peer.old) g.deaths?.heard(peer, m); break;   // (somebody died of a guest's fists: deaths.js)
       case 'catch': if (!Profile.server && this.joined) g.fishing?.heard(peer, m); break;   // (a record or a trophy: fishing.js)
       case 'wp': g.route?.heard(conn, peer, m); break;   // (a map pin shared by someone: route.js)
       case 'mk': g.marks?.heard(conn, peer, m); break;   // (the marks your couple put on their map: mapmarks.js)
@@ -778,7 +779,7 @@ export class Live {
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
-    const save = { ...her, places1: 0, village: 0, wear: null, law: null, missions: [], ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
+    const save = { ...her, places1: 0, village: 0, wear: null, law: null, missions: [], deaths: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
     const deltas = new Map(world.deltas);
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };

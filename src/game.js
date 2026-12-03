@@ -107,6 +107,7 @@ import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Law } from './law.js';
+import { Deaths } from './deaths.js';
 import { TableGames } from './tablegames.js';
 import { Missions } from './missions.js';
 import { Rumours } from './rumours.js';
@@ -245,6 +246,7 @@ export class Game {
     this.visitors = this.addSystem(new Visitors(this));   // the birds and the rabbits seen coming to the garden (src/visitors.js; after wildlife: they count together)
     this.rest = this.addSystem(new Rest(this));
     this.down = this.addSystem(new Down(this));   // (on the ground, the body loose: src/down.js, three/ragdoll.js)
+    this.deaths = this.addSystem(new Deaths(this));   // who is dead of somebody's fists, and until which day (src/deaths.js; before brawl and the neighbours, who ask it)
     this.brawl = this.addSystem(new Brawl(this));
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
@@ -748,7 +750,7 @@ export class Game {
     // La gente, los animales y lo que se puede cosechar
     // (a person's box is as tall as the person drawn: the head is aimed at too)
     const who = (kind, e, r, y1, more) => out.push({ kind, e, ...more, box: box(e.x, e.y, r, r, 0, y1) }), tall = (e, y1) => this.view3d?.personHeight?.(e, y1) ?? y1;
-    if (sees(this.world.nilo.x, this.world.nilo.y)) who('npc', this.world.nilo, 0.35, tall(this.world.nilo, 1.5), { n: null });
+    if (!this.world.nilo.hidden && sees(this.world.nilo.x, this.world.nilo.y)) who('npc', this.world.nilo, 0.35, tall(this.world.nilo, 1.5), { n: null });
     for (const n of this.neighbors.people) if (!n.hidden && sees(n.x, n.y)) { if (n.asleep) who('npc', n, 0.55, 1, { n }); else who('npc', n, 0.35, tall(n, 1.5), { n }); }
     for (const [id, e] of this.family.ents) if (sees(e.x, e.y)) who('kid', e, e.lying ? 0.45 : 0.3, e.lying ? (e.h || 0) + 0.5 : tall(e, 1.1), { id });
     for (const a of this.ranch.animals) if ((!a.inside || this.ranch.stall(a)) && !a.rider && sees(a.x, a.y)) out.push({ kind: 'animal', e: a, box: bodyBox(a) });

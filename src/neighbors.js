@@ -355,26 +355,34 @@ export class Neighbors {
     C.t = Math.min(240, C.t + dt);
     return C.at + C.t * 1000;
   }
+  // Somebody dead (deaths.js): not drawn, not at home, not at their counter, nowhere
+  bury(n) {
+    n.buried = true; n.dead = false; n.down = null; n.fight = false; n.pose = null; delete n.yaw; delete n.gait;
+    n.hidden = true; n.atHome = n.asleep = n.meal = n.still = false; n.spot = null; n.path = []; n.now = null; n.wayOf = null; n.vx = n.vy = 0; n.hold = 0; n.talkWith = null;
+  }
   update(dt) {
-    const now = this.clock(dt);
+    const now = this.clock(dt), D = this.game.deaths?.any() ? this.game.deaths : null;
     this.sync();
     for (const n of this.people) {
       const who = this.game.talk?.holder(n) || this.game.tables?.holder(n) || null;   // (you, or another player, talking with them: talk.js; or playing with them: tablegames.js)
       if (n.talkWith !== who) n.talkWith = who;
       n.lookedAt = !!who || n.hold > 0;
-      if (this.game.brawl?.drive(n, dt)) continue;   // (in a fist fight: brawl.js moves them)
+      if (this.game.brawl?.drive(n, dt)) continue;   // (in a fist fight: brawl.js moves them; and their body, dead of one, while it lies)
+      // (dead of somebody's fists, deaths.js: gone from everywhere until their day; back, where their day has them)
+      if (D?.gone(n.id)) { if (!n.buried) this.bury(n); continue; }
+      if (n.buried || n.dead) { n.buried = n.dead = false; n.placeAt(this.game.days.hour); }
       if (n.def.law && this.game.law?.drive(n, dt)) continue;   // (after somebody: law.js moves him)
       n.update(dt, now);
       // (si le han quitado la silla o el taburete, de pie; si vuelve a haberlo, sentado)
       if (!ROUTINES && n.def.sits) { const has = !!this.world.at('placed', Math.floor(n.x), Math.floor(n.y)); if (has !== !!n.pose) n.pose = has ? { kind: 'sit', yaw: n.def.seat[2], h: n.def.sits } : null; }
     }
-    this.world.extraColliders = this.people.filter(n => !n.hidden && !n.asleep).map(n => ({ x: n.x, y: n.y, r: 0.3, npc: n.id }));
+    this.world.extraColliders = this.people.filter(n => !n.hidden && !n.asleep && !n.down).map(n => ({ x: n.x, y: n.y, r: 0.3, npc: n.id }));
   }
   entities(scene) { return scene === this.world ? this.people.filter(n => !n.hidden) : null; }
   // At their counter (not on the way to it)
   isWorking(id) {
     const n = this.people.find(p => p.id === id);
-    return !!n && (ROUTINES ? !!n.spot?.work : !n.path.length && n.node === n.def.work);
+    return !!n && !n.buried && (ROUTINES ? !!n.spot?.work : !n.path.length && n.node === n.def.work);
   }
   // Is their shop open now (routines.js: the day's hours and them at the counter)
   isOpen(id) {
@@ -396,6 +404,7 @@ export class Neighbors {
   awayText(id) {
     const def = PEOPLE[id], S = def?.shop && SHOPS[def.shop], T = this.game.days;
     if (!S || this.isOpen(id)) return '';
+    if (this.game.deaths?.gone(id)) return t('routine.closed', { name: def.name });   // (dead of somebody's fists: deaths.js)
     const next = opensNext(id, def.shop, T.now), n = this.people.find(p => p.id === id), hm = h => hhmm(h);
     if (!next) return t('routine.closed', { name: def.name });
     if (next.day > 0) return t(next.day === 1 ? 'routine.closed_until_tomorrow' : 'routine.closed_until', { name: def.name, time: hm(next.hour), day: t(`time.weekday.long.${weekdayOf(T.realDay + next.day)}`) });
@@ -405,8 +414,8 @@ export class Neighbors {
 
   interact(p, scene) {
     if (scene !== this.world) return null;
-    if (Math.hypot(p.x - NILO.x, p.y - NILO.y) < 1.6 && scene.reaches(p.x, p.y, NILO.x, NILO.y)) return this.actionFor(null);
-    for (const n of this.people) if (!n.hidden && Math.hypot(p.x - n.x, p.y - n.y) < 1.5 && scene.reaches(p.x, p.y, n.x, n.y)) return this.actionFor(n);
+    if (!scene.nilo?.hidden && Math.hypot(p.x - NILO.x, p.y - NILO.y) < 1.6 && scene.reaches(p.x, p.y, NILO.x, NILO.y)) return this.actionFor(null);
+    for (const n of this.people) if (!n.hidden && !n.down && Math.hypot(p.x - n.x, p.y - n.y) < 1.5 && scene.reaches(p.x, p.y, n.x, n.y)) return this.actionFor(n);
     return null;
   }
   // Rosa's stall while she is away: E reads her card
@@ -416,7 +425,8 @@ export class Neighbors {
   }
   // Lo que se hace con un vecino (null: Nilo)
   // (npc, n: whose tag goes over the prompt's rows, and row: what its E says under it; ui/prompts.js)
-  actionFor(n) { const law = n?.def.law && this.game.law?.ramiroAction(); if (law) return law; const id = n ? n.id : 'nilo'; return { text: t('npc.action.talk', { name: PEOPLE[id].name }), row: t('talk.row.talk'), npc: id, n, run: () => this.talk(id, n || undefined) }; }
+  // (nobody talks lying on the ground, knocked out or dead: brawl.js)
+  actionFor(n) { if ((n || this.world.nilo)?.down) return null; const law = n?.def.law && this.game.law?.ramiroAction(); if (law) return law; const id = n ? n.id : 'nilo'; return { text: t('npc.action.talk', { name: PEOPLE[id].name }), row: t('talk.row.talk'), npc: id, n, run: () => this.talk(id, n || undefined) }; }
   // Have they met you? (the first talk is an introduction; until then they do not call you by your name). Nilo met you
   // when you arrived: talkNilo
   introduced(id) {
@@ -448,6 +458,12 @@ export class Neighbors {
   // how you look (remarks.js); what they remember; what they have heard (gossip.js); the cold greeting of a village that distrusts you; their mood; the warm one; the hour and the weather
   greeting(id, met = this.introduced(id)) {
     const g = this.game, T = g.days, h = T.hour, f = this.friend(id), temper = PEOPLE[id].temper;
+    // (you beat them to death and they are back, deaths.js: they remember it, once, with a line of their own)
+    if (f.killed !== undefined) {
+      delete f.killed;
+      const l = tList(`npc.killed.${id}`).length ? tList(`npc.killed.${id}`) : tList('npc.killed');
+      if (l.length) return formatMessage(l[Math.floor(Math.random() * l.length)], this.params({ npc: PEOPLE[id].name }));
+    }
     if (!met) {
       f.intro = T.realDay;
       const own = tList(`npc.intro.${id}`), l = own.length ? own : tList(`npc.intro.${temper}`);
@@ -518,6 +534,7 @@ export class Neighbors {
   // null), goal (where they go: npc.goal.<goal>), at: [x, y] to point at, or null, who (whom they visit) }
   whereIs(id) {
     const n = this.people.find(p => p.id === id), T = this.game.days, h = T.hour;
+    if (this.game.deaths?.gone(id)) return { kind: 'away', until: null, at: null };   // (dead of somebody's fists: deaths.js)
     if (id === 'nilo') return { kind: 'nilo', until: null, at: [NILO.x, NILO.y] };
     if (!n) return { kind: 'away', until: null, at: null };
     if (ROUTINES) {

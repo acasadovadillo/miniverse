@@ -2,7 +2,8 @@
 // constable, who comes with the village project 'law_office' (board.js). Until it is built there is no law. The numbers: lawrules.js
 //
 // Crimes: taking something from a neighbour's house seen by somebody (reputation.js taken), taking something from a stall with nobody
-// at it, seen by somebody (takeFrom, here), getting away from Ramiro and, only with ?shove=1, shoving somebody (social.js). Never what
+// at it, seen by somebody (takeFrom, here), getting away from Ramiro, punching a neighbour ('assault') or beating somebody to death
+// ('murder': seen by somebody or in the village by day, brawl.js) and, only with ?shove=1, shoving somebody (social.js). Never what
 // is yours or was put back, never against another player, a child or an animal, and never in creative, as a spectator, in peaceful,
 // with /gamerule doLaw false or with ?law=0.
 //
@@ -12,7 +13,8 @@
 //
 // Ramiro: his day is his routine (routines.js). Whoever decides looks round for him ten times a second (constable) and, while he is
 // after somebody, moves him (drive, instead of neighbors.js) and sends where he is four times a second ('law'). He never hurts
-// anybody, never goes under a player's roof, and does not take anyone riding, in a boat, asleep or in a talk.
+// anybody, never goes under a player's roof, and does not take anyone riding, in a boat, asleep or in a talk. Beaten to death
+// by somebody (deaths.js), there is no constable and nobody is chased until he is back.
 //
 // The cell: 1 to 5 real minutes (until is real time, so being away counts). Whoever is in it is kept inside (leash), cannot build,
 // sprint or use the wheel, and comes out at the door. Nothing of theirs is ever taken.
@@ -206,6 +208,8 @@ export class Law {
   shoved(id, e) { return this.crime(id === RAMIRO ? 'shove_constable' : 'shove', { x: e.x, y: e.y }); }
   // (brawl.js) Somebody was punched (once a fight) or knocked out: they are the witness
   assaulted(id, e) { return this.crime(id === RAMIRO ? 'assault_constable' : 'assault', { x: e.x, y: e.y }); }
+  // (brawl.js) Somebody was beaten to death, seen by somebody or in the village by day: hunted at once
+  murdered(id, e) { return this.crime(id === RAMIRO ? 'murder_constable' : 'murder', { x: e.x, y: e.y }); }
   // What who saw it says: 'Thief! Ramiro will hear about this'
   witnessLine(id) { const temper = PEOPLE[id]?.temper, l = [...tList(`law.witness.${temper}`), ...tList('law.witness')]; return l.length ? any(l) : ''; }
 
@@ -283,7 +287,7 @@ export class Law {
   // Ten times a second
   constable(dt) {
     const g = this.game, n = this.man, K = this.con;
-    if (!n || !this.active) { if (K.st !== 'routine') this.con = { st: 'routine' }; return; }
+    if (!n || !this.active || g.deaths?.gone(RAMIRO)) { if (K.st !== 'routine') this.con = { st: 'routine' }; return; }   // (dead of somebody's fists, deaths.js: no constable until he is back)
     const L = this.targets(), T = K.tg ? L.find(q => q.id === K.tg) : null, lvl = K.tg ? levelOf(this.bounty(K.tg)) : null;
     K.t = (K.t || 0) + dt;
     if (K.st === 'routine' || K.st === 'return') {

@@ -1,7 +1,8 @@
 // The village's reputation (instead of GTA's "wanted level"): what Pueblo Brotes thinks of you, from -1000 to 1000, shown
 // as one of six levels from «Outcast» to «Beloved». It goes up with errands, village projects, gifts, the first chat of
 // the day with someone, friendship events, trades and greeting (social.js); it goes down with provoking people, taking
-// things out of the neighbors' houses (B › Remove) and knocking on their doors at night. Each level makes the shops a
+// things out of the neighbors' houses (B › Remove), knocking on their doors at night, hitting a neighbour and, hard, a murder
+// that was seen (brawl.js). Each level makes the shops a
 // little dearer or cheaper (ui/shop.js), changes how the neighbors greet you and, at the bottom, they stop chatting with
 // you (neighbors.js talk; the shop and the trades stay open: closing them could block a game). Every day it forgives a
 // little while it is below zero. It is each player's (it goes in their own save, never through the network), and in
@@ -140,7 +141,7 @@ export class Reputation {
     const S = this.game.stealth, p = this.game.player, saw = n => !S || S.seenBy(n === w.nilo ? 'nilo' : n.id);
     if (house === 'taberna') { const a = N.people.find(n => n.id === 'anselmo' && !n.hidden && (n.spot?.room === 'taberna' || !ROUTINES)); if (a && (saw(a) || !p?.crouch)) return { n: a, inside: false }; }
     else { const owner = N.people.find(n => n.def.home === house && n.atHome); if (owner && (!p?.crouch || saw(owner) || Math.hypot(owner.x - x, owner.y - y) < 2.5)) return { n: owner, inside: owner.hidden }; }
-    const dark = !!this.game.days?.isNight?.(), near = [w.nilo, ...N.people.filter(n => !n.hidden && !n.asleep)].filter(n => n && Math.hypot(n.x - x, n.y - y) <= (dark && n === w.nilo ? NILO_NIGHT : SEEN_R) && (!w.reaches || w.reaches(n.x, n.y, x, y)) && saw(n));
+    const dark = !!this.game.days?.isNight?.(), near = [w.nilo, ...N.people.filter(n => !n.hidden && !n.asleep)].filter(n => n && !n.hidden && !n.down && Math.hypot(n.x - x, n.y - y) <= (dark && n === w.nilo ? NILO_NIGHT : SEEN_R) && (!w.reaches || w.reaches(n.x, n.y, x, y)) && saw(n));
     near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return near[0] ? { n: near[0], inside: false } : null;
   }

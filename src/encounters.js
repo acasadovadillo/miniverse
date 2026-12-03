@@ -6,10 +6,13 @@
 //           them out and search them; knocked out yourself, they take some of your coins and run.
 //   fight:  two strangers at blows: punch the one you like least; when he is down the other thanks you. Leave them, and in a
 //           while one is down and the other walks off.
+// Any of them can be beaten to death (brawl.js: knocked out, then more blows on the ground): they simply die, nobody's record
+// (deaths.js) and no law; the encounter ends with the body lying there a while, and a dead robber can still be searched.
 // Helping gives a few coins and a little reputation (rep 'help'); nothing of it is a crime. Only in this game (the others do
 // not see it) and never saved: it is gone when you go far. None on the world server, nor in caves; ?encuentros=0: none.
 import { Person } from './entities.js';
 import { personOf } from './travellers.js';
+import { BODY_S, BODY_FAR } from './deaths.js';
 import { ITEMS } from './items.js';
 import { inBounds } from './world/village.js';
 import { nearX, dxOf } from './world/planet.js';
@@ -122,7 +125,7 @@ export class Encounters {
     else this.runFight(E, dt, d);
     if (E.leave) this.walkOff(E, dt);
   }
-  say(e, key, more = {}) { const s = any(key); if (s) this.game.social?.say(e, formatMessage(s, { name: this.p?.name || '', ...more }), { name: e.name }); }
+  say(e, key, more = {}) { if (e.dead) return; const s = any(key); if (s) this.game.social?.say(e, formatMessage(s, { name: this.p?.name || '', ...more }), { name: e.name }); }
   call(E, d, key) { if (!E.said && d < CALL_R) { E.said = true; this.say(E.a, key); Audio.blip?.(); } }
   pay(E, range, key, who = E.a) {
     const g = this.game, n = Math.round(rnd(range));
@@ -141,7 +144,9 @@ export class Encounters {
       const s = Math.sign((e.x - p.x) * E.ux + (e.y - p.y) * E.uy) || 1;
       this.game.brawl?.step(e, e.x + E.ux * s * 6, e.y + E.uy * s * 6, 1.3, dt);
     }
-    if (E.t - (E.leftAt ?? E.t) > 25) this.clear();
+    // (with somebody dead in it, the body lies there longer, or until you are far: as a neighbour's, deaths.js)
+    const dead = E.deadAt !== undefined;
+    if (E.t - (E.leftAt ?? E.t) > (dead ? BODY_S : 25) || (dead && Math.hypot(dxOf(E.x, p.x), E.y - p.y) > BODY_FAR)) this.clear();
   }
   leave(E) { if (!E.leave) { E.leave = true; E.leftAt = E.t; } }
 
@@ -170,7 +175,7 @@ export class Encounters {
       return;
     }
     const F = g.brawl?.npcs.get(a.id);
-    if (F?.st === 'ko') E.beaten = true;
+    if (F?.st === 'ko' || a.dead) E.beaten = true;
     // (you knocked out by him: he takes part of your purse and runs)
     if (!E.beaten && !E.robbed && p.down?.kind === 'ko') {
       E.robbed = true;
@@ -179,7 +184,7 @@ export class Encounters {
       this.say(a, 'enc.ambush.gloat');
       this.leave(E);
     }
-    if (E.beaten && !F && !E.looted && !E.fled) { E.fled = true; this.say(a, 'enc.ambush.flee'); this.leave(E); }
+    if (E.beaten && !F && !E.looted && !E.fled && !a.dead) { E.fled = true; this.say(a, 'enc.ambush.flee'); this.leave(E); }
   }
   spring(E) {
     const a = E.a;
@@ -229,6 +234,15 @@ export class Encounters {
     if (first && !E.done) { E.done = true; E.spoiled = true; this.game.rep?.change?.(-3, 'assault'); this.leave(E); }
   }
 
+  // brawl.js: one of this encounter's strangers died of your fists. It is over, with them lying there (walkOff clears it)
+  died(e) {
+    const E = this.cur;
+    if (!E || !this.people.includes(e)) return;
+    E.deadAt = E.t; E.done = true; this.lift = null;
+    for (const o of this.people) if (o !== e) o.fight = false;
+    E.leave = true; E.leftAt = E.t;
+  }
+
   // ---------- what E does ----------
   entities(scene) { return scene === this.world && this.people.length ? this.people : null; }
   aimables(p, sc, box) {
@@ -250,6 +264,7 @@ export class Encounters {
   action(e) {
     const E = this.cur, g = this.game, p = this.p;
     if (!E || E.spoiled) return null;
+    if (e?.dead && !(E.kind === 'ambush' && E.beaten && !E.looted)) return null;   // (the dead: only a robber, to be searched)
     if (E.kind === 'cart' && !E.done && !this.lift) return { text: t('enc.cart.act'), run: () => { this.lift = { t: 0, next: 0 }; p.riseUntil = performance.now() + LIFT_S * 1000; this.say(E.a, 'enc.cart.together'); } };
     if (E.kind === 'hurt' && !E.fed) return { text: t('enc.hurt.act'), run: () => this.feed(E) };
     if (E.kind === 'ambush' && !E.sprung) return { text: t('enc.ambush.act'), run: () => this.spring(E) };

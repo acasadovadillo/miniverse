@@ -581,7 +581,14 @@ export class Works {
     if (!this.workers.length) return;
     const e = this.sites.get(this.crewAt), s = e && this.at(this.crewAt);
     if (!s) { this.workers.length = 0; this.crewAt = null; return; }
-    for (const w of this.workers) this.work(w, s, Math.min(0.1, dt), p);
+    const B = g.brawl, D = g.deaths;
+    for (const w of this.workers) {
+      if (B?.drive(w, dt)) continue;   // (in a fist fight, or lying dead of one: brawl.js moves them)
+      // (dead of somebody's fists, deaths.js: not at the site until the next day)
+      if (D?.gone(`wk:${w.wid}`)) { w.hidden = true; w.vx = w.vy = 0; continue; }
+      if (w.dead || w.hidden) { w.dead = w.hidden = false; w.down = null; w.state = 'go'; w.to = null; }
+      this.work(w, s, Math.min(0.1, dt), p);
+    }
   }
   // One of the two: always the same look for the same site
   hand(e, i) {
@@ -640,7 +647,7 @@ export class Works {
       if (near < 14) { g.gather.chips(w.to.fx, w.to.fy, 'wood', 2); if (near < 9) Audio.hammer('wood'); }
     }
   }
-  entities(scene) { return scene === this.world && this.workers.length ? this.workers : null; }
+  entities(scene) { return scene === this.world && this.workers.length ? (this.workers.some(w => w.hidden) ? this.workers.filter(w => !w.hidden) : this.workers) : null; }
 }
 
 // Nilo's talk options (talk.js): hiring the crew, and the upkeep

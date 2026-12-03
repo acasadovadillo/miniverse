@@ -43,6 +43,7 @@ export const NEWS = {
   new_horse: { val: 1, days: 7 }, wedding: { val: 1, days: 30 },
   stall_seen: { val: -1, days: 5 }, jailed: { val: -1, days: 7 },   // (the law, law.js)
   hunt_code: { val: -1, days: 5 },   // (the hunter's code broken: item young, mother, swan or waste; huntcode.js)
+  murder: { val: -1, days: 14 },   // (somebody beaten to death with the fists, seen or in the village by day: item, who; brawl.js)
 };
 export const NEWS_KINDS = Object.keys(NEWS);
 // …and the kinds a couple tells each other (Plan R6.4)
@@ -84,6 +85,7 @@ const homeOf = item => String(item ?? '').split('/')[0];
 // Who was in it, and knows it from the start
 export function involved(e) {
   const [, , kind, src, item] = e;
+  if (kind === 'murder') return [src, item];   // (who was killed does not hear of it from anybody: they remember it, neighbors.js)
   if (kind !== 'take_seen' && kind !== 'knock_night') return [src];
   const house = homeOf(item);
   return [src, ...(house === 'taberna' ? ['anselmo'] : Object.keys(PEOPLE).filter(id => PEOPLE[id].home === house && id !== src))];
@@ -180,6 +182,7 @@ export class Gossip {
         return { ...P, item: thing(item), some: someOf(item) };
       case 'big_game': return has(`nature.name.${item}`) ? { ...P, item: noun('nature.name', item) } : null;
       case 'hunt_code': return has(`gossip.hunt.${item}`) ? { ...P, deed: t(`gossip.hunt.${item}`) } : null;
+      case 'murder': return own(PEOPLE, item) ? { ...P, victim: PEOPLE[item].name } : null;
       case 'project': return null;   // (the village's projects are gone: old news of them is not told)
       case 'kid_born': return { ...P, kid: item, ksex: e[7] === 'chica' ? 'girl' : 'boy' };
       case 'new_horse': return { ...P, animal: item };

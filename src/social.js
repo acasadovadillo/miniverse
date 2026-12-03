@@ -154,11 +154,11 @@ export class Social {
   candidates() {
     const g = this.game, w = g.world, out = [];
     if (!w || g.scene !== w) return out;
-    if (w.nilo) out.push({ kind: 'npc', id: 'nilo', e: w.nilo, name: PEOPLE.nilo.name });
+    if (w.nilo && !w.nilo.hidden) out.push({ kind: 'npc', id: 'nilo', e: w.nilo, name: PEOPLE.nilo.name });
     for (const n of g.neighbors.people) if (!n.hidden) out.push({ kind: 'npc', id: n.id, e: n, name: n.def.name });
     for (const [id, e] of g.family.ents) if (!e.baby && !e.lying) out.push({ kind: 'kid', id, e, name: e.name });
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
-    for (const e of g.works?.workers || []) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
+    for (const e of g.works?.workers || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
     for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
     if (g.live.joined) for (const [conn, peer] of g.live.peers) if (peer.playing && !peer.server && peer.sc === 'world' && peer.entity && peer.entity.gm !== 3) out.push({ kind: 'player', id: peer.id, e: peer.entity, name: peer.name, conn, peer });
     return out;
@@ -197,7 +197,7 @@ export class Social {
   // at); without it, for whoever is under the cursor farther away. While Y is held, what it is about to do. '' : nothing
   promptFor(aimE, near) {
     const c = this.picked;
-    if (!c) return '';
+    if (!c || c.e.down) return '';   // (nobody is greeted lying on the ground: brawl.js)
     if (near && !(aimE && c.e === aimE)) return '';
     return this.ringOn && c.kind !== 'kid' && this.hold?.target?.e === c.e ? t('social.hold') : c.kind === 'npc' || c.kind === 'traveller' ? t('talk.row.greet') : t('social.prompt.far', { name: c.name });
   }
@@ -267,6 +267,7 @@ export class Social {
     const g = this.game, p = g.player, R = g.rep;
     if (!this.can() || !p) return;
     if (c && !this.candidates().some(o => o.e === c.e)) c = null;   // (gone meanwhile: hidden indoors, out of the world…)
+    if (c?.e.down) c = null;   // (nobody answers lying on the ground, knocked out or dead: brawl.js)
     this.lastAt = g.time;
     g.archery?.cancel?.();   // (greeting lets go of the drawn bow, as changing tools does)
     if (c) { const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy); if (d > 0.05 && !CAM.first) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; } }

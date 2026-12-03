@@ -1,18 +1,31 @@
 // Fist fights (the user, 2026-11-29: GTA's «pelea a puñetazos»). Left click on somebody within reach punches them (never
-// with the tool: the fists). Nobody dies of it: whoever takes enough is knocked out a few seconds (down.js, the body loose)
-// and gets up.
+// with the tool: the fists). Whoever takes enough is knocked out a few seconds (down.js, the body loose) and gets up.
+//
+// Fists can kill (the user, 2026-12-02: «que puedas matar a puñetazos a alguien, cualquier personaje del juego»): somebody
+// knocked out on the ground can be hit again, and after LETHAL of those blows they die: the body stays where it is, loose (a
+// down of kind 'dead') and does not get up. Any grown character: every neighbour (Nilo and Ramiro too), the strangers of an
+// encounter, the travellers of the roads, the people of the hamlets, the crew's hired hands and the other players. NEVER a
+// child or a baby (target: the family's kids are no target at all). Who is dead and until when: deaths.js.
 //
 // Neighbours: hitting one is a crime (law.js 'assault', seen by them), costs friendship and reputation, and they answer as
-// they are (PEOPLE[id].temper): the gruff and the wry fight back, the rest run off calling Ramiro. Never a child, a
-// traveller or a hired hand; Ramiro does not fight back (the law does: a bounty). The game of whoever started it moves that
-// neighbour while the fight lasts (as law.js moves Ramiro) and tells the others where they are ('bw' npc, four times a second).
+// they are (PEOPLE[id].temper): the gruff and the wry fight back, the rest run off calling Ramiro. Ramiro does not fight
+// back (the law does: a bounty). The game of whoever started it moves that neighbour while the fight lasts (as law.js moves
+// Ramiro) and tells the others where they are ('bw' npc, four times a second; the body of a dead one too, while it lies).
+// Killing one, seen by somebody (stealth.js, as a theft is: reputation.js witness) or in the village by day, is the crime
+// 'murder' (hunted at once), the village's reputation falls REP_MURDER and the gossip tells it; unseen, only they will
+// remember it (neighbors.js greeting: the friendship at nothing and a cold line). A traveller, a hamlet's resident or a
+// hired hand: the same rule, without the gossip; their fights are this game's only (as the encounters'), their death is
+// the world's. An encounter's stranger: no law at all.
 //
 // Players: a punch that lands on another player counts as it does on a neighbour (the user, 2026-12-02: nobody is challenged
-// and nobody has to accept). It takes their fight health, and at nothing they are knocked out. No crime, no reputation. Each
-// game counts what it takes ('bw' hp, from the one who punched).
+// and nobody has to accept). It takes their fight health, and at nothing they are knocked out; a blow on a knocked-out
+// player takes their real health (GROUND_HP: combat.js hurt 'beaten'), so they die and come back by the game's own rules.
+// No crime, no reputation. Each game counts what it takes ('bw' hp, from the one who punched).
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { RAMIRO } from './law.js';
 import { RISE_S } from './down.js';
+import { DEAD_DAYS, STRANGER_DAYS, TRAVELLER_DAYS, BODY_S, BODY_FAR } from './deaths.js';
+import { inBounds } from './world/village.js';
 import { nearX } from './world/planet.js';
 import { collide } from './physics.js';
 import { Profile } from './accounts.js';
@@ -28,11 +41,24 @@ const GAP_S = 0.42;                 // s between two punches of yours
 const HP = 100, REGEN = 9, REGEN_AFTER = 4;   // fight health, of yours and theirs; what comes back each second after that long
 const MINE = [22, 30], THEIRS = [13, 19];       // what a punch takes: yours, a neighbour's
 const KO_S = 7, PLAYER_KO_S = 6;   // s on the ground knocked out
+// Killing with the fists (how long they are gone and how long the body lies: deaths.js DEAD_DAYS, BODY_S, BODY_FAR)
+export const LETHAL = 3;            // blows on somebody knocked out on the ground, and they die
+const GROUND_KO = 3;                // s more on the ground after each of them: nobody gets up in the middle
+export const GROUND_HP = 7;         // real health (of 20) each of them takes from a knocked-out player: three kill
+export const REP_MURDER = -150;     // the village's reputation for a murder seen or done in the village by day
+const WITNESS_PTS = -60;            // friendship with who saw it
+const STALE = 90;                   // steps without being moved by its owner, and a stranger's fight is forgotten
 const STANCE_S = 5;                 // s in the guard after the last punch given or taken
 const APART = 16;                   // m: this far from you, a neighbour's fight is over
 const NPC = { speed: 3.3, run: 4.4, near: 1.15, every: [1.0, 1.7], flee: 3.2, calm: 25, give: 14 };   // m/s, m, s
 const SEND_S = 0.25, REMOTE_S = 1.2;
 const FIGHTERS = new Set(['gruff', 'wry']);
+const TOUGH = new Set(['shepherds', 'woodcutters', 'miners']);   // (the hamlets' trades that hit back)
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// The key of somebody in a fight, and in the record of the dead (deaths.js): a neighbour's id, an encounter's stranger's,
+// 'tv:' a traveller, 'wk:' a hired hand, 'hf:' somebody of a hamlet
+const keyOf = c => (c.kind !== 'traveller' || c.e.encounter || c.e.resident ? c.id : c.e.hired ? `wk:${c.id}` : `tv:${c.id}`);
+const daysOf = id => (own(PEOPLE, id) ? DEAD_DAYS : id.startsWith('tv:') ? TRAVELLER_DAYS : STRANGER_DAYS);
 const r2 = v => Math.round(v * 100) / 100;
 const any = l => l[Math.floor(Math.random() * l.length)] || '';
 const rnd = ([a, b]) => a + Math.random() * (b - a);
@@ -44,7 +70,7 @@ export class Brawl {
     this.hp = HP; this.lastHurt = -1e9; this.gapT = 0; this.stanceUntil = -1e9; this.side = 0;
     this.npcs = new Map();    // id → what this game does with that neighbour: { n, st: 'fight' | 'flee' | 'ko' | 'up' | 'stand', hp, t, ... }
     this.remote = new Map();  // id → where another game says that neighbour is: { x, y, yaw, run, st, dn, until }
-    this.pending = null; this.hitP = null; this.sendT = 0; this.seq = 0;
+    this.pending = null; this.hitP = null; this.sendT = 0; this.seq = 0; this.tick = 0; this.lastHn = null;
   }
   get p() { return this.game.player; }
   get stance() { const g = this.game; return !!this.p && !this.p.down && (g.time < this.stanceUntil || [...this.npcs.values()].some(F => F.st === 'fight')); }
@@ -54,11 +80,11 @@ export class Brawl {
   use() {
     const g = this.game, p = this.p, S = g.social;
     if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.() || g.gamemode === 'spectator' || g.scene !== g.world) return false;
-    const m = g.mouse, c = this.target(m?.in ? S.pick(m.x, m.y) : null) || this.target(S.pick(null, null, true));
+    const m = g.mouse, c = this.target(m?.in ? S.pick(m.x, m.y) : null) || this.target(S.pick(null, null, true)) || this.other();
     if (!c) return false;
     if (g.time < this.gapT) return true;
     this.gapT = g.time + GAP_S;
-    const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const [ex, ey] = this.at(c.e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1;
     p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy];
     // (a straight one with the free hand; with nothing in the other, now and then a hook with it)
     const hook = !g.inv?.held && (this.side = 1 - this.side) === 1;
@@ -68,21 +94,44 @@ export class Brawl {
     this.pending = { c, t: LAND_S, hook };
     return true;
   }
-  // Someone a punch can go to: a neighbour (not a child, not asleep or in bed), Nilo, or another player; in reach and in front
+  // Someone a punch can go to: a neighbour (not asleep or in bed), Nilo, a stranger (a traveller, a hired hand, an
+  // encounter's, a hamlet's) or another player, in reach; knocked out on the ground too (not dead, nor down of anything else).
+  // NEVER a child or a baby: the family's kids (kind 'kid') are no target
   target(c) {
     const p = this.p;
-    if (!c || !p || !(c.kind === 'npc' || c.kind === 'player' || (c.kind === 'traveller' && c.e.encounter))) return null;   // (a stranger of an encounter on the road: encounters.js)
-    if ((c.kind === 'npc' || c.kind === 'traveller') && (c.e.asleep || c.e.hidden || c.e.down)) return null;
-    if (c.kind === 'player' && (c.e.down || c.e.mount || c.e.boat || c.e.swim)) return null;
-    const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy);
+    if (!c || !p || !(c.kind === 'npc' || c.kind === 'player' || c.kind === 'traveller')) return null;
+    if (c.e.dead || (c.e.down && c.e.down.kind !== 'ko')) return null;
+    if (c.kind !== 'player' && (c.e.asleep || c.e.hidden)) return null;
+    if (c.kind === 'player' && (c.e.mount || c.e.boat || c.e.swim)) return null;
+    const [ex, ey] = this.at(c.e), d = Math.hypot(nearX(ex, p.x) - p.x, ey - p.y);
     return d <= REACH ? c : null;
+  }
+  // Where somebody is for a punch: knocked out, where the body lies (three/ragdoll.js: its hips), not where they stood
+  at(e) {
+    const h = e.down ? this.game.view3d?.actors?.models?.get?.(e)?.rag?.hip : null;
+    return h && Number.isFinite(h.x) && Number.isFinite(h.z) && Math.hypot(nearX(h.x, e.x) - e.x, h.z - e.y) < 4 ? [h.x, h.z] : [e.x, e.y];
+  }
+  // Whom the cursor and the greeting (social.js pick) do not find: whoever lies knocked out at your feet (the body is not
+  // where they stood), and the people of the hamlets, who are not greeted with Y; in reach and in front
+  other() {
+    const g = this.game, p = this.p, list = g.social.candidates().filter(c => c.e.down?.kind === 'ko');
+    for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
+    const fx = p.face?.x ?? 0, fy = p.face?.y ?? 1;
+    let best = null, bd = Infinity;
+    for (const c of list) {
+      if (!this.target(c)) continue;
+      const [ex, ey] = this.at(c.e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy);
+      if (d >= bd || (d > 0.5 && (dx * fx + dy * fy) / d < 0.2)) continue;
+      bd = d; best = c;
+    }
+    return best;
   }
   // The punch lands, if they are still there
   land(P) {
     const g = this.game, p = this.p, c = P.c, e = c.e;
-    const dx = nearX(e.x, p.x) - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const [ex, ey] = this.at(e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1;
     const fx = p.face?.x ?? 0, fy = p.face?.y ?? 1;
-    if (d > REACH + 0.2 || (dx * fx + dy * fy) / d < FRONT || e.down) { Audio.swish(); return; }   // (it went into the air)
+    if (d > REACH + 0.2 || (dx * fx + dy * fy) / d < FRONT || e.dead || e.hidden || (e.down && e.down.kind !== 'ko')) { Audio.swish(); return; }   // (it went into the air)
     Audio.noiseHit(P.hook ? 150 : 190, 0.09, 0.55);
     if (g.scene === g.world) g.wildlife?.noise?.(p.x, p.y, EVENT.shout);
     const n = Math.round(rnd(MINE) * (P.hook ? 1.15 : 1)), dir = [dx / d, dy / d];
@@ -91,31 +140,38 @@ export class Brawl {
   }
 
   // ---------- neighbours ----------
-  hitNpc(c, n, dir) {
-    const g = this.game, id = c.id, e = c.e;
+  // by: the player whose punch it is, told by their game ('hn': this game moves that neighbour); null, yours
+  hitNpc(c, n, dir, by = null) {
+    const g = this.game, id = keyOf(c), e = c.e;
     // (another game moves them now: it is told, and it counts the punch)
     const R = this.remote.get(id);
-    if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]) }); g.social?.emote(e, 'stagger', { local: true }); return; }
+    if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]) }); this.lastHn = { id, t: g.time }; if (!e.down) g.social?.emote(e, 'stagger', { local: true }); return; }
     let F = this.npcs.get(id);
-    const first = !F, stranger = !!e.encounter;   // (a stranger of an encounter on the road: no law, no village; encounters.js)
+    // (stranger: of an encounter on the road, no law, no village, encounters.js; known: a neighbour, with the law and a friendship)
+    const first = !F, stranger = !!e.encounter, known = own(PEOPLE, id);
     if (!F) {
-      const temper = stranger ? e.temper || 'kind' : id === RAMIRO ? 'law' : PEOPLE[id]?.temper || 'kind';
-      F = { id, n: e, hp: HP, st: id === 'nilo' ? 'stand' : FIGHTERS.has(temper) ? 'fight' : id === RAMIRO ? 'stand' : 'flee', temper, t: 0, hitAt: g.time, punchT: rnd(NPC.every), seq: 0 };
+      const temper = known ? (id === RAMIRO ? 'law' : PEOPLE[id].temper || 'kind') : e.temper || (e.hired || TOUGH.has(e.trade) ? 'gruff' : 'kind');
+      F = { id, n: e, hp: HP, st: id === 'nilo' ? 'stand' : FIGHTERS.has(temper) ? 'fight' : id === RAMIRO ? 'stand' : 'flee', temper, t: 0, hitAt: g.time, punchT: rnd(NPC.every), seq: 0, tick: this.tick };
+      // (already on the ground, knocked out by somebody else: an encounter's loser. They stay there)
+      if (e.down?.kind === 'ko') Object.assign(F, { st: 'ko', hp: 0, t: KO_S });
+      e.bid = id;
       this.npcs.set(id, F);
       this.take(F);
     }
+    if (F.st === 'dead') return;
+    if (F.st === 'ko') { this.ground(F, c, dir, by); return; }
     F.hp -= n; F.hitAt = g.time; F.calm = 0;
     if (F.st === 'stand' && id !== 'nilo' && id !== RAMIRO) F.st = FIGHTERS.has(F.temper) ? 'fight' : 'flee';
     if (first || F.st === 'flee') F.fleeT = NPC.flee;
     // (the crime, the friendship and the village: once per fight, and again for a knock out)
-    if (first && !stranger) {
+    if (first && known) {
       g.law?.assaulted?.(id, e);
       g.rep?.change?.(-6, 'assault');
       if (id !== 'nilo') g.neighbors?.addPoints?.(id, -40);
       this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');
-    }
+    } else if (first && !stranger) this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch)
     if (stranger) g.encounters?.hit?.(e, F, first);
-    if (F.hp <= 0) { this.npcDown(F, dir); if (!stranger) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
+    if (F.hp <= 0) { this.npcDown(F, dir); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
     // (the blow: a step back and the head snapping)
     g.social?.emote(e, 'stagger', { local: true }); F.emK = 'stagger';
     if (id !== 'nilo') { e.x += dir[0] * 0.18; e.y += dir[1] * 0.18; }
@@ -125,7 +181,7 @@ export class Brawl {
   start(e, temper = 'gruff') {
     const g = this.game;
     if (!e?.id || this.npcs.has(e.id)) return;
-    const F = { id: e.id, n: e, hp: HP, st: 'fight', temper, t: 0, hitAt: g.time, punchT: 0.6, seq: 0 };
+    const F = { id: e.id, n: e, hp: HP, st: 'fight', temper, t: 0, hitAt: g.time, punchT: 0.6, seq: 0, tick: this.tick };
     this.npcs.set(e.id, F);
     this.take(F);
     this.stanceUntil = g.time + STANCE_S;
@@ -134,9 +190,12 @@ export class Brawl {
   take(F) {
     const n = F.n;
     if (F.id === 'nilo') return;
+    if (!n.def && !n.encounter) { n.pose = null; return; }   // (a traveller, a hired hand, a hamlet's: no routine to take them from)
     n.pose = null; delete n.yaw; n.hidden = n.atHome = n.asleep = n.meal = n.still = false; n.spot = null; n.path = ['brawl']; n.node = 'brawl'; n.lag = 0; n.hold = 0;
   }
   loose(F) { const n = F.n; n.fight = false; n.down = null; delete n.gait; n.vx = n.vy = 0; if (F.id !== 'nilo') { n.path = []; n.now = null; n.wayOf = null; } }
+  // Is their body this game's now (a fight of its own, or another game's word of one)?
+  holds(id) { return this.npcs.has(id) || this.remote.has(id); }
   npcDown(F, dir) {
     const e = F.n;
     F.st = 'ko'; F.t = KO_S; e.fight = false;
@@ -144,18 +203,62 @@ export class Brawl {
     Audio.noiseHit(110, 0.2, 0.6);
     this.sendNpc(F, true);
   }
+  // A blow on somebody knocked out on the ground: the body jolts and stays down longer; at LETHAL of them, dead
+  ground(F, c, dir, by) {
+    const g = this.game, e = F.n;
+    F.ground = (F.ground || 0) + 1; F.hitAt = g.time; F.t = Math.max(F.t, GROUND_KO);
+    Audio.noiseHit(120, 0.16, 0.6);
+    if (F.ground >= LETHAL) { this.kill(F, c, dir, by); return; }
+    e.down = { seq: ++this.seq, kind: 'ko', v: [dir[0] * 0.3, 0.5, dir[1] * 0.3], hit: 'torso', hv: [dir[0] * 1.6, 1.2, dir[1] * 1.6] };
+    this.sendNpc(F, true);
+  }
+  // Dead: the body lies there, loose (this game holds it BODY_S, or until you are BODY_FAR away), and the world is told
+  kill(F, c, dir, by) {
+    const g = this.game, e = F.n;
+    F.st = 'dead'; F.t = BODY_S; e.fight = false; e.dead = true;
+    e.down = { seq: ++this.seq, kind: 'dead', v: [dir[0] * 0.3, 0.4, dir[1] * 0.3], hit: 'head', hv: [dir[0] * 2, 0.8, dir[1] * 2] };
+    Audio.noiseHit(85, 0.3, 0.7);
+    this.sendNpc(F, true);
+    // (an encounter's stranger: nobody's record, no law; the encounter ends with them there)
+    if (e.encounter) { g.gather?.float?.(t('brawl.dead_them', { name: c.name }), '#ff8a7a'); g.encounters?.died?.(e); return; }
+    g.deaths?.kill(F.id, e, daysOf(F.id));
+    // (whose crime it is: whoever landed the last blow; another player's, their own game is told)
+    if (by) this.send({ a: 'kd', id: F.id, to: by });
+    else this.murdered(F.id, e, c.name);
+  }
+  // You killed them. A neighbour will remember it (neighbors.js greeting). Seen by somebody (stealth.js: reputation.js
+  // witness) or done in the village by day: the crime, the village's reputation and, of a neighbour, the gossip
+  murdered(id, e, name) {
+    const g = this.game, N = g.neighbors, known = own(PEOPLE, id);
+    g.gather?.float?.(t('brawl.dead_them', { name }), '#ff8a7a');
+    if (known && N) { const f = N.friend(id); f.pts = 0; f.killed = g.days?.realDay ?? 0; }
+    const seen = g.rep?.witness?.(e.x, e.y, null) || null, open = inBounds(e.x, e.y) && !g.days?.isNight?.();
+    if (seen || open) {
+      const who = seen ? (seen.n === g.world?.nilo ? 'nilo' : seen.n.id) : null;
+      g.law?.murdered?.(id, e);
+      g.rep?.change?.(REP_MURDER, 'murder');
+      if (known) g.gossip?.news?.('murder', who || '*', id);
+      if (who) {
+        if (g.rep?.counts) N.addPoints(who, WITNESS_PTS);
+        const l = [...tList(`brawl.witness.${PEOPLE[who]?.temper}`), ...tList('brawl.witness')];
+        if (l.length) g.social?.say(seen.n, formatMessage(any(l), { name: this.p?.name || '', victim: name }), { name: PEOPLE[who]?.name || '' });
+      }
+    }
+    g.onSave?.();
+  }
   // neighbors.js update, for each neighbour: true when this (or another game's fight) moves them now
   drive(n, dt) {
-    const F = this.npcs.get(n.id);
+    const id = n.id ?? n.bid, F = id === undefined ? undefined : this.npcs.get(id);
+    if (F) F.tick = this.tick;
     if (F && F.n === n && F.st !== 'stand') { this.run(F, dt); return true; }
     if (F) return false;   // (standing where they are: Ramiro, whom the law moves; update runs it)
-    const R = this.remote.get(n.id);
+    const R = n.id === undefined ? undefined : this.remote.get(n.id);
     if (R) {
       if (this.game.time > R.until || R.st === 'end') { this.remote.delete(n.id); n.fight = false; n.down = null; delete n.gait; n.path = []; n.now = null; return false; }
       if (Math.hypot(R.x - n.x, R.y - n.y) > 12) { n.x = R.x; n.y = R.y; }
       const k = 1 - Math.exp(-dt * 10), dx = (R.x - n.x) * k, dy = (R.y - n.y) * k;
       n.vx = dt > 0 ? dx / dt : 0; n.vy = dt > 0 ? dy / dt : 0; n.x += dx; n.y += dy; n.step += Math.hypot(dx, dy) * 3.2;
-      n.gait = R.run ? 2 : 0; n.fight = R.st === 'fight'; n.down = R.dn; n.pose = null; n.hidden = false;
+      n.gait = R.run ? 2 : 0; n.fight = R.st === 'fight'; n.down = R.dn; n.pose = null; n.hidden = false; n.atHome = n.asleep = false;
       n.faceTo(Math.sin(R.yaw), Math.cos(R.yaw));
       return true;
     }
@@ -168,7 +271,11 @@ export class Brawl {
     const dx = nearX(p.x, n.x) - n.x, dy = p.y - n.y, d = Math.hypot(dx, dy) || 1;
     if (F.hp < HP && g.time - F.hitAt > REGEN_AFTER) F.hp = Math.min(HP, F.hp + REGEN * dt);
     n.fight = F.st === 'fight';
-    if (F.st === 'ko') {
+    if (F.st === 'dead') {
+      // (the body, where it fell: gone after a while or when you are far; then they are nowhere until their day, deaths.js)
+      n.vx = n.vy = 0;
+      if ((F.t -= dt) <= 0 || d > BODY_FAR) { this.end(F); return; }
+    } else if (F.st === 'ko') {
       n.vx = n.vy = 0;
       if ((F.t -= dt) <= 0) { n.down = null; F.st = 'up'; F.t = RISE_S + 0.4; this.sendNpc(F, true); }
     } else if (F.st === 'up') {
@@ -217,6 +324,11 @@ export class Brawl {
   }
   end(F) {
     this.npcs.delete(F.id);
+    // (a dead stranger of an encounter stays lying there until the encounter is over: encounters.js)
+    if (F.st === 'dead' && F.n.encounter) { F.n.vx = F.n.vy = 0; return; }
+    // (the body is gone: nowhere until their day, deaths.js; Nilo's is hidden there)
+    if (F.st === 'dead' && F.id === 'nilo') { this.sendNpc(F, true, true); return; }
+    if (F.st === 'dead') { F.n.hidden = true; if (F.n.resident) F.n.here = false; }
     this.loose(F);
     this.sendNpc(F, true, true);
   }
@@ -242,11 +354,23 @@ export class Brawl {
     if (!p.down) { const w = g.world; const x = p.x + dir[0] * 0.15, y = p.y + dir[1] * 0.15; if (!w?.blocked?.(x, y)) { p.x = x; p.y = y; } }
   }
 
+  // A blow while you lie knocked out: it takes real health (combat.js), and at nothing you die of it, as of anything else
+  // (survival only: in creative nothing hurts). You stay down a little longer
+  groundMe() {
+    const g = this.game, p = this.p, D = p?.down;
+    if (!p || g.dying || D?.kind !== 'ko') return;
+    D.until = Math.max(D.until, g.time + GROUND_KO);
+    this.lastHurt = g.time;
+    Audio.noiseHit(120, 0.16, 0.6);
+    if (g.combat?.survival) g.combat.hurt(GROUND_HP, 'beaten', 0);
+  }
+
   // ---------- players ----------
-  // A punch that landed on another player: their own game counts it ('hp', heard below), and this one waits to see them fall
+  // A punch that landed on another player: their own game counts it ('hp', heard below), and this one waits to see them
+  // fall (or, already knocked out, die)
   hitPlayer(c, n, dir) {
     this.send({ a: 'hp', to: c.id, n, dx: r2(dir[0]), dy: r2(dir[1]) });
-    this.hitP = { e: c.e, name: c.name, until: this.game.time + 1.5 };
+    this.hitP = { e: c.e, name: c.name, until: this.game.time + (c.e.down ? 2.5 : 1.5), ground: !!c.e.down };
   }
 
   // ---------- the network ----------
@@ -256,7 +380,9 @@ export class Brawl {
     const n = F.n, L = this.game.live;
     if (!L?.joined || Profile.server) return;
     const yaw = Math.atan2(n.dir?.[0] ?? 0, n.dir?.[1] ?? 1), D = n.down;
-    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait === 2 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2])] : undefined, em: now && F.emK ? F.emK : undefined });
+    if (!own(PEOPLE, F.id)) return;   // (a stranger's fight is this game's only: the others do not have that body)
+    // (dn's fifth: 1, dead; a game from before reads a knock-out)
+    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait === 2 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined });
     if (now) F.emK = null;
   }
   // A 'bw' from another player (live.js)
@@ -265,20 +391,28 @@ export class Brawl {
     if (!p || !peer?.id || g.scene !== g.world) return;
     const num = v => Number.isFinite(v) ? v : 0;
     if (m.a === 'npc' && typeof m.id === 'string' && Object.prototype.hasOwnProperty.call(PEOPLE, m.id)) {
-      if (![m.x, m.y, m.yaw].every(Number.isFinite) || !['fight', 'flee', 'ko', 'up', 'stand', 'end'].includes(m.st)) return;
+      if (![m.x, m.y, m.yaw].every(Number.isFinite) || !['fight', 'flee', 'ko', 'up', 'stand', 'dead', 'end'].includes(m.st)) return;
       const n = m.id === 'nilo' ? g.world.nilo : g.neighbors.people.find(q => q.id === m.id);
       if (!n) return;
-      const was = this.remote.get(m.id), dn = Array.isArray(m.dn) && Number.isFinite(m.dn[0]) ? (was?.dn?.raw === m.dn[0] ? was.dn : { raw: m.dn[0], seq: 1e6 + m.dn[0] + Math.random(), kind: 'ko', v: [num(m.dn[1]), num(m.dn[2]), num(m.dn[3])].map(v => Math.max(-8, Math.min(8, v))), hit: 'head' }) : null;
+      const was = this.remote.get(m.id), dn = Array.isArray(m.dn) && Number.isFinite(m.dn[0]) ? (was?.dn?.raw === m.dn[0] ? was.dn : { raw: m.dn[0], seq: 1e6 + m.dn[0] + Math.random(), kind: m.dn[4] === 1 ? 'dead' : 'ko', v: [num(m.dn[1]), num(m.dn[2]), num(m.dn[3])].map(v => Math.max(-8, Math.min(8, v))), hit: 'head' }) : null;
       if (this.npcs.has(m.id)) return;   // (this game moves them: its own word wins)
       this.remote.set(m.id, { x: m.x, y: m.y, yaw: m.yaw, run: !!m.run, st: m.st, dn, until: g.time + (m.st === 'end' ? 0.05 : REMOTE_S) });
+      if (m.st === 'dead') g.deaths?.expect(m.id);   // (dead here too from now, until the world's record says so: deaths.js)
       if (m.id === 'nilo') { n.down = dn; n.fight = m.st === 'fight'; }
       if (typeof m.em === 'string' && ['punch', 'hook', 'stagger'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
       return;
     }
     // (a punch to a neighbour this game moves, from another player: counted here)
     if (m.a === 'hn' && typeof m.id === 'string') {
-      const F = this.npcs.get(m.id), d = Math.hypot(num(m.dx), num(m.dy)) || 1;
-      if (F && F.st !== 'ko' && F.st !== 'up') this.hitNpc({ kind: 'npc', id: m.id, e: F.n, name: PEOPLE[m.id]?.name || '' }, Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d]);
+      const F = own(PEOPLE, m.id) ? this.npcs.get(m.id) : null, d = Math.hypot(num(m.dx), num(m.dy)) || 1, e = peer.entity;
+      // (knocked out too: their blows on the ground count here, and the last one is their crime, 'kd')
+      if (F && F.st !== 'up' && F.st !== 'dead' && e && Math.hypot(nearX(e.x, F.n.x) - F.n.x, e.y - F.n.y) <= REACH + 2.5) this.hitNpc({ kind: 'npc', id: m.id, e: F.n, name: PEOPLE[m.id]?.name || '' }, Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.id);
+      return;
+    }
+    // (the neighbour you were punching, whom another game moves, died of your blow: the crime is yours)
+    if (m.a === 'kd' && m.to === me() && typeof m.id === 'string' && own(PEOPLE, m.id)) {
+      const L = this.lastHn, n = m.id === 'nilo' ? g.world.nilo : g.neighbors.people.find(q => q.id === m.id);
+      if (n && L?.id === m.id && g.time - L.t < 4) { this.lastHn = null; this.murdered(m.id, n, PEOPLE[m.id].name); }
       return;
     }
     // (a punch to you: it counts, as a neighbour's does; not where target() would not let one go, nor from too far)
@@ -287,7 +421,8 @@ export class Brawl {
       if (!e || Math.hypot(nearX(e.x, p.x) - p.x, e.y - p.y) > REACH + 1.5) return;
       if (p.mount || p.boat || p.aboard || p.swim || g.gamemode === 'spectator') return;
       const d = Math.hypot(num(m.dx), num(m.dy)) || 1;
-      this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name);
+      if (p.down?.kind === 'ko') this.groundMe();
+      else this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name);
     }
   }
 
@@ -295,13 +430,22 @@ export class Brawl {
     const g = this.game, p = this.p;
     if (!p) return;
     const P = this.pending;
+    this.tick++;
     if (P && (P.t -= dt) <= 0) { this.pending = null; if (!p.down) this.land(P); }
     // (Nilo, who is not one of the walking neighbours, and whoever only stands: run here)
-    for (const F of [...this.npcs.values()]) if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);
+    for (const F of [...this.npcs.values()]) {
+      if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);
+      // (a stranger whose owner no longer moves them, gone with their encounter or left behind on the road: forgotten)
+      else if (!own(PEOPLE, F.id) && this.tick - F.tick > STALE) { this.npcs.delete(F.id); F.n.fight = false; }
+    }
+    // (and Nilo's body as another game says it lies: its word over, he is as he was)
+    const RN = this.remote.get('nilo'), nilo = g.world?.nilo;
+    if (RN && (g.time > RN.until || RN.st === 'end')) { this.remote.delete('nilo'); if (nilo) { nilo.down = null; nilo.fight = false; } }
     if (this.hp < HP && g.time - this.lastHurt > REGEN_AFTER) this.hp = Math.min(HP, this.hp + REGEN * dt);
     p.fight = this.stance;
     // (the player your last punch landed on, knocked out by it: said as a neighbour's is)
     const K = this.hitP;
-    if (K && (K.e.down || g.time > K.until)) { this.hitP = null; if (K.e.down?.kind === 'ko') g.gather?.float?.(t('brawl.ko_them', { name: K.name }), '#ffb0a0'); }
+    if (K?.ground) { if (K.e.down?.kind === 'dead') { this.hitP = null; g.gather?.float?.(t('brawl.dead_them', { name: K.name }), '#ff8a7a'); } else if (g.time > K.until) this.hitP = null; }
+    else if (K && (K.e.down || g.time > K.until)) { this.hitP = null; if (K.e.down?.kind === 'ko') g.gather?.float?.(t('brawl.ko_them', { name: K.name }), '#ffb0a0'); }
   }
 }

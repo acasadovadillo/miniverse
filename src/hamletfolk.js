@@ -26,7 +26,7 @@ export function residentsOf(places, poi) {
   if (list !== undefined) return list;
   const L = places.planOf(poi);
   list = null;
-  const make = (i, trade, stops, name) => { const q = lookOf(poi.id, i, trade, name), who = new Person({ x: stops.work[0], y: stops.work[1], look: q.look }); return Object.assign(who, { name: name || q.name, trade, stops, here: false, resident: true, place: poi.key, at: null, path: [] }); };
+  const make = (i, trade, stops, name) => { const q = lookOf(poi.id, i, trade, name), who = new Person({ x: stops.work[0], y: stops.work[1], look: q.look }); return Object.assign(who, { name: name || q.name, trade, stops, here: false, resident: true, place: poi.key, fid: `hf:${poi.key}:${i}`, at: null, path: [] }); };   // (fid: their key in a fist fight and among the dead, brawl.js, deaths.js)
   if (poi.kind === 'aldea' && poi.form && L) {
     const homes = L.homes.filter(h => !h.empty), n = Math.min(3, homes.length, L.work.length, 1 + Math.floor(ihash(poi.id, 51, 7177) * 3));
     list = [];
@@ -45,7 +45,12 @@ export function residentsOf(places, poi) {
 export function stopAt(h, i = 0) { h -= i * 0.4; return h >= NIGHT[0] || h < NIGHT[1] ? 'home' : h < 13 ? 'work' : h < 14.5 ? 'home' : h < 19 ? 'work' : 'square'; }
 export function updateResidents(places, dt) {
   const g = places.game, p = g.player, h = g.days?.localHour ?? 12;
+  const B = g.brawl, D = g.deaths?.any() ? g.deaths : null;
   for (const list of places.folk?.values() || []) for (const [i, who] of (list || []).entries()) {
+    if (B?.drive(who, dt)) continue;   // (in a fist fight, or lying dead of one: brawl.js moves them)
+    // (dead of somebody's fists, deaths.js: nowhere until the next day; back, where their hour has them)
+    if (D?.gone(who.fid)) { who.here = false; who.dead = true; who.hidden = false; who.down = null; who.vx = who.vy = 0; continue; }
+    if (who.dead || who.hidden) { who.dead = who.hidden = false; who.at = null; }
     const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = stopAt(h, i), to = who.stops[want];
     if (who.at === null || (far && who.at !== want)) { who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
     if (who.at !== want) { who.at = want; who.here = true; who.path = who.stops.mid && Math.hypot(who.x - to[0], who.y - to[1]) > 9 ? [who.stops.mid, to] : [to]; }

@@ -32,7 +32,7 @@ export class Stealth {
   watchers() {
     const g = this.game, w = g.world, out = [];
     if (!w || g.scene !== w) return out;
-    if (w.nilo) out.push(['nilo', w.nilo]);
+    if (w.nilo && !w.nilo.hidden && !w.nilo.down) out.push(['nilo', w.nilo]);
     for (const n of g.neighbors?.people || []) if (!n.hidden && !n.asleep && !n.down) out.push([n.id, n]);
     return out;
   }
