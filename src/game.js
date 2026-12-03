@@ -114,6 +114,7 @@ import { Rumours } from './rumours.js';
 import { Dive } from './dive.js';
 import { Tracks } from './tracks.js';
 import { NatureBook } from './nature.js';
+import { Physics3D } from './physics3d.js';
 
 // Lo que ya no existe en el juego y lo que costó. Al cargar una partida se quita de donde esté (la mochila, los cofres, las
 // alforjas, el correo o puesto en el mundo) y, si no, quedaría un objeto sin datos que rompe la mochila. Devuelve lo que
@@ -1502,6 +1503,8 @@ export class Game {
     if (!this.live.guest) this.world.clock += dt;   // (jugando en el mundo de otro, la hora la lleva él)
     try { this.gather.update(dt); } catch (e) { reportFault(e, 'Gather.update'); }
     this.hook('update', dt);
+    // (Rapier, only while something holds it: a vehicle driven here. Isolated like the systems)
+    if (Physics3D.live) try { Physics3D.tick(dt, this.scene); } catch (e) { reportFault(e, 'Physics3D.tick'); }
     if (keys.use && !this.busy && !this.jumping && !this.build.on && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js)
     if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
     p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul();
