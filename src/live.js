@@ -31,6 +31,8 @@ import { BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
+import { Track } from './interp.js';
+import { apagada } from './opciones.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -42,6 +44,7 @@ const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // lo de todos, la 
 const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánto manda entera la foto de lo de todos por elementos
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
 const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
+const INTERP_ON = !apagada('interp');     // (drawn from a timed buffer, interp.js; ?interp=0: the lerp towards the last message, as before)
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
@@ -73,11 +76,19 @@ class RemotePlayer extends Person {
   constructor(peer) {
     super({ x: 0, y: 0, look: peer.look });
     Object.assign(this, { remote: true, id: peer.id, name: peer.name, z: 0, yaw: null, held: null, swing: 0, swingItem: null, cooldown: 0, to: null, fresh: true, kitKey: '' });
+    this.track = INTERP_ON ? new Track() : null; this.at3 = [0, 0, 0];   // (where it is drawn: a timed buffer, interp.js)
   }
-  // now: this game's clock (g.time), the start of a horse's new act (as the rider's own p.horseAct.t)
-  apply(st, now = 0) {
+  // now: this game's clock (g.time), the start of a horse's new act (as the rider's own p.horseAct.t). at: when it arrived
+  // (ms, performance.now: the tests pass their own)
+  apply(st, now = 0, at = performance.now()) {
     this.to = [st.x, st.y, st.z || 0]; this.floor = st.fl || 0;   // (fl: la roca que pisa)
-    if (this.fresh || Math.hypot(st.x - this.x, st.y - this.y) > SNAP) { [this.x, this.y, this.z] = this.to; this.fresh = false; this.feet = null; }
+    // (with the buffer, a jump is measured from its last message, not from where it is drawn, ~0.1 s behind: a galloping
+    // rider is not put ahead at every late message)
+    if (this.fresh || (!this.track && Math.hypot(st.x - this.x, st.y - this.y) > SNAP)) { [this.x, this.y, this.z] = this.to; this.fresh = false; this.feet = null; this.track?.clear(); }
+    // (ts: the sender's clock, ms. A game from before sends none: the lerp of before, the buffer stays empty; by arrival
+    // times alone, messages that come in pairs made it jerkier than the lerp)
+    if (!Number.isFinite(st.ts)) this.track?.clear();
+    else if (this.track?.push(st.x, st.y, st.z || 0, at, st.ts)) this.feet = null;
     // (ba: bathing in a tub, Plan E: the pose goes as a sit and is read back as 'bath'. A game from before sends no ba)
     this.bathing = !!st.ba && Array.isArray(st.po) && st.po[0] === 0;
     this.pose = st.po ? { kind: this.bathing ? 'bath' : POSES[st.po[0]], yaw: st.po[1], h: st.po[2] } : null;   // (sentado o tumbado)
@@ -151,23 +162,31 @@ class RemotePlayer extends Person {
   // w: el mundo, si está en él. z va sobre el suelo de donde pisa (surfaceAt); junto a lo cavado, ese suelo cambia de golpe
   // de una casilla a otra, y suavizando z aparte de x e y se le veía subir antes de caer al hoyo o hundido en el fondo al
   // salir. Ahí se suaviza la altura de los pies, y z sale de ella y del suelo de donde va ahora
-  update(dt, w) {
+  // at: this game's clock in ms, as in apply. The buffer gives where it is now; a passenger (a boat's or a cart's bench) is
+  // put each frame by crew.js or cart.js in to, and goes there as before
+  update(dt, w, at = performance.now()) {
     if (!this.to) return;
-    const k = 1 - Math.exp(-dt * 12);
-    let [x, y, z] = this.to;
+    const k = 1 - Math.exp(-dt * 12), T = this.track && !this.aboard ? this.track.sample(at, this.at3) : null;
+    let [x, y, z] = T || this.to;
+    if (T) { this.toAge = 0; this.depthAt(w); this.x = x; this.y = y; return this.lift(dt, w, k, x, y, z, true); }
     if (this.rideV > 0 && this.yaw !== null) {
       this.toAge = Math.min(RIDE_LEAD, (this.toAge || 0) + dt);
       x += Math.sin(this.yaw) * this.rideV * this.toAge; y += Math.cos(this.yaw) * this.rideV * this.toAge;
     }
-    // (el agua donde va, para dibujarlo: con los pies en el fondo vadeando, o nadando; ver actors.js)
-    this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0;   // (el espectador vuela: como en su juego, sin agua)
+    this.depthAt(w);
+    return this.lift(dt, w, k, x, y, z, false);
+  }
+  // (el agua donde va, para dibujarlo: con los pies en el fondo vadeando, o nadando; ver actors.js)
+  depthAt(w) { this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0; }   // (el espectador vuela: como en su juego, sin agua)
+  // The height, sinking and diving towards (x, y, z); placed: x and y are already there (the buffer), and z too away from digs
+  lift(dt, w, k, x, y, z, placed) {
     this.sink = (this.sink || 0) + ((this.sinkTo || 0) - (this.sink || 0)) * k;
     this.dive = (this.dive || 0) + ((this.diveTo || 0) - (this.dive || 0)) * k;
     if (this.dive < 1e-3 && !this.diveTo) this.dive = 0;
     const dug = !!w && !this.boat && (w.digNear?.(x, y) || w.digNear?.(this.x, this.y));
     if (dug) this.feet ??= w.surfaceAt(this.x, this.y) + this.z;
-    this.x += (x - this.x) * k; this.y += (y - this.y) * k;
-    if (!dug) { this.z += (z - this.z) * k; this.feet = null; return; }
+    if (!placed) { this.x += (x - this.x) * k; this.y += (y - this.y) * k; }
+    if (!dug) { this.z = placed ? z : this.z + (z - this.z) * k; this.feet = null; return; }
     this.feet += (w.surfaceAt(x, y) + z - this.feet) * k;
     this.z = this.feet - w.surfaceAt(this.x, this.y);
   }
@@ -1021,6 +1040,7 @@ export class Live {
     const key = JSON.stringify(st);
     if (this.sent < SEND_EVERY || (key === this.lastSent && this.sent < IDLE_EVERY)) return;
     this.sent = 0; this.lastSent = key;
+    st.ts = Math.round(performance.now());   // (this game's clock, ms, for the others' timed buffer: interp.js. After key: standing still stays still)
     this.net.send(st);
   }
   // Los demás jugadores que están en esta escena (para dibujarlos)
