@@ -1266,8 +1266,10 @@ export class Actors {
     if (!E || m.swimK > 0.5) { delete e.emote; if (m.emTw) { m.emTw = false; for (const A of P.arms) A.rotation.y = 0; } return; }
     a.t += dt;
     const k = Math.min(1, a.t / E.dur), w = Math.max(0, Math.min(1, k / 0.18, (1 - k) / 0.22)), sm = w * w * (3 - 2 * w);
-    // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold)
-    const one = E.tool ? P.toolArm : player ? 1 - P.toolArm : P.toolArm, arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount;
+    // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. A fight's blows go with both
+    // hands in turn, brawl.js: the straight one with the free hand, the hook with the other unless it holds something)
+    const off = 1 - P.toolArm, one = E.tool ? P.toolArm : a.k === 'punch' ? off : a.k === 'hook' ? (m.holding || e.tool ? off : P.toolArm) : player ? off : P.toolArm;
+    const arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount;
     for (const i of arms) {
       const q = E.pose(k, i === 0 ? -1 : 1, ride, a.amp), A = P.arms[i], F = P.fore?.[i];
       if (q.ax !== undefined) A.rotation.x += (q.ax - A.rotation.x) * sm;
@@ -1283,6 +1285,7 @@ export class Actors {
     if (q.drop && !ride && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
     if (q.hx) P.head.rotation.x += q.hx * sm;
     if (q.tx) P.torso.rotation.x += q.tx * sm;
+    if (q.ty) P.torso.rotation.y += q.ty * sm * (one === 0 ? -1 : 1);   // (the hitting shoulder forward: + brings the right one)
     P.head.rotation.z = (q.hz || 0) * sm;
     if (k >= 1) { delete e.emote; P.head.rotation.z = 0; }
   }
@@ -1556,8 +1559,8 @@ export const EMOTES = {
   // kiss (the wedding, missions/wedding.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
   // tilted, held a moment and back
   // (a fist fight, brawl.js: a straight one from the guard, and a hook from the side across; each lands about a third in)
-  punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, hx: -0.06 }; } },
-  hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, hx: -0.05 }; } },
+  punch: { dur: 0.42, pose: (k, s) => { const x = k < 0.32 ? ease(k / 0.32) : Math.max(0, 1 - (k - 0.32) / 0.5); return { ax: -1.25 - 0.32 * x, az: s * (0.28 - 0.24 * x), fx: -2.05 + 1.95 * x, tx: 0.1 + 0.12 * x, ty: -0.18 * x, hx: -0.06 }; } },
+  hook: { dur: 0.5, pose: (k, s) => { const x = k < 0.36 ? ease(k / 0.36) : Math.max(0, 1 - (k - 0.36) / 0.5); return { ax: -1.3 - 0.15 * x, az: s * (0.95 - 1.25 * x), fx: -1.55 + 0.25 * x, tx: 0.08 + 0.16 * x, ty: -0.45 * x, hx: -0.05 }; } },
   // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item)
   bite: { dur: 1.6, tool: true, pose: (k, s) => { const p = Math.max(0, Math.sin(k * Math.PI * 2.2)); return { ax: -0.95 - 0.75 * p, az: -s * 0.25, fx: -1.5 - 0.65 * p, hx: 0.06 }; } },
   // (down to the ground, crouching, both hands to it, and up: picking something up)

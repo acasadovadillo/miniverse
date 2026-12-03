@@ -258,7 +258,10 @@ export class Player extends Person {
     const base = this.swim ? (tier < 2 && this.dive > 0.3 ? DIVE_SPEED : GAIT.swim[tier])
       : this.crouch ? CROUCH_SPEED : (this.boat ? GAIT.row : this.mount ? GAIT.ride : GAIT.foot)[tier];
     const afootNow = !this.swim && !this.boat && !this.mount, mul = walkMul(this.speedMul || 1, afootNow && (tier === 0 || this.crouch));
-    const speed = base * (this.swim ? 1 : wade) / (l || 1) * mul * (this.boat ? BOAT_MUL : 1);
+    // (a punch thrown: the body keeps facing whom it hits until the blow lands, the feet almost planted; brawl.js use)
+    const lock = this.faceLock && this.faceLock.until > performance.now() && !rising && !this.mount && !this.boat && !this.aboard && !this.swim && !this.pushing && !CAM.first ? this.faceLock : null;
+    if (!lock) this.faceLock = null;
+    const speed = base * (this.swim ? 1 : wade) / (l || 1) * mul * (this.boat ? BOAT_MUL : 1) * (lock ? 0.45 : 1);
     // (nadando, cada brazada lleva; letting go of the keys always stops, at any speed and on anything: on foot, riding,
     // rowing and pushing in a fifth of a second or so, swimming in under half a second: STOP_SWIM)
     const onFoot = !this.swim && !this.boat && !this.aboard && !this.mount && !this.ghost && !this.pushing, sp0 = Math.hypot(this.vx, this.vy);
@@ -379,7 +382,7 @@ export class Player extends Person {
     // En primera persona se mira hacia donde mira la cámara (y lo de delante es lo que se ve)
     if (CAM.first) { const [fx, fy] = screenToWorld(0, -1); want = { x: fx, y: fy }; this.dir = [fx, fy]; [this.view, this.flip] = viewFor(0, -1); }
     if (R) { this.face = R.face; this.dir = R.dir; this.pushPen = 0; }   // (the horse turns at its own rate: the camera and the keys only say where to)
-    else if (!push) { if (want) this.face = want; this.pushPen = 0; }
+    else if (!push) { if (lock) { this.face = { x: lock.x, y: lock.y }; this.dir = [lock.x, lock.y]; } else if (want) this.face = want; this.pushPen = 0; }
     else { this.turnPushed(want, dt, scene, B, bfeet); this.dir = [this.face.x, this.face.y]; }   // (the body faces as the wheelbarrow does: the drawing turns it by dir)
     // Lo que se pisa: subiendo a una roca, se sube con ella (deprisa, sin saltar); bajando poco, se baja con ella; si
     // no, se cae

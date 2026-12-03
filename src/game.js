@@ -1499,7 +1499,7 @@ export class Game {
     if (!this.live.guest) this.world.clock += dt;   // (jugando en el mundo de otro, la hora la lleva él)
     try { this.gather.update(dt); } catch (e) { reportFault(e, 'Gather.update'); }
     this.hook('update', dt);
-    if (keys.use && !this.busy && !this.jumping && !this.build.on) this.gather.use(true);
+    if (keys.use && !this.busy && !this.jumping && !this.build.on && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js)
     if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
     p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul();
     // (the three speeds, entities.js GAIT: the load and the arms stop the sprint, carry.js; overloaded or pushing the wheelbarrow,

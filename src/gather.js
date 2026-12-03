@@ -346,6 +346,8 @@ export class Gathering {
     if (auto && def?.tool === 'pala') return;   // (la pala, clic a clic: mantenido, cavaría y soltaría sin parar)
     if (!g.scene.harvestablesNear) return;
     const tool = def?.tool || null, tier = def?.tier || 1, t = this.target;
+    // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
+    if (!auto && !held && !t?.obj && g.brawl?.air?.()) return;
     this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower)
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
