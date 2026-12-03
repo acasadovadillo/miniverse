@@ -4026,7 +4026,7 @@ async function soloTests(game) {
       const [cx, cy] = freeTile(game, [[62, 47], [63, 47], [61, 47], [62, 46]]), I = inv(); W_place(game, cx, cy, 'cofre'); const box = game.world.chestAt(cx, cy);
       box[0] = { id: 'madera', n: 10 }; box[1] = { id: 'piedra', n: 7 }; game.world.chestTouched(cx, cy);
       game.onChest(box, [cx, cy]); check(W.isOpen('s-chest'), 'no se abre');
-      const cells = () => document.querySelectorAll('#ch-grid .slot'), click = el => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      const cells = () => document.querySelectorAll('#ch-grid .slot'), click = el => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };   // (a click acts on release: a press may start a drag)
       const wood = I.count('madera'); click(cells()[0]); check(I.count('madera') === wood + 10 && !game.world.chestAt(cx, cy)[0], 'no saca');
       // Llega un cambio de otro jugador (el array del trozo es otro): se sigue leyendo el de verdad
       const d = game.world.delta(Math.floor(cx / CHUNK), Math.floor(cy / CHUNK)); d.chest[`${cx},${cy}`] = [null, { id: 'piedra', n: 7 }, ...Array(16).fill(null)];
@@ -5692,9 +5692,9 @@ async function soloTests(game) {
         c.fill(null); c[0] = { id: 'trucha', n: 2, g: 500, day: day - 1 }; c[1] = { id: 'trucha', n: 1, g: 2400, day, tr: 1, cm: 60 }; c[2] = { id: 'carpa', n: 4, g: 900, day: day - 7 }; I.add('trucha', 3, { g: 800, day }); I.add('trucha', 2, { g: 800, day: day - 1 });
         game.onChest(c, [tx, ty]);
         try {
-          const cells = [...document.querySelectorAll('#ch-grid .slot')], from = k => cells[k].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          const cells = [...document.querySelectorAll('#ch-grid .slot')], from = k => { cells[k].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); cells[k].dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };
           check(cells[1].querySelector('.trophy') && cells[1].title.includes('60 cm'), `the cell: ${cells[1].title}`);
-          const mineOf = d => I.slots.findIndex(q => q?.id === 'trucha' && q.day === d && !q.tr), to = k => { const el = k < HOTBAR || !I.weight ? [...document.querySelectorAll('#ch-bag > .slot')][k] : document.querySelector(`#ch-pack [data-i="${k}"]`); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
+          const mineOf = d => I.slots.findIndex(q => q?.id === 'trucha' && q.day === d && !q.tr), to = k => { const el = k < HOTBAR || !I.weight ? [...document.querySelectorAll('#ch-bag > .slot')][k] : document.querySelector(`#ch-pack [data-i="${k}"]`); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };
           to(mineOf(day - 1)); check(c[0].n === 4 && c[0].g === 650, `put in: ${JSON.stringify(c[0])}`); to(mineOf(day)); check(c.some(q => q?.id === 'trucha' && q.day === day && !q.tr && q.n === 3), 'another day joined'); check(!I.count('trucha'), 'left behind');
           from(1); check(I.slots.some(q => q?.tr && q.cm === 60 && q.g === 2400) && !c[1], 'the trophy did not come whole'); from(2); check(I.count('rotten_fish') === 4 && !c[2], `what had gone off: ${JSON.stringify(I.slots.filter(Boolean))}`);
         } finally { game.windows?.close?.('s-chest'); }

@@ -208,8 +208,9 @@ export function toList(inv, i) {
 }
 
 // The side of the backpack in the chest window: the load and the rows (onPick(i): to the chest)
-// top: from the top of the list (the window has just opened). arms: the kg of what the arms carry
-export function packRows(parent, inv, onPick, { top = false, arms = 0 } = {}) {
+// top: from the top of the list (the window has just opened). arms: the kg of what the arms carry. bind(row): the
+// row's own handlers instead of onPick on a press (the chest window: a click or a drag, ui/chest.js)
+export function packRows(parent, inv, onPick, { top = false, arms = 0, bind = null } = {}) {
   style();
   let el = $('ch-pack');
   if (!el) {
@@ -219,7 +220,7 @@ export function packRows(parent, inv, onPick, { top = false, arms = 0 } = {}) {
   }
   loadLine(el.children[0], inv, arms);
   if (top) el.children[1].scrollTop = 0;
-  paintRows(el.children[1], inv, rowsOf(inv), null, row => row.addEventListener('pointerdown', e => { e.preventDefault(); onPick(+row.dataset.i); }));
+  paintRows(el.children[1], inv, rowsOf(inv), null, bind || (row => row.addEventListener('pointerdown', e => { e.preventDefault(); onPick(+row.dataset.i); })));
   moreBelow(el.children[1], el.children[2]);
   return el;
 }
