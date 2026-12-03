@@ -21,7 +21,7 @@ export class Down {
     const g = this.game, p = this.p;
     if (!p || !g.scene || p.ghost || g.gamemode === 'spectator' || p.swim || p.boat || p.aboard || p.mount) return false;
     g.doorWalk?.cancel(); g.rest?.cancelWalk?.(); g.prompts?.stop?.();
-    if (p.pose) { p.pose = null; p.sleeping = false; p.bathing = false; if (g.rest) g.rest.back = null; }
+    if (p.pose) { p.pose = null; p.sleeping = false; p.bathing = false; if (g.rest) { g.rest.back = null; g.rest.hipAt = null; } }
     // (something big in the arms falls with you)
     if (g.carry?.held) { try { const tile = g.carry.dropTile() || [Math.floor(p.x), Math.floor(p.y)]; g.carry.putAt(tile); } catch { /* left as it is */ } }
     p.down = { seq: ++this.seq, kind, v: [v[0], v[1], v[2]], hit, hv, until: kind === 'dead' ? Infinity : g.time + s };
