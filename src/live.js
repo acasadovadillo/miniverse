@@ -45,6 +45,10 @@ const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánt
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
 const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
 const INTERP_ON = !apagada('interp');     // (drawn from a timed buffer, interp.js; ?interp=0: the lerp towards the last message, as before)
+// Taking from the ground, playing together: whoever runs the world says who gets it (grab and got), so two never take the
+// same thing. ?pickup=0: optimistic, as before. ASK_WAIT: s before a guest asks again; LEFT_KEEP: s the host remembers
+// what is left of a drop it did not see thrown (a guest's word on its count is taken once, then the host's)
+const PICKUP_ON = !apagada('pickup'), ASK_WAIT = 3, LEFT_KEEP = 600, LEFT_MOST = 400;
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
@@ -323,7 +327,7 @@ export class Live {
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
-    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1 }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js)
+    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground)
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
@@ -407,7 +411,7 @@ export class Live {
     let peer = this.peers.get(conn);
     if (m.t === 'hi') {
       const was = peer?.playing, wasHost = peer?.host;
-      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law };
+      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk };
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
@@ -607,11 +611,17 @@ export class Live {
       case 'drop':
         if (this.joined && g.world) g.gather.drops.push({ id: m.id, extra: m.extra, count: m.k || 1, ttl: m.ttl, x: m.x, y: m.y, z: m.z, vz: m.vz, t: m.dt, scene: g.world, nid: m.n, owner: peer.id, free: !!m.free, back: !!m.back, born: g.time });
         break;
+      // (k: what is left of it, when only part was taken; without k, or from a game from before, all of it. To whoever
+      // runs the world it is also the word that it is gone: a late ask for it gets nothing)
       case 'take': {
-        const i = g.gather.drops.findIndex(d => d.nid === m.n);
-        if (i >= 0) g.gather.drops.splice(i, 1);
+        if (typeof m.n !== 'string') break;
+        const i = g.gather.drops.findIndex(d => d.nid === m.n), k = Number.isInteger(m.k) && m.k > 0 ? m.k : 0;
+        if (i >= 0) { if (k) g.gather.drops[i].count = Math.min(g.gather.drops[i].count || 1, k); else g.gather.drops.splice(i, 1); }
+        if (this.role === 'host' && !fromHost) this.leftOf(m.n, k);
         break;
       }
+      case 'grab': if (this.role === 'host' && this.joined && this.takes(peer)) this.grabbed(conn, m); break;   // (a guest asks to take a drop)
+      case 'got': if (fromHost) this.gotten(m); break;   // (and the answer: how many are theirs)
     }
   }
   // Si lo que pide alguien vale como de un op: lo es, o es el mundo del servidor (lo dice el servidor)
@@ -972,7 +982,60 @@ export class Live {
     const age = this.game.time - d.born;
     return d.owner === Profile.id ? !d.free || age > GIVE_FIRST : d.free || age > MINE_FIRST;
   }
-  taken(d) { if (d.nid && this.joined) this.net?.send({ t: 'take', n: d.nid }); }
+  // Taken here (left: how many stay on the ground; 0, all of it): the others are told, and whoever runs the world notes it
+  taken(d, left = 0) {
+    if (!d.nid || !this.joined) return;
+    this.net?.send({ t: 'take', n: d.nid, k: left > 0 ? left : undefined });
+    if (this.role === 'host') this.leftOf(d.nid, left);
+  }
+  // (a guest) Is taking d from the ground whoever runs the world's to say? Not alone, not with a game from before as host,
+  // and not what only this game may take yet (what it broke, its first MINE_FIRST s: the others wait longer, see mayTake)
+  asks(d) {
+    if (!PICKUP_ON || !this.guest || !this.joined || !d.nid || this.hostConn === null || !this.host?.pk) return false;
+    return !(d.owner === Profile.id && !d.free && this.game.time - d.born <= MINE_FIRST);
+  }
+  // (a guest) Ask for n of d (once every ASK_WAIT s while unanswered): it stays at your feet meanwhile
+  grab(d, n) {
+    const g = this.game;
+    if (d.ask !== undefined && g.time - d.ask < ASK_WAIT) return;
+    d.ask = g.time;
+    const A = (this.asked ||= new Map());
+    A.set(d.nid, { id: d.id, extra: d.extra, at: g.time });
+    if (A.size > 64) for (const [k, v] of A) if (g.time - v.at > 60) A.delete(k);   // (never answered: the host went away)
+    this.net.send({ t: 'grab', n: d.nid, k: n, c: d.count || 1 }, this.hostConn);
+  }
+  // (a guest) The answer: m.k of it are yours (0: somebody was first, and it is gone). The drop itself goes or shrinks with
+  // the 'take' that comes right after it (until then it is not asked for again); what does not fit now (the backpack filled
+  // meanwhile) goes back to the ground
+  gotten(m) {
+    const g = this.game, a = typeof m.n === 'string' ? this.asked?.get(m.n) : null;
+    if (!a) return;
+    this.asked.delete(m.n);
+    const k = Number.isInteger(m.k) && m.k > 0 ? Math.min(m.k, LEFT_MOST) : 0, i = g.gather.drops.findIndex(d => d.nid === m.n);
+    if (!k) { if (i >= 0) g.gather.drops.splice(i, 1); return; }
+    if (!g.player) return;
+    const left = g.inv.add(a.id, k, a.extra);
+    for (let j = left; j < k; j++) g.gather.collected(a.id);
+    if (left > 0 && g.scene === g.world) g.gather.addDrop({ id: a.id, extra: a.extra, count: left, x: g.player.x, y: g.player.y, z: 0, vz: 0, t: 0, scene: g.world });
+  }
+  // (whoever runs the world) A guest asks for m.k of the drop m.n: as many as are left go to them, the others are told
+  // what is left. One this game never saw thrown (it came in later) is taken at the guest's count, once
+  grabbed(conn, m) {
+    const g = this.game, want = Number.isInteger(m.k) && m.k > 0 ? Math.min(m.k, LEFT_MOST) : 0;
+    if (typeof m.n !== 'string' || m.n.length > 80 || !want) return;
+    const i = g.gather.drops.findIndex(d => d.nid === m.n), d = i >= 0 ? g.gather.drops[i] : null, L = this.lefts?.get(m.n);
+    const had = d ? d.count || 1 : L ? L.left : Number.isInteger(m.c) && m.c > 0 ? Math.min(m.c, LEFT_MOST) : want, give = Math.min(want, had), left = had - give;
+    if (d) { if (left > 0) d.count = left; else g.gather.drops.splice(i, 1); }
+    this.leftOf(m.n, left);
+    this.net.send({ t: 'got', n: m.n, k: give }, conn);
+    if (give) this.net.send({ t: 'take', n: m.n, k: left > 0 ? left : undefined });
+  }
+  // (whoever runs the world) What is left of a drop, remembered a while (and only a few hundred: the oldest go)
+  leftOf(n, left) {
+    const L = (this.lefts ||= new Map()), now = this.game.time;
+    L.delete(n); L.set(n, { left: Math.max(0, left | 0), at: now });
+    if (L.size > LEFT_MOST) for (const [k, v] of L) { if (L.size <= LEFT_MOST / 2 && now - v.at < LEFT_KEEP) break; L.delete(k); }
+  }
 
   // Cada paso, también con el juego en pausa o con el inventario abierto
   tick(dt) {

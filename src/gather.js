@@ -269,9 +269,11 @@ export class Gathering {
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
       if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back) && ITEMS[d.id] && g.live.mayTake(d)) {   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
         if (dist < 0.35) {
+          // (playing together, whoever runs the world says how many are yours: it stays at your feet until it answers, live.js grab)
+          if (g.live.asks(d)) { const n = Math.min(d.count || 1, g.inv.room(d.id)); if (n > 0) g.live.grab(d, n); d.x = p.x; d.y = p.y; continue; }
           const n = d.count || 1, left = g.inv.add(d.id, n, d.extra);
           for (let k = left; k < n; k++) this.collected(d.id);
-          if (left === 0) { this.drops.splice(i, 1); g.live.taken(d); } else d.count = left;
+          if (left === 0) { this.drops.splice(i, 1); g.live.taken(d); } else if (left < n) { d.count = left; g.live.taken(d, left); }   // (part of it: the others see what is left)
           continue;
         }
         const sp = Math.min(dist, 7 * dt);

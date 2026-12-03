@@ -109,10 +109,12 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo',
-  interp: null };
+  interp: null, pickup: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
-// last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore
+// last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.
+// pickup (?pickup=0: taking from the ground is not asked of whoever runs the world, live.js grab: optimistic, as before; as the
+// host, it then does not say it arbitrates, so its guests take as before too)
 // And contorno (?contorno=0: the yellow outline round what is aimed at, three/outline.js, in place of the white dot, ui/aimdot.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
