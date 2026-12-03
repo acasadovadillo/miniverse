@@ -112,11 +112,14 @@ export class Brawl {
     return h && Number.isFinite(h.x) && Number.isFinite(h.z) && Math.hypot(nearX(h.x, e.x) - e.x, h.z - e.y) < 4 ? [h.x, h.z] : [e.x, e.y];
   }
   // Whom the cursor and the greeting (social.js pick) do not find: whoever lies knocked out at your feet (the body is not
-  // where they stood), and the people of the hamlets and their traders, who are not greeted with Y; in reach and in front
+  // where they stood), and the people of the hamlets and their traders, who are not greeted with Y; in reach and in front.
+  // Those of a hamlet not in a fight with you yet only with the cursor on them (game.js aimed: what E talks to): the trader
+  // stands where one goes to shop, and a click there meant for something else is no punch
   other() {
     const g = this.game, p = this.p, list = g.social.candidates().filter(c => c.e.down?.kind === 'ko');
-    for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
-    for (const e of g.places?.traders?.values?.() || []) if (e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (hidden, dead: target says no)
+    const aim = g.mouse?.in && g.aimed ? g.aimed()?.e ?? null : undefined, mine = e => e.fid && (this.npcs.has(e.fid) || aim === undefined || aim === e);   // (undefined: no mouse, as before)
+    for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && mine(e)) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
+    for (const e of g.places?.traders?.values?.() || []) if (mine(e)) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (hidden, dead: target says no)
     const fx = p.face?.x ?? 0, fy = p.face?.y ?? 1;
     let best = null, bd = Infinity;
     for (const c of list) {
@@ -170,7 +173,7 @@ export class Brawl {
       g.rep?.change?.(-6, 'assault');
       if (id !== 'nilo') g.neighbors?.addPoints?.(id, -40);
       this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');
-    } else if (first && !stranger) this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch)
+    } else if (first && !stranger) this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.far.flee');   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch: nobody calls Ramiro)
     if (stranger) g.encounters?.hit?.(e, F, first);
     if (F.hp <= 0) { this.npcDown(F, dir); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
     // (the blow: a step back and the head snapping)
@@ -197,6 +200,12 @@ export class Brawl {
   loose(F) { const n = F.n; n.fight = false; n.down = null; delete n.gait; n.vx = n.vy = 0; if (F.id !== 'nilo') { n.path = []; n.now = null; n.wayOf = null; } }
   // Is their body this game's now (a fight of its own, or another game's word of one)?
   holds(id) { return this.npcs.has(id) || this.remote.has(id); }
+  // Are they on the ground or getting up from it now, in this game's fight or by another game's word? (law.js: Ramiro
+  // catches and asks nobody meanwhile, nor in the game that runs the world, which only hears that word)
+  grounded(id) {
+    const F = this.npcs.get(id), R = F ? null : this.remote.get(id), st = F ? F.st : R && this.game.time <= R.until ? R.st : null;
+    return st === 'ko' || st === 'up' || st === 'dead';
+  }
   npcDown(F, dir) {
     const e = F.n;
     F.st = 'ko'; F.t = KO_S; e.fight = false;
@@ -241,7 +250,8 @@ export class Brawl {
       if (known) g.gossip?.news?.('murder', who || '*', id);
       if (who) {
         if (g.rep?.counts) N.addPoints(who, WITNESS_PTS);
-        const l = [...tList(`brawl.witness.${PEOPLE[who]?.temper}`), ...tList('brawl.witness')];
+        // (the hamlet's trader is «the trader», no name: only the lines that do not say it, explore.js common)
+        const l = [...tList(`brawl.witness.${PEOPLE[who]?.temper}`), ...tList('brawl.witness')].filter(s => !e.common || !s.includes('{victim}'));
         if (l.length) g.social?.say(seen.n, formatMessage(any(l), { name: this.p?.name || '', victim: name }), { name: PEOPLE[who]?.name || '' });
       }
     }
@@ -256,6 +266,9 @@ export class Brawl {
     const R = n.id === undefined ? undefined : this.remote.get(n.id);
     if (R) {
       if (this.game.time > R.until || R.st === 'end') { this.remote.delete(n.id); n.fight = false; n.down = null; delete n.gait; n.path = []; n.now = null; return false; }
+      // (Ramiro only standing there while the law is after somebody: the law moves him, as in the game that holds the fight;
+      // so the world's server, which hears this word too, never follows the word of its own Ramiro back)
+      if (n.id === RAMIRO && R.st === 'stand' && this.game.law?.state !== 'routine') return false;
       if (Math.hypot(R.x - n.x, R.y - n.y) > 12) { n.x = R.x; n.y = R.y; }
       const k = 1 - Math.exp(-dt * 10), dx = (R.x - n.x) * k, dy = (R.y - n.y) * k;
       n.vx = dt > 0 ? dx / dt : 0; n.vy = dt > 0 ? dy / dt : 0; n.x += dx; n.y += dy; n.step += Math.hypot(dx, dy) * 3.2;
@@ -390,7 +403,9 @@ export class Brawl {
   // A 'bw' from another player (live.js)
   heard(conn, peer, m) {
     const g = this.game, p = this.p;
-    if (!p || !peer?.id || g.scene !== g.world) return;
+    if (!peer?.id || g.scene !== g.world || (!p && !Profile.server)) return;
+    // (the world's server only takes where the neighbours are and how they lie: it runs the law, law.js constable)
+    if (Profile.server && m.a !== 'npc') return;
     const num = v => Number.isFinite(v) ? v : 0;
     if (m.a === 'npc' && typeof m.id === 'string' && Object.prototype.hasOwnProperty.call(PEOPLE, m.id)) {
       if (![m.x, m.y, m.yaw].every(Number.isFinite) || !['fight', 'flee', 'ko', 'up', 'stand', 'dead', 'end'].includes(m.st)) return;
@@ -437,8 +452,9 @@ export class Brawl {
     // (Nilo, who is not one of the walking neighbours, and whoever only stands: run here)
     for (const F of [...this.npcs.values()]) {
       if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);
-      // (a stranger whose owner no longer moves them, gone with their encounter or left behind on the road: forgotten)
-      else if (!own(PEOPLE, F.id) && this.tick - F.tick > STALE) { this.npcs.delete(F.id); F.n.fight = false; }
+      // (a stranger whose owner no longer moves them: gone with their encounter, left behind on the road, or you went into
+      // a mine, a cave or a house in the middle of it. Over as any fight is: knocked out, they are up; dead, the body is gone)
+      else if (!own(PEOPLE, F.id) && this.tick - F.tick > STALE) this.end(F);
     }
     // (and Nilo's body as another game says it lies: its word over, he is as he was)
     const RN = this.remote.get('nilo'), nilo = g.world?.nilo;

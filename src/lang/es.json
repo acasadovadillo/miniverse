@@ -5265,5 +5265,6 @@
  "npc.killed.marta": ["Una pregunta nada más, {name}: ¿por qué? No, déjalo. No quiero saberlo."],
  "npc.killed.paco": ["A un animal no se le hace lo que tú me hiciste. Apártate."],
  "npc.killed.ramiro": ["{name}. Dejaste por muerto al alguacil, a puñetazos. Está apuntado. Con tinta."],
- "place.trader.name": "El mercader"
+ "place.trader.name": "El mercader",
+ "brawl.far.flee": ["¡Socorro! ¡Que alguien me ayude!", "¡Ay! ¡Déjame en paz!", "¡Para! ¡Para ya!"]
 }
