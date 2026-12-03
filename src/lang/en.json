@@ -5037,5 +5037,6 @@
  "npc.pair.tie.eusebio_octavio": ["Afternoon, colleague. | We are not colleagues. | You do faces, I do heads. | Good afternoon, Eusebio.", "It's going to rain. | My knees do not forecast, Eusebio. | Mine are never wrong."],
  "npc.pair.tie.marta_octavio": ["What do you think of this collar, doctor? | Symmetrical. | Is that good? | It is the best thing I say."],
  "npc.killed.octavio": ["{name}. You beat the only surgeon for leagues around. Who do you think will fix your face now?"],
- "npc.rumour.aldea.octavio": ["I came through it on my way from the city: {place}, to the {dir}, {past}. It's {dist}. Charming. Rustic. Not for me."]
+ "npc.rumour.aldea.octavio": ["I came through it on my way from the city: {place}, to the {dir}, {past}. It's {dist}. Charming. Rustic. Not for me."],
+ "gossip.house.clinic": "the surgeon's consulting room"
 }

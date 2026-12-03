@@ -5326,5 +5326,6 @@
  "npc.pair.tie.eusebio_octavio": ["Buenas, colega. | No somos colegas. | Tú caras, yo cabezas. | Buenas tardes, Eusebio.", "Va a llover. | Mis rodillas no dan el tiempo, Eusebio. | Las mías no fallan."],
  "npc.pair.tie.marta_octavio": ["¿Qué le parece este cuello, doctor? | Simétrico. | ¿Eso es bueno? | Es lo mejor que digo."],
  "npc.killed.octavio": ["{name}. Le dio una paliza al único cirujano en leguas a la redonda. ¿Quién cree que le va a arreglar la cara ahora?"],
- "npc.rumour.aldea.octavio": ["Pasé por allí viniendo de la ciudad: {place}, al {dir}, {past}. Está {dist}. Encantador. Rústico. No es para mí."]
+ "npc.rumour.aldea.octavio": ["Pasé por allí viniendo de la ciudad: {place}, al {dir}, {past}. Está {dist}. Encantador. Rústico. No es para mí."],
+ "gossip.house.clinic": "la consulta del cirujano"
 }

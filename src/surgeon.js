@@ -9,8 +9,10 @@
 //                         (his friendship event, flag surgeon_discount), 0 in creative
 //   surgeryBill(from, to, factor)   { lines: [{ id, n }], total }: from, the look as the window opened; to, as it is now
 //   paySurgery(game, to, from)      takes the money once and puts the new look on (null), or 'poor' (nothing changes)
+//   ownHead(look, base)   the sex changed and changed back: the head you came in with, not the first of the sex
 //   openSurgeon(game)     the talk's option: sits you in the patient's chair, if it is free, and opens the window
 import { packMh } from './three/mh/folk.js';
+import { presetOf } from './three/mh/presets.js';
 import { inClinic } from './world/village.js';
 import { nearX } from './world/planet.js';
 import { hud } from './ui/hud.js';
@@ -58,6 +60,13 @@ export function surgeryChanges(from, to) {
   if (!near(ma, mb, 'height')) out.add('height');
   if (years(ma) !== years(mb)) out.add('age');
   return out;
+}
+// The sex changed and back in his window: your own head again (its sliders too), not the first of that sex's (ui/menus.js,
+// before creatornew.js ensureMh; that alone would bring the other's head back and charge for a face never asked for)
+export function ownHead(look, base) {
+  const mh = look?.mh, sex = look?.sex === 'chico' ? 'chico' : 'chica';
+  if (!mh || !base?.mh || look.sex !== base.sex || presetOf(mh.preset)?.sex === sex) return;
+  look.mh = { ...mh, preset: base.mh.preset, face: { ...(base.mh.face || {}) } };
 }
 // The bill, in the groups' order. factor 0 (creative): every line free
 export function surgeryBill(from, to, factor = 1) {

@@ -380,12 +380,16 @@ export function opensNext(id, shop, nowMs) {
   return null;
 }
 // When neighbour id is next at work, a service without a shop (the surgeon at his desk): { hour, day (days from now), ms } or
-// null (not within a week). The hour is when that slot of theirs starts: they set off then, from next door
+// null (not within a week). For a slot still to come, the hour it starts (they set off then, from next door); for the one
+// they are in already but still walking to, the minute they get there (not a time that has gone)
 export function worksNext(id, nowMs) {
-  const step = 5 * 6e4;
-  for (let t = Math.ceil(nowMs / step) * step, n = 0; n < 7 * 288; n++, t += step) {
-    const a = placeAt(id, t);
-    if (a.spot.work && !a.moving) { const ms = Math.max(nowMs, a.slot.start); return { hour: (ms % DAY) / HOUR, day: Math.floor(ms / DAY) - Math.floor(nowMs / DAY), ms }; }
+  const step = 5 * 6e4, at = t => { const a = placeAt(id, t); return a.spot.work && !a.moving ? a : null; };
+  for (let t = Math.floor(nowMs / step) * step + step, n = 0; n < 7 * 288; n++, t += step) {
+    const a = at(t);
+    if (!a) continue;
+    let ms = a.slot.start;
+    if (ms <= nowMs) { ms = t; while (ms - 6e4 > nowMs && at(ms - 6e4)) ms -= 6e4; }
+    return { hour: (ms % DAY) / HOUR, day: Math.floor(ms / DAY) - Math.floor(nowMs / DAY), ms };
   }
   return null;
 }

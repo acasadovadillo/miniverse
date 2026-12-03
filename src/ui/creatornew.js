@@ -61,9 +61,16 @@ export function ensureMh(look) {
   look.mh.skin ||= {};
   if (!SKIN_TONES.includes(look.skin)) look.skin = nearestTone(look.skin || '#c99c76');   // (a tone of before: the nearest of the new palette)
   const p = presetOf(look.mh.preset), sex = look.sex === 'chico' ? 'chico' : 'chica';
-  if (p && p.sex !== sex) look.mh = { ...fromPreset(samePlace(p.id, sex), look.mh.macro), skin: look.mh.skin, ...(look.mh.eye2 && { eye2: look.mh.eye2 }) };   // (the sex changed: the same head of the other)
+  if (p && p.sex !== sex) look.mh = otherHead(look.mh, samePlace(p.id, sex));   // (the sex changed: the same head of the other)
   if (look.mh.macro?.years != null) setYears(look.mh.macro, look.mh.macro.years);   // (the years chosen, over the head's own age)
   return look.mh;
+}
+// The same head of the other sex: its face, and nothing else changes. The body (its age and its origins too, as they were,
+// even those not written) and the rest of the MakeHuman part (skin layers, second eye, the hair's grey and highlights) stay
+function otherHead(mh, p) {
+  const m = mh.macro || {}, out = fromPreset(p, m);
+  for (const k of ['age', 'af', 'as', 'ca']) { if (k in m) out.macro[k] = m[k]; else delete out.macro[k]; }
+  return { ...mh, ...out };
 }
 // (what is saved, packMh: folk.js, where game.js finds it too)
 export { packMh };

@@ -10,10 +10,11 @@ import { hud } from './ui/hud.js';
 import { inTavern } from './world/village.js';
 import { nearX } from './world/planet.js';
 
-// What each window leaves out of the creator's pages (ui/menus.js): the mirror, free, keeps the face; the hair and the beard's
-// shape are the barber's, who does nothing else
+// What each window leaves out of the creator's pages (ui/menus.js): the mirror, free, is for the brows and the beard's growth;
+// the hair and the beard's shape are the barber's, who does nothing else; the sex, the skin, the eyes and the face are the
+// surgeon's, priced (surgeon.js: a free mirror that changed them would make him pointless)
 export const MIRROR_HIDES = {
-  mirror: ['outfit', 'cloth', 'hairAcc', 'accColor', 'hairStyle', 'hair', 'beard'],
+  mirror: ['outfit', 'cloth', 'hairAcc', 'accColor', 'hairStyle', 'hair', 'beard', 'sex', 'skin', 'eyes', 'eyeStyle', 'nose'],
   barber: Object.keys(LOOK_OPTIONS).filter(k => !['hairStyle', 'hair', 'beard', 'brows'].includes(k)),
 };
 
@@ -79,10 +80,10 @@ export function payBarber(game, to, ask = {}) {
   return null;
 }
 
-// The mirror, done: the face chosen (never the hair's cut, style or colour, nor the beard's shape), shaving or tidying the
-// beard (act: 'shave', 'tidy' or null) and whether it grows
+// The mirror, done: the brows chosen (never the hair's cut, style or colour, nor the beard's shape, nor what the surgeon does:
+// the MakeHuman part stays too), shaving or tidying the beard (act: 'shave', 'tidy' or null) and whether it grows
 export function applyMirror(game, to, { act = null, grow = true } = {}) {
-  const p = game.player, body = game.body, keep = new Set([...MIRROR_HIDES.mirror, 'pants']);
+  const p = game.player, body = game.body, keep = new Set([...MIRROR_HIDES.mirror, 'pants', 'mh']);
   p.look = { ...p.look, ...Object.fromEntries(Object.entries(to).filter(([k]) => !keep.has(k))) };
   if (act === 'shave') p.look.beard = 'no';
   if (body) {

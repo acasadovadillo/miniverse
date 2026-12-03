@@ -3,7 +3,7 @@ import { initWindows } from './windows.js';
 import { Profile } from '../accounts.js';
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '../looks.js';
 import { barberStyles, barberBill, payBarber, applyMirror, applyRetouch, MIRROR_HIDES, RETOUCH_HIDES } from '../barber.js';
-import { surgeryBill, surgeryFactor, paySurgery, SURGEON_HIDES, SURGEON_OLD_HIDES } from '../surgeon.js';
+import { surgeryBill, surgeryFactor, paySurgery, ownHead, SURGEON_HIDES, SURGEON_OLD_HIDES } from '../surgeon.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
 import { opcion, CREADOR_NUEVO } from '../opciones.js';
@@ -617,6 +617,7 @@ export function initMenus(game) {
   nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') nameIn.blur(); });
 
   function rebuild() {
+    if (mirror?.surgeon) ownHead(look, mirror.base);   // (the sex there and back: your own face, not a preset's to pay for)
     if (newMode()) ensureMh(look);
     preview.setLook(mirror ? mirrorLook() : look);
     if (mirror) paintMirror();
@@ -770,6 +771,7 @@ export function initMenus(game) {
     if (surgeon) { if (NEW) ensureMh(look); mirror.base = JSON.parse(JSON.stringify(look)); }
     if (NEW) { preview.use('new'); for (const id of ['cabeza', 'ajuste', 'piel']) tabOf(id).hidden = !(retouch || surgeon); }   // (P4: the new person, its hair and beard)
     tabOf('pelo').hidden = retouch || surgeon;
+    tabOf('cuerpo').hidden = !barber && !retouch && !surgeon;   // (the mirror: nothing on the body page is its own, only the name)
     if (typeof look.beard !== 'string') look.beard = look.beard ? 'completa' : 'no';   // (an old look's true)
     nameIn.value = game.player.name; nameIn.disabled = true;
     $('cr-random').hidden = barber || retouch || surgeon;
@@ -793,7 +795,7 @@ export function initMenus(game) {
     setTitle('gui.creator.title');
     setStartLabel('gui.creator.start');
     billEl.hidden = true;
-    tabs.el.hidden = false; tabOf('pelo').hidden = false; tabLabel('gui.creator.page.pelo');
+    tabs.el.hidden = false; tabOf('pelo').hidden = false; tabOf('cuerpo').hidden = false; tabLabel('gui.creator.page.pelo');
     if (NEW) { preview.use('new'); for (const id of ['cabeza', 'ajuste', 'piel']) tabOf(id).hidden = false; }
   }
   // The basin (E on a lavabo, game.placedAction): wash your face and hands (body.washFace, src/body.js) or look in the

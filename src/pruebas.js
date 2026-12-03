@@ -2661,9 +2661,9 @@ async function soloTests(game) {
     const look = { ...p().look }, money = game.money, body = game.body && { ...game.body.applied };
     try {
       p().look = { ...LOOK, sex: 'chico', beard: 'completa', hairStyle: 'corto', hair: '#4a2c1c' }; const was = JSON.stringify(p().look);
-      check(game.onMirror('mirror') && game.mode === 'mirror' && FE.active() === 's-creator' && crTab() === 'cara' && crRows() === 'eyeStyle,eyes,brows,nose' && $('cr-name').disabled && $('cr-start').textContent === t('gui.creator.done') && document.querySelector('#s-creator h2').textContent === t('mirror.title'), `the mirror: ${crRows()}`);
+      check(game.onMirror('mirror') && game.mode === 'mirror' && FE.active() === 's-creator' && crTab() === 'cara' && crRows() === 'brows' && $('cr-name').disabled && $('cr-start').textContent === t('gui.creator.done') && document.querySelector('#s-creator h2').textContent === t('mirror.title'), `the mirror: ${crRows()}`);
       pauseKey('KeyE'); check(crRows().startsWith('shave') && crRows().endsWith('grow') && document.querySelector('#cr-tabs .on').textContent === t('mirror.beard'), `its beard page: ${crRows()}`); pauseKey('ArrowRight'); check(crRow('shave').querySelectorAll('b')[1].textContent === t('common.yes'), 'shave'); pauseKey('Escape'); check(game.mode === 'play' && FE.active() === null && JSON.stringify(p().look) === was && !$('cr-name').disabled, 'Esc changes something');
-      game.onMirror('mirror'); pauseKey('ArrowRight'); pauseKey('Enter'); check(game.mode === 'play' && p().look.eyeStyle !== JSON.parse(was).eyeStyle, 'Enter does not apply it'); p().look = JSON.parse(was);
+      game.onMirror('mirror'); pauseKey('ArrowRight'); pauseKey('Enter'); check(game.mode === 'play' && p().look.brows !== JSON.parse(was).brows && p().look.sex === 'chico' && p().look.skin === JSON.parse(was).skin, 'Enter does not apply it, or changes what is the surgeon\'s'); p().look = JSON.parse(was);
       game.money = 60; game.onMirror('barber'); check($('cr-tabs').hidden && $('cr-random').hidden && crRows() === 'brows,hairStyle,hair,beard,cut,trim' && !$('cr-bill').hidden, `the barber: ${crRows()}`);
       while (!crRow('trim').classList.contains('sel')) pauseKey('ArrowDown'); pauseKey('Space'); const bill = barberBill(p().look, { ...p().look }, { trim: true }, game.rep?.buyFactor() ?? 1).total; check($('cr-bill').textContent.includes(t('barber.price', { n: bill })) && $('cr-start').textContent === t('barber.pay') && $('cr-legend').textContent.includes(t('barber.pay')), $('cr-bill').textContent);
       pauseKey('Escape'); check(game.money === 60 && game.mode === 'play', 'Esc charges'); game.onMirror('barber'); while (!crRow('hairStyle').classList.contains('sel')) pauseKey('ArrowDown'); pauseKey('ArrowRight'); check($('cr-bill').classList.contains('poor') && $('cr-err').textContent === t('barber.poor'), 'too dear'); pauseKey('Enter'); check(game.mode === 'mirror' && game.money === 60, 'paid without money');
@@ -3017,7 +3017,7 @@ async function soloTests(game) {
     check(mh && mh.preset && mh.macro && mh.face && JSON.stringify(mh).length < 1024, `saved: ${JSON.stringify(mh)}`);
     const look = { ...p().look };
     try {
-      game.mode = 'play'; check(game.onMirror('mirror') && crRows() === 'eyeStyle,eyes,brows,nose' && $('cr-canvas-old').hidden && !$('cr-canvas').hidden, `the mirror: ${crRows()}`);
+      game.mode = 'play'; check(game.onMirror('mirror') && crRows() === 'brows' && $('cr-canvas-old').hidden && !$('cr-canvas').hidden, `the mirror: ${crRows()}`);
       pauseKey('Escape'); await sleep(100);
     } finally { p().look = look; }
   }).finally(() => Object.defineProperty(Profile, 'admin', { get: () => WHO === 'a', configurable: true })));
