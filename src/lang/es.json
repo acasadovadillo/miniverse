@@ -5346,5 +5346,6 @@
  "gui.chest.part.bag_right": "Alforja derecha",
  "gui.chest.part_count": "{n}/{of}",
  "gui.chest.part_title": "{n} de {of} huecos ocupados (clic para plegar o desplegar; suelta aquí un montón para guardarlo dentro)",
- "gui.chest.no_room": "Ahí no cabe"
+ "gui.chest.no_room": "Ahí no cabe",
+ "gather.shovel.no_dig": "Ahí no"
 }

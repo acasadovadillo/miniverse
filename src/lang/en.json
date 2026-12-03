@@ -5057,5 +5057,6 @@
  "gui.chest.part.bag_right": "Right bag",
  "gui.chest.part_count": "{n}/{of}",
  "gui.chest.part_title": "{n} of {of} slots in use (click to fold or unfold; drop a stack here to put it inside)",
- "gui.chest.no_room": "There is no room for it there"
+ "gui.chest.no_room": "There is no room for it there",
+ "gather.shovel.no_dig": "Not there"
 }

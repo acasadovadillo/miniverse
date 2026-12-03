@@ -358,10 +358,10 @@ export class Gathering {
       if (auto && !t.auto) return;
       if (swing) { this.swing = 0.25; this.swingItem = held.id; }   // (también se ve el gesto: regar, lanzar la caña…; still: with the line out, fishing.js does its own)
       if (t.tile && !t.still) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);   // (watering, sowing, reaping: facing the tile, plan U2)
-      // (a tool's blow that says so, blow: the cooldown its use sets, or true if it sets none. It lands with the tool, and the
-      // cadence stays that one)
+      // (a tool's blow that says so, blow: the cooldown its use sets (a number), or true if it sets none, and then none is set
+      // here either (true > 0 in JS: hence typeof). It lands with the tool, and the cadence stays that one)
       if (swing && t.blow) {
-        if (t.blow > 0) this.cooldown = t.blow * (this.tired() ? TIRED_SLOW : 1);
+        if (typeof t.blow === 'number') this.cooldown = t.blow * (this.tired() ? TIRED_SLOW : 1);
         this.strikeAt(held.id, () => { const left = this.cooldown; t.use(); this.cooldown = left; }, { still: true });
         return;
       }
@@ -379,7 +379,7 @@ export class Gathering {
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
-    if (tool === 'pala' && !(t?.shovel && t.ok)) { this.float(t?.why || 'Ahí no', '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; return; }
+    if (tool === 'pala' && !(t?.shovel && t.ok)) return this.noDig(t);
     const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? rule.hand : 0;
     if (o && !hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
     // (facing what it hits: the tree, the rock, the tile. Plan U2)
@@ -390,12 +390,13 @@ export class Gathering {
   // The blow lands (or the one on its way, now): it is dropped if the world changed under it meanwhile. Another scene, what
   // was in its slot is not there any more (broken, moved, swapped: a delayed blow would bring it back or wear the new one),
   // what it hit gone (felled by someone else), the player knocked down or dead; with a blow of another system (still), also
-  // another slot selected, as that system reads the hand
+  // another slot selected, as that system reads the hand. An empty-hand blow only needs the hand still empty: the wheel's
+  // bare hand (inv.bare) leaves selected on a slot that holds something
   flushStrike() {
     const s = this.strike, g = this.game, p = g.player;
     if (!s) return;
     this.strike = null;
-    if (!p || g.scene !== s.scene || p.down || g.dying || (g.inv.slots[s.slot] || null) !== (s.held || null) || (s.still && g.inv.selected !== s.slot)) return;
+    if (!p || g.scene !== s.scene || p.down || g.dying || (s.held ? g.inv.slots[s.slot] !== s.held : g.inv.held) || (s.still && g.inv.selected !== s.slot)) return;
     if (s.obj && !g.scene.harvestablesNear?.(s.obj.x, s.obj.y).some(q => q === s.obj || (q.key === s.obj.key && q.x === s.obj.x && q.y === s.obj.y))) return;
     s.run();
   }
@@ -461,9 +462,11 @@ export class Gathering {
   // (ver scenes.js, digTile). Si es la casilla que pisa uno, con ella: cae al hoyo o sube al montón, suave (z)
   // (slot: where the shovel was on the click, held what was in it: use checked it can dig there, flushStrike that it is
   // still there)
+  // (the shovel cannot dig there: said on the click, use, and again if shovel is called straight)
+  noDig(t) { this.float(t?.why || tr('gather.shovel.no_dig'), '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; }
   shovel(t, held, slot = this.game.inv.selected) {
     const g = this.game, p = g.player, up = !!ITEMS[held.id].empty;
-    if (!t?.shovel || !t.ok) { this.float(t?.why || 'Ahí no', '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; return; }
+    if (!t?.shovel || !t.ok) return this.noDig(t);
     const [tx, ty] = t.tile, under = Math.floor(p.x) === tx && Math.floor(p.y) === ty && !p.boat, was = under ? g.world.surfaceAt(p.x, p.y) : 0;
     const wasWet = !!g.world.water(tx + 0.5, ty + 0.5), first = !up && !wasWet && g.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.dig?.[`${tx},${ty}`] === undefined;
     g.world.digTile(tx, ty, up ? 1 : -1, g.days.dayIndex);
