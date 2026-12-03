@@ -470,6 +470,7 @@ export class Actors {
     this.pose(m, e, scene, dt, t, e === p ? game : null);
     if (m === this.player || e.remote) this.ghost(m, e === p ? game.gamemode === 'spectator' : e.gm === 3);   // (de espectador, medio transparente)
     if (m.tag) tagOverHead(m);
+    if (e.fightHp !== undefined || m.fbar) fightBar(m, e);
   }
 
   // Mirar a quien se tiene al lado: quieto, sentado o tumbado, la cabeza (y un poco los hombros) se gira hacia la
@@ -555,11 +556,13 @@ export class Actors {
     // Velocidad (para animar) a partir de lo que se ha movido
     const d = m.prev ? Math.hypot(x - m.prev[0], z - m.prev[1]) : 0;
     m.prev = [x, z];
-    const v = dt > 0 ? Math.min(e.mount ? 12 : 8, d / dt) : 0;   // (a cap against jumps; on a horse higher: its gallop, 9.5, is not drawn at its trot)
+    // (shoved back by a blow, brawl.js kb: no walk, the guard's planted feet draw the step back, plan B12)
+    const shoved = e.kbUntil > performance.now();
+    const v = dt > 0 && !shoved ? Math.min(e.mount ? 12 : 8, d / dt) : 0;   // (a cap against jumps; on a horse higher: its gallop, 9.5, is not drawn at its trot)
     m.speed += (v - m.speed) * Math.min(1, dt * 10);
     // (the metres walked till the bones are posed, and in how long: the legs' cycle goes by them, poseBones; a jump is no
     // walk. By the frame's real time, not the capped dt: at 12 fps a sprint is no jump)
-    if (m.person && m.kind !== 'baby' && dt > 0) { const live = Math.max(dt, this.liveDt || 0); m.walkT = (m.walkT || 0) + live; if (d <= 8 * live) m.walk = (m.walk || 0) + d; }
+    if (m.person && m.kind !== 'baby' && dt > 0) { const live = Math.max(dt, this.liveDt || 0); m.walkT = (m.walkT || 0) + live; if (d <= 8 * live && !shoved) m.walk = (m.walk || 0) + d; }
     const yaw = e.yaw ?? facing(e);
     let y = view.groundY(scene, x, z);
     if (m.kind === 'baby') {
@@ -1351,8 +1354,11 @@ export class Actors {
     const guard = e.fight && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag;
     if (guard || (m.guardK > 0 && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag)) this.guardBones(m, e, P, dt, guard);
     else if (m.guardK) { m.guardK = 0; m.guardAy = m.ft = m.ftStep = null; m.stW = m.stYaw = m.stK = 0; }
-    // 7: a gesture (with the arms busy, none); the reel of a blow taken goes here, after it (C)
+    // 7: a gesture (with the arms busy, none); then the reel of a blow taken (C4). In a fight a 'stagger' (another game's word
+    // of a blow, or an older game's) is no gesture: the reel, from where the blow came
+    if (e.emote?.k === 'stagger' && (e.fight || e.hit?.at > performance.now() - 600)) { if (!(e.hit?.at > performance.now() - 600)) e.hit = this.hitFrom(e); delete e.emote; }
     if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));
+    this.reel(m, e, P, dt, afoot && !busy);
     // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
     if (e.mount && !e.driving) {
       // (astride a broader back)
@@ -1374,6 +1380,58 @@ export class Actors {
     this.lookAt(m, e, dt, lying);
     // (the guard's turned hips and a blow's turned trunk do not take the face away from whom they fight)
     if (m.stYaw || m.emTy) P.head.rotation.y -= (m.stYaw || 0) + m.emTy;
+    if (m.emHy) P.head.rotation.y += m.emHy;   // (a blow from the side turns the face with it: reel)
+  }
+  // A blow somebody takes (plan C4): e.hit = { seq, dx, dy, pow, at } (brawl.js; dx, dy the way the blow goes, pow how hard)
+  // pushes two springs, the trunk back or forward (a) and over to a side (s), by where it came from: from the front back, from
+  // behind forward, from their right over to their left. A new blow adds to what the springs carry (never a jump back to
+  // upright), and they settle by themselves. Laid over the pose: the trunk, the head through the neck, the face turned, the
+  // guard giving a little (never off the face), the knees giving; in the guard the hips only go down and the planted feet's
+  // legs take it (stanceLegs, after this). m.reel.on while it shows (lean leaves the speed's lean out meanwhile)
+  reel(m, e, P, dt, afoot) {
+    const R = m.reel || (m.reel = { a: 0, va: 0, s: 0, vs: 0, on: false, seq: undefined }), H = e.hit;
+    if (!afoot || e.down || m.rag) { R.a = R.va = R.s = R.vs = 0; R.on = false; R.seq = H?.seq; return; }
+    if (H && H.seq !== R.seq) {
+      R.seq = H.seq;
+      if (performance.now() - (H.at || 0) < 1500) {
+        const yaw = P.root.rotation.y + m.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), pow = H.pow ?? 1;
+        R.va += (H.dx * sy + H.dy * cy) * REEL.kick * pow; R.vs += (H.dx * cy - H.dy * sy) * REEL.side * pow;
+      }
+    }
+    if (!R.on && !R.va && !R.vs && !R.a && !R.s) return;
+    // (in small steps: the bones of somebody far are posed with dt up to half a second, and one step that long blows up)
+    const n = Math.min(80, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), w2 = REEL.w * REEL.w, c = 2 * REEL.z * REEL.w;
+    for (let i = 0; i < n; i++) { R.va += (-w2 * R.a - c * R.va) * h; R.a += R.va * h; R.vs += (-w2 * R.s - c * R.vs) * h; R.s += R.vs * h; }
+    R.a = Math.max(-REEL.max, Math.min(REEL.max, R.a)); R.s = Math.max(-REEL.max, Math.min(REEL.max, R.s));
+    if (Math.abs(R.a) + Math.abs(R.s) < 1e-3 && Math.abs(R.va) + Math.abs(R.vs) < 1e-2) { R.a = R.va = R.s = R.vs = 0; R.on = false; return; }
+    const a = R.a, s = R.s, g = Math.min(1, Math.hypot(a, s) / 0.3), B = P.r?.bones;
+    R.on = g > 0.05;
+    P.torso.rotation.x += 0.75 * a;
+    if (B?.neck) { B.neck.rotation.x += 0.4 * 0.5 * a; P.head.rotation.x += 0.6 * 0.5 * a; } else P.head.rotation.x += 0.5 * a;
+    P.torso.rotation.z -= 0.6 * s; P.head.rotation.z -= 0.4 * s;
+    m.emHy += s;
+    for (let i = 0; i < 2; i++) {
+      if (i === P.toolArm && m.holdTool) continue;
+      const A = P.arms[i], F = P.fore?.[i];
+      A.rotation.x += 0.25 * g; A.rotation.z += (i === 0 ? -1 : 1) * 0.15 * g;
+      if (F) F.rotation.x = Math.min(-0.05, F.rotation.x + 0.35 * g);
+    }
+    // (the knees: in the guard the hips go down and the planted feet's legs bend for it; out of it, bent here)
+    const kk = P.kid ? KID_REF : 1;
+    if (m.stW > 0.01) P.body.position.y -= 0.03 * g / kk;
+    else { for (const l of P.legs) l.rotation.x -= 0.10 * g; for (const k of P.shins || []) k.rotation.x += 0.20 * g; P.body.position.y -= 0.004 * g / kk; }
+  }
+  // Where a blow came from for a body told only that it took one (a 'stagger' of another game): from whoever stands nearest
+  // within reach, else from the front
+  hitFrom(e) {
+    let best = null, bd = 2.5;
+    for (const o of this.around || []) {
+      if (o === e || !(o === this.me || o.look)) continue;
+      const d = Math.hypot(nearX(o.x, e.x) - e.x, o.y - e.y);
+      if (d > 0.05 && d < bd) { bd = d; best = o; }
+    }
+    const f = facing(e) ?? 0, dx = best ? e.x - nearX(best.x, e.x) : -Math.sin(f), dy = best ? e.y - best.y : -Math.cos(f), l = Math.hypot(dx, dy) || 1;
+    return { seq: (e.hit?.seq || 0) + 1, dx: dx / l, dy: dy / l, pow: 1, at: performance.now() };
   }
   // What the world has left on this person's body (body.surface()'s shape, 0..1), or null: the player's from their Body;
   // another player's from their messages (RemotePlayer.grime: the unpacked st.bd, or the packed int); a neighbour's, a
@@ -1404,8 +1462,9 @@ export class Actors {
     let E = EMOTES[a.k];
     if (!E || m.swimK > 0.5) { delete e.emote; m.emLast = null; if (m.emTw) { m.emTw = false; this.armsY(m, P); } return; }
     // (a blow of the right hand is refused to whoever holds a tool in it, a hired hand's hammer too: the left's jab instead.
-    // brawl.js never asks for it; another player's game might)
-    if (E.arm === P.toolArm && (m.holding || e.tool)) E = EMOTES.punch;
+    // brawl.js never asks for it; another player's game might. A row with swap (the blow on the ground) goes to the other hand)
+    let swap;
+    if (E.arm === P.toolArm && (m.holding || e.tool)) { if (E.swap) swap = 1 - E.arm; else E = EMOTES.punch; }
     a.t += dt;
     // (a blow at somebody drawn here, a.to (brawl.js, never sent): how much higher their head is than this one's, from the
     // bones as last drawn, so it meets the chin of a tall one or a short one, guard or not)
@@ -1414,7 +1473,9 @@ export class Actors {
     const w = Math.max(0, Math.min(1, a.t / tin, (E.dur - a.t) / tout)), sm = w * w * (3 - 2 * w);
     // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. Eating with a tool in the right
     // hand, the food is in the left: hold, m.food2)
-    const off = 1 - P.toolArm, one = E.arm ?? (E.tool ? (m.food2 ? off : P.toolArm) : player ? off : P.toolArm);
+    // (a.arm: the hand a gesture of the fight is drawn with, its own blow's: brawl.js windup. a.one: which one it went to, for
+    // the rows whose trunk turns by it)
+    const off = 1 - P.toolArm, one = a.one = swap ?? a.arm ?? E.arm ?? (E.tool ? (m.food2 ? off : P.toolArm) : player ? off : P.toolArm);
     const arms = E.both && !(player && m.holding) ? [0, 1] : [one], ride = !!e.mount, gy = m.guardAy;
     // (begun over another gesture still drawn, a blow cut short: the arms from how that one left them, over EM_FADE, not from
     // the walk's or the guard's pose: no drop of a frame)
@@ -1446,8 +1507,13 @@ export class Actors {
     if (!ride) {
       if (q.lx) { const v = pair(q.lx); P.legs.forEach((l, i) => { l.rotation.x += v[i] * sm; }); }
       if (q.kx && P.shins) { const v = pair(q.kx); P.shins.forEach((sh, i) => { sh.rotation.x += v[i] * sm; }); }
-      if (q.lxAbs) { const v = pair(q.lxAbs); P.legs.forEach((l, i) => { l.rotation.x += (v[i] - l.rotation.x) * sm; }); }
-      if (q.kxAbs && P.shins) { const v = pair(q.kxAbs); P.shins.forEach((sh, i) => { sh.rotation.x += (v[i] - sh.rotation.x) * sm; }); }
+      // (the absolute legs by legW of the envelope too: going down on a knee and back up in its own time, plan C7)
+      const lw = sm * (q.legW ?? 1);
+      if (q.lxAbs) { const v = pair(q.lxAbs); P.legs.forEach((l, i) => { l.rotation.x += (v[i] - l.rotation.x) * lw; }); }
+      if (q.kxAbs && P.shins) { const v = pair(q.kxAbs); P.shins.forEach((sh, i) => { sh.rotation.x += (v[i] - sh.rotation.x) * lw; }); }
+      if (q.footAbs && B) { const v = pair(q.footAbs); [B.footR, B.footL].forEach((f, i) => { if (f && v[i] !== null) f.rotation.x += (v[i] - f.rotation.x) * lw; }); }
+      // (kneel: the hips down to a knee on the ground, KNEEL, the thigh at its angle: worked from this body's own thigh)
+      if (q.kneel && P.body && P.shins) { const kk = P.kid ? KID_REF : 1, Lt = P.shins[0].position.length(); P.body.position.y -= Math.max(0, P.hipY / kk - (Lt * Math.cos(KNEEL.thigh) + KNEEL.knee / kk)) * q.kneel * sm; }
       if (q.drop && P.body) P.body.position.y -= q.drop * sm * (P.kid ? 0.6 : 1);
       // (the hip forward: in the guard its planted feet keep the soles where they are (stanceLegs, after this); out of it, both
       // thighs turned back as far, the feet staying)
@@ -1790,6 +1856,11 @@ const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
 const arm4 = (a, b, x) => ({ ax: a.ax + (b.ax - a.ax) * x, ay: a.ay + (b.ay - a.ay) * x, az: a.az + (b.az - a.az) * x, fx: Math.max(-2.5, a.fx + (b.fx - a.fx) * x) });
 const aimUp = a => { const y = (a?.aim || 0) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
+// A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
+// and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
+const REEL = { w: 13, z: 0.45, kick: 7, side: 5, max: 0.6 };
+// On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
+const KNEEL = { thigh: 0.15, knee: 0.05 };
 const STEP_V = new THREE.Vector3(), STEP_W = new THREE.Vector3(), STEP_M = new THREE.Matrix4(), STEP_I = new THREE.Matrix4();
 const COW_SWIM = 0.92;
 // Moving with weight (lean, footIK): turning faster than shuffle (rad/s) on the spot steps at shuffleSpeed, the steps shuffleStep
@@ -1869,6 +1940,19 @@ export const EMOTES = {
   cross: { dur: STRIKES.cross.dur, arm: 0, in: 0.04, out: 0.08, pose: (k, s, r, amp, a) => {
     const x = k < 0.16 ? -0.15 * Math.sin(Math.PI / 2 * k / 0.16) : k < 0.40 ? -0.15 + 1.15 * seg(k, 0.16, 0.40) ** 1.6 : k < 0.47 ? 1 : 1 - ease(seg(k, 0.47, 0.92)), p = Math.max(0, x);
     return { ...arm4(GUARD[0], { ax: -1.85 - aimUp(a), ay: 0, az: 0, fx: -0.15 }, x), ty: 0.62 * x, sz: 0.10 * x, tx: 0.08 * p, hx: 0.05 * p, kx: [0.15 * p, 0] }; } },
+  // The neighbour's warning before a blow (brawl.js, plan B10): the arm that will throw it (a.arm, a.one) drawn back by the ear,
+  // the elbow out, the trunk turned away from the blow and a touch back; held to the end, when the blow takes over from it
+  windup: { dur: 0.45, in: 0.12, out: 0.02, pose: (k, s, r, amp, a) => {
+    const one = a?.one ?? 0, G = GUARD[one], x = ease(Math.min(1, k / 0.6));
+    return { ...arm4(G, { ax: G.ax + 0.35, ay: G.ay * 0.5, az: G.az + s * 0.2, fx: -2.30 }, x), ty: (one === 0 ? -0.35 : 0.30) * x, tx: -0.04 * x, hx: -0.03 * x }; } },
+  // A blow at somebody knocked out on the ground (plan C7): down on the rear knee (absolute legs: the right knee on the ground,
+  // the left foot flat ahead), the fist by the ear, then down onto them and back; the trunk leaning over and turning into it.
+  // With a tool in the right hand, the left one (swap; the trunk turns the other way)
+  pound: { dur: STRIKES.pound.dur, arm: 0, swap: true, in: 0.10, out: 0.15, nostance: true, pose: (k, s, r, amp, a) => {
+    const c = ease(seg(k, 0, 0.30)) * (1 - ease(seg(k, 0.68, 1))), u = k < 0.38 ? 0 : k < 0.50 ? seg(k, 0.38, 0.50) ** 2 : k < 0.58 ? 1 : 1 - ease(seg(k, 0.58, 0.80));
+    const side = (a?.one ?? 0) === 0 ? 1 : -1;
+    return { ...arm4({ ax: -0.90, ay: 0, az: s * 0.90, fx: -2.30 }, { ax: -1.00, ay: 0, az: -s * 0.05, fx: -0.15 }, u), tx: (0.45 + 0.35 * u) * c, ty: side * (-0.30 + 0.60 * u) * c, sz: 0.10 * c * u,
+      lxAbs: [KNEEL.thigh, -1.57], kxAbs: [1.75, 1.66], footAbs: [null, -0.09], legW: c, kneel: c }; } },
   // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item.
   // Chewing in between, a small nod; the mouth moves at each bite, poseBones P.say. With a tool in the right hand, the left
   // one eats: hold, m.food2)
@@ -1987,6 +2071,33 @@ function nameTag(name) {
   s.position.y = 1.8;
   s.renderOrder = 10;
   return s;
+}
+
+// The health of somebody in a fist fight with you (brawl.js e.fightHp, 0..1, while the fight lasts; plan C6): a thin bar over
+// the head (under the name of another player), seen through walls as a name is. Painted again only when it changes by 2 %
+function fightBar(m, e) {
+  const v = e.fightHp;
+  if (v === undefined || !m.person?.head) { if (m.fbar) { m.root.remove(m.fbar); m.fbar.material.map?.dispose(); m.fbar.material.dispose(); m.fbar = null; } return; }
+  if (!m.fbar) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 8;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    m.fbar = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+    m.fbar.scale.set(0.42, 0.055, 1); m.fbar.renderOrder = 10; m.fbarQ = -1; m.fbar.userData.c = c;
+    m.root.add(m.fbar);
+  }
+  const q = Math.round(Math.max(0, Math.min(1, v)) * 50);
+  if (q !== m.fbarQ) {
+    m.fbarQ = q;
+    const c = m.fbar.userData.c, x = c.getContext('2d');
+    x.clearRect(0, 0, 64, 8); x.fillStyle = 'rgba(8, 8, 10, 0.72)'; x.fillRect(0, 0, 64, 8);
+    x.fillStyle = q > 20 ? '#e0a050' : '#d9503f'; x.fillRect(1, 1, Math.round(62 * q / 50), 6);
+    m.fbar.material.map.needsUpdate = true;
+  }
+  m.fbar.visible = !e.down && !e.hidden;
+  if (!m.fbar.visible) return;
+  m.root.updateMatrixWorld(true);
+  m.person.head.getWorldPosition(TAG_V); m.root.worldToLocal(TAG_V);
+  m.fbar.position.y = TAG_V.y + (m.tag ? 0.15 : 0.3);
 }
 
 // Hacia dónde mira una entidad (ángulo en el plano), o null si no se sabe

@@ -294,7 +294,11 @@ export class Fx {
     this.updateDivers(game, scene, playing, dt, t);
     this.updateBody(game, scene, playing, dt, t);
     this.updateKicks(playing && !this.view.cave, t);
-    this.hurt.style.opacity = playing && game.flashHurt > game.time ? '1' : '0';
+    // (the red at the edges: a moment when hurt; and in a fist fight with your guard up, under half your fight health, a lasting
+    // tint as deep as it is low, brawl.js, plan C6. Written only when it changes)
+    const B = game.brawl, low = playing && B?.stance && B.hp < 50 ? Math.round(0.45 * (1 - B.hp / 50) * 20) / 20 : 0;
+    const op = String(playing && game.flashHurt > game.time ? 1 : low);
+    if (op !== this.hurtOp) { this.hurtOp = op; this.hurt.style.opacity = op; }
   }
 
   // ---------- apuntar y colocar ----------

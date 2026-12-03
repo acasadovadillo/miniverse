@@ -145,6 +145,9 @@ export const Audio = {
   // (a small dry tick: choosing the bait)
   tick() { tone([[760, 0.025, 'triangle', 0.05]]); },
   swish() { Audio.noiseHit(3000, 0.08, 0.12, 'highpass'); },
+  // A blow that lands (brawl.js, plan C6): the body's thud by the strike (f, d, v: strikes.js SOUND), a short crack and a low
+  // knock under it. The swish is the throw's, not this
+  punch(f = 210, d = 0.07, v = 0.45) { Audio.noiseHit(f, d, v, 'lowpass'); Audio.noiseHit(1100, 0.035, 0.3); tone([[90, 0.07, 'sine', 0.12]]); },
   till() { Audio.noiseHit(300, 0.12, 0.3); },
   // La pala: al cavar, el filo que entra raspando y el golpe sordo del bloque que sale; al soltar la tierra, el golpe blando
   // y unos terrones que caen detrás

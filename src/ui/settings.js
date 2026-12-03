@@ -51,6 +51,8 @@ export const settingsRows = {
     { id: 'big_text', group: G + 'comfort', key: 'bigText' },
     { id: 'no_flash', group: G + 'comfort', key: 'noFlash' },
     { id: 'motion', group: G + 'comfort', key: 'motion', values: vals('motion', 'full', 'reduced'), get: () => (Settings.v.motion === 'reduced' ? 'reduced' : 'full') },
+    // A blow that lands jolts the shoulder camera a little (three/engine.js jolt)
+    { id: 'shake', group: G + 'comfort', key: 'shake' },
     // Blood on the trails of wounded animals (Plan G), or scuffed ground instead. Not with ?tracks=0 (nothing is drawn)
     { id: 'blood', group: G + 'comfort', key: 'blood', show: () => !apagada('tracks') },
   ],

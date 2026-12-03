@@ -155,6 +155,7 @@ const STEP = 1 / 60;   // la simulación avanza siempre a 60 pasos por segundo
 // The tool wheel's slow motion (src/ui/wheel.js): how fast the game goes while it is open, playing alone, and how fast it
 // gets there and back (per second of real time: about 0.12 s)
 const SLOW_MOTION = 0.3, SLOW_RATE = 25;
+const KO_SLOW = 0.3;   // the time's pace for a moment when your fists knock somebody out, playing alone (brawl.js slowUntil)
 
 // Deltas con tu casa recién hecha: para el fondo del menú, que no tiene partida
 function defaultHouseDeltas() {
@@ -1478,9 +1479,11 @@ export class Game {
   // of everybody cannot be stopped) and with the tab in sight (the Worker's clock, with it hidden, always goes at 1). It
   // eases in and out in real time; with someone in or the tab hidden it is 1 at once, so it never stays slowed down
   slowScale(real) {
-    const slow = this.wheel?.open || this.quick?.open;
-    if (!slow && this.timeScale === 1) { this.timeScaleTarget = 1; return (this.simScale = 1); }   // (nearly always: nothing to ask)
+    const slow = this.wheel?.open || this.quick?.open, ko = this.brawl?.slowUntil > performance.now();
+    if (!slow && !ko && this.timeScale === 1) { this.timeScaleTarget = 1; return (this.simScale = 1); }   // (nearly always: nothing to ask)
     const alone = !document.hidden && this.live.aloneInWorld;
+    // (a knock-out by your fists, alone: a moment at KO_SLOW, at once; then back as the wheel's slow motion goes. brawl.js, plan C6)
+    if (ko && alone) { this.timeScale = this.timeScaleTarget = KO_SLOW; return (this.simScale = KO_SLOW); }
     this.timeScaleTarget = alone && slow ? SLOW_MOTION : 1;
     if (!alone) this.timeScale = 1;
     else this.timeScale += (this.timeScaleTarget - this.timeScale) * (1 - Math.exp(-real * SLOW_RATE));

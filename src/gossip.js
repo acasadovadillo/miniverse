@@ -44,6 +44,7 @@ export const NEWS = {
   stall_seen: { val: -1, days: 5 }, jailed: { val: -1, days: 7 },   // (the law, law.js)
   hunt_code: { val: -1, days: 5 },   // (the hunter's code broken: item young, mother, swan or waste; huntcode.js)
   murder: { val: -1, days: 14 },   // (somebody beaten to death with the fists, seen or in the village by day: item, who; brawl.js)
+  assault: { val: -1, days: 5 },   // (a neighbour punched by you: src, who it was; brawl.js, plan B11)
 };
 export const NEWS_KINDS = Object.keys(NEWS);
 // …and the kinds a couple tells each other (Plan R6.4)

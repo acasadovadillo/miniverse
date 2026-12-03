@@ -5347,5 +5347,19 @@
  "gui.chest.part_count": "{n}/{of}",
  "gui.chest.part_title": "{n} de {of} huecos ocupados (clic para plegar o desplegar; suelta aquí un montón para guardarlo dentro)",
  "gui.chest.no_room": "Ahí no cabe",
- "gather.shovel.no_dig": "Ahí no"
+ "gather.shovel.no_dig": "Ahí no",
+ "gui.settings.row.shake": "Sacudida de cámara",
+ "gui.settings.desc.shake": "Un pequeño golpe de cámara cuando un puñetazo acierta, dado o recibido.",
+ "hud.need.fight": "Pelea",
+ "brawl.crowd": ["¡Eh! ¡Parad ya!", "¿Pero qué pasa aquí?", "¡Que alguien los separe!"],
+ "brawl.crowd.shy": ["Ay, no… otra vez no…", "No quiero ver esto."],
+ "brawl.crowd.gruff": ["Id a pelearos a otra parte.", "¿A puñetazos en mitad de la calle?"],
+ "brawl.crowd.wry": ["Vaya, ya tenemos el entretenimiento de la tarde.", "Yo apuesto por el que quede en pie."],
+ "brawl.crowd.cheerful": ["¡Eh, eh! ¡Calmaos los dos!"],
+ "brawl.crowd.kind": ["¡Por favor, parad! ¡Alguien va a salir herido!"],
+ "npc.news.assault": ["Dicen que le diste un puñetazo a {who}. En mitad del pueblo.", "Me han dicho que a {who} todavía le duele lo de tus puños."],
+ "npc.news.assault.shy": ["Me enteré de lo de {who}… por favor, no te enfades conmigo."],
+ "npc.news.assault.gruff": ["Le pegaste a {who}. Prueba conmigo y verás."],
+ "npc.pair.news.assault": ["{name} le dio un puñetazo a {who}, ¿lo viste?", "{name} y {who} llegaron a las manos."],
+ "journal.news.assault": "que le diste un puñetazo a {who}"
 }

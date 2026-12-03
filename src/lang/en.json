@@ -5058,5 +5058,19 @@
  "gui.chest.part_count": "{n}/{of}",
  "gui.chest.part_title": "{n} of {of} slots in use (click to fold or unfold; drop a stack here to put it inside)",
  "gui.chest.no_room": "There is no room for it there",
- "gather.shovel.no_dig": "Not there"
+ "gather.shovel.no_dig": "Not there",
+ "gui.settings.row.shake": "Camera shake",
+ "gui.settings.desc.shake": "A small jolt of the camera when a punch lands, given or taken.",
+ "hud.need.fight": "Fight",
+ "brawl.crowd": ["Hey! Stop that!", "What's going on here?", "Somebody stop them!"],
+ "brawl.crowd.shy": ["Oh no… not again…", "I don't want to see this."],
+ "brawl.crowd.gruff": ["Take it somewhere else.", "Fists, in the middle of the street?"],
+ "brawl.crowd.wry": ["Well, there's the afternoon's entertainment.", "My money's on whoever is still standing."],
+ "brawl.crowd.cheerful": ["Hey, hey! Calm down, the pair of you!"],
+ "brawl.crowd.kind": ["Please, stop! Somebody's going to get hurt!"],
+ "npc.news.assault": ["They say you punched {who}. In the middle of the village.", "{who} is still sore from your fists, I hear."],
+ "npc.news.assault.shy": ["I heard about {who}… please don't be angry with me."],
+ "npc.news.assault.gruff": ["You hit {who}. Try that with me and see."],
+ "npc.pair.news.assault": ["{name} punched {who}, did you see?", "{name} and {who} came to blows."],
+ "journal.news.assault": "that you punched {who}"
 }

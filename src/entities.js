@@ -1,4 +1,5 @@
 // Entidades: cualquier cosa con posición que se mueve o se dibuja por sí misma (jugador, vecinos…).
+import { kbAt } from './strikes.js';
 import { lerp, clamp } from './util.js';
 import { fromView, toView } from './iso.js';
 import { CAM, aimCenter, closeView, screenToWorld, viewFor, screenDirOf } from './camera.js';
@@ -281,6 +282,10 @@ export class Player extends Person {
     // or the speed left would carry the body on into whom it hits. Through the same collision as any step)
     const Lg = this.lunge;
     if (Lg) { if (Lg.left > 0.001 && Lg.until > now && !rising && !R && !this.swim && dt > 0) { const v = Math.min(Lg.v, Lg.left / dt); Lg.left -= v * dt; this.vx = Lg.x * v; this.vy = Lg.y * v; } else { if (!R) this.vx = this.vy = 0; this.lunge = null; } }
+    // (shoved back by a blow, brawl.js hurtMe, plan B12: over its time, eased out, through the same collision; the keys wait.
+    // kbUntil: the body draws no walk meanwhile, actors.js; the guard's planted feet step back)
+    const K = this.kb;
+    if (K) { if (K.t < K.T && !R && !this.swim && !this.down && dt > 0) { const a = kbAt(K, K.t), b = kbAt(K, (K.t += dt)), v = (b - a) / dt; this.vx = K.x * v; this.vy = K.y * v; } else { if (!R && !this.down) this.vx = this.vy = 0; this.kb = null; } }
     const p = { x: this.x + this.vx * dt, y: this.y + this.vy * dt };
     let near = null;
     // (cerca de lo cavado: dónde están los pies, de verdad, para las paredes de los hoyos y los montones de tierra)

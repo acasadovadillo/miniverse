@@ -122,6 +122,8 @@ const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.di
 const STEER = { hand: 1.5, cone: Math.PI / 3, minSpeed: 0.5, fullSpeed: 3.4, gain: 1.6, max: 1.0, ease: 4, easeOut: 10 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
+// The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°)
+const JOLT = { back: 18, rollBack: 14, fov: 20 };
 export class View3D {
   constructor(canvas) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_Q, stencil: true, powerPreference: 'high-performance' }));
@@ -418,6 +420,14 @@ export class View3D {
   // 2026-12-02), and steering a little with the player who curves going forward (steer, above). Closer as soon as something
   // is in the way (a wall, a trunk, the ground, a house that is not the one you are in), back out slowly; inside a house, a cave
   // or under water, closer and lower; riding, higher and farther; drawing the bow, in close over the shoulder
+  // A blow's jolt of the shoulder camera (brawl.js, plan C6): dist m along the blow (dx, dy: its way, in the world's plane) and
+  // roll rad about the view, easing back in a few frames; the camera's own yaw never moves (no follow: the owner, 2026-12-02).
+  // Off with Ajustes › Display › Camera shake
+  jolt(dx, dy, dist, roll = 0) {
+    if (Settings.v.shake === false) return;
+    const J = (this.joltS ||= { v: new THREE.Vector3(), roll: 0 });
+    J.v.set(dx * dist, 0, dy * dist); J.roll = roll;
+  }
   shoulder(game, scene, c, dt, ease, dive, cave) {
     CAM.look = Math.max(SH.lookMin, Math.min(SH.lookMax, CAM.look + c.pvel * dt * 1.6));
     if (CAM.look === SH.lookMin || CAM.look === SH.lookMax) c.pvel = 0;
@@ -449,7 +459,14 @@ export class View3D {
     if (inside) cp.y = Math.min(cp.y, feet + SH.ceiling);
     if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
     this.camera.lookAt(this.probe2.copy(cp).sub(this.ray));
-    const fov = SH.fov - 12 * k + (game.places?.look?.breath || 0);
+    // (a blow's jolt, given or taken: moved along it and rolled, both easing back at once; jolt)
+    const J = this.joltS;
+    let jd = 0;
+    if (J && (J.v.lengthSq() > 1e-8 || Math.abs(J.roll) > 1e-5)) {
+      jd = J.v.length(); cp.add(J.v); this.camera.rotateZ(J.roll);
+      J.v.multiplyScalar(Math.exp(-JOLT.back * dt)); J.roll *= Math.exp(-JOLT.rollBack * dt);
+    }
+    const fov = SH.fov - 12 * k + (game.places?.look?.breath || 0) - JOLT.fov * jd;
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
   }

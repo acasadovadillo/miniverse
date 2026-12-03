@@ -5,7 +5,9 @@
 // thirst (blue) is drink; energy (yellow) is stamina, with the part of the track that low rest takes away drawn as a
 // faint locked tail on the right; air (pale cyan) shows only under water, in its own row right under health; the horse's
 // stamina (warm tan, Plan F §1.4 and §4.1) shows only while riding, in the next row (air and riding never happen
-// together: a horse does not swim), with a tick at the 40 % it must reach again while it is winded. A row
+// together: a horse does not swim), with a tick at the 40 % it must reach again while it is winded. Your fight health (red,
+// brawl.js hp; plan C6) shows only while your guard is up in a fist fight, right under health: its row is made here (FIGHT_ROW),
+// so no page needs it in its markup. A row
 // takes room only while its bar is in sight (and for the half second it takes to fade out): the bars in sight sit packed
 // from the corner down, and the clock and the first steps under them follow (--nd-end, written here on the page).
 //
@@ -43,11 +45,14 @@ import { Audio } from '../audio.js';
 import { glyph } from './glyphs.js';
 
 // Bar id → its i18n name key suffix (hud.need.health…)
-export const NEED_KEY = { hp: 'health', food: 'hunger', water: 'thirst', en: 'energy', air: 'air', horse: 'horse' };
-const GLYPH = { hp: 'heart', food: 'drumstick', water: 'droplet', en: 'bolt', air: 'bubbles', horse: 'horseshoe' };   // (at its left, ui/glyphs.js)
-const IDS = ['hp', 'air', 'horse', 'food', 'water', 'en'];   // (top to bottom, as on the page; horse: Plan F's row, #nd-horse)
+export const NEED_KEY = { hp: 'health', fight: 'fight', food: 'hunger', water: 'thirst', en: 'energy', air: 'air', horse: 'horse' };
+const GLYPH = { hp: 'heart', fight: 'person', food: 'drumstick', water: 'droplet', en: 'bolt', air: 'bubbles', horse: 'horseshoe' };   // (at its left, ui/glyphs.js)
+const IDS = ['hp', 'fight', 'air', 'horse', 'food', 'water', 'en'];   // (top to bottom, as on the page; horse: Plan F's row, #nd-horse)
 // The bars that only some pages have: without their element the rest still works (a test page from before them)
-const OPTIONAL = new Set(['horse']);
+const OPTIONAL = new Set(['horse', 'fight']);
+// (the fight's row, made after health's, and its look: only while it is on, in both HUDs, Tab or not)
+const FIGHT_ROW = '<div class="nd-row nd-gone"><div class="nd nd-fight" id="nd-fight"><i></i></div></div>';
+const FIGHT_CSS = '.nd-fight { --c: #c8553f; transition: opacity .5s ease; } .nd.nd-fight:not(.nd-on) { opacity: 0 !important; } .nd-fight:not(.nd-on) + .gl { visibility: hidden; }';
 // Thresholds (shares of the bar). LOW: the bar pulses; air at LOW also darkens the vignette and beats; the horse at LOW
 // pulses (SmartHud keeps it in sight then: crit)
 export const LOW = { hp: 0.4, food: 0.3, water: 0.3, rest: 0.25, air: 0.3, horse: 0.2 };
@@ -141,10 +146,12 @@ export class NeedsBar {
       en: Number.isFinite(n.stamina) ? n.stamina / STAMINA_MAX : 1,
       air: Number.isFinite(n.air) ? n.air / airMax : 1,
       horse: Number.isFinite(H?.stam) ? H.stam / STAM_MAX : 1,
+      fight: Number.isFinite(g.brawl?.hp) ? g.brawl.hp / 100 : 1,
     };
     const rest = Number.isFinite(n.rest) ? n.rest / REST_MAX : 1;
     const off = this.offs(), ids = this.ids;
     const riding = !!p.mount && ids === IDS;   // (the horse row: only in the saddle, and only on a page that has it)
+    const fighting = !!g.brawl?.stance;   // (the fight's: only with the guard up)
 
     // The fills (and the ghost of recent damage on health: what the frame before left pending, first)
     if (this.ghostSnap) { this.ghostSnap = false; this.el.ghost.style.transition = ''; }   // (after an instant rise: the transition back)
@@ -176,6 +183,7 @@ export class NeedsBar {
     this.klass('en', 'low', rest <= LOW.rest || val.en <= 0);
     this.klass('air', 'low', val.air <= LOW.air); this.klass('air', 'zero', under && val.air <= 0);
     if (ids === IDS) { this.klass('horse', 'low', riding && val.horse < LOW.horse); this.klass('horse', 'winded', riding && !!H?.winded); }
+    if (this.el.bar.fight) this.klass('fight', 'low', val.fight <= LOW.hp);
     for (const id of ids) this.klass(id, 'nd-off', !!off[id]);
 
     // Which are on (and, in the minimal HUD, which Tab shows: every bar but air)
@@ -183,8 +191,8 @@ export class NeedsBar {
     const airLive = under || (n.air ?? airMax) < airMax - 1e-3;
     for (const id of ids) {
       let on, own = false, critical = false;
-      if (off[id] || (id === 'horse' && !riding)) on = false;   // (the horse: never on foot, whatever SmartHud last asked)
-      else if (!min) on = id === 'air' ? airLive : true;
+      if (off[id] || (id === 'horse' && !riding) || (id === 'fight' && !fighting)) on = false;   // (the horse: never on foot, whatever SmartHud last asked)
+      else if (!min || id === 'fight') on = id === 'air' ? airLive : true;
       else {
         critical = !!this.critOn[id];
         own = critical || (this.until[id] || 0) > T || (id === 'horse' && hSays);
@@ -201,7 +209,7 @@ export class NeedsBar {
     }
     if (this.tagOn && T > this.tagUntil) this.setTag(false);
     const shown = this.shown;
-    for (const id of ids) shown[id] = !off[id] && (this.on[id] || (tab && id !== 'air' && id !== 'horse'));
+    for (const id of ids) shown[id] = !off[id] && (this.on[id] || (tab && id !== 'air' && id !== 'horse' && id !== 'fight'));
     this.lay(shown, T);
     if (this.tagMoved) this.placeTag(true);
 
@@ -240,6 +248,11 @@ export class NeedsBar {
     if (!root) return false;
     const bar = {}, fill = {}, row = {};
     const ids = [];
+    // (the fight's row: made here, under health's, with its look)
+    if (!$('nd-fight') && $('nd-hp')?.parentElement) {
+      $('nd-hp').parentElement.insertAdjacentHTML('afterend', FIGHT_ROW);
+      if (!$('nd-fight-css')) { const st = document.createElement('style'); st.id = 'nd-fight-css'; st.textContent = FIGHT_CSS; document.head.append(st); }
+    }
     for (const id of IDS) {
       bar[id] = $('nd-' + id); fill[id] = bar[id]?.querySelector('i'); row[id] = bar[id]?.parentElement;
       if (fill[id]) ids.push(id); else if (!OPTIONAL.has(id)) return false;
@@ -337,7 +350,7 @@ export class NeedsBar {
     if (this.game.gamemode !== 'survival' || !document.getElementById('needs')) return 0;
     const m = this.metrics(), off = this.offs();
     let y = 0;
-    for (const id of this.ids) if (!off[id] && ((id !== 'air' && id !== 'horse') || this.on[id] || (id === 'horse' && !!this.game.player?.mount))) y += this.rowH(id, m) + m.gap;
+    for (const id of this.ids) if (!off[id] && ((id !== 'air' && id !== 'horse' && id !== 'fight') || this.on[id] || (id === 'horse' && !!this.game.player?.mount))) y += this.rowH(id, m) + m.gap;
     return y ? m.y + y - m.gap : 0;
   }
   setTag(on) {
@@ -362,7 +375,7 @@ export class NeedsBar {
     const pct = v => t('hud.need.pct', { pct: Math.round(Math.max(0, Math.min(1, v)) * 100) });
     const rows = [];
     for (const id of this.ids) {
-      if (off[id] || (id === 'air' && !this.on.air) || (id === 'horse' && !this.shown.horse)) continue;
+      if (off[id] || (id === 'air' && !this.on.air) || (id === 'horse' && !this.shown.horse) || (id === 'fight' && !this.on.fight)) continue;
       if (id === 'horse') { rows.push(`<div class="l-horse">${horseLine(val.horse)}</div>`); continue; }
       const extra = id === 'en' && !apagada('cansancio') ? `<small>${t('hud.need.rest', { pct: Math.round(rest * 100) })}</small>` : '';
       rows.push(`<div class="l-${id}">${t('hud.need.' + NEED_KEY[id])}<span>${pct(val[id])}</span>${extra}</div>`);
