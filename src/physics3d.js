@@ -47,7 +47,9 @@ export const Physics3D = {
     this.wanted.add(owner);
     try { await load(); } catch (e) { console.warn('rapier', e); this.wanted.delete(owner); return null; }
     if (!this.wanted.has(owner)) return null;   // (let go while it loaded)
-    if (this.live && this.live.scene !== scene) this.stop();   // (another world: that one goes)
+    // (another world: that one goes, unless somebody still holds it: freeing it would leave their bodies dangling in a freed
+    // wasm world, so this one asking waits its turn and gets null)
+    if (this.live && this.live.scene !== scene) { if ([...this.live.owners].some(o => o !== owner)) { this.wanted.delete(owner); return null; } this.stop(); }
     const P = (this.live ||= new World3D(R, scene, x, y));
     P.owners.add(owner);
     return P;
