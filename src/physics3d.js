@@ -167,14 +167,14 @@ export class World3D {
     const sc = this.scene, at = foci.map(f => this.chunkOf(f.x, f.z));
     const dist = (cx, cy) => { let d = Infinity; for (const [fx, fy] of at) d = Math.min(d, Math.max(Math.abs(wrapIndex(cx - fx, CHUNK)), Math.abs(cy - fy))); return d; };
     for (const [k, c] of this.chunks) if (dist(c.cx, c.cy) > KEEP) this.drop(k);
-    // (the world changed somewhere: which of ours, by the version of each chunk round them)
-    const changed = this.seen !== sc.touches;
-    this.seen = sc.touches;
+    // (the world changed somewhere: which of ours, by the version of each chunk and its neighbours. Every chunk kept is
+    // looked at, not only those round a focus now: one 2 chunks off that changed now would otherwise keep its old
+    // colliders when the vehicle comes back to it. A few map lookups per kept chunk, only on a tick with a change)
+    if (this.seen !== sc.touches) { this.seen = sc.touches; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
     let best = null, bd = Infinity;
     for (const [fx, fy] of at) for (let j = -NEAR; j <= NEAR; j++) for (let i = -NEAR; i <= NEAR; i++) {
       const cx = fx + i, cy = fy + j, k = `${wrapIndex(cx, CHUNK)},${cy}`, c = this.chunks.get(k);
-      if (c && !(changed && c.sig !== this.sig(cx, cy)) && !c.stale) continue;
-      if (c) c.stale = true;
+      if (c && !c.stale) continue;
       const d = Math.max(Math.abs(i), Math.abs(j)) + (c ? 0.5 : 0);   // (missing before changed)
       if (d < bd) { bd = d; best = [cx, cy]; }
     }
