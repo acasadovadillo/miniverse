@@ -8649,6 +8649,7 @@ async function soloTests(game) {
       game.live.peers.delete('race1'); game.live.peers.delete('race2');
       if (V.seat) V.getOut(true);
       W.close('s-craft'); clearKeys(); Settings.v.carZoom = zoom; CAM.first = first; I.slots.splice(0, I.slots.length, ...kept); I.changed(); await goTo(game, 21, 26);
+      p().riseUntil = 0;   // (getting out locks walking for 300 ms of real time: the next test's W would find it locked)
     }
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
