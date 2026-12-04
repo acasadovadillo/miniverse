@@ -22,60 +22,61 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ---
 
-## FASE 0 — Base técnica · **EN CURSO**
+## FASE 0 — Base técnica · **HECHA en lo esencial** (2026-12-04; queda lo marcado 🟡 o [ ])
 
 - [x] 1 unidad = 1 metro (ya existe: src/world/ground.js, src/entities.js; casilla = 1 m, alturas en metros)
-- [ ] Motor de físicas (Rapier)
-  - [ ] Decidir dónde se simula en multijugador (conductor o quien lleva el mundo) y qué estado viaja
-  - [ ] Cargarlo con import dinámico y en un Worker, solo al usarlo; nunca en el servidor si no hace falta
-  - [ ] Origen local que se mueva con el jugador (coordenadas de ±32.768 m y costura del planeta)
-  - [ ] Colliders 3D sacados de los actuales 2D (src/physics.js), de los cavados (d.dig) y de los niveles (d.lvl)
-  - [ ] Medir el coste con una prueba ligera (ms por fotograma) antes de seguir
-  - [ ] Para vehículos
-  - [ ] Para objetos
-  - [ ] Ragdoll 🟡 — ya hay uno propio Verlet que funciona (src/three/ragdoll.js). Falta: decidir si se pasa a Rapier, que choque con vehículos y que su estado final coincida en todos los juegos
-- [ ] Revisar y arreglar la sincronización multijugador 🟡 — el sistema existe y es amplio (src/live.js, src/livesync.js). Falta:
-  - [ ] Cofres con candado o arbitraje: hoy gana el último que escribe (src/ui/chest.js)
-  - [ ] Coger objetos del suelo arbitrado, y avisar cuando se coge solo una parte (src/gather.js:274)
-  - [ ] Desamarrar la barca arbitrado por quien lleva el mundo (src/crew.js:121-136)
-  - [ ] Margen de reconexión: hoy un corte breve saca al invitado al menú (src/live.js lost())
-  - [ ] Interpolación con búfer y marcas de tiempo; extrapolación para lo rápido
+- [x] Motor de físicas (Rapier 0.19.3, vendorizado en src/vendor/rapier3d-compat-0.19.3/, Apache-2.0) — src/physics3d.js
+  - [x] Decidido dónde se simula: solo el juego del que conduce; los demás dibujan su `vh` (20 Hz) con el búfer de interp.js, sin física. Quien lleva el mundo arbitra quién conduce (src/vehicles.js arbitrateVehicles)
+  - [x] Cargarlo con import dinámico solo al usarlo; nunca en el servidor ni en un espectador (src/physics3d.js need/preload, src/vehicles.js). Hecho el 2026-12-04: se pide al llegar a una puerta (4 m) o al subir; antes se pedía a 30 m y se cargaba al empezar una partida nueva
+  - [ ] En un Worker 🟡 — va en el hilo principal: un paso cuesta 0,12-0,8 ms en la página de prueba (unas 3 veces más lenta que el juego). Falta: un trozo del mundo nunca generado puede tardar hasta 400 ms la primera vez (m-rapier); en coche lo evita que la vista genere antes alrededor
+  - [x] Origen local que se mueve por trozos enteros, también por la costura del planeta y tras un salto (src/physics3d.js rebase)
+  - [x] Colliders 3D de los 2D (src/physics.js), de lo cavado (d.dig, malla de triángulos) y de los niveles (d.lvl, cajas). Hecho el 2026-12-04: un cambio en un trozo guardado a 2 trozos del coche ya se nota al volver
+  - [x] Coste medido (docs/pruebas-arte/t10/m-rapier.js, m-final.js): sin vehículo, una comprobación por paso (8 ns); conduciendo, física 0,5-0,8 ms por fotograma en la página de prueba
+  - [x] Para vehículos (src/drive.js: vehículo de rayos de Rapier)
+  - [ ] Para objetos 🟡 — la API ya tiene cajas sueltas (World3D.box), pero ningún objeto del juego la usa
+  - [x] Ragdoll: decidido por el dueño (2026-12-04) que se queda el propio Verlet (src/three/ragdoll.js, src/down.js). Falta, para más adelante: que choque con vehículos (hoy un golpe a más de 5 m/s tira al jugador en su juego: 'vhit')
+- [ ] Revisar y arreglar la sincronización multijugador 🟡 — hecho lo principal (src/live.js, src/chestlock.js, src/interp.js). Falta lo que queda abajo
+  - [x] Cofres: un solo escritor a la vez y sin duplicar por el eco; llevarse algo con la ventana abierta por otro se rechaza entero (src/chestlock.js, src/ui/chest.js)
+  - [x] Coger objetos del suelo arbitrado por quien lleva el mundo, y aviso al coger solo una parte (src/live.js grab/take, src/gather.js)
+  - [x] Desamarrar la barca arbitrado por quien lleva el mundo (src/crew.js)
+  - [x] Margen de reconexión: un invitado cortado sigue jugando 20 s mientras reconecta (src/live.js)
+  - [x] Interpolación con búfer y marcas de tiempo, y un poco de extrapolación (src/interp.js; ?interp=0 la quita). Hecho el 2026-12-04: tampoco se arrastra tras una parada corta
   - [ ] Que el anfitrión sepa dónde está un caballo montado por un invitado
   - [ ] 'herd' solo cuando cambia (hoy 5 Hz siempre)
-  - [ ] Validar en el anfitrión lo que entra en cofres y similares
+  - [ ] Validar en el anfitrión lo que entra en cofres y similares 🟡 — el anfitrión ya arbitra quién escribe cada cofre y rechaza las tomas de lo abierto por otro (src/chestlock.js arbitrateChests). Falta comprobar el contenido mismo
   - [ ] Relay: límite de cola por receptor
-  - [ ] Pasar las pruebas de dos jugadores (pruebas.js) antes de publicar cambios de red
+  - [ ] Pasar las pruebas de dos jugadores (pruebas.js) antes de publicar cambios de red 🟡 — probado con mensajes simulados en la página (docs/pruebas-arte/t10/b-red.js, m-cochered.js); falta con dos jugadores de verdad en el relay. Si se coge a la vez algo que otro acaba de abrir, el que lo cogió puede quedarse con una copia solo en su lado (hace falta pedir y esperar respuesta para recoger muebles)
 - [x] Guardar el mundo cada pocos minutos (ya existe: src/server.js 60 s en IndexedDB, src/accounts.js 3 min a GitHub, multijugador.py copias cada 15 min)
-- [ ] Guardar al cerrar el servidor 🟡 — ya guarda con /stop, Ctrl+C, SIGTERM y SIGHUP (multijugador.py stop_signal). Falta:
-  - [ ] Que un fallo de Python o un segundo Ctrl+C intenten guardar antes de salir (o guardar más a menudo)
-  - [ ] fsync al escribir las copias
-  - [ ] Timeout en las subidas a GitHub (src/github.js) para que no bloqueen los guardados locales
-- [ ] Qué se guarda
+- [x] Guardar al cerrar el servidor (multijugador.py stop_signal) — hecho el 2026-12-04:
+  - [x] Un fallo de Python o un segundo Ctrl+C escriben la última copia recibida antes de salir (atexit)
+  - [x] fsync al escribir las copias y los archivos del relay (y `*.nuevo` en .gitignore)
+  - [x] Tiempo máximo en las peticiones a GitHub y subidas en su propia cola: no bloquean los guardados locales (src/github.js, src/accounts.js)
+- [x] Qué se guarda
   - [x] Construcciones (ya existe: src/world/scenes.js, capas por trozo)
   - [x] Cultivos (ya existe: src/farm.js y 'farm' en SHARED)
-  - [ ] Objetos 🟡 — cofres y lo colocado sí. Falta guardar los objetos sueltos del suelo (src/gather.js drops)
-  - [x] Vehículos y dónde están aparcados (ya existe: d.boats, d.pushed, d.barrow; src/barrow.js, src/cart.js)
+  - [x] Objetos: cofres, lo colocado y, desde el 2026-12-04, los objetos sueltos del suelo del mundo (src/groundsave.js; hasta 400 y 48 h). Fuera quedan los de las cuevas
+  - [x] Vehículos y dónde están aparcados (d.boats, d.pushed, d.barrow y, desde el 2026-12-04, d.vehicles: src/world/vehiclerec.js)
     - [ ] Falta: la barca mientras alguien rema y el caballo montado por un invitado
-  - [ ] Estado físico de vehículos y objetos cuando haya Rapier
+  - [x] Estado de los vehículos: dónde, hacia dónde, gasolina, daño y abolladuras (`x, y, a, f, dm, dn`), comprobado con guardar y volver a abrir (m-final.js). Objetos con física: no hay todavía
 - [ ] "En archivo o base de datos" 🟡 — hoy es un blob cifrado entero (IndexedDB + GitHub + copias). Estudiar guardado por trozos cambiados y compresión, sin dar la llave al relay
 
-## FASE 1 — Primer vehículo · **EN CURSO**
+## FASE 1 — Primer vehículo · **HECHA** (2026-12-04; queda lo marcado 🟡)
 
-- [ ] Pick-up o todoterreno conducible
-  - [ ] Copiar el patrón del carro: tipo en VEHICLES (src/carry-items.js), aparcado como mueble libre, en marcha como registro d.pushed arbitrado (src/barrow.js)
-  - [ ] No copiar el patrón de subir a la barca (tiene carrera)
-- [ ] Marca real en el archivo de configuración de marcas; revisar licencia
-- [ ] glTF ligero con ruedas separadas (añadir GLTFLoader al importmap; hoy no hay addons)
-- [ ] Suspensión y comportamiento creíble en tierra, cuestas y arena 🟡 — ya hay tipos de suelo y pendientes para caballo y carro (src/horseride.js GROUND, cartStep). Falta la suspensión y la tracción del coche
-- [ ] Vista 3ª persona 🟡 — ya hay cámara al hombro que se aleja montado (src/three/engine.js shoulder()). Falta cámara de persecución según velocidad
-- [ ] Vista 1ª (cabina) 🟡 — ya hay primera persona desde la cabeza. Falta la cabina
-- [ ] Giro y acelerador suavizados con teclado 🟡 — el estilo de src/horseride.js sirve de base. Falta el modelo del coche (marchas, freno, volante)
-- [ ] Gasolina: depósito y consumo
-- [ ] Daños sencillos (abolladuras)
-- [ ] Sonido de motor según revoluciones (síntesis Web Audio, como el resto del audio)
-- [ ] Sincronizado 🟡 — el patrón existe. Falta: mandar posición más a menudo que cada 4 s / 3 m y extrapolar a 20 m/s
-- [ ] Guardado (posición, gasolina, daños, dónde está aparcado)
-- [ ] Carga del mundo a velocidad de coche: medir y, si hace falta, bajar detalle o velocidad conduciendo
+- [x] Todoterreno conducible: el del pueblo, aparcado desde el primer día junto a un camino (src/vehicles.js, src/drive.js, src/three/vehicles3d.js; ?vehicles=0)
+  - [x] Registro por trozo `d.vehicles`, aparcado como mueble, y quien lleva el mundo arbitra quién conduce, como la carretilla (src/barrow.js)
+  - [x] Sin el patrón de subir a la barca (sin carrera: el volante lo da quien lleva el mundo)
+- [x] Marca en un solo archivo: src/brands.js, con nombres inventados en lo publicado («Fieldmark Warden 120»); los de verdad solo en src/brands.local.js (no va a git; ejemplo en src/brands.local.example.js; ?brands=0). Licencia: los nombres reales no salen de tu Mac. Hecho el 2026-12-04: los archivos del modelo ya no llevan el nombre real (assets/vehicles/offroad.glb, tools/blender/offroad.py)
+- [x] glTF ligero con ruedas separadas: assets/vehicles/offroad.glb (214 KB, ~6200 triángulos), hecho con tools/blender/offroad.py; GLTFLoader en el importmap (three/addons), cargado solo con un vehículo a menos de 160 m (src/three/vehicle3d.js)
+- [x] Suspensión y comportamiento en tierra, cuestas y arena (src/drive.js: vehículo de rayos, agarre, rodadura y velocidad por suelo; agua honda). Medido (m-final.js): sube una cuesta del 26 % (3,2 m en 12 m), 7,4 m/s en arena, 62 km/h por el camino
+- [x] Vista 3ª persona: cámara de persecución que se aleja con la velocidad (src/three/vehicles3d.js)
+- [x] Vista 1ª (cabina, tecla Z): desde los ojos del conductor, con salpicadero y volante
+- [x] Giro y acelerador suavizados, caja automática de 5 marchas y marcha atrás, freno y freno de mano (src/drive.js, src/enginesound.js Gearbox)
+- [x] Gasolina: depósito de 75 l, consumo por revoluciones y potencia, bidón de gasóleo en la herrería de Bruno (precio en céntimos: src/prices.js)
+- [x] Daños sencillos: abolladuras donde le dieron (hasta 6), corre menos dañado, se repara con el martillo (src/drive.js, src/three/vehicle3d.js dentVehicle). 🟡 Al abollarse se rehace la carrocería: unos 35-50 ms una vez en la página de prueba (unos 12-17 ms en el juego), en el choque o cuando aparece un coche ya abollado
+- [x] Sonido de motor por revoluciones, sintetizado con Web Audio, el propio y el de los demás (src/enginesound.js; ?enginesound=0) y salpicadero (src/ui/dashboard.js; ?dashboard=0)
+- [x] Sincronizado: `vh` a 20 Hz en marcha y 2 Hz parado, dibujado con el búfer de interp.js; asientos en `st.vs`; golpes a jugadores ('vhit') solo del conductor de verdad (src/vehicles.js). 🟡 Probado con mensajes simulados; falta con dos jugadores de verdad
+- [x] Guardado: posición, gasolina, daños y abolladuras en el registro del trozo; el que conducía al salir queda aparcado donde estaba (comprobado con guardar y volver a abrir: m-final.js)
+- [x] Carga del mundo a velocidad de coche medida (m-cochecalle.js): los bloques lejanos se recogen por filas, uno por fotograma (src/three/world3d.js). 🟡 Siguen algunos picos al conducir (dibujo, personas) y cruzar un polo conduciendo no refleja el coche al otro lado
 
 ## FASE 2 — Mundo vivo
 
