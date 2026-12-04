@@ -1,21 +1,38 @@
 // Motor vehicles' models (ROADMAP Phase 1): light glTF files in assets/vehicles/, built by script in Blender (tools/blender/
-// offroad.py), with their wheels and steering wheel as separate nodes. Nothing here runs at start: GLTFLoader (three/addons:
-// the same three 0.160 on jsDelivr, index.html's importmap) and each file are fetched the first time a vehicle of that kind is
-// near (vehicleNear), once; the world server never asks unless it draws one. A model is made of the game's own materials
-// (shapes.js M, toned like everything else) picked by the glTF material's name, so the file carries no textures; its copies share
-// geometry and materials (userData.shared: nobody disposes them). The frame is the game's: +Y up, facing +Z, the origin on the
-// ground halfway between the axles; the wheels roll round their local X and the front ones steer round Y.
+// offroad.py), with their moving parts as separate nodes (PLAN-coche-interior T1). Nothing here runs at start: GLTFLoader
+// (three/addons: the same three 0.160 on jsDelivr, index.html's importmap) and each file are fetched the first time a vehicle
+// of that kind is near (vehicleNear), once; the world server never asks unless it draws one. The frame is the game's: +Y up,
+// facing +Z, the origin on the ground halfway between the axles; the wheels roll round their local X and the front ones steer
+// round Y.
+//   - Baked once per kind when it loads (bake): each node's opaque parts become ONE mesh with its colours per vertex and a
+//     'metal' attribute, drawn with kit3d.js's shared material (KIT_MAT: no program of its own); its glass stays as it is (the
+//     game's glass); the body's cabin (seats, dash, dials) is a mesh apart that casts no shadow; every lamp is one mesh (lights)
+//     with its function per vertex (FN), drawn with LIGHTS_MAT: each copy has its own clone of it whose only difference is a
+//     mask of the lamps lit (setLights: a uniform, no new program; the program is compiled when the file loads, warmVehicle).
+//     So a near vehicle is ~28 draw calls (~25 farther than INNER_NEAR, where the dials' needles and the glovebox's lid
+//     hide), and farther than FAR_LOD it is one merged shape (body, glass, lamps: no moving parts) and its four wheels.
+//   - The moving parts (MOVES: doors, tailgate, bonnet, windows, glovebox, wipers, needles) open with setOpen(g, name, 0..1),
+//     each round its pivot in the model's frame; dents are pushed into each part once in its resting pose (dentVehicle), so
+//     they stay on a door as it opens and opening recomputes nothing.
+//   - Copies share geometry and materials (userData.shared: nobody disposes them), except each copy's lights material
+//     (disposeVehicle).
 // ?vehicles=0 (opciones.js PARTES): no model is ever loaded (vehicleNear gives null).
 import * as THREE from 'three';
 import { M } from './shapes.js';
+import { KIT_MAT } from './kit3d.js';
 import { apagada } from '../opciones.js';
 
 // Each kind of vehicle (its id, as in brands.js) and its file. (The file name is the modeller's; the game shows brandName(id).)
 export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb' };
 // Ask for the model this far off (metres): well before the fog lets it be seen, so it is there when it is
 export const LOAD_NEAR = 160;
+// m from the camera: past FAR_LOD (± LOD_SLACK, so it does not flicker at the edge) the merged shape; within INNER_NEAR the
+// small things inside (needles, the glovebox's lid)
+export const FAR_LOD = 30, INNER_NEAR = 6;
+const LOD_SLACK = 1.5;
 
-// The game's materials for the glTF's names (sRGB colours: M tones them down like the rest of the world)
+// The game's materials for the glTF's names (sRGB colours: M tones them down like the rest of the world). Only their colours
+// are used for the baked parts (and metal: chrome and rims shine), except the glass
 let MATS = null;
 function mats() {
   if (MATS) return MATS;
@@ -25,17 +42,79 @@ function mats() {
     chrome: M('#a2a4a3', { roughness: 0.3, metalness: 0.8 }), lamp: M('#f0eee4', { roughness: 0.15, emissive: '#2a2924' }),
     amber: M('#d4822e', { roughness: 0.3 }), red: M('#9c2a20', { roughness: 0.3 }), tyre: M('#1b1b1b', { roughness: 0.95 }),
     rim: M('#8e908b', { roughness: 0.45, metalness: 0.5 }), seat: M('#2b2723', { roughness: 0.9 }), cabin: M('#2f2f2e', { roughness: 0.85 }),
+    tell: M('#1a1c1a', { roughness: 0.3 }), dial: M('#e6e1d2', { roughness: 0.4 }),
   });
+}
+const METAL = { chrome: 1, rim: 0.6 };
+const INSIDE = new Set(['seat', 'cabin', 'dial']);   // (the body's cabin: a mesh apart, never dented, no shadow)
+
+// The moving parts: round an axis of the model's frame through their pivot (a: the angle at 1, rad), their height scaled (sy:
+// a front window wound down into its door), or slid (slide: m in the door's frame, a rear door's front pane)
+const D = Math.PI / 180, SCREEN_N = [0, Math.sin(7.24 * D), Math.cos(7.24 * D)];   // (the windscreen's normal: the wipers sweep round it)
+export const MOVES = {
+  door_fl: { axis: [0, 1, 0], a: -65 * D }, door_fr: { axis: [0, 1, 0], a: 65 * D }, door_rl: { axis: [0, 1, 0], a: -70 * D }, door_rr: { axis: [0, 1, 0], a: 70 * D },
+  tailgate: { axis: [0, 1, 0], a: 100 * D }, bonnet: { axis: [1, 0, 0], a: -55 * D }, glovebox_lid: { axis: [1, 0, 0], a: -70 * D },
+  window_fl: { sy: 0.03 }, window_fr: { sy: 0.03 }, window_rl: { slide: [0, 0, -0.36] }, window_rr: { slide: [0, 0, -0.36] },
+  wiper_l: { axis: SCREEN_N, a: -90 * D }, wiper_r: { axis: SCREEN_N, a: -90 * D },
+  needle_speed: { axis: [0, 0, 1], a: 270 * D }, needle_fuel: { axis: [0, 0, 1], a: 180 * D },
+};
+// The seats' marks in the order of drive.js SPEC.seats (0 driver, 1 passenger, 2 rear left, 3 rear right, 4 rear middle),
+// and the other empties (points to animate and to put things: doors' handles move with them, the grips with the wheel)
+const SEAT_NODES = ['seat_driver', 'seat_passenger', 'seat_rear_l', 'seat_rear_r', 'seat_rear_m'];
+const EMPTIES = ['eye_driver', 'gear_knob', 'glovebox', 'boot', 'grip_l', 'grip_r', 'handle_out_tg', ...['fl', 'fr', 'rl', 'rr'].flatMap(k => ['handle_out_' + k, 'handle_in_' + k])];
+const INNER = ['glovebox_lid', 'needle_speed', 'needle_fuel'];   // (hidden past INNER_NEAR; nor do they cast shadows)
+const NO_DENT = new Set(['spare_wheel', 'steering_wheel', ...INNER]);
+
+// ---- The lamps: one mesh, each vertex its lamp's function (FN: offroad.py's numbers), lit by the bits of a mask (LIGHT) ----
+export const FN = { head: 0, position: 1, ind_l: 2, ind_r: 3, tail: 4, reverse: 5, fog_front: 6, fog_rear: 7, plate: 8, dome: 9, tell_ind: 10, tell_high: 11, tell_warn: 12 };
+export const LIGHT = { low: 1, high: 2, indL: 4, indR: 8, tail: 16, brake: 32, reverse: 64, fog: 128, dome: 256, warn: 512 };
+export const LIGHTS_ALL = 1023;
+// (each function: its colour lit, and how bright for which bits: the headlamps dipped or full, the tail lamps on or braking)
+const LIGHTS_GLSL = `
+float lbit(float b) { return mod(floor(lmask / exp2(b) + 0.001), 2.0); }
+vec4 lampOf(float f) {
+  int i = int(f + 0.5);
+  if (i == 0) return vec4(1.0, 0.93, 0.78, max(lbit(0.0) * 0.8, lbit(1.0)));
+  if (i == 1) return vec4(1.0, 0.95, 0.85, lbit(4.0) * 0.45);
+  if (i == 2) return vec4(1.0, 0.48, 0.04, lbit(2.0));
+  if (i == 3) return vec4(1.0, 0.48, 0.04, lbit(3.0));
+  if (i == 4) return vec4(1.0, 0.05, 0.02, max(lbit(4.0) * 0.4, lbit(5.0)));
+  if (i == 5) return vec4(1.0, 1.0, 0.95, lbit(6.0));
+  if (i == 6) return vec4(1.0, 0.92, 0.7, lbit(7.0));
+  if (i == 7) return vec4(1.0, 0.04, 0.02, lbit(7.0) * 0.8);
+  if (i == 8) return vec4(1.0, 0.97, 0.9, lbit(4.0) * 0.5);
+  if (i == 9) return vec4(1.0, 0.85, 0.6, lbit(8.0) * 0.7);
+  if (i == 10) return vec4(0.2, 1.0, 0.25, max(lbit(2.0), lbit(3.0)));
+  if (i == 11) return vec4(0.25, 0.45, 1.0, lbit(1.0));
+  return vec4(1.0, 0.1, 0.05, lbit(9.0));
+}`;
+export const LIGHTS_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0 });
+LIGHTS_MAT.onBeforeCompile = function (sh) {
+  sh.uniforms.lmask = this.userData.lmask || (this.userData.lmask = { value: 0 });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float lfn;\nvarying float vLfn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLfn = lfn;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmask;\nvarying float vLfn;' + LIGHTS_GLSL)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec4 lampC = lampOf(vLfn);\ndiffuseColor.rgb = mix(diffuseColor.rgb, lampC.rgb, lampC.a * 0.6);\ntotalEmissiveRadiance += lampC.rgb * lampC.a * 2.2;');
+};
+LIGHTS_MAT.customProgramCacheKey = () => 'car-lights';
+// A copy's own: the same program, its own mask
+function lightsMat() {
+  const m = LIGHTS_MAT.clone();
+  m.onBeforeCompile = LIGHTS_MAT.onBeforeCompile; m.customProgramCacheKey = LIGHTS_MAT.customProgramCacheKey; m.userData = { lmask: { value: 0 } };
+  return m;
 }
 
 let loaderP = null;
 // (a failed import is forgotten, so a later try fetches it again instead of failing at once for good)
 const loader = () => (loaderP ||= import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader(), e => { loaderP = null; throw e; }));
-const ready = new Map(), pending = new Map();   // id → { scene, tris, ms } once loaded / its promise while it loads
+const ready = new Map(), pending = new Map();   // id → { scene, tris, ms, bakeMs, compileMs, compileWait } once loaded / its promise while it loads
 // id → when (performance.now ms) it may be tried again after a failure: the drawing asks every frame while one is near, and a
 // file that is not there (multijugador.py's own page serves no assets; offline; a 404) must not be fetched and warned each frame
 const failed = new Map(), RETRY_MS = 60000;
 export const vehicleStats = id => ready.get(id) || null;
+// The drawing's renderer, camera and scene (vehicles3d.js gives them): the new programs are compiled when a file loads, before
+// its model is handed out, not on the frame it first shows
+let VIEW = null;
+export const setVehicleView = view => { VIEW = view; };
 
 // Loads a kind's model once (a promise of its template; null if it cannot be: unknown id, switched off, or the file failed)
 export function loadVehicle(id) {
@@ -44,18 +123,11 @@ export function loadVehicle(id) {
   if (!pending.has(id) && performance.now() < (failed.get(id) ?? -Infinity)) return Promise.resolve(null);
   if (!pending.has(id)) {
     const t0 = performance.now(), url = new URL('../../' + VEHICLE_FILES[id], import.meta.url).href;
-    pending.set(id, loader().then(L => L.loadAsync(url)).then(gltf => {
-      const T = mats(), root = gltf.scene;
-      let tris = 0;
-      root.traverse(o => {
-        if (!o.isMesh) return;
-        const n = o.material?.name;
-        o.material = T[n] || T.paint;
-        o.castShadow = o.material !== T.glass; o.receiveShadow = true;
-        o.userData.shared = true; o.userData.part = n;   // (its part: paint, glass, seat… to recolour or hide one)
-        tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-      });
-      ready.set(id, { scene: root, tris, ms: +(performance.now() - t0).toFixed(1) });
+    pending.set(id, loader().then(L => L.loadAsync(url)).then(async gltf => {
+      const t1 = performance.now(), root = gltf.scene, nodes = new Set((gltf.parser?.json?.nodes || []).map(n => n.name).filter(Boolean));
+      const tris = bake(root, nodes), bakeMs = +(performance.now() - t1).toFixed(1);
+      const W = await warmVehicle(root);
+      ready.set(id, { scene: root, tris, ms: +(performance.now() - t0).toFixed(1), bakeMs, ...W });
       failed.delete(id);
       return root;
     }).catch(e => { console.warn('vehicle model ' + id + ': ' + (e?.message || e) + ' (tried again in ' + RETRY_MS / 1000 + ' s)'); pending.delete(id); failed.set(id, performance.now() + RETRY_MS); return null; }));
@@ -63,8 +135,125 @@ export function loadVehicle(id) {
   return pending.get(id);
 }
 
+// ---- Baking a kind's template (once): see the head of this file ----
+const V3 = new THREE.Vector3(), N3 = new THREE.Vector3(), MR = new THREE.Matrix4(), MN = new THREE.Matrix3();
+// One geometry of several: [{ geo, m (to the merged frame, or null), c (colour), metal }], with colour, metal and (the lamps)
+// the function per vertex
+function merge(list, withFn = false) {
+  let nv = 0, ni = 0;
+  for (const { geo } of list) { const n = geo.attributes.position.count; nv += n; ni += geo.index ? geo.index.count : n; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), met = new Float32Array(nv), fn = withFn ? new Float32Array(nv) : null;
+  const idx = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  let v = 0, i = 0;
+  for (const { geo, m, c, metal } of list) {
+    const P = geo.attributes.position, Nm = geo.attributes.normal, F = geo.attributes._fn || geo.attributes.lfn, n = P.count;
+    if (m) MN.getNormalMatrix(m);
+    for (let k = 0; k < n; k++) {
+      const j = v + k;
+      V3.fromBufferAttribute(P, k); if (m) V3.applyMatrix4(m);
+      pos[j * 3] = V3.x; pos[j * 3 + 1] = V3.y; pos[j * 3 + 2] = V3.z;
+      if (Nm) { N3.fromBufferAttribute(Nm, k); if (m) N3.applyMatrix3(MN).normalize(); nor[j * 3] = N3.x; nor[j * 3 + 1] = N3.y; nor[j * 3 + 2] = N3.z; }
+      col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b; met[j] = metal;
+      if (fn) fn[j] = F ? F.getX(k) : 0;
+    }
+    if (geo.index) for (let k = 0; k < geo.index.count; k++) idx[i++] = geo.index.getX(k) + v;
+    else for (let k = 0; k < n; k++) idx[i++] = v + k;
+    v += n;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('metal', new THREE.BufferAttribute(met, 1));
+  if (fn) g.setAttribute('lfn', new THREE.BufferAttribute(fn, 1));
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+  return g;
+}
+const entry = (o, m = null) => { const n = o.material?.name || 'paint'; return { geo: o.geometry, m, c: (mats()[n] || mats().paint).color, metal: METAL[n] || 0, n }; };
+function made(geo, mat, part, shadow, name) {
+  const o = new THREE.Mesh(geo, mat);
+  o.name = name; o.castShadow = shadow; o.receiveShadow = true; o.userData.shared = true; o.userData.part = part;
+  return o;
+}
+// The template's nodes baked (in place) and its far shape made; its triangles drawn near
+function bake(root, nodes) {
+  const T = mats(), cache = new Map(), work = [];
+  root.traverse(o => { if (o !== root && nodes.has(o.name)) work.push(o); });
+  let tris = 0;
+  for (const N of work) {
+    const own = N.isMesh ? [N] : N.children.filter(c => c.isMesh && !nodes.has(c.name));
+    if (!own.length) continue;
+    const lights = N.name === 'lights', body = N.name === 'body', inner = INNER.includes(N.name) || N.name === 'steering_wheel';
+    const groups = { out: [], in: [], glass: [] };
+    for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
+    const key = k => k + ':' + groups[k].map(o => o.geometry.uuid).join(',');
+    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o)), lights)); return cache.get(id); };
+    const parts = [];
+    if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : KIT_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
+    if (groups.in.length) parts.push(made(geoOf('in'), KIT_MAT, 'cabin', false, N.name + '#in'));
+    for (const o of groups.glass) { o.material = T.glass; o.castShadow = false; o.receiveShadow = true; o.userData.shared = true; o.userData.part = 'glass'; }
+    if (NO_DENT.has(N.name)) N.userData.noDent = true;
+    if (N.isMesh) {
+      // (a node that is itself its one mesh: given the baked geometry and material in place, its children kept)
+      if (groups.glass.length) continue;
+      const p = parts[0]; N.geometry = p.geometry; N.material = p.material; N.castShadow = p.castShadow; N.receiveShadow = true; N.userData.shared = true; N.userData.part = p.userData.part;
+    } else {
+      for (const o of [...groups.out, ...groups.in]) N.remove(o);
+      for (const p of parts) N.add(p);
+    }
+  }
+  root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  // The far shape: everything but the wheels and what is inside, in its resting pose, in the model's frame
+  root.updateMatrixWorld(true);
+  const base = root.getObjectByName('offroad') || root, inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), F = { out: [], glass: [], lights: [] };
+  base.traverse(o => {
+    if (!o.isMesh) return;
+    for (let a = o; a && a !== base; a = a.parent) if (/^wheel_/.test(a.name) || INNER.includes(a.name) || a.name === 'steering_wheel') return;
+    const part = o.userData.part, m = MR.multiplyMatrices(inv, o.matrixWorld).clone();
+    if (part === 'cabin') return;
+    if (part === 'glass') F.glass.push({ geo: o.geometry, m, c: T.glass.color, metal: 0 });
+    else if (part === 'lights') F.lights.push({ geo: o.geometry, m, c: new THREE.Color(1, 1, 1), metal: 0, vc: true });
+    else F.out.push({ geo: o.geometry, m, c: null, metal: 0, vc: true });
+  });
+  const far = new THREE.Group(); far.name = 'lod_far'; far.visible = false; far.userData.noDent = true;
+  far.add(made(mergeKeep(F.out), KIT_MAT, 'paint', true, 'lod_far#out'), made(mergeKeep(F.glass), T.glass, 'glass', false, 'lod_far#glass'), made(mergeKeep(F.lights, true), LIGHTS_MAT, 'lights', false, 'lod_far#lights'));
+  base.add(far);
+  return tris;
+}
+// As merge, keeping each source's own colours, metal and functions (already baked) when it has them
+function mergeKeep(list, withFn = false) {
+  const g = merge(list.map(e => ({ ...e, c: e.c || new THREE.Color(1, 1, 1) })), withFn);
+  let v = 0;
+  const col = g.attributes.color.array, met = g.attributes.metal.array;
+  for (const e of list) {
+    const n = e.geo.attributes.position.count, C = e.geo.attributes.color, Mt = e.geo.attributes.metal;
+    if (C) for (let k = 0; k < n; k++) { col[(v + k) * 3] = C.getX(k); col[(v + k) * 3 + 1] = C.getY(k); col[(v + k) * 3 + 2] = C.getZ(k); if (Mt) met[v + k] = Mt.getX(k); }
+    v += n;
+  }
+  return g;
+}
+// The programs a kind's model needs that the game may not have made yet (its lamps' and the baked parts'), compiled now while
+// it loads: off the frame it first shows. Without a view (tests of the logic, the world server) nothing
+async function warmVehicle(root) {
+  const r = VIEW?.renderer, cam = VIEW?.camera, scene = VIEW?.scene;
+  if (!r?.compileAsync || !cam || !scene) return { compileMs: null, compileWait: null };
+  const tmp = new THREE.Group(), ms = [];
+  root.traverse(o => { if (o.isMesh && !ms.includes(o.material)) ms.push(o.material); });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3)); g.setAttribute('metal', new THREE.Float32BufferAttribute([0, 0, 0], 1)); g.setAttribute('lfn', new THREE.Float32BufferAttribute([0, 0, 0], 1));
+  for (const m of ms) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; tmp.add(o); }
+  const t0 = performance.now();
+  let p = null;
+  try { p = r.compileAsync(tmp, cam, scene); } catch (e) { console.warn(e); }
+  const compileMs = +(performance.now() - t0).toFixed(1);
+  if (p) await Promise.race([p.catch(() => {}), new Promise(ok => setTimeout(ok, 8000))]);
+  g.dispose();
+  return { compileMs, compileWait: +(performance.now() - t0).toFixed(1) };
+}
+
 // A copy of a kind's model, or null while it is not loaded. Its userData: wheels (fl, fr, rl, rr), steer (the steering wheel,
-// with its resting turn), seats and eye (local positions: where a seated person's hips go, the driver's eye)
+// with its resting turn), seats (local positions where a seated person's hips go, in drive.js SPEC.seats' order) and eye (the
+// driver's), pieces (the moving parts, MOVES: { o, q0, p0, s0, k }), empties (by name), lights (this copy's lamps' material),
+// far (its far shape) and near (what the far shape stands for)
 export function vehicleModel(id) {
   const R = ready.get(id);
   if (!R) return null;
@@ -73,10 +262,59 @@ export function vehicleModel(id) {
   u.wheels = { fl: by('wheel_fl'), fr: by('wheel_fr'), rl: by('wheel_rl'), rr: by('wheel_rr') };
   const s = by('steering_wheel');
   if (s) u.steer = { o: s, q0: s.quaternion.clone() };
-  u.seats = ['seat_driver', 'seat_passenger'].map(n => by(n)?.position.clone()).filter(Boolean);
+  u.seats = SEAT_NODES.map(n => by(n)?.position.clone()).filter(Boolean);
   u.eye = by('eye_driver')?.position.clone() || null;
   for (const w of Object.values(u.wheels)) if (w) w.rotation.order = 'YXZ';   // (steer round Y first, then roll round the turned X)
+  u.pieces = {};
+  for (const n in MOVES) { const o = by(n); if (o) u.pieces[n] = { o, q0: o.quaternion.clone(), p0: o.position.clone(), s0: o.scale.clone(), k: 0 }; }
+  u.empties = {};
+  for (const n of [...SEAT_NODES, ...EMPTIES]) { const o = by(n); if (o) u.empties[n] = o; }
+  u.lights = lightsMat();
+  g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; });
+  const base = by('offroad') || g, wheels = new Set(Object.values(u.wheels));
+  u.far = by('lod_far');
+  u.near = base.children.filter(o => o !== u.far && !wheels.has(o));
+  u.inner = INNER.map(by).filter(Boolean);
+  u.lod = 'near'; u.innerOn = true;
   return g;
+}
+// The copy's own material gone with it (the rest is shared)
+export function disposeVehicle(g) { g.userData.lights?.dispose(); }
+
+// A moving part opened k (0 shut … 1 fully open); false if the model has no such part
+const QA = new THREE.Quaternion(), VA = new THREE.Vector3();
+export function setOpen(g, name, k) {
+  const P = g.userData.pieces?.[name], M = MOVES[name];
+  if (!P || !M) return false;
+  k = Math.max(0, Math.min(1, +k || 0));
+  if (P.k === k) return true;
+  P.k = k;
+  const o = P.o;
+  if (M.axis) o.quaternion.copy(QA.setFromAxisAngle(VA.fromArray(M.axis), M.a * k)).multiply(P.q0);
+  else if (M.sy) o.scale.set(P.s0.x, P.s0.y * (1 + (M.sy - 1) * k), P.s0.z);
+  else if (M.slide) o.position.copy(P.p0).addScaledVector(VA.fromArray(M.slide), k);
+  return true;
+}
+export const openOf = (g, name) => g.userData.pieces?.[name]?.k ?? 0;
+// The lamps lit (a mask of LIGHT's bits): a uniform, no program changes
+export function setLights(g, mask) { const L = g.userData.lights?.userData.lmask; if (L) L.value = Math.max(0, Math.min(LIGHTS_ALL, mask | 0)); }
+// An empty's place in the model's frame now (it moves with its door or the wheel), into out; null if there is none
+const MI0 = new THREE.Matrix4();
+export function emptyAt(g, name, out = new THREE.Vector3()) {
+  const e = g.userData.empties?.[name];
+  if (!e) return null;
+  g.updateMatrixWorld(true);
+  return out.setFromMatrixPosition(e.matrixWorld).applyMatrix4(MI0.copy(g.matrixWorld).invert());
+}
+// How much is drawn for a camera d m away: the far shape past FAR_LOD, the small things inside within INNER_NEAR (each
+// switched only when it changes)
+export function detailVehicle(g, d) {
+  const u = g.userData;
+  if (!u.far) return;
+  const lod = u.lod === 'near' ? (d > FAR_LOD + LOD_SLACK ? 'far' : 'near') : (d < FAR_LOD - LOD_SLACK ? 'near' : 'far');
+  if (lod !== u.lod) { u.lod = lod; u.far.visible = lod === 'far'; for (const o of u.near) o.visible = lod === 'near'; if (lod === 'near') u.innerOn = null; }
+  const inner = d < INNER_NEAR;
+  if (inner !== u.innerOn && lod === 'near') { u.innerOn = inner; for (const o of u.inner) o.visible = inner; }
 }
 
 // The call for whatever places vehicles in the world: the model if the vehicle is within LOAD_NEAR (asking for it the first
@@ -103,12 +341,12 @@ export function poseVehicle(g, roll, steer = 0) {
 // ends, or down on the roof. The model is low-poly (a door is a few big triangles), so first the triangles near a dent are
 // cut into four, again and again, until their edges are under SPLIT (at most LEVELS times); then their corners are pushed
 // and the triangles moved get their own flat normal (a crumpled panel), the rest keep theirs. Only the body's meshes (never
-// the wheels, the steering wheel or the cabin's seats and lining); each mesh touched gets a geometry of its own (userData.geo0 keeps the shared one, which
-// undentVehicle puts back, freeing the copy). A few ms, once per change of the dents (vehicles3d.js compares their
-// signature); nothing per frame.
+// the wheels, the spare, the steering wheel, the cabin's mesh, the needles and the far shape); each mesh touched gets a geometry
+// of its own (userData.geo0 keeps the shared one, which undentVehicle puts back, freeing the copy). Each moving part is
+// dented in its resting pose (put there for the while), so the dent is in its own frame and goes with it as it opens. A few
+// ms, once per change of the dents (vehicles3d.js compares their signature); nothing per frame.
 const DENT_R = 0.3, DENT_RK = 3, ROOF_Y = 1.85;   // m: the radius of a dent (DENT_R + DENT_RK × its depth); over ROOF_Y a dent is pushed down
-const SPLIT = 0.16, LEVELS = 4, MOST_TRIS = 6000;   // (the cutting: edges under SPLIT m; at most MOST_TRIS triangles a mesh)
-const INSIDE = new Set(['seat', 'cabin']);         // (the cabin's parts are never dented: the body takes the blow)
+const SPLIT = 0.16, LEVELS = 4, MORE_TRIS = 3500;   // (the cutting: edges under SPLIT m; at most MORE_TRIS new triangles in all, shared by the parts, the nearest first: as the old whole body had)
 const MV = new THREE.Matrix4(), MI = new THREE.Matrix4(), M3 = new THREE.Matrix3(), PV = new THREE.Vector3(), DV = new THREE.Vector3(), CV = new THREE.Vector3();
 export const dentSig = dn => (Array.isArray(dn) && dn.length ? dn.map(q => q.join(',')).join(';') : '');
 export function dentVehicle(g, dn) {
@@ -122,17 +360,30 @@ export function dentVehicle(g, dn) {
   if (!list.length) return 0;
   const wheels = new Set(Object.values(g.userData.wheels || {}).filter(Boolean)), steer = g.userData.steer?.o;
   let moved = 0;
+  // (every moving part in its resting pose for the while)
+  const pieces = Object.values(g.userData.pieces || {}), was = pieces.map(P => [P.o.quaternion.clone(), P.o.position.clone(), P.o.scale.clone()]);
+  for (const P of pieces) { P.o.quaternion.copy(P.q0); P.o.position.copy(P.p0); P.o.scale.copy(P.s0); }
   g.updateMatrixWorld(true);
   MI.copy(g.matrixWorld).invert();
   const meshes = [];
   g.traverse(o => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
-    for (let a = o; a && a !== g; a = a.parent) if (wheels.has(a) || a === steer) return;
+    for (let a = o; a && a !== g; a = a.parent) if (wheels.has(a) || a === steer || a.userData.noDent) return;
     if (!INSIDE.has(o.userData.part)) meshes.push(o);
   });
+  // (a part no dent reaches, by its bounding sphere, is not even looked at; the others, the nearest to a dent first)
+  const reach = [];
   for (const o of meshes) {
-    MV.multiplyMatrices(MI, o.matrixWorld);   // (the mesh's frame → the model's)
-    const geo = cutNear(o.geometry, MV, list);
+    const M = new THREE.Matrix4().multiplyMatrices(MI, o.matrixWorld), bs = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere), br = bs.radius * M.getMaxScaleOnAxis();
+    CV.copy(bs.center).applyMatrix4(M);
+    const gap = Math.min(...list.map(q => Math.hypot(q.x - CV.x, q.y - CV.y, q.z - CV.z) - q.r));
+    if (gap < br) reach.push({ o, M, gap });
+  }
+  reach.sort((a, b) => a.gap - b.gap);   // (by their middles: a door before the body round it)
+  const budget = { n: MORE_TRIS };
+  for (const { o, M } of reach) {
+    MV.copy(M);   // (the mesh's frame → the model's)
+    const geo = cutNear(o.geometry, MV, list, budget);
     if (!geo) continue;
     const inv = M3.setFromMatrix4(new THREE.Matrix4().copy(MV).invert()), pos = geo.attributes.position, nor = geo.attributes.normal, hit = new Uint8Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
@@ -158,11 +409,14 @@ export function dentVehicle(g, dn) {
     geo.computeBoundingSphere();
     o.userData.geo0 = o.geometry; o.geometry = geo;
   }
+  pieces.forEach((P, i) => { P.o.quaternion.copy(was[i][0]); P.o.position.copy(was[i][1]); P.o.scale.copy(was[i][2]); });
+  g.updateMatrixWorld(true);
   return moved;
 }
 // A copy of a mesh's geometry (as separate triangles) with those near any dent cut into four until their edges are short, or
-// null if none is near. M: the mesh's frame → the model's (the dents are in the model's)
-function cutNear(geo0, M, list) {
+// null if none is near. M: the mesh's frame → the model's (the dents are in the model's); budget.n: the new triangles still allowed
+// (shared by all the parts dented at once)
+function cutNear(geo0, M, list, budget) {
   if (geo0.groups?.length) return null;   // (a mesh of several materials: left as it is; GLTFLoader makes one mesh a material)
   const src = geo0.index ? geo0.toNonIndexed() : geo0, P = src.attributes.position, names = Object.keys(src.attributes);
   const A = names.map(n => src.attributes[n]), sizes = A.map(a => a.itemSize), stride = sizes.reduce((t, n) => t + n, 0);
@@ -181,9 +435,10 @@ function cutNear(geo0, M, list) {
   }
   function split(t, lv) {
     const e = (u, w) => Math.hypot(u[1][0] - w[1][0], u[1][1] - w[1][1], u[1][2] - w[1][2]);
-    if (lv >= LEVELS || out.length > MOST_TRIS || Math.max(e(t[0], t[1]), e(t[1], t[2]), e(t[2], t[0])) < SPLIT || !near(t[0][1], t[1][1], t[2][1])) { out.push(t); return; }
+    if (lv >= LEVELS || budget.n <= 0 || Math.max(e(t[0], t[1]), e(t[1], t[2]), e(t[2], t[0])) < SPLIT || !near(t[0][1], t[1][1], t[2][1])) { out.push(t); return; }
     const mid = (u, w) => [u[0].map((x, j) => (x + w[0][j]) / 2), u[1].map((x, j) => (x + w[1][j]) / 2)];
     const ab = mid(t[0], t[1]), bc = mid(t[1], t[2]), ca = mid(t[2], t[0]);
+    budget.n -= 3;
     split([t[0], ab, ca], lv + 1); split([ab, t[1], bc], lv + 1); split([ca, bc, t[2]], lv + 1); split([ab, bc, ca], lv + 1);
   }
   if (src !== geo0) src.dispose();

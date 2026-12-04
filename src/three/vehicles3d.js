@@ -3,13 +3,14 @@
 //     steps; another's from its 'vh' messages; a parked one on its ground) and puts the seated people in their seats; here
 //     their models (vehicle3d.js, loaded the first time one is near) go there, with the wheels turning and steering and, for
 //     the one driven here, each wheel at its suspension's height, and their dents (the record's dn; the one driven here, its
-//     physics' own) pushed into the body when they change. Nothing is made while no vehicle is near.
+//     physics' own) pushed into the body when they change; past vehicle3d.js FAR_LOD from the camera each is its merged far
+//     shape, and the little things inside show only near (detailVehicle). Nothing is made while no vehicle is near.
 //   - Seated, the camera is the vehicle's: from behind (a chase camera: the arrows still turn it round, and it comes back
 //     behind by itself a moment after they are let go while it moves, unless Settings › Display says no: carBack; + and −
-//     put it near, mid or far: carZoom), or, with Z, from the seat (the driver's eye, the passenger's on the other side),
-//     turned with the vehicle. C held looks back, in both (vehicles.js lookingBack).
+//     put it near, mid or far: carZoom), or, with Z, from the seat (each seat's eye: drive.js SPEC.eyes), turned with the
+//     vehicle. C held looks back, in both (vehicles.js lookingBack).
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle } from './vehicle3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
@@ -33,6 +34,7 @@ export class VehiclesView {
     view.scene.add(this.group);
     this.models = new Map();   // vehicle id → its model
     this.handT = 0;
+    setVehicleView(view);      // (a kind's new programs compiled while its file loads: vehicle3d.js warmVehicle)
   }
   update(game, scene, dt) {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
@@ -48,6 +50,7 @@ export class VehiclesView {
       }
       seen.add(id);
       m.visible = true;
+      { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z)); }
       const sig = dentSig(dn);
       if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
       m.position.set(nearX(P.x, p.x), P.h, P.y);
@@ -60,7 +63,7 @@ export class VehiclesView {
     for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);
     this.group.visible = this.models.size > 0;
   }
-  drop(id, m) { undentVehicle(m); this.group.remove(m); this.models.delete(id); }
+  drop(id, m) { undentVehicle(m); disposeVehicle(m); this.group.remove(m); this.models.delete(id); }
   // The pose of the vehicle this player sits in, drawn this frame, or null
   seatedPose(game) {
     const S = game.vehicles?.seat;
@@ -86,7 +89,7 @@ export class VehiclesView {
     if (CAM.first) {
       CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
       // (looking back, the head leans to the middle, between the two front seats: from the seat itself its own back fills the view)
-      const S = specOf(k), side = game.vehicles.seat.seat ? -1 : 1, [ex, ey, eh] = pointOf(P, S.eye[0] * side * (back ? 0.1 : 1), S.eye[1], S.eye[2] + (back ? 0.12 : 0));
+      const S = specOf(k), e = S.eyes?.[game.vehicles.seat.seat] || S.eye, [ex, ey, eh] = pointOf(P, e[0] * (back ? 0.1 : 1), e[1], e[2] + (back ? 0.12 : 0));
       cam.position.set(nearX(ex, p.x), eh, ey);
       QV.set(P.q?.x ?? 0, P.q?.y ?? 0, P.q?.z ?? 0, P.q?.w ?? 1);
       if (!P.q) QV.setFromEuler(E.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ'));
