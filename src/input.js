@@ -48,43 +48,51 @@ const W_TAPS = { down: -1e9, up: -1e9, tier: 0, held: false };
 // once more (SHIFT_LATE) so that a keyup already queued is read first
 export const SHIFT_HOLD = 300, SHIFT_LATE = 80;   // ms
 export const HOLD_X = 0.3;   // s: X held, for what is not undone (ui/prompts.js: an action's alt.hold)
-const SHIFT = { down: null, alone: false, done: false, timer: 0, late: false };
-export function pressShift(now = performance.now()) {
-  const S = SHIFT;
-  clearTimeout(S.timer);
-  Object.assign(S, { down: now, alone: true, done: false, late: false });
-  keys.dive = true;
+// A key with a tap and a hold (the Shift's rules, for any key): pressed at down, a hold acts when hold ms are reached (its
+// timer, armed by arm(); if the timer fires late, it waits once more, late ms, so that a keyup already queued is read first)
+// or, if the timer never came, at the letting go; a tap acts at the letting go; end() when a hold is let go. other(): another
+// key meanwhile (Shift+R): neither the tap nor the hold. Times are the events' own (performance.now()'s clock)
+export class TapHold {
+  constructor({ hold = SHIFT_HOLD, late = SHIFT_LATE, tap = null, held = null, end = null } = {}) { Object.assign(this, { ms: hold, lateMs: late, onTap: tap, onHold: held, onEnd: end, down: null, alone: false, done: false, timer: 0, late: false }); }
+  get on() { return this.down !== null; }
+  press(now = performance.now()) { clearTimeout(this.timer); Object.assign(this, { down: now, alone: true, done: false, late: false }); }
+  arm() { clearTimeout(this.timer); this.timer = setTimeout(() => this.fire(), this.ms + 5); }
+  fire() {
+    const now = performance.now();
+    if (this.down === null) return;
+    if (!this.late && now - this.down > this.ms + this.lateMs) { this.late = true; this.timer = setTimeout(() => this.fire(), 30); return; }
+    this.tick(now);
+  }
+  other() { this.alone = false; }
+  tick(now = performance.now()) {
+    if (this.down === null || !this.alone || this.done || now - this.down < this.ms) return;
+    this.done = true;
+    this.onHold?.();
+  }
+  // → 'tap', 'hold' (a hold let go, or reached only now: a late timer) or '' (nothing pressed, or not alone)
+  release(now = performance.now()) {
+    clearTimeout(this.timer);
+    let was = '';
+    if (this.down !== null && this.alone) {
+      if (!this.done) this.tick(now);
+      was = this.done ? 'hold' : 'tap';
+    }
+    this.forget();
+    if (was === 'tap') this.onTap?.(); else if (was === 'hold') this.onEnd?.();
+    return was;
+  }
+  forget() { clearTimeout(this.timer); Object.assign(this, { down: null, alone: false, done: false, late: false }); }
 }
-// The hold's timer (the keydown arms it): on time, the hold acts; late, it looks again a little later (a keyup in between
-// decides by its own time)
-function shiftTimer() {
-  const S = SHIFT, now = performance.now();
-  if (S.down === null) return;
-  if (!S.late && now - S.down > SHIFT_HOLD + SHIFT_LATE) { S.late = true; S.timer = setTimeout(shiftTimer, 30); return; }
-  shiftTick(now);
-}
+// (the hold: only playing, not on the map, not swimming; there it is taken and nothing done)
+const SHIFT = new TapHold({ held: () => { if (handlers.enabled() && !handlers.mapOpen?.() && !handlers.swimming?.()) posture(true); }, tap: () => { if (handlers.enabled() && !handlers.mapOpen?.() && !handlers.swimming?.()) posture(false); } });
+export function pressShift(now = performance.now()) { SHIFT.press(now); keys.dive = true; }
 // A posture that changed (rest.js posture says so) stops the running; one that did nothing (walking, on a horse, in a
 // boat) leaves the gait as it was
 const posture = hold => { if (handlers.posture?.(hold)) walkOnly(); };
-export function shiftWithOther() { SHIFT.alone = false; }
-export function shiftTick(now = performance.now()) {
-  const S = SHIFT;
-  if (S.down === null || !S.alone || S.done || now - S.down < SHIFT_HOLD) return;
-  S.done = true;
-  if (!handlers.enabled() || handlers.mapOpen?.() || handlers.swimming?.()) return;
-  posture(true);
-}
-export function releaseShift(now = performance.now()) {
-  const S = SHIFT;
-  clearTimeout(S.timer);
-  keys.dive = false;
-  if (S.down !== null && S.alone && !S.done) {
-    shiftTick(now);
-    if (!S.done && handlers.enabled() && !handlers.mapOpen?.() && !handlers.swimming?.()) posture(false);
-  }
-  Object.assign(S, { down: null, alone: false, done: false, late: false });
-}
-function forgetShift() { clearTimeout(SHIFT.timer); Object.assign(SHIFT, { down: null, alone: false, done: false, late: false }); }
+export function shiftWithOther() { SHIFT.other(); }
+export function shiftTick(now = performance.now()) { SHIFT.tick(now); }
+export function releaseShift(now = performance.now()) { keys.dive = false; SHIFT.release(now); }
+function forgetShift() { SHIFT.forget(); }
 // The tier the keys ask for: 0 walk, 1 jog, 2 sprint (entities.js gates it: a load, the wheelbarrow, exhaustion)
 export const gaitOf = k => (k.run ? (k.sprint ? 2 : 1) : 0);
 export function pressW(now = performance.now()) {
@@ -160,7 +168,7 @@ export function initInput(h) {
     }
     if (!handlers.enabled()) return;
     const isShift = e.code === 'ShiftLeft' || e.code === 'ShiftRight';
-    if (isShift && !e.repeat) { pressShift(evTime(e)); SHIFT.timer = setTimeout(shiftTimer, SHIFT_HOLD + 5); }
+    if (isShift && !e.repeat) { pressShift(evTime(e)); SHIFT.arm(); }
     else if (!isShift && !e.repeat) shiftWithOther();   // (a held W's key repeat is not another key)
     if (isShift) keys.dive = true;   // (held: swimming, down; it never runs)
     // La cámara: flechas para girarla e inclinarla, + y − para acercarla (Cmd/Ctrl + sigue siendo el zoom del navegador)
