@@ -302,7 +302,8 @@ export class Vehicles {
     if (D.events.crash) { const c = D.events.crash; D.events.crash = 0; if (c > 5) Audio.noiseHit?.(90, 0.3, Math.min(1, c / 15)); }
     if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); }
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
-    if (this.eng) { if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); else if (this.eng.on) this.eng.stop(); }
+    // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
+    if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); }
     // Where it is, to the others: 20 Hz moving, 2 Hz still
     this.sendT += dt;
     const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
