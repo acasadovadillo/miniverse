@@ -1,7 +1,8 @@
 // Where something another game moves is drawn: a small buffer of its last positions, each with its time, drawn DELAY ms in
 // the past, so between two messages it goes on a straight line from one to the next and never pulses as messages
 // arrive unevenly (the relay, the encryption queue, a busy frame). Past the newest one it goes on at its last speed, at
-// most EXTRA ms; farther than SNAP from the last one, it is put there at once (a teleport, a respawn). The roadmap's phase
+// most EXTRA ms; farther from the last one than SNAP plus what VMAX covers in the time between them (at most RUN ms), it is
+// put there at once (a teleport, a respawn; a gallop with a late message is not one). The roadmap's phase
 // 0 (docs/auditoria-ampliacion.md b.5); the remote players (live.js RemotePlayer) and, later, the vehicles use it.
 //   - Times: the sender stamps each message with its own clock (ts, ms); here they become this game's clock with the
 //     smallest delay seen (off), which follows a slow drift. Without ts the arrival time is used, spread MINDT apart (a
@@ -9,7 +10,7 @@
 //   - A pause in the messages (someone standing still sends one a second): the last place is held until one message
 //     interval before the new one, so the first step after standing does not crawl over the whole pause.
 //   - Pure: no game, no three. ?interp=0 (opciones.js): the remote players as before (the lerp towards the last message).
-export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, GAP: 300, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
+export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, VMAX: 15, RUN: 1000, GAP: 300, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
 
 export class Track {
   constructor(o = {}) { this.o = { ...INTERP, ...o }; this.s = []; this.off = undefined; }
@@ -27,7 +28,9 @@ export class Track {
     }
     const L = this.last;
     if (L && Number.isFinite(ts) && Number.isFinite(L.ts) && ts <= L.ts) return false;   // (older than the newest, overtaken on the way: dropped)
-    if (L && Math.hypot(x - L.x, y - L.y) > o.SNAP) { s.length = 0; s.push({ t, x, y, z, ts }); return true; }
+    // (a teleport: farther than anybody goes in the time since the last one, m/s VMAX; before, a fixed SNAP cleared the buffer
+    // at a gallop with a message 0.4 s late, and the rider jumped and stood still DELAY ms)
+    if (L && Math.hypot(x - L.x, y - L.y) > o.SNAP + o.VMAX * Math.min(Math.max(t - L.t, 0), o.RUN) / 1000) { s.length = 0; s.push({ t, x, y, z, ts }); return true; }
     if (L && t <= L.t) t = L.t + 1;   // (a quicker message than any before moves the clock: always after)
     // (without ts, two that arrive together were sent a message apart: spread, or the step between them would be a leap)
     if (L && !Number.isFinite(ts) && t - L.t < o.MINDT) t = L.t + o.MINDT;
