@@ -23,6 +23,8 @@
 //     for an iron ingot, as new only with an anvil or a workbench near (else patched up to FIELD_FIX). Whoever decides does it
 //     (alone, the host, the world server); a guest asks with a claim (claims.js: vehicle_fuel, vehicle_fix) and is paid back if
 //     it is refused.
+//   - The engine is heard (enginesound.js): the driver's own voice follows the physics' revs; the others' are made from the revs
+//     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far.
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
@@ -42,9 +44,11 @@ import { collide } from './physics.js';
 import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
 import { areCouple } from './social.js';
 import { brandName } from './brands.js';
+import { create as engineVoice, listen as engineEar, Gearbox, HEAR } from './enginesound.js';
 import { ITEMS, FUEL_CAN_CL } from './items.js';
 import { CLAIMS } from './claims.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
+import { CAM } from './camera.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -169,6 +173,7 @@ export class Vehicles {
     this.hitAt = new Map();    // player id → when it was last knocked by this game's vehicle
     this.sweepT = 0; this.sendT = 0; this.sentStill = 0; this.started = false; this.seeded = false; this.rec = null; this.saidAt = -1e9;
     this.colliders = [];
+    this.eng = null;           // this player's engine voice, driving (enginesound.js)
     this.stations = { t: -1e9, x: NaN, y: NaN, near: false };
     this.waits = null;         // (a guest) the vehicle a fuel or repair claim of this player's is out for
   }
@@ -179,6 +184,8 @@ export class Vehicles {
   name(k) { return brandName(k) || t('vehicle.generic'); }
   reset() {
     if (this.drive) { try { this.drive.stop(); } catch (e) { console.warn(e); } }
+    this.eng?.stop({ now: true }); this.eng = null;
+    for (const R of this.remote.values()) R.eng?.stop({ now: true });
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
@@ -227,7 +234,7 @@ export class Vehicles {
       if (!this.seeded && !this.off && g.scene === w) { this.seeded = true; try { this.seed(); } catch (e) { reportFault(e, 'Vehicles.seed'); } }
       if ((this.sweepT += dt) >= SWEEP_EVERY) { this.sweepT = 0; this.sweep(); }
     }
-    for (const [id, R] of this.remote) if (g.time - R.at > 30) this.remote.delete(id);
+    for (const [id, R] of this.remote) if (g.time - R.at > 30) { R.eng?.stop(); this.remote.delete(id); }
     const S = this.seat;
     if (S) {
       // (anything that stood this player up or moved them away: out, where they are now)
@@ -237,6 +244,22 @@ export class Vehicles {
       if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
     }
     this.walls();
+    if (this.remote.size) this.sound(dt);
+  }
+  // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
+  // older game's has only its speed: a gearbox here guesses its revs), where each is drawn; none past earshot or once its
+  // driver stopped it (e 0) or stopped sending
+  sound(dt) {
+    const g = this.game, p = g.player, here = !!p && g.scene === g.world && !this.off;
+    if (here) engineEar(p.x, p.y, g.world.surfaceAt(p.x, p.y) + 1.5, CAM.yaw);
+    for (const [id, R] of this.remote) {
+      const P = here && g.time - R.at < LIVE_FOR && R.rpm !== 0 ? this.shown.get(id) || R.last : null;
+      if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > HEAR.far + 10) { if (R.eng) { R.eng.stop(); R.eng = null; } continue; }
+      const th = R.th ?? 0.4, rpm = Number.isFinite(R.rpm) ? R.rpm : (R.box ||= new Gearbox()).step(R.v, th, dt, R.v < -0.3).rpm;
+      // (a voice made as its engine has just started: the starter heard too)
+      if (!R.eng) { R.eng = engineVoice({ remote: true }).at(P.x, P.y, P.h); if (g.time - R.born < 1.5) R.eng.start(); }
+      R.eng.at(P.x, P.y, P.h).set(rpm, th, th);
+    }
   }
   // The one this player drives, each step: is it still theirs; the record every few seconds; what it hit; 'vh'
   driving(dt) {
@@ -262,14 +285,21 @@ export class Vehicles {
     }
     if (D.events.crash) { const c = D.events.crash; D.events.crash = 0; if (c > 5) Audio.noiseHit?.(90, 0.3, Math.min(1, c / 15)); }
     if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); }
+    // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
+    if (this.eng) { if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); else if (this.eng.on) this.eng.stop(); }
     // Where it is, to the others: 20 Hz moving, 2 Hz still
     this.sendT += dt;
     const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
     const every = moving ? SEND_EVERY : SEND_STILL;
     if (P && g.live?.joined && g.live.net?.ready && this.sendT >= every - 1e-4) {
       this.sendT = Math.min(every, this.sendT - every);   // (the rest carried: 20 a second on average at any frame rate)
-      g.live.net.send({ t: 'vh', id: S.id, k: r.k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), ts: Math.round(performance.now()) });
+      g.live.net.send(this.vh(S.id, r.k, P, D));
     }
+  }
+  // The 'vh' of the one driven here: where, its speed and steering, and its engine (e: rpm, 0 dead; th: the throttle; g: the gear;
+  // before its first step, the gearbox's idle)
+  vh(id, k, P, D, e = D.fuel > 0 ? Math.round((D.rpm || D.box.rpm) / 10) * 10 : 0) {
+    return { t: 'vh', id, k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), e, th: r2(D.throttle), g: e ? D.box.gear : 0, ts: Math.round(performance.now()) };
   }
   // Whoever decides, at the start: what this player drove when the game was left is parked where it was
   parkOwn() { for (const { id, rec } of this.scan()) if (rec.by === me() && this.seat?.id !== id) this.park(id, rec.x, rec.y, rec.a); }
@@ -308,7 +338,7 @@ export class Vehicles {
   peerGone(pid) {
     if (!pid || !this.decides()) return;
     for (const { id, rec } of this.scan()) if (rec.by === pid) { const Lv = this.lastLive.get(id), ok = Lv && Lv.by === pid; this.park(id, ok ? Lv.x : rec.x, ok ? Lv.y : rec.y, ok ? Lv.a : rec.a); this.lastLive.delete(id); }
-    for (const [id, R] of this.remote) if (R.by === pid) this.remote.delete(id);
+    for (const [id, R] of this.remote) if (R.by === pid) { R.eng?.stop(); this.remote.delete(id); }
   }
 
   // ---------- the one of the village ----------
@@ -415,6 +445,9 @@ export class Vehicles {
     try { ok = await D.start(); } catch (err) { reportFault(err, 'Drive.start'); }
     if (this.drive !== D) { D.stop(); return false; }
     if (!ok) { this.drive = null; D.stop(); this.say(t('vehicle.no_physics')); this.getOut(true); return false; }
+    // (the engine: the starter and its catching; an empty tank, silent)
+    this.eng = engineVoice();
+    if (D.fuel > 0) this.eng.start(); else this.say(t('vehicle.no_fuel'));
     return true;
   }
   // E seated: out (forced: by the game, where the player is now, at any speed)
@@ -429,7 +462,10 @@ export class Vehicles {
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
     this.seat = null; this.drive = null;
+    if (this.eng) { this.eng.stop(); this.eng = null; }
     if (D) {
+      // (the engine stopped, to the others at once: not when its 'vh' stop coming)
+      if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, 0));
       try { D.stop(); } catch (e) { console.warn(e); }
       const r = this.raw(S.id);
       if (r && r.by === me()) {
@@ -603,6 +639,9 @@ export class Vehicles {
     R.track.push(x, m.y, m.h, performance.now(), m.ts);
     R.rot.push(a, Number.isFinite(m.p) ? m.p : 0, Number.isFinite(m.r) ? m.r : 0, performance.now(), m.ts);
     R.v = Number.isFinite(m.v) ? Math.max(-40, Math.min(40, m.v)) : 0; R.s = Number.isFinite(m.s) ? m.s : 0; R.at = g.time;
+    // (its engine: revs, 0 if it is dead; the throttle; the gear. An older game sends none: guessed from its speed, sound)
+    if (R.rpm === 0 && m.e > 0 || R.born === undefined) R.born = g.time;   // (its engine starting now)
+    R.rpm = Number.isFinite(m.e) ? Math.max(0, Math.min(6000, m.e)) : undefined; R.th = Number.isFinite(m.th) ? Math.max(0, Math.min(1, m.th)) : undefined; R.g = Number.isInteger(m.g) && Math.abs(m.g) <= 9 ? m.g : undefined;
     R.last = { x: wrapX(m.x), y: m.y, h: m.h, a: m.a, p: m.p || 0, r: m.r || 0 };
     if (this.decides()) this.lastLive.set(m.id, { x: wrapX(m.x), y: m.y, a: m.a, by: peer.id, at: g.time });
   }
