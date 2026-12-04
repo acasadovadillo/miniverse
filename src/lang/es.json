@@ -5367,5 +5367,6 @@
  "gui.chest.lock_busy": "{name} está usando este cofre: espera a que lo cierre",
  "net.cut": "Se ha cortado la conexión: reconectando…",
  "net.back": "Conectado de nuevo",
- "gui.chest.in_use": "{name} lo tiene abierto: espera a que lo cierre"
+ "gui.chest.in_use": "{name} lo tiene abierto: espera a que lo cierre",
+ "github.timeout": "GitHub no responde: se volverá a intentar dentro de un rato."
 }

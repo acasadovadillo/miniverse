@@ -5078,5 +5078,6 @@
  "gui.chest.lock_busy": "{name} is using this chest: wait until they close it",
  "net.cut": "Connection lost: reconnecting…",
  "net.back": "Connected again",
- "gui.chest.in_use": "{name} has it open: wait until they close it"
+ "gui.chest.in_use": "{name} has it open: wait until they close it",
+ "github.timeout": "GitHub is not answering: it will be tried again in a while."
 }
