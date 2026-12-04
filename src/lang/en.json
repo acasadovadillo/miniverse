@@ -5105,5 +5105,7 @@
  "hud.dash.reverse": "R",
  "hud.dash.neutral": "N",
  "hud.dash.fuel_low": "Low fuel",
- "hud.dash.cond_low": "Damaged"
+ "hud.dash.cond_low": "Damaged",
+ "item.fuel_can": "Can of diesel",
+ "item.fuel_can.desc": "Ten litres of diesel for a motor vehicle. Hold it and press E at the vehicle's filler cap, behind the passenger's door."
 }

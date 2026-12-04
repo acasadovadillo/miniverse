@@ -408,6 +408,13 @@ for (const [id, g] of Object.entries(GARMENTS)) {
 const BODY_ITEMS = { soap: {} };
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
+// ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
+// (vehicles.js refuel). fuel: what it holds, in centilitres (the records' unit, world/vehiclerec.js). Bought at the smithy
+// (economy.js SHOPS.bruno, its price in prices.js) ----------
+export const FUEL_CAN_CL = 1000;
+const VEHICLE_ITEMS = { fuel_can: { stack: 4, fuel: FUEL_CAN_CL } };
+Object.assign(ITEMS, VEHICLE_ITEMS);
+defineNames(VEHICLE_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------

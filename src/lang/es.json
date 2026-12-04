@@ -5394,5 +5394,8 @@
  "hud.dash.reverse": "R",
  "hud.dash.neutral": "N",
  "hud.dash.fuel_low": "Reserva",
- "hud.dash.cond_low": "Dañado"
+ "hud.dash.cond_low": "Dañado",
+ "item.fuel_can": "Bidón de gasóleo",
+ "item.fuel_can.desc": "Diez litros de gasóleo para un vehículo de motor. Llévalo en la mano y pulsa E en el tapón del depósito, detrás de la puerta del acompañante.",
+ "item.fuel_can.g": "m"
 }
