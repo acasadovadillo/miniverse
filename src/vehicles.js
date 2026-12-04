@@ -72,7 +72,8 @@ const OUT_V = 3;                 // m/s: faster than this, getting out waits
 const DRAW_NEAR = 170;           // m: vehicles farther are not drawn nor looked at each frame
 const COLLIDE_NEAR = 40;         // m: those this near are walls for whoever walks
 const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair pose puts them SEAT_HIP over its h (three/actors.js)
-const PRELOAD_NEAR = 30;         // m: this near one, the physics engine is loaded ahead
+const PRELOAD_NEAR = 4;          // m from its middle (at a door): the physics engine is loaded ahead. Never farther: the village's
+                                 // one stands ~25 m from where a new game starts, and Rapier must not load before someone drives
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
 const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
 const DASH_OFF = apagada('dashboard');
@@ -231,12 +232,11 @@ export class Vehicles {
     const g = this.game, w = g.world, p = g.player;
     if (!w) return;
     this.listT += dt;
-    if (this.dirty || this.listT >= LIST_EVERY) {
-      this.scan();
-      // (one near: the physics engine is loaded and compiled ahead, once, so getting in has no hitch. Never in the world
-      // server's game nor a spectator's: they never drive, and the server Chrome would carry Rapier's 2 MB for nothing)
-      if (!this.preloaded && !this.off && p && g.scene === w && !Profile.server && g.gamemode !== 'spectator' && this.list.some(v => Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
-    }
+    if (this.dirty || this.listT >= LIST_EVERY) this.scan();
+    // (at a door: the physics engine is loaded and compiled ahead, once, so getting in waits less. Looked at each step, the
+    // list being a handful. Never in the world server's game nor a spectator's: they never drive, and the server Chrome
+    // would carry Rapier's 2 MB for nothing)
+    if (!this.preloaded && !this.off && p && g.scene === w && !Profile.server && g.gamemode !== 'spectator' && this.list.some(v => Math.abs(v.rec.y - p.y) < PRELOAD_NEAR && Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
     if (this.decides()) {
       if (!this.started) { this.started = true; this.parkOwn(); }
       if (!this.seeded && !this.off && g.scene === w) { this.seeded = true; try { this.seed(); } catch (e) { reportFault(e, 'Vehicles.seed'); } }
