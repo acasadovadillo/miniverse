@@ -488,6 +488,9 @@ export const Audio = {
   toggle() { on = !on; if (master) master.gain.value = on ? vol.master : 0; return on; },
   get ctx() { return ac; },
   get musicBus() { return musicBus; },
+  // (the effects' bus, for voices that live in other files: enginesound.js. Its volume is Settings' effects, and the water's
+  // muffle comes after it)
+  get sfxBus() { return sfx; },
   get volumes() { return { ...vol }; },
   // Volúmenes de 0 a 1: general, música y efectos
   setVolumes(v) {
