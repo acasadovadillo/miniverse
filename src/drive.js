@@ -14,12 +14,21 @@
 //   - What moves round it (other players, neighbours, children, animals, other vehicles) goes in as kinematic bodies a few
 //     metres round: it stops against them. A player hit faster than KNOCK_V is thrown (down.js 'thrown', in their own game:
 //     vehicles.js sends it); never a child, who only stops it.
-//   - A hard hit (a sudden change of speed) dents it: dm, 0..1000. Fuel burns with the throttle (cl, the record's f).
+//   - A hard hit (a sudden change of speed) damages it (dm, 0..1000) and dents the body where it was hit: the side the blow
+//     came from, on its box (dents: the record's dn, drawn by three/vehicle3d.js dentVehicle). Badly damaged, it is slower
+//     (condK: its top speed, never under COND_MIN of it).
+//   - Its engine turns through an automatic gearbox (enginesound.js Gearbox: rpm, load, gear, also with the sound off) and
+//     burns fuel by its revs and the power it gives (cl, the record's f: about 0.8 l/h idling, 11 l/100 km at a steady 90 km/h
+//     on the flat, flat out some 28 l/h); with the tank empty it dies (rpm 0, no force) until it is filled (vehicles.js refuel).
+//     Its load (load: the force asked of it over what it could give) is what the gearbox shifts by, not the key: W held at a
+//     steady top speed is a light load, and it goes up to fifth.
 import { Physics3D } from './physics3d.js';
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
 import { inBounds, distToPath } from './world/village.js';
 import { dxOf, wrapX } from './world/planet.js';
+import { Gearbox } from './enginesound.js';
+import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
 
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/defender.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
@@ -62,8 +71,16 @@ const CRASH_DV = 4, DENT_PER = 30; // a change of speed over CRASH_DV m/s in one
 const WADE = 0.6, DROWN = 0.95;    // m of water: from WADE it slows, from DROWN it goes no deeper (only out, forwards or back)
 const DEEP_LOOK = 2.5;             // m ahead (or behind, in reverse) where the water is looked at past DROWN
 const MOVER_R = 16, MOVER_EVERY = 6;   // m round it where what moves is a body; every so many steps they are looked at again
-// Fuel (cl/s): idling, and with the throttle (some more the faster: about 16 l/100 km flat out)
-const FUEL_IDLE = 0.022, FUEL_K = 0.06, FUEL_V = 0.16;
+// Fuel (cl/s): turning, per 1000 rpm (idle, 800 rpm: 0.022 cl/s, 0.8 l/h), and per kW it gives (0.28 l/kWh, a diesel's; the
+// power: its force times the speed, not under FUEL_V m/s, as the converter slips at a start): a steady 90 km/h, ~27 kW at
+// ~2000 rpm in fifth, 0.27 cl/s, 11 l/100 km; all of its 88 kW, 28 l/h
+const FUEL_TURN = 0.0275, FUEL_KW = 0.0078, FUEL_V = 2;
+// Damage: under COND_EASE of its condition (1 - dm/1000) the top speed falls, down to COND_MIN of it with none left
+const COND_EASE = 0.5, COND_MIN = 0.8;
+export const condK = dm => { const c = 1 - Math.max(0, Math.min(1000, dm || 0)) / 1000; return c >= COND_EASE ? 1 : COND_MIN + (1 - COND_MIN) * c / COND_EASE; };
+// A dent: how deep (m) by how much harder than CRASH_DV it was hit (DENT_K m per m/s, DENT_MIN..DENT_DEEP cm), and the
+// dents closer than DENT_JOIN m are one, deeper
+const DENT_K = 0.012, DENT_MIN = 2, DENT_JOIN = 0.4;
 // The wheels' rays hit only the world (fixed bodies): never the people or the other vehicles
 const WHEEL_FILTER = 2 | 4;   // (QueryFilterFlags: EXCLUDE_KINEMATIC | EXCLUDE_DYNAMIC)
 
@@ -99,7 +116,8 @@ export class Drive {
   constructor(game, id, kind, rec, input) {
     this.game = game; this.id = id; this.kind = kind; this.S = specOf(kind); this.input = input;
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
-    this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0;
+    this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
+    this.box = new Gearbox(); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     this.P = null; this.body = null; this.ctrl = null; this.ok = false; this.gone = false;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.gear = 1; this.sHeld = 0; this.hand = false;
     this.v = 0; this.vPrev = null; this.ground = 'grass'; this.groundAt = ''; this.cache = new Map();
@@ -174,13 +192,16 @@ export class Drive {
     const sIn = RAMP.steerIn / (1 + av / 15) * h;
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
     // The engine: its force (all four wheels), up to what its power gives at this speed and none past the ground's top speed
-    const vmax = this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back;
+    const vmax = (this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back) * condK(this.dm);
     let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
     if (depth > WADE) F *= 0.3;
     // (past DROWN, either gear: the engine only takes it towards shallower water, by the depth DEEP_LOOK m the way it would go;
     // else, or with no throttle, it is stalled and holds, in gear: it does not roll on down the bed either)
     let stall = false;
     if (depth > DROWN) { const s = this.gear * DEEP_LOOK, ahead = F ? this.game.world.waterDepth?.(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) || 0 : Infinity; if (ahead > depth - 0.02) { F = 0; stall = true; } }
+    // (its load: the force asked over what it could give at this speed)
+    const Fav = empty ? 0 : S.force * Math.min(1, S.power / (S.force * Math.max(av, 1)));
+    this.load = Fav ? Math.min(1, F / Fav) : 0; this.F = F;
     F *= this.gear;
     // Brakes: the wheels' own (an impulse a step, a wheel) only stop it in proportion to its speed (from 20 m/s, 0.35 g on
     // average, m-coche), so the foot brake also pushes the body back itself (FOOT_G at most, the ground's grip allowing, with
@@ -200,11 +221,13 @@ export class Drive {
     const bk = stall ? 1 : this.brake, foot = bk && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, bk * FOOT_G * G * Math.min(1, mu) * h) * S.mass : 0;
     const drag = (roll + air + water) * Math.sign(v) * h + foot * Math.sign(v);
     if (drag) b.applyImpulse({ x: -fwd.x * drag, y: 0, z: -fwd.z * drag }, true);
-    // Fuel
+    // The engine through its gearbox (the revs and the load, for the fuel, the sound and the dashboard); the fuel by them
     if (!empty) {
-      this.fuel = Math.max(0, this.fuel - (FUEL_IDLE + this.throttle * (FUEL_K + av * FUEL_V)) * h);
-      if (this.fuel <= 0) this.events.empty = true;
-    }
+      const B = this.box.step(av, this.load, h, this.gear < 0);
+      this.rpm = B.rpm;
+      this.fuel = Math.max(0, this.fuel - (FUEL_TURN * B.rpm / 1000 + FUEL_KW * this.F * Math.max(av, FUEL_V) / 1000) * h);
+      if (this.fuel <= 0) { this.events.empty = true; this.rpm = 0; }
+    } else this.rpm = 0;
     const ms = performance.now() - t0, T = this.stats;
     T.steps++; T.ms += ms; T.max = Math.max(T.max, ms);
   }
@@ -216,9 +239,19 @@ export class Drive {
     const lv = this.body.linvel(), V = [lv.x, lv.y, lv.z];
     if (this.vPrev) {
       const dv = Math.hypot(V[0] - this.vPrev[0], V[1] - this.vPrev[1], V[2] - this.vPrev[2]);
-      if (dv > CRASH_DV) { this.dm = Math.min(1000, this.dm + Math.round((dv - CRASH_DV) * DENT_PER)); this.events.crash = Math.max(this.events.crash, dv); }
+      if (dv > CRASH_DV) { this.dm = Math.min(1000, this.dm + Math.round((dv - CRASH_DV) * DENT_PER)); this.events.crash = Math.max(this.events.crash, dv); this.dent(V, dv); }
     }
     this.vPrev = V;
+  }
+  // A dent where it was hit: the blow pushed it along the change of speed, so what it hit is on the other side; the point of its
+  // box that way from the box's middle (the underside, a hard landing, dents nothing that shows)
+  dent(V, dv) {
+    const P = this.vPrev, q = this.body.rotation(), S = this.S;
+    const u = toLocal(q, -(V[0] - P[0]) / dv, -(V[1] - P[1]) / dv, -(V[2] - P[2]) / dv);
+    if (u[1] < -0.7) return;
+    const k = Math.min(...[0, 1, 2].map(i => (Math.abs(u[i]) > 1e-6 ? S.half[i] / Math.abs(u[i]) : Infinity)));
+    const at = [u[0] * k, S.boxY + u[1] * k, S.boxZ + u[2] * k].map(v => Math.round(v * 100)), d = Math.round(Math.min(DENT_DEEP, Math.max(DENT_MIN, (dv - CRASH_DV) * DENT_K * 100)));
+    this.dents = addDent(this.dents, [...at, d]);
   }
   // The pose after this step, in the game's terms
   snap() {
@@ -296,6 +329,21 @@ export class Drive {
     this.movers.clear(); this.ok = false; this.P = null;
     Physics3D.release(this);
   }
+}
+
+// A vector of the world (Rapier's frame) in the body's: the conjugate of its rotation q applied to it
+function toLocal(q, x, y, z) {
+  const qx = -q.x, qy = -q.y, qz = -q.z, qw = q.w;
+  const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
+  return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
+}
+// A dent into a list (cm, [x, y, z, d]): one closer than DENT_JOIN to it gets deeper instead; past DENTS_MOST the shallowest goes
+export function addDent(list, n) {
+  const out = list.map(q => q.slice()), j = out.findIndex(q => Math.hypot(q[0] - n[0], q[1] - n[1], q[2] - n[2]) < DENT_JOIN * 100);
+  if (j >= 0) { out[j][3] = Math.min(DENT_DEEP, Math.max(out[j][3], n[3]) + Math.ceil(Math.min(out[j][3], n[3]) / 2)); return out; }
+  out.push(n);
+  if (out.length > DENTS_MOST) { let lo = 0; for (let i = 1; i < out.length; i++) if (out[i][3] < out[lo][3]) lo = i; out.splice(lo, 1); }
+  return out;
 }
 
 function inertia(S) {

@@ -9,6 +9,8 @@
 //     x y where it stands (m, the game's ground coordinates); a: where it faces (rad, as the cart's yaw)
 //     f   fuel (integer centilitres: no decimals in what is counted, as the money)
 //     dm  damage, 0..1000 (integer)
+//     dn  its dents, where it was hit (drive.js): [[x, y, z, d], …] at most DENTS_MOST, each its place on the body in the model's
+//         frame (cm: x left, y up, z forwards; three/vehicle3d.js) and how deep (cm, 1..DENT_DEEP). None: as new
 //     o   whose it is (a player's id; none: nobody's)
 //     by  who drives it now (a player's id), while somebody does: as d.pushed's by, the host arbitrates it in Phase 1
 //   Any other field is kept as it is (what a newer version adds: an older game moves the vehicle without losing it).
@@ -22,6 +24,7 @@ import { wrapIndex, wrapX } from './planet.js';
 
 export const VEHICLES = 'vehicles';   // (the chunk's field)
 const ID_RE = /^[A-Za-z0-9_-]{1,24}$/, KIND_RE = /^[a-z][a-z0-9_]{0,23}$/, WHO_MOST = 80;
+export const DENTS_MOST = 6, DENT_DEEP = 16;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
 export const validVehicleId = id => typeof id === 'string' && ID_RE.test(id) && id !== '__proto__';
@@ -34,8 +37,20 @@ export function cleanVehicle(r) {
   const o = { ...r, x: Math.round(r.x * 100) / 100, y: Math.round(r.y * 100) / 100, a: Number.isFinite(r.a) ? Math.round(r.a * 100) / 100 : 0 };
   if (r.f !== undefined) { if (Number.isFinite(r.f)) o.f = int(r.f, 0, 1e7); else delete o.f; }
   if (r.dm !== undefined) { if (Number.isFinite(r.dm)) o.dm = int(r.dm, 0, 1000); else delete o.dm; }
+  if (r.dn !== undefined) { const dn = cleanDents(r.dn); if (dn.length) o.dn = dn; else delete o.dn; }
   for (const k of ['o', 'by']) if (r[k] !== undefined && !(typeof r[k] === 'string' && r[k] && r[k].length <= WHO_MOST)) delete o[k];
   return o;
+}
+
+// Dents from outside: whole numbers within the body (a few metres), at most DENTS_MOST, the bad ones left out
+export function cleanDents(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const q of v) {
+    if (out.length >= DENTS_MOST) break;
+    if (Array.isArray(q) && q.length >= 4 && q.slice(0, 4).every(Number.isFinite)) out.push([int(q[0], -300, 300), int(q[1], -50, 400), int(q[2], -400, 400), int(q[3], 1, DENT_DEEP)]);
+  }
+  return out;
 }
 
 // The vehicles of one chunk: [[id, record]] (only the ones that look whole)
