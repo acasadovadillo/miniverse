@@ -216,7 +216,8 @@ class EngineVoice {
     if (!ac || !this.on || now - this.sent < STEP) return;
     this.sent = now;
     if (this.remote) this.hear();
-    if (!this.audible()) { if (!this.quiet) this.quiet = now; else if (this.n && now - this.quiet > SLEEP) this.release(); return; }
+    // (out of earshot at once, a jump: faded to silence now, so its nodes are not cut off loud SLEEP s later)
+    if (!this.audible()) { if (this.n && !this.quiet) follow(this.n.dist.gain, 0, ac.currentTime, 0.08); if (!this.quiet) this.quiet = now; else if (this.n && now - this.quiet > SLEEP) this.release(); return; }
     this.quiet = 0;
     if (!this.n && !this.build()) return;
     const N = this.n, t = ac.currentTime;
