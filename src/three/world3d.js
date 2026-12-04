@@ -78,6 +78,7 @@ export class World3D {
     this.chunks = new Map();       // "cx,cy" → vista del trozo
     this.nature = new Map();       // "bx,by" → bloque de naturaleza (árboles, rocas…) y hierba
     this.far = new Map();          // "bx,by" → bloque lejano
+    this.farPend = new Map();      // "bx,by" → a block being gathered: { sig, mode, j: the next row, objs } (updateFar)
     this.regions = new Map();      // clave → región de tejado { key, tiles, box, roof, top }
     this.regionOf = new Map();     // "tx,ty" → clave de su región
     this.doors = new Map();        // "tx,ty" → { leaf, amount }
@@ -163,7 +164,7 @@ export class World3D {
     else {
       if (!this.farRoot.visible) this.farRoot.visible = true;
       this.updateGrass(target);
-      this.updateFar(scene, ccx, ccy, t0, budget);
+      this.updateFar(scene, ccx, ccy, t0, budget, instant);
       this.updateImpostors(scene, game, snap);
     }
     this.updateRegions(scene);
@@ -216,7 +217,7 @@ export class World3D {
     for (const b of this.nature.values()) this.dropNature(b);
     this.nature.clear();
     for (const g of this.far.values()) this.dropFar(g);
-    this.far.clear();
+    this.far.clear(); this.farPend.clear();
     for (const r of this.regions.values()) this.dropRegion(r);
     this.regions.clear(); this.regionOf.clear();
     this.scene = scene; this.season = scene.gen.season;
@@ -634,8 +635,11 @@ export class World3D {
   // ?impostores=0, los sencillos de antes) y los peñascos en 3D (un impostor de roca, a ras de suelo, se ve mal). Un
   // bloque hecho con lo otro, o en el que ha cambiado algo (se ha talado un árbol, aquí o en la partida de otro), se
   // rehace; al acabar de hornear, se cambian uno a uno, sin dejar hueco
-  updateFar(scene, ccx, ccy, t0, budget) {
-    const bx = Math.floor(ccx / FAR_BLOCK), by = Math.floor(ccy / FAR_BLOCK), keep = new Set();
+  // (what a block holds is gathered a row of FAR_BLOCK chunks a frame, farPend, and built once it is all there: the
+  // generator's content of its 16 chunks at once was the longest frame driving at speed, m-cochecalle; in a jump, at once)
+  updateFar(scene, ccx, ccy, t0, budget, instant = false) {
+    const bx = Math.floor(ccx / FAR_BLOCK), by = Math.floor(ccy / FAR_BLOCK), keep = new Set(), all = instant || budget >= 1e9;
+    let rows = 0;
     const A = this.useImpostors && this.impostors?.ready && this.impostors.season === scene.gen.season ? this.impostors : null, mode = A ? 'imp' + A.gen : 'old';
     const gy = (x, y) => this.view.groundY(scene, x, y);
     // (las firmas, solo cuando ha cambiado algún trozo del mundo desde la última vez: si no, las de antes)
@@ -649,7 +653,13 @@ export class World3D {
       keep.add(k);
       if (old?.userData.mode === mode && old.userData.sig === sig) continue;
       if (performance.now() - t0 > (old ? budget : budget * 2)) { this.behind = true; continue; }
-      const objs = this.farObjects(scene, bx + dx, by + dy), g = new THREE.Group();
+      if (rows && !all) { this.behind = true; continue; }   // (one row a frame)
+      let P = this.farPend.get(k);
+      if (!P || P.sig !== sig || P.mode !== mode) this.farPend.set(k, (P = { sig, mode, j: 0, objs: [] }));
+      do { this.farObjects(scene, bx + dx, by + dy, P.j++, P.objs); rows++; } while (P.j < FAR_BLOCK && all);
+      if (P.j < FAR_BLOCK) { this.behind = true; continue; }
+      this.farPend.delete(k);
+      const objs = P.objs, g = new THREE.Group();
       if (A) {
         const trees = buildFarImpostors(objs, gy, A);
         if (trees) g.add(trees);
@@ -664,14 +674,16 @@ export class World3D {
       if (!old) this.view.gate?.(g, null, farBox(bx + dx, by + dy));   // (los nuevos, en el horizonte; los que se rehacen, en el acto: no dejan hueco)
     }
     for (const [k, g] of this.far) if (!keep.has(k)) { this.dropFar(g); this.far.delete(k); }
+    for (const k of this.farPend.keys()) if (!keep.has(k)) this.farPend.delete(k);
   }
   // Lo que se ve de lejos en un bloque: los árboles y peñascos que pone el mundo, sin lo talado o picado (sus cambios por
   // trozo, sin crearlos: delta() les añadiría campos vacíos) ni lo que tapan los lugares y las aldeas, y más allá de la
   // costura del planeta, en su sitio de esta vuelta. No pasa por contentFor: con 400 trozos echaría de su caché a los
   // cercanos
-  farObjects(scene, fbx, fby) {
-    const out = [], fm = this.farm(scene);
-    for (let j = 0; j < FAR_BLOCK; j++) for (let i = 0; i < FAR_BLOCK; i++) {
+  // (row: only that row of its chunks; out: added to)
+  farObjects(scene, fbx, fby, row = null, out = []) {
+    const fm = this.farm(scene);
+    for (let j = row ?? 0; j < (row === null ? FAR_BLOCK : row + 1); j++) for (let i = 0; i < FAR_BLOCK; i++) {
       const cx = fbx * FAR_BLOCK + i, cy = fby * FAR_BLOCK + j, own = wrapIndex(cx, CHUNK), off = (cx - own) * CHUNK;
       const removed = scene.deltas?.get(`${own},${cy}`)?.removed;
       for (const o of scene.gen.content(cx, cy).objects) {
