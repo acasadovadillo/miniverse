@@ -118,10 +118,35 @@ function walkOnly() { W_TAPS.tier = 0; W_TAPS.down = W_TAPS.up = -1e9; keys.run 
 const evTime = e => { const n = performance.now(), t = e.timeStamp; return t > 0 && t <= n ? t : n; };
 const zoomOf = e => (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? -1 : e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract' ? 1 : 0);
 
-export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); }
+// ---------- Seated in a vehicle (docs/planes/PLAN-coche-interior.md T0) ----------
+// One router owns, before any handler on foot sees them, the keys a vehicle uses or will use: R V G H K L , . X Q Shift Enter,
+// the digits, B and F (nothing yet: carKey, for the later batches). The arrows turn the camera in both views (never drive:
+// only WASD does), and + − step the chase camera (near, mid, far; on foot CAM.dist is left alone). C and E act when let go:
+// C a tap crafts, held it looks back (until let go); E a tap gets out, held nothing yet (the vehicle's menu). Only a keydown
+// that came while seated counts, so the E (or Enter) still held from getting in does nothing. In a dialogue or a talk, E,
+// Enter and the digits are theirs, as on foot. On the map, the map's keys
+const CAR_KEYS = new Set(['KeyR', 'KeyV', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'KeyX', 'Delete', 'Backspace', 'KeyQ', 'KeyB', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
+const CAR_C = new TapHold({ hold: TAP_HOLD, tap: () => handlers.craft(), held: () => handlers.lookBack?.(true), end: () => handlers.lookBack?.(false) });
+const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) handlers.interact(); } });
+const WASD = new Set();   // (W A S D physically down: an arrow let go while seated never lets go of the throttle W holds)
+const isDigit = c => /^Digit[0-9]$/.test(c);
+function seatedKey(e) {
+  if (!handlers.seated?.() || !handlers.enabled() || handlers.mapOpen?.()) return false;
+  const c = e.code;
+  if ((c === 'KeyE' || c === 'Enter' || isDigit(c)) && handlers.talking?.()) return false;
+  if (CAMKEYS[c]) { held.set(c, CAMKEYS[c]); camAxes(); e.preventDefault(); return true; }
+  if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.chaseZoom?.(zoomOf(e)); return true; }
+  if (c === 'KeyC' || c === 'KeyE') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : CAR_E; K.press(evTime(e)); K.arm(); } return true; }
+  if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true); return true; }
+  return false;
+}
+// (the tests: what the router would do with a key, without a real event)
+export const seatedKeys = { C: CAR_C, E: CAR_E, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' };
+
+export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); handlers.lookBack?.(false); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
-function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; releaseW(); }
+function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); }
 
 export function initInput(h) {
   Object.assign(handlers, h);
@@ -129,6 +154,7 @@ export function initInput(h) {
   addEventListener('keydown', e => {
     if (handlers.frontKey?.(e)) return;   // (a menu screen is open: ui/frontend.js)
     if (e.target instanceof HTMLInputElement) return;
+    if (/^Key[WASD]$/.test(e.code)) WASD.add(e.code);
     // The tool wheel open (src/ui/wheel.js): Esc cancels it (without the pause), a digit equips that slot, walking,
     // running, crouching and jumping go on as always, and nothing else does anything (the hand is on the mouse: an E
     // by mistake would open a door)
@@ -154,6 +180,7 @@ export function initInput(h) {
     // M: a tap, the big map (when it is let go: input of quickplaces.js); held, the places near. Where those cannot open, the map at once
     if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey) { if (handlers.mapPress?.() || handlers.map()) e.preventDefault(); return; }
     if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) handlers.players?.(true); return; }   // (mantenido: quién está jugando)
+    if (seatedKey(e)) return;   // (seated in a vehicle: its keys first)
     if (e.code === 'KeyI' && !e.repeat) { if (handlers.bag()) e.preventDefault(); return; }
     if (e.code === 'KeyC' && !e.repeat) { if (handlers.craft()) e.preventDefault(); return; }
     if (e.code === 'KeyB' && !e.repeat) { if (handlers.build()) e.preventDefault(); return; }
@@ -199,7 +226,13 @@ export function initInput(h) {
   });
   addEventListener('keyup', e => {
     if (held.delete(e.code)) camAxes();
-    if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false;
+    WASD.delete(e.code);
+    // (seated, an arrow never drove: its letting go lets go of a direction only if no W A S D holds it; one held on foot
+    // before getting in is let go here)
+    if (KEYMAP[e.code]) { const d = KEYMAP[e.code]; if (!(e.code.startsWith('Arrow') && handlers.seated?.() && [...WASD].some(k => KEYMAP[k] === d))) keys[d] = false; }
+    if (e.code === 'KeyC') CAR_C.release(evTime(e));
+    if (e.code === 'KeyE') CAR_E.release(evTime(e));
+    if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false);
     if (e.code === 'KeyW') releaseW(evTime(e));
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       keys.mapFast = false;
@@ -269,6 +302,7 @@ export function initInput(h) {
     e.preventDefault();
     // Ctrl + rueda (o pellizcar el panel táctil): acercar o alejar la cámara; la rueda sola cambia de objeto
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
+    if (handlers.seated?.()) return;   // (seated in a vehicle: the wheel neither changes the item nor the camera on foot. A trackpad's two fingers send many)
     if (e.ctrlKey) { CAM.dist = Math.max(DIST.min, Math.min(DIST.max, CAM.dist * Math.exp(e.deltaY * 0.01))); return; }
     if (!handlers.enabled() || performance.now() - wheelAt < 60) return;
     wheelAt = performance.now();

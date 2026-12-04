@@ -150,7 +150,7 @@ export class ToolWheel {
   // ---------- F ----------
   // F down: nothing shows yet (as in GTA); held HOLD_MS, it opens (here or in frame, whichever comes first)
   press() {
-    if (this.pressAt !== null || this.isOpen || !canWheel(this.game)) return false;
+    if (this.pressAt !== null || this.isOpen || !canWheel(this.game) || this.game.vehicles?.seat) return false;   // (seated in a vehicle: no wheel, input.js seatedKey)
     this.pressAt = performance.now();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.timer = null; if (this.pressAt !== null && !this.isOpen) { if (canWheel(this.game)) this.show(); else this.pressAt = null; } }, HOLD_MS);

@@ -80,7 +80,7 @@ export class BuildMode {
   }
   toggle(v = !this.on) {
     const g = this.game;
-    if (v && (g.mode !== 'play' || !g.player)) return false;
+    if (v && (g.mode !== 'play' || !g.player || g.vehicles?.seat)) return false;   // (seated in a vehicle: no building, input.js seatedKey)
     if (v && g.law?.cell) { hud.toast(tr('law.why.cell'), 'warn'); Audio.error(); return false; }
     if (!v) { this.dropCarry(); this.release(); }
     this.on = v;
