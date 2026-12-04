@@ -5097,5 +5097,13 @@
  "vehicle.not_yours": "It belongs to {name}: you can only ride beside the driver",
  "vehicle.starting": "Starting…",
  "vehicle.gauges": "{kmh} km/h · {l} l",
- "vehicle.summoned": "A {name} has appeared."
+ "vehicle.summoned": "A {name} has appeared.",
+ "hud.dash.kmh": "km/h",
+ "hud.dash.fuel": "Fuel",
+ "hud.dash.cond": "Condition",
+ "hud.dash.gear": "Gear",
+ "hud.dash.reverse": "R",
+ "hud.dash.neutral": "N",
+ "hud.dash.fuel_low": "Low fuel",
+ "hud.dash.cond_low": "Damaged"
 }

@@ -107,6 +107,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // And vehicles (ROADMAP Phase 1, src/three/vehicle3d.js): ?vehicles=0, no vehicle model is ever fetched or drawn
 // And driving them (ROADMAP Phase 1, src/vehicles.js, drive.js): ?vehiculos=0, this game shows, seeds and drives none (the
 // world's records stay as they are, and whoever runs the world still keeps them right)
+// And enginesound (src/enginesound.js): ?enginesound=0, engine voices make no sound and no nodes; dashboard (src/ui/dashboard.js):
+// ?dashboard=0, the driving dashboard is never shown. Local only
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -115,7 +117,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
-  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, brands: null, vehicles: null, vehiculos: null };
+  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

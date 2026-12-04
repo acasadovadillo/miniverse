@@ -5386,5 +5386,13 @@
  "vehicle.not_yours": "Es de {name}: solo puedes ir de copiloto",
  "vehicle.starting": "Arrancando…",
  "vehicle.gauges": "{kmh} km/h · {l} l",
- "vehicle.summoned": "Ha aparecido un {name}."
+ "vehicle.summoned": "Ha aparecido un {name}.",
+ "hud.dash.kmh": "km/h",
+ "hud.dash.fuel": "Combustible",
+ "hud.dash.cond": "Estado",
+ "hud.dash.gear": "Marcha",
+ "hud.dash.reverse": "R",
+ "hud.dash.neutral": "N",
+ "hud.dash.fuel_low": "Reserva",
+ "hud.dash.cond_low": "Dañado"
 }
