@@ -18,6 +18,7 @@ import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { MapView } from './ui/map.js';
 import { Inventory } from './inventory.js';
 import { Gathering } from './gather.js';
+import { dropsToSave } from './groundsave.js';
 import { RoomWatch, shelterOn } from './structure.js';
 import { Crafting } from './crafting.js';
 import { STATIONS } from './recipes.js';
@@ -368,7 +369,7 @@ export class Game {
     camFromSave(save.cam3d);
     this.money = save.money ?? 100;
     this.addMoney(0);
-    this.gather.reset();
+    this.gather.reset(save);   // (with what lay on the world's ground: groundsave.js)
     const p = { ...save.player };
     // Plan CR P6: a character of before the new creator gets its MakeHuman head and body once, from its look (folk.js), kept in
     // look.mh so that a haircut does not change its face; the creator is offered once to retouch it (menus.js offerRetouch;
@@ -439,7 +440,7 @@ export class Game {
       seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
       ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: true, v: this.house.v }, money: this.money,
-      pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
+      groundDrops: dropsToSave(this), pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
     this.hook('save', out);

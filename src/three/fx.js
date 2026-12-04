@@ -19,7 +19,7 @@ import { Petals } from './wedding3d.js';
 import { FOUNTAIN_U } from './fountain3d.js';
 import { WALL_H } from './build3d.js';
 import { WATER_Y } from './terrain.js';
-import { nearX } from '../world/planet.js';
+import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
@@ -73,6 +73,7 @@ const HEAD_UNDER = 0.42, SWIM_EYE = 0.7;   // (as entities.js and engine.js: onl
 // DRIP_WET (at most DRIPS falling). The air is worked out here, from the climate at the player, once every AIR_EVERY s
 // (people within 15 m share it); under a roof, in a cave or in the water, no breath shows
 const PUFFS = 18, PUFF_EVERY = 2.6, PUFF_LIFE = 1.9, PUFF_R = 15, PUFF_AIR = 3, AIR_EVERY = 1;
+const DROP_DRAW_R = 96;   // m: the drops on the ground drawn round the player (updateDrops)
 const LEAK_H = 2.74, NO_LEAKS = [];   // (from the boards of the ceiling to the floor)
 const DRIPS = 28, DRIP_RATE = 2.5, DRIP_R = 12, DRIP_WET = 0.6;
 // The horse (Plan F phase 2): a puff kicked up by the hooves at the gallop on dry ground (dust; sand on the beach and in the
@@ -402,8 +403,11 @@ export class Fx {
   }
   // Lo que hay en el suelo, como en Minecraft: el icono hecho pieza (cada píxel, un cubito con grosor) o, si lo
   // tiene, el modelo 3D en miniatura, que gira despacio y flota subiendo y bajando, con su sombra debajo
+  // (only within DROP_DRAW_R of the player: since the ground is saved with the world there may be a few hundred about, and a
+  // drop that far is smaller than a pixel)
   updateDrops(game, scene, playing, t, gy) {
-    const list = playing ? game.gather.drops.filter(d => d.scene === scene) : [], seen = new Set();
+    const p = game.player, R2 = DROP_DRAW_R * DROP_DRAW_R, near = d => !p || (dxOf(d.x, p.x) ** 2 + (d.y - p.y) ** 2 < R2);
+    const list = playing ? game.gather.drops.filter(d => d.scene === scene && near(d)) : [], seen = new Set();
     for (const d of list) {
       seen.add(d);
       let o = this.drops.get(d);

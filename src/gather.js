@@ -21,6 +21,7 @@ import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
+import { dropsFromSave } from './groundsave.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -101,7 +102,7 @@ export class Gathering {
     return Math.hypot(dxOf(o.x, p.x), o.y - p.y) - (c?.r || 0.25);
   }
   pointTo(tile) { this.cursor = tile; this.cursorAt = performance.now(); }
-  reset() { this.drops = []; this.parts = []; this.floaters = []; this.target = null; }
+  reset(save) { this.drops = dropsFromSave(this.game, save?.groundDrops); this.parts = []; this.floaters = []; this.target = null; }   // (what lay on the world's ground, saved with it: groundsave.js)
 
   // Qué hay justo delante del jugador (o qué casilla labraría la azada, o dónde iría lo que se coloca)
   pickTarget() {
