@@ -44,6 +44,7 @@
 #
 # Solo usa la biblioteca estándar de Python. El túnel necesita cloudflared: brew install cloudflared
 import asyncio
+import atexit
 import base64
 import hashlib
 import io
@@ -126,9 +127,30 @@ def load_json(path, default):
         return default
 
 
+def sync_dir(path):
+    # (after a rename, the folder itself to the disk too: if not, a power cut could lose the new name. Where it cannot be
+    # opened, as on some systems, the rename stays as it is)
+    try:
+        fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def save_json(path, data):
-    with open(path, 'w', encoding='utf-8') as f:
+    # (at once: to a file apart, to the disk (fsync), then renamed, so that a cut never leaves it half written)
+    tmp = path + '.nuevo'
+    with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    sync_dir(path)
 
 
 def save_secret(path, data):
@@ -141,7 +163,10 @@ def save_secret(path, data):
         pass
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+    sync_dir(path)
 
 
 ops = {str(u).lower() for u in load_json(OPS_FILE, [])}   # las cuentas op (su usuario, en minúsculas)
@@ -167,6 +192,7 @@ local = set()        # las conexiones desde este ordenador (no por el túnel): s
 chrome = None        # su proceso
 world_task = None
 last_backup = 0
+unwritten = None     # (the newest world copy received and not written yet, base64: see last_copy)
 tunnel_url = None    # wss://… del túnel, cuando lo hay
 stop_asked = False   # (Ctrl+C)
 stop_asked_at = 0    # cuándo se pidió cerrar
@@ -460,20 +486,25 @@ def clean_name(name):
 
 
 def write_copy(path, raw):
-    # (de una vez: primero a un archivo aparte y luego se cambia el nombre, para que no quede una copia a medias)
+    # (at once: first to a file apart, to the disk (fsync), then renamed, so that no copy is left half written, not even by
+    # a power cut)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.nuevo'
     with open(tmp, 'wb') as f:
         f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+    sync_dir(path)
 
 
 def backup(data, name=None):
     # Una copia del mundo (cifrada, como en GitHub). Sin nombre, de las que rotan: como mucho una cada BACKUP_EVERY (al
     # cerrar el servidor, la última siempre). Con nombre, una fija en backups/fijas/, que no se borra nunca
-    global last_backup
+    global last_backup, unwritten
     now = time.time()
     if not name and now - last_backup < BACKUP_EVERY and not stop_asked_at:
+        unwritten = data   # (the newest of the world not written yet: last_copy writes it if this program ends suddenly)
         return
     try:
         raw = base64.b64decode(data, validate=True)
@@ -492,8 +523,26 @@ def backup(data, name=None):
     label = f'mundo-{stamp}.enc'
     write_copy(os.path.join(BACKUPS, label), raw)
     last_backup = now
+    unwritten = None
     prune_backups()
     print(f'  Copia del mundo: backups/{label} ({len(raw) // 1024} KB)')
+
+
+def last_copy(why):
+    # Ending without the world server's last save (a second Ctrl+C, a failure of this program): the newest world it sent, if it
+    # was not written yet, goes to backups/ now (at most a minute old: it sends it every time it saves). Never while going back
+    # to a copy (/restore): it would be the world of before. Once
+    global unwritten
+    data, unwritten = unwritten, None
+    if not data or restoring:
+        return
+    try:
+        raw = base64.b64decode(data, validate=True)
+        label = f'mundo-{time.strftime("%Y-%m-%d_%H-%M")}.enc'
+        write_copy(os.path.join(BACKUPS, label), raw)
+        print(f'  {why}: copia del mundo en backups/{label} ({len(raw) // 1024} KB), la última que mandó el mundo del servidor')
+    except (ValueError, OSError) as e:
+        print(f'  {why}: no se ha podido escribir la última copia del mundo ({e})')
 
 
 def copy_info(path):
@@ -1343,6 +1392,7 @@ def stop_signal():
     # Ctrl+C cierra como /stop (los juegos guardan antes); otro Ctrl+C, ya
     global stop_asked
     if stop_asked or stopping.is_set():
+        last_copy('Cerrando ya')   # (os._exit skips atexit: the last world it has, written first)
         if chrome and chrome.returncode is None:
             chrome.terminate()   # (va en su propia sesión: si no, se quedaría abierto)
         os._exit(1)
@@ -1426,6 +1476,8 @@ if __name__ == '__main__':
     if '--codigo-llave' in sys.argv:
         arg = option('--codigo-llave', None)
         sys.exit(0 if copy_key_code(None if not arg or arg.startswith('--') else arg) else 1)
+    # (a failure of this program, or any end but os._exit: the last world copy it has, written before going)
+    atexit.register(last_copy, 'Al salir')
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
