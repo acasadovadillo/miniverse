@@ -25,6 +25,8 @@ import { wrapIndex, wrapX } from './planet.js';
 export const VEHICLES = 'vehicles';   // (the chunk's field)
 const ID_RE = /^[A-Za-z0-9_-]{1,24}$/, KIND_RE = /^[a-z][a-z0-9_]{0,23}$/, WHO_MOST = 80;
 export const DENTS_MOST = 6, DENT_DEEP = 16;
+// The most seats any kind has (drive.js SPEC.seats: a player's st.vs seat is an index under it; live.js)
+export const SEATS_MOST = 5;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
 export const validVehicleId = id => typeof id === 'string' && ID_RE.test(id) && id !== '__proto__';

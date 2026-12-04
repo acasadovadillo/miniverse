@@ -33,17 +33,23 @@ import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/offroad.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
 // suspension hangs from and its length at rest), the engine (the most force, N, and its power, W), the top speeds (m/s) and
-// the steering; the seats and the driver's eye (model coordinates); the tank (cl). foot: its footprint on the ground plane for
-// the walkers' 2D collider (half width, half length, the middle's z)
+// the steering; the seats (model coordinates of the hips: 0 the driver, 1 beside, 2 rear left, 3 rear right, 4 rear middle;
+// PLAN-coche-interior T1) and an eye for each (eyes; eye: the driver's, as before); the doors each seat gets in by (doorOf:
+// 0 front left, 1 front right, 2 rear left, 3 rear right; vehicles.js doors); the tank (cl). foot: its footprint on the ground
+// plane for the walkers' 2D collider (half width, half length, the middle's z)
 export const SPEC = {
   offroad: {
     mass: 2050, com: 0.72, half: [0.86, 0.66, 2.18], boxY: 1.22, boxZ: -0.12,
     track: 0.745, base: 1.397, r: 0.4, conn: 0.62, rest: 0.3, travel: 0.25, stiff: 30, comp: 2.2, relax: 3.2, maxF: 40000,
     force: 7800, power: 88000, vmax: 25, back: 6, steer: 0.6, tank: 7500,
-    seats: [[0.43, 1.0, 0.0], [-0.43, 1.0, 0.0]], eye: [0.43, 1.74, 0.02], door: 1.3,
+    seats: [[0.43, 1.0, 0.0], [-0.43, 1.0, 0.0], [0.45, 0.96, -0.86], [-0.45, 0.96, -0.86], [0, 0.96, -0.86]], eye: [0.43, 1.74, 0.02], door: 1.3,
+    doorOf: [[0], [1], [2], [3], [2, 3]],
     foot: [0.9, 2.32, -0.13], height: 2,
   },
 };
+// (each seat's eye: its hips + EYE_UP)
+const EYE_UP = [0, 0.74, 0.02];
+for (const S of Object.values(SPEC)) S.eyes = S.seats.map(s => s.map((v, i) => +(v + EYE_UP[i]).toFixed(3)));
 export const specOf = k => SPEC[k] || SPEC.offroad;
 
 // The grounds: mu (grip, the wheels' friction slip), crr (rolling resistance), vmax (the most m/s it lets), and how rain

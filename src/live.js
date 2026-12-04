@@ -35,7 +35,7 @@ import { Track } from './interp.js';
 import { apagada } from './opciones.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { t } from './i18n.js';
-import { validVehicleId } from './world/vehiclerec.js';
+import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -125,8 +125,9 @@ class RemotePlayer extends Person {
     // sends neither: a swimmer at the surface, and awake)
     // (fr: a soap bath lately, body.js fresh: a fainter scent for the wild animals, presence.js. A game from before sends none)
     this.freshBath = !!st.fr;
-    // (vs: seated in a motor vehicle, [its id, 0 driving / 1 beside], vehicles.js; drawn in its seat. A game from before sends none)
-    this.vseat = Array.isArray(st.vs) && validVehicleId(st.vs[0]) && (st.vs[1] === 0 || st.vs[1] === 1) && st.po ? [st.vs[0], st.vs[1]] : null;
+    // (vs: seated in a motor vehicle, [its id, its seat: 0 driving, 1 beside, 2-4 behind], vehicles.js; drawn in its seat. A
+    // game from before sends none; one from before T1 took only 0 and 1, and draws someone behind as merely sitting there)
+    this.vseat = Array.isArray(st.vs) && validVehicleId(st.vs[0]) && Number.isInteger(st.vs[1]) && st.vs[1] >= 0 && st.vs[1] < SEATS_MOST && st.po ? [st.vs[0], st.vs[1]] : null;
     this.diveTo = st.na && Number.isFinite(st.dv) ? Math.max(0, Math.min(DIVE_NET, st.dv)) : 0;
     this.sleeping = !!st.zz;
     this.fight = !!st.fi;   // (in a fist fight: the guard, brawl.js)
