@@ -85,7 +85,8 @@ export class VehiclesView {
     const x = nearX(P.x, p.x);
     if (CAM.first) {
       CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
-      const S = specOf(k), side = game.vehicles.seat.seat ? -1 : 1, [ex, ey, eh] = pointOf(P, S.eye[0] * side, S.eye[1], S.eye[2]);
+      // (looking back, the head leans to the middle, between the two front seats: from the seat itself its own back fills the view)
+      const S = specOf(k), side = game.vehicles.seat.seat ? -1 : 1, [ex, ey, eh] = pointOf(P, S.eye[0] * side * (back ? 0.1 : 1), S.eye[1], S.eye[2] + (back ? 0.12 : 0));
       cam.position.set(nearX(ex, p.x), eh, ey);
       QV.set(P.q?.x ?? 0, P.q?.y ?? 0, P.q?.z ?? 0, P.q?.w ?? 1);
       if (!P.q) QV.setFromEuler(E.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ'));
