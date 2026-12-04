@@ -8619,6 +8619,19 @@ async function soloTests(game) {
       check(W.isOpen('s-craft') && !V.lookingBack, 'a tap of C seated does not craft'); W.close('s-craft');
       keyEv('KeyC', 'keydown'); await sleep(TAP_HOLD + 150); check(V.lookingBack, 'C held seated does not look back');
       keyEv('KeyC', 'keyup'); check(!V.lookingBack && !W.isOpen('s-craft'), `C let go: back ${V.lookingBack}, craft ${W.isOpen('s-craft')}`);
+      // Cmd (or Ctrl) with a key of the car: the browser's (not prevented), nothing in the car; a C held let go under Cmd
+      // (no keyup comes): letting go of Cmd stops looking back
+      for (const k in spy) delete spy[k];
+      const cmd = ['KeyC', 'KeyR', 'KeyF', 'KeyL', 'KeyE', 'Digit2'].map(c => { const ev = new KeyboardEvent('keydown', { code: c, key: c.slice(-1).toLowerCase(), metaKey: true, bubbles: true, cancelable: true }); dispatchEvent(ev); return ev.defaultPrevented ? c : ''; }).filter(Boolean);
+      keyEv('MetaLeft', 'keyup'); await sleep(TAP_HOLD + 150);
+      check(!cmd.length && !V.lookingBack && !W.isOpen('s-craft') && !Object.keys(spy).length && V.seat && !game.wheel.open, `Cmd seated: prevented ${cmd}, back ${V.lookingBack}, spies ${JSON.stringify(spy)}, seat ${!!V.seat}`);
+      keyEv('KeyC', 'keydown'); await sleep(TAP_HOLD + 150); check(V.lookingBack, 'C held before Cmd does not look back');
+      keyEv('MetaLeft', 'keydown', { metaKey: true }); keyEv('MetaLeft', 'keyup');
+      check(!V.lookingBack && !seatedKeys.C.on, `Cmd let go with C held: back ${V.lookingBack}`); keyEv('KeyC', 'keyup'); check(!W.isOpen('s-craft'), 'the C after Cmd crafted');
+      // The left button held seated: nothing used (gather.use is never called; only a dialogue's click)
+      let uses = 0; const gUse = G.use; G.use = (...a) => { uses++; return gUse.apply(G, a); };
+      const cv = document.getElementById('c'), pe = (t, b = 1) => cv.dispatchEvent(new PointerEvent(t, { pointerType: 'mouse', button: 0, buttons: b, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true }));
+      try { pe('pointerdown'); await frames(6); check(!keys.use && !uses, `left button held seated: use ${keys.use}, gather.use ${uses}`); } finally { pe('pointerup', 0); G.use = gUse; keys.use = false; }
       // Enter and E in a dialogue: theirs, at their keydown
       let acts = 0; const action = game.action; game.action = () => { acts++; };
       Object.defineProperty(hud, 'dialogOpen', { get: () => true, configurable: true });
