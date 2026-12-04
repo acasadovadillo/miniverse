@@ -651,7 +651,7 @@ export class Vehicles {
     const g = this.game;
     if (!validVehicleId(m.id) || ![m.x, m.y, m.h, m.a].every(Number.isFinite) || !peer?.id || this.seat?.id === m.id && this.seat.seat === 0) return;
     let R = this.remote.get(m.id);
-    if (!R || R.by !== peer.id) this.remote.set(m.id, R = { by: peer.id, conn, track: new Track({ VMAX: 45, SNAP: 8 }), rot: new Track({ VMAX: 1e6, SNAP: 1e6 }), yawU: m.a, x0: m.x, p3: [0, 0, 0], r3: [0, 0, 0] });
+    if (!R || R.by !== peer.id) { R?.eng?.stop({ now: true }); this.remote.set(m.id, R = { by: peer.id, conn, track: new Track({ VMAX: 45, SNAP: 8 }), rot: new Track({ VMAX: 1e6, SNAP: 1e6 }), yawU: m.a, x0: m.x, p3: [0, 0, 0], r3: [0, 0, 0] }); }   // (another driver now: the last one's engine voice let go)
     const x = nearX(m.x, R.x0), a = R.yawU + wrapA(m.a - R.yawU);
     R.x0 = x; R.yawU = a;
     R.track.push(x, m.y, m.h, performance.now(), m.ts);
