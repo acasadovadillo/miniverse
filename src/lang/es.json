@@ -5368,5 +5368,13 @@
  "net.cut": "Se ha cortado la conexión: reconectando…",
  "net.back": "Conectado de nuevo",
  "gui.chest.in_use": "{name} lo tiene abierto: espera a que lo cierre",
- "github.timeout": "GitHub no responde: se volverá a intentar dentro de un rato."
+ "github.timeout": "GitHub no responde: se volverá a intentar dentro de un rato.",
+ "hud.dash.kmh": "km/h",
+ "hud.dash.fuel": "Combustible",
+ "hud.dash.cond": "Estado",
+ "hud.dash.gear": "Marcha",
+ "hud.dash.reverse": "R",
+ "hud.dash.neutral": "N",
+ "hud.dash.fuel_low": "Reserva",
+ "hud.dash.cond_low": "Dañado"
 }

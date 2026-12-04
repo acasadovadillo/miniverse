@@ -5079,5 +5079,13 @@
  "net.cut": "Connection lost: reconnecting…",
  "net.back": "Connected again",
  "gui.chest.in_use": "{name} has it open: wait until they close it",
- "github.timeout": "GitHub is not answering: it will be tried again in a while."
+ "github.timeout": "GitHub is not answering: it will be tried again in a while.",
+ "hud.dash.kmh": "km/h",
+ "hud.dash.fuel": "Fuel",
+ "hud.dash.cond": "Condition",
+ "hud.dash.gear": "Gear",
+ "hud.dash.reverse": "R",
+ "hud.dash.neutral": "N",
+ "hud.dash.fuel_low": "Low fuel",
+ "hud.dash.cond_low": "Damaged"
 }
