@@ -29,14 +29,19 @@ function mats() {
 }
 
 let loaderP = null;
-const loader = () => (loaderP ||= import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader()));
+// (a failed import is forgotten, so a later try fetches it again instead of failing at once for good)
+const loader = () => (loaderP ||= import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader(), e => { loaderP = null; throw e; }));
 const ready = new Map(), pending = new Map();   // id → { scene, tris, ms } once loaded / its promise while it loads
+// id → when (performance.now ms) it may be tried again after a failure: the drawing asks every frame while one is near, and a
+// file that is not there (multijugador.py's own page serves no assets; offline; a 404) must not be fetched and warned each frame
+const failed = new Map(), RETRY_MS = 60000;
 export const vehicleStats = id => ready.get(id) || null;
 
 // Loads a kind's model once (a promise of its template; null if it cannot be: unknown id, switched off, or the file failed)
 export function loadVehicle(id) {
   if (ready.has(id)) return Promise.resolve(ready.get(id).scene);
   if (!VEHICLE_FILES[id] || apagada('vehicles')) return Promise.resolve(null);
+  if (!pending.has(id) && performance.now() < (failed.get(id) ?? -Infinity)) return Promise.resolve(null);
   if (!pending.has(id)) {
     const t0 = performance.now(), url = new URL('../../' + VEHICLE_FILES[id], import.meta.url).href;
     pending.set(id, loader().then(L => L.loadAsync(url)).then(gltf => {
@@ -51,8 +56,9 @@ export function loadVehicle(id) {
         tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
       });
       ready.set(id, { scene: root, tris, ms: +(performance.now() - t0).toFixed(1) });
+      failed.delete(id);
       return root;
-    }).catch(e => { console.warn('vehicle model ' + id + ': ' + (e?.message || e)); pending.delete(id); return null; }));
+    }).catch(e => { console.warn('vehicle model ' + id + ': ' + (e?.message || e) + ' (tried again in ' + RETRY_MS / 1000 + ' s)'); pending.delete(id); failed.set(id, performance.now() + RETRY_MS); return null; }));
   }
   return pending.get(id);
 }
@@ -74,7 +80,8 @@ export function vehicleModel(id) {
 }
 
 // The call for whatever places vehicles in the world: the model if the vehicle is within LOAD_NEAR (asking for it the first
-// time; null until it arrives), null if it is farther (nothing is loaded for far vehicles)
+// time; null until it arrives), null if it is farther (nothing is loaded for far vehicles). Once it gives a model, that one is
+// the caller's to keep (each call after the load makes a NEW copy: call it only until it gives one, as vehicles3d.js does)
 export function vehicleNear(id, dist) {
   if (!(dist <= LOAD_NEAR)) return null;
   const m = vehicleModel(id);
