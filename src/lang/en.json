@@ -5127,5 +5127,15 @@
  "vehicle.keys.view": "Chase camera or from your seat",
  "vehicle.keys.zoom": "Camera near, mid or far",
  "vehicle.keys.look_back": "Held: look back · a tap: crafting",
- "hud.tip.drive": "Driving"
+ "hud.tip.drive": "Driving",
+ "gui.controls.vehicle": "In a vehicle",
+ "controls.vehicle.drive": "W accelerates and S brakes; at a stop, hold S to reverse. A and D steer. Let go of W and it rolls on",
+ "controls.vehicle.handbrake": "Handbrake",
+ "controls.vehicle.camera": "Turn the camera round the vehicle, in both views (they never steer). Driving, it comes back behind by itself (Settings › Display can switch that off)",
+ "controls.vehicle.zoom": "The chase camera near, mid or far",
+ "controls.vehicle.view": "Chase camera or the view from your seat. Getting out, you are back in the view you had on foot",
+ "controls.vehicle.look_back": "Held, look back (let go and the camera turns round again); a tap opens crafting",
+ "controls.vehicle.get_out": "A tap gets you out (stop first). The E you got in with does nothing until you let go of it, and Enter only answers dialogues",
+ "controls.vehicle.off.keys": "<kbd>B</kbd> <kbd>F</kbd> <kbd>Q</kbd> <kbd>1</kbd>–<kbd>9</kbd>",
+ "controls.vehicle.off": "Building, the tool wheel, dropping and the hotbar do nothing while seated, and nothing is in your hands"
 }
