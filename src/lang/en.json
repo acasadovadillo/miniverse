@@ -5119,5 +5119,13 @@
  "vehicle.fix_station": "Without an anvil or a workbench near, it can only be patched up to {max} %",
  "vehicle.missed": "It could not be done: try again",
  "gui.settings.row.car_back": "Car camera comes back behind",
- "gui.settings.desc.car_back": "Driving, the chase camera turns back behind the vehicle by itself a moment after you let go of the arrows. Off, it stays where you turned it."
+ "gui.settings.desc.car_back": "Driving, the chase camera turns back behind the vehicle by itself a moment after you let go of the arrows. Off, it stays where you turned it.",
+ "vehicle.handbrake": "Handbrake",
+ "vehicle.keys.throttle": "Accelerate · brake (held at a stop: reverse)",
+ "vehicle.keys.steer": "Steer",
+ "vehicle.keys.camera": "Turn the camera",
+ "vehicle.keys.view": "Chase camera or from your seat",
+ "vehicle.keys.zoom": "Camera near, mid or far",
+ "vehicle.keys.look_back": "Held: look back · a tap: crafting",
+ "hud.tip.drive": "Driving"
 }

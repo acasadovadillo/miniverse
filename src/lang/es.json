@@ -5409,5 +5409,13 @@
  "vehicle.fix_station": "Sin un yunque o un banco de carpintero cerca solo se puede apañar hasta el {max} %",
  "vehicle.missed": "No ha podido ser: inténtalo otra vez",
  "gui.settings.row.car_back": "Cámara del coche vuelve detrás sola",
- "gui.settings.desc.car_back": "Conduciendo, la cámara de persecución vuelve sola detrás del vehículo un momento después de soltar las flechas. Apagado, se queda donde la giraste."
+ "gui.settings.desc.car_back": "Conduciendo, la cámara de persecución vuelve sola detrás del vehículo un momento después de soltar las flechas. Apagado, se queda donde la giraste.",
+ "vehicle.handbrake": "Freno de mano",
+ "vehicle.keys.throttle": "Acelerar · frenar (mantenida parado: marcha atrás)",
+ "vehicle.keys.steer": "Girar",
+ "vehicle.keys.camera": "Girar la cámara",
+ "vehicle.keys.view": "Cámara de persecución o desde tu asiento",
+ "vehicle.keys.zoom": "Cámara cerca, media o lejos",
+ "vehicle.keys.look_back": "Mantenida: mirar atrás · un toque: fabricar",
+ "hud.tip.drive": "Conducir"
 }

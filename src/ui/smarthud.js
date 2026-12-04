@@ -53,7 +53,7 @@ const $ = id => document.getElementById(id);
 const thirstOf = def => (!def ? 0 : items.thirstOf ? items.thirstOf(def) : def.thirst ?? (def.drink ? 4 : 0));
 const isDrink = s => { const def = s && ITEMS[s.id]; return !!def && (thirstOf(def) > 0 || (!!def.canteen && s.sips > 0)); };
 // How long each thing stays after what brought it (seconds; the fade-out comes after)
-const SHOW = { sprint: 3, hurt: 5, heal: 3, hunger: 4, thirst: 4, rest: 4, linger: 1.5, held: 0.5, money: 4, xp: 3, level: 5, slots: 3, name: 1.6, place: 4, clock: 6, tag: 4, quest: 10, intro: 4, tip: 9, tipShort: 7.5, build: 7, all: 1.5, mini: 3, horse: 2 };   // (horse: its row after it is full again)
+const SHOW = { sprint: 3, hurt: 5, heal: 3, hunger: 4, thirst: 4, rest: 4, linger: 1.5, held: 0.5, money: 4, xp: 3, level: 5, slots: 3, name: 1.6, place: 4, clock: 6, tag: 4, quest: 10, intro: 4, tip: 9, tipShort: 7.5, card: 14, build: 7, all: 1.5, mini: 3, horse: 2 };   // (horse: its row after it is full again)
 const LOW_HP = HP_MAX * 0.4, LOW_FOOD = 6, SHOW_FOOD = HUNGER_MAX * 0.6;   // (low health and hunger stay; hunger above 60 % is not news)
 const DANGER = 8;          // tiles: a creature this close keeps health in sight
 const HEAL_NEW = 10;       // seconds without healing: the next heal is news (regen starting), not each 4 s tick
@@ -107,6 +107,9 @@ const TIPS = {
   ring: { key: null }, wind: { key: null }, freeze: { key: null }, point: { key: null },
   // (the first hunted carcass within reach, not gutted yet: Plan R3-3)
   gut: { key: null },
+  // (the first time at a vehicle's wheel, with its engine running: a card of its keys, PLAN-coche-interior T0. Pause ›
+  // Controls has them too)
+  drive: { key: null, card: [['W S', 'vehicle.keys.throttle'], ['A D', 'vehicle.keys.steer'], ['key.space', 'vehicle.handbrake'], ['← → ↑ ↓', 'vehicle.keys.camera'], ['Z', 'vehicle.keys.view'], ['+ −', 'vehicle.keys.zoom'], ['C', 'vehicle.keys.look_back'], ['E', 'vehicle.get_out']] },
 };
 // (those three wait at least a minute after any other tip, and are only asked for when they could show at once: a tip
 // about prints that already went by would be noise. Not the blood one: it answers your own shot, and it is asked for as
@@ -224,6 +227,10 @@ body.hud-min #quest.hm-compact:not(:hover) b { font-size: 16px; }
 /* The help box: the key tips, one at a time */
 #hud-tip { box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: max-content; max-width: min(360px, 34vw); padding: 8px 12px; font-size: 16px; line-height: 1.3; pointer-events: none; }
 #hud-tip.hm-gone { display: none; }
+#hud-tip.hm-card { display: block; max-width: min(440px, 40vw); }
+#hud-tip.hm-card h4 { margin: 0 0 6px; font-size: 15px; font-weight: 400; color: var(--gold); }
+#hud-tip.hm-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; align-items: center; }
+#hud-tip.hm-card dt { text-align: right; white-space: nowrap; } #hud-tip.hm-card dd { margin: 0; }
 #hud-build { position: fixed; right: 16px; bottom: 40px; z-index: 8; pointer-events: none; }
 #hud-build { bottom: 164px; }   /* (above the build bar) */
 #hud-tip kbd, .hud-keys kbd { flex: none; font-size: 14px; }
@@ -446,7 +453,7 @@ export class SmartHud {
     const moved = Math.hypot(p.x - this.px, p.y - this.py);
     this.px = p.x; this.py = p.y;
     if (moved > 0.004 && moved < 2) { this.moveT += dt; this.stillT = 0; } else if ((this.stillT += dt) > 0.6) this.moveT = 0;
-    const riding = p.mount || p.boat || p.aboard, world = g.scene === g.world, outside = world && !g.indoors;
+    const riding = p.mount || p.boat || p.aboard || !!g.vehicles?.seat, world = g.scene === g.world, outside = world && !g.indoors;   // (a vehicle too: the minimap while it moves)
     if (outside && (riding ? this.moveT > 0.3 : this.moveT > 1 && !inBounds(p.x, p.y))) show('mini', SHOW.mini);
     const mode = miniMode();
     if (mode === 'compass' && !outside && this.moveT > 1) show('mini', SHOW.mini);
@@ -620,6 +627,8 @@ export class SmartHud {
     // Tracking and the nature book (Plan G): a fresh trail within 4 m, a study ring filling, a wounded animal's trail
     // locked for you (tracks.js, nature.js)
     this.fieldTips(g, p, T);
+    // At a vehicle's wheel for the first time, its engine running: its keys
+    if (g.vehicles?.seat?.seat === 0 && g.vehicles.drive?.ok && !this.seen.has('drive')) this.want('drive', true);
     // Leaving the village for the first time: the map
     if (g.scene === g.world && !g.indoors && !inBounds(p.x, p.y)) this.want('map');
     // A new recipe while playing (not the ones of the start): crafting
@@ -835,7 +844,7 @@ export class SmartHud {
     this.tipSig = null;
     const text = this.paintTip(id);
     Audio.ui('tick');
-    this.tipUntil = T + (text.length > 48 ? SHOW.tip : SHOW.tipShort);
+    this.tipUntil = T + (TIPS[id]?.card ? SHOW.card : text.length > 48 ? SHOW.tip : SHOW.tipShort);
   }
   // Hungry: what to do depends on where the food is (in hand, in the hotbar, in the bag or nowhere)
   hungryTip() {
@@ -856,8 +865,21 @@ export class SmartHud {
     // (the horse's: its name, whichever horse it was about; escaped, it may come from another player)
     const [k, sub, params] = id === 'hungry' ? this.hungryTip() : id === 'thirsty' ? this.thirstyTip() : id === 'all' && this.game.gamemode !== 'survival' ? [TIPS.all.key, 'nohealth']
       : id === 'whistle' || id === 'pat' || id === 'tie' ? [TIPS[id].key, null, { name: this.names?.[id] || '' }] : [TIPS[id].key];
+    const card = TIPS[id]?.card;
+    if (card) return this.paintCard(id, card);
+    this.el.tip.classList.remove('hm-card');
     const text = tHtml(`hud.tip.${id}${sub ? '.' + sub : ''}`, params), sig = `${k}|${text}`;
     if (sig !== this.tipSig) { this.tipSig = sig; this.el.tip.innerHTML = `${k ? kbd(k) : ''}<span>${text}</span>`; }
+    return text;
+  }
+  // A card of keys (its title, then a key and what it does on each row), in the same box
+  paintCard(id, rows) {
+    const text = tHtml(`hud.tip.${id}`), sig = `card|${text}`;
+    if (sig !== this.tipSig) {
+      this.tipSig = sig;
+      this.el.tip.classList.add('hm-card');
+      this.el.tip.innerHTML = `<h4>${text}</h4><dl>${rows.map(([k, key]) => `<dt>${(k.startsWith('key.') ? [t(k)] : k.split(' ')).map(kbd).join(' ')}</dt><dd>${tHtml(key)}</dd>`).join('')}</dl>`;
+    }
     return text;
   }
   endTip() { this.tip = null; }

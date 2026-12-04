@@ -41,6 +41,9 @@ const BASE_K = 1.5, BASE_HZ = 8, BASE_MOVE = 4, ROUTE_MOVE = 2, BASE_ZOOM = 0.04
 const OVER_HZ = 10, LIVE_HZ = 10, OVER_TURN = 2, OVER_MOVE = 0.4;                  // (and the upright one: degrees and tiles)
 const FADE_S = 0.6, TEXT_S = 0.25, OVERLAY_MS = 1.5, WARM_S = 1, K_MAX = 2;
 const ZOOM_S = 0.8, SCALE = { walk: 2.6, jog: 2.3, sprint: 2.0, ride: 1.9, gallop: 1.6, boat: 1.7 }, ROUTE_K = 0.9;   // (s to ease; px per tile at S_REF)
+// In a vehicle, by its speed (m/s, in steps: the ground is drawn again only when the step changes): below 6, 14, 22, and faster
+const CAR_V = [6, 14, 22], CAR_S = [1.7, 1.4, 1.15, 0.95];
+const carScale = v => { let i = 0; while (i < CAR_V.length && v >= CAR_V[i]) i++; return CAR_S[i]; };
 const PATH_COL = 'rgba(226, 212, 182, .5)', PATH_W = 1.9;   // (the village's paths over their pictures: a pale ribbon, its tiles wide)
 const RISE = 0.85, ROOF_RISE = 0.5, FEET_MAX = 60, FEET_STEP = 8, FEET_ROOM = 10;   // (how much of a metre of wall and of roof shows, in tiles of the map; footprints drawn at most)
 const DZ = 4;                  // metres over or under you before a blip says so
@@ -161,8 +164,8 @@ export class Minimap {
   }
   // The scale it goes to: the faster you go, the more land
   wanted() {
-    const g = this.game, p = g.player, go = Math.hypot(p.vx || 0, p.vy || 0) > 0.5;
-    const s = p.boat || p.aboard ? SCALE.boat : p.mount ? (g.horse?.galloping ? SCALE.gallop : SCALE.ride) : go && p.gait === 2 ? SCALE.sprint : go && p.gait === 1 ? SCALE.jog : SCALE.walk;
+    const g = this.game, p = g.player, go = Math.hypot(p.vx || 0, p.vy || 0) > 0.5, V = g.vehicles, car = V?.seat;
+    const s = car ? carScale(Math.abs(V.speedOf(car.id))) : p.boat || p.aboard ? SCALE.boat : p.mount ? (g.horse?.galloping ? SCALE.gallop : SCALE.ride) : go && p.gait === 2 ? SCALE.sprint : go && p.gait === 1 ? SCALE.jog : SCALE.walk;
     return s * (g.route?.active ? ROUTE_K : 1) * this.S / S_REF;
   }
   get heading() { return ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360; }
