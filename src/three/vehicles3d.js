@@ -1,0 +1,105 @@
+// The vehicles of the world, drawn (ROADMAP Phase 1), and the cameras of whoever sits in one.
+//   - Each frame vehicles.js frame() says where each one near is drawn (the one driven here by its physics, between two
+//     steps; another's from its 'vh' messages; a parked one on its ground) and puts the seated people in their seats; here
+//     their models (vehicle3d.js, loaded the first time one is near) go there, with the wheels turning and steering and, for
+//     the one driven here, each wheel at its suspension's height. Nothing is made while no vehicle is near.
+//   - Seated, the camera is the vehicle's: from behind (a chase camera: the arrows still turn it round, and it comes back
+//     behind by itself a moment after they are let go while it moves), or, with Z, from the seat (the driver's eye, the
+//     passenger's on the other side), turned with the vehicle.
+import * as THREE from 'three';
+import { vehicleNear, poseVehicle } from './vehicle3d.js';
+import { nearX } from '../world/planet.js';
+import { CAM, LOOK } from '../camera.js';
+import { setViewAngle } from '../iso.js';
+import { specOf } from '../drive.js';
+import { pointOf } from '../vehicles.js';
+
+const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
+// The chase camera: how far behind (m, more the faster), the pivot over the vehicle's origin, when it comes back behind after
+// the arrows (s) and how fast, its field of view (more the faster)
+const CH = { dist: 6.8, distV: 0.1, distMax: 2.5, up: 1.7, back: 1.2, ease: 2.2, fov: 58, fovV: 0.3, fovMax: 8, lookMin: -0.9, lookMax: 0.8 };
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion();
+const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+
+export class VehiclesView {
+  constructor(view) {
+    this.view = view;
+    this.group = new THREE.Group(); this.group.name = 'vehicles';
+    view.scene.add(this.group);
+    this.models = new Map();   // vehicle id → its model
+    this.handT = 0;
+  }
+  update(game, scene, dt) {
+    const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
+    const seen = new Set(), own = V?.seat?.seat === 0 && V.drive?.ok ? V.seat.id : null;
+    for (const { id, k, P, dist } of list) {
+      let m = this.models.get(id);
+      if (m && m.userData.id !== k) { this.group.remove(m); this.models.delete(id); m = null; }
+      if (!m) {
+        m = vehicleNear(k, dist);
+        if (!m) continue;
+        for (const w of WHEELS) { const o = m.userData.wheels[w]; if (o) o.userData.y0 = o.position.y; }
+        this.group.add(m); this.models.set(id, m);
+      }
+      seen.add(id);
+      m.visible = true;
+      m.position.set(nearX(P.x, p.x), P.h, P.y);
+      if (P.q) m.quaternion.set(P.q.x, P.q.y, P.q.z, P.q.w); else m.rotation.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ');
+      poseVehicle(m, P.spin || 0, P.steer || 0);
+      // (the one driven here: each wheel where its suspension has it; the others, at rest)
+      const W = m.userData.wheels;
+      WHEELS.forEach((w, i) => { const o = W[w]; if (o) o.position.y = id === own && P.wl ? P.wl[i][0] : o.userData.y0; });
+    }
+    for (const [id, m] of this.models) if (!seen.has(id)) { this.group.remove(m); this.models.delete(id); }
+    this.group.visible = this.models.size > 0;
+  }
+  // The pose of the vehicle this player sits in, drawn this frame, or null
+  seatedPose(game) {
+    const S = game.vehicles?.seat;
+    return S && game.vehicles.shown.get(S.id) || null;
+  }
+
+  // ---------- the cameras (engine.js updateCamera, seated) ----------
+  camera(game, scene, c, dt, ease, P) {
+    const v = this.view, cam = v.camera, p = game.player, k = game.vehicles.find(game.vehicles.seat.id)?.rec.k;
+    // (the arrows turn it round the vehicle; let go, it comes back behind while it moves: the offset, eased to 0)
+    // (just in: it turns round to behind by itself, unless the arrows take it first)
+    const S = game.vehicles.seat;
+    if (this.seatOf !== S) { this.seatOf = S; this.recenter = true; }
+    this.handT = CAM.turn || CAM.tilt ? 0 : this.handT + dt;
+    if (!this.handT) this.recenter = false;
+    let off = wrapA(CAM.yaw - (P.yaw + Math.PI));
+    if (this.recenter) { off *= Math.exp(-dt * 5); if (Math.abs(off) < 0.01) this.recenter = false; }
+    else if (!CAM.first && this.handT > CH.back && Math.abs(P.v || 0) > 2) off *= Math.exp(-dt * CH.ease);
+    CAM.yaw = P.yaw + Math.PI + off;
+    c.low = 1; c.shOn = false;
+    const x = nearX(P.x, p.x);
+    if (CAM.first) {
+      CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
+      const S = specOf(k), side = game.vehicles.seat.seat ? -1 : 1, [ex, ey, eh] = pointOf(P, S.eye[0] * side, S.eye[1], S.eye[2]);
+      cam.position.set(nearX(ex, p.x), eh, ey);
+      QV.set(P.q?.x ?? 0, P.q?.y ?? 0, P.q?.z ?? 0, P.q?.w ?? 1);
+      if (!P.q) QV.setFromEuler(E.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ'));
+      cam.quaternion.copy(QV).multiply(Q.setFromEuler(E.set(CAM.look, Math.PI + off, 0, 'YXZ')));
+      c.target.set(x, P.h + 0.9, P.y);
+      if (cam.fov !== 70 || cam.near !== 0.05) { cam.fov = 70; cam.near = 0.05; cam.updateProjectionMatrix(); }
+      setViewAngle(CAM.yaw - Math.PI / 4);
+      return;
+    }
+    CAM.look = Math.max(CH.lookMin, Math.min(CH.lookMax, CAM.look + c.pvel * dt * 1.6));
+    if (CAM.look === CH.lookMin || CAM.look === CH.lookMax) c.pvel = 0;
+    const av = Math.abs(P.v || 0), dist = CH.dist + Math.min(CH.distMax, av * CH.distV);
+    c.target.set(x, P.h + CH.up, P.y);
+    const pitch = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), ray = dirOf(CAM.yaw, pitch, v.ray);
+    const reach = v.shoulderReach(scene, c.target, ray, dist, false, false);
+    c.vD ??= reach;
+    c.vD += (reach - c.vD) * (reach < c.vD ? 1 : ease(3));
+    const cp = cam.position.copy(c.target).addScaledVector(ray, c.vD);
+    cp.y = Math.max(cp.y, v.camGround(cp.x, cp.z) + 0.3);
+    cam.lookAt(c.target);
+    const fov = CH.fov + Math.min(CH.fovMax, av * CH.fovV);
+    if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); }
+    setViewAngle(CAM.yaw - Math.PI / 4);
+  }
+}

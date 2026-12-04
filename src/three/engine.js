@@ -53,6 +53,8 @@ import { TONE_MAPPING, CURVA, lightAt, toneOut } from './look.js';
 import { preloadPhotos, photosSettled } from './photos.js';
 import { trackVram, vramLost } from './vram.js';
 import { lightRoom, areaVersion, LIGHT_BOXES } from '../structure.js';
+import { VehiclesView } from './vehicles3d.js';
+import { reportFault } from '../faults.js';
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -167,6 +169,7 @@ export class View3D {
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
     this.tracks3d = new Tracks3D(this);   // (prints, blood and bent grass on the ground: src/tracks.js, Plan G)
     this.glow = new Glow(this);   // (los halos, las ventanas y los charcos de luz de noche)
+    this.vehicles3d = new VehiclesView(this);   // (the motor vehicles near, and the camera of whoever sits in one: vehicles3d.js)
     this.shadows = new SunShadow(this);   // (después de todo lo que se mueve: son sus grupos)
     this.terrain.onReshape = box => this.shadows.stale(false, box);   // (un hoyo nuevo: sus paredes dan sombra)
     this.caves = new Map();       // escena de cueva → su vista
@@ -346,6 +349,9 @@ export class View3D {
     // comes up: diveK. CAM, the saved camera, does not change)
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
     c.diveK = (c.diveK || 0) + ((dive ? 1 : 0) - (c.diveK || 0)) * ease(7);
+    // (in a vehicle: its own cameras, behind it or from the seat: vehicles3d.js)
+    const VP = !menu && !cave && !p.down ? this.vehicles3d.seatedPose(game) : null;
+    if (VP) return this.vehicles3d.camera(game, scene, c, dt, ease, VP);
     if (CAM.first && !menu && !p?.down) return this.firstPerson(game, scene, c, dt);   // (on the ground, the body loose: from behind, down.js)
     if (CAM.view === 'shoulder' && !menu) return this.shoulder(game, scene, c, dt, ease, dive, cave);
     if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
@@ -482,7 +488,7 @@ export class View3D {
     if (!this.shCols || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - from.x) > 1.5 || Math.abs(this.shColsZ - from.z) > 1.5) {
       this.shColsT = t; this.shColsX = from.x; this.shColsZ = from.z;
       const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
-      this.shCols = all.filter(c => c.npc === undefined && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
+      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
     }
     const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin;
     for (let d = 0.3; d <= max; d += 0.12) {
@@ -674,6 +680,7 @@ export class View3D {
     // (el fondo, con el color de borrar: un fondo de escena borraría la imagen en cada una de las tres pasadas)
     if (cave) { this.scene.fog.color.set('#05050a'); this.scene.fog.near = 14; this.scene.fog.far = 40; this.renderer.setClearColor('#05050a'); }
     else this.renderer.setClearColor('#000000');
+    try { this.vehicles3d.update(game, scene, sdt); } catch (e) { reportFault(e, 'VehiclesView.update'); }   // (before the camera: a seated one's goes with the vehicle)
     this.updateCamera(game, scene, dt, ease);
     this.updateUnder(game, scene, cave, dt);   // (with this frame's camera; after updateSky and the cave's fog, which it overrides)
     const target = this.cam.target;
@@ -685,8 +692,8 @@ export class View3D {
     // (lo que tardan los actores, de media cada medio segundo: para F3 y el banco)
     { const t0 = performance.now(); this.actors.update(game, scene, sdt, t); const ms = performance.now() - t0; this.actorsAcc = (this.actorsAcc || 0) + ms; this.actorsN = (this.actorsN || 0) + 1; this.actorsT = (this.actorsT || 0) + dt; if (this.actorsT >= 0.5) { this.actorsMs = this.actorsAcc / this.actorsN; this.actorsAcc = this.actorsN = this.actorsT = 0; } }
     this.first = CAM.first && !!game.player && !!game.scene && !game.player.down;
-    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35); }   // (ver draw; vadeando con el agua por debajo de la rodilla, casi todo el cuerpo queda fuera y vale la silueta de siempre, que lo deja ver tras los árboles)
-    this.updateViewmodel(game, this.first);
+    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat); }   // (seated in a vehicle too: no silhouette through its body)   // (ver draw; vadeando con el agua por debajo de la rodilla, casi todo el cuerpo queda fuera y vale la silueta de siempre, que lo deja ver tras los árboles)
+    this.updateViewmodel(game, this.first && !game.vehicles?.seat);   // (in a vehicle, nothing in the hand shows)
     this.routine3d.update(game, scene, sdt);
     this.visitors3d.update(game, scene);
     this.business3d.update(game, scene, sdt);

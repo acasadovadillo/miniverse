@@ -595,7 +595,7 @@ export class Actors {
     // aire. El asiento se busca por lo que ocupa, no por su casilla: en el sofá, la otra plaza está a una casilla de la suya,
     // y con la distancia al centro el otro jugador salía sentado en el suelo, hundido en el sofá. Se mira donde dicen sus
     // mensajes que está, no por donde va llegando, y cada medio segundo por si quitan el asiento)
-    if (pz?.kind === 'sit' && e.remote && scene.placedNear) {
+    if (pz?.kind === 'sit' && e.remote && !e.vseat && scene.placedNear) {   // (not in a motor vehicle's seat: vehicles.js)
       const sx = e.to ? (this.me && scene.kind === 'world' ? nearX(e.to[0], this.me.x) : e.to[0]) : x, sz = e.to ? e.to[1] : z;
       if (!m.seatAt || m.seatAt.t < t - 0.5 || m.seatAt.x !== sx || m.seatAt.z !== sz) m.seatAt = { t, x: sx, z: sz, ok: scene.placedNear(sx, sz, 1.5).some(o => SEATS.has(o.placed) && (scene.placedDist ? scene.placedDist(o, sx, sz) : Math.hypot(o.x - sx, o.y - sz)) < 0.7) || (scene.deckAt?.(sx, sz) ?? null) !== null || !!this.game?.places?.seatAt?.(sx, sz) };   // (on a jetty's edge, or on a place's bench or log: rest.js edge, explore.js)
       if (!m.seatAt.ok) { pz = { kind: 'floorSit', yaw: pz.yaw, h: -0.28 }; m.seatSwap = true; }

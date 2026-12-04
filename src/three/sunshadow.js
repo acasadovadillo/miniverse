@@ -70,7 +70,7 @@ export class SunShadow {
   // Lo que se mueve: van en sus propios grupos, colgados de la escena (lo demás de la escena es fijo)
   dynRoots() {
     const v = this.v;
-    return (this.roots ||= [v.actors.group, v.fx.group, v.arrows.group, v.world.spin, v.viewmodel].filter(Boolean));
+    return (this.roots ||= [v.actors.group, v.fx.group, v.arrows.group, v.world.spin, v.viewmodel, v.vehicles3d?.group].filter(Boolean));
   }
 
   // Ha cambiado algo de lo fijo. now: repintarlo en este mismo fotograma (cambio de mundo, de estación); si no, en
