@@ -1060,6 +1060,8 @@ async def web(reader, writer):
         commit = re.fullmatch(r'[0-9a-f]{7,40}', first)
         if code_dir and commit and os.path.isdir(os.path.join(PUBLISHED, first)):
             root, path = os.path.realpath(os.path.join(PUBLISHED, first)), rest
+            if path == 'src/brands.local.js':
+                root = HERE   # (the real brand names, only on this computer: never in git, so never in the copy; src/brands.js)
         elif code_dir and (path in ('', 'index.html') or (commit and rest in ('', 'index.html'))):
             # (la dirección de siempre, sin commit, o la de una copia que ya no está: a la página de la copia de ahora)
             extra = f'Location: /{code_dir}/{"?" + target.split("?", 1)[1] if "?" in target else ""}\r\n'

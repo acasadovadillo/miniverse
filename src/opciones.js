@@ -103,6 +103,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // world server keeps the people of before anyway: folk.js)
 // Phase 0 of the expansion (ROADMAP.md, src/physics3d.js): rapier (?rapier=0: the physics engine is never loaded; what would
 // drive with it goes without it). Local only: nothing of it is saved or sent
+// And brands (src/brands.js): ?brands=0, the invented brand names even on the owner's Mac (src/brands.local.js is not read)
+// And vehicles (ROADMAP Phase 1, src/three/vehicle3d.js): ?vehicles=0, no vehicle model is ever fetched or drawn
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -111,7 +113,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
-  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null };
+  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, brands: null, vehicles: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

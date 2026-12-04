@@ -17,3 +17,6 @@ ajustes.json
 
 # Cifras y capturas del banco de medidas (banco.py)
 .banco/
+
+# The real brand names, only on the owner's Mac (copy of src/brands.local.example.js; see src/brands.js)
+src/brands.local.js
