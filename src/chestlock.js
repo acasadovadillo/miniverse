@@ -9,7 +9,8 @@
 //     the window gives it back, in the same message as the last change made in it (the same chunk: one diff).
 //   - The host refuses a guest's change of a chest another holds, and a lock that is not free (arbitrateChests, called
 //     by live.js 'w' with the guest's changes, like barrow.js arbitrate): it goes back as it is here.
-//   - B and C (carry.js chests) and a crew (works.js chestsNear) never pay from a chest another holds.
+//   - B and C (carry.js chests) and a crew (works.js chestsNear) never pay from a chest another holds; this game does not
+//     take away, nor push, a backpack, wheelbarrow, cart or chest another holds (why), and whoever decides refuses it.
 //   - The echo: whoever runs the world sends a guest's change back to everybody, the guest too. A guest's own earlier
 //     contents of a chest, coming back after it has moved more, used to undo its newer move with the things already in
 //     its backpack (a doubling). What this game sent of a chest comes back once, in the order it went: each content it
@@ -23,6 +24,7 @@
 import { apagada } from './opciones.js';
 import { Profile } from './accounts.js';
 import { CHUNK } from './world/gen.js';
+import { t } from './i18n.js';
 
 export const CHESTLOCK = { STALE: 45, REFRESH: 15, WAIT: 6, SWEEP: 5, FUTURE: 60, ECHO: 6, SENT: 16 };
 const FIELD = 'chestBy';
@@ -51,12 +53,20 @@ export function arbitrateChests(d, ops, by, ctx) {
     else out.back.push(back(f, c));
   }
   const othersHold = c => held(locks[c]) && locks[c][0] !== by;
+  // A tile another holds: its contents do not change, and its thing (a backpack, a wheelbarrow, a cart, a chest) is not
+  // taken away nor changed either. The guest's changes of that tile all go back as they are here, the take refused whole
+  // (as barrow.js arbitrate's refused): before, the thing went and its contents stayed, an orphan chest still open in the
+  // holder's window, whose stacks it could take again. A wheelbarrow's or a cart's record (pushed) of a take refused here
+  // is refused by barrow.js arbitrate, which sees the take without its tile (live.js calls this first)
+  const tileIn = (f, c) => (f === 'pos' ? c.replace(/^placed:/, '') : c), whole = new Set(['chest', 'placed', 'barrow', 'pos']);
+  const refused = new Set();
+  for (const [f, c] of ops) if ((f === 'chest' || f === 'placed' || f === 'barrow') && typeof c === 'string' && othersHold(c)) refused.add(c);
   for (const op of ops) {
     const [f, c] = op;
     if (f === FIELD) continue;
-    if (f !== 'chest') { out.ok.push(op); continue; }
-    if (typeof c === 'string' ? othersHold(c) : Object.keys(locks).some(othersHold)) out.back.push(typeof c === 'string' ? back(f, c) : ['chest', null, copy(d?.chest || {})]);
-    else out.ok.push(op);
+    if (whole.has(f) && typeof c === 'string' && refused.has(tileIn(f, c))) { out.back.push(back(f, c)); continue; }
+    if (f === 'chest' && typeof c !== 'string' && Object.keys(locks).some(othersHold)) { out.back.push(['chest', null, copy(d?.chest || {})]); continue; }
+    out.ok.push(op);
   }
   return out;
 }
@@ -86,8 +96,11 @@ export class ChestLock {
     const L = this.dOf(tile)?.[FIELD]?.[`${tile[0]},${tile[1]}`];
     return lockOk(L) && this.clock - L[1] <= CHESTLOCK.STALE && this.present(L[0]) ? L[0] : null;
   }
-  // Another player holds it: B, C and the crews leave it alone
-  busy(tile) { if (!this.on() || !Array.isArray(tile)) return false; const h = this.holder(tile); return !!h && h !== me(); }
+  // Another player holds it: B, C and the crews leave it alone. sc: the scene the tile is of (the locks are only the world's;
+  // a tile of a house or a cave is another place)
+  busy(tile, sc = this.game.scene) { if (!this.on() || !Array.isArray(tile) || sc !== this.world) return false; const h = this.holder(tile); return !!h && h !== me(); }
+  // Why this game may not take away (or push) the thing at tile of the current scene: another has its window open. '' if it may
+  why(tile) { return this.busy(tile) ? t('gui.chest.in_use', { name: this.nameOf(this.holder(tile)) }) : ''; }
   // May this game move the stacks of the chest at tile (its window)? Alone, always
   mine(tile) { if (!this.on() || !Array.isArray(tile) || this.game.scene !== this.world) return true; const L = this.lock; return !!L && L.key === `${tile[0]},${tile[1]}` && L.ok; }
   // For the window: 'ok', 'wait' or the name of whoever holds it

@@ -948,6 +948,8 @@ export class Game {
   takeBackpack(o) {
     const sc = this.scene, inv = this.inv;
     if (!this.backpackAt(o)) return;
+    const used = this.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js; the host would refuse it)
+    if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return; }
     const inside = sc.chestAt(...o.tile) || [], full = inside.some(Boolean);
     if (!inv.equip.espalda) {
       if (sc.unplace(o) === false) return;
@@ -995,6 +997,8 @@ export class Game {
     if (this.scene === this.world && o.tile && !this.world.ownAt(o.layer || 'placed', o.tile[0], o.tile[1]) && this.build.lived(o.tile)) return false;   // (of a place where somebody lives)
     const held = this.business?.protects(o) || this.tables?.protects(o);   // (what a business uses: business.js; a table with a game on it: tablegames.js)
     if (held) { this.gather.float(held, '#ffb0a0'); Audio.error(); return false; }
+    const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
+    if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
     if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); this.carry.giveParts(o.placed); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
     // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve

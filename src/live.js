@@ -525,12 +525,15 @@ export class Live {
       case 'w':
         if (fromHost) this.applyChunk(m.c, m.ops);
         else if (this.takes(peer) && Array.isArray(m.ops)) {
+          // (a chest another holds, and the locks: chestlock.js. First: a wheelbarrow or cart whose window another has open is
+          // not taken, and its record is then refused below as a take without its tile)
+          const edit = !peer.old && this.mayEdit(peer, m.c), CL = edit ? g.chestlock?.arbitrate(peer, m.c, m.ops) : null, held = CL ? CL.ok : m.ops;
           // (the wheelbarrow's fields are arbitrated apart, also far from where the guest is: barrow.js arbitrate)
-          const edit = !peer.old && this.mayEdit(peer, m.c), B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, m.ops, edit) : null;
+          const B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, held, edit) : null;
           // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
           const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), m.ops, edit) : [];
           if (BL.length) this.net.send({ t: 'boatno', c: m.c, ids: BL }, conn);
-          const CL = edit ? g.chestlock?.arbitrate(peer, m.c, A ? A.rest : m.ops) : null, base = CL ? CL.ok : A ? A.rest : m.ops;   // (a chest another holds, and the locks: chestlock.js)
+          const base = A ? A.rest : held;
           const TR = g.traps?.arbitrate(m.c, base), free = TR ? TR.ok : base;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
