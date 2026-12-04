@@ -41,6 +41,7 @@ import { Drive, specOf, KNOCK_V } from './drive.js';
 import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle } from './world/vehiclerec.js';
 import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
+import { CHUNK } from './world/gen.js';
 import { collide } from './physics.js';
 import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
 import { areCouple } from './social.js';
@@ -107,8 +108,15 @@ const recIn = (d, id) => (validVehicleId(id) && isMap(d?.[VEHICLES]) && Object.p
 CLAIMS.vehicle_fuel = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = fuelUp(r, c.cl); if (ok) { extra.f = r.f; g.vehicles?.touched(); } return ok; };
 // (the repair's floor checked here, from the vehicle's place, not taken from the guest's word: never lower than it asked)
 CLAIMS.vehicle_fix = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = !!r && fixUp(r, Math.max(+c.floor || 0, stationAt(g.world, r.x, r.y, BUILD_STATION_REACH + FIX_SLACK) ? 0 : FIELD_FIX)); if (ok) { extra.dm = r.dm; g.vehicles?.touched(); } return ok; };
-// An anvil or a workbench within reach of a point
-function stationAt(w, x, y, reach) { if (!Number.isFinite(x) || !Number.isFinite(y)) return false; for (const o of w?.placedNear?.(x, y, reach) || []) if (FIX_AT.has(o.placed)) return true; return false; }
+// An anvil or a workbench within reach of a point. placedNear looks only at the 3×3 chunks round its point (16 m sure, CHUNK);
+// past that reach it is asked from four points half a chunk off, whose 3×3 together cover 1.5 chunks every way, and what it
+// finds is measured again from the point itself
+function stationAt(w, x, y, reach) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !w?.placedNear) return false;
+  const H = CHUNK / 2, from = reach <= CHUNK ? [[0, 0]] : [[-H, -H], [H, -H], [-H, H], [H, H]];
+  for (const [ox, oy] of from) for (const o of w.placedNear(wrapX(x + ox), y + oy, reach + Math.SQRT2 * H)) if (FIX_AT.has(o.placed) && w.placedDist(o, x, y) < reach) return true;
+  return false;
+}
 // The record as the one driven here is now (where, its fuel, damage and dents), on top of r
 function stamp(r, D, more = {}) {
   const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
