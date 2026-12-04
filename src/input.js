@@ -136,6 +136,7 @@ function seatedKey(e) {
   if ((c === 'KeyE' || c === 'Enter' || isDigit(c)) && handlers.talking?.()) return false;
   if (CAMKEYS[c]) { held.set(c, CAMKEYS[c]); camAxes(); e.preventDefault(); return true; }
   if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.chaseZoom?.(zoomOf(e)); return true; }
+  if ((e.metaKey || e.ctrlKey) && (CAR_KEYS.has(c) || isDigit(c) || c === 'KeyC' || c === 'KeyE')) return true;   // (Cmd+R, Cmd+F, Cmd+L, Cmd+C: the browser's, and nothing in the car)
   if (c === 'KeyC' || c === 'KeyE') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : CAR_E; K.press(evTime(e)); K.arm(); } return true; }
   if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true); return true; }
   return false;
@@ -146,7 +147,8 @@ export const seatedKeys = { C: CAR_C, E: CAR_E, owns: c => CAR_KEYS.has(c) || is
 export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); handlers.lookBack?.(false); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
-function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); }
+// (seated, C and E too: a C held looking back stops looking; their keyup may never come)
+function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); }
 
 export function initInput(h) {
   Object.assign(handlers, h);
