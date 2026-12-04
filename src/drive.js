@@ -70,6 +70,7 @@ export const KNOCK_V = 5;          // m/s: a player hit faster is thrown (down.j
 const CRASH_DV = 4, DENT_PER = 30; // a change of speed over CRASH_DV m/s in one step is a hit: DENT_PER damage per m/s more
 const WADE = 0.6, DROWN = 0.95;    // m of water: from WADE it slows, from DROWN it goes no deeper (only out, forwards or back)
 const DEEP_LOOK = 2.5;             // m ahead (or behind, in reverse) where the water is looked at past DROWN
+const CRAWL_TO = 0.3, CRAWL_K = 0.35, CRAWL_V = 1.2;  // past DROWN, up to DROWN + CRAWL_TO m and on a flat bed: a crawl (CRAWL_K of the full force, to CRAWL_V m/s)
 const MOVER_R = 16, MOVER_EVERY = 6;   // m round it where what moves is a body; every so many steps they are looked at again
 // Fuel (cl/s): turning, per 1000 rpm (idle, 800 rpm: 0.022 cl/s, 0.8 l/h), and per kW it gives (0.28 l/kWh, a diesel's; the
 // power: its force times the speed, not under FUEL_V m/s, as the converter slips at a start): a steady 90 km/h, ~27 kW at
@@ -196,9 +197,14 @@ export class Drive {
     let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
     if (depth > WADE) F *= 0.3;
     // (past DROWN, either gear: the engine only takes it towards shallower water, by the depth DEEP_LOOK m the way it would go;
-    // else, or with no throttle, it is stalled and holds, in gear: it does not roll on down the bed either)
+    // a flat bed (a lake's, a flooded pond's) still lets it crawl while it is not much past DROWN, or a car turned along the
+    // depth's contour could neither go nor be left (exitSpot wants shallow water); else, or with no throttle, it is stalled
+    // and holds, in gear: it does not roll on down the bed either)
     let stall = false;
-    if (depth > DROWN) { const s = this.gear * DEEP_LOOK, ahead = F ? this.game.world.waterDepth?.(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) || 0 : Infinity; if (ahead > depth - 0.02) { F = 0; stall = true; } }
+    if (depth > DROWN) {
+      const s = this.gear * DEEP_LOOK, ahead = F ? this.game.world.waterDepth?.(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) || 0 : Infinity;
+      if (ahead > depth - 0.02) { if (ahead <= depth + 0.03 && depth < DROWN + CRAWL_TO) F = av < CRAWL_V ? S.force * this.throttle * CRAWL_K : 0; else { F = 0; stall = true; } }
+    }
     // (its load: the force asked over what it could give at this speed)
     const Fav = empty ? 0 : S.force * Math.min(1, S.power / (S.force * Math.max(av, 1)));
     this.load = Fav ? Math.min(1, F / Fav) : 0; this.F = F;
