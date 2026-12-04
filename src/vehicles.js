@@ -171,8 +171,9 @@ export class Vehicles {
     this.listT += dt;
     if (this.dirty || this.listT >= LIST_EVERY) {
       this.scan();
-      // (one near: the physics engine is loaded and compiled ahead, once, so getting in has no hitch)
-      if (!this.preloaded && !this.off && p && g.scene === w && this.list.some(v => Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
+      // (one near: the physics engine is loaded and compiled ahead, once, so getting in has no hitch. Never in the world
+      // server's game nor a spectator's: they never drive, and the server Chrome would carry Rapier's 2 MB for nothing)
+      if (!this.preloaded && !this.off && p && g.scene === w && !Profile.server && g.gamemode !== 'spectator' && this.list.some(v => Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
     }
     if (this.decides()) {
       if (!this.started) { this.started = true; this.parkOwn(); }
