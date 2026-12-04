@@ -104,6 +104,7 @@ export class Fx {
     // Objetos caídos: su icono, de cara a la cámara, con una sombrita
     this.drops = new Map();
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+    this.dropMods = new Map();   // (the 3D model of each item on the ground, built once: dropMesh)
     this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (los objetos del suelo, en 3D)
     this.icons = new Map();
     // Astillas, llamas, humo, gotas de la fuente
@@ -411,7 +412,7 @@ export class Fx {
     for (const d of list) {
       seen.add(d);
       let o = this.drops.get(d);
-      if (!o) { const s = dropModel(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
+      if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
       const g = gy(d.x, d.y), bob = Math.sin(t * 2.6 + o.seed) * 0.05;
       o.s.position.set(d.x, g + 0.26 + d.z / 24 + bob, d.y);
       o.s.rotation.y = t * 1.6 + o.seed;
@@ -419,6 +420,13 @@ export class Fx {
       o.b.scale.setScalar(1 - Math.min(0.5, d.z / 40) + bob);
     }
     for (const [d, o] of this.drops) if (!seen.has(d)) { this.group.remove(o.s, o.b); this.drops.delete(d); }
+  }
+  // The 3D model of a drop: built once per item and kept (dropMods), each drop a clone that shares its geometry and materials.
+  // A drop leaves the drawn set when the player walks away and comes back when they return: a fresh build each time would cost
+  // ms and leave geometries behind (Builder.mesh makes new ones), so nothing here is ever disposed. Few: one per kind of item seen
+  dropMesh(id) {
+    if (!this.dropMods.has(id)) this.dropMods.set(id, dropModel(id));
+    return this.dropMods.get(id)?.clone() || null;
   }
   // La pieza 3D de un objeto, a partir de su icono de 18×18: por delante y por detrás cada píxel; por los
   // lados, solo donde acaba el dibujo (los lados, algo más oscuros). Mide 0,36 de ancho
