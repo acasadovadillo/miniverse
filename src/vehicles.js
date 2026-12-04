@@ -17,6 +17,12 @@
 //     there is room, else the other, else behind or in front. Seated, the person is drawn sitting in the seat (the chair pose,
 //     p.pose with min: Infinity so walking keys never stand them up) and nobody walks.
 //   - Walkers collide with it (a turned box, scenes.js collidersNear: vehicleColliders), and it is aimed at by its doors.
+//   - Fuel and damage live in the record (f, dm, dn: world/vehiclerec.js), written by whoever drives it (drive.js burns the fuel
+//     and dents it). From outside, with nobody at the wheel: a can of diesel in hand and E at the filler cap (behind the
+//     passenger's door) pours it in; the hammer in hand and E at the bonnet repairs a quarter of the damage and its worst dent
+//     for an iron ingot, as new only with an anvil or a workbench near (else patched up to FIELD_FIX). Whoever decides does it
+//     (alone, the host, the world server); a guest asks with a claim (claims.js: vehicle_fuel, vehicle_fix) and is paid back if
+//     it is refused.
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
@@ -36,6 +42,9 @@ import { collide } from './physics.js';
 import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
 import { areCouple } from './social.js';
 import { brandName } from './brands.js';
+import { ITEMS, FUEL_CAN_CL } from './items.js';
+import { CLAIMS } from './claims.js';
+import { BUILD_STATION_REACH, matText } from './build.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -60,6 +69,40 @@ const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair po
 const PRELOAD_NEAR = 30;         // m: this near one, the physics engine is loaded ahead
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
 const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
+// Repairs: a quarter of the damage (and the worst dent) a stroke of the hammer, for FIX_COST; without an anvil or a workbench
+// within BUILD_STATION_REACH, never better than FIELD_FIX of damage (60 %: a patch-up on the road)
+const FIX_DM = 250, FIELD_FIX = 400, FIX_COST = [['lingote_hierro', 1]], FIX_AT = new Set(['yunque', 'banco']);
+const FULL_SLACK = 100;          // cl: a tank this near full takes no can
+
+// The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
+// to do, or somebody drives it
+export function fuelUp(r, cl) {
+  if (!isMap(r) || r.by) return false;
+  const tank = specOf(r.k).tank, f = Number.isFinite(r.f) ? r.f : tank, add = Math.max(0, Math.min(FUEL_CAN_CL, Math.round(+cl || 0)));
+  if (!add || f >= tank - FULL_SLACK) return false;
+  r.f = Math.min(tank, f + add);
+  return true;
+}
+export function fixUp(r, floor = 0) {
+  if (!isMap(r) || r.by) return false;
+  const dm = Number.isFinite(r.dm) ? r.dm : 0, lo = Math.max(0, Math.min(1000, Math.round(+floor || 0)));
+  if (dm <= lo) return false;
+  r.dm = Math.max(lo, dm - FIX_DM);
+  const dn = Array.isArray(r.dn) ? r.dn.filter(Array.isArray) : [];
+  if (!r.dm || !dn.length) delete r.dn;
+  else { let hi = 0; dn.forEach((q, i) => { if (q[3] > dn[hi][3]) hi = i; }); dn.splice(hi, 1); if (dn.length) r.dn = dn; else delete r.dn; }
+  return true;
+}
+// A guest's claims (barrow.js resolve, in whoever decides): the record in the chunk the claim is about
+const recIn = (d, id) => (validVehicleId(id) && isMap(d?.[VEHICLES]) && Object.prototype.hasOwnProperty.call(d[VEHICLES], id) ? d[VEHICLES][id] : null);
+CLAIMS.vehicle_fuel = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = fuelUp(r, c.cl); if (ok) { extra.f = r.f; g.vehicles?.touched(); } return ok; };
+CLAIMS.vehicle_fix = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = fixUp(r, c.floor); if (ok) { extra.dm = r.dm; g.vehicles?.touched(); } return ok; };
+// The record as the one driven here is now (where, its fuel, damage and dents), on top of r
+function stamp(r, D, more = {}) {
+  const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
+  if (D.dents.length) o.dn = D.dents.map(q => q.slice()); else delete o.dn;
+  return o;
+}
 
 // The host, with the changes of a guest's chunk (k), before applying them (live.js 'w'): only the field 'vehicles'. Pure.
 // op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's
@@ -88,6 +131,7 @@ export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () =
     if (far(next.x, next.y)) { next.x = r2(at[0]); next.y = r2(at[1]); }
     if (Number.isFinite(nv.f)) next.f = Number.isFinite(cur.f) ? Math.min(cur.f, nv.f) : nv.f;
     if (Number.isFinite(nv.dm)) next.dm = Math.max(cur.dm || 0, nv.dm);
+    if (nv.dn && Number.isFinite(nv.dm) && nv.dm >= (cur.dm || 0)) next.dn = nv.dn;   // (its dents, made with its damage)
     if (nv.by === by) next.by = by; else delete next.by;
     out.ok.push([VEHICLES, c, next]);
   }
@@ -125,6 +169,8 @@ export class Vehicles {
     this.hitAt = new Map();    // player id → when it was last knocked by this game's vehicle
     this.sweepT = 0; this.sendT = 0; this.sentStill = 0; this.started = false; this.seeded = false; this.rec = null; this.saidAt = -1e9;
     this.colliders = [];
+    this.stations = { t: -1e9, x: NaN, y: NaN, near: false };
+    this.waits = null;         // (a guest) the vehicle a fuel or repair claim of this player's is out for
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -133,7 +179,7 @@ export class Vehicles {
   name(k) { return brandName(k) || t('vehicle.generic'); }
   reset() {
     if (this.drive) { try { this.drive.stop(); } catch (e) { console.warn(e); } }
-    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false;
+    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -205,7 +251,7 @@ export class Vehicles {
     const f = Math.round(D.fuel);
     if (g.time - R.t >= REC_EVERY && (Math.hypot(dxOf(D.x, R.x), D.y - R.y) >= REC_MOVED || f !== R.f || D.dm !== R.dm)) {
       Object.assign(R, { t: g.time, x: D.x, y: D.y, f, dm: D.dm });
-      this.write(S.id, { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f, dm: D.dm, by: me() });
+      this.write(S.id, stamp(r, D, { by: me() }));
     }
     // What it hit: a player hit hard is thrown, in their own game ('vhit'); a crash sounds
     for (const h of D.hits.splice(0)) {
@@ -387,9 +433,9 @@ export class Vehicles {
       try { D.stop(); } catch (e) { console.warn(e); }
       const r = this.raw(S.id);
       if (r && r.by === me()) {
-        const next = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm };
+        const next = stamp(r, D);
         delete next.by;
-        if (this.decides()) this.park(S.id, next.x, next.y, next.a, { f: next.f, dm: next.dm });
+        if (this.decides()) this.park(S.id, next.x, next.y, next.a, next);
         else { this.write(S.id, next); g.live?.flush?.(); }
       }
     } else if (S.seat === 0 && !forced) {
@@ -459,7 +505,7 @@ export class Vehicles {
       const was = shown.get(id);
       P.spin = ((was?.spin || 0) + (P.v || 0) / specOf(rec.k).r * Math.min(dt, 0.1)) % (Math.PI * 2);
       shown.set(id, P);
-      out.push({ id, k: rec.k, P, dist: d2 });
+      out.push({ id, k: rec.k, P, dist: d2, dn: own ? this.drive.dents : rec.dn });
     }
     for (const id of shown.keys()) if (!out.some(o => o.id === id)) shown.delete(id);
     // The seated: this player, and the others whose st says a seat (their place each frame from the vehicle drawn here)
@@ -572,14 +618,101 @@ export class Vehicles {
     if (g.down?.knock('thrown', { v: [m.vx * 0.55, 2.5 + 3 * k, m.vy * 0.55], s: 2 + 2 * k })) Audio.noiseHit?.(110, 0.25, 0.6);
   }
 
+  // ---------- fuel and repairs, from outside ----------
+  // What is in hand for one: 'fuel' (a can of diesel), 'fix' (the hammer), or null
+  handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : null; }
+  // Where the filler cap is (behind the passenger's door, on the right) or the bonnet, for a pose: { x, y, h }
+  spot(P, k, tool) {
+    const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + S.foot[1] + 0.35);
+    return { x, y, h };
+  }
+  // An anvil or a workbench near this player (looked at twice a second at most)
+  stationNear() {
+    const g = this.game, p = g.player, C = this.stations, now = performance.now();
+    if (now - C.t > 500 || Math.hypot(C.x - p.x, C.y - p.y) > 1) {
+      C.t = now; C.x = p.x; C.y = p.y; C.near = false;
+      for (const o of g.world.placedNear?.(p.x, p.y, BUILD_STATION_REACH) || []) if (FIX_AT.has(o.placed)) { C.near = true; break; }
+    }
+    return C.near;
+  }
+  // Why this player cannot fill or repair it now ('' if they can)
+  cantService(id, tool) {
+    const g = this.game, p = g.player, e = this.find(id);
+    if (this.off) return t('vehicle.off');
+    if (!p || !e || this.seat || g.gamemode === 'spectator' || g.scene !== g.world || p.mount || p.boat || p.aboard || p.swim || p.down) return t('vehicle.cant');
+    if (e.rec.by || this.occupants(id)[0]) return t('vehicle.in_use');
+    if (this.waits === id) return t('vehicle.cant');
+    const r = e.rec, S = specOf(r.k);
+    if (tool === 'fuel') return (r.f ?? S.tank) >= S.tank - FULL_SLACK ? t('vehicle.tank_full') : '';
+    const dm = r.dm || 0, floor = this.stationNear() ? 0 : FIELD_FIX;
+    if (!dm) return t('vehicle.as_new');
+    if (dm <= floor) return t('vehicle.fix_station', { max: Math.round(100 - floor / 10) });
+    if (g.carry?.handsBusy?.()) return t('build.why.hands');
+    const lack = g.admin ? [] : g.plans?.lacking?.(FIX_COST) || [];
+    return lack.length ? t('build.why.lack', { what: matText(lack) }) : '';
+  }
+  // E at its filler cap (a can in hand) or its bonnet (the hammer)
+  serviceAction(id, tool) {
+    const e = this.find(id);
+    if (!e) return null;
+    const why = this.cantService(id, tool), name = this.name(e.rec.k), S = specOf(e.rec.k), l = cl => Math.round(cl / 100);
+    const text = tool === 'fuel' ? t('vehicle.refuel', { name, fuel: l(e.rec.f ?? S.tank), tank: l(S.tank) })
+      : t(this.game.admin ? 'vehicle.repair_free' : 'vehicle.repair', { name, cond: Math.round(100 - (e.rec.dm || 0) / 10), cost: matText(FIX_COST) });
+    return { text: why || text, run: () => (tool === 'fuel' ? this.refuel(id) : this.repair(id)) };
+  }
+  // A can poured in: all of it that fits (the rest of the can is spilt). Whoever decides writes it; a guest asks
+  refuel(id) {
+    const g = this.game, why = this.cantService(id, 'fuel');
+    if (why) { this.say(why); return false; }
+    const e = this.find(id), S = specOf(e.rec.k), add = Math.min(FUEL_CAN_CL, S.tank - (e.rec.f ?? S.tank)), cost = [['fuel_can', 1]], pays = !g.admin;
+    if (pays && !g.build.spend(cost)) { this.say(t('build.why.lack', { what: matText(cost) })); return false; }
+    const done = f => { Audio.plop?.(); g.gather?.float(t('vehicle.refuelled', { l: Math.round(add / 100), fuel: Math.round(f / 100), tank: Math.round(S.tank / 100) }), '#c8f0b0'); };
+    return this.service(id, e, 'vehicle_fuel', { cl: add }, r => fuelUp(r, add), done, () => pays && g.build.giveBack(cost));
+  }
+  // A stroke of the hammer: a quarter of the damage and its worst dent (the hammer wears a use, as on a building)
+  repair(id) {
+    const g = this.game, G = g.gather, why = this.cantService(id, 'fix');
+    if (why) { this.say(why); return false; }
+    if (G.cooldown > 0) return false;
+    const e = this.find(id), floor = this.stationNear() ? 0 : FIELD_FIX, pays = !g.admin, p = g.player;
+    if (pays && !g.build.spend(FIX_COST)) { this.say(t('build.why.lack', { what: matText(FIX_COST) })); return false; }
+    G.cooldown = 0.6; G.swing = 0.25; G.swingItem = 'hammer';
+    const s = this.spot(this.shown.get(id) || this.parkedPose(id, e.rec), e.rec.k, 'fix'), dx = dxOf(s.x, p.x), dy = s.y - p.y, d = Math.hypot(dx, dy);
+    if (d > 0.3) p.face = { x: dx / d, y: dy / d };
+    G.spend('hammer', g.plans?.slot?.() ?? g.inv.selected);
+    Audio.hammer?.();
+    const done = dm => g.gather?.float(t('vehicle.repaired', { cond: Math.round(100 - dm / 10) }), '#c8f0b0');
+    return this.service(id, e, 'vehicle_fix', { floor }, r => fixUp(r, floor), done, () => pays && g.build.giveBack(FIX_COST));
+  }
+  // The change, by whoever decides (its record here) or asked for (a guest: a claim in the record's chunk; undone if refused)
+  service(id, e, kind, data, change, done, undo) {
+    const g = this.game;
+    if (this.decides()) {
+      const next = copy(this.raw(id));
+      if (!change(next)) { undo(); this.say(t('vehicle.missed')); return false; }
+      this.write(id, next); this.dirty = true;
+      done(kind === 'vehicle_fuel' ? next.f : next.dm);
+      return true;
+    }
+    this.waits = id;
+    g.barrow.claim(kind, e.key, { id, ...data }, v => {
+      if (this.waits === id) this.waits = null;
+      this.dirty = true;
+      if (v?.ok) done(kind === 'vehicle_fuel' ? v.f : v.dm); else { undo(); this.say(t('vehicle.missed')); }
+    });
+    return true;
+  }
+
   // ---------- the game's hooks ----------
   aimables(p, sc, box) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
-    const out = [];
+    const out = [], tool = this.handTool();
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
       this.doors(P, rec.k).forEach((d, seat) => out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, seat) }));
+      // (a can of diesel in hand: its filler cap; the hammer: its bonnet)
+      if (tool) { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: tool === 'fuel' ? box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4) : box(nearX(s.x, p.x), s.y, 0.6, 0.6, 0.4, 1.45), act: () => this.serviceAction(id, tool) }); }
     }
     return out;
   }
@@ -587,11 +720,14 @@ export class Vehicles {
   interact(p, sc) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
     let best = null, bd = REACH;
+    const tool = this.handTool();
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
-      this.doors(this.shown.get(id) || this.parkedPose(id, rec), rec.k).forEach((d, seat) => { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd) { bd = dd; best = [id, seat]; } });
+      const P = this.shown.get(id) || this.parkedPose(id, rec);
+      this.doors(P, rec.k).forEach((d, seat) => { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd) { bd = dd; best = [id, seat]; } });
+      if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
-    return best ? this.doorAction(...best) : null;
+    return best ? (typeof best[1] === 'string' ? this.serviceAction(...best) : this.doorAction(...best)) : null;
   }
   hint() {
     const S = this.seat, D = this.drive;
@@ -606,7 +742,7 @@ export class Vehicles {
     const S = this.seat, D = this.drive;
     if (!S || S.seat !== 0 || !D?.ok || !this.decides()) return;
     const r = this.raw(S.id);
-    if (r && r.by === me()) this.write(S.id, { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm });
+    if (r && r.by === me()) this.write(S.id, stamp(r, D));
   }
   onMode(gm) { if (this.seat && gm === 'spectator') this.getOut(true); }
   onDeath() { if (this.seat) this.getOut(true); }

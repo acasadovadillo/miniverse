@@ -5107,5 +5107,15 @@
  "hud.dash.fuel_low": "Low fuel",
  "hud.dash.cond_low": "Damaged",
  "item.fuel_can": "Can of diesel",
- "item.fuel_can.desc": "Ten litres of diesel for a motor vehicle. Hold it and press E at the vehicle's filler cap, behind the passenger's door."
+ "item.fuel_can.desc": "Ten litres of diesel for a motor vehicle. Hold it and press E at the vehicle's filler cap, behind the passenger's door.",
+ "vehicle.refuel": "Fill up the {name} ({fuel} of {tank} l)",
+ "vehicle.refuelled": "+{l} l of diesel: {fuel} of {tank} l",
+ "vehicle.tank_full": "The tank is full",
+ "vehicle.in_use": "Somebody is in the driver's seat",
+ "vehicle.repair": "Repair the {name} ({cond} %) · {cost}",
+ "vehicle.repair_free": "Repair the {name} ({cond} %)",
+ "vehicle.repaired": "Repaired: {cond} %",
+ "vehicle.as_new": "It is as good as new",
+ "vehicle.fix_station": "Without an anvil or a workbench near, it can only be patched up to {max} %",
+ "vehicle.missed": "It could not be done: try again"
 }

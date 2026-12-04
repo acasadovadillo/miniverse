@@ -5397,5 +5397,15 @@
  "hud.dash.cond_low": "Dañado",
  "item.fuel_can": "Bidón de gasóleo",
  "item.fuel_can.desc": "Diez litros de gasóleo para un vehículo de motor. Llévalo en la mano y pulsa E en el tapón del depósito, detrás de la puerta del acompañante.",
- "item.fuel_can.g": "m"
+ "item.fuel_can.g": "m",
+ "vehicle.refuel": "Echar gasóleo: {name} ({fuel} de {tank} l)",
+ "vehicle.refuelled": "+{l} l de gasóleo: {fuel} de {tank} l",
+ "vehicle.tank_full": "El depósito está lleno",
+ "vehicle.in_use": "Hay alguien al volante",
+ "vehicle.repair": "Reparar: {name} ({cond} %) · {cost}",
+ "vehicle.repair_free": "Reparar: {name} ({cond} %)",
+ "vehicle.repaired": "Reparado: {cond} %",
+ "vehicle.as_new": "Está como nuevo",
+ "vehicle.fix_station": "Sin un yunque o un banco de carpintero cerca solo se puede apañar hasta el {max} %",
+ "vehicle.missed": "No ha podido ser: inténtalo otra vez"
 }
