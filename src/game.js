@@ -1520,7 +1520,7 @@ export class Game {
     // (Rapier, only while something holds it: a vehicle driven here. Isolated like the systems)
     if (Physics3D.live) try { Physics3D.tick(dt, this.scene); } catch (e) { reportFault(e, 'Physics3D.tick'); }
     if (keys.use && !this.busy && !this.jumping && !this.build.on && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js)
-    if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
+    if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); if (p.pose?.vehicle) this.riding(p); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
     p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul();
     // (the three speeds, entities.js GAIT: the load and the arms stop the sprint, carry.js; overloaded or pushing the wheelbarrow,
     // only walking; out of stamina, a sprint drops to a jog, and sprinting again needs three new taps: input.js dropSprint)
@@ -1547,6 +1547,15 @@ export class Game {
     if (under !== this.underRoof) { this.underRoof = under; p.underRoof = under; Audio.indoors = this.indoors; this.updatePlace(); this.onSave?.(); }
     // (por pasos, no por dibujos: sin el foco o con la pestaña oculta se dibuja menos o nada, y frameNo se queda quieto)
     if ((this.stepNo = (this.stepNo || 0) + 1) % 10 === 0) this.updatePlace();
+  }
+
+  // Seated in a vehicle (vehicles.js moves you, seam wrap included): every 10 steps, as walking does, the roof over you, the
+  // place's name and the coordinates (explore() goes in vehicles.js, every 0.5 s)
+  riding(p) {
+    if (this.scene !== this.world || (this.stepNo = (this.stepNo || 0) + 1) % 10) return;
+    const under = underRoof(this.world, p.x, p.y);
+    if (under !== this.underRoof) { this.underRoof = under; p.underRoof = under; Audio.indoors = this.indoors; }
+    this.updatePlace();
   }
 
   render() {

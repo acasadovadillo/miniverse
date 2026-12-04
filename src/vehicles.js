@@ -30,7 +30,7 @@ import { Track } from './interp.js';
 import { Physics3D } from './physics3d.js';
 import { Drive, specOf, KNOCK_V } from './drive.js';
 import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle } from './world/vehiclerec.js';
-import { wrapX, dxOf, nearX, inPlanet } from './world/planet.js';
+import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { collide } from './physics.js';
 import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
@@ -430,8 +430,9 @@ export class Vehicles {
     if (P) this.sitAt(p, S.pose, P, this.find(S.id)?.rec.k, S.seat);
   }
   sitAt(e, pose, P, k, seat) {
-    const s = specOf(k).seats[seat] || specOf(k).seats[0], [x, y, h] = pointOf(P, s[0], s[1], s[2]), w = this.game.world;
+    const s = specOf(k).seats[seat] || specOf(k).seats[0], [x, y, h] = pointOf(P, s[0], s[1], s[2]), w = this.game.world, x0 = e.x;
     e.x = wrapX(x); e.y = y;
+    if (e === this.game.player && Math.abs(e.x - x0) > HALF) this.game.view3d?.snap?.();   // (across the seam: drawn there at once, as walking: game.js aroundPlanet)
     if (pose) { pose.yaw = P.yaw; pose.h = h - SEAT_HIP - (this.game.view3d?.groundY ? this.game.view3d.groundY(w, x, y) : w.surfaceAt(x, y)); }
   }
   // The player's seat for their st (live.js): [vehicle id, seat] or undefined
