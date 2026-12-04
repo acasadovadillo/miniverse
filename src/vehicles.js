@@ -52,6 +52,7 @@ import { ITEMS, FUEL_CAN_CL } from './items.js';
 import { CLAIMS } from './claims.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
+import { Settings } from './settings.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -83,6 +84,7 @@ const DASH_OFF = apagada('dashboard');
 const FIX_DM = 250, FIELD_FIX = 400, FIX_COST = [['lingote_hierro', 1]], FIX_AT = new Set(['yunque', 'banco']);
 const FIX_SLACK = 5;   // tiles: whoever decides looks for the station round the vehicle, the player being at its bonnet
 const FULL_SLACK = 100;          // cl: a tank this near full takes no can
+export const CHASE_ZOOMS = 3;    // the chase camera's distances: near, mid, far (Settings.v.carZoom; three/vehicles3d.js)
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
 // to do, or somebody drives it
@@ -192,6 +194,9 @@ export class Vehicles {
     this.eng = null;           // this player's engine voice, driving (enginesound.js)
     this.stations = { t: -1e9, x: NaN, y: NaN, near: false };
     this.waits = null;         // (a guest) the vehicle a fuel or repair claim of this player's is out for
+    this.lookingBack = false;  // C held, seated: the camera looks back (input.js seatedKey, three/vehicles3d.js)
+    this.footView = null;      // the view on foot when this player got in ({ first, look }): back to it on getting out
+    this.carFirst = null;      // the view last used in a vehicle (chase or cabin): the next getting in starts with it
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -203,6 +208,7 @@ export class Vehicles {
     this.eng?.stop({ now: true }); this.eng = null;
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
     Dashboard.hide();
+    if (this.seat) this.footBack();
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
@@ -450,6 +456,19 @@ export class Vehicles {
     const name = this.name(e.rec.k), why = this.cantEnter(id, seat);
     return { text: why || t(seat ? 'vehicle.ride' : 'vehicle.drive', { name }), run: () => this.getIn(id, seat) };
   }
+  // C held, seated: look back (false on letting go, or out)
+  lookBack(on) { this.lookingBack = !!on && !!this.seat; }
+  // + or −, seated: the chase camera nearer (d -1) or farther (d 1), of three; kept on this device without Settings.set (its
+  // apply resizes the game)
+  chaseStep(d) {
+    const z = Math.max(0, Math.min(CHASE_ZOOMS - 1, this.chaseZoom() + Math.sign(d)));
+    if (z !== Settings.v.carZoom) { Settings.v.carZoom = z; Settings.store(); }
+    return z;
+  }
+  chaseZoom() { const z = Settings.v.carZoom; return Number.isInteger(z) && z >= 0 && z < CHASE_ZOOMS ? z : 1; }
+  // The view on foot kept on getting in, and the vehicle's last one put (the first time, the one there was: as before)
+  footAway() { this.footView = { first: CAM.first, look: CAM.look }; if (this.carFirst !== null) CAM.first = this.carFirst; }
+  footBack() { this.lookingBack = false; if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
   async getIn(id, seat) {
     const g = this.game, p = g.player, why = this.cantEnter(id, seat);
     if (why) { this.say(why); return false; }
@@ -459,6 +478,7 @@ export class Vehicles {
     g.doorWalk?.cancel?.(); g.rest?.cancelWalk?.();
     if (p.pose) g.rest?.stand?.(false);
     p.pose = pose; p.vx = p.vy = 0; p.crouch = false; p.sleeping = false;
+    if (!this.seat) this.footAway();
     this.seat = { id, seat, pose, since: g.time, confirmed: seat === 1 || this.decides() };
     this.placeSeated();
     Audio.place?.();
@@ -491,6 +511,7 @@ export class Vehicles {
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
     this.seat = null; this.drive = null;
+    this.footBack();
     if (this.eng) { this.eng.stop(); this.eng = null; }
     Dashboard.hide();
     if (D) {

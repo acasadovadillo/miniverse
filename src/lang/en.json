@@ -5117,5 +5117,7 @@
  "vehicle.repaired": "Repaired: {cond} %",
  "vehicle.as_new": "It is as good as new",
  "vehicle.fix_station": "Without an anvil or a workbench near, it can only be patched up to {max} %",
- "vehicle.missed": "It could not be done: try again"
+ "vehicle.missed": "It could not be done: try again",
+ "gui.settings.row.car_back": "Car camera comes back behind",
+ "gui.settings.desc.car_back": "Driving, the chase camera turns back behind the vehicle by itself a moment after you let go of the arrows. Off, it stays where you turned it."
 }

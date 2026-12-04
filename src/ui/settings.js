@@ -47,6 +47,8 @@ export const settingsRows = {
     { id: 'fullscreen', group: G + 'screen', get: () => !!document.fullscreenElement, set: v => toggleFullscreen(v), def: false, off: () => (document.fullscreenEnabled ? null : { key: 'gui.settings.no_fullscreen' }) },
     // The third person's camera: behind the shoulder (the mouse turns it, the middle aims) or from above (camera.js)
     { id: 'camera', group: G + 'camera', key: 'camera', values: vals('camera', 'shoulder', 'high'), get: () => (Settings.v.camera === 'high' ? 'high' : 'shoulder') },
+    // A vehicle's chase camera comes back behind it by itself a moment after the arrows, while it moves (three/vehicles3d.js)
+    { id: 'car_back', group: G + 'camera', key: 'carBack' },
     { id: 'scale', group: G + 'screen', key: 'scale', values: vals('scale', 'auto', [1, 'max'], [2, 'high'], [3, 'medium'], [4, 'low']) },
     { id: 'big_text', group: G + 'comfort', key: 'bigText' },
     { id: 'no_flash', group: G + 'comfort', key: 'noFlash' },

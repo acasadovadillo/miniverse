@@ -5,8 +5,9 @@
 //     the one driven here, each wheel at its suspension's height, and their dents (the record's dn; the one driven here, its
 //     physics' own) pushed into the body when they change. Nothing is made while no vehicle is near.
 //   - Seated, the camera is the vehicle's: from behind (a chase camera: the arrows still turn it round, and it comes back
-//     behind by itself a moment after they are let go while it moves), or, with Z, from the seat (the driver's eye, the
-//     passenger's on the other side), turned with the vehicle.
+//     behind by itself a moment after they are let go while it moves, unless Settings › Display says no: carBack; + and −
+//     put it near, mid or far: carZoom), or, with Z, from the seat (the driver's eye, the passenger's on the other side),
+//     turned with the vehicle. C held looks back, in both (vehicles.js lookingBack).
 import * as THREE from 'three';
 import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig } from './vehicle3d.js';
 import { nearX } from '../world/planet.js';
@@ -14,11 +15,13 @@ import { CAM, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
 import { specOf } from '../drive.js';
 import { pointOf } from '../vehicles.js';
+import { Settings } from '../settings.js';
 
 const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
 // The chase camera: how far behind (m, more the faster), the pivot over the vehicle's origin, when it comes back behind after
 // the arrows (s) and how fast, its field of view (more the faster)
 const CH = { dist: 6.8, distV: 0.1, distMax: 2.5, up: 1.7, back: 1.2, ease: 2.2, fov: 58, fovV: 0.3, fovMax: 8, lookMin: -0.9, lookMax: 0.8 };
+const CH_ZOOM = [0.72, 1, 1.45], CH_UP = [0.85, 1, 1.25];   // (near, mid, far: × its distance and its pivot's height; vehicles.js chaseZoom)
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion();
 const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -75,8 +78,9 @@ export class VehiclesView {
     if (!this.handT) this.recenter = false;
     let off = wrapA(CAM.yaw - (P.yaw + Math.PI));
     if (this.recenter) { off *= Math.exp(-dt * 5); if (Math.abs(off) < 0.01) this.recenter = false; }
-    else if (!CAM.first && this.handT > CH.back && Math.abs(P.v || 0) > 2) off *= Math.exp(-dt * CH.ease);
+    else if (!CAM.first && this.handT > CH.back && Math.abs(P.v || 0) > 2 && Settings.v.carBack !== false) off *= Math.exp(-dt * CH.ease);
     CAM.yaw = P.yaw + Math.PI + off;
+    const back = game.vehicles.lookingBack ? Math.PI : 0, yaw = CAM.yaw + back;   // (C held: looking back; CAM.yaw, the way it comes back to, untouched)
     c.low = 1; c.shOn = false;
     const x = nearX(P.x, p.x);
     if (CAM.first) {
@@ -85,17 +89,17 @@ export class VehiclesView {
       cam.position.set(nearX(ex, p.x), eh, ey);
       QV.set(P.q?.x ?? 0, P.q?.y ?? 0, P.q?.z ?? 0, P.q?.w ?? 1);
       if (!P.q) QV.setFromEuler(E.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ'));
-      cam.quaternion.copy(QV).multiply(Q.setFromEuler(E.set(CAM.look, Math.PI + off, 0, 'YXZ')));
+      cam.quaternion.copy(QV).multiply(Q.setFromEuler(E.set(CAM.look, Math.PI + off + back, 0, 'YXZ')));
       c.target.set(x, P.h + 0.9, P.y);
       if (cam.fov !== 70 || cam.near !== 0.05) { cam.fov = 70; cam.near = 0.05; cam.updateProjectionMatrix(); }
-      setViewAngle(CAM.yaw - Math.PI / 4);
+      setViewAngle(yaw - Math.PI / 4);
       return;
     }
     CAM.look = Math.max(CH.lookMin, Math.min(CH.lookMax, CAM.look + c.pvel * dt * 1.6));
     if (CAM.look === CH.lookMin || CAM.look === CH.lookMax) c.pvel = 0;
-    const av = Math.abs(P.v || 0), dist = CH.dist + Math.min(CH.distMax, av * CH.distV);
-    c.target.set(x, P.h + CH.up, P.y);
-    const pitch = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), ray = dirOf(CAM.yaw, pitch, v.ray);
+    const z = game.vehicles.chaseZoom(), av = Math.abs(P.v || 0), dist = CH.dist * CH_ZOOM[z] + Math.min(CH.distMax, av * CH.distV);
+    c.target.set(x, P.h + CH.up * CH_UP[z], P.y);
+    const pitch = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), ray = dirOf(yaw, pitch, v.ray);
     const reach = v.shoulderReach(scene, c.target, ray, dist, false, false);
     c.vD ??= reach;
     c.vD += (reach - c.vD) * (reach < c.vD ? 1 : ease(3));
@@ -104,6 +108,6 @@ export class VehiclesView {
     cam.lookAt(c.target);
     const fov = CH.fov + Math.min(CH.fovMax, av * CH.fovV);
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); }
-    setViewAngle(CAM.yaw - Math.PI / 4);
+    setViewAngle(yaw - Math.PI / 4);
   }
 }
