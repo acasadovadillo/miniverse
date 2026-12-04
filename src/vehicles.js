@@ -375,7 +375,7 @@ export class Vehicles {
   getOut(forced = false) {
     const g = this.game, p = g.player, S = this.seat, D = this.drive;
     if (!S) return false;
-    if (!forced && D && Math.abs(D.v) > OUT_V) { this.say(t('vehicle.stop_first')); return false; }
+    if (!forced && Math.abs(this.speedOf(S.id)) > OUT_V) { this.say(t('vehicle.stop_first')); return false; }
     const P = (D?.cur && { ...D.cur }) || this.poseOf(S.id) || null;
     let spot = null;
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
@@ -401,6 +401,12 @@ export class Vehicles {
     if (p && spot) { p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = 0; p.face = { x: spot.fx, y: spot.fy }; }
     this.shown.delete(S.id);
     return true;
+  }
+  // How fast one goes now (m/s): this game's physics if it drives it, else the driver's last 'vh' (fresh), else 0 (parked)
+  speedOf(id) {
+    if (this.seat?.id === id && this.drive?.ok) return this.drive.v || 0;
+    const R = this.remote.get(id);
+    return R && this.game.time - R.at < LIVE_FOR ? R.v || 0 : 0;
   }
   // Where to step out: the seat's side, the other side, behind, in front; each free of walls, water and steps. null: none
   exitSpot(id, P, seat) {
