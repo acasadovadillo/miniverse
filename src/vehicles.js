@@ -84,6 +84,7 @@ const DASH_OFF = apagada('dashboard');
 const FIX_DM = 250, FIELD_FIX = 400, FIX_COST = [['lingote_hierro', 1]], FIX_AT = new Set(['yunque', 'banco']);
 const FIX_SLACK = 5;   // tiles: whoever decides looks for the station round the vehicle, the player being at its bonnet
 const FULL_SLACK = 100;          // cl: a tank this near full takes no can
+const RACE_EVERY = 0.5;          // s between two looks for another player in this player's seat (not the driver's: by decides it)
 export const CHASE_ZOOMS = 3;    // the chase camera's distances: near, mid, far (Settings.v.carZoom; three/vehicles3d.js)
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
@@ -197,6 +198,7 @@ export class Vehicles {
     this.lookingBack = false;  // C held, seated: the camera looks back (input.js seatedKey, three/vehicles3d.js)
     this.footView = null;      // the view on foot when this player got in ({ first, look }): back to it on getting out
     this.carFirst = null;      // the view last used in a vehicle (chase or cabin): the next getting in starts with it
+    this.raceT = 0;
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -243,7 +245,7 @@ export class Vehicles {
 
   // ---------- each step ----------
   update(dt) {
-    const g = this.game, w = g.world, p = g.player;
+    const g = this.game, w = g.world, p = g.player, L = g.live;
     if (!w) return;
     this.listT += dt;
     if (this.dirty || this.listT >= LIST_EVERY) this.scan();
@@ -263,6 +265,7 @@ export class Vehicles {
       if (!p || p.pose !== S.pose || g.scene !== w || g.gamemode === 'spectator' || p.down) { this.getOut(true); }
       else if (S.seat === 0) this.driving(dt);
       else if (!this.find(S.id)) this.getOut(true);
+      if (this.seat && this.seat.seat !== 0 && L?.joined && (this.raceT += dt) >= RACE_EVERY) { this.raceT = 0; this.race(); }
       if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
     }
     this.walls();
@@ -456,6 +459,19 @@ export class Vehicles {
     const name = this.name(e.rec.k), why = this.cantEnter(id, seat);
     return { text: why || t(seat ? 'vehicle.ride' : 'vehicle.drive', { name }), run: () => this.getIn(id, seat) };
   }
+  // Two players who sat in the same seat at once (each game let its own in before the other's st came): the one with the lower
+  // id stays, the other gets out (the full arbitration, vehicle_seat, is T2's). The driver's seat is the record's by's
+  race() {
+    const g = this.game, S = this.seat, mine = me();
+    for (const peer of g.live.peers.values()) {
+      const vs = peer.playing && peer.sc === 'world' && peer.entity?.vseat;
+      if (!vs || vs[0] !== S.id || vs[1] !== S.seat || !peer.id || !(peer.id < mine)) continue;
+      this.getOut(true);
+      this.say(t('vehicle.seat_taken', { name: g.live.nameOf?.(peer.id) || t('horse.someone') }));
+      return true;
+    }
+    return false;
+  }
   // C held, seated: look back (false on letting go, or out)
   lookBack(on) { this.lookingBack = !!on && !!this.seat; }
   // + or −, seated: the chase camera nearer (d -1) or farther (d 1), of three; kept on this device without Settings.set (its
@@ -480,6 +496,7 @@ export class Vehicles {
     p.pose = pose; p.vx = p.vy = 0; p.crouch = false; p.sleeping = false;
     if (!this.seat) this.footAway();
     this.seat = { id, seat, pose, since: g.time, confirmed: seat === 1 || this.decides() };
+    this.raceT = 0;
     this.placeSeated();
     Audio.place?.();
     if (seat === 1) return true;
