@@ -90,3 +90,110 @@ export function poseVehicle(g, roll, steer = 0) {
   for (const k in W) { const w = W[k]; if (!w) continue; w.rotation.x = roll; w.rotation.y = k[0] === 'f' ? steer : 0; }
   if (u.steer) u.steer.o.quaternion.copy(u.steer.q0).multiply(QZ.setFromAxisAngle(ZA, -steer * SPIN));
 }
+
+// Dents (drive.js, the record's dn: [[x, y, z, d], …] in cm, the model's frame): the body pushed in round each one, d at its
+// middle and none at its edge (a radius growing with its depth), inwards: across to the body's middle line and back from its
+// ends, or down on the roof. The model is low-poly (a door is a few big triangles), so first the triangles near a dent are
+// cut into four, again and again, until their edges are under SPLIT (at most LEVELS times); then their corners are pushed
+// and the triangles moved get their own flat normal (a crumpled panel), the rest keep theirs. Only the body's meshes (never
+// the wheels, the steering wheel or the cabin's seats and lining); each mesh touched gets a geometry of its own (userData.geo0 keeps the shared one, which
+// undentVehicle puts back, freeing the copy). A few ms, once per change of the dents (vehicles3d.js compares their
+// signature); nothing per frame.
+const DENT_R = 0.3, DENT_RK = 3, ROOF_Y = 1.85;   // m: the radius of a dent (DENT_R + DENT_RK × its depth); over ROOF_Y a dent is pushed down
+const SPLIT = 0.16, LEVELS = 4, MOST_TRIS = 6000;   // (the cutting: edges under SPLIT m; at most MOST_TRIS triangles a mesh)
+const INSIDE = new Set(['seat', 'cabin']);         // (the cabin's parts are never dented: the body takes the blow)
+const MV = new THREE.Matrix4(), MI = new THREE.Matrix4(), M3 = new THREE.Matrix3(), PV = new THREE.Vector3(), DV = new THREE.Vector3(), CV = new THREE.Vector3();
+export const dentSig = dn => (Array.isArray(dn) && dn.length ? dn.map(q => q.join(',')).join(';') : '');
+export function dentVehicle(g, dn) {
+  undentVehicle(g);
+  const list = (Array.isArray(dn) ? dn : []).map(q => {
+    const x = q[0] / 100, y = q[1] / 100, z = q[2] / 100, d = q[3] / 100;
+    // (inwards: across the body, and back from the ends of it; on the roof, down)
+    const ix = -x, iz = -(z - Math.max(-1.4, Math.min(1.4, z)) * 0.6), n = Math.hypot(ix, iz) || 1;
+    return { x, y, z, d, r: DENT_R + DENT_RK * d, dir: y > ROOF_Y ? [0, -1, 0] : [ix / n, 0, iz / n] };
+  });
+  if (!list.length) return 0;
+  const wheels = new Set(Object.values(g.userData.wheels || {}).filter(Boolean)), steer = g.userData.steer?.o;
+  let moved = 0;
+  g.updateMatrixWorld(true);
+  MI.copy(g.matrixWorld).invert();
+  const meshes = [];
+  g.traverse(o => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    for (let a = o; a && a !== g; a = a.parent) if (wheels.has(a) || a === steer) return;
+    if (!INSIDE.has(o.userData.part)) meshes.push(o);
+  });
+  for (const o of meshes) {
+    MV.multiplyMatrices(MI, o.matrixWorld);   // (the mesh's frame → the model's)
+    const geo = cutNear(o.geometry, MV, list);
+    if (!geo) continue;
+    const inv = M3.setFromMatrix4(new THREE.Matrix4().copy(MV).invert()), pos = geo.attributes.position, nor = geo.attributes.normal, hit = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      PV.fromBufferAttribute(pos, i).applyMatrix4(MV);
+      DV.set(0, 0, 0);
+      for (const q of list) {
+        const dd = Math.hypot(PV.x - q.x, PV.y - q.y, PV.z - q.z);
+        if (dd >= q.r) continue;
+        const k = 1 - (dd / q.r) ** 2, s = q.d * k * k;
+        DV.x += q.dir[0] * s; DV.y += q.dir[1] * s; DV.z += q.dir[2] * s;
+      }
+      if (!DV.x && !DV.y && !DV.z) continue;
+      DV.applyMatrix3(inv);
+      pos.setXYZ(i, pos.getX(i) + DV.x, pos.getY(i) + DV.y, pos.getZ(i) + DV.z);
+      hit[i] = 1; moved++;
+    }
+    // (each triangle moved: its own flat normal)
+    if (nor) for (let i = 0; i + 2 < pos.count; i += 3) {
+      if (!hit[i] && !hit[i + 1] && !hit[i + 2]) continue;
+      const a = PV.fromBufferAttribute(pos, i), b = DV.fromBufferAttribute(pos, i + 1).sub(a), c = CV.fromBufferAttribute(pos, i + 2).sub(a), n = b.cross(c).normalize();
+      for (let j = 0; j < 3; j++) nor.setXYZ(i + j, n.x, n.y, n.z);
+    }
+    geo.computeBoundingSphere();
+    o.userData.geo0 = o.geometry; o.geometry = geo;
+  }
+  return moved;
+}
+// A copy of a mesh's geometry (as separate triangles) with those near any dent cut into four until their edges are short, or
+// null if none is near. M: the mesh's frame → the model's (the dents are in the model's)
+function cutNear(geo0, M, list) {
+  if (geo0.groups?.length) return null;   // (a mesh of several materials: left as it is; GLTFLoader makes one mesh a material)
+  const src = geo0.index ? geo0.toNonIndexed() : geo0, P = src.attributes.position, names = Object.keys(src.attributes);
+  const A = names.map(n => src.attributes[n]), sizes = A.map(a => a.itemSize), stride = sizes.reduce((t, n) => t + n, 0);
+  const V3 = new THREE.Vector3(), mp = i => V3.fromBufferAttribute(P, i).applyMatrix4(M).toArray();
+  const vert = i => { const v = new Float32Array(stride); let o = 0; A.forEach((a, k) => { for (let j = 0; j < sizes[k]; j++) v[o + j] = a.array[i * sizes[k] + j]; o += sizes[k]; }); return v; };
+  const near = (a, b, c) => {
+    const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, cz = (a[2] + b[2] + c[2]) / 3;
+    const rad = Math.max(...[a, b, c].map(p => Math.hypot(p[0] - cx, p[1] - cy, p[2] - cz)));
+    return list.some(q => Math.hypot(q.x - cx, q.y - cy, q.z - cz) < q.r + rad);
+  };
+  const out = [];   // [[v, mv]×3]: the vertices (all their attributes) and their places in the model
+  let cut = false;
+  for (let i = 0; i + 2 < P.count; i += 3) {
+    const t = [[vert(i), mp(i)], [vert(i + 1), mp(i + 1)], [vert(i + 2), mp(i + 2)]];
+    if (near(t[0][1], t[1][1], t[2][1])) { cut = true; split(t, 0); } else out.push(t);
+  }
+  function split(t, lv) {
+    const e = (u, w) => Math.hypot(u[1][0] - w[1][0], u[1][1] - w[1][1], u[1][2] - w[1][2]);
+    if (lv >= LEVELS || out.length > MOST_TRIS || Math.max(e(t[0], t[1]), e(t[1], t[2]), e(t[2], t[0])) < SPLIT || !near(t[0][1], t[1][1], t[2][1])) { out.push(t); return; }
+    const mid = (u, w) => [u[0].map((x, j) => (x + w[0][j]) / 2), u[1].map((x, j) => (x + w[1][j]) / 2)];
+    const ab = mid(t[0], t[1]), bc = mid(t[1], t[2]), ca = mid(t[2], t[0]);
+    split([t[0], ab, ca], lv + 1); split([ab, t[1], bc], lv + 1); split([ca, bc, t[2]], lv + 1); split([ab, bc, ca], lv + 1);
+  }
+  if (src !== geo0) src.dispose();
+  if (!cut) return null;
+  const geo = new THREE.BufferGeometry(), n = out.length * 3;
+  let o = 0;
+  names.forEach((name, k) => {
+    const arr = new Float32Array(n * sizes[k]);
+    let w = 0;
+    for (const t of out) for (const [v] of t) for (let j = 0; j < sizes[k]; j++) arr[w++] = v[o + j];
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, sizes[k]));
+    o += sizes[k];
+  });
+  geo.userData = { dent: true };
+  return geo;
+}
+// Back to the shared geometry, freeing the dented copies
+export function undentVehicle(g) {
+  g.traverse(o => { if (o.isMesh && o.userData.geo0) { o.geometry.dispose(); o.geometry = o.userData.geo0; delete o.userData.geo0; } });
+}

@@ -2,12 +2,13 @@
 //   - Each frame vehicles.js frame() says where each one near is drawn (the one driven here by its physics, between two
 //     steps; another's from its 'vh' messages; a parked one on its ground) and puts the seated people in their seats; here
 //     their models (vehicle3d.js, loaded the first time one is near) go there, with the wheels turning and steering and, for
-//     the one driven here, each wheel at its suspension's height. Nothing is made while no vehicle is near.
+//     the one driven here, each wheel at its suspension's height, and their dents (the record's dn; the one driven here, its
+//     physics' own) pushed into the body when they change. Nothing is made while no vehicle is near.
 //   - Seated, the camera is the vehicle's: from behind (a chase camera: the arrows still turn it round, and it comes back
 //     behind by itself a moment after they are let go while it moves), or, with Z, from the seat (the driver's eye, the
 //     passenger's on the other side), turned with the vehicle.
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig } from './vehicle3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
@@ -33,9 +34,9 @@ export class VehiclesView {
   update(game, scene, dt) {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
     const seen = new Set(), own = V?.seat?.seat === 0 && V.drive?.ok ? V.seat.id : null;
-    for (const { id, k, P, dist } of list) {
+    for (const { id, k, P, dist, dn } of list) {
       let m = this.models.get(id);
-      if (m && m.userData.id !== k) { this.group.remove(m); this.models.delete(id); m = null; }
+      if (m && m.userData.id !== k) { this.drop(id, m); m = null; }
       if (!m) {
         m = vehicleNear(k, dist);
         if (!m) continue;
@@ -44,6 +45,8 @@ export class VehiclesView {
       }
       seen.add(id);
       m.visible = true;
+      const sig = dentSig(dn);
+      if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
       m.position.set(nearX(P.x, p.x), P.h, P.y);
       if (P.q) m.quaternion.set(P.q.x, P.q.y, P.q.z, P.q.w); else m.rotation.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ');
       poseVehicle(m, P.spin || 0, P.steer || 0);
@@ -51,9 +54,10 @@ export class VehiclesView {
       const W = m.userData.wheels;
       WHEELS.forEach((w, i) => { const o = W[w]; if (o) o.position.y = id === own && P.wl ? P.wl[i][0] : o.userData.y0; });
     }
-    for (const [id, m] of this.models) if (!seen.has(id)) { this.group.remove(m); this.models.delete(id); }
+    for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);
     this.group.visible = this.models.size > 0;
   }
+  drop(id, m) { undentVehicle(m); this.group.remove(m); this.models.delete(id); }
   // The pose of the vehicle this player sits in, drawn this frame, or null
   seatedPose(game) {
     const S = game.vehicles?.seat;
