@@ -227,7 +227,7 @@ body.hud-min #quest.hm-compact:not(:hover) b { font-size: 16px; }
 /* The help box: the key tips, one at a time */
 #hud-tip { box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: max-content; max-width: min(360px, 34vw); padding: 8px 12px; font-size: 16px; line-height: 1.3; pointer-events: none; }
 #hud-tip.hm-gone { display: none; }
-#hud-tip.hm-card { display: block; max-width: min(440px, 40vw); }
+#hud-tip.hm-card:not(.hm-gone) { display: block; } #hud-tip.hm-card { max-width: min(440px, 40vw); }   /* (faded out, a card takes no room either) */
 #hud-tip.hm-card h4 { margin: 0 0 6px; font-size: 15px; font-weight: 400; color: var(--gold); }
 #hud-tip.hm-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; align-items: center; }
 #hud-tip.hm-card dt { text-align: right; white-space: nowrap; } #hud-tip.hm-card dd { margin: 0; }
