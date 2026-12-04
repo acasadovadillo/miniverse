@@ -176,7 +176,7 @@ class EngineVoice {
   set(rpm, load = 0, throttle = 0) {
     if (OFF) return this;
     this.rpm = +rpm || 0; this.load = +load || 0; this.th = +throttle || 0;
-    if (!this.on) { this.on = true; this.dying = 0; }
+    if (!this.on) { if (this.dying) this.revive(); this.on = true; this.dying = 0; }
     this.apply();
     return this;
   }
@@ -194,6 +194,14 @@ class EngineVoice {
     clunk(ac, N.post, t + 0.45);
     setTimeout(() => { if (this.dying === tok && !this.on) this.release(); }, 900);
     return this;
+  }
+  // (set() again within the stop's fall, with no start(): the stop's ramps cancelled where they are, or the pitch would still
+  // drop once at their end before set() brought it back)
+  revive() {
+    const N = this.n, ac = this.ac;
+    if (!N || !ac) return;
+    const t = ac.currentTime;
+    for (const p of [N.osc.frequency, N.sub.frequency, N.am.frequency, N.mix.gain]) { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); }
   }
   // Whether it can be heard now (another's: in earshot; any: with the sound on, unless it plays into a context of its own)
   audible() { return this.k > 0 && (!!this.ctx || Audio.on); }
