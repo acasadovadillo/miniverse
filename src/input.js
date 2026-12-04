@@ -295,7 +295,7 @@ export function initInput(h) {
       return;
     }
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    keys.use = true;
+    if (!handlers.seated?.()) keys.use = true;   // (seated in a vehicle the button held uses nothing: only a dialogue's click, handlers.use)
     handlers.use();
   });
   addEventListener('pointerup', e => { if (e.pointerType === 'mouse') keys.use = false; if (socialBtn && e.button === SOCIAL_BUTTON) { socialBtn = false; handlers.social?.(false, 'mouse'); } handlers.release?.(); });

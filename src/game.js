@@ -1519,7 +1519,7 @@ export class Game {
     this.hook('update', dt);
     // (Rapier, only while something holds it: a vehicle driven here. Isolated like the systems)
     if (Physics3D.live) try { Physics3D.tick(dt, this.scene); } catch (e) { reportFault(e, 'Physics3D.tick'); }
-    if (keys.use && !this.busy && !this.jumping && !this.build.on && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js)
+    if (keys.use && !this.busy && !this.jumping && !this.build.on && !this.vehicles?.seat && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js; seated in a vehicle, nothing)
     if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); if (p.pose?.vehicle) this.riding(p); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
     p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul();
     // (the three speeds, entities.js GAIT: the load and the arms stop the sprint, carry.js; overloaded or pushing the wheelbarrow,
