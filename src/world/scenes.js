@@ -1682,7 +1682,7 @@ export class Overworld {
   }
   // Colisiones cerca de una posición (el pueblo, Nilo y lo del trozo actual y sus vecinos)
   collidersNear(x, y) {
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there)
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.vehicleColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
     return out;
   }

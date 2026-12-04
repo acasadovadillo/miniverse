@@ -1,0 +1,609 @@
+// Motor vehicles in the world (ROADMAP Phase 1): the first one is the 4x4 (kind 'offroad', its names in brands.js).
+//   - Each vehicle is a record of the world in the chunk where it was parked (world/vehiclerec.js: d.vehicles[id] = { k, x, y,
+//     a, f, dm, o, by }), saved with the world and sent to everybody as any change of a chunk. It is never part of a player's
+//     save. One stands parked in the village from day one for everybody (id 'village', by the road south of the plaza: seed),
+//     and an op can make more (/summon offroad).
+//   - Who drives it is the record's by. As the wheelbarrow and the cart (barrow.js arbitrate), whoever runs the world decides
+//     (decides(): alone, your game; together, the host's or the world server's): a guest writes by = itself and waits for the
+//     word (its own change coming back, onHostOps); the host takes it only if nobody drives it, the guest is near it and it
+//     is theirs to drive (o: nobody's, or the guest's or their couple's). Only whoever decides makes or takes away records,
+//     and moves them from chunk to chunk: while driven, the record stays in its chunk with where it is written every few
+//     seconds (x, y, a, fuel, damage); once parked again, whoever decides puts it in the chunk it stands in (sweep). A driver
+//     gone (quit, cut off, out to the menu) leaves it parked where it was last seen.
+//   - Driving: only the driver's game simulates it (drive.js, Rapier, loaded then); it sends where it is ('vh': position,
+//     heading, pitch and roll, speed, steering) 20 times a second while it moves, and the others draw it from a timed buffer
+//     (interp.js), never running the physics for it. The passenger (seat 1) only sits: their st says which seat (vs).
+//   - Getting in and out: E (the use key) at a door, the driver's (left, model +x) or the passenger's; out on that side if
+//     there is room, else the other, else behind or in front. Seated, the person is drawn sitting in the seat (the chair pose,
+//     p.pose with min: Infinity so walking keys never stand them up) and nobody walks.
+//   - Walkers collide with it (a turned box, scenes.js collidersNear: vehicleColliders), and it is aimed at by its doors.
+// ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
+// ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
+import { keys } from './input.js';
+import { Profile } from './accounts.js';
+import { t } from './i18n.js';
+import { hud } from './ui/hud.js';
+import { Audio } from './audio.js';
+import { apagada } from './opciones.js';
+import { reportFault } from './faults.js';
+import { Track } from './interp.js';
+import { Physics3D } from './physics3d.js';
+import { Drive, specOf, KNOCK_V } from './drive.js';
+import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle } from './world/vehiclerec.js';
+import { wrapX, dxOf, nearX, inPlanet } from './world/planet.js';
+import { obb, bounds } from './world/fit.js';
+import { collide } from './physics.js';
+import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
+import { areCouple } from './social.js';
+import { brandName } from './brands.js';
+
+export const VILLAGE_ID = 'village';
+const OFF = apagada('vehiculos') || apagada('vehicles');
+const me = () => Profile.id || 'me';
+const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const LIST_EVERY = 2;            // s between two looks at every chunk's vehicles (and at once when one changes)
+const SWEEP_EVERY = 1;           // s (whoever decides): drivers gone, records to their chunk
+const GRACE = 6;                 // s a record whose driver is not driving it any more waits before it is parked
+const CONFIRM_WAIT = 8;          // s (a guest) to wait for the word on taking the wheel
+const REC_EVERY = 3, REC_MOVED = 2;   // the record of the one driven: every 3 s at most, if it moved 2 m (or its fuel or damage changed)
+const SEND_EVERY = 0.05, SEND_STILL = 0.5;   // 'vh': 20 Hz moving, 2 Hz still
+const LIVE_FOR = 2.5;            // s a remote driver's last 'vh' is drawn after it stopped coming (then the record)
+const REACH = 2.2;               // m from a door to get in
+const PEER_NEAR = 14;            // (the host) m between a guest and the vehicle it takes or moves
+const OUT_V = 3;                 // m/s: faster than this, getting out waits
+const DRAW_NEAR = 170;           // m: vehicles farther are not drawn nor looked at each frame
+const COLLIDE_NEAR = 40;         // m: those this near are walls for whoever walks
+const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair pose puts them SEAT_HIP over its h (three/actors.js)
+const PRELOAD_NEAR = 30;         // m: this near one, the physics engine is loaded ahead
+const HIT_EVERY = 1.5;           // s between two knocks of the same player
+
+// The host, with the changes of a guest's chunk (k), before applying them (live.js 'w'): only the field 'vehicles'. Pure.
+// op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's
+// → { ok: ops to apply, rest: the other fields' ops, back: ops to send back to the guest (as it is here) }
+export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () => true, near = PEER_NEAR } = {}) {
+  const out = { ok: [], rest: [], back: [] }, d = world.deltas.get(k) || {}, by = peer?.id, at = Array.isArray(peer?.at) ? peer.at : null;
+  const far = (x, y) => !!at && !(Math.hypot(dxOf(x, at[0]), y - at[1]) <= near);
+  for (const o of ops) {
+    const [f, c, v] = o;
+    if (f !== VEHICLES) { out.rest.push(o); continue; }
+    if (op && (c === null || c === undefined || validVehicleId(c))) { out.ok.push(o); continue; }
+    if (typeof c !== 'string' || !validVehicleId(c)) { out.back.push(isMap(d[VEHICLES]) ? [VEHICLES, null, copy(d[VEHICLES])] : [VEHICLES, null, {}]); continue; }
+    const cur = isMap(d[VEHICLES]) ? d[VEHICLES][c] : undefined, back = () => out.back.push(cur === undefined ? [VEHICLES, c] : [VEHICLES, c, copy(cur)]);
+    const nv = v === undefined ? null : cleanVehicle(v);
+    // (only whoever decides makes records, takes them away and moves them between chunks)
+    if (!cur || !nv || !by) { back(); continue; }
+    if (cur.by && cur.by !== by) { back(); continue; }   // (somebody else drives it)
+    if (!cur.by) {
+      // Taking the wheel: by is the guest, near it, and it is theirs to drive. Nothing else of the record changes
+      if (nv.by !== by || !ours(cur.o, by) || far(cur.x, cur.y)) { back(); continue; }
+      out.ok.push([VEHICLES, c, { ...copy(cur), by }]);
+      continue;
+    }
+    // Their own: where it is (near them), its fuel (only less) and its damage (only more), and letting go of the wheel
+    const next = { ...copy(cur), x: nv.x, y: nv.y, a: nv.a };
+    if (far(next.x, next.y)) { next.x = r2(at[0]); next.y = r2(at[1]); }
+    if (Number.isFinite(nv.f)) next.f = Number.isFinite(cur.f) ? Math.min(cur.f, nv.f) : nv.f;
+    if (Number.isFinite(nv.dm)) next.dm = Math.max(cur.dm || 0, nv.dm);
+    if (nv.by === by) next.by = by; else delete next.by;
+    out.ok.push([VEHICLES, c, next]);
+  }
+  return out;
+}
+
+// A point of a vehicle (lx left, ly up, lz forwards: the model's frame) in the world, for a pose { x, y, h, yaw, pitch, roll }
+// → [x, y, h]
+export function pointOf(P, lx, ly, lz) {
+  const q = P.q || quatOf(P.yaw, P.pitch || 0, P.roll || 0);
+  // (v' = q v q*)
+  const ix = q.w * lx + q.y * lz - q.z * ly, iy = q.w * ly + q.z * lx - q.x * lz, iz = q.w * lz + q.x * ly - q.y * lx, iw = -q.x * lx - q.y * ly - q.z * lz;
+  const x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y, y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z, z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+  return [P.x + x, P.y + z, P.h + y];
+}
+// (the quaternion of Euler angles in the order YXZ, as three.js)
+export function quatOf(yaw, pitch, roll) {
+  const c1 = Math.cos(pitch / 2), c2 = Math.cos(yaw / 2), c3 = Math.cos(roll / 2), s1 = Math.sin(pitch / 2), s2 = Math.sin(yaw / 2), s3 = Math.sin(roll / 2);
+  return { x: s1 * c2 * c3 + c1 * s2 * s3, y: c1 * s2 * c3 - s1 * c2 * s3, z: c1 * c2 * s3 - s1 * s2 * c3, w: c1 * c2 * c3 + s1 * s2 * s3 };
+}
+
+export class Vehicles {
+  constructor(game) {
+    this.game = game;
+    this.off = OFF;
+    this.list = [];            // [{ id, key, rec }]: every vehicle of the world (looked at every LIST_EVERY s, or at once when dirty)
+    this.listT = Infinity; this.dirty = true;
+    this.seat = null;          // this player in one: { id, seat (0 driver, 1 passenger), pose, since, confirmed }
+    this.drive = null;         // driving it: the physics (drive.js)
+    this.remote = new Map();   // id → what another's game says of the one it drives ('vh'): { by, conn, track, rot, v, s, at, yawU }
+    this.lastLive = new Map(); // (whoever decides) id → the last place a guest drove it: { x, y, a, by, at }
+    this.shown = new Map();    // id → where it is drawn this frame: { k, x, y, h, yaw, pitch, roll, v, steer, wl, roll0 }
+    this.parked = new Map();   // id → a parked one's pose on its ground (its heights looked up once): { sig, h, pitch, roll }
+    this.idle = new Map();     // (whoever decides) record id → when it was first seen with a driver who does not drive it
+    this.hitAt = new Map();    // player id → when it was last knocked by this game's vehicle
+    this.sweepT = 0; this.sendT = 0; this.sentStill = 0; this.started = false; this.seeded = false; this.rec = null; this.saidAt = -1e9;
+    this.colliders = [];
+  }
+  decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
+  guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
+  say(text, warn = true) { const g = this.game; if (g.time - this.saidAt < 0.6) return; this.saidAt = g.time; hud.toast(text, warn ? 'warn' : undefined); if (warn) Audio.error(); }
+  ours(owner, pid = me()) { return !owner || owner === pid || areCouple(this.game.family?.v || {}, owner, pid); }
+  name(k) { return brandName(k) || t('vehicle.generic'); }
+  reset() {
+    if (this.drive) { try { this.drive.stop(); } catch (e) { console.warn(e); } }
+    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false;
+    this.list = []; this.dirty = true; this.listT = Infinity;
+    this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
+    if (this.game.world) this.game.world.vehicleColliders = [];
+  }
+  touched() { this.dirty = true; }
+
+  // ---------- the records ----------
+  // Every vehicle of the world: [{ id, key, rec }] (caves have none)
+  scan() {
+    const w = this.game.world, out = [];
+    if (w) for (const [key, d] of w.deltas) {
+      const V = d?.[VEHICLES];
+      if (!isMap(V) || key.startsWith('u:')) continue;
+      for (const [id, r] of Object.entries(V)) { const rec = validVehicleId(id) && cleanVehicle(r); if (rec) out.push({ id, key, rec }); }
+    }
+    this.list = out; this.listT = 0; this.dirty = false;
+    return out;
+  }
+  find(id) { if (this.dirty) this.scan(); return this.list.find(v => v.id === id) || null; }
+  // The live record of one (the world's object: written in place, then world.note)
+  raw(id) { const e = this.find(id); return e ? this.game.world.deltas.get(e.key)?.[VEHICLES]?.[id] || null : null; }
+  write(id, rec) { const e = this.find(id), w = this.game.world; if (!e) return; const d = w.deltas.get(e.key); if (!isMap(d?.[VEHICLES])) return; d[VEHICLES][id] = rec; e.rec = cleanVehicle(rec) || e.rec; const [cx, cy] = e.key.split(',').map(Number); w.note(cx, cy); }
+  // (whoever decides) A new one: where it stands, facing a; its fuel full
+  spawn(kind, x, y, a = 0, id = null) {
+    const g = this.game, w = g.world, S = specOf(kind);
+    id ||= 'v' + Math.random().toString(36).slice(2, 10);
+    const key = putVehicle(w, id, { k: kind, x: wrapX(x), y, a: r2(wrapA(a)), f: S.tank, dm: 0 });
+    this.dirty = true;
+    return key ? id : null;
+  }
+
+  // ---------- each step ----------
+  update(dt) {
+    const g = this.game, w = g.world, p = g.player;
+    if (!w) return;
+    this.listT += dt;
+    if (this.dirty || this.listT >= LIST_EVERY) {
+      this.scan();
+      // (one near: the physics engine is loaded and compiled ahead, once, so getting in has no hitch)
+      if (!this.preloaded && !this.off && p && g.scene === w && this.list.some(v => Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
+    }
+    if (this.decides()) {
+      if (!this.started) { this.started = true; this.parkOwn(); }
+      if (!this.seeded && !this.off && g.scene === w) { this.seeded = true; try { this.seed(); } catch (e) { reportFault(e, 'Vehicles.seed'); } }
+      if ((this.sweepT += dt) >= SWEEP_EVERY) { this.sweepT = 0; this.sweep(); }
+    }
+    for (const [id, R] of this.remote) if (g.time - R.at > 30) this.remote.delete(id);
+    const S = this.seat;
+    if (S) {
+      // (anything that stood this player up or moved them away: out, where they are now)
+      if (!p || p.pose !== S.pose || g.scene !== w || g.gamemode === 'spectator' || p.down) { this.getOut(true); }
+      else if (S.seat === 0) this.driving(dt);
+      else if (!this.find(S.id)) this.getOut(true);
+      if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
+    }
+    this.walls();
+  }
+  // The one this player drives, each step: is it still theirs; the record every few seconds; what it hit; 'vh'
+  driving(dt) {
+    const g = this.game, S = this.seat, D = this.drive, r = this.raw(S.id);
+    if (!r) { this.getOut(true); return; }
+    if (r.by !== me()) { if (S.confirmed || this.decides() || r.by) { this.getOut(true); this.say(r.by ? t('vehicle.taken', { name: g.live?.nameOf?.(r.by) || t('horse.someone') }) : t('vehicle.lost')); } return; }
+    if (!S.confirmed && this.decides()) S.confirmed = true;
+    if (!S.confirmed && g.time - S.since > CONFIRM_WAIT) { this.getOut(true); this.say(t('vehicle.lost')); return; }
+    if (!D?.ok) return;
+    // The record: where it is, its fuel and damage (whole numbers), every REC_EVERY s if it moved or changed
+    const R = this.rec ||= { t: g.time, x: D.x, y: D.y, f: Math.round(D.fuel), dm: D.dm };
+    const f = Math.round(D.fuel);
+    if (g.time - R.t >= REC_EVERY && (Math.hypot(dxOf(D.x, R.x), D.y - R.y) >= REC_MOVED || f !== R.f || D.dm !== R.dm)) {
+      Object.assign(R, { t: g.time, x: D.x, y: D.y, f, dm: D.dm });
+      this.write(S.id, { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f, dm: D.dm, by: me() });
+    }
+    // What it hit: a player hit hard is thrown, in their own game ('vhit'); a crash sounds
+    for (const h of D.hits.splice(0)) {
+      if (h.kind === 'player' && h.v > KNOCK_V && h.conn !== undefined && !(g.time - (this.hitAt.get(h.id) ?? -99) < HIT_EVERY)) {
+        this.hitAt.set(h.id, g.time);
+        g.live?.net?.send({ t: 'vhit', id: S.id, vx: r2(h.dir.x * h.v * h.sign), vy: r2(h.dir.z * h.v * h.sign), v: r2(h.v) }, h.conn);
+      }
+    }
+    if (D.events.crash) { const c = D.events.crash; D.events.crash = 0; if (c > 5) Audio.noiseHit?.(90, 0.3, Math.min(1, c / 15)); }
+    if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); }
+    // Where it is, to the others: 20 Hz moving, 2 Hz still
+    this.sendT += dt;
+    const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
+    const every = moving ? SEND_EVERY : SEND_STILL;
+    if (P && g.live?.joined && g.live.net?.ready && this.sendT >= every - 1e-4) {
+      this.sendT = Math.min(every, this.sendT - every);   // (the rest carried: 20 a second on average at any frame rate)
+      g.live.net.send({ t: 'vh', id: S.id, k: r.k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), ts: Math.round(performance.now()) });
+    }
+  }
+  // Whoever decides, at the start: what this player drove when the game was left is parked where it was
+  parkOwn() { for (const { id, rec } of this.scan()) if (rec.by === me() && this.seat?.id !== id) this.park(id, rec.x, rec.y, rec.a); }
+  // (whoever decides) Parked where it is (x, y, a), with nobody at the wheel, in the chunk it stands in
+  park(id, x, y, a, more = {}) {
+    const e = this.find(id), w = this.game.world;
+    if (!e) return;
+    const r = { ...copy(this.raw(id) || e.rec), x: r2(wrapX(x)), y: r2(y), a: r2(wrapA(a)), ...more };
+    delete r.by;
+    putVehicle(w, id, r, e.key);
+    this.dirty = true;
+  }
+  // Every SWEEP_EVERY s, in the game that decides: the drivers gone or not driving any more leave it parked where it was last
+  // seen (after GRACE s); a parked one that stands in another chunk goes to that chunk
+  sweep() {
+    const g = this.game, L = g.live, now = g.time, drivers = new Set();
+    if (L?.joined) for (const peer of L.peers.values()) if (peer.playing && peer.sc === 'world' && peer.id && peer.entity?.vseat?.[1] === 0) drivers.add(peer.id + '|' + peer.entity.vseat[0]);
+    const seen = new Set();
+    for (const { id, key, rec } of this.list) {
+      seen.add(id);
+      if (rec.by) {
+        const alive = rec.by === me() ? this.seat?.id === id && this.seat.seat === 0 : drivers.has(rec.by + '|' + id);
+        if (alive) { this.idle.delete(id); continue; }
+        if (!this.idle.has(id)) this.idle.set(id, now);
+        if (now - this.idle.get(id) < GRACE && rec.by !== me()) continue;
+        const Lv = this.lastLive.get(id), fresh = Lv && Lv.by === rec.by && now - Lv.at < 60;
+        this.park(id, fresh ? Lv.x : rec.x, fresh ? Lv.y : rec.y, fresh ? Lv.a : rec.a);
+        this.idle.delete(id); this.lastLive.delete(id);
+        continue;
+      }
+      if (vehicleChunk(rec.x, rec.y) !== key) this.park(id, rec.x, rec.y, rec.a);
+    }
+    for (const id of this.idle.keys()) if (!seen.has(id)) this.idle.delete(id);
+  }
+  // A player went away (live.js gone): what they drove is parked where it was last seen
+  peerGone(pid) {
+    if (!pid || !this.decides()) return;
+    for (const { id, rec } of this.scan()) if (rec.by === pid) { const Lv = this.lastLive.get(id), ok = Lv && Lv.by === pid; this.park(id, ok ? Lv.x : rec.x, ok ? Lv.y : rec.y, ok ? Lv.a : rec.a); this.lastLive.delete(id); }
+    for (const [id, R] of this.remote) if (R.by === pid) this.remote.delete(id);
+  }
+
+  // ---------- the one of the village ----------
+  // Once per world (whoever decides): if there is no vehicle with the village's id, one parked by the road south of the plaza,
+  // along it, on free grass (no path, garden, plaza or house under it, nothing built, no water), the nearest to the plaza
+  seed() {
+    const g = this.game, w = g.world;
+    if (this.list.some(v => v.id === VILLAGE_ID) || findVehicle(w, VILLAGE_ID)) return;
+    const at = this.villageSpot();
+    if (at) { this.spawn('offroad', at.x, at.y, at.a, VILLAGE_ID); console.log(`[vehicles] the village's ${this.name('offroad')} parked at ${at.x}, ${at.y}`); }
+  }
+  // (diag: an array, for the tests: each candidate looked at and why it was not taken)
+  villageSpot(diag = null) {
+    const w = this.game.world, S = specOf('offroad'), [hx, hy, cz] = S.foot, out = [];
+    for (const road of villagePaths()) for (let i = 0; i + 1 < road.length; i++) {
+      const [ax, ay] = road[i], [bx, by] = road[i + 1], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+      if (!(L > 0)) continue;
+      for (let s = 0; s <= L; s += 1) for (const side of [1, -1]) for (const off of [2.4, 3, 3.6, 4.2]) {
+        const px = ax + ux * s - uy * off * side, py = ay + uy * s + ux * off * side;
+        if (Math.hypot((px - PLAZA.x) / (PLAZA.rx + 3), (py - PLAZA.y) / (PLAZA.ry + 3)) < 1) continue;   // (not on the plaza)
+        out.push({ x: px, y: py, a: Math.atan2(ux, uy), d: Math.hypot(px - PLAZA.x, py - PLAZA.y) });
+      }
+    }
+    out.sort((a, b) => a.d - b.d);
+    for (const c of out) {
+      const why = this.free(w, obb(c.x, c.y, hx + 0.3, hy + 0.3, c.a), c.x, c.y);
+      if (diag) diag.push({ x: r2(c.x), y: r2(c.y), why });
+      if (!why) return { x: r2(c.x - Math.sin(c.a) * cz), y: r2(c.y - Math.cos(c.a) * cz), a: r2(c.a) };
+    }
+    return null;
+  }
+  // Why a turned box is not on free, flat, dry ground in the village (nothing built, no path, plaza, garden or house): '' if it is
+  free(w, B, cx, cy) {
+    const hs = [];
+    for (let j = -1; j <= 1; j += 0.25) for (let i = -1; i <= 1; i += 0.5) {
+      const x = cx + B.ux * B.hx * i + B.vx * B.hy * j, y = cy + B.uy * B.hx * i + B.vy * B.hy * j, tx = Math.floor(x), ty = Math.floor(y);
+      const dig = townDigWhy(tx, ty);
+      if (dig) return dig.split('|')[0];
+      if (w.water?.(x, y)) return 'water';
+      if ((w.levelAt?.(x, y) ?? null) !== null) return 'built';
+      if (w.ownAt?.('placed', tx, ty)) return 'placed';
+      if (w.collidersNear(x, y).some(c => !c.vehicle && inside(c, x, y, 0.15))) return 'collider';
+      hs.push(w.surfaceAt(x, y));
+    }
+    return Math.max(...hs) - Math.min(...hs) < 0.35 ? '' : 'slope';
+  }
+
+  // ---------- getting in and out ----------
+  // The doors of a pose: [driver's, passenger's], each { x, y, h }
+  doors(P, k) { const S = specOf(k); return [1, -1].map(s => { const [x, y, h] = pointOf(P, s * (S.foot[0] + 0.25), 0, 0.25); return { x, y, h }; }); }
+  // Who sits where now: [driver id or null, passenger id or null] (remote players by their st, and this one)
+  occupants(id) {
+    const g = this.game, occ = [null, null];
+    if (this.seat?.id === id) occ[this.seat.seat] = me();
+    if (g.live?.joined) for (const peer of g.live.peers.values()) { const vs = peer.playing && peer.sc === 'world' && peer.entity?.vseat; if (vs && vs[0] === id) occ[vs[1]] = peer.id; }
+    const r = this.find(id)?.rec;
+    if (r?.by && !occ[0]) occ[0] = r.by;
+    return occ;
+  }
+  // Why this player cannot get in now ('' if they can)
+  cantEnter(id, seat) {
+    const g = this.game, p = g.player, e = this.find(id), L = g.live;
+    if (this.off) return t('vehicle.off');
+    if (!p || g.gamemode === 'spectator' || g.scene !== g.world || !e) return t('vehicle.cant');
+    if (this.seat) return t('vehicle.cant');
+    if (p.mount || p.boat || p.aboard || p.swim || p.down || g.barrow?.pushing || g.cart?.rec) return t('vehicle.cant');
+    if (g.carry?.held) return t('carry.hands_full');
+    if (L?.joined && L.guest && !L.host?.vehicles) return t('vehicle.server_old');
+    const occ = this.occupants(id);
+    if (occ[seat] && occ[seat] !== me()) return t('vehicle.seat_taken', { name: L?.nameOf?.(occ[seat]) || t('horse.someone') });
+    if (seat === 0 && !this.ours(e.rec.o)) return t('vehicle.not_yours', { name: L?.nameOf?.(e.rec.o) || t('horse.someone') });
+    return '';
+  }
+  // E at a door: drive it, or sit beside the driver
+  doorAction(id, seat) {
+    const e = this.find(id);
+    if (!e) return null;
+    const occ = this.occupants(id);
+    if (seat === 0 && occ[0] && occ[0] !== me() && !occ[1]) seat = 1;   // (the driver's door with a driver in: beside them)
+    const name = this.name(e.rec.k), why = this.cantEnter(id, seat);
+    return { text: why || t(seat ? 'vehicle.ride' : 'vehicle.drive', { name }), run: () => this.getIn(id, seat) };
+  }
+  async getIn(id, seat) {
+    const g = this.game, p = g.player, why = this.cantEnter(id, seat);
+    if (why) { this.say(why); return false; }
+    const e = this.find(id), P = this.poseOf(id) || this.parkedPose(id, e.rec);
+    // (the person, sitting in the seat: the chair pose, never stood up by the walking keys: rest.js update, pose.min)
+    const pose = { kind: 'sit', yaw: P.yaw, h: 0, min: Infinity, vehicle: id };
+    g.doorWalk?.cancel?.(); g.rest?.cancelWalk?.();
+    if (p.pose) g.rest?.stand?.(false);
+    p.pose = pose; p.vx = p.vy = 0; p.crouch = false; p.sleeping = false;
+    this.seat = { id, seat, pose, since: g.time, confirmed: seat === 1 || this.decides() };
+    this.placeSeated();
+    Audio.place?.();
+    if (seat === 1) return true;
+    // The wheel: this player's in the record (a guest waits for the word: driving, onHostOps)
+    const r = this.raw(id);
+    if (r) this.write(id, { ...r, by: me() });
+    if (this.guest()) g.live?.flush?.();
+    this.rec = null;
+    Physics3D.preload();
+    const D = this.drive = new Drive(g, id, e.rec.k, { ...e.rec }, keys);
+    let ok = false;
+    try { ok = await D.start(); } catch (err) { reportFault(err, 'Drive.start'); }
+    if (this.drive !== D) { D.stop(); return false; }
+    if (!ok) { this.drive = null; D.stop(); this.say(t('vehicle.no_physics')); this.getOut(true); return false; }
+    return true;
+  }
+  // E seated: out (forced: by the game, where the player is now, at any speed)
+  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false) }; }
+  getOut(forced = false) {
+    const g = this.game, p = g.player, S = this.seat, D = this.drive;
+    if (!S) return false;
+    if (!forced && D && Math.abs(D.v) > OUT_V) { this.say(t('vehicle.stop_first')); return false; }
+    const P = (D?.cur && { ...D.cur }) || this.poseOf(S.id) || null;
+    let spot = null;
+    // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
+    const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
+    if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
+    this.seat = null; this.drive = null;
+    if (D) {
+      try { D.stop(); } catch (e) { console.warn(e); }
+      const r = this.raw(S.id);
+      if (r && r.by === me()) {
+        const next = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm };
+        delete next.by;
+        if (this.decides()) this.park(S.id, next.x, next.y, next.a, { f: next.f, dm: next.dm });
+        else { this.write(S.id, next); g.live?.flush?.(); }
+      }
+    } else if (S.seat === 0 && !forced) {
+      // (out before the physics came: the wheel let go)
+      const r = this.raw(S.id);
+      if (r && r.by === me()) { const next = { ...r }; delete next.by; this.write(S.id, next); }
+    }
+    this.rec = null;
+    if (p && p.pose === S.pose) { p.pose = null; p.riseUntil = performance.now() + 300; }
+    if (p && spot) { p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = 0; p.face = { x: spot.fx, y: spot.fy }; }
+    this.shown.delete(S.id);
+    return true;
+  }
+  // Where to step out: the seat's side, the other side, behind, in front; each free of walls, water and steps. null: none
+  exitSpot(id, P, seat) {
+    const g = this.game, w = g.world, S = specOf(this.find(id)?.rec.k), side = seat ? -1 : 1, W = S.foot[0] + 0.55, Lg = S.foot[1] + 0.6;
+    for (const [lx, lz] of [[side * W, 0.3], [-side * W, 0.3], [side * W, -1], [0, -Lg], [0, Lg]]) {
+      const [x, y] = pointOf(P, lx, 0, lz), q = { x, y };
+      if (!inPlanet(x, y) || (w.waterDepth?.(x, y) || 0) > 0.5) continue;
+      collide(q, w.collidersNear(x, y).filter(c => !c.vehicle || c.vehicle !== id), 0.28);
+      if (Math.hypot(q.x - x, q.y - y) > 0.05 || Math.abs(w.surfaceAt(x, y) - P.h) > 1.3) continue;
+      const fx = x - P.x, fy = y - P.y, l = Math.hypot(fx, fy) || 1;
+      return { x: wrapX(x), y, fx: fx / l, fy: fy / l };
+    }
+    return null;
+  }
+  // This player, where their seat is now (the logic's position; the drawing puts it again each frame: frame)
+  placeSeated() {
+    const g = this.game, p = g.player, S = this.seat;
+    if (!S || !p) return;
+    const D = this.drive, P = (S.seat === 0 && D?.cur) || this.poseOf(S.id);
+    if (P) this.sitAt(p, S.pose, P, this.find(S.id)?.rec.k, S.seat);
+  }
+  sitAt(e, pose, P, k, seat) {
+    const s = specOf(k).seats[seat] || specOf(k).seats[0], [x, y, h] = pointOf(P, s[0], s[1], s[2]), w = this.game.world;
+    e.x = wrapX(x); e.y = y;
+    if (pose) { pose.yaw = P.yaw; pose.h = h - SEAT_HIP - (this.game.view3d?.groundY ? this.game.view3d.groundY(w, x, y) : w.surfaceAt(x, y)); }
+  }
+  // The player's seat for their st (live.js): [vehicle id, seat] or undefined
+  netSeat() { const S = this.seat; return S ? [S.id, S.seat] : undefined; }
+
+  // ---------- drawing (three/vehicles3d.js asks each frame) ----------
+  // Where each vehicle near is drawn now: [{ id, k, P, dist }]; this player and the others seated in them are put in their seats
+  frame(dt) {
+    const g = this.game, p = g.player, w = g.world, out = [], shown = this.shown;
+    if (this.off || !p || g.scene !== w) { shown.clear(); return out; }
+    const now = performance.now();
+    for (const { id, rec } of this.list) {
+      const dist = Math.hypot(dxOf(rec.x, p.x), rec.y - p.y), R = this.remote.get(id), own = this.seat?.id === id && this.drive?.ok;
+      let P = null;
+      if (own) P = this.drive.pose();
+      else if (R && g.time - R.at < LIVE_FOR && (rec.by === R.by || !rec.by)) {
+        const a = R.track.sample(now, R.p3), b = R.rot.sample(now, R.r3);
+        if (a && b) P = { x: wrapX(a[0]), y: a[1], h: a[2], yaw: b[0], pitch: b[1], roll: b[2], v: R.v, steer: R.s };
+      }
+      if (!P && dist > DRAW_NEAR) continue;
+      P ||= this.parkedPose(id, rec);
+      const d2 = Math.hypot(dxOf(P.x, p.x), P.y - p.y);
+      if (d2 > DRAW_NEAR) continue;
+      const was = shown.get(id);
+      P.spin = ((was?.spin || 0) + (P.v || 0) / specOf(rec.k).r * Math.min(dt, 0.1)) % (Math.PI * 2);
+      shown.set(id, P);
+      out.push({ id, k: rec.k, P, dist: d2 });
+    }
+    for (const id of shown.keys()) if (!out.some(o => o.id === id)) shown.delete(id);
+    // The seated: this player, and the others whose st says a seat (their place each frame from the vehicle drawn here)
+    const S = this.seat;
+    if (S && shown.has(S.id)) this.sitAt(p, S.pose, shown.get(S.id), this.find(S.id)?.rec.k, S.seat);
+    if (g.live?.joined) for (const peer of g.live.peers.values()) {
+      const e = peer.entity, vs = e?.vseat;
+      if (!vs || !shown.has(vs[0])) continue;
+      if (!e.pose) e.pose = { kind: 'sit', yaw: 0, h: 0 };
+      this.sitAt(e, e.pose, shown.get(vs[0]), this.find(vs[0])?.rec.k, vs[1]);
+    }
+    return out;
+  }
+  // Where one is now in the logic (the one driven here, another's live one, else parked), or null
+  poseOf(id) {
+    const g = this.game;
+    if (this.seat?.id === id && this.drive?.cur) return this.drive.cur;
+    const sh = this.shown.get(id);
+    if (sh) return sh;
+    const R = this.remote.get(id);
+    if (R && g.time - R.at < LIVE_FOR) { const L = R.last; return { x: L.x, y: L.y, h: L.h, yaw: L.a, pitch: L.p, roll: L.r }; }
+    const e = this.find(id);
+    return e ? this.parkedPose(id, e.rec) : null;
+  }
+  // A parked one on its ground: its height and tilt from the ground under its four wheels (looked up once per place)
+  parkedPose(id, rec) {
+    const sig = `${rec.x},${rec.y},${rec.a}`, c = this.parked.get(id);
+    if (c?.sig === sig) return { x: rec.x, y: rec.y, a: rec.a, h: c.h, yaw: rec.a, pitch: c.pitch, roll: c.roll, v: 0, steer: 0 };
+    const w = this.game.world, S = specOf(rec.k), a = rec.a || 0, fx = Math.sin(a), fy = Math.cos(a), ux = Math.cos(a), uy = -Math.sin(a);
+    const H = (lx, lz) => w.surfaceAt(rec.x + ux * lx + fx * lz, rec.y + uy * lx + fy * lz);
+    const fl = H(S.track, S.base), fr = H(-S.track, S.base), rl = H(S.track, -S.base), rr = H(-S.track, -S.base);
+    const front = (fl + fr) / 2, back = (rl + rr) / 2, left = (fl + rl) / 2, right = (fr + rr) / 2;
+    const pitch = -Math.atan2(front - back, 2 * S.base), roll = Math.atan2(left - right, 2 * S.track), h = (fl + fr + rl + rr) / 4;
+    this.parked.set(id, { sig, h, pitch, roll });
+    return { x: rec.x, y: rec.y, a, h, yaw: a, pitch, roll, v: 0, steer: 0 };
+  }
+  // The walls they are for whoever walks (scenes.js collidersNear): a turned box each, the ones near this player
+  walls() {
+    const g = this.game, w = g.world, p = g.player, out = this.colliders;
+    out.length = 0;
+    if (!p || this.off) { w.vehicleColliders = out; return; }
+    for (const { id, rec } of this.list) {
+      const P = this.shown.get(id) || (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) < COLLIDE_NEAR ? this.parkedPose(id, rec) : null);
+      if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > COLLIDE_NEAR) continue;
+      const S = specOf(rec.k), [x, y] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]), B = obb(nearX(x, p.x), y, S.foot[0], S.foot[1], P.yaw);
+      out.push({ ...bounds(B), obb: B, vehicle: id });
+    }
+    w.vehicleColliders = out;
+  }
+
+  // ---------- what moves round the one driven (drive.js asks) ----------
+  movers(self, x, y, r) {
+    const g = this.game, out = [], near = (ex, ey) => Math.hypot(dxOf(ex, x), ey - y) < r;
+    const add = (key, e, rad, kind, id, extra) => { if (near(e.x, e.y)) out.push({ key, x: nearX(e.x, x), y: e.y, h: g.world.surfaceAt(e.x, e.y), r: rad, kind, id, ...extra }); };
+    if (g.live?.joined) for (const [conn, peer] of g.live.peers) { const e = peer.entity; if (peer.playing && peer.sc === 'world' && e && !e.vseat && !e.boat && !e.aboard && !e.down) add('p:' + peer.id, e, e.mount ? 0.6 : 0.32, 'player', peer.id, { conn }); }
+    const W = g.world;
+    if (W.nilo && !W.nilo.hidden && !W.nilo.down) add('n:nilo', W.nilo, 0.32, 'npc', 'nilo');
+    for (const n of g.neighbors?.people || []) if (!n.hidden && !n.down) add('n:' + n.id, n, 0.32, 'npc', n.id);
+    for (const [id, e] of g.family?.ents || []) add('k:' + id, e, 0.28, 'kid', id);
+    for (const a of g.ranch?.animals || []) if (!a.inside && !a.rider) add('a:' + a.id, a, 0.5, 'animal', a.id);
+    for (const wl of g.wildlife?.list || []) if (wl.id !== undefined) add('w:' + wl.id, wl, 0.5, 'animal', wl.id);
+    for (const { id, rec } of this.list) {
+      if (id === self) continue;
+      const P = this.shown.get(id) || this.parkedPose(id, rec), S = specOf(rec.k);
+      if (near(P.x, P.y)) out.push({ key: 'v:' + id, x: nearX(P.x, x), y: P.y, h: P.h, a: P.yaw, box: [S.foot[0], S.height / 2 - 0.2, S.foot[1], S.foot[2]], kind: 'vehicle', id });
+    }
+    return out;
+  }
+
+  // ---------- the network ----------
+  // live.js 'w' (the host): the field 'vehicles' of a guest's changes
+  arbitrate(peer, k, ops) {
+    const g = this.game;
+    if (!ops.some(o => o[0] === VEHICLES)) return null;
+    const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by) });
+    this.dirty = true;
+    return A;
+  }
+  // (a guest) What the host applied, also its own changes coming back: is the wheel still this player's?
+  onHostOps(k, ops) {
+    if (!ops.some(o => o[0] === VEHICLES)) return;
+    this.dirty = true;
+    const S = this.seat;
+    if (!S || S.seat !== 0) return;
+    for (const [f, c, v] of ops) if (f === VEHICLES && c === S.id && isMap(v) && v.by === me()) S.confirmed = true;
+  }
+  // 'vh': where another's game drives one
+  heard(conn, peer, m) {
+    const g = this.game;
+    if (!validVehicleId(m.id) || ![m.x, m.y, m.h, m.a].every(Number.isFinite) || !peer?.id || this.seat?.id === m.id && this.seat.seat === 0) return;
+    let R = this.remote.get(m.id);
+    if (!R || R.by !== peer.id) this.remote.set(m.id, R = { by: peer.id, conn, track: new Track({ VMAX: 45, SNAP: 8 }), rot: new Track({ VMAX: 1e6, SNAP: 1e6 }), yawU: m.a, x0: m.x, p3: [0, 0, 0], r3: [0, 0, 0] });
+    const x = nearX(m.x, R.x0), a = R.yawU + wrapA(m.a - R.yawU);
+    R.x0 = x; R.yawU = a;
+    R.track.push(x, m.y, m.h, performance.now(), m.ts);
+    R.rot.push(a, Number.isFinite(m.p) ? m.p : 0, Number.isFinite(m.r) ? m.r : 0, performance.now(), m.ts);
+    R.v = Number.isFinite(m.v) ? Math.max(-40, Math.min(40, m.v)) : 0; R.s = Number.isFinite(m.s) ? m.s : 0; R.at = g.time;
+    R.last = { x: wrapX(m.x), y: m.y, h: m.h, a: m.a, p: m.p || 0, r: m.r || 0 };
+    if (this.decides()) this.lastLive.set(m.id, { x: wrapX(m.x), y: m.y, a: m.a, by: peer.id, at: g.time });
+  }
+  // 'vhit': another's vehicle hit this player hard: thrown (down.js), along its way
+  hitBy(conn, peer, m) {
+    const g = this.game, p = g.player;
+    if (!p || this.seat || !Number.isFinite(m.vx) || !Number.isFinite(m.vy) || !Number.isFinite(m.v) || m.v < KNOCK_V) return;
+    const k = Math.min(1, m.v / 20);
+    if (g.down?.knock('thrown', { v: [m.vx * 0.55, 2.5 + 3 * k, m.vy * 0.55], s: 2 + 2 * k })) Audio.noiseHit?.(110, 0.25, 0.6);
+  }
+
+  // ---------- the game's hooks ----------
+  aimables(p, sc, box) {
+    if (this.off || this.seat || sc !== this.game.world || !p) return null;
+    const out = [];
+    for (const { id, rec } of this.list) {
+      if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
+      const P = this.shown.get(id) || this.parkedPose(id, rec);
+      this.doors(P, rec.k).forEach((d, seat) => out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, seat) }));
+    }
+    return out;
+  }
+  // Without a mouse: the nearest door within reach
+  interact(p, sc) {
+    if (this.off || this.seat || sc !== this.game.world || !p) return null;
+    let best = null, bd = REACH;
+    for (const { id, rec } of this.list) {
+      if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
+      this.doors(this.shown.get(id) || this.parkedPose(id, rec), rec.k).forEach((d, seat) => { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd) { bd = dd; best = [id, seat]; } });
+    }
+    return best ? this.doorAction(...best) : null;
+  }
+  hint() {
+    const S = this.seat, D = this.drive;
+    if (!S) return '';
+    if (S.seat === 1) return { text: t('vehicle.get_out'), key: 'E' };
+    if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
+    const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);
+    return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'E', text2: t('vehicle.get_out') };
+  }
+  // Saving while driving: where it is goes in its record (whoever decides)
+  save() {
+    const S = this.seat, D = this.drive;
+    if (!S || S.seat !== 0 || !D?.ok || !this.decides()) return;
+    const r = this.raw(S.id);
+    if (r && r.by === me()) this.write(S.id, { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm });
+  }
+  onMode(gm) { if (this.seat && gm === 'spectator') this.getOut(true); }
+  onDeath() { if (this.seat) this.getOut(true); }
+  onEnd() { if (this.seat) this.getOut(true); }
+}
+
+// Is (x, y) inside a 2D collider (physics.js shapes), m metres in?
+function inside(c, x, y, m = 0) {
+  if (c.obb) { const B = c.obb, dx = x - B.x, dy = y - B.y; return Math.abs(dx * B.ux + dy * B.uy) < B.hx + m && Math.abs(dx * B.vx + dy * B.vy) < B.hy + m; }
+  if (c.rx) return Math.hypot((x - c.x) / (c.rx + m), (y - c.y) / (c.ry + m)) < 1;
+  if (c.r !== undefined) return Math.hypot(x - c.x, y - c.y) < c.r + m;
+  return c.x0 !== undefined && x > c.x0 - m && x < c.x1 + m && y > c.y0 - m && y < c.y1 + m;
+}

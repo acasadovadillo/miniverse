@@ -101,6 +101,8 @@ import { kitOf, kitKey } from './kit.js';
 import { Carry, WeightInventory, weightMode } from './carry.js';
 import { BULKY, BARROW } from './carry-items.js';
 import { Barrow } from './barrow.js';
+import { Vehicles } from './vehicles.js';
+import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
 import { Body } from './body.js';
@@ -223,6 +225,7 @@ export class Game {
     this.skills = this.addSystem(new Skills(this));
     this.days = this.addSystem(new TimeSystem(this));
     this.barrow = this.addSystem(new Barrow(this));   // the wheelbarrow, pushed with both hands (before carry: its hint wins)
+    this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
     this.wear = this.addSystem(new Wear(this));   // what is built ages, and the hammer repairs it (src/wear.js)
     this.works = this.addSystem(new Works(this));   // the crew's sites, hiring it and the upkeep (src/works.js; after plans and wear: its hammer target is the last)
@@ -461,6 +464,7 @@ export class Game {
     if (this.gamemode === 'spectator') { this.build.toggle(false); if (this.player?.pose) this.rest.stand(); }
     this.barrow?.onMode(this.gamemode);   // (the spectator pushes nothing: parked where you are)
     this.cart?.onMode(this.gamemode);   // (nor drives a cart)
+    this.vehicles?.onMode(this.gamemode);   // (nor sits in a vehicle)
     this.carry?.onMode(this.gamemode);   // (creative and the spectator carry nothing in the arms)
   }
   // Lo que pide un op con un comando a este jugador (desde su juego o desde otro): llevarte a un sitio, darte
@@ -526,6 +530,7 @@ export class Game {
       if (m.kind === 'mob' && MONSTERS[m.type]) { this.mobs.summon(m.type, m.x, m.y); return `Ha aparecido: ${MONSTERS[m.type].name.toLowerCase()}.`; }
       if (m.kind === 'wild') { this.wildlife.summon(m.type, m.x, m.y); return `Ha aparecido: ${ANIMALS[m.type]?.name.toLowerCase() || m.type}.`; }
       if (m.kind === 'farm') { const a = this.ranch.summon(m.type, m.x, m.y); return a ? `Ha aparecido: ${a.name}.` : null; }
+      if (m.kind === 'vehicle' && SPEC[m.type]) { const id = this.vehicles.spawn(m.type, m.x, m.y, Number.isFinite(m.a) ? m.a : 0); return id ? t('vehicle.summoned', { name: this.vehicles.name(m.type) }) : null; }   // (a motor vehicle, its fuel full: vehicles.js)
     }
     if (m.t === 'killmobs' && Number.isFinite(m.x)) return `Criaturas quitadas: ${this.mobs.clearNear(m.x, m.y, 48)}.`;
     return null;
@@ -619,6 +624,7 @@ export class Game {
   end() {
     try { this.barrow?.onEnd(); } catch (e) { reportFault(e, 'Barrow.onEnd'); }   // (pushing it: parked where you are, before leaving the shared world)
     try { this.cart?.onEnd(); } catch (e) { reportFault(e, 'Cart.onEnd'); }   // (driving one: the same)
+    try { this.vehicles?.onEnd(); } catch (e) { reportFault(e, 'Vehicles.onEnd'); }   // (in a motor vehicle: out, and it is left parked where it is)
     this.live.left();
     hud.log.clear();   // (what was said to this one)
     this.covers = (this.covers || 0) + 1;   // (un salto a oscuras a medias ya no destapa: ver coverJump)
@@ -639,6 +645,7 @@ export class Game {
     const p = this.player;
     if (this.busy || this.talk.on || this.mode !== 'play' || !p || this.gamemode === 'spectator') return null;   // (el espectador no toca nada; talking, E is the talk's)
     const sc = this.scene;
+    if (this.vehicles?.seat) return this.vehicles.seatAction();   // (in a vehicle: E gets out, vehicles.js)
     if (p.pose) return { text: t('pose.stand_up'), run: () => this.rest.stand() };
     if (this.barrow.pushing) return this.barrow.pushAction();   // (the hands on the wheelbarrow: barrow.js)
     if (this.cart.rec) return this.cart.driveAction();   // (on a cart's bench: a door, a neighbour, or getting down; cart.js)

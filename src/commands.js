@@ -50,6 +50,8 @@ export const SUMMON = {
   deer: ['wild', 'ciervo'], ciervo: ['wild', 'ciervo'], boar: ['wild', 'jabali'], jabali: ['wild', 'jabali'], swan: ['wild', 'cisne'], cisne: ['wild', 'cisne'],
   cow: ['farm', 'vaca'], vaca: ['farm', 'vaca'], sheep: ['farm', 'oveja'], oveja: ['farm', 'oveja'], pig: ['farm', 'cerdo'], cerdo: ['farm', 'cerdo'], chicken: ['farm', 'gallina'], gallina: ['farm', 'gallina'],
   duck: ['farm', 'pato'], pato: ['farm', 'pato'], rabbit: ['farm', 'conejo'], conejo: ['farm', 'conejo'], goat: ['farm', 'cabra'], cabra: ['farm', 'cabra'],
+  // (a motor vehicle, a record of the world: whoever runs it makes it, its fuel full; vehicles.js)
+  offroad: ['vehicle', 'offroad'], '4x4': ['vehicle', 'offroad'], car: ['vehicle', 'offroad'], todoterreno: ['vehicle', 'offroad'], coche: ['vehicle', 'offroad'],
 };
 const FILL_MAX = 4096;   // casillas que puede tocar un /fill
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
@@ -172,14 +174,16 @@ export const COMMANDS = {
     },
   },
   summon: {
-    help: 'hacer aparecer (solo los op): /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat> [x y]; sin x y, delante de ti',
+    help: 'hacer aparecer (solo los op): /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad> [x y]; sin x y, delante de ti',
     run(game, say, [kind = '', vx, vy]) {
       if (needOp(game, say, 'summon')) return;
       const s = SUMMON[plain(kind)], p = game.player;
-      if (!s) { say('Uso: /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat> [x y]', 'err'); return; }
+      if (!s) { say('Uso: /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad> [x y]', 'err'); return; }
       if (game.scene !== game.world) { say('Solo en el mundo de fuera.', 'err'); return; }
       const [x, y] = isCoord(vx) && isCoord(vy) ? coords(game, vx, vy) : [wrapX(p.x + (p.face?.x || 0) * 2), p.y + (p.face?.y || 1) * 2];
       if (!inPlanet(x, y)) { say('Ahí no: fuera del planeta.', 'err'); return; }
+      // (a vehicle: 4 m ahead, facing the way you face, unless x y are given)
+      if (s[0] === 'vehicle') { const a = Math.atan2(p.face?.x || 0, p.face?.y ?? 1), far = isCoord(vx) && isCoord(vy); toHost(game, say, { t: 'summon', kind: 'vehicle', type: s[1], x: r2(far ? x : wrapX(p.x + Math.sin(a) * 4.5)), y: r2(far ? y : p.y + Math.cos(a) * 4.5), a: r2(a) }); return; }
       toHost(game, say, { t: 'summon', kind: s[0], type: s[1], x: r2(x), y: r2(y) });
     },
   },
