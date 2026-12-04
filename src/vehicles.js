@@ -79,6 +79,7 @@ const DASH_OFF = apagada('dashboard');
 // Repairs: a quarter of the damage (and the worst dent) a stroke of the hammer, for FIX_COST; without an anvil or a workbench
 // within BUILD_STATION_REACH, never better than FIELD_FIX of damage (60 %: a patch-up on the road)
 const FIX_DM = 250, FIELD_FIX = 400, FIX_COST = [['lingote_hierro', 1]], FIX_AT = new Set(['yunque', 'banco']);
+const FIX_SLACK = 5;   // tiles: whoever decides looks for the station round the vehicle, the player being at its bonnet
 const FULL_SLACK = 100;          // cl: a tank this near full takes no can
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
@@ -103,7 +104,10 @@ export function fixUp(r, floor = 0) {
 // A guest's claims (barrow.js resolve, in whoever decides): the record in the chunk the claim is about
 const recIn = (d, id) => (validVehicleId(id) && isMap(d?.[VEHICLES]) && Object.prototype.hasOwnProperty.call(d[VEHICLES], id) ? d[VEHICLES][id] : null);
 CLAIMS.vehicle_fuel = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = fuelUp(r, c.cl); if (ok) { extra.f = r.f; g.vehicles?.touched(); } return ok; };
-CLAIMS.vehicle_fix = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = fixUp(r, c.floor); if (ok) { extra.dm = r.dm; g.vehicles?.touched(); } return ok; };
+// (the repair's floor checked here, from the vehicle's place, not taken from the guest's word: never lower than it asked)
+CLAIMS.vehicle_fix = (g, c, d, k, extra) => { const r = recIn(d, c.id), ok = !!r && fixUp(r, Math.max(+c.floor || 0, stationAt(g.world, r.x, r.y, BUILD_STATION_REACH + FIX_SLACK) ? 0 : FIELD_FIX)); if (ok) { extra.dm = r.dm; g.vehicles?.touched(); } return ok; };
+// An anvil or a workbench within reach of a point
+function stationAt(w, x, y, reach) { if (!Number.isFinite(x) || !Number.isFinite(y)) return false; for (const o of w?.placedNear?.(x, y, reach) || []) if (FIX_AT.has(o.placed)) return true; return false; }
 // The record as the one driven here is now (where, its fuel, damage and dents), on top of r
 function stamp(r, D, more = {}) {
   const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
@@ -688,7 +692,7 @@ export class Vehicles {
     const g = this.game, p = g.player, C = this.stations, now = performance.now();
     if (now - C.t > 500 || Math.hypot(C.x - p.x, C.y - p.y) > 1) {
       C.t = now; C.x = p.x; C.y = p.y; C.near = false;
-      for (const o of g.world.placedNear?.(p.x, p.y, BUILD_STATION_REACH) || []) if (FIX_AT.has(o.placed)) { C.near = true; break; }
+      C.near = stationAt(g.world, p.x, p.y, BUILD_STATION_REACH);
     }
     return C.near;
   }
