@@ -12,15 +12,19 @@
 //   - B and C (carry.js chests) and a crew (works.js chestsNear) never pay from a chest another holds.
 //   - The echo: whoever runs the world sends a guest's change back to everybody, the guest too. A guest's own earlier
 //     contents of a chest, coming back after it has moved more, used to undo its newer move with the things already in
-//     its backpack (a doubling). What this game sent of a chest in the last ECHO s is not put back into its world when it
-//     comes back (unecho, live.js applyChunk); what it knows of the host's (synced) still takes it.
+//     its backpack (a doubling). What this game sent of a chest comes back once, in the order it went: each content it
+//     sent (in the last ECHO s) is waited for, and its echo, and that of any older one the host had already overtaken, is
+//     not put back into its world (unecho, live.js applyChunk); what it knows of the host's (synced) still takes it. Any
+//     other content is the host's word (a refusal, or someone else's change after this game's last one came back): it
+//     goes in, and nothing more is waited for. (Before, anything equal to one of the last contents sent was left out, so
+//     another's later change that happened to equal one of them was lost here and came back with this game's next change.)
 //   - Alone nothing is locked or saved. ?chestlock=0 (opciones.js): no lock, no echo filter: last write wins, as before.
 // Cost: nothing per frame without a chest window open; the sweep of whoever decides looks at every chunk every SWEEP s.
 import { apagada } from './opciones.js';
 import { Profile } from './accounts.js';
 import { CHUNK } from './world/gen.js';
 
-export const CHESTLOCK = { STALE: 45, REFRESH: 15, WAIT: 6, SWEEP: 5, FUTURE: 60, ECHO: 6, SENT: 6 };
+export const CHESTLOCK = { STALE: 45, REFRESH: 15, WAIT: 6, SWEEP: 5, FUTURE: 60, ECHO: 6, SENT: 16 };
 const FIELD = 'chestBy';
 const me = () => Profile.id || 'me';
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -63,7 +67,7 @@ export class ChestLock {
     this.off = apagada('chestlock');
     this.lock = null;          // this game's: { key 'tx,ty', tile, ok (confirmed), since (g.time), at (world clock of its last write), busy (who holds it) }
     this.win = null;           // the tile whose window is open (also alone: joining with it open takes the lock then)
-    this.sent = new Map();     // 'chunk|tile' → [{ s: JSON of what this game sent, t }]: the echo filter
+    this.sent = new Map();     // 'chunk|tile' → [{ s: JSON of what this game sent, t }], oldest first, not come back yet: the echo filter
     this.sweepAt = 0;
   }
   get clock() { return this.game.world?.clock || 0; }
@@ -153,14 +157,21 @@ export class ChestLock {
     if (this.sent.size > 64) for (const [id, list] of this.sent) if (!list.some(e => now - e.t <= CHESTLOCK.ECHO)) this.sent.delete(id);
   }
   // (a guest) The host's changes of chunk k without the ones that only bring back what this game sent of a chest a moment
-  // ago (its own echo): those go to what it knows of the host's, not into its world
+  // ago (its own echo): those go to what it knows of the host's, not into its world. Each content sent is matched once,
+  // the oldest first (the host sends them back in the order they came; one that it overtook before sending is matched
+  // with the newer one). Any other content of that chest: the host's word, nothing of this game's is waited for any more
   unecho(k, ops) {
     if (!this.on() || !this.sent.size) return ops;
     const now = this.game.time;
     return ops.filter(([f, c, v]) => {
       if (f !== 'chest' || typeof c !== 'string') return true;
-      const list = this.sent.get(`${k}|${c}`), s = JSON.stringify(v ?? null);
-      return !list?.some(e => now - e.t <= CHESTLOCK.ECHO && e.s === s);
+      const id = `${k}|${c}`, list = this.sent.get(id)?.filter(e => now - e.t <= CHESTLOCK.ECHO);
+      if (!list?.length) { this.sent.delete(id); return true; }
+      const s = JSON.stringify(v ?? null), i = list.findIndex(e => e.s === s);
+      if (i < 0) { this.sent.delete(id); return true; }
+      list.splice(0, i + 1);
+      if (list.length) this.sent.set(id, list); else this.sent.delete(id);
+      return false;
     });
   }
   update() {
