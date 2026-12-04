@@ -418,7 +418,7 @@ Lo que se guarda ahora y cuándo, después de los cambios de esta fase.
 - `?drops=0`: ni se guardan ni se recuperan, como antes.
 
 **GitHub no bloquea los guardados** (src/github.js timedFetch, src/accounts.js)
-- Toda petición a GitHub tiene un tiempo máximo (AbortController): 30 s, más 1 s por cada 150 KB que se suben (un mundo de 1 MB, 37 s; uno de 32 MB, unos 4 min). Pasado ese tiempo falla como «sin conexión» y el siguiente guardado lo vuelve a intentar. El límite cubre también la lectura de la respuesta.
+- Toda petición a GitHub tiene un tiempo máximo (AbortController), en dos partes. Hasta que empieza la respuesta: 30 s, más 1 s por cada 25 KB que se suben (unos 200 kbit/s, lo de una línea lenta: un mundo de 1 MB, 70 s; uno de 10 MB, unos 7 min). Mientras llega la respuesta: 30 s sin que llegue nada (una descarga grande por una línea lenta no se corta mientras avanza). Pasado cualquiera de los dos, falla como «sin conexión» y el siguiente guardado lo vuelve a intentar.
 - Las subidas van en su propia cola. Un guardado local (IndexedDB del navegador del servidor, la copia para backups/ y la partida de cada jugador) ya no espera a que acabe una subida lenta o colgada. Medido con una subida colgada: el guardado local siguiente tardó 2-68 ms, y la subida falló sola a los 30,1 s.
 - Mientras hay una subida en marcha, los guardados automáticos no ponen otra en cola. Las pedidas (/stop, /save-all, salir) sí, detrás de ella.
 

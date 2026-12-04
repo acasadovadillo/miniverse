@@ -23,19 +23,35 @@ export function expiryTime(text) {
   return Date.parse(`${m[1]}T${m[2]}${tz}`);
 }
 
-// Every request has a time limit (Phase 0 of the expansion): a hung one would hold the world's queue (accounts.js
-// worldQueue) and every save after it. The limit covers the body too (the timer is not cleared: aborting a finished
-// request does nothing). A long upload gets more time: TIMEOUT_MS plus 1 s for each TIMEOUT_RATE bytes it sends.
-// Past it, the request fails as with no connection ('offline'), and the next save tries again
-export const TIMEOUT_MS = 30000, TIMEOUT_RATE = 150000;
+// Every request has a time limit (Phase 0 of the expansion): a hung one would hold the uploads' queue (accounts.js) and every
+// upload after it. Two limits. Until the answer starts: TIMEOUT_MS plus 1 s for each TIMEOUT_RATE bytes sent (fetch cannot tell
+// how an upload goes, so the rate is a slow line's, about 200 kbit/s: a big world on a slow uplink still gets there). Then, while
+// the body comes (bodyOf): TIMEOUT_MS with nothing arriving, so a big download on a slow line is never cut while it moves.
+// Past either, the request fails as with no connection ('offline'), and the next save tries again
+export const TIMEOUT_MS = 30000, TIMEOUT_RATE = 25000;
 export const timeoutFor = bytes => TIMEOUT_MS + Math.ceil((bytes || 0) / TIMEOUT_RATE) * 1000;
+const timedOut = () => Object.assign(new Error(t('github.timeout')), { kind: 'offline', timeout: true });
 export async function timedFetch(url, opts = {}, ms = TIMEOUT_MS) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: ctl.signal }); }
-  catch (e) { clearTimeout(timer); throw ctl.signal.aborted ? Object.assign(new Error(t('github.timeout')), { kind: 'offline', timeout: true }) : e; }
+  const ctl = new AbortController();
+  let timer = setTimeout(() => ctl.abort(), ms);
+  const kick = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), TIMEOUT_MS); };   // (the idle limit, again from now)
+  try { const res = await fetch(url, { ...opts, signal: ctl.signal }); kick(); res.kick = kick; res.done = () => clearTimeout(timer); return res; }
+  catch (e) { clearTimeout(timer); throw ctl.signal.aborted ? timedOut() : e; }
 }
-// (the body of a response, within the same limit: a stalled body is aborted with the request)
-const bodyOf = (res, how) => res[how]().catch(e => { throw e?.name === 'AbortError' ? Object.assign(new Error(t('github.timeout')), { kind: 'offline', timeout: true }) : e; });
+// (the body of a response, read piece by piece: each piece that arrives starts the idle limit again; a stalled body is aborted
+// with the request)
+async function bodyOf(res, how) {
+  try {
+    if (!res.kick || !res.body?.getReader) return await res[how]();
+    const rd = res.body.getReader(), parts = [];
+    let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; res.kick(); }
+    res.done();
+    const all = new Uint8Array(n);
+    for (let o = 0, i = 0; i < parts.length; o += parts[i++].length) all.set(parts[i], o);
+    return how === 'json' ? JSON.parse(new TextDecoder().decode(all)) : all.buffer;
+  } catch (e) { throw e?.name === 'AbortError' ? timedOut() : e; }
+}
 
 async function call(token, method, path, body) {
   const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
