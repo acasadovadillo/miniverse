@@ -52,6 +52,9 @@ export const GROUNDS = {
 const G = 9.81, AIR = 0.5 * 1.2 * 2.1;   // (air: ½ ρ Cd·A of a brick of a 4x4)
 // The keys: how fast the throttle and the brake ramp in and out (1/s), the steering in and back (rad/s), the S held at a stop
 // that turns into reverse (s), the speed under which it counts as stopped (m/s)
+// The engine eases off over the last TOP_EASE m/s under the ground's top speed (flat road, m-cochefix: with 2 it settled at
+// 23.9 m/s, the body's damping and the air taking half its force there; with 1, about 24.5)
+const TOP_EASE = 1;
 const FOOT_G = 0.6;   // (the foot brake's own push on the body, in g, on top of the wheels')
 const RAMP = { throttleIn: 2.2, throttleOut: 4, brakeIn: 4, brakeOut: 6, steerIn: 1.5, steerOut: 2.6, reverseHold: 0.25, still: 0.6 };
 export const KNOCK_V = 5;          // m/s: a player hit faster is thrown (down.js)
@@ -172,7 +175,7 @@ export class Drive {
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
     // The engine: its force (all four wheels), up to what its power gives at this speed and none past the ground's top speed
     const vmax = this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back;
-    let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / 2);
+    let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
     if (depth > WADE) F *= 0.3;
     // (past DROWN, either gear: the engine only takes it towards shallower water, by the depth DEEP_LOOK m the way it would go;
     // else, or with no throttle, it is stalled and holds, in gear: it does not roll on down the bed either)
