@@ -24,7 +24,8 @@
 //     (alone, the host, the world server); a guest asks with a claim (claims.js: vehicle_fuel, vehicle_fix) and is paid back if
 //     it is refused.
 //   - The engine is heard (enginesound.js): the driver's own voice follows the physics' revs; the others' are made from the revs
-//     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far.
+//     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far. The dashboard (ui/dashboard.js)
+//     shows the speed, the gear, the fuel and the condition to whoever sits in one.
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
@@ -45,6 +46,7 @@ import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
 import { areCouple } from './social.js';
 import { brandName } from './brands.js';
 import { create as engineVoice, listen as engineEar, Gearbox, HEAR } from './enginesound.js';
+import { Dashboard } from './ui/dashboard.js';
 import { ITEMS, FUEL_CAN_CL } from './items.js';
 import { CLAIMS } from './claims.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
@@ -73,6 +75,7 @@ const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair po
 const PRELOAD_NEAR = 30;         // m: this near one, the physics engine is loaded ahead
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
 const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
+const DASH_OFF = apagada('dashboard');
 // Repairs: a quarter of the damage (and the worst dent) a stroke of the hammer, for FIX_COST; without an anvil or a workbench
 // within BUILD_STATION_REACH, never better than FIELD_FIX of damage (60 %: a patch-up on the road)
 const FIX_DM = 250, FIELD_FIX = 400, FIX_COST = [['lingote_hierro', 1]], FIX_AT = new Set(['yunque', 'banco']);
@@ -186,6 +189,7 @@ export class Vehicles {
     if (this.drive) { try { this.drive.stop(); } catch (e) { console.warn(e); } }
     this.eng?.stop({ now: true }); this.eng = null;
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
+    Dashboard.hide();
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
@@ -245,6 +249,7 @@ export class Vehicles {
     }
     this.walls();
     if (this.remote.size) this.sound(dt);
+    if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
   // older game's has only its speed: a gearbox here guesses its revs), where each is drawn; none past earshot or once its
@@ -260,6 +265,17 @@ export class Vehicles {
       if (!R.eng) { R.eng = engineVoice({ remote: true }).at(P.x, P.y, P.h); if (g.time - R.born < 1.5) R.eng.start(); }
       R.eng.at(P.x, P.y, P.h).set(rpm, th, th);
     }
+  }
+  // The dashboard of whoever sits in one: the driver's from the physics, the passenger's from the driver's 'vh' and the record
+  gauges() {
+    const S = this.seat, e = S && this.find(S.id);
+    if (!e || DASH_OFF) { Dashboard.hide(); return; }
+    const D = this.drive, T = specOf(e.rec.k).tank;
+    let v = 0, fuel = e.rec.f ?? T, dm = e.rec.dm || 0, gear = 0;
+    if (S.seat === 0 && D?.ok) { v = D.v; fuel = D.fuel; dm = D.dm; gear = D.rpm ? D.box.gear : 0; }
+    else { const R = this.remote.get(S.id); if (R && this.game.time - R.at < LIVE_FOR) { v = R.v || 0; gear = Number.isInteger(R.g) ? R.g : 0; } }
+    if (!Dashboard.shown) Dashboard.show();
+    Dashboard.update({ kmh: v * 3.6, fuel: fuel / T, cond: 1 - dm / 1000, gear });
   }
   // The one this player drives, each step: is it still theirs; the record every few seconds; what it hit; 'vh'
   driving(dt) {
@@ -463,6 +479,7 @@ export class Vehicles {
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
     this.seat = null; this.drive = null;
     if (this.eng) { this.eng.stop(); this.eng = null; }
+    Dashboard.hide();
     if (D) {
       // (the engine stopped, to the others at once: not when its 'vh' stop coming)
       if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, 0));
@@ -773,6 +790,7 @@ export class Vehicles {
     if (!S) return '';
     if (S.seat === 1) return { text: t('vehicle.get_out'), key: 'E' };
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
+    if (!DASH_OFF) return { text: t('vehicle.get_out'), key: 'E' };   // (the speed and the fuel: on the dashboard)
     const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);
     return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'E', text2: t('vehicle.get_out') };
   }
