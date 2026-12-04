@@ -9,7 +9,8 @@
 //     handbrake (the rear wheels lock and slide).
 //   - The ground under it (asked per tile, cached): grip (the wheels' friction slip), rolling resistance and the top speed
 //     each surface allows: about 25 m/s on roads and paths, less on grass, forest, sand, mud and snow; rain makes the soil
-//     slipperier and heavier. Deep water slows it hard (the bed is the ground: physics3d.js).
+//     slipperier and heavier. Deep water slows it hard (the bed is the ground: physics3d.js), and past DROWN the engine only
+//     takes it towards shallower water, either gear.
 //   - What moves round it (other players, neighbours, children, animals, other vehicles) goes in as kinematic bodies a few
 //     metres round: it stops against them. A player hit faster than KNOCK_V is thrown (down.js 'thrown', in their own game:
 //     vehicles.js sends it); never a child, who only stops it.
@@ -18,7 +19,7 @@ import { Physics3D } from './physics3d.js';
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
 import { inBounds, distToPath } from './world/village.js';
-import { dxOf } from './world/planet.js';
+import { dxOf, wrapX } from './world/planet.js';
 
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/defender.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
@@ -55,7 +56,8 @@ const FOOT_G = 0.6;   // (the foot brake's own push on the body, in g, on top of
 const RAMP = { throttleIn: 2.2, throttleOut: 4, brakeIn: 4, brakeOut: 6, steerIn: 1.5, steerOut: 2.6, reverseHold: 0.25, still: 0.6 };
 export const KNOCK_V = 5;          // m/s: a player hit faster is thrown (down.js)
 const CRASH_DV = 4, DENT_PER = 30; // a change of speed over CRASH_DV m/s in one step is a hit: DENT_PER damage per m/s more
-const WADE = 0.6, DROWN = 0.95;    // m of water: from WADE it slows, from DROWN it goes no further forwards (only back out)
+const WADE = 0.6, DROWN = 0.95;    // m of water: from WADE it slows, from DROWN it goes no deeper (only out, forwards or back)
+const DEEP_LOOK = 2.5;             // m ahead (or behind, in reverse) where the water is looked at past DROWN
 const MOVER_R = 16, MOVER_EVERY = 6;   // m round it where what moves is a body; every so many steps they are looked at again
 // Fuel (cl/s): idling, and with the throttle (some more the faster: about 16 l/100 km flat out)
 const FUEL_IDLE = 0.022, FUEL_K = 0.06, FUEL_V = 0.16;
@@ -172,12 +174,15 @@ export class Drive {
     const vmax = this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back;
     let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / 2);
     if (depth > WADE) F *= 0.3;
-    if (depth > DROWN && this.gear > 0) F = 0;
+    // (past DROWN, either gear: the engine only takes it towards shallower water, by the depth DEEP_LOOK m the way it would go;
+    // else, or with no throttle, it is stalled and holds, in gear: it does not roll on down the bed either)
+    let stall = false;
+    if (depth > DROWN) { const s = this.gear * DEEP_LOOK, ahead = F ? this.game.world.waterDepth?.(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) || 0 : Infinity; if (ahead > depth - 0.02) { F = 0; stall = true; } }
     F *= this.gear;
     // Brakes: the wheels' own (an impulse a step, a wheel) only stop it in proportion to its speed (from 20 m/s, 0.35 g on
     // average, m-coche), so the foot brake also pushes the body back itself (FOOT_G at most, the ground's grip allowing, with
     // a wheel on the ground); the handbrake locks the rear ones
-    const per = S.mass * G / 4 * h, footB = this.brake * per * 0.85, coast = !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
+    const per = S.mass * G / 4 * h, footB = this.brake * per * 0.85, coast = stall ? per * 0.85 : !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
     for (let i = 0; i < 4; i++) {
       const rear = i >= 2, handOn = this.hand && rear;
       const brk = handOn ? per * 1.4 : footB || coast;
@@ -189,7 +194,7 @@ export class Drive {
     c.updateVehicle(h, WHEEL_FILTER);
     // Rolling resistance and the air (and the water), against the way it goes
     const roll = crr * S.mass * G * Math.min(1, av / 0.5), air = AIR * v * v, water = depth > 0.3 ? S.mass * Math.min(4, depth * 3) * av * 0.25 : 0;
-    const foot = this.brake && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, this.brake * FOOT_G * G * Math.min(1, mu) * h) * S.mass : 0;
+    const bk = stall ? 1 : this.brake, foot = bk && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, bk * FOOT_G * G * Math.min(1, mu) * h) * S.mass : 0;
     const drag = (roll + air + water) * Math.sign(v) * h + foot * Math.sign(v);
     if (drag) b.applyImpulse({ x: -fwd.x * drag, y: 0, z: -fwd.z * drag }, true);
     // Fuel
