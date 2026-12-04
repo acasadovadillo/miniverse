@@ -9,10 +9,11 @@
 //     game from before sends none: live.js then draws that player with the lerp of before, smoother than arrival times).
 //   - A pause in the messages (someone standing still sends one a second): the last place is held until one message
 //     interval before the new one, so the first step after standing does not crawl over the whole pause. Only after
-//     standing (the last two within STILL m): a moving sender whose messages paused goes on along the line (held, it
-//     stood still and then rushed, after going back from where it had been drawn ahead).
+//     standing: the last two within STILL m, or the new one much slower from the last than the last came (under SLOWER of
+//     that speed: it stopped short there and sent once, then moved on). A moving sender whose messages paused goes on along
+//     the line (held, it stood still and then rushed, after going back from where it had been drawn ahead).
 //   - Pure: no game, no three. ?interp=0 (opciones.js): the remote players as before (the lerp towards the last message).
-export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, VMAX: 15, RUN: 1000, GAP: 300, STILL: 0.05, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
+export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, VMAX: 15, RUN: 1000, GAP: 300, STILL: 0.05, SLOWER: 0.5, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
 
 export class Track {
   constructor(o = {}) { this.o = { ...INTERP, ...o }; this.s = []; this.off = undefined; }
@@ -37,7 +38,10 @@ export class Track {
     // (without ts, two that arrive together were sent a message apart: spread, or the step between them would be a leap)
     if (L && !Number.isFinite(ts) && t - L.t < o.MINDT) t = L.t + o.MINDT;
     const P = s[s.length - 2];
-    if (L && t - L.t > o.GAP && (!P || Math.hypot(L.x - P.x, L.y - P.y) < o.STILL)) s.push({ t: t - o.STEP, x: L.x, y: L.y, z: L.z, ts: L.ts });
+    if (L && t - L.t > o.GAP) {
+      const came = P ? Math.hypot(L.x - P.x, L.y - P.y) : 0;
+      if (!P || came < o.STILL || (L.t > P.t && Math.hypot(x - L.x, y - L.y) / (t - L.t) < o.SLOWER * came / (L.t - P.t))) s.push({ t: t - o.STEP, x: L.x, y: L.y, z: L.z, ts: L.ts });
+    }
     s.push({ t, x, y, z, ts });
     if (s.length > o.KEEP) s.splice(0, s.length - o.KEEP);
     return !L;
