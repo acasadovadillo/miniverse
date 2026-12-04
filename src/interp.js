@@ -8,9 +8,11 @@
 //     smallest delay seen (off), which follows a slow drift. Without ts the arrival time is used, spread MINDT apart (a
 //     game from before sends none: live.js then draws that player with the lerp of before, smoother than arrival times).
 //   - A pause in the messages (someone standing still sends one a second): the last place is held until one message
-//     interval before the new one, so the first step after standing does not crawl over the whole pause.
+//     interval before the new one, so the first step after standing does not crawl over the whole pause. Only after
+//     standing (the last two within STILL m): a moving sender whose messages paused goes on along the line (held, it
+//     stood still and then rushed, after going back from where it had been drawn ahead).
 //   - Pure: no game, no three. ?interp=0 (opciones.js): the remote players as before (the lerp towards the last message).
-export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, VMAX: 15, RUN: 1000, GAP: 300, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
+export const INTERP = { DELAY: 100, EXTRA: 250, SNAP: 4, VMAX: 15, RUN: 1000, GAP: 300, STILL: 0.05, STEP: 100, MINDT: 50, KEEP: 12, DRIFT: 0.002, JUMP: 5000 };
 
 export class Track {
   constructor(o = {}) { this.o = { ...INTERP, ...o }; this.s = []; this.off = undefined; }
@@ -34,7 +36,8 @@ export class Track {
     if (L && t <= L.t) t = L.t + 1;   // (a quicker message than any before moves the clock: always after)
     // (without ts, two that arrive together were sent a message apart: spread, or the step between them would be a leap)
     if (L && !Number.isFinite(ts) && t - L.t < o.MINDT) t = L.t + o.MINDT;
-    if (L && t - L.t > o.GAP) s.push({ t: t - o.STEP, x: L.x, y: L.y, z: L.z, ts: L.ts });
+    const P = s[s.length - 2];
+    if (L && t - L.t > o.GAP && (!P || Math.hypot(L.x - P.x, L.y - P.y) < o.STILL)) s.push({ t: t - o.STEP, x: L.x, y: L.y, z: L.z, ts: L.ts });
     s.push({ t, x, y, z, ts });
     if (s.length > o.KEEP) s.splice(0, s.length - o.KEEP);
     return !L;
