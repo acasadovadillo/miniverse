@@ -402,3 +402,41 @@ Cosas que **chocan** con decisiones o reglas ya tomadas:
 - "Ciudad con estrellas" y "policía": no hay ciudad, y la ley actual es un registro único por jugador.
 - "Interiores cargados por cercanía": ver arquitectura; hoy ya se entra sin pantalla de carga.
 - "Rapier para el ragdoll": sustituiría un sistema que ya funciona y se sincroniza.
+
+---
+
+## Cambios de la Fase 0 (guardado, 2026-12-04)
+
+Lo que se guarda ahora y cuándo, después de los cambios de esta fase.
+
+**Objetos sueltos del suelo** (src/groundsave.js, src/gather.js reset, src/game.js snapshot)
+- Antes vivían solo en memoria. Ahora van en la partida como `groundDrops`, y en el mundo compartido son una clave más de SHARED (src/livesync.js). Así entran en el blob del mundo (live.js worldOf) cada vez que se guarda: cada 60 s en el navegador del servidor, cada 3 min en GitHub, con /stop y en las copias de backups/.
+- Al volver a abrir el mundo (reinicio del servidor, o la partida de un jugador solo) se ponen otra vez en el suelo, quietos y listos para coger, con el mismo identificador de red (nid). Quien entra después también los ve, porque van en el mundo que se le manda.
+- Límites: como mucho 400 (los más nuevos) y cada uno 48 h reales desde que cayó. Quien lleva el mundo quita los caducados al guardar y avisa a los demás, como si alguien los hubiera cogido. Lo que se suelta al morir conserva el tiempo que le quedaba.
+- Solo el suelo del mundo: lo de las cuevas sigue sin guardarse (cada cueva es de cada jugador). Un invitado nunca guarda el suelo del mundo compartido en su propia partida (guestSave pone el suyo). Un mundo o una partida de antes, sin la lista: suelo vacío, como antes. Un juego de antes lo ignora y lo vuelve a guardar tal cual.
+- Coste medido (página de prueba, unas 3 veces más lenta que el juego): con 400 objetos, guardar 1-2 ms (una vez por guardado), cargar 0,4 ms (una vez), 0,2 ms por fotograma en gather.update y 0,24 ms en dibujarlos. Se dibujan solo los que están a menos de 96 m del jugador (src/three/fx.js updateDrops; antes se dibujaban todos los de la escena). Sin objetos: 0,003-0,013 ms. La lista ocupa unos 33 KB con 400.
+- `?drops=0`: ni se guardan ni se recuperan, como antes.
+
+**GitHub no bloquea los guardados** (src/github.js timedFetch, src/accounts.js)
+- Toda petición a GitHub tiene un tiempo máximo (AbortController): 30 s, más 1 s por cada 150 KB que se suben (un mundo de 1 MB, 37 s; uno de 32 MB, unos 4 min). Pasado ese tiempo falla como «sin conexión» y el siguiente guardado lo vuelve a intentar. El límite cubre también la lectura de la respuesta.
+- Las subidas van en su propia cola. Un guardado local (IndexedDB del navegador del servidor, la copia para backups/ y la partida de cada jugador) ya no espera a que acabe una subida lenta o colgada. Medido con una subida colgada: el guardado local siguiente tardó 2-68 ms, y la subida falló sola a los 30,1 s.
+- Mientras hay una subida en marcha, los guardados automáticos no ponen otra en cola. Las pedidas (/stop, /save-all, salir) sí, detrás de ella.
+
+**Cierre brusco del servidor** (multijugador.py)
+- Las copias de backups/ (y ops.json, la lista blanca, los vetos, los ajustes y los secretos) se escriben primero en un archivo aparte, se pasan al disco (fsync) y luego se cambia el nombre, y también se pasa al disco la carpeta. Un corte de luz no deja una copia a medias.
+- El relay recibe el mundo cifrado cada vez que el servidor guarda (cada 60 s), pero solo escribe una copia cada 15 min. Ahora recuerda la última que no escribió. Con un segundo Ctrl+C, o si Python falla (atexit), la escribe en backups/ antes de salir. Lo que se pierde en ese caso baja de hasta 15 min a como mucho 60 s. Con SIGKILL o un apagón no se puede hacer nada; ahí siguen valiendo IndexedDB (60 s) y GitHub (3-4 min). Mientras se vuelve a una copia (/restore), no se escribe.
+
+**Sitio para los vehículos** (src/world/vehiclerec.js)
+- Decidido: los vehículos van en el trozo del mundo donde están, como las barcas (`d.boats`) y las carretillas y carros (`d.pushed`). Es `d.vehicles[id] = { k, x, y, a, f, dm, o, by }`: k es el tipo (el id de src/brands.js, 'offroad'; nunca el nombre de la marca), a el giro, f la gasolina en centilitros enteros, dm los daños de 0 a 1000, o el dueño y by quién conduce. Lo que añada una versión más nueva se guarda tal cual.
+- Así se guarda con el mundo y viaja a los demás jugadores con los cambios de los trozos (una operación por vehículo, nunca la capa entera). Un cambio de esa capa no vuelve a construir el trozo (live.js applyChunk). Comprobado: un vehículo sobrevive al cifrado y al reinicio del mundo con todos sus campos, pasa de un trozo a otro y quien lleva el mundo acepta el de un invitado.
+- Para la Fase 1 queda: la posición en marcha va con el estado del conductor (muchas veces por segundo), y el registro del trozo se escribe al parar o cada pocos segundos. El arbitraje de `by` es como el de `d.pushed` en src/barrow.js.
+
+**Qué se guarda ahora, resumido**
+
+| Qué | Dónde | Cuándo |
+|---|---|---|
+| Construcciones, suelo, cultivos, cofres, barcas, carros, carretillas, vehículos (sitio listo) | Trozos del mundo (deltas) | 60 s local, 3-4 min GitHub, 15 min backups/, al cerrar |
+| Objetos sueltos del suelo del mundo (hasta 400, 48 h) | `groundDrops` en SHARED | Igual que el mundo |
+| Lo de todos (animales, granja, ley, misiones…) | SHARED | Igual que el mundo |
+| Última copia si el relay se cierra de golpe (segundo Ctrl+C, fallo de Python) | backups/ | Al salir (como mucho 60 s de antigüedad) |
+| Sigue sin guardarse | — | Fauna salvaje y criaturas (se regeneran), objetos sueltos dentro de las cuevas, la barca mientras alguien rema, el caballo montado por un invitado |
