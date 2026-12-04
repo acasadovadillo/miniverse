@@ -59,6 +59,7 @@ const COLLIDE_NEAR = 40;         // m: those this near are walls for whoever wal
 const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair pose puts them SEAT_HIP over its h (three/actors.js)
 const PRELOAD_NEAR = 30;         // m: this near one, the physics engine is loaded ahead
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
+const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
 
 // The host, with the changes of a guest's chunk (k), before applying them (live.js 'w'): only the field 'vehicles'. Pure.
 // op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's
@@ -559,9 +560,13 @@ export class Vehicles {
     if (this.decides()) this.lastLive.set(m.id, { x: wrapX(m.x), y: m.y, a: m.a, by: peer.id, at: g.time });
   }
   // 'vhit': another's vehicle hit this player hard: thrown (down.js), along its way
+  // Only from whoever this game sees driving that vehicle, fresh, near this player and about that fast: a 'vhit' from
+  // anywhere else (a modified game, a late one) throws nobody
   hitBy(conn, peer, m) {
     const g = this.game, p = g.player;
     if (!p || this.seat || !Number.isFinite(m.vx) || !Number.isFinite(m.vy) || !Number.isFinite(m.v) || m.v < KNOCK_V) return;
+    const R = validVehicleId(m.id) ? this.remote.get(m.id) : null;
+    if (!R || R.by !== peer?.id || g.time - R.at > HIT_FRESH || Math.hypot(dxOf(R.last.x, p.x), R.last.y - p.y) > HIT_NEAR || m.v > Math.abs(R.v) + HIT_SLACK) return;
     const k = Math.min(1, m.v / 20);
     if (g.down?.knock('thrown', { v: [m.vx * 0.55, 2.5 + 3 * k, m.vy * 0.55], s: 2 + 2 * k })) Audio.noiseHit?.(110, 0.25, 0.6);
   }
