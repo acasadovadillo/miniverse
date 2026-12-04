@@ -5072,5 +5072,12 @@
  "npc.news.assault.shy": ["I heard about {who}… please don't be angry with me."],
  "npc.news.assault.gruff": ["You hit {who}. Try that with me and see."],
  "npc.pair.news.assault": ["{name} punched {who}, did you see?", "{name} and {who} came to blows."],
- "journal.news.assault": "that you punched {who}"
+ "journal.news.assault": "that you punched {who}",
+ "boat.taken_first": "Someone else took that boat first",
+ "gui.chest.lock_wait": "Opening the chest…",
+ "gui.chest.lock_busy": "{name} is using this chest: wait until they close it",
+ "net.cut": "Connection lost: reconnecting…",
+ "net.back": "Connected again",
+ "gui.chest.in_use": "{name} has it open: wait until they close it",
+ "github.timeout": "GitHub is not answering: it will be tried again in a while."
 }

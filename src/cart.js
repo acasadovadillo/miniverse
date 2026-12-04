@@ -157,6 +157,8 @@ export class Cart {
     if (this.off) return t('cart.off');
     if (!p || g.gamemode === 'spectator' || g.scene !== w || !o?.tile || o.fixed || o.unknown || !this.isAt(o.tile)) return t('cart.cant_here');
     if (this.rec || g.barrow?.pushing) return t('carry.hands_full');
+    const used = g.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js)
+    if (used) return used;
     if (p.boat || p.aboard || p.swim || p.pose) return t('carry.cant_take_here');
     if (!a) return t('cart.no_horse');
     if (a.rider && a.rider !== me()) return t('horse.whistle.ridden', { who: L?.nameOf?.(a.rider) || t('horse.someone'), name: a.name });

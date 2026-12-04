@@ -14,12 +14,24 @@ import { BUILDABLE } from './buildables.js';
 import { randomId } from './carry-items.js';
 import { HOLD_X } from './input.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
 
 const REACH = 2.6, BEHIND = 0.7;   // desde dónde se sube y a qué distancia del que rema se va sentado
 const DEEP_BOARD = 0.3;   // (m of dive, entities.js: deeper than this, no boat is offered)
+// Untying a moored boat, playing together: whoever runs the world says who got it (boatsLost, live.js 'boatno'), so two
+// never row the same boat. ?boatlock=0: as before. LOST_WAIT: s after untying in which a «no» still counts
+export const BOATS_ON = !apagada('boatlock');
+const LOST_WAIT = 10;
+// Pure: the moored boats a guest's changes of a chunk (ops) untie that are not there to untie in d, that chunk as whoever
+// runs the world has it: another took them first, or the guest may not touch that chunk (edit false). Their ids
+export function boatsLost(d, ops, edit = true) {
+  const out = [], have = d?.boats || {};
+  for (const [f, c, v] of Array.isArray(ops) ? ops : []) if (f === 'boats' && typeof c === 'string' && v === undefined && (!edit || !have[c])) out.push(c);
+  return out;
+}
 
 export class Crew {
-  constructor(game) { this.game = game; this.mate = null; }
+  constructor(game) { this.game = game; this.mate = null; this.took = null; }
   get p() { return this.game.player; }
   reset() { if (this.p) this.p.aboard = null; this.mate = null; }
   // El jugador que lleva la barca, por su id (null si ya no está en el mundo)
@@ -121,8 +133,9 @@ export class Crew {
   embark(b) {
     const g = this.game, p = this.p;
     if (g.carry?.refuse('boat') || g.carry?.boatGuard(b)) return;
-    const load = g.carry?.loadOf(b);
+    const load = g.carry?.loadOf(b), at = [p.x, p.y];
     if (!g.world.unmoorBoat(b)) return;   // (se la ha llevado otro)
+    this.untied(b, 'row', at);
     Object.assign(p, { boat: true, x: b.x, y: b.y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, wading: false });
     if (load) g.carry.fromBoat(b, false, load);
     g.carry?.syncArms();
@@ -134,10 +147,26 @@ export class Crew {
     if (g.carry?.boatGuard(b)) return;
     const load = g.carry?.loadOf(b);
     if (!g.world.unmoorBoat(b)) return;
+    this.untied(b, 'parts');
     if (load) g.carry.fromBoat(b, true, load);   // (its big thing, on the shore: never lost)
     for (const [m, n] of BUILDABLE.barca?.cost || []) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); }
     Audio.pickup();
     g.onSave?.();
+  }
+  // (a guest) A moored boat untied here, to row it or take it apart: remembered a moment, in case whoever runs the world says
+  // another took it first (lost)
+  untied(b, kind, at = null) { const L = this.game.live; this.took = BOATS_ON && L?.guest && L.joined ? { id: b.id, kind, at, t: this.game.time } : null; }
+  // (a guest) Whoever runs the world says these boats were not there to untie (live.js 'boatno'): rowing one, back to where
+  // you stood; taken apart, its materials go back (what is left of them)
+  lost(ids) {
+    const g = this.game, p = this.p, T = this.took;
+    if (!T || !Array.isArray(ids) || !ids.includes(T.id) || !(g.time - T.t <= LOST_WAIT)) return false;
+    this.took = null;
+    if (T.kind === 'row' && p?.boat && !p.aboard) { p.boat = false; if (T.at) [p.x, p.y] = T.at; p.vx = p.vy = 0; g.carry?.syncArms(); }
+    else if (T.kind === 'parts') for (const [m, n] of BUILDABLE.barca?.cost || []) g.inv.remove(m, Math.min(n, g.inv.count(m)));
+    else return false;
+    hud.toast(t('boat.taken_first'), 'warn'); Audio.error?.();
+    return true;
   }
   mooredAction(b) { const C = this.game.carry; return { text: C?.dropFirst('boat') || C?.boatGuardText(b) || 'Subir a la barca', run: () => this.embark(b), alt: { text: 'Desmontar la barca', hold: HOLD_X, run: () => this.dismantle(b) } }; }
   // Dying while rowing (combat.js, before keepInventory is looked at): the boat stays moored where you are (it used to be

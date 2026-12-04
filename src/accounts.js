@@ -47,6 +47,12 @@ let data = null;            // su partida descifrada
 let remoteSha, lastUpload = 0, changed = false, queue = Promise.resolve();
 let worldKey = Promise.resolve(null), chores = null;   // la clave del mundo compartido (se va abriendo) y las tareas del admin
 let worldSha, worldUploaded = 0, worldQueue = Promise.resolve();   // el mundo compartido: su sha y cuándo se subió
+// The uploads go in queues of their own (Phase 0 of the expansion): a slow or hung upload to GitHub no longer holds the saves
+// on this computer that come after it (each request has a time limit too: github.js timedFetch). Busy: uploads queued or
+// on their way, so that an automatic save does not queue another meanwhile. storeN: the game's changes, counted, so that an
+// upload of older bytes does not mark newer ones as uploaded
+let upQueue = Promise.resolve(), upBusy = 0, storeN = 0;
+let worldUpQueue = Promise.resolve(), worldUpBusy = 0;
 let damaged = null;         // la partida de GitHub que no se ha podido abrir al entrar: lo que se puede hacer (ver begin)
 let worldKeyError = '';     // (el admin) por qué no se ha podido abrir la llave del mundo
 let renewing = null;        // (el admin, al entrar) su cuenta, si GitHub ya no acepta su token: pega uno nuevo (renewToken)
@@ -328,7 +334,7 @@ export const Profile = {
     // (the local world of before, if there is one, stays with it: an old version still plays it; this one has it as a single-player
     // game: slots.js)
     data = { format: 'pueblo-brotes', version: 1, exportedAt: new Date().toISOString(), save: save && { ...save, savedAt: Date.now() }, deltas: [...deltas], ...(data?.local ? { local: data.local } : {}) };
-    changed = true;
+    changed = true; storeN++;
     return this.persist({ upload });
   },
   // ---------- Single-player games (SINGLE PLAYER in the main menu: slots.js) ----------
@@ -344,21 +350,31 @@ export const Profile = {
   // Removes it here and on GitHub (it cannot be undone from the game)
   removeSingle(id) { return Slots.remove(id); },
   // Devuelve { local, remote } (remote: true si se ha subido, false si falló y null si no tocaba)
+  // (the upload goes on in its own queue: the next save here does not wait for it, only whoever asked for this one does)
   persist({ upload = false } = {}) {
     const run = async () => {
       if (!me) return { local: false, remote: null };
-      const bytes = await seal(me.key, me.salt, data);
+      const who = me, n = storeN, bytes = await seal(me.key, me.salt, data);
       let local = true;
       try { await db.put('vaults', { bytes, savedAt: timeOf(data) }, me.id); } catch { local = false; }
-      if (!upload && !(changed && Date.now() - lastUpload > UPLOAD_EVERY && Date.now() - uploads.game.at > RETRY_AFTER)) return { local, remote: null };
-      try {
-        remoteSha = await putFile(me.token, DATA_REPO, dataFile(me.id), bytes, `Partida de ${me.name}`, remoteSha);
-        lastUpload = Date.now(); changed = false; this.lastError = '';
-        uploaded('game');
-        return { local, remote: true };
-      } catch (e) { this.lastError = e.message; uploaded('game', e); return { local, remote: false }; }
+      if (!upload && !(changed && !upBusy && Date.now() - lastUpload > UPLOAD_EVERY && Date.now() - uploads.game.at > RETRY_AFTER)) return { local, remote: null };
+      return { local, remote: this.uploadGame(who, bytes, n) };   // (a promise inside an object: the queue does not wait for it)
     };
-    return (queue = queue.then(run, run));
+    const p = (queue = queue.then(run, run));
+    return p.then(async r => ({ local: r.local, remote: await r.remote }));
+  },
+  // Uploads a sealed game to GitHub, after the uploads before it: true if it went, false if it failed
+  uploadGame(who, bytes, n) {
+    upBusy++;
+    const job = async () => {
+      try {
+        remoteSha = await putFile(who.token, DATA_REPO, dataFile(who.id), bytes, `Partida de ${who.name}`, remoteSha);
+        lastUpload = Date.now(); if (storeN === n) changed = false; this.lastError = '';
+        uploaded('game');
+        return true;
+      } catch (e) { this.lastError = e.message; uploaded('game', e); return false; } finally { upBusy--; }
+    };
+    return (upQueue = upQueue.then(job, job));
   },
 
   // ---------- Solo el admin ----------
@@ -459,20 +475,32 @@ export const Profile = {
   // Devuelve true si se ha subido, false si falló y null si no tocaba
   // (el mundo del servidor, además, guarda siempre su copia en este navegador, y se la pasa siempre al servidor para sus
   // copias: así las hay aunque GitHub falle)
+  // (the upload goes on in its own queue: the next save here, and the copy for the server's backups/, do not wait for it)
   storeWorld(world, { upload = false } = {}) {
     const run = async () => {
       const key = await worldKey;
-      if (!me || !key) return false;
-      const later = !upload && (Date.now() - worldUploaded < UPLOAD_EVERY || Date.now() - uploads.world.at < RETRY_AFTER);
-      if (later && !me.server) return null;
-      const savedAt = Date.now(), bytes = await sealWorld(key, { format: 'miniverse-mundo', savedAt, by: me.id, ...world });
-      if (me.server) { await db.put('vaults', { bytes, savedAt }, SERVER_COPY).catch(() => {}); this.onWorldBytes?.(bytes); }
-      if (later || !me.token) return null;
-      try { worldSha = await putFile(me.token, DATA_REPO, WORLD_FILE, bytes, `Mundo compartido (${me.name})`, worldSha); worldUploaded = Date.now(); uploaded('world'); if (!me.server) this.onWorldBytes?.(bytes); return true; }
-      catch (e) { this.lastError = e.message; worldSha = undefined; uploaded('world', e); return false; }
+      if (!me || !key) return { up: false };
+      const who = me, later = !upload && (worldUpBusy > 0 || Date.now() - worldUploaded < UPLOAD_EVERY || Date.now() - uploads.world.at < RETRY_AFTER);
+      if (later && !who.server) return { up: null };
+      const savedAt = Date.now(), bytes = await sealWorld(key, { format: 'miniverse-mundo', savedAt, by: who.id, ...world });
+      if (who.server) { await db.put('vaults', { bytes, savedAt }, SERVER_COPY).catch(() => {}); this.onWorldBytes?.(bytes); }
+      if (later || !who.token) return { up: null };
+      return { up: this.uploadWorld(who, bytes) };   // (a promise inside an object: the queue does not wait for it)
     };
-    return (worldQueue = worldQueue.then(run, run));
+    const p = (worldQueue = worldQueue.then(run, run));
+    return p.then(r => r.up);
   },
+  // Uploads the sealed world to GitHub, after the uploads before it: true if it went, false if it failed
+  uploadWorld(who, bytes) {
+    worldUpBusy++;
+    const job = async () => {
+      try { worldSha = await putFile(who.token, DATA_REPO, WORLD_FILE, bytes, `Mundo compartido (${who.name})`, worldSha); worldUploaded = Date.now(); uploaded('world'); if (!who.server) this.onWorldBytes?.(bytes); return true; }
+      catch (e) { this.lastError = e.message; worldSha = undefined; uploaded('world', e); return false; } finally { worldUpBusy--; }
+    };
+    return (worldUpQueue = worldUpQueue.then(job, job));
+  },
+  // (tests) Uploads still queued or on their way: { game, world }
+  get uploadsBusy() { return { game: upBusy, world: worldUpBusy }; },
   // El mundo cifrado tal cual se guardaría ahora (para una copia con nombre: ver /backup y /restore en server.js), o null
   async worldBytes(world) {
     const key = await worldKey;

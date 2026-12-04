@@ -12,6 +12,8 @@ servidor-chrome/
 # La copia de lo publicado que multijugador.py sirve al mundo del servidor (la saca de git: ver publish_copy)
 .publicado/
 ajustes.json
+# (their half-written copies: multijugador.py writes <name>.nuevo and renames it; a sudden end may leave one behind)
+*.nuevo
 
 # Cifras y capturas del banco de medidas (banco.py)
 .banco/

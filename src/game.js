@@ -18,6 +18,7 @@ import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { MapView } from './ui/map.js';
 import { Inventory } from './inventory.js';
 import { Gathering } from './gather.js';
+import { dropsToSave } from './groundsave.js';
 import { RoomWatch, shelterOn } from './structure.js';
 import { Crafting } from './crafting.js';
 import { STATIONS } from './recipes.js';
@@ -38,6 +39,7 @@ import { HorseCare } from './horsecare.js';
 import { HorseLead } from './horselead.js';
 import { HorseActs } from './horseacts.js';
 import { Saddlebags } from './saddlebags.js';
+import { ChestLock } from './chestlock.js';
 import { Freshness } from './freshness.js';
 import { Steps } from './steps.js';
 import { PlayTime } from './playtime.js';
@@ -233,6 +235,7 @@ export class Game {
     this.ranch = this.addSystem(new Ranch(this));
     this.horse = this.addSystem(new Horse(this));   // the horse from the saddle: bond, whistle (N), gallop stamina, spooks (Plan F, src/horse.js)
     this.saddlebags = this.addSystem(new Saddlebags(this));   // the horse's saddlebags: shared with the couple, one writer at a time (Plan F, src/saddlebags.js)
+    this.chestlock = this.addSystem(new ChestLock(this));   // a chest of the world: one writer at a time, playing together (src/chestlock.js)
     this.freshness = this.addSystem(new Freshness(this));   // the catch going off, and cleaning and salting it (src/freshness.js)
     this.horsecare = this.addSystem(new HorseCare(this));   // what the horse eats and drinks, its shoes, being sore (Plan R4-2, src/horsecare.js)
     this.horselead = this.addSystem(new HorseLead(this));   // led by the reins, and tied (Plan R4-4, src/horselead.js)
@@ -367,7 +370,7 @@ export class Game {
     camFromSave(save.cam3d);
     this.money = save.money ?? 100;
     this.addMoney(0);
-    this.gather.reset();
+    this.gather.reset(save);   // (with what lay on the world's ground: groundsave.js)
     const p = { ...save.player };
     // Plan CR P6: a character of before the new creator gets its MakeHuman head and body once, from its look (folk.js), kept in
     // look.mh so that a haircut does not change its face; the creator is offered once to retouch it (menus.js offerRetouch;
@@ -438,7 +441,7 @@ export class Game {
       seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
       ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: true, v: this.house.v }, money: this.money,
-      pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
+      groundDrops: dropsToSave(this), pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
     this.hook('save', out);
@@ -947,6 +950,8 @@ export class Game {
   takeBackpack(o) {
     const sc = this.scene, inv = this.inv;
     if (!this.backpackAt(o)) return;
+    const used = this.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js; the host would refuse it)
+    if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return; }
     const inside = sc.chestAt(...o.tile) || [], full = inside.some(Boolean);
     if (!inv.equip.espalda) {
       if (sc.unplace(o) === false) return;
@@ -994,6 +999,8 @@ export class Game {
     if (this.scene === this.world && o.tile && !this.world.ownAt(o.layer || 'placed', o.tile[0], o.tile[1]) && this.build.lived(o.tile)) return false;   // (of a place where somebody lives)
     const held = this.business?.protects(o) || this.tables?.protects(o);   // (what a business uses: business.js; a table with a game on it: tablegames.js)
     if (held) { this.gather.float(held, '#ffb0a0'); Audio.error(); return false; }
+    const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
+    if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
     if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); this.carry.giveParts(o.placed); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
     // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve

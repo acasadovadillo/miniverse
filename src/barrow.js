@@ -205,6 +205,8 @@ export class Barrow {
     if (p.boat || p.aboard) return t('carry.not_riding');
     if (p.swim || p.pose) return t('carry.cant_take_here');
     if (g.scene !== w || !o?.tile || o.fixed || o.unknown || !this.isAt(o.tile)) return t('barrow.cant_here');
+    const used = g.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js)
+    if (used) return used;
     // (on a rock, in the air or in a tower's stairs: once pushing, those are walls, and collide would throw you off at once)
     const near = w.collidersNear(o.x, o.y);
     if (p.floor > 0.02 || p.airborne || near.some(c => c.spiral && Math.hypot(c.x - p.x, c.y - p.y) < c.r + BODY)) return t('barrow.cant_here');

@@ -19,7 +19,7 @@ import { Petals } from './wedding3d.js';
 import { FOUNTAIN_U } from './fountain3d.js';
 import { WALL_H } from './build3d.js';
 import { WATER_Y } from './terrain.js';
-import { nearX } from '../world/planet.js';
+import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
@@ -73,6 +73,7 @@ const HEAD_UNDER = 0.42, SWIM_EYE = 0.7;   // (as entities.js and engine.js: onl
 // DRIP_WET (at most DRIPS falling). The air is worked out here, from the climate at the player, once every AIR_EVERY s
 // (people within 15 m share it); under a roof, in a cave or in the water, no breath shows
 const PUFFS = 18, PUFF_EVERY = 2.6, PUFF_LIFE = 1.9, PUFF_R = 15, PUFF_AIR = 3, AIR_EVERY = 1;
+const DROP_DRAW_R = 96;   // m: the drops on the ground drawn round the player (updateDrops)
 const LEAK_H = 2.74, NO_LEAKS = [];   // (from the boards of the ceiling to the floor)
 const DRIPS = 28, DRIP_RATE = 2.5, DRIP_R = 12, DRIP_WET = 0.6;
 // The horse (Plan F phase 2): a puff kicked up by the hooves at the gallop on dry ground (dust; sand on the beach and in the
@@ -103,6 +104,7 @@ export class Fx {
     // Objetos caídos: su icono, de cara a la cámara, con una sombrita
     this.drops = new Map();
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+    this.dropMods = new Map();   // (the 3D model of each item on the ground, built once: dropMesh)
     this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (los objetos del suelo, en 3D)
     this.icons = new Map();
     // Astillas, llamas, humo, gotas de la fuente
@@ -402,12 +404,15 @@ export class Fx {
   }
   // Lo que hay en el suelo, como en Minecraft: el icono hecho pieza (cada píxel, un cubito con grosor) o, si lo
   // tiene, el modelo 3D en miniatura, que gira despacio y flota subiendo y bajando, con su sombra debajo
+  // (only within DROP_DRAW_R of the player: since the ground is saved with the world there may be a few hundred about, and a
+  // drop that far is smaller than a pixel)
   updateDrops(game, scene, playing, t, gy) {
-    const list = playing ? game.gather.drops.filter(d => d.scene === scene) : [], seen = new Set();
+    const p = game.player, R2 = DROP_DRAW_R * DROP_DRAW_R, near = d => !p || (dxOf(d.x, p.x) ** 2 + (d.y - p.y) ** 2 < R2);
+    const list = playing ? game.gather.drops.filter(d => d.scene === scene && near(d)) : [], seen = new Set();
     for (const d of list) {
       seen.add(d);
       let o = this.drops.get(d);
-      if (!o) { const s = dropModel(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
+      if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
       const g = gy(d.x, d.y), bob = Math.sin(t * 2.6 + o.seed) * 0.05;
       o.s.position.set(d.x, g + 0.26 + d.z / 24 + bob, d.y);
       o.s.rotation.y = t * 1.6 + o.seed;
@@ -415,6 +420,13 @@ export class Fx {
       o.b.scale.setScalar(1 - Math.min(0.5, d.z / 40) + bob);
     }
     for (const [d, o] of this.drops) if (!seen.has(d)) { this.group.remove(o.s, o.b); this.drops.delete(d); }
+  }
+  // The 3D model of a drop: built once per item and kept (dropMods), each drop a clone that shares its geometry and materials.
+  // A drop leaves the drawn set when the player walks away and comes back when they return: a fresh build each time would cost
+  // ms and leave geometries behind (Builder.mesh makes new ones), so nothing here is ever disposed. Few: one per kind of item seen
+  dropMesh(id) {
+    if (!this.dropMods.has(id)) this.dropMods.set(id, dropModel(id));
+    return this.dropMods.get(id)?.clone() || null;
   }
   // La pieza 3D de un objeto, a partir de su icono de 18×18: por delante y por detrás cada píxel; por los
   // lados, solo donde acaba el dibujo (los lados, algo más oscuros). Mide 0,36 de ancho

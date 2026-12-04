@@ -345,7 +345,7 @@ export class Works {
   chestsNear(x, y, r = BUILD_STATION_REACH) {
     const w = this.world, out = [];
     for (const o of w.placedNear(x, y, r)) {
-      if (!CHESTS[o.placed] || o.fixed || o.unknown || o.placed === 'wheelbarrow' || o.placed === 'cart' || !o.tile) continue;
+      if (!CHESTS[o.placed] || o.fixed || o.unknown || o.placed === 'wheelbarrow' || o.placed === 'cart' || !o.tile || this.game.chestlock?.busy(o.tile, w)) continue;   // (a player has its window open: chestlock.js)
       const c = w.chestAt(...o.tile);
       if (c) out.push({ o, c });
     }

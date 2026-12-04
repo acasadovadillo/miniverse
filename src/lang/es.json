@@ -5361,5 +5361,12 @@
  "npc.news.assault.shy": ["Me enteré de lo de {who}… por favor, no te enfades conmigo."],
  "npc.news.assault.gruff": ["Le pegaste a {who}. Prueba conmigo y verás."],
  "npc.pair.news.assault": ["{name} le dio un puñetazo a {who}, ¿lo viste?", "{name} y {who} llegaron a las manos."],
- "journal.news.assault": "que le diste un puñetazo a {who}"
+ "journal.news.assault": "que le diste un puñetazo a {who}",
+ "boat.taken_first": "Alguien se ha llevado esa barca antes",
+ "gui.chest.lock_wait": "Abriendo el cofre…",
+ "gui.chest.lock_busy": "{name} está usando este cofre: espera a que lo cierre",
+ "net.cut": "Se ha cortado la conexión: reconectando…",
+ "net.back": "Conectado de nuevo",
+ "gui.chest.in_use": "{name} lo tiene abierto: espera a que lo cierre",
+ "github.timeout": "GitHub no responde: se volverá a intentar dentro de un rato."
 }

@@ -31,6 +31,10 @@ import { BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
+import { Track } from './interp.js';
+import { apagada } from './opciones.js';
+import { boatsLost, BOATS_ON } from './crew.js';
+import { t } from './i18n.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -42,6 +46,14 @@ const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // lo de todos, la 
 const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánto manda entera la foto de lo de todos por elementos
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
 const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
+const INTERP_ON = !apagada('interp');     // (drawn from a timed buffer, interp.js; ?interp=0: the lerp towards the last message, as before)
+// Taking from the ground, playing together: whoever runs the world says who gets it (grab and got), so two never take the
+// same thing. ?pickup=0: optimistic, as before. ASK_WAIT: s before a guest asks again; LEFT_KEEP: s the host remembers
+// what is left of a drop it did not see thrown (a guest's word on its count is taken once, then the host's)
+const PICKUP_ON = !apagada('pickup'), ASK_WAIT = 3, LEFT_KEEP = 600, LEFT_MOST = 400;
+// A guest whose connection is cut keeps playing GRACE ms while it comes back (Net tries every 3 s); back in time, it sends
+// what it did meanwhile and takes the world as whoever runs it has it now (rejoin). ?reconnect=0: out to the menu at once
+const GRACE_ON = !apagada('reconnect'), GRACE = 20000;
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
@@ -73,11 +85,19 @@ class RemotePlayer extends Person {
   constructor(peer) {
     super({ x: 0, y: 0, look: peer.look });
     Object.assign(this, { remote: true, id: peer.id, name: peer.name, z: 0, yaw: null, held: null, swing: 0, swingItem: null, cooldown: 0, to: null, fresh: true, kitKey: '' });
+    this.track = INTERP_ON ? new Track() : null; this.at3 = [0, 0, 0];   // (where it is drawn: a timed buffer, interp.js)
   }
-  // now: this game's clock (g.time), the start of a horse's new act (as the rider's own p.horseAct.t)
-  apply(st, now = 0) {
+  // now: this game's clock (g.time), the start of a horse's new act (as the rider's own p.horseAct.t). at: when it arrived
+  // (ms, performance.now: the tests pass their own)
+  apply(st, now = 0, at = performance.now()) {
     this.to = [st.x, st.y, st.z || 0]; this.floor = st.fl || 0;   // (fl: la roca que pisa)
-    if (this.fresh || Math.hypot(st.x - this.x, st.y - this.y) > SNAP) { [this.x, this.y, this.z] = this.to; this.fresh = false; this.feet = null; }
+    // (with the buffer, a jump is measured from its last message, not from where it is drawn, ~0.1 s behind: a galloping
+    // rider is not put ahead at every late message)
+    if (this.fresh || (!this.track && Math.hypot(st.x - this.x, st.y - this.y) > SNAP)) { [this.x, this.y, this.z] = this.to; this.fresh = false; this.feet = null; this.track?.clear(); }
+    // (ts: the sender's clock, ms. A game from before sends none: the lerp of before, the buffer stays empty; by arrival
+    // times alone, messages that come in pairs made it jerkier than the lerp)
+    if (!Number.isFinite(st.ts)) this.track?.clear();
+    else if (this.track?.push(st.x, st.y, st.z || 0, at, st.ts)) this.feet = null;
     // (ba: bathing in a tub, Plan E: the pose goes as a sit and is read back as 'bath'. A game from before sends no ba)
     this.bathing = !!st.ba && Array.isArray(st.po) && st.po[0] === 0;
     this.pose = st.po ? { kind: this.bathing ? 'bath' : POSES[st.po[0]], yaw: st.po[1], h: st.po[2] } : null;   // (sentado o tumbado)
@@ -151,23 +171,31 @@ class RemotePlayer extends Person {
   // w: el mundo, si está en él. z va sobre el suelo de donde pisa (surfaceAt); junto a lo cavado, ese suelo cambia de golpe
   // de una casilla a otra, y suavizando z aparte de x e y se le veía subir antes de caer al hoyo o hundido en el fondo al
   // salir. Ahí se suaviza la altura de los pies, y z sale de ella y del suelo de donde va ahora
-  update(dt, w) {
+  // at: this game's clock in ms, as in apply. The buffer gives where it is now; a passenger (a boat's or a cart's bench) is
+  // put each frame by crew.js or cart.js in to, and goes there as before
+  update(dt, w, at = performance.now()) {
     if (!this.to) return;
-    const k = 1 - Math.exp(-dt * 12);
-    let [x, y, z] = this.to;
+    const k = 1 - Math.exp(-dt * 12), T = this.track && !this.aboard ? this.track.sample(at, this.at3) : null;
+    let [x, y, z] = T || this.to;
+    if (T) { this.toAge = 0; this.depthAt(w); this.x = x; this.y = y; return this.lift(dt, w, k, x, y, z, true); }
     if (this.rideV > 0 && this.yaw !== null) {
       this.toAge = Math.min(RIDE_LEAD, (this.toAge || 0) + dt);
       x += Math.sin(this.yaw) * this.rideV * this.toAge; y += Math.cos(this.yaw) * this.rideV * this.toAge;
     }
-    // (el agua donde va, para dibujarlo: con los pies en el fondo vadeando, o nadando; ver actors.js)
-    this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0;   // (el espectador vuela: como en su juego, sin agua)
+    this.depthAt(w);
+    return this.lift(dt, w, k, x, y, z, false);
+  }
+  // (el agua donde va, para dibujarlo: con los pies en el fondo vadeando, o nadando; ver actors.js)
+  depthAt(w) { this.depth = w?.waterDepth && !this.boat && !this.aboard && this.gm !== 3 ? w.waterDepth(this.x, this.y) : 0; }   // (el espectador vuela: como en su juego, sin agua)
+  // The height, sinking and diving towards (x, y, z); placed: x and y are already there (the buffer), and z too away from digs
+  lift(dt, w, k, x, y, z, placed) {
     this.sink = (this.sink || 0) + ((this.sinkTo || 0) - (this.sink || 0)) * k;
     this.dive = (this.dive || 0) + ((this.diveTo || 0) - (this.dive || 0)) * k;
     if (this.dive < 1e-3 && !this.diveTo) this.dive = 0;
     const dug = !!w && !this.boat && (w.digNear?.(x, y) || w.digNear?.(this.x, this.y));
     if (dug) this.feet ??= w.surfaceAt(this.x, this.y) + this.z;
-    this.x += (x - this.x) * k; this.y += (y - this.y) * k;
-    if (!dug) { this.z += (z - this.z) * k; this.feet = null; return; }
+    if (!placed) { this.x += (x - this.x) * k; this.y += (y - this.y) * k; }
+    if (!dug) { this.z = placed ? z : this.z + (z - this.z) * k; this.feet = null; return; }
     this.feet += (w.surfaceAt(x, y) + z - this.feet) * k;
     this.z = this.feet - w.surfaceAt(this.x, this.y);
   }
@@ -254,13 +282,53 @@ export class Live {
     if (this.status === 'kicked') { this.dropAll(); return; }   // (te han echado o se ha cerrado: no se vuelve a intentar)
     const out = this.joined && (this.guest || !Profile.admin);
     this.dropAll();
-    if (out) this.leave('lost');   // (sin servidor solo juega el admin: los demás salen, el anfitrión guardando el mundo)
+    // (a guest waits a moment for the connection to come back: cutOff; whoever ran the world goes out as before, the others
+    // already run it without them)
+    if (out && GRACE_ON && this.guest && !Profile.server && this.game.player && !this.leaving) this.cutOff();
+    else if (out) this.leave('lost');   // (sin servidor solo juega el admin: los demás salen, el anfitrión guardando el mundo)
     if (this.status === 'error') return;
     this.setStatus('connecting');
     clearTimeout(this.lostTimer);
     this.lostTimer = setTimeout(() => { if (this.net && !this.net.ready && this.status === 'connecting') this.setStatus('error', 'Se ha cortado la conexión con el servidor.'); }, 10000);
   }
+  // (a guest) Cut off: it goes on playing here; out to the menu if it is not back within GRACE ms
+  cutOff() {
+    if (this.cut) return;
+    const c = this.cut = { at: Date.now(), timer: setTimeout(() => { if (this.cut === c) { this.cut = null; this.leave('lost'); } }, GRACE) };
+    hud.toast(t('net.cut'), 'net');
+  }
+  // (a guest) Back within the grace: once whoever runs the world is there again, what was done meanwhile goes to it first
+  // and then the world comes back as it has it (resync). No host in time, or no world: out, as before
+  async rejoin() {
+    const c = this.cut;
+    if (!c || c.busy) return;
+    c.busy = true;
+    try {
+      if (!(await this.waitHost(HOST_WAIT)) || this.cut !== c || !this.joined || !this.guest) throw new Error('no host');
+      this.retarget(this.hostConn);   // (this game's conn is a new one: what it sent per item before the cut, never acked, goes again)
+      this.flush();
+      const world = await this.requestWorld(true);
+      if (this.cut !== c || !this.joined) return;
+      this.resync(world);
+      clearTimeout(c.timer); this.cut = null;
+      hud.toast(t('net.back'), 'net');
+    } catch (e) {
+      if (this.cut === c) { clearTimeout(c.timer); this.cut = null; this.leave('lost'); }
+    }
+  }
+  // (a guest) The world as whoever runs it has it now, chunk by chunk, as its changes (applyChunk: the wheelbarrow, the
+  // chests' locks… see what changed). Caves are yours ('u:')
+  resync(world) {
+    const w = this.game.world;
+    for (const [k, d] of Array.isArray(world?.deltas) ? world.deltas : []) {
+      if (typeof k !== 'string' || k.startsWith('u:') || !d || typeof d !== 'object') continue;
+      const ops = diffChunk(w.deltas.get(k) || {}, d);
+      this.synced.set(k, copy(d));
+      if (ops.length) this.applyChunk(k, ops);
+    }
+  }
   close() {
+    clearTimeout(this.cut?.timer); this.cut = null;
     if (this.net && this.joined) this.net.send({ t: 'bye' });
     this.net?.close();
     this.net = null; this.url = null;
@@ -275,7 +343,7 @@ export class Live {
     if (this.net.need) this.giveKeys();
     // (el admin jugando solo en el mundo cuando aparece el servidor: lo lleva su juego, para que entren los demás)
     if (this.net.key && Profile.admin && this.game.player && !this.joined && this.newer === null) this.join(null, 'host');   // (newer: con una versión vieja, no)
-    if (this.net.key) { this.setStatus('on'); this.hi(null, true); }
+    if (this.net.key) { this.setStatus('on'); this.hi(null, true); if (this.cut) this.rejoin(); }   // (back after a cut: cutOff)
     else if (srv) this.setStatus('nokey');   // (el mundo del servidor: las claves se las da el servidor con su pase)
     else { this.setStatus('nokey'); this.net.sendPlain({ need: Profile.id }); }
   }
@@ -304,7 +372,7 @@ export class Live {
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
-    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1 }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js)
+    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground)
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
@@ -388,7 +456,7 @@ export class Live {
     let peer = this.peers.get(conn);
     if (m.t === 'hi') {
       const was = peer?.playing, wasHost = peer?.host;
-      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law };
+      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk };
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
@@ -452,14 +520,21 @@ export class Live {
         this.changed();
         break;
       // El mundo compartido
-      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: con una versión vieja no entra)
+      case 'want': if (this.role === 'host' && g.player) { if (peer.old) { this.tellOld(conn, peer); break; } this.sendWorld(conn); if (m.re) this.resend(conn); if (peer.server) this.gaveTo = conn; } break;   // (old: con una versión vieja no entra; re: a guest back from a cut)
       case 'world': if (this.wanted && peer.host) { clearTimeout(this.wanted.timer); this.wanted.resolve(m); this.wanted = null; } break;
       case 'w':
         if (fromHost) this.applyChunk(m.c, m.ops);
         else if (this.takes(peer) && Array.isArray(m.ops)) {
+          // (a chest another holds, and the locks: chestlock.js. First: a wheelbarrow or cart whose window another has open is
+          // not taken, and its record is then refused below as a take without its tile)
+          const edit = !peer.old && this.mayEdit(peer, m.c), CL = edit ? g.chestlock?.arbitrate(peer, m.c, m.ops) : null, held = CL ? CL.ok : m.ops;
           // (the wheelbarrow's fields are arbitrated apart, also far from where the guest is: barrow.js arbitrate)
-          const edit = !peer.old && this.mayEdit(peer, m.c), B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, m.ops, edit) : null;
-          const TR = g.traps?.arbitrate(m.c, A ? A.rest : m.ops), free = TR ? TR.ok : A ? A.rest : m.ops;   // (the fish traps are only whoever decides': traps.js)
+          const B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, held, edit) : null;
+          // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
+          const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), m.ops, edit) : [];
+          if (BL.length) this.net.send({ t: 'boatno', c: m.c, ids: BL }, conn);
+          const base = A ? A.rest : held;
+          const TR = g.traps?.arbitrate(m.c, base), free = TR ? TR.ok : base;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
           const TG = g.tables?.arbitrate(m.c, lawful), tab = TG ? TG.ok : lawful;   // (the table games are only whoever decides': tablegames.js)
@@ -468,6 +543,7 @@ export class Live {
           const W = edit ? g.wear?.arbitrate(m.c, rest) : null, ok = W ? W.ok : rest;   // (what they build is stamped here: wear.js)
           if (edit) { if (ok.length || mine.length) this.applyChunk(m.c, [...ok, ...mine]); if (W?.back.length) this.net.send({ t: 'w', c: m.c, ops: W.back }, conn); }
           else { if (mine.length) this.applyChunk(m.c, mine); if (rest.length) this.refuse(conn, peer, m.c, rest); }
+          if (CL?.back.length) this.net.send({ t: 'w', c: m.c, ops: CL.back }, conn);
           if (TR) this.net.send({ t: 'w', c: m.c, ops: TR.back }, conn);
           if (BZ?.back.length) this.net.send({ t: 'w', c: m.c, ops: BZ.back }, conn);
           if (LW) this.net.send({ t: 'w', c: m.c, ops: LW.back }, conn);
@@ -588,11 +664,18 @@ export class Live {
       case 'drop':
         if (this.joined && g.world) g.gather.drops.push({ id: m.id, extra: m.extra, count: m.k || 1, ttl: m.ttl, x: m.x, y: m.y, z: m.z, vz: m.vz, t: m.dt, scene: g.world, nid: m.n, owner: peer.id, free: !!m.free, back: !!m.back, born: g.time });
         break;
+      // (k: what is left of it, when only part was taken; without k, or from a game from before, all of it. To whoever
+      // runs the world it is also the word that it is gone: a late ask for it gets nothing)
       case 'take': {
-        const i = g.gather.drops.findIndex(d => d.nid === m.n);
-        if (i >= 0) g.gather.drops.splice(i, 1);
+        if (typeof m.n !== 'string') break;
+        const i = g.gather.drops.findIndex(d => d.nid === m.n), k = Number.isInteger(m.k) && m.k > 0 ? m.k : 0;
+        if (i >= 0) { if (k) g.gather.drops[i].count = Math.min(g.gather.drops[i].count || 1, k); else g.gather.drops.splice(i, 1); }
+        if (this.role === 'host' && !fromHost) this.leftOf(m.n, k);
         break;
       }
+      case 'grab': if (this.role === 'host' && this.joined && this.takes(peer)) this.grabbed(conn, m); break;   // (a guest asks to take a drop)
+      case 'got': if (fromHost) this.gotten(m); break;   // (and the answer: how many are theirs)
+      case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8)); break;   // (a boat untied here was taken first: crew.js)
     }
   }
   // Si lo que pide alguien vale como de un op: lo es, o es el mundo del servidor (lo dice el servidor)
@@ -756,14 +839,22 @@ export class Live {
 
   // ---------- entrar en el mundo del anfitrión (invitado) ----------
   // Lo pide y espera a que llegue: { deltas, shared }
-  requestWorld() {
+  // re: back from a cut (rejoin): whoever runs the world also sends again what is everybody's (resend)
+  requestWorld(re = false) {
     const conn = this.hostConn;
     if (conn === null || !this.host?.playing) return Promise.reject(new Error('El anfitrión no está jugando ahora.'));
     if (this.wanted) { clearTimeout(this.wanted.timer); this.wanted.reject(new Error('superseded')); this.wanted = null; }   // (one left waiting, from the loading screen: menus.js enter)
     return new Promise((resolve, reject) => {
       this.wanted = { resolve, reject, timer: setTimeout(() => { this.wanted = null; reject(new Error('El mundo compartido no llega. Prueba otra vez.')); }, WORLD_WAIT) };
-      this.net.send({ t: 'want' }, conn);
+      this.net.send({ t: 'want', re: re ? 1 : undefined }, conn);
     });
+  }
+  // (whoever runs the world) To a guest back from a cut: what is everybody's that is not in the chunks, as it is now (it missed
+  // the changes), and soon the whole picture of the per-item collections (fullDue, to everybody)
+  resend(conn) {
+    const g = this.game;
+    for (const [name, b] of Object.entries(BLOBS)) if (!COLLECTIONS[name]) this.net.send({ t: 's', name, v: b.get(g) }, conn);
+    this.fullDue = true;
   }
   // (anfitrión) Se lo manda: antes, lo que hubiera pendiente a los que ya están, para que todos partan de lo mismo
   sendWorld(conn) {
@@ -780,7 +871,7 @@ export class Live {
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
-    const save = { ...her, places1: 0, village: 0, wear: null, law: null, missions: [], deaths: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
+    const save = { ...her, places1: 0, village: 0, wear: null, law: null, missions: [], deaths: null, groundDrops: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
     const deltas = new Map(world.deltas);
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };
@@ -815,7 +906,7 @@ export class Live {
     this.hi();
   }
   left() {
-    clearTimeout(this.waitTimer);
+    clearTimeout(this.waitTimer); clearTimeout(this.cut?.timer); this.cut = null;
     if (!this.joined) return;
     this.joined = false; this.role = null; this.solo = null;
     try { this.game.saddlebags?.left?.(); } catch (e) { console.warn(e); }   // (the saddlebags' lock stays there: the host clears it, its player gone)
@@ -857,7 +948,7 @@ export class Live {
     for (const k of this.pending) {
       const cur = w.deltas.get(k), ops = diffChunk(this.synced.get(k), cur);
       this.synced.set(k, copy(cur) || {});
-      if (ops.length && (to !== null || !this.guest)) this.net.send({ t: 'w', c: k, ops }, to);
+      if (ops.length && (to !== null || !this.guest)) { this.net.send({ t: 'w', c: k, ops }, to); if (this.guest) this.game.chestlock?.noteSent(k, ops); }   // (what it sent of a chest: not undone by its echo, chestlock.js)
     }
     this.pending.clear();
   }
@@ -865,10 +956,11 @@ export class Live {
   // anfitrión, de un invitado: los aplica y, en su próxima vuelta, los reparte a todos.
   applyChunk(k, ops) {
     const w = this.game.world, [cx, cy] = k.split(',').map(Number);
-    applyOps(w.delta(cx, cy, true), ops);
+    applyOps(w.delta(cx, cy, true), this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops);   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
-    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site')) w.note(cx, cy);
+    // (and a vehicle's record: its model is its own, world/vehiclerec.js)
+    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'vehicles' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (tejados y vallas miran a sus vecinas)
@@ -878,6 +970,7 @@ export class Live {
     try { this.game.plans?.onOps(k, ops); } catch (e) { reportFault(e, 'Plans.onOps'); }   // (plans drawn or gone, or built over)
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
+    if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
   }
 
   // ---------- lo de todos, elemento a elemento ----------
@@ -953,7 +1046,60 @@ export class Live {
     const age = this.game.time - d.born;
     return d.owner === Profile.id ? !d.free || age > GIVE_FIRST : d.free || age > MINE_FIRST;
   }
-  taken(d) { if (d.nid && this.joined) this.net?.send({ t: 'take', n: d.nid }); }
+  // Taken here (left: how many stay on the ground; 0, all of it): the others are told, and whoever runs the world notes it
+  taken(d, left = 0) {
+    if (!d.nid || !this.joined) return;
+    this.net?.send({ t: 'take', n: d.nid, k: left > 0 ? left : undefined });
+    if (this.role === 'host') this.leftOf(d.nid, left);
+  }
+  // (a guest) Is taking d from the ground whoever runs the world's to say? Not alone, not with a game from before as host,
+  // and not what only this game may take yet (what it broke, its first MINE_FIRST s: the others wait longer, see mayTake)
+  asks(d) {
+    if (!PICKUP_ON || !this.guest || !this.joined || !d.nid || this.hostConn === null || !this.host?.pk) return false;
+    return !(d.owner === Profile.id && !d.free && this.game.time - d.born <= MINE_FIRST);
+  }
+  // (a guest) Ask for n of d (once every ASK_WAIT s while unanswered): it stays at your feet meanwhile
+  grab(d, n) {
+    const g = this.game;
+    if (d.ask !== undefined && g.time - d.ask < ASK_WAIT) return;
+    d.ask = g.time;
+    const A = (this.asked ||= new Map());
+    A.set(d.nid, { id: d.id, extra: d.extra, at: g.time });
+    if (A.size > 64) for (const [k, v] of A) if (g.time - v.at > 60) A.delete(k);   // (never answered: the host went away)
+    this.net.send({ t: 'grab', n: d.nid, k: n, c: d.count || 1 }, this.hostConn);
+  }
+  // (a guest) The answer: m.k of it are yours (0: somebody was first, and it is gone). The drop itself goes or shrinks with
+  // the 'take' that comes right after it (until then it is not asked for again); what does not fit now (the backpack filled
+  // meanwhile) goes back to the ground
+  gotten(m) {
+    const g = this.game, a = typeof m.n === 'string' ? this.asked?.get(m.n) : null;
+    if (!a) return;
+    this.asked.delete(m.n);
+    const k = Number.isInteger(m.k) && m.k > 0 ? Math.min(m.k, LEFT_MOST) : 0, i = g.gather.drops.findIndex(d => d.nid === m.n);
+    if (!k) { if (i >= 0) g.gather.drops.splice(i, 1); return; }
+    if (!g.player) return;
+    const left = g.inv.add(a.id, k, a.extra);
+    for (let j = left; j < k; j++) g.gather.collected(a.id);
+    if (left > 0 && g.scene === g.world) g.gather.addDrop({ id: a.id, extra: a.extra, count: left, x: g.player.x, y: g.player.y, z: 0, vz: 0, t: 0, scene: g.world });
+  }
+  // (whoever runs the world) A guest asks for m.k of the drop m.n: as many as are left go to them, the others are told
+  // what is left. One this game never saw thrown (it came in later) is taken at the guest's count, once
+  grabbed(conn, m) {
+    const g = this.game, want = Number.isInteger(m.k) && m.k > 0 ? Math.min(m.k, LEFT_MOST) : 0;
+    if (typeof m.n !== 'string' || m.n.length > 80 || !want) return;
+    const i = g.gather.drops.findIndex(d => d.nid === m.n), d = i >= 0 ? g.gather.drops[i] : null, L = this.lefts?.get(m.n);
+    const had = d ? d.count || 1 : L ? L.left : Number.isInteger(m.c) && m.c > 0 ? Math.min(m.c, LEFT_MOST) : want, give = Math.min(want, had), left = had - give;
+    if (d) { if (left > 0) d.count = left; else g.gather.drops.splice(i, 1); }
+    this.leftOf(m.n, left);
+    this.net.send({ t: 'got', n: m.n, k: give }, conn);
+    if (give) this.net.send({ t: 'take', n: m.n, k: left > 0 ? left : undefined });
+  }
+  // (whoever runs the world) What is left of a drop, remembered a while (and only a few hundred: the oldest go)
+  leftOf(n, left) {
+    const L = (this.lefts ||= new Map()), now = this.game.time;
+    L.delete(n); L.set(n, { left: Math.max(0, left | 0), at: now });
+    if (L.size > LEFT_MOST) for (const [k, v] of L) { if (L.size <= LEFT_MOST / 2 && now - v.at < LEFT_KEEP) break; L.delete(k); }
+  }
 
   // Cada paso, también con el juego en pausa o con el inventario abierto
   tick(dt) {
@@ -1021,6 +1167,7 @@ export class Live {
     const key = JSON.stringify(st);
     if (this.sent < SEND_EVERY || (key === this.lastSent && this.sent < IDLE_EVERY)) return;
     this.sent = 0; this.lastSent = key;
+    st.ts = Math.round(performance.now());   // (this game's clock, ms, for the others' timed buffer: interp.js. After key: standing still stays still)
     this.net.send(st);
   }
   // Los demás jugadores que están en esta escena (para dibujarlos)
