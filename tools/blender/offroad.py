@@ -1,9 +1,10 @@
-"""defender.py: builds the first vehicle of the game (ROADMAP Phase 1), a boxy classic 4x4 in the spirit of a long-wheelbase
-Defender 110 station wagon, and exports it as a light glTF binary with separate wheels.
+"""offroad.py: builds the first vehicle of the game (ROADMAP Phase 1), a boxy classic 4x4 in the spirit of the long-wheelbase
+British station wagons of the 1980s (its real make and model only in src/brands.local.js), and exports it as a light
+glTF binary with separate wheels.
 
 Run it with Blender in the background (never while a headless Chrome runs on this Mac: see docs/planes/GUIA.md):
   nice -n 10 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-      --python tools/blender/defender.py -- assets/vehicles/defender.glb [--renders DIR]
+      --python tools/blender/offroad.py -- assets/vehicles/offroad.glb [--renders DIR]
 
 Everything is made here from boxes, lathes and a torus: no downloaded model, no textures. Real metre scale. The game's frame is
 used while modelling (x to the vehicle's left, y up, z forward; G() turns it into Blender's, where the front looks down -Y) so the
@@ -17,7 +18,7 @@ Objects (glTF nodes, children of 'offroad'):
 Materials by name (the game swaps them for its own by these names, src/three/vehicle3d.js): paint, roof, trim, glass, chrome,
 lamp, amber, red, tyre, rim, seat, cabin.
 
-With --renders DIR it also renders four small previews (Workbench, cheap): f01-defender-front.png, -side.png, -rear.png and
+With --renders DIR it also renders four small previews (Workbench, cheap): f01-offroad-front.png, -side.png, -rear.png and
 -cabin.png (from the driver's eye).
 """
 import math
@@ -28,7 +29,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = os.path.abspath(argv[0] if argv else 'defender.glb')
+OUT = os.path.abspath(argv[0] if argv else 'offroad.glb')
 RENDERS = argv[argv.index('--renders') + 1] if '--renders' in argv else None
 
 # ---- Sizes (metres; the game's frame: x left, y up, z forward) ----
@@ -455,7 +456,7 @@ def render(folder, root):
     d = Vector(G(*target)) - cam.location
     cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = d.to_track_quat('-Z', 'Y')
     cam.data.lens = lens
-    sc.render.filepath = os.path.join(folder, 'f01-defender-%s.png' % name)
+    sc.render.filepath = os.path.join(folder, 'f01-offroad-%s.png' % name)
     bpy.ops.render.render(write_still=True)
     print('RENDER', sc.render.filepath)
 

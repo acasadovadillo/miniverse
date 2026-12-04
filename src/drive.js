@@ -30,7 +30,7 @@ import { dxOf, wrapX } from './world/planet.js';
 import { Gearbox } from './enginesound.js';
 import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
 
-// Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/defender.py): mass (kg), the centre of
+// Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/offroad.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
 // suspension hangs from and its length at rest), the engine (the most force, N, and its power, W), the top speeds (m/s) and
 // the steering; the seats and the driver's eye (model coordinates); the tank (cl). foot: its footprint on the ground plane for

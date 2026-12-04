@@ -1,5 +1,5 @@
 // Motor vehicles' models (ROADMAP Phase 1): light glTF files in assets/vehicles/, built by script in Blender (tools/blender/
-// defender.py), with their wheels and steering wheel as separate nodes. Nothing here runs at start: GLTFLoader (three/addons:
+// offroad.py), with their wheels and steering wheel as separate nodes. Nothing here runs at start: GLTFLoader (three/addons:
 // the same three 0.160 on jsDelivr, index.html's importmap) and each file are fetched the first time a vehicle of that kind is
 // near (vehicleNear), once; the world server never asks unless it draws one. A model is made of the game's own materials
 // (shapes.js M, toned like everything else) picked by the glTF material's name, so the file carries no textures; its copies share
@@ -11,7 +11,7 @@ import { M } from './shapes.js';
 import { apagada } from '../opciones.js';
 
 // Each kind of vehicle (its id, as in brands.js) and its file. (The file name is the modeller's; the game shows brandName(id).)
-export const VEHICLE_FILES = { offroad: 'assets/vehicles/defender.glb' };
+export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb' };
 // Ask for the model this far off (metres): well before the fog lets it be seen, so it is there when it is
 export const LOAD_NEAR = 160;
 
