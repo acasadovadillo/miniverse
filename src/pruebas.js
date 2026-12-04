@@ -11,7 +11,7 @@ import { Profile } from './accounts.js';
 import { RealPerson } from './three/realperson.js';
 import { distTo, dirOf, obb, bounds } from './world/fit.js';
 import { CAM, lookBy } from './camera.js';
-import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD } from './input.js';
+import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
 import { SHOPS, FISH_PRICE_K, stackPrice } from './economy.js';
 import * as CATCH from './catch.js';
@@ -2364,7 +2364,7 @@ async function soloTests(game) {
   await test('menu (english): settings: every setting has its row, changes live and goes back to its default; none lost', () => keepSettings(async () => {
     const H = game.pauseHub, where = {}, seen = [];
     for (const [tab, defs] of Object.entries(settingsRows)) for (const d of defs) { check(!where[d.id], `${d.id} twice`); where[d.id] = tab; }
-    const keysOf = { lang: 'lang', master: 'master', music_on: 'musicOn', music_mode: 'musicMode', music: 'music', sfx: 'sfx', menu_sfx: 'menuSfx', scale: 'scale', hud: 'hud', skin: 'skin', prompts: 'prompts', feed: 'feed', blip_size: 'blipSize', route_col: 'routeCol', big_text: 'bigText', no_flash: 'noFlash', blood: 'blood', ride: 'ride', motion: 'motion', hints: 'hints', remarks: 'remarks' };
+    const keysOf = { lang: 'lang', master: 'master', music_on: 'musicOn', music_mode: 'musicMode', music: 'music', sfx: 'sfx', menu_sfx: 'menuSfx', scale: 'scale', hud: 'hud', skin: 'skin', prompts: 'prompts', feed: 'feed', blip_size: 'blipSize', route_col: 'routeCol', big_text: 'bigText', no_flash: 'noFlash', blood: 'blood', ride: 'ride', motion: 'motion', hints: 'hints', remarks: 'remarks', camera: 'camera', shake: 'shake', car_back: 'carBack' };
     const all = Object.keys(DEFAULTS).filter(k => !Object.values(keysOf).includes(k)); check(!all.length, `without a row: ${all}`);
     for (const id of [...Object.keys(keysOf), 'fullscreen', 'accent']) check(where[id], `no row for ${id}`);
     for (const [tab, defs] of Object.entries(settingsRows)) {
@@ -8575,6 +8575,81 @@ async function soloTests(game) {
       releaseShift(t0 + 900); check(!keys.dive && !p().pose && !p().crouch, `let go: ${poseNow()}`); t0 += 2000;
       keys.run = keys.sprint = true; shiftHeld(t0, 80); check(!p().pose && !p().crouch && keys.sprint, `a tap swimming: ${poseNow()}, sprint ${keys.sprint}`);
     } finally { clearKeys(); needsBase(); await goTo(game, 21, 26); }
+  });
+  // ---------- seated in a vehicle: one router owns its keys (input.js seatedKey; PLAN-coche-interior T0) ----------
+  // In the village's 4x4 as the passenger (no physics needed): the E that got you in, Enter, R V X Q B F G H Shift, digits and
+  // the wheel never reach what they do on foot; C and E act when let go (C a tap crafts, held looks back); + − the chase
+  // camera, not CAM.dist; getting out, the view on foot is back; two in one seat: the lower id stays
+  await test('car keys (english): seated, the router owns the keys; C and E on letting go; the E of getting in does nothing', async () => {
+    const V = game.vehicles, I = inv(), W = game.windows, G = game.gather, kept = I.slots.slice(), zoom = Settings.v.carZoom, first = CAM.first;
+    const spy = {}, orig = {}, hook = (o, k, tag) => { orig[tag] = [o, k, o[k]]; o[k] = (...a) => { spy[tag] = (spy[tag] || 0) + 1; return orig[tag][2].apply(o, a); }; };
+    const dlg = Object.getOwnPropertyDescriptor(hud, 'dialogOpen');
+    try {
+      clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
+      await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
+      CAM.first = false;
+      const act = V.interact(p(), w());
+      check(act && !/cannot|no puedes/i.test(act.text), `the passenger's door: ${act?.text}`);
+      // The E that gets you in: on foot it acts at its keydown (as always); its keyup and its key repeat, seated, nothing
+      const orAct = game.nearest; game.nearest = () => V.interact(p(), w()) || orAct.call(game);
+      keyEv('KeyE', 'keydown'); game.nearest = orAct;
+      check(V.seat?.id === 'village' && V.seat.seat === 1 && p().pose?.vehicle === 'village', `E at the door did not get in: ${JSON.stringify(V.seat)}`);
+      keyEv('KeyE', 'keydown', { repeat: true }); await sleep(40); keyEv('KeyE', 'keyup');
+      check(V.seat && !W.isOpen('s-craft') && game.mode === 'play', 'the E of getting in got you out');
+      keyEv('Enter', 'keydown'); keyEv('Enter', 'keyup'); check(V.seat, 'Enter seated got you out');
+      // The keys on foot: never called seated
+      hook(G, 'turnStart', 'rotate'); hook(G, 'nextSize', 'size'); hook(game, 'altAction', 'erase'); hook(game, 'toss', 'drop'); hook(I, 'select', 'select'); hook(game.rest, 'posture', 'posture'); hook(game.wheel, 'press', 'wheel');
+      const sel = I.selected, rot = G.rot;
+      for (const k in spy) delete spy[k];
+      for (const c of ['KeyR', 'KeyV', 'KeyX', 'Delete', 'KeyQ', 'KeyB', 'KeyF', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'Digit1', 'Digit3', 'ShiftLeft']) { keyEv(c, 'keydown'); keyEv(c, 'keyup'); }
+      document.getElementById('c').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+      check(!Object.keys(spy).length && I.selected === sel && G.rot === rot && !game.build.on && !game.wheel.open && V.seat && p().pose?.vehicle, `a key got through: ${JSON.stringify(spy)}, selected ${I.selected}, build ${game.build.on}`);
+      check(seatedKeys.owns('KeyR') && seatedKeys.owns('Digit5') && !seatedKeys.owns('KeyW') && !seatedKeys.owns('Space'), 'what the router owns');
+      // The arrows: the camera, never the throttle; + −: the chase camera, never CAM.dist
+      keyEv('ArrowUp', 'keydown'); check(!keys.up && CAM.tilt === 1, `ArrowUp seated: up ${keys.up}, tilt ${CAM.tilt}`); keyEv('ArrowUp', 'keyup'); check(CAM.tilt === 0, 'ArrowUp let go');
+      keyEv('KeyW', 'keydown'); keyEv('ArrowUp', 'keydown'); keyEv('ArrowUp', 'keyup'); check(keys.up, 'an arrow let go let go of W'); keyEv('KeyW', 'keyup'); check(!keys.up, 'W let go');
+      const dist = CAM.dist; Settings.v.carZoom = 1;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Equal', key: '+', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Equal', key: '+', bubbles: true }));
+      check(Settings.v.carZoom === 0 && CAM.dist === dist && CAM.zoom === 0, `+ seated: zoom ${Settings.v.carZoom}, dist ${CAM.dist}`);
+      for (let i = 0; i < 3; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Minus', key: '-', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Minus', key: '-', bubbles: true })); }
+      check(Settings.v.carZoom === 2 && CAM.dist === dist, `− seated: zoom ${Settings.v.carZoom}`);
+      // C: a tap crafts (when let go), held looks back until let go
+      keyEv('KeyC', 'keydown'); check(!W.isOpen('s-craft'), 'C seated acted at its keydown'); await sleep(60); keyEv('KeyC', 'keyup');
+      check(W.isOpen('s-craft') && !V.lookingBack, 'a tap of C seated does not craft'); W.close('s-craft');
+      keyEv('KeyC', 'keydown'); await sleep(TAP_HOLD + 150); check(V.lookingBack, 'C held seated does not look back');
+      keyEv('KeyC', 'keyup'); check(!V.lookingBack && !W.isOpen('s-craft'), `C let go: back ${V.lookingBack}, craft ${W.isOpen('s-craft')}`);
+      // Enter and E in a dialogue: theirs, at their keydown
+      let acts = 0; const action = game.action; game.action = () => { acts++; };
+      Object.defineProperty(hud, 'dialogOpen', { get: () => true, configurable: true });
+      keyEv('Enter', 'keydown'); keyEv('Enter', 'keyup'); keyEv('KeyE', 'keydown'); keyEv('KeyE', 'keyup');
+      Object.defineProperty(hud, 'dialogOpen', dlg); game.action = action;
+      check(acts === 2 && V.seat, `in a dialogue Enter and E: ${acts} actions`);
+      // E held seated: nothing yet (the menu is T2); a tap: out, and the view on foot back
+      CAM.first = true;   // (Z seated: the cabin)
+      keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup'); check(V.seat, 'E held got you out');
+      keyEv('KeyE', 'keydown'); await sleep(60); check(V.seat, 'E seated acted at its keydown'); keyEv('KeyE', 'keyup');
+      check(!V.seat && !p().pose && CAM.first === false, `a tap of E: seat ${JSON.stringify(V.seat)}, pose ${p().pose?.kind}, first ${CAM.first}`);
+      // In again: the vehicle's last view (the cabin); out by the game: the one on foot
+      await V.getIn('village', 1); check(CAM.first === true, 'getting in again: not the cabin'); V.getOut(true); check(CAM.first === false, 'out: not the view on foot');
+      // On foot, as before: C opens crafting at its keydown, R turns
+      keyEv('KeyC', 'keydown'); check(W.isOpen('s-craft'), 'C on foot does not open crafting at its keydown'); keyEv('KeyC', 'keyup'); W.close('s-craft');
+      const rot2 = G.rot; keyEv('KeyR', 'keydown'); keyEv('KeyR', 'keyup'); check(spy.rotate === 1 || G.rot !== rot2, `R on foot: ${spy.rotate}, rot ${G.rot}`);
+      // Two in the passenger's seat: the lower id stays, the other gets out
+      await V.getIn('village', 1);
+      const L = game.live;
+      L.peers.set('race1', { id: 'zz-high', playing: true, sc: 'world', entity: { vseat: ['village', 1] } });
+      const kept1 = V.race(); check(!kept1 && V.seat, 'a higher id took the seat');
+      L.peers.set('race2', { id: 'aa-low', playing: true, sc: 'world', entity: { vseat: ['village', 1] } });
+      const out = V.race(); L.peers.delete('race1'); L.peers.delete('race2');
+      check(out && !V.seat && !p().pose, `a lower id: out ${out}, seat ${JSON.stringify(V.seat)}`);
+    } finally {
+      for (const [o, k, f] of Object.values(orig)) o[k] = f;
+      if (dlg) Object.defineProperty(hud, 'dialogOpen', dlg);
+      game.live.peers.delete('race1'); game.live.peers.delete('race2');
+      if (V.seat) V.getOut(true);
+      W.close('s-craft'); clearKeys(); Settings.v.carZoom = zoom; CAM.first = first; I.slots.splice(0, I.slots.length, ...kept); I.changed(); await goTo(game, 21, 26);
+    }
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);
