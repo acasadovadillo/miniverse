@@ -1442,8 +1442,9 @@ export class Actors {
     // (running with a tool in the hand, its arm swings less: how much, easing with the gait; see hold)
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
-    if (game) this.hold(m, { held: (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
-    else if (e.remote) this.hold(m, e, dt);
+    // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
     // (the arms busy: something big in them, or the wheelbarrow's grips; riding or rowing with a big thing, the hands are free. carry3d.js)
@@ -1901,8 +1902,8 @@ export class Actors {
   // la recolección vuelve a subir; en los demás jugadores, su cuenta de golpes) empieza una animación de su
   // herramienta, que dura como mucho lo que tarda en poder volver a golpear (así, con el clic pulsado, los
   // golpes se encadenan). g: { held, swing, swingItem, swingDur, cooldown }
-  hold(m, g, dt) {
-    const id = g.held, P = m.person;
+  hold(m, g, dt, empty = false) {
+    const id = empty ? null : g.held, P = m.person;
     if (g.swing > (m.lastSwing || 0) + 1e-4) {
       // (swingKind: a blow that plays another gesture than its item's, the axe on a log; swingReach: how far ahead what it hits
       // is, the player's own: gather.js strikeAt)
