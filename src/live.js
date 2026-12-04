@@ -35,6 +35,7 @@ import { Track } from './interp.js';
 import { apagada } from './opciones.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { t } from './i18n.js';
+import { validVehicleId } from './world/vehiclerec.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
 const SYNC_EVERY = 0.1;                   // cada cuánto se mandan los cambios del mundo
@@ -124,6 +125,8 @@ class RemotePlayer extends Person {
     // sends neither: a swimmer at the surface, and awake)
     // (fr: a soap bath lately, body.js fresh: a fainter scent for the wild animals, presence.js. A game from before sends none)
     this.freshBath = !!st.fr;
+    // (vs: seated in a motor vehicle, [its id, 0 driving / 1 beside], vehicles.js; drawn in its seat. A game from before sends none)
+    this.vseat = Array.isArray(st.vs) && validVehicleId(st.vs[0]) && (st.vs[1] === 0 || st.vs[1] === 1) && st.po ? [st.vs[0], st.vs[1]] : null;
     this.diveTo = st.na && Number.isFinite(st.dv) ? Math.max(0, Math.min(DIVE_NET, st.dv)) : 0;
     this.sleeping = !!st.zz;
     this.fight = !!st.fi;   // (in a fist fight: the guard, brawl.js)
@@ -372,7 +375,7 @@ export class Live {
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
-    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground)
+    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined, vh: 1 }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground)
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
@@ -456,7 +459,7 @@ export class Live {
     let peer = this.peers.get(conn);
     if (m.t === 'hi') {
       const was = peer?.playing, wasHost = peer?.host;
-      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk };
+      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk, vehicles: !!m.vh };   // (vh: arbitrates who drives a motor vehicle, vehicles.js)
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
@@ -527,7 +530,9 @@ export class Live {
         else if (this.takes(peer) && Array.isArray(m.ops)) {
           // (a chest another holds, and the locks: chestlock.js. First: a wheelbarrow or cart whose window another has open is
           // not taken, and its record is then refused below as a take without its tile)
-          const edit = !peer.old && this.mayEdit(peer, m.c), CL = edit ? g.chestlock?.arbitrate(peer, m.c, m.ops) : null, held = CL ? CL.ok : m.ops;
+          // (the motor vehicles' records first, also far from where the guest is: who drives, where it is; vehicles.js)
+          const VA = !peer.old ? g.vehicles?.arbitrate(peer, m.c, m.ops) : null, raw = VA ? VA.rest : m.ops;
+          const edit = !peer.old && this.mayEdit(peer, m.c), CL = edit ? g.chestlock?.arbitrate(peer, m.c, raw) : null, held = CL ? CL.ok : raw;
           // (the wheelbarrow's fields are arbitrated apart, also far from where the guest is: barrow.js arbitrate)
           const B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, held, edit) : null;
           // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
@@ -539,7 +544,7 @@ export class Live {
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
           const TG = g.tables?.arbitrate(m.c, lawful), tab = TG ? TG.ok : lawful;   // (the table games are only whoever decides': tablegames.js)
           const WK = g.works?.arbitrate(m.c, tab), built = WK ? WK.ok : tab;   // (the crew's sites are only whoever decides': works.js)
-          const PA = g.plans?.arbitrate(peer, m.c, built), rest = PA ? PA.ok : built, mine = A ? A.ok : [];
+          const PA = g.plans?.arbitrate(peer, m.c, built), rest = PA ? PA.ok : built, mine = [...(A ? A.ok : []), ...(VA ? VA.ok : [])];
           const W = edit ? g.wear?.arbitrate(m.c, rest) : null, ok = W ? W.ok : rest;   // (what they build is stamped here: wear.js)
           if (edit) { if (ok.length || mine.length) this.applyChunk(m.c, [...ok, ...mine]); if (W?.back.length) this.net.send({ t: 'w', c: m.c, ops: W.back }, conn); }
           else { if (mine.length) this.applyChunk(m.c, mine); if (rest.length) this.refuse(conn, peer, m.c, rest); }
@@ -551,6 +556,7 @@ export class Live {
           if (PA?.back.length) this.net.send({ t: 'w', c: m.c, ops: PA.back }, conn);   // (plans of a building: plans.js)
           if (WK?.back.length) this.net.send({ t: 'w', c: m.c, ops: WK.back }, conn);
           if (A) { if (A.back.length) this.net.send({ t: 'w', c: m.c, ops: A.back }, conn); B.afterArbitrate(m.c, A, peer); }
+          if (VA?.back.length) this.net.send({ t: 'w', c: m.c, ops: VA.back }, conn);
         }
         break;
       case 's':
@@ -675,6 +681,9 @@ export class Live {
       }
       case 'grab': if (this.role === 'host' && this.joined && this.takes(peer)) this.grabbed(conn, m); break;   // (a guest asks to take a drop)
       case 'got': if (fromHost) this.gotten(m); break;   // (and the answer: how many are theirs)
+      // A motor vehicle another drives here: where it goes ('vh'), and being hit hard by one ('vhit'): vehicles.js
+      case 'vh': if (peer.playing && peer.sc === 'world') g.vehicles?.heard(conn, peer, m); break;
+      case 'vhit': if (peer.playing && peer.sc === 'world') g.vehicles?.hitBy(conn, peer, m); break;
       case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8)); break;   // (a boat untied here was taken first: crew.js)
     }
   }
@@ -762,7 +771,7 @@ export class Live {
   }
   hide(peer) { peer.entity = null; peer.sc = null; }
   // A player leaves the world (bye, cut off, the menu, a cave): the wheelbarrow they pushed is parked where they were
-  gone(peer) { try { if (this.joined && peer?.id) this.game.barrow?.peerGone(peer.id, peer.at || null); } catch (e) { console.warn(e); } }
+  gone(peer) { try { if (this.joined && peer?.id) { this.game.barrow?.peerGone(peer.id, peer.at || null); this.game.vehicles?.peerGone(peer.id); } } catch (e) { console.warn(e); } }
   drop(conn, gone = false) {
     const peer = this.peers.get(conn);
     if (!peer) return;
@@ -971,6 +980,7 @@ export class Live {
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
     if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
+    if (ops.some(o => o[0] === 'vehicles')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? vehicles.js)
   }
 
   // ---------- lo de todos, elemento a elemento ----------
@@ -1163,7 +1173,7 @@ export class Live {
     }
     this.sent += dt;
     const sc = g.scene === g.world ? 'world' : null;
-    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, sk: g.gather.swingKind || undefined, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && p.pose?.kind === 'lie' ? 1 : undefined, fi: g.brawl?.stance ? 1 : undefined, dn: p.down ? [p.down.seq, Math.max(0, DOWN_KINDS.indexOf(p.down.kind)), r2(p.down.v[0]), r2(p.down.v[1]), r2(p.down.v[2]), p.down.hit || undefined] : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, ei: p.emote?.item && (p.emote.k === 'bite' || p.emote.k === 'sip') ? p.emote.item : undefined, ac: accentOf(p.name, g.ui?.accent) };
+    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, sk: g.gather.swingKind || undefined, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && p.pose?.kind === 'lie' ? 1 : undefined, fi: g.brawl?.stance ? 1 : undefined, dn: p.down ? [p.down.seq, Math.max(0, DOWN_KINDS.indexOf(p.down.kind)), r2(p.down.v[0]), r2(p.down.v[1]), r2(p.down.v[2]), p.down.hit || undefined] : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, ei: p.emote?.item && (p.emote.k === 'bite' || p.emote.k === 'sip') ? p.emote.item : undefined, ac: accentOf(p.name, g.ui?.accent), vs: g.vehicles?.netSeat?.() };
     const key = JSON.stringify(st);
     if (this.sent < SEND_EVERY || (key === this.lastSent && this.sent < IDLE_EVERY)) return;
     this.sent = 0; this.lastSent = key;
