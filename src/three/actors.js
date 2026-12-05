@@ -2150,6 +2150,8 @@ export const EMOTES = {
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
   // (moving over to another seat of a motor vehicle, vehicles.js switchSeat: both hands down on the seat, leaning over, and back)
   shuffle: { dur: 0.6, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.45 * x, az: s * 0.35 * x, fx: -0.35 * x, tx: 0.3 * x, hx: -0.1 * x }; } },
+  // (seated, into the glovebox or over the rear seat into the boot, carbox.js: the arm out ahead and across, the trunk leaning to it, and back)
+  reach: { dur: 0.9, pose: (k, s) => { const e = Math.min(1, k * 4, (1 - k) * 4), q = e * e * (3 - 2 * e); return { ax: -1.2 * q, ay: s * 0.45 * q, az: -s * 0.05 * q, fx: -0.3 * q, tx: 0.25 * q, ty: -s * 0.25 * q, hx: 0.08 * q }; } },
   // A sip from the canteen or the jug in the hand (gather.js sip): up to the mouth, tipped up, the head back, and down
   sip: { dur: 1.4, tool: true, pose: k => ({ ax: keys(SIP.ax, k), fx: keys(SIP.fx, k), hx: keys(SIP.hx, k), tilt: keys(SIP.tilt, k) }) },
 };

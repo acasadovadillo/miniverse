@@ -10,7 +10,8 @@
 //     put it near, mid or far: carZoom), or, with Z, from the seat (each seat's eye: drive.js SPEC.eyes), turned with the
 //     vehicle. C held looks back, in both (vehicles.js lookingBack).
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
+import { loadModel } from './carry3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
@@ -27,6 +28,7 @@ const CH_ZOOM = [0.72, 1, 1.45], CH_UP = [0.85, 1, 1.25];   // (near, mid, far: 
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion();
 const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+const bayModel = id => (id ? loadModel(id) : new THREE.Group());   // (the big things in a bay, and their group: ../carbox.js draw)
 
 export class VehiclesView {
   constructor(view) {
@@ -63,6 +65,7 @@ export class VehiclesView {
       const W = m.userData.wheels;
       WHEELS.forEach((w, i) => { const o = W[w]; if (o) o.position.y = id === own && P.wl ? P.wl[i][0] : o.userData.y0; });
       this.lamps.car(game, m, id, P, id === V.seat?.id);
+      V.box?.draw(m, id, dt, bayModel, setOpen);   // (its glovebox's lid, its tailgate and the big things in its bay: carbox.js)
     }
     this.lamps.end();
     if (this.view.world) this.view.world.vehicleLights = this.lamps.beams;   // (the borrowed light: world3d.js lights)
