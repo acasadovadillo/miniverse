@@ -5140,5 +5140,12 @@
  "controls.vehicle.off": "Building, the tool wheel, dropping and the hotbar do nothing while seated, and nothing is in your hands",
  "vehicle.menu": "Vehicle",
  "vehicle.menu_empty": "Nothing to do from here yet · Esc closes",
- "vehicle.menu_help": "The mouse or 1–9 · Esc closes"
+ "vehicle.menu_help": "The mouse or 1–9 · Esc closes",
+ "item.fuel_can_empty": "Empty diesel can",
+ "item.fuel_can_empty.desc": "A can of diesel once poured into a vehicle. Bruno fills it again at the smithy for less than a new one.",
+ "shop.refill.name": "Fill up: {item}",
+ "shop.refill.offer": "{price} 🪙 each · you carry {n} empty",
+ "shop.refill.btn": "Fill 1",
+ "shop.refill.done": "Filled: {n} × {item, lower}.",
+ "shop.refill.no_room": "There is no room for it in your bag"
 }

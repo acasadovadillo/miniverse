@@ -82,6 +82,8 @@ Object.assign(DRAW, {
   soap(R, g) { R(3, 7, 10, 7, '#cfc2a2'); R(3, 7, 10, 1, '#ece4cc'); R(3, 13, 10, 1, '#a89a78'); R(4, 8, 8, 4, '#e2d8bc'); R(5, 9, 6, 1, '#f4eedc'); blob(g, 11, 4, 2, '#eaf4f8'); blob(g, 6, 4, 1, '#ffffff'); R(11, 3, 1, 1, '#ffffff'); },
   // (a can of diesel, Phase 1: a green jerrycan, its three handles on top, the X pressed in its side and a spout)
   fuel_can(R, g) { R(3, 4, 10, 11, '#3e5a34'); R(3, 4, 10, 1, '#5c7c4a'); R(3, 14, 10, 1, '#26381f'); R(12, 5, 1, 9, '#2e4428'); line(g, 4, 6, 11, 13, '#557548'); line(g, 11, 6, 4, 13, '#557548'); R(4, 2, 6, 2, '#2e4428'); R(5, 2, 1, 1, '#1e2a1a'); R(8, 2, 1, 1, '#1e2a1a'); R(11, 1, 2, 3, '#8a8c86'); R(11, 1, 2, 1, '#b4b6b0'); },
+  // (the same can, poured: paler and scuffed, its spout left open)
+  fuel_can_empty(R, g) { R(3, 4, 10, 11, '#6a7a5e'); R(3, 4, 10, 1, '#8a9a7a'); R(3, 14, 10, 1, '#4a5642'); R(12, 5, 1, 9, '#56644a'); line(g, 4, 6, 11, 13, '#7c8c6c'); line(g, 11, 6, 4, 13, '#7c8c6c'); R(4, 2, 6, 2, '#56644a'); R(5, 2, 1, 1, '#2e3428'); R(8, 2, 1, 1, '#2e3428'); R(11, 2, 2, 2, '#8a8c86'); R(11, 2, 2, 1, '#1a1a18'); R(6, 9, 2, 1, '#9aa88a'); R(9, 12, 1, 1, '#9aa88a'); },
   manteca(R, g) { R(3, 9, 10, 6, '#b8784a'); R(3, 9, 10, 1, '#d89a68'); R(3, 14, 10, 1, '#8a5430'); ellipse(g, 8, 8, 5, 3, '#fff8ea'); blob(g, 7, 6, 2, '#ffffff'); R(10, 7, 1, 1, '#e8dcc8'); },
   asta(R, g) { line(g, 5, 15, 8, 3, '#8a6a44'); line(g, 6, 15, 9, 3, '#c8a878'); line(g, 7, 9, 12, 6, '#c8a878'); line(g, 7, 12, 3, 9, '#a8865a'); line(g, 8, 6, 12, 2, '#c8a878'); R(3, 8, 1, 1, '#f0e0c0'); R(12, 5, 1, 1, '#f0e0c0'); R(12, 1, 1, 1, '#f0e0c0'); },
   // (Plan R3-4: Paco's deer call, a short horn tube with its leather cord; and his hunting horn on its oak plate)

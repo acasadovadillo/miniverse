@@ -5430,5 +5430,13 @@
  "controls.vehicle.off": "Construir, la rueda de herramientas, soltar y la barra de objetos no hacen nada sentado, y no llevas nada en las manos",
  "vehicle.menu": "Coche",
  "vehicle.menu_empty": "Aún no hay nada que hacer desde aquí · Esc cierra",
- "vehicle.menu_help": "El ratón o 1–9 · Esc cierra"
+ "vehicle.menu_help": "El ratón o 1–9 · Esc cierra",
+ "item.fuel_can_empty": "Bidón vacío",
+ "item.fuel_can_empty.desc": "Un bidón de gasóleo ya vertido en un vehículo. Bruno lo vuelve a llenar en la herrería por menos que uno nuevo.",
+ "item.fuel_can_empty.g": "m",
+ "shop.refill.name": "Llenar: {item}",
+ "shop.refill.offer": "{price} 🪙 cada uno · llevas {n} vacíos",
+ "shop.refill.btn": "Llenar 1",
+ "shop.refill.done": "Llenado: {n} × {item, lower}.",
+ "shop.refill.no_room": "No te cabe: no llevas sitio libre"
 }

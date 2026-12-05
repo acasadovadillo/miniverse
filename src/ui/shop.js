@@ -87,6 +87,15 @@ export function initShopUI(game, { onClose }) {
           }, !has && game.money >= price]]);
           continue;
         }
+        if (e.refill) {   // (an empty one filled again: shown only with one in the bag; one or all of them)
+          const n = game.inv.count(e.refill);
+          if (!n) continue;
+          row(itemIconUrl(e.id), t('shop.refill.name', { item: ITEMS[e.id] }), t('shop.refill.offer', { price, item: ITEMS[e.refill], n }), [
+            [t('shop.refill.btn'), () => refill(e, price, 1), game.money >= price],
+            [t('shop.sell_all'), () => refill(e, price, Math.min(n, Math.floor(game.money / price))), n > 1 && game.money >= price * 2],
+          ]);
+          continue;
+        }
         const def = ITEMS[e.id], clothes = clothesText(def);   // (a garment also says what it does: "Warmth +3 · Keeps off rain")
         row(itemIconUrl(e.id), def.name, `${price} 🪙 · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
           [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price],
@@ -118,6 +127,17 @@ export function initShopUI(game, { onClose }) {
     game.addMoney(-price * n);
     game.inv.add(id, n);
     note = `Has comprado ${n} × ${ITEMS[id].name.toLowerCase()}.`;
+    Audio.pickup();
+  }
+  // n empty ones (e.refill) given in and as many full ones (e.id) back
+  function refill(e, price, n) {
+    n = Math.min(n, game.inv.count(e.refill));
+    if (n < 1 || game.money < price * n) return;
+    game.inv.remove(e.refill, n);
+    const left = game.inv.add(e.id, n);
+    if (left) { game.inv.remove(e.id, n - left); game.inv.add(e.refill, n); note = t('shop.refill.no_room'); Audio.error(); return; }
+    game.addMoney(-price * n);
+    note = t('shop.refill.done', { n, item: ITEMS[e.id] });
     Audio.pickup();
   }
   // (of that stack and no other: another day's, or a trophy, is worth something else)
