@@ -68,6 +68,7 @@ import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
+import { CarCabin } from './carcabin.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
@@ -297,6 +298,7 @@ export class Vehicles {
     this.anyIdle = false;      // (scan) one of the world's is idling with nobody at the wheel
     this.pour = null;          // a can being poured into one: { id, add, until, x, y, gest }
     this.radio = new CarRadio(this);
+    this.cabin = new CarCabin(this);   // (the windows, wipers, heater, sleeping, the cabin's shelter and sound, jumping out: carcabin.js)
     engineKeys(this);
     this.driveId = null;       // the vehicle this game simulates (drive): the one at whose wheel this player sits, or one let go of rolling on
     this.keepEngine = false;   // (one let go of) its engine left running once it stops (r.en)
@@ -319,7 +321,7 @@ export class Vehicles {
     if (this.seat) this.footBack();
     this.drive = null; this.driveId = null; this.keepEngine = false; this.seat = null; this.seatHeld.clear(); this.seatArb = false; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
-    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
+    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset(); this.cabin.reset();
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -384,6 +386,7 @@ export class Vehicles {
     if (this.anyIdle || this.idleEng.size) idleVoices(this);
     if (this.pour) this.pouring();
     this.radio.update();
+    this.cabin.update(dt);
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -900,7 +903,8 @@ export class Vehicles {
   }
   // E seated: out (forced: by the game, where the player is now, at any speed). engine (or true, as the T8 tests call it): the
   // driver leaves its engine running (the vehicle's menu); now: what it was driving parked at once, even moving (the game ending)
-  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false) }; }
+  // (moving fast, X held jumps out instead: carcabin.js)
+  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false), alt: this.cabin.jumpAlt() || undefined }; }
   getOut(forced = false, opt = {}) {
     const { engine = false, now = false } = opt === true ? { engine: true } : opt || {};
     const g = this.game, p = g.player, S = this.seat;

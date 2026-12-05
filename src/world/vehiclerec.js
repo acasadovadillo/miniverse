@@ -54,8 +54,10 @@ export const RADIO_MOST = 15;
 export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST, ab: 1 };
 export const CTL_FIELDS = Object.keys(CTL);
 // The lamps, the indicators and the horn: the bits of the driver's 'vh' l (vehicles.js; sent at once when it changes) and of the
-// record's lt. The horn sounds from when its bit goes to 1 until it is 0 again
-export const LAMP = { BRAKE: 1, REVERSE: 2, IND_L: 4, IND_R: 8, HAZARD: 16, LOW: 32, HIGH: 64, FOG: 128, HORN: 256, INTERIOR: 512 };
+// record's lt. The horn sounds from when its bit goes to 1 until it is 0 again. Two more switches of the driver's ride in it
+// (carcabin.js, never left on parked): WIPE_OFF, the wipers switched off (else they sweep by themselves in the rain with the
+// engine running), and HEATER, the heater on
+export const LAMP = { BRAKE: 1, REVERSE: 2, IND_L: 4, IND_R: 8, HAZARD: 16, LOW: 32, HIGH: 64, FOG: 128, HORN: 256, INTERIOR: 512, WIPE_OFF: 1024, HEATER: 2048 };
 export const LAMP_MOST = 0xffff;
 // The indicators and hazards blink at BLINK_HZ, their phase from the world's clock (world.clock: the same in every game of a
 // world), so everybody sees them lit together and hears the same tick

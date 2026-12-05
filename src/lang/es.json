@@ -5476,5 +5476,20 @@
  "vehicle.call_kids": "Llamar a los niños",
  "vehicle.kids_coming": "{names} {n, plural, one {viene al coche} other {vienen al coche}}",
  "vehicle.kids_no_room": "No quedan asientos libres detrás para todos los niños",
- "vehicle.kids_none": "Ninguno de tus hijos está lo bastante cerca para llamarlo"
+ "vehicle.kids_none": "Ninguno de tus hijos está lo bastante cerca para llamarlo",
+ "vehicle.cabin": "Interior",
+ "vehicle.no_window": "Este asiento no tiene ventanilla",
+ "vehicle.window_down": "Bajar mi ventanilla",
+ "vehicle.window_up": "Subir mi ventanilla",
+ "vehicle.windows_down": "Bajar todas las ventanillas",
+ "vehicle.windows_up": "Subir todas las ventanillas",
+ "vehicle.wipers_off": "Apagar limpiaparabrisas",
+ "vehicle.wipers_on": "Encender limpiaparabrisas",
+ "vehicle.heater_on": "Encender calefacción",
+ "vehicle.heater_off": "Apagar calefacción",
+ "vehicle.heater_engine": "La calefacción solo calienta con el motor en marcha",
+ "vehicle.sleep": "Dormir",
+ "vehicle.sleep_moving": "Para el coche antes de dormir en él",
+ "vehicle.jump_out": "Saltar del coche",
+ "needs.jumped": "Te has tirado de un coche en marcha"
 }

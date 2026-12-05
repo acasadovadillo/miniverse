@@ -5185,5 +5185,20 @@
  "vehicle.call_kids": "Call the children",
  "vehicle.kids_coming": "{names} {n, plural, one {is coming to the car} other {are coming to the car}}",
  "vehicle.kids_no_room": "There are not enough free seats in the back for the children",
- "vehicle.kids_none": "None of your children is near enough to call"
+ "vehicle.kids_none": "None of your children is near enough to call",
+ "vehicle.cabin": "Cabin",
+ "vehicle.no_window": "There is no window by this seat",
+ "vehicle.window_down": "Wind my window down",
+ "vehicle.window_up": "Wind my window up",
+ "vehicle.windows_down": "All windows down",
+ "vehicle.windows_up": "All windows up",
+ "vehicle.wipers_off": "Wipers off",
+ "vehicle.wipers_on": "Wipers on",
+ "vehicle.heater_on": "Heater on",
+ "vehicle.heater_off": "Heater off",
+ "vehicle.heater_engine": "The heater only warms with the engine running",
+ "vehicle.sleep": "Sleep",
+ "vehicle.sleep_moving": "Stop the car first to sleep in it",
+ "vehicle.jump_out": "Jump out",
+ "needs.jumped": "You jumped out of a moving car"
 }
