@@ -382,7 +382,7 @@ export class Ranch {
     if (g.live.guest) return;   // (en el mundo de otro, pasean donde dice su juego)
     if ((this.booksT = (this.booksT || 0) + dt) >= 1) { this.booksT = 0; this.horseBooks(); }   // (once a second, wherever you are)
     const T = this.days, h = T.hour, night = h >= 19.5 || h < 6.5, bad = !!T.info.rain || T.season === 3, day = !night && !bad;
-    if (g.scene !== this.world) { if (day) this.awayDay(dt); return; }   // (dentro de una casa o en una cueva: ver awayDay)
+    if (g.scene !== this.world) { this.ridersAway(); if (day) this.awayDay(dt); return; }   // (dentro de una casa o en una cueva: ver awayDay)
     this.looked = false;   // (una búsqueda de hierba por fotograma para todo el rebaño: ver graze)
     // El gallo canta al amanecer
     if (h >= 6 && h < 6.5 && this.crowed !== this.today && this.animals.some(a => a.breed === 'gallo' && Math.hypot(a.x - p.x, a.y - p.y) < 30)) { this.crowed = this.today; Audio.crow(); }
@@ -498,6 +498,17 @@ export class Ranch {
     const t = this.findGrass(a, hx, hy, hx, hy, tie ? TIE_GRAZE : GRAZE_R, yard);
     if (t) this.ate(a, ...t);
   }
+  // (whoever runs the world is indoors: a horse a guest rides still goes where its rider is drawn here, by day and by night,
+  // as in moveHorse, so the herd, the save and a rider cut off leave it there; one whose rider left the world stays there)
+  ridersAway() {
+    const mine = me();
+    for (const a of this.animals) {
+      if (!a.rider || a.rider === mine || !a.def.ride) continue;
+      const r = this.player(a.rider);
+      if (!r) { a.rider = null; continue; }
+      a.x = a.tx = wrapX(r.x); a.y = a.ty = r.y; a.vx = a.vy = 0;
+    }
+  }
   // Quien lleva el mundo está dentro de una casa, en una cueva o en un interior: los de fuera siguen su día igual (han
   // salido y pastan sin moverse, como los de lejos), que el día va con la hora de verdad
   awayDay(dt) {
@@ -537,6 +548,10 @@ export class Ranch {
     if (a.rider) {
       if (a.rider !== me() && !this.player(a.rider)) a.rider = null;   // (si su jinete se fue, se queda ahí)
       else {   // (whoever rides it, a call or a bolt under way is over: it must not go on when they get off)
+        // (it goes where its rider is, a guest's too, as drawn here: the herd, the save and a rider cut off leave it there,
+        // not back where they got on. Phase 0, docs/auditoria-ampliacion.md b.6)
+        const r = this.player(a.rider);
+        if (r) { a.x = a.tx = r.x; a.y = a.ty = r.y; a.vx = a.vy = 0; }
         if (a.calling) { a.calling = false; delete a.callBy; delete a.callAt; }
         a.bolt = null;
         if (a.tie || a.lead) LD?.freed(a);   // (a game from before mounts a tied one)

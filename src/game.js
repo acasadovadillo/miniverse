@@ -1009,7 +1009,7 @@ export class Game {
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
     if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
-    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); this.carry.giveParts(o.placed); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
+    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (this.scene === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
     // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve
     // sus materiales
     const B = BUILDABLE[o.placed] || (PIECES[o.placed] && !ITEMS[o.placed] ? PIECES[o.placed] : null);
@@ -1036,8 +1036,10 @@ export class Game {
     // a moment ago would give one more each time. Another player's take that has not reached this game yet is not caught)
     if (this.scene.unplace(o) === false) return false;
     if (spill) this.gather.throwOut(...spill);
-    if (!B) this.inv.add(id, 1);
-    else if (!carry) for (const [m, n] of back) { const left = this.inv.add(m, n); if (left) this.gather.throwOut(m, left); }
+    const given = [];   // (what this take gave, kept a moment: if whoever runs the world says it was not there to take, it goes back, live.js notYours)
+    if (!B) { if (!this.inv.add(id, 1)) given.push([id, 1]); }
+    else if (!carry) for (const [m, n] of back) { const left = this.inv.add(m, n); if (left) this.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); }
+    if (!carry && this.scene === this.world && o.tile && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, given);
     // (from a neighbor's house the village notices; taking again what you had given back costs again: reputation.js.
     // Here and not only in B › Remove, so picking it up with X or moving it with B › Move counts the same)
     if (W) this.rep?.taken(o.layer, o.tile[0], o.tile[1], own, id);

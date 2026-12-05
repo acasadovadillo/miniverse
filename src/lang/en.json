@@ -5147,5 +5147,7 @@
  "rep.why.honk": "Honking in the village or at night",
  "controls.vehicle.lights": "A tap: the dipped headlamps on or off. Held: the full beam on or off; with the headlamps off, a flash while you hold it. The fog lamps are in the vehicle's menu (E held)",
  "controls.vehicle.indicators": "A tap: the left or the right indicator (it goes out by itself after the turn). Held: the hazards. Getting out, the hazards and the headlamps stay on",
- "controls.vehicle.horn": "The horn, while you hold it. It scares the animals near, and honking a lot in the village or at night annoys the neighbours"
+ "controls.vehicle.horn": "The horn, while you hold it. It scares the animals near, and honking a lot in the village or at night annoys the neighbours",
+ "net.chest_fixed": "{name}: what they put in a chest was put right ({n})",
+ "net.taken_first": "Someone else took it first: what it gave is gone from your backpack"
 }

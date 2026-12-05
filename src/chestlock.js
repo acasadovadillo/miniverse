@@ -25,6 +25,7 @@ import { apagada } from './opciones.js';
 import { Profile } from './accounts.js';
 import { CHUNK } from './world/gen.js';
 import { t } from './i18n.js';
+import { ITEMS, knownItem } from './items.js';
 
 export const CHESTLOCK = { STALE: 45, REFRESH: 15, WAIT: 6, SWEEP: 5, FUTURE: 60, ECHO: 6, SENT: 16 };
 const FIELD = 'chestBy';
@@ -67,6 +68,68 @@ export function arbitrateChests(d, ops, by, ctx) {
     if (whole.has(f) && typeof c === 'string' && refused.has(tileIn(f, c))) { out.back.push(back(f, c)); continue; }
     if (f === 'chest' && typeof c !== 'string' && Object.keys(locks).some(othersHold)) { out.back.push(['chest', null, copy(d?.chest || {})]); continue; }
     out.ok.push(op);
+  }
+  return out;
+}
+
+// What a guest puts in a chest is looked at too (the roadmap's phase 0: «validar en el anfitrión lo que entra en cofres»).
+// Before, any array went into the world as it came. A slot is { id, n, … } or null; what cannot be one is put right, never
+// refused whole, so the guest's other stacks are not lost with it:
+//   - a slot that is no item (not an object, an id that is no id, a count that is not a count or not above 0): empty;
+//     a count with a fraction: its whole part
+//   - an id this game does not know: kept as it is (one of a newer version, items.js knownItem), up to UNKNOWN_N
+//   - a stack over its item's size (and over the biggest one of it the chest already had here: one from before a size
+//     changed) is split into the chest's empty slots, then into new ones past its end (the window shows those in its last
+//     compartment, ui/chest.js compartmentsOf) up to SLOTS; only what does not fit even there goes, and is counted
+//   - not an array, or longer than SLOTS (and than what was here), or bigger than BYTES once written: refused, back as here
+export const CHEST_CHECK = { SLOTS: 64, BYTES: 65536, UNKNOWN_N: 999 };
+const ID_RE = /^[A-Za-z0-9_:.-]{1,64}$/;
+// Pure: one chest's contents v from a guest, had what is there now. → { v, fixed (slots put right), lost (items over) } or null (refused)
+export function cleanChest(v, had) {
+  const C = CHEST_CHECK, prev = Array.isArray(had) ? had : [];
+  if (!Array.isArray(v) || v.length > Math.max(C.SLOTS, prev.length)) return null;
+  let size = 0;
+  try { size = JSON.stringify(v).length; } catch { return null; }
+  if (size > C.BYTES) return null;
+  const out = v.map(s => (s === undefined ? null : s)), over = [];
+  let fixed = 0, lost = 0;
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i];
+    if (s === null) continue;
+    if (!isMap(s) || typeof s.id !== 'string' || !ID_RE.test(s.id) || !Number.isFinite(s.n) || !(s.n >= 1)) { out[i] = null; fixed++; continue; }
+    let n = Math.floor(s.n);
+    const known = knownItem(s.id), most = known ? Math.max(ITEMS[s.id]?.stack || 1, ...prev.filter(q => q?.id === s.id && Number.isInteger(q.n)).map(q => q.n)) : C.UNKNOWN_N;
+    if (n !== s.n) fixed++;
+    if (n > most) { over.push([i, n - most]); n = most; fixed++; }
+    if (n !== s.n) out[i] = { ...s, n };
+  }
+  for (const [i, k] of over) {
+    let left = k;
+    const most = out[i].n;
+    for (let j = 0; left > 0 && j < C.SLOTS; j++) {
+      if (j >= out.length) out.push(null);
+      if (out[j] !== null) continue;
+      const n = Math.min(left, most);
+      out[j] = { ...out[i], n }; left -= n;
+    }
+    lost += left;
+  }
+  return { v: out, fixed, lost };
+}
+// Pure: a guest's changes of one chunk (d as it is here) with every chest's contents looked at (cleanChest). → { ok, back, fixed, lost }
+export function checkChests(d, ops) {
+  const out = { ok: [], back: [], fixed: 0, lost: 0 }, here = isMap(d?.chest) ? d.chest : {};
+  const one = (c, v) => { const r = cleanChest(v, here[c]); if (r) { out.fixed += r.fixed; out.lost += r.lost; } return r; };
+  for (const op of ops) {
+    const [f, c, v] = op;
+    if (f !== 'chest' || v === undefined || v === null) { out.ok.push(op); continue; }
+    if (typeof c === 'string') { const r = one(c, v); if (r) out.ok.push(r.fixed ? ['chest', c, r.v] : op); else out.back.push(here[c] === undefined ? ['chest', c] : ['chest', c, copy(here[c])]); continue; }
+    if (!isMap(v)) { out.back.push(['chest', null, copy(here)]); continue; }
+    const all = {};
+    let bad = false;
+    for (const [k, w] of Object.entries(v)) { const r = one(k, w); if (r) all[k] = r.v; else if (here[k] !== undefined) all[k] = copy(here[k]); else bad = true; }
+    out.ok.push(['chest', c, all]);
+    if (bad) out.fixed++;
   }
   return out;
 }
@@ -152,9 +215,14 @@ export class ChestLock {
     }
   }
   // (whoever runs the world) live.js 'w': a guest's changes of chunk k
+  // (the contents are looked at also with ?chestlock=0: checkChests)
   arbitrate(peer, k, ops) {
-    if (this.off || !Array.isArray(ops) || !ops.some(([f]) => f === FIELD || f === 'chest')) return null;
-    return arbitrateChests(this.world.deltas.get(k), ops, peer?.id, { clock: this.clock, present: id => this.present(id) });
+    if (!Array.isArray(ops) || !ops.some(([f]) => f === FIELD || f === 'chest')) return null;
+    const d = this.world.deltas.get(k), V = checkChests(d, ops);
+    if (V.fixed || V.back.length) this.game.live?.warn?.(peer || {}, t('net.chest_fixed', { name: peer?.name || '?', n: V.fixed + V.back.length }));
+    if (this.off) return V;
+    const A = arbitrateChests(d, V.ok, peer?.id, { clock: this.clock, present: id => this.present(id) });
+    return { ok: A.ok, back: [...V.back, ...A.back] };
   }
   // (a guest) What this game sends of chests (live.js flush), for the echo filter
   noteSent(k, ops) {

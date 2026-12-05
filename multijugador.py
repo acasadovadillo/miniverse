@@ -88,6 +88,7 @@ GAME = option('--juego', 'https://acasadovadillo.github.io/miniverse/')
 LOCAL_GAME = f'http://127.0.0.1:{WEB_PORT}/'
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'   # el de la norma de WebSocket, para responder al saludo
 MAX = 32 * 1024 * 1024                          # el mensaje más grande que se acepta (el mundo entero cabe de sobra)
+QUEUE_MOST = 2 * MAX                            # bytes waiting for one game before its connection is cut (too_slow)
 
 peers = {}        # número de conexión → su escritor
 next_id = 1
@@ -360,6 +361,22 @@ def send(peer_id, obj):
     w = peers.get(peer_id)
     if w and not w.is_closing():
         w.write(frame(1, json.dumps(obj, separators=(',', ':')).encode()))
+        too_slow(peer_id, w)
+
+
+def too_slow(peer_id, w):
+    # A game that does not take what is sent to it (a bad link, a frozen tab) is cut once more than QUEUE_MOST waits for it:
+    # before, its queue grew here without end. Nothing is dropped from the middle (the messages are a sequence the relay
+    # cannot read): the connection goes, and its game comes back by itself (a guest keeps playing 20 s meanwhile and then
+    # takes the world as it is). The world server, on this same computer, is never cut
+    try:
+        n = w.transport.get_write_buffer_size()
+    except Exception:
+        return
+    if n <= QUEUE_MOST or peer_id in servers:
+        return
+    print(f'  ! {users.get(peer_id) or "Alguien"} no recibe a tiempo ({n // (1024 * 1024)} MB esperando): se corta su conexión y su juego vuelve a entrar solo')
+    w.transport.abort()
 
 
 def everyone(obj):
