@@ -8672,7 +8672,7 @@ async function soloTests(game) {
   // a hold at TAP_HOLD and its end when let go, down/up at once (the horn), two codes one key, alone cancelled by another
   // key, nothing for a key nobody registered, and everything let go on getting out (the horn stops)
   await test('car keys registered (english): carkeys.js tap, hold, down and up through the seated router', async () => {
-    const V = game.vehicles, log = [], offs = [];
+    const V = game.vehicles, log = [], offs = [], before = carKeysTaken();   // (before: the keys the game's batches registered, kept)
     try {
       clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
       const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
@@ -8680,30 +8680,67 @@ async function soloTests(game) {
       await V.getIn('village', 1); check(V.seat?.seat === 1, 'not seated');
       offs.push(registerCarKey('KeyL', { tap: () => log.push('tap'), hold: () => log.push('hold'), end: () => log.push('end') }));
       offs.push(registerCarKey('KeyH', { down: c => log.push('down:' + c), up: () => log.push('up') }));
-      offs.push(registerCarKey(['ShiftLeft', 'ShiftRight'], { tap: () => log.push('shift'), alone: true }));
+      offs.push(registerCarKey(['Digit8', 'Digit9'], { tap: () => log.push('shift'), alone: true }));   // (two codes, one key; digits nobody registers)
       keyEv('KeyL', 'keydown'); check(!log.length, 'L acted at its keydown'); await sleep(60); keyEv('KeyL', 'keyup');
       check(log.join() === 'tap', `L tapped: ${log}`); log.length = 0;
       keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keydown', { repeat: true }); await sleep(TAP_HOLD + 150); check(log.join() === 'hold', `L held: ${log}`); keyEv('KeyL', 'keyup');
       check(log.join() === 'hold,end', `L let go: ${log}`); log.length = 0;
       keyEv('KeyH', 'keydown'); check(log.join() === 'down:KeyH', `H down at once: ${log}`); keyEv('KeyH', 'keyup'); check(log.join() === 'down:KeyH,up', `H up: ${log}`); log.length = 0;
-      keyEv('ShiftRight', 'keydown'); await sleep(40); keyEv('ShiftRight', 'keyup'); check(log.join() === 'shift', `the right Shift: ${log}`); log.length = 0;
-      keyEv('ShiftLeft', 'keydown'); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); keyEv('ShiftLeft', 'keyup');
-      check(log.join() === 'tap', `Shift+L: only L's tap (${log})`); log.length = 0;
+      keyEv('Digit9', 'keydown'); keyEv('Digit9', 'keyup'); check(log.join() === 'shift', `the second code: ${log}`); log.length = 0;
+      keyEv('Digit8', 'keydown'); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); keyEv('Digit8', 'keyup');
+      check(log.join() === 'tap', `8+L: only L's tap (${log})`); log.length = 0;
       keyEv('KeyK', 'keydown'); keyEv('KeyK', 'keyup'); check(!log.length && carKeysTaken().every(c => c !== 'KeyK'), 'K, registered by nobody, did something');
       offs.push(registerCarKey('KeyL', { tap: () => log.push('tap2') })); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); check(log.join() === 'tap2', `L registered again: the last one (${log})`); log.length = 0;
       // E held: the vehicle's menu with an entry registered; 1 runs it; open again, getting out closes it
       offs.push(registerVehicleMenu({ id: 'test', label: 'vehicle.menu', show: c => c.seat === 1, run: c => log.push('menu:' + c.seat) }));
       keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup');
-      check(game.carMenu.open && game.carMenu.list.length === 1, `E held: menu ${game.carMenu.open} with ${game.carMenu.list.length}`);
+      const ti = game.carMenu.list.findIndex(e => e.id === 'test'), dk = 'Digit' + (ti + 1);   // (after the entries the game's batches registered)
+      check(game.carMenu.open && ti >= 0, `E held: menu ${game.carMenu.open} with ${game.carMenu.list.map(e => e.id)}`);
       keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); check(!log.length && game.carMenu.open, `L with the menu open did something: ${log}`);
-      keyEv('Digit1', 'keydown'); keyEv('Digit1', 'keyup'); check(!game.carMenu.open && log.join() === 'menu:1' && V.seat, `1 ran it: ${log}`); log.length = 0;
+      keyEv(dk, 'keydown'); keyEv(dk, 'keyup'); check(!game.carMenu.open && log.join() === 'menu:1' && V.seat, `${ti + 1} ran it: ${log}`); log.length = 0;
       keyEv('KeyH', 'keydown'); keyEv('KeyL', 'keydown'); keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup');
       check(game.carMenu.open && log.join() === 'down:KeyH', `H and L held, then E held: menu ${game.carMenu.open} (${log})`); V.getOut(true); check(log.join() === 'down:KeyH,up' && !game.carMenu.open, `out with H and L held and the menu open: the horn stops, no tap, closed (${log})`);
       keyEv('KeyH', 'keyup'); keyEv('KeyL', 'keyup'); await sleep(TAP_HOLD + 80); check(log.join() === 'down:KeyH,up', `their keyups on foot: ${log}`);
     } finally {
       offs.forEach(f => f()); if (V.seat) V.getOut(true); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
     }
-    check(!carKeysTaken().length, `left registered: ${carKeysTaken()}`);
+    check(carKeysTaken().every(c => before.includes(c)), `left registered: ${carKeysTaken()}`);
+  });
+  // The seats from inside (carseats.js, vehicles.js switchSeat; PLAN-coche-interior T2): Shift's tap along the bench (2 → 4 → 3),
+  // the menu's seats page to the front, Shift to the wheel and back (its engine left running), a seat taken refused
+  await test('car seats (english): Shift moves over, the seats page, the wheel and back', async () => {
+    const V = game.vehicles;
+    try {
+      clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[2];
+      await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
+      await V.getIn('village', 2); check(V.seat?.seat === 2 && p().pose?.seat === 2, 'not in the rear left seat');
+      const shift = async () => { keyEv('ShiftLeft', 'keydown'); await sleep(50); keyEv('ShiftLeft', 'keyup'); await frames(2); };
+      await shift(); check(V.seat?.seat === 4 && p().pose?.seat === 4, `Shift from 2: ${V.seat?.seat}`);
+      await shift(); check(V.seat?.seat === 3, `Shift from 4 (from 2): ${V.seat?.seat}`);
+      check(V.netSeat()?.[1] === 3 && game.social.emKind === EMOTE_KINDS.indexOf('shuffle'), `st.vs ${V.netSeat()}, gesture ${game.social.emKind}`);
+      // The menu: Seats → its page (Back and five seats), the front passenger's picked
+      keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup');
+      const si = game.carMenu.list.findIndex(e => e.id === 'seats'); check(game.carMenu.open && si >= 0, `menu: ${game.carMenu.list.map(e => e.id)}`);
+      keyEv('Digit' + (si + 1), 'keydown'); keyEv('Digit' + (si + 1), 'keyup');
+      const ids = game.carMenu.list.map(e => e.id); check(game.carMenu.open && ids[0] === 'seats.back' && ids.length === 6, `seats page: ${ids}`);
+      const fi = ids.indexOf('seat.1'); keyEv('Digit' + (fi + 1), 'keydown'); keyEv('Digit' + (fi + 1), 'keyup');
+      check(!game.carMenu.open && V.seat?.seat === 1, `picked the front passenger's: ${V.seat?.seat}`);
+      // Shift to the wheel (stopped, nobody's: anybody's to drive), and back: parked, its engine left running
+      await shift(); check(V.seat?.seat === 0 && V.atWheel(), `Shift to the wheel: ${V.seat?.seat}`);
+      await until(() => V.drive?.ok, 15000, 'the physics');
+      await shift(); await frames(3);
+      const r = V.find('village').rec; check(V.seat?.seat === 1 && !V.drive && !r.by && r.en === 1, `back beside: seat ${V.seat?.seat}, drive ${!!V.drive}, by ${r.by}, en ${r.en}`);
+      // A seat somebody holds: refused, and the player stays
+      // (a seat just given to somebody else: seatHeld, as whoever decides keeps it SEAT_HOLD s)
+      V.seatHeld.set('village', [{ by: 'zz-seat', at: game.time }]);
+      check(V.occupants('village')[0] === 'zz-seat' && V.cantSit('village', 0), `held wheel: ${V.occupants('village')}`);
+      await shift(); check(V.seat?.seat === 1, `Shift to a taken wheel moved: ${V.seat?.seat}`);
+    } finally {
+      V.seatHeld.delete('village');
+      if (V.seat) V.getOut(true); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
+      const r = V.raw('village'); if (r?.en) { const n = { ...r }; delete n.en; V.write('village', n); }
+    }
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);
