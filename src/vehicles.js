@@ -38,6 +38,7 @@
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
 import { forgetCarKeys } from './carkeys.js';
+import { CarLights } from './carlights.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -248,6 +249,7 @@ export class Vehicles {
     this.ctlWait = new Map();  // (a guest) 'id|field' → a change of a part or switch asked for (vehicle_ctl): { v, n, at }, shown meanwhile
     this.ctlAt = new Map();    // (whoever decides) 'id|field' → when a claim (or this game) last changed it (arbitrateVehicles kept)
     this.lamps = 0; this.sentL = 0;   // (driving) its lamps, indicators and horn now (LAMP's bits), and the ones last sent in 'vh'
+    this.lights = new CarLights(this);   // (their keys, what the driving lights by itself, the horn, the warning lamps: carlights.js)
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -258,6 +260,7 @@ export class Vehicles {
     if (this.drive) { try { this.drive.stop(); } catch (e) { console.warn(e); } }
     this.eng?.stop({ now: true }); this.eng = null;
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
+    this.lights.reset();
     Dashboard.hide();
     if (this.seat) this.footBack();
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0;
@@ -303,7 +306,7 @@ export class Vehicles {
     // would carry Rapier's 2 MB for nothing)
     if (!this.preloaded && !this.off && p && g.scene === w && !Profile.server && g.gamemode !== 'spectator' && this.list.some(v => Math.abs(v.rec.y - p.y) < PRELOAD_NEAR && Math.hypot(dxOf(v.rec.x, p.x), v.rec.y - p.y) < PRELOAD_NEAR)) { this.preloaded = true; Physics3D.preload(); }
     if (this.decides()) {
-      if (!this.started) { this.started = true; this.parkOwn(); }
+      if (!this.started) { this.started = true; this.parkOwn(); this.lights.lightsOut(); }
       if (!this.seeded && !this.off && g.scene === w) { this.seeded = true; try { this.seed(); } catch (e) { reportFault(e, 'Vehicles.seed'); } }
       if ((this.sweepT += dt) >= SWEEP_EVERY) { this.sweepT = 0; this.sweep(); }
     }
@@ -320,6 +323,7 @@ export class Vehicles {
     if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
     if (this.remote.size) this.sound(dt);
+    if (this.seat || this.remote.size || this.lights.horns.size) this.lights.frame();
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -346,7 +350,7 @@ export class Vehicles {
     if (S.seat === 0 && D?.ok) { v = D.v; fuel = D.fuel; dm = D.dm; gear = D.rpm ? D.box.gear : 0; }
     else { const R = this.remote.get(S.id); if (R && this.game.time - R.at < LIVE_FOR) { v = R.v || 0; gear = Number.isInteger(R.g) ? R.g : 0; } }
     if (!Dashboard.shown) Dashboard.show();
-    Dashboard.update({ kmh: v * 3.6, fuel: fuel / T, cond: 1 - dm / 1000, gear });
+    Dashboard.update({ kmh: v * 3.6, fuel: fuel / T, cond: 1 - dm / 1000, gear, tells: this.lights.tells(S.id) });
   }
   // The one this player drives, each step: is it still theirs; the record every few seconds; what it hit; 'vh'
   driving(dt) {
@@ -375,6 +379,7 @@ export class Vehicles {
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
     // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
     if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); }
+    this.lights.step(dt, D);   // (the brake and reversing lamps, the indicators out after a turn, the horn: carlights.js)
     // Where it is, to the others: 20 Hz moving, 2 Hz still, and at once when its lamps (l) change
     this.sendT += dt;
     const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
@@ -570,6 +575,7 @@ export class Vehicles {
     // The wheel: this player's in the record (a guest waits for the word: driving, onHostOps)
     const r = this.raw(id);
     if (r) this.write(id, { ...r, by: me() });
+    this.lights.entering(id);   // (the lamps left lit parked: this driver's now)
     if (this.guest()) g.live?.flush?.();
     this.rec = null;
     Physics3D.preload();
@@ -594,6 +600,7 @@ export class Vehicles {
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
+    this.lights.leaving(S);   // (the hazards and headlamps left lit parked: the record's lt, before it is parked below)
     this.seat = null; this.drive = null; this.lamps = this.sentL = 0;   // (its lamps out with the driver: those left on parked are the record's lt)
     this.footBack();
     if (this.eng) { this.eng.stop(); this.eng = null; }
@@ -946,7 +953,7 @@ export class Vehicles {
     if (!S) return '';
     if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E' };
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
-    if (!DASH_OFF) return { text: t('vehicle.get_out'), key: 'E' };   // (the speed and the fuel: on the dashboard)
+    if (!DASH_OFF) return { text: t('vehicle.get_out'), key: 'E', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)
     const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);
     return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'E', text2: t('vehicle.get_out') };
   }
