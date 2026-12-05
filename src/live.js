@@ -44,6 +44,7 @@ const POSES = ['sit', 'floorSit', 'lie', 'floorLie'];   // las posturas, por su 
 // read index 4 as kind undefined; this way it sees someone sitting in the tub)
 const poseIndex = kind => (kind === 'bath' ? 0 : POSES.indexOf(kind));
 const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // lo de todos, la hora y por dónde van los animales
+const HERD_FULL = 5;                       // s: the whole herd again, changed or not (sendHerd)
 const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánto manda entera la foto de lo de todos por elementos
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
 const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
@@ -236,7 +237,7 @@ export class Live {
     // juegos de antes; ackHost: (invitado) a quién le mandas lo tuyo; fullDue: (quien lo lleva) toca mandar la foto entera)
     this.items = Object.fromEntries(Object.keys(COLLECTIONS).map(k => [k, new ItemSync(k)]));
     this.seq = 0; this.lastMode = null; this.wholeSent = {}; this.ackHost = null; this.fullDue = false;
-    this.timers = { sync: 0, blob: 0, time: 0, herd: 0, full: 0 };
+    this.timers = { sync: 0, blob: 0, time: 0, herd: 0, full: 0, herdFull: Infinity };   // (herdFull: Infinity, the next herd goes whole)
     this.clockBase = null;        // (invitado) la hora del anfitrión: { c, at, run, sh, db } (sh: lo que ha movido el reloj; db: su día 0)
     this.solo = null;             // (invitado) su partida de siempre, con su mundo: lo que se guarda
     this.wanted = null;           // (invitado) esperando el mundo del anfitrión
@@ -806,6 +807,7 @@ export class Live {
     // no los demás, o al revés: la foto entera, ya, los deja a todos como tú)
     for (const s of Object.values(this.items)) s.inflight.clear();
     Object.assign(this, { ackHost: null, fullDue: true });
+    this.timers.herdFull = Infinity;   // (the whole herd first: sendHerd)
     for (const a of g.ranch.animals) { delete a.netTo; a.grazing = false; }   // (los animales y los niños, ahora los mueve tu juego)
     for (const e of g.family.ents.values()) delete e.netTo;
     this.hi();
@@ -916,6 +918,7 @@ export class Live {
     for (const s of Object.values(this.items)) { s.reset(g); s.gone.clear(); }
     // (ackHost: a quien te ha dado el mundo; fullDue: el mundo del servidor que lo recibe de quien lo llevaba, la foto entera)
     Object.assign(this, { lastMode: null, wholeSent: {}, ackHost: role === 'guest' ? this.hostConn : null, fullDue: role === 'host' });
+    this.timers.herdFull = Infinity;
     this.hi();
   }
   left() {
@@ -1159,7 +1162,7 @@ export class Live {
     }
     if (this.role === 'host') {
       if (T.time >= TIME_EVERY) { T.time = 0; this.net.send({ t: 'time', c: r2(g.world.clock), run: g.mode === 'play', sh: g.days.shift, db: g.days.dayBase }); }
-      if (T.herd >= HERD_EVERY && this.others.some(o => o.playing)) { T.herd = 0; this.net.send({ t: 'herd', p: g.ranch.animals.map(a => [r2(a.x), r2(a.y), a.inside ? 1 : 0, a.grazing ? 1 : 0, a.id, ...herdTail(a, g.time)]), k: g.family.positions() }); }
+      if (T.herd >= HERD_EVERY && this.others.some(o => o.playing)) { T.herd = 0; this.sendHerd(); }
     }
     if (Profile.server) return;   // (el mundo del servidor no tiene personaje que los demás vean)
     // (/setidletimeout: si llevas los minutos que diga sin moverte, se lo dices al servidor, que te echa)
@@ -1183,6 +1186,24 @@ export class Live {
     this.sent = 0; this.lastSent = key;
     st.ts = Math.round(performance.now());   // (this game's clock, ms, for the others' timed buffer: interp.js. After key: standing still stays still)
     this.net.send(st);
+  }
+  // (whoever runs the world) Where the animals and the children are: only those that changed since the last 'herd' (before,
+  // all of them five times a second, ~13 KB/s with 60 animals). All of them every HERD_FULL s, and at once when somebody
+  // comes in or an animal comes or goes, for whoever missed one. Each entry carries its id, so a game from before places
+  // the ones that come by it and leaves the others where they are, as it does now
+  sendHerd() {
+    const g = this.game, S = (this.herdSent ||= new Map()), T = this.timers, p = [];
+    const who = `${g.ranch.animals.length}|${[...this.peers].filter(([, q]) => q.playing).map(([c]) => c).join()}`;
+    const all = !(T.herdFull < HERD_FULL) || who !== this.herdWho;
+    if (all) { T.herdFull = 0; this.herdWho = who; S.clear(); }
+    for (const a of g.ranch.animals) {
+      const e = [r2(a.x), r2(a.y), a.inside ? 1 : 0, a.grazing ? 1 : 0, a.id, ...herdTail(a, g.time)], key = e.join();
+      if (S.get(a.id) !== key) { S.set(a.id, key); p.push(e); }
+    }
+    if (S.size > g.ranch.animals.length) for (const id of S.keys()) if (!g.ranch.animals.some(a => a.id === id)) S.delete(id);
+    const k = g.family.positions(), kk = JSON.stringify(k), kNew = all || kk !== this.herdKids;
+    this.herdKids = kk;
+    if (p.length || kNew) this.net.send({ t: 'herd', p, ...(kNew && { k }) });
   }
   // Los demás jugadores que están en esta escena (para dibujarlos)
   entities(scene) {
