@@ -312,3 +312,62 @@ function thump(ac, out, t, f, dur, v, hz) {
 // A voice for an engine: { remote } for another player's (heard by distance and side: at(), listen()); { ctx, out } play into
 // another context and node (the test renders it offline). Nothing is made until it is heard
 export const create = (o = {}) => new EngineVoice(o);
+
+// ---- The horn (PLAN-coche-interior T4): two tones a minor third apart (a car's pair of horns), square waves through a band
+// that gives them their bray. on() while it sounds (each frame: it fades in once), stop() lets it fade and go. Another's is
+// heard by distance and side as an engine is (at(), listen()), farther (HORN_FAR_K: a horn carries). Nothing is made while
+// the sound is off or it is out of earshot.
+const HORN_F = [415, 495], HORN_VOL = 0.22, HORN_FAR_K = 0.6;
+class HornVoice {
+  constructor(o = {}) { this.remote = !!o.remote; this.ctx = o.ctx || null; this.out = o.out || null; this.n = null; this.pos = null; this.k = this.remote ? 0 : 1; this.pan = 0; this.d = 0; this.sent = -1; }
+  get ac() { return this.ctx || Audio.ctx; }
+  get bus() { return this.out || Audio.sfxBus; }
+  at(x, y, z = 0) { this.pos = [+x || 0, +y || 0, +z || 0]; return this; }
+  hear() {
+    if (!this.remote) return;
+    if (!this.pos) { this.k = 0; return; }
+    const [x, y, z] = this.pos, dx = dxOf(x, ear.x), dy = y - ear.y, d = Math.hypot(dx, dy, z - ear.z), l = Math.hypot(dx, dy) || 1;
+    this.d = d; this.k = hearing(d * HORN_FAR_K) * (Audio.indoors ? 0.45 : 1);
+    this.pan = clamp((dx * Math.cos(ear.yaw) - dy * Math.sin(ear.yaw)) / l, -1, 1) * Math.min(1, d / 3);
+  }
+  on() {
+    if (OFF) return this;
+    const ac = this.ac, now = wall();
+    if (!ac || now - this.sent < STEP) return this;
+    this.sent = now;
+    this.hear();
+    const live = this.k > 0 && (!!this.ctx || Audio.on);
+    if (!live) { if (this.n) this.stop(); return this; }
+    if (!this.n) this.build();
+    const N = this.n, t = ac.currentTime;
+    follow(N.g.gain, HORN_VOL * this.k, t, 0.012);
+    if (N.air) follow(N.air.frequency, airOf(this.d * HORN_FAR_K), t, 0.1);
+    if (N.pan) follow(N.pan.pan, this.pan, t, 0.08);
+    return this;
+  }
+  build() {
+    const ac = this.ac, t = ac.currentTime, N = { o: HORN_F.map(f => { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f; return o; }) };
+    N.bp = ac.createBiquadFilter(); N.bp.type = 'bandpass'; N.bp.frequency.value = 1100; N.bp.Q.value = 0.8;
+    N.g = ac.createGain(); N.g.gain.value = 0;
+    for (const o of N.o) o.connect(N.bp);
+    let tail = N.bp.connect(N.g);
+    if (this.remote) { N.air = ac.createBiquadFilter(); N.air.type = 'lowpass'; N.air.frequency.value = airOf(this.d); tail = tail.connect(N.air); if (ac.createStereoPanner) { N.pan = ac.createStereoPanner(); N.pan.pan.value = this.pan; tail = tail.connect(N.pan); } }
+    tail.connect(this.bus);
+    for (const o of N.o) o.start(t);
+    this.n = N;
+    stats.voices++; stats.built++;
+  }
+  // (it fades out in some 40 ms and its nodes go after it)
+  stop() {
+    const N = this.n, ac = this.ac;
+    this.n = null; this.sent = -1;
+    if (!N || !ac) return this;
+    const t = ac.currentTime;
+    N.g.gain.cancelScheduledValues(t); N.g.gain.setValueAtTime(N.g.gain.value, t); N.g.gain.setTargetAtTime(0, t, 0.015);
+    for (const o of N.o) o.stop(t + 0.12);
+    setTimeout(() => { for (const k of ['g', 'bp', 'air', 'pan']) try { N[k]?.disconnect(); } catch { /* (already) */ } for (const o of N.o) try { o.disconnect(); } catch { /* (already) */ } }, 200);
+    stats.voices--; stats.released++;
+    return this;
+  }
+}
+export const horn = (o = {}) => new HornVoice(o);
