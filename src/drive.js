@@ -36,7 +36,11 @@ import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
 // the steering; the seats (model coordinates of the hips: 0 the driver, 1 beside, 2 rear left, 3 rear right, 4 rear middle;
 // PLAN-coche-interior T1) and an eye for each (eyes; eye: the driver's, as before); the doors each seat gets in by (doorOf:
 // 0 front left, 1 front right, 2 rear left, 3 rear right; vehicles.js doors); the tank (cl). foot: its footprint on the ground
-// plane for the walkers' 2D collider (half width, half length, the middle's z)
+// plane for the walkers' 2D collider (half width, half length, the middle's z). Optional, each kind its own (the 4x4 has none of
+// them: its numbers are the defaults): drive ('front': only the front wheels pull; else all four), comZ (the centre of mass
+// ahead of the origin, m), damping (the body's linear damping), air (½ ρ Cd·A), fuelTurn and fuelKW (cl/s per 1000 rpm and per
+// kW given), engine (enginesound.js ENGINES: its revs and voice), grounds (GROUNDS' fields changed for it: grip, rolling
+// resistance and top speed on each), doorZ (where its front and rear doors are got in by, vehicles.js doors)
 export const SPEC = {
   offroad: {
     mass: 2050, com: 0.72, half: [0.86, 0.66, 2.18], boxY: 1.22, boxZ: -0.12,
@@ -45,6 +49,19 @@ export const SPEC = {
     seats: [[0.43, 1.0, 0.0], [-0.43, 1.0, 0.0], [0.45, 0.96, -0.86], [-0.45, 0.96, -0.86], [0, 0.96, -0.86]], eye: [0.43, 1.74, 0.02], door: 1.3,
     doorOf: [[0], [1], [2], [3], [2, 3]],
     foot: [0.9, 2.32, -0.13], height: 2,
+  },
+  // A modern five-door supermini (brands.js 'hatch', tools/blender/hatch.py): light, front-wheel drive, a small petrol three
+  // with a turbo; fast on a road, low (0.14 m under it, its box's floor at 0.20): steep slopes, rough ground and sand beat it
+  hatch: {
+    mass: 1150, com: 0.5, comZ: 0.2, half: [0.86, 0.58, 2.0], boxY: 0.78, boxZ: 0.08,
+    track: 0.755, base: 1.27, r: 0.31, conn: 0.43, rest: 0.2, travel: 0.14, stiff: 32, comp: 2.4, relax: 3.4, maxF: 22000,
+    force: 3600, power: 75000, vmax: 45, back: 6, steer: 0.62, tank: 4400,
+    seats: [[0.37, 0.48, -0.15], [-0.37, 0.48, -0.15], [0.4, 0.5, -0.86], [-0.4, 0.5, -0.86], [0, 0.5, -0.86]], eye: [0.37, 1.22, -0.13], door: 1,
+    doorOf: [[0], [1], [2], [3], [2, 3]], doorZ: [0.2, -0.72],
+    foot: [0.88, 2.04, 0.08], height: 1.45,
+    drive: 'front', damping: 0.008, air: 0.42, fuelTurn: 0.0185, fuelKW: 0.0093, engine: 'hatch',
+    grounds: { road: { vmax: 45 }, grass: { mu: 0.78, vmax: 15 }, forest: { mu: 0.66, crr: 0.1, vmax: 9 }, rocky: { mu: 0.7, crr: 0.09, vmax: 8 },
+      sand: { mu: 0.42, crr: 0.3, vmax: 5 }, mud: { mu: 0.32, crr: 0.24, vmax: 4 }, snow: { mu: 0.34, crr: 0.14, vmax: 8 }, ice: { vmax: 12 } },
   },
 };
 // (each seat's eye: its hips + EYE_UP)
@@ -64,7 +81,9 @@ export const GROUNDS = {
   snow: { mu: 0.45, crr: 0.1, vmax: 12, wet: [1, 1] },
   ice: { mu: 0.18, crr: 0.02, vmax: 14, wet: [1, 1] },
 };
-const G = 9.81, AIR = 0.5 * 1.2 * 2.1;   // (air: ½ ρ Cd·A of a brick of a 4x4)
+// (each kind's own grounds: GROUNDS with its changes laid over them, once)
+for (const S of Object.values(SPEC)) S.ground = Object.fromEntries(Object.entries(GROUNDS).map(([k, g]) => [k, { ...g, ...S.grounds?.[k] }]));
+const G = 9.81, AIR = 0.5 * 1.2 * 2.1;   // (air: ½ ρ Cd·A of a brick of a 4x4; a kind may have its own, SPEC air)
 // The keys: how fast the throttle and the brake ramp in and out (1/s), the steering in and back (rad/s), the S held at a stop
 // that turns into reverse (s), the speed under which it counts as stopped (m/s)
 // The engine eases off over the last TOP_EASE m/s under the ground's top speed (flat road, m-cochefix: with 2 it settled at
@@ -124,7 +143,7 @@ export class Drive {
     this.game = game; this.id = id; this.kind = kind; this.S = specOf(kind); this.input = input;
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
-    this.box = new Gearbox(); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
+    this.box = new Gearbox(this.S.engine); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     this.P = null; this.body = null; this.ctrl = null; this.ok = false; this.gone = false;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.gear = 1; this.sHeld = 0; this.hand = false;
     this.v = 0; this.vPrev = null; this.ground = 'grass'; this.groundAt = ''; this.cache = new Map();
@@ -147,8 +166,8 @@ export class Drive {
     const L = P.toLocal(this.x, this.y, h + 0.12);
     const [ix, iy, iz] = inertia(S);
     this.body = P.body(R.RigidBodyDesc.dynamic().setTranslation(L.x, L.y, L.z).setRotation(quatYaw(this.a))
-      .setAdditionalMassProperties(S.mass, { x: 0, y: S.com, z: 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 })
-      .setCcdEnabled(true).setCanSleep(false).setLinearDamping(0.02).setAngularDamping(0.4));
+      .setAdditionalMassProperties(S.mass, { x: 0, y: S.com, z: S.comZ || 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 })
+      .setCcdEnabled(true).setCanSleep(false).setLinearDamping(S.damping ?? 0.02).setAngularDamping(0.4));
     this.col = P.collider(R.ColliderDesc.cuboid(...S.half).setTranslation(0, S.boxY, S.boxZ).setDensity(0).setFriction(0.3).setRestitution(0.05), this.body);
     P.onContact(this.col, e => this.contact(e));
     const c = this.ctrl = P.vehicle(this.body);
@@ -177,7 +196,7 @@ export class Drive {
     // The ground under its middle (once a tile), and water
     const gk = `${Math.floor(this.x)},${Math.floor(this.y)}`;
     if (gk !== this.groundAt) { this.groundAt = gk; this.ground = this.groundKind(this.x, this.y); }
-    const Gd = GROUNDS[this.ground] || GROUNDS.grass, wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors;
+    const Gd = S.ground[this.ground] || S.ground.grass, wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors;
     const mu = Gd.mu * (wet ? Gd.wet[0] : 1), crr = Gd.crr * (wet ? Gd.wet[1] : 1), depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
     // The keys, smoothed: forwards (gear 1) W pushes and S brakes; stopped, S held turns into reverse (gear -1), where it is the other way
     const up = !!K.up, down = !!K.down, empty = this.fuel <= 0;
@@ -198,7 +217,7 @@ export class Drive {
     const maxSteer = S.steer / (1 + av / 9), want = ((K.left ? 1 : 0) - (K.right ? 1 : 0)) * maxSteer;
     const sIn = RAMP.steerIn / (1 + av / 15) * h;
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
-    // The engine: its force (all four wheels), up to what its power gives at this speed and none past the ground's top speed
+    // The engine: its force (all four wheels, or the front two: S.drive), up to what its power gives at this speed and none past the ground's top speed
     const vmax = (this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back) * condK(this.dm);
     let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
     if (depth > WADE) F *= 0.3;
@@ -219,17 +238,18 @@ export class Drive {
     // average, m-coche), so the foot brake also pushes the body back itself (FOOT_G at most, the ground's grip allowing, with
     // a wheel on the ground); the handbrake locks the rear ones
     const per = S.mass * G / 4 * h, footB = this.brake * per * 0.85, coast = stall ? per * 0.85 : !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
+    const front = S.drive === 'front';
     for (let i = 0; i < 4; i++) {
       const rear = i >= 2, handOn = this.hand && rear;
       const brk = handOn ? per * 1.4 : footB || coast;
-      c.setWheelEngineForce(i, brk ? 0 : F / 4);
+      c.setWheelEngineForce(i, brk || (front && rear) ? 0 : front ? F / 2 : F / 4);
       c.setWheelBrake(i, brk);
       c.setWheelSteering(i, rear ? 0 : this.steer);   // (positive: to the left, round the up axis; measured on sand, m-coche)
       c.setWheelFrictionSlip(i, mu * (handOn ? 0.5 : 1));
     }
     c.updateVehicle(h, WHEEL_FILTER);
     // Rolling resistance and the air (and the water), against the way it goes
-    const roll = crr * S.mass * G * Math.min(1, av / 0.5), air = AIR * v * v, water = depth > 0.3 ? S.mass * Math.min(4, depth * 3) * av * 0.25 : 0;
+    const roll = crr * S.mass * G * Math.min(1, av / 0.5), air = (S.air ?? AIR) * v * v, water = depth > 0.3 ? S.mass * Math.min(4, depth * 3) * av * 0.25 : 0;
     const bk = stall ? 1 : this.brake, foot = bk && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, bk * FOOT_G * G * Math.min(1, mu) * h) * S.mass : 0;
     const drag = (roll + air + water) * Math.sign(v) * h + foot * Math.sign(v);
     if (drag) b.applyImpulse({ x: -fwd.x * drag, y: 0, z: -fwd.z * drag }, true);
@@ -237,7 +257,7 @@ export class Drive {
     if (!empty) {
       const B = this.box.step(av, this.load, h, this.gear < 0);
       this.rpm = B.rpm;
-      this.fuel = Math.max(0, this.fuel - (FUEL_TURN * B.rpm / 1000 + FUEL_KW * this.F * Math.max(av, FUEL_V) / 1000) * h);
+      this.fuel = Math.max(0, this.fuel - ((S.fuelTurn ?? FUEL_TURN) * B.rpm / 1000 + (S.fuelKW ?? FUEL_KW) * this.F * Math.max(av, FUEL_V) / 1000) * h);
       if (this.fuel <= 0) { this.events.empty = true; this.rpm = 0; }
     } else this.rpm = 0;
     const ms = performance.now() - t0, T = this.stats;
