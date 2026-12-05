@@ -31,6 +31,9 @@ export const COMPARTMENTS = {
   mochila: [['main', 19], ['pocket_left', 4], ['pocket_right', 4]],
   wheelbarrow: [['tray', 12]],
   cart: [['bed', 20], ['seat_box', 4]],
+  // (a motor vehicle's, carbox.js: from a front seat the glovebox and that seat's door pocket; the boot and its side pockets)
+  glovebox: [['glovebox', 4], ['door_pocket', 2]],
+  boot: [['boot', 16], ['side_pocket_left', 2], ['side_pocket_right', 2]],
 };
 // Pure: the compartments of a container of that kind with len slots: [{ id, a, b }] (slots a to b - 1)
 export function compartmentsOf(kind, len) {
@@ -100,6 +103,7 @@ export function initChestUI(game, { onClose }) {
   // (las alforjas del caballo, que avisan con onChange)
   let tile = null, scene = null, source = null, onChange = null, wardrobe = false, hintTimer = 0, shown = '';
   let titleOf = null, may = null;   // (the saddlebags: their title with the kg, and whether this game may move their stacks now)
+  let fits = null, own = null;     // (a vehicle's, carbox.js: how many of a stack its compartment takes by weight; its own big things' row)
   let kind = 'cofre', built = '', parts = [];   // (the compartments drawn: [{ id, a, b, el, head }])
   const grid = $('ch-grid'), chestCells = [], bagCells = [];
   for (let i = 0; i < SLOTS; i++) bagCells.push(cell($('ch-bag'), e => grab(e, 'bag', i)));
@@ -111,22 +115,22 @@ export function initChestUI(game, { onClose }) {
   loadsEl.id = 'ch-loads';
   loadsEl.style.cssText = 'display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 2px;font-size:15px';   // (display, not hidden: an inline display would beat it)
   grid.after(loadsEl);
-  const loadsOf = () => (tile && game.scene === game.world && game.barrow?.isAt?.(tile) ? game.barrow.loadsAt(tile) : null);
-  const loadsSig = loads => (loads ? JSON.stringify(loads) + (game.barrow.pending?.size || 0) : '');
+  const loadsOf = () => (own ? own.list() : tile && game.scene === game.world && game.barrow?.isAt?.(tile) ? game.barrow.loadsAt(tile) : null);
+  const loadsSig = loads => (loads ? JSON.stringify(loads) + (own ? own.sig?.() || '' : game.barrow.pending?.size || 0) : '');
   function paintLoads(loads) {
     loadsEl.style.display = loads ? 'flex' : 'none';
     loadsEl.textContent = '';
     if (!loads) return;
     const label = document.createElement('span');
-    label.textContent = t('gui.chest.loads', { n: loads.length });
+    label.textContent = own ? t('gui.chest.loads_of', { n: loads.length, of: own.most }) : t('gui.chest.loads', { n: loads.length });
     loadsEl.append(label);
     loads.forEach(([id], i) => {
-      const b = document.createElement('button'), wait = game.barrow.waiting('take', tile, i);
+      const b = document.createElement('button'), wait = own ? !!own.wait?.(i) : game.barrow.waiting('take', tile, i);
       b.className = 'btn'; b.style.cssText = 'width:auto;margin:0;padding:4px 10px;font-size:15px';
       b.textContent = `${ITEMS[id]?.name || UNKNOWN_NAME} · ${wait ? t('barrow.wait') : t('gui.chest.take_load')}`;
       b.title = t('carry.take', { item: noun('item', id) });
       b.disabled = wait;
-      b.addEventListener('pointerdown', e => { e.preventDefault(); const at = tile; game.barrow.takeLoad(at, i); refresh(); });
+      b.addEventListener('pointerdown', e => { e.preventDefault(); const at = tile; if (own) own.take(i); else game.barrow.takeLoad(at, i); refresh(); });
       loadsEl.append(b);
     });
   }
@@ -214,10 +218,23 @@ export function initChestUI(game, { onClose }) {
     if (!chest || !s) return;
     if (wardrobe && !ITEMS[s.id].wear) { refuse(t('gui.chest.wardrobe_only', { item: { name: ITEMS[s.id].name } })); return; }
     const want = Math.min(n, s.n), [a, b] = where?.at !== undefined ? [where.at, where.at + 1] : where?.part ? [where.part.a, where.part.b] : [0, chest.length];
-    const left = fill(chest, s, want, a, Math.min(b, chest.length));
-    if (left === want) { if (where) refuse(t('gui.chest.no_room')); return; }
+    const left = fits ? fillKg(chest, s, want, a, Math.min(b, chest.length)) : fill(chest, s, want, a, Math.min(b, chest.length));
+    if (left === want) { if (where || fits) refuse(t(fits && chest.slice(a, b).some(c => !c || sameStack(c, s)) ? 'gui.chest.too_heavy' : 'gui.chest.no_room')); return; }
     game.inv.take(i, want - left, true);
     changed();
+  }
+  // (with weights, carbox.js: compartment by compartment, as many as each takes; out: a slot of the chest the stack leaves, not counted)
+  const partAt = i => parts.find(p => i >= p.a && i < p.b) || null;
+  function fillKg(chest, s, n, a, b, out = -1) {
+    let left = n;
+    for (const p of parts) {
+      if (left <= 0) break;
+      const x = Math.max(a, p.a), y = Math.min(b, p.b);
+      if (x >= y) continue;
+      const k = Math.max(0, Math.min(left, fits(chest, s, left, p.id, out)));
+      if (k) left -= k - fill(chest, s, k, x, y);
+    }
+    return left;
   }
   // Within the chest: the stack i onto the slot j (joined if it is the same, swapped if not) or into the compartment part
   function moveIn(i, j) {
@@ -225,6 +242,10 @@ export function initChestUI(game, { onClose }) {
     const chest = current(), s = chest?.[i];
     if (!s || !(j >= 0 && j < chest.length)) return;
     const d = chest[j], max = ITEMS[s.id]?.stack || 0;
+    if (fits && partAt(i) !== partAt(j)) {   // (into another compartment: its weight; a swap, the other stack's into this one's)
+      const swap = d && !(max && sameStack(d, s));
+      if (fits(chest, s, s.n, partAt(j)?.id, swap ? [i, j] : [i]) < s.n || (swap && fits(chest, d, d.n, partAt(i)?.id, [i, j]) < d.n)) { refuse(t('gui.chest.too_heavy')); return; }
+    }
     if (d && max && d.n < max && sameStack(d, s)) { const k = Math.min(s.n, max - d.n); blend(d, s, k); s.n -= k; if (!s.n) chest[i] = null; }
     else { chest[i] = d || null; chest[j] = s; }
     changed();
@@ -233,8 +254,8 @@ export function initChestUI(game, { onClose }) {
     if (frozen() || (i >= part.a && i < part.b)) return;
     const chest = current(), s = chest?.[i];
     if (!s) return;
-    const left = fill(chest, s, s.n, part.a, Math.min(part.b, chest.length));
-    if (left === s.n) { refuse(t('gui.chest.no_room')); return; }
+    const left = fits ? fillKg(chest, s, s.n, part.a, Math.min(part.b, chest.length), i) : fill(chest, s, s.n, part.a, Math.min(part.b, chest.length));
+    if (left === s.n) { refuse(t(fits ? 'gui.chest.too_heavy' : 'gui.chest.no_room')); return; }
     if (left) s.n = left; else chest[i] = null;
     changed();
   }
@@ -331,16 +352,19 @@ export function initChestUI(game, { onClose }) {
       lockHint();
       return true;
     },
-    close() { if (tile) game.chestlock?.release(); tile = scene = source = onChange = titleOf = may = null; loadsEl.style.display = 'none'; endDrag(); },
+    close() { if (tile) game.chestlock?.release(); tile = scene = source = onChange = titleOf = may = fits = own = null; loadsEl.style.display = 'none'; endDrag(); },
     // src: lo que hay dentro, solo para lo que no está en una casilla: una función que lo devuelve
-    // opts: { title, may } (the saddlebags: see game.onChest in menus.js)
+    // opts: { title, may } (the saddlebags: see game.onChest in menus.js); a vehicle's (carbox.js) also { kind (its compartments,
+    // COMPARTMENTS), into (its name as a noun, for the hint), fits(chest, s, n, compartment, out) (how many of s its weight
+    // lets in), loads: { list(), most, take(i), wait(i), sig() } (its big things' row) }
     open(src, at, cb, opts = {}) {
       if (at) game.chestlock?.take(at); else if (tile) game.chestlock?.release();   // (playing together: one writer at a time, chestlock.js)
       tile = at; scene = game.scene; source = typeof src === 'function' ? src : () => src; onChange = cb;
       titleOf = typeof opts.title === 'function' ? opts.title : null; may = typeof opts.may === 'function' ? opts.may : null;
+      fits = typeof opts.fits === 'function' ? opts.fits : null; own = opts.loads && typeof opts.loads.list === 'function' ? opts.loads : null;
       const id = at && (game.scene.at?.('placed', ...at) || '').split('@')[0], c = CHESTS[id] ? id : 'cofre';
-      into = at ? { name: ITEMS[c].name, g: CHESTS[c][1].startsWith('la ') ? 'f' : 'm' } : null; wardrobe = id === 'armario';
-      kind = at ? c : 'saddlebags'; built = '';   // (drawn again: a new opening measures its own height)
+      into = at ? { name: ITEMS[c].name, g: CHESTS[c][1].startsWith('la ') ? 'f' : 'm' } : opts.into || null; wardrobe = id === 'armario';
+      kind = at ? c : COMPARTMENTS[opts.kind] ? opts.kind : 'saddlebags'; built = '';   // (drawn again: a new opening measures its own height)
       $('ch-title').textContent = at ? ITEMS[c].name : titleOf ? titleOf() : t('gui.chest.saddlebags');
       clearTimeout(hintTimer); hint(); lockShown = 'ok'; lockHint();
       endDrag();
