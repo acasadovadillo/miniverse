@@ -740,10 +740,10 @@ export class Vehicles {
     if (this.eng) { if (!keep) this.eng.stop(); else if (this.eng.remote && id) this.idleEng.set(id, this.eng); else this.eng.stop({ now: true }); this.eng = null; }
     if (!D) return;
     if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(id, this.find(id)?.rec.k, D.cur, D, keep ? IDLE_RPM : 0));
+    // (where it is now, read before its physics stop: stopped, D.ok is false and only the last few seconds' record is left)
+    const r = this.raw(id), next = r && r.by === me() ? (D.ok ? stamp(r, D) : { ...r }) : null;
     try { D.stop(); } catch (e) { console.warn(e); }
-    const r = this.raw(id);
-    if (!r || r.by !== me()) return;
-    const next = D.ok ? stamp(r, D) : { ...r };
+    if (!next) return;
     delete next.by; delete next.ab;
     if (keep) next.en = 1; else delete next.en;
     if (this.decides()) this.park(id, next.x, next.y, next.a, next);
