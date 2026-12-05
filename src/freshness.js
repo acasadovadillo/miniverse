@@ -133,10 +133,11 @@ export class Freshness {
     if (need && !I.infinite && g.craft.have('salt') < need) return t('kitchen.need_salt', { n: need, item: itemNoun('salt') });
     if (need) { if (g.carry) { if (!g.carry.spend([['salt', need]])) return t('kitchen.need_salt', { n: need, item: itemNoun('salt') }); } else I.remove('salt', need); }
     if (e.c) {
-      if (e.o.horse && !g.saddlebags?.canTouch(e.o.horse)) return t('kitchen.gone');
+      if ((e.o.horse && !g.saddlebags?.canTouch(e.o.horse)) || (e.o.vbox && !g.vehicles?.box?.canTouch(e.o.vbox, 'bt'))) return t('kitchen.gone');
       at.n--;
       if (at.n <= 0) e.c[e.j] = null;
       if (e.o.horse) g.saddlebags.changed(e.o.horse);
+      else if (e.o.vbox) g.vehicles.box.changed(e.o.vbox);   // (a vehicle's boot: carbox.js)
       else { g.scene.chestTouched(...e.o.tile); if (vehicleOf(e.o.placed)) g.barrow?.stacksChanged(e.o.tile); }
       g.carry.near = null;
     } else I.take(e.i, 1);
