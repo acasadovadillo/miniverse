@@ -193,10 +193,12 @@ export class Carry {
     this.level = this.levelOf(); this.shownKg = this.on ? inv.kg : 0;
   }
   // What a big thing is worth, into the backpack (what does not fit, at your feet). cq: of a hunted carcass, its record
+  // (→ what went into the backpack, [[id, n]…]: live.js tookPlaced)
   giveParts(id, cq = null) {
-    const g = this.game;
-    if (BULKY[id]?.self) { const left = g.inv.add(id, 1); if (left) g.gather.throwOut(id, left); return; }   // (the strongbox: itself)
-    for (const [m, n] of partsList(id, cq, this.now())) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); }
+    const g = this.game, given = [];
+    if (BULKY[id]?.self) { const left = g.inv.add(id, 1); if (left) g.gather.throwOut(id, left); else given.push([id, 1]); return given; }   // (the strongbox: itself)
+    for (const [m, n] of partsList(id, cq, this.now())) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); }
+    return given;
   }
 
   // ---------- the load ----------

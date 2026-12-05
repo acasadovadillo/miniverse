@@ -1009,7 +1009,7 @@ export class Game {
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
     if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
-    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); this.carry.giveParts(o.placed); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
+    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (this.scene === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
     // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve
     // sus materiales
     const B = BUILDABLE[o.placed] || (PIECES[o.placed] && !ITEMS[o.placed] ? PIECES[o.placed] : null);

@@ -288,7 +288,7 @@ export class BuildMode {
     this.pickV++;
     return true;
   }
-  giveBack(list) { const g = this.game; for (const [m, n] of list) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); } }
+  giveBack(list) { const g = this.game, given = []; for (const [m, n] of list) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); } return given; }   // (→ what went into the backpack: live.js tookPlaced)
   // Did you put this piece here less than UNDO_MS ago?
   isRecent(key, id) {
     const r = this.recent.get(key);
@@ -514,7 +514,8 @@ export class BuildMode {
       const back = this.backOf(hit, id);
       if (sc.unplace(o) === false) { Audio.error(); return; }
       this.recent.delete(`${layer}:${tile}`);
-      this.giveBack(back);
+      const given = this.giveBack(back);
+      if (own && sc === g.world) g.live?.tookPlaced?.(layer, tile, given);   // (taken twice at once, or not let go: whoever runs the world says so, live.js notYours)
       if (!back.length) g.gather.float(tr(PIECES[id].cost.every(([m]) => m === 'fibra') ? 'build.salvage.none' : 'build.salvage.nothing'), '#d8c3a0');
       if (sc === g.world) g.rep?.taken(layer, tile[0], tile[1], own, id);   // (from a neighbor's house: the village notices, reputation.js; pickUp does it for the rest)
     } else if (!g.pickUp(o)) return;
