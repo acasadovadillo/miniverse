@@ -16,6 +16,7 @@ import { animalModel } from './animals.js';
 import { apagado } from '../arte.js';
 import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
+import { fuelPump, PUMP_MATS } from './pump3d.js';
 import { pew } from './chapel3d.js';
 import { desk } from './law3d.js';
 import { shopCounter, displayShelf, goodsCrate } from './shop3d.js';
@@ -1311,6 +1312,7 @@ function huntingHorn(m) {
 }
 Object.assign(BUILD, {
   hunting_horn: huntingHorn,
+  fuel_pump: fuelPump,   // (the petrol station's pump: pump3d.js)
   cuadro_valle: m => painting(m, 'art_valle', 'dark'), cuadro_mar: m => painting(m, 'art_mar', 'light'),
   cuadro_flores: m => painting(m, 'art_flores', 'gold'), cuadro_noche: m => painting(m, 'art_noche', 'dark'),
 });
@@ -1375,7 +1377,7 @@ const OWN = {
   towerWall_granite: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#ccd2d8', roughness: 0.92 })), towerStone_granite: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#cfd5da', roughness: 0.9 })),
   towerWall_slate: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#c2cad0', roughness: 0.88 })), towerStone_slate: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#c0c8ce', roughness: 0.86 })),
   // (the village mailbox's paints and wood: mailbox3d.js; the fountain's stone: fountain3d.js)
-  ...MAIL_MATS, ...FOUNT_MATS,
+  ...MAIL_MATS, ...FOUNT_MATS, ...PUMP_MATS,
   ...Object.fromEntries(Object.keys(PLACE_MATS).map(k => [k, () => placeMat(k)])),
   ...ROAD_MATS,
 };

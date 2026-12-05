@@ -57,7 +57,7 @@ import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { CHUNK } from './world/gen.js';
 import { collide } from './physics.js';
-import { townDigWhy, villagePaths, PLAZA } from './world/village.js';
+import { townDigWhy, villagePaths, PLAZA, pumpBay } from './world/village.js';
 import { areCouple } from './social.js';
 import { brandName } from './brands.js';
 import { create as engineVoice, listen as engineEar, Gearbox, HEAR } from './enginesound.js';
@@ -138,10 +138,10 @@ CLAIMS.vehicle_seat = (g, c, d, k, extra) => {
   return true;
 };
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
-// to do, or somebody drives it
-export function fuelUp(r, cl) {
+// to do, or somebody drives it. most: the most cl at once (a can's; a pump's, fuelpump.js: the tank)
+export function fuelUp(r, cl, most = FUEL_CAN_CL) {
   if (!isMap(r) || r.by) return false;
-  const tank = specOf(r.k).tank, f = Number.isFinite(r.f) ? r.f : tank, add = Math.max(0, Math.min(FUEL_CAN_CL, Math.round(+cl || 0)));
+  const tank = specOf(r.k).tank, f = Number.isFinite(r.f) ? r.f : tank, add = Math.max(0, Math.min(most, Math.round(+cl || 0)));
   if (!add || f >= tank - FULL_SLACK) return false;
   r.f = Math.min(tank, f + add);
   return true;
@@ -575,9 +575,16 @@ export class Vehicles {
     for (const { id, k } of VILLAGE_FLEET) {
       const there = this.list.find(v => v.id === id)?.rec || findVehicle(w, id)?.rec;
       if (there) { taken.push(there); continue; }
-      const at = this.villageSpot(null, k, taken);
+      const at = (id === VILLAGE_ID && this.baySpot(k, taken)) || this.villageSpot(null, k, taken);
       if (at && this.spawn(k, at.x, at.y, at.a, id)) { taken.push(at); console.log(`[vehicles] the village's ${this.name(k)} parked at ${at.x}, ${at.y}`); }
     }
+  }
+  // The 4x4's bay by the village's fuel pump (world/village.js pumpBay), if its ground is free and no vehicle is near: else null
+  baySpot(k, away = []) {
+    const b = pumpBay(), [hx, hy, cz] = specOf(k).foot;
+    if (!b || away.some(o => Math.hypot(dxOf(o.x, b.x), o.y - b.y) < FLEET_GAP)) return null;
+    const cx = b.x + Math.sin(b.a) * cz, cy = b.y + Math.cos(b.a) * cz;
+    return this.free(this.game.world, obb(cx, cy, hx + 0.3, hy + 0.3, b.a), cx, cy) ? null : b;
   }
   // (diag: an array, for the tests: each candidate looked at and why it was not taken; k: the kind, its footprint; away: the
   // places it must keep FLEET_GAP m from, [{ x, y }])
