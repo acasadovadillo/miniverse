@@ -5141,5 +5141,6 @@
  "vehicle.menu": "Vehicle",
  "vehicle.menu_empty": "Nothing to do from here yet · Esc closes",
  "vehicle.menu_help": "The mouse or 1–9 · Esc closes",
- "net.chest_fixed": "{name}: what they put in a chest was put right ({n})"
+ "net.chest_fixed": "{name}: what they put in a chest was put right ({n})",
+ "net.taken_first": "Someone else took it first: what it gave is gone from your backpack"
 }

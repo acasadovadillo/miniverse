@@ -56,6 +56,9 @@ const PICKUP_ON = !apagada('pickup'), ASK_WAIT = 3, LEFT_KEEP = 600, LEFT_MOST =
 // A guest whose connection is cut keeps playing GRACE ms while it comes back (Net tries every 3 s); back in time, it sends
 // what it did meanwhile and takes the world as whoever runs it has it now (rejoin). ?reconnect=0: out to the menu at once
 const GRACE_ON = !apagada('reconnect'), GRACE = 20000;
+// Taking away something placed, playing together: whoever runs the world says when it was not there to take (tookFirst).
+// TAKE_LAYERS: the layers of what is taken away; TOOK_WAIT: s a guest's take may still be undone. ?placeno=0: as before
+const PLACENO_ON = !apagada('placeno'), TAKE_LAYERS = new Set(['placed', 'floor', 'roof', 'rug', 'hang']), TOOK_WAIT = 10;
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió
@@ -533,6 +536,7 @@ export class Live {
       case 'w':
         if (fromHost) this.applyChunk(m.c, m.ops);
         else if (this.takes(peer) && Array.isArray(m.ops)) {
+          const TK = !peer.old && PLACENO_ON ? this.takesIn(m.c, m.ops) : null;   // (what they take away, as it is here before anything goes in)
           // (a chest another holds, and the locks: chestlock.js. First: a wheelbarrow or cart whose window another has open is
           // not taken, and its record is then refused below as a take without its tile)
           // (the motor vehicles' records first, also far from where the guest is: who drives, where it is; vehicles.js)
@@ -562,6 +566,7 @@ export class Live {
           if (WK?.back.length) this.net.send({ t: 'w', c: m.c, ops: WK.back }, conn);
           if (A) { if (A.back.length) this.net.send({ t: 'w', c: m.c, ops: A.back }, conn); B.afterArbitrate(m.c, A, peer); }
           if (VA?.back.length) this.net.send({ t: 'w', c: m.c, ops: VA.back }, conn);
+          if (TK) this.tookFirst(conn, m.c, TK);
         }
         break;
       case 's':
@@ -689,6 +694,7 @@ export class Live {
       // A motor vehicle another drives here: where it goes ('vh'), and being hit hard by one ('vhit'): vehicles.js
       case 'vh': if (peer.playing && peer.sc === 'world') g.vehicles?.heard(conn, peer, m); break;
       case 'vhit': if (peer.playing && peer.sc === 'world') g.vehicles?.hitBy(conn, peer, m); break;
+      case 'placeno': if (fromHost && Array.isArray(m.k)) this.notYours(m.k); break;   // (what this game took away here was gone already, or not let go)
       case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8)); break;   // (a boat untied here was taken first: crew.js)
     }
   }
@@ -1116,6 +1122,46 @@ export class Live {
     const L = (this.lefts ||= new Map()), now = this.game.time;
     L.delete(n); L.set(n, { left: Math.max(0, left | 0), at: now });
     if (L.size > LEFT_MOST) for (const [k, v] of L) { if (L.size <= LEFT_MOST / 2 && now - v.at < LEFT_KEEP) break; L.delete(k); }
+  }
+
+  // Taking away something placed (furniture, a piece, a rug: game.js pickUp), playing together. A guest's game takes it at
+  // once and gives what comes back; whoever runs the world then sees whether it was still there to take. Two who took the
+  // same thing almost at once both had its things, and one who took what the host does not let go (another has its window
+  // open, chestlock.js; too far, mayEdit) kept them while it came back. Now the host tells that guest ('placeno') and its
+  // game takes back what that take gave (what it still has of it). Only within TOOK_WAIT s; ?placeno=0: as before
+  // (whoever runs the world) The tiles a guest's changes of chunk k take away, and whether they were here then: [layer, tile, had]
+  takesIn(k, ops) {
+    const d = this.game.world.deltas.get(k), out = [];
+    for (const [f, c, v] of ops) if (TAKE_LAYERS.has(f) && typeof c === 'string' && v === undefined && out.length < 32) out.push([f, c, d?.[f]?.[c] !== undefined]);
+    return out.length ? out : null;
+  }
+  // (whoever runs the world) After the guest's changes went in: the takes of what was not here, or is here still (refused)
+  tookFirst(conn, k, list) {
+    const d = this.game.world.deltas.get(k), no = list.filter(([f, c, had]) => !had || d?.[f]?.[c] !== undefined).map(([f, c]) => [f, c]);
+    if (no.length) this.net.send({ t: 'placeno', c: k, k: no }, conn);
+  }
+  // (a guest) What a take here gave ([[item id, n]…]), remembered TOOK_WAIT s in case whoever runs the world says no
+  tookPlaced(layer, tile, given) {
+    if (!PLACENO_ON || !this.guest || !this.joined || !Array.isArray(tile) || !given?.length) return;
+    const T = (this.tookP ||= new Map()), now = this.game.time;
+    T.set(`${layer}|${tile[0]},${tile[1]}`, { given: given.map(([id, n]) => [id, n]), at: now });
+    if (T.size > 32) for (const [key, v] of T) if (now - v.at > TOOK_WAIT) T.delete(key);
+  }
+  // (a guest) Whoever runs the world says these takes were not theirs: what each gave goes back out of the backpack
+  notYours(list) {
+    const g = this.game, T = this.tookP, now = g.time;
+    if (!T?.size || !g.player) return;
+    let any = false;
+    for (const e of list.slice(0, 32)) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || typeof e[1] !== 'string') continue;
+      const key = `${e[0]}|${e[1]}`, r = T.get(key);
+      if (!r) continue;
+      T.delete(key);
+      if (!(now - r.at <= TOOK_WAIT)) continue;
+      for (const [id, n] of r.given) g.inv.remove(id, Math.min(n, g.inv.count(id)));
+      any = true;
+    }
+    if (any) { g.inv.changed?.(); hud.toast(t('net.taken_first'), 'warn'); Audio.error?.(); }
   }
 
   // Cada paso, también con el juego en pausa o con el inventario abierto

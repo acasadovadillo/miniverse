@@ -5431,5 +5431,6 @@
  "vehicle.menu": "Coche",
  "vehicle.menu_empty": "Aún no hay nada que hacer desde aquí · Esc cierra",
  "vehicle.menu_help": "El ratón o 1–9 · Esc cierra",
- "net.chest_fixed": "{name}: se ha corregido lo que ha metido en un cofre ({n})"
+ "net.chest_fixed": "{name}: se ha corregido lo que ha metido en un cofre ({n})",
+ "net.taken_first": "Otro lo ha cogido antes: lo que te había dado ya no está en tu mochila"
 }
