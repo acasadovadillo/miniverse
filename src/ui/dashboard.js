@@ -4,13 +4,15 @@
 // fuel (white, with quarter marks; under 12 % it pulses red and says so) and the vehicle's condition (green, amber under
 // 60 %, red under 30 %; under 25 % it says so). It stands alone: the vehicle step calls
 //   show()                                   on getting in (the area's name, bottom right, moves up over it)
-//   update({ kmh, fuel, cond, gear })        each frame: km/h (its sign does not matter), fuel and cond 0..1, gear a number
-//                                            (-1 reverse, 0 neutral, 1…) or a letter ('R', 'N', 'P', 'D'…)
+//   update({ kmh, fuel, cond, gear, tells }) each frame: km/h (its sign does not matter), fuel and cond 0..1, gear a number
+//                                            (-1 reverse, 0 neutral, 1…) or a letter ('R', 'N', 'P', 'D'…); tells: the warning
+//                                            lamps lit (TELL's bits), a row over the speed (PLAN-coche-interior T4)
 //   hide()                                   on getting out
 // Nothing is made before the first show() or update(); update() writes the page only when a shown value changes (the speed
 // in whole km/h, the bars in 1/200ths), so it costs nothing per frame. ?dashboard=0: never shown.
 import { t, onLangChange } from '../i18n.js';
 import { apagada } from '../opciones.js';
+import { GLYPHS } from './glyphs.js';
 
 const OFF = apagada('dashboard');
 const FUEL_LOW = 0.12, COND_WARN = 0.6, COND_BAD = 0.3, COND_LOW = 0.25;
@@ -20,8 +22,12 @@ const GLYPH = {
   cond: 'M14.5 2.5a5 5 0 0 0-4.6 7L3 16.4 6.6 20l6.9-6.9a5 5 0 0 0 7-4.6l-3 3-3.2-.8-.8-3.2z',
 };
 const svg = name => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[name]}"/></svg>`;
+// The warning lamps' bits (update's tells: carlights.js lights them) and, left to right: [its bit, glyph (glyphs.js), colour class]
+export const TELL = { IND_L: 1, IND_R: 2, HIGH: 4, HAZARD: 8, FOG: 16, HAND: 32, ENGINE: 64, DOOR: 128, RADIO: 256, LOW: 512 };
+const TELLS = [['IND_L', 'car_ind_l', 'g'], ['LOW', 'car_low', 'g'], ['HIGH', 'car_high', 'b'], ['FOG', 'car_fog', 'g'], ['HAZARD', 'car_hazard', 'r'],
+  ['HAND', 'car_hand', 'r'], ['ENGINE', 'car_engine', 'a'], ['DOOR', 'car_door', 'r'], ['RADIO', 'car_radio', 'w'], ['IND_R', 'car_ind_r', 'g']];
 const CSS = `
-:root { --dash-h: calc(112 * var(--ui-s)); }
+:root { --dash-h: calc(130 * var(--ui-s)); }
 #dash { position: fixed; right: max(22px, var(--safe)); bottom: 32px; z-index: 5; box-sizing: border-box; width: calc(214 * var(--ui-s)); height: var(--dash-h);
   padding: calc(9 * var(--ui-s)) calc(13 * var(--ui-s)) 0; color: var(--ink); font-family: var(--font-ui); background: var(--glass); border-radius: var(--r-m);
   box-shadow: inset 0 0 0 1px var(--hair), 0 2px 8px rgba(0, 0, 0, .25); text-shadow: var(--shadow-text); pointer-events: none;
@@ -29,6 +35,11 @@ const CSS = `
 #dash.on { opacity: 1; visibility: visible; transform: none; transition: opacity .15s ease, transform var(--t-slide), visibility 0s; }
 body:not(.playing) #dash { display: none; }
 body.dash-on #hud-place { bottom: calc(44px + var(--dash-h)); }
+#dash .dh-tells { display: flex; justify-content: space-between; height: calc(16 * var(--ui-s)); margin-bottom: calc(2 * var(--ui-s)); }
+#dash .dh-tells svg { width: calc(15 * var(--ui-s)); height: calc(15 * var(--ui-s)); fill: currentColor; color: rgba(255, 255, 255, .13); }
+#dash .dh-tells svg.on { filter: drop-shadow(0 0 3px currentColor); }
+#dash .dh-tells svg.on.g { color: #46d86a; } #dash .dh-tells svg.on.b { color: #5c9cff; } #dash .dh-tells svg.on.r { color: #ff5a48; }
+#dash .dh-tells svg.on.a { color: #ffb02e; } #dash .dh-tells svg.on.w { color: #f2f2f2; }
 #dash .dh-top { display: flex; align-items: center; height: calc(48 * var(--ui-s)); }
 #dash .dh-gear { flex: none; box-sizing: border-box; width: calc(34 * var(--ui-s)); height: calc(34 * var(--ui-s)); border: 2px solid rgba(255, 255, 255, .88); border-radius: var(--r-s);
   font: 600 calc(21 * var(--ui-s))/calc(30 * var(--ui-s)) var(--font-title); text-align: center; text-shadow: none; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
@@ -59,12 +70,13 @@ function build() {
   document.head.append(style);
   el = document.createElement('div');
   el.id = 'dash';
-  el.innerHTML = `<div class="dh-top"><span class="dh-gear"></span><span class="dh-speed"><b>0</b><small></small></span></div>`
+  el.innerHTML = `<div class="dh-tells">${TELLS.map(([, g, c]) => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPHS[g]}"/></svg>`).join('')}</div>`
+    + `<div class="dh-top"><span class="dh-gear"></span><span class="dh-speed"><b>0</b><small></small></span></div>`
     + `<div class="dh-row dh-fuel">${svg('fuel')}<span class="dh-bar"><i></i></span><em></em></div>`
     + `<div class="dh-row dh-cond">${svg('cond')}<span class="dh-bar"><i></i></span><em></em></div>`;
   document.body.append(el);
   const q = s => el.querySelector(s);
-  Object.assign(E, { gear: q('.dh-gear'), kmh: q('.dh-speed b'), unit: q('.dh-speed small'), fuelRow: q('.dh-fuel'), fuel: q('.dh-fuel i'), condRow: q('.dh-cond'), cond: q('.dh-cond i') });
+  Object.assign(E, { tells: [...el.querySelectorAll('.dh-tells svg')], gear: q('.dh-gear'), kmh: q('.dh-speed b'), unit: q('.dh-speed small'), fuelRow: q('.dh-fuel'), fuel: q('.dh-fuel i'), condRow: q('.dh-cond'), cond: q('.dh-cond i') });
   for (const k in last) delete last[k];
   words();
   offLang = onLangChange(() => { words(); if (last.gear !== undefined) { const g = last.gear; last.gear = undefined; gear(g); } });
@@ -104,6 +116,11 @@ export function update(s = {}) {
   const k = Math.round(Math.abs(+s.kmh || 0));
   if (k !== last.kmh) { last.kmh = k; E.kmh.textContent = String(k); }
   if (s.gear !== undefined) gear(s.gear);
+  if (s.tells !== undefined && (s.tells | 0) !== last.tells) {
+    const m = s.tells | 0, was = last.tells | 0;
+    last.tells = m;
+    TELLS.forEach(([b], i) => { const on = !!(m & TELL[b]); if (on !== !!(was & TELL[b])) E.tells[i].classList.toggle('on', on); });
+  }
   if (s.fuel !== undefined) {
     const f = share(s.fuel);
     if (f !== last.fuel) { last.fuel = f; E.fuel.style.transform = `scaleX(${f})`; E.fuelRow.classList.toggle('low', f < FUEL_LOW); }
