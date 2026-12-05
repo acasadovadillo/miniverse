@@ -127,8 +127,9 @@ export class Glow {
   }
 
   // Cada fotograma, con las fuentes que ya ha juntado engine.js (src: las luces de cerca del mundo o de la cueva; lit: las
-  // que tienen ahora una de las seis luces de verdad; flames: los fuegos)
-  update(game, scene, src, lit, flames, t) {
+  // que tienen ahora una de las seis luces de verdad; flames: los fuegos; extra: more sources with a halo or a pool and no light
+  // of their own, a vehicle's lamps: three/carlights3d.js)
+  update(game, scene, src, lit, flames, t, extra = null) {
     if (!this.warm) this.prewarm();
     const v = this.view, cave = !!v.cave, night = v.night || 0, target = v.cam.target, fog = v.scene.fog;
     this.U.time.value = t; this.U.fogNear.value = fog.near; this.U.fogFar.value = fog.far;
@@ -146,7 +147,7 @@ export class Glow {
     let n = 0, np = 0;
     const lamps = this.lamps ||= [];
     lamps.length = 0;
-    for (const s of src) {
+    for (const s of extra?.length ? src.concat(extra) : src) {
       const d = near(s.x, s.z);
       if (d <= 0) continue;
       // (los cristales brillan siempre, más de noche; en la cueva, igual a cualquier hora, como su luz)
@@ -162,7 +163,8 @@ export class Glow {
       if (P && s.pool && !cave && np < MAX.pool && !v.lightBoxes?.(s, scene, game)) {
         const half = lit?.has(s) ? 0.5 : 1, [sx, sz] = s.sl || ZERO;
         this.col.set(s.color || '#ffc070').multiplyScalar(0.22 * k * half);
-        P.iPos.setXYZ(np, s.x, (s.gy ?? v.groundY(scene, s.x, s.z)) + 0.04, s.z); P.iAx.setXYZW(np, 1, 0, s.pool, s.pool); P.iSl.setXY(np, sx, sz);
+        P.iPos.setXYZ(np, s.x, (s.gy ?? v.groundY(scene, s.x, s.z)) + 0.04, s.z); P.iSl.setXY(np, sx, sz);
+        if (s.ax) P.iAx.setXYZW(np, s.ax[0], s.ax[1], s.pr[0], s.pr[1]); else P.iAx.setXYZW(np, 1, 0, s.pool, s.pool);   // (ax, pr: an ellipse's axis and its radii, across and along: a vehicle's beam)
         P.iCol.setXYZW(np, this.col.r, this.col.g, this.col.b, s.flicker ? 1 : 0); np++;
         lamps.push([(s.x - target.x) ** 2 + (s.z - target.z) ** 2, s, 0.22 * k]);
       }
