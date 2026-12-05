@@ -91,6 +91,9 @@ const SEAT_HIP = 0.36;           // m: the seat's mark is the hips; the chair po
 const PRELOAD_NEAR = 4;          // m from its middle (at a door): the physics engine is loaded ahead. Never farther: the village's
                                  // one stands ~25 m from where a new game starts, and Rapier must not load before someone drives
 const HIT_EVERY = 1.5;           // s between two knocks of the same player
+// m/s: the most another's 'vh' is believed to go (above every SPEC vmax, the hatch's 45, with room for a slope down; its
+// track's teleport speed too): the passenger's dashboard, the wheels' spin, the guessed revs and the 'vhit' check read it
+const REMOTE_VMAX = 60;
 const HIT_FRESH = 1, HIT_NEAR = 7, HIT_SLACK = 3;   // a 'vhit' counts from a driver heard within 1 s, 7 m away, going that fast (± 3 m/s)
 const DASH_OFF = apagada('dashboard');
 // Repairs: a quarter of the damage (and the worst dent) a stroke of the hammer, for FIX_COST; without an anvil or a workbench
@@ -779,12 +782,12 @@ export class Vehicles {
     const g = this.game;
     if (!validVehicleId(m.id) || ![m.x, m.y, m.h, m.a].every(Number.isFinite) || !peer?.id || this.seat?.id === m.id && this.seat.seat === 0) return;
     let R = this.remote.get(m.id);
-    if (!R || R.by !== peer.id) { R?.eng?.stop({ now: true }); this.remote.set(m.id, R = { by: peer.id, conn, track: new Track({ VMAX: 45, SNAP: 8 }), rot: new Track({ VMAX: 1e6, SNAP: 1e6 }), yawU: m.a, x0: m.x, p3: [0, 0, 0], r3: [0, 0, 0] }); }   // (another driver now: the last one's engine voice let go)
+    if (!R || R.by !== peer.id) { R?.eng?.stop({ now: true }); this.remote.set(m.id, R = { by: peer.id, conn, track: new Track({ VMAX: REMOTE_VMAX, SNAP: 8 }), rot: new Track({ VMAX: 1e6, SNAP: 1e6 }), yawU: m.a, x0: m.x, p3: [0, 0, 0], r3: [0, 0, 0] }); }   // (another driver now: the last one's engine voice let go)
     const x = nearX(m.x, R.x0), a = R.yawU + wrapA(m.a - R.yawU);
     R.x0 = x; R.yawU = a;
     R.track.push(x, m.y, m.h, performance.now(), m.ts);
     R.rot.push(a, Number.isFinite(m.p) ? m.p : 0, Number.isFinite(m.r) ? m.r : 0, performance.now(), m.ts);
-    R.v = Number.isFinite(m.v) ? Math.max(-40, Math.min(40, m.v)) : 0; R.s = Number.isFinite(m.s) ? m.s : 0; R.at = g.time;
+    R.v = Number.isFinite(m.v) ? Math.max(-REMOTE_VMAX, Math.min(REMOTE_VMAX, m.v)) : 0; R.s = Number.isFinite(m.s) ? m.s : 0; R.at = g.time;
     // (its engine: revs, 0 if it is dead; the throttle; the gear. An older game sends none: guessed from its speed, sound)
     if (R.rpm === 0 && m.e > 0 || R.born === undefined) R.born = g.time;   // (its engine starting now)
     R.rpm = Number.isFinite(m.e) ? Math.max(0, Math.min(7000, m.e)) : undefined; R.th = Number.isFinite(m.th) ? Math.max(0, Math.min(1, m.th)) : undefined; R.g = Number.isInteger(m.g) && Math.abs(m.g) <= 9 ? m.g : undefined;
