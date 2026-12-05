@@ -160,10 +160,11 @@ export class TimeSystem {
     const minute = Math.floor(this.localHour * 60) + (this.dayOfSeason + this.localSeason * 100) * 1440, sky = skyGlyph(this.weatherHere, this.isNight());
     if (minute !== this.shown || sky !== this.shownSky || langV !== this.shownLang) { this.shown = minute; this.shownSky = sky; this.shownLang = langV; hud.clock(this.label(), sky); }
     // Lluvia, nieve y rayos
-    const w = this.info, outside = !g.indoors;
-    Audio.rain(w.rain && (outside || g.underGlass) ? w.rain : 0, !outside && g.underGlass);
+    // (in a vehicle with its windows up, carcabin.js: on its roof, a patter, as on a glass roof)
+    const w = this.info, cab = !!g.player?.pose?.shelter?.shut, outside = !g.indoors && !cab, roof = g.underGlass || cab;
+    Audio.rain(w.rain && (outside || roof) ? w.rain : 0, !outside && roof);
     Audio.quietBirds = this.isNight() || !!w.rain || !!w.snow;
-    if (w.rain === 2 && (outside || g.underGlass)) {
+    if (w.rain === 2 && (outside || roof)) {
       this.nextBolt -= dt;
       if (this.nextBolt <= 0) { this.nextBolt = 7 + Math.random() * 10; this.flash = Settings.v.noFlash ? 0.15 : 1; this.bolts++; Audio.thunder(); }
     }

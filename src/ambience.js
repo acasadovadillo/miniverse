@@ -3,7 +3,7 @@
 // bad weather; the leaves in a wood; a river or a lake near, the sea; the murmur of the village by day, as many people as are
 // near, and of the tavern by night) and little things now and then: crickets on warm nights, an owl in a wood at night, the
 // forge's anvil while Bruno works, a dog far off in the village, laughs and glasses in the tavern. Birds (audio.js) only by
-// day, dry and outdoors. Indoors all of it as through the walls. Never on the world server.
+// day, dry and outdoors. Indoors all of it as through the walls (in a vehicle with its windows up too). Never on the world server.
 import { Audio } from './audio.js';
 import { inBounds, inTavern } from './world/village.js';
 import { B } from './world/biomes.js';
@@ -44,7 +44,7 @@ export class Ambience {
     if ((this.t -= dt) > 0) return;
     this.t = EVERY;
     if (!p || g.mode !== 'play' || !g.scene) { Audio.beds({}); return; }
-    const w = g.world, inside = !!(g.indoors || p.inside || g.underRoof), cave = g.scene !== w;
+    const w = g.world, inside = !!(g.indoors || p.inside || g.underRoof || p.pose?.shelter?.shut), cave = g.scene !== w;   // (in a vehicle with its windows up: carcabin.js)
     const D = g.days, night = !!D?.isNight?.(), wx = D?.weatherHere || 'sol', rain = /lluvia|tormenta|ventisca|nieve/.test(wx);
     const season = w?.gen?.season ?? 0, wind = WIND_S[wx] ?? 0.4;
     Audio.quietBirds = night || rain || inside || cave || season === 3;
