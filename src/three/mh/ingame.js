@@ -31,8 +31,9 @@ function withGrime(m, skin) {
 
 const M = 0.1;                 // decimetres to metres
 const TEX_SIDE = 1024;         // the game's textures (the creator's are 2048)
-// (the expressions kept in the game: the eyes closing and the mouth while talking)
-const KEEP = ['blink', 'jaw_open', 'smile', 'pucker'];
+// (the expressions kept in the game: the eyes closing and the mouth while talking. Not the smile, which nothing in the game
+// moves: each kept one is a morph target of the whole body, ~230 KB of its morph texture, the fist's room (fistMorph))
+const KEEP = ['blink', 'jaw_open', 'pucker'];
 // (parts the game does not draw: the cornea's shine, the tongue and the beard's soft second pass, a draw of its own that
 // does not show from metres away; the hair's stays: without it the hair looks thin, even from a few metres)
 const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft');
@@ -802,7 +803,7 @@ export class MhBody {
     if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
-    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)), smile: 0 };
+    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)) };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
       if (!inf) continue;
