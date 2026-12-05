@@ -5430,5 +5430,6 @@
  "controls.vehicle.off": "Construir, la rueda de herramientas, soltar y la barra de objetos no hacen nada sentado, y no llevas nada en las manos",
  "vehicle.menu": "Coche",
  "vehicle.menu_empty": "Aún no hay nada que hacer desde aquí · Esc cierra",
- "vehicle.menu_help": "El ratón o 1–9 · Esc cierra"
+ "vehicle.menu_help": "El ratón o 1–9 · Esc cierra",
+ "net.chest_fixed": "{name}: se ha corregido lo que ha metido en un cofre ({n})"
 }

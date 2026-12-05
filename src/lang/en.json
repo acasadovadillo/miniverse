@@ -5140,5 +5140,6 @@
  "controls.vehicle.off": "Building, the tool wheel, dropping and the hotbar do nothing while seated, and nothing is in your hands",
  "vehicle.menu": "Vehicle",
  "vehicle.menu_empty": "Nothing to do from here yet · Esc closes",
- "vehicle.menu_help": "The mouse or 1–9 · Esc closes"
+ "vehicle.menu_help": "The mouse or 1–9 · Esc closes",
+ "net.chest_fixed": "{name}: what they put in a chest was put right ({n})"
 }
