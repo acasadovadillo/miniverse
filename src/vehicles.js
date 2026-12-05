@@ -38,7 +38,7 @@
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
 import { forgetCarKeys } from './carkeys.js';
-import { CarLights } from './carlights.js';
+import { CarLights, LEFT_ON } from './carlights.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -601,13 +601,14 @@ export class Vehicles {
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
     this.lights.leaving(S);   // (the hazards and headlamps left lit parked: the record's lt, before it is parked below)
+    const keptL = S.seat === 0 ? this.lamps & LEFT_ON : 0;   // (the last 'vh' carries them: not dark for the others until it goes stale)
     this.seat = null; this.drive = null; this.lamps = this.sentL = 0;   // (its lamps out with the driver: those left on parked are the record's lt)
     this.footBack();
     if (this.eng) { this.eng.stop(); this.eng = null; }
     Dashboard.hide();
     if (D) {
       // (the engine stopped, to the others at once: not when its 'vh' stop coming)
-      if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, 0));
+      if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send({ ...this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, 0), l: keptL || undefined });
       try { D.stop(); } catch (e) { console.warn(e); }
       const r = this.raw(S.id);
       if (r && r.by === me()) {
