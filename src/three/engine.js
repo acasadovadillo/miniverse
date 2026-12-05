@@ -716,7 +716,7 @@ export class View3D {
     { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; }
     this.skyU.time.value = t;
     this.sky.position.copy(this.camera.position);
-    { const L = this.updateLights(game, scene, target); this.glow.update(game, scene, L.src, L.lit, this.cave ? this.cave.flames() : this.world.flames(), t); }
+    { const L = this.updateLights(game, scene, target); this.glow.update(game, scene, L.src, L.lit, this.cave ? this.cave.flames() : this.world.flames(), t, this.vehicles3d.lamps.glows); }
     // Sombras alrededor de lo que se ve (con la cámara baja se ve más lejos: la zona crece y se adelanta), alineadas a los
     // texels del mapa para que no tiemblen; el sol, quieto entre repintado y repintado de lo fijo (ver sunshadow.js)
     this.shadows.place(target, CAM.yaw, this.cam.low, cave, this.sunDir, 24 + 6 * this.cam.low);
@@ -838,7 +838,7 @@ export class View3D {
   // charcos de luz (glow.js)
   updateLights(game, scene, target) {
     const src = this.cave ? this.cave.lights() : this.world.lights(), lit = this.litNow ||= new Set();
-    const near = src.concat(this.actors.lights).map(s => [s, (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);
+    const near = src.concat(this.actors.lights).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
     const t = game.time;
     lit.clear();
     this.pool.forEach((l, i) => {
@@ -856,10 +856,10 @@ export class View3D {
     return { src, lit };
   }
   // The boxes of a near light (structure.js lightRoom), kept on it: looked at again every ROOM_EVERY ms, and worked out again
-  // only when something around it changed (a door, a wall, a window: areaVersion). In a cave, or for one of the actors (a
-  // player's lantern), none
+  // only when something around it changed (a door, a wall, a window: areaVersion). In a cave, for one of the actors (a
+  // player's lantern) or one marked noRoom (a vehicle's headlamps, moving too fast for it: three/carlights3d.js), none
   lightBoxes(s, scene, game) {
-    if (this.cave || !scene || scene !== game.world || s.x === undefined || !scene.deltas) return null;
+    if (s.noRoom || this.cave || !scene || scene !== game.world || s.x === undefined || !scene.deltas) return null;
     const now = performance.now(), c = s.room;
     if (c && c.scene === scene && now - c.at < ROOM_EVERY) return c.boxes;
     const v = areaVersion(scene, Math.floor(s.x), Math.floor(s.z));

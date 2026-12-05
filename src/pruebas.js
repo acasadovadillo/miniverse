@@ -12,6 +12,8 @@ import { RealPerson } from './three/realperson.js';
 import { distTo, dirOf, obb, bounds } from './world/fit.js';
 import { CAM, lookBy } from './camera.js';
 import { register as registerCarKey, carKeysTaken } from './carkeys.js';
+import { LIGHT_KEYS, LEFT_ON, reinstall as reinstallLights } from './carlights.js';
+import { LAMP } from './world/vehiclerec.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
@@ -8702,8 +8704,43 @@ async function soloTests(game) {
       keyEv('KeyH', 'keyup'); keyEv('KeyL', 'keyup'); await sleep(TAP_HOLD + 80); check(log.join() === 'down:KeyH,up', `their keyups on foot: ${log}`);
     } finally {
       offs.forEach(f => f()); if (V.seat) V.getOut(true); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
+      reinstallLights();   // (its L and H took the lights' over)
     }
-    check(!carKeysTaken().length, `left registered: ${carKeysTaken()}`);
+    check(carKeysTaken().every(c => LIGHT_KEYS.includes(c)), `left registered: ${carKeysTaken()}`);
+  });
+  // The lamps' keys at the wheel (carlights.js, PLAN-coche-interior T4) with real events: L a tap dipped, held full (a flash
+  // with them off), , and . the indicators and held the hazards, H the horn at least 0.15 s; out, the hazards and the dipped
+  // ones stay lit in the record (lt) and come back on getting in; lightsOut puts them out
+  await test('car lights keys (english): L, comma, period and H at the wheel; left lit parked', async () => {
+    const V = game.vehicles, has = b => !!(V.lamps & b);
+    try {
+      clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[0];
+      await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
+      await V.getIn('village', 0); check(V.seat?.seat === 0, 'not at the wheel');
+      const tap = async c => { keyEv(c, 'keydown'); await sleep(50); keyEv(c, 'keyup'); await sleep(30); };
+      const hold = async (c, more = 0) => { keyEv(c, 'keydown'); await sleep(TAP_HOLD + 120 + more); };
+      await tap('KeyL'); check(has(LAMP.LOW) && !has(LAMP.HIGH), `L tapped: ${V.lamps}`);
+      await hold('KeyL'); check(has(LAMP.HIGH), 'L held: full beam'); keyEv('KeyL', 'keyup'); await sleep(30); check(has(LAMP.HIGH) && has(LAMP.LOW), `L let go: full stays (${V.lamps})`);
+      await tap('KeyL'); check(!has(LAMP.LOW) && !has(LAMP.HIGH), `L tapped again: all out (${V.lamps})`);
+      await hold('KeyL'); check(has(LAMP.HIGH) && !has(LAMP.LOW), 'a flash while held'); keyEv('KeyL', 'keyup'); await sleep(30); check(!has(LAMP.HIGH), 'the flash over');
+      await tap('Comma'); check(has(LAMP.IND_L) && !has(LAMP.IND_R), `, the left one: ${V.lamps}`);
+      await tap('Period'); check(has(LAMP.IND_R) && !has(LAMP.IND_L), `. the right one instead: ${V.lamps}`);
+      await tap('Period'); check(!has(LAMP.IND_R | LAMP.IND_L), '. again: off');
+      await hold('Comma'); keyEv('Comma', 'keyup'); await sleep(30); check(has(LAMP.HAZARD) && !has(LAMP.IND_L), `, held: hazards (${V.lamps})`);
+      keyEv('KeyH', 'keydown'); check(has(LAMP.HORN), 'H: the horn at once'); keyEv('KeyH', 'keyup');
+      check(has(LAMP.HORN), 'a tap of H still sounds'); await until(() => !has(LAMP.HORN), 2000, 'the horn stops after its shortest toot');
+      await tap('KeyL');
+      V.getOut(true); await sleep(50);
+      check((V.find('village').rec.lt & LEFT_ON) === (LAMP.HAZARD | LAMP.LOW) && (V.lampsOf('village') & LAMP.HAZARD), `out: left lit parked (lt ${V.find('village').rec.lt})`);
+      await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y; p().riseUntil = 0;
+      await V.getIn('village', 0);
+      check(has(LAMP.HAZARD) && has(LAMP.LOW) && !V.find('village').rec.lt, `in again: the driver's (${V.lamps}, lt ${V.find('village').rec.lt})`);
+      V.getOut(true); V.lights.lightsOut(); V.scan();
+      check(!V.find('village').rec.lt, `lightsOut: ${V.find('village').rec.lt}`);
+    } finally {
+      if (V.seat) V.getOut(true); V.lights.lightsOut(); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
+    }
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);

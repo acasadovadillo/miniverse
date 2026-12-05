@@ -32,6 +32,17 @@ export const GLYPHS = {
   warn: 'M12 2.6 22.6 21H1.4zM11 9v6h2V9zM11 16.6v2.2h2v-2.2z',
   info: 'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 1 0 0-19zM10.7 10.4h2.6v7h-2.6zM10.7 6.6h2.6v2.4h-2.6z',
   bag: 'M8 7V6a4 4 0 0 1 8 0v1h3l1 14H4L5 7zM10 7h4V6a2 2 0 0 0-4 0z',
+  // A vehicle's warning lamps (ui/dashboard.js tells; PLAN-coche-interior T4)
+  car_ind_l: 'M1.5 12 10 4v5h12.5v6H10v5z',
+  car_ind_r: 'M22.5 12 14 4v5H1.5v6H14v5z',
+  car_low: 'M13 4h1.5a8 8 0 0 1 0 16H13zM2 9.2l8-2.4.6 2-8 2.4zM2 14.2l8-2.4.6 2-8 2.4zM2 19.2l8-2.4.6 2-8 2.4z',
+  car_high: 'M13 4h1.5a8 8 0 0 1 0 16H13zM1.5 6.5H10v2.2H1.5zM1.5 10.9H10v2.2H1.5zM1.5 15.3H10v2.2H1.5z',
+  car_fog: 'M13 4h1.5a8 8 0 0 1 0 16H13zM1.5 6.5H10v2.2H1.5zM1.5 10.9H10v2.2H1.5zM1.5 15.3H10v2.2H1.5zM5 3h2v18H5z',
+  car_hazard: 'M12 2.5 22.5 21h-21zM12 8.2 6.4 17.8h11.2z',
+  car_hand: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 5.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 1 1 0-13.2zM10 7.6h3.2a2.7 2.7 0 0 1 0 5.4H12v3.4h-2zM12 9.4v1.8h1a.9.9 0 0 0 0-1.8z',
+  car_engine: 'M5 8h3V6h6v2h3l2 2h2.5v6H19l-2 2H8l-3-3H2.5V9H5z',
+  car_door: 'M6 3h10l3 4v14H6zM8.5 6v5h8l-2-5zM14 13v1.8h3V13z',
+  car_radio: 'M3 8h18v12H3zM17.4 3.6l.5 1.9L7.1 8.3l-.5-1.9zM12.5 14a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0zM5.5 11v1.6h5V11zM5.5 14.4V16h5v-1.6z',
 };
 // Each state of the weather (time.js WEATHER) → its glyph; by night a clear sky is the moon
 const SKY = { sol: 'sun', nubes: 'cloud', lluvia: 'rain', tormenta: 'storm', niebla: 'fog', nieve: 'snow', ventisca: 'snow' };

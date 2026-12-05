@@ -1025,6 +1025,7 @@ export class World3D {
     const dark = this.darkRegions?.size ? this.darkRegions : null;
     for (const c of this.chunks.values()) for (const l of c.lights) { if (dark && !l.flicker && dark.has(this.regionOf.get(l.tk ||= `${Math.floor(l.x)},${Math.floor(l.z)}`))) continue; out.push(l); }
     if (this.villageLights) for (const l of this.villageLights.lights) out.push(l);
+    if (this.vehicleLights) for (const l of this.vehicleLights) out.push(l);   // (a vehicle's headlamps at night: one borrowed light at most, three/carlights3d.js)
     return out;
   }
   flames() {

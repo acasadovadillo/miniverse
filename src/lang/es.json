@@ -5430,5 +5430,12 @@
  "controls.vehicle.off": "Construir, la rueda de herramientas, soltar y la barra de objetos no hacen nada sentado, y no llevas nada en las manos",
  "vehicle.menu": "Coche",
  "vehicle.menu_empty": "Aún no hay nada que hacer desde aquí · Esc cierra",
- "vehicle.menu_help": "El ratón o 1–9 · Esc cierra"
+ "vehicle.menu_help": "El ratón o 1–9 · Esc cierra",
+ "vehicle.lights": "Luces",
+ "vehicle.fog_on": "Encender antiniebla",
+ "vehicle.fog_off": "Apagar antiniebla",
+ "rep.why.honk": "Pitar en el pueblo o de noche",
+ "controls.vehicle.lights": "Al tocarla: las cortas sí o no. Mantenida: las largas sí o no; con las cortas apagadas, ráfaga mientras la mantienes. Las antiniebla están en el menú del coche (E mantenida)",
+ "controls.vehicle.indicators": "Al tocarlas: el intermitente izquierdo o el derecho (se apaga solo después de girar). Mantenidas: las luces de emergencia. Al bajarte, la emergencia y las cortas se quedan encendidas",
+ "controls.vehicle.horn": "El claxon, mientras la mantienes. Espanta a los animales cercanos, y pitar mucho en el pueblo o de noche molesta a los vecinos"
 }
