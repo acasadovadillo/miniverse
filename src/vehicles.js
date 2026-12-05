@@ -317,6 +317,7 @@ export class Vehicles {
       if (this.seat && this.seat.seat !== 0 && L?.joined && (this.raceT += dt) >= RACE_EVERY) { this.raceT = 0; this.race(); }
       if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
     }
+    if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
     if (this.remote.size) this.sound(dt);
     if (this.seat || Dashboard.shown) this.gauges();
@@ -550,7 +551,7 @@ export class Vehicles {
   chaseZoom() { const z = Settings.v.carZoom; return Number.isInteger(z) && z >= 0 && z < CHASE_ZOOMS ? z : 1; }
   // The view on foot kept on getting in, and the vehicle's last one put (the first time, the one there was: as before)
   footAway() { this.footView = { first: CAM.first, look: CAM.look }; if (this.carFirst !== null) CAM.first = this.carFirst; }
-  footBack() { this.lookingBack = false; forgetCarKeys(); if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
+  footBack() { this.lookingBack = false; forgetCarKeys(); this.game.carMenu?.cancel(); if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
   async getIn(id, seat) {
     const g = this.game, p = g.player, why = this.cantEnter(id, seat);
     if (why) { this.say(why); return false; }

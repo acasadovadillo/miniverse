@@ -122,12 +122,12 @@ const zoomOf = e => (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 
 // One router owns, before any handler on foot sees them, the keys a vehicle uses or will use: R V G H K L , . X Q Shift Enter,
 // the digits, B and F (carKey: src/carkeys.js, where each later batch registers the ones it uses). The arrows turn the camera in both views (never drive:
 // only WASD does), and + − step the chase camera (near, mid, far; on foot CAM.dist is left alone). C and E act when let go:
-// C a tap crafts, held it looks back (until let go); E a tap gets out, held nothing yet (the vehicle's menu). Only a keydown
+// C a tap crafts, held it looks back (until let go); E a tap gets out, held opens the vehicle's menu (ui/vehiclewheel.js). Only a keydown
 // that came while seated counts, so the E (or Enter) still held from getting in does nothing. In a dialogue or a talk, E,
 // Enter and the digits are theirs, as on foot. On the map, the map's keys
 const CAR_KEYS = new Set(['KeyR', 'KeyV', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'KeyX', 'Delete', 'Backspace', 'KeyQ', 'KeyB', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
 const CAR_C = new TapHold({ hold: TAP_HOLD, tap: () => handlers.craft(), held: () => handlers.lookBack?.(true), end: () => handlers.lookBack?.(false) });
-const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) handlers.interact(); } });
+const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) handlers.interact(); }, held: () => { if (handlers.seated?.() && handlers.enabled()) handlers.carMenu?.(); } });
 const WASD = new Set();   // (W A S D physically down: an arrow let go while seated never lets go of the throttle W holds)
 const isDigit = c => /^Digit[0-9]$/.test(c);
 function seatedKey(e) {
@@ -172,6 +172,13 @@ export function initInput(h) {
       if (/^Digit[1-9]$/.test(e.code)) { e.preventDefault(); handlers.quickPick?.(+e.code.slice(5) - 1); return; }
       if (e.code === 'Tab') { e.preventDefault(); return; }
       if (!(KEYMAP[e.code] || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space')) return;
+    }
+    // The vehicle's menu open (ui/vehiclewheel.js): Esc or E close it, a digit runs that entry, W A S D and Space still drive (a car
+    // keeps moving), the arrows still turn the camera, and nothing else does anything
+    if (handlers.carMenuOpen?.()) {
+      if (e.code === 'Escape' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) handlers.carMenuCancel?.(); return; }
+      if (/^Digit[1-9]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) handlers.carMenuPick?.(+e.code.slice(5) - 1); return; }
+      if (!(KEYMAP[e.code] || e.code === 'Space')) { if (!e.metaKey && !e.ctrlKey) e.preventDefault(); return; }
     }
     if (e.code === 'Escape') {
       if (aimLock.locked || performance.now() - aimLock.exitAt < 400) return;   // (Esc suelta el puntero y eso ya abre la pausa)
@@ -250,7 +257,7 @@ export function initInput(h) {
     if (e.code === 'KeyM') handlers.mapRelease?.();
     if (e.code === SOCIAL_KEY) handlers.social?.(false, 'key');
   });
-  addEventListener('blur', () => { handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; clearKeys(); });
+  addEventListener('blur', () => { handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; clearKeys(); });
 
   // Ratón sobre el juego: clic para usar (mantener para seguir), rueda para cambiar de objeto.
   // En modo construcción, el ratón (o el dedo) apunta a la casilla: clic pone, clic derecho quita, arrastrar pinta.
@@ -260,7 +267,7 @@ export function initInput(h) {
     const was = aimLock.locked;
     aimLock.locked = document.pointerLockElement === canvas;
     if (was && !aimLock.locked) {
-      if (!aimLock.freed && aimLock.want) { handlers.wheelCancel?.(); handlers.quickCancel?.(); aimLock.exitAt = performance.now(); handlers.pause(); clearKeys(); }   // (lo ha soltado Esc; the tool wheel, if open, closes first)
+      if (!aimLock.freed && aimLock.want) { handlers.wheelCancel?.(); handlers.quickCancel?.(); handlers.carMenuCancel?.(); aimLock.exitAt = performance.now(); handlers.pause(); clearKeys(); }   // (lo ha soltado Esc; the tool wheel, if open, closes first)
       aimLock.freed = false;
     }
   });

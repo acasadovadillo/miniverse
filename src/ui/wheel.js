@@ -71,8 +71,8 @@ export function canWheel(g) {
     !(document.activeElement instanceof HTMLInputElement) && !document.hidden;
 }
 
-// A ring sector from angle a0 to a1 (degrees, 0 up, clockwise), between the two radii, centred on 0,0
-function sector(a0, a1, r0, r1) {
+// A ring sector from angle a0 to a1 (degrees, 0 up, clockwise), between the two radii, centred on 0,0 (also the vehicle menu's: ui/vehiclewheel.js)
+export function sector(a0, a1, r0, r1) {
   const p = (a, r) => { const q = (a - 90) * Math.PI / 180; return `${(Math.cos(q) * r).toFixed(2)} ${(Math.sin(q) * r).toFixed(2)}`; };
   return `M${p(a0, r1)} A${r1} ${r1} 0 0 1 ${p(a1, r1)} L${p(a1, r0)} A${r0} ${r0} 0 0 0 ${p(a0, r0)} Z`;
 }

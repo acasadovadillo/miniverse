@@ -12,6 +12,7 @@ import { RealPerson } from './three/realperson.js';
 import { distTo, dirOf, obb, bounds } from './world/fit.js';
 import { CAM, lookBy } from './camera.js';
 import { register as registerCarKey, carKeysTaken } from './carkeys.js';
+import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
 import { SHOPS, FISH_PRICE_K, stackPrice } from './economy.js';
@@ -8639,9 +8640,10 @@ async function soloTests(game) {
       keyEv('Enter', 'keydown'); keyEv('Enter', 'keyup'); keyEv('KeyE', 'keydown'); keyEv('KeyE', 'keyup');
       Object.defineProperty(hud, 'dialogOpen', dlg); game.action = action;
       check(acts === 2 && V.seat, `in a dialogue Enter and E: ${acts} actions`);
-      // E held seated: nothing yet (the menu is T2); a tap: out, and the view on foot back
+      // E held seated: the vehicle's menu (ui/vehiclewheel.js), still seated; Esc closes it (not the pause); a tap: out, and the view on foot back
       CAM.first = true;   // (Z seated: the cabin)
-      keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup'); check(V.seat, 'E held got you out');
+      keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup'); check(V.seat && game.carMenu?.open, `E held: seat ${!!V.seat}, menu ${game.carMenu?.open}`);
+      keyEv('Escape', 'keydown'); keyEv('Escape', 'keyup'); check(V.seat && !game.carMenu.open && game.mode === 'play', `Esc with the menu: menu ${game.carMenu.open}, mode ${game.mode}`);
       keyEv('KeyE', 'keydown'); await sleep(60); check(V.seat, 'E seated acted at its keydown'); keyEv('KeyE', 'keyup');
       check(!V.seat && !p().pose && CAM.first === false, `a tap of E: seat ${JSON.stringify(V.seat)}, pose ${p().pose?.kind}, first ${CAM.first}`);
       // In again: the vehicle's last view (the cabin); out by the game: the one on foot
@@ -8689,7 +8691,14 @@ async function soloTests(game) {
       check(log.join() === 'tap', `Shift+L: only L's tap (${log})`); log.length = 0;
       keyEv('KeyK', 'keydown'); keyEv('KeyK', 'keyup'); check(!log.length && carKeysTaken().every(c => c !== 'KeyK'), 'K, registered by nobody, did something');
       offs.push(registerCarKey('KeyL', { tap: () => log.push('tap2') })); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); check(log.join() === 'tap2', `L registered again: the last one (${log})`); log.length = 0;
-      keyEv('KeyH', 'keydown'); keyEv('KeyL', 'keydown'); V.getOut(true); check(log.join() === 'down:KeyH,up', `out with H and L held: the horn stops, no tap (${log})`);
+      // E held: the vehicle's menu with an entry registered; 1 runs it; open again, getting out closes it
+      offs.push(registerVehicleMenu({ id: 'test', label: 'vehicle.menu', show: c => c.seat === 1, run: c => log.push('menu:' + c.seat) }));
+      keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup');
+      check(game.carMenu.open && game.carMenu.list.length === 1, `E held: menu ${game.carMenu.open} with ${game.carMenu.list.length}`);
+      keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); check(!log.length && game.carMenu.open, `L with the menu open did something: ${log}`);
+      keyEv('Digit1', 'keydown'); keyEv('Digit1', 'keyup'); check(!game.carMenu.open && log.join() === 'menu:1' && V.seat, `1 ran it: ${log}`); log.length = 0;
+      keyEv('KeyH', 'keydown'); keyEv('KeyL', 'keydown'); keyEv('KeyE', 'keydown'); await sleep(TAP_HOLD + 150); keyEv('KeyE', 'keyup');
+      check(game.carMenu.open && log.join() === 'down:KeyH', `H and L held, then E held: menu ${game.carMenu.open} (${log})`); V.getOut(true); check(log.join() === 'down:KeyH,up' && !game.carMenu.open, `out with H and L held and the menu open: the horn stops, no tap, closed (${log})`);
       keyEv('KeyH', 'keyup'); keyEv('KeyL', 'keyup'); await sleep(TAP_HOLD + 80); check(log.join() === 'down:KeyH,up', `their keyups on foot: ${log}`);
     } finally {
       offs.forEach(f => f()); if (V.seat) V.getOut(true); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;

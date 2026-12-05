@@ -5137,5 +5137,8 @@
  "controls.vehicle.look_back": "Held, look back (let go and the camera turns round again); a tap opens crafting",
  "controls.vehicle.get_out": "A tap gets you out (stop first). The E you got in with does nothing until you let go of it, and Enter only answers dialogues",
  "controls.vehicle.off.keys": "<kbd>B</kbd> <kbd>F</kbd> <kbd>Q</kbd> <kbd>1</kbd>–<kbd>9</kbd>",
- "controls.vehicle.off": "Building, the tool wheel, dropping and the hotbar do nothing while seated, and nothing is in your hands"
+ "controls.vehicle.off": "Building, the tool wheel, dropping and the hotbar do nothing while seated, and nothing is in your hands",
+ "vehicle.menu": "Vehicle",
+ "vehicle.menu_empty": "Nothing to do from here yet · Esc closes",
+ "vehicle.menu_help": "The mouse or 1–9 · Esc closes"
 }

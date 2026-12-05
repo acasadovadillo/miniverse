@@ -5427,5 +5427,8 @@
  "controls.vehicle.look_back": "Mantenida, mirar atrás (al soltarla la cámara vuelve); un toque abre fabricar",
  "controls.vehicle.get_out": "Un toque te baja (antes, para). La E con la que subiste no hace nada hasta que la sueltas, y Enter solo sirve para los diálogos",
  "controls.vehicle.off.keys": "<kbd>B</kbd> <kbd>F</kbd> <kbd>Q</kbd> <kbd>1</kbd>–<kbd>9</kbd>",
- "controls.vehicle.off": "Construir, la rueda de herramientas, soltar y la barra de objetos no hacen nada sentado, y no llevas nada en las manos"
+ "controls.vehicle.off": "Construir, la rueda de herramientas, soltar y la barra de objetos no hacen nada sentado, y no llevas nada en las manos",
+ "vehicle.menu": "Coche",
+ "vehicle.menu_empty": "Aún no hay nada que hacer desde aquí · Esc cierra",
+ "vehicle.menu_help": "El ratón o 1–9 · Esc cierra"
 }
