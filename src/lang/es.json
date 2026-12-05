@@ -5438,5 +5438,11 @@
  "shop.refill.offer": "{price} 🪙 cada uno · llevas {n} vacíos",
  "shop.refill.btn": "Llenar 1",
  "shop.refill.done": "Llenado: {n} × {item, lower}.",
- "shop.refill.no_room": "No te cabe: no llevas sitio libre"
+ "shop.refill.no_room": "No te cabe: no llevas sitio libre",
+ "vehicle.radio.station1": "Radio del Valle",
+ "vehicle.radio_on": "Encender la radio",
+ "vehicle.radio_off": "Apagar la radio",
+ "vehicle.radio_now": "En la radio: {name}",
+ "vehicle.radio_was_off": "Radio apagada",
+ "vehicle.keys.radio": "Radio · mantener: apagarla"
 }

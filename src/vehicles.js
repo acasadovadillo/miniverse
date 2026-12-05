@@ -62,6 +62,7 @@ import { CLAIMS } from './claims.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
 import { Settings } from './settings.js';
+import { CarRadio } from './carradio.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -248,6 +249,7 @@ export class Vehicles {
     this.ctlWait = new Map();  // (a guest) 'id|field' → a change of a part or switch asked for (vehicle_ctl): { v, n, at }, shown meanwhile
     this.ctlAt = new Map();    // (whoever decides) 'id|field' → when a claim (or this game) last changed it (arbitrateVehicles kept)
     this.lamps = 0; this.sentL = 0;   // (driving) its lamps, indicators and horn now (LAMP's bits), and the ones last sent in 'vh'
+    this.radio = new CarRadio(this);
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -261,7 +263,7 @@ export class Vehicles {
     Dashboard.hide();
     if (this.seat) this.footBack();
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0;
-    this.list = []; this.dirty = true; this.listT = Infinity;
+    this.list = []; this.dirty = true; this.listT = Infinity; this.radio.reset();
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
   }
@@ -320,6 +322,7 @@ export class Vehicles {
     if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
     if (this.remote.size) this.sound(dt);
+    this.radio.update();
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an

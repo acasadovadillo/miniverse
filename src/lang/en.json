@@ -5147,5 +5147,11 @@
  "shop.refill.offer": "{price} 🪙 each · you carry {n} empty",
  "shop.refill.btn": "Fill 1",
  "shop.refill.done": "Filled: {n} × {item, lower}.",
- "shop.refill.no_room": "There is no room for it in your bag"
+ "shop.refill.no_room": "There is no room for it in your bag",
+ "vehicle.radio.station1": "Valley Radio",
+ "vehicle.radio_on": "Radio on",
+ "vehicle.radio_off": "Radio off",
+ "vehicle.radio_now": "On the radio: {name}",
+ "vehicle.radio_was_off": "Radio off",
+ "vehicle.keys.radio": "Radio on · held: off"
 }
