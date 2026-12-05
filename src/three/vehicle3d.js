@@ -9,7 +9,8 @@
 //     game's glass); the body's cabin (seats, dash, dials) is a mesh apart that casts no shadow; every lamp is one mesh (lights)
 //     with its function per vertex (FN), drawn with LIGHTS_MAT: each copy has its own clone of it whose only difference is a
 //     mask of the lamps lit (setLights: a uniform, no new program; the program is compiled when the file loads, warmVehicle).
-//     So a near vehicle is ~28 draw calls (~25 farther than INNER_NEAR, where the dials' needles and the glovebox's lid
+//     The dials' faces are one more such mesh (its function 'dial': backlit at night) inside the cabin.
+//     So a near vehicle is ~29 draw calls (~25 farther than INNER_NEAR, where the dials, their needles and the glovebox's lid
 //     hide), and farther than FAR_LOD it is one merged shape (body, glass, lamps: no moving parts) and its four wheels.
 //   - The moving parts (MOVES: doors, tailgate, bonnet, windows, glovebox, wipers, needles) open with setOpen(g, name, 0..1),
 //     each round its pivot in the model's frame; dents are pushed into each part once in its resting pose (dentVehicle), so
@@ -66,34 +67,42 @@ const INNER = ['glovebox_lid', 'needle_speed', 'needle_fuel'];   // (hidden past
 const NO_DENT = new Set(['spare_wheel', 'steering_wheel', ...INNER]);
 
 // ---- The lamps: one mesh, each vertex its lamp's function (FN: offroad.py's numbers), lit by the bits of a mask (LIGHT) ----
-export const FN = { head: 0, position: 1, ind_l: 2, ind_r: 3, tail: 4, reverse: 5, fog_front: 6, fog_rear: 7, plate: 8, dome: 9, tell_ind: 10, tell_high: 11, tell_warn: 12 };
-export const LIGHT = { low: 1, high: 2, indL: 4, indR: 8, tail: 16, brake: 32, reverse: 64, fog: 128, dome: 256, warn: 512 };
-export const LIGHTS_ALL = 1023;
-// (each function: its colour lit, and how bright for which bits: the headlamps dipped or full, the tail lamps on or braking)
+export const FN = { head: 0, position: 1, ind_l: 2, ind_r: 3, tail: 4, reverse: 5, fog_front: 6, fog_rear: 7, plate: 8, dome: 9, tell_ind: 10, tell_high: 11, tell_warn: 12, dial: 13 };
+export const LIGHT = { low: 1, high: 2, indL: 4, indR: 8, tail: 16, brake: 32, reverse: 64, fog: 128, dome: 256, warn: 512, dash: 1024 };
+export const LIGHTS_ALL = 2047;
+// (each function: its colour lit, and how bright for which bits: the headlamps dipped or full, the tail lamps on or braking;
+// the dials' faces (13) are the body's, given their own mesh with this material to be backlit at night (bake))
+// How much light a lamp gives: by day brighter (it must show in the sun), at night less; a coloured one (amber, red) far less
+// than a white one, or the tone mapping (look.js, exposure 2.2) washes it out (amber read white and red pink at 2.2:
+// docs/pruebas-arte/t10/car-luces-tone.js); a white one stays bright.
+// LAMP_NIGHT: the night now, 0..1, one uniform for every copy (carlights3d.js sets it each frame)
+export const LAMP_NIGHT = { value: 0 };
 const LIGHTS_GLSL = `
 float lbit(float b) { return mod(floor(lmask / exp2(b) + 0.001), 2.0); }
 vec4 lampOf(float f) {
   int i = int(f + 0.5);
   if (i == 0) return vec4(1.0, 0.93, 0.78, max(lbit(0.0) * 0.8, lbit(1.0)));
   if (i == 1) return vec4(1.0, 0.95, 0.85, lbit(4.0) * 0.45);
-  if (i == 2) return vec4(1.0, 0.48, 0.04, lbit(2.0));
-  if (i == 3) return vec4(1.0, 0.48, 0.04, lbit(3.0));
-  if (i == 4) return vec4(1.0, 0.05, 0.02, max(lbit(4.0) * 0.4, lbit(5.0)));
+  if (i == 2) return vec4(1.0, 0.25, 0.0, lbit(2.0));
+  if (i == 3) return vec4(1.0, 0.25, 0.0, lbit(3.0));
+  if (i == 4) return vec4(1.0, 0.02, 0.01, max(lbit(4.0) * 0.4, lbit(5.0)));
   if (i == 5) return vec4(1.0, 1.0, 0.95, lbit(6.0));
   if (i == 6) return vec4(1.0, 0.92, 0.7, lbit(7.0));
-  if (i == 7) return vec4(1.0, 0.04, 0.02, lbit(7.0) * 0.8);
+  if (i == 7) return vec4(1.0, 0.02, 0.01, lbit(7.0) * 0.8);
   if (i == 8) return vec4(1.0, 0.97, 0.9, lbit(4.0) * 0.5);
   if (i == 9) return vec4(1.0, 0.85, 0.6, lbit(8.0) * 0.7);
   if (i == 10) return vec4(0.2, 1.0, 0.25, max(lbit(2.0), lbit(3.0)));
   if (i == 11) return vec4(0.25, 0.45, 1.0, lbit(1.0));
-  return vec4(1.0, 0.1, 0.05, lbit(9.0));
+  if (i == 12) return vec4(1.0, 0.1, 0.05, lbit(9.0));
+  return vec4(1.0, 0.62, 0.3, lbit(10.0) * 0.28);
 }`;
 export const LIGHTS_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0 });
 LIGHTS_MAT.onBeforeCompile = function (sh) {
   sh.uniforms.lmask = this.userData.lmask || (this.userData.lmask = { value: 0 });
+  sh.uniforms.lnight = LAMP_NIGHT;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float lfn;\nvarying float vLfn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLfn = lfn;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmask;\nvarying float vLfn;' + LIGHTS_GLSL)
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec4 lampC = lampOf(vLfn);\ndiffuseColor.rgb = mix(diffuseColor.rgb, lampC.rgb, lampC.a * 0.6);\ntotalEmissiveRadiance += lampC.rgb * lampC.a * 2.2;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmask;\nuniform float lnight;\nvarying float vLfn;' + LIGHTS_GLSL)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec4 lampC = lampOf(vLfn);\nbool lampW = min(lampC.r, lampC.g) > 0.8;\nfloat lampK = mix(lampW ? 2.2 : 1.0, lampW ? 1.3 : 0.42, lnight);\ndiffuseColor.rgb = mix(diffuseColor.rgb, lampC.rgb, lampC.a * mix(0.6, 0.25, lnight));\ntotalEmissiveRadiance += lampC.rgb * lampC.a * lampK;');
 };
 LIGHTS_MAT.customProgramCacheKey = () => 'car-lights';
 // A copy's own: the same program, its own mask
@@ -125,9 +134,9 @@ export function loadVehicle(id) {
     const t0 = performance.now(), url = new URL('../../' + VEHICLE_FILES[id], import.meta.url).href;
     pending.set(id, loader().then(L => L.loadAsync(url)).then(async gltf => {
       const t1 = performance.now(), root = gltf.scene, nodes = new Set((gltf.parser?.json?.nodes || []).map(n => n.name).filter(Boolean));
-      const tris = bake(root, nodes), bakeMs = +(performance.now() - t1).toFixed(1);
+      const tris = bake(root, nodes), lamps = lampSpots(root), bakeMs = +(performance.now() - t1).toFixed(1);
       const W = await warmVehicle(root);
-      ready.set(id, { scene: root, tris, ms: +(performance.now() - t0).toFixed(1), bakeMs, ...W });
+      ready.set(id, { scene: root, tris, lamps, ms: +(performance.now() - t0).toFixed(1), bakeMs, ...W });
       failed.delete(id);
       return root;
     }).catch(e => { console.warn('vehicle model ' + id + ': ' + (e?.message || e) + ' (tried again in ' + RETRY_MS / 1000 + ' s)'); pending.delete(id); failed.set(id, performance.now() + RETRY_MS); return null; }));
@@ -182,13 +191,15 @@ function bake(root, nodes) {
     const own = N.isMesh ? [N] : N.children.filter(c => c.isMesh && !nodes.has(c.name));
     if (!own.length) continue;
     const lights = N.name === 'lights', body = N.name === 'body', inner = INNER.includes(N.name) || N.name === 'steering_wheel';
-    const groups = { out: [], in: [], glass: [] };
-    for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
+    const groups = { out: [], in: [], glass: [], dial: [] };
+    for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && n === 'dial' ? 'dial' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
     const key = k => k + ':' + groups[k].map(o => o.geometry.uuid).join(',');
-    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o)), lights)); return cache.get(id); };
+    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o)), lights || k === 'dial')); return cache.get(id); };
     const parts = [];
     if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : KIT_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
     if (groups.in.length) parts.push(made(geoOf('in'), KIT_MAT, 'cabin', false, N.name + '#in'));
+    // (the dials' faces: a lamp of their own, FN.dial, backlit at night with the copy's lamps' material; hidden past INNER_NEAR)
+    if (groups.dial.length) { const d = made(geoOf('dial'), LIGHTS_MAT, 'lights', false, N.name + '#dial'); d.geometry.attributes.lfn?.array.fill(FN.dial); d.userData.dial = true; parts.push(d); }
     for (const o of groups.glass) { o.material = T.glass; o.castShadow = false; o.receiveShadow = true; o.userData.shared = true; o.userData.part = 'glass'; }
     if (NO_DENT.has(N.name)) N.userData.noDent = true;
     if (N.isMesh) {
@@ -196,7 +207,7 @@ function bake(root, nodes) {
       if (groups.glass.length) continue;
       const p = parts[0]; N.geometry = p.geometry; N.material = p.material; N.castShadow = p.castShadow; N.receiveShadow = true; N.userData.shared = true; N.userData.part = p.userData.part;
     } else {
-      for (const o of [...groups.out, ...groups.in]) N.remove(o);
+      for (const o of [...groups.out, ...groups.in, ...groups.dial]) N.remove(o);
       for (const p of parts) N.add(p);
     }
   }
@@ -208,7 +219,7 @@ function bake(root, nodes) {
     if (!o.isMesh) return;
     for (let a = o; a && a !== base; a = a.parent) if (/^wheel_/.test(a.name) || INNER.includes(a.name) || a.name === 'steering_wheel') return;
     const part = o.userData.part, m = MR.multiplyMatrices(inv, o.matrixWorld).clone();
-    if (part === 'cabin') return;
+    if (part === 'cabin' || o.userData.dial) return;
     if (part === 'glass') F.glass.push({ geo: o.geometry, m, c: T.glass.color, metal: 0 });
     else if (part === 'lights') F.lights.push({ geo: o.geometry, m, c: new THREE.Color(1, 1, 1), metal: 0, vc: true });
     else F.out.push({ geo: o.geometry, m, c: null, metal: 0, vc: true });
@@ -217,6 +228,28 @@ function bake(root, nodes) {
   far.add(made(mergeKeep(F.out), KIT_MAT, 'paint', true, 'lod_far#out'), made(mergeKeep(F.glass), T.glass, 'glass', false, 'lod_far#glass'), made(mergeKeep(F.lights, true), LIGHTS_MAT, 'lights', false, 'lod_far#lights'));
   base.add(far);
   return tris;
+}
+// Where each lamp that throws a halo is (once per kind, carlights3d.js): the lights mesh's vertices of those functions, in
+// clusters (one per lamp: within LAMP_GAP of its first vertex), each { fn, p (its middle), d (the way it shines: forwards,
+// backwards or to a side) } in the model's frame
+const HALO_FN = new Set([FN.head, FN.ind_l, FN.ind_r, FN.tail, FN.reverse, FN.fog_front, FN.fog_rear]), LAMP_GAP = 0.3;
+function lampSpots(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), out = [];
+  root.traverse(o => {
+    if (!o.isMesh || o.userData.part !== 'lights' || o.userData.dial || !o.geometry.attributes.lfn) return;
+    for (let a = o; a; a = a.parent) if (a.name === 'lod_far') return;
+    const F = o.geometry.attributes.lfn, P = o.geometry.attributes.position, M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < P.count; i++) {
+      const fn = Math.round(F.getX(i));
+      if (!HALO_FN.has(fn)) continue;
+      V3.fromBufferAttribute(P, i).applyMatrix4(M);
+      let c = out.find(c => c.fn === fn && Math.hypot(c.a[0] - V3.x, c.a[1] - V3.y, c.a[2] - V3.z) < LAMP_GAP);
+      if (!c) out.push((c = { fn, a: [V3.x, V3.y, V3.z], s: [0, 0, 0], n: 0 }));
+      c.s[0] += V3.x; c.s[1] += V3.y; c.s[2] += V3.z; c.n++;
+    }
+  });
+  return out.map(({ fn, s, n }) => { const p = s.map(v => +(v / n).toFixed(3)); return { fn, p, d: Math.abs(p[2]) > 1.5 ? [0, 0, Math.sign(p[2])] : [Math.sign(p[0]), 0, 0] }; });
 }
 // As merge, keeping each source's own colours, metal and functions (already baked) when it has them
 function mergeKeep(list, withFn = false) {
@@ -275,6 +308,8 @@ export function vehicleModel(id) {
   u.far = by('lod_far');
   u.near = base.children.filter(o => o !== u.far && !wheels.has(o));
   u.inner = INNER.map(by).filter(Boolean);
+  g.traverse(o => { if (o.userData.dial) u.inner.push(o); });   // (the dials' backlit faces: only near too)
+  u.lampSpots = R.lamps || [];   // (where its lamps are, shared by every copy: carlights3d.js)
   u.lod = 'near'; u.innerOn = true;
   return g;
 }
