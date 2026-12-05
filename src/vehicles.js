@@ -472,12 +472,13 @@ export class Vehicles {
     const e = this.find(id), w = this.game.world;
     if (!e) return;
     const r = { ...copy(this.raw(id) || e.rec), x: r2(wrapX(x)), y: r2(y), a: r2(wrapA(a)), ...more };
-    delete r.by;
+    delete r.by; if (!r.en) delete r.en;   // (more.en 0: its engine put out)
     putVehicle(w, id, r, e.key);
     this.dirty = true;
   }
   // Every SWEEP_EVERY s, in the game that decides: the drivers gone or not driving any more leave it parked where it was last
-  // seen (after GRACE s); a parked one that stands in another chunk goes to that chunk
+  // seen (after GRACE s), its engine out (only the menu's getting out leaves one running); a parked one that stands in another
+  // chunk goes to that chunk
   sweep() {
     const g = this.game, L = g.live, now = g.time, drivers = new Set();
     if (L?.joined) for (const peer of L.peers.values()) if (peer.playing && peer.sc === 'world' && peer.id && peer.entity?.vseat?.[1] === 0) drivers.add(peer.id + '|' + peer.entity.vseat[0]);
@@ -490,7 +491,7 @@ export class Vehicles {
         if (!this.idle.has(id)) this.idle.set(id, now);
         if (now - this.idle.get(id) < GRACE && rec.by !== me()) continue;
         const Lv = this.lastLive.get(id), fresh = Lv && Lv.by === rec.by && now - Lv.at < 60;
-        this.park(id, fresh ? Lv.x : rec.x, fresh ? Lv.y : rec.y, fresh ? Lv.a : rec.a);
+        this.park(id, fresh ? Lv.x : rec.x, fresh ? Lv.y : rec.y, fresh ? Lv.a : rec.a, { en: 0 });   // (a driver lost, not one who left it running)
         this.idle.delete(id); this.lastLive.delete(id);
         continue;
       }
@@ -499,10 +500,10 @@ export class Vehicles {
     for (const id of this.idle.keys()) if (!seen.has(id)) this.idle.delete(id);
     if (this.anyIdle || this.idleAt.size) idleBurn(this, now);
   }
-  // A player went away (live.js gone): what they drove is parked where it was last seen
+  // A player went away (live.js gone): what they drove is parked where it was last seen, its engine out
   peerGone(pid) {
     if (!pid || !this.decides()) return;
-    for (const { id, rec } of this.scan()) if (rec.by === pid) { const Lv = this.lastLive.get(id), ok = Lv && Lv.by === pid; this.park(id, ok ? Lv.x : rec.x, ok ? Lv.y : rec.y, ok ? Lv.a : rec.a); this.lastLive.delete(id); }
+    for (const { id, rec } of this.scan()) if (rec.by === pid) { const Lv = this.lastLive.get(id), ok = Lv && Lv.by === pid; this.park(id, ok ? Lv.x : rec.x, ok ? Lv.y : rec.y, ok ? Lv.a : rec.a, { en: 0 }); this.lastLive.delete(id); }
     for (const [id, R] of this.remote) if (R.by === pid) { R.eng?.stop(); this.remote.delete(id); }
   }
 
