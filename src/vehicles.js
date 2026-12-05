@@ -352,7 +352,7 @@ export class Vehicles {
     if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
     if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
-    if (this.remote.size || this.idleOn || this.idleEng.size) this.sound(dt);
+    if (this.remote.size || this.idleOn || this.idleEng.size || this.eng?.remote) this.sound(dt);
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -362,6 +362,9 @@ export class Vehicles {
     const g = this.game, p = g.player, here = !!p && g.scene === g.world && !this.off;
     if (here) engineEar(p.x, p.y, g.world.surfaceAt(p.x, p.y) + 1.5, CAM.yaw);
     for (const [id, R] of this.remote) {
+      // (parked by now with its engine left running, r.en: its voice goes on as the idling one, not a second beside it)
+      const rec = this.find(id)?.rec;
+      if (rec?.en && !rec.by) { if (R.eng) { if (this.idleEng.has(id)) R.eng.stop({ now: true }); else this.idleEng.set(id, R.eng); R.eng = null; } continue; }
       const P = here && g.time - R.at < LIVE_FOR && R.rpm !== 0 ? this.shown.get(id) || R.last : null;
       if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > HEAR.far + 10) { if (R.eng) { R.eng.stop(); R.eng = null; } continue; }
       const th = R.th ?? 0.4, rpm = Number.isFinite(R.rpm) ? R.rpm : (R.box ||= new Gearbox()).step(R.v, th, dt, R.v < -0.3).rpm;
@@ -421,6 +424,10 @@ export class Vehicles {
     if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); }
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
     // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
+    // (the cabin's voice with this player in it; let go of and left, one placed where it rolls, heard from outside)
+    const inCar = this.seat?.id === id;
+    if (this.eng && this.eng.remote === inCar) { const was = this.eng; this.eng = engineVoice(inCar ? {} : { remote: true }); was.stop({ now: true }); }
+    if (this.eng?.remote && D.cur) this.eng.at(D.cur.x, D.cur.y, D.cur.h);
     if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); }
     // Where it is, to the others: 20 Hz moving, 2 Hz still, and at once when its lamps (l) change
     this.sendT += dt;
@@ -729,7 +736,8 @@ export class Vehicles {
   stopDrive() {
     const g = this.game, D = this.drive, id = this.driveId, keep = this.keepEngine && !!D?.ok && D.fuel > 0;
     this.drive = null; this.driveId = null; this.keepEngine = false;
-    if (this.eng) { this.eng.stop(); this.eng = null; }
+    // (its voice: stopping, heard; left running, the one heard outside goes on idling (sound), the cabin's cut for that one)
+    if (this.eng) { if (!keep) this.eng.stop(); else if (this.eng.remote && id) this.idleEng.set(id, this.eng); else this.eng.stop({ now: true }); this.eng = null; }
     if (!D) return;
     if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(id, this.find(id)?.rec.k, D.cur, D, keep ? IDLE_RPM : 0));
     try { D.stop(); } catch (e) { console.warn(e); }
