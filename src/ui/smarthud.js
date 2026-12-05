@@ -109,7 +109,7 @@ const TIPS = {
   gut: { key: null },
   // (the first time at a vehicle's wheel, with its engine running: a card of its keys, PLAN-coche-interior T0. Pause ›
   // Controls has them too)
-  drive: { key: null, card: [['W S', 'vehicle.keys.throttle'], ['A D', 'vehicle.keys.steer'], ['key.space', 'vehicle.handbrake'], ['← → ↑ ↓', 'vehicle.keys.camera'], ['Z', 'vehicle.keys.view'], ['+ −', 'vehicle.keys.zoom'], ['C', 'vehicle.keys.look_back'], ['R', 'vehicle.keys.radio'], ['E', 'vehicle.get_out']] },
+  drive: { key: null, card: [['W S', 'vehicle.keys.throttle'], ['A D', 'vehicle.keys.steer'], ['key.space', 'vehicle.handbrake'], ['← → ↑ ↓', 'vehicle.keys.camera'], ['Z', 'vehicle.keys.view'], ['+ −', 'vehicle.keys.zoom'], ['C', 'vehicle.keys.look_back'], ['K', 'vehicle.keys.engine'], ['R', 'vehicle.keys.radio'], ['E', 'vehicle.get_out']] },
 };
 // (those three wait at least a minute after any other tip, and are only asked for when they could show at once: a tip
 // about prints that already went by would be noise. Not the blood one: it answers your own shot, and it is asked for as

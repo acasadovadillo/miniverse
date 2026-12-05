@@ -33,7 +33,8 @@
 //     and writes it, a guest asks with a claim (vehicle_ctl) and sees its change meanwhile (ctlOf).
 //   - The engine is heard (enginesound.js): the driver's own voice follows the physics' revs; the others' are made from the revs
 //     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far. The dashboard (ui/dashboard.js)
-//     shows the speed, the gear, the fuel and the condition to whoever sits in one.
+//     shows the speed, the gear, the fuel and the condition to whoever sits in one. It is started and stopped at will (the
+//     first W or K, carengine.js; the record's en) and may be left running parked; the radio is carradio.js (the record's rd).
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
@@ -63,6 +64,7 @@ import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
+import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -160,10 +162,11 @@ CLAIMS.vehicle_ctl = (g, c, d, k, extra) => {
   extra.what = f; extra.v = v;
   return true;
 };
-// The record as the one driven here is now (where, its fuel, damage and dents), on top of r
+// The record as the one driven here is now (where, its fuel, damage and dents, its engine running), on top of r
 function stamp(r, D, more = {}) {
   const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
   if (D.dents.length) o.dn = D.dents.map(q => q.slice()); else delete o.dn;
+  if (D.running !== false && D.fuel > 0) o.en = 1; else delete o.en;
   return o;
 }
 
@@ -249,7 +252,12 @@ export class Vehicles {
     this.ctlWait = new Map();  // (a guest) 'id|field' → a change of a part or switch asked for (vehicle_ctl): { v, n, at }, shown meanwhile
     this.ctlAt = new Map();    // (whoever decides) 'id|field' → when a claim (or this game) last changed it (arbitrateVehicles kept)
     this.lamps = 0; this.sentL = 0;   // (driving) its lamps, indicators and horn now (LAMP's bits), and the ones last sent in 'vh'
+    this.ign = new Ignition();  // (driving) its starter (carengine.js)
+    this.idleEng = new Map();  // id → the voice of one idling with nobody at the wheel (carengine.js idleVoices)
+    this.idleAt = new Map();   // (whoever decides) id → when one idling parked last had its fuel written (carengine.js idleBurn)
+    this.anyIdle = false;      // (scan) one of the world's is idling with nobody at the wheel
     this.radio = new CarRadio(this);
+    engineKeys(this);
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -262,8 +270,10 @@ export class Vehicles {
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
     Dashboard.hide();
     if (this.seat) this.footBack();
-    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0;
-    this.list = []; this.dirty = true; this.listT = Infinity; this.radio.reset();
+    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.ign.stop();
+    for (const v of this.idleEng.values()) v.stop({ now: true });
+    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
+    this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
   }
@@ -278,7 +288,7 @@ export class Vehicles {
       if (!isMap(V) || key.startsWith('u:')) continue;
       for (const [id, r] of Object.entries(V)) { const rec = validVehicleId(id) && cleanVehicle(r); if (rec) out.push({ id, key, rec }); }
     }
-    this.list = out; this.listT = 0; this.dirty = false;
+    this.list = out; this.listT = 0; this.dirty = false; this.anyIdle = out.some(v => v.rec.en && !v.rec.by);
     return out;
   }
   find(id) { if (this.dirty) this.scan(); return this.list.find(v => v.id === id) || null; }
@@ -322,6 +332,7 @@ export class Vehicles {
     if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
     if (this.remote.size) this.sound(dt);
+    if (this.anyIdle || this.idleEng.size) idleVoices(this);
     this.radio.update();
     if (this.seat || Dashboard.shown) this.gauges();
   }
@@ -359,6 +370,7 @@ export class Vehicles {
     if (!S.confirmed && this.decides()) S.confirmed = true;
     if (!S.confirmed && g.time - S.since > CONFIRM_WAIT) { this.getOut(true); this.say(t('vehicle.lost')); return; }
     if (!D?.ok) return;
+    this.engineStep(dt);
     // The record: where it is, its fuel and damage (whole numbers), every REC_EVERY s if it moved or changed
     const R = this.rec ||= { t: g.time, x: D.x, y: D.y, f: Math.round(D.fuel), dm: D.dm };
     const f = Math.round(D.fuel);
@@ -374,10 +386,10 @@ export class Vehicles {
       }
     }
     if (D.events.crash) { const c = D.events.crash; D.events.crash = 0; if (c > 5) Audio.noiseHit?.(90, 0.3, Math.min(1, c / 15)); }
-    if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); }
+    if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); this.stopEngine(); }
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
     // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
-    if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); }
+    if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0 && D.running) this.eng.set(D.rpm, D.box.load, D.throttle); }
     // Where it is, to the others: 20 Hz moving, 2 Hz still, and at once when its lamps (l) change
     this.sendT += dt;
     const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
@@ -390,9 +402,43 @@ export class Vehicles {
   }
   // The 'vh' of the one driven here: where, its speed and steering, and its engine (e: rpm, 0 dead; th: the throttle; g: the gear;
   // before its first step, the gearbox's idle); l: its lamps, indicators and horn (LAMP's bits; none: 0, as an older game's)
-  vh(id, k, P, D, e = D.fuel > 0 ? Math.round((D.rpm || D.box.rpm) / 10) * 10 : 0) {
+  vh(id, k, P, D, e = D.fuel > 0 && D.running !== false ? Math.round((D.rpm || D.box.rpm) / 10) * 10 : 0) {
     return { t: 'vh', id, k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), e, th: r2(D.throttle), g: e ? D.box.gear : 0, l: this.lamps || undefined, ts: Math.round(performance.now()) };
   }
+  // ---------- the engine at will (carengine.js; the record's en) ----------
+  // Each step at the wheel: the first W (pressed now) starts a stopped engine; the starter's tries; it caught
+  engineStep(dt) {
+    const D = this.drive, I = this.ign, up = !!D.keys.up;
+    if (up && !this.upWas && !D.running && !I.busy) this.startEngine();
+    this.upWas = up;
+    const ev = I.busy ? I.step(dt) : '';
+    if (ev === 'crank') this.crankSound();
+    else if (ev === 'caught') { D.running = true; this.ctl(this.seat.id, 'en', 1); }
+  }
+  // The starter, at the wheel (K, the first W, the menu): as many tries as it needs. false: running already, or no fuel
+  startEngine() {
+    const D = this.drive;
+    if (this.seat?.seat !== 0 || !D?.ok || D.running || this.ign.busy) return false;
+    if (D.fuel <= 0) { this.say(t('vehicle.no_fuel')); return false; }
+    const air = this.game.body?.airC;
+    this.ign.begin(startTries(D.dm, air), crankFor(D.dm, air));
+    this.crankSound();
+    return true;
+  }
+  // (each try of the starter heard: the last one catches)
+  crankSound() { const I = this.ign; this.eng ||= engineVoice(); if (I.last) this.eng.start(I.d); else this.eng.crank(I.d); }
+  // Off (K, the tank dry, the menu): it dies down, and the record says so
+  stopEngine() {
+    const D = this.drive, was = !!D?.running;
+    this.ign.stop();
+    if (D) D.running = false;
+    if (this.eng?.on) this.eng.stop(); else this.eng?.stop({ now: true });
+    if (was && this.seat?.seat === 0) this.ctl(this.seat.id, 'en', 0);
+  }
+  // K tapped (or the menu's Engine): at the wheel, started or stopped
+  engineKey() { const D = this.drive; if (this.seat?.seat !== 0 || !D?.ok) return false; if (D.running || this.ign.busy) { this.stopEngine(); return true; } return this.startEngine(); }
+  engineRuns() { return this.seat?.seat === 0 && !!this.drive?.running; }
+
   // ---------- the lamps, indicators and horn (vh.l: world/vehiclerec.js LAMP) ----------
   // The driver's: bits on or off (only seated at the wheel; they go out on getting out)
   setLamps(bits, on) { if (this.seat?.seat !== 0) return this.lamps; const l = on ? this.lamps | bits : this.lamps & ~bits; this.lamps = l & LAMP_MOST; return this.lamps; }
@@ -404,8 +450,17 @@ export class Vehicles {
   }
   // And lit at this moment: the indicators blinking with the world's clock
   lampsLit(id) { return lampsNow(this.lampsOf(id), this.game.world?.clock || 0); }
-  // Whoever decides, at the start: what this player drove when the game was left is parked where it was
-  parkOwn() { for (const { id, rec } of this.scan()) if (rec.by === me() && this.seat?.id !== id) this.park(id, rec.x, rec.y, rec.a); }
+  // Whoever decides, at the start: what this player drove when the game was left is parked where it was, and every engine left
+  // running is put out (none idles for ever in a world nobody plays)
+  parkOwn() {
+    for (const { id, rec } of this.scan()) {
+      if (this.seat?.id === id) continue;
+      if (rec.by === me()) this.park(id, rec.x, rec.y, rec.a);
+      const r = rec.en && this.raw(id);
+      if (r) { const next = { ...r }; delete next.en; this.write(id, next); }
+    }
+    this.dirty = true;
+  }
   // (whoever decides) Parked where it is (x, y, a), with nobody at the wheel, in the chunk it stands in
   park(id, x, y, a, more = {}) {
     const e = this.find(id), w = this.game.world;
@@ -436,6 +491,7 @@ export class Vehicles {
       if (vehicleChunk(rec.x, rec.y) !== key) this.park(id, rec.x, rec.y, rec.a);
     }
     for (const id of this.idle.keys()) if (!seen.has(id)) this.idle.delete(id);
+    if (this.anyIdle || this.idleAt.size) idleBurn(this, now);
   }
   // A player went away (live.js gone): what they drove is parked where it was last seen
   peerGone(pid) {
@@ -581,14 +637,16 @@ export class Vehicles {
     try { ok = await D.start(); } catch (err) { reportFault(err, 'Drive.start'); }
     if (this.drive !== D) { D.stop(); return false; }
     if (!ok) { this.drive = null; D.stop(); this.say(t('vehicle.no_physics')); this.getOut(true); return false; }
-    // (the engine: the starter and its catching; an empty tank, silent)
-    this.eng = engineVoice();
-    if (D.fuel > 0) this.eng.start(); else this.say(t('vehicle.no_fuel'));
+    // (the engine stays as it was: left running, it runs on; else the first W or K starts it. An empty tank, silent)
+    this.eng = engineVoice(); this.upWas = true;
+    D.running = !!e.rec.en && D.fuel > 0;
+    if (D.running) this.ign.on(); else this.ign.stop();
+    if (D.fuel <= 0) this.say(t('vehicle.no_fuel'));
     return true;
   }
-  // E seated: out (forced: by the game, where the player is now, at any speed)
+  // E seated: out (forced: by the game, where the player is now, at any speed; running: its engine left running, the menu's)
   seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false) }; }
-  getOut(forced = false) {
+  getOut(forced = false, running = false) {
     const g = this.game, p = g.player, S = this.seat, D = this.drive;
     if (!S) return false;
     if (!forced && Math.abs(this.speedOf(S.id)) > OUT_V) { this.say(t('vehicle.stop_first')); return false; }
@@ -597,18 +655,20 @@ export class Vehicles {
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
+    const keep = running && !!D?.running && D.fuel > 0;   // (its idle is heard from its record then: carengine.js idleVoices)
     this.seat = null; this.drive = null; this.lamps = this.sentL = 0;   // (its lamps out with the driver: those left on parked are the record's lt)
-    this.footBack();
-    if (this.eng) { this.eng.stop(); this.eng = null; }
+    this.footBack(); this.ign.stop();
+    if (this.eng) { this.eng.stop(keep ? { now: true } : undefined); this.eng = null; }
     Dashboard.hide();
     if (D) {
       // (the engine stopped, to the others at once: not when its 'vh' stop coming)
-      if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, 0));
+      if (D.ok && D.cur && g.live?.joined && g.live.net?.ready) g.live.net.send(this.vh(S.id, this.find(S.id)?.rec.k, D.cur, D, keep ? undefined : 0));
       try { D.stop(); } catch (e) { console.warn(e); }
       const r = this.raw(S.id);
       if (r && r.by === me()) {
         const next = stamp(r, D);
         delete next.by;
+        if (!keep) delete next.en;
         if (this.decides()) this.park(S.id, next.x, next.y, next.a, next);
         else { this.write(S.id, next); g.live?.flush?.(); }
       }
@@ -949,7 +1009,8 @@ export class Vehicles {
     if (!S) return '';
     if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E' };
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
-    if (!DASH_OFF) return { text: t('vehicle.get_out'), key: 'E' };   // (the speed and the fuel: on the dashboard)
+    const off = !D.running && !this.ign.busy && D.fuel > 0;   // (stopped: K starts it, as the first W does)
+    if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'E', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'E' };   // (the speed and the fuel: on the dashboard)
     const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);
     return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'E', text2: t('vehicle.get_out') };
   }
