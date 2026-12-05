@@ -498,7 +498,7 @@ export class Actors {
       }
       if (best) {
         const dx = best.x - e.x, dy = best.y - e.y;
-        if (lying) { const yaw = m.root.rotation.y, s = (dx * Math.cos(yaw) - dy * Math.sin(yaw)) / bd; if (Math.abs(s) > 0.3) want = Math.sign(s) * 1.0; }
+        if (lying) { const yaw = m.lieYaw ?? m.root.rotation.y, s = (dx * Math.cos(yaw) - dy * Math.sin(yaw)) / bd; if (Math.abs(s) > 0.3) want = Math.sign(s) * 1.0; }
         else {
           const body = P.root.rotation.y + m.root.rotation.y, a = Math.atan2(dx, dy) - body, rel = Math.atan2(Math.sin(a), Math.cos(a));
           if (Math.abs(rel) < 2.1) want = Math.max(-1.15, Math.min(1.15, rel));
@@ -606,7 +606,7 @@ export class Actors {
       m.root.rotation.order = 'YXZ';
       m.root.rotation.x = lying ? -Math.PI / 2 : 0;
       m.root.rotation.z = 0;   // (a way in or out of a pose leaves its own turn: trFrame)
-      m.root.rotation.y = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;
+      m.root.rotation.y = m.lieYaw = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;   // (kept apart: a roll across a slope rewrites the euler, y + PI, lookAt)
       y += pz ? pz.h : lying ? e.h || 0 : 0;
       if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP + (pz.kind === 'floorSit' ? FLOOR_SIT_UP : 0)) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
       // (on the floor on a slope: along the ground under the body, not level at one point's height: sitting, the heels went
