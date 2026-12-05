@@ -13,7 +13,7 @@
 //     Paid from the player's own money (it is theirs, not the world's); an op in creative pays nothing, as for the cans.
 //   - The fuel goes into the world's record as any refuelling: whoever runs the world writes it (alone, the host, the world
 //     server); a guest asks with the claim vehicle_pump, which is only granted with a pump within reach of the vehicle there,
-//     and gets back the coins of whatever did not go in (another filled it meanwhile) or of all of it if it is refused.
+//     and pays when the answer comes for what went in (less if another filled it meanwhile, nothing if refused or never answered).
 //   - What is paid goes to nobody for now (no owner's till: the village pump is nobody's, and a player's pump sells at the
 //     same price to everybody, its builder too).
 // Costs nothing while nobody pumps (update returns at once); nothing is drawn but the pumps themselves.
@@ -67,9 +67,11 @@ export class FuelPump {
   constructor(game) {
     this.game = game;
     this.run = null;   // the pumping now: { kind: 'car' | 'can', id, fuel, want, got, f0, x, y, gest, cans }
-    this.wait = null;  // (a guest) what it pumped into a vehicle, shown until the word comes: { id, f }
+    this.wait = null;  // (a guest) what it pumped into a vehicle, shown until the word comes: { id, f, owe (its coins, paid then) }
   }
   pays() { return !this.game.admin; }
+  // The coins one may pump for: one's money less what a guest's pumping still waiting for its answer will cost
+  purse() { return Math.max(0, this.game.money - (this.wait?.owe || 0)); }
   // The vehicle whose filler cap is nearest the pump o, within HOSE: { id, rec, P } or null
   carAt(o) {
     const V = this.game.vehicles;
@@ -99,8 +101,8 @@ export class FuelPump {
   // The dialog for a vehicle: to full (or what one can pay), 20 l, 10 l, nothing; then the pumping
   async askCar(o, id) {
     const g = this.game, V = g.vehicles, e = V.find(id);
-    if (!e || this.run || g.busy) return false;
-    const S = specOf(e.rec.k), fuel = fuelOf(e.rec.k), f = e.rec.f ?? S.tank, room = Math.max(0, S.tank - f), can = this.pays() ? affordable(fuel, room, g.money) : room;
+    if (!e || this.run || this.wait || g.busy) return false;
+    const S = specOf(e.rec.k), fuel = fuelOf(e.rec.k), f = e.rec.f ?? S.tank, room = Math.max(0, S.tank - f), can = this.pays() ? affordable(fuel, room, this.purse()) : room;
     if (can < 100) { V.say(t('pump.poor', { price: litrePrice(fuel) })); return false; }
     const opts = [can], labels = [t(can >= room ? 'pump.opt.full' : 'pump.opt.most', { l: litres(can), n: this.price(fuel, can) })];
     for (const cl of LESS) if (cl < can - 50) { opts.push(cl); labels.push(t('pump.opt.litres', { l: litres(cl), n: this.price(fuel, cl) })); }
@@ -115,8 +117,8 @@ export class FuelPump {
   // The dialog for the empty cans: all of them (or as many as one can pay), one, nothing
   async askCans(o) {
     const g = this.game, fuel = 'diesel', have = g.inv?.count('fuel_can_empty') || 0;
-    if (!have || this.run || g.busy) return false;
-    const most = this.pays() ? Math.floor(affordable(fuel, have * FUEL_CAN_CL, g.money) / FUEL_CAN_CL) : have;
+    if (!have || this.run || this.wait || g.busy) return false;
+    const most = this.pays() ? Math.floor(affordable(fuel, have * FUEL_CAN_CL, this.purse()) / FUEL_CAN_CL) : have;
     if (!most) { g.vehicles?.say(t('pump.poor', { price: litrePrice(fuel) })); return false; }
     const opts = [most], labels = [t('pump.opt.cans', { n: most, l: litres(most * FUEL_CAN_CL), c: this.price(fuel, most * FUEL_CAN_CL) })];
     if (most > 1) { opts.push(1); labels.push(t('pump.opt.cans', { n: 1, l: litres(FUEL_CAN_CL), c: this.price(fuel, FUEL_CAN_CL) })); }
@@ -154,7 +156,7 @@ export class FuelPump {
     if (R.kind === 'car' && (!V.find(R.id) || V.find(R.id).rec.by || V.occupants(R.id).some(Boolean))) { this.stop(); return; }
     if (R.kind === 'can' && (g.inv?.count('fuel_can_empty') || 0) < R.cans) { this.stop(); return; }
     let got = Math.min(R.want, R.got + FLOW * dt);
-    if (this.pays() && fuelCoins(R.fuel, got) > g.money) { got = affordable(R.fuel, R.want, g.money); R.got = got; this.stop(); return; }
+    if (this.pays() && fuelCoins(R.fuel, got) > this.purse()) { got = affordable(R.fuel, R.want, this.purse()); R.got = got; this.stop(); return; }
     R.got = got;
     if (g.time >= R.gest && G) { G.cooldown = GESTURE_DUR.regar; G.swing = 0.25; G.swingItem = null; G.swingKind = 'regar'; G.swingDur = GESTURE_DUR.regar; R.gest = g.time + GESTURE_DUR.regar; }
     if (R.got >= R.want) this.stop();
@@ -183,20 +185,19 @@ export class FuelPump {
     }
     const cl = Math.round(R.got);
     if (cl < 1) return false;
-    const paid = this.price(R.fuel, cl);
-    g.addMoney(-paid);
-    return this.commit(R, cl, paid);
+    return this.commit(R, cl);
   }
-  // The fuel into the record (whoever decides, here) or asked for (a guest: vehicle_pump), the coins back for what did not go in
-  commit(R, cl, paid) {
+  // The fuel into the record (whoever decides, here) or asked for (a guest: vehicle_pump), and what went in paid. A guest pays
+  // when the answer comes, for what went in: a word lost (leaving, the host gone) costs nothing (Barrow.reset never answers)
+  commit(R, cl) {
     const g = this.game, V = g.vehicles, e = V.find(R.id), S = specOf(e?.rec.k);
     const done = (f, got) => {
-      const back = paid - this.price(R.fuel, got);
-      if (back > 0) g.addMoney(back);
-      Audio.plop?.(); g.gather?.float(t('pump.done', { l: litres(got), fuel: Math.round(f / 100), tank: Math.round(S.tank / 100), n: paid - Math.max(0, back) }), '#c8f0b0');
+      const paid = Math.min(this.price(R.fuel, Math.max(0, got)), g.money);
+      if (paid) g.addMoney(-paid);
+      Audio.plop?.(); g.gather?.float(t('pump.done', { l: litres(got), fuel: Math.round(f / 100), tank: Math.round(S.tank / 100), n: paid }), '#c8f0b0');
       g.onSave?.();
     };
-    const undo = () => { if (paid) g.addMoney(paid); V.say(t('vehicle.missed')); g.onSave?.(); };
+    const undo = () => { V.say(t('vehicle.missed')); };
     if (!e) { undo(); return false; }
     if (V.decides()) {
       const r = V.raw(R.id), next = r && JSON.parse(JSON.stringify(r)), f0 = Number.isFinite(next?.f) ? next.f : S.tank;
@@ -206,7 +207,7 @@ export class FuelPump {
       return true;
     }
     V.waits = R.id;
-    const W = this.wait = { id: R.id, f: Math.min(S.tank, R.f0 + cl) };   // (meanwhile the needle stays where the pumping left it)
+    const W = this.wait = { id: R.id, f: Math.min(S.tank, R.f0 + cl), owe: this.price(R.fuel, cl) };   // (meanwhile the needle stays where the pumping left it)
     g.barrow.claim('vehicle_pump', e.key, { id: R.id, cl }, v => {
       if (V.waits === R.id) V.waits = null;
       if (this.wait === W) this.wait = null;
