@@ -8,4 +8,5 @@
 // would make each wait for the other and the game would never finish loading, with no error.
 export default {
   offroad: { make: 'Land Rover', model: 'Defender 110' },
+  hatch: { make: 'Peugeot', model: '208' },
 };
