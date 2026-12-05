@@ -684,6 +684,8 @@ export class Actors {
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
       m.vehSig = veh;
+      // (into or out of a bed, another player's: how far from where they are drawn their messages say they go, bedWay)
+      if (m.tr?.bed) { const g = (m.tr.goal ||= [0, 0]); if (e.remote && e.to) { g[0] = nearX(e.to[0], e.x) - e.x; g[1] = e.to[1] - e.y; } else g[0] = g[1] = 0; }
       // (throwing a blow, the body turns to whom it hits at 30/s, not 12: at 12 the arm left 12° off at contact, plan C8)
       P.turn(dt, STRIKES[e.emote?.k] ? 30 : 12);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
@@ -970,16 +972,19 @@ export class Actors {
   bedWay(tr, k, A, B, P, live) {
     const cl = v => Math.min(1, Math.max(0, v)), L = tr.lieFrom ? A : B, Lp = tr.lieFrom ? TR.p0 : TR.p1, Sp = tr.lieFrom ? TR.p1 : TR.p0;
     const ground = (tr.lieFrom ? live : tr.from).elements[13], sc = TR.s.y * (P.kid ? KID_REF : 1);
+    // (another player's live end where their messages say it goes, not where it is drawn on its way there: at 60 fps their
+    // first frame out of bed was still on it, no side was known and they got up without sitting on its edge. tr.goal, pose)
+    const gx = tr.goal?.[0] || 0, gz = tr.goal?.[1] || 0, sx = tr.lieFrom ? gx : 0, sz = tr.lieFrom ? gz : 0, lx = tr.lieFrom ? 0 : gx, lz = tr.lieFrom ? 0 : gz;
     // (out of the bed towards the standing end, across it: its length along L's heading)
     const fx = Math.sin(L.ps), fz = Math.cos(L.ps);
-    let vx = Sp.x - Lp.x, vz = Sp.z - Lp.z;
+    let vx = Sp.x + sx - Lp.x - lx, vz = Sp.z + sz - Lp.z - lz;
     const va = vx * fx + vz * fz; vx -= va * fx; vz -= va * fz;
     const n = Math.hypot(vx, vz);
     // (standing along the bed's own line (a neighbour up where the bed's spot is, the player back at its foot or head): no
     // side known, and one guessed may be a wall's. Decided once, on the way's first frame: the plain way, in place)
     if (!tr.bedSure) { if (n < BED_ALONG) { tr.bed = false; return null; } tr.bedSure = true; }
     const ox = vx / Math.max(n, 1e-6), oz = vz / Math.max(n, 1e-6), out = Math.min(n, BED_EDGE * sc), al = Math.max(-0.15, Math.min(0.15, va));
-    const E = TR.v.set(Lp.x + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + oz * out + fz * al), eps = Math.atan2(ox, oz);
+    const E = TR.v.set(Lp.x + lx + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + lz + oz * out + fz * al), eps = Math.atan2(ox, oz);
     // (where the feet go down beside it, facing out: plantFeet)
     (tr.edge ||= new THREE.Vector3()).set(E.x + ox * BED_FEET * sc, ground, E.z + oz * BED_FEET * sc); tr.out = eps;
     const S = tr.lieFrom ? B : A, k1 = tr.lieFrom ? 0.5 : 0.38, k2 = tr.lieFrom ? 0.62 : 0.5;
