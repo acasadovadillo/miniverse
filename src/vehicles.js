@@ -662,6 +662,9 @@ export class Vehicles {
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
     const keep = running && !!D?.running && D.fuel > 0;   // (its idle is heard from its record then: carengine.js idleVoices)
+    // (put out as it was started, with a ctl: a guest's claim en 1 is kept CTL_FRESH s by whoever decides, so the record it lets
+    // go of would keep it idling; asked while still at the wheel)
+    if (!keep && S.seat === 0 && (D?.running || this.ign.busy || this.ctlOf(S.id, 'en'))) this.ctl(S.id, 'en', 0);
     this.seat = null; this.drive = null; this.lamps = this.sentL = 0;   // (its lamps out with the driver: those left on parked are the record's lt)
     this.footBack(); this.ign.stop();
     if (this.eng) { this.eng.stop(keep ? { now: true } : undefined); this.eng = null; }
