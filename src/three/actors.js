@@ -1496,6 +1496,8 @@ export class Actors {
       for (const k of P.shins || []) k.rotation.x = pz.kind === 'sit' ? Math.PI / 2 : 0.1;
       if (pz.kind === 'floorSit') { for (const a of P.arms) a.rotation.x = 0.45; P.torso.rotation.x = -0.12; }
       else for (const a of P.arms) a.rotation.x = -0.35;
+      // (asleep in a vehicle's seat, carcabin.js: leant back, the head fallen to one side, the hands in the lap)
+      if (pz.kind === 'sit' && e.sleeping && (pz.vehicle || e.vseat)) { P.torso.rotation.x = -0.3; P.head.rotation.x = 0.2; P.head.rotation.z = 0.3; for (const a of P.arms) a.rotation.x = -0.6; }
       // (at a table game, the forearms resting on its edge: tablegames.js)
       if (pz.kind === 'sit' && e.tableHands > (this.game?.time ?? 0)) { for (let i = 0; i < 2; i++) { P.arms[i].rotation.x = -0.62; P.arms[i].rotation.z = (i === 0 ? 1 : -1) * 0.12; if (P.fore?.[i]) P.fore[i].rotation.x = -0.72; } P.torso.rotation.x = 0.07; }
     }
@@ -2150,6 +2152,8 @@ export const EMOTES = {
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
   // (moving over to another seat of a motor vehicle, vehicles.js switchSeat: both hands down on the seat, leaning over, and back)
   shuffle: { dur: 0.6, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.45 * x, az: s * 0.35 * x, fx: -0.35 * x, tx: 0.3 * x, hx: -0.1 * x }; } },
+  // (winding a vehicle's window by hand, carcabin.js: the hand on the crank down by the door, going round three times)
+  crank: { dur: 1.2, pose: (k, s) => { const r = 2 * Math.PI * 3 * k; return { ax: -0.55 + 0.22 * Math.sin(r), az: s * 0.25, fx: -1.25 + 0.3 * Math.cos(r), hx: 0.12 }; } },
   // A sip from the canteen or the jug in the hand (gather.js sip): up to the mouth, tipped up, the head back, and down
   sip: { dur: 1.4, tool: true, pose: k => ({ ax: keys(SIP.ax, k), fx: keys(SIP.fx, k), hx: keys(SIP.hx, k), tilt: keys(SIP.tilt, k) }) },
 };
