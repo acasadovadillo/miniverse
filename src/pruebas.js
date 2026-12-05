@@ -13,7 +13,7 @@ import { distTo, dirOf, obb, bounds } from './world/fit.js';
 import { CAM, lookBy } from './camera.js';
 import { register as registerCarKey, carKeysTaken } from './carkeys.js';
 import { LIGHT_KEYS, LEFT_ON, reinstall as reinstallLights } from './carlights.js';
-import { LAMP } from './world/vehiclerec.js';
+import { LAMP, WINDOW } from './world/vehiclerec.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
@@ -8590,7 +8590,7 @@ async function soloTests(game) {
     const dlg = Object.getOwnPropertyDescriptor(hud, 'dialogOpen');
     try {
       clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
-      const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
+      const rec = V.find('village').rec, wn0 = rec.wn || 0, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
       await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
       CAM.first = false;
       const act = V.interact(p(), w());
@@ -8609,6 +8609,8 @@ async function soloTests(game) {
       for (const c of ['KeyR', 'KeyV', 'KeyX', 'Delete', 'KeyQ', 'KeyB', 'KeyF', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'Digit1', 'Digit3', 'ShiftLeft']) { keyEv(c, 'keydown'); keyEv(c, 'keyup'); }
       document.getElementById('c').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
       check(!Object.keys(spy).length && I.selected === sel && G.rot === rot && !game.build.on && !game.wheel.open && V.seat && p().pose?.vehicle, `a key got through: ${JSON.stringify(spy)}, selected ${I.selected}, build ${game.build.on}`);
+      // (V tapped in the passenger's seat wound its window (carcabin.js); X standing still, nothing: wound back)
+      { const wn1 = V.ctlOf('village', 'wn'); V.ctl('village', 'wn', wn0); check(wn1 === (wn0 ^ WINDOW.FR) && V.ctlOf('village', 'wn') === wn0 && !game.prompts?.held, `V seated: window ${wn0} → ${wn1} → ${V.ctlOf('village', 'wn')}`); }
       check(seatedKeys.owns('KeyR') && seatedKeys.owns('Digit5') && !seatedKeys.owns('KeyW') && !seatedKeys.owns('Space'), 'what the router owns');
       // The arrows: the camera, never the throttle; + −: the chase camera, never CAM.dist
       keyEv('ArrowUp', 'keydown'); check(!keys.up && CAM.tilt === 1, `ArrowUp seated: up ${keys.up}, tilt ${CAM.tilt}`); keyEv('ArrowUp', 'keyup'); check(CAM.tilt === 0, 'ArrowUp let go');
