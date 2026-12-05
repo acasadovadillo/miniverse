@@ -8715,7 +8715,7 @@ async function soloTests(game) {
       const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[2];
       await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
       await V.getIn('village', 2); check(V.seat?.seat === 2 && p().pose?.seat === 2, 'not in the rear left seat');
-      const shift = async () => { keyEv('ShiftLeft', 'keydown'); await sleep(50); keyEv('ShiftLeft', 'keyup'); await frames(2); };
+      const shift = async () => { keyEv('ShiftLeft', 'keydown'); keyEv('ShiftLeft', 'keyup'); await frames(2); };   // (a tap at once: a loaded machine turns a short wait into a hold)
       await shift(); check(V.seat?.seat === 4 && p().pose?.seat === 4, `Shift from 2: ${V.seat?.seat}`);
       await shift(); check(V.seat?.seat === 3, `Shift from 4 (from 2): ${V.seat?.seat}`);
       check(V.netSeat()?.[1] === 3 && game.social.emKind === EMOTE_KINDS.indexOf('shuffle'), `st.vs ${V.netSeat()}, gesture ${game.social.emKind}`);
