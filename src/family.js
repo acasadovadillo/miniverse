@@ -392,10 +392,10 @@ export class Family {
     e.vx = (q.x - e.x) / dt; e.vy = (q.y - e.y) / dt; e.x = q.x; e.y = q.y; e.yaw = Math.atan2(dx, dy); e.walking = true;
     return true;
   }
-  // The players within r m of a point: [{ id, x, y, d }] (this one, and the others in the world)
+  // The players within r m of a point: [{ id, x, y, d }] (this one, unless only looking on, and the others in the world)
   playersNear(x, y, r) {
     const g = this.game, out = [], add = (id, ex, ey) => { const d = Math.hypot(dxOf(ex, x), ey - y); if (d < r) out.push({ id, x: ex, y: ey, d }); };
-    if (g.player && g.scene === this.world) add(Profile.id || 'me', g.player.x, g.player.y);
+    if (g.player && g.scene === this.world && !Profile.server && g.gamemode !== 'spectator') add(Profile.id || 'me', g.player.x, g.player.y);   // (not the server's onlooker)
     if (g.live?.joined) for (const peer of g.live.peers.values()) if (peer.playing && peer.sc === 'world' && peer.entity && peer.id) add(peer.id, peer.entity.x, peer.entity.y);
     return out;
   }
