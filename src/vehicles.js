@@ -943,6 +943,13 @@ export class Vehicles {
     w.vehicleColliders = out;
   }
 
+  // Is (x, y) within the footprint of vehicle id where it is now (m metres in)
+  inHull(id, x, y, m = 0) {
+    const P = this.poseOf(id), r = this.find(id)?.rec;
+    if (!P || !r) return false;
+    const S = specOf(r.k), [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]);
+    return inside({ obb: obb(cx, cy, S.foot[0], S.foot[1], P.yaw) }, nearX(x, cx), y, m);
+  }
   // ---------- what moves round the one driven (drive.js asks) ----------
   movers(self, x, y, r) {
     const g = this.game, out = [], near = (ex, ey) => Math.hypot(dxOf(ex, x), ey - y) < r;
@@ -951,7 +958,8 @@ export class Vehicles {
     const W = g.world;
     if (W.nilo && !W.nilo.hidden && !W.nilo.down) add('n:nilo', W.nilo, 0.32, 'npc', 'nilo');
     for (const n of g.neighbors?.people || []) if (!n.hidden && !n.down) add('n:' + n.id, n, 0.32, 'npc', n.id);
-    for (const [id, e] of g.family?.ents || []) if (!e.vseat) add('k:' + id, e, 0.28, 'kid', id);   // (not one riding in a seat)
+    // (not a child riding in a seat; nor one called to this one already inside it: their place may come before their seat, family.js)
+    for (const [id, e] of g.family?.ents || []) if (!e.vseat && !(g.family.v?.kids?.find(k => k.id === id)?.car?.[0] === self && this.inHull(self, e.x, e.y))) add('k:' + id, e, 0.28, 'kid', id);
     for (const a of g.ranch?.animals || []) if (!a.inside && !a.rider) add('a:' + a.id, a, 0.5, 'animal', a.id);
     for (const wl of g.wildlife?.list || []) if (wl.id !== undefined) add('w:' + wl.id, wl, 0.5, 'animal', wl.id);
     for (const { id, rec } of this.list) {

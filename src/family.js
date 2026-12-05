@@ -301,10 +301,13 @@ export class Family {
   // Never more than the seats: only free ones are taken (vehicles.js occupants counts the children too)
   // Whose child it is: their parents' ids (one from before the parents were saved: the world owner's, if this game is it)
   parentsOf(k) { return Array.isArray(k?.parents) ? k.parents : !this.game.live.guest && !Profile.server ? [Profile.id || 'me'] : []; }
+  // Children ride only in a session where every game knows it (live.js hello, vs): an older host would never seat them, and an
+  // older game would draw one standing in the car and, driving it, run into them
+  kidsCanRide() { const L = this.game.live; return !L?.joined || [...L.peers.values()].every(q => !(q.host || q.playing) || q.vseats); }
   // The children of this player's that may be called to the vehicle vid now: awake, not riding, near it
   callable(vid) {
     const V = this.game.vehicles, P = V?.poseOf(vid);
-    if (!P) return [];
+    if (!P || !this.kidsCanRide()) return [];
     return this.v.kids.filter(k => {
       const e = this.ents.get(k.id);
       return e && !e.baby && !e.lying && !k.car && this.ours(k) && Math.hypot(dxOf(e.x, P.x), e.y - P.y) < KID_CALL;
@@ -327,6 +330,7 @@ export class Family {
     const V = this.game.vehicles, car = cleanCar(k.car), rec = car && V?.find(car[0])?.rec, P = rec && V.poseOf(car[0]);
     if (!car || !P) { delete k.car; return false; }
     const [vid, , phase] = car, parents = this.parentsOf(k), players = V.occupants(vid, false);
+    if (!this.kidsCanRide()) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }   // (an older game came in: out)
     // (no parent of theirs in it any more: out by it; still walking to it, the call let go)
     if (!players.some(o => o && parents.includes(o))) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }
     // (a player in their seat, sat there at once from an older game: another free rear one, or the call let go)
