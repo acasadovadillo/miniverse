@@ -8765,6 +8765,26 @@ async function soloTests(game) {
       clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
     }
   });
+  await test('car fuel pump (english): the village pump by its 4x4; while pumping E stops it and only what went in is paid', async () => {
+    const V = game.vehicles, FP = game.fuelPump, admin = game.admin, money = game.money;
+    try {
+      needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      await goTo(game, 34.6, 50.2);
+      const pump = game.world.placedNear(35.5, 49.5, 1).find(o => o.placed === 'fuel_pump');
+      check(pump?.fixed, 'no village pump at 35,49');
+      check(FP.carAt(pump)?.id === 'village', `the 4x4 is not by the pump: ${FP.carAt(pump)?.id}`);
+      const r = V.raw('village'), f0 = r.f; V.write('village', { ...r, f: 1500 }); V.scan();
+      game.admin = false; game.money = 1000;
+      FP.start({ kind: 'car', id: 'village', fuel: 'diesel', want: 6000, f0: 1500 }, pump);
+      for (let i = 0; i < 60; i++) FP.update(1 / 60);
+      const E = game.nearest();
+      check(E?.text === t('pump.stop'), `E while pumping: ${E?.text}`);
+      E.run();
+      const got = V.raw('village').f - 1500;
+      check(!FP.run && got >= 950 && got <= 1050 && game.money === 1000 - Math.round(Math.round(got * 385 / 100) / 100), `stopped: ${got} cl, paid ${1000 - game.money}`);
+      { const q = V.raw('village'); V.write('village', { ...q, f: f0 }); V.scan(); }
+    } finally { FP.run = null; game.admin = admin; game.money = money; clearKeys(); await goTo(game, 21, 26); }
+  });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);
   // Moving at the tier k with real W events (tier 0 one press, 1 tap and press, 2 two taps and press), then let go:
