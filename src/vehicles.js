@@ -11,8 +11,8 @@
 //     seconds (x, y, a, fuel, damage); once parked again, whoever decides puts it in the chunk it stands in (sweep). A driver
 //     gone (quit, cut off, out to the menu) leaves it parked where it was last seen.
 //   - Driving: only the driver's game simulates it (drive.js, Rapier, loaded then); it sends where it is ('vh': position,
-//     heading, pitch and roll, speed, steering) 20 times a second while it moves, and the others draw it from a timed buffer
-//     (interp.js), never running the physics for it. The passengers (seat 1 beside, 2-4 behind: drive.js SPEC.seats) only
+//     heading, pitch and roll, speed, steering, its lamps l) 20 times a second while it moves (and at once when l changes),
+//     and the others draw it from a timed buffer (interp.js), never running the physics for it. The passengers (seat 1 beside, 2-4 behind: drive.js SPEC.seats) only
 //     sit: their st says which seat (vs).
 //   - Getting in and out: E (the use key) at a door: the driver's (front left, model +x), the passenger's, or a rear one, each
 //     to its seat (drive.js SPEC.doorOf; a rear door to the middle seat when its own is taken); out on that side if there is
@@ -46,7 +46,7 @@ import { reportFault } from './faults.js';
 import { Track } from './interp.js';
 import { Physics3D } from './physics3d.js';
 import { Drive, specOf, KNOCK_V } from './drive.js';
-import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT } from './world/vehiclerec.js';
+import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT, LAMP_MOST, lampsNow } from './world/vehiclerec.js';
 import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { CHUNK } from './world/gen.js';
@@ -246,6 +246,7 @@ export class Vehicles {
     this.raceT = 0;
     this.ctlWait = new Map();  // (a guest) 'id|field' → a change of a part or switch asked for (vehicle_ctl): { v, n, at }, shown meanwhile
     this.ctlAt = new Map();    // (whoever decides) 'id|field' → when a claim (or this game) last changed it (arbitrateVehicles kept)
+    this.lamps = 0; this.sentL = 0;   // (driving) its lamps, indicators and horn now (LAMP's bits), and the ones last sent in 'vh'
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -258,7 +259,7 @@ export class Vehicles {
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
     Dashboard.hide();
     if (this.seat) this.footBack();
-    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
+    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0;
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -372,20 +373,32 @@ export class Vehicles {
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
     // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
     if (this.eng) { if (D.fuel <= 0) { if (this.eng.on) this.eng.stop(); } else if (D.rpm > 0) this.eng.set(D.rpm, D.box.load, D.throttle); }
-    // Where it is, to the others: 20 Hz moving, 2 Hz still
+    // Where it is, to the others: 20 Hz moving, 2 Hz still, and at once when its lamps (l) change
     this.sendT += dt;
     const P = D.cur, moving = Math.abs(D.v) > 0.15 || Math.abs(D.steer) > 0.01;
-    const every = moving ? SEND_EVERY : SEND_STILL;
-    if (P && g.live?.joined && g.live.net?.ready && this.sendT >= every - 1e-4) {
-      this.sendT = Math.min(every, this.sendT - every);   // (the rest carried: 20 a second on average at any frame rate)
+    const every = moving ? SEND_EVERY : SEND_STILL, lit = this.lamps !== this.sentL;
+    if (P && g.live?.joined && g.live.net?.ready && (lit || this.sendT >= every - 1e-4)) {
+      this.sendT = lit ? 0 : Math.min(every, this.sendT - every);   // (the rest carried: 20 a second on average at any frame rate)
+      this.sentL = this.lamps;
       g.live.net.send(this.vh(S.id, r.k, P, D));
     }
   }
   // The 'vh' of the one driven here: where, its speed and steering, and its engine (e: rpm, 0 dead; th: the throttle; g: the gear;
-  // before its first step, the gearbox's idle)
+  // before its first step, the gearbox's idle); l: its lamps, indicators and horn (LAMP's bits; none: 0, as an older game's)
   vh(id, k, P, D, e = D.fuel > 0 ? Math.round((D.rpm || D.box.rpm) / 10) * 10 : 0) {
-    return { t: 'vh', id, k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), e, th: r2(D.throttle), g: e ? D.box.gear : 0, ts: Math.round(performance.now()) };
+    return { t: 'vh', id, k, x: r2(P.x), y: r2(P.y), h: r2(P.h), a: r3(P.yaw), p: r3(P.pitch), r: r3(P.roll), v: r2(D.v), s: r3(D.steer), e, th: r2(D.throttle), g: e ? D.box.gear : 0, l: this.lamps || undefined, ts: Math.round(performance.now()) };
   }
+  // ---------- the lamps, indicators and horn (vh.l: world/vehiclerec.js LAMP) ----------
+  // The driver's: bits on or off (only seated at the wheel; they go out on getting out)
+  setLamps(bits, on) { if (this.seat?.seat !== 0) return this.lamps; const l = on ? this.lamps | bits : this.lamps & ~bits; this.lamps = l & LAMP_MOST; return this.lamps; }
+  // One's now: this player's at its wheel, another's from their fresh 'vh', else those left on parked (the record's lt)
+  lampsOf(id) {
+    if (this.seat?.id === id && this.seat.seat === 0) return this.lamps;
+    const R = this.remote.get(id);
+    return R && this.game.time - R.at < LIVE_FOR ? R.l || 0 : this.ctlOf(id, 'lt');
+  }
+  // And lit at this moment: the indicators blinking with the world's clock
+  lampsLit(id) { return lampsNow(this.lampsOf(id), this.game.world?.clock || 0); }
   // Whoever decides, at the start: what this player drove when the game was left is parked where it was
   parkOwn() { for (const { id, rec } of this.scan()) if (rec.by === me() && this.seat?.id !== id) this.park(id, rec.x, rec.y, rec.a); }
   // (whoever decides) Parked where it is (x, y, a), with nobody at the wheel, in the chunk it stands in
@@ -579,7 +592,7 @@ export class Vehicles {
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
-    this.seat = null; this.drive = null;
+    this.seat = null; this.drive = null; this.lamps = this.sentL = 0;   // (its lamps out with the driver: those left on parked are the record's lt)
     this.footBack();
     if (this.eng) { this.eng.stop(); this.eng = null; }
     Dashboard.hide();
@@ -763,6 +776,7 @@ export class Vehicles {
     // (its engine: revs, 0 if it is dead; the throttle; the gear. An older game sends none: guessed from its speed, sound)
     if (R.rpm === 0 && m.e > 0 || R.born === undefined) R.born = g.time;   // (its engine starting now)
     R.rpm = Number.isFinite(m.e) ? Math.max(0, Math.min(6000, m.e)) : undefined; R.th = Number.isFinite(m.th) ? Math.max(0, Math.min(1, m.th)) : undefined; R.g = Number.isInteger(m.g) && Math.abs(m.g) <= 9 ? m.g : undefined;
+    R.l = Number.isInteger(m.l) && m.l > 0 ? m.l & LAMP_MOST : 0;   // (its lamps: none from an older game)
     R.last = { x: wrapX(m.x), y: m.y, h: m.h, a: m.a, p: m.p || 0, r: m.r || 0 };
     if (this.decides()) this.lastLive.set(m.id, { x: wrapX(m.x), y: m.y, a: m.a, by: peer.id, at: g.time });
   }

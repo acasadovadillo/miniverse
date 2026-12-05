@@ -43,6 +43,19 @@ export const WINDOW_OF_SEAT = [WINDOW.FL, WINDOW.FR, WINDOW.RL, WINDOW.RR, 0];  
 export const RADIO_MOST = 15;
 export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST, ab: 1 };
 export const CTL_FIELDS = Object.keys(CTL);
+// The lamps, the indicators and the horn: the bits of the driver's 'vh' l (vehicles.js; sent at once when it changes) and of the
+// record's lt. The horn sounds from when its bit goes to 1 until it is 0 again
+export const LAMP = { BRAKE: 1, REVERSE: 2, IND_L: 4, IND_R: 8, HAZARD: 16, LOW: 32, HIGH: 64, FOG: 128, HORN: 256, INTERIOR: 512 };
+export const LAMP_MOST = 0xffff;
+// The indicators and hazards blink at BLINK_HZ, their phase from the world's clock (world.clock: the same in every game of a
+// world), so everybody sees them lit together and hears the same tick
+export const BLINK_HZ = 1.5;
+export const blinkOn = clock => Number.isFinite(clock) && Math.floor(clock * BLINK_HZ * 2) % 2 === 0;
+// The lamps lit now of a field of LAMP's bits at the world's clock: the indicators only in the lit half (the hazards: both)
+export function lampsNow(l, clock) {
+  const n = Number.isInteger(l) ? l & LAMP_MOST : 0, ind = (n & LAMP.HAZARD ? LAMP.IND_L | LAMP.IND_R : n & (LAMP.IND_L | LAMP.IND_R));
+  return (n & ~(LAMP.IND_L | LAMP.IND_R | LAMP.HAZARD)) | (blinkOn(clock) ? ind : 0);
+}
 // One of the fields above from outside: its whole number within its range, else 0 (absent)
 export const ctlValue = (f, v) => (Object.prototype.hasOwnProperty.call(CTL, f) && Number.isInteger(v) && v > 0 && v <= CTL[f] ? v : 0);
 // The most seats any kind has (drive.js SPEC.seats: a player's st.vs seat is an index under it; live.js)
