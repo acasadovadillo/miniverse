@@ -91,8 +91,9 @@ export const SHOPS = {
   bruno: {
     title: 'Herrería de Bruno', hours: [8, 17],
     stock: [{ id: 'carbon', price: 18 }, { id: 'piedra', price: 6 }, { id: 'lingote_cobre', price: 90 }, { id: 'lingote_hierro', price: 160 }, { id: 'antorcha', price: 15 }, { id: 'espada', price: 450 }, { id: 'pico_hierro', price: 400 }, { id: 'hacha_hierro', price: 400 }, { id: 'guadana_hierro', price: 400 }, { id: 'azada_hierro', price: 400 }, { id: 'pala_hierro', price: 400 }, { id: 'hammer', price: 60 }, { id: 'herraduras', price: 350 }, { id: 'arco', price: 300 }, { id: 'flecha', price: 8 },
-      // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here)
-      { id: 'fuel_can', price: buyCoins('fuel_can') }, { id: 'fuel_can', refill: 'fuel_can_empty', price: refillCoins('fuel_can') }],
+      // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here; an empty one filled again:
+      // no id, so that what goes by a stock's ids (bizrules.js stallPrice, talktopics.js) does not take it for one sold)
+      { id: 'fuel_can', price: buyCoins('fuel_can') }, { refill: 'fuel_can_empty', gives: 'fuel_can', price: refillCoins('fuel_can') }],
   },
   // (Lía's canteen is sold empty: shop stacks carry no sips)
   lia: {
