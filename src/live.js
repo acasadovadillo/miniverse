@@ -78,6 +78,9 @@ const horseAct = h => {
   if (i >= 0 && Number.isInteger(h.seq)) { htLast = h.seq; return [i, h.seq]; }
   return [-1, htLast];
 };
+// (a guest) Not where whoever runs the world had an animal before this game's own move of it reached it: a horse just got off
+// here went back to where it was mounted for a moment (a host from before did not follow its rider). Only a far one is looked at
+const herdLate = (S, a, p) => !!S && Math.abs(dxOf(p[0], a.x)) + Math.abs(p[1] - a.y) > HERD_SNAP && (S.pending(a.id, 'at') || (a.at !== undefined && S.base.has(a.id) && !S.synced(a.id, 'at', a.at)));
 const herdTo = (a, p) => { a.netTo = p; a.inside = !!p[2]; a.grazing = !!p[3]; if (p[5] || a.dogK) a.dogNet(p[5] | 0); if (p[6]) heardAct(a, p[6]); };   // (por dónde va un animal, de quien lleva el mundo; p[6]: a horse's Bow or shy, horseacts.js)
 const session = Math.random().toString(36).slice(2, 6);   // (para que los objetos tirados tengan nombres únicos)
 
@@ -596,7 +599,7 @@ export class Live {
         // (p[3]: si está pastando, con la cabeza abajo; p[4]: de qué animal es. Los de antes no lo mandan: van en el orden
         // de la lista y, si ha nacido o muerto alguno y aún no ha llegado la lista nueva, se espera a ella. Por su id, uno
         // que no está en la lista de quien lo lleva (de una clase que su juego no conoce: ver ranch.unknown) no para a los demás)
-        if (m.p[0]?.length > 4) { const by = new Map(g.ranch.animals.map(a => [a.id, a])); for (const p of m.p) { const a = by.get(p[4]); if (a) herdTo(a, p); } }
+        if (m.p[0]?.length > 4) { const by = new Map(g.ranch.animals.map(a => [a.id, a])), S = this.items.animals; for (const p of m.p) { const a = by.get(p[4]); if (a && !herdLate(S, a, p)) herdTo(a, p); } }
         else if (m.p.length === g.ranch.animals.length) m.p.forEach((p, i) => herdTo(g.ranch.animals[i], p));
         if (m.k) g.family.place(m.k);
         break;

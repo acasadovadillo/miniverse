@@ -537,6 +537,10 @@ export class Ranch {
     if (a.rider) {
       if (a.rider !== me() && !this.player(a.rider)) a.rider = null;   // (si su jinete se fue, se queda ahí)
       else {   // (whoever rides it, a call or a bolt under way is over: it must not go on when they get off)
+        // (it goes where its rider is, a guest's too, as drawn here: the herd, the save and a rider cut off leave it there,
+        // not back where they got on. Phase 0, docs/auditoria-ampliacion.md b.6)
+        const r = this.player(a.rider);
+        if (r) { a.x = a.tx = r.x; a.y = a.ty = r.y; a.vx = a.vy = 0; }
         if (a.calling) { a.calling = false; delete a.callBy; delete a.callAt; }
         a.bolt = null;
         if (a.tie || a.lead) LD?.freed(a);   // (a game from before mounts a tied one)
