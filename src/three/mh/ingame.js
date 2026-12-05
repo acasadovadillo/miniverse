@@ -248,7 +248,7 @@ class MhShape {
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
       for (let i = 0; i < si.length; i++) si[i] = Math.max(0, toSkel[si[i]]);
-      if (o.name === 'body') this.fistAt = yield* fistMorph(g, si, sw, J, late);
+      if (o.name === 'body') { this.stage = 'fist'; this.fistAt = yield* fistMorph(g, si, sw, J, late); this.stage = 'parts'; }
       g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       g.computeBoundingSphere();
@@ -833,6 +833,7 @@ const CURL = 0.014, CURL_F = 11;   // m in and out, and how many to the head's r
 // at three knuckles into the palm, a little closer to the others; the thumb (out past the index finger's edge) turns from
 // its root to lie across them. Returns the shape's index, or -1
 function* fistMorph(g, si, sw, J, late) {
+  if (late()) yield;   // (what the body's skinning before took is its own)
   const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion();
   let any = false;
   for (const S of ['L', 'R']) {
@@ -842,7 +843,7 @@ function* fistMorph(g, si, sw, J, late) {
     // (the widest way across u: the covariance's main axis, by a few power steps)
     const C = [0, 0, 0, 0, 0, 0, 0, 0, 0], T = new Float32Array(ids.length), X = new Float32Array(ids.length), H = new Float32Array(ids.length);
     let L = 0;
-    ids.forEach((i, j) => { v.fromBufferAttribute(p, i).sub(w0); const t = v.dot(u); T[j] = t; L = Math.max(L, t); v.addScaledVector(u, -t); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a * 3 + b] += v.getComponent(a) * v.getComponent(b); });
+    for (let j = 0; j < ids.length; j++) { if ((j & 1023) === 1023 && late()) yield; v.fromBufferAttribute(p, ids[j]).sub(w0); const t = v.dot(u); T[j] = t; L = Math.max(L, t); v.addScaledVector(u, -t); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a * 3 + b] += v.getComponent(a) * v.getComponent(b); }
     if (!(L > 0.08)) continue;
     A.set(1, 0.3, 0.2); A.addScaledVector(u, -A.dot(u));
     for (let k = 0; k < 24; k++) { const x = A.x, y = A.y, z = A.z; A.set(C[0] * x + C[1] * y + C[2] * z, C[3] * x + C[4] * y + C[5] * z, C[6] * x + C[7] * y + C[8] * z); A.addScaledVector(u, -A.dot(u)).normalize(); }
@@ -866,6 +867,7 @@ function* fistMorph(g, si, sw, J, late) {
     // (the thumb: what sticks out past the index finger's edge, its line through it (the main axis of those points), from 2 cm
     // before them to its tip; it is what joins that tip within 2 cm of the line (the mesh's own edges, and its seams' twins),
     // turned from its middle on, to lie along the curled fingers. By the side alone, its half over the palm stayed)
+    if (late()) yield;
     const thW = new Float32Array(ids.length), thumb = new Uint8Array(ids.length), cand = [];
     for (let j = 0; j < ids.length; j++) if (X[j] > edge + 0.006 && T[j] > 0.1 * L) cand.push(j);
     let far = 0, tj = -1;
@@ -884,12 +886,18 @@ function* fistMorph(g, si, sw, J, late) {
     if (tj >= 0) {
       const at = j => { const s = ((T[j] - root.x) * ax.x + (X[j] - root.y) * ax.y + (H[j] - root.z) * ax.z) / far; return [s, Math.hypot(T[j] - root.x - ax.x * s * far, X[j] - root.y - ax.y * s * far, H[j] - root.z - ax.z * s * far)]; };
       q.setFromUnitVectors(ax, new THREE.Vector3(0.35, -0.8, 0.5).normalize()); q.slerp(new THREE.Quaternion(), 1 - THUMB_TURN);
-      const of = new Map(ids.map((i, j) => [i, j])), nb = ids.map(() => []), ix = g.index.array, twin = new Map();
+      // (a look at the clock every few thousand triangles of the whole body, and through the rest: in one go they took up to
+      // 12-36 ms (median 18) of a 4 ms step on a new look, the review of 2026-12-05)
+      const of = new Int32Array(n).fill(-1), nb = ids.map(() => []), ix = g.index.array, twin = new Map();
+      for (let j = 0; j < ids.length; j++) of[ids[j]] = j;
       if (late()) yield;
-      for (let k = 0; k < ix.length; k += 3) for (let e = 0; e < 3; e++) { const a = of.get(ix[k + e]), b = of.get(ix[k + (e + 1) % 3]); if (a !== undefined && b !== undefined) { nb[a].push(b); nb[b].push(a); } }
-      for (let j = 0; j < ids.length; j++) { const key = `${Math.round(T[j] * 1e4)},${Math.round(X[j] * 1e4)},${Math.round(H[j] * 1e4)}`, o = twin.get(key); if (o === undefined) twin.set(key, j); else { nb[o].push(j); nb[j].push(o); } }
+      for (let k = 0, c = 0; k < ix.length; k += 3, c++) { if ((c & 4095) === 4095 && late()) yield; for (let e = 0; e < 3; e++) { const a = of[ix[k + e]], b = of[ix[k + (e + 1) % 3]]; if (a >= 0 && b >= 0) { nb[a].push(b); nb[b].push(a); } } }
+      if (late()) yield;
+      for (let j = 0; j < ids.length; j++) { if ((j & 511) === 511 && late()) yield; const key = `${Math.round(T[j] * 1e4)},${Math.round(X[j] * 1e4)},${Math.round(H[j] * 1e4)}`, o = twin.get(key); if (o === undefined) twin.set(key, j); else { nb[o].push(j); nb[j].push(o); } }
       const todo = [tj], seen = new Uint8Array(ids.length); seen[tj] = 1;
+      let pops = 0;
       while (todo.length) {
+        if ((++pops & 255) === 0 && late()) yield;
         const j = todo.pop(), [s, r] = at(j); thumb[j] = 1; const a = Math.min(1, Math.max(0, (s - 0.15) / 0.3)), b = Math.min(1, Math.max(0, (THUMB_R - r) / 0.005));
         thW[j] = a * a * (3 - 2 * a) * b * b * (3 - 2 * b);
         for (const k of nb[j]) if (!seen[k]) { seen[k] = 1; const [sk, rk] = at(k); if (sk > 0.12 && sk < 1.2 && rk < THUMB_R) todo.push(k); }
@@ -897,6 +905,7 @@ function* fistMorph(g, si, sw, J, late) {
     }
     if (late()) yield;
     for (let j = 0; j < ids.length; j++) {
+      if ((j & 255) === 255 && late()) yield;
       const i = ids[j], t = T[j], x = X[j], h = H[j], tw = thW[j];
       let nt = t, nx = x, nh = h;
       // (a finger: its knuckles at 50, 72.5 and 86% of the way to its tip, 85°, 100° and 60°, distal first, each blended over 6 mm)
