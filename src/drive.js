@@ -82,6 +82,9 @@ const MOVER_R = 16, MOVER_EVERY = 6;   // m round it where what moves is a body;
 // power: its force times the speed, not under FUEL_V m/s, as the converter slips at a start): a steady 90 km/h, ~27 kW at
 // ~2000 rpm in fifth, 0.27 cl/s, 11 l/100 km; all of its 88 kW, 28 l/h
 const FUEL_TURN = 0.0275, FUEL_KW = 0.0078, FUEL_V = 2;
+// What it burns (cl/s) at some revs, giving a force F (N) at a speed av (m/s); idling: fuelBurn(ENGINE.idle) (a parked one left
+// running, vehicles.js sweep)
+export const fuelBurn = (rpm, F = 0, av = 0) => FUEL_TURN * rpm / 1000 + FUEL_KW * F * Math.max(av, FUEL_V) / 1000;
 // Damage: under COND_EASE of its condition (1 - dm/1000) the top speed falls, down to COND_MIN of it with none left
 const COND_EASE = 0.5, COND_MIN = 0.8;
 export const condK = dm => { const c = 1 - Math.max(0, Math.min(1000, dm || 0)) / 1000; return c >= COND_EASE ? 1 : COND_MIN + (1 - COND_MIN) * c / COND_EASE; };
@@ -125,6 +128,7 @@ export class Drive {
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
     this.box = new Gearbox(); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
+    this.running = true;       // (false: its engine is off, as with the tank empty: no force, no revs, no fuel burnt; vehicles.js starts it)
     this.P = null; this.body = null; this.ctrl = null; this.ok = false; this.gone = false;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.gear = 1; this.sHeld = 0; this.hand = false;
     this.v = 0; this.vPrev = null; this.ground = 'grass'; this.groundAt = ''; this.cache = new Map();
@@ -180,7 +184,7 @@ export class Drive {
     const Gd = GROUNDS[this.ground] || GROUNDS.grass, wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors;
     const mu = Gd.mu * (wet ? Gd.wet[0] : 1), crr = Gd.crr * (wet ? Gd.wet[1] : 1), depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
     // The keys, smoothed: forwards (gear 1) W pushes and S brakes; stopped, S held turns into reverse (gear -1), where it is the other way
-    const up = !!K.up, down = !!K.down, empty = this.fuel <= 0;
+    const up = !!K.up, down = !!K.down, empty = this.fuel <= 0 || !this.running;
     let wantT = 0, wantB = 0;
     if (this.gear > 0) {
       if (up) wantT = 1;
@@ -237,7 +241,7 @@ export class Drive {
     if (!empty) {
       const B = this.box.step(av, this.load, h, this.gear < 0);
       this.rpm = B.rpm;
-      this.fuel = Math.max(0, this.fuel - (FUEL_TURN * B.rpm / 1000 + FUEL_KW * this.F * Math.max(av, FUEL_V) / 1000) * h);
+      this.fuel = Math.max(0, this.fuel - fuelBurn(B.rpm, this.F, av) * h);
       if (this.fuel <= 0) { this.events.empty = true; this.rpm = 0; }
     } else this.rpm = 0;
     const ms = performance.now() - t0, T = this.stats;
