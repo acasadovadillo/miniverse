@@ -1,0 +1,217 @@
+// The petrol station (ROADMAP Phase 6 «Gasolineras», first step): the fuel pump. The village has one from day one (a fixed
+// piece by the lane to the clinic, just behind where its 4x4 parks: world/village.js PUMP), and anyone may build more (B ›
+// Outside, at an anvil: buildables.js). Its model and its price panel: three/pump3d.js.
+//   - E at a pump with a vehicle's filler cap within HOSE m of it (nobody in the vehicle): a small dialog with the litres (to
+//     full first, or what one can pay; then 20 l and 10 l) and their price. The pump then runs at FLOW (0.5 s every 5 l, as
+//     T8's can) with the watering can's gesture, the fuel needle and the % rising (shown(): three/carlights3d.js, the hint);
+//     E again, walking away or running out of coins stops it, and only what went in is paid.
+//   - With empty cans in the bag and no vehicle there, it fills them instead (10 l each, of diesel: the can is a can of
+//     diesel), each can paid when full.
+//   - Each kind burns its own fuel (drive.js SPEC fuel: the 4x4 diesel, the supermini petrol), at a price a litre in cents
+//     (prices.js FUEL_LITRE); the total is turned into whole coins once (prices.js coins: the game's money has no cents yet).
+//     Paid from the player's own money (it is theirs, not the world's); an op in creative pays nothing, as for the cans.
+//   - The fuel goes into the world's record as any refuelling: whoever runs the world writes it (alone, the host, the world
+//     server); a guest asks with the claim vehicle_pump, which is only granted with a pump within reach of the vehicle there,
+//     and gets back the coins of whatever did not go in (another filled it meanwhile) or of all of it if it is refused.
+//   - What is paid goes to nobody for now (no owner's till: the village pump is nobody's, and a player's pump sells at the
+//     same price to everybody, its builder too).
+// Costs nothing while nobody pumps (update returns at once); nothing is drawn but the pumps themselves.
+import { t, fmt } from './i18n.js';
+import { hud } from './ui/hud.js';
+import { Audio } from './audio.js';
+import { FUEL_CAN_CL } from './items.js';
+import { CLAIMS } from './claims.js';
+import { fuelUp } from './vehicles.js';
+import { specOf, fuelOf } from './drive.js';
+import { VEHICLES, validVehicleId } from './world/vehiclerec.js';
+import { FUEL_LITRE, fuelCents, coins } from './prices.js';
+import { dxOf } from './world/planet.js';
+import { GESTURE_DUR } from './gestures.js';
+
+export const PUMP_ID = 'fuel_pump';
+const HOSE = 4;                  // m from the pump's middle to a vehicle's filler cap
+const FLOW = 1000;               // cl a second: 5 l every 0.5 s
+const MOVE = 0.6;                // m: walking farther from where the pumping began stops it
+const LESS = [2000, 1000];       // cl offered below a full tank (20 l, 10 l)
+const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const litres = cl => fmt.num(Math.round(cl / 10) / 10, { maximumFractionDigits: 1 });
+export const litrePrice = fuel => fmt.num((FUEL_LITRE[fuel] ?? FUEL_LITRE.diesel) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// What cl of a fuel cost in coins (the cents rounded once)
+export const fuelCoins = (fuel, cl) => coins(fuelCents(fuel, cl));
+// The most cl (up to room) whose price is within money coins
+export function affordable(fuel, room, money) {
+  const price = FUEL_LITRE[fuel] ?? FUEL_LITRE.diesel;
+  let cl = Math.max(0, Math.min(room, Math.floor(Math.max(0, money) * 10000 / price)));
+  while (cl < room && fuelCoins(fuel, cl + 1) <= money) cl++;
+  while (cl > 0 && fuelCoins(fuel, cl) > money) cl--;
+  return cl;
+}
+// The pump within reach of a vehicle's filler cap (its pose P, its kind k), or null
+export function pumpNear(world, V, P, k) {
+  const s = V.spot(P, k, 'fuel');
+  return world?.placedNear?.(s.x, s.y, HOSE + 0.5).find(o => o.placed === PUMP_ID && !o.unknown && Math.hypot(dxOf(o.x, s.x), o.y - s.y) <= HOSE) || null;
+}
+// A guest's pumped fuel (barrow.js resolve, in whoever decides): only with nobody at its wheel and a pump within reach where it
+// stands; what went in comes back in got
+CLAIMS.vehicle_pump = (g, c, d, k, extra) => {
+  const V = g.vehicles, r = validVehicleId(c.id) && isMap(d?.[VEHICLES]) && Object.prototype.hasOwnProperty.call(d[VEHICLES], c.id) ? d[VEHICLES][c.id] : null;
+  if (!isMap(r) || r.by || !V || !pumpNear(g.world, V, V.parkedPose(c.id, r), r.k)) return false;
+  const T = specOf(r.k).tank, f0 = Number.isFinite(r.f) ? r.f : T;
+  if (!fuelUp(r, c.cl, T)) return false;
+  extra.f = r.f; extra.got = r.f - f0; V.touched();
+  return true;
+};
+
+export class FuelPump {
+  constructor(game) {
+    this.game = game;
+    this.run = null;   // the pumping now: { kind: 'car' | 'can', id, fuel, want, got, f0, x, y, gest, cans }
+    this.wait = null;  // (a guest) what it pumped into a vehicle, shown until the word comes: { id, f }
+  }
+  pays() { return !this.game.admin; }
+  // The vehicle whose filler cap is nearest the pump o, within HOSE: { id, rec, P } or null
+  carAt(o) {
+    const V = this.game.vehicles;
+    if (!V || V.off) return null;
+    let best = null, bd = HOSE;
+    for (const { id, rec } of V.list) {
+      if (Math.abs(rec.y - o.y) > HOSE + 4 || Math.abs(dxOf(rec.x, o.x)) > HOSE + 4) continue;
+      const P = V.shown.get(id) || V.parkedPose(id, rec), s = V.spot(P, rec.k, 'fuel'), d = Math.hypot(dxOf(s.x, o.x), s.y - o.y);
+      if (d < bd) { bd = d; best = { id, rec, P }; }
+    }
+    return best;
+  }
+  // E at a pump (game.js placedAction); pick: taking it down, in build mode (a player's own)
+  action(o, pick) {
+    const g = this.game;
+    if (this.run) return { text: t('pump.stop'), run: () => this.stop(), alt: pick };
+    const car = this.carAt(o), empties = g.inv?.count('fuel_can_empty') || 0;
+    if (car) {
+      const V = g.vehicles, S = specOf(car.rec.k), why = V.cantService(car.id, 'fuel'), pct = Math.round(100 * (car.rec.f ?? S.tank) / S.tank);
+      return { text: why || t('pump.fill', { name: V.name(car.rec.k), pct }), run: () => (why ? V.say(why) : this.askCar(o, car.id)), alt: pick };
+    }
+    if (empties) return { text: t('pump.fill_cans', { n: empties }), run: () => this.askCans(o), alt: pick };
+    return { text: t('pump.nothing'), run: () => Audio.blip(), alt: pick };
+  }
+  // The dialog for a vehicle: to full (or what one can pay), 20 l, 10 l, nothing; then the pumping
+  async askCar(o, id) {
+    const g = this.game, V = g.vehicles, e = V.find(id);
+    if (!e || this.run || g.busy) return false;
+    const S = specOf(e.rec.k), fuel = fuelOf(e.rec.k), f = e.rec.f ?? S.tank, room = Math.max(0, S.tank - f), can = this.pays() ? affordable(fuel, room, g.money) : room;
+    if (can < 100) { V.say(t('pump.poor', { price: litrePrice(fuel) })); return false; }
+    const opts = [can], labels = [t(can >= room ? 'pump.opt.full' : 'pump.opt.most', { l: litres(can), n: this.price(fuel, can) })];
+    for (const cl of LESS) if (cl < can - 50) { opts.push(cl); labels.push(t('pump.opt.litres', { l: litres(cl), n: this.price(fuel, cl) })); }
+    labels.push(t('common.cancel'));
+    const q = t('pump.q', { name: V.name(e.rec.k), fuel: t(`pump.fuel.${fuel}`), price: litrePrice(fuel), pct: Math.round(100 * f / S.tank) });
+    g.busy = true;
+    let pick;
+    try { pick = await hud.ask(t('item.fuel_pump'), q, labels); } finally { g.busy = false; }
+    if (!(pick < opts.length)) return false;
+    return this.start({ kind: 'car', id, fuel, want: opts[pick], f0: f }, o);
+  }
+  // The dialog for the empty cans: all of them (or as many as one can pay), one, nothing
+  async askCans(o) {
+    const g = this.game, fuel = 'diesel', have = g.inv?.count('fuel_can_empty') || 0;
+    if (!have || this.run || g.busy) return false;
+    const most = this.pays() ? Math.floor(affordable(fuel, have * FUEL_CAN_CL, g.money) / FUEL_CAN_CL) : have;
+    if (!most) { g.vehicles?.say(t('pump.poor', { price: litrePrice(fuel) })); return false; }
+    const opts = [most], labels = [t('pump.opt.cans', { n: most, l: litres(most * FUEL_CAN_CL), c: this.price(fuel, most * FUEL_CAN_CL) })];
+    if (most > 1) { opts.push(1); labels.push(t('pump.opt.cans', { n: 1, l: litres(FUEL_CAN_CL), c: this.price(fuel, FUEL_CAN_CL) })); }
+    labels.push(t('common.cancel'));
+    g.busy = true;
+    let pick;
+    try { pick = await hud.ask(t('item.fuel_pump'), t('pump.q_cans', { fuel: t(`pump.fuel.${fuel}`), price: litrePrice(fuel), n: have }), labels); } finally { g.busy = false; }
+    if (!(pick < opts.length)) return false;
+    return this.start({ kind: 'can', id: null, fuel, want: opts[pick] * FUEL_CAN_CL, cans: opts[pick] }, o);
+  }
+  price(fuel, cl) { return this.pays() ? fuelCoins(fuel, cl) : 0; }
+  // The pumping begins: facing the vehicle's filler (or the pump, for a can)
+  start(run, o) {
+    const g = this.game, p = g.player;
+    if (!p || this.run) return false;
+    const e = run.kind === 'car' ? g.vehicles.find(run.id) : null;
+    const s = e ? g.vehicles.spot(g.vehicles.shown.get(run.id) || g.vehicles.parkedPose(run.id, e.rec), e.rec.k, 'fuel') : o, dx = dxOf(s.x, p.x), dy = s.y - p.y, d = Math.hypot(dx, dy);
+    if (d > 0.3) p.face = { x: dx / d, y: dy / d };
+    this.run = { ...run, got: 0, x: p.x, y: p.y, gest: 0, at: g.time };
+    Audio.place?.();
+    return true;
+  }
+  // The fuel this player sees in a vehicle now: while pumping into it, what has gone in so far (else null: its record's)
+  shown(id) {
+    const R = this.run;
+    if (R && R.kind === 'car' && R.id === id) return Math.min(specOf(this.game.vehicles.find(id)?.rec.k).tank, R.f0 + R.got);
+    return this.wait?.id === id ? this.wait.f : null;
+  }
+  update(dt) {
+    const R = this.run;
+    if (!R) return;
+    const g = this.game, p = g.player, V = g.vehicles, G = g.gather;
+    // (stopped by walking away, leaving the world, the vehicle taken or moved, the cans gone, or the coins run out)
+    if (!p || g.scene !== g.world || Math.hypot(dxOf(p.x, R.x), p.y - R.y) > MOVE || p.mount || p.boat || p.swim || p.down || V?.seat) { this.stop(); return; }
+    if (R.kind === 'car' && (!V.find(R.id) || V.find(R.id).rec.by || V.occupants(R.id).some(Boolean))) { this.stop(); return; }
+    if (R.kind === 'can' && (g.inv?.count('fuel_can_empty') || 0) < R.cans) { this.stop(); return; }
+    let got = Math.min(R.want, R.got + FLOW * dt);
+    if (this.pays() && fuelCoins(R.fuel, got) > g.money) { got = affordable(R.fuel, R.want, g.money); R.got = got; this.stop(); return; }
+    R.got = got;
+    if (g.time >= R.gest && G) { G.cooldown = GESTURE_DUR.regar; G.swing = 0.25; G.swingItem = null; G.swingKind = 'regar'; G.swingDur = GESTURE_DUR.regar; R.gest = g.time + GESTURE_DUR.regar; }
+    if (R.got >= R.want) this.stop();
+  }
+  hint() {
+    const R = this.run;
+    if (!R) return '';
+    const stop = { key: '', key2: 'E', text2: t('pump.stop') };
+    if (R.kind === 'can') return { text: t('pump.running_cans', { l: litres(R.got), want: litres(R.want), n: this.price(R.fuel, Math.floor(R.got / FUEL_CAN_CL) * FUEL_CAN_CL) }), ...stop };
+    const T = specOf(this.game.vehicles.find(R.id)?.rec.k).tank;
+    return { text: t('pump.running', { l: litres(R.got), pct: Math.round(100 * Math.min(T, R.f0 + R.got) / T), n: this.price(R.fuel, R.got) }), ...stop };
+  }
+  // The pumping ends (done, or stopped): what went in is paid and written
+  stop() {
+    const R = this.run;
+    this.run = null;
+    if (!R) return false;
+    const g = this.game;
+    if (R.kind === 'can') {
+      const n = Math.min(R.cans, Math.floor(R.got / FUEL_CAN_CL + 1e-6)), paid = this.price(R.fuel, n * FUEL_CAN_CL);
+      if (!n || !g.build.spend([['fuel_can_empty', n]])) return false;
+      g.addMoney(-paid); g.build.giveBack([['fuel_can', n]]);
+      Audio.plop?.(); g.gather?.float(t('pump.cans_done', { n, c: paid }), '#c8f0b0');
+      g.onSave?.();
+      return true;
+    }
+    const cl = Math.round(R.got);
+    if (cl < 1) return false;
+    const paid = this.price(R.fuel, cl);
+    g.addMoney(-paid);
+    return this.commit(R, cl, paid);
+  }
+  // The fuel into the record (whoever decides, here) or asked for (a guest: vehicle_pump), the coins back for what did not go in
+  commit(R, cl, paid) {
+    const g = this.game, V = g.vehicles, e = V.find(R.id), S = specOf(e?.rec.k);
+    const done = (f, got) => {
+      const back = paid - this.price(R.fuel, got);
+      if (back > 0) g.addMoney(back);
+      Audio.plop?.(); g.gather?.float(t('pump.done', { l: litres(got), fuel: Math.round(f / 100), tank: Math.round(S.tank / 100), n: paid - Math.max(0, back) }), '#c8f0b0');
+      g.onSave?.();
+    };
+    const undo = () => { if (paid) g.addMoney(paid); V.say(t('vehicle.missed')); g.onSave?.(); };
+    if (!e) { undo(); return false; }
+    if (V.decides()) {
+      const r = V.raw(R.id), next = r && JSON.parse(JSON.stringify(r)), f0 = Number.isFinite(next?.f) ? next.f : S.tank;
+      if (!next || !fuelUp(next, cl, S.tank)) { undo(); return false; }
+      V.write(R.id, next); V.dirty = true;
+      done(next.f, next.f - f0);
+      return true;
+    }
+    V.waits = R.id;
+    const W = this.wait = { id: R.id, f: Math.min(S.tank, R.f0 + cl) };   // (meanwhile the needle stays where the pumping left it)
+    g.barrow.claim('vehicle_pump', e.key, { id: R.id, cl }, v => {
+      if (V.waits === R.id) V.waits = null;
+      if (this.wait === W) this.wait = null;
+      V.dirty = true;
+      if (v?.ok && Number.isFinite(v.got)) done(v.f, v.got); else undo();
+    });
+    return true;
+  }
+  onEnd() { this.run = null; this.wait = null; }
+  onDeath() { if (this.run) this.stop(); }
+}

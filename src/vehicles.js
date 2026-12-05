@@ -116,10 +116,10 @@ const POUR = [2, 4];             // s pouring a can: a few litres, the shortest;
 const POUR_MOVE = 0.35;          // m: moving farther from where the pouring began stops it (nothing poured, the can kept)
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
-// to do, or somebody drives it
-export function fuelUp(r, cl) {
+// to do, or somebody drives it. most: the most cl at once (a can's; a pump's, fuelpump.js: the tank)
+export function fuelUp(r, cl, most = FUEL_CAN_CL) {
   if (!isMap(r) || r.by) return false;
-  const tank = specOf(r.k).tank, f = Number.isFinite(r.f) ? r.f : tank, add = Math.max(0, Math.min(FUEL_CAN_CL, Math.round(+cl || 0)));
+  const tank = specOf(r.k).tank, f = Number.isFinite(r.f) ? r.f : tank, add = Math.max(0, Math.min(most, Math.round(+cl || 0)));
   if (!add || f >= tank - FULL_SLACK) return false;
   r.f = Math.min(tank, f + add);
   return true;

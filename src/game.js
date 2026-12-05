@@ -102,6 +102,7 @@ import { Carry, WeightInventory, weightMode } from './carry.js';
 import { BULKY, BARROW } from './carry-items.js';
 import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
+import { FuelPump, PUMP_ID } from './fuelpump.js';
 import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
@@ -226,6 +227,7 @@ export class Game {
     this.days = this.addSystem(new TimeSystem(this));
     this.barrow = this.addSystem(new Barrow(this));   // the wheelbarrow, pushed with both hands (before carry: its hint wins)
     this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
+    this.fuelPump = this.addSystem(new FuelPump(this));   // the fuel pumps: filling a vehicle or cans, paid by the litre (src/fuelpump.js)
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
     this.wear = this.addSystem(new Wear(this));   // what is built ages, and the hammer repairs it (src/wear.js)
     this.works = this.addSystem(new Works(this));   // the crew's sites, hiring it and the upkeep (src/works.js; after plans and wear: its hammer target is the last)
@@ -647,6 +649,7 @@ export class Game {
     const sc = this.scene;
     if (this.vehicles?.seat) return this.vehicles.seatAction();   // (in a vehicle: E gets out, vehicles.js)
     if (p.pose) return { text: t('pose.stand_up'), run: () => this.rest.stand() };
+    if (this.fuelPump.run) return this.fuelPump.action(null, null);   // (pumping: E stops it, whatever is aimed at: fuelpump.js)
     if (this.barrow.pushing) return this.barrow.pushAction();   // (the hands on the wheelbarrow: barrow.js)
     if (this.cart.rec) return this.cart.driveAction();   // (on a cart's bench: a door, a neighbour, or getting down; cart.js)
     if (p.aboard) return this.traps.boatAction() || this.crew.action();   // (a buoy aimed at: traps.js)
@@ -712,7 +715,7 @@ export class Game {
   }
   // What of somebody else's (a neighbour's house, a hamlet's) is used all the same: the stations, the fires, the signposts, the beds
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
-  fixedUsable(o, sc) { return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || REST_ANY.has(o.placed) || wellSpec(o.placed) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+  fixedUsable(o, sc) { return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const sees = (x, y) => !sc.reaches || sc.reaches(p.x, p.y, x, y);
@@ -841,6 +844,7 @@ export class Game {
     if (FIRE_MS[o.placed]) return this.fireAction(o, o.fixed ? null : pick);
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
+    if (o.placed === PUMP_ID) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
