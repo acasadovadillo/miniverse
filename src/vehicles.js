@@ -176,9 +176,11 @@ function stamp(r, D, more = {}) {
 
 // The host, with the changes of a guest's chunk (k), before applying them (live.js 'w'): only the field 'vehicles'. Pure.
 // op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's; kept(id, f): a field
-// another just changed by a claim (vehicle_ctl), which the driver's copy, written before it knew, does not undo
+// another just changed by a claim (vehicle_ctl), which the driver's copy, written before it knew, does not undo; engine: the
+// guest's game writes the record's en (live.js hello ve): an older one's copy keeps whatever en it found, so its letting go
+// puts the engine out (or a car it drove and parked would idle on)
 // → { ok: ops to apply, rest: the other fields' ops, back: ops to send back to the guest (as it is here) }
-export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () => true, near = PEER_NEAR, kept = () => false } = {}) {
+export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () => true, near = PEER_NEAR, kept = () => false, engine = true } = {}) {
   const out = { ok: [], rest: [], back: [] }, d = world.deltas.get(k) || {}, by = peer?.id, at = Array.isArray(peer?.at) ? peer.at : null;
   const far = (x, y) => !!at && !(Math.hypot(dxOf(x, at[0]), y - at[1]) <= near);
   for (const o of ops) {
@@ -209,7 +211,7 @@ export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () =
       if (kept(c, f) || (f === 'lk' && !(cur.o && ours(cur.o, by)))) continue;
       if (nv[f]) next[f] = nv[f]; else delete next[f];
     }
-    if (!next.by) delete next.ab;
+    if (!next.by) { delete next.ab; if (!engine) delete next.en; }
     out.ok.push([VEHICLES, c, next]);
   }
   return out;
@@ -825,7 +827,7 @@ export class Vehicles {
   arbitrate(peer, k, ops) {
     const g = this.game;
     if (!ops.some(o => o[0] === VEHICLES)) return null;
-    const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by), kept: (id, f) => g.time - (this.ctlAt.get(id + '|' + f) ?? -1e9) < CTL_FRESH });
+    const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by), kept: (id, f) => g.time - (this.ctlAt.get(id + '|' + f) ?? -1e9) < CTL_FRESH, engine: !!peer?.engine });
     this.dirty = true;
     return A;
   }
