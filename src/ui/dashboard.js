@@ -1,12 +1,16 @@
 // The driving dashboard (ROADMAP Phase 1): a small glass plate at the bottom right, in the style of the minimal HUD
 // (ui/smarthud.js; the tokens of <style id="ui-glass">, Oswald for the numbers, Barlow for the rest), for both interfaces.
-// The speed in big figures with its unit, the gear in a box at its left (R on white), and two thin bars with their glyphs:
+// The vehicle's make and model in small capitals over it (brands.js: a proper noun, never translated), the speed in big figures
+// with its unit, the gear in a box at its left (R on white), and two thin bars with their glyphs:
 // fuel (white, with quarter marks; under 12 % it pulses red and says so) and the vehicle's condition (green, amber under
 // 60 %, red under 30 %; under 25 % it says so). It stands alone: the vehicle step calls
 //   show()                                   on getting in (the area's name, bottom right, moves up over it)
-//   update({ kmh, fuel, cond, gear, tells }) each frame: km/h (its sign does not matter), fuel and cond 0..1, gear a number
+//   update({ kmh, fuel, cond, gear, tells, name })
+//                                            each frame: km/h (its sign does not matter), fuel and cond 0..1, gear a number
 //                                            (-1 reverse, 0 neutral, 1…) or a letter ('R', 'N', 'P', 'D'…); tells: the warning
-//                                            lamps lit (TELL's bits), a row over the speed (PLAN-coche-interior T4)
+//                                            lamps lit (TELL's bits), a row over the speed (PLAN-coche-interior T4); name the
+//                                            vehicle's make and model, a line on top (brands.js brandName; left out: the line as
+//                                            it was, '': empty)
 //   hide()                                   on getting out
 // Nothing is made before the first show() or update(); update() writes the page only when a shown value changes (the speed
 // in whole km/h, the bars in 1/200ths), so it costs nothing per frame. ?dashboard=0: never shown.
@@ -27,7 +31,7 @@ export const TELL = { IND_L: 1, IND_R: 2, HIGH: 4, HAZARD: 8, FOG: 16, HAND: 32,
 const TELLS = [['IND_L', 'car_ind_l', 'g'], ['LOW', 'car_low', 'g'], ['HIGH', 'car_high', 'b'], ['FOG', 'car_fog', 'g'], ['HAZARD', 'car_hazard', 'r'],
   ['HAND', 'car_hand', 'r'], ['ENGINE', 'car_engine', 'a'], ['DOOR', 'car_door', 'r'], ['RADIO', 'car_radio', 'w'], ['IND_R', 'car_ind_r', 'g']];
 const CSS = `
-:root { --dash-h: calc(130 * var(--ui-s)); }
+:root { --dash-h: calc(144 * var(--ui-s)); }
 #dash { position: fixed; right: max(22px, var(--safe)); bottom: 32px; z-index: 5; box-sizing: border-box; width: calc(214 * var(--ui-s)); height: var(--dash-h);
   padding: calc(9 * var(--ui-s)) calc(13 * var(--ui-s)) 0; color: var(--ink); font-family: var(--font-ui); background: var(--glass); border-radius: var(--r-m);
   box-shadow: inset 0 0 0 1px var(--hair), 0 2px 8px rgba(0, 0, 0, .25); text-shadow: var(--shadow-text); pointer-events: none;
@@ -35,6 +39,8 @@ const CSS = `
 #dash.on { opacity: 1; visibility: visible; transform: none; transition: opacity .15s ease, transform var(--t-slide), visibility 0s; }
 body:not(.playing) #dash { display: none; }
 body.dash-on #hud-place { bottom: calc(44px + var(--dash-h)); }
+#dash .dh-name { height: calc(14 * var(--ui-s)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 calc(11 * var(--ui-s))/calc(14 * var(--ui-s)) var(--font-ui);
+  letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
 #dash .dh-tells { display: flex; justify-content: space-between; height: calc(16 * var(--ui-s)); margin-bottom: calc(2 * var(--ui-s)); }
 #dash .dh-tells svg { width: calc(15 * var(--ui-s)); height: calc(15 * var(--ui-s)); fill: currentColor; color: rgba(255, 255, 255, .13); }
 #dash .dh-tells svg.on { filter: drop-shadow(0 0 3px currentColor); }
@@ -70,13 +76,13 @@ function build() {
   document.head.append(style);
   el = document.createElement('div');
   el.id = 'dash';
-  el.innerHTML = `<div class="dh-tells">${TELLS.map(([, g, c]) => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPHS[g]}"/></svg>`).join('')}</div>`
+  el.innerHTML = `<div class="dh-name"></div><div class="dh-tells">${TELLS.map(([, g, c]) => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPHS[g]}"/></svg>`).join('')}</div>`
     + `<div class="dh-top"><span class="dh-gear"></span><span class="dh-speed"><b>0</b><small></small></span></div>`
     + `<div class="dh-row dh-fuel">${svg('fuel')}<span class="dh-bar"><i></i></span><em></em></div>`
     + `<div class="dh-row dh-cond">${svg('cond')}<span class="dh-bar"><i></i></span><em></em></div>`;
   document.body.append(el);
   const q = s => el.querySelector(s);
-  Object.assign(E, { tells: [...el.querySelectorAll('.dh-tells svg')], gear: q('.dh-gear'), kmh: q('.dh-speed b'), unit: q('.dh-speed small'), fuelRow: q('.dh-fuel'), fuel: q('.dh-fuel i'), condRow: q('.dh-cond'), cond: q('.dh-cond i') });
+  Object.assign(E, { name: q('.dh-name'), tells: [...el.querySelectorAll('.dh-tells svg')], gear: q('.dh-gear'), kmh: q('.dh-speed b'), unit: q('.dh-speed small'), fuelRow: q('.dh-fuel'), fuel: q('.dh-fuel i'), condRow: q('.dh-cond'), cond: q('.dh-cond i') });
   for (const k in last) delete last[k];
   words();
   offLang = onLangChange(() => { words(); if (last.gear !== undefined) { const g = last.gear; last.gear = undefined; gear(g); } });
@@ -121,6 +127,7 @@ export function update(s = {}) {
     last.tells = m;
     TELLS.forEach(([b], i) => { const on = !!(m & TELL[b]); if (on !== !!(was & TELL[b])) E.tells[i].classList.toggle('on', on); });
   }
+  if (s.name !== undefined && s.name !== last.name) { last.name = s.name; E.name.textContent = String(s.name || ''); }
   if (s.fuel !== undefined) {
     const f = share(s.fuel);
     if (f !== last.fuel) { last.fuel = f; E.fuel.style.transform = `scaleX(${f})`; E.fuelRow.classList.toggle('low', f < FUEL_LOW); }

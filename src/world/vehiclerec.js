@@ -5,7 +5,8 @@
 // layer, so two vehicles of one chunk changed at once by two players do not undo each other).
 //
 //   d.vehicles[id] = { k, x, y, a, f, dm, o, by, … }
-//     k   its kind, the id of BRANDS (brands.js: 'offroad'); never a brand's name, which is only drawn
+//     k   its kind, the id of BRANDS (brands.js: 'offroad', 'hatch'); never a brand's name, which is only drawn. A game that does
+//         not know a kind keeps the record and drives it as a 4x4 (drive.js specOf), drawing nothing for it
 //     x y where it stands (m, the game's ground coordinates); a: where it faces (rad, as the cart's yaw)
 //     f   fuel (integer centilitres: no decimals in what is counted, as the money)
 //     dm  damage, 0..1000 (integer)

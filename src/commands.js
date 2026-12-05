@@ -52,6 +52,7 @@ export const SUMMON = {
   duck: ['farm', 'pato'], pato: ['farm', 'pato'], rabbit: ['farm', 'conejo'], conejo: ['farm', 'conejo'], goat: ['farm', 'cabra'], cabra: ['farm', 'cabra'],
   // (a motor vehicle, a record of the world: whoever runs it makes it, its fuel full; vehicles.js)
   offroad: ['vehicle', 'offroad'], '4x4': ['vehicle', 'offroad'], car: ['vehicle', 'offroad'], todoterreno: ['vehicle', 'offroad'], coche: ['vehicle', 'offroad'],
+  hatch: ['vehicle', 'hatch'], hatchback: ['vehicle', 'hatch'], supermini: ['vehicle', 'hatch'], utilitario: ['vehicle', 'hatch'],
 };
 const FILL_MAX = 4096;   // casillas que puede tocar un /fill
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
@@ -174,11 +175,11 @@ export const COMMANDS = {
     },
   },
   summon: {
-    help: 'hacer aparecer (solo los op): /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad> [x y]; sin x y, delante de ti',
+    help: 'hacer aparecer (solo los op): /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad|hatch> [x y]; sin x y, delante de ti',
     run(game, say, [kind = '', vx, vy]) {
       if (needOp(game, say, 'summon')) return;
       const s = SUMMON[plain(kind)], p = game.player;
-      if (!s) { say('Uso: /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad> [x y]', 'err'); return; }
+      if (!s) { say('Uso: /summon <slime|skeleton|bat|deer|boar|swan|cow|sheep|pig|chicken|duck|rabbit|goat|offroad|hatch> [x y]', 'err'); return; }
       if (game.scene !== game.world) { say('Solo en el mundo de fuera.', 'err'); return; }
       const [x, y] = isCoord(vx) && isCoord(vy) ? coords(game, vx, vy) : [wrapX(p.x + (p.face?.x || 0) * 2), p.y + (p.face?.y || 1) * 2];
       if (!inPlanet(x, y)) { say('Ahí no: fuera del planeta.', 'err'); return; }

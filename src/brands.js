@@ -14,9 +14,11 @@
 // on the published site there is nothing to wait for).
 import { opcion, apagada } from './opciones.js';
 
-// id → { make, model }. offroad: the first vehicle (ROADMAP phase 1), a parody of a classic British 4x4
+// id → { make, model }. offroad: the first vehicle (ROADMAP phase 1), a parody of a classic British 4x4; hatch: a modern
+// five-door supermini, a parody of a small French hatchback
 export const BRANDS = {
   offroad: { make: 'Fieldmark', model: 'Warden 120' },
+  hatch: { make: 'Valmonde', model: 'Galet 5' },
 };
 
 // Is this page served from this very computer? (loc: a Location, or anything with hostname and protocol)

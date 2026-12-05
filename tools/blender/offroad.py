@@ -745,4 +745,6 @@ def render(folder, root):
   shot('car-t1-blender-rear-seats', (0.0, 1.89, -0.30), (0.0, 0.90, -0.95), lens=13)
 
 
-main()
+# (only when Blender runs this file itself: hatch.py imports it for its helpers)
+if __name__ == '__main__':
+  main()

@@ -1,5 +1,5 @@
 // Motor vehicles' models (ROADMAP Phase 1): light glTF files in assets/vehicles/, built by script in Blender (tools/blender/
-// offroad.py), with their moving parts as separate nodes (PLAN-coche-interior T1). Nothing here runs at start: GLTFLoader
+// offroad.py, hatch.py), with their moving parts as separate nodes (PLAN-coche-interior T1). Nothing here runs at start: GLTFLoader
 // (three/addons: the same three 0.160 on jsDelivr, index.html's importmap) and each file are fetched the first time a vehicle
 // of that kind is near (vehicleNear), once; the world server never asks unless it draws one. The frame is the game's: +Y up,
 // facing +Z, the origin on the ground halfway between the axles; the wheels roll round their local X and the front ones steer
@@ -24,7 +24,7 @@ import { KIT_MAT } from './kit3d.js';
 import { apagada } from '../opciones.js';
 
 // Each kind of vehicle (its id, as in brands.js) and its file. (The file name is the modeller's; the game shows brandName(id).)
-export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb' };
+export const VEHICLE_FILES = { offroad: 'assets/vehicles/offroad.glb', hatch: 'assets/vehicles/hatch.glb' };
 // Ask for the model this far off (metres): well before the fog lets it be seen, so it is there when it is
 export const LOAD_NEAR = 160;
 // m from the camera: past FAR_LOD (± LOD_SLACK, so it does not flicker at the edge) the merged shape; within INNER_NEAR the
@@ -43,9 +43,13 @@ function mats() {
     chrome: M('#a2a4a3', { roughness: 0.3, metalness: 0.8 }), lamp: M('#f0eee4', { roughness: 0.15, emissive: '#2a2924' }),
     amber: M('#d4822e', { roughness: 0.3 }), red: M('#9c2a20', { roughness: 0.3 }), tyre: M('#1b1b1b', { roughness: 0.95 }),
     rim: M('#8e908b', { roughness: 0.45, metalness: 0.5 }), seat: M('#2b2723', { roughness: 0.9 }), cabin: M('#2f2f2e', { roughness: 0.85 }),
-    tell: M('#1a1c1a', { roughness: 0.3 }), dial: M('#e6e1d2', { roughness: 0.4 }),
+    tell: M('#1a1c1a', { roughness: 0.3 }), dial: M('#e6e1d2', { roughness: 0.4 }), plate: M('#e8e6df', { roughness: 0.5 }),
   });
 }
+// A kind's own colours for some names (baked into its parts: no new material): the supermini blue with a black roof
+const KIND_COLORS = { hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8' } };
+const kindColor = {};
+const colorOf = (kind, n) => { const c = KIND_COLORS[kind]?.[n]; return c ? (kindColor[kind + n] ||= M(c).color) : (mats()[n] || mats().paint).color; };
 const METAL = { chrome: 1, rim: 0.6 };
 const INSIDE = new Set(['seat', 'cabin', 'dial']);   // (the body's cabin: a mesh apart, never dented, no shadow)
 
@@ -59,6 +63,16 @@ export const MOVES = {
   wiper_l: { axis: SCREEN_N, a: -90 * D }, wiper_r: { axis: SCREEN_N, a: -90 * D },
   needle_speed: { axis: [0, 0, 1], a: 270 * D }, needle_fuel: { axis: [0, 0, 1], a: 180 * D },
 };
+// A kind's own ways (MOVES with some changed): the supermini's tailgate is hinged at its top and lifts, its rear windows wind
+// down as the front ones, its wipers sweep its raked windscreen
+const HATCH_SCREEN_N = [0, Math.sin(55.2 * D), Math.cos(55.2 * D)];
+const KIND_MOVES = {
+  hatch: { ...MOVES, tailgate: { axis: [1, 0, 0], a: 75 * D }, bonnet: { axis: [1, 0, 0], a: -50 * D }, window_rl: { sy: 0.03 }, window_rr: { sy: 0.03 },
+    wiper_l: { axis: HATCH_SCREEN_N, a: -80 * D }, wiper_r: { axis: HATCH_SCREEN_N, a: -80 * D } },
+};
+export const movesOf = kind => KIND_MOVES[kind] || MOVES;
+// (over this height, m, a dent is pushed down: the roof's; by kind)
+const ROOF_OF = { hatch: 1.3 };
 // The seats' marks in the order of drive.js SPEC.seats (0 driver, 1 passenger, 2 rear left, 3 rear right, 4 rear middle),
 // and the other empties (points to animate and to put things: doors' handles move with them, the grips with the wheel)
 const SEAT_NODES = ['seat_driver', 'seat_passenger', 'seat_rear_l', 'seat_rear_r', 'seat_rear_m'];
@@ -134,7 +148,7 @@ export function loadVehicle(id) {
     const t0 = performance.now(), url = new URL('../../' + VEHICLE_FILES[id], import.meta.url).href;
     pending.set(id, loader().then(L => L.loadAsync(url)).then(async gltf => {
       const t1 = performance.now(), root = gltf.scene, nodes = new Set((gltf.parser?.json?.nodes || []).map(n => n.name).filter(Boolean));
-      const tris = bake(root, nodes), lamps = lampSpots(root), bakeMs = +(performance.now() - t1).toFixed(1);
+      const tris = bake(root, nodes, id), lamps = lampSpots(root), bakeMs = +(performance.now() - t1).toFixed(1);
       const W = await warmVehicle(root);
       ready.set(id, { scene: root, tris, lamps, ms: +(performance.now() - t0).toFixed(1), bakeMs, ...W });
       failed.delete(id);
@@ -176,14 +190,15 @@ function merge(list, withFn = false) {
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   return g;
 }
-const entry = (o, m = null) => { const n = o.material?.name || 'paint'; return { geo: o.geometry, m, c: (mats()[n] || mats().paint).color, metal: METAL[n] || 0, n }; };
+const entry = (o, kind, m = null) => { const n = o.material?.name || 'paint'; return { geo: o.geometry, m, c: colorOf(kind, n), metal: METAL[n] || 0, n }; };
 function made(geo, mat, part, shadow, name) {
   const o = new THREE.Mesh(geo, mat);
   o.name = name; o.castShadow = shadow; o.receiveShadow = true; o.userData.shared = true; o.userData.part = part;
   return o;
 }
-// The template's nodes baked (in place) and its far shape made; its triangles drawn near
-function bake(root, nodes) {
+// The template's nodes baked (in place) and its far shape made; its triangles drawn near (kind: its id, the model's root node's
+// name and its own colours)
+function bake(root, nodes, kind) {
   const T = mats(), cache = new Map(), work = [];
   root.traverse(o => { if (o !== root && nodes.has(o.name)) work.push(o); });
   let tris = 0;
@@ -194,7 +209,7 @@ function bake(root, nodes) {
     const groups = { out: [], in: [], glass: [], dial: [] };
     for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && n === 'dial' ? 'dial' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
     const key = k => k + ':' + groups[k].map(o => o.geometry.uuid).join(',');
-    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o)), lights || k === 'dial')); return cache.get(id); };
+    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o, kind)), lights || k === 'dial')); return cache.get(id); };
     const parts = [];
     if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : KIT_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
     if (groups.in.length) parts.push(made(geoOf('in'), KIT_MAT, 'cabin', false, N.name + '#in'));
@@ -214,7 +229,7 @@ function bake(root, nodes) {
   root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   // The far shape: everything but the wheels and what is inside, in its resting pose, in the model's frame
   root.updateMatrixWorld(true);
-  const base = root.getObjectByName('offroad') || root, inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), F = { out: [], glass: [], lights: [] };
+  const base = root.getObjectByName(kind) || root, inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), F = { out: [], glass: [], lights: [] };
   base.traverse(o => {
     if (!o.isMesh) return;
     for (let a = o; a && a !== base; a = a.parent) if (/^wheel_/.test(a.name) || INNER.includes(a.name) || a.name === 'steering_wheel') return;
@@ -299,12 +314,12 @@ export function vehicleModel(id) {
   u.eye = by('eye_driver')?.position.clone() || null;
   for (const w of Object.values(u.wheels)) if (w) w.rotation.order = 'YXZ';   // (steer round Y first, then roll round the turned X)
   u.pieces = {};
-  for (const n in MOVES) { const o = by(n); if (o) u.pieces[n] = { o, q0: o.quaternion.clone(), p0: o.position.clone(), s0: o.scale.clone(), k: 0 }; }
+  for (const n in movesOf(id)) { const o = by(n); if (o) u.pieces[n] = { o, q0: o.quaternion.clone(), p0: o.position.clone(), s0: o.scale.clone(), k: 0 }; }
   u.empties = {};
   for (const n of [...SEAT_NODES, ...EMPTIES]) { const o = by(n); if (o) u.empties[n] = o; }
   u.lights = lightsMat();
   g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; });
-  const base = by('offroad') || g, wheels = new Set(Object.values(u.wheels));
+  const base = by(id) || g, wheels = new Set(Object.values(u.wheels));
   u.far = by('lod_far');
   u.near = base.children.filter(o => o !== u.far && !wheels.has(o));
   u.inner = INNER.map(by).filter(Boolean);
@@ -319,7 +334,7 @@ export function disposeVehicle(g) { g.userData.lights?.dispose(); }
 // A moving part opened k (0 shut … 1 fully open); false if the model has no such part
 const QA = new THREE.Quaternion(), VA = new THREE.Vector3();
 export function setOpen(g, name, k) {
-  const P = g.userData.pieces?.[name], M = MOVES[name];
+  const P = g.userData.pieces?.[name], M = movesOf(g.userData.id)[name];
   if (!P || !M) return false;
   k = Math.max(0, Math.min(1, +k || 0));
   if (P.k === k) return true;
@@ -390,7 +405,7 @@ export function dentVehicle(g, dn) {
     const x = q[0] / 100, y = q[1] / 100, z = q[2] / 100, d = q[3] / 100;
     // (inwards: across the body, and back from the ends of it; on the roof, down)
     const ix = -x, iz = -(z - Math.max(-1.4, Math.min(1.4, z)) * 0.6), n = Math.hypot(ix, iz) || 1;
-    return { x, y, z, d, r: DENT_R + DENT_RK * d, dir: y > ROOF_Y ? [0, -1, 0] : [ix / n, 0, iz / n] };
+    return { x, y, z, d, r: DENT_R + DENT_RK * d, dir: y > (ROOF_OF[g.userData.id] ?? ROOF_Y) ? [0, -1, 0] : [ix / n, 0, iz / n] };
   });
   if (!list.length) return 0;
   const wheels = new Set(Object.values(g.userData.wheels || {}).filter(Boolean)), steer = g.userData.steer?.o;

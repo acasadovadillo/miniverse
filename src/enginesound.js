@@ -1,7 +1,7 @@
 // The engine of a vehicle, made with Web Audio in the style of audio.js (ROADMAP Phase 1: "engine sound by revs"). It stands
 // alone: it knows nothing of the vehicle, which gives it numbers each frame.
-//   const box = new Gearbox();                 an automatic gearbox: speed (m/s) and throttle → gear, rpm and load
-//   const eng = create({ remote });            a voice: nothing is made yet
+//   const box = new Gearbox(kind);             an automatic gearbox: speed (m/s) and throttle → gear, rpm and load
+//   const eng = create({ remote, kind });      a voice: nothing is made yet (kind: ENGINES' id, drive.js SPEC engine; none: the 4x4's)
 //   eng.start();                               the starter, and the engine catching (a flare of revs, then idle)
 //   box.step(speed, throttle, dt, reverse);    each frame…
 //   eng.set(box.rpm, box.load, throttle);      …and its voice follows
@@ -11,7 +11,9 @@
 // crank's harmonics (one oscillator with a wave of its own: the firing orders strong, the odd ones weaker, as an uneven four
 // sounds) through a lowpass that opens with load and revs and a fixed resonance of the exhaust; a sub at the firing rate; the
 // diesel's clatter (noise in a band, pulsed at the firing rate); the breath of intake and exhaust (noise, with the throttle);
-// and the turbo's whistle under boost. Into the effects' bus (Settings' effects volume; muffled under water like the rest).
+// and the turbo's whistle under boost. Each kind of vehicle has its own engine (ENGINES: its revs, its gearbox and the tone of its
+// voice): the supermini's ('hatch') a small petrol three with a turbo, idling higher, revving to 6000, softer, with no clatter.
+// Into the effects' bus (Settings' effects volume; muffled under water like the rest).
 // Nothing is made before a voice is first heard (and no AudioContext of its own: Audio.start makes it, on the first key). A
 // voice out of earshot, or with the sound off, lets go of its nodes after SLEEP s and makes them again when heard; stop() lets
 // go of all of them. Per frame, set() only stores numbers, and touches the audio 30 times a second at most.
@@ -30,27 +32,45 @@ export const ENGINE = { idle: 800, red: 4000, cut: 4200, cyl: 4, stall: 2200 };
 // dip: how far the revs sag in the middle of a shift up (share of the revs it started at)
 export const GEARBOX = { ratios: [3.69, 2.13, 1.40, 1.00, 0.77], reverse: 3.53, final: 3.54 * 1.211, wheelR: 0.40,
   up: [1900, 3500], down: [1000, 1800], upTime: 0.3, downTime: 0.2, calm: 0.6, dip: 0.06 };
-const RPM_PER_MS = GEARBOX.final * 60 / (2 * Math.PI * GEARBOX.wheelR);   // (rpm per m/s with a ratio of 1)
-const ratioOf = g => (g < 0 ? GEARBOX.reverse : GEARBOX.ratios[clamp(g | 0, 1, GEARBOX.ratios.length) - 1]);
+// The voice's tone (voiceOf): base (the wave's first harmonic over the crank's turn: 1 for a four; ½ for a three, whose firings
+// are every two thirds of a turn) and wave (its harmonics' strength: the firings strong); the lowpass (cut: at rest, by load,
+// revs and throttle), the body's and the sub's gains, the clatter (a diesel's knock; a petrol's faint tick), the breath, the
+// turbo's whistle, and the exhaust's resonance (res: Hz, dB)
+const TONES = {
+  diesel: { base: 1, wave: h => (h === 1 ? 0.25 : h % 2 ? 0.35 / Math.pow(h, 0.9) : 1 / Math.pow(h / 2, 0.8)), cut: [220, 900, 600, 250], body: [0.16, 0.12, 0.06], sub: [0.1, 0.08],
+    clat: [0.05, 0.05], clatF: [1500, 500], breath: [0.012, 0.05], breathF: [250, 500, 400], turbo: 0.004, turboF: [1900, 2600], res: [160, 6], flare: 1450 },
+  petrol3: { base: 0.5, wave: h => (h % 3 ? 0.22 / Math.pow(h, 0.9) : 1 / Math.pow(h / 3, 0.85)), cut: [520, 1300, 1700, 450], body: [0.11, 0.08, 0.05], sub: [0.05, 0.04],
+    clat: [0.006, 0.004], clatF: [2800, 1600], breath: [0.01, 0.042], breathF: [420, 700, 900], turbo: 0.003, turboF: [2600, 3400], res: [240, 4], flare: 1800 },
+};
+// Each kind's engine (drive.js SPEC engine names it; none: the 4x4's): its revs (as ENGINE), its gearbox (as GEARBOX) and tone
+export const ENGINES = {
+  offroad: { engine: ENGINE, box: GEARBOX, tone: 'diesel' },
+  // a 1.2 litre petrol three with a turbo, 75 kW: idle 900, redline 6000
+  hatch: { engine: { idle: 900, red: 6000, cut: 6300, cyl: 3, stall: 2600 }, tone: 'petrol3',
+    box: { ratios: [3.42, 1.95, 1.28, 0.97, 0.76], reverse: 3.33, final: 4.07, wheelR: 0.31, up: [2000, 5600], down: [1200, 3000], upTime: 0.25, downTime: 0.18, calm: 0.5, dip: 0.05 } },
+};
+for (const P of Object.values(ENGINES)) { P.T = TONES[P.tone]; P.rpmPerMs = P.box.final * 60 / (2 * Math.PI * P.box.wheelR); }   // (rpm per m/s with a ratio of 1)
+export const engineOf = kind => ENGINES[kind] || ENGINES.offroad;
+const ratioOf = (g, P) => (g < 0 ? P.box.reverse : P.box.ratios[clamp(g | 0, 1, P.box.ratios.length) - 1]);
 
-// ---- The gearbox (pure helpers, and the box) ----
+// ---- The gearbox (pure helpers, and the box; kind: ENGINES' id, none the 4x4's) ----
 // The revs the wheels would give in a gear at a speed (m/s), with nothing slipping
-export const wheelRpm = (speed, gear) => Math.abs(speed) * ratioOf(gear) * RPM_PER_MS;
+export const wheelRpm = (speed, gear, kind) => { const P = engineOf(kind); return Math.abs(speed) * ratioOf(gear, P) * P.rpmPerMs; };
 // …and the speed (m/s) a gear gives at some revs: the top of each gear is speedAt(ENGINE.red, g)
-export const speedAt = (rpm, gear) => rpm / (ratioOf(gear) * RPM_PER_MS);
+export const speedAt = (rpm, gear, kind) => { const P = engineOf(kind); return rpm / (ratioOf(gear, P) * P.rpmPerMs); };
 // The engine's revs in a gear: the wheels' ones, but the torque converter lets it run above them at low speed: standing, idle
 // with the throttle up and the stall speed with it down; as the wheels catch up the two blend (a soft maximum, so the revs never
 // fall while it gathers speed) and it is the wheels' alone well above it. Never over the cut-off
-export function rpmFor(speed, gear, throttle = 0) {
-  const w = wheelRpm(speed, gear), E = ENGINE, s = E.idle + clamp(+throttle || 0, 0, 1) * (E.stall - E.idle);
+export function rpmFor(speed, gear, throttle = 0, kind) {
+  const w = wheelRpm(speed, gear, kind), E = engineOf(kind).engine, s = E.idle + clamp(+throttle || 0, 0, 1) * (E.stall - E.idle);
   return Math.min(E.cut, Math.pow(w ** 6 + s ** 6, 1 / 6));
 }
 // The gear an automatic would want now: one step at a time, up over the shift point of this throttle (or the redline), down
 // under the point of shifting down (full throttle: the kick-down)
-export function gearFor(speed, throttle, gear) {
-  const n = GEARBOX.ratios.length, g = clamp(gear | 0, 1, n), th = clamp(throttle, 0, 1), w = wheelRpm(speed, g);
-  const up = GEARBOX.up[0] + (GEARBOX.up[1] - GEARBOX.up[0]) * th, down = GEARBOX.down[0] + (GEARBOX.down[1] - GEARBOX.down[0]) * th;
-  if (g < n && (w > up || w > ENGINE.red)) return g + 1;
+export function gearFor(speed, throttle, gear, kind) {
+  const P = engineOf(kind), X = P.box, n = X.ratios.length, g = clamp(gear | 0, 1, n), th = clamp(throttle, 0, 1), w = wheelRpm(speed, g, kind);
+  const up = X.up[0] + (X.up[1] - X.up[0]) * th, down = X.down[0] + (X.down[1] - X.down[0]) * th;
+  if (g < n && (w > up || w > P.engine.red)) return g + 1;
   if (g > 1 && w < down) return g - 1;
   return g;
 }
@@ -61,42 +81,43 @@ export const gearLabel = g => (g < 0 ? 'R' : g === 0 ? 'N' : String(g));
 // (0..1) and dt. It gives gear, rpm, load (0..1: what the engine is pulling, the throttle but cut in a shift up, while the next
 // gear takes up, and half there in a shift down) and shifting (1 up, -1 down, 0 none)
 export class Gearbox {
-  constructor() { this.gear = 1; this.rpm = ENGINE.idle; this.load = 0; this.shifting = 0; this.shiftT = 0; this.shiftD = 1; this.from = ENGINE.idle; this.calm = 0; }
+  constructor(kind) { this.kind = kind; this.P = engineOf(kind); this.gear = 1; this.rpm = this.P.engine.idle; this.load = 0; this.shifting = 0; this.shiftT = 0; this.shiftD = 1; this.from = this.rpm; this.calm = 0; }
   step(speed, throttle = 0, dt = 1 / 60, reverse = false) {
-    const th = clamp(+throttle || 0, 0, 1), v = Math.abs(+speed || 0);
+    const th = clamp(+throttle || 0, 0, 1), v = Math.abs(+speed || 0), X = this.P.box, k = this.kind;
     this.calm = Math.max(0, this.calm - dt);
-    const want = reverse ? -1 : this.gear < 1 ? 1 : this.calm > 0 || this.shiftT > 0 ? this.gear : gearFor(v, th, this.gear);
+    const want = reverse ? -1 : this.gear < 1 ? 1 : this.calm > 0 || this.shiftT > 0 ? this.gear : gearFor(v, th, this.gear, k);
     if (want !== this.gear) {
       const up = want > this.gear && this.gear > 0;
-      this.from = this.rpm; this.shifting = up ? 1 : -1; this.gear = want; this.calm = GEARBOX.calm;
-      this.shiftD = this.shiftT = up ? GEARBOX.upTime : GEARBOX.downTime;
+      this.from = this.rpm; this.shifting = up ? 1 : -1; this.gear = want; this.calm = X.calm;
+      this.shiftD = this.shiftT = up ? X.upTime : X.downTime;
     }
-    const to = rpmFor(v, this.gear, th);
+    const to = rpmFor(v, this.gear, th, k);
     if (this.shiftT > 0) {
       this.shiftT = Math.max(0, this.shiftT - dt);
       const s = 1 - this.shiftT / this.shiftD, e = s * s * (3 - 2 * s);
-      this.rpm = this.from + (to - this.from) * e - (this.shifting > 0 ? GEARBOX.dip * this.from * Math.sin(Math.PI * s) : 0);
+      this.rpm = this.from + (to - this.from) * e - (this.shifting > 0 ? X.dip * this.from * Math.sin(Math.PI * s) : 0);
       this.load = th * (this.shifting > 0 ? 0.2 : 0.6);
       if (!this.shiftT) this.shifting = 0;
     } else { this.rpm = to; this.load = th; }
-    this.rpm = Math.max(ENGINE.idle * 0.9, this.rpm);
+    this.rpm = Math.max(this.P.engine.idle * 0.9, this.rpm);
     return this;
   }
   get label() { return gearLabel(this.gear); }
 }
 
 // ---- The voice ----
-// What the voice is at some revs, load and throttle (pure: the test prints it). f0: the crank's turn (Hz; the wave's first
-// harmonic), fire: the firing rate (two per turn in a four); cut: the lowpass over the body; the gains of each part and the
-// frequencies of the clatter's band, the breath's lowpass and the turbo's whistle
-export function voiceOf(rpm, load = 0, throttle = 0) {
-  const r = Math.max(0, +rpm || 0), n = clamp((r - ENGINE.idle) / (ENGINE.red - ENGINE.idle), 0, 1.2), L = clamp(+load || 0, 0, 1), th = clamp(+throttle || 0, 0, 1), f0 = r / 60, n1 = Math.min(1, n);
+// What the voice is at some revs, load and throttle (pure: the test prints it). f0: the wave's first harmonic (Hz: the crank's
+// turn, or half of it for a three), fire: the firing rate (two per turn in a four, one and a half in a three); cut: the lowpass
+// over the body; the gains of each part and the frequencies of the clatter's band, the breath's lowpass and the turbo's whistle
+export function voiceOf(rpm, load = 0, throttle = 0, kind) {
+  const P = engineOf(kind), E = P.engine, T = P.T;
+  const r = Math.max(0, +rpm || 0), n = clamp((r - E.idle) / (E.red - E.idle), 0, 1.2), L = clamp(+load || 0, 0, 1), th = clamp(+throttle || 0, 0, 1), f0 = r / 60, n1 = Math.min(1, n);
   return {
-    f0, fire: f0 * ENGINE.cyl / 2,
-    cut: 220 + 900 * L + 600 * n + 250 * th, body: 0.16 + 0.12 * L + 0.06 * n, sub: 0.1 + 0.08 * L,
-    clat: 0.05 + 0.05 * L * (1 - 0.5 * n1), clatF: 1500 + 500 * n,   // (a diesel knocks most low down, pulling)
-    breath: 0.012 + 0.05 * th * (0.4 + n), breathF: 250 + 500 * th + 400 * n,
-    turbo: 0.004 * L * n1 * n1, turboF: 1900 + 2600 * Math.pow(n1, 1.5) * (0.5 + 0.5 * L),
+    f0: f0 * T.base, fire: f0 * E.cyl / 2,
+    cut: T.cut[0] + T.cut[1] * L + T.cut[2] * n + T.cut[3] * th, body: T.body[0] + T.body[1] * L + T.body[2] * n, sub: T.sub[0] + T.sub[1] * L,
+    clat: T.clat[0] + T.clat[1] * L * (1 - 0.5 * n1), clatF: T.clatF[0] + T.clatF[1] * n,   // (a diesel knocks most low down, pulling)
+    breath: T.breath[0] + T.breath[1] * th * (0.4 + n), breathF: T.breathF[0] + T.breathF[1] * th + T.breathF[2] * n,
+    turbo: T.turbo * L * n1 * n1, turboF: T.turboF[0] + T.turboF[1] * Math.pow(n1, 1.5) * (0.5 + 0.5 * L),
   };
 }
 // How another's engine is heard at d metres: whole within ref, then falling as 1/d (the inverse model of a PannerNode, rolloff
@@ -116,19 +137,22 @@ const VOL = 0.7;          // the whole voice, into the effects' bus
 const STEP = 1 / 30;      // s: set() touches the audio at most this often
 const TAU = 0.04;         // s: how fast its parameters follow
 const SLEEP = 2;          // s out of earshot (or with the sound off) before its nodes are let go
-const CRANK = { d: 0.85, rate: 6.5, flare: 1450, settle: 1.3 };   // the starter: how long, compressions a second; the catch
+const CRANK = { d: 0.85, rate: 6.5, settle: 1.3 };   // the starter: how long, compressions a second; the catch (its flare: TONES)
 // (live voices and their nodes now; how many times made and let go; one-shot nodes of starts and stops)
 const stats = { voices: 0, nodes: 0, built: 0, released: 0, shots: 0 };
 export const engineStats = () => ({ ...stats });
 // One wave and one second of noise per AudioContext, made the first time a voice is (the crank's orders: 2, 4, 6… are the
 // firings of a four and carry it; the odd ones, its unevenness, rougher at the bottom)
+// (each tone its wave: TONES' wave)
 const waves = new WeakMap(), noises = new WeakMap();
-function waveOf(ac) {
-  let w = waves.get(ac);
+function waveOf(ac, tone = 'diesel') {
+  let m = waves.get(ac);
+  if (!m) waves.set(ac, (m = new Map()));
+  let w = m.get(tone);
   if (w) return w;
-  const N = 48, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
-  for (let h = 1; h <= N; h++) im[h] = h === 1 ? 0.25 : h % 2 ? 0.35 / Math.pow(h, 0.9) : 1 / Math.pow(h / 2, 0.8);
-  waves.set(ac, (w = ac.createPeriodicWave(re, im)));
+  const N = 48, re = new Float32Array(N + 1), im = new Float32Array(N + 1), f = TONES[tone].wave;
+  for (let h = 1; h <= N; h++) im[h] = f(h);
+  m.set(tone, (w = ac.createPeriodicWave(re, im)));
   return w;
 }
 function noiseOf(ac) {
@@ -145,9 +169,9 @@ const follow = (p, v, t, tau = TAU) => p.setTargetAtTime(v, t, tau);
 
 class EngineVoice {
   constructor(o = {}) {
-    this.remote = !!o.remote; this.ctx = o.ctx || null; this.out = o.out || null;
+    this.remote = !!o.remote; this.ctx = o.ctx || null; this.out = o.out || null; this.kind = o.kind; this.P = engineOf(o.kind);
     this.n = null; this.on = false; this.dying = 0; this.until = 0; this.sent = -1; this.quiet = 0;
-    this.rpm = ENGINE.idle; this.load = 0; this.th = 0; this.pos = null; this.k = this.remote ? 0 : 1; this.pan = 0; this.d = 0;
+    this.rpm = this.P.engine.idle; this.load = 0; this.th = 0; this.pos = null; this.k = this.remote ? 0 : 1; this.pan = 0; this.d = 0;
   }
   get ac() { return this.ctx || Audio.ctx; }
   get bus() { return this.out || Audio.sfxBus; }
@@ -160,12 +184,12 @@ class EngineVoice {
     if (!ac) return this;
     if (this.remote) this.hear();
     if (!this.audible() || (!this.n && !this.build())) return this;
-    const N = this.n, t = ac.currentTime, tc = t + CRANK.d, f = rpm => rpm / 60;
+    const N = this.n, t = ac.currentTime, tc = t + CRANK.d, f = rpm => rpm / 60, P = this.P, fire = P.engine.cyl / 2;
     crank(ac, N.post, t);
     // (silent while it cranks; it catches low, flares and settles to idle: set() leaves it alone until then)
-    for (const [p, k] of [[N.osc.frequency, 1], [N.sub.frequency, 2], [N.am.frequency, 2]]) {
+    for (const [p, k] of [[N.osc.frequency, P.T.base], [N.sub.frequency, fire], [N.am.frequency, fire]]) {
       p.cancelScheduledValues(t); p.setValueAtTime(f(500) * k, t); p.setValueAtTime(f(500) * k, tc);
-      p.linearRampToValueAtTime(f(CRANK.flare) * k, tc + 0.25); p.setTargetAtTime(f(ENGINE.idle) * k, tc + 0.3, 0.35);
+      p.linearRampToValueAtTime(f(P.T.flare) * k, tc + 0.25); p.setTargetAtTime(f(P.engine.idle) * k, tc + 0.3, 0.35);
     }
     const g = N.mix.gain;
     g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.setValueAtTime(0, tc - 0.02); g.linearRampToValueAtTime(1, tc + 0.08);
@@ -224,7 +248,7 @@ class EngineVoice {
     follow(N.dist.gain, VOL * this.k, t, 0.08);
     if (this.remote) { follow(N.air.frequency, airOf(this.d), t, 0.1); N.pan && follow(N.pan.pan, this.pan, t, 0.08); }
     if (t < this.until) return;   // (the start's flare plays on its own)
-    const v = voiceOf(this.rpm, this.load, this.th);
+    const v = voiceOf(this.rpm, this.load, this.th, this.kind);
     follow(N.osc.frequency, v.f0, t, 0.03); follow(N.sub.frequency, v.fire, t, 0.03); follow(N.am.frequency, v.fire, t, 0.03);
     follow(N.lp.frequency, v.cut, t); follow(N.bodyG.gain, v.body, t); follow(N.subG.gain, v.sub, t);
     follow(N.bp.frequency, v.clatF, t); follow(N.clatG.gain, v.clat * 0.55, t); follow(N.amG.gain, v.clat * 0.45, t);
@@ -237,8 +261,8 @@ class EngineVoice {
   build() {
     const ac = this.ac, bus = this.bus;
     if (!ac || !bus) return false;
-    const v = voiceOf(this.rpm, this.load, this.th), t = ac.currentTime;
-    const osc = (type, f) => { const o = ac.createOscillator(); if (type === 'wave') o.setPeriodicWave(waveOf(ac)); else o.type = type; o.frequency.value = f; return o; };
+    const v = voiceOf(this.rpm, this.load, this.th, this.kind), t = ac.currentTime;
+    const osc = (type, f) => { const o = ac.createOscillator(); if (type === 'wave') o.setPeriodicWave(waveOf(ac, this.P.tone)); else o.type = type; o.frequency.value = f; return o; };
     const gain = g => { const x = ac.createGain(); x.gain.value = g; return x; };
     const filt = (type, f, q) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
     const N = {
@@ -247,7 +271,7 @@ class EngineVoice {
       bodyG: gain(v.body), subG: gain(v.sub), clatG: gain(v.clat * 0.55), amG: gain(v.clat * 0.45), breathG: gain(v.breath), turboG: gain(v.turbo),
       mix: gain(1), post: gain(1), dist: gain(0),
     };
-    N.res.gain.value = 6;
+    N.res.frequency.value = this.P.T.res[0]; N.res.gain.value = this.P.T.res[1];
     N.noise.buffer = noiseOf(ac); N.noise.loop = true;
     N.osc.connect(N.lp).connect(N.res).connect(N.bodyG).connect(N.mix);
     N.sub.connect(N.subG).connect(N.mix);
