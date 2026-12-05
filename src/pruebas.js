@@ -8664,6 +8664,7 @@ async function soloTests(game) {
       if (dlg) Object.defineProperty(hud, 'dialogOpen', dlg);
       game.live.peers.delete('race1'); game.live.peers.delete('race2');
       if (V.seat) V.getOut(true);
+      { const r = V.raw('village'); if (r?.rd) { const n = { ...r }; delete n.rd; V.write('village', n); } }   // (its R seated turned the radio on)
       W.close('s-craft'); clearKeys(); Settings.v.carZoom = zoom; CAM.first = first; I.slots.splice(0, I.slots.length, ...kept); I.changed(); await goTo(game, 21, 26);
       p().riseUntil = 0;   // (getting out locks walking for 300 ms of real time: the next test's W would find it locked)
     }
@@ -8713,6 +8714,7 @@ async function soloTests(game) {
     const V = game.vehicles, rd = () => V.raw('village')?.rd || 0;
     try {
       clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      { const r = V.raw('village'); if (r?.rd) { const n = { ...r }; delete n.rd; V.write('village', n); } }   // (off, whatever an earlier test left)
       const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
       await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
       keyEv('KeyR', 'keydown'); keyEv('KeyR', 'keyup'); check(!rd(), 'R on foot turned the radio on');
