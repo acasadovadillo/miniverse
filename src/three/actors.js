@@ -1536,35 +1536,49 @@ export class Actors {
   // guard giving a little (never off the face), the knees giving; in the guard the hips only go down and the planted feet's
   // legs take it (stanceLegs, after this). m.reel.on while it shows (lean leaves the speed's lean out meanwhile)
   reel(m, e, P, dt, afoot) {
-    const R = m.reel || (m.reel = { a: 0, va: 0, s: 0, vs: 0, on: false, seq: undefined }), H = e.hit;
-    if (!afoot || e.down || m.rag) { R.a = R.va = R.s = R.vs = 0; R.on = false; R.seq = H?.seq; return; }
+    const R = m.reel || (m.reel = { a: 0, va: 0, s: 0, vs: 0, hp: 0, vhp: 0, hs: 0, vhs: 0, on: false, seq: undefined }), H = e.hit;
+    if (!afoot || e.down || m.rag) { R.a = R.va = R.s = R.vs = R.hp = R.vhp = R.hs = R.vhs = 0; R.on = false; R.seq = H?.seq; return; }
     if (H && H.seq !== R.seq) {
       R.seq = H.seq;
       if (performance.now() - (H.at || 0) < 1500) {
-        const yaw = P.root.rotation.y + m.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), pow = H.pow ?? 1;
-        R.va += (H.dx * sy + H.dy * cy) * REEL.kick * pow; R.vs += (H.dx * cy - H.dy * sy) * REEL.side * pow;
+        const yaw = P.root.rotation.y + m.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), pow = H.pow ?? 1, f = H.dx * sy + H.dy * cy, sd = H.dx * cy - H.dy * sy;
+        R.va += f * REEL.kick * pow; R.vs += sd * REEL.side * pow;
+        R.vhp += f * REEL.headKick * pow; R.vhs += sd * REEL.headSide * pow;
       }
     }
-    if (!R.on && !R.va && !R.vs && !R.a && !R.s) return;
+    if (!R.on && !R.va && !R.vs && !R.a && !R.s && !R.vhs && !R.vhp && !R.hs && !R.hp) return;
     // (in small steps: the bones of somebody far are posed with dt up to half a second, and one step that long blows up)
-    const n = Math.min(80, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), w2 = REEL.w * REEL.w, c = 2 * REEL.z * REEL.w;
-    for (let i = 0; i < n; i++) { R.va += (-w2 * R.a - c * R.va) * h; R.a += R.va * h; R.vs += (-w2 * R.s - c * R.vs) * h; R.s += R.vs * h; }
-    R.a = Math.max(-REEL.max, Math.min(REEL.max, R.a)); R.s = Math.max(-REEL.max, Math.min(REEL.max, R.s));
-    if (Math.abs(R.a) + Math.abs(R.s) < 1e-3 && Math.abs(R.va) + Math.abs(R.vs) < 1e-2) { R.a = R.va = R.s = R.vs = 0; R.on = false; return; }
+    const n = Math.min(80, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), w2 = REEL.w * REEL.w, c = 2 * REEL.z * REEL.w, W2 = REEL.hw * REEL.hw, C = 2 * REEL.hz * REEL.hw;
+    for (let i = 0; i < n; i++) {
+      R.va += (-w2 * R.a - c * R.va) * h; R.a += R.va * h; R.vs += (-w2 * R.s - c * R.vs) * h; R.s += R.vs * h;
+      R.vhp += (-W2 * R.hp - C * R.vhp) * h; R.hp += R.vhp * h; R.vhs += (-W2 * R.hs - C * R.vhs) * h; R.hs += R.vhs * h;
+    }
+    const cap = (v, k) => Math.max(-k, Math.min(k, v));
+    R.a = cap(R.a, REEL.max); R.s = cap(R.s, REEL.max); R.hp = cap(R.hp, REEL.hmax); R.hs = cap(R.hs, REEL.hmax);
+    if (Math.abs(R.a) + Math.abs(R.s) + Math.abs(R.hp) + Math.abs(R.hs) < 1e-3 && Math.abs(R.va) + Math.abs(R.vs) + Math.abs(R.vhp) + Math.abs(R.vhs) < 1e-2) { R.a = R.va = R.s = R.vs = R.hp = R.vhp = R.hs = R.vhs = 0; R.on = false; return; }
     const a = R.a, s = R.s, g = Math.min(1, Math.hypot(a, s) / 0.3), B = P.r?.bones;
-    R.on = g > 0.05;
+    R.on = g > 0.05 || Math.abs(R.hs) + Math.abs(R.hp) > 0.03;
     P.torso.rotation.x += 0.75 * a;
     if (B?.neck) { B.neck.rotation.x += 0.4 * 0.5 * a; P.head.rotation.x += 0.6 * 0.5 * a; } else P.head.rotation.x += 0.5 * a;
+    // (from a side the trunk bends through the waist and the chest both, and the hips give the other way a little: one bone
+    // bent alone read as a shrug, review 2026-12-04)
     P.torso.rotation.z -= 0.6 * s; P.head.rotation.z -= 0.4 * s;
+    if (B?.spine) B.spine.rotation.z -= 0.35 * s;
     m.emHy += s;
+    // (the head, a stiffer spring of its own: it snaps first and further, the face turned away with the blow, plan C4's next step)
+    P.head.rotation.x += 0.5 * R.hp; P.head.rotation.z -= 0.7 * R.hs; m.emHy += 1.1 * R.hs;
     for (let i = 0; i < 2; i++) {
       if (i === P.toolArm && m.holdTool) continue;
       const A = P.arms[i], F = P.fore?.[i];
       A.rotation.x += 0.25 * g; A.rotation.z += (i === 0 ? -1 : 1) * 0.15 * g;
       if (F) F.rotation.x = Math.min(-0.05, F.rotation.x + 0.35 * g);
     }
+    // (the side it came from: that arm knocked down and out of the guard a little, s > 0 from their right)
+    const hit = s > 0 ? 0 : 1, hk = Math.min(1, Math.abs(s) / 0.3);
+    if (!(hit === P.toolArm && m.holdTool) && P.arms[hit]) { P.arms[hit].rotation.x += 0.35 * hk; P.arms[hit].rotation.z += (hit === 0 ? -1 : 1) * 0.2 * hk; }
     // (the knees: in the guard the hips go down and the planted feet's legs bend for it; out of it, bent here)
     const kk = P.kid ? KID_REF : 1;
+    P.body.position.x -= 0.04 * s / kk;
     if (m.stW > 0.01) P.body.position.y -= 0.03 * g / kk;
     else { for (const l of P.legs) l.rotation.x -= 0.10 * g; for (const k of P.shins || []) k.rotation.x += 0.20 * g; P.body.position.y -= 0.004 * g / kk; }
   }
@@ -2029,7 +2043,7 @@ const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_B
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
-const REEL = { w: 13, z: 0.45, kick: 7, side: 8, max: 0.6 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much)
+const REEL = { w: 13, z: 0.45, kick: 7, side: 10, max: 0.6, hw: 22, hz: 0.35, headKick: 9, headSide: 15, hmax: 0.55 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much; hw..hmax: the head's own spring)
 // On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
 const KNEEL = { thigh: 0.15, knee: 0.05 };
 const STEP_V = new THREE.Vector3(), STEP_W = new THREE.Vector3(), STEP_M = new THREE.Matrix4(), STEP_I = new THREE.Matrix4();
