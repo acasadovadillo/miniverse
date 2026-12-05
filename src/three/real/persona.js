@@ -1320,7 +1320,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
       // ground, and a stride's rate is no table's: it slid 9-14 cm. Then by the foot down: as far on as takes it back under the
       // hip by what the body went on, less what the change moved it. g0, r0: the gait blend the last pose had (kG, kR now hold
       // this frame's; the swing growing, lw, is nom's own: max(0.3, mezcla)). In the run's flight, or with no foot going
-      // back, nom
+      // back, nom. A sprint's start goes by it too, a trade: its first ankle slides 13.3 cm, not 12.3, but its balls of the
+      // feet hold (the start's second step 26.4 -> 5.4 cm, steady 13 -> 8 cm); by nom alone, all three as before (QA 2026-12-05)
       const planted = (dist, nom, g0, r0) => {
         if (!(dist > 1e-5) || lw < 0.02 || (g0 === kG && r0 === kR)) return nom;
         ankle('L', fase, AK0); ankle('R', fase + 0.5, AK1);
