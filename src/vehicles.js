@@ -52,7 +52,7 @@ import { reportFault } from './faults.js';
 import { Track } from './interp.js';
 import { Physics3D } from './physics3d.js';
 import { Drive, specOf, KNOCK_V } from './drive.js';
-import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT, LAMP_MOST, lampsNow } from './world/vehiclerec.js';
+import { VEHICLES, VEHICLE_BOX, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT, LAMP_MOST, lampsNow } from './world/vehiclerec.js';
 import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { CHUNK } from './world/gen.js';
@@ -68,6 +68,7 @@ import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
+import { CarBox } from './carbox.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
@@ -297,6 +298,7 @@ export class Vehicles {
     this.anyIdle = false;      // (scan) one of the world's is idling with nobody at the wheel
     this.pour = null;          // a can being poured into one: { id, add, until, x, y, gest }
     this.radio = new CarRadio(this);
+    this.box = new CarBox(this);   // (the glovebox, the boot and the big things in its bay: carbox.js)
     engineKeys(this);
     this.driveId = null;       // the vehicle this game simulates (drive): the one at whose wheel this player sits, or one let go of rolling on
     this.keepEngine = false;   // (one let go of) its engine left running once it stops (r.en)
@@ -319,7 +321,7 @@ export class Vehicles {
     if (this.seat) this.footBack();
     this.drive = null; this.driveId = null; this.keepEngine = false; this.seat = null; this.seatHeld.clear(); this.seatArb = false; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
-    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
+    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset(); this.box.reset();
     this.list = []; this.dirty = true; this.listT = Infinity;
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -384,6 +386,7 @@ export class Vehicles {
     if (this.anyIdle || this.idleEng.size) idleVoices(this);
     if (this.pour) this.pouring();
     this.radio.update();
+    this.box.update(dt);
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -556,6 +559,7 @@ export class Vehicles {
     }
     for (const id of this.idle.keys()) if (!seen.has(id)) this.idle.delete(id);
     if (this.anyIdle || this.idleAt.size) idleBurn(this, now);
+    this.box.sweep();   // (stale locks of what they keep: carbox.js)
     // (the seats given and long since said by the players' st, or never taken)
     for (const [id, held] of this.seatHeld) { held.forEach((h, s) => { if (h && now - h.at >= SEAT_HOLD) held[s] = null; }); if (!held.some(Boolean)) this.seatHeld.delete(id); }
   }
@@ -1075,13 +1079,15 @@ export class Vehicles {
   // live.js 'w' (the host): the field 'vehicles' of a guest's changes
   arbitrate(peer, k, ops) {
     const g = this.game;
-    if (!ops.some(o => o[0] === VEHICLES)) return null;
+    if (!ops.some(o => o[0] === VEHICLES || o[0] === VEHICLE_BOX)) return null;
     const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by), kept: (id, f) => g.time - (this.ctlAt.get(id + '|' + f) ?? -1e9) < CTL_FRESH, engine: !!peer?.engine });
+    this.box.arbitrate(peer, k, A);   // (and what they keep: carbox.js)
     this.dirty = true;
     return A;
   }
   // (a guest) What the host applied, also its own changes coming back: is the wheel still this player's?
   onHostOps(k, ops) {
+    this.box.onHostOps(k, ops);
     if (!ops.some(o => o[0] === VEHICLES)) return;
     this.dirty = true;
     const S = this.seat;
@@ -1268,6 +1274,7 @@ export class Vehicles {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
       for (const d of this.doors(P, rec.k)) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, d.door) });
+        else if (d.door === 4) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.55, 0.55, 0.3, 1.9), act: () => this.box.tailAction(id) });   // (the tailgate: the boot, carbox.js)
       // (a can of diesel in hand: its filler cap; the hammer: its bonnet)
       if (tool) { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: tool === 'fuel' ? box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4) : box(nearX(s.x, p.x), s.y, 0.6, 0.6, 0.4, 1.45), act: () => this.serviceAction(id, tool) }); }
     }
@@ -1281,10 +1288,10 @@ export class Vehicles {
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
-      for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && this.doorSeats(rec.k, d.door).length) { bd = dd; best = [id, d.door]; } }
+      for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && (this.doorSeats(rec.k, d.door).length || d.door === 4)) { bd = dd; best = [id, d.door]; } }
       if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
-    return best ? (typeof best[1] === 'string' ? this.serviceAction(...best) : this.doorAction(...best)) : null;
+    return best ? (typeof best[1] === 'string' ? this.serviceAction(...best) : best[1] === 4 ? this.box.tailAction(best[0]) : this.doorAction(...best)) : null;
   }
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);

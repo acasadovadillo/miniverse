@@ -996,7 +996,7 @@ export class Live {
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
     if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
-    if (ops.some(o => o[0] === 'vehicles')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? vehicles.js)
+    if (ops.some(o => o[0] === 'vehicles' || o[0] === 'vehicleBox')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? the glovebox's or the boot's lock: vehicles.js, carbox.js)
   }
 
   // ---------- lo de todos, elemento a elemento ----------
