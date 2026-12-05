@@ -26,6 +26,14 @@
 //     ab  1: nobody at the wheel, though by still simulates it (let go of while moving: it rolls on to a stop)
 //   Any other field is kept as it is (what a newer version adds: an older game moves the vehicle without losing it).
 //
+// What is kept in it (the glovebox, the boot, the big things, and their locks: PLAN-coche-interior T6) lives OUT of the record, in
+// another field of the same chunk:
+//   d.vehicleBox[id] = { gb, bt, bl, gbBy, btBy, … }   (nothing in it yet: T6 fills it)
+// so the driver's record, written again every few seconds (vehicles.js stamp) and sent to everybody, never carries nor undoes
+// it, and it is written only when what is in it changes. It is saved with the chunk as any field and goes to the others as any
+// change of a chunk (one op per vehicle: livesync.js diffChunk). When the vehicle is put in another chunk (putVehicle with
+// from: parked, swept), its entry goes with it; one with nothing in it is never written (an empty map is taken away).
+//
 // A vehicle being driven keeps its record where it was, written again when it stops or every few seconds (Phase 1 decides how
 // often): its live position goes with the driver's state ('st'), many times a second, as the horse's and the cart's do. A record
 // changed here draws nothing of the chunk again (live.js applyChunk: 'vehicles' is one of the fields that do not rebuild it):
@@ -34,6 +42,7 @@ import { CHUNK } from './gen.js';
 import { wrapIndex, wrapX } from './planet.js';
 
 export const VEHICLES = 'vehicles';   // (the chunk's field)
+export const VEHICLE_BOX = 'vehicleBox';   // (the chunk's field of what is kept in them, above)
 const ID_RE = /^[A-Za-z0-9_-]{1,24}$/, KIND_RE = /^[a-z][a-z0-9_]{0,23}$/, WHO_MOST = 80;
 export const DENTS_MOST = 6, DENT_DEEP = 16;
 // The record's parts and switches (above): each one's highest value. Their bits, in one place
@@ -110,11 +119,29 @@ export function putVehicle(world, id, rec, from = null) {
   const r = validVehicleId(id) && cleanVehicle({ ...rec, x: wrapX(rec?.x) });
   if (!r) return null;
   const key = vehicleChunk(r.x, r.y), [cx, cy] = key.split(',').map(Number);
-  if (from && from !== key) removeVehicle(world, id, from);
+  if (from && from !== key) { removeVehicle(world, id, from); moveVehicleBox(world, id, from, key); }
   const d = world.delta(cx, cy, true);
   (isMap(d[VEHICLES]) ? d[VEHICLES] : (d[VEHICLES] = {}))[id] = r;
   world.note(cx, cy);
   return key;
+}
+// What is kept in one (its d.vehicleBox entry in the chunk key, the world's object) or null
+export function vehicleBoxOf(world, id, key) { const B = key && world.deltas.get(key)?.[VEHICLE_BOX]; return isMap(B) && isMap(B[id]) ? B[id] : null; }
+// Its entry from chunk from to chunk to (the vehicle moved there). true if there was one
+export function moveVehicleBox(world, id, from, to) {
+  const B = world.deltas.get(from)?.[VEHICLE_BOX];
+  if (!isMap(B) || !Object.prototype.hasOwnProperty.call(B, id) || from === to) return false;
+  const v = B[id];
+  delete B[id];
+  if (!Object.keys(B).length) delete world.deltas.get(from)[VEHICLE_BOX];
+  const [fx, fy] = from.split(',').map(Number);
+  world.note(fx, fy);
+  if (isMap(v) && Object.keys(v).length) {
+    const [tx, ty] = to.split(',').map(Number), d = world.delta(tx, ty, true);
+    (isMap(d[VEHICLE_BOX]) ? d[VEHICLE_BOX] : (d[VEHICLE_BOX] = {}))[id] = v;
+    world.note(tx, ty);
+  }
+  return true;
 }
 // Takes it off the world (key: its chunk's, if known). true if it was there
 export function removeVehicle(world, id, key = findVehicle(world, id)?.key) {
