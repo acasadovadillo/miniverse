@@ -138,7 +138,7 @@ export class CarLamps {
     this.beams.length = 0;
     if (!b) return;
     V.set(0, BEAM.up, b.hi ? BEAM.zHi : BEAM.z).applyMatrix4(b.m.matrix);
-    s.x = V.x; s.y = V.y; s.z = V.z; s.range = b.hi ? BEAM.rangeHi : BEAM.range;
+    s.x = V.x; s.y = V.y; s.z = V.z; s.range = b.hi ? BEAM.rangeHi : BEAM.range; s.borrow = b.d < 0;   // (first slot only for the own one: another's by its distance, as a street lamp)
     s.intensity = (b.hi ? BEAM.iHi : BEAM.i) * Math.min(1, this.night / 0.6);
     this.beams.push(s);
   }
