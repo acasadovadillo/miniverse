@@ -655,7 +655,9 @@ export class Vehicles {
       if (S && S.id === id && S.seat === seat) S.asking = false;
       if (!v || v.ok || !v.sv || !S || S.id !== id || S.seat !== seat) return;
       const name = v.who ? this.whoName(v.who) : t('horse.someone');
-      if (S.from >= 0 && S.from !== seat && !this.cantSit(id, S.from)) { if (seat === 0) this.releaseWheel({ now: true }); this.moveTo(S.from, seat); }
+      // (back to the seat it came from; to the wheel it had let go of, the wheel taken again: the physics resumed, or started)
+      const back = S.from;
+      if (back >= 0 && back !== seat && !this.cantSit(id, back)) { if (seat === 0) this.releaseWheel({ now: true }); this.moveTo(back, seat); if (back === 0) this.takeWheel(id); }
       else this.getOut(true);
       this.say(t('vehicle.seat_taken', { name }));
     });
