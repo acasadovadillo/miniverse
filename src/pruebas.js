@@ -11,6 +11,7 @@ import { Profile } from './accounts.js';
 import { RealPerson } from './three/realperson.js';
 import { distTo, dirOf, obb, bounds } from './world/fit.js';
 import { CAM, lookBy } from './camera.js';
+import { register as registerCarKey, carKeysTaken } from './carkeys.js';
 import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
 import { SHOPS, FISH_PRICE_K, stackPrice } from './economy.js';
@@ -8664,6 +8665,36 @@ async function soloTests(game) {
       W.close('s-craft'); clearKeys(); Settings.v.carZoom = zoom; CAM.first = first; I.slots.splice(0, I.slots.length, ...kept); I.changed(); await goTo(game, 21, 26);
       p().riseUntil = 0;   // (getting out locks walking for 300 ms of real time: the next test's W would find it locked)
     }
+  });
+  // The keys each batch of the car registers (carkeys.js), through input.js's router with real events: a tap acts when let go,
+  // a hold at TAP_HOLD and its end when let go, down/up at once (the horn), two codes one key, alone cancelled by another
+  // key, nothing for a key nobody registered, and everything let go on getting out (the horn stops)
+  await test('car keys registered (english): carkeys.js tap, hold, down and up through the seated router', async () => {
+    const V = game.vehicles, log = [], offs = [];
+    try {
+      clearKeys(); needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
+      const rec = V.find('village').rec, door = V.doors(V.parkedPose('village', rec), rec.k)[1];
+      await goTo(game, door.x, door.y); p().x = door.x; p().y = door.y;
+      await V.getIn('village', 1); check(V.seat?.seat === 1, 'not seated');
+      offs.push(registerCarKey('KeyL', { tap: () => log.push('tap'), hold: () => log.push('hold'), end: () => log.push('end') }));
+      offs.push(registerCarKey('KeyH', { down: c => log.push('down:' + c), up: () => log.push('up') }));
+      offs.push(registerCarKey(['ShiftLeft', 'ShiftRight'], { tap: () => log.push('shift'), alone: true }));
+      keyEv('KeyL', 'keydown'); check(!log.length, 'L acted at its keydown'); await sleep(60); keyEv('KeyL', 'keyup');
+      check(log.join() === 'tap', `L tapped: ${log}`); log.length = 0;
+      keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keydown', { repeat: true }); await sleep(TAP_HOLD + 150); check(log.join() === 'hold', `L held: ${log}`); keyEv('KeyL', 'keyup');
+      check(log.join() === 'hold,end', `L let go: ${log}`); log.length = 0;
+      keyEv('KeyH', 'keydown'); check(log.join() === 'down:KeyH', `H down at once: ${log}`); keyEv('KeyH', 'keyup'); check(log.join() === 'down:KeyH,up', `H up: ${log}`); log.length = 0;
+      keyEv('ShiftRight', 'keydown'); await sleep(40); keyEv('ShiftRight', 'keyup'); check(log.join() === 'shift', `the right Shift: ${log}`); log.length = 0;
+      keyEv('ShiftLeft', 'keydown'); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); keyEv('ShiftLeft', 'keyup');
+      check(log.join() === 'tap', `Shift+L: only L's tap (${log})`); log.length = 0;
+      keyEv('KeyK', 'keydown'); keyEv('KeyK', 'keyup'); check(!log.length && carKeysTaken().every(c => c !== 'KeyK'), 'K, registered by nobody, did something');
+      offs.push(registerCarKey('KeyL', { tap: () => log.push('tap2') })); keyEv('KeyL', 'keydown'); keyEv('KeyL', 'keyup'); check(log.join() === 'tap2', `L registered again: the last one (${log})`); log.length = 0;
+      keyEv('KeyH', 'keydown'); keyEv('KeyL', 'keydown'); V.getOut(true); check(log.join() === 'down:KeyH,up', `out with H and L held: the horn stops, no tap (${log})`);
+      keyEv('KeyH', 'keyup'); keyEv('KeyL', 'keyup'); await sleep(TAP_HOLD + 80); check(log.join() === 'down:KeyH,up', `their keyups on foot: ${log}`);
+    } finally {
+      offs.forEach(f => f()); if (V.seat) V.getOut(true); clearKeys(); await goTo(game, 21, 26); p().riseUntil = 0;
+    }
+    check(!carKeysTaken().length, `left registered: ${carKeysTaken()}`);
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
   const speedNow = () => Math.hypot(p().vx, p().vy);

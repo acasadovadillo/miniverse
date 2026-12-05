@@ -37,6 +37,7 @@
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
+import { forgetCarKeys } from './carkeys.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -549,7 +550,7 @@ export class Vehicles {
   chaseZoom() { const z = Settings.v.carZoom; return Number.isInteger(z) && z >= 0 && z < CHASE_ZOOMS ? z : 1; }
   // The view on foot kept on getting in, and the vehicle's last one put (the first time, the one there was: as before)
   footAway() { this.footView = { first: CAM.first, look: CAM.look }; if (this.carFirst !== null) CAM.first = this.carFirst; }
-  footBack() { this.lookingBack = false; if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
+  footBack() { this.lookingBack = false; forgetCarKeys(); if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
   async getIn(id, seat) {
     const g = this.game, p = g.player, why = this.cantEnter(id, seat);
     if (why) { this.say(why); return false; }

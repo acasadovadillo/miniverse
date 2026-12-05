@@ -120,7 +120,7 @@ const zoomOf = e => (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 
 
 // ---------- Seated in a vehicle (docs/planes/PLAN-coche-interior.md T0) ----------
 // One router owns, before any handler on foot sees them, the keys a vehicle uses or will use: R V G H K L , . X Q Shift Enter,
-// the digits, B and F (nothing yet: carKey, for the later batches). The arrows turn the camera in both views (never drive:
+// the digits, B and F (carKey: src/carkeys.js, where each later batch registers the ones it uses). The arrows turn the camera in both views (never drive:
 // only WASD does), and + − step the chase camera (near, mid, far; on foot CAM.dist is left alone). C and E act when let go:
 // C a tap crafts, held it looks back (until let go); E a tap gets out, held nothing yet (the vehicle's menu). Only a keydown
 // that came while seated counts, so the E (or Enter) still held from getting in does nothing. In a dialogue or a talk, E,
@@ -138,17 +138,17 @@ function seatedKey(e) {
   if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.chaseZoom?.(zoomOf(e)); return true; }
   if ((e.metaKey || e.ctrlKey) && (CAR_KEYS.has(c) || isDigit(c) || c === 'KeyC' || c === 'KeyE')) return true;   // (Cmd+R, Cmd+F, Cmd+L, Cmd+C: the browser's, and nothing in the car)
   if (c === 'KeyC' || c === 'KeyE') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : CAR_E; K.press(evTime(e)); K.arm(); } return true; }
-  if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true); return true; }
+  if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true, evTime(e)); return true; }
   return false;
 }
 // (the tests: what the router would do with a key, without a real event)
 export const seatedKeys = { C: CAR_C, E: CAR_E, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' };
 
-export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); handlers.lookBack?.(false); }
+export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); handlers.lookBack?.(false); handlers.carKeysForget?.(); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
 // (seated, C and E too: a C held looking back stops looking; their keyup may never come)
-function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); }
+function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); handlers.carKeysForget?.(); }
 
 export function initInput(h) {
   Object.assign(handlers, h);
@@ -234,7 +234,7 @@ export function initInput(h) {
     if (KEYMAP[e.code]) { const d = KEYMAP[e.code]; if (!(e.code.startsWith('Arrow') && handlers.seated?.() && [...WASD].some(k => KEYMAP[k] === d))) keys[d] = false; }
     if (e.code === 'KeyC') CAR_C.release(evTime(e));
     if (e.code === 'KeyE') CAR_E.release(evTime(e));
-    if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false);
+    if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false, evTime(e));
     if (e.code === 'KeyW') releaseW(evTime(e));
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       keys.mapFast = false;

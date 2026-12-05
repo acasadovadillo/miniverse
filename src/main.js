@@ -13,6 +13,7 @@ import { useSmartHud } from './ui/smarthud.js';
 import { LawHud } from './ui/lawhud.js';
 import { NeedsBar } from './ui/needsbar.js';
 import { ToolWheel } from './ui/wheel.js';
+import { carKey, forgetCarKeys } from './carkeys.js';
 import { apagada } from './opciones.js';
 import { FieldHud } from './ui/fieldhud.js';
 import { FishCard } from './ui/fishcard.js';
@@ -119,6 +120,8 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     talking: () => hud.dialogOpen || !!game.talk?.on,
     lookBack: on => game.vehicles?.lookBack(on),
     chaseZoom: d => game.vehicles?.chaseStep(d),
+    carKey: (c, down, now) => carKey(c, down, now),   // (the keys each batch registers: src/carkeys.js)
+    carKeysForget: () => forgetCarKeys(),
   });
   Settings.onApply = () => game.resize();
 
