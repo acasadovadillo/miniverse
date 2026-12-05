@@ -154,6 +154,8 @@ const FADE_MAX = 4;                     // (a mood swap crossfades over two bars
 // and the stingers inside it)
 const MUSIC_LEVEL = 0.2, SCORE_LEVEL = 0.9, BAND_LEVEL = 0.85, STINGER_LEVEL = 0.8;
 const BAND_LP_OUT = 900;                // (the band through the tavern walls)
+const RADIO_BAND = [320, 3400];         // (Hz: a car radio's band, its highpass and lowpass: carradio.js)
+const RADIO_HISS = [0.012, 0.07];       // (its hiss: near the village, and more of it as far as it gets (the venue's noise 1))
 const SLEEP_LEVEL = 0.15;
 const WEDDING_DUCK = 0.3;
 
@@ -301,14 +303,18 @@ class Track {
 }
 
 // The tavern band (or a venue's music): its own bar clock, bus and lowpass. level 0..1 (musicState band: 0 beyond 25 m,
-// up to 0.35 through the walls at 900 Hz, 1 inside and unfiltered)
+// up to 0.35 through the walls at 900 Hz, 1 inside and unfiltered). A car's radio (a venue with radio: carradio.js) is the
+// same band through a radio: a band-pass (the highpass hp and the lowpass at RADIO_BAND) and a hiss (made the first time a
+// radio is heard, let go when none is), more of it the farther from the village (its noise, 0..1)
 class Band {
   constructor(c) {
     const ac = c.ctx;
     this.c = c;
     this.bus = ac.createGain(); this.bus.gain.value = 0;
     this.lp = ac.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = BAND_LP_OUT;
-    this.bus.connect(this.lp); this.lp.connect(c.main); this.lp.connect(c.room.input);
+    this.hp = ac.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 20;
+    this.bus.connect(this.lp).connect(this.hp); this.hp.connect(c.main); this.hp.connect(c.room.input);
+    this.radio = null; this.hiss = null;
     this.level = 0; this.active = false; this.stopAt = Infinity;
     this.bar = 0; this.cycle = 0; this.nextT = 0; this.barT = 0; this.score = null; this.scoreId = null;
     this.patrons = 0; this.claps = false; this.gameUntil = -Infinity; this.venueScore = null;
@@ -331,19 +337,39 @@ class Band {
     const tune = Math.floor(ihash(this.c.day, this.cycle >> 1, 7) * TAVERN_TUNES.length);
     return resolveScore('tavern', this.c.outdoorRoot, tune);
   }
-  set(level, venueScore, patrons, claps, now, duck) {
+  set(level, venueScore, patrons, claps, now, duck, radio = null) {
     level = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0));
     this.patrons = patrons | 0; this.claps = !!claps;
     if (venueScore !== this.venueScore) { this.venueScore = venueScore; if (this.active) this.score = this.pickScore(); }
     const g = level * BAND_LEVEL * duck;
     if (Math.abs(g - (this.gainSet ?? -1)) > 1e-3) { this.bus.gain.setTargetAtTime(g, now, 0.5); this.gainSet = g; }
-    const f = level >= 0.99 ? 20000 : BAND_LP_OUT;
+    // (through a radio: its band, inside; from outside a car the glass's lowpass, the radio's own)
+    const f = radio ? (level >= 0.99 ? RADIO_BAND[1] : radio.lp || BAND_LP_OUT) : level >= 0.99 ? 20000 : BAND_LP_OUT, hf = radio ? RADIO_BAND[0] : 20;
     if (f !== this.lpSet) { this.lp.frequency.setTargetAtTime(f, now, 0.3); this.lpSet = f; }
+    if (hf !== this.hpSet) { this.hp.frequency.setTargetAtTime(hf, now, 0.3); this.hpSet = hf; }
+    this.radioHiss(radio ? level * BAND_LEVEL * duck * (RADIO_HISS[0] + RADIO_HISS[1] * Math.max(0, Math.min(1, +radio.noise || 0))) : 0, now);
+    this.radio = radio;
     if (level > 0.001) {
       this.stopAt = Infinity;
       if (!this.active) { this.active = true; this.bar = 0; this.cycle = 0; this.score = this.pickScore(); this.nextT = this.barT = now + 0.1; }
     } else if (this.active && this.stopAt === Infinity) this.stopAt = now + 2.5;
     this.level = level;
+  }
+  // The radio's hiss at gain v (0: faded, then let go): noise through a band, into the band's own filters
+  radioHiss(v, now) {
+    const H = this.hiss, ac = this.c.ctx;
+    if (!H && v <= 1e-4) return;
+    if (!H) {
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(), n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      src.buffer = b; src.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7; g.gain.value = 0;
+      src.connect(bp).connect(g).connect(this.lp); src.start();
+      this.hiss = { src, bp, g, set: -1, off: 0 };
+      return this.radioHiss(v, now);
+    }
+    if (Math.abs(v - H.set) > 1e-4) { H.g.gain.setTargetAtTime(v, now, 0.3); H.set = v; }
+    if (v > 1e-4) { if (H.off) { clearTimeout(H.off); H.off = 0; } return; }
+    if (!H.off && !this.c.offline) H.off = setTimeout(() => { if (this.hiss === H && H.set <= 1e-4) { try { H.src.stop(); H.src.disconnect(); H.g.disconnect(); } catch { /* gone */ } this.hiss = null; } }, 3000);
   }
   pump(until, now) {
     if (!this.active) return;
@@ -432,7 +458,7 @@ export class Conductor {
     const band = Math.max(0, Math.min(1, Number.isFinite(s.band) ? s.band : 0));
     this.bandLevel = band;
     const pieceOn = !!this.piece;
-    this.band.set(band, s.venue?.score ?? null, s.patrons, s.claps, now, pieceOn ? WEDDING_DUCK : 1);
+    this.band.set(band, s.venue?.score ?? null, s.patrons, s.claps, now, pieceOn ? WEDDING_DUCK : 1, band > 0 && s.venue?.radio ? s.venue : null);
     const duck = SCORE_LEVEL * (1 - band) * (pieceOn ? WEDDING_DUCK : 1);
     if (Math.abs(duck - this.duckTarget) > 1e-3) { this.duck.gain.setTargetAtTime(duck, now, 0.4); this.duckTarget = duck; }
     // The score to play: sleep keeps what plays; inside the tavern (band at 1) the score is ducked away, out of hours it

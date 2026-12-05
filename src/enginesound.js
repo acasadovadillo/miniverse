@@ -2,7 +2,8 @@
 // alone: it knows nothing of the vehicle, which gives it numbers each frame.
 //   const box = new Gearbox(kind);             an automatic gearbox: speed (m/s) and throttle → gear, rpm and load
 //   const eng = create({ remote, kind });      a voice: nothing is made yet (kind: ENGINES' id, drive.js SPEC engine; none: the 4x4's)
-//   eng.start();                               the starter, and the engine catching (a flare of revs, then idle)
+//   eng.start(d);                              the starter (d s of it: CRANK.d), and the engine catching (a flare of revs, then idle)
+//   eng.crank(d);                              the starter alone, and it does not catch (a cold or battered engine's try)
 //   box.step(speed, throttle, dt, reverse);    each frame…
 //   eng.set(box.rpm, box.load, throttle);      …and its voice follows
 //   eng.at(x, y, z);                           another player's vehicle: where it is (listen() says where you are)
@@ -137,9 +138,9 @@ const VOL = 0.7;          // the whole voice, into the effects' bus
 const STEP = 1 / 30;      // s: set() touches the audio at most this often
 const TAU = 0.04;         // s: how fast its parameters follow
 const SLEEP = 2;          // s out of earshot (or with the sound off) before its nodes are let go
-const CRANK = { d: 0.85, rate: 6.5, settle: 1.3 };   // the starter: how long, compressions a second; the catch (its flare: TONES)
+export const CRANK = { d: 0.85, rate: 6.5, settle: 1.3 };   // the starter: how long, compressions a second; the catch (its flare: TONES)
 // (live voices and their nodes now; how many times made and let go; one-shot nodes of starts and stops)
-const stats = { voices: 0, nodes: 0, built: 0, released: 0, shots: 0 };
+const stats = { voices: 0, nodes: 0, built: 0, released: 0, shots: 0, cranks: 0 };
 export const engineStats = () => ({ ...stats });
 // One wave and one second of noise per AudioContext, made the first time a voice is (the crank's orders: 2, 4, 6… are the
 // firings of a four and carry it; the odd ones, its unevenness, rougher at the bottom)
@@ -176,16 +177,16 @@ class EngineVoice {
   get ac() { return this.ctx || Audio.ctx; }
   get bus() { return this.out || Audio.sfxBus; }
   get live() { return !!this.n; }
-  // The starter and the engine catching. Without audio yet, or out of earshot, it just runs
-  start() {
+  // The starter (d s of it) and the engine catching. Without audio yet, or out of earshot, it just runs
+  start(d = CRANK.d) {
     if (OFF) return this;
     this.on = true; this.dying = 0; this.sent = -1;
     const ac = this.ac;
     if (!ac) return this;
     if (this.remote) this.hear();
     if (!this.audible() || (!this.n && !this.build())) return this;
-    const N = this.n, t = ac.currentTime, tc = t + CRANK.d, f = rpm => rpm / 60, P = this.P, fire = P.engine.cyl / 2;
-    crank(ac, N.post, t);
+    const N = this.n, t = ac.currentTime, tc = t + d, f = rpm => rpm / 60, P = this.P, fire = P.engine.cyl / 2;
+    crank(ac, N.post, t, d);
     // (silent while it cranks; it catches low, flares and settles to idle: set() leaves it alone until then)
     for (const [p, k] of [[N.osc.frequency, P.T.base], [N.sub.frequency, fire], [N.am.frequency, fire]]) {
       p.cancelScheduledValues(t); p.setValueAtTime(f(500) * k, t); p.setValueAtTime(f(500) * k, tc);
@@ -193,7 +194,20 @@ class EngineVoice {
     }
     const g = N.mix.gain;
     g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.setValueAtTime(0, tc - 0.02); g.linearRampToValueAtTime(1, tc + 0.08);
-    this.until = t + CRANK.d + CRANK.settle;   // (on the audio's clock)
+    this.until = t + d + CRANK.settle;   // (on the audio's clock)
+    return this;
+  }
+  // The starter alone for d s, and the engine does not catch: silent under it, and not running (stop() lets its nodes go)
+  crank(d = CRANK.d) {
+    if (OFF) return this;
+    const ac = this.ac;
+    if (!ac) return this;
+    if (this.remote) this.hear();
+    if (!this.audible() || (!this.n && !this.build())) return this;
+    const N = this.n, t = ac.currentTime, g = N.mix.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(0, t);
+    crank(ac, N.post, t, d);
+    stats.cranks++;
     return this;
   }
   // Each frame: the revs, the load (0..1) and the throttle (0..1). Running from then on (a voice heard already going needs no start)
@@ -305,8 +319,8 @@ class EngineVoice {
 }
 
 // The starter: the motor's whine near 190 Hz, slowed at each compression, and a low knock per compression under it
-function crank(ac, out, t) {
-  const d = CRANK.d, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+function crank(ac, out, t, d = CRANK.d) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
   o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(195, t + 0.25);
   f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.1;
   lfo.frequency.value = CRANK.rate; lg.gain.value = 22; lfo.connect(lg).connect(o.frequency);

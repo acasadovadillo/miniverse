@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { RECIPES } from './recipes.js';
 import { RACES, RACE_IDS } from './horsebreeds.js';
 import { hooks, isFish, unitG, typicalG, freshK, stateOf } from './catch.js';
-import { sellCoins, buyCoins } from './prices.js';
+import { sellCoins, buyCoins, refillCoins } from './prices.js';
 
 const BASE = {
   madera: 2, piedra: 2, fibra: 2, carbon: 6, cobre: 10, hierro: 18, oro: 40, bellota: 5, pina: 5,
@@ -26,7 +26,7 @@ const BASE = {
   // The catch (Plan R1-3): what each of these is worth when it does not say what fish it was (stackPrice)
   salt: 3, rotten_fish: 2, fillet: 40, salted_fish: 120,
   // Motor vehicles (Phase 1): their prices are in cents, in prices.js
-  fuel_can: sellCoins('fuel_can'),
+  fuel_can: sellCoins('fuel_can'), fuel_can_empty: sellCoins('fuel_can_empty'),
 };
 // A bite takes 15-60 s (fishwater.js), not 2-7 s as before 2026-11-24: each fish is worth more, so that an hour of ordinary
 // fishing earns about 70 % of what it did and a good dusk more than that (measured: pruebas.js, «fish (english): income»)
@@ -91,8 +91,9 @@ export const SHOPS = {
   bruno: {
     title: 'Herrería de Bruno', hours: [8, 17],
     stock: [{ id: 'carbon', price: 18 }, { id: 'piedra', price: 6 }, { id: 'lingote_cobre', price: 90 }, { id: 'lingote_hierro', price: 160 }, { id: 'antorcha', price: 15 }, { id: 'espada', price: 450 }, { id: 'pico_hierro', price: 400 }, { id: 'hacha_hierro', price: 400 }, { id: 'guadana_hierro', price: 400 }, { id: 'azada_hierro', price: 400 }, { id: 'pala_hierro', price: 400 }, { id: 'hammer', price: 60 }, { id: 'herraduras', price: 350 }, { id: 'arco', price: 300 }, { id: 'flecha', price: 8 },
-      // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here)
-      { id: 'fuel_can', price: buyCoins('fuel_can') }],
+      // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here; an empty one filled again:
+      // no id, so that what goes by a stock's ids (bizrules.js stallPrice, talktopics.js) does not take it for one sold)
+      { id: 'fuel_can', price: buyCoins('fuel_can') }, { refill: 'fuel_can_empty', gives: 'fuel_can', price: refillCoins('fuel_can') }],
   },
   // (Lía's canteen is sold empty: shop stacks carry no sips)
   lia: {

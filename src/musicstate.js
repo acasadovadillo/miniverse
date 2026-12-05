@@ -138,17 +138,19 @@ export function venueOpen(spec, hour) {
 }
 
 // How much of a venue's band is heard from (x, y): 1 inside its rect (the tavern also wants the roof, not its patio),
-// BAND_OUT at the wall falling to 0 at BAND_R metres, halved from inside another building. Not open: 0
+// BAND_OUT at the wall falling to 0 at BAND_R metres, halved from inside another building. Not open: 0. A venue may say its
+// own: out (instead of BAND_OUT), reach (instead of BAND_R) and inside(p) (who is in it, instead of its rect: a car's radio)
 export function bandOf(game, spec, p, open = null) {
   if (!spec?.rect || !p) return 0;
   if (!(open ?? venueOpen(spec, hourOf(game)))) return 0;
+  if (spec.inside?.(p)) return 1;
   // (inside, or the distance to the rect's edge; across the planet's seam)
-  const r = spec.rect, hw = (r.x1 - r.x0) / 2, hh = (r.y1 - r.y0) / 2;
+  const r = spec.rect, hw = (r.x1 - r.x0) / 2, hh = (r.y1 - r.y0) / 2, OUT = spec.out ?? BAND_OUT, R = spec.reach ?? BAND_R;
   const ax = Math.abs(dxOf(p.x, (r.x0 + r.x1) / 2)), ay = Math.abs(p.y - (r.y0 + r.y1) / 2);
-  if (ax < hw && ay < hh) return !spec.tavern || game?.underRoof || p.underRoof ? 1 : BAND_OUT;
+  if (ax < hw && ay < hh) return spec.inside ? OUT : !spec.tavern || game?.underRoof || p.underRoof ? 1 : OUT;
   const d = Math.hypot(Math.max(0, ax - hw), Math.max(0, ay - hh));
-  if (d >= BAND_R) return 0;
-  return BAND_OUT * (1 - d / BAND_R) * (game?.indoors ? 0.5 : 1);
+  if (d >= R) return 0;
+  return OUT * (1 - d / R) * (game?.indoors ? 0.5 : 1);
 }
 
 // The venue heard most where the player is (the tavern and every registered one), only in the open world

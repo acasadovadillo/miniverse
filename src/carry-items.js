@@ -34,7 +34,7 @@ export const WEIGHT = {
   // (Plan E §3.1: the coats and the heavier new garments; the rest are clothes, 0.4)
   wool_coat: 1.5, sheepskin_jacket: 2, wolf_lined_coat: 2.5, wolf_hide: 3, wolf_rug: 3, lined_boots: 1.2, leather_apron: 0.8,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
-  fuel_can: 10.5,
+  fuel_can: 10.5, fuel_can_empty: 1.2,
 };
 // kg of one sip of water in a canteen or a jug (s.sips)
 export const SIP_KG = 0.25;

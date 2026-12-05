@@ -410,9 +410,10 @@ Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
 // ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
 // (vehicles.js refuel). fuel: what it holds, in centilitres (the records' unit, world/vehiclerec.js). Bought at the smithy
-// (economy.js SHOPS.bruno, its price in prices.js) ----------
+// (economy.js SHOPS.bruno, its price in prices.js); poured, it is left empty (fuel_can_empty), which the smithy fills again
+// for less (prices.js refill) ----------
 export const FUEL_CAN_CL = 1000;
-const VEHICLE_ITEMS = { fuel_can: { stack: 4, fuel: FUEL_CAN_CL } };
+const VEHICLE_ITEMS = { fuel_can: { stack: 4, fuel: FUEL_CAN_CL }, fuel_can_empty: { stack: 4 } };
 Object.assign(ITEMS, VEHICLE_ITEMS);
 defineNames(VEHICLE_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
