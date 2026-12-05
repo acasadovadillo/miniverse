@@ -456,7 +456,7 @@ export class Vehicles {
     const e = this.find(id), w = this.game.world;
     if (!e) return;
     const r = { ...copy(this.raw(id) || e.rec), x: r2(wrapX(x)), y: r2(y), a: r2(wrapA(a)), ...more };
-    delete r.by;
+    delete r.by; delete r.ab;   // (ab, let go of, only ever goes with by)
     putVehicle(w, id, r, e.key);
     this.dirty = true;
   }
