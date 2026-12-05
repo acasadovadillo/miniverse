@@ -32,6 +32,9 @@ export const STALL = { x0: 25, y0: 23, x1: 27, y1: 24 };     // puesto de Rosa (
 export const BOARD = { x: 16.5, y: 22.5 };                     // tablón de encargos
 export const FOUNTAIN = { x: 21.5, y: 28.5 };                  // fuente (3×3 casillas)
 export const DOCK = { x0: 26, y0: 30, x1: 30, y1: 31 };
+// The fuel pump (fuelpump.js), a fixed piece from day one: by the lane to the clinic, just behind where the village's 4x4 parks
+// (vehicles.js villageSpot), its front (rot 1: +x) to that car's filler cap. Its tile: a player's thing there wins (scenes.js addBuilt)
+export const PUMP = { x: 35, y: 49, rot: 1 };
 
 // ---------- the village, built from day one (docs/planes/PLAN-pueblo-construido.md) ----------
 // The village land of before (x 0-40, y 1-62). The roads round the village keep away from it (roads.js): it never changes,
@@ -336,6 +339,7 @@ export function buildVillage() {
   add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25 });   // (el cartel de la taberna)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
+  fixed.placed[`${PUMP.x},${PUMP.y}`] = `fuel_pump@${PUMP.rot}`;   // (the petrol station's pump: fuelpump.js)
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)
 
   // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player
