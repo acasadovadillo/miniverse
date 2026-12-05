@@ -40,7 +40,8 @@ import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
 // them: its numbers are the defaults): drive ('front': only the front wheels pull; else all four), comZ (the centre of mass
 // ahead of the origin, m), damping (the body's linear damping), air (½ ρ Cd·A), fuelTurn and fuelKW (cl/s per 1000 rpm and per
 // kW given), engine (enginesound.js ENGINES: its revs and voice), grounds (GROUNDS' fields changed for it: grip, rolling
-// resistance and top speed on each), doorZ (where its front and rear doors are got in by, vehicles.js doors)
+// resistance and top speed on each), doorZ (where its front and rear doors are got in by, vehicles.js doors), fuel (what it burns,
+// at the pump: 'diesel', the default, or 'petrol'; prices.js FUEL_LITRE)
 export const SPEC = {
   offroad: {
     mass: 2050, com: 0.72, half: [0.86, 0.66, 2.18], boxY: 1.22, boxZ: -0.12,
@@ -59,6 +60,7 @@ export const SPEC = {
     seats: [[0.37, 0.48, -0.15], [-0.37, 0.48, -0.15], [0.4, 0.5, -0.86], [-0.4, 0.5, -0.86], [0, 0.5, -0.86]], eye: [0.37, 1.22, -0.13], door: 1,
     doorOf: [[0], [1], [2], [3], [2, 3]], doorZ: [0.2, -0.72],
     foot: [0.88, 2.04, 0.08], height: 1.45,
+    fuel: 'petrol',
     drive: 'front', damping: 0.008, air: 0.42, fuelTurn: 0.0185, fuelKW: 0.0093, engine: 'hatch',
     grounds: { road: { vmax: 45 }, grass: { mu: 0.78, vmax: 15 }, forest: { mu: 0.66, crr: 0.1, vmax: 9 }, rocky: { mu: 0.7, crr: 0.09, vmax: 8 },
       sand: { mu: 0.42, crr: 0.3, vmax: 5 }, mud: { mu: 0.32, crr: 0.24, vmax: 4 }, snow: { mu: 0.34, crr: 0.14, vmax: 8 }, ice: { vmax: 12 } },
@@ -68,6 +70,7 @@ export const SPEC = {
 const EYE_UP = [0, 0.74, 0.02];
 for (const S of Object.values(SPEC)) S.eyes = S.seats.map(s => s.map((v, i) => +(v + EYE_UP[i]).toFixed(3)));
 export const specOf = k => SPEC[k] || SPEC.offroad;
+export const fuelOf = k => specOf(k).fuel || 'diesel';
 
 // The grounds: mu (grip, the wheels' friction slip), crr (rolling resistance), vmax (the most m/s it lets), and how rain
 // changes the first two (wet: ×mu, ×crr)
