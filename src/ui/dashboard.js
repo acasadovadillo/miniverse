@@ -7,6 +7,7 @@
 //   show()                                   on getting in (the area's name, bottom right, moves up over it)
 //   update({ kmh, fuel, cond, gear, name })  each frame: km/h (its sign does not matter), fuel and cond 0..1, gear a number
 //                                            (-1 reverse, 0 neutral, 1…) or a letter ('R', 'N', 'P', 'D'…), name the vehicle's
+//                                            make and model (brands.js brandName; left out: the line as it was, '': empty)
 //   hide()                                   on getting out
 // Nothing is made before the first show() or update(); update() writes the page only when a shown value changes (the speed
 // in whole km/h, the bars in 1/200ths), so it costs nothing per frame. ?dashboard=0: never shown.
