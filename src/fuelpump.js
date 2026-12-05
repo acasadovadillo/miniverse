@@ -6,7 +6,8 @@
 //     T8's can) with the watering can's gesture, the fuel needle and the % rising (shown(): three/carlights3d.js, the hint);
 //     E again, walking away or running out of coins stops it, and only what went in is paid.
 //   - With empty cans in the bag and no vehicle there, it fills them instead (10 l each, of diesel: the can is a can of
-//     diesel), each can paid when full.
+//     diesel), each can paid when full; also when the vehicle at the pump cannot be filled (full, or somebody in it). A can
+//     still goes into any vehicle (vehicles.js refuel), the petrol one too: a hatch run dry far from a pump is never stranded.
 //   - Each kind burns its own fuel (drive.js SPEC fuel: the 4x4 diesel, the supermini petrol), at a price a litre in cents
 //     (prices.js FUEL_LITRE); the total is turned into whole coins once (prices.js coins: the game's money has no cents yet).
 //     Paid from the player's own money (it is theirs, not the world's); an op in creative pays nothing, as for the cans.
@@ -86,8 +87,10 @@ export class FuelPump {
     const g = this.game;
     if (this.run) return { text: t('pump.stop'), run: () => this.stop(), alt: pick };
     const car = this.carAt(o), empties = g.inv?.count('fuel_can_empty') || 0;
-    if (car) {
-      const V = g.vehicles, S = specOf(car.rec.k), why = V.cantService(car.id, 'fuel'), pct = Math.round(100 * (car.rec.f ?? S.tank) / S.tank);
+    // (a vehicle there that cannot be filled, full or somebody in it, gives way to the cans: the village's 4x4 parks by its pump full)
+    const why = car ? g.vehicles.cantService(car.id, 'fuel') : '';
+    if (car && !(why && empties)) {
+      const V = g.vehicles, S = specOf(car.rec.k), pct = Math.round(100 * (car.rec.f ?? S.tank) / S.tank);
       return { text: why || t('pump.fill', { name: V.name(car.rec.k), pct }), run: () => (why ? V.say(why) : this.askCar(o, car.id)), alt: pick };
     }
     if (empties) return { text: t('pump.fill_cans', { n: empties }), run: () => this.askCans(o), alt: pick };
