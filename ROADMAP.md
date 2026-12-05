@@ -35,17 +35,17 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Para vehículos (src/drive.js: vehículo de rayos de Rapier)
   - [ ] Para objetos 🟡 — la API ya tiene cajas sueltas (World3D.box), pero ningún objeto del juego la usa
   - [x] Ragdoll: decidido por el dueño (2026-12-04) que se queda el propio Verlet (src/three/ragdoll.js, src/down.js). Falta, para más adelante: que choque con vehículos (hoy un golpe a más de 5 m/s tira al jugador en su juego: 'vhit')
-- [ ] Revisar y arreglar la sincronización multijugador 🟡 — hecho lo principal (src/live.js, src/chestlock.js, src/interp.js). Falta lo que queda abajo
+- [ ] Revisar y arreglar la sincronización multijugador 🟡 — hecho lo principal (src/live.js, src/chestlock.js, src/interp.js) y, el 2026-12-05, los huecos que quedaban (caballo, herd, cofres, relay, recoger lo colocado). Falta probarlo con dos jugadores de verdad
   - [x] Cofres: un solo escritor a la vez y sin duplicar por el eco; llevarse algo con la ventana abierta por otro se rechaza entero (src/chestlock.js, src/ui/chest.js)
   - [x] Coger objetos del suelo arbitrado por quien lleva el mundo, y aviso al coger solo una parte (src/live.js grab/take, src/gather.js)
   - [x] Desamarrar la barca arbitrado por quien lleva el mundo (src/crew.js)
   - [x] Margen de reconexión: un invitado cortado sigue jugando 20 s mientras reconecta (src/live.js)
   - [x] Interpolación con búfer y marcas de tiempo, y un poco de extrapolación (src/interp.js; ?interp=0 la quita). Hecho el 2026-12-04: tampoco se arrastra tras una parada corta
-  - [ ] Que el anfitrión sepa dónde está un caballo montado por un invitado
-  - [ ] 'herd' solo cuando cambia (hoy 5 Hz siempre)
-  - [ ] Validar en el anfitrión lo que entra en cofres y similares 🟡 — el anfitrión ya arbitra quién escribe cada cofre y rechaza las tomas de lo abierto por otro (src/chestlock.js arbitrateChests). Falta comprobar el contenido mismo
-  - [ ] Relay: límite de cola por receptor
-  - [ ] Pasar las pruebas de dos jugadores (pruebas.js) antes de publicar cambios de red 🟡 — probado con mensajes simulados en la página (docs/pruebas-arte/t10/b-red.js, m-cochered.js); falta con dos jugadores de verdad en el relay. Si se coge a la vez algo que otro acaba de abrir, el que lo cogió puede quedarse con una copia solo en su lado (hace falta pedir y esperar respuesta para recoger muebles)
+  - [x] Que el anfitrión sepa dónde está un caballo montado por un invitado — hecho el 2026-12-05: quien lleva el mundo lo mueve con su jinete (src/ranch.js moveHorse), así que va bien en 'herd', en el guardado y, si el jinete se corta, se queda donde estaba y no donde se montó. El invitado que se baja no lo ve volver un momento adonde lo montó (live.js herdLate). Probado: docs/pruebas-arte/t10/car-red.js horse
+  - [x] 'herd' solo cuando cambia — hecho el 2026-12-05 (live.js sendHerd): solo los animales que han cambiado, los niños si se han movido y todo cada 5 s, al entrar alguien y al nacer o irse un animal. Medido con 60 animales: 4536 → 637 B/s, 0,07 ms cada vez
+  - [x] Validar en el anfitrión lo que entra en cofres y similares — el anfitrión arbitra quién escribe cada cofre (src/chestlock.js arbitrateChests) y, desde el 2026-12-05, mira el contenido (cleanChest): casillas que no son un objeto o con 0 o menos, vacías; montones de más, repartidos sin perder nada; ids desconocidos (de una versión más nueva), tal cual. Las alforjas, la carretilla y el carro no pasan por aquí
+  - [x] Relay: límite de cola por receptor — hecho el 2026-12-05 (multijugador.py too_slow): con más de 64 MB esperando, se corta esa conexión y su juego vuelve a entrar solo; el mundo del servidor nunca. Hay que reiniciar multijugador.py
+  - [ ] Pasar las pruebas de dos jugadores (pruebas.js) antes de publicar cambios de red 🟡 — probado con mensajes simulados en la página (docs/pruebas-arte/t10/b-red.js, m-cochered.js); falta con dos jugadores de verdad en el relay. Desde el 2026-12-05, si un invitado recoge algo colocado que ya no estaba (otro lo cogió antes) o que el anfitrión no deja (otro tiene abierto el cofre, demasiado lejos), el anfitrión se lo dice ('placeno') y su juego le quita lo que le había dado (live.js tookFirst/notYours; ?placeno=0 lo quita). Falta lo mismo para la mochila del suelo (takeBackpack)
 - [x] Guardar el mundo cada pocos minutos (ya existe: src/server.js 60 s en IndexedDB, src/accounts.js 3 min a GitHub, multijugador.py copias cada 15 min)
 - [x] Guardar al cerrar el servidor (multijugador.py stop_signal) — hecho el 2026-12-04:
   - [x] Un fallo de Python o un segundo Ctrl+C escriben la última copia recibida antes de salir (atexit)
@@ -56,7 +56,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Cultivos (ya existe: src/farm.js y 'farm' en SHARED)
   - [x] Objetos: cofres, lo colocado y, desde el 2026-12-04, los objetos sueltos del suelo del mundo (src/groundsave.js; hasta 400 y 48 h). Fuera quedan los de las cuevas
   - [x] Vehículos y dónde están aparcados (d.boats, d.pushed, d.barrow y, desde el 2026-12-04, d.vehicles: src/world/vehiclerec.js)
-    - [ ] Falta: la barca mientras alguien rema y el caballo montado por un invitado
+    - [ ] Falta: la barca mientras alguien rema 🟡 — va en la partida del remero (livePos) y vuelve con él; el mundo no la tiene mientras. Vista por los demás va suave y con los remos (medido: car-red.js boat). El caballo montado por un invitado: hecho el 2026-12-05
   - [x] Estado de los vehículos: dónde, hacia dónde, gasolina, daño y abolladuras (`x, y, a, f, dm, dn`), comprobado con guardar y volver a abrir (m-final.js). Objetos con física: no hay todavía
 - [ ] "En archivo o base de datos" 🟡 — hoy es un blob cifrado entero (IndexedDB + GitHub + copias). Estudiar guardado por trozos cambiados y compresión, sin dar la llave al relay
 
