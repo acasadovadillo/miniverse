@@ -168,7 +168,7 @@ function cloneMat(base) {
   if (base.onBeforeCompile) { c.onBeforeCompile = base.onBeforeCompile; c.customProgramCacheKey = base.customProgramCacheKey; }
   return c;
 }
-const FR = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere(), V3 = new THREE.Vector3(), V2 = new THREE.Vector2(), CAMDIR = new THREE.Vector3();
+const FR = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere(), V3 = new THREE.Vector3(), V2 = new THREE.Vector2(), CAMDIR = new THREE.Vector3(), Q4 = new THREE.Quaternion();
 
 // Una malla del jugador: con su propio material (para dibujar su silueta) y en la capa 2. En la primera pasada del
 // dibujo no escribe ni color ni fondo (solo deja su sombra): esa vez se salta, sin dejar de dar sombra (el mapa de
@@ -616,10 +616,17 @@ export class Actors {
         const S = this.floorSlope(m, scene, x, z, pz);
         if (S) {
           y += S.dy;
-          if (lying) m.root.rotation.x -= S.d;
+          // (across the slope too: rolled about the body's line (fx, 0, fz), r + the side (fz, 0, -fx) higher; the hip and
+          // one heel stayed level over the low side and sank 4 cm into the high one, the QA of 2026-12-04)
+          if (lying) { m.root.rotation.x -= S.d; if (S.r) m.root.quaternion.premultiply(Q4.setFromAxisAngle(V3.set(S.fx, 0, S.fz), S.r)); }
           // (sitting, the root is not turned (the heading is P.root's): pitched about the person's own side, (cos yaw, 0, -sin yaw),
-          // not the world's X, or facing east the body rolled and the hip went off sideways)
-          else { const h = m.person.hipY, sn = Math.sin(S.d); m.root.quaternion.setFromAxisAngle(V3.set(S.fz, 0, -S.fx), -S.d); m.slopeOff = [S.fx * h * sn, S.fz * h * sn]; y += h * (1 - Math.cos(S.d)); }
+          // not the world's X, or facing east the body rolled and the hip went off sideways; rolled about the hip as well)
+          else {
+            const h = m.person.hipY, sn = Math.sin(S.d), sr = Math.sin(S.r);
+            m.root.quaternion.setFromAxisAngle(V3.set(S.fz, 0, -S.fx), -S.d);
+            if (S.r) m.root.quaternion.premultiply(Q4.setFromAxisAngle(V3.set(S.fx, 0, S.fz), S.r));
+            m.slopeOff = [S.fx * h * sn + S.fz * h * sr, S.fz * h * sn - S.fx * h * sr]; y += h * (2 - Math.cos(S.d) - Math.cos(S.r));
+          }
         }
       }
     }
@@ -962,8 +969,10 @@ export class Actors {
     const P = m.person, kid = P.kid ? KID_REF : 1, lie = pz.kind === 'floorLie', a = lie ? LIE_LEN * kid : 0.1 * kid, b = lie ? P.height - LIE_LEN * kid : 0.75 * kid;
     const fx = Math.sin(pz.yaw || 0), fz = Math.cos(pz.yaw || 0), G = this.view;
     const g0 = G.groundY(scene, x, z), ga = G.groundY(scene, x - fx * a, z - fz * a), gb = G.groundY(scene, x + fx * b, z + fz * b), dg = gb - ga;
+    // (and across it, its side (fz, -fx) at w each way at the middle of the body: roll r, + that side higher)
+    const w = 0.22 * kid, c = (b - a) / 2, gs = G.groundY(scene, x + fx * c + fz * w, z + fz * c - fx * w), gn = G.groundY(scene, x + fx * c - fz * w, z + fz * c + fx * w), dr = gs - gn;
     m.slopeKey = key;
-    return (m.slope = Math.abs(dg) > 0.35 ? null : { d: Math.max(-0.3, Math.min(0.3, Math.atan2(dg, a + b))), dy: ga + dg * a / (a + b) - g0, fx, fz });
+    return (m.slope = Math.abs(dg) > 0.35 ? null : { d: Math.max(-0.3, Math.min(0.3, Math.atan2(dg, a + b))), r: Math.abs(dr) > 0.25 ? 0 : Math.max(-0.3, Math.min(0.3, Math.atan2(dr, 2 * w))), dy: ga + dg * a / (a + b) - g0, fx, fz });
   }
   // Into a bed or out of it by its edge (tr.bed): between lying (L) and standing (S), sitting on the bed's side facing out,
   // the hip at a seat's height over the floor (no higher than lying) with the feet on it. Out: up and round onto the edge by
