@@ -627,6 +627,7 @@ export class Game {
     try { this.barrow?.onEnd(); } catch (e) { reportFault(e, 'Barrow.onEnd'); }   // (pushing it: parked where you are, before leaving the shared world)
     try { this.cart?.onEnd(); } catch (e) { reportFault(e, 'Cart.onEnd'); }   // (driving one: the same)
     try { this.vehicles?.onEnd(); } catch (e) { reportFault(e, 'Vehicles.onEnd'); }   // (in a motor vehicle: out, and it is left parked where it is)
+    try { this.fuelPump?.onEnd(); } catch (e) { reportFault(e, 'FuelPump.onEnd'); }   // (pumping: dropped, nothing paid or written)
     this.live.left();
     hud.log.clear();   // (what was said to this one)
     this.covers = (this.covers || 0) + 1;   // (un salto a oscuras a medias ya no destapa: ver coverJump)

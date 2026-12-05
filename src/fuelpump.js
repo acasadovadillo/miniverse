@@ -215,6 +215,9 @@ export class FuelPump {
     });
     return true;
   }
+  // A new game (another slot, joining or leaving a session): nothing of the last one's pumping is left
+  reset() { this.run = null; this.wait = null; }
+  // Leaving the world (game.end, after the save): a pumping under way is dropped, nothing written and nothing paid
   onEnd() { this.run = null; this.wait = null; }
   onDeath() { if (this.run) this.stop(); }
 }
