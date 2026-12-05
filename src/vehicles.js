@@ -66,7 +66,7 @@ import { Settings } from './settings.js';
 
 export const VILLAGE_ID = 'village';
 // The village's vehicles, made once per world each (seed): its id and kind, the first one's spot nearest the plaza and each
-// next one's at least FLEET_GAP m from those before it
+// next one's at least FLEET_GAP m from those before it and from every other vehicle there is
 export const VILLAGE_FLEET = [{ id: VILLAGE_ID, k: 'offroad' }, { id: 'village_hatch', k: 'hatch' }];
 const FLEET_GAP = 9;
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -452,9 +452,9 @@ export class Vehicles {
   // ---------- the ones of the village ----------
   // Once per world (whoever decides), each of VILLAGE_FLEET there is no vehicle of its id for: parked by a road round the
   // plaza, along it, on free grass (no path, garden, plaza or house under it, nothing built, no water), the nearest to the
-  // plaza, and not within FLEET_GAP m of the others of the fleet (where they were left, or where they were made)
+  // plaza, and not within FLEET_GAP m of any vehicle of the world (the fleet's where they were left or made, an op's, a player's)
   seed() {
-    const g = this.game, w = g.world, taken = [];
+    const g = this.game, w = g.world, taken = this.list.map(v => v.rec);
     for (const { id, k } of VILLAGE_FLEET) {
       const there = this.list.find(v => v.id === id)?.rec || findVehicle(w, id)?.rec;
       if (there) { taken.push(there); continue; }
@@ -477,7 +477,7 @@ export class Vehicles {
     }
     out.sort((a, b) => a.d - b.d);
     for (const c of out) {
-      const why = away.some(o => Math.hypot(dxOf(o.x, c.x), o.y - c.y) < FLEET_GAP) ? 'fleet' : this.free(w, obb(c.x, c.y, hx + 0.3, hy + 0.3, c.a), c.x, c.y);
+      const why = away.some(o => Math.hypot(dxOf(o.x, c.x), o.y - c.y) < FLEET_GAP) ? 'vehicle' : this.free(w, obb(c.x, c.y, hx + 0.3, hy + 0.3, c.a), c.x, c.y);
       if (diag) diag.push({ x: r2(c.x), y: r2(c.y), why });
       if (!why) return { x: r2(c.x - Math.sin(c.a) * cz), y: r2(c.y - Math.cos(c.a) * cz), a: r2(c.a) };
     }
