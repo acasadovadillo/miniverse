@@ -32,9 +32,14 @@ export const STALL = { x0: 25, y0: 23, x1: 27, y1: 24 };     // puesto de Rosa (
 export const BOARD = { x: 16.5, y: 22.5 };                     // tablón de encargos
 export const FOUNTAIN = { x: 21.5, y: 28.5 };                  // fuente (3×3 casillas)
 export const DOCK = { x0: 26, y0: 30, x1: 30, y1: 31 };
-// The fuel pump (fuelpump.js), a fixed piece from day one: by the lane to the clinic, just behind where the village's 4x4 parks
-// (vehicles.js villageSpot), its front (rot 1: +x) to that car's filler cap. Its tile: a player's thing there wins (scenes.js addBuilt)
-export const PUMP = { x: 35, y: 49, rot: 1 };
+// The fuel pump (fuelpump.js), a fixed piece from day one, its front (rot 1: +x) to the filler cap of the village's 4x4 parked
+// in its bay (pumpBay: vehicles.js seed parks it there in a new world when that ground is free). Where it stands follows the
+// sited buildings (setVillage): the first of PUMPS clear of them, by a lane (by the clinic's, by Dani's, by the street's
+// spur), or none (on: false). Its tile: a player's thing there wins (scenes.js addBuilt)
+// (each bay: where the 4x4 parked in a new world of that layout before the pump came, its filler cap 1.1-2 m from the pump)
+const PUMPS = [{ x: 35, y: 49, rot: 1, bay: { x: 38.54, y: 46.83, a: 1.55 } }, { x: 18, y: 62, rot: 1, bay: { x: 21.19, y: 60.26, a: 1.56 } }, { x: 18, y: 48, rot: 1, bay: { x: 21.93, y: 46.6, a: 1.57 } }];
+export const PUMP = { ...PUMPS[0], on: true };
+export const pumpBay = () => (PUMP.on ? { ...PUMP.bay } : null);
 
 // ---------- the village, built from day one (docs/planes/PLAN-pueblo-construido.md) ----------
 // The village land of before (x 0-40, y 1-62). The roads round the village keep away from it (roads.js): it never changes,
@@ -180,7 +185,17 @@ export function setVillage(v) {
     for (const a of c.annex) { ANNEX.push(a); BOUNDS.x0 = Math.min(BOUNDS.x0, a.x0); BOUNDS.y0 = Math.min(BOUNDS.y0, a.y0); BOUNDS.x1 = Math.max(BOUNDS.x1, a.x1); BOUNDS.y1 = Math.max(BOUNDS.y1, a.y1); }
     for (const [a, b] of c.edges) WALK_EDGES.push([a, b, id]);
   }
+  Object.assign(PUMP, PUMPS.find(pumpClear) || PUMPS[0], { on: PUMPS.some(pumpClear) });
   changed();
+}
+// A pump's tile clear of the sited buildings and the houses (2 tiles round; its bay 1.5) and of the player's plot, not on a
+// path but by one, and its bay beside a lane
+function pumpClear(c) {
+  const px = c.x + 0.5, py = c.y + 0.5, bx = c.bay.x, by = c.bay.y, near = (x, y, r, m) => x > r.x0 - m && x < r.x1 + m && y > r.y0 - m && y < r.y1 + m;
+  const rects = [...Object.values(LOTS), ...Object.values(HOUSES).filter(h => !h.site || hasBuilding(h.site)), TAVERN];
+  if (inPlot(c.x, c.y) || rects.some(r => near(px, py, r, 2) || near(bx, by, r, 1.5))) return false;
+  const dp = distToPath(px, py), db = distToPath(bx, by);
+  return dp >= 1.5 && dp <= 7 && db >= 2 && db <= 5;
 }
 setVillage(null);
 export const inChapel = (x, y, m = 0) => hasBuilding('chapel') && x > CHAPEL.x0 - m && x < CHAPEL.x1 + m && y > CHAPEL.y0 - m && y < CHAPEL.y1 + m;
@@ -339,7 +354,7 @@ export function buildVillage() {
   add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25 });   // (el cartel de la taberna)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
-  fixed.placed[`${PUMP.x},${PUMP.y}`] = `fuel_pump@${PUMP.rot}`;   // (the petrol station's pump: fuelpump.js)
+  if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `fuel_pump@${PUMP.rot}`;   // (the petrol station's pump: fuelpump.js)
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)
 
   // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player

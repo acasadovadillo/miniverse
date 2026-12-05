@@ -1,6 +1,6 @@
 // The petrol station (ROADMAP Phase 6 «Gasolineras», first step): the fuel pump. The village has one from day one (a fixed
-// piece by the lane to the clinic, just behind where its 4x4 parks: world/village.js PUMP), and anyone may build more (B ›
-// Outside, at an anvil: buildables.js). Its model and its price panel: three/pump3d.js.
+// piece by a lane, beside the bay where its 4x4 parks, clear of the sited buildings: world/village.js PUMP), and anyone may
+// build more (B › Outside, at an anvil: buildables.js). Its model and its price panel: three/pump3d.js.
 //   - E at a pump with a vehicle's filler cap within HOSE m of it (nobody in the vehicle): a small dialog with the litres (to
 //     full first, or what one can pay; then 20 l and 10 l) and their price. The pump then runs at FLOW (0.5 s every 5 l, as
 //     T8's can) with the watering can's gesture, the fuel needle and the % rising (shown(): three/carlights3d.js, the hint);

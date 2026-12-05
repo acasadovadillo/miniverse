@@ -215,7 +215,7 @@ import { SPECIES, SPECIES_IDS, GROUPS, REWARDS } from './nature.js';
 import { herdTail, heardAct, packAct, unpackAct, sideOf } from './horseacts.js';
 import { collide as collideP } from './physics.js';
 import { KICK_COLOR } from './three/fx.js';
-import { DOOR, PLAZA, distToPath, doorOf, familyHouse } from './world/village.js';
+import { DOOR, PLAZA, distToPath, doorOf, familyHouse, PUMP, pumpBay } from './world/village.js';
 
 const GATE_X = 20;   // (el hueco de la valla del jardín, en el camino)
 const q = new URLSearchParams(location.search), WHO = q.get('quien') || 'a', RELAY = q.get('relay'), PART = q.get('parte') || 'solo';   // parte: 'solo' (un jugador), 'dos' o 'mirar' (sin pruebas: el juego con la cuenta de prueba, para verlo)
@@ -8769,11 +8769,13 @@ async function soloTests(game) {
     const V = game.vehicles, FP = game.fuelPump, admin = game.admin, money = game.money;
     try {
       needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
-      await goTo(game, 34.6, 50.2);
-      const pump = game.world.placedNear(35.5, 49.5, 1).find(o => o.placed === 'fuel_pump');
-      check(pump?.fixed, 'no village pump at 35,49');
-      check(FP.carAt(pump)?.id === 'village', `the 4x4 is not by the pump: ${FP.carAt(pump)?.id}`);
-      const r = V.raw('village'), f0 = r.f; V.write('village', { ...r, f: 1500 }); V.scan();
+      check(PUMP.on, 'no village pump in this layout');
+      await goTo(game, PUMP.x - 0.4, PUMP.y + 1.2);
+      const pump = game.world.placedNear(PUMP.x + 0.5, PUMP.y + 0.5, 1).find(o => o.placed === 'fuel_pump');
+      check(pump?.fixed, `no village pump at ${PUMP.x},${PUMP.y}`);
+      const r = V.raw('village'), f0 = r.f, at = { x: r.x, y: r.y, a: r.a }, B = pumpBay();
+      V.write('village', { ...r, ...B, f: 1500 }); V.scan();   // (in its bay by the pump, wherever it was left)
+      check(FP.carAt(pump)?.id === 'village', `the 4x4 is not by the pump in its bay: ${FP.carAt(pump)?.id}`);
       game.admin = false; game.money = 1000;
       FP.start({ kind: 'car', id: 'village', fuel: 'diesel', want: 6000, f0: 1500 }, pump);
       for (let i = 0; i < 60; i++) FP.update(1 / 60);
@@ -8782,7 +8784,7 @@ async function soloTests(game) {
       E.run();
       const got = V.raw('village').f - 1500;
       check(!FP.run && got >= 950 && got <= 1050 && game.money === 1000 - Math.round(Math.round(got * 385 / 100) / 100), `stopped: ${got} cl, paid ${1000 - game.money}`);
-      { const q = V.raw('village'); V.write('village', { ...q, f: f0 }); V.scan(); }
+      { const q = V.raw('village'); V.write('village', { ...q, ...at, f: f0 }); V.scan(); }
     } finally { FP.run = null; game.admin = admin; game.money = money; clearKeys(); await goTo(game, 21, 26); }
   });
   // ---------- letting go of W stops, at any speed and on anything (entities.js STOP_SWIM; input.js releaseMoves) ----------
