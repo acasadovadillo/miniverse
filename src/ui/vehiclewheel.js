@@ -6,7 +6,8 @@
 //     ctx    { game, vehicles, id (the vehicle's), seat (0 driver, 1 beside, 2-4 behind), driver, rec (its record) }
 // At most nine, in the order registered (an id registered again replaces the one before, in its place). The mouse picks one
 // like a virtual stick (its direction past a dead zone) and a click runs it; 1-9 run that one; Esc, E or a right click close
-// it. The game never goes slow for it (a car keeps moving: W A S D and Space still drive). While open the mouse is the menu's
+// it. An entry may open a page of its own in the same ring: show({ title (an i18n key), entries }) from its run (carseats.js:
+// the seats). The game never goes slow for it (a car keeps moving: W A S D and Space still drive). While open the mouse is the menu's
 // (capture listeners on window, removed when it closes). Nothing is drawn or listened to while it is closed.
 import { t, onLangChange } from '../i18n.js';
 import { sector } from './wheel.js';
@@ -91,11 +92,12 @@ export class VehicleWheel {
     const g = this.game, V = g.vehicles, S = V?.seat;
     return S ? { game: g, vehicles: V, id: S.id, seat: S.seat, driver: S.seat === 0, rec: V.find(S.id)?.rec || null } : null;
   }
-  // E held seated (input.js): open, with the entries offered now
-  show() {
+  // E held seated (input.js): open, with the entries offered now (page: another page's { title, entries } instead)
+  show(page = null) {
     if (this.isOpen || !this.can()) return false;
     const ctx = this.ctxNow = this.ctx();
-    this.list = ENTRIES.filter(e => { try { return !e.show || !!e.show(ctx); } catch (err) { reportFault(err, 'VehicleWheel.show'); return false; } }).slice(0, MENU_MOST);
+    this.page = page;
+    this.list = (page?.entries || ENTRIES).filter(e => { try { return !e.show || !!e.show(ctx); } catch (err) { reportFault(err, 'VehicleWheel.show'); return false; } }).slice(0, MENU_MOST);
     this.sel = -1; this.sx = this.sy = 0; this.reset();
     this.isOpen = true;
     keys.use = false;
@@ -111,7 +113,7 @@ export class VehicleWheel {
     for (const [type, fn] of this.listeners) removeEventListener(type, fn, { capture: true });
     document.body.classList.remove('vwheel-open');
     this.el.classList.remove('on');
-    this.list = []; this.ctxNow = null;
+    this.list = []; this.ctxNow = null; this.page = null;
   }
   cancel() { this.close(); }
   // An entry (0-based: 1-9 from input.js, the click the one picked): it closes, then the entry runs. false: no such entry
@@ -149,7 +151,7 @@ export class VehicleWheel {
       slots += `<div class="vs" style="transform: translate(${(Math.cos(q) * r).toFixed(1)}px, ${(Math.sin(q) * r).toFixed(1)}px)"><b>${k + 1}</b>${esc(this.labelOf(e))}</div>`;
     });
     this.el.innerHTML = `<svg viewBox="${-c} ${-c} ${c * 2} ${c * 2}">${n ? paths : `<circle r="${(R_IN + R_OUT) / 2}" fill="none" stroke="var(--hair)" stroke-width="${R_OUT - R_IN}" opacity=".5"/>`}</svg>${slots}` +
-      `<div id="vwheel-mid"><b id="vwheel-title">${esc(t('vehicle.menu'))}</b><span id="vwheel-name"></span><small id="vwheel-help">${esc(t(n ? 'vehicle.menu_help' : 'vehicle.menu_empty'))}</small></div><i id="vwheel-dot"></i>`;
+      `<div id="vwheel-mid"><b id="vwheel-title">${esc(t(this.page?.title || 'vehicle.menu'))}</b><span id="vwheel-name"></span><small id="vwheel-help">${esc(t(n ? 'vehicle.menu_help' : 'vehicle.menu_empty'))}</small></div><i id="vwheel-dot"></i>`;
     this.paths = [...this.el.querySelectorAll('path')]; this.slots = [...this.el.querySelectorAll('.vs')];
     this.nameEl = this.el.querySelector('#vwheel-name'); this.dot = this.el.querySelector('#vwheel-dot');
     this.marked = -2; this.mark();

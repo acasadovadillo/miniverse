@@ -674,12 +674,15 @@ export class Actors {
       // (a remote sitter put on the floor for want of the seat here is no new way: signed by what their messages say; a child
       // lying with no pose object, family.js, is lying all the same)
       const sp = m.seatSwap ? e.pose : pz, kind = pz?.kind || (lying ? 'lie' : '');
-      const sig = sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
+      // (in a motor vehicle's seat, the player's (pose.vehicle) or another's (vseat): signed by the vehicle and the seat, never by
+      // the heading and height, which go with the vehicle every frame: another seat is a way between, the vehicle turning is not)
+      const car = pz ? (pz.vehicle ? [pz.vehicle, pz.seat ?? 0] : e.vseat || null) : null;
+      const sig = car ? `car|${car[0]}|${car[1]}` : sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
       // (on a jetty's edge the legs hang below the planks: no feet kept over the floor on the way, rest.js edge)
       const hang = pz?.kind === 'sit' && (pz.edge || (pz.h ?? 0) < -0.1);
-      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow, null, hang || m.poseHang);
-      m.poseSig = sig; m.poseKind = kind; m.poseLow = low; m.poseHang = hang;
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) { this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow, null, hang || m.poseHang); this.trCar(m, car, m.poseCar); }
+      m.poseSig = sig; m.poseKind = kind; m.poseLow = low; m.poseHang = hang; m.poseCar = car;
       // (getting on a horse, into a boat or onto a cart, and off: the same way between, with the leg over the saddle or a step up)
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
@@ -851,7 +854,7 @@ export class Actors {
     // (a way started while another still runs goes on moving: not from a standstill, plan T2.2)
     const k0 = tr.on ? 0.12 : 0;
     tr.last ||= new THREE.Vector3();
-    tr.from.copy(m.bodyF); tr.k = k0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseDur(from, to, duck); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = k0;
+    tr.from.copy(m.bodyF); tr.car = null; tr.k = k0; tr.dur = veh ? VEH_S[veh] ?? 0.7 : poseDur(from, to, duck); tr.fromK = from; tr.toK = to; tr.duck = duck; tr.veh = veh; tr.kb = k0;
     tr.lieTo = LYING.has(to) && !LYING.has(from); tr.lieFrom = LYING.has(from) && !LYING.has(to);
     // (down from standing: the hip falls onto the seat and settles; up to standing: a moment's lean before the hip rises)
     tr.down = !veh && !from && !!to; tr.up = !veh && !!from && !to;
@@ -951,6 +954,18 @@ export class Actors {
       for (const l of P.legs) l.rotation.x -= 0.35 * d; for (const sh of P.shins || []) sh.rotation.x += 0.5 * d;
     }
   }
+  // A way into a vehicle's seat, out of it or from one seat to another (car, was: [vehicle id, seat] of the new pose and the one
+  // before): the body it comes from kept in the vehicle's frame (tr.fromL), so trFrame puts it back with the vehicle as it is drawn
+  // each frame: at 25 m/s a body kept where it was in the world would be left 15 m behind in 0.6 s. Another seat of the same one
+  // takes SHUFFLE_S. Without the vehicle's model here (the world server, one not drawn yet), as before
+  trCar(m, car, was) {
+    const tr = m.tr, id = car?.[0] || was?.[0], c = id && this.view.vehicles3d?.models.get(id);
+    tr.car = null;
+    if (!c) return;
+    c.updateMatrix();
+    tr.car = id; (tr.fromL ||= new THREE.Matrix4()).copy(c.matrix).invert().multiply(tr.from);
+    if (car && was && car[0] === was[0]) tr.dur = SHUFFLE_S;
+  }
   // On the floor on a slope (pose): the ground under the two ends of the body (lying: the head and the heels; sitting: the
   // hip and the heels), as a pitch d (rad, + the heels higher) and how much higher than the ground at the root (x, z) that
   // line is there, dy. Kept till the pose or the place changes; null on a step (a terrace's edge, a dug hole)
@@ -1003,6 +1018,8 @@ export class Actors {
     const live = TR.live.multiplyMatrices(m.root.matrix, P.root.matrix).multiply(P.r.root.matrix);
     const tr = m.tr;
     if (tr?.on) {
+      // (in a vehicle's frame, trCar: where the body came from, with the vehicle as drawn now)
+      if (tr.car) { const c = this.view.vehicles3d?.models.get(tr.car); if (c) { c.updateMatrix(); tr.from.multiplyMatrices(c.matrix, tr.fromL); } else tr.car = null; }
       tr.k += dt / tr.dur;
       // (the thud as the body touches the seat, the bed or the floor: the player's only, rest.js thud)
       if (!tr.sounded && tr.toK && !tr.veh && tr.k >= 0.85) { tr.sounded = true; if (m === this.player) this.game?.rest?.thud?.(); }
@@ -2036,6 +2053,7 @@ const COW_SWIM = 0.92;
 // ikMax (m) each way, the leg's length for the bend
 // Getting on and off (trStart veh): how long, s
 const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8 };
+const SHUFFLE_S = 0.6;   // (moving over to another seat of a motor vehicle: trCar)
 const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, shuffleStep: 0.6, accLean: 0.035, jog: 0, run: 0, jogV: 2.4, runV: 4.3, leanMax: 0.14, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
 const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
 
@@ -2130,6 +2148,8 @@ export const EMOTES = {
   kiss: { dur: 2.0, both: true, pose: (k, s) => { const a = Math.min(1, k * 3.2, (1 - k) * 3), q = a * a * (3 - 2 * a); return { ax: -0.62 * q, az: -s * 0.42 * q, fx: -1.05 * q, tx: 0.16 * q, hx: 0.1 * q, hz: 0.2 * q }; } },
   // whistle: the fingers to the mouth, the head up a touch, held for about half a second
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
+  // (moving over to another seat of a motor vehicle, vehicles.js switchSeat: both hands down on the seat, leaning over, and back)
+  shuffle: { dur: 0.6, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.45 * x, az: s * 0.35 * x, fx: -0.35 * x, tx: 0.3 * x, hx: -0.1 * x }; } },
   // A sip from the canteen or the jug in the hand (gather.js sip): up to the mouth, tipped up, the head back, and down
   sip: { dur: 1.4, tool: true, pose: k => ({ ax: keys(SIP.ax, k), fx: keys(SIP.fx, k), hx: keys(SIP.hx, k), tilt: keys(SIP.tilt, k) }) },
 };

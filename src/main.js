@@ -15,6 +15,7 @@ import { NeedsBar } from './ui/needsbar.js';
 import { ToolWheel } from './ui/wheel.js';
 import { carKey, forgetCarKeys } from './carkeys.js';
 import { VehicleWheel } from './ui/vehiclewheel.js';
+import { mountCarSeats } from './carseats.js';
 import { apagada } from './opciones.js';
 import { FieldHud } from './ui/fieldhud.js';
 import { FishCard } from './ui/fishcard.js';
@@ -56,6 +57,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   hud.feed.busy = () => hud.dialogOpen || !!game.loading?.on || !!game.wheel?.open || !!game.quick?.open || !!game.carMenu?.open;   // (meanwhile its lines wait: ui/feed.js)
   const wheel = game.wheel = new ToolWheel(game);   // (F held: the tool wheel, src/ui/wheel.js)
   const carMenu = game.carMenu = new VehicleWheel(game);   // (E held seated in a vehicle: its menu, src/ui/vehiclewheel.js)
+  mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)

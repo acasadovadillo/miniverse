@@ -7,7 +7,8 @@
 import { dirOf } from './world/fit.js';
 import { childLook, clothesFor, dressed } from './looks.js';
 import { collide } from './physics.js';
-import { nearX } from './world/planet.js';
+import { nearX, dxOf } from './world/planet.js';
+import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
@@ -21,6 +22,14 @@ const NAMES = { chico: ['Omar', 'Leo', 'Adam', 'Hugo', 'Yusuf', 'Mateo', 'Ilyas'
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const $ = id => document.getElementById(id);
 const SCENE = 4.5;   // lo que duran los corazones (segundos)
+// Riding in a vehicle (PLAN-coche-interior T2, the owner's decision 1 A): a child is called from within KID_CALL m of it, walks
+// there at KID_HURRY m/s and sits in a free rear seat (at the latest after KID_WALK_MAX s, or KID_STUCK s stuck: they find the
+// way in); the call is let go if it moves faster than KID_LEFT m/s meanwhile. Out of it farther than AWAY m from home, they walk
+// after a parent within FOLLOW_R m (to FOLLOW_GAP m of them); with none, and nobody within UNSEEN m, they are home again
+const KID_CALL = 20, KID_HURRY = 1.7, KID_WALK_MAX = 25, KID_STUCK = 2.5, KID_LEFT = 1.5, AWAY = 40, FOLLOW_R = 25, FOLLOW_GAP = 1.8, UNSEEN = 30;
+const REAR = [2, 3, 4];   // (the seats a child takes: behind)
+// A child's car field from outside (a save, the network): [vehicle id, seat, 0 walking to it | 1 seated], or null
+export const cleanCar = v => (Array.isArray(v) && v.length === 3 && validVehicleId(v[0]) && Number.isInteger(v[1]) && v[1] >= 0 && v[1] < SEATS_MOST && (v[2] === 0 || v[2] === 1) ? v : null);
 
 export class Family {
   constructor(game) {
@@ -38,6 +47,8 @@ export class Family {
   get today() { return this.game.days.dayIndex; }
   reset(save) {
     this.v = structuredClone(save.family || { kids: [], expecting: null }); this.ents.clear(); this.naming = null;
+    for (const k of this.v.kids || []) delete k.car;   // (loaded, every child at home: none in a vehicle)
+    this.riding = 0;
     this.pair = this.theirs = this.scene = null; this.hearts = []; this.warned = null;
     this.paintHeart(); this.glow(false);
   }
@@ -81,12 +92,14 @@ export class Family {
       const kid = id.slice(4), i = this.v.kids.findIndex(k => k.id === kid), k = this.v.kids[i];
       if (kind === 'put') {
         if (k) continue;
-        this.v.kids.push({ ...f, id: kid });
+        const nk = { ...f, id: kid };
+        if (nk.car !== undefined && !cleanCar(nk.car)) delete nk.car;
+        this.v.kids.push(nk);
         if (f.named !== false && this.game.player) hud.toast(`¡Ha nacido ${f.name}!`, 'good');
       } else if (!k) continue;
       else if (kind === 'drop') { this.v.kids.splice(i, 1); this.ents.delete(kid); }
       else if (kind === 'set') {
-        if (f === 'id' || f === 'parents') continue;
+        if (f === 'id' || f === 'parents' || (f === 'car' && !cleanCar(val))) continue;
         if (f === 'named' && val !== false && k.named === false && this.game.player) hud.toast(`¡Ha nacido ${k.name}!`, 'good');   // (ya con su nombre: va antes que named)
         k[f] = val;
       } else delete k[f];
@@ -257,6 +270,7 @@ export class Family {
     if (!p || g.scene !== this.world) return;
     if (this.naming && !g.busy && !hud.dialogOpen && g.mode === 'play') { const k = this.v.kids.find(k => k.id === this.naming); this.naming = null; if (k) this.name(k); }
     const beds = this.beds(), h = g.days.hour, night = h >= NIGHT[0] || h < NIGHT[1];
+    this.riding = 0;
     for (const k of this.v.kids) {
       let e = this.ents.get(k.id);
       const baby = this.baby(k);
@@ -266,12 +280,124 @@ export class Family {
         this.ents.set(k.id, e);
       }
       e.name = k.name;
+      // (in a vehicle: whoever runs the world walks them to it, seats them and takes them out, ride; every game draws a seated
+      // one in its seat)
+      if (!g.live.guest && k.car && this.ride(k, e, dt)) continue;
+      if (k.car?.[2] === 1 && cleanCar(k.car)) { this.seat(e, k.car); this.riding++; continue; }
+      if (e.vseat) { e.vseat = null; e.pose = null; }
       if (g.live.guest) { this.follow(e, dt); continue; }   // (en el mundo de otro, donde diga su juego)
       const bed = beds.get(k.id);
       if (baby) this.lie(e, bed, 0.4, 0);
+      else if (this.away(k, e, dt)) {}
       else if (night && bed) this.lie(e, bed, 0.55, 0.62);
       else this.wander(e, dt);
     }
+  }
+  // ---------- riding in a vehicle ----------
+  // A child of this player's, called to a vehicle they sit in, walks to its door and sits in a free rear seat; they get out by it
+  // when no parent of theirs sits in it any more. k.car = [vehicle id, seat, 0 walking to it | 1 seated]: a field of the child,
+  // saved and shared as any (livesync.js COLLECTIONS family). The parent's game writes the call; whoever runs the world walks
+  // them there, seats them and takes them out (ride); every game draws a seated one in its seat (seat, vehicles.js frame).
+  // Never more than the seats: only free ones are taken (vehicles.js occupants counts the children too)
+  // Whose child it is: their parents' ids (one from before the parents were saved: the world owner's, if this game is it)
+  parentsOf(k) { return Array.isArray(k?.parents) ? k.parents : !this.game.live.guest && !Profile.server ? [Profile.id || 'me'] : []; }
+  // Children ride only in a session where every game knows it (live.js hello, vs): an older host would never seat them, and an
+  // older game would draw one standing in the car and, driving it, run into them
+  kidsCanRide() { const L = this.game.live; return !L?.joined || [...L.peers.values()].every(q => !(q.host || q.playing) || q.vseats); }
+  // The children of this player's that may be called to the vehicle vid now: awake, not riding, near it
+  callable(vid) {
+    const V = this.game.vehicles, P = V?.poseOf(vid);
+    if (!P || !this.kidsCanRide()) return [];
+    return this.v.kids.filter(k => {
+      const e = this.ents.get(k.id);
+      return e && !e.baby && !e.lying && !k.car && this.ours(k) && Math.hypot(dxOf(e.x, P.x), e.y - P.y) < KID_CALL;
+    });
+  }
+  // The vehicle's menu, «Call the children»: each one callable to a free rear seat (true if any comes)
+  callKids(vid) {
+    const V = this.game.vehicles, rec = V?.find(vid)?.rec;
+    if (!rec || !V.seat || V.seat.id !== vid) return false;
+    const list = this.callable(vid), occ = V.occupants(vid), free = REAR.filter(s => s < occ.length && !occ[s]), come = [];
+    for (const k of list) { const s = free.shift(); if (s === undefined) break; k.car = [vid, s, 0]; come.push(k.name); }
+    if (!come.length) { hud.toast(t(list.length ? 'vehicle.kids_no_room' : 'vehicle.kids_none'), 'warn'); return false; }
+    if (come.length < list.length) hud.toast(t('vehicle.kids_no_room'), 'warn');
+    hud.toast(t('vehicle.kids_coming', { names: come.join(', '), n: come.length }), 'good');
+    return true;
+  }
+  // (whoever runs the world) A child with a car, each step: walking to it, seated, or out of it. false: nothing more of it (out,
+  // or the call let go: the rest of update goes on as ever)
+  ride(k, e, dt) {
+    const V = this.game.vehicles, car = cleanCar(k.car), rec = car && V?.find(car[0])?.rec, P = rec && V.poseOf(car[0]);
+    if (!car || !P) { delete k.car; return false; }
+    const [vid, , phase] = car, parents = this.parentsOf(k), players = V.occupants(vid, false);
+    if (!this.kidsCanRide()) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }   // (an older game came in: out)
+    // (no parent of theirs in it any more: out by it; still walking to it, the call let go)
+    if (!players.some(o => o && parents.includes(o))) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }
+    // (a player in their seat, sat there at once from an older game: another free rear one, or the call let go)
+    let seat = car[1];
+    if (players[seat]) {
+      const occ = V.occupants(vid), s = REAR.find(q => q < occ.length && !occ[q]);
+      if (s === undefined) { if (phase === 1) this.alight(e, vid, P, seat); delete k.car; return false; }
+      k.car = [vid, seat = s, phase];
+    }
+    if (phase === 1) { this.seat(e, k.car); this.riding++; return true; }
+    // (driven off meanwhile: left behind; a moment's jolt, the physics settling as the driver gets in, is not driving off)
+    if (Math.abs(V.speedOf(vid)) > KID_LEFT) { if ((e.leftT = (e.leftT || 0) + dt) > 1) { e.leftT = 0; delete k.car; return false; } } else e.leftT = 0;
+    // (walking to the door of their seat's side: a rear one, the middle seat's by the nearer of the two)
+    const doors = V.doors(P, rec.k), D = seat === 4 ? [doors[2], doors[3]].sort((a, b) => Math.hypot(dxOf(a.x, e.x), a.y - e.y) - Math.hypot(dxOf(b.x, e.x), b.y - e.y))[0] : doors[Math.min(seat, 3)];
+    const dx = dxOf(D.x, e.x), dy = D.y - e.y, d = Math.hypot(dx, dy);
+    e.carT = (e.carT || 0) + dt;
+    if (d < 0.45 || e.carT > KID_WALK_MAX || (e.stuck || 0) > KID_STUCK) { e.carT = 0; e.stuck = 0; k.car = [vid, seat, 1]; this.seat(e, k.car); this.riding++; return true; }
+    Object.assign(e, { lying: false, h: 0, walking: true, to: null, via: null });
+    const step = Math.min(d, KID_HURRY * dt), q = { x: e.x + dx / d * step, y: e.y + dy / d * step };
+    collide(q, this.world.collidersNear(q.x, q.y), 0.2);
+    const moved = Math.hypot(q.x - e.x, q.y - e.y);
+    e.stuck = moved < step * 0.3 ? (e.stuck || 0) + dt : 0;
+    e.vx = (q.x - e.x) / dt; e.vy = (q.y - e.y) / dt; e.x = q.x; e.y = q.y; e.yaw = Math.atan2(dx, dy);
+    return true;
+  }
+  // Seated in a vehicle (every game): their seat for the drawing (vseat, the chair pose; vehicles.js frame puts them in it each
+  // frame) and their place for the logic
+  seat(e, car) {
+    const V = this.game.vehicles, [vid, seat] = car;
+    e.vseat = e.vseat?.[0] === vid && e.vseat[1] === seat ? e.vseat : [vid, seat];
+    if (!e.pose) e.pose = { kind: 'sit', yaw: 0, h: 0, vehicle: vid, seat };
+    e.pose.vehicle = vid; e.pose.seat = seat;
+    Object.assign(e, { lying: false, walking: false, vx: 0, vy: 0, to: null, via: null, carT: 0 });
+    const P = V?.poseOf(vid);
+    if (P) V.sitAt(e, e.pose, P, V.find(vid)?.rec.k, seat);
+  }
+  // Out by the vehicle, on their seat's side (or wherever there is room)
+  alight(e, vid, P, seat) {
+    const s = this.game.vehicles?.exitSpot(vid, P, seat, 0.2);
+    if (s) { e.x = s.x; e.y = s.y; }
+    Object.assign(e, { vseat: null, pose: null, lying: false, walking: false, vx: 0, vy: 0, wait: 1.5, to: null, via: null, stuck: 0, carT: 0 });
+  }
+  // (whoever runs the world) Out of the car far from home: after a parent within FOLLOW_R; with none, and nobody near to see it,
+  // home again (false: then as ever)
+  away(k, e, dt) {
+    const g = this.game, [hx, hy] = g.homeSpot();
+    if (Math.hypot(dxOf(e.x, hx), e.y - hy) < AWAY) return false;
+    const pid = this.parentsOf(k), near = this.playersNear(e.x, e.y, Math.max(FOLLOW_R, UNSEEN)), par = near.filter(q => pid.includes(q.id) && q.d < FOLLOW_R).sort((a, b) => a.d - b.d)[0];
+    if (!par) {
+      if (near.some(q => q.d < UNSEEN)) { Object.assign(e, { walking: false, vx: 0, vy: 0 }); return true; }   // (somebody sees them: they wait there)
+      Object.assign(e, { x: hx, y: hy - 1, walking: false, vx: 0, vy: 0, to: null, via: null, wait: 1 });
+      return false;
+    }
+    e.lying = false; e.h = 0;
+    const dx = dxOf(par.x, e.x), dy = par.y - e.y, d = Math.hypot(dx, dy);
+    if (d < FOLLOW_GAP) { Object.assign(e, { walking: false, vx: 0, vy: 0 }); e.yaw = Math.atan2(dx, dy); return true; }
+    const step = Math.min(d - FOLLOW_GAP, (d > 6 ? 3 : KID_HURRY) * dt), q = { x: e.x + dx / d * step, y: e.y + dy / d * step };
+    collide(q, this.world.collidersNear(q.x, q.y), 0.2);
+    e.vx = (q.x - e.x) / dt; e.vy = (q.y - e.y) / dt; e.x = q.x; e.y = q.y; e.yaw = Math.atan2(dx, dy); e.walking = true;
+    return true;
+  }
+  // The players within r m of a point: [{ id, x, y, d }] (this one, unless only looking on, and the others in the world)
+  playersNear(x, y, r) {
+    const g = this.game, out = [], add = (id, ex, ey) => { const d = Math.hypot(dxOf(ex, x), ey - y); if (d < r) out.push({ id, x: ex, y: ey, d }); };
+    if (g.player && g.scene === this.world && !Profile.server && g.gamemode !== 'spectator') add(Profile.id || 'me', g.player.x, g.player.y);   // (not the server's onlooker)
+    if (g.live?.joined) for (const peer of g.live.peers.values()) if (peer.playing && peer.sc === 'world' && peer.entity && peer.id) add(peer.id, peer.entity.x, peer.entity.y);
+    return out;
   }
   // Tumbado en su cuna o en su cama (con la cabeza en la almohada)
   lie(e, bed, y, along) {

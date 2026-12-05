@@ -40,7 +40,7 @@ export class VehiclesView {
   }
   update(game, scene, dt) {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
-    const seen = new Set(), own = V?.seat?.seat === 0 && V.drive?.ok ? V.seat.id : null;
+    const seen = new Set(), own = V?.drive?.ok ? V.driveId : null;   // (the one this game simulates: at its wheel, or let go of)
     this.lamps.begin();
     for (const { id, k, P, dist, dn } of list) {
       let m = this.models.get(id);

@@ -62,7 +62,7 @@ function keysOnce() {
   keysOnce.done = true;
   register('KeyK', { tap: () => ON?.engineKey() });
   registerVehicleMenu({ id: 'engine', label: () => (ON?.engineRuns() ? t('vehicle.stop_engine') : t('vehicle.start')), show: c => c.seat === 0, run: () => ON?.engineKey() });
-  registerVehicleMenu({ id: 'out_running', label: 'vehicle.out_running', show: c => c.seat === 0 && !!ON?.engineRuns(), run: () => ON?.getOut(false, true) });
+  registerVehicleMenu({ id: 'out_running', label: 'vehicle.out_running', show: c => c.seat === 0 && !!ON?.engineRuns(), run: () => ON?.getOut(false, { engine: true }) });
 }
 export function engineKeys(vehicles) { ON = vehicles; keysOnce(); }
 
@@ -96,9 +96,9 @@ function someoneNear(V, rec) {
 // (none for one driven, whose 'vh' says its engine). voices: id → voice
 export function idleVoices(V) {
   const g = V.game, p = g.player, L = V.idleEng, here = !!p && g.scene === g.world && !V.off;
+  // (a driver's voice still going when it is parked running is handed over here by vehicles.js sound, or by stopDrive: one voice)
   for (const { id, rec } of V.list) {
-    const R = V.remote.get(id), live = R && g.time - R.at < 2.5;
-    const P = here && rec.en && !rec.by && !live ? V.shown.get(id) || V.parkedPose(id, rec) : null;
+    const P = here && rec.en && !rec.by ? V.shown.get(id) || V.parkedPose(id, rec) : null;
     let v = L.get(id);
     if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > HEAR.far + 10) { if (v) { v.stop(); L.delete(id); } continue; }
     const ek = specOf(rec.k).engine;
