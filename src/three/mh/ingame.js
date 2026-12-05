@@ -248,6 +248,7 @@ class MhShape {
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
       for (let i = 0; i < si.length; i++) si[i] = Math.max(0, toSkel[si[i]]);
+      if (o.name === 'body') this.fistAt = yield* fistMorph(g, si, sw, J, late);
       g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       g.computeBoundingSphere();
@@ -710,7 +711,7 @@ function lazy(sk) {
 export class MhBody {
   constructor(look, mh, r) {
     const t0 = performance.now(), S = (this.shape = shapeFor(look, mh)), J = S.J;
-    this.r = r; this.height = S.height; this.eyeY = S.eyeY; this.bellyFront = S.bellyFront; this.exNames = S.exNames;
+    this.r = r; this.height = S.height; this.eyeY = S.eyeY; this.bellyFront = S.bellyFront; this.exNames = S.exNames; this.fistAt = S.fistAt ?? -1; this.fist = 0;
     // The persona's bones moved to the MakeHuman joints (each relative to its parent; the skirt at the hips)
     const bones = r.mesh.skeleton.bones, byName = r.bones;
     // (the stand-in's leg, hip to ankle, before its bones move: the walk cycle's tables are for it, plan L3)
@@ -792,9 +793,11 @@ export class MhBody {
     this.skel.userData.dirty = true;
   }
   // Blinking every few seconds and, while talking, the jaw and the lips (near only)
-  face(dt, talking) {
+  // (fist: 0..1, the hands closed: eased, a fist closes in a tenth of a second)
+  face(dt, talking, fist = 0) {
     this.t += dt;
     if (this.level !== 0) return;
+    if (this.fistAt >= 0 && (fist || this.fist)) { this.fist += (fist - this.fist) * Math.min(1, dt * 14); if (this.fist < 1e-3 && !fist) this.fist = 0; const inf = this.body.morphTargetInfluences; if (inf) inf[this.fistAt] = this.fist; }
     let blink = 0;
     if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
@@ -823,6 +826,108 @@ const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
 const HULL_COLS = 30, HULL_ROWS = 14, HULL_TOP = 1.4, HULL_LOW = -1.2;
 const HULL_CELLS = 18 * 9 / (HULL_COLS * HULL_ROWS);   // (how much a cell holds against the first hull's, 18 x 9: its threshold)
 const CURL = 0.014, CURL_F = 11;   // m in and out, and how many to the head's round: the curls' lumps
+// The closed fist (a fist fight's guard and blows, actors.js P.fist): one more shape on the body, both hands, relative and
+// without normals (the fingers are folded into the hand bone: no bones to bend). Each hand's frame from its vertices: along
+// the forearm (u), across the knuckles (the widest way, A) and out of the palm (N: the side the thumb sticks out of the
+// palm's edge tells which, by the hand's handedness). Each finger (by how far its tip reaches at that place across) bends
+// at three knuckles into the palm, a little closer to the others; the thumb (out past the index finger's edge) turns from
+// its root to lie across them. Returns the shape's index, or -1
+function* fistMorph(g, si, sw, J, late) {
+  const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion();
+  let any = false;
+  for (const S of ['L', 'R']) {
+    const hi = ORDER.indexOf('hand' + S), w0 = J['hand' + S], u = w0.clone().sub(J['fore' + S]).normalize(), ids = [];
+    for (let i = 0; i < n; i++) { if ((i & 4095) === 0 && late()) yield; let w = 0; for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi) w += sw[i * 4 + k]; if (w > 0.95) ids.push(i); }
+    if (ids.length < 50) continue;
+    // (the widest way across u: the covariance's main axis, by a few power steps)
+    const C = [0, 0, 0, 0, 0, 0, 0, 0, 0], T = new Float32Array(ids.length), X = new Float32Array(ids.length), H = new Float32Array(ids.length);
+    let L = 0;
+    ids.forEach((i, j) => { v.fromBufferAttribute(p, i).sub(w0); const t = v.dot(u); T[j] = t; L = Math.max(L, t); v.addScaledVector(u, -t); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a * 3 + b] += v.getComponent(a) * v.getComponent(b); });
+    if (!(L > 0.08)) continue;
+    A.set(1, 0.3, 0.2); A.addScaledVector(u, -A.dot(u));
+    for (let k = 0; k < 24; k++) { const x = A.x, y = A.y, z = A.z; A.set(C[0] * x + C[1] * y + C[2] * z, C[3] * x + C[4] * y + C[5] * z, C[6] * x + C[7] * y + C[8] * z); A.addScaledVector(u, -A.dot(u)).normalize(); }
+    // (across: from the fingers' middle (their tips'), + to the thumb's side, the side the palm's near half reaches further)
+    let c = 0, nc = 0, lo = Infinity, up = -Infinity;
+    for (let j = 0; j < ids.length; j++) { X[j] = v.fromBufferAttribute(p, ids[j]).sub(w0).dot(A); if (T[j] > 0.85 * L) { c += X[j]; nc++; } }
+    c /= Math.max(1, nc);
+    for (let j = 0; j < ids.length; j++) if (T[j] > 0.1 * L && T[j] < 0.55 * L) { lo = Math.min(lo, X[j] - c); up = Math.max(up, X[j] - c); }
+    const ts = up > -lo ? 1 : -1;
+    for (let j = 0; j < ids.length; j++) X[j] = (X[j] - c) * ts;
+    const th = A.clone().multiplyScalar(ts);   // (the thumb's way: it is u × N for a right hand, the other way for a left one)
+    if (S === 'R') N.crossVectors(th, u); else N.crossVectors(u, th);
+    N.normalize();
+    let h0 = 0, edge = 0;
+    for (let j = 0; j < ids.length; j++) { H[j] = v.fromBufferAttribute(p, ids[j]).sub(w0).dot(N); if (T[j] > 0.85 * L) h0 += H[j]; if (T[j] > 0.8 * L) edge = Math.max(edge, X[j]); }
+    h0 /= Math.max(1, nc);
+    // (each finger's tip: the farthest t within 2 mm across, smoothed over the next bins)
+    const BIN = 0.002, B0 = -0.08, NB = 80, tip = new Float32Array(NB);
+    for (let j = 0; j < ids.length; j++) { const b = Math.round((X[j] - B0) / BIN); if (b >= 0 && b < NB && X[j] <= edge + 0.004) tip[b] = Math.max(tip[b], T[j]); }
+    const tipAt = x => { const b = Math.round((x - B0) / BIN); let m = 0; for (let k = b - 3; k <= b + 3; k++) if (k >= 0 && k < NB) m = Math.max(m, tip[k]); return m || L; };
+    // (the thumb: what sticks out past the index finger's edge, its line through it (the main axis of those points), from 2 cm
+    // before them to its tip; it is what joins that tip within 2 cm of the line (the mesh's own edges, and its seams' twins),
+    // turned from its middle on, to lie along the curled fingers. By the side alone, its half over the palm stayed)
+    const thW = new Float32Array(ids.length), thumb = new Uint8Array(ids.length), cand = [];
+    for (let j = 0; j < ids.length; j++) if (X[j] > edge + 0.006 && T[j] > 0.1 * L) cand.push(j);
+    let far = 0, tj = -1;
+    const root = new THREE.Vector3(), ax = new THREE.Vector3();
+    if (cand.length > 20) {
+      const m = new THREE.Vector3(), M3 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      for (const j of cand) m.x += T[j] / cand.length, m.y += X[j] / cand.length, m.z += H[j] / cand.length;
+      for (const j of cand) { const e = [T[j] - m.x, X[j] - m.y, H[j] - m.z]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) M3[a * 3 + b] += e[a] * e[b]; }
+      ax.set(1, 1, 0);
+      for (let k = 0; k < 24; k++) { const x = ax.x, y = ax.y, z = ax.z; ax.set(M3[0] * x + M3[1] * y + M3[2] * z, M3[3] * x + M3[4] * y + M3[5] * z, M3[6] * x + M3[7] * y + M3[8] * z).normalize(); }
+      if (ax.x < 0) ax.negate();   // (towards the fingers' end)
+      let s0 = Infinity, s1 = -Infinity;
+      for (const j of cand) { const sj = (T[j] - m.x) * ax.x + (X[j] - m.y) * ax.y + (H[j] - m.z) * ax.z; if (sj < s0) s0 = sj; if (sj > s1) { s1 = sj; tj = j; } }
+      root.copy(m).addScaledVector(ax, s0 - 0.02); far = s1 - s0 + 0.02;
+    }
+    if (tj >= 0) {
+      const at = j => { const s = ((T[j] - root.x) * ax.x + (X[j] - root.y) * ax.y + (H[j] - root.z) * ax.z) / far; return [s, Math.hypot(T[j] - root.x - ax.x * s * far, X[j] - root.y - ax.y * s * far, H[j] - root.z - ax.z * s * far)]; };
+      q.setFromUnitVectors(ax, new THREE.Vector3(0.35, -0.8, 0.5).normalize()); q.slerp(new THREE.Quaternion(), 1 - THUMB_TURN);
+      const of = new Map(ids.map((i, j) => [i, j])), nb = ids.map(() => []), ix = g.index.array, twin = new Map();
+      if (late()) yield;
+      for (let k = 0; k < ix.length; k += 3) for (let e = 0; e < 3; e++) { const a = of.get(ix[k + e]), b = of.get(ix[k + (e + 1) % 3]); if (a !== undefined && b !== undefined) { nb[a].push(b); nb[b].push(a); } }
+      for (let j = 0; j < ids.length; j++) { const key = `${Math.round(T[j] * 1e4)},${Math.round(X[j] * 1e4)},${Math.round(H[j] * 1e4)}`, o = twin.get(key); if (o === undefined) twin.set(key, j); else { nb[o].push(j); nb[j].push(o); } }
+      const todo = [tj], seen = new Uint8Array(ids.length); seen[tj] = 1;
+      while (todo.length) {
+        const j = todo.pop(), [s, r] = at(j); thumb[j] = 1; const a = Math.min(1, Math.max(0, (s - 0.15) / 0.3)), b = Math.min(1, Math.max(0, (THUMB_R - r) / 0.005));
+        thW[j] = a * a * (3 - 2 * a) * b * b * (3 - 2 * b);
+        for (const k of nb[j]) if (!seen[k]) { seen[k] = 1; const [sk, rk] = at(k); if (sk > 0.12 && sk < 1.2 && rk < THUMB_R) todo.push(k); }
+      }
+    }
+    if (late()) yield;
+    for (let j = 0; j < ids.length; j++) {
+      const i = ids[j], t = T[j], x = X[j], h = H[j], tw = thW[j];
+      let nt = t, nx = x, nh = h;
+      // (a finger: its knuckles at 50, 72.5 and 86% of the way to its tip, 85°, 100° and 60°, distal first, each blended over 6 mm)
+      const tp = tipAt(x), k0 = 0.5 * tp;
+      if (t > k0 - 0.006 && !thumb[j] && x < edge + 0.008) {   // (not the thumb, even where it is out of its turn: both made spikes)
+        const lf = tp - k0;
+        for (const [kt, ang] of [[k0 + 0.72 * lf, FIST_BEND[2]], [k0 + 0.45 * lf, FIST_BEND[1]], [k0, FIST_BEND[0]]]) {
+          const w = Math.min(1, Math.max(0, (t - kt + 0.003) / 0.006));   // (by where it is at rest: the joints nearer the hand have not moved it yet)
+          if (!(w > 0)) continue;
+          const a = ang * (w * w * (3 - 2 * w)), ca = Math.cos(a), sa = Math.sin(a), dt = nt - kt, dh = nh - h0;
+          nt = kt + dt * ca - dh * sa; nh = h0 + dt * sa + dh * ca;
+        }
+        nx = x - x * 0.2 * Math.min(1, Math.max(0, (t - k0) / Math.max(0.01, lf)));
+      }
+      if (tw > 0) {
+        v.set(nt - root.x, nx - root.y, nh - root.z).applyQuaternion(q);
+        nt += (root.x + v.x - nt) * tw; nx += (root.y + v.y - nx) * tw; nh += (root.z + v.z - nh) * tw;
+      }
+      const dt = nt - t, dx = (nx - x) * ts, dh = nh - h;
+      if (!dt && !dx && !dh) continue;
+      const o = i * 3;
+      d[o] += u.x * dt + A.x * dx + N.x * dh; d[o + 1] += u.y * dt + A.y * dx + N.y * dh; d[o + 2] += u.z * dt + A.z * dx + N.z * dh;
+      any = true;
+    }
+  }
+  if (!any) return -1;
+  (g.morphAttributes.position ||= []).push(new THREE.BufferAttribute(d, 3));
+  g.morphTargetsRelative = true;
+  return g.morphAttributes.position.length - 1;
+}
+const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns
 // A garment's colour at a point of a worn piece (tear 1) or a torn one (2): from afar its holes are a few darker patches,
 // the skin showing in the worst of them; a worn one, faded patches. By a noise in space (about 10 cm patches)
 function worn(c, tear, x, y, z, skin) {

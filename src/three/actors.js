@@ -1437,6 +1437,7 @@ export class Actors {
   poseBones(m, e, P, pz, lying, dt, game) {
     m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
+    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) ? 1 : 0;   // (the hands closed in the guard and its blows: three/mh/ingame.js fistMorph)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -2052,6 +2053,7 @@ const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_B
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
+const FIST = new Set(['punch', 'hook', 'cross', 'windup', 'pound', 'fist', 'cheer']);   // (gestures made with the fists closed)
 const REEL = { w: 13, z: 0.45, kick: 7, side: 10, max: 0.6, hw: 22, hz: 0.35, headKick: 9, headSide: 15, hmax: 0.55 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much; hw..hmax: the head's own spring)
 // On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
 const KNEEL = { thigh: 0.15, knee: 0.05 };
