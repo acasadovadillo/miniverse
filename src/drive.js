@@ -149,6 +149,8 @@ export class Drive {
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
     this.box = new Gearbox(this.S.engine); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
+    // (what it carries, kg: its boot, glovebox and big things, carbox.js; the chassis' mass is its kind's plus that: m)
+    this.cargo = Math.max(0, +game.vehicles?.box?.kgOf?.(id) || 0); this.m = this.S.mass + this.cargo;
     this.running = true;       // (false: its engine is off, as with the tank empty: no force, no revs, no fuel burnt; vehicles.js starts it)
     this.P = null; this.body = null; this.ctrl = null; this.ok = false; this.gone = false;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.gear = 1; this.sHeld = 0; this.hand = false;
@@ -171,9 +173,9 @@ export class Drive {
     P.prime(this.x, this.y);
     const R = P.R, S = this.S, h = P.heightAt(this.x, this.y) ?? w.surfaceAt(this.x, this.y);
     const L = P.toLocal(this.x, this.y, h + 0.12);
-    const [ix, iy, iz] = inertia(S);
+    const [ix, iy, iz] = inertia(S, this.m);
     this.body = P.body(R.RigidBodyDesc.dynamic().setTranslation(L.x, L.y, L.z).setRotation(quatYaw(this.a))
-      .setAdditionalMassProperties(S.mass, { x: 0, y: S.com, z: S.comZ || 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 })
+      .setAdditionalMassProperties(this.m, { x: 0, y: S.com, z: S.comZ || 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 })
       .setCcdEnabled(true).setCanSleep(false).setLinearDamping(S.damping ?? 0.02).setAngularDamping(0.4));
     this.col = P.collider(R.ColliderDesc.cuboid(...S.half).setTranslation(0, S.boxY, S.boxZ).setDensity(0).setFriction(0.3).setRestitution(0.05), this.body);
     P.onContact(this.col, e => this.contact(e));
@@ -191,13 +193,21 @@ export class Drive {
     this.ok = true;
     return true;
   }
+  // What it carries changed (kg, carbox.js): the chassis heavier or lighter, so it speeds up, brakes and rolls on by its whole mass
+  setCargo(kg) {
+    const S = this.S;
+    this.cargo = Math.max(0, +kg || 0); this.m = S.mass + this.cargo;
+    if (!this.body) return;
+    const [ix, iy, iz] = inertia(S, this.m);
+    this.body.setAdditionalMassProperties(this.m, { x: 0, y: S.com, z: S.comZ || 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 }, true);
+  }
   // Physics3D's owner: where the world is built round
   focus() { return { x: this.x, y: this.y }; }
 
   // ---------- each step (Physics3D: before, the world's step, after) ----------
   before(h) {
     if (!this.ok) return;
-    const t0 = performance.now(), S = this.S, K = this.keys, c = this.ctrl, b = this.body;
+    const t0 = performance.now(), S = this.S, K = this.keys, c = this.ctrl, b = this.body, M = this.m;
     if (++this.n % MOVER_EVERY === 1) this.syncMovers();
     const fwd = this.forward(), lv = b.linvel(), v = this.v = lv.x * fwd.x + lv.z * fwd.z, av = Math.abs(v);
     // The ground under its middle (once a tile), and water
@@ -245,7 +255,7 @@ export class Drive {
     // Brakes: the wheels' own (an impulse a step, a wheel) only stop it in proportion to its speed (from 20 m/s, 0.35 g on
     // average, m-coche), so the foot brake also pushes the body back itself (FOOT_G at most, the ground's grip allowing, with
     // a wheel on the ground); the handbrake locks the rear ones
-    const per = S.mass * G / 4 * h, footB = this.brake * per * 0.85, coast = stall ? per * 0.85 : !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
+    const per = M * G / 4 * h, footB = this.brake * per * 0.85, coast = stall ? per * 0.85 : !this.throttle && !this.brake ? (av < 0.3 ? per * 0.4 : per * 0.03) : 0;
     const front = S.drive === 'front';
     for (let i = 0; i < 4; i++) {
       const rear = i >= 2, handOn = this.hand && rear;
@@ -257,8 +267,8 @@ export class Drive {
     }
     c.updateVehicle(h, WHEEL_FILTER);
     // Rolling resistance and the air (and the water), against the way it goes
-    const roll = crr * S.mass * G * Math.min(1, av / 0.5), air = (S.air ?? AIR) * v * v, water = depth > 0.3 ? S.mass * Math.min(4, depth * 3) * av * 0.25 : 0;
-    const bk = stall ? 1 : this.brake, foot = bk && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, bk * FOOT_G * G * Math.min(1, mu) * h) * S.mass : 0;
+    const roll = crr * M * G * Math.min(1, av / 0.5), air = (S.air ?? AIR) * v * v, water = depth > 0.3 ? M * Math.min(4, depth * 3) * av * 0.25 : 0;
+    const bk = stall ? 1 : this.brake, foot = bk && c.wheelIsInContact(0) + c.wheelIsInContact(1) + c.wheelIsInContact(2) + c.wheelIsInContact(3) ? Math.min(av, bk * FOOT_G * G * Math.min(1, mu) * h) * M : 0;
     const drag = (roll + air + water) * Math.sign(v) * h + foot * Math.sign(v);
     if (drag) b.applyImpulse({ x: -fwd.x * drag, y: 0, z: -fwd.z * drag }, true);
     // The engine through its gearbox (the revs and the load, for the fuel, the sound and the dashboard); the fuel by them
@@ -386,8 +396,8 @@ export function addDent(list, n) {
   return out;
 }
 
-function inertia(S) {
-  const w = S.half[0] * 2, h = S.half[1] * 2 + 0.4, l = S.half[2] * 2, m = S.mass / 12;
+function inertia(S, mass = S.mass) {
+  const w = S.half[0] * 2, h = S.half[1] * 2 + 0.4, l = S.half[2] * 2, m = mass / 12;
   return [m * (h * h + l * l), m * (w * w + l * l), m * (w * w + h * h)];
 }
 const clamp01 = v => Math.max(0, Math.min(1, v));
