@@ -1,8 +1,9 @@
-// Motor vehicles in the world (ROADMAP Phase 1): the first one is the 4x4 (kind 'offroad', its names in brands.js).
+// Motor vehicles in the world (ROADMAP Phase 1): the 4x4 (kind 'offroad') and the supermini (kind 'hatch'; their names in
+// brands.js, their numbers in drive.js SPEC; a record without a kind, or of a kind this game does not know, is a 4x4's).
 //   - Each vehicle is a record of the world in the chunk where it was parked (world/vehiclerec.js: d.vehicles[id] = { k, x, y,
 //     a, f, dm, o, by }), saved with the world and sent to everybody as any change of a chunk. It is never part of a player's
-//     save. One stands parked in the village from day one for everybody (id 'village', by the road south of the plaza: seed),
-//     and an op can make more (/summon offroad).
+//     save. Two stand parked in the village from day one for everybody (VILLAGE_FLEET: the 4x4, id 'village', and the
+//     supermini, id 'village_hatch', by the roads round the plaza: seed), and an op can make more (/summon offroad, /summon hatch).
 //   - Who drives it is the record's by. As the wheelbarrow and the cart (barrow.js arbitrate), whoever runs the world decides
 //     (decides(): alone, your game; together, the host's or the world server's): a guest writes by = itself and waits for the
 //     word (its own change coming back, onHostOps); the host takes it only if nobody drives it, the guest is near it and it
@@ -64,6 +65,10 @@ import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 
 export const VILLAGE_ID = 'village';
+// The village's vehicles, made once per world each (seed): its id and kind, the first one's spot nearest the plaza and each
+// next one's at least FLEET_GAP m from those before it
+export const VILLAGE_FLEET = [{ id: VILLAGE_ID, k: 'offroad' }, { id: 'village_hatch', k: 'hatch' }];
+const FLEET_GAP = 9;
 const OFF = apagada('vehiculos') || apagada('vehicles');
 const me = () => Profile.id || 'me';
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -331,9 +336,9 @@ export class Vehicles {
     for (const [id, R] of this.remote) {
       const P = here && g.time - R.at < LIVE_FOR && R.rpm !== 0 ? this.shown.get(id) || R.last : null;
       if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > HEAR.far + 10) { if (R.eng) { R.eng.stop(); R.eng = null; } continue; }
-      const th = R.th ?? 0.4, rpm = Number.isFinite(R.rpm) ? R.rpm : (R.box ||= new Gearbox()).step(R.v, th, dt, R.v < -0.3).rpm;
-      // (a voice made as its engine has just started: the starter heard too)
-      if (!R.eng) { R.eng = engineVoice({ remote: true }).at(P.x, P.y, P.h); if (g.time - R.born < 1.5) R.eng.start(); }
+      const th = R.th ?? 0.4, ek = specOf(this.find(id)?.rec.k).engine, rpm = Number.isFinite(R.rpm) ? R.rpm : (R.box ||= new Gearbox(ek)).step(R.v, th, dt, R.v < -0.3).rpm;
+      // (a voice made as its engine has just started: the starter heard too; its kind's engine)
+      if (!R.eng) { R.eng = engineVoice({ remote: true, kind: ek }).at(P.x, P.y, P.h); if (g.time - R.born < 1.5) R.eng.start(); }
       R.eng.at(P.x, P.y, P.h).set(rpm, th, th);
     }
   }
@@ -346,7 +351,7 @@ export class Vehicles {
     if (S.seat === 0 && D?.ok) { v = D.v; fuel = D.fuel; dm = D.dm; gear = D.rpm ? D.box.gear : 0; }
     else { const R = this.remote.get(S.id); if (R && this.game.time - R.at < LIVE_FOR) { v = R.v || 0; gear = Number.isInteger(R.g) ? R.g : 0; } }
     if (!Dashboard.shown) Dashboard.show();
-    Dashboard.update({ kmh: v * 3.6, fuel: fuel / T, cond: 1 - dm / 1000, gear });
+    Dashboard.update({ kmh: v * 3.6, fuel: fuel / T, cond: 1 - dm / 1000, gear, name: this.name(e.rec.k) });
   }
   // The one this player drives, each step: is it still theirs; the record every few seconds; what it hit; 'vh'
   driving(dt) {
@@ -441,18 +446,23 @@ export class Vehicles {
     for (const [id, R] of this.remote) if (R.by === pid) { R.eng?.stop(); this.remote.delete(id); }
   }
 
-  // ---------- the one of the village ----------
-  // Once per world (whoever decides): if there is no vehicle with the village's id, one parked by the road south of the plaza,
-  // along it, on free grass (no path, garden, plaza or house under it, nothing built, no water), the nearest to the plaza
+  // ---------- the ones of the village ----------
+  // Once per world (whoever decides), each of VILLAGE_FLEET there is no vehicle of its id for: parked by a road round the
+  // plaza, along it, on free grass (no path, garden, plaza or house under it, nothing built, no water), the nearest to the
+  // plaza, and not within FLEET_GAP m of the others of the fleet (where they were left, or where they were made)
   seed() {
-    const g = this.game, w = g.world;
-    if (this.list.some(v => v.id === VILLAGE_ID) || findVehicle(w, VILLAGE_ID)) return;
-    const at = this.villageSpot();
-    if (at) { this.spawn('offroad', at.x, at.y, at.a, VILLAGE_ID); console.log(`[vehicles] the village's ${this.name('offroad')} parked at ${at.x}, ${at.y}`); }
+    const g = this.game, w = g.world, taken = [];
+    for (const { id, k } of VILLAGE_FLEET) {
+      const there = this.list.find(v => v.id === id)?.rec || findVehicle(w, id)?.rec;
+      if (there) { taken.push(there); continue; }
+      const at = this.villageSpot(null, k, taken);
+      if (at && this.spawn(k, at.x, at.y, at.a, id)) { taken.push(at); console.log(`[vehicles] the village's ${this.name(k)} parked at ${at.x}, ${at.y}`); }
+    }
   }
-  // (diag: an array, for the tests: each candidate looked at and why it was not taken)
-  villageSpot(diag = null) {
-    const w = this.game.world, S = specOf('offroad'), [hx, hy, cz] = S.foot, out = [];
+  // (diag: an array, for the tests: each candidate looked at and why it was not taken; k: the kind, its footprint; away: the
+  // places it must keep FLEET_GAP m from, [{ x, y }])
+  villageSpot(diag = null, k = 'offroad', away = []) {
+    const w = this.game.world, S = specOf(k), [hx, hy, cz] = S.foot, out = [];
     for (const road of villagePaths()) for (let i = 0; i + 1 < road.length; i++) {
       const [ax, ay] = road[i], [bx, by] = road[i + 1], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
       if (!(L > 0)) continue;
@@ -464,7 +474,7 @@ export class Vehicles {
     }
     out.sort((a, b) => a.d - b.d);
     for (const c of out) {
-      const why = this.free(w, obb(c.x, c.y, hx + 0.3, hy + 0.3, c.a), c.x, c.y);
+      const why = away.some(o => Math.hypot(dxOf(o.x, c.x), o.y - c.y) < FLEET_GAP) ? 'fleet' : this.free(w, obb(c.x, c.y, hx + 0.3, hy + 0.3, c.a), c.x, c.y);
       if (diag) diag.push({ x: r2(c.x), y: r2(c.y), why });
       if (!why) return { x: r2(c.x - Math.sin(c.a) * cz), y: r2(c.y - Math.cos(c.a) * cz), a: r2(c.a) };
     }
@@ -489,8 +499,8 @@ export class Vehicles {
   // ---------- getting in and out ----------
   // The doors of a pose: [front left (the driver's), front right, rear left, rear right, tailgate], each { x, y, h, door }
   doors(P, k) {
-    const S = specOf(k), w = S.foot[0] + 0.25, back = S.foot[2] - S.foot[1] - 0.3;
-    return [[w, 0.25], [-w, 0.25], [w, -0.5], [-w, -0.5], [0, back]].map(([lx, lz], door) => { const [x, y, h] = pointOf(P, lx, 0, lz); return { x, y, h, door }; });
+    const S = specOf(k), w = S.foot[0] + 0.25, back = S.foot[2] - S.foot[1] - 0.3, [zf, zr] = S.doorZ || [0.25, -0.5];
+    return [[w, zf], [-w, zf], [w, zr], [-w, zr], [0, back]].map(([lx, lz], door) => { const [x, y, h] = pointOf(P, lx, 0, lz); return { x, y, h, door }; });
   }
   // The seats a door gets in to, its own first ([] for the tailgate, and for a kind without them)
   doorSeats(k, door) { const S = specOf(k); return (S.doorOf || [[0], [1]]).map((ds, seat) => (ds.includes(door) ? seat : -1)).filter(s => s >= 0 && s < S.seats.length).sort((a, b) => (a === door ? -1 : b === door ? 1 : a - b)); }
@@ -579,7 +589,7 @@ export class Vehicles {
     if (this.drive !== D) { D.stop(); return false; }
     if (!ok) { this.drive = null; D.stop(); this.say(t('vehicle.no_physics')); this.getOut(true); return false; }
     // (the engine: the starter and its catching; an empty tank, silent)
-    this.eng = engineVoice();
+    this.eng = engineVoice({ kind: specOf(e.rec.k).engine });
     if (D.fuel > 0) this.eng.start(); else this.say(t('vehicle.no_fuel'));
     return true;
   }
@@ -777,7 +787,7 @@ export class Vehicles {
     R.v = Number.isFinite(m.v) ? Math.max(-40, Math.min(40, m.v)) : 0; R.s = Number.isFinite(m.s) ? m.s : 0; R.at = g.time;
     // (its engine: revs, 0 if it is dead; the throttle; the gear. An older game sends none: guessed from its speed, sound)
     if (R.rpm === 0 && m.e > 0 || R.born === undefined) R.born = g.time;   // (its engine starting now)
-    R.rpm = Number.isFinite(m.e) ? Math.max(0, Math.min(6000, m.e)) : undefined; R.th = Number.isFinite(m.th) ? Math.max(0, Math.min(1, m.th)) : undefined; R.g = Number.isInteger(m.g) && Math.abs(m.g) <= 9 ? m.g : undefined;
+    R.rpm = Number.isFinite(m.e) ? Math.max(0, Math.min(7000, m.e)) : undefined; R.th = Number.isFinite(m.th) ? Math.max(0, Math.min(1, m.th)) : undefined; R.g = Number.isInteger(m.g) && Math.abs(m.g) <= 9 ? m.g : undefined;
     R.l = Number.isInteger(m.l) && m.l > 0 ? m.l & LAMP_MOST : 0;   // (its lamps: none from an older game)
     R.last = { x: wrapX(m.x), y: m.y, h: m.h, a: m.a, p: m.p || 0, r: m.r || 0 };
     if (this.decides()) this.lastLive.set(m.id, { x: wrapX(m.x), y: m.y, a: m.a, by: peer.id, at: g.time });
