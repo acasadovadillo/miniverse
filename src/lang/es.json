@@ -5445,7 +5445,7 @@
  "item.fuel_can_empty.desc": "Un bidón de gasóleo ya vertido en un vehículo. Bruno lo vuelve a llenar en la herrería por menos que uno nuevo.",
  "item.fuel_can_empty.g": "m",
  "shop.refill.name": "Llenar: {item}",
- "shop.refill.offer": "{price} 🪙 cada uno · llevas {n} vacíos",
+ "shop.refill.offer": "{price} 🪙 cada uno · {n, plural, one {llevas # vacío} other {llevas # vacíos}}",
  "shop.refill.btn": "Llenar 1",
  "shop.refill.done": "Llenado: {n} × {item, lower}.",
  "shop.refill.no_room": "No te cabe: no llevas sitio libre"
