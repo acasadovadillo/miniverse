@@ -45,6 +45,7 @@ const POSES = ['sit', 'floorSit', 'lie', 'floorLie'];   // las posturas, por su 
 const poseIndex = kind => (kind === 'bath' ? 0 : POSES.indexOf(kind));
 const BLOB_EVERY = 0.25, TIME_EVERY = 1, HERD_EVERY = 0.2;   // lo de todos, la hora y por dónde van los animales
 const HERD_FULL = 5;                       // s: the whole herd again, changed or not (sendHerd)
+const HERD_AGAIN = 1;                      // s: after a whole herd for somebody new or an animal come or gone, another one this soon
 const FULL_EVERY = 30;                     // (quien lleva el mundo) cada cuánto manda entera la foto de lo de todos por elementos
 const HERD_SNAP = 8;                      // m: an animal the host has put farther than this is put there too (a called horse's jump-in)
 const SNAP = 4;                           // si alguien aparece a más de tantas casillas de donde estaba, salta allí
@@ -1238,12 +1239,14 @@ export class Live {
   // (whoever runs the world) Where the animals and the children are: only those that changed since the last 'herd' (before,
   // all of them five times a second, ~13 KB/s with 60 animals). All of them every HERD_FULL s, and at once when somebody
   // comes in or an animal comes or goes, for whoever missed one. Each entry carries its id, so a game from before places
-  // the ones that come by it and leaves the others where they are, as it does now
+  // the ones that come by it and leaves the others where they are, as it does now. A new animal reaches the others by the
+  // items ('put', every BLOB_EVERY, apart): a herd that gets there first is skipped for it, so after such a one another
+  // whole herd goes HERD_AGAIN s later (not the next HERD_FULL: a calf born standing still was seen at home for 5 s)
   sendHerd() {
     const g = this.game, S = (this.herdSent ||= new Map()), T = this.timers, p = [];
-    const who = `${g.ranch.animals.length}|${[...this.peers].filter(([, q]) => q.playing).map(([c]) => c).join()}`;
-    const all = !(T.herdFull < HERD_FULL) || who !== this.herdWho;
-    if (all) { T.herdFull = 0; this.herdWho = who; S.clear(); }
+    const who = `${g.ranch.animals.length}|${g.ranch.animals.at(-1)?.id}|${[...this.peers].filter(([, q]) => q.playing).map(([c]) => c).join()}`;
+    const fresh = who !== this.herdWho, all = fresh || !(T.herdFull < HERD_FULL);
+    if (all) { T.herdFull = fresh ? HERD_FULL - HERD_AGAIN : 0; this.herdWho = who; S.clear(); }
     for (const a of g.ranch.animals) {
       const e = [r2(a.x), r2(a.y), a.inside ? 1 : 0, a.grazing ? 1 : 0, a.id, ...herdTail(a, g.time)], key = e.join();
       if (S.get(a.id) !== key) { S.set(a.id, key); p.push(e); }
