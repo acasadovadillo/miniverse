@@ -41,7 +41,7 @@ export function carKey(code, down, now = performance.now()) {
   }
   return true;
 }
-// Everything let go without acting: no tap nor hold; up() for a key held (the horn stops)
-export function forgetCarKeys() { for (const E of new Set(byCode.values())) { E.th?.forget(); if (E.held) { E.held = false; E.spec.up?.(E.codes[0]); } } }
+// Everything let go without acting: no tap nor hold; end() for a hold that had acted (a flash ends), up() for a key held (the horn stops)
+export function forgetCarKeys() { for (const E of new Set(byCode.values())) { if (E.th?.done) E.spec.end?.(); E.th?.forget(); if (E.held) { E.held = false; E.spec.up?.(E.codes[0]); } } }
 // (the tests) What is registered
 export const carKeysTaken = () => [...byCode.keys()];
