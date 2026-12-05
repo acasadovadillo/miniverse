@@ -1,6 +1,6 @@
 // Motor vehicles in the world (ROADMAP Phase 1): the 4x4 (kind 'offroad') and the supermini (kind 'hatch'; their names in
-// brands.js, their numbers in drive.js SPEC; a record of a kind this game does not know is drawn and driven as a 4x4, and
-// one without a kind is no vehicle at all: world/vehiclerec.js cleanVehicle drops it; every record ever made has one).
+// brands.js, their numbers in drive.js SPEC; a record of a kind this game does not know is driven as a 4x4 but drawn as
+// nothing (vehicle3d.js has no file for it), and one without a kind is no vehicle at all: world/vehiclerec.js cleanVehicle drops it; every record ever made has one).
 //   - Each vehicle is a record of the world in the chunk where it was parked (world/vehiclerec.js: d.vehicles[id] = { k, x, y,
 //     a, f, dm, o, by }), saved with the world and sent to everybody as any change of a chunk. It is never part of a player's
 //     save. Two stand parked in the village from day one for everybody (VILLAGE_FLEET: the 4x4, id 'village', and the
