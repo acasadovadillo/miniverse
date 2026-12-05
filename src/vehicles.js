@@ -35,6 +35,7 @@
 //     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far. The dashboard (ui/dashboard.js)
 //     shows the speed, the gear, the fuel and the condition to whoever sits in one. It is started and stopped at will (the
 //     first W or K, carengine.js; the record's en) and may be left running parked; the radio is carradio.js (the record's rd).
+//   - Refuelling pours the can for POUR s (the watering can's gesture) and leaves it empty (fuel_can_empty).
 // ?vehiculos=0 (opciones.js): this game draws, seeds and drives none (whoever runs the world still keeps the records right).
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
@@ -65,6 +66,7 @@ import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
+import { GESTURE_DUR } from './gestures.js';
 
 export const VILLAGE_ID = 'village';
 const OFF = apagada('vehiculos') || apagada('vehicles');
@@ -100,6 +102,8 @@ const RACE_EVERY = 0.5;          // s between two looks for another player in th
 export const CHASE_ZOOMS = 3;    // the chase camera's distances: near, mid, far (Settings.v.carZoom; three/vehicles3d.js)
 const CTL_NEAR = 6;              // m from it: a player not seated in it may change its parts and switches (vehicle_ctl)
 const CTL_FRESH = 2;             // s (whoever decides): a field a claim changed is not undone by the driver's older copy
+const POUR = [2, 4];             // s pouring a can: a few litres, the shortest; a whole can, the longest
+const POUR_MOVE = 0.35;          // m: moving farther from where the pouring began stops it (nothing poured, the can kept)
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
 // to do, or somebody drives it
@@ -256,6 +260,7 @@ export class Vehicles {
     this.idleEng = new Map();  // id → the voice of one idling with nobody at the wheel (carengine.js idleVoices)
     this.idleAt = new Map();   // (whoever decides) id → when one idling parked last had its fuel written (carengine.js idleBurn)
     this.anyIdle = false;      // (scan) one of the world's is idling with nobody at the wheel
+    this.pour = null;          // a can being poured into one: { id, add, until, x, y, gest }
     this.radio = new CarRadio(this);
     engineKeys(this);
   }
@@ -270,7 +275,7 @@ export class Vehicles {
     for (const R of this.remote.values()) R.eng?.stop({ now: true });
     Dashboard.hide();
     if (this.seat) this.footBack();
-    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.ign.stop();
+    this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
     this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
     this.list = []; this.dirty = true; this.listT = Infinity;
@@ -333,6 +338,7 @@ export class Vehicles {
     this.walls();
     if (this.remote.size) this.sound(dt);
     if (this.anyIdle || this.idleEng.size) idleVoices(this);
+    if (this.pour) this.pouring();
     this.radio.update();
     if (this.seat || Dashboard.shown) this.gauges();
   }
@@ -899,14 +905,35 @@ export class Vehicles {
       : t(this.game.admin ? 'vehicle.repair_free' : 'vehicle.repair', { name, cond: Math.round(100 - (e.rec.dm || 0) / 10), cost: matText(FIX_COST) });
     return { text: why || text, run: () => (tool === 'fuel' ? this.refuel(id) : this.repair(id)) };
   }
-  // A can poured in: all of it that fits (the rest of the can is spilt). Whoever decides writes it; a guest asks
+  // A can poured in: all of it that fits (the rest of the can is spilt), for POUR s with the watering can's gesture; then the
+  // can is left empty (fuel_can_empty: the smithy fills it again). Moving away, or the can out of the hand, stops it first and
+  // nothing is poured. Whoever decides writes it; a guest asks
   refuel(id) {
-    const g = this.game, why = this.cantService(id, 'fuel');
+    const g = this.game, p = g.player, why = this.pour ? t('vehicle.cant') : this.cantService(id, 'fuel');
     if (why) { this.say(why); return false; }
-    const e = this.find(id), S = specOf(e.rec.k), add = Math.min(FUEL_CAN_CL, S.tank - (e.rec.f ?? S.tank)), cost = [['fuel_can', 1]], pays = !g.admin;
+    const e = this.find(id), S = specOf(e.rec.k), add = Math.min(FUEL_CAN_CL, S.tank - (e.rec.f ?? S.tank));
+    const s = this.spot(this.shown.get(id) || this.parkedPose(id, e.rec), e.rec.k, 'fuel'), dx = dxOf(s.x, p.x), dy = s.y - p.y, d = Math.hypot(dx, dy);
+    if (d > 0.3) p.face = { x: dx / d, y: dy / d };
+    this.pour = { id, add, until: g.time + POUR[0] + (POUR[1] - POUR[0]) * Math.max(0, Math.min(1, add / FUEL_CAN_CL)), x: p.x, y: p.y, gest: 0 };
+    return true;
+  }
+  // Each step while pouring: the gesture again as each one ends; stopped if the player moved, let go of the can or it can no
+  // longer be filled; poured when its time is up
+  pouring() {
+    const g = this.game, p = g.player, P = this.pour, G = g.gather;
+    if (!p || Math.hypot(dxOf(p.x, P.x), p.y - P.y) > POUR_MOVE || g.inv?.held?.id !== 'fuel_can' || this.cantService(P.id, 'fuel')) { this.pour = null; return; }
+    if (g.time >= P.gest) { G.cooldown = GESTURE_DUR.regar; G.swing = 0.25; G.swingItem = 'fuel_can'; G.swingKind = 'regar'; G.swingDur = GESTURE_DUR.regar; P.gest = g.time + GESTURE_DUR.regar; }
+    if (g.time < P.until) return;
+    this.pour = null;
+    this.poured(P.id, P.add);
+  }
+  // The can's diesel in (paid: the can taken, an empty one given; undone if whoever decides says no)
+  poured(id, add) {
+    const g = this.game, e = this.find(id), S = specOf(e.rec.k), cost = [['fuel_can', 1]], pays = !g.admin;
     if (pays && !g.build.spend(cost)) { this.say(t('build.why.lack', { what: matText(cost) })); return false; }
+    if (pays) g.build.giveBack([['fuel_can_empty', 1]]);
     const done = f => { Audio.plop?.(); g.gather?.float(t('vehicle.refuelled', { l: Math.round(add / 100), fuel: Math.round(f / 100), tank: Math.round(S.tank / 100) }), '#c8f0b0'); };
-    return this.service(id, e, 'vehicle_fuel', { cl: add }, r => fuelUp(r, add), done, () => pays && g.build.giveBack(cost));
+    return this.service(id, e, 'vehicle_fuel', { cl: add }, r => fuelUp(r, add), done, () => { if (pays) { g.inv.remove('fuel_can_empty', 1); g.build.giveBack(cost); } });
   }
   // A stroke of the hammer: a quarter of the damage and its worst dent (the hammer wears a use, as on a building)
   repair(id) {
