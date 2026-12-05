@@ -7,6 +7,8 @@
 //   - The keys are smoothed (the game's keys object, input.js): the throttle and the brake ramp in and out, the steering eases
 //     in and back and turns less the faster it goes, S brakes and, once stopped, reverses; W does the opposite; Space is the
 //     handbrake (the rear wheels lock and slide).
+//     With nobody at the wheel (vehicles.js releaseWheel: no keys, auto a soft brake) it rolls on, the steering back to the
+//     middle, until it stops.
 //   - The ground under it (asked per tile, cached): grip (the wheels' friction slip), rolling resistance and the top speed
 //     each surface allows: about 25 m/s on roads and paths, less on grass, forest, sand, mud and snow; rain makes the soil
 //     slipperier and heavier. Deep water slows it hard (the bed is the ground: physics3d.js), and past DROWN the engine only
@@ -127,6 +129,7 @@ export class Drive {
     this.box = new Gearbox(); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     this.P = null; this.body = null; this.ctrl = null; this.ok = false; this.gone = false;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.gear = 1; this.sHeld = 0; this.hand = false;
+    this.auto = 0;             // (nobody at the wheel: a soft brake, 0..1, on top of the keys, none then; vehicles.js releaseWheel)
     this.v = 0; this.vPrev = null; this.ground = 'grass'; this.groundAt = ''; this.cache = new Map();
     this.prev = null; this.cur = null; this.n = 0;
     this.movers = new Map();   // key → { body, collider, kind, id, off }
@@ -192,6 +195,7 @@ export class Drive {
       if (!down && !up && av < 0.2) this.gear = 1;
     }
     if (this.gear < 0 && up && v >= -RAMP.still) { this.gear = 1; wantT = 1; wantB = 0; }
+    if (this.auto) { wantT = 0; wantB = Math.max(wantB, this.auto); }   // (let go of: it rolls on to a stop, braking softly)
     this.throttle = ramp(this.throttle, wantT, RAMP.throttleIn * h, RAMP.throttleOut * h);
     this.brake = ramp(this.brake, wantB, RAMP.brakeIn * h, RAMP.brakeOut * h);
     this.hand = !!K.space;
