@@ -13,6 +13,17 @@
 //         frame (cm: x left, y up, z forwards; three/vehicle3d.js) and how deep (cm, 1..DENT_DEEP). None: as new
 //     o   whose it is (a player's id; none: nobody's)
 //     by  who drives it now (a player's id), while somebody does: as d.pushed's by, the host arbitrates it in Phase 1
+//   Its parts and switches (PLAN-coche-interior §2, «Dónde viaja cada estado»): whole numbers, each up to CTL's; a field at 0 is
+//   not written (absent is 0), so a record without them is as before. The driver writes them with the record (vehicles.js
+//   arbitrateVehicles' whitelist); anybody else asks whoever runs the world with the claim vehicle_ctl, always with the final
+//   value (never "the next one"): the last one wins
+//     dr  open: the doors, the tailgate, the bonnet, the glovebox (DOOR's bits; a door's bit is 1 << its index in doors())
+//     wn  windows down (WINDOW's bits, one per front and rear seat; the high four kept for broken ones, later)
+//     lk  1: locked. Only by its owner or their couple; one of nobody's (the village's) never
+//     lt  lamps left on while parked (LAMP's bits: the hazards, the dipped headlamps…; put out when the world loads)
+//     en  1: its engine runs (put to 0 when the world loads)
+//     rd  the radio's station (1..RADIO_MOST); absent: off
+//     ab  1: nobody at the wheel, though by still simulates it (let go of while moving: it rolls on to a stop)
 //   Any other field is kept as it is (what a newer version adds: an older game moves the vehicle without losing it).
 //
 // A vehicle being driven keeps its record where it was, written again when it stops or every few seconds (Phase 1 decides how
@@ -25,6 +36,15 @@ import { wrapIndex, wrapX } from './planet.js';
 export const VEHICLES = 'vehicles';   // (the chunk's field)
 const ID_RE = /^[A-Za-z0-9_-]{1,24}$/, KIND_RE = /^[a-z][a-z0-9_]{0,23}$/, WHO_MOST = 80;
 export const DENTS_MOST = 6, DENT_DEEP = 16;
+// The record's parts and switches (above): each one's highest value. Their bits, in one place
+export const DOOR = { FL: 1, FR: 2, RL: 4, RR: 8, TAIL: 16, BONNET: 32, GLOVEBOX: 64 };
+export const WINDOW = { FL: 1, FR: 2, RL: 4, RR: 8 };
+export const WINDOW_OF_SEAT = [WINDOW.FL, WINDOW.FR, WINDOW.RL, WINDOW.RR, 0];   // (the rear middle seat has none)
+export const RADIO_MOST = 15;
+export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST, ab: 1 };
+export const CTL_FIELDS = Object.keys(CTL);
+// One of the fields above from outside: its whole number within its range, else 0 (absent)
+export const ctlValue = (f, v) => (Object.prototype.hasOwnProperty.call(CTL, f) && Number.isInteger(v) && v > 0 && v <= CTL[f] ? v : 0);
 // The most seats any kind has (drive.js SPEC.seats: a player's st.vs seat is an index under it; live.js)
 export const SEATS_MOST = 5;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -41,6 +61,9 @@ export function cleanVehicle(r) {
   if (r.dm !== undefined) { if (Number.isFinite(r.dm)) o.dm = int(r.dm, 0, 1000); else delete o.dm; }
   if (r.dn !== undefined) { const dn = cleanDents(r.dn); if (dn.length) o.dn = dn; else delete o.dn; }
   for (const k of ['o', 'by']) if (r[k] !== undefined && !(typeof r[k] === 'string' && r[k] && r[k].length <= WHO_MOST)) delete o[k];
+  for (const f of CTL_FIELDS) if (r[f] !== undefined) { const v = ctlValue(f, r[f]); if (v) o[f] = v; else delete o[f]; }
+  if (!o.o) delete o.lk;   // (nobody's: never locked)
+  if (!o.by) delete o.ab;
   return o;
 }
 

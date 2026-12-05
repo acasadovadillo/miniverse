@@ -27,6 +27,10 @@
 //     for an iron ingot, as new only with an anvil or a workbench near (else patched up to FIELD_FIX). Whoever decides does it
 //     (alone, the host, the world server); a guest asks with a claim (claims.js: vehicle_fuel, vehicle_fix) and is paid back if
 //     it is refused.
+//   - Its parts and switches (doors open, windows, lock, lamps left on, engine, radio: world/vehiclerec.js CTL) are fields of the
+//     record with their final values. The driver writes them with the record (arbitrateVehicles' whitelist); anybody else, and
+//     the driver too, with ctl(id, field, v): whoever decides checks (ctlAllowed: seated in it or near, its owner for the lock)
+//     and writes it, a guest asks with a claim (vehicle_ctl) and sees its change meanwhile (ctlOf).
 //   - The engine is heard (enginesound.js): the driver's own voice follows the physics' revs; the others' are made from the revs
 //     and throttle of their 'vh' (e, th), where they are drawn, out of earshot past HEAR.far. The dashboard (ui/dashboard.js)
 //     shows the speed, the gear, the fuel and the condition to whoever sits in one.
@@ -42,7 +46,7 @@ import { reportFault } from './faults.js';
 import { Track } from './interp.js';
 import { Physics3D } from './physics3d.js';
 import { Drive, specOf, KNOCK_V } from './drive.js';
-import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle } from './world/vehiclerec.js';
+import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT } from './world/vehiclerec.js';
 import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { CHUNK } from './world/gen.js';
@@ -90,6 +94,8 @@ const FIX_SLACK = 5;   // tiles: whoever decides looks for the station round the
 const FULL_SLACK = 100;          // cl: a tank this near full takes no can
 const RACE_EVERY = 0.5;          // s between two looks for another player in this player's seat (not the driver's: by decides it)
 export const CHASE_ZOOMS = 3;    // the chase camera's distances: near, mid, far (Settings.v.carZoom; three/vehicles3d.js)
+const CTL_NEAR = 6;              // m from it: a player not seated in it may change its parts and switches (vehicle_ctl)
+const CTL_FRESH = 2;             // s (whoever decides): a field a claim changed is not undone by the driver's older copy
 
 // The record's fuel and repairs (the world's object, changed in place; pure, for whoever decides and the claims). false: nothing
 // to do, or somebody drives it
@@ -124,6 +130,34 @@ function stationAt(w, x, y, reach) {
   for (const [ox, oy] of from) for (const o of w.placedNear(wrapX(x + ox), y + oy, reach + Math.SQRT2 * H)) if (FIX_AT.has(o.placed) && w.placedDist(o, x, y) < reach) return true;
   return false;
 }
+// Whether a player (by, seated in it at seat, or -1; near: standing within CTL_NEAR) may set a part or switch of a record r (f
+// one of CTL's but ab, which only its driver writes) to v. ours(owner, by) as Vehicles.ours. Pure: whoever decides asks it
+// for a claim, and the player asking before sending it. Locked, only its owners change anything from outside; who sits
+// inside still may. Windows: each seat its own, the driver all. Lamps left on (lt): only with nobody at the wheel, or its
+// driver. The engine: its driver; with nobody at the wheel, whoever may drive it. The radio: anybody inside
+export function ctlAllowed(r, f, v, { by, seat = -1, near = false, ours = () => true } = {}) {
+  if (!isMap(r) || !by || !CTL_FIELDS.includes(f) || f === 'ab' || !(seat >= 0 || near)) return false;
+  const mine = !!r.o && ours(r.o, by), cur = r[f] || 0;
+  if (r.lk && !mine && seat < 0) return false;
+  switch (f) {
+    case 'lk': return mine || (!r.o && !v);
+    case 'dr': return true;
+    case 'wn': return seat >= 0 && (seat === 0 || !((v ^ cur) & ~(WINDOW_OF_SEAT[seat] || 0)));
+    case 'lt': return !r.by || r.by === by;
+    case 'en': return r.by ? r.by === by : ours(r.o, by);
+    case 'rd': return seat >= 0;
+  }
+  return false;
+}
+// (a guest's claim, in whoever decides: the rules above, with where the guest is here; the final value written)
+CLAIMS.vehicle_ctl = (g, c, d, k, extra) => {
+  const r = recIn(d, c.id), V = g.vehicles, f = String(c.what), v = ctlValue(f, c.v);
+  if (!r || !V || (c.v && !v) || !V.ctlMay(c.id, r, f, v, c.by)) return false;
+  if (v) r[f] = v; else delete r[f];
+  V.ctlAt.set(c.id + '|' + f, g.time); V.touched();
+  extra.what = f; extra.v = v;
+  return true;
+};
 // The record as the one driven here is now (where, its fuel, damage and dents), on top of r
 function stamp(r, D, more = {}) {
   const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
@@ -132,9 +166,10 @@ function stamp(r, D, more = {}) {
 }
 
 // The host, with the changes of a guest's chunk (k), before applying them (live.js 'w'): only the field 'vehicles'. Pure.
-// op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's
+// op: the guest is an op (anything goes: /summon); ours(owner, by): may by drive a vehicle of owner's; kept(id, f): a field
+// another just changed by a claim (vehicle_ctl), which the driver's copy, written before it knew, does not undo
 // → { ok: ops to apply, rest: the other fields' ops, back: ops to send back to the guest (as it is here) }
-export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () => true, near = PEER_NEAR } = {}) {
+export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () => true, near = PEER_NEAR, kept = () => false } = {}) {
   const out = { ok: [], rest: [], back: [] }, d = world.deltas.get(k) || {}, by = peer?.id, at = Array.isArray(peer?.at) ? peer.at : null;
   const far = (x, y) => !!at && !(Math.hypot(dxOf(x, at[0]), y - at[1]) <= near);
   for (const o of ops) {
@@ -160,6 +195,12 @@ export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () =
     if (Number.isFinite(nv.dm)) next.dm = Math.max(cur.dm || 0, nv.dm);
     if (nv.dn && Number.isFinite(nv.dm) && nv.dm >= (cur.dm || 0)) next.dn = nv.dn;   // (its dents, made with its damage)
     if (nv.by === by) next.by = by; else delete next.by;
+    // (its parts and switches, the driver's final values (absent: 0); the lock only if it is theirs and somebody's)
+    for (const f of CTL_FIELDS) {
+      if (kept(c, f) || (f === 'lk' && !(cur.o && ours(cur.o, by)))) continue;
+      if (nv[f]) next[f] = nv[f]; else delete next[f];
+    }
+    if (!next.by) delete next.ab;
     out.ok.push([VEHICLES, c, next]);
   }
   return out;
@@ -203,6 +244,8 @@ export class Vehicles {
     this.footView = null;      // the view on foot when this player got in ({ first, look }): back to it on getting out
     this.carFirst = null;      // the view last used in a vehicle (chase or cabin): the next getting in starts with it
     this.raceT = 0;
+    this.ctlWait = new Map();  // (a guest) 'id|field' → a change of a part or switch asked for (vehicle_ctl): { v, n, at }, shown meanwhile
+    this.ctlAt = new Map();    // (whoever decides) 'id|field' → when a claim (or this game) last changed it (arbitrateVehicles kept)
   }
   decides() { const L = this.game.live; return !L?.joined || L.role === 'host'; }
   guest() { const L = this.game.live; return !!L?.joined && L.role === 'guest'; }
@@ -217,7 +260,7 @@ export class Vehicles {
     if (this.seat) this.footBack();
     this.drive = null; this.seat = null; this.rec = null; this.started = false; this.seeded = false; this.waits = null;
     this.list = []; this.dirty = true; this.listT = Infinity;
-    this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear();
+    this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
   }
   touched() { this.dirty = true; }
@@ -694,7 +737,7 @@ export class Vehicles {
   arbitrate(peer, k, ops) {
     const g = this.game;
     if (!ops.some(o => o[0] === VEHICLES)) return null;
-    const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by) });
+    const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by), kept: (id, f) => g.time - (this.ctlAt.get(id + '|' + f) ?? -1e9) < CTL_FRESH });
     this.dirty = true;
     return A;
   }
@@ -818,6 +861,42 @@ export class Vehicles {
       if (v?.ok) done(kind === 'vehicle_fuel' ? v.f : v.dm); else { undo(); this.say(t('vehicle.missed')); }
     });
     return true;
+  }
+
+  // ---------- its parts and switches (dr wn lk lt en rd: world/vehiclerec.js) ----------
+  // The value of one now: this player's change while it waits for the word, else the record's (0: absent)
+  ctlOf(id, f) { const w = this.ctlWait.get(id + '|' + f); return w && this.game.time - w.at < CONFIRM_WAIT + 4 ? w.v : this.find(id)?.rec[f] || 0; }
+  // To its final value v, by this player: shown here at once; whoever runs the world checks and writes it (this game, if it
+  // does; else a vehicle_ctl claim, and the record's value back if it is refused). done(ok) when it is known. false: not allowed
+  ctl(id, f, v, done = null) {
+    const g = this.game, e = this.find(id), val = ctlValue(f, v), key = id + '|' + f;
+    if (!e || !CTL_FIELDS.includes(f) || f === 'ab' || (v && !val) || !this.ctlMay(id, e.rec, f, val, me())) { done?.(false); return false; }
+    if (this.decides()) {
+      const r = this.raw(id);
+      if (r && (r[f] || 0) !== val) { const next = { ...r }; if (val) next[f] = val; else delete next[f]; this.ctlAt.set(key, g.time); this.write(id, next); }
+      done?.(true);
+      return true;
+    }
+    const n = g.barrow.claim('vehicle_ctl', e.key, { id, what: f, v: val }, ans => { if (this.ctlWait.get(key)?.n === n) this.ctlWait.delete(key); this.dirty = true; done?.(!!ans?.ok); });
+    this.ctlWait.set(key, { v: val, n, at: g.time });
+    return true;
+  }
+  // (whoever decides, and a guest before asking) May player pid set it: their seat in it, or standing near it
+  ctlMay(id, r, f, v, pid) { const seat = this.seatOf(id, pid); return ctlAllowed(r, f, v, { by: pid, seat, near: seat >= 0 || this.nearIt(id, r, pid), ours: (o, b) => this.ours(o, b) }); }
+  // A player's seat in one (this player's, or another's by their st), or -1
+  seatOf(id, pid) {
+    if (pid === me()) return this.seat?.id === id ? this.seat.seat : -1;
+    const L = this.game.live;
+    if (L?.joined) for (const peer of L.peers.values()) { const vs = peer.id === pid && peer.playing && peer.sc === 'world' && peer.entity?.vseat; if (vs && vs[0] === id) return vs[1]; }
+    return -1;
+  }
+  // Is a player standing within CTL_NEAR of it (where it is drawn or driven, else its record)
+  nearIt(id, r, pid) {
+    const g = this.game, P = this.poseOf(id) || r;
+    let at = null;
+    if (pid === me()) at = g.player && g.scene === g.world ? [g.player.x, g.player.y] : null;
+    else if (g.live?.joined) for (const peer of g.live.peers.values()) if (peer.id === pid && peer.sc === 'world') at = Array.isArray(peer.at) ? peer.at : peer.entity ? [peer.entity.x, peer.entity.y] : null;   // (their last st, not where they are drawn)
+    return !!at && !!P && Math.hypot(dxOf(P.x, at[0]), P.y - at[1]) < CTL_NEAR;
   }
 
   // ---------- the game's hooks ----------

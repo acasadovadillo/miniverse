@@ -8,6 +8,7 @@
 // (game.barrow.decides()), call the function directly instead: a claim() there would never be answered to this game.
 //
 // Kinds registered today (dive.js): shellfish (an oyster or a mussel on the bed) and sunk (a sunken chest).
+// And vehicles.js: vehicle_fuel, vehicle_fix and vehicle_ctl (a part or switch of a motor vehicle, to its final value).
 //
 // Contract: CLAIMS[kind](g, c, d, k, extra) → boolean
 //   g      the game
