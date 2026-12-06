@@ -11,7 +11,7 @@
 //     vehicle. C held looks back, in both (vehicles.js lookingBack).
 //   - Its doors, tailgate and bonnet as cardoors.js shows them (the record's dr, and the swings of whoever gets in or out):
 //     each eased open or shut (DOOR_OPEN_S, DOOR_SHUT_S), a slam where one shuts; one open, or dents, keep the near model at
-//     any distance
+//     any distance. And who sits in it, posed by it (hands on the wheel, the pedal, looking back: three/carpose3d.js)
 import * as THREE from 'three';
 import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
 import { nearX } from '../world/planet.js';
@@ -21,6 +21,7 @@ import { specOf } from '../drive.js';
 import { pointOf } from '../vehicles.js';
 import { Settings } from '../settings.js';
 import { CarLamps } from './carlights3d.js';
+import { CarPose } from './carpose3d.js';
 import { PARTS } from '../cardoors.js';
 import { Audio } from '../audio.js';
 
@@ -44,6 +45,7 @@ export class VehiclesView {
     this.handT = 0;
     setVehicleView(view);      // (a kind's new programs compiled while its file loads: vehicle3d.js warmVehicle)
     this.lamps = new CarLamps(view);   // (their lamps, halos, pools and the borrowed light: carlights3d.js)
+    this.seated = new CarPose();       // (who sits in them: three/carpose3d.js)
   }
   update(game, scene, dt) {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
@@ -72,6 +74,7 @@ export class VehiclesView {
       this.lamps.car(game, m, id, P, id === V.seat?.id);
     }
     this.lamps.end();
+    if (seen.size) this.seated.frame(game, this.view, this.models, dt);
     if (this.view.world) this.view.world.vehicleLights = this.lamps.beams;   // (the borrowed light: world3d.js lights)
     for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);
     this.group.visible = this.models.size > 0;

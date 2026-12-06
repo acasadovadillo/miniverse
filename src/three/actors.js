@@ -681,7 +681,9 @@ export class Actors {
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
       // (on a jetty's edge the legs hang below the planks: no feet kept over the floor on the way, rest.js edge)
       const hang = pz?.kind === 'sit' && (pz.edge || (pz.h ?? 0) < -0.1);
-      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) { this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow, null, hang || m.poseHang); this.trCar(m, car, m.poseCar); }
+      // (into a vehicle's seat from standing, or out of it onto the feet: through its door, ducking under its frame, VEH_S.car)
+      const door = (car && !m.poseCar && !m.poseKind) || (!car && m.poseCar && !kind) ? 'car' : null;
+      if (m.poseSig !== undefined && sig !== m.poseSig && m.bodyF) { this.trStart(m, P, m.poseKind || '', kind, low || m.poseLow, door, hang || m.poseHang); this.trCar(m, car, m.poseCar); }
       m.poseSig = sig; m.poseKind = kind; m.poseLow = low; m.poseHang = hang; m.poseCar = car;
       // (getting on a horse, into a boat or onto a cart, and off: the same way between, with the leg over the saddle or a step up)
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
@@ -800,8 +802,12 @@ export class Actors {
   // root where it is drawn this frame: worked out in poseBones the hand would trail by as much as the body moved since.
   // Near only (further, the keyed gesture stays); not down or loose; riding, only the tool's arm (reinArms has the other).
   // A request lives one pose: whoever wants it again leaves it again
+  // Before the arms, what a seat in a motor vehicle asks too (three/carpose3d.js): the head and the chest turned (ik.look, rad:
+  // reversing, over the shoulder) and the right foot down on the pedal (ik.pedal, rad), added to this pose's bones
   armPass(m, e, P) {
     const ik = m.ik, q = ik.arm;
+    if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
+    ik.look = ik.pedal = 0;
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
     if (q) q[0] = q[1] = null;
     ik.due = undefined;
@@ -862,7 +868,7 @@ export class Actors {
     // tent the legs would go into it, by a bed's foot under it. Onto a seat and up off it too: the legs bend and straighten
     // faster than the hip moves, and a foot went 12 cm into the floor halfway up from a chair. Not a seat with the legs
     // hanging below the standing floor, hang: a jetty's edge; kept over the deck they lifted the body 0.4 m)
-    tr.guard = tr.lieTo || tr.lieFrom || (!veh && !hang && (!from || !to));
+    tr.guard = tr.lieTo || tr.lieFrom || ((!veh || veh === 'car') && !hang && (!from || !to));
     // (up off the floor, lying or sitting: sit up, the knees drawn in, the weight forward over the feet into a squat, then
     // up; the hip forward onto the feet, rest.js stand. And into a bed and out of it: by its edge, sitting there facing
     // out with the feet on the floor, then lying back or standing up as off a chair. trFrame, trBones)
@@ -944,8 +950,17 @@ export class Actors {
     else if (lie) { for (const l of P.legs) l.rotation.x -= 1.25 * bump; for (const s of P.shins || []) s.rotation.x += 1.5 * bump; if (P.torso) P.torso.rotation.x += 0.25 * bump; for (const a of A) a.rotation.x -= 0.35 * bump; }
     else if (floor) { for (const l of P.legs) l.rotation.x -= 0.5 * bump; for (const s of P.shins || []) s.rotation.x += 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.45 * bump; if (A[1]) A[1].rotation.x += 0.4 * bump; }
     else if (!tr.veh) { if (P.torso) P.torso.rotation.x += 0.42 * bump; if (P.head) P.head.rotation.x -= 0.2 * bump; for (const a of A) a.rotation.x -= 0.45 * bump; }
+    // (a motor vehicle's door: ducking under its frame, the inner leg in first and the other after it, a hand up to the roof;
+    // out, the same backwards. u: how far in)
+    if (tr.veh === 'car') {
+      const u = tr.toK ? k : 1 - k, i = tr.leg ?? 0, j = 1 - i, duck = Math.sin(Math.PI * Math.min(1, u / 0.8)), a = Math.sin(Math.PI * Math.min(1, u / 0.6)), b = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.3) / 0.7)));
+      if (P.legs[i]) P.legs[i].rotation.x -= 0.9 * a; if (P.shins?.[i]) P.shins[i].rotation.x += 0.9 * a;
+      if (P.legs[j]) P.legs[j].rotation.x -= 0.6 * b; if (P.shins?.[j]) P.shins[j].rotation.x += 0.7 * b;
+      if (P.torso) P.torso.rotation.x += 0.45 * duck; if (P.head) P.head.rotation.x += 0.15 * duck;
+      if (A[j]) A[j].rotation.x -= 1.1 * duck;
+    }
     // (a horse: the far leg swung up over the saddle, the hands on it, leaning in; a boat or a cart: a step up or down)
-    if (tr.veh === 'horse') { if (P.legs[0]) { P.legs[0].rotation.x -= 1.25 * bump; P.legs[0].rotation.z += 0.75 * bump; } if (P.shins?.[0]) P.shins[0].rotation.x += 0.9 * bump; for (const a of A) a.rotation.x -= 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.35 * bump; }
+    else if (tr.veh === 'horse') { if (P.legs[0]) { P.legs[0].rotation.x -= 1.25 * bump; P.legs[0].rotation.z += 0.75 * bump; } if (P.shins?.[0]) P.shins[0].rotation.x += 0.9 * bump; for (const a of A) a.rotation.x -= 0.9 * bump; if (P.torso) P.torso.rotation.x += 0.35 * bump; }
     else if (tr.veh) { if (P.legs[1]) P.legs[1].rotation.x -= 0.95 * bump; if (P.shins?.[1]) P.shins[1].rotation.x += 1.3 * bump; if (P.torso) P.torso.rotation.x += 0.3 * bump; for (const a of A) a.rotation.x -= 0.4 * bump; }
     // (through a tent's mouth: bent low while the hip goes in or out under its canvas, trFrame's wh)
     if (tr.duck && lie) {
@@ -960,11 +975,13 @@ export class Actors {
   // takes SHUFFLE_S. Without the vehicle's model here (the world server, one not drawn yet), as before
   trCar(m, car, was) {
     const tr = m.tr, id = car?.[0] || was?.[0], c = id && this.view.vehicles3d?.models.get(id);
-    tr.car = null;
+    tr.car = null; tr.leg = undefined;
     if (!c) return;
     c.updateMatrix();
     tr.car = id; (tr.fromL ||= new THREE.Matrix4()).copy(c.matrix).invert().multiply(tr.from);
     if (car && was && car[0] === was[0]) tr.dur = SHUFFLE_S;
+    // (through its door: the leg nearer the middle goes in first and comes out last; a seat on its left (+x), the right leg)
+    tr.leg = (c.userData.seats?.[(car || was)[1]]?.x ?? 1) > 0 ? 0 : 1;
   }
   // On the floor on a slope (pose): the ground under the two ends of the body (lying: the head and the heels; sitting: the
   // hip and the heels), as a pitch d (rad, + the heels higher) and how much higher than the ground at the root (x, z) that
@@ -2052,7 +2069,7 @@ const COW_SWIM = 0.92;
 // runV: past the jog, as the sprint and Ramiro's chase: both 0 now, persona.js pitches each gait), and to the side per rad/s × m/s, at most; the feet on slopes below ikSpeed, at most
 // ikMax (m) each way, the leg's length for the bend
 // Getting on and off (trStart veh): how long, s
-const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8 };
+const VEH_S = { horse: 1.0, boat: 0.7, cart: 0.8, car: 0.9 };
 const SHUFFLE_S = 0.6;   // (moving over to another seat of a motor vehicle: trCar)
 const WEIGHT = { shuffle: 2.2, shuffleSpeed: 0.9, shuffleStep: 0.6, accLean: 0.035, jog: 0, run: 0, jogV: 2.4, runV: 4.3, leanMax: 0.14, roll: 0.02, rollMax: 0.22, ikSpeed: 2.5, ikMax: 0.3, legLen: 0.45 };
 const IK = { a: new THREE.Vector3(), b: new THREE.Vector3() };
