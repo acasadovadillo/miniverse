@@ -1244,6 +1244,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
       sprint: { hip: [26, 6, -16, -26, -8, 30, 56, 44], knee: [22, 36, 22, 64, 118, 112, 78, 36], ank: [6, -6, -20, -30, -4, 10, 14, 8], toe: [0, 0, 22, 30, 6, 0, 0, 0] },
     };
     const CONTACT = { trote: 0.5, jog: 0.25, sprint: 0.24 };   // (trote: always a foot down, as walking; the stride below goes by its old window)
+    // The first step from standing (update): the phase of the leg that stays (the free one, half a cycle on). At heel strike
+    // (0.05, the free leg at toe-off) it reached forward as the swing grew and slid 14 cm forward under a jog's start, so a
+    // jog starts a little later in it (7.8 cm); later still (0.2) or a sprint's, the free leg, in mid-swing while the swing
+    // is still small, dragged along the ground (33-50 cm): a walk and a sprint keep heel strike (QA 2026-12-05)
+    const FIRST = 0.05, FIRST_JOG = 0.12;
     const cyc = (k, p) => { const n = k.length, x = ((p % 1) + 1) % 1 * n, i = floor(x), t = x - i, a = k[(i + n - 1) % n], b = k[i], c = k[(i + 1) % n], e = k[(i + 2) % n]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t); };
     const L1 = d.cadera - d.rodilla, L2 = d.rodilla - tob[1], hA = tob[1], talon = -0.058 * kf, bola = 0.125 * kf, punta = 0.178 * kf;
     // Writes in out (and returns it) the lowest height under the hip and the z of the point it rests on (no new array:
@@ -1303,6 +1308,33 @@ LOOK.parts.persona = (THREE, LOOK) => {
         return piernaFK(hip, knee, ank, toe, out);
       };
       const legLow = q => { const hp = ky2('hip', q), kn = ky2('knee', q); return piernaFK(hp, kn, ky2('ank', q), ky2('toe', q), FK_Q)[0]; };   // (a leg at phase q while running: how low its foot goes)
+      // (one leg's ankle at phase ph with the blend kG, kR, lw, lrs as lado poses it: o = [ahead, up] of the hip, m)
+      const AK0 = [0, 0], AK1 = [0, 0];
+      const ankle = (S, ph, o) => {
+        const libre = (S === 'L') === (QP.s > 0), hipR = libre ? 7 : -1, kneeR = libre ? 15 : 2 + 6 * enc;
+        const hip = ky2('hip', ph) * lw + lrs * hipR, a1 = rad(hip), a2 = rad(hip - lerp(kneeR, ky2('knee', ph), lw));
+        o[0] = L1 * sin(a1) + L2 * sin(a2); o[1] = -L1 * cos(a1) - L2 * cos(a2); return o;
+      };
+      // The phase to go on by for dist m. In one gait, a full stride's rate (nom). With the gait changing (starting at a jog,
+      // the walk's table turns into the jog's in a tenth of a second) the change itself carried the foot down along the
+      // ground, and a stride's rate is no table's: it slid 9-14 cm. Then by the foot down: as far on as takes it back under the
+      // hip by what the body went on, less what the change moved it. g0, r0: the gait blend the last pose had (kG, kR now hold
+      // this frame's; the swing growing, lw, is nom's own: max(0.3, mezcla)). In the run's flight, or with no foot going
+      // back, nom. A sprint's start goes by it too, a trade: its first ankle slides 13.3 cm, not 12.3, but its balls of the
+      // feet hold (the start's second step 26.4 -> 5.4 cm, steady 13 -> 8 cm); by nom alone, all three as before (QA 2026-12-05)
+      const planted = (dist, nom, g0, r0) => {
+        if (!(dist > 1e-5) || lw < 0.02 || (g0 === kG && r0 === kR)) return nom;
+        ankle('L', fase, AK0); ankle('R', fase + 0.5, AK1);
+        const isL = AK0[1] <= AK1[1], S = isL ? 'L' : 'R', z1 = isL ? AK0[0] : AK1[0], ph = isL ? fase : fase + 0.5;
+        if (kR * kG * lw > 0.01 && ((ph % 1) + 1) % 1 >= runOf(CONTACT.trote, CONTACT.jog, CONTACT.sprint, kR)) return nom;
+        const back = (z1 - ankle(S, ph + 0.01, AK0)[0]) / 0.01;   // (how far back per unit of phase)
+        if (!(back > 0.05)) return nom;
+        const g1 = kG, r1 = kR;
+        kG = g0; kR = r0;
+        const z0 = ankle(S, ph, AK0)[0];   // (where the last gait had it)
+        kG = g1; kR = r1;
+        return clamp((dist + z1 - z0) / back, 0, nom * 3);
+      };
       // p fase, g 0 andar 1 trote, w 0 quieto 1 en marcha, r the run (0 the trote, 1 the jog, 2 the sprint: only with g)
       function pose(p, g, w, r = 0) {
         const jg = min(1, r) * g, sp = max(0, r - 1) * g;   // (how much of a jog and of a sprint)
@@ -1391,13 +1423,15 @@ LOOK.parts.persona = (THREE, LOOK) => {
         // filtered one reaches 0.2 a frame after mezcla has passed 0.05 at a stroll's start, and the snap never fired. Once
         // a start: at 144 Hz mezcla stays under 0.05 for frames, and snapping each one would hold the legs still)
         if (quieto > 0) salido = false;
-        else if (!salido && mezcla < 0.05 && vNow > 0.2) { fase = QP.s > 0 ? 0.55 : 0.05; salido = true; }
+        else if (!salido && mezcla < 0.05 && vNow > 0.2) { fase = (QP.s > 0 ? 0.5 : 0) + (gait === 1 ? FIRST_JOG : FIRST); salido = true; }
         else if (mezcla >= 0.05) salido = true;
         // (stopped, the legs come together where they are, at once: finishing the step to mid-stance first, as planned, slid
         // the foot down more, the body having stopped already: 12-21 cm against 5-12, pasos.js)
         const obj = quieto > 0 ? 0 : clamp(vF / 0.5) * ck;
         mezcla += (obj - mezcla) * (1 - exp(-dt * 12));
-        fase = (fase + dist / (paso * max(0.3, mezcla))) % 1;
+        const g0 = kG, r0 = kR;
+        kG = gT; kR = carrera; lw = mezcla; lrs = 1 - mezcla;   // (this frame's blend, for planted; pose sets them the same)
+        fase = (fase + planted(dist, dist / (paso * max(0.3, mezcla)), g0, r0)) % 1;
         pose(fase, gT, mezcla, carrera);
       }
       pose(0, 0, 0);
