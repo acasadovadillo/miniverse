@@ -9,8 +9,11 @@
 //     behind by itself a moment after they are let go while it moves, unless Settings › Display says no: carBack; + and −
 //     put it near, mid or far: carZoom), or, with Z, from the seat (each seat's eye: drive.js SPEC.eyes), turned with the
 //     vehicle. C held looks back, in both (vehicles.js lookingBack).
+//   - Its doors, tailgate and bonnet as cardoors.js shows them (the record's dr, and the swings of whoever gets in or out):
+//     each eased open or shut (DOOR_OPEN_S, DOOR_SHUT_S), a slam where one shuts; one open, or dents, keep the near model at
+//     any distance
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
 import { setViewAngle } from '../iso.js';
@@ -18,12 +21,16 @@ import { specOf } from '../drive.js';
 import { pointOf } from '../vehicles.js';
 import { Settings } from '../settings.js';
 import { CarLamps } from './carlights3d.js';
+import { PARTS } from '../cardoors.js';
+import { Audio } from '../audio.js';
 
 const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
 // The chase camera: how far behind (m, more the faster), the pivot over the vehicle's origin, when it comes back behind after
 // the arrows (s) and how fast, its field of view (more the faster)
 const CH = { dist: 6.8, distV: 0.1, distMax: 2.5, up: 1.7, back: 1.2, ease: 2.2, fov: 58, fovV: 0.3, fovMax: 8, lookMin: -0.9, lookMax: 0.8 };
 const CH_ZOOM = [0.72, 1, 1.45], CH_UP = [0.85, 1, 1.25];   // (near, mid, far: × its distance and its pivot's height; vehicles.js chaseZoom)
+const DOOR_OPEN_S = 0.45, DOOR_SHUT_S = 0.28;   // s: a door (the tailgate, the bonnet) opening, shutting
+const SLAM_HEAR = 30;                          // m: a door's slam heard within this, fainter with the distance
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion();
 const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -53,8 +60,8 @@ export class VehiclesView {
       }
       seen.add(id);
       m.visible = true;
-      { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z)); }
-      const sig = dentSig(dn);
+      const sig = dentSig(dn), open = this.doors(m, V, id, dt, dist);
+      { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z), open || !!sig); }
       if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
       m.position.set(nearX(P.x, p.x), P.h, P.y);
       if (P.q) m.quaternion.set(P.q.x, P.q.y, P.q.z, P.q.w); else m.rotation.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ');
@@ -68,6 +75,21 @@ export class VehiclesView {
     if (this.view.world) this.view.world.vehicleLights = this.lamps.beams;   // (the borrowed light: world3d.js lights)
     for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);
     this.group.visible = this.models.size > 0;
+  }
+  // Its parts eased to what cardoors.js shows: open k (0 shut … 1), eased out opening and in shutting; a slam where one gets
+  // shut. true while any is open at all
+  doors(m, V, id, dt, dist) {
+    const u = m.userData, want = V.carDoors?.shown(id) || 0, K = u.dk ||= new Float32Array(PARTS.length);
+    let any = false;
+    for (let i = 0; i < PARTS.length; i++) {
+      const to = want >> i & 1, k0 = K[i];
+      if (k0 === to) { if (to) any = true; continue; }
+      const k = K[i] = to ? Math.min(1, k0 + dt / DOOR_OPEN_S) : Math.max(0, k0 - dt / DOOR_SHUT_S);
+      setOpen(m, PARTS[i], to ? 1 - (1 - k) * (1 - k) : k * k);
+      if (k > 0) any = true;
+      else if (k0 > 0.15 && dist < SLAM_HEAR) Audio.carDoor?.(1 - dist / SLAM_HEAR, i >= 4);
+    }
+    return any;
   }
   drop(id, m) { undentVehicle(m); disposeVehicle(m); this.group.remove(m); this.models.delete(id); }
   // The pose of the vehicle this player sits in, drawn this frame, or null

@@ -18,7 +18,9 @@
 //     sit: their st says which seat (vs).
 //   - Getting in and out: E (the use key) at a door: the driver's (front left, model +x), the passenger's, or a rear one, each
 //     to its seat (drive.js SPEC.doorOf; a rear door to the middle seat when its own is taken); out on that side if there is
-//     room, else the other, else behind or in front. The tailgate is a door too (doors), with no seat behind it. Seated, the
+//     room, else the other, else behind or in front. The tailgate is a door too (doors), with no seat behind it. The way in and
+//     out through the door (walking to its handle, pulling it, ducking in, the slam), the doors from outside and the lock are
+//     cardoors.js's (this.carDoors); getIn and getOut(forced) still sit and stand at once. Seated, the
 //     person is drawn sitting in the seat (the chair pose, p.pose with min: Infinity so walking keys never stand them up) and
 //     nobody walks. (A game from before T1 knows only seats 0 and 1: it draws someone behind as merely sitting where their st
 //     puts them.)
@@ -71,6 +73,7 @@ import { CarRadio } from './carradio.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
+import { CarDoors, REACH as DOOR_REACH, TAIL, BONNET } from './cardoors.js';
 
 export const VILLAGE_ID = 'village';
 // The village's vehicles, made once per world each (seed): its id and kind, the first one's spot nearest the plaza and each
@@ -90,7 +93,6 @@ const CONFIRM_WAIT = 8;          // s (a guest) to wait for the word on taking t
 const REC_EVERY = 3, REC_MOVED = 2;   // the record of the one driven: every 3 s at most, if it moved 2 m (or its fuel or damage changed)
 const SEND_EVERY = 0.05, SEND_STILL = 0.5;   // 'vh': 20 Hz moving, 2 Hz still
 const LIVE_FOR = 2.5;            // s a remote driver's last 'vh' is drawn after it stopped coming (then the record)
-const REACH = 2.2;               // m from a door to get in
 const PEER_NEAR = 14;            // (the host) m between a guest and the vehicle it takes or moves
 const OUT_V = 3;                 // m/s: faster than this, getting out waits
 const DRAW_NEAR = 170;           // m: vehicles farther are not drawn nor looked at each frame
@@ -301,6 +303,7 @@ export class Vehicles {
     this.driveId = null;       // the vehicle this game simulates (drive): the one at whose wheel this player sits, or one let go of rolling on
     this.keepEngine = false;   // (one let go of) its engine left running once it stops (r.en)
     this.seatHeld = new Map(); // (whoever decides) vehicle id → [seat] → { by, at }: the seats given by vehicle_seat, held SEAT_HOLD s
+    this.carDoors = new CarDoors(this);   // (the way in and out through the door, the doors from outside, the lock: cardoors.js)
   }
   // Is this player at the wheel of the one this game simulates (else it rolls on let go of, or there is none)
   atWheel() { const S = this.seat; return !!S && S.seat === 0 && !!this.drive && S.id === this.driveId; }
@@ -320,7 +323,7 @@ export class Vehicles {
     this.drive = null; this.driveId = null; this.keepEngine = false; this.seat = null; this.seatHeld.clear(); this.seatArb = false; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
     this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
-    this.list = []; this.dirty = true; this.listT = Infinity;
+    this.list = []; this.dirty = true; this.listT = Infinity; this.carDoors.reset();
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
   }
@@ -376,6 +379,7 @@ export class Vehicles {
     }
     // (the one this game simulates: at its wheel, or let go of and rolling on to a stop)
     if (this.drive) this.driving(dt);
+    this.carDoors.update(dt);
     if (this.seat) { this.placeSeated(); if ((this.exploreT = (this.exploreT || 0) + dt) > 0.5) { this.exploreT = 0; g.explore?.(); } }
     if (this.game.carMenu?.open) this.game.carMenu.frame();   // (its menu: closed when it can no longer be)
     this.walls();
@@ -511,7 +515,7 @@ export class Vehicles {
     return R && this.game.time - R.at < LIVE_FOR ? R.l || 0 : this.ctlOf(id, 'lt');
   }
   // And lit at this moment: the indicators blinking with the world's clock
-  lampsLit(id) { return lampsNow(this.lampsOf(id), this.game.world?.clock || 0); }
+  lampsLit(id) { return lampsNow(this.lampsOf(id), this.game.world?.clock || 0) | this.carDoors.flashBits(id); }   // (and the lock's flash: cardoors.js)
   // Whoever decides, at the start: what this player drove when the game was left is parked where it was, and every engine left
   // running is put out (none idles for ever in a world nobody plays)
   parkOwn() {
@@ -659,6 +663,7 @@ export class Vehicles {
     const L = this.game.live, e = this.find(id);
     if (!e || !(seat >= 0 && seat < specOf(e.rec.k).seats.length)) return t('vehicle.cant');
     if (L?.joined && L.guest && !L.host?.vehicles) return t('vehicle.server_old');
+    if (e.rec.lk && !this.ours(e.rec.o) && this.seatOf(id, me()) < 0) return t('vehicle.locked');   // (locked: only its owners get in)
     const occ = this.occupants(id);
     if (occ[seat] && occ[seat] !== me()) return t('vehicle.seat_taken', { name: this.whoName(occ[seat]) });
     if (seat === 0 && !this.ours(e.rec.o)) return t('vehicle.not_yours', { name: L?.nameOf?.(e.rec.o) || t('horse.someone') });
@@ -672,7 +677,8 @@ export class Vehicles {
     const n = specOf(e.rec.k).seats.length, order = (SIDE_SEATS[door] || this.doorSeats(e.rec.k, door)).filter(s => s < n);
     const seat = order.find(s => !this.cantSit(id, s)) ?? order[0];
     const name = this.name(e.rec.k), why = this.cantEnter(id, seat);
-    return { text: why || t(seat === 0 ? 'vehicle.drive' : seat === 1 ? 'vehicle.ride' : 'vehicle.ride_back', { name }), run: () => this.getIn(id, seat) };
+    // (the way in through the door, and E held its menu: cardoors.js)
+    return { text: why || t(seat === 0 ? 'vehicle.drive' : seat === 1 ? 'vehicle.ride' : 'vehicle.ride_back', { name }), run: () => this.carDoors.enter(id, door, seat), hold: this.carDoors.holdOf(id, door) };
   }
   // Two players who sat in the same seat at once (each game let its own in before the other's st came), with a host that does not
   // know vehicle_seat (an older game): the one with the lower id stays, the other gets out. The driver's seat is the record's by's
@@ -747,7 +753,7 @@ export class Vehicles {
   seatGrant(id, seat, by) {
     const r = this.find(id)?.rec;
     if (!r || !by || !(Number.isInteger(seat) && seat >= 0 && seat < specOf(r.k).seats.length)) return '-';
-    if (this.seatOf(id, by) < 0 && !this.nearIt(id, r, by)) return '-';
+    if (this.seatOf(id, by) < 0 && (!this.nearIt(id, r, by) || (r.lk && !this.ours(r.o, by)))) return '-';   // (locked: only its owners get in)
     const who = this.occupants(id)[seat];
     if (who && who !== by) return who;
     if (seat === 0 && !this.ours(r.o, by)) return '-';
@@ -911,6 +917,7 @@ export class Vehicles {
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
+    if (!forced && this.game.view3d && this.carDoors.across(S, spot, opt)) return true;   // (its side blocked: over to the seat across first, cardoors.js)
     const wheel = S.seat === 0 && this.atWheel();
     // (the wheel let go while still seated, so its ctls are asked from the seat: the lamps left lit, the engine out or not)
     if (wheel) this.releaseWheel({ engine, now });
@@ -928,6 +935,7 @@ export class Vehicles {
     this.rec = null;
     if (p && p.pose === S.pose) { p.pose = null; p.riseUntil = performance.now() + 300; }
     if (p && spot) { p.x = spot.x; p.y = spot.y; p.z = 0; p.vx = p.vy = 0; p.face = { x: spot.fx, y: spot.fy }; }
+    if (!forced && spot && P) this.carDoors.out(S, spot, P, this.find(S.id)?.rec.k);   // (out through its door: it opens and shuts behind)
     if (this.driveId !== S.id) this.shown.delete(S.id);
     return true;
   }
@@ -942,13 +950,15 @@ export class Vehicles {
   exitSpot(id, P, seat, r = 0.28) {
     // (the side of the seat: left for the driver and behind them, and the middle; beside its own door)
     const g = this.game, w = g.world, S = specOf(this.find(id)?.rec.k), side = seat === 1 || seat === 3 ? -1 : 1, W = S.foot[0] + 0.55, Lg = S.foot[1] + 0.6, z0 = (S.seats[seat] || S.seats[0])[2] + 0.3;
-    for (const [lx, lz] of [[side * W, z0], [-side * W, z0], [side * W, z0 - 1.3], [0, -Lg], [0, Lg]]) {
+    const C = [[side * W, z0], [-side * W, z0], [side * W, z0 - 1.3], [0, -Lg], [0, Lg]];
+    for (let i = 0; i < C.length; i++) {
+      const [lx, lz] = C[i];
       const [x, y] = pointOf(P, lx, 0, lz), q = { x, y };
       if (!inPlanet(x, y) || (w.waterDepth?.(x, y) || 0) > 0.5) continue;
       collide(q, w.collidersNear(x, y).filter(c => !c.vehicle || c.vehicle !== id), r);
       if (Math.hypot(q.x - x, q.y - y) > 0.05 || Math.abs(w.surfaceAt(x, y) - P.h) > 1.3) continue;
       const fx = x - P.x, fy = y - P.y, l = Math.hypot(fx, fy) || 1;
-      return { x: wrapX(x), y, fx: fx / l, fy: fy / l };
+      return { x: wrapX(x), y, fx: fx / l, fy: fy / l, i };
     }
     return null;
   }
@@ -1267,16 +1277,34 @@ export class Vehicles {
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
-      for (const d of this.doors(P, rec.k)) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, d.door) });
-      // (a can of diesel in hand: its filler cap; the hammer: its bonnet)
-      if (tool) { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: tool === 'fuel' ? box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4) : box(nearX(s.x, p.x), s.y, 0.6, 0.6, 0.4, 1.45), act: () => this.serviceAction(id, tool) }); }
+      const ds = this.doors(P, rec.k), S = specOf(rec.k);
+      for (const d of ds) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, d.door) });
+      // (its tailgate: the boot's lid; its bonnet: opened, or with the hammer in hand the repair; a can of diesel: its filler cap)
+      const tl = ds[TAIL];
+      if (tl && !this.doorSeats(rec.k, TAIL).length) out.push({ kind: 'sys', e: null, box: box(nearX(tl.x, p.x), tl.y, 0.5, 0.5, 0.4, 1.6), act: () => this.carDoors.partAction(id, TAIL) });
+      const bn = this.spot(P, rec.k, 'fix');
+      out.push({ kind: 'sys', e: null, box: box(nearX(bn.x, p.x), bn.y, 0.6, 0.6, 0.4, 1.45), act: () => this.frontAction(id, tool) });
+      if (tool === 'fuel') { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4), act: () => this.serviceAction(id, tool) }); }
+      // (the rest of its body: its nearest door, within DOOR_REACH of the player)
+      const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]);
+      out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: 0.2, y1: S.height || 1.6 }, act: () => this.nearestDoor(id, p) });
     }
     return out;
+  }
+  // E at its bonnet: the repair with the hammer in hand (and its menu held), else open or shut it
+  frontAction(id, tool) { const a = tool === 'fix' ? this.serviceAction(id, 'fix') : null; return a ? { ...a, hold: this.carDoors.holdOf(id, BONNET) } : this.carDoors.partAction(id, BONNET); }
+  // Its door nearest to p within DOOR_REACH that gets in somewhere, as E at it (null: none)
+  nearestDoor(id, p) {
+    const e = this.find(id);
+    if (!e) return null;
+    let best = null, bd = DOOR_REACH;
+    for (const d of this.doors(this.shown.get(id) || this.parkedPose(id, e.rec), e.rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && this.doorSeats(e.rec.k, d.door).length) { bd = dd; best = d.door; } }
+    return best === null ? null : this.doorAction(id, best);
   }
   // Without a mouse: the nearest door within reach
   interact(p, sc) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
-    let best = null, bd = REACH;
+    let best = null, bd = DOOR_REACH;
     const tool = this.handTool();
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
@@ -1284,7 +1312,7 @@ export class Vehicles {
       for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && this.doorSeats(rec.k, d.door).length) { bd = dd; best = [id, d.door]; } }
       if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
-    return best ? (typeof best[1] === 'string' ? this.serviceAction(...best) : this.doorAction(...best)) : null;
+    return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' ? this.frontAction(...best) : this.serviceAction(...best)) : this.doorAction(...best)) : null;
   }
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);
