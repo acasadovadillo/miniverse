@@ -1485,7 +1485,7 @@ export class Actors {
     // wheelbarrow walks too; on a horse, in a boat or a cart, swimming or sitting, no step)
     // (another player getting up does not step: their place eases back to where they stood up to, and that is no walk,
     // plan T2.2; the player is held still meanwhile, rest.js, and a neighbour walks off for real)
-    const still = e.mount || e.boat || e.aboard || m.swimK > 0.5 || (e.remote && m.tr?.on && !m.tr.veh), ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
+    const still = e.mount || e.boat || e.aboard || m.swimK > 0.5 || (e.remote && m.tr?.on && (!m.tr.veh || m.tr.veh === 'car')), ck = 1 / (1 - 0.5 * Math.min(1, P.crouch || 0));
     const dist = still || pz || lying ? 0 : Math.min(m.walk || 0, 8 * Math.max(dt, m.walkT || 0)); m.walk = m.walkT = 0;
     // 1: the walk
     P.animate(dt, still ? 0 : shuffle ? WEIGHT.shuffleSpeed : m.speed * ck, shuffle ? 0 : e.gait, shuffle ? WEIGHT.shuffleStep : 1, still ? 0 : shuffle ? WEIGHT.shuffleSpeed * dt : dist * ck);   // (gait: the player's three speeds, entities.js)
@@ -1777,7 +1777,7 @@ export class Actors {
   footIK(m, e, P, scene, x, z, pz, lying, dt) {
     const B = P.r?.bones;
     // (not on the way into a pose or out of it, trFrame: the feet are not planted yet, and its bones start from how they were)
-    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && !m.tr.veh) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed && !(m.stW > 0.01);   // (in the guard its own planted feet: stanceLegs)
+    const on = !!B?.footL && !pz && !lying && !(m.tr?.on && (!m.tr.veh || m.tr.veh === 'car')) && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.1) && !e.down && !m.rag && !(e.z > 0.03) && !(e.floor > 0) && !e.tower && m.speed < WEIGHT.ikSpeed && !(m.stW > 0.01);   // (in the guard its own planted feet: stanceLegs)
     let drop = 0, hl = 0, hr = 0;
     if (on) {
       const g0 = this.view.groundY(scene, x, z), cl = v => Math.max(-WEIGHT.ikMax, Math.min(WEIGHT.ikMax, v));
@@ -1788,7 +1788,7 @@ export class Actors {
     const k = Math.min(1, dt * 12);
     m.ikDrop = (m.ikDrop || 0) + (drop - (m.ikDrop || 0)) * k; m.ikL = (m.ikL || 0) + (hl - (m.ikL || 0)) * k; m.ikR = (m.ikR || 0) + (hr - (m.ikR || 0)) * k;
     // (P.legs, P.shins: [right, left]. Not on a way, whose bones start from the drawn ones, IK and all)
-    if (!(m.tr?.on && !m.tr.veh)) for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
+    if (!(m.tr?.on && (!m.tr.veh || m.tr.veh === 'car'))) for (const [i, h, foot] of [[1, m.ikL, B?.footL], [0, m.ikR, B?.footR]]) {
       if (!(h > 0.004)) continue;
       const a = Math.min(0.8, h / WEIGHT.legLen);
       P.legs[i].rotation.x -= a * 0.9; if (P.shins?.[i]) P.shins[i].rotation.x += a * 1.8; if (foot) foot.rotation.x -= a * 0.9;
