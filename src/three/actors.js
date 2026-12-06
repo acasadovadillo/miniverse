@@ -1149,6 +1149,7 @@ export class Actors {
     // (the pose, or on the way into it or out of it the end the body is nearer: pose(), m.showK)
     let pc = cls(m.showK ?? (pz?.kind || (lying ? 'lie' : '')));
     if (m.rag && !(m.rag.up?.k >= 0.6)) pc = cls('lie');   // (on the ground, the body loose, and most of the way up: as lying)
+    if (pz && (pz.vehicle || e.vseat) && (m.showK ?? pz.kind) === pz.kind) pc = cls('lie');   // (in a motor vehicle's seat: nothing on the body, a pick's head went through the door)
     if (S.p !== m.kitPlaced || S.h !== hk || S.s !== swim || S.c !== pc || S.a !== arms) {
       Object.assign(S, { p: m.kitPlaced, h: hk, s: swim, c: pc, a: arms });
       // (the backpack and the pose go in the key too: the same places, but somewhere else on the body)
