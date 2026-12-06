@@ -129,6 +129,10 @@ export const Audio = {
     if (S.knock) tone([[S.knock * r, 0.05, 'triangle', S.kg]]);
   },
   door: () => tone([[180, 0.08, 'triangle', 0.08], [140, 0.12, 'triangle', 0.08]]),
+  // A motor vehicle's door shut (k: how loud, by how far; light: the bonnet or the tailgate let down) and its lock (two short
+  // beeps locking, one unlocking: cardoors.js)
+  carDoor(k = 1, light = false) { if (!(k > 0.02)) return; Audio.noiseHit(light ? 260 : 150, light ? 0.16 : 0.22, (light ? 0.4 : 0.6) * k, 'lowpass'); Audio.noiseHit(1700, 0.04, 0.12 * k); tone([[light ? 120 : 82, 0.09, 'sine', 0.12 * k]]); },
+  carLock(lock = true, k = 1) { if (!(k > 0.02)) return; tone(lock ? [[1320, 0.07, 'square', 0.03 * k], [20, 0.06, 'sine', 0.0001], [1320, 0.07, 'square', 0.03 * k]] : [[1320, 0.1, 'square', 0.03 * k]]); Audio.noiseHit(900, 0.03, 0.1 * k); },
   chop() { Audio.noiseHit(500, 0.09, 0.35); tone([[110, 0.06, 'triangle', 0.08]]); },
   // The table games: three dice on the wood, a tile put down
   dice() { for (let i = 0; i < 7; i++) setTimeout(() => { Audio.noiseHit(1500 + Math.random() * 1400, 0.025, 0.16 - i * 0.015); tone([[820 + Math.random() * 500, 0.018, 'triangle', 0.03]]); }, 90 + i * 62 + Math.random() * 26); },
