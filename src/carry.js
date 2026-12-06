@@ -313,6 +313,7 @@ export class Carry {
       }
       if (stale) { const [cx, cy] = key.split(',').map(Number); w.touch(cx, cy); }
     }
+    try { g.vehicles?.box?.rot(day => today - this.dayOf(day) >= CARCASS_DAYS); } catch (e) { reportFault(e, 'CarBox.rot'); }   // (and in the vehicles' bays: carbox.js)
     if (work.length && g.barrow) try { g.barrow.sweep(work); } catch (e) { reportFault(e, 'Barrow.sweep'); }
   }
   // (the records of what is no longer there, taken by an older game, and the old gut piles)
