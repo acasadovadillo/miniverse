@@ -794,11 +794,17 @@ export class MhBody {
     this.skel.userData.dirty = true;
   }
   // Blinking every few seconds and, while talking, the jaw and the lips (near only)
-  // (fist: 0..1, the hands closed: eased, a fist closes in a tenth of a second)
+  // (fist: 0..1, the hands closed: eased, a fist closes in a tenth of a second. Near, the fist shape; the middle and far
+  // body has no shapes: there the hands' bones shorten it to a fist's length, fistHands)
   face(dt, talking, fist = 0) {
     this.t += dt;
+    if (this.fistAt >= 0 && (fist || this.fist || this.handK)) {
+      this.fist += (fist - this.fist) * Math.min(1, dt * 14); if (this.fist < 1e-3 && !fist) this.fist = 0;
+      const low = !!this.low && this.level > 0, inf = this.body.morphTargetInfluences;
+      if (inf) inf[this.fistAt] = low ? 0 : this.fist;
+      this.fistHands(low ? this.fist : 0);
+    }
     if (this.level !== 0) return;
-    if (this.fistAt >= 0 && (fist || this.fist)) { this.fist += (fist - this.fist) * Math.min(1, dt * 14); if (this.fist < 1e-3 && !fist) this.fist = 0; const inf = this.body.morphTargetInfluences; if (inf) inf[this.fistAt] = this.fist; }
     let blink = 0;
     if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
@@ -810,7 +816,21 @@ export class MhBody {
       for (let k = 0; k < this.exNames.length; k++) inf[k] = w[this.exNames[k]] || 0;
     }
   }
+  // The low body's fist (k 0..1): each hand on its bone shorter along the hand (y, from the wrist), thicker through the
+  // palm (x) and a little narrower (z), as the bones are at rest (no turns). Not a hand holding something: its bone carries it
+  fistHands(k) {
+    if (!k && !this.handK) return;
+    this.handK = k;
+    for (const S of ['L', 'R']) {
+      const h = this.r.bones['hand' + S];
+      if (!h) continue;
+      if (k && h.children.some(c => !c.isBone && shows(c))) { h.scale.set(1, 1, 1); continue; }
+      h.scale.set(1 + (FIST_LOW[0] - 1) * k, 1 + (FIST_LOW[1] - 1) * k, 1 + (FIST_LOW[2] - 1) * k);
+    }
+    this.skel.userData.dirty = true;
+  }
   dispose() {
+    if (this.handK) { this.fist = 0; this.fistHands(0); }
     this.inner?.parent?.remove(this.inner);
     this.lowOwn?.dispose();
     this.skel.dispose();
@@ -937,6 +957,8 @@ function* fistMorph(g, si, sw, J, late) {
   g.morphTargetsRelative = true;
   return g.morphAttributes.position.length - 1;
 }
+const FIST_LOW = [1.4, 0.55, 0.85];   // the low body's fist: the hand's bone scaled across the palm, along it, across the knuckles (MhBody.fistHands)
+const shows = o => o.visible && (o.isMesh || o.children.some(shows));   // (something drawn hangs from it)
 const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns
 // A garment's colour at a point of a worn piece (tear 1) or a torn one (2): from afar its holes are a few darker patches,
 // the skin showing in the worst of them; a worn one, faded patches. By a noise in space (about 10 cm patches)
