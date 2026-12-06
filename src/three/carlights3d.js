@@ -93,7 +93,7 @@ export class CarLamps {
     if (u.mask !== mask) { u.mask = mask; setLights(m, mask); }
     // (the needles: only seen near)
     if (u.innerOn && u.pieces?.needle_speed) {
-      const T = specOf(rec?.k).tank, fuel = D ? D.fuel : rec?.f ?? T;
+      const T = specOf(rec?.k).tank, fuel = D ? D.fuel : game.fuelPump?.shown(id) ?? rec?.f ?? T;   // (being filled at a pump: what has gone in so far)
       setOpen(m, 'needle_speed', Math.min(1, Math.abs(P.v || 0) * 3.6 / SPEED_FULL)); setOpen(m, 'needle_fuel', Math.max(0, Math.min(1, fuel / T)));
     }
     if (night < NIGHT_MIN || !(mask & (LIGHT.low | LIGHT.high | LIGHT.tail | LIGHT.indL | LIGHT.indR | LIGHT.brake | LIGHT.reverse | LIGHT.fog))) return;
