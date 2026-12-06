@@ -19,14 +19,13 @@
 //     HEATER_CL more cl a second (the driver's game, which simulates the fuel)
 //   - asleep (Sleep, the vehicle stopped): needs.js sleep, the night not skipped; p.sleeping (st.zz) draws them reclined
 //     (three/actors.js), until a key, the vehicle moving or another seat wakes them
-// Jumping out (jumpOut): out on the seat's side, the body thrown loose (down.js 'thrown', three/ragdoll.js) along the way it
+// Jumping out (jumpOut): out where getting out would step (vehicles.js exitSpot), the body thrown loose (down.js 'thrown', three/ragdoll.js) along the way it
 // went; hurt by the speed past JUMP_SAFE (survival), never to death under JUMP_KILL km/h. The vehicle rolls on with nobody at the
 // wheel (vehicles.js releaseWheel: this game keeps simulating it, its engine, lamps and radio as they were) until it stops.
 // Cost: with nobody seated, nothing; seated, a few numbers a step.
 import { register } from './carkeys.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { LAMP, WINDOW, WINDOW_OF_SEAT } from './world/vehiclerec.js';
-import { specOf } from './drive.js';
 import { keys } from './input.js';
 import { CAM } from './camera.js';
 import { TEMP } from './clothing.js';
@@ -138,24 +137,26 @@ export class CarCabin {
     if (!S || !p || p.kid) return false;
     const id = S.id, seat = S.seat, v = Math.abs(V.speedOf(id)), P0 = V.poseOf(id), rec = V.find(id)?.rec;
     if (!(v > JUMP_MIN) || !P0 || !rec) return false;
-    const P = { ...P0 }, spec = specOf(rec.k), side = seat === 1 || seat === 3 ? -1 : 1, z = (spec.seats[seat] || spec.seats[0])[2];
-    const fx = Math.sin(P.yaw), fy = Math.cos(P.yaw), lx = Math.cos(P.yaw), ly = -Math.sin(P.yaw), sv = Math.sign(V.speedOf(id)) || 1;
+    // (out where getting out would step: the seat's side, the other, behind, in front; free of walls, fences, trees, vehicles,
+    // water and steps, vehicles.js exitSpot. None: no jumping, as no getting out)
+    const P = { ...P0 }, spot = V.exitSpot(id, P, seat);
+    if (!spot) { V.say(t('vehicle.no_room')); return false; }
+    const fx = Math.sin(P.yaw), fy = Math.cos(P.yaw), sv = Math.sign(V.speedOf(id)) || 1;
     // (out: the wheel let go, the vehicle left rolling on with its engine as it was; the lamps and the radio stay as they are)
     if (!V.getOut(true, { engine: true })) return false;
-    // (on the seat's own side, just past the body; the other side if a wall is there)
-    const w = g.world, out = spec.foot[0] + 0.45;
-    for (const s of [side, -side]) {
-      const x = P.x + lx * s * out + fx * z, y = P.y + ly * s * out + fy * z;
-      if (!w.blocked?.(x, y)) { p.x = x; p.y = y; break; }
-    }
-    // (hurt by the speed, in survival; under JUMP_KILL km/h never to death: its floor at one point at least)
+    p.x = spot.x; p.y = spot.y;
+    // (thrown along the way it went and out through that spot's side)
+    const ahead = Math.min(BODY_FWD_MOST, v * BODY_FWD) * sv;
+    const throwV = [fx * ahead + spot.fx * BODY_OUT, 1.4 + Math.min(1.5, v * 0.06), fy * ahead + spot.fy * BODY_OUT];
+    // (hurt by the speed, in survival; under JUMP_KILL km/h never to death: its floor at one point at least. Killed (combat.js
+    // die knocks the body 'dead' at once): that body thrown the same way, not knocked again as 'thrown' over it)
     const C = g.combat, dmg = Math.round(Math.max(0, v - JUMP_SAFE) * JUMP_DMG);
     if (g.gamemode === 'survival' && C && dmg > 0) { const fl = C.diff?.starve ?? 1; C.hurt(dmg, 'jumped', v * 3.6 < JUMP_KILL ? Math.max(1, fl) : fl); }
     g.body?.hit?.();
     Audio.noiseHit?.(110, 0.3, Math.min(1, 0.3 + v / 20));
-    const ahead = Math.min(BODY_FWD_MOST, v * BODY_FWD) * sv;
-    g.down?.knock('thrown', { v: [fx * ahead + lx * side * BODY_OUT, 1.4 + Math.min(1.5, v * 0.06), fy * ahead + ly * side * BODY_OUT], s: 1.6 + Math.min(3, v / 6), hit: 'torso' });
-    this.lastJump = { v: +v.toFixed(2), dmg, hp: C?.hp ?? null };
+    if (g.dying) { if (p.down?.kind === 'dead') { p.down.v = throwV; p.down.hit = 'torso'; } }
+    else g.down?.knock('thrown', { v: throwV, s: 1.6 + Math.min(3, v / 6), hit: 'torso' });
+    this.lastJump = { v: +v.toFixed(2), dmg, hp: C?.hp ?? null, side: Math.sign(spot.fx * Math.cos(P.yaw) - spot.fy * Math.sin(P.yaw)) };
     return true;
   }
 
