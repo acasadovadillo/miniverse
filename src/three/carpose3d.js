@@ -33,7 +33,10 @@ export class CarPose {
     const t0 = performance.now();
     let n = 0;
     const one = (e, vs) => {
-      const m = vs && models.get(vs[0]), am = m && A.models.get(e);
+      const m = vs && models.get(vs[0]), am = m && A.models.get(e), st = am && this.st.get(am);
+      // (seated all along, through its transitions and far away too, its weights kept; a frame or more not seated: out of it, so
+      // seated again they start anew, eased in from the transition's arms, and no stale gear)
+      if (st) { if (st.f < this.t - 1) this.st.delete(am); else st.f = this.t; }
       if (!am || am.kind !== 'person' || !am.person || !m.visible || m.userData.lod === 'far') return;
       if (am.root.position.distanceTo(cam) > NEAR) return;
       if (am.tr?.on || e.down || am.rag) return;
@@ -52,8 +55,7 @@ export class CarPose {
     if (!s) return;
     const ik = am.ik ||= { arm: [null, null] }, k = Math.min(1, dt * EASE);
     let st = this.st.get(am);
-    // (a frame or more not posed: out, in a transition, far: its weights start again, eased in from the transition's arms)
-    if (!st || st.f < this.t - 1) this.st.set(am, st = { back: 0, sill: 0, gear: -99, gt: 9, w: 0, r: [0, 1].map(() => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0 })) });
+    if (!st) this.st.set(am, st = { back: 0, sill: 0, gear: -99, gt: 9, w: 0, r: [0, 1].map(() => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0 })) });
     st.f = this.t;
     const arm = (i, at, pole, w) => { const r = st.r[i]; r.at.copy(at); r.pole.copy(pole); r.w = w; ik.arm[i] = r; };
     st.w += (1 - st.w) * k;   // (just seated: eased in, from the transition's arms)
