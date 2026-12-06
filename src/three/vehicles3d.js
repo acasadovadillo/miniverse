@@ -80,9 +80,11 @@ export class VehiclesView {
     this.group.visible = this.models.size > 0;
   }
   // Its parts eased to what cardoors.js shows: open k (0 shut … 1), eased out opening and in shutting; a slam where one gets
-  // shut. true while any is open at all
+  // shut. true while any is open at all. (By the game's clock, not the drawing's capped dt: at a few frames a second the
+  // door still opens wide within the moment cardoors.js keeps it open)
   doors(m, V, id, dt, dist) {
-    const u = m.userData, want = V.carDoors?.shown(id) || 0, K = u.dk ||= new Float32Array(PARTS.length);
+    const u = m.userData, want = V.carDoors?.shown(id) || 0, K = u.dk ||= new Float32Array(PARTS.length), now = V.game.time;
+    dt = u.doorT === undefined ? dt : Math.min(0.25, Math.max(0, now - u.doorT)); u.doorT = now;
     let any = false;
     for (let i = 0; i < PARTS.length; i++) {
       const to = want >> i & 1, k0 = K[i];
