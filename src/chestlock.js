@@ -34,6 +34,8 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const lockOk = L => Array.isArray(L) && L.length === 2 && typeof L[0] === 'string' && Number.isFinite(L[1]);
 const tileOf = key => key.split(',').map(Number);
+// The fields whose echo is filtered (below): the chests' contents, and what a motor vehicle keeps (carbox.js: one entry per vehicle)
+const ECHOED = new Set(['chest', 'vehicleBox']);
 
 // Pure (whoever runs the world): a guest's changes of one chunk, d as it is here. The changes of chests and their locks
 // that cannot go are sent back as they are here; the rest pass. by: the guest's player id; ctx: { clock, present(id) }.
@@ -229,8 +231,8 @@ export class ChestLock {
     if (!this.on()) return;
     const now = this.game.time;
     for (const [f, c, v] of ops) {
-      if (f !== 'chest' || typeof c !== 'string') continue;
-      const id = `${k}|${c}`, list = (this.sent.get(id) || []).filter(e => now - e.t <= CHESTLOCK.ECHO);
+      if (!ECHOED.has(f) || typeof c !== 'string') continue;
+      const id = `${k}|${f}|${c}`, list = (this.sent.get(id) || []).filter(e => now - e.t <= CHESTLOCK.ECHO);
       list.push({ s: JSON.stringify(v ?? null), t: now });
       if (list.length > CHESTLOCK.SENT) list.shift();
       this.sent.set(id, list);
@@ -245,8 +247,8 @@ export class ChestLock {
     if (!this.on() || !this.sent.size) return ops;
     const now = this.game.time;
     return ops.filter(([f, c, v]) => {
-      if (f !== 'chest' || typeof c !== 'string') return true;
-      const id = `${k}|${c}`, list = this.sent.get(id)?.filter(e => now - e.t <= CHESTLOCK.ECHO);
+      if (!ECHOED.has(f) || typeof c !== 'string') return true;
+      const id = `${k}|${f}|${c}`, list = this.sent.get(id)?.filter(e => now - e.t <= CHESTLOCK.ECHO);
       if (!list?.length) { this.sent.delete(id); return true; }
       const s = JSON.stringify(v ?? null), i = list.findIndex(e => e.s === s);
       if (i < 0) { this.sent.delete(id); return true; }

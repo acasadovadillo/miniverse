@@ -981,7 +981,9 @@ export class Live {
   // anfitrión, de un invitado: los aplica y, en su próxima vuelta, los reparte a todos.
   applyChunk(k, ops) {
     const w = this.game.world, [cx, cy] = k.split(',').map(Number);
-    applyOps(w.delta(cx, cy, true), this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops);   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
+    let mine = this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops;   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
+    if (this.guest && this.game.vehicles?.box) try { mine = this.game.vehicles.box.own(k, mine); } catch (e) { reportFault(e, 'CarBox.own'); }   // (nor its glovebox or boot rolled back while it holds its lock: carbox.js)
+    applyOps(w.delta(cx, cy, true), mine);
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
     // (and a vehicle's record, or what is kept in it: its model is its own, world/vehiclerec.js)
@@ -996,7 +998,7 @@ export class Live {
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
     if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
-    if (ops.some(o => o[0] === 'vehicles')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? vehicles.js)
+    if (ops.some(o => o[0] === 'vehicles' || o[0] === 'vehicleBox')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? the glovebox's or the boot's lock: vehicles.js, carbox.js)
   }
 
   // ---------- lo de todos, elemento a elemento ----------

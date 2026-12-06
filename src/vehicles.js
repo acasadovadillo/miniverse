@@ -54,7 +54,7 @@ import { reportFault } from './faults.js';
 import { Track } from './interp.js';
 import { Physics3D } from './physics3d.js';
 import { Drive, specOf, KNOCK_V } from './drive.js';
-import { VEHICLES, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT, LAMP_MOST, lampsNow } from './world/vehiclerec.js';
+import { VEHICLES, VEHICLE_BOX, vehicleChunk, cleanVehicle, validVehicleId, putVehicle, findVehicle, CTL_FIELDS, ctlValue, WINDOW_OF_SEAT, LAMP_MOST, lampsNow } from './world/vehiclerec.js';
 import { wrapX, dxOf, nearX, inPlanet, HALF } from './world/planet.js';
 import { obb, bounds } from './world/fit.js';
 import { CHUNK } from './world/gen.js';
@@ -70,6 +70,7 @@ import { BUILD_STATION_REACH, matText } from './build.js';
 import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
+import { CarBox } from './carbox.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
@@ -299,6 +300,7 @@ export class Vehicles {
     this.anyIdle = false;      // (scan) one of the world's is idling with nobody at the wheel
     this.pour = null;          // a can being poured into one: { id, add, until, x, y, gest }
     this.radio = new CarRadio(this);
+    this.box = new CarBox(this);   // (the glovebox, the boot and the big things in its bay: carbox.js)
     engineKeys(this);
     this.driveId = null;       // the vehicle this game simulates (drive): the one at whose wheel this player sits, or one let go of rolling on
     this.keepEngine = false;   // (one let go of) its engine left running once it stops (r.en)
@@ -322,7 +324,7 @@ export class Vehicles {
     if (this.seat) this.footBack();
     this.drive = null; this.driveId = null; this.keepEngine = false; this.seat = null; this.seatHeld.clear(); this.seatArb = false; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
-    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset();
+    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset(); this.box.reset();
     this.list = []; this.dirty = true; this.listT = Infinity; this.carDoors.reset();
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -388,6 +390,7 @@ export class Vehicles {
     if (this.anyIdle || this.idleEng.size) idleVoices(this);
     if (this.pour) this.pouring();
     this.radio.update();
+    this.box.update(dt);
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -560,6 +563,7 @@ export class Vehicles {
     }
     for (const id of this.idle.keys()) if (!seen.has(id)) this.idle.delete(id);
     if (this.anyIdle || this.idleAt.size) idleBurn(this, now);
+    this.box.sweep();   // (stale locks of what they keep: carbox.js)
     // (the seats given and long since said by the players' st, or never taken)
     for (const [id, held] of this.seatHeld) { held.forEach((h, s) => { if (h && now - h.at >= SEAT_HOLD) held[s] = null; }); if (!held.some(Boolean)) this.seatHeld.delete(id); }
   }
@@ -1093,13 +1097,15 @@ export class Vehicles {
   // live.js 'w' (the host): the field 'vehicles' of a guest's changes
   arbitrate(peer, k, ops) {
     const g = this.game;
-    if (!ops.some(o => o[0] === VEHICLES)) return null;
+    if (!ops.some(o => o[0] === VEHICLES || o[0] === VEHICLE_BOX)) return null;
     const A = arbitrateVehicles(g.world, peer, k, ops, { op: !!g.live?.isOp?.(peer.id), ours: (o, by) => this.ours(o, by), kept: (id, f) => g.time - (this.ctlAt.get(id + '|' + f) ?? -1e9) < CTL_FRESH, engine: !!peer?.engine });
+    this.box.arbitrate(peer, k, A);   // (and what they keep: carbox.js)
     this.dirty = true;
     return A;
   }
   // (a guest) What the host applied, also its own changes coming back: is the wheel still this player's?
   onHostOps(k, ops) {
+    this.box.onHostOps(k, ops);
     if (!ops.some(o => o[0] === VEHICLES)) return;
     this.dirty = true;
     const S = this.seat;
@@ -1289,7 +1295,7 @@ export class Vehicles {
       for (const d of ds) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, d.door) });
       // (its tailgate: the boot's lid; its bonnet: opened, or with the hammer in hand the repair; a can of diesel: its filler cap)
       const tl = ds[TAIL];
-      if (tl && !this.doorSeats(rec.k, TAIL).length) out.push({ kind: 'sys', e: null, box: box(nearX(tl.x, p.x), tl.y, 0.5, 0.5, 0.4, 1.6), act: () => this.carDoors.partAction(id, TAIL) });
+      if (tl && !this.doorSeats(rec.k, TAIL).length) out.push({ kind: 'sys', e: null, box: box(nearX(tl.x, p.x), tl.y, 0.5, 0.5, 0.4, 1.6), act: () => this.tailAction(id) });   // (tap: the boot, carbox.js; held: the doors' menu)
       const bn = this.spot(P, rec.k, 'fix');
       out.push({ kind: 'sys', e: null, box: box(nearX(bn.x, p.x), bn.y, 0.6, 0.6, 0.4, 1.45), act: () => this.frontAction(id, tool) });
       if (tool === 'fuel') { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4), act: () => this.serviceAction(id, tool) }); }
@@ -1299,6 +1305,8 @@ export class Vehicles {
     }
     return out;
   }
+  // E at its tailgate: tapped, the boot (or the big thing in the arms loaded, carbox.js); held, the doors' menu (cardoors.js)
+  tailAction(id) { const a = this.box.tailAction(id); return a && { ...a, hold: this.carDoors.holdOf(id, TAIL) }; }
   // E at its bonnet: the repair with the hammer in hand (and its menu held), else open or shut it
   frontAction(id, tool) { const a = tool === 'fix' ? this.serviceAction(id, 'fix') : null; return a ? { ...a, hold: this.carDoors.holdOf(id, BONNET) } : this.carDoors.partAction(id, BONNET); }
   // Its door nearest to p within DOOR_REACH that gets in somewhere, as E at it (null: none)
@@ -1317,15 +1325,15 @@ export class Vehicles {
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
-      for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && this.doorSeats(rec.k, d.door).length) { bd = dd; best = [id, d.door]; } }
+      for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && (this.doorSeats(rec.k, d.door).length || d.door === TAIL)) { bd = dd; best = [id, d.door]; } }
       if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
-    return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' ? this.frontAction(...best) : this.serviceAction(...best)) : this.doorAction(...best)) : null;
+    return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' ? this.frontAction(...best) : this.serviceAction(...best)) : best[1] === TAIL ? this.tailAction(best[0]) : this.doorAction(...best)) : null;
   }
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);
     if (!S) return '';
-    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E', key2: 'Shift', text2: t('vehicle.switch_seat') };
+    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E', key2: 'Shift', text2: t('vehicle.switch_seat'), key3: 'G', text3: t(S.seat <= 1 ? 'vehicle.glovebox' : 'vehicle.boot') };   // (G: what is in reach of this seat, carbox.js)
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
     const off = !D.running && !this.ign.busy && D.fuel > 0;   // (stopped: K starts it, as the first W does)
     if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'E', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'E', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)

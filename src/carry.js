@@ -814,6 +814,7 @@ export class Carry {
       if (c) out.push({ o, c, d: Math.hypot(o.x - p.x, o.y - p.y) });
     }
     if (g.saddlebags) for (const { a, d } of g.saddlebags.nearby(p.x, p.y, BUILD_STATION_REACH)) out.push({ o: { tile: null, placed: 'alforjas', x: a.x, y: a.y, horse: a }, c: a.bags, d });
+    if (g.vehicles?.box && sc === g.world) out.push(...g.vehicles.box.payable(p.x, p.y, BUILD_STATION_REACH));   // (the boot of an ours vehicle: { o: { vbox: its id }, c: its stacks }, carbox.js)
     return out.sort((a, b) => a.d - b.d);   // (placedNear does not sort them)
   }
   // How many of a thing there are to build or craft with: in the backpack and, with the weight inventory, in the chests nearby.
@@ -861,7 +862,8 @@ export class Carry {
           s.n -= q; n -= q; got += q;
           if (s.n <= 0) c[j] = null;
         }
-        if (got && o.horse) { g.saddlebags?.changed(o.horse); from.push(t('carry.from_chest', { n: got, item: ITEMS[m], chest: { name: t('gui.chest.saddlebags'), g: 'fp', plural: true } })); }
+        if (got && o.vbox) { g.vehicles?.box?.changed(o.vbox); from.push(t('carry.from_chest', { n: got, item: ITEMS[m], chest: { noun: 'vehicle.boot_noun' } })); }
+        else if (got && o.horse) { g.saddlebags?.changed(o.horse); from.push(t('carry.from_chest', { n: got, item: ITEMS[m], chest: { name: t('gui.chest.saddlebags'), g: 'fp', plural: true } })); }
         else if (got) { g.scene.chestTouched(...o.tile); if (vehicleOf(o.placed)) g.barrow?.stacksChanged(o.tile); from.push(t('carry.from_chest', { n: got, item: ITEMS[m], chest: { name: ITEMS[o.placed].name, g: CHESTS[o.placed][1].startsWith('la ') ? 'f' : 'm' } })); }
         if (n <= 0) break;
       }
