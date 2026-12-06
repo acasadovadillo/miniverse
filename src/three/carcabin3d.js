@@ -63,10 +63,11 @@ export class CarCabin3D {
   }
   // After every vehicle: the drops on the windscreen of the one this player sits in, from its seat
   end(game) {
-    const S = this.seen, D = this.drops, rain = game.days?.info?.rain || 0, k = S?.m.userData.id;
-    const want = !!S && CAM.first && !!SCREEN[k] && game.vehicles.seat?.id === S.id;
-    if (!want) { if (D?.mesh.visible) D.mesh.visible = false; return; }
-    if (!D) { this.make(); return; }
+    const S = this.seen, rain = game.days?.info?.rain || 0, k = S?.m.userData.id, seated = !!S && game.vehicles.seat?.id === S.id;
+    // (made the first time seated in one with a windscreen: its program compiled then, long before drops first show)
+    if (seated && !this.drops && SCREEN[k]) this.make();
+    const D = this.drops, want = seated && CAM.first && !!SCREEN[k];
+    if (!want || !D) { if (D?.mesh.visible) D.mesh.visible = false; return; }
     if (D.kind !== k) this.shape(k);
     if (D.mesh.parent !== S.m) S.m.add(D.mesh);
     if (rain && !game.underRoof) D.wetT = 0; else D.wetT += this.dt;
@@ -88,8 +89,11 @@ export class CarCabin3D {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     mesh.name = 'raindrops'; mesh.userData.noDent = true; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
     this.drops = { cv, ctx, tex, mat, mesh, kind: null, add: 0, t: 0, wetT: DRY_S, sweep: [], cw: CW, ch: 1 };
+    // (compiling walks only what is visible, as glow.js prewarm: shown for the call, hidden again)
     const r = this.view.renderer, cam = this.view.camera;
+    mesh.visible = true;
     try { r?.compileAsync?.(mesh, cam, this.view.scene)?.catch?.(() => {}); } catch (e) { console.warn(e); }
+    mesh.visible = false;
   }
   // Its shape for a kind of vehicle: the plane just inside its windscreen, the canvas as wide as it is long
   shape(kind) {
