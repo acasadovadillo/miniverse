@@ -9,6 +9,7 @@ import { latOf, lonOf, dxOf } from '../world/planet.js';
 import { SEASONS } from '../art/seasons.js';
 import { GAMEMODES } from '../game.js';
 import { vramOf } from '../three/vram.js';
+import { mhMemory } from '../three/mh/ingame.js';
 import { apagadas } from '../opciones.js';
 import { faults, recentFaults, faultLabel } from '../faults.js';
 import { Music, MUSIC_DEBUG } from '../music.js';
@@ -68,6 +69,10 @@ export function initDebug(game) {
     // (lo que ocupan en la gráfica las texturas, compartidas una vez, y los búferes de dibujo: mapas de sombras, atlas…)
     const vr = r && vramOf(r.getContext());
     if (mem) lines.push(`memoria: ${mem.geometries} geometrías · ${mem.textures} texturas${vr ? ` (${Math.round(vr.texMB)} MB en la gráfica, más ${Math.round(vr.rbMB)} MB de búferes)` : ''} · ${r.info.programs?.length ?? '?'} programas${performance.memory ? ` · JS ${MB(performance.memory.usedJSHeapSize)}` : ''}`);
+    // (the geometry on the graphics card, every vertex and index buffer; of it, the MakeHuman people's shapes, and their
+    // morphs, which go in textures: ingame.js mhMemory)
+    const mm = vr && mhMemory();
+    if (vr) lines.push(`geometry: ${vr.nBuf} buffers, ${Math.round(vr.bufMB)} MB${mm?.shapes ? ` · people ${n1(mm.geoMB)} MB in ${mm.shapes} shapes (${n1(mm.freeMB)} MB unworn) + ${n1(mm.morphMB)} MB of morphs` : ''}`);
     if (v.world && v.terrain) {
       const T = v.terrain;
       lines.push(`trozos: ${v.world.chunks.size} cerca · ${v.world.nature.size} bloques de naturaleza · ${v.world.far.size} lejanos · ${v.world.regions.size} tejados · suelo ${T.blocks.size} bloques (${T.pending.size} pedidos, ${T.jobs.size} trabajos, ${T.workers.length} hilos) · caché ${w?.merged.size ?? 0} trozos, ${w?.gen.cache.size ?? 0} naturaleza, ${w?.gen.biomes.size ?? 0} biomas`);
