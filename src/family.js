@@ -26,7 +26,7 @@ const SCENE = 4.5;   // lo que duran los corazones (segundos)
 // there at KID_HURRY m/s and sits in a free rear seat (at the latest after KID_WALK_MAX s, or KID_STUCK s stuck: they find the
 // way in); the call is let go if it moves faster than KID_LEFT m/s meanwhile. Out of it farther than AWAY m from home, they walk
 // after a parent within FOLLOW_R m (to FOLLOW_GAP m of them); with none, and nobody within UNSEEN m, they are home again
-const KID_CALL = 20, KID_HURRY = 1.7, KID_WALK_MAX = 25, KID_STUCK = 2.5, KID_LEFT = 1.5, AWAY = 40, FOLLOW_R = 25, FOLLOW_GAP = 1.8, UNSEEN = 30;
+const KID_CALL = 20, KID_HURRY = 1.7, KID_WALK_MAX = 25, KID_STUCK = 2.5, KID_LEFT = 1.5, KID_STAY = 3, AWAY = 40, FOLLOW_R = 25, FOLLOW_GAP = 1.8, UNSEEN = 30;
 const REAR = [2, 3, 4];   // (the seats a child takes: behind)
 // A child's car field from outside (a save, the network): [vehicle id, seat, 0 walking to it | 1 seated], or null
 export const cleanCar = v => (Array.isArray(v) && v.length === 3 && validVehicleId(v[0]) && Number.isInteger(v[1]) && v[1] >= 0 && v[1] < SEATS_MOST && (v[2] === 0 || v[2] === 1) ? v : null);
@@ -331,8 +331,13 @@ export class Family {
     if (!car || !P) { delete k.car; return false; }
     const [vid, , phase] = car, parents = this.parentsOf(k), players = V.occupants(vid, false);
     if (!this.kidsCanRide()) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }   // (an older game came in: out)
-    // (no parent of theirs in it any more: out by it; still walking to it, the call let go)
-    if (!players.some(o => o && parents.includes(o))) { if (phase === 1) this.alight(e, vid, P, car[1]); delete k.car; return false; }
+    // (no parent of theirs in it any more: out by it; still walking to it, the call let go. Seated in it rolling on faster
+    // than one may get out (vehicles.js OUT_V: a parent jumped out, carcabin.js), they stay in their seat until it slows)
+    if (!players.some(o => o && parents.includes(o))) {
+      if (phase === 1 && Math.abs(V.speedOf(vid)) > KID_STAY) { this.seat(e, k.car); this.riding++; return true; }
+      if (phase === 1) this.alight(e, vid, P, car[1]);
+      delete k.car; return false;
+    }
     // (a player in their seat, sat there at once from an older game: another free rear one, or the call let go)
     let seat = car[1];
     if (players[seat]) {
