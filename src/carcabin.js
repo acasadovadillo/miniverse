@@ -94,7 +94,7 @@ export class CarCabin {
   wind(id, wn) {
     const V = this.V, g = this.game;
     if (wn === V.ctlOf(id, 'wn')) return true;
-    if (!V.ctl(id, 'wn', wn, ok => { if (!ok) V.say(t('vehicle.cant')); })) { V.say(t('vehicle.cant')); return false; }
+    if (!V.ctl(id, 'wn', wn, ok => { if (!ok) V.say(t('vehicle.window_stuck')); })) { V.say(t('vehicle.window_stuck')); return false; }
     this.crank = { id, until: g.time + CRANK_S };
     g.social?.emote?.(g.player, 'crank');
     for (let i = 0; i < 4; i++) setTimeout(() => { if (this.crank?.id === id) Audio.tick?.(); }, i * CRANK_S * 250);

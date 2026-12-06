@@ -5513,5 +5513,6 @@
  "pump.running": "Repostando {l} l · {pct} % · {n} monedas",
  "pump.running_cans": "Llenando bidones: {l} de {want} l · {n} monedas",
  "pump.done": "+{l} l: {fuel} de {tank} l · {n} monedas",
- "pump.cans_done": "{n, plural, one {Un bidón lleno} other {# bidones llenos}} · {c} monedas"
+ "pump.cans_done": "{n, plural, one {Un bidón lleno} other {# bidones llenos}} · {c} monedas",
+ "vehicle.window_stuck": "Ahora no se mueve la ventanilla"
 }

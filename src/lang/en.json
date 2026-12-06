@@ -5221,5 +5221,6 @@
  "pump.running": "Pumping {l} l · {pct} % · {n} coins",
  "pump.running_cans": "Filling cans: {l} of {want} l · {n} coins",
  "pump.done": "+{l} l: {fuel} of {tank} l · {n} coins",
- "pump.cans_done": "{n, plural, one {One can filled} other {# cans filled}} · {c} coins"
+ "pump.cans_done": "{n, plural, one {One can filled} other {# cans filled}} · {c} coins",
+ "vehicle.window_stuck": "The window will not wind now"
 }
