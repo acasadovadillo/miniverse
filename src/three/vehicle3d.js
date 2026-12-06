@@ -356,12 +356,27 @@ export function emptyAt(g, name, out = new THREE.Vector3()) {
   g.updateMatrixWorld(true);
   return out.setFromMatrixPosition(e.matrixWorld).applyMatrix4(MI0.copy(g.matrixWorld).invert());
 }
+// An empty's place in a kind's model at rest (doors shut, the wheel straight), in the model's frame: [x, y, z], or null (the file
+// not loaded yet, or no such empty). Worked out once per name, from the template (cardoors.js: where a door's handle is)
+const restAt = new Map();
+export function restEmpty(kind, name) {
+  const key = kind + '|' + name;
+  if (restAt.has(key)) return restAt.get(key);
+  const R = ready.get(kind);
+  if (!R) return null;
+  const o = R.scene.getObjectByName(name);
+  R.scene.updateMatrixWorld(true);
+  const v = o ? new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(MI0.copy(R.scene.matrixWorld).invert()).toArray().map(n => +n.toFixed(3)) : null;
+  restAt.set(key, v);
+  return v;
+}
 // How much is drawn for a camera d m away: the far shape past FAR_LOD, the small things inside within INNER_NEAR (each
-// switched only when it changes)
-export function detailVehicle(g, d) {
+// switched only when it changes). keep: the near model at any distance (a door open, dents: the far shape has neither)
+export function detailVehicle(g, d, keep = false) {
   const u = g.userData;
   if (!u.far) return;
-  const lod = u.lod === 'near' ? (d > FAR_LOD + LOD_SLACK ? 'far' : 'near') : (d < FAR_LOD - LOD_SLACK ? 'near' : 'far');
+  const dl = keep ? Math.min(d, FAR_LOD - LOD_SLACK - 0.01) : d;
+  const lod = u.lod === 'near' ? (dl > FAR_LOD + LOD_SLACK ? 'far' : 'near') : (dl < FAR_LOD - LOD_SLACK ? 'near' : 'far');
   if (lod !== u.lod) { u.lod = lod; u.far.visible = lod === 'far'; for (const o of u.near) o.visible = lod === 'near'; if (lod === 'near') u.innerOn = null; }
   const inner = d < INNER_NEAR;
   if (inner !== u.innerOn && lod === 'near') { u.innerOn = inner; for (const o of u.inner) o.visible = inner; }

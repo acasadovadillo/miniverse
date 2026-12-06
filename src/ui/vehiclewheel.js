@@ -86,17 +86,19 @@ export class VehicleWheel {
     this.offLang = onLangChange(() => { if (this.isOpen) this.paint(); });
   }
   get open() { return this.isOpen; }
-  // Whether it can open now (and stay open): playing, seated in a vehicle, no question on screen
-  can() { const g = this.game; return g.mode === 'play' && !!g.vehicles?.seat && !hud.asking && !document.hidden; }
-  ctx() {
-    const g = this.game, V = g.vehicles, S = V?.seat;
+  // Whether it can open now (and stay open): playing, seated in a vehicle, no question on screen. A page from outside (its foot:
+  // { id, part }, cardoors.js footPage, E held at a door on foot): standing near that vehicle instead
+  can(page = this.page) { const g = this.game, f = page?.foot; return g.mode === 'play' && (f ? !!g.vehicles?.carDoors?.footOk(f) : !!g.vehicles?.seat) && !hud.asking && !document.hidden; }
+  ctx(page = this.page) {
+    const g = this.game, V = g.vehicles, S = V?.seat, f = page?.foot;
+    if (f) return { game: g, vehicles: V, id: f.id, seat: -1, driver: false, rec: V.find(f.id)?.rec || null, part: f.part };
     return S ? { game: g, vehicles: V, id: S.id, seat: S.seat, driver: S.seat === 0, rec: V.find(S.id)?.rec || null } : null;
   }
   // E held seated (input.js): open, with the entries offered now (page: another page's { title, entries } instead)
   show(page = null) {
-    if (this.isOpen || !this.can()) return false;
-    const ctx = this.ctxNow = this.ctx();
+    if (this.isOpen || !this.can(page)) return false;
     this.page = page;
+    const ctx = this.ctxNow = this.ctx(page);
     this.list = (page?.entries || ENTRIES).filter(e => { try { return !e.show || !!e.show(ctx); } catch (err) { reportFault(err, 'VehicleWheel.show'); return false; } }).slice(0, MENU_MOST);
     this.sel = -1; this.sx = this.sy = 0; this.reset();
     this.isOpen = true;
