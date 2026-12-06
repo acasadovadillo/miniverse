@@ -46,9 +46,11 @@ const BODY_FWD = 0.6, BODY_FWD_MOST = 12, BODY_OUT = 2.2;   // the body thrown: 
 const windowsUp = wn => !(wn & ALL_WINDOWS);
 
 let ON = null;   // (the game's cabin: the keys and the menu, registered once, act on the last one made)
+let KEY_N = 0;   // keys pressed so far (any: asleep in a seat, a key wakes you)
 function keysOnce() {
   if (keysOnce.done) return;
   keysOnce.done = true;
+  if (typeof addEventListener === 'function') addEventListener('keydown', e => { if (!e.repeat) KEY_N++; }, true);
   register('KeyV', { tap: () => ON?.windowKey(false), hold: () => ON?.windowKey(true) });
   register('KeyX', { down: () => ON?.jumpPress(), up: () => ON?.jumpLet() });
   registerVehicleMenu({ id: 'cabin', label: 'vehicle.cabin', show: c => c.seat >= 0, run: () => ON?.menu() });
@@ -117,7 +119,7 @@ export class CarCabin {
     const V = this.V, S = V.seat, g = this.game;
     if (!S || !g.needs) return false;
     if (Math.abs(V.speedOf(S.id)) > STILL_V) { V.say(t('vehicle.sleep_moving')); return false; }
-    this.sleepIn = { id: S.id, seat: S.seat };
+    this.sleepIn = { id: S.id, seat: S.seat, keys: KEY_N };
     let ok = false;
     try { ok = await g.needs.sleep(null); } finally { if (!ok && g.player) { g.player.sleeping = false; this.sleepIn = null; } }
     return ok;
@@ -198,10 +200,11 @@ export class CarCabin {
     const v = V.ownDrive(id) ? V.eng : V.remote.get(id)?.eng || V.idleEng.get(id) || null;
     if (v !== this.voice) { this.voice?.cabin?.(0); this.voice = v; }
     v?.cabin?.(shut ? (CAM.first ? 1 : 0.55) : CAM.first ? 0.3 : 0.15);
-    // (asleep: up at a key, the vehicle moving, another seat or another vehicle)
+    // (asleep: up at any key pressed, the vehicle moving, another seat or another vehicle)
     const Z = this.sleepIn;
-    if (Z && !g.needs?.dozing) {
-      const awake = !p.sleeping || Z.id !== id || Z.seat !== S.seat || Math.abs(V.speedOf(id)) > 0.6 || keys.up || keys.down || keys.left || keys.right || keys.space;
+    if (Z && g.needs?.dozing) Z.keys = KEY_N;   // (in the fade: no key counts yet)
+    else if (Z) {
+      const awake = !p.sleeping || Z.id !== id || Z.seat !== S.seat || Math.abs(V.speedOf(id)) > 0.6 || KEY_N !== Z.keys || keys.up || keys.down || keys.left || keys.right || keys.space;
       if (awake) { p.sleeping = false; this.sleepIn = null; }
     }
   }
