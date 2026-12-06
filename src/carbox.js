@@ -510,6 +510,23 @@ export class CarBox {
     if (!(this.win?.id === L.id && this.win.part === L.part) && !(L.quiet && this.wantsQuiet(L.id))) { this.release(); return; }
     if (this.clock - L.at >= BOX.REFRESH) { L.at = Math.round(this.clock); this.write(L.id, E => { E[PART[L.part].lock] = [mine, L.at]; return E; }); }
   }
+  // (a guest, live.js applyChunk, before they are applied) Whoever decides' changes of chunk k with the part whose lock this game
+  // holds (confirmed, and still ours in them) kept as it is here: the entry travels whole, so a late answer to an older write
+  // (one whose bl changed meanwhile, which the echo filter does not match) would roll this game's newer stacks back for a
+  // moment. Whoever decides never writes a part another holds; the lock lost (cleared, another's): its word, whole
+  own(k, ops) {
+    const L = this.lock;
+    if (!L?.ok || !this.guest() || this.V.find(L.id)?.key !== k) return ops;
+    const part = L.part, lk = PART[part].lock, E = this.entry(L.id);
+    if (!E) return ops;
+    return ops.map(op => {
+      const [f, c, v] = op;
+      if (f !== VEHICLE_BOX || c !== L.id || !isMap(v) || !lockOk(v[lk]) || v[lk][0] !== me() || same(v[part], E[part])) return op;
+      const nv = { ...v };
+      if (E[part] === undefined) delete nv[part]; else nv[part] = copy(E[part]);
+      return [f, c, nv];
+    });
+  }
   // (a guest) Whoever decides' changes of chunk k: its word on this game's lock
   onHostOps(k, ops) {
     const L = this.lock;
