@@ -45,6 +45,7 @@ const STAND_OUT = 0.42, STAND_BACK = 0.12;   // m: where one stands to pull a do
 const CORNER = 0.6;              // m round its corners on the way to a door on its other side
 const HANDLE_NEAR = 1.6;         // m: stopped farther than this from the handle (something in the way), the way in gives up
 const WALK_GIVE_UP = 9;          // s walking at most
+const HOLD_AGAIN = 3;            // s: walking and pulling, the seat asked for again (whoever decides holds it vehicles.js SEAT_HOLD s)
 const SIT_AFTER = 0.2;           // s after the door opens, the body goes in
 export const IN_S = 0.95;        // s from sitting down to the door shutting behind (three/actors.js VEH_S.car, and a moment)
 export const OUT_S = 1.05;       // s from getting up to the door shutting behind
@@ -145,7 +146,7 @@ export class CarDoors {
     // (sitting on something, or a game that draws nothing: in at once, as before)
     if (p.pose || !g.view3d || !g.rest?.walkWay) { V.getIn(id, seat); return true; }
     this.cancel();
-    const S = this.seq = { id, door, seat, phase: 'walk', t: 0, open: false };
+    const S = this.seq = { id, door, seat, phase: 'walk', t: 0, open: false, held: g.time };
     if (!this.reserve(S)) return false;
     const P = V.poseOf(id) || V.parkedPose(id, e.rec);
     g.rest.walkWay(this.route(P, e.rec.k, door), () => this.faceDoor(S), WALK_GIVE_UP).then(there => {
@@ -200,6 +201,7 @@ export class CarDoors {
     const V = this.V, g = this.game, p = g.player;
     if (!p || !V.find(S.id) || g.scene !== g.world || p.mount || p.swim || p.down || p.boat || (V.seat && S.phase !== 'in')) { this.cancel(); return; }
     if (S.phase !== 'in' && Math.abs(V.speedOf(S.id)) > ENTER_V) { this.cancel(); V.say(t('vehicle.too_fast_in')); return; }
+    if (S.phase !== 'in' && g.time - S.held >= HOLD_AGAIN) { S.held = g.time; if (!this.reserve(S)) return; }   // (a long way round: still ours)
     if (S.phase === 'pull') {
       // (a movement key before the door opens stops it; after, the body is already on its way in)
       if (!S.open && (keys.up || keys.down || keys.left || keys.right || keys.space)) { this.cancel(); return; }
