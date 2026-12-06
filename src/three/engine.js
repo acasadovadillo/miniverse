@@ -52,6 +52,7 @@ import { setRenderer as contactRenderer, contactOn, contactSun, contactRestored 
 import { TONE_MAPPING, CURVA, lightAt, toneOut } from './look.js';
 import { preloadPhotos, photosSettled } from './photos.js';
 import { trackVram, vramLost } from './vram.js';
+import { warmObjects } from './warmup.js';
 import { lightRoom, areaVersion, LIGHT_BOXES } from '../structure.js';
 import { VehiclesView } from './vehicles3d.js';
 import { reportFault } from '../faults.js';
@@ -289,7 +290,7 @@ export class View3D {
     contactRestored();
     for (const g of this.gated?.splice(0) || []) { try { g.show(); } catch (e) { console.warn(e); } }
     this.known = null;   // (lo que se había visto listo ya no lo está)
-    if (this.prep) { this.prep.busy = null; this.prep.seen = null; this.prep.warm = false; }
+    if (this.prep) { this.prep.busy = null; this.prep.seen = null; this.prep.warm = false; this.prep.warmed = null; }
     if (this.glow) this.glow.warm = false;
     if (this.outline) this.outline.warm = false;
     this.kitWarm = false;
@@ -1168,6 +1169,8 @@ export class View3D {
     // con copias vacías de cada objeto; la primera, también el suelo y el agua, que llegan los últimos)
     const seen = (P.seen ||= new WeakSet()), N = (this.prepRoot ||= new THREE.Group());
     if (!P.warm) { P.warm = true; N.children.push(...this.terrain.proxies().children, ...this.world.seabed.proxies().children, ...this.world.traps.proxies().children, ...this.fx.underProxies().children, ...this.tracks3d.proxies().children); }
+    // (and the variants on the list, warmup.js: those that can be made already; the rest on a later frame of this entry)
+    N.children.push(...warmObjects(P.warmed ||= new Set()));
     this.scene.traverse(o => { if (o.material && !seen.has(o)) { seen.add(o); const q = Object.create(o); q.children = []; N.children.push(q); } });
     let progs = [];
     if (N.children.length) {
