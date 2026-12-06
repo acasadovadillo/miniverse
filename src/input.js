@@ -128,6 +128,9 @@ const zoomOf = e => (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 
 const CAR_KEYS = new Set(['KeyR', 'KeyV', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'KeyX', 'Delete', 'Backspace', 'KeyQ', 'KeyB', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
 const CAR_C = new TapHold({ hold: TAP_HOLD, tap: () => handlers.craft(), held: () => handlers.lookBack?.(true), end: () => handlers.lookBack?.(false) });
 const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) handlers.interact(); }, held: () => { if (handlers.seated?.() && handlers.enabled()) handlers.carMenu?.(); } });
+// On foot, E at something whose action has a hold (a car's door, bonnet or tailgate: cardoors.js; DECISION 6 = A) acts when
+// let go, and held (TAP_HOLD) opens that hold (its short menu); at anything else E still acts at its keydown
+const FOOT_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interact(); }, held: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interactHeld?.(); } });
 const WASD = new Set();   // (W A S D physically down: an arrow let go while seated never lets go of the throttle W holds)
 const isDigit = c => /^Digit[0-9]$/.test(c);
 function seatedKey(e) {
@@ -142,13 +145,14 @@ function seatedKey(e) {
   return false;
 }
 // (the tests: what the router would do with a key, without a real event)
+export const footE = FOOT_E;
 export const seatedKeys = { C: CAR_C, E: CAR_E, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' };
 
-export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); handlers.lookBack?.(false); handlers.carKeysForget?.(); }
+export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); FOOT_E.forget(); handlers.lookBack?.(false); handlers.carKeysForget?.(); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
 // (seated, C and E too: a C held looking back stops looking; their keyup may never come)
-function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); handlers.carKeysForget?.(); }
+function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); FOOT_E.forget(); handlers.carKeysForget?.(); }
 
 export function initInput(h) {
   Object.assign(handlers, h);
@@ -231,7 +235,7 @@ export function initInput(h) {
     if (e.code === 'KeyV' && !e.repeat) handlers.size?.();
     if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) handlers.erase();
     if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // saltar (con un diálogo abierto, seguir)
-    if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); handlers.interact(); }
+    if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(); }
   });
   addEventListener('keyup', e => {
     if (held.delete(e.code)) camAxes();
@@ -240,7 +244,7 @@ export function initInput(h) {
     // before getting in is let go here)
     if (KEYMAP[e.code]) { const d = KEYMAP[e.code]; if (!(e.code.startsWith('Arrow') && handlers.seated?.() && [...WASD].some(k => KEYMAP[k] === d))) keys[d] = false; }
     if (e.code === 'KeyC') CAR_C.release(evTime(e));
-    if (e.code === 'KeyE') CAR_E.release(evTime(e));
+    if (e.code === 'KeyE') { CAR_E.release(evTime(e)); FOOT_E.release(evTime(e)); }
     if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false, evTime(e));
     if (e.code === 'KeyW') releaseW(evTime(e));
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
