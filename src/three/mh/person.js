@@ -61,7 +61,8 @@ function meanOf(img) {
   const lin = x => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
   let n = 0;
   for (let i = 0; i < px.length; i += 4) { if (px[i] + px[i + 1] + px[i + 2] < 60) continue; s[0] += lin(px[i]); s[1] += lin(px[i + 1]); s[2] += lin(px[i + 2]); n++; }
-  return new THREE.Vector3(s[0] / n, s[1] / n, s[2] / n);
+  // (an all but black photo, the lashes': none counted, and 0/0 is NaN, drawn as whatever the graphics card makes of it)
+  return n ? new THREE.Vector3(s[0] / n, s[1] / n, s[2] / n) : new THREE.Vector3(0.5, 0.5, 0.5);
 }
 
 // The pores: a height map made here, once (no download), that tiles: many small round dents of random size and depth
@@ -215,10 +216,13 @@ diffuseColor.rgb *= mix(e, iris * (0.35 + 2.6 * l), k);`);
 }
 // Cards (brows, lashes), hair and the provisional clothes: the texture's lightness (its mean taken out) times the look's
 // colour. Hair comes in two files, colour and alpha, and is drawn twice: cut out, and then its soft edges blended over
-function tinted(file, { alpha = null, colour = '#2a1e1e', blendEdges = false, cutout = false, rough = 0.6, keep = 0.85, test = 0.5, edgeOnly = false } = {}) {
+// (keep: how much of the texture's lightness shows, 0 a flat colour; env: its own sky reflection (engine.js setEnv), null the
+// world's; shade: the 'color' attribute darkens it, the lashes' roots)
+function tinted(file, { alpha = null, colour = '#2a1e1e', blendEdges = false, cutout = false, rough = 0.6, keep = 0.85, test = 0.5, edgeOnly = false, env = null, shade = false } = {}) {
   const U = { tint: { value: new THREE.Color(colour) }, meanL: { value: 0.3 } };
-  const map = tex(file, { onLoad: img => { const v = meanLinear(img); U.meanL.value = Math.max(0.02, 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z); } });
-  const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha ? tex(alpha, { srgb: false }) : null, side: THREE.DoubleSide, roughness: rough });
+  const map = tex(file, { onLoad: img => { const v = meanLinear(img), l = 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z; U.meanL.value = Number.isFinite(l) ? Math.max(0.02, l) : 0.3; } });
+  const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha ? tex(alpha, { srgb: false }) : null, side: THREE.DoubleSide, roughness: rough, vertexColors: shade });
+  if (env !== null) { m.envMapIntensity = env; m.userData.env = env; }
   if (blendEdges) Object.assign(m, { transparent: true, depthWrite: false });
   else if (cutout) Object.assign(m, { alphaTest: test, alphaToCoverage: true });
   m.onBeforeCompile = sh => {
@@ -234,6 +238,21 @@ diffuseColor.a *= c4.a;`);
   m.customProgramCacheKey = () => 'mh-tint' + keep + edgeOnly;
   m.userData.U = U;
   return m;
+}
+
+// The lashes' roots: each vertex's distance from its eye's centre (the eyes' joints, in MakeHuman's decimetres), the nearest
+// the root, as a 'color' that darkens the lash there (0.5 at the root to 1 at the tip)
+function lashRoots(g, eyes, ground) {
+  const p = g.attributes.position, n = p.count, d = new Float32Array(n), c = new Float32Array(n * 3);
+  const E = eyes.map(e => [e[0] * M, (e[1] - ground) * M, e[2] * M]);
+  let lo = Infinity, hi = 0;
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    d[i] = Math.min(...E.map(e => Math.hypot(x - e[0], y - e[1], z - e[2])));
+    lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]);
+  }
+  for (let i = 0; i < n; i++) { const t = hi > lo ? (d[i] - lo) / (hi - lo) : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = 0.5 + 0.5 * Math.min(1, t * 1.6); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }
 
 // ---- Geometry ----
@@ -595,7 +614,11 @@ export class MhPerson {
       let mesh;
       if (f.kind === 'eyes') { this.eyeBalls(g); continue; }
       if (f.kind === 'brows') mesh = new THREE.Mesh(g, this.mat('brows:' + f.name, () => tinted(`brow-${f.name}.png`, { blendEdges: true })));
-      else if (f.kind === 'lashes') mesh = new THREE.Mesh(g, this.mat('lashes:' + f.name, () => tinted(`lash-${f.name}.png`, { blendEdges: true, colour: '#1a1410' })));
+      else if (f.kind === 'lashes') {
+        // (a dark edge round the eye: one flat colour, matt, no sky in it, darker at the roots)
+        lashRoots(g, [joint(D, v, 'joint-l-eye'), joint(D, v, 'joint-r-eye')], ground);
+        mesh = new THREE.Mesh(g, this.mat('lashes:' + f.name, () => tinted(`lash-${f.name}.png`, { blendEdges: true, colour: '#1e1812', keep: 0, rough: 0.9, env: 0, shade: true })));
+      }
       else if (f.kind === 'teeth') mesh = new THREE.Mesh(g, this.mat('teeth', () => (() => { const m = new THREE.MeshStandardMaterial({ map: tex('teeth.jpg'), color: '#e8dcc4', roughness: 0.42, envMapIntensity: 0.15 }); m.userData.env = 0.15; return m; })()));
       else if (f.kind === 'tongue') mesh = new THREE.Mesh(g, this.mat('tongue', () => new THREE.MeshStandardMaterial({ map: tex('tongue.jpg'), roughness: 0.4 })));
       else if (f.kind === 'hair') {

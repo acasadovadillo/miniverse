@@ -294,10 +294,14 @@ export class View3D {
     if (this.outline) this.outline.warm = false;
     this.kitWarm = false;
   }
-  // Cuánto alumbra el reflejo del cielo (en esta versión de Three va en cada material: se recorre cuando cambia mucho)
+  // Cuánto alumbra el reflejo del cielo (en esta versión de Three va en cada material: se recorre cuando cambia mucho, y
+  // cada 120 fotogramas por lo que haya llegado después, que Three crea con 1). A material with its own value
+  // (userData.env: the hair 0.05, the teeth 0.15, the lashes 0; as the creator's preview.js) keeps it by full day, and
+  // dims with the sky as the world's does (night, indoors): the sky reflected is a fixed grey ball, at night it would glow
   setEnv(v) {
     if (Math.abs(v - this.envNow) < 0.02 && this.frames % 120) return;
-    this.scene.traverse(o => { const m = o.material; if (m) for (const x of [].concat(m)) if (x.isMeshStandardMaterial) x.envMapIntensity = v; });
+    const k = Math.min(1, v / ENV_DAY);
+    this.scene.traverse(o => { const m = o.material; if (m) for (const x of [].concat(m)) if (x.isMeshStandardMaterial) x.envMapIntensity = x.userData.env != null ? x.userData.env * k : v; });
     this.envNow = v;
   }
 
@@ -332,7 +336,7 @@ export class View3D {
     this.scene.fog.near = fog ? 12 : L.near; this.scene.fog.far = fog ? 70 : L.far;
     this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night) + flash * 3;   // (entre la puesta y la noche cerrada, el sol ya no está)
     this.hemi.color.copy(L.hemiC); this.hemi.groundColor.copy(L.hemiS); this.hemi.intensity = (indoors ? 0.5 : 1) + flash;
-    this.setEnv((0.08 * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (poco: aclaraba y apagaba el contraste)
+    this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (poco: aclaraba y apagaba el contraste)
   }
 
   // ---------- cámara ----------
@@ -1194,6 +1198,7 @@ export class View3D {
 }
 // (el color de la ribera reflejada en el agua, por estación: hierba de primavera, de verano, parda de otoño y nieve)
 const BANK = ['#4f6a3a', '#5c6a38', '#6e5a36', '#c9ced2'].map(c => new THREE.Color(c)), TMP_C = new THREE.Color();
+const ENV_DAY = 0.08;   // el reflejo del cielo a pleno día (setEnv: poco, aclaraba y apagaba el contraste)
 const FILL_MS = 40;      // ms por fotograma para hacer lo de alrededor mientras está tapado (ver render; el doble para lo nuevo)
 const PREP_MAX = 6000;   // ms que compilar puede alargar la espera al entrar (a oscuras, pero sin parar el juego)
 const GATE_MAX = 4000;   // ms que algo nuevo puede quedar escondido esperando a sus programas (luego se pinta igual)
