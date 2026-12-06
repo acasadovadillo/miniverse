@@ -1293,9 +1293,9 @@ export class Vehicles {
       const bn = this.spot(P, rec.k, 'fix');
       out.push({ kind: 'sys', e: null, box: box(nearX(bn.x, p.x), bn.y, 0.6, 0.6, 0.4, 1.45), act: () => this.frontAction(id, tool) });
       if (tool === 'fuel') { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4), act: () => this.serviceAction(id, tool) }); }
-      // (the rest of its body: its nearest door, within DOOR_REACH of the player)
+      // (the rest of its body: its nearest door, within DOOR_REACH of the player; none so near, the aim goes through to what is beyond)
       const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]);
-      out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: 0.2, y1: S.height || 1.6 }, act: () => this.nearestDoor(id, p) });
+      if (ds.some(d => this.doorSeats(rec.k, d.door).length && Math.hypot(dxOf(d.x, p.x), d.y - p.y) < DOOR_REACH)) out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: 0.2, y1: S.height || 1.6 }, act: () => this.nearestDoor(id, p) });
     }
     return out;
   }
