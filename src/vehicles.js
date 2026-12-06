@@ -1303,7 +1303,7 @@ export class Vehicles {
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);
     if (!S) return '';
-    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E', key2: 'Shift', text2: t('vehicle.switch_seat') };
+    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E', key2: 'Shift', text2: t('vehicle.switch_seat'), key3: 'G', text3: t(S.seat <= 1 ? 'vehicle.glovebox' : 'vehicle.boot') };   // (G: what is in reach of this seat, carbox.js)
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
     const off = !D.running && !this.ign.busy && D.fuel > 0;   // (stopped: K starts it, as the first W does)
     if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'E', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'E', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)
