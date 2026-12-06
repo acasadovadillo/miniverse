@@ -330,8 +330,18 @@ export class CarBox {
     if (this.lock?.id === W.id && this.lock.part === W.part && !this.lock.quiet) this.release();
     if (W.opened && this.V.find(W.id)) this.V.ctl(W.id, 'dr', this.V.ctlOf(W.id, 'dr') & ~W.opened);
   }
-  // After B or C paid from it (carry.js spend): written
-  changed(id, part = 'bt') { this.write(id, E => E); this.massAt = 0; }
+  // After B, C or the kitchen took from it (carry.js spend, freshness.js work): tidied IN PLACE, as saddlebags.changed, since
+  // they keep reading the array payable() gave them (a second material, the fish after its salt); only an emptied part is
+  // written away. The chunk is saved and sent
+  changed(id, part = 'bt') {
+    const e = this.V.find(id), w = this.game.world, c = this.entry(id)?.[part];
+    this.massAt = 0;
+    if (!e || !w || !Array.isArray(c)) return;
+    for (let i = 0; i < c.length; i++) if (!c[i] || !(c[i].n > 0)) c[i] = null;
+    if (!hasAny(c)) { this.write(id, E => E); return; }
+    const [cx, cy] = e.key.split(',').map(Number);
+    w.note(cx, cy);
+  }
 
   // ---------- the big things ----------
   // E at the tailgate: { text, run } (a big thing in the arms: loaded; else the boot opened)
