@@ -540,7 +540,7 @@ export class CarBox {
       else if (lockOk(lk)) { this.lock = null; if (L.open) this.V.say(t('gui.chest.in_use', { name: this.nameOf(lk[0]) })); return; }
     }
   }
-  // (whoever decides, from vehicles.sweep) Stale locks cleared; a glovebox's lid nobody has open, shut
+  // (whoever decides, from vehicles.sweep) Stale locks cleared; a glovebox's lid or a tailgate nobody has open, shut
   sweep() {
     const V = this.V, w = this.game.world, mine = me();
     for (const { id, key, rec } of V.list) {
@@ -550,7 +550,9 @@ export class CarBox {
         if (L === undefined || (lockOk(L) && L[0] === mine && this.lock?.id === id)) continue;
         if (!lockOk(L) || !(this.clock - L[1] <= BOX.STALE) || !this.present(L[0])) this.write(id, X => { delete X[P.lock]; return X; });
       }
-      if ((rec.dr & DOOR.GLOVEBOX) && !rec.by && !this.holder(id, 'gb')) { const r = V.raw(id); if (r) { const next = { ...r, dr: (r.dr || 0) & ~DOOR.GLOVEBOX }; if (!next.dr) delete next.dr; V.write(id, next); } }
+      // (the tailgate too, lifted by a boot's window at it whose player went without closing it: only that window shuts it)
+      const shut = ((rec.dr & DOOR.GLOVEBOX) && !rec.by && !this.holder(id, 'gb') ? DOOR.GLOVEBOX : 0) | ((rec.dr & DOOR.TAIL) && !this.holder(id, 'bt') ? DOOR.TAIL : 0);
+      if (shut) { const r = V.raw(id); if (r) { const next = { ...r, dr: (r.dr || 0) & ~shut }; if (!next.dr) delete next.dr; V.write(id, next); } }
     }
   }
   // (whoever runs the world, from vehicles.arbitrate) A guest's changes of what vehicles keep, out of A.rest into A.ok and A.back
