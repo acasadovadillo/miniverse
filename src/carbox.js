@@ -540,19 +540,20 @@ export class CarBox {
       else if (lockOk(lk)) { this.lock = null; if (L.open) this.V.say(t('gui.chest.in_use', { name: this.nameOf(lk[0]) })); return; }
     }
   }
-  // (whoever decides, from vehicles.sweep) Stale locks cleared; a glovebox's lid or a tailgate nobody has open, shut
+  // (whoever decides, from vehicles.sweep) Stale locks cleared; a glovebox's lid nobody has open, or a boot's tailgate left open, shut
   sweep() {
     const V = this.V, w = this.game.world, mine = me();
     for (const { id, key, rec } of V.list) {
       const E = isMap(w.deltas.get(key)?.[VEHICLE_BOX]) ? w.deltas.get(key)[VEHICLE_BOX][id] : null;
-      if (E) for (const P of Object.values(PART)) {
+      let boot = false;   // (a boot's lock cleared here: its window's player went without closing it)
+      if (E) for (const [part, P] of Object.entries(PART)) {
         const L = E[P.lock];
         if (L === undefined || (lockOk(L) && L[0] === mine && this.lock?.id === id)) continue;
-        if (!lockOk(L) || !(this.clock - L[1] <= BOX.STALE) || !this.present(L[0])) this.write(id, X => { delete X[P.lock]; return X; });
+        if (!lockOk(L) || !(this.clock - L[1] <= BOX.STALE) || !this.present(L[0])) { this.write(id, X => { delete X[P.lock]; return X; }); if (part === 'bt') boot = true; }
       }
-      // (the tailgate too, lifted by a boot's window at it whose player went without closing it: only that window shuts it)
-      const shut = ((rec.dr & DOOR.GLOVEBOX) && !rec.by && !this.holder(id, 'gb') ? DOOR.GLOVEBOX : 0) | ((rec.dr & DOOR.TAIL) && !this.holder(id, 'bt') ? DOOR.TAIL : 0);
-      if (shut) { const r = V.raw(id); if (r) { const next = { ...r, dr: (r.dr || 0) & ~shut }; if (!next.dr) delete next.dr; V.write(id, next); } }
+      // (the tailgate only with that lock: the window lifted it. One lifted from the doors' menu, cardoors.js, has no lock and stays)
+      const shut = ((rec.dr & DOOR.GLOVEBOX) && !rec.by && !this.holder(id, 'gb') ? DOOR.GLOVEBOX : 0) | (boot && (rec.dr & DOOR.TAIL) ? DOOR.TAIL : 0);
+      if (shut) { const r = V.raw(id); if (r) { const next = { ...r, dr: (r.dr || 0) & ~shut }; if (!next.dr) delete next.dr; V.ctlAt.set(id + '|dr', this.game.time); V.write(id, next); } }   // (stamped: a guest driver's older copy does not put it back)
     }
   }
   // (whoever runs the world, from vehicles.arbitrate) A guest's changes of what vehicles keep, out of A.rest into A.ok and A.back
@@ -564,14 +565,13 @@ export class CarBox {
   }
 
   // ---------- drawn (three/vehicles3d.js, each vehicle near, each frame) ----------
-  // Its glovebox's lid and its tailgate opening and shutting (the record's dr), and its big things in the bay. made(id) gives
+  // Its glovebox's lid opening and shutting (the record's dr), and its big things in the bay. made(id) gives
   // a big thing's meshes (three/carry3d.js loadModel), open(m, piece, k) moves a piece (three/vehicle3d.js setOpen)
   draw(m, id, dt, made, open) {
     const u = m.userData, dr = this.V.ctlOf(id, 'dr');
-    const O = u.boxOpen ||= { gb: 0, tg: 0 };
-    const gb = dr & DOOR.GLOVEBOX ? 1 : 0, tg = dr & DOOR.TAIL ? 1 : 0;
+    const O = u.boxOpen ||= { gb: 0 };   // (the tailgate is cardoors.js's: three/vehicles3d.js doors eases it, with its slam)
+    const gb = dr & DOOR.GLOVEBOX ? 1 : 0;
     if (O.gb !== gb) { O.gb = gb > O.gb ? Math.min(gb, O.gb + dt * 3) : Math.max(gb, O.gb - dt * 3); open(m, 'glovebox_lid', O.gb); }
-    if (O.tg !== tg) { O.tg = tg > O.tg ? Math.min(tg, O.tg + dt * 1.6) : Math.max(tg, O.tg - dt * 1.6); open(m, 'tailgate', O.tg); }
     const E = this.entry(id);
     let S = this.sigs.get(id);
     if (!S || S.E !== E) this.sigs.set(id, S = { E, sig: (E?.bl || []).map(q => q?.[0]).join() });
