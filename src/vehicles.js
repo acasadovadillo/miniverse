@@ -924,7 +924,8 @@ export class Vehicles {
     // (forced: beside it too if there is room, unless the player was already moved away from the seat: a teleport, a death)
     const there = P && p && Math.hypot(dxOf(p.x, P.x), p.y - P.y) < 4;
     if (P && (!forced || (there && p.pose === S.pose))) { spot = this.exitSpot(S.id, P, S.seat); if (!spot && !forced) { this.say(t('vehicle.no_room')); return false; } }
-    if (!forced && this.game.view3d && this.carDoors.across(S, spot, opt)) return true;   // (its side blocked: over to the seat across first, cardoors.js)
+    const over = !forced && this.game.view3d && this.carDoors.across(S, spot, opt);   // (its side blocked: over to the seat across first, cardoors.js)
+    if (over) return over === true;
     const wheel = S.seat === 0 && this.atWheel();
     // (the wheel let go while still seated, so its ctls are asked from the seat: the lamps left lit, the engine out or not)
     if (wheel) this.releaseWheel({ engine, now });

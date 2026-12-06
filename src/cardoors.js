@@ -219,13 +219,14 @@ export class CarDoors {
 
   // ---------- getting out ----------
   // E seated, the exit's spot found (vehicles.js exitSpot: i 0 its own side, 1 the other side…): with its own side blocked and
-  // the seat across free, over to it first and out on that side after (true: so it goes; false: out as it is, as before: the
-  // seat across taken, or no moving over now)
+  // the seat across free, over to it first and out on that side after (true: so it goes; false: out as it is, as before; 'no':
+  // not out at all, the seat across taken or no moving over now: the body never goes through someone sitting beside it)
   across(S, spot, opt) {
     const V = this.V;
     if (!spot || spot.i !== 1 || S.seat > 3 || opt === true || opt?.across === false || opt?.now) return false;
     const to = [1, 0, 3, 2][S.seat];
-    if (V.cantSit(S.id, to) || !V.switchSeat(to)) return false;
+    if (V.cantSit(S.id, to)) { V.say(t('vehicle.no_room')); return 'no'; }
+    if (!V.switchSeat(to)) return 'no';
     this.pending = { at: this.game.time + OVER_S, run: () => V.getOut(false, { ...opt, across: false }) };
     return true;
   }
