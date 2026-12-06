@@ -93,9 +93,18 @@ export class Rest {
     if (z < TENT_L + 0.2) way.push(at(side * out, TENT_L + MOUTH));                          // (beside it: to its front corner)
     way.push(at(TENT_U, TENT_L + MOUTH));
     const face = () => { p.face = { x: -s, y: -c }; p.dir = [-s, -c]; };
+    return this.walkWay(way, face);
+  }
+  // Walking a way of points ([[x, y], …], at the stroll) and turned by face() at its end: resolves true there (or there already; or
+  // stopped by something on the way), false when a key, a dialogue or a change of scene stops it. giveUp: s at most (the tent's, the
+  // car's way round its corners: cardoors.js)
+  walkWay(way, face, giveUp = GIVE_UP) {
+    const p = this.p;
+    this.cancelWalk();
     const end = way[way.length - 1];
+    if (!p || !end) return Promise.resolve(false);
     if (Math.hypot(p.x - end[0], p.y - end[1]) <= ARRIVE) { face(); return Promise.resolve(true); }
-    return new Promise(done => { this.walk = { way, face, done, scene: this.game.scene, t: 0, best: Infinity, stuck: 0 }; });
+    return new Promise(done => { this.walk = { way, face, done, scene: this.game.scene, t: 0, best: Infinity, stuck: 0, giveUp }; });
   }
   cancelWalk(there = false) {
     const W = this.walk;
@@ -112,7 +121,7 @@ export class Rest {
     const [x, y] = W.way[0], last = W.way.length === 1, d = Math.hypot(x - p.x, y - p.y);
     if (d <= (last ? ARRIVE : TURN)) { W.way.shift(); W.best = Infinity; W.stuck = 0; if (last) this.cancelWalk(true); return; }
     if (d < W.best - 0.02) { W.best = d; W.stuck = 0; } else W.stuck += dt || 0;
-    if (W.stuck > 0.6 || W.t > GIVE_UP) { this.cancelWalk(true); return; }
+    if (W.stuck > 0.6 || W.t > (W.giveUp ?? GIVE_UP)) { this.cancelWalk(true); return; }
     p.steer = { x: (x - p.x) / d, y: (y - p.y) / d };
   }
   // Sitting on the edge of a jetty (explore.js jettyEdge: the spot, facing out over the water): the hip on its planks, the

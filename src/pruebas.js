@@ -15,7 +15,7 @@ import { register as registerCarKey, carKeysTaken } from './carkeys.js';
 import { LIGHT_KEYS, LEFT_ON, reinstall as reinstallLights } from './carlights.js';
 import { LAMP, WINDOW } from './world/vehiclerec.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
-import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys } from './input.js';
+import { keys, aimLock, clearKeys, pressW, releaseW, dropSprint, gaitOf, TAP_WINDOW, TAP_GAP, TAP_HOLD, pressShift, releaseShift, shiftTick, shiftWithOther, SHIFT_HOLD, seatedKeys, footE } from './input.js';
 import { ITEMS, HARVEST, hitsFor, CHESTS, BUGS, FISH } from './items.js';
 import { SHOPS, FISH_PRICE_K, stackPrice } from './economy.js';
 import * as CATCH from './catch.js';
@@ -8595,9 +8595,12 @@ async function soloTests(game) {
       CAM.first = false;
       const act = V.interact(p(), w());
       check(act && !/cannot|no puedes/i.test(act.text), `the passenger's door: ${act?.text}`);
-      // The E that gets you in: on foot it acts at its keydown (as always); its keyup and its key repeat, seated, nothing
+      // The E that gets you in: at a door it acts on letting go (its hold is the doors' menu: cardoors.js), then the way in,
+      // the pull, and in; its key repeat and keyup, seated, nothing
       const orAct = game.nearest; game.nearest = () => V.interact(p(), w()) || orAct.call(game);
-      keyEv('KeyE', 'keydown'); game.nearest = orAct;
+      // (its keydown's own work, the first Audio.start in a headless page, may take longer than TAP_HOLD: the press counted from now)
+      keyEv('KeyE', 'keydown'); check(!V.seat && footE.on, 'E at a door acted at its keydown'); footE.down = performance.now(); keyEv('KeyE', 'keyup'); game.nearest = orAct;
+      await until(() => V.seat && p().pose?.vehicle, 6000, 'the way in through the door');
       check(V.seat?.id === 'village' && V.seat.seat === 1 && p().pose?.vehicle === 'village', `E at the door did not get in: ${JSON.stringify(V.seat)}`);
       keyEv('KeyE', 'keydown', { repeat: true }); await sleep(40); keyEv('KeyE', 'keyup');
       check(V.seat && !W.isOpen('s-craft') && game.mode === 'play', 'the E of getting in got you out');

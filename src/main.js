@@ -127,6 +127,9 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     carKey: (c, down, now) => carKey(c, down, now),   // (the keys each batch registers: src/carkeys.js)
     carKeysForget: () => forgetCarKeys(),
     carMenu: () => carMenu.show(),
+    // (on foot, E at a car's door, bonnet or tailgate: a tap acts on letting go, held its short menu: cardoors.js, input.js FOOT_E)
+    interactHold: () => game.mode === 'play' && !game.busy && !hud.dialogOpen && !game.talk?.on && !game.vehicles?.seat && !!game.nearest()?.hold,
+    interactHeld: () => (down() ? null : game.nearest()?.hold?.run()),
     carMenuOpen: () => carMenu.open,
     carMenuCancel: () => carMenu.cancel(),
     carMenuPick: i => carMenu.pick(i),
