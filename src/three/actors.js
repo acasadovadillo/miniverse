@@ -168,7 +168,7 @@ function cloneMat(base) {
   if (base.onBeforeCompile) { c.onBeforeCompile = base.onBeforeCompile; c.customProgramCacheKey = base.customProgramCacheKey; }
   return c;
 }
-const FR = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere(), V3 = new THREE.Vector3(), V2 = new THREE.Vector2(), CAMDIR = new THREE.Vector3();
+const FR = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere(), V3 = new THREE.Vector3(), V2 = new THREE.Vector2(), CAMDIR = new THREE.Vector3(), Q4 = new THREE.Quaternion();
 
 // Una malla del jugador: con su propio material (para dibujar su silueta) y en la capa 2. En la primera pasada del
 // dibujo no escribe ni color ni fondo (solo deja su sombra): esa vez se salta, sin dejar de dar sombra (el mapa de
@@ -498,7 +498,7 @@ export class Actors {
       }
       if (best) {
         const dx = best.x - e.x, dy = best.y - e.y;
-        if (lying) { const yaw = m.root.rotation.y, s = (dx * Math.cos(yaw) - dy * Math.sin(yaw)) / bd; if (Math.abs(s) > 0.3) want = Math.sign(s) * 1.0; }
+        if (lying) { const yaw = m.lieYaw ?? m.root.rotation.y, s = (dx * Math.cos(yaw) - dy * Math.sin(yaw)) / bd; if (Math.abs(s) > 0.3) want = Math.sign(s) * 1.0; }
         else {
           const body = P.root.rotation.y + m.root.rotation.y, a = Math.atan2(dx, dy) - body, rel = Math.atan2(Math.sin(a), Math.cos(a));
           if (Math.abs(rel) < 2.1) want = Math.max(-1.15, Math.min(1.15, rel));
@@ -606,7 +606,7 @@ export class Actors {
       m.root.rotation.order = 'YXZ';
       m.root.rotation.x = lying ? -Math.PI / 2 : 0;
       m.root.rotation.z = 0;   // (a way in or out of a pose leaves its own turn: trFrame)
-      m.root.rotation.y = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;
+      m.root.rotation.y = m.lieYaw = lying ? (pz ? pz.yaw : e.yaw || 0) : 0;   // (kept apart: a roll across a slope rewrites the euler, y + PI, lookAt)
       y += pz ? pz.h : lying ? e.h || 0 : 0;
       if (pz && !lying && m.person) y += (pz.kind === 'bath' ? BATH_HIP : SEAT_HIP + (pz.kind === 'floorSit' ? FLOOR_SIT_UP : 0)) * (m.person.kid ? KID_REF : 1) - m.person.hipY;   // (con la cadera en el asiento; in the tub, on its floor)
       // (on the floor on a slope: along the ground under the body, not level at one point's height: sitting, the heels went
@@ -616,10 +616,17 @@ export class Actors {
         const S = this.floorSlope(m, scene, x, z, pz);
         if (S) {
           y += S.dy;
-          if (lying) m.root.rotation.x -= S.d;
+          // (across the slope too: rolled about the body's line (fx, 0, fz), r + the side (fz, 0, -fx) higher; the hip and
+          // one heel stayed level over the low side and sank 4 cm into the high one, the QA of 2026-12-04)
+          if (lying) { m.root.rotation.x -= S.d; if (S.r) m.root.quaternion.premultiply(Q4.setFromAxisAngle(V3.set(S.fx, 0, S.fz), S.r)); }
           // (sitting, the root is not turned (the heading is P.root's): pitched about the person's own side, (cos yaw, 0, -sin yaw),
-          // not the world's X, or facing east the body rolled and the hip went off sideways)
-          else { const h = m.person.hipY, sn = Math.sin(S.d); m.root.quaternion.setFromAxisAngle(V3.set(S.fz, 0, -S.fx), -S.d); m.slopeOff = [S.fx * h * sn, S.fz * h * sn]; y += h * (1 - Math.cos(S.d)); }
+          // not the world's X, or facing east the body rolled and the hip went off sideways; rolled about the hip as well)
+          else {
+            const h = m.person.hipY, sn = Math.sin(S.d), sr = Math.sin(S.r);
+            m.root.quaternion.setFromAxisAngle(V3.set(S.fz, 0, -S.fx), -S.d);
+            if (S.r) m.root.quaternion.premultiply(Q4.setFromAxisAngle(V3.set(S.fx, 0, S.fz), S.r));
+            m.slopeOff = [S.fx * h * sn + S.fz * h * sr, S.fz * h * sn - S.fx * h * sr]; y += h * (2 - Math.cos(S.d) - Math.cos(S.r));
+          }
         }
       }
     }
@@ -687,6 +694,8 @@ export class Actors {
       const veh = e.mount ? (e.driving ? 'cart' : 'horse') : e.boat ? 'boat' : e.aboard ? (e.cartSeat ? 'cart' : 'boat') : '';
       if (m.vehSig !== undefined && veh !== m.vehSig && m.bodyF && !pz && !e.down) this.trStart(m, P, m.vehSig ? 'veh' : '', veh ? 'veh' : '', false, veh || m.vehSig);
       m.vehSig = veh;
+      // (into or out of a bed, another player's: how far from where they are drawn their messages say they go, bedWay)
+      if (m.tr?.bed) { const g = (m.tr.goal ||= [0, 0]); if (e.remote && e.to) { g[0] = nearX(e.to[0], e.x) - e.x; g[1] = e.to[1] - e.y; } else g[0] = g[1] = 0; }
       // (throwing a blow, the body turns to whom it hits at 30/s, not 12: at 12 the arm left 12° off at contact, plan C8)
       P.turn(dt, STRIKES[e.emote?.k] ? 30 : 12);
       if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
@@ -975,8 +984,10 @@ export class Actors {
     const P = m.person, kid = P.kid ? KID_REF : 1, lie = pz.kind === 'floorLie', a = lie ? LIE_LEN * kid : 0.1 * kid, b = lie ? P.height - LIE_LEN * kid : 0.75 * kid;
     const fx = Math.sin(pz.yaw || 0), fz = Math.cos(pz.yaw || 0), G = this.view;
     const g0 = G.groundY(scene, x, z), ga = G.groundY(scene, x - fx * a, z - fz * a), gb = G.groundY(scene, x + fx * b, z + fz * b), dg = gb - ga;
+    // (and across it, its side (fz, -fx) at w each way at the middle of the body: roll r, + that side higher)
+    const w = 0.22 * kid, c = (b - a) / 2, gs = G.groundY(scene, x + fx * c + fz * w, z + fz * c - fx * w), gn = G.groundY(scene, x + fx * c - fz * w, z + fz * c + fx * w), dr = gs - gn;
     m.slopeKey = key;
-    return (m.slope = Math.abs(dg) > 0.35 ? null : { d: Math.max(-0.3, Math.min(0.3, Math.atan2(dg, a + b))), dy: ga + dg * a / (a + b) - g0, fx, fz });
+    return (m.slope = Math.abs(dg) > 0.35 ? null : { d: Math.max(-0.3, Math.min(0.3, Math.atan2(dg, a + b))), r: Math.abs(dr) > 0.25 ? 0 : Math.max(-0.3, Math.min(0.3, Math.atan2(dr, 2 * w))), dy: ga + dg * a / (a + b) - g0, fx, fz });
   }
   // Into a bed or out of it by its edge (tr.bed): between lying (L) and standing (S), sitting on the bed's side facing out,
   // the hip at a seat's height over the floor (no higher than lying) with the feet on it. Out: up and round onto the edge by
@@ -985,16 +996,19 @@ export class Actors {
   bedWay(tr, k, A, B, P, live) {
     const cl = v => Math.min(1, Math.max(0, v)), L = tr.lieFrom ? A : B, Lp = tr.lieFrom ? TR.p0 : TR.p1, Sp = tr.lieFrom ? TR.p1 : TR.p0;
     const ground = (tr.lieFrom ? live : tr.from).elements[13], sc = TR.s.y * (P.kid ? KID_REF : 1);
+    // (another player's live end where their messages say it goes, not where it is drawn on its way there: at 60 fps their
+    // first frame out of bed was still on it, no side was known and they got up without sitting on its edge. tr.goal, pose)
+    const gx = tr.goal?.[0] || 0, gz = tr.goal?.[1] || 0, sx = tr.lieFrom ? gx : 0, sz = tr.lieFrom ? gz : 0, lx = tr.lieFrom ? 0 : gx, lz = tr.lieFrom ? 0 : gz;
     // (out of the bed towards the standing end, across it: its length along L's heading)
     const fx = Math.sin(L.ps), fz = Math.cos(L.ps);
-    let vx = Sp.x - Lp.x, vz = Sp.z - Lp.z;
+    let vx = Sp.x + sx - Lp.x - lx, vz = Sp.z + sz - Lp.z - lz;
     const va = vx * fx + vz * fz; vx -= va * fx; vz -= va * fz;
     const n = Math.hypot(vx, vz);
     // (standing along the bed's own line (a neighbour up where the bed's spot is, the player back at its foot or head): no
     // side known, and one guessed may be a wall's. Decided once, on the way's first frame: the plain way, in place)
     if (!tr.bedSure) { if (n < BED_ALONG) { tr.bed = false; return null; } tr.bedSure = true; }
     const ox = vx / Math.max(n, 1e-6), oz = vz / Math.max(n, 1e-6), out = Math.min(n, BED_EDGE * sc), al = Math.max(-0.15, Math.min(0.15, va));
-    const E = TR.v.set(Lp.x + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + oz * out + fz * al), eps = Math.atan2(ox, oz);
+    const E = TR.v.set(Lp.x + lx + ox * out + fx * al, Math.min(Lp.y, ground + BED_SEAT * sc), Lp.z + lz + oz * out + fz * al), eps = Math.atan2(ox, oz);
     // (where the feet go down beside it, facing out: plantFeet)
     (tr.edge ||= new THREE.Vector3()).set(E.x + ox * BED_FEET * sc, ground, E.z + oz * BED_FEET * sc); tr.out = eps;
     const S = tr.lieFrom ? B : A, k1 = tr.lieFrom ? 0.5 : 0.38, k2 = tr.lieFrom ? 0.62 : 0.5;
@@ -1440,6 +1454,7 @@ export class Actors {
   poseBones(m, e, P, pz, lying, dt, game) {
     m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
+    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) ? 1 : 0;   // (the hands closed in the guard and its blows: three/mh/ingame.js fistMorph)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -1550,35 +1565,49 @@ export class Actors {
   // guard giving a little (never off the face), the knees giving; in the guard the hips only go down and the planted feet's
   // legs take it (stanceLegs, after this). m.reel.on while it shows (lean leaves the speed's lean out meanwhile)
   reel(m, e, P, dt, afoot) {
-    const R = m.reel || (m.reel = { a: 0, va: 0, s: 0, vs: 0, on: false, seq: undefined }), H = e.hit;
-    if (!afoot || e.down || m.rag) { R.a = R.va = R.s = R.vs = 0; R.on = false; R.seq = H?.seq; return; }
+    const R = m.reel || (m.reel = { a: 0, va: 0, s: 0, vs: 0, hp: 0, vhp: 0, hs: 0, vhs: 0, on: false, seq: undefined }), H = e.hit;
+    if (!afoot || e.down || m.rag) { R.a = R.va = R.s = R.vs = R.hp = R.vhp = R.hs = R.vhs = 0; R.on = false; R.seq = H?.seq; return; }
     if (H && H.seq !== R.seq) {
       R.seq = H.seq;
       if (performance.now() - (H.at || 0) < 1500) {
-        const yaw = P.root.rotation.y + m.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), pow = H.pow ?? 1;
-        R.va += (H.dx * sy + H.dy * cy) * REEL.kick * pow; R.vs += (H.dx * cy - H.dy * sy) * REEL.side * pow;
+        const yaw = P.root.rotation.y + m.root.rotation.y, sy = Math.sin(yaw), cy = Math.cos(yaw), pow = H.pow ?? 1, f = H.dx * sy + H.dy * cy, sd = H.dx * cy - H.dy * sy;
+        R.va += f * REEL.kick * pow; R.vs += sd * REEL.side * pow;
+        R.vhp += f * REEL.headKick * pow; R.vhs += sd * REEL.headSide * pow;
       }
     }
-    if (!R.on && !R.va && !R.vs && !R.a && !R.s) return;
+    if (!R.on && !R.va && !R.vs && !R.a && !R.s && !R.vhs && !R.vhp && !R.hs && !R.hp) return;
     // (in small steps: the bones of somebody far are posed with dt up to half a second, and one step that long blows up)
-    const n = Math.min(80, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), w2 = REEL.w * REEL.w, c = 2 * REEL.z * REEL.w;
-    for (let i = 0; i < n; i++) { R.va += (-w2 * R.a - c * R.va) * h; R.a += R.va * h; R.vs += (-w2 * R.s - c * R.vs) * h; R.s += R.vs * h; }
-    R.a = Math.max(-REEL.max, Math.min(REEL.max, R.a)); R.s = Math.max(-REEL.max, Math.min(REEL.max, R.s));
-    if (Math.abs(R.a) + Math.abs(R.s) < 1e-3 && Math.abs(R.va) + Math.abs(R.vs) < 1e-2) { R.a = R.va = R.s = R.vs = 0; R.on = false; return; }
+    const n = Math.min(80, Math.ceil(dt / 0.008)), h = dt / Math.max(1, n), w2 = REEL.w * REEL.w, c = 2 * REEL.z * REEL.w, W2 = REEL.hw * REEL.hw, C = 2 * REEL.hz * REEL.hw;
+    for (let i = 0; i < n; i++) {
+      R.va += (-w2 * R.a - c * R.va) * h; R.a += R.va * h; R.vs += (-w2 * R.s - c * R.vs) * h; R.s += R.vs * h;
+      R.vhp += (-W2 * R.hp - C * R.vhp) * h; R.hp += R.vhp * h; R.vhs += (-W2 * R.hs - C * R.vhs) * h; R.hs += R.vhs * h;
+    }
+    const cap = (v, k) => Math.max(-k, Math.min(k, v));
+    R.a = cap(R.a, REEL.max); R.s = cap(R.s, REEL.max); R.hp = cap(R.hp, REEL.hmax); R.hs = cap(R.hs, REEL.hmax);
+    if (Math.abs(R.a) + Math.abs(R.s) + Math.abs(R.hp) + Math.abs(R.hs) < 1e-3 && Math.abs(R.va) + Math.abs(R.vs) + Math.abs(R.vhp) + Math.abs(R.vhs) < 1e-2) { R.a = R.va = R.s = R.vs = R.hp = R.vhp = R.hs = R.vhs = 0; R.on = false; return; }
     const a = R.a, s = R.s, g = Math.min(1, Math.hypot(a, s) / 0.3), B = P.r?.bones;
-    R.on = g > 0.05;
+    R.on = g > 0.05 || Math.abs(R.hs) + Math.abs(R.hp) > 0.03;
     P.torso.rotation.x += 0.75 * a;
     if (B?.neck) { B.neck.rotation.x += 0.4 * 0.5 * a; P.head.rotation.x += 0.6 * 0.5 * a; } else P.head.rotation.x += 0.5 * a;
+    // (from a side the trunk bends through the waist and the chest both, and the hips give the other way a little: one bone
+    // bent alone read as a shrug, review 2026-12-04)
     P.torso.rotation.z -= 0.6 * s; P.head.rotation.z -= 0.4 * s;
+    if (B?.spine) B.spine.rotation.z -= 0.35 * s;
     m.emHy += s;
+    // (the head, a stiffer spring of its own: it snaps first and further, the face turned away with the blow, plan C4's next step)
+    P.head.rotation.x += 0.5 * R.hp; P.head.rotation.z -= 0.7 * R.hs; m.emHy += 1.1 * R.hs;
     for (let i = 0; i < 2; i++) {
       if (i === P.toolArm && m.holdTool) continue;
       const A = P.arms[i], F = P.fore?.[i];
       A.rotation.x += 0.25 * g; A.rotation.z += (i === 0 ? -1 : 1) * 0.15 * g;
       if (F) F.rotation.x = Math.min(-0.05, F.rotation.x + 0.35 * g);
     }
+    // (the side it came from: that arm knocked down and out of the guard a little, s > 0 from their right)
+    const hit = s > 0 ? 0 : 1, hk = Math.min(1, Math.abs(s) / 0.3);
+    if (!(hit === P.toolArm && m.holdTool) && P.arms[hit]) { P.arms[hit].rotation.x += 0.35 * hk; P.arms[hit].rotation.z += (hit === 0 ? -1 : 1) * 0.2 * hk; }
     // (the knees: in the guard the hips go down and the planted feet's legs bend for it; out of it, bent here)
     const kk = P.kid ? KID_REF : 1;
+    P.body.position.x -= 0.04 * s / kk;
     if (m.stW > 0.01) P.body.position.y -= 0.03 * g / kk;
     else { for (const l of P.legs) l.rotation.x -= 0.10 * g; for (const k of P.shins || []) k.rotation.x += 0.20 * g; P.body.position.y -= 0.004 * g / kk; }
   }
@@ -2043,7 +2072,8 @@ const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_B
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
-const REEL = { w: 13, z: 0.45, kick: 7, side: 8, max: 0.6 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much)
+const FIST = new Set(['punch', 'hook', 'cross', 'windup', 'pound', 'fist', 'cheer']);   // (gestures made with the fists closed)
+const REEL = { w: 13, z: 0.45, kick: 7, side: 10, max: 0.6, hw: 22, hz: 0.35, headKick: 9, headSide: 15, hmax: 0.55 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much; hw..hmax: the head's own spring)
 // On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
 const KNEEL = { thigh: 0.15, knee: 0.05 };
 const STEP_V = new THREE.Vector3(), STEP_W = new THREE.Vector3(), STEP_M = new THREE.Matrix4(), STEP_I = new THREE.Matrix4();
