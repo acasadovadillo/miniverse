@@ -90,7 +90,7 @@ export function tidyBox(E, most = CART.LOADS) {
 }
 // Pure (whoever runs the world): a guest's changes of one chunk's d.vehicleBox, d as it is here. by: the guest's id; ctx: { clock,
 // present(pid), may(id, part, pid) (in reach: vehicles' seats and places) }. A lock only free (or theirs) and in reach; the
-// contents of a part only by whoever held its lock (here, or in this same message), looked at as a chest's; the big things
+// contents of a part only by whoever already held its lock here (not one taken in this same message), looked at as a chest's; the big things
 // and anything else as they are here. → { ok, back (what goes back to the guest: as it is here now), rest (other fields) }
 export function arbitrateBox(d, ops, by, ctx) {
   const out = { ok: [], back: [], rest: [] }, B = isMap(d?.[VEHICLE_BOX]) ? d[VEHICLE_BOX] : {}, V = isMap(d?.[VEHICLES]) ? d[VEHICLES] : {};
@@ -112,8 +112,9 @@ export function arbitrateBox(d, ops, by, ctx) {
         else if (N === null) delete res[P.lock];
       }
       if (same(cur[p], nv[p])) continue;
-      const now = res[P.lock], holds = had || (lockOk(now) && now[0] === by && !same(now, L));
-      const C = holds && (nv[p] === undefined || nv[p] === null ? { v: null } : Array.isArray(nv[p]) && nv[p].length <= P.size ? cleanChest(nv[p], cur[p]) : null);
+      // (only by whoever already held its lock here: a lock taken in this same message comes with the guest's copy, maybe older
+      // than what whoever decides wrote meanwhile without a lock, B, C or the kitchen; a guest's window opens on the answer)
+      const C = had && (nv[p] === undefined || nv[p] === null ? { v: null } : Array.isArray(nv[p]) && nv[p].length <= P.size ? cleanChest(nv[p], cur[p]) : null);
       if (!C) { if (cur[p] === undefined) delete res[p]; else res[p] = copy(cur[p]); }
       else if (C.v === null) delete res[p]; else res[p] = C.v;
     }
