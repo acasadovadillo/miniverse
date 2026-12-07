@@ -270,7 +270,7 @@ export class Body {
 
   // ---------- the surface, every frame (§2.3) ----------
   surfaceStep(dt, p) {
-    const g = this.game, sc = g.scene, w = g.world, inWorld = sc === w, out = inWorld && !g.indoors && !p.pose?.tent;   // (in a tent: under its canvas, rest.js)
+    const g = this.game, sc = g.scene, w = g.world, inWorld = sc === w, out = inWorld && !g.indoors && !p.pose?.tent && !p.pose?.shelter;   // (in a tent: under its canvas, rest.js; in a vehicle: its roof, carcabin.js)
     const info = g.days?.info || {}, rainDay = !!info.rain, raining = out && rainDay, wade = !!p.wading && !p.swim;
     const still = !!(p.pose || p.boat || p.aboard || p.mount);
     // Snow: settles outdoors while it snows (not under a roof); melts indoors, by a fire and above 1 °C, into wet. (Before
@@ -288,7 +288,7 @@ export class Body {
       this.blood = Math.max(0, this.blood - BLOOD_WASH * dt);
     } else {
       if (wade) { this.wetLegs = Math.max(this.wetLegs, Math.min(MAX, (p.depth || 0) * 100)); this.mud = Math.max(0, this.mud - MUD_WADE * dt); }
-      const leak = !out && rainDay && !!g.wear?.under;   // (under a worn roof, a quarter: wear.js)
+      const leak = !out && rainDay && (!!g.wear?.under || !!p.pose?.shelter?.leak);   // (under a worn roof, a quarter: wear.js; in a vehicle with its window down, carcabin.js)
       if (raining || leak) this.wet = Math.min(MAX, this.wet + (info.rain >= 2 ? WET_STORM : WET_RAIN) * (leak ? WET_LEAK : 1) * (1 - this.cl.rain) * dt);
       else if (!this.bath && !melting) {
         // Drying: faster in the sun, by a fire and the warmer it is; at half speed in the cold
@@ -367,7 +367,8 @@ export class Body {
     this.cl = clothesOf(g.inv?.equip, this.cl);
     const cave = sc?.kind === 'grid';
     e.cave = cave;
-    e.indoors = !!g.indoors || !!p.pose?.tent;   // (in a tent: out of the wind and the rain, rest.js)
+    const cab = p.pose?.shelter;   // (in a vehicle: carcabin.js. Its windows up, indoors; its heater, as a fire near)
+    e.indoors = !!g.indoors || !!p.pose?.tent || !!cab?.shut;   // (in a tent: out of the wind and the rain, rest.js)
     e.Tl = TEMP.tlRef;
     if (!cave && sc === w && w?.gen) e.Tl = climate(p.x, p.y, w.gen.seed, this._clim).Tl;
     e.season = days?.localSeason ?? 0;
@@ -376,14 +377,14 @@ export class Body {
     this.sunny = e.weather === 'sol' && !days?.isNight?.();   // (read every frame by the drying: kept from the poll)
     this.blizzard = e.weather === 'ventisca';
     const room = sc === w ? g.room : null;   // (structure.js roomAt: a shut room keeps the warmth, a porch hardly)
-    e.pull = room?.kind ? TEMP.pull[room.kind] : undefined;
+    e.pull = room?.kind ? TEMP.pull[room.kind] : cab?.shut ? cab.pull : undefined;
     e.glass = room?.kind && g.underGlass ? glassK(room.kind === 'room' ? SHUT : room.kind === 'draughty' ? AIRED : OPEN) * GLASS.mean : undefined;   // (in a greenhouse, as its plants: greenhouse.js)
-    this.fireD = roomFire(room, this.fireNear(p, sc));
+    this.fireD = Math.min(roomFire(room, this.fireNear(p, sc)), cab?.fireD ?? Infinity);
     e.fireD = this.fireD;
     e.swim = p.swim && sc === w ? (g.needs?.waterKind?.(p.x, p.y) === 'salt' ? 'sea' : 'fresh') : null;
     e.W = this.cl.warm; e.rain = this.cl.rain; e.shade = this.cl.shade;
     e.wet = Math.min(MAX, this.wet + this.wetLegs / 3);   // (wading cools only the legs: a third)
-    e.raining = !!days?.raining && sc === w;
+    e.raining = !!days?.raining && sc === w && !cab?.shut;
     const f = feelOf(e, this._feel);
     // (20 s of lag, so it never flickers; the first poll after a load or a mode change snaps)
     const k = this.snap ? 1 : 1 - Math.exp(-TEMP.poll / TEMP.lag);

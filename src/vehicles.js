@@ -71,6 +71,7 @@ import { CAM } from './camera.js';
 import { Settings } from './settings.js';
 import { CarRadio } from './carradio.js';
 import { CarBox } from './carbox.js';
+import { CarCabin } from './carcabin.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
@@ -192,10 +193,15 @@ export function ctlAllowed(r, f, v, { by, seat = -1, near = false, ours = () => 
   }
   return false;
 }
+// A passenger's windows (seat > 0) sent as the whole wn from their own copy: only their own window's bit taken, the others'
+// as the record has them now (two passengers winding at once both get theirs). Anything else as it came
+export function ctlMerge(r, f, v, seat) { const mine = f === 'wn' && seat > 0 ? WINDOW_OF_SEAT[seat] || 0 : -1; return mine < 0 ? v : ((r?.wn || 0) & ~mine) | (v & mine); }
 // (a guest's claim, in whoever decides: the rules above, with where the guest is here; the final value written)
 CLAIMS.vehicle_ctl = (g, c, d, k, extra) => {
-  const r = recIn(d, c.id), V = g.vehicles, f = String(c.what), v = ctlValue(f, c.v);
-  if (!r || !V || (c.v && !v) || !V.ctlMay(c.id, r, f, v, c.by)) return false;
+  const r = recIn(d, c.id), V = g.vehicles, f = String(c.what), v0 = ctlValue(f, c.v);
+  if (!r || !V || (c.v && !v0)) return false;
+  const v = ctlMerge(r, f, v0, V.seatOf(c.id, c.by));
+  if (!V.ctlMay(c.id, r, f, v, c.by)) return false;
   if (v) r[f] = v; else delete r[f];
   V.ctlAt.set(c.id + '|' + f, g.time); V.touched();
   extra.what = f; extra.v = v;
@@ -301,6 +307,7 @@ export class Vehicles {
     this.pour = null;          // a can being poured into one: { id, add, until, x, y, gest }
     this.radio = new CarRadio(this);
     this.box = new CarBox(this);   // (the glovebox, the boot and the big things in its bay: carbox.js)
+    this.cabin = new CarCabin(this);   // (the windows, wipers, heater, sleeping, the cabin's shelter and sound, jumping out: carcabin.js)
     engineKeys(this);
     this.driveId = null;       // the vehicle this game simulates (drive): the one at whose wheel this player sits, or one let go of rolling on
     this.keepEngine = false;   // (one let go of) its engine left running once it stops (r.en)
@@ -324,7 +331,7 @@ export class Vehicles {
     if (this.seat) this.footBack();
     this.drive = null; this.driveId = null; this.keepEngine = false; this.seat = null; this.seatHeld.clear(); this.seatArb = false; this.rec = null; this.started = false; this.seeded = false; this.waits = null; this.lamps = this.sentL = 0; this.pour = null; this.ign.stop();
     for (const v of this.idleEng.values()) v.stop({ now: true });
-    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset(); this.box.reset();
+    this.idleEng.clear(); this.idleAt.clear(); this.radio.reset(); this.box.reset(); this.cabin.reset();
     this.list = []; this.dirty = true; this.listT = Infinity; this.carDoors.reset();
     this.remote.clear(); this.lastLive.clear(); this.shown.clear(); this.parked.clear(); this.idle.clear(); this.hitAt.clear(); this.ctlWait.clear(); this.ctlAt.clear();
     if (this.game.world) this.game.world.vehicleColliders = [];
@@ -391,6 +398,7 @@ export class Vehicles {
     if (this.pour) this.pouring();
     this.radio.update();
     this.box.update(dt);
+    this.cabin.update(dt);
     if (this.seat || Dashboard.shown) this.gauges();
   }
   // The engines of the others' vehicles near, heard (enginesound.js remote voices): from their 'vh' revs and throttle (an
@@ -917,7 +925,8 @@ export class Vehicles {
   }
   // E seated: out (forced: by the game, where the player is now, at any speed). engine (or true, as the T8 tests call it): the
   // driver leaves its engine running (the vehicle's menu); now: what it was driving parked at once, even moving (the game ending)
-  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false) }; }
+  // (moving fast, X held jumps out instead: carcabin.js)
+  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false), alt: this.cabin.jumpAlt() || undefined }; }
   getOut(forced = false, opt = {}) {
     const { engine = false, now = false } = opt === true ? { engine: true } : opt || {};
     const g = this.game, p = g.player, S = this.seat;
@@ -1257,8 +1266,8 @@ export class Vehicles {
     const g = this.game, e = this.find(id), val = ctlValue(f, v), key = id + '|' + f;
     if (!e || !CTL_FIELDS.includes(f) || f === 'ab' || (v && !val) || !this.ctlMay(id, e.rec, f, val, me())) { done?.(false); return false; }
     if (this.decides()) {
-      const r = this.raw(id);
-      if (r && (r[f] || 0) !== val) { const next = { ...r }; if (val) next[f] = val; else delete next[f]; this.ctlAt.set(key, g.time); this.write(id, next); }
+      const r = this.raw(id), v1 = ctlMerge(r, f, val, this.seat?.id === id ? this.seat.seat : -1);
+      if (r && (r[f] || 0) !== v1) { const next = { ...r }; if (v1) next[f] = v1; else delete next[f]; this.ctlAt.set(key, g.time); this.write(id, next); }
       done?.(true);
       return true;
     }

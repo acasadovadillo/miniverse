@@ -166,6 +166,7 @@ function noiseOf(ac) {
   return b;
 }
 const wall = () => performance.now() / 1000;
+const CAB_LP = 0.45, CAB_VOL = 0.3;   // (the cabin shut: the lowpass this much lower, the voice this much quieter)
 const follow = (p, v, t, tau = TAU) => p.setTargetAtTime(v, t, tau);
 
 class EngineVoice {
@@ -173,6 +174,7 @@ class EngineVoice {
     this.remote = !!o.remote; this.ctx = o.ctx || null; this.out = o.out || null; this.kind = o.kind; this.P = engineOf(o.kind);
     this.n = null; this.on = false; this.dying = 0; this.until = 0; this.sent = -1; this.quiet = 0;
     this.rpm = this.P.engine.idle; this.load = 0; this.th = 0; this.pos = null; this.k = this.remote ? 0 : 1; this.pan = 0; this.d = 0;
+    this.cab = 0;   // (heard from inside the cabin, 0..1: carcabin.js)
   }
   get ac() { return this.ctx || Audio.ctx; }
   get bus() { return this.out || Audio.sfxBus; }
@@ -218,6 +220,9 @@ class EngineVoice {
     this.apply();
     return this;
   }
+  // Heard from inside its cabin (carcabin.js): 0 not at all … 1 every window shut, from the seat: lower (its lowpass closes CAB_LP)
+  // and quieter (CAB_VOL); the next apply() takes it
+  cabin(k) { k = clamp(+k || 0, 0, 1); if (k !== this.cab) { this.cab = k; this.sent = -1; } return this; }
   // Where another's vehicle is (game coordinates: x, y on the ground, z up)
   at(x, y, z = 0) { this.pos = [+x || 0, +y || 0, +z || 0]; return this; }
   // The engine stopping: the revs fall, it shudders on its mounts and is still; its nodes go after. { now: true }: at once, silent
@@ -259,12 +264,12 @@ class EngineVoice {
     this.quiet = 0;
     if (!this.n && !this.build()) return;
     const N = this.n, t = ac.currentTime;
-    follow(N.dist.gain, VOL * this.k, t, 0.08);
+    follow(N.dist.gain, VOL * this.k * (1 - CAB_VOL * this.cab), t, 0.08);
     if (this.remote) { follow(N.air.frequency, airOf(this.d), t, 0.1); N.pan && follow(N.pan.pan, this.pan, t, 0.08); }
     if (t < this.until) return;   // (the start's flare plays on its own)
     const v = voiceOf(this.rpm, this.load, this.th, this.kind);
     follow(N.osc.frequency, v.f0, t, 0.03); follow(N.sub.frequency, v.fire, t, 0.03); follow(N.am.frequency, v.fire, t, 0.03);
-    follow(N.lp.frequency, v.cut, t); follow(N.bodyG.gain, v.body, t); follow(N.subG.gain, v.sub, t);
+    follow(N.lp.frequency, v.cut * (1 - CAB_LP * this.cab), t); follow(N.bodyG.gain, v.body, t); follow(N.subG.gain, v.sub, t);
     follow(N.bp.frequency, v.clatF, t); follow(N.clatG.gain, v.clat * 0.55, t); follow(N.amG.gain, v.clat * 0.45, t);
     follow(N.blp.frequency, v.breathF, t); follow(N.breathG.gain, v.breath, t);
     follow(N.turbo.frequency, v.turboF, t, 0.15); follow(N.turboG.gain, v.turbo, t, 0.15);

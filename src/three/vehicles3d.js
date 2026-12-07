@@ -22,6 +22,7 @@ import { specOf } from '../drive.js';
 import { pointOf } from '../vehicles.js';
 import { Settings } from '../settings.js';
 import { CarLamps } from './carlights3d.js';
+import { CarCabin3D } from './carcabin3d.js';
 import { CarPose } from './carpose3d.js';
 import { PARTS } from '../cardoors.js';
 import { Audio } from '../audio.js';
@@ -47,12 +48,13 @@ export class VehiclesView {
     this.handT = 0;
     setVehicleView(view);      // (a kind's new programs compiled while its file loads: vehicle3d.js warmVehicle)
     this.lamps = new CarLamps(view);   // (their lamps, halos, pools and the borrowed light: carlights3d.js)
+    this.cabin = new CarCabin3D(view);   // (their windows, wipers and the raindrops seen from the seat: carcabin3d.js)
     this.seated = new CarPose();       // (who sits in them: three/carpose3d.js)
   }
   update(game, scene, dt) {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
     const seen = new Set(), own = V?.drive?.ok ? V.driveId : null;   // (the one this game simulates: at its wheel, or let go of)
-    this.lamps.begin();
+    this.lamps.begin(); this.cabin.begin(dt, game.time);
     for (const { id, k, P, dist, dn } of list) {
       let m = this.models.get(id);
       if (m && m.userData.id !== k) { this.drop(id, m); m = null; }
@@ -75,8 +77,9 @@ export class VehiclesView {
       WHEELS.forEach((w, i) => { const o = W[w]; if (o) o.position.y = id === own && P.wl ? P.wl[i][0] : o.userData.y0; });
       this.lamps.car(game, m, id, P, id === V.seat?.id);
       V.box?.draw(m, id, dt, bayModel, setOpen);   // (its glovebox's lid and the big things in its bay: carbox.js)
+      this.cabin.car(game, m, id, id === V.seat?.id);
     }
-    this.lamps.end();
+    this.lamps.end(); this.cabin.end(game);
     if (seen.size) this.seated.frame(game, this.view, this.models, dt);
     if (this.view.world) this.view.world.vehicleLights = this.lamps.beams;   // (the borrowed light: world3d.js lights)
     for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);
