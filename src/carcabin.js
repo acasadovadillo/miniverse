@@ -140,20 +140,21 @@ export class CarCabin {
     const id = S.id, seat = S.seat, v = Math.abs(V.speedOf(id)), P0 = V.poseOf(id), rec = V.find(id)?.rec;
     if (!(v > JUMP_MIN) || !P0 || !rec) return false;
     // (out where getting out would step: the seat's side, the other, behind, in front; free of walls, fences, trees, vehicles,
-    // water and steps, vehicles.js exitSpot. None: no jumping, as no getting out)
-    const P = { ...P0 }, spot = V.exitSpot(id, P, seat);
+    // water and steps, vehicles.js exitSpot; never the end it rolls towards. None: no jumping, as no getting out)
+    const sv = Math.sign(V.speedOf(id)) || 1, P = { ...P0 }, spot = V.exitSpot(id, P, seat, undefined, sv);
     if (!spot) { V.say(t('vehicle.no_room')); return false; }
-    const fx = Math.sin(P.yaw), fy = Math.cos(P.yaw), sv = Math.sign(V.speedOf(id)) || 1;
+    const fx = Math.sin(P.yaw), fy = Math.cos(P.yaw);
     // (out: the wheel let go, the vehicle left rolling on with its engine as it was; the lamps and the radio stay as they are)
     if (!V.getOut(true, { engine: true })) return false;
     p.x = spot.x; p.y = spot.y;
     // (thrown along the way it went and out through that spot's side)
     const ahead = Math.min(BODY_FWD_MOST, v * BODY_FWD) * sv;
     const throwV = [fx * ahead + spot.fx * BODY_OUT, 1.4 + Math.min(1.5, v * 0.06), fy * ahead + spot.fy * BODY_OUT];
-    // (hurt by the speed, in survival; under JUMP_KILL km/h never to death: its floor at one point at least. Killed (combat.js
+    // (hurt by the speed, in survival; under JUMP_KILL km/h never to death: its floor at one point at least; over it, to death
+    // but on easy (its own floor, DIFF.starve over 1) or peaceful (never hurt). Killed (combat.js
     // die knocks the body 'dead' at once): that body thrown the same way, not knocked again as 'thrown' over it)
     const C = g.combat, dmg = Math.round(Math.max(0, v - JUMP_SAFE) * JUMP_DMG);
-    if (g.gamemode === 'survival' && C && dmg > 0) { const fl = C.diff?.starve ?? 1; C.hurt(dmg, 'jumped', v * 3.6 < JUMP_KILL ? Math.max(1, fl) : fl); }
+    if (g.gamemode === 'survival' && C && dmg > 0) { const fl = C.diff?.starve ?? 1; C.hurt(dmg, 'jumped', v * 3.6 < JUMP_KILL ? Math.max(1, fl) : fl > 1 ? fl : 0); }
     g.body?.hit?.();
     Audio.noiseHit?.(110, 0.3, Math.min(1, 0.3 + v / 20));
     if (g.dying) { if (p.down?.kind === 'dead') { p.down.v = throwV; p.down.hit = 'torso'; } }

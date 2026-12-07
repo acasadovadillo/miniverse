@@ -967,12 +967,14 @@ export class Vehicles {
     const R = this.remote.get(id);
     return R && this.game.time - R.at < LIVE_FOR ? R.v || 0 : 0;
   }
-  // Where to step out: the seat's side, the other side, behind, in front; each free of walls, water and steps. null: none
-  exitSpot(id, P, seat, r = 0.28) {
+  // Where to step out: the seat's side, the other side, behind, in front; each free of walls, water and steps. null: none.
+  // way (jumping out moving, carcabin.js): +1 going forwards, never in front, -1 backwards, never behind (in its path)
+  exitSpot(id, P, seat, r = 0.28, way = 0) {
     // (the side of the seat: left for the driver and behind them, and the middle; beside its own door)
     const g = this.game, w = g.world, S = specOf(this.find(id)?.rec.k), side = seat === 1 || seat === 3 ? -1 : 1, W = S.foot[0] + 0.55, Lg = S.foot[1] + 0.6, z0 = (S.seats[seat] || S.seats[0])[2] + 0.3;
     const C = [[side * W, z0], [-side * W, z0], [side * W, z0 - 1.3], [0, -Lg], [0, Lg]];
     for (let i = 0; i < C.length; i++) {
+      if ((i === 4 && way > 0) || (i === 3 && way < 0)) continue;
       const [lx, lz] = C[i];
       const [x, y] = pointOf(P, lx, 0, lz), q = { x, y };
       if (!inPlanet(x, y) || (w.waterDepth?.(x, y) || 0) > 0.5) continue;
