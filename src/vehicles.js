@@ -1304,7 +1304,7 @@ export class Vehicles {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
       const ds = this.doors(P, rec.k), S = specOf(rec.k);
-      for (const d of ds) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, d.door) });
+      for (const d of ds) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, this.doorAimed(P, rec.k, d.door)) });
       // (its tailgate: the boot's lid; its bonnet: opened, or with the hammer in hand the repair; a can of diesel: its filler cap)
       const tl = ds[TAIL];
       if (tl && !this.doorSeats(rec.k, TAIL).length) out.push({ kind: 'sys', e: null, box: box(nearX(tl.x, p.x), tl.y, 0.5, 0.5, 0.4, 1.6), act: () => this.tailAction(id) });   // (tap: the boot, carbox.js; held: the doors' menu)
@@ -1316,6 +1316,20 @@ export class Vehicles {
       if (ds.some(d => this.doorSeats(rec.k, d.door).length && Math.hypot(dxOf(d.x, p.x), d.y - p.y) < DOOR_REACH)) out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: 0.2, y1: S.height || 1.6 }, act: () => this.nearestDoor(id, p) });
     }
     return out;
+  }
+  // The door of that side the cursor is on: where the aim's ray meets the car's side (seen at a slant from behind, the rear
+  // door's box lies in front of the front one's: the cursor on the front door must not get in behind). No ray: that door
+  doorAimed(P, k, door) {
+    const ray = this.game.rayNow?.(), S = specOf(k);
+    if (!ray || !P) return door;
+    const side = door % 2 ? -1 : 1, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
+    const ox = dxOf(ray.o[0], P.x), oz = ray.o[2] - P.y, dlx = ray.d[0] * c - ray.d[2] * s;
+    if (Math.abs(dlx) < 1e-4) return door;
+    const t = (side * S.foot[0] - (ox * c - oz * s)) / dlx;
+    if (!(t > 0)) return door;
+    const lz = ox * s + oz * c + (ray.d[0] * s + ray.d[2] * c) * t, [zf, zr] = S.doorZ || [0.25, -0.5];
+    const to = lz > (zf + zr) / 2 ? (side > 0 ? 0 : 1) : (side > 0 ? 2 : 3);
+    return this.doorSeats(k, to).length ? to : door;
   }
   // E at its tailgate: tapped, the boot (or the big thing in the arms loaded, carbox.js); held, the doors' menu (cardoors.js)
   tailAction(id) { const a = this.box.tailAction(id); return a && { ...a, hold: this.carDoors.holdOf(id, TAIL) }; }

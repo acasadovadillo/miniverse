@@ -8807,6 +8807,20 @@ async function soloTests(game) {
       const r = V.raw('village'); if (r?.en) { const n = { ...r }; delete n.en; V.write('village', n); }
     }
   });
+  await test('car door aim (english): the cursor on a door picks that door, even seen at a slant through the next door\'s box', async () => {
+    const V = game.vehicles, { specOf } = await import('./drive.js'), { pointOf } = await import('./vehicles.js');
+    try {
+      await until(() => V.find('village'), 8000, "the village's 4x4");
+      const rec = V.find('village').rec, P = V.parkedPose('village', rec), F = specOf(rec.k).foot[0];
+      // (a ray from a camera at a point of the car's frame, +x its left and +z its front, through a point of its side)
+      const ray = (from, to) => { const [ax, ay, ah] = pointOf(P, ...from), [bx, by, bh] = pointOf(P, ...to), d = [bx - ax, bh - ah, by - ay], n = Math.hypot(...d); return { o: [ax, ah, ay], d: d.map(v => v / n) }; };
+      game.rayNow = () => ray([3.2, 2.0, -4.5], [F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 2) === 0, `from behind on the left, the front door through the rear one's box: ${V.doorAimed(P, rec.k, 2)}`);
+      game.rayNow = () => ray([3.2, 2.0, 4.5], [F, 1.0, -0.5]); check(V.doorAimed(P, rec.k, 0) === 2, `from the front, the rear door through the front one's box: ${V.doorAimed(P, rec.k, 0)}`);
+      game.rayNow = () => ray([-3.2, 2.0, -4.5], [-F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 3) === 1, `the right side: ${V.doorAimed(P, rec.k, 3)}`);
+      game.rayNow = () => ray([3.2, 1.2, 0.25], [F, 1.0, 0.25]); check(V.doorAimed(P, rec.k, 0) === 0, 'square on: its own door');
+      game.rayNow = () => null; check(V.doorAimed(P, rec.k, 2) === 2, 'no cursor: the door aimed at');
+    } finally { delete game.rayNow; }
+  });
   await test('car fuel pump (english): the village pump by its 4x4; while pumping E stops it and only what went in is paid', async () => {
     const V = game.vehicles, FP = game.fuelPump, admin = game.admin, money = game.money;
     try {
