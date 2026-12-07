@@ -44,7 +44,7 @@
 // ?vehicles=0 also: no model is loaded (three/vehicle3d.js), so none is driven either.
 import { keys } from './input.js';
 import { forgetCarKeys } from './carkeys.js';
-import { CarLights, LEFT_ON } from './carlights.js';
+import { CarLights, LEFT_ON, LEFT_RUNNING } from './carlights.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -825,8 +825,9 @@ export class Vehicles {
   // it coasts. The lamps left lit (hazards, dipped, fog) stay lit, in the record's lt and in the 'vh' while it rolls
   releaseWheel({ engine = false, now = false } = {}) {
     const g = this.game, D = this.drive, id = this.driveId;
-    if (id) this.lights.leaving({ id, seat: 0 });
-    this.lamps &= LEFT_ON; this.sentL = 0;
+    const running = engine && !!D?.running && D.fuel > 0;
+    if (id) this.lights.leaving({ id, seat: 0 }, running);
+    this.lamps &= running ? LEFT_RUNNING : LEFT_ON; this.sentL = 0;
     if (!D) { this.lamps = 0; return; }
     const keep = engine && !!D.running && D.fuel > 0;
     if (!keep && (D.running || this.ign.busy || this.ctlOf(id, 'en'))) this.ctl(id, 'en', 0);
@@ -844,7 +845,7 @@ export class Vehicles {
   // The one this game simulates, stopped and parked where it is (whoever decides; a guest writes it let go of and the host parks
   // it): its engine stopped, to the others at once, or left running (keepEngine: r.en, heard idling: carengine.js idleVoices)
   stopDrive() {
-    const g = this.game, D = this.drive, id = this.driveId, keep = this.keepEngine && !!D?.ok && !!D.running && D.fuel > 0, keptL = this.lamps & LEFT_ON;
+    const g = this.game, D = this.drive, id = this.driveId, keep = this.keepEngine && !!D?.ok && !!D.running && D.fuel > 0, keptL = this.lamps & (keep ? LEFT_RUNNING : LEFT_ON);
     this.drive = null; this.driveId = null; this.keepEngine = false; this.ign.stop();
     this.lamps = this.sentL = 0;
     // (its voice: stopping, heard; left running, the one heard outside goes on idling (idleVoices), the cabin's cut for that one)
@@ -942,7 +943,7 @@ export class Vehicles {
     const wheel = S.seat === 0 && this.atWheel();
     // (the wheel let go while still seated, so its ctls are asked from the seat: the lamps left lit, the engine out or not)
     if (wheel) this.releaseWheel({ engine, now });
-    else { this.lights.leaving(S); if (!engine) this.lastOut(S); }
+    else { this.lights.leaving(S, engine && !!this.ctlOf(S.id, 'en')); if (!engine) this.lastOut(S); }
     this.seat = null;
     this.footBack();
     Dashboard.hide();

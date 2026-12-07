@@ -26,6 +26,7 @@ import { t } from './i18n.js';
 import { TELL } from './ui/dashboard.js';
 
 export const LEFT_ON = LAMP.HAZARD | LAMP.LOW | LAMP.FOG;   // (what stays lit parked: the record's lt)
+export const LEFT_RUNNING = LEFT_ON | LAMP.WIPE_OFF | LAMP.HEATER;   // (and left with its engine running: the driver's wipers and heater switches, carcabin.js)
 export const LIGHT_KEYS = ['KeyL', 'Comma', 'Period', 'KeyH'];
 const HORN_MIN = 0.15;            // s: the shortest toot
 const HORN_NOISE = 1;             // s between two noises of a held horn to the wild animals
@@ -109,12 +110,13 @@ export class CarLights {
 
   // ---------- getting in and out (vehicles.js) ----------
   // At the wheel: the lamps left lit parked are this driver's now (and out of the record)
-  entering(id) { const lt = this.V.ctlOf(id, 'lt'); if (!lt) return; this.V.lamps = lt & LEFT_ON; this.V.ctl(id, 'lt', 0); }
-  // Out of the wheel: the hazards, the dipped headlamps and the fog lamps stay lit (the record's lt); the horn stops
-  leaving(S) {
+  entering(id) { const lt = this.V.ctlOf(id, 'lt'); if (!lt) return; this.V.lamps = lt & LEFT_RUNNING; this.V.ctl(id, 'lt', 0); }
+  // Out of the wheel: the hazards, the dipped headlamps and the fog lamps stay lit (the record's lt); the horn stops. running:
+  // its engine left running, so the wipers switched off and the heater stay as they were too (LEFT_RUNNING)
+  leaving(S, running = false) {
     this.flash = false; this.turn = 0; this.yaw0 = null; this.tickWas = null;
     if (S?.seat !== 0) return;
-    const keep = this.V.lamps & LEFT_ON;
+    const keep = this.V.lamps & (running ? LEFT_RUNNING : LEFT_ON);
     if (keep !== this.V.ctlOf(S.id, 'lt')) this.V.ctl(S.id, 'lt', keep);
   }
   // (whoever runs the world, when it loads: every lamp left lit is out)
