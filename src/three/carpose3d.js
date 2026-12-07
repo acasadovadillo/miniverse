@@ -5,6 +5,8 @@
 //     the right foot down by the throttle; reversing, the head and the chest over the right shoulder and that arm over the
 //     back of the seat beside. Anyone's driver: this game's by its own physics, another player's by their 'vh' (steer, th, g, v)
 //   - the others: the hands on the thighs; by a window wound down and going slower than SLOW, the elbow out on its sill
+//   - a gesture of its own (FREE: winding the window, carcabin.js; reaching into the glovebox, carbox.js) lets go of its arm,
+//     and asleep (carcabin.js) of both, the hands in the lap: actors.js draws those, eased out and back in at FREE_EASE
 // Near only (NEAR m from the camera), not while one gets in or out (the transition's own arms) nor lying or down. Nothing with
 // no vehicle near; a few vector sums and two armIK per person seated near.
 import * as THREE from 'three';
@@ -19,6 +21,8 @@ const LOOK_BACK = -1.25;      // rad: the head and chest turned (ik.look: over t
 const PEDAL = 0.38;           // rad: the right foot down at full throttle
 const SLOW = 5;               // m/s: slower than this with the window down, the elbow on the sill
 const EASE = 5;               // 1/s: how fast each weight eases
+const FREE = new Set(['crank', 'reach']);   // (seated gestures drawn by actors.js emote, its arm let go of here)
+const FREE_EASE = 12;         // 1/s: how fast an arm is let go of and taken back
 export const SILL = [0.46, 0.3, 0.3];   // m from a passenger's hips to the outer hand on the sill: out, up, forwards
 const V = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), pole: new THREE.Vector3(), side: new THREE.Vector3(), up: new THREE.Vector3() };
 const ZA = new THREE.Vector3(0, 0, 1), QS = new THREE.Quaternion();
@@ -55,9 +59,12 @@ export class CarPose {
     if (!s) return;
     const ik = am.ik ||= { arm: [null, null] }, k = Math.min(1, dt * EASE);
     let st = this.st.get(am);
-    if (!st) this.st.set(am, st = { back: 0, sill: 0, gear: -99, gt: 9, w: 0, r: [0, 1].map(() => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0 })) });
+    if (!st) this.st.set(am, st = { back: 0, sill: 0, gear: -99, gt: 9, w: 0, free: [0, 0], r: [0, 1].map(() => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0 })) });
     st.f = this.t;
-    const arm = (i, at, pole, w) => { const r = st.r[i]; r.at.copy(at); r.pole.copy(pole); r.w = w; ik.arm[i] = r; };
+    // (an arm in a gesture of its own, or both asleep: let go of, eased; actors.js emote's a.one, else the free arm it picks)
+    const em = e.emote && FREE.has(e.emote.k) ? e.emote.one ?? 1 - (am.person.toolArm ?? 0) : -1, kf = Math.min(1, dt * FREE_EASE);
+    for (const i of [0, 1]) st.free[i] += ((e.sleeping || i === em ? 1 : 0) - st.free[i]) * kf;
+    const arm = (i, at, pole, w) => { const r = st.r[i]; r.at.copy(at); r.pole.copy(pole); r.w = w * (1 - st.free[i]); ik.arm[i] = r; };
     st.w += (1 - st.w) * k;   // (just seated: eased in, from the transition's arms)
     if (m.userData.poseT !== this.t) { m.userData.poseT = this.t; m.updateMatrixWorld(true); }   // (once a frame per vehicle)
     const W = m.matrixWorld;
@@ -90,8 +97,9 @@ export class CarPose {
         if (st.back > 0.01 && u.seats[1]) { const sb = u.seats[1]; V.c.set(sb.x * 0.6, sb.y + 0.62, sb.z - 0.18).applyMatrix4(W); V.b.lerp(V.c, st.back); }
         arm(0, V.b, V.pole.copy(V.side).multiplyScalar(-0.5).addScaledVector(V.up, -1), st.w);
       }
-      ik.look = LOOK_BACK * st.back * st.w;
-      ik.pedal = PEDAL * Math.max(0, Math.min(1, th)) * st.w;
+      const awake = e.sleeping ? 0 : 1;
+      ik.look = LOOK_BACK * st.back * st.w * awake;
+      ik.pedal = PEDAL * Math.max(0, Math.min(1, th)) * st.w * awake;
       return;
     }
     // (a passenger: the hands on the thighs; by a window down and slow, the elbow on its sill)
