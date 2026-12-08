@@ -72,6 +72,26 @@ const shapeKey = (look, mh) => JSON.stringify([{ ...look, mh: undefined, wear: l
 export const shapeReady = (look, mh) => !!SHAPES.get(shapeKey(look, mh))?.ready;
 export const mhSteps = () => [...SHAPES.values()].map(s => ({ ms: s.ms, max: s.maxStep || 0, at: s.maxAt || '', ready: s.ready }));   // (F3 and the tests: each shape's longest step and where)
 export const mhStats = () => { let free = 0; for (const s of SHAPES.values()) if (s.refs <= 0) free++; return { shapes: SHAPES.size, free }; };
+// What the made shapes' geometry takes on the graphics card (F3, the tests; vram.js counts every buffer, not whose):
+// vertices and indices (geoMB), and the expressions' and the fist's morphs, which three r160 packs in a float texture of
+// one vec4 per vertex, kind and target (morphMB). The free ones apart: kept for a while with nobody wearing them
+export function mhMemory() {
+  let geo = 0, morph = 0, freeGeo = 0, made = 0;
+  for (const s of SHAPES.values()) {
+    if (!s.ready) continue;
+    made++;
+    let g0 = 0;
+    for (const g of new Set([s.low, ...s.parts.map(p => p.g)])) {
+      if (!g) continue;
+      for (const a of Object.values(g.attributes)) g0 += a.array.byteLength;
+      if (g.index) g0 += g.index.array.byteLength;
+      const mo = g.morphAttributes, kinds = Object.values(mo).filter(l => l?.length);
+      if (kinds.length) morph += g.attributes.position.count * kinds.length * 16 * Math.max(...kinds.map(l => l.length));
+    }
+    geo += g0; if (s.refs <= 0) freeGeo += g0;
+  }
+  return { shapes: made, geoMB: +(geo / 1048576).toFixed(2), freeMB: +(freeGeo / 1048576).toFixed(2), morphMB: +(morph / 1048576).toFixed(2) };
+}
 function trim() {
   const free = [...SHAPES].filter(([, s]) => s.refs <= 0 && s.ready).sort((a, b) => a[1].used - b[1].used);
   for (let i = 0; i < free.length - KEEP_FREE; i++) { SHAPES.delete(free[i][0]); free[i][1].dispose(); }

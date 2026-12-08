@@ -407,7 +407,7 @@ export async function runBench(game) {
   out.texturas = r.info.memory.textures;
   out.memoria = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
   // (la memoria de vídeo de verdad: lo que piden las texturas y los búferes, ver three/vram.js; las versiones sin él, nada)
-  { const m = vramMB(r); if (m) { out.vramMB = m.tex; out.buferesMB = m.rb; } }
+  { const m = vramMB(r); if (m) { out.vramMB = m.tex; out.buferesMB = m.rb; if (m.geo !== null) out.geometriaMB = m.geo; } }
   // (el relieve: cuántos bloques salieron de lo guardado y cuántos se calcularon, y lo que tardó cada uno; con
   // banco.py --mismo-perfil, la primera vuelta sale fría y las demás calientes, como al recargar la página)
   if (v.terrain?.stats) out.relieve = Object.fromEntries(Object.entries(v.terrain.stats).map(([k, x]) => [k, Math.round(x * 10) / 10]));
@@ -548,10 +548,11 @@ function counters(v, frame) {
 function vramMB(r) {
   const V = r.getContext().__vram;
   if (!V) return null;
-  let t = 0, b = 0;
+  let t = 0, b = 0, g = 0;
   for (const e of V.tex.values()) t += e.bytes;
   for (const x of V.rb.values()) b += x;
-  return { tex: Math.round(t / 104857.6) / 10, rb: Math.round(b / 104857.6) / 10 };
+  for (const x of V.buf?.values() || []) g += x;   // (the geometry's buffers: versions before 2026-12-06 do not count them)
+  return { tex: Math.round(t / 104857.6) / 10, rb: Math.round(b / 104857.6) / 10, geo: V.buf ? Math.round(g / 104857.6) / 10 : null };
 }
 
 // En qué se va el tiempo de procesador de cada fotograma (sin esperar a la gráfica), por partes del dibujo: N

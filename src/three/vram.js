@@ -1,4 +1,4 @@
-// La memoria de vídeo que piden las texturas y los búferes de dibujo, medida donde se piden: se apuntan las llamadas
+// La memoria de vídeo que piden las texturas, los búferes de dibujo y la geometría, medida donde se piden: se apuntan las llamadas
 // que reservan sitio en la gráfica (texStorage, texImage, renderbufferStorage) y las que lo sueltan (deleteTexture,
 // deleteRenderbuffer). Así sale lo que de verdad ocupan, compartidas o no: renderer.info.memory.textures solo cuenta
 // objetos, y una de 2048² en coma flotante pesa como cien de 64². Para F3 y el banco; no cambia nada de lo que se pinta.
@@ -17,7 +17,7 @@ const bpp = f => BPP[f] ?? 4;
 // enlazar (bindTexture, activeTexture), que Three hace cientos de veces por fotograma, quedan tal cual
 export function trackVram(gl) {
   if (!gl || gl.__vram) return gl?.__vram || null;
-  const V = (gl.__vram = { tex: new Map(), rb: new Map(), uploads: 0 });
+  const V = (gl.__vram = { tex: new Map(), rb: new Map(), buf: new Map(), uploads: 0 });
   const CUBE = gl.TEXTURE_CUBE_MAP, faceOf = t => (t >= gl.TEXTURE_CUBE_MAP_POSITIVE_X && t <= gl.TEXTURE_CUBE_MAP_NEGATIVE_Z ? CUBE : t);
   const BIND = new Map([[gl.TEXTURE_2D, gl.TEXTURE_BINDING_2D], [CUBE, gl.TEXTURE_BINDING_CUBE_MAP], [gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BINDING_2D_ARRAY], [gl.TEXTURE_3D, gl.TEXTURE_BINDING_3D]].filter(([a, b]) => a !== undefined && b !== undefined));
   const wrap = (name, after) => { const f = gl[name]; if (typeof f !== 'function') return; gl[name] = function (...a) { const r = f.apply(this, a); try { after(a, r); } catch {} return r; }; };
@@ -47,23 +47,32 @@ export function trackVram(gl) {
     V.tex.set(tex, e); V.uploads++;
   });
   wrap('generateMipmap', ([t]) => { const e = V.tex.get(cur(t)); if (e?.lv && !e.mip) { e.mip = true; e.bytes *= 4 / 3; } });
+  // (the geometry: bufferData reserves a buffer's room, the vertices and the indices; bufferSubData only fills it. The
+  // buffer is the one bound to that target, asked as the textures', a few times per upload)
+  const BUF = new Map([[gl.ARRAY_BUFFER, gl.ARRAY_BUFFER_BINDING], [gl.ELEMENT_ARRAY_BUFFER, gl.ELEMENT_ARRAY_BUFFER_BINDING], [gl.UNIFORM_BUFFER, gl.UNIFORM_BUFFER_BINDING], [gl.COPY_READ_BUFFER, gl.COPY_READ_BUFFER_BINDING], [gl.COPY_WRITE_BUFFER, gl.COPY_WRITE_BUFFER_BINDING]].filter(([a, b]) => a !== undefined && b !== undefined));
+  wrap('deleteBuffer', ([b]) => { V.buf.delete(b); });
+  wrap('bufferData', ([t, d, , off, len]) => {
+    const b = BUF.has(t) && gl.getParameter(BUF.get(t)); if (!b) return;
+    V.buf.set(b, typeof d === 'number' ? d : len ? len * (d.BYTES_PER_ELEMENT || 1) : d ? d.byteLength - (off || 0) * (d.BYTES_PER_ELEMENT || 1) : 0);
+  });
   const rbNow = () => gl.getParameter(gl.RENDERBUFFER_BINDING);
   wrap('deleteRenderbuffer', ([rb]) => { V.rb.delete(rb); });
   wrap('renderbufferStorage', ([, f, w, h]) => { const rb = rbNow(); if (rb) V.rb.set(rb, w * h * bpp(f)); });
   wrap('renderbufferStorageMultisample', ([, s, f, w, h]) => { const rb = rbNow(); if (rb) V.rb.set(rb, w * h * bpp(f) * Math.max(1, s)); });
   return V;
 }
-// Lo que hay ahora: texturas (número y MB) y búferes de dibujo (MB)
+// Lo que hay ahora: texturas (número y MB), búferes de dibujo (MB) y la geometría (vertex and index buffers: number, MB)
 export function vramOf(gl) {
   const V = gl?.__vram;
   if (!V) return null;
-  let tex = 0, rb = 0;
+  let tex = 0, rb = 0, buf = 0;
   for (const e of V.tex.values()) tex += e.bytes;
   for (const b of V.rb.values()) rb += b;
-  return { n: V.tex.size, texMB: tex / 1048576, rbMB: rb / 1048576, uploads: V.uploads };
+  for (const b of V.buf.values()) buf += b;
+  return { n: V.tex.size, texMB: tex / 1048576, rbMB: rb / 1048576, nBuf: V.buf.size, bufMB: buf / 1048576, uploads: V.uploads };
 }
 // Se ha perdido el contexto: lo que había en la gráfica ya no existe (Three lo vuelve a subir y se apunta de nuevo)
-export function vramLost(gl) { const V = gl?.__vram; if (V) { V.tex.clear(); V.rb.clear(); } }
+export function vramLost(gl) { const V = gl?.__vram; if (V) { V.tex.clear(); V.rb.clear(); V.buf.clear(); } }
 // Las mayores, para buscar qué pesa (ancho×alto, formato, MB)
 export function vramTop(gl, n = 12) {
   const V = gl?.__vram;
