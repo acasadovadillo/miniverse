@@ -16,6 +16,7 @@ import { MhPerson, limitTextures } from './person.js';
 import { restPose, BONES, hasRig, baseSkin } from './rig.js';
 import { MH_ON } from './folk.js';
 import { HAIR_STYLE } from './hair.js';
+import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 
 // The surface overlay (grime.js) into a material of the person: put in before its own patch, which keeps the hook lines
@@ -381,7 +382,7 @@ class MhShape {
       if (kind !== 'cloth' && kind !== 'brows' && kind !== 'hair' && kind !== 'beard') continue;
       const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
       // (P3's garment: its two colours by the part of each vertex; MakeHuman's provisional one: by its groups)
-      const two = att && U(mat).c1 ? [U(mat).c1.value.clone().multiplyScalar(0.75), U(mat).c2.value.clone().multiplyScalar(0.75)] : null;
+      const two = att && U(mat).c1 ? [dyed(U(mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(mat).c2.value.clone()).multiplyScalar(0.75)] : null;   // (the dye as the near shader shows it)
       const wide = kind === 'cloth' && /:(tunica|tunica_larga|abrigo|falda)$/.test(p.name);
       const put = (i, c) => {
         if (seen[i]) return;
@@ -494,7 +495,7 @@ class MhShape {
     for (const { p, keep: ix, hat } of cards) {
       if (late()) yield;
       const a = p.g.attributes.position, nr = p.g.attributes.normal, c = hat ? null : tint(p.mat, 0.8), att = p.g.attributes.att;
-      const two = hat && [U(p.mat).c1.value.clone().multiplyScalar(0.75), U(p.mat).c2.value.clone().multiplyScalar(0.75)];
+      const two = hat && [dyed(U(p.mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(p.mat).c2.value.clone()).multiplyScalar(0.75)];
       for (let i = 0; i < a.count; i++) {
         const r = at + i, ci = hat ? two[att.getX(i) > 0.5 ? 1 : 0] : c;
         pos[r * 3] = a.getX(i); pos[r * 3 + 1] = a.getY(i); pos[r * 3 + 2] = a.getZ(i);

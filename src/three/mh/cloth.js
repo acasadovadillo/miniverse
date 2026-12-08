@@ -4,6 +4,19 @@
 // the grain are made here, once, by code (no download). The garment's vertex attribute `att` (tools/mh_garments.py) gives
 // per vertex: its part (0 its colour, 1 the second), the distance to a seam and to its border (mm) and the occlusion.
 import * as THREE from 'three';
+import { apagada } from '../../opciones.js';
+
+// Plan «personajes realistas», tanda 2 (?cloth=0: the cloth of before). A face is lit as the side its smooth normal shows:
+// a triangle the fitting turned over showed its inside on the outside, dark as night (the patches of triangles on the
+// shoulders and the chest); a sheen at grazing angles, by the weave (wool most, linen some, leather none), the leather's
+// gloss by its grain, the creases' noise made once, and a dye a little less pure, faded by seams, hems, elbows and knees
+export const CLOTH2 = !apagada('cloth');
+// (how much each garment shows the sheen of its fibres: wool, the hairy ones, 1; linen and cotton, half; leather none)
+const WOOL = /^(tunica|tunica_larga|abrigo|chaleco|medias|calzas|falda|cuello_lobo|gorro)$/, LEATHERY = /^(botas|botas_forro|cinturon|casco)$/;
+export const sheenOf = (name, leather) => (leather || LEATHERY.test(name) ? 0 : WOOL.test(name) ? 1 : name === 'sombrero' ? 0.3 : 0.55);
+// The dye as the shader shows it (the middle distance paints its vertices with it too, ingame.js): a little less saturated
+export const DYE_SAT = 0.8;
+export function dyed(c) { if (!CLOTH2) return c; const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; c.r = l + (c.r - l) * DYE_SAT; c.g = l + (c.g - l) * DYE_SAT; c.b = l + (c.b - l) * DYE_SAT; return c; }
 
 // A height map that tiles, made once: N x N, from f(x, y) in 0..1 (x, y in 0..1)
 function heightTex(N, f) {
@@ -51,18 +64,25 @@ function grainTex() {
 // inside: how dark its inside is (an apron's back, between the legs, is in their shade)
 // fleece: the second colour is sheepskin's wool (the zamarra's collar, cuffs, hem and front), fluffy in relief
 // straw: a coarser plait in stronger relief (the straw hat, P6); the same program as the cloth
-export function clothMaterial({ leather = false, fleece = false, inside = 0.8, straw = false } = {}) {
+// sheen: how much the fibres catch the light at grazing angles (sheenOf)
+export function clothMaterial({ leather = false, fleece = false, inside = 0.8, straw = false, sheen = 0.55 } = {}) {
   const U = {
     c1: { value: new THREE.Color('#8a7a6a') }, c2: { value: new THREE.Color('#5a4a3a') }, tear: { value: 0 },
     rep: { value: leather ? 60 : straw ? 95 : 210 }, bumpK: { value: leather ? 4.0 : straw ? 10.0 : 6.0 }, skin: { value: new THREE.Color('#c99d7b') }, fleece: { value: fleece ? 1 : 0 }, inside: { value: inside },
+    sheenK: { value: sheen },
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
+  m.defines = { ...(CLOTH2 ? { CLOTH2: '' } : {}), ...(leather ? { LEATHER: '' } : {}) };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth;\n#ifdef CLOTH2\nattribute float clothZ; varying float vZ;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv;\n#ifdef CLOTH2\nvZ = clothZ;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 c1, c2, skin; uniform float tear, rep, bumpK, fleece, inside; varying vec4 vAtt; varying vec2 vCloth;
+#ifdef CLOTH2
+uniform float sheenK; varying float vZ;
+float clothFace = 1.0, clothWr = 0.0, clothFl = 0.0;   // (the side it is lit as; the creases and the fleece's tufts, made once)
+#endif
 float hashC(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noiseC(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hashC(i), hashC(i + vec2(1, 0)), f.x), mix(hashC(i + vec2(0, 1)), hashC(i + vec2(1, 1)), f.x), f.y); }
@@ -80,6 +100,17 @@ float part = step(0.5, vAtt.x);   // (a fraction: the border of a part falls bet
 // bend. In the colour too: a little darker in their hollows)
 float wr = noiseC(vec2(vCloth.x * 16.0, vCloth.y * 3.2)) * 0.65 + noiseC(vec2(vCloth.x * 38.0 + 3.0, vCloth.y * 9.0)) * 0.35;
 vec3 col = mix(c1, c2, part);
+#ifdef CLOTH2
+// (a face turned over by the fitting, whose smooth normal still looks this way, is the outside: only a real inside, seen
+// through an opening, is lit from within. Not by a hem, the cloth's edge as it folds round: lit as the outside, no dark
+// sliver round an armhole or in a collar; an apron's back stays in the shade)
+clothFace = gl_FrontFacing || dot(vNormal, vViewPosition) > 0.0 || (inside > 0.6 && vAtt.z * 255.0 < 15.0) ? 1.0 : -1.0;
+clothWr = wr; clothFl = fleece > 0.5 && part > 0.5 ? noiseC(vCloth * 160.0) : 0.0;
+// (the dye, a little less pure; faded where cloth rubs: by the seams, at the hems, the elbows and the knees, in patches)
+col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, ${DYE_SAT.toFixed(2)});
+float rub = max(max(1.0 - smoothstep(1.5, 7.0, vAtt.y * 255.0), 1.0 - smoothstep(3.0, 16.0, vAtt.z * 255.0)) * 0.55, vZ) * (0.35 + 0.65 * noiseC(vCloth * 23.0));
+col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * 1.2 + 0.015, 0.32 * rub);
+#endif
 // (a seam: the cloth folds into it, a little darker; and the stitches over it, of a lighter thread)
 float seamD = vAtt.y * 255.0;
 col *= mix(0.72, 1.0, smoothstep(0.0, 2.0, seamD));
@@ -88,7 +119,11 @@ col = mix(col, col * 1.35 + 0.04, stitches() * 0.8);
 col *= vAtt.w * (0.9 + 0.2 * noiseC(vCloth * 9.0)) * (0.9 + 0.16 * wr);
 col *= vec3(1.0 + 0.04 * (noiseC(vCloth * 4.0 + 7.0) - 0.5), 1.0, 1.0 - 0.04 * (noiseC(vCloth * 4.0 + 7.0) - 0.5));
 // (sheepskin's wool, where it shows: lighter, in tufts)
+#ifdef CLOTH2
+if (fleece > 0.5 && part > 0.5) col *= 0.85 + 0.3 * clothFl;
+#else
 if (fleece > 0.5 && part > 0.5) col *= 0.85 + 0.3 * noiseC(vCloth * 160.0);
+#endif
 // (a worn piece: faded, uneven patches; torn: more of them, darker grime)
 if (tear > 0.0) {
   float w = noiseC(vCloth * 5.0) * 0.6 + noiseC(vCloth * 13.0) * 0.4;
@@ -103,19 +138,32 @@ if (tear > 1.5) {
 }
 diffuseColor.rgb *= col;
 // (the inside, a little darker: only a deep fold shows it)
-if (!gl_FrontFacing) diffuseColor.rgb *= mix(1.0, inside, inside < 0.6 ? 1.0 : smoothstep(10.0, 40.0, vAtt.z * 255.0));   // (by a hem, as light as the outside; an apron's all in shade)`)
+#ifdef CLOTH2
+if (clothFace < 0.0)
+#else
+if (!gl_FrontFacing)
+#endif
+  diffuseColor.rgb *= mix(1.0, inside, inside < 0.6 ? 1.0 : smoothstep(10.0, 40.0, vAtt.z * 255.0));   // (by a hem, as light as the outside; an apron's all in shade)`)
       // (a worn hem frays; a torn one is ragged, up to 2 cm in)
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 if (tear > 0.0) {
   float edge = vAtt.z * 255.0, rag = tear > 1.5 ? 22.0 : 5.0;
-  if (edge < rag * noiseC(vec2(vCloth.x * 90.0, 0.5)) * noiseC(vec2(vCloth.x * 23.0, 7.0)) * 1.6) discard;
+  float cut = rag * noiseC(vec2(vCloth.x * 90.0, 0.5)) * noiseC(vec2(vCloth.x * 23.0, 7.0)) * 1.6;
+#ifdef CLOTH2
+  cut = min(cut, 19.0);   // (what lies under a garment 2 cm in from its edges is not drawn, person.js layerTops: no hole into it)
+#endif
+  if (edge < cut) discard;
 }`)
       // (the weave in relief: from the tiling map, at the cloth's own scale, by the screen's derivatives)
       .replace('#include <bumpmap_pars_fragment>', `#ifdef USE_BUMPMAP
 uniform sampler2D bumpMap; uniform float bumpScale;
 vec2 dHdxy_fwd() {
+#ifdef CLOTH2
+  float wr2 = clothWr, fl = clothFl * 3.0;
+#else
   float wr2 = noiseC(vec2(vCloth.x * 16.0, vCloth.y * 3.2)) * 0.65 + noiseC(vec2(vCloth.x * 38.0 + 3.0, vCloth.y * 9.0)) * 0.35;
   float fl = (fleece > 0.5 && vAtt.x > 0.5) ? noiseC(vCloth * 160.0) * 3.0 : 0.0;
+#endif
   float h = bumpScale * (bumpK * 0.02 * texture2D(bumpMap, vCloth * rep).x + 0.5 * wr2 + 0.05 * fl);
   return vec2(dFdx(h), dFdy(h));
 }
@@ -127,8 +175,28 @@ vec3 perturbNormalArb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirec
   return normalize(abs(fDet) * surf_norm - vGrad);
 }
 #endif`);
+    // (all of it behind the define, CLOTH2: without it, the program of before)
+    const nb = THREE.ShaderChunk.normal_fragment_begin, face = 'float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;';
+    if (nb.includes(face)) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', nb.replace(face, `#ifdef CLOTH2
+float faceDirection = clothFace;
+#else
+${face}
+#endif`));
+    // (leather: glossier on the smooth of its grain, duller in its creases)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#if defined(CLOTH2) && defined(LEATHER)
+roughnessFactor = mix(0.65, 0.45, texture2D(bumpMap, vCloth * rep).x);
+#endif`)
+      // (the sheen: fibres standing off the cloth catch the light at grazing angles, the more lit, the more; once per pixel,
+      // after all the lights. Off the smooth normal, not the weave's: no glitter at the rim)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#ifdef CLOTH2
+{ float nv = min(abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.0), rim = 1.0 - nv;
+  vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  reflectedLight.directDiffuse += mix(lit, vec3(dot(lit, vec3(0.3333))), 0.35) * (rim * rim * rim) * 0.9 * (clothFl > 0.0 ? 1.2 : sheenK); }
+#endif`);
   };
-  m.customProgramCacheKey = () => 'mh-cloth3' + leather;
+  m.customProgramCacheKey = () => 'mh-cloth4' + leather;
   m.userData.U = U;
   return m;
 }
