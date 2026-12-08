@@ -10,7 +10,7 @@ import { mhUrl, proxy } from './data.js';
 import { blend, blendSteps, fit, fitGarment, joint, armPose, poseInPlace, yearsOf, expressions, kidHeight } from './shape.js';
 import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
-import { clothMaterial } from './cloth.js';
+import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
 import { skinLayers, layerUniforms } from './skin.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
@@ -377,6 +377,218 @@ function* faceMapsSteps(D, v, rmap, late = () => false) {
   const per = (src, k) => { const out = new Float32Array(rmap.length * k); for (let r = 0; r < rmap.length; r++) for (let c = 0; c < k; c++) out[r * k + c] = src[rmap[r] * k + c]; return out; };
   return { beard: per(bz, 3), zone: per(zn, 4), face: per(fc, 3), eyes: [e[0] / 0.7, e[1] - nose[1]] };
 }
+// A garment's normals smoothed by place, not only along its triangles (tanda 2): with the arms down, the cloth of a shoulder
+// or an armpit folds into itself and two sheets cross; each lit by its own normal, the inner one showed through as dark
+// patches with straight edges (the crossing). Each vertex takes the normals round it within R, those facing its way.
+// The vertices sorted by their cell of a grid R wide (typed arrays, no array per cell); late(): giving way
+const FOLD_R = 0.03;
+function* smoothFoldsSteps(g, late = () => false) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, out = new Float32Array(N.length), R = FOLD_R;
+  const C = new Int32Array(n * 3), key = new Float64Array(n), ord = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (C[i * 3] = Math.floor(P[i * 3] / R)), y = (C[i * 3 + 1] = Math.floor(P[i * 3 + 1] / R)), z = (C[i * 3 + 2] = Math.floor(P[i * 3 + 2] / R));
+    key[i] = ((x + 512) * 1024 + y + 512) * 1024 + z + 512; ord[i] = i;
+  }
+  ord.sort((a, b) => key[a] - key[b]);
+  const start = new Map();
+  for (let k = 0; k < n; k++) { const c = key[ord[k]]; if (k === 0 || key[ord[k - 1]] !== c) start.set(c, k); }
+  if (late()) yield;
+  for (let i = 0; i < n; i++) {
+    if ((i & 255) === 255 && late()) yield;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+    const cx = C[i * 3], cy = C[i * 3 + 1], cz = C[i * 3 + 2];
+    let sx = 0, sy = 0, sz = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      const kc = ((cx + a + 512) * 1024 + cy + b + 512) * 1024 + cz + c + 512, s0 = start.get(kc);
+      if (s0 === undefined) continue;
+      for (let k = s0; k < n && key[ord[k]] === kc; k++) {
+        const j = ord[k], dx = P[j * 3] - x, dy = P[j * 3 + 1] - y, dz = P[j * 3 + 2] - z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= R * R || N[j * 3] * nx + N[j * 3 + 1] * ny + N[j * 3 + 2] * nz < 0.1) continue;
+        const w = 1 - Math.sqrt(d2) / R;
+        sx += N[j * 3] * w; sy += N[j * 3 + 1] * w; sz += N[j * 3 + 2] * w;
+      }
+    }
+    const L = Math.hypot(sx, sy, sz) || 1;
+    out[i * 3] = sx / L; out[i * 3 + 1] = sy / L; out[i * 3 + 2] = sz / L;
+  }
+  g.attributes.normal.array.set(out);
+}
+// A garment's edges tidied (tanda 2). Its shoulders are the body's own triangles picked by distance, so an armhole's
+// edge went in steps, triangle by triangle, and a lone pair of them could be left over the arm: as the shirt's sleeve
+// showed between the steps, dark notches with straight edges. Islands of a few triangles are not drawn (f.hide); each
+// vertex of an edge goes half way to its two neighbours' middle along it, on the cloth (not out of it, nor in), four times
+const TIDY = /^(chaleco|zamarra|abrigo|camisa|camisa_corta|camiseta|tunica|tunica_larga|delantal)$/;
+const SEW = 0.15;   // (decimetres: how near another edge an edge vertex is sewn to it)
+function* tidyEdgesSteps(f, late = () => false) {
+  const nv = f.P.nv, P = f.v, d = f.d, up = new Int32Array(nv).map((_, i) => i), T = [];
+  const root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let t = 0; t < d.idx.length; t += 3) {
+    const a = d.rmap[d.idx[t]], b = d.rmap[d.idx[t + 1]], c = d.rmap[d.idx[t + 2]];
+    if (a === b || b === c || a === c) continue;
+    T.push(a, b, c); up[root(a)] = root(b); up[root(b)] = root(c);
+  }
+  // (the islands)
+  const size = new Map();
+  for (let t = 0; t < T.length; t += 3) { const r = root(T[t]); size.set(r, (size.get(r) || 0) + 1); }
+  for (let t = 0; t < T.length; t += 3) if (size.get(root(T[t])) <= 12) { const h = f.hide || (f.hide = new Uint8Array(nv)); h[T[t]] = h[T[t + 1]] = h[T[t + 2]] = 1; }
+  // (the edges: those of one triangle only; each edge vertex with its two neighbours along it)
+  const E = new Map(), ek = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a);
+  for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const key = ek(T[t + k], T[t + (k + 1) % 3]); E.set(key, (E.get(key) || 0) + 1); }
+  const nbr = new Map();
+  for (const [key, n] of E) if (n === 1) { const a = Math.floor(key / 65536), b = key % 65536; for (const [x, y] of [[a, b], [b, a]]) { let l = nbr.get(x); if (!l) nbr.set(x, (l = [])); l.push(y); } }
+  if (late()) yield;
+  const N = normals(P, nv, d.idx, d.rmap);
+  // (where two pieces are sewn edge to edge, the shoulders' to the body's, their edges are not hems: each vertex half way
+  // onto the other's edge, closing the crack between, and not rounded. The edge segments in a grid SEW wide, each in
+  // every cell its box grown by SEW reaches: a vertex looks only in its own cell)
+  const seg = [], cells = new Map(), cellK = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
+  for (const [i, l] of nbr) for (const j of l) if (i < j) {
+    const k = seg.length; seg.push(i, j);
+    const lo = [0, 1, 2].map(c => Math.floor((Math.min(P[i * 3 + c], P[j * 3 + c]) - SEW) / SEW)), hi = [0, 1, 2].map(c => Math.floor((Math.max(P[i * 3 + c], P[j * 3 + c]) + SEW) / SEW));
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const c = cellK(x, y, z); let L = cells.get(c); if (!L) cells.set(c, (L = [])); L.push(k); }
+  }
+  if (late()) yield;
+  const sewn = new Map();
+  let n = 0;
+  for (const [i, l] of nbr) {
+    if ((++n & 127) === 0 && late()) yield;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], L = cells.get(cellK(Math.floor(x / SEW), Math.floor(y / SEW), Math.floor(z / SEW)));
+    if (!L) continue;
+    let best = SEW * SEW, to = null;
+    for (const k of L) {
+      const a = seg[k], b = seg[k + 1];
+      if (a === i || b === i || l.includes(a) || l.includes(b)) continue;
+      const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
+      const cx = ax + ux * t - x, cy = ay + uy * t - y, cz = az + uz * t - z, dd = cx * cx + cy * cy + cz * cz;
+      if (dd < best) { best = dd; to = [cx * 0.5, cy * 0.5, cz * 0.5]; }
+    }
+    if (to) sewn.set(i, to);
+  }
+  for (const [i, t] of sewn) { P[i * 3] += t[0]; P[i * 3 + 1] += t[1]; P[i * 3 + 2] += t[2]; }
+  for (let pass = 0; pass < 4; pass++) {
+    const to = [];
+    for (const [i, l] of nbr) {
+      if (l.length !== 2 || sewn.has(i)) continue;   // (a corner where edges meet stays; and a sewn edge)
+      let dx = (P[l[0] * 3] + P[l[1] * 3]) / 2 - P[i * 3], dy = (P[l[0] * 3 + 1] + P[l[1] * 3 + 1]) / 2 - P[i * 3 + 1], dz = (P[l[0] * 3 + 2] + P[l[1] * 3 + 2]) / 2 - P[i * 3 + 2];
+      const a = dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2];
+      dx -= a * N[i * 3]; dy -= a * N[i * 3 + 1]; dz -= a * N[i * 3 + 2];
+      to.push(i, dx * 0.5, dy * 0.5, dz * 0.5);
+    }
+    for (let k = 0; k < to.length; k += 4) { const i = to[k] * 3; P[i] += to[k + 1]; P[i + 1] += to[k + 2]; P[i + 2] += to[k + 3]; }
+  }
+}
+// A garment over another on the chest (tanda 2): a waistcoat, a sheepskin or a coat over the shirt or the tunic, a coat or
+// a sheepskin over the waistcoat. Each fitted on its own, the shirt stood out through the waistcoat's big triangles, by the
+// sides and the shoulders, in patches with straight edges (the dark triangles on the shoulders and the chest). What of the
+// inner one lies over or under a triangle of the outer, 2 cm or more in from its edges, is not drawn (f.hide: fewer
+// triangles, and nothing to poke through as it moves); the outer stands 4 mm out over what is left of it close under its
+// edges. Decimetres, on the base still in its A pose
+const TOPS = /^(chaleco|zamarra|abrigo)$/, UNDER = /^(camisa|camisa_corta|camiseta|tunica|tunica_larga|chaleco)$/;
+const LAY_C = 0.4, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_EDGE = 20;   // (the grid's cell; how far under and over a triangle; mm in from its edges to hide)
+function* layerTopsSteps(fitted, late = () => false) {
+  const gs = fitted.filter(f => f.kind === 'garment');
+  for (let o = 0; o < gs.length; o++) {
+    const O = gs[o], inner = TOPS.test(O.name) ? gs.slice(0, o).filter(f => UNDER.test(f.name)) : [];
+    if (!inner.length) continue;
+    if (late()) yield;
+    const nv = O.P.nv, P = O.v, d = O.d, edge = new Uint8Array(nv).fill(255), T = [];
+    for (let r = 0; r < d.rmap.length; r++) edge[d.rmap[r]] = Math.min(edge[d.rmap[r]], d.att[r * 4 + 2]);
+    // (each triangle with its plane: the unit normal, and what the barycentric weights need, made once; and in every cell
+    // of a grid over the garment that its box reaches, the box grown by how far under and over it looks: a dense grid of
+    // typed arrays, counted then filled, no array per cell)
+    const F = new Float64Array((d.idx.length / 3) * 13), B = new Int32Array((d.idx.length / 3) * 6);
+    const g0 = [Infinity, Infinity, Infinity], g1 = [-Infinity, -Infinity, -Infinity];
+    for (let t = 0; t < d.idx.length; t += 3) {
+      const a = d.rmap[d.idx[t]], b = d.rmap[d.idx[t + 1]], c = d.rmap[d.idx[t + 2]];
+      if (a === b || b === c || a === c) continue;
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, ln = Math.hypot(nx, ny, nz); if (ln < 1e-9) continue;
+      const d00 = ux * ux + uy * uy + uz * uz, d01 = ux * vx + uy * vy + uz * vz, d11 = vx * vx + vy * vy + vz * vz, den = d00 * d11 - d01 * d01;
+      if (!den) continue;
+      const k = T.length / 3; T.push(a, b, c); F.set([nx / ln, ny / ln, nz / ln, ux, uy, uz, vx, vy, vz, d00, d01, d11, den], k * 13);
+      for (let j = 0; j < 3; j++) {
+        B[k * 6 + j] = Math.floor((Math.min(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]) - LAY_OUT) / LAY_C);
+        B[k * 6 + 3 + j] = Math.floor((Math.max(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]) + LAY_OUT) / LAY_C);
+        g0[j] = Math.min(g0[j], B[k * 6 + j]); g1[j] = Math.max(g1[j], B[k * 6 + 3 + j]);
+      }
+    }
+    const nT = T.length / 3;
+    if (!nT) continue;
+    const sx = g1[0] - g0[0] + 1, sy = g1[1] - g0[1] + 1, sz = g1[2] - g0[2] + 1, start = new Int32Array(sx * sy * sz + 1);
+    let list = null;
+    for (let pass = 0; pass < 2; pass++) {
+      const fill = pass ? start.slice() : null;
+      if (pass) list = new Int32Array(start[start.length - 1]);
+      for (let k = 0; k < nT; k++) {
+        const b6 = k * 6;
+        for (let x = B[b6]; x <= B[b6 + 3]; x++) for (let y = B[b6 + 1]; y <= B[b6 + 4]; y++) for (let z = B[b6 + 2]; z <= B[b6 + 5]; z++) {
+          const c = ((x - g0[0]) * sy + y - g0[1]) * sz + z - g0[2];
+          if (pass) list[fill[c]++] = k; else start[c + 1]++;
+        }
+      }
+      if (!pass) for (let c = 1; c < start.length; c++) start[c] += start[c - 1];
+      if (late()) yield;
+    }
+    // (the outer's triangle p lies over or under, nearest along its normal: its corners' weights for p, how far out
+    // p is, and how far in from the edges)
+    const hit = { t: -1, u: 0, v: 0, w: 0, along: 0, edge: 0 };
+    const over = (x, y, z) => {
+      hit.t = -1; let bestA = Infinity;
+      const cx = Math.floor(x / LAY_C) - g0[0], cy = Math.floor(y / LAY_C) - g0[1], cz = Math.floor(z / LAY_C) - g0[2];
+      if (cx < 0 || cy < 0 || cz < 0 || cx >= sx || cy >= sy || cz >= sz) return false;
+      const c = (cx * sy + cy) * sz + cz;
+      for (let e = start[c], e1 = start[c + 1]; e < e1; e++) {
+        const k = list[e], a = T[k * 3] * 3, f = k * 13, nx = F[f], ny = F[f + 1], nz = F[f + 2];
+        const px = x - P[a], py = y - P[a + 1], pz = z - P[a + 2], along = px * nx + py * ny + pz * nz;
+        if (along < -LAY_IN || along > LAY_OUT || Math.abs(along) >= bestA) continue;
+        // (the barycentric weights of p's foot on the triangle's plane)
+        const qx = px - along * nx, qy = py - along * ny, qz = pz - along * nz;
+        const d20 = qx * F[f + 3] + qy * F[f + 4] + qz * F[f + 5], d21 = qx * F[f + 6] + qy * F[f + 7] + qz * F[f + 8];
+        const d00 = F[f + 9], d01 = F[f + 10], d11 = F[f + 11], den = F[f + 12];
+        const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den, u = 1 - v - w;
+        if (u < -0.02 || v < -0.02 || w < -0.02) continue;
+        bestA = Math.abs(along); hit.t = k * 3; hit.u = u; hit.v = v; hit.w = w; hit.along = along; hit.edge = u * edge[T[k * 3]] + v * edge[T[k * 3 + 1]] + w * edge[T[k * 3 + 2]];
+      }
+      return hit.t >= 0;
+    };
+    const push = new Float32Array(nv);
+    for (const I of inner) {
+      const iv = I.v, n = I.P.nv, hide = I.hide || (I.hide = new Uint8Array(n));
+      for (let i = 0; i < n; i++) {
+        if ((i & 255) === 255 && late()) yield;
+        if (!over(iv[i * 3], iv[i * 3 + 1], iv[i * 3 + 2])) continue;
+        if (hit.edge >= LAY_EDGE) { hide[i] = 1; continue; }
+        // (left, by an edge, and close under it or through it: the outer's corners out over it, by their share)
+        const need = Math.min(0.25, hit.along + 0.04);
+        if (need > 0) for (const [j, s] of [[T[hit.t], hit.u], [T[hit.t + 1], hit.v], [T[hit.t + 2], hit.w]]) push[j] = Math.max(push[j], need * Math.min(1, s * 1.5));
+      }
+    }
+    // (spread softly round, never less than each one's own, as looseCloth does; along the outer's own normals)
+    const N = normals(P, nv, d.idx, d.rmap), nb = Array.from({ length: nv }, () => []);
+    for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const a = T[t + k], b = T[t + (k + 1) % 3]; nb[a].push(b); nb[b].push(a); }
+    let pu = push;
+    for (let pass = 0; pass < 3; pass++) {
+      const next = new Float32Array(nv);
+      for (let i = 0; i < nv; i++) { let m = pu[i]; for (const j of nb[i]) m += pu[j]; next[i] = Math.max(push[i], m / (nb[i].length + 1)); }
+      pu = next;
+    }
+    for (let i = 0; i < nv; i++) if (pu[i] > 0) for (let k = 0; k < 3; k++) P[i * 3 + k] += N[i * 3 + k] * pu[i];
+  }
+}
+// Where a garment rubs most (tanda 2): round the elbows and the knees, 1 at the joint, none 11 cm off (per render vertex;
+// v the body, pos the garment's own vertices, both in decimetres). Missing, the shader reads 0: unworn
+const RUB_AT = ['joint-l-elbow', 'joint-r-elbow', 'joint-l-knee', 'joint-r-knee'];
+function rubZones(D, v, pos, rmap) {
+  const J = RUB_AT.map(n => joint(D, v, n)), out = new Float32Array(rmap.length);
+  for (let r = 0; r < rmap.length; r++) {
+    const i = rmap[r] * 3;
+    let z = 0;
+    for (const j of J) { const d = Math.hypot(pos[i] - j[0], pos[i + 1] - j[1], pos[i + 2] - j[2]); if (d < 1.1) z = Math.max(z, 1 - Math.max(0, d - 0.3) / 0.8); }
+    out[r] = z * z * (3 - 2 * z);
+  }
+  return new THREE.BufferAttribute(out, 1);
+}
 const BEARD = { bigote: [1, 0, 0], perilla: [0, 1, 0], candado: [1, 1, 0], completa: [1, 1, 1], larga: [1, 1, 1] };
 
 // Cloth does not follow every bump of the skin: how far each garment vertex moved from where it sits on the base body is
@@ -498,6 +710,7 @@ export class MhPerson {
     const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta)$/.test(f.name));
     if (skirt && shirt) layOver(skirt.v, shirt.v, 0.6);
     if (skirt && apron) layOver(apron.v, skirt.v, 1.2);
+    if (CLOTH2) { lap('prefit'); for (const f of fitted) if (f.kind === 'garment' && TIDY.test(f.name)) { if (late()) yield; yield* tidyEdgesSteps(f, late); } lap('tidy'); yield* layerTopsSteps(fitted, late); lap('layer'); }   // (the stages timed apart: F3's longest step says which)
     fitted.push(...hairFits(D, v, look));
     const facial = fitted.filter(f => ['brows', 'lashes', 'teeth', 'tongue', 'ownbeard'].includes(f.kind));
     for (const f of facial) f.morphs = [];
@@ -508,6 +721,8 @@ export class MhPerson {
       shift(e, -1);
       if (late()) yield;
     }
+    // (where each garment rubs, on the base still in its A pose: the joints' helpers are not posed with the body)
+    if (CLOTH2) { lap('expr'); for (const f of fitted) if (f.kind === 'garment') f.rub = rubZones(D, v, f.v, f.d.rmap); }
     lap('fit');
     // Then the arms down: the body with its weights; each bound vertex with its three base vertices' weights (in the game,
     // its own rest pose instead: rig.js)
@@ -596,7 +811,9 @@ export class MhPerson {
       if (f.kind === 'hat' || f.kind === 'acc') {
         const g = geometry(f.v, f.nv, f.idx, f.rmap, f.uv, ground), key = `${f.kind}:${f.name}`;
         g.setAttribute('att', new THREE.BufferAttribute(f.att, 4, true));
-        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero', fleece: f.name === 'gorro', leather: f.name === 'casco' })));
+        // (unworn: a zero of its own, not whatever value an attribute missing from the buffers happens to read)
+        if (CLOTH2) g.setAttribute('clothZ', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero', fleece: f.name === 'gorro', leather: f.name === 'casco', sheen: sheenOf(f.name, f.name === 'casco') })));
         mesh.name = key;
         this.root.add(mesh);
         continue;
@@ -606,6 +823,12 @@ export class MhPerson {
       if (f.wear?.from || f.wear?.upto) {
         const uv = f.d.uv, k = [], at = i => uv[idx[i] * 2 + 1], lo = f.wear.from || -Infinity, hi = f.wear.upto || Infinity;
         for (let t = 0; t < idx.length; t += 3) if (Math.max(at(t), at(t + 1), at(t + 2)) > lo && Math.min(at(t), at(t + 1), at(t + 2)) < hi) k.push(idx[t], idx[t + 1], idx[t + 2]);
+        idx = Uint16Array.from(k);
+      }
+      // (what of it is under a garment over it: not drawn, layerTops)
+      if (f.hide) {
+        const k = [], h = f.hide, rm = f.d.rmap;
+        for (let t = 0; t < idx.length; t += 3) if (!(h[rm[idx[t]]] && h[rm[idx[t + 1]]] && h[rm[idx[t + 2]]])) k.push(idx[t], idx[t + 1], idx[t + 2]);
         idx = Uint16Array.from(k);
       }
       const g = geometry(f.v, f.P.nv, idx, f.d.rmap, f.d.uv, ground);
@@ -629,7 +852,8 @@ export class MhPerson {
         this.root.add(soft);
       } else if (f.kind === 'garment') {
         g.setAttribute('att', new THREE.BufferAttribute(f.d.att, 4, true));
-        mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, inside: f.name === 'delantal' ? 0.22 : 0.8 })));
+        if (f.rub) { g.setAttribute('clothZ', f.rub); yield* smoothFoldsSteps(g, late); }
+        mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, inside: f.name === 'delantal' ? 0.22 : 0.8, sheen: sheenOf(f.name, f.wear.leather) })));
       }
       mesh.name = f.kind + ':' + f.name;
       if (f.kind === 'brows' || f.kind === 'lashes') mesh.renderOrder = 1;
