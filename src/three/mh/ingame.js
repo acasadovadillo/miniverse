@@ -19,6 +19,13 @@ import { HAIR_STYLE } from './hair.js';
 import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
+import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
+import { warmVariant } from '../warmup.js';
+
+// (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
+// a stall mid-talk: the engine's gate compiles it on entering from the last near body's teeth, drawn or not)
+let TEETH = null;
+if (EYES) warmVariant('mh-teeth4', () => { if (!TEETH) return null; const q = Object.create(TEETH); q.visible = true; q.children = []; return q; });
 
 // The surface overlay (grime.js) into a material of the person: put in before its own patch, which keeps the hook lines
 // (map and roughness); a program of its own (the creator's has none). Nothing is drawn while its uniforms are 0
@@ -264,13 +271,15 @@ class MhShape {
       done.add(g);
       if (!o.matrixWorld.equals(IDENTITY)) g.applyMatrix4(o.matrixWorld);   // (the eyes turn round their centres: put back)
       if (g.morphAttributes.position) g.morphAttributes.position = exIdx.map(i => g.morphAttributes.position[i]);
+      // (batch 4: the eyes' cornea normals, the shell out and the gaze morphs, eyes.js; the eyes' middle for the gaze)
+      if (EYES && o.name === 'eyes') { const mid = gameEyes(g); if (mid) { this.eyeMid = mid; for (const m of [].concat(o.material)) gameEyeMaterial(m); } }
       const n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Float32Array(n * 4);
       const pname = o.name === 'body' ? null : o.name === 'eyes' ? 'high-poly' : o.name.slice(o.name.indexOf(':') + 1);
       const pd = pname && rig.parts.get(pname), rm = pname && (proxy(D, pname) || garment(D, pname))?.rmap;
       for (let i = 0; i < n; i++) {
         if ((i & 2047) === 0 && late()) yield;
         if (o.name === 'body') baseSkin(D, D.body.rmap[i], si, sw, i);
-        else if (pd && rm && rm.length === n) { const j = rm[i]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = pd.idx[j * 4 + k]; sw[i * 4 + k] = pd.w[j * 4 + k]; } }
+        else if (pd && rm && (rm.length === n || (o.name.startsWith('teeth') && i < rm.length))) { const j = rm[i]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = pd.idx[j * 4 + k]; sw[i * 4 + k] = pd.w[j * 4 + k]; } }   // (what was added after them, the mouth's wall: on the head)
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
       for (let i = 0; i < si.length; i++) si[i] = Math.max(0, toSkel[si[i]]);
@@ -290,6 +299,9 @@ class MhShape {
     }
     const body = this.parts.find(p => p.name === 'body');
     this.skinMat = body.mat;
+    // (batch 4: the teeth may be left out while the mouth is still, if at rest the lips are shut)
+    const teeth = EYES && this.parts.find(p => p.name.startsWith('teeth'));
+    if (teeth) { if (late()) yield; this.mouthShut = mouthShut(body.g, teeth.g); }
     // (in the game the skin is seen from metres away: no pores' relief and no soft light at its edges, which cost most of
     // its drawing; the eyes and the teeth cast no shadow)
     Object.assign(body.mat, { bumpMap: null, sheen: 0, needsUpdate: true });
@@ -383,8 +395,8 @@ class MhShape {
     // (the eyes: each one's centre and the front of its iris)
     const eyes = [];
     for (const p of this.parts) if (p.name === 'eyes') for (const side of [1, -1]) {
-      const a = p.g.attributes.position, c = new THREE.Vector3(), box = new THREE.Box3(), ix = p.g.index.array;   // (each eye: the triangles on its side)
-      for (let t = 0; t < ix.length; t++) if (Math.sign(a.getX(ix[t])) === side) box.expandByPoint(c.set(a.getX(ix[t]), a.getY(ix[t]), a.getZ(ix[t])));
+      const a = p.g.attributes.position, c = new THREE.Vector3(), box = new THREE.Box3();   // (each eye: the vertices on its side, its cornea's too, whose triangles batch 4 leaves out)
+      for (let i = 0; i < a.count; i++) if (Math.sign(a.getX(i)) === side) box.expandByPoint(c.set(a.getX(i), a.getY(i), a.getZ(i)));
       if (box.isEmpty() || eyes.some(E => Math.sign(E.c.x) === side)) continue;
       box.getCenter(c); eyes.push({ c, f: new THREE.Vector3(c.x, c.y, box.max.z) });
     }
@@ -804,6 +816,12 @@ export class MhBody {
     this.tris0 = S.tris0; this.tris1 = S.tris1;
     this.level = -1;
     this.t = Math.random() * 10; this.blinkAt = 1 + Math.random() * 3; this.mouth = 0;
+    // (batch 4: where the eyes look and how they blink, eyes.js; gazeAt, a point of the world, or null: actors.js. The eyes
+    // with the gaze morphs; the teeth, drawn only with the mouth open when it is shut at rest)
+    this.gaze = EYES ? new Gaze() : null; this.gazeAt = null;
+    this.eyeParts = this.parts.filter(p => p.name === 'eyes' && p.morphTargetInfluences?.length === 4 && S.eyeMid);
+    this.teeth = S.mouthShut ? this.parts.filter(p => p.name.startsWith('teeth')) : [];
+    if (this.teeth.length) TEETH = this.teeth[0];
     this.ms = performance.now() - t0;
     this.built = S.ms;
   }
@@ -853,15 +871,24 @@ export class MhBody {
     }
     if (this.level !== 0) return;
     let blink = 0;
-    if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
+    if (this.gaze) blink = this.gaze.blink(dt);
+    else if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
     const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)) };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
-      if (!inf) continue;
+      if (!inf || this.eyeParts.includes(p)) continue;
       for (let k = 0; k < this.exNames.length; k++) inf[k] = w[this.exNames[k]] || 0;
     }
+    if (this.eyeParts.length) {
+      const [y, p] = this.gaze.look(dt, this.r.bones.head, this.shape.J.head, this.shape.eyeMid, this.gazeAt);
+      for (const e of this.eyeParts) Gaze.set(e.morphTargetInfluences, y, p);
+    }
+    // (any expression that parts the lips shows the teeth: the smile of later too)
+    // (drawn on the first near frame all the same: their program is made with the rest of the body's, not on a later
+    // frame when a mouth first opens)
+    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || (w.smile || 0) > 0.02 || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
   }
   // The low body's fist (k 0..1): each hand on its bone shorter along the hand (y, from the wrist), thicker through the
   // palm (x) and a little narrower (z), as the bones are at rest (no turns). Not a hand holding something: its bone carries it
@@ -877,6 +904,7 @@ export class MhBody {
     this.skel.userData.dirty = true;
   }
   dispose() {
+    if (this.teeth.includes(TEETH)) TEETH = null;
     if (this.handK) { this.fist = 0; this.fistHands(0); }
     this.inner?.parent?.remove(this.inner);
     this.lowOwn?.dispose();

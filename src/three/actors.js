@@ -489,6 +489,7 @@ export class Actors {
   lookAt(m, e, dt, lying) {
     const P = m.person;
     let want = 0;
+    m.lookBest = null;
     if (m.speed < 0.6 && !e.mount && !e.boat && !e.aboard && !e.pushing) {   // (pushing, the hands stay on the grips)
       let best = e.lookTarget || null, bd = best ? Math.max(0.05, Math.hypot(best.x - e.x, best.y - e.y)) : LOOK_R;   // (in a talk, whoever they talk with: talk.js)
       if (!best) for (const o of this.around || []) {
@@ -496,6 +497,7 @@ export class Actors {
         const d = Math.hypot(o.x - e.x, o.y - e.y);
         if (d > 0.05 && d < bd) { bd = d; best = o; }
       }
+      m.lookBest = best;
       if (best) {
         const dx = best.x - e.x, dy = best.y - e.y;
         if (lying) { const yaw = m.lieYaw ?? m.root.rotation.y, s = (dx * Math.cos(yaw) - dy * Math.sin(yaw)) / bd; if (Math.abs(s) > 0.3) want = Math.sign(s) * 1.0; }
@@ -508,6 +510,27 @@ export class Actors {
     P.lookYaw = (P.lookYaw || 0) + (want - (P.lookYaw || 0)) * Math.min(1, dt * 4);
     P.head.rotation.y = P.lookYaw * 0.8;
     P.torso.rotation.y += P.lookYaw * 0.2;
+    if (P.mhb?.gaze) P.mhb.gazeAt = P.mhLevel === 0 ? this.gazeOf(m, e, P, m.lookBest) : null;
+  }
+  // Where a near MakeHuman body's eyes look (batch 4 of the people plan, three/mh/eyes.js), from the talk that is on and
+  // who is around, nothing sent: whom they talk with; or the player within 4 m in front of them; or whom the head turns
+  // to. A point of the world (their eyes; the camera when the player looks from their own), or null: the eyes wander
+  gazeOf(m, e, P, near) {
+    if (m === this.player) return null;
+    const me = this.me;
+    let o = e.lookTarget || null;
+    if (!o && me && me !== e) {
+      const dx = me.x - e.x, dy = me.y - e.y, d = Math.hypot(dx, dy), a = Math.atan2(dx, dy) - P.root.rotation.y - m.root.rotation.y;
+      if (d > 0.05 && d < 4 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1.2) o = me;
+    }
+    o ||= near;
+    if (!o) return null;
+    const at = (P.mhb.gazeV ||= new THREE.Vector3());
+    if (o === me && CAM.first) return at.copy(this.view.camera.position);
+    const hb = this.models.get(o)?.person?.head;
+    if (!hb) return null;
+    hb.getWorldPosition(at); at.y += 0.09;
+    return at;
   }
 
   make(e, isPlayer, look = e.look) {
