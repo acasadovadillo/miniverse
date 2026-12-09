@@ -439,8 +439,9 @@ function* tidyEdgesSteps(f, late = () => false) {
   if (late()) yield;
   const N = normals(P, nv, d.idx, d.rmap);
   // (where two pieces are sewn edge to edge, the shoulders' to the body's, their edges are not hems: each vertex half way
-  // onto the other's edge, closing the crack between, and not rounded. The edge segments in a grid SEW wide, each in
-  // every cell its box grown by SEW reaches: a vertex looks only in its own cell)
+  // onto the other's edge, closing the crack between, and not rounded. Only onto another piece's edge: a hem's or a cuff's
+  // own next segments lie within SEW too, and sewn to them it bunched up along itself. The edge segments in a grid SEW
+  // wide, each in every cell its box grown by SEW reaches: a vertex looks only in its own cell)
   const seg = [], cells = new Map(), cellK = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
   for (const [i, l] of nbr) for (const j of l) if (i < j) {
     const k = seg.length; seg.push(i, j);
@@ -455,9 +456,10 @@ function* tidyEdgesSteps(f, late = () => false) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], L = cells.get(cellK(Math.floor(x / SEW), Math.floor(y / SEW), Math.floor(z / SEW)));
     if (!L) continue;
     let best = SEW * SEW, to = null;
+    const ri = root(i);
     for (const k of L) {
       const a = seg[k], b = seg[k + 1];
-      if (a === i || b === i || l.includes(a) || l.includes(b)) continue;
+      if (root(a) === ri || f.hide?.[a]) continue;   // (its own piece's, or a stray bit not drawn)
       const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / (ux * ux + uy * uy + uz * uz || 1)));
       const cx = ax + ux * t - x, cy = ay + uy * t - y, cz = az + uz * t - z, dd = cx * cx + cy * cy + cz * cz;
