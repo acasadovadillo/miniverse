@@ -15,6 +15,7 @@ genitals, expressions and anything not in its allow-list.
 Python 3 standard library only. Usage:
   python3 -I tools/mh_pack.py --src DIR [--assets DIR] [--rig DIR] [--no-tex]   writes assets/mh/
   python3 -I tools/mh_pack.py --src DIR --check                                  rebuilds in memory, compares, prints sizes
+  python3 -I tools/mh_pack.py --light FILE                                       puts a light bake (tools/mh_bake_light.py) in
 DIR (--src) has makehuman/data's layout (3dobjs/base.obj, targets/...): docs/pruebas-arte/mh/src in the main copy, not in git.
 """
 import argparse
@@ -600,6 +601,9 @@ def build(args):
             blob.add(key + '.del', u16([new[i] for i in g['cover']]))
         head['garments'].append({'name': name, 'nv': len(g['binds']), 'nr': len(g['rv']), 'ntri': len(g['tri']), 'off': m / 32767.0, 'del': len(g['cover'])})
 
+    # (the baked light, tools/mh_bake_light.py: kept from the pack there is, while the body is the same)
+    for name, data in light_of(os.path.join(OUT, 'mh.bin.gz'), head):
+        blob.add(name, data)
     head['blobs'] = blob.index
     hj = json.dumps(head, separators=(',', ':'), sort_keys=True).encode('utf-8')
     hj += b' ' * ((-len(hj)) % 4)
@@ -753,7 +757,67 @@ def ledger(used):
     return '\n'.join([LEDGER_BEGIN, '| Archivo | De dónde | Licencia comprobada | SHA-256 (inicio) |', '|---|---|---|---|'] + rows + [LEDGER_END])
 
 
+def read_pack(path):
+    raw = gzip.decompress(open(path, 'rb').read())
+    if raw[:4] != b'MHP1':
+        die('not a MakeHuman pack: ' + path)
+    hl = struct.unpack('<I', raw[4:8])[0]
+    return json.loads(raw[8:8 + hl]), raw[8 + hl:]
+
+
+def light_sizes(head):
+    """The baked light's blobs a pack of this head takes, and their sizes (4 bytes a vertex)."""
+    nv = {p['name']: p['nv'] for p in head['proxies']}
+    return {'light.body': head['nv'] * 4, 'light.p.high-poly': nv.get('high-poly', 0) * 4, 'light.p.teeth_base': nv.get('teeth_base', 0) * 4}
+
+
+def light_of(path, head):
+    """The light blobs of the pack at path, if it has them and they fit this head's vertices; else none."""
+    if not os.path.isfile(path):
+        return []
+    old, body = read_pack(path)
+    want, out = light_sizes(head), []
+    for name, size in want.items():
+        b = old['blobs'].get(name)
+        if not b or b[1] != size:
+            return []
+        out.append((name, body[b[0]:b[0] + b[1]]))
+    return out
+
+
+def put_light(path):
+    """Puts a bake of tools/mh_bake_light.py ('MHL1') into assets/mh/mh.bin.gz, in place of the one it has."""
+    b = open(path, 'rb').read()
+    if b[:4] != b'MHL1':
+        die('not a light bake: ' + path)
+    hl = struct.unpack('<I', b[4:8])[0]
+    lh, lb = json.loads(b[8:8 + hl]), b[8 + hl:]
+    dst = os.path.join(OUT, 'mh.bin.gz')
+    head, body = read_pack(dst)
+    want = light_sizes(head)
+    blob = Blob()
+    for name, (o, n) in sorted(head['blobs'].items(), key=lambda kv: kv[1][0]):
+        if not name.startswith('light.'):
+            blob.add(name, body[o:o + n])
+    for name, size in want.items():
+        o, n = lh['blobs'].get(name[len('light.'):], (0, -1))
+        if n != size:
+            die('the bake does not fit the pack: %s %d bytes, wants %d' % (name, n, size))
+        blob.add(name, lb[o:o + n])
+    head['blobs'] = blob.index
+    hj = json.dumps(head, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    hj += b' ' * ((-len(hj)) % 4)
+    data = b'MHP1' + struct.pack('<I', len(hj)) + hj + b''.join(blob.parts)
+    gz = gzip.compress(data, 9, mtime=0)
+    with open(dst, 'wb') as fh:
+        fh.write(gz)
+    print('mh.bin.gz: %d bytes (raw %d), with the baked light' % (len(gz), len(data)))
+
+
 def main():
+    if '--light' in sys.argv:
+        put_light(sys.argv[sys.argv.index('--light') + 1])
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', required=True, help="makehuman/data's layout: 3dobjs/base.obj and targets/")
     ap.add_argument('--assets', default=MPFB_USER, help="MPFB's system assets (user data)")
