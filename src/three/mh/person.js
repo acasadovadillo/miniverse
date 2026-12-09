@@ -380,36 +380,49 @@ function* faceMapsSteps(D, v, rmap, late = () => false) {
 // A garment's normals smoothed by place, not only along its triangles (tanda 2): with the arms down, the cloth of a shoulder
 // or an armpit folds into itself and two sheets cross; each lit by its own normal, the inner one showed through as dark
 // patches with straight edges (the crossing). Each vertex takes the normals round it within R, those facing its way.
-// The vertices sorted by their cell of a grid R wide (typed arrays, no array per cell); late(): giving way
+// A dense grid at least R wide over the garment, its vertices counted into their cells (no sort, no lookup by key), their
+// places and normals copied in cell order so a cell's are read in a row; late(): giving way
 const FOLD_R = 0.03;
 function* smoothFoldsSteps(g, late = () => false) {
-  const P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, out = new Float32Array(N.length), R = FOLD_R;
-  const C = new Int32Array(n * 3), key = new Float64Array(n), ord = new Uint32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = (C[i * 3] = Math.floor(P[i * 3] / R)), y = (C[i * 3 + 1] = Math.floor(P[i * 3 + 1] / R)), z = (C[i * 3 + 2] = Math.floor(P[i * 3 + 2] / R));
-    key[i] = ((x + 512) * 1024 + y + 512) * 1024 + z + 512; ord[i] = i;
+  const P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, out = new Float32Array(N.length), R = FOLD_R, R2 = R * R;
+  if (!n) return;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
   }
-  ord.sort((a, b) => key[a] - key[b]);
-  const start = new Map();
-  for (let k = 0; k < n; k++) { const c = key[ord[k]]; if (k === 0 || key[ord[k - 1]] !== c) start.set(c, k); }
+  const S = Math.max(R, Math.cbrt(((x1 - x0) * (y1 - y0) * (z1 - z0)) / 4e5));   // (cells R wide, fewer if it is huge)
+  const sx = Math.floor((x1 - x0) / S) + 1, sy = Math.floor((y1 - y0) / S) + 1, sz = Math.floor((z1 - z0) / S) + 1;
+  const C = new Int32Array(n * 3), start = new Int32Array(sx * sy * sz + 1);
+  for (let i = 0; i < n; i++) {
+    const x = (C[i * 3] = Math.floor((P[i * 3] - x0) / S)), y = (C[i * 3 + 1] = Math.floor((P[i * 3 + 1] - y0) / S)), z = (C[i * 3 + 2] = Math.floor((P[i * 3 + 2] - z0) / S));
+    start[(x * sy + y) * sz + z + 1]++;
+  }
+  for (let c = 1; c < start.length; c++) start[c] += start[c - 1];
+  const fill = start.slice(0, -1), SP = new Float32Array(n * 3), SN = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const k = fill[(C[i * 3] * sy + C[i * 3 + 1]) * sz + C[i * 3 + 2]]++;
+    SP[k * 3] = P[i * 3]; SP[k * 3 + 1] = P[i * 3 + 1]; SP[k * 3 + 2] = P[i * 3 + 2]; SN[k * 3] = N[i * 3]; SN[k * 3 + 1] = N[i * 3 + 1]; SN[k * 3 + 2] = N[i * 3 + 2];
+  }
   if (late()) yield;
   for (let i = 0; i < n; i++) {
-    if ((i & 255) === 255 && late()) yield;
+    if ((i & 511) === 511 && late()) yield;
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
     const cx = C[i * 3], cy = C[i * 3 + 1], cz = C[i * 3 + 2];
-    let sx = 0, sy = 0, sz = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-      const kc = ((cx + a + 512) * 1024 + cy + b + 512) * 1024 + cz + c + 512, s0 = start.get(kc);
-      if (s0 === undefined) continue;
-      for (let k = s0; k < n && key[ord[k]] === kc; k++) {
-        const j = ord[k], dx = P[j * 3] - x, dy = P[j * 3 + 1] - y, dz = P[j * 3 + 2] - z, d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= R * R || N[j * 3] * nx + N[j * 3 + 1] * ny + N[j * 3 + 2] * nz < 0.1) continue;
+    let sxx = 0, syy = 0, szz = 0;
+    for (let a = Math.max(0, cx - 1); a <= Math.min(sx - 1, cx + 1); a++) for (let b = Math.max(0, cy - 1); b <= Math.min(sy - 1, cy + 1); b++) {
+      const c0 = (a * sy + b) * sz, k0 = start[c0 + Math.max(0, cz - 1)], k1 = start[c0 + Math.min(sz - 1, cz + 1) + 1];   // (the three cells along z are one run)
+      for (let k = k0; k < k1; k++) {
+        const dx = SP[k * 3] - x, dy = SP[k * 3 + 1] - y, dz = SP[k * 3 + 2] - z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= R2) continue;
+        const mx = SN[k * 3], my = SN[k * 3 + 1], mz = SN[k * 3 + 2];
+        if (mx * nx + my * ny + mz * nz < 0.1) continue;
         const w = 1 - Math.sqrt(d2) / R;
-        sx += N[j * 3] * w; sy += N[j * 3 + 1] * w; sz += N[j * 3 + 2] * w;
+        sxx += mx * w; syy += my * w; szz += mz * w;
       }
     }
-    const L = Math.hypot(sx, sy, sz) || 1;
-    out[i * 3] = sx / L; out[i * 3 + 1] = sy / L; out[i * 3 + 2] = sz / L;
+    const L = Math.hypot(sxx, syy, szz) || 1;
+    out[i * 3] = sxx / L; out[i * 3 + 1] = syy / L; out[i * 3 + 2] = szz / L;
   }
   g.attributes.normal.array.set(out);
 }
