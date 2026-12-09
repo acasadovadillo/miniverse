@@ -441,7 +441,7 @@ export class Barrow {
     for (let r = 0; r <= SET_RING; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const x = tx0 + i, y = ty0 + j;
-      if (inPlanet(x + 0.5, y + 0.5) && !w.water(x + 0.5, y + 0.5) && !w.at('placed', x, y) && !w.wellAt?.(x + 0.5, y + 0.5) && !(avoid && Math.hypot(x + 0.5 - avoid[0], y + 0.5 - avoid[1]) < 0.6)) return { tile: [x, y], a: q0 * Q };
+      if (inPlanet(x + 0.5, y + 0.5) && !w.water(x + 0.5, y + 0.5) && !w.at('placed', x, y) && !w.wellAt?.(x + 0.5, y + 0.5) && w.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK))?.tilled?.[`${x},${y}`] === undefined && !(avoid && Math.hypot(x + 0.5 - avoid[0], y + 0.5 - avoid[1]) < 0.6)) return { tile: [x, y], a: q0 * Q };
     }
     return null;
   }

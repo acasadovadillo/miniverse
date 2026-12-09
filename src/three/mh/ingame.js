@@ -19,6 +19,14 @@ import { HAIR_STYLE, HAIR2, LOW_HAIR, LOW_HULL, lowHairShader } from './hair.js'
 import { opcion } from '../../opciones.js';
 import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
+import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
+import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
+import { warmVariant } from '../warmup.js';
+
+// (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
+// a stall mid-talk: the engine's gate compiles it on entering from the last near body's teeth, drawn or not)
+let TEETH = null;
+if (EYES) warmVariant('mh-teeth4', () => { if (!TEETH) return null; const q = Object.create(TEETH); q.visible = true; q.children = []; return q; });
 
 // The surface overlay (grime.js) into a material of the person: put in before its own patch, which keeps the hook lines
 // (map and roughness); a program of its own (the creator's has none). Nothing is drawn while its uniforms are 0
@@ -53,6 +61,8 @@ const CURLY = new Set(['rizado', 'afro']);   // (hair.js styles drawn as one mas
 export const LEVEL_M = [8, 30];    // m: near under the first, middle under the second
 export const NEAR_MAX = 6;         // people drawn whole at once
 const LOW_HAIRSHADE = 0.4;        // how much darker the middle level's skin under the hair's shade (hair.js hairShadeSteps)
+const EDGE_REACH = 0.045, EDGE_SHADE = 0.35;   // m from a garment's edge the skin is in its shade, and how much at most (clothShade)
+const LOW_OCC = 0.6;               // how much the baked occlusion darkens the middle level's colours (lowGeometry)
 const NECK_X = 0.075;              // m either side of the neck's bone (in the spine: the throat is 10-15 cm in front of it): the neck's skin, not the shoulders' (lowGeometry)
 const KEEP_FREE = 16;              // shapes nobody wears kept for a while (a neighbour going into a house and out; the
                                    // village's, made beforehand: prebuildMh)
@@ -176,7 +186,7 @@ function lowMaterial(skinMat) {
   const meanY = skinMat.userData.U?.meanY || { value: new THREE.Vector3(0.5, 0.35, 0.28) };
   m = new THREE.MeshStandardMaterial({ map: skinMat.map, roughness: 0.78, side: THREE.DoubleSide });   // (both sides: the hair's cards)
   if (HAIR2) m.defines = { HAIR2: '' };
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     sh.uniforms.meanY = meanY;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLc = lc;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 meanY; varying vec4 vLc;').replace('#include <map_fragment>', `
@@ -189,8 +199,9 @@ if (((vLc.a < -0.5 && vLc.a > -1.5) || vLc.a < -2.5) && !gl_FrontFacing) diffuse
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)
 #endif`);
     lowHairShader(sh);   // (the hair's strands and band of light, batch 3)
+    lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
   };
-  m.customProgramCacheKey = () => 'mh-low';
+  m.customProgramCacheKey = () => 'mh-low' + peopleKey();
   withGrime(m, 'max(vLc.a, 0.0)');
   LOW.set(key, m);
   return m;
@@ -271,13 +282,15 @@ class MhShape {
       done.add(g);
       if (!o.matrixWorld.equals(IDENTITY)) g.applyMatrix4(o.matrixWorld);   // (the eyes turn round their centres: put back)
       if (g.morphAttributes.position) g.morphAttributes.position = exIdx.map(i => g.morphAttributes.position[i]);
+      // (batch 4: the eyes' cornea normals, the shell out and the gaze morphs, eyes.js; the eyes' middle for the gaze)
+      if (EYES && o.name === 'eyes') { const mid = gameEyes(g); if (mid) { this.eyeMid = mid; for (const m of [].concat(o.material)) gameEyeMaterial(m); } }
       const n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Float32Array(n * 4);
       const pname = o.name === 'body' ? null : o.name === 'eyes' ? 'high-poly' : o.name.slice(o.name.indexOf(':') + 1);
       const pd = pname && rig.parts.get(pname), rm = pname && (proxy(D, pname) || garment(D, pname))?.rmap;
       for (let i = 0; i < n; i++) {
         if ((i & 2047) === 0 && late()) yield;
         if (o.name === 'body') baseSkin(D, D.body.rmap[i], si, sw, i);
-        else if (pd && rm && rm.length === n) { const j = rm[i]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = pd.idx[j * 4 + k]; sw[i * 4 + k] = pd.w[j * 4 + k]; } }
+        else if (pd && rm && (rm.length === n || (o.name.startsWith('teeth') && i < rm.length))) { const j = rm[i]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = pd.idx[j * 4 + k]; sw[i * 4 + k] = pd.w[j * 4 + k]; } }   // (what was added after them, the mouth's wall: on the head)
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
       for (let i = 0; i < si.length; i++) si[i] = Math.max(0, toSkel[si[i]]);
@@ -297,6 +310,9 @@ class MhShape {
     }
     const body = this.parts.find(p => p.name === 'body');
     this.skinMat = body.mat;
+    // (batch 4: the teeth may be left out while the mouth is still, if at rest the lips are shut)
+    const teeth = EYES && this.parts.find(p => p.name.startsWith('teeth'));
+    if (teeth) { if (late()) yield; this.mouthShut = mouthShut(body.g, teeth.g); }
     // (in the game the skin is seen from metres away: no pores' relief and no soft light at its edges, which cost most of
     // its drawing; the eyes and the teeth cast no shadow)
     Object.assign(body.mat, { bumpMap: null, sheen: 0, needsUpdate: true });
@@ -345,6 +361,27 @@ class MhShape {
     for (let i = 0; i < a.count; i++) { near[i] = !arm(i) && G.near(a.getX(i), a.getY(i), a.getZ(i), reach) ? 1 : 0; if ((i & 511) === 0 && late()) yield; }
     for (let t = 0; t < idx.length; t += 3) if (!(near[idx[t]] && near[idx[t + 1]] && near[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     if (keep.length < idx.length) body.g.setIndex(new THREE.BufferAttribute(new Uint16Array(keep), 1));
+    if (body.g.attributes.occ) yield* this.clothShade(body, near, arm);
+  }
+  // The skin by the edge of a garment (a collar, a sleeve, a waistband), 1.8-4.5 cm from it, a little in its shade: more
+  // occlusion in the body's occ (peoplelight.js), which the bake made on the bare body. Not the hands and forearms (arm):
+  // at rest they hang by the trousers, but they move
+  *clothShade(body, near, arm) {
+    const E = grid(EDGE_REACH), occ = body.g.attributes.occ, a = body.g.attributes.position, o = occ.array;
+    for (const p of this.parts) if (kindOf(p.name) === 'cloth') {
+      const q = p.g.attributes.position;
+      for (let i = 0; i < q.count; i++) E.add(q.getX(i), q.getY(i), q.getZ(i), 1);
+    }
+    if (late()) yield;
+    for (let i = 0; i < a.count; i++) {
+      if ((i & 511) === 0 && late()) yield;
+      if (near[i] || arm(i)) continue;
+      const g = E.near(a.getX(i), a.getY(i), a.getZ(i), EDGE_REACH);
+      if (!g) continue;
+      const t = Math.min(1, Math.max(0, (g.dist - 0.012) / (EDGE_REACH - 0.012))), e = EDGE_SHADE * (1 - t * t * (3 - 2 * t)), was = o[i * 4] / 127;
+      o[i * 4] = Math.round(Math.min(1, 1 - (1 - was) * (1 - e)) * 127);
+    }
+    occ.needsUpdate = true;
   }
   // The low body: fitted and posed with the rest (rig.js), its own uv on the same skin photo. Each of its vertices looks at
   // the near parts: the front of an eye, dark; a brow, its colour; a body vertex the clothes hide (or a garment close over
@@ -369,8 +406,8 @@ class MhShape {
     // (the eyes: each one's centre and the front of its iris)
     const eyes = [];
     for (const p of this.parts) if (p.name === 'eyes') for (const side of [1, -1]) {
-      const a = p.g.attributes.position, c = new THREE.Vector3(), box = new THREE.Box3(), ix = p.g.index.array;   // (each eye: the triangles on its side)
-      for (let t = 0; t < ix.length; t++) if (Math.sign(a.getX(ix[t])) === side) box.expandByPoint(c.set(a.getX(ix[t]), a.getY(ix[t]), a.getZ(ix[t])));
+      const a = p.g.attributes.position, c = new THREE.Vector3(), box = new THREE.Box3();   // (each eye: the vertices on its side, its cornea's too, whose triangles batch 4 leaves out)
+      for (let i = 0; i < a.count; i++) if (Math.sign(a.getX(i)) === side) box.expandByPoint(c.set(a.getX(i), a.getY(i), a.getZ(i)));
       if (box.isEmpty() || eyes.some(E => Math.sign(E.c.x) === side)) continue;
       box.getCenter(c); eyes.push({ c, f: new THREE.Vector3(c.x, c.y, box.max.z) });
     }
@@ -429,7 +466,7 @@ class MhShape {
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
     const tone = t0n.clone().multiply(LOW_TONE).multiplyScalar(1 - 0.42 * Math.min(1, lum));   // (the lighter, the more)
-    const out = new Float32Array(nv * 4), push = new Float32Array(nv), neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
+    const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
     const eyeC = IRIS.clone().lerp(tone, 0.3);
@@ -469,7 +506,8 @@ class MhShape {
       else if (bd) { c = bd.d; a = HAIR2 ? LOW_HAIR : 0; push[i] = out_(bd, 0.012); }
       else if (h) { c = hairC; a = HAIR2 ? LOW_HAIR : 0; push[i] = out_(h, 0.05) + 0.003; }
       else if (hs && b) shadeAt[i] = hs.getX(b.d);   // (skin under the hair's shade: darker below, hairShade)
-      out[i * 4] = c.r; out[i * 4 + 1] = c.g; out[i * 4 + 2] = c.b; out[i * 4 + 3] = a;
+      const k = ao ? 1 - LOW_OCC * ao[i] : 1;   // (the baked occlusion, peoplelight.js: under the chin, the eyes' sockets, the armpits)
+      out[i * 4] = c.r * k; out[i * 4 + 1] = c.g * k; out[i * 4 + 2] = c.b * k; out[i * 4 + 3] = a;
     }
     if (shadeAt) for (let i = 0; i < nv; i++) if (shadeAt[i] > 0) for (let k = 0; k < 3; k++) out[i * 4 + k] *= 1 - LOW_HAIRSHADE * shadeAt[i];
     // The vertices: the body's, the eyes' plugs, the hair's and the beard's cards
@@ -794,6 +832,12 @@ export class MhBody {
     this.tris0 = S.tris0; this.tris1 = S.tris1;
     this.level = -1;
     this.t = Math.random() * 10; this.blinkAt = 1 + Math.random() * 3; this.mouth = 0;
+    // (batch 4: where the eyes look and how they blink, eyes.js; gazeAt, a point of the world, or null: actors.js. The eyes
+    // with the gaze morphs; the teeth, drawn only with the mouth open when it is shut at rest)
+    this.gaze = EYES ? new Gaze() : null; this.gazeAt = null;
+    this.eyeParts = this.parts.filter(p => p.name === 'eyes' && p.morphTargetInfluences?.length === 4 && S.eyeMid);
+    this.teeth = S.mouthShut ? this.parts.filter(p => p.name.startsWith('teeth')) : [];
+    if (this.teeth.length) TEETH = this.teeth[0];
     this.ms = performance.now() - t0;
     this.built = S.ms;
   }
@@ -843,15 +887,24 @@ export class MhBody {
     }
     if (this.level !== 0) return;
     let blink = 0;
-    if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
+    if (this.gaze) blink = this.gaze.blink(dt);
+    else if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
     const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)) };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
-      if (!inf) continue;
+      if (!inf || this.eyeParts.includes(p)) continue;
       for (let k = 0; k < this.exNames.length; k++) inf[k] = w[this.exNames[k]] || 0;
     }
+    if (this.eyeParts.length) {
+      const [y, p] = this.gaze.look(dt, this.r.bones.head, this.shape.J.head, this.shape.eyeMid, this.gazeAt);
+      for (const e of this.eyeParts) Gaze.set(e.morphTargetInfluences, y, p);
+    }
+    // (any expression that parts the lips shows the teeth: the smile of later too)
+    // (drawn on the first near frame all the same: their program is made with the rest of the body's, not on a later
+    // frame when a mouth first opens)
+    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || (w.smile || 0) > 0.02 || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
   }
   // The low body's fist (k 0..1): each hand on its bone shorter along the hand (y, from the wrist), thicker through the
   // palm (x) and a little narrower (z), as the bones are at rest (no turns). Not a hand holding something: its bone carries it
@@ -867,6 +920,7 @@ export class MhBody {
     this.skel.userData.dirty = true;
   }
   dispose() {
+    if (this.teeth.includes(TEETH)) TEETH = null;
     if (this.handK) { this.fist = 0; this.fistHands(0); }
     this.inner?.parent?.remove(this.inner);
     this.lowOwn?.dispose();

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mhUrl } from './data.js';
 import { yearsOf, joint } from './shape.js';
 import { apagada } from '../../opciones.js';
+import { lightPeople, peopleKey, PLACE } from '../peoplelight.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
 // Plan «personajes realistas», batch 3 (hair without grain): the cut cards' edges by alpha-to-coverage in the game's MSAA
@@ -318,8 +319,9 @@ vec3 nonPerturbedNormal = normal;`)
 	}`));
     // (the cut pass is opaque where it draws: a see-through canvas (the creator's) would show its partial alpha as white)
     if (!soft) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef HAIR_A2C\ngl_FragColor.a = hairCov;\n#else\ngl_FragColor.a = 1.0;\n#endif');
+    lightPeople(sh, r, PLACE);   // (where it stands: peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c') + (beard ? 'b' : '');
+  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c') + (beard ? 'b' : '') + peopleKey();
   m.userData.U = U;
   return m;
 }
@@ -557,8 +559,9 @@ diffuseColor.rgb *= fc;`)
 #else
 	reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
 #endif`));
+    lightPeople(sh, r, PLACE);
   };
-  m.customProgramCacheKey = () => 'mh-fur3';
+  m.customProgramCacheKey = () => 'mh-fur3' + peopleKey();
   m.userData.U = U;
   return m;
 }

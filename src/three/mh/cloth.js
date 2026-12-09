@@ -4,6 +4,7 @@
 // the grain are made here, once, by code (no download). The garment's vertex attribute `att` (tools/mh_garments.py) gives
 // per vertex: its part (0 its colour, 1 the second), the distance to a seam and to its border (mm) and the occlusion.
 import * as THREE from 'three';
+import { lightPeople, peopleKey, PLACE } from '../peoplelight.js';
 import { apagada } from '../../opciones.js';
 
 // Plan «personajes realistas», tanda 2 (?cloth=0: the cloth of before). A face is lit as the side its smooth normal shows:
@@ -73,7 +74,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
   m.defines = { ...(CLOTH2 ? { CLOTH2: '' } : {}), ...(leather ? { LEATHER: '' } : {}) };
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth;\n#ifdef CLOTH2\nattribute float clothZ; varying float vZ;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv;\n#ifdef CLOTH2\nvZ = clothZ;\n#endif');
@@ -195,8 +196,9 @@ roughnessFactor = mix(0.65, 0.45, texture2D(bumpMap, vCloth * rep).x);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   reflectedLight.directDiffuse += mix(lit, vec3(dot(lit, vec3(0.3333))), 0.35) * (rim * rim * rim) * 0.9 * (clothFl > 0.0 ? 1.2 : sheenK); }
 #endif`);
+    lightPeople(sh, r, PLACE);   // (where it stands: under a roof or a tree, less sky; peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-cloth4' + leather;
+  m.customProgramCacheKey = () => 'mh-cloth4' + leather + peopleKey();
   m.userData.U = U;
   return m;
 }
