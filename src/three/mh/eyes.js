@@ -174,8 +174,9 @@ roughnessFactor = mix(roughnessFactor, 0.14, lidWet * 0.8);`;
 
 // ---- The mouth ----
 // The teeth (person.js): mouthAo per vertex, how dark (0 nothing: the back teeth and their inner sides dark), and behind
-// them a wall of dark vertices (mouthAo near 1) as wide and as high as the teeth, a little more below, that follows the
-// jaw (each of its vertices the morphs of the nearest tooth vertex). A new geometry; morphs in the same order
+// them a wall of dark vertices (mouthAo near 1) a little inside the teeth's arch, between the back teeth, its foot at the
+// lower teeth's middle (wider or lower, a child's poked out under the jaw), that follows the jaw (each of its vertices the
+// morphs of the nearest tooth vertex, the lower ones less). A new geometry; morphs in the same order
 export function mouthBack(g) {
   const p = g.attributes.position, nr = g.attributes.normal, uv = g.attributes.uv, n = p.count;
   if (!n) return g;
@@ -187,7 +188,8 @@ export function mouthBack(g) {
     const t = (hi.z - p.getZ(i)) / deep, back = Math.max(0, -nr.getZ(i));
     ao[i] = Math.min(0.88, 0.8 * smooth(0.12, 0.85, t) + 0.35 * back);
   }
-  const near = new Int32Array(nd), x0 = lo.x - 0.003, x1 = hi.x + 0.003, y0 = lo.y - 0.01, y1 = hi.y + 0.003, z = lo.z - 0.002;
+  const wx = hi.x - lo.x, hy = hi.y - lo.y;
+  const near = new Int32Array(nd), x0 = lo.x + 0.12 * wx, x1 = hi.x - 0.12 * wx, y0 = lo.y + 0.2 * hy, y1 = hi.y - 0.05 * hy, z = lo.z + 0.25 * deep;
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
     const k = j * NX + i, r = n + k, x = x0 + (x1 - x0) * i / (NX - 1), y = y0 + (y1 - y0) * j / (NY - 1);
     pos[r * 3] = x; pos[r * 3 + 1] = y; pos[r * 3 + 2] = z; nor[r * 3 + 2] = 1; ao[r] = 0.94;
@@ -208,7 +210,7 @@ export function mouthBack(g) {
     o.morphAttributes.position = mo.map(m => {
       const a = new Float32Array(N * 3);
       a.set(m.array.subarray(0, n * 3));
-      for (let k = 0; k < nd; k++) for (let c = 0; c < 3; c++) a[(n + k) * 3 + c] = m.array[near[k] * 3 + c];
+      for (let k = 0; k < nd; k++) { const f = 0.65 + 0.35 * Math.floor(k / NX) / (NY - 1); for (let c = 0; c < 3; c++) a[(n + k) * 3 + c] = f * m.array[near[k] * 3 + c]; }   // (its low rows go down less than the teeth: a child's poked out under the jaw)
       return new THREE.BufferAttribute(a, 3);
     });
     o.morphTargetsRelative = g.morphTargetsRelative;
@@ -217,8 +219,8 @@ export function mouthBack(g) {
   g.dispose();
   return o;
 }
-// The teeth's material: warmer, and darkened by mouthAo (diffuse and shine; the wall a deep red-brown); inside the mouth
-// little of the sky reaches them, nor all of the sun
+// The teeth's material: warmer, and darkened by mouthAo (diffuse and shine; the wall a deep red-brown, dim but not black:
+// a black hole read as a gap in the head); inside the mouth little of the sky reaches them, nor all of the sun
 export function teethMaterial(map) {
   const m = new THREE.MeshStandardMaterial({ map, color: '#d8ccb0', roughness: 0.42, envMapIntensity: 0.15 });
   m.userData.env = 0.15;
@@ -227,7 +229,7 @@ export function teethMaterial(map) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nvarying float vMAo;')
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.1, 0.08), smoothstep(0.9, 0.93, vMAo));')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-{ float tA = 1.0 - vMAo; reflectedLight.directDiffuse *= tA * 0.9; reflectedLight.indirectDiffuse *= tA * 0.7; reflectedLight.directSpecular *= tA * tA; reflectedLight.indirectSpecular *= tA * tA; }`);
+{ float tA = max(1.0 - vMAo, 0.3 * smoothstep(0.9, 0.93, vMAo)); reflectedLight.directDiffuse *= tA * 0.9; reflectedLight.indirectDiffuse *= tA * 0.7; reflectedLight.directSpecular *= tA * tA; reflectedLight.indirectSpecular *= tA * tA; }`);
   };
   m.customProgramCacheKey = () => 'mh-teeth4';
   return m;
