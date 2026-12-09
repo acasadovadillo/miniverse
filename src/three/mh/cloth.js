@@ -4,6 +4,7 @@
 // the grain are made here, once, by code (no download). The garment's vertex attribute `att` (tools/mh_garments.py) gives
 // per vertex: its part (0 its colour, 1 the second), the distance to a seam and to its border (mm) and the occlusion.
 import * as THREE from 'three';
+import { lightPeople, peopleKey, PLACE } from '../peoplelight.js';
 
 // A height map that tiles, made once: N x N, from f(x, y) in 0..1 (x, y in 0..1)
 function heightTex(N, f) {
@@ -57,7 +58,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
     rep: { value: leather ? 60 : straw ? 95 : 210 }, bumpK: { value: leather ? 4.0 : straw ? 10.0 : 6.0 }, skin: { value: new THREE.Color('#c99d7b') }, fleece: { value: fleece ? 1 : 0 }, inside: { value: inside },
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv;');
@@ -127,8 +128,9 @@ vec3 perturbNormalArb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirec
   return normalize(abs(fDet) * surf_norm - vGrad);
 }
 #endif`);
+    lightPeople(sh, r, PLACE);   // (where it stands: under a roof or a tree, less sky; peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-cloth3' + leather;
+  m.customProgramCacheKey = () => 'mh-cloth3' + leather + peopleKey();
   m.userData.U = U;
   return m;
 }

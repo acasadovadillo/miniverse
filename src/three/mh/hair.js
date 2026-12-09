@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mhUrl } from './data.js';
 import { yearsOf, joint } from './shape.js';
+import { lightPeople, peopleKey, PLACE } from '../peoplelight.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
 
@@ -199,7 +200,7 @@ function hairMaterial(soft, beard = false) {
   if (soft) Object.assign(m, { transparent: true, depthWrite: false });
   else m.alphaTest = beard ? BEARD_CUT : 0.45;
   m.userData.env = 0.05;
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hdir; attribute vec4 hk; varying vec3 vHDir; varying vec4 vHk;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHk = hk; vHDir = normalize((modelViewMatrix * vec4(hdir, 0.0)).xyz);');
@@ -267,8 +268,9 @@ vec3 nonPerturbedNormal = normal;`)
 	}`));
     // (the cut pass is opaque where it draws: a see-through canvas (the creator's) would show its partial alpha as white)
     if (!soft) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.0;');
+    lightPeople(sh, r, PLACE);   // (where it stands: peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c') + (beard ? 'b' : '');
+  m.customProgramCacheKey = () => 'mh-hair4' + (soft ? 's' : 'c') + (beard ? 'b' : '') + peopleKey();
   m.userData.U = U;
   return m;
 }
@@ -395,7 +397,7 @@ function furMaterial() {
   const U = { hairC: { value: new THREE.Color('#4a2c1c') }, greyC: { value: new THREE.Color('#d6d2ca') }, greyK: { value: 0 }, furR: { value: 0.4 }, furFar: { value: 1 }, furS: { value: 1 } };
   const m = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, side: THREE.FrontSide });
   m.userData.env = 0.05;
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fur; varying vec3 vFur; varying vec2 vFuv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFur = fur; vFuv = uv;');
@@ -431,8 +433,9 @@ vec3 fc = hairC * mix(0.38, 1.05, vFur.x) * mix(0.75 + 0.5 * fract(hid * 13.1), 
 fc = mix(fc, greyC * mix(0.55, 1.0, vFur.x), step(fract(hid * 3.7), greyK) * (1.0 - far) + greyK * far);
 diffuseColor.rgb *= fc;`)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.0;');
+    lightPeople(sh, r, PLACE);
   };
-  m.customProgramCacheKey = () => 'mh-fur3';
+  m.customProgramCacheKey = () => 'mh-fur3' + peopleKey();
   m.userData.U = U;
   return m;
 }

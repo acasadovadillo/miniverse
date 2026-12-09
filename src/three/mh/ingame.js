@@ -17,6 +17,7 @@ import { restPose, BONES, hasRig, baseSkin } from './rig.js';
 import { MH_ON } from './folk.js';
 import { HAIR_STYLE } from './hair.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
+import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 
 // The surface overlay (grime.js) into a material of the person: put in before its own patch, which keeps the hook lines
 // (map and roughness); a program of its own (the creator's has none). Nothing is drawn while its uniforms are 0
@@ -47,6 +48,8 @@ const softPass = n => /soft:/.test(n);
 const CURLY = new Set(['rizado', 'afro']);   // (hair.js styles drawn as one mass at the middle level)
 export const LEVEL_M = [8, 30];    // m: near under the first, middle under the second
 export const NEAR_MAX = 6;         // people drawn whole at once
+const EDGE_REACH = 0.045, EDGE_SHADE = 0.35;   // m from a garment's edge the skin is in its shade, and how much at most (clothShade)
+const LOW_OCC = 0.6;               // how much the baked occlusion darkens the middle level's colours (lowGeometry)
 const NECK_X = 0.075;              // m either side of the neck's bone (in the spine: the throat is 10-15 cm in front of it): the neck's skin, not the shoulders' (lowGeometry)
 const KEEP_FREE = 16;              // shapes nobody wears kept for a while (a neighbour going into a house and out; the
                                    // village's, made beforehand: prebuildMh)
@@ -169,7 +172,7 @@ function lowMaterial(skinMat) {
   if (m) return m;
   const meanY = skinMat.userData.U?.meanY || { value: new THREE.Vector3(0.5, 0.35, 0.28) };
   m = new THREE.MeshStandardMaterial({ map: skinMat.map, roughness: 0.78, side: THREE.DoubleSide });   // (both sides: the hair's cards)
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     sh.uniforms.meanY = meanY;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLc = lc;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 meanY; varying vec4 vLc;').replace('#include <map_fragment>', `
@@ -177,8 +180,9 @@ vec3 dt = texture2D(map, vMapUv).rgb / meanY;
 float dl = dot(dt, vec3(0.2126, 0.7152, 0.0722));
 diffuseColor.rgb = vLc.rgb * mix(vec3(1.0), mix(vec3(dl), dt, 0.35), max(vLc.a, 0.0));
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)`);
+    lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
   };
-  m.customProgramCacheKey = () => 'mh-low';
+  m.customProgramCacheKey = () => 'mh-low' + peopleKey();
   withGrime(m, 'max(vLc.a, 0.0)');
   LOW.set(key, m);
   return m;
@@ -333,6 +337,27 @@ class MhShape {
     for (let i = 0; i < a.count; i++) { near[i] = !arm(i) && G.near(a.getX(i), a.getY(i), a.getZ(i), reach) ? 1 : 0; if ((i & 511) === 0 && late()) yield; }
     for (let t = 0; t < idx.length; t += 3) if (!(near[idx[t]] && near[idx[t + 1]] && near[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     if (keep.length < idx.length) body.g.setIndex(new THREE.BufferAttribute(new Uint16Array(keep), 1));
+    if (body.g.attributes.occ) yield* this.clothShade(body, near, arm);
+  }
+  // The skin by the edge of a garment (a collar, a sleeve, a waistband), 1.8-4.5 cm from it, a little in its shade: more
+  // occlusion in the body's occ (peoplelight.js), which the bake made on the bare body. Not the hands and forearms (arm):
+  // at rest they hang by the trousers, but they move
+  *clothShade(body, near, arm) {
+    const E = grid(EDGE_REACH), occ = body.g.attributes.occ, a = body.g.attributes.position, o = occ.array;
+    for (const p of this.parts) if (kindOf(p.name) === 'cloth') {
+      const q = p.g.attributes.position;
+      for (let i = 0; i < q.count; i++) E.add(q.getX(i), q.getY(i), q.getZ(i), 1);
+    }
+    if (late()) yield;
+    for (let i = 0; i < a.count; i++) {
+      if ((i & 511) === 0 && late()) yield;
+      if (near[i] || arm(i)) continue;
+      const g = E.near(a.getX(i), a.getY(i), a.getZ(i), EDGE_REACH);
+      if (!g) continue;
+      const t = Math.min(1, Math.max(0, (g.dist - 0.012) / (EDGE_REACH - 0.012))), e = EDGE_SHADE * (1 - t * t * (3 - 2 * t)), was = o[i * 4] / 127;
+      o[i * 4] = Math.round(Math.min(1, 1 - (1 - was) * (1 - e)) * 127);
+    }
+    occ.needsUpdate = true;
   }
   // The low body: fitted and posed with the rest (rig.js), its own uv on the same skin photo. Each of its vertices looks at
   // the near parts: the front of an eye, dark; a brow, its colour; a body vertex the clothes hide (or a garment close over
@@ -417,7 +442,7 @@ class MhShape {
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
     const tone = t0n.clone().multiply(LOW_TONE).multiplyScalar(1 - 0.42 * Math.min(1, lum));   // (the lighter, the more)
-    const out = new Float32Array(nv * 4), push = new Float32Array(nv), neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
+    const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
     const eyeC = IRIS.clone().lerp(tone, 0.3);
@@ -455,7 +480,8 @@ class MhShape {
       else if (sk && Math.hypot(x, z - this.J.body.z) < sk.r) { c = sk.c.clone().multiplyScalar(0.55); a = 0; }
       else if (bd) { c = bd.d; a = 0; push[i] = out_(bd, 0.012); }
       else if (h) { c = hairC; a = 0; push[i] = out_(h, 0.05) + 0.003; }
-      out[i * 4] = c.r; out[i * 4 + 1] = c.g; out[i * 4 + 2] = c.b; out[i * 4 + 3] = a;
+      const k = ao ? 1 - LOW_OCC * ao[i] : 1;   // (the baked occlusion, peoplelight.js: under the chin, the eyes' sockets, the armpits)
+      out[i * 4] = c.r * k; out[i * 4 + 1] = c.g * k; out[i * 4 + 2] = c.b * k; out[i * 4 + 3] = a;
     }
     // The vertices: the body's, the eyes' plugs, the hair's and the beard's cards
     const plugs = this.eyePlugs(tri, pv, eyes, rm, d.uv);
