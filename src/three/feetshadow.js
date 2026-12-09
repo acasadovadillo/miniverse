@@ -11,7 +11,7 @@ import { warmVariant } from './warmup.js';
 
 const MAX = 96;              // ellipses at once (two a person)
 const FAR = 30;              // m from the camera: none beyond
-const FOOT = [0.2, 0.36];    // m across and along a foot's (a little more than the foot: its soft edge)
+const FOOT = [0.36, 0.56];   // m across and along a foot's (the foot is ~0.1 by 0.27: the dark shows round it, soft)
 const HORSE = [0.8, 2.1];
 const LIFT = 0.14;           // m over its rest height where a foot's is gone
 const OPEN = [0.4, 0.22];    // how dark in the open, at night and with the sun high (its own shadow is there too)
@@ -31,8 +31,8 @@ void main() {
 const FRAG = `varying vec2 vUv; varying float vK;
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
-  float a = 1.0 - smoothstep(0.0, 1.0, dot(p, p));
-  gl_FragColor = vec4(vec3(1.0 - vK * a * a), 1.0);
+  float a = 1.0 - smoothstep(0.2, 1.0, length(p));
+  gl_FragColor = vec4(vec3(1.0 - vK * a), 1.0);
 }`;
 let GEO = null, MAT = null;
 const U = { fsK: { value: new THREE.Vector4(OPEN[0], SHADED, 0, FAR) } };
