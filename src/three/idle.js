@@ -19,7 +19,7 @@ const rad = d => d * Math.PI / 180;
 // the right one mirrored: y and z the other way, as real/persona.js POSTURAS), the forearm's bend (-) and the hand's turns
 const STANCES = {
   hang: null,
-  belt: { L: { arm: [8, -35, 38], fore: -92, hand: [0, 0, 15] } },
+  belt: { L: { arm: [14, -72, 30], fore: -92, hand: [0, 0, 12] } },
   back: { R: { arm: [15, -125, 10], fore: -82, hand: [0, 0, 0] }, L: { arm: [15, -125, 10], fore: -86, hand: [0, 0, 0] } },
   front: { R: { arm: [-10, -48, 8], fore: -58, hand: [0, 0, 0] }, L: { arm: [-10, -48, 8], fore: -54, hand: [0, 0, 0] } },
   cross: { R: { arm: [-8, -62, 14], fore: -98, hand: [0, 0, 0] }, L: { arm: [-6, -66, 20], fore: -94, hand: [0, 0, 0] } },

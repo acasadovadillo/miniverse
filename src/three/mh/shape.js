@@ -164,7 +164,7 @@ export function poseInPlace(v, n, wUp, wLow, pose) {
   }
 }
 
-export const EXPR_MIX = { warm: { smile: 0.75, smile_up: 0.25, brow_up: 0.65, squint: 0.12 } };
+export const EXPR_MIX = { warm: { smile: 0.85, brow_up: 0.65, squint: 0.12 } };
 // (an expression a look can have: one of the pack's, or a mix of them)
 export const hasExpr = (D, id) => { const l = D.head.expr || []; return l.includes(id) || (!!EXPR_MIX[id] && Object.keys(EXPR_MIX[id]).every(u => l.includes(u))); };
 // The expressions of a look (blink, smile, the mouth's shapes…): each MakeHuman expression unit blended by the look's

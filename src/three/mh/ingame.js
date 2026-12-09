@@ -882,7 +882,7 @@ export class MhBody {
     else if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
-    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)), warm: mood?.warm || 0 };
+    const w = { blink, jaw_open: mood ? talk - JAW_REST * (1 - this.mouth) : talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)), warm: mood?.warm || 0 };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
       if (!inf || this.eyeParts.includes(p)) continue;
@@ -1039,7 +1039,8 @@ function* fistMorph(g, si, sw, J, late) {
   g.morphTargetsRelative = true;
   return g.morphAttributes.position.length - 1;
 }
-const WARM_SHUT = 0.45;   // (the warm face up to this keeps the lips shut: the teeth need not be drawn, MhBody.face)
+const JAW_REST = 0.08;   // (MakeHuman's lips at rest are a hair apart: the jaw that much more shut while not talking)
+const WARM_SHUT = 0.6;   // (the warm face up to this keeps the lips shut, with the jaw shut as above: no teeth to draw, MhBody.face)
 const FIST_LOW = [1.4, 0.55, 0.85];   // the low body's fist: the hand's bone scaled across the palm, along it, across the knuckles (MhBody.fistHands)
 const shows = o => o.visible && (o.isMesh || o.children.some(shows));   // (something drawn hangs from it)
 const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns
