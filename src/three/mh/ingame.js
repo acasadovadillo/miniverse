@@ -20,6 +20,7 @@ import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
+import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
 
 // (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
@@ -42,7 +43,9 @@ const M = 0.1;                 // decimetres to metres
 const TEX_SIDE = 1024;         // the game's textures (the creator's are 2048)
 // (the expressions kept in the game: the eyes closing and the mouth while talking. Not the smile, which nothing in the game
 // moves: each kept one is a morph target of the whole body, ~230 KB of its morph texture, the fist's room (fistMorph))
-const KEEP = ['blink', 'jaw_open', 'pucker'];
+// (batch 8, ?idle: the warm face, a slight smile at rest and the brows up on a greeting (idle.js; shape.js EXPR_MIX), in
+// the room of the lips' pucker while talking, which hardly shows: as many shapes as before)
+const KEEP = IDLE ? ['blink', 'jaw_open', 'warm'] : ['blink', 'jaw_open', 'pucker'];
 // (parts the game does not draw: the cornea's shine, the tongue and the beard's soft second pass, a draw of its own that
 // does not show from metres away; the hair's stays: without it the hair looks thin, even from a few metres)
 const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft');
@@ -861,12 +864,16 @@ export class MhBody {
   // Blinking every few seconds and, while talking, the jaw and the lips (near only)
   // (fist: 0..1, the hands closed: eased, a fist closes in a tenth of a second. Near, the fist shape; the middle and far
   // body has no shapes: there the hands' bones shorten it to a fist's length, fistHands)
-  face(dt, talking, fist = 0) {
+  // (mood: batch 8's { relax, warm } 0..1 or null, idle.js: the fingers curled a little at rest (the fist's shape, near
+  // only: the middle body's hands stay straight), and the warm face)
+  face(dt, talking, fist = 0, mood = null) {
     this.t += dt;
-    if (this.fistAt >= 0 && (fist || this.fist || this.handK)) {
+    const relax = mood?.relax || 0;
+    if (this.fistAt >= 0 && (fist || this.fist || this.handK || relax || this.relaxK)) {
       this.fist += (fist - this.fist) * Math.min(1, dt * 14); if (this.fist < 1e-3 && !fist) this.fist = 0;
+      this.relaxK = (this.relaxK || 0) + (relax - (this.relaxK || 0)) * Math.min(1, dt * 6); if (this.relaxK < 1e-3 && !relax) this.relaxK = 0;
       const low = !!this.low && this.level > 0, inf = this.body.morphTargetInfluences;
-      if (inf) inf[this.fistAt] = low ? 0 : this.fist;
+      if (inf) inf[this.fistAt] = low ? 0 : Math.max(this.fist, this.relaxK);
       this.fistHands(low ? this.fist : 0);
     }
     if (this.level !== 0) return;
@@ -875,7 +882,7 @@ export class MhBody {
     else if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
-    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)) };
+    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)), warm: mood?.warm || 0 };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
       if (!inf || this.eyeParts.includes(p)) continue;
@@ -888,7 +895,7 @@ export class MhBody {
     // (any expression that parts the lips shows the teeth: the smile of later too)
     // (drawn on the first near frame all the same: their program is made with the rest of the body's, not on a later
     // frame when a mouth first opens)
-    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || (w.smile || 0) > 0.02 || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
+    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || w.warm > WARM_SHUT || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
   }
   // The low body's fist (k 0..1): each hand on its bone shorter along the hand (y, from the wrist), thicker through the
   // palm (x) and a little narrower (z), as the bones are at rest (no turns). Not a hand holding something: its bone carries it
@@ -1032,6 +1039,7 @@ function* fistMorph(g, si, sw, J, late) {
   g.morphTargetsRelative = true;
   return g.morphAttributes.position.length - 1;
 }
+const WARM_SHUT = 0.45;   // (the warm face up to this keeps the lips shut: the teeth need not be drawn, MhBody.face)
 const FIST_LOW = [1.4, 0.55, 0.85];   // the low body's fist: the hand's bone scaled across the palm, along it, across the knuckles (MhBody.fistHands)
 const shows = o => o.visible && (o.isMesh || o.children.some(shows));   // (something drawn hangs from it)
 const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns
