@@ -81,6 +81,7 @@ export class World3D {
     this.farPend = new Map();      // "bx,by" → a block being gathered: { sig, mode, j: the next row, objs } (updateFar)
     this.regions = new Map();      // clave → región de tejado { key, tiles, box, roof, top }
     this.regionOf = new Map();     // "tx,ty" → clave de su región
+    this.regionsV = 0;             // (one more each time the regions change: the people's roof mask, peoplelight.js)
     this.doors = new Map();        // "tx,ty" → { leaf, amount }
     this.fadeMats = new Map();     // "región|lado" → Map(clave de material → material propio)
     this.fade = new Map();         // "región|lado" o "región|roof" → opacidad actual
@@ -151,7 +152,7 @@ export class World3D {
     for (const r of [...this.regions.values()]) {
       const b = r.box;
       if (b.x1 >= lo && b.x0 <= hi && b.y1 >= lz && b.y0 <= hz) continue;
-      this.dropRegion(r); this.regions.delete(r.key);
+      this.dropRegion(r); this.regions.delete(r.key); this.regionsV++;
       for (const [x, y] of r.tiles) if (this.regionOf.get(`${x},${y}`) === r.key) this.regionOf.delete(`${x},${y}`);
       for (const k of [...this.fadeMats.keys()]) if (k.startsWith(r.key + '|')) { for (const m of this.fadeMats.get(k).values()) m.dispose(); this.fadeMats.delete(k); this.fade.delete(k); }
     }
@@ -219,7 +220,7 @@ export class World3D {
     for (const g of this.far.values()) this.dropFar(g);
     this.far.clear(); this.farPend.clear();
     for (const r of this.regions.values()) this.dropRegion(r);
-    this.regions.clear(); this.regionOf.clear();
+    this.regions.clear(); this.regionOf.clear(); this.regionsV++;
     this.scene = scene; this.season = scene.gen.season;
     if (this.villageGroup) this.group.remove(this.villageGroup);
     for (const o of this.villageLights?.spin || []) this.spin.remove(o);
@@ -860,6 +861,7 @@ export class World3D {
     const old = new Set(tiles.map(([x, y]) => this.regionOf.get(`${x},${y}`)).filter(Boolean));
     for (const o of old) { const r = this.regions.get(o); if (r && o !== key) this.invalidateRegion(r); }
     for (const [x, y] of tiles) this.regionOf.set(`${x},${y}`, key);
+    this.regionsV++;
     if (!this.regions.has(key)) this.regions.set(key, { key, tiles, box: { x0, x1, y0, y1 }, roof: null, dirty: true });
     return key;
   }
@@ -878,7 +880,7 @@ export class World3D {
   regionLift(scene, key) { const r = this.regions.get(key); return r ? this.regionLevel(scene, r.tiles) : 0; }
   invalidateRegion(r) {
     this.dropRegion(r);
-    this.regions.delete(r.key);
+    this.regions.delete(r.key); this.regionsV++;
     for (const [x, y] of r.tiles) this.regionOf.delete(`${x},${y}`);
     // Los trozos que la tocan se rehacen (sus paredes la llevan apuntada)
     for (const c of this.chunks.values()) if (c.regions.has(r.key)) c.force = true;
@@ -897,7 +899,7 @@ export class World3D {
       r.roof.position.y = L;
       r.roof.userData.chimneys = r.roof.userData.chimneys.map(([x, y, z]) => [x, y + L, z]);
       const mats = [];
-      r.glass = r.tiles.some(([x, y]) => scene.glassRoofAt?.(x, y));   // (one sees in, and the rain does not fall through it)
+      r.glass = r.tiles.some(([x, y]) => scene.glassRoofAt?.(x, y)); this.regionsV++;   // (one sees in, and the rain does not fall through it)
       r.roof.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; o.material = this.fadeMat(r.key + '|roof', matKeyOf(o.material) + (o.geometry.attributes.aWear ? WORN : '')); mats.push(o.material); } });
       this.group.add(r.roof);
       // (casi siempre en el acto: cada casa tiene sus materiales, pero comparten programa; y si se rehace al editar, cerca

@@ -14,6 +14,7 @@ import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
 import { skinLayers, layerUniforms } from './skin.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
+import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
 const EXPR_CACHE = new Map(), EXPR_KEEP = 24;   // (the expressions per origin: MhPerson steps)
@@ -116,7 +117,7 @@ function skinMaterial(sex) {
   const young = tex(`skin-${s}-young.jpg`, { onLoad: img => U.meanY.value.copy(meanLinear(img)) });
   tex(`skin-${s}-old.jpg`, { onLoad: img => U.meanO.value.copy(meanLinear(img)) });
   const m = new THREE.MeshPhysicalMaterial({ map: young, bumpMap: young, bumpScale: 1, roughness: 0.6, sheen: 0.25, sheenRoughness: 0.55, sheenColor: new THREE.Color('#a8442a'), specularIntensity: 0.5 });
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute float scalp; attribute vec3 beardZone; attribute vec4 zone; attribute vec3 face;
@@ -190,8 +191,9 @@ material.sheenColor *= scalpDull;
 	vec3 sssIrr = ( saturate( ( ndlS + wrapS ) / ( 1.0 + wrapS ) ) - dotNL ) * directLight.color * sssTint * 0.55
 		+ pow( saturate( -ndlS ), 1.5 ) * vZone.z * 0.45 * directLight.color * sssTint;`)
         .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.directDiffuse += ( irradiance + sssIrr ) * BRDF_Lambert( material.diffuseColor );'));
+    lightPeople(sh, r);   // (the baked occlusion, the sky and the place: peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-skin2';
+  m.customProgramCacheKey = () => 'mh-skin2' + peopleKey();
   m.userData.U = U;
   return m;
 }
@@ -200,7 +202,7 @@ material.sheenColor *= scalpDull;
 function eyeMaterial() {
   const U = { iris: { value: new THREE.Color('#3a8a4a') } };
   const m = new THREE.MeshStandardMaterial({ map: tex('iris.png'), roughness: 0.3, alphaTest: 0.5 });
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 iris;').replace('#include <map_fragment>', `
 vec4 e4 = texture2D(map, vMapUv);
@@ -209,9 +211,19 @@ diffuseColor.a *= e4.a;
 float hi = max(e.r, max(e.g, e.b)), lo = min(e.r, min(e.g, e.b)), l = dot(e, vec3(0.2126, 0.7152, 0.0722));
 float k = smoothstep(0.03, 0.09, hi - lo) * (1.0 - smoothstep(0.35, 0.6, l));
 diffuseColor.rgb *= mix(e, iris * (0.35 + 2.6 * l), k);`);
+    lightPeople(sh, r);
   };
-  m.customProgramCacheKey = () => 'mh-eye';
+  m.customProgramCacheKey = () => 'mh-eye' + peopleKey();
   m.userData.U = U;
+  return m;
+}
+// The teeth: MakeHuman's photo, a little warm; their own sky reflection (engine.js setEnv); the baked light, darker the
+// further back (peoplelight.js)
+function teethMaterial() {
+  const m = new THREE.MeshStandardMaterial({ map: tex('teeth.jpg'), color: '#e8dcc4', roughness: 0.42, envMapIntensity: 0.15 });
+  m.userData.env = 0.15;
+  m.onBeforeCompile = (sh, r) => lightPeople(sh, r);
+  m.customProgramCacheKey = () => 'mh-teeth' + peopleKey();
   return m;
 }
 // Cards (brows, lashes), hair and the provisional clothes: the texture's lightness (its mean taken out) times the look's
@@ -818,6 +830,7 @@ export class MhPerson {
     bodyGeo.setAttribute('beardZone', new THREE.BufferAttribute(fm.beard, 3));
     bodyGeo.setAttribute('zone', new THREE.BufferAttribute(fm.zone, 4));
     bodyGeo.setAttribute('face', new THREE.BufferAttribute(fm.face, 3));
+    if (peopleKey()) bodyGeo.setAttribute('occ', occAttribute(bakedLight(D, 'body'), rm));   // (peoplelight.js: 0 without the bake)
     morphs(bodyGeo, rm, squeezed ? ex.map(e => dense(e, D.nv)) : this.exDense);
     this.eyesF = fm.eyes;
     lap('body');
@@ -859,6 +872,7 @@ export class MhPerson {
       const g = geometry(f.v, f.P.nv, idx, f.d.rmap, f.d.uv, ground);
       if (late()) yield;
       if (f.morphs) { morphs(g, f.d.rmap, f.morphs); if (late()) yield; }
+      if ((f.kind === 'eyes' || f.kind === 'teeth') && peopleKey()) g.setAttribute('occ', occAttribute(bakedLight(D, f.name), f.d.rmap, null, f.kind === 'eyes' ? 0.5 : 1));
       let mesh;
       if (f.kind === 'eyes') { this.eyeBalls(g); continue; }
       if (f.kind === 'brows') mesh = new THREE.Mesh(g, this.mat('brows:' + f.name, () => tinted(`brow-${f.name}.png`, { blendEdges: true })));
@@ -867,7 +881,7 @@ export class MhPerson {
         lashRoots(g, [joint(D, v, 'joint-l-eye'), joint(D, v, 'joint-r-eye')], ground);
         mesh = new THREE.Mesh(g, this.mat('lashes:' + f.name, () => tinted(`lash-${f.name}.png`, { blendEdges: true, colour: '#1e1812', keep: 0, rough: 0.9, env: 0, shade: true })));
       }
-      else if (f.kind === 'teeth') mesh = new THREE.Mesh(g, this.mat('teeth', () => (() => { const m = new THREE.MeshStandardMaterial({ map: tex('teeth.jpg'), color: '#e8dcc4', roughness: 0.42, envMapIntensity: 0.15 }); m.userData.env = 0.15; return m; })()));
+      else if (f.kind === 'teeth') mesh = new THREE.Mesh(g, this.mat('teeth', teethMaterial));
       else if (f.kind === 'tongue') mesh = new THREE.Mesh(g, this.mat('tongue', () => new THREE.MeshStandardMaterial({ map: tex('tongue.jpg'), roughness: 0.4 })));
       else if (f.kind === 'hair') {
         mesh = new THREE.Mesh(g, this.mat('hair:' + f.name, () => tinted(`hair-${f.name}.jpg`, { alpha: `hair-${f.name}.a.png`, cutout: true, rough: 0.5, test: 0.5 })));

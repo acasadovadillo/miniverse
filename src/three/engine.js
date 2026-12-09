@@ -53,6 +53,8 @@ import { TONE_MAPPING, CURVA, lightAt, toneOut } from './look.js';
 import { preloadPhotos, photosSettled } from './photos.js';
 import { trackVram, vramLost } from './vram.js';
 import { warmObjects } from './warmup.js';
+import { peopleRenderer, peopleOn, peopleFrame, peopleRestored } from './peoplelight.js';
+import { FeetShadow } from './feetshadow.js';
 import { lightRoom, areaVersion, LIGHT_BOXES } from '../structure.js';
 import { VehiclesView } from './vehicles3d.js';
 import { reportFault } from '../faults.js';
@@ -151,8 +153,10 @@ export class View3D {
     this.makeLights();
     this.terrain = new Terrain(this.scene);
     contactRenderer(r);   // (la sombra de contacto, solo en este renderer: ver contact3d.js)
+    peopleRenderer(r);    // (the people's sky and place, only in this renderer: peoplelight.js)
     this.world = new World3D(this);
     this.actors = new Actors(this);
+    this.feet = new FeetShadow(this);   // (the soft dark under the people's and the horses' feet: feetshadow.js)
     // En primera persona, lo que se lleva en la mano se ve abajo a la derecha
     this.viewmodel = new THREE.Group(); this.viewmodel.visible = false; this.scene.add(this.viewmodel);
     this.fx = new Fx(this);
@@ -288,6 +292,7 @@ export class View3D {
     this.world.stopWarm();
     this.world.impostorsLost();
     contactRestored();
+    peopleRestored();
     for (const g of this.gated?.splice(0) || []) { try { g.show(); } catch (e) { console.warn(e); } }
     this.known = null;   // (lo que se había visto listo ya no lo está)
     if (this.prep) { this.prep.busy = null; this.prep.seen = null; this.prep.warm = false; this.prep.warmed = null; }
@@ -738,6 +743,8 @@ export class View3D {
     CAUST.t.value = t;
     CAUST.u.value = !cave && this.under ? this.uwK : 0;   // (the shore's paint under the water, as wet mud: terrain.js BED_GLSL)
     if (this.under) this.shadows.hold = true;
+    peopleFrame(this, cave, !!game.indoors && !game.underGlass);   // (the people's sky, after the light of the hour, the cave's and the water's)
+    try { this.feet.update(game, scene, cave); } catch (e) { reportFault(e, 'FeetShadow.update'); }
     // (lo que esperaba a sus programas y ya los tiene, a la vista; y al entrar, a oscuras hasta que lo de alrededor está
     // compilado: ver prepare)
     this.openGates();
@@ -896,9 +903,10 @@ export class View3D {
     // (la sombra de contacto, solo en la pasada del mundo y fuera de las cuevas: fuera de draw, quien dibuje con los mismos
     // materiales no la lee)
     contactOn(!this.cave);
+    peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
     r.render(this.scene, this.camera);
     contactOn(false);
-    if (this.first || wet) { for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawOutline(); return; }
+    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawOutline(); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     this.scene.overrideMaterial = SILHOUETTE;
@@ -906,6 +914,7 @@ export class View3D {
     this.scene.overrideMaterial = null;
     for (const m of mats) { m.colorWrite = true; m.depthWrite = true; }
     if (mats.length) r.render(this.scene, this.camera);
+    peopleOn(false);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
     this.drawOutline();
   }
