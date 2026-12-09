@@ -17,6 +17,7 @@ const SLOTS = 5;                         // bloques de lado (los 2 × RADIUS + 1
 const SIDE = BLOCK * AO_PX;              // píxeles de lado de un bloque (256)
 const ATLAS = SLOTS * SIDE;              // píxeles de lado de la textura (1280)
 const WORLD = ATLAS / AO_PX;             // metros que abarca antes de dar la vuelta (320)
+export const CONTACT_INV = 1 / WORLD;    // (world metres to the atlas's uv: the people's light reads it too, peoplelight.js)
 const Q = opcion('contacto');
 export const AO_ON = !apagada('contacto');   // (?contacto=0: sin ella; ver opciones.js)
 // (?contacto=rojo: rojo donde hay contacto y verde donde solo hay copa, para ver hasta dónde llega cada cosa)
