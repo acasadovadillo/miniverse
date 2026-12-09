@@ -117,7 +117,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
-  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null };
+  interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
+  cloth: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.
@@ -129,6 +130,9 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // ground of the world is not saved nor brought back after a restart, as before; gather.js dropsToSave)
 // and placeno (?placeno=0: a guest that took away something placed that was gone already, or not let go, keeps what it gave, as
 // before; live.js tookFirst)
+// Plan «personajes realistas» (docs/planes/PLAN-personajes-realistas.md), tanda 2: cloth (?cloth=0: the people's clothes as
+// before: triangles turned over by the fitting lit from inside, no sheen, the dyes as chosen, unworn; src/three/mh/cloth.js).
+// Drawing only
 // And contorno (?contorno=0: the yellow outline round what is aimed at, three/outline.js, in place of the white dot, ui/aimdot.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
