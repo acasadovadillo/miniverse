@@ -291,7 +291,7 @@ hairShift = (h1 - 0.5) * 0.08 + (crand - 0.5) * 0.14;   // (mostly per lock: the
 hairSpec = (colN == 4.0 ? 0.35 : 1.0) * (0.55 + 0.45 * s4.r) * shade;
 #ifdef HAIR2
 hairSpec *= 0.45 + 0.9 * h1 * h1;   // (strand by strand, not the whole card alike)
-hairSky = (colN == 4.0 ? 0.5 : 1.0) * (0.4 + 0.6 * s4.r) * (0.35 + 0.65 * sqrt(shade));
+hairSky = (0.4 + 0.6 * s4.r) * (0.35 + 0.65 * sqrt(shade));
 #endif
 ${soft ? `if (diffuseColor.a > ${beard ? BEARD_CUT + 0.01 : 0.46} || diffuseColor.a < 0.03) discard;` : ''}`)
       // (cut out at a fixed threshold; what it leaves, the soft pass blends. A threshold changing from pixel to pixel (a
@@ -554,13 +554,16 @@ float r = mix(furR * (0.55 + 0.45 * vFur.z) * (1.0 - 0.7 * vFur.x / len), 0.9, f
 #ifdef HAIR_A2C
 // (up close, the hair's own edge over a pixel's width; far off, where a hair is under a pixel, none is seen alone: what
 // covers the pixel is the zone's density, so a sparse edge (the hairline, a beard's border) is faint, not dotted)
-float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25), far);
+float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25) * furFar, far);
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || furCov < 0.04) discard;
 #else
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || best > r * r) discard;
 #endif
-// (far off, a shaved head keeps only part of its tufts: the skin's paint shows between them, no dark helmet)
+// (far off, a shaved head keeps only part of its tufts: the skin's paint shows between them, no dark helmet. With
+// coverage, that much of every pixel instead, no speckle)
+#ifndef HAIR_A2C
 if (tuft.z > mix(1.0, furFar, far)) discard;
+#endif
 vec3 fc = hairC * mix(0.38, 1.05, vFur.x) * mix(0.75 + 0.5 * fract(hid * 13.1), 0.85 + 0.3 * tuft.y, far);
 #ifdef HAIR2
 fc *= 1.0 - 0.14 * el * clamp(bestAl / max(r, 0.05), -1.0, 1.0);   // (the root end of the stroke (towards where it grows) darker)
