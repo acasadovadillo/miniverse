@@ -131,6 +131,7 @@ const JOLT = { back: 18, rollBack: 14, fov: 20, s: 0.6 };
 export class View3D {
   constructor(canvas) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_Q, stencil: true, powerPreference: 'high-performance' }));
+    r.msaaOpaque = !LOW_Q;   // (an opaque canvas drawn with MSAA: the people's hair uses alpha-to-coverage only there, three/mh/hair.js hairA2C)
     this.pixelRatio = Math.min(devicePixelRatio, LOW_Q ? 1 : 2);
     r.setPixelRatio(this.pixelRatio);
     r.outputColorSpace = THREE.SRGBColorSpace;
