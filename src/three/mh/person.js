@@ -584,15 +584,19 @@ function* layerTopsSteps(fitted, late = () => false) {
     for (let i = 0; i < nv; i++) if (pu[i] > 0) for (let k = 0; k < 3; k++) P[i * 3 + k] += N[i * 3 + k] * pu[i];
   }
 }
-// Where a garment rubs most (tanda 2): round the elbows and the knees, 1 at the joint, none 11 cm off (per render vertex;
-// v the body, pos the garment's own vertices, both in decimetres). Missing, the shader reads 0: unworn
+// Where a garment rubs most (tanda 2): round the elbows and the knees, 1 at the joint, none 11 cm off on a grown body, by
+// the length of its thigh on a smaller one (a child's sleeves and legs were worn nearly whole); per render vertex, v the
+// body, pos the garment's own vertices, both in decimetres. Missing, the shader reads 0: unworn
 const RUB_AT = ['joint-l-elbow', 'joint-r-elbow', 'joint-l-knee', 'joint-r-knee'];
+const thigh = (D, v) => { const a = joint(D, v, 'joint-l-upper-leg'), b = joint(D, v, 'joint-l-knee'); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+let thigh0 = null;
 function rubZones(D, v, pos, rmap) {
   const J = RUB_AT.map(n => joint(D, v, n)), out = new Float32Array(rmap.length);
+  const s = Math.min(1.15, thigh(D, v) / (thigh0 ||= thigh(D, D.pos)) || 1), R0 = 0.3 * s, R1 = 1.1 * s;
   for (let r = 0; r < rmap.length; r++) {
     const i = rmap[r] * 3;
     let z = 0;
-    for (const j of J) { const d = Math.hypot(pos[i] - j[0], pos[i + 1] - j[1], pos[i + 2] - j[2]); if (d < 1.1) z = Math.max(z, 1 - Math.max(0, d - 0.3) / 0.8); }
+    for (const j of J) { const d = Math.hypot(pos[i] - j[0], pos[i + 1] - j[1], pos[i + 2] - j[2]); if (d < R1) z = Math.max(z, 1 - Math.max(0, d - R0) / (R1 - R0)); }
     out[r] = z * z * (3 - 2 * z);
   }
   return new THREE.BufferAttribute(out, 1);
