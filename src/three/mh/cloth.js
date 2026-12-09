@@ -69,7 +69,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
   const U = {
     c1: { value: new THREE.Color('#8a7a6a') }, c2: { value: new THREE.Color('#5a4a3a') }, tear: { value: 0 },
     rep: { value: leather ? 60 : straw ? 95 : 210 }, bumpK: { value: leather ? 4.0 : straw ? 10.0 : 6.0 }, skin: { value: new THREE.Color('#c99d7b') }, fleece: { value: fleece ? 1 : 0 }, inside: { value: inside },
-    sheenK: { value: sheen },
+    sheenK: { value: sheen }, hemCut: { value: 99 },   // (hemCut: mm a ragged hem may reach in, person.js: 19 over a garment hidden under it)
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
   m.defines = { ...(CLOTH2 ? { CLOTH2: '' } : {}), ...(leather ? { LEATHER: '' } : {}) };
@@ -80,7 +80,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 c1, c2, skin; uniform float tear, rep, bumpK, fleece, inside; varying vec4 vAtt; varying vec2 vCloth;
 #ifdef CLOTH2
-uniform float sheenK; varying float vZ;
+uniform float sheenK, hemCut; varying float vZ;
 float clothFace = 1.0, clothWr = 0.0, clothFl = 0.0;   // (the side it is lit as; the creases and the fleece's tufts, made once)
 #endif
 float hashC(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -150,7 +150,7 @@ if (tear > 0.0) {
   float edge = vAtt.z * 255.0, rag = tear > 1.5 ? 22.0 : 5.0;
   float cut = rag * noiseC(vec2(vCloth.x * 90.0, 0.5)) * noiseC(vec2(vCloth.x * 23.0, 7.0)) * 1.6;
 #ifdef CLOTH2
-  cut = min(cut, 19.0);   // (what lies under a garment 2 cm in from its edges is not drawn, person.js layerTops: no hole into it)
+  cut = min(cut, hemCut);   // (over a garment not drawn 2 cm in from its edges, person.js layerTops: no hole into it)
 #endif
   if (edge < cut) discard;
 }`)

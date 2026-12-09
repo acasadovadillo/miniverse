@@ -483,11 +483,13 @@ function* tidyEdgesSteps(f, late = () => false) {
 // A garment over another on the chest (tanda 2): a waistcoat, a sheepskin or a coat over the shirt or the tunic, a coat or
 // a sheepskin over the waistcoat. Each fitted on its own, the shirt stood out through the waistcoat's big triangles, by the
 // sides and the shoulders, in patches with straight edges (the dark triangles on the shoulders and the chest). What of the
-// inner one lies over or under a triangle of the outer, 2 cm or more in from its edges, is not drawn (f.hide: fewer
-// triangles, and nothing to poke through as it moves); the outer stands 4 mm out over what is left of it close under its
-// edges. Decimetres, on the base still in its A pose
+// inner one lies over or under a triangle of the outer, 2 cm or more in from its edges, facing its way and not more than
+// LAY_HIDE out of it, is not drawn (f.hide: fewer triangles, and nothing to poke through as it moves); the outer stands
+// 4 mm out over what is left of it close under it, or through it. What faces the other way is another sheet (the underside
+// of a sleeve by the armpit, out past a sleeveless waistcoat's side): left as it is, since the body under the shirt is not
+// drawn and a hole there showed as the arm went up. Decimetres, on the base still in its A pose
 const TOPS = /^(chaleco|zamarra|abrigo)$/, UNDER = /^(camisa|camisa_corta|camiseta|tunica|tunica_larga|chaleco)$/;
-const LAY_C = 0.4, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_EDGE = 20;   // (the grid's cell; how far under and over a triangle; mm in from its edges to hide)
+const LAY_C = 0.2, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_HIDE = 0.06, LAY_M = 0.03, LAY_EDGE = 20;   // (the grid's cell; how far under and over a triangle it looks, and over it hides; its slab's margin; mm in from its edges to hide)
 function* layerTopsSteps(fitted, late = () => false) {
   const gs = fitted.filter(f => f.kind === 'garment');
   for (let o = 0; o < gs.length; o++) {
@@ -497,8 +499,8 @@ function* layerTopsSteps(fitted, late = () => false) {
     const nv = O.P.nv, P = O.v, d = O.d, edge = new Uint8Array(nv).fill(255), T = [];
     for (let r = 0; r < d.rmap.length; r++) edge[d.rmap[r]] = Math.min(edge[d.rmap[r]], d.att[r * 4 + 2]);
     // (each triangle with its plane: the unit normal, and what the barycentric weights need, made once; and in every cell
-    // of a grid over the garment that its box reaches, the box grown by how far under and over it looks: a dense grid of
-    // typed arrays, counted then filled, no array per cell)
+    // of a grid over the garment that its slab reaches (the triangle moved from how far under it looks to how far over,
+    // along its normal; boxed, a little wider): a dense grid of typed arrays, counted then filled, no array per cell)
     const F = new Float64Array((d.idx.length / 3) * 13), B = new Int32Array((d.idx.length / 3) * 6);
     const g0 = [Infinity, Infinity, Infinity], g1 = [-Infinity, -Infinity, -Infinity];
     for (let t = 0; t < d.idx.length; t += 3) {
@@ -510,8 +512,9 @@ function* layerTopsSteps(fitted, late = () => false) {
       if (!den) continue;
       const k = T.length / 3; T.push(a, b, c); F.set([nx / ln, ny / ln, nz / ln, ux, uy, uz, vx, vy, vz, d00, d01, d11, den], k * 13);
       for (let j = 0; j < 3; j++) {
-        B[k * 6 + j] = Math.floor((Math.min(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]) - LAY_OUT) / LAY_C);
-        B[k * 6 + 3 + j] = Math.floor((Math.max(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]) + LAY_OUT) / LAY_C);
+        const nj = (j ? (j > 1 ? nz : ny) : nx) / ln, lo = Math.min(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]), hi = Math.max(P[a * 3 + j], P[b * 3 + j], P[c * 3 + j]);
+        B[k * 6 + j] = Math.floor((lo + Math.min(-LAY_IN * nj, LAY_OUT * nj) - LAY_M) / LAY_C);
+        B[k * 6 + 3 + j] = Math.floor((hi + Math.max(-LAY_IN * nj, LAY_OUT * nj) + LAY_M) / LAY_C);
         g0[j] = Math.min(g0[j], B[k * 6 + j]); g1[j] = Math.max(g1[j], B[k * 6 + 3 + j]);
       }
     }
@@ -556,12 +559,15 @@ function* layerTopsSteps(fitted, late = () => false) {
     };
     const push = new Float32Array(nv);
     for (const I of inner) {
-      const iv = I.v, n = I.P.nv, hide = I.hide || (I.hide = new Uint8Array(n));
+      const iv = I.v, n = I.P.nv, hide = I.hide || (I.hide = new Uint8Array(n)), IN = normals(iv, n, I.d.idx, I.d.rmap);
+      if (late()) yield;
       for (let i = 0; i < n; i++) {
         if ((i & 255) === 255 && late()) yield;
         if (!over(iv[i * 3], iv[i * 3 + 1], iv[i * 3 + 2])) continue;
-        if (hit.edge >= LAY_EDGE) { hide[i] = 1; continue; }
-        // (left, by an edge, and close under it or through it: the outer's corners out over it, by their share)
+        const f = (hit.t / 3) * 13;
+        if (IN[i * 3] * F[f] + IN[i * 3 + 1] * F[f + 1] + IN[i * 3 + 2] * F[f + 2] <= 0) continue;   // (another sheet)
+        if (hit.edge >= LAY_EDGE && hit.along <= LAY_HIDE) { hide[i] = 1; O.over = true; continue; }
+        // (left, by an edge, and close under it or through it: the outer's corners out over it)
         const need = Math.min(0.25, hit.along + 0.04);
         if (need > 0) for (const [j, s] of [[T[hit.t], hit.u], [T[hit.t + 1], hit.v], [T[hit.t + 2], hit.w]]) push[j] = Math.max(push[j], need * Math.min(1, s * 1.5));
       }
@@ -856,6 +862,7 @@ export class MhPerson {
         g.setAttribute('att', new THREE.BufferAttribute(f.d.att, 4, true));
         if (f.rub) { g.setAttribute('clothZ', f.rub); yield* smoothFoldsSteps(g, late); }
         mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, inside: f.name === 'delantal' ? 0.22 : 0.8, sheen: sheenOf(f.name, f.wear.leather) })));
+        mesh.material.userData.U.hemCut.value = f.over ? 19 : 99;   // (its ragged hem not into what it hides, layerTops)
       }
       mesh.name = f.kind + ':' + f.name;
       if (f.kind === 'brows' || f.kind === 'lashes') mesh.renderOrder = 1;
