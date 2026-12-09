@@ -340,7 +340,7 @@ export class Overworld {
     // de entonces se olvida y se guarda así)
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
     // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
-    for (const [k, d] of deltas) if (d?.tilled && this.healBeds(d)) this.dirty.add(k);
+    for (const [k, d] of deltas) if (d?.tilled && !k.startsWith('u:') && this.healBeds(d)) this.dirty.add(k);
     // Lo cavado: los trozos que tienen algo (clave → su firma; ver digNote) y una cuenta que sube con cada cambio (la vista
     // rehace con ella los hoyos del suelo). Las alturas de las esquinas, guardadas mientras no cambie nada (ver cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;
@@ -1124,10 +1124,11 @@ export class Overworld {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (d && d.tilled[`${tx},${ty}`] !== undefined) return false;
     if (this.at('placed', tx, ty) || this.at('floor', tx, ty) || this.towerOf(tx, ty)) return false;
-    // (nor under a roof that is not glass, nor where a piece is drawn: it would end the bed once built, endBeds)
-    const r = this.at('roof', tx, ty), plan = d?.plan, k = `${tx},${ty}`;
-    if (r && parsePlaced(r)[0] !== GLASS_ROOF) return false;
-    if (plan && (plan['placed:' + k] || plan['floor:' + k] || (plan['roof:' + k] && plan['roof:' + k].id !== GLASS_ROOF))) return false;
+    // (nor under a rug or the foot of a bed, nor where a piece is drawn: it would end the bed once built, endBeds. A roof
+    // alone keeps its bed, as it always did: a porch on posts)
+    const plan = d?.plan, k = `${tx},${ty}`;
+    if (plan && (plan['placed:' + k] || plan['floor:' + k])) return false;
+    if (this.anchorOf(tx, ty) || this.rugAt(tx, ty)) return false;
     return !this.collidersNear(x, y).some(c => clashes(c, x, y, 0.45));
   }
   till(tx, ty) {
@@ -1187,10 +1188,13 @@ export class Overworld {
   }
   // A piece that stands on a bed ends it (the owner's rule, 2026-12-08): whatever path put it there (Nilo's enlargement
   // of the house, layHouse, never asked canPlace), its soil goes back to plain ground as untill leaves it, and what grew
-  // in it falls on the tile (onBedEnd: farm.js bedBuilt). A glass roof keeps its bed (greenhouse.js); what hangs stands
-  // on nothing. Every placing goes through here, so the hammer, the crew, creative and a guest's claims all share it
+  // in it falls on the tile (onBedEnd: farm.js bedBuilt). A roof keeps its bed (a glass one is a greenhouse, greenhouse.js;
+  // another, a porch on posts: tilling under it was always allowed); what hangs stands on nothing. Every placing goes
+  // through here, so the hammer, the crew, creative and a guest's claims all share it
   endBeds(tx, ty, id, rot = 0) {
-    if (id === GLASS_ROOF || layerOf(id) === 'hang') return;
+    const layer = layerOf(id);
+    if (layer === 'roof' || layer === 'hang') return;
+    if (layer === 'rug') { const r = rugRect(tx, ty, rot); for (let y = r.y0; y < r.y0 + r.h; y++) for (let x = r.x0; x < r.x0 + r.w; x++) this.endBed(x, y, true); return; }
     this.endBed(tx, ty, true);
     for (const [x, y] of extraTiles(id, tx, ty, rot)) this.endBed(x, y, true);
   }
@@ -1204,13 +1208,19 @@ export class Overworld {
     this.touchAround(tx, ty);
     return true;
   }
-  // Is there a piece on this bed? (a glass roof alone is a greenhouse: no)
-  bedBuilt(d, k) { const r = d.roof?.[k]; return !!(d.placed?.[k] || d.floor?.[k] || d.rug?.[k] || (r && parsePlaced(r)[0] !== GLASS_ROOF)); }
-  // Beds of a chunk with a piece on them (an old game, from before endBeds; a guest's older game): ended, with nothing
-  // dropped (its level stays: the piece has it). Only what the chunk has tilled is looked at. → how many
-  healBeds(d) {
+  // Is there a piece on this bed? A wall, a floor, the foot of a bed or a rug that covers it (a roof alone: no, endBeds)
+  bedBuilt(d, k) {
+    if (d.placed?.[k] || d.floor?.[k]) return true;
+    const [tx, ty] = k.split(',').map(Number);
+    return !!(this.anchorOf(tx, ty) || this.rugAt(tx, ty));
+  }
+  // Beds of a chunk with a piece on them (an old game, from before endBeds; a guest's older game): ended (its level stays:
+  // the piece has it). Loading, with nothing dropped; drop (the world holder, for a guest's older game), what grew falls as
+  // endBed lets it. Only what the chunk has tilled is looked at. → how many
+  healBeds(d, drop = false) {
     let n = 0;
     if (d?.tilled) for (const k in d.tilled) if (this.bedBuilt(d, k)) {
+      if (drop) { const [tx, ty] = k.split(',').map(Number); try { this.onBedEnd?.(tx, ty, d, k); } catch (e) { console.warn(e); } }
       delete d.tilled[k];
       for (const f of [d.crops, d.wet, d.moist, d.mulch, d.weeds, d.cover]) if (f) delete f[k];
       n++;

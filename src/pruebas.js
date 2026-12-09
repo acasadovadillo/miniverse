@@ -569,7 +569,7 @@ async function soloTests(game) {
     await until(() => inv().count('semilla_trigo') > seeds, 4000, 'the seed to be picked up');
     w().setTile(tx, ty, 'air');
   });
-  await test('arado (bed under a piece): a piece built on a bed ends it and drops its crop; a glass roof keeps it; no tilling under a plan; old games heal', async () => {
+  await test('arado (bed under a piece): a piece built on a bed ends it and drops its crop; a roof keeps it; no tilling under a plan; old games heal', async () => {
     await goTo(game, 60, 30);
     let tile = null;
     for (let r = 0; r < 12 && !tile; r++) for (let dx = -r; dx <= r && !tile; dx++) for (let dy = -r; dy <= r && !tile; dy++) if ([0, 1, 2, 3].every(e => w().canTill(60 + dx + e, 30 + dy))) tile = [60 + dx, 30 + dy];
@@ -583,14 +583,18 @@ async function soloTests(game) {
       check(d(tx + 1).tilled[k(tx + 1)] === undefined && !d(tx + 1).crops?.[k(tx + 1)], 'the floor left its bed');
       check(d(tx + 2).tilled[k(tx + 2)] !== undefined && d(tx + 2).crops?.[k(tx + 2)], 'a glass roof ended its bed');
       check(d(tx + 3).tilled[k(tx + 3)] !== undefined, 'the bed beside was ended');
+      // A roof on posts (a porch) keeps its bed, as before: no glass, but nothing stands on it
+      w().place(tx + 3, ty, 'tejado_paja'); check(d(tx + 3).tilled[k(tx + 3)] !== undefined && d(tx + 3).crops?.[k(tx + 3)], 'a porch roof ended its bed');
       const ids = game.gather.drops.slice(drops0).map(q => q.id);
       check(ids.includes('cloche') && ids.includes('semilla_trigo') && ids.includes('trigo'), `drops: ${ids}`);
       // No tilling where a piece is drawn
       w().setTile(tx + 3, ty, 'air'); (d(tx + 3).plan ||= {})['placed:' + k(tx + 3)] = { id: 'muro_madera', r: 0, by: 'me', w: 0 };
       check(!w().canTill(tx + 3, ty), 'tilled under a drawn wall'); delete d(tx + 3).plan['placed:' + k(tx + 3)];
       // An old game: a wall on a bed, healed once when the world is made from it
-      const old = new Map([['0,0', { removed: {}, tilled: { '3,3': 1, '4,3': 1 }, crops: { '3,3': { id: 'trigo', grow: 1 } }, placed: { '3,3': 'muro_madera' }, floor: {}, roof: {}, chest: {}, v: 0 }]]), OW = w().constructor, W = new OW(1, old), od = old.get('0,0');
+      // (a bed's foot and the far corner of a rug count; a porch roof's bed stays)
+      const old = new Map([['0,0', { removed: {}, tilled: { '3,3': 1, '4,3': 1, '5,3': 1, '7,4': 1, '11,11': 1 }, crops: { '3,3': { id: 'trigo', grow: 1 }, '5,3': { id: 'trigo', grow: 1 } }, placed: { '3,3': 'muro_madera', '7,3': 'cama' }, floor: {}, roof: { '5,3': 'tejado_paja' }, rug: { '10,10': 'alfombra@3' }, chest: {}, v: 0 }]]), OW = w().constructor, W = new OW(1, old), od = old.get('0,0');
       check(od.tilled['3,3'] === undefined && !od.crops['3,3'] && od.tilled['4,3'] !== undefined && W.dirty.has('0,0'), JSON.stringify(od));
+      check(od.tilled['5,3'] !== undefined && od.crops['5,3'] && od.tilled['7,4'] === undefined && od.tilled['11,11'] === undefined, JSON.stringify(od.tilled));
     } finally { for (const x of xs) { w().setTile(x, ty, 'air'); for (const f of ['crops', 'moist', 'soil', 'plan']) delete d(x)[f]?.[k(x)]; w().touchAround(x, ty); } game.gather.drops.length = drops0; }
   });
   await test('pisotear: saltar sobre tierra labrada sin plantar la deshace', async () => {
