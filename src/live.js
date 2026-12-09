@@ -984,6 +984,9 @@ export class Live {
     let mine = this.guest && this.game.chestlock ? this.game.chestlock.unecho(k, ops) : ops;   // (not what this game sent of a chest a moment ago, coming back: chestlock.js)
     if (this.guest && this.game.vehicles?.box) try { mine = this.game.vehicles.box.own(k, mine); } catch (e) { reportFault(e, 'CarBox.own'); }   // (nor its glovebox or boot rolled back while it holds its lock: carbox.js)
     applyOps(w.delta(cx, cy, true), mine);
+    // (whoever decides: a piece a guest's older game put on a bed, or a bed it tilled under a roof, ends here, and that goes
+    // to everybody; scenes.js endBeds)
+    if (!this.guest && ops.some(([f]) => f === 'placed' || f === 'floor' || f === 'roof' || f === 'rug' || f === 'tilled')) w.healBeds(w.delta(cx, cy));
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
     // (and a vehicle's record, or what is kept in it: its model is its own, world/vehiclerec.js)
