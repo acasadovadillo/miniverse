@@ -27,7 +27,7 @@ export const skinOn = () => ON;
 export function setSkin(on) { ON = !!on && SKIN5; }
 export const skinKey = () => (ON ? '-sk5' : '');
 
-const RED = [0.2, -0.14, -0.16], YELLOW = [0.05, 0.02, -0.16], SHAVE = [0.74, 0.8, 0.9];   // (per channel, at full strength)
+const RED = [0.2, -0.14, -0.16], YELLOW = [0.03, 0.01, -0.08], SHAVE = [0.74, 0.8, 0.9];   // (per channel, at full strength)
 const lum = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // The look's numbers (person.js colour): tone and hair colours (linear), a grown man or not, the age 0..1 (30 to 75 years)
@@ -66,8 +66,8 @@ export function fleshAttribute(D, v, rmap, m) {
       const tip = blob(ax, y - nose[1] - 0.04, 0.16, 0.18) * ss(nose[2] - 0.55, nose[2] - 0.25, z);
       const wing = blob(ax - 0.14, y - nose[1] + 0.01, 0.08, 0.09) * ss(nose[2] - 0.65, nose[2] - 0.35, z);
       const ears = ss(0.6, 0.68, ax) * band(y, e[1] - 0.6, e[1] + 0.3, 0.08) * (1 - ss(-0.2, 0.2, z - e[2])), flap = ears * ss(0.72, 0.8, ax);   // (the ear's flap, off the head's side)
-      const lips = (1 - ss(0.2, 0.3, ax)) * band(y, mouth - 0.1, mouth + 0.06, 0.025) * ss(-0.5, -0.25, dz);
-      red = Math.max(cheek, 0.85 * tip, 0.8 * wing, 0.85 * ears, 0.9 * lips);
+      const lips = (1 - ss(0.15, 0.24, ax)) * band(y, mouth - 0.1, mouth + 0.06, 0.025) * ss(-0.5, -0.25, dz);
+      red = Math.max(cheek, 0.6 * tip, 0.6 * wing, 0.8 * ears, 0.6 * lips);
       yel = (1 - ss(0.35, 0.55, ax)) * band(y, e[1] + 0.35, e[1] + 1.15, 0.12) * front;
       thin = Math.max(flap, 0.7 * wing);
     }

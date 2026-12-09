@@ -11,10 +11,10 @@ export const CURVA = { exp: 2.2, pot: 1.15, con: 0.4, sat: 1.08 };
 // su zona, para que con la cámara baja no se vea el corte. Devuelve el tono que debe usar el renderer.
 let TONE = THREE.AgXToneMapping;
 // The skin's own curve (plan "personajes realistas", batch 5; three/skinlook.js): the same, but in the shade the colour's
-// floor is 0.85, not 0.62, so the half of a face in shadow keeps its colour instead of going ash. GLSL, SkinToneMapping
+// floor is 0.78, not 0.62, so the half of a face in shadow keeps its colour instead of going ash. GLSL, SkinToneMapping
 // (color); '' if three's chunk has changed. Only the skin's programs use it: the world keeps its curve
 export let SKIN_TONE_GLSL = '';
-export const SKIN_SAT = 0.85;
+export const SKIN_SAT = 0.78;
 {
   const C = THREE.ShaderChunk, chunk = C.tonemapping_pars_fragment, m = chunk.match(/vec3 AgXToneMapping\( vec3 color \) \{[\s\S]*?\n\}/), hueco = /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/;
   const sig = 'color = agxDefaultContrastApprox( color );', f = n => n.toFixed(4);
