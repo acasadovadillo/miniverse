@@ -199,6 +199,10 @@ const BEARD_CUT = 0.75;
 // (batch 3: how round a straight lock's card still is (the curls' and the beards' keep 1): the volume's normals give the mass
 // its shape now, and a tube per card broke its band of light into planks; and how much more the highlight, one band now)
 const ROUND_K = 0.45, SPEC_UP = 1.35;
+// (the sun's shadow read from 3.5 cm out along the mass's way out: at 2.3 cm a texel the hair's own cards shaded each other
+// whole or not at all, so a few lit ones stood out as pale planks. A hat's brim, a roof, a tree are farther and still shade)
+const SKY_WHITE = '0.026', SKY_TINT = '0.22';   // (the sky's band: how much white, how much of the hair's colour)
+const SHADOW_OUT = 0.035, shadowOut = chunk => chunk.replaceAll('directionalLightShadows[ i ].shadowNormalBias', `( directionalLightShadows[ i ].shadowNormalBias + ${SHADOW_OUT} )`);
 // Alpha-to-coverage for the cut cards: only in a renderer that draws with MSAA into a canvas that is not see-through (the
 // game's; not with ?q=low, nor the creator's, the portraits' and the icons' canvases, whose partial alpha would show)
 // (three asks the browser for a see-through canvas always, so the canvas itself does not tell: engine.js marks its renderer)
@@ -206,6 +210,9 @@ const ROUND_K = 0.45, SPEC_UP = 1.35;
 // as it is and lets no alpha go down, or the page would show through the hair's edges)
 const COVERED = { alphaToCoverage: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
 export const hairA2C = r => HAIR2 && !!r?.msaaOpaque;
+// (the fur's hairs, the hairline's and the beard's grain: in the creator and the portraits too, where they are seen largest.
+// Over the skin the pixel stays whole (COVERED); only the fur's own outline against nothing lets a little of the page in)
+const furA2C = r => HAIR2 && (r?.msaaOpaque ?? !!r?.getContext().getContextAttributes()?.antialias);
 function hairMaterial(soft, beard = false) {
   const U = {
     solidK: { value: beard ? BEARD_SOLID : 1 }, roundK: { value: 1.1 },
@@ -223,10 +230,11 @@ function hairMaterial(soft, beard = false) {
     // (the cut pass's edges as coverage in the game's MSAA: 5 steps of edge, no grain; elsewhere cut as before)
     if (!soft && hairA2C(r)) sh.fragmentShader = '#ifdef HAIR2\n#define HAIR_A2C\n#endif\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hdir; attribute vec4 hk; varying vec3 vHDir; varying vec4 vHk;')
+      .replace('#include <shadowmap_vertex>', `#ifdef HAIR2\n${shadowOut(THREE.ShaderChunk.shadowmap_vertex)}\n#else\n#include <shadowmap_vertex>\n#endif`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHk = hk; vHDir = normalize((modelViewMatrix * vec4(hdir, 0.0)).xyz);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 hairC, greyC, hlC; uniform float greyK, hlK, rootK, specK, solidK, roundK; varying vec3 vHDir; varying vec4 vHk;
-float hairSpec = 1.0, hairShift = 0.0, hairRound = 0.0, hairSpecW = 1.0;`)
+float hairSpec = 1.0, hairShift = 0.0, hairRound = 0.0, hairSpecW = 1.0, hairSky = 0.0;`)
       .replace('#include <map_fragment>', `
 vec4 s4 = texture2D(map, vMapUv${beard ? ', ' + BEARD_BIAS : ''});   // (a beard's, a little blurred: its strands, thinner than a pixel, merge into locks)
 float along = vHk.x, crand = vHk.y, ao = vHk.z, occ = vHk.w;
@@ -281,6 +289,10 @@ hairShift = (h1 - 0.5) * 0.06 + (crand - 0.5) * 0.14 * min(1.0, roundK);   // (s
 hairShift = (h1 - 0.5) * 0.08 + (crand - 0.5) * 0.14;   // (mostly per lock: the band of light runs across the hair, broken lock by lock)
 #endif
 hairSpec = (colN == 4.0 ? 0.35 : 1.0) * (0.55 + 0.45 * s4.r) * shade;
+#ifdef HAIR2
+hairSpec *= 0.45 + 0.9 * h1 * h1;   // (strand by strand, not the whole card alike)
+hairSky = (colN == 4.0 ? 0.5 : 1.0) * (0.4 + 0.6 * s4.r) * (0.35 + 0.65 * sqrt(shade));
+#endif
 ${soft ? `if (diffuseColor.a > ${beard ? BEARD_CUT + 0.01 : 0.46} || diffuseColor.a < 0.03) discard;` : ''}`)
       // (cut out at a fixed threshold; what it leaves, the soft pass blends. A threshold changing from pixel to pixel (a
       // dither) was tried in the polish: it left grain at 1x, with no frames to average it over)
@@ -308,15 +320,23 @@ vec3 nonPerturbedNormal = normal;`)
 		float s1 = pow(max(0.0, 1.0 - t1 * t1), 48.0 * hairSpecW), s2 = pow(max(0.0, 1.0 - t2 * t2), 12.0 * hairSpecW);   // (pelo5: broader, so the sheen reads as one band over the mass)
 		float vis = saturate(dot(geometryNormal, directLight.direction) * 1.6 + 0.35);
 #ifdef HAIR2
-		// (as wide as it gets, as bright in all; the broad band of the hair's colour up, the sharp white one down: on dark hair
-		// it lit a few cards of a parting as white planks)
+		// (as wide as it gets, as bright in all; the broad band of the hair's colour up, the sharp white one down, most on dark
+		// hair, whose few lit cards read as white planks)
 		vis *= sqrt(hairSpecW);
-		float k1 = 0.065, k2 = ${(0.16 * SPEC_UP).toFixed(3)};
+		float k1 = 0.065 * mix(0.35, 1.0, smoothstep(0.01, 0.12, dot(material.diffuseColor, vec3(0.333)))), k2 = ${(0.16 * SPEC_UP).toFixed(3)};
 #else
 		float k1 = 0.1, k2 = 0.16;
 #endif
 		reflectedLight.directSpecular += directLight.color * vis * specK * hairSpec * (k1 * s1 + k2 * s2 * min(material.diffuseColor * 3.0, vec3(1.0)));
 	}`));
+    // (batch 3: and the sky's light along the strands, a soft band where they turn across the eye, also in the shade, where black hair was a hole:
+    // once a pixel, as strong as the light from all round here (the hemisphere's), darkened after by the roofs and the trees)
+    if (HAIR2) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{
+  vec3 Ts = normalize(vHDir), Hs = normalize((viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz + geometryViewDir);
+  float ts = dot(normalize(Ts + geometryNormal * hairShift), Hs);
+  reflectedLight.indirectSpecular += irradiance * hairSky * specK * pow(max(0.0, 1.0 - ts * ts), 5.0) * (${SKY_WHITE} + min(material.diffuseColor, vec3(0.5)) * ${SKY_TINT});
+}`);
     // (the cut pass is opaque where it draws: a see-through canvas (the creator's) would show its partial alpha as white)
     if (!soft) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef HAIR_A2C\ngl_FragColor.a = hairCov;\n#else\ngl_FragColor.a = 1.0;\n#endif');
     lightPeople(sh, r, PLACE);   // (where it stands: peoplelight.js)
@@ -478,9 +498,9 @@ function furMaterial() {
   m.userData.env = 0.05;
   m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
-    // (in the game's MSAA each hair covers what of the pixel it does: a hair under a pixel is faint, not a whole dot. At a
+    // (in MSAA each hair covers what of the pixel it does: a hair under a pixel is faint, not a whole dot. At a
     // zone's edge, where the hairs are few and fine, the sand of dots was the hairline's and the beard's grain)
-    if (hairA2C(r)) sh.fragmentShader = '#ifdef HAIR2\n#define HAIR_A2C\n#endif\n' + sh.fragmentShader;
+    if (furA2C(r)) sh.fragmentShader = '#ifdef HAIR2\n#define HAIR_A2C\n#endif\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fur; varying vec3 vFur; varying vec2 vFuv;\n#ifdef HAIR2\nattribute vec2 fdir; uniform vec3 furFall; varying vec2 vFdir; varying vec3 vFT;\n#endif')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vFur = fur; vFuv = uv;
@@ -519,7 +539,8 @@ for (int j = 0; j <= 1; j++) for (int i = 0; i <= 1; i++) {
   if (h.z > vFur.y) continue;
   vec2 d = cc + 0.15 + 0.7 * h.xy - fu;
 #ifdef HAIR2
-  d = vec2(dot(d, fq), dot(d, fd)) * sq;   // (across, along: the stroke at most ~0.6 of a cell from its middle, inside the cells looked at)
+  d = vec2(dot(d, fq), dot(d, fd));
+  d = (d + vec2(-d.y, d.x) * (h.x - 0.5) * 0.9) * sq;   // (across, along, each turned a little its own way, or they read as bricks: the stroke at most ~0.6 of a cell from its middle, inside the cells looked at)
 #endif
   float dd = dot(d, d);
   if (dd < best) { best = dd; hid = h.z / max(vFur.y, 0.001); bestAl = d.y; }
@@ -678,7 +699,7 @@ function* shellMeshSteps(bg, kind, wAttr, zones, n, L, den, r, lean, fall, withM
   if (!tri.length) return null;
   const m = sel.length, P = new Float32Array(m * n * 3), N = new Float32Array(m * n * 3), UVs = new Float32Array(m * n * 2), F = new Float32Array(m * n * 3);
   const f = new THREE.Vector3(...fall).normalize(), nn = new THREE.Vector3(), d = new THREE.Vector3();
-  const FD = HAIR2 ? yield* fallInDots(pos, nor, uv, sel, tri, f, late) : null;
+  const FD = HAIR2 && lean > 0.1 ? yield* fallInDots(pos, nor, uv, sel, tri, f, late) : null;
   for (let l = 0; l < n; l++) {
     if (late()) yield;
     const h = (l + 1) / n;
