@@ -78,6 +78,7 @@ export class Farm {
     this.told = Number.isFinite(save.gardenNews) ? save.gardenNews : -1; this.tellT = 0;
     this.warned = -1; this.forget(); this.lands.clear(); this.days = {}; this.cals = []; this.frosts.clear();
     if (!this.world.layers.includes(this.layer)) this.world.layers.push(this.layer);
+    this.world.onBedEnd = (tx, ty, d, k) => this.bedBuilt(tx, ty, d, k);
   }
   save(out) { out.can = this.can; if (this.told >= 0) out.gardenNews = this.told; }
 
@@ -839,6 +840,19 @@ export class Farm {
     return `<p class="j-note"><b>${t('farm.almanac.title')}</b><br>${t('farm.almanac.here', { mean: r(a.mean), min: r(a.min), max: r(a.max) })}${a.min <= 2 ? ' ' + t('farm.almanac.tonight_frost') : ''}${a.level > OPEN ? ' ' + t('farm.almanac.under') : ''}<br>${t('farm.almanac.nights', { list: nights })}${beds ? '<br>' + t('farm.almanac.soil', a.soil) + '<br>' + t('farm.almanac.pests', a.pests) : ''}<br>${t('farm.almanac.help')}<br>${t('farm.almanac.glass_help')}<br>${t('farm.almanac.soil_help')}<br>${t('farm.almanac.trees_help')}${this.pests.hard ? '<br>' + t('farm.almanac.pests_help') : ''}</p>${rows}`;
   }
 
+  // A piece has been built on a bed (scenes.js endBed): what grew in it is not lost. Ripe, its harvest; growing, its seed,
+  // as the scythe leaves it (cut); dead, nothing. A cloche comes back. Before the bed goes: d, k still have it
+  bedBuilt(tx, ty, d, k) {
+    const c = d.crops?.[k], drops = [];
+    if (d.cover?.[k] && ITEMS[d.cover[k]]) drops.push(d.cover[k]);
+    if (c && CROPS[c.id] && !c.dead) {
+      if (this.ready(c) && c.bolt === undefined) { const n = Math.max(1, yieldAt(c.id, this.health(c, d.soil?.[k]?.[2]))); for (let i = 0; i < n; i++) drops.push(c.id); }
+      else if (ITEMS[seedOf(c.id)]) drops.push(seedOf(c.id));
+    }
+    // (in the world, wherever the player is: a reform may end while in a cave)
+    for (const id of drops) this.game.gather?.addDrop({ id, x: tx + 0.5 + (Math.random() - 0.5) * 0.9, y: ty + 0.5 + (Math.random() - 0.5) * 0.9, z: 4, vz: 50 + Math.random() * 40, t: 0, scene: this.world });
+    if (c) this.forget();
+  }
   // Cut down a crop that is still growing: the tile stays tilled and its seed drops, to sow it again
   cut(tx, ty) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k];

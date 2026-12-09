@@ -339,6 +339,8 @@ export class Overworld {
     // (las casas tenían un candelabro por su cuenta, que se apagaba aparte: "c:x,y" en d.off. Ya no lo hay; lo que quede
     // de entonces se olvida y se guarda así)
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
+    // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
+    for (const [k, d] of deltas) if (d?.tilled && this.healBeds(d)) this.dirty.add(k);
     // Lo cavado: los trozos que tienen algo (clave → su firma; ver digNote) y una cuenta que sube con cada cambio (la vista
     // rehace con ella los hoyos del suelo). Las alturas de las esquinas, guardadas mientras no cambie nada (ver cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;
@@ -1122,6 +1124,10 @@ export class Overworld {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (d && d.tilled[`${tx},${ty}`] !== undefined) return false;
     if (this.at('placed', tx, ty) || this.at('floor', tx, ty) || this.towerOf(tx, ty)) return false;
+    // (nor under a roof that is not glass, nor where a piece is drawn: it would end the bed once built, endBeds)
+    const r = this.at('roof', tx, ty), plan = d?.plan, k = `${tx},${ty}`;
+    if (r && parsePlaced(r)[0] !== GLASS_ROOF) return false;
+    if (plan && (plan['placed:' + k] || plan['floor:' + k] || (plan['roof:' + k] && plan['roof:' + k].id !== GLASS_ROOF))) return false;
     return !this.collidersNear(x, y).some(c => clashes(c, x, y, 0.45));
   }
   till(tx, ty) {
@@ -1167,6 +1173,7 @@ export class Overworld {
   holeBeside(tx, ty) { return inBounds(tx + 0.5, ty + 0.5) && this.digChunks.size > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => this.digH(tx + i, ty + j) !== null); }
   place(tx, ty, id, rot = 0) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), layer = layerOf(id), d = this.delta(cx, cy, true);
+    this.endBeds(tx, ty, id, rot);
     this.setLevel(tx, ty, id);   // (antes de ponerlo: lo de antes en la casilla, sin altura, se distingue así)
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
@@ -1177,6 +1184,38 @@ export class Overworld {
     // (a wheelbarrow gets its id once, here: it keeps it while pushed and parked again, and the host arbitrates by it; barrow.js)
     if (id === BARROW.ID || id === CART.ID) (d.barrow ||= {})[`${tx},${ty}`] = { id: randomId(), l: [] };
     this.touchAround(tx, ty);
+  }
+  // A piece that stands on a bed ends it (the owner's rule, 2026-12-08): whatever path put it there (Nilo's enlargement
+  // of the house, layHouse, never asked canPlace), its soil goes back to plain ground as untill leaves it, and what grew
+  // in it falls on the tile (onBedEnd: farm.js bedBuilt). A glass roof keeps its bed (greenhouse.js); what hangs stands
+  // on nothing. Every placing goes through here, so the hammer, the crew, creative and a guest's claims all share it
+  endBeds(tx, ty, id, rot = 0) {
+    if (id === GLASS_ROOF || layerOf(id) === 'hang') return;
+    this.endBed(tx, ty, true);
+    for (const [x, y] of extraTiles(id, tx, ty, rot)) this.endBed(x, y, true);
+  }
+  endBed(tx, ty, drop = false) {
+    const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
+    if (d?.tilled?.[k] === undefined) return false;
+    if (drop) try { this.onBedEnd?.(tx, ty, d, k); } catch (e) { console.warn(e); }
+    delete d.tilled[k];
+    for (const f of [d.crops, d.wet, d.moist, d.mulch, d.weeds, d.cover]) if (f) delete f[k];   // (its soil is remembered and rests: farm.js restSoil)
+    this.dropLevel(tx, ty);
+    this.touchAround(tx, ty);
+    return true;
+  }
+  // Is there a piece on this bed? (a glass roof alone is a greenhouse: no)
+  bedBuilt(d, k) { const r = d.roof?.[k]; return !!(d.placed?.[k] || d.floor?.[k] || d.rug?.[k] || (r && parsePlaced(r)[0] !== GLASS_ROOF)); }
+  // Beds of a chunk with a piece on them (an old game, from before endBeds; a guest's older game): ended, with nothing
+  // dropped (its level stays: the piece has it). Only what the chunk has tilled is looked at. → how many
+  healBeds(d) {
+    let n = 0;
+    if (d?.tilled) for (const k in d.tilled) if (this.bedBuilt(d, k)) {
+      delete d.tilled[k];
+      for (const f of [d.crops, d.wet, d.moist, d.mulch, d.weeds, d.cover]) if (f) delete f[k];
+      n++;
+    }
+    return n;
   }
   // Plans (plans.js): drawn, begun or gone, nothing the chunk is made of changes
   planNote(cx, cy) { this.planV++; this.note(cx, cy); }
@@ -1239,6 +1278,7 @@ export class Overworld {
     } else {
       const layer = layerOf(id);
       if (was && layer === 'placed') { this.dropWell(tx, ty, parsePlaced(was)[0]); this.dropDeck(tx, ty, was); }   // (a big well replaced: before the new one sets its own heights)
+      this.endBeds(tx, ty, id);
       this.setLevel(tx, ty, id);
       if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;   // (lo que venía puesto ya no está: al quitar esto no vuelve)
       (d[layer] ||= {})[k] = id;
