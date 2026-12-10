@@ -27,13 +27,13 @@ export const skinOn = () => ON;
 export function setSkin(on) { ON = !!on && SKIN5; }
 export const skinKey = () => (ON ? '-sk5' : '');
 
-const RED = [0.2, -0.14, -0.16], YELLOW = [0.03, 0.01, -0.08], SHAVE = [0.74, 0.8, 0.9];   // (per channel, at full strength)
+const RED = [0.16, -0.11, -0.12], YELLOW = [0.03, 0.01, -0.08], SHAVE = [0.74, 0.8, 0.9];   // (per channel, at full strength)
 const lum = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // The look's numbers (person.js colour): tone and hair colours (linear), a grown man or not, the age 0..1 (30 to 75 years)
 export function skinUniform(v, tone, hairC, man, age) {
   const dark = 1 - THREE.MathUtils.smoothstep(lum(tone), 0.03, 0.3), hairDark = 1 - Math.min(1, lum(hairC) * 3);
-  v.set(man ? 0.75 * (0.45 + 0.55 * hairDark) * (1 - 0.5 * dark) : 0, 0.56 - 0.16 * dark, 1 - 0.55 * dark, 0.22 + 0.9 * age);
+  v.set(man ? 0.75 * (0.45 + 0.55 * hairDark) * (1 - 0.5 * dark) : 0, 0.56 - 0.16 * dark, 1 - 0.65 * dark, 0.22 + 0.9 * age);
   return v;
 }
 // The colour a vertex of the middle level takes for its zones (tone: a THREE.Color, changed; fl the flesh bytes x and y
@@ -69,7 +69,7 @@ export function fleshAttribute(D, v, rmap, m) {
       const lips = (1 - ss(0.15, 0.24, ax)) * band(y, mouth - 0.1, mouth + 0.06, 0.025) * ss(-0.5, -0.25, dz);
       red = Math.max(cheek, 0.6 * tip, 0.6 * wing, 0.8 * ears, 0.6 * lips);
       yel = (1 - ss(0.35, 0.55, ax)) * band(y, e[1] + 0.35, e[1] + 1.15, 0.12) * front;
-      thin = Math.max(flap, 0.7 * wing);
+      thin = Math.max(flap, 0.4 * wing);
     }
     for (const k of knees) { const d = Math.hypot(x - k[0], y - k[1], z - k[2]); if (d < 1.2) red = Math.max(red, 0.7 * Math.exp(-(d * d) / 0.3) * ss(k[2] - 0.25, k[2] + 0.15, z)); }
     for (const h of hands) { const d = Math.hypot(x - h[0], y - h[1], z - h[2]); if (d < 1) red = Math.max(red, 0.75 * Math.exp(-(d * d) / 0.12)); }
