@@ -21,6 +21,7 @@ import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { skinOn, skinKey, fleshTone } from '../skinlook.js';
+import { fingersOf, chains, bend } from './fingers.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
@@ -301,7 +302,7 @@ class MhShape {
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
       for (let i = 0; i < si.length; i++) si[i] = Math.max(0, toSkel[si[i]]);
-      if (o.name === 'body') { this.stage = 'fist'; this.fistAt = yield* fistMorph(g, si, sw, J, late); this.stage = 'parts'; }
+      if (o.name === 'body') { this.stage = 'fist'; this.fistAt = yield* fistMorph(g, si, sw, J, D, late); this.stage = 'parts'; }
       g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       g.computeBoundingSphere();
@@ -954,12 +955,12 @@ const CURL = 0.014, CURL_F = 11;   // m in and out, and how many to the head's r
 // The closed fist (a fist fight's guard and blows, actors.js P.fist): one more shape on the body, both hands, relative and
 // without normals (the fingers are folded into the hand bone: no bones to bend). Each hand's frame from its vertices: along
 // the forearm (u), across the knuckles (the widest way, A) and out of the palm (N: the side the thumb sticks out of the
-// palm's edge tells which, by the hand's handedness). Each finger (by how far its tip reaches at that place across) bends
+// palm's edge tells which, by the hand's handedness). Each finger (fingers.js: its own vertices, its own knuckles) bends
 // at three knuckles into the palm, a little closer to the others; the thumb (out past the index finger's edge) turns from
 // its root to lie across them. Returns the shape's index, or -1
-function* fistMorph(g, si, sw, J, late) {
+function* fistMorph(g, si, sw, J, D, late) {
   if (late()) yield;   // (what the body's skinning before took is its own)
-  const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion(), qr = new THREE.Quaternion();
+  const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), fr = new THREE.Vector3(), fs = new THREE.Vector3();
   const nr = g.attributes.normal;
   let any = false;
   for (const S of ['L', 'R']) {
@@ -983,13 +984,11 @@ function* fistMorph(g, si, sw, J, late) {
     const th = A.clone().multiplyScalar(ts);   // (the thumb's way: it is u × N for a right hand, the other way for a left one)
     if (S === 'R') N.crossVectors(th, u); else N.crossVectors(u, th);
     N.normalize();
-    let h0 = 0, edge = 0;
-    for (let j = 0; j < ids.length; j++) { H[j] = v.fromBufferAttribute(p, ids[j]).sub(w0).dot(N); if (T[j] > 0.85 * L) h0 += H[j]; if (T[j] > 0.8 * L) edge = Math.max(edge, X[j]); }
-    h0 /= Math.max(1, nc);
-    // (each finger's tip: the farthest t within 2 mm across, smoothed over the next bins)
-    const BIN = 0.002, B0 = -0.08, NB = 80, tip = new Float32Array(NB);
-    for (let j = 0; j < ids.length; j++) { const b = Math.round((X[j] - B0) / BIN); if (b >= 0 && b < NB && X[j] <= edge + 0.004) tip[b] = Math.max(tip[b], T[j]); }
-    const tipAt = x => { const b = Math.round((x - B0) / BIN); let m = 0; for (let k = b - 3; k <= b + 3; k++) if (k >= 0 && k < NB) m = Math.max(m, tip[k]); return m || L; };
+    let edge = 0;
+    for (let j = 0; j < ids.length; j++) { H[j] = v.fromBufferAttribute(p, ids[j]).sub(w0).dot(N); if (T[j] > 0.8 * L) edge = Math.max(edge, X[j]); }
+    if (late()) yield;
+    const F = fingersOf(D, S), C4 = chains(F, ids.length, j => D.body.rmap[ids[j]], T, X, H);
+    if (late()) yield;
     // (the thumb: what sticks out past the index finger's edge, its line through it (the main axis of those points), from 2 cm
     // before them to its tip; it is what joins that tip within 2 cm of the line (the mesh's own edges, and its seams' twins),
     // turned from its middle on, to lie along the curled fingers. By the side alone, its half over the palm stayed)
@@ -1034,29 +1033,19 @@ function* fistMorph(g, si, sw, J, late) {
       if ((j & 255) === 255 && late()) yield;
       const i = ids[j], t = T[j], x = X[j], h = H[j], tw = thW[j];
       let nt = t, nx = x, nh = h;
-      let rt = t, rx = x, rh = h, rn = 0;   // (the relaxed hand's place, and how far its finger has turned)
-      // (a finger: its knuckles at 50, 72.5 and 86% of the way to its tip, 85°, 100° and 60°, distal first, each blended over 6 mm)
-      const tp = tipAt(x), k0 = 0.5 * tp;
-      if (t > k0 - 0.006 && !thumb[j] && x < edge + 0.008) {   // (not the thumb, even where it is out of its turn: both made spikes)
-        const lf = tp - k0;
-        for (const [kt, ang] of [[k0 + 0.72 * lf, FIST_BEND[2]], [k0 + 0.45 * lf, FIST_BEND[1]], [k0, FIST_BEND[0]]]) {
-          const w = Math.min(1, Math.max(0, (t - kt + 0.003) / 0.006));   // (by where it is at rest: the joints nearer the hand have not moved it yet)
-          if (!(w > 0)) continue;
-          const a = ang * (w * w * (3 - 2 * w)), ca = Math.cos(a), sa = Math.sin(a), dt = nt - kt, dh = nh - h0;
-          nt = kt + dt * ca - dh * sa; nh = h0 + dt * sa + dh * ca;
-        }
-        const along = Math.min(1, Math.max(0, (t - k0) / Math.max(0.01, lf)));
-        nx = x - x * 0.2 * along;
-        // (relaxed: the same knuckles, a little, blended over 1 cm, more towards the little finger, the fingers less apart)
+      let rt = t, rx = x, rh = h, rn = 0, rc = null;   // (the relaxed hand's place, and how far its finger has turned)
+      // (a finger: its three knuckles 85°, 100° and 60°, each over 6 mm; the palm between two fingers, part of each's)
+      const vb = D.body.rmap[i], f1 = C4 && vb < F.of.length ? F.of[vb] : -1;
+      if (f1 > 0 && !thumb[j]) {   // (not the thumb, even where it is out of its turn: spikes)
+        const f2 = F.next[vb], w2 = f2 > 0 ? F.w[vb] : 0;
+        fr.set(t, x, h); bend(C4[f1], fr, FIST_BEND, 1, 0.003, 0.2);
+        if (w2 > 0) { fs.set(t, x, h); bend(C4[f2], fs, FIST_BEND, 1, 0.003, 0.2); fr.lerp(fs, w2); }
+        nt = fr.x; nx = fr.y; nh = fr.z;
+        // (relaxed: the same knuckles, a little, each over 1 cm, more towards the little finger, the fingers less apart)
         if (IDLE) {
-          const kf = Math.min(1.4, Math.max(0.8, 1.1 - 0.3 * x / Math.max(0.01, edge)));
-          for (const [kt, ang] of [[k0 + 0.72 * lf, HAND_BEND[2]], [k0 + 0.45 * lf, HAND_BEND[1]], [k0, HAND_BEND[0]]]) {
-            const w = Math.min(1, Math.max(0, (t - kt + 0.005) / 0.01));
-            if (!(w > 0)) continue;
-            const a = ang * kf * (w * w * (3 - 2 * w)), ca = Math.cos(a), sa = Math.sin(a), dt = rt - kt, dh = rh - h0;
-            rt = kt + dt * ca - dh * sa; rh = h0 + dt * sa + dh * ca; rn += a;
-          }
-          rx = x - x * 0.14 * along;
+          fr.set(t, x, h); rn = bend(C4[f1], fr, HAND_BEND, HAND_FINGER[f1], 0.005, 0.14);
+          if (w2 > 0) { fs.set(t, x, h); rn += (bend(C4[f2], fs, HAND_BEND, HAND_FINGER[f2], 0.005, 0.14) - rn) * w2; fr.lerp(fs, w2); }
+          rt = fr.x; rx = fr.y; rh = fr.z; rc = C4[f1];
         }
       }
       if (tw > 0) {
@@ -1078,7 +1067,7 @@ function* fistMorph(g, si, sw, J, late) {
         const qt = rt - t, qx = (rx - x) * ts, qh = rh - h, ex = u.x * qt + A.x * qx + N.x * qh, ey = u.y * qt + A.y * qx + N.y * qh, ez = u.z * qt + A.z * qx + N.z * qh;
         p.setXYZ(i, p.getX(i) + ex, p.getY(i) + ey, p.getZ(i) + ez);
         d[o] -= ex; d[o + 1] -= ey; d[o + 2] -= ez;
-        if (rn && nr) { v.fromBufferAttribute(nr, i); const a = v.dot(u), b = v.dot(N), ca = Math.cos(rn) - 1, sa = Math.sin(rn); v.addScaledVector(u, a * ca - b * sa).addScaledVector(N, a * sa + b * ca); nr.setXYZ(i, v.x, v.y, v.z); }
+        if (rn && nr) { fr.copy(u).multiplyScalar(rc.d.x).addScaledVector(th, rc.d.y).addScaledVector(N, rc.d.z); fs.copy(u).multiplyScalar(rc.n.x).addScaledVector(th, rc.n.y).addScaledVector(N, rc.n.z); v.fromBufferAttribute(nr, i); const a = v.dot(fr), b = v.dot(fs), ca = Math.cos(rn) - 1, sa = Math.sin(rn); v.addScaledVector(fr, a * ca - b * sa).addScaledVector(fs, a * sa + b * ca); nr.setXYZ(i, v.x, v.y, v.z); }
       }
     }
   }
@@ -1090,7 +1079,8 @@ function* fistMorph(g, si, sw, J, late) {
 }
 const JAW_REST = 0.08;   // (MakeHuman's lips at rest are a hair apart: the jaw that much more shut while not talking)
 const WARM_SHUT = 0.6;   // (the warm face up to this keeps the lips shut, with the jaw shut as above: no teeth to draw, MhBody.face)
-const HAND_BEND = [0.3, 0.42, 0.24], HAND_THUMB = 0.22;   // rad: a relaxed hand's knuckles, from the hand's (by finger, 0.8 to 1.4 of it); how much of the fist's thumb turn it has
+const HAND_BEND = [0.3, 0.42, 0.24], HAND_THUMB = 0.22;   // rad: a relaxed hand's knuckles, from the hand's (times HAND_FINGER, by finger); how much of the fist's thumb turn it has
+const HAND_FINGER = [0, 0.8, 1, 1.1, 1.2];   // (thumb, index, middle, ring, little)
 const FIST_LOW = [1.4, 0.55, 0.85];   // the low body's fist: the hand's bone scaled across the palm, along it, across the knuckles (MhBody.fistHands)
 const shows = o => o.visible && (o.isMesh || o.children.some(shows));   // (something drawn hangs from it)
 const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns
