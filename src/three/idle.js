@@ -23,7 +23,7 @@ const STANCES = {
   belt: { L: { u: [0.42, -0.87, -0.2], f: [-0.49, -0.66, 0.58], hand: [0, 0, 0] } },
   back: { R: { u: [0.2, -0.94, -0.28], f: [-0.7, -0.62, -0.36], hand: [0, 0, 0] }, L: { u: [0.2, -0.94, -0.24], f: [-0.68, -0.66, -0.36], hand: [0, 0, 0] } },
   front: { R: { u: [0.18, -0.96, 0.16], f: [-0.58, -0.62, 0.54], hand: [0, 0, 0] }, L: { u: [0.18, -0.96, 0.13], f: [-0.58, -0.66, 0.48], hand: [0, 0, 0] } },
-  cross: { R: { u: [0.17, -0.89, 0.44], f: [-0.92, 0.17, 0.35], hand: [0, 0, 0] }, L: { u: [0.24, -0.91, 0.32], f: [-0.96, 0.02, 0.18], hand: [0, 0, 0] } },
+  cross: { R: { u: [0.17, -0.89, 0.42], f: [-0.94, 0.15, 0.27], hand: [0, 0, 0] }, L: { u: [0.24, -0.91, 0.32], f: [-0.96, 0.02, 0.18], hand: [0, 0, 0] } },
 };
 // (by temper: neighbours.js PEOPLE temper; the rest by a seed of who they are)
 const BY_TEMPER = { gruff: ['cross', 'belt'], wry: ['belt', 'back'], kind: ['front', 'back'], cheerful: ['belt', 'hang'], shy: ['front', 'hang'] };
