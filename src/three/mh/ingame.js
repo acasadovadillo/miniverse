@@ -15,7 +15,8 @@ import { loadMh, proxy, garment } from './data.js';
 import { MhPerson, limitTextures } from './person.js';
 import { restPose, BONES, hasRig, baseSkin } from './rig.js';
 import { MH_ON } from './folk.js';
-import { HAIR_STYLE } from './hair.js';
+import { HAIR_STYLE, HAIR2, LOW_HAIR, LOW_HULL, lowHairShader } from './hair.js';
+import { opcion } from '../../opciones.js';
 import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
@@ -46,7 +47,11 @@ const TEX_SIDE = 1024;         // the game's textures (the creator's are 2048)
 const KEEP = ['blink', 'jaw_open', 'pucker'];
 // (parts the game does not draw: the cornea's shine, the tongue and the beard's soft second pass, a draw of its own that
 // does not show from metres away; the hair's stays: without it the hair looks thin, even from a few metres)
-const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft');
+// (batch 3: with the hair's cut cards drawn by alpha-to-coverage, hair.js, the hair's soft pass too: the cut pass covers what
+// it blended, a draw less per near person (MhBody world: only there; the portraits, the Character page and the inventory's figure, on
+// see-through canvases, draw it). HAIR_SOFT.game: drawn all the same (?hair2=0, ?q=low: no MSAA; or a test))
+export const HAIR_SOFT = { game: !HAIR2 || opcion('q') === 'low' };
+const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft'), WORLD_DROP = n => !HAIR_SOFT.game && n.startsWith('ownhairsoft');
 // What a part is, by its name (person.js): the clothes (P3's garments; the provisional MakeHuman ones), the hair and the
 // beard (P4's cards, cut and soft passes; MakeHuman's), the brows, the rest
 // (P4's fur shells, ownshell:hair and ownshell:beard, near only: on the head bone like the cards, and their colour and
@@ -57,6 +62,7 @@ const softPass = n => /soft:/.test(n);
 const CURLY = new Set(['rizado', 'afro']);   // (hair.js styles drawn as one mass at the middle level)
 export const LEVEL_M = [8, 30];    // m: near under the first, middle under the second
 export const NEAR_MAX = 6;         // people drawn whole at once
+const LOW_HAIRSHADE = 0.4;        // how much darker the middle level's skin under the hair's shade (hair.js hairShadeSteps)
 const EDGE_REACH = 0.045, EDGE_SHADE = 0.35;   // m from a garment's edge the skin is in its shade, and how much at most (clothShade)
 const LOW_OCC = 0.6;               // how much the baked occlusion darkens the middle level's colours (lowGeometry)
 const NECK_X = 0.075;              // m either side of the neck's bone (in the spine: the throat is 10-15 cm in front of it): the neck's skin, not the shoulders' (lowGeometry)
@@ -181,6 +187,7 @@ function lowMaterial(skinMat) {
   if (m) return m;
   const meanY = skinMat.userData.U?.meanY || { value: new THREE.Vector3(0.5, 0.35, 0.28) };
   m = new THREE.MeshStandardMaterial({ map: skinMat.map, roughness: 0.78, side: THREE.DoubleSide });   // (both sides: the hair's cards)
+  if (HAIR2) m.defines = { HAIR2: '' };
   m.onBeforeCompile = (sh, r) => {
     sh.uniforms.meanY = meanY;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLc = lc;');
@@ -188,7 +195,12 @@ function lowMaterial(skinMat) {
 vec3 dt = texture2D(map, vMapUv).rgb / meanY;
 float dl = dot(dt, vec3(0.2126, 0.7152, 0.0722));
 diffuseColor.rgb = vLc.rgb * mix(vec3(1.0), mix(vec3(dl), dt, ${skinOn() ? '0.5' : '0.35'}), max(vLc.a, 0.0));   // (batch 5: more of the photo's colour)
-if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)`);
+#ifdef HAIR2
+if (((vLc.a < -0.5 && vLc.a > -1.5) || vLc.a < -2.5) && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (-1 the robe, -3 the hull; -2 the hair's cards: both sides lit)
+#else
+if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)
+#endif`);
+    lowHairShader(sh);   // (the hair's strands and band of light, batch 3)
     lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
   };
   // (left for batch 6, which wants no jump between levels: in the shade this one's skin goes a little greyer than the near
@@ -321,7 +333,7 @@ class MhShape {
     let front = J.spine.z + 0.1;
     for (let i = 0; i < bp.count; i++) if (Math.abs(bp.getY(i) - ys) < 0.03 && Math.abs(bp.getX(i)) < 0.05) front = Math.max(front, bp.getZ(i));
     this.bellyFront = front - J.spine.z;
-    this.tris0 = this.parts.reduce((a, p) => a + p.g.index.count / 3, 0);
+    this.tris0 = this.parts.filter(p => !WORLD_DROP(p.name)).reduce((a, p) => a + p.g.index.count / 3, 0);
     this.low = rig.lod ? yield* this.lowGeometry(rig.lod, g0, toSkel, body) : null;
     this.tris1 = this.low ? this.low.index.count / 3 : this.tris0;
     this.stage = 'upload';
@@ -465,6 +477,7 @@ class MhShape {
     // (batch 5, skinlook.js: the skin's zones as the near skin paints them, from its nearest vertex: redder cheeks, nose,
     // ears, lips, knuckles and knees, a yellower forehead, a grown man's shave)
     const fl = skinOn() && body.g.attributes.flesh, bz = fl && body.g.attributes.beardZone, k5 = U(this.skinMat).sk5?.value, zoned = new THREE.Color();
+    const hs = HAIR2 ? body.g.attributes.hairShade : null, shadeAt = hs ? new Float32Array(nv) : null;
     for (let i = 0; i < nv; i++) {
       if ((i & 63) === 0 && late()) yield;
       const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], b = B.near(x, y, z, 0.03);
@@ -498,11 +511,13 @@ class MhShape {
       else if (f) { c = tone.clone().lerp(f.d, 0.6); a = 0; }
       else if (g) { c = gl.tear ? worn(g.d, gl.tear, x, y, z, tone) : g.d; a = 0; push[i] = out_(g, 0.04) + 0.004; }
       else if (sk && Math.hypot(x, z - this.J.body.z) < sk.r) { c = sk.c.clone().multiplyScalar(0.55); a = 0; }
-      else if (bd) { c = bd.d; a = 0; push[i] = out_(bd, 0.012); }
-      else if (h) { c = hairC; a = 0; push[i] = out_(h, 0.05) + 0.003; }
+      else if (bd) { c = bd.d; a = HAIR2 ? LOW_HAIR : 0; push[i] = out_(bd, 0.012); }
+      else if (h) { c = hairC; a = HAIR2 ? LOW_HAIR : 0; push[i] = out_(h, 0.05) + 0.003; }
+      else if (hs && b) shadeAt[i] = hs.getX(b.d);   // (skin under the hair's shade: darker below, hairShade)
       const k = ao ? 1 - LOW_OCC * ao[i] : 1;   // (the baked occlusion, peoplelight.js: under the chin, the eyes' sockets, the armpits)
       out[i * 4] = c.r * k; out[i * 4 + 1] = c.g * k; out[i * 4 + 2] = c.b * k; out[i * 4 + 3] = a;
     }
+    if (shadeAt) for (let i = 0; i < nv; i++) if (shadeAt[i] > 0) for (let k = 0; k < 3; k++) out[i * 4 + k] *= 1 - LOW_HAIRSHADE * shadeAt[i];
     // The vertices: the body's, the eyes' plugs, the hair's and the beard's cards
     const plugs = this.eyePlugs(tri, pv, eyes, rm, d.uv);
     // (of the hair's cards only those that stand off the head, a fringe, long hair, a tail: more than 2 cm out; the rest is
@@ -545,7 +560,7 @@ class MhShape {
         const r = at + i, ci = hat ? two[att.getX(i) > 0.5 ? 1 : 0] : c;
         pos[r * 3] = a.getX(i); pos[r * 3 + 1] = a.getY(i); pos[r * 3 + 2] = a.getZ(i);
         nor[r * 3] = nr.getX(i); nor[r * 3 + 1] = nr.getY(i); nor[r * 3 + 2] = nr.getZ(i);
-        lc[r * 4] = ci.r; lc[r * 4 + 1] = ci.g; lc[r * 4 + 2] = ci.b; lc[r * 4 + 3] = 0;
+        lc[r * 4] = ci.r; lc[r * 4 + 1] = ci.g; lc[r * 4 + 2] = ci.b; lc[r * 4 + 3] = HAIR2 && !hat ? LOW_HAIR : 0;
         si[r * 4] = head; sw[r * 4] = 1;
       }
       for (let t = 0; t < ix.length; t++) index.push(at + ix[t]);
@@ -558,7 +573,9 @@ class MhShape {
         if ((v & 127) === 0 && late()) yield;
         const r = at + v, x = robe.pos[v * 3], y = robe.pos[v * 3 + 1], z = robe.pos[v * 3 + 2], nz = robe.nor[v * 3 + 2];
         // (the hull a little lighter than the painted hair: the near one's shine lifts a dark hair's mass)
-        let c = robe === hull ? (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v]).addScalar(0.03 + 0.12 * hull.lift[v]) : null, tr = 0;
+        // (batch 3: by the hair's own colour, not a grey added: the band of light, hair.js lowHairShader, lifts it; a black afro
+        // read as a grey helmet)
+        let c = robe === hull ? (HAIR2 ? (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v] + 0.6 * hull.lift[v]).addScalar(0.008) : (hairC || tone).clone().multiplyScalar(1.1 * hull.shade[v]).addScalar(0.03 + 0.12 * hull.lift[v])) : null, tr = 0;
         for (const reach of [0.1, 0.3]) for (let L = layers.length - 1; L >= 0 && !c; L--) {
           const Ly = layers[L];
           if (robe === panel ? !Ly.apron : Ly.upper || Ly.scarf || (Ly.apron && (nz < 0.35 || reach > 0.1))) continue;
@@ -568,7 +585,7 @@ class MhShape {
         c = c ? (tr ? worn(c, tr, x, y, z, tone) : c) : tone;
         for (let k = 0; k < 3; k++) { pos[r * 3 + k] = robe.pos[v * 3 + k]; nor[r * 3 + k] = robe.nor[v * 3 + k]; }
         for (let k = 0; k < 4; k++) { si[r * 4 + k] = robe.si[v * 4 + k]; sw[r * 4 + k] = robe.sw[v * 4 + k]; }
-        lc[r * 4] = c.r; lc[r * 4 + 1] = c.g; lc[r * 4 + 2] = c.b; lc[r * 4 + 3] = -1;
+        lc[r * 4] = c.r; lc[r * 4 + 1] = c.g; lc[r * 4 + 2] = c.b; lc[r * 4 + 3] = HAIR2 && robe === hull ? LOW_HULL : -1;
       }
       for (const t of robe.tris) index.push(at + t);
       at += robe.n;
@@ -776,7 +793,8 @@ function lazy(sk) {
 
 // A MakeHuman body for one person of the game, worn on that person's ring skeleton (r: real/persona.js build)
 export class MhBody {
-  constructor(look, mh, r) {
+  // (world: drawn by the game's own renderer: without the hair's soft pass, WORLD_DROP)
+  constructor(look, mh, r, world = false) {
     const t0 = performance.now(), S = (this.shape = shapeFor(look, mh)), J = S.J;
     this.r = r; this.height = S.height; this.eyeY = S.eyeY; this.bellyFront = S.bellyFront; this.exNames = S.exNames; this.fistAt = S.fistAt ?? -1; this.fist = 0;
     // The persona's bones moved to the MakeHuman joints (each relative to its parent; the skirt at the hips)
@@ -804,7 +822,7 @@ export class MhBody {
     // them, the tool in the hand, the backpack, the tools on the body, the belly)
     r.root.add(byName.body);
     this.near = new THREE.Group(); this.near.name = 'mh-near';
-    this.parts = S.parts.map(p => {
+    this.parts = (world ? S.parts.filter(p => !WORLD_DROP(p.name)) : S.parts).map(p => {
       const s = new THREE.SkinnedMesh(p.g, p.mat);
       s.name = p.name; s.renderOrder = p.order; s.castShadow = p.shadow; s.receiveShadow = true;
       s.boundingSphere = p.g.boundingSphere.clone(); s.boundingSphere.radius += 0.25;

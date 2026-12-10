@@ -12,7 +12,7 @@ import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
 import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
 import { skinLayers, layerUniforms } from './skin.js';
-import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf } from './hair.js';
+import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf, HAIR2, hairShadeSteps, hairShadeShader } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
 import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
 import * as SK from '../skinlook.js';
@@ -198,6 +198,7 @@ material.sheenColor *= scalpDull;
 	vec3 sssIrr = ( saturate( ( ndlS + wrapS ) / ( 1.0 + wrapS ) ) - dotNL ) * directLight.color * sssTint * 0.55${sk ? ';' : `
 		+ pow( saturate( -ndlS ), 1.5 ) * vZone.z * 0.45 * directLight.color * sssTint;`}`)
         .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.directDiffuse += ( irradiance + sssIrr ) * BRDF_Lambert( material.diffuseColor );'));
+    hairShadeShader(sh);   // (under the hair, darker: batch 3)
     lightPeople(sh, r);   // (the baked occlusion, the sky and the place: peoplelight.js)
     // (batch 5: the reddish shadow's edge, the light through the ears and the rim, in the sun's loop only; the skin's curve.
     // Off, the light through as before: shadowed, in every light's loop, above)
@@ -847,6 +848,7 @@ export class MhPerson {
     const own = fitted.find(f => f.kind === 'ownhair');
     bodyGeo.setAttribute('scalp', new THREE.BufferAttribute(D.hair ? scalpOf(own || shellOnly(D, look), D.nv, rm) : scalp(D, fitted.find(f => f.kind === 'hair'), rm, v), 1));
     lap('scalp');
+    if (HAIR2 && D.hair) { const hs = yield* hairShadeSteps(bodyGeo, fitted, look, ground, (joint(D, v, 'joint-neck')[1] - ground) * M, late); if (hs) bodyGeo.setAttribute('hairShade', hs); lap('hairshade'); }
     if (late()) yield;
     bodyGeo.setAttribute('beardZone', new THREE.BufferAttribute(fm.beard, 3));
     bodyGeo.setAttribute('zone', new THREE.BufferAttribute(fm.zone, 4));
