@@ -196,7 +196,7 @@ export class RealPerson {
     if (dist !== undefined) this.speed = speed; else this.speed += (speed - this.speed) * Math.min(1, dt * 10);
     this.r.update(dt, this.speed, gait, corto, dist);
     this.dirty = true;
-    if (this.mhb) { this.mhb.afterPose(); this.mhb.face(dt, !!this.say, this.fist || 0, this.mood || null); }   // (say: talking; fist: the hands closed; mood: batch 8's hands and face, actors.js)
+    if (this.mhb) { this.mhb.afterPose(); this.mhb.face(dt, !!this.say, this.fist || 0, this.mood || null); }   // (say: talking; fist: the hands closed; mood: batch 8's face, actors.js)
   }
   // (rate: how fast, 1/s; a blow being thrown turns faster, actors.js: plan C8)
   turn(dt, rate = 12) {

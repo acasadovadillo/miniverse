@@ -25,7 +25,7 @@ import { RealPerson, realBaby, mhBaby, babyMh, prebuildReal, prebuildBody, prebu
 import { LEVEL_M, NEAR_MAX, buildNext, requestShape, setUploader } from './mh/ingame.js';
 import { mhOfLook } from './mh/folk.js';
 import { armband } from './law3d.js';
-import { IDLE, RELAX, idleBones, idleFace } from './idle.js';
+import { IDLE, PLAIN, idleBones, idleFace } from './idle.js';
 import { apagada } from '../opciones.js';
 import { smoothstep } from '../util.js';
 import { STRIKES } from '../strikes.js';
@@ -1595,12 +1595,13 @@ export class Actors {
     else if (m.shivTw) { m.shivTw = false; for (const A of P.arms) A.rotation.y = 0; }
     else m.shivK = 0;
     // 9b: (batch 8 of the people plan, idle.js) the rest pose and the slow sway of whoever is not a player, standing still
-    // with nothing else to do; the hands curled a little when empty; the face's smile and brows
+    // with nothing else to do; the face's smile and brows
     if (IDLE) {
-      const hands = !m.holding && !e.tool && !busy && !m.anim && !e.emote && !(m.swimK > 0.1) && !m.rag;
+      const hands = !m.holding && !e.tool && !busy && !m.anim && !e.emote;
+      const calm = !e.fight && !(m.guardK > 0) && !m.rag && !e.down && !lying && !(m.shivK > 0.01);
       const free = !game && !e.remote && afoot && hands && !e.fight && !(m.guardK > 0) && !(m.shivK > 0.01) && !(P.crouch > 0.05) && !m.reel?.on && !(m.leadK > 0) && !e.leads && !m.fishOn && !m.tr?.on && m.speed < 0.3;
       if (!game && !e.remote) idleBones(m, e, P, free, dt, this.time);
-      if (P.mhb) P.mood = game || e.remote ? ((P.moodF ||= { warm: 0 }).relax = hands ? RELAX : 0, P.moodF) : idleFace((P.moodF ||= {}), m, e, P, dt, hands, m.lookBest === this.me || e.lookTarget === this.me, this.game?.rep?.index);
+      if (P.mhb) P.mood = game || e.remote ? PLAIN : idleFace((P.moodF ||= {}), m, e, P.kid, dt, calm, m.lookBest === this.me || e.lookTarget === this.me, this.game?.rep?.index);
     }
     // 10: the head last: it reads what the gestures left (C)
     this.lookAt(m, e, dt, lying);
