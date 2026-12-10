@@ -2,7 +2,7 @@
 //   the hands: the fingers a little curled, more towards the little one, as a hand hangs: part of the game bodies' own shape
 //     (mh/ingame.js fistMorph), so it costs nothing to draw and the creator's hands stay as they are; near only
 //   the stance: whoever is not a player, standing still for a moment with nothing to do, takes a rest pose of their own (by
-//     temper for a neighbour, else by who they are): a hand on the belt, the hands behind the back, clasped in front or the
+//     temper for a neighbour, else by who they are): a hand on the hip, the hands behind the back, clasped in front or the
 //     arms crossed, or just hanging; and everyone standing sways slowly from one foot to the other. Any gesture, a tool, a
 //     step, sitting or a fight lets it go at once (three/actors.js poseBones, after the shiver, before the head)
 //     (Anyone who carries something of their trade, a traveller's staff, pack or creel, keeps the arms hanging; a pregnant
@@ -20,16 +20,16 @@ const rad = d => d * Math.PI / 180;
 // The rest poses, per arm: the ways the upper arm (u) and the forearm (f) point from the chest, as the left one's (x out to
 // the side, y up, z ahead; the right one's mirrored), and the hand's turns over the forearm in degrees (x, y, z). By ways and
 // not by angles, as a MakeHuman arm's own rest line is another for each body (stanceArm)
-export const STANCES = {
+const STANCES = {
   hang: null,
-  belt: { L: { u: [0.42, -0.87, -0.2], f: [-0.49, -0.66, 0.58], hand: [0, 0, 0] } },
+  hip: { L: { u: [0.62, -0.7, -0.3], f: [-0.55, -0.78, 0.3], hand: [-35, 0, 0] } },
   back: { R: { u: [0.2, -0.94, -0.28], f: [-0.7, -0.62, -0.36], hand: [0, 0, 0] }, L: { u: [0.2, -0.94, -0.24], f: [-0.68, -0.66, -0.36], hand: [0, 0, 0] } },
   front: { R: { u: [0.18, -0.96, 0.16], f: [-0.58, -0.62, 0.54], hand: [0, 0, 0] }, L: { u: [0.18, -0.96, 0.13], f: [-0.58, -0.66, 0.48], hand: [0, 0, 0] } },
-  cross: { R: { u: [0.17, -0.89, 0.42], f: [-0.94, 0.15, 0.27], hand: [0, 0, 0] }, L: { u: [0.24, -0.91, 0.32], f: [-0.96, 0.02, 0.18], hand: [0, 0, 0] } },
+  cross: { R: { u: [0.17, -0.89, 0.42], f: [-0.94, 0.1, 0.27], hand: [0, 0, -35] }, L: { u: [0.24, -0.91, 0.32], f: [-0.96, 0.02, 0.18], hand: [0, 0, 0] } },
 };
 // (by temper: neighbours.js PEOPLE temper; the rest by a seed of who they are)
-const BY_TEMPER = { gruff: ['belt', 'cross'], wry: ['back', 'belt'], kind: ['front', 'back'], cheerful: ['belt', 'hang'], shy: ['front', 'hang'] };
-const ANY = ['hang', 'back', 'front', 'belt'], KIDS = ['hang', 'back'];
+const BY_TEMPER = { gruff: ['hip', 'cross'], wry: ['back', 'hip'], kind: ['front', 'back'], cheerful: ['hip', 'hang'], shy: ['front', 'hang'] };
+const ANY = ['hang', 'back', 'front', 'hip'], KIDS = ['hang', 'back'];
 // The warm face at rest by temper; the player's standing with the village (reputation.js levels, outcast to beloved)
 // times it when they look at the player. A greeting adds GREET_UP for GREET_T s, up fast and down slower
 const SMILE = { cheerful: 0.45, kind: 0.38, shy: 0.22, wry: 0.28, gruff: 0, other: 0.25 };
