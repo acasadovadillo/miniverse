@@ -50,6 +50,7 @@ function mhCopies(p) {
   for (const o of p.mhb.parts) {
     const g = o.geometry.clone(), one = m => {
       const c = m.clone();
+      if (m.defines) c.defines = { ...m.defines };   // (three drops them: the clothes, the hair and the eyes were drawn the old way)
       if (m.onBeforeCompile) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
       for (const k of ['map', 'alphaMap', 'bumpMap']) if (m[k]) own.push((c[k] = m[k].clone()));
       own.push(c);
