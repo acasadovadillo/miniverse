@@ -191,6 +191,8 @@ diffuseColor.rgb = vLc.rgb * mix(vec3(1.0), mix(vec3(dl), dt, ${skinOn() ? '0.5'
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)`);
     lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
   };
+  // (left for batch 6, which wants no jump between levels: in the shade this one's skin goes a little greyer than the near
+  // one's, as the clothes it shares keep the world's tone curve, look.js, not the skin's own)
   m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey();
   withGrime(m, 'max(vLc.a, 0.0)');
   LOW.set(key, m);
