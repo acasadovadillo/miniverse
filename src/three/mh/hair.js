@@ -530,7 +530,7 @@ float far = smoothstep(0.7, 1.8, length(fwidth(fu)));
 float best = 9.0, hid = 0.0, bestAl = 0.0;
 #ifdef HAIR2
 // (up close a stroke along vFdir; far off, and where no way was given, the dots of before)
-float el = (1.0 - far) * step(0.1, length(vFdir));
+float el = (1.0 - smoothstep(0.35, 0.9, length(fwidth(fu)))) * step(0.1, length(vFdir));   // (gone before the dots are: half seen, the strokes read as knitting)
 vec2 fd = vFdir / max(length(vFdir), 1e-3), fq = vec2(-fd.y, fd.x), sq = vec2(mix(1.0, sqrt(${FUR_LONG.toFixed(2)}), el), mix(1.0, 1.0 / sqrt(${FUR_LONG.toFixed(2)}), el));
 #endif
 // (the hair nearest: in this cell and the three towards the corner it is nearest to; a hair sits in the middle 70% of its
@@ -556,7 +556,7 @@ float r = mix(furR * (0.55 + 0.45 * vFur.z) * (1.0 - 0.7 * vFur.x / len), 0.9, f
 #ifdef HAIR_A2C
 // (up close, the hair's own edge over a pixel's width; far off, where a hair is under a pixel, none is seen alone: what
 // covers the pixel is the zone's density, so a sparse edge (the hairline, a beard's border) is faint, not dotted)
-float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25) * furFar, far);
+float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25) * (furFar < 1.0 ? 0.75 : 1.0), far);   // (a shaved head's three samples of four: cut hair's colour, no mesh of dots)
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || furCov < 0.04) discard;
 #else
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || best > r * r) discard;
@@ -846,7 +846,7 @@ if (hairW > 0.0) {
   vec3 dv = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz, Tl = normalize(dv - geometryNormal * dot(dv, geometryNormal) + vec3(0.0, 1e-4, 0.0));
   float tl = dot(normalize(Tl - geometryNormal * 0.1), normalize(directionalLights[0].direction + geometryViewDir));
   float lumD = dot(material.diffuseColor, vec3(0.2126, 0.7152, 0.0722)), lit = PI * dot(reflectedLight.directDiffuse, vec3(0.2126, 0.7152, 0.0722)) / max(lumD, 0.02);
-  reflectedLight.directSpecular += hairW * lit * 0.09 * pow(max(0.0, 1.0 - tl * tl), 14.0) * min(material.diffuseColor * 3.0 + 0.25, vec3(1.0));
+  reflectedLight.directSpecular += hairW * lit * 0.09 * pow(max(0.0, 1.0 - tl * tl), 28.0) * min(material.diffuseColor * 3.0 + 0.05, vec3(0.6));   // (narrow and of the hair's colour: wide and white it read as a bald crown)
 }
 #endif`);
 }
