@@ -30,8 +30,8 @@ export const QUALITY = {
 };
 export const qualityOf = v => QUALITY[v] || QUALITY.balanced;
 // (CSS pixels of a PERSON_M tall person, [to come in, to stay]; in a small window counted as in one LOD_H tall. At 900 with the shoulder
-// camera, fov 55: near under 9.8 m and until 10.9, far from 28 to 32; from their own eyes, fov 70, near under 7.3)
-const PERSON_M = 1.7, LOD_H = 900, NEAR_PX = [150, 135], FAR_PX = [52, 46], CLOSE_PX = [270, 240];
+// camera, fov 55: near under 7.5 m and until 9, far from 28 to 32; from their own eyes, fov 70, near under 5.6)
+const PERSON_M = 1.7, LOD_H = 900, NEAR_PX = [195, 163], FAR_PX = [52, 46], CLOSE_PX = [270, 240];
 const KEEP = 1.15;            // a near one counts this much bigger: two of a size do not swap places
 const FACE = [0.3, 0.15];     // the player's face to the camera: the cosine [to come in, to stay]
 export const levelScale = (pxK, h) => pxK * Math.max(1, LOD_H / Math.max(1, h)) * PERSON_M;   // (px of a person a metre away)
