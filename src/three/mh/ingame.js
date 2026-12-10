@@ -22,6 +22,7 @@ import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js'
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { skinOn, skinKey, fleshTone } from '../skinlook.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
+import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
 
 // (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
@@ -44,7 +45,9 @@ const M = 0.1;                 // decimetres to metres
 const TEX_SIDE = 1024;         // the game's textures (the creator's are 2048)
 // (the expressions kept in the game: the eyes closing and the mouth while talking. Not the smile, which nothing in the game
 // moves: each kept one is a morph target of the whole body, ~230 KB of its morph texture, the fist's room (fistMorph))
-const KEEP = ['blink', 'jaw_open', 'pucker'];
+// (batch 8, ?idle: the warm face, a slight smile at rest and the brows up on a greeting (idle.js; shape.js EXPR_MIX), in
+// the room of the lips' pucker while talking, which hardly shows: as many shapes as before)
+const KEEP = IDLE ? ['blink', 'jaw_open', 'warm'] : ['blink', 'jaw_open', 'pucker'];
 // (parts the game does not draw: the cornea's shine, the tongue and the beard's soft second pass, a draw of its own that
 // does not show from metres away; the hair's stays: without it the hair looks thin, even from a few metres)
 // (batch 3: with the hair's cut cards drawn by alpha-to-coverage, hair.js, the hair's soft pass too: the cut pass covers what
@@ -886,7 +889,8 @@ export class MhBody {
   // Blinking every few seconds and, while talking, the jaw and the lips (near only)
   // (fist: 0..1, the hands closed: eased, a fist closes in a tenth of a second. Near, the fist shape; the middle and far
   // body has no shapes: there the hands' bones shorten it to a fist's length, fistHands)
-  face(dt, talking, fist = 0) {
+  // (mood: batch 8's { warm } 0..1 or null, idle.js: the warm face, and the lips shut at rest)
+  face(dt, talking, fist = 0, mood = null) {
     this.t += dt;
     if (this.fistAt >= 0 && (fist || this.fist || this.handK)) {
       this.fist += (fist - this.fist) * Math.min(1, dt * 14); if (this.fist < 1e-3 && !fist) this.fist = 0;
@@ -900,7 +904,7 @@ export class MhBody {
     else if ((this.blinkAt -= dt) < 0) { const k = -this.blinkAt / 0.16; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) this.blinkAt = 2 + Math.random() * 4; }
     this.mouth += ((talking ? 1 : 0) - this.mouth) * Math.min(1, dt * 8);
     const tt = this.t, talk = this.mouth * (0.18 + 0.22 * Math.abs(Math.sin(tt * 9.3) * Math.sin(tt * 3.1 + 1)));
-    const w = { blink, jaw_open: talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)) };
+    const w = { blink, jaw_open: mood ? talk - JAW_REST * (1 - this.mouth) : talk, pucker: this.mouth * 0.25 * Math.max(0, Math.sin(tt * 2.3)), warm: mood?.warm || 0 };
     for (const p of this.parts) {
       const inf = p.morphTargetInfluences;
       if (!inf || this.eyeParts.includes(p)) continue;
@@ -913,7 +917,7 @@ export class MhBody {
     // (any expression that parts the lips shows the teeth: the smile of later too)
     // (drawn on the first near frame all the same: their program is made with the rest of the body's, not on a later
     // frame when a mouth first opens)
-    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || (w.smile || 0) > 0.02 || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
+    if (this.teeth.length) { const open = w.jaw_open > 0.02 || w.pucker > 0.02 || w.warm > WARM_SHUT || !this.teethSeen; this.teethSeen = true; for (const t of this.teeth) t.visible = open; }
   }
   // The low body's fist (k 0..1): each hand on its bone shorter along the hand (y, from the wrist), thicker through the
   // palm (x) and a little narrower (z), as the bones are at rest (no turns). Not a hand holding something: its bone carries it
@@ -955,7 +959,8 @@ const CURL = 0.014, CURL_F = 11;   // m in and out, and how many to the head's r
 // its root to lie across them. Returns the shape's index, or -1
 function* fistMorph(g, si, sw, J, late) {
   if (late()) yield;   // (what the body's skinning before took is its own)
-  const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion();
+  const p = g.attributes.position, n = p.count, d = new Float32Array(n * 3), v = new THREE.Vector3(), A = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Quaternion(), qr = new THREE.Quaternion();
+  const nr = g.attributes.normal;
   let any = false;
   for (const S of ['L', 'R']) {
     const hi = ORDER.indexOf('hand' + S), w0 = J['hand' + S], u = w0.clone().sub(J['fore' + S]).normalize(), ids = [];
@@ -1006,7 +1011,7 @@ function* fistMorph(g, si, sw, J, late) {
     }
     if (tj >= 0) {
       const at = j => { const s = ((T[j] - root.x) * ax.x + (X[j] - root.y) * ax.y + (H[j] - root.z) * ax.z) / far; return [s, Math.hypot(T[j] - root.x - ax.x * s * far, X[j] - root.y - ax.y * s * far, H[j] - root.z - ax.z * s * far)]; };
-      q.setFromUnitVectors(ax, new THREE.Vector3(0.35, -0.8, 0.5).normalize()); q.slerp(new THREE.Quaternion(), 1 - THUMB_TURN);
+      q.setFromUnitVectors(ax, new THREE.Vector3(0.35, -0.8, 0.5).normalize()); q.slerp(new THREE.Quaternion(), 1 - THUMB_TURN); qr.copy(q).slerp(new THREE.Quaternion(), 1 - HAND_THUMB);
       // (a look at the clock every few thousand triangles of the whole body, and through the rest: in one go they took up to
       // 12-36 ms (median 18) of a 4 ms step on a new look, the review of 2026-12-05)
       const of = new Int32Array(n).fill(-1), nb = ids.map(() => []), ix = g.index.array, twin = new Map();
@@ -1029,6 +1034,7 @@ function* fistMorph(g, si, sw, J, late) {
       if ((j & 255) === 255 && late()) yield;
       const i = ids[j], t = T[j], x = X[j], h = H[j], tw = thW[j];
       let nt = t, nx = x, nh = h;
+      let rt = t, rx = x, rh = h, rn = 0;   // (the relaxed hand's place, and how far its finger has turned)
       // (a finger: its knuckles at 50, 72.5 and 86% of the way to its tip, 85°, 100° and 60°, distal first, each blended over 6 mm)
       const tp = tipAt(x), k0 = 0.5 * tp;
       if (t > k0 - 0.006 && !thumb[j] && x < edge + 0.008) {   // (not the thumb, even where it is out of its turn: both made spikes)
@@ -1039,10 +1045,27 @@ function* fistMorph(g, si, sw, J, late) {
           const a = ang * (w * w * (3 - 2 * w)), ca = Math.cos(a), sa = Math.sin(a), dt = nt - kt, dh = nh - h0;
           nt = kt + dt * ca - dh * sa; nh = h0 + dt * sa + dh * ca;
         }
-        nx = x - x * 0.2 * Math.min(1, Math.max(0, (t - k0) / Math.max(0.01, lf)));
+        const along = Math.min(1, Math.max(0, (t - k0) / Math.max(0.01, lf)));
+        nx = x - x * 0.2 * along;
+        // (relaxed: the same knuckles, a little, blended over 1 cm, more towards the little finger, the fingers less apart)
+        if (IDLE) {
+          const kf = Math.min(1.4, Math.max(0.8, 1.1 - 0.3 * x / Math.max(0.01, edge)));
+          for (const [kt, ang] of [[k0 + 0.72 * lf, HAND_BEND[2]], [k0 + 0.45 * lf, HAND_BEND[1]], [k0, HAND_BEND[0]]]) {
+            const w = Math.min(1, Math.max(0, (t - kt + 0.005) / 0.01));
+            if (!(w > 0)) continue;
+            const a = ang * kf * (w * w * (3 - 2 * w)), ca = Math.cos(a), sa = Math.sin(a), dt = rt - kt, dh = rh - h0;
+            rt = kt + dt * ca - dh * sa; rh = h0 + dt * sa + dh * ca; rn += a;
+          }
+          rx = x - x * 0.14 * along;
+        }
       }
       if (tw > 0) {
         v.set(nt - root.x, nx - root.y, nh - root.z).applyQuaternion(q);
+        if (IDLE) {
+          v.set(rt - root.x, rx - root.y, rh - root.z).applyQuaternion(qr);
+          rt += (root.x + v.x - rt) * tw; rx += (root.y + v.y - rx) * tw; rh += (root.z + v.z - rh) * tw;
+          v.set(nt - root.x, nx - root.y, nh - root.z).applyQuaternion(q);
+        }
         nt += (root.x + v.x - nt) * tw; nx += (root.y + v.y - nx) * tw; nh += (root.z + v.z - nh) * tw;
       }
       const dt = nt - t, dx = (nx - x) * ts, dh = nh - h;
@@ -1050,13 +1073,24 @@ function* fistMorph(g, si, sw, J, late) {
       const o = i * 3;
       d[o] += u.x * dt + A.x * dx + N.x * dh; d[o + 1] += u.y * dt + A.y * dx + N.y * dh; d[o + 2] += u.z * dt + A.z * dx + N.z * dh;
       any = true;
+      // (batch 8: the relaxed hand is the body's own shape, the fist's from it on: no shape more, nothing to draw)
+      if (IDLE) {
+        const qt = rt - t, qx = (rx - x) * ts, qh = rh - h, ex = u.x * qt + A.x * qx + N.x * qh, ey = u.y * qt + A.y * qx + N.y * qh, ez = u.z * qt + A.z * qx + N.z * qh;
+        p.setXYZ(i, p.getX(i) + ex, p.getY(i) + ey, p.getZ(i) + ez);
+        d[o] -= ex; d[o + 1] -= ey; d[o + 2] -= ez;
+        if (rn && nr) { v.fromBufferAttribute(nr, i); const a = v.dot(u), b = v.dot(N), ca = Math.cos(rn) - 1, sa = Math.sin(rn); v.addScaledVector(u, a * ca - b * sa).addScaledVector(N, a * sa + b * ca); nr.setXYZ(i, v.x, v.y, v.z); }
+      }
     }
   }
   if (!any) return -1;
+  if (IDLE) { p.needsUpdate = true; if (nr) nr.needsUpdate = true; }
   (g.morphAttributes.position ||= []).push(new THREE.BufferAttribute(d, 3));
   g.morphTargetsRelative = true;
   return g.morphAttributes.position.length - 1;
 }
+const JAW_REST = 0.08;   // (MakeHuman's lips at rest are a hair apart: the jaw that much more shut while not talking)
+const WARM_SHUT = 0.6;   // (the warm face up to this keeps the lips shut, with the jaw shut as above: no teeth to draw, MhBody.face)
+const HAND_BEND = [0.3, 0.42, 0.24], HAND_THUMB = 0.22;   // rad: a relaxed hand's knuckles, from the hand's (by finger, 0.8 to 1.4 of it); how much of the fist's thumb turn it has
 const FIST_LOW = [1.4, 0.55, 0.85];   // the low body's fist: the hand's bone scaled across the palm, along it, across the knuckles (MhBody.fistHands)
 const shows = o => o.visible && (o.isMesh || o.children.some(shows));   // (something drawn hangs from it)
 const FIST_BEND = [1.48, 1.75, 1.05], THUMB_R = 0.02, THUMB_TURN = 0.6;   // rad: a fist's knuckles, from the hand's (85°, 100°, 60°); m round the thumb's line; how much of the way across it turns

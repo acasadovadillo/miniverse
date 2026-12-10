@@ -7,7 +7,7 @@
 // still persona.js.
 import * as THREE from 'three';
 import { mhUrl, proxy } from './data.js';
-import { blend, blendSteps, fit, fitGarment, joint, armPose, poseInPlace, yearsOf, expressions, kidHeight } from './shape.js';
+import { blend, blendSteps, fit, fitGarment, joint, armPose, poseInPlace, yearsOf, expressions, kidHeight, hasExpr } from './shape.js';
 import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
 import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
@@ -718,7 +718,7 @@ export class MhPerson {
     this.opts = opts;
     this.root = new THREE.Group();
     this.mats = {};
-    this.expr = opts.expr ? opts.expr.filter(id => (D.head.expr || []).includes(id)) : D.head.expr || [];
+    this.expr = opts.expr ? opts.expr.filter(id => hasExpr(D, id)) : D.head.expr || [];
     if (!opts.defer) this.build(look);
   }
   // The shape key: what needs the geometry made again (colours and the skin's layers only touch the materials)

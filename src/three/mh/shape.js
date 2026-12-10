@@ -164,9 +164,14 @@ export function poseInPlace(v, n, wUp, wLow, pose) {
   }
 }
 
+export const EXPR_MIX = { warm: { smile: 1.3, brow_up: 0.5, squint: 0.25 } };
+// (an expression a look can have: one of the pack's, or a mix of them)
+export const hasExpr = (D, id) => { const l = D.head.expr || []; return l.includes(id) || (!!EXPR_MIX[id] && Object.keys(EXPR_MIX[id]).every(u => l.includes(u))); };
 // The expressions of a look (blink, smile, the mouth's shapes…): each MakeHuman expression unit blended by the look's
 // origin, as offsets over the kept vertices (decimetres). They are drawn as morphs, so blinking or talking costs no build
 // (ids: only these, the game's few; the creator, all)
+// (an id of EXPR_MIX is several units in one shape, each by its weight: batch 8's warm face, a slight smile with the
+// brows a little up, one morph for the game where two would take twice the room, three/idle.js)
 export function expressions(D, mh, ids = D.head.expr || []) {
   const m = mh?.macro || {};
   let o = ORIGINS.map(k => Math.max(0, num(m[k], k === 'ca' ? 100 : 0)));
@@ -174,13 +179,14 @@ export function expressions(D, mh, ids = D.head.expr || []) {
   o = o.map(x => x / sum);
   return ids.map(id => {
     const acc = new Map();
-    ORIGINS.forEach((k, j) => {
-      const t = o[j] > 1e-4 && target(D, `expr.${id}.${ORIGIN_NAME[k]}`);
+    for (const [u, wu] of Object.entries(EXPR_MIX[id] || { [id]: 1 })) ORIGINS.forEach((k, j) => {
+      const t = o[j] > 1e-4 && target(D, `expr.${u}.${ORIGIN_NAME[k]}`);
       if (!t) return;
+      const w = o[j] * wu;
       for (let n = 0; n < t.idx.length; n++) {
         let a = acc.get(t.idx[n]);
         if (!a) acc.set(t.idx[n], (a = [0, 0, 0]));
-        a[0] += t.d[n * 3] * o[j]; a[1] += t.d[n * 3 + 1] * o[j]; a[2] += t.d[n * 3 + 2] * o[j];
+        a[0] += t.d[n * 3] * w; a[1] += t.d[n * 3 + 1] * w; a[2] += t.d[n * 3 + 2] * w;
       }
     });
     const idx = Uint32Array.from(acc.keys()), d = new Float32Array(idx.length * 3);
