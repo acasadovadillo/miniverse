@@ -165,8 +165,6 @@ export function clearGrime(mat) {
   const u = UNI.get(mat);
   if (u) { u.uGrime.value.set(0, 0, 0, 0); u.uGrime2.value.set(0, 0, 0, 0); }
 }
-// A material that draws the same dirt as another, always (a close-up's skin: mh/tiers.js)
-export function shareGrime(from, to) { UNI.set(to, uniformsOf(from)); }
 // A material of its own for one person: the same map, hooks, defines and program key (clone() copies none of those three)
 export function grimeMaterial(base) {
   const m = base.clone();

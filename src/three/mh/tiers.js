@@ -3,18 +3,18 @@
 // their different zooms, look alike), as if everybody were PERSON_M tall (a child, half the pixels of a grown-up, would
 // go to the middle level at 4 m). Settings › Display › «Character quality» (Settings.v.people) says how many:
 //   the close-up (hero): whom you talk with; you, only if your face looks at the camera; with nobody to talk to, the
-//     biggest on the screen. All of it, with their own shadow, and big enough (CLOSE_PX) the skin's whole relief, with
-//     its pores, and a second, sharp shine on the T of the face
+//     biggest on the screen. All of it, with their own shadow, and big enough (CLOSE_PX) the skin's relief deeper
+//     (skinlook.js sk5.w, a number of the look's material: no program of its own)
 //   the near (light): the next biggest, and you from behind. The same body, but its sun shadow is cast by its low body (a
 //     stand-in on a layer only the shadow pass sees: some 25 thousand triangles and 5 draws less a person) and its
 //     hair's fur in fewer copies
 // Whoever is out of the camera's view takes no place (they stay at the middle level: they only cast a shadow).
 // Not done, and why: the teeth are already left out while a mouth is shut and the game's eyes already have their glint
-// (batch 4, eyes.js), so no cornea; no fade between levels (a discard turns the early depth test off in every frame).
+// (batch 4, eyes.js), so no cornea; a close-up's own skin program (the pores' map and a second, sharp shine on the T) hung
+// the graphics card 4 times out of 4 as the camera swung round to a face on the owner's Iris Plus, and 0 of 6 without it, and
+// showed little; no fade between levels (a discard turns the early depth test off in every frame).
 import * as THREE from 'three';
 import { apagada } from '../../opciones.js';
-import { warmVariant } from '../warmup.js';
-import { shareGrime } from '../grime.js';
 
 export const HERO = !apagada('hero');
 // (the tests switch it at run time, A/B in one page: who is near, the levels, and the materials compiled after)
@@ -35,6 +35,7 @@ const PERSON_M = 1.7, LOD_H = 900, NEAR_PX = [210, 163], FAR_PX = [52, 46], CLOS
 const KEEP = 1.15;            // a near one counts this much bigger: two of a size do not swap places
 const FACE = [0.3, 0.15];     // the player's face to the camera: the cosine [to come in, to stay]
 export const levelScale = (pxK, h) => pxK * Math.max(1, LOD_H / Math.max(1, h)) * PERSON_M;   // (px of a person a metre away)
+export const CLOSE_RELIEF = 0.5;
 export const isNear = (px, now) => px > NEAR_PX[now === 0 ? 1 : 0];
 export const isMiddle = (px, now) => px > FAR_PX[now <= 1 && now >= 0 ? 1 : 0];
 export const isClose = (px, now) => px > CLOSE_PX[now ? 1 : 0];
@@ -85,23 +86,3 @@ export function thinFur(g, k) {
   o.boundingSphere = g.boundingSphere;
   return o;
 }
-
-// ---- The close-up's skin: a copy of the look's (the same program family, the same uniforms and dirt) with the creator's
-// relief, the photos' and the pores' (person.js), and the T's second shine (skinlook.js, HERO)
-export function closeSkin(base) {
-  const ud = base.userData;
-  base.userData = {};   // (clone() copies it by JSON, textures and all: a picture encoded for each)
-  let m;
-  try { m = base.clone(); } finally { base.userData = ud; }
-  m.userData = { ...ud };
-  m.defines = { ...(base.defines || m.defines), HERO: '' };
-  m.bumpMap = base.map; m.bumpScale = 1;
-  m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey;
-  shareGrime(base, m);
-  return m;
-}
-// (its program, made on entering: warmup.js)
-let WARM = null;
-export const warmClose = body => { WARM ||= body; };
-export const coldClose = body => { if (WARM === body) WARM = null; };
-if (HERO) warmVariant('mh-hero', () => { if (!WARM) return null; const q = Object.create(WARM); q.visible = true; q.children = []; q.material = closeSkin(WARM.material); return q; });

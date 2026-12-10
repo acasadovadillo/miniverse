@@ -25,7 +25,7 @@ import { fingersOf, chains, bend } from './fingers.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
-import { HERO, heroOn, standIn, thinFur, closeSkin, warmClose, coldClose } from './tiers.js';
+import { HERO, heroOn, standIn, thinFur, CLOSE_RELIEF } from './tiers.js';
 
 // (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
 // a stall mid-talk: the engine's gate compiles it on entering from the last near body's teeth, drawn or not)
@@ -874,7 +874,6 @@ export class MhBody {
     this.inner.add(this.near);
     if (this.low) this.inner.add(this.low);
     if (this.stand) this.inner.add(this.stand);
-    if (HERO && this.body) warmClose(this.body);
     parent.add(this.inner);
     this.setLevel(0);
   }
@@ -888,12 +887,13 @@ export class MhBody {
     this.skel.userData.dirty = true;
   }
   // How well a near body is drawn (batch 6, tiers.js rankPeople, actors.js each frame): stand, its sun shadow by its low
-  // body; fur, how much of its hair's fur is left (1 all); close, its skin with the whole relief. All at once, with
-  // nothing made again but a close-up's skin, the first time. mats: the player's own materials (actors.js playerMaterials), or null
-  setTier(stand, fur, close, mats = null) {
+  // body; fur, how much of its hair's fur is left (1 all); close, its skin with a deeper relief. All at once, with
+  // nothing made again
+  setTier(stand, fur, close) {
     const k = `${stand ? 1 : 0}${fur}${close ? 1 : 0}`;
     if (k === this.tier) return;
-    this.tier = k; this.close = close;
+    this.tier = k;
+    if (close !== this.close) this.relief(this.close = close);
     this.standOn = stand && !!this.stand;
     if (this.stand) this.stand.visible = this.standOn && this.level === 0;
     for (const p of this.parts) {
@@ -902,13 +902,11 @@ export class MhBody {
       const g = (p.userData.full ||= p.geometry);
       p.geometry = fur === 1 ? g : this.shape.thin(g, fur);
     }
-    const b = this.body;
-    if (!b) return;
-    if (close && b.userData.plain === undefined) {
-      const m = (this.closeMat ||= closeSkin(b.material));
-      if (mats && !mats[0].includes(m)) for (const l of mats) l.push(m);   // (the player's are told when to draw, and let go, by them)
-      b.userData.plain = b.material; b.material = m;
-    } else if (!close && b.userData.plain !== undefined) { b.material = b.userData.plain; delete b.userData.plain; }
+  }
+  // (a number of the look's skin: whoever has the very same look shows it too)
+  relief(on) {
+    const u = this.shape.skinMat.userData.U?.sk5?.value;
+    if (u) u.w = (this.shape.skinRelief ??= u.w) + (on ? CLOSE_RELIEF : 0);
   }
   get tris() { return this.level === 0 || !this.low ? this.tris0 : this.tris1; }
   // What the world has left on the body (grime.js; s: body.surface()'s shape or null): on the near skin and clothes, the
@@ -974,8 +972,7 @@ export class MhBody {
   }
   dispose() {
     if (this.teeth.includes(TEETH)) TEETH = null;
-    if (this.body) coldClose(this.body);
-    this.closeMat?.dispose();
+    if (this.close) this.relief(false);
     if (this.handK) { this.fist = 0; this.fistHands(0); }
     this.inner?.parent?.remove(this.inner);
     this.lowOwn?.dispose();

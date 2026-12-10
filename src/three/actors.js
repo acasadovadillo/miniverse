@@ -381,7 +381,7 @@ export class Actors {
       m.mhHid = !seen;
       if (P.mhLevel === 0 && T !== undefined && !m.ghosted) {   // (a ghost keeps the materials ghost gave it)
         const q = this.mhQ, hero = T === 0, close = hero && isClose(px, P.mhb.close);
-        P.mhb.setTier(hero ? q.stand : q.light, hero ? 1 : q.fur, close, m === this.player ? [m.mats, m.body] : null);
+        P.mhb.setTier(hero ? q.stand : q.light, hero ? 1 : q.fur, close);
       }
       return;
     }
