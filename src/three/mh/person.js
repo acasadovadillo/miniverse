@@ -15,6 +15,7 @@ import { skinLayers, layerUniforms } from './skin.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
 import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
+import * as SK from '../skinlook.js';
 import { EYES, eyeOffsets, patchEyeVertex, EYE_PARS, EYE_UV, EYE_COLOUR, EYE_ROUGH, EYE_LIGHT, LID_COLOUR, LID_ROUGH, mouthBack, teethMaterial as teeth4 } from './eyes.js';
 
 const M = 0.1;   // MakeHuman's decimetres to metres
@@ -114,27 +115,31 @@ function skinMaterial(sex) {
     lay1: { value: new THREE.Vector4() }, lay2: { value: new THREE.Vector4() }, lay3: { value: new THREE.Vector4() },
     blushC: { value: new THREE.Color('#c85a5a') }, kohlC: { value: new THREE.Color('#1c1612') }, tatC: { value: new THREE.Color('#2a3a4a') },
     moles: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, eyesF: { value: new THREE.Vector2(0.3, 0.45) },
+    sk5: { value: new THREE.Vector4(0, 0.35, 0, 0) },   // (batch 5, skinlook.js: colour())
   };
   const young = tex(`skin-${s}-young.jpg`, { onLoad: img => U.meanY.value.copy(meanLinear(img)) });
   tex(`skin-${s}-old.jpg`, { onLoad: img => U.meanO.value.copy(meanLinear(img)) });
   const m = new THREE.MeshPhysicalMaterial({ map: young, bumpMap: young, bumpScale: 1, roughness: 0.6, sheen: 0.25, sheenRoughness: 0.55, sheenColor: new THREE.Color('#a8442a'), specularIntensity: 0.5 });
   m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
+    const sk = SK.skinOn();   // (batch 5, skinlook.js: the skin as flesh)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute float scalp; attribute vec3 beardZone; attribute vec4 zone; attribute vec3 face;
-varying float vScalp; varying vec3 vBeard; varying vec4 vZone; varying vec3 vFace; varying vec3 vObj;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvScalp = scalp; vBeard = beardZone; vZone = zone; vFace = face; vObj = position;');
+varying float vScalp; varying vec3 vBeard; varying vec4 vZone; varying vec3 vFace; varying vec3 vObj;${sk ? '\n' + SK.VERT : ''}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvScalp = scalp; vBeard = beardZone; vZone = zone; vFace = face; vObj = position;' + (sk ? SK.VERT_MAIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
 uniform sampler2D mapOld, poreMap; uniform float age, poreK; uniform vec3 tone, meanY, meanO, hairC, sssTint, blushC, kohlC, tatC;
 uniform vec4 beard, lay1, lay2, lay3; uniform vec3 moles[6]; uniform vec2 eyesF;
 varying float vScalp; varying vec3 vBeard; varying vec4 vZone; varying vec3 vFace; varying vec3 vObj;
+${sk ? SK.FRAG_PARS : ''}
 ${skinLayers}`)
       .replace('#include <map_fragment>', `
 vec3 ty = age < 0.97 ? texture2D(map, vMapUv).rgb / meanY : vec3(1.0), to = age > 0.03 ? texture2D(mapOld, vMapUv).rgb / meanO : vec3(1.0);
 vec3 dt = mix(ty, to, age);
 float dl = dot(dt, vec3(0.2126, 0.7152, 0.0722));
-diffuseColor.rgb *= tone * mix(vec3(dl), dt, 0.35);
+${sk ? SK.COLOUR : 'diffuseColor.rgb *= tone * mix(vec3(dl), dt, 0.35);'}
 diffuseColor.rgb = layers(diffuseColor.rgb, dl);
+${sk ? SK.SHAVE_GLSL : ''}
 // (the scalp under the hair: the roots' shade of the hair's colour, fading softly at the hairline, made of fine dots there)
 float sn = fract(sin(dot(floor(vMapUv * vec2(3200.0, 1300.0)), vec2(12.9898, 78.233))) * 43758.5453);
 float sk = smoothstep(0.05, 0.85, vScalp) * mix(0.55 + 0.45 * sn, 1.0, smoothstep(0.5, 0.95, vScalp));
@@ -174,9 +179,10 @@ vec3 perturbNormalArb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirec
 }
 #endif`)
       // (shinier on the forehead, nose and chin, and the lips; matter on the cheeks)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      .replace('#include <roughnessmap_fragment>', sk ? '#include <roughnessmap_fragment>\n' + SK.ROUGH + (EYES ? LID_ROUGH : '') : `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.36, vZone.x * 0.85);
 roughnessFactor = mix(roughnessFactor, 0.3, vZone.y);${EYES ? LID_ROUGH : ''}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (sk ? SK.RELIEF : ''))
       // (the scalp under the hair is not shiny: through the gaps between the cards it would show as white lines)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 float scalpDull = 1.0 - smoothstep(0.1, 0.6, vScalp);
@@ -189,12 +195,15 @@ material.sheenColor *= scalpDull;
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
         .replace('vec3 irradiance = dotNL * directLight.color;', `vec3 irradiance = dotNL * directLight.color;
 	float ndlS = dot( geometryNormal, directLight.direction ), wrapS = 0.3 + 0.45 * vZone.z;
-	vec3 sssIrr = ( saturate( ( ndlS + wrapS ) / ( 1.0 + wrapS ) ) - dotNL ) * directLight.color * sssTint * 0.55
-		+ pow( saturate( -ndlS ), 1.5 ) * vZone.z * 0.45 * directLight.color * sssTint;`)
+	vec3 sssIrr = ( saturate( ( ndlS + wrapS ) / ( 1.0 + wrapS ) ) - dotNL ) * directLight.color * sssTint * 0.55${sk ? ';' : `
+		+ pow( saturate( -ndlS ), 1.5 ) * vZone.z * 0.45 * directLight.color * sssTint;`}`)
         .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.directDiffuse += ( irradiance + sssIrr ) * BRDF_Lambert( material.diffuseColor );'));
     lightPeople(sh, r);   // (the baked occlusion, the sky and the place: peoplelight.js)
+    // (batch 5: the reddish shadow's edge, the light through the ears and the rim, in the sun's loop only; the skin's curve.
+    // Off, the light through as before: shadowed, in every light's loop, above)
+    if (sk) sh.fragmentShader = SK.skinTone(SK.skinSun(sh.fragmentShader), r);
   };
-  m.customProgramCacheKey = () => (EYES ? 'mh-skin2w' : 'mh-skin2') + peopleKey();
+  m.customProgramCacheKey = () => (EYES ? 'mh-skin2w' : 'mh-skin2') + peopleKey() + SK.skinKey();
   m.userData.U = U;
   return m;
 }
@@ -842,6 +851,7 @@ export class MhPerson {
     bodyGeo.setAttribute('beardZone', new THREE.BufferAttribute(fm.beard, 3));
     bodyGeo.setAttribute('zone', new THREE.BufferAttribute(fm.zone, 4));
     bodyGeo.setAttribute('face', new THREE.BufferAttribute(fm.face, 3));
+    if (SK.SKIN5) bodyGeo.setAttribute('flesh', yield* SK.fleshSteps(D, rm, late));   // (skinlook.js: 0 without it)
     if (peopleKey()) bodyGeo.setAttribute('occ', occAttribute(bakedLight(D, 'body'), rm));   // (peoplelight.js: 0 without the bake)
     morphs(bodyGeo, rm, squeezed ? ex.map(e => dense(e, D.nv)) : this.exDense);
     this.eyesF = fm.eyes;
@@ -978,6 +988,7 @@ export class MhPerson {
     if (S) {
       S.beard.value.set(...(this.D.hair ? stubbleOf(look) : bw || [0, 0, 0]), 1); S.hairC.value.copy(hairC); S.tone.value.set(look.skin || '#e8b07a');
       S.age.value = Math.min(1, Math.max(0, (yearsOf(look.mh) - 30) / 45));
+      SK.skinUniform(S.sk5.value, S.tone.value, hairC, look.sex === 'chico' && !look.mh?.kid && !look.mh?.baby, S.age.value);
       S.eyesF.value.set(...(this.eyesF || [0.3, 0.45]));
       setLayers(S, look);
     }

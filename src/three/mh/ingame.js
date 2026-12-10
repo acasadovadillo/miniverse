@@ -19,6 +19,7 @@ import { HAIR_STYLE } from './hair.js';
 import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
+import { skinOn, skinKey, fleshTone } from '../skinlook.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { warmVariant } from '../warmup.js';
 
@@ -186,11 +187,13 @@ function lowMaterial(skinMat) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform vec3 meanY; varying vec4 vLc;').replace('#include <map_fragment>', `
 vec3 dt = texture2D(map, vMapUv).rgb / meanY;
 float dl = dot(dt, vec3(0.2126, 0.7152, 0.0722));
-diffuseColor.rgb = vLc.rgb * mix(vec3(1.0), mix(vec3(dl), dt, 0.35), max(vLc.a, 0.0));
+diffuseColor.rgb = vLc.rgb * mix(vec3(1.0), mix(vec3(dl), dt, ${skinOn() ? '0.5' : '0.35'}), max(vLc.a, 0.0));   // (batch 5: more of the photo's colour)
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)`);
     lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
   };
-  m.customProgramCacheKey = () => 'mh-low' + peopleKey();
+  // (left for batch 6, which wants no jump between levels: in the shade this one's skin goes a little greyer than the near
+  // one's, as the clothes it shares keep the world's tone curve, look.js, not the skin's own)
+  m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey();
   withGrime(m, 'max(vLc.a, 0.0)');
   LOW.set(key, m);
   return m;
@@ -459,11 +462,15 @@ class MhShape {
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
     const eyeC = IRIS.clone().lerp(tone, 0.3);
+    // (batch 5, skinlook.js: the skin's zones as the near skin paints them, from its nearest vertex: redder cheeks, nose,
+    // ears, lips, knuckles and knees, a yellower forehead, a grown man's shave)
+    const fl = skinOn() && body.g.attributes.flesh, bz = fl && body.g.attributes.beardZone, k5 = U(this.skinMat).sk5?.value, zoned = new THREE.Color();
     for (let i = 0; i < nv; i++) {
       if ((i & 63) === 0 && late()) yield;
       const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], b = B.near(x, y, z, 0.03);
       // (the head and the neck: their plain tone, no photo; on this low head it read as a white mask on a pale skin)
       let c = tone, a = y > this.eyeY - 0.32 ? 0 : 1;
+      if (fl && k5 && b) { const j = b.d; c = fleshTone(zoned.copy(tone), fl.getX(j), fl.getY(j), k5.x * Math.max(bz.getX(j), bz.getY(j), bz.getZ(j)), k5.z); }
       const f = y > this.eyeY + 0.01 ? face.near(x, y, z, 0.009) : null, along = p => (p.x - x) * nn[i * 3] + (p.y - y) * nn[i * 3 + 1] + (p.z - z) * nn[i * 3 + 2], out_ = (p, cap) => Math.max(0, Math.min(cap, along(p)));
       let g = null, gl = null;
       // (a hand is never a garment's, nor an arm the apron's, which hangs by it; the apron only just over the body)

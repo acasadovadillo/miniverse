@@ -10,6 +10,11 @@ export const CURVA = { exp: 2.2, pot: 1.15, con: 0.4, sat: 1.08 };
 // Three (CustomToneMapping) por la AgX con el ajuste, y hace que la sombra del sol se desvanezca antes del borde de
 // su zona, para que con la cámara baja no se vea el corte. Devuelve el tono que debe usar el renderer.
 let TONE = THREE.AgXToneMapping;
+// The skin's own curve (plan "personajes realistas", batch 5; three/skinlook.js): the same, but in the shade the colour's
+// floor is 0.75, not 0.62, so the half of a face in shadow keeps its colour instead of going ash. GLSL, SkinToneMapping
+// (color); '' if three's chunk has changed. Only the skin's programs use it: the world keeps its curve
+export let SKIN_TONE_GLSL = '';
+export const SKIN_SAT = 0.75;
 {
   const C = THREE.ShaderChunk, chunk = C.tonemapping_pars_fragment, m = chunk.match(/vec3 AgXToneMapping\( vec3 color \) \{[\s\S]*?\n\}/), hueco = /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/;
   const sig = 'color = agxDefaultContrastApprox( color );', f = n => n.toFixed(4);
@@ -19,6 +24,7 @@ let TONE = THREE.AgXToneMapping;
       color = clamp(lkL + mix(0.62, ${f(CURVA.sat)}, smoothstep(0.12, 0.48, lkL)) * (pow(max(color, vec3(0.0)), vec3(${f(CURVA.pot)})) - lkL), 0.0, 1.0);
       color = mix(color, color * color * (3.0 - 2.0 * color), ${f(CURVA.con)});`;
     C.tonemapping_pars_fragment = chunk.replace(hueco, '') + '\n' + m[0].replace('AgXToneMapping', 'CustomToneMapping').replace(sig, ajuste);
+    SKIN_TONE_GLSL = m[0].replace('AgXToneMapping', 'SkinToneMapping').replace(sig, ajuste.replace('mix(0.62,', `mix(${f(SKIN_SAT)},`));
     TONE = THREE.CustomToneMapping;
   } else console.warn('La curva de tono de Three ha cambiado: se usa AgX tal cual');
   if (C.shadowmap_pars_fragment.includes('return shadow;'))
