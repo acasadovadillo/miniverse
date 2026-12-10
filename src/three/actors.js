@@ -1598,7 +1598,7 @@ export class Actors {
     // with nothing else to do; the face's smile and brows
     if (IDLE) {
       const hands = !m.holding && !e.tool && !busy && !m.anim && !e.emote;
-      const calm = !e.fight && !(m.guardK > 0) && !m.rag && !e.down && !lying && !(m.shivK > 0.01);
+      const calm = !e.fight && !(m.guardK > 0) && !m.rag && !e.down && !lying && !(m.shivK > 0.01) && (P.kid || m.speed < 2.8);   // (an adult running: after somebody or away)
       const free = !game && !e.remote && afoot && hands && !e.fight && !(m.guardK > 0) && !(m.shivK > 0.01) && !(P.crouch > 0.05) && !m.reel?.on && !(m.leadK > 0) && !e.leads && !m.fishOn && !m.tr?.on && m.speed < 0.3;
       if (!game && !e.remote) idleBones(m, e, P, free, dt, this.time);
       if (P.mhb) P.mood = game || e.remote ? PLAIN : idleFace((P.moodF ||= {}), m, e, P.kid, dt, calm, m.lookBest === this.me || e.lookTarget === this.me, this.game?.rep?.index);

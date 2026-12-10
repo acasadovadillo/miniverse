@@ -290,10 +290,12 @@ export class Social {
         if (w && R?.change(-3, 'insult_player')) { const l = this.lines('npc.witness.quarrel'); this.later(() => this.say(w.e, say1(l, rnd(l.length), { name: p.name }), { name: w.name })); }
       }
     } else if (c?.kind === 'traveller') {
+      if (a) c.e.crossAt = performance.now();   // (no smile for a while: three/idle.js)
       // (a traveller of the roads: no friendship, no reputation; their own answer, here only)
       const r = c.e.encounter ? g.encounters.answer(c.e, a) : g.travellers.answer(c.e, a);
       this.later(() => this.reply(c.e, r.text, r.gesture, c.name, true));
     } else if (c) {
+      if (a && c.kind === 'npc') c.e.crossAt = performance.now();
       const rel = c.kind === 'kid' ? 'friend' : this.relation(c.id);
       if (c.kind === 'npc' && !c.e?.asleep) this.count(a, c);
       const r = this.replyFor(c, a, rel);
@@ -528,6 +530,7 @@ export class Social {
     const name = npcId ? PEOPLE[npcId].name : kid ? kidName || '' : toMe ? g.player.name : other?.name || '';
     if (int(m.p) && PLAYER_LINES[m.p] && int(m.pl)) this.say(e, say1(this.lines(PLAYER_LINES[m.p]), m.pl, { name }), { name: peer.name, life: MY_LIFE });
     if ((npc || kid) && int(m.rl) && int(m.rk) && REPLY_KINDS[m.rk] !== undefined) {
+      if (a && npc) npc.crossAt = performance.now();
       const kind = REPLY_KINDS[m.rk], rel = RELS[m.r] || 'neutral', temper = PEOPLE[npcId]?.temper || 'kind';
       const cond = kind === 'remark' && Number.isInteger(m.rc) && m.rc >= 0 ? REMARKS[m.rc] : null;
       const key = kid ? 'npc.reply.kid' : kind === 'remark' ? null : kind ? (kind === 'rain' ? 'npc.reply.greet.rain' : 'npc.reply.' + kind) : `npc.reply.${a ? 'insult' : 'greet'}.${temper}.${rel}`;
