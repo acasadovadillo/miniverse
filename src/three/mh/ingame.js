@@ -471,7 +471,7 @@ class MhShape {
     // (the skin's tone a little darker and warmer than the near skin's uniform: that one is lit through, and from afar the
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
-    const tone = t0n.clone().multiply(LOW_TONE).multiplyScalar(1 - 0.42 * Math.min(1, lum));   // (the lighter, the more)
+    const tone = t0n.clone().multiply(HERO && skinOn() ? LOW_TONE6 : LOW_TONE).multiplyScalar(1 - (HERO && skinOn() ? 0.2 : 0.42) * Math.min(1, lum));   // (the lighter, the more; less since lowSkin lights it as the near one's)
     const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
@@ -982,6 +982,7 @@ export class MhBody {
 // and of the right; skirt and braid after: real/persona.js defs)
 const ORDER = ['body', 'spine', 'torso', 'neck', 'head', ...['L', 'R'].flatMap(S => ['clav', 'arm', 'fore', 'hand', 'leg', 'shin', 'foot', 'toe'].map(b => b + S))];
 const LOW_TONE = new THREE.Color(1, 0.93, 0.88);
+const LOW_TONE6 = new THREE.Color(1, 0.95, 0.91);   // (batch 6: less, with the near skin's light on it)
 // (the garments that hang free below the hips: the robe; how many vertices round it)
 const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
 // (curly hair's hull: directions round, rows from HULL_TOP down to HULL_LOW, radians of elevation)

@@ -132,7 +132,7 @@ const SUN_PRE = `{
 // in the game, a rim of the skin's colour where the sun grazes)
 const SELF_M = 0.4, SUN_DEPTH = 66;   // (metres; the depth of the sun's shadow camera, engine.js: far less near)
 // (and in a close-up, HERO, mh/tiers.js: the T's second, sharper shine, the skin's oil over the first)
-const HERO_SHINE = '0.35';
+const HERO_SHINE = '0.22';
 const SUN_POST = `
 		if ( vFlesh.z > 0.02 ) {
 			float skV = 1.0;
@@ -152,7 +152,11 @@ const SUN_POST = `
 		}
 #endif
 #ifdef HERO
-		if ( vZone.x > 0.02 ) reflectedLight.directSpecular += vZone.x * ${HERO_SHINE} * saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, vec3( 0.028 ), 1.0, 0.24 );
+		if ( vZone.x > 0.02 ) {
+			vec3 hrH = normalize( directLight.direction + geometryViewDir );
+			float hrL = saturate( dot( geometryNormal, directLight.direction ) ), hrV = saturate( dot( geometryNormal, geometryViewDir ) ), hrF = 0.028 + 0.972 * pow( 1.0 - saturate( dot( geometryViewDir, hrH ) ), 5.0 );
+			reflectedLight.directSpecular += vZone.x * ${HERO_SHINE} * hrL * directLight.color * hrF * V_GGX_SmithCorrelated( 0.06, hrL, hrV ) * D_GGX( 0.06, saturate( dot( geometryNormal, hrH ) ) );
+		}
 #endif`;
 // The middle level's skin (mh/ingame.js lowMaterial; mask, a GLSL expression: how much of a pixel is skin) lit as the near
 // one's, so that nobody changes colour where one gives way to the other (plan, batch 6): its curve, its shine, its wrap
