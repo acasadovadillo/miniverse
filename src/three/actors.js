@@ -549,7 +549,7 @@ export class Actors {
     if (e.baby && babyMh(look)) { const root = new THREE.Group(), b = mhBaby(look); root.add(b.root); return { kind: 'baby', root, person: b.person, prev: null, speed: 0 }; }   // (a MakeHuman baby: its body made as anyone's, pose)
     if (e.baby) { const root = new THREE.Group(), b = realBaby(look); root.add(b); return { kind: 'baby', root, prev: null, speed: 0, release: b.userData.release }; }
     {
-      const person = new RealPerson(look, { kid: !!e.kid, folk: !isPlayer && !e.remote, now: isPlayer }), root = new THREE.Group();
+      const person = new RealPerson(look, { kid: !!e.kid, folk: !isPlayer && !e.remote, now: isPlayer, world: true }), root = new THREE.Group();
       root.add(person.root);
       const m = { kind: 'person', root, person, prev: null, speed: 0 };
       if (look?.armband) armband(person);   // (the constable's: law3d.js)

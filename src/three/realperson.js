@@ -124,8 +124,9 @@ export class RealPerson {
   // (folk: not a player, who wears a MakeHuman body with ?creador=nuevo even without look.mh; now: the player's, made at
   // once: see wearMh)
   // (baby: a baby of the family, kid too: its MakeHuman body lies in the crib, see mhBaby)
-  constructor(look, { kid = false, folk = false, now = false, baby = false } = {}) {
-    this.look = look; this.real = true; this.kid = kid; this.baby = baby;
+  // (world: one of the game's scene, actors.js: its hair as that renderer draws it, ingame.js MhBody)
+  constructor(look, { kid = false, folk = false, now = false, baby = false, world = false } = {}) {
+    this.look = look; this.world = world; this.real = true; this.kid = kid; this.baby = baby;
     // (who will wear a MakeHuman body stands on a ring person of its sex that is never drawn, made once for everybody: its
     // bones and its walk; making the ring person of each look, its canvas and its mesh, was a stumble of 100-250 ms. Until the
     // body is on, nothing is drawn)
@@ -171,7 +172,7 @@ export class RealPerson {
     if (this.mhb || !this.mhWant) return false;
     if (mhFailed()) { this.r.mesh.visible = true; this.mhWant = null; return false; }   // (no pack: the stand-in shows)
     if (!mhData()) return false;
-    try { this.mhb = new MhBody(this.look, this.mhWant, this.r); }
+    try { this.mhb = new MhBody(this.look, this.mhWant, this.r, this.world); }
     catch (err) { console.warn('Miniverse: no MakeHuman body', err); this.mhWant = null; this.r.mesh.visible = true; return false; }   // (the stand-in shows: never nobody)
     this.mhb.attach(this.r.root);
     this.mhb.near.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
@@ -249,7 +250,7 @@ export class RealPerson {
     if (this.grimeMat) writeGrime(this.grimeMat, s, this.grimeTall);
     if (mesh.material !== this.grimeMat) writeGrime(mesh.material, s, this.grimeTall);
   }
-  clone() { return new RealPerson(this.look, { kid: this.kid }); }
+  clone() { return new RealPerson(this.look, { kid: this.kid, world: this.world }); }
   // La mochila a la espalda (item: { id, color }) o ninguna (null): se pone y se quita sin rehacer la persona (rehacerla son
   // 100-250 ms de tirón). Devuelve la nueva, si la hay, para que quien la dibuja le ponga sus materiales (ver actors.js)
   setBag(item) {
@@ -394,7 +395,7 @@ const BLANKET_BALL = new THREE.SphereGeometry(1, 20, 14), BLANKET = new Map();
 // under the same blanket; its body is put on when actors.js says (buildNext), as anyone's. Returns { root, person }
 // (a baby wears only a little shirt, the rest is under the blanket, and its hair is a fuzz)
 export function mhBaby(look) {
-  const W = window.LOOK, person = new RealPerson(babyLook(look), { kid: true, baby: true, folk: true });
+  const W = window.LOOK, person = new RealPerson(babyLook(look), { kid: true, baby: true, folk: true, world: true });
   person.r.update(0.5, 0);
   const root = new THREE.Group(), body = new THREE.Group();
   body.add(person.root); body.rotation.x = -Math.PI / 2; body.position.set(0, 0.05, 0.26);   // (its toes under the blanket)

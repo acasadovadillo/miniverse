@@ -47,9 +47,10 @@ const KEEP = ['blink', 'jaw_open', 'pucker'];
 // (parts the game does not draw: the cornea's shine, the tongue and the beard's soft second pass, a draw of its own that
 // does not show from metres away; the hair's stays: without it the hair looks thin, even from a few metres)
 // (batch 3: with the hair's cut cards drawn by alpha-to-coverage, hair.js, the hair's soft pass too: the cut pass covers what
-// it blended, a draw less per near person. HAIR_SOFT.game: drawn all the same (?hair2=0, ?q=low: no MSAA; or a test))
+// it blended, a draw less per near person (MhBody world: only there; the portraits, the Character page and the inventory's figure, on
+// see-through canvases, draw it). HAIR_SOFT.game: drawn all the same (?hair2=0, ?q=low: no MSAA; or a test))
 export const HAIR_SOFT = { game: !HAIR2 || opcion('q') === 'low' };
-const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft') || (!HAIR_SOFT.game && n.startsWith('ownhairsoft'));
+const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownbeardsoft'), WORLD_DROP = n => !HAIR_SOFT.game && n.startsWith('ownhairsoft');
 // What a part is, by its name (person.js): the clothes (P3's garments; the provisional MakeHuman ones), the hair and the
 // beard (P4's cards, cut and soft passes; MakeHuman's), the brows, the rest
 // (P4's fur shells, ownshell:hair and ownshell:beard, near only: on the head bone like the cards, and their colour and
@@ -329,7 +330,7 @@ class MhShape {
     let front = J.spine.z + 0.1;
     for (let i = 0; i < bp.count; i++) if (Math.abs(bp.getY(i) - ys) < 0.03 && Math.abs(bp.getX(i)) < 0.05) front = Math.max(front, bp.getZ(i));
     this.bellyFront = front - J.spine.z;
-    this.tris0 = this.parts.reduce((a, p) => a + p.g.index.count / 3, 0);
+    this.tris0 = this.parts.filter(p => !WORLD_DROP(p.name)).reduce((a, p) => a + p.g.index.count / 3, 0);
     this.low = rig.lod ? yield* this.lowGeometry(rig.lod, g0, toSkel, body) : null;
     this.tris1 = this.low ? this.low.index.count / 3 : this.tris0;
     this.stage = 'upload';
@@ -785,7 +786,8 @@ function lazy(sk) {
 
 // A MakeHuman body for one person of the game, worn on that person's ring skeleton (r: real/persona.js build)
 export class MhBody {
-  constructor(look, mh, r) {
+  // (world: drawn by the game's own renderer: without the hair's soft pass, WORLD_DROP)
+  constructor(look, mh, r, world = false) {
     const t0 = performance.now(), S = (this.shape = shapeFor(look, mh)), J = S.J;
     this.r = r; this.height = S.height; this.eyeY = S.eyeY; this.bellyFront = S.bellyFront; this.exNames = S.exNames; this.fistAt = S.fistAt ?? -1; this.fist = 0;
     // The persona's bones moved to the MakeHuman joints (each relative to its parent; the skirt at the hips)
@@ -813,7 +815,7 @@ export class MhBody {
     // them, the tool in the hand, the backpack, the tools on the body, the belly)
     r.root.add(byName.body);
     this.near = new THREE.Group(); this.near.name = 'mh-near';
-    this.parts = S.parts.map(p => {
+    this.parts = (world ? S.parts.filter(p => !WORLD_DROP(p.name)) : S.parts).map(p => {
       const s = new THREE.SkinnedMesh(p.g, p.mat);
       s.name = p.name; s.renderOrder = p.order; s.castShadow = p.shadow; s.receiveShadow = true;
       s.boundingSphere = p.g.boundingSphere.clone(); s.boundingSphere.radius += 0.25;
