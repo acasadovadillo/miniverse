@@ -11,6 +11,7 @@
 //   queda quieto entre repintado y repintado (si no, la caché no casaría con lo nuevo).
 // ?sombras=0 (o =todas) vuelve a lo de antes (todo el mapa cada dos fotogramas), para comparar (ver opciones.js); y si la
 // gráfica no deja copiar entre destinos (sin WebGL2), también.
+import { SHADOW_LAYER } from './mh/tiers.js';
 import * as THREE from 'three';
 import { apagada } from '../opciones.js';
 
@@ -141,6 +142,7 @@ export class SunShadow {
     const v = this.v, r = v.renderer, sm = r.shadowMap, sun = v.sun;
     // (otra escena, como el horneado de los impostores: a lo de Three, tal cual)
     if (scene !== v.scene || !lights.includes(sun)) return orig(lights, scene, cam);
+    const draw = () => { cam.layers.enable(SHADOW_LAYER); try { orig([sun], scene, cam); } finally { cam.layers.disable(SHADOW_LAYER); } };   // (the near people's stand-ins, mh/tiers.js: in this pass alone)
     if (!sm.needsUpdate) return;   // (la segunda y tercera pasada de draw(), el borde de lo apuntado)
     const hold = this.hold;
     this.hold = false;
@@ -152,7 +154,7 @@ export class SunShadow {
     if (now - this.lastStaticT > SAFETY) this.staticDirty = true;
     // Como antes: todo el mapa, cada dos fotogramas o cuando hay que repintar lo fijo
     if (!this.ok) {
-      if (this.staticDirty || this.n % 2 === 0) { this.count(() => orig([sun], scene, cam), 'callsFijo'); this.done(now); }
+      if (this.staticDirty || this.n % 2 === 0) { this.count(draw, 'callsFijo'); this.done(now); }
       sm.needsUpdate = false;
       return;
     }
@@ -161,7 +163,7 @@ export class SunShadow {
     if (this.staticDirty || !sun.shadow.map || !this.cache) {
       // Lo fijo: todo lo de la escena menos lo que se mueve, al mapa, y de ahí a la caché
       for (const g of dyn) { g.userData.shWas = g.visible; g.visible = false; }
-      try { this.count(() => orig([sun], scene, cam), 'callsFijo'); }
+      try { this.count(draw, 'callsFijo'); }
       finally { for (const g of dyn) g.visible = g.userData.shWas; }
       // (lo que abarca lo pintado: lo que cambie fuera no obliga a repintar; ver stale)
       const sc = sun.shadow.camera;
@@ -175,7 +177,7 @@ export class SunShadow {
     if (!ok) {
       console.warn('Sombras: no se puede copiar el mapa de sombras; se rehace entero, como antes');
       this.ok = false; this.cache?.dispose(); this.cache = null; this.prev = [];
-      sm.needsUpdate = true; orig([sun], scene, cam);
+      sm.needsUpdate = true; draw();
       return;
     }
     // Lo móvil, encima, sin borrar (dentro de su pase, Three borra el destino: se le quita ese borrado un momento)
@@ -187,7 +189,7 @@ export class SunShadow {
       const clear = r.clear;
       r.clear = () => {};
       sm.needsUpdate = true;
-      try { this.count(() => orig([sun], scene, cam), 'movil'); }
+      try { this.count(draw, 'movil'); }
       finally { r.clear = clear; for (const o of stat) o.visible = true; }
       this.stats.parches += cur.length;
     }

@@ -16,6 +16,7 @@
 // owner took it away); carZoom (no row, no default here: 1): its distance, 0 near, 1 mid, 2 far (+ and − seated: vehicles.js chaseStep)
 // shake: a small jolt of the shoulder camera when a blow lands, given or taken (three/engine.js jolt; the owner, 2026-12-03:
 // on by default, with its switch)
+// people: how well the near people are drawn: 'performance', 'balanced' or 'quality' (three/mh/tiers.js; read each frame)
 // blood (Plan G §5.3, §8): wounded animals' trails are drawn with a muted red; off, scuffed soil instead (no red). Only
 // on this device (not in the save); three/tracks3d.js reads Settings.v.blood and fieldhud.js says "scuffed" with it off
 import { Audio } from './audio.js';
@@ -30,7 +31,7 @@ export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', ride: 'realistic', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
-  carBack: true });
+  carBack: true, people: 'balanced' });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
