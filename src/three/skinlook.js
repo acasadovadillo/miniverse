@@ -8,7 +8,8 @@
 //   - in the sun's loop only (the 6 pooled point lights are always in theirs: what goes per light there is paid 7 times):
 //     the shadow's edge reddish (each channel its own curve of the shadow), the light through the ears and the nose's wings
 //     worked out with the sun as it is before any shadow (a fixed thickness, and only with a strong sun: the moon does not
-//     light them), and in the game, where the skin has no sheen, a cheap rim at the edges facing the sun
+//     light them) but put out where something at least SELF_M nearer the sun keeps it off (a roof, a wall, a tree; not the
+//     head itself), and in the game, where the skin has no sheen, a cheap rim at the edges facing the sun
 //   - the roughness: 0.5 the face, 0.6 the body, a touch by the photo's detail
 //   - in the game (no bump map there): relief from the photo's lightness the skin already reads, by the screen's
 //     derivatives, deeper with age: the old get back the wrinkles they have in the creator. No texture read more
