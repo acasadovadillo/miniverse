@@ -141,6 +141,7 @@ export function skinSun(f) {
 export function skinTone(f, r) {
   if (!SKIN_TONE_GLSL || r?.toneMapping !== THREE.CustomToneMapping) return f;
   // (three puts the curves' functions in the shader's prefix, before all of it: so before main is after them)
-  return f.replace('void main() {', SKIN_TONE_GLSL + '\nvoid main() {')
+  // (and none of it where three draws with no curve, to a texture: there are no curve's functions there to lean on)
+  return f.replace('void main() {', '#ifdef TONE_MAPPING\n' + SKIN_TONE_GLSL + '\n#endif\nvoid main() {')
     .replace('#include <tonemapping_fragment>', '#if defined( TONE_MAPPING )\n\tgl_FragColor.rgb = SkinToneMapping( gl_FragColor.rgb );\n#endif');
 }
