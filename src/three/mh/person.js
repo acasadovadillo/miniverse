@@ -408,7 +408,7 @@ function* faceMapsSteps(D, v, rmap, late = () => false) {
     bz[i * 3 + 2] = band(y, chin[1] - 0.6, e[1] - 0.62, 0.07) * (1 - ss(0.68, 0.82, x)) * ss(-1.25, -0.95, dz) * keep;
   }
   const per = (src, k) => { const out = new Float32Array(rmap.length * k); for (let r = 0; r < rmap.length; r++) for (let c = 0; c < k; c++) out[r * k + c] = src[rmap[r] * k + c]; return out; };
-  return { beard: per(bz, 3), zone: per(zn, 4), face: per(fc, 3), eyes: [e[0] / 0.7, e[1] - nose[1]], marks: { e, nose, chin, mouth } };
+  return { beard: per(bz, 3), zone: per(zn, 4), face: per(fc, 3), eyes: [e[0] / 0.7, e[1] - nose[1]] };
 }
 // A garment's normals smoothed by place, not only along its triangles (tanda 2): with the arms down, the cloth of a shoulder
 // or an armpit folds into itself and two sheets cross; each lit by its own normal, the inner one showed through as dark
@@ -851,7 +851,7 @@ export class MhPerson {
     bodyGeo.setAttribute('beardZone', new THREE.BufferAttribute(fm.beard, 3));
     bodyGeo.setAttribute('zone', new THREE.BufferAttribute(fm.zone, 4));
     bodyGeo.setAttribute('face', new THREE.BufferAttribute(fm.face, 3));
-    if (SK.SKIN5) bodyGeo.setAttribute('flesh', SK.fleshAttribute(D, v, rm, fm.marks));   // (skinlook.js: 0 without it)
+    if (SK.SKIN5) bodyGeo.setAttribute('flesh', yield* SK.fleshSteps(D, rm, late));   // (skinlook.js: 0 without it)
     if (peopleKey()) bodyGeo.setAttribute('occ', occAttribute(bakedLight(D, 'body'), rm));   // (peoplelight.js: 0 without the bake)
     morphs(bodyGeo, rm, squeezed ? ex.map(e => dense(e, D.nv)) : this.exDense);
     this.eyesF = fm.eyes;

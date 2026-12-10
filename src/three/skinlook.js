@@ -2,7 +2,7 @@
 // (mh/person.js skinMaterial, the creator's and the game's near level) and, as colours per vertex, in the middle level
 // (mh/ingame.js lowGeometry):
 //   - colour by zones: the cheeks, the nose, the ears, the lips, the knuckles and the knees a little redder, the forehead
-//     a little yellower, from the attribute `flesh` (fleshAttribute: x red, y yellow, z thin, the ears and the nose's wings;
+//     a little yellower, from the attribute `flesh` (fleshSteps: x red, y yellow, z thin, the ears and the nose's wings;
 //     0 where it is missing: no effect), and more of the photo's own colour kept; all softer on the darker tones. A
 //     grey-blue shade where a grown man shaves (the beard's zones, beardZone)
 //   - in the sun's loop only (the 6 pooled point lights are always in theirs: what goes per light there is paid 7 times):
@@ -46,38 +46,49 @@ export function fleshTone(tone, red, yellow, shave, k) {
   return tone;
 }
 
-// Per render vertex (rmap), from the blended base v (decimetres) and the face's landmarks (person.js faceMaps: e the left
-// eye, nose its tip, chin, mouth the height), as normalized bytes. Soft blobs: the cheeks, the nose's tip and wings, the
-// ears, the lips, the forehead (yellow), the knuckles (MakeHuman's hand-3 joint) and the front of the knees
-export function fleshAttribute(D, v, rmap, m) {
-  const nb = D.head.nbody, { e, nose, chin, mouth } = m, f = new Float32Array(nb * 3);
+// Per render vertex (rmap), as normalized bytes. The zones are found once, on MakeHuman's own base (D.pos, decimetres: the
+// same vertices are the cheeks, the ears, the knuckles of everybody, so a child's or a wide face carries them where its
+// own are), and shared by all (D.flesh; the bytes only, each body its own buffer). Soft blobs: the cheeks, the nose's tip
+// and wings, the ears, the lips, the forehead (yellow), the knuckles (MakeHuman's hand-3 joint) and the front of the
+// knees. late(): giving way (the first body alone, some ms)
+export function* fleshSteps(D, rmap, late = () => false) {
+  D.flesh ||= yield* fleshBytes(D, rmap, late);
+  return new THREE.BufferAttribute(D.flesh, 4, true);
+}
+function* fleshBytes(D, rmap, late) {
+  const v = D.pos, nb = D.head.nbody, f = new Float32Array(nb * 3);
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const band = (x, lo, hi, soft) => ss(lo - soft, lo + soft, x) * (1 - ss(hi - soft, hi + soft, x));
   const blob = (dx, dy, rx, ry) => Math.exp(-(dx * dx) / (rx * rx) - (dy * dy) / (ry * ry));
   const J = n => { try { return joint(D, v, n); } catch { return null; } };
   const knees = ['joint-l-knee', 'joint-r-knee'].map(J).filter(Boolean), hands = ['joint-l-hand-3', 'joint-r-hand-3'].map(J).filter(Boolean);
-  const cx = Math.abs(e[0]) * 0.95, cy = nose[1] + 0.12;
+  // (the face's landmarks, as person.js faceMaps: the left eye, the tips of the nose and the chin, the mouth's height)
+  const e = joint(D, v, 'joint-l-eye');
+  const tip = (lo, hi) => { let best = -1; for (let i = 0; i < nb; i++) { const y = v[i * 3 + 1]; if (Math.abs(v[i * 3]) < 0.04 && y > lo && y < hi && (best < 0 || v[i * 3 + 2] > v[best * 3 + 2])) best = i; } return best < 0 ? [0, lo, 0] : [0, v[best * 3 + 1], v[best * 3 + 2]]; };
+  const nose = tip(e[1] - 0.9, e[1] - 0.2), chin = tip(nose[1] - 1.3, nose[1] - 0.55), mouth = nose[1] - 0.27;
   for (let i = 0; i < nb; i++) {
+    if ((i & 1023) === 0 && late()) yield;
     const x = v[i * 3], ax = Math.abs(x), y = v[i * 3 + 1], z = v[i * 3 + 2];
     let red = 0, yel = 0, thin = 0;
     if (y < e[1] + 1.6 && y > chin[1] - 0.6 && ax < 1.0) {
       const front = ss(e[2] - 0.75, e[2] - 0.35, z), dz = z - chin[2];
-      const cheek = blob(ax - cx, y - cy, 0.26, 0.24) * front;
+      // (the cheek's round, well under the lower lid: higher up it reads as a cold, or crying)
+      const cheek = blob(ax - 0.4, y - e[1] + 0.37, 0.24, 0.21) * front * (1 - ss(e[1] - 0.2, e[1] - 0.1, y));
       const tip = blob(ax, y - nose[1] - 0.04, 0.16, 0.18) * ss(nose[2] - 0.55, nose[2] - 0.25, z);
       const wing = blob(ax - 0.14, y - nose[1] + 0.01, 0.08, 0.09) * ss(nose[2] - 0.65, nose[2] - 0.35, z);
       const ears = ss(0.6, 0.68, ax) * band(y, e[1] - 0.6, e[1] + 0.3, 0.08) * (1 - ss(-0.2, 0.2, z - e[2])), flap = ears * ss(0.72, 0.8, ax);   // (the ear's flap, off the head's side)
       const lips = (1 - ss(0.15, 0.24, ax)) * band(y, mouth - 0.1, mouth + 0.06, 0.025) * ss(-0.5, -0.25, dz);
-      red = Math.max(cheek, 0.6 * tip, 0.6 * wing, 0.8 * ears, 0.6 * lips);
+      red = Math.max(cheek, 0.6 * tip, 0.35 * wing, 0.8 * ears, 0.6 * lips);
       yel = (1 - ss(0.35, 0.55, ax)) * band(y, e[1] + 0.35, e[1] + 1.15, 0.12) * front;
-      thin = Math.max(flap, 0.4 * wing);
+      thin = Math.max(flap, 0.2 * wing);
     }
-    for (const k of knees) { const d = Math.hypot(x - k[0], y - k[1], z - k[2]); if (d < 1.2) red = Math.max(red, 0.7 * Math.exp(-(d * d) / 0.3) * ss(k[2] - 0.25, k[2] + 0.15, z)); }
-    for (const h of hands) { const d = Math.hypot(x - h[0], y - h[1], z - h[2]); if (d < 1) red = Math.max(red, 0.75 * Math.exp(-(d * d) / 0.12)); }
+    for (const k of knees) { const d = Math.abs(y - k[1]) < 1.2 ? Math.hypot(x - k[0], y - k[1], z - k[2]) : 9; if (d < 1.2) red = Math.max(red, 0.7 * Math.exp(-(d * d) / 0.3) * ss(k[2] - 0.25, k[2] + 0.15, z)); }
+    for (const h of hands) { const d = Math.abs(y - h[1]) < 1 ? Math.hypot(x - h[0], y - h[1], z - h[2]) : 9; if (d < 1) red = Math.max(red, 0.75 * Math.exp(-(d * d) / 0.12)); }
     f[i * 3] = red; f[i * 3 + 1] = yel; f[i * 3 + 2] = thin;
   }
   const out = new Uint8Array(rmap.length * 4);
   for (let r = 0; r < rmap.length; r++) for (let c = 0; c < 3; c++) out[r * 4 + c] = Math.round(Math.min(1, f[rmap[r] * 3 + c]) * 255);
-  return new THREE.BufferAttribute(out, 4, true);
+  return out;
 }
 
 // ---- The shaders: the skin material's (person.js), after its own patches and the people's light (peoplelight.js) ----
@@ -114,19 +125,29 @@ const SUN_PRE = `{
 			directLight.color = skC0 * pow( vec3( skS ), vec3( 0.62, 1.0, 1.12 ) );
 		}
 		`;
-// (through the ears and the nose's wings: the unshadowed sun from behind, a fixed thickness, only with a strong sun; and
+// (through the ears and the nose's wings: the sun from behind, a fixed thickness, only with a strong sun; not where
+// something else keeps the sun off this person, a roof, a wall, a tree: the shadow map again, this time against what is
+// SELF_M nearer the sun, so not the head's own shadow, which would put out every ear; only those few pixels read it. And
 // in the game, a rim of the skin's colour where the sun grazes)
+const SELF_M = 0.4, SUN_DEPTH = 66;   // (metres; the depth of the sun's shadow camera, engine.js: far less near)
 const SUN_POST = `
-		{
+		if ( vFlesh.z > 0.02 ) {
+			float skV = 1.0;
+#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
+			if ( receiveShadow ) skV = getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias - ${(SELF_M / SUN_DEPTH).toFixed(5)}, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] );
+#endif
 			float skL = dot( skC0, vec3( 0.2126, 0.7152, 0.0722 ) ), skN = dot( geometryNormal, directLight.direction );
 			vec3 skH = normalize( directLight.direction + geometryNormal * 0.3 );
-			float skT = ( pow( saturate( dot( geometryViewDir, -skH ) ), 3.0 ) * 0.9 + 0.3 * saturate( -skN ) ) * vFlesh.z * smoothstep( 0.6, 1.4, skL );
+			float skT = ( pow( saturate( dot( geometryViewDir, -skH ) ), 3.0 ) * 0.9 + 0.3 * saturate( -skN ) ) * vFlesh.z * smoothstep( 0.6, 1.4, skL ) * skV;
 			reflectedLight.directDiffuse += skT * 1.1 * skC0 * sssTint * BRDF_Lambert( material.diffuseColor );
+		}
 #ifndef USE_SHEEN
+		{
+			float skN = dot( geometryNormal, directLight.direction );
 			float skRim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 4.0 ) * saturate( skN + 0.35 );
 			reflectedLight.directDiffuse += skRim * 0.5 * directLight.color * material.diffuseColor;
-#endif
-		}`;
+		}
+#endif`;
 // The sun's loop of the skin's fragment shader (its include expanded if the people's light has not done it)
 export function skinSun(f) {
   if (f.includes('#include <lights_fragment_begin>')) f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
