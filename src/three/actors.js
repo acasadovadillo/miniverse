@@ -379,8 +379,8 @@ export class Actors {
       // (just come into view, at once: nobody saw them change)
       if (want !== now && (now < 0 || (seen && m.mhHid) || this.time - (m.mhAt ?? -9) > LOD_GAP / 2)) { P.mhLevel = want; m.mhAt = this.time; }
       m.mhHid = !seen;
-      if (P.mhLevel === 0 && T !== undefined) {
-        const q = this.mhQ, hero = T === 0, close = hero && !m.ghosted && isClose(px, P.mhb.close);
+      if (P.mhLevel === 0 && T !== undefined && !m.ghosted) {   // (a ghost keeps the materials ghost gave it)
+        const q = this.mhQ, hero = T === 0, close = hero && isClose(px, P.mhb.close);
         P.mhb.setTier(hero ? q.stand : q.light, hero ? 1 : q.fur, close, m === this.player ? [m.mats, m.body] : null);
       }
       return;
