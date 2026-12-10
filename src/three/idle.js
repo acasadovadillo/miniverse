@@ -26,7 +26,7 @@ const STANCES = {
   cross: { R: { u: [0.17, -0.89, 0.42], f: [-0.94, 0.15, 0.27], hand: [0, 0, 0] }, L: { u: [0.24, -0.91, 0.32], f: [-0.96, 0.02, 0.18], hand: [0, 0, 0] } },
 };
 // (by temper: neighbours.js PEOPLE temper; the rest by a seed of who they are)
-const BY_TEMPER = { gruff: ['cross', 'belt'], wry: ['belt', 'back'], kind: ['front', 'back'], cheerful: ['belt', 'hang'], shy: ['front', 'hang'] };
+const BY_TEMPER = { gruff: ['belt', 'cross'], wry: ['back', 'belt'], kind: ['front', 'back'], cheerful: ['belt', 'hang'], shy: ['front', 'hang'] };
 const ANY = ['hang', 'back', 'front', 'belt'], KIDS = ['hang', 'back'];
 // The warm face at rest by temper; the player's standing with the village (reputation.js levels, outcast to beloved)
 // times it when they look at the player. A greeting adds GREET_UP for GREET_T s, up fast and down slower
