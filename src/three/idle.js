@@ -97,6 +97,8 @@ export function idleFace(F, m, e, kid, dt, calm, looking, rep) {
   const want = !calm ? 0 : base * (looking && rep !== undefined ? REP_K[rep] ?? 1 : 1);
   F.rest = (F.rest ?? want) + (want - (F.rest ?? want)) * Math.min(1, dt * 2);
   const em = e.emote, g = calm && em && GREET.has(em.k) && em.t < GREET_T ? em.t / GREET_T : -1;
-  F.warm = Math.min(kid ? WARM_KID : WARM_MAX, F.rest + (g >= 0 ? GREET_UP * Math.min(1, g * 5) * (1 - g) ** 0.6 : 0));
+  const up = g >= 0 ? GREET_UP * (1 - g) ** 0.6 : 0;
+  F.up = (F.up || 0) + (up - (F.up || 0)) * Math.min(1, dt * (g >= 0 ? 8 : 2.5));   // (the gesture over, it goes away slowly)
+  F.warm = Math.min(kid ? WARM_KID : WARM_MAX, F.rest + F.up);
   return F;
 }
