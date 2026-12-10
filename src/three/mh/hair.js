@@ -486,6 +486,8 @@ const SHELL_HAIR = {
   // (and under the cards of the long and the tied styles, a short combed base over the scalp: between their cards the scalp
   // showed, and the cards over a pulled-back head read as tiles)
   ...Object.fromEntries(['coleta', 'coletas', 'mono', 'monos', 'trenza', 'trenzas', 'coletaAlta', 'largo', 'melena', 'ondas', 'tazon', 'rastas'].map(k => [k, BASE_FUR])),
+  // (batch 3: under loose hair no longer than that even grown: longer, it stood out through the cards on the crown in patches)
+  ...(HAIR2 ? Object.fromEntries(['largo', 'melena', 'ondas', 'tazon', 'rastas'].map(k => [k, { ...BASE_FUR, L: [0.003, 0.003] }])) : {}),
 };
 const SHELL_BEARD = { n: 6, den: 1, r: 0.42, lean: 1.1 };
 // (batch 3: each hair a stroke along the way it falls, vFdir in the dots' own space, FUR_LONG times as long as wide (the

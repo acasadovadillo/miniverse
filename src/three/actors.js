@@ -163,8 +163,11 @@ const LOD_GAP = 0.6;                       // segundos, como poco, entre dos cam
 // ?personas=0 (o =todas): todas a todo (sin dormidas, sin LOD1 y animadas en cada fotograma), para comparar (opciones.js)
 const ALL = apagada('personas');
 // A material's copy, with its shader patch (clone() does not copy it: the realistic people carry one for the skin and hair)
+// and its defines (three leaves a standard material's copy with none of its own: the player's clothes, hair and eyes were
+// drawn the old way, without CLOTH2, HAIR2 nor EYE_GAME)
 function cloneMat(base) {
   const c = base.clone();
+  if (base.defines) c.defines = { ...base.defines };
   if (base.onBeforeCompile) { c.onBeforeCompile = base.onBeforeCompile; c.customProgramCacheKey = base.customProgramCacheKey; }
   return c;
 }

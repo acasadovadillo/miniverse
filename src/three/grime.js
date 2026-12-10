@@ -165,9 +165,10 @@ export function clearGrime(mat) {
   const u = UNI.get(mat);
   if (u) { u.uGrime.value.set(0, 0, 0, 0); u.uGrime2.value.set(0, 0, 0, 0); }
 }
-// A material of its own for one person: the same map, hooks and program key (clone() copies neither of those two hooks)
+// A material of its own for one person: the same map, hooks, defines and program key (clone() copies none of those three)
 export function grimeMaterial(base) {
   const m = base.clone();
+  if (base.defines) m.defines = { ...base.defines };
   m.onBeforeCompile = base.onBeforeCompile;
   m.customProgramCacheKey = base.customProgramCacheKey;
   uniformsOf(m);
