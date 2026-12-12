@@ -713,13 +713,16 @@ export class Barrow {
   // ---------- doors (game.doorAction): no door closes on a wheelbarrow, also another player's ----------
   // Is a door's centre within 0.45 m of a pushed wheelbarrow's box (this player's or a remote one's)?
   onDoor(tile) {
-    const g = this.game, x = tile[0] + 0.5, y = tile[1] + 0.5, box = (e, a) => { const [fx, fy] = dirOf(a); return obb(e.x + fx * CENTER_AHEAD, e.y + fy * CENTER_AHEAD, BARROW.WIDTH / 2, BARROW.LEN / 2, a); };
-    const p = g.player;
-    if (this.rec && p && distTo(box(p, Math.atan2(p.face.x, p.face.y)), x, y) < 0.45) return true;
+    const g = this.game, x = tile[0] + 0.5, y = tile[1] + 0.5, box = pushedBox;
+    if (this.boxDist(x, y) < 0.45) return true;
     if (g.live?.joined) for (const peer of g.live.others) { const e = peer.entity; if (e?.pushing && peer.sc === 'world' && Math.hypot(e.x - x, e.y - y) < 3 && distTo(box(e, e.yaw ?? 0), x, y) < 0.45) return true; }
     return !!g.cart?.onDoor(tile);   // (nor on a cart, cart.js)
   }
+  // How far (x, y) is from the box of the wheelbarrow this player pushes (Infinity, none): doorwalk.js, a gate only within reach
+  boxDist(x, y) { const p = this.game.player; return this.rec && p ? distTo(pushedBox(p, Math.atan2(p.face.x, p.face.y)), x, y) : Infinity; }
 }
+// A pushed wheelbarrow's box, ahead of its pusher e facing the angle a
+function pushedBox(e, a) { const [fx, fy] = dirOf(a); return obb(e.x + fx * CENTER_AHEAD, e.y + fy * CENTER_AHEAD, BARROW.WIDTH / 2, BARROW.LEN / 2, a); }
 // (where the hint looks for deep water ahead: the wheel)
 const WHEEL_TIP = WHEEL_AHEAD + BARROW.WHEEL_R;
 // Into a chest's stacks (bones of a rotted carcass): true if all of it fitted
