@@ -308,10 +308,11 @@ def build_body():
     # A pillar along the screen's edge
     B.hexa([(s * GW, BELT, A0 + 0.01), (s * (GW - 0.07), BELT, A0 + 0.01), (s * (GW - 0.07), BELT, A0 - 0.06), (s * GW, BELT, A0 - 0.06),
             (s * GW, ROOF0, A1 + 0.01), (s * (GW - 0.07), ROOF0, A1 + 0.01), (s * (GW - 0.07), ROOF0, A1 - 0.06), (s * GW, ROOF0, A1 - 0.06)], P)
-    for z0, z1 in ((DR1 + 0.005, DF0 - 0.005), (DR0 - 0.075, DR0 - 0.005), (REAR + 0.0, REAR + 0.08)):   # B, C and D pillars
-      B.box(s * (GW - 0.04), s * GW, BELT, ROOF0, z0, z1, P)
+    for z0, z1 in ((DR1 + 0.005, DF0 - 0.005), (DR0 - 0.075, DR0 - 0.005), (REAR + 0.0, REAR + 0.08)):   # B, C and D pillars (up to the
+      B.box(s * (GW - 0.04), s * GW, BELT, WIN1, z0, z1, P)                                        # white strip, not into it)
     B.box(s * (GW - 0.04), s * GW, BELT, WIN0, REAR, DR0 - 0.005, P)         # below the rear side window
-    B.box(s * (GW - 0.04), s * GW, WIN1, ROOF0, REAR, A1, 'roof')            # above the windows (the alpine strip)
+    B.box(s * (GW - 0.04), s * (GW - 0.003), WIN1, ROOF0, REAR, A1, 'roof')  # above the windows (the alpine strip; 3 mm in from the
+    #                                                                          # A pillar's and the rear corners' faces: no flicker)
     g0, g1 = s * (GW - 0.025), s * (GW - 0.015)
     B.box(g0, g1, WIN0, WIN1, REAR + 0.08, DR0 - 0.075, 'glass')             # the rear side window
     for z in (-1.25, -1.75):                                                  # little alpine windows in the roof's sides
