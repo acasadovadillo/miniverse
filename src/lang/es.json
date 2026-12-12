@@ -5795,5 +5795,11 @@
  "mind.word.fine": "contento",
  "mind.word.normal": "normal",
  "mind.word.sad": "decaído",
- "mind.word.miserable": "hundido"
+ "mind.word.miserable": "hundido",
+ "npc.topic.feeling.sick": ["Perdona la voz… he pillado un resfriado y no me tengo en pie.", "Llevo todo el día en cama. ¡Achís! No te acerques mucho, {name}.", "Octavio dice que es solo un catarro, pero a mí me parece el fin del mundo."],
+ "npc.topic.feeling.house_sick": ["En casa están todos con catarro. Yo soy la siguiente víctima, ya verás.", "Estoy haciendo caldo para los enfermos de casa. Han ido cayendo uno detrás de otro."],
+ "npc.topic.feeling.tired": ["Se me cierran los ojos.", "Qué día… me voy a la cama enseguida."],
+ "npc.topic.feeling.hungry": ["Me ruge el estómago, ya casi es hora de comer.", "Me comería una cabra entera, {name}."],
+ "npc.topic.feeling.low": ["Hoy estoy un poco de bajón, no me hagas caso.", "Hay días en que todo pesa más. Hoy es uno de ellos."],
+ "npc.topic.feeling.happy": ["¡Hoy estoy de un humor estupendo, y ni sé por qué!", "Qué buen día, {name}. Todo me sale bien."]
 }

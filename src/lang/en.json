@@ -5494,5 +5494,11 @@
  "mind.word.fine": "content",
  "mind.word.normal": "normal",
  "mind.word.sad": "down",
- "mind.word.miserable": "miserable"
+ "mind.word.miserable": "miserable",
+ "npc.topic.feeling.sick": ["Excuse my voice… I've caught a cold and I'm barely standing.", "I've been in bed all day. Achoo! Keep your distance, {name}.", "Octavio says it's only a cold, but it feels like the end of the world."],
+ "npc.topic.feeling.house_sick": ["Everyone at home has a cold. I'm next, you'll see.", "I'm making soup for the sick ones at home. One after another, they've fallen."],
+ "npc.topic.feeling.tired": ["I can hardly keep my eyes open.", "What a day… I'm off to bed soon."],
+ "npc.topic.feeling.hungry": ["My stomach's growling, it's nearly time to eat.", "I could eat a whole goat, {name}."],
+ "npc.topic.feeling.low": ["I'm a bit down today, don't mind me.", "Some days everything weighs more. Today's one of them."],
+ "npc.topic.feeling.happy": ["I'm in a wonderful mood today, I don't even know why!", "What a good day, {name}. Everything is going right."]
 }

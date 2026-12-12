@@ -26,6 +26,7 @@ import { SHOPS } from './economy.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
 import { apagada } from './opciones.js';
+import { sickOf, lowOn } from './folkstate.js';   // (S7: a cold at home, a low day)
 
 export const ROUTINES = !apagada('routines');
 const HOUR = 36e5, DAY = 864e5;
@@ -243,11 +244,13 @@ function resolve(id, token, realDay, i) {
     case '@chapel': return chapelSpot(id);
     case '@desk': return deskSpot('law_desk');
     case '@surgery': return surgerySpot('clinic');
+    case '@patient': return patientSpot(id);
     case '@patrol': return roundSpot(ROUNDS[(i + Math.floor(roll(id, realDay, 9) * ROUNDS.length)) % ROUNDS.length]);
     case '@evening': {
       const v = visitOf(realDay);
       if (v?.who === id) { const H = PEOPLE[v.host].home; return chairOf(H, 1, v.host, 'visit'); }
       if (v?.host === id) { const h = d.home; return chairOf(h, 0, null); }
+      if (d.home && lowOn(id, realDay)) return tavernSpot(seatIndex(id, realDay), false);   // (a low day: company, S7)
       token = d.evening || 'plaza';
       break;
     }
@@ -263,6 +266,9 @@ const mealAt = id => { const c = chairAt(id); return spot(`meal:${c.key}`, () =>
 // The template of their day, as [hour, place]
 function template(id, realDay) {
   const d = PEOPLE[id], kind = dayKind(realDay), R = d.routine || {};
+  // (S7, folkstate.js: ill, a day at home; the first day, the surgeon at ten)
+  const ill = d.home && id !== 'octavio' ? sickOf(id, realDay) : null;
+  if (ill) return ill.day === 0 && PEOPLE.octavio ? [[0, '@home'], [10, '@patient'], [11, '@home']] : [[0, '@home']];
   if (R[kind]) return R[kind];
   if (R.work) return R.work;
   if (d.seat) {

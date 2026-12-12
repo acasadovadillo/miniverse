@@ -30,6 +30,7 @@ import { momentK, waterC } from './fishwater.js';
 import { recent } from './reputation.js';
 import { t, tList, has, noun, formatMessage } from './i18n.js';
 import { dayOfYear } from './herds.js';
+import { feelingOf } from './folkstate.js';
 
 export const REST = 10;            // days a line rests after being said
 export const KEEP_TOPICS = 2;      // topics that do not come back at once
@@ -237,6 +238,7 @@ export const TOPICS = {
   },
   personal: { weight: c => (c.hearts >= 3 ? 1.5 : 0), keys: c => [{ key: `npc.chat.${c.id}.personal` }] },
   misc: { weight: () => 1, keys: c => [{ key: `npc.chat.${c.id}.misc` }] },
+  feeling: { weight: c => ((c.feel = feelingOf(c.id, c.game)) ? (c.feel === 'sick' || c.feel === 'house_sick' ? 4 : 1.5) : 0), subs: c => (c.feel ? [{ sub: c.feel }] : []) },   // (S7, folkstate.js)
   rumour_tease: { weight: c => (c.hearts >= 1 && c.game.rumours?.offer(c.id) ? 1 : 0), subs: c => { const a = c.game.rumours?.tease(c.id); return a ? [{ sub: '', params: { a } }] : []; } },   // (a place they could tell you of: rumours.js)
   tip: { weight: c => (c.id === 'nilo' ? 3 : 0), keys: () => [{ key: 'npc.chat.nilo.tip' }] },
   // (Paco, the hunter: the year of the animals and his code; Plan R3-4, huntcode.js)
