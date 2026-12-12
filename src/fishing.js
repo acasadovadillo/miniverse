@@ -364,6 +364,7 @@ export class Fishing {
     this.state = null;
     if (r < 0.35) { this.jump('moneda_antigua'); g.stats?.add('tesoros', 1); g.gather.float(tr('fish.find.coin'), '#ffd77a'); Audio.pickup(); }
     else if (r < 0.5) { this.jump('spoon'); g.gather.float(tr('fish.find.lure'), '#ffd77a'); Audio.pickup(); }   // (one that someone lost: it still works)
+    else if (r >= 0.75 && Math.random() < 0.4) { this.jump('treasure_map'); g.gather.float(tr('fish.find.bottle_map'), '#ffd77a'); Audio.pickup(); }   // (a map in the bottle: treasure.js)
     else g.gather.float(tr(r < 0.75 ? 'fish.find.boot' : 'fish.find.bottle'), '#cfd8dc');
   }
 

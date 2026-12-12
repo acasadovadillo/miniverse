@@ -1,6 +1,7 @@
 // Recolectar: elegir lo que hay delante del jugador, golpearlo con la herramienta,
 // soltar lo que da y recogerlo. También los efectos: astillas, textos flotantes y el golpe de la herramienta.
 import { CAM, aimCenter, closeView } from './camera.js';
+import { digTreasure } from './treasure.js';
 import { ITEMS, HARVEST, GRASS_DROPS, TOOL_COST, CROPS, hitsFor, hungerOf, thirstOf, pctOf, itemNoun } from './items.js';
 import { seedOf } from './cropdata.js';
 import { foodDef } from './catch.js';
@@ -511,6 +512,7 @@ export class Gathering {
     if (!wet) this.chips(tx + 0.5, ty + 0.5, 'dirt', up ? 10 : 14);
     if (!wasWet && !wet) { if (up) Audio.dump(); else Audio.dig(); }
     if (first && !wet) this.worms(tx, ty);
+    if (!up && !wet) digTreasure(g, tx, ty);   // (a treasure map's X: treasure.js)
     g.stats?.add(up ? 'tierra_soltada' : 'cavados', 1);
   }
 

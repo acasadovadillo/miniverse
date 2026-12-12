@@ -5700,5 +5700,19 @@
   "job.lawn.stage.mow": "Mow Bruno's patch with the scythe",
   "job.lawn.left": "Mown {n}/{m}",
   "job.lawn.lost.time": "Bruno: «Too slow. I'll do it after the forge.»",
-  "job.lawn.lost.left": "Bruno: «Half-mown and left. Typical.»"
+  "job.lawn.lost.left": "Bruno: «Half-mown and left. Typical.»",
+  "item.treasure_map": "Treasure map",
+  "item.treasure_map.desc": "Old, yellowed, with a red X. Hold it in your hand to look at it; dig with the shovel where it marks.",
+  "treasure.hint": "The old writing says: «{m} paces to the {dir}»",
+  "treasure.hint_none": "The writing has faded",
+  "treasure.dir.n": "north",
+  "treasure.dir.ne": "north-east",
+  "treasure.dir.e": "east",
+  "treasure.dir.se": "south-east",
+  "treasure.dir.s": "south",
+  "treasure.dir.sw": "south-west",
+  "treasure.dir.w": "west",
+  "treasure.dir.nw": "north-west",
+  "treasure.found": "Treasure! {coins} coins{more}",
+  "fish.find.bottle_map": "A bottle… with a map inside!"
 }

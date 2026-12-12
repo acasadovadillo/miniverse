@@ -6006,5 +6006,20 @@
   "job.lawn.stage.mow": "Siega con la guadaña el trozo de Bruno",
   "job.lawn.left": "Segado {n}/{m}",
   "job.lawn.lost.time": "Bruno: «Muy lento. Ya lo haré yo después de la fragua.»",
-  "job.lawn.lost.left": "Bruno: «Medio segado y abandonado. Lo de siempre.»"
+  "job.lawn.lost.left": "Bruno: «Medio segado y abandonado. Lo de siempre.»",
+  "item.treasure_map": "Mapa del tesoro",
+  "item.treasure_map.g": "m",
+  "item.treasure_map.desc": "Viejo, amarillento, con una X roja. Llévalo en la mano para mirarlo; cava con la pala donde marca.",
+  "treasure.hint": "La letra vieja dice: «{m} pasos al {dir}»",
+  "treasure.hint_none": "La letra se ha borrado",
+  "treasure.dir.n": "norte",
+  "treasure.dir.ne": "nordeste",
+  "treasure.dir.e": "este",
+  "treasure.dir.se": "sudeste",
+  "treasure.dir.s": "sur",
+  "treasure.dir.sw": "suroeste",
+  "treasure.dir.w": "oeste",
+  "treasure.dir.nw": "noroeste",
+  "treasure.found": "¡Un tesoro! {coins} monedas{more}",
+  "fish.find.bottle_map": "Una botella… ¡con un mapa dentro!"
 }

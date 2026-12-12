@@ -38,7 +38,7 @@ export const DIFF = { peaceful: { cap: 0, dmg: 0, starve: HP_MAX }, easy: { cap:
 export const MONSTERS = {
   limo: { name: 'Limo', hp: 3, dmg: 1, speed: 1.1, drops: [['baba', 1, 1, 0.7]] },
   murcielago: { name: 'Murciélago', hp: 2, dmg: 1, speed: 2.4, fly: true, drops: [['fibra', 1, 1, 0.3]] },
-  esqueleto: { name: 'Esqueleto', hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5]] },
+  esqueleto: { name: 'Esqueleto', hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5], ['treasure_map', 1, 1, 0.04]] },
 };
 
 class Monster {

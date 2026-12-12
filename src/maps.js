@@ -11,6 +11,7 @@ import { wrapX, dxOf, wrapIndex, inPlanet } from './world/planet.js';
 import { screenToWorld } from './camera.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
+import { holdMap, drawTreasure } from './treasure.js';
 
 const SIDE = 128, MAX_SCALE = 2;   // lo que mide un mapa recién hecho (en casillas) y cuántas veces se puede ampliar
 const REVEAL = 2;                  // trozos alrededor de ti que se dibujan
@@ -114,9 +115,10 @@ export class Maps {
   }
   // Lo que se tiene en la mano: el mapa (se ve) o la brújula (su aguja)
   paint() {
-    const g = this.game, held = g.inv.held, m = held?.id === 'mapa' && this.data[held.map], show = !!m && g.mode === 'play' && g.scene === g.world;
+    const g = this.game, held = g.inv.held, m = held?.id === 'mapa' && this.data[held.map], old = held?.id === 'treasure_map';
+    const show = (!!m || old) && g.mode === 'play' && g.scene === g.world;
     const c = $('held-map');
-    if (c) { c.hidden = !show; if (show) this.drawMap(c, m); }
+    if (c) { c.hidden = !show; if (show) { if (old) drawTreasure(g, c, holdMap(g, g.inv.selected) || held); else this.drawMap(c, m); } }
     const k = $('compass'), on = held?.id === 'brujula' && g.mode === 'play' && g.scene === g.world;
     if (k) { k.hidden = !on; if (on) this.drawNeedle(k); }
   }

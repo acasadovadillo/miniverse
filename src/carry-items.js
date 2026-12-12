@@ -16,7 +16,7 @@ export const CARCASS_DAYS = 2;
 // kg each, where the rule by kind (weightOf) is not enough
 export const WEIGHT = {
   hacha_hierro: 1.8, pico_hierro: 2.5, guadana_hierro: 2, azada_hierro: 1.6, pala_hierro: 2.2, pala_llena: 8.2, hammer: 0.9,
-  regadera: 1, cana: 0.6, cana_fibra: 0.5, red: 0.4, arco: 1, flecha: 0.03, espada: 1.5, espada_oro: 2, brujula: 0.1, mapa: 0.05, mapa_vacio: 0.05,
+  regadera: 1, cana: 0.6, cana_fibra: 0.5, red: 0.4, arco: 1, flecha: 0.03, espada: 1.5, espada_oro: 2, brujula: 0.1, mapa: 0.05, mapa_vacio: 0.05, treasure_map: 0.05,
   madera: 2, tablas: 0.5, piedra: 1, cobre: 1.5, hierro: 1.5, oro: 1.5, lingote_cobre: 1, lingote_hierro: 1, lingote_oro: 1.2, carbon: 0.3,
   fibra: 0.02, cuerda: 0.05, tela: 0.2, cuero: 0.5, piel: 1, lana: 0.1, lana_fina: 0.1, angora: 0.05, fieltro: 0.2, heno: 0.3, straw: 0.1, harina: 0.5,
   hueso: 0.3, manteca: 0.3, plumas: 0.02, asta: 1, colmillo: 0.2, frasco: 0.2, glass: 1, cloche: 1.5, baba: 0.1, calavera: 1, abono: 1, manure: 1,
@@ -131,7 +131,7 @@ export const VOLUME = {
   trigo: 0.5, grain_sack: 0.6, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
   hacha_hierro: 3, pico_hierro: 4, guadana_hierro: 9, azada_hierro: 4, pala_hierro: 5, pala_llena: 9, hammer: 0.8, regadera: 8, cana: 3, cana_fibra: 3,
   red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, landing_net: 6,
-  brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
+  brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, treasure_map: 0.1, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
   caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
   hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4,
   spoon: 0.01, jig: 0.01, worm: 0.002, cut_bait: 0.05, seaweed: 0.3, mussel: 0.05, seashell: 0.05, pearl: 0.001, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
@@ -142,7 +142,7 @@ export const VOLUME = {
 // The category of those the rule by kind (catOf) would get wrong
 export const CATEGORY = {
   flecha: 'ammo', vela: 'light', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
-  alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
+  alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', treasure_map: 'small', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
   cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
   worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
   water_jug: 'container', fuel_can: 'container', fuel_can_empty: 'container', frasco: 'container', calavera: 'valuable', huevo_oro: 'valuable',

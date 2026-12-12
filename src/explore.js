@@ -998,7 +998,7 @@ export class Explore {
       for (let i = 0; i < 3; i++) out.push(pool[Math.floor(r() * pool.length)]);
       g.addMoney(20 + table * 15);
     } else {
-      const pool = [['moneda_antigua', 1], ['pocion', 1], ['semilla_manzano', 1], ['lingote_hierro', 1], ['antorcha', 4], ['tela', 2], ['fosil_concha', 1]];
+      const pool = [['moneda_antigua', 1], ['pocion', 1], ['semilla_manzano', 1], ['lingote_hierro', 1], ['antorcha', 4], ['tela', 2], ['fosil_concha', 1], ['treasure_map', 1]];
       for (let i = 0; i < 2; i++) out.push(pool[Math.floor(r() * pool.length)]);
       g.addMoney(60 + Math.floor(r() * 140));
     }
