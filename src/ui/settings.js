@@ -48,6 +48,8 @@ export const settingsRows = {
     { id: 'camera', group: G + 'camera', key: 'camera', values: vals('camera', 'shoulder', 'high'), get: () => (Settings.v.camera === 'high' ? 'high' : 'shoulder') },
     // A vehicle's chase camera comes back behind it by itself a moment after the arrows, while it moves (three/vehicles3d.js)
     { id: 'car_back', group: G + 'camera', key: 'carBack' },
+    // The mouse turns the third person's camera too and the middle of the screen aims, as in GTA (off: the arrows, the cursor free)
+    { id: 'mouse_cam', group: G + 'camera', key: 'mouseCam' },
     { id: 'scale', group: G + 'screen', key: 'scale', values: vals('scale', 'auto', [1, 'max'], [2, 'high'], [3, 'medium'], [4, 'low']) },
     // How many people are drawn at their best, whom you talk with first (three/mh/tiers.js). At once
     { id: 'people', group: G + 'screen', key: 'people', values: vals('people', 'performance', 'balanced', 'quality'), get: () => (['performance', 'quality'].includes(Settings.v.people) ? Settings.v.people : 'balanced'), off: forced('hero', () => apagada('hero')) },

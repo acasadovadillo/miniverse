@@ -1,0 +1,88 @@
+// Every key the game listens to, and which key of the keyboard does each (Ajustes › Controles; the owner, 2026-12-12: «Sí,
+// hazla»). The game's code reads its own keys (input.js, carkeys.js…: 'KeyE', 'KeyF'…), the canonical ones; a player who
+// moves one to another key of the keyboard gets a translation, done once for every listener: a capture listener on window,
+// installed before any other, rewrites the event's code (the pressed key → the canonical key it now does; a canonical key
+// given away and not taken by another → 'Unbound', which nothing reads). Typing in a field is never translated.
+// Contract: BINDABLE [[code, i18n key of what it does]]; physOf(code) (the keyboard's key that does it), keyLabel(code) (its
+// name to show: 'E', 'Tab', 'Ctrl'…), showKey(letter) (a prompt's letter, 'E' or 'F', as the player's key), bind(code, phys)
+// (a key taken by another is swapped), resetKeys(), onKeysChange(fn), capture(fn) (the next key pressed goes to fn: the
+// settings' «press a key»). Saved on this device only (localStorage 'pueblo-brotes:teclas').
+const STORE = 'pueblo-brotes:teclas';
+export const BINDABLE = [
+  ['KeyE', 'keys.do.use'], ['KeyF', 'keys.do.ride'], ['Tab', 'keys.do.wheel'], ['KeyX', 'keys.do.alt'], ['KeyQ', 'keys.do.drop'],
+  ['Space', 'keys.do.jump'], ['ShiftLeft', 'keys.do.posture'], ['ControlLeft', 'keys.do.crouch'], ['AltLeft', 'keys.do.gestures'],
+  ['KeyY', 'keys.do.greet'], ['KeyV', 'keys.do.view'], ['KeyZ', 'keys.do.players'], ['KeyC', 'keys.do.craft'],
+  ['KeyI', 'keys.do.bag'], ['KeyB', 'keys.do.build'], ['KeyR', 'keys.do.rotate'], ['KeyJ', 'keys.do.journal'], ['KeyO', 'keys.do.health'],
+  ['KeyM', 'keys.do.map'], ['KeyT', 'keys.do.chat'], ['KeyN', 'keys.do.whistle'], ['KeyG', 'keys.do.pat'], ['KeyH', 'keys.do.horn'],
+  ['KeyK', 'keys.do.engine'], ['KeyL', 'keys.do.lights'], ['Comma', 'keys.do.left'], ['Period', 'keys.do.right'], ['KeyP', 'keys.do.pause'],
+];
+const CANON = new Set(BINDABLE.map(b => b[0]));
+// (keys never given: the movement, the arrows, Esc, the digits; the browser's own: F1-F12, Meta)
+const FIXED = /^(Key[WASD]|Arrow|Escape|Digit|Numpad|F\d|Meta|OS|CapsLock|Backspace|Delete|Enter|NumLock|ContextMenu)/;
+export const canBind = phys => !!phys && !FIXED.test(phys);
+let user = {};        // canonical → the keyboard's key (only those moved)
+let trans = new Map();   // the keyboard's key → the canonical key it does ('Unbound': none)
+const fns = new Set();
+let waiting = null;   // (capture: the next key pressed)
+function rebuild() {
+  trans = new Map();
+  for (const [canon, phys] of Object.entries(user)) trans.set(phys, canon);
+  for (const canon of Object.keys(user)) if (!trans.has(canon)) trans.set(canon, 'Unbound');
+}
+function load() {
+  try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const [c, p] of Object.entries(v)) if (CANON.has(c) && typeof p === 'string' && canBind(p) && p !== c) user[c] = p; } catch { user = {}; }
+  rebuild();
+}
+const store = () => { try { localStorage.setItem(STORE, JSON.stringify(user)); } catch { /* (this device keeps them only now) */ } };
+const changed = () => { rebuild(); store(); for (const f of fns) try { f(); } catch { /* (a listener's own fault) */ } };
+export const physOf = canon => user[canon] || canon;
+export const canonOf = phys => trans.get(SIDES[phys] || phys) ?? phys;
+// The key `canon` does now goes to `phys`; whoever had `phys` gets `canon`'s old key (a swap: nothing is left without a key)
+export function bind(canon, phys) {
+  if (!CANON.has(canon) || !canBind(phys)) return false;
+  const old = physOf(canon), other = BINDABLE.find(([c]) => c !== canon && physOf(c) === phys)?.[0];
+  if (phys === canon) delete user[canon]; else user[canon] = phys;
+  if (other) { if (old === other) delete user[other]; else user[other] = old; }
+  changed();
+  return true;
+}
+export function resetKeys() { user = {}; changed(); }
+export const keysMoved = () => Object.keys(user).length > 0;
+export function onKeysChange(fn) { fns.add(fn); return () => fns.delete(fn); }
+export function capture(fn) { waiting = fn; }
+export const capturing = () => !!waiting;
+// A key's name to show
+const NAMES = { Space: 'Espacio', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
+export const nameOfCode = c => NAMES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : c);
+export const keyLabel = canon => nameOfCode(physOf(canon));
+// A prompt's or a hint's key (a letter, 'Tab', 'Shift', 'Space'…, or 'mouse:l'), as the player has it
+const LETTER = { Tab: 'Tab', Shift: 'ShiftLeft', Space: 'Space', Ctrl: 'ControlLeft', Alt: 'AltLeft', ',': 'Comma', '.': 'Period' };
+export function showKey(k) {
+  if (!keysMoved() || typeof k !== 'string') return k;
+  const canon = /^[A-Z]$/.test(k) ? `Key${k}` : LETTER[k];
+  return canon && CANON.has(canon) ? keyLabel(canon) : k;
+}
+
+const SIDES = { ShiftRight: 'ShiftLeft', ControlRight: 'ControlLeft', AltRight: 'AltLeft' };
+let installed = false;
+export function installKeymap() {
+  if (installed) return;
+  installed = true;
+  load();
+  const typing = e => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
+  const fix = e => {
+    if (waiting && e.type === 'keydown') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const f = waiting; waiting = null;
+      f(e.code === 'Escape' ? null : e.code);
+      return;
+    }
+    if (waiting) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (!trans.size || typing(e)) return;
+    const c = trans.get(SIDES[e.code] || e.code);   // (Shift, Ctrl and Alt: the right one is the left one)
+    if (c && c !== e.code) Object.defineProperty(e, 'code', { value: c, configurable: true });
+  };
+  addEventListener('keydown', fix, true);
+  addEventListener('keyup', fix, true);
+}

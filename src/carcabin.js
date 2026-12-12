@@ -51,7 +51,6 @@ function keysOnce() {
   if (keysOnce.done) return;
   keysOnce.done = true;
   if (typeof addEventListener === 'function') addEventListener('keydown', e => { if (!e.repeat) KEY_N++; }, true);
-  register('KeyV', { tap: () => ON?.windowKey(false), hold: () => ON?.windowKey(true) });
   register('KeyX', { down: () => ON?.jumpPress(), up: () => ON?.jumpLet() });
   registerVehicleMenu({ id: 'cabin', label: 'vehicle.cabin', show: c => c.seat >= 0, run: () => ON?.menu() });
 }

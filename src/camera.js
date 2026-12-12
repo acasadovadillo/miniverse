@@ -6,9 +6,11 @@
 // view: the third person's camera (Ajustes › Pantalla › Cámara; the user, 2026-12-01): 'shoulder', close behind the right
 // shoulder, or 'high', the one of before, from above; both turned with the arrows and the cursor free (the user, 2026-12-02);
 // the shoulder one also steers a little with the player who curves going forward (engine.js steer; the user, 2026-12-03)
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder' };
+// back: C held on foot, the camera looks back (input.js FOOT_C); mouse: Ajustes' «mouse camera» (settings.js mouseCam: in the
+// third person too the mouse turns the camera and the middle aims, as in GTA; off by default, the owner's choice)
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', back: false, mouse: false };
 // The mouse turns the camera and the middle of the screen aims: first person only (the third person's camera, with the arrows)
-export const aimCenter = () => CAM.first;
+export const aimCenter = () => CAM.first || CAM.mouse;
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
 export const closeView = () => CAM.first || CAM.view === 'shoulder';
 export const PITCH = { min: 0.07, max: 1.5 };
@@ -17,7 +19,11 @@ export const DIST = { min: 7, max: 46 };
 
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
 const SENS = 0.0024;
-export function lookBy(dx, dy) { CAM.yaw -= dx * SENS; CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS)); }
+export function lookBy(dx, dy) {
+  CAM.yaw -= dx * SENS;
+  if (CAM.first) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS));
+  else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * SENS));   // (the mouse camera: up and down tilt it)
+}
 
 // Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo
 export function screenToWorld(sx, sy) {

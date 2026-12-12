@@ -1,6 +1,7 @@
 // Teclado, ratón y controles táctiles. Guarda qué está pulsado y avisa de las acciones.
 import { Audio } from './audio.js';
 import { CAM, DIST, lookBy, aimCenter } from './camera.js';
+import { installKeymap } from './keymap.js';
 
 // use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
 // dive: Shift held (swimming, it dives: entities.js diveStep; down is S, backwards, and has nothing to do with it)
@@ -125,12 +126,19 @@ const zoomOf = e => (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 
 // C a tap crafts, held it looks back (until let go); E a tap gets out, held opens the vehicle's menu (ui/vehiclewheel.js). Only a keydown
 // that came while seated counts, so the E (or Enter) still held from getting in does nothing. In a dialogue or a talk, E,
 // Enter and the digits are theirs, as on foot. On the map, the map's keys
-const CAR_KEYS = new Set(['KeyR', 'KeyV', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'KeyX', 'Delete', 'Backspace', 'KeyQ', 'KeyB', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
+// (the owner's controls, 2026-12-12: F gets you off, V the view, J a tap the journal and held your window; E a tap the menu too)
+const CAR_KEYS = new Set(['KeyR', 'KeyG', 'KeyH', 'KeyK', 'KeyL', 'Comma', 'Period', 'KeyX', 'Delete', 'Backspace', 'KeyQ', 'KeyB', 'ShiftLeft', 'ShiftRight', 'Enter']);
+const CAR_J = new TapHold({ hold: TAP_HOLD, tap: () => handlers.journal?.(), held: () => handlers.carWindow?.() });
 const CAR_C = new TapHold({ hold: TAP_HOLD, tap: () => handlers.craft(), held: () => handlers.lookBack?.(true), end: () => handlers.lookBack?.(false) });
-const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) handlers.interact(); }, held: () => { if (handlers.seated?.() && handlers.enabled()) handlers.carMenu?.(); } });
+const CAR_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.seated?.() && handlers.enabled()) { if (CAR_E.touch) handlers.interact(true); else handlers.carMenu?.(); } }, held: () => { if (handlers.seated?.() && handlers.enabled()) handlers.carMenu?.(); } });
 // On foot, E at something whose action has a hold (a car's door, bonnet or tailgate: cardoors.js; DECISION 6 = A) acts when
 // let go, and held (TAP_HOLD) opens that hold (its short menu); at anything else E still acts at its keydown
-const FOOT_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interact(); }, held: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interactHeld?.(); } });
+const FOOT_E = new TapHold({ hold: TAP_HOLD, tap: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interact(FOOT_E.touch); }, held: () => { if (handlers.enabled() && !handlers.seated?.()) handlers.interactHeld?.(); } });
+// C on foot (the owner's controls): a tap crafts when let go, held it looks back until let go (CAM.back: three/engine.js)
+const FOOT_C = new TapHold({ hold: TAP_HOLD, tap: () => handlers.craft(), held: () => { CAM.back = true; }, end: () => { CAM.back = false; } });
+// Ctrl alone (a tap, nothing else pressed meanwhile: Ctrl+Q, Ctrl+wheel, Ctrl+click are theirs): crouch or stand up
+const CTRL = new TapHold({ hold: 400, tap: () => { if (handlers.enabled() && !handlers.seated?.() && !handlers.mapOpen?.()) handlers.crouch?.(); } });
+const isCtrl = c => c === 'ControlLeft' || c === 'ControlRight', isAlt = c => c === 'AltLeft' || c === 'AltRight';
 const WASD = new Set();   // (W A S D physically down: an arrow let go while seated never lets go of the throttle W holds)
 const isDigit = c => /^Digit[0-9]$/.test(c);
 function seatedKey(e) {
@@ -140,24 +148,27 @@ function seatedKey(e) {
   if (CAMKEYS[c]) { held.set(c, CAMKEYS[c]); camAxes(); e.preventDefault(); return true; }
   if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.chaseZoom?.(zoomOf(e)); return true; }
   if ((e.metaKey || e.ctrlKey) && (CAR_KEYS.has(c) || isDigit(c) || c === 'KeyC' || c === 'KeyE')) return true;   // (Cmd+R, Cmd+F, Cmd+L, Cmd+C: the browser's, and nothing in the car)
-  if (c === 'KeyC' || c === 'KeyE') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : CAR_E; K.press(evTime(e)); K.arm(); } return true; }
+  if (c === 'KeyC' || c === 'KeyE' || c === 'KeyJ') { e.preventDefault(); if (!e.repeat) { const K = c === 'KeyC' ? CAR_C : c === 'KeyJ' ? CAR_J : CAR_E; K.touch = !e.isTrusted; K.press(evTime(e)); K.arm(); } return true; }
+  if (c === 'KeyF') { e.preventDefault(); if (!e.repeat) handlers.getOn?.(); return true; }   // (F: off)
   if (CAR_KEYS.has(c) || isDigit(c)) { e.preventDefault(); if (!e.repeat) handlers.carKey?.(c, true, evTime(e)); return true; }
   return false;
 }
 // (the tests: what the router would do with a key, without a real event)
 export const footE = FOOT_E;
-export const seatedKeys = { C: CAR_C, E: CAR_E, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' };
+export const seatedKeys = { C: CAR_C, E: CAR_E, J: CAR_J, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' || c === 'KeyJ' || c === 'KeyF' };
 
-export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); FOOT_E.forget(); handlers.lookBack?.(false); handlers.carKeysForget?.(); }
+export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); CAR_J.forget(); FOOT_E.forget(); FOOT_C.forget(); CTRL.forget(); CAM.back = false; handlers.lookBack?.(false); handlers.carKeysForget?.(); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
 // (seated, C and E too: a C held looking back stops looking; their keyup may never come)
-function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); FOOT_E.forget(); handlers.carKeysForget?.(); }
+function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; WASD.clear(); releaseW(); if (CAR_C.done) handlers.lookBack?.(false); CAR_C.forget(); CAR_E.forget(); CAR_J.forget(); FOOT_E.forget(); FOOT_C.forget(); CAM.back = false; handlers.carKeysForget?.(); }
 
 export function initInput(h) {
   Object.assign(handlers, h);
+  installKeymap();   // (first: its capture listener translates the keys a player moved, before any of these)
 
   addEventListener('keydown', e => {
+    if (!isCtrl(e.code)) CTRL.other(); else if (!e.repeat) CTRL.press(evTime(e));
     if (handlers.frontKey?.(e)) return;   // (a menu screen is open: ui/frontend.js)
     if (e.target instanceof HTMLInputElement) return;
     if (/^Key[WASD]$/.test(e.code)) WASD.add(e.code);
@@ -167,7 +178,7 @@ export function initInput(h) {
     if (handlers.wheelOpen?.()) {
       if (e.code === 'Escape') { e.preventDefault(); handlers.wheelCancel?.(); return; }
       if (/^Digit[1-9]$/.test(e.code)) { e.preventDefault(); handlers.wheelPick?.(+e.code.slice(5) - 1); return; }
-      if (e.code === 'Tab' || e.code === 'KeyF') { e.preventDefault(); return; }
+      if (e.code === 'Tab') { e.preventDefault(); return; }
       if (!(KEYMAP[e.code] || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space')) return;
     }
     // The places near open (src/ui/quickplaces.js): the same
@@ -192,10 +203,13 @@ export function initInput(h) {
     if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey) { if (handlers.pause()) e.preventDefault(); return; }   // (P: the pause too)
     // M: a tap, the big map (when it is let go: input of quickplaces.js); held, the places near. Where those cannot open, the map at once
     if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey) { if (handlers.mapPress?.() || handlers.map()) e.preventDefault(); return; }
-    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) handlers.players?.(true); return; }   // (mantenido: quién está jugando)
+    if (e.code === 'Tab') e.preventDefault();   // (never the browser's focus)
+    if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey && !handlers.mapOpen?.()) { e.preventDefault(); if (!e.repeat) handlers.players?.(true); return; }   // (held: who is playing)
+    // Alt held: the gestures (ui/gestures.js); its letting go picks the one under the mouse
+    if (isAlt(e.code)) { e.preventDefault(); if (!e.repeat && handlers.enabled() && !handlers.seated?.() && !handlers.mapOpen?.()) handlers.gestures?.(true); return; }
     if (seatedKey(e)) return;   // (seated in a vehicle: its keys first)
     if (e.code === 'KeyI' && !e.repeat) { if (handlers.bag()) e.preventDefault(); return; }
-    if (e.code === 'KeyC' && !e.repeat) { if (handlers.craft()) e.preventDefault(); return; }
+    if (e.code === 'KeyC' && !e.repeat) { e.preventDefault(); if (handlers.mapOpen?.() || !handlers.enabled()) handlers.craft(); else { FOOT_C.press(evTime(e)); FOOT_C.arm(); } return; }
     if (e.code === 'KeyB' && !e.repeat) { if (handlers.build()) e.preventDefault(); return; }
     if (e.code === 'KeyJ' && !e.repeat) { if (handlers.journal?.()) e.preventDefault(); return; }
     if (e.code === 'KeyO' && !e.repeat) { if (handlers.health?.()) e.preventDefault(); return; }   // (the health panel, ui/healthpanel.js)
@@ -220,10 +234,11 @@ export function initInput(h) {
     // Chat: T lo abre; / lo abre con la barra ya escrita (sin que la tecla se escriba dos veces)
     if ((e.code === 'KeyT' || e.key === '/') && !e.repeat) { if (handlers.chat(e.key === '/' ? '/' : '')) e.preventDefault(); return; }
     if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) handlers.debug?.(); return; }   // (el panel de depuración, como en Minecraft)
-    // F held: the tool wheel; a tap, back to what you held before (not with Cmd or Ctrl: Cmd+F is the browser's search)
-    if (e.code === 'KeyF' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.wheelPress?.(); return; }
+    // Tab held: the tool wheel; a tap, back to what you held before (the owner's controls, 2026-12-12; before, F)
+    if (e.code === 'Tab') { if (!e.repeat && !handlers.seated?.()) handlers.wheelPress?.(); return; }
+    // F: getting on and off (a vehicle, a horse, a boat, a cart, the wheelbarrow: game.rideAction). Not with Cmd or Ctrl
+    if (e.code === 'KeyF' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.getOn?.(); return; }
     if (e.code === SOCIAL_KEY && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.social?.(true, 'key'); return; }   // (greet; held, provoke)
-    if (e.code === 'KeyZ' && !e.repeat) { CAM.first = !CAM.first; e.preventDefault(); return; }   // primera o tercera persona
     if (e.code === 'KeyQ' && !e.repeat) { handlers.drop?.(e.ctrlKey || e.metaKey || e.shiftKey); e.preventDefault(); return; }   // tirar (con Ctrl o Shift, el montón)
     Audio.start();
     // (after Audio.start: the whistle is heard) The horse (Plan F): N whistles for it from anywhere; riding, G pats it and H rears (on foot G and H do nothing yet)
@@ -233,10 +248,10 @@ export function initInput(h) {
     if (e.code === 'KeyW' && !e.repeat) pressW(evTime(e));
     if (/^Digit[1-9]$/.test(e.code)) handlers.select(+e.code.slice(5) - 1);
     if (e.code === 'KeyR' && !e.repeat) handlers.rotate(e.shiftKey ? -1 : 1);   // (lo libre gira mientras se mantiene)
-    if (e.code === 'KeyV' && !e.repeat) handlers.size?.();
+    if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); if (handlers.sizing?.()) handlers.size?.(); else CAM.first = !CAM.first; }   // (first or third person; a rug or a big table in the hand: its size)
     if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) handlers.erase();
     if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // saltar (con un diálogo abierto, seguir)
-    if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(); }
+    if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.touch = !e.isTrusted; FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(!e.isTrusted); }
   });
   addEventListener('keyup', e => {
     if (held.delete(e.code)) camAxes();
@@ -244,7 +259,10 @@ export function initInput(h) {
     // (seated, an arrow never drove: its letting go lets go of a direction only if no W A S D holds it; one held on foot
     // before getting in is let go here)
     if (KEYMAP[e.code]) { const d = KEYMAP[e.code]; if (!(e.code.startsWith('Arrow') && handlers.seated?.() && [...WASD].some(k => KEYMAP[k] === d))) keys[d] = false; }
-    if (e.code === 'KeyC') CAR_C.release(evTime(e));
+    if (e.code === 'KeyC') { CAR_C.release(evTime(e)); FOOT_C.release(evTime(e)); }
+    if (e.code === 'KeyJ') CAR_J.release(evTime(e));
+    if (isCtrl(e.code)) CTRL.release(evTime(e));
+    if (isAlt(e.code)) handlers.gestures?.(false);
     if (e.code === 'KeyE') { CAR_E.release(evTime(e)); FOOT_E.release(evTime(e)); }
     if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false, evTime(e));
     if (e.code === 'KeyW') releaseW(evTime(e));
@@ -257,8 +275,8 @@ export function initInput(h) {
     if (e.code === 'Space') keys.space = false;
     if (e.code === 'KeyR') handlers.rotateEnd?.();
     if (e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') handlers.eraseEnd?.();
-    if (e.code === 'Tab') handlers.players?.(false);
-    if (e.code === 'KeyF') handlers.wheelRelease?.();
+    if (e.code === 'KeyZ') handlers.players?.(false);
+    if (e.code === 'Tab') handlers.wheelRelease?.();
     if (e.code === 'KeyM') handlers.mapRelease?.();
     if (e.code === SOCIAL_KEY) handlers.social?.(false, 'key');
   });
@@ -289,7 +307,7 @@ export function initInput(h) {
   });
   canvas.addEventListener('pointerdown', e => {
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
-    shiftWithOther();   // (Shift+clic no agacha ni se sienta)
+    shiftWithOther(); CTRL.other();   // (Shift+clic no agacha ni se sienta; Ctrl+click, macOS's right click, does not crouch)
     if (!handlers.enabled()) return;
     Audio.start();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();   // (si se escribía en un buscador, WASD vuelve a mover)

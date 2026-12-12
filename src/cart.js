@@ -111,7 +111,7 @@ export class Cart {
     if (!B || !p) return out;
     const ours = this.ours(B.o), hitched = B.h ? this.horse(B.h) : null, [hx, hy] = hitchOf(o.x, o.y, o.yaw ?? 0);
     if (!ours) return out;
-    if (hitched && !p.mount && !p.boat && !p.aboard) out.push({ k: 'drive', text: t('cart.drive'), run: () => this.drive(o) });
+    if (hitched && !p.mount && !p.boat && !p.aboard) out.push({ k: 'drive', text: t('cart.drive'), run: () => this.drive(o), ride: true });
     if (!B.h) {
       const a = this.horseAtHand();
       if (a && Math.hypot(nearX(a.x, hx) - hx, a.y - hy) <= REACH + (p.mount ? 0.6 : 0)) out.push({ k: 'hitch', text: t('cart.hitch', { name: a.name }), run: () => this.hitch(o, a) });
@@ -135,7 +135,7 @@ export class Cart {
     const opts = this.options(o).filter(q => !this.off || q.k === 'open' || q.k === 'unhitch');
     const main = opts.find(q => q.k === 'hitch') || opts.find(q => q.k === 'drive');
     if (opts.length <= 1 || (main && opts.length === 2)) return { ...(main || opts[0] || open), alt: open };
-    return { text: main ? main.text : t('cart.use'), run: () => this.menu(o, opts), alt: open };
+    return { text: main ? main.text : t('cart.use'), run: () => this.menu(o, opts), alt: open, rideRun: opts.find(q => q.k === 'drive')?.run || null, rideText: t('cart.drive') };
   }
   async menu(o, opts) {
     const g = this.game;
@@ -234,7 +234,7 @@ export class Cart {
   // you get down, and the cart stays parked where it is, its horse in the shafts
   driveAction() {
     const g = this.game, p = g.player, sc = g.scene;
-    const down = { text: t('cart.get_down'), run: () => this.getDown(), alt: g.horse?.action?.()?.alt || null, riding: true };
+    const down = { text: t('cart.get_down'), run: () => this.getDown(), alt: g.horse?.action?.()?.alt || null, riding: true, ride: true };
     if (g.mouse) {
       const a = g.aimed();
       if (a?.kind === 'door') return g.doorAction(a.tile) || down;
@@ -446,7 +446,7 @@ export class Cart {
   sitAction(peer) {
     const g = this.game, who = peer.name;
     if (g.live.others.some(q => q.entity?.aboard === peer.id) ) return { text: t('cart.seat_full', { who }), run: () => this.say(t('cart.seat_full', { who })) };
-    return { text: g.carry?.dropFirst() || t('cart.seat', { who }), run: () => this.sit(peer) };
+    return { text: g.carry?.dropFirst() || t('cart.seat', { who }), run: () => this.sit(peer), ride: true };
   }
   sit(peer) {
     const g = this.game, p = g.player;
@@ -488,7 +488,7 @@ export class Cart {
   // HUD hint while driving (the GTA-style one shows it on its own: smarthud.js)
   hint() {
     if (!this.rec || this.game.build?.on) return '';
-    return { text: t('cart.get_down'), key: 'E' };
+    return { text: t('cart.get_down'), key: 'F' };
   }
 }
 

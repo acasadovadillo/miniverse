@@ -88,14 +88,14 @@ const TAP = new Set(['KeyT']);
 // [code, glyph, label key, right, bottom, size]
 const MAIN = [
   ['KeyE', 'E', 'touch.e', 30, 150, 56], ['Space', '⤒', 'touch.jump', 112, 64, 60], ['KeyX', 'X', 'touch.x', 112, 140, 52],
-  ['ShiftLeft', '⤓', 'touch.shift', 190, 24, 54], ['KeyF', '◎', 'touch.f', 190, 92, 52], ['KeyY', '✋', 'touch.y', 190, 160, 52],
+  ['ShiftLeft', '⤓', 'touch.shift', 190, 24, 54], ['Tab', '◎', 'touch.f', 190, 92, 52], ['KeyY', '✋', 'touch.y', 190, 160, 52],
 ];
 // the bottom middle row (with the old pause button last) and the drawer behind ⋯
 const ROW = [['KeyI', '🎒', 'touch.i'], ['KeyM', '🗺', 'touch.m'], ['KeyT', '💬', 'touch.t'], ['more', '⋯', 'touch.more']];
 const DRAWER = [
-  ['KeyC', '🧰', 'touch.c'], ['KeyB', '🔨', 'touch.b'], ['KeyJ', '📖', 'touch.j'], ['KeyO', '❤', 'touch.o'], ['KeyZ', '👁', 'touch.z'],
-  ['KeyQ', '⤵', 'touch.q'], ['KeyR', '⟳', 'touch.r'], ['KeyV', '⇕', 'touch.v'], ['KeyN', '♪', 'touch.n'], ['KeyG', '✋', 'touch.g'],
-  ['KeyH', '⤴', 'touch.h'], ['Tab', '👥', 'touch.tab'],
+  ['KeyC', '🧰', 'touch.c'], ['KeyB', '🔨', 'touch.b'], ['KeyJ', '📖', 'touch.j'], ['KeyO', '❤', 'touch.o'], ['KeyV', '👁', 'touch.z'],
+  ['KeyQ', '⤵', 'touch.q'], ['KeyR', '⟳', 'touch.r'], ['KeyF', '🐎', 'touch.ride'], ['KeyN', '♪', 'touch.n'], ['KeyG', '✋', 'touch.g'],
+  ['KeyH', '⤴', 'touch.h'], ['KeyZ', '👥', 'touch.tab'],
 ];
 const label = k => { const v = t(k); return v === k ? '' : v; };
 function initKeys(box) {

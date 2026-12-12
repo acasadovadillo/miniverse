@@ -397,7 +397,7 @@ export class View3D {
     c.low = 1 - Math.max(0, Math.min(1, (c.pitchNow - PITCH.min) / 0.75));
     const fov0 = 30 + c.low * c.low * 12, fov = fov0 + (50 - fov0) * c.diveK + (menu ? 0 : game.places?.look?.breath || 0);   // (diving, 50°: close, the diver and round them)
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-    dirOf(CAM.yaw, c.pitchNow, this.ray);
+    dirOf(CAM.yaw + (CAM.back ? Math.PI : 0), c.pitchNow, this.ray);   // (C held: looking back; CAM.yaw untouched)
     const reach = cave ? wantDist : this.clearance(c.target, this.ray, wantDist, inside, false).reach;
     c.distNow ??= reach;
     c.distNow += (reach - c.distNow) * (reach < c.distNow ? ease(14) : ease(3));
@@ -421,7 +421,7 @@ export class View3D {
   // drawing the bow, on the ground, talking or carried as a passenger. Riding, the way the horse goes. It never swings round
   // behind the player (that, removed on 2026-12-02, was «un lío»)
   steer(game, p, c, dt) {
-    const hand = CAM.turn || CAM.tilt;
+    const hand = CAM.turn || CAM.tilt || CAM.mouse;   // (the mouse camera: the mouse steers it, never the game)
     c.handT = hand ? 0 : (c.handT ?? STEER.hand) + dt;
     const sp = Math.hypot(p.vx || 0, p.vy || 0);
     let want = 0, d = 0;

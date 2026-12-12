@@ -697,7 +697,7 @@ export class Vehicles {
     const seat = order.find(s => !this.cantSit(id, s)) ?? order[0];
     const name = this.name(e.rec.k), why = this.cantEnter(id, seat);
     // (the way in through the door, and E held its menu: cardoors.js)
-    return { text: why || t(seat === 0 ? 'vehicle.drive' : seat === 1 ? 'vehicle.ride' : 'vehicle.ride_back', { name }), run: () => this.carDoors.enter(id, door, seat), hold: this.carDoors.holdOf(id, door) };
+    return { text: why || t(seat === 0 ? 'vehicle.drive' : seat === 1 ? 'vehicle.ride' : 'vehicle.ride_back', { name }), run: () => this.carDoors.enter(id, door, seat), hold: this.carDoors.holdOf(id, door), ride: true };
   }
   // Two players who sat in the same seat at once (each game let its own in before the other's st came), with a host that does not
   // know vehicle_seat (an older game): the one with the lower id stays, the other gets out. The driver's seat is the record's by's
@@ -927,7 +927,7 @@ export class Vehicles {
   // E seated: out (forced: by the game, where the player is now, at any speed). engine (or true, as the T8 tests call it): the
   // driver leaves its engine running (the vehicle's menu); now: what it was driving parked at once, even moving (the game ending)
   // (moving fast, X held jumps out instead: carcabin.js)
-  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false), alt: this.cabin.jumpAlt() || undefined }; }
+  seatAction() { return { text: t('vehicle.get_out'), run: () => this.getOut(false), alt: this.cabin.jumpAlt() || undefined, ride: true }; }
   getOut(forced = false, opt = {}) {
     const { engine = false, now = false } = opt === true ? { engine: true } : opt || {};
     const g = this.game, p = g.player, S = this.seat;
@@ -1359,12 +1359,12 @@ export class Vehicles {
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);
     if (!S) return '';
-    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'E', key2: 'Shift', text2: t('vehicle.switch_seat'), key3: 'G', text3: t(S.seat <= 1 ? 'vehicle.glovebox' : 'vehicle.boot') };   // (G: what is in reach of this seat, carbox.js)
+    if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'F', key2: 'Shift', text2: t('vehicle.switch_seat'), key3: 'G', text3: t(S.seat <= 1 ? 'vehicle.glovebox' : 'vehicle.boot') };   // (G: what is in reach of this seat, carbox.js)
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
     const off = !D.running && !this.ign.busy && D.fuel > 0;   // (stopped: K starts it, as the first W does)
-    if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'E', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'E', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)
+    if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'F', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'F', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)
     const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);
-    return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'E', text2: t('vehicle.get_out') };
+    return { text: t('vehicle.gauges', { kmh, l }), key: '', key2: 'F', text2: t('vehicle.get_out') };
   }
   // Saving while driving: where it is goes in its record (whoever decides)
   save() {

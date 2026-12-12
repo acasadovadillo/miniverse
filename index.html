@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-12.25">
+<meta name="miniverse-version" content="2026-12-12.26">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1425,6 +1425,7 @@
         <nav id="st-tabs"></nav>
         <div class="ps-page" id="st-rows"></div>
         <div class="ps-page ct-panel" id="s-controls" hidden>
+          <div id="ct-bind"></div>
           <h3 data-i18n="gui.controls.keyboard">Keyboard and mouse</h3>
           <dl class="ct-list">
             <dt><kbd>WASD</kbd></dt><dd data-i18n="controls.walk">Walk (up is where the camera is looking)</dd>
@@ -1434,6 +1435,10 @@
             <dt data-i18n="controls.use.keys">Left click</dt><dd data-i18n="controls.use">Use what you're holding: chop, mine, water, sow, fish, attack, eat, place… Hold to keep going.</dd>
             <dt data-i18n-html="controls.jump.keys"><kbd>Space</kbd></dt><dd data-i18n="controls.jump">Jump (in a dialogue: continue). While swimming, hold it to come up; at the surface next to the shore, climb out</dd>
             <dt data-i18n-html="controls.interact.keys"><kbd>E</kbd> or <kbd>Enter</kbd></dt><dd data-i18n="controls.interact">Interact with what you point at with the mouse (2 tiles away at most; pointing at nothing, with the nearest thing): talk, doors (a little away, you walk up and push it by hand; moving stops it), chests, stations, sleep, harvest, animals. What each key does shows at the thing; a key with a ring has to be held</dd>
+            <dt><kbd>F</kbd></dt><dd data-i18n="controls.ride">Get on or off: a vehicle, your horse, a boat, a cart, the wheelbarrow</dd>
+            <dt><kbd>Ctrl</kbd></dt><dd data-i18n="controls.ctrl_crouch">A tap: crouch, or stand up (Shift keeps doing every posture)</dd>
+            <dt><kbd>Alt</kbd></dt><dd data-i18n="controls.gestures">Hold it: the gestures (wave, nod, point…); move the mouse and let go</dd>
+            <dt><kbd>C</kbd></dt><dd data-i18n="controls.look_back">Held on foot, look back (a tap opens crafting)</dd>
             <dt data-i18n-html="controls.pick.keys"><kbd>X</kbd></dt><dd data-i18n="controls.pick">The second thing you can do with what you aim at: pick up what is an item (a lamp, a candle, a picture, a rug, a fish trap…). What is built (furniture, stations, pieces, the ranch's things…) is only taken down in build mode: B › Remove</dd>
             <dt data-i18n-html="controls.talk.keys"><kbd>1</kbd>–<kbd>9</kbd>, wheel and <kbd>E</kbd></dt><dd data-i18n="controls.talk">Talking to a neighbor, the world goes on: pick what to do from the list with the number keys, the mouse wheel or the arrows and E, or the mouse. E skips what is being said, Esc goes back or says goodbye, and walking away ends it. Ask… tells you what's new, where somebody is, how to get to a place you know, some place you haven't seen (from 1 heart; a circle stays on the map) and tomorrow's weather. Stand near two neighbors who are chatting and you overhear them; what people say about you is in the journal, Neighbors</dd>
             <dt data-i18n-html="controls.drink.keys"><kbd>E</kbd> on water</dt><dd data-i18n="controls.drink">Thirsty, aim at a river, a lake or a well to drink (one press drinks until you're full; moving stops it). Sea water is too salty. With a canteen or a jug in hand: click for a sip, E or click on fresh water to fill it</dd>
@@ -1463,11 +1468,11 @@
             <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd data-i18n="controls.camera_turn">Turn the camera around you (hold: smooth turn)</dd>
             <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd data-i18n="controls.camera_tilt">Raise the camera until you almost see from above, or lower it to ground level</dd>
             <dt data-i18n-html="controls.zoom.keys"><kbd>+</kbd> / <kbd>−</kbd> or <kbd>Ctrl</kbd>+wheel</dt><dd data-i18n="controls.zoom">Zoom the camera in and out</dd>
-            <dt><kbd>Z</kbd></dt><dd data-i18n-html="controls.view">First or third person (in first person, <kbd>↑</kbd> <kbd>↓</kbd> look up and down)</dd>
-            <dt><kbd>F</kbd></dt><dd data-i18n="controls.wheel">Tool wheel: hold it, move the mouse and let go to equip (playing alone, the game goes in slow motion meanwhile). A tap goes back to what you held before</dd>
+            <dt><kbd>V</kbd></dt><dd data-i18n-html="controls.view">First or third person (in first person, <kbd>↑</kbd> <kbd>↓</kbd> look up and down)</dd>
+            <dt><kbd>Tab</kbd></dt><dd data-i18n="controls.wheel">Tool wheel: hold it, move the mouse and let go to equip (playing alone, the game goes in slow motion meanwhile). A tap goes back to what you held before</dd>
             <dt><kbd>F3</kbd></dt><dd data-i18n="controls.fps">Show performance (frames per second)</dd>
             <dt><kbd>I</kbd> <kbd>C</kbd> <kbd>B</kbd></dt><dd data-i18n="controls.windows">Inventory (what you carry and your clothes), crafting and building</dd>
-            <dt><kbd>Tab</kbd></dt><dd data-i18n="controls.players">While you hold it, who is playing</dd>
+            <dt><kbd>Z</kbd></dt><dd data-i18n="controls.players">While you hold it, who is playing</dd>
             <dt data-i18n-html="controls.wash.keys"><kbd>X</kbd> on water</dt><dd data-i18n="controls.wash">Muddy, dirty or bloody: aim at a river, a lake or the sea while wading or from the bank to scrub yourself (about 8 s; moving stops it). E on a bathtub takes a bath, and E on a basin washes your face and hands. Soap in your bag washes you fully clean</dd>
             <dt data-i18n="controls.clothes.keys">The clothes</dt><dd data-i18n="controls.clothes">Clothes wear out with tool work, sprinting through the woods, lying on the ground, swimming dressed and hits; the bar in their slot shows what is left, and torn clothes keep you less warm. Mend them at the loom (C: one cloth, wool or leather) or for coins with Marta, at the tavern in the evening, who also sells warm clothes by season. The neighbours notice how you look and remember what you do</dd>
             <dt data-i18n="controls.bars.keys">The bars</dt><dd data-i18n="controls.bars">Top left: health, hunger, thirst and energy (and air under water). Food fills hunger, drink fills thirst and sleeping in a bed fills energy; health comes back by itself when you're fed and watered. Hover them (or hold Tab) to see their %</dd>
@@ -1504,9 +1509,9 @@
             <dt data-i18n-html="controls.jump.keys"><kbd>Space</kbd></dt><dd data-i18n="controls.vehicle.handbrake">Handbrake</dd>
             <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd data-i18n="controls.vehicle.camera">Turn the camera round the vehicle, in both views (they never steer). Driving, it comes back behind by itself (Settings › Display can switch that off)</dd>
             <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd data-i18n="controls.vehicle.zoom">The chase camera near, mid or far</dd>
-            <dt><kbd>Z</kbd></dt><dd data-i18n="controls.vehicle.view">Chase camera or the view from your seat. Getting out, you are back in the view you had on foot</dd>
+            <dt><kbd>V</kbd></dt><dd data-i18n="controls.vehicle.view">Chase camera or the view from your seat. Getting out, you are back in the view you had on foot</dd>
             <dt><kbd>C</kbd></dt><dd data-i18n="controls.vehicle.look_back">Held, look back (let go and the camera turns round again); a tap opens crafting</dd>
-            <dt><kbd>E</kbd></dt><dd data-i18n="controls.vehicle.get_out">A tap gets you out (stop first). The E you got in with does nothing until you let go of it, and Enter only answers dialogues</dd>
+            <dt><kbd>F</kbd></dt><dd data-i18n="controls.vehicle.get_out">A tap gets you out (stop first). The E you got in with does nothing until you let go of it, and Enter only answers dialogues</dd>
             <dt><kbd>L</kbd></dt><dd data-i18n="controls.vehicle.lights">A tap: the dipped headlamps on or off. Held: the full beam on or off; with the headlamps off, a flash while you hold it. The fog lamps are in the vehicle's menu (E held)</dd>
             <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd data-i18n="controls.vehicle.indicators">A tap: the left or the right indicator (it goes out by itself after the turn). Held: the hazards. Getting out, the hazards and the headlamps stay on</dd>
             <dt><kbd>H</kbd></dt><dd data-i18n="controls.vehicle.horn">The horn, while you hold it. It scares the animals near, and honking a lot in the village or at night annoys the neighbours</dd>

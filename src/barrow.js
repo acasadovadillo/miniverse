@@ -193,7 +193,7 @@ export class Barrow {
       return { text: t('barrow.load', { item: noun('item', C.held) }), run: () => this.loadParked(o), alt: open };
     }
     if (p?.mount) return { text: t('barrow.not_riding'), run: () => this.say(t('barrow.not_riding')), alt: open };
-    return { text: t('barrow.push'), run: () => this.push(o), alt: open };
+    return { text: t('barrow.push'), run: () => this.push(o), alt: open, ride: true };
   }
   // Why it cannot be pushed from here ('' if it can; then this.grip says where to stand)
   cantPush(o) {
@@ -272,7 +272,7 @@ export class Barrow {
     const door = sc.doorNear?.(p.x, p.y), da = door && g.doorAction(door);
     return da || this.parkAction();
   }
-  parkAction() { return { text: t('barrow.park'), run: () => this.park(this.rec?.stuck > STUCK_FORCE ? 'q' : false) }; }
+  parkAction() { return { text: t('barrow.park'), run: () => this.park(this.rec?.stuck > STUCK_FORCE ? 'q' : false), ride: true }; }
   loadAction(o) {
     const g = this.game, r = this.record();
     if (!r) return null;

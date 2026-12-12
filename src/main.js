@@ -25,6 +25,8 @@ import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
 import { reportFault } from './faults.js';
 import { waitLandscape, initJoystick } from './mobile.js';
+import { Gestures } from './ui/gestures.js';
+import { initKeyBinds } from './ui/keybinds.js';
 
 // Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
 // Con ?modo=pruebas, el juego de siempre, pero jugado por las pruebas automáticas (pruebas.js; las lanza probar.py)
@@ -62,6 +64,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   const wheel = game.wheel = new ToolWheel(game);   // (F held: the tool wheel, src/ui/wheel.js)
   const carMenu = game.carMenu = new VehicleWheel(game);   // (E held seated in a vehicle: its menu, src/ui/vehiclewheel.js)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
+  const gestures = game.gestures = new Gestures(game);   // (Alt held: the gestures, src/ui/gestures.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)
@@ -100,7 +103,11 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     size: () => game.gather.nextSize(),
     erase: () => { if (b.on) b.remove(); else game.altAction(); },
     eraseEnd: () => { game.altRelease(); if (b.held || game.plans.holding) b.release(); },   // (X let go of: what it was holding is off)
-    interact: () => (down() ? null : game.action()),
+    interact: any => (down() ? null : game.action(any)),   // (any: the touch E, which gets on and off too)
+    getOn: () => (down() ? null : game.ride()),   // (F: getting on and off, game.rideAction)
+    carWindow: () => game.vehicles?.cabin?.windowKey(false),   // (J held, seated: your window)
+    sizing: () => !!game.gather.sizable?.(),   // (V: a rug or a big table in the hand, its size; else the view)
+    gestures: on => gestures.hold(on),   // (Alt held: ui/gestures.js)
     pause: () => menus.togglePause(),
     map: () => menus.toggleMap(),
     mapPress: () => quick.press(() => menus.toggleMap()),   // (M: a tap, the map; held, the places near. false: not now, the map at once)
@@ -140,6 +147,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     carMenuPick: i => carMenu.pick(i),
   });
   Settings.onApply = () => game.resize();
+  initKeyBinds();   // (Ajustes › Controles: change the keys, ui/keybinds.js)
 
   // La lista de jugadores, mientras se mantiene Tab (como en Minecraft): quién juega, quién lleva el mundo, quién es
   // op y en qué modo está

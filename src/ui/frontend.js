@@ -5,6 +5,7 @@
 // Used by the login, the main menu, its credits and the character creator (src/ui/menus.js, mainmenu.js), the pause
 // (src/ui/pausehub.js), the settings (src/ui/settings.js, in the pause and in the main menu), the alert band (a new game,
 // starting without a save, quitting) and the menu sounds
+import { showKey } from '../keymap.js';
 import { t } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { Settings } from '../settings.js';
@@ -102,7 +103,7 @@ function onContext(e) {
 const RING = '<svg class="ring" aria-hidden="true"><rect class="bg"/><rect class="fg" pathLength="1"/></svg>';
 // A key as a chip: 'E', 'Esc', '↑'…; 'mouse:l' and 'mouse:r' are a drawn mouse with that button lit
 export function chip(key, hold = false) {
-  const mouse = /^mouse:([lr])$/.exec(key), el = make('kbd', 'chip' + (mouse ? ` mouse ${mouse[1]}` : ''), mouse ? '' : key);
+  const mouse = /^mouse:([lr])$/.exec(key), el = make('kbd', 'chip' + (mouse ? ` mouse ${mouse[1]}` : ''), mouse ? '' : showKey(key));   // (as the player has it: keymap.js)
   if (mouse) el.setAttribute('aria-label', t(mouse[1] === 'l' ? 'key.click' : 'hud.key.right_click'));
   if (hold) holdChip(el);
   return el;

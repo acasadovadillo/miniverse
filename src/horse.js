@@ -706,7 +706,7 @@ export class Horse {
     if (C && C.a === a && C.name === a?.name && C.bags === bags && C.lang === lang) return C.v;
     const text = a ? t('horse.get_off', { name: a.name }) : t('horse.item.get_off');
     const alt = bags ? { text: t('horse.alt_bags'), run: () => g.saddlebags?.open(a) } : null;
-    this.actCache = { a, name: a?.name, bags, lang, v: { text, run: () => g.ranch.dismount(), alt, riding: true } };
+    this.actCache = { a, name: a?.name, bags, lang, v: { text, run: () => g.ranch.dismount(), alt, riding: true, ride: true } };
     return this.actCache.v;
   }
   // The get-off prompt, in the minimal HUD: just after mounting, standing still, or with Tab (E and X work all the same)

@@ -1379,7 +1379,7 @@ export class Ranch {
     if (H?.ours(a)) {
       const bits = [a.young && tr('horse.foal'), GRAZERS.has(a.type) && tr('horse.grazed', { g: Math.min(this.needOf(a), this.grazedOn(a)), max: this.needOf(a) }), a.tie && !this.game.horselead?.off && tr('horse.tied_short')].filter(Boolean).join(' · ');
       const alt = a.bags ? { text: tr('horse.alt_bags'), run: () => g.saddlebags?.open(a) } : null;
-      return { text: `${tr('horse.prompt', { name: a.name, hearts: horseHearts(a.love) })}${bits ? ` (${bits})` : ''}`, run: () => this.horseMenu(a), alt };
+      return { text: `${tr('horse.prompt', { name: a.name, hearts: horseHearts(a.love) })}${bits ? ` (${bits})` : ''}`, run: () => this.horseMenu(a), alt, rideRun: this.young(a) ? null : () => this.mount(a), rideText: tr('horse.ride') };
     }
     if (!H || H.off) return null;
     return { text: tr('horse.prompt_other', { name: a.name, who: g.live.nameOf?.(a.owner) || tr('horse.someone') }), run: () => H.care(a, 'pat') };

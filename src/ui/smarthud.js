@@ -75,7 +75,7 @@ const TIPS_KEY = 'pueblo-brotes:pistas';   // (the key tips already shown, per a
 // The one-time key tips: the key drawn as a key (hungry and lowhp first; hungry picks its key and text as it goes)
 const TIPS = {
   bag: { code: 'KeyI', key: 'I' }, craft: { code: 'KeyC', key: 'C' }, build: { code: 'KeyB', key: 'B' },
-  journal: { code: 'KeyJ', key: 'J' }, map: { code: 'KeyM', key: 'M' }, all: { code: 'Tab', key: 'Tab' }, wheel: { code: 'KeyF', key: 'F' }, social: { code: 'KeyY', key: 'Y' },
+  journal: { code: 'KeyJ', key: 'J' }, map: { code: 'KeyM', key: 'M' }, all: { code: 'KeyZ', key: 'Z' }, wheel: { code: 'Tab', key: 'Tab' }, social: { code: 'KeyY', key: 'Y' },
   hungry: {}, lowhp: { key: null },
   // (the needs: thirsty picks its key and text as hungry does; tired and air say their key in the text; dive, Shift)
   thirsty: {}, tired: { key: null }, dive: { key: 'Shift' }, air: { key: null },
@@ -306,11 +306,11 @@ export class SmartHud {
     this.listeners = [
       ['keydown', e => {
         if (e.target instanceof HTMLInputElement) return;
-        if (e.code === 'Tab' && !e.repeat && game.mode === 'play' && game.player && !game.wheel?.open) { this.hold(true); this.solo(); }   // (not over the tool wheel)
+        if (e.code === 'KeyZ' && !e.repeat && !e.metaKey && !e.ctrlKey && game.mode === 'play' && !game.wheel?.open && !game.gestures?.open && game.mode !== 'map' && game.player && !game.wheel?.open) { this.hold(true); this.solo(); }   // (not over the tool wheel)
         const id = Object.keys(TIPS).find(k => TIPS[k].code === e.code);
         if (id && (!TIPS[id].ride || game.player?.mount)) this.learnt(id);
       }, true],
-      ['keyup', e => { if (e.code === 'Tab') this.hold(false); }],
+      ['keyup', e => { if (e.code === 'KeyZ') this.hold(false); }],
       ['blur', () => this.hold(false)],
     ];
     for (const [type, fn, capture] of this.listeners) addEventListener(type, fn, capture);

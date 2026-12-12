@@ -252,6 +252,8 @@ export class Gathering {
     this.angle = ((this.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   }
   nextSize() { this.size++; }
+  // (V changes a size only with something of several sizes in the hand: the big table; else V is the view, input.js)
+  sizable() { const g = this.game, held = (g.build.on ? g.build.heldItem() : null) || g.inv.held; return !!(held && sizesOf(held.id)); }
   update(dt) {
     const g = this.game, p = g.player;
     if (this.turn) this.turning();

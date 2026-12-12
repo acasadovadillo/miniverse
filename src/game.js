@@ -59,6 +59,7 @@ import { Encounters } from './encounters.js';
 import { Ambience } from './ambience.js';
 import { Stealth } from './stealth.js';
 import { Hats } from './hats.js';
+import { keyLabel } from './keymap.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
 import { HOTBAR, extraOf } from './inventory.js';
@@ -1062,12 +1063,30 @@ export class Game {
     this.bend();
     return true;
   }
-  action() {
+  // E. Getting on or off what carries you (a vehicle, a horse, a boat, a cart, the wheelbarrow: an action with ride) is F's
+  // (rideAction; the owner's controls, 2026-12-12): with the keyboard E only says so. The touch E (any: true) still does it
+  action(any = false) {
     if (hud.dialogOpen) return hud.next();
     if (this.talk.on) return this.talk.press();
     if (this.mode === 'play' && this.fishing.keep()) return;   // (a fish in the hands: it goes in the backpack)
-    this.nearest()?.run();   // (what the arms carry is only put down with Q: carry.js)
+    const n = this.nearest();
+    if (n?.ride && !any) { this.gather?.float(t('keys.ride_with_f', { key: keyLabel('KeyF'), what: n.text }), '#e8e0c8'); return; }
+    n?.run();   // (what the arms carry is only put down with Q: carry.js)
   }
+  // F: getting on or off. Seated, riding, rowing, on a cart's bench or at the wheelbarrow: off, whatever is aimed at; else what
+  // E would do there when it is a ride (a vehicle's door, a boat, a cart, the wheelbarrow) or a horse's mounting
+  rideAction() {
+    const p = this.player;
+    if (!p || this.mode !== 'play' || this.busy || this.talk.on || hud.dialogOpen || this.gamemode === 'spectator') return null;
+    if (this.vehicles?.seat) return this.vehicles.seatAction();
+    if (this.barrow.pushing) return this.barrow.parkAction();
+    if (p.mount && !this.cart.rec) return this.horse.action();
+    const n = this.nearest();
+    if (n?.ride) return n;
+    if (n?.rideRun) return { text: n.text, run: n.rideRun, ride: true };
+    return null;
+  }
+  ride() { const r = this.rideAction(); if (r) r.run(); return !!r; }
   // What Nilo has to tell before anything else (talk.js): how the game starts, or, in a game of before the hammer, what it is
   // for, once. { lines, first, after() }, or null
   niloTells() {

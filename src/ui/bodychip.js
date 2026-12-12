@@ -55,7 +55,7 @@ export class BodyChip {
     this.tabHeld = false;          // (Tab in the full HUD: the minimal one has its own, smartHud.on.all)
     this.reset();
     this.offLang = onLangChange(() => { this.kLang = true; });   // (the text again, in the new language)
-    const key = (e, on) => { if (e.code === 'Tab' && !(e.target instanceof HTMLInputElement)) this.tabHeld = on; };
+    const key = (e, on) => { if (e.code === 'KeyZ' && !(e.target instanceof HTMLInputElement)) this.tabHeld = on; };   // (Z held: everything in sight; before, Tab)
     addEventListener('keydown', e => key(e, true), true);
     addEventListener('keyup', e => key(e, false), true);
     addEventListener('blur', () => { this.tabHeld = false; });
