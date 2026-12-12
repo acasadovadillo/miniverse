@@ -85,6 +85,17 @@ function wornList(game, list, slot) {
     },
   }, true);
 }
+// Which of the keys 1-9 a thing goes on (what the old screen did by dragging): swapped with what was there
+function keyList(game, list, i) {
+  const inv = game.inv;
+  list.show({
+    title: t('bag.to_key'),
+    rows: () => Array.from({ length: HOTBAR }, (_, k) => ({
+      text: t('bag.key_n', { n: k + 1 }), note: inv.slots[k] ? nameOf(inv.slots[k].id) : '', dim: k === i,
+      run: () => { inv.move(i, k); list.close(); list.close(); return true; },   // (back to what you carry: the thing's own list is of the other key now)
+    })),
+  }, true);
+}
 // What can be done with what the hands or pockets carry in slot i
 function carriedList(game, list, i) {
   const inv = game.inv, was = inv.slots[i]?.id;
@@ -97,6 +108,7 @@ function carriedList(game, list, i) {
       if (ITEMS[s.id]?.wear) out.push({ text: t('bag.wear', { item: nm(s.id) }), run: () => { if (!inv.wear(i)) { hud.toast(t('bag.cant_wear')); return true; } return false; } });
       if (edible(s.id)) out.push({ text: t(ITEMS[s.id]?.drink ? 'bag.drink' : 'bag.eat', { item: nm(s.id) }), run: () => { game.gather.eat(i); return !!inv.slots[i]; } });
       if (inv.equip.espalda && bagOK(s.id)) out.push({ text: t('bag.store', { item: nm(s.id) }), run: () => !storeIn(inv, i) });
+      out.push({ text: t('bag.to_key'), note: `${i + 1} ›`, run: () => { keyList(game, list, i); } });
       out.push({ text: t('bag.drop_one'), run: () => { drop(game, i, false); return !!inv.slots[i]; } });
       if (s.n > 1) out.push({ text: t('bag.drop_all', { n: s.n }), run: () => { drop(game, i, true); return false; } });
       return out;

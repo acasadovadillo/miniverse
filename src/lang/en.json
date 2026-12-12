@@ -5653,5 +5653,7 @@
   "cat.furnishing": "Furniture",
   "cat.vehicle": "Vehicles",
   "cat.big": "Big things",
-  "glist.hint_back": "↑ ↓ choose · E pick · Esc back"
+  "glist.hint_back": "↑ ↓ choose · E pick · Esc back",
+  "bag.to_key": "Put on key…",
+  "bag.key_n": "Key {n}"
 }

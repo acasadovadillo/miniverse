@@ -5959,5 +5959,7 @@
   "cat.furnishing": "Muebles",
   "cat.vehicle": "Vehículos",
   "cat.big": "Cosas grandes",
-  "glist.hint_back": "↑ ↓ elegir · E coger · Esc atrás"
+  "glist.hint_back": "↑ ↓ elegir · E coger · Esc atrás",
+  "bag.to_key": "Poner en la tecla…",
+  "bag.key_n": "Tecla {n}"
 }
