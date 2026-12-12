@@ -31,6 +31,8 @@ import { IDLE, PLAIN, idleBones, idleFace } from './idle.js';
 import { apagada } from '../opciones.js';
 import { smoothstep } from '../util.js';
 import { STRIKES } from '../strikes.js';
+import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
+import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
@@ -55,6 +57,7 @@ const HERD_SHADOW = 26;   // m: a wild animal of a herd further than this casts 
 const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // (asientos, camas y barca se calibraron con los muñecos de antes: la persona realista se ajusta a esas medidas. La
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
+const VAULT_WRIST = 0.07;   // (m: the wrist over the top rail, the palm on it: a vault's hand, vaultPose)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
 const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
 // Sitting on a bed's side on the way in or out of it (trFrame bedWay): the hip this far from the middle of the bed, and this
@@ -763,12 +766,23 @@ export class Actors {
       if (m.tr?.bed) { const g = (m.tr.goal ||= [0, 0]); if (e.remote && e.to) { g[0] = nearX(e.to[0], e.x) - e.x; g[1] = e.to[1] - e.y; } else g[0] = g[1] = 0; }
       // (throwing a blow, the body turns to whom it hits at 30/s, not 12: at 12 the arm left 12° off at contact, plan C8)
       P.turn(dt, STRIKES[e.emote?.k] ? 30 : 12);
-      if (e.z) y += e.z;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
+      // (another player's speed vault keeps its own clock here, from its message: live.js, speedvault.js)
+      // (cut short in their game (cutAt, their clock): faded from the same point of it, CUT_S)
+      if (e.remote && e.vault) {
+        const W = e.vault;
+        W.t += dt;
+        if (W.cutAt !== undefined && W.cut === undefined && W.t >= W.cutAt) W.cut = W.cutAt;
+        if (W.t > W.D + 0.6 || (W.cut !== undefined && W.t > W.cut + VAULT.CUT_S) || e.mount || e.swim || e.boat || e.aboard || pz || e.down) e.vault = null;
+      }
+      // (over a fence, the body is drawn as the vault goes, not as high as the jump: speedvault.js vaultZ)
+      const V = e.vault && !e.mount && !e.swim && !pz ? e.vault : null;
+      const zDraw = V ? vaultZ(V, e.z || 0, e.floor || 0, this.vaultPeak(m, V, P)) : e.z || 0;
+      if (zDraw) y += zDraw;   // (saltando o encima de una roca; por debajo de 0, subiendo un escalón de lo cavado: ver entities.js)
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
       // es lo que vale para lo demás); nadando, flota (swimY). De andar a nadar y al revés se pasa poco a poco (swimK)
       if (!pz && !e.mount && !e.boat && !e.aboard) {
         const bed = e.depth > 0 ? WATER_Y - e.depth : null;
-        if (bed !== null) y = bed + (e.z || 0);
+        if (bed !== null) y = bed + zDraw;
         m.swimK = (m.swimK || 0) + ((e.swim ? 1 : 0) - (m.swimK || 0)) * Math.min(1, dt * 5);
         if (m.swimK < 0.003 && !e.swim) m.swimK = 0;
         // (saliendo, no se tira hacia abajo: andando o saltando a la orilla, la altura de verdad manda si es más alta)
@@ -1564,7 +1578,7 @@ export class Actors {
     const busy = e.pushing ? 'push' : e.mount || e.boat || e.aboard ? null : e.armsBusy || (e.carrying ? holdOf(e.carrying) : null);
     if (busy === 'push') pushPose(P); else if (busy) holdPose(P, busy);
     // 3: in the air, the legs drawn up; crouched
-    if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas
+    if (e.z - (e.floor || 0) > 0.03 && !e.vault) {   // en el aire: con las piernas recogidas (vaulting, the vault's own: vaultPose)
       if (!e.mount) { const k = Math.min(1, (e.z - (e.floor || 0)) / 0.25); P.legs[0].rotation.x = -0.7 * k; P.legs[1].rotation.x = 0.35 * k; }
     }
     // Agachado (Shift): las rodillas dobladas, el cuerpo más bajo y un poco echado hacia delante; andando, a pasitos
@@ -1616,6 +1630,8 @@ export class Actors {
     if (e.emote?.k === 'stagger' && (e.fight || e.hit?.at > performance.now() - 600)) { if (!(e.hit?.at > performance.now() - 600)) e.hit = this.hitFrom(e); delete e.emote; }
     if (e.emote && !busy) this.emote(m, e, P, dt, !!(game || e.remote));
     this.reel(m, e, P, dt, afoot && !busy);
+    // (over a fence: the speed vault, over whatever the walk and the gestures left. In first person only the view: engine.js)
+    if (e.vault && afoot && !busy && !(CAM.first && m === this.player)) this.vaultPose(m, e, P);
     // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
     if (e.mount && !e.driving) {
       // (astride a broader back)
@@ -1647,6 +1663,26 @@ export class Actors {
     // (the guard's turned hips and a blow's turned trunk do not take the face away from whom they fight)
     if (m.stYaw || m.emTy) P.head.rotation.y -= (m.stYaw || 0) + m.emTy;
     if (m.emHy) P.head.rotation.y += m.emHy;   // (a blow from the side turns the face with it: reel)
+  }
+  // The speed vault over a fence (speedvault.js, three/vault3d.js): the body, and near the hand on the rail by IK (armPass), the
+  // rail where the vault said it is, at its height over the ground there. Another player's too, from their message
+  vaultPose(m, e, P) {
+    const V = e.vault, w = vaultW(V);
+    if (!(w > 0.001)) return;
+    vaultBones(P, vaultU(V), V.s, w);
+    const hw = vaultHandW(V) * w, sc = m.scene;
+    if (!(hw > 0.01) || !sc || !Number.isFinite(V.hx)) return;
+    const R = (m.vaultIk ||= { at: new THREE.Vector3(), pole: null, w: 0, V: null, gy: 0 });
+    const hx = this.me && sc.kind === 'world' ? nearX(V.hx, this.me.x) : V.hx;
+    if (R.V !== V) { R.V = V; R.gy = this.view.groundY(sc, hx, V.hy); }   // (the ground under the hand: once a vault)
+    R.at.set(hx, R.gy + V.rail + VAULT_WRIST, V.hy); R.w = hw;
+    (m.ik ||= { arm: [null, null] }).arm[plantedArm(V.s)] = R;
+  }
+  // How high the hips go over the ground at the top of a vault (speedvault.js vaultZ): at hipOver over the rail; at least a little
+  // up. In first person, a small dip of the view instead (the eyes are the head's: engine.js firstPerson)
+  vaultPeak(m, V, P) {
+    if (CAM.first && m === this.player) return -VAULT.fpDip;
+    return Math.max(0.04, V.rail + VAULT.hipOver - (P?.hipY || 0.95));
   }
   // A blow somebody takes (plan C4): e.hit = { seq, dx, dy, pow, at } (brawl.js; dx, dy the way the blow goes, pow how hard)
   // pushes two springs, the trunk back or forward (a) and over to a side (s), by where it came from: from the front back, from

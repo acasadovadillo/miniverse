@@ -27,11 +27,12 @@ import { CHUNK } from './world/gen.js';
 import { wrapIndex, PLANET, dxOf } from './world/planet.js';
 import { kitKey } from './kit.js';
 import { EMOTE_KINDS } from './social.js';
+import { vaultNet, vaultFromNet, vaultCutNet } from './speedvault.js';
 import { holdOf, BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
-import { Track } from './interp.js';
+import { Track, INTERP } from './interp.js';
 import { apagada } from './opciones.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { t } from './i18n.js';
@@ -179,6 +180,16 @@ class RemotePlayer extends Person {
       if (this.emSeq !== undefined && st.em > 0) this.emote = { k: EMOTE_KINDS[st.ek] || 'wave', t: 0, item: typeof st.ei === 'string' && /^[a-z0-9_]{1,40}$/.test(st.ei) ? st.ei : undefined };
       this.emSeq = st.em;
     }
+    // (vt: their speed vault over a fence, speedvault.js: [seq, ...] while it lasts, then seq alone; 0 before the first one, which
+    // is seen too. As em: a new count is a new vault, the first one that arrives only noted. A game from before sends none.
+    // The same count again, while it lasts: cut short in their game, so here too)
+    const vs = Array.isArray(st.vt) ? st.vt[0] : Number.isInteger(st.vt) ? st.vt : undefined;
+    if (Number.isInteger(vs) && vs !== this.vtSeq) {
+      // (its clock from how far it had gone when sent; drawn from the timed buffer, the jump shows INTERP.DELAY ms after its
+      // message: the vault's clock as much behind)
+      if (this.vtSeq !== undefined && vs > 0 && Array.isArray(st.vt) && !st.m && !st.na) { this.vault = vaultFromNet(st.vt, this.track ? INTERP.DELAY / 1000 : 0); if (this.vault) this.vault.seq = vs; }
+      this.vtSeq = vs;
+    } else if (vs > 0 && this.vault?.seq === vs) vaultCutNet(this.vault, st.vt);
   }
   // (as the player's, entities.js: three/fx.js puts bubbles over a diver's head)
   get headUnder() { return this.swim && (this.sink || 0) + (this.dive || 0) > HEAD_UNDER; }
@@ -1234,7 +1245,7 @@ export class Live {
     }
     this.sent += dt;
     const sc = g.scene === g.world ? 'world' : null;
-    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, sk: g.gather.swingKind || undefined, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && (p.pose?.kind === 'lie' || p.pose?.vehicle) ? 1 : undefined, fi: g.brawl?.stance ? 1 : undefined, dn: p.down ? [p.down.seq, Math.max(0, DOWN_KINDS.indexOf(p.down.kind)), r2(p.down.v[0]), r2(p.down.v[1]), r2(p.down.v[2]), p.down.hit || undefined] : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, ei: p.emote?.item && (p.emote.k === 'bite' || p.emote.k === 'sip') ? p.emote.item : undefined, ac: accentOf(p.name, g.ui?.accent), vs: g.vehicles?.netSeat?.() };
+    const st = { t: 'st', sc, x: r2(p.x), y: r2(p.y), z: r2(p.z || 0), fl: p.floor ? r2(p.floor) : undefined, yaw: r2(p.driving ? Math.atan2(p.face.x, p.face.y) : g.view3d.actors.player?.person.facing ?? 0), in: p.inside ? 1 : 0, po: p.pose ? [poseIndex(p.pose.kind), r2(p.pose.yaw), r2(p.pose.h)] : 0, ba: p.bathing && p.pose?.kind === 'bath' ? 1 : undefined, bd: g.body?.bd || undefined, fr: g.body?.fresh ? 1 : undefined, m: p.mount ? 1 : 0, hc: p.mount ? p.horseCoat || null : null, hb: p.mount && p.horseBags ? 1 + (p.horseFill > 0 ? Math.min(2, p.horseFill | 0) : 0) : 0, hd: p.mount && p.horseDirt > 0 ? Math.min(3, Math.round(p.horseDirt * 3)) || undefined : undefined, hw: p.mount && p.horseWinded ? 1 : undefined, ht: p.mount ? horseAct(p.horseAct) : undefined, lh: p.leads || undefined, ck: p.mount && p.driving ? p.driving : undefined, cv: p.mount && p.driving && p.cartPose ? [r2(p.cartPose.x), r2(p.cartPose.y), r2(p.cartPose.yaw)] : undefined, b: p.boat ? 1 : 0, pa: p.aboard || 0, fg: g.fishing?.netRig(), cr: p.crouch ? 1 : 0, gm: g.gamemode === 'survival' ? 0 : g.gamemode === 'creative' ? 1 : 3, h: (g.plans?.handId() ?? g.inv.held?.id) || null, sw: this.swings, si: g.gather.swingItem || null, sk: g.gather.swingKind || undefined, cd: r2(g.gather.cooldown || 0), dr: r2(g.archery.k), na: p.swim ? 1 : 0, hu: p.swim ? r2(p.sink) : undefined, dv: p.swim && p.dive > 0.02 ? r2(p.dive) : undefined, zz: p.sleeping && (p.pose?.kind === 'lie' || p.pose?.vehicle) ? 1 : undefined, fi: g.brawl?.stance ? 1 : undefined, dn: p.down ? [p.down.seq, Math.max(0, DOWN_KINDS.indexOf(p.down.kind)), r2(p.down.v[0]), r2(p.down.v[1]), r2(p.down.v[2]), p.down.hit || undefined] : undefined, fb: sc ? g.fishing?.net() : undefined, rr: sc ? g.rodrest?.net() : undefined, kt: kitKey(g.kitIds()) || undefined, gt: p.gait || 0, rv: p.mount && g.mode === 'play' && p.ride?.v > 0.5 ? r1(p.ride.v) : undefined, ca: g.carry?.state(), em: g.social.emSeq, ek: g.social.emKind, vt: vaultNet(p.vault, p.vaultSeq), ei: p.emote?.item && (p.emote.k === 'bite' || p.emote.k === 'sip') ? p.emote.item : undefined, ac: accentOf(p.name, g.ui?.accent), vs: g.vehicles?.netSeat?.() };
     const key = JSON.stringify(st);
     if (this.sent < SEND_EVERY || (key === this.lastSent && this.sent < IDLE_EVERY)) return;
     this.sent = 0; this.lastSent = key;

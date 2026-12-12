@@ -11,6 +11,7 @@ import { WATER_Y } from './world/planet.js';
 import { BARROW, WHEEL_AHEAD, pushedAhead, CART } from './carry-items.js';
 import { apagada } from './opciones.js';
 import { gaitOf } from './input.js';
+import { planVault, VAULT } from './speedvault.js';
 import { makeRide, startRide, rideStep, slopeStep, braking, probeAhead, dodging, jumpK, CLEAR_V, GT, STUMBLE_V, SLIP_V, ROCK_TOP, cartStep, clampToCart, cartFollow } from './horseride.js';
 
 export class Person {
@@ -210,6 +211,10 @@ export class Player extends Person {
     this.onRide = null;                // (what happens riding: 'slide', 'stopped', 'fence', 'up', 'down', 'crash': horse.js onRide)
     this.lookAhead = reach => this.rideAhead(reach);
     this.pushPen = 0;                  // (how far its box is inside something: Barrow.update parks it by force with Q after a while)
+    // (a jump over a fence drawn as a speed vault, speedvault.js: vault while it lasts, vaultSeq the count for the network (live.js
+    // st.vt); vaultAsk: a jump on foot just asked, planned at the next step, with the colliders. rightBusy: set by game.js
+    // each step, something in the right hand)
+    this.vault = null; this.vaultSeq = 0; this.vaultAsk = false; this.rightBusy = false;
   }
   get airborne() { return this.z > this.floor + 0.01; }
   // The head under water (needs.js drains air; the view goes under): only swimming, and never with ?buceo=0
@@ -237,6 +242,7 @@ export class Player extends Person {
     // (con el agua por la cintura junto a la pared de un canal: hasta su borde, ver CLIMB)
     if (this.bank !== null && !this.mount && this.depth >= WADE_CLIMB) { const need = this.bank + CLIMB - (WATER_Y - this.depth + this.floor); if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need); }
     this.z = this.floor + 0.001;
+    this.vaultAsk = !this.mount;   // (on foot: over a fence, a vault, planned with the colliders at the next step: speedvault.js)
     this.onExert?.(0.05); this.onJump?.();   // (onJump: the stamina of a jump, needs.js)
     Audio.swish();
   }
@@ -289,12 +295,19 @@ export class Player extends Person {
     if (K) { if (K.t < K.T && !R && !this.swim && !this.down && dt > 0) { const a = kbAt(K, K.t), b = kbAt(K, (K.t += dt)), v = (b - a) / dt; this.vx = K.x * v; this.vy = K.y * v; } else { if (!R && !this.down) this.vx = this.vy = 0; this.kb = null; } }
     const p = { x: this.x + this.vx * dt, y: this.y + this.vy * dt };
     let near = null;
+    const ask = this.vaultAsk; this.vaultAsk = false;
     // (cerca de lo cavado: dónde están los pies, de verdad, para las paredes de los hoyos y los montones de tierra)
     // (nadando, los pies van flotando: solo frena lo que asoma del agua, ver CLIMB)
     const dug = !this.boat && !this.ghost && !!scene.digNear?.(this.x, this.y), feet = !dug ? 0 : this.swim ? WATER_Y - STEP_UP - 0.02 : scene.surfaceAt(this.x, this.y) + this.z;
     if (!this.boat && !this.ghost) {
       // (las rocas no frenan: se sube uno encima; y saltando, a pie o a caballo, se pasa por encima de las vallas)
       near = scene.collidersNear(p.x, p.y);
+      // (a jump just begun on foot, with a fence ahead it clears: a speed vault, speedvault.js. Not with anything in the arms
+      // (they hop nothing), crouched, pushing, wading deep or in the water)
+      if (ask && !this.mount && !this.swim && !this.carrying && !this.pushing && !this.crouch && !(this.depth > 0.3) && this.vz > 0) {
+        const V = planVault(this.x, this.y, this.vx, this.vy, this.vz, GRAVITY, HOP - (this.z - this.floor), RADIUS, near, this.rightBusy);
+        if (V) { V.seq = ++this.vaultSeq; this.vault = V; }
+      }
       const high = this.mount ? this.z - this.floor > 0.2 && (!R || R.clears) : this.z - this.floor > HOP;
       // (with something in the arms no fence is hopped: through the gate; riding, the big thing goes behind the saddle and the
       // horse jumps as always. Pushing the wheelbarrow the rocks and the tower stairs are walls: you would climb them and it not)
@@ -400,6 +413,15 @@ export class Player extends Person {
     // no, se cae
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
     this.tower = towerIn(near, this.x, this.y);
+    // (a vault's clock, speedvault.js: gone with anything that takes the feet off it; cut short, fading, if the keys let go
+    // before the rail (the hop would land short of it). Its feet down, as drawn, sound as a step: the jump may go on a moment)
+    const V = this.vault;
+    if (V && dt > 0) {
+      V.t += dt;
+      if (this.swim || this.mount || this.boat || this.aboard || this.pose || this.down || this.carrying || this.ghost || V.t > V.D + 1.5 || (V.cut !== undefined && V.t > V.cut + VAULT.CUT_S)) this.vault = null;
+      else if (V.cut === undefined && V.t < V.mid && Math.hypot(this.vx, this.vy) < V.v * VAULT.cutV) V.cut = V.t;
+      else if (V.cut === undefined && V.t >= V.D && V.t - dt < V.D && this.airborne) Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof));
+    }
     if (this.swim) {   // (nadando no se salta ni se cae: flota; lo que se hunde va aparte, en sink)
       this.z = 0; this.vz = 0;
       return;   // (las brazadas, con sus gotas y su sonido, las lleva el dibujo: three/actors.js, swimY)
@@ -409,12 +431,16 @@ export class Player extends Person {
     else if (this.z > this.floor || this.vz > 0) {
       this.vz -= GRAVITY * dt;
       this.z += this.vz * dt;
-      if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2; this.z = this.floor; this.vz = 0; if (hard) { Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); if (!this.floor) this.onLand?.(); } }
+      // (after a vault, its feet were down already: no second step, see above)
+      if (this.z <= this.floor) { if (this.vz < -9) this.onFall?.(-this.vz); const hard = this.vz < -2, quiet = !!this.vault && this.vault.cut === undefined && this.vault.t >= this.vault.D; this.z = this.floor; this.vz = 0; if (hard) { if (!quiet) Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); if (!this.floor) this.onLand?.(); } }
     }
+    // (the jump over: the vault too. Down sooner than drawn, on something higher, it fades)
+    if (this.vault && !this.airborne && this.vz === 0) { if (this.vault.t >= this.vault.D) this.vault = null; else if (this.vault.cut === undefined) this.vault.cut = this.vault.t; }
     const before = Math.floor(this.step);
-    // (one footstep every stepLen metres: two units of step, the sound on the odd ones)
+    // (one footstep every stepLen metres: two units of step, the sound on the odd ones; a vault's feet down, while the jump
+    // goes on, too)
     this.step = moved < 0.002 ? 0 : this.step + moved * 2 / stepLen(dt > 0 ? moved / dt : 0);
-    if (!this.airborne && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
+    if ((!this.airborne || (this.vault && this.vault.cut === undefined && this.vault.t >= this.vault.D)) && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
   // Just off a bed or a crib, falling beside it (matSlip): no step further into its wall, and out of it at OFF_V, so one
   // lands clear of it (what is left, little, collide pushes on landing)

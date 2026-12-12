@@ -1540,6 +1540,7 @@ export class Game {
     const tired = p.mount ? this.horse.noGallop() : this.needs.noRun();
     if (tired && keys.sprint) dropSprint();
     p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog(); p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
+    p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);   // (something in the right hand: a vault puts the left on the rail, speedvault.js)
     if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (para /setidletimeout)
     if (p.mount) this.horse.prepRide(p, this.scene);
     if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)
