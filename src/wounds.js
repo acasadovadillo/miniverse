@@ -83,6 +83,17 @@ export class Wounds {
     for (const w of this.list) if (ARMS.has(w.z)) arm += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.5 : 1);
     return Math.min(0.15, 0.06 * this.pain() + 0.05 * Math.min(1, arm));
   }
+  // How fast a hurt leg lets you walk (× speed): a fracture most (splinted, less), then deep wounds and bites
+  legSlow() {
+    if (this.off) return 1;
+    let k = 1;
+    for (const w of this.list) {
+      if (!LEGS.has(w.z) || w.s < 0.1) continue;
+      const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : 1;
+      k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5));
+    }
+    return k;
+  }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
   noRun() { return this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
   // ---- new wounds ----
