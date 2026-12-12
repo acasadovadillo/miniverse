@@ -339,6 +339,8 @@ export function initInput(h) {
       if (k === 'act') handlers.interact();
       else if (k === 'use') { keys.use = true; handlers.use(); }
       else if (k === 'jump') handlers.jump();
+      else if (k === 'crouch') handlers.crouch?.();
+      else if (k === 'greet') handlers.social?.(true, 'touch', innerWidth / 2, innerHeight / 2);
       else keys[k] = true;
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, up));

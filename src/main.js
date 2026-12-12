@@ -24,12 +24,15 @@ import { Minimap } from './ui/minimap.js';
 import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
 import { reportFault } from './faults.js';
+import { waitLandscape, initJoystick } from './mobile.js';
 
 // Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
 // Con ?modo=pruebas, el juego de siempre, pero jugado por las pruebas automáticas (pruebas.js; las lanza probar.py)
 // Con ?banco=1, el banco de medidas del dibujo (banco.js; lo lanza banco.py): sin entrar con ninguna cuenta
 const MODE = new URLSearchParams(location.search).get('modo');
 const DIVING = !apagada('buceo');   // (?buceo=0: Shift crouches while swimming, and so sinks a little, as before)
+// (a phone held upright: the game waits until it is turned sideways, mobile.js)
+if (MODE !== 'servidor') await waitLandscape();
 if (MODE === 'servidor') import('./server.js').then(m => m.runServer());
 else if (new URLSearchParams(location.search).has('banco')) import('./banco.js').then(m => m.runBench(play(false)));
 else if (MODE === 'pruebas' && ['127.0.0.1', 'localhost'].includes(location.hostname)) import('./pruebas.js').then(m => m.runTests(play()));   // (solo en este ordenador)
@@ -159,6 +162,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   }
   addEventListener('blur', () => showPlayers(false));
   game.run();
+  initJoystick(() => document.body.classList.contains('playing'));   // (touch screens only: #touch shows with pointer: coarse)
   if (login) menus.boot();
 
   // Acceso desde la consola del navegador, para depurar
