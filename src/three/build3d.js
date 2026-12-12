@@ -378,7 +378,10 @@ export function doorTile(scene, tx, ty, emit, extras) {
     box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
   }
   box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // umbral (un poco más alto que el suelo: a la misma altura, los dos parpadeaban)
-  if (side !== 'in') box('stone', h0 - 0.1, h1 + 0.1, 0, 0.1, outSign * (T + 0.05), outSign * (T + 0.5));
+  // (the stone step: outside; a free-standing wall's door opens to +, so its step goes on the other face, or the open leaf
+  // went through it)
+  const stepS = side === 'free' ? -outSign : outSign;
+  if (side !== 'in') box('stone', h0 - 0.1, h1 + 0.1, 0, 0.1, stepS * (T + 0.05), stepS * (T + 0.5));
   // La hoja se abre hacia dentro de la casa (las de entre dos cuartos, y las sueltas, hacia +x o +y): la bisagra va
   // en la cara de ese lado, 1 cm por dentro del canto del marco (T + 0.04 con el de 5 cm; en un muro suelto, con zócalo
   // por los dos lados, sale con el marco de 8 cm, y la hoja abierta libra la jamba igual)

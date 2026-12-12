@@ -74,7 +74,9 @@ export class DoorWalk {
         && (!open || Math.hypot(p.x - cx, p.y - cy) >= GATE.GAP) && (!G.sweep || Math.hypot(p.x - G.sweep[0], p.y - G.sweep[1]) >= GATE.LEAF + 0.15);
       // (the way: round the open leaf if need be, every leg of it clear)
       const via = !near && toStand > ARRIVE ? this.gateVia(G, p.x, p.y) : null, legs = [[p.x, p.y], ...(via || []), G.s], first = legs[1];
-      if (near || toStand <= ARRIVE || toStand > FAR || legs.some((a, i) => i && !this.clear(sc, ...legs[i - 1], ...a))) { this.touch(door, k, done, G.h, true); return; }
+      if (near || toStand <= ARRIVE) { this.touch(door, k, done, G.h, true); return; }
+      // (too far, or no clear way: used from where you are, with the gesture of where you are, as when both spots are taken)
+      if (toStand > FAR || legs.some((a, i) => i && !this.clear(sc, ...legs[i - 1], ...a))) { this.touch(door, kind, done, G.h, true); return; }
       this.go = { door, sx, sy, via, at: G.h, low: true, kind: k, done, scene: sc, t: 0, best: Math.hypot(p.x - first[0], p.y - first[1]), stuck: 0 };
       return;
     }
