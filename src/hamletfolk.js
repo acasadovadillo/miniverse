@@ -62,7 +62,12 @@ export function updateResidents(places, dt) {
     const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = stopAt(h, i), to = who.stops[want];
     if (who.at === null || (far && who.at !== want)) { who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
     if (who.at !== want) { who.at = want; who.here = true; who.path = who.stops.mid && Math.hypot(who.x - to[0], who.y - to[1]) > 9 ? [who.stops.mid, to] : [to]; }
-    if (who.hold > 0) { who.hold -= dt; who.vx = who.vy = 0; continue; }   // (stopped a moment to answer you: social.js reply)
+    if (who.hold > 0) {   // (stopped a moment to answer you: social.js reply; then back to how they stood: at a stop, its way, if not as before)
+      who.hold -= dt; who.vx = who.vy = 0;
+      if (who.hold <= 0 && !who.path.length) { if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); else if (who.faceOld) who.faceTo(...who.faceOld); }
+      if (who.hold <= 0) who.faceOld = null;
+      continue;
+    }
     if (!who.path.length) { who.vx = who.vy = 0; continue; }
     const q = who.path[0], dx = q[0] - who.x, dy = q[1] - who.y, d = Math.hypot(dx, dy), step = WALK * dt;
     if (who.talking || Math.hypot(p.x - who.x - dx / (d || 1) * 0.6, p.y - who.y - dy / (d || 1) * 0.6) < 0.5) { who.vx = who.vy = 0; continue; }   // (one does not walk through you)
