@@ -7,8 +7,10 @@
 //
 // Contract: Wounds(game); list; blood; sys; health() 0..1; pain() 0..1; hitBy(from, dmg); hurtBy(cause, dmg, floorK);
 // update(dt, fedOK); treat(i, act) → '' or why not; canTreat(w, act); noRun(); clear(); save(); reset(save).
+// ?heridas=0: the old health (no zones: damage and food healing as before, the panel off).
 // Only the player for now (NPCs: S7). Children are never hurt (nothing here touches them).
 import { ITEMS } from './items.js';
+import { apagada } from './opciones.js';
 
 export const ZONES = ['head', 'neck', 'torso', 'belly', 'groin', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r',
   'thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'];
@@ -16,6 +18,7 @@ export const ZONES = ['head', 'neck', 'torso', 'belly', 'groin', 'upper_arm_l', 
 const ZONE_W = { head: 1.6, neck: 1.6, torso: 1.2, belly: 1.2, groin: 1, hand_l: 0.5, hand_r: 0.5, foot_l: 0.5, foot_r: 0.5 };
 const zoneW = z => ZONE_W[z] ?? 0.7;
 const HP_MAX_K = 20;   // (combat.js HP_MAX: the bar's scale; not imported, combat.js imports this)
+const ARMS = new Set(['upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r']);
 const LEGS = new Set(['thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r']);
 const DAY = 86400;
 // The kinds. bleed: % of blood a minute at full severity; clot: s for it to stop by itself (0: never, untreated); heal: days
@@ -44,12 +47,13 @@ const INFECT_CURE = 0.6;            // up to this, disinfectant clears it; over 
 const CURE_STEP = 0.2;
 const FEVER_LOAD = 0.3;             // what a full infection weighs on health
 const MAX_WOUNDS = 24;
+const OLD_REGEN = 1 / 20 / 4;      // ?heridas=0: half a heart every 4 s, fed, as before
 const now = () => Date.now() / 1000;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export class Wounds {
-  constructor(game) { this.game = game; this.clear(); }
+  constructor(game) { this.game = game; this.off = apagada('heridas'); this.clear(); }
   clear() { this.list = []; this.blood = 100; this.sys = 0; this.at = now(); }
   save() { return { l: this.list.map(w => ({ ...w })), b: Math.round(this.blood * 10) / 10, s: Math.round(this.sys * 1000) / 1000, at: Math.round(now()) }; }
   // old: the health an old save had (before wounds), taken as `sys` so that it comes back the same way
@@ -72,11 +76,19 @@ export class Wounds {
   bleedOf(w) { return (w.b || 0) * KINDS[w.k].bleed * w.s * (w.st ? 0 : w.bn ? 1 - BANDAGE_STOP : 1); }
   infected(w) { return (w.i || 0) > 0.05; }
   dirtyBandage(w) { return !!w.bn && (now() - w.bn) / 3600 > BANDAGE_DIRTY_H; }
+  // How much the aim shakes (radians, at most): pain anywhere, and more for a hurt arm or hand (archery.js fire). S6 adds stress
+  aimShake() {
+    if (this.off) return 0;
+    let arm = 0;
+    for (const w of this.list) if (ARMS.has(w.z)) arm += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.5 : 1);
+    return Math.min(0.15, 0.06 * this.pain() + 0.05 * Math.min(1, arm));
+  }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
   noRun() { return this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
   // ---- new wounds ----
   // dmg on the old health scale (HP_MAX): the wound is made so that it takes about that much now (the bleeding, later, more)
   add(z, k, dmg) {
+    if (this.off) { this.sys = clamp01(this.sys + dmg / HP_MAX_K); return; }   // (?heridas=0: points, as before)
     const K = KINDS[k], per = K.load * zoneW(z) * 0.5;
     let s = (dmg / HP_MAX_K) / per, over = 0;
     if (s > 1) { over = (s - 1) * per; s = 1; }
@@ -116,6 +128,7 @@ export class Wounds {
   // ---- time ----
   // fedOK: hunger and thirst high enough to mend; away: the time away (no bleeding, no fever checks)
   update(dt, fedOK, away = false) {
+    if (this.off) { if (fedOK) this.sys = Math.max(0, this.sys - dt * OLD_REGEN); return; }
     const h = dt / 3600, t = now();
     for (const w of this.list) {
       const K = KINDS[w.k];
@@ -142,6 +155,20 @@ export class Wounds {
     if (fedOK) this.sys = Math.max(0, this.sys - SYS_REGEN * h);
   }
   // ---- treating ----
+  // The surgeon (talk.js 'treat'): what he would charge, and everything done at once: stitched, splinted, disinfected (an
+  // infection cured), bandaged, and the blood helped back a little
+  surgeonCost() { return Math.round(this.list.reduce((t, w) => t + 10 + 40 * w.s * KINDS[w.k].load + 60 * (w.i || 0), 0)); }
+  surgeon() {
+    const t = now();
+    for (const w of this.list) {
+      const K = KINDS[w.k];
+      if (K.treat.includes('stitch')) { w.st = 1; w.b = 0; }
+      if (K.treat.includes('splint')) w.sp = 1;
+      if (K.treat.includes('disinfect')) { w.d = 1; w.g = 0; w.i = 0; }
+      if (K.treat.includes('bandage')) { w.bn = t; w.b = 0; }
+    }
+    this.blood = Math.min(100, this.blood + 10);
+  }
   canTreat(w, act) { return KINDS[w.k].treat.includes(act) && !(act === 'stitch' && w.st) && !(act === 'splint' && w.sp) && !(act === 'disinfect' && w.d && !(w.i > INFECT_CURE)); }
   treat(i, act) {
     const w = this.list[i], inv = this.game.inv, id = TREAT_ITEM[act];

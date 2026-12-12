@@ -5372,5 +5372,9 @@
  "item.suture_kit": "Suture kit",
  "item.suture_kit.desc": "Needle and thread (health panel, O): a stitched cut stops bleeding at once, and a deep wound only heals stitched.",
  "item.splint": "Splint",
- "item.splint.desc": "Two slats and a cord (health panel, O): a broken bone only mends well splinted. With a broken leg you cannot run."
+ "item.splint.desc": "Two slats and a cord (health panel, O): a broken bone only mends well splinted. With a broken leg you cannot run.",
+ "controls.health": "Health: your body zone by zone, wounds, bleeding and infections, and how to treat them",
+ "npc.opt.treat": "Treat my wounds ({price} 🪙)",
+ "surgeon.wounds_money": "That comes to {price} coins. Come back when you have them, and keep pressure on it meanwhile.",
+ "surgeon.wounds_done": "There: stitched, cleaned and bandaged. Keep it dry, eat well and rest."
 }

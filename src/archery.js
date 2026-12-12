@@ -130,6 +130,13 @@ export class Archery {
     const g = this.game, p = g.player, k = this.k, power = Archery.power(k);
     if (power < MIN_POWER || !g.scene) return null;   // (sin tensar apenas no sale)
     const speed = V * power, { o, d, from } = this.aim(p, speed), free = g.inv.infinite;
+    // (pain and a hurt arm shake the aim: wounds.js aimShake)
+    const sh = g.combat?.survival ? g.combat.wounds?.aimShake() || 0 : 0;
+    if (sh > 0) {
+      const a = (Math.random() * 2 - 1) * sh, c = Math.cos(a), s = Math.sin(a), x = d[0] * c - d[2] * s, z = d[0] * s + d[2] * c;
+      d[0] = x; d[2] = z; d[1] += (Math.random() * 2 - 1) * sh * 0.6;
+      const l = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= l; d[1] /= l; d[2] /= l;
+    }
     if (!free) g.inv.remove('flecha', 1);
     g.gather.wearOut();
     g.combat.exert(0.1);

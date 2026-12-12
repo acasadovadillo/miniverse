@@ -5671,5 +5671,9 @@
  "item.suture_kit.g": "m",
  "item.splint": "Tablilla",
  "item.splint.desc": "Dos listones y una cuerda (panel de salud, O): un hueso roto solo suelda bien entablillado. Con una pierna rota no puedes correr.",
- "item.splint.g": "f"
+ "item.splint.g": "f",
+ "controls.health": "Salud: tu cuerpo zona por zona, heridas, sangrado e infecciones, y cómo curarlas",
+ "npc.opt.treat": "Cúrame las heridas ({price} 🪙)",
+ "surgeon.wounds_money": "Son {price} monedas. Vuelve cuando las tengas, y mientras tanto aprieta la herida.",
+ "surgeon.wounds_done": "Listo: cosido, limpio y vendado. Mantenlo seco, come bien y descansa."
 }
