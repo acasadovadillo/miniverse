@@ -94,6 +94,21 @@ export class Wounds {
     }
     return k;
   }
+  // How the body shows it (three/actors.js woundBones): the arm with the worst wound (0 right, 1 left; fore: forearm or
+  // hand, else the upper arm), held a little bent and covered by the other hand; the leg that hurts most, limped on (lk 0..1).
+  // null: nothing to show. Travels to the others as st.wp (live.js)
+  posture() {
+    if (this.off) return null;
+    let arm = -1, fore = false, aw = 0, leg = -1, lw = 0;
+    for (const w of this.list) {
+      const side = w.z.endsWith('_l') ? 1 : w.z.endsWith('_r') ? 0 : -1;
+      if (side < 0) continue;
+      const v = w.s * KINDS[w.k].pain + (this.bleedOf(w) > 0.01 ? 0.5 : 0);
+      if (ARMS.has(w.z) && v > 0.12 && v > aw) { aw = v; arm = side; fore = !w.z.startsWith('upper'); }
+      if (LEGS.has(w.z) && v > 0.12 && v > lw) { lw = v; leg = side; }
+    }
+    return arm < 0 && leg < 0 ? null : { arm, fore, leg, lk: Math.min(1, lw * 1.5) };
+  }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
   noRun() { return this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
   // ---- new wounds ----

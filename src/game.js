@@ -1540,7 +1540,8 @@ export class Game {
     const tired = p.mount ? this.horse.noGallop() : this.needs.noRun() || (this.combat?.survival && this.combat.wounds?.noRun());   // (a broken leg: wounds.js)
     if (tired && keys.sprint) dropSprint();
     p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog() || (this.combat?.survival && this.combat.wounds?.legSlow() < 0.6); p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
-    p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);   // (something in the right hand: a vault puts the left on the rail, speedvault.js)
+    p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);
+    if ((this.woundPoseT = (this.woundPoseT || 0) - dt) <= 0) { this.woundPoseT = 0.25; p.woundPose = this.combat?.survival ? this.combat.wounds?.posture() || null : null; }   // (a hand on a hurt arm, a limp: wounds.js posture, actors.js woundBones)   // (something in the right hand: a vault puts the left on the rail, speedvault.js)
     if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (para /setidletimeout)
     if (p.mount) this.horse.prepRide(p, this.scene);
     if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)

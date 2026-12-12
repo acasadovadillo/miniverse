@@ -892,10 +892,19 @@ export class Actors {
   // reversing, over the shoulder) and the right foot down on the pedal (ik.pedal, rad), added to this pose's bones
   armPass(m, e, P) {
     const ik = m.ik, q = ik.arm;
+    // (a hand on a wound, woundBones: the middle of the hurt bone as it is drawn now, a little to the front)
+    const R = m.woundReq;
+    if (R && R.w > 0 && ik.due && !q[R.i]) {
+      R.a.getWorldPosition(R.at); R.b.getWorldPosition(WOUND_V);
+      R.at.lerp(WOUND_V, 0.5);
+      const yaw = m.root.rotation.y; R.at.x += Math.sin(yaw) * 0.05; R.at.z += Math.cos(yaw) * 0.05;
+      q[R.i] = R;
+    }
     if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
     ik.look = ik.pedal = 0;
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
     if (q) q[0] = q[1] = null;
+    if (R) R.w = 0;   // (asked again by the next pose)
     ik.due = undefined;
   }
 
@@ -1625,6 +1634,8 @@ export class Actors {
     const guard = e.fight && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag;
     if (guard || (m.guardK > 0 && !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !m.swimK && !e.down && !m.rag)) this.guardBones(m, e, P, dt, guard);
     else if (m.guardK) { m.guardK = 0; m.guardAy = m.ft = m.ftStep = null; m.stW = m.stYaw = m.stK = 0; }
+    // 6b: wounds (wounds.js posture, e.woundPose): a hurt arm held and covered by the other hand, a limp; not in a fight
+    this.woundBones(m, e, P, dt, !busy && !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.3) && !e.down && !m.rag && !e.fight && !(e.bowPull > 0) && !m.fishOn && !e.vault);
     // 7: a gesture (with the arms busy, none); then the reel of a blow taken (C4). In a fight a 'stagger' (another game's word
     // of a blow, or an older game's) is no gesture: the reel, from where the blow came
     if (e.emote?.k === 'stagger' && (e.fight || e.hit?.at > performance.now() - 600)) { if (!(e.hit?.at > performance.now() - 600)) e.hit = this.hitFrom(e); delete e.emote; }
@@ -1904,6 +1915,33 @@ export class Actors {
       P.legs[i].rotation.x -= a * 0.9; if (P.shins?.[i]) P.shins[i].rotation.x += a * 1.8; if (foot) foot.rotation.x -= a * 0.9;
     }
   }
+  // Wounds (plan S1, wounds.js posture): the hurt arm a little bent and in, the other hand on the wound (an IK request,
+  // resolved in armPass with the body where it is drawn) unless it holds a tool; and a limp: the hurt leg's step shorter and
+  // the body sinking over it while it bears the weight. Eased in and out at 4/s
+  woundBones(m, e, P, dt, ok) {
+    const W = e.woundPose;
+    if (W) m.woundLast = W;
+    m.woundK = (m.woundK || 0) + ((ok && W ? 1 : 0) - (m.woundK || 0)) * Math.min(1, dt * 4);
+    const L = m.woundLast, k = m.woundK;
+    if (!(k > 0.01) || !L) { m.woundK = 0; return; }
+    if (L.leg >= 0 && L.lk > 0 && P.legs?.[L.leg]) {
+      const h = L.leg, lk = L.lk * k, s = h === 0 ? -1 : 1, moving = Math.min(1, Math.abs(m.speed || 0) / 1.2);
+      P.legs[h].rotation.x *= 1 - 0.45 * lk;
+      // (the hurt leg bears the weight while the other swings forward: negative x is forward)
+      const bear = Math.max(0, Math.min(1, -P.legs[1 - h].rotation.x / 0.45)) * moving;
+      P.body.rotation.z += s * 0.07 * lk * bear;
+      P.torso.rotation.x += 0.06 * lk * bear;
+    }
+    if (L.arm >= 0 && P.arms?.[L.arm]) {
+      const i = L.arm, j = 1 - i, s = i === 0 ? -1 : 1, A = P.arms[i], F = P.fore?.[i];
+      A.rotation.x += (-0.35 - A.rotation.x) * k; A.rotation.z += (-s * 0.12 - A.rotation.z) * k;
+      if (F) F.rotation.x += (-1.05 - F.rotation.x) * k;
+      const B = P.r?.bones, free = !(j === P.toolArm && (m.holdTool || m.holding || m.anim));
+      const a = L.fore ? (i === 0 ? B?.foreR : B?.foreL) : (i === 0 ? B?.armR : B?.armL);
+      const b = L.fore ? (i === 0 ? B?.handR : B?.handL) : (i === 0 ? B?.foreR : B?.foreL);
+      if (free && a && b) { const R = (m.woundReq ||= { at: new THREE.Vector3(), pole: null, w: 0 }); R.i = j; R.a = a; R.b = b; R.w = k; m.ik ||= { arm: [null, null] }; }
+    }
+  }
   // The guard of a fist fight (brawl.js, e.fight; plan C3): orthodox, the left side ahead (GUARD, STANCE), eased in at 5/s and
   // out at 4/s (on: in a fight; out of it, k fading). Walking it holds, sprinting the fists come down. The hips turn and the
   // feet are planted (stanceLegs, after the gestures) while standing, stepping slowly or throwing a blow: m.stW, how much.
@@ -2178,6 +2216,7 @@ function hoeKeys(s) {
 // else 0.18 and 0.22 of dur), neck (the head's hx through the neck too), nostance (the guard's planted feet let go)
 // The guard of a fist fight (plan C3), orthodox: [right = rear, left = lead], raw rotations (az not times the side). The
 // lead fist some 23 cm before the chin, the rear one by the jaw, the elbows by the ribs
+const WOUND_V = new THREE.Vector3();   // (woundBones' scratch)
 const GUARD = [{ ax: -0.60, ay: 0.75, az: 0.10, fx: -2.35 }, { ax: -0.85, ay: -0.30, az: 0.10, fx: -2.00 }];
 // Its stance: the hips turned yaw (rad: the left shoulder ahead), the trunk lean and the chin down (rad); the feet planted
 // in the world at home (the root's frame: x to the left, z ahead, m, for a body of 1.75), each stepping in stepT s when it is
