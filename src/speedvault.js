@@ -13,8 +13,10 @@
 //   hx, hy where the hand goes (the world's x, y), rail: the height of the top rail over the ground there, m
 //   t      s since the jump; cut: the t it was cut at (the keys let go before the rail, or a stop: it fades out, CUT_S)
 //   v      m/s at the jump (only here: whether it still goes)
-// Other players see it by st.vt (live.js): [seq, s, D, mid, hx, hy, rail] while it lasts, then only seq (0 before the first
-// one); a game from before sends none and sees the plain jump.
+//   seq, cutAt  another player's only (live.js): the count of their vault, and the t their game cut it at, met by our clock
+// Other players see it by st.vt (live.js): [seq, s, D, mid, hx, hy, rail, t, cut] while it lasts (t how far it has gone,
+// cut only once cut), then only seq (0 before the first one); a game from before sends none and sees the plain jump, and
+// one from before the t and the cut reads the first seven and draws it whole from its message.
 import { apagada } from './opciones.js';
 
 const OFF = apagada('vault');
@@ -24,8 +26,9 @@ const OFF = apagada('vault');
 // to HOP over the far side (a vault planned that close might scrape: the plain jump). rail: the top rail of what has none
 // marked (scenes.js: a wooden fence 0.82, a gate's leaf 0.83, a stone wall 0.62). hipOver: m the hips go over the rail at
 // the top of the vault (three/actors.js lifts the drawn body to it). cutV: the speed falling under this share of v before
-// the rail cuts it
-export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, fpDip: 0.07, fpTilt: 0.07 };
+// the rail cuts it. postPad: m, with only posts ahead (no rail, no shut leaf), the way must go this close to a post's own
+// footprint, not the body's (brushing one is a jump past it, not a vault over it)
+export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, fpDip: 0.07, fpTilt: 0.07, postPad: 0.06 };
 
 // Where a ray from (x, y) along (dx, dy) goes into and out of a low thing's footprint grown by radius (a circle's r, a
 // box's sides): [in, out] in m along it, or null
@@ -66,10 +69,18 @@ export function planVault(x, y, vx, vy, vz, g, hop, radius, near, rightBusy = fa
   }
   if (!hits.length) return null;
   hits.sort((p, q) => p.a - q.a);
-  const tin = hits[0].a;
-  let tout = hits[0].b;
-  const over = [hits[0]];
-  for (let i = 1; i < hits.length; i++) if (hits[i].a <= tout + 0.05) { tout = Math.max(tout, hits[i].b); over.push(hits[i]); }
+  // (the nearest run of what touches, worth a vault: with a rail or a shut leaf in it; posts alone only if the way goes over
+  // one itself, not past it, and never a gate's (scenes.js gatePost): an open gate is gone through, not vaulted, however
+  // near its posts the body runs. A run passed by goes on to the next)
+  let over = null, tin = 0, tout = 0;
+  for (let i = 0; i < hits.length && !over;) {
+    const run = [hits[i]];
+    let b = hits[i].b, j = i + 1;
+    for (; j < hits.length && hits[j].a <= b + 0.05; j++) { b = Math.max(b, hits[j].b); run.push(hits[j]); }
+    if (run.some(o => o.c.x0 !== undefined || (!o.c.gatePost && rayHit(o.c, x, y, dx, dy, VAULT.postPad)?.[1] > 0))) { over = run; tin = run[0].a; tout = b; }
+    i = j;
+  }
+  if (!over) return null;
   // (the hop's sums: against it, the body waits there till the feet are over HOP (ta), and must be past it before they
   // come down to HOP again (tb))
   const tOver = Math.max(tin / v, ta), exit = tOver + (tout - tin) / v;
@@ -124,13 +135,28 @@ export function vaultHandW(V) {
   const v = Math.max(1, V.v || 3), a = V.mid - 0.42 / v, b = V.mid + 0.3 / v;
   return Math.min(smooth((V.t - (a - 0.08)) / 0.08), smooth((b + 0.1 - V.t) / 0.1));
 }
-// Over the network (st.vt, live.js): the vault going on (V), all of it; after it, the count of the last one only
+// Over the network (st.vt, live.js): the vault going on (V), all of it, how far it has gone and, once cut, when; after it,
+// the count of the last one only. (Never a null in it: a game from before wants every element a number)
 const r2 = v => Math.round(v * 100) / 100;
-export const vaultNet = (V, seq) => (V ? [seq, V.s, r2(V.D), r2(V.mid), r2(V.hx), r2(V.hy), r2(V.rail)] : seq || 0);
-// Another player's, from st.vt: checked (a bad message is no vault), with its own clock from now
-export function vaultFromNet(a) {
+export const vaultNet = (V, seq) => {
+  if (!V) return seq || 0;
+  const a = [seq, V.s, r2(V.D), r2(V.mid), r2(V.hx), r2(V.hy), r2(V.rail), r2(Math.max(0, V.t))];
+  if (V.cut !== undefined) a.push(r2(V.cut));
+  return a;
+};
+// Another player's, from st.vt: checked (a bad message is no vault). Its clock from how far it had gone when sent (a game
+// from before sends none: from 0), lag s behind (live.js: drawn from the timed buffer, the jump shows INTERP.DELAY late)
+export function vaultFromNet(a, lag = 0) {
   if (!Array.isArray(a) || a.length < 7 || !a.every(Number.isFinite)) return null;
-  const [, s, D, mid, hx, hy, rail] = a;
+  const [, s, D, mid, hx, hy, rail, t] = a;
   if (!(D > 0.2 && D < 1.2) || !(mid > 0 && mid < D) || !(rail > 0 && rail < 1.6)) return null;
-  return { s: s < 0 ? -1 : 1, D, mid, hx, hy, rail, t: 0, v: 0 };
+  const V = { s: s < 0 ? -1 : 1, D, mid, hx, hy, rail, t: (t >= 0 ? Math.min(t, D + 0.5) : 0) - lag, v: 0 };
+  vaultCutNet(V, a);
+  return V;
+}
+// A later message of the same vault (or its first): cut short in their game, at their t. Drawn as theirs, faded from when
+// our clock gets there (three/actors.js), so both see it cut at the same point of it
+export function vaultCutNet(V, a) {
+  const c = Array.isArray(a) ? a[8] : undefined;
+  if (V && V.cutAt === undefined && Number.isFinite(c) && c >= 0 && c < V.D + 0.5) V.cutAt = c;
 }

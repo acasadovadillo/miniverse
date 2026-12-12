@@ -27,7 +27,7 @@ import { CHUNK } from './world/gen.js';
 import { wrapIndex, PLANET, dxOf } from './world/planet.js';
 import { kitKey } from './kit.js';
 import { EMOTE_KINDS } from './social.js';
-import { vaultNet, vaultFromNet } from './speedvault.js';
+import { vaultNet, vaultFromNet, vaultCutNet } from './speedvault.js';
 import { holdOf, BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
@@ -181,13 +181,15 @@ class RemotePlayer extends Person {
       this.emSeq = st.em;
     }
     // (vt: their speed vault over a fence, speedvault.js: [seq, ...] while it lasts, then seq alone; 0 before the first one, which
-    // is seen too. As em: a new count is a new vault, the first one that arrives only noted. A game from before sends none)
+    // is seen too. As em: a new count is a new vault, the first one that arrives only noted. A game from before sends none.
+    // The same count again, while it lasts: cut short in their game, so here too)
     const vs = Array.isArray(st.vt) ? st.vt[0] : Number.isInteger(st.vt) ? st.vt : undefined;
     if (Number.isInteger(vs) && vs !== this.vtSeq) {
-      // (drawn from the timed buffer, the jump shows INTERP.DELAY ms after its message: the vault's clock waits as long)
-      if (this.vtSeq !== undefined && vs > 0 && Array.isArray(st.vt) && !st.m && !st.na) { this.vault = vaultFromNet(st.vt); if (this.vault && this.track) this.vault.t = -INTERP.DELAY / 1000; }
+      // (its clock from how far it had gone when sent; drawn from the timed buffer, the jump shows INTERP.DELAY ms after its
+      // message: the vault's clock as much behind)
+      if (this.vtSeq !== undefined && vs > 0 && Array.isArray(st.vt) && !st.m && !st.na) { this.vault = vaultFromNet(st.vt, this.track ? INTERP.DELAY / 1000 : 0); if (this.vault) this.vault.seq = vs; }
       this.vtSeq = vs;
-    }
+    } else if (vs > 0 && this.vault?.seq === vs) vaultCutNet(this.vault, st.vt);
   }
   // (as the player's, entities.js: three/fx.js puts bubbles over a diver's head)
   get headUnder() { return this.swim && (this.sink || 0) + (this.dive || 0) > HEAD_UNDER; }

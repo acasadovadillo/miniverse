@@ -767,7 +767,13 @@ export class Actors {
       // (throwing a blow, the body turns to whom it hits at 30/s, not 12: at 12 the arm left 12° off at contact, plan C8)
       P.turn(dt, STRIKES[e.emote?.k] ? 30 : 12);
       // (another player's speed vault keeps its own clock here, from its message: live.js, speedvault.js)
-      if (e.remote && e.vault) { e.vault.t += dt; if (e.vault.t > e.vault.D + 0.6 || e.mount || e.swim || e.boat || e.aboard || pz || e.down) e.vault = null; }
+      // (cut short in their game (cutAt, their clock): faded from the same point of it, CUT_S)
+      if (e.remote && e.vault) {
+        const W = e.vault;
+        W.t += dt;
+        if (W.cutAt !== undefined && W.cut === undefined && W.t >= W.cutAt) W.cut = W.cutAt;
+        if (W.t > W.D + 0.6 || (W.cut !== undefined && W.t > W.cut + VAULT.CUT_S) || e.mount || e.swim || e.boat || e.aboard || pz || e.down) e.vault = null;
+      }
       // (over a fence, the body is drawn as the vault goes, not as high as the jump: speedvault.js vaultZ)
       const V = e.vault && !e.mount && !e.swim && !pz ? e.vault : null;
       const zDraw = V ? vaultZ(V, e.z || 0, e.floor || 0, this.vaultPeak(m, V, P)) : e.z || 0;

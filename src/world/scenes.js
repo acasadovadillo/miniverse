@@ -937,8 +937,9 @@ export class Overworld {
         o.door = alongX ? 'x' : 'y'; o.gate = true;
         // (two side by side are a double gate: no post between them, so a cart goes through; pieces.js gatePair)
         const pair = gatePair(this, tx, ty, alongX);
-        // (rail: the top of what a vault puts its hand on, m, build3d.js gateTile and gateLeaf: speedvault.js)
-        for (const s of [-0.5, 0.5]) if (!(pair && Math.sign(s) === pair)) colliders.push(alongX ? { x: o.x + s, y: o.y, r: 0.12, low: true, rail: 1.07 } : { x: o.x, y: o.y + s, r: 0.12, low: true, rail: 1.07 });
+        // (rail: the top of what a vault puts its hand on, m, build3d.js gateTile and gateLeaf: speedvault.js. gatePost: alone,
+        // the gate open, never vaulted: one goes through between them)
+        for (const s of [-0.5, 0.5]) if (!(pair && Math.sign(s) === pair)) colliders.push(alongX ? { x: o.x + s, y: o.y, r: 0.12, low: true, rail: 1.07, gatePost: true } : { x: o.x, y: o.y + s, r: 0.12, low: true, rail: 1.07, gatePost: true });
         if (this.doorClosed(tx, ty)) colliders.push(alongX ? { x0: tx, y0: o.y - 0.08, x1: tx + 1, y1: o.y + 0.08, low: true, shut: true, rail: 0.83 } : { x0: o.x - 0.08, y0: ty, x1: o.x + 0.08, y1: ty + 1, low: true, shut: true, rail: 0.83 });
       } else if (piece?.kind === 'fence') {
         o.fence = true;
