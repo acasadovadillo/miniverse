@@ -65,6 +65,9 @@ export class DoorWalk {
         if (this.blocked(sc, ...G.alt.s)) { this.touch(door, kind, done, G.h, true); return; }
         G = { ...G, ...G.alt }; k = G.kind;
       }
+      // (the spot taken by something else, a bush or a sapling beside the gate: the nearest free one round the hand, on the same
+      // side and as far, rather than opening it from where you are)
+      if (this.blocked(sc, ...G.s)) { const s2 = this.freeSpot(sc, G); if (s2) G = { ...G, s: s2 }; }
       const [sx, sy] = G.s, toStand = Math.hypot(p.x - sx, p.y - sy);
       // (and on the spot's side of the hand, out of the gap and, for a pull, out of the leaf's sweep)
       const [hx, hy] = G.h, near = Math.hypot(p.x - hx, p.y - hy) <= GATE.reach && Math.abs(off) >= 0.3 && (p.x - hx) * (sx - hx) + (p.y - hy) * (sy - hy) > 0
@@ -104,6 +107,17 @@ export class DoorWalk {
     // (shut: towards you (a pull), past the latch end and out of its sweep; a double gate's, straight out from the seam)
     if (kind === 'pull') return { h: at(a, 0), s: pair ? at(a, side * GATE.pairB) : at(a + GATE.pullA, side * GATE.pullB), sweep: pair ? null : at(hinge, 0) };
     return { h: at(a, 0), s: at(a, side * GATE.stand) };
+  }
+  // A free spot near the gate spot G.s: round the hand point G.h, turned up to ~45° either way and a little nearer or farther,
+  // never into the leaf's sweep (a pull). Null: none
+  freeSpot(sc, G) {
+    const [hx, hy] = G.h, [sx, sy] = G.s, a0 = Math.atan2(sy - hy, sx - hx), d0 = Math.hypot(sx - hx, sy - hy);
+    for (const da of [0.25, -0.25, 0.5, -0.5, 0.8, -0.8]) for (const d of [d0, d0 + 0.1, d0 - 0.08]) {
+      const x = hx + Math.cos(a0 + da) * d, y = hy + Math.sin(a0 + da) * d;
+      if (this.blocked(sc, x, y) || (G.sweep && Math.hypot(x - G.sweep[0], y - G.sweep[1]) < GATE.LEAF + 0.15)) continue;
+      return [x, y];
+    }
+    return null;
   }
   // Round an open leaf on one's own side: the waypoints past its free end when the straight way goes from one side of it to the
   // other within CLEAR of it (or null). The point OUT past the end and ASIDE on the spot's side; and first the one on one's own

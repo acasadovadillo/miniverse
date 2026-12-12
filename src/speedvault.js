@@ -51,6 +51,15 @@ function rayHit(c, x, y, dx, dy, radius) {
   return [t0, t1];
 }
 
+// Whether the way really crosses a rail or a shut leaf (a box): grown by the body's radius across its thickness, but only by
+// postPad along its length, so that running through an open gate a little off its middle, past the end of the fence's
+// rail beside it, is not a vault over that rail's end
+function railCrossed(c, x, y, dx, dy, radius) {
+  const alongX = c.x1 - c.x0 >= c.y1 - c.y0, gx = alongX ? VAULT.postPad : radius, gy = alongX ? radius : VAULT.postPad;
+  const h = rayHit({ x0: c.x0 - gx, x1: c.x1 + gx, y0: c.y0 - gy, y1: c.y1 + gy }, x, y, dx, dy, 0);
+  return !!h && h[1] > 0;
+}
+
 // The vault of a jump on foot just begun at (x, y) going (vx, vy) m/s, up at vz with gravity g; HOP: how high the feet must
 // be for the low things to be passed (entities.js); radius: the body's. near: the colliders round it (scenes.js
 // collidersNear). rightBusy: something in the right hand (the left goes on the rail then). Null: a plain jump
@@ -77,7 +86,7 @@ export function planVault(x, y, vx, vy, vz, g, hop, radius, near, rightBusy = fa
     const run = [hits[i]];
     let b = hits[i].b, j = i + 1;
     for (; j < hits.length && hits[j].a <= b + 0.05; j++) { b = Math.max(b, hits[j].b); run.push(hits[j]); }
-    if (run.some(o => o.c.x0 !== undefined || (!o.c.gatePost && rayHit(o.c, x, y, dx, dy, VAULT.postPad)?.[1] > 0))) { over = run; tin = run[0].a; tout = b; }
+    if (run.some(o => (o.c.x0 !== undefined && railCrossed(o.c, x, y, dx, dy, radius)) || (!o.c.gatePost && rayHit(o.c, x, y, dx, dy, VAULT.postPad)?.[1] > 0))) { over = run; tin = run[0].a; tout = b; }
     i = j;
   }
   if (!over) return null;
