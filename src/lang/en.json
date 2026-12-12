@@ -5600,5 +5600,6 @@
   "chest.take": "Take {item}",
   "chest.store": "Put in {item}",
   "chest.more": "See it all…",
-  "chest.empty": "Empty"
+  "chest.empty": "Empty",
+  "chest.take_load": "Lift {item}"
 }

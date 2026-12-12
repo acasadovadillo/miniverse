@@ -1036,6 +1036,13 @@ export function initMenus(game) {
 
   // ---------- Mochila ----------
   wins = game.windows = initWindows(game);
+  {   // (a container's list, ui/chestlist.js, is the chest window for whoever asks: carbox.js, saddlebags.js, the tests)
+    const listOn = () => !!game.glist?.open && !!game.glist.spec?.chest;
+    const { isOpen, close, closeAll } = wins;
+    wins.isOpen = id => (id === 's-chest' && listOn()) || isOpen(id);
+    wins.close = id => { if (id === 's-chest' && listOn()) game.glist.close(); return close(id); };
+    wins.closeAll = () => { if (listOn()) game.glist.close(); return closeAll(); };
+  }
   const invUI = initInventoryUI(game, { onClose: () => wins.close('s-inv'), onCraft: () => openCraft() });
   const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => wins.open('s-inv') });
   const chestUI = initChestUI(game, { onClose: () => wins.close('s-chest') });
@@ -1109,12 +1116,15 @@ export function initMenus(game) {
   let chestWindow = false;   // (the list's last row: the old window, this once)
   game.onChest = (chest, tile, onChange, opts = null) => {
     if (!chest || game.mode !== 'play') return;
-    // A chest of the world: a list (ui/chestlist.js), not the window. The saddlebags and the vehicles (opts) keep the window
-    const titleOnly = !!opts && Object.keys(opts).length === 1 && typeof opts.title === 'function';   // (the cart: cart.js, its load in kg)
-    if ((!opts || titleOnly) && Array.isArray(tile) && game.glist && !chestWindow) {
+    // Every container is a list (ui/chestlist.js), not the window. A chest of the world (or the cart: only a title) keeps a
+    // last row with the old window; the vehicles and the saddlebags do not (their lock goes when the list closes)
+    const plain = !opts || (Object.keys(opts).length === 1 && typeof opts.title === 'function');
+    if (game.glist && !chestWindow) {
       if (chestOpts) chestDone();
-      openChestList(game, game.glist, chest, tile, () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } }, opts?.title);
-      if (game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
+      game.glist.close();
+      const more = plain && Array.isArray(tile) ? () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } } : null;
+      openChestList(game, game.glist, chest, Array.isArray(tile) ? tile : null, more, opts || {}, onChange);
+      if (plain && Array.isArray(tile) && game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
       return;
     }
     if (chestOpts && chestOpts !== opts) chestDone();   // (another one takes the window: the one before is closed)

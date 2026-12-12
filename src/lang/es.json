@@ -5906,5 +5906,6 @@
   "chest.take": "Coger {item}",
   "chest.store": "Guardar {item}",
   "chest.more": "Verlo todo…",
-  "chest.empty": "Vacío"
+  "chest.empty": "Vacío",
+  "chest.take_load": "Cargar en brazos {item}"
 }

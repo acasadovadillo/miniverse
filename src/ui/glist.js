@@ -2,7 +2,8 @@
 // screen, as GTA VI does. Up and down (arrows, the mouse wheel) move the mark, E picks the marked row, Esc closes it, and so
 // does walking away from where it was opened (more than AWAY m). A tap or a click on a row picks it too (phones).
 // open({ title, rows, at }) — rows: () => [{ text, run, dim }] (read again after each pick: what was taken leaves it);
-// a row's run returns true to keep the list open (the default) or false to close it. `at`: {x, y} in the world, or null.
+// a row's run returns true to keep the list open (the default) or false to close it. `at`: {x, y} in the world, or null;
+// keep(): instead of the distance, whether it may stay open (the glovebox while seated, the saddlebags by the horse).
 // The keys are read before the game's (a capture listener installed on the first open, after keymap.js's, so the codes
 // are already the player's canonical ones) and swallowed while it is open, so E never also uses what is aimed at.
 import { t } from '../i18n.js';
@@ -47,7 +48,7 @@ export class GList {
   watch() {
     const s = this.spec, p = this.game.player;
     if (!s) return;
-    if (!p || this.game.mode !== 'play' || (s.at && Math.hypot(p.x - s.at.x, p.y - s.at.y) > AWAY)) this.close();
+    if (!p || this.game.mode !== 'play' || (s.keep ? !s.keep() : s.at && Math.hypot(p.x - s.at.x, p.y - s.at.y) > AWAY)) this.close();
   }
   key(e) {
     if (!this.spec || e.target?.closest?.('input,textarea,select')) return;
