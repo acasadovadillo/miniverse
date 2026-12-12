@@ -31,6 +31,9 @@ export const T = 0.12;
 const PLINTH = 0.42;
 const WIN = { half: 0.3, y0: 1.0, y1: 1.95 };
 export const DOOR = { half: 0.42, y1: 2.05 };
+// The door frame: 7 cm wide, and standing 8 cm out of the wall, 3 cm beyond the plinth (5 cm). Flush with it, the stones
+// and the jamb shared a face and flickered over each other, so the frame looked cut; the plinth and the skirting stop at it
+export const JAMB = { w: 0.07, out: 0.08 };
 const BEAM = { post: 0.04, rail: 0.034, brace: 0.028 };
 export const ROOF = { level: 0.62, cap: 6, thick: 0.14, over: 0.32 };
 // Colores de la paleta sobria: cal, piedra y madera gastadas, teja de barro, pizarra y cristal oscuro (los que van sobre
@@ -222,13 +225,14 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
   }
   if (u < b) slab(u, b, 0, WALL_H, u === a && ends[0], ends[1]);
   // Por dentro: rodapié. Por fuera: zócalo de piedra y, en los de entramado, postes, vigas y riostras
+  const doors = holes.filter(h => h.door).map(h => ({ ...h, half: h.half + JAMB.w }));   // (both end at the door frame, not under it)
   for (const s of [1, -1]) {
     const inner = isIn(s);
     const k0 = s * T, dir = s;
     if (inner && ins !== 'plaster') continue;
-    if (inner) { house = true; cutRun(a, b, holes.filter(h => h.door), (u0, u1) => box('frame', u0, u1, 0, 0.12, k0, k0 + dir * 0.02)); house = false; continue; }
+    if (inner) { house = true; cutRun(a, b, doors, (u0, u1) => box('frame', u0, u1, 0, 0.12, k0, k0 + dir * 0.02)); house = false; continue; }
     if (side === 'in') continue;
-    cutRun(a, b, holes.filter(h => h.door), (u0, u1) => box(PLINTHS[id] || 'stone', u0, u1, 0, PLINTH, k0, k0 + dir * 0.05));
+    cutRun(a, b, doors, (u0, u1) => box(PLINTHS[id] || 'stone', u0, u1, 0, PLINTH, k0, k0 + dir * 0.05));
     if (!framed(id)) {
       // Cornisa arriba (de piedra o de madera) y, en los de tablas, tapajuntas cada 25 cm, salvo sobre los huecos
       box(TRIM[id] || 'timber', a, b, WALL_H - 0.16, WALL_H, k0, k0 + dir * 0.045);
@@ -360,15 +364,15 @@ export function doorTile(scene, tx, ty, emit, extras) {
   }
   const mask = wallMask(scene, tx, ty), ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
   run(emit, extras, { id, X, c, side, a: u0, b: u0 + 1, holes: [{ u: u0 + 0.5, half: DOOR.half, y0: 0, y1: DOOR.y1, door: true }], ends, tile: [tx, ty] });
-  // Marco por los dos lados y escalón de piedra por fuera
+  // Marco por los dos lados (saliendo más que el zócalo: JAMB) y escalón de piedra por fuera
   const outSign = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 1;
   const box = (key, a0, a1, y0, y1, k0, k1) => { const B = emit(key, side), lo = Math.min(k0, k1), hi = Math.max(k0, k1); if (X) B.box(a0, y0, c + lo, a1, y1, c + hi); else B.box(c + lo, y0, a0, c + hi, y1, a1); };
   const h0 = u0 + 0.5 - DOOR.half, h1 = u0 + 0.5 + DOOR.half;
   for (const k of [T, -T]) {
     const o = Math.sign(k);
-    box('frame', h0 - 0.07, h0, 0, DOOR.y1 + 0.07, k, k + o * 0.05);
-    box('frame', h1, h1 + 0.07, 0, DOOR.y1 + 0.07, k, k + o * 0.05);
-    box('frame', h0, h1, DOOR.y1, DOOR.y1 + 0.07, k, k + o * 0.05);
+    box('frame', h0 - JAMB.w, h0, 0, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
+    box('frame', h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
+    box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
   }
   box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // umbral (un poco más alto que el suelo: a la misma altura, los dos parpadeaban)
   if (side !== 'in') box('stone', h0 - 0.1, h1 + 0.1, 0, 0.1, outSign * (T + 0.05), outSign * (T + 0.5));

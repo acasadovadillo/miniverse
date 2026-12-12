@@ -1,7 +1,7 @@
 // The chapel's art (docs/planes/gta/PLAN-H-pueblo-vivo.md §7): the pew and the stone doorway with its bell (piece bell_gable,
 // a door like any other under it). Stone and timber are those of the houses (build3d.js baseMaterials, through emit)
 import * as THREE from 'three';
-import { WALL_H, T, DOOR, ROOF } from './build3d.js';
+import { WALL_H, T, DOOR, ROOF, JAMB } from './build3d.js';
 import { mat } from './geo.js';
 
 // ---------- the bell gable ----------
@@ -21,9 +21,9 @@ export function bellGable(scene, tx, ty, d, emit) {
   const S = emit('wallStone', side), K = emit('ashlar', side);
   const box = (B, a0, a1, y0, y1, k0, k1, o = { s: 0.9 }) => { const p = P(a0, y0, k0), q = P(a1, y1, k1); B.roundBox(Math.min(p[0], q[0]), y0, Math.min(p[2], q[2]), Math.max(p[0], q[0]), y1, Math.max(p[2], q[2]), 0.018, o); };
   // The doorway: dressed stones up the jambs, uneven, and a lintel with its keystone, on the outside
-  const f0 = out * (T - 0.02), f1 = out * (T + 0.075);
+  const f0 = out * (T - 0.02), f1 = out * (T + JAMB.out + 0.02);   // (2 cm in front of the door frame, which they overlap by 1 cm)
   for (const s of [-1, 1]) for (let i = 0, y = 0; i < 6; i++) { const h = 0.345, w = i % 2 ? 0.2 : 0.28, a = s * (DOOR.half + 0.06), b = s * (DOOR.half + 0.06 + w); box(K, Math.min(a, b), Math.max(a, b), y + 0.004, y + h - 0.004, f0, f1); y += h; }
-  box(K, -0.78, -0.13, DOOR.y1 + 0.06, DOOR.y1 + 0.4, f0, f1); box(K, 0.13, 0.78, DOOR.y1 + 0.06, DOOR.y1 + 0.4, f0, f1); box(K, -0.125, 0.125, DOOR.y1 + 0.03, DOOR.y1 + 0.46, f0, out * (T + 0.1));
+  box(K, -0.78, -0.13, DOOR.y1 + 0.06, DOOR.y1 + 0.4, f0, f1); box(K, 0.13, 0.78, DOOR.y1 + 0.06, DOOR.y1 + 0.4, f0, f1); box(K, -0.125, 0.125, DOOR.y1 + 0.03, DOOR.y1 + 0.46, f0, out * (T + JAMB.out + 0.045));
   // The pillar, from over the lintel to above the roof, and its two cornices
   const yw = WALL_H - 0.34;
   { const p = P(-W, yw, -D), q = P(W, top, D); S.box(Math.min(p[0], q[0]), yw, Math.min(p[2], q[2]), Math.max(p[0], q[0]), top, Math.max(p[2], q[2]), { s: 1 }); }
