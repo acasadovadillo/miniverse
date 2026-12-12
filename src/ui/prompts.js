@@ -62,10 +62,10 @@ export class Prompts {
     if (plan) { rows.length = 0; this.click = true; this.add('mouse:l', plan.dim ? plan.text : `${plan.text} ${t('prompt.hold')}`, plan.dim ? 0 : 1, plan.dim); }
     else if (down) { rows.length = 0; this.add('mouse:l', `${down.text} ${t('prompt.hold')}`, 1); }
     if (social && !down) {
-      const who = g.social.focused();
+      const who = g.social.focused(), any = who || g.social.stranger();   // (a stranger, of the roads or of a hamlet: no tag, but provoked too)
       if (who && !near) head = g.talk.focus(who.id, who.n, false);   // (farther than E reaches: only the name)
-      this.add('Y', who?.ringing ? t('talk.row.greet') : social, 0, rows.length > 0);
-      if (who) this.add('Y', who.ringing ? social : `${t('talk.row.provoke')} ${t('prompt.hold')}`, 1, true);
+      this.add('Y', any?.ringing ? t('talk.row.greet') : social, 0, rows.length > 0);
+      if (any) this.add('Y', any.ringing ? social : `${t('talk.row.provoke')} ${t('prompt.hold')}`, 1, true);
     }
     if (down) head = null;
     const target = !rows.length ? null : down ? down.target : near ? hl : social ? g.social.picked : null;

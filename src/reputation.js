@@ -6,7 +6,8 @@
 // little dearer or cheaper (ui/shop.js), changes how the neighbors greet you and, at the bottom, they stop chatting with
 // you (neighbors.js talk; the shop and the trades stay open: closing them could block a game). Every day it forgives a
 // little while it is below zero. It is each player's (it goes in their own save, never through the network), and in
-// creative and as a spectator nothing changes it.
+// creative and as a spectator nothing changes it. The hamlets are not Pueblo Brotes: each keeps its own small memory of
+// you (hamlets below: provoking one of their people), which the village never hears of.
 // Days: a guest plays with the host's calendar (livesync.js dayBase), so the day caps and the days kept are only ever
 // compared with === and !== (as neighbors.js does with f.talk), and "recent" is 0 <= today - day <= n.
 import { t, tHtml } from './i18n.js';
@@ -32,6 +33,7 @@ const SEEN_R = 8, NILO_NIGHT = 4;   // tiles: a neighbor this close (and in sigh
 // Day caps of what can be repeated: the most a day can add up to (greet, insult, take) or how many times it counts (trade)
 const CAP = { greet: 6, insult: -40, take: -150, hunt: -60, clean: 15 };   // (hunt: the hunter's code broken, clean: clean kills; huntcode.js)
 const TRADES_A_DAY = 5;
+const HAMLET_COLD = 3, HAMLET_SNUB = 3;   // days a hamlet is cold to you after you provoked one of its people; times in a day before they will not talk (as a neighbour's f.snub)
 export const levelOf = pts => { let L = REP_LEVELS[0]; for (const l of REP_LEVELS) if (pts >= l.from) L = l; return L; };
 export const levelIndex = id => REP_LEVELS.findIndex(l => l.id === id);
 // Was day at most n days ago (in this world's calendar)? A day "from the future" of another world is not recent
@@ -52,7 +54,7 @@ export class Reputation {
   reset(save) {
     const r = save.rep;
     if (r && typeof r === 'object' && Number.isFinite(r.pts)) {
-      this.v = { ...fresh(), ...r, pts: clamp(Math.round(r.pts)), log: Array.isArray(r.log) ? r.log.slice(-LOG) : [], cap: r.cap && typeof r.cap === 'object' ? r.cap : {}, taken: r.taken && typeof r.taken === 'object' ? r.taken : {}, knocks: r.knocks && typeof r.knocks === 'object' ? r.knocks : {} };
+      this.v = { ...fresh(), ...r, pts: clamp(Math.round(r.pts)), log: Array.isArray(r.log) ? r.log.slice(-LOG) : [], cap: r.cap && typeof r.cap === 'object' ? r.cap : {}, taken: r.taken && typeof r.taken === 'object' ? r.taken : {}, knocks: r.knocks && typeof r.knocks === 'object' ? r.knocks : {}, hamlets: r.hamlets && typeof r.hamlets === 'object' && !Array.isArray(r.hamlets) ? r.hamlets : {} };
     } else {
       this.v = fresh();
       // A game from before the reputation (it has an inventory): it is born from what was done, never «Beloved» unearned
@@ -201,6 +203,21 @@ export class Reputation {
     if (woken.length) this.game.gossip?.news('knock_night', woken[0].id, house);
   }
 
+  // ---------- the hamlets (hamletfolk.js; social.js folkReply) ----------
+  // Their own memory of you, one record per hamlet (by its place key, in v.hamlets: never a neighbour's id): [the last day
+  // you provoked one of its people, how many times that day]. The whole hamlet knows (they are few): cold to you for
+  // HAMLET_COLD days, and the HAMLET_SNUB-th time in a day nobody there will chat with you until tomorrow (its trader still
+  // sells: a closed shop could block a game). No friendship and nothing of the village's points: they barely know you
+  hamletOf(key) { const h = this.counts && key ? this.v.hamlets?.[key] : null; return Array.isArray(h) && typeof h[0] === 'number' ? h : null; }
+  hamletCold(key) { const h = this.hamletOf(key); return !!h && recent(this.today, h[0], HAMLET_COLD); }
+  hamletSnubs(key) { const h = this.hamletOf(key); return !!h && h[0] === this.today && h[1] >= HAMLET_SNUB; }
+  heckledHamlet(key) {
+    if (!this.counts || !key) return;
+    const H = this.v.hamlets ||= {}, h = this.hamletOf(key), today = this.today;
+    H[key] = [today, h && h[0] === today ? (h[1] | 0) + 1 : 1];
+    for (const k of Object.keys(H)) if (!Array.isArray(H[k]) || !recent(today, H[k][0], HAMLET_COLD)) delete H[k];   // (only what still matters goes in the save)
+  }
+
   // ---------- the journal (the Neighbors tab, above the friendships) ----------
   journal() {
     const L = this.level, i = this.index, next = REP_LEVELS[i + 1], v = this.v;
@@ -221,4 +238,4 @@ export class Reputation {
 }
 
 const clamp = n => Math.max(MIN, Math.min(MAX, n));
-function fresh() { return { v: 1, pts: 0, lvl: 'newcomer', log: [], cap: {}, taken: {}, knocks: {} }; }
+function fresh() { return { v: 1, pts: 0, lvl: 'newcomer', log: [], cap: {}, taken: {}, knocks: {}, hamlets: {} }; }

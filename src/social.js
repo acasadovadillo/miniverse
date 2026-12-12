@@ -21,6 +21,7 @@ import { hud } from './ui/hud.js';
 import { levelIndex, recent } from './reputation.js';
 import { REMARKS, remarkLines, remarkLife } from './remarks.js';
 import { opcion } from './opciones.js';
+import { FOLK_REPLIES, folkTemper } from './hamletfolk.js';
 
 export const HOLD = 0.7;          // s held: provoke instead of greeting
 export const RING_FROM = 0.25;    // s held before the ring shows
@@ -161,6 +162,10 @@ export class Social {
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
     for (const e of g.works?.workers || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
     for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
+    // (the people of the hamlets, the lighthouse and the fold, and the hamlets' traders: strangers with a hamlet of their own,
+    // hamletfolk.js, explore.js; fid is their key, as in a fist fight: brawl.js)
+    for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
+    for (const e of g.places?.traders?.values?.() || []) if (e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
     if (g.live.joined) for (const [conn, peer] of g.live.peers) if (peer.playing && !peer.server && peer.sc === 'world' && peer.entity && peer.entity.gm !== 3) out.push({ kind: 'player', id: peer.id, e: peer.entity, name: peer.name, conn, peer });
     return out;
   }
@@ -198,12 +203,17 @@ export class Social {
   // at); without it, for whoever is under the cursor farther away. While Y is held, what it is about to do. '' : nothing
   promptFor(aimE, near) {
     const c = this.picked;
-    if (!c || c.e.down) return '';   // (nobody is greeted lying on the ground: brawl.js)
+    if (!c || c.e.down || this.fighting(c)) return '';   // (nobody is greeted lying on the ground, nor in a fist fight or running from one: brawl.js)
     if (near && !(aimE && c.e === aimE)) return '';
     return this.ringOn && c.kind !== 'kid' && this.hold?.target?.e === c.e ? t('social.hold') : c.kind === 'npc' || c.kind === 'traveller' ? t('talk.row.greet') : t('social.prompt.far', { name: c.name });
   }
+  // Somebody of a hamlet (or a trader of one) in a fist fight or running from one (brawl.js holds, by their fid): not greeted
+  // nor provoked meanwhile. Not in candidates, which brawl.js people() still needs
+  fighting(c) { return !!c.e.fid && !!this.game.brawl?.holds?.(c.e.fid); }
   // The neighbour those rows are about, for the tag over them (talk.js focus) and the row of provoking: { id, n } or null
   focused() { const c = this.picked; return c?.kind === 'npc' ? { id: c.id, n: c.id === 'nilo' ? undefined : c.e, ringing: this.ringOn && this.hold?.target?.e === c.e } : null; }
+  // A stranger under the rows (a traveller, an encounter's, a hired hand, somebody of a hamlet): no tag, but the row of provoking too. { ringing } or null
+  stranger() { const c = this.picked; return c?.kind === 'traveller' ? { ringing: this.ringOn && this.hold?.target?.e === c.e } : null; }
 
   // ---------- pressing ----------
   // src 'key' (Y) or 'mouse' (right click at x, y). With the mouse and nobody there it returns false: the right click does
@@ -268,7 +278,7 @@ export class Social {
     const g = this.game, p = g.player, R = g.rep;
     if (!this.can() || !p) return;
     if (c && !this.candidates().some(o => o.e === c.e)) c = null;   // (gone meanwhile: hidden indoors, out of the world…)
-    if (c?.e.down) c = null;   // (nobody answers lying on the ground, knocked out or dead: brawl.js)
+    if (c?.e.down || (c && this.fighting(c))) c = null;   // (nobody answers lying on the ground, knocked out or dead, nor in a fist fight or running from one: brawl.js)
     this.lastAt = g.time;
     g.archery?.cancel?.();   // (greeting lets go of the drawn bow, as changing tools does)
     if (c) { const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy); if (d > 0.05 && !CAM.first) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; } }
@@ -276,11 +286,14 @@ export class Social {
     let key = null;
     if (!c) key = a ? null : 'social.say.air';
     else if (c.kind === 'player') key = a ? 'social.say.insult_player' : this.isPartner(c.peer) ? 'social.say.greet_partner' : 'social.say.greet_player';
-    else key = a ? 'social.say.insult' : c.kind === 'traveller' ? 'social.say.greet_stranger' : this.dayKey();   // (a traveller's name you do not know)
+    else key = a ? 'social.say.insult' : c.kind === 'traveller' && !c.e.resident ? 'social.say.greet_stranger' : this.dayKey();   // (a traveller's name you do not know; a hamlet's resident's you do)
     this.emote(p, a ? (Math.random() < 0.5 ? 'fist' : 'point') : 'wave');   // (provoking: never a hand that could read as a wave)
     if (key) {
       const list = this.lines(key), li = rnd(Math.max(1, list.length));
       msg.p = PLAYER_LINES.indexOf(key); msg.pl = li;
+      // (a hamlet's resident by their name: only a game that has them made can say it, heard; the rest, and older games,
+      // read the stranger's greeting, which has no name in it)
+      if (c?.e.resident && key !== 'social.say.insult') { msg.pn = msg.p; msg.p = PLAYER_LINES.indexOf('social.say.greet_stranger'); }
       this.say(p, say1(list, li, { name: c?.name || '' }), { mine: true, life: MY_LIFE });
     }
     if (c?.kind === 'player') {
@@ -291,8 +304,10 @@ export class Social {
       }
     } else if (c?.kind === 'traveller') {
       if (a) c.e.crossAt = performance.now();   // (no smile for a while: three/idle.js)
-      // (a traveller of the roads: no friendship, no reputation; their own answer, here only)
-      const r = c.e.encounter ? g.encounters.answer(c.e, a) : g.travellers.answer(c.e, a);
+      // (a traveller of the roads: no friendship, no reputation; their own answer, here only. Somebody of a hamlet: every game
+      // has them, so their answer goes too, by indexes, as a neighbour's: heard)
+      const r = c.e.encounter ? g.encounters.answer(c.e, a) : c.e.fid ? this.folkReply(c.e, a) : g.travellers.answer(c.e, a);
+      if (c.e.fid && r.key) Object.assign(msg, { hf: c.e.fid, fk: FOLK_REPLIES.indexOf(r.key), rl: r.li, rg: EMOTE_KINDS.indexOf(r.gesture) });
       this.later(() => this.reply(c.e, r.text, r.gesture, c.name, true));
     } else if (c) {
       if (a && c.kind === 'npc') c.e.crossAt = performance.now();
@@ -375,10 +390,22 @@ export class Social {
     const list = this.lines(key), li = c.kind === 'npc' ? g.neighbors.lineOf(c.id, list) : rnd(Math.max(1, list.length));   // (before you are introduced, without your name)
     return { kind, key, li, gesture, text: say1(list, li, { name: g.player?.name || '' }), rc: -1 };
   }
+  // Somebody of a hamlet answers (hamletfolk.js): by their temper, gruff or kind, and by what their hamlet remembers of you
+  // (reputation.js hamlets: cold for some days after you provoked one of them). No friendship and nothing of the village's
+  // reputation: they are not Pueblo Brotes. { key (FOLK_REPLIES), li, text, gesture }
+  folkReply(e, a) {
+    const g = this.game, R = g.rep, cold = !!R?.hamletCold?.(e.place), temper = folkTemper(e), act = a ? 'insult' : 'greet';
+    if (a) R?.heckledHamlet?.(e.place);
+    const key = cold ? `folk.reply.${act}.cold` : !a && g.days.info?.rain && Math.random() < 1 / 3 ? 'folk.reply.greet.rain' : temper === 'gruff' ? `folk.reply.${act}.gruff` : `folk.reply.${act}`;
+    const list = this.lines(key), li = rnd(Math.max(1, list.length));
+    return { key, li, text: say1(list, li, { name: g.player?.name || '' }), gesture: REPLY_GESTURE[act][temper]?.[cold ? 'cold' : 'neutral'] || (a ? 'dismiss' : 'nod') };
+  }
   // The neighbor (or child) answers: stops, looks at whoever greeted, gestures and says it (life: the bubble's seconds)
   reply(e, text, gesture, name, toMe, from = null, life = NPC_LIFE) {
     const g = this.game, who = toMe ? g.player : from;
     if (!e || e.hidden) return;
+    // (somebody of a hamlet: how they stood, for when the moment is over, as talkTo does; hamletfolk.js updateResidents, explore.js tendTraders)
+    if (e.fid && !e.pose && !(e.hold > 0)) e.faceOld = e.dir || null;
     if (!e.pose && 'hold' in e) e.hold = STAY;   // (walking: stops for a moment)
     if (who && typeof e.faceTo === 'function' && !e.pose) e.faceTo(nearX(who.x, e.x) - e.x, who.y - e.y);
     if (gesture) this.emote(e, gesture);
@@ -527,8 +554,12 @@ export class Social {
     const npcId = typeof m.npc === 'string' && Object.prototype.hasOwnProperty.call(PEOPLE, m.npc) ? m.npc : null;
     const npc = npcId === 'nilo' ? g.world.nilo : npcId ? g.neighbors.people.find(n => n.id === npcId && !n.hidden) : null;
     const toMe = m.to === Profile.id, other = !toMe && typeof m.to === 'string' ? [...g.live.peers.values()].find(q => q.id === m.to) : null;
-    const name = npcId ? PEOPLE[npcId].name : kid ? kidName || '' : toMe ? g.player.name : other?.name || '';
-    if (int(m.p) && PLAYER_LINES[m.p] && int(m.pl)) this.say(e, say1(this.lines(PLAYER_LINES[m.p]), m.pl, { name }), { name: peer.name, life: MY_LIFE });
+    // (somebody of a hamlet: the same in every game, found by their fid if this game has them out; hamletfolk.js, explore.js)
+    const folk = !npcId && !kid && typeof m.hf === 'string' ? g.places?.folkById?.(m.hf) : null, folkHere = !!folk && !folk.hidden && !folk.down && folk.here !== false && !g.brawl?.holds?.(folk.fid);
+    const name = npcId ? PEOPLE[npcId].name : kid ? kidName || '' : folk ? folk.name : toMe ? g.player.name : other?.name || '';
+    // (pn: the line by a hamlet resident's name, if this game has them made; if not, p, the stranger's greeting: act)
+    const pi = folk && int(m.pn) && PLAYER_LINES[m.pn] ? m.pn : m.p;
+    if (int(pi) && PLAYER_LINES[pi] && int(m.pl)) this.say(e, say1(this.lines(PLAYER_LINES[pi]), m.pl, { name }), { name: peer.name, life: MY_LIFE });
     if ((npc || kid) && int(m.rl) && int(m.rk) && REPLY_KINDS[m.rk] !== undefined) {
       if (a && npc) npc.crossAt = performance.now();
       const kind = REPLY_KINDS[m.rk], rel = RELS[m.r] || 'neutral', temper = PEOPLE[npcId]?.temper || 'kind';
@@ -537,6 +568,11 @@ export class Social {
       const list = kind === 'remark' ? (cond ? remarkLines(cond, temper) : null) : this.lines(key);   // (a remark: li into the joined list, remarks.js)
       const text = list ? say1(list, m.rl, { name: peer.name }) : '', gesture = EMOTE_KINDS[m.rg] || null;
       if (list) this.later(() => this.reply(npc || kid, text, gesture, npcId ? PEOPLE[npcId].name : name, false, e, kind === 'remark' ? remarkLife(text) : NPC_LIFE));   // (a remark this game cannot read: no answer)
+    }
+    if (folkHere && int(m.rl) && int(m.fk) && FOLK_REPLIES[m.fk]) {
+      if (a) folk.crossAt = performance.now();
+      const text = say1(this.lines(FOLK_REPLIES[m.fk]), m.rl, { name: peer.name });
+      this.later(() => this.reply(folk, text, EMOTE_KINDS[m.rg] || null, folk.name, false, e));
     }
     if (toMe) {
       if (!a) this.back = { conn, until: g.time + BACK_FOR };

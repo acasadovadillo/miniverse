@@ -242,14 +242,9 @@ export class Brawl {
     const h = e.down ? this.game.view3d?.actors?.models?.get?.(e)?.rag?.hip : null;
     return h && Number.isFinite(h.x) && Number.isFinite(h.z) && Math.hypot(nearX(h.x, e.x) - e.x, h.z - e.y) < 4 ? [h.x, h.z] : [e.x, e.y];
   }
-  // Everybody a punch could go to: whom the greeting lists (social.js candidates: neighbours, Nilo, strangers, players, and
-  // the kids, whom target turns down) and the people of the hamlets and their traders, who are not greeted with Y
-  people() {
-    const g = this.game, list = g.social.candidates();
-    for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });
-    for (const e of g.places?.traders?.values?.() || []) if (e.fid && !e.hidden) list.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (dead: target says no)
-    return list;
-  }
+  // Everybody a punch could go to: whom the greeting lists (social.js candidates: neighbours, Nilo, strangers, players, the
+  // people of the hamlets and their traders, and the kids, whom target turns down)
+  people() { return this.game.social.candidates(); }
   // Who is under the cursor (in first person, the centre: game.js): the first one the camera's ray cuts, standing (their
   // box, as social.js pick) or knocked out (a low box round where the body lies, at), in sight; then target says whether a
   // punch can go there. A kid in the way, or anybody out of reach, and nobody: null. Nor when the ray meets something
