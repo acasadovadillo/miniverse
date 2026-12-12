@@ -54,6 +54,8 @@ export function garmentsOf(look) {
   if (outer === 'sheepskin_jacket') put('zamarra', W.outer, { leather: true, fleece: true, colour2: '#d9cbae' });
   else if (outer === 'wolf_lined_coat') { put('abrigo', W.outer, { fleece: true, colour2: WOLF }); put('cuello_lobo', null, { colour: WOLF, colour2: WOLF, fleece: true }); }
   else if (outer) put('abrigo', W.outer);
+  // (gloves, over the cuffs: leather, the wool lining turned out at the top; tools/mh_garments.py guantes)
+  if (W.manos?.id === 'gloves') put('guantes', W.manos, { leather: true, fleece: true, colour2: FLEECE });
   return out;
   function skirt(it) { const c = hexOf(it?.color) || '#8a7a6a'; return { name: 'falda', colour: c, colour2: shade(c, 0.72), tear: it?.r || 0, leather: false, fleece: false }; }
 }

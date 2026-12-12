@@ -13,7 +13,7 @@ import { apagada } from '../../opciones.js';
 // gloss by its grain, the creases' noise made once, and a dye a little less pure, faded by seams, hems, elbows and knees
 export const CLOTH2 = !apagada('cloth');
 // (how much each garment shows the sheen of its fibres: wool, the hairy ones, 1; linen and cotton, half; leather none)
-const WOOL = /^(tunica|tunica_larga|abrigo|chaleco|medias|calzas|falda|cuello_lobo|gorro)$/, LEATHERY = /^(botas|botas_forro|cinturon|casco)$/;
+const WOOL = /^(tunica|tunica_larga|abrigo|chaleco|medias|calzas|falda|cuello_lobo|gorro)$/, LEATHERY = /^(botas|botas_forro|cinturon|casco|guantes)$/;
 export const sheenOf = (name, leather) => (leather || LEATHERY.test(name) ? 0 : WOOL.test(name) ? 1 : name === 'sombrero' ? 0.3 : 0.55);
 // The dye as the shader shows it (the middle distance paints its vertices with it too, ingame.js): a little less saturated
 export const DYE_SAT = 0.8;

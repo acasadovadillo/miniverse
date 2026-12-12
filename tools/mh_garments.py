@@ -1019,6 +1019,29 @@ def wardrobe(body):
         cover(g, lambda i, p, r: r.startswith('foot') or (r.startswith('leg') and p[1] < lerp(knee, ankle, 0.55)))
         return g
     out['botas'] = boots('botas')
+
+    # --- gloves (guantes, S2 of the survival plan): leather from a little over the wrist to the finger ends, one mitten
+    # round the fingers and the thumb, the wool lining turned out at the cuff (the second colour). Bound to the skin itself
+    # (the helpers stop at the wrist), so they close with the hand
+    def gloves(name):
+        g = Garment(name)
+        for side in ('l', 'r'):
+            b, c = J['%s-elbow' % side], J['%s-hand' % side]
+            d2 = norm(sub(c, b))
+            ids = [i for i in body.pts({'arm_' + side}) if dot(sub(v[i], c), d2) > -0.6]
+            tip = max(dot(sub(v[i], c), d2) for i in ids)
+            end = add(c, mul(d2, tip))
+            l1 = math.dist(b, c)
+            t0 = (l1 - 0.35) / (l1 + tip)
+            L = limb_loft('glove_' + side, b, c, end, t0, 0.975, 0.06, ids, nseg=20, rings=20, band=0.12)
+            smooth_radii(L, 2)
+            for r in L.rings:
+                r[6]['surface'] = 'skin'
+            g.loft(L, {'arm_' + side}, part_of=lambda k, j: 1 if k <= 1 else 0, cap_end=True)
+            g.region[-1] = ({'arm_' + side}, 'skin')   # (the fingertips' cap too: the helpers do not reach the fingers)
+            cover(g, lambda i, p, r, side=side, c=c, d2=d2: r == 'arm_' + side and dot(sub(p, c), d2) > -0.25)
+        return g
+    out['guantes'] = gloves('guantes')
     out['botas_forro'] = boots('botas_forro', lined=True)
 
     # --- skirt (falda): flared, from the waist to just under the knee, in folds that widen as it falls; a waistband

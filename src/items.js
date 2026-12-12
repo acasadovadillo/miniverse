@@ -390,7 +390,7 @@ const GARMENT_ITEMS = {
   linen_shirt: { wear: 'torso', dye: '#e6dcc4' },
   wool_socks: { wear: 'calcetines', dye: '#b8a688' },
   lined_boots: { wear: 'pies', dye: '#6a4a30' },
-  gloves: { wear: 'manos', dye: '#7a5434' },   // (S2: warm hands, bodytemp.js; not drawn on the body yet)
+  gloves: { wear: 'manos', dye: '#7a5434' },   // (S2: warm hands, bodytemp.js; drawn: mh/looks.js 'guantes')
   leather_apron: { wear: 'encima', dye: '#7a5232' },
   wolf_lined_coat: { wear: 'outer', dye: '#4e4a42' },   // (Plan R3-5: the wool coat lined with a wolf's hide)
 };

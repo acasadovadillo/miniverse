@@ -657,7 +657,7 @@ const restCloth = new Map(), clothNb = new Map();
 // But never into the skin: where the smoothing took a vertex in by more than its own ease over its skin triangle (less
 // 2 mm), as over a very strong body's trapezius under the collar, it goes back out by the rest, softly round it
 function looseCloth(D, name, v, body) {
-  if (name === 'botas' || name === 'botas_forro' || name === 'cinturon') return v;
+  if (name === 'botas' || name === 'botas_forro' || name === 'cinturon' || name === 'guantes') return v;
   let rest = restCloth.get(name), nb = clothNb.get(name);
   if (!rest) {
     restCloth.set(name, (rest = fitGarment(D, D.pos, name)));
