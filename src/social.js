@@ -458,14 +458,14 @@ export class Social {
   // ---------- gestures and lines ----------
   lines(key) { return tList(key); }
   // A gesture of the body (actors.js EMOTES). Yours, not swimming, rowing or lying down; it goes to the others in your state
-  // (not with local: only seen here)
-  emote(e, k, { amp = 1, local = false } = {}) {
+  // (not with local: only seen here). low: the low variant of a push or a pull, at a gate's top rail (doorwalk.js; st.el)
+  emote(e, k, { amp = 1, local = false, low = false } = {}) {
     const g = this.game;
     if (e === g.player && !local) {
       if (!this.canEmote(e)) return;
       this.emSeq++; this.emKind = EMOTE_KINDS.indexOf(k);
     }
-    e.emote = { k, t: 0, at: g.time, amp };   // (amp: how big, for the talk's)
+    e.emote = { k, t: 0, at: g.time, amp, low: low || undefined };   // (amp: how big, for the talk's)
     this.emoting.add(e);
   }
   canEmote(p) { const k = p.pose?.kind; return !p.swim && !p.boat && k !== 'lie' && k !== 'floorLie'; }

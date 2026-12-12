@@ -2259,9 +2259,11 @@ export const EMOTES = {
   cheer: { dur: 1.1, both: true, pose: (k, s) => { const a = Math.min(1, k * 5, (1 - k) * 4), p = Math.sin(k * Math.PI * 6) ** 2; return { ax: (-2.3 - 0.2 * p) * a, az: s * 0.3 * a, fx: -0.6 * a, hx: -0.14 * a }; } },
   // A door or a gate by hand (doorwalk.js; the leaf swings at CONTACT): push, the forearm up bent and then out straight at chest
   // height, the trunk leaning in, held while it swings and back; riding, lower, leaning down to a gate. pull: the arm out to
-  // the handle, then drawn back with the elbow bent, the trunk leaning back a touch
-  push: { dur: 0.9, pose: (k, s, ride) => ride ? { ax: keys(PUSH.ax, k) + 0.3, az: s * 0.1, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k) + 0.28, hx: 0.12 } : { ax: keys(PUSH.ax, k), az: s * 0.08, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k), hx: 0.06 } },
-  pull: { dur: 1.0, pose: (k, s) => ({ ax: keys(PULL.ax, k), az: s * 0.1, fx: keys(PULL.fx, k), tx: keys(PULL.tx, k), hx: 0.05 }) },
+  // the handle, then drawn back with the elbow bent, the trunk leaning back a touch. a.low (on foot at a gate, doorwalk.js): the
+  // same down at its top rail, a metre up: leaning in from the hip, the arm lower (LOW_PUSH, LOW_PULL), the head down to it
+  push: { dur: 0.9, pose: (k, s, ride, amp, a) => ride ? { ax: keys(PUSH.ax, k) + 0.3, az: s * 0.1, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k) + 0.28, hx: 0.12 }
+    : a?.low ? { ax: keys(LOW_PUSH.ax, k), az: s * 0.06, fx: keys(LOW_PUSH.fx, k), tx: keys(LOW_PUSH.tx, k), hx: 0.16 } : { ax: keys(PUSH.ax, k), az: s * 0.08, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k), hx: 0.06 } },
+  pull: { dur: 1.0, pose: (k, s, ride, amp, a) => a?.low && !ride ? { ax: keys(LOW_PULL.ax, k), az: s * 0.08, fx: keys(LOW_PULL.fx, k), tx: keys(LOW_PULL.tx, k), hx: 0.14 } : { ax: keys(PULL.ax, k), az: s * 0.1, fx: keys(PULL.fx, k), tx: keys(PULL.tx, k), hx: 0.05 } },
   // kiss (the wedding, missions/wedding.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
   // tilted, held a moment and back
   // The strikes of a fist fight (brawl.js, strikes.js: their times, reach and when they land; plan C2), from the guard (GUARD)
@@ -2355,6 +2357,19 @@ const PULL = {
   ax: [[0, -0.3], [0.3, -1.35], [0.42, -1.35], [0.78, -0.8], [1, -0.3]],
   fx: [[0, -0.4], [0.3, -0.12], [0.42, -0.15], [0.78, -1.45], [1, -0.4]],
   tx: [[0, 0], [0.3, 0.14], [0.42, 0.12], [0.78, -0.08], [1, 0]],
+};
+// (low: a gate's top rail, ~0.85 m up and ~0.5 m ahead. The arm hangs from the trunk, so leaning in 0.42 the arm at -1.0 is
+// ~0.6 rad below level ahead of the shoulder, as the table games' place; the hand meets the rail at the same moments as the
+// chest-high ones, doorwalk.js CONTACT: 0.38 of the push, 0.4 of the pull)
+const LOW_PUSH = {
+  ax: [[0, -0.3], [0.22, -0.72], [0.38, -1.0], [0.75, -0.98], [1, -0.3]],
+  fx: [[0, -0.4], [0.22, -1.25], [0.38, -0.12], [0.75, -0.18], [1, -0.4]],
+  tx: [[0, 0], [0.22, 0.2], [0.38, 0.42], [0.75, 0.36], [1, 0]],
+};
+const LOW_PULL = {
+  ax: [[0, -0.3], [0.3, -1.0], [0.42, -1.0], [0.78, -0.62], [1, -0.3]],
+  fx: [[0, -0.4], [0.3, -0.12], [0.42, -0.15], [0.78, -1.2], [1, -0.4]],
+  tx: [[0, 0], [0.3, 0.42], [0.42, 0.4], [0.78, 0.08], [1, 0]],
 };
 const SIP = {
   ax: [[0, -0.3], [0.3, -1.15], [0.75, -1.15], [1, -0.3]],
