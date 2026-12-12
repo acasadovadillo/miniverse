@@ -25,6 +25,8 @@ import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
 import { reportFault } from './faults.js';
 import { waitLandscape, initJoystick } from './mobile.js';
+import { GList } from './ui/glist.js';
+import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
 import { initKeyBinds } from './ui/keybinds.js';
 
@@ -64,7 +66,8 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   const wheel = game.wheel = new ToolWheel(game);   // (F held: the tool wheel, src/ui/wheel.js)
   const carMenu = game.carMenu = new VehicleWheel(game);   // (E held seated in a vehicle: its menu, src/ui/vehiclewheel.js)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
-  const gestures = game.gestures = new Gestures(game);   // (Alt held: the gestures, src/ui/gestures.js)
+  const gestures = game.gestures = new Gestures(game);
+  const glist = game.glist = new GList(game);   // (the GTA-style lists: ui/glist.js)   // (Alt held: the gestures, src/ui/gestures.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)
@@ -117,7 +120,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     quickPick: i => quick.pick(i),
     mapOpen: () => game.mode === 'map',
     mapZoom: d => menus.zoomMap(d),
-    bag: () => menus.toggleInventory(),
+    bag: () => (menus.invOpen() ? menus.toggleInventory() : openBag(game, glist, () => menus.toggleInventory())),   // (I: the backpack as a list, ui/baglist.js)
     craft: () => menus.toggleCraft(),
     journal: () => menus.toggleJournal(),
     health: () => !game.combat?.wounds?.off && (game.healthPanel ||= initHealthPanel(game)).toggle(),

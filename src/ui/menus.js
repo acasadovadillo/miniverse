@@ -1184,5 +1184,5 @@ export function initMenus(game) {
   }
   // (the Esc that let go of the captured pointer has already opened the pause: not the one that closes it)
   const frontKey = e => (e.code === 'Escape' && FE.active() && performance.now() - aimLock.exitAt < 400 ? true : FE.key(e));
-  return { boot, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, toggleCraft, toggleJournal };
+  return { boot, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, invOpen: () => wins.isOpen('s-inv'), toggleCraft, toggleJournal };
 }
