@@ -5677,5 +5677,17 @@
   "job.mail.place.chapel_door": "the chapel",
   "job.mail.place.door_law": "the constable's office",
   "job.mail.place.door_dani": "Dani's house",
-  "job.mail.place.door_clinic": "the clinic"
+  "job.mail.place.door_clinic": "the clinic",
+  "job.errand.title": "Anselmo's errand",
+  "job.errand.text": "Anselmo has run short at the tavern. Bring him what he needs before his customers come.",
+  "job.errand.offer": "I've run out and the regulars come in ten minutes. Bring me what I need and I'll pay you well. Will you?",
+  "job.errand.no.busy": "You've got your hands full. Another time.",
+  "job.errand.no.later": "Not now, friend.",
+  "job.errand.no.today": "I'm stocked for today, thanks. Ask me tomorrow.",
+  "job.errand.stage.bring": "Bring {n} × {item} to the tavern",
+  "job.errand.give": "Give Anselmo {n} × {item}",
+  "job.errand.short": "{n} more {item} needed",
+  "job.errand.given": "Anselmo: «Just in time! Here, for your trouble.»",
+  "job.errand.lost.time": "Anselmo: «Too late, they've gone elsewhere. Never mind.»",
+  "job.errand.lost.left": "Anselmo: «Nobody brought it. I'll make do.»"
 }

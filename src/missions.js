@@ -28,10 +28,11 @@ import { apagada } from './opciones.js';
 import { drive } from './missions/drive.js';
 import { strongbox } from './missions/strongbox.js';
 import { mail } from './missions/mail.js';
+import { errand } from './missions/errand.js';
 import { wedding, weddingNpc, gatherAt, petals } from './missions/wedding.js';
 import { talkOptions } from './talk.js';
 
-export const KINDS = { drive, strongbox, mail, wedding, wedding_npc: weddingNpc };
+export const KINDS = { drive, strongbox, mail, errand, wedding, wedding_npc: weddingNpc };
 const ON = !apagada('misiones');   // (?misiones=0: nothing is offered nor shown here; the jobs of the world go on)
 const DAY = 864e5, WEEK = 7 * DAY;
 export const AWAY_S = 600, DROP_MS = 3 * DAY, JOIN_R = 12, GIVER_HEARTS = 2, REP = 15, FRIEND = 30;

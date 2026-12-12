@@ -5983,5 +5983,17 @@
   "job.mail.place.chapel_door": "la capilla",
   "job.mail.place.door_law": "el cuartelillo",
   "job.mail.place.door_dani": "casa de Dani",
-  "job.mail.place.door_clinic": "la consulta"
+  "job.mail.place.door_clinic": "la consulta",
+  "job.errand.title": "El recado de Anselmo",
+  "job.errand.text": "A Anselmo se le ha acabado algo en la taberna. Llévaselo antes de que lleguen sus clientes.",
+  "job.errand.offer": "Se me ha acabado y los de siempre llegan en diez minutos. Tráeme lo que me falta y te lo pago bien. ¿Te animas?",
+  "job.errand.no.busy": "Ya tienes las manos llenas. Otro día.",
+  "job.errand.no.later": "Ahora no, amigo.",
+  "job.errand.no.today": "Hoy ya estoy servido, gracias. Pregúntame mañana.",
+  "job.errand.stage.bring": "Lleva {n} × {item} a la taberna",
+  "job.errand.give": "Dar a Anselmo {n} × {item}",
+  "job.errand.short": "Te faltan {n} × {item}",
+  "job.errand.given": "Anselmo: «¡Justo a tiempo! Toma, por la molestia.»",
+  "job.errand.lost.time": "Anselmo: «Demasiado tarde, se han ido a otro sitio. Qué le vamos a hacer.»",
+  "job.errand.lost.left": "Anselmo: «Nadie me lo ha traído. Me apañaré.»"
 }
