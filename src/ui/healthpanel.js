@@ -65,7 +65,9 @@ export function initHealthPanel(game) {
     const mind = M ? stat('health.mood', esc(t('mind.word.' + M.word())) + (M.reasons(3).length ? ' <span style="opacity:.6">(' + M.reasons(3).map(([k, v]) => (v > 0 ? '+' : '') + esc(t('mind.why.' + k))).join(', ') + ')</span>' : ''))
       + stat('health.stress', `<span style="color:${M.panic ? '#ff7a5e' : M.stress > 60 ? '#ffb35e' : 'inherit'}">${Math.round(M.stress)} %${M.panic ? ' · ' + esc(t('mind.panic_word')) : ''}</span>`)
       + stat('health.focus', Math.round(M.focus) + ' %') + (M.boredom > 30 ? stat('health.boredom', Math.round(M.boredom) + ' %') : '') : '';
-    return mind + sleep + hyg + (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
+    const cs = game.combat.cold?.state();
+    const cold = cs ? stat('health.cold', `<span style="color:#c8d8ff">${esc(t('health.cold.' + cs))}</span>`) : '';
+    return mind + cold + sleep + hyg + (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
       + stat('health.diet', `<span style="color:${N.diet() === 'ok' ? 'inherit' : '#e8c46a'}">${esc(t('health.diet.' + N.diet()))}</span>`)
       + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
       + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t(N.poison.sev > 0.7 ? 'health.poison.strong' : 'health.poison.mild'))}</span>`) : '');

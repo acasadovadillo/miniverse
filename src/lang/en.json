@@ -5500,5 +5500,13 @@
  "npc.topic.feeling.tired": ["I can hardly keep my eyes open.", "What a day… I'm off to bed soon."],
  "npc.topic.feeling.hungry": ["My stomach's growling, it's nearly time to eat.", "I could eat a whole goat, {name}."],
  "npc.topic.feeling.low": ["I'm a bit down today, don't mind me.", "Some days everything weighs more. Today's one of them."],
- "npc.topic.feeling.happy": ["I'm in a wonderful mood today, I don't even know why!", "What a good day, {name}. Everything is going right."]
+ "npc.topic.feeling.happy": ["I'm in a wonderful mood today, I don't even know why!", "What a good day, {name}. Everything is going right."],
+ "cold.start": "You've caught a cold: you're sneezing and you feel weak",
+ "cold.over": "The cold is gone at last",
+ "cold.sneeze": "Achoo!",
+ "cold.cough": "*cough, cough*",
+ "health.cold": "Cold",
+ "health.cold.incubating": "something's coming on",
+ "health.cold.sick": "you have a cold (rest in bed and hot food help)",
+ "npc.remark.coughing": ["Cover your mouth, {name}, for heaven's sake!", "That cough… go to bed, a hot soup and off you go.", "Don't come too close, I've got enough with my own."]
 }

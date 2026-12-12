@@ -86,7 +86,7 @@ export class Hygiene {
       if (Math.hypot(p.x - r.x, p.y - r.y) > 0.4 || !p.crouch) { this.relief = null; this.say('hyg.relief_stopped'); }
       else if ((r.t -= dt) <= 0) { this.relief = null; this.bladder = 0; this.urged = false; if (!this.shame('relief', 2)) this.say('hyg.relieved'); }
     }
-    if (this.bladder >= URGE && !this.urged) { this.urged = true; this.say('hyg.urge'); }
+    if (this.bladder >= URGE && (!this.urged || Date.now() - this.urged > 600e3)) { this.urged = Date.now(); this.say('hyg.urge'); }
     if (this.bladder >= 100) {
       this.bladder = 0; this.urged = false; this.relief = null;
       if (b) { b.wetLegs = 100; b.dirt = Math.min(100, b.dirt + 15); }

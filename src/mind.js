@@ -58,7 +58,7 @@ export class Mind {
     if (N?.rest < 15) s.tired = -12;
     if (H?.smelly()) s.smelly = -8;
     if (H?.bladder >= 80) s.bladder = -10;
-    if (C.nutri?.poison) s.sick = -15;
+    if (C.nutri?.poison) s.sick = -15; else if (C.cold?.state() === 'sick') s.sick = -10;
     if (C.nutri?.buff?.('tipsy')) s.tipsy = 8;
     if (g.body?.partnerNear?.(p)) s.company = 12;
     if (this.boredom > 60) s.bored = -Math.round((this.boredom - 60) / 4);
@@ -86,7 +86,9 @@ export class Mind {
     if (!C?.survival || !p) return;
     // focus: spent while the bow is drawn
     const top = 100 * (1 - this.stress / 200) * ((g.needs?.rest ?? 100) < 30 ? 0.7 : 1);
-    if (g.archery?.drawT != null) this.focus = Math.max(0, this.focus - dt * 9);
+    const drawn = g.archery?.drawT != null;
+    this.bar(drawn);
+    if (drawn) this.focus = Math.max(0, this.focus - dt * 9);
     else this.focus = Math.min(top, this.focus + dt * (this.stress > 50 ? 1.2 : 2.5));
     if ((this.t -= dt) > 0) return;
     const h = 1 - this.t; this.t = 1;
@@ -126,6 +128,22 @@ export class Mind {
     else s += 0.02;
     if (this.panic) s += 0.04; else if (this.stress > 60) s += 0.01;
     return s;
+  }
+  // The Focus bar, under the middle of the screen, only while the bow is drawn
+  bar(on) {
+    if (!on && !this._bar) return;
+    if (!this._bar) {
+      const el = this._bar = document.createElement('div');
+      el.id = 'focus-bar';
+      el.style.cssText = 'position:fixed;left:50%;bottom:22%;width:120px;height:5px;margin-left:-60px;border-radius:3px;background:rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.18);pointer-events:none;z-index:5;transition:opacity .2s;opacity:0';
+      el.innerHTML = '<div style="height:100%;width:100%;border-radius:3px;background:#f2f2f2;transform-origin:left;transition:transform .1s"></div>';
+      document.body.append(el);
+    }
+    const v = on ? Math.round(this.focus) : -1;
+    if (v === this._barV) return;
+    this._barV = v;
+    this._bar.style.opacity = on ? '0.9' : '0';
+    if (on) { const f = this._bar.firstChild; f.style.transform = `scaleX(${v / 100})`; f.style.background = v <= 15 ? '#ff9a5e' : '#f2f2f2'; }
   }
   sleepMul() { return 1 - 0.3 * this.stress / 100; }
   trainMul() { const m = this.mood(); return m >= 30 ? 1.2 : m <= -30 ? 0.8 : 1; }

@@ -46,6 +46,7 @@ export const REMARKS = [
   'carcass', 'log', 'blood', 'soaked', 'snowy', 'muddy', 'filthy', 'torn', 'underwear', 'barefoot',
   'underdressed', 'overdressed', 'fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept', 'roof_worn',
   'smelly', 'accident',   // (S5, hygiene.js)
+  'coughing',   // (cold.js)
 ];
 export const GOOD_REMARKS = new Set(['fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept']);
 export const RECALLS = ['gift_loved', 'gift_hated', 'insult', 'take_seen', 'helped', 'knock_night', 'project', 'wish_kept', 'walked_off', 'rumour_found',

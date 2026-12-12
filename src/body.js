@@ -479,6 +479,7 @@ export class Body {
     }
     if (g.combat?.hyg?.accidentToday()) out.push('accident');   // (S5: hygiene.js)
     if (g.combat?.hyg?.smelly()) out.push('smelly');
+    if (g.combat?.cold?.state() === 'sick') out.push('coughing');
     // (a piece that can be seen: socks inside boots and what the wool coat covers do not count; realperson.js toReal)
     const coat = eq.outer?.id === 'wool_coat';
     for (const k in eq) {

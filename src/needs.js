@@ -97,7 +97,7 @@ export class Needs {
   }
 
   // The stamina cap (0..STAMINA_MAX): low rest takes part of it away (the energy bar's locked tail)
-  get cap() { return capOf(this.rest) * (0.75 + 0.25 * (this.fit ?? FIT.start)); }
+  get cap() { return capOf(this.rest) * (0.75 + 0.25 * (this.fit ?? FIT.start)) * (this.game.combat?.cold?.capK?.() ?? 1); }
   // Effective max of air in seconds, with the diving skill
   get airMax() { return AIR_MAX + AIR_PER_LEVEL * (this.game.skills?.level('diving') || 0); }
   // The player's head is under water (= game.player.headUnder, from entities.js, Track D)
@@ -244,6 +244,7 @@ export class Needs {
     if (C?.survival) { if (C.hunger <= 4) q *= 0.75; if (this.thirst <= 4) q *= 0.8; }
     if (W && !W.off) q *= 1 - 0.5 * W.pain();
     if (C?.nutri?.poison) q *= 0.6;
+    q *= C?.cold?.sleepK?.() ?? 1;
     q *= C?.mind?.sleepMul?.() ?? 1;   // (stress: mind.js, S6)
     return Math.max(0.2, q);
   }

@@ -5801,5 +5801,13 @@
  "npc.topic.feeling.tired": ["Se me cierran los ojos.", "Qué día… me voy a la cama enseguida."],
  "npc.topic.feeling.hungry": ["Me ruge el estómago, ya casi es hora de comer.", "Me comería una cabra entera, {name}."],
  "npc.topic.feeling.low": ["Hoy estoy un poco de bajón, no me hagas caso.", "Hay días en que todo pesa más. Hoy es uno de ellos."],
- "npc.topic.feeling.happy": ["¡Hoy estoy de un humor estupendo, y ni sé por qué!", "Qué buen día, {name}. Todo me sale bien."]
+ "npc.topic.feeling.happy": ["¡Hoy estoy de un humor estupendo, y ni sé por qué!", "Qué buen día, {name}. Todo me sale bien."],
+ "cold.start": "Te has resfriado: estornudas y estás sin fuerzas",
+ "cold.over": "Por fin se te ha pasado el resfriado",
+ "cold.sneeze": "¡Achís!",
+ "cold.cough": "*cof, cof*",
+ "health.cold": "Resfriado",
+ "health.cold.incubating": "algo se está incubando",
+ "health.cold.sick": "estás resfriado (la cama y la comida caliente ayudan)",
+ "npc.remark.coughing": ["¡Tápate la boca, {name}, por favor!", "Esa tos… a la cama, un caldito caliente y listo.", "No te acerques mucho, que ya tengo bastante con lo mío."]
 }
