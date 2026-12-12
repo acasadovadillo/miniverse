@@ -5594,5 +5594,11 @@
   "bag.wear": "Put on {item}",
   "bag.cant_wear": "You cannot put that on",
   "bag.carried": "What you carry",
-  "wheel.worn_key": "E: clothes and backpack"
+  "wheel.worn_key": "E: clothes and backpack",
+  "chest.list_title": "{item}",
+  "chest.list_title_any": "Inside",
+  "chest.take": "Take {item}",
+  "chest.store": "Put in {item}",
+  "chest.more": "See it all…",
+  "chest.empty": "Empty"
 }

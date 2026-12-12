@@ -13,6 +13,7 @@ import { Audio } from '../audio.js';
 import { aimLock } from '../input.js';
 import { initInventoryUI } from './inventory.js';
 import { initCraftingUI } from './crafting.js';
+import { openChestList } from './chestlist.js';
 import { initChestUI } from './chest.js';
 import { initLoadMeter } from './loadmeter.js';
 import { BodyChip } from './bodychip.js';
@@ -1105,8 +1106,16 @@ export function initMenus(game) {
   game.onShop = id => { if (game.mode !== 'play') return; game.mode = 'shop'; show('s-shop'); shopUI.open(id); };
   // opts (optional): { title() its title, may() may the stacks move now, keep() may it stay open (instead of the distance to
   // where it was opened), onClose() } — the saddlebags (saddlebags.js)
+  let chestWindow = false;   // (the list's last row: the old window, this once)
   game.onChest = (chest, tile, onChange, opts = null) => {
     if (!chest || game.mode !== 'play') return;
+    // A chest of the world: a list (ui/chestlist.js), not the window. The saddlebags and the vehicles (opts) keep the window
+    if (!opts && Array.isArray(tile) && game.glist && !chestWindow) {
+      if (chestOpts) chestDone();
+      openChestList(game, game.glist, chest, tile, () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } });
+      if (game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
+      return;
+    }
     if (chestOpts && chestOpts !== opts) chestDone();   // (another one takes the window: the one before is closed)
     chestOpts = opts;
     chestUI.open(chest, tile, onChange, opts || {});
