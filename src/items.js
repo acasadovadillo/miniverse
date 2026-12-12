@@ -395,6 +395,9 @@ const GARMENT_ITEMS = {
   wolf_lined_coat: { wear: 'outer', dye: '#4e4a42' },   // (Plan R3-5: the wool coat lined with a wolf's hide)
 };
 Object.assign(ITEMS, GARMENT_ITEMS);
+// (phase 4 of the weight inventory: an empty sack; filled with 40 at the water mill or the silo it is a big thing, carry-items.js)
+ITEMS.grain_sack = { stack: 16 };
+defineNames({ grain_sack: ITEMS.grain_sack }, 'item');
 defineNames(GARMENT_ITEMS, 'item');
 // What each garment does for the body (docs/planes/gta/PLAN-E-cuerpo-aspecto.md §3.1): warm (insulation points), rain
 // (0..1 rainproof share), shade (sun shade) and work (the share of the torso's dirt it takes). One source of truth, the

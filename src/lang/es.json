@@ -5809,5 +5809,18 @@
  "health.cold": "Resfriado",
  "health.cold.incubating": "algo se está incubando",
  "health.cold.sick": "estás resfriado (la cama y la comida caliente ayudan)",
- "npc.remark.coughing": ["¡Tápate la boca, {name}, por favor!", "Esa tos… a la cama, un caldito caliente y listo.", "No te acerques mucho, que ya tengo bastante con lo mío."]
+ "npc.remark.coughing": ["¡Tápate la boca, {name}, por favor!", "Esa tos… a la cama, un caldito caliente y listo.", "No te acerques mucho, que ya tengo bastante con lo mío."],
+ "item.grain_sack": "Saco vacío",
+ "item.grain_sack.g": "m",
+ "item.grain_sack.desc": "De arpillera. Con uno, 40 de trigo, harina, maíz o heno van al hombro de una vez: mantén X en la noria o en el silo.",
+ "item.sack_trigo": "Saco de trigo",
+ "item.sack_trigo.g": "m",
+ "item.sack_harina": "Saco de harina",
+ "item.sack_harina.g": "m",
+ "item.sack_maiz": "Saco de maíz",
+ "item.sack_maiz.g": "m",
+ "item.sack_heno": "Saco de heno",
+ "item.sack_heno.g": "m",
+ "carry.sack_fill": "Llenar un saco ({n} de {item})",
+ "carry.sack_empty": "Vaciar el saco"
 }

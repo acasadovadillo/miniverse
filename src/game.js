@@ -786,7 +786,11 @@ export class Game {
   // Lo que se hace con lo apuntado (o null)
   actionFor(a) {
     switch (a.kind) {
-      case 'placed': return this.inB((a.o.layer === 'placed' && !a.o.unknown && this.ranch.objectAction(a.o)) || this.placedAction(a.o), a.o);
+      case 'placed': {
+        const ra = a.o.layer === 'placed' && !a.o.unknown && this.ranch.objectAction(a.o);
+        if (ra && a.o.placed === 'silo' && !ra.alt) { const s = this.carry.sackFill?.(a.o); if (s) ra.alt = s; }   // (sacks: carry.js)
+        return this.inB(ra || this.placedAction(a.o), a.o);
+      }
       case 'door': return this.doorAction(a.tile);
       case 'window': return this.windowAction(a.tile);
       case 'hearth': return this.inB(this.hearthAction(a.tile), { tile: a.tile, placed: 'chimenea', own: !!this.scene.ownAt?.('placed', ...a.tile) });
@@ -833,7 +837,7 @@ export class Game {
     const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: `${BUILDABLE[top.placed] ? 'Desmontar' : 'Recoger'} ${ITEMS[top.placed].name.toLowerCase()}`, run: () => this.pickUp(top) } : null;
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
-    if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: o.fixed ? null : pick };
+    if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
     if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || 'Sentarse', run: () => this.rest.sit(o), alt: o.fixed ? null : pick };

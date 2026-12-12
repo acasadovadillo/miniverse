@@ -13,7 +13,7 @@
 import { Inventory, HOTBAR, SLOTS } from './inventory.js';
 import { tracked, stamp, joins, blend, takeOrder, plain, sameStack } from './catch.js';
 import { ITEMS, LEGACY_ITEMS, CHESTS } from './items.js';
-import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, BAGS, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
+import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
 import { qualityOn, cleanCq, dayOfCq, starsOf, starText, whyOf, isGame, kgOf, slowOf, fieldDrops, kitchenList, partsList, warmAt, F, GUT_TTL } from './quality.js';
 import { reportFault } from './faults.js';
 import { BUILD_STATION_REACH } from './build.js';
@@ -539,7 +539,32 @@ export class Carry {
     const q = BULKY[id].prey ? this.cqAt(o.tile) : null, G = this.gutting;
     if (G && G.k === String(o.tile) && G.sc === this.game.scene) return { text: t('carry.gutting', { item }), run: () => {}, alt: { text: t('carry.gut'), hold: GUT_S, run: () => {} } };
     const text = q ? t('carry.carry_stars', { item, stars: starText(starsOf(q, this.now())), kg: kgOf(id, q) }) : t('carry.shoulder', { item });
-    return { text, run: () => this.take(o), alt: !BULKY[id].prey ? null : q && !q[1] ? { text: t('carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) } };
+    return { text, run: () => this.take(o), alt: BULKY[id].sack ? { text: t('carry.sack_empty'), hold: HOLD_X, run: () => this.emptySack(o) } : !BULKY[id].prey ? null : q && !q[1] ? { text: t('carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) } };
+  }
+  // Phase 4: an empty sack filled with SACK_N of what you have most of, at the water mill or the silo (X held; null: no)
+  sackFill(o) {
+    const g = this.game;
+    if (!this.bigNow || this.held || (o.placed !== 'noria' && o.placed !== 'silo') || !(g.inv.count('grain_sack') > 0)) return null;
+    const crop = SACKABLE.filter(c => g.inv.count(c) >= SACK_N).sort((a, b) => g.inv.count(b) - g.inv.count(a))[0];
+    if (!crop) return null;
+    return { text: t('carry.sack_fill', { n: SACK_N, item: ITEMS[crop].name.toLowerCase() }), hold: HOLD_X, run: () => {
+      if (this.held || g.inv.count('grain_sack') < 1 || g.inv.count(crop) < SACK_N) { Audio.error(); return; }
+      g.inv.remove('grain_sack', 1); g.inv.remove(crop, SACK_N);
+      this.set('sack_' + crop);
+      Audio.pickup();
+      g.onSave?.();
+    } };
+  }
+  // A sack put down, X held: into the backpack, and the empty sack too
+  emptySack(o) {
+    const g = this.game, why = this.notYours(o);
+    if (why) { this.say(why); Audio.error(); return; }
+    if (g.scene.unplace(o) === false) { Audio.error(); return; }
+    this.forget(o.tile);
+    const got = this.giveParts(o.placed);
+    g.gather.float(got.map(([m, n]) => `+${n} ${ITEMS[m].name}`).join(' · '), '#fff3c0');
+    Audio.pickup();
+    g.onSave?.();
   }
   // E on a station with something in the arms: the bench saws the log, the kitchen butchers the carcass (null: nothing)
   stationAction(o) {

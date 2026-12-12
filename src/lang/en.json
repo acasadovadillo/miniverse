@@ -5508,5 +5508,13 @@
  "health.cold": "Cold",
  "health.cold.incubating": "something's coming on",
  "health.cold.sick": "you have a cold (rest in bed and hot food help)",
- "npc.remark.coughing": ["Cover your mouth, {name}, for heaven's sake!", "That cough… go to bed, a hot soup and off you go.", "Don't come too close, I've got enough with my own."]
+ "npc.remark.coughing": ["Cover your mouth, {name}, for heaven's sake!", "That cough… go to bed, a hot soup and off you go.", "Don't come too close, I've got enough with my own."],
+ "item.grain_sack": "Empty sack",
+ "item.grain_sack.desc": "Burlap. With one, 40 of wheat, flour, maize or hay go on your shoulder in one load: hold X at the water mill or the silo.",
+ "item.sack_trigo": "Sack of wheat",
+ "item.sack_harina": "Sack of flour",
+ "item.sack_maiz": "Sack of maize",
+ "item.sack_heno": "Sack of hay",
+ "carry.sack_fill": "Fill a sack ({n} {item})",
+ "carry.sack_empty": "Empty the sack"
 }

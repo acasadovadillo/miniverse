@@ -495,6 +495,9 @@ const BUILD = {
     m.cyl('cloth', 0.23, 0.71, 0.01, 0.075, 0.075, 0.46, 10, [0, 0, Math.PI / 2]);   // (base at x 0.23, laid along -x)
     for (const x of [-0.12, 0.12]) m.box(dark, x - 0.015, 0.63, -0.07, x + 0.015, 0.8, 0.09);
   },
+  // (a full sack of grain, flour, maize or hay lying on its side along x, tied at the neck (−x): carry-items.js; on the
+  // shoulder it goes as the log does, carry3d.js HOLD.shoulder)
+  sack_trigo(m) { grainSack(m); }, sack_harina(m) { grainSack(m); }, sack_maiz(m) { grainSack(m); }, sack_heno(m) { grainSack(m); },
   // (an older game's excess at your feet: a full sack, tied at the neck; carry.js dropOverflow)
   sack(m) {
     m.cyl('tarp', 0, 0, 0, 0.24, 0.27, 0.5, 12).ball('tarp', 0, 0.5, 0, 0.24, 0.1, 0.24);
@@ -1345,6 +1348,12 @@ function rugModel(m, id, size) {
 // ---------- caché ----------
 const CACHE = new Map();
 // Modelo de algo, por su nombre: 'banco', 'crop:tomate:3', 'poi:templo', 'village:stall', 'treasure:1', 'tilled:0'…
+function grainSack(m) {
+  const r = 0.15;
+  m.cyl('tarp', 0.2, r, 0, r * 0.92, r, 0.36, 12, [0, 0, Math.PI / 2]);   // (from x 0.2 along −x)
+  m.ball('tarp', 0.2, r, 0, 0.05, r * 0.95, r * 0.95, 10).ball('tarp', -0.16, r, 0, 0.06, r * 0.8, r * 0.8, 10);
+  m.cyl('rope', -0.2, r, 0, 0.04, 0.04, 0.035, 8, [0, 0, Math.PI / 2]).cyl('tarp', -0.235, r, 0, 0.045, 0.08, 0.09, 8, [0, 0, Math.PI / 2]);
+}
 export function getModel(name) {
   if (CACHE.has(name)) return CACHE.get(name);
   const m = new Model(), [kind, a, b, d] = name.split(':');

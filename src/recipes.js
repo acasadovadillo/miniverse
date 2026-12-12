@@ -122,6 +122,7 @@ export const RECIPES = [
   R('mano', 'salt_lick', 1, [['piedra', 4], ['salt', 4]]),
 
   R('telar', 'tela', 1, [['fibra', 4]]),
+  R('telar', 'grain_sack', 2, [['tela', 2], ['cuerda', 1]]),   // (phase 4: sacks of 40, carry-items.js)
   R('telar', 'tela', 2, [['lana', 1]], { id: 'tela_lana' }),
   R('banco', 'regadera', 1, [['lingote_cobre', 1], ['tablas', 1]]),
   R('banco', 'cana', 1, [['tablas', 2], ['cuerda', 2]]),

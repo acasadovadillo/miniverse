@@ -61,7 +61,15 @@ export const BULKY = {
   // (the smugglers' strongbox, missions/strongbox.js: hugged to the chest. self: it is its own part, so with the slot inventory or in
   // creative it goes into the backpack as itself: Carry.giveParts)
   strongbox: { kg: 60, hold: 'front', slow: 0.6, self: true, parts: [] },
+  // (phase 4, docs/planes/gta/PLAN-C-peso.md §13: a sack of 40 grain, flour, maize or hay on the shoulder. Filled with an
+  // empty sack at the water mill or the silo (carry.js sackFill, X held); put down, X held empties it (the sack back too))
+  sack_trigo: { kg: 20, hold: 'shoulder', slow: 0.85, sack: 'trigo', parts: [['trigo', 40], ['grain_sack', 1]] },
+  sack_harina: { kg: 20, hold: 'shoulder', slow: 0.85, sack: 'harina', parts: [['harina', 40], ['grain_sack', 1]] },
+  sack_maiz: { kg: 22, hold: 'shoulder', slow: 0.85, sack: 'maiz', parts: [['maiz', 40], ['grain_sack', 1]] },
+  sack_heno: { kg: 12, hold: 'shoulder', slow: 0.9, sack: 'heno', parts: [['heno', 40], ['grain_sack', 1]] },
 };
+export const SACK_N = 40;
+export const SACKABLE = ['trigo', 'harina', 'maiz', 'heno'];
 // The carcass each prey leaves (only the adults of these; birds, rabbits and the young drop their meat as before)
 export const CARCASS_OF = Object.fromEntries(Object.entries(BULKY).filter(([, b]) => b.prey).map(([id, b]) => [b.female ? b.prey + ':f' : b.prey, id]));   // ('ciervo:f': a hind's, with no antlers)
 // What a big thing is worth as things of the backpack: the log, 4 wood; a carcass, the most of each of its drops
@@ -120,7 +128,7 @@ export const VOLUME = {
   hueso: 0.3, manteca: 0.3, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
   huevo: 0.07, huevo_pato: 0.09, huevo_oro: 0.07, manzana: 0.25, pear: 0.25, cherry: 0.01, coco: 1.5, bayas: 0.2, pan: 1.5, leche: 1.1, leche_cabra: 1.1,
   nata: 0.5, queso: 0.6, queso_cabra: 0.6, mantequilla: 0.25, miel: 0.5, estofado: 1, calabaza: 8, cabbage: 2.5, potato: 0.2, garlic: 0.05, broad_bean: 0.02,
-  trigo: 0.5, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
+  trigo: 0.5, grain_sack: 0.6, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
   hacha_hierro: 3, pico_hierro: 4, guadana_hierro: 9, azada_hierro: 4, pala_hierro: 5, pala_llena: 9, hammer: 0.8, regadera: 8, cana: 3, cana_fibra: 3,
   red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, landing_net: 6,
   brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,

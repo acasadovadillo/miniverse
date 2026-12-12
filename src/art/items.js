@@ -8,6 +8,13 @@ import { modelIcon } from '../three/icons.js';
 const cache = new Map();
 
 const DRAW = {
+  // (an empty sack, folded: burlap, its neck tied with string)
+  grain_sack(R) {
+    const b = '#b89a6a', d = '#8a7048', l = '#d4bc8c';
+    R(3, 6, 10, 8, b); R(4, 5, 8, 1, b); R(3, 13, 10, 1, d); R(12, 6, 1, 8, d);
+    for (let y = 7; y < 13; y += 2) R(4, y, 8, 1, l);
+    R(6, 2, 4, 3, b); R(5, 4, 6, 1, '#5a4630'); R(7, 1, 2, 1, d);
+  },
   madera(R) {
     for (const [y, col] of [[9, '#8a5a30'], [4, '#9a6a3a']]) {
       R(2, y, 11, 5, col); R(2, y, 11, 1, '#b07a44'); R(2, y + 4, 11, 1, '#6a4422');
