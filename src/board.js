@@ -77,11 +77,13 @@ export class Board {
       const wanted = g.law?.posters() || [], up = wanted.length ? opts.push(t('law.poster.read')) - 1 : -1;
       const jobs = g.missions?.on ? 1 : 0;   // (the jobs, its second page: missions.js)
       if (jobs) opts.push(t('job.board'));
+      const races = g.races && !g.races.run ? opts.push(t('race.board')) - 1 : -1;   // (the time trials: races.js)
       opts.push(t('common.close'));
       const pick = await hud.ask(t('board.title'), t('board.ask'), opts);
       if (pick === opts.length - 1) break;
       if (pick === up) { await hud.say(t('board.name'), wanted.slice(0, 4).map(q => t('law.poster', { name: q.name, n: q.bounty }))); continue; }
-      if (jobs && pick === opts.length - 2) { await g.missions.board(); if (g.missions.active) break; continue; }
+      if (pick === races) { if (await g.races.board()) break; continue; }
+      if (jobs && pick === opts.length - 2 - (races >= 0 ? 1 : 0)) { await g.missions.board(); if (g.missions.active) break; continue; }
       const r = reqs[pick];
       if (r.done) continue;
       if (!this.canDeliver(r)) { Audio.error(); await hud.say(t('board.name'), [t('board.short', { what: countOf(r.item, Math.max(1, r.n - g.inv.count(r.item))) })]); continue; }

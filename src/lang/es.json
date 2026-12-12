@@ -6034,5 +6034,20 @@
   "lesson.anselmo.teach": "El secreto de lo de {a} es la paciencia. Y para {b}, barricas limpias. Siempre barricas limpias.",
   "lesson.anselmo.tomorrow": "Por hoy basta. Vuelve mañana, antes de que lleguen los de siempre.",
   "lesson.bruno.teach": "Coge el martillo así. Para {a}, en caliente y rápido; para {b}, más frío y con cuidado.",
-  "lesson.bruno.tomorrow": "Tus brazos ya han tenido bastante. Mañana."
+  "lesson.bruno.tomorrow": "Tus brazos ya han tenido bastante. Mañana.",
+  "race.board": "Retos contrarreloj",
+  "race.row": "Correr «{name}»",
+  "race.loop": "La vuelta al pueblo",
+  "race.sprint": "El camino del sur",
+  "race.rec": "{mode}: récord del pueblo {who} {t}, el tuyo {me}",
+  "race.mode.foot": "A pie",
+  "race.mode.horse": "A caballo",
+  "race.flag": "Bandera {n}/{m}",
+  "race.no_vehicle": "Los retos son a pie o a caballo",
+  "race.lost": "Reto anulado: te has salido del recorrido",
+  "race.changed": "Reto anulado: has cambiado de forma de ir",
+  "race.slow": "Reto anulado: demasiado tiempo",
+  "race.done": "Terminado en {t} (tu mejor: {old})",
+  "race.done_best": "Terminado en {t}: ¡tu mejor marca!",
+  "race.done_town": "Terminado en {t}: ¡el mejor del pueblo!"
 }

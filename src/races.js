@@ -1,0 +1,114 @@
+// Time trials with records on the board (PENDIENTES.md #7). From the village board you start a course: a countdown, then a
+// clock, and a string of flags to pass in order (the marked route points at the next one; within FLAG_R of it it counts).
+// On foot or on horseback (each with its own record); in a car, a cart or a boat it does not count. The best times are
+// written on the board, beside the village's (some neighbours have run it before you: the time to beat). Records are of
+// this player: the save (races).
+import { WALK_NODES } from './world/village.js';
+import { PEOPLE } from './neighbors.js';
+import { dxOf } from './world/planet.js';
+import { Audio } from './audio.js';
+import { hud } from './ui/hud.js';
+import { t } from './i18n.js';
+
+const FLAG_R = 3, MAX_S = 600, LOST_M = 160;
+// The courses: the flags (village nodes, or [x, y]) and the village's best (who, seconds) on foot and on horseback
+export const COURSES = {
+  loop: { flags: ['plaza', 'p29', 'p37', 'tavern_door', 'p46', 'door_bruno', 'road_s', 'door_dani', 'door_rosa', 'pond_s', 'board'], best: { foot: ['dani', 74], horse: ['paco', 41] } },
+  sprint: { flags: ['p29', 'p37', 'p46', 'p55', 'road_s'], best: { foot: ['lia', 31], horse: ['bruno', 19] } },
+};
+const at = f => (Array.isArray(f) ? f : WALK_NODES[f]);
+export const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+
+export class Races {
+  constructor(game) { this.game = game; this.best = {}; this.run = null; this.el = null; }
+  reset(save) { this.best = { ...(save.races || {}) }; this.stop(); }
+  save(out) { out.races = this.best; }
+
+  modeOf(p) { return p.aboard || p.boat || p.drive ? null : p.mount ? 'horse' : 'foot'; }
+  rows() {
+    const name = id => PEOPLE[id]?.name || id;
+    return Object.entries(COURSES).map(([k, C]) => {
+      const mine = this.best[k] || {}, line = m => {
+        const [who, s] = C.best[m], me = mine[m];
+        return t('race.rec', { mode: t(`race.mode.${m}`), who: name(who), t: clock(s), me: me ? clock(me) : '—' });
+      };
+      return { k, text: t(`race.${k}`), more: [line('foot'), line('horse')] };
+    });
+  }
+  // (board.js) The board's page of the courses: read the records, start one
+  async board() {
+    const R = this.rows(), opts = [...R.map(r => t('race.row', { name: r.text })), t('common.back')];
+    const pick = await hud.ask(t('race.board'), R.map(r => `${r.text}: ${r.more.join(' · ')}`).join('\n'), opts);
+    if (pick < 0 || pick >= R.length) return false;
+    return this.start(R[pick].k);
+  }
+  start(k) {
+    const g = this.game, p = g.player, mode = p && this.modeOf(p);
+    if (!mode) { Audio.error?.(); hud.toast?.(t('race.no_vehicle'), 'bad'); return false; }
+    const flags = COURSES[k].flags.map(at).filter(Boolean);
+    this.run = { k, mode, flags, i: 0, t: -3, x: p.x, y: p.y, beep: 3 };
+    this.show();
+    return true;
+  }
+  stop(why) {
+    if (this.run && why) hud.toast?.(t(`race.${why}`), 'bad');
+    if (this.run?.routed) this.game.route?.clear?.();
+    this.run = null;
+    if (this.el) this.el.hidden = true;
+  }
+  show() {
+    if (!this.el) {
+      this.el = document.createElement('div');
+      this.el.id = 'race-clock';
+      this.el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);font:700 22px/1.2 system-ui,sans-serif;color:#fff;background:rgba(20,16,12,.62);padding:6px 16px;border-radius:10px;z-index:9;pointer-events:none;text-align:center;text-shadow:0 1px 2px #000';
+      document.body.appendChild(this.el);
+    }
+    this.el.hidden = false;
+    this.paint();
+  }
+  paint() {
+    const r = this.run;
+    if (!r || !this.el) return;
+    this.el.textContent = r.t < 0 ? String(Math.ceil(-r.t)) : `${clock(r.t)} · ${t('race.flag', { n: r.i + 1, m: r.flags.length })}`;
+  }
+  aim() {
+    const r = this.run, f = r.flags[r.i];
+    r.routed = !!this.game.route?.set?.({ x: f[0], y: f[1], kind: 'point', name: t('race.flag', { n: r.i + 1, m: r.flags.length }) });
+  }
+  update(dt) {
+    const r = this.run, g = this.game, p = g.player;
+    if (!r) return;
+    if (!p || g.scene !== g.world || g.dying || p.down) return this.stop('lost');
+    if (r.t < 0) {
+      // (the countdown: standing where it began)
+      r.t += dt;
+      if (-r.t < r.beep - 1 && r.beep > 0) { r.beep--; Audio.tick?.(); }
+      if (Math.hypot(dxOf(p.x, r.x), p.y - r.y) > 2) { r.x = p.x; r.y = p.y; }
+      if (r.t >= 0) { r.t = 0; Audio.unlock?.(); this.aim(); }
+      return this.paint();
+    }
+    r.t += dt;
+    if (this.modeOf(p) !== r.mode) return this.stop('changed');
+    if (r.t > MAX_S) return this.stop('slow');
+    const f = r.flags[r.i], d = Math.hypot(dxOf(f[0], p.x), f[1] - p.y);
+    if (d > LOST_M) return this.stop('lost');
+    if (d <= FLAG_R) {
+      r.i++;
+      Audio.pickup?.();
+      if (r.i >= r.flags.length) return this.finish();
+      this.aim();
+    }
+    this.paint();
+  }
+  finish() {
+    const r = this.run, s = Math.round(r.t * 10) / 10, mine = (this.best[r.k] ||= {}), old = mine[r.mode], town = COURSES[r.k].best[r.mode][1];
+    if (!old || s < old) mine[r.mode] = s;
+    const key = s < town ? 'race.done_town' : !old || s < old ? 'race.done_best' : 'race.done';
+    if (r.routed) this.game.route?.clear?.();
+    this.run = null;
+    if (this.el) this.el.hidden = true;
+    Audio.unlock?.();
+    hud.toast?.(t(key, { t: clock(s), old: old ? clock(old) : '—' }), 'good');
+    this.game.onSave?.();
+  }
+}

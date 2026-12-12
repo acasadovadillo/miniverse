@@ -5727,5 +5727,20 @@
   "lesson.anselmo.teach": "The secret of the {a} is patience. And for the {b}, clean barrels. Always clean barrels.",
   "lesson.anselmo.tomorrow": "Enough for today. Come back tomorrow, before the regulars.",
   "lesson.bruno.teach": "Hold the hammer like this. For the {a}, hot and quick; for the {b}, cooler and careful.",
-  "lesson.bruno.tomorrow": "Your arms have had enough. Tomorrow."
+  "lesson.bruno.tomorrow": "Your arms have had enough. Tomorrow.",
+  "race.board": "Time trials",
+  "race.row": "Run «{name}»",
+  "race.loop": "Round the village",
+  "race.sprint": "The south road",
+  "race.rec": "{mode}: village best {who} {t}, yours {me}",
+  "race.mode.foot": "On foot",
+  "race.mode.horse": "On horseback",
+  "race.flag": "Flag {n}/{m}",
+  "race.no_vehicle": "Time trials are on foot or on horseback",
+  "race.lost": "Time trial called off: you left the course",
+  "race.changed": "Time trial called off: you changed how you were going",
+  "race.slow": "Time trial called off: too long",
+  "race.done": "Finished in {t} (your best: {old})",
+  "race.done_best": "Finished in {t}: your new best!",
+  "race.done_town": "Finished in {t}: the best in the village!"
 }
