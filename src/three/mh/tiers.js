@@ -13,6 +13,10 @@
 // (batch 4, eyes.js), so no cornea; a close-up's own skin program (the pores' map and a second, sharp shine on the T) hung
 // the graphics card 4 times out of 4 as the camera swung round to a face on the owner's Iris Plus, and 0 of 6 without it, and
 // showed little; no fade between levels (a discard turns the early depth test off in every frame).
+// The hair's soft pass the plan took from the lighter ones is already gone for everybody in the game (batch 3, ingame.js
+// WORLD_DROP). Measured 2026-12-12 (headless, 1000x553, noon, best of 4 rounds): 5 near 15.7 ms before, balanced 14.4,
+// performance 13.4, quality 15.4; 20 people 18.8, 16.3, 15.4, 19.0; no hang in 7 runs. From your own eyes (fov 70) the
+// near level now ends at about 5 m (it was 8): the same size on the screen as at 7 m on the shoulder camera.
 import * as THREE from 'three';
 import { apagada } from '../../opciones.js';
 
