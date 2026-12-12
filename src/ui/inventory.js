@@ -99,8 +99,8 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   // Vacíos, muestran en gris una prenda de ejemplo y su nombre.
   // (the coats' slot, outer, goes after encima: Plan E §3.1. The labels are read again on each refresh: wearSlotLabel)
   const wears = {}, LABEL = Object.fromEntries(WEAR_SLOTS.map(([k]) => [k, wearSlotLabel(k)]));
-  const SIDES = { 'inv-wear-l': ['cabeza', 'torso', 'encima', 'outer', 'piernas', 'pies'], 'inv-wear-r': ['pelo', 'espalda', 'interiorArriba', 'interiorAbajo', 'calcetines'] };
-  const SAMPLE = { cabeza: 'sombrero', torso: 'camisa', encima: 'chaleco', outer: 'wool_coat', piernas: 'pantalon', pies: 'botas', interiorArriba: 'camiseta_interior', interiorAbajo: 'calzoncillos', calcetines: 'calcetines', espalda: 'mochila', pelo: 'lazo' };
+  const SIDES = { 'inv-wear-l': ['cabeza', 'torso', 'encima', 'outer', 'piernas', 'pies', 'manos'], 'inv-wear-r': ['pelo', 'espalda', 'interiorArriba', 'interiorAbajo', 'calcetines'] };
+  const SAMPLE = { manos: 'gloves', cabeza: 'sombrero', torso: 'camisa', encima: 'chaleco', outer: 'wool_coat', piernas: 'pantalon', pies: 'botas', interiorArriba: 'camiseta_interior', interiorAbajo: 'calzoncillos', calcetines: 'calcetines', espalda: 'mochila', pelo: 'lazo' };
   for (const [col, slots] of Object.entries(SIDES)) for (const slot of slots) {
     const el = slotEl(-1, 'slot wear');
     el.dataset.wear = slot;

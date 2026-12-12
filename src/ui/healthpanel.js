@@ -1,7 +1,7 @@
 // The health panel (plan S1, docs/planes/PLAN-supervivencia.md), key O, as Project Zomboid's: a body silhouette with its
 // 17 zones coloured by their worst wound, the health, blood, pain and felt temperature, and each wound with what it has
 // (bleeding, bandaged, infected…) and the treatments you can give it with what you carry (wounds.js treat). It does not
-// stop the game. O or Esc close it. S2 will add each zone's temperature.
+// stop the game. O or Esc close it. S2: the core temperature and, on a zone, its felt temperature (bodytemp.js).
 import { t } from '../i18n.js';
 import { ITEMS } from '../items.js';
 import { Audio } from '../audio.js';
@@ -23,7 +23,10 @@ export function initHealthPanel(game) {
   const W = () => game.combat?.wounds;
   function zoneColor(z) {
     const ws = W()?.list.filter(w => w.z === z) || [];
-    if (!ws.length) return 'rgba(255,255,255,.14)';
+    if (!ws.length) {   // (no wound: the zone's felt temperature, blue when cold, orange when hot; bodytemp.js)
+      const c = W()?.temp?.zoneC(z);
+      return !Number.isFinite(c) ? 'rgba(255,255,255,.14)' : c < 0 ? 'rgba(80,140,255,.65)' : c < 8 ? 'rgba(120,170,255,.38)' : c > 34 ? 'rgba(255,130,60,.45)' : 'rgba(255,255,255,.14)';
+    }
     const worst = ws.reduce((a, w) => (w.s > a.s ? w : a));
     if (ws.some(w => W().bleedOf(w) > 0.01)) return '#d9302c';
     if (ws.some(w => W().infected(w))) return '#9b59b6';
@@ -65,6 +68,8 @@ export function initHealthPanel(game) {
       <div style="display:flex;gap:16px">${svg()}<div style="flex:1;min-width:0">
         ${stat('health.life', Math.round(S.health() * 100) + ' %')}${stat('health.blood', Math.round(S.blood) + ' %')}${stat('health.pain', esc(painWord(S.pain())))}
         ${Number.isFinite(feel) ? stat('health.temp', Math.round(feel) + ' °C') : ''}
+        ${S.temp ? stat('health.core', `<span style="color:${S.temp.stage() === 'ok' ? 'inherit' : S.temp.core < 37 ? '#8fb8ff' : '#ff9a5e'}">${S.temp.core.toFixed(1)} °C · ${esc(t('health.core.' + S.temp.stage()))}</span>`) : ''}
+        ${S.temp && focus ? stat('health.skin', Math.round(S.temp.zoneC(focus)) + ' °C') : ''}
         <div style="margin-top:8px">${rows || `<div style="opacity:.7;padding-top:6px">${esc(t(focus ? 'health.zone_fine' : 'health.no_wounds'))}</div>`}</div>
       </div></div>`;
   }

@@ -82,7 +82,7 @@ export function feelOf(env, out = {}) {
   const W = env.W || 0;
   const feel = air + T.warmK * W - clamp01((env.wet || 0) / 100) * T.wetK * (1 - (env.rain || 0)) - (env.raining ? T.rainK : 0);
   const hot = air + Math.max(0, W - T.heatW) - T.shadeK * (env.shade || 0);
-  out.airC = air;
+  out.airC = air; out.raw = feel;   // (raw: the feel uncapped, bodytemp.js)
   out.cold = clamp01((T.coldAt - feel) / T.coldSpan);
   out.heat = clamp01((hot - T.heatAt) / T.heatSpan);
   // What is shown (Tab, the diary) follows the same rule as the stress it explains: the cold side's feel while it is not
@@ -120,6 +120,7 @@ export const GARMENTS = {
   linen_shirt: { warm: 0.3, slot: 'torso' },
   wool_socks: { warm: 1, slot: 'calcetines' },
   lined_boots: { warm: 1.5, slot: 'pies' },
+  gloves: { warm: 1, slot: 'manos' },   // (S2: the only thing that keeps the hands warm, bodytemp.js)
   leather_apron: { warm: 0, work: 0.7, slot: 'encima' },
 };
 // Slots whose pieces never tear (hair accessories, the backpack, underwear)
@@ -140,7 +141,7 @@ export const TEAR_RATE = {
   hit: 0.6,                        // one random worn piece, once per hit taken
 };
 // Leather wears slower than cloth (× this on every source): the leather apron takes the work's wear and lasts
-export const TEAR_TOUGH = { leather_apron: 0.5, sheepskin_jacket: 0.6, wolf_lined_coat: 0.7, lined_boots: 0.6, botas: 0.6 };
+export const TEAR_TOUGH = { leather_apron: 0.5, sheepskin_jacket: 0.6, wolf_lined_coat: 0.7, lined_boots: 0.6, botas: 0.6, gloves: 0.6 };
 export const tearStage = t => (!(t >= TEAR.worn) ? 0 : t < TEAR.torn ? 1 : 2);
 export const tearMul = t => (t >= TEAR.rags ? TEAR.ragsWarm : t >= TEAR.torn ? TEAR.tornWarm : 1);
 

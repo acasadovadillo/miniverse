@@ -116,7 +116,7 @@ export const SHOPS = {
     get title() { return t('shop.title.marta'); }, hours: [17, 26],
     stock: [
       { id: 'wool_coat', price: 450, seasons: [2, 3] }, { id: 'sheepskin_jacket', price: 600, seasons: [3] },
-      { id: 'wool_socks', price: 90, seasons: [2, 3] }, { id: 'lined_boots', price: 280, seasons: [3] }, { id: 'gorro', price: 120, seasons: [2, 3] },
+      { id: 'wool_socks', price: 90, seasons: [2, 3] }, { id: 'lined_boots', price: 280, seasons: [3] }, { id: 'gloves', price: 140, seasons: [2, 3] }, { id: 'gorro', price: 120, seasons: [2, 3] },
       { id: 'linen_shirt', price: 120, seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] },
       // (her wool at a knitter's price, not buyPrice's 113: the socks are made of one and must cost more than it)
       { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },

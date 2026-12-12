@@ -5376,5 +5376,21 @@
  "controls.health": "Health: your body zone by zone, wounds, bleeding and infections, and how to treat them",
  "npc.opt.treat": "Treat my wounds ({price} 🪙)",
  "surgeon.wounds_money": "That comes to {price} coins. Come back when you have them, and keep pressure on it meanwhile.",
- "surgeon.wounds_done": "There: stitched, cleaned and bandaged. Keep it dry, eat well and rest."
+ "surgeon.wounds_done": "There: stitched, cleaned and bandaged. Keep it dry, eat well and rest.",
+ "item.gloves": "Gloves",
+ "item.gloves.desc": "Leather gloves lined with wool. Without them your hands freeze in winter.",
+ "item.gloves.plural": true,
+ "wear.slot.manos": "Hands",
+ "wound.frostbite": "Frostbite",
+ "needs.cold": "You froze to death",
+ "needs.heat": "You died of heatstroke",
+ "health.frostbite": "Your fingers have gone numb with cold: frostbite",
+ "health.core": "Body temperature",
+ "health.skin": "Skin here",
+ "health.core.ok": "normal",
+ "health.core.hypo1": "mild hypothermia",
+ "health.core.hypo2": "hypothermia",
+ "health.core.hypo3": "severe hypothermia",
+ "health.core.heat1": "heat exhaustion",
+ "health.core.heat2": "heatstroke"
 }

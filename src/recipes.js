@@ -218,6 +218,7 @@ export const RECIPES = [
   R('telar', 'linen_shirt', 1, [['tela', 2], ['fibra', 2]]),
   R('telar', 'wool_socks', 1, [['lana', 1]]),
   R('telar', 'lined_boots', 1, [['cuero', 2], ['lana', 1]]),
+  R('telar', 'gloves', 1, [['cuero', 1], ['lana', 1]]),
   R('telar', 'leather_apron', 1, [['cuero', 3]]),
   // (Plan R3-5: the wolf's hide, as a rug or as the lining of a winter coat)
   R('telar', 'wolf_rug', 1, [['wolf_hide', 1], ['tela', 1]]),

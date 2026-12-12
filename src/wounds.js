@@ -11,6 +11,7 @@
 // Only the player for now (NPCs: S7). Children are never hurt (nothing here touches them).
 import { ITEMS } from './items.js';
 import { apagada } from './opciones.js';
+import { BodyTemp } from './bodytemp.js';
 
 export const ZONES = ['head', 'neck', 'torso', 'belly', 'groin', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r',
   'thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'];
@@ -32,6 +33,7 @@ export const KINDS = {
   bite:     { bleed: 2,   clot: 1200, heal: 4,  slow: 0.5, floor: 0.2, pain: 0.6, load: 0.9, germ: 0.6,  treat: ['bandage', 'disinfect', 'stitch'] },
   puncture: { bleed: 3,   clot: 3600, heal: 5,  slow: 0.5, floor: 0.2, pain: 0.7, load: 1,   germ: 0.4,  treat: ['bandage', 'disinfect'] },
   fracture: { bleed: 0,   clot: 0,    heal: 14, slow: 0.5, floor: 0.3, pain: 0.9, load: 0.9, germ: 0,    treat: ['splint'] },
+  frostbite: { bleed: 0,  clot: 0,    heal: 8,  slow: 0.7, floor: 0,   pain: 0.5, load: 0.6, germ: 0.2,  treat: ['bandage', 'disinfect'] },
   burn:     { bleed: 0,   clot: 0,    heal: 5,  slow: 0.6, floor: 0,   pain: 0.7, load: 0.8, germ: 0.3,  treat: ['bandage', 'disinfect'] },
 };
 // What each treatment uses
@@ -53,12 +55,13 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export class Wounds {
-  constructor(game) { this.game = game; this.off = apagada('heridas'); this.clear(); }
-  clear() { this.list = []; this.blood = 100; this.sys = 0; this.at = now(); }
-  save() { return { l: this.list.map(w => ({ ...w })), b: Math.round(this.blood * 10) / 10, s: Math.round(this.sys * 1000) / 1000, at: Math.round(now()) }; }
+  constructor(game) { this.game = game; this.off = apagada('heridas'); this.temp = new BodyTemp(game); this.clear(); }
+  clear() { this.list = []; this.blood = 100; this.sys = 0; this.at = now(); if (this.temp) this.temp.core = 37; }
+  save() { return { l: this.list.map(w => ({ ...w })), b: Math.round(this.blood * 10) / 10, s: Math.round(this.sys * 1000) / 1000, c: this.temp.save(), at: Math.round(now()) }; }
   // old: the health an old save had (before wounds), taken as `sys` so that it comes back the same way
   reset(save, oldHp) {
     this.clear();
+    this.temp.reset(save?.c, save?.at);
     if (save && Array.isArray(save.l)) {
       this.list = save.l.filter(w => w && KINDS[w.k] && ZONES.includes(w.z)).slice(0, MAX_WOUNDS);
       this.blood = Number.isFinite(save.b) ? save.b : 100; this.sys = clamp01(+save.s || 0);
@@ -92,7 +95,7 @@ export class Wounds {
       const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : 1;
       k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5));
     }
-    return k;
+    return k * this.temp.slow();   // (hypothermia or heat: bodytemp.js)
   }
   // How the body shows it (three/actors.js woundBones): the arm with the worst wound (0 right, 1 left; fore: forearm or
   // hand, else the upper arm), held a little bent and covered by the other hand; the leg that hurts most, limped on (lk 0..1).
@@ -110,7 +113,7 @@ export class Wounds {
     return arm < 0 && leg < 0 ? null : { arm, fore, leg, lk: Math.min(1, lw * 1.5) };
   }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
-  noRun() { return this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
+  noRun() { return this.temp.noRun() || this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
   // ---- new wounds ----
   // dmg on the old health scale (HP_MAX): the wound is made so that it takes about that much now (the bleeding, later, more)
   add(z, k, dmg) {
@@ -155,6 +158,7 @@ export class Wounds {
   // fedOK: hunger and thirst high enough to mend; away: the time away (no bleeding, no fever checks)
   update(dt, fedOK, away = false) {
     if (this.off) { if (fedOK) this.sys = Math.max(0, this.sys - dt * OLD_REGEN); return; }
+    if (!away) this.temp.update(dt);
     const h = dt / 3600, t = now();
     for (const w of this.list) {
       const K = KINDS[w.k];

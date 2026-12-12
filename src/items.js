@@ -346,7 +346,7 @@ defineNames({ hammer: ITEMS.hammer }, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [
-  ['cabeza', 'Cabeza'], ['pelo', 'Pelo'], ['torso', 'Torso'], ['encima', 'Encima'], ['piernas', 'Piernas'], ['pies', 'Pies'],
+  ['cabeza', 'Cabeza'], ['pelo', 'Pelo'], ['torso', 'Torso'], ['encima', 'Encima'], ['piernas', 'Piernas'], ['pies', 'Pies'], ['manos', 'Manos'],
   ['interiorArriba', 'Interior arriba'], ['interiorAbajo', 'Interior abajo'], ['calcetines', 'Calcetines'], ['espalda', 'Espalda'],
 ];
 // The coats' slot (Plan E §3.1), over everything else, right after `encima`. Its label comes from the language files
@@ -390,6 +390,7 @@ const GARMENT_ITEMS = {
   linen_shirt: { wear: 'torso', dye: '#e6dcc4' },
   wool_socks: { wear: 'calcetines', dye: '#b8a688' },
   lined_boots: { wear: 'pies', dye: '#6a4a30' },
+  gloves: { wear: 'manos', dye: '#7a5434' },   // (S2: warm hands, bodytemp.js; not drawn on the body yet)
   leather_apron: { wear: 'encima', dye: '#7a5232' },
   wolf_lined_coat: { wear: 'outer', dye: '#4e4a42' },   // (Plan R3-5: the wool coat lined with a wolf's hide)
 };
