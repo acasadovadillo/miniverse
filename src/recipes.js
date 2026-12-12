@@ -28,6 +28,7 @@ export const RECIPES = [
   R('mano', 'tablas', 2, [['madera', 1]]),
   R('mano', 'cuerda', 1, [['fibra', 3]]),
   R('mano', 'mochila', 1, [['fibra', 8], ['cuerda', 2]]),
+  R('telar', 'mochila_grande', 1, [['cuero', 4], ['tela', 3], ['tablas', 2], ['cuerda', 3]]),
   R('mano', 'sombrero', 1, [['fibra', 6], ['cuerda', 1]]),
   R('mano', 'banco', 1, [['tablas', 6], ['piedra', 2]], { teach: 'Nilo' }),
   // La mesa de cantero, a mano como el banco: con ella cerca se construye lo de piedra (pieces.js) y en ella se hace

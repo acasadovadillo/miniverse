@@ -376,6 +376,10 @@ Object.assign(ITEMS, {
   corona_flores: { name: 'Corona de flores', desc: 'Flores trenzadas alrededor de la cabeza.', wear: 'pelo', dye: '#e86aa0' },
   hijab: { name: 'Hiyab', desc: 'Pañuelo que cubre el pelo y el cuello y deja la cara a la vista.', wear: 'cabeza', dye: '#1c1c22' },
   mochila: { name: 'Mochila', desc: 'Póntela a la espalda y podrás llevar 27 cosas más. Sin ella solo llevas lo que cabe en las manos y los bolsillos. También se deja en el suelo, llena, como un cofre que se lleva.', wear: 'espalda', bag: 27, dye: '#8a5a34', place: 'furniture' },
+  // (the big one, of leather on a wooden frame: twice the litres; docs/planes/PLAN-mochila-volumen.md)
+  mochila_grande: { name: 'Mochila grande', desc: 'De cuero sobre un armazón de madera: el doble de sitio que la pequeña.', wear: 'espalda', bag: 27, dye: '#6a4a2c', place: 'furniture' },
+  // (what did not fit in the backpack of an older game, left at your feet: a chest that goes once it is emptied, carry.js)
+  sack: { name: 'Saco', desc: 'Lo que no te cabía en la mochila. Vacíalo y desaparece.', place: 'furniture', stack: 1, hide: true },
 });
 // ---------- The new garments (Plan E §3.1, phase E2): English ids, names and descriptions from the language files ----------
 // Woven at the loom with no plan (recipes.js) and sold by Marta, by season (economy.js). Drawn in
@@ -466,7 +470,7 @@ Object.assign(ITEMS, {
   comoda: { name: 'Cómoda', desc: 'Tres cajones grandes con tiradores de latón. Guarda 18 montones de cosas: ábrela con E.', place: 'furniture' },
 });
 // Lo que guarda cosas dentro (se abre con E): cuántos montones y cómo se dice
-export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
+export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mochila_grande: [40, 'la mochila grande'], sack: [60, 'el saco'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
 // Armaduras: casco, peto, grebas y botas de cobre, hierro y oro, que se forjan en el yunque y se llevan puestas en
 // los huecos de la ropa (cabeza, encima, piernas y pies). armor: lo que protege (cada punto quita un 4 % del daño,
 // como en Minecraft); dur: los golpes que aguanta

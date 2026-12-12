@@ -318,6 +318,7 @@ const WEAR_DRAW = {
     R(5, 2, 1, 1, '#d8b878'); R(10, 2, 1, 1, '#d8b878'); R(7, 12, 1, 1, '#d8b878'); R(10, 12, 1, 1, '#d8b878');
   },
   mochila(R, g, c) { R(3, 3, 10, 12, c.b); R(3, 3, 10, 4, c.d); R(5, 9, 6, 4, c.d); R(7, 6, 2, 2, '#c8a048'); R(4, 2, 1, 2, c.d); R(11, 2, 1, 2, c.d); },
+  mochila_grande(R, g, c) { R(2, 1, 12, 3, '#d8cfbc'); R(2, 2, 12, 1, '#b8ad96'); R(3, 4, 10, 11, c.b); R(3, 4, 10, 4, c.d); R(5, 10, 6, 4, c.d); R(7, 7, 2, 2, '#c8a048'); R(2, 3, 1, 13, '#6a4a2a'); R(13, 3, 1, 13, '#6a4a2a'); },
 };
 // Armaduras: cada pieza con su forma, del color del metal (con brillo)
 const ARMOR_DRAW = {

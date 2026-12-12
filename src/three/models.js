@@ -485,6 +485,21 @@ const BUILD = {
     m.ball('brass', 0, 0.33, 0.14, 0.022, 0.022, 0.012);
     for (const x of [-0.09, 0.09]) m.box(dark, x - 0.02, 0.02, -0.13, x + 0.02, 0.42, -0.1);
   },
+  // (the big one: taller and deeper, on a wooden frame, a bedroll strapped on top)
+  mochila_grande(m) {
+    const bag = 'leather', dark = 'leatherD';
+    m.box(bag, -0.2, 0.04, -0.12, 0.2, 0.62, 0.16).box(dark, -0.21, 0.46, -0.13, 0.21, 0.64, 0.18).box(dark, -0.14, 0.12, 0.16, 0.14, 0.32, 0.21);
+    m.ball('brass', 0, 0.5, 0.185, 0.024, 0.024, 0.012);
+    for (const x of [-0.19, 0.19]) m.box('wood', x - 0.015, 0, -0.15, x + 0.015, 0.7, -0.12);
+    m.box('wood', -0.2, 0.02, -0.15, 0.2, 0.05, -0.12);
+    m.cyl('cloth', 0.23, 0.71, 0.01, 0.075, 0.075, 0.46, 10, [0, 0, Math.PI / 2]);   // (base at x 0.23, laid along -x)
+    for (const x of [-0.12, 0.12]) m.box(dark, x - 0.015, 0.63, -0.07, x + 0.015, 0.8, 0.09);
+  },
+  // (an older game's excess at your feet: a full sack, tied at the neck; carry.js dropOverflow)
+  sack(m) {
+    m.cyl('tarp', 0, 0, 0, 0.24, 0.27, 0.5, 12).ball('tarp', 0, 0.5, 0, 0.24, 0.1, 0.24);
+    m.cyl('rope', 0, 0.58, 0, 0.06, 0.06, 0.05, 8).cyl('tarp', 0, 0.62, 0, 0.05, 0.11, 0.12, 8);
+  },
   antorcha(m) {
     m.cyl('dark', 0, 0, 0, 0.04, 0.03, 1.05, 6).cyl('rope', 0, 0.92, 0, 0.055, 0.06, 0.14, 8);
     m.fire(0, 1.08, 0, 0.7).light(0, 1.25, 0, { color: '#ffa850', intensity: 3.2, range: 9, flicker: true, pool: 2.2 });

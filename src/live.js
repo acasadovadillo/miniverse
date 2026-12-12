@@ -27,7 +27,7 @@ import { CHUNK } from './world/gen.js';
 import { wrapIndex, PLANET, dxOf } from './world/planet.js';
 import { kitKey } from './kit.js';
 import { EMOTE_KINDS } from './social.js';
-import { BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
+import { holdOf, BULKY, BARROW, cleanBarrowKey, cleanCartKey } from './carry-items.js';
 import { unpackBd, BD_MAX } from './body.js';
 import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
@@ -169,8 +169,8 @@ class RemotePlayer extends Person {
     // arms are free)
     const ca = typeof st.ca === 'string' ? st.ca.slice(0, 120) : null;
     this.pushing = ca && ca.startsWith(BARROW.ID) ? cleanBarrowKey(ca) : null;
-    this.carrying = !this.pushing && ca && BULKY[ca] ? ca : null;
-    this.armsBusy = this.pushing ? 'push' : this.carrying && !this.mount && !this.boat ? BULKY[this.carrying].hold : null;
+    this.carrying = !this.pushing && ca && holdOf(ca) ? ca : null;   // (a big thing, or a thing in the hands: carry-items.js)
+    this.armsBusy = this.pushing ? 'push' : this.carrying && !this.mount && !this.boat ? holdOf(this.carrying) : null;
     // (em, ek, ei: their gestures, social.js. A new count is a new gesture; the first one that arrives is only noted, so
     // coming in does not replay an old gesture. It is always sent, 0 before the first one, so the first gesture of a
     // session is seen too. A game from before sends neither)

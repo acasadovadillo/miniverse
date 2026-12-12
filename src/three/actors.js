@@ -41,7 +41,7 @@ import { cartDriven, rollCart, setCollar } from './cart3d.js';
 import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
 import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
-import { BULKY } from '../carry-items.js';
+import { BULKY, holdOf } from '../carry-items.js';
 import { inBounds, distToPath } from '../world/village.js';
 // (saddlebags.js fillOf, read lazily as needs.js reads the gestures: a static import would pull the game's modules,
 // barrow.js and entities.js, into the drawing's)
@@ -1240,8 +1240,8 @@ export class Actors {
   // (carry3d.js), the player's copy takes its own materials (for the outline), and they go with it. In first person the
   // wheelbarrow is hidden with the body (engine.js draws its own); on the horse and in the boat it shows, as they do
   carried(m, e, P, scene) {
-    const id = e.carrying && BULKY[e.carrying] ? e.carrying : null;
-    const where = e.pushing ? 'push' : id ? (e.mount ? 'horse' : e.boat ? 'bow' : 'arms') : null;
+    const id = e.carrying && holdOf(e.carrying) ? e.carrying : null, big = !!(id && BULKY[id]);   // (or a thing in the hands: carry-items.js holdOf)
+    const where = e.pushing ? 'push' : id ? (e.mount ? (big ? 'horse' : null) : e.boat ? (big ? 'bow' : null) : 'arms') : null;
     const host = where === 'horse' ? m.horse : where === 'bow' ? m.boat : P;
     const key = where && where + '|' + (where === 'push' ? barrowName(e.pushing) : id);
     if (key === m.carriedKey && host === m.carriedHost && m.carriedId !== undefined) { if (where === 'push') this.pushTilt(m, e, scene); return; }
@@ -1561,7 +1561,7 @@ export class Actors {
     else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
     // (the arms busy: something big in them, or the wheelbarrow's grips; riding or rowing with a big thing, the hands are free. carry3d.js)
-    const busy = e.pushing ? 'push' : e.mount || e.boat || e.aboard ? null : e.armsBusy || (e.carrying && BULKY[e.carrying] ? BULKY[e.carrying].hold : null);
+    const busy = e.pushing ? 'push' : e.mount || e.boat || e.aboard ? null : e.armsBusy || (e.carrying ? holdOf(e.carrying) : null);
     if (busy === 'push') pushPose(P); else if (busy) holdPose(P, busy);
     // 3: in the air, the legs drawn up; crouched
     if (e.z - (e.floor || 0) > 0.03) {   // en el aire: con las piernas recogidas

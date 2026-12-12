@@ -95,6 +95,107 @@ export function weightOf(id) {
 // through here (the load, the list's rows and their order, the tooltip), so they always agree
 export const stackKg = s => (s ? (s.g > 0 && tracked(s.id) ? unitG(s) / 1000 : weightOf(s.id)) * (s.n || 1) + (s.sips > 0 ? s.sips * SIP_KG : 0) : 0);
 
+// ---------- volume and category (docs/planes/PLAN-mochila-volumen.md, the owner 2026-12-12) ----------
+// What goes where: a backpack holds so many litres and so many kg; the pockets (the hotbar's things that are not tools or
+// weapons, which hang from the body) POCKETS_L; what cannot go in any bag (by its category) is carried in the hands, one at
+// a time (WeightInventory: a slot of the hotbar, the only one that can be held then)
+export const BAGS = { mochila: { L: 25, kg: 20, comfort: 25 }, mochila_grande: { L: 50, kg: 35, comfort: 45 } };
+export const POCKETS_L = 3;
+// The sack an older game's excess goes down in (items.js; carry.js dropOverflow)
+export const SACK = 'sack';
+// The categories: bag, whether it goes in a bag (or the pockets); body, whether in the hotbar it hangs from the body or
+// the arm (no pocket room: tools, weapons, clothes taken off, a backpack by its strap). Their names: item.cat.<id>
+export const CATS = {
+  tool: { bag: true, body: true }, weapon: { bag: true, body: true }, bag: { bag: true, body: true },
+  ammo: { bag: true }, material: { bag: true }, food: { bag: true }, drink: { bag: true }, container: { bag: true },
+  seed: { bag: true }, plant: { bag: true }, clothing: { bag: true, body: true }, armor: { bag: true, body: true }, fish: { bag: true },
+  valuable: { bag: true }, bug: { bag: true }, tackle: { bag: true }, small: { bag: true }, light: { bag: true },
+  furnishing: { bag: false }, vehicle: { bag: false }, big: { bag: false },
+};
+// Litres each, where the rule by kind (volOf) is not enough: what the thing takes in a bag, packed as it would be
+export const VOLUME = {
+  madera: 3, tablas: 1.2, piedra: 0.4, fibra: 0.1, carbon: 0.5, cobre: 0.5, hierro: 0.5, oro: 0.4, lingote_cobre: 0.12, lingote_hierro: 0.13, lingote_oro: 0.07,
+  cuerda: 0.3, tela: 0.5, cuero: 0.8, piel: 3, lana: 1, lana_fina: 1, angora: 0.6, fieltro: 0.5, heno: 3, straw: 2, harina: 0.6, salt: 0.3,
+  hueso: 0.3, manteca: 0.3, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
+  huevo: 0.07, huevo_pato: 0.09, huevo_oro: 0.07, manzana: 0.25, pear: 0.25, cherry: 0.01, coco: 1.5, bayas: 0.2, pan: 1.5, leche: 1.1, leche_cabra: 1.1,
+  nata: 0.5, queso: 0.6, queso_cabra: 0.6, mantequilla: 0.25, miel: 0.5, estofado: 1, calabaza: 8, cabbage: 2.5, potato: 0.2, garlic: 0.05, broad_bean: 0.02,
+  trigo: 0.5, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
+  hacha_hierro: 3, pico_hierro: 4, guadana_hierro: 9, azada_hierro: 4, pala_hierro: 5, pala_llena: 9, hammer: 0.8, regadera: 8, cana: 3, cana_fibra: 3,
+  red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, landing_net: 6,
+  brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
+  caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
+  hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4,
+  spoon: 0.01, jig: 0.01, worm: 0.002, cut_bait: 0.05, seaweed: 0.3, mussel: 0.05, seashell: 0.05, pearl: 0.001, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
+  pear_sapling: 4, cherry_sapling: 4,
+  // (what goes in the hands: only shown, it never goes in a bag)
+  lampara: 15, candelabro: 40, maceta: 10, cojin: 20, strongbox_open: 40, wolf_rug: 20,
+};
+// The category of those the rule by kind (catOf) would get wrong
+export const CATEGORY = {
+  flecha: 'ammo', vela: 'light', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
+  alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
+  cepillo: 'small', herraduras: 'small', soap: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
+  worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
+  water_jug: 'container', fuel_can: 'container', fuel_can_empty: 'container', frasco: 'container', calavera: 'valuable', huevo_oro: 'valuable',
+};
+const RUG_L = { '1x1': 12, '1x2': 18, '2x2': 25, '2x3': 35, '3x4': 60 };
+const ARMOR_L = { casco: 5, peto: 14, grebas: 6, botas: 4 };
+export function catOf(id) {
+  if (CATEGORY[id]) return CATEGORY[id];
+  const d = ITEMS[id];
+  if (!d) return 'material';
+  if (BULKY[id] || d.bulky) return 'big';
+  if (d.vehicle) return 'vehicle';
+  if (d.armor) return 'armor';
+  if (d.wear) return 'clothing';
+  if (d.place) return 'furnishing';   // (what is left of the things that are placed: the furniture and stations are built, buildables.js)
+  if (d.tool) return 'tool';
+  if (d.weapon || d.bow) return 'weapon';
+  if (d.fish) return 'fish';
+  if (d.drink) return 'drink';
+  if (d.canteen) return 'container';
+  if (d.food || d.potion || d.heal) return 'food';
+  if (d.seed || d.sapling) return 'seed';
+  if (d.flower) return 'plant';
+  if (d.gem || d.relic || d.fossil) return 'valuable';
+  if (d.bug) return 'bug';
+  if (d.lure || d.call) return 'tackle';
+  return 'material';
+}
+// Litres of one of a thing (a fish: by what it weighs, as water)
+export function volOf(id) {
+  if (VOLUME[id] !== undefined) return VOLUME[id];
+  const d = ITEMS[id];
+  if (!d) return 0.3;
+  if (BULKY[id]) return 200;
+  if (d.fish) return typicalG(id) / 1000 * 1.1;
+  if (d.armor) return ARMOR_L[d.piece] ?? 6;
+  if (d.rug) return RUG_L[(d.size || [1, 1]).join('x')] ?? 15;
+  if (d.wear) return d.wear === 'outer' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
+  if (d.seed || d.sapling) return 0.02;
+  if (d.bug || d.flower) return 0.05;
+  if (d.gem) return 0.005;
+  if (d.relic) return 0.03;
+  if (d.fossil) return 0.3;
+  if (d.potion) return 0.35;
+  if (/^carne_/.test(id)) return 0.5;
+  if (d.food) return 0.4;
+  if (d.place === 'wall') return 8;
+  if (d.place) return 15;
+  if (d.tool || d.weapon) return 3;
+  return 0.3;
+}
+// Litres of a whole stack (a fish of its own grams, as stackKg)
+export const stackL = s => (s ? (s.g > 0 && tracked(s.id) ? unitG(s) / 1000 * 1.1 : volOf(s.id)) * (s.n || 1) : 0);
+// Does it go in a bag (or the pockets)? Not: carried in the hands, one at a time
+export const bagOK = id => CATS[catOf(id)]?.bag !== false;
+// In the hotbar, does it hang from the body (no pocket room: tools, weapons, a bag carried by its strap)?
+export const onBody = id => !!CATS[catOf(id)]?.body;
+// How the arms hold it: a big thing, as it says (BULKY); a thing that goes in no bag, hugged in front; anything else, not
+export const holdOf = id => BULKY[id]?.hold || (ITEMS[id] && !bagOK(id) ? 'front' : null);
+// The bag worn (its litres and kg; null without one)
+export const bagOf = id => (id && BAGS[id]) || (id && ITEMS[id]?.bag ? BAGS.mochila : null);
+
 // The new ids, in ITEMS (their names and descriptions come from the language files: item.<id>, item.<id>.desc)
 const NEW = {};
 for (const id of Object.keys(BULKY)) NEW[id] = ITEMS[id] = { name: id, desc: '', place: 'furniture', stack: 1, bulky: true, hide: true };

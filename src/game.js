@@ -92,14 +92,14 @@ import { Live } from './live.js';
 import { Family } from './family.js';
 import { Settings } from './settings.js';
 import { apagada } from './opciones.js';
-import { savedLang, t, tList, formatMessage } from './i18n.js';
+import { savedLang, t, tList, formatMessage, noun } from './i18n.js';
 import { keys, clearKeys, dropSprint } from './input.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { Prompts } from './ui/prompts.js';
 import { kitOf, kitKey } from './kit.js';
 import { Carry, WeightInventory, weightMode } from './carry.js';
-import { BULKY, BARROW } from './carry-items.js';
+import { BULKY, BARROW, SACK, bagOK } from './carry-items.js';
 import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
 import { FuelPump, PUMP_ID } from './fuelpump.js';
@@ -849,8 +849,8 @@ export class Game {
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
-    if (CHESTS[o.placed] && o.placed !== 'mochila') return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => this.onChest?.(sc.chestAt(...o.tile), o.tile), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
-    if (o.placed === 'mochila') return { text: 'Abrir la mochila', run: () => this.onChest?.(sc.chestAt(...o.tile) || [], o.tile), alt: { text: this.inv.equip.espalda ? 'Recoger la mochila' : 'Ponerse la mochila', run: () => this.takeBackpack(o) } };
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => this.onChest?.(sc.chestAt(...o.tile), o.tile), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => this.onChest?.(sc.chestAt(...o.tile) || [], o.tile), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => this.takeBackpack(o) } };
     if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
   }
@@ -967,9 +967,11 @@ export class Game {
     const inside = sc.chestAt(...o.tile) || [], full = inside.some(Boolean);
     if (!inv.equip.espalda) {
       if (sc.unplace(o) === false) return;
-      inv.equip.espalda = { id: 'mochila', color: ITEMS.mochila.dye };
-      // (the weight inventory: to its list, whatever it already carried in its slots past the hotbar)
-      if (inv.weight) inside.forEach(s => { if (s && ITEMS[s.id]) inv.add(s.id, s.n, extraOf(s)); else if (s) inv.kept.push({ i: -1, s }); });
+      const bag = parsePlaced(sc.ownAt?.(o.layer || 'placed', ...o.tile) || '')[0] || o.placed;
+      inv.equip.espalda = { id: ITEMS[bag]?.bag ? bag : 'mochila', color: ITEMS[ITEMS[bag]?.bag ? bag : 'mochila'].dye };
+      // (the weight inventory: to its list, whatever it already carried in its slots past the hotbar; what does not fit, at
+      // your feet)
+      if (inv.weight) inside.forEach(s => { if (s && ITEMS[s.id]) { const left = inv.add(s.id, s.n, extraOf(s)); if (left) this.gather.throwOut(s.id, left, extraOf(s)); } else if (s) inv.kept.push({ i: -1, s }); });
       else inside.forEach((s, j) => { if (s && ITEMS[s.id]) inv.slots[HOTBAR + j] = s; else if (s) inv.kept.push({ i: HOTBAR + j, s }); });   // (lo de una versión más nueva, apartado: ver Inventory)
       inv.changed();
       Audio.pickup();
@@ -980,19 +982,20 @@ export class Game {
     this.pickUp(o);
   }
   // Is that backpack on the ground still there? (a scene without layers, the caves', has none: canPlace refuses it there)
-  backpackAt(o) { const sc = this.scene; return !!o?.tile && (!sc.ownAt || parsePlaced(sc.ownAt(o.layer || 'placed', ...o.tile) || '')[0] === 'mochila'); }
+  backpackAt(o) { const sc = this.scene; return !!o?.tile && (!sc.ownAt || !!ITEMS[parsePlaced(sc.ownAt(o.layer || 'placed', ...o.tile) || '')[0]]?.bag); }
   // Dejar en el suelo, delante, la mochila que llevas puesta, con todo lo que lleve dentro
   dropBackpack() {
     const p = this.player, sc = this.scene, inv = this.inv;
     if (!p || !inv.equip.espalda) return t('gui.inventory.no_bag');
     const tx = Math.floor(p.x + p.face.x * 1.1), ty = Math.floor(p.y + p.face.y * 1.1);
-    if (!sc.canPlace?.(tx, ty, 'mochila', p)) return t('gui.inventory.no_room_bag');
-    const list = inv.weight ? inv.listSlots() : null;   // (the weight inventory: its list, if it fits in the 27 of the backpack)
-    if (list && list.length > 27) return t('gui.inventory.bag_too_full');
-    sc.place(tx, ty, 'mochila', 0);
+    const bag = ITEMS[inv.equip.espalda.id]?.bag ? inv.equip.espalda.id : 'mochila', size = CHESTS[bag]?.[0] || 27;
+    if (!sc.canPlace?.(tx, ty, bag, p)) return t('gui.inventory.no_room_bag');
+    const list = inv.weight ? inv.listSlots() : null;   // (the weight inventory: its list, if it fits in the stacks of the backpack)
+    if (list && list.length > size) return t('gui.inventory.bag_too_full');
+    sc.place(tx, ty, bag, 0);
     const chest = sc.chestAt(tx, ty);
     // (it is put down whole or not at all: never one on the ground while the same one stays on the back)
-    if (!Array.isArray(chest)) { sc.unplace({ tile: [tx, ty], layer: 'placed', placed: 'mochila' }); return t('gui.inventory.no_room_bag'); }
+    if (!Array.isArray(chest)) { sc.unplace({ tile: [tx, ty], layer: 'placed', placed: bag }); return t('gui.inventory.no_room_bag'); }
     if (list) { list.forEach((i, j) => { chest[j] = inv.slots[i]; }); inv.slots.length = HOTBAR; }
     else for (let j = 0; j < 27; j++) { chest[j] = inv.slots[HOTBAR + j] || inv.takeKept(HOTBAR + j) || null; inv.slots[HOTBAR + j] = null; }   // (lo apartado que iba en ella, también)
     delete inv.equip.espalda;
@@ -1023,9 +1026,10 @@ export class Game {
     if (o.placed === 'cart' && (this.barrow.loaded(o.tile) || this.cart.hitched(o.tile))) { this.gather.float(t(this.cart.hitched(o.tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return false; }
     // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
-    if (!B && this.inv.room(id) < 1) { this.gather.float('No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return false; }
+    if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : 'No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return false; }
     if (this.scene === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(`Vacía ${MACHINES[o.placed]?.the || 'la máquina'} antes`, '#ffb0a0'); Audio.error(); return false; }
-    if (CHESTS[o.placed] && o.placed !== 'mochila' && this.scene.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(`Vacía ${CHESTS[o.placed][1]} antes`, '#ffb0a0'); Audio.error(); return false; }
+    if (o.placed === SACK) { if (this.scene.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (this.scene.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && this.scene.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(`Vacía ${CHESTS[o.placed][1]} antes`, '#ffb0a0'); Audio.error(); return false; }
     // (a compost bin with something in it is not moved; taken down, what is in it falls out: the compost, or what had not
     // rotted yet. The manure of an animal house is left on the ground)
     const spill = this.scene === this.world && (o.layer || 'placed') === 'placed' && o.tile ? this.ranch.spillOf(o) : null;

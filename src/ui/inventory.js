@@ -8,10 +8,10 @@ import { SLOTS, HOTBAR, extraOf } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { CharacterPreview } from '../three/preview.js';
 import { initPackList, toList } from './packlist.js';
-import { stackKg } from '../carry-items.js';
+import { stackKg, stackL, catOf, bagOK, onBody } from '../carry-items.js';
 import { foodDef } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
-import { t } from '../i18n.js';
+import { t, noun } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 
@@ -142,7 +142,11 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   const plain = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const give = id => {
     const inv = game.inv, n = ITEMS[id].stack;
-    if (inv.add(id, n) === n) { inv.slots[inv.selected] = { id, n, ...(ITEMS[id].wear && { color: ITEMS[id].dye }) }; inv.changed(); }
+    // (the weight inventory: only what fits, by litres and kg, or the hands; nothing fits, it says why. The slots: in hand)
+    if (inv.add(id, n) === n) {
+      if (inv.weight) { say(t(!bagOK(id) ? 'carry.hands_full' : inv.equip.espalda ? 'carry.no_room_bag' : 'carry.no_room_pockets', { item: noun('item', id) })); return; }
+      inv.slots[inv.selected] = { id, n, ...(ITEMS[id].wear && { color: ITEMS[id].dye }) }; inv.changed();
+    }
     picked = inv.slots.findIndex(s => s?.id === id);
     refresh();
   };
@@ -206,7 +210,10 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     $('inv-icon').src = itemIconUrl(s.id, s.color);
     $('inv-name').textContent = worn ? t('gui.inventory.item_worn', { item: def.name }) : def.name + (s.n > 1 ? ` ×${s.n}` : '');
     const restores = restoreText(foodDef(s)), clothes = clothesText(def, s) || catchText(s), all = stackKg(s);
-    say(def.desc + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') + (inv.weight ? ` ${t('gui.inventory.weight_each', { kg: Math.round(all / (s.n || 1) * 100) / 100, total: Math.round(all * 10) / 10 })}` : ''));
+    // (the weight inventory: its category, what one weighs and takes, and where it goes)
+    const L = stackL(s), each = s.n || 1, r1 = v => (v >= 1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+    const spec = inv.weight ? ` ${t('gui.inventory.spec', { cat: t('item.cat.' + catOf(s.id)), kg: r1(all / each), L: r1(L / each), totalKg: Math.round(all * 10) / 10, totalL: r1(L), n: each })} ${t(!bagOK(s.id) ? 'gui.inventory.goes_hands' : onBody(s.id) ? 'gui.inventory.goes_body' : 'gui.inventory.goes_bag')}` : '';
+    say(def.desc + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') + spec);
     $('inv-wearbtn').hidden = !def.wear;
     // Teñir: las prendas (puestas o en la mochila) se cambian de color tocando uno
     $('inv-dyes').hidden = !def.wear || !!def.noDye;   // (la armadura no se tiñe)

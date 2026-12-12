@@ -15,6 +15,7 @@ import { catchMark, catchText } from './catchmark.js';
 import { itemIconUrl } from '../art/items.js';
 import { HOTBAR } from '../inventory.js';
 import { packRows } from './packlist.js';
+import { stackL, stackKg, bagOK } from '../carry-items.js';
 import { t, noun } from '../i18n.js';
 import { shiftWithOther } from '../input.js';
 
@@ -208,6 +209,8 @@ export function initChestUI(game, { onClose }) {
     const want = Math.min(n, s.n), left = game.inv.add(s.id, want, extraOf(s)), rest = s.n - want + left;
     chest[i] = rest ? { ...s, n: rest } : null;
     if (left < want) game.freshness?.own();   // (gone off in the chest: it turns now)
+    // (nothing went: why, by litres, kg or the hands; carry.js)
+    if (left === want && game.inv.weight) { const I = game.inv, U = I.use(), one = stackL({ ...s, n: 1 }), w = stackKg({ ...s, n: 1 }); refuse(!bagOK(s.id) ? t('carry.hands_full') : t(I.bag && U.bagKg + w > I.bag.kg && U.bagL + one <= I.bag.L ? 'carry.bag_too_heavy' : I.bag ? 'carry.no_room_bag' : 'carry.no_room_pockets', { item: noun('item', s.id) })); }
     changed();
   }
   // n of the backpack's stack i (all of it, by default) to the chest: anywhere (where: null), to the slot where.at or
@@ -352,7 +355,7 @@ export function initChestUI(game, { onClose }) {
       lockHint();
       return true;
     },
-    close() { if (tile) game.chestlock?.release(); tile = scene = source = onChange = titleOf = may = fits = own = null; loadsEl.style.display = 'none'; endDrag(); },
+    close() { if (tile) game.chestlock?.release(); if (tile && scene) game.carry?.sackClosed?.(scene, tile); tile = scene = source = onChange = titleOf = may = fits = own = null; loadsEl.style.display = 'none'; endDrag(); },
     // src: lo que hay dentro, solo para lo que no está en una casilla: una función que lo devuelve
     // opts: { title, may } (the saddlebags: see game.onChest in menus.js); a vehicle's (carbox.js) also { kind (its compartments,
     // COMPARTMENTS), into (its name as a noun, for the hint), fits(chest, s, n, compartment, out) (how many of s its weight

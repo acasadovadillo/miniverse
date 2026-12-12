@@ -178,7 +178,7 @@ export class RealPerson {
     this.mhb.near.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
     this.hipY = this.mhb.hipY; this.height = this.grimeTall = this.mhb.height;
     this.fit = this.belt = null;
-    if (this.bag) { const k = this.bagKey; this.bagKey = undefined; this.setBag(k ? { color: k } : null); }
+    if (this.bag) { const k = this.bagKey; this.bagKey = undefined; this.setBag(k ? { id: k[0] === 'L' ? 'mochila_grande' : 'mochila', color: k.replace(/^L/, '') } : null); }
     this.mhFresh = true; this.dirty = true;
     return true;
   }
@@ -254,7 +254,7 @@ export class RealPerson {
   // La mochila a la espalda (item: { id, color }) o ninguna (null): se pone y se quita sin rehacer la persona (rehacerla son
   // 100-250 ms de tirón). Devuelve la nueva, si la hay, para que quien la dibuja le ponga sus materiales (ver actors.js)
   setBag(item) {
-    const k = item ? item.color || '#8a5a34' : null;
+    const k = item ? (item.id === 'mochila_grande' ? 'L' : '') + (item.color || '#8a5a34') : null;   // (the big one: its own shape)
     if (k === this.bagKey) return null;
     this.bagKey = k;
     if (this.bag) { this.bag.parent?.remove(this.bag); for (const o of this.bag.children) if (o.geometry !== BUCKLE_GEO) o.geometry.dispose(); this.bag = null; }
@@ -330,10 +330,11 @@ export class RealPerson {
   addBag(item) {
     const T = this.r.bones.torso, W = window.LOOK, { back, front, top } = this.bagFit();
     // (todo el cuero en una sola malla con su color por vértice, y la hebilla aparte: 2 llamadas en vez de 14)
-    const base = W.sobrio(item.color || '#8a5a34'), leather = base, dark = W.mix(base, '#1a120c', 0.38), parts = [];
+    const base = W.sobrio(item.color || '#8a5a34'), leather = base, dark = W.mix(base, '#1a120c', 0.38), parts = [], big = item.id === 'mochila_grande';
     const g = new THREE.Group(), box = (c, x0, y0, z0, x1, y1, z1, r) => { const B = new Builder(); B.tint(c); B.roundBox(x0, y0, z0, x1, y1, z1, r, { s: 1 }); parts.push(B.geometry()); };
-    const z = back + 0.012, y1 = top - 0.02, y0 = y1 - 0.36;
-    box(leather, -0.135, y0, z - 0.14, 0.135, y1, z, 0.035);                 // el cuerpo
+    const z = back + 0.012, y1 = top - 0.02 + (big ? 0.06 : 0), y0 = y1 - (big ? 0.56 : 0.36), X = big ? 0.165 : 0.135, D = big ? 0.21 : 0.14;
+    box(leather, -X, y0, z - D, X, y1, z, 0.035);                            // el cuerpo
+    if (big) { box('#d8cfbc', -0.19, y1 + 0.005, z - 0.15, 0.19, y1 + 0.115, z - 0.035, 0.05); box(W.mix(base, '#3a2a1a', 0.5), -0.18, y0 - 0.02, z + 0.002, -0.155, y1 + 0.05, z + 0.022, 0.006); box(W.mix(base, '#3a2a1a', 0.5), 0.155, y0 - 0.02, z + 0.002, 0.18, y1 + 0.05, z + 0.022, 0.006); }   // (the bedroll on top, the frame's two poles)
     box(dark, -0.14, y1 - 0.11, z - 0.15, 0.14, y1 + 0.012, z + 0.004, 0.03);   // la solapa
     box(dark, -0.09, y0 + 0.03, z - 0.165, 0.09, y0 + 0.15, z - 0.13, 0.012);   // el bolsillo
     const buckle = new THREE.Mesh(BUCKLE_GEO, BUCKLE); buckle.position.set(0, y1 - 0.11, z - 0.153); g.add(buckle);

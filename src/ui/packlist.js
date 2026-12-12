@@ -6,7 +6,7 @@
 import { ITEMS, conditionText } from '../items.js';
 import { tearStage } from '../clothing.js';
 import { HOTBAR } from '../inventory.js';
-import { stackKg, BULKY, HEAVY } from '../carry-items.js';
+import { stackKg, stackL, BULKY, HEAVY, POCKETS_L } from '../carry-items.js';
 import { itemIconUrl } from '../art/items.js';
 import { stateText } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
@@ -24,6 +24,7 @@ const CSS = `
 .pk-bar u { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, #d9b45a 0 4px, #7a5a24 4px 7px); opacity: .9; }   /* (what the arms carry, apart) */
 .pk-load b { flex: none; font: 500 16px/1 var(--font-title); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--cream); white-space: nowrap; }
 .pk-load.heavy b { color: #ffc86a; } .pk-load.over b { color: #ff8a6a; }
+.pk-vol { flex-wrap: wrap; } .pk-vol em { flex-basis: 100%; font-style: normal; font-size: 13px; color: var(--dim); text-align: right; } .pk-vol em[hidden] { display: none; }
 .pk-arms { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 8px; font-size: 15px; background: rgba(255, 178, 74, .12); box-shadow: inset 3px 0 0 var(--accent-2); border-radius: var(--r-s); }
 .pk-arms img { width: 30px; height: 30px; } .pk-arms span { flex: 1; } .pk-arms .btn { width: auto; flex: none; margin: 0; padding: 3px 10px; font-size: 15px; }   /* (not the global .btn width: 100%) */
 #pk-box { display: flex; flex-direction: column; gap: 5px; width: 428px; min-height: 120px; }
@@ -35,7 +36,7 @@ const CSS = `
 .pk-list.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }   /* (there is more below) */
 .pk-more { margin-top: -2px; font-size: 13px; text-align: center; color: var(--gold); pointer-events: none; }
 .pk-more[hidden] { display: none; }
-.pk-row { display: grid; grid-template-columns: 30px 1fr auto 62px; align-items: center; gap: 8px; min-height: 32px; padding: 1px 6px; font-size: 15px; background: rgba(0, 0, 0, .28); border: 1px solid transparent; border-radius: 4px; cursor: pointer; touch-action: none; }
+.pk-row { display: grid; grid-template-columns: 30px 1fr auto 104px; align-items: center; gap: 8px; min-height: 32px; padding: 1px 6px; font-size: 15px; background: rgba(0, 0, 0, .28); border: 1px solid transparent; border-radius: 4px; cursor: pointer; touch-action: none; }
 .pk-row { position: relative; }   /* (a garment's tear bar, under its name) */
 .pk-row .tear { position: absolute; left: 44px; width: 120px; bottom: 2px; height: 3px; background: #1a120c; pointer-events: none; }
 .pk-row .tear span { display: block; height: 100%; background: #a8865a; } .pk-row .tear.torn span { background: #7e4a2c; }
@@ -65,6 +66,24 @@ export function kindOf(id) {
 }
 const TABS = ['all', 'tools', 'materials', 'food', 'clothes', 'other'];
 const kg = n => Math.round(n * 10) / 10;
+const lit = n => (n >= 1 || n === 0 ? Math.round(n * 10) / 10 : Math.round(n * 100) / 100);
+// The backpack's litres (a bar) and kg, and the pockets' litres: what limits what goes in (carry.js WeightInventory). Red
+// over the limit (an older game, until its sack goes down)
+export function volLine(el, inv) {
+  const U = inv.use?.();
+  el.hidden = !U;
+  if (!U) return;
+  if (!el.firstChild) el.innerHTML = '<span></span><div class="pk-bar"><i></i></div><b></b><em></em>';
+  const [label, bar, num, sub] = el.children, bag = inv.bag, eps = 1e-6;
+  const r = bag ? U.bagL / bag.L : U.pocketL / POCKETS_L, over = bag ? U.bagL > bag.L + eps || U.bagKg > bag.kg + eps : U.pocketL > POCKETS_L + eps;
+  const cls = over ? 'over' : r > 0.85 || (bag && U.bagKg / bag.kg > 0.85) ? 'heavy' : '';
+  label.textContent = t(bag ? 'gui.inventory.vol_bag_label' : 'gui.inventory.vol_pockets_label');
+  bar.children[0].style.width = `${Math.min(1, r) * 100}%`;
+  bar.className = 'pk-bar ' + cls; el.className = 'pk-load pk-vol ' + cls;
+  num.textContent = t('gui.inventory.litres', { L: lit(bag ? U.bagL : U.pocketL), cap: bag ? bag.L : POCKETS_L });
+  sub.textContent = bag ? t('gui.inventory.vol_sub', { kg: kg(U.bagKg), capKg: bag.kg, L: lit(U.pocketL), cap: POCKETS_L }) : '';
+  sub.hidden = !bag;
+}
 
 // The load line: a bar that fills up to 150 % (the mark: 100 %), green, amber when loaded and red when overloaded; in
 // creative, "No limit"
@@ -96,7 +115,7 @@ function paintRows(list, inv, slots, picked, onRow) {
     const gone = stateText(s);
     name.textContent = ITEMS[s.id].name + (gone ? ` · ${gone}` : '');
     n.textContent = s.n > 1 ? `×${s.n}` : '';
-    w.textContent = inv.infinite ? '' : t('gui.inventory.kg', { kg: kg(stackKg(s)) });   // (creative: no limit, so no weights)
+    w.textContent = t('gui.inventory.kg_l', { kg: kg(stackKg(s)), L: lit(stackL(s)) });   // (what it weighs and takes: the backpack has a limit of both, creative too)
     el.title = ITEMS[s.id].name + (ITEMS[s.id].dur ? ` (${s.dur ?? ITEMS[s.id].dur}/${ITEMS[s.id].dur})` : ITEMS[s.id].canteen ? ` (${s.sips || 0}/${ITEMS[s.id].canteen})` : s.tear >= 40 ? ` (${conditionText(s)})` : catchText(s) ? ` (${catchText(s)})` : '');   // (a worn garment: its condition, Plan E §3.2)
     el.classList.toggle('sel', i === picked);
     rowTear(el, s);
@@ -132,11 +151,11 @@ export function initPackList(game, ui) {
   style();
   const box = document.querySelector('#s-inv .inv-bagbox'), top = document.createElement('div'), pack = document.createElement('div');
   top.id = 'pk-top'; pack.id = 'pk-box';
-  top.innerHTML = '<div class="pk-load"></div><div class="pk-arms" hidden><img alt=""><span></span><button class="btn" type="button"></button></div>';
+  top.innerHTML = '<div class="pk-load"></div><div class="pk-load pk-vol"></div><div class="pk-arms" hidden><img alt=""><span></span><button class="btn" type="button"></button></div>';
   pack.innerHTML = `<div class="pk-tabs"></div><div class="pk-list"></div><div class="pk-more" hidden></div><div class="pk-none" hidden></div>`;
   box.parentNode.insertBefore(top, box.previousElementSibling);   // (above "Backpack": the load is of everything, the hotbar too)
   box.prepend(pack);
-  const load = top.children[0], arms = top.children[1], tabs = pack.children[0], list = pack.children[1], more = pack.children[2], none = pack.children[3];
+  const load = top.children[0], vol = top.children[1], arms = top.children[2], tabs = pack.children[0], list = pack.children[1], more = pack.children[2], none = pack.children[3];
   let tab = 'all';
   for (const k of TABS) {
     const b = document.createElement('button');
@@ -177,6 +196,7 @@ export function initPackList(game, ui) {
     if (!inv.weight) return;
     const held = game.carry?.held;
     loadLine(load, inv, game.carry?.armsKg() || 0);   // (riding or rowing: 0, the horse or the boat carries it)
+    volLine(vol, inv);
     arms.hidden = !held;
     if (held) {
       const img = arms.children[0], url = itemIconUrl(held);
@@ -203,7 +223,7 @@ export function toList(inv, i) {
   if (!inv.weight || inv.cap <= HOTBAR || i >= HOTBAR) return false;
   const S = inv.slots, j = S.findIndex((s, k) => k >= HOTBAR && !s);
   if (j >= 0) inv.move(i, j);
-  else { S.push(S[i]); S[i] = null; inv.changed(); }
+  else { S.push(null); inv.move(i, S.length - 1); if (!S[S.length - 1]) { S.pop(); inv.changed(); } }   // (by move: as many as fit, carry.js)
   return true;
 }
 
@@ -215,12 +235,13 @@ export function packRows(parent, inv, onPick, { top = false, arms = 0, bind = nu
   let el = $('ch-pack');
   if (!el) {
     el = document.createElement('div'); el.id = 'ch-pack';
-    el.innerHTML = '<div class="pk-load"></div><div class="pk-list"></div><div class="pk-more" hidden></div>';
+    el.innerHTML = '<div class="pk-load"></div><div class="pk-load pk-vol"></div><div class="pk-list"></div><div class="pk-more" hidden></div>';
     parent.after(el);
   }
   loadLine(el.children[0], inv, arms);
-  if (top) el.children[1].scrollTop = 0;
-  paintRows(el.children[1], inv, rowsOf(inv), null, bind || (row => row.addEventListener('pointerdown', e => { e.preventDefault(); onPick(+row.dataset.i); })));
-  moreBelow(el.children[1], el.children[2]);
+  volLine(el.children[1], inv);
+  if (top) el.children[2].scrollTop = 0;
+  paintRows(el.children[2], inv, rowsOf(inv), null, bind || (row => row.addEventListener('pointerdown', e => { e.preventDefault(); onPick(+row.dataset.i); })));
+  moreBelow(el.children[2], el.children[3]);
   return el;
 }

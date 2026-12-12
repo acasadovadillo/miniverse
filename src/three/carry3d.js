@@ -5,7 +5,8 @@
 // backpack) and how the arms hold it.
 import * as THREE from 'three';
 import { getModel, modelMat, barrowSize, barrowName } from './models.js';
-import { BULKY } from '../carry-items.js';
+import { BULKY, holdOf } from '../carry-items.js';
+import { ITEMS } from '../items.js';
 
 // model name → [[material key, geometry]]: never released (the carried things, a few small ones, < 100 KB in all; and
 // each wheelbarrow with a load that has been pushed, some tens of KB each, a handful in a game)
@@ -25,8 +26,38 @@ function meshes(list) {
   for (const [key, geo] of list) { const o = new THREE.Mesh(geo, modelMat(key)); o.castShadow = true; o.receiveShadow = true; o.userData.shared = true; g.add(o); }
   return g;
 }
-// The thing as a group of meshes (the models are made with the ground at y = 0 and the centre in the origin)
-export function carriedModel(id) { return meshes(parts(id)); }
+// The thing as a group of meshes (the models are made with the ground at y = 0 and the centre in the origin). A thing that
+// goes in no bag, carried in the hands (carry.js, carry-items.js bagOK): its own model, made smaller if it is big, to
+// HANDS_MAX across; a rug, rolled up
+export function carriedModel(id) { return BULKY[id] ? meshes(parts(id)) : handsModel(id); }
+const HANDS_MAX = 0.75, HANDS = new Map(), RUG_INK = { alfombra: '#a04a3a', alfombra_persa: '#2e4a86', alfombra_rayas: '#c08a3a', alfombra_rombos: '#d8cfb4', alfombra_trenzada: '#8a6a4a', wolf_rug: '#7d7a76' };
+const RUG_MAT = new Map();
+function handsModel(id) {
+  const d = ITEMS[id];
+  if (d?.place === 'rug' || d?.rug) {   // (rolled: as long as its narrow side, about a hand thick)
+    const kind = d.rug || id, w = Math.min(1.2, (d.size?.[0] || 1) * 0.9), r = 0.07 + 0.012 * Math.min(6, (d.size?.[0] || 1) * (d.size?.[1] || 1));
+    let mat = RUG_MAT.get(kind);
+    if (!mat) RUG_MAT.set(kind, (mat = new THREE.MeshStandardMaterial({ color: RUG_INK[kind] || '#9a6a4a', roughness: 0.95 })));
+    const g = new THREE.Group(), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), mat);
+    o.rotation.z = Math.PI / 2; o.position.y = r; o.castShadow = true; o.userData.shared = true; o.userData.solid = false;
+    g.add(o);
+    return g;
+  }
+  const g = meshes(partsOf(id));
+  let k = HANDS.get(id);
+  if (k === undefined) {
+    const box = new THREE.Box3();
+    for (const [, geo] of partsOf(id)) { geo.computeBoundingBox(); box.union(geo.boundingBox); }
+    const size = box.isEmpty() ? 0 : Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z);
+    k = { s: size > HANDS_MAX ? HANDS_MAX / size : 1, y: box.isEmpty() ? 0 : -box.min.y };
+    HANDS.set(id, k);
+  }
+  const inner = new THREE.Group();
+  for (const c of [...g.children]) inner.add(c);
+  inner.scale.setScalar(k.s); inner.position.y = k.y * k.s;
+  g.add(inner);
+  return g;
+}
 // Any model of models.js as a group of meshes, its geometries shared (the driven cart: cart3d.js)
 export const modelMeshes = name => meshes(partsOf(name));
 
@@ -50,7 +81,7 @@ export const ARMS = {
   front: { R: [-0.42, 0, -0.18], L: [-0.42, 0, 0.18], fR: -0.95, fL: -0.95 },
 };
 export function placeCarried(o, id, fit) {
-  const H = HOLD[BULKY[id].hold] || HOLD.across, [x, y, z] = H.pos;
+  const H = HOLD[holdOf(id)] || HOLD.across, [x, y, z] = H.pos;
   o.position.set(x, fit.top + y, z);
   o.rotation.set(...H.rot, 'YXZ');
   o.scale.set(...H.scale);
@@ -77,10 +108,10 @@ export const VIEW = {
 const TAN = Math.tan(35 * Math.PI / 180);   // (half the first person field of view, 70°)
 const TIP_AT = -0.45, EDGE = -0.8;           // (how high the hooves and the top of its body go: fractions of half the screen, down)
 export function carriedView(id) {
-  const V = VIEW[BULKY[id].hold] || VIEW.across, g = new THREE.Group(), o = carriedModel(id);
+  const V = VIEW[holdOf(id)] || VIEW.across, g = new THREE.Group(), o = carriedModel(id);
   o.traverse(q => { if (q.isMesh) q.castShadow = false; });
   o.rotation.set(...V.rot, 'YXZ'); o.scale.set(...V.scale);
-  const M = BULKY[id].prey && getModel(id + ':held'), tip = M?.tip, T = M?.trunk || [], L = M?.legs || [];
+  const M = BULKY[id]?.prey && getModel(id + ':held'), tip = M?.tip, T = M?.trunk || [], L = M?.legs || [];
   if (tip) {
     const e = new THREE.Euler(0, 0, 0, 'YXZ'), p = q => new THREE.Vector3(...q).multiply(o.scale).applyEuler(e), c = new THREE.Vector3();
     // (how far down it must go so that every point of a list is below a line of the screen: k, a fraction of half of it)
