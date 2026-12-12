@@ -68,7 +68,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
   const gestures = game.gestures = new Gestures(game);
   const glist = game.glist = new GList(game);   // (the GTA-style lists: ui/glist.js)
-  wheel.onWorn = () => openBag(game, glist, () => menus.toggleInventory());   // (E in the wheel: what is worn and the backpack)   // (Alt held: the gestures, src/ui/gestures.js)
+  wheel.onWorn = () => openBag(game, glist);   // (E in the wheel: what is worn and the backpack)   // (Alt held: the gestures, src/ui/gestures.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)
@@ -121,7 +121,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     quickPick: i => quick.pick(i),
     mapOpen: () => game.mode === 'map',
     mapZoom: d => menus.zoomMap(d),
-    bag: () => (menus.invOpen() ? menus.toggleInventory() : openBag(game, glist, () => menus.toggleInventory())),   // (I: the backpack as a list, ui/baglist.js)
+    bag: () => openBag(game, glist),   // (I: what you carry as a list, ui/baglist.js: there is no inventory screen)
     craft: () => menus.toggleCraft(),
     journal: () => menus.toggleJournal(),
     health: () => !game.combat?.wounds?.off && (game.healthPanel ||= initHealthPanel(game)).toggle(),

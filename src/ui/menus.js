@@ -14,6 +14,7 @@ import { aimLock } from '../input.js';
 import { initInventoryUI } from './inventory.js';
 import { initCraftingUI } from './crafting.js';
 import { openChestList } from './chestlist.js';
+import { openBag } from './baglist.js';
 import { initChestUI } from './chest.js';
 import { initLoadMeter } from './loadmeter.js';
 import { BodyChip } from './bodychip.js';
@@ -1040,11 +1041,11 @@ export function initMenus(game) {
     const listOn = () => !!game.glist?.open && !!game.glist.spec?.chest;
     const { isOpen, close, closeAll } = wins;
     wins.isOpen = id => (id === 's-chest' && listOn()) || isOpen(id);
-    wins.close = id => { if (id === 's-chest' && listOn()) game.glist.close(); return close(id); };
-    wins.closeAll = () => { if (listOn()) game.glist.close(); return closeAll(); };
+    wins.close = id => { if (id === 's-chest' && listOn()) game.glist.close(true); return close(id); };
+    wins.closeAll = () => { if (listOn()) game.glist.close(true); return closeAll(); };
   }
   const invUI = initInventoryUI(game, { onClose: () => wins.close('s-inv'), onCraft: () => openCraft() });
-  const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => wins.open('s-inv') });
+  const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => { wins.close('s-craft'); openBag(game, game.glist); } });   // (what you carry: a list, ui/baglist.js)
   const chestUI = initChestUI(game, { onClose: () => wins.close('s-chest') });
   let loadMeter = null;   // (the weight inventory, the default: carry.js; made the first time a game has it)
   const bodyChip = game.bodyChip = new BodyChip(game);   // (the chip under the bars, both HUDs: src/ui/bodychip.js)
@@ -1116,13 +1117,12 @@ export function initMenus(game) {
   let chestWindow = false;   // (the list's last row: the old window, this once)
   game.onChest = (chest, tile, onChange, opts = null) => {
     if (!chest || game.mode !== 'play') return;
-    // Every container is a list (ui/chestlist.js), not the window. A chest of the world (or the cart: only a title) keeps a
-    // last row with the old window; the vehicles and the saddlebags do not (their lock goes when the list closes)
+    // Every container is a list (ui/chestlist.js), not the window (plan part 6: no windows for what you carry)
     const plain = !opts || (Object.keys(opts).length === 1 && typeof opts.title === 'function');
     if (game.glist && !chestWindow) {
       if (chestOpts) chestDone();
-      game.glist.close();
-      const more = plain && Array.isArray(tile) ? () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } } : null;
+      game.glist.close(true);
+      const more = null;   // (no window any more: the list does all it did. chestWindow stays for the tests, pruebas.js)
       openChestList(game, game.glist, chest, Array.isArray(tile) ? tile : null, more, opts || {}, onChange);
       if (plain && Array.isArray(tile) && game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
       return;

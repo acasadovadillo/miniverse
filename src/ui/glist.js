@@ -16,6 +16,7 @@ export class GList {
   constructor(game) {
     this.game = game;
     this.el = null; this.spec = null; this.i = 0; this.items = []; this.eaten = new Set(); this.raf = 0;
+    this.stack = [];   // (the lists under a sub-list: Esc goes back to the one before, with its mark where it was)
   }
   get open() { return !!this.spec; }
   install() {
@@ -28,27 +29,34 @@ export class GList {
     window.addEventListener('keyup', e => { if (this.eaten.delete(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     window.addEventListener('wheel', e => { if (!this.spec) return; e.preventDefault(); e.stopImmediatePropagation(); this.step(e.deltaY > 0 ? 1 : -1); }, { capture: true, passive: false });
   }
-  show(spec) {
+  // sub: over the one open (a dye's colours, a category's items), which comes back with Esc or when a row's run returns false
+  show(spec, sub = false) {
     this.install();
     const p = this.game.player;
-    this.spec = { ...spec, at: spec.at === undefined && p ? { x: p.x, y: p.y } : spec.at };
+    if (sub && this.spec) { this.spec.i = this.i; this.stack.push(this.spec); } else if (this.spec) this.close(true);
+    this.spec = { ...spec, at: spec.at === undefined ? (sub && this.stack.length ? this.stack[this.stack.length - 1].at : p ? { x: p.x, y: p.y } : null) : spec.at };
+    if (sub && this.stack.length && spec.keep === undefined) this.spec.keep = this.stack[this.stack.length - 1].keep;
     this.i = 0;
     this.paint();
     Audio.tick?.();
     if (!this.raf) { const loop = () => { this.raf = this.spec ? requestAnimationFrame(loop) : 0; this.watch(); }; this.raf = requestAnimationFrame(loop); }
     return true;
   }
-  close() {
+  // One level (back to the list under it, if any) or, all, every one (walking away, Tab, I)
+  close(all = false) {
     if (!this.spec) return;
     const then = this.spec.onClose;
+    if (!all && this.stack.length) { this.spec = this.stack.pop(); this.i = this.spec.i || 0; then?.(); this.paint(); return; }
+    const under = this.stack.splice(0).reverse();
     this.spec = null;
     if (this.el) this.el.style.display = 'none';
     then?.();
+    for (const s of under) s.onClose?.();
   }
   watch() {
     const s = this.spec, p = this.game.player;
     if (!s) return;
-    if (!p || this.game.mode !== 'play' || (s.keep ? !s.keep() : s.at && Math.hypot(p.x - s.at.x, p.y - s.at.y) > AWAY)) this.close();
+    if (!p || this.game.mode !== 'play' || (s.keep ? !s.keep() : s.at && Math.hypot(p.x - s.at.x, p.y - s.at.y) > AWAY)) this.close(true);
   }
   key(e) {
     if (!this.spec || e.target?.closest?.('input,textarea,select')) return;
@@ -56,8 +64,8 @@ export class GList {
     const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); this.eaten.add(c); };
     if (c === 'ArrowUp' || c === 'ArrowDown') { eat(); this.step(MOVE[c]); return; }
     if (c === 'KeyE') { eat(); if (!e.repeat) this.pick(this.i); return; }
-    if (c === 'Escape') { eat(); this.close(); return; }
-    if (c === 'Tab' || c === 'KeyI') { eat(); if (!e.repeat) this.close(); }
+    if (c === 'Escape' || c === 'Backspace' || (c === 'ArrowLeft' && this.stack.length)) { eat(); if (!e.repeat) this.close(); return; }   // (back one, or shut)
+    if (c === 'Tab' || c === 'KeyI') { eat(); if (!e.repeat) this.close(true); }
   }
   step(d) {
     const n = this.items.length;
@@ -69,8 +77,9 @@ export class GList {
   pick(i) {
     const r = this.items[i];
     if (!r || r.dim || !r.run) { Audio.error?.(); return; }
-    const keep = r.run() !== false;
+    const was = this.spec, keep = r.run() !== false;
     if (!this.spec) return;
+    if (this.spec !== was) return;   // (it opened a sub-list)
     if (!keep) { this.close(); return; }
     this.paint();
   }
@@ -92,12 +101,13 @@ export class GList {
       const on = k === this.i;
       const d = box(on ? 'rgba(244,239,228,.95)' : 'rgba(30,27,22,.82)', `color:${on ? '#1c1a16' : r.dim ? '#8a8272' : '#f4efe4'};cursor:pointer;display:flex;justify-content:space-between;gap:12px`);
       const a = document.createElement('span'); a.textContent = r.text; d.appendChild(a);
+      if (r.swatch) a.insertAdjacentHTML('afterbegin', `<i style="display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:2px;vertical-align:-1px;border:1px solid rgba(0,0,0,.4);background:${r.swatch}"></i>`);
       if (r.note) { const b = document.createElement('span'); b.textContent = r.note; b.style.cssText = 'opacity:.7;font-weight:500'; d.appendChild(b); }
       d.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); this.i = k; this.pick(k); };
       el.appendChild(d);
     });
     const foot = box('rgba(20,18,14,.92)', 'font-size:12px;font-weight:500;color:#bfb39a;border-radius:0 0 6px 6px');
-    foot.textContent = t('glist.hint');
+    foot.textContent = t(this.stack.length ? 'glist.hint_back' : 'glist.hint');
     el.appendChild(foot);
     el.style.display = 'block';
   }
