@@ -271,14 +271,14 @@ export class Horse {
   held() { return (this.actKind === 'rear' || this.actKind === 'stumble') && this.game.time < this.actUntil; }
 
   // ---------- riding with weight (R4-1; the physics is horseride.js, moved by entities.js) ----------
-  // Before each mounted step (game.update). arcade: the setting (Ajustes › Juego › Montar, or ?montar=arcade)
-  prepRide(p, sc, arcade) {
+  // Before each mounted step (game.update). Always realistic: the arcade riding was removed (user, 2026-12-12)
+  prepRide(p, sc) {
     const R = p.ride, a = this.ridden;
     R.love = a ? a.love : 5; R.shod = !!a?.shod; R.breed = statsOf(a);
     const C = this.game.horsecare;
     R.bare = !!C?.bare(a);
     R.winded = this.noGallop(); R.noGallop = R.winded || !!C?.sore(a);   // (sore: the canter at most)
-    R.hold = this.held(); R.arcade = !!arcade;
+    R.hold = this.held();
     R.cartK = p.driving ? this.game.cart?.speedK?.() ?? 1 : 1;   // (the cart's load and the breed: cart.js)
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     if (tx === this.tileX && ty === this.tileY && sc === this.tileScene && R.on) return;

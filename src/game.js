@@ -1541,7 +1541,7 @@ export class Game {
     if (tired && keys.sprint) dropSprint();
     p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog(); p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
     if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (para /setidletimeout)
-    if (p.mount) this.horse.prepRide(p, this.scene, Settings.v.ride === 'arcade' || apagada('montar'));
+    if (p.mount) this.horse.prepRide(p, this.scene);
     if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)
     else p.update(dt, p.mount && this.horse.held() ? NO_KEYS : keys, this.scene);   // (a rearing or staggering horse: no control for a moment, horse.js)
     if (this.spectating) this.followSpectated();

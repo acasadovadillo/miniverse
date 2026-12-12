@@ -32,8 +32,6 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // And ui (not a part: ui/skin.js reads it): ?ui=madera, the wooden interface of before, for one version; ?ui=cristal, the
 // glass, whatever Settings › Look says
 // And menuart (not a part either: ui/keyart.js): ?menuart=winter, night, rider, summer-night… the picture behind the menus
-// Plan R4-1 (riding with weight, docs/planes/realismo/PLAN-R4-caballo.md): montar (?montar=arcade or =0: the horse turns
-// and brakes more sharply and never collects itself, whatever Ajustes › Juego › Montar says). Local only
 // And R4-2 (horsecare.js): cuidado (?cuidado=0: no hunger, thirst, shoe wear or soreness: shoes last for ever, horses eat nothing
 // at night and the horse's card is not shown). On the host it also stops the overnight care; the fields stay unused
 // And R4-3 (horsebreeds.js): razas (?razas=0: every horse is an average Spanish one, in how it goes and how it looks, and Rosa
@@ -113,7 +111,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
   cuerpo: null, frio: null, crecer: null, desgaste: null, comentarios: null,
-  vinculo: null, alforjas: null, montar: 'arcade', cuidado: null, razas: null, riendas: null, carro: null,
+  vinculo: null, alforjas: null, cuidado: null, razas: null, riendas: null, carro: null,
   tracks: null, wounds: null, naturebook: null,
   sentidos: null, manadas: null, calidad: null, routines: null,
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,

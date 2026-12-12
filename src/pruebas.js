@@ -15040,7 +15040,7 @@ async function soloTests(game) {
   };
   const first = CAM.first;   // (third person: the keys go with the camera, whatever it looks at)
   const riding = (name, fn) => test(name, async () => { CAM.first = false; try { await fn(); } finally { CAM.first = first; } });
-  await riding('montar peso (ride momentum): the gallop takes 2.8-3.6 s from a stop; letting go stops it in 0.9-1.2 s and 6 m at most; the opposite way at speed is a sliding stop; the arcade turns and brakes more', async () => {
+  await riding('montar peso (ride momentum): the gallop takes 2.8-3.6 s from a stop; letting go stops it in 0.9-1.2 s and 6 m at most; the opposite way at speed is a sliding stop', async () => {
     let r = rider(); r.go(2); let a = r.run(6, P => P.ride.v >= RIDE.speedOf(3) - 0.02);
     check(a.t > 2.8 && a.t < 3.6, `to the gallop: ${a.t.toFixed(2)} s`);
     check(r.P.gait === 2 && r.P.moving, `the gait: ${r.P.gait}`);
@@ -15055,10 +15055,6 @@ async function soloTests(game) {
     a = r.run(3, P => Math.abs(RIDE.headingErr(P.ride)) < 0.1); check(a.t < 1.3 && a.m < 1.2, `the turn on the haunches: ${a.t.toFixed(2)} s, ${a.m.toFixed(2)} m`);
     // From a walk, no slide
     r = rider(); r.go(0); r.run(3); r.stop(); r.K.down = true; r.run(2); check(!r.ev.length, `walking: ${r.ev}`);
-    // Arcade: it stops in two thirds, never slides, and turns 1.8 times as fast
-    r = rider(); r.R.arcade = true; r.go(2); r.run(6); const w = r.R.a; r.K.right = true; r.run(1 / 60); const da = Math.abs(r.R.a - w);
-    check(Math.abs(da - RIDE.turnRate(r.R.v) * 1.8 / 60) < 1e-3, `arcade turns ${da}`); r.stop(); a = r.run(3, P => P.ride.v === 0); check(a.t < 0.8 && a.m < 4, `arcade stops in ${a.t.toFixed(2)} s, ${a.m.toFixed(2)} m`);
-    r = rider(); r.R.arcade = true; r.go(2); r.run(6); r.stop(); r.K.down = true; r.run(3); check(!r.ev.length, `arcade slides: ${r.ev}`);
     // No control (rearing, staggering): at once
     r = rider(); r.go(2); r.run(6); r.R.hold = true; r.stop(); a = r.run(2, P => P.ride.v === 0); check(a.t < 0.4, `held: ${a.t}`);
   });
@@ -15200,7 +15196,6 @@ async function soloTests(game) {
       st({ ht: [99, 2] }); check(e().horseAct?.kind === 'slide', 'an act of a newer game');
     } finally { L.peers.delete('g1'); }
     // The setting, and the keys of the texts in both languages
-    const was = Settings.v.ride; try { Settings.v.ride = 'arcade'; p().mount = true; step(1 / 60); check(p().ride.arcade, 'the setting does not reach the horse'); Settings.v.ride = 'realistic'; step(1 / 60); check(!p().ride.arcade, 'realistic'); } finally { Settings.v.ride = was; p().mount = false; }
   });
   await riding('montar arte (riding art): the slide sits the horse back, the stumble drops its front; both put everything back; the rider leans with them', async () => {
     const h = horseModel('castano'), u = h.userData, play = (act, at) => { animateHorse(h, 0, 0, null, 1 / 60, 0, act ? { act, at } : null); };
@@ -15248,7 +15243,7 @@ async function soloTests(game) {
     const sold = SHOPS.rosa.stock.filter(e => e.horse); check(sold.map(e => `${e.horse} ${e.price}`).join() === 'espanol 3000,arabe 4800,breton 3600,asturcon 1800', `Rosa: ${sold.map(e => e.horse)}`);
     const was = getLang(); try { for (const l of ['en', 'es']) { setLang(l); for (const r of [...RACE_IDS, 'mestizo']) check(has(`horse.race.${r}`), `${l} ${r}`); } } finally { setLang(was); }
   });
-  await riding('caballo razas montar (breeds, riding): each gallops and canters at its own pace, with its own gait shown; the arcade too; the pony takes slopes 0.15 steeper; its breath, what it carries and its scares are its breed\'s', async () => {
+  await riding('caballo razas montar (breeds, riding): each gallops and canters at its own pace, with its own gait shown; the pony takes slopes 0.15 steeper; its breath, what it carries and its scares are its breed\'s', async () => {
     const stats = r => BREEDS.raceStats(r), at = (race, tier, set = {}, o = {}, secs = 9) => { const r = rider(o); r.R.breed = stats(race); Object.assign(r.R, set); r.go(tier); const seen = new Set(); r.run(secs, P => { seen.add(P.gait); return false; }); return { v: r.R.v, gait: r.P.gait, seen, r }; };
     for (const [race, gallop, canter] of [['espanol', 10.45, 7.6], ['arabe', 10.45 * 1.07, 7.6 * 1.035], ['breton', 10.45 * 0.84, 7.6 * 0.92], ['asturcon', 10.45 * 0.86, 7.6 * 0.93]]) {
       let a = at(race, 2); check(Math.abs(a.v - gallop) < 0.01 && a.gait === 2 && a.seen.has(1) && a.seen.has(3), `${race} gallop: ${a.v.toFixed(2)} ${a.gait} ${[...a.seen]}`);
@@ -15258,7 +15253,6 @@ async function soloTests(game) {
       a = at(race, 2, { love: 10 }); check(a.gait === 2, `${race} gallop, ten hearts: ${a.gait}`);
       a = at(race, 0); check(Math.abs(a.v - 3.4) < 0.01 && a.gait === 0, `${race} walk: ${a.v}`);
       a = at(race, 2, { winded: true, noGallop: true }); check(Math.abs(a.v - 5.6) < 0.01 && a.gait === 1, `${race} winded: ${a.v} ${a.gait}`);
-      a = at(race, 2, { arcade: true }); check(Math.abs(a.v - gallop) < 0.01, `${race} arcade: ${a.v}`);
       // (from the gallop to each lower gait, the one shown settles on it)
       for (const [t, g] of [[1, 3], [0, 0]]) { const b = at(race, 2).r; b.go(t); b.run(4); check(b.P.gait === g, `${race} down to ${g}: ${b.P.gait}`); }
     }

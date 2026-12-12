@@ -39,7 +39,6 @@ export function turnRate(v) {
   for (let i = 1; i < 5; i++) if (v < TURN_V[i]) return (TURN_D[i - 1] + (TURN_D[i] - TURN_D[i - 1]) * (v - TURN_V[i - 1]) / (TURN_V[i] - TURN_V[i - 1])) * DEG;
   return TURN.gallop * DEG;
 }
-export const ARCADE = { turn: 1.8, ease: 1.5 };
 // Heading error (degrees) from which it collects itself: down to the canter, to the trot, and the sliding stop (from a
 // canter up); standing, it pivots on its haunches until it is within PIVOT
 export const COLLECT = [70, 110, 135];
@@ -88,7 +87,7 @@ export const makeRide = () => ({
   // what the rider asks (Player.update): the wanted direction (a unit vector), the W tier, the speed factor (a potion, the bow)
   going: false, wx: 0, wy: 1, tier: 0, mul: 1, air: false, look: null,
   // what horse.js prepRide says
-  love: 5, breed: PLAIN, shod: false, bare: false, winded: false, noGallop: false, hold: false, arcade: false, ground: GROUND.open,
+  love: 5, breed: PLAIN, shod: false, bare: false, winded: false, noGallop: false, hold: false, ground: GROUND.open,
   // the caps and the brakes now
   k: 1, capWater: 3, grade: 0, capSlope: 3, hard: false, cliff: false, slopeT: 0, probeT: 0, obs: Infinity, obsLow: false, obsAt: null, max: Infinity, dodge: 0, dodgeAt: null,
   slide: 0, fence: false, blocked: false, target: 0, clears: false, dirt: 0,
@@ -110,7 +109,7 @@ const groundK = R => (R.shod ? R.ground.kShod : R.bare ? R.ground.kBare : 0) || 
 
 export function rideStep(R, dt) {
   let ev = '';
-  const arc = R.arcade, err0 = headingErr(R), err = R.dodge && Math.abs(err0) < DODGE_ERR ? wrap(err0 + R.dodge) : err0, e = Math.abs(err) / DEG, mul = R.mul;
+  const err0 = headingErr(R), err = R.dodge && Math.abs(err0) < DODGE_ERR ? wrap(err0 + R.dodge) : err0, e = Math.abs(err) / DEG, mul = R.mul;
   // The gait asked for, and the most that the ground, the slope, the water and its breath allow
   const ask = R.going ? TIER[R.tier] : -1, cap = Math.min(R.ground.cap, R.capSlope, R.capWater, R.winded ? 1 : 3, R.noGallop ? 2 : 3);
   const gait = Math.min(ask, cap), gk = gait === 3 ? groundK(R) * R.ground.kg : groundK(R);
@@ -129,7 +128,6 @@ export function rideStep(R, dt) {
   if (R.cliff || R.blocked) { target = 0; down = EASE; }
   if (R.slide) { target = 0; down = R.slide; }
   if (R.hold) { target = 0; down = HOLD; }
-  if (arc && down !== HOLD) down *= ARCADE.ease;
   R.target = target;
   if (R.air) { /* (in the air it goes on as it took off) */ }
   else if (R.v < target) R.v = Math.min(target, R.v + ACCEL * dt);
@@ -141,7 +139,7 @@ export function rideStep(R, dt) {
   if (R.going) R.look = null;
   else if (R.look !== null) { d = wrap(R.look - R.a); if (Math.abs(d) < 0.02 || R.v > 1) { R.look = null; d = 0; } }
   if (d && !R.slide && !R.hold) {
-    const max = turnRate(R.v) * R.ground.turn * (arc ? ARCADE.turn : 1) * (R.air ? AIR_TURN : 1) * dt;
+    const max = turnRate(R.v) * R.ground.turn * (R.air ? AIR_TURN : 1) * dt;
     R.a = wrap(R.a + (d > max ? max : d < -max ? -max : d));
     point(R);
   }
@@ -308,7 +306,7 @@ export function cartStep(R, dt) {
   let d = 0;
   if (R.going) { d = back ? wrap(err - Math.PI) : err; R.look = null; }
   if (d && !R.hold) {
-    const max = Math.min(turnRate(Math.abs(R.v)), TURN.trot * DEG) * CART_TURN * R.ground.turn * (R.arcade ? ARCADE.turn : 1) * (back ? 0.6 : 1) * dt;
+    const max = Math.min(turnRate(Math.abs(R.v)), TURN.trot * DEG) * CART_TURN * R.ground.turn * (back ? 0.6 : 1) * dt;
     R.a = wrap(R.a + (d > max ? max : d < -max ? -max : d));
     point(R);
   }

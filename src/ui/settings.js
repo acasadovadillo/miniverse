@@ -37,7 +37,6 @@ export const settingsRows = {
       set: v => Settings.setLang(v),
       desc: () => (getLangSetting() === 'auto' ? `${t('gui.settings.desc.lang')} ${t('gui.settings.language.auto_title', { lang: t('lang.name.' + autoLang()) })}.` : t('gui.settings.desc.lang')) },
     // Riding (Plan R4-1): the horse's real weight, or quicker turns and stops
-    { id: 'ride', group: G + 'play', key: 'ride', values: vals('ride', 'realistic', 'arcade'), get: () => (apagada('montar') ? 'arcade' : Settings.v.ride === 'arcade' ? 'arcade' : 'realistic'), off: forced('montar', () => apagada('montar')) },
     { id: 'hints', group: G + 'help', key: 'hints' },
     { id: 'remarks', group: G + 'help', key: 'remarks', show: () => !apagada('comentarios') },
   ],
