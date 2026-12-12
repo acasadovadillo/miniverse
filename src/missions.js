@@ -27,10 +27,11 @@ import { t, tHtml, has } from './i18n.js';
 import { apagada } from './opciones.js';
 import { drive } from './missions/drive.js';
 import { strongbox } from './missions/strongbox.js';
+import { mail } from './missions/mail.js';
 import { wedding, weddingNpc, gatherAt, petals } from './missions/wedding.js';
 import { talkOptions } from './talk.js';
 
-export const KINDS = { drive, strongbox, wedding, wedding_npc: weddingNpc };
+export const KINDS = { drive, strongbox, mail, wedding, wedding_npc: weddingNpc };
 const ON = !apagada('misiones');   // (?misiones=0: nothing is offered nor shown here; the jobs of the world go on)
 const DAY = 864e5, WEEK = 7 * DAY;
 export const AWAY_S = 600, DROP_MS = 3 * DAY, JOIN_R = 12, GIVER_HEARTS = 2, REP = 15, FRIEND = 30;
@@ -123,8 +124,10 @@ export class Missions {
   // May that kind be taken now in this world? (once a week; after going wrong, the next day)
   free(kind) {
     const at = this.list.get('@');
-    return own(KINDS, kind) && !this.running().some(j => j.kind === kind) && !(at?.week?.[kind] === this.week()) && !(at?.fail?.[kind] === Math.floor(now() / DAY));
+    return own(KINDS, kind) && !this.running().some(j => j.kind === kind) && !(at?.week?.[kind] === this.period(kind)) && !(at?.fail?.[kind] === Math.floor(now() / DAY));
   }
+  // When a kind can be done again: the week, or the day for the odd jobs (daily: the mail)
+  period(kind) { return KINDS[kind]?.daily ? Math.floor(now() / DAY) : this.week(); }
   near(id, x, y, r) {
     const g = this.game;
     if (id === me() && !Profile.server) { const p = g.player; return !!p && g.scene === g.world && Math.hypot(nearX(p.x, x) - x, p.y - y) <= r; }
@@ -165,7 +168,7 @@ export class Missions {
     if (j.done) return;
     j.done = { at: now(), outcome, away: [...(j.away || [])], ...more };
     j.until = Math.min(j.until, now());
-    if (outcome === 'ok') this.mark('week', j.kind, this.week()); else this.mark('fail', j.kind, Math.floor(now() / DAY));
+    if (outcome === 'ok') this.mark('week', j.kind, this.period(j.kind)); else this.mark('fail', j.kind, Math.floor(now() / DAY));
     try { KINDS[j.kind].finished?.(this.game, j, outcome); } catch (e) { reportFault(e, 'Missions.finish'); }
     this.changed();
   }
@@ -217,7 +220,7 @@ export class Missions {
     if (this.active) return 'busy';
     if (this.running().some(j => j.kind === kind)) return 'taken';
     { const why = K.why?.(g); if (why) return why; }   // (a kind's own: the wedding's 'nopair', 'once')
-    if (at?.week?.[kind] === this.week() || at?.fail?.[kind] === Math.floor(now() / DAY)) return 'week';
+    if (at?.week?.[kind] === this.period(kind) || at?.fail?.[kind] === Math.floor(now() / DAY)) return K.daily ? 'today' : 'week';
     if (g.neighbors.hearts(K.giver) < GIVER_HEARTS) return 'hearts';
     if (g.rep?.counts && g.rep.index < levelIndex('known')) return 'rep';
     return null;
@@ -230,8 +233,8 @@ export class Missions {
   event(ev, data, done) { const j = this.active; if (j) this.ask({ ev, jid: j.id, ...data }, done); else done?.(false, {}); }
   title(kind) { return t(`job.${kind}.title`); }
   // (the board's second page) The posters: [{ kind, why, join }]
-  posters() { return ON ? Object.keys(KINDS).filter(k => !KINDS[k].hidden?.(this.game)).slice(0, 3).map(kind => ({ kind, why: this.why(kind), join: this.running().find(j => j.kind === kind && !j.crew.includes(me()) && !KINDS[j.kind].closed(j)) || null })) : []; }
-  poster(kind) { const K = KINDS[kind]; return [t(`job.${kind}.text`), [K.payText ? K.payText() : t('job.reward', { n: K.pay }), t('job.window', { t: t('job.hours', { n: Math.round(K.ms / 36e5) }) }), t('job.best_two')].join(' · ')]; }
+  posters() { return ON ? Object.keys(KINDS).filter(k => !KINDS[k].hidden?.(this.game)).slice(0, 6).map(kind => ({ kind, why: this.why(kind), join: this.running().find(j => j.kind === kind && !j.crew.includes(me()) && !KINDS[j.kind].closed(j)) || null })) : []; }
+  poster(kind) { const K = KINDS[kind]; return [t(`job.${kind}.text`), [K.payText ? K.payText() : t('job.reward', { n: K.pay }), t('job.window', { t: K.ms < 36e5 ? t('job.minutes', { n: Math.round(K.ms / 6e4) }) : t('job.hours', { n: Math.round(K.ms / 36e5) }) }), t('job.best_two')].join(' · ')]; }
   async board() {
     const g = this.game;
     for (;;) {
