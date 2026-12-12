@@ -10438,9 +10438,12 @@ async function soloTests(game) {
       check(W.doorClosed(...gate), 'the gate starts open');
       await useG(g0 + 1.5, gy + 2.6); const plus = seen[0];
       check(!W.doorClosed(...gate) && p().y > gy + 0.5 && plus === 'pull', `the gate from +: ${seen} ${W.doorClosed(...gate)}`);
+      // (it walks up to the rail: a pull past the latch end, out of the leaf's sweep; a push half a metre before it. doorwalk.js GATE)
+      check(Math.hypot(p().x - (g0 + 2.08), p().y - (gy + 0.92)) < 0.25, `the gate from +, where: ${p().x.toFixed(2)}, ${p().y.toFixed(2)}`);
       W.toggleDoor(...gate);
       await useG(g0 + 1.5, gy - 1.6);
       check(!W.doorClosed(...gate) && p().y < gy + 0.5 && seen[0] === 'push', `the gate from -: ${seen}`);
+      check(Math.hypot(p().x - (g0 + 1.8), p().y - (gy - 0.02)) < 0.25, `the gate from -, where: ${p().x.toFixed(2)}, ${p().y.toFixed(2)}`);
       // Riding: at a gate within reach, a lean and the push, no walk; at a house door, at once as before
       W.toggleDoor(...gate); p().x = g0 + 1.5; p().y = gy + 1.4; seen.length = 0;
       p().mount = { fake: true };
