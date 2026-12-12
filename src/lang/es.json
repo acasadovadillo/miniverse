@@ -5895,5 +5895,10 @@
   "bag.leave": "Dejar la mochila en el suelo",
   "bag.full_screen": "Inventario completo…",
   "bag.no_free_hand": "No tienes mano ni bolsillo libre para {item}",
-  "bag.full": "{item} no cabe en la mochila"
+  "bag.full": "{item} no cabe en la mochila",
+  "bag.unwear": "Quitarse {item}",
+  "bag.wear": "Ponerse {item}",
+  "bag.cant_wear": "Eso no te lo puedes poner",
+  "bag.carried": "Lo que llevas",
+  "wheel.worn_key": "E: ropa y mochila"
 }

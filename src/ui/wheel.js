@@ -102,7 +102,8 @@ export class ToolWheel {
       nums.push(`<span class="wn" style="transform: translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)">${k ? k : ''}</span>`);
     }
     el.innerHTML = `<svg viewBox="${-c} ${-c} ${c * 2} ${c * 2}">${paths.join('')}</svg>${slots.join('')}${nums.join('')}` +
-      '<div id="wheel-mid"><b id="wheel-name"></b><span id="wheel-uses"></span><small id="wheel-help"></small></div><i id="wheel-dot"></i>';
+      '<div id="wheel-mid"><b id="wheel-name"></b><span id="wheel-uses"></span><small id="wheel-help"></small></div><i id="wheel-dot"></i>' +
+      `<div id="wheel-worn" style="position:absolute;left:50%;top:${R_OUT * 2 + 34}px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;white-space:nowrap;font:600 13px/1 var(--font-ui);color:var(--ink);text-shadow:var(--shadow-text)"></div>`;
     document.body.append(vig, el);
     this.paths = [...el.querySelectorAll('path')];
     this.slots = [...el.querySelectorAll('.ws')];
@@ -122,6 +123,8 @@ export class ToolWheel {
       }],
       ['pointerdown', e => { stop(e); if (e.button !== 0 && e.button !== 2) return; this.swallowBtn = e.button; this.swallowUntil = performance.now() + SWALLOW_MAX; this.close(e.button === 0); }],
       ['wheel', e => { stop(e); if (e.ctrlKey || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); this.step(e.deltaY > 0 ? 1 : -1); }],
+      // E or the down arrow: what is worn and the backpack, as a list (ui/baglist.js); its key's letting go is the list's
+      ['keydown', e => { if ((e.code !== 'KeyE' && e.code !== 'ArrowDown') || e.repeat || !this.onWorn) return; stop(e); this.game.glist?.eaten.add(e.code); this.cancel(); this.onWorn(); }],
       ...['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'auxclick'].map(type => [type, stop]),
     ];
     this.reset = () => { lastX = lastY = null; };
@@ -179,6 +182,7 @@ export class ToolWheel {
     this.helpOn = this.helpShown() < HELP_TIMES;
     if (this.helpOn) this.helpCount();
     this.paint(true);
+    this.paintWorn();
     this.solo = null; this.frame();
     document.body.classList.add('wheel-open');
     this.el.classList.add('on'); this.vignette.classList.add('on');
@@ -199,6 +203,15 @@ export class ToolWheel {
   cancel(hard = false) {
     this.close(false);
     if (hard) { this.game.timeScale = this.game.timeScaleTarget = 1; }
+  }
+  // The strip under the ring: the icons of what is worn (the backpack first) and the key that opens them as a list
+  paintWorn() {
+    const box = this.el.querySelector('#wheel-worn'), eq = this.game.inv.equip;
+    if (!box) return;
+    box.innerHTML = '';
+    const ids = Object.entries(eq).filter(([, it]) => it && ITEMS[it.id]).filter(([slot]) => !/^interior/.test(slot)).sort(([a], [b]) => (b === 'espalda') - (a === 'espalda')).map(([, it]) => it.id);
+    for (const id of ids) { const img = document.createElement('img'); img.src = itemIconUrl(id); img.alt = ''; img.style.cssText = 'width:30px;height:30px;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))'; box.append(img); }
+    const s = document.createElement('span'); s.textContent = t('wheel.worn_key'); s.style.marginLeft = '6px'; box.append(s);
   }
   // A digit with it open: that slot, and it closes
   pick(i) {

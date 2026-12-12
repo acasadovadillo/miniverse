@@ -10,6 +10,7 @@ import { bagOK } from '../carry-items.js';
 import { hud } from './hud.js';
 import { sameStack } from '../catch.js';
 
+const BODY = new Set(['torso', 'piernas', 'calcetines', 'pies', 'encima']);   // (the clothes themselves: after the hat, glasses, gloves)
 const count = s => (s.n > 1 ? `×${s.n}` : '');
 // (an item with no name in the language files yet: the name in items.js, as the inventory screen shows it)
 const nm = id => (t('item.' + id) !== 'item.' + id ? noun('item', id) : { name: ITEMS[id]?.name || id });
@@ -47,6 +48,18 @@ function storeIn(game, i) {
 
 export function bagRows(game, full) {
   const inv = game.inv, rows = [], worn = !!inv.equip.espalda;
+  // What is worn (the backpack too: full, it cannot go to the hands, and the row says why; leaving it is below), then what
+  // could be worn of what is carried
+  // (the backpack and what goes over the clothes first, as GTA VI's strip; underwear last)
+  const order = slot => (slot === 'espalda' ? 0 : /^interior/.test(slot) ? 3 : BODY.has(slot) ? 2 : 1);
+  for (const [slot, it] of Object.entries(inv.equip).sort(([a], [b]) => order(a) - order(b))) {
+    if (!it || !ITEMS[it.id]) continue;
+    rows.push({ text: t('bag.unwear', { item: nm(it.id) }), run: () => { const why = inv.unwear(slot); if (why) hud.toast(why); } });
+  }
+  for (let i = 0; i < inv.slots.length; i++) {
+    const s = inv.slots[i];
+    if (s && ITEMS[s.id]?.wear && (i < HOTBAR || worn)) rows.push({ text: t('bag.wear', { item: nm(s.id) }), run: () => { if (!inv.wear(i)) hud.toast(t('bag.cant_wear')); } });
+  }
   if (worn) for (const i of bagSlots(inv)) {
     const s = inv.slots[i];
     rows.push({ text: t('bag.take', { item: nm(s.id) }), note: count(s), run: () => { takeOut(game, i); } });
@@ -62,9 +75,8 @@ export function bagRows(game, full) {
 
 export function openBag(game, list, full) {
   if (game.mode !== 'play' || game.busy || hud.asking) return false;
-  const inv = game.inv, bag = inv.equip.espalda;
   return list.show({
-    title: bag ? t('bag.title', { item: nm(bag.id) }) : t('bag.none'),
+    title: t('bag.carried'),
     rows: () => bagRows(game, full),
   });
 }

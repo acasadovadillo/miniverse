@@ -5589,5 +5589,10 @@
   "bag.leave": "Leave the backpack on the ground",
   "bag.full_screen": "Full inventory…",
   "bag.no_free_hand": "No free hand or pocket for {item}",
-  "bag.full": "{item} does not fit in the backpack"
+  "bag.full": "{item} does not fit in the backpack",
+  "bag.unwear": "Take off {item}",
+  "bag.wear": "Put on {item}",
+  "bag.cant_wear": "You cannot put that on",
+  "bag.carried": "What you carry",
+  "wheel.worn_key": "E: clothes and backpack"
 }
