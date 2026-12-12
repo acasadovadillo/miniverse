@@ -85,7 +85,7 @@ export class BodyTemp {
       if (this.frost[g] >= FROST.need && W) {
         this.frost[g] = 0;
         const zs = GROUPS[g].filter(z => !W.list.some(x => x.z === z && x.k === 'frostbite'));
-        if (zs.length) { W.add(zs[Math.floor(Math.random() * zs.length)], 'frostbite', 1); this.game.hud?.say?.(t('health.frostbite')); }
+        if (zs.length) { W.add(zs[Math.floor(Math.random() * zs.length)], 'frostbite', 1); this.game.gather?.float(t('health.frostbite'), '#a8c8ff'); }
       }
     }
     // the core far out of its range hurts, once a minute

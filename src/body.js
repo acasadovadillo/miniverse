@@ -477,6 +477,8 @@ export class Body {
       if (this.mud >= 60) out.push('muddy');
       if (this.dirt >= 70) out.push('filthy');
     }
+    if (g.combat?.hyg?.accidentToday()) out.push('accident');   // (S5: hygiene.js)
+    if (g.combat?.hyg?.smelly()) out.push('smelly');
     // (a piece that can be seen: socks inside boots and what the wool coat covers do not count; realperson.js toReal)
     const coat = eq.outer?.id === 'wool_coat';
     for (const k in eq) {
@@ -663,6 +665,7 @@ export class Body {
     const g = this.game;
     b.done = true;
     this.dirt = 0; this.mud = 0; this.blood = 0; this.snow = 0;
+    g.combat?.hyg?.washed(!!b.soap);   // (hygiene.js, S5)
     const soap = this.counts && b.soap && this.hasSoap();
     if (soap) { if (!g.inv.infinite) g.inv.remove('soap', 1); this.freshUntil = Date.now() + FRESH_MS; }
     g.gather?.float(t(soap ? 'body.bath.fresh' : 'body.bath.done'), '#a8f0ff');
@@ -757,6 +760,7 @@ export class Body {
     if (!p.emote && g.time - s.emoteAt > 1.6 && emoteKinds.includes('scrub') && g.social?.canEmote?.(p)) { s.emoteAt = g.time; g.social.emote(p, 'scrub'); }
     if (Math.floor(s.t / 2) !== Math.floor((s.t - dt) / 2)) { Audio.plop(); g.gather?.chips?.(s.x, s.y, 'water', 4); }
     if (s.t >= SCRUB_T) {
+      g.combat?.hyg?.washed(!!s.soap, true);   // (hygiene.js, S5: a scrub washes half)
       if (s.soap && this.counts && this.hasSoap()) {
         if (!g.inv.infinite) g.inv.remove('soap', 1);
         this.dirt = 0;

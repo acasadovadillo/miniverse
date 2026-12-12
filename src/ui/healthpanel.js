@@ -57,7 +57,11 @@ export function initHealthPanel(game) {
     const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).map(k => t('health.buff.' + k));
     const Nd = game.needs, lying = /lie/i.test(game.player?.pose?.kind || '');
     const sleep = Nd ? stat('health.rest', Math.round(Nd.rest) + ' %' + (lying ? ' · ' + esc(t('health.sleep.' + (Nd.sleepQ > 0.85 ? 'good' : Nd.sleepQ > 0.55 ? 'fair' : 'bad'))) : '')) + stat('health.fit', Math.round((Nd.fit ?? 0.5) * 100) + ' %') : '';
-    return sleep + (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
+    const H = game.combat.hyg, hy = H ? H.hygiene() : 100;
+    const hyg = H ? stat('health.bladder', `<span style="color:${H.bladder >= 80 ? '#ff9a5e' : 'inherit'}">${Math.round(H.bladder)} %</span>`)
+      + stat('health.hygiene', esc(t('health.hyg.' + (hy >= 75 ? 'clean' : hy >= 35 ? 'ok' : hy >= 15 ? 'smelly' : 'filthy'))))
+      + (H.bladder >= 15 ? `<button data-relieve style="margin:4px 0 6px;padding:3px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer">${esc(t('health.relieve'))}</button>` : '') : '';
+    return sleep + hyg + (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
       + stat('health.diet', `<span style="color:${N.diet() === 'ok' ? 'inherit' : '#e8c46a'}">${esc(t('health.diet.' + N.diet()))}</span>`)
       + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
       + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t(N.poison.sev > 0.7 ? 'health.poison.strong' : 'health.poison.mild'))}</span>`) : '');
@@ -89,6 +93,11 @@ export function initHealthPanel(game) {
   function onClick(e) {
     const z = e.target.closest?.('[data-zone]')?.dataset.zone;
     if (z) { focus = focus === z ? null : z; render(); return; }
+    if (e.target.closest?.('[data-relieve]')) {   // (S5: hygiene.js; outdoors you crouch, so the panel closes)
+      const H = game.combat?.hyg, why = H?.relieve();
+      if (why) game.gather?.float(t('hyg.why.' + why), '#ffe0a0'); else if (H?.relief) close();
+      return;
+    }
     const b = e.target.closest?.('button[data-act]');
     if (!b || b.disabled) return;
     const why = W()?.treat(+b.dataset.i, b.dataset.act);

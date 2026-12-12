@@ -85,7 +85,7 @@ export class Nutrition {
       this.say('food.poisoned');
     }
   }
-  say(key) { this.game.hud?.say?.(t(key)); }
+  say(key) { this.game.gather?.float(t(key), '#ffe0a0'); }
   kg() {
     const look = this.game.player?.look, m = look?.mh?.macro;
     if (!m) return null;
