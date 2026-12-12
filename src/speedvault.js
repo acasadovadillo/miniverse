@@ -1,0 +1,136 @@
+// The speed vault (the user, 2026-12-12: «al saltar vallas de madera el personaje en vez de saltar normal haga una animación
+// de pasavallas de parkour, o speed vault»). On foot, Space with a fence, a closed gate or a low stone wall ahead: the jump
+// is the jump of always (entities.js jump: as high, as long, and what is low is passed only while high, HOP), drawn as a
+// vault: one hand on the top rail, the body turned on its side and the legs swung over together, the feet down on the far
+// side running on (three/vault3d.js, three/actors.js). Planned at the jump's first step from how it goes (planVault): only
+// when the hop clears what is ahead at this speed, by the hop's own sums, so the body never vaults what it then bumps into;
+// else the plain jump. ?vault=0: never (the plain jump, as before).
+// V = { seq, s, D, mid, hx, hy, rail, t, v, cut }:
+//   s      +1 the left hand on the rail (the body leans left, the legs go over on the right), -1 the right hand
+//   D      s from the jump to the feet down on the far side, as drawn (the jump itself lasts AIR: after D the body is drawn
+//          on the ground running, actors.js, and the steps sound, entities.js)
+//   mid    s from the jump to the hips over the rail
+//   hx, hy where the hand goes (the world's x, y), rail: the height of the top rail over the ground there, m
+//   t      s since the jump; cut: the t it was cut at (the keys let go before the rail, or a stop: it fades out, CUT_S)
+//   v      m/s at the jump (only here: whether it still goes)
+// Other players see it by st.vt (live.js): [seq, s, D, mid, hx, hy, rail] while it lasts, then only seq (0 before the first
+// one); a game from before sends none and sees the plain jump.
+import { apagada } from './opciones.js';
+
+const OFF = apagada('vault');
+// minV: m/s, slower than this a jump is a hop on the spot (a stroll goes at 1.4: it vaults). hand: m along the rail from
+// where the hips cross it to where the hand goes. land: s from the hips over the rail to the feet down, at 0 m/s, less per
+// m/s, within [landMin, landMax]; D within [dMin, dMax] and never past the jump. margin: s before the hop would come down
+// to HOP over the far side (a vault planned that close might scrape: the plain jump). rail: the top rail of what has none
+// marked (scenes.js: a wooden fence 0.82, a gate's leaf 0.83, a stone wall 0.62). hipOver: m the hips go over the rail at
+// the top of the vault (three/actors.js lifts the drawn body to it). cutV: the speed falling under this share of v before
+// the rail cuts it
+export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, fpDip: 0.07, fpTilt: 0.07 };
+
+// Where a ray from (x, y) along (dx, dy) goes into and out of a low thing's footprint grown by radius (a circle's r, a
+// box's sides): [in, out] in m along it, or null
+function rayHit(c, x, y, dx, dy, radius) {
+  if (c.r !== undefined) {
+    const R = c.r + radius, ox = x - c.x, oy = y - c.y, b = ox * dx + oy * dy, cc = ox * ox + oy * oy - R * R, disc = b * b - cc;
+    if (disc < 0) return null;
+    const s = Math.sqrt(disc);
+    return [-b - s, -b + s];
+  }
+  if (c.x0 === undefined) return null;
+  let t0 = -Infinity, t1 = Infinity;
+  for (const [p, d, lo, hi] of [[x, dx, c.x0 - radius, c.x1 + radius], [y, dy, c.y0 - radius, c.y1 + radius]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return null; continue; }
+    let a = (lo - p) / d, b = (hi - p) / d;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+
+// The vault of a jump on foot just begun at (x, y) going (vx, vy) m/s, up at vz with gravity g; HOP: how high the feet must
+// be for the low things to be passed (entities.js); radius: the body's. near: the colliders round it (scenes.js
+// collidersNear). rightBusy: something in the right hand (the left goes on the rail then). Null: a plain jump
+export function planVault(x, y, vx, vy, vz, g, hop, radius, near, rightBusy = false) {
+  if (OFF || !near?.length) return null;
+  const v = Math.hypot(vx, vy), disc = vz * vz - 2 * g * hop;
+  if (v < VAULT.minV || !(disc > 0)) return null;
+  const dx = vx / v, dy = vy / v, sq = Math.sqrt(disc), ta = (vz - sq) / g, tb = (vz + sq) / g, reach = v * tb;
+  // (what is low and ahead within what the hop can reach while high: the nearest, and what touches it, a post and its rails)
+  const hits = [];
+  for (const c of near) {
+    if (!c.low || c.obb || c.top !== undefined || c.mattress || c.dig || c.pond) continue;
+    const h = rayHit(c, x, y, dx, dy, radius);
+    if (!h || h[1] <= 0 || h[0] > reach) continue;
+    hits.push({ c, a: Math.max(0, h[0]), b: h[1] });
+  }
+  if (!hits.length) return null;
+  hits.sort((p, q) => p.a - q.a);
+  const tin = hits[0].a;
+  let tout = hits[0].b;
+  const over = [hits[0]];
+  for (let i = 1; i < hits.length; i++) if (hits[i].a <= tout + 0.05) { tout = Math.max(tout, hits[i].b); over.push(hits[i]); }
+  // (the hop's sums: against it, the body waits there till the feet are over HOP (ta), and must be past it before they
+  // come down to HOP again (tb))
+  const tOver = Math.max(tin / v, ta), exit = tOver + (tout - tin) / v;
+  if (exit > tb - VAULT.margin) return null;
+  const mid = tOver + (tout - tin) / 2 / v, air = 2 * vz / g;
+  const land = Math.max(VAULT.landMin, Math.min(VAULT.landMax, VAULT.land - VAULT.landK * v));
+  let D = Math.max(VAULT.dMin, Math.min(VAULT.dMax, mid + land));
+  D = Math.max(Math.min(D, air - 0.02), Math.min(air, mid + 0.12));
+  // (the line of what is crossed: a rail's long side; a post alone, across the way)
+  const box = over.find(o => o.c.x0 !== undefined)?.c;
+  let tx = -dy, ty = dx;
+  if (box) { const alongX = box.x1 - box.x0 >= box.y1 - box.y0; tx = alongX ? 1 : 0; ty = alongX ? 0 : 1; }
+  // (the hand on the side the line is nearer: going across it slanted to the right, its left part comes first. Straight
+  // across, or with something in the right hand, the left)
+  const lx = dy, ly = -dx;   // (the body's left, going (dx, dy): three/ik.js, a person faces +z with its left +x)
+  let nx = -ty, ny = tx;
+  if (nx * dx + ny * dy < 0) { nx = -nx; ny = -ny; }
+  const lat = nx * lx + ny * ly;
+  const s = rightBusy || Math.abs(lat) < 0.15 ? 1 : lat > 0 ? 1 : -1;
+  if (tx * lx * s + ty * ly * s < 0) { tx = -tx; ty = -ty; }
+  const dm = (tin + tout) / 2, cx = x + dx * dm, cy = y + dy * dm;
+  const rails = over.filter(o => (box ? o.c.x0 !== undefined : true) && o.c.rail > 0).map(o => o.c.rail);
+  return { s, D, mid, hx: cx + tx * VAULT.hand, hy: cy + ty * VAULT.hand, rail: rails.length ? Math.max(...rails) : VAULT.rail, t: 0, v };
+}
+
+// How far through the vault, 0 at the jump, 0.5 the hips over the rail, 1 the feet down (by time: the halves need not last
+// as long, the first goes by how far the rail was)
+export function vaultU(V) {
+  const t = Math.max(0, V.t);
+  if (t < V.mid) return 0.5 * t / Math.max(0.01, V.mid);
+  return Math.min(1, 0.5 + 0.5 * (t - V.mid) / Math.max(0.01, V.D - V.mid));
+}
+const smooth = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+// How much of the vault is drawn (in from the take-off, out on landing; and out over CUT_S once cut)
+export function vaultW(V) {
+  const u = vaultU(V), w = Math.min(smooth(u / 0.12), smooth((1 - u) / 0.14));
+  return V.cut !== undefined ? w * (1 - smooth((V.t - V.cut) / VAULT.CUT_S)) : w;
+}
+// The drawn height over the floor of a vault's body at z (m over the ground, with floor under it): the jump's own while
+// it is lower, at most peak·sin(πu) (peak, actors.js: the hips at hipOver over the rail; a dip in first person); after the
+// feet are down, on the floor while the jump still goes
+export function vaultZ(V, z, floor, peak) {
+  const u = vaultU(V), lift = V.t >= V.D ? 0 : peak * Math.sin(Math.PI * u), w = V.cut !== undefined ? 1 - smooth((V.t - V.cut) / VAULT.CUT_S) : 1;
+  const drawn = floor + Math.min(z - floor, lift);
+  return z + (drawn - z) * w;
+}
+// First person (engine.js): the view rolled a little to the hand's side, over the rail
+export function vaultTilt(V) { return V.s * VAULT.fpTilt * Math.sin(Math.PI * vaultU(V)) * vaultW(V); }
+// The wrist on the rail (by IK, three/actors.js), 0..1: from a little before the hips get to the rail (as far before as the
+// arm reaches at this speed) to a little after
+export function vaultHandW(V) {
+  const v = Math.max(1, V.v || 3), a = V.mid - 0.42 / v, b = V.mid + 0.3 / v;
+  return Math.min(smooth((V.t - (a - 0.08)) / 0.08), smooth((b + 0.1 - V.t) / 0.1));
+}
+// Over the network (st.vt, live.js): the vault going on (V), all of it; after it, the count of the last one only
+const r2 = v => Math.round(v * 100) / 100;
+export const vaultNet = (V, seq) => (V ? [seq, V.s, r2(V.D), r2(V.mid), r2(V.hx), r2(V.hy), r2(V.rail)] : seq || 0);
+// Another player's, from st.vt: checked (a bad message is no vault), with its own clock from now
+export function vaultFromNet(a) {
+  if (!Array.isArray(a) || a.length < 7 || !a.every(Number.isFinite)) return null;
+  const [, s, D, mid, hx, hy, rail] = a;
+  if (!(D > 0.2 && D < 1.2) || !(mid > 0 && mid < D) || !(rail > 0 && rail < 1.6)) return null;
+  return { s: s < 0 ? -1 : 1, D, mid, hx, hy, rail, t: 0, v: 0 };
+}

@@ -58,6 +58,7 @@ import { FeetShadow } from './feetshadow.js';
 import { lightRoom, areaVersion, LIGHT_BOXES } from '../structure.js';
 import { VehiclesView } from './vehicles3d.js';
 import { reportFault } from '../faults.js';
+import { vaultTilt } from '../speedvault.js';
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -532,6 +533,7 @@ export class View3D {
     const look = this.from.copy(this.ray).multiplyScalar(Math.cos(CAM.look));
     look.y = Math.sin(CAM.look);
     this.camera.lookAt(look.add(this.camera.position));
+    if (p.vault) this.camera.rotateZ(vaultTilt(p.vault));   // (over a fence: the view rolls a little to the hand's side, speedvault.js)
     const fov = 70 - 12 * (game.archery?.k || 0) + (game.places?.look?.breath || 0);   // (al tensar el arco, se acerca un poco)
     if (this.camera.fov !== fov || this.camera.near !== 0.05) { this.camera.fov = fov; this.camera.near = 0.05; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);

@@ -937,22 +937,25 @@ export class Overworld {
         o.door = alongX ? 'x' : 'y'; o.gate = true;
         // (two side by side are a double gate: no post between them, so a cart goes through; pieces.js gatePair)
         const pair = gatePair(this, tx, ty, alongX);
-        for (const s of [-0.5, 0.5]) if (!(pair && Math.sign(s) === pair)) colliders.push(alongX ? { x: o.x + s, y: o.y, r: 0.12, low: true } : { x: o.x, y: o.y + s, r: 0.12, low: true });
-        if (this.doorClosed(tx, ty)) colliders.push(alongX ? { x0: tx, y0: o.y - 0.08, x1: tx + 1, y1: o.y + 0.08, low: true, shut: true } : { x0: o.x - 0.08, y0: ty, x1: o.x + 0.08, y1: ty + 1, low: true, shut: true });
+        // (rail: the top of what a vault puts its hand on, m, build3d.js gateTile and gateLeaf: speedvault.js)
+        for (const s of [-0.5, 0.5]) if (!(pair && Math.sign(s) === pair)) colliders.push(alongX ? { x: o.x + s, y: o.y, r: 0.12, low: true, rail: 1.07 } : { x: o.x, y: o.y + s, r: 0.12, low: true, rail: 1.07 });
+        if (this.doorClosed(tx, ty)) colliders.push(alongX ? { x0: tx, y0: o.y - 0.08, x1: tx + 1, y1: o.y + 0.08, low: true, shut: true, rail: 0.83 } : { x0: o.x - 0.08, y0: ty, x1: o.x + 0.08, y1: ty + 1, low: true, shut: true, rail: 0.83 });
       } else if (piece?.kind === 'fence') {
         o.fence = true;
         const f = (x, y) => fenceJoins(this, x, y);
         const mask = (f(tx + 1, ty) ? 1 : 0) | (f(tx - 1, ty) ? 2 : 0) | (f(tx, ty + 1) ? 4 : 0) | (f(tx, ty - 1) ? 8 : 0);
         o.mask = mask;
-        // (low: es baja; a caballo, saltando, se pasa por encima)
-        colliders.push({ x: o.x, y: o.y, r: 0.12, low: true });
+        // (low: es baja; a caballo, saltando, se pasa por encima. rail, post: the tops of the rails and of the post, m,
+        // build3d.js fenceTile: where a vault's hand goes, speedvault.js)
+        const stone = id === 'valla_piedra', rail = stone ? 0.62 : 0.82;
+        colliders.push({ x: o.x, y: o.y, r: 0.12, low: true, rail: stone ? 0.8 : 0.96 });
         // (towards a wall, up to its face: fenceReach in pieces.js, so nothing slips through between the two)
         const reach = (x, y) => fenceReach(this, x, y);
         o.reach = [reach(tx + 1, ty), reach(tx - 1, ty), reach(tx, ty + 1), reach(tx, ty - 1)];
-        if (mask & 1) colliders.push({ x0: o.x, y0: o.y - 0.08, x1: o.x + o.reach[0], y1: o.y + 0.08, low: true });
-        if (mask & 2) colliders.push({ x0: o.x - o.reach[1], y0: o.y - 0.08, x1: o.x, y1: o.y + 0.08, low: true });
-        if (mask & 4) colliders.push({ x0: o.x - 0.08, y0: o.y, x1: o.x + 0.08, y1: o.y + o.reach[2], low: true });
-        if (mask & 8) colliders.push({ x0: o.x - 0.08, y0: o.y - o.reach[3], x1: o.x + 0.08, y1: o.y, low: true });
+        if (mask & 1) colliders.push({ x0: o.x, y0: o.y - 0.08, x1: o.x + o.reach[0], y1: o.y + 0.08, low: true, rail });
+        if (mask & 2) colliders.push({ x0: o.x - o.reach[1], y0: o.y - 0.08, x1: o.x, y1: o.y + 0.08, low: true, rail });
+        if (mask & 4) colliders.push({ x0: o.x - 0.08, y0: o.y, x1: o.x + 0.08, y1: o.y + o.reach[2], low: true, rail });
+        if (mask & 8) colliders.push({ x0: o.x - 0.08, y0: o.y - o.reach[3], x1: o.x + 0.08, y1: o.y, low: true, rail });
       } else if (piece?.kind === 'post') {
         o.post = true;
         colliders.push({ x: o.x, y: o.y, r: piece.r });
