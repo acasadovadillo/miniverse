@@ -1110,9 +1110,10 @@ export function initMenus(game) {
   game.onChest = (chest, tile, onChange, opts = null) => {
     if (!chest || game.mode !== 'play') return;
     // A chest of the world: a list (ui/chestlist.js), not the window. The saddlebags and the vehicles (opts) keep the window
-    if (!opts && Array.isArray(tile) && game.glist && !chestWindow) {
+    const titleOnly = !!opts && Object.keys(opts).length === 1 && typeof opts.title === 'function';   // (the cart: cart.js, its load in kg)
+    if ((!opts || titleOnly) && Array.isArray(tile) && game.glist && !chestWindow) {
       if (chestOpts) chestDone();
-      openChestList(game, game.glist, chest, tile, () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } });
+      openChestList(game, game.glist, chest, tile, () => { chestWindow = true; try { game.onChest(chest, tile, onChange, opts); } finally { chestWindow = false; } }, opts?.title);
       if (game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
       return;
     }

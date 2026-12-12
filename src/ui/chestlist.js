@@ -4,7 +4,8 @@
 // your backpack to it directly: first out of the backpack (I), then in here, as the player asked.
 // What belongs where: clothes in the wardrobe and the chest of drawers; grain, flour, maize and hay in a sack; anything else in
 // the rest. Playing together, the chest's lock (chestlock.js) is taken while the list is open, as the window did.
-// The vehicles' compartments, the saddlebags and the wheelbarrow keep the window (their weights: part 5).
+// The cart and the wheelbarrow too (the cart's title, its load in kg, read again at each change). The car's boot and
+// glovebox and the saddlebags keep the window for now (their compartments' weights and their locks: part 5).
 import { t, noun } from '../i18n.js';
 import { HOTBAR } from '../inventory.js';
 import { ITEMS, CHESTS } from '../items.js';
@@ -32,10 +33,10 @@ function fill(chest, s, n) {
   return n - left;
 }
 
-export function openChestList(game, list, chest, tile, more) {
+export function openChestList(game, list, chest, tile, more, titleOf = null) {
   const sc = game.scene, inv = game.inv, lock = game.chestlock;
   const kind = parsePlaced(sc.ownAt?.('placed', ...tile) || '')[0] || '';
-  const title = CHESTS[kind] ? t('chest.list_title', { item: nm(kind) }) : t('chest.list_title_any');
+  const title = titleOf || (CHESTS[kind] ? t('chest.list_title', { item: nm(kind) }) : t('chest.list_title_any'));   // (a function: read at each change, the cart's load)
   if (lock) lock.take(tile);
   const may = () => !lock || lock.mine(tile);
   const touched = () => { sc.chestTouched(...tile); game.barrow?.stacksChanged?.(tile); };

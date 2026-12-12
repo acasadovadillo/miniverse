@@ -80,7 +80,7 @@ export class GList {
     el.innerHTML = '';
     const box = (bg, extra = '') => { const d = document.createElement('div'); d.style.cssText = `background:${bg};padding:7px 12px;${extra}`; return d; };
     const head = box('rgba(20,18,14,.92)', 'font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#d9c9a3;border-radius:6px 6px 0 0');
-    head.textContent = s.title || '';
+    head.textContent = (typeof s.title === 'function' ? s.title() : s.title) || '';
     el.appendChild(head);
     if (!this.items.length) {
       const d = box('rgba(30,27,22,.82)', 'color:#a59c8a;font-weight:500');
