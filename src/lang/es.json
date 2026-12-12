@@ -5995,5 +5995,16 @@
   "job.errand.short": "Te faltan {n} × {item}",
   "job.errand.given": "Anselmo: «¡Justo a tiempo! Toma, por la molestia.»",
   "job.errand.lost.time": "Anselmo: «Demasiado tarde, se han ido a otro sitio. Qué le vamos a hacer.»",
-  "job.errand.lost.left": "Anselmo: «Nadie me lo ha traído. Me apañaré.»"
+  "job.errand.lost.left": "Anselmo: «Nadie me lo ha traído. Me apañaré.»",
+  "job.ask_odd": "Ofrecerte para «{job}»",
+  "job.lawn.title": "El prado de Bruno",
+  "job.lawn.text": "La hierba de alrededor de la casa de Bruno ha crecido mucho. Siega con la guadaña el trozo que te enseña antes de que se acabe el tiempo.",
+  "job.lawn.offer": "La hierba me llega a las rodillas y la fragua no espera. Siégame el trozo de delante de la puerta con una guadaña y te lo pago. ¿Te animas?",
+  "job.lawn.no.busy": "Ya tienes bastante. Otro día.",
+  "job.lawn.no.later": "Ahora no, chaval.",
+  "job.lawn.no.today": "Hoy ya está segado. Vuelve mañana.",
+  "job.lawn.stage.mow": "Siega con la guadaña el trozo de Bruno",
+  "job.lawn.left": "Segado {n}/{m}",
+  "job.lawn.lost.time": "Bruno: «Muy lento. Ya lo haré yo después de la fragua.»",
+  "job.lawn.lost.left": "Bruno: «Medio segado y abandonado. Lo de siempre.»"
 }

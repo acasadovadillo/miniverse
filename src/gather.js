@@ -457,6 +457,7 @@ export class Gathering {
       this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: GRASS_DROPS });
       g.skills?.gain('agricultura', 0.5);
       g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
+      g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
       Audio.swish();
       return;
     }

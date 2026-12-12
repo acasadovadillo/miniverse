@@ -5689,5 +5689,16 @@
   "job.errand.short": "{n} more {item} needed",
   "job.errand.given": "Anselmo: «Just in time! Here, for your trouble.»",
   "job.errand.lost.time": "Anselmo: «Too late, they've gone elsewhere. Never mind.»",
-  "job.errand.lost.left": "Anselmo: «Nobody brought it. I'll make do.»"
+  "job.errand.lost.left": "Anselmo: «Nobody brought it. I'll make do.»",
+  "job.ask_odd": "Offer to do «{job}»",
+  "job.lawn.title": "Bruno's meadow",
+  "job.lawn.text": "The grass round Bruno's house has grown wild. Mow the patch he shows you with the scythe before the time is up.",
+  "job.lawn.offer": "The grass is up to my knees and the forge won't wait. Mow the patch by my door with a scythe and there's coin in it. Will you?",
+  "job.lawn.no.busy": "You've got enough on. Another time.",
+  "job.lawn.no.later": "Not now, lad.",
+  "job.lawn.no.today": "It's mown for today. Come back tomorrow.",
+  "job.lawn.stage.mow": "Mow Bruno's patch with the scythe",
+  "job.lawn.left": "Mown {n}/{m}",
+  "job.lawn.lost.time": "Bruno: «Too slow. I'll do it after the forge.»",
+  "job.lawn.lost.left": "Bruno: «Half-mown and left. Typical.»"
 }

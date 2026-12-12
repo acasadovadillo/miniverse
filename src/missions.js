@@ -29,10 +29,11 @@ import { drive } from './missions/drive.js';
 import { strongbox } from './missions/strongbox.js';
 import { mail } from './missions/mail.js';
 import { errand } from './missions/errand.js';
+import { lawn } from './missions/lawn.js';
 import { wedding, weddingNpc, gatherAt, petals } from './missions/wedding.js';
 import { talkOptions } from './talk.js';
 
-export const KINDS = { drive, strongbox, mail, errand, wedding, wedding_npc: weddingNpc };
+export const KINDS = { drive, strongbox, mail, errand, lawn, wedding, wedding_npc: weddingNpc };
 const ON = !apagada('misiones');   // (?misiones=0: nothing is offered nor shown here; the jobs of the world go on)
 const DAY = 864e5, WEEK = 7 * DAY;
 export const AWAY_S = 600, DROP_MS = 3 * DAY, JOIN_R = 12, GIVER_HEARTS = 2, REP = 15, FRIEND = 30;
@@ -336,6 +337,8 @@ export class Missions {
     const G = KINDS[j.kind].goal?.(g, j);
     return G && Number.isFinite(G.x) ? G : null;
   }
+  // (gather.js) The scythe mowed a tile: Bruno's meadow counts it if it is of the patch (missions/lawn.js)
+  mowed(tx, ty) { const j = this.on && this.active; if (j?.kind === 'lawn' && !j.done) lawn.mowed(this.game, j, tx, ty); }
   // (ranch.js) An animal of a job: what E does with it, and the dog's work
   animalAct(a) { const j = this.get(a.drove); return KINDS[j?.kind || 'drive'].animalAct(this.game, j, a); }
   dogWork(dog, owner, dt) {
@@ -399,4 +402,4 @@ export class Missions {
 JOURNAL_PAGES.push({ id: 'jobs', label: 'job.tab', when: g => !!g.missions?.on, html: g => g.missions.journal(), bind: (el, g) => g.missions.bind(el) });
 // Their giver, in a talk: "Any work for me?"
 const FRAME = Object.values(KINDS).filter(K => K.frame);
-for (const [kind, K] of Object.entries(KINDS)) talkOptions.add({ id: `job_${kind}`, order: 45, when: c => ON && !c.cold && c.id === K.giver && c.game.neighbors.introduced(c.id) && !K.hidden?.(c.game), label: () => t('job.ask'), run: c => ({ modal: true, open: () => c.game.missions.offer(kind) }) });
+for (const [kind, K] of Object.entries(KINDS)) talkOptions.add({ id: `job_${kind}`, order: 45, when: c => ON && !c.cold && c.id === K.giver && c.game.neighbors.introduced(c.id) && !K.hidden?.(c.game), label: () => (K.daily ? t('job.ask_odd', { job: t(`job.${kind}.title`) }) : t('job.ask')), run: c => ({ modal: true, open: () => c.game.missions.offer(kind) }) });
