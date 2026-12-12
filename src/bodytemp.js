@@ -61,7 +61,8 @@ export class BodyTemp {
     const body = this.game.body, env = body?._env;
     if (!env || env.Tl === undefined) return;
     const naked = feelOf({ ...env, W: 0 }).raw, w = this.warmth();
-    for (const g in GROUPS) this.feel[g] = naked + TEMP.warmK * w[g] + BASE[g];
+    const N = this.game.combat?.nutri, extra = N ? N.coldK() + (N.buff('warm') ? 4 : 0) + (N.buff('tipsy') ? 2 : 0) : 0;   // (thin or heavy, a hot soup, a drink: nutrition.js)
+    for (const g in GROUPS) this.feel[g] = naked + TEMP.warmK * w[g] + BASE[g] + extra;
   }
   update(dt) {
     const p = this.game.player, body = this.game.body;

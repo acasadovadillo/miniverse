@@ -50,6 +50,16 @@ export function initHealthPanel(game) {
     else if (w.d) out.push(['disinfected', '#9fd8b0']);
     return out.map(([k, c]) => `<span style="color:${c};margin-right:8px">${esc(t('wound.st.' + k))}</span>`).join('');
   }
+  // (S3: weight, saturation, diet, the dishes' effects and a poisoning: nutrition.js)
+  function nutriRows(stat) {
+    const N = game.combat?.nutri;
+    if (!N || !game.combat.survival) return '';
+    const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).map(k => t('health.buff.' + k));
+    return (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
+      + stat('health.diet', `<span style="color:${N.diet() === 'ok' ? 'inherit' : '#e8c46a'}">${esc(t('health.diet.' + N.diet()))}</span>`)
+      + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
+      + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t(N.poison.sev > 0.7 ? 'health.poison.strong' : 'health.poison.mild'))}</span>`) : '');
+  }
   function painWord(p) { return t('health.pain.' + (p < 0.05 ? 'none' : p < 0.3 ? 'low' : p < 0.6 ? 'mid' : 'high')); }
   function render() {
     const S = W();
@@ -70,6 +80,7 @@ export function initHealthPanel(game) {
         ${Number.isFinite(feel) ? stat('health.temp', Math.round(feel) + ' °C') : ''}
         ${S.temp ? stat('health.core', `<span style="color:${S.temp.stage() === 'ok' ? 'inherit' : S.temp.core < 37 ? '#8fb8ff' : '#ff9a5e'}">${S.temp.core.toFixed(1)} °C · ${esc(t('health.core.' + S.temp.stage()))}</span>`) : ''}
         ${S.temp && focus ? stat('health.skin', Math.round(S.temp.zoneC(focus)) + ' °C') : ''}
+        ${nutriRows(stat)}
         <div style="margin-top:8px">${rows || `<div style="opacity:.7;padding-top:6px">${esc(t(focus ? 'health.zone_fine' : 'health.no_wounds'))}</div>`}</div>
       </div></div>`;
   }

@@ -31,7 +31,7 @@ const heightFor = (look, cm) => { const b = baseCm(look); return Math.max(-100, 
 // (the body's mass: its index from the weight slider (thin to heavy, 17 to 32.5) and the muscle, times the height squared)
 const bmiOf = m => 21.5 + ((m.weight || 0) < 0 ? 0.045 : 0.11) * (m.weight || 0) + 0.03 * (m.muscle || 0);
 export const kgOf = look => bmiOf(look.mh?.macro || {}) * (cmOf(look) / 100) ** 2;
-const weightFor = (look, kg) => { const m = look.mh?.macro || {}, bmi = kg / (cmOf(look) / 100) ** 2 - 21.5 - 0.03 * (m.muscle || 0); return Math.max(-100, Math.min(100, Math.round(bmi / (bmi < 0 ? 0.045 : 0.11)))); };
+export const weightFor = (look, kg) => { const m = look.mh?.macro || {}, bmi = kg / (cmOf(look) / 100) ** 2 - 21.5 - 0.03 * (m.muscle || 0); return Math.max(-100, Math.min(100, Math.round(bmi / (bmi < 0 ? 0.045 : 0.11)))); };
 // (years: MakeHuman's age is 25 to 90; under 25 the young body; the years chosen kept to be shown as chosen)
 export const yearsOfLook = look => { const m = look.mh?.macro || {}; return Math.max(YEARS[0], Math.min(YEARS[1], Math.round(m.years ?? 25 + (m.age || 0) * 0.65))); };
 const setYears = (m, y) => { m.years = y; m.age = Math.max(0, Math.round((y - 25) / 0.65)); };

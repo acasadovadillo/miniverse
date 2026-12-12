@@ -15,6 +15,7 @@ import { CAM, aimCenter, closeView } from './camera.js';
 import { reportFault } from './faults.js';
 import { t } from './i18n.js';
 import { DRY_EXERT, RATES } from './needs.js';
+import { Nutrition } from './nutrition.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
@@ -49,13 +50,15 @@ export class Combat {
     this.game = game;
     this.hp = HP_MAX;
     this.wounds = new Wounds(game);   // (the body's condition: health is its summary, wounds.js, plan S1)
+    this.nutri = new Nutrition(game);   // (saturation, diet, weight, food buffs and poisoning: nutrition.js, plan S3)
+    this.nutri.init().catch(() => {});
     this.hunger = HUNGER_MAX;
     this.exhaust = 0;
     this.invuln = 0;
     this.regen = 0;
   }
-  reset(save) { this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
-  save(out) { out.wounds = this.wounds.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
+  reset(save) { this.nutri.reset(save.nutri); this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
+  save(out) { out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
   get survival() { return this.game.gamemode === 'survival'; }
   get diff() { return DIFF[this.game.difficulty] || DIFF.normal; }
   // Cansarse: cada EXHAUST, medio muslo menos de hambre (solo en supervivencia, y no en pacífico). What is not idle also
@@ -63,8 +66,9 @@ export class Combat {
   exert(n, idle = false) {
     if (!this.survival || this.game.difficulty === 'peaceful') return;
     const was = this.hunger;
-    this.exhaust += n;
-    while (this.exhaust >= EXHAUST) { this.exhaust -= EXHAUST; if (this.hunger > 0) this.hunger--; }
+    this.exhaust += n * (this.nutri.buff('energy') ? 0.7 : 1);   // (honey or jam: less hunger from the effort, nutrition.js)
+    // (the saturation goes first; starving, the body pays: nutrition.js spend)
+    while (this.exhaust >= EXHAUST) { this.exhaust -= EXHAUST; if (this.nutri.spend(1, this.hunger) > 0 && this.hunger > 0) this.hunger--; }
     if (!idle) this.game.needs?.dryBy(n * DRY_EXERT);
     if (this.hunger !== was) this.paint();   // (it runs every frame: the bars only on a change)
   }
@@ -114,6 +118,7 @@ export class Combat {
       // (the wounds bleed, infect and mend by the real clock; mending needs food and water: wounds.js. Food no longer heals)
       const water = g.needs ? g.needs.thirst : REGEN_WATER, fedOK = (this.hunger >= REGEN_FOOD * 0.6 && water >= REGEN_WATER * 0.6 && g.rules.naturalRegeneration !== false) || g.difficulty === 'peaceful';
       this.wounds.update(dt, fedOK);
+      this.nutri.update(dt);
       const hp = HP_MAX * this.wounds.health();
       if (Math.abs(hp - this.hp) > 0.02) { this.hp = hp; this.paint(); }
       if (this.hp <= 0 && !g.dying) { this.die(t('needs.bled')); return; }
@@ -196,7 +201,7 @@ export class Combat {
     await hud.fade(true);
     g.body?.applyGrowth();   // (hair and beard grown, while it is dark)
     g.addMoney(-lost);
-    this.hunger = HUNGER_MAX; this.exhaust = 0;
+    this.hunger = HUNGER_MAX; this.exhaust = 0; this.nutri.clear();
     try { g.needs?.refill({ death: true }); } catch (e) { reportFault(e, 'Needs.refill'); }   // (thirst, stamina and air full, rest at least half, awake)
     // (out of the tub or the chair where you fell, without the step back to it, and no scrub: body.js onDeath)
     try { g.body?.onDeath?.(); } catch (e) { reportFault(e, 'Body.onDeath'); }

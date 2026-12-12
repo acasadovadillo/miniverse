@@ -570,13 +570,15 @@ export class Gathering {
     if (!def?.food && !def?.heal && !def?.buff) return;
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;
-    if (!hurt && !hungry && !thirsty && !def.buff) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
+    const stuff = !!def.food && !!g.combat?.survival && g.combat.nutri?.canStuff();   // (a full stomach still takes some more: it fattens, nutrition.js)
+    if (!hurt && !hungry && !thirsty && !def.buff && !stuff) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
     // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts. Riding too, plan U3)
     this.gesture('bite', it.id);
+    const ate = { ...it };   // (as it was: a fish's freshness, for the poisoning)
     g.inv.take(slot, 1);
     // (los platos de la cocina quitan más hambre con cada nivel de cocina)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;
-    if (fed && g.combat) { const was = g.combat.hunger; g.combat.feed(fed); const got = g.combat.hunger - was; if (got > 0) this.float(tr('item.restores.hunger', { n: pctOf(got) }), FLOAT_HUNGER); }
+    if (fed && g.combat) { const was = g.combat.hunger; g.combat.feed(fed); const got = g.combat.hunger - was; if (got > 0) this.float(tr('item.restores.hunger', { n: pctOf(got) }), FLOAT_HUNGER); if (g.combat.survival) g.combat.nutri?.eat(ate, fed, got, cooked); }
     if (quench && N) { const was = N.thirst; N.quench(quench); const got = N.thirst - was; if (got > 0) this.float(tr('item.restores.thirst', { n: pctOf(got) }), FLOAT_THIRST); }
     if (g.combat) { const hp = def.heal || (g.combat.wounds?.off && def.food ? Math.ceil(def.food / 12) : 0); /* (food no longer heals: wounds mend by days, wounds.js; ?heridas=0 as before) */ if (hurt && hp) { const was = g.combat.hp; g.combat.heal(hp); const got = g.combat.hp - was; if (got > 0) this.float(tr('item.restores.health', { n: pctOf(got) }), FLOAT_HEALTH); } }
     if (def.buff) {
