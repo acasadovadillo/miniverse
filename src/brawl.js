@@ -725,6 +725,7 @@ export class Brawl {
     const g = this.game, p = this.p;
     if (!p || p.down || g.dying) return;
     this.hp -= n; this.lastHurt = g.time; this.stanceUntil = g.time + STANCE_S;
+    if (g.combat?.survival) { g.combat.wounds.add(k === 'punch' || k === 'cross' || k === 'hook' ? 'head' : 'torso', 'bruise', 0.25); g.combat.sync(); }   // (a bruise where it landed: wounds.js)
     g.flashHurt = g.time + 0.2;
     Audio.punch(...(SOUND[k] || SOUND.punch)); this.grunt(p, 1);
     g.view3d?.jolt?.(dir[0], dir[1], JOLT_TAKE, (Math.random() < 0.5 ? -1 : 1) * JOLT_ROLL);

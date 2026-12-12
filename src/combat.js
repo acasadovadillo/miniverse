@@ -6,6 +6,7 @@
 // mobs.js. La dificultad (/difficulty) cambia cuánto muerden y el hambre: en pacífico no hay criaturas ni baja el
 // hambre; en fácil el hambre no baja la vida de 5 corazones, en normal, de medio, y en difícil mata.
 import { ITEMS, isArmor } from './items.js';
+import { Wounds } from './wounds.js';
 import { extraOf } from './inventory.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -47,13 +48,14 @@ export class Combat {
   constructor(game) {
     this.game = game;
     this.hp = HP_MAX;
+    this.wounds = new Wounds(game);   // (the body's condition: health is its summary, wounds.js, plan S1)
     this.hunger = HUNGER_MAX;
     this.exhaust = 0;
     this.invuln = 0;
     this.regen = 0;
   }
-  reset(save) { this.hp = save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
-  save(out) { out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
+  reset(save) { this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
+  save(out) { out.wounds = this.wounds.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
   get survival() { return this.game.gamemode === 'survival'; }
   get diff() { return DIFF[this.game.difficulty] || DIFF.normal; }
   // Cansarse: cada EXHAUST, medio muslo menos de hambre (solo en supervivencia, y no en pacífico). What is not idle also
@@ -73,7 +75,15 @@ export class Combat {
   spawn(scene) { scene.monsters = this.game.rules.doMobSpawning && this.diff.cap ? (scene.spawns || []).map(([type, x, y]) => new Monster(type, x, y)) : []; }   // (/gamerule doMobSpawning; en pacífico, ninguna)
   // Las criaturas de esta escena (las de fuera, de mobs.js)
   get monsters() { const g = this.game; return this.scene === g.world ? g.mobs.list : this.scene?.monsters; }
-  heal(n) { this.hp = Math.min(HP_MAX, this.hp + n); this.paint(); }
+  heal(n) {   // (a potion or a medicine: the non-wound damage first, then the worst wound a little)
+    const W = this.wounds, k = n / HP_MAX, s0 = W.sys;
+    W.sys = Math.max(0, W.sys - k);
+    const left = k - (s0 - W.sys), w = W.list.slice().sort((a, b) => b.s - a.s)[0];
+    if (left > 0 && w) w.s = Math.max(0, w.s - left);
+    this.sync();
+  }
+  // health from the wounds (wounds.js): the bar's value
+  sync() { this.hp = HP_MAX * this.wounds.health(); this.paint(); }
   // The bars are painted by ui/needsbar.js each frame (the only writer of their classes): this just asks it for a full
   // repaint next frame. (Kept as the public entry point: game.js, pruebas.js and the rest call it after a change)
   paint() { this.game.needsBar?.kick(); }
@@ -82,8 +92,8 @@ export class Combat {
   hurt(dmg, cause, floor = this.diff.starve) {
     const g = this.game;
     if (!(dmg > 0) || this.hp <= floor || g.dying) return false;
-    this.hp = Math.max(floor, this.hp - dmg);
-    this.paint();
+    this.wounds.hurtBy(cause, dmg, Math.max(0, floor) / HP_MAX);
+    this.sync();
     Audio.noiseHit(200, 0.12, 0.3);
     g.flashHurt = g.time + 0.2;   // (the #hurt vignette, three/fx.js)
     if (this.hp <= 0) this.die(t('needs.' + cause));
@@ -95,18 +105,23 @@ export class Combat {
     this.invuln = Math.max(0, this.invuln - dt);
     // En creativo y de espectador, ni hambre ni daño; en supervivencia, el hambre baja sola y cada poco se cura
     // (con el hambre a 18 o más) o duele el hambre (a 0: hasta medio corazón)
-    if (!this.survival) { if (this.hp < HP_MAX || this.hunger < HUNGER_MAX) { this.hp = HP_MAX; this.hunger = HUNGER_MAX; this.paint(); } }
+    if (!this.survival) { if (this.hp < HP_MAX || this.hunger < HUNGER_MAX || this.wounds.list.length) { this.wounds.clear(); this.hp = HP_MAX; this.hunger = HUNGER_MAX; this.paint(); } }
     else if (p && !g.busy) {
       // (the cold makes you hungrier: body.factors.hunger, 1 unless it is cold, Plan E §2.4)
       this.exert(dt * EXHAUST / IDLE * (g.body?.factors.hunger ?? 1), true);
       // (con la poción de regeneración, medio corazón cada poco)
       if (g.buffs.regeneracion > g.time && (this.regenPot = (this.regenPot || 0) + dt) >= 2.5) { this.regenPot = 0; this.heal(1); }
+      // (the wounds bleed, infect and mend by the real clock; mending needs food and water: wounds.js. Food no longer heals)
+      const water = g.needs ? g.needs.thirst : REGEN_WATER, fedOK = (this.hunger >= REGEN_FOOD * 0.6 && water >= REGEN_WATER * 0.6 && g.rules.naturalRegeneration !== false) || g.difficulty === 'peaceful';
+      this.wounds.update(dt, fedOK);
+      const hp = HP_MAX * this.wounds.health();
+      if (Math.abs(hp - this.hp) > 0.02) { this.hp = hp; this.paint(); }
+      if (this.hp <= 0 && !g.dying) { this.die(t('needs.bled')); return; }
       if ((this.regen += dt) >= TICK) {
         this.regen = 0;
         // (hunger and thirst share this clock; without the needs system, thirst counts as full)
-        const water = g.needs ? g.needs.thirst : REGEN_WATER, starved = this.hunger <= 0, dry = water <= 0;
-        if (((this.hunger >= REGEN_FOOD && water >= REGEN_WATER && g.rules.naturalRegeneration !== false) || g.difficulty === 'peaceful') && this.hp < HP_MAX) { this.heal(1); this.exert(1.5); }   // (/gamerule naturalRegeneration)
-        else if (starved || dry) this.hurt(starved && dry ? 2 : 1, starved ? 'starved' : 'dehydrated');
+        const starved = this.hunger <= 0, dry = water <= 0;
+        if (starved || dry) this.hurt(starved && dry ? 2 : 1, starved ? 'starved' : 'dehydrated');
       }
     }
     if (!sc.monsters) return;
@@ -143,7 +158,8 @@ export class Combat {
     g.inv.changed();
     this.exert(0.1);
     g.body?.hit();   // (a hit leaves a little dirt and tears one of the clothes on a little: Plan E §2.3, §3.2)
-    this.hp = Math.max(0, this.hp - dmg);
+    this.wounds.hitBy(from, dmg);
+    this.hp = HP_MAX * this.wounds.health();
     this.invuln = 0.8;
     g.talk?.hurt();   // (a talk stops there: talk.js)
     const dx = p.x - from.x, dy = p.y - from.y, d = Math.hypot(dx, dy) || 1;
@@ -186,7 +202,7 @@ export class Combat {
     try { g.body?.onDeath?.(); } catch (e) { reportFault(e, 'Body.onDeath'); }
     g.goHome();
     g.down?.clear();
-    this.hp = HP_MAX; this.paint();
+    this.wounds.clear(); this.hp = HP_MAX; this.paint();
     g.view3d.snap();
     // (lo de donde se reaparece, a oscuras y por tandas, como al entrar: si no, al destapar había un parón de más de un
     // segundo con la imagen parada mientras se hacía todo; ver engine.js, whenReady)

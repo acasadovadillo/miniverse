@@ -78,6 +78,11 @@ Object.assign(DRAW, {
   piel(R, g) { poly(g, [[3, 3], [6, 4], [10, 4], [13, 3], [12, 7], [14, 13], [10, 12], [6, 12], [2, 13], [4, 7]], '#a87848'); poly(g, [[5, 5], [11, 5], [10, 8], [11, 11], [5, 11], [6, 8]], '#c89868'); R(7, 7, 2, 1, '#dcb488'); },
   cuero(R, g) { ellipse(g, 11, 8, 4, 5, '#6a3e1e'); ellipse(g, 11, 8, 2, 3, '#a06c38'); R(2, 3, 9, 10, '#8a5428'); R(2, 3, 9, 1, '#a87040'); R(2, 12, 9, 1, '#5e3616'); for (let x = 3; x < 10; x += 3) R(x, 7, 2, 1, '#6a3e1e'); },
   hueso(R, g) { line(g, 4, 12, 12, 4, '#e8e0cc'); line(g, 4, 11, 11, 4, '#fff8e8'); for (const [x, y] of [[3, 11], [5, 13], [11, 3], [13, 5]]) blob(g, x, y, 2, '#f4ecd8'); },
+  // (the health kit, plan S1: a rolled bandage, a bottle of spirit, needle and thread on a card, two slats with a strap)
+  bandage(R) { R(3, 5, 10, 7, '#e8e2d2'); R(3, 5, 10, 1, '#f6f2e8'); R(5, 5, 1, 7, '#cfc6b0'); R(9, 5, 1, 7, '#cfc6b0'); R(11, 9, 3, 4, '#e8e2d2'); R(3, 11, 10, 1, '#bfb49a'); },
+  disinfectant(R) { R(6, 2, 4, 2, '#7a5230'); R(7, 4, 2, 2, '#a7c4c8'); R(4, 6, 8, 8, '#8fb6bc'); R(4, 6, 8, 1, '#c4dde0'); R(5, 9, 6, 3, '#f0ead8'); R(7, 10, 2, 1, '#b03a2e'); },
+  suture_kit(R) { R(3, 3, 10, 10, '#d9cfb8'); R(3, 3, 10, 1, '#eee6d2'); R(5, 5, 1, 6, '#9aa3ab'); R(5, 4, 1, 1, '#d6dde2'); R(7, 6, 4, 1, '#2e2a26'); R(7, 8, 4, 1, '#2e2a26'); R(7, 10, 3, 1, '#2e2a26'); },
+  splint(R) { R(4, 2, 3, 12, '#b08a5a'); R(9, 2, 3, 12, '#b08a5a'); R(4, 2, 3, 1, '#cfa874'); R(9, 2, 3, 1, '#cfa874'); R(3, 6, 10, 2, '#6a4a2c'); R(3, 10, 10, 2, '#6a4a2c'); },
   // (a bar of soap, Plan E: cream with a pressed edge and two bubbles)
   soap(R, g) { R(3, 7, 10, 7, '#cfc2a2'); R(3, 7, 10, 1, '#ece4cc'); R(3, 13, 10, 1, '#a89a78'); R(4, 8, 8, 4, '#e2d8bc'); R(5, 9, 6, 1, '#f4eedc'); blob(g, 11, 4, 2, '#eaf4f8'); blob(g, 6, 4, 1, '#ffffff'); R(11, 3, 1, 1, '#ffffff'); },
   // (a can of diesel, Phase 1: a green jerrycan, its three handles on top, the X pressed in its side and a spout)

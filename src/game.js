@@ -1537,7 +1537,7 @@ export class Game {
     // only walking; out of stamina, a sprint drops to a jog, and sprinting again needs three new taps: input.js dropSprint)
     // (riding, the sprint tier is the gallop and the horse's stamina gates it, never the rider's: a winded horse trots at most
     // until it is back at 40 %, horse.js; its speeds, its weight and the ground: horseride.js)
-    const tired = p.mount ? this.horse.noGallop() : this.needs.noRun();
+    const tired = p.mount ? this.horse.noGallop() : this.needs.noRun() || (this.combat?.survival && this.combat.wounds?.noRun());   // (a broken leg: wounds.js)
     if (tired && keys.sprint) dropSprint();
     p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog(); p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
     p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);   // (something in the right hand: a vault puts the left on the rail, speedvault.js)

@@ -1,5 +1,6 @@
 // Punto de entrada: prepara el juego, los controles y los menús.
 import { t } from './i18n.js';   // (first: the language is chosen and the static HTML translated before anything is shown)
+import { initHealthPanel } from './ui/healthpanel.js';
 import { Game, GAMEMODES } from './game.js';
 import { initInput } from './input.js';
 import { initMenus } from './ui/menus.js';
@@ -109,6 +110,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     bag: () => menus.toggleInventory(),
     craft: () => menus.toggleCraft(),
     journal: () => menus.toggleJournal(),
+    health: () => (game.healthPanel ||= initHealthPanel(game)).toggle(),
     players: on => showPlayers(on),
     debug: () => debug.toggle(),
     select: i => (b.on || game.tableUI?.key(i) ? null : game.inv.select(i, true)),   // (at a table game the numbers are its window's; on purpose: what was in hand is "the one before" for a tap of F)

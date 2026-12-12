@@ -19,6 +19,7 @@ const BASE = {
   seashell: 5, pearl: 180, mussel: 4, seaweed: 2, canteen: 24, water_jug: 20, apple_juice: 30,
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
+  bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
   // Tackle (Plan R1-2): all of it sells for less than Lía asks
@@ -80,7 +81,7 @@ export const SHOPS = {
       { animal: 'cabra', name: 'Cabra', price: 1000 }, { animal: 'cerdo', name: 'Cerdo', price: 1300 }, { animal: 'oveja', name: 'Oveja', price: 1200 }, { animal: 'vaca', name: 'Vaca', price: 1500, project: 'mercado' },
       ...RACE_IDS.map(horse => ({ horse, price: RACES[horse].price })),
       { id: 'maceta', price: 90 }, { id: 'alfombra', price: 160 }, { id: 'lampara', price: 220 },
-      { id: 'pan', price: 70 }, { id: 'manzana', price: 30 }, { id: 'soap', price: 25 }, { id: 'mochila', price: 200 },
+      { id: 'pan', price: 70 }, { id: 'manzana', price: 30 }, { id: 'soap', price: 25 }, { id: 'mochila', price: 200 }, { id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
       { id: 'salt', price: 8 },
     ],
   },

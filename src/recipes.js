@@ -275,6 +275,10 @@ export const RECIPES = [
   ...Object.entries(GROW).filter(([, g]) => g.seeds).map(([id, g]) => R('mano', seedOf(id), g.seeds[1], [[id, g.seeds[0]]])),
   // The body (docs/planes/gta/PLAN-E-cuerpo-aspecto.md §2.3): soap, from lard and ash (the charcoal), two a time
   R('cocina', 'soap', 2, [['manteca', 1], ['carbon', 1]]),
+  // The health kit (plan S1): bandages torn from cloth, splints of two slats and a cord, spirit distilled at the kitchen
+  R('mano', 'bandage', 3, [['tela', 1]]),
+  R('mano', 'splint', 1, [['tablas', 2], ['cuerda', 1]]),
+  R('cocina', 'disinfectant', 1, [['sidra', 2]]),
 ];
 // Herramientas: todas de hierro, en el yunque
 for (const tool of ['hacha', 'pico', 'guadana', 'azada', 'pala']) RECIPES.push(R('yunque', `${tool}_hierro`, 1, [['lingote_hierro', 3], ['tablas', 1]]));

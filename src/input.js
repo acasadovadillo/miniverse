@@ -198,6 +198,7 @@ export function initInput(h) {
     if (e.code === 'KeyC' && !e.repeat) { if (handlers.craft()) e.preventDefault(); return; }
     if (e.code === 'KeyB' && !e.repeat) { if (handlers.build()) e.preventDefault(); return; }
     if (e.code === 'KeyJ' && !e.repeat) { if (handlers.journal?.()) e.preventDefault(); return; }
+    if (e.code === 'KeyO' && !e.repeat) { if (handlers.health?.()) e.preventDefault(); return; }   // (the health panel, ui/healthpanel.js)
     // Con el mapa abierto, WASD, flechas y Shift mueven el mapa
     if (handlers.mapOpen?.()) {
       if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }

@@ -410,6 +410,8 @@ for (const [id, g] of Object.entries(GARMENTS)) {
 // ---------- The body (Plan E §2.3): soap. A bath or a scrub at the water with soap in the bag uses one (body.js). Its name
 // and description come from the language files ----------
 const BODY_ITEMS = { soap: {} };
+// The health kit (plan S1, wounds.js): used from the health panel (key O) on a wound. Names from the language files
+Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
 // ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
