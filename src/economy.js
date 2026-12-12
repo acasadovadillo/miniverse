@@ -80,7 +80,7 @@ export const SHOPS = {
       { animal: 'cabra', name: 'Cabra', price: 1000 }, { animal: 'cerdo', name: 'Cerdo', price: 1300 }, { animal: 'oveja', name: 'Oveja', price: 1200 }, { animal: 'vaca', name: 'Vaca', price: 1500, project: 'mercado' },
       ...RACE_IDS.map(horse => ({ horse, price: RACES[horse].price })),
       { id: 'maceta', price: 90 }, { id: 'alfombra', price: 160 }, { id: 'lampara', price: 220 },
-      { id: 'pan', price: 70 }, { id: 'manzana', price: 30 }, { id: 'soap', price: 25 },
+      { id: 'pan', price: 70 }, { id: 'manzana', price: 30 }, { id: 'soap', price: 25 }, { id: 'mochila', price: 200 },
       { id: 'salt', price: 8 },
     ],
   },
@@ -119,6 +119,8 @@ export const SHOPS = {
       { id: 'linen_shirt', price: 120, seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] },
       // (her wool at a knitter's price, not buyPrice's 113: the socks are made of one and must cost more than it)
       { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },
+      // (the backpacks too, also made by hand / at the telar: the small one at Rosa's as well)
+      { id: 'mochila', price: 180 }, { id: 'mochila_grande', price: 650 },
     ],
   },
   // The traders of the hamlets, by what each lives on (explore.js, shopOf; the farmers' is the trader of always, 'viajero'). Each hamlet
