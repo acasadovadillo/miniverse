@@ -244,6 +244,7 @@ export class Needs {
     if (C?.survival) { if (C.hunger <= 4) q *= 0.75; if (this.thirst <= 4) q *= 0.8; }
     if (W && !W.off) q *= 1 - 0.5 * W.pain();
     if (C?.nutri?.poison) q *= 0.6;
+    q *= C?.mind?.sleepMul?.() ?? 1;   // (stress: mind.js, S6)
     return Math.max(0.2, q);
   }
   // 6. Thirst: one unit every DRY_IDLE s (×1.5 in the desert) plus a share of each exertion (dryBy, from combat.exert).
@@ -276,7 +277,7 @@ export class Needs {
   }
   // One-off stamina spend of n (0..100 scale). move = true for movement spends (jumps), which also delay the refill
   // (S4: what is spent trains the fitness; it fades only by days, on loading)
-  train(n) { if (n > 0 && this.game.combat?.survival) this.fit = Math.min(1, (this.fit ?? FIT.start) + n * FIT.gain); }
+  train(n) { if (n > 0 && this.game.combat?.survival) this.fit = Math.min(1, (this.fit ?? FIT.start) + n * FIT.gain * (this.game.combat?.mind?.trainMul?.() ?? 1)); }
   spend(n, move = false) {
     if (!(n > 0) || !this.staminaOn || this.tireless) return;
     this.stamina = Math.max(0, this.stamina - n);

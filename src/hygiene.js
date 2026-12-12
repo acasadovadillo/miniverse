@@ -30,6 +30,7 @@ export class Hygiene {
   washed(soap, half = false) {
     this.washedAt = half ? Math.max(this.washedAt, (this.washedAt + now()) / 2) : now();
     this.sweat = soap ? 0 : this.sweat * 0.4;
+    if (!half) this.game.combat?.mind?.feel('bathed', soap ? 20 : 12);
   }
   hygiene() {
     const b = this.game.body, days = (now() - this.washedAt) / 864e5;
@@ -50,6 +51,7 @@ export class Hygiene {
     if (!seen.length) return false;
     g.reputation?.change?.(-pts, why);
     this.say('hyg.seen');
+    g.combat?.mind?.feel('seen');
     return true;
   }
   onToilet() {
@@ -89,6 +91,7 @@ export class Hygiene {
       this.bladder = 0; this.urged = false; this.relief = null;
       if (b) { b.wetLegs = 100; b.dirt = Math.min(100, b.dirt + 15); }
       this.accDay = g.days?.dayIndex ?? -1;
+      g.combat?.mind?.feel('accident');
       this.say('hyg.accident');
       this.shame('accident', 4);
     }

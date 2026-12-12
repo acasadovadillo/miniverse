@@ -84,7 +84,8 @@ export class Wounds {
     if (this.off) return 0;
     let arm = 0;
     for (const w of this.list) if (ARMS.has(w.z)) arm += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.5 : 1);
-    return Math.min(0.15, 0.06 * this.pain() + 0.05 * Math.min(1, arm) + (this.game.combat?.nutri?.buff('tipsy') ? 0.03 : 0) + (this.game.needs?.rest < 15 ? 0.02 : 0));   // (worn out: S4)
+    const M = this.game.combat?.mind;
+    return Math.min(0.15, (M ? M.shake.bind(M) : s => s)(0.06 * this.pain() + 0.05 * Math.min(1, arm) + (this.game.combat?.nutri?.buff('tipsy') ? 0.03 : 0) + (this.game.needs?.rest < 15 ? 0.02 : 0)));   // (worn out: S4; the mind: S6)
   }
   // How fast a hurt leg lets you walk (× speed): a fracture most (splinted, less), then deep wounds and bites
   legSlow() {
