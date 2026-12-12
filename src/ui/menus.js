@@ -148,10 +148,8 @@ export function initMenus(game) {
       if (/^(Enter|NumpadEnter)$/.test(e.code)) { if (!e.repeat && !$('lg-submit').disabled) $('login-form').requestSubmit(); return true; }
       return loginNav.key(e);
     } }] });
-    paintLoginKeys();
   };
-  function paintLoginKeys() { legend($('lg-legend'), [{ keys: ['↑', '↓'], text: t('gui.legend.move') }, { keys: ['Enter'], text: t('gui.login.submit') }]); }
-  onLangChange(() => { if ($('s-login').classList.contains('show')) paintLoginKeys(); });
+  // (no keys card in the login's corner: the owner's call, everybody knows the arrows and Enter)
   $('lg-user').addEventListener('input', () => { if (step) { setStep(null); $('lg-err').textContent = ''; } });
   $('login-form').addEventListener('submit', async e => {
     e.preventDefault();
