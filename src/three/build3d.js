@@ -31,9 +31,11 @@ export const T = 0.12;
 const PLINTH = 0.42;
 const WIN = { half: 0.3, y0: 1.0, y1: 1.95 };
 export const DOOR = { half: 0.42, y1: 2.05 };
-// The door frame: 7 cm wide, and standing 8 cm out of the wall, 3 cm beyond the plinth (5 cm). Flush with it, the stones
-// and the jamb shared a face and flickered over each other, so the frame looked cut; the plinth and the skirting stop at it
-export const JAMB = { w: 0.07, out: 0.08 };
+// The door frame: 7 cm wide, and standing 8 cm out of a face with a stone plinth, 3 cm beyond it (5 cm). Flush with it, the
+// stones and the jamb shared a face and flickered over each other, so the frame looked cut; the plinth and the skirting stop
+// at it. On a face with no plinth (inside, where the skirting is 2 cm) it keeps 5 cm (bare): the leaf opens to that side
+// and, at 1.95 rad, its hinge edge swings back over the jamb, which a deeper one would cut into
+export const JAMB = { w: 0.07, out: 0.08, bare: 0.05 };
 const BEAM = { post: 0.04, rail: 0.034, brace: 0.028 };
 export const ROOF = { level: 0.62, cap: 6, thick: 0.14, over: 0.32 };
 // Colores de la paleta sobria: cal, piedra y madera gastadas, teja de barro, pizarra y cristal oscuro (los que van sobre
@@ -364,22 +366,24 @@ export function doorTile(scene, tx, ty, emit, extras) {
   }
   const mask = wallMask(scene, tx, ty), ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
   run(emit, extras, { id, X, c, side, a: u0, b: u0 + 1, holes: [{ u: u0 + 0.5, half: DOOR.half, y0: 0, y1: DOOR.y1, door: true }], ends, tile: [tx, ty] });
-  // Marco por los dos lados (saliendo más que el zócalo: JAMB) y escalón de piedra por fuera
+  // Marco por los dos lados (saliendo más que el zócalo donde lo hay: JAMB) y escalón de piedra por fuera
   const outSign = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 1;
+  const jamb = o => (side === 'free' || (side !== 'in' && o === outSign) ? JAMB.out : JAMB.bare);   // (how far it stands out on the face o: run() puts the plinth outside, and on both faces of a free wall)
   const box = (key, a0, a1, y0, y1, k0, k1) => { const B = emit(key, side), lo = Math.min(k0, k1), hi = Math.max(k0, k1); if (X) B.box(a0, y0, c + lo, a1, y1, c + hi); else B.box(c + lo, y0, a0, c + hi, y1, a1); };
   const h0 = u0 + 0.5 - DOOR.half, h1 = u0 + 0.5 + DOOR.half;
   for (const k of [T, -T]) {
     const o = Math.sign(k);
-    box('frame', h0 - JAMB.w, h0, 0, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
-    box('frame', h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
-    box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * JAMB.out);
+    box('frame', h0 - JAMB.w, h0, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
+    box('frame', h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
+    box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
   }
   box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // umbral (un poco más alto que el suelo: a la misma altura, los dos parpadeaban)
   if (side !== 'in') box('stone', h0 - 0.1, h1 + 0.1, 0, 0.1, outSign * (T + 0.05), outSign * (T + 0.5));
   // La hoja se abre hacia dentro de la casa (las de entre dos cuartos, y las sueltas, hacia +x o +y): la bisagra va
-  // en la cara de ese lado
-  const swing = side === 'in' || side === 'free' ? outSign : -outSign;
-  const hinge = X ? [h0 + 0.02, 0, c + swing * (T + 0.04)] : [c + swing * (T + 0.04), 0, h0 + 0.02];
+  // en la cara de ese lado, 1 cm por dentro del canto del marco (T + 0.04 con el de 5 cm; en un muro suelto, con zócalo
+  // por los dos lados, sale con el marco de 8 cm, y la hoja abierta libra la jamba igual)
+  const swing = side === 'in' || side === 'free' ? outSign : -outSign, hk = T + jamb(swing) - 0.01;
+  const hinge = X ? [h0 + 0.02, 0, c + swing * hk] : [c + swing * hk, 0, h0 + 0.02];
   return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03 };
 }
 // La hoja de una puerta: tablas con sus refuerzos y el tirador. Gira sobre la bisagra: a = 0 cerrada, 1 abierta
