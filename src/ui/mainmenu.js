@@ -98,14 +98,14 @@ export function initMainMenu({ pick }) {
   }
   function paintPlaying() { $('mm-playing').textContent = shown === 'shared' && save && live.names.length ? t('gui.menu.card.playing', { names: fmt.list(live.names), n: live.names.length }) : ''; }
   const inSight = () => $('s-menu').classList.contains('show');
-  function keysOf() { legend($('mm-legend'), [{ keys: ['↑', '↓'], text: t('gui.legend.move') }, { keys: ['Enter'], text: t('gui.legend.select') }]); }
-  onLangChange(() => { if (inSight()) { paint(); keysOf(); } });
+  // (no keys card for the arrows and Enter in the menus: the owner's call, everybody knows them)
+  onLangChange(() => { if (inSight()) paint(); });
   return {
     // Its section is in sight (menus.js show)
     open() {
       if (screen && !screen.closed) return;
       screen = FE.open('s-menu', { root: true, sound: null, parts: [L], onClose: () => { screen = null; } });
-      paint(); keysOf();
+      paint();
     },
     // The games it offers: your character in the shared world (a save, or null) and the last single-player game (an entry of
     // Profile.singles(), or null); at: the item selected first (by default, the one of the game played last)
@@ -143,7 +143,7 @@ export function initCredits({ onClose }) {
   }
   body.addEventListener('wheel', () => rest(CREDITS.rest), { passive: true });
   body.addEventListener('pointerdown', () => rest(CREDITS.rest));
-  function paintKeys() { legend($('cd-legend'), [{ keys: ['↑', '↓'], text: t('gui.legend.scroll') }, { keys: ['Esc'], text: t('gui.legend.back'), onClick: () => FE.back() }]); }
+  function paintKeys() { legend($('cd-legend'), [{ keys: ['Esc'], text: t('gui.legend.back'), onClick: () => FE.back() }]); }
   onLangChange(() => { if (screen) paintKeys(); });
   const ui = {
     get isOpen() { return !!screen; },

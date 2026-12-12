@@ -28,7 +28,7 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
     const all = games(), last = all[0];
     L.set('sg-new', { desc: t('gui.single.desc.new') });
     L.set('sg-load', { desc: last ? t('gui.single.desc.load', { n: all.length, name: last.title || last.card.player.name, when: whenText(last.savedAt) }) : t('gui.single.desc.load_none') });
-    legend($('sg-legend'), [{ keys: ['↑', '↓'], text: t('gui.legend.move') }, { keys: ['Enter'], text: t('gui.legend.select') }, { keys: ['Esc'], text: t('gui.legend.back'), onClick: () => FE.back() }]);
+    legend($('sg-legend'), [{ keys: ['Esc'], text: t('gui.legend.back'), onClick: () => FE.back() }]);
   }
   // at: the item selected ('sg-new', 'sg-load'; by default, LOAD GAME if there are games)
   function open(at = null) {
@@ -93,8 +93,7 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
   }
   function paintSavesKeys(some) {
     const I = (k, keys, o) => ({ keys, text: t(k), ...o });
-    legend($('sv-legend'), [I('gui.legend.move', ['↑', '↓']), I(some ? 'gui.saves.load' : 'gui.legend.select', ['Enter'], { onClick: () => SL?.pick() }),
-      ...(some ? [I('gui.saves.rename', ['R'], { onClick: () => rename(selected()) }), I('gui.saves.delete', ['X'], { onClick: () => remove(selected()) })] : []),
+    legend($('sv-legend'), [...(some ? [I('gui.saves.rename', ['R'], { onClick: () => rename(selected()) }), I('gui.saves.delete', ['X'], { onClick: () => remove(selected()) })] : []),
       I('gui.legend.back', ['Esc'], { onClick: () => FE.back() })]);
   }
   const selected = () => (SL && SL.index >= 0 ? SL.rows[SL.index].id : null);
