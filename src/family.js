@@ -285,6 +285,7 @@ export class Family {
       if (!g.live.guest && k.car && this.ride(k, e, dt)) continue;
       if (k.car?.[2] === 1 && cleanCar(k.car)) { this.seat(e, k.car); this.riding++; continue; }
       if (e.vseat) { e.vseat = null; e.pose = null; }
+      this.curfew(k, e, h, baby);
       if (g.live.guest) { this.follow(e, dt); continue; }   // (en el mundo de otro, donde diga su juego)
       const bed = beds.get(k.id);
       if (baby) this.lie(e, bed, 0.4, 0);
@@ -292,6 +293,28 @@ export class Family {
       else if (night && bed) this.lie(e, bed, 0.55, 0.62);
       else this.wander(e, dt);
     }
+  }
+  // ---------- the curfew (queue K 7, as in Bully) ----------
+  // A child of yours out of the village (farther than AWAY m from home) when bedtime comes (NIGHT[0]): half an hour before,
+  // a reminder; at the hour, they say they want to go home; half an hour past it, if a neighbour sees them out, the parents
+  // lose a little reputation. Home again, a word that they are. Only in a parent's game, only what is said: never a scolding
+  // of the child, and they go to bed by themselves as ever once home
+  curfew(k, e, h, baby) {
+    const g = this.game;
+    if (baby || !g.days || !this.parentsOf(k).includes(Profile.id || 'me')) return;
+    const night = (g.days.dayIndex ?? 0) - (h < 12 ? 1 : 0), C = (this.cf ||= {});
+    let s = C[k.id];
+    if (!s || s.night !== night) s = C[k.id] = { night };
+    const [hx, hy] = g.homeSpot(), out = Math.hypot(dxOf(e.x, hx), e.y - hy) >= AWAY;
+    const late = h >= NIGHT[0] || h < 5, past = (h >= NIGHT[0] ? h - NIGHT[0] : h < 5 ? h + 24 - NIGHT[0] : 0);
+    const say = (key, col) => g.gather?.float(t(key, { name: k.name }), col);
+    if (out && !late && h >= NIGHT[0] - 0.5 && !s.warned) { s.warned = 1; say('curfew.soon', '#ffe0a0'); }
+    if (out && late && !s.late) { s.late = 1; say('curfew.kid', '#e8e0ff'); }
+    if (out && late && past >= 0.5 && !s.seen) {
+      const seen = (g.stealth?.watchers?.() || []).some(([, n]) => Math.hypot(dxOf(n.x, e.x), n.y - e.y) < 15);
+      if (seen) { s.seen = 1; g.reputation?.change?.(-3, 'curfew'); say('curfew.seen', '#ffb08a'); }
+    }
+    if (!out && s.late && !s.home) { s.home = 1; say('curfew.home', '#c8f0c8'); }
   }
   // ---------- riding in a vehicle ----------
   // A child of this player's, called to a vehicle they sit in, walks to its door and sits in a free rear seat; they get out by it

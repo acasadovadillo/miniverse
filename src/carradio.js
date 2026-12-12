@@ -22,7 +22,9 @@ import { PLAZA } from './world/village.js';
 import { WINDOW } from './world/vehiclerec.js';
 import { specOf } from './drive.js';
 
-export const STATIONS = ['vehicle.radio.station1'];   // (each station's name, an i18n key; rd is its index + 1)
+export const STATIONS = ['vehicle.radio.station1', 'vehicle.radio.station2', 'vehicle.radio.station3', 'vehicle.radio.station4'];   // (each station's name, an i18n key; rd is its index + 1)
+// What each plays (musicscore.js SCORES: the tavern's tunes or a piece of its own) and how full its band is (0-4: musicscore composeBar)
+export const STATION_SCORE = ['tavern', 'radio_serena', 'radio_faro', 'radio_noche'], STATION_BAND = [0, 2, 3, 1];
 // From outside: how much is heard at the body (as musicstate's BAND_OUT), how far (m) and the glass's lowpass (Hz), with every
 // window up and with them down (two or more down: all of it)
 export const RADIO_OUT = { up: { out: 0.12, reach: 12, lp: 480 }, down: { out: 0.35, reach: 25, lp: 1500 } };
@@ -69,7 +71,8 @@ export class CarRadio {
     if (ok) { hud.toast(t('vehicle.radio_was_off')); Audio.tick?.(); this.said.rd = 0; }
     return ok;
   }
-  // The station's name a moment (the feed), and on the dashboard
+  // (rd outside 1..STATIONS.length, from an older or newer game: the first)
+// The station's name a moment (the feed), and on the dashboard
   announce(rd) { const S = this.V.seat; this.said = { id: S?.id ?? null, rd }; if (rd) hud.toast(t('vehicle.radio_now', { name: stationName(rd) })); }
   // Each step: a venue for every vehicle drawn here with its radio on, where it is drawn; the others' gone. Seated, the name on
   // the dashboard (and said once when another turned it on)
@@ -83,6 +86,7 @@ export class CarRadio {
       (seen ||= new Set()).add(id);
       let v = have.get(id);
       if (!v) { const spec = { x: P.x, y: P.y, rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, score: 'tavern', radio: true, inside: () => V.seat?.id === id }; v = { spec, drop: Music.venue(spec) }; have.set(id, v); }
+      v.spec.score = STATION_SCORE[rd - 1] || 'tavern'; v.spec.patrons = STATION_BAND[rd - 1] | 0;
       this.place(v.spec, P, rec, V.ctlOf(id, 'wn'));
     }
     for (const [id, v] of have) if (!seen?.has(id)) { v.drop(); have.delete(id); }

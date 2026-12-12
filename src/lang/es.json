@@ -5822,5 +5822,17 @@
  "item.sack_heno": "Saco de heno",
  "item.sack_heno.g": "m",
  "carry.sack_fill": "Llenar un saco ({n} de {item})",
- "carry.sack_empty": "Vaciar el saco"
+ "carry.sack_empty": "Vaciar el saco",
+ "hat.off.wind": "¡El viento se te ha llevado el sombrero!",
+ "hat.off.gallop": "Se te ha volado el sombrero al galope",
+ "hat.off.blow": "Del golpe se te ha caído el sombrero",
+ "hat.off.fall": "Se te ha caído el sombrero",
+ "hat.off.swim": "El sombrero flota a tu lado",
+ "curfew.soon": "Se acerca el toque de queda: {name} tiene que estar en casa a las nueve",
+ "curfew.kid": "{name}: «Es tardísimo… quiero irme a casa»",
+ "curfew.seen": "Los vecinos han visto a {name} por ahí a estas horas…",
+ "curfew.home": "{name} ya está en casa y se va a la cama",
+ "vehicle.radio.station2": "Onda Serena",
+ "vehicle.radio.station3": "Radio Faro",
+ "vehicle.radio.station4": "Noches del Puerto"
 }

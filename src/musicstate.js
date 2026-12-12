@@ -162,7 +162,7 @@ export function hearVenues(game, p = game?.player, sc = game?.scene, venues = nu
   if (best > 0) { out.band = best; out.venue = TAVERN_VENUE; out.patrons = tav.patrons; }
   if (venues) for (let i = 0; i < venues.length; i++) {
     const b = bandOf(game, venues[i], p);
-    if (b > best) { best = b; out.band = b; out.venue = venues[i]; out.patrons = 0; }
+    if (b > best) { best = b; out.band = b; out.venue = venues[i]; out.patrons = venues[i].patrons | 0; }
   }
   return out;
 }

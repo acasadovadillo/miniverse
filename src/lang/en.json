@@ -5516,5 +5516,17 @@
  "item.sack_maiz": "Sack of maize",
  "item.sack_heno": "Sack of hay",
  "carry.sack_fill": "Fill a sack ({n} {item})",
- "carry.sack_empty": "Empty the sack"
+ "carry.sack_empty": "Empty the sack",
+ "hat.off.wind": "The wind has taken your hat!",
+ "hat.off.gallop": "Your hat flew off at the gallop",
+ "hat.off.blow": "The blow knocked your hat off",
+ "hat.off.fall": "Your hat rolled off",
+ "hat.off.swim": "Your hat floats away beside you",
+ "curfew.soon": "Curfew soon: {name} should be home by nine",
+ "curfew.kid": "{name}: «It's so late… I want to go home»",
+ "curfew.seen": "The neighbours have seen {name} out at this hour…",
+ "curfew.home": "{name} is home and off to bed",
+ "vehicle.radio.station2": "Serene Wave",
+ "vehicle.radio.station3": "Lighthouse Radio",
+ "vehicle.radio.station4": "Harbour Nights"
 }
