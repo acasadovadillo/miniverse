@@ -55,7 +55,9 @@ export function initHealthPanel(game) {
     const N = game.combat?.nutri;
     if (!N || !game.combat.survival) return '';
     const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).map(k => t('health.buff.' + k));
-    return (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
+    const Nd = game.needs, lying = /lie/i.test(game.player?.pose?.kind || '');
+    const sleep = Nd ? stat('health.rest', Math.round(Nd.rest) + ' %' + (lying ? ' · ' + esc(t('health.sleep.' + (Nd.sleepQ > 0.85 ? 'good' : Nd.sleepQ > 0.55 ? 'fair' : 'bad'))) : '')) + stat('health.fit', Math.round((Nd.fit ?? 0.5) * 100) + ' %') : '';
+    return sleep + (kg ? stat('health.weight', Math.round(kg) + ' kg') : '') + stat('health.sat', Math.round(N.sat / 20 * 100) + ' %')
       + stat('health.diet', `<span style="color:${N.diet() === 'ok' ? 'inherit' : '#e8c46a'}">${esc(t('health.diet.' + N.diet()))}</span>`)
       + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
       + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t(N.poison.sev > 0.7 ? 'health.poison.strong' : 'health.poison.mild'))}</span>`) : '');

@@ -38,6 +38,11 @@ export const RATES = {                                         // per second unl
   restBed: 100 / (8 * 60), restFloorLie: 100 / (25 * 60), restSit: 100 / (40 * 60),
 };
 export const capOf = rest => rest >= 50 ? STAMINA_MAX : 40 + 1.2 * rest;   // 40 at rest 0, 100 from rest 50 up
+// Survival S4 (PLAN-supervivencia.md): the fitness (fit 0..1) is trained as in GTA: every point of stamina spent adds
+// FIT.gain, and it fades by real days without it (FIT.fade). An unfit body has 75 % of the cap, spends sprinting 20 % more
+// and refills 20 % slower; a fit one has the whole cap, spends 20 % less and refills 20 % faster. The sleep's quality
+// (sleepQ, as in Project Zomboid): a bed 1, a tent 0.85; cold, hunger, thirst, pain and a poisoning take from it
+export const FIT = { start: 0.5, gain: 0.00006, fade: 0.03 };   // (10 min of sprinting: about +18 points; a day without: −3)
 export const EXHAUST_CLEAR = 0.5;                             // `exhausted` clears at this share of the cap
 export const SLEEP_FED = 14;                                  // half-drumsticks of hunger you wake up with at least (as before)
 // Drowning damage per second at air 0, by difficulty (floored like hunger at DIFF.starve: only hard kills; peaceful
@@ -92,7 +97,7 @@ export class Needs {
   }
 
   // The stamina cap (0..STAMINA_MAX): low rest takes part of it away (the energy bar's locked tail)
-  get cap() { return capOf(this.rest); }
+  get cap() { return capOf(this.rest) * (0.75 + 0.25 * (this.fit ?? FIT.start)); }
   // Effective max of air in seconds, with the diving skill
   get airMax() { return AIR_MAX + AIR_PER_LEVEL * (this.game.skills?.level('diving') || 0); }
   // The player's head is under water (= game.player.headUnder, from entities.js, Track D)
@@ -117,6 +122,9 @@ export class Needs {
     if (Number.isFinite(s.restAt)) this.rest = Math.min(REST_MAX, this.rest + REST_MAX * Math.max(0, Date.now() - s.restAt) / (REST_AWAY_H * 3600e3));
     this.napAt = Number.isFinite(s.napAt) ? s.napAt : 0;
     this.rested = Number.isFinite(s.rested) ? s.rested : 0;
+    this.fit = fin(s.fit, FIT.start, 1);
+    if (Number.isFinite(s.fitAt)) this.fit = Math.max(0, this.fit - FIT.fade * Math.max(0, Date.now() - s.fitAt) / 864e5);
+    this.sleepQ = 1;
     this.stamina = STAMINA_MAX;
     this.air = this.airMax;
     this.exhausted = false;
@@ -134,6 +142,7 @@ export class Needs {
     out.restAt = Date.now();
     out.napAt = this.napAt;
     out.rested = this.rested;
+    out.fit = Math.round((this.fit ?? FIT.start) * 1000) / 1000; out.fitAt = Date.now();
   }
 
   update(dt) {
@@ -192,12 +201,14 @@ export class Needs {
     const moving = !p.pose && !p.aboard;
     let drain = 0;
     if (moving && !this.tireless) drain = (p.sprinting ? RATES.sprint : 0) + (p.fastSwim ? RATES.swimFast : 0) + (p.headUnder ? RATES.dive : 0);
-    if (drain > 0) { this.stamina -= drain * dt; this.idleT = 0; }
+    drain *= 1.2 - 0.4 * (this.fit ?? FIT.start);   // (trained: S4)
+    if (drain > 0) { this.stamina -= drain * dt; this.idleT = 0; this.train(drain * dt); }
     else this.idleT += dt;
     if (this.idleT > REGEN_DELAY) {
       let rate = p.pose ? RATES.regenSeated : p.headUnder ? RATES.regenUnder : p.swim ? RATES.regenSwim : p.jogging ? RATES.regenJog : RATES.regen;
       if (this.rest < 50) rate *= RATES.regenTired + (1 - RATES.regenTired) * (this.rest / 50);
       rate *= g.body?.factors.regen ?? 1;   // (cold and heat refill it more slowly: body.js, Plan E §2.4)
+      rate *= 0.8 + 0.4 * (this.fit ?? FIT.start);   // (trained: S4)
       this.stamina += rate * dt;
     }
     this.stamina = Math.max(0, Math.min(this.cap, this.stamina));   // (falling rest pulls it down)
@@ -215,8 +226,9 @@ export class Needs {
   // factor, body.js §2.4)
   updateRest(dt, p) {
     const k = p.pose?.kind;
-    if (k === 'lie') this.rest += RATES.restBed * dt;
-    else if (k === 'floorLie') this.rest += RATES.restFloorLie * dt;
+    if (k === 'lie' || k === 'floorLie') this.sleepQ = this.quality(p);
+    if (k === 'lie') this.rest += RATES.restBed * dt * this.sleepQ;
+    else if (k === 'floorLie') this.rest += RATES.restFloorLie * dt * this.sleepQ;
     else if (k === 'bath') this.rest += 2 * RATES.restSit * dt;
     else if (k === 'sit' || k === 'floorSit') this.rest += RATES.restSit * dt;
     else if (this.fatigueOn && !this.tireless) this.rest -= dt * AWAKE_RATE * (this.idleT < 2 ? REST_BUSY : 1) * (Date.now() < this.rested ? 0.5 : 1) * (this.game.body?.factors.rest ?? 1);
@@ -224,6 +236,16 @@ export class Needs {
     this.rest = Math.max(0, Math.min(REST_MAX, this.rest));
   }
 
+  // How well one sleeps lying there (0.2..1): the bed (a tent less), the cold, an empty stomach, thirst, pain, a poisoning
+  quality(p) {
+    const g = this.game, C = g.combat, W = C?.wounds, T = W?.temp;
+    let q = p.pose?.tent ? 0.85 : 1;
+    if (T) { const f = T.feel.torso; if (f < 12) q *= Math.max(0.5, 1 - (12 - f) / 30); if (T.core < 35.5) q *= 0.6; if (f > 30) q *= 0.8; }
+    if (C?.survival) { if (C.hunger <= 4) q *= 0.75; if (this.thirst <= 4) q *= 0.8; }
+    if (W && !W.off) q *= 1 - 0.5 * W.pain();
+    if (C?.nutri?.poison) q *= 0.6;
+    return Math.max(0.2, q);
+  }
   // 6. Thirst: one unit every DRY_IDLE s (×1.5 in the desert) plus a share of each exertion (dryBy, from combat.exert).
   // The damage at 0 lives in Combat.update's TICK block, which hunger and thirst share
   updateThirst(dt, p) {
@@ -253,9 +275,12 @@ export class Needs {
     while (this.dry >= DRY) { this.dry -= DRY; if (this.thirst > 0) this.thirst = Math.max(0, this.thirst - 1); }
   }
   // One-off stamina spend of n (0..100 scale). move = true for movement spends (jumps), which also delay the refill
+  // (S4: what is spent trains the fitness; it fades only by days, on loading)
+  train(n) { if (n > 0 && this.game.combat?.survival) this.fit = Math.min(1, (this.fit ?? FIT.start) + n * FIT.gain); }
   spend(n, move = false) {
     if (!(n > 0) || !this.staminaOn || this.tireless) return;
     this.stamina = Math.max(0, this.stamina - n);
+    this.train(n);
     if (move) this.idleT = 0;
     if (this.stamina <= 0) this.exhausted = true;
   }

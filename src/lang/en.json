@@ -5437,5 +5437,10 @@
  "health.buff.tipsy": "tipsy",
  "health.poison": "Poisoning",
  "health.poison.mild": "upset stomach",
- "health.poison.strong": "food poisoning"
+ "health.poison.strong": "food poisoning",
+ "health.rest": "Rest",
+ "health.fit": "Fitness",
+ "health.sleep.good": "sleeping well",
+ "health.sleep.fair": "sleeping badly",
+ "health.sleep.bad": "hardly sleeping"
 }

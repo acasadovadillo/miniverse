@@ -5738,5 +5738,10 @@
  "health.buff.tipsy": "achispado",
  "health.poison": "Intoxicación",
  "health.poison.mild": "estómago revuelto",
- "health.poison.strong": "intoxicación alimentaria"
+ "health.poison.strong": "intoxicación alimentaria",
+ "health.rest": "Descanso",
+ "health.fit": "Forma física",
+ "health.sleep.good": "duermes bien",
+ "health.sleep.fair": "duermes regular",
+ "health.sleep.bad": "apenas duermes"
 }

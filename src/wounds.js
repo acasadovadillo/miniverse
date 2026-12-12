@@ -84,7 +84,7 @@ export class Wounds {
     if (this.off) return 0;
     let arm = 0;
     for (const w of this.list) if (ARMS.has(w.z)) arm += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.5 : 1);
-    return Math.min(0.15, 0.06 * this.pain() + 0.05 * Math.min(1, arm) + (this.game.combat?.nutri?.buff('tipsy') ? 0.03 : 0));
+    return Math.min(0.15, 0.06 * this.pain() + 0.05 * Math.min(1, arm) + (this.game.combat?.nutri?.buff('tipsy') ? 0.03 : 0) + (this.game.needs?.rest < 15 ? 0.02 : 0));   // (worn out: S4)
   }
   // How fast a hurt leg lets you walk (× speed): a fracture most (splinted, less), then deep wounds and bites
   legSlow() {
@@ -95,7 +95,7 @@ export class Wounds {
       const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : 1;
       k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5));
     }
-    return k * this.temp.slow() * (this.game.combat?.nutri?.slow() ?? 1);   // (hypothermia or heat: bodytemp.js; weight, poisoning: nutrition.js)
+    return k * this.temp.slow() * (this.game.combat?.nutri?.slow() ?? 1) * (this.game.needs?.rest < 15 ? 0.92 : 1);   // (hypothermia or heat: bodytemp.js; weight, poisoning: nutrition.js)
   }
   // How the body shows it (three/actors.js woundBones): the arm with the worst wound (0 right, 1 left; fore: forearm or
   // hand, else the upper arm), held a little bent and covered by the other hand; the leg that hurts most, limped on (lk 0..1).
