@@ -251,7 +251,7 @@ export class Outline {
   collect(a, scene, me) {
     const view = this.view, L = this.list;
     L.length = 0;
-    const live = obj => { obj.updateMatrixWorld(true); obj.traverseVisible(q => { if (q.isMesh) push(q); }); };
+    const live = obj => { obj.updateMatrixWorld(true); obj.traverseVisible(q => { if (q.isMesh && !q.userData.standIn) push(q); }); };
     const push = q => {
       if (q.isInstancedMesh) { for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, MI); L.push([q.geometry, new THREE.Matrix4().multiplyMatrices(q.matrixWorld, MI), null, null]); } }
       else L.push([q.geometry, q.matrixWorld, q, null]);

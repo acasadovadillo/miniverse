@@ -20,11 +20,12 @@ import { opcion } from '../../opciones.js';
 import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
-import { skinOn, skinKey, fleshTone } from '../skinlook.js';
+import { skinOn, skinKey, fleshTone, lowSkin } from '../skinlook.js';
 import { fingersOf, chains, bend } from './fingers.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
+import { HERO, heroOn, standIn, thinFur, CLOSE_RELIEF } from './tiers.js';
 
 // (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
 // a stall mid-talk: the engine's gate compiles it on entering from the last near body's teeth, drawn or not)
@@ -63,6 +64,7 @@ const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownb
 const kindOf = n => (/^(garment|cloth):/.test(n) ? 'cloth' : /^((own)?hair(soft)?|ownshell):hair/.test(n) || /^(own)?hair(soft)?:/.test(n) ? 'hair' : /^own(beard(soft)?|shell):beard/.test(n) || /^ownbeard(soft)?:/.test(n) ? 'beard' : n.split(':')[0]);
 const isShell = n => n.startsWith('ownshell:');
 const softPass = n => /soft:/.test(n);
+const FULL_FUR = new Set(['rizado', 'afro', 'rapado']);   // (the fur is the hair's whole shape: never in fewer copies, tiers.js)
 const CURLY = new Set(['rizado', 'afro']);   // (hair.js styles drawn as one mass at the middle level)
 export const LEVEL_M = [8, 30];    // m: near under the first, middle under the second
 export const NEAR_MAX = 6;         // people drawn whole at once
@@ -185,6 +187,7 @@ function shapeFor(look, mh) {
 // ---- The middle distance's one material: the skin photo (young, of the sex) for the face's detail, times a colour per
 // vertex: the skin's tone, or a garment's or the hair's colour (lc.a: how much photo shows). Shared by everybody
 const LOW = new Map();
+const LOW_SKIN = 0.02;   // (the least lc.a of a vertex of skin: so little photo is none. 0, a garment's or the hair's)
 function lowMaterial(skinMat) {
   const key = skinMat.map?.uuid || 'none';
   let m = LOW.get(key);
@@ -206,10 +209,9 @@ if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a 
 #endif`);
     lowHairShader(sh);   // (the hair's strands and band of light, batch 3)
     lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
+    if (heroOn() && skinOn()) lowSkin(sh, r, `smoothstep(0.0, ${LOW_SKIN}, vLc.a)`);   // (batch 6: no jump of colour from the near one)
   };
-  // (left for batch 6, which wants no jump between levels: in the shade this one's skin goes a little greyer than the near
-  // one's, as the clothes it shares keep the world's tone curve, look.js, not the skin's own)
-  m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey();
+  m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey() + (heroOn() ? '-h' : '');
   withGrime(m, 'max(vLc.a, 0.0)');
   LOW.set(key, m);
   return m;
@@ -265,7 +267,7 @@ class MhShape {
   }
   *build(look, mh) {
     const sex = (this.sex = look.sex === 'chico' ? 'chico' : 'chica');
-    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]);
+    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]); this.fullFur = FULL_FUR.has(HAIR_STYLE[look.hairStyle]);
     // (an old look's beard: true, a full one; only the expressions the game moves)
     const L = { ...look, mh, beard: look.beard === true ? 'completa' : look.beard };
     const mp = (this.mp = new MhPerson(D, L, { defer: true, expr: KEEP, restPose: (p, d, v, f, lt) => restPose(p, d, v, f, sex, spreadOf(look, mh, f), lt) }));
@@ -473,7 +475,7 @@ class MhShape {
     // (the skin's tone a little darker and warmer than the near skin's uniform: that one is lit through, and from afar the
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
-    const tone = t0n.clone().multiply(LOW_TONE).multiplyScalar(1 - 0.42 * Math.min(1, lum));   // (the lighter, the more)
+    const tone = t0n.clone().multiply(HERO && skinOn() ? LOW_TONE6 : LOW_TONE).multiplyScalar(1 - (HERO && skinOn() ? 0.2 : 0.42) * Math.min(1, lum));   // (the lighter, the more; less since lowSkin lights it as the near one's)
     const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
@@ -486,7 +488,7 @@ class MhShape {
       if ((i & 63) === 0 && late()) yield;
       const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], b = B.near(x, y, z, 0.03);
       // (the head and the neck: their plain tone, no photo; on this low head it read as a white mask on a pale skin)
-      let c = tone, a = y > this.eyeY - 0.32 ? 0 : 1;
+      let c = tone, a = y > this.eyeY - 0.32 ? (HERO ? LOW_SKIN : 0) : 1;   // (LOW_SKIN: skin all the same, lowSkin)
       if (fl && k5 && b) { const j = b.d; c = fleshTone(zoned.copy(tone), fl.getX(j), fl.getY(j), k5.x * Math.max(bz.getX(j), bz.getY(j), bz.getZ(j)), k5.z); }
       const f = y > this.eyeY + 0.01 ? face.near(x, y, z, 0.009) : null, along = p => (p.x - x) * nn[i * 3] + (p.y - y) * nn[i * 3 + 1] + (p.z - z) * nn[i * 3 + 2], out_ = (p, cap) => Math.max(0, Math.min(cap, along(p)));
       let g = null, gl = null;
@@ -773,9 +775,16 @@ class MhShape {
     });
     return out;
   }
+  // A hair fur's geometry in fewer copies (tiers.js), shared by everybody of the look; its own if it stays whole
+  thin(g, k) {
+    const m = (this.thins ||= new Map()), key = g.uuid + k;
+    if (!m.has(key)) m.set(key, this.fullFur ? g : thinFur(g, k));
+    return m.get(key);
+  }
   release() { this.refs--; this.used = performance.now(); trim(); }
   dispose() {
     for (const p of this.parts) p.g.dispose();
+    for (const g of this.thins?.values() || []) g.dispose();
     this.low?.dispose();
     this.mp.dispose();   // (its own materials; the textures and the low material are everybody's)
   }
@@ -829,6 +838,7 @@ export class MhBody {
     this.parts = (world ? S.parts.filter(p => !WORLD_DROP(p.name)) : S.parts).map(p => {
       const s = new THREE.SkinnedMesh(p.g, p.mat);
       s.name = p.name; s.renderOrder = p.order; s.castShadow = p.shadow; s.receiveShadow = true;
+      s.userData.casts = p.shadow;
       s.boundingSphere = p.g.boundingSphere.clone(); s.boundingSphere.radius += 0.25;
       s.bind(this.skel, IDENTITY);
       this.near.add(s);
@@ -842,6 +852,9 @@ export class MhBody {
       s.boundingSphere = S.low.boundingSphere.clone(); s.boundingSphere.radius += 0.25;
       s.bind(this.skel, IDENTITY);
     }
+    // (batch 6, tiers.js: the low body as the sun's shadow of a lighter near one; which tier it is drawn at)
+    this.stand = HERO && S.low ? standIn(S.low, this.skel, IDENTITY) : null;
+    this.tier = ''; this.close = false;
     this.tris0 = S.tris0; this.tris1 = S.tris1;
     this.level = -1;
     this.t = Math.random() * 10; this.blinkAt = 1 + Math.random() * 3; this.mouth = 0;
@@ -860,6 +873,7 @@ export class MhBody {
     this.inner = new THREE.Group(); this.inner.name = 'mh-body';
     this.inner.add(this.near);
     if (this.low) this.inner.add(this.low);
+    if (this.stand) this.inner.add(this.stand);
     parent.add(this.inner);
     this.setLevel(0);
   }
@@ -869,7 +883,30 @@ export class MhBody {
     this.level = n;
     this.near.visible = n === 0 || (n > 0 && !this.low);
     if (this.low) { this.low.visible = n > 0; this.low.castShadow = n === 1; }
+    if (this.stand) this.stand.visible = n === 0 && this.standOn;
     this.skel.userData.dirty = true;
+  }
+  // How well a near body is drawn (batch 6, tiers.js rankPeople, actors.js each frame): stand, its sun shadow by its low
+  // body; fur, how much of its hair's fur is left (1 all); close, its skin with a deeper relief. All at once, with
+  // nothing made again
+  setTier(stand, fur, close) {
+    const k = `${stand ? 1 : 0}${fur}${close ? 1 : 0}`;
+    if (k === this.tier) return;
+    this.tier = k;
+    if (close !== this.close) this.relief(this.close = close);
+    this.standOn = stand && !!this.stand;
+    if (this.stand) this.stand.visible = this.standOn && this.level === 0;
+    for (const p of this.parts) {
+      p.castShadow = p.userData.casts && !this.standOn;
+      if (!p.name.startsWith('ownshell:hair')) continue;
+      const g = (p.userData.full ||= p.geometry);
+      p.geometry = fur === 1 ? g : this.shape.thin(g, fur);
+    }
+  }
+  // (a number of the look's skin: whoever has the very same look shows it too)
+  relief(on) {
+    const u = this.shape.skinMat.userData.U?.sk5?.value;
+    if (u) u.w = (this.shape.skinRelief ??= u.w) + (on ? CLOSE_RELIEF : 0);
   }
   get tris() { return this.level === 0 || !this.low ? this.tris0 : this.tris1; }
   // What the world has left on the body (grime.js; s: body.surface()'s shape or null): on the near skin and clothes, the
@@ -935,6 +972,7 @@ export class MhBody {
   }
   dispose() {
     if (this.teeth.includes(TEETH)) TEETH = null;
+    if (this.close) this.relief(false);
     if (this.handK) { this.fist = 0; this.fistHands(0); }
     this.inner?.parent?.remove(this.inner);
     this.lowOwn?.dispose();
@@ -946,6 +984,7 @@ export class MhBody {
 // and of the right; skirt and braid after: real/persona.js defs)
 const ORDER = ['body', 'spine', 'torso', 'neck', 'head', ...['L', 'R'].flatMap(S => ['clav', 'arm', 'fore', 'hand', 'leg', 'shin', 'foot', 'toe'].map(b => b + S))];
 const LOW_TONE = new THREE.Color(1, 0.93, 0.88);
+const LOW_TONE6 = new THREE.Color(1, 0.95, 0.91);   // (batch 6: less, with the near skin's light on it)
 // (the garments that hang free below the hips: the robe; how many vertices round it)
 const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
 // (curly hair's hull: directions round, rows from HULL_TOP down to HULL_LOW, radians of elevation)

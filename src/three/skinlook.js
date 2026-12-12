@@ -149,6 +149,29 @@ const SUN_POST = `
 			reflectedLight.directDiffuse += skRim * 0.5 * directLight.color * material.diffuseColor;
 		}
 #endif`;
+// The middle level's skin (mh/ingame.js lowMaterial; mask, a GLSL expression: how much of a pixel is skin) lit as the near
+// one's, so that nobody changes colour where one gives way to the other (plan, batch 6): its curve, its shine, its wrap
+// of the sun and its rim. Nothing in the other lights
+export function lowSkin(sh, r, mask) {
+  let f = sh.fragmentShader;
+  const hook = (a, b) => { if (f.includes(a)) f = f.replace(a, b); else console.warn('Skin: three has changed, no ' + a); };
+  hook('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nfloat lowSk = ${mask};\nroughnessFactor = mix(roughnessFactor, 0.56, lowSk);`);
+  hook('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.5 * lowSk; material.specularF90 *= 1.0 - 0.5 * lowSk;');
+  if (f.includes('#include <lights_fragment_begin>')) f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
+  const at = f.indexOf(DIR_HOOK), b = at < 0 ? -1 : f.indexOf('RE_Direct(', at), e = b < 0 ? -1 : f.indexOf(';', b);
+  if (e < 0) console.warn('Skin: three has changed, no sun RE_Direct');
+  else f = f.slice(0, e + 1) + `
+		{
+			float lkN = dot( geometryNormal, directLight.direction );
+			float lkRim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 4.0 ) * saturate( lkN + 0.35 );
+			reflectedLight.directDiffuse += lowSk * directLight.color * ( ( saturate( ( lkN + 0.3 ) / 1.3 ) - saturate( lkN ) ) * vec3( 0.55, 0.198, 0.132 ) * BRDF_Lambert( material.diffuseColor ) + lkRim * 0.5 * material.diffuseColor );
+		}` + f.slice(e + 1);
+  if (SKIN_TONE_GLSL && r?.toneMapping === THREE.CustomToneMapping) {
+    f = f.replace('void main() {', '#ifdef TONE_MAPPING\n' + SKIN_TONE_GLSL + '\n#endif\nvoid main() {');
+    hook('#include <tonemapping_fragment>', '#if defined( TONE_MAPPING )\n\tgl_FragColor.rgb = mix( toneMapping( gl_FragColor.rgb ), SkinToneMapping( gl_FragColor.rgb ), lowSk );\n#endif');
+  }
+  sh.fragmentShader = f;
+}
 // The sun's loop of the skin's fragment shader (its include expanded if the people's light has not done it)
 export function skinSun(f) {
   if (f.includes('#include <lights_fragment_begin>')) f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
