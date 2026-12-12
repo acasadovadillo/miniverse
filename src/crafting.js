@@ -50,6 +50,7 @@ export class Crafting {
     this.seen = new Set(Array.isArray(save.seen) ? save.seen : this.owned());
     this.taught = new Set(save.taught || []);
     this.forgot = new Set(save.forgot || []);
+    this.lessons = { ...(save.lessons || {}) };   // (the day of the last lesson with each neighbour: lessons.js)
     this.known = new Set();
     this.fresh = new Set();
     // (los planos llegaron después: quien ya podía construir esas cosas, por haber tenido sus materiales, las conserva)
@@ -59,7 +60,7 @@ export class Crafting {
     }
     this.check(true);
   }
-  toSave() { return { seen: [...this.seen], taught: [...this.taught], forgot: [...this.forgot], planos: PLANS_V }; }
+  toSave() { return { seen: [...this.seen], taught: [...this.taught], forgot: [...this.forgot], planos: PLANS_V, lessons: this.lessons || {} }; }
   // Los planos de las tiendas: ¿se sabe ya construir eso?, y aprenderlo (todas sus recetas) al comprar el suyo
   hasPlan(id) { return this.known.has(BUILDABLE[id]?.recipe); }
   learnPlan(id) {

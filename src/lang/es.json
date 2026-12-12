@@ -6021,5 +6021,18 @@
   "treasure.dir.w": "oeste",
   "treasure.dir.nw": "noroeste",
   "treasure.found": "¡Un tesoro! {coins} monedas{more}",
-  "fish.find.bottle_map": "Una botella… ¡con un mapa dentro!"
+  "fish.find.bottle_map": "Una botella… ¡con un mapa dentro!",
+  "lesson.ask": "Una clase de {what} ({n} monedas)",
+  "lesson.poor": "La clase son {n} monedas. Vuelve cuando las tengas.",
+  "lesson.done": "Ya te he enseñado todo lo que sé.",
+  "lesson.learnt": "Has aprendido: {list}",
+  "lesson.rosa.what": "cocina",
+  "lesson.anselmo.what": "bebidas",
+  "lesson.bruno.what": "forja",
+  "lesson.rosa.teach": "Mira: primero, {a}, despacito. Luego, {b}. ¿Ves? No es tan difícil.",
+  "lesson.rosa.tomorrow": "Una clase al día, cielo. La olla necesita descansar, y yo también.",
+  "lesson.anselmo.teach": "El secreto de lo de {a} es la paciencia. Y para {b}, barricas limpias. Siempre barricas limpias.",
+  "lesson.anselmo.tomorrow": "Por hoy basta. Vuelve mañana, antes de que lleguen los de siempre.",
+  "lesson.bruno.teach": "Coge el martillo así. Para {a}, en caliente y rápido; para {b}, más frío y con cuidado.",
+  "lesson.bruno.tomorrow": "Tus brazos ya han tenido bastante. Mañana."
 }

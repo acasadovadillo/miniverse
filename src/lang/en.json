@@ -5714,5 +5714,18 @@
   "treasure.dir.w": "west",
   "treasure.dir.nw": "north-west",
   "treasure.found": "Treasure! {coins} coins{more}",
-  "fish.find.bottle_map": "A bottle… with a map inside!"
+  "fish.find.bottle_map": "A bottle… with a map inside!",
+  "lesson.ask": "A lesson in {what} ({n} coins)",
+  "lesson.poor": "A lesson is {n} coins. Come back when you have them.",
+  "lesson.done": "I've taught you all I know.",
+  "lesson.learnt": "You learnt: {list}",
+  "lesson.rosa.what": "cooking",
+  "lesson.anselmo.what": "brewing",
+  "lesson.bruno.what": "smithing",
+  "lesson.rosa.teach": "Watch: first the {a}, nice and slow. Then the {b}. See? It's not so hard.",
+  "lesson.rosa.tomorrow": "One lesson a day, love. The pot needs rest and so do I.",
+  "lesson.anselmo.teach": "The secret of the {a} is patience. And for the {b}, clean barrels. Always clean barrels.",
+  "lesson.anselmo.tomorrow": "Enough for today. Come back tomorrow, before the regulars.",
+  "lesson.bruno.teach": "Hold the hammer like this. For the {a}, hot and quick; for the {b}, cooler and careful.",
+  "lesson.bruno.tomorrow": "Your arms have had enough. Tomorrow."
 }
