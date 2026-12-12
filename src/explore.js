@@ -649,11 +649,17 @@ export class Explore {
       const look = { sex: r(1) < 0.5 ? 'chico' : 'chica', skin: ['#f6c9a0', '#c98a5a', '#8a5234', '#e8b07a'][Math.floor(r(2) * 4)], hair: ['#2a1e1e', '#a8442a', '#e8c060', '#f0e6c8'][Math.floor(r(3) * 4)], eyes: '#3a2a1e', cloth: ['#b84a8a', '#2e8a8a', '#d8742a'][Math.floor(r(4) * 3)], pants: '#3a3a3a', hairStyle: ['corto', 'largo', 'mono'][Math.floor(r(5) * 3)], outfit: 'larga' };
       const L = this.planOf(poi), at = L ? L.trader : [poi.x, poi.y];
       // (fid: their key in a fist fight and among the dead, as a resident's: brawl.js, deaths.js; post: their place at the stall)
-      // (common: «the trader» is no name of their own, brawl.js murdered)
-      this.traders.set(poi.key, Object.assign(new Person({ x: at[0], y: at[1], look }), { name: t('place.trader.name'), common: true, fid: `hf:${poi.key}:t`, post: [at[0], at[1]] }));
+      // (common: «the trader» is no name of their own, brawl.js murdered; place: their hamlet, whose memory of you they share, reputation.js hamlets)
+      this.traders.set(poi.key, Object.assign(new Person({ x: at[0], y: at[1], look }), { name: t('place.trader.name'), common: true, fid: `hf:${poi.key}:t`, post: [at[0], at[1]], place: poi.key }));
     }
     const who = this.traders.get(poi.key), folk = poi.form ? residentsOf(this, poi) : null, list = who.hidden ? [] : [who];
     return folk ? [...list, ...folk.filter(q => q.here)] : list;
+  }
+  // Somebody of the hamlets (a resident or a trader) by their fid, if this game has made them: whom another player greeted (social.js heard)
+  folkById(fid) {
+    for (const l of this.folk?.values() || []) for (const e of l || []) if (e.fid === fid) return e;
+    for (const e of this.traders.values()) if (e.fid === fid) return e;
+    return null;
   }
   // The trader of a hamlet, if there is anybody to trade with: at the stall, not dead of somebody's fists (deaths.js), nor
   // lying on the ground or run off from a fight (brawl.js)
