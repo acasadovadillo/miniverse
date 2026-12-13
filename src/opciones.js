@@ -112,7 +112,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // Realistic building, part 1 (docs/planes/PLAN-construccion-realista.md §1.1): fases (?fases=0: a piece half built is the
 // finished one cut at the height it has got to, all redrawn on each blow, as before; with it, footing and frame first, then
 // boards or courses, and a roof covered from the eave). Drawing only: what is sent and saved is the same. And §1.2: gestos
-// (?gestos=0: every blow on a site is the hammer's, with its knock and chips, as before)
+// (?gestos=0: every blow on a site is the hammer's, with its knock and chips, as before). And §1.3: monton (?monton=0: a site
+// pile is a chest like any other, and a piece is paid from the backpack and the chests near you, as before)
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -123,7 +124,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
-  fases: null, gestos: null };
+  fases: null, gestos: null, monton: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

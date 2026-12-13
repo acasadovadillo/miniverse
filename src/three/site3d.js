@@ -58,6 +58,7 @@ export class Site3D {
     this.due = false; this.scaffAt = -1e9; this.scaffSig = '';   // (whether the scaffolding has to be looked at, when it was, and where it goes)
   }
   clear() {
+    this.dropPiles();
     if (this.mesh) this.mesh.visible = false;
     this.empty(this.part); this.pieces.clear(); this.dropScaff();
     this.listV = this.workV = -1; this.aimed = null; this.spans.clear(); this.due = false;
@@ -69,6 +70,7 @@ export class Site3D {
   frame(game, scene) {
     const P = game.plans;
     if (!P || game.world !== scene || !game.player) { if (this.listV !== -1) { this.clear(); this.w3.stale(); } return; }
+    this.piles(game, scene);
     P.refresh();
     const now = performance.now();
     if (P.listV !== this.listV || P.workV !== this.workV) {
@@ -205,6 +207,79 @@ export class Site3D {
       this.part.add(mesh);
     }
   }
+  // ---------- the site piles (carry.js PILE_R: a piece near one is paid from it) ----------
+  // What is on each pallet near you, lowering as it is built with: boards stacked lengthwise, a heap of stone, bundles of
+  // straw, panes in a crate, the rest in a box; each in its own strip across the pallet. Looked at twice a second, made
+  // again only when what is on them changes
+  piles(game, scene) {
+    const now = performance.now(), p = game.player;
+    if (now - (this.pileAt || 0) < 500 || !p || !scene.placedNear) return;
+    this.pileAt = now;
+    const rows = [];
+    let sig = '';
+    for (const o of scene.placedNear(p.x, p.y, 40)) {
+      if (o.placed !== 'site_pile') continue;
+      const n = new Map();
+      for (const s of scene.chestAt?.(...o.tile) || []) if (s) n.set(s.id, (n.get(s.id) || 0) + s.n);
+      const y = this.w3.view?.groundY?.(scene, o.x, o.y) ?? 0;
+      rows.push({ o, n, y });
+      sig += `${o.x.toFixed(1)},${o.y.toFixed(1)},${y.toFixed(2)}:${[...n].join('/')};`;
+    }
+    if (sig === this.pileSig) return;
+    this.dropPiles(); this.pileSig = sig;
+    if (!rows.length) return;
+    const B = { fence: new Builder(), stone: new Builder(), 'roof:tejado_paja': new Builder(), glass: new Builder(), timber: new Builder() };
+    const H = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) % 1000 / 1000;
+    for (const { o, n, y } of rows) {
+      const top = y + 0.12, kinds = [['tablas'], ['piedra'], ['fibra'], ['glass']].filter(([id]) => n.get(id) > 0);
+      const rest = [...n].filter(([id]) => !['tablas', 'piedra', 'fibra', 'glass'].includes(id)).reduce((t, [, k]) => t + k, 0);
+      if (rest) kinds.push(['rest']);
+      const W = 0.92 / Math.max(1, kinds.length);
+      kinds.forEach(([id], i) => {
+        const x0 = o.x - 0.46 + i * W, x1 = x0 + W - 0.02, z0 = o.y - 0.46, z1 = o.y + 0.46;
+        if (id === 'tablas') {
+          // (boards of 15 cm, a few to a layer, longer than the pallet)
+          const per = Math.max(1, Math.floor((x1 - x0) / 0.15)), k = Math.min(120, n.get(id)), wd = (x1 - x0) / per;
+          for (let j = 0; j < k; j++) { const l = Math.floor(j / per), c = j % per, h = top + l * 0.026, d = (H(l, c) - 0.5) * 0.08; B.fence.box(x0 + c * wd + 0.004, h, z0 - 0.08 + d, x0 + (c + 1) * wd - 0.004, h + 0.024, z1 + 0.08 + d, { s: 0.5 }); }
+        } else if (id === 'piedra') {
+          // (a heap: each course a row less, the stones a little uneven)
+          let left = Math.min(70, n.get(id)), l = 0;
+          while (left > 0 && l < 6) {
+            const nx = Math.max(1, Math.floor((x1 - x0) / 0.15) - l), nz = Math.max(1, 6 - l), sx = (x1 - x0) / nx, sz = (z1 - z0) / nz, ox = l * 0.04, oz = l * 0.06;
+            for (let a = 0; a < nx && left > 0; a++) for (let b = 0; b < nz && left > 0; b++, left--) {
+              const r = H(a + l * 7, b), h = top + l * 0.11, s = 0.1 + r * 0.04;
+              const cx = x0 + ox + sx * (a + 0.5) * (1 - l * 0.08), cz = z0 + oz + sz * (b + 0.5) * (1 - l * 0.12);
+              B.stone.box(cx - s / 2, h, cz - s / 2 * (1.2 - r * 0.4), cx + s / 2, h + 0.1 + r * 0.03, cz + s / 2 * (1.2 - r * 0.4), { s: 0.4 });
+            }
+            l++;
+          }
+        } else if (id === 'fibra') {
+          // (bundles of straw, three of fibre each, lying lengthwise)
+          const k = Math.min(18, Math.ceil(n.get(id) / 3)), per = Math.max(1, Math.floor((x1 - x0) / 0.17));
+          for (let j = 0; j < k; j++) { const l = Math.floor(j / per), c = j % per, h = top + l * 0.14, cx = x0 + (c + 0.5) * (x1 - x0) / per + (l % 2) * 0.04; B['roof:tejado_paja'].box(cx - 0.075, h, z0 + 0.05, cx + 0.075, h + 0.14, z1 - 0.05, { s: 0.5 }); }
+        } else if (id === 'glass') {
+          // (a crate, the panes standing in it)
+          const k = Math.min(12, n.get(id));
+          for (const q of [[x0, z0 + 0.1, x1, z0 + 0.14], [x0, z1 - 0.14, x1, z1 - 0.1], [x0, z0 + 0.1, x0 + 0.03, z1 - 0.1], [x1 - 0.03, z0 + 0.1, x1, z1 - 0.1]]) B.timber.box(q[0], top, q[1], q[2], top + 0.3, q[3]);
+          for (let j = 0; j < k; j++) { const z = z0 + 0.17 + j * (z1 - z0 - 0.34) / Math.max(1, k - 1); B.glass.box(x0 + 0.04, top + 0.02, z - 0.004, x1 - 0.04, top + 0.55, z + 0.004); }
+        } else {
+          // (the rest, in a box as high as there is of it)
+          B.timber.box(x0 + 0.02, top, z0 + 0.2, x1 - 0.02, top + Math.min(0.45, 0.1 + rest * 0.01), z1 - 0.2, { s: 0.5 });
+        }
+      });
+    }
+    const g = (this.pileGroup = new THREE.Group());
+    for (const [key, b] of Object.entries(B)) {
+      if (b.empty) continue;
+      const mesh = b.mesh(this.w3.mat(key));
+      mesh.castShadow = key !== 'glass'; mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+    this.group.add(g);
+    this.w3.stale(false, [rows[0].o.x - 3, rows[0].o.y - 3, rows[0].o.x + 3, rows[0].o.y + 3]);
+  }
+  dropPiles() { this.pileSig = ''; if (this.pileGroup) { this.group.remove(this.pileGroup); for (const m of this.pileGroup.children) m.geometry.dispose(); this.pileGroup = null; } }
+
   // ---------- half built, by stages ----------
   // Each piece begun is its own meshes, made again only when its blows, its level or its neighbours change. The first blow:
   // the footing and, in a wall of timber or plaster, its frame of posts and plates; then the boards or the courses rise

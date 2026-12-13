@@ -6241,5 +6241,10 @@
  "build.why.upstairs": "Eso no va aquí arriba: los suelos, las escaleras, los pozos y lo que rueda van en el suelo de abajo",
   "build.why.upper_edge": "Arriba tiene que quedar encima del suelo de la planta alta, sin salirse ni tapar la escalera",
   "toast.inn_reopened": "La posada ha crecido: lo que tenías construido donde ahora está se ha quitado y te lo devuelvo (sus materiales, o la cosa misma)",
-  "inn.why.anselmo": "Es la posada de Anselmo: no te deja desmontarla"
+  "inn.why.anselmo": "Es la posada de Anselmo: no te deja desmontarla",
+ "item.site_pile": "Montón de obra",
+ "item.site_pile.g": "m",
+ "item.site_pile.desc": "Un palé junto a la obra. Las piezas dibujadas a menos de 12 casillas se pagan de él y de la carretilla, el carro o el maletero que dejes al lado; si das martillazos junto a él, descargas los materiales que llevas. Guarda 36 montones: ábrelo con E.",
+ "build.why.lack_pile": "Faltan en el montón de obra: {what}",
+ "carry.unloaded": "Descargas en el montón: {what}"
 }

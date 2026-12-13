@@ -285,6 +285,11 @@ export class WeightInventory extends Inventory {
 }
 
 // ---------- carrying in the arms, the load and the chests nearby ----------
+// The site pile (PLAN-construccion-realista §1.3): a piece within PILE_R tiles of one is paid from it (and from a wheelbarrow,
+// a cart or a boot within PILE_BY of it), not from the backpack; standing within PILE_HAND m of it, a blow unloads first
+// what you carry of the materials of building (plans.js). ?monton=0: as before
+const PILE_ON = !apagada('monton');
+export const PILE_R = 12, PILE_BY = 5, PILE_HAND = 4.5;
 export class Carry {
   static force = null;
   constructor(game) {
@@ -1028,6 +1033,49 @@ export class Carry {
     return false;
   }
 
+  // ---------- the site pile (PLAN-construccion-realista §1.3) ----------
+  // The pile a piece at (x, y) is paid from: the nearest you would open within PILE_R of it, as { o, c, d }; null: none, it
+  // is paid as always (the backpack, the chests near you)
+  pileFor(x, y) {
+    const g = this.game, sc = g.scene;
+    if (!PILE_ON || !this.on || g.admin || g.inv.infinite || !sc?.placedNear || sc !== g.world) return null;
+    let best = null, bd = Infinity;
+    for (const o of sc.placedNear(x, y, PILE_R)) {
+      if (o.placed !== 'site_pile' || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;
+      const c = sc.chestAt?.(...o.tile), d = Math.hypot(o.x - x, o.y - y);
+      if (c && d < bd) { bd = d; best = { o, c, d: 0 }; }
+    }
+    return best;
+  }
+  // What a pile pays from: itself, and what was brought beside it, a wheelbarrow or a cart parked by it and the boot of a
+  // vehicle of yours (the nearest first: the pile)
+  pileSources(P) {
+    const g = this.game, sc = g.scene, out = [P];
+    for (const o of sc.placedNear(P.o.x, P.o.y, PILE_BY)) {
+      if (!vehicleOf(o.placed) || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;
+      const c = sc.chestAt?.(...o.tile);
+      if (c) out.push({ o, c, d: 1 + Math.hypot(o.x - P.o.x, o.y - P.o.y) });
+    }
+    if (g.vehicles?.box) out.push(...g.vehicles.box.payable(P.o.x, P.o.y, PILE_BY + 2).map(q => ({ ...q, d: 2 + q.d })));
+    return out;
+  }
+  // How many of each thing there are in some sources
+  countIn(list) { const n = new Map(); for (const { c } of list) for (const s of c) if (s && ITEMS[s.id] && plain(s)) n.set(s.id, (n.get(s.id) || 0) + s.n); return n; }
+  // Unload on to the pile what you carry of the given things (the materials of building): as many as fit. → [[id, n]…]
+  unloadOnto(P, ids) {
+    const g = this.game, inv = g.inv, c = P.c, moved = [];
+    for (const id of ids) {
+      let n = inv.count(id), put = 0;
+      const max = ITEMS[id]?.stack || 64;
+      if (!n) continue;
+      for (let i = 0; i < c.length && n > 0; i++) { const s = c[i]; if (s && s.id === id && plain(s) && s.n < max) { const k = Math.min(n, max - s.n); s.n += k; n -= k; put += k; } }
+      for (let i = 0; i < c.length && n > 0; i++) if (!c[i]) { const k = Math.min(n, max); c[i] = { id, n: k }; n -= k; put += k; }
+      if (put) { inv.remove(id, put); moved.push([id, put]); }
+    }
+    if (moved.length) { g.scene.chestTouched(...P.o.tile); this.near = null; }
+    return moved;
+  }
+
   // ---------- building and crafting from the chests nearby ----------
   // The chests you would open with E (never a neighbor's), within BUILD_STATION_REACH: [{ o, c }], the nearest first. Also
   // the saddlebags of your (or your partner's) horse that this game may write now (Plan F §1.8, saddlebags.js canTouch):
@@ -1064,19 +1112,20 @@ export class Carry {
   // Pay a cost ([[id, n]…]): the backpack first, then the chests, the nearest first. All or nothing: if, counted now,
   // something is missing, nothing is taken and it answers false (whoever builds or crafts does not go on). It says what
   // came from where. ok: of which stacks; took(s, k): told each stack and how many of it (the kitchen: what they were worth)
-  spend(cost, ok = plain, took = null) {
+  // only: pay from these sources alone, never the backpack (a site pile and what is beside it: pileSources)
+  spend(cost, ok = plain, took = null, only = null) {
     const g = this.game, inv = g.inv;
     if (!this.on || g.admin || inv.infinite) { for (const [m, n] of cost) inv.remove(m, n, ok, took); return true; }
     const need = new Map();
     for (const [m, n] of cost) need.set(m, (need.get(m) || 0) + n);
-    const chests = this.chests(), there = new Map();
+    const chests = only || this.chests(), there = new Map(), mine = m => (only ? 0 : inv.count(m, ok));
     for (const { c } of chests) for (const s of c) if (s && ITEMS[s.id] && ok(s)) there.set(s.id, (there.get(s.id) || 0) + s.n);
     this.near = null;
-    for (const [m, n] of need) if (inv.count(m, ok) + (there.get(m) || 0) < n) return false;
+    for (const [m, n] of need) if (mine(m) + (there.get(m) || 0) < n) return false;
     const from = [];
     for (const [m, total] of need) {
       let n = total;
-      const k = Math.min(n, inv.count(m, ok));
+      const k = Math.min(n, mine(m));
       if (k) inv.remove(m, k, ok, took);
       n -= k;
       if (n <= 0) continue;

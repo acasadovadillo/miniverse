@@ -5927,5 +5927,10 @@
  "build.why.upstairs": "That does not go up here: floors, stairs, wells and what rolls stay downstairs",
   "build.why.upper_edge": "Upstairs it has to stand on the upper floor, away from its edge and the stairwell",
   "toast.inn_reopened": "The inn has grown: what you had built where it stands now is gone, and you have it back (its materials, or the thing itself)",
-  "inn.why.anselmo": "Anselmo's inn: he would not let you take it down"
+  "inn.why.anselmo": "Anselmo's inn: he would not let you take it down",
+ "item.site_pile": "Site pile",
+ "item.site_pile.g": "m",
+ "item.site_pile.desc": "A pallet by a building site. Pieces drawn within 12 tiles are paid from it, and from a wheelbarrow, a cart or a boot left beside it; hammering by it, you unload the materials you carry. Holds 36 stacks: open it with E.",
+ "build.why.lack_pile": "Missing at the site pile: {what}",
+ "carry.unloaded": "Onto the site pile: {what}"
 }

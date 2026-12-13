@@ -669,6 +669,11 @@ const BUILD = {
     for (const x of [-0.32, 0.32]) m.box('dark', x - 0.03, 0.1, 0.26, x + 0.03, 0.86, 0.28);
     m.cyl('iron', 0.18, 0.93, 0.08, 0.055, 0.055, 0.13, 8).cyl('hay', 0.18, 1.06, 0.08, 0.05, 0.05, 0.015, 8);   // una jarra
   },
+  // The site pile's pallet: three bearers and seven boards across; what is on it, site3d.js (piles)
+  site_pile(m) {
+    for (const z of [-0.42, -0.03, 0.36]) m.box('dark', -0.48, 0, z, 0.48, 0.09, z + 0.07);
+    for (let i = 0; i < 7; i++) { const x = -0.48 + i * 0.14; m.box('light', x, 0.09, -0.46, x + 0.12, 0.12, 0.46); }
+  },
   barril(m) {
     // Panzudo, de dieciséis duelas que se ven una a una, tres aros de hierro y la tapa de tablas
     m.geo('wood', barrelGeo(), 0, 0, 0);

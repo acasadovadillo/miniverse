@@ -23,6 +23,7 @@ import { areCouple } from './social.js';
 import { CAM } from './camera.js';
 import { keys } from './input.js';
 import { apagada } from './opciones.js';
+import { PILE_HAND } from './carry.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { reportFault } from './faults.js';
@@ -57,6 +58,9 @@ const GLASS = new Set(['glass_wall', 'glass_roof']);
 const TILES = new Set(['tejado_rojo', 'tejado_azul', 'tejado_gris', 'tejado_verde']);
 const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas']);   // (a timber frame, then filled with plaster)
 const GESTOS = !apagada('gestos');
+// (what a site pile is unloaded of: the materials any piece drawn here costs; carry.js unloadOnto)
+let MATS = null;
+const buildMats = () => (MATS ||= [...new Set(Object.values(PIECES).filter(q => LAYERS.has(q.layer)).flatMap(q => (q.cost || []).map(([m]) => m)))]);
 // Which gesture a blow on a piece plays (blow: 1 the first; PLAN-construccion-realista §1.2): wood is sawn and nailed, by
 // turns, and nailed at the end; stone and plaster, set with the trowel; a frame, sawn first; a roof's battens, nailed, then
 // its tiles set by hand, or its straw tied; glass, fitted. 'nail' the hammer's own
@@ -300,14 +304,26 @@ export class Plans {
     }
     if (!r.p && !g.admin) {
       if (!g.build.stationFor(e.id)) return t('build.why.station', { station: aStation(PIECES[e.id].needs) });
-      const lack = this.lacking(PIECES[e.id].cost);
-      if (lack.length) return t('build.why.lack', { what: matText(lack) });
+      const pile = this.pileOf(e), lack = pile ? this.lackingAt(pile, PIECES[e.id].cost) : this.lacking(PIECES[e.id].cost);
+      if (lack.length) return t(pile ? 'build.why.lack_pile' : 'build.why.lack', { what: matText(lack) });
     }
     // (the last swing closes the tile: nobody in it)
     if (e.layer === 'placed' && this.done(e) + 1 >= e.hits && this.someone(tx, ty)) return t('build.why.someone');
     return '';
   }
   lacking(cost) { const B = this.game.build; return cost.map(([m, n]) => [m, n - B.have(m)]).filter(([, n]) => n > 0); }
+  // The site pile a piece is paid from (carry.js pileFor), or null; looked for once a frame per piece
+  pileOf(e) {
+    const g = this.game, M = (this.pileMemo ||= { f: -1, key: null, P: null });
+    if (M.f === g.frameNo && M.key === e.key) return M.P;
+    M.f = g.frameNo; M.key = e.key;
+    return (M.P = g.carry?.pileFor?.(e.x + 0.5, e.ty + 0.5) || null);
+  }
+  // What a pile lacks for a cost: by it, what you carry counts too (the blow unloads it first)
+  lackingAt(P, cost) {
+    const g = this.game, C = g.carry, n = C.countIn(C.pileSources(P)), p = g.player, by = Math.hypot(P.o.x - p.x, P.o.y - p.y) <= PILE_HAND;
+    return cost.map(([m, k]) => [m, k - (n.get(m) || 0) - (by ? g.inv.count(m) : 0)]).filter(([, k]) => k > 0);
+  }
   someone(tx, ty) {
     const g = this.game, near = e => !!e && Math.abs(nearX(e.x, tx + 0.5) - tx - 0.5) < 0.72 && Math.abs(e.y - ty - 0.5) < 0.72;
     if (near(g.player) || g.gather.someoneOn(tx, ty)) return true;
@@ -446,7 +462,13 @@ export class Plans {
     const g = this.game, e = this.byKey.get(S.key), r = this.recAt(S.key);
     if (!e || !r) { Audio.swish(); return; }
     const admin = g.admin, cost = PIECES[r.id].cost, pays = !r.p && !admin && !this.pend.has(S.key);
-    if (pays && !g.build.spend(cost)) { g.gather.float(t('build.why.materials'), '#ffb0a0'); Audio.error(); return; }
+    // (a site pile near the piece: what you carry is unloaded on it if you stand by it, and the piece is paid from it alone)
+    const pile = pays ? this.pileOf(e) : null;
+    if (pile && Math.hypot(pile.o.x - g.player.x, pile.o.y - g.player.y) <= PILE_HAND) {
+      const moved = g.carry.unloadOnto(pile, buildMats());
+      if (moved.length) { g.gather.float(t('carry.unloaded', { what: matText(moved) }), '#fff3c0'); Audio.dump(); }
+    }
+    if (pays && !(pile ? g.carry.spend(cost, undefined, null, g.carry.pileSources(pile)) : g.build.spend(cost))) { g.gather.float(pile ? t('build.why.lack_pile', { what: matText(this.lackingAt(pile, cost)) }) : t('build.why.materials'), '#ffb0a0'); Audio.error(); return; }
     g.gather.spend(HAMMER, S.slot);
     this.knock(e, S.ge);
     if (this.decides()) {
