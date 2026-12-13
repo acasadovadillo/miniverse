@@ -17,6 +17,7 @@ import { ruleOf, AIR_WALLS } from './wearrules.js';
 
 export const SPAN = 12;
 const OFF = { support: apagada('soporte'), shelter: apagada('refugio') };
+const OWN_UP = !apagada('planta2');   // (up on an upper floor, what holds a roof is what stands up there: Look.bare)
 export const supportOn = () => !OFF.support;
 export const shelterOn = () => !OFF.shelter;
 
@@ -37,7 +38,8 @@ class Look {
     let c = this.chunks.get(k);
     if (c === undefined) {
       c = null;
-      if (S.deltas && S.contentFor && !S.overlay) { const q = S.contentFor(cx, cy); if (!q.objects.some(o => o.fixed) && !q.floors.some(o => o.fixed)) c = S.deltas.get(`${wrapIndex(cx, CHUNK)},${cy}`) || 0; }
+      // (the storey over an upper floor, world/scenes.js makeUpper, has the world's deltas: its own fields are up_…, asked of it)
+      if (S.deltas && S.contentFor && !S.overlay && !(S.isUp && OWN_UP)) { const q = S.contentFor(cx, cy); if (!q.objects.some(o => o.fixed) && !q.floors.some(o => o.fixed)) c = S.deltas.get(`${wrapIndex(cx, CHUNK)},${cy}`) || 0; }
       this.chunks.set(k, c);
     }
     return c;   // (its changes, 0: none; null: ask the scene)

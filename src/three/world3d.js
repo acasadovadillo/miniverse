@@ -216,7 +216,7 @@ export class World3D {
     c.wearRoof = now;
     for (const key of c.regions) {
       const r = this.regions.get(key);
-      if (r && !r.dirty && (all || r.roof?.userData.gables?.some(([x, y, stage]) => scene.wearAt('placed', x, y) !== stage))) { this.dropRegion(r); r.dirty = true; }
+      if (r && !r.dirty && (all || r.roof?.userData.gables?.some(([x, y, stage]) => (r.up ? scene.upper : scene).wearAt('placed', x, y) !== stage))) { this.dropRegion(r); r.dirty = true; }   // (up: a roof up on an upper floor, on the walls up there)
     }
   }
   reset(scene) {
@@ -300,7 +300,7 @@ export class World3D {
     // in its own roof's region or, with none over it, fading with the upper floor under it when one is inside below)
     const upEmit = E => (key, side) => E(key, side && side !== 'free' && side !== 'floor' ? side : 'up');
     for (const o of data.objects.concat(data.flats)) {
-      if (o.upper) { this.upperObject(scene, o, c, group, lv(...o.tile) + UP_H, emitFor, upEmit, l => (LIFT = l)); continue; }
+      if (o.upper) { this.upperObject(scene, o, c, group, lv(...o.tile) + UP_H, emitFor, upEmit, l => (LIFT = l), v => (WEAR = v)); continue; }
       LIFT = o.decor ? o.z || 0 : o.flatY ? 0 : o.poi ? o.poi.z || 0 : o.treasure ? (o.treasure.z || 0) + (o.up || 0) : o.tile ? lv(...o.tile) : lv(Math.floor(o.x), Math.floor(o.y));
       if (o.placed && (o.layer === 'placed' || o.layer === 'hang' || o.layer === 'rug')) {
         const [tx, ty] = o.tile, piece = PIECES[o.placed], region = this.regionAt(scene, tx, ty);
@@ -883,19 +883,23 @@ export class World3D {
   }
   // Something built up on an upper floor (buildChunk): S, the storey's scene; L, the height of its floor. In its roof's region
   // (u…) its walls fade as a house's; with no roof over it, all of it ('up') with the upper floor under it, from inside below
-  upperObject(scene, o, c, group, L, emitFor, upEmit, setLift) {
+  // setWear: how worn what it adds is drawn (its own wear up there, wear.js 'up:' keys through the storey's wearAt)
+  upperObject(scene, o, c, group, L, emitFor, upEmit, setLift, setWear = () => {}) {
     const S = scene.upper, [tx, ty] = o.tile, piece = PIECES[o.placed], own = this.regionAt(S, tx, ty), region = own || this.regionAt(scene, tx, ty);
     if (region) c.regions.add(region);
     const E = own ? upEmit(emitFor(region)) : (key => emitFor(region)(key, 'up'));
     setLift(L);
     if (o.layer === 'roof') return;   // (its roof: the region's, upperRoof)
+    const W = piece && S.wearAt ? LOOK[S.wearAt('placed', tx, ty)] || 0 : 0;
+    setWear(W);
     if (piece?.kind === 'wall') wallTile(S, tx, ty, o.placed, E, { blooms: [], leaves: [], paint: trimKey(S, tx, ty, region), wall: wallPaint(S, tx, ty), lift: L, windows: c.windows, upper: true });
-    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: true }); c.doors.push(d); }
+    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: true, wear: W }); c.doors.push(d); }
     else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
     else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
     else if (piece?.kind === 'pipe') pipeTile(S, tx, ty, E);
     else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, false, L);
-    else if (o.placed) this.placeModel(o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, o.off, L);
+    else if (o.placed) { setWear(0); this.placeModel(o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, o.off, L); }
+    setWear(0);
   }
   // The roof up on an upper floor: as a house's (updateRegions), through the storey's scene, one floor higher
   upperRoof(scene, r, L) {

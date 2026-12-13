@@ -15,6 +15,8 @@
 //                     hunting ring, ui/huntoverlay.js): toMap(x, y) → [px, py] of the drawing, a: px per tile, minimap.rim(ux,
 //                     uy, inset) → where the direction (ux, uy) meets the rim, from the middle. overlay.live: keep redrawing
 //   minimap.kick()    draw all of it again at the next frame;  minimap.shown: whether it is in sight
+//   Up on an upper floor (game.floorPlan.up(), ui/floorplan.js: its overlay draws the storey's floor plan) it is closer in
+//   (UP_K) and shown under a roof too (body.upstairs), as in a cave
 //   minimap.heading   the bearing of the camera in degrees (0 north, 90 east)
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, wrapX, nearX } from '../world/planet.js';
@@ -50,6 +52,7 @@ const DZ = 4;                  // metres over or under you before a blip says so
 // In a cave or a mine of now (plan R7-5): the tiles you have seen (scene.seenMask(), world/underground.js), closer in, with what
 // you go in and out by; nothing of what is hidden
 const CAVE_K = 1.6, CAVE_COL = { fog: '#100e0c', rock: '#3a332c', floor: '#8e8478', slope: '#6a6258', water: '#3e6a7a', exit: '#f2e2a8', edge: '#14110e' };
+const UP_K = 2.2;   // (up on an upper floor: closer in, to read its floor plan; ui/floorplan.js)
 const TURN_DEG = 32, TURN_NEAR = 5, TURN_FAR = 160;   // (what is a turn of the route, and from and up to where it is looked for, in tiles)
 
 // The strings: turns of a quarter of a degree, slides of half a pixel, scales of two thousandths
@@ -62,7 +65,7 @@ export const HEADINGS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
 const CSS = `
 #minimap { position: fixed; left: 16px; bottom: 16px; z-index: 4; width: var(--mm); height: calc(var(--mm) + 18px); cursor: pointer; }
-body.indoors:not(.underground) #minimap, body.mini-none #minimap { display: none; }
+body.indoors:not(.underground):not(.upstairs) #minimap, body.mini-none #minimap { display: none; }
 #minimap .mm-box { position: absolute; left: 0; top: 0; width: var(--mm); height: var(--mm); transform-origin: left bottom; transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
 #minimap .mm-clip { position: absolute; inset: 0; padding: 0; overflow: hidden; contain: strict; border-radius: calc(var(--mm) * .16); background: ${FOG}; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
 #minimap .mm-turn { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: rotate, scale; }
@@ -178,14 +181,17 @@ export class Minimap {
     this.last = now; this.now = now; g.map.now = now;
     if (mode !== this.mode) { this.mode = mode; document.body.classList.toggle('mini-none', mode === 'compass' || mode === 'off'); document.body.classList.toggle('mini-compass', mode === 'compass'); this.force = true; }
     if (!this.S || this.sizeKey !== Settings.v.miniSize || this.blipKey !== Settings.v.blipSize) this.measure();
-    const cave = g.scene?.kind === 'grid' && !!g.scene.seenMask, outside = (!g.indoors && g.scene === g.world) || cave, play = g.mode === 'play';
+    // (up on an upper floor: the floor plan of the storey, ui/floorplan.js, closer in and also under a roof, as a cave's)
+    const up = !!g.floorPlan?.up();
+    if (up !== !!this.upHere) { this.upHere = up; document.body.classList.toggle('upstairs', up); this.force = true; }
+    const cave = g.scene?.kind === 'grid' && !!g.scene.seenMask, outside = (!g.indoors && g.scene === g.world) || cave || up, play = g.mode === 'play';
     if (cave !== !!this.inCave) { this.inCave = cave; this.force = true; this.overCave = null; }
     // (it goes on while it fades away)
     if (!g.smartHud || g.smartHud.mini !== false) this.wantAt = now;
     const want = play && now - this.wantAt < FADE_S, on = want && outside && (mode === 'fade' || mode === 'always');
     this.compass.frame(now, play && mode === 'compass' && (g.smartHud ? !!g.smartHud.mini : true));
     if (on !== this.shown) { this.shown = on; if (on) this.force = true; }
-    const w = this.wanted() * (cave ? CAVE_K : 1);
+    const w = this.wanted() * (cave ? CAVE_K : up ? UP_K : 1);
     this.a = on ? this.a + (w - this.a) * (1 - Math.exp(-dt / ZOOM_S)) : w;
     if (Math.abs(this.a - w) < 0.002) this.a = w;
     if (!on) { if (outside && !cave && play && mode !== 'off') this.warm(); return; }

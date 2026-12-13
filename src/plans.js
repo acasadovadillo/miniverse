@@ -10,6 +10,13 @@
 // plan_finish (the last one), plan_cancel. Two swinging at once on the same piece pay once, and both swings count. Drawing,
 // and erasing what nobody has begun, are ordinary changes of the chunk, checked by arbitrate.
 //
+// Upstairs (PLAN-construccion-realista §3.3, ?planta2=0: none): standing on an upper floor one built, the walls, doors, windows
+// and roof of the storey over it are drawn and hammered the same way. Their records are the storey's: d.up_plan, with the same
+// "<layer>:<tx>,<ty>" keys (world/scenes.js makeUpper maps a field f of its delta to up_f), and in the list, the claims and
+// everything said about them here their key is "up:<layer>:<tx>,<ty>" (parseKey gives .up). An old game keeps up_plan unseen;
+// an old host refuses the claims of one (it does not know the key), and the guest gets back what it paid. Hammered from up
+// there only; the crew (works.js) does not build them.
+//
 // Only logic: three/site3d.js draws plans.list (the blueprint, what is half built, the scaffolding).
 import { PIECES, layerOf, pipeSides, PIPE, PIPE_SIDES } from './pieces.js';
 import { ITEMS } from './items.js';
@@ -29,6 +36,7 @@ import { Audio } from './audio.js';
 import { reportFault } from './faults.js';
 import { roofWhy, frameOk } from './structure.js';
 import { matText } from './build.js';
+import { UP_H, UPPER } from './world/storey.js';
 import { t } from './i18n.js';
 
 export const HAMMER = 'hammer';
@@ -80,18 +88,26 @@ export function siteGesture(id, blow) {
 }
 
 const LAYERS = new Set(['floor', 'placed', 'roof']);
-export const planKey = (layer, tx, ty) => `${layer}:${tx},${ty}`;
-// "placed:3,-4" → ['placed', 3, -4], or null
+export const UPSTAIRS = !apagada('planta2'), UP_PRE = 'up:';
+export const planKey = (layer, tx, ty, up = false) => `${up ? UP_PRE : ''}${layer}:${tx},${ty}`;
+// "placed:3,-4" → ['placed', 3, -4], or null. "up:placed:3,-4" (the storey over an upper floor's): the same, with .up
 export function parseKey(key) {
-  const m = typeof key === 'string' && /^(\w+):(-?\d+),(-?\d+)$/.exec(key);
-  return m && LAYERS.has(m[1]) ? [m[1], +m[2], +m[3]] : null;
+  const m = typeof key === 'string' && /^(up:)?(\w+):(-?\d+),(-?\d+)$/.exec(key);
+  if (!m || !LAYERS.has(m[2]) || (m[1] && m[2] === 'floor')) return null;
+  const at = [m[2], +m[3], +m[4]];
+  if (m[1]) at.up = true;
+  return at;
 }
+// The field of a chunk a plan is kept in, and its key there
+export const planField = up => (up ? 'up_plan' : 'plan');
+const rawKey = key => (key.startsWith(UP_PRE) ? key.slice(UP_PRE.length) : key);
 // Is this a piece that is drawn first (the ones of the palette: furniture and stations, never)?
 export const planned = id => !!PIECES[id] && !ITEMS[id] && LAYERS.has(layerOf(id));
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const me = () => Profile.id || 'me';
 const chunkKey = (tx, ty) => `${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`;
-export const planAt = (world, layer, tx, ty) => world.deltas.get(chunkKey(tx, ty))?.plan?.[planKey(layer, tx, ty)] || null;
+// (world: the world, or its storey over the upper floors, world/scenes.js makeUpper: isUp)
+export const planAt = (world, layer, tx, ty) => world.deltas.get(chunkKey(tx, ty))?.[planField(world.isUp)]?.[planKey(layer, tx, ty)] || null;
 
 // The world as it will be once its plans are built: what structure.js, canPlace and the drawing of a plan ask, so a door
 // finds the wall that is drawn beside it. skip: a plan that does not count (the one being changed for another). Nothing of it
@@ -110,7 +126,7 @@ function overlayOf(world) {
     touches: { get() { return this.skip ? undefined : world.touches + world.planV; } },
     at: { value(layer, tx, ty) {
       const M = memo[layer];
-      if (this.skip || !M) return this.skip === planKey(layer, tx, ty) ? world.at(layer, tx, ty) : find(layer, tx, ty);
+      if (this.skip || !M) return this.skip && rawKey(this.skip) === planKey(layer, tx, ty) ? world.at(layer, tx, ty) : find(layer, tx, ty);
       const now = world.touches + world.planV;
       if (now !== ver) { ver = now; memo.placed.clear(); memo.floor.clear(); memo.roof.clear(); }
       const k = (ty + 4194304) * 8388608 + (tx + 4194304);
@@ -122,12 +138,18 @@ function overlayOf(world) {
 }
 
 // ---------- the host's word (claims.js) ----------
-const recOf = (d, c, k) => { const at = parseKey(c.key); return at && chunkKey(at[1], at[2]) === k && isMap(d?.plan?.[c.key]) ? d.plan[c.key] : null; };
+const recOf = (d, c, k) => {
+  const at = parseKey(c.key);
+  if (!at || chunkKey(at[1], at[2]) !== k || (at.up && !UPSTAIRS)) return null;
+  const r = d?.[planField(at.up)]?.[rawKey(c.key)];
+  return isMap(r) ? r : null;
+};
 // The first swing: who asks pays, unless someone already has (free: the swing counts all the same)
 CLAIMS.plan_start = (g, c, d, k, extra) => {
   const r = recOf(d, c, k);
   if (!r || !g.plans) return false;
-  if (g.plans.world.at(...parseKey(c.key))) { g.plans.drop(c.key); return false; }   // (built over meanwhile: nothing is paid)
+  const at = parseKey(c.key);
+  if (g.plans.sceneOf(at.up).at(...at)) { g.plans.drop(c.key); return false; }   // (built over meanwhile: nothing is paid)
   if (r.p) extra.free = 1; else r.p = c.by;
   extra.by = c.by;
   return g.plans.hit(c.key, r, extra);
@@ -170,6 +192,7 @@ export class Plans {
   reset() {
     const w = this.game.world;
     this.world = w; this.view = w ? overlayOf(w) : null;
+    this.upView = w?.upper ? overlayOf(w.upper) : null;   // (the storey over the upper floors, with its plans: world/scenes.js makeUpper)
     this.list = []; this.byKey.clear(); this.listV++;
     this.seen.planV = -1;
     this.strike = null; this.pend.clear(); this.holding = false; this.force = null; this.lineMemo.t = -1e9; this.lineMemo.text = '';
@@ -178,15 +201,23 @@ export class Plans {
   decides() { const B = this.game.barrow; return !B || B.decides(); }
   // Does building go through plans now? (survival, outside)
   get active() { const g = this.game; return this.on && !g.admin && g.scene === g.world; }
-  recAt(key) { const at = parseKey(key); return at && this.world ? this.world.deltas.get(chunkKey(at[1], at[2]))?.plan?.[key] || null : null; }
+  recAt(key) { const at = parseKey(key); return at && this.world ? this.world.deltas.get(chunkKey(at[1], at[2]))?.[planField(at.up)]?.[rawKey(key)] || null : null; }
   note(key) { const at = parseKey(key); this.world.planNote(Math.floor(at[1] / CHUNK), Math.floor(at[2] / CHUNK)); }
+  // Where a plan's piece goes: the world, or (up) its storey over the upper floors; and the world as it will be there
+  sceneOf(up) { return up ? this.world.upper : this.world; }
+  viewOf(up) { return up ? this.upView : this.view; }
+  // Is the player up on an upper floor? (world/storey.js)
+  upHere() { const p = this.game.player, w = this.world; return !!p && !!w?.upstairs?.(p.x, p.y, p.z); }
 
   // ---------- drawing ----------
-  // What drawing a piece in a tile would do: { ok, plan: 'new' | 'replace' | 'hammer', key } or { ok: false, code }
-  check(tile, id) {
-    const g = this.game, w = this.world, p = g.player, [x, y] = tile, layer = layerOf(id), V = this.view;
+  // What drawing a piece in a tile would do: { ok, plan: 'new' | 'replace' | 'hammer', key } or { ok: false, code }. up: in
+  // the storey over an upper floor
+  check(tile, id, up = false) {
+    const g = this.game, p = g.player, [x, y] = tile, layer = layerOf(id);
+    if (up && (!UPSTAIRS || !this.upView || layer === 'floor' || id === UPPER)) return { ok: false, code: 'upstairs' };
+    const w = this.sceneOf(up), V = this.viewOf(up);
     if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > PLAN_REACH) return { ok: false, code: 'far' };
-    const key = planKey(layer, x, y), r = planAt(w, layer, x, y);
+    const key = planKey(layer, x, y, up), r = planAt(w, layer, x, y);
     if (r && (r.id === id || r.w > 0 || r.p)) return { ok: true, plan: 'hammer', key };
     V.skip = r ? key : null;
     try {
@@ -198,8 +229,9 @@ export class Plans {
   draw(key, id) {
     const at = parseKey(key);
     if (!at || !planned(id)) return false;
+    if (at.up && (!UPSTAIRS || at[0] === 'floor' || id === UPPER)) return false;
     const [, x, y] = at, d = this.world.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK), true);
-    (d.plan ||= {})[key] = { id, r: 0, by: me(), w: 0 };
+    (d[planField(at.up)] ||= {})[rawKey(key)] = { id, r: 0, by: me(), w: 0 };
     this.note(key);
     Audio.chalk();
     return true;
@@ -226,11 +258,13 @@ export class Plans {
     const r = this.recAt(key), at = parseKey(key);
     if (!r) return false;
     const d = this.world.deltas.get(chunkKey(at[1], at[2]));
-    delete d.plan[key];
+    delete d[planField(at.up)][rawKey(key)];
     this.note(key);
     if (this.decides()) this.spill(r, at[1], at[2]);
     return true;
   }
+  // (a plan upstairs, too, spills on its tile of the ground world: drops have no storey (gather.js), they are drawn on the
+  // ground under the upper floor; they are gathered by x and y alone, so whoever stands over them upstairs picks them up)
   spill(r, tx, ty) {
     if (!r.p || !PIECES[r.id]) return;
     for (const [m, n] of PIECES[r.id].cost) for (let i = 0; i < n; i++) this.game.gather.addDrop({ id: m, x: tx + 0.5 + (Math.random() - 0.5) * 0.7, y: ty + 0.5 + (Math.random() - 0.5) * 0.7, z: 8, vz: 40, t: 0, scene: this.world });
@@ -242,19 +276,21 @@ export class Plans {
   // (whoever decides) A guest's changes of plans in a chunk, before applying them: drawing one, changing one nobody has begun
   // for another, or erasing it; the swings and who paid are never a guest's to write. → { ok, back }
   arbitrate(peer, k, ops) {
-    const d = this.world.deltas.get(k) || {}, ok = [], back = [], cur = d.plan || {};
-    const no = key => back.push(cur[key] ? ['plan', key, structuredClone(cur[key])] : ['plan', key]);
+    const d = this.world.deltas.get(k) || {}, ok = [], back = [];
     for (const op of ops) {
       const [f, key, v] = op;
-      if (f !== 'plan') { ok.push(op); continue; }
-      if (typeof key !== 'string') { back.push(['plan', null, structuredClone(cur)]); continue; }
+      // (up_plan: the storey's over the upper floors, same keys; an old game's, and with ?planta2=0 here, as any other field)
+      const up = f === 'up_plan' && UPSTAIRS;
+      if (f !== 'plan' && !up) { ok.push(op); continue; }
+      const cur = d[f] || {}, no = q => back.push(cur[q] ? [f, q, structuredClone(cur[q])] : [f, q]);
+      if (typeof key !== 'string') { back.push([f, null, structuredClone(cur)]); continue; }
       const at = parseKey(key), r = cur[key], begun = isMap(r) && (r.w > 0 || r.p);
       if (begun) { no(key); continue; }
       if (v === undefined) { ok.push(op); continue; }
-      if (!at || chunkKey(at[1], at[2]) !== k || !isMap(v) || !planned(v.id) || layerOf(v.id) !== at[0] || this.world.at(...at)) { no(key); continue; }
+      if (!at || at.up || chunkKey(at[1], at[2]) !== k || !isMap(v) || !planned(v.id) || layerOf(v.id) !== at[0] || (up && (at[0] === 'floor' || v.id === UPPER)) || this.sceneOf(up).at(...at)) { no(key); continue; }
       const clean = { id: v.id, r: Number.isFinite(v.r) ? v.r & 3 : 0, by: peer?.id || v.by, w: 0 };
-      ok.push(['plan', key, clean]);
-      if (v.w > 0 || v.p || v.by !== clean.by) back.push(['plan', key, clean]);   // (it is told, or it would go on thinking otherwise)
+      ok.push([f, key, clean]);
+      if (v.w > 0 || v.p || v.by !== clean.by) back.push([f, key, clean]);   // (it is told, or it would go on thinking otherwise)
     }
     return { ok, back };
   }
@@ -263,8 +299,10 @@ export class Plans {
     let moved = false;
     const hit = this.decides() ? [] : null;
     for (const [f, c, v] of ops) {
-      if (f === 'plan') moved = true;
+      if (f === 'plan' || f === 'up_plan') moved = true;
       else if (hit && v !== undefined && typeof c === 'string' && LAYERS.has(f) && this.world?.deltas.get(k)?.plan?.[`${f}:${c}`]) hit.push(`${f}:${c}`);
+      // (what was built up on an upper floor where one was drawn up there)
+      else if (hit && UPSTAIRS && v !== undefined && typeof c === 'string' && typeof f === 'string' && f.startsWith('up_') && LAYERS.has(f.slice(3)) && this.world?.deltas.get(k)?.up_plan?.[`${f.slice(3)}:${c}`]) hit.push(`${UP_PRE}${f.slice(3)}:${c}`);
     }
     if (moved && this.world) this.world.planV++;
     if (hit) for (const key of hit) this.drop(key);
@@ -277,18 +315,18 @@ export class Plans {
       if (last && last.by !== extra.by && now - last.t < PAIR_MS && (r.w || 0) + 2 <= hitsOf(r.id)) { r.w = (r.w || 0) + 1; extra.pair = 1; }
     }
     r.w = (Number.isFinite(r.w) ? r.w : 0) + 1;
-    const [layer, tx, ty] = parseKey(key), w = this.world;
+    const at = parseKey(key), [layer, tx, ty] = at, w = this.world, sc = this.sceneOf(at.up);
     if (r.w < hitsOf(r.id) && !extra.all) {
       // (only how much of it stands changes: the list is as it was)
       this.workV++; w.note(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
       return true;
     }
-    if (w.at(layer, tx, ty)) { this.drop(key); return false; }
+    if (sc.at(layer, tx, ty)) { this.drop(key); return false; }
     this.refresh();
     const S = this.seen, fresh = S.planV === w.planV && S.touches === w.touches, e = this.byKey.get(key);
-    delete w.deltas.get(chunkKey(tx, ty)).plan[key];
+    delete w.deltas.get(chunkKey(tx, ty))[planField(at.up)][rawKey(key)];
     this.note(key);
-    w.place(tx, ty, r.id, r.r || 0);
+    sc.place(tx, ty, r.id, r.r || 0);   // (up: through the storey, into up_placed or up_roof)
     // (what was drawn there stands now: for the rest of the list nothing changes, it only leaves it)
     if (e && fresh) { this.list = this.list.filter(q => q !== e); this.byKey.delete(key); this.listV++; S.planV = w.planV; S.touches = w.touches; }
     extra.done = 1;
@@ -304,13 +342,16 @@ export class Plans {
     if (p.mount || p.boat || p.aboard) return t('build.why.riding');
     if (g.carry?.handsBusy()) return t('build.why.hands');
     if (this.slot() < 0) return t('build.hint.no_hammer');
-    if (CLIMB && e.layer === 'roof' && e.id !== 'upper_floor' && !g.admin && (p.z || 0) < UP_TO_ROOF) return t('build.why.climb');
+    // (what is drawn up on an upper floor is built from up there: world/storey.js)
+    const up = !!e.up, S = up ? this.sceneOf(true) : w, V = this.viewOf(up);
+    if (up && !this.upHere()) return t('build.why.go_up');
+    if (CLIMB && !up && e.layer === 'roof' && e.id !== 'upper_floor' && !g.admin && (p.z || 0) < UP_TO_ROOF) return t('build.why.climb');
     // (a roof rests on what is there; the rest may count on what is drawn beside it: a door, on the wall that comes next)
-    this.view.skip = e.key;
+    V.skip = e.key;
     let fits;
-    try { fits = (e.layer === 'roof' ? w : this.view).canPlace(tx, ty, e.id, null); } finally { this.view.skip = null; }
+    try { fits = (e.layer === 'roof' ? S : V).canPlace(tx, ty, e.id, null); } finally { V.skip = null; }
     if (!fits) {
-      const code = e.layer === 'roof' && roofWhy(w, tx, ty) ? 'roof_first' : e.layer === 'placed' && !frameOk(this.view, tx, ty, e.id) ? 'frame' : 'no_fit';
+      const code = e.layer === 'roof' && roofWhy(S, tx, ty) ? 'roof_first' : e.layer === 'placed' && !frameOk(V, tx, ty, e.id) ? 'frame' : 'no_fit';
       return t('build.why.' + code);
     }
     if (!r.p && !g.admin) {
@@ -319,7 +360,7 @@ export class Plans {
       if (lack.length) return t(pile ? 'build.why.lack_pile' : 'build.why.lack', { what: matText(lack) });
     }
     // (the last swing closes the tile: nobody in it)
-    if (e.layer === 'placed' && this.done(e) + 1 >= e.hits && this.someone(tx, ty)) return t('build.why.someone');
+    if (e.layer === 'placed' && this.done(e) + 1 >= e.hits && this.someone(tx, ty, up)) return t('build.why.someone');
     return '';
   }
   lacking(cost) { const B = this.game.build; return cost.map(([m, n]) => [m, n - B.have(m)]).filter(([, n]) => n > 0); }
@@ -335,8 +376,15 @@ export class Plans {
     const g = this.game, C = g.carry, n = C.countIn(C.pileSources(P)), p = g.player, by = Math.hypot(P.o.x - p.x, P.o.y - p.y) <= PILE_HAND;
     return cost.map(([m, k]) => [m, k - (n.get(m) || 0) - (by ? g.inv.count(m) : 0)]).filter(([, k]) => k > 0);
   }
-  someone(tx, ty) {
+  someone(tx, ty, up = false) {
     const g = this.game, near = e => !!e && Math.abs(nearX(e.x, tx + 0.5) - tx - 0.5) < 0.72 && Math.abs(e.y - ty - 0.5) < 0.72;
+    // (up on an upper floor: whoever is up there, you or another player; the neighbours below, never)
+    if (up) {
+      if (near(g.player) && this.upHere()) return true;
+      const w = this.world;
+      if (g.live?.joined) for (const q of g.live.peers.values()) if (q.playing && q.sc === 'world' && q.entity && near(q.entity) && w?.upstairs?.(q.entity.x, q.entity.y, q.entity.z || 0)) return true;
+      return false;
+    }
     if (near(g.player) || g.gather.someoneOn(tx, ty)) return true;
     if (g.live?.joined) for (const q of g.live.peers.values()) if (q.playing && q.sc === 'world' && q.entity && near(q.entity)) return true;
     return false;
@@ -355,9 +403,10 @@ export class Plans {
     M.frame = g.frameNo; M.v = this.listV; M.x = x; M.y = y; M.reach = reach;
     if (m?.in) return (M.e = this.pickAt(x, y, reach));
     let best = null, bd = Infinity;
+    const upH = UPSTAIRS && this.upHere();   // (without a mouse: up on an upper floor, what is drawn up there and the roofs; below, what is drawn below)
     for (const e of this.list) {
       const dx = e.x + 0.5 - p.x, dy = e.ty + 0.5 - p.y, d = Math.hypot(dx, dy);
-      if ((this.only && e.layer !== this.only) || d > Math.min(reach, 2.2) || (d > 0.7 && (dx * p.face.x + dy * p.face.y) / d < 0.3)) continue;
+      if ((this.only && e.layer !== this.only) || (e.up ? !upH : upH && e.layer !== 'roof') || d > Math.min(reach, 2.2) || (d > 0.7 && (dx * p.face.x + dy * p.face.y) / d < 0.3)) continue;
       const s = d + (e.layer === 'roof' ? 10 : 0);
       if (s < bd) { bd = s; best = e; }
     }
@@ -517,7 +566,7 @@ export class Plans {
     const g = this.game, m = g.mouse, p = g.player;
     this.rest = { x: m?.x || 0, y: m?.y || 0, px: p.x, py: p.y, yaw: CAM.yaw, look: CAM.look || 0 };
     g.build.recent.set(`${e.layer}:${e.tx},${e.ty}`, { id: e.id, t: Date.now() });
-    g.rep?.placed(e.layer, e.tx, e.ty);
+    if (!e.up) g.rep?.placed(e.layer, e.tx, e.ty);   // (put back where it was taken from: the ground's, reputation.js)
     g.skills?.gain('construccion', 1);
     g.stats?.add('piezas', 1);
     g.stats?.add('obra', 1);
@@ -561,16 +610,20 @@ export class Plans {
   build(cx, cy) {
     const w = this.world, old = this.byKey, list = [], by = new Map();
     for (let j = -NEAR; j <= NEAR; j++) for (let i = -NEAR; i <= NEAR; i++) {
-      const own = wrapIndex(cx + i, CHUNK), plan = w.deltas.get(`${own},${cy + j}`)?.plan;
-      if (!plan) continue;
+      const own = wrapIndex(cx + i, CHUNK), d = w.deltas.get(`${own},${cy + j}`);
+      if (!d || (!d.plan && !d.up_plan)) continue;
       const shift = (cx + i - own) * CHUNK;   // (across the planet's seam)
-      for (const key in plan) {
-        const rec = plan[key], at = parseKey(key);
-        if (!at || !isMap(rec) || !planned(rec.id)) continue;
-        // (the same record as before: the same entry, so what is aimed at is still it)
-        const was = old.get(key), e = was && was.id === rec.id ? was : { key, layer: at[0], tx: at[1], ty: at[2], tile: [at[1], at[2]], id: rec.id, hits: hitsOf(rec.id) };
-        e.rec = rec; e.x = at[1] + shift;
-        list.push(e); by.set(key, e);
+      for (const up of UPSTAIRS && d.up_plan ? [false, true] : [false]) {
+        const plan = d[planField(up)];
+        if (!isMap(plan)) continue;
+        for (const raw in plan) {
+          const rec = plan[raw], at = parseKey(raw), key = up ? UP_PRE + raw : raw;
+          if (!at || at.up || !isMap(rec) || !planned(rec.id) || (up && (at[0] === 'floor' || rec.id === UPPER))) continue;
+          // (the same record as before: the same entry, so what is aimed at is still it)
+          const was = old.get(key), e = was && was.id === rec.id ? was : { key, layer: at[0], tx: at[1], ty: at[2], tile: [at[1], at[2]], id: rec.id, hits: hitsOf(rec.id), up };
+          e.rec = rec; e.x = at[1] + shift; e.V = this.viewOf(up);   // (V: the world as it will be where it goes: site3d.js)
+          list.push(e); by.set(key, e);
+        }
       }
     }
     if (list.length || this.list.length) { this.levels(list); this.shapes(list); this.listV++; }
@@ -581,6 +634,8 @@ export class Plans {
     const w = this.world, L = new Map(), todo = [];
     const open = e => e.layer === 'roof' || PIECES[e.id].kind === 'post' || PIECES[e.id].kind === 'pipe';
     for (const e of list) {
+      // (up on an upper floor: on it, the house's level and a storey; its roof too, at the walls' top up there)
+      if (e.up) { e.y = e.own = (w.levelAt(e.tx + 0.5, e.ty + 0.5, true) || 0) + UP_H; continue; }
       // (worked out again only if the level of its tile or of one beside it has changed, or something was dug)
       const d = w.deltas.get(chunkKey(e.tx, e.ty)), lv = (x, y) => { const D = Math.floor(x / CHUNK) === Math.floor(e.tx / CHUNK) && Math.floor(y / CHUNK) === Math.floor(e.ty / CHUNK) ? d : w.deltas.get(chunkKey(x, y)); return D?.lvl?.[`${x},${y}`] ?? -50; };
       const a = lv(e.tx, e.ty), b = lv(e.tx + 1, e.ty), c = lv(e.tx - 1, e.ty), f = lv(e.tx, e.ty + 1), h = lv(e.tx, e.ty - 1), G = e.sig;
@@ -599,8 +654,8 @@ export class Plans {
       }
     }
     const roofL = new Map();
-    for (const e of list) if (!open(e)) e.y = L.get(`${e.tx},${e.ty}`);
-    for (const e of list) if (e.layer === 'roof') {
+    for (const e of list) if (!open(e) && !e.up) e.y = L.get(`${e.tx},${e.ty}`);
+    for (const e of list) if (e.layer === 'roof' && !e.up) {
       const k = `${e.tx},${e.ty}`;
       if (!roofL.has(k)) {
         // (a roof, at the height of its house: the highest tile under it, drawn or built)
@@ -620,12 +675,12 @@ export class Plans {
   }
   // What each draws (boxes: [x0, y0, z0, x1, y1, z1, slope along x, slope along z]) and what one aims at (pick: plain boxes)
   shapes(list) {
-    const V = this.view, memo = new Map();
+    const memo = new Map(), upMemo = new Map();
     for (const e of list) {
-      const x = e.x, y = e.y, z = e.ty, kind = PIECES[e.id].kind, B = (e.boxes = []), P = (e.pick = []);
+      const x = e.x, y = e.y, z = e.ty, kind = PIECES[e.id].kind, B = (e.boxes = []), P = (e.pick = []), V = this.viewOf(e.up);   // (up: the storey's, world/storey.js)
       if (e.layer === 'floor') { B.push([x + 0.02, y, z + 0.02, x + 0.98, y + 0.05, z + 0.98]); P.push([x, y - 0.1, z, x + 1, y + 0.1, z + 1]); continue; }
       if (e.layer === 'roof') {
-        const h = V.roofGeometry(e.tx, e.ty, memo)?.h || { nw: 0, ne: 0, se: 0, sw: 0, c: 0 }, b = y + WALL_H + 0.04, K = ROOF.level;
+        const h = V.roofGeometry(e.tx, e.ty, e.up ? upMemo : memo)?.h || { nw: 0, ne: 0, se: 0, sw: 0, c: 0 }, b = y + WALL_H + 0.04, K = ROOF.level;
         e.h = h; e.roofY = b;
         // (a slope in one slab, or two halves where the ridge crosses the tile)
         const gx = (h.ne + h.se - h.nw - h.sw) / 2, gz = (h.sw + h.se - h.nw - h.ne) / 2, flat = h.nw + h.ne + h.se + h.sw, ridge = h.c - flat / 4;

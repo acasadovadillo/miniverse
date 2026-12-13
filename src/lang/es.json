@@ -6448,5 +6448,8 @@
  "piece.pipe.g": "f",
  "pipes.on_tap": "Agua corriente",
  "pipes.dry": "Sin agua corriente: tiende una tubería hasta un pozo",
- "pipes.drink": "Beber del grifo"
+ "pipes.drink": "Beber del grifo",
+ "build.why.go_up": "Sube a la planta de arriba: eso se hace desde allí",
+ "crew.upstairs_only": "Lo que has trazado está en la planta de arriba ({n, plural, one {# pieza} other {# piezas}}). Mis chicos no trabajan ahí arriba: eso es cosa de tu martillo.",
+ "crew.not_upstairs": "Lo trazado arriba ({n, plural, one {# pieza} other {# piezas}}) te toca a ti con el martillo: mis chicos se quedan abajo."
 }

@@ -141,7 +141,8 @@ export class Site3D {
   // ---------- half built ----------
   half(P, scene) {
     this.empty(this.part);
-    const sinks = new Map(), V = P.view;
+    const sinks = new Map();
+    let V = P.view;   // (each piece's own: up on an upper floor, the storey's, plans.js e.V)
     let lift = 0, cut = Infinity, cutX = 0;
     const open = new Map();   // (what each material had before this piece: only what it adds is cut and lifted)
     const emit = key => {
@@ -173,11 +174,13 @@ export class Site3D {
       }
       open.clear();
     };
-    const ex = () => ({ blooms: [], leaves: [], windows: [] });
+    let up = false;
+    const ex = () => ({ blooms: [], leaves: [], windows: [], upper: up });   // (up there, no plinth: build3d.js)
     let shift = 0;
     for (const e of P.list) {
       const w = P.done(e);
       if (!(e.rec.w > 0) || !(w > 0)) continue;
+      V = e.V || P.view; up = !!e.up;
       const k = Math.min(0.95, w / e.hits), kind = PIECES[e.id].kind;
       lift = e.y; shift = e.x - e.tx; cut = Infinity; cutX = 0;
       if (e.layer === 'floor') { cutX = e.tx + k; floorTile(V, e.tx, e.ty, e.id, emit); }
@@ -315,10 +318,10 @@ export class Site3D {
       const w = P.done(e);
       if (!(e.rec.w > 0) || !(w > 0)) continue;
       seen.add(e.key);
-      const sig = this.sigOf(e, w, V), old = this.pieces.get(e.key);
+      const sig = this.sigOf(e, w, e.V || V), old = this.pieces.get(e.key);   // (e.V: up on an upper floor, the storey's: plans.js)
       if (old && old.sig === sig) continue;
       if (old) this.drop(old);
-      const meshes = this.piece(e, w, V);
+      const meshes = this.piece(e, w, e.V || V);
       for (const m of meshes) this.part.add(m);
       this.pieces.set(e.key, { sig, meshes, x: e.x, z: e.ty });
       grow(e.x, e.ty);
@@ -366,7 +369,7 @@ export class Site3D {
       }
       open.clear();
     };
-    const ex = () => ({ blooms: [], leaves: [], windows: [] });
+    const ex = () => ({ blooms: [], leaves: [], windows: [], upper: !!e.up });   // (up there, no plinth: build3d.js)
     // (how far it has got: 0 at the first blow, near 1 at the one before the last)
     const H = e.hits, f = H > 1 ? Math.min(0.95, (w - 1) / (H - 1)) : 0.95, k = Math.min(0.95, w / H);
     if (e.layer === 'floor') { cutX = e.tx + k; floorTile(V, e.tx, e.ty, e.id, emit); close(); }
@@ -425,11 +428,12 @@ export class Site3D {
     return out;
   }
   // The footing a wall stands on: a course of stone, a little wider than the wall, under each of its arms
+  // (up on an upper floor: a sole plate of timber on its boards, as narrow as the wall)
   footing(e, emit, stone) {
-    const B = emit(e.id === 'ashlar_wall' ? 'ashlarD' : 'stone'), o = stone ? 0.05 : 0.03;
+    const B = emit(e.up ? 'timber' : e.id === 'ashlar_wall' ? 'ashlarD' : 'stone'), o = e.up ? 0 : stone ? 0.05 : 0.03, y0 = e.up ? 0 : -0.05;
     for (const q of e.pick) {
       const x0 = q[0] - e.x + e.tx, x1 = q[3] - e.x + e.tx, z0 = q[2], z1 = q[5], X = x1 - x0 > z1 - z0;
-      if (X) B.box(x0, -0.05, z0 - o, x1, PLINTH - 0.012, z1 + o, { s: 0.6 }); else B.box(x0 - o, -0.05, z0, x1 + o, PLINTH - 0.012, z1, { s: 0.6 });
+      if (X) B.box(x0, y0, z0 - o, x1, PLINTH - 0.012, z1 + o, { s: 0.6 }); else B.box(x0 - o, y0, z0, x1 + o, PLINTH - 0.012, z1, { s: 0.6 });
     }
   }
   // The frame of a wall of boards or plaster: a sill on the footing, a post at each end of each arm, the top plate and,
@@ -520,7 +524,7 @@ export class Site3D {
     const tiles = new Map(), started = [], blocks = new Map();
     for (const e of P.list) {
       const kind = PIECES[e.id].kind;
-      if (e.layer !== 'roof' && kind !== 'wall' && kind !== 'door') continue;
+      if (e.up || (e.layer !== 'roof' && kind !== 'wall' && kind !== 'door')) continue;   // (up on an upper floor: built from its boards)
       if (e.layer === 'placed' && e.rec.w > 0 && kind === 'wall') started.push([e.tx, e.ty]);
       const bx = Math.floor(e.tx / 3), by = Math.floor(e.ty / 3);
       blocks.set(by * 1e6 + bx, [bx, by, e.x - e.tx]);

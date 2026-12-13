@@ -23,6 +23,7 @@ import { FishCard } from './ui/fishcard.js';
 import { Minimap } from './ui/minimap.js';
 import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
+import { FloorPlan } from './ui/floorplan.js';
 import { reportFault } from './faults.js';
 import { waitLandscape, initJoystick } from './mobile.js';
 import { GList } from './ui/glist.js';
@@ -72,6 +73,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)
+  game.floorPlan = new FloorPlan(game);   // (up on an upper floor: its floor plan, on the minimap)
   const fieldHud = game.fieldHud = new FieldHud(game), menusFrame = game.onFrame;
   const fishCard = new FishCard(game);   // (the catch card, src/ui/fishcard.js)
   game.onFrame = () => { menusFrame?.(); try { fieldHud.frame(); } catch (e) { reportFault(e, 'FieldHud.frame'); } try { fishCard.frame(); } catch (e) { reportFault(e, 'FishCard.frame'); } };

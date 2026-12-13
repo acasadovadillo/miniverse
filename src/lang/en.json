@@ -6118,5 +6118,8 @@
  "piece.pipe": "Water pipe",
  "pipes.on_tap": "On tap",
  "pipes.dry": "No running water: lay a pipe to a well",
- "pipes.drink": "Drink from the tap"
+ "pipes.drink": "Drink from the tap",
+ "build.why.go_up": "Go up to the upper floor: that is built from up there",
+ "crew.upstairs_only": "What you've drawn is up on the upper floor ({n, plural, one {# piece} other {# pieces}}). My lads don't work up there: that one's for your hammer.",
+ "crew.not_upstairs": "What's drawn upstairs ({n, plural, one {# piece} other {# pieces}}) is yours to hammer: my lads stay on the ground."
 }
