@@ -191,7 +191,7 @@ export class Wreck {
     }
     const deed = g.build.lotOf(e.tile);
     if (deed) return t('lots.why.owned', { name: g.lots.nameOf(deed) });
-    if (!e.sc.ownAt?.('placed', e.tx, e.ty)) { const w = this.livedWhy(e.tile); if (w) return w; }
+    if (e.sc.ownAt && !e.sc.ownAt('placed', e.tx, e.ty)) { const w = this.livedWhy(e.tile); if (w) return w; }
     if (g.build.holds(e.hit)) return t('build.why.holds_roof');
     return '';
   }
@@ -280,7 +280,8 @@ export class Wreck {
   knock(e) {
     const g = this.game, B = g.build, sc = e.sc, tile = e.tile, raw = sc.at('placed', tile[0], tile[1]), id = raw && parsePlaced(raw)[0];
     if (id !== e.id) return;
-    const own = !!sc.ownAt?.('placed', tile[0], tile[1]);
+    const own = !sc.ownAt || !!sc.ownAt('placed', tile[0], tile[1]);   // (as build.js takeDown)
+    if (B.unknown(id, own)) return;
     if (B.lotNo(tile) || (!own && B.lived(tile))) return;
     if (B.holds(e.hit)) { g.gather.float(t('build.why.holds_roof'), '#ffb0a0'); Audio.error(); return; }
     const back = B.backOf({ tile, layer: 'placed' }, id);
