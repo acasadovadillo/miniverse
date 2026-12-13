@@ -6065,5 +6065,11 @@
   "prank.react.shy.ok": "Ji, ji… qué gracia. No le digas a nadie que me he reído.",
   "prank.react.shy.bad": "Ah… eh… sí. Muy gracioso. Me tengo que ir.",
   "prank.react.gruff.ok": "Mmf. …Vale, ese tenía gracia. No te acostumbres.",
-  "prank.react.gruff.bad": "No tengo tiempo para tonterías. Aquí hay quien trabaja."
+  "prank.react.gruff.bad": "No tengo tiempo para tonterías. Aquí hay quien trabaja.",
+  "race.bet_title": "¿Una apuesta?",
+  "race.bet_text": "Anselmo guarda lo apostado. Si bates el {t} de {who} ({mode}), te devuelve el doble.",
+  "race.bet_none": "Sin apuesta",
+  "race.bet_n": "Apostar {n} monedas",
+  "race.bet_won": "Has ganado la apuesta: {n} monedas",
+  "race.bet_lost": "Apuesta perdida: {n} monedas"
 }

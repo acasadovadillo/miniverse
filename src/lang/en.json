@@ -5758,5 +5758,11 @@
   "prank.react.shy.ok": "Hee… that's funny. Don't tell anyone I laughed.",
   "prank.react.shy.bad": "Oh… um… yes. Very funny. I have to go.",
   "prank.react.gruff.ok": "Hmph. …All right, that one was funny. Don't get used to it.",
-  "prank.react.gruff.bad": "I've no time for nonsense. Some of us work."
+  "prank.react.gruff.bad": "I've no time for nonsense. Some of us work.",
+  "race.bet_title": "A bet?",
+  "race.bet_text": "Anselmo holds the stakes. Beat {who}'s {t} ({mode}) and you get double back.",
+  "race.bet_none": "No bet",
+  "race.bet_n": "Bet {n} coins",
+  "race.bet_won": "You won the bet: {n} coins",
+  "race.bet_lost": "Bet lost: {n} coins"
 }

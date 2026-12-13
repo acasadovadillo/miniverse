@@ -2,7 +2,7 @@
 // clock, and a string of flags to pass in order (the marked route points at the next one; within FLAG_R of it it counts).
 // On foot or on horseback (each with its own record); in a car, a cart or a boat it does not count. The best times are
 // written on the board, beside the village's (some neighbours have run it before you: the time to beat). Records are of
-// this player: the save (races).
+// this player: the save (races). A bet against the village's best can go on a run: double back if it is beaten.
 import { WALK_NODES } from './world/village.js';
 import { PEOPLE } from './neighbors.js';
 import { dxOf } from './world/planet.js';
@@ -10,7 +10,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
-const FLAG_R = 3, MAX_S = 600, LOST_M = 160;
+const FLAG_R = 3, MAX_S = 600, LOST_M = 160, STAKES = [10, 25, 50, 100];
 // The courses: the flags (village nodes, or [x, y]) and the village's best (who, seconds) on foot and on horseback
 export const COURSES = {
   loop: { flags: ['plaza', 'p29', 'p37', 'tavern_door', 'p46', 'door_bruno', 'road_s', 'door_dani', 'door_rosa', 'pond_s', 'board'], best: { foot: ['dani', 74], horse: ['paco', 41] } },
@@ -40,18 +40,27 @@ export class Races {
     const R = this.rows(), opts = [...R.map(r => t('race.row', { name: r.text })), t('common.back')];
     const pick = await hud.ask(t('race.board'), R.map(r => `${r.text}: ${r.more.join(' · ')}`).join('\n'), opts);
     if (pick < 0 || pick >= R.length) return false;
+    // (a bet against the village's best, Anselmo keeps the money: double back if it is beaten, as one goes now)
+    const g = this.game, mode = g.player && this.modeOf(g.player), C = COURSES[R[pick].k];
+    if (mode) {
+      const can = STAKES.filter(n => n <= g.money), [who, s] = C.best[mode];
+      const b = await hud.ask(t('race.bet_title'), t('race.bet_text', { who: PEOPLE[who]?.name || who, t: clock(s), mode: t(`race.mode.${mode}`) }), [t('race.bet_none'), ...can.map(n => t('race.bet_n', { n }))]);
+      if (b < 0) return false;
+      if (b > 0) { if (g.money < can[b - 1]) return false; g.addMoney(-can[b - 1]); }
+      return this.start(R[pick].k, b > 0 ? can[b - 1] : 0);
+    }
     return this.start(R[pick].k);
   }
-  start(k) {
+  start(k, bet = 0) {
     const g = this.game, p = g.player, mode = p && this.modeOf(p);
-    if (!mode) { Audio.error?.(); hud.toast?.(t('race.no_vehicle'), 'bad'); return false; }
+    if (!mode) { Audio.error?.(); hud.toast?.(t('race.no_vehicle'), 'bad'); if (bet) this.game.addMoney(bet); return false; }
     const flags = COURSES[k].flags.map(at).filter(Boolean);
-    this.run = { k, mode, flags, i: 0, t: -3, x: p.x, y: p.y, beep: 3 };
+    this.run = { k, mode, flags, i: 0, t: -3, x: p.x, y: p.y, beep: 3, bet };
     this.show();
     return true;
   }
   stop(why) {
-    if (this.run && why) hud.toast?.(t(`race.${why}`), 'bad');
+    if (this.run && why) hud.toast?.(t(`race.${why}`) + (this.run.bet ? ` · ${t('race.bet_lost', { n: this.run.bet })}` : ''), 'bad');
     if (this.run?.routed) this.game.route?.clear?.();
     this.run = null;
     if (this.el) this.el.hidden = true;
@@ -109,6 +118,7 @@ export class Races {
     if (this.el) this.el.hidden = true;
     Audio.unlock?.();
     hud.toast?.(t(key, { t: clock(s), old: old ? clock(old) : '—' }), 'good');
+    if (r.bet) { if (s < town) this.game.addMoney(r.bet * 2); hud.toast?.(t(s < town ? 'race.bet_won' : 'race.bet_lost', { n: s < town ? r.bet * 2 : r.bet }), s < town ? 'good' : 'bad'); }
     this.game.onSave?.();
   }
 }
