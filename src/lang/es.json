@@ -6071,5 +6071,11 @@
   "race.bet_none": "Sin apuesta",
   "race.bet_n": "Apostar {n} monedas",
   "race.bet_won": "Has ganado la apuesta: {n} monedas",
-  "race.bet_lost": "Apuesta perdida: {n} monedas"
+  "race.bet_lost": "Apuesta perdida: {n} monedas",
+  "npc.where.show": ["En la plaza, en el espectáculo."],
+  "npc.goal.show": "al espectáculo de la plaza",
+  "show.tonight": "Esta noche a las nueve, en la plaza: {act} con {who}",
+  "show.act.stories": "cuentos",
+  "show.act.songs": "canciones",
+  "show.act.juggling": "malabares"
 }

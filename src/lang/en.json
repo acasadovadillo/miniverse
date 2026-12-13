@@ -5764,5 +5764,11 @@
   "race.bet_none": "No bet",
   "race.bet_n": "Bet {n} coins",
   "race.bet_won": "You won the bet: {n} coins",
-  "race.bet_lost": "Bet lost: {n} coins"
+  "race.bet_lost": "Bet lost: {n} coins",
+  "npc.where.show": ["In the plaza, at the show."],
+  "npc.goal.show": "to the show in the plaza",
+  "show.tonight": "Tonight at nine, in the plaza: {act} with {who}",
+  "show.act.stories": "stories",
+  "show.act.songs": "songs",
+  "show.act.juggling": "juggling"
 }
