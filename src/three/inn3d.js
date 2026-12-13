@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { getModel, modelMat } from './models.js';
 import { CAM, closeView } from '../camera.js';
-import { INN, inInn, innUp, wallSegments, railSegment, furnitureOf } from '../world/inn.js';
+import { INN, inInn, innUp, wallSegments, railSegment, furnitureOf, bedOf } from '../world/inn.js';
 import { DOOR } from '../world/village.js';
 import { t } from '../i18n.js';
 
@@ -74,6 +74,16 @@ export class InnView {
       // (each room's lamp lights it, with you upstairs: engine.js updateLights, the nearest ones)
       if (name === 'lampara') this.lamps.push({ x, y: base + H + 1.45, z: y, range: 5.5, intensity: 2.4, noRoom: true, color: '#ffc27a' });
     }
+    // (travellers asleep in the other rooms at night: a body under the blanket and a head on the pillow, update says which)
+    this.sleepers = [];
+    const sheet = new THREE.MeshStandardMaterial({ color: 0x8c6a5a, roughness: 0.95 }), hair = [0x3a2a1e, 0x6a4a2a, 0x2a2420, 0x9a8a7a];
+    INN.rooms.forEach((r, i) => {
+      if (i === 0) return;
+      const b = bedOf(r), s = new THREE.Group(), toHead = r.north ? -1 : 1;
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.0, 4, 8), sheet); body.rotation.x = Math.PI / 2; body.scale.set(1.15, 1, 0.75); body.position.set(0, 0.62, 0.1 * -toHead); s.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: hair[i % hair.length], roughness: 0.9 })); head.position.set(0, 0.66, toHead * 0.72); s.add(head);
+      s.position.set(b.x, H, b.y); s.visible = false; s.userData.room = r.id; parts.upper.add(s); this.sleepers.push(s);
+    });
     // The balcony over the door, on its brackets
     const bx0 = x0 + 1, bx1 = x1 - 1, by = y1 + 0.5;
     parts.upper.add(box(bx1 - bx0, 0.1, 1.0, M.floor, (bx0 + bx1) / 2, H - 0.05, by));
@@ -124,6 +134,9 @@ export class InnView {
     if (!near) { if (this.group) this.group.visible = false; this.lights = []; this.mode = ''; return; }
     if (!this.group) { this.group = this.make(scene); this.view.scene.add(this.group); }
     this.group.visible = true;
+    // (who sleeps here tonight: by the day, never in the room that is yours)
+    const D = game.days, night = D && (D.hour >= 22 || D.hour < 7), day = (D?.realDay ?? 0) - (D && D.hour < 7 ? 1 : 0), mine = game.inn?.myRoom?.()?.id;
+    for (const [i, s] of this.sleepers.entries()) s.visible = !!night && s.userData.room !== mine && ((day * 7 + i * 13) % 3) !== 0;
     const P = this.parts, up = innUp(p.x, p.y, p.z), inside = !up && inInn(p.x, p.y, -0.1) && p.z < INN.UP + 0.5;
     const close = closeView(), low = this.view.camera.position.y - this.group.position.y < INN.H;
     const mode = up ? (close ? 'up-low' : 'up') : inside ? (close || low ? 'in-low' : 'in') : 'out';   // (-low: the camera close, under the roof or the floor: those stay, as a ceiling)
