@@ -6149,5 +6149,10 @@
   "wh.fail_rope": "La cuerda se te escurre de las manos: se va con ella puesta",
   "wh.title": "¡Domado!",
   "wh.name_q": "Se rinde y se queda a tu lado. ¿Cómo lo vas a llamar?",
-  "wh.done": "{name} ya es tuyo. Aún le queda algo de salvaje: al principio puede tirarte"
+  "wh.done": "{name} ya es tuyo. Aún le queda algo de salvaje: al principio puede tirarte",
+  "wh.ask": "¿Hay caballos salvajes por aquí?",
+  "wh.tell_none": "¿Caballos salvajes? Por aquí cerca no, que yo sepa.",
+  "wh.place": "Caballos salvajes",
+  "wh.tell": "Hay una manada que pasta en los prados al {dir}, a unos {km} km.",
+  "wh.tell2": "No vayas corriendo hacia ellos: agáchate, ve despacio y lleva zanahorias o manzanas. Y una cuerda, si quieres quedarte con uno."
 }

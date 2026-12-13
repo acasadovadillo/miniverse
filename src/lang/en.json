@@ -5838,5 +5838,10 @@
   "wh.fail_rope": "The rope slips through your hands: it runs off with it",
   "wh.title": "Tamed!",
   "wh.name_q": "It gives in and stands by you. What will you call it?",
-  "wh.done": "{name} is yours now. Still a bit wild: it may throw you at first"
+  "wh.done": "{name} is yours now. Still a bit wild: it may throw you at first",
+  "wh.ask": "Are there wild horses around here?",
+  "wh.tell_none": "Wild horses? Not round here, not that I know of.",
+  "wh.place": "Wild horses",
+  "wh.tell": "There's a band that grazes in the meadows to the {dir}, about {km} km off.",
+  "wh.tell2": "Don't go running at them: crouch, go slowly, and take carrots or apples. And a rope, if you mean to keep one."
 }

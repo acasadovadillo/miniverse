@@ -17,6 +17,8 @@ import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { talkOptions } from './talk.js';
+import { dirOf8 } from './lookout.js';
 
 export const BAND = 320;                  // m: the grid of the bands' places
 export const WH = {
@@ -133,6 +135,18 @@ export class WildHorses {
     }
     return best;
   }
+  // The nearest band's place from (x, y) (6 cells of the grid each way): { x, y, d }, or null
+  nearestSite(x, y) {
+    const bx0 = Math.floor(x / BAND), by0 = Math.floor(y / BAND);
+    let best = null;
+    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) {
+      const at = this.site(bx0 + i, by0 + j);
+      if (!at) continue;
+      const d = Math.hypot(dxOf(at[0], x), at[1] - y);
+      if (!best || d < best.d) best = { x: at[0], y: at[1], d };
+    }
+    return best;
+  }
   treatOf() { const inv = this.game.inv; return Object.keys(WH.TREAT).find(id => inv.count(id) > 0) || null; }
   interact(p, scene) {
     const g = this.game;
@@ -220,3 +234,17 @@ export class WildHorses {
     g.onSave?.();
   }
 }
+
+// Paco, who knows the country: where the nearest wild horses graze (the route is marked there)
+talkOptions.add({
+  id: 'paco_horses', order: 24,
+  when: c => c.id === 'paco' && !c.cold && c.game.neighbors.introduced('paco') && !!c.game.wildhorses && !!c.game.wildlife?.herds,
+  label: () => t('wh.ask'),
+  run: c => {
+    const g = c.game, p = g.player, S = g.wildhorses.nearestSite(p.x, p.y);
+    if (!S) return c.talk.say(c.id, [t('wh.tell_none')]);
+    g.route?.set?.({ x: S.x, y: S.y, kind: 'point', name: t('wh.place') });
+    const km = Math.max(0.5, Math.round(S.d / 500) / 2);
+    return c.talk.say(c.id, [t('wh.tell', { dir: t(`place.dir.${dirOf8(dxOf(S.x, p.x), S.y - p.y)}`), km }), t('wh.tell2')]);
+  },
+});
