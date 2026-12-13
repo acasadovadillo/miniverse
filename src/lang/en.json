@@ -5742,5 +5742,21 @@
   "race.slow": "Time trial called off: too long",
   "race.done": "Finished in {t} (your best: {old})",
   "race.done_best": "Finished in {t}: your new best!",
-  "race.done_town": "Finished in {t}: the best in the village!"
+  "race.done_town": "Finished in {t}: the best in the village!",
+  "prank.opt": "Tell a joke",
+  "prank.tell": "You tell them: «{joke}»",
+  "prank.again": "Again? Once a day is plenty.",
+  "prank.joke.0": "Why did the scarecrow win a prize? He was outstanding in his field.",
+  "prank.joke.1": "What do you call a sleeping bull? A bulldozer.",
+  "prank.joke.2": "I told the chickens a joke. They didn't laugh: they thought it was a bit fowl.",
+  "prank.joke.3": "Why don't eggs tell jokes? They'd crack each other up.",
+  "prank.joke.4": "What did the big flower say to the little one? Hi, bud!",
+  "prank.joke.5": "How does the moon cut his hair? Eclipse it.",
+  "prank.react.cheerful.ok": "Ha! Ha ha! Oh, that's a good one. I'm telling everyone.",
+  "prank.react.kind.ok": "Heh. You do brighten the day, you know.",
+  "prank.react.wry.ok": "Not bad. Here's one back: a horse walks into the tavern. The barman says: why the long face?",
+  "prank.react.shy.ok": "Hee… that's funny. Don't tell anyone I laughed.",
+  "prank.react.shy.bad": "Oh… um… yes. Very funny. I have to go.",
+  "prank.react.gruff.ok": "Hmph. …All right, that one was funny. Don't get used to it.",
+  "prank.react.gruff.bad": "I've no time for nonsense. Some of us work."
 }

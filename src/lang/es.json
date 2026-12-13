@@ -6049,5 +6049,21 @@
   "race.slow": "Reto anulado: demasiado tiempo",
   "race.done": "Terminado en {t} (tu mejor: {old})",
   "race.done_best": "Terminado en {t}: ¡tu mejor marca!",
-  "race.done_town": "Terminado en {t}: ¡el mejor del pueblo!"
+  "race.done_town": "Terminado en {t}: ¡el mejor del pueblo!",
+  "prank.opt": "Contar un chiste",
+  "prank.tell": "Le cuentas: «{joke}»",
+  "prank.again": "¿Otra vez? Con uno al día va que chuta.",
+  "prank.joke.0": "¿Qué le dice una iguana a su hermana gemela? Somos iguanitas.",
+  "prank.joke.1": "¿Por qué el libro de mates está triste? Porque tiene muchos problemas.",
+  "prank.joke.2": "¿Qué hace una abeja en el gimnasio? ¡Zum-ba!",
+  "prank.joke.3": "—¿Cuál es tu plato favorito? —El hondo, que cabe más.",
+  "prank.joke.4": "¿Cómo se despiden los químicos? Ácido un placer.",
+  "prank.joke.5": "¿Qué le dice un jardinero a otro? Disfrutemos mientras podamos.",
+  "prank.react.cheerful.ok": "¡Ja! ¡Ja, ja! Ay, qué bueno. Se lo voy a contar a todo el mundo.",
+  "prank.react.kind.ok": "Je. Qué alegría das, ¿lo sabías?",
+  "prank.react.wry.ok": "No está mal. Ahí va uno: entra un caballo en la taberna y el tabernero le dice: ¿por qué esa cara tan larga?",
+  "prank.react.shy.ok": "Ji, ji… qué gracia. No le digas a nadie que me he reído.",
+  "prank.react.shy.bad": "Ah… eh… sí. Muy gracioso. Me tengo que ir.",
+  "prank.react.gruff.ok": "Mmf. …Vale, ese tenía gracia. No te acostumbres.",
+  "prank.react.gruff.bad": "No tengo tiempo para tonterías. Aquí hay quien trabaja."
 }

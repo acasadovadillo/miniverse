@@ -76,6 +76,7 @@ import { Combat, DIFFICULTIES, MONSTERS, EFFECT_NAMES } from './combat.js';
 import { Hunt, bodyBox, kindName } from './hunt.js';
 import { Code } from './huntcode.js';
 import './lessons.js';   // (lessons with the neighbours: their talk options)
+import './pranks.js';   // (jokes, with a reaction by character)
 import { Predators } from './predators.js';
 import { Archery } from './archery.js';
 import { reportFault } from './faults.js';
