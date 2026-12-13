@@ -6154,5 +6154,6 @@
   "wh.tell_none": "¿Caballos salvajes? Por aquí cerca no, que yo sepa.",
   "wh.place": "Caballos salvajes",
   "wh.tell": "Hay una manada que pasta en los prados al {dir}, a unos {km} km.",
-  "wh.tell2": "No vayas corriendo hacia ellos: agáchate, ve despacio y lleva zanahorias o manzanas. Y una cuerda, si quieres quedarte con uno."
+  "wh.tell2": "No vayas corriendo hacia ellos: agáchate, ve despacio y lleva zanahorias o manzanas. Y una cuerda, si quieres quedarte con uno.",
+  "wh.get_down": "Bájate antes: se trabaja a pie"
 }

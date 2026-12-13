@@ -155,6 +155,7 @@ export class WildHorses {
     if (!a) return null;
     const tr = Math.round(this.trust[a.id] || 0), head = t('wh.name', { n: tr });
     if (tr >= WH.ROPE_AT) {
+      if (p.mount || p.aboard) return { text: `${head} — ${t('wh.get_down')}`, run: () => g.gather.float(t('wh.get_down'), '#fff3c0') };
       if (g.inv.count(WH.ROPE) > 0) return { text: `${head} — ${t('wh.rope')}`, run: () => this.startTame(a) };
       const it = this.treatOf();
       if (!it) return { text: `${head} — ${t('wh.need_rope')}`, run: () => g.gather.float(t('wh.need_rope'), '#fff3c0') };
@@ -177,7 +178,7 @@ export class WildHorses {
   // ---------- on the rope ----------
   startTame(a) {
     const g = this.game, p = g.player;
-    if (!g.inv.count(WH.ROPE)) return;
+    if (!g.inv.count(WH.ROPE) || p.mount || p.aboard) return;
     this.tame = { a, t: 0, x: 0, pull: 0, next: 0, ang: Math.atan2(a.y - p.y, dxOf(a.x, p.x)), ox: p.x, oy: p.y };
     Audio.neigh?.();
     const el = this.el = document.createElement('div');
@@ -196,8 +197,10 @@ export class WildHorses {
     T.x += (T.pull * 0.85 + inp * 1.05) * dt;
     // (you stand; it goes round you, faster the harder it pulls)
     p.x = T.ox; p.y = T.oy; p.vx = p.vy = 0;
-    T.ang += dt * (1.1 + Math.abs(T.pull) * 1.2) * (T.pull >= 0 ? 1 : -1);
-    const nx = T.ox + Math.cos(T.ang) * WH.R, ny = T.oy + Math.sin(T.ang) * WH.R;
+    const step = dt * (1.1 + Math.abs(T.pull) * 1.2) * (T.pull >= 0 ? 1 : -1);
+    let nx = T.ox + Math.cos(T.ang + step) * WH.R, ny = T.oy + Math.sin(T.ang + step) * WH.R;
+    // (a rock, a tree, a wall, water in its way: it shies back the other way and pulls that way)
+    if (g.world.blocked?.(nx, ny)) { T.pull = -T.pull; nx = a.x; ny = a.y; } else T.ang += step;
     a.faceTo(nx - a.x, ny - a.y); a.vx = (nx - a.x) / dt; a.vy = (ny - a.y) / dt; a.x = a.tx = nx; a.y = a.ty = ny; a.step += dt * 9;
     if (this.el) { this.el.querySelector('.m').style.left = `${50 + Math.max(-1, Math.min(1, T.x)) * 50}%`; this.el.querySelector('.f').style.width = `${Math.min(100, T.t / WH.DUR * 100)}%`; }
     if (Math.abs(T.x) >= 1) return this.fail();

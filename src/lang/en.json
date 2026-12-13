@@ -5843,5 +5843,6 @@
   "wh.tell_none": "Wild horses? Not round here, not that I know of.",
   "wh.place": "Wild horses",
   "wh.tell": "There's a band that grazes in the meadows to the {dir}, about {km} km off.",
-  "wh.tell2": "Don't go running at them: crouch, go slowly, and take carrots or apples. And a rope, if you mean to keep one."
+  "wh.tell2": "Don't go running at them: crouch, go slowly, and take carrots or apples. And a rope, if you mean to keep one.",
+  "wh.get_down": "Get down first: you work it on foot"
 }
