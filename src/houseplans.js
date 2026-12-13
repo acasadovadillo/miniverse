@@ -102,8 +102,9 @@ export function footprintIcon(bp, size = 56) {
     else if (bp.floor[k]) { g.fillStyle = '#a88a62'; g.fillRect(X, Y, s, s); }
     if (!id) continue;
     const p = PIECES[id];
-    g.fillStyle = p.kind === 'door' || p.kind === 'gate' ? '#e8d8b0' : id.startsWith('ventana') ? '#8ec4f0' : p.kind === 'post' ? '#3a2a1c' : STONE_WALL.has(id) ? '#5a5a58' : '#4a3424';
-    if (p.kind === 'post') g.fillRect(X + s * 0.25, Y + s * 0.25, s * 0.5, s * 0.5); else g.fillRect(X, Y, s, s);
+    g.fillStyle = p.kind === 'door' || p.kind === 'gate' ? '#e8d8b0' : id.startsWith('ventana') ? '#8ec4f0' : p.kind === 'post' ? '#3a2a1c' : p.kind === 'pipe' ? '#5a6068' : STONE_WALL.has(id) ? '#5a5a58' : '#4a3424';
+    if (p.kind === 'pipe') g.fillRect(X + s * 0.4, Y + s * 0.4, s * 0.2, s * 0.2);   // (a pipe: a dot, pipes.js)
+    else if (p.kind === 'post') g.fillRect(X + s * 0.25, Y + s * 0.25, s * 0.5, s * 0.5); else g.fillRect(X, Y, s, s);
   }
   return c;
 }

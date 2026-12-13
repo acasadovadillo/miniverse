@@ -133,7 +133,10 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
-  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null };
+  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
+  tuberias: null };
+// Realistic building, part 3, §3.2: tuberias (?tuberias=0: no pipe in the palette and no running water: every sink, basin and tub
+// as before, with no tap hint; the pipes already laid stay drawn and are taken down as ever; src/pipes.js). Local only
 // And jumps (PENDIENTES.md #7, src/jumps.js): ?jumps=0, no stunt jumps here: none searched, marked, launched or listed on the board
 // (the records in the save's races stay as they are). Local only
 // The lasso (PENDIENTES.md #11, src/lasso.js): lazo (?lazo=0: thrown at wild horses only and rolled at once, nothing seen

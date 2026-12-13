@@ -24,7 +24,7 @@ import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-item
 import { Gore } from '../quality.js';
 import { wallRuns, WINDOW_Z, T } from '../art/build.js';
 import { GLASS_ROOF } from '../greenhouse.js';
-import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, gatePair } from '../pieces.js';
+import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, gatePair, pipeSides, pipeMask } from '../pieces.js';
 import { supportOn, roofWhy, frameOk } from '../structure.js';
 import { Person } from '../entities.js';
 import { Profile } from '../accounts.js';
@@ -700,8 +700,9 @@ export class Overworld {
   // id: as it would be with that put there too
   openTile(d, k, id) {
     if (!d || d.floor?.[k] || d.tilled?.[k] !== undefined) return false;
-    const p = id && PIECES[id], v = d.placed?.[k], post = v && PIECES[v]?.kind === 'post';
-    if (p) return p.kind === 'post' || (p.layer === 'roof' && (!v || post));
+    // (a pipe too: on the ground outside, it is not lifted with a house beside it; pipes.js)
+    const p = id && PIECES[id], v = d.placed?.[k], post = v && (PIECES[v]?.kind === 'post' || PIECES[v]?.kind === 'pipe');
+    if (p) return p.kind === 'post' || p.kind === 'pipe' || (p.layer === 'roof' && (!v || post));
     return v ? post : !!d.roof?.[k] && !d.hang?.[k] && !d.rug?.[k];
   }
   // A bed under a glass roof: its soil stays at the height of its ground, whatever the house round it does
@@ -989,7 +990,7 @@ export class Overworld {
     if (p?.kind !== 'wall' && p?.kind !== 'door') return;
     let alongX, alongY;
     if (p.kind === 'door') {
-      const solid = (x, y) => { const q = this.pieceAt(x, y); return q && q.kind !== 'fence' && q.kind !== 'gate'; };
+      const solid = (x, y) => { const q = this.pieceAt(x, y); return q && q.kind !== 'fence' && q.kind !== 'gate' && q.kind !== 'pipe'; };
       alongX = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1)); alongY = !alongX;
     } else {
       const joins = (x, y) => ['wall', 'door'].includes(this.pieceAt(x, y)?.kind);
@@ -1035,7 +1036,7 @@ export class Overworld {
         for (const [x0, x1, y0, y1] of wallRuns(mask)) colliders.push({ x0: o.x + x0, y0: o.y + y0, x1: o.x + x1, y1: o.y + y1, wall: true });
         if (o.window && !this.doorClosed(tx, ty)) lights.push({ x: o.x, y: o.y, z: WINDOW_Z, r: 34, window: true });   // (cerrada, no sale luz)
       } else if (piece?.kind === 'door') {
-        const solid = (x, y) => { const p = this.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate'; };
+        const solid = (x, y) => { const p = this.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };   // (a pipe through the doorway does not turn it: pipes.js)
         const alongX = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
         const closed = this.doorClosed(tx, ty);
         o.wall = true; o.door = alongX ? 'x' : 'y';
@@ -1074,6 +1075,10 @@ export class Overworld {
       } else if (piece?.kind === 'post') {
         o.post = true;
         colliders.push({ x: o.x, y: o.y, r: piece.r });
+      } else if (piece?.kind === 'pipe') {
+        // A water pipe (pipes.js): low on the floor or half buried, walked over, so nothing to bump into. mask: the sides it
+        // runs to (pieces.js pipeSides), for aiming at it (build.js pieceBoxes)
+        o.pipe = true; o.mask = pipeMask(pipeSides(this, tx, ty));
       } else if (piece?.kind === 'hearth') {
         // Hogar con chimenea, de espaldas al muro que tenga detrás: da luz y calor; el fuego lo dibuja el juego en la
         // boca del hogar
@@ -1282,7 +1287,7 @@ export class Overworld {
     if (this.towerOf(tx, ty) || this.deckAt(x, y) !== null) return false;   // (nor on a watchtower's base, nor on a jetty or a bridge)
     if (this.water(x, y)) return false;
     // (en el pueblo, en la hierba y en las casas; las vallas y sus puertas, además, en todo tu jardín, también en el hueco del camino; en modo admin, donde sea)
-    if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(tx, ty)) && !this.buildAnywhere && !(['fence', 'gate'].includes(PIECES[id]?.kind) && inYard(x, y, 0.6))) return false;
+    if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(tx, ty)) && !this.buildAnywhere && !(['fence', 'gate', 'pipe'].includes(PIECES[id]?.kind) && inYard(x, y, 0.6))) return false;
     // (en el pueblo, una puerta o una puerta de valla no se pone junto a un hoyo o un montón: delante de una puerta no se
     // cava, ver digWhy, y la entrada quedaría tapada)
     if (['door', 'gate'].includes(PIECES[id]?.kind) && this.holeBeside(tx, ty)) return false;
@@ -1294,6 +1299,9 @@ export class Overworld {
     if (layer === 'roof') return supportOn() ? this.buildAnywhere || !roofWhy(this, tx, ty) : !!(this.at('floor', tx, ty) || ['wall', 'door'].includes(this.pieceAt(tx, ty)?.kind));
     if (supportOn() && !this.buildAnywhere && !frameOk(this, tx, ty, id)) return false;   // (a door, a window or a gate, in its frame)
     if (this.layers.some(l => l.blocks?.(tx, ty))) return false;
+    // (a pipe is walked over and bumps into nothing: on any free tile, the player's own too, but not under the foot of a tub or
+    // a bed laid by tiles; pipes.js)
+    if (PIECES[id]?.kind === 'pipe') return !this.anchorOf(tx, ty);
     if ((id === 'candelabro' || id === 'chimenea' || layer === 'hang') && !this.roofAt(tx, ty)) return false;   // (dentro de casa: el candelabro se cuelga del techo)
     if ((id === 'chimenea' || layer === 'hang') && !this.wallBehind(tx, ty, rot)) return false;
     if (layer === 'hang' || ITEMS[id]?.place === 'flat') return true;

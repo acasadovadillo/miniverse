@@ -123,6 +123,7 @@ import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
 import { Body } from './body.js';
+import { Pipes } from './pipes.js';
 import { Remarks } from './remarks.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
@@ -299,6 +300,7 @@ export class Game {
     this.combat = this.addSystem(new Combat(this));
     this.needs = this.addSystem(new Needs(this));   // thirst, stamina, rest, air and sleep (health and hunger stay in combat)
     this.body = this.addSystem(new Body(this));   // the body: dirt, mud, wet, snow, blood, felt temperature, growth clocks (feeds needs through body.factors: right after needs)
+    this.pipes = this.addSystem(new Pipes(this));   // running water through the pipes laid with B, from a well to a sink, a basin or a tub (src/pipes.js)
     this.dive = this.addSystem(new Dive(this));   // the finds on the sea and lake beds, while swimming
     this.mobs =this.addSystem(new Mobs(this));   // la luz y las criaturas de fuera, de noche
     this.xp = this.addSystem(new Experience(this));   // la experiencia y los niveles
@@ -898,6 +900,10 @@ export class Game {
     const top = hung ? { tile: hung[0], layer: 'hang', placed: hung[1].split('@')[0] } : o;
     // (lo construido, al desmontarlo, devuelve sus materiales; and only in build mode, B › Remove: xTakes)
     const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: `${BUILDABLE[top.placed] ? 'Desmontar' : 'Recoger'} ${ITEMS[top.placed].name.toLowerCase()}`, run: () => this.pickUp(top, false, sc) } : null;
+    // (running water, pipes.js: a sink, a basin or a tub a pipe joins to a well; tap: the aim hint saying whether it has it)
+    { const w = this.pipes?.fixtureAction(o, pick, sc); if (w) return w; }
+    const tap = s => (this.pipes ? this.pipes.tag(o, s, sc) : s);
+    if (o.placed === 'fregadero' && !pick && this.pipes?.on && !o.fixed && sc === this.world) { const n = ITEMS.fregadero.name; return { text: tap(n.charAt(0).toUpperCase() + n.slice(1)), run: () => Audio.blip() }; }   // (dry: only its name, as before)
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
@@ -907,9 +913,9 @@ export class Game {
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
     if (o.placed === 'banera' && o.fixed && this.inn?.inBath(o.x, o.y)) return { text: this.carry.dropFirst() || (this.inn.lodger ? t('body.bath') : t('inn.bath', { n: 3 })), run: () => this.inn.bath(o), alt: pick };   // (the inn's bath house: inn.js)
-    if (o.placed === 'banera') return { text: this.carry.dropFirst() || t(this.body.hasSoap() && this.gamemode === 'survival' ? 'body.bath.soap' : 'body.bath'), run: () => this.body.bathe(o), alt: pick };
+    if (o.placed === 'banera') return { text: this.carry.dropFirst() || tap(t(this.body.hasSoap() && this.gamemode === 'survival' ? 'body.bath.soap' : 'body.bath')), run: () => { const ok = this.body.bathe(o); if (ok) this.pipes?.flow(o, 5); return ok; }, alt: pick };
     // (no dropFirst here: the mirror still works with full arms; the wash itself refuses them, menus.js)
-    if (o.placed === 'lavabo') return { text: this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror'), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
+    if (o.placed === 'lavabo') return { text: tap(this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror')), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
     if (FIRE_MS[o.placed]) return this.fireAction(o, o.fixed ? null : pick);
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)

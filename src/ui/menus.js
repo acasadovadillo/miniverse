@@ -801,17 +801,20 @@ export function initMenus(game) {
   // The basin (E on a lavabo, game.placedAction): wash your face and hands (body.washFace, src/body.js) or look in the
   // mirror, asked like the bed's menu. Without Body, or with ?cuerpo=0 (no dirt to wash), straight to the mirror as
   // before. With something in the arms the wash is refused (both hands are needed); the mirror is not
-  game.onBasin = async () => {
+  // On tap (a pipe from a well, src/pipes.js): its water runs while washing, and thirsty, a drink from the tap is asked too
+  game.onBasin = async o => {
     if (game.mode !== 'play' || !game.player || game.busy || hud.dialogOpen) return;
     const body = game.body;
     if (!body || body.off?.surface || typeof body.washFace !== 'function') { game.onMirror?.(); return; }
+    const P = game.pipes, at = o && P?.onTap(o) ? P.tapAt(o) : null, drink = !!at && P.thirsty();
     game.busy = true;
     let pick;
-    try { pick = await hud.ask(game.player.name, t('body.basin.q'), [t('body.wash_face'), t('body.mirror'), t('body.basin.nothing')]); }
+    try { pick = await hud.ask(game.player.name, t('body.basin.q'), [t('body.wash_face'), t('body.mirror'), ...(drink ? [t('pipes.drink')] : []), t('body.basin.nothing')]); }
     finally { game.busy = false; }
     if (!game.player || game.mode !== 'play') return;   // (the game ended or a window took over meanwhile)
-    if (pick === 0 && !game.carry?.refuse()) body.washFace();
+    if (pick === 0 && !game.carry?.refuse()) { P?.flow(o, 3); body.washFace(); }
     else if (pick === 1) game.onMirror?.();
+    else if (pick === 2 && drink) { game.needs.drinkAt(at.x, at.y); if (game.needs.drinking) P.flow(o, 1, () => !!game.needs.drinking); }
   };
   // (the start button says "Done" at the mirror: through its data-i18n key, so a language switch keeps it right)
   function setStartLabel(key) { const b = $('cr-start'); b.dataset.i18n = key; applyDom(b); if (creatorOpen()) paintCreatorKeys(); }

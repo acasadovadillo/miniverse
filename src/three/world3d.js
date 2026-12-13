@@ -21,7 +21,7 @@ import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GR
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
-import { baseMaterials, wallTile, doorTile, doorLeaf, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile } from './build3d.js';
+import { baseMaterials, wallTile, doorTile, doorLeaf, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile, pipeTile } from './build3d.js';
 import { UPPER, UP_H, RAIL_H } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
 import { poolGround } from './glow.js';
@@ -306,12 +306,13 @@ export class World3D {
         const [tx, ty] = o.tile, piece = PIECES[o.placed], region = this.regionAt(scene, tx, ty);
         if (region) c.regions.add(region);
         WEAR = piece ? worn('placed', tx, ty) : 0;
-        if (piece) { const tk = `${tx},${ty}`; if (struct.get(tk) !== 'full') struct.set(tk, piece.kind === 'fence' || piece.kind === 'gate' || piece.kind === 'post' ? 'post' : 'full'); }
+        if (piece && piece.kind !== 'pipe') { const tk = `${tx},${ty}`; if (struct.get(tk) !== 'full') struct.set(tk, piece.kind === 'fence' || piece.kind === 'gate' || piece.kind === 'post' ? 'post' : 'full'); }
         if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(scene, tx, ty, region), wall: wallPaint(scene, tx, ty), lift: LIFT, windows: c.windows }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); }
         else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [], paintOf: paintOf(scene) }; const d = doorTile(scene, tx, ty, emitFor(region), ex); d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
         else if (piece?.kind === 'gate') { const d = gateTile(scene, tx, ty, plain); d.lift = LIFT; d.wear = WEAR; c.doors.push(d); }
         else if (piece?.kind === 'post') postTile(scene, tx, ty, o.placed, plain, region ? Math.max(-1.6, this.regionLift(scene, region) - LIFT) : 0);
         else if (piece?.kind === 'fence') fenceTile(scene, tx, ty, o.placed, plain);
+        else if (piece?.kind === 'pipe') pipeTile(scene, tx, ty, plain);   // (a water pipe: pipes.js)
         else { WEAR = 0; this.placeModel(o.key === this.insideKey ? `${o.placed}:in` : o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), plain, c, group, o.off, LIFT); }
         WEAR = 0;
       } else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), plain, c, group, false, LIFT);   // (de una versión más nueva: la caja, o el tablón de los cuadros y las alfombras, con «?»)
@@ -892,6 +893,7 @@ export class World3D {
     else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: true }); c.doors.push(d); }
     else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
     else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
+    else if (piece?.kind === 'pipe') pipeTile(S, tx, ty, E);
     else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, false, L);
     else if (o.placed) this.placeModel(o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, o.off, L);
   }
