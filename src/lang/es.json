@@ -6421,5 +6421,12 @@
  "harvest.contest.place2": "El jurado pesa tu calabaza: {kg} kg. Segundo puesto y {coins} monedas; gana {who} con {top} kg.",
  "harvest.contest.place3": "El jurado pesa tu calabaza: {kg} kg. Tercer puesto y {coins} monedas; gana {who} con {top} kg.",
  "harvest.contest.lose": "El jurado pesa tu calabaza: {kg} kg. Este año no ha podido ser: gana {who} con {top} kg.",
- "harvest.contest.trial": "(Una fiesta fuera de fecha: solo para verla, sin premio.)"
+ "harvest.contest.trial": "(Una fiesta fuera de fecha: solo para verla, sin premio.)",
+ "coach.take": "Coger la diligencia",
+ "coach.back_ask": "¿De vuelta al pueblo?",
+ "coach.boarded": "Subes a la diligencia. ¡En marcha!",
+ "coach.skip": "Saltarse el viaje",
+ "item.stagecoach": "Diligencia",
+ "item.stagecoach.desc": "Un coche cerrado sobre cuatro ruedas de radios, con ventanas de cristal, pescante para el cochero y maletero detrás, como el que va del pueblo a las aldeas. Aparcada y desenganchada, con la lanza apoyada en el suelo.",
+ "item.stagecoach.g": "f"
 }

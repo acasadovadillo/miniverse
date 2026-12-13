@@ -133,13 +133,15 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
-  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null };
+  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null };
 // And jumps (PENDIENTES.md #7, src/jumps.js): ?jumps=0, no stunt jumps here: none searched, marked, launched or listed on the board
 // (the records in the save's races stay as they are). Local only
 // The lasso (PENDIENTES.md #11, src/lasso.js): lazo (?lazo=0: thrown at wild horses only and rolled at once, nothing seen
 // flying, as before; no cow, sheep, goat or pig is caught, led or tied with it)
 // legendtrophy: the legends' own coat and their trophies, legendtrophy.js; =0, as before
 // ?harvestdeco=0: no harvest dressing round the plaza on the festival nor its pumpkin contest; harvestdeco.js, three/harvest3d.js
+// The stagecoach seen (PENDIENTES.md #20, src/coach.js): coachtrip (?coachtrip=0: no coach at its stops, none to take with E, and a
+// ticket is the jump in the dark of before; prices and destinations the same). Local only: nothing of it is saved or sent
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

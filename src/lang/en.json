@@ -6093,5 +6093,11 @@
  "harvest.contest.place2": "The judges weigh your pumpkin: {kg} kg. Second place and {coins} coins; {who}'s won with {top} kg.",
  "harvest.contest.place3": "The judges weigh your pumpkin: {kg} kg. Third place and {coins} coins; {who}'s won with {top} kg.",
  "harvest.contest.lose": "The judges weigh your pumpkin: {kg} kg. Not this year: {who}'s won with {top} kg.",
- "harvest.contest.trial": "(A festival out of its dates: just for a look, no prize.)"
+ "harvest.contest.trial": "(A festival out of its dates: just for a look, no prize.)",
+ "coach.take": "Take the stagecoach",
+ "coach.back_ask": "Back to the village?",
+ "coach.boarded": "You climb into the stagecoach. Off we go!",
+ "coach.skip": "Skip the journey",
+ "item.stagecoach": "Stagecoach",
+ "item.stagecoach.desc": "A closed coach on four spoked wheels, with glass windows, a box for the coachman and a boot behind, like the one that runs between the village and the hamlets. Parked and unhitched, its pole resting on the ground."
 }

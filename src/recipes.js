@@ -184,7 +184,8 @@ export const RECIPES = [
   R('banco', 'barca', 1, [['tablas', 40], ['cuerda', 6]]),
   R('banco', 'wheelbarrow', 1, [['tablas', 10], ['lingote_hierro', 1]]),
   R('banco', 'cart', 1, [['tablas', 12], ['lingote_hierro', 2], ['cuero', 2], ['cuerda', 2]]),   // (the tyres and the axle iron, the harness leather and rope: cart.js)   // (the wheel and its axle are iron, like the waterwheel's: see barrow.js)
-  R('banco', 'red', 1, [['tablas', 2], ['tela', 1], ['cuerda', 1]]),
+  R('banco', 'stagecoach', 1, [['tablas', 30], ['lingote_hierro', 6], ['cuero', 4], ['cuerda', 4], ['glass', 2]]),   // (its body and wheels, the tyres, axles and springs, the leather of the boot and the box, its windows: coachgeo.js)
+  R('banco', 'red', 1,[['tablas', 2], ['tela', 1], ['cuerda', 1]]),
   R('banco', 'vitrina', 1, [['tablas', 8], ['piedra', 2]]),
   R('cocina', 'tortilla', 1, [['huevo', 2]]),
   R('cocina', 'queso', 1, [['leche', 2]]),
