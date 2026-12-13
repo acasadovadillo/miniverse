@@ -6116,5 +6116,9 @@
   "group.trades.gift0": "Los de los oficios cuidamos de los nuestros. Toma, por tu trabajo.",
   "group.trades.gift1": "Los oficios te debemos más que esto. Cógelo.",
   "group.land.gift0": "Del campo, con gratitud. Todo crece mejor contigo cerca.",
-  "group.land.gift1": "Lo mejor de la cosecha, para el mejor vecino."
+  "group.land.gift1": "Lo mejor de la cosecha, para el mejor vecino.",
+  "wild.legend_stag": "El Rey del Bosque",
+  "wild.legend_boar": "El Viejo del Monte",
+  "wild.legend_stag.g": "m",
+  "wild.legend_boar.g": "m"
 }

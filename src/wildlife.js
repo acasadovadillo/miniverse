@@ -285,7 +285,7 @@ export class Wildlife {
       const p = this.placeNear(mom ? mom.x : at[0], mom ? mom.y : at[1], R, slot, k, walkers);
       if (!p) continue;
       const w = new Wild(g.type, p[0], p[1], memberId(g, m.i));
-      Object.assign(w, { sx: qs(w.x), sy: qs(w.y), traits: true, female: m.female, young: m.young, age: m.age, size: m.size, breed: breedOf(g.type, m.female, m.young, md, m.size, m.age), herd: G, mi: m.i, mother: m.mother, slot, aw: uneasy ? HERD.WARY : 0, wait: Math.random() * 3, rut: g.type === 'ciervo' && !m.female && !m.young && rutOn(md) });
+      Object.assign(w, { sx: qs(w.x), sy: qs(w.y), traits: true, female: m.female, young: m.young, age: m.age, size: m.size, legend: m.legend || null, breed: breedOf(g.type, m.female, m.young, md, m.size, m.age), herd: G, mi: m.i, mother: m.mother, slot, aw: uneasy ? HERD.WARY : 0, wait: Math.random() * 3, rut: g.type === 'ciervo' && !m.female && !m.young && rutOn(md) });
       w.dir = [Math.cos(slot * 3), Math.sin(slot * 3)];
       if (act === 'bed' && g.kind !== 'swan') w.bedded = true;
       G.list.push(w); this.list.push(w);

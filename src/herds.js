@@ -12,6 +12,9 @@ import { wrapX, wrapIndex, dxOf, inPlanet, latOf } from './world/planet.js';
 import { sizeOf as raceSize } from './horsebreeds.js';
 
 export const CELL = 64;
+// The legends (PENDIENTES.md #14): now and then the leader of a group of stags or a lone boar is one the whole country talks
+// about, far bigger than any other (and so its carcass and its trophy worth far more): its own name (wild.legend_*)
+export const LEGEND = { stag: 0.01, boar: 0.015, big: 1.3 };
 // The balance, all together (metres, game seconds, hours): to be tuned by playing
 export const HERD = {
   CHANCE: { deerWoods: 0.6, deerMeadow: 0.5, boar: 0.45, swan: 0.7 },   // of a cell having each, by its land
@@ -93,6 +96,7 @@ const stagBreed = (a, five) => (a === 'none' || a === 'bud' ? a : a === 'velvet'
 export function nameKey(e) {
   if (e.type === 'lobo' || e.type === 'zorro') return e.type;   // (Plan R3-5)
   if (!e.traits) return null;
+  if (e.legend) return `legend_${e.legend}`;
   if (e.type === 'ciervo') return e.young ? 'calf' : e.female ? 'hind' : 'stag';
   if (e.type === 'jabali') return e.young ? 'piglet' : e.female ? 'sow' : null;
   return null;
@@ -292,13 +296,16 @@ export class Herds {
     const add = (i, female, age, mother = -1) => out.push({ i, female, young: age === 0, age, size: sizeOf(age ? 1 + Math.floor(R(400 + i) * 7) : md >= 1101 || md < 301 ? 5 : md >= 801 ? 3 : 1), mother });   // (the young grow through the year)
     const grown = i => { const v = R(300 + i); return v < 0.4 ? AGE.adult : v < 0.8 ? AGE.prime : AGE.old; };
     if (g.kind === 'swan') { add(0, true, AGE.prime); add(1, false, AGE.prime); for (const m of out) m.size = sizeOf(3); }
-    else if (g.kind === 'deer' && g.stags) { const n = many(HERD.STAGS, 1); for (let i = 0; i < n; i++) add(i, false, i ? grown(i) : AGE.prime); }
+    else if (g.kind === 'deer' && g.stags) {
+      const n = many(HERD.STAGS, 1); for (let i = 0; i < n; i++) add(i, false, i ? grown(i) : AGE.prime);
+      if (R(902) < LEGEND.stag) Object.assign(out[0], { legend: 'stag', size: sizeOf(7) * LEGEND.big });   // (the king of the wood: legends, PENDIENTES #14)
+    }
     else if (g.kind === 'deer') {
       const n = many(HERD.HINDS, 1), born = j => !(md >= 501 && md < 601) || md - 501 >= Math.floor(R(340 + j) * 31);   // (each on its day of May)
       for (let i = 0; i < n; i++) add(i, true, i ? grown(i) : AGE.old);
       if (calvesOn(md)) for (let j = 0, m = many(HERD.CALVES, 2); j < m; j++) if (born(j)) add(10 + j, R(320 + j) < 0.5, AGE.young, j + (n > 1 ? 1 : 0) < n ? j + (n > 1 ? 1 : 0) : 0);
       if (rutOn(md)) add(20, false, AGE.prime);
-    } else if (g.lone) add(0, false, AGE.old);
+    } else if (g.lone) { add(0, false, AGE.old); if (R(901) < LEGEND.boar) Object.assign(out[0], { legend: 'boar', size: sizeOf(7) * LEGEND.big }); }   // (the old one of the hill)
     else {
       const n = many(HERD.SOWS, 1), born = j => !(md >= 301 && md < 401) || md - 301 >= Math.floor(R(340 + j) * 31);   // (from the first of March, each on its day)
       for (let i = 0; i < n; i++) add(i, true, i ? grown(i) : AGE.old);
