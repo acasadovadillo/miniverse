@@ -60,7 +60,7 @@ const OLD = apagada('sitios');           // (?sitios=1: the places of before, to
 const byTile = t => { const c = t.indexOf(','); return `${Math.floor(+t.slice(0, c) / CHUNK)},${Math.floor(+t.slice(c + 1) / CHUNK)}`; };
 const NO_ROADS = apagada('caminos');     // (?caminos=0: no roads)
 const ART_OLD = apagada('lugares');      // (?lugares=1: the sites with the shapes they had before R7-3, to compare; nothing is saved of it)
-SHOPS.viajero = { get title() { return t('shop.title.viajero'); }, hours: [7, 21], stock: [{ id: 'semilla_manzano', price: 90 }, { id: 'pocion', price: 120 }, { id: 'espada', price: 380 }, { plan: 'barca', price: 500 }, { id: 'caballo', price: 2600 }, { id: 'lingote_oro', price: 300 }, { id: 'semilla_calabaza', price: 60 }] };
+SHOPS.viajero = { get title() { return t('shop.title.viajero'); }, hours: [7, 21], stock: [{ id: 'semilla_manzano', price: 90 }, { id: 'pocion', price: 120 }, { id: 'espada', price: 380 }, { plan: 'barca', price: 500 }, { id: 'caballo', price: 2600 }, { id: 'lasso', price: 110 }, { id: 'lingote_oro', price: 300 }, { id: 'semilla_calabaza', price: 60 }] };
 // What a kind of place is called, whichever it is («Cave»)
 export const placeKind = kind => t(`place.kind.${kind}`);
 

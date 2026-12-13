@@ -221,14 +221,16 @@ Object.assign(ITEMS, {
   // (a drawn treasure map: where it points goes in the item, treasure.js)
   treasure_map: { stack: 1 },
   // (a stranger's errand, strangerjob.js: the letter and the parcel)
-  sealed_letter: { stack: 1 }, small_parcel: { stack: 1 }, rattle: { stack: 1, lure: true }, strongbox_open: { place: 'furniture' },
+  sealed_letter: { stack: 1 }, small_parcel: { stack: 1 },
+  // (thrown over a wild horse's neck, wildhorses.js)
+  lasso: { stack: 1 }, rattle: { stack: 1, lure: true }, strongbox_open: { place: 'furniture' },
   // (the watchtowers one builds, 9 and 12 m: world/tower.js)
   watchtower: { place: 'furniture' },
   watchtower_tall: { place: 'furniture' },
 });
 defineNames({ cana: ITEMS.cana, cana_fibra: ITEMS.cana_fibra }, 'item', ['desc']);
-defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel }, 'item');
-defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel }, 'item', ['desc']);
+defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item');
+defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item', ['desc']);
 defineNames({ big_well: ITEMS.big_well, wheelbarrow: ITEMS.wheelbarrow, cart: ITEMS.cart, barber_chair: ITEMS.barber_chair, pew: ITEMS.pew, watchtower: ITEMS.watchtower, watchtower_tall: ITEMS.watchtower_tall, shop_counter: ITEMS.shop_counter, display_shelf: ITEMS.display_shelf, goods_crate: ITEMS.goods_crate, desk: ITEMS.desk, game_table: ITEMS.game_table, dice: ITEMS.dice, tile_box: ITEMS.tile_box, map_half_a: ITEMS.map_half_a, map_half_b: ITEMS.map_half_b, rattle: ITEMS.rattle, strongbox_open: ITEMS.strongbox_open }, 'item');
 // (the saddlebags hold 12 stacks since Plan F, saddlebags.js: their description comes from the language files; with
 // ?alforjas=0 they keep 9, and the old text)

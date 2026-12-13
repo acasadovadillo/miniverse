@@ -29,6 +29,7 @@ export const WH = {
   FLEE: 6, FLEE_S: [4, 7],                // m/s and seconds of a bolt
   TREAT: { zanahoria: 30, manzana: 30, heno: 15, trigo: 12 }, CHEW: 45,   // trust a treat gives, and seconds before it takes another
   ROPE_AT: 60, ROPE: 'cuerda', LOSE_ROPE: 0.5,
+  LASSO: 'lasso', LASSO_R: 14, LASSO_CD: 1.5, LASSO_DUR: 18,   // the lasso: how far it reaches, seconds between throws, and the longer work of a horse caught wild
   DUR: 15, R: 8,                          // s of work on the rope to tame it; the circle it goes round you
 };
 const COATS = ['castano', 'castano', 'negro', 'tordo', 'palomino', 'pio'];
@@ -147,6 +148,27 @@ export class WildHorses {
     }
     return best;
   }
+  // (gather.js) The lasso in the hand: thrown at the nearest wild horse in reach, running or not
+  target(p, held) {
+    const g = this.game;
+    if (held?.id !== WH.LASSO || g.scene !== g.world || this.tame) return null;
+    if (p.mount || p.aboard) return { tile: null, ok: false, label: t('wh.get_down') };
+    let best = null, bd = WH.LASSO_R;
+    for (const b of this.bands.values()) for (const a of b.list) { const d = Math.hypot(dxOf(a.x, p.x), a.y - p.y); if (d < bd) { bd = d; best = a; } }
+    if (!best) return { tile: null, ok: false, label: t('wh.lasso_none') };
+    return { tile: null, ok: true, label: t('wh.lasso', { m: Math.round(bd) }), use: () => this.throwLasso(best, bd) };
+  }
+  throwLasso(a, d) {
+    const g = this.game, now = g.time ?? performance.now() / 1000;
+    if (now - (this.thrownAt ?? -99) < WH.LASSO_CD) return;
+    this.thrownAt = now;
+    Audio.swish?.();
+    const chance = Math.max(0.15, Math.min(0.9, 1 - d / 16 - (a.flee > 0 ? 0.15 : 0)));
+    if (Math.random() < chance) { g.gather.float(t('wh.lasso_hit'), '#c8f0b0'); this.startTame(a, WH.LASSO); return; }
+    g.gather.float(t('wh.lasso_miss'), '#fff3c0');
+    const b = this.bands.get(a.band);
+    for (const o of b?.list || [a]) if (o.flee <= 0) this.bolt(o);
+  }
   treatOf() { const inv = this.game.inv; return Object.keys(WH.TREAT).find(id => inv.count(id) > 0) || null; }
   interact(p, scene) {
     const g = this.game;
@@ -176,10 +198,11 @@ export class WildHorses {
     g.gather.float(t(this.trust[a.id] >= WH.ROPE_AT ? 'wh.trusts' : 'wh.ate', { n: Math.round(this.trust[a.id]) }), '#c8f0b0');
   }
   // ---------- on the rope ----------
-  startTame(a) {
+  startTame(a, rope = WH.ROPE) {
     const g = this.game, p = g.player;
-    if (!g.inv.count(WH.ROPE) || p.mount || p.aboard) return;
-    this.tame = { a, t: 0, x: 0, pull: 0, next: 0, ang: Math.atan2(a.y - p.y, dxOf(a.x, p.x)), ox: p.x, oy: p.y };
+    if (!g.inv.count(rope) || p.mount || p.aboard) return;
+    a.flee = 0;
+    this.tame = { a, rope, dur: rope === WH.LASSO ? WH.LASSO_DUR : WH.DUR, t: 0, x: 0, pull: 0, next: 0, ang: Math.atan2(a.y - p.y, dxOf(a.x, p.x)), ox: p.x, oy: p.y };
     Audio.neigh?.();
     const el = this.el = document.createElement('div');
     el.id = 'tame-bar';
@@ -192,7 +215,7 @@ export class WildHorses {
     const g = this.game, p = g.player, T = this.tame, a = T.a, tr = this.trust[a.id] || 0;
     T.t += dt;
     // (it pulls one way and the other, harder as it goes on, and less the more it trusts you)
-    if ((T.next -= dt) <= 0) { T.next = 0.5 + Math.random() * 0.8; T.pull = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55) * (0.8 + 0.5 * T.t / WH.DUR) * (1.15 - tr / 250); }
+    if ((T.next -= dt) <= 0) { T.next = 0.5 + Math.random() * 0.8; T.pull = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55) * (0.8 + 0.5 * T.t / T.dur) * (1.15 - tr / 250); }
     const inp = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     T.x += (T.pull * 0.85 + inp * 1.05) * dt;
     // (you stand; it goes round you, faster the harder it pulls)
@@ -202,16 +225,16 @@ export class WildHorses {
     // (a rock, a tree, a wall, water in its way: it shies back the other way and pulls that way)
     if (g.world.blocked?.(nx, ny)) { T.pull = -T.pull; nx = a.x; ny = a.y; } else T.ang += step;
     a.faceTo(nx - a.x, ny - a.y); a.vx = (nx - a.x) / dt; a.vy = (ny - a.y) / dt; a.x = a.tx = nx; a.y = a.ty = ny; a.step += dt * 9;
-    if (this.el) { this.el.querySelector('.m').style.left = `${50 + Math.max(-1, Math.min(1, T.x)) * 50}%`; this.el.querySelector('.f').style.width = `${Math.min(100, T.t / WH.DUR * 100)}%`; }
+    if (this.el) { this.el.querySelector('.m').style.left = `${50 + Math.max(-1, Math.min(1, T.x)) * 50}%`; this.el.querySelector('.f').style.width = `${Math.min(100, T.t / T.dur * 100)}%`; }
     if (Math.abs(T.x) >= 1) return this.fail();
-    if (T.t >= WH.DUR) return this.done();
+    if (T.t >= T.dur) return this.done();
   }
   fail() {
-    const g = this.game, a = this.tame.a, b = this.bands.get(a.band);
+    const g = this.game, a = this.tame.a, rope = this.tame.rope, b = this.bands.get(a.band);
     this.stopTame();
     this.trust[a.id] = Math.max(0, (this.trust[a.id] || 0) - 25);
-    const lost = Math.random() < WH.LOSE_ROPE && g.inv.count(WH.ROPE) > 0;
-    if (lost) g.inv.remove(WH.ROPE, 1);
+    const lost = Math.random() < WH.LOSE_ROPE && g.inv.count(rope) > 0;
+    if (lost) g.inv.remove(rope, 1);
     Audio.error?.();
     hud.toast?.(t(lost ? 'wh.fail_rope' : 'wh.fail'), 'bad');
     for (const o of b?.list || [a]) this.bolt(o);

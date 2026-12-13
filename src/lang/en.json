@@ -5844,5 +5844,11 @@
   "wh.place": "Wild horses",
   "wh.tell": "There's a band that grazes in the meadows to the {dir}, about {km} km off.",
   "wh.tell2": "Don't go running at them: crouch, go slowly, and take carrots or apples. And a rope, if you mean to keep one.",
-  "wh.get_down": "Get down first: you work it on foot"
+  "wh.get_down": "Get down first: you work it on foot",
+  "item.lasso": "Lasso",
+  "item.lasso.desc": "A long rope with a running noose. In your hand, throw it over a wild horse's neck: then you must hold it until it gives in.",
+  "wh.lasso": "Throw the lasso ({m} m)",
+  "wh.lasso_none": "No wild horse in reach",
+  "wh.lasso_hit": "Caught! Now hold it",
+  "wh.lasso_miss": "Missed: the band runs off"
 }
