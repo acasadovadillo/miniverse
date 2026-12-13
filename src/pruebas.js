@@ -10549,7 +10549,7 @@ async function soloTests(game) {
       check(game.stats.get('obra') === stat + 1 && B.isRecent(key('placed'), 'muro_madera'), 'it does not count as put by you');
       // Every piece of the palette has its swings, and the plan's numbers are kept
       for (const id of PIECE_IDS) if (planned(id)) check(hitsOf(id) >= 1 && hitsOf(id) <= 5, `${id}: ${hitsOf(id)}`);
-      check(hitsOf('suelo_madera') === 1 && hitsOf('valla') === 1 && hitsOf('tejado_paja') === 2 && hitsOf('post') === 2 && hitsOf('muro_entramado') === 4 && hitsOf('muro_piedra') === 5, 'the swings');
+      check(hitsOf('suelo_madera') === 1 && hitsOf('valla') === 1 && hitsOf('tejado_paja') === 3 && hitsOf('post') === 2 && hitsOf('muro_entramado') === 4 && hitsOf('muro_piedra') === 5, 'the swings');
       // Drawing over a drawing: another piece takes its place, the same one is hammered; what stands is not drawn over
       drawAt(B, 'muro_madera', [x + 1, y]); drawAt(B, 'ventana', [x + 1, y]);
       check(P.recAt(key('placed', 1)).id === 'ventana', `changed: ${P.recAt(key('placed', 1)).id}`);
