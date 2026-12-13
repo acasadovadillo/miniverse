@@ -139,7 +139,8 @@ export class Maps {
       ctx.fillStyle = '#2a1c22'; ctx.fillRect(u - r - 1, v - r - 1, r * 2 + 2, r * 2 + 2);
       ctx.fillStyle = col; ctx.fillRect(u - r, v - r, r * 2, r * 2);
     };
-    dot((HOUSE.x0 + HOUSE.x1) / 2, (HOUSE.y0 + HOUSE.y1) / 2, '#c95a3c', 2 + m.s);
+    if (g.house?.lodger && !g.house.built) dot(6.5, 36, '#c95a3c', 2 + m.s);   // (your room at the inn: inn.js)
+    else dot((HOUSE.x0 + HOUSE.x1) / 2, (HOUSE.y0 + HOUSE.y1) / 2, '#c95a3c', 2 + m.s);
     if (g.live.joined) for (const peer of g.live.others) if (peer.playing && !peer.server && peer.entity && peer.sc === 'world') dot(peer.entity.x, peer.entity.y, '#4a8ad8', 2 + m.s);
     dot(p.x, p.y, Math.sin(g.time * 6) > 0 ? '#ffd77a' : '#ff4a3a', 2 + m.s);
   }

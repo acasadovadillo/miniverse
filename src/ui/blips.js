@@ -142,8 +142,10 @@ export const blips = new Blips();
 
 // ---------- what there is at launch ----------
 blips.source('home', out => {
-  const b = out.add('home', (HOUSE.x0 + HOUSE.x1) / 2, (HOUSE.y0 + HOUSE.y1) / 2);
-  b.name = say('gui.map.home'); b.to = HOME_TO;
+  // (lodged at the inn with no house yet: home is your room there, inn.js)
+  const H = blips.game?.house, inn = !!H?.lodger && !H.built;
+  const b = inn ? out.add('home', TAVERN.x0 + 5.5, (TAVERN.y0 + TAVERN.y1) / 2) : out.add('home', (HOUSE.x0 + HOUSE.x1) / 2, (HOUSE.y0 + HOUSE.y1) / 2);
+  b.name = say(inn ? 'place.inn' : 'gui.map.home'); b.to = inn ? TAVERN_TO : HOME_TO;
 });
 // (where the chapel and the law office stand in this world: the same object while they do not move)
 const toOf = (k, x, y, id) => { const o = toOf[k]; return o && o.x === x && o.y === y ? o : (toOf[k] = { x, y, kind: 'place', id }); };

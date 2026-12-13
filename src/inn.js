@@ -96,7 +96,9 @@ export class Inn {
     const g = this.game, p = g.player;
     if (this.lodger && this.owedDays() >= LODGE.LIMIT) { Audio.error(); return hud.toast(t('inn.no_sleep', { n: this.owed() }), 'warn'); }
     p.spawn = [...INN_FOOT];   // (if anything happens, you come round downstairs)
-    return g.sleep(null);
+    const ok = await g.sleep(null);
+    if (ok) g.onSave?.();   // (a night in your room keeps the game, as in a bed of your own)
+    return ok;
   }
   openChest() {
     const g = this.game, r = this.myRoom(), c = r && chestOf(r);
