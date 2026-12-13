@@ -9,6 +9,8 @@ import { dxOf } from './world/planet.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
+import { Jumps } from './jumps.js';
 
 const FLAG_R = 3, MAX_S = 600, LOST_M = 160, STAKES = [10, 25, 50, 100];
 // The courses: the flags (village nodes, or [x, y]) and the village's best (who, seconds) on foot and on horseback
@@ -20,8 +22,9 @@ const at = f => (Array.isArray(f) ? f : WALK_NODES[f]);
 export const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
 export class Races {
-  constructor(game) { this.game = game; this.best = {}; this.run = null; this.el = null; }
-  reset(save) { this.best = { ...(save.races || {}) }; this.stop(); }
+  // (jumps: the stunt jumps by the roads, src/jumps.js; their records go in best.jumps, saved with these. ?jumps=0: none)
+  constructor(game) { this.game = game; this.best = {}; this.run = null; this.el = null; this.jumps = apagada('jumps') ? null : new Jumps(game, this); }
+  reset(save) { this.best = { ...(save.races || {}) }; this.stop(); this.jumps?.reset(); }
   save(out) { out.races = this.best; }
 
   modeOf(p) { return p.aboard || p.boat || p.drive ? null : p.mount ? 'horse' : 'foot'; }
@@ -37,8 +40,9 @@ export class Races {
   }
   // (board.js) The board's page of the courses: read the records, start one
   async board() {
-    const R = this.rows(), opts = [...R.map(r => t('race.row', { name: r.text })), t('common.back')];
+    const R = this.rows(), opts = [...R.map(r => t('race.row', { name: r.text })), ...(this.jumps ? [t('jump.board')] : []), t('common.back')];
     const pick = await hud.ask(t('race.board'), R.map(r => `${r.text}: ${r.more.join(' · ')}`).join('\n'), opts);
+    if (this.jumps && pick === R.length) return this.jumps.board();   // (the stunt jumps: jumps.js)
     if (pick < 0 || pick >= R.length) return false;
     // (a bet against the village's best, Anselmo keeps the money: double back if it is beaten, as one goes now)
     const g = this.game, mode = g.player && this.modeOf(g.player), C = COURSES[R[pick].k];
@@ -111,6 +115,7 @@ export class Races {
   }
   update(dt) {
     const r = this.run, g = this.game, p = g.player;
+    this.jumps?.update(dt);
     if (!r) return;
     if (r.rival && !r.rival.told && r.t >= r.rival.T) { r.rival.told = true; hud.toast?.(t('race.vs_in', { who: PEOPLE[r.rival.id]?.name || r.rival.id, t: clock(r.rival.T) }), 'bad'); }
     if (!p || g.scene !== g.world || g.dying || p.down) return this.stop('lost');
