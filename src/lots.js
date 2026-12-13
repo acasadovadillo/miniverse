@@ -48,8 +48,9 @@ const HOUR = 6;                        // (the morning look at the plots not sol
 const LIMBO = 2, LIMBO_WAIT = 12;      // s: answers looked for; the least to wait for one
 const REACH = 1.6;                     // tiles from a sign to use it without a mouse
 const SKIP = new Set(['lot', 'claim']);   // (what a chunk keeps that is nobody's building: a deed, the requests)
-// What a guest may not change on somebody else's plot (also up on an upper floor: up_…)
-const GUARD = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'pos', 'plan', 'dig', 'lvl', 'tilled', 'crops', 'trees', 'paint', 'trim', 'signs']);
+// What a guest may not change on somebody else's plot (also up on an upper floor: up_…). (Not 'broke': a vehicle breaks anybody's
+// fence, and anybody mends it, wreck.js; but the rubble of what was knocked down there is the plot's)
+const GUARD = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'pos', 'plan', 'dig', 'lvl', 'tilled', 'crops', 'trees', 'paint', 'trim', 'signs', 'rubble']);
 const guarded = f => typeof f === 'string' && GUARD.has(f.startsWith('up_') ? f.slice(3) : f);
 const TILE = /(-?\d+),(-?\d+)$/;
 const VIEWS = ['pond', 'plaza', 'sea', 'lake', 'river', 'hill', 'valley'];

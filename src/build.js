@@ -522,7 +522,8 @@ export class BuildMode {
   // it is none of these
   pieceBoxes(o, hidden, add) {
     const sc = this.scene, [tx, ty] = o.tile, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
-    if (o.fence) {
+    if (o.broken) add(box(o.x, o.y, 0.42, 0.42, 0, 0.6));   // (a broken fence: its stump and the rails on the ground, src/wreck.js)
+    else if (o.fence) {
       const m = o.mask || 0, x0 = m & 2 ? -0.5 : -0.1, x1 = m & 1 ? 0.5 : 0.1, y0 = m & 8 ? -0.5 : -0.1, y1 = m & 4 ? 0.5 : 0.1;
       add(box(o.x + (x0 + x1) / 2, o.y + (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0.9));
     } else if (o.door) {

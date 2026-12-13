@@ -76,9 +76,9 @@ export const FENCE_WALL_REACH = 1 - 0.12 + 0.03;
 export const POST_HALF = { post: 0.1, stone_pillar: 0.2, stone_column: 0.235 };
 const postHalf = p => (p === PIECES.stone_pillar ? POST_HALF.stone_pillar : p === PIECES.stone_column ? POST_HALF.stone_column : POST_HALF.post);
 export const fenceReach = (scene, x, y) => { const p = scene.pieceAt?.(x, y); return p?.kind === 'wall' ? FENCE_WALL_REACH : p?.kind === 'post' ? 1.03 - postHalf(p) : 0.5; };
-// What a fence (or the line of a gate) joins to
+// What a fence (or the line of a gate) joins to (a fence a vehicle broke, nothing: a gap, src/wreck.js)
 const JOINS_FENCE = new Set(['fence', 'gate', 'wall', 'post']);
-export const fenceJoins = (scene, x, y) => JOINS_FENCE.has(scene.pieceAt(x, y)?.kind);
+export const fenceJoins = (scene, x, y) => JOINS_FENCE.has(scene.pieceAt(x, y)?.kind) && !scene.brokeAt?.(x, y);
 // Two fence gates side by side in the line of the fence are one double gate (wide enough for a cart, cart.js): no post
 // between them, each leaf hung from its outer post, and they open and close together. A run of gates pairs off from its
 // start. → -1: this one is the second of a pair (its partner on the minus side, x - 1 or y - 1), +1: the first (its partner

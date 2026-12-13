@@ -133,7 +133,11 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
-  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null };
+  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
+  romper: null };
+// Realistic building, part 3 (docs/planes/PLAN-construccion-realista.md §3.1): romper (?romper=0: no vehicle breaks a wooden
+// fence, no sledgehammer in the workbench's list and none knocks anything down; a fence already broken is drawn and walked as whole
+// again, and rubble left lies unseen with its materials in the chunk; src/wreck.js)
 // And jumps (PENDIENTES.md #7, src/jumps.js): ?jumps=0, no stunt jumps here: none searched, marked, launched or listed on the board
 // (the records in the save's races stay as they are). Local only
 // The lasso (PENDIENTES.md #11, src/lasso.js): lazo (?lazo=0: thrown at wild horses only and rolled at once, nothing seen

@@ -301,7 +301,7 @@ export class HorseLead {
       if (!all) for (const q of [s, s + KNOT_GAP, s - KNOT_GAP, -s]) if (Math.abs(q) <= POST_X + 1e-6 && !this.taken(o.x + ux * q, o.y + uy * q)) { s = q; break; }
       return { kind: 'post', x: o.x + ux * s, y: o.y + uy * s, h: POST_RAIL, r: 0.055, yaw, o };
     }
-    if (o.fence) return { kind: 'fence', x: o.x, y: o.y, h: o.placed === 'valla_piedra' ? 0.7 : 0.62, r: o.placed === 'valla_piedra' ? 0.25 : 0.078, yaw: 0, o };
+    if (o.fence && !o.broken) return { kind: 'fence', x: o.x, y: o.y, h: o.placed === 'valla_piedra' ? 0.7 : 0.62, r: o.placed === 'valla_piedra' ? 0.25 : 0.078, yaw: 0, o };
     if (o.gate) {
       const ax = o.door === 'x' ? 0.5 : 0, ay = o.door === 'x' ? 0 : 0.5, s = (x - o.x) * ax + (y - o.y) * ay < 0 ? -1 : 1;
       return { kind: 'gate', x: o.x + s * ax, y: o.y + s * ay, h: 0.62, r: 0.078, yaw: 0, o };

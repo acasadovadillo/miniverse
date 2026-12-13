@@ -450,6 +450,8 @@ export class Vehicles {
       Object.assign(R, { t: g.time, x: D.x, y: D.y, f, dm: D.dm });
       this.write(id, stamp(r, D, { by: me() }));
     }
+    // A wooden fence ahead, fast enough: broken, and it goes through (wreck.js; ?romper=0, never)
+    if (g.wreck?.on) try { g.wreck.ram(D); } catch (e) { reportFault(e, 'Wreck.ram'); }
     // What it hit: a player hit hard is thrown, in their own game ('vhit'); a crash sounds
     for (const h of D.hits.splice(0)) {
       if (h.kind === 'player' && h.v > KNOCK_V && h.conn !== undefined && !(g.time - (this.hitAt.get(h.id) ?? -99) < HIT_EVERY)) {

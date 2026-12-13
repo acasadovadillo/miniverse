@@ -298,6 +298,8 @@ export const RECIPES = [
 // Herramientas: todas de hierro, en el yunque
 for (const tool of ['hacha', 'pico', 'guadana', 'azada', 'pala']) RECIPES.push(R('yunque', `${tool}_hierro`, 1, [['lingote_hierro', 3], ['tablas', 1]]));
 RECIPES.push(R('yunque', 'hammer', 1, [['lingote_hierro', 1], ['tablas', 1]]));
+// The sledgehammer (wreck.js, PLAN-construccion-realista §3.1), at the workbench: an iron head on an ash handle (?romper=0: not listed)
+if (!apagada('romper')) RECIPES.push(R('banco', 'sledgehammer', 1, [['lingote_hierro', 2], ['tablas', 2]]));
 // The hunt (Plan R3-4): what Paco teaches (huntcode.js: buying his deer call, and his horn at his full respect)
 RECIPES.push(R('banco', 'deer_call', 1, [['asta', 1], ['piel', 1]], { teach: 'Paco' }), R('banco', 'hunting_horn', 1, [['asta', 1], ['tablas', 1], ['cuero', 1]], { teach: 'Paco' }));
 // The legends' trophies (legendtrophy.js): the head salted and mounted on an oak shield at the bench, the hide edged with

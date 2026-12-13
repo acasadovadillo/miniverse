@@ -6428,5 +6428,20 @@
  "coach.skip": "Saltarse el viaje",
  "item.stagecoach": "Diligencia",
  "item.stagecoach.desc": "Un coche cerrado sobre cuatro ruedas de radios, con ventanas de cristal, pescante para el cochero y maletero detrás, como el que va del pueblo a las aldeas. Aparcada y desenganchada, con la lanza apoyada en el suelo.",
- "item.stagecoach.g": "f"
+ "item.stagecoach.g": "f",
+ "item.sledgehammer": "Mazo",
+ "item.sledgehammer.desc": "Una cabeza de hierro pesada en un mango largo de fresno. Dale con él a un muro, una puerta, una ventana, un poste o una valla que hayas construido para derribarlo golpe a golpe: quedan escombros que recoges con E.",
+ "wreck.hint.mend": "Valla rota · Mantén clic izquierdo: reparar ({cost})",
+ "wreck.hint.mend_free": "Valla rota · Mantén clic izquierdo: reparar",
+ "wreck.hint.why": "Valla rota: {why}",
+ "wreck.hint.knock": "Mantén clic izquierdo: derribar {item, lower}",
+ "wreck.hint.why_knock": "{item}: {why}",
+ "wreck.prompt.mend": "Reparar la valla · {cost}",
+ "wreck.prompt.mend_free": "Reparar la valla",
+ "wreck.prompt.knock": "Derribar {item, lower}",
+ "wreck.mended": "Valla reparada",
+ "wreck.knocked": "Derribado: recoge los escombros con E",
+ "wreck.rubble.take": "Recoger los escombros ({what})",
+ "wreck.rubble.clear": "Quitar los escombros",
+ "wreck.rubble.got": "Aprovechas {what}"
 }

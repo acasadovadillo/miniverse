@@ -31,6 +31,7 @@ import { WorldStore } from './worldstore.js';
 import { BuildMode } from './build.js';
 import { Plans } from './plans.js';
 import { Wear } from './wear.js';
+import { Wreck } from './wreck.js';
 import { Works } from './works.js';
 import { Refit, cleanLook, applyLook, rectOf } from './refit.js';
 import { HousePlans } from './houseplans.js';
@@ -247,6 +248,7 @@ export class Game {
     this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
     this.fuelPump = this.addSystem(new FuelPump(this));   // the fuel pumps: filling a vehicle or cans, paid by the litre (src/fuelpump.js)
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
+    this.wreck = this.addSystem(new Wreck(this));   // fences a vehicle breaks and the hammer mends; the sledgehammer and its rubble (src/wreck.js; before wear: a broken fence first)
     this.wear = this.addSystem(new Wear(this));   // what is built ages, and the hammer repairs it (src/wear.js)
     this.works = this.addSystem(new Works(this));   // the crew's sites, hiring it and the upkeep (src/works.js; after plans and wear: its hammer target is the last)
     this.refit = this.addSystem(new Refit(this));   // Nilo's refit catalogue: your house's look, with a preview (src/refit.js)
@@ -1703,7 +1705,7 @@ export class Game {
     let near = null;
     try {
       near = this.nearest();
-      this.highlight = this.build.on ? this.build.pickHighlight() : (near && m?.in && !p.pose && !p.aboard ? this.aimed() : null) || this.wear.outline();   // (swimming too: finds on the bed, water)
+      this.highlight = this.build.on ? this.build.pickHighlight() : (near && m?.in && !p.pose && !p.aboard ? this.aimed() : null) || this.wreck.outline() || this.wear.outline();   // (swimming too: finds on the bed, water)
       if (p?.swim && this.highlight && this.highlight.kind !== 'sys' && !this.build.on) this.highlight = null;   // (a swimmer uses only those: nearest)
     } catch (e) { reportFault(e, 'apuntar'); near = null; this.highlight = null; }
     this.view3d.game = this;

@@ -2757,6 +2757,12 @@ export function toolModel(id) {
     at(new THREE.CylinderGeometry(0.0255, 0.025, 0.013, 14), edge, [0.105, y, 0], [0, 0, -Math.PI / 2]);
     for (const sz of [-1, 1]) at(profile('hammerClaw', HAMMER_CLAW, 0.011, 0.003), head, [0, y, sz * 0.0125], [0, sz * -0.07, 0], [1.2, 1.2, 1.1]);
     at(new THREE.BoxGeometry(0.026, 0.012, 0.02), wood, [0, top + 0.004, 0]);   // (the end of the handle, showing through the eye)
+  } else if (kind === 'sledgehammer') {
+    // A sledgehammer (wreck.js): a long ash handle through a heavy block of iron, its two faces a little chamfered
+    const top = haft(0.82, 0.024), y = top - 0.05;
+    at(new THREE.BoxGeometry(0.2, 0.085, 0.085), head, [0, y, 0]);
+    for (const sx of [-1, 1]) at(new THREE.BoxGeometry(0.014, 0.07, 0.07), edge, [sx * 0.105, y, 0]);
+    at(new THREE.BoxGeometry(0.03, 0.012, 0.03), wood, [0, y + 0.048, 0]);   // (the end of the handle, through the eye)
   } else if (kind === 'guadana') {
     const top = haft(0.9, 0.02);
     at(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 6), wood, [0, 0.32, 0.06], [Math.PI / 2, 0, 0]);   // asidero

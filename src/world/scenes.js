@@ -36,6 +36,7 @@ import { t as tr } from '../i18n.js';   // (as tr: t is a common local name here
 import { tavernBlueprint, bathhouseBlueprint } from './blueprints.js';
 import { BUILDABLE } from '../buildables.js';
 import { paintable, trimmable } from '../paint.js';
+import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 
@@ -1057,6 +1058,8 @@ export class Overworld {
         if (this.doorClosed(tx, ty)) colliders.push(alongX ? { x0: tx, y0: o.y - 0.08, x1: tx + 1, y1: o.y + 0.08, low: true, shut: true, rail: 0.83 } : { x0: o.x - 0.08, y0: ty, x1: o.x + 0.08, y1: ty + 1, low: true, shut: true, rail: 0.83 });
       } else if (piece?.kind === 'fence') {
         o.fence = true;
+        // (broken by a vehicle: a gap, nothing to bump into, src/wreck.js; still a fence to take down or mend)
+        if (this.brokeAt(tx, ty)) { o.broken = true; o.mask = 0; o.reach = [0.5, 0.5, 0.5, 0.5]; objects.push(o); continue; }
         const f = (x, y) => fenceJoins(this, x, y);
         const mask = (f(tx + 1, ty) ? 1 : 0) | (f(tx - 1, ty) ? 2 : 0) | (f(tx, ty + 1) ? 4 : 0) | (f(tx, ty - 1) ? 8 : 0);
         o.mask = mask;
@@ -1288,6 +1291,7 @@ export class Overworld {
     if (['door', 'gate'].includes(PIECES[id]?.kind) && this.holeBeside(tx, ty)) return false;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (this.at(layer, tx, ty) || (d?.tilled[k] !== undefined && id !== GLASS_ROOF)) return false;   // (a glass roof goes over a bed)
+    if (layer === 'placed' && WRECK_ON && d?.rubble?.[k]) return false;   // (rubble there: picked up first, src/wreck.js)
     if (layer === 'placed' && this.reserved?.has(k) && id !== 'silla' && id !== 'taburete') return false;   // (el sitio de alguien de la taberna, aunque ahora no esté)
     if (layer === 'floor') return true;
     // (a roof goes where something holds it, floors do not: structure.js. Creative, anywhere)
@@ -1309,6 +1313,7 @@ export class Overworld {
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
     if (layer === 'placed') this.unpaint(d, `${tx},${ty}`, id);   // (what another piece left there, if this one does not take it)
+    if (layer === 'placed' && d.broke) delete d.broke[`${tx},${ty}`];   // (a mark another game left: src/wreck.js)
     this.planGone(d, layer, tx, ty);
     if (deckSpec(id)) this.setDeck(id, tx, ty, rot);
     if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[`${tx},${ty}`] = true;   // (la puerta de valla empieza cerrada: el cercado ya guarda)
@@ -1374,6 +1379,7 @@ export class Overworld {
     (d.placed ||= {})[k] = id;
     this.wear?.put(d, 'placed', k, id);
     if (d.closed) delete d.closed[k];
+    if (d.broke) delete d.broke[k];   // (a new piece in a broken fence's place: whole, src/wreck.js)
     if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[k] = true;
     this.unpaint(d, k, id);   // (its paint and its trim stay if the new piece takes them: src/paint.js)
     this.touchAround(tx, ty);
@@ -1425,7 +1431,7 @@ export class Overworld {
       if (this.ownAt(layer, tx, ty) || !this.baseAt(layer, tx, ty)) return false;
       const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true);
       (d.gone ||= {})[goneKey(layer, k)] = true;
-      if (layer === 'placed') { for (const l of ['chest', 'closed', 'off']) if (d[l]) delete d[l][k]; this.unpaint(d, k); }
+      if (layer === 'placed') { for (const l of ['chest', 'closed', 'off', 'broke']) if (d[l]) delete d[l][k]; this.unpaint(d, k); }
       this.touchAround(tx, ty);
       return true;
     }
@@ -1439,6 +1445,7 @@ export class Overworld {
     if (layer === 'placed' && d.barrow) delete d.barrow[k];   // (a wheelbarrow's id and big things: who takes it has read them first, barrow.js)
     if (layer === 'placed' && d.closed) delete d.closed[k];
     if (layer === 'placed' && d.off) delete d.off[k];
+    if (layer === 'placed' && d.broke) delete d.broke[k];   // (a broken fence taken away: src/wreck.js)
     if (layer === 'placed') this.unpaint(d, k);   // (its paint and trim: src/paint.js)
     if (layer === 'placed') for (const f of [d.manure, d.compost, d.trough, d.garb, d.fire, d.signs]) if (f) delete f[k];   // (what was in it: who takes it has read it first, game.js pickUp)
     this.dropLevel(tx, ty);
@@ -1454,7 +1461,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim', 'broke', 'rubble']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);
@@ -1473,6 +1480,21 @@ export class Overworld {
     }
     this.touchAround(tx, ty);
   }
+  // ---------- broken fences and rubble (src/wreck.js; the records: wreckrules.js) ----------
+  // Is the wooden fence of this tile broken? (a mark left on another piece, by a game that does not know them: no)
+  brokeAt(tx, ty) {
+    if (!WRECK_ON) return false;
+    const v = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.broke?.[`${tx},${ty}`];
+    return !!v && WOOD_FENCES.has(parsePlaced(this.at('placed', tx, ty) || '')[0]);
+  }
+  // Broken (rec: { t, by }) or mended (null). → whether anything changed
+  setBroke(tx, ty, rec) {
+    if (rec && !WOOD_FENCES.has(parsePlaced(this.at('placed', tx, ty) || '')[0])) return false;
+    return this.setTileField('broke', tx, ty, rec || null);
+  }
+  // The rubble of a tile (its record) or undefined
+  rubbleAt(tx, ty) { return WRECK_ON ? this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.rubble?.[`${tx},${ty}`] : undefined; }
+  setRubble(tx, ty, rec) { return this.setTileField('rubble', tx, ty, rec || null); }
   // Puertas: abiertas salvo que se hayan cerrado (se guarda en el trozo, también las del pueblo y las aldeas)
   doorClosed(tx, ty) { return !!this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.closed?.[`${tx},${ty}`]; }
   toggleDoor(tx, ty) {

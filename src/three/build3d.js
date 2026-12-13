@@ -485,6 +485,7 @@ export function fenceTile(scene, tx, ty, id, emit) {
     emit('fenceStone', 'free').box(cx - w - 0.03, 0.72, cz - w - 0.03, cx + w + 0.03, 0.8, cz + w + 0.03);
     return;
   }
+  if (scene.brokeAt?.(tx, ty)) return brokenFence(scene, tx, ty, emit);
   const B = emit('fence', 'free'), s = (ihash2(tx, ty) - 0.5) * 0.06;
   B.box(cx - 0.055, 0, cz - 0.055, cx + 0.055, 0.92 + s, cz + 0.055, { s: 0.5 });
   B.box(cx - 0.07, 0.92 + s, cz - 0.07, cx + 0.07, 0.96 + s, cz + 0.07, { s: 0.5 });
@@ -492,6 +493,29 @@ export function fenceTile(scene, tx, ty, id, emit) {
     if (dx) { B.box(x0, y, cz + 0.055, x1, y + 0.1, cz + 0.09, { s: 0.5 }); B.box(x0, y, cz - 0.09, x1, y + 0.1, cz - 0.055, { s: 0.5 }); }
     else { B.box(cx + 0.055, y, z0, cx + 0.09, y + 0.1, z1, { s: 0.5 }); B.box(cx - 0.09, y, z0, cx - 0.055, y + 0.1, z1, { s: 0.5 }); }
   });
+}
+// A wooden fence a vehicle went through (src/wreck.js): its post snapped low, the top of it leaning over across the line, and its
+// rails down on the ground on the side it was pushed to. Nothing of it is bumped into (world/scenes.js)
+let LEAN_GEO = null;
+const LEAN_M = new THREE.Matrix4(), LEAN_R = new THREE.Matrix4(), LEAN_T = new THREE.Matrix4();
+function brokenFence(scene, tx, ty, emit) {
+  const k = kind => ['fence', 'gate', 'wall', 'post'].includes(kind), cx = tx + 0.5, cz = ty + 0.5, h = ihash2(tx, ty), h2 = ihash2(ty * 7 + 3, tx * 5 - 1);
+  const X = k(scene.pieceAt(tx - 1, ty)?.kind) || k(scene.pieceAt(tx + 1, ty)?.kind) || !(k(scene.pieceAt(tx, ty - 1)?.kind) || k(scene.pieceAt(tx, ty + 1)?.kind));
+  const side = h < 0.5 ? 1 : -1, stump = 0.26 + h2 * 0.08, B = emit('fence', 'free');
+  B.box(cx - 0.055, 0, cz - 0.055, cx + 0.055, stump, cz + 0.055, { s: 0.5 });
+  // (the top of the post, hanging from the stump by its splinters: turned about the line, over to one side)
+  LEAN_GEO ||= new THREE.BoxGeometry(0.1, 0.62, 0.1);
+  const a = side * (0.95 + h2 * 0.5);
+  LEAN_T.makeTranslation(cx, stump, cz); LEAN_R.makeRotationAxis(X ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), X ? a : -a);
+  LEAN_M.multiplyMatrices(LEAN_T, LEAN_R).multiply(new THREE.Matrix4().makeTranslation(0, 0.31, 0));
+  B.addGeometry(LEAN_GEO, LEAN_M);
+  // (the rails, on the ground beyond it: two to each side of the post, skewed)
+  const yaw0 = X ? 0 : Math.PI / 2;
+  for (let i = 0; i < 4; i++) {
+    const r = ihash2(tx * 13 + i * 31, ty * 17 - i * 7), along = (i < 2 ? -1 : 1) * (0.12 + r * 0.22), out = side * (0.22 + ((i * 0.37 + r) % 1) * 0.42);
+    const px = cx + (X ? along : out), pz = cz + (X ? out : along), y0 = i % 2 ? 0.035 : 0;
+    B.orientedBox(px, pz, 0.62 + r * 0.3, 0.1, y0, y0 + 0.034, yaw0 + (r - 0.5) * 1.1, { s: 0.5 });
+  }
 }
 const ihash2 = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 

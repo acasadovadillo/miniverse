@@ -34,7 +34,8 @@ export function shapesOf(scene, data, gy) {
     if (o.placed && o.layer === 'placed') {
       const [tx, ty] = o.tile, L = lv(tx, ty), piece = PIECES[o.placed];
       if (o.fence || o.gate) post(scene, tx, ty, L, out);
-      if (o.fence) fence(o, tx, ty, L, out);
+      if (o.broken) rect(tx + 0.44, ty + 0.44, tx + 0.56, ty + 0.56, L, L + 0.32, out);   // (broken: its stump, src/wreck.js)
+      else if (o.fence) fence(o, tx, ty, L, out);
       else if (o.post) cyl(o.x, o.y, piece.r, L - 0.3, L + WALL_H, out);
       else if (o.gate) gate(scene, o, tx, ty, L, out);
       else if (o.door && !scene.doorClosed?.(tx, ty)) {   // (abierta: el dintel; las jambas y la cerrada van con los muros)
