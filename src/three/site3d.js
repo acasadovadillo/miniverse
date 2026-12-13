@@ -7,11 +7,16 @@
 // (build3d.js), cut at the height it has reached; a roof, its rafters and battens. Nothing is done in a frame without changes.
 import * as THREE from 'three';
 import { Builder } from './geo.js';
-import { wallTile, doorTile, gateTile, fenceTile, postTile, floorTile, outward, WALL_H, ROOF, T as THICK } from './build3d.js';
+import { wallTile, doorTile, gateTile, fenceTile, postTile, floorTile, outward, WALL_H, ROOF, T as THICK, PLINTH, addRoofTri, upperTile, beamGeo } from './build3d.js';
+import { apagada } from '../opciones.js';
+import { UP_H, UP_SLAB } from '../world/storey.js';
 import { PIECES } from '../pieces.js';
 import { tintOf } from './tints.js';
 
 const BLUE = new THREE.Color('#7fb8ff'), AIMED = new THREE.Color('#e6f4ff'), CHALK = new THREE.Color('#ffffff');
+const FASES = !apagada('fases');   // (by stages: footing and frame, boards or courses, a roof from the eave; PLAN-construccion-realista §1.1)
+const MASONRY = new Set(['muro_piedra', 'ashlar_wall', 'limewash_wall', 'bell_gable']);
+const BOARD = 0.2, COURSE = 0.3;   // (how much a wall of boards, or of stone, rises at a time)
 const SCAFF_MS = 500;         // ms between two looks at where the scaffolding goes
 const SCAFF_R = 2;            // blocks of 3 × 3 tiles from a wall or a roof still to be built
 const M4 = new THREE.Matrix4(), UNIT = new THREE.BoxGeometry(1, 1, 1);
@@ -49,11 +54,12 @@ export class Site3D {
     this.scaff = null;                    // the scaffolding
     this.group.add(this.part);
     this.listV = -1; this.workV = -1; this.aimed = null; this.spans = new Map();
+    this.pieces = new Map();              // (by stages: plan key → { sig, meshes, x, z }; only a piece that changed is made again)
     this.due = false; this.scaffAt = -1e9; this.scaffSig = '';   // (whether the scaffolding has to be looked at, when it was, and where it goes)
   }
   clear() {
     if (this.mesh) this.mesh.visible = false;
-    this.empty(this.part); this.dropScaff();
+    this.empty(this.part); this.pieces.clear(); this.dropScaff();
     this.listV = this.workV = -1; this.aimed = null; this.spans.clear(); this.due = false;
   }
   empty(group) { for (const o of [...group.children]) { group.remove(o); o.geometry.dispose(); } }
@@ -68,8 +74,9 @@ export class Site3D {
     if (P.listV !== this.listV || P.workV !== this.workV) {
       const had = this.part.children.length;
       this.listV = P.listV; this.workV = P.workV;
-      this.ghosts(P); this.half(P, scene);
-      if (had || this.part.children.length) this.w3.stale(false, this.boxOf(P));
+      this.ghosts(P);
+      if (FASES) { const box = this.staged(P); if (box) this.w3.stale(false, box); }
+      else { this.half(P, scene); if (had || this.part.children.length) this.w3.stale(false, this.boxOf(P)); }
       this.due = true;
     } else if (this.due && (now - this.scaffAt > SCAFF_MS || !P.list.length)) {   // (the scaffolding, in another frame, now and then)
       this.due = false; this.scaffAt = now;
@@ -196,6 +203,180 @@ export class Site3D {
       const mesh = B.mesh(this.w3.mat(key));
       mesh.castShadow = key !== 'glass'; mesh.receiveShadow = true;
       this.part.add(mesh);
+    }
+  }
+  // ---------- half built, by stages ----------
+  // Each piece begun is its own meshes, made again only when its blows, its level or its neighbours change. The first blow:
+  // the footing and, in a wall of timber or plaster, its frame of posts and plates; then the boards or the courses rise
+  // with each blow (the finished wall, cut); a roof, its rafters and battens and then the tiles or the thatch from the eave
+  // up; an upper floor, its joists and then its boards. Returns the box to shade again, or null
+  staged(P) {
+    const V = P.view, seen = new Set();
+    let box = null;
+    const grow = (x, z) => { box = box ? [Math.min(box[0], x - 2), Math.min(box[1], z - 2), Math.max(box[2], x + 3), Math.max(box[3], z + 3)] : [x - 2, z - 2, x + 3, z + 3]; };
+    for (const e of P.list) {
+      const w = P.done(e);
+      if (!(e.rec.w > 0) || !(w > 0)) continue;
+      seen.add(e.key);
+      const sig = this.sigOf(e, w, V), old = this.pieces.get(e.key);
+      if (old && old.sig === sig) continue;
+      if (old) this.drop(old);
+      const meshes = this.piece(e, w, V);
+      for (const m of meshes) this.part.add(m);
+      this.pieces.set(e.key, { sig, meshes, x: e.x, z: e.ty });
+      grow(e.x, e.ty);
+    }
+    for (const [k, o] of this.pieces) if (!seen.has(k)) { this.drop(o); this.pieces.delete(k); grow(o.x, o.z); }
+    return box;
+  }
+  drop(o) { for (const m of o.meshes) { this.part.remove(m); m.geometry.dispose(); } }
+  // (what its drawing depends on: its blows, where it stands and what is round it)
+  sigOf(e, w, V) {
+    let s = `${e.id}|${e.rec.r || 0}|${w}|${e.y}|${e.x - e.tx}|`;
+    for (const b of e.boxes) s += b.map(v => Math.round(v * 100)).join(',') + ';';
+    for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) s += `${V.at('placed', e.tx + i, e.ty + j) || ''}/${V.at('roof', e.tx + i, e.ty + j) || ''}/${V.at('floor', e.tx + i, e.ty + j) || ''}|`;
+    return s;
+  }
+  piece(e, w, V) {
+    const sinks = new Map(), open = new Map(), kind = PIECES[e.id].kind, shift = e.x - e.tx;
+    let lift = e.y, cut = Infinity, cutX = 0, lime = false;
+    const emit = key => {
+      if (key === 'glass' || key === 'pane') return new Builder();   // (its panes come last)
+      if (lime && key === 'limewash') key = 'wallStone';               // (bare rubble until the lime is on)
+      const tint = tintOf(key), bucket = tint ? tint[0] : key;
+      let B = sinks.get(bucket);
+      if (!B) sinks.set(bucket, (B = new Builder()));
+      if (!open.has(B)) open.set(B, [B.pos.length, B.idx.length]);
+      return B.tint(tint ? tint[1] : null);
+    };
+    const close = () => {
+      for (const [B, [from, tri]] of open) {
+        if (cut < Infinity) {
+          let n = tri;
+          const Y = k => B.pos[B.idx[k] * 3 + 1];
+          for (let k = tri; k < B.idx.length; k += 3) if (Math.min(Y(k), Y(k + 1), Y(k + 2)) <= cut + 1e-6) { B.idx[n] = B.idx[k]; B.idx[n + 1] = B.idx[k + 1]; B.idx[n + 2] = B.idx[k + 2]; n += 3; }
+          B.idx.length = n;
+        }
+        for (let i = from; i < B.pos.length; i += 3) {
+          if (B.pos[i + 1] > cut) {
+            const u = (i / 3) * 2 + 1, y = B.pos[i + 1];
+            if (Math.abs(B.uv[u] - y) < 1e-4) B.uv[u] = cut;
+            B.pos[i + 1] = cut;
+          }
+          if (cutX) B.pos[i] = Math.min(B.pos[i], cutX);
+          B.pos[i + 1] += lift; B.pos[i] += shift;
+        }
+      }
+      open.clear();
+    };
+    const ex = () => ({ blooms: [], leaves: [], windows: [] });
+    // (how far it has got: 0 at the first blow, near 1 at the one before the last)
+    const H = e.hits, f = H > 1 ? Math.min(0.95, (w - 1) / (H - 1)) : 0.95, k = Math.min(0.95, w / H);
+    if (e.layer === 'floor') { cutX = e.tx + k; floorTile(V, e.tx, e.ty, e.id, emit); close(); }
+    else if (e.id === 'upper_floor') {
+      // (its joists, and then its boards from the west)
+      const J = emit('frame'), bot = UP_H - UP_SLAB;
+      for (const q of [0.06, 0.5, 0.94]) J.box(e.tx, bot - 0.14, e.ty + q - 0.06, e.tx + 1, bot, e.ty + q + 0.06);
+      close();
+      if (f > 0) { cutX = e.tx + f; upperTile(e.tx, e.ty, 0, emit); close(); }
+    } else if (e.layer === 'roof') {
+      lift = 0;
+      if (e.id === 'glass_roof' || !this.w3.mat('roof:' + e.id)) this.battens(e, k, emit);
+      else { this.battens(e, 1, emit); if (f > 0) this.cover(e, f, emit); }
+      close();
+    } else if ((kind === 'wall' || kind === 'door') && e.id !== 'glass_wall' && !PIECES[e.id].bars) {
+      const stone = MASONRY.has(e.id);
+      lime = e.id === 'limewash_wall';
+      // (the footing, and in timber or plaster its frame)
+      this.footing(e, emit, stone);
+      if (!stone) this.frameOf(e, emit);
+      close();
+      let top = PLINTH;
+      if (f > 0) {
+        const step = stone ? COURSE : BOARD;
+        top = Math.min(WALL_H - 0.12, PLINTH + Math.max(1, Math.round(f * (WALL_H - PLINTH) / step)) * step);
+        cut = top;
+        if (kind === 'wall') wallTile(V, e.tx, e.ty, e.id, emit, ex()); else doorTile(V, e.tx, e.ty, emit, ex());
+        close();
+      }
+      cut = Infinity;
+      this.studs(e, top, emit); close();
+    } else {
+      const high = kind === 'wall' || kind === 'door' || kind === 'post' ? WALL_H : 1.05;
+      cut = high * k;
+      if (kind === 'wall') wallTile(V, e.tx, e.ty, e.id, emit, ex());
+      else if (kind === 'door') doorTile(V, e.tx, e.ty, emit, ex());
+      else if (kind === 'gate') gateTile(V, e.tx, e.ty, emit);
+      else if (kind === 'post') postTile(V, e.tx, e.ty, e.id, emit, 0);
+      else fenceTile(V, e.tx, e.ty, e.id, emit);
+      const top = cut;
+      if (kind !== 'wall' && kind !== 'door') {
+        const key = e.id === 'stone_pillar' ? 'wallStone' : e.id === 'stone_column' ? 'ashlarW' : e.id === 'valla_piedra' ? 'fenceStone' : e.id === 'post' ? 'timber' : 'fence';
+        for (const b of e.boxes) if (b[1] - e.y < top && b[4] - e.y > top) emit(key).box(b[0] - shift + 0.005, top - 0.02, b[2] + 0.005, b[3] - shift - 0.005, top, b[5] - 0.005, { s: 0.6, skip: 'ny px nx pz nz' });
+      }
+      close();
+      cut = Infinity;
+      if (kind === 'wall' || kind === 'door') { this.studs(e, top, emit); close(); }
+    }
+    const out = [];
+    for (const [key, B] of sinks) {
+      if (B.empty) continue;
+      const mesh = B.mesh(this.w3.mat(key));
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      out.push(mesh);
+    }
+    return out;
+  }
+  // The footing a wall stands on: a course of stone, a little wider than the wall, under each of its arms
+  footing(e, emit, stone) {
+    const B = emit(e.id === 'ashlar_wall' ? 'ashlarD' : 'stone'), o = stone ? 0.05 : 0.03;
+    for (const q of e.pick) {
+      const x0 = q[0] - e.x + e.tx, x1 = q[3] - e.x + e.tx, z0 = q[2], z1 = q[5], X = x1 - x0 > z1 - z0;
+      if (X) B.box(x0, -0.05, z0 - o, x1, PLINTH - 0.012, z1 + o, { s: 0.6 }); else B.box(x0 - o, -0.05, z0, x1 + o, PLINTH - 0.012, z1, { s: 0.6 });
+    }
+  }
+  // The frame of a wall of boards or plaster: a sill on the footing, a post at each end of each arm, the top plate and,
+  // in a whole tile without a hole, a brace
+  frameOf(e, emit) {
+    const B = emit('timber'), P2 = 0.06, open = e.id.startsWith('ventana') || PIECES[e.id].kind === 'door';
+    for (const q of e.pick) {
+      const x0 = q[0] - e.x + e.tx, x1 = q[3] - e.x + e.tx, z0 = q[2], z1 = q[5], X = x1 - x0 > z1 - z0;
+      const c = X ? (z0 + z1) / 2 : (x0 + x1) / 2, a = X ? x0 : z0, b = X ? x1 : z1;
+      const bx = (u0, u1, y0, y1, k0, k1) => (X ? B.box(u0, y0, c + k0, u1, y1, c + k1) : B.box(c + k0, y0, u0, c + k1, y1, u1));
+      bx(a, b, PLINTH - 0.012, PLINTH + 0.1, -0.08, 0.08);                 // (the sill)
+      bx(a, b, WALL_H - 0.12, WALL_H, -0.08, 0.08);                         // (the top plate)
+      for (const u of [a + P2, b - P2]) bx(u - P2, u + P2, PLINTH + 0.1, WALL_H - 0.12, -P2, P2);
+      const m = (a + b) / 2;
+      if (e.id.startsWith('ventana')) {
+        // (the window's posts, its sill and its lintel)
+        if (b - a > 0.9) { for (const u of [m - 0.36, m + 0.36]) bx(u - 0.05, u + 0.05, PLINTH + 0.1, WALL_H - 0.12, -P2, P2); bx(m - 0.41, m + 0.41, 0.92, 1.0, -P2, P2); bx(m - 0.41, m + 0.41, 1.95, 2.07, -P2, P2); }
+      } else if (open) bx(a + P2, b - P2, 2.08, 2.2, -P2, P2);                 // (a door's lintel)
+      else if (b - a > 0.9) {
+        // (a brace, one way or the other by the tile: a timber both sides of which show)
+        const flip = (e.tx + e.ty) % 2 === 0, u0 = a + 2 * P2, u1 = b - 2 * P2, y0 = PLINTH + 0.12, y1 = WALL_H - 0.14;
+        const at = (u, y, k) => (X ? [u, y, c + k] : [c + k, y, u]), UP = [0, 1, 0], N = X ? [0, 0, 1] : [1, 0, 0];
+        const p0 = flip ? u1 : u0, p1 = flip ? u0 : u1;
+        beamGeo(B, at(p0, y0, -0.045), at(p1, y1, -0.045), UP, N, 0.1, 0.09);
+        beamGeo(B, at(p0, y0, 0.045), at(p1, y1, 0.045), UP, N.map(v => -v), 0.1, 0.09);
+      }
+    }
+  }
+  // A roof being covered: from the eave up, as far as f of the slope, the tiles (or the thatch, thicker) laid on the battens
+  cover(e, f, emit) {
+    const B = emit('roof:' + e.id), thick = e.id === 'tejado_paja' ? 0.2 : 0.05;
+    for (const b of e.boxes) {
+      const sx = b[6] || 0, sz = b[7] || 0, x0 = b[0] - e.x + e.tx, x1 = b[3] - e.x + e.tx, z0 = b[2], z1 = b[5], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = (b[1] + b[4]) / 2;
+      const Y = (x, z) => cy + (x - cx) * sx + (z - cz) * sz + 0.02 + thick;
+      const alongX = Math.abs(sx) >= Math.abs(sz);
+      let a0 = x0, a1 = x1, c0 = z0, c1 = z1;
+      if (alongX) { if (sx >= 0) a1 = x0 + (x1 - x0) * f; else a0 = x1 - (x1 - x0) * f; }
+      else { if (sz >= 0) c1 = z0 + (z1 - z0) * f; else c0 = z1 - (z1 - z0) * f; }
+      const p = (x, z) => [x, Y(x, z), z];
+      addRoofTri(B, [p(a0, c0), p(a1, c0), p(a1, c1)]); addRoofTri(B, [p(a0, c0), p(a1, c1), p(a0, c1)]);
+      // (the edge where it has got to, and the eave's)
+      const edge = (ax, az, bx, bz, nx, nz) => { const A = p(ax, az), C = p(bx, bz); B.quadN([ax, A[1] - thick, az], [bx, C[1] - thick, bz], C, A, [nx, 0, nz], [[0, 0], [1, 0], [1, thick], [0, thick]]); };
+      if (alongX) { if (sx >= 0) { edge(a1, c1, a1, c0, 1, 0); edge(a0, c0, a0, c1, -1, 0); } else { edge(a0, c0, a0, c1, -1, 0); edge(a1, c1, a1, c0, 1, 0); } }
+      else { if (sz >= 0) { edge(a0, c1, a1, c1, 0, 1); edge(a1, c0, a0, c0, 0, -1); } else { edge(a1, c0, a0, c0, 0, -1); edge(a0, c1, a1, c1, 0, 1); } }
     }
   }
   // Over the cut of a wall half built: the top plank, and the uprights of its frame that stand out of it (in stone, the last

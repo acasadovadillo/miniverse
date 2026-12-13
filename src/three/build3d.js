@@ -29,7 +29,7 @@ export function paintKey(region) { let h = 7; for (const ch of String(region || 
 
 export const WALL_H = 2.8;
 export const T = 0.12;
-const PLINTH = 0.42;
+export const PLINTH = 0.42;
 const WIN = { half: 0.3, y0: 1.0, y1: 1.95 };
 export const DOOR = { half: 0.42, y1: 2.05 };
 // The door frame: 7 cm wide, and standing 8 cm out of a face with a stone plinth, 3 cm beyond it (5 cm). Flush with it, the
@@ -334,7 +334,7 @@ function cutRun(a, b, holes, f) {
   if (u < b) f(u, b);
 }
 // Madera plana sobre una pared, de p0 a p1: w de ancho a lo largo de b, saliendo d hacia n
-function beamGeo(B, p0, p1, b, n, w, d) {
+export function beamGeo(B, p0, p1, b, n, w, d) {
   const V = (p, k1, k2) => [p[0] + b[0] * k1 + n[0] * k2, p[1] + b[1] * k1 + n[1] * k2, p[2] + b[2] * k1 + n[2] * k2];
   const a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...a), h = w / 2;
   if (L < 1e-4) return;
@@ -765,7 +765,7 @@ function gableGlass(GR, at, tu, tv, U0, U1, V0, V1, ridge) {
 
 // Un triángulo del tejado, con las tejas en filas paralelas al alero (u a lo largo, v cuesta arriba). Por
 // encima mira hacia arriba; la cara de abajo (under), hacia abajo
-function addRoofTri(B, [a, b, c], under = false) {
+export function addRoofTri(B, [a, b, c], under = false) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   let n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
   const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
