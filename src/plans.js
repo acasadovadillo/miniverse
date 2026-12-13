@@ -263,6 +263,8 @@ export class Plans {
     if (this.decides()) this.spill(r, at[1], at[2]);
     return true;
   }
+  // (a plan upstairs, too, spills on its tile of the ground world: drops have no storey (gather.js), they are drawn on the
+  // ground under the upper floor; they are gathered by x and y alone, so whoever stands over them upstairs picks them up)
   spill(r, tx, ty) {
     if (!r.p || !PIECES[r.id]) return;
     for (const [m, n] of PIECES[r.id].cost) for (let i = 0; i < n; i++) this.game.gather.addDrop({ id: m, x: tx + 0.5 + (Math.random() - 0.5) * 0.7, y: ty + 0.5 + (Math.random() - 0.5) * 0.7, z: 8, vz: 40, t: 0, scene: this.world });
@@ -376,8 +378,13 @@ export class Plans {
   }
   someone(tx, ty, up = false) {
     const g = this.game, near = e => !!e && Math.abs(nearX(e.x, tx + 0.5) - tx - 0.5) < 0.72 && Math.abs(e.y - ty - 0.5) < 0.72;
-    // (up on an upper floor: whoever is up there; the neighbours below, never)
-    if (up) return near(g.player) && this.upHere();
+    // (up on an upper floor: whoever is up there, you or another player; the neighbours below, never)
+    if (up) {
+      if (near(g.player) && this.upHere()) return true;
+      const w = this.world;
+      if (g.live?.joined) for (const q of g.live.peers.values()) if (q.playing && q.sc === 'world' && q.entity && near(q.entity) && w?.upstairs?.(q.entity.x, q.entity.y, q.entity.z || 0)) return true;
+      return false;
+    }
     if (near(g.player) || g.gather.someoneOn(tx, ty)) return true;
     if (g.live?.joined) for (const q of g.live.peers.values()) if (q.playing && q.sc === 'world' && q.entity && near(q.entity)) return true;
     return false;
