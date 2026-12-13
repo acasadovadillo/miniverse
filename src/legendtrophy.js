@@ -10,6 +10,7 @@
 // most; a legend is LEGEND.big times that). Without the record (?calidad=0) a legend gives what any other does.
 // ?legendtrophy=0: as before (the ordinary coat and the ordinary drops; the items, if a game has them, still load and show).
 import { apagada } from './opciones.js';
+import { onOwnLot, inPlot } from './world/village.js';
 
 export const trophiesOn = () => !apagada('legendtrophy');
 export const LEGEND_MIN = 1.3;                 // a record's size from which it is a legend's (herds.js: an ordinary one, 1.2 at most)
@@ -24,6 +25,7 @@ const SHOWN = new Map(Object.entries(TROPHY).flatMap(([k, T]) => [[T.mount, k], 
 export const trophyKind = id => SHOWN.get(id) || null;
 export const LEGEND_PRICE_K = 2.5;             // a legend's whole carcass, at Anselmo's, by an ordinary one's
 const MOOD = 6, NEAR = 6, REP = 30;
+const ownLand = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return onOwnLot(tx, ty) || inPlot(tx, ty); };
 
 // Whose legend a carcass is ('stag', 'boar' or null): prey, its species (carry-items.js BULKY prey); q, its record (a grown
 // male only: the legends are)
@@ -56,7 +58,9 @@ export function trophyNear(g) {
   for (const o of sc.placedNear(p.x, p.y, NEAR)) {
     const kind = !o.unknown && trophyKind(o.placed);
     if (!kind) continue;
-    if (!o.fixed && !g.live?.guest && g.rep?.counts) {
+    // (the reputation only for one up on your own land, your house's lot or your plot, in your own world: a guest's
+    // trophy hung elsewhere in it is theirs to show, not yours; the mood counts any)
+    if (!o.fixed && !g.live?.guest && g.rep?.counts && sc === g.world && ownLand(o.x, o.y)) {
       const v = g.rep.v, seen = (v.legend && typeof v.legend === 'object') ? v.legend : (v.legend = {});
       if (!seen[kind]) { seen[kind] = 1; g.rep.change(REP, 'legend'); }
     }

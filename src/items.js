@@ -301,7 +301,7 @@ defineNames(HUNT_ITEMS, 'item');
 // ---------- The legends' trophies (legendtrophy.js): each legend's hide and head; the head mounted on an oak shield, to hang
 // on a wall indoors, and the hide made a rug (2 × 3, its pelt drawn whole: three/models.js peltRug) ----------
 const LEGEND_ITEMS = {};
-for (const k of ['stag', 'boar']) Object.assign(LEGEND_ITEMS, { [`legend_${k}_hide`]: { stack: 4 }, [`legend_${k}_head`]: { stack: 2 }, [`legend_${k}_mount`]: { place: 'wall', stack: 2 }, [`legend_${k}_rug`]: { place: 'rug', size: [2, 3], stack: 2 } });
+for (const k of ['stag', 'boar']) Object.assign(LEGEND_ITEMS, { [`legend_${k}_hide`]: { stack: 4 }, [`legend_${k}_head`]: { stack: 2 }, [`legend_${k}_mount`]: { place: 'wall', stack: 2, icon3d: true }, [`legend_${k}_rug`]: { place: 'rug', size: [2, 3], stack: 2 } });
 Object.assign(ITEMS, LEGEND_ITEMS);
 defineNames(LEGEND_ITEMS, 'item');
 // ---------- Exploración (fase 8) ----------
