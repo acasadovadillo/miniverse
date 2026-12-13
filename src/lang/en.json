@@ -5792,5 +5792,20 @@
   "item.sealed_letter": "Sealed letter",
   "item.sealed_letter.desc": "A stranger's letter, with a red seal. Give it to whoever it's for.",
   "item.small_parcel": "Small parcel",
-  "item.small_parcel.desc": "Tied with string. It's not yours to open."
+  "item.small_parcel.desc": "Tied with string. It's not yours to open.",
+  "group.title": "The village's groups",
+  "group.tavern": "The tavern",
+  "group.trades": "The trades",
+  "group.land": "The land",
+  "group.row": "{name} ({who}): liking {n} hearts · {next}",
+  "group.next": "something for you at {n}",
+  "group.all": "all given",
+  "group.opt": "{name} has something for you?",
+  "group.got": "You get: {list} and {n} coins",
+  "group.tavern.gift0": "The tavern folk want you to have this. You're one of ours now.",
+  "group.tavern.gift1": "From all of us at the tavern: the best of the cellar.",
+  "group.trades.gift0": "We of the trades look after our own. Here, for your work.",
+  "group.trades.gift1": "The trades owe you more than this. Take it.",
+  "group.land.gift0": "From the land, with thanks. It all grows better with you around.",
+  "group.land.gift1": "The best of the harvest, for the best of neighbours."
 }

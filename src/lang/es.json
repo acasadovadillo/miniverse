@@ -6101,5 +6101,20 @@
   "item.sealed_letter.desc": "La carta de un forastero, con un sello rojo. Dásela a quien va dirigida.",
   "item.small_parcel": "Paquete pequeño",
   "item.small_parcel.g": "m",
-  "item.small_parcel.desc": "Atado con cordel. No es tuyo para abrirlo."
+  "item.small_parcel.desc": "Atado con cordel. No es tuyo para abrirlo.",
+  "group.title": "Los grupos del pueblo",
+  "group.tavern": "La taberna",
+  "group.trades": "Los oficios",
+  "group.land": "El campo",
+  "group.row": "{name} ({who}): aprecio {n} corazones · {next}",
+  "group.next": "algo para ti a los {n}",
+  "group.all": "todo entregado",
+  "group.opt": "¿{name} tiene algo para mí?",
+  "group.got": "Recibes: {list} y {n} monedas",
+  "group.tavern.gift0": "La gente de la taberna quiere que tengas esto. Ya eres de los nuestros.",
+  "group.tavern.gift1": "De parte de todos los de la taberna: lo mejor de la bodega.",
+  "group.trades.gift0": "Los de los oficios cuidamos de los nuestros. Toma, por tu trabajo.",
+  "group.trades.gift1": "Los oficios te debemos más que esto. Cógelo.",
+  "group.land.gift0": "Del campo, con gratitud. Todo crece mejor contigo cerca.",
+  "group.land.gift1": "Lo mejor de la cosecha, para el mejor vecino."
 }
