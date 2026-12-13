@@ -124,6 +124,13 @@ export const RECIPES = [
   R('mano', 'ivy', 1, [['fibra', 8]]),
   R('mano', 'sand_drift', 1, [['piedra', 6]]),
   R('mano', 'salt_lick', 1, [['piedra', 4], ['salt', 4]]),
+  // (the harvest festival's dressing, items.js HARVEST_ITEMS)
+  R('mano', 'straw_bale', 1, [['straw', 8], ['cuerda', 1]]),
+  R('mano', 'pumpkin_pile', 1, [['calabaza', 5], ['straw', 2]]),
+  R('mano', 'corn_sheaf', 1, [['maiz', 4], ['straw', 4], ['tablas', 1]]),
+  R('banco', 'harvest_garland', 1, [['tablas', 3], ['straw', 3], ['fibra', 2], ['cuerda', 2]]),
+  R('mano', 'apple_basket', 1, [['fibra', 6], ['manzana', 8]]),
+  R('banco', 'harvest_cart', 1, [['tablas', 12], ['madera', 2], ['lingote_hierro', 2], ['calabaza', 3], ['straw', 6]]),
 
   R('telar', 'tela', 1, [['fibra', 4]]),
   R('telar', 'grain_sack', 2, [['tela', 2], ['cuerda', 1]]),   // (phase 4: sacks of 40, carry-items.js)

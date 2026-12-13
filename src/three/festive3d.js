@@ -1,14 +1,16 @@
 // The winter lights of the plaza (festivals.js): strings of coloured bulbs hung between thin poles round the plaza, while
-// the festival lasts and the player is in the world near it. One group, made once; the bulbs twinkle slowly.
+// the festival lasts and the player is in the world near it. One group, made once; the bulbs twinkle slowly. And on the
+// harvest, the plaza's dressing (three/harvest3d.js, which this drives)
 import * as THREE from 'three';
 import { festivalOn } from '../festivals.js';
 import { WALK_NODES, FOUNTAIN } from '../world/village.js';
+import { HarvestView } from './harvest3d.js';
 
 const FAR = 90, HIGH = 3.1, SAG = 0.55, EVERY = 0.45;
 const COLORS = [0xffd27a, 0xff5a4a, 0x6ad86a, 0x5aa8ff, 0xffa8e0];
 
 export class FestiveView {
-  constructor(view) { this.view = view; this.group = null; this.t = 0; this.check = 0; this.on = false; }
+  constructor(view) { this.view = view; this.group = null; this.t = 0; this.check = 0; this.on = false; this.harvestOn = false; this.harvest = new HarvestView(view); }
   make(scene) {
     const g = new THREE.Group(), [px, py] = WALK_NODES.plaza, fx = FOUNTAIN.x, fy = FOUNTAIN.y;
     // (the poles: round the plaza and the fountain)
@@ -35,7 +37,8 @@ export class FestiveView {
   }
   update(game, scene, dt) {
     const p = game.player;
-    if ((this.check -= dt) <= 0) { this.check = 5; this.on = festivalOn()?.id === 'lights'; }
+    if ((this.check -= dt) <= 0) { this.check = 5; const id = festivalOn()?.id; this.on = id === 'lights'; this.harvestOn = id === 'harvest'; }
+    this.harvest.update(game, scene, dt, this.harvestOn);
     const show = this.on && !!p && scene === game.world && Math.hypot(p.x - WALK_NODES.plaza[0], p.y - WALK_NODES.plaza[1]) < FAR;
     if (!show) { if (this.group) this.group.visible = false; return; }
     if (!this.group) { this.group = this.make(scene); this.view.scene.add(this.group); }

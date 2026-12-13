@@ -818,8 +818,150 @@ function stoneBridge(m, n = '9') {
   m.solids = [[-W, 0, Z0, -W + 0.3, 1.3, Z1], [W - 0.3, 0, Z0, W, 1.3, Z1]];
 }
 
+// ---------- the harvest festival's dressing (festivals.js, harvestdeco.js), for anyone to build ----------
+// Pumpkins and squashes of sober tones, ribbed, a little flat, dimpled at the stalk; dried leaves of beech and oak, and ears
+// of wheat, on a cord; a maize sheaf tied to its post; straw bales with their twine; wicker baskets of apples; a farm cart
+// dressed with all of it. The plaza's long garlands on the festival are the same swag (garland), only longer
+export const HARVEST_POST = 2.9;   // (how high a garland post stands: its swag hangs from 10 cm below its top)
+const PUMPKIN_COLS = ['#b5602a', '#c47c34', '#bba46c', '#6e7752', '#a8552a'], LEAF_COLS = ['#9c5a2a', '#87482a', '#b0843c', '#7a5c34', '#a8703a'], APPLE_COLS = ['#8e2a22', '#a53e2a', '#9a8a3a'];
+const PUMPKINS = [];
+function pumpkinGeo(i) {
+  if (!PUMPKINS[i]) {
+    const g = new THREE.SphereGeometry(1, 20, 12), p = g.attributes.position, ribs = [8, 10, 12][i];
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k), rib = 1 - 0.08 * (0.5 - 0.5 * Math.cos(Math.atan2(z, x) * ribs)) * (1 - y * y);
+      p.setXYZ(k, x * rib, y * 0.7 - (y > 0.86 ? (y - 0.86) * 0.9 : 0) + (y < -0.9 ? (-0.9 - y) * 0.5 : 0), z * rib);
+    }
+    g.computeVertexNormals(); g.computeBoundingBox();
+    PUMPKINS[i] = g;
+  }
+  return PUMPKINS[i];
+}
+// A pumpkin of radius r standing at (x, y, z), with its stalk
+function pumpkin(m, x, y, z, r, col, i = 0, tilt = 0) {
+  m.geo(`fruit:${col}`, pumpkinGeo(i % 3), x, y + r * 0.68, z, [tilt, i * 1.7, tilt * 0.5], [r, r, r]);
+  m.cyl('strawD', x, y + r * 1.18, z, r * 0.13, r * 0.08, r * 0.36, 6, [tilt * 0.6 + 0.25, 0, 0.2]);
+}
+const EAR = new THREE.CylinderGeometry(0.35, 1, 1, 5).translate(0, 0.5, 0);   // (an ear of wheat: its base at 0, its tip at 1)
+let LEAF, BLADE;
+const leafGeo = () => LEAF || (LEAF = new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.42, 0.3], [0.3, 0.72], [0, 1], [-0.3, 0.72], [-0.42, 0.3]].map(([a, b]) => new THREE.Vector2(a, b)))));
+const bladeGeo = () => BLADE || (BLADE = new THREE.ShapeGeometry(new THREE.Shape([[-0.5, 0], [0.5, 0], [0.3, 0.6], [0, 1], [-0.25, 0.55]].map(([a, b]) => new THREE.Vector2(a, b)))));
+const TIES = new Map(), tieGeo = (r, t) => TIES.get(`${r}:${t}`) || (TIES.set(`${r}:${t}`, new THREE.TorusGeometry(r, t, 4, 14)), TIES.get(`${r}:${t}`));
+// A swag of dried leaves and ears of wheat on a cord from a to b ([x, y, z]), sag m down in the middle
+export function garland(m, a, b, sag = 0.3, seed = 1) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), R = rng(seed), P = k => [lerp(a[0], b[0], k), lerp(a[1], b[1], k) - sag * 4 * k * (1 - k), lerp(a[2], b[2], k)];
+  const N = Math.max(2, Math.round(L / 0.4)), n = Math.max(4, Math.round(L / 0.085));
+  for (let i = 0; i < N; i++) rod(m, 'rope', P(i / N), P((i + 1) / N), 0.008, 0.008, 4, false);
+  for (let i = 1; i < n; i++) {
+    const [x, y, z] = P(i / n);
+    if (i % 3 === 0) for (let j = 0; j < 3; j++) m.geo('grain', EAR, x + (R() - 0.5) * 0.05, y - 0.01, z + (R() - 0.5) * 0.05, [Math.PI + (R() - 0.5) * 0.7, R() * TAU, (R() - 0.5) * 0.7], [0.016, 0.085, 0.016]);
+    else for (let j = 0; j < 2; j++) m.geo(`leafc:${LEAF_COLS[Math.floor(R() * LEAF_COLS.length)]}`, leafGeo(), x + (R() - 0.5) * 0.05, y - 0.005, z + (R() - 0.5) * 0.05, [Math.PI * (0.6 + R() * 0.8), R() * TAU, (R() - 0.5) * 1.2], [0.075 + R() * 0.03, 0.09 + R() * 0.03, 1]);
+  }
+}
+// A bunch of wheat tied at (x, y, z), its ears up
+function wheatBunch(m, x, y, z, seed = 1) {
+  const R = rng(seed);
+  for (let i = 0; i < 9; i++) {
+    const a = i * TAU / 9 + R() * 0.3, d = 0.05 + R() * 0.04, tip = [x + Math.cos(a) * d, y + 0.12 + R() * 0.05, z + Math.sin(a) * d];
+    rod(m, 'grainL', [x + Math.cos(a) * 0.012, y - 0.22, z + Math.sin(a) * 0.012], tip, 0.004, 0.003, 3, false);
+    m.geo('grain', EAR, ...tip, [Math.sin(a) * d * 4, 0, -Math.cos(a) * d * 4], [0.016, 0.08, 0.016]);
+  }
+  m.geo('rope', tieGeo(0.026, 0.008), x, y - 0.06, z, [Math.PI / 2, 0, 0]);
+}
+// A wicker basket of radius r and height h at (x, y, z), heaped with apples
+const BASKETS = new Map();
+function basket(m, x, y, z, r, h, seed) {
+  const k = `${r}:${h}`;
+  if (!BASKETS.has(k)) BASKETS.set(k, new THREE.LatheGeometry([[0.001, 0], [r * 0.78, 0], [r * 0.8, 0.012], [r, h], [r + 0.012, h + 0.01], [r - 0.012, h + 0.016], [r - 0.02, h], [r * 0.8 - 0.018, 0.03], [0.001, 0.03]].map(([a, b]) => new THREE.Vector2(a, b)), 16));
+  m.geo('splitWood', BASKETS.get(k), x, y, z, [0, seed, 0]);
+  for (const q of [0.35, 0.7]) m.geo('strawD', tieGeo(Math.round((lerp(r * 0.8, r, q) + 0.004) * 1000) / 1000, 0.006), x, y + h * q, z, [Math.PI / 2, 0, 0]);
+  m.geo('splitWood', new THREE.TorusGeometry(r * 0.92, 0.011, 4, 14, Math.PI), x, y + h, z, [0, seed, 0]);
+  const R = rng(seed * 7 + 1), n = Math.round(r * 70);
+  for (let i = 0; i < n; i++) { const d = Math.sqrt(R()) * (r - 0.05), a = R() * TAU; m.ball(`fruit:${APPLE_COLS[i % 3]}`, x + Math.cos(a) * d, y + h - 0.025 + 0.07 * (1 - d / r) + (i > n * 0.6 ? 0.03 : 0), z + Math.sin(a) * d, 0.04, 0.037, 0.04, 8); }
+}
+// A cart's wheel at (x, y, z) of radius r, turned along z: the felloes, the iron tyre, the hub and ten spokes
+function cartWheel(m, x, y, z, r) {
+  m.geo('oldWood', tieGeo(Math.round((r - 0.035) * 1000) / 1000, 0.035), x, y, z, [0, Math.PI / 2, 0]).geo('iron', tieGeo(r, 0.012), x, y, z, [0, Math.PI / 2, 0]);
+  m.cyl('wood', x - 0.09, y, z, 0.075, 0.075, 0.18, 8, [0, 0, -Math.PI / 2]);
+  for (let i = 0; i < 10; i++) { const a = i * TAU / 10; rod(m, 'oldWood', [x, y + Math.cos(a) * 0.07, z + Math.sin(a) * 0.07], [x, y + Math.cos(a) * (r - 0.06), z + Math.sin(a) * (r - 0.06)], 0.018, 0.014, 5, false); }
+}
+const HARVEST = {
+  // A bale of straw with its two bands of twine and the straw sticking out at its ends (1 × 0.5, 0.42 high)
+  straw_bale(m) {
+    const L = 0.5, H = 0.42, D = 0.24, R = rng(91);
+    m.B('hayStack').roundBox(-L, 0, -D, L, H, D, 0.04, { s: 0.6 });
+    for (const x of [-0.24, 0.24]) m.B('rope').box(x - 0.012, -0.004, -D - 0.008, x + 0.012, H + 0.008, D + 0.008);
+    for (let i = 0; i < 16; i++) { const s = i < 8 ? -1 : 1, yy = 0.04 + R() * (H - 0.08), zz = (R() - 0.5) * 2 * (D - 0.04); rod(m, 'grainL', [s * (L - 0.01), yy, zz], [s * (L + 0.04 + R() * 0.05), yy + (R() - 0.5) * 0.08, zz + (R() - 0.5) * 0.08], 0.004, 0.003, 3, false); }
+    m.solids = [[-L, 0, -D, L, H, D]];
+  },
+  // Pumpkins and squashes heaped on a bed of straw; bare: three and one on top, with no straw (on a bale, a table)
+  pumpkin_pile(m, bare) {
+    const R = rng(61), b = bare === 'bare', base = b ? 0 : 0.03;
+    if (!b) sheet(m.B('hayStack'), (u, v) => { const a = u * TAU, r = v * (1 + 0.1 * Math.sin(a * 5 + 1)); return [Math.cos(a) * 0.52 * r, 0.07 * (1 - v * v) + 0.005, Math.sin(a) * 0.44 * r]; }, 16, 3, { uv: (u, v) => [u * 3, v] });
+    const P = b ? [[-0.15, 0, -0.02, 0.13], [0.14, 0, 0.05, 0.12], [0.01, 0, -0.17, 0.1], [0, 0.17, -0.02, 0.1]]
+      : [[-0.24, 0, 0.04, 0.2], [0.2, 0, 0.1, 0.18], [0.02, 0, -0.2, 0.2], [-0.06, 0, 0.3, 0.13], [0.34, 0, -0.2, 0.11], [-0.33, 0, -0.24, 0.1], [-0.02, 0.24, 0, 0.15]];
+    P.forEach(([x, y, z, r], i) => pumpkin(m, x, base + y, z, r, PUMPKIN_COLS[(i * 3 + 1) % PUMPKIN_COLS.length], i, (R() - 0.5) * 0.3));
+    m.solids = [[-0.5, 0, -0.42, 0.5, b ? 0.3 : 0.55, 0.45]];
+  },
+  // A sheaf of dry maize stalks tied round the front of a post, with a cob or two left in its husk
+  corn_sheaf(m) {
+    const R = rng(83), N = 20, tie = 1, pz = -0.16;
+    rod(m, 'oldWood', [0, -0.1, pz], [0.01, 1.85, pz], 0.045, 0.035, 7);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + R() * 0.25, r0 = 0.24 + R() * 0.08, top = 1.55 + R() * 0.3, rt = 0.17 + R() * 0.1, b = a + (R() - 0.5) * 0.5;
+      const foot = [Math.cos(a) * r0, 0, Math.sin(a) * r0 * 0.8], mid = [Math.cos(a) * 0.07, tie, pz + 0.08 + Math.sin(a) * 0.06], tip = [Math.cos(b) * rt, top, pz + 0.05 + Math.sin(b) * rt * 0.7];
+      rod(m, 'strawD', foot, mid, 0.013, 0.011, 4, false); rod(m, 'strawD', mid, tip, 0.011, 0.004, 4, false);
+      if (i % 2 === 0) { const k = 0.25 + R() * 0.55; m.geo('leafc:#a08a5a', bladeGeo(), lerp(foot[0], mid[0], k), lerp(foot[1], mid[1], k), lerp(foot[2], mid[2], k), [2.2 + R() * 0.6, a + Math.PI / 2, (R() - 0.5) * 0.6], [0.05, 0.42 + R() * 0.2, 1]); }
+      else m.geo('leafc:#b39a66', bladeGeo(), tip[0], tip[1] - 0.1, tip[2], [0.5 + R() * 0.8, a, (R() - 0.5) * 0.8], [0.04, 0.3, 1]);
+    }
+    m.geo('rope', tieGeo(0.085, 0.012), 0, tie, pz + 0.08, [Math.PI / 2, 0, 0]);
+    for (const [x, y, z, a] of [[0.14, 0.75, 0.1, 0.4], [-0.12, 0.82, 0.12, -0.5]]) { m.geo('fruit:#c49a3c', SPHERE_LOW, x, y, z, [0.3, 0, a], [0.035, 0.11, 0.035]); m.geo('leafc:#b8a476', bladeGeo(), x, y + 0.05, z, [0.4, a, 0.2], [0.05, 0.16, 1]); }
+    m.solids = [[-0.32, 0, -0.3, 0.32, 1.85, 0.3]];
+  },
+  // Two tall posts with a bunch of wheat on each and the swag of leaves and wheat hung between them, high enough to walk
+  // under; part 'post': one of its posts alone (the festival's, round the plaza, with longer swags: harvest_swag)
+  harvest_garland(m, part) {
+    const H = HARVEST_POST;
+    for (const x of part === 'post' ? [0] : [-0.42, 0.42]) { rod(m, 'oldWood', [x, -0.1, 0], [x, H + 0.1, 0], 0.04, 0.032, 6); wheatBunch(m, x, H + 0.05, 0.04, 7 + Math.sign(x)); }
+    if (part !== 'post') garland(m, [-0.42, H - 0.1, 0.04], [0.42, H - 0.1, 0.04], 0.3, 5);
+    m.solids = part === 'post' ? [[-0.05, 0, -0.05, 0.05, H, 0.05]] : [[-0.47, 0, -0.05, -0.37, H, 0.05], [0.37, 0, -0.05, 0.47, H, 0.05]];
+  },
+  // Two wicker baskets of apples, a big one and a small one
+  apple_basket(m) {
+    basket(m, -0.18, 0, -0.04, 0.2, 0.22, 3); basket(m, 0.22, 0, 0.12, 0.16, 0.18, 4);
+    m.solids = [[-0.4, 0, -0.26, 0.4, 0.32, 0.3]];
+  },
+  // A two-wheeled farm cart unhitched, its shafts on a prop, dressed for the harvest: heaped with straw and pumpkins, maize
+  // over the tailboard, garlands along its sides and a bunch of wheat at the front (its tile and the one in front: stations.js LONG)
+  harvest_cart(m) {
+    const W = 0.5, Z0 = -0.5, Z1 = 0.8, Y = 0.62, AZ = 0.15, WR = 0.52, WX = 0.64, R = rng(97);
+    m.box('oldWood', -W, Y, Z0, W, Y + 0.05, Z1);
+    for (const s of [-1, 1]) {
+      m.box('oldWood', s * W - 0.02, Y + 0.05, Z0, s * W + 0.02, Y + 0.3, Z1);
+      for (const z of [Z0 + 0.04, (Z0 + Z1) / 2, Z1 - 0.04]) m.box('wood', s * (W + 0.03) - 0.025, Y - 0.04, z - 0.03, s * (W + 0.03) + 0.025, Y + 0.38, z + 0.03);
+      beam(m, 'wood', [s * 0.34, Y - 0.06, Z0 + 0.05], [s * 0.3, Y - 0.06, 1.45], 0.07, 0.08);
+      cartWheel(m, s * WX, WR, AZ, WR);
+      garland(m, [s * (W + 0.06), Y + 0.33, Z0 + 0.04], [s * (W + 0.06), Y + 0.33, Z1 - 0.04], 0.14, 11 + s);
+    }
+    m.box('oldWood', -W, Y + 0.05, Z0 - 0.02, W, Y + 0.24, Z0 + 0.02).box('oldWood', -W, Y + 0.05, Z1 - 0.02, W, Y + 0.32, Z1 + 0.02);
+    rod(m, 'iron', [-WX - 0.08, WR, AZ], [WX + 0.08, WR, AZ], 0.028, 0.028, 6);
+    m.box('wood', -0.33, Y - 0.1, 1.3, 0.33, Y - 0.02, 1.37);
+    rod(m, 'oldWood', [0, 0, 1.36], [0, Y - 0.1, 1.34], 0.035, 0.03, 6);
+    // (the load)
+    sheet(m.B('hayStack'), (u, v) => { const a = u * TAU, r = v * (1 + 0.08 * Math.sin(a * 4)); return [Math.cos(a) * 0.46 * r, Y + 0.05 + 0.3 * (1 - v * v), (Z0 + Z1) / 2 + Math.sin(a) * 0.62 * r]; }, 18, 5, { uv: (u, v) => [u * 4, v * 1.4] });
+    [[-0.18, 0.2, 0.38, 0.15], [0.17, 0.2, 0.45, 0.13], [0.02, 0.3, 0.08, 0.16], [-0.2, 0.18, -0.2, 0.12], [0.2, 0.16, -0.26, 0.12]].forEach(([x, y, z, r], i) => pumpkin(m, x, Y + y, z, r, PUMPKIN_COLS[i % PUMPKIN_COLS.length], i, (R() - 0.5) * 0.3));
+    for (let i = 0; i < 7; i++) { const x = -0.3 + i * 0.1 + (R() - 0.5) * 0.04; rod(m, 'strawD', [x, Y + 0.3, 0.2], [x + (R() - 0.5) * 0.1, Y + 0.28, -0.62], 0.012, 0.006, 4, false); }
+    wheatBunch(m, 0.4, Y + 0.52, Z1 - 0.06, 3);
+    m.solids = [[-0.72, 0, -0.55, 0.72, 1.05, 0.85], [-0.4, 0, 0.85, 0.4, 0.6, 1.45]];
+  },
+  // (not a piece: the long swag the festival hangs between two garland posts round the plaza, L m along +x and dh up at its
+  // far end; three/harvest3d.js)
+  harvest_swag(m, L, dh, seed) { const l = +L || 4; garland(m, [0, 0, 0], [l, +dh || 0, 0], Math.min(0.7, 0.25 + l * 0.05), +seed || 1); m.solids = []; },
+};
+const SPHERE_LOW = new THREE.SphereGeometry(1, 8, 6);
+
 // ---------- getModel's table ----------
 export const KIT = {
   tent, campfire, beached, tower_dress: towerDress, spring, salt_lick: saltLick, stone_bridge: stoneBridge,
-  ...PROPS,
+  ...PROPS, ...HARVEST,
 };
