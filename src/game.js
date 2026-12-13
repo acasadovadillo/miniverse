@@ -1,4 +1,6 @@
 // Núcleo del juego: estado, bucle de paso fijo e interacciones. El dibujo es en 3D (src/three/engine.js).
+import { innUp, inInn, INN } from './world/inn.js';
+import { Inn, INN_FOOT, LODGE } from './inn.js';
 import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
@@ -278,7 +280,8 @@ export class Game {
     this.legends = this.addSystem(new Legends(this));   // (Paco's word on the legendary animals: src/legends.js)
     this.coach = this.addSystem(new Coach(this));   // (the stagecoach to the hamlets: src/coach.js)
     this.wildhorses = this.addSystem(new WildHorses(this));   // (wild horses and taming them: src/wildhorses.js)
-    this.fair = this.addSystem(new Fair(this));   // (the travelling fair by the plaza: src/fair.js)
+    this.fair = this.addSystem(new Fair(this));
+    this.inn = this.addSystem(new Inn(this));   // (lodged at Anselmo's inn: src/inn.js)   // (the travelling fair by the plaza: src/fair.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
@@ -407,12 +410,16 @@ export class Game {
       if (mh) { p.look = { ...p.look, mh: packMh(mh) }; this.retouchOffer = !save.retouch; }
     }
     this.ui = save.ui && typeof save.ui === 'object' ? save.ui : null;   // (the character's own of the interface: accent, its colour: ui/skin.js)
-    this.house = { big: !!save.house?.big, family: !!save.house?.family, built: !!save.house?.built, v: save.house?.v ?? 1 };
+    this.house = { big: !!save.house?.big, family: !!save.house?.family, built: !!save.house?.built, v: save.house?.v ?? 1, lodger: !!save.house?.lodger };
+    // (a new game: no house, a room at Anselmo's inn; the house waits for sale: inn.js, game.buyHouse)
+    const fresh = !save.inventory && !save.house;
+    if (fresh) this.house.lodger = true;
     // Tu casa es parte del mundo. Si la partida aún no la tiene (es nueva, o de cuando la casa era una
     // habitación aparte), se levanta ahora; los muebles de aquella habitación pasan dentro.
     if (p.inside) { const [hx, hy] = this.homeSpot(); Object.assign(p, { inside: false, x: hx, y: hy, view: 'front', dir: null }); }
     const [sx, sy] = this.worldSpawn || [SPAWN.x, SPAWN.y];   // (un personaje nuevo, donde diga el mundo)
     this.player = new Player({ ...p, x: save.inventory ? p.x ?? sx : sx, y: save.inventory ? p.y ?? sy : sy });
+    if (fresh && !this.worldSpawn) Object.assign(this.player, { x: 2.95, y: 34.25, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
     this.player.ghost = this.gamemode === 'spectator';
     this.player.onExert = n => this.combat.exert(n);   // (correr y saltar dan hambre)
     // (a jump costs stamina and delays its refill: needs.js; riding, the horse pays it, and a winded horse does not jump: horse.js)
@@ -434,7 +441,7 @@ export class Game {
     // Lo que el jugador tenía en su habitación va primero (dentro de la casa); luego se levanta la casa con
     // sus muebles por defecto, que solo ocupan las casillas que quedan libres. Va después de crear al jugador,
     // porque lo que no quepa vuelve a la mochila a través de él.
-    if (!this.house.built) { this.migrateRoom(save.house); this.layHouse(this.houseSize, true); this.house.built = true; this.house.v = 4; }
+    if (!this.house.built && !this.house.lodger) { this.migrateRoom(save.house); this.layHouse(this.houseSize, true); this.house.built = true; this.house.v = 4; }
     // Partidas de cuando las casas medían la mitad: la casa crece hacia atrás y a los lados (la puerta se queda)
     if (this.house.v < 2) { this.layHouse(this.houseSize, false); this.makeRoomForBeds(); this.house.v = 2; }
     // Al crecer, la cama y el hogar se quedaron en medio de la sala: a su sitio, contra la pared
@@ -466,7 +473,7 @@ export class Game {
     const out = {
       seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
-      ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: true, v: this.house.v }, money: this.money,
+      ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}) }, money: this.money,
       groundDrops: dropsToSave(this), pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
@@ -689,6 +696,7 @@ export class Game {
     if (this.mouse) { const aim = this.aimed(); return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action(); }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
+    if (sc === this.world && innUp(p.x, p.y, p.z)) return null;   // (upstairs at the inn: what is downstairs is out of reach; inn.js has the rooms)
     const door = sc.doorNear?.(p.x, p.y), da = door && this.doorAction(door);
     if (da) return da;
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
@@ -737,10 +745,11 @@ export class Game {
   }
   // What of somebody else's (a neighbour's house, a hamlet's) is used all the same: the stations, the fires, the signposts, the beds
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
-  fixedUsable(o, sc) { return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+  fixedUsable(o, sc) { return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
-    const sees = (x, y) => !sc.reaches || sc.reaches(p.x, p.y, x, y);
+    const up = sc === this.world && innUp(p.x, p.y, p.z);   // (upstairs at the inn: nothing downstairs is aimed at, inn.js)
+    const sees = (x, y) => !(up && inInn(x, y, 0.6)) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
     // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
       if ((o.fixed && !this.fixedUsable(o, sc) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !sees(o.x, o.y))) continue;
@@ -864,6 +873,7 @@ export class Game {
     if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || 'Sentarse', run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
+    if (o.placed === 'banera' && o.fixed && this.inn?.inBath(o.x, o.y)) return { text: this.carry.dropFirst() || (this.inn.lodger ? t('body.bath') : t('inn.bath', { n: 3 })), run: () => this.inn.bath(o), alt: pick };   // (the inn's bath house: inn.js)
     if (o.placed === 'banera') return { text: this.carry.dropFirst() || t(this.body.hasSoap() && this.gamemode === 'survival' ? 'body.bath.soap' : 'body.bath'), run: () => this.body.bathe(o), alt: pick };
     // (no dropFirst here: the mirror still works with full arms; the wash itself refuses them, menus.js)
     if (o.placed === 'lavabo') return { text: this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror'), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
@@ -1114,6 +1124,20 @@ export class Game {
       after: () => { if (first) this.craft.teach('banco'); this.hammerTold = true; } };
   }
   // Nilo amplía la casa del pueblo a cambio de materiales
+  // The house north of the square, for sale to who lodges at the inn (inn.js): bought, it is laid furnished, as in a new game
+  async buyHouse() {
+    if (this.house.built || !this.house.lodger) return;
+    const price = LODGE.HOUSE, ok = this.money >= price;
+    const pick = await hud.ask('Nilo', t('inn.house_offer', { n: price }), ok ? [t('inn.house_yes'), t('npc.nilo.not_now')] : [t('npc.nilo.later')]);
+    if (!ok || pick !== 0 || this.house.built || this.money < price) return;
+    this.addMoney(-price);
+    this.layHouse(this.houseSize, true);
+    Object.assign(this.house, { built: true, v: 4, lodger: false });
+    this.inn?.leave();
+    if (this.player) this.player.spawn = null;
+    await hud.say('Nilo', [t('inn.house_done')]);
+    this.onSave?.();
+  }
   async offerReform() {
     if (await this.reformBusy()) return;
     const cost = [['tablas', 40], ['piedra', 30]], ok = cost.every(([id, n]) => this.inv.count(id) >= n);
@@ -1174,7 +1198,8 @@ export class Game {
     if (room) return room;
     if (own) return t('place.your_house');
     for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return `Casa de ${h.name}`;
-    if (inTavern(p.x, p.y)) return 'La taberna';
+    if (inTavern(p.x, p.y)) return t(innUp(p.x, p.y, p.z) ? 'place.inn_rooms' : 'place.inn');   // (Anselmo's inn: inn.js)
+    if (this.inn?.inBath(p.x, p.y)) return t('place.inn_bath');
     if (inChapel(p.x, p.y)) return t('place.chapel');
     if (inLawOffice(p.x, p.y)) return t('place.law_office');
     if (inClinic(p.x, p.y)) return t('place.clinic');
@@ -1198,6 +1223,7 @@ export class Game {
   }
   // La casilla de dentro de tu casa, junto a la puerta (donde despiertas si te rescatan)
   homeSpot() {
+    if (this.house?.lodger && !this.house.built) return [...INN_FOOT];   // (no house yet: the inn, by the stairs)
     const H = this.houseRect(), [dx, dy] = doorTile(H.x0, H.y0, this.houseSize);
     return [dx + 0.5, dy - 0.5];
   }

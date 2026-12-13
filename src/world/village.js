@@ -2,9 +2,10 @@
 // Todo va en la cuadrícula: las casas y la taberna están hechas de piezas de construcción (muros, ventanas, puerta,
 // tejado, hogar), la valla del jardín son piezas de valla, y los árboles, arbustos, farola, buzón,
 // cartel, tablón, vitrina y puestos ocupan casillas enteras.
+import { INN } from './inn.js';
 import { clamp } from '../util.js';
 import { CHUNK } from './gen.js';
-import { houseBlueprint, tavernBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
+import { houseBlueprint, tavernBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
 
 export const HOUSE = { x0: 15, y0: 7, x1: 27, y1: 17 };      // huella de tu casa (12×10 casillas)
 export const HOUSE_BIG = { x0: 13, y0: 5, x1: 29, y1: 17 };   // la casa ampliada (16×12), con la puerta en el mismo sitio
@@ -325,6 +326,8 @@ export function buildVillage() {
   // La taberna
   const ws = tavernBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 });
   for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], ws[layer]);
+  const bh = bathhouseBlueprint(INN.annex);   // (the inn's bath house, behind it: world/inn.js)
+  for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], bh[layer]);
 
   if (hasBuilding('law_office')) { const lo = lawOfficeBlueprint(LAW_OFFICE); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], lo[layer]); }
   if (hasBuilding('chapel')) { const ch = chapelBlueprint(CHAPEL); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], ch[layer]); }

@@ -2,6 +2,7 @@
 // el jugador (deltas) y lo fijo del pueblo y de las aldeas (la "capa base", que no se puede quitar). Los trozos se
 // guardan con su número dentro del planeta; los de más allá de la costura (para verlos y chocar con ellos desde el
 // otro lado) son los mismos, corridos una vuelta. Fuera del planeta no se construye.
+import { INN, inInn } from './inn.js';
 import { clamp, ihash } from '../util.js';
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
@@ -816,6 +817,8 @@ export class Overworld {
     if (d?.boats) for (const [id, b] of Object.entries(d.boats)) if (Array.isArray(b)) { const L = d.boatLoad?.[id], load = Array.isArray(L) && b[3] && L[5] === b[3] && BULKY[L[0]] ? L[0] : undefined; objects.push({ boat: true, id, x: b[0], y: b[1], yaw: b[2] || 0, load, key: `boat:${id}:${b[2] || 0}:${load || ''}` }); }
     const vb = this.village.built?.[key];
     if (vb) this.addBuilt(vb, out, true);
+    // (the inn: what stands downstairs blocks only below its upper floor, world/inn.js)
+    if (vb) for (const c of colliders) { const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2; if (c.zmax === undefined && inInn(x, y, 0.35)) c.zmax = INN.CAP; }
     for (const layer of this.layers) layer.add(cx, cy, d, out);
     return { objects, colliders, tilled, flats, floors, lights, solids: out.solids };
   }

@@ -223,8 +223,9 @@ export class Missions {
     if (this.running().some(j => j.kind === kind)) return 'taken';
     { const why = K.why?.(g); if (why) return why; }   // (a kind's own: the wedding's 'nopair', 'once')
     if (at?.week?.[kind] === this.period(kind) || at?.fail?.[kind] === Math.floor(now() / DAY)) return K.daily ? 'today' : 'week';
-    if (g.neighbors.hearts(K.giver) < GIVER_HEARTS) return 'hearts';
-    if (g.rep?.counts && g.rep.index < levelIndex('known')) return 'rep';
+    const lodged = K.giver === 'anselmo' && !!g.inn?.lodger;   // (his lodger runs his errands from the first day: inn.js)
+    if (!lodged && g.neighbors.hearts(K.giver) < GIVER_HEARTS) return 'hearts';
+    if (!lodged && g.rep?.counts && g.rep.index < levelIndex('known')) return 'rep';
     return null;
   }
   accept(kind) {
@@ -294,6 +295,7 @@ export class Missions {
       g.rep?.change(REP, 'job');
       g.stats?.add('jobs_done', 1);
       try { K.settled?.(g, j, true); } catch (e) { reportFault(e, 'Missions.settled'); }
+      try { g.inn?.jobDone?.(K.giver); } catch (e) { reportFault(e, 'Missions.inn'); }   // (Anselmo's errand pays the lodger's room: inn.js)
       Audio.unlock();
       hud.toast(t('job.done', { job: this.title(j.kind) }), 'good');
       if (r.coins > 0) hud.toast(t('job.paid', { name: PEOPLE[K.giver].name, n: r.coins }), 'money');

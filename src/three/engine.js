@@ -41,6 +41,7 @@ import { BusinessView } from './business3d.js';
 import { FestiveView } from './festive3d.js';
 import { LungeView } from './lunge3d.js';
 import { FairView } from './fair3d.js';
+import { InnView } from './inn3d.js';
 import { EncounterView } from './encounters3d.js';
 import { LawView } from './poster3d.js';
 import { TableView } from './tg3d.js';
@@ -174,6 +175,7 @@ export class View3D {
     this.business3d = new BusinessView(this);
     this.festive3d = new FestiveView(this);   // (the winter lights of the plaza: festivals.js)
     this.lunge3d = new LungeView(this);   // (the rope while taming a wild horse: wildhorses.js)
+    this.inn3d = new InnView(this);   // (the inn's upper storey and stairs: world/inn.js)
     this.fair3d = new FairView(this);   // (the travelling fair's booths: fair.js)
     this.encounters3d = new EncounterView(this);   // (what an encounter on the road has that is not a person: the cart on its side)   // (the goods on sale in the players' shops, and their slates)
     this.tables3d = new TableView(this);   // (the table games: the dice, the tiles, the pot)
@@ -719,6 +721,7 @@ export class View3D {
     this.festive3d.update(game, scene, sdt);
     this.lunge3d.update(game, scene);
     this.fair3d.update(game, scene);
+    this.inn3d.update(game, scene);
     this.encounters3d.update(game, scene);
     this.law3d.update(game, scene, sdt);
     this.tables3d.update(game, scene, dt);

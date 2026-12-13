@@ -5,6 +5,8 @@
 // máscara por trozo dice dónde está ya el árbol de cerca, y los dos se funden con tramados complementarios. Cada trozo
 // se rehace solo cuando cambia lo que tiene. Los tejados van por regiones (toda la superficie unida, aunque cruce trozos) y, con el jugador dentro
 // de una casa, se ocultan el tejado y las paredes que dan a la cámara (siguen dando sombra).
+import { inInn } from '../world/inn.js';
+const innTile = (x, y) => inInn(x + 0.5, y + 0.5, 0.6);
 import { poiModel } from '../world/tower.js';
 import { WATER_Y } from './terrain.js';
 import { boatModel } from './actors.js';
@@ -852,7 +854,7 @@ export class World3D {
     while (todo.length && seen.size <= 900) {
       const [x, y] = todo.pop();
       tiles.push([x, y]);
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const nk = `${nx},${ny}`; if (!seen.has(nk) && scene.roofAt(nx, ny)) { seen.add(nk); todo.push([nx, ny]); } }
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const nk = `${nx},${ny}`; if (!seen.has(nk) && scene.roofAt(nx, ny) && innTile(x, y) === innTile(nx, ny)) { seen.add(nk); todo.push([nx, ny]); } }   // (the inn's tavern: a roof of its own, three/inn3d.js)
     }
     let key = null, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of tiles) { if (key === null || y < +key.split(',')[1] || (y === +key.split(',')[1] && x < +key.split(',')[0])) key = `${x},${y}`; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
@@ -902,13 +904,14 @@ export class World3D {
       r.glass = r.tiles.some(([x, y]) => scene.glassRoofAt?.(x, y)); this.regionsV++;   // (one sees in, and the rain does not fall through it)
       r.roof.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; o.material = this.fadeMat(r.key + '|roof', matKeyOf(o.material) + (o.geometry.attributes.aWear ? WORN : '')); mats.push(o.material); } });
       this.group.add(r.roof);
+      if (r.tiles.some(([x, y]) => innTile(x, y))) { r.roof.visible = false; r.roof.userData.chimneys = []; }   // (the inn: its storey and roof are three/inn3d.js's)
       // (casi siempre en el acto: cada casa tiene sus materiales, pero comparten programa; y si se rehace al editar, cerca
       // de la cámara: también en el acto, sin dejar la casa sin tejado)
       this.view.gate?.(r.roof, null, regionBox(r));
       this.stale(false, regionBox(r));
       // El techo por dentro: tablas y vigas (se ve solo con la cámara por debajo, ver updateFade)
       const floor = r.tiles.filter(([x, y]) => scene.at('floor', x, y) && !scene.glassRoofAt?.(x, y));
-      if (floor.length && roofPitch(scene, r.tiles) === 1) { r.ceil = this.ceiling(floor, r.box, scene); r.ceil.position.y = L; this.group.add(r.ceil); }
+      if (floor.length && roofPitch(scene, r.tiles) === 1 && !r.tiles.some(([x, y]) => innTile(x, y))) { r.ceil = this.ceiling(floor, r.box, scene); r.ceil.position.y = L; this.group.add(r.ceil); }
       // (sin candelabro por su cuenta: se cuelga como un objeto más; el de las casas del pueblo, las aldeas y la taberna va
       // en sus planos, world/blueprints.js)
       // Altura del tejado en (x, z), para que la cámara pase por encima

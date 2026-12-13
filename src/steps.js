@@ -33,7 +33,9 @@ export const STEPS = [
 ];
 // (what is saved counts the steps: the ones from 'obra' on moved one place when it came. V says which count it is)
 const V = 2, NEW_AT = STEPS.findIndex(s => s.id === 'obra');
-for (const st of STEPS) Object.defineProperties(st, { text: { get: () => t(`steps.${st.id}`), enumerable: true }, hint: { get: () => t(`steps.${st.id}.hint`), enumerable: true } });
+// (inn: lodged at the inn, with no house: the bed is the room's, inn.js)
+export const STEP_CTX = { inn: false };
+for (const st of STEPS) Object.defineProperties(st, { text: { get: () => t(`steps.${st.id}`), enumerable: true }, hint: { get: () => t(`steps.${st.id}.hint${STEP_CTX.inn && st.id === 'dormir' ? '_inn' : ''}`), enumerable: true } });
 
 export class Steps {
   constructor(game) {

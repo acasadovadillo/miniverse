@@ -177,7 +177,7 @@ const TD = [[TAVERN.x0 + 5.5, TAVERN.y1 - 0.5], [TAVERN.x0 + 5.5, TAVERN.y1 - 1.
 const tavernSeats = () => [
   { via: [[TX + 4.5, TY + 4.4], [TX + 4.5, TY + 3.5]], yaw: N, pose: sit(N, STOOL), tile: [TX + 4, TY + 3] },
   { via: [[TX + 4.6, TY + 5.5], [TX + 3.38, TY + 5.5]], yaw: W, pose: sit(W), tile: [TX + 3, TY + 5] },
-  { via: [[TX + 5.5, TY + 4.5], [TX + 8.4, TY + 4.5], [TX + 8.38, TY + 5.5]], yaw: W, pose: sit(W), tile: [TX + 8, TY + 5] },
+  { via: [[TX + 5.5, TY + 4.5], [TX + 5.5, TY + 5.5], [TX + 6.62, TY + 5.5]], yaw: E, pose: sit(E), tile: [TX + 6, TY + 5] },   // (the inn's stairs took the chair beyond: world/inn.js)
   { via: [[TX + 5.2, TY + 4.5], [TX + 5.5, TY + 3.35]], yaw: N },
   { via: [[TX + 4.5, TY + 4.5], [TX + 3.5, TY + 3.4]], yaw: N },
   { via: [[TX + 4.5, TY + 4.5], [TX + 1.5, TY + 3.5]], yaw: N },

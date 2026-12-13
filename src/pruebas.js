@@ -1758,7 +1758,7 @@ async function soloTests(game) {
     const near = w().placedNear(6, 36, 9), has = id => near.some(o => o.placed === id);
     check(has('barra') && has('barril') && has('taburete') && has('mesa') && has('silla'), `falta mobiliario: ${[...new Set(near.map(o => o.placed))]}`);
     check(!has('banco') && !has('telar'), 'quedan el banco o el telar');
-    check(game.houseName() === 'La taberna', `se llama ${game.houseName()}`);
+    check(game.houseName() === t('place.inn'), `se llama ${game.houseName()}`);
     for (const id of ['anselmo', 'eusebio', 'ines', 'marta', 'paco']) { const { x, y } = who(id), q = { x, y }; collideNow(q, w().collidersNear(x, y).filter(c => c.r === undefined && !c.piece), 0.05); check(Math.hypot(q.x - x, q.y - y) < 0.4 || who(id).pose, `${id} está dentro de algo`); }
     check(SHOPS.anselmo.stock.every(i => ITEMS[i.id] || ITEMS[i.plan]), 'vende lo que no existe');   // (Anselmo sells the plans of the tavern's furniture)
     const stool = near.find(o => o.placed === 'taburete'); p().x = stool.x; p().y = stool.y + 1;

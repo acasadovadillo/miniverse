@@ -7,6 +7,7 @@ import { collide } from './physics.js';
 import { distTo } from './world/fit.js';
 import { Audio } from './audio.js';
 import { towerFloor, galleryFloor } from './world/tower.js';
+import { innFloor, innWalls, inInn, INN, STRINGER } from './world/inn.js';
 import { WATER_Y } from './world/planet.js';
 import { BARROW, WHEEL_AHEAD, pushedAhead, CART } from './carry-items.js';
 import { apagada } from './opciones.js';
@@ -324,6 +325,8 @@ export class Player extends Person {
         if (was?.includes(M) && this.airborne && !this.matSlip?.includes(M)) (this.matSlip ||= []).push(M);
         return !!this.matSlip?.includes(M);
       };
+      // (the inn's upper floor, world/inn.js: its walls and furniture, for the player up there only)
+      if (scene?.village && inInn(this.x, this.y, 1)) collide(p, this.z > INN.UP ? innWalls() : [STRINGER], RADIUS);
       collide(p, near.filter(c => (c.top === undefined || this.pushing || (R && !c.spiral && c.top >= ROCK_TOP)) && !c.dig && !c.pond && !(high && c.low && !(this.carrying && !this.mount)) && !(c.zmax !== undefined && this.z > c.zmax) && !(c.zmin !== undefined && this.z < c.zmin) && !(c.mattress && offMat(c))), RADIUS);   // (zmax: lo que solo frena abajo; zmin: up there only; mattress: a bed jumped onto, on foot)
       if (this.matSlip) for (const M of this.matSlip) this.slipOff(M, p, dt);
       if (!this.mount) for (const c of near) if (c.mattress && c.mattress.over > c.mattress.h) this.keepIn(c.mattress, p);
@@ -412,6 +415,7 @@ export class Player extends Person {
     // Lo que se pisa: subiendo a una roca, se sube con ella (deprisa, sin saltar); bajando poco, se baja con ella; si
     // no, se cae
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
+    if (!this.mount && scene?.village) { const f = innFloor(this.x, this.y, this.z); if (f !== null) this.floor = Math.max(this.floor, f); }   // (upstairs at the inn: world/inn.js)
     this.tower = towerIn(near, this.x, this.y);
     // (a vault's clock, speedvault.js: gone with anything that takes the feet off it; cut short, fading, if the keys let go
     // before the rail (the hop would land short of it). Its feet down, as drawn, sound as a step: the jump may go on a moment)
