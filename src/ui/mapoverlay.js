@@ -164,7 +164,8 @@ export class MapOverlay {
       const p = PIECES[id], line = p && (p.kind === 'wall' || p.kind === 'door' || p.kind === 'fence' || p.kind === 'gate');
       const col = !line ? THING : p.kind === 'fence' || p.kind === 'gate' ? (id === 'valla_piedra' ? STONE : FENCE) : /piedra/.test(id) ? STONE : WALL;
       if (!line && /alfombra|maceta|candelabro/.test(id)) return;
-      const joins = (a, b) => { const v = this.at('placed', a, b), q = v && PIECES[parsePlaced(v)[0]]; return !!q && q.kind !== 'hearth'; };
+      if (p?.kind === 'pipe') return;   // (a water pipe, low or buried: not on the map, nor joined to; pipes.js)
+      const joins = (a, b) => { const v = this.at('placed', a, b), q = v && PIECES[parsePlaced(v)[0]]; return !!q && q.kind !== 'hearth' && q.kind !== 'pipe'; };
       const L = line && joins(tx - 1, ty), R = line && joins(tx + 1, ty), U = line && joins(tx, ty - 1), D = line && joins(tx, ty + 1);
       tile(tx, ty, (i, j, u, w) => { const mu = u === 1 || u === 2, mw = w === 1 || w === 2; if ((mu && mw) || (mw && ((L && u < 1) || (R && u > 2))) || (mu && ((U && w < 1) || (D && w > 2)))) put(i, j, col, p?.kind === 'door' ? 1.4 : 1); });
     });

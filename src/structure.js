@@ -178,7 +178,7 @@ function roomTile(L, x, y, out) {
   const tx = Math.floor(x), ty = Math.floor(y), kind = L.kind(tx, ty);
   out[0] = tx; out[1] = ty;
   if (kind !== 'wall' && kind !== 'door') return out;
-  const solid = (a, b) => { const k = L.kind(a, b); return k === 'wall' || k === 'door' || (kind === 'door' && k !== undefined && k !== 'fence' && k !== 'gate'); };
+  const solid = (a, b) => { const k = L.kind(a, b); return k === 'wall' || k === 'door' || (kind === 'door' && k !== undefined && k !== 'fence' && k !== 'gate' && k !== 'pipe'); };   // (a pipe does not turn a door: pipes.js)
   let alongX = solid(tx - 1, ty) || solid(tx + 1, ty), alongY = solid(tx, ty - 1) || solid(tx, ty + 1);
   if (!alongX && !alongY) alongX = true;
   if (kind === 'door' && alongX) alongY = false;   // (a door goes one way: scenes.js)

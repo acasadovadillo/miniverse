@@ -109,9 +109,11 @@ export class Pipes {
   // ---------- using it ----------
   // The aim hint of a sink, a basin or a tub of one's own, in the world: whether it has running water
   tag(o, text, sc = this.game.scene) {
-    if (!this.on || !text || o?.fixed || sc !== this.game.world || !this.isFixture(o)) return text;
+    if (!this.on || !text || o?.fixed || sc !== this.game.world || !this.isFixture(o) || this.theirs(o)) return text;
     return `${text} · ${t(this.onTap(o, sc) ? 'pipes.on_tap' : 'pipes.dry')}`;
   }
+  // On a plot bought by somebody else (not you nor your couple: build.js lotOf, lots.js): its hint is left as before
+  theirs(o) { return !!(o?.tile && this.game.build?.lotOf?.(o.tile)); }
   // E on one on tap: a canteen or a jug in hand that is not full, filled; the watering can, filled. The sink: thirsty, a drink
   // (as at a well: needs.drinkAt, one press keeps drinking), else a wash of the hands (body.washFace, as the basin's); X, with
   // nothing to take down outside build mode, the wash. The basin and the tub otherwise as before (null), their water running

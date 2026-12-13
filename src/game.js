@@ -903,7 +903,7 @@ export class Game {
     // (running water, pipes.js: a sink, a basin or a tub a pipe joins to a well; tap: the aim hint saying whether it has it)
     { const w = this.pipes?.fixtureAction(o, pick, sc); if (w) return w; }
     const tap = s => (this.pipes ? this.pipes.tag(o, s, sc) : s);
-    if (o.placed === 'fregadero' && !pick && this.pipes?.on && !o.fixed && sc === this.world) { const n = ITEMS.fregadero.name; return { text: tap(n.charAt(0).toUpperCase() + n.slice(1)), run: () => Audio.blip() }; }   // (dry: only its name, as before)
+    if (o.placed === 'fregadero' && !pick && this.pipes?.on && !o.fixed && sc === this.world && !this.pipes.theirs(o)) { const n = ITEMS.fregadero.name; return { text: tap(n.charAt(0).toUpperCase() + n.slice(1)), run: () => Audio.blip() }; }   // (dry: only its name, as before)
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
