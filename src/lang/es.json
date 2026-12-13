@@ -6370,5 +6370,8 @@
  "coach.take": "Coger la diligencia",
  "coach.back_ask": "¿De vuelta al pueblo?",
  "coach.boarded": "Subes a la diligencia. ¡En marcha!",
- "coach.skip": "Saltarse el viaje"
+ "coach.skip": "Saltarse el viaje",
+ "item.stagecoach": "Diligencia",
+ "item.stagecoach.desc": "Un coche cerrado sobre cuatro ruedas de radios, con ventanas de cristal, pescante para el cochero y maletero detrás, como el que va del pueblo a las aldeas. Aparcada y desenganchada, con la lanza apoyada en el suelo.",
+ "item.stagecoach.g": "f"
 }

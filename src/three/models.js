@@ -47,6 +47,7 @@ import { WALL_H, FLOOR_H } from './build3d.js';
 import { SOLIDS, hull } from '../world/fit.js';
 import { TOWER, inHole, GALLERY, WATCHTOWERS, LIGHTHOUSES, SIDE } from '../world/tower.js';
 import { STAIR, UP_H, SCAFF_H, LADDER_RUN } from '../world/storey.js';
+import { COACH, coachGeos } from './coachgeo.js';
 
 // ---------- materiales ----------
 let MATS;
@@ -2058,6 +2059,27 @@ BUILD.cart = (m, a = '', b = '', c = '') => {
   }
   m.solids = [[-S.HUB, 0, S.BED_Z0, S.HUB, S.BED_Y + S.BED_H, S.BED_Z1]];
 };
+// The stagecoach a player builds (B › Outside, items.js stagecoach): the one that drives between the village and the hamlets
+// (coach.js), parked and unhitched, its pole down on the ground. The same parts (coachgeo.js), with their colours per vertex
+BUILD.stagecoach = m => {
+  const S = coachGeos(), B = m.B('carcass'), I = new THREE.Matrix4();
+  vcolInto(B, S.body, I); vcolInto(B, S.rest, I);
+  for (const [z, r, geo] of [[COACH.REAR_Z, COACH.REAR_R, S.rear], [COACH.FRONT_Z, COACH.FRONT_R, S.front]]) for (const s of [-1, 1]) vcolInto(B, geo, M4([s * COACH.TRACK, r, z]));
+  m.B('glass').addGeometry(S.glass, I);
+  m.solids = [[-COACH.TRACK - 0.1, 0, -1.7, COACH.TRACK + 0.1, 2.75, 2.15], [-0.08, 0, 2.15, 0.08, 0.6, 3.76]];
+};
+// A geometry with its colours per vertex into a part of a model, moved by m4
+function vcolInto(B, geo, m4) {
+  const P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color, off = B.pos.length / 3, nm = new THREE.Matrix3().getNormalMatrix(m4), v = new THREE.Vector3();
+  B.col ||= new Array(B.pos.length).fill(1);
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(m4); B.pos.push(v.x, v.y, v.z);
+    v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); B.nor.push(v.x, v.y, v.z);
+    B.uv.push(0, 0); B.col.push(C.getX(i), C.getY(i), C.getZ(i));
+  }
+  if (geo.index) for (let i = 0; i < geo.index.count; i++) B.idx.push(geo.index.getX(i) + off);
+  else for (let i = 0; i < P.count; i++) B.idx.push(i + off);
+}
 // A wheel, its hub at the origin, turning round x: the iron tyre on a wooden felloe, ten spokes, the hub with its two
 // iron bands and the linchpin's cap
 BUILD.cart_wheel = m => {

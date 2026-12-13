@@ -10,9 +10,11 @@
 // walking and then trotting (its wheels turning, the horses' legs at their gait); then the screen goes dark and you are at
 // the other stop (game.js teleport, covered), stepping down by its door. Getting up (Space, E or the touch jump) skips the
 // drive: dark at once. Without a stop where it fits, as before: dark, and there.
-// Cosmetic and local: nothing of it is saved in the world or sent (the others see you sitting while it drives, then gone, as
-// any teleport). Only your arrival is saved if the game is saved during a drive (save). ?coachtrip=0 (opciones.js): as before
-// (no coach seen, no stop, the jump in the dark).
+// Cosmetic and local: nothing of it is saved in the world or sent. In a shared game the trip is the jump in the dark, as
+// before (the others would see you sitting on the road, sliding along it: actors.js puts a remote player sitting where no
+// seat is on the floor); the coaches still wait at their stops. Only your arrival is saved if the game is saved during a
+// drive (save). ?coachtrip=0 (opciones.js): as before (no coach seen, no stop, the jump in the dark). The coach a player
+// builds and parks (items.js stagecoach, models.js) is the same, with its pole down.
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
 import { along } from './world/travel.js';
@@ -20,10 +22,11 @@ import { dxOf, nearX, wrapX } from './world/planet.js';
 import { Person } from './entities.js';
 import { personOf } from './travellers.js';
 import { CAM } from './camera.js';
-import { keyLabel } from './keymap.js';
+import { keyLabel, keysMoved } from './keymap.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
-import { COACH, coachModel, poseCoach, disposeCoach } from './three/coach3d.js';
+import { CHUNK } from './world/gen.js';
+import { COACH, coachModel, poseCoach, coachSeen, disposeCoach } from './three/coach3d.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
@@ -93,25 +96,36 @@ export class Coach {
 
   // ---------- the stops ----------
   // Does a coach standing at (x, y) heading yaw fit there? Nothing built under it (a player's or the village's and the
-  // hamlets' own), no water, and (in the village) none of its colliders and none of the lanes to the houses. avoid: more
-  // to keep off ({ props } of a hamlet's plan)
+  // hamlets' own), nothing grown or tilled by a player, no water, no tree, rock or anything else that stands in the way
+  // (scenes.js collidersNear: the chunks' own, the motor vehicles near), no vehicle parked by it, and (in the village) none of
+  // its colliders and none of the lanes to the houses. avoid: more to keep off ({ props } of a hamlet's plan)
   fits(x, y, yaw, avoid = null) {
-    const fx = Math.sin(yaw), fy = Math.cos(yaw), lanes = inBounds(x, y) ? villagePaths().slice(1) : null;
+    const g = this.game, w = this.world, fx = Math.sin(yaw), fy = Math.cos(yaw), lanes = inBounds(x, y) ? villagePaths().slice(1) : null;
+    // (the village's own colliders: solid already, as the neighbours have them; the neighbours walking and what is upstairs, no)
+    const vill = new Set(w.village?.colliders || []), cols = (w.collidersNear?.(x, y) || []).filter(c => !c.up && !c.npc && !c.pond && !vill.has(c));
+    const cars = [];
+    for (const v of g.vehicles?.list || []) if (v?.rec && Math.hypot(dxOf(v.rec.x, x), v.rec.y - y) < COACH.FRONT + 6) cars.push(v.rec);
     for (let z = COACH.BACK; z <= COACH.FRONT + 0.01; z += 0.5) for (let s = -COACH.HALF; s <= COACH.HALF + 0.01; s += 0.5) {
       const px = x + fx * z + fy * s, py = y + fy * z - fx * s;
       if (this.blocked(px, py)) return false;
       if (lanes) for (const L of lanes) for (let i = 0; i + 1 < L.length; i++) if (segD(px, py, L[i], L[i + 1]) < 0.9) return false;
       if (avoid?.props) for (const o of avoid.props) if (Math.hypot(o.x - px, o.y - py) < 1.1) return false;
+      for (const c of cols) if (c.r !== undefined ? Math.hypot(dxOf(c.x, px), c.y - py) < c.r + 0.3 : c.x0 !== undefined && px > c.x0 - 0.3 && px < c.x1 + 0.3 && py > c.y0 - 0.3 && py < c.y1 + 0.3) return false;
+      for (const r of cars) if (Math.hypot(dxOf(r.x, px), r.y - py) < 2.2) return false;
     }
     return true;
   }
-  // (strict, where it stands: nothing built at all and, in the village, nor its colliders nor a plot for sale, lots.js; driving
-  // by, what the neighbours go round, walkways.js solid: an open gate or a door is no wall to it)
+  // (strict, where it stands: nothing built at all, nothing a player laid, tilled, sowed or planted (the hamlets' own street is
+  // not a player's: it is free) and, in the village, nor its colliders nor a plot for sale, lots.js; driving by, what the
+  // neighbours go round, walkways.js solid: an open gate or a door is no wall to it)
   blocked(x, y, strict = true) {
     const w = this.world, tx = Math.floor(x), ty = Math.floor(y);
     if (w.water?.(x, y)) return true;
     if (!strict) return solid(w, tx, ty);
-    return !!w.at('placed', tx, ty) || (inBounds(x, y) && (solid(w, tx, ty) || !!this.game.lots?.lotAt?.(tx, ty)));
+    if (w.at('placed', tx, ty)) return true;
+    const d = w.delta?.(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
+    if (d && (d.floor?.[k] || d.roof?.[k] || d.crops?.[k] || d.trees?.[k] || (d.tilled && d.tilled[k] !== undefined))) return true;
+    return inBounds(x, y) && (solid(w, tx, ty) || !!this.game.lots?.lotAt?.(tx, ty));
   }
   // The village's stop: beside the street (south of the plaza), parallel to it, the first of a few places where it fits.
   // Looked for again every 20 s (something may have been built there), or null
@@ -166,7 +180,7 @@ export class Coach {
   // Sit in the coach at go.from and drive off; false if it cannot be seen (no stop here, or not in the world now)
   depart(go, x, y) {
     const g = this.game, p = g.player, w = this.world, from = go.from;
-    if (!from || !p || g.scene !== w || !g.view3d?.fx?.group) return false;
+    if (!from || !p || g.scene !== w || !g.view3d?.fx?.group || g.live?.joined) return false;
     if (Math.hypot(dxOf(from.x, p.x), from.y - p.y) > SHOW_R) return false;
     const path = this.pathFrom(from);
     if (!path) return false;
@@ -289,7 +303,8 @@ export class Coach {
     if (T.ending) return;
     T.ending = true;
     await hud.fade(true);
-    if (this.trip !== T) return;
+    // (over some other way while it went dark, drop or reset: the screen back, unless a jump of the game's own has it)
+    if (this.trip !== T) { if (!this.game.jumping) hud.fade(false); return; }
     try { this.arrive(T); } catch (e) { reportFault(e, 'Coach.arrive'); this.drop(); hud.fade(false); }
   }
   arrive(T) {
@@ -374,28 +389,36 @@ export class Coach {
     }
   }
   // The model where the coach is: on the ground under its axles (pitched with it), each horse on the ground under it, the wheels
-  // and the horses moving; and the coachman on the box
+  // and the horses moving; and the coachman on the box. Standing at its stop, where it stands is looked at again only every
+  // couple of seconds (the ground under it may come in finer as it loads); its horses breathe and shift only while it is near
+  // and in sight
   place(c, dt) {
     const g = this.game, v = g.view3d, w = this.world, M = c.model, p = g.player;
-    const x = nearX(c.x, p.x), fx = Math.sin(c.yaw), fy = Math.cos(c.yaw), gy = (a, b) => v.groundY(w, a, b);
-    const gR = gy(x + fx * COACH.REAR_Z, c.y + fy * COACH.REAR_Z), gF = gy(x + fx * COACH.FRONT_Z, c.y + fy * COACH.FRONT_Z);
-    const span = COACH.FRONT_Z - COACH.REAR_Z, pitch = Math.atan2(gF - gR, span), y = gR + (gF - gR) * (-COACH.REAR_Z / span);
-    M.visible = true;
-    M.position.set(x, y, c.y);
-    M.rotation.set(-pitch, c.yaw, 0);
-    c.pose3 = { y, pitch };
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    for (const h of M.userData.horses) {
-      const hz = h.position.z, hx = h.position.x, gh = gy(x + fx * hz + fy * hx, c.y + fy * hz - fx * hx);
-      h.position.y = (gh - y - hz * sp) / cp;
+    const x = nearX(c.x, p.x), fx = Math.sin(c.yaw), fy = Math.cos(c.yaw), gy = (a, b) => v.groundY(w, a, b), A = c.at3;
+    const still = !c.driving && A && A.M === M && A.x === c.x && A.y === c.y && A.yaw === c.yaw && g.time - A.t < 2;
+    if (!still) {
+      const gR = gy(x + fx * COACH.REAR_Z, c.y + fy * COACH.REAR_Z), gF = gy(x + fx * COACH.FRONT_Z, c.y + fy * COACH.FRONT_Z);
+      const span = COACH.FRONT_Z - COACH.REAR_Z, pitch = Math.atan2(gF - gR, span), y = gR + (gF - gR) * (-COACH.REAR_Z / span);
+      M.rotation.set(-pitch, c.yaw, 0);
+      c.pose3 = { y, pitch };
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      for (const h of M.userData.horses) {
+        const hz = h.position.z, hx = h.position.x, gh = gy(x + fx * hz + fy * hx, c.y + fy * hz - fx * hx);
+        h.position.y = (gh - y - hz * sp) / cp;
+      }
+      c.at3 = { M, x: c.x, y: c.y, yaw: c.yaw, t: g.time };
     }
-    poseCoach(M, c.ds || 0, c.v || 0, g.time, dt);
+    M.visible = true;
+    M.position.set(x, c.pose3.y, c.y);
+    const live = c.driving || (Math.hypot(x - p.x, c.y - p.y) < 60 && coachSeen(M, v.camera));
+    poseCoach(M, c.ds || 0, c.v || 0, g.time, dt, live);
     c.ds = 0;
     const D = c.driver;
     if (D) {
       const [lx, ly, lz] = COACH.BOX, dx = c.x + fx * lz + fy * lx, dy = c.y + fy * lz - fx * lx;
       D.x = dx; D.y = dy; D.vx = D.vy = 0; D.yaw = c.yaw; D.dir = [fx, fy];
-      D.pose.yaw = c.yaw; D.pose.h = this.hipOver(c, lx, ly, lz, nearX(dx, p.x), dy);
+      D.pose.yaw = c.yaw;
+      if (!still) D.pose.h = this.hipOver(c, lx, ly, lz, nearX(dx, p.x), dy);
     }
   }
   // (actors.js) The coachmen of the coaches near
@@ -436,7 +459,9 @@ export class Coach {
   }
   hint() {
     if (!this.trip || this.trip.ending) return '';
-    return { text: t('coach.skip'), key: keyLabel('Space') };
+    // (the key in the player's language, or as they moved it; on a touch screen, no key: the jump button gets up)
+    if (typeof document !== 'undefined' && document.body?.classList.contains('mobile')) return { text: t('coach.skip'), key: '' };
+    return { text: t('coach.skip'), key: keysMoved() ? keyLabel('Space') : t('key.space') };
   }
   // A game saved during a drive is saved where it was going, the camera as it was
   save(out) {
