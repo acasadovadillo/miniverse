@@ -38,10 +38,17 @@ export function rubbleKind(cost) {
   const s = cost.some(([m]) => m === 'piedra' || m === 'glass'), w = cost.some(([m]) => m === 'tablas' || m === 'fibra' || m === 'tela');
   return s && w ? 'mixed' : s ? 'stone' : 'wood';
 }
-// A rubble record as it came (from the chunk, or another game): its materials, only known ones and few, or null
-export function rubbleMats(r, known) {
+// A rubble record as it came (from the chunk, or another game): its materials, or null. Only what its piece costs (costOf(id):
+// PIECES[id].cost) and never more of each than that: a record of no piece, or one made up, gives nothing and is just cleared
+export function rubbleMats(r, known, costOf) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.m)) return null;
-  const out = [];
-  for (const e of r.m.slice(0, 6)) if (Array.isArray(e) && typeof e[0] === 'string' && known(e[0]) && Number.isInteger(e[1]) && e[1] > 0) out.push([e[0], Math.min(20, e[1])]);
+  const cost = typeof r.id === 'string' ? costOf(r.id) : null, left = new Map(), out = [];
+  if (!Array.isArray(cost)) return out;
+  for (const [m, n] of cost) left.set(m, (left.get(m) || 0) + n);
+  for (const e of r.m.slice(0, 6)) {
+    if (!Array.isArray(e) || typeof e[0] !== 'string' || !known(e[0]) || !Number.isInteger(e[1]) || e[1] <= 0) continue;
+    const n = Math.min(e[1], left.get(e[0]) || 0);
+    if (n > 0) { out.push([e[0], n]); left.set(e[0], left.get(e[0]) - n); }
+  }
   return out;
 }

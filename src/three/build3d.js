@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Builder, mat, sameClamp } from './geo.js';
 import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, thatch, artwork } from './textures.js';
-import { PIECES, parsePlaced, fenceReach, fenceJoins, gatePair, POST_HALF } from '../pieces.js';
+import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF } from '../pieces.js';
 import { front } from '../art/stations.js';
 import { PAL } from '../arte.js';
 import { roofShape, roofPitch, SLAB, ROOF_CAP } from '../world/roof.js';
@@ -474,7 +474,7 @@ export function gateLeaf(d, mats) {
   return g;
 }
 export function fenceTile(scene, tx, ty, id, emit) {
-  const f = (x, y) => fenceJoins(scene, x, y);
+  const f = (x, y) => fenceRailJoins(scene, x, y);   // (no rails towards a broken one: a gap, src/wreck.js)
   const cx = tx + 0.5, cz = ty + 0.5, arms = [[f(tx + 1, ty), 1, 0], [f(tx - 1, ty), -1, 0], [f(tx, ty + 1), 0, 1], [f(tx, ty - 1), 0, -1]].filter(a => a[0]);
   // (towards a wall the rails go on to its face: walls run through the middle of their tile, not along its edge)
   const seg = (dx, dz, fn) => { const r = fenceReach(scene, tx + dx, ty + dz), x0 = Math.min(cx, cx + dx * r), x1 = Math.max(cx, cx + dx * r), z0 = Math.min(cz, cz + dz * r), z1 = Math.max(cz, cz + dz * r); fn(x0, x1, z0, z1); };

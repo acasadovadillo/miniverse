@@ -60,7 +60,7 @@ const PICKUP_ON = !apagada('pickup'), ASK_WAIT = 3, LEFT_KEEP = 600, LEFT_MOST =
 const GRACE_ON = !apagada('reconnect'), GRACE = 20000;
 // Taking away something placed, playing together: whoever runs the world says when it was not there to take (tookFirst).
 // TAKE_LAYERS: the layers of what is taken away; TOOK_WAIT: s a guest's take may still be undone. ?placeno=0: as before
-const PLACENO_ON = !apagada('placeno'), TAKE_LAYERS = new Set(['placed', 'floor', 'roof', 'rug', 'hang']), TOOK_WAIT = 10;
+const PLACENO_ON = !apagada('placeno'), TAKE_LAYERS = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'rubble']), TOOK_WAIT = 10;   // (rubble: picked up, wreck.js)
 // (st.ht: what a rider's horse does, by its number. Append only: the index travels. Plan F §3.3, drawn by three/animals.js)
 export const HORSE_ACTS = ['rear', 'toss', 'shake', 'shy', 'slide', 'stumble', 'drink', 'graze'];
 const MINE_FIRST = 3;                     // segundos que lo que suelta algo al romperse es solo de quien lo rompió

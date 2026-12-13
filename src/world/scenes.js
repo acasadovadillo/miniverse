@@ -24,7 +24,7 @@ import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-item
 import { Gore } from '../quality.js';
 import { wallRuns, WINDOW_Z, T } from '../art/build.js';
 import { GLASS_ROOF } from '../greenhouse.js';
-import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, gatePair } from '../pieces.js';
+import { PIECES, layerOf, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair } from '../pieces.js';
 import { supportOn, roofWhy, frameOk } from '../structure.js';
 import { Person } from '../entities.js';
 import { Profile } from '../accounts.js';
@@ -1060,7 +1060,7 @@ export class Overworld {
         o.fence = true;
         // (broken by a vehicle: a gap, nothing to bump into, src/wreck.js; still a fence to take down or mend)
         if (this.brokeAt(tx, ty)) { o.broken = true; o.mask = 0; o.reach = [0.5, 0.5, 0.5, 0.5]; objects.push(o); continue; }
-        const f = (x, y) => fenceJoins(this, x, y);
+        const f = (x, y) => fenceRailJoins(this, x, y);   // (not towards a broken one: a gap)
         const mask = (f(tx + 1, ty) ? 1 : 0) | (f(tx - 1, ty) ? 2 : 0) | (f(tx, ty + 1) ? 4 : 0) | (f(tx, ty - 1) ? 8 : 0);
         o.mask = mask;
         // (low: es baja; a caballo, saltando, se pasa por encima. rail, post: the tops of the rails and of the post, m,

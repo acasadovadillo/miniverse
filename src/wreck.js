@@ -38,6 +38,7 @@ const SLEDGE_SWING = 0.95, SKILL = 0.03, TIRED = 1.5;   // s a blow takes, less 
 const AIM_MS = 100, WHY_MS = 250, PROG_S = 20;
 const RUBBLE_R = 1.4;             // tiles: E without a mouse picks up the nearest rubble this near
 const known = id => !!ITEMS[id];
+const costOf = id => (Object.hasOwn(PIECES, id) ? PIECES[id]?.cost : null);   // (what a rubble record may give back at most: wreckrules.js rubbleMats)
 
 export class Wreck {
   constructor(game) {
@@ -326,16 +327,17 @@ export class Wreck {
     }
   }
   rubbleAction(tx, ty) {
-    const m = rubbleMats(this.game.world.rubbleAt(tx, ty), known);
+    const m = rubbleMats(this.game.world.rubbleAt(tx, ty), known, costOf);
     if (!m) return null;
     return { text: m.length ? t('wreck.rubble.take', { what: matText(m) }) : t('wreck.rubble.clear'), run: () => this.takeRubble(tx, ty) };
   }
   // E: the rubble cleared, and what can be used of it into the backpack (what does not fit, on the ground)
   takeRubble(tx, ty) {
-    const g = this.game, w = g.world, r = w.rubbleAt(tx, ty), m = rubbleMats(r, known);
+    const g = this.game, w = g.world, r = w.rubbleAt(tx, ty), m = rubbleMats(r, known, costOf);
     if (!m || g.build.lotNo([tx, ty])) return;
     if (!w.setRubble(tx, ty, null)) return;
     const given = m.length ? g.build.giveBack(m) : [];
+    g.live?.tookPlaced?.('rubble', [tx, ty], given);   // (picked up twice at once, or not let go: whoever runs the world says so, live.js notYours)
     g.gather.chips(tx + 0.5, ty + 0.5, r.k === 'wood' ? 'wood' : 'stone', 6);
     if (given.length) g.gather.float(t('wreck.rubble.got', { what: matText(given) }), '#c8f0b0');
     Audio.dump();
