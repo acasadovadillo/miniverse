@@ -868,7 +868,7 @@ export class View3D {
   // charcos de luz (glow.js)
   updateLights(game, scene, target) {
     const src = this.cave ? this.cave.lights() : this.world.lights(), lit = this.litNow ||= new Set();
-    const near = src.concat(this.actors.lights).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
+    const near = src.concat(this.actors.lights, this.inn3d?.lights || []).map(s => [s, s.borrow ? -1 : (s.x - target.x) ** 2 + (s.z - target.z) ** 2]).sort((a, b) => a[1] - b[1]);   // (borrow: a vehicle's headlamps take their slot first, three/carlights3d.js)
     const t = game.time;
     lit.clear();
     this.pool.forEach((l, i) => {

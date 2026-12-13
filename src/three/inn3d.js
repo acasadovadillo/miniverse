@@ -32,7 +32,7 @@ function wall(x0, y0, x1, y1, a, b, t, m) {
   return o;
 }
 export class InnView {
-  constructor(view) { this.view = view; this.group = null; this.parts = null; this.mode = ''; this.side = ''; }
+  constructor(view) { this.view = view; this.group = null; this.parts = null; this.mode = ''; this.side = ''; this.lights = []; this.lamps = []; }
   make(scene) {
     const G = new THREE.Group(), H = INN.H, W = INN.WALL, E = H + W, { x0, y0, x1, y1 } = INN, T = INN.T;
     const parts = { stairs: new THREE.Group(), slab: new THREE.Group(), upper: new THREE.Group(), roof: new THREE.Group(), sides: { n: [], s: [], e: [], w: [] }, cuts: [] };
@@ -69,7 +69,11 @@ export class InnView {
     for (const [a0, b0, a1, b1] of [...wallSegments().slice(4), railSegment()]) {
       const full = wall(a0, b0, a1, b1, H, E, T, M.inner); parts.cuts.push(full); parts.upper.add(full);
     }
-    for (const r of INN.rooms) for (const [name, x, y, yaw] of furnitureOf(r)) { const o = fromModel(name); o.position.set(x, H, y); o.rotation.y = yaw; parts.upper.add(o); }
+    for (const r of INN.rooms) for (const [name, x, y, yaw] of furnitureOf(r)) {
+      const o = fromModel(name); o.position.set(x, H, y); o.rotation.y = yaw; parts.upper.add(o);
+      // (each room's lamp lights it, with you upstairs: engine.js updateLights, the nearest ones)
+      if (name === 'lampara') this.lamps.push({ x, y: base + H + 1.45, z: y, range: 5.5, intensity: 2.4, noRoom: true, color: '#ffc27a' });
+    }
     // The balcony over the door, on its brackets
     const bx0 = x0 + 1, bx1 = x1 - 1, by = y1 + 0.5;
     parts.upper.add(box(bx1 - bx0, 0.1, 1.0, M.floor, (bx0 + bx1) / 2, H - 0.05, by));
@@ -117,7 +121,7 @@ export class InnView {
     if ((this.saleT = (this.saleT || 0) - 1) <= 0) { this.saleT = 60; this.sale(game, scene); }
     const p = game.player;
     const near = !!p && scene === game.world && Math.hypot(p.x - (INN.x0 + INN.x1) / 2, p.y - (INN.y0 + INN.y1) / 2) < FAR;
-    if (!near) { if (this.group) this.group.visible = false; return; }
+    if (!near) { if (this.group) this.group.visible = false; this.lights = []; this.mode = ''; return; }
     if (!this.group) { this.group = this.make(scene); this.view.scene.add(this.group); }
     this.group.visible = true;
     const P = this.parts, up = innUp(p.x, p.y, p.z), inside = !up && inInn(p.x, p.y, -0.1) && p.z < INN.UP + 0.5;
@@ -125,6 +129,7 @@ export class InnView {
     const mode = up ? (close ? 'up-low' : 'up') : inside ? (close || low ? 'in-low' : 'in') : 'out';   // (-low: the camera close, under the roof or the floor: those stay, as a ceiling)
     if (mode !== this.mode) {
       this.mode = mode;
+      this.lights = mode === 'up' || mode === 'up-low' ? this.lamps : [];
       P.roof.visible = mode === 'out' || mode === 'up-low';
       P.upper.visible = mode === 'out' || mode === 'up' || mode === 'up-low';
       P.slab.visible = mode !== 'in';
