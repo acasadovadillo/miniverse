@@ -114,6 +114,27 @@ export function brushModel() {
   return g;
 }
 
+// What a builder's hand holds for a moment by the piece (no item: actors.js hold shows them while the gesture lasts; the
+// hammer is still all one needs, PLAN-construccion-realista §1.2): a handsaw and a mason's trowel, along +y from the grip
+let SAW_GEO = null, TROWEL_GEO = null;
+export function sawModel() {
+  if (!SAW_GEO) SAW_GEO = mergeParts([
+    box('#7a4e2c', -0.016, -0.06, -0.034, 0.016, 0.07, 0.034, 0.01),         // the handle
+    box('#b9bfc5', -0.0025, 0.06, -0.055, 0.0025, 0.5, 0.018, 0.001),         // the blade
+    box('#868c92', -0.003, 0.06, 0.018, 0.003, 0.5, 0.026, 0),                // its teeth
+  ]);
+  return shared(SAW_GEO);
+}
+export function trowelModel() {
+  if (!TROWEL_GEO) TROWEL_GEO = mergeParts([
+    box('#7a4e2c', -0.014, -0.05, -0.014, 0.014, 0.065, 0.014, 0.008),        // the handle
+    box('#5e6266', -0.005, 0.065, -0.005, 0.005, 0.1, 0.03, 0.002),            // the neck
+    box('#a9afb5', -0.055, 0.095, 0.024, 0.055, 0.235, 0.03, 0.002),          // the blade, flat
+  ]);
+  return shared(TROWEL_GEO);
+}
+function shared(geo) { const g = new THREE.Group(), o = new THREE.Mesh(geo, KIT_MAT); o.castShadow = true; o.userData.shared = true; g.add(o); return g; }
+
 // The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more).
 // Along +y from its bottom
 const QUIVER = new Map();

@@ -36,7 +36,7 @@ import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
-import { bakeStowed, buildKit, brushModel } from './kit3d.js';
+import { bakeStowed, buildKit, brushModel, sawModel, trowelModel } from './kit3d.js';
 import { carriedModel, placeCarried, holdPose, pushedModel, placePushed, pushPose, pushedReach, loadModel, placeLoad } from './carry3d.js';
 import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './models.js';
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
@@ -163,6 +163,11 @@ function hardGround(scene, e) {
 }
 // What a brushing hand holds (no item: hold() shows brushModel while the 'brush' gesture lasts)
 const BRUSH = '\u0001brush';
+// (on a building site, what the hand shows by the gesture: a saw, a trowel, or nothing, the hands tying straw or setting a
+// pane or a tile; plans.js siteGesture. Not items: the hammer is what is held)
+const SAW = '\u0001saw', TROWEL = '\u0001trowel', BARE = '\u0001bare';
+const SITE_HAND = { saw: SAW, trowel: TROWEL, tie: BARE, fit: BARE };
+const SITE_MODEL = { [SAW]: sawModel, [TROWEL]: trowelModel, [BARE]: () => null };
 const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // cada cuánto se posan los huesos en cada nivel (3: fuera de la vista)
 const LOD_PX = [60, 72];                   // de lejos por debajo de 60 px; de cerca otra vez por encima de 72
 const LOD_GAP = 0.6;                       // segundos, como poco, entre dos cambios de detalle de la misma persona
@@ -2104,11 +2109,12 @@ export class Actors {
       else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
     });
     grp.clear();
-    const tm = show && show !== BRUSH && toolModel(show), tool = show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
+    const site = !!show && Object.hasOwn(SITE_MODEL, show), tm = !site && show && show !== BRUSH && toolModel(show);
+    const tool = site ? SITE_MODEL[show]() : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
     if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
     if (tool) grp.add(tool);
     if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
-    return !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
+    return site ? !!tool : !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
   }
   // La herramienta (o el arma) en la mano, y el gesto al usarla. Cada golpe nuevo (el temporizador swing de
   // la recolección vuelve a subir; en los demás jugadores, su cuenta de golpes) empieza una animación de su
@@ -2127,7 +2133,7 @@ export class Actors {
     // (eating with a tool in the hand: it stays in the right one and the food goes to the left, which takes it to the mouth,
     // emote() bite; with anything else, the food in the right hand while the gesture lasts. Plan U3)
     const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
-    const show = a ? a.item : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
+    const show = a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
     if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; }
     if (m.hand2 && m.holding2 !== (left ? bite : null)) { this.inHand(m, m.hand2, left ? bite : null); m.holding2 = left ? bite : null; }
@@ -2189,6 +2195,13 @@ const GESTURES = {
   // (the hammer: up beside the head and down in front of the chest, from the elbow)
   nail: { dur: GESTURE_DUR.nail, arm: [[0, 0], [0.34, -2.05], [0.55, -0.62], [0.68, -0.75], [1, 0]], twist: [[0, 0], [0.34, -0.14], [0.55, 0.08], [1, 0]], lean: [[0, 0], [0.34, -0.04], [0.55, 0.1], [1, 0]], side: [[0, 0], [0.34, 0.1], [0.55, -0.06], [1, 0]], tilt: [[0, 0], [0.34, -0.45], [0.55, 0.12], [1, 0]] },
   mano: { dur: GESTURE_DUR.mano, arm: [[0, 0], [0.4, -1.5], [1, 0]], twist: [[0, 0], [0.4, -0.25], [1, 0]] },
+  // (a building site's, plans.js siteGesture: the saw, three strokes from the elbow, leaning over the board; the trowel, a
+  // scoop of mortar low and then spread on the course, the wrist turning; tying straw, reaching up and pulling the cord
+  // tight; setting a pane or a tile, the hand forward and pressing it home)
+  saw: { dur: GESTURE_DUR.saw, arm: [[0, 0], [0.14, -1.05], [0.28, -0.62], [0.42, -1.05], [0.56, -0.62], [0.7, -1.05], [0.84, -0.7], [1, 0]], fore: [[0, -0.1], [0.14, -1.05], [0.28, -0.2], [0.42, -1.05], [0.56, -0.2], [0.7, -1.05], [0.84, -0.3], [1, -0.1]], lean: [[0, 0], [0.14, 0.2], [0.84, 0.2], [1, 0]], tilt: [[0, 0], [0.14, 1.25], [0.84, 1.25], [1, 0]] },
+  trowel: { dur: GESTURE_DUR.trowel, arm: [[0, 0], [0.25, -0.45], [0.45, -0.55], [0.62, -1.05], [0.8, -0.95], [1, 0]], twist: [[0, 0], [0.25, 0.3], [0.62, -0.2], [0.8, 0.22], [1, 0]], lean: [[0, 0], [0.25, 0.3], [0.62, 0.2], [1, 0]], tilt: [[0, 0], [0.25, 0.9], [0.45, 0.3], [0.62, 1.2], [0.8, 1.0], [1, 0]], fore: [[0, -0.1], [0.25, -0.9], [0.62, -0.3], [1, -0.1]] },
+  tie: { dur: GESTURE_DUR.tie, arm: [[0, 0], [0.3, -2.25], [0.5, -1.85], [0.62, -2.15], [0.8, -1.7], [1, 0]], side: [[0, 0], [0.3, -0.2], [0.5, 0.25], [0.8, -0.1], [1, 0]], twist: [[0, 0], [0.3, -0.15], [0.62, 0.2], [1, 0]], fore: [[0, -0.1], [0.3, -0.5], [0.5, -1.1], [0.8, -0.4], [1, -0.1]] },
+  fit: { dur: GESTURE_DUR.fit, arm: [[0, 0], [0.35, -1.35], [0.55, -1.5], [0.7, -1.4], [1, 0]], fore: [[0, -0.1], [0.35, -0.85], [0.55, -0.12], [0.7, -0.2], [1, -0.1]], lean: [[0, 0], [0.55, 0.12], [1, 0]], tilt: [[0, 0], [0.35, -0.3], [0.55, 0.2], [1, 0]] },
 };
 // The axe into a trunk (plan U review): up over the head with the elbow bent, down close to the body, and the arm and the
 // wrist straightened out at the blow (HIT_K 0.6) so the blade bites the trunk's face at the waist or the chest, s m ahead

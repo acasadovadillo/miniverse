@@ -55,6 +55,22 @@ export const hitsOf = id => HITS[id] || 3;   // (a roof of tiles or thatch: its 
 const STONE = new Set(['suelo_piedra', 'camino', 'valla_piedra', 'muro_piedra', 'stone_pillar', 'bell_gable', 'ashlar_wall', 'limewash_wall', 'stone_column', 'slab_roof']);
 const GLASS = new Set(['glass_wall', 'glass_roof']);
 const TILES = new Set(['tejado_rojo', 'tejado_azul', 'tejado_gris', 'tejado_verde']);
+const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas']);   // (a timber frame, then filled with plaster)
+const GESTOS = !apagada('gestos');
+// Which gesture a blow on a piece plays (blow: 1 the first; PLAN-construccion-realista §1.2): wood is sawn and nailed, by
+// turns, and nailed at the end; stone and plaster, set with the trowel; a frame, sawn first; a roof's battens, nailed, then
+// its tiles set by hand, or its straw tied; glass, fitted. 'nail' the hammer's own
+export function siteGesture(id, blow) {
+  const H = hitsOf(id);
+  if (GLASS.has(id)) return 'fit';
+  if (id === 'tejado_paja') return blow <= 1 ? 'nail' : 'tie';
+  if (TILES.has(id)) return blow <= 1 ? 'nail' : 'fit';
+  if (id === 'slab_roof') return blow <= 1 ? 'nail' : 'trowel';
+  if (STONE.has(id)) return 'trowel';
+  if (FRAMED.has(id)) return blow <= 1 ? 'saw' : 'trowel';
+  if (PIECES[id]?.bars || H <= 1 || blow >= H) return 'nail';
+  return blow % 2 ? 'saw' : 'nail';
+}
 
 const LAYERS = new Set(['floor', 'placed', 'roof']);
 export const planKey = (layer, tx, ty) => `${layer}:${tx},${ty}`;
@@ -407,12 +423,14 @@ export class Plans {
     }
     this.said = '';
     const T = this.swingTime();
+    const ge = GESTOS ? siteGesture(e.id, this.done(e) + 1) : 'nail';
     g.gather.cooldown = T; g.gather.swing = 0.25; g.gather.swingItem = HAMMER;
+    if (ge !== 'nail') g.gather.swingKind = ge;   // (after swing, which clears it; it goes on the network: live.js sk)
     this.auto = g.time + T + 0.25;
     // (facing it, standing still)
     const dx = e.x + 0.5 - p.x, dy = e.ty + 0.5 - p.y, d = Math.hypot(dx, dy);
     if (d > 0.35 && !p.moving && !CAM.first) { p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; }
-    this.strike = { key: e.key, at: g.time + T * IMPACT, slot };
+    this.strike = { key: e.key, at: g.time + T * IMPACT, slot, ge };
     return true;
   }
   // Still holding once a piece is done, what is behind it is not begun by itself: the cursor (or the player) moves on first
@@ -430,7 +448,7 @@ export class Plans {
     const admin = g.admin, cost = PIECES[r.id].cost, pays = !r.p && !admin && !this.pend.has(S.key);
     if (pays && !g.build.spend(cost)) { g.gather.float(t('build.why.materials'), '#ffb0a0'); Audio.error(); return; }
     g.gather.spend(HAMMER, S.slot);
-    this.knock(e);
+    this.knock(e, S.ge);
     if (this.decides()) {
       if (!r.p) r.p = me();
       const extra = admin ? { all: 1 } : {};
@@ -447,9 +465,14 @@ export class Plans {
       if (v?.ok && v.done) this.built(e);
     });
   }
-  knock(e) {
+  knock(e, ge) {
     const g = this.game, b = e.pick[0];
     if (GLASS.has(e.id)) Audio.glass(0.7);
+    // (by the gesture: sawdust and the saw; mortar dust and the trowel; straw; a tile set down)
+    const site = ge && ge !== 'nail' && ge !== 'fit' ? { saw: ['sawdust', 'saw'], trowel: ['mortar', 'trowel'], tie: ['straw', 'straw'] }[ge] : null;
+    if (site) { g.gather.chips((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, site[0], 6); Audio[site[1]](); return; }
+    if (ge === 'fit' && TILES.has(e.id)) { g.gather.chips((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, 'stone', 3); Audio.tile(); return; }
+    if (ge === 'fit') { g.gather.chips((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, 'water', 2); return; }
     const kind = STONE.has(e.id) || TILES.has(e.id) ? 'stone' : e.id === 'tejado_paja' ? 'twig' : 'wood';
     g.gather.chips((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, kind, 5);
     Audio.hammer(kind);

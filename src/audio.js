@@ -146,6 +146,11 @@ export const Audio = {
     else { Audio.noiseHit(850 * k, 0.045, 0.32); tone([[310 * k, 0.025, 'triangle', 0.09], [165 * k, 0.06, 'triangle', 0.08]]); }
   },
   chalk() { Audio.noiseHit(2600, 0.06, 0.05, 'highpass'); },
+  // A building site's (plans.js siteGesture): three strokes of a saw; a trowel scraping mortar and the stone set on it;
+  // straw pulled tight; a tile set down on the battens
+  saw() { const k = 0.92 + Math.random() * 0.16; for (let i = 0; i < 3; i++) setTimeout(() => Audio.noiseHit((i % 2 ? 1500 : 2100) * k, 0.13, 0.13, 'bandpass'), i * 105); },
+  trowel() { Audio.noiseHit(2300, 0.09, 0.07, 'highpass'); setTimeout(() => { Audio.noiseHit(520, 0.07, 0.2); tone([[140, 0.05, 'triangle', 0.05]]); }, 120); },
+  straw() { Audio.noiseHit(3200, 0.12, 0.1, 'highpass'); setTimeout(() => Audio.noiseHit(1100, 0.05, 0.08), 110); },
   // (a small dry tick: choosing the bait)
   tick() { tone([[760, 0.025, 'triangle', 0.05]]); },
   swish() { Audio.noiseHit(3000, 0.08, 0.12, 'highpass'); },
