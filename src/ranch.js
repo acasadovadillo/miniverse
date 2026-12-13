@@ -200,6 +200,7 @@ export class Ranch {
     // (entering a world somebody else runs, the lock stays: it is theirs, and true)
     const guest = this.game.live?.entering === 'guest';
     for (const a of this.animals) if (a.def.ride) { if (!guest) { delete a.bagsBy; delete a.callBy; delete a.callAt; delete a.halt; if (a.lead) { delete a.lead; a.at = [+a.x.toFixed(2), +a.y.toFixed(2)]; } } if (Array.isArray(a.bags)) a.bags = padBags(a.bags); }
+    else if (a.lead && !guest) { delete a.lead; a.at = [+a.x.toFixed(2), +a.y.toFixed(2)]; }   // (a farm animal on the lasso's rope: lasso.js)
     this.farm = { hay: 0, mail: [], ...save.farm };
     this.mailSeen = 0;
     this.ball = null;
@@ -395,6 +396,7 @@ export class Ranch {
       a.young = this.young(a);
       if (def.pet) { this.updatePet(a, dt, night); continue; }
       if (def.ride) { this.updateHorse(a, dt, day); continue; }
+      if ((a.lead || a.tie) && this.roped(a, dt, day)) continue;   // (caught with the lasso: led or tied, lasso.js and horselead.js)
       // De granja: fuera de día con la puerta abierta; dentro de noche, con lluvia, en invierno o con la puerta cerrada
       const out = day && this.doorOpen(a) && !!a.home;
       if (out) a.outDay = this.today;
@@ -531,6 +533,21 @@ export class Ranch {
     if (a.grazeN === this.needOf(a) && this.game.player && !Profile.server && Math.hypot(a.x - this.game.player.x, a.y - this.game.player.y) < 10) this.game.gather.float(`${a.name} ya ha pastado lo suyo`, '#c8f0a0');
   }
   stopGrazing(a) { a.eating = 0; a.grazing = false; a.grazeAt = null; }
+  // A farm animal caught with the lasso (lasso.js), as a horse in moveHorse: led, every game moves it behind its leader
+  // (horselead.js trail) while they are here with it in the hand; tied, it stays by its knot. Was it seen to?
+  roped(a, dt, day) {
+    const LD = this.game.horselead;
+    if (!LD || LD.off) { delete a.lead; return false; }
+    if (a.lead) {
+      if (!LD.leaderHere(a, dt)) { LD.release(a); return false; }
+      a.inside = false; a.grazeHome = null; a.panic = 0;
+      if (a.grazing || a.grazeAt) this.stopGrazing(a);
+      return true;
+    }
+    if (!LD.tied(a, dt, day)) return false;
+    a.inside = false; a.grazeHome = null;
+    return true;
+  }
 
   // The horse (whoever runs the world moves it), in this order (Plan F §6.4): ridden, it is not drawn and its rider moves it; led
   // by the reins, every game moves it behind its leader, and tied, it stays by its knot (R4-4, horselead.js);
@@ -1300,6 +1317,8 @@ export class Ranch {
     const grass = GRAZERS.has(a.type) ? `ha pastado ${Math.min(this.needOf(a), this.grazedOn(a))}/${this.needOf(a)}` : '';   // (lo que lleva hoy)
     if (def.ride) { const h = this.horseTalk(a); if (h) return h; }
     if (a.ready) return { text: `${def.verb} (${a.name})`, run: () => this.collect(a) };
+    const LD = g.horselead;   // (tied with the lasso's rope: untied here, lasso.js)
+    if (!def.ride && a.tie && LD && !LD.off && LD.mayHold(a)) return { text: tr('horse.menu.untie_name', { name: a.name }), run: () => LD.untie(a) };
     const food = this.loveFood(a);
     if (food) return { text: `Darle ${ITEMS[food].name.toLowerCase()} a ${a.name} (para que tenga una cría)`, run: () => this.court(a, food) };
     const whose = a.owner && !mine ? `, de ${g.live.nameOf?.(a.owner) || 'otra persona'}` : '';
