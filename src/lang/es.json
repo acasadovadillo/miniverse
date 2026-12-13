@@ -6120,5 +6120,10 @@
   "wild.legend_stag": "El Rey del Bosque",
   "wild.legend_boar": "El Viejo del Monte",
   "wild.legend_stag.g": "m",
-  "wild.legend_boar.g": "m"
+  "wild.legend_boar.g": "m",
+  "legend.ask": "¿Has oído de algún animal legendario por aquí?",
+  "legend.none": "¿Leyendas? Por aquí no. Solo bichos corrientes, y no muchos.",
+  "legend.tell.stag": "El Rey del Bosque… un ciervo más grande que un caballo. Dicen que duerme al {dir}, a unos {km} km. Te lo he marcado. Ve sin hacer ruido.",
+  "legend.tell.boar": "El Viejo del Monte. Un jabalí del tamaño de un carro, y con malas pulgas. Su cama está al {dir}, a unos {km} km. Ten cuidado.",
+  "legend.think": "Déjame pensar… pregúntame otra vez dentro de un rato, que ya me vendrá."
 }
