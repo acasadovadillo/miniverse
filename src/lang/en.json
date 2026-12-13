@@ -5939,5 +5939,6 @@
  "item.ladder": "Ladder",
  "item.ladder.g": "f",
  "item.ladder.desc": "A builder's ladder: walk into it to climb to 1.9 m, onto a scaffold or to hammer a roof from its top.",
- "build.why.climb": "Climb up to do the roof: a ladder or a scaffold"
+ "build.why.climb": "Climb up to do the roof: a ladder or a scaffold",
+ "build.pair": "Between two: the beam goes up in one go"
 }

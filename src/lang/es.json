@@ -6253,5 +6253,6 @@
  "item.ladder": "Escalera de mano",
  "item.ladder.g": "f",
  "item.ladder.desc": "Una escalera de obra: camina hacia ella para subir a 1,9 m, a un andamio o a dar martillazos al tejado desde arriba.",
- "build.why.climb": "Súbete para hacer el tejado: con una escalera de mano o un andamio"
+ "build.why.climb": "Súbete para hacer el tejado: con una escalera de mano o un andamio",
+ "build.pair": "Entre dos: la viga sube de una vez"
 }

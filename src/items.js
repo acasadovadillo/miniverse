@@ -485,10 +485,14 @@ Object.assign(ITEMS, {
   mesa_baja: { name: 'Mesa baja', desc: 'Mesita de centro, con un estante abajo: para delante del sofá o del sillón.', place: 'furniture' },
   sillon: { name: 'Sillón', desc: 'De cuero, de una plaza, con orejas y un cojín. Siéntate en él con E.', place: 'furniture' },
   mesita: { name: 'Mesita de noche', desc: 'Con un cajón y un hueco para un libro: junto a la cama. Guarda 9 montones de cosas: ábrela con E.', place: 'furniture' },
+  // (the site's pile of materials: a pallet, a chest of 36; PLAN-construccion-realista §1.3)
   site_pile: { place: 'furniture' },
-  scaffold: { place: 'furniture' }, ladder: { place: 'furniture' },   // (a builder's: up to do a roof, world/storey.js)   // (the site's pile of materials: a pallet, a chest of 36; PLAN-construccion-realista §1.3)
+  // (a builder's ladder and scaffold: up to do a roof, world/storey.js; §1.4)
+  scaffold: { place: 'furniture' }, ladder: { place: 'furniture' },
   comoda: { name: 'Cómoda', desc: 'Tres cajones grandes con tiradores de latón. Guarda 18 montones de cosas: ábrela con E.', place: 'furniture' },
 });
+// (their names and descriptions come from the language files)
+defineNames({ site_pile: ITEMS.site_pile, scaffold: ITEMS.scaffold, ladder: ITEMS.ladder }, 'item');
 // Lo que guarda cosas dentro (se abre con E): cuántos montones y cómo se dice
 export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mochila_grande: [40, 'la mochila grande'], sack: [60, 'el saco'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'], site_pile: [36, 'el montón'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
 // Armaduras: casco, peto, grebas y botas de cobre, hierro y oro, que se forjan en el yunque y se llevan puestas en

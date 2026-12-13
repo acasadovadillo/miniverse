@@ -10,6 +10,7 @@ import { Builder } from './geo.js';
 import { wallTile, doorTile, gateTile, fenceTile, postTile, floorTile, outward, WALL_H, ROOF, T as THICK, PLINTH, addRoofTri, upperTile, beamGeo } from './build3d.js';
 import { apagada } from '../opciones.js';
 import { UP_H, UP_SLAB } from '../world/storey.js';
+import { getModel, modelMat } from './models.js';
 import { PIECES } from '../pieces.js';
 import { tintOf } from './tints.js';
 
@@ -58,6 +59,7 @@ export class Site3D {
     this.due = false; this.scaffAt = -1e9; this.scaffSig = '';   // (whether the scaffolding has to be looked at, when it was, and where it goes)
   }
   clear() {
+    if (this.deckGroup) { this.group.remove(this.deckGroup); this.deckGroup = null; } this.deckSig = '';
     this.dropPiles();
     if (this.mesh) this.mesh.visible = false;
     this.empty(this.part); this.pieces.clear(); this.dropScaff();
@@ -71,6 +73,7 @@ export class Site3D {
     const P = game.plans;
     if (!P || game.world !== scene || !game.player) { if (this.listV !== -1) { this.clear(); this.w3.stale(); } return; }
     this.piles(game, scene);
+    this.decks(game, scene);
     P.refresh();
     const now = performance.now();
     if (P.listV !== this.listV || P.workV !== this.workV) {
@@ -277,6 +280,25 @@ export class Site3D {
     }
     this.group.add(g);
     this.w3.stale(false, [rows[0].o.x - 3, rows[0].o.y - 3, rows[0].o.x + 3, rows[0].o.y + 3]);
+  }
+  // Under each hired hand up at a roof (works.js liveWork, w.z): a scaffold, its model, its deck under the feet. Made again
+  // only when who is up there changes; the geometry is the model's, shared
+  decks(game, scene) {
+    const up = (game.works?.entities?.(scene) || []).filter(w => w.z > 0.5 && w.to);
+    const sig = up.map(w => `${w.to.x.toFixed(2)},${w.to.y.toFixed(2)}`).join(';');
+    if (sig === this.deckSig) return;
+    this.deckSig = sig;
+    if (this.deckGroup) { this.group.remove(this.deckGroup); this.deckGroup = null; }
+    if (!up.length) return;
+    const m = getModel('scaffold'), G = new THREE.Group();
+    for (const w of up) {
+      const o = new THREE.Group();
+      if (m) for (const [key, B] of m.parts) { const k = new THREE.Mesh(B.geometry(), modelMat(key)); k.castShadow = k.receiveShadow = true; o.add(k); }
+      o.position.set(w.to.x, this.w3.view?.groundY?.(scene, w.to.x, w.to.y) ?? 0, w.to.y);
+      o.rotation.y = Math.atan2(w.to.fx - w.to.x, w.to.fy - w.to.y);   // (its rail on the outer side, away from the piece)
+      G.add(o);
+    }
+    this.deckGroup = G; this.group.add(G);
   }
   dropPiles() { this.pileSig = ''; if (this.pileGroup) { this.group.remove(this.pileGroup); for (const m of this.pileGroup.children) m.geometry.dispose(); this.pileGroup = null; } }
 

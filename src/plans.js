@@ -58,7 +58,9 @@ const GLASS = new Set(['glass_wall', 'glass_roof']);
 const TILES = new Set(['tejado_rojo', 'tejado_azul', 'tejado_gris', 'tejado_verde']);
 const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas']);   // (a timber frame, then filled with plaster)
 const GESTOS = !apagada('gestos');
-const CLIMB = !apagada('subir'), UP_TO_ROOF = 1.2;   // (a roof is done from up there: a ladder, a scaffold, an upper floor; §1.4)
+const CLIMB = !apagada('subir'), UP_TO_ROOF = 1.2;
+// (two at one piece: a blow of one within PAIR_MS of the other's lifts the beam between them, a blow more; §1.5)
+const PAIR = !apagada('viga'), PAIR_MS = 1400;   // (a roof is done from up there: a ladder, a scaffold, an upper floor; §1.4)
 // (what a site pile is unloaded of: the materials any piece drawn here costs; carry.js unloadOnto)
 let MATS = null;
 const buildMats = () => (MATS ||= [...new Set(Object.values(PIECES).filter(q => LAYERS.has(q.layer)).flatMap(q => (q.cost || []).map(([m]) => m)))]);
@@ -127,10 +129,12 @@ CLAIMS.plan_start = (g, c, d, k, extra) => {
   if (!r || !g.plans) return false;
   if (g.plans.world.at(...parseKey(c.key))) { g.plans.drop(c.key); return false; }   // (built over meanwhile: nothing is paid)
   if (r.p) extra.free = 1; else r.p = c.by;
+  extra.by = c.by;
   return g.plans.hit(c.key, r, extra);
 };
 CLAIMS.plan_hit = CLAIMS.plan_finish = (g, c, d, k, extra) => {
   const r = recOf(d, c, k);
+  extra.by = c.by;
   return !!(r && r.p && g.plans?.hit(c.key, r, extra));
 };
 CLAIMS.plan_cancel = (g, c, d, k) => {
@@ -267,6 +271,11 @@ export class Plans {
   }
   // (whoever decides) A swing lands on a plan that is paid: counted, and the last one places the piece (extra.done)
   hit(key, r, extra = {}) {
+    if (PAIR && extra.by) {
+      const L = (this.pairs ||= new Map()), last = L.get(key), now = performance.now();
+      L.set(key, { by: extra.by, t: now });
+      if (last && last.by !== extra.by && now - last.t < PAIR_MS && (r.w || 0) + 2 <= hitsOf(r.id)) { r.w = (r.w || 0) + 1; extra.pair = 1; }
+    }
     r.w = (Number.isFinite(r.w) ? r.w : 0) + 1;
     const [layer, tx, ty] = parseKey(key), w = this.world;
     if (r.w < hitsOf(r.id) && !extra.all) {
@@ -475,8 +484,9 @@ export class Plans {
     this.knock(e, S.ge);
     if (this.decides()) {
       if (!r.p) r.p = me();
-      const extra = admin ? { all: 1 } : {};
+      const extra = admin ? { all: 1 } : { by: me() };
       if (this.hit(S.key, r, extra) && extra.done) this.built(e);
+      if (extra.pair) g.gather.float(t('build.pair'), '#bdf0a0');
       return;
     }
     const kind = !r.p && !this.pend.has(S.key) ? 'plan_start' : (r.w || 0) + (this.pend.get(S.key) || 0) + 1 >= e.hits ? 'plan_finish' : 'plan_hit';
@@ -487,6 +497,7 @@ export class Plans {
       // (it was not to be paid: someone had, or it is gone)
       if (pays && (!v || !v.ok || v.free)) g.build.giveBack(cost);
       if (v?.ok && v.done) this.built(e);
+      if (v?.ok && v.pair) g.gather.float(t('build.pair'), '#bdf0a0');
     });
   }
   knock(e, ge) {

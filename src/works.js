@@ -28,7 +28,9 @@ import { ITEMS, CHESTS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, nearX, dxOf } from './world/planet.js';
 import { inPlot, villageLand, HOUSE, HOUSE_BIG, HOUSE_FAMILY } from './world/village.js';
-import { planKey, parseKey, planned, HAMMER } from './plans.js';
+import { planKey, parseKey, planned, HAMMER, siteGesture, hitsOf } from './plans.js';
+import { apagada } from './opciones.js';
+import { SCAFF_H } from './world/storey.js';
 import { ruleOf } from './wearrules.js';
 import { BUILD_STATION_REACH, matText } from './build.js';
 import { WORKS_ON } from './houseplans.js';
@@ -47,6 +49,10 @@ import { t } from './i18n.js';
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 export const WORK_FROM = 8, WORK_TO = 20;          // Madrid hours
+// The hired hands, as they are seen (PLAN-construccion-realista §1.5; the pace of the work is the same): to the site's stock
+// (its pile, or a corner) for a beam on the shoulder now and then, to the piece, up on the scaffolding for a roof, each
+// material with its gesture; from LUNCH to LUNCH + 1 they eat by the stock. ?cuadrilla2=0: as before
+const CREW_LIVE = !apagada('cuadrilla2'), LUNCH = 13, DECK = SCAFF_H;
 export const CREW_RATE = 30;                        // pieces per work hour
 export const REFORM_H = 12;                         // work hours of a reform
 export const HELP_MIN = 0.9;                        // work minutes a swing of help takes off
@@ -609,7 +615,7 @@ export class Works {
         const key = s.keys[Math.min(s.keys.length - 1, (w.i + n * 2 + Math.floor(Math.random() * 3)) % Math.max(1, Math.min(s.keys.length, 8)))], at = parseKey(key);
         if (!at) continue;
         const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]], [i, j] = dirs[Math.floor(Math.random() * 4)];
-        fx = at[1] + 0.5; fy = at[2] + 0.5; x = fx + i * 0.95; y = fy + j * 0.95;
+        fx = at[1] + 0.5; fy = at[2] + 0.5; x = fx + i * 0.95; y = fy + j * 0.95; w.key = key;
       } else {
         const side = Math.floor(Math.random() * 4), u = Math.random();
         if (side === 0) { x = R[0] + u * (R[2] - R[0] + 1); y = R[1] - 0.9; fx = x; fy = R[1] + 0.5; }
@@ -619,7 +625,7 @@ export class Works {
       }
       const tx = Math.floor(x), ty = Math.floor(y), k = W.pieceAt?.(tx, ty)?.kind;
       if (k === 'wall' || k === 'door' || k === 'post' || W.water?.(x, y) || !this.clear(w.x, w.y, x, y)) continue;
-      return { x, y, fx, fy };
+      return { x, y, fx, fy, key: s.kind === 'crew' ? w.key : null };
     }
     return null;
   }
@@ -629,8 +635,18 @@ export class Works {
     for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n, k = W.pieceAt?.(Math.floor(x), Math.floor(y))?.kind; if (k === 'wall' || k === 'post' || k === 'fence') return false; }
     return true;
   }
+  // The site's stock: its pile (carry.js PILE_R), or the corner of its rect
+  stock(s) {
+    const W = this.world, R = s.rect, [mx, my] = centre(R);
+    for (const o of W.placedNear?.(mx, my, 14) || []) if (o.placed === 'site_pile') return { x: o.x + 0.9, y: o.y + 0.2, fx: o.x, fy: o.y };
+    return { x: R[0] - 1.2, y: R[1] - 0.8, fx: R[0] - 0.4, fy: R[1] - 0.8 };
+  }
+  // What a piece being worked is made of, for what is carried to it: a beam of wood; null, nothing on the shoulder
+  load(key) { const at = key && parseKey(key), id = at && this.world.deltas.get(`${wrapIndex(Math.floor(at[1] / CHUNK), CHUNK)},${Math.floor(at[2] / CHUNK)}`)?.plan?.[key]?.id; return id && PIECES[id]?.cost?.some(([m]) => m === 'tablas') && !PIECES[id].cost.some(([m]) => m === 'piedra') ? 'log' : null; }
+  idOf(key) { const at = key && parseKey(key); return at ? this.world.deltas.get(`${wrapIndex(Math.floor(at[1] / CHUNK), CHUNK)},${Math.floor(at[2] / CHUNK)}`)?.plan?.[key]?.id || null : null; }
   work(w, s, dt, p) {
     const g = this.game;
+    if (CREW_LIVE && this.liveWork(w, s, dt, p)) return;
     if (w.state === 'go') {
       if (!w.to) { w.to = this.spot(w, s); if (!w.to) { w.state = 'work'; w.until = g.time + 3; return; } }
       const dx = w.to.x - w.x, dy = w.to.y - w.y, d = Math.hypot(dx, dy), step = 1.1 * dt;
@@ -646,6 +662,59 @@ export class Works {
       const near = Math.hypot(dxOf(w.x, p.x), w.y - p.y);
       if (near < 14) { g.gather.chips(w.to.fx, w.to.fy, 'wood', 2); if (near < 9) Audio.hammer('wood'); }
     }
+  }
+  // The live cycle (§1.5): lunch by the stock; else, every other trip, to the stock for a beam first. True: it moved them
+  liveWork(w, s, dt, p) {
+    const g = this.game, h = (madridMs(this.now()) % DAY) / HOUR, T = w.tool;
+    const walk = (to, speed = 1.1) => {
+      const dx = to.x - w.x, dy = to.y - w.y, d = Math.hypot(dx, dy), step = speed * dt;
+      if (Math.hypot(dxOf(p.x, w.x + dx / (d || 1) * 0.6), p.y - w.y - dy / (d || 1) * 0.6) < 0.5) { w.vx = w.vy = 0; return false; }
+      if (d <= Math.max(0.05, step)) { w.x = to.x; w.y = to.y; w.vx = w.vy = 0; w.faceTo(to.fx - w.x, to.fy - w.y); return true; }
+      w.vx = dx / d * speed; w.vy = dy / d * speed; w.x += w.vx * dt; w.y += w.vy * dt; w.faceTo(dx, dy); w.step += step * 3.2;
+      return false;
+    };
+    // (lunch: to the stock, the hammer away, bread in the hand)
+    if (h >= LUNCH && h < LUNCH + 1) {
+      w.z = w.floor = 0; w.carrying = null;
+      if (w.state !== 'lunch') { w.state = 'lunch'; w.to = { ...this.stock(s) }; w.to.x += w.i * 0.9; w.to.y += w.i * 0.5; }
+      if (walk(w.to, 0.9)) T.held = 'pan';
+      return true;
+    }
+    if (w.state === 'lunch') { w.state = 'go'; w.to = null; T.held = HAMMER; }
+    if (s.kind !== 'crew') return false;
+    // (to the stock for a beam: every other trip)
+    if (w.state === 'go' && !w.to && !w.fetched && (w.trips = (w.trips || 0) + 1) % 2) { w.state = 'fetch'; w.to = this.stock(s); w.z = w.floor = 0; w.until = 0; }
+    if (w.state === 'fetch') {
+      if (!walk(w.to)) return true;
+      if (!w.until) w.until = g.time + 1.6;
+      if (g.time < w.until) return true;
+      const next = this.spot(w, s);
+      w.to = next; w.state = 'go'; w.fetched = true; w.until = 0;
+      w.carrying = next ? this.load(next.key) : null;
+      return true;
+    }
+    if (w.state === 'go' && w.to) {
+      if (!walk(w.to)) return true;
+      // (there: the beam down; up on the scaffolding for a roof)
+      w.carrying = null; w.fetched = false;
+      const id = this.idOf(w.to.key);
+      w.z = w.floor = id && PIECES[id]?.layer === 'roof' ? DECK : 0;
+      w.state = 'work'; w.until = g.time + 5 + Math.random() * 6; w.next = g.time + 0.4;
+      return true;
+    }
+    if (w.state === 'work') {
+      if (g.time >= w.until) { w.state = 'go'; w.to = null; w.z = w.floor = 0; T.swingKind = null; return true; }
+      if (w.to && g.time >= (w.next || 0)) {
+        w.next = g.time + 1.05 + Math.random() * 0.3;
+        const id = this.idOf(w.to.key), H = id ? hitsOf(id) : 3, ge = id ? siteGesture(id, 1 + ((w.blow = (w.blow || 0) + 1) % H)) : 'nail';
+        T.swing += 1; T.swingKind = ge !== 'nail' ? ge : null;
+        const near = Math.hypot(dxOf(w.x, p.x), w.y - p.y);
+        const fx = { saw: ['sawdust', 'saw'], trowel: ['mortar', 'trowel'], tie: ['straw', 'straw'], fit: ['stone', 'tile'] }[ge] || ['wood', null];
+        if (near < 14) { g.gather.chips(w.to.fx, w.to.fy, fx[0], 2); if (near < 9) fx[1] ? Audio[fx[1]]() : Audio.hammer('wood'); }
+      }
+      return true;
+    }
+    return false;
   }
   entities(scene) { return scene === this.world && this.workers.length ? (this.workers.some(w => w.hidden) ? this.workers.filter(w => !w.hidden) : this.workers) : null; }
 }
