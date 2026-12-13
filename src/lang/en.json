@@ -5824,5 +5824,19 @@
   "coach.arrived": "After a long ride, you get down from the stagecoach.",
   "coach.trader_ask": "What can I do for you?",
   "coach.shop": "See what you sell",
-  "coach.back": "A coach ticket back to the village ({n} coins)"
+  "coach.back": "A coach ticket back to the village ({n} coins)",
+  "wh.name": "Wild horse (trust {n}%)",
+  "wh.treat": "Hold out {item}",
+  "wh.no_treat": "It won't come for nothing: bring a carrot or an apple",
+  "wh.need_rope": "It trusts you: with a rope you could work it",
+  "wh.rope": "Put the rope on it (tame it)",
+  "wh.chewing": "It's still chewing: give it a moment",
+  "wh.ate": "It takes it from your hand (trust {n}%)",
+  "wh.trusts": "It trusts you now ({n}%). With a rope, you could tame it",
+  "wh.hold": "Hold it on the rope: ← → against its pulls",
+  "wh.fail": "It pulls free and the band runs off",
+  "wh.fail_rope": "The rope slips through your hands: it runs off with it",
+  "wh.title": "Tamed!",
+  "wh.name_q": "It gives in and stands by you. What will you call it?",
+  "wh.done": "{name} is yours now. Still a bit wild: it may throw you at first"
 }

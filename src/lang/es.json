@@ -6135,5 +6135,19 @@
   "coach.arrived": "Tras un largo viaje, te bajas de la diligencia.",
   "coach.trader_ask": "¿Qué se te ofrece?",
   "coach.shop": "Ver lo que vendes",
-  "coach.back": "Un billete de diligencia al pueblo ({n} monedas)"
+  "coach.back": "Un billete de diligencia al pueblo ({n} monedas)",
+  "wh.name": "Caballo salvaje (confianza {n}%)",
+  "wh.treat": "Ofrecerle {item}",
+  "wh.no_treat": "No se acerca por nada: trae una zanahoria o una manzana",
+  "wh.need_rope": "Se fía de ti: con una cuerda podrías trabajarlo",
+  "wh.rope": "Echarle la cuerda (domarlo)",
+  "wh.chewing": "Aún está masticando: dale un momento",
+  "wh.ate": "Te lo coge de la mano (confianza {n}%)",
+  "wh.trusts": "Ya se fía de ti ({n}%). Con una cuerda podrías domarlo",
+  "wh.hold": "Aguántalo con la cuerda: ← → contra sus tirones",
+  "wh.fail": "Se suelta de un tirón y la manada sale corriendo",
+  "wh.fail_rope": "La cuerda se te escurre de las manos: se va con ella puesta",
+  "wh.title": "¡Domado!",
+  "wh.name_q": "Se rinde y se queda a tu lado. ¿Cómo lo vas a llamar?",
+  "wh.done": "{name} ya es tuyo. Aún le queda algo de salvaje: al principio puede tirarte"
 }
