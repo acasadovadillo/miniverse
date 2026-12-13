@@ -29,6 +29,9 @@ export const doorOf = h => ({ x: h.x0 + 6.5, y: h.y1 + 0.5 });
 // La taberna del pueblo (10×8), al oeste del camino: de Anselmo, con su barra, sus mesas y sus clientes
 export const TAVERN = { x0: 1, y0: 32, x1: 11, y1: 40 };
 export const inTavern = (x, y, m = 0) => x > TAVERN.x0 - m && x < TAVERN.x1 + m && y > TAVERN.y0 - m && y < TAVERN.y1 + m;
+// The inn's bath house behind it (world/inn.js INN.annex: its walls on tiles x0 to x1, rows y0 to y1 - 1), in tiles
+const BATHS = { x0: INN.annex.x0, y0: INN.annex.y0, x1: INN.annex.x1 + 1, y1: INN.annex.y1 };
+const inBaths = (x, y, m = 0) => x > BATHS.x0 - m && x < BATHS.x1 + m && y > BATHS.y0 - m && y < BATHS.y1 + m;
 export const STALL = { x0: 25, y0: 23, x1: 27, y1: 24 };     // puesto de Rosa (2×1 casillas)
 export const BOARD = { x: 16.5, y: 22.5 };                     // tablón de encargos
 export const FOUNTAIN = { x: 21.5, y: 28.5 };                  // fuente (3×3 casillas)
@@ -246,7 +249,7 @@ const inRect = (tx, ty, r, m = 0, front = m) => tx >= r.x0 - m && tx < r.x1 + m 
 // que haya construido se miran aparte (necesitan el mundo); tu jardín, tu parcela y la hierba libre, sí
 export function townDigWhy(tx, ty) {
   for (const h of Object.values(HOUSES)) if (houseStands(h) && inRect(tx, ty, h)) return `why.dig.house|${h.name}`;
-  if (inRect(tx, ty, TAVERN)) return 'why.dig.tavern';
+  if (inRect(tx, ty, TAVERN) || inRect(tx, ty, BATHS)) return 'why.dig.tavern';
   for (const id in LOTS) if (inRect(tx, ty, LOTS[id], 0, 1)) return `why.dig.${id}`;
   if (tileInEllipse(tx, ty, POND, 1.3)) return 'why.dig.pond';
   if (hasBuilding('dock') && inRect(tx, ty, DOCK, 1)) return 'why.dig.dock';
@@ -255,13 +258,13 @@ export function townDigWhy(tx, ty) {
   if (MARKET.some(([x, y]) => inRect(tx, ty, { x0: x, y0: y, x1: x + 2, y1: y + 1 }, 1))) return 'why.dig.market';
   if (walkToTile(tx, ty) < 0.75) return 'why.dig.walk';
   for (const h of Object.values(HOUSES)) if (houseStands(h) && inRect(tx, ty, h, 2, 3)) return `why.dig.garden|${h.name}`;
-  if (inRect(tx, ty, TAVERN, 2, 3)) return 'why.dig.tavern_yard';
+  if (inRect(tx, ty, TAVERN, 2, 3) || inRect(tx, ty, BATHS, 2, 0)) return 'why.dig.tavern_yard';
   return '';
 }
 // Is this tile village land (what the maps tint and build mode shows: where the village says no)? Tiles of the player's plot
 // and of their own lot never are
 export const villageLand = (tx, ty) => inBounds(tx + 0.5, ty + 0.5) && !inPlot(tx, ty) && !!townDigWhy(tx, ty);
-const inHouse = (x, y, m = 0) => inTavern(x, y, m) || inChapel(x, y, m) || inLawOffice(x, y, m) || inClinic(x, y, m) || Object.values(HOUSES).some(h => houseStands(h) && x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
+const inHouse = (x, y, m = 0) => inTavern(x, y, m) || inBaths(x, y, m) || inChapel(x, y, m) || inLawOffice(x, y, m) || inClinic(x, y, m) || Object.values(HOUSES).some(h => houseStands(h) && x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
 // ¿Está dentro del solar de tu casa (el de la casa ampliada)? Ahí se puede construir aunque sea terreno del pueblo
 // The tile is of the lot of the player's house in the village, or of its eaves (the village keeps it: wear.js)
 export const onOwnLot = (tx, ty) => { const H = ownLot(); return tx >= H.x0 - 1 && tx <= H.x1 && ty >= H.y0 - 1 && ty <= H.y1; };
@@ -281,7 +284,7 @@ export const isGrass = (x, y) => !inBounds(x, y) || (pondDist(x, y) > 1.25 && di
 export function keepClear(x, y) {
   if (!inBounds(x, y)) return false;
   return distToPath(x, y) < 2.4 || inYard(x, y, 1.5) || pondDist(x, y) < 1.6 || Math.hypot(x - SPAWN.x, y - SPAWN.y) < 3 ||
-    [...Object.values(HOUSES).filter(houseStands), TAVERN].some(h => x > h.x0 - 2 && x < h.x1 + 2 && y > h.y0 - 2 && y < h.y1 + 3) ||
+    [...Object.values(HOUSES).filter(houseStands), TAVERN].some(h => x > h.x0 - 2 && x < h.x1 + 2 && y > h.y0 - 2 && y < h.y1 + 3) || inBaths(x, y, 2) ||
     // (the chosen sites, and where the chapel and the law office stood before, still: nothing grows now where it did not)
     [...Object.values(LOTS), ...OLD_LOTS].some(h => x > h.x0 - 1.5 && x < h.x1 + 1.5 && y > h.y0 - 1.5 && y < h.y1 + 2.5) || OLD_WAYS.some(([a, b]) => distSeg(x, y, ...a, ...b) < 1.6) ||
     Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 2.5 || (x > 23 && x < 28 && y > 21 && y < 25);

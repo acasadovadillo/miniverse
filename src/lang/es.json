@@ -6239,5 +6239,6 @@
  "piece.upper_floor": "Suelo de la planta alta",
  "piece.upper_floor.g": "m",
  "build.why.upstairs": "Eso no va aquí arriba: los suelos, las escaleras, los pozos y lo que rueda van en el suelo de abajo",
-  "build.why.upper_edge": "Arriba tiene que quedar encima del suelo de la planta alta, sin salirse ni tapar la escalera"
+  "build.why.upper_edge": "Arriba tiene que quedar encima del suelo de la planta alta, sin salirse ni tapar la escalera",
+  "toast.inn_reopened": "La posada ha crecido: lo que tenías construido donde ahora está se ha quitado y te lo devuelvo (sus materiales, o la cosa misma)"
 }

@@ -7,7 +7,7 @@ import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairCollide
 import { clamp, ihash } from '../util.js';
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
-import { inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist } from './village.js';
+import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist } from './village.js';
 // Why the village says no there, said: «Es terreno del pueblo: …» (townDigWhy's key, with '|name' when it has one)
 export const villageWhy = why => { const [k, name] = why.split('|'); return tr('why.village_land', { why: tr(k, { name }) }); };
 // (the village's land, but your house and the inside of the village's: tile tx, ty)
@@ -33,6 +33,8 @@ import { roofShape, roofPitch } from './roof.js';
 import { watchtower, halfOf, towerColliders, lighthouseColliders, HALF_SIDE, TOWER } from './tower.js';
 import { deckHeight, deckBox, deckColliders, JETTY_Y, TIMBER_L } from './hamlets.js';
 import { t as tr } from '../i18n.js';   // (as tr: t is a common local name here)
+import { tavernBlueprint, bathhouseBlueprint } from './blueprints.js';
+import { BUILDABLE } from '../buildables.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 
@@ -1910,6 +1912,62 @@ export class Overworld {
       if (crosses(x0, y0, x1, y1, c)) return false;
     }
     return true;
+  }
+  // The inn grew (its bath house, 2026-12-13): in a game from before, what one had built where it now stands hides its walls
+  // (what one puts wins over what came with the village, addBuilt). Once per game (game.js start, save.innFix): one's fences
+  // and gates on the inn's ground go; on the bath house's tiles everything of one's goes (furniture, a trough, a chest with
+  // what it held, the soil of a bed and its crop); on the tavern's, one's pieces where its walls, floors and roofs are, and
+  // anything on its walls and doors. What was marked gone there comes back. → what goes back to whoever plays:
+  // [{ id, n, from }] (a piece, its materials; a thing, itself; a chest's contents too)
+  reopenInn() {
+    const back = [], parts = [[tavernBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 }), false], [bathhouseBlueprint(INN.annex), true]];
+    const A = INN.annex, inAnnex = (x, y) => x >= A.x0 && x <= A.x1 && y >= A.y0 && y < A.y1;
+    const inSite = (x, y) => (x >= TAVERN.x0 && x < TAVERN.x1 && y >= TAVERN.y0 && y < TAVERN.y1) || inAnnex(x, y);
+    const touched = new Set();
+    const drop = (d, layer, k, all) => {
+      const raw = d[layer]?.[k];
+      if (!raw) return;
+      const id = parsePlaced(raw)[0], piece = PIECES[id] && !ITEMS[id];
+      if (!piece && !(all && layer === 'placed' && ITEMS[id])) return;   // (of a newer version, unknown: left as it is)
+      for (const s of (CHESTS[id] && Array.isArray(d.chest?.[k]) ? d.chest[k] : [])) if (s?.id) back.push({ id: s.id, n: s.n || 1, from: s });
+      delete d[layer][k];
+      if (d.pos) delete d.pos[`${layer}:${k}`];
+      if (layer === 'placed') for (const l of ['closed', 'off', 'chest', 'machine', 'incub', 'barrow', 'hang']) if (d[l]) delete d[l][k];
+      const B = piece ? PIECES[id] : BUILDABLE[id];
+      if (B?.cost) for (const [m, n] of B.cost) back.push({ id: m, n });
+      else back.push({ id, n: 1 });
+    };
+    const chunkOf = (x, y) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`;
+    // (one's fences and gates anywhere on the inn's ground; anything of one's on the bath house's)
+    for (const [key, d] of this.deltas) {
+      if (key.startsWith('u:') || !d) continue;
+      for (const k of Object.keys(d.placed || {})) {
+        const [x, y] = k.split(',').map(Number), kind = PIECES[parsePlaced(d.placed[k])[0]]?.kind;
+        if (inAnnex(x, y)) drop(d, 'placed', k, true);
+        else if ((kind === 'fence' || kind === 'gate') && inSite(x, y)) drop(d, 'placed', k, false);
+        else continue;
+        touched.add(key);
+      }
+      for (const k of Object.keys(d.tilled || {})) {
+        const [x, y] = k.split(',').map(Number);
+        if (!inAnnex(x, y)) continue;
+        delete d.tilled[k];
+        for (const f of [d.crops, d.wet, d.moist, d.mulch, d.weeds, d.soil, d.cover]) if (f) delete f[k];
+        touched.add(key);
+      }
+    }
+    for (const [bp, all] of parts) for (const layer of ['placed', 'floor', 'roof']) for (const [k, raw] of Object.entries(bp[layer])) {
+      const [x, y] = k.split(',').map(Number), kind = PIECES[parsePlaced(raw)[0]]?.kind, shell = kind === 'wall' || kind === 'door';
+      if (!all && layer === 'placed' && !shell) continue;
+      const key = chunkOf(x, y), d = this.deltas.get(key);
+      if (!d) continue;
+      drop(d, layer, k, all || shell);
+      if (d.gone) delete d.gone[goneKey(layer, k)];
+      touched.add(key);
+    }
+    for (const key of touched) { const [cx, cy] = key.split(',').map(Number); this.touch(cx, cy); }
+    this.merged.clear();
+    return back;
   }
   // Rehacer el pueblo (se termina un proyecto)
   rebuildVillage() {

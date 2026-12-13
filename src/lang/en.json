@@ -5925,5 +5925,6 @@
  "item.stairs.desc": "Fifteen wooden steps, three tiles long, up to an upper floor. Over them the upper floor opens by itself.",
  "piece.upper_floor": "Upper floor",
  "build.why.upstairs": "That does not go up here: floors, stairs, wells and what rolls stay downstairs",
-  "build.why.upper_edge": "Upstairs it has to stand on the upper floor, away from its edge and the stairwell"
+  "build.why.upper_edge": "Upstairs it has to stand on the upper floor, away from its edge and the stairwell",
+  "toast.inn_reopened": "The inn has grown: what you had built where it stands now is gone, and you have it back (its materials, or the thing itself)"
 }

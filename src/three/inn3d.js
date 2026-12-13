@@ -4,23 +4,30 @@
 // walls that face the camera drop to a low cut, as the houses' do
 import * as THREE from 'three';
 import { getModel, modelMat } from './models.js';
+import { baseMaterials } from './build3d.js';
 import { CAM, closeView } from '../camera.js';
 import { INN, inInn, innUp, wallSegments, railSegment, furnitureOf, bedOf } from '../world/inn.js';
 import { DOOR } from '../world/village.js';
 import { t } from '../i18n.js';
 
 const FAR = 90, PITCH = 1.9, CUT = 0.9;
-const M = {
-  wall: new THREE.MeshStandardMaterial({ color: 0x8a6040, roughness: 0.9 }),
-  inner: new THREE.MeshStandardMaterial({ color: 0xcdb48e, roughness: 0.95 }),
-  beam: new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.85 }),
-  floor: new THREE.MeshStandardMaterial({ color: 0x9a6c44, roughness: 0.85 }),
-  roof: new THREE.MeshStandardMaterial({ color: 0x7e3f2c, roughness: 0.8, side: THREE.DoubleSide }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x24303a, roughness: 0.2, metalness: 0.3 }),
-  stone: new THREE.MeshStandardMaterial({ color: 0x8c877e, roughness: 0.95 }),
-  step: new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.85 }),
-};
-const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
+// Its materials are the village's (three/build3d.js baseMaterials), the ones the tavern below is built of: the timber wall
+// (muro_madera: boards outside, plaster inside), its timbers, a wooden floor (suelo_madera) and the bath house's thatch
+// (tejado_paja). Nothing here is a material the player could not build with. Made the first time the inn is drawn
+let M = null;
+function mats() {
+  if (M) return M;
+  const B = baseMaterials(), roof = B.roofs.tejado_paja.clone(); roof.side = THREE.DoubleSide;
+  return (M = { wall: B.siding, inner: B.plaster, beam: B.timber, frame: B.frame, floor: B.floor_madera, roof, glass: B.glass, stone: B.stone, step: B.floor_madera });
+}
+// A box's UVs in metres (the village's textures repeat by the metre: boards the same size as downstairs, not stretched)
+function metres(o) {
+  const g = o.geometry, { width: w, height: h, depth: d } = g.parameters, uv = g.attributes.uv, size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * size[f][0], uv.getY(k) * size[f][1]); }
+  uv.needsUpdate = true;
+  return o;
+}
+const box = (w, h, d, m, x, y, z) => { const o = metres(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 function fromModel(name) {
   const g = new THREE.Group(), m = getModel(name);
   if (m) for (const [key, B] of m.parts) { const o = new THREE.Mesh(B.geometry(), modelMat(key)); o.castShadow = o.receiveShadow = true; g.add(o); }
@@ -34,6 +41,7 @@ function wall(x0, y0, x1, y1, a, b, t, m) {
 export class InnView {
   constructor(view) { this.view = view; this.group = null; this.parts = null; this.mode = ''; this.side = ''; this.lights = []; this.lamps = []; }
   make(scene) {
+    mats();
     const G = new THREE.Group(), H = INN.H, W = INN.WALL, E = H + W, { x0, y0, x1, y1 } = INN, T = INN.T;
     const parts = { stairs: new THREE.Group(), slab: new THREE.Group(), upper: new THREE.Group(), roof: new THREE.Group(), sides: { n: [], s: [], e: [], w: [] }, cuts: [] };
     const base = this.view.groundY(scene, (x0 + x1) / 2, (y0 + y1) / 2);
@@ -47,7 +55,8 @@ export class InnView {
     const sides = [['n', x0, y0, x1, y0], ['s', x0, y1, x1, y1], ['w', x0, y0, x0, y1], ['e', x1, y0, x1, y1]];
     for (const [k, a0, b0, a1, b1] of sides) {
       const g = new THREE.Group();
-      g.add(wall(a0, b0, a1, b1, 2.8, E, T + 0.04, M.wall));
+      const face = { e: 0, w: 1, s: 4, n: 5 }[k], ms = [0, 1, 2, 3, 4, 5].map(i => i === face ? M.wall : i === (face ^ 1) ? M.inner : M.wall);
+      g.add(wall(a0, b0, a1, b1, 2.8, E, T + 0.04, ms));
       g.add(wall(a0, b0, a1, b1, H - 0.1, H + 0.1, T + 0.12, M.beam));
       const out = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[k];
       // (the windows: one for each room on that side, and one at each end of the corridor)
@@ -59,11 +68,16 @@ export class InnView {
       for (const c of at) {
         const along = k === 'n' || k === 's', px = along ? c : a0 + out[0] * 0.07, pz = along ? b0 + out[1] * 0.07 : c;
         g.add(box(along ? 0.8 : 0.06, 1.0, along ? 0.06 : 0.8, M.glass, px, H + 1.45, pz));
-        g.add(box(along ? 1.0 : 0.1, 0.1, along ? 0.1 : 1.0, M.beam, px, H + 0.9, pz));
-        g.add(box(along ? 1.0 : 0.1, 0.1, along ? 0.1 : 1.0, M.beam, px, H + 2.0, pz));
-        for (const s of [-0.45, 0.45]) g.add(box(along ? 0.08 : 0.1, 1.1, along ? 0.1 : 0.08, M.beam, along ? px + s : px, H + 1.45, along ? pz : pz + s));
+        g.add(box(along ? 1.0 : 0.1, 0.1, along ? 0.1 : 1.0, M.frame, px, H + 0.9, pz));
+        g.add(box(along ? 1.0 : 0.1, 0.1, along ? 0.1 : 1.0, M.frame, px, H + 2.0, pz));
+        for (const s of [-0.45, 0.45]) g.add(box(along ? 0.08 : 0.1, 1.1, along ? 0.1 : 0.08, M.frame, along ? px + s : px, H + 1.45, along ? pz : pz + s));
       }
       parts.sides[k].push(g); parts.upper.add(g);
+    }
+    // (the corner posts, as the timber wall has them downstairs)
+    for (const [cx, cz, ks] of [[x0, y0, 'nw'], [x1, y0, 'ne'], [x0, y1, 'sw'], [x1, y1, 'se']]) {
+      const o = box(0.2, E - 2.8, 0.2, M.beam, cx, (2.8 + E) / 2, cz);
+      parts.sides[ks[0]].push(o); parts.upper.add(o);
     }
     // The rooms: their walls (they drop to a low cut from above), floors and furniture
     for (const [a0, b0, a1, b1] of [...wallSegments().slice(4), railSegment()]) {
@@ -96,7 +110,9 @@ export class InnView {
     parts.roof.add(box(len + 0.1, 0.18, 0.22, M.beam, (x0 + x1) / 2, E + PITCH + 0.04, mid));
     const tri = new THREE.BufferGeometry(), dd = (y1 - y0) / 2;
     tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -dd, 0, 0, dd, 0, PITCH * dd / D, 0], 3)); tri.computeVertexNormals();
-    for (const x of [x0, x1]) { const o = new THREE.Mesh(tri, new THREE.MeshStandardMaterial({ color: 0x8a6040, roughness: 0.9, side: THREE.DoubleSide })); o.position.set(x, E, mid); parts.roof.add(o); }
+    tri.setAttribute('uv', new THREE.Float32BufferAttribute([-dd, 0, dd, 0, 0, PITCH * dd / D], 2));
+    const gable = M.wall.clone(); gable.side = THREE.DoubleSide;
+    for (const x of [x0, x1]) { const o = new THREE.Mesh(tri, gable); o.position.set(x, E, mid); parts.roof.add(o); }
     parts.roof.add(box(0.7, 2.6, 0.7, M.stone, x0 + 2.2, E + 1.0, y0 + 1.6));
     this.chimney = [x0 + 2.2, base + E + 2.35, y0 + 1.6];   // (its smoke, as the tavern's had: world3d.js smoke)
     // The stairs, by the east wall: up northwards, from the tavern's floor to the corridor (world/inn.js innFloor)
@@ -115,6 +131,7 @@ export class InnView {
     const want = !!game.house?.lodger && !game.house.built && scene === game.world;
     if (!want) { if (this.board) this.board.visible = false; return; }
     if (!this.board) {
+      mats();
       const G = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
       const x = cv.getContext('2d'); x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#5a3a22'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 120);
       x.fillStyle = '#8a2a1e'; x.font = 'bold 46px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t('inn.for_sale'), 128, 66);

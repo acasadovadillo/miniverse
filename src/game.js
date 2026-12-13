@@ -382,6 +382,11 @@ export class Game {
     const hammer = !!save.inventory && !save.hammer && !Profile.server;
     if (hammer && this.inv.add('hammer', 1)) this.invSpill.push(['hammer', 1]);
     this.hammerTold = !save.inventory || save.hammer === 2;
+    // (the inn grew, 2026-12-13: once, what one had built where it stands now goes, and comes back to one. world/scenes.js
+    // reopenInn. Only one's own world: a shared one is everybody's, and its mark stays as it was in one's own save)
+    const ownWorld = !save.sharedWorld && !Profile.server;
+    this.innFix = save.innFix || (ownWorld ? 1 : 0);
+    const innBack = ownWorld && save.inventory && !save.innFix ? this.world.reopenInn() : [];
     // La ropa: la partida nueva empieza con la que se eligió al crear el personaje, sin mochila; las de antes
     // de que hubiera ropa, con la suya y una mochila (así no pierden nada de lo que llevaban)
     if (!save.inventory?.equip) this.inv.equip = clothesFor(save.player.look, !!save.inventory);
@@ -438,6 +443,7 @@ export class Game {
     if (owed.iron && !Profile.server) hud.toast('Ahora todas las herramientas son de hierro: también las tuyas, con el desgaste que llevaban', 'good');
     if (owed.spell && !Profile.server) hud.toast('Los encantamientos ya no están en el juego: tus cosas siguen, pero sin ellos');
     if (hammer) hud.toast(t('toast.hammer'), 'good');
+    if (innBack.length) { for (const { id, n, from } of innBack) this.giveBack(id, n, from); hud.toast(t('toast.inn_reopened'), 'good'); }
     if (shovel && !Profile.server) hud.toast('Nilo te ha dejado una pala: cava un bloque de tierra con ella y suéltalo donde quieras', 'good');
     // Lo que el jugador tenía en su habitación va primero (dentro de la casa); luego se levanta la casa con
     // sus muebles por defecto, que solo ocupan las casillas que quedan libres. Va después de crear al jugador,
@@ -475,7 +481,7 @@ export class Game {
       seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
       ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}) }, money: this.money,
-      groundDrops: dropsToSave(this), pala: 1, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
+      groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
     this.hook('save', out);

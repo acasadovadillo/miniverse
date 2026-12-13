@@ -1040,6 +1040,7 @@ export function initMenus(game) {
   {   // (a container's list, ui/chestlist.js, is the chest window for whoever asks: carbox.js, saddlebags.js, the tests)
     const listOn = () => !!game.glist?.open && !!game.glist.spec?.chest;
     const { isOpen, close, closeAll } = wins;
+    wins.windowOpen = isOpen;   // (the window itself, not the list: onFrame checks the window's chest only)
     wins.isOpen = id => (id === 's-chest' && listOn()) || isOpen(id);
     wins.close = id => { if (id === 's-chest' && listOn()) game.glist.close(true); return close(id); };
     wins.closeAll = () => { if (listOn()) game.glist.close(true); return closeAll(); };
@@ -1165,9 +1166,10 @@ export function initMenus(game) {
     tableUI.frame();
     try { bodyChip.frame(); } catch (e) { reportFault(e, 'BodyChip.frame'); }   // (isolated: render calls onFrame bare)
     if (chestAt && p && Math.hypot(p.x - chestAt[0], p.y - chestAt[1]) > CHEST_REACH) wins.close('s-chest');
-    else if (chestOpts?.keep && wins.isOpen('s-chest') && !chestOpts.keep()) wins.close('s-chest');
-    // (lo ha quitado alguien, o lo ha cambiado otro jugador: se cierra o se repinta)
-    if (wins.isOpen('s-chest') && ++chestTick % 6 === 0 && !chestUI.check()) wins.close('s-chest');
+    else if (chestOpts?.keep && wins.windowOpen('s-chest') && !chestOpts.keep()) wins.close('s-chest');
+    // (lo ha quitado alguien, o lo ha cambiado otro jugador: se cierra o se repinta. Only the old window: a container's list,
+    // ui/chestlist.js, has no chest in chestUI, and asking it shut the list a moment after it opened)
+    if (wins.windowOpen('s-chest') && ++chestTick % 6 === 0 && !chestUI.check()) wins.close('s-chest');
   };
 
   // ---------- Inicio ----------
