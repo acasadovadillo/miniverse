@@ -461,6 +461,11 @@ defineNames(STOREY_ITEMS, 'item');
 const WEDDING_ITEMS = { ring: { stack: 4, icon3d: true }, wedding_cake: { food: 70, buff: ['rapido', 120] }, wedding_arch: { place: 'furniture' } };
 Object.assign(ITEMS, WEDDING_ITEMS);
 defineNames(WEDDING_ITEMS, 'item');
+// ---------- The harvest festival's dressing (festivals.js, harvestdeco.js): what the village puts round the plaza while it lasts,
+// that anyone can build too (B › Outside; their models, three/places3d.js; names from the language files) ----------
+export const HARVEST_ITEMS = Object.fromEntries(['straw_bale', 'pumpkin_pile', 'corn_sheaf', 'harvest_garland', 'harvest_cart', 'apple_basket'].map(id => [id, { place: 'furniture' }]));
+Object.assign(ITEMS, HARVEST_ITEMS);
+defineNames(HARVEST_ITEMS, 'item');
 defineNames({ comedero: ITEMS.comedero, herraduras: ITEMS.herraduras }, 'item', ['desc']);
 // Muebles de la casa familiar: dormitorios, cocina y baño
 Object.assign(ITEMS, {

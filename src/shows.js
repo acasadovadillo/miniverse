@@ -9,6 +9,7 @@ import { SPEED, slotAt, roadBetween, makeSpot, along } from './routines.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
 import { festivalOn } from './festivals.js';
+import { HarvestContest } from './harvestdeco.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
@@ -73,6 +74,8 @@ export class Shows {
     // (a festival: said once a real day, on coming to the village)
     const real = Math.floor(Date.now() / DAY);
     if (F && near && this.fest !== real) { this.fest = real; hud.feed?.push?.({ kind: 'world', key: 'fest', text: t(`fest.${F.id}`) }); }
+    // (the harvest: the pumpkin contest at its table in the evening, harvestdeco.js)
+    if (F?.id === 'harvest') { try { (this.contest ||= new HarvestContest()).update(g, ms); } catch (e) { console.warn('harvest contest', e); } }
     if (!S) return;
     // (said once, from 19:00, to who is in the village)
     if (this.told !== day && h >= 19 && h < TO && near) {
