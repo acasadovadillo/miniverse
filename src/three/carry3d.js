@@ -30,7 +30,7 @@ function meshes(list) {
 // goes in no bag, carried in the hands (carry.js, carry-items.js bagOK): its own model, made smaller if it is big, to
 // HANDS_MAX across; a rug, rolled up
 export function carriedModel(id) { return BULKY[id] ? meshes(parts(id)) : handsModel(id); }
-const HANDS_MAX = 0.75, HANDS = new Map(), RUG_INK = { alfombra: '#a04a3a', alfombra_persa: '#2e4a86', alfombra_rayas: '#c08a3a', alfombra_rombos: '#d8cfb4', alfombra_trenzada: '#8a6a4a', wolf_rug: '#7d7a76' };
+const HANDS_MAX = 0.75, HANDS = new Map(), RUG_INK = { alfombra: '#a04a3a', alfombra_persa: '#2e4a86', alfombra_rayas: '#c08a3a', alfombra_rombos: '#d8cfb4', alfombra_trenzada: '#8a6a4a', wolf_rug: '#7d7a76', legend_stag_rug: '#d8d0be', legend_boar_rug: '#463c34' };
 const RUG_MAT = new Map();
 function handsModel(id) {
   const d = ITEMS[id];

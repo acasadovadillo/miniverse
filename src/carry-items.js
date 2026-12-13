@@ -36,6 +36,8 @@ export const WEIGHT = {
   wool_coat: 1.5, sheepskin_jacket: 2, wolf_lined_coat: 2.5, wolf_hide: 3, wolf_rug: 3, lined_boots: 1.2, gloves: 0.3, leather_apron: 0.8,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
+  // (the legends' trophies, legendtrophy.js: a big hide, a head with its antlers or tusks, the head on its oak shield)
+  legend_stag_hide: 5, legend_boar_hide: 4, legend_stag_head: 9, legend_boar_head: 7, legend_stag_mount: 10, legend_boar_mount: 8, legend_stag_rug: 6, legend_boar_rug: 5,
 };
 // kg of one sip of water in a canteen or a jug (s.sips)
 export const SIP_KG = 0.25;
@@ -138,6 +140,8 @@ export const VOLUME = {
   pear_sapling: 4, cherry_sapling: 4,
   // (what goes in the hands: only shown, it never goes in a bag)
   lampara: 15, candelabro: 40, maceta: 10, cojin: 20, strongbox_open: 40, wolf_rug: 20,
+  // (the legends' trophies: the hides folded, the heads wrapped; the rugs rolled, in the hands)
+  legend_stag_hide: 12, legend_boar_hide: 10, legend_stag_head: 20, legend_boar_head: 12, legend_stag_mount: 22, legend_boar_mount: 14, legend_stag_rug: 35, legend_boar_rug: 30,
 };
 // The category of those the rule by kind (catOf) would get wrong
 export const CATEGORY = {
@@ -146,6 +150,8 @@ export const CATEGORY = {
   cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
   worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
   water_jug: 'container', fuel_can: 'container', fuel_can_empty: 'container', frasco: 'container', calavera: 'valuable', huevo_oro: 'valuable',
+  // (the legends' heads, loose or mounted, go wrapped in a bag as the hunting horn does: never drawn in the hands)
+  legend_stag_head: 'valuable', legend_boar_head: 'valuable', legend_stag_mount: 'valuable', legend_boar_mount: 'valuable',
 };
 const RUG_L = { '1x1': 12, '1x2': 18, '2x2': 25, '2x3': 35, '3x4': 60 };
 const ARMOR_L = { casco: 5, peto: 14, grebas: 6, botas: 4 };

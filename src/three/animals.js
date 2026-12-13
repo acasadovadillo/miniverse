@@ -50,7 +50,12 @@ const COATS = {
 };
 // (fill: how full a horse's saddlebags look, 0 flat, 1 half, 2 bulging: saddlebags.js fillOf. With bags the key says
 // 1 + fill, so the model is made again only when the fill level changes)
-export const animalKey = (e, fill = 1) => `${e.type}:${e.breed || ''}:${e.bags ? 1 + fill : 0}${e.type === 'caballo' && e.shod ? ':s' : ''}${e.type === 'caballo' && e.race ? ':' + raceKey(e) : ''}`;
+export const animalKey = (e, fill = 1) => `${e.type}:${e.breed || ''}:${e.bags ? 1 + fill : 0}${e.type === 'caballo' && e.shod ? ':s' : ''}${e.type === 'caballo' && e.race ? ':' + raceKey(e) : ''}${lookOf(e) ? ':L' + lookOf(e) : ''}`;
+// A legend's own coat (herds.js LEGEND, legendtrophy.js): 'stag' the King of the Wood, a pale cream-white stag; 'boar' the
+// Old One of the Hill, a dark boar gone silver along his back, his mane and his muzzle, with longer tusks. '' any other
+// (?legendtrophy=0: every one as before)
+const LEGEND_LOOK = !apagada('legendtrophy');
+export const lookOf = e => (LEGEND_LOOK && (e?.legend === 'stag' || e?.legend === 'boar') ? e.legend : '');
 function coatOf(type, breed) { const c = COATS[type]; return c ? c[breed] || Object.values(c)[0] : []; }
 
 // ---------- herramientas ----------
@@ -237,13 +242,14 @@ export function disposeAnimal(root) {
 const TROT = [0, Math.PI, Math.PI, 0];   // patas: delante izquierda y detrás derecha a la vez, y al revés
 
 // ---------- los animales ----------
-export function animalModel(type, breed, bags, fill = 1, shod = false, race = '') {
+// (legend: a legend's coat, lookOf; only the stag and the male boar have one)
+export function animalModel(type, breed, bags, fill = 1, shod = false, race = '', legend = '') {
   if (type === 'caballo') return horseModel(breed, bags, true, fill, shod, race);
   const root = new THREE.Group(), body = new THREE.Group(), legs = [], u = { body, legs, type, seed: Math.random() * 10 };
   root.add(body);
-  const [cb, cd, cl] = coatOf(type, breed), k = `${type}:${breed}`;
+  const [cb, cd, cl] = coatOf(type, breed), k = `${type}:${breed}${legend ? ':L' + legend : ''}`;
   const B = BUILD[type];
-  if (B) B({ root, body, legs, u, cb, cd, cl, k: 'a2:' + k, breed, bags });
+  if (B) B({ root, body, legs, u, cb, cd, cl, k: 'a2:' + k, breed, bags, legend });
   if (u.head && SMALL_HEAD[type]) u.head.scale.setScalar(SMALL_HEAD[type]);
   if (u.rig) settleNeck(u);
   return finish(root, u);
@@ -318,28 +324,34 @@ const BUILD = {
     mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 12, Math.PI * 1.6), M(cb), { p: [0, 0, -0.03], r: [0, Math.PI / 2, 0] }, tail);   // el rabo en tirabuzón
     [[-0.16, 0.22], [0.16, 0.22], [-0.16, -0.22], [0.16, -0.22]].forEach(([x, z], i) => leg(body, legs, { x, y: 0.26, z, up: 0.12, low: 0.1, r0: 0.07, r1: 0.05, r2: 0.045, color: cb, foot: 0.04, footColor: '#6a4a48', phase: TROT[i] }));
   },
-  jabali({ body, legs, u, k, breed }) {
+  jabali({ body, legs, u, k, breed, legend }) {
     const baby = breed === 'piglet' || breed === 'reddish', sow = breed === 'sow', fur = breed === 'piglet' ? '#7a5a3c' : breed === 'reddish' ? '#7d5436' : sow ? '#52443a' : '#4a3a2e', dark = breed === 'piglet' ? '#4e3826' : breed === 'reddish' ? '#553a26' : '#2e241c';
+    // (the Old One of the Hill: darker, the bristles of his back, his mane and his muzzle grizzled silver, longer tusks)
+    const old = legend === 'boar' && !baby && !sow, SILVER = '#a9a398', base = old ? '#3e342c' : fur;
     const W = baby ? 0.23 : sow ? 0.26 : 0.27, hump = baby ? 0.01 : sow ? 0.03 : 0.06;
     mesh(blob(k + ':b', 36, (v, n) => { trunk({ L: baby ? 0.44 : 0.48, W, H: baby ? 0.26 : sow ? 0.285 : 0.3, belly: sow ? 0.05 : 0.03, flat: 0 })(v, n); if (n.z > 0) v.y += hump * n.z * Math.max(0, n.y); }, n => {
-      C.set(fur).multiplyScalar(0.85 + noise(n.x * 9, n.y * 9, n.z * 9) * 0.3);
+      C.set(base).multiplyScalar(0.85 + noise(n.x * 9, n.y * 9, n.z * 9) * 0.3);
       if (breed === 'piglet') C.lerp(C2.set('#d9c096'), bands(n) * 0.85);
+      if (old) C.lerp(C2.set(SILVER), Math.max(0, Math.min(1, n.y * 1.5 - 0.15 + n.z * 0.25)) * (0.45 + 0.55 * noise(n.x * 21 + 7, n.y * 21, n.z * 21)));   // (grizzled: silver tips among the dark)
       return C;
     }), WHITE, { p: [0, 0.48, 0] }, body);
     if (baby) mesh(G.ball, M(dark), { p: [0, 0.71, 0], s: [0.035, 0.03, 0.26] }, body);   // (the dark line of the back)
-    if (!baby) for (let i = 0; i < (sow ? 5 : 7); i++) mesh(G.cone, M(dark), { p: [0, 0.8 - i * 0.015, 0.25 - i * 0.09], s: sow ? [0.03, 0.065, 0.05] : [0.035, 0.1, 0.05], r: [-0.3, 0, 0] }, body);   // crin del lomo
+    if (!baby) for (let i = 0; i < (sow ? 5 : 7); i++) mesh(G.cone, M(old ? (i < 4 ? SILVER : '#7e786e') : dark), { p: [0, 0.8 - i * 0.015, 0.25 - i * 0.09], s: sow ? [0.03, 0.065, 0.05] : [0.035, old ? 0.12 : 0.1, 0.05], r: [-0.3, 0, 0] }, body);   // crin del lomo
     const head = new THREE.Group(); head.position.set(0, 0.5, baby ? 0.4 : 0.46); if (baby) head.scale.setScalar(1.12); body.add(head); u.head = head;
-    mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.16 * (1 - 0.45 * Math.max(0, n.z)), n.y * 0.16 * (1 - 0.35 * Math.max(0, n.z)), n.z * 0.28), n => C.set(fur).multiplyScalar(0.9 + noise(n.x * 8, n.y * 8, n.z * 8) * 0.2)), WHITE, { p: [0, -0.02, 0.1] }, head);
+    mesh(blob(k + ':h', 24, (v, n) => v.set(n.x * 0.16 * (1 - 0.45 * Math.max(0, n.z)), n.y * 0.16 * (1 - 0.35 * Math.max(0, n.z)), n.z * 0.28), n => { C.set(base).multiplyScalar(0.9 + noise(n.x * 8, n.y * 8, n.z * 8) * 0.2); if (old) C.lerp(C2.set('#8e887c'), Math.max(0, Math.min(1, n.z * 1.6 - 0.2)) * (0.5 + 0.5 * noise(n.x * 19, n.y * 19 + 3, n.z * 19))); return C; }), WHITE, { p: [0, -0.02, 0.1] }, head);
     mesh(G.cyl, M(dark), { p: [0, -0.04, 0.37], s: [0.055, 0.04, 0.05], r: [Math.PI / 2, 0, 0] }, head);
-    for (const s of [-1, 1]) { if (!baby) tube(M('#f0ead8'), [s * 0.06, -0.06, 0.3], sow ? [s * 0.075, -0.03, 0.325] : [s * 0.1, 0.02, 0.36], sow ? 0.009 : 0.014, 0.004, head, 6); mesh(G.cone, M(dark), { p: [s * 0.1, 0.15, -0.02], s: [0.045, 0.09, 0.03], r: [0, 0, s * -0.2] }, head); }
+    for (const s of [-1, 1]) { if (!baby) tube(M(old ? '#e6dcc4' : '#f0ead8'), [s * 0.06, -0.06, 0.3], sow ? [s * 0.075, -0.03, 0.325] : old ? [s * 0.13, 0.05, 0.37] : [s * 0.1, 0.02, 0.36], sow ? 0.009 : old ? 0.018 : 0.014, 0.004, head, 6); mesh(G.cone, M(dark), { p: [s * 0.1, 0.15, -0.02], s: [0.045, 0.09, 0.03], r: [0, 0, s * -0.2] }, head); }
     eyes(head, 0.085, 0.06, 0.13, 0.016);
     const tail = new THREE.Group(); tail.position.set(0, 0.56, -0.48); body.add(tail); u.tail = tail;
     tube(M(dark), [0, 0, 0], [0, -0.16, -0.03], 0.015, 0.008, tail, 6);
     [[-0.15, 0.27], [0.15, 0.27], [-0.15, -0.27], [0.15, -0.27]].forEach(([x, z], i) => leg(body, legs, { x, y: 0.3, z, up: 0.15, low: 0.12, r0: 0.065, r1: 0.045, r2: 0.035, color: dark, foot: 0.04, phase: TROT[i] }));
   },
-  ciervo({ body, legs, u, k, breed }) {
-    const calf = breed === 'calf', hind = breed === 'hind', fur = calf ? '#a5713e' : hind ? '#94683e' : '#9a6a3a';
-    mesh(blob(k + ':b', calf ? 64 : 36, trunk({ L: calf ? 0.44 : 0.48, W: calf ? 0.205 : hind ? 0.22 : 0.24, H: calf ? 0.22 : hind ? 0.24 : 0.26, belly: hind ? 0.045 : 0.03 }), coat(fur, { back: 0.18, belly: '#e8dcc0', ...(calf ? { spot: '#efe4cc', spots: dapples } : {}) })), WHITE, { p: [0, 0.98, 0] }, body);
+  ciervo({ body, legs, u, k, breed, legend }) {
+    // (the King of the Wood: a pale stag, cream-white all over, a little warmer along his back; the eyes, the nose and the
+    // hooves dark as any)
+    const calf = breed === 'calf', hind = breed === 'hind', king = legend === 'stag' && !calf && !hind;
+    const fur = king ? '#d8d0be' : calf ? '#a5713e' : hind ? '#94683e' : '#9a6a3a';
+    mesh(blob(k + ':b', calf ? 64 : 36, trunk({ L: calf ? 0.44 : 0.48, W: calf ? 0.205 : hind ? 0.22 : 0.24, H: calf ? 0.22 : hind ? 0.24 : 0.26, belly: hind ? 0.045 : 0.03 }), coat(fur, { back: king ? 0.08 : 0.18, belly: king ? '#ece6d8' : '#e8dcc0', ...(calf ? { spot: '#efe4cc', spots: dapples } : {}) })), WHITE, { p: [0, 0.98, 0] }, body);
     mesh(G.ball, M('#f4ecdc'), { p: [0, 1.0, -0.47], s: [0.12, 0.14, 0.06] }, body);   // el culo blanco
     const head = new THREE.Group(); head.position.set(0, 1.45, 0.62); body.add(head); u.head = head;
     neckRig(body, u, M(fur), [0, 1.05, 0.38], [0, 1.45, 0.62], calf ? 0.1 : hind ? 0.115 : 0.14, calf ? 0.07 : hind ? 0.072 : 0.08, 12, { beta: 1.1, S: [-0.05, 0.29] });

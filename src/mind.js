@@ -11,6 +11,7 @@
 // Contract: Mind(game) on combat.mind; update(dt); feel(id, v, min); mood(); word(); reasons(n); panic; shake(s);
 // sleepMul(); trainMul(); save(); reset(save); clear()
 import { t } from './i18n.js';
+import { trophyNear, TROPHY_MOOD } from './legendtrophy.js';
 
 const PANIC = 80, THREAT_M = 30;
 const MOMENTS = {   // the default value and minutes of each moment
@@ -61,6 +62,7 @@ export class Mind {
     if (C.nutri?.poison) s.sick = -15; else if (C.cold?.state() === 'sick') s.sick = -10;
     if (C.nutri?.buff?.('tipsy')) s.tipsy = 8;
     if (g.body?.partnerNear?.(p)) s.company = 12;
+    if (trophyNear(g)) s.trophy = TROPHY_MOOD;   // (a legend's trophy up near you: legendtrophy.js)
     if (this.boredom > 60) s.bored = -Math.round((this.boredom - 60) / 4);
     if (this.stress > 40) s.stressed = -Math.round((this.stress - 40) / 2);
     return s;

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { flowerBunch } from './flowers3d.js';
 import { Builder, mat, rockGeo, snowCap } from './geo.js';
 import { wood as wood0, stone as stone0, rockFace, rng, rug, rugDesign, notes, awning, planks, furrows, artwork, bark } from './textures.js';
-import { animalModel } from './animals.js';
+import { animalModel, disposeAnimal } from './animals.js';
 import { apagado } from '../arte.js';
 import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
@@ -62,6 +62,9 @@ export function modelMats() {
     rug: mat({ map: rug(), roughness: 1 }), pelt: c('#8a7e6a', { roughness: 1 }), peltD: c('#4e463c', { roughness: 1 }), peltL: c('#cfc4ae', { roughness: 1 }), brass: c('#c89a48', { metalness: 0.7, roughness: 0.35 }), iron: c('#3a3634', { metalness: 0.55, roughness: 0.45 }), steel: c('#8a929a', { metalness: 0.7, roughness: 0.3 }),
     gold: c('#f0c840', { metalness: 0.8, roughness: 0.25 }), copper: c('#c8743a', { metalness: 0.6, roughness: 0.4 }),
     horn: c('#d9c7a2', { roughness: 0.45 }), hornTip: c('#3e3026', { roughness: 0.4 }),   // (Paco's hunting horn: the horn's ivory and its dark point)
+    // (the legends' rugs, legendtrophy.js: the King of the Wood's cream-white hide; the Old One of the Hill's dark one, his back silver)
+    peltW: c('#d8d0be', { roughness: 1 }), peltWD: c('#c2b8a4', { roughness: 1 }), peltWL: c('#ece6d8', { roughness: 1 }),
+    peltB: c('#463c34', { roughness: 1 }), peltBD: c('#2e2620', { roughness: 1 }), peltBS: c('#9e988c', { roughness: 1 }),
     candle: c('#fff4dc', { roughness: 0.8 }), shade: c('#f4dca0', { emissive: '#ffb860', emissiveIntensity: 0.6, roughness: 0.9, side: THREE.DoubleSide }),
     books: ['#a83a32', '#3a5aa0', '#3f8a44', '#d8a83a', '#7a4aa0', '#e0e0d0'].map(x => c(x, { roughness: 0.8 })),
     red: c('#c83a32'), white: c('#f0ece4'), straw: c('#e0c060', { roughness: 1 }), hay: c('#d8b860', { roughness: 1 }), rope: c('#c8a870'),
@@ -1366,7 +1369,44 @@ function huntingHorn(m) {
   L.box(-0.13, y - 0.04, z + 0.035, -0.115, y + 0.15, z + 0.045); L.box(0.11, y + 0.02, z + 0.035, 0.125, y + 0.15, z + 0.045); L.box(-0.13, y + 0.14, z + 0.035, 0.125, y + 0.155, z + 0.045);
   m.B('brass').box(-0.01, y + 0.13, z + 0.034, 0.01, y + 0.165, z + 0.05);
 }
+// The legends' heads on their oak shields (legendtrophy.js): the living legend's own head (animals.js: its coat, its antlers or
+// its tusks; the stag's with his neck, the boar's with the front of his shoulders), baked as a carcass is (one material, its
+// colours per vertex) and cut flat at the shield: what would be behind it is pressed into its back plate. They hang on a
+// wall like a picture, but world/scenes.js has no BACK for them (its wallShift leaves them in the middle of their tile): so
+// their back is drawn where the wall is, MOUNT_BACK behind that middle (1 − T − 0.01, T the wall's half thickness: art/build.js)
+const MOUNT_BACK = 1 - 0.12 - 0.01;
+const MOUNT = {   // (from: the point of the animal on the shield's face; at: its height there; the shield W × H round cy)
+  stag: { type: 'ciervo', breed: 'hard5', s: 0.95, from: [0, 1.05, 0.38], at: 1.3, W: 0.3, H: 0.38, cy: 1.42 },
+  boar: { type: 'jabali', breed: undefined, s: 0.95, from: [0, 0.48, 0.24], at: 1.44, W: 0.34, H: 0.42, cy: 1.48 },
+};
+function legendMount(m, kind) {
+  const D = MOUNT[kind], Z = -MOUNT_BACK, face = Z + 0.06;
+  m.box('dark', -D.W, D.cy - D.H, Z, D.W, D.cy + D.H, Z + 0.035);
+  m.box('wood', -D.W + 0.045, D.cy - D.H + 0.045, Z + 0.035, D.W - 0.045, D.cy + D.H - 0.045, face);
+  const root = animalModel(D.type, D.breed, false, 1, false, '', kind), u = root.userData;
+  root.updateMatrixWorld(true);
+  const keep = o => (kind === 'stag' ? isIn(o, u.head) || isIn(o, u.neck) : isIn(o, u.body) && !u.legs.some(l => isIn(o, l.hip)) && !(u.tail && isIn(o, u.tail)));
+  const B = m.B('carcass'), nm = new THREE.Matrix3(), v = new THREE.Vector3(), box = new THREE.Box3();
+  B.col ||= new Array(B.pos.length).fill(1);
+  root.traverse(o => {
+    if (!o.isMesh || !keep(o)) return;
+    const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, mc = o.material.color, off = B.pos.length / 3;
+    nm.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      const x = (v.x - D.from[0]) * D.s, y = (v.y - D.from[1]) * D.s + D.at, z = Math.max(Z + 0.02 - face, (v.z - D.from[2]) * D.s) + face;
+      B.pos.push(x, y, z); box.expandByPoint(v.set(x, y, z));
+      if (nor) { v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); B.nor.push(v.x, v.y, v.z); } else B.nor.push(0, 0, 1);
+      B.uv.push(0, 0);
+      B.col.push((col ? col.getX(i) : 1) * mc.r, (col ? col.getY(i) : 1) * mc.g, (col ? col.getZ(i) : 1) * mc.b);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) B.idx.push(g.index.getX(i) + off); else for (let i = 0; i < pos.count; i++) B.idx.push(off + i);
+  });
+  if (!box.isEmpty()) m.solids.push([box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z]);
+  disposeAnimal(root);
+}
 Object.assign(BUILD, {
+  legend_stag_mount: m => legendMount(m, 'stag'), legend_boar_mount: m => legendMount(m, 'boar'),
   hunting_horn: huntingHorn,
   fuel_pump: fuelPump,   // (the petrol station's pump: pump3d.js)
   cuadro_valle: m => painting(m, 'art_valle', 'dark'), cuadro_mar: m => painting(m, 'art_mar', 'light'),
@@ -1378,7 +1418,37 @@ const RUG_Y = FLOOR_H + 0.01;
 // Alfombra de w × h casillas, un poco más pequeña que ellas, con el dibujo a lo largo (si es más ancha que
 // larga, girado)
 const RUG_MAT = { alfombra: 'rug', alfombra_persa: 'rug_persa', alfombra_rayas: 'rug_rayas', alfombra_rombos: 'rug_rombos', alfombra_trenzada: 'rug_trenzada' };
+// The legends' rugs (legendtrophy.js): the whole pelt laid flat, head to +z, legs spread, as the wolf's; its edge, its coat and
+// the line of its back, each a fan from its middle. w, h: the rug's tiles (it is made as big as fits in them; along the
+// longer side); none, its own size (its icon)
+const mirror = (top, right) => [top, ...right, ...right.slice().reverse().map(([x, z]) => [-x, z])];
+const PELTS = {
+  legend_stag_rug: { mats: ['peltWL', 'peltW', 'peltWD'], dz: -0.13,
+    P: mirror([0, 0.98], [[0.07, 0.86], [0.1, 0.62], [0.14, 0.46], [0.5, 0.56], [0.56, 0.48], [0.26, 0.3], [0.25, -0.3], [0.5, -0.56], [0.46, -0.64], [0.2, -0.48], [0.08, -0.62], [0.05, -0.72]]),
+    back: mirror([0, 0.8], [[0.06, 0.5], [0.1, 0.1], [0.08, -0.4], [0.04, -0.6]]) },
+  legend_boar_rug: { mats: ['peltBD', 'peltB', 'peltBS'], dz: -0.08,
+    P: mirror([0, 0.86], [[0.1, 0.74], [0.17, 0.5], [0.22, 0.4], [0.46, 0.42], [0.48, 0.32], [0.34, 0.22], [0.38, -0.25], [0.5, -0.36], [0.46, -0.46], [0.28, -0.42], [0.12, -0.62], [0.03, -0.7]]),
+    back: mirror([0, 0.6], [[0.1, 0.3], [0.15, -0.1], [0.1, -0.45], [0.04, -0.58]]) },
+};
+function peltRug(m, id, w = 0, h = 0) {
+  const S = PELTS[id], swap = w > h, hx = (swap ? h : w) / 2 - 0.06, hz = (swap ? w : h) / 2 - 0.06;
+  const half = Math.max(...S.P.map(p => Math.abs(p[0]))) * 1.04, long = Math.max(...S.P.map(p => Math.abs(p[1] + S.dz))) * 1.04;
+  const k = w ? Math.min(hx / half, hz / long) : 1;
+  const at = (x, z, s) => { const X = x * s * k, Z = (z * s + S.dz) * k; return swap ? [Z, X] : [X, Z]; };
+  const fan = (mat, P, y, s) => {
+    const b = m.B(mat), [ox, oz] = at(0, 0, s);
+    for (let i = 0; i < P.length; i++) {
+      const [ax, az] = at(...P[i], s), [cx, cz] = at(...P[(i + 1) % P.length], s), A = [ax, y, az], C = [cx, y, cz], O = [ox, y, oz];
+      if ((A[0] - O[0]) * (C[2] - O[2]) - (A[2] - O[2]) * (C[0] - O[0]) < 0) b.tri(O, A, C, [0, 1, 0], [[0.5, 0.5], [0, 0], [1, 0]]); else b.tri(O, C, A, [0, 1, 0], [[0.5, 0.5], [1, 0], [0, 0]]);
+    }
+  };
+  fan(S.mats[0], S.P, RUG_Y, 1.04);
+  fan(S.mats[1], S.P, RUG_Y + 0.004, 0.97);
+  fan(S.mats[2], S.back, RUG_Y + 0.008, 1);
+}
+Object.assign(BUILD, { legend_stag_rug: m => peltRug(m, 'legend_stag_rug'), legend_boar_rug: m => peltRug(m, 'legend_boar_rug') });
 function rugModel(m, id, size) {
+  if (PELTS[id]) return peltRug(m, id, ...size.split('x').map(Number));
   const [w, h] = size.split('x').map(Number), x = w / 2 - 0.06, z = h / 2 - 0.06, y = RUG_Y;
   m.B(RUG_MAT[ITEMS[id]?.rug || id] || 'rug').quad([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], [0, 1, 0], w > h ? [[0, 1], [0, 0], [1, 0], [1, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]]);
 }

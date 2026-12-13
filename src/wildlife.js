@@ -55,7 +55,8 @@ import { Profile } from './accounts.js';
 import { shotHit } from './world/shots.js';
 import { Presence, stalkingAs } from './presence.js';
 import { ZONE } from './anatomy.js';
-import { Herds, HERD, AGE, memberId, parseId, breedOf, dayOfYear, rutOn, winterOn, roarPhase, ROAR, CELL } from './herds.js';
+import { Herds, HERD, AGE, memberId, parseId, breedOf, dayOfYear, rutOn, winterOn, roarPhase, ROAR, CELL, LEGEND } from './herds.js';
+import { trophiesOn } from './legendtrophy.js';
 import { thermalAt } from './wind.js';
 import { CAM } from './camera.js';
 import { SENSES, ALERT, CALM, TENSE, ALARM, FAR, DIFF_K, EVENT, EVENT_S, ARROW_R, A_CALM, A_ALERT, A_ALARM, A_TENSE, perceive, hearEvent, advance, lightAt, packF, unpackF } from './senses.js';
@@ -140,6 +141,9 @@ export const sensesOn = () => Wildlife.senses ?? !apagada('sentidos');
 export const herdsOn = () => sensesOn() && (Wildlife.herding ?? !apagada('manadas'));
 const WHERE = { x: 0, y: 0, act: '', night: 0 }, TAU = Math.PI * 2, ROARING = 1 << 9, CHARGING = 1 << 18;
 export const DRINKING = 1 << 21;
+// (bit 22: a legend, herds.js LEGEND: every game draws its coat and its size, and calls it by its name. An old guest ignores
+// it; an old host does not send it: an ordinary one, as before)
+export const LEGEND_F = 1 << 22;
 // Drinking spots (Plan G-2, W5): from 6 to 8 and from 18 to 20 (the hour there), a calm deer or boar on its own (not of a
 // herd: a herd goes to drink together at dusk, as its day says, herds.js) picks once in its life the nearest fresh water
 // within DRINK_R, walks to its bank and drinks DRINK_S seconds, head down to the water. Every drink, the herd's too, is
@@ -148,7 +152,7 @@ export const DRINKING = 1 << 21;
 export const DRINK_R = 24, DRINK_S = [8, 15], DRINK_HOURS = [[6, 8], [18, 20]], DRINK_AT = 3.5;   // (DRINK_AT: m from the water where it may drink)
 export const drinkHour = h => DRINK_HOURS.some(([a, b]) => h >= a && h < b);
 // The 'wild' message's f (index 11): the senses' bits (senses.js packF), the roar, the charge and the drink
-export const wildF = w => packF(w) | (w.roar >= 0 ? ROARING : 0) | (w.charge && w.charge.ph < 2 ? CHARGING : 0) | (w.drinking && w.eating > 0 ? DRINKING : 0);
+export const wildF = w => packF(w) | (w.roar >= 0 ? ROARING : 0) | (w.charge && w.charge.ph < 2 ? CHARGING : 0) | (w.drinking && w.eating > 0 ? DRINKING : 0) | (w.legend && w.traits && trophiesOn() ? LEGEND_F : 0);
 const DIR8 = Array.from({ length: 8 }, (_, i) => [Math.cos(i * TAU / 8), Math.sin(i * TAU / 8)]);
 const AIR = { x: 1, y: 0, th: false }, SEEN = {}, ENV = { light: 1, sky: 1, diff: 1, wx: 1, wy: 0, ws: 0.4 }, ANIMAL = { fx: 0, fy: 1, down: false, staring: false, bedded: false };   // (reused: no allocation in the senses)
 // On unless ?wounds=0. Wildlife.wounds: the tests turn it on and off without the URL
@@ -1232,6 +1236,9 @@ export class Wildlife {
       w.limp = Number.isFinite(limp) ? Math.max(0, Math.min(1, limp)) : 0;
       unpackF(f, w); w.flight = 0; w.herd = null;
       w.roar = Number.isInteger(f) && f & ROARING ? 0 : -1; w.charging = Number.isInteger(f) && !!(f & CHARGING); w.drinking = Number.isInteger(f) && !!(f & DRINKING);
+      // (a legend: its name and its coat, and its size past the seven steps the bits carry)
+      w.legend = w.traits && !w.female && !w.young && Number.isInteger(f) && f & LEGEND_F ? (type === 'ciervo' ? 'stag' : type === 'jabali' ? 'boar' : null) : null;
+      if (w.legend) w.size *= LEGEND.big;
       w.breed = w.traits ? breedOf(type, w.female, w.young, md, w.size, w.age) : undefined;   // (it is the host's to run it; if this game takes over, it starts calm)
       // (you hit it a moment ago and the host says it bleeds: its trail is locked for you, hunt.js)
       if (w.bleed > 0 && w.lockAsk !== undefined) { if (g.time - w.lockAsk < LOCK_WAIT) g.tracks?.lock(trailKey(w), 'blood'); w.lockAsk = undefined; }
