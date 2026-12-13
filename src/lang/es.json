@@ -6238,5 +6238,6 @@
  "item.stairs.desc": "Quince peldaños de madera, tres casillas de largo, hasta la planta de arriba. Encima, el suelo de arriba se abre solo.",
  "piece.upper_floor": "Suelo de la planta alta",
  "piece.upper_floor.g": "m",
- "build.why.upstairs": "Desde aquí arriba solo se pone o se quita el suelo de arriba"
+ "build.why.upstairs": "Eso no va aquí arriba: los suelos, las escaleras, los pozos y lo que rueda van en el suelo de abajo",
+  "build.why.upper_edge": "Arriba tiene que quedar encima del suelo de la planta alta, sin salirse ni tapar la escalera"
 }

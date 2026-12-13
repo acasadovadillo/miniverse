@@ -5924,5 +5924,6 @@
  "item.stairs": "Stairs",
  "item.stairs.desc": "Fifteen wooden steps, three tiles long, up to an upper floor. Over them the upper floor opens by itself.",
  "piece.upper_floor": "Upper floor",
- "build.why.upstairs": "From up here you can only lay or take up the upper floor"
+ "build.why.upstairs": "That does not go up here: floors, stairs, wells and what rolls stay downstairs",
+  "build.why.upper_edge": "Upstairs it has to stand on the upper floor, away from its edge and the stairwell"
 }

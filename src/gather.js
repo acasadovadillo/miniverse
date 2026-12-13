@@ -115,13 +115,14 @@ export class Gathering {
     const held = virt || g.inv.held, def = held && ITEMS[held.id], tool = def?.tool;
     // Lo que se coloca libre va al punto del ratón (si se ha movido hace poco), o un paso por delante, girado como
     // diga R; se arrima a la pared que roce y no se pone si corta algo
-    if (freePlace(held?.id) && g.scene.fitFree) {
+    const sc = g.placeScene, up = sc !== g.scene;   // (up on an upper floor: there, world/storey.js)
+    if (freePlace(held?.id) && sc.fitFree) {
       const mp = g.mousePoint();
       if (mp) { this.cursorPt = mp; this.cursorAt = performance.now(); }
       const pt = this.cursorPt && performance.now() - this.cursorAt < 4000 ? this.cursorPt : [p.x + p.face.x * 1.3, p.y + p.face.y * 1.3];
-      const S = sizesOf(held.id), k = def.place === 'rug' ? rugK(held.id) : S ? S[this.size % S.length] : 0, f = g.scene.fitFree(held.id, pt[0], pt[1], this.angle, k, p);
+      const S = sizesOf(held.id), k = def.place === 'rug' ? rugK(held.id) : S ? S[this.size % S.length] : 0, f = sc.fitFree(held.id, pt[0], pt[1], this.angle, k, p);
       const far = Math.hypot(f.cx - p.x, f.cy - p.y) > (f.reach || PLACE_REACH + 0.5);   // (reach: a watchtower, as wide as it is)
-      return { free: true, ok: f.ok && !far, far, why: f.why, fit: f, place: held.id, model: f.model, x: f.ox, y: f.oy, a: f.a, rot: k };
+      return { free: true, ok: f.ok && !far, far, why: f.why, fit: f, place: held.id, model: f.model, x: f.ox, y: f.oy, a: f.a, rot: k, up };
     }
     if (def?.place) {
       // Lo que se coloca va a la casilla del ratón, si se ha movido hace poco y está a PLACE_REACH casillas
@@ -136,10 +137,10 @@ export class Gathering {
       // Lo que va contra un muro (los cuadros y el hogar) se gira solo hacia el que tenga detrás (con R, si hay dos,
       // al otro)
       let rot = this.rot % (def.place === 'rug' ? RUG_SIZES.length : held.id === 'mesa_grande' ? TABLE_SIZES.length : 4);
-      if (def.place === 'wall' || held.id === 'chimenea') rot = [0, 1, 2, 3].map(i => (rot + i) % 4).find(r => g.scene.canPlace?.(tx, ty, held.id, p, r)) ?? this.rot;
+      if (def.place === 'wall' || held.id === 'chimenea') rot = [0, 1, 2, 3].map(i => (rot + i) % 4).find(r => sc.canPlace?.(tx, ty, held.id, p, r)) ?? this.rot;
       const fence = ['fence', 'gate'].includes(PIECES[held.id]?.kind);   // (la valla y su puerta no se giran: se unen a sus vecinas; y van fuera, como en el modo construir)
       if (fence) rot = 0;
-      return { tile: [tx, ty], ok: !far && (!fence || g.scene === g.world) && !!g.scene.canPlace?.(tx, ty, held.id, p, rot), far, place: held.id, rot };
+      return { tile: [tx, ty], ok: !far && (!fence || g.scene === g.world) && !!sc.canPlace?.(tx, ty, held.id, p, rot), far, place: held.id, rot, up };
     }
     for (const s of g.systems) { if (typeof s.target !== 'function') continue; let t; try { t = s.target(p, held, def); } catch (e) { reportFault(e, `${s.constructor.name}.target`); } if (t) { if (typeof t === 'object') OFFERED.set(t, s); return t; } }   // (aislado: ver game.js, hook. OFFERED: who offers it)
     if (!g.scene.harvestablesNear) return null;
@@ -552,8 +553,8 @@ export class Gathering {
     if (!t?.ok) { this.float(t?.far ? `Demasiado lejos (como mucho a ${PLACE_REACH} casillas)` : t?.why || 'Ahí no cabe', '#ffb0a0'); Audio.error(); return; }
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
     if (t.moor) g.world.moorBoat(...t.moor);   // (la barca: amarrada en el agua)
-    else if (t.free) g.scene.placeFree(id, t.fit, !!g.player.crouch); else g.scene.place(...t.tile, id, t.rot);
-    if (!t.moor && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
+    else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
+    if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);
     if (g.build.on) g.build.paid(id); else g.inv.take(g.inv.selected, 1);   // (construyendo, se pagan sus materiales)
     this.chips(t.free ? t.fit.cx : t.tile[0] + 0.5, t.free ? t.fit.cy : t.tile[1] + 0.5, 'dirt', 8);

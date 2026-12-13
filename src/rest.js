@@ -13,6 +13,7 @@ import { t } from './i18n.js';
 import { poseDur, RISE_LOCK, LIE_LEN, KID_REF, lowLie } from './posemotion.js';
 import { floorAt } from './entities.js';
 import { collide } from './physics.js';
+import { UP_H, UP_NEAR } from './world/storey.js';
 
 const END_IN = 0.15;   // m: up on a bed or a rock, the two points checked are this far in from the lying body's ends
 // Lying back from sitting on the floor: the hip stays where it sat and the head goes where the back was. If that is in a
@@ -239,6 +240,8 @@ export class Rest {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
     this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
+    const W = this.game.world;   // (on an upper floor one built, its seats and beds are up there too: world/storey.js)
+    if (z < UP_H - UP_NEAR && this.game.scene === W && W?.upstairs?.(p.x, p.y, p.z)) z += UP_H;
     this.hipAt = null;   // (floor sets it again after a floorSit or a floorLie)
     Object.assign(p, { pose, x, y, vx: 0, vy: 0, z, vz: 0, crouch: false, riseUntil: 0 });
     // (the thud when the body touches the seat, the bed or the floor: three/actors.js trFrame calls thud() as the way gets

@@ -192,7 +192,6 @@ export class BuildMode {
     // gather.pickTarget, que es quien lo coloca, libre y con su giro)
     const held = this.heldItem();
     if (held) {
-      if (up) return no('upstairs');
       if (!this.affordable(held.id)) return no('materials');
       if (!this.stationFor(held.id)) return no('station', { station: aStation(DEF(held.id).needs) });
       const tg = g.gather.target?.place === held.id ? g.gather.target : g.gather.pickTarget();
@@ -201,7 +200,6 @@ export class BuildMode {
     if (this.move) {
       const hit = this.eraseTarget(t), raw = hit && this.sceneOf(hit).at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
       if (!hit || !BUILDABLE[id]) return no('move_what');
-      if (up) return no('upstairs');
       if (watchtower(id)) return { ok: false, why: tr('why.watchtower.move') };
       if (sc.ownAt && !this.sceneOf(hit).ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
       if (!this.inReach(hit.tile)) return no('far');
@@ -373,7 +371,7 @@ export class BuildMode {
     const id = parsePlaced(sc.at(hit.layer, hit.tile[0], hit.tile[1]))[0];
     if (this.unknown(id, !sc.ownAt || sc.ownAt(hit.layer, hit.tile[0], hit.tile[1]))) return;
     const signs = id === 'signpost' && sc === g.world ? g.places.roadside.arms(hit) : null;   // (what it says goes with it: gather.js)
-    if (!g.pickUp({ tile: hit.tile, layer: hit.layer, placed: id }, true)) return;
+    if (!g.pickUp({ tile: hit.tile, layer: hit.layer, placed: id }, true, sc)) return;
     this.carry = signs ? { id, signs } : { id };
     this.pickV++;
     g.gather.chips(hit.tile[0] + 0.5, hit.tile[1] + 0.5, 'wood', 4);
@@ -535,7 +533,6 @@ export class BuildMode {
     if (id === 'wheelbarrow' && g.barrow?.loaded(tile)) { g.gather.float(tr('barrow.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (its stacks or its big things: barrow.js)
     if (id === 'cart' && (g.barrow?.loaded(tile) || g.cart?.hitched(tile))) { g.gather.float(tr(g.cart?.hitched(tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (and the cart: cart.js)
     if (CHESTS[id] && sc.chestAt(...tile)?.some(Boolean)) { g.gather.float(tr('build.empty_first', { what: CHESTS[id][1] }), '#ffb0a0'); Audio.error(); return; }
-    if (sc !== g.scene && !(PIECES[id] && !ITEMS[id])) { Audio.error(); return; }   // (furniture up on an upper floor: not yet)
     if (PIECES[id] && !ITEMS[id]) {
       const back = this.backOf(hit, id);
       if (sc.unplace(o) === false) { Audio.error(); return; }
@@ -544,7 +541,7 @@ export class BuildMode {
       if (own && sc === g.world) g.live?.tookPlaced?.(layer, tile, given);   // (taken twice at once, or not let go: whoever runs the world says so, live.js notYours)
       if (!back.length) g.gather.float(tr(PIECES[id].cost.every(([m]) => m === 'fibra') ? 'build.salvage.none' : 'build.salvage.nothing'), '#d8c3a0');
       if (sc === g.world) g.rep?.taken(layer, tile[0], tile[1], own, id);   // (from a neighbor's house: the village notices, reputation.js; pickUp does it for the rest)
-    } else if (!g.pickUp(o)) return;
+    } else if (!g.pickUp(o, false, sc)) return;
     if (watchtower(id)) this.recent.delete(`${layer}:${tile}`);
     this.pickV++;
     g.gather.chips(tile[0] + 0.5, tile[1] + 0.5, 'wood', 6);

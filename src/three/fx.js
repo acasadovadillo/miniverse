@@ -324,6 +324,7 @@ export class Fx {
           ghost = tg.model; ghostOk = tg.ok && (!b.on || b.check().ok); at = [tg.x, tg.y]; yaw = tg.a;
           // (a well says its height; the big one, also its 2 × 2, marked at that height: see scenes.js, fitWell)
           if (tg.fit?.lvl !== undefined) ghostLvl = tg.fit.lvl;
+          if (tg.up) ghostLvl = ay(tg.x, tg.y);   // (up on an upper floor: world/storey.js)
           if (tg.fit?.square) { const [sx, sy, n] = tg.fit.square; this.showTile([sx, sy], ay, ghostOk ? pulse : '#ff7a6a', n, ghostLvl); }
         }
         else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: la pala, también en rojo donde no se puede)
@@ -331,7 +332,8 @@ export class Fx {
           // (la alfombra y la mesa grande, enteras, del tamaño elegido; lo demás, arrimado al muro de detrás)
           if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
-          else if (tg.place) { const [sx, sy] = game.scene.shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
+          else if (tg.place) { const [sx, sy] = (tg.up ? game.world.upper : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
+          if (tg.up && at) ghostLvl = ay(...at);   // (up on an upper floor: world/storey.js)
         } else if (tg?.obj && game.highlight?.tree !== tg.obj && !this.view.gatherAim?.(game)) {   // (a tree, a rock or a bush has its outline instead)
           this.ring.visible = true;
           this.ring.position.set(tg.obj.x, gy(tg.obj.x, tg.obj.y) + 0.04, tg.obj.y);

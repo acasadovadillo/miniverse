@@ -704,9 +704,10 @@ export class Game {
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
-    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y)) && !o.upper && !(upHere && sc.upperAt?.(Math.floor(o.x), Math.floor(o.y)))).sort((a, b) => dist(a) - dist(b));
+    const S = upHere ? sc.upper : sc;   // (up there: what is up there, through its storey)
+    const near = (S.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!S.reaches || S.reaches(p.x, p.y, o.x, o.y)) && !o.upper).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
-    if (o) return this.inB(this.placedAction(o, true), o);
+    if (o) return this.inB(this.placedAction(o, true, S), o);
     if (upHere) return null;
     const hearth = sc.hearthNear?.(p.x, p.y);
     if (hearth) return this.inB(this.hearthAction(hearth), { tile: hearth, placed: 'chimenea' });
@@ -756,19 +757,20 @@ export class Game {
     const sees = (x, y) => !(up && inInn(x, y, 0.6)) && !(upHere && sc.upperAt(Math.floor(x), Math.floor(y))) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
     // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
-      if ((o.fixed && !this.fixedUsable(o, sc) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !sees(o.x, o.y))) continue;
+      if (o.upper && !upHere) continue;   // (what is up on an upper floor: from up there only, world/storey.js)
+      if ((o.fixed && !this.fixedUsable(o, sc) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !(o.upper ? sc.upper.reaches(p.x, p.y, o.x, o.y) : sees(o.x, o.y)))) continue;
       // (en el establo abierto se entra: sus paredes, por separado, y el tejado desde fuera)
       if (o.placed === 'establo' && o.model !== 'establo:shut') {
         const yaw = o.yaw ?? yawOf(o.rot), walls = solidsOf('establo').filter(s => s[1] < 1), roof = this.ranch.houseAround(p) === o ? [] : [[-2, 1.95, -1.5, 2, 3, 1.5]];
         for (const s of placeBoxes([...walls, ...roof], o.x, o.y, yaw)) out.push({ kind: 'placed', o, yaw, box: s });
         continue;
       }
-      if (o.layer === 'rug') { out.push({ kind: 'placed', o, box: { ...(o.obb || aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1])), y0: 0, y1: 0.06 } }); continue; }
+      if (o.layer === 'rug') { const L = o.upper ? UP_H : 0; out.push({ kind: 'placed', o, box: { ...(o.obb || aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1])), y0: L, y1: L + 0.06 } }); continue; }
       let h = hull(vehicleSolids(o.placed) || solidsOf(o.model || o.placed));
       if (!isFinite(h[0])) h = [-0.45, 0, -0.45, 0.45, 0.1, 0.45];
       // (the box of what it draws, if it draws a model: then the ray goes against its real shape)
       const a = { kind: 'placed', o, yaw: o.yaw ?? yawOf(o.rot), box: placeBoxes([h], o.x, o.y, o.yaw ?? yawOf(o.rot))[0] }, mb = this.shapeBox(a, sc);
-      if (mb) { a.box = mb; a.exact = true; }
+      if (mb) { a.box = mb; a.exact = true; } else if (o.upper) a.box = { ...a.box, y0: a.box.y0 + UP_H, y1: a.box.y1 + UP_H };
       if (o.placed === 'rod_rest') { a.exact = false; a.box = { ...a.box, hx: Math.max(0.26, a.box.hx) }; }   // (two thin sticks: its box, and wider)
       out.push(a);
     }
@@ -829,9 +831,9 @@ export class Game {
   actionFor(a) {
     switch (a.kind) {
       case 'placed': {
-        const ra = a.o.layer === 'placed' && !a.o.unknown && this.ranch.objectAction(a.o);
+        const ra = a.o.layer === 'placed' && !a.o.unknown && !a.o.upper && this.ranch.objectAction(a.o);
         if (ra && a.o.placed === 'silo' && !ra.alt) { const s = this.carry.sackFill?.(a.o); if (s) ra.alt = s; }   // (sacks: carry.js)
-        return this.inB(ra || this.placedAction(a.o), a.o);
+        return this.inB(ra || this.placedAction(a.o, false, a.o.upper ? this.world.upper : this.scene), a.o);
       }
       case 'door': return a.up ? this.upperDoorAction(a.tile) : this.doorAction(a.tile);
       case 'window': return this.windowAction(a.tile, a.up ? this.world.upper : this.scene);
@@ -871,8 +873,8 @@ export class Game {
   // Lo colocado: las estaciones se usan, en la cama te tumbas o duermes, en la silla te sientas, las luces se
   // apagan y se encienden, el cofre, el armario y la mochila se abren; lo demás se recoge (con X, lo que se usa
   // con E). hungFirst: si encima del mueble cuelga un cuadro, se recoge antes el cuadro (sin apuntar con el ratón)
-  placedAction(o, hungFirst = false) {
-    const sc = this.scene, save = () => this.onSave?.();
+  placedAction(o, hungFirst = false, sc = this.scene) {   // (sc: up on an upper floor, its storey, world/scenes.js makeUpper)
+    const save = () => this.onSave?.();
     if (o.unknown) return { text: UNKNOWN_NAME, run: () => Audio.error() };   // (de una versión más nueva: no se usa ni se recoge)
     if (o.layer === 'rug') return this.rugAction(o);
     if (o.placed === BARROW.ID) return this.barrow.parkedAction(o);   // (E pushes it, X opens it: barrow.js)
@@ -882,7 +884,7 @@ export class Game {
     const hung = hungFirst && o.layer !== 'hang' ? [o.tile, ...extraTiles(o.placed, ...o.tile, o.rot)].map(t => [t, sc.ownAt?.('hang', ...t)]).find(([, v]) => v && ITEMS[v.split('@')[0]]) : null;
     const top = hung ? { tile: hung[0], layer: 'hang', placed: hung[1].split('@')[0] } : o;
     // (lo construido, al desmontarlo, devuelve sus materiales; and only in build mode, B › Remove: xTakes)
-    const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: `${BUILDABLE[top.placed] ? 'Desmontar' : 'Recoger'} ${ITEMS[top.placed].name.toLowerCase()}`, run: () => this.pickUp(top) } : null;
+    const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: `${BUILDABLE[top.placed] ? 'Desmontar' : 'Recoger'} ${ITEMS[top.placed].name.toLowerCase()}`, run: () => this.pickUp(top, false, sc) } : null;
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
@@ -1062,15 +1064,17 @@ export class Game {
   sleep(o = null) { return this.needs.sleep(o); }
   // Devolver a la mochila algo colocado
   // carry: lo coge el modo construir para moverlo (no devuelve nada: se deja en otro sitio)
-  pickUp(o, carry = false) {
+  // Where what is put down goes: up on an upper floor, the storey over it (world/scenes.js makeUpper); else the scene
+  get placeScene() { const p = this.player, W = this.world; return this.scene === W && p && W.upstairs?.(p.x, p.y, p.z) ? W.upper : this.scene; }
+  pickUp(o, carry = false, sc = this.scene) {   // (sc: up on an upper floor, its storey: world/scenes.js makeUpper)
     if (o.fixed && !o.yard && !o.build) return false;
-    if (this.scene === this.world && o.tile && !this.world.ownAt(o.layer || 'placed', o.tile[0], o.tile[1]) && this.build.lived(o.tile)) return false;   // (of a place where somebody lives)
+    if (sc === this.world && o.tile && !this.world.ownAt(o.layer || 'placed', o.tile[0], o.tile[1]) && this.build.lived(o.tile)) return false;   // (of a place where somebody lives)
     const held = this.business?.protects(o) || this.tables?.protects(o);   // (what a business uses: business.js; a table with a game on it: tablegames.js)
     if (held) { this.gather.float(held, '#ffb0a0'); Audio.error(); return false; }
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
     if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
-    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || this.scene.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (this.scene === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
+    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || sc.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (sc === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
     // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve
     // sus materiales
     const B = BUILDABLE[o.placed] || (PIECES[o.placed] && !ITEMS[o.placed] ? PIECES[o.placed] : null);
@@ -1080,28 +1084,28 @@ export class Game {
     // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
     if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : 'No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return false; }
-    if (this.scene === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(`Vacía ${MACHINES[o.placed]?.the || 'la máquina'} antes`, '#ffb0a0'); Audio.error(); return false; }
-    if (o.placed === SACK) { if (this.scene.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (this.scene.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && this.scene.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(`Vacía ${CHESTS[o.placed][1]} antes`, '#ffb0a0'); Audio.error(); return false; }
+    if (sc === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(`Vacía ${MACHINES[o.placed]?.the || 'la máquina'} antes`, '#ffb0a0'); Audio.error(); return false; }
+    if (o.placed === SACK) { if (sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (sc.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(`Vacía ${CHESTS[o.placed][1]} antes`, '#ffb0a0'); Audio.error(); return false; }
     // (a compost bin with something in it is not moved; taken down, what is in it falls out: the compost, or what had not
     // rotted yet. The manure of an animal house is left on the ground)
-    const spill = this.scene === this.world && (o.layer || 'placed') === 'placed' && o.tile ? this.ranch.spillOf(o) : null;
+    const spill = sc === this.world && (o.layer || 'placed') === 'placed' && o.tile ? this.ranch.spillOf(o) : null;
     if (spill && carry && (o.placed === 'compost_bin' || o.placed === 'scarecrow')) { this.gather.float(t(o.placed === 'scarecrow' ? 'farm.scarecrow.undress_first' : 'farm.compost.empty_first'), '#ffb0a0'); Audio.error(); return false; }
     // (whose it was, before it goes: what came with a neighbor's house, or what you had put back there yourself)
     // (the hearth, whose chimney holds the roof: not while it does; structure.js)
     if (PIECES[o.placed] && o.tile && this.build.holds({ tile: o.tile, layer: o.layer || 'placed' })) { this.gather.float(t('build.why.holds_roof'), '#ffb0a0'); Audio.error(); return false; }
-    const W = this.scene === this.world && o.tile && o.layer ? this.world : null, own = W && (!W.ownAt || !!W.ownAt(o.layer, o.tile[0], o.tile[1]));
+    const W = sc === this.world && o.tile && o.layer ? this.world : null, own = W && (!W.ownAt || !!W.ownAt(o.layer, o.tile[0], o.tile[1]));
     // (a watchtower: not while you are in it; of one that is not new, only a part comes back, as of the pieces: build.js)
     const tall = watchtower(o.placed), back = tall ? this.build.backOf({ layer: 'placed', tile: o.tile }, o.placed) : B?.cost;
     if (tall && this.player?.tower?.key === `w:${o.tile}`) { this.gather.float(t('why.watchtower.inside'), '#ffb0a0'); Audio.error(); return false; }
     // (nothing comes back from what is no longer there in this game's copy of the world: a second press on what was aimed
     // a moment ago would give one more each time. Another player's take that has not reached this game yet is not caught)
-    if (this.scene.unplace(o) === false) return false;
+    if (sc.unplace(o) === false) return false;
     if (spill) this.gather.throwOut(...spill);
     const given = [];   // (what this take gave, kept a moment: if whoever runs the world says it was not there to take, it goes back, live.js notYours)
     if (!B) { if (!this.inv.add(id, 1)) given.push([id, 1]); }
     else if (!carry) for (const [m, n] of back) { const left = this.inv.add(m, n); if (left) this.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); }
-    if (!carry && this.scene === this.world && o.tile && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, given);
+    if (!carry && sc === this.world && o.tile && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, given);
     // (from a neighbor's house the village notices; taking again what you had given back costs again: reputation.js.
     // Here and not only in B › Remove, so picking it up with X or moving it with B › Move counts the same)
     if (W) this.rep?.taken(o.layer, o.tile[0], o.tile[1], own, id);

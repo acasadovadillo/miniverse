@@ -147,6 +147,9 @@ function upView(d) {
   });
 }
 const NO_VILLAGE = { built: {}, colliders: [] };
+// What can be put up on an upper floor: furniture and stations, not what needs the ground (wells, watchtowers, decks, the
+// waterwheel), what rolls (the wheelbarrow, the cart) nor the stairs
+const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== BARROW.ID && id !== CART.ID;
 function makeUpper(W) {
   const up = Object.create(W), views = new WeakMap();
   Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], village: NO_VILLAGE, buildAnywhere: false, reserved: null });
@@ -175,6 +178,16 @@ function makeUpper(W) {
     if (!W.upperWalk(tx, ty) || extraTiles(id, tx, ty, rot).some(t => !W.upperWalk(...t))) return false;
     if (layerOf(id) === 'floor' || id === UPPER || id === STAIRS) return false;
     return W.canPlace.call(this, tx, ty, id, player, rot);
+  };
+  // (furniture up there: as below, standing on the upper floor's tiles only; what cannot go up a storey, never)
+  up.fitFree = function (id, px, py, a, k, player) {
+    if (!upFits(id)) return { ok: false, why: tr('build.why.upstairs'), ox: px, oy: py, a, k, model: id, cx: px, cy: py, anchor: null };
+    const f = W.fitFree.call(this, id, px, py, a, k, player);
+    if (f.ok) {
+      const w = f.box, b = bounds(w), e = 0.03;
+      if (![[w.x, w.y], [b.x0 + e, b.y0 + e], [b.x1 - e, b.y0 + e], [b.x0 + e, b.y1 - e], [b.x1 - e, b.y1 - e]].every(([x, y]) => W.upperWalk(Math.floor(x), Math.floor(y)))) Object.assign(f, { ok: false, why: tr('build.why.upper_edge') });
+    }
+    return f;
   };
   up.water = () => null;
   up.wellAt = () => false;
