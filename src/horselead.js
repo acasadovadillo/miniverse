@@ -360,7 +360,7 @@ export class HorseLead {
       if (left > 0 && left < 60) { r.stopGrazing(a); S.x = a.x; S.y = a.y; a.vx = a.vy = 0; return true; }
       delete a.halt;
     }
-    if (S.far) { if (a.grazing || a.grazeAt) r.stopGrazing(a); a.vx = a.vy = 0; if (day) r.grazeFar(a, dt); return true; }   // (nobody near: it stands, and grazes as the others far away)
+    if (S.far) { if (a.grazing || a.grazeAt) r.stopGrazing(a); a.vx = a.vy = 0; if (day && (a.type === 'caballo' || GRAZE.has(a.type))) r.grazeFar(a, dt); return true; }   // (nobody near: it stands, and grazes as the others far away)
     if (!S.placed) { S.placed = true; const at = this.standBy(a, kx, ky, S.ang, size, 2.2); if (at) { S.x = at[0]; S.y = at[1]; S.ang = at[2]; } else { S.x = a.x; S.y = a.y; } }
     if (a.eating > 0) {
       a.vx = a.vy = 0;

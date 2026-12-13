@@ -35,7 +35,7 @@ export class Lasso {
   // (from WildHorses.target, the lasso in the hand, nothing being tamed)
   target(p) {
     const g = this.game, W = g.wildhorses, LD = this.LD;
-    if (this.fly) return null;
+    if (this.fly) return { tile: null, ok: false, label: '', use: () => {} };   // (the loop in the air: a second press does nothing)
     if (p.mount || p.aboard) return { tile: null, ok: false, label: t('wh.get_down') };
     const led = LD?.mine;
     if (led && !led.def.ride) return { tile: null, ok: true, label: t('lasso.release', { name: led.name }), use: () => LD.letGo() };
