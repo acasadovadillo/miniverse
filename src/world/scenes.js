@@ -5,6 +5,8 @@
 import { INN } from './inn.js';
 import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders } from './storey.js';
 import { clamp, ihash } from '../util.js';
+import { apagada } from '../opciones.js';
+const DOOR_RAIL = !apagada('planta2');   // (a doorway up on an upper floor with nothing outside: a railing across it, world/storey.js)
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
 import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist } from './village.js';
@@ -857,7 +859,8 @@ export class Overworld {
   pieceAt(tx, ty) { const v = this.at('placed', tx, ty); return v && PIECES[parsePlaced(v)[0]]; }
 
   // How worn what a player built in a tile is: 0 as new, 1 weathered, 2 worn (wear.js; what came with the world, always 0)
-  wearAt(layer, tx, ty) { return this.wear ? this.wear.at(layer, tx, ty) : 0; }
+  // (the storey over an upper floor: its own pieces' wear, 'up:<layer>'; not the ground's under them)
+  wearAt(layer, tx, ty) { return this.wear ? this.wear.at(this.isUp ? 'up:' + layer : layer, tx, ty) : 0; }
   // Contenido de un trozo con los cambios del jugador aplicados
   contentFor(cx, cy) {
     const own = wrapIndex(cx, CHUNK);
@@ -1156,7 +1159,9 @@ export class Overworld {
         if (S.some(q => stairCovers(q, tx, ty))) o.mask = 'h';
         else {
           const k = this.upper.pieceAt(tx, ty)?.kind;
-          o.mask = k === 'wall' || k === 'door' ? 0 : railMask(tx, ty, (x, y) => !this.upperWalk(x, y, S), S);
+          // (a door up there leads out onto a balcony, an upper floor's tile beyond the wall; with none, a railing across its
+          // open side, as a French window's: one does not step out into the air)
+          o.mask = k === 'wall' || (k === 'door' && !DOOR_RAIL) ? 0 : railMask(tx, ty, (x, y) => !this.upperWalk(x, y, S), S);
           for (const c of railColliders(tx, ty, o.mask)) colliders.push(c);
         }
       }
@@ -1361,7 +1366,7 @@ export class Overworld {
   }
   // Plans (plans.js): drawn, begun or gone, nothing the chunk is made of changes
   planNote(cx, cy) { this.planV++; this.note(cx, cy); }
-  planGone(d, layer, tx, ty) { const key = `${layer}:${tx},${ty}`; if (d.plan?.[key]) this.onPlanTaken?.(key); }
+  planGone(d, layer, tx, ty) { const key = `${layer}:${tx},${ty}`; if (d.plan?.[key]) this.onPlanTaken?.(this.isUp ? 'up:' + key : key); }   // (up: the storey's, d its view: up_plan)
   // One piece of the placed layer for another in its place (a window in a wall: build.js, swapFor), in one go: its tile keeps
   // its level and what was shut is open again. What came with the village or an aldea is noted as gone
   swapPiece(tx, ty, id) {

@@ -460,6 +460,7 @@ export class SmartHud {
     // (in a cave or mine of now, the cave map while you go: ui/minimap.js)
     const cave = g.scene?.kind === 'grid' && !!g.scene.seenMask;   // (in a cave you are 'inside': game.goTo)
     if (cave && mode !== 'compass' && this.moveT > 1) show('mini', SHOW.mini);
+    if (mode !== 'compass' && this.moveT > 1 && g.floorPlan?.up()) show('mini', SHOW.mini);   // (up on an upper floor: its floor plan, ui/floorplan.js)
     // (with a marked route it stays, as in GTA: where to turn is on it)
     const R = g.route;
     if (R?.active && outside) show('mini', SHOW.held);

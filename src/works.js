@@ -9,7 +9,8 @@
 //     posts and walls, then doors and windows, then roofs, the nearest to the middle first, paying each from the chests within
 //     BUILD_STATION_REACH of it. When a chest runs dry the site stops ("Site stopped: 12 planks missing") and goes on by itself
 //     once the material is there. They never build on the village's land, nor on the plot of the house in the village if the
-//     site is not its owner's (an op's), nor anybody else's plans.
+//     site is not its owner's (an op's), nor anybody else's plans. Nor what is drawn up on an upper floor (plans.js up_plan):
+//     they do not work up there, and Nilo says so when he quotes (?planta2=0: he says nothing).
 //   - The refit (src/refit.js, Nilo's catalogue: PLAN-construccion-realista §2.2): a new look for your house (wall paint, trim
 //     colour, roof), paid in coins, then REFIT_H work hours of scaffolding round it as a reform's, helped with the hammer the
 //     same way; done, game.applyRefit puts the look on the house for real (and keeps it in the save: house.style).
@@ -33,7 +34,7 @@ import { ITEMS, CHESTS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, nearX, dxOf } from './world/planet.js';
 import { inPlot, villageLand, HOUSE, HOUSE_BIG, HOUSE_FAMILY } from './world/village.js';
-import { planKey, parseKey, planned, HAMMER, siteGesture, hitsOf } from './plans.js';
+import { planKey, parseKey, planned, HAMMER, siteGesture, hitsOf, UPSTAIRS } from './plans.js';
 import { apagada } from './opciones.js';
 import { SCAFF_H } from './world/storey.js';
 import { ruleOf } from './wearrules.js';
@@ -319,14 +320,25 @@ export class Works {
     const g = this.game, q = this.quote();
     const busy = this.crewOf(me());
     if (busy) { await hud.say('Nilo', [t('crew.busy', { done: busy.s.done, n: busy.s.n, when: whenText(this.crewDoneAt(busy.s)) })]); return; }
-    if (!q) { await hud.say('Nilo', [t('crew.none')]); return; }
+    // (what is drawn up on an upper floor the crew leaves to you: they do not work up there. plans.js)
+    const upN = UPSTAIRS ? this.upstairsPlans() : 0;
+    if (!q) { await hud.say('Nilo', [upN ? t('crew.upstairs_only', { n: upN }) : t('crew.none')]); return; }
     const ok = g.money >= q.coins;
-    const pick = await hud.ask('Nilo', `${t('crew.quote', { n: q.n, coins: q.coins })} ${q.cost.length ? t('crew.materials', { what: matText(q.cost) }) : ''}`.trim(), ok ? [t('crew.yes', { coins: q.coins }), t('npc.nilo.not_now')] : [t('crew.cant', { coins: q.coins })]);
+    const pick = await hud.ask('Nilo', `${t('crew.quote', { n: q.n, coins: q.coins })} ${q.cost.length ? t('crew.materials', { what: matText(q.cost) }) : ''} ${upN ? t('crew.not_upstairs', { n: upN }) : ''}`.replace(/\s+/g, ' ').trim(), ok ? [t('crew.yes', { coins: q.coins }), t('npc.nilo.not_now')] : [t('crew.cant', { coins: q.coins })]);
     if (!ok || pick !== 0) return;
     const [cx, cy] = centre(q.rect).map(Math.floor), k = chunkKey(cx, cy), nm = g.player?.name || '';
     const paid = () => { g.addMoney(-q.coins); Audio.unlock(); hud.say('Nilo', [t('crew.hired', { when: whenText(finishAt(this.now(), q.n / CREW_RATE * 60)) })]); g.onSave?.(); };
     if (this.decides()) { this.newCrew(this.world.delta(Math.floor(cx / CHUNK), Math.floor(cy / CHUNK), true), q, me(), nm, q.coins); this.touched(k); paid(); return; }
     g.barrow.claim('site_new', k, { n: q.n, coins: q.coins, nm }, v => { if (v?.ok) paid(); else hud.toast(t('crew.changed'), 'warn'); });
+  }
+  // How many of the plans `by` or their partner drew up on an upper floor are still to build (the crew does not take them)
+  upstairsPlans(by = me()) {
+    let n = 0;
+    for (const [k, d] of this.world.deltas) if (isMap(d?.up_plan) && !k.startsWith('u:')) for (const key in d.up_plan) {
+      const r = d.up_plan[key];
+      if (isMap(r) && planned(r.id) && (r.by === by || areCouple(this.game.family?.v, r.by, by))) n++;
+    }
+    return n;
   }
   crewDoneAt(s) { return finishAt(this.now(), Math.max(0, (s.keys?.length || 0) - (s.credit || 0)) / CREW_RATE * 60); }
   // (whoever decides) The crew works: what the hours since the last look give, one piece after another
@@ -490,6 +502,12 @@ export class Works {
           const [x, y] = key.split(',').map(Number);
           if (x < R[0] || x > R[2] || y < R[1] || y > R[3] || !ruleOf(parsePlaced(d[L][key])[0])) continue;
           (d.aged ||= {})[`${L}:${key}`] = n; any = true;
+        }
+        // (and what is built up on an upper floor: wear.js up_aged)
+        if (UPSTAIRS) for (const L of ['placed', 'roof']) for (const key in d['up_' + L] || {}) {
+          const [x, y] = key.split(',').map(Number);
+          if (x < R[0] || x > R[2] || y < R[1] || y > R[3] || !ruleOf(parsePlaced(d['up_' + L][key])[0])) continue;
+          (d.up_aged ||= {})[`${L}:${key}`] = n; any = true;
         }
         if (any) w.touch(cx, cy);
       }

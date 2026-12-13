@@ -22,7 +22,7 @@ const PICK_NEAR = 14;   // (se apunta a lo que haya hasta aquí: lo que está m�
 export const REACH = 7;   // casillas de distancia a las que se puede construir
 import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
-import { planKey, PLAN_REACH, planned } from './plans.js';
+import { planKey, PLAN_REACH, planned, planAt, UPSTAIRS } from './plans.js';
 import { watchtower } from './world/tower.js';
 import { UPPER, UP_H } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, roofSwap, SPAN } from './structure.js';
@@ -239,8 +239,9 @@ export class BuildMode {
     if (!this.inWorld(sc)) return no('indoors');
     if (up && (layerOf(this.piece) === 'floor' || this.piece === 'stairs')) return no('upstairs');
     const id = this.piece, sw = this.swapFor(t);
-    // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once)
-    if (!sw && g.plans?.active && !up) { const c = g.plans.check(t, id); return c.ok ? c : no(c.code, { n: SPAN }); }
+    // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once. Up on an upper
+    // floor, in its storey (plans.js up_plan); more of the upper floor itself, below, as from the ground: ?planta2=0, at once)
+    if (!sw && g.plans?.active && (!up || UPSTAIRS)) { const c = g.plans.check(t, id, up && sc !== g.world); return c.ok ? c : no(c.code, { n: SPAN }); }
     if (!this.inReach(t)) return no('far');
     if (!(sw ? this.canPayNet(sw) : this.affordable(id))) return no('materials');
     if (!this.stationFor(id)) return no('station', { station: aStation(PIECES[id].needs) });
@@ -264,7 +265,8 @@ export class BuildMode {
   holds(hit) {
     const g = this.game, sc = this.sceneOf(hit), [x, y] = hit.tile;
     // (an upper floor with something built on it: that goes first. world/storey.js)
-    if (!hit.plan && hit.layer === 'roof' && sc === g.world && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y))) return true;
+    // (… or drawn on it up there: plans.js up_plan)
+    if (!hit.plan && hit.layer === 'roof' && sc === g.world && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y) || (UPSTAIRS && (planAt(sc._upper, 'placed', x, y) || planAt(sc._upper, 'roof', x, y))))) return true;
     if (hit.plan || hit.layer !== 'placed' || g.admin || !this.inWorld(sc) || !supportOn()) return false;
     const raw = sc.at('placed', x, y);
     if (!raw || !isSupport(parsePlaced(raw)[0])) return false;
@@ -504,7 +506,7 @@ export class BuildMode {
   removableAt(t) {
     const sc = this.scene;
     if (!t || !sc.at) return null;
-    if (!this.move && !this.up) for (const layer of ['roof', 'placed', 'floor']) { const e = this.planHit(planKey(layer, t[0], t[1])); if (e) return e; }
+    if (!this.move && (!this.up || UPSTAIRS)) for (const layer of this.up ? ['roof', 'placed'] : ['roof', 'placed', 'floor']) { const e = this.planHit(planKey(layer, t[0], t[1], this.up)); if (e) return e; }   // (up: those drawn up there, plans.js)
     for (const layer of ['roof', 'hang', 'placed']) if (sc.at(layer, t[0], t[1])) return { tile: t, layer };
     const long = sc.anchorOf?.(t[0], t[1]);
     if (long) return { tile: long, layer: 'placed' };
@@ -515,7 +517,7 @@ export class BuildMode {
   removable(t) { return this.removableAt(t)?.layer || null; }
   // A plan as something to remove: { tile, layer, plan: its entry, o, box }, or null
   planHit(key) {
-    const P = this.game.plans, e = P && this.scene === this.game.world && (P.refresh(), P.byKey.get(key));
+    const P = this.game.plans, e = P && (this.scene === this.game.world || (UPSTAIRS && this.up)) && (P.refresh(), P.byKey.get(key));
     return e ? { tile: e.tile, layer: e.layer, plan: e, o: { tile: e.tile, layer: e.layer, placed: e.id, plan: true }, box: P.boxOf(e) } : null;
   }
   // The boxes of a wall, a door, a post or a fence, to aim at it (those hidden from inside the house, not): add(box). false:
@@ -586,7 +588,7 @@ export class BuildMode {
       const gy = g.view3d.groundY(sc, c.box.x, c.box.y), t = rayHits(ray.o, ray.d, { ...c.box, y0: c.box.y0 + gy, y1: c.box.y1 + gy });
       if (t !== null && t < near) { near = t; best = c; }
     }
-    if (ray && !this.move && !this.up && g.plans?.list.length) {
+    if (ray && !this.move && (!this.up || UPSTAIRS) && g.plans?.list.length) {
       const e = g.plans.pickAt(at ? at[0] : m.x, at ? at[1] : m.y, PLAN_REACH, false, near);
       if (e) best = this.planHit(e.key);
     }

@@ -6099,5 +6099,8 @@
  "coach.boarded": "You climb into the stagecoach. Off we go!",
  "coach.skip": "Skip the journey",
  "item.stagecoach": "Stagecoach",
- "item.stagecoach.desc": "A closed coach on four spoked wheels, with glass windows, a box for the coachman and a boot behind, like the one that runs between the village and the hamlets. Parked and unhitched, its pole resting on the ground."
+ "item.stagecoach.desc": "A closed coach on four spoked wheels, with glass windows, a box for the coachman and a boot behind, like the one that runs between the village and the hamlets. Parked and unhitched, its pole resting on the ground.",
+ "build.why.go_up": "Go up to the upper floor: that is built from up there",
+ "crew.upstairs_only": "What you've drawn is up on the upper floor ({n, plural, one {# piece} other {# pieces}}). My lads don't work up there: that one's for your hammer.",
+ "crew.not_upstairs": "What's drawn upstairs ({n, plural, one {# piece} other {# pieces}}) is yours to hammer: my lads stay on the ground."
 }

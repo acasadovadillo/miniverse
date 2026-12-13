@@ -6428,5 +6428,8 @@
  "coach.skip": "Saltarse el viaje",
  "item.stagecoach": "Diligencia",
  "item.stagecoach.desc": "Un coche cerrado sobre cuatro ruedas de radios, con ventanas de cristal, pescante para el cochero y maletero detrás, como el que va del pueblo a las aldeas. Aparcada y desenganchada, con la lanza apoyada en el suelo.",
- "item.stagecoach.g": "f"
+ "item.stagecoach.g": "f",
+ "build.why.go_up": "Sube a la planta de arriba: eso se hace desde allí",
+ "crew.upstairs_only": "Lo que has trazado está en la planta de arriba ({n, plural, one {# pieza} other {# piezas}}). Mis chicos no trabajan ahí arriba: eso es cosa de tu martillo.",
+ "crew.not_upstairs": "Lo trazado arriba ({n, plural, one {# pieza} other {# piezas}}) te toca a ti con el martillo: mis chicos se quedan abajo."
 }
