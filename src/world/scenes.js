@@ -1386,9 +1386,12 @@ export class Overworld {
     return true;
   }
   // ---------- paint (src/paint.js) ----------
-  // The wall paint id of a tile (or undefined), and its trim colour, 0..4 (or undefined)
-  paintAt(tx, ty) { return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.paint?.[`${tx},${ty}`]; }
-  trimAt(tx, ty) { return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.trim?.[`${tx},${ty}`]; }
+  // The wall paint id of a tile (or undefined), and its trim colour, 0..4 (or undefined). While Nilo's catalogue is open
+  // (src/refit.js), this.look is its preview: { w: this world, paint: Map('x,y' → id), trim: Map('x,y' → i), roof, rect },
+  // drawn but never saved nor synced (it is not in any delta); the storey's and the plans' views (made from this world with
+  // Object.create) do not take it: look.w is this world only
+  paintAt(tx, ty) { const L = this.look; if (L && L.w === this) { const v = L.paint.get(`${tx},${ty}`); if (v !== undefined) return v; } return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.paint?.[`${tx},${ty}`]; }
+  trimAt(tx, ty) { const L = this.look; if (L && L.w === this) { const v = L.trim.get(`${tx},${ty}`); if (v !== undefined) return v; } return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.trim?.[`${tx},${ty}`]; }
   // Paint a tile's wall (c, a WALL_PAINTS id) or take it off (null). Its wear stays as it was. → whether anything changed
   setPaint(tx, ty, c) { return this.setTileField('paint', tx, ty, c ?? null); }
   // A door's leaf or a window's shutters: i, an index of TRIMS (0..4), or null for the house's own again

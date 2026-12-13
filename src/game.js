@@ -32,6 +32,7 @@ import { BuildMode } from './build.js';
 import { Plans } from './plans.js';
 import { Wear } from './wear.js';
 import { Works } from './works.js';
+import { Refit, cleanLook, applyLook, rectOf } from './refit.js';
 import { HousePlans } from './houseplans.js';
 import { watchtower } from './world/tower.js';
 import { TimeSystem } from './time.js';
@@ -247,6 +248,7 @@ export class Game {
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
     this.wear = this.addSystem(new Wear(this));   // what is built ages, and the hammer repairs it (src/wear.js)
     this.works = this.addSystem(new Works(this));   // the crew's sites, hiring it and the upkeep (src/works.js; after plans and wear: its hammer target is the last)
+    this.refit = this.addSystem(new Refit(this));   // Nilo's refit catalogue: your house's look, with a preview (src/refit.js)
     this.houseplans = this.addSystem(new HousePlans(this));   // house plans to lay out with B, and the Copy tool (src/houseplans.js)
     this.carry = this.addSystem(new Carry(this));   // weight and things in the arms (the default; ?inventario=casillas: the slots. Before the bow, so its hint wins)
     this.archery = this.addSystem(new Archery(this));   // el arco (antes que lo que se haga con E o con la herramienta)
@@ -419,6 +421,7 @@ export class Game {
     }
     this.ui = save.ui && typeof save.ui === 'object' ? save.ui : null;   // (the character's own of the interface: accent, its colour: ui/skin.js)
     this.house = { big: !!save.house?.big, family: !!save.house?.family, built: !!save.house?.built, v: save.house?.v ?? 1, lodger: !!save.house?.lodger };
+    { const style = cleanLook(save.house?.style); if (style) this.house.style = style; }   // (its look from Nilo's catalogue, src/refit.js: layHouse puts it back)
     // (a new game: no house, a room at Anselmo's inn; the house waits for sale: inn.js, game.buyHouse)
     const fresh = !save.inventory && !save.house;
     if (fresh) this.house.lodger = true;
@@ -482,7 +485,7 @@ export class Game {
     const out = {
       seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
-      ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}) }, money: this.money,
+      ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}), ...(this.house.style ? { style: { ...this.house.style } } : {}) }, money: this.money,
       groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
@@ -1181,7 +1184,7 @@ export class Game {
   }
   // A reform already under way: when it will be done
   async reformBusy() {
-    const e = this.works?.reformOf();
+    const e = this.works?.reformOf() || this.works?.refitOf();   // (or its new look: src/refit.js)
     if (!e) return false;
     await hud.say('Nilo', [t('npc.nilo.reform.busy', { when: this.works.whenOf(e.s) })]);
     return true;
@@ -1203,6 +1206,17 @@ export class Game {
       this.layHouse('family', false);
     } else { this.house.big = true; this.layHouse(true, false); }
     this.onSave?.();
+  }
+  // The house's new look from Nilo's catalogue (src/refit.js: at once, or when its site is done), on it for real and kept in
+  // the save (house.style: what it does not change stays as it was chosen before). → how many tiles changed
+  applyRefit(look) {
+    const L = cleanLook(look);
+    if (!L || !this.world) return 0;
+    const S = this.house.style || {};
+    this.house.style = cleanLook({ wall: L.wall ?? S.wall, trim: L.trim ?? S.trim, roof: L.roof ?? S.roof });
+    const n = applyLook(this.world, rectOf(this.houseRect()), L);
+    this.onSave?.();
+    return n;
   }
   // Nilo convierte la casa ampliada en la casa familiar: más grande, con dormitorio, cuarto de los niños, baño,
   // cocina y salón (los muebles, de cada uno)
@@ -1329,7 +1343,8 @@ export class Game {
   // materiales); un cofre con cosas se cambia de sitio dentro de la casa. furnish: con muebles.
   layHouse(size, furnish) {
     const w = this.world, H = size === 'family' ? HOUSE_FAMILY : size ? HOUSE_BIG : HOUSE, [dx, dy] = doorTile(H.x0, H.y0, size);
-    const bp = size === 'family' ? familyBlueprint({ x0: H.x0, y0: H.y0 }) : houseBlueprint({ x0: H.x0, y0: H.y0, big: size, furnish: furnish ? 'full' : 'none' });
+    const style = cleanLook(this.house?.style), roof = style?.roof ? { roof: style.roof } : {};   // (its look from Nilo's catalogue: src/refit.js)
+    const bp = size === 'family' ? familyBlueprint({ x0: H.x0, y0: H.y0, ...roof }) : houseBlueprint({ x0: H.x0, y0: H.y0, big: size, furnish: furnish ? 'full' : 'none', ...roof });
     const interior = (tx, ty) => tx > H.x0 && tx < H.x1 - 1 && ty > H.y0 && ty < H.y1 - 1;
     const clear = (tx, ty) => {
       const cur = w.ownAt('placed', tx, ty);
@@ -1398,6 +1413,8 @@ export class Game {
       const [tx, ty] = t.split(',').map(Number);
       if (!w.ownAt(layer, tx, ty)) w.place(tx, ty, id);
     }
+    // (the look chosen in Nilo's catalogue, on the walls, doors, shutters and roof the house has now: a reform keeps it)
+    if (style) applyLook(w, rectOf(H), style);
   }
   // Las camas ocupan dos casillas: lo que haya puesto donde van los pies se cambia de sitio dentro de casa
   makeRoomForBeds() {

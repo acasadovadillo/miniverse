@@ -923,6 +923,19 @@ export class World3D {
   }
   // (of the region with that key: a post reaches up to its roof, wherever the house is)
   regionLift(scene, key) { const r = this.regions.get(key); return r ? this.regionLevel(scene, r.tiles) : 0; }
+  // The refit catalogue's preview (src/refit.js, scene.look) has changed over the tiles of R ([x0, y0, x1, y1], inclusive):
+  // the chunks there (and a tile round, for the doors framed by the wall beside them) are made again, and the roofs over it.
+  // Local only: nothing is noted in the world, so nothing goes to the others
+  relook(R) {
+    if (!R) return;
+    const x0 = Math.floor((R[0] - 1) / CHUNK), x1 = Math.floor((R[2] + 1) / CHUNK), y0 = Math.floor((R[1] - 1) / CHUNK), y1 = Math.floor((R[3] + 1) / CHUNK);
+    for (const c of this.chunks.values()) { const cx = wrapIndex(c.cx, CHUNK); if (cx >= x0 && cx <= x1 && c.cy >= y0 && c.cy <= y1) c.force = true; }
+    for (const r of this.regions.values()) {
+      const b = r.box;
+      if (r.up || r.dirty || b.x0 > R[2] || b.x1 <= R[0] || b.y0 > R[3] || b.y1 <= R[1]) continue;
+      this.dropRegion(r); r.dirty = true;
+    }
+  }
   invalidateRegion(r) {
     this.dropRegion(r);
     this.regions.delete(r.key); this.regionsV++;
@@ -943,7 +956,7 @@ export class World3D {
       // (an upper floor has no roof of its own: its tiles are drawn with their chunks, upperTile; the camera goes over its railing)
       if (r.up) { this.upperRoof(scene, r, L); continue; }
       if (isUpper(scene, ...r.tiles[0])) { r.roof = new THREE.Group(); r.roof.userData.chimneys = []; this.group.add(r.roof); r.top = () => L + UP_H + RAIL_H; this.regionsV++; continue; }
-      r.roof = roofRegion(scene, r.tiles, r.key);
+      r.roof = roofRegion(lookScene(scene, r.tiles), r.tiles, r.key);   // (the refit catalogue's roof, while it is open: lookScene)
       r.roof.position.y = L;
       r.roof.userData.chimneys = r.roof.userData.chimneys.map(([x, y, z]) => [x, y + L, z]);
       const mats = [];
@@ -1142,6 +1155,13 @@ function occupied(scene, datas, today = 0) {
 }
 // Muros y tejados de un trozo (si cambian, cambian las casas)
 const isUpper = (scene, x, y) => scene.at?.('roof', x, y) === UPPER;
+// The scene a roof region is drawn from: while the refit catalogue shows a new roof on some of its tiles (src/refit.js,
+// scene.look.roof), a view of the scene that answers that roof there; else the scene itself (one test: no look, no cost)
+function lookScene(scene, tiles) {
+  const L = scene.look;
+  if (!L || L.w !== scene || !L.roof.size || !tiles.some(([x, y]) => L.roof.has(`${x},${y}`))) return scene;
+  return Object.create(scene, { at: { value: (layer, x, y) => (layer === 'roof' && L.roof.get(`${x},${y}`)) || scene.at(layer, x, y) } });
+}
 function structure(data) {
   let s = '';
   for (const o of data.objects) if (o.layer === 'roof' || (o.layer === 'placed' && PIECES[o.placed])) s += o.key + o.placed + ',';

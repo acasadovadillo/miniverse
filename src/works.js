@@ -10,6 +10,9 @@
 //     BUILD_STATION_REACH of it. When a chest runs dry the site stops ("Site stopped: 12 planks missing") and goes on by itself
 //     once the material is there. They never build on the village's land, nor on the plot of the house in the village if the
 //     site is not its owner's (an op's), nor anybody else's plans.
+//   - The refit (src/refit.js, Nilo's catalogue: PLAN-construccion-realista §2.2): a new look for your house (wall paint, trim
+//     colour, roof), paid in coins, then REFIT_H work hours of scaffolding round it as a reform's, helped with the hammer the
+//     same way; done, game.applyRefit puts the look on the house for real (and keeps it in the save: house.style).
 //   - The upkeep contract: UPKEEP_FEE coins a month (your game pays it when the month turns, or the contract ends); while it is
 //     paid, once a month everything built within UPKEEP_R of your bed is as new (wear.js aged).
 // Two hired hands are seen at work during the work hours within WORKERS_R of a site (local only, the same in every game).
@@ -19,6 +22,8 @@
 // server, which runs with nobody online) writes them and builds: a guest asks with claims (claims.js): site_new, site_help,
 // upkeep_new, upkeep_pay, upkeep_end. A guest's own changes of d.site are put back (arbitrate).
 //   reform: { kind, t0, by, nm, rect, need (minutes), help (minutes), hp: { who: minutes }, to: 'big' | 'family' }
+//   refit:  { kind, t0, by, nm, rect, need (minutes), help (minutes), hp: { who: minutes }, look: { wall, trim, roof } }
+//           (look: a WALL_PAINTS id, a TRIMS index and a roof id, each null when it stays as it is: src/refit.js cleanLook)
 //   crew:   { kind, t0, at, by, nm, rect, keys (what is left, in order), n, done, credit, stop: [[m, n]] | null, coins }
 //   upkeep: { kind, t0, by, nm, rect, paid (month), done (month) }
 // ?cuadrilla=0: no crew, no upkeep and no house plans offered here, and the reforms are at once as before; what there is in the
@@ -55,6 +60,7 @@ export const WORK_FROM = 8, WORK_TO = 20;          // Madrid hours
 const CREW_LIVE = !apagada('cuadrilla2'), LUNCH = 13, DECK = SCAFF_H;
 export const CREW_RATE = 30;                        // pieces per work hour
 export const REFORM_H = 12;                         // work hours of a reform
+export const REFIT_H = 4;                           // work hours of a refit (src/refit.js)
 export const HELP_MIN = 0.9;                        // work minutes a swing of help takes off
 export const HELP_THANKS = 30;                      // minutes of help that are remembered
 export const UPKEEP_FEE = 40, UPKEEP_R = 12;        // coins a month; tiles round your bed
@@ -68,7 +74,8 @@ const SWING_S = 0.6;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const me = () => Profile.id || 'me';
 const chunkKey = (tx, ty) => `${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`;
-const KINDS = new Set(['reform', 'crew', 'upkeep']);
+const KINDS = new Set(['reform', 'crew', 'upkeep', 'refit']);
+const HOUSE_JOB = new Set(['reform', 'refit']);   // (scaffolding round your house, helped with the hammer)
 const sound = s => isMap(s) && KINDS.has(s.kind) && typeof s.by === 'string' && Array.isArray(s.rect) && s.rect.length === 4 && s.rect.every(Number.isFinite);
 const centre = r => [(r[0] + r[2] + 1) / 2, (r[1] + r[3] + 1) / 2];
 const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'stone_column', 'bell_gable', 'limewash_wall']);
@@ -127,7 +134,7 @@ CLAIMS.site_new = (g, c, d, k, extra) => {
 };
 CLAIMS.site_help = (g, c, d, k, extra) => {
   const s = isMap(d.site) && d.site[c.id];
-  if (!sound(s) || s.kind !== 'reform' || !g.works) return false;
+  if (!sound(s) || !HOUSE_JOB.has(s.kind) || !g.works) return false;
   return g.works.addHelp(s, c.by, Math.max(0, Math.min(40, c.n | 0)), extra);
 };
 CLAIMS.upkeep_new = (g, c, d, k, extra) => {
@@ -196,6 +203,7 @@ export class Works {
   crewOf(by) { return this.list('crew').find(e => this.ours(e.s.by, by)) || null; }
   upkeepOf(by) { return this.list('upkeep').find(e => this.ours(e.s.by, by)) || null; }
   reformOf() { return this.list('reform').find(e => e.s.by === me()) || null; }
+  refitOf() { return this.list('refit').find(e => e.s.by === me()) || null; }
   touched(k) { const [cx, cy] = k.split(',').map(Number); this.world.note(cx, cy); this.v++; this.lineMemo.t = -1e9; }
   later() { this.checkT = Math.min(this.checkT, CATCH_UP_S); }
   // (live.js applyChunk) Changes of a chunk have come
@@ -241,6 +249,23 @@ export class Works {
     this.touched(k); this.scan();
     g.applyReform?.(s.to);
     if (!Profile.server) { hud.toast(t('reform.done'), 'good'); Audio.unlock(); }
+  }
+
+  // ---------- the refit (src/refit.js) ----------
+  // (the house's owner, deciding) The crew starts on the house's new look ({ wall, trim, roof }, already checked). → the site's id
+  startRefit(look) {
+    const H = this.game.houseRect(), rect = [H.x0, H.y0, H.x1 - 1, H.y1 - 1], [cx, cy] = centre(rect).map(Math.floor), d = this.world.delta(Math.floor(cx / CHUNK), Math.floor(cy / CHUNK), true), id = 'f' + randomId();
+    (d.site ||= {})[id] = { kind: 'refit', t0: this.now(), by: me(), nm: this.game.player?.name || '', rect, need: REFIT_H * 60, help: 0, hp: {}, look: { wall: look.wall ?? null, trim: look.trim ?? null, roof: look.roof ?? null } };
+    this.touched(chunkKey(cx, cy)); this.scan();
+    return id;
+  }
+  // (the owner) It is done: the house has its new look (game.applyRefit checks it again, and keeps it in the save)
+  finishRefit(id, k, s) {
+    const g = this.game, d = this.world.deltas.get(k);
+    delete d.site[id];
+    this.touched(k); this.scan();
+    g.applyRefit?.(s.look);
+    if (!Profile.server) { hud.toast(t('refit.done'), 'good'); Audio.unlock(); }
   }
 
   // ---------- hiring the crew ----------
@@ -467,7 +492,7 @@ export class Works {
     let more = false;
     for (const { id, k, s } of this.list()) {
       try {
-        if (s.kind === 'reform') { if (s.by === me() && !this.game.live?.guest && workMinutes(s.t0, now) + (s.help || 0) >= s.need) this.finishReform(id, k, s); }
+        if (HOUSE_JOB.has(s.kind)) { if (s.by === me() && !this.game.live?.guest && workMinutes(s.t0, now) + (s.help || 0) >= s.need) (s.kind === 'refit' ? this.finishRefit(id, k, s) : this.finishReform(id, k, s)); }
         else if (s.kind === 'crew') { if (this.workCrew(id, k, s, now) === 'more') more = true; }
         else if (s.kind === 'upkeep') this.keep(id, k, s);
       } catch (e) { reportFault(e, 'Works.settle'); }
@@ -512,17 +537,18 @@ export class Works {
     if (!p || g.scene !== this.world || !this.sites.size) return '';
     for (const { s } of this.list()) {
       if (s.kind === 'upkeep' || !this.ours(s.by) || this.dist(s.rect, p) > LINE_R) continue;
-      if (s.kind === 'reform') return (M.text = t('reform.line', { when: whenText(this.doneAt(s)) }));
+      if (HOUSE_JOB.has(s.kind)) return (M.text = t(s.kind === 'refit' ? 'refit.line' : 'reform.line', { when: whenText(this.doneAt(s)) }));
       return (M.text = s.stop ? (s.stop.length ? t('site.stopped', { missing: matText(s.stop) }) : t('site.blocked')) : t('crew.line', { done: s.done | 0, n: s.n | 0 }));
     }
     return '';
   }
 
   // ---------- helping, with the hammer ----------
-  // The reform site whose walls are aimed at (or that one stands by), with help still to give
+  // The reform (or refit) site whose walls are aimed at (or that one stands by), with help still to give
   helpSite(p) {
     const g = this.game, mt = g.mouseTile?.() || [Math.floor(p.x + p.face.x), Math.floor(p.y + p.face.y)];
-    for (const { id, k, s } of this.list('reform')) {
+    for (const { id, k, s } of this.list()) {
+      if (!HOUSE_JOB.has(s.kind)) continue;
       const R = s.rect, out = (x, y) => x >= R[0] - 2 && x <= R[2] + 2 && y >= R[1] - 2 && y <= R[3] + 2;
       if (this.dist(R, p) <= 3 && out(...mt) && (s.help || 0) < s.need / 2) return { id, k, s };
     }

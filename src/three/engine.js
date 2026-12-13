@@ -377,6 +377,24 @@ export class View3D {
     this.camera.lookAt(c.target);
     setViewAngle(CAM.yaw - Math.PI / 4);
   }
+  // The refit catalogue's camera (src/refit.js): round the house's middle S ({ x, y, dist, pitch }), at CAM.yaw (which the
+  // catalogue sets to the house's front and gives back on closing; the arrows still turn it). CAM's distance and pitch are not touched
+  showcase(game, scene, c, dt, ease, S) {
+    if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
+    TOWER_CUT.inside.value = 0;
+    this.camScene = scene;
+    c.target.lerp(this.from.set(S.x, this.terrain.heightAt(S.x, S.y) + 2, S.y), ease(4));
+    c.pitchNow = (c.pitchNow ?? S.pitch) + (S.pitch - (c.pitchNow ?? S.pitch)) * ease(4);
+    c.distNow = (c.distNow ?? S.dist) + (S.dist - (c.distNow ?? S.dist)) * ease(4);
+    c.low = 0;
+    if (Math.abs(this.camera.fov - 40) > 0.01) { this.camera.fov = 40; this.camera.updateProjectionMatrix(); }
+    dirOf(CAM.yaw, c.pitchNow, this.ray);
+    this.camera.position.copy(c.target).addScaledVector(this.ray, c.distNow);
+    const cp = this.camera.position;
+    cp.y = Math.max(cp.y, this.camGround(cp.x, cp.z) + 0.35);
+    this.camera.lookAt(c.target);
+    setViewAngle(CAM.yaw - Math.PI / 4);
+  }
   updateCamera(game, scene, dt, ease) {
     const c = this.cam;
     // Giro, inclinación y zoom: aceleran y frenan suave
@@ -394,6 +412,7 @@ export class View3D {
     // (in a vehicle: its own cameras, behind it or from the seat: vehicles3d.js)
     const VP = !menu && !cave && !p.down ? this.vehicles3d.seatedPose(game) : null;
     if (VP) return this.vehicles3d.camera(game, scene, c, dt, ease, VP);
+    if (game.refit?.cam && !menu && !cave && !p.down) return this.showcase(game, scene, c, dt, ease, game.refit.cam);   // (Nilo's catalogue open: the house, src/refit.js)
     if (CAM.arch && !menu && !cave && !p.down) return this.architect(game, scene, c, dt, ease);   // (build mode, from above: build.js archCam)
     if (CAM.first && !menu && !p?.down) return this.firstPerson(game, scene, c, dt);   // (on the ground, the body loose: from behind, down.js)
     if (CAM.view === 'shoulder' && !menu) return this.shoulder(game, scene, c, dt, ease, dive, cave);
