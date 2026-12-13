@@ -132,7 +132,10 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
-  fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null };
+  fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
+  jumps: null };
+// And jumps (PENDIENTES.md #7, src/jumps.js): ?jumps=0, no stunt jumps here: none searched, marked, launched or listed on the board
+// (the records in the save's races stay as they are). Local only
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

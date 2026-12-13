@@ -6031,5 +6031,18 @@
  "map.lot_sale": "Plot for sale",
  "map.lot_yours": "Your plot",
  "lots.busy": "This plot isn't for sale right now: something has been built on it.",
- "lots.busy_back": "This plot isn't for sale right now: something has been built on it. You get your coins back."
+ "lots.busy_back": "This plot isn't for sale right now: something has been built on it. You get your coins back.",
+ "jump.board": "Jumps",
+ "jump.intro": "Natural ramps by the roads, each marked with a pennant. Go over the edge fast (sprinting, galloping or driving) and the longest jump is written here.",
+ "jump.line": "Jump {n}, {m} m {dir} of the village",
+ "jump.rec": "{mode}: {who} {m} m, yours {me}",
+ "jump.rec_car": "Driving: yours {me}",
+ "jump.none": "No jumps have been found by the roads yet.",
+ "jump.go": "Mark the way to jump {n}",
+ "jump.name": "Jump {n}",
+ "jump.marked": "Way marked to jump {n}: build up speed towards the pennant",
+ "jump.result": "Jump: {m} m · {s} s",
+ "jump.record": "New record at jump {n}! (before: {old} m)",
+ "jump.first": "First mark at jump {n}: {m} m",
+ "jump.beat": "You beat {who}'s {m} m!"
 }

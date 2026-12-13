@@ -6345,5 +6345,18 @@
  "map.lot_sale": "Solar en venta",
  "map.lot_yours": "Tu solar",
  "lots.busy": "Este solar no está en venta ahora mismo: alguien ha construido en él.",
- "lots.busy_back": "Este solar no está en venta ahora mismo: alguien ha construido en él. Te devuelven las monedas."
+ "lots.busy_back": "Este solar no está en venta ahora mismo: alguien ha construido en él. Te devuelven las monedas.",
+ "jump.board": "Saltos",
+ "jump.intro": "Rampas naturales junto a los caminos, cada una señalada con un banderín. Pasa el borde deprisa (esprintando, al galope o conduciendo) y el salto más largo se apunta aquí.",
+ "jump.line": "Salto {n}, a {m} m al {dir} del pueblo",
+ "jump.rec": "{mode}: {who} {m} m, el tuyo {me}",
+ "jump.rec_car": "Conduciendo: el tuyo {me}",
+ "jump.none": "Aún no se ha encontrado ningún salto junto a los caminos.",
+ "jump.go": "Marcar el camino al salto {n}",
+ "jump.name": "Salto {n}",
+ "jump.marked": "Camino marcado al salto {n}: coge carrerilla hacia el banderín",
+ "jump.result": "Salto: {m} m · {s} s",
+ "jump.record": "¡Nuevo récord en el salto {n}! (antes: {old} m)",
+ "jump.first": "Primera marca en el salto {n}: {m} m",
+ "jump.beat": "¡Has superado los {m} m de {who}!"
 }
