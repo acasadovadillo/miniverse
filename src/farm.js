@@ -561,6 +561,7 @@ export class Farm {
     return true;
   }
   sow(tx, ty, id) {
+    if (this.lotNo(tx, ty)) return;
     const g = this.game, d = this.d(tx, ty, true);
     d.crops ||= {};
     d.crops[key(tx, ty)] = { id, grow: 0, day: this.today, hs: 0, hn: 0 };
@@ -622,7 +623,7 @@ export class Farm {
   }
   takeBell(tx, ty) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty);
-    if (!d?.cover?.[k]) return;   // (somebody else has just taken it)
+    if (!d?.cover?.[k] || this.lotNo(tx, ty)) return;   // (somebody else has just taken it)
     delete d.cover[k];
     g.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: [[CLOCHE, 1, 1]] });
     g.gather.cooldown = 0.25;
@@ -634,7 +635,7 @@ export class Farm {
   // straw: with the scythe, the wheat's straw too; quiet: without its word (the rest of a sweep)
   harvest(tx, ty, straw = 0, quiet = false) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k], crop = CROPS[c?.id], at = { x: tx + 0.5, y: ty + 0.5 };
-    if (!crop || !this.ready(c)) return 0;
+    if (!crop || !this.ready(c) || this.lotNo(tx, ty, quiet)) return 0;
     if (!quiet) g.bend?.();   // (down to the plant: game.js bend)
     const s = this.soilFor(d, k, tx, ty);
     let n = 0;
@@ -667,7 +668,7 @@ export class Farm {
   // before the weather decided, none)
   clear(tx, ty) {
     const d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k];
-    if (!c) return;
+    if (!c || this.lotNo(tx, ty)) return;
     const grown = this.age(c) >= 2, n = c.dead === 'rot' ? (c.grow < 1 ? [0, 0] : [1, 2]) : c.dead === 'frost' ? (grown ? [2, 2] : [1, 1]) : c.dead === 'drought' ? [1, 1] : c.dead === 'eaten' ? [0, 1] : [0, 0];
     if (n[1] && ITEMS[seedOf(c.id)]) this.game.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: [[seedOf(c.id), ...n]] });
     delete d.crops[k];
@@ -679,7 +680,7 @@ export class Farm {
   reapable(c) { return c?.id === 'trigo' && this.ready(c); }
   reap(tx, ty) {
     const g = this.game, f = g.player.face, [sx, sy] = Math.abs(f.x) > Math.abs(f.y) ? [0, 1] : [1, 0];
-    if (!g.gather.spend('guadana')) return;
+    if (this.lotNo(tx, ty) || !g.gather.spend('guadana')) return;
     for (const i of [0, -1, 1]) if (this.reapable(this.cropAt(tx + i * sx, ty + i * sy))) this.harvest(tx + i * sx, ty + i * sy, 1, i !== 0);
     g.gather.cooldown = REAP_CD;
     Audio.swish();
@@ -727,6 +728,8 @@ export class Farm {
     g.skills?.gain('agricultura', 0.3);
   }
   no(text) { this.game.gather.float(text, '#ffb0a0'); Audio.error(); }
+  // Somebody else's plot (lots.js): nothing is harvested, cleared, cut, sown, planted or picked there. Said (unless quiet), true
+  lotNo(tx, ty, quiet = false) { const why = this.game.lots?.why?.(tx, ty); if (why && !quiet) this.no(why); return !!why; }
 
   // ---------- what it says ----------
   // (what is under the cursor is asked every frame: a text is made again when the tile changes, and four times a second)
@@ -856,7 +859,7 @@ export class Farm {
   // Cut down a crop that is still growing: the tile stays tilled and its seed drops, to sow it again
   cut(tx, ty) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k];
-    if (!c || !g.gather.spend('guadana')) return;
+    if (!c || this.lotNo(tx, ty) || !g.gather.spend('guadana')) return;
     delete d.crops[k];
     this.forget();
     if (ITEMS[seedOf(c.id)]) g.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: [[seedOf(c.id), 1, 1]] });
@@ -874,6 +877,7 @@ export class Farm {
     return !w.collidersNear(x, y).some(c => !c.dig && (c.r !== undefined ? Math.hypot(c.x - x, c.y - y) < c.r + 0.8 : !c.rx && x > c.x0 - 0.6 && x < c.x1 + 0.6 && y > c.y0 - 0.6 && y < c.y1 + 0.6));
   }
   plantTree(tx, ty, kind) {
+    if (this.lotNo(tx, ty)) return;
     const g = this.game, d = this.d(tx, ty, true);
     d.trees ||= {};
     d.trees[key(tx, ty)] = { kind, day: this.today, ...(FRUIT[kind]?.bloom ? { from: FIRST_FRUIT } : null) };
@@ -976,7 +980,7 @@ export class Farm {
   // Sacudirlo: cae la fruta y, hasta que vuelva a salir, no se ve en el árbol. With a hive near, now and then one more
   pickFruit(o) {
     const tx = Math.floor(o.x), ty = Math.floor(o.y), d = this.d(tx, ty, true), f = FRUIT[o.kind], g = this.game;
-    if (!this.hasFruit(d, o)) return;   // (somebody else has just picked it)
+    if (!this.hasFruit(d, o) || this.lotNo(tx, ty)) return;   // (somebody else has just picked it)
     const pecks = d.pkt?.[o.key] || 0;
     const more = f.bloom && this.beesAt(tx, ty) && Math.random() < BEES.more ? 1 : 0;
     (d.picked ||= {})[o.key] = this.today;

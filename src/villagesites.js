@@ -51,8 +51,9 @@ function where(layer, k, v) {
   const m = /(-?\d+),(-?\d+)/.exec(k);
   return m ? [+m[1] + 0.5, +m[2] + 0.5] : null;
 }
-// How many things of players there are on a candidate's ground (0: free). world: what has the chunks' deltas (delta(cx, cy))
-export function siteBusy(world, c) {
+// How many things of players there are on a candidate's ground (0: free). world: what has the chunks' deltas (delta(cx, cy)).
+// skip: more layers that are nobody's building (the plots for sale, lots.js: a plot's deed and the requests)
+export function siteBusy(world, c, skip = null) {
   const area = siteArea(c);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const k of area) { const [x, y] = k.split(',').map(Number); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -61,7 +62,7 @@ export function siteBusy(world, c) {
     const d = world.delta ? world.delta(cx, cy) : world.deltas?.get?.(`${cx},${cy}`);
     if (!d) continue;
     for (const layer of Object.keys(d)) {
-      if (NATURAL.has(layer)) continue;
+      if (NATURAL.has(layer) || skip?.has(layer)) continue;
       const L = d[layer];
       if (!L || typeof L !== 'object') continue;
       for (const [k, v] of Object.entries(L)) {
@@ -85,15 +86,16 @@ export function readVillage(v) {
 }
 // The choice, from the deltas of a world and what an old game had built (old: save.projects, or null). The same answer for
 // the same deltas: the buildings and their candidates always in the same order. keep: the sites already chosen (the morning
-// look: only those still waiting are chosen)
-export function chooseSites(world, old = null, keep = null) {
+// look: only those still waiting are chosen). lots: the rectangles of the plots for sale (lots.js), which no building takes
+export function chooseSites(world, old = null, keep = null, lots = []) {
   const sites = {}, taken = [], moved = [];
+  const onLot = c => lots.some(r => overlaps(r, c.rect, 1) || c.annex.some(a => overlaps(r, a, 0)));
   for (const id of SITE_ORDER) if (keep && Number.isInteger(keep[id])) { sites[id] = keep[id]; taken.push(SITES[id][keep[id]].rect); }
   for (const id of SITE_ORDER) {
     if (id in sites) continue;
     // (what an old game had built stays where it stood, but the chapel and the law office: those move)
     if (old?.[OLD[id]] && !MOVED.has(id)) { sites[id] = 0; taken.push(SITES[id][0].rect); continue; }
-    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !siteBusy(world, c));
+    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !onLot(c) && !siteBusy(world, c));
     sites[id] = i >= 0 ? i : null;
     if (i >= 0) taken.push(SITES[id][i].rect);
     if (old?.[OLD[id]] && MOVED.has(id)) moved.push(id);
@@ -129,12 +131,13 @@ export class VillageSites {
   }
   update() {
     if (!this.game.world || !this.decides()) return;
-    if (!this.v) { this.set(chooseSites(this.world, this.old)); this.tell(); return; }
+    const lots = this.game.lots?.rects?.() || [];   // (the plots for sale: lots.js)
+    if (!this.v) { this.set(chooseSites(this.world, this.old, null, lots)); this.tell(); return; }
     const D = this.game.days;
     if (!D || (D.hour < HOUR && this.look !== -1) || this.look === D.dayIndex) return;
     this.look = D.dayIndex;
     if (!SITE_ORDER.some(id => this.v.sites[id] === null)) return;
-    const next = chooseSites(this.world, null, this.v.sites);
+    const next = chooseSites(this.world, null, this.v.sites, lots);
     if (SITE_ORDER.some(id => next.sites[id] !== this.v.sites[id])) this.set({ ...this.v, sites: next.sites });
   }
   // (a guest) The record of the world, from whoever runs it

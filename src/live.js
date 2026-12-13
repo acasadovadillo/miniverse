@@ -568,7 +568,8 @@ export class Live {
           const TR = g.traps?.arbitrate(m.c, base), free = TR ? TR.ok : base;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
           const LW = g.law?.arbitrate(m.c, open), lawful = LW ? LW.ok : open;   // (what was taken from the stalls, and the office while somebody is in the cell: law.js)
-          const TG = g.tables?.arbitrate(m.c, lawful), tab = TG ? TG.ok : lawful;   // (the table games are only whoever decides': tablegames.js)
+          const LT = g.lots?.arbitrate(peer, m.c, lawful), deeded = LT ? LT.ok : lawful;   // (the plots' deeds, and what is built on somebody else's plot: lots.js)
+          const TG = g.tables?.arbitrate(m.c, deeded), tab = TG ? TG.ok : deeded;   // (the table games are only whoever decides': tablegames.js)
           const WK = g.works?.arbitrate(m.c, tab), built = WK ? WK.ok : tab;   // (the crew's sites are only whoever decides': works.js)
           const PA = g.plans?.arbitrate(peer, m.c, built), rest = PA ? PA.ok : built, mine = [...(A ? A.ok : []), ...(VA ? VA.ok : [])];
           const W = edit ? g.wear?.arbitrate(m.c, rest) : null, ok = W ? W.ok : rest;   // (what they build is stamped here: wear.js)
@@ -578,6 +579,7 @@ export class Live {
           if (TR) this.net.send({ t: 'w', c: m.c, ops: TR.back }, conn);
           if (BZ?.back.length) this.net.send({ t: 'w', c: m.c, ops: BZ.back }, conn);
           if (LW) this.net.send({ t: 'w', c: m.c, ops: LW.back }, conn);
+          if (LT?.back.length) this.net.send({ t: 'w', c: m.c, ops: LT.back }, conn);
           if (TG) this.net.send({ t: 'w', c: m.c, ops: TG.back }, conn);
           if (PA?.back.length) this.net.send({ t: 'w', c: m.c, ops: PA.back }, conn);   // (plans of a building: plans.js)
           if (WK?.back.length) this.net.send({ t: 'w', c: m.c, ops: WK.back }, conn);
@@ -909,7 +911,7 @@ export class Live {
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
-    const save = { ...her, places1: 0, village: 0, wear: null, law: null, missions: [], deaths: null, groundDrops: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
+    const save = { ...her, places1: 0, village: 0, lots: 0, wear: null, law: null, missions: [], deaths: null, groundDrops: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
     const deltas = new Map(world.deltas);
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };
@@ -1004,12 +1006,13 @@ export class Live {
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
     // (and a vehicle's record, or what is kept in it: its model is its own, world/vehiclerec.js)
-    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy')) w.note(cx, cy);
+    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (tejados y vallas miran a sus vecinas)
     }
     try { this.game.business?.onOps(k, ops); } catch (e) { reportFault(e, 'Business.onOps'); }   // (a sale, a new business)
+    try { this.game.lots?.onOps(k, ops); } catch (e) { reportFault(e, 'Lots.onOps'); }   // (a plot bought)
     try { this.game.tables?.onOps(k, ops); } catch (e) { reportFault(e, 'TableGames.onOps'); }   // (a table game)
     try { this.game.plans?.onOps(k, ops); } catch (e) { reportFault(e, 'Plans.onOps'); }   // (plans drawn or gone, or built over)
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)

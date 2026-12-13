@@ -552,6 +552,8 @@ export class Overworld {
   digWhy(tx, ty, up) {
     const x = tx + 0.5, y = ty + 0.5, k = `${tx},${ty}`;
     if (!inPlanet(x, y)) return 'Ahí no se puede';
+    const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js. Somebody else's, never; yours, as your garden)
+    if (lot === 'no') return tr('build.why.lot_owned');
     // En el pueblo: en tu jardín y en la hierba libre sí; no en lo de los vecinos, el camino ni la plaza (townDigWhy), ni
     // en las casas (la tuya, de suelo a tejado) ni delante de una puerta, que se taparía la entrada. Su suelo es llano, a 0
     // (sin el relieve ni el agua de fuera: el estanque lo mira townDigWhy); flat: la casilla entera dentro, con sus cuatro
@@ -562,7 +564,7 @@ export class Overworld {
     const cur = this.digH(tx, ty), undo = cur !== null && (up ? cur < this.digBase(tx, ty) : cur > this.digBase(tx, ty));
     if (town && !undo) {
       const why = townDigWhy(tx, ty);
-      if (why) return villageWhy(why);
+      if (why && lot !== 'own') return villageWhy(why);
       if (this.at('floor', tx, ty) || this.at('roof', tx, ty) || ['wall', 'door'].includes(this.pieceAt(tx, ty)?.kind)) return inOwnHouse(x, y) ? 'Es tu casa' : 'Hay algo encima';
       for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (['door', 'gate'].includes(this.pieceAt(nx, ny)?.kind)) return 'Delante de la puerta no';
       if (this.animalDoorOn(tx, ty)) return 'Delante de la puerta no';
@@ -934,10 +936,14 @@ export class Overworld {
       const x = tx + 0.5, y = ty + 0.5;
       if (this.water(x, y) || this.pieceAt(tx, ty) || this.rugAt(tx, ty)) return false;
       if (this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.tilled[`${tx},${ty}`] !== undefined) return false;
-      if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y)) || townLand(tx, ty)) && !this.buildAnywhere) return false;
+      if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y)) || this.townNo(tx, ty)) && !this.buildAnywhere) return false;
+      if (!this.buildAnywhere && this.lotGate?.(tx, ty) === 'no') return false;
     }
     return true;
   }
+  // The village says no to building on this tile (townLand), but on a plot of yours (lots.js: lotGate, set by the plots for
+  // sale on the world, 'own' | 'no' | null; seen through the upper storey and the plans' overlay too, which inherit it)
+  townNo(tx, ty) { return townLand(tx, ty) && this.lotGate?.(tx, ty) !== 'own'; }
   // ¿Pisa esta casilla alguna alfombra? (las más grandes miden 4: se miran las de alrededor)
   rugAt(tx, ty) { return !!this.rugAnchor(tx, ty); }
   // La casilla en la que está guardada la alfombra que pisa esta casilla (o null)
@@ -1241,7 +1247,8 @@ export class Overworld {
     const x = tx + 0.5, y = ty + 0.5, b = this.gen.biomeAt(x, y);
     if (!inPlanet(x, y)) return false;
     if (![B.MEADOW, B.FOREST, B.PINES, B.SWAMP].includes(b) || this.water(x, y)) return false;   // (ni en lo cavado que tiene agua)
-    if (inBounds(x, y) && (!isGrass(x, y) || villageLand(tx, ty))) return false;
+    const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js)
+    if (lot === 'no' || (inBounds(x, y) && (!isGrass(x, y) || (villageLand(tx, ty) && lot !== 'own')))) return false;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (d && d.tilled[`${tx},${ty}`] !== undefined) return false;
     if (this.at('placed', tx, ty) || this.at('floor', tx, ty) || this.towerOf(tx, ty)) return false;
@@ -1268,12 +1275,13 @@ export class Overworld {
     if (extraTiles(id, tx, ty, rot).some(t => !this.canPlace(...t, 'silla', player))) return false;   // las otras casillas también tienen que caber
     const x = tx + 0.5, y = ty + 0.5, layer = layerOf(id), k = `${tx},${ty}`;
     if (!inPlanet(x, y)) return false;   // (en la costura del planeta, desde el otro lado, o más allá de un polo)
+    if (!this.buildAnywhere && this.lotGate?.(tx, ty) === 'no') return false;   // (somebody else's plot: lots.js)
     if (layer === 'rug') return this.rugFits(rugRect(tx, ty, rot));
     if (this.wellAt(x, y)) return false;   // (nothing on a well: not even a floor, which would cover its mouth and float when it goes)
     if (this.towerOf(tx, ty) || this.deckAt(x, y) !== null) return false;   // (nor on a watchtower's base, nor on a jetty or a bridge)
     if (this.water(x, y)) return false;
     // (en el pueblo, en la hierba y en las casas; las vallas y sus puertas, además, en todo tu jardín, también en el hueco del camino; en modo admin, donde sea)
-    if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || townLand(tx, ty)) && !this.buildAnywhere && !(['fence', 'gate'].includes(PIECES[id]?.kind) && inYard(x, y, 0.6))) return false;
+    if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(tx, ty)) && !this.buildAnywhere && !(['fence', 'gate'].includes(PIECES[id]?.kind) && inYard(x, y, 0.6))) return false;
     // (en el pueblo, una puerta o una puerta de valla no se pone junto a un hoyo o un montón: delante de una puerta no se
     // cava, ver digWhy, y la entrada quedaría tapada)
     if (['door', 'gate'].includes(PIECES[id]?.kind) && this.holeBeside(tx, ty)) return false;
@@ -1657,7 +1665,8 @@ export class Overworld {
     }
     for (const [x, y] of [[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]]) {
       if (this.water(x, y) && id !== 'noria' && !(id === 'rod_rest' && this.levelAt(x, y) !== null)) return res(false, 'Ahí no se puede poner');
-      if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || townLand(Math.floor(x), Math.floor(y))) && !this.buildAnywhere) return res(false, villageWhy(townDigWhy(Math.floor(x), Math.floor(y)) || 'why.dig.path'));
+      if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(Math.floor(x), Math.floor(y))) && !this.buildAnywhere) return res(false, villageWhy(townDigWhy(Math.floor(x), Math.floor(y)) || 'why.dig.path'));
+      if (!this.buildAnywhere && this.lotGate?.(Math.floor(x), Math.floor(y)) === 'no') return res(false, tr('build.why.lot_owned'));
     }
     // (nor inside a well's mouth, where its boxes leave room: it would float over the water, and over the hole once it goes)
     if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.wellAt(x, y))) return res(false, 'Ahí está el pozo');
@@ -1772,6 +1781,7 @@ export class Overworld {
       if (this.water(cx, cy)) return no(WHY.water());
       if (inBounds(cx, cy) !== town) return no(WHY.room());
       if (town && !isGrass(cx, cy) && !this.buildAnywhere) return no('En el camino y en la plaza no se puede');
+      if (!this.buildAnywhere && this.lotGate?.(qx, qy) === 'no') return no(tr('build.why.lot_owned'));   // (somebody else's plot: lots.js)
       if (this.digH(qx, qy) !== null) return no(WHY.dug());
       if (this.at('placed', qx, qy) || this.at('floor', qx, qy) || this.at('roof', qx, qy) || d?.tilled?.[t] !== undefined || d?.crops?.[t] || d?.trees?.[t]) return no(tr('why.watchtower.room'));
       if (d?.lvl?.[t] !== undefined && (this.towerOf(qx, qy) || this.wellOf(qx, qy) || this.deckOf(qx, qy))) return no(WHY.room());

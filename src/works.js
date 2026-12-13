@@ -343,12 +343,17 @@ export class Works {
     while (s.credit >= 1 && s.keys.length && built < BATCH && tries < BATCH * 3) {
       tries++;
       const key = s.keys[0], at = parseKey(key), d = at && w.deltas.get(chunkKey(at[1], at[2])), r = d?.plan?.[key];
+      // (a plot bought, lots.js: as for whoever ordered the site. Theirs or their couple's, the village says nothing; somebody else's, no)
+      const lot = at && w.lotGate ? this.lotFor(s.by, at[1], at[2]) : null;
       // (erased, someone else's, built meanwhile, or where the crew may not build: it goes from the list)
-      if (!at || !isMap(r) || !planned(r.id) || !this.ours(s.by, r.by) || w.at(...at) || villageLand(at[1], at[2]) || (inPlot(at[1], at[2]) && !this.plotOk(s.by))) { s.keys.shift(); continue; }
+      if (!at || !isMap(r) || !planned(r.id) || !this.ours(s.by, r.by) || w.at(...at) || lot === 'no' || (villageLand(at[1], at[2]) && lot !== 'own') || (inPlot(at[1], at[2]) && !this.plotOk(s.by))) { s.keys.shift(); continue; }
       const [layer, tx, ty] = at;
       let fits = true;
-      if (V) { V.skip = key; try { fits = (layer === 'roof' ? w : V).canPlace(tx, ty, r.id, null); } finally { V.skip = null; } }
-      else fits = w.canPlace(tx, ty, r.id, null);
+      w.lotWho = s.by;
+      try {
+        if (V) { V.skip = key; try { fits = (layer === 'roof' ? w : V).canPlace(tx, ty, r.id, null); } finally { V.skip = null; } }
+        else fits = w.canPlace(tx, ty, r.id, null);
+      } finally { w.lotWho = null; }
       if (!fits || (layer === 'placed' && P?.someone(tx, ty))) { s.keys.push(s.keys.shift()); if (tries > s.keys.length) { s.stop = []; break; } continue; }
       if (!r.p && !this.payNear(tx, ty, PIECES[r.id].cost)) { s.stop = this.missing(s); break; }
       delete d.plan[key];
@@ -369,6 +374,12 @@ export class Works {
     const there = new Map();
     for (const { c } of this.chestsNear(at[1] + 0.5, at[2] + 0.5)) for (const q of c) if (q && !q.trophy) there.set(q.id, (there.get(q.id) || 0) + q.n);
     return PIECES[r.id].cost.every(([m, n]) => (there.get(m) || 0) >= n);
+  }
+  // A plot bought (lots.js) as it is for who ordered a site: 'own' (theirs or their couple's), 'no' (somebody else's) or null
+  lotFor(by, tx, ty) {
+    const w = this.world;
+    w.lotWho = by;
+    try { return w.lotGate(tx, ty); } finally { w.lotWho = null; }
   }
   // (the site's own: an op, or whoever decides here)
   plotOk(by) { const L = this.game.live; return !L?.joined || by === me() || !!L.isOp?.(by); }

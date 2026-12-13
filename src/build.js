@@ -214,6 +214,7 @@ export class BuildMode {
       const hit = this.eraseTarget(t);
       if (!hit) return no('nothing');
       if (!this.reaches(hit)) return no('far');
+      if (!hit.plan && this.lotOf(hit.tile)) return no('lot_owned');   // (on somebody else's plot: lots.js)
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
     // Un mueble o una estación (o lo que se mueve): que se pueda pagar, con su estación cerca y donde quepa (lo dice
@@ -231,6 +232,7 @@ export class BuildMode {
       if (watchtower(id)) return { ok: false, why: tr('why.watchtower.move') };
       if (sc.ownAt && !this.sceneOf(hit).ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
       if (!this.inReach(hit.tile)) return no('far');
+      if (this.lotOf(hit.tile)) return no('lot_owned');
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
     if (!t) return { ok: false };
@@ -242,6 +244,7 @@ export class BuildMode {
     if (!this.inReach(t)) return no('far');
     if (!(sw ? this.canPayNet(sw) : this.affordable(id))) return no('materials');
     if (!this.stationFor(id)) return no('station', { station: aStation(PIECES[id].needs) });
+    if (sw && this.lotOf(sw.tile)) return no('lot_owned');
     if (sw) return sw.why ? no(sw.why) : { ok: true, swap: sw };
     if (!sc.canPlace(t[0], t[1], id, g.player)) return no(this.whyNot(t, id), { n: SPAN });
     return { ok: true };
@@ -249,6 +252,7 @@ export class BuildMode {
   // Why a piece does not go in a tile (the code of build.why.<code>)
   whyNot(t, id, sc = this.scene) {
     const kind = PIECES[id].kind, [x, y] = t;
+    if (!sc.buildAnywhere && sc.lotGate?.(x, y) === 'no') return 'lot_owned';   // (somebody else's plot: lots.js)
     if ((kind === 'door' || kind === 'gate') && sc.holeBeside?.(x, y)) return 'hole';
     if (!supportOn()) return PIECES[id].layer === 'roof' ? 'roof' : 'no_fit';
     if (sc.at(layerOf(id), x, y) || inWater(sc, x, y)) return 'no_fit';
@@ -353,7 +357,7 @@ export class BuildMode {
   }
   doSwap(sw) {
     const g = this.game, sc = this.scene, [x, y] = sw.tile, id = this.piece, layer = sw.layer || 'placed', own = !!sc.ownAt(layer, x, y), key = `${layer}:${x},${y}`;
-    if (!own && this.lived(sw.tile)) return false;
+    if (this.lotNo(sw.tile) || (!own && this.lived(sw.tile))) return false;
     if (!g.admin && sw.pay.length && !this.spend(sw.pay)) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return false; }
     if (!(layer === 'roof' ? sc.swapRoof(x, y, id) : sc.swapPiece(x, y, id))) return false;
     if (!g.admin) this.giveBack(sw.back);
@@ -402,7 +406,7 @@ export class BuildMode {
   }
   doPaint(c) {
     const g = this.game, sc = this.scene, B = this.brush, [x, y] = c.tile;
-    if (!sc.ownAt('placed', x, y) && this.lived(c.tile)) return false;   // (somebody's house, the inn, the office: as doSwap)
+    if (this.lotNo(c.tile) || (!sc.ownAt('placed', x, y) && this.lived(c.tile))) return false;   // (somebody's house, the inn, the office, somebody else's plot: as doSwap)
     if (c.cost.length && !this.spend(c.cost)) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return false; }
     if (B.kind === 'wall') sc.setPaint(x, y, B.id);
     else if (B.kind === 'trim') sc.setTrim(x, y, B.id);
@@ -649,7 +653,7 @@ export class BuildMode {
     if (!raw) return;
     const [id, k] = parsePlaced(raw), own = !sc.ownAt || sc.ownAt(layer, tile[0], tile[1]), o = { tile, layer, placed: id, ...(layer === 'rug' ? { rug: rugRect(tile[0], tile[1], k) } : {}), ...(own ? {} : { fixed: true, build: true }) };
     if (this.unknown(id, own)) return;
-    if (!own && this.lived(tile)) return;
+    if (this.lotNo(tile) || (!own && this.lived(tile))) return;
     if (id === 'wheelbarrow' && g.barrow?.loaded(tile)) { g.gather.float(tr('barrow.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (its stacks or its big things: barrow.js)
     if (id === 'cart' && (g.barrow?.loaded(tile) || g.cart?.hitched(tile))) { g.gather.float(tr(g.cart?.hitched(tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (and the cart: cart.js)
     if (CHESTS[id] && sc.chestAt(...tile)?.some(Boolean)) { g.gather.float(tr('build.empty_first', { what: CHESTS[id][1] }), '#ffb0a0'); Audio.error(); return; }
@@ -668,6 +672,20 @@ export class BuildMode {
     Audio.chop();
   }
   // A piece of a place where somebody lives is not taken apart, moved nor changed (explore.js): true, and it says so
+  // The plot bought by somebody else (not you nor your couple) that this tile is on: its deed, or null (lots.js; creative, the
+  // ops and a scene that is not the world: null)
+  lotOf(tile) {
+    const g = this.game, sc = this.scene;
+    if (!tile || g.scene !== g.world || sc?.buildAnywhere || sc?.lotGate?.(tile[0], tile[1]) !== 'no') return null;
+    return g.lots?.deedAt(tile[0], tile[1]) || null;
+  }
+  // …and if so, it is said and nothing is done there: built, taken down, moved, swapped or painted (true)
+  lotNo(tile) {
+    const d = this.lotOf(tile);
+    if (!d) return false;
+    this.game.gather.float(tr('lots.why.owned', { name: this.game.lots.nameOf(d) }), '#ffb0a0'); Audio.error();
+    return true;
+  }
   lived(tile) {
     const g = this.game;
     if (!g.admin && g.scene === g.world && inTavern(tile[0] + 0.5, tile[1] + 0.5)) { g.gather.float(tr('inn.why.anselmo'), '#ffb0a0'); Audio.error(); return true; }   // (the inn, both floors: Anselmo's; world/inn.js)

@@ -466,6 +466,8 @@ export class Gathering {
     }
     if (!t?.obj) { Audio.swish(); return; }
     const o = t.obj, rule = HARVEST[o.kind];
+    const lot = o.planted && g.lots?.why?.(Math.floor(o.x), Math.floor(o.y));   // (a tree planted on somebody else's plot: lots.js)
+    if (lot) { this.float(lot, '#ffb0a0'); Audio.error(); return; }
     if (!this.spend(tool || 'mano', slot)) return;
     o.hits = (o.hits || 0) + 1;
     const skill = { hacha: 'tala', pico: 'mineria', guadana: 'agricultura' }[rule.tool];

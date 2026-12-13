@@ -205,7 +205,7 @@ export class Barrow {
     if (p.boat || p.aboard) return t('carry.not_riding');
     if (p.swim || p.pose) return t('carry.cant_take_here');
     if (g.scene !== w || !o?.tile || o.fixed || o.unknown || !this.isAt(o.tile)) return t('barrow.cant_here');
-    const used = g.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js)
+    const used = g.chestlock?.why(o.tile) || g.lots?.why?.(o.tile[0], o.tile[1]);   // (another player has its window open: chestlock.js; somebody else's plot: lots.js)
     if (used) return used;
     // (on a rock, in the air or in a tower's stairs: once pushing, those are walls, and collide would throw you off at once)
     const near = w.collidersNear(o.x, o.y);
@@ -287,6 +287,8 @@ export class Barrow {
     const g = this.game, w = g.world, r = this.record(), C = g.carry;
     if (!r || !BULKY[o.placed] || g.scene !== w) return;
     if (cleanLoads(r.l).length >= LOADS) { this.say(t('barrow.full')); return; }
+    const lot = g.lots?.why?.(o.tile[0], o.tile[1]);   // (somebody else's plot: lots.js)
+    if (lot) { this.say(lot); return; }
     if (this.guest()) {
       if (!this.rec.confirmed) { this.say(t('barrow.wait')); return; }
       if (this.hostOld()) { this.say(t('barrow.server_old')); return; }
@@ -592,7 +594,8 @@ export class Barrow {
       if (c.k === 'load') {
         const R = this.findRecord(c.rec, k), tile = Array.isArray(c.tile) ? c.tile.map(Number) : null;
         const raw = tile && w.ownAt('placed', tile[0], tile[1]);
-        if (R && R.r.by === c.by && cleanLoads(R.r.l).length < LOADS && raw && raw.split('@')[0] === c.id && BULKY[c.id] && !g.carry?.reservedFor(tile, c.by)) {
+        const deed = tile && g.lots?.deedAt(tile[0], tile[1]), barred = !!deed && !g.lots.mayBuildBy(deed, c.by) && !g.live?.isOp?.(c.by);   // (somebody else's plot: lots.js)
+        if (R && R.r.by === c.by && cleanLoads(R.r.l).length < LOADS && raw && raw.split('@')[0] === c.id && BULKY[c.id] && !barred && !g.carry?.reservedFor(tile, c.by)) {
           const day = this.dayAt(tile), cq = this.cqAt(tile);
           if (w.unplace({ tile, layer: 'placed', placed: c.id }) !== false) {
             this.forget(tile);

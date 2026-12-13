@@ -127,6 +127,7 @@ import { Remarks } from './remarks.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
 import { Business, BIZ_THINGS } from './business.js';
+import { Lots } from './lots.js';
 import { Law } from './law.js';
 import { Deaths } from './deaths.js';
 import { TableGames } from './tablegames.js';
@@ -321,6 +322,7 @@ export class Game {
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)
     this.law = this.addSystem(new Law(this));   // the law: crimes, bounties, the constable and the cell (src/law.js; after neighbors and barrow)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
+    this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
     this.missions = this.addSystem(new Missions(this));   // the jobs, alone or in company (src/missions.js; after ranch, talk and live)
     this.rumours = this.addSystem(new Rumours(this));   // the places the neighbours tell you of (src/rumours.js; after places and talk)
@@ -1080,6 +1082,7 @@ export class Game {
   pickUp(o, carry = false, sc = this.scene) {   // (sc: up on an upper floor, its storey: world/scenes.js makeUpper)
     if (o.fixed && !o.yard && !o.build) return false;
     if (sc === this.world && o.tile && !this.world.ownAt(o.layer || 'placed', o.tile[0], o.tile[1]) && this.build.lived(o.tile)) return false;   // (of a place where somebody lives)
+    if ((sc === this.world || sc === this.world?.upper) && o.tile && this.build.lotNo(o.tile)) return false;   // (on somebody else's plot: lots.js)
     const held = this.business?.protects(o) || this.tables?.protects(o);   // (what a business uses: business.js; a table with a game on it: tablegames.js)
     if (held) { this.gather.float(held, '#ffb0a0'); Audio.error(); return false; }
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)

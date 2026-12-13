@@ -11,8 +11,13 @@ import { wrapIndex } from '../world/planet.js';
 
 export const LAND_RGB = [208, 96, 58], PLOT_RGB = [65, 198, 168];
 let pic = null, edges = null, v = 0, box = null;
-onVillageChange(() => { pic = null; edges = null; box = null; v++; });
+const dirty = () => { pic = null; edges = null; box = null; v++; };
+onVillageChange(dirty);
 export const landVersion = () => v;
+// The plots bought in the village (lots.js): yours and your couple's are tinted as your own land. fn(tx, ty) → true on one of
+// them, or null; set again whenever which are yours changes
+let ownLand = null;
+export function setOwnLand(fn) { ownLand = fn || null; dirty(); }
 
 // The box of tiles both cover, and which tiles are which (1: village land, 2: the plot)
 function grid() {
@@ -21,7 +26,7 @@ function grid() {
   for (const r of PLOT) { x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0); x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1); }
   x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.ceil(x1); y1 = Math.ceil(y1);
   const w = x1 - x0, h = y1 - y0, kind = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const tx = x0 + i, ty = y0 + j; kind[j * w + i] = inPlot(tx, ty) ? 2 : villageLand(tx, ty) ? 1 : 0; }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const tx = x0 + i, ty = y0 + j; kind[j * w + i] = inPlot(tx, ty) || ownLand?.(tx, ty) ? 2 : villageLand(tx, ty) ? 1 : 0; }
   return (box = { x0, y0, w, h, kind });
 }
 // What a tile is, from the same grid: 1 village land, 2 your plot, 0 free (or out of the box)

@@ -9,6 +9,36 @@ import { t } from '../i18n.js';
 const FAR = 60;
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 let WOOD = null;
+// A «for sale» board on its post (the empty house's, and the plots for sale: three/lots3d.js): a painted board, its text in one
+// or more lines ('\n'), as big as fits. → { group, text, setText(text), dispose() }; the group stands at its foot, the board's
+// faces to +z and -z
+export function saleBoard(text) {
+  WOOD ||= new THREE.MeshStandardMaterial({ color: 0x5f4e3e, roughness: 0.85 });
+  const G = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+  const draw = s => {
+    const x = cv.getContext('2d'), lines = String(s).split('\n').slice(0, 3);
+    x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#5a3a22'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 120);
+    x.fillStyle = '#8a2a1e'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    // (46 px, as the house's always was; smaller for what does not fit)
+    let px = Math.min(46, Math.floor(104 / lines.length));
+    const fit = () => { x.font = `bold ${px}px serif`; return lines.every(l => x.measureText(l).width <= 228); };
+    while (px > 12 && !fit()) px -= 2;
+    const step = px * 1.1, y0 = 66 - (step * (lines.length - 1)) / 2;
+    lines.forEach((l, i) => x.fillText(l, 128, y0 + i * step));
+    tex.needsUpdate = true;
+  };
+  draw(text);
+  G.add(box(0.09, 1.6, 0.09, WOOD, 0, 0.8, 0));
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.04), [WOOD, WOOD, WOOD, WOOD, face, face]);
+  b.position.set(0, 1.35, 0.06); b.castShadow = true; G.add(b);
+  return {
+    group: G, text,
+    setText(s) { if (s !== this.text) { this.text = s; draw(s); } },
+    dispose() { G.traverse(o => o.geometry?.dispose()); face.dispose(); tex.dispose(); },
+  };
+}
 export class InnView {
   constructor(view) { this.view = view; this.group = null; this.sleepers = []; this.lights = []; }
   // (a traveller under the blanket: a body and a head on the pillow, in each room but the lodger's)
@@ -30,15 +60,7 @@ export class InnView {
     const want = !!game.house?.lodger && !game.house.built && scene === game.world;
     if (!want) { if (this.board) this.board.visible = false; return; }
     if (!this.board) {
-      WOOD ||= new THREE.MeshStandardMaterial({ color: 0x5f4e3e, roughness: 0.85 });
-      const G = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
-      const x = cv.getContext('2d'); x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#5a3a22'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 120);
-      x.fillStyle = '#8a2a1e'; x.font = 'bold 46px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t('inn.for_sale'), 128, 66);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      G.add(box(0.09, 1.6, 0.09, WOOD, 0, 0.8, 0));
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.04), [WOOD, WOOD, WOOD, WOOD, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })]);
-      b.position.set(0, 1.35, 0.06); b.castShadow = true; G.add(b);
-      const sx = DOOR.x + 1.6, sy = DOOR.y + 1.2;
+      const G = saleBoard(t('inn.for_sale')).group, sx = DOOR.x + 1.6, sy = DOOR.y + 1.2;
       G.position.set(sx, this.view.groundY(scene, sx, sy), sy);
       this.board = G; this.view.scene.add(G);
     }

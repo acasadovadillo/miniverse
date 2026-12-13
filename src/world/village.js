@@ -231,15 +231,16 @@ function segTile(ax, ay, bx, by, tx, ty) {
   const box = (px, py) => Math.hypot(Math.max(tx - px, 0, px - tx - 1), Math.max(ty - py, 0, py - ty - 1));
   return Math.min(box(ax, ay), box(bx, by), distSeg(tx, ty, ax, ay, bx, by), distSeg(tx + 1, ty, ax, ay, bx, by), distSeg(tx, ty + 1, ax, ay, bx, by), distSeg(tx + 1, ty + 1, ax, ay, bx, by));
 }
-// Lo más cerca que pasa de una casilla el camino (con sus caminitos) y lo que andan los vecinos
-const pathToTile = (tx, ty) => {
+// Lo más cerca que pasa de una casilla el camino (con sus caminitos) y lo que andan los vecinos (exported: the plots for
+// sale, lots.js, stand by a path but never on it)
+export const pathToTile = (tx, ty) => {
   let d = Infinity;
   for (let i = 0; i + 1 < PATH.length; i++) d = Math.min(d, segTile(PATH[i][0], PATH[i][1], PATH[i + 1][0], PATH[i + 1][1], tx, ty));
   for (const [a, b] of BASE_SPURS) d = Math.min(d, segTile(a[0], a[1], b[0], b[1], tx, ty));
   for (const [a, b] of SPURS) d = Math.min(d, segTile(a[0], a[1], b[0], b[1], tx, ty));
   return d;
 };
-const walkToTile = (tx, ty) => { let d = Infinity; for (const [a, b] of WALK_EDGES) if (WALK_NODES[a] && WALK_NODES[b]) d = Math.min(d, segTile(...WALK_NODES[a], ...WALK_NODES[b], tx, ty)); return d; };
+export const walkToTile = (tx, ty) => { let d = Infinity; for (const [a, b] of WALK_EDGES) if (WALK_NODES[a] && WALK_NODES[b]) d = Math.min(d, segTile(...WALK_NODES[a], ...WALK_NODES[b], tx, ty)); return d; };
 // ¿Toca la casilla una elipse (la del estanque o la de la plaza) agrandada k veces? Por su centro, esquinas y lados
 const tileInEllipse = (tx, ty, E, k) => { for (let j = 0; j <= 2; j++) for (let i = 0; i <= 2; i++) if (Math.hypot((tx + i / 2 - E.x) / E.rx, (ty + j / 2 - E.y) / E.ry) < k) return true; return false; };
 const inRect = (tx, ty, r, m = 0, front = m) => tx >= r.x0 - m && tx < r.x1 + m && ty >= r.y0 - m && ty < r.y1 + front;

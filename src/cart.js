@@ -157,7 +157,7 @@ export class Cart {
     if (this.off) return t('cart.off');
     if (!p || g.gamemode === 'spectator' || g.scene !== w || !o?.tile || o.fixed || o.unknown || !this.isAt(o.tile)) return t('cart.cant_here');
     if (this.rec || g.barrow?.pushing) return t('carry.hands_full');
-    const used = g.chestlock?.why(o.tile);   // (another player has its window open: chestlock.js)
+    const used = g.chestlock?.why(o.tile) || g.lots?.why?.(o.tile[0], o.tile[1]);   // (another player has its window open: chestlock.js; somebody else's plot: lots.js, whose host puts back what is taken from it)
     if (used) return used;
     if (p.boat || p.aboard || p.swim || p.pose) return t('carry.cant_take_here');
     if (!a) return t('cart.no_horse');

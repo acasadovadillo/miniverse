@@ -801,6 +801,8 @@ export class Carry {
   // '' if you may take it; if not, why (for the hint and the notice)
   notYours(o) {
     const g = this.game, w = g.world;
+    const lot = o?.tile ? g.lots?.why?.(o.tile[0], o.tile[1]) : '';   // (on somebody else's plot: lots.js; also alone)
+    if (lot) return lot;
     if (!g.live?.joined || g.scene !== w || !o?.tile) return '';
     const m = this.picks(o.tile, false)?.[String(o.tile)];
     if (!Array.isArray(m) || m[0] === Profile.id) return '';
