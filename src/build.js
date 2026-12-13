@@ -7,9 +7,9 @@
 // In survival, the pieces are drawn first, for free, and the hammer builds them (plans.js): placing one here draws its plan, and
 // pressing on one already drawn hammers it. Furniture and stations, and everything in creative, are placed at once.
 import { STATIONS, aStation } from './recipes.js';
-import { PIECES, parsePlaced, layerOf } from './pieces.js';
+import { PIECES, parsePlaced, layerOf, PIPES_ON } from './pieces.js';
 import { ITEMS, CHESTS } from './items.js';
-import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite } from './art/build.js';
+import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite, pipeSprite } from './art/build.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { WALL_H, ROOF, outward, paintsAs } from './three/build3d.js';
@@ -39,7 +39,7 @@ export const SALVAGE = { tablas: 0.5, piedra: 0.75, fibra: 0, tela: 0 };
 export const salvage = cost => cost.map(([m, n]) => { const k = SALVAGE[m] ?? 0.5; return [m, k ? Math.max(1, Math.floor(n * k)) : 0]; }).filter(([, n]) => n > 0);
 // "2 planks · 1 stone" (build.mat.<material>; another material, its name)
 export const matText = (list, sign = '') => list.map(([m, n]) => sign + (has('build.mat.' + m) ? tr('build.mat.' + m, { n }) : tr('build.mat.other', { n, item: ITEMS[m] }))).join(' · ');
-export const PIECE_IDS = Object.keys(PIECES).filter(id => !ITEMS[id] || PIECES[id].palette);   // (el hogar se fabrica, como un mueble; la valla, además de fabricarse, se pone aquí)
+export const PIECE_IDS = Object.keys(PIECES).filter(id => (!ITEMS[id] || PIECES[id].palette) && (PIPES_ON || PIECES[id].kind !== 'pipe'));   // (el hogar se fabrica, como un mueble; la valla, además de fabricarse, se pone aquí. ?tuberias=0: no pipe)
 
 // Dibujo de una pieza para su icono en la paleta: el tejado, como casilla suelta (pirámide con alero por
 // los cuatro lados); el hogar, con su chimenea
@@ -54,6 +54,7 @@ export function pieceSprite(id) {
   if (p.kind === 'gate') return fenceSprite('valla', 3);
   if (p.kind === 'hearth') return hearthSprite();
   if (p.kind === 'post') return postSprite(id);
+  if (p.kind === 'pipe') return pipeSprite();
   return wallSprite(id, 3);
 }
 
@@ -237,7 +238,7 @@ export class BuildMode {
     }
     if (!t) return { ok: false };
     if (!this.inWorld(sc)) return no('indoors');
-    if (up && (layerOf(this.piece) === 'floor' || this.piece === 'stairs')) return no('upstairs');
+    if (up && (layerOf(this.piece) === 'floor' || this.piece === 'stairs' || PIECES[this.piece]?.kind === 'pipe')) return no('upstairs');   // (pipes, downstairs: pipes.js)
     const id = this.piece, sw = this.swapFor(t);
     // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once)
     if (!sw && g.plans?.active && !up) { const c = g.plans.check(t, id); return c.ok ? c : no(c.code, { n: SPAN }); }
@@ -526,6 +527,9 @@ export class BuildMode {
     else if (o.fence) {
       const m = o.mask || 0, x0 = m & 2 ? -0.5 : -0.1, x1 = m & 1 ? 0.5 : 0.1, y0 = m & 8 ? -0.5 : -0.1, y1 = m & 4 ? 0.5 : 0.1;
       add(box(o.x + (x0 + x1) / 2, o.y + (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0.9));
+    } else if (o.pipe) {   // (a pipe, low on the floor: pipes.js; its runs to the neighbours it joins, or the tile's middle)
+      const m = o.mask || 0, x0 = m & 2 ? -0.5 : -0.15, x1 = m & 1 ? 0.5 : 0.15, y0 = m & 8 ? -0.5 : -0.15, y1 = m & 4 ? 0.5 : 0.15;
+      add(box(o.x + (x0 + x1) / 2, o.y + (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, -0.05, 0.2));
     } else if (o.door) {
       const alongX = o.door === 'x', high = o.gate ? 1 : WALL_H;
       if (!o.gate && hidden(tx, ty, outward(sc, tx, ty, alongX))) return true;

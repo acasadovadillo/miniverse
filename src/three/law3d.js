@@ -43,7 +43,7 @@ export function barsTile(scene, tx, ty, emit) {
 }
 // The piece cell_door: its jambs, the bars over it, and what its leaf needs (as build3d.js doorTile)
 export function cellDoorTile(scene, tx, ty, emit) {
-  const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate'; };
+  const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };
   const X = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
   const side = outward(scene, tx, ty, X), u0 = X ? tx : ty, c = X ? ty + 0.5 : tx + 0.5, h0 = u0 + 0.5 - DOOR.half, h1 = u0 + 0.5 + DOOR.half, I = emit('iron', side);
   const box = (key, a, b, v0, v1, k) => { const B = emit(key, side); if (X) B.box(a, v0, c - k, b, v1, c + k); else B.box(c - k, v0, a, c + k, v1, b); };

@@ -11,7 +11,7 @@
 // and erasing what nobody has begun, are ordinary changes of the chunk, checked by arbitrate.
 //
 // Only logic: three/site3d.js draws plans.list (the blueprint, what is half built, the scaffolding).
-import { PIECES, layerOf } from './pieces.js';
+import { PIECES, layerOf, pipeSides, PIPE, PIPE_SIDES } from './pieces.js';
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, nearX } from './world/planet.js';
@@ -45,7 +45,7 @@ const LV_JOIN = 1.5;                 // (as scenes.js: the tiles of a house shar
 
 // Swings each piece takes
 export const HITS = {
-  suelo_madera: 1, camino: 1, valla: 1,
+  suelo_madera: 1, camino: 1, valla: 1, pipe: 1,
   suelo_piedra: 2, puerta_valla: 2, valla_piedra: 2, post: 2,
   muro_madera: 3,
   muro_entramado: 4, ventana: 4, ventana_contraventanas: 4, muro_cuadro: 4, puerta: 4, stone_pillar: 4, limewash_wall: 4,
@@ -579,7 +579,7 @@ export class Plans {
   // The height each is drawn at: the one it would have, and the tiles of a house at the same one, as scenes.js setLevel does
   levels(list) {
     const w = this.world, L = new Map(), todo = [];
-    const open = e => e.layer === 'roof' || PIECES[e.id].kind === 'post';
+    const open = e => e.layer === 'roof' || PIECES[e.id].kind === 'post' || PIECES[e.id].kind === 'pipe';
     for (const e of list) {
       // (worked out again only if the level of its tile or of one beside it has changed, or something was dug)
       const d = w.deltas.get(chunkKey(e.tx, e.ty)), lv = (x, y) => { const D = Math.floor(x / CHUNK) === Math.floor(e.tx / CHUNK) && Math.floor(y / CHUNK) === Math.floor(e.ty / CHUNK) ? d : w.deltas.get(chunkKey(x, y)); return D?.lvl?.[`${x},${y}`] ?? -50; };
@@ -647,7 +647,7 @@ export class Plans {
           at(-0.5, -0.3, 0, WALL_H); at(0.3, 0.5, 0, WALL_H); at(-0.3, 0.3, 0, 1); at(-0.3, 0.3, 1.95, WALL_H);
         }
       } else if (kind === 'door' || kind === 'gate') {
-        const solid = p => p && (kind === 'gate' ? ['fence', 'gate', 'wall', 'post'].includes(p.kind) : p.kind !== 'fence' && p.kind !== 'gate');
+        const solid = p => p && (kind === 'gate' ? ['fence', 'gate', 'wall', 'post'].includes(p.kind) : p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe');
         const X = solid(n(-1, 0)) || solid(n(1, 0)) || !(solid(n(0, -1)) || solid(n(0, 1))), T = kind === 'gate' ? 0.06 : 0.12, H = kind === 'gate' ? 1.05 : WALL_H;
         const at = (u0, u1, y0, y1, k = T) => (X ? B.push([cx + u0, y + y0, cz - k, cx + u1, y + y1, cz + k]) : B.push([cx - k, y + y0, cz + u0, cx + k, y + y1, cz + u1]));
         if (kind === 'door') { at(-0.5, -0.42, 0, H); at(0.42, 0.5, 0, H); at(-0.42, 0.42, 2.05, H); at(-0.4, 0.4, 0.02, 2.02, 0.03); } else { at(-0.5, -0.43, 0, H); at(0.43, 0.5, 0, H); for (const q of [0.26, 0.5, 0.74]) at(-0.43, 0.43, q, q + 0.09, 0.035); }
@@ -656,6 +656,13 @@ export class Plans {
         const r = PIECES[e.id].r;
         B.push([cx - r - 0.08, y, cz - r - 0.08, cx + r + 0.08, y + 0.16, cz + r + 0.08], [cx - r, y + 0.16, cz - r, cx + r, y + WALL_H, cz + r]);
         P.push([cx - r - 0.1, y, cz - r - 0.1, cx + r + 0.1, y + WALL_H, cz + r + 0.1]);
+      } else if (kind === 'pipe') {
+        // (a pipe: low, from the middle to each side it joins; pieces.js pipeSides, as three/build3d.js pipeTile draws it)
+        const s = pipeSides(V, e.tx, e.ty), r = 0.04;
+        B.push([cx - 0.06, y, cz - 0.06, cx + 0.06, y + 0.1, cz + 0.06]);
+        for (let i = 0; i < 4; i++) if (s[i]) { const [a, b] = PIPE_SIDES[i], L = s[i] === PIPE.wall ? 1 : 0.5; B.push(a ? [Math.min(cx, cx + a * L), y, cz - r, Math.max(cx, cx + a * L), y + 0.08, cz + r] : [cx - r, y, Math.min(cz, cz + b * L), cx + r, y + 0.08, Math.max(cz, cz + b * L)]); }
+        if (!s.some(Boolean)) B.push([cx - 0.4, y, cz - r, cx + 0.4, y + 0.08, cz + r]);
+        P.push([x, y - 0.05, z, x + 1, y + 0.2, z + 1]);
       } else {
         const J = p => ['fence', 'gate', 'wall', 'post'].includes(p?.kind), stone = e.id === 'valla_piedra', w0 = stone ? 0.17 : 0.06, H = stone ? 0.75 : 0.95;
         B.push([cx - w0, y, cz - w0, cx + w0, y + H, cz + w0]);

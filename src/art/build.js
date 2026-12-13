@@ -440,6 +440,19 @@ export function postSprite(id, q = 0) {
   });
 }
 
+// A water pipe (its icon): a length of dark iron on the ground with a coupling, and a riser with its elbow at one end
+export function pipeSprite(q = 0) {
+  return cached(`pipe:${q}`, () => {
+    const [c, , I] = canvas(q), iron = boxCol('#4f5254'), ring = boxCol('#6e6a62');
+    I.box(-0.5, -0.05, 0.36, 0.05, 0, 4, iron);
+    I.box(-0.06, -0.07, 0.06, 0.07, 0, 5, ring);
+    I.box(0.33, -0.06, 0.45, 0.06, 0, 22, iron);
+    I.box(0.31, -0.08, 0.47, 0.08, 22, 25, ring);
+    I.flush();
+    return outlined(c);
+  });
+}
+
 // The doorway with its bell (its icon)
 export function bellSprite(q = 0) {
   return cached(`bell:${q}`, () => {

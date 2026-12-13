@@ -83,7 +83,7 @@ const STONE_WALL = new Set(['muro_piedra', 'ashlar_wall', 'stone_column', 'bell_
 export function labourOf(id) {
   const p = PIECES[id];
   if (!p) return 0;
-  if (p.layer === 'floor' || p.kind === 'fence' || p.kind === 'gate') return 2;
+  if (p.layer === 'floor' || p.kind === 'fence' || p.kind === 'gate' || p.kind === 'pipe') return 2;
   if (p.layer === 'roof') return 3;
   if (p.kind === 'post') return 3;
   return STONE_WALL.has(id) ? 8 : 6;

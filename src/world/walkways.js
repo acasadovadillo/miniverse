@@ -12,6 +12,8 @@ export function solid(w, tx, ty, strict = false) {
   const raw = w.at('placed', tx, ty);
   if (raw) {
     const id = parsePlaced(raw)[0], kind = PIECES[id]?.kind;
+    // (a pipe too, though one walks over it: an older game, which does not know it, goes round it, and every game must find the
+    // same way; pipes.js)
     if (kind) return strict || (kind !== 'door' && kind !== 'gate');
     const place = ITEMS[id]?.place;
     if (place !== 'flat' && place !== 'rug') return true;

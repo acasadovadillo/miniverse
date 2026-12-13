@@ -5,6 +5,7 @@
 // colgados, la suya).
 import { ITEMS } from './items.js';
 import { defineNames } from './i18n.js';
+import { apagada } from './opciones.js';
 
 export const PIECES = {
   suelo_madera: { name: 'Suelo de madera', cat: 'Suelos', layer: 'floor', cost: [['tablas', 1]], needs: 'banco' },
@@ -56,8 +57,12 @@ const GLASS_PIECES = {
 };
 // (the upper floor: laid on the walls as a roof is, and walked on, up the stairs; world/storey.js)
 const STOREY_PIECES = { upper_floor: { cat: 'Tejados', layer: 'roof', cost: [['tablas', 2]], needs: 'banco' } };
-Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES);
-defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES }, 'piece');
+// (a water pipe, PLAN-construccion-realista §3.2: drawn with B and dragged like a fence, laid low along the floor or half buried
+// outside, walked over. A chain of them from beside a well to beside a sink, a basin or a tub gives it running water: pipes.js.
+// It is always known, so what is laid loads; ?tuberias=0 only leaves it out of the palette and keeps every fixture dry)
+const PIPE_PIECES = { pipe: { cat: 'Cocina y baño', layer: 'placed', kind: 'pipe', cost: [['lingote_hierro', 1], ['piedra', 1]] } };
+Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES, PIPE_PIECES);
+defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES, ...PIPE_PIECES }, 'piece');
 export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (el hogar, de la casa, se fabrica en el banco)
 
 // Capa de una cosa colocable: las piezas dicen la suya; los objetos de la mochila van en la de objetos
@@ -92,3 +97,31 @@ export function gatePair(scene, tx, ty, X) {
   if (k % 2) return -1;
   return gate(tx + ax, ty + ay) ? 1 : 0;
 }
+
+// ---------- pipes (§3.2; the network and the running water, pipes.js) ----------
+export const PIPES_ON = !apagada('tuberias');
+// What a pipe can give water to (the sink, the basin and the tub: the ones with a tap in their model)
+export const PIPE_FIXTURES = new Set(['fregadero', 'lavabo', 'banera']);
+export const PIPE_SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];   // (the bits of a mask: 1 +x, 2 -x, 4 +y, 8 -y, as a fence's)
+export const PIPE = { none: 0, pipe: 1, wall: 2, well: 3, tap: 4 };
+const kindOf = (scene, x, y) => scene.pieceAt?.(x, y)?.kind;
+const thru = k => k === 'wall' || k === 'door';
+// A sink, a basin or a tub in this tile (its own, or the foot of a tub laid by tiles)?
+export function fixtureIn(scene, x, y) {
+  const v = scene.at?.('placed', x, y);
+  if (v) return PIPE_FIXTURES.has(parsePlaced(v)[0]);
+  const a = scene.anchorOf?.(x, y), w = a && scene.at?.('placed', a[0], a[1]);
+  return !!w && PIPE_FIXTURES.has(parsePlaced(w)[0]);
+}
+// What a pipe at (tx, ty) meets on each side, PIPE_SIDES' order: another pipe; a wall or a door with a pipe on its other
+// side (it goes through: drawn into the wall, and the water goes on); a well; a fixture. The drawing (three/build3d.js
+// pipeTile), the aim (o.mask, world/scenes.js) and the network (pipes.js) read the same. taps: false, the fixtures are not
+// looked for (the network only follows the pipes and finds the wells)
+export function pipeSides(scene, tx, ty, out = [0, 0, 0, 0], taps = true) {
+  for (let i = 0; i < 4; i++) {
+    const [dx, dy] = PIPE_SIDES[i], x = tx + dx, y = ty + dy, k = kindOf(scene, x, y);
+    out[i] = k === 'pipe' ? PIPE.pipe : thru(k) && kindOf(scene, x + dx, y + dy) === 'pipe' ? PIPE.wall : k ? PIPE.none : scene.wellOf?.(x, y) ? PIPE.well : taps && fixtureIn(scene, x, y) ? PIPE.tap : PIPE.none;
+  }
+  return out;
+}
+export const pipeMask = sides => sides.reduce((m, s, i) => (s ? m | (1 << i) : m), 0);

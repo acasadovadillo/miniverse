@@ -7,7 +7,7 @@
 // (build3d.js), cut at the height it has reached; a roof, its rafters and battens. Nothing is done in a frame without changes.
 import * as THREE from 'three';
 import { Builder } from './geo.js';
-import { wallTile, doorTile, gateTile, fenceTile, postTile, floorTile, outward, WALL_H, ROOF, T as THICK, PLINTH, addRoofTri, upperTile, beamGeo } from './build3d.js';
+import { wallTile, doorTile, gateTile, fenceTile, pipeTile, postTile, floorTile, outward, WALL_H, ROOF, T as THICK, PLINTH, addRoofTri, upperTile, beamGeo } from './build3d.js';
 import { apagada } from '../opciones.js';
 import { UP_H, UP_SLAB } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
@@ -189,13 +189,13 @@ export class Site3D {
         else if (kind === 'door') doorTile(V, e.tx, e.ty, emit, ex());
         else if (kind === 'gate') gateTile(V, e.tx, e.ty, emit);
         else if (kind === 'post') postTile(V, e.tx, e.ty, e.id, emit, 0);
-        else fenceTile(V, e.tx, e.ty, e.id, emit);
+        else if (kind === 'pipe') pipeTile(V, e.tx, e.ty, emit); else fenceTile(V, e.tx, e.ty, e.id, emit);
       }
       // (where a wall has got to: in wood, the plank that closes the cut, and the studs that wait for the next ones)
       // (the rest, the face of the cut)
       const top = cut;
       if (cut < Infinity && kind !== 'wall' && kind !== 'door') {
-        const key = e.id === 'stone_pillar' ? 'wallStone' : e.id === 'stone_column' ? 'ashlarW' : e.id === 'valla_piedra' ? 'fenceStone' : e.id === 'post' ? 'timber' : 'fence';
+        const key = e.id === 'stone_pillar' ? 'wallStone' : e.id === 'stone_column' ? 'ashlarW' : e.id === 'valla_piedra' ? 'fenceStone' : e.id === 'post' ? 'timber' : kind === 'pipe' ? 'iron' : 'fence';
         for (const b of e.boxes) if (b[1] - e.y < top && b[4] - e.y > top) emit(key).box(b[0] - shift + 0.005, top - 0.02, b[2] + 0.005, b[3] - shift - 0.005, top, b[5] - 0.005, { s: 0.6, skip: 'ny px nx pz nz' });
       }
       close();
@@ -405,10 +405,10 @@ export class Site3D {
       else if (kind === 'door') doorTile(V, e.tx, e.ty, emit, ex());
       else if (kind === 'gate') gateTile(V, e.tx, e.ty, emit);
       else if (kind === 'post') postTile(V, e.tx, e.ty, e.id, emit, 0);
-      else fenceTile(V, e.tx, e.ty, e.id, emit);
+      else if (kind === 'pipe') pipeTile(V, e.tx, e.ty, emit); else fenceTile(V, e.tx, e.ty, e.id, emit);
       const top = cut;
       if (kind !== 'wall' && kind !== 'door') {
-        const key = e.id === 'stone_pillar' ? 'wallStone' : e.id === 'stone_column' ? 'ashlarW' : e.id === 'valla_piedra' ? 'fenceStone' : e.id === 'post' ? 'timber' : 'fence';
+        const key = e.id === 'stone_pillar' ? 'wallStone' : e.id === 'stone_column' ? 'ashlarW' : e.id === 'valla_piedra' ? 'fenceStone' : e.id === 'post' ? 'timber' : kind === 'pipe' ? 'iron' : 'fence';
         for (const b of e.boxes) if (b[1] - e.y < top && b[4] - e.y > top) emit(key).box(b[0] - shift + 0.005, top - 0.02, b[2] + 0.005, b[3] - shift - 0.005, top, b[5] - 0.005, { s: 0.6, skip: 'ny px nx pz nz' });
       }
       close();

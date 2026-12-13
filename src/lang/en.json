@@ -6114,5 +6114,9 @@
  "wreck.knocked": "Knocked down: pick up the rubble with E",
  "wreck.rubble.take": "Pick up the rubble ({what})",
  "wreck.rubble.clear": "Clear the rubble",
- "wreck.rubble.got": "Salvaged {what}"
+ "wreck.rubble.got": "Salvaged {what}",
+ "piece.pipe": "Water pipe",
+ "pipes.on_tap": "On tap",
+ "pipes.dry": "No running water: lay a pipe to a well",
+ "pipes.drink": "Drink from the tap"
 }

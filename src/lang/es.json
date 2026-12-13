@@ -6443,5 +6443,10 @@
  "wreck.knocked": "Derribado: recoge los escombros con E",
  "wreck.rubble.take": "Recoger los escombros ({what})",
  "wreck.rubble.clear": "Quitar los escombros",
- "wreck.rubble.got": "Aprovechas {what}"
+ "wreck.rubble.got": "Aprovechas {what}",
+ "piece.pipe": "Tubería",
+ "piece.pipe.g": "f",
+ "pipes.on_tap": "Agua corriente",
+ "pipes.dry": "Sin agua corriente: tiende una tubería hasta un pozo",
+ "pipes.drink": "Beber del grifo"
 }

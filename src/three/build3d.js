@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Builder, mat, sameClamp } from './geo.js';
 import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, thatch, artwork } from './textures.js';
-import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF } from '../pieces.js';
+import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF, pipeSides, PIPE, PIPE_SIDES } from '../pieces.js';
 import { front } from '../art/stations.js';
 import { PAL } from '../arte.js';
 import { roofShape, roofPitch, SLAB, ROOF_CAP } from '../world/roof.js';
@@ -366,7 +366,7 @@ export function beamGeo(B, p0, p1, b, n, w, d) {
 // para animarla: { tile, hinge (posición), X, outSign (hacia fuera), swing (hacia dónde se abre), side }
 export function doorTile(scene, tx, ty, emit, extras) {
   if (scene.pieceAt(tx, ty)?.bars) return cellDoorTile(scene, tx, ty, emit);   // (law3d.js)
-  const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate'; };
+  const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };
   const X = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
   const sideTiles = X ? [[tx - 1, ty], [tx + 1, ty]] : [[tx, ty - 1], [tx, ty + 1]], sideIds = sideTiles.map(([x, y]) => scene.at('placed', x, y));
   const ni = sideIds.map(v => v && parsePlaced(v)[0]).findIndex(n => PIECES[n]?.kind === 'wall' && !PIECES[n].bars), next = ni >= 0 ? parsePlaced(sideIds[ni])[0] : 'muro_madera';
@@ -516,6 +516,37 @@ function brokenFence(scene, tx, ty, emit) {
     const px = cx + (X ? along : out), pz = cz + (X ? out : along), y0 = i % 2 ? 0.035 : 0;
     B.orientedBox(px, pz, 0.62 + r * 0.3, 0.1, y0, y0 + 0.034, yaw0 + (r - 0.5) * 1.1, { s: 0.5 });
   }
+}
+
+// ---------- pipes (§3.2, pipes.js) ----------
+// A lead-grey iron pipe: along the floor inside a house, half buried in the ground outside; a coupling in the middle of each
+// tile. Towards each side it joins (pieces.js pipeSides): to the tile's edge for another pipe; on into a wall, to its middle
+// (the one on the other side meets it there, hidden in the wall); to the edge and up for a well (into its stonework) or a
+// sink, a basin or a tub (to its tap, behind it). Alone, a short length across the tile
+const PIPE_R = 0.035, PIPE_SEEN = new Array(4);
+export function pipeTile(scene, tx, ty, emit) {
+  const B = emit('iron', 'free'), cx = tx + 0.5, cz = ty + 0.5, inside = !!scene.at?.('floor', tx, ty);
+  // (outside, the tile's level is its highest corner, world/scenes.js levelFor: down to the ground as it is in its middle)
+  const L = inside ? 0 : scene.levelAt?.(cx, cz, true) ?? 0, G = inside ? 0 : scene.digH?.(tx, ty) ?? scene.groundRaw?.(cx, cz) ?? L;
+  const y0 = inside ? FLOOR_H : Math.max(-1.5, Math.min(0, G - L)) - 0.03, y1 = y0 + PIPE_R * 2, s = pipeSides(scene, tx, ty, PIPE_SEEN), r = PIPE_R;
+  let n = 0;
+  for (let i = 0; i < 4; i++) {
+    if (!s[i]) continue;
+    n++;
+    const [dx, dz] = PIPE_SIDES[i], L = s[i] === PIPE.wall ? 1 : 0.5, e = s[i] === PIPE.well || s[i] === PIPE.tap ? 0.44 : L;
+    B.box(dx ? Math.min(cx, cx + dx * e) : cx - r, y0, dz ? Math.min(cz, cz + dz * e) : cz - r, dx ? Math.max(cx, cx + dx * e) : cx + r, y1, dz ? Math.max(cz, cz + dz * e) : cz + r, { s: 0.6, skip: 'ny' });
+    if (s[i] === PIPE.well || s[i] === PIPE.tap) {
+      // (the elbow and the riser, up the side of the well or to the back of the fixture, with a flange where it goes in)
+      const top = s[i] === PIPE.well ? 0.62 : 0.78, ex = cx + dx * e, ez = cz + dz * e;
+      B.box(ex - r - 0.01, y0 - 0.005, ez - r - 0.01, ex + r + 0.01, y1 + 0.02, ez + r + 0.01, { s: 0.6, skip: 'ny' });
+      B.box(ex - r, y1, ez - r, ex + r, top, ez + r, { s: 0.6, skip: 'ny' });
+      B.box(ex - r - 0.02, top - 0.03, ez - r - 0.02, ex + r + 0.02, top + 0.01, ez + r + 0.02, { s: 0.6 });
+    }
+  }
+  if (!n) B.box(cx - 0.4, y0, cz - r, cx + 0.4, y1, cz + r, { s: 0.6, skip: 'ny' });
+  // (the coupling, a little fatter; where three or four meet, a cross)
+  const c = r + 0.014;
+  B.roundBox(cx - c, y0 - 0.01, cz - c, cx + c, y1 + 0.012, cz + c, 0.012, { s: 0.7 });
 }
 const ihash2 = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
