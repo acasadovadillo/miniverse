@@ -6010,7 +6010,7 @@
  "item.corn_sheaf": "Maize sheaf",
  "item.corn_sheaf.desc": "Dry maize stalks tied round a post, with a cob or two still in its husk.",
  "item.harvest_garland": "Harvest garland",
- "item.harvest_garland.desc": "Two tall posts with a bunch of wheat on each and a swag of dried leaves and ears hung between them; you walk under it.",
+ "item.harvest_garland.desc": "Two tall posts with a bunch of wheat on each and a swag of dried leaves and ears hung between them.",
  "item.harvest_cart": "Harvest cart",
  "item.harvest_cart.desc": "A farm cart unhitched and dressed for the harvest: straw, pumpkins, maize and garlands. Two tiles long; just for show.",
  "item.apple_basket": "Apple baskets",
@@ -6020,5 +6020,6 @@
  "harvest.contest.win": "The judges weigh your pumpkin: {kg} kg. It's the biggest in the village! First prize: {coins} coins.",
  "harvest.contest.place2": "The judges weigh your pumpkin: {kg} kg. Second place and {coins} coins; {who}'s won with {top} kg.",
  "harvest.contest.place3": "The judges weigh your pumpkin: {kg} kg. Third place and {coins} coins; {who}'s won with {top} kg.",
- "harvest.contest.lose": "The judges weigh your pumpkin: {kg} kg. Not this year: {who}'s won with {top} kg."
+ "harvest.contest.lose": "The judges weigh your pumpkin: {kg} kg. Not this year: {who}'s won with {top} kg.",
+ "harvest.contest.trial": "(A festival out of its dates: just for a look, no prize.)"
 }

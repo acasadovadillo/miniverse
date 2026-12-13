@@ -18,9 +18,12 @@ const md = (m, d) => m * 100 + d;
 let forced = opcion('fiesta') || null;
 // (the console's and ?fiesta's: an id of FESTIVALS, 'none', or null for the calendar)
 export function forceFestival(id = null) { forced = id || null; return festivalOn(); }
-// The festival on a day (Madrid ms), or null
-export function festivalOn(ms = madridMs()) {
-  if (forced) return FESTIVALS.find(f => f.id === forced) || null;
+// Is the festival forced (a look only: no prizes, and what the game does by the calendar goes on as on any day)?
+export const festivalForced = () => !!forced;
+// The festival on a day (Madrid ms), or null. real: by the calendar alone, never the forced one (for what changes the game
+// and must be the same for every player: the fair's days, the neighbours' show schedule)
+export function festivalOn(ms = madridMs(), real = false) {
+  if (forced && !real) return FESTIVALS.find(f => f.id === forced) || null;
   const D = new Date(ms), k = md(D.getUTCMonth() + 1, D.getUTCDate());
   return FESTIVALS.find(f => {
     const a = md(...f.from), b = md(...f.to);

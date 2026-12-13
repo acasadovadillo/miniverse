@@ -6328,7 +6328,7 @@
  "item.corn_sheaf.desc": "Cañas secas de maíz atadas alrededor de un poste, con alguna mazorca aún en su hoja.",
  "item.harvest_garland": "Guirnalda de la cosecha",
  "item.harvest_garland.g": "f",
- "item.harvest_garland.desc": "Dos postes altos con un manojo de trigo en cada uno y una guirnalda de hojas secas y espigas colgada entre ellos; se pasa por debajo.",
+ "item.harvest_garland.desc": "Dos postes altos con un manojo de trigo en cada uno y una guirnalda de hojas secas y espigas colgada entre ellos.",
  "item.harvest_cart": "Carro de la cosecha",
  "item.harvest_cart.g": "m",
  "item.harvest_cart.desc": "Un carro de labranza sin enganchar y engalanado para la cosecha: paja, calabazas, maíz y guirnaldas. Ocupa dos casillas; es de adorno.",
@@ -6340,5 +6340,6 @@
  "harvest.contest.win": "El jurado pesa tu calabaza: {kg} kg. ¡Es la más grande del pueblo! Primer premio: {coins} monedas.",
  "harvest.contest.place2": "El jurado pesa tu calabaza: {kg} kg. Segundo puesto y {coins} monedas; gana {who} con {top} kg.",
  "harvest.contest.place3": "El jurado pesa tu calabaza: {kg} kg. Tercer puesto y {coins} monedas; gana {who} con {top} kg.",
- "harvest.contest.lose": "El jurado pesa tu calabaza: {kg} kg. Este año no ha podido ser: gana {who} con {top} kg."
+ "harvest.contest.lose": "El jurado pesa tu calabaza: {kg} kg. Este año no ha podido ser: gana {who} con {top} kg.",
+ "harvest.contest.trial": "(Una fiesta fuera de fecha: solo para verla, sin premio.)"
 }

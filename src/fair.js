@@ -28,7 +28,7 @@ export class Fair {
     const D = this.game.days;
     if (!D) return false;
     const h = D.localHour, day = D.realDay ?? 0;
-    return h >= FAIR.HOURS[0] && h < FAIR.HOURS[1] && (((day % FAIR.EVERY) + FAIR.EVERY) % FAIR.EVERY < FAIR.STAYS || !!festivalOn());
+    return h >= FAIR.HOURS[0] && h < FAIR.HOURS[1] && (((day % FAIR.EVERY) + FAIR.EVERY) % FAIR.EVERY < FAIR.STAYS || !!festivalOn(undefined, true));
   }
   // Its booths: [{ kind, x, y, yaw }] (worked out once, where there is room)
   booths() {

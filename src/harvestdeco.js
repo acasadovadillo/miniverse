@@ -11,6 +11,8 @@ import { CHUNK } from './world/gen.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
+import { festivalForced } from './festivals.js';
+import { dxOf } from './world/planet.js';
 import { ihash } from './util.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
@@ -24,13 +26,17 @@ const yawTo = (x, y, fx, fy) => Math.atan2(fx - x, fy - y);   // (the model's fr
 
 // ---------- what never changes while the village does not ----------
 let fixed = null;
-function staticPart() {
-  const sig = JSON.stringify(getVillage());
+function staticPart(w) {
+  const cols = (w?.village?.colliders || []).filter(c => !c.pond);
+  const sig = JSON.stringify(getVillage()) + `#${cols.length}`;
   if (fixed?.sig === sig) return fixed;
   const [px, py] = WALK_NODES.plaza, sx = px, sy = py - 1.6;   // (the show's performer: shows.js; the crowd, south of it)
   const rects = [STALL, ...['market_a', 'market_b'].map(id => siteOf(id)?.rect).filter(Boolean)];
   const discs = [[BOARD.x, BOARD.y, 1], [17.5, 26.5, 0.8], [19.5, 20.5, 0.8], [22.5, 20.5, 0.8], [NILO.x, NILO.y, 1.4], [PUMP.x + 0.5, PUMP.y + 0.5, 1.2]];
   if (hasBuilding('fountain')) discs.push([FOUNTAIN.x, FOUNTAIN.y, 2.1]);
+  // (and every other thing the village stands about, as its colliders say: the tavern's sign, the law office's and the
+  // clinic's, Bruno's anvil, the garden's trees...)
+  for (const c of cols) if (c.r !== undefined) discs.push([c.x, c.y, c.r + 0.5]);
   const clear = (x, y) => {
     const d = Math.hypot(x - sx, y - sy);
     if (d < 1.8 || (d < 4.8 && y > sy - 0.8)) return false;
@@ -55,16 +61,21 @@ function staticPart() {
   if (WALK_NODES.tavern_door) doors.push([WALK_NODES.tavern_door[0], Math.max(TAVERN.y1 + 0.5, WALK_NODES.tavern_door[1] - 0.4)]);
   const doorSpots = [];
   for (const [x, y] of doors) for (const s of [-1, 1]) {
-    const at = [[1.6, 0], [2.6, 0], [1.6, 1], [2.6, 1]].map(([dx, dy]) => [Math.floor(x + s * dx), Math.floor(y + dy)]).find(([tx, ty]) => !inPlot(tx, ty) && okWhy(townDigWhy(tx, ty)));
+    const at = [[1.6, 0], [2.6, 0], [1.6, 1], [2.6, 1]].map(([dx, dy]) => [Math.floor(x + s * dx), Math.floor(y + dy)]).find(([tx, ty]) => tileOk(tx, ty));
     if (at) doorSpots.push({ tx: at[0], ty: at[1], x: at[0] + 0.5, y: at[1] + 0.5, side: s });
   }
   // (at both ends of each stall: Rosa's and the market's)
   const stallSpots = [];
   for (const R of rects) for (const [tx, s] of [[R.x0 - 1, 1], [R.x1, -1]]) {
     const ty = R.y0;
-    if (!inPlot(tx, ty) && okWhy(townDigWhy(tx, ty))) stallSpots.push({ tx, ty, x: tx + 0.5 + s * 0.12, y: ty + 0.5, yaw: s * Math.PI / 2 });
+    if (tileOk(tx, ty)) stallSpots.push({ tx, ty, x: tx + 0.5 + s * 0.12, y: ty + 0.5, yaw: s * Math.PI / 2 });
   }
-  fixed = { sig, ring, doorSpots, stallSpots, tileOk, stage: [sx, sy] };
+  // (what a swag hung high may not pass through: a house's, the tavern's or another village building's tiles, or a tall thing
+  // of the village's)
+  const poles = cols.filter(c => c.r !== undefined).map(c => [c.x, c.y, c.r + 0.3]);
+  const HIGH = ['why.dig.tavern', 'why.dig.chapel', 'why.dig.law_office', 'why.dig.clinic'];
+  const overOk = (x, y) => { const why = townDigWhy(Math.floor(x), Math.floor(y)); return !why.startsWith('why.dig.house') && !HIGH.includes(why) && poles.every(([cx, cy, r]) => Math.hypot(x - cx, y - cy) >= r); };
+  fixed = { sig, ring, doorSpots, stallSpots, tileOk, overOk, stage: [sx, sy] };
   return fixed;
 }
 
@@ -78,28 +89,34 @@ function busy(w, tx, ty) {
 }
 
 // ---------- the layout ----------
-let laid = null;
+let laid = null, laidN = 0;
 // What goes where now: { items: [{ name, x, y, yaw, up }], posts: [[x, y]], swags: [[i, j]], table: { x, y } | null }. Cached:
 // laid out again only when the village or the tiles it looks at change
 export function harvestLayout(w) {
-  const S = staticPart(), all = [...S.ring, ...S.doorSpots, ...S.stallSpots];
+  const S = staticPart(w), all = [...S.ring, ...S.doorSpots, ...S.stallSpots];
   let sig = S.sig + '|';
   for (const c of all) sig += busy(w, c.tx, c.ty) ? '1' : '0';
-  if (laid?.sig === sig) return laid;
+  // (and the tiles under the swags and beside the cart, which may lie outside those: as they were when it was laid out)
+  if (laid?.base === sig && laid.under.every(([tx, ty, b]) => busy(w, tx, ty) === b)) return laid;
+  const under = new Map(), busyUnder = (tx, ty) => { const k = `${tx},${ty}`; if (!under.has(k)) under.set(k, [tx, ty, busy(w, tx, ty)]); return under.get(k)[2]; };
   const free = c => !busy(w, c.tx, c.ty), taken = new Set(), K = (tx, ty) => `${tx},${ty}`;
   const items = [], posts = [], swags = [], centres = [];
   const put = (name, x, y, yaw, up = 0) => items.push({ name, x, y, yaw, up });
   const usable = (tx, ty) => S.tileOk(tx, ty) && !taken.has(K(tx, ty)) && !busy(w, tx, ty);
   const far = (x, y, r) => centres.every(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) >= r + cr);
   const ring = S.ring.filter(free);
-  // (the harvest cart: its tile and the one in front, side on to the plaza, on its rim)
+  // (the harvest cart: its tile and the one in front, side on to the plaza, on its rim; its wheels stand out over the tiles
+  // at its sides, so those must be free too)
   const F = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  const sidesOf = (tx, ty, r) => { const [dx, dy] = F[r]; return [[tx - dy, ty + dx], [tx + dy, ty - dx], [tx + dx - dy, ty + dy + dx], [tx + dx + dy, ty + dy - dx]]; };
+  const cartOk = (c, r) => usable(c.tx + F[r][0], c.ty + F[r][1]) && sidesOf(c.tx, c.ty, r).every(([tx, ty]) => S.tileOk(tx, ty) && !taken.has(K(tx, ty)) && !busyUnder(tx, ty));
   for (const c of [...ring].sort((a, b) => Math.abs(a.k - 1.15) - Math.abs(b.k - 1.15))) {
     if (c.k < 0.75 || c.k > 1.6 || !usable(c.tx, c.ty)) continue;
-    const rx = Math.cos(c.a), ry = Math.sin(c.a), rot = [0, 1, 2, 3].sort((p, q) => Math.abs(F[p][0] * rx + F[p][1] * ry) - Math.abs(F[q][0] * rx + F[q][1] * ry)).find(r => usable(c.tx + F[r][0], c.ty + F[r][1]));
+    const rx = Math.cos(c.a), ry = Math.sin(c.a), rot = [0, 1, 2, 3].sort((p, q) => Math.abs(F[p][0] * rx + F[p][1] * ry) - Math.abs(F[q][0] * rx + F[q][1] * ry)).find(r => cartOk(c, r));
     if (rot === undefined) continue;
     const fx = c.tx + F[rot][0], fy = c.ty + F[rot][1];
     taken.add(K(c.tx, c.ty)); taken.add(K(fx, fy));
+    for (const [tx, ty] of sidesOf(c.tx, c.ty, rot)) taken.add(K(tx, ty));
     put('harvest_cart', c.x, c.y, rot * Math.PI / 2);
     centres.push([(c.x + fx + 0.5) / 2, (c.y + fy + 0.5) / 2, 1.4]);
     break;
@@ -130,10 +147,20 @@ export function harvestLayout(w) {
     put('harvest_garland:post', c.x, c.y, yawTo(c.x, c.y, PLAZA.x, PLAZA.y));
   }
   posts.sort((p, q) => p[2] - q[2]);
+  // (a swag only where nothing stands under it: no piece of anybody's, no house nor tavern, no lamp nor sign; looked at every
+  // half metre along it)
+  const clearUnder = ([x0, y0], [x1, y1]) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
+    for (let s = 1; s < n; s++) {
+      const x = x0 + (x1 - x0) * s / n, y = y0 + (y1 - y0) * s / n, tx = Math.floor(x), ty = Math.floor(y);
+      if (busyUnder(tx, ty) || !S.overOk(x, y)) return false;
+    }
+    return true;
+  };
   for (let i = 0; i < posts.length && posts.length > 1; i++) {
     const j = (i + 1) % posts.length;
     if (j === i || (posts.length === 2 && i === 1)) continue;
-    if (Math.hypot(posts[j][0] - posts[i][0], posts[j][1] - posts[i][1]) <= 11) swags.push([i, j]);
+    if (Math.hypot(posts[j][0] - posts[i][0], posts[j][1] - posts[i][1]) <= 11 && clearUnder(posts[i], posts[j])) swags.push([i, j]);
   }
   // (the rest: groups round the plaza, every so far, facing it)
   const KINDS = ['pumpkins', 'bales', 'sheaf', 'stack', 'pumpkins', 'sheaf'];
@@ -155,7 +182,9 @@ export function harvestLayout(w) {
   }
   // (and a basket of apples at each end of the stalls)
   for (const c of S.stallSpots) if (!busy(w, c.tx, c.ty) && !taken.has(K(c.tx, c.ty))) { taken.add(K(c.tx, c.ty)); put('apple_basket', c.x, c.y, c.yaw); }
-  laid = { sig, items, posts: posts.map(([x, y]) => [x, y]), swags, table };
+  const U = [...under.values()];
+  // (base: what the cache compares; sig, what three/harvest3d.js does: new on every new layout)
+  laid = { base: sig, sig: `${sig}#${++laidN}`, under: U, items, posts: posts.map(([x, y]) => [x, y]), swags, table };
   return laid;
 }
 
@@ -174,12 +203,16 @@ export function yourKg(day, n, who = Profile.id) {
   return Math.round(best * 10) / 10;
 }
 export class HarvestContest {
-  constructor() { this.told = -1; this.hint = -1; try { this.done = +(globalThis.localStorage?.getItem(KEY)) || -1; } catch { this.done = -1; } }
+  constructor() { this.told = -1; this.hint = -1; this.key = null; this.done = -1; }
   // (shows.js, every 2 s on a harvest day, in the world): ms, village time
   update(g, ms) {
     if (harvestOff() || !g.world) return;
     const p = g.player, day = Math.floor(ms / DAY), h = (ms - day * DAY) / HOUR;
     if (!p || h < CONTEST.FROM - 1 || h >= CONTEST.TO) return;
+    if (Math.hypot(dxOf(PLAZA.x, p.x), p.y - PLAZA.y) > 70) return;   // (far from the village: not even laid out)
+    // (the day it was played, by account and world: another game in this browser has its own contest)
+    const key = `${KEY}:${Profile.id || 'me'}:${g.world.seed ?? ''}`;
+    if (this.key !== key) { this.key = key; try { this.done = +(globalThis.localStorage?.getItem(key)) || -1; } catch { this.done = -1; } }
     const T = harvestLayout(g.world).table;
     if (!T) return;
     const d = Math.hypot(p.x - T.x, p.y - T.y);
@@ -189,12 +222,13 @@ export class HarvestContest {
     const n = g.inv?.count?.('calabaza') || 0;
     if (!n) { if (this.hint !== day) { this.hint = day; hud.feed?.push?.({ kind: 'world', key: 'harvest_contest', text: t('harvest.contest.bring') }); } return; }
     this.done = day;
-    try { globalThis.localStorage?.setItem(KEY, String(day)); } catch {}
+    const trial = festivalForced();   // (a festival forced with ?fiesta or the console: a look, weighed but no prize)
+    if (!trial) try { globalThis.localStorage?.setItem(this.key, String(day)); } catch {}
     const mine = yourKg(day, n), rivals = CONTEST.RIVALS.map((id, i) => ({ id, kg: rivalKg(day, i) })).sort((a, b) => b.kg - a.kg);
     const place = 1 + rivals.filter(r => r.kg > mine).length, prize = CONTEST.PRIZES[place - 1] || 0, top = rivals[0], who = PEOPLE[top.id]?.name || top.id;
-    if (prize) g.addMoney?.(prize);
+    if (prize && !trial) g.addMoney?.(prize);
     const text = place === 1 ? t('harvest.contest.win', { kg: mine, coins: prize }) : prize ? t(`harvest.contest.place${place}`, { kg: mine, coins: prize, who, top: top.kg }) : t('harvest.contest.lose', { kg: mine, who, top: top.kg });
-    hud.feed?.push?.({ kind: 'world', key: 'harvest_contest_result', text });
+    hud.feed?.push?.({ kind: 'world', key: 'harvest_contest_result', text: trial ? `${text} ${t('harvest.contest.trial')}` : text });
     // (the neighbours round the table cheer the winner)
     const N = g.neighbors;
     for (const q of N?.people || []) if (Math.hypot((q.entity || q).x - T.x, (q.entity || q).y - T.y) < 12 && Math.random() < 0.6) N.gesture?.(q.id, q.entity || q, 'cheer');

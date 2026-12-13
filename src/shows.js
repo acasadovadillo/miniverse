@@ -8,7 +8,7 @@ import { dxOf } from './world/planet.js';
 import { SPEED, slotAt, roadBetween, makeSpot, along } from './routines.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
-import { festivalOn } from './festivals.js';
+import { festivalOn, festivalForced } from './festivals.js';
 import { HarvestContest } from './harvestdeco.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
@@ -20,7 +20,7 @@ const STAGE = () => WALK_NODES.plaza;
 
 // The show of a village day, or null: [performer, act]
 export function showOf(day) {
-  const F = festivalOn();
+  const F = festivalOn(undefined, true);   // (by the calendar: a forced festival, ?fiesta, is a look only)
   if (F) return [ACTS[Math.floor(ihash(day, 10, 4242) * ACTS.length)][0], F.act];   // (on a festival, every night, its act)
   if (ihash(day, 9, 4242) >= CHANCE) return null;
   return ACTS[Math.floor(ihash(day, 10, 4242) * ACTS.length)];
@@ -73,7 +73,8 @@ export class Shows {
     const [x, y] = STAGE(), near = Math.hypot(dxOf(x, p.x), y - p.y) < 60;
     // (a festival: said once a real day, on coming to the village)
     const real = Math.floor(Date.now() / DAY);
-    if (F && near && this.fest !== real) { this.fest = real; hud.feed?.push?.({ kind: 'world', key: 'fest', text: t(`fest.${F.id}`) }); }
+    // (not for a forced one, ?fiesta: it has no nightly show, as showOf goes by the calendar)
+    if (F && near && this.fest !== real && !festivalForced()) { this.fest = real; hud.feed?.push?.({ kind: 'world', key: 'fest', text: t(`fest.${F.id}`) }); }
     // (the harvest: the pumpkin contest at its table in the evening, harvestdeco.js)
     if (F?.id === 'harvest') { try { (this.contest ||= new HarvestContest()).update(g, ms); } catch (e) { console.warn('harvest contest', e); } }
     if (!S) return;
