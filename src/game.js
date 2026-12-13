@@ -66,6 +66,7 @@ import { Groups } from './groups.js';
 import { Legends } from './legends.js';
 import { Coach } from './coach.js';
 import { WildHorses } from './wildhorses.js';
+import { Fair } from './fair.js';
 import { keyLabel } from './keymap.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
@@ -277,6 +278,7 @@ export class Game {
     this.legends = this.addSystem(new Legends(this));   // (Paco's word on the legendary animals: src/legends.js)
     this.coach = this.addSystem(new Coach(this));   // (the stagecoach to the hamlets: src/coach.js)
     this.wildhorses = this.addSystem(new WildHorses(this));   // (wild horses and taming them: src/wildhorses.js)
+    this.fair = this.addSystem(new Fair(this));   // (the travelling fair by the plaza: src/fair.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
