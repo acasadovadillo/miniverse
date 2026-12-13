@@ -168,10 +168,13 @@ export class BuildMode {
   // Qué pasaría en la casilla: { ok, why, code, swap }
   check(t) {
     const g = this.game, sc = g.scene, no = (code, args) => ({ ok: false, code, why: tr('build.why.' + code, args) });
+    // (up on an upper floor: only it is laid or taken up from there; the rest, from below. world/storey.js)
+    const up = !!g.player && sc === g.world && !!sc.upstairs?.(g.player.x, g.player.y, g.player.z);
     if (this.tool) return sc === g.world ? { ok: true } : no('indoors');   // (a house plan or Copy: houseplans.js says the rest)
     if (this.erase) {
       const hit = this.eraseTarget(t);
       if (!hit) return no('nothing');
+      if (up && hit.layer !== 'roof') return no('upstairs');
       if (!this.reaches(hit)) return no('far');
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
@@ -179,6 +182,7 @@ export class BuildMode {
     // gather.pickTarget, que es quien lo coloca, libre y con su giro)
     const held = this.heldItem();
     if (held) {
+      if (up) return no('upstairs');
       if (!this.affordable(held.id)) return no('materials');
       if (!this.stationFor(held.id)) return no('station', { station: aStation(DEF(held.id).needs) });
       const tg = g.gather.target?.place === held.id ? g.gather.target : g.gather.pickTarget();
@@ -187,6 +191,7 @@ export class BuildMode {
     if (this.move) {
       const hit = this.eraseTarget(t), raw = hit && sc.at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
       if (!hit || !BUILDABLE[id]) return no('move_what');
+      if (up) return no('upstairs');
       if (watchtower(id)) return { ok: false, why: tr('why.watchtower.move') };
       if (sc.ownAt && !sc.ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
       if (!this.inReach(hit.tile)) return no('far');
@@ -194,6 +199,7 @@ export class BuildMode {
     }
     if (!t) return { ok: false };
     if (sc !== g.world) return no('indoors');
+    if (up && layerOf(this.piece) !== 'roof') return no('upstairs');
     const id = this.piece, sw = this.swapFor(t);
     // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once)
     if (!sw && g.plans?.active) { const c = g.plans.check(t, id); return c.ok ? c : no(c.code, { n: SPAN }); }
@@ -311,7 +317,7 @@ export class BuildMode {
     if (held) {   // (un mueble o una estación: lo coloca gather, que cobra con paid())
       if (drag) return;
       const g = this.game, c = this.check(t);
-      if (!c.ok && (c.code === 'materials' || c.code === 'station')) { g.gather.float(c.why, '#ffb0a0'); Audio.error(); return; }
+      if (!c.ok && (c.code === 'materials' || c.code === 'station' || c.code === 'upstairs')) { g.gather.float(c.why, '#ffb0a0'); Audio.error(); return; }
       g.gather.place(held.id);
       return;
     }

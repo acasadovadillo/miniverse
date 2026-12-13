@@ -139,6 +139,7 @@ export const RECIPES = [
   R('mano', 'scarecrow', 1, [['tablas', 2], ['fibra', 2]]),
   R('banco', 'trough', 1, [['tablas', 4]]),
   R('banco', 'hitching_post', 1, [['tablas', 2], ['cuerda', 1]]),
+  R('banco', 'stairs', 1, [['tablas', 10]]),   // (up to an upper floor: world/storey.js)
   R('banco', 'silo', 1, [['tablas', 30], ['piedra', 30], ['lingote_cobre', 2]]),
   R('banco', 'cuadra', 1, [['tablas', 35], ['piedra', 15]]),
   R('banco', 'conejera', 1, [['tablas', 12], ['fibra', 6]]),

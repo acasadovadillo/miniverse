@@ -46,6 +46,7 @@ import * as CARRY from '../carry-items.js';   // (BARROW: read as a namespace, s
 import { WALL_H, FLOOR_H } from './build3d.js';
 import { SOLIDS, hull } from '../world/fit.js';
 import { TOWER, inHole, GALLERY, WATCHTOWERS, LIGHTHOUSES, SIDE } from '../world/tower.js';
+import { STAIR, UP_H } from '../world/storey.js';
 
 // ---------- materiales ----------
 let MATS;
@@ -378,6 +379,22 @@ const BUILD = {
     m.box('dark', -0.42, 0.08, 0.2, -0.02, 0.56, 0.22).box('dark', 0.02, 0.08, 0.2, 0.42, 0.56, 0.22).ball('brass', -0.07, 0.32, 0.235, 0.022).ball('brass', 0.07, 0.32, 0.235, 0.022);
   },
   // Baño: bañera de porcelana con patas de latón (dos casillas de largo), retrete y lavabo con espejo
+  // The stairs up to an upper floor (world/storey.js), as the inn's: fifteen steps over three tiles, from the back edge of its
+  // tile up along +z, closed at the sides and at its top end, with a rail on its right
+  stairs(m) {
+    const { L, W, n } = STAIR, H = UP_H, run = L / n, rise = H / n, z0 = -0.5, x = W / 2 - 0.04, I = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      const h = rise * (i + 1), a = z0 + run * i;
+      m.box('wood', -x, h - 0.05, a - 0.01, x, h, a + run + 0.01);   // (the tread, its nose over the riser)
+      m.box('dark', -x, h - rise, a + 0.01, x, h - 0.05, a + 0.035);  // (the riser)
+    }
+    const side = [[0, 0], [L, 0], [L, H + 0.04], [0, rise + 0.04]];
+    board(m, 'dark', side, [0, 0, 1], [0, 1, 0], [W / 2, 0, z0], I, 0.04);
+    board(m, 'dark', side, [0, 0, 1], [0, 1, 0], [-W / 2 + 0.04, 0, z0], I, 0.04);
+    m.box('dark', -x, 0, z0 + L - 0.04, x, H - 0.05, z0 + L);
+    for (let i = 1; i < n; i += 3) { const h = rise * i, a = z0 + run * (i - 0.5); m.box('dark', x - 0.05, h, a - 0.02, x - 0.01, h + 0.9 - rise / 2, a + 0.02); }
+    beam(m, 'wood', [x - 0.03, rise * 0.5 + 0.9, z0 + run * 0.5], [x - 0.03, H - rise * 0.5 + 0.9, z0 + L - run * 0.5], 0.05, 0.05, [0, 1, 0]);
+  },
   banera(m) {
     const { z0, z1, x, t } = TUB;
     m.box('porcelain', -x, 0.14, z0, x, 0.3, z1);   // el fondo y, alrededor, las paredes con su borde

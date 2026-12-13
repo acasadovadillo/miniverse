@@ -510,7 +510,7 @@ export class View3D {
     if (!this.shCols || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - from.x) > 1.5 || Math.abs(this.shColsZ - from.z) > 1.5) {
       this.shColsT = t; this.shColsX = from.x; this.shColsZ = from.z;
       const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
-      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
+      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && !c.up && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
     }
     const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin;
     for (let d = 0.3; d <= max; d += 0.12) {

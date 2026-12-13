@@ -23,7 +23,8 @@ import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GR
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
-import { baseMaterials, wallTile, doorTile, doorLeaf, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER } from './build3d.js';
+import { baseMaterials, wallTile, doorTile, doorLeaf, gateTile, gateLeaf, fenceTile, postTile, floorTile, roofRegion, paintKey, WALL_H, ROOF, FLOWER, upperTile } from './build3d.js';
+import { UPPER, UP_H, RAIL_H } from '../world/storey.js';
 import { getModel, modelMat } from './models.js';
 import { poolGround } from './glow.js';
 import { yawOf } from '../art/stations.js';
@@ -312,7 +313,7 @@ export class World3D {
       else if (o.decor) this.placeModel(o.decor, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);   // (what a place has: explore.js)
       else if (o.poi) this.placeModel(poiModel(o.poi), o.poi.x, o.poi.y, o.poi.yaw || 0, plain, c, group, false, LIFT);
       else if (o.treasure) this.placeModel(`treasure:${o.open ? 1 : 0}`, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);
-      else if (o.roof && o.layer === 'roof') { const r = this.regionAt(scene, o.tile[0], o.tile[1]); if (r) c.regions.add(r); }
+      else if (o.roof && o.layer === 'roof') { const r = this.regionAt(scene, o.tile[0], o.tile[1]); if (r) c.regions.add(r); if (o.placed === UPPER) upperTile(o.tile[0], o.tile[1], o.mask, emitFor(r)); }   // (an upper floor: drawn by tiles, world/storey.js)
     }
     // (el suelo bajo cada charco de luz, con su pendiente, al montar el trozo: si cambia el suelo, se rehace con él. Ver glow.js)
     for (const w of c.windows) poolGround(w, w.p[0] + w.n[0] * 1.0, w.p[2] + w.n[1] * 1.0, gy);
@@ -854,7 +855,7 @@ export class World3D {
     while (todo.length && seen.size <= 900) {
       const [x, y] = todo.pop();
       tiles.push([x, y]);
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const nk = `${nx},${ny}`; if (!seen.has(nk) && scene.roofAt(nx, ny) && innTile(x, y) === innTile(nx, ny)) { seen.add(nk); todo.push([nx, ny]); } }   // (the inn's tavern: a roof of its own, three/inn3d.js)
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const nk = `${nx},${ny}`; if (!seen.has(nk) && scene.roofAt(nx, ny) && innTile(x, y) === innTile(nx, ny) && isUpper(scene, x, y) === isUpper(scene, nx, ny)) { seen.add(nk); todo.push([nx, ny]); } }   // (the inn's tavern: a roof of its own, three/inn3d.js)
     }
     let key = null, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of tiles) { if (key === null || y < +key.split(',')[1] || (y === +key.split(',')[1] && x < +key.split(',')[0])) key = `${x},${y}`; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
@@ -897,6 +898,8 @@ export class World3D {
       if (!r.dirty) continue;
       r.dirty = false;
       const L = (r.level = this.regionLevel(scene, r.tiles));
+      // (an upper floor has no roof of its own: its tiles are drawn with their chunks, upperTile; the camera goes over its railing)
+      if (isUpper(scene, ...r.tiles[0])) { r.roof = new THREE.Group(); r.roof.userData.chimneys = []; this.group.add(r.roof); r.top = () => L + UP_H + RAIL_H; this.regionsV++; continue; }
       r.roof = roofRegion(scene, r.tiles, r.key);
       r.roof.position.y = L;
       r.roof.userData.chimneys = r.roof.userData.chimneys.map(([x, y, z]) => [x, y + L, z]);
@@ -1095,6 +1098,7 @@ function occupied(scene, datas, today = 0) {
   return occ;
 }
 // Muros y tejados de un trozo (si cambian, cambian las casas)
+const isUpper = (scene, x, y) => scene.at?.('roof', x, y) === UPPER;
 function structure(data) {
   let s = '';
   for (const o of data.objects) if (o.layer === 'roof' || (o.layer === 'placed' && PIECES[o.placed])) s += o.key + o.placed + ',';

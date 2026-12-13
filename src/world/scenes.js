@@ -3,6 +3,7 @@
 // guardan con su número dentro del planeta; los de más allá de la costura (para verlos y chocar con ellos desde el
 // otro lado) son los mismos, corridos una vuelta. Fuera del planeta no se construye.
 import { INN, inInn } from './inn.js';
+import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders } from './storey.js';
 import { clamp, ihash } from '../util.js';
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
@@ -125,7 +126,7 @@ export const NILO_LOOK = { sex: 'chico', skin: '#8a5234', hair: '#c8c4cc', eyes:
 // puerta de valla va en su casilla, y como mucho llega al borde (los postes de la puerta van justo ahí): solo se mira de cerca
 const LOW_MARGIN = 0.3;
 function clashes(c, x, y, margin) {
-  if (c.dig) return false;   // (en lo cavado se puede poner lo que sea: va a su altura)
+  if (c.dig || c.up) return false;   // (en lo cavado se puede poner lo que sea: va a su altura. Up: an upper floor's railing, up there)
   const m = c.low ? LOW_MARGIN : margin;
   return c.r !== undefined ? Math.hypot(c.x - x, c.y - y) < c.r + m : !c.rx && x > c.x0 - m && x < c.x1 + m && y > c.y0 - m && y < c.y1 + m;
 }
@@ -268,6 +269,8 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   // lado, que se puede cercar o labrar pegada)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
+  // (the stairs: walked up, world/storey.js)
+  else if (id === STAIRS) for (const c of stairColliders(x, y, a)) colliders.push(c);
   // (a hitching post is low: on horseback it is jumped, as a fence)
   else colliders.push({ ...bounds(box), obb: box, free: true, ...(id === 'hitching_post' && { low: true }), ...(MATTRESS[id] && { mattress: mattressOf(id, x, y, a) }) });
   for (const s of placeBoxes(local, x, y, a)) solids.push(s);
@@ -809,7 +812,15 @@ export class Overworld {
     }
     if (d?.tilled) for (const t of Object.keys(d.tilled)) tilled.push(t.split(',').map(Number));
     const out = { objects, colliders, flats, floors, lights, solids: [], roofMemo: new Map() };
+    const n0 = colliders.length;
     if (d) this.addBuilt(d, out);
+    // (what stands under an upper floor stops nobody up on it: world/storey.js)
+    if (d?.roof && Object.values(d.roof).includes(UPPER)) for (let i = n0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (c.zmax !== undefined || c.zmin !== undefined || c.stair) continue;
+      const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2;
+      if (d.roof[`${Math.floor(x)},${Math.floor(y)}`] === UPPER) c.zmax = UNDER;
+    }
     // (lo cavado y la tierra apilada: los animales y las criaturas no entran; los jugadores van aparte, por alturas: ver
     // digWalls. dig: no estorba al colocar nada)
     if (d?.dig) for (const t of Object.keys(d.dig)) { const c = t.indexOf(','), tx = +t.slice(0, c), ty = +t.slice(c + 1); colliders.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1, dig: true }); }
@@ -1039,6 +1050,12 @@ export class Overworld {
       const under = this.at('placed', tx, ty), chimney = !!under && parsePlaced(under)[0] === 'chimenea';
       o.roof = true;
       if (chimney) o.chimneyTop = [o.x, o.y];
+      // (an upper floor: open over a stairs; if not, a railing on its open edges. mask: which, for the drawing: world3d.js)
+      if (id === UPPER && !fixed) {
+        const S = this.stairsNear(o.x, o.y);
+        if (S.some(q => stairCovers(q, tx, ty))) o.mask = 'h';
+        else { o.mask = railMask(tx, ty, (x, y) => !this.upperWalk(x, y, S), S); for (const c of railColliders(tx, ty, o.mask)) colliders.push(c); }
+      }
       objects.push(o);
     }
   }
@@ -1192,6 +1209,7 @@ export class Overworld {
     // (a wheelbarrow gets its id once, here: it keeps it while pushed and parked again, and the host arbitrates by it; barrow.js)
     if (id === BARROW.ID || id === CART.ID) (d.barrow ||= {})[`${tx},${ty}`] = { id: randomId(), l: [] };
     this.touchAround(tx, ty);
+    if (id === STAIRS) this.touchStair(d.pos?.[`placed:${tx},${ty}`]);
   }
   // A piece that stands on a bed ends it (the owner's rule, 2026-12-08): whatever path put it there (Nilo's enlargement
   // of the house, layHouse, never asked canPlace), its soil goes back to plain ground as untill leaves it, and what grew
@@ -1266,6 +1284,7 @@ export class Overworld {
     }
     if (!this.ownAt(layer, tx, ty)) return false;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), was = d[layer][k];
+    if (layer === 'placed' && parsePlaced(was)[0] === STAIRS) this.touchStair(d.pos?.[`placed:${k}`]);
     delete d[layer][k];
     this.wear?.gone(d, layer, k);
     if (d.pos) delete d.pos[`${layer}:${k}`];
@@ -1440,7 +1459,7 @@ export class Overworld {
     const out = [], cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), near = b => Math.abs(b.x - x) < r && Math.abs(b.y - y) < r;
     for (const c of this.collidersNear(x, y)) {
       // (lo cavado no es un obstáculo: es suelo a su altura, y lo que se pone ahí va a ella: levelFor)
-      if (c.free || c.dig || (rug && !c.wall && !c.low && !c.piece)) continue;
+      if (c.free || c.dig || c.up || (rug && !c.wall && !c.low && !c.piece)) continue;
       const b = c.r !== undefined ? aabb(c.x - c.r * 0.85, c.y - c.r * 0.85, c.x + c.r * 0.85, c.y + c.r * 0.85) : c.rx ? aabb(c.x - c.rx * 0.8, c.y - c.ry * 0.8, c.x + c.rx * 0.8, c.y + c.ry * 0.8) : aabb(c.x0, c.y0, c.x1, c.y1);
       if (near(b)) out.push({ ...b, y0: 0, y1: c.low ? 1 : 3, wall: !!c.wall });
     }
@@ -1460,25 +1479,27 @@ export class Overworld {
     if (wellSpec(id)) return this.fitWell(px, py, a, player, id);
     if (watchtower(id)) return this.fitTower(px, py, a, player, id);
     if (deckSpec(id)) return this.fitDeck(px, py, a, player, id);
-    const def = ITEMS[id], rug = def.place === 'rug', flat = def.place === 'flat';
+    const def = ITEMS[id], rug = def.place === 'rug', flat = def.place === 'flat', grid = id === STAIRS;
+    if (grid) a = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);   // (the stairs go square to the tiles, as the upper floor they reach: storey.js)
     let local, model = id, anchor = null;
     if (rug) { const [w, h] = RUG_SIZES[k % RUG_SIZES.length]; local = [[-w / 2 + 0.06, 0, -h / 2 + 0.06, w / 2 - 0.06, 0.05, h / 2 - 0.06]]; model = `rug:${id}:${w}x${h}`; }
     else { if (id === 'mesa_grande') model = `mesa_grande:${TABLE_SIZES[k % TABLE_SIZES.length].join('x')}`; local = vehicleSolids(id) || solidsOf(model); }
     const H = hull(local), lx = (H[0] + H[3]) / 2, lz = (H[2] + H[5]) / 2, [ux, uy] = sideOf(a), [vx, vy] = dirOf(a);
     let ox = px - (ux * lx + vx * lz), oy = py - (uy * lx + vy * lz);
+    if (grid) { ox = Math.floor(ox) + 0.5; oy = Math.floor(oy) + 0.5; }
     const obstacles = this.obstaclesNear(px, py, rug), whole = () => placeBoxes([H], ox, oy, a)[0];
     const res = (ok, why) => { const w = whole(); return { ok, why, ox, oy, a, k, model, cx: w.x, cy: w.y, box: w, anchor }; };
     if (!inPlanet(px - 1, py) || !inPlanet(px + 1, py)) return res(false, 'Aquí no: es la costura del planeta');
     // Arrimar a los muros (y a las esquinas): solo se pega si está casi recto (a menos de 8°)
     const q = ((a / (Math.PI / 2)) % 1 + 1) % 1, aligned = q < 0.09 || q > 0.91, walls = joinedWalls(obstacles.filter(w => w.wall));
-    for (let pass = 0; pass < 3; pass++) for (const w of walls) {
+    for (let pass = 0; pass < 3 && !grid; pass++) for (const w of walls) {
       const m = aligned ? SNAP : 0, b = whole(), hit = sat({ ...b, hx: b.hx + m, hy: b.hy + m }, w);
       if (!hit || hit.depth - m > MAX_PUSH) continue;
       ox += hit.nx * (hit.depth - m); oy += hit.ny * (hit.depth - m);
     }
     // Separarlo de lo que apenas roce a su misma altura
     const cuts = (s, o) => o.y1 > s.y0 + 0.01 && o.y0 < s.y1 - 0.01 && sat(s, o);
-    if (!flat) for (let pass = 0; pass < 4; pass++) {
+    if (!flat && !grid) for (let pass = 0; pass < 4; pass++) {
       let worst = null;
       for (const s of placeBoxes(local, ox, oy, a)) for (const o of obstacles) { if (o.wall) continue; const hit = cuts(s, o); if (hit && (!worst || hit.depth > worst.depth)) worst = hit; }
       if (!worst || worst.depth > NUDGE) break;
@@ -1623,6 +1644,51 @@ export class Overworld {
     for (const o of this.obstaclesNear(x, y, false, 9)) { const hit = sat(box, o); if (hit && hit.depth > 0.012) return no(WHY.room()); }
     return { lvl, low, why: null };
   }
+  // ---------- the upper floor and its stairs (world/storey.js) ----------
+  // The stairs built in a chunk (from their positions), worked out once for each version of it
+  stairsIn(cx, cy) {
+    const own = wrapIndex(cx, CHUNK), d = this.deltas.get(`${own},${cy}`);
+    if (!d?.placed) return NO_TILES;
+    const C = (this.stairCache ||= new WeakMap()), hit = C.get(d);
+    let list;
+    if (hit && hit.v === d.v && hit.placed === d.placed) list = hit.list;
+    else {
+      list = NO_TILES;
+      for (const [t, raw] of Object.entries(d.placed)) {
+        if (typeof raw !== 'string' || raw[0] !== 's' || parsePlaced(raw)[0] !== STAIRS) continue;
+        const p = d.pos?.[`placed:${t}`];
+        if (!Array.isArray(p)) continue;
+        if (list === NO_TILES) list = [];
+        list.push(stairOf(p[0], p[1], p[2]));
+      }
+      C.set(d, { v: d.v, placed: d.placed, list });
+    }
+    const dx = (cx - own) * CHUNK;   // (beyond the planet's seam: the same, one lap over)
+    return dx ? list.map(S => stairOf(S.x + dx, S.y, S.a)) : list;
+  }
+  stairsNear(x, y) {
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [];
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const S of this.stairsIn(cx + i, cy + j)) out.push(S);
+    return out;
+  }
+  // (its tiles' chunks, and those round them: an upper floor over it opens, and its railing changes)
+  touchStair(p) {
+    if (!Array.isArray(p)) return;
+    const S = stairOf(p[0], p[1], p[2]);
+    for (const s of [0.5, 1.5, 2.5, 3.5]) { const [x, y] = stairAt(S, s); this.touchAround(Math.floor(x), Math.floor(y)); }
+  }
+  upperAt(tx, ty) { return this.at('roof', tx, ty) === UPPER; }
+  // Can one walk on the upper floor of this tile? (there is one, and no stairs come up through it). S: the stairs near
+  upperWalk(tx, ty, S = this.stairsNear(tx + 0.5, ty + 0.5)) { return this.upperAt(tx, ty) && !S.some(q => stairCovers(q, tx, ty)); }
+  // The upper floor under the feet at (x, y, z): its height (above the tile's level, as z), or null (none, or one is below it)
+  upperFloor(x, y, z) {
+    if (!(z > UP_H - UP_NEAR)) return null;
+    const tx = Math.floor(x), ty = Math.floor(y);
+    return this.upperWalk(tx, ty) ? UP_H : null;
+  }
+  // Is one up there, on an upper floor or coming up through its hole? (what is under it no longer serves nor is aimed at)
+  upstairs(x, y, z) { return z > UP_H - UP_NEAR && this.upperAt(Math.floor(x), Math.floor(y)); }
+
   // ---------- the decks ----------
   // Those one has built in a chunk (by their anchors), worked out once for each version of it
   decksIn(cx, cy) {

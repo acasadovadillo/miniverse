@@ -274,7 +274,7 @@ export function hearthSprite(q = 0) {
 export const ROOF_W = 40, ROOF_H = 210, ROOF_AX = 20, ROOF_AY = 198;   // lienzo más alto: el tejado va sobre los muros y sube
 export const ROOF_RISE = 16;          // píxeles por nivel de altura
 export const ROOF_Z0 = WALL_H + 2;    // z del alero (borde del tejado)
-const ROOFS = { tejado_rojo: '#c95a3c', tejado_azul: '#4a6aa8', tejado_paja: '#d8b060', tejado_gris: '#6a6e78', tejado_verde: '#4a8a5a', slab_roof: '#a8a294', glass_roof: '#b6d0cc' };
+const ROOFS = { tejado_rojo: '#c95a3c', tejado_azul: '#4a6aa8', tejado_paja: '#d8b060', tejado_gris: '#6a6e78', tejado_verde: '#4a8a5a', slab_roof: '#a8a294', glass_roof: '#b6d0cc', upper_floor: '#9a7048' };
 const EAVE = 4;     // canto del alero, en píxeles
 const ROW = 4;      // separación entre filas de tejas, en z
 const RING = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];                      // el borde, en orden

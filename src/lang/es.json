@@ -6232,5 +6232,11 @@
  "inn.for_sale": "SE VENDE",
  "place.inn": "Posada de Anselmo",
  "place.inn_rooms": "La posada · habitaciones",
- "place.inn_bath": "La posada · baños"
+ "place.inn_bath": "La posada · baños",
+ "item.stairs": "Escalera",
+ "item.stairs.g": "f",
+ "item.stairs.desc": "Quince peldaños de madera, tres casillas de largo, hasta la planta de arriba. Encima, el suelo de arriba se abre solo.",
+ "piece.upper_floor": "Suelo de la planta alta",
+ "piece.upper_floor.g": "m",
+ "build.why.upstairs": "Desde aquí arriba solo se pone o se quita el suelo de arriba"
 }

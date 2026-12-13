@@ -49,7 +49,7 @@ export const HITS = {
   muro_madera: 3,
   muro_entramado: 4, ventana: 4, ventana_contraventanas: 4, muro_cuadro: 4, puerta: 4, stone_pillar: 4, limewash_wall: 4,
   iron_bars: 4, cell_door: 4,
-  muro_piedra: 5, bell_gable: 5, ashlar_wall: 5, stone_column: 5, slab_roof: 3, glass_wall: 3, glass_roof: 2,
+  muro_piedra: 5, bell_gable: 5, ashlar_wall: 5, stone_column: 5, slab_roof: 3, glass_wall: 3, glass_roof: 2, upper_floor: 3,
 };
 export const hitsOf = id => HITS[id] || (PIECES[id]?.layer === 'roof' ? 2 : 3);
 const STONE = new Set(['suelo_piedra', 'camino', 'valla_piedra', 'muro_piedra', 'stone_pillar', 'bell_gable', 'ashlar_wall', 'limewash_wall', 'stone_column', 'slab_roof']);

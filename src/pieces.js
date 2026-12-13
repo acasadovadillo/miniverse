@@ -54,8 +54,10 @@ const GLASS_PIECES = {
   glass_wall: { cat: 'Muros', layer: 'placed', kind: 'wall', cost: [['glass', 2], ['tablas', 1]], needs: 'cantero' },
   glass_roof: { cat: 'Tejados', layer: 'roof', cost: [['glass', 2], ['tablas', 1]], needs: 'cantero' },
 };
-Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES);
-defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES }, 'piece');
+// (the upper floor: laid on the walls as a roof is, and walked on, up the stairs; world/storey.js)
+const STOREY_PIECES = { upper_floor: { cat: 'Tejados', layer: 'roof', cost: [['tablas', 2]], needs: 'banco' } };
+Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES);
+defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES }, 'piece');
 export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (el hogar, de la casa, se fabrica en el banco)
 
 // Capa de una cosa colocable: las piezas dicen la suya; los objetos de la mochila van en la de objetos

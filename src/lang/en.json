@@ -5920,5 +5920,9 @@
  "inn.for_sale": "FOR SALE",
  "place.inn": "Anselmo's inn",
  "place.inn_rooms": "The inn · rooms",
- "place.inn_bath": "The inn · baths"
+ "place.inn_bath": "The inn · baths",
+ "item.stairs": "Stairs",
+ "item.stairs.desc": "Fifteen wooden steps, three tiles long, up to an upper floor. Over them the upper floor opens by itself.",
+ "piece.upper_floor": "Upper floor",
+ "build.why.upstairs": "From up here you can only lay or take up the upper floor"
 }

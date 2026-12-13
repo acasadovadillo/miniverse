@@ -9,7 +9,7 @@ import { RECIPES } from './recipes.js';
 import { apagada } from './opciones.js';
 
 export const BUILD_CATS = {
-  Muebles: ['silla', 'mesa', 'mesa_grande', 'mesa_baja', 'game_table', 'mesita', 'sofa', 'sillon', 'cama', 'cama_doble', 'cama_nino', 'cuna', 'cofre', 'armario', 'comoda', 'estanteria', 'vitrina', 'chimenea', 'taburete', 'barra', 'barril', 'barber_chair', 'pew', 'desk'],
+  Muebles: ['silla', 'mesa', 'mesa_grande', 'mesa_baja', 'game_table', 'mesita', 'sofa', 'sillon', 'cama', 'cama_doble', 'cama_nino', 'cuna', 'cofre', 'armario', 'comoda', 'estanteria', 'vitrina', 'chimenea', 'taburete', 'barra', 'barril', 'barber_chair', 'pew', 'desk', 'stairs'],
   Business: ['shop_counter', 'display_shelf', 'goods_crate'],   // (a player's own business, business.js; its name, build.cat.Business)
   'Cocina y baño': ['encimera', 'alacena', 'fregadero', 'banera', 'lavabo', 'inodoro', 'mueble_bano'],
   Estaciones: ['banco', 'cantero', 'horno', 'telar', 'cocina', 'yunque', 'quesera', 'alambique', 'noria'],
@@ -34,7 +34,7 @@ if (apagada('carro')) BUILD_CATS.Exterior = BUILD_CATS.Exterior.filter(id => id 
 // al haber tenido sus materiales, como las estaciones y lo del rancho; su plano se compra en una tienda (economy.js,
 // { plan }) y enseña a construirlos para siempre (crafting.js, learnPlan). Quien ya sabía hacerlos cuando llegaron los
 // planos, los conserva (crafting.js, reset; PLANS_V: la tanda de planos, para que valga también al añadir más)
-export const PLANS = new Set([...BUILD_CATS.Muebles, ...BUILD_CATS['Cocina y baño'], 'barca', 'wheelbarrow', 'cart', 'wedding_arch', ...BUILD_CATS.Business].filter(id => BUILDABLE[id]));
+export const PLANS = new Set([...BUILD_CATS.Muebles, ...BUILD_CATS['Cocina y baño'], 'barca', 'wheelbarrow', 'cart', 'wedding_arch', ...BUILD_CATS.Business].filter(id => BUILDABLE[id] && id !== 'stairs'));   // (the stairs need no plan: a carpenter knows them)
 export const PLANS_V = 2;
 // What was born with its plan: nobody could build it before, so an old save never gets it for free (crafting.js, reset),
 // whatever its planos number

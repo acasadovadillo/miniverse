@@ -19,6 +19,7 @@ import { LOOK, INSIDE } from './wear3d.js';
 import { placeMat, weathered } from './places3d.js';
 import { barsTile, cellDoorTile, cellDoorLeaf } from './law3d.js';   // (a cycle, read only inside functions)
 import { paneMaterial, ironMaterial, glassWall, glassDoorway, glassLeaf, GlassRoof, isGlass } from './glass3d.js';
+import { UP_H, UP_SLAB, RAIL_H } from '../world/storey.js';
 
 // Puertas y contraventanas de tablas pintadas con uno de cinco colores minerales por casa, dintel y alféizar en las
 // ventanas, cornisa, esquinas de sillería o de tablas y tapajuntas en los muros, y tejados a dos aguas (ver roof.js)
@@ -551,6 +552,24 @@ export function floorTile(scene, tx, ty, id, emit) {
   // Cantos (por si se ve el borde)
   const E = emit(key, 'floor');
   E.box(x0, 0, z0, x1, h, z1, { skip: 'py ny' });
+}
+
+// ---------- the upper floor one builds (world/storey.js) ----------
+// One tile of it: its boards at UP_H, their underside (the ceiling of the room below) on a joist, and a railing on its open
+// edges (mask: 1 +x, 2 −x, 4 +y, 8 −y). Over a stairs (mask 'h') nothing: it is open. All of it fades as the roof does
+export function upperTile(tx, ty, mask, emit) {
+  if (mask === 'h') return;
+  const x0 = tx, x1 = tx + 1, z0 = ty, z1 = ty + 1, top = UP_H, bot = UP_H - UP_SLAB;
+  emit('floor_madera', 'roof').quad([x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0], [0, 1, 0], [[x0 * 0.5, -z1 * 0.5], [x1 * 0.5, -z1 * 0.5], [x1 * 0.5, -z0 * 0.5], [x0 * 0.5, -z0 * 0.5]]);
+  emit('timber', 'roof').box(x0, bot, z0, x1, top - 0.002, z1, { skip: 'py' });
+  emit('frame', 'roof').box(x0, bot - 0.14, z0 + 0.44, x1, bot, z0 + 0.56, { skip: 'py' });
+  if (!mask) return;
+  const R = emit('frame', 'roof'), P = 0.07, rh = top + RAIL_H;
+  for (const [bit, alongZ, X0, X1, Z0, Z1] of [[1, true, x1 - 0.08, x1 - 0.02, z0, z1], [2, true, x0 + 0.02, x0 + 0.08, z0, z1], [4, false, x0, x1, z1 - 0.08, z1 - 0.02], [8, false, x0, x1, z0 + 0.02, z0 + 0.08]]) {
+    if (!(mask & bit)) continue;
+    R.box(X0, rh - 0.06, Z0, X1, rh, Z1); R.box(X0 + 0.01, top + 0.42, Z0, X1 - 0.01, top + 0.47, Z1);
+    for (const f of [0, 0.5 - P / 2, 1 - P]) { if (alongZ) R.box(X0, top, z0 + f, X1, rh - 0.06, z0 + f + P); else R.box(x0 + f, top, Z0, x0 + f + P, rh - 0.06, Z1); }
+  }
 }
 
 // ---------- tejados ----------

@@ -697,14 +697,16 @@ export class Game {
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
     if (sc === this.world && innUp(p.x, p.y, p.z)) return null;   // (upstairs at the inn: what is downstairs is out of reach; inn.js has the rooms)
-    const door = sc.doorNear?.(p.x, p.y), da = door && this.doorAction(door);
+    const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
+    const door = !upHere && sc.doorNear?.(p.x, p.y), da = door && this.doorAction(door);
     if (da) return da;
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
-    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y))).sort((a, b) => dist(a) - dist(b));
+    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y)) && !(upHere && sc.upperAt?.(Math.floor(o.x), Math.floor(o.y)))).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
     if (o) return this.inB(this.placedAction(o, true), o);
+    if (upHere) return null;
     const hearth = sc.hearthNear?.(p.x, p.y);
     if (hearth) return this.inB(this.hearthAction(hearth), { tile: hearth, placed: 'chimenea' });
     const win = sc.windowNear?.(p.x, p.y);
@@ -749,7 +751,8 @@ export class Game {
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const up = sc === this.world && innUp(p.x, p.y, p.z);   // (upstairs at the inn: nothing downstairs is aimed at, inn.js)
-    const sees = (x, y) => !(up && inInn(x, y, 0.6)) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
+    const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
+    const sees = (x, y) => !(up && inInn(x, y, 0.6)) && !(upHere && sc.upperAt(Math.floor(x), Math.floor(y))) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
     // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
       if ((o.fixed && !this.fixedUsable(o, sc) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !sees(o.x, o.y))) continue;
@@ -1621,7 +1624,7 @@ export class Game {
     // Bajo un tejado: cambia el ambiente (sonido, lluvia, nombre del sitio) y se guarda, como al entrar en casa
     const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) : null;
     this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
-    const under = this.scene === this.world && (underRoof(this.world, p.x, p.y) || !!house);
+    const under = this.scene === this.world && (underRoof(this.world, p.x, p.y, p.z) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)
     this.room = under && !house && shelterOn() ? (this.roomWatch ||= new RoomWatch()).get(this.world, p.x, p.y, performance.now(), this.wear.raining) : null;
     const glass = under && !house && this.world.glassRoofAt(Math.floor(p.x), Math.floor(p.y));
@@ -1635,7 +1638,7 @@ export class Game {
   // place's name and the coordinates (explore() goes in vehicles.js, every 0.5 s)
   riding(p) {
     if (this.scene !== this.world || (this.stepNo = (this.stepNo || 0) + 1) % 10) return;
-    const under = underRoof(this.world, p.x, p.y);
+    const under = underRoof(this.world, p.x, p.y, p.z);
     if (under !== this.underRoof) { this.underRoof = under; p.underRoof = under; Audio.indoors = this.indoors; }
     this.updatePlace();
   }
@@ -1718,9 +1721,9 @@ function faultName(s, hook) { return `${s.constructor?.name || 'sistema'}.${hook
 
 // ¿Está este punto bajo un tejado? En la casilla de un muro o de una puerta solo cuenta el lado de dentro
 // (el que tiene suelo): delante de una puerta cerrada se está fuera, aunque el tejado llegue hasta ahí
-function underRoof(scene, x, y) {
+function underRoof(scene, x, y, z = 0) {
   const tx = Math.floor(x), ty = Math.floor(y);
-  if (!scene.roofAt(tx, ty)) return false;
+  if (!scene.roofAt(tx, ty) || scene.upstairs?.(x, y, z)) return false;   // (up on an upper floor one built is out in the open: world/storey.js)
   const c = scene.floorClip?.(tx, ty), u = x - tx - 0.5, v = y - ty - 0.5;
   return !c || (u >= c[0] && u <= c[1] && v >= c[2] && v <= c[3]);
 }
