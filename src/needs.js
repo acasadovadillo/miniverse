@@ -506,6 +506,7 @@ export class Needs {
     }
     if (!slept) return false;
     g.gather?.float(t(day ? 'needs.napped' : 'needs.slept'), '#a8f0a0');
+    try { g.homes?.slept(o); } catch (e) { console.warn(e); }   // (in a house of yours: where you wake now, lothouses.js)
     g.onSave?.();
     return true;
   }

@@ -229,6 +229,23 @@ export function homeBlueprint(kind, style, { furnish = true } = {}) {
   }
   return { placed, floor, roof };
 }
+// A small cottage for sale on a plot (src/lothouses.js): w × h (6 × 6 in the village, 8 × 7 in the country) with its corner at
+// (0, 0) and its door in the middle of its south wall; of what the land builds with (STYLES, or the village's own S), furnished
+// for one: a bed, a lamp, the hearth against the back wall, a table and a chair, and an empty chest by the front wall
+export function cottageBlueprint(w, h, S) {
+  const placed = {}, floor = {}, roof = {}, x1 = w - 1, y1 = h - 1, dx = w >> 1, my = h >> 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { floor[K(x, y)] = 'suelo_madera'; roof[K(x, y)] = S.roof; }
+  for (let x = 0; x <= x1; x++) { placed[K(x, 0)] = S.wall; placed[K(x, y1)] = S.wall; }
+  for (let y = 0; y <= y1; y++) { placed[K(0, y)] = S.wall; placed[K(x1, y)] = S.wall; }
+  for (const x of [dx - 2, dx + 2]) if (x > 0 && x < x1) placed[K(x, y1)] = S.window;
+  placed[K(0, my)] = 'ventana'; placed[K(x1, my)] = 'ventana'; placed[K(2, 0)] = 'ventana';
+  placed[K(dx, y1)] = 'puerta';
+  placed[K(1, 1)] = 'cama'; placed[K(3, 1)] = 'lampara'; placed[K(dx + 1, 1)] = 'chimenea';
+  placed[K(x1 - 1, my)] = 'mesa'; placed[K(x1 - 2, my)] = 'silla@1';
+  placed[K(1, y1 - 1)] = 'cofre';
+  if (w >= 8) { placed[K(x1 - 1, 1)] = 'estanteria'; placed[K(x1 - 1, y1 - 1)] = 'maceta'; }
+  return { placed, floor, roof };
+}
 // An open shed (8 × 5): three walls of boards, its front on posts, under thatch
 export function shedBlueprint(style = 'woods', w = 8, h = 5) {
   const S = STYLES[style] || STYLES.woods, wall = style === 'north' ? 'muro_piedra' : 'muro_madera', placed = {}, floor = {}, roof = {};

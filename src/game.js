@@ -130,6 +130,7 @@ import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
+import { Homes } from './lothouses.js';
 import { Law } from './law.js';
 import { Deaths } from './deaths.js';
 import { TableGames } from './tablegames.js';
@@ -327,6 +328,7 @@ export class Game {
     this.law = this.addSystem(new Law(this));   // the law: crimes, bounties, the constable and the cell (src/law.js; after neighbors and barrow)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
+    this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
     this.missions = this.addSystem(new Missions(this));   // the jobs, alone or in company (src/missions.js; after ranch, talk and live)
     this.rumours = this.addSystem(new Rumours(this));   // the places the neighbours tell you of (src/rumours.js; after places and talk)
@@ -588,13 +590,17 @@ export class Game {
     const s = this.player?.spawn;
     if (s?.length === 4) {
       const v = this.world.ownAt('placed', s[2], s[3]), id = v && parsePlaced(v)[0];
-      if (!BEDS.has(id)) { this.player.spawn = null; hud.toast('Tu cama ya no está: apareces en casa', 'warn'); return this.homeSpot(); }
+      if (!BEDS.has(id)) { this.player.spawn = null; hud.toast('Tu cama ya no está: apareces en casa', 'warn'); return this.wakeSpot(); }
     }
-    return s ? [s[0], s[1]] : this.homeSpot();
+    return s ? [s[0], s[1]] : this.wakeSpot();
   }
+  // Where you wake with no bed of your own to come round in: the home you chose (a house bought on a plot: src/lothouses.js),
+  // or the main house (or your room at the inn) as always
+  wakeSpot() { return this.homes?.spot() || this.homeSpot(); }
   bedSpawn(o) {
     const p = this.player, [tx, ty] = o.tile, s = p.spawn;
     if (s?.length === 4 && s[2] === tx && s[3] === ty) return;
+    if (this.homes?.keepsSpawn(tx, ty)) return;   // (a second home's bed, while you chose to wake at your main house)
     p.spawn = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, tx, ty];
     hud.toast('Punto de reaparición: tu cama', 'good');
   }
@@ -925,7 +931,10 @@ export class Game {
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => this.onChest?.(sc.chestAt(...o.tile), o.tile), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) {   // (lleno no se recoge: hay que vaciarlo antes)
+      const lot = sc === this.world && o.tile ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';   // (on somebody else's plot, or in a house for sale: not yours to open. lots.js)
+      return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? (this.gather.float(lot, '#ffb0a0'), Audio.error()) : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };
+    }
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => this.onChest?.(sc.chestAt(...o.tile) || [], o.tile), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => this.takeBackpack(o) } };
     if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
@@ -969,14 +978,19 @@ export class Game {
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
   async bed(o) {
     if (this.carry.refuse()) return;
+    // (a bed on somebody else's plot, or in a house for sale: not yours to lie in. lots.js, lothouses.js)
+    const lot = this.scene === this.world && o.tile ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';
+    if (lot) { this.gather.float(lot, '#ffb0a0'); Audio.error(); return; }
     if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     if ((o.tent || o.placed === 'tent') && !(await this.rest.toTent(o))) return;   // (to its mouth first, rest.js)
+    const wake = o.fixed ? null : this.homes?.wakeOption(o);   // (in a house of yours on a plot: where you wake, lothouses.js)
     this.busy = true;
-    const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), t('bed.nothing')]);
+    const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), ...(wake ? [wake.text] : []), t('bed.nothing')]);
     this.busy = false;
     if (pick === 0) this.rest.lie(o);
     if (pick === 1) this.sleep(o);
+    if (wake && pick === 2) wake.run();
   }
   // Down to the ground and up, picking something up (three/actors.js pickup), if nothing else is going on with the body
   bend() { const p = this.player; if (p && !p.mount && !p.boat && !p.aboard && !p.pose && !p.swim && !p.emote && this.social?.canEmote?.(p)) this.social.emote(p, 'pickup'); }
@@ -1301,7 +1315,7 @@ export class Game {
     this.updatePlace();
     return true;
   }
-  teleportHome(cover = false) { const [x, y] = this.homeSpot(); return this.teleport(x, y, cover); }
+  teleportHome(cover = false) { const [x, y] = this.wakeSpot(); return this.teleport(x, y, cover); }   // (/tp home: the home you wake in)
   // Un salto lejos (/tp, lo que manda el servidor, cruzar un polo): a oscuras, como al entrar en una cueva. Lo de allí (el
   // suelo, los trozos, los árboles, los programas de sombreado) se hace tapado y por tandas (ver engine.js, whenReady), en
   // vez de un fotograma de más de un segundo con la imagen parada. Mientras se funde a negro, la vista se queda con la

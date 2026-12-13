@@ -191,7 +191,7 @@ export class Wreck {
       return lack.length ? t('build.why.lack', { what: matText(lack) }) : '';
     }
     const deed = g.build.lotOf(e.tile);
-    if (deed) return t('lots.why.owned', { name: g.lots.nameOf(deed) });
+    if (deed) return g.lots.whyOf(deed);   // (a house for sale too: lothouses.js)
     if (e.sc.ownAt && !e.sc.ownAt('placed', e.tx, e.ty)) { const w = this.livedWhy(e.tile); if (w) return w; }
     if (g.build.holds(e.hit)) return t('build.why.holds_roof');
     return '';

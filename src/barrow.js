@@ -594,7 +594,7 @@ export class Barrow {
       if (c.k === 'load') {
         const R = this.findRecord(c.rec, k), tile = Array.isArray(c.tile) ? c.tile.map(Number) : null;
         const raw = tile && w.ownAt('placed', tile[0], tile[1]);
-        const deed = tile && g.lots?.deedAt(tile[0], tile[1]), barred = !!deed && !g.lots.mayBuildBy(deed, c.by) && !g.live?.isOp?.(c.by);   // (somebody else's plot: lots.js)
+        const deed = tile && g.lots?.holderAt(tile[0], tile[1]), barred = !!deed && !g.lots.mayBuildBy(deed, c.by) && !g.live?.isOp?.(c.by);   // (somebody else's plot: lots.js)
         if (R && R.r.by === c.by && cleanLoads(R.r.l).length < LOADS && raw && raw.split('@')[0] === c.id && BULKY[c.id] && !barred && !g.carry?.reservedFor(tile, c.by)) {
           const day = this.dayAt(tile), cq = this.cqAt(tile);
           if (w.unplace({ tile, layer: 'placed', placed: c.id }) !== false) {

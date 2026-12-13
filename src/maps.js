@@ -146,7 +146,7 @@ export class Maps {
   }
   // Adónde apunta la brújula: tu cama (o el punto donde reapareces) o, si no, la puerta de tu casa. (No se llama
   // target: ese nombre es el de lo que propone cada sistema con lo que se lleva en la mano, y taparía las herramientas)
-  pointsTo() { const s = this.game.player.spawn; return s ? [s[0], s[1]] : this.game.homeSpot(); }
+  pointsTo() { const s = this.game.player.spawn; return s ? [s[0], s[1]] : this.game.wakeSpot?.() || this.game.homeSpot(); }   // (the home you wake in: lothouses.js)
   drawNeedle(el) {
     const p = this.game.player, [tx, ty] = this.pointsTo(), dx = dxOf(tx, p.x), dy = ty - p.y;
     // (de la dirección en el mundo a la de la pantalla, con el giro de la cámara: al revés que screenToWorld)

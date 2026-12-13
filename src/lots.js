@@ -21,6 +21,9 @@
 // world.lotGate(tx, ty) → 'own' | 'no' | null (whose, as for world.lotWho || Profile.id) is what scenes.js asks before placing,
 // digging or tilling; build.js before taking down, moving, swapping or painting. Creative and the ops: as if nobody's.
 // ?lots=0: none chosen, no signs, no marks, nothing protected; the list and the deeds are kept as they are.
+// Houses for sale (src/lothouses.js): a plot may carry a cottage, l.h (laid by whoever decides, houseStep); its price is then
+// the plot's and the house's. Until sold, the plot is the village's (holderAt: VILLAGE, nobody's to touch); a house plot is
+// never replaced in the morning (what stands on it is its house).
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
 import { INN } from './world/inn.js';
@@ -39,8 +42,11 @@ import { blips } from './ui/blips.js';
 import { setOwnLand } from './ui/landmask.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
+import { HOUSES_ON, HOUSE_WANT, readHouse, layCottage, housePrice } from './lothouses.js';
 
 const ON = !apagada('lots');
+// (an unsold house's holder, for the gate and its sayings: the village's, nobody may build there)
+const VILLAGE = Object.freeze({ id: '', by: '', nm: '', village: true });
 const V_SIZE = 8, V_STEP = 2, V_MAX = 3, V_GAP = 6, V_PRICE = 400, V_PATH = 3;   // the village's: side, scan step, how many, tiles apart, coins, how far a path
 const W_SIZE = 12, W_MAX = 8, W_TRIES = 900, W_R0 = 120, W_R1 = 700, W_GAP = 24, W_PRICE = 150, W_VIEW = 50, W_ROAD = 20;   // the country's (W_R: from the village's centre; W_ROAD: tiles to a road)
 const W_PER_FRAME = 4, W_MS = 5;      // candidates looked at in a frame, at most, and the time for them
@@ -50,7 +56,8 @@ const REACH = 1.6;                     // tiles from a sign to use it without a 
 const SKIP = new Set(['lot', 'claim']);   // (what a chunk keeps that is nobody's building: a deed, the requests)
 // What a guest may not change on somebody else's plot (also up on an upper floor: up_…). (Not 'broke': a vehicle breaks anybody's
 // fence, and anybody mends it, wreck.js; but the rubble of what was knocked down there is the plot's)
-const GUARD = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'pos', 'plan', 'dig', 'lvl', 'tilled', 'crops', 'trees', 'paint', 'trim', 'signs', 'rubble']);
+// (and its chests: a chest on somebody's plot, or in a house for sale, is not anybody else's to empty)
+const GUARD = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'pos', 'plan', 'dig', 'lvl', 'tilled', 'crops', 'trees', 'paint', 'trim', 'signs', 'rubble', 'chest']);
 const guarded = f => typeof f === 'string' && GUARD.has(f.startsWith('up_') ? f.slice(3) : f);
 const TILE = /(-?\d+),(-?\d+)$/;
 const VIEWS = ['pond', 'plaza', 'sea', 'lake', 'river', 'hill', 'valley'];
@@ -74,7 +81,10 @@ function readLot(l) {
   if (![x0, y0, x1, y1].every(Number.isInteger) || x1 - x0 < 2 || y1 - y0 < 2 || x1 - x0 > 24 || y1 - y0 > 24) return null;
   if (!Array.isArray(s) || !Number.isInteger(s[0]) || !Number.isInteger(s[1]) || s[0] < x0 || s[0] >= x1 || s[1] < y0 || s[1] >= y1) return null;
   if (!Number.isFinite(l.price) || l.price < 1) return null;
-  return { id: l.id, k: l.k, x0, y0, x1, y1, sign: [s[0], s[1]], view: VIEWS.includes(l.view) ? l.view : null, price: Math.min(1e6, Math.round(l.price)) };
+  const out = { id: l.id, k: l.k, x0, y0, x1, y1, sign: [s[0], s[1]], view: VIEWS.includes(l.view) ? l.view : null, price: Math.min(1e6, Math.round(l.price)) };
+  const h = readHouse(l.h, out);   // (its house: lothouses.js. Kept even with ?casas=0, as it is)
+  if (h && !(s[0] >= h.x0 && s[0] < h.x1 && s[1] >= h.y0 && s[1] < h.y1)) out.h = h;
+  return out;
 }
 // The record as it is kept, or null (not there, or not valid)
 export function readLots(v) {
@@ -96,6 +106,17 @@ CLAIMS.lot_buy = (g, c, d, k) => {
   if (!Number.isFinite(c.pr) || Math.round(c.pr) < lot.price) return false;
   if (L.busy(lot)) return false;   // (somebody has built on it meanwhile: never sold over what another player has there)
   (d.lot ||= {})[c.key] = { id: lot.id, by: c.by, nm: cleanName(c.nm), day: g.days?.dayIndex ?? 0, pr: Math.round(c.pr), ...(q ? { q } : {}) };
+  L.touched();
+  return true;
+};
+// A house bought back by Nilo (lothouses.js Homes.offerSell): only whoever decides, for its own player (a guest is never offered
+// it). c: { by, key, id }. The deed goes; the house is for sale again
+CLAIMS.lot_sell = (g, c, d, k) => {
+  const L = g.lots;
+  if (!ON || !L?.rec || typeof c.key !== 'string' || !/^-?\d+,-?\d+$/.test(c.key) || chunkKey(...xyOf(c.key)) !== k || typeof c.by !== 'string' || !c.by) return false;
+  const lot = L.byId(c.id), was = isMap(d.lot) ? d.lot[c.key] : null;
+  if (!lot?.h || keyOf(...lot.sign) !== c.key || !sound(was) || was.id !== lot.id || was.by !== c.by) return false;
+  delete d.lot[c.key];
   L.touched();
   return true;
 };
@@ -167,22 +188,30 @@ export class Lots {
     return sound(r) && r.id === l.id ? r : null;
   }
   deedAt(tx, ty) { const l = this.lotAt(tx, ty); return l ? this.deedOf(l) : null; }
-  // Does anything of a player stand on its land now (not its margin)? Then it is not for sale until the morning replaces it
-  busy(l) { return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
+  // Whose a plot is to touch: its deed, the village's (VILLAGE: a house for sale, lothouses.js) or null (a bare plot not sold)
+  holderOf(l) { return this.deedOf(l) || (l.h && HOUSES_ON ? VILLAGE : null); }
+  holderAt(tx, ty) { const l = this.lotAt(tx, ty); return l ? this.holderOf(l) : null; }
+  // A house for sale (laid, not sold)?
+  forSale(l) { return !!l?.h && HOUSES_ON && !this.deedOf(l); }
+  // Does anything of a player stand on its land now (not its margin)? Then it is not for sale until the morning replaces it.
+  // (A house for sale: what stands there is its house, and nobody may build on it)
+  busy(l) { if (l.h && HOUSES_ON) return false; return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
   // '' if this player may take, pick, harvest, sow or push away what is on this tile of the world; if not, why (somebody
   // else's plot: carry.js, farm.js, gather.js, barrow.js, cart.js. Creative, the ops and other scenes: '')
   why(tx, ty) {
     const g = this.game, w = this.world;
     if (!this.on || !w || g.scene !== w || w.buildAnywhere || w.lotGate?.(tx, ty) !== 'no') return '';
-    const d = this.deedAt(tx, ty);
-    return d ? t('lots.why.owned', { name: this.nameOf(d) }) : '';
+    const d = this.holderAt(tx, ty);
+    return d ? this.whyOf(d) : '';
   }
-  mayBuildBy(deed, who) { return typeof who === 'string' && (deed.by === who || areCouple(this.game.family?.v, deed.by, who)); }
+  // What is said where a holder's plot says no (build.js lotNo, wreck.js too)
+  whyOf(d) { return d.village ? t('homes.why_for_sale') : t('lots.why.owned', { name: this.nameOf(d) }); }
+  mayBuildBy(deed, who) { return typeof who === 'string' && !!deed.by && (deed.by === who || areCouple(this.game.family?.v, deed.by, who)); }
   mineLot(l) { const d = this.deedOf(l); return !!d && this.mayBuildBy(d, me()); }
   // Building there, as world.lotWho (a crew's site: works.js) or this player: 'own' (a plot of theirs or their couple's), 'no'
-  // (somebody else's) or null (no plot, or not sold; and for creative and the ops, as nobody's)
+  // (somebody else's, or a house for sale) or null (no plot, or not sold; and for creative and the ops, as nobody's)
   gateFor(tx, ty) {
-    const l = this.lotAt(tx, ty), d = l && this.deedOf(l);
+    const l = this.lotAt(tx, ty), d = l && this.holderOf(l);
     if (!d) return null;
     const w = this.world, who = w.lotWho || me();
     if (this.mayBuildBy(d, who)) return 'own';
@@ -190,9 +219,14 @@ export class Lots {
     return 'no';
   }
   nameOf(d) { return d.by === me() ? this.game.player?.name || d.nm || '?' : this.game.live?.nameOf?.(d.by) || d.nm || '?'; }
-  signText(l) { const d = this.deedOf(l); return d ? t('lots.sign_sold', { name: this.nameOf(d) }) : t('lots.sign_sale', { n: l.price }); }
+  signText(l) {
+    const d = this.deedOf(l), house = !!l.h && HOUSES_ON;
+    return d ? t(house ? 'homes.sign_sold' : 'lots.sign_sold', { name: this.nameOf(d) }) : t(house ? 'homes.sign_sale' : 'lots.sign_sale', { n: l.price });
+  }
   // What the maps show of the plots now (the console, the tests): [{ x, y, name, sub, color }]
-  mapMarks() { return blips.refresh(this.game, this.game.time, true).filter(b => b.kind === 'lot').map(({ x, y, name, sub, color }) => ({ x, y, name, sub, color })); }
+  mapMarks() { return blips.refresh(this.game, this.game.time, true).filter(b => b.kind === 'lot' || (b.kind === 'home' && b.who)).map(({ kind, x, y, name, sub, color }) => ({ kind, x, y, name, sub, color })); }   // (a home: a house of yours, lothouses.js)
+  // The houses (lothouses.js) of the list now (the console): [{ id, k, x, y (its door), price, sold (whose) }]
+  houses() { return this.on ? this.rec.list.filter(l => l.h).map(l => ({ id: l.id, k: l.k, x: l.h.at[0], y: l.h.at[1], sign: l.sign, price: l.price, sold: this.deedOf(l)?.by || null })) : []; }
   // (villagesites.js) The village's plots, which no building of the village takes
   rects() { return this.on ? this.rec.list.filter(l => l.k === 'village') : []; }
 
@@ -217,7 +251,7 @@ export class Lots {
     const w = this.world, keep = [];
     let wild = 0;
     for (const l of this.rec.list) {
-      if (this.deedOf(l)) { keep.push(l); continue; }
+      if (this.deedOf(l) || l.h) { keep.push(l); continue; }   // (sold, or with its house on it: lothouses.js)
       const gone = l.k === 'village' ? !this.villageOk(l) || !!siteBusy(w, free(l), SKIP) : !!siteBusy(w, free(l), SKIP);
       if (!gone) keep.push(l);
       else if (l.k === 'wild') wild++;
@@ -225,6 +259,40 @@ export class Lots {
     const add = this.villagePick(keep);
     if (keep.length !== this.rec.list.length || add.length) this.set({ ...this.rec, list: [...keep, ...add] });
     if (wild && !this.huntOff) this.hunt = { i: 0, found: [] };
+    this.houseStep();
+  }
+  // Houses for sale (lothouses.js): while there are fewer than HOUSE_WANT of a kind not sold, the next plots of that kind, not
+  // sold, nobody paying for them meanwhile and with nothing of anybody on them, get their cottage, in the list's order (the same
+  // plots for the same world). Whoever decides, in the morning look and when the country's plots have been found
+  houseStep() {
+    if (!HOUSES_ON || !this.rec || !this.world?.gen) return;
+    let list = this.rec.list, n = 0;
+    // (nobody standing on it either: the walls would go up round them)
+    const who = [this.game.player, ...(this.game.live?.others || []).map(q => q.entity)].filter(e => e && Number.isFinite(e.x) && Number.isFinite(e.y));
+    const standing = l => { const mx = (l.x0 + l.x1) / 2, my = (l.y0 + l.y1) / 2; return who.some(e => Math.abs(nearX(mx, e.x) - e.x) < (l.x1 - l.x0) / 2 + 1 && Math.abs(my - e.y) < (l.y1 - l.y0) / 2 + 1); };
+    for (const k of Object.keys(HOUSE_WANT)) {
+      let have = list.filter(l => l.k === k && l.h && !this.deedOf(l)).length;
+      for (const l of [...list]) {
+        if (have >= HOUSE_WANT[k]) break;
+        if (l.k !== k || l.h || this.deedOf(l) || this.esc.some(e => e.id === l.id) || this.busy(l) || standing(l)) continue;
+        let h = null;
+        try { h = layCottage(this.world, l); } catch (e) { reportFault(e, 'Lots.house'); }
+        if (!h) continue;
+        list = list.map(x => (x === l ? { ...l, h, price: housePrice(l.price, h.v) } : x));
+        have++; n++;
+        console.log(`[lots] a house for sale on ${l.id} (${h.x0}, ${h.y0}): ${housePrice(l.price, h.v)} coins`);
+      }
+    }
+    if (n) this.set({ ...this.rec, list });
+  }
+  // (Nilo buying a house back: lothouses.js) Whoever decides takes the deed away. → done
+  sellBack(l) {
+    if (!this.decides()) return false;
+    const key = keyOf(...l.sign), k = chunkKey(...l.sign), [cx, cy] = xyOf(k), d = this.world?.delta(cx, cy, true);
+    let done = false;
+    try { done = !!d && !!CLAIMS.lot_sell(this.game, { by: me(), k: 'lot_sell', key, id: l.id }, d, k, {}); } catch (e) { reportFault(e, 'Lots.sell'); }
+    if (done) { this.world.note(cx, cy); this.game.onSave?.(); }
+    return done;
   }
   // The plots of this player and their couple in the village, on the maps' land as their own (ui/landmask.js)
   ownCheck() {
@@ -321,6 +389,7 @@ export class Lots {
     this.hunt = null;
     const now = this.rec.list;
     this.set({ ...this.rec, list: [...now, ...H.found.filter(c => !now.some(l => l.id === c.id || overlaps(l, c, W_GAP)))], w: 1 });
+    this.houseStep();
   }
   // Candidate i of this world (the same for the same world): a plot, or null
   wildCandidate(i, taken) {
@@ -381,9 +450,10 @@ export class Lots {
     return best;
   }
   action(l) {
-    const d = this.deedOf(l);
-    if (!d) return { text: t('lots.action_buy', { n: l.price }), run: () => { this.offer(l).catch(e => reportFault(e, 'Lots.offer')); } };
+    const d = this.deedOf(l), house = !!l.h && HOUSES_ON;
+    if (!d) return { text: t(house ? 'homes.action_buy' : 'lots.action_buy', { n: l.price }), run: () => { this.offer(l).catch(e => reportFault(e, 'Lots.offer')); } };
     const mine = this.mayBuildBy(d, me());
+    if (house) return { text: mine ? t('homes.action_yours') : t('homes.action_owned', { name: this.nameOf(d) }), run: () => { Audio.blip(); hud.toast(mine ? t('homes.yours_info') : t('homes.whose', { name: this.nameOf(d) })); } };
     return { text: mine ? t('lots.action_yours') : t('lots.action_owned', { name: this.nameOf(d) }), run: () => { Audio.blip(); hud.toast(mine ? t('lots.yours_info') : t('lots.whose', { name: this.nameOf(d) })); } };
   }
   // Without a mouse (touch, E): the sign in reach
@@ -408,10 +478,11 @@ export class Lots {
     const g = this.game, w = this.world;
     if (this.deedOf(l) || this.esc.some(e => e.live)) return;
     if (this.busy(l)) { Audio.error(); hud.toast(t('lots.busy'), 'warn'); return; }
-    const price = l.price, ok = g.money >= price;
-    const text = [t('lots.offer', { w: l.x1 - l.x0, h: l.y1 - l.y0, n: price }), l.view ? t(`lots.view.${l.view}`) : '', l.k === 'village' ? t('lots.offer_village') : '', ok ? '' : t('lots.poor', { n: price })].filter(Boolean).join(' ');
+    const price = l.price, ok = g.money >= price, H = HOUSES_ON ? l.h : null;
+    const what = H ? t('homes.offer', { w: H.x1 - H.x0, h: H.y1 - H.y0, lw: l.x1 - l.x0, lh: l.y1 - l.y0, n: price }) : t('lots.offer', { w: l.x1 - l.x0, h: l.y1 - l.y0, n: price });
+    const text = [what, l.view ? t(`lots.view.${l.view}`) : '', l.k === 'village' ? t('lots.offer_village') : '', ok ? '' : t('lots.poor', { n: price })].filter(Boolean).join(' ');
     const pick = await hud.ask(t('lots.sign'), text, ok ? [t('lots.yes', { n: price }), t('npc.nilo.not_now')] : [t('npc.nilo.later')]);
-    if (!ok || pick !== 0 || this.deedOf(l) || g.money < price || !this.byId(l.id) || this.esc.some(e => e.live)) return;
+    if (!ok || pick !== 0 || this.deedOf(l) || g.money < price || this.byId(l.id)?.price !== price || this.esc.some(e => e.live)) return;
     const key = keyOf(...l.sign), k = chunkKey(...l.sign), q = randomId(), c = { key, id: l.id, nm: g.player?.name || '', pr: price, q };
     if (this.decides()) {
       const [cx, cy] = xyOf(k), d = w.delta(cx, cy, true);
@@ -420,7 +491,7 @@ export class Lots {
       if (!done) { hud.toast(t(this.deedOf(l) || !this.busy(l) ? 'lots.taken' : 'lots.busy'), 'warn'); return; }
       w.note(cx, cy);
       g.addMoney(-price);
-      this.bought();
+      this.bought(l.id);
       return;
     }
     g.addMoney(-price);
@@ -429,13 +500,13 @@ export class Lots {
     g.onSave?.();
     e.n = g.barrow.claim('lot_buy', k, c, v => { if (v) this.finish(e, v); else { e.live = false; e.at = g.time; } });
   }
-  bought() { Audio.unlock(); hud.toast(t('lots.bought'), 'good'); this.touched(); this.game.onSave?.(); }
-  // A request answered: bought, or the coins back
+  bought(id) { Audio.unlock(); hud.toast(t(HOUSES_ON && this.byId(id)?.h ? 'homes.bought' : 'lots.bought'), 'good'); this.touched(); this.game.onSave?.(); }
+  // A request answered: bought, or the coins back (a house laid on it meanwhile: its price is another now)
   finish(e, v) {
     const g = this.game, i = this.esc.indexOf(e);
     if (i >= 0) this.esc.splice(i, 1);
-    if (v.ok) this.bought();
-    else { const l = this.byId(e.id); g.addMoney(e.pr); hud.toast(t(l && !this.deedOf(l) && this.busy(l) ? 'lots.busy_back' : 'lots.taken'), 'warn'); g.onSave?.(); }
+    if (v.ok) this.bought(e.id);
+    else { const l = this.byId(e.id), free = l && !this.deedOf(l); g.addMoney(e.pr); hud.toast(t(free && l.price > e.pr ? 'homes.price_back' : free && this.busy(l) ? 'lots.busy_back' : 'lots.taken'), 'warn'); g.onSave?.(); }
   }
   // Which world a request was made in: the shared one (playing together) or your own. Every world has the same seed, so
   // that cannot tell them apart; a request is only settled in its own (your own never refunds one the shared world sold)
@@ -462,7 +533,7 @@ export class Lots {
     const d = this.world?.deltas.get(k), op = !!this.game.live?.isOp?.(peer?.id), who = peer?.id;
     let ok = null, back = null;
     const no = (i, f, c) => { ok ||= ops.slice(0, i); (back ||= []).push(typeof c !== 'string' ? (d?.[f] !== undefined ? [f, null, structuredClone(d[f])] : [f]) : d?.[f]?.[c] === undefined ? [f, c] : [f, c, structuredClone(d[f][c])]); };
-    const foreign = key => { const m = TILE.exec(key); if (!m) return false; const deed = this.deedAt(+m[1], +m[2]); return !!deed && !this.mayBuildBy(deed, who); };
+    const foreign = key => { const m = TILE.exec(key); if (!m) return false; const deed = this.holderAt(+m[1], +m[2]); return !!deed && !this.mayBuildBy(deed, who); };   // (a house for sale: the village's)
     for (let i = 0; i < ops.length; i++) {
       const [f, c, v] = ops[i];
       let refuse = f === 'lot';
@@ -490,12 +561,15 @@ blips.source('lots', (out, { game, ours }) => {
   for (const l of L.rec.list) {
     const d = L.deedOf(l), x = (l.x0 + l.x1) / 2, y = (l.y0 + l.y1) / 2;
     if (d ? !ours(d.by) : !game.explored?.has(chunkKey(x, y))) continue;
-    const b = out.add('lot', x, y);
-    b.r = (l.x1 - l.x0) / 2;
-    if (d) { b.color = '#8fd6a8'; b.name = t('map.lot_yours'); b.who = d.by; }
-    else { b.name = t('map.lot_sale'); b.sub = t('lots.price', { n: l.price }); }
+    // (a house: yours or your couple's, a home on the maps, by its door; for sale, a house's mark. lothouses.js)
+    const H = HOUSES_ON ? l.h : null, home = !!H && !!d, b = out.add(home ? 'home' : 'lot', home ? (H.x0 + H.x1) / 2 : x, home ? (H.y0 + H.y1) / 2 : y);
+    if (!home) b.r = (l.x1 - l.x0) / 2;
+    if (home) { b.name = d.by === me() ? t('map.home_second') : t('map.home_partner', { name: L.nameOf(d) }); b.who = d.by; }
+    else if (d) { b.color = '#8fd6a8'; b.name = t('map.lot_yours'); b.who = d.by; }
+    else { b.name = t(H ? 'map.house_sale' : 'map.lot_sale'); b.sub = t('lots.price', { n: l.price }); if (H) b.glyph = 'house'; }
+    const [tx, ty] = home ? H.at : [l.sign[0] + 0.5, l.sign[1] + 0.5];
     let to = TO.get(l.id);
-    if (!to || to.x !== l.sign[0] + 0.5 || to.y !== l.sign[1] + 0.5) TO.set(l.id, (to = { x: l.sign[0] + 0.5, y: l.sign[1] + 0.5, kind: 'point' }));
+    if (!to || to.x !== tx || to.y !== ty) TO.set(l.id, (to = { x: tx, y: ty, kind: 'point' }));
     b.to = to;
   }
 });

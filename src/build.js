@@ -680,17 +680,17 @@ export class BuildMode {
   }
   // A piece of a place where somebody lives is not taken apart, moved nor changed (explore.js): true, and it says so
   // The plot bought by somebody else (not you nor your couple) that this tile is on: its deed, or null (lots.js; creative, the
-  // ops and a scene that is not the world: null)
+  // ops and a scene that is not the world: null). A house for sale (lothouses.js): the village's, { village: true }
   lotOf(tile) {
     const g = this.game, sc = this.scene;
     if (!tile || g.scene !== g.world || sc?.buildAnywhere || sc?.lotGate?.(tile[0], tile[1]) !== 'no') return null;
-    return g.lots?.deedAt(tile[0], tile[1]) || null;
+    return g.lots?.holderAt(tile[0], tile[1]) || null;
   }
   // …and if so, it is said and nothing is done there: built, taken down, moved, swapped or painted (true)
   lotNo(tile) {
     const d = this.lotOf(tile);
     if (!d) return false;
-    this.game.gather.float(tr('lots.why.owned', { name: this.game.lots.nameOf(d) }), '#ffb0a0'); Audio.error();
+    this.game.gather.float(this.game.lots.whyOf(d), '#ffb0a0'); Audio.error();
     return true;
   }
   lived(tile) {
