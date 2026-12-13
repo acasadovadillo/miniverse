@@ -1373,9 +1373,9 @@ function huntingHorn(m) {
 // The legends' heads on their oak shields (legendtrophy.js): the living legend's own head (animals.js: its coat, its antlers or
 // its tusks; the stag's with his neck, the boar's with the front of his shoulders), baked as a carcass is (one material, its
 // colours per vertex) and cut flat at the shield: what would be behind it is pressed into its back plate. They hang on a
-// wall like a picture, but world/scenes.js has no BACK for them (its wallShift leaves them in the middle of their tile): so
-// their back is drawn where the wall is, MOUNT_BACK behind that middle (1 − T − 0.01, T the wall's half thickness: art/build.js)
-const MOUNT_BACK = 1 - 0.12 - 0.01;
+// wall like a picture: world/scenes.js BACK moves them against the wall as it does the pictures, and their back is MOUNT_BACK
+// behind the middle (the same in both)
+const MOUNT_BACK = 0.06;
 const MOUNT = {   // (from: the point of the animal on the shield's face; at: its height there; the shield W × H round cy)
   stag: { type: 'ciervo', breed: 'hard5', s: 0.95, from: [0, 1.05, 0.38], at: 1.3, W: 0.3, H: 0.38, cy: 1.42 },
   boar: { type: 'jabali', breed: undefined, s: 0.95, from: [0, 0.48, 0.24], at: 1.44, W: 0.34, H: 0.42, cy: 1.48 },
