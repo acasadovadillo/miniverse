@@ -6185,5 +6185,13 @@
   "fair.prize": "{item} · {n} tickets",
   "fair.few": "Ese cuesta {n} tickets",
   "fair.full": "No te cabe",
-  "fair.got": "¡Has ganado: {item}!"
+  "fair.got": "¡Has ganado: {item}!",
+  "race.vs_title": "¿Solo o acompañado?",
+  "race.vs_text": "{who} tiene el récord a pie. ¿Que corra contigo?",
+  "race.vs_alone": "Solo, contra el reloj",
+  "race.vs_who": "Contra {who}",
+  "race.bet_text_vs": "Una apuesta contra {who}: el doble si llegas antes.",
+  "race.vs_in": "{who} ya ha llegado: {t}",
+  "race.vs_won": "¡Le has ganado a {who} ({t})!",
+  "race.vs_lost": "{who} te ha ganado ({t})"
 }

@@ -5873,5 +5873,13 @@
   "fair.prize": "{item} · {n} tickets",
   "fair.few": "That one is {n} tickets",
   "fair.full": "You have no room for it",
-  "fair.got": "You won: {item}!"
+  "fair.got": "You won: {item}!",
+  "race.vs_title": "Alone or with someone?",
+  "race.vs_text": "{who} holds the record on foot. Run it with you?",
+  "race.vs_alone": "Alone, against the clock",
+  "race.vs_who": "Against {who}",
+  "race.bet_text_vs": "A bet against {who}: double back if you come in first.",
+  "race.vs_in": "{who} is in: {t}",
+  "race.vs_won": "You beat {who} ({t})!",
+  "race.vs_lost": "{who} beat you ({t})"
 }

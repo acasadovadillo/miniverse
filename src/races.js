@@ -44,18 +44,32 @@ export class Races {
     const g = this.game, mode = g.player && this.modeOf(g.player), C = COURSES[R[pick].k];
     if (mode) {
       const can = STAKES.filter(n => n <= g.money), [who, s] = C.best[mode];
-      const b = await hud.ask(t('race.bet_title'), t('race.bet_text', { who: PEOPLE[who]?.name || who, t: clock(s), mode: t(`race.mode.${mode}`) }), [t('race.bet_none'), ...can.map(n => t('race.bet_n', { n }))]);
+      // (on foot, the record's holder may run it with you: PENDIENTES.md #13)
+      let vs = null;
+      if (mode === 'foot' && PEOPLE[who] && g.neighbors?.introduced?.(who)) {
+        const v = await hud.ask(t('race.vs_title'), t('race.vs_text', { who: PEOPLE[who].name }), [t('race.vs_alone'), t('race.vs_who', { who: PEOPLE[who].name })]);
+        if (v < 0) return false;
+        if (v === 1) vs = who;
+      }
+      const b = await hud.ask(t('race.bet_title'), t(vs ? 'race.bet_text_vs' : 'race.bet_text', { who: PEOPLE[who]?.name || who, t: clock(s), mode: t(`race.mode.${mode}`) }), [t('race.bet_none'), ...can.map(n => t('race.bet_n', { n }))]);
       if (b < 0) return false;
       if (b > 0) { if (g.money < can[b - 1]) return false; g.addMoney(-can[b - 1]); }
-      return this.start(R[pick].k, b > 0 ? can[b - 1] : 0);
+      return this.start(R[pick].k, b > 0 ? can[b - 1] : 0, vs);
     }
     return this.start(R[pick].k);
   }
-  start(k, bet = 0) {
+  start(k, bet = 0, vs = null) {
     const g = this.game, p = g.player, mode = p && this.modeOf(p);
     if (!mode) { Audio.error?.(); hud.toast?.(t('race.no_vehicle'), 'bad'); if (bet) this.game.addMoney(bet); return false; }
     const flags = COURSES[k].flags.map(at).filter(Boolean);
     this.run = { k, mode, flags, i: 0, t: -3, x: p.x, y: p.y, beep: 3, bet };
+    // (the rival: off beside you, along the flags in straight lines, a little slower than their record or so)
+    if (vs) {
+      const pts = [[p.x + 1.2, p.y], ...flags], seg = [];
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); len += l; }
+      this.run.rival = { id: vs, pts, seg, len, T: Math.round(COURSES[k].best.foot[1] * (1.02 + Math.random() * 0.14) * 10) / 10, told: false };
+    }
     this.show();
     return true;
   }
@@ -84,9 +98,21 @@ export class Races {
     const r = this.run, f = r.flags[r.i];
     r.routed = !!this.game.route?.set?.({ x: f[0], y: f[1], kind: 'point', name: t('race.flag', { n: r.i + 1, m: r.flags.length }) });
   }
+  // (neighbors.js whereAt) Where the rival is, running beside you: null for anyone else
+  at(id) {
+    const R = this.run?.rival;
+    if (!R || R.id !== id) return null;
+    const t = this.run.t;
+    let d = Math.max(0, Math.min(R.len, t / R.T * R.len)), i = 0;
+    while (i < R.seg.length - 1 && d > R.seg[i]) { d -= R.seg[i]; i++; }
+    const [x0, y0] = R.pts[i], [x1, y1] = R.pts[i + 1], k = R.seg[i] ? Math.min(1, d / R.seg[i]) : 1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+    const x = x0 + dx * k, y = y0 + dy * k, moving = t >= 0 && t < R.T;
+    return { x, y, dx: dx / L, dy: dy / L, spot: { x, y, yaw: null }, moving, yaw: null };
+  }
   update(dt) {
     const r = this.run, g = this.game, p = g.player;
     if (!r) return;
+    if (r.rival && !r.rival.told && r.t >= r.rival.T) { r.rival.told = true; hud.toast?.(t('race.vs_in', { who: PEOPLE[r.rival.id]?.name || r.rival.id, t: clock(r.rival.T) }), 'bad'); }
     if (!p || g.scene !== g.world || g.dying || p.down) return this.stop('lost');
     if (r.t < 0) {
       // (the countdown: standing where it began)
@@ -118,7 +144,10 @@ export class Races {
     if (this.el) this.el.hidden = true;
     Audio.unlock?.();
     hud.toast?.(t(key, { t: clock(s), old: old ? clock(old) : '—' }), 'good');
-    if (r.bet) { if (s < town) this.game.addMoney(r.bet * 2); hud.toast?.(t(s < town ? 'race.bet_won' : 'race.bet_lost', { n: s < town ? r.bet * 2 : r.bet }), s < town ? 'good' : 'bad'); }
+    // (against a rival: whoever came in first; they like the run either way)
+    const goal = r.rival ? r.rival.T : town, won = s < goal;
+    if (r.rival) { const who = PEOPLE[r.rival.id]?.name || r.rival.id; hud.toast?.(t(won ? 'race.vs_won' : 'race.vs_lost', { who, t: clock(r.rival.T) }), won ? 'good' : 'bad'); this.game.neighbors?.addPoints?.(r.rival.id, 6); }
+    if (r.bet) { if (won) this.game.addMoney(r.bet * 2); hud.toast?.(t(won ? 'race.bet_won' : 'race.bet_lost', { n: won ? r.bet * 2 : r.bet }), won ? 'good' : 'bad'); }
     this.game.onSave?.();
   }
 }
