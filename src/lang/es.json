@@ -6366,5 +6366,7 @@
  "lasso.hands": "Necesitas una mano libre para la cuerda",
  "lasso.taken": "Lazo al cuello: llevas a {name} de la cuerda",
  "lasso.slip": "Se te escapa la cuerda: {name} se queda atrás",
- "lasso.miss": "Fallas: el lazo no llega a {name}"
+ "lasso.miss": "Fallas: el lazo no llega a {name}",
+ "bag.delete": "Eliminar",
+ "bag.deleted": "{item}: eliminado"
 }

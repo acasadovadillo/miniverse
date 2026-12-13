@@ -6052,5 +6052,7 @@
  "lasso.hands": "You need a free hand for the rope",
  "lasso.taken": "Lassoed: you lead {name} on the rope",
  "lasso.slip": "The rope slips from your hand: {name} stays behind",
- "lasso.miss": "Missed: the lasso falls short of {name}"
+ "lasso.miss": "Missed: the lasso falls short of {name}",
+ "bag.delete": "Delete",
+ "bag.deleted": "{item} deleted"
 }

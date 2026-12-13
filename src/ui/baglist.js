@@ -2,7 +2,7 @@
 // tool wheel: there is no inventory screen any more. One row per thing, as GTA VI's lists; picking one opens what can be
 // done with it (a sub-list: Esc goes back):
 //   what is worn (the backpack and what goes over the clothes first, underwear last): take it off, dye it
-//   what the hands and pockets carry: put it on, eat or drink it, put it in the backpack, drop one or all of it
+//   what the hands and pockets carry: put it on, eat or drink it, put it in the backpack, drop one or all of it (creative: delete it)
 //   what the backpack carries: take it out (to the hands or the pockets) — one press, no sub-list
 // then (admin mode) every item there is, by kind.
 // Nothing goes from one container to another without passing through the player: a drawer's food is first taken out of
@@ -110,6 +110,8 @@ function carriedList(game, list, i) {
       if (inv.equip.espalda && bagOK(s.id)) out.push({ text: t('bag.store', { item: nm(s.id) }), run: () => !storeIn(inv, i) });
       out.push({ text: t('bag.to_key'), note: `${i + 1} ›`, run: () => { keyList(game, list, i); } });
       out.push({ text: t('bag.drop_one'), run: () => { drop(game, i, false); return !!inv.slots[i]; } });
+      // (creative: gone for good, all of it, nothing left on the ground)
+      if (game.admin) out.push({ text: t('bag.delete'), note: count(s), run: () => { if (inv.slots[i]) inv.take(i, inv.slots[i].n, true); hud.toast(t('bag.deleted', { item: nm(s.id) })); return false; } });
       if (s.n > 1) out.push({ text: t('bag.drop_all', { n: s.n }), run: () => { drop(game, i, true); return false; } });
       return out;
     },
