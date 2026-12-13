@@ -17,7 +17,7 @@ import { inBounds } from './world/village.js';
 import { wrapX, dxOf, nearX } from './world/planet.js';
 import { PEOPLE } from './neighbors.js';
 import { GAIT } from './entities.js';
-import { SPEED, jumpK } from './horseride.js';
+import { SPEED, jumpK, STEEP, CLIFF } from './horseride.js';
 import { ihash } from './util.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -72,6 +72,8 @@ function* search(gen, roads, out) {
       if (i % SCAN_STEP === 0) yield;
       const px = r.pts[i * 2], py = r.pts[i * 2 + 1], far = Math.hypot(dxOf(px, HOME[0]), py - HOME[1]);
       if (far > REACH || r.at[i] < ENDS || r.len - r.at[i] < ENDS || (r.dry && !r.dry[i])) continue;
+      // (by a bridge: its bank drops into the stream, and the bridge built there would hide the place for good)
+      if (r.bridges?.some(b => Math.hypot(dxOf(px, b.x), py - b.y) < (b.L || 0) / 2 + 12)) continue;
       let tx = r.pts[i * 2 + 2] - r.pts[i * 2 - 2], ty = r.pts[i * 2 + 3] - r.pts[i * 2 - 1];
       const l = Math.hypot(tx, ty);
       if (l < 1e-6) continue;
@@ -80,11 +82,12 @@ function* search(gen, roads, out) {
         const x = px + dx * k, y = py + dy * k, h = H(x, y);
         if (h < 0.3 || inBounds(wrapX(x), y) || inBounds(wrapX(x + dx * 10), y + dy * 10)) continue;
         const drop = h - H(x + dx * 6, y + dy * 6);
-        if (drop < DROP_MIN) continue;
+        if (drop < DROP_MIN || drop / 6 >= CLIFF) continue;   // (a cliff: the horse would refuse it)
         const rise = h - H(x - dx * 6, y - dy * 6);
         if (rise < -0.5 || rise > 3.5 || H(x - dx * 3, y - dy * 3) < 0.2 || H(x - dx * 9, y - dy * 9) < 0.1) continue;
         const ramp = Math.max(0, Math.min(0.6, rise / 6)), F = flight(H, x, y, dx, dy, 9, 9 * ramp);
         found.push({ x: wrapX(x), y, dx, dy, drop, ramp, score: F.m + 0.3 * drop - far / 600 });
+        yield;
       }
     }
   }
@@ -103,7 +106,7 @@ function* search(gen, roads, out) {
     // (the neighbours' records: what a good go at it gives, a little short of it)
     const est = {
       foot: flight(H, s.x, s.y, s.dx, s.dy, GAIT.foot[2] * 0.97, Math.max(JUMP, GAIT.foot[2] * s.ramp)),
-      horse: flight(H, s.x, s.y, s.dx, s.dy, SPEED.gallop * 0.92, Math.max(JUMP * 1.1 * jumpK(SPEED.gallop), SPEED.gallop * s.ramp)),
+      horse: (v => flight(H, s.x, s.y, s.dx, s.dy, v, Math.max(JUMP * 1.1 * jumpK(v), v * s.ramp)))(s.drop / 6 >= STEEP ? SPEED.canter * 0.92 : SPEED.gallop * 0.92),
     };
     s.best = {};
     for (const m of ['foot', 'horse']) {
@@ -163,7 +166,13 @@ export class Jumps {
     if (!p || !g.world || dt <= 0) return;
     const list = this.spots(1);
     if (this.fly) return this.flying(dt);
-    if (!list || g.scene !== g.world || p.inside) { this.lx = null; return; }
+    if (!list || g.scene !== g.world || p.inside) {
+      this.lx = null;
+      // (in a cave or a house: the pennants are not drawn there; back out, at once again)
+      if (g.scene !== g.world && this.marks && !this.hid) { this.marks.sync([], g.world); this.hid = true; this.markT = 0; }
+      return;
+    }
+    this.hid = false;
     const D = g.vehicles?.drive, car = !!(D?.ok && D.ctrl), x = car ? D.x : p.x, y = car ? D.y : p.y;
     // (far from all of them: only now and then)
     if (!this.near && ++this.n % LOOK_EVERY) { this.lx = null; return; }
@@ -209,6 +218,8 @@ export class Jumps {
       return;
     }
     if (g.scene !== g.world || f.t > MAX_AIR) { this.fly = null; this.wasAir = p.airborne; return; }
+    // (moved too far in a step: a teleport, a respawn or a fast trip — no jump)
+    if (Math.hypot(dxOf(p.x, f.x), p.y - f.y) > 60 * dt + 0.5) { this.fly = null; this.wasAir = p.airborne; this.lx = null; return; }
     f.x = p.x; f.y = p.y;
     // (down: a landing too hard on foot has thrown you already, entities.js onFall; it still counts)
     if (!p.airborne || p.swim) return this.land();
@@ -289,6 +300,7 @@ export class Jumps {
   tp(n, back = 25) {
     const s = this.spot(n), g = this.game, p = g.player;
     if (!s || !p) return false;
+    this.fly = null;
     if (!g.teleport(wrapX(s.x - s.dx * back), s.y - s.dy * back, true)) return false;
     p.face = { x: s.dx, y: s.dy }; p.dir = [s.dx, s.dy];
     this.lx = null;
