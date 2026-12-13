@@ -290,6 +290,8 @@ export class WeightInventory extends Inventory {
 // what you carry of the materials of building (plans.js). ?monton=0: as before
 const PILE_ON = !apagada('monton');
 export const PILE_R = 12, PILE_BY = 5, PILE_HAND = 4.5;
+// (a chest, a pile or a cart on somebody else's plot, or in a house for sale: not this player's to pay from. lots.js why)
+const foreignAt = (g, o) => !!o.tile && !!g.lots?.why?.(o.tile[0], o.tile[1]);
 export class Carry {
   static force = null;
   constructor(game) {
@@ -1043,7 +1045,7 @@ export class Carry {
     if (!PILE_ON || !this.on || g.admin || g.inv.infinite || !sc?.placedNear || sc !== g.world) return null;
     let best = null, bd = Infinity;
     for (const o of sc.placedNear(x, y, PILE_R)) {
-      if (o.placed !== 'site_pile' || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;
+      if (o.placed !== 'site_pile' || o.fixed || o.unknown || g.chestlock?.busy(o.tile) || foreignAt(g, o)) continue;
       const c = sc.chestAt?.(...o.tile), d = Math.hypot(o.x - x, o.y - y);
       if (c && d < bd) { bd = d; best = { o, c, d: 0 }; }
     }
@@ -1054,7 +1056,7 @@ export class Carry {
   pileSources(P) {
     const g = this.game, sc = g.scene, out = [P];
     for (const o of sc.placedNear(P.o.x, P.o.y, PILE_BY)) {
-      if (!vehicleOf(o.placed) || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;
+      if (!vehicleOf(o.placed) || o.fixed || o.unknown || g.chestlock?.busy(o.tile) || foreignAt(g, o)) continue;
       const c = sc.chestAt?.(...o.tile);
       if (c) out.push({ o, c, d: 1 + Math.hypot(o.x - P.o.x, o.y - P.o.y) });
     }
@@ -1087,6 +1089,7 @@ export class Carry {
     if (!p || !sc?.placedNear) return out;
     for (const o of sc.placedNear(p.x, p.y, BUILD_STATION_REACH)) {
       if (!CHESTS[o.placed] || o.fixed || o.unknown || g.chestlock?.busy(o.tile)) continue;   // (another player has its window open: chestlock.js)
+      if (foreignAt(g, o)) continue;   // (on somebody else's plot, or in a house for sale: not yours to pay from. lots.js)
       const c = sc.chestAt?.(...o.tile);
       if (c) out.push({ o, c, d: Math.hypot(o.x - p.x, o.y - p.y) });
     }

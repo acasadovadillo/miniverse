@@ -15,8 +15,10 @@
 //     couple's (lots.js, on the maps). /tp home and coming round go to the home chosen; the main house, the inn and Nilo's
 //     house sale are as before (game.homeSpot is not changed: the children still live at the main house).
 //   - Nilo buys a home back for half of what was paid (only alone or as the host: a guest's coins would need an escrow), if its
-//     cottage still stands whole and its chest is empty: the deed goes, the house is for sale again.
-// ?casas=0: no cottage is laid, the houses already laid are plots as before for this game (their record is kept as it is).
+//     cottage still stands whole, its chest is empty and nothing else stands on its plot (cottageOnly): the deed goes, the
+//     house is for sale again. Only whoever decides, for its own deed (lots.js CLAIMS.lot_sell).
+// ?casas=0: no cottage is laid and there are no homes to wake in; a house already laid is sold as a plot is, still protected as
+// the village's until then (lots.js holderOf; their record is kept as it is).
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
 import { inOwnHouse, inTavern } from './world/village.js';
@@ -112,6 +114,33 @@ export function cottageWhole(w, l) {
   }
   return true;
 }
+// Does nothing but its cottage stand on a plot? (Nilo's buying back: whatever else is there, a chest with things in it (the
+// couple's too), a room or furniture added, a garden, rubble, an upper floor, would go to the village with the plot.) The
+// cottage's own pieces (as cottageWhole sees them), their paint, wear, doors and lights do not count; whatever stands up on
+// an upper floor does
+const EXTRA = new Set(['placed', 'floor', 'roof', 'rug', 'hang', 'chest', 'crops', 'tilled', 'trees', 'signs', 'rubble']);
+const TILE = /(-?\d+),(-?\d+)$/;
+export function cottageOnly(w, l) {
+  const P = l.h && cottagePlan(w, l);
+  if (!P || !w?.delta) return false;
+  for (let cy = Math.floor(l.y0 / CHUNK); cy <= Math.floor((l.y1 - 1) / CHUNK); cy++) for (let cx = Math.floor(l.x0 / CHUNK); cx <= Math.floor((l.x1 - 1) / CHUNK); cx++) {
+    const d = w.delta(cx, cy);
+    if (!d) continue;
+    for (const f of Object.keys(d)) {
+      const up = f.startsWith('up_'), layer = up ? f.slice(3) : f;
+      if (!EXTRA.has(layer) || !isMap(d[f])) continue;
+      for (const [k, v] of Object.entries(d[f])) {
+        const m = v === undefined || v === null || v === false ? null : TILE.exec(k);
+        if (!m || +m[1] < l.x0 || +m[1] >= l.x1 || +m[2] < l.y0 || +m[2] >= l.y1) continue;
+        if (up) return false;
+        if (layer === 'chest') { if (!Array.isArray(v) || v.some(Boolean)) return false; continue; }
+        const plan = P.bp[layer]?.[k];
+        if (!plan || typeof v !== 'string' || parsePlaced(v)[0] !== parsePlaced(plan)[0]) return false;
+      }
+    }
+  }
+  return true;
+}
 // A house price: the plot's and the materials', a round number
 export const housePrice = (plot, v) => plot + Math.ceil(v / 50) * 50;
 
@@ -169,9 +198,10 @@ export class Homes {
     const l = list.length === 1 ? list[0] : list[await hud.ask('Nilo', t('homes.sell_which'), list.map(x => t('homes.sell_one', { n: Math.round(x.x0), m: Math.round(x.y0), k: t(x.k === 'village' ? 'homes.in_village' : 'homes.in_country') })))] ;
     if (!l) return;
     if (!cottageWhole(g.world, l)) { await hud.say('Nilo', [t('homes.sell_not_whole')]); return; }
+    if (!cottageOnly(g.world, l)) { await hud.say('Nilo', [t('homes.sell_not_bare')]); return; }   // (nothing of yours, nor of your couple's, goes with it)
     const d = L.deedOf(l), n = Math.floor((d?.pr || l.price) / 2);
     const pick = await hud.ask('Nilo', t('homes.sell_offer', { n }), [t('homes.sell_yes', { n }), t('npc.nilo.not_now')]);
-    if (pick !== 0 || !L.deedOf(l) || L.deedOf(l).by !== me() || !cottageWhole(g.world, l)) return;
+    if (pick !== 0 || !L.deedOf(l) || L.deedOf(l).by !== me() || !cottageWhole(g.world, l) || !cottageOnly(g.world, l)) return;
     if (!L.sellBack(l)) { Audio.error(); return; }
     g.addMoney(n);
     if (this.last === l.id) this.last = null;

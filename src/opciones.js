@@ -137,8 +137,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   romper: null, tuberias: null, planta2: null,
   casas: null };
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for
-// sale here, nor where you wake chosen; a house already laid is an ordinary plot for this game, busy with what stands on it. Its
-// record, l.h, and save.homes are kept as they are)
+// sale here, nor where you wake chosen; a house already laid is sold as a plot is, and stays protected as the village's until it
+// is. Its record, l.h, and save.homes are kept as they are)
 // Realistic building, part 3 (docs/planes/PLAN-construccion-realista.md §3.1): romper (?romper=0: no vehicle breaks a wooden
 // fence, no sledgehammer in the workbench's list and none knocks anything down; a fence already broken is drawn and walked as whole
 // again, and rubble left lies unseen with its materials in the chunk; src/wreck.js)

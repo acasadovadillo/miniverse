@@ -6473,10 +6473,12 @@
  "homes.in_village": "La del pueblo",
  "homes.in_country": "La del campo",
  "homes.sell_not_whole": "Te la compro tal como te la vendieron: entera y con el cofre vacío. Déjala como estaba y vuelve a verme.",
- "homes.sell_offer": "Te doy {n} monedas por ella, la mitad de lo que pagaste. Lo que le hayas añadido se queda con la casa. ¿Trato hecho?",
+ "homes.sell_offer": "Te doy {n} monedas por ella, la mitad de lo que pagaste. ¿Trato hecho?",
  "homes.sell_yes": "Vendérsela por {n} monedas",
  "homes.sold_back": "Hecho: {n} monedas para ti. La casa vuelve a estar en venta.",
  "map.home_second": "Tu casa",
  "map.home_partner": "Casa de {name}",
- "map.house_sale": "Casa en venta"
+ "map.house_sale": "Casa en venta",
+ "homes.sell_not_bare": "Te compro la casa, no lo que hayas puesto en el solar. Llévate antes lo tuyo y lo de tu pareja: cofres con cosas, muebles o cuartos añadidos, el huerto, los escombros, la planta de arriba. Luego vuelve a verme.",
+ "homes.bed_not_yours": "Esa cama ya no es tuya: apareces en casa"
 }

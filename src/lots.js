@@ -42,7 +42,7 @@ import { blips } from './ui/blips.js';
 import { setOwnLand } from './ui/landmask.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
-import { HOUSES_ON, HOUSE_WANT, readHouse, layCottage, housePrice } from './lothouses.js';
+import { HOUSES_ON, HOUSE_WANT, readHouse, layCottage, housePrice, cottageWhole, cottageOnly } from './lothouses.js';
 
 const ON = !apagada('lots');
 // (an unsold house's holder, for the gate and its sayings: the village's, nobody may build there)
@@ -113,9 +113,11 @@ CLAIMS.lot_buy = (g, c, d, k) => {
 // it). c: { by, key, id }. The deed goes; the house is for sale again
 CLAIMS.lot_sell = (g, c, d, k) => {
   const L = g.lots;
-  if (!ON || !L?.rec || typeof c.key !== 'string' || !/^-?\d+,-?\d+$/.test(c.key) || chunkKey(...xyOf(c.key)) !== k || typeof c.by !== 'string' || !c.by) return false;
+  // (never a guest's: whoever decides asks it for itself alone, sellBack; and only for a cottage as it was sold, nothing else on its plot)
+  if (!ON || !L?.rec || typeof c.key !== 'string' || !/^-?\d+,-?\d+$/.test(c.key) || chunkKey(...xyOf(c.key)) !== k || typeof c.by !== 'string' || !c.by || c.by !== me()) return false;
   const lot = L.byId(c.id), was = isMap(d.lot) ? d.lot[c.key] : null;
   if (!lot?.h || keyOf(...lot.sign) !== c.key || !sound(was) || was.id !== lot.id || was.by !== c.by) return false;
+  if (!g.world || !cottageWhole(g.world, lot) || !cottageOnly(g.world, lot)) return false;
   delete d.lot[c.key];
   L.touched();
   return true;
@@ -188,14 +190,15 @@ export class Lots {
     return sound(r) && r.id === l.id ? r : null;
   }
   deedAt(tx, ty) { const l = this.lotAt(tx, ty); return l ? this.deedOf(l) : null; }
-  // Whose a plot is to touch: its deed, the village's (VILLAGE: a house for sale, lothouses.js) or null (a bare plot not sold)
-  holderOf(l) { return this.deedOf(l) || (l.h && HOUSES_ON ? VILLAGE : null); }
+  // Whose a plot is to touch: its deed, the village's (VILLAGE: a house for sale, lothouses.js) or null (a bare plot not sold).
+  // (A house already laid stays the village's with ?casas=0 too: the switch only stops new ones, never leaves one to loot)
+  holderOf(l) { return this.deedOf(l) || (l.h ? VILLAGE : null); }
   holderAt(tx, ty) { const l = this.lotAt(tx, ty); return l ? this.holderOf(l) : null; }
   // A house for sale (laid, not sold)?
   forSale(l) { return !!l?.h && HOUSES_ON && !this.deedOf(l); }
   // Does anything of a player stand on its land now (not its margin)? Then it is not for sale until the morning replaces it.
   // (A house for sale: what stands there is its house, and nobody may build on it)
-  busy(l) { if (l.h && HOUSES_ON) return false; return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
+  busy(l) { if (l.h) return false; return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
   // '' if this player may take, pick, harvest, sow or push away what is on this tile of the world; if not, why (somebody
   // else's plot: carry.js, farm.js, gather.js, barrow.js, cart.js. Creative, the ops and other scenes: '')
   why(tx, ty) {

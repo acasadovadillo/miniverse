@@ -6143,10 +6143,12 @@
  "homes.in_village": "The one in the village",
  "homes.in_country": "The one in the country",
  "homes.sell_not_whole": "I'd buy it as it was sold to you, standing whole and with its chest empty. Put it back the way it was and come and see me.",
- "homes.sell_offer": "I can give you {n} coins for it, half of what you paid. Whatever you've added stays with the house. Shall we shake on it?",
+ "homes.sell_offer": "I can give you {n} coins for it, half of what you paid. Shall we shake on it?",
  "homes.sell_yes": "Sell it for {n} coins",
  "homes.sold_back": "Done: {n} coins for you. The house goes back up for sale.",
  "map.home_second": "Your house",
  "map.home_partner": "{name}'s house",
- "map.house_sale": "House for sale"
+ "map.house_sale": "House for sale",
+ "homes.sell_not_bare": "I'll buy the house, not whatever you've put on the plot. Take away your things and your partner's first: chests with things in them, furniture or rooms you've added, the garden, the rubble, the upper floor. Then come and see me.",
+ "homes.bed_not_yours": "That bed is no longer yours: you come round at home"
 }

@@ -591,6 +591,9 @@ export class Game {
     if (s?.length === 4) {
       const v = this.world.ownAt('placed', s[2], s[3]), id = v && parsePlaced(v)[0];
       if (!BEDS.has(id)) { this.player.spawn = null; hud.toast('Tu cama ya no está: apareces en casa', 'warn'); return this.wakeSpot(); }
+      // (a bed on a plot no longer yours nor your couple's: a house sold back to Nilo, for sale again or somebody else's. lots.js)
+      const h = this.lots?.holderAt?.(s[2], s[3]);
+      if (h && !this.lots.mayBuildBy(h, Profile.id || 'me')) { this.player.spawn = null; hud.toast(t('homes.bed_not_yours'), 'warn'); return this.wakeSpot(); }
     }
     return s ? [s[0], s[1]] : this.wakeSpot();
   }
@@ -931,11 +934,12 @@ export class Game {
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) {   // (lleno no se recoge: hay que vaciarlo antes)
-      const lot = sc === this.world && o.tile ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';   // (on somebody else's plot, or in a house for sale: not yours to open. lots.js)
-      return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? (this.gather.float(lot, '#ffb0a0'), Audio.error()) : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };
-    }
-    if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => this.onChest?.(sc.chestAt(...o.tile) || [], o.tile), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => this.takeBackpack(o) } };
+    // (a chest or a backpack on somebody else's plot, or in a house for sale: not yours to open or take. lots.js; up on an
+    // upper floor too, whose tiles are the plot's)
+    const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';
+    const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
     if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
   }
@@ -984,7 +988,7 @@ export class Game {
     if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     if ((o.tent || o.placed === 'tent') && !(await this.rest.toTent(o))) return;   // (to its mouth first, rest.js)
-    const wake = o.fixed ? null : this.homes?.wakeOption(o);   // (in a house of yours on a plot: where you wake, lothouses.js)
+    const wake = o.fixed || o.tent || o.placed === 'tent' ? null : this.homes?.wakeOption(o);   // (a tent is no bed to come round in)   // (in a house of yours on a plot: where you wake, lothouses.js)
     this.busy = true;
     const pick = await hud.ask(this.player.name, t('bed.q'), [t('bed.lie'), t('bed.sleep'), ...(wake ? [wake.text] : []), t('bed.nothing')]);
     this.busy = false;
