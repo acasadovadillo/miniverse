@@ -42,7 +42,6 @@ import { FestiveView } from './festive3d.js';
 import { LungeView } from './lunge3d.js';
 import { FairView } from './fair3d.js';
 import { InnView } from './inn3d.js';
-import { INN, innUp, innWalls } from '../world/inn.js';
 import { EncounterView } from './encounters3d.js';
 import { LawView } from './poster3d.js';
 import { TableView } from './tg3d.js';
@@ -177,7 +176,7 @@ export class View3D {
     this.business3d = new BusinessView(this);
     this.festive3d = new FestiveView(this);   // (the winter lights of the plaza: festivals.js)
     this.lunge3d = new LungeView(this);   // (the rope while taming a wild horse: wildhorses.js)
-    this.inn3d = new InnView(this);   // (the inn's upper storey and stairs: world/inn.js)
+    this.inn3d = new InnView(this);   // (the inn's travellers asleep and the «for sale» board: inn3d.js)
     this.fair3d = new FairView(this);   // (the travelling fair's booths: fair.js)
     this.encounters3d = new EncounterView(this);   // (what an encounter on the road has that is not a person: the cart on its side)   // (the goods on sale in the players' shops, and their slates)
     this.tables3d = new TableView(this);   // (the table games: the dice, the tiles, the pot)
@@ -470,7 +469,7 @@ export class View3D {
     if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
     const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
     this.camScene = cave ? null : scene;
-    this.innUp = !cave && scene === game.world && innUp(p.x, p.y, p.z);   // (upstairs at the inn: its walls stop the camera too, world/inn.js)
+    this.upCam = !cave && !!scene?.upstairs?.(p.x, p.y, p.z);   // (upstairs: the walls up there stop the camera too, and those below do not)
     this.steer(game, p, c, dt);
     const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
     let dist = ride ? SH.ride : cave ? SH.cave : inside ? SH.inside : SH.dist;
@@ -512,7 +511,7 @@ export class View3D {
     if (!this.shCols || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - from.x) > 1.5 || Math.abs(this.shColsZ - from.z) > 1.5) {
       this.shColsT = t; this.shColsX = from.x; this.shColsZ = from.z;
       const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
-      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && !c.up && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
+      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
     }
     const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin;
     for (let d = 0.3; d <= max; d += 0.12) {
@@ -522,10 +521,9 @@ export class View3D {
       const g0 = g ?? 0;
       for (const c of this.shCols) {
         const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.over : c.low ? g0 + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
-        if (q.y > top + 0.1) continue;
+        if (q.y > top + 0.1 || (c.zmax !== undefined && q.y > g0 + c.zmax + 0.1) || (c.zmin !== undefined && q.y < g0 + c.zmin)) continue;   // (zmin, zmax: a storey's, world/storey.js)
         if (c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12) return Math.max(0.5, d - M);
       }
-      if (this.innUp && q.y > g0 + INN.H && q.y < g0 + INN.H + INN.WALL) for (const c of innWalls()) if (c.wall && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12) return Math.max(0.5, d - M);
     }
     return max;
   }

@@ -2,7 +2,7 @@
 // el jugador (deltas) y lo fijo del pueblo y de las aldeas (la "capa base", que no se puede quitar). Los trozos se
 // guardan con su número dentro del planeta; los de más allá de la costura (para verlos y chocar con ellos desde el
 // otro lado) son los mismos, corridos una vuelta. Fuera del planeta no se construye.
-import { INN, inInn } from './inn.js';
+import { INN } from './inn.js';
 import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders } from './storey.js';
 import { clamp, ihash } from '../util.js';
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
@@ -127,9 +127,10 @@ export const NILO_LOOK = { sex: 'chico', skin: '#8a5234', hair: '#c8c4cc', eyes:
 // ---------- the storey over an upper floor (world/storey.js) ----------
 // The world one floor up: the same chunks, with their own layers in them (up_placed, up_roof, up_closed…; a free thing's place, in
 // pos under 'up_placed:x,y'). Through it, the code of the ground floor builds, draws and collides what is up there: its delta()
-// gives each chunk's data seen from up there (UP_FIELD), and its contentFor what is built up there only (no nature, no village)
+// gives each chunk's data seen from up there (UP_FIELD), and its contentFor what is built up there only: one's own and the
+// village's storeys (village.upBuilt: the inn's), no nature
 const UP_FIELD = { placed: 'up_placed', roof: 'up_roof', chest: 'up_chest', closed: 'up_closed', off: 'up_off', hang: 'up_hang', rug: 'up_rug', barrow: 'up_barrow', fire: 'up_fire', signs: 'up_signs' };
-const UP_SHARED = new Set(['v', 'lvl']), UP_NONE = Object.freeze({}), UP_EMPTY = new Set(['tilled', 'removed', 'floor', 'gone', 'dig']);
+const UP_SHARED = new Set(['v', 'lvl']), UP_NONE = Object.freeze({}), UP_EMPTY = new Set(['tilled', 'removed', 'floor', 'dig']);   // (gone is its own: up_gone, what of the village's storey one took down)
 const upField = k => UP_FIELD[k] || 'up_' + k;
 function upPos(d) {
   d.pos ||= {};
@@ -154,17 +155,17 @@ const NO_VILLAGE = { built: {}, colliders: [] };
 const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== BARROW.ID && id !== CART.ID;
 function makeUpper(W) {
   const up = Object.create(W), views = new WeakMap();
-  Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], village: NO_VILLAGE, buildAnywhere: false, reserved: null });
+  Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
+  let upV = null, upFrom = null;   // (the village up there: its storeys, made again when the village is)
+  Object.defineProperty(up, 'village', { get: () => { if (upFrom !== W.village) { upFrom = W.village; upV = { ...NO_VILLAGE, built: W.village?.upBuilt || {} }; } return upV; }, set: () => {} });
   up.setLevel = up.dropLevel = up.endBeds = () => {};   // (the levels are the ground's)
   up.delta = (cx, cy, create = false) => { const d = W.delta(cx, cy, create); if (!d) return d; let v = views.get(d); if (!v) views.set(d, (v = upView(d))); return v; };
-  up.baseAt = () => undefined;
-  up.fixedGone = () => false;
   up.contentFor = function (cx, cy) {
     const own = wrapIndex(cx, CHUNK);
     if (own !== cx) return shifted(this.contentFor(own, cy), (cx - own) * CHUNK);
     const key = `${own},${cy}`, real = W.deltas.get(key), m = this.merged.get(key);
     if (m && m.v === (real?.v ?? -1)) return m.data;
-    const data = real && (real.up_placed || real.up_roof) ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
+    const data = (real && (real.up_placed || real.up_roof)) || this.village.built[key] ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
     this.merged.set(key, { v: real?.v ?? -1, data });
     if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
     return data;
@@ -893,13 +894,6 @@ export class Overworld {
     const out = { objects, colliders, flats, floors, lights, solids: [], roofMemo: new Map() };
     const n0 = colliders.length;
     if (d) this.addBuilt(d, out);
-    // (what stands under an upper floor stops nobody up on it: world/storey.js)
-    if (d?.roof && Object.values(d.roof).includes(UPPER)) for (let i = n0; i < colliders.length; i++) {
-      const c = colliders[i];
-      if (c.zmax !== undefined || c.zmin !== undefined || c.stair) continue;
-      const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2;
-      if (d.roof[`${Math.floor(x)},${Math.floor(y)}`] === UPPER) c.zmax = UNDER;
-    }
     // (lo cavado y la tierra apilada: los animales y las criaturas no entran; los jugadores van aparte, por alturas: ver
     // digWalls. dig: no estorba al colocar nada)
     if (d?.dig) for (const t of Object.keys(d.dig)) { const c = t.indexOf(','), tx = +t.slice(0, c), ty = +t.slice(c + 1); colliders.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1, dig: true }); }
@@ -907,12 +901,17 @@ export class Overworld {
     if (d?.boats) for (const [id, b] of Object.entries(d.boats)) if (Array.isArray(b)) { const L = d.boatLoad?.[id], load = Array.isArray(L) && b[3] && L[5] === b[3] && BULKY[L[0]] ? L[0] : undefined; objects.push({ boat: true, id, x: b[0], y: b[1], yaw: b[2] || 0, load, key: `boat:${id}:${b[2] || 0}:${load || ''}` }); }
     const vb = this.village.built?.[key];
     if (vb) this.addBuilt(vb, out, true);
-    // (the inn: what stands downstairs blocks only below its upper floor, world/inn.js)
-    if (vb) for (const c of colliders) { const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2; if (c.zmax === undefined && inInn(x, y, 0.35)) c.zmax = INN.CAP; }
+    // (what stands under an upper floor, one's own or the village's (the inn), stops nobody up on it: world/storey.js)
+    if (!this.isUp && ((d?.roof && Object.values(d.roof).includes(UPPER)) || (vb?.roof && Object.values(vb.roof).includes(UPPER)))) for (let i = n0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (c.zmax !== undefined || c.zmin !== undefined || c.stair || c.dig) continue;
+      const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2;
+      if (this.at('roof', Math.floor(x), Math.floor(y)) === UPPER) c.zmax = UNDER;
+    }
     for (const layer of this.layers) layer.add(cx, cy, d, out);
     // (the storey over an upper floor: its things, marked upper and keyed apart, drawn by world3d.js one floor up; its colliders
     // stop only whoever is up there (zmin, as the railings; up: nothing put below minds them)
-    if (!this.isUp && d && (d.up_placed || d.up_roof)) {
+    if (!this.isUp && ((d && (d.up_placed || d.up_roof)) || this.village.upBuilt?.[key])) {
       const U = this.upper.contentFor(cx, cy);
       for (const c of U.colliders) colliders.push({ ...c, zmin: c.zmin === undefined ? UNDER : c.zmin + UP_H, zmax: c.zmax === undefined ? undefined : c.zmax + UP_H, up: true });
       for (const o of U.objects) objects.push({ ...o, upper: true, key: 'up:' + o.key });
@@ -1138,7 +1137,7 @@ export class Overworld {
       o.roof = true;
       if (chimney) o.chimneyTop = [o.x, o.y];
       // (an upper floor: open over a stairs; if not, a railing on its open edges. mask: which, for the drawing: world3d.js)
-      if (id === UPPER && !fixed) {
+      if (id === UPPER) {
         const S = this.stairsNear(o.x, o.y);
         if (S.some(q => stairCovers(q, tx, ty))) o.mask = 'h';
         else {
@@ -1736,9 +1735,23 @@ export class Overworld {
     return { lvl, low, why: null };
   }
   // ---------- the upper floor and its stairs (world/storey.js) ----------
-  // The stairs built in a chunk (from their positions), worked out once for each version of it
+  // The stairs built in a chunk (from their positions), worked out once for each version of it; and the village's (the inn's,
+  // with their places in its pos: village.js), unless one took them down or put something else there
   stairsIn(cx, cy) {
-    const own = wrapIndex(cx, CHUNK), d = this.deltas.get(`${own},${cy}`);
+    const own = wrapIndex(cx, CHUNK), d = this.deltas.get(`${own},${cy}`), vb = this.village.built?.[`${own},${cy}`];
+    if (vb?.pos) {
+      const mine = this.ownStairsIn(cx, cy, d), fixed = [];
+      for (const [t, raw] of Object.entries(vb.placed || {})) {
+        if (parsePlaced(raw)[0] !== STAIRS) continue;
+        const [tx, ty] = t.split(',').map(Number), p = vb.pos[`placed:${t}`];
+        if (Array.isArray(p) && !this.ownAt('placed', tx, ty) && !this.fixedGone(tx, ty)) fixed.push(stairOf(p[0] + (cx - own) * CHUNK, p[1], p[2]));
+      }
+      return fixed.length ? [...mine, ...fixed] : mine;
+    }
+    return this.ownStairsIn(cx, cy, d);
+  }
+  ownStairsIn(cx, cy, d) {
+    const own = wrapIndex(cx, CHUNK);
     if (!d?.placed) return NO_TILES;
     const C = (this.stairCache ||= new WeakMap()), hit = C.get(d);
     let list;
@@ -1956,6 +1969,11 @@ export class Overworld {
         touched.add(key);
       }
     }
+    // (the inn's stairs, 2026-12-13.40: their three tiles, clear of anything of one's)
+    for (const [k, raw] of Object.entries(parts[0][0].placed)) if (parsePlaced(raw)[0] === STAIRS) {
+      const [x, y] = k.split(',').map(Number);
+      for (let j = -2; j <= 0; j++) { const t = `${x},${y + j}`, key = chunkOf(x, y + j), d = this.deltas.get(key); if (d?.placed?.[t]) { drop(d, 'placed', t, true); touched.add(key); } if (d?.gone?.[t]) { delete d.gone[t]; touched.add(key); } }
+    }
     for (const [bp, all] of parts) for (const layer of ['placed', 'floor', 'roof']) for (const [k, raw] of Object.entries(bp[layer])) {
       const [x, y] = k.split(',').map(Number), kind = PIECES[parsePlaced(raw)[0]]?.kind, shell = kind === 'wall' || kind === 'door';
       if (!all && layer === 'placed' && !shell) continue;
@@ -1974,6 +1992,7 @@ export class Overworld {
     this.village = buildVillage();
     this.gen.cache.clear();   // (los arbustos del jardín, que pone el mundo, dependen de dónde va tu casa)
     this.merged.clear();
+    this._upper?.merged.clear();
   }
   // Agua: 'deep' (el mar y los lagos) o 'shallow' (ríos, charcas y la costa, y lo cavado que se ha llenado: ver reflood); lo
   // hondo de verdad, en waterDepth. En lo cavado manda lo cavado: con agua o seco, aunque la casilla toque el agua de verdad

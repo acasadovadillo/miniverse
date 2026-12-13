@@ -165,7 +165,7 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
   if (xArms.length === 1 && zArms.length === 1 && sideX !== 'in' && sideZ !== 'in') {
     const ox = -xArms[0], oz = -zArms[0];   // la esquina de fuera queda hacia donde no van los brazos
     const xr = ox > 0 ? [cx - T, cx + T + 0.05] : [cx - T - 0.05, cx + T], zr = oz > 0 ? [cz - T, cz + T + 0.05] : [cz - T - 0.05, cz + T];
-    emit(PLINTHS[id] || 'stone', side).box(xr[0], 0, zr[0], xr[1], PLINTH, zr[1]);
+    if (!extras?.upper) emit(PLINTHS[id] || 'stone', side).box(xr[0], 0, zr[0], xr[1], PLINTH, zr[1]);   // (up on an upper floor, no plinth: world3d.js upperObject)
     if (!framed(id) && id !== 'limewash_wall') {
       // Esquina de sillería (bloques que alternan el lado largo, uno en cada cara) o, en los de tablas, tablas de esquina
       const masonry = !!TRIM[id], B = emit(TRIM[id] || 'timber', side), P2 = masonry ? 0.025 : 0.02;
@@ -235,7 +235,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     if (inner && ins !== 'plaster') continue;
     if (inner) { house = true; cutRun(a, b, doors, (u0, u1) => box('frame', u0, u1, 0, 0.12, k0, k0 + dir * 0.02)); house = false; continue; }
     if (side === 'in') continue;
-    cutRun(a, b, doors, (u0, u1) => box(PLINTHS[id] || 'stone', u0, u1, 0, PLINTH, k0, k0 + dir * 0.05));
+    if (!extras?.upper) cutRun(a, b, doors, (u0, u1) => box(PLINTHS[id] || 'stone', u0, u1, 0, PLINTH, k0, k0 + dir * 0.05));
     if (!framed(id)) {
       // Cornisa arriba (de piedra o de madera) y, en los de tablas, tapajuntas cada 25 cm, salvo sobre los huecos
       box(TRIM[id] || 'timber', a, b, WALL_H - 0.16, WALL_H, k0, k0 + dir * 0.045);

@@ -167,7 +167,9 @@ export class Social {
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
     for (const e of g.places?.traders?.values?.() || []) if (e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
     if (g.live.joined) for (const [conn, peer] of g.live.peers) if (peer.playing && !peer.server && peer.sc === 'world' && peer.entity && peer.entity.gm !== 3) out.push({ kind: 'player', id: peer.id, e: peer.entity, name: peer.name, conn, peer });
-    return out;
+    // (one floor up, only who is up there too; from below, nobody up there: world/storey.js)
+    const p = g.player, mine = !!p && !!w.upstairs?.(p.x, p.y, p.z || 0);
+    return out.filter(c => !!w.upstairs?.(c.e.x, c.e.y, c.e.z || 0) === mine);
   }
   // Who a press goes to: the first person whose box the ray under (x, y) cuts, within GREET_R and in sight; with Y
   // (front), if nobody, who greeted you a moment ago, then who is in front of you. null: nobody

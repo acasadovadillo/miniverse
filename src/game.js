@@ -135,6 +135,7 @@ import { Dive } from './dive.js';
 import { Tracks } from './tracks.js';
 import { NatureBook } from './nature.js';
 import { Physics3D } from './physics3d.js';
+const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // Lo que ya no existe en el juego y lo que costó. Al cargar una partida se quita de donde esté (la mochila, los cofres, las
 // alforjas, el correo o puesto en el mundo) y, si no, quedaría un objeto sin datos que rompe la mochila. Devuelve lo que
@@ -385,8 +386,9 @@ export class Game {
     // (the inn grew, 2026-12-13: once, what one had built where it stands now goes, and comes back to one. world/scenes.js
     // reopenInn. Only one's own world: a shared one is everybody's, and its mark stays as it was in one's own save)
     const ownWorld = !save.sharedWorld && !Profile.server;
-    this.innFix = save.innFix || (ownWorld ? 1 : 0);
-    const innBack = ownWorld && save.inventory && !save.innFix ? this.world.reopenInn() : [];
+    // (2: its upper storey, 2026-12-13.40, the upper floor over the tavern and its stairs)
+    this.innFix = ownWorld ? 2 : save.innFix || 0;
+    const innBack = ownWorld && save.inventory && (save.innFix || 0) < 2 ? this.world.reopenInn() : [];
     // La ropa: la partida nueva empieza con la que se eligió al crear el personaje, sin mochila; las de antes
     // de que hubiera ropa, con la suya y una mochila (así no pierden nada de lo que llevaban)
     if (!save.inventory?.equip) this.inv.equip = clothesFor(save.player.look, !!save.inventory);
@@ -425,7 +427,7 @@ export class Game {
     if (p.inside) { const [hx, hy] = this.homeSpot(); Object.assign(p, { inside: false, x: hx, y: hy, view: 'front', dir: null }); }
     const [sx, sy] = this.worldSpawn || [SPAWN.x, SPAWN.y];   // (un personaje nuevo, donde diga el mundo)
     this.player = new Player({ ...p, x: save.inventory ? p.x ?? sx : sx, y: save.inventory ? p.y ?? sy : sy });
-    if (fresh && !this.worldSpawn) Object.assign(this.player, { x: 2.95, y: 34.25, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
+    if (fresh && !this.worldSpawn) Object.assign(this.player, { x: 3.5, y: 37.2, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
     this.player.ghost = this.gamemode === 'spectator';
     this.player.onExert = n => this.combat.exert(n);   // (correr y saltar dan hambre)
     // (a jump costs stamina and delays its refill: needs.js; riding, the horse pays it, and a winded horse does not jump: horse.js)
@@ -703,7 +705,6 @@ export class Game {
     if (this.mouse) { const aim = this.aimed(); return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action(); }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
-    if (sc === this.world && innUp(p.x, p.y, p.z)) return null;   // (upstairs at the inn: what is downstairs is out of reach; inn.js has the rooms)
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
     const door = upHere ? sc.upper.doorNear(p.x, p.y) : sc.doorNear?.(p.x, p.y), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
     if (da) return da;
@@ -755,12 +756,13 @@ export class Game {
   }
   // What of somebody else's (a neighbour's house, a hamlet's) is used all the same: the stations, the fires, the signposts, the beds
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
-  fixedUsable(o, sc) { return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+  fixedUsable(o, sc) {
+    if (o.fixed && (o.upper || sc?.isUp) && INN_OWN.has(o.placed) && inInn(o.x, o.y)) return false;   // (the inn's beds, chests and basins upstairs: inn.js, by the room one has)
+    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
-    const up = sc === this.world && innUp(p.x, p.y, p.z);   // (upstairs at the inn: nothing downstairs is aimed at, inn.js)
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
-    const sees = (x, y) => !(up && inInn(x, y, 0.6)) && !(upHere && sc.upperAt(Math.floor(x), Math.floor(y))) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
+    const sees = (x, y) => !(upHere && sc.upperAt(Math.floor(x), Math.floor(y))) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
     // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
       if (o.upper && !upHere) continue;   // (what is up on an upper floor: from up there only, world/storey.js)

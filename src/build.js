@@ -26,6 +26,7 @@ import { planKey, PLAN_REACH } from './plans.js';
 import { watchtower } from './world/tower.js';
 import { UPPER, UP_H } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, SPAN } from './structure.js';
+import { inTavern } from './world/village.js';
 export const BUILD_STATION_REACH = 16;   // a cuántas casillas puede estar la estación que pide una pieza (el banco, para lo de madera; la mesa de cantero, para lo de piedra)
 export const UNDO_MS = 10 * 60 * 1000;   // what you have just put comes back whole, this long
 export const HOLD_S = 0.3;               // s: the rest is taken down holding (like X: input.js HOLD_X)
@@ -550,6 +551,7 @@ export class BuildMode {
   // A piece of a place where somebody lives is not taken apart, moved nor changed (explore.js): true, and it says so
   lived(tile) {
     const g = this.game;
+    if (!g.admin && g.scene === g.world && inTavern(tile[0] + 0.5, tile[1] + 0.5)) { g.gather.float(tr('inn.why.anselmo'), '#ffb0a0'); Audio.error(); return true; }   // (the inn, both floors: Anselmo's; world/inn.js)
     if (!g.admin && g.scene === g.world && g.law?.protects(tile)) { g.gather.float(tr('law.why.occupied'), '#ffb0a0'); Audio.error(); return true; }   // (the office, while somebody is in the cell)
     const who = !g.admin && g.scene === g.world && g.places?.livedAt?.(...tile);
     if (!who) return false;

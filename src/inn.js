@@ -1,4 +1,4 @@
-// Anselmo's inn (world/inn.js has the building; three/inn3d.js draws it). A new game starts lodged in room 1, upstairs: the
+// Anselmo's inn (world/inn.js has where its rooms are; it is built of pieces: blueprints.js innUpperBlueprint). A new game starts lodged in room 1, upstairs: the
 // room is paid with Anselmo's daily errand (missions/errand.js: each one done pays today and tomorrow). Days without an
 // errand run up a debt of RENT a day; at LIMIT days owed he will not let you sleep until you pay him. Whoever has a house can
 // rent room 2 for a night. Downstairs: the bath house behind the bar (a hot bath, BATH coins, free for the lodger) and the
@@ -15,7 +15,7 @@ import { STEP_CTX } from './steps.js';
 
 export const LODGE = { HOUSE: 600, RENT: 12, NIGHT: 15, BATH: 3, MEAL: 8, GRACE: 2, LIMIT: 3, CAP: 7, CHEST: 18, REACH: 1.2 };
 // (where one comes down to: by the foot of the stairs, inside the tavern; for the respawn and «home» of a lodger)
-export const INN_FOOT = [8.75, 38.7];
+export const INN_FOOT = [9.5, 38.55];
 const pad = a => { const out = Array.from({ length: LODGE.CHEST }, (_, i) => (a[i] && a[i].id && a[i].n > 0 ? { ...a[i] } : null)); return out; };
 
 export class Inn {
@@ -61,8 +61,9 @@ export class Inn {
     const r = this.myRoom(), out = [];
     if (!r) return out;
     const b = bedOf(r), c = chestOf(r);
-    // (the bed by its edge: 0.95 long each way from its middle, 0.5 wide; the chest and the basin from their front)
-    out.push({ kind: 'bed', x: b.x, y: b.y, r: 0.8, hx: 0.5, hy: 0.95 }, { kind: 'chest', x: c.x, y: c.y + (r.north ? 0.5 : -0.5), r: 0.6 }, { kind: 'basin', x: r.x1 - 0.95, y: (r.y0 + r.y1) / 2, r: 0.7 });
+    // (the bed by its edge: 0.95 long each way from its middle, 0.5 wide; the chest and the basin from where one stands)
+    out.push({ kind: 'bed', x: b.x, y: b.y, r: 0.8, hx: 0.5, hy: 0.95 }, { kind: 'chest', x: c.x, y: c.y, r: 0.6 });
+    if (r.basin) out.push({ kind: 'basin', x: r.basin.x, y: r.basin.y, r: 0.7 });
     return out;
   }
   actionFor(s) {
@@ -88,7 +89,7 @@ export class Inn {
     const H = INN.H;
     const r = this.myRoom(), c = r && chestOf(r);
     return this.spots(p).map(s => {
-      const [x, y, hx, hy, h] = s.kind === 'bed' ? [s.x, s.y, 0.5, 0.95, 0.9] : s.kind === 'chest' ? [c.x, c.y, 0.4, 0.3, 0.6] : [r.x1 - 0.5, s.y, 0.3, 0.35, 1.7];
+      const [x, y, hx, hy, h] = s.kind === 'bed' ? [s.x, s.y, 0.5, 0.95, 0.9] : s.kind === 'chest' ? [...c.at, 0.4, 0.4, 0.6] : [...r.basin.at, 0.35, 0.35, 1.7];
       return { kind: 'sys', box: box(x, y, hx, hy, H, H + h), act: () => this.actionFor(s) };
     });
   }
@@ -105,7 +106,7 @@ export class Inn {
     if (!c || !g.onChest) return;
     g.onChest(() => this.chest, null, () => g.onSave?.(), {
       title: () => t('inn.chest_title'),
-      keep: () => { const q = g.player; return !!q && g.scene === g.world && innUp(q.x, q.y, q.z) && Math.hypot(q.x - c.x, q.y - c.y) < 2.2 && this.myRoom() === r; },
+      keep: () => { const q = g.player; return !!q && g.scene === g.world && innUp(q.x, q.y, q.z) && Math.hypot(q.x - c.at[0], q.y - c.at[1]) < 2.2 && this.myRoom() === r; },
     });
   }
   // ---------- downstairs: the bath, the menu ----------

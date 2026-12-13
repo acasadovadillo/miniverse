@@ -3,9 +3,10 @@
 // tejado, hogar), la valla del jardín son piezas de valla, y los árboles, arbustos, farola, buzón,
 // cartel, tablón, vitrina y puestos ocupan casillas enteras.
 import { INN } from './inn.js';
+import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
 import { CHUNK } from './gen.js';
-import { houseBlueprint, tavernBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
+import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
 
 export const HOUSE = { x0: 15, y0: 7, x1: 27, y1: 17 };      // huella de tu casa (12×10 casillas)
 export const HOUSE_BIG = { x0: 13, y0: 5, x1: 29, y1: 17 };   // la casa ampliada (16×12), con la puerta en el mismo sitio
@@ -300,7 +301,7 @@ export function buildVillage() {
   const objects = [], colliders = [];
   const add = (x, y, extra) => objects.push({ x, y, ...extra });
   // Piezas fijas del pueblo, por casilla (las casas de los vecinos y la valla del jardín)
-  const fixed = { placed: {}, floor: {}, roof: {} };
+  const fixed = { placed: {}, floor: {}, roof: {}, pos: {} };
 
   // Árboles y arbustos del jardín, cada uno en su casilla
   const lot = ownLot(), onLot = (tx, ty) => tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1;
@@ -328,7 +329,7 @@ export function buildVillage() {
 
   // La taberna
   const ws = tavernBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 });
-  for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], ws[layer]);
+  for (const layer of ['placed', 'floor', 'roof', 'pos']) Object.assign(fixed[layer], ws[layer]);
   const bh = bathhouseBlueprint(INN.annex);   // (the inn's bath house, behind it: world/inn.js)
   for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], bh[layer]);
 
@@ -357,7 +358,7 @@ export function buildVillage() {
   add(22.5, 20.5, { model: 'mailbox' }); colliders.push({ x: 22.5, y: 20.5, r: 0.25 });
   add(19.5, 20.5, { model: 'lamp' }); colliders.push({ x: 19.5, y: 20.5, r: 0.2 });
   add(17.5, 26.5, { model: 'sign' }); colliders.push({ x: 17.5, y: 26.5, r: 0.25 });
-  add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25 });   // (el cartel de la taberna)
+  add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25, zmax: UNDER });   // (el cartel de la taberna: under the inn's balcony)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
   if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `fuel_pump@${PUMP.rot}`;   // (the petrol station's pump: fuelpump.js)
@@ -366,5 +367,7 @@ export function buildVillage() {
   // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player
   // wades or swims through it (entities.js), as in any other water
   colliders.push({ x: POND.x, y: POND.y, rx: POND.rx * 0.98, ry: POND.ry * 0.98, pond: true });
-  return { objects, colliders, built: byChunk(fixed, CHUNK) };
+  // (the storeys: what stands up on the upper floors, the inn's; scenes.js makeUpper)
+  const upBuilt = byChunk({ floor: {}, ...innUpperBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 }) }, CHUNK);
+  return { objects, colliders, built: byChunk(fixed, CHUNK), upBuilt };
 }

@@ -87,8 +87,10 @@ export function bathhouseBlueprint({ x0, y0, x1, y1 }) {
   return { placed, floor, roof: roofs };
 }
 export function tavernBlueprint({ x0, y0 }) {
-  const w = 10, h = 8, placed = {}, floor = {}, roofs = {}, k = (x, y) => `${x},${y}`;
-  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { floor[k(x, y)] = 'suelo_piedra'; roofs[k(x, y)] = 'tejado_paja'; }
+  const w = 10, h = 8, placed = {}, floor = {}, roofs = {}, pos = {}, k = (x, y) => `${x},${y}`;
+  // (over it, the inn's upper floor, and its balcony in front: innUpperBlueprint has what stands up there)
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { floor[k(x, y)] = 'suelo_piedra'; roofs[k(x, y)] = 'upper_floor'; }
+  for (let x = x0 + 1; x < x0 + w - 1; x++) roofs[k(x, y0 + h)] = 'upper_floor';
   const x1 = x0 + w - 1, y1 = y0 + h - 1, dx = x0 + Math.floor(w / 2);
   for (let x = x0; x <= x1; x++) { placed[k(x, y0)] = 'muro_madera'; placed[k(x, y1)] = 'muro_madera'; }
   for (let y = y0; y <= y1; y++) { placed[k(x0, y)] = 'muro_madera'; placed[k(x1, y)] = 'muro_madera'; }
@@ -96,15 +98,40 @@ export function tavernBlueprint({ x0, y0 }) {
   for (const y of [y0 + 2, y0 + 5]) { placed[k(x0, y)] = 'ventana'; placed[k(x1, y)] = 'ventana'; }
   placed[k(dx, y1)] = 'puerta';
   placed[k(x0 + 1, y0 + 1)] = 'barril'; placed[k(x0 + 2, y0 + 1)] = 'barril'; placed[k(x0 + 3, y0 + 1)] = 'estanteria';
-  // (the inn, world/inn.js: the stairs go up by the east wall, so the lamp there is one tile over, and that table has one chair)
-  placed[k(x1 - 1, y0 + 1)] = 'lampara'; placed[k(x1 - 2, y1 - 1)] = 'lampara'; placed[k(x0 + 1, y1 - 1)] = 'maceta';
+  // (the inn, world/inn.js: the stairs go up by the east wall, from their foot by the door, so the lamp there is one tile
+  // over, the one by the door further along, and that table has one chair)
+  placed[k(x1 - 1, y0 + 1)] = 'lampara'; placed[k(x0 + 4, y1 - 1)] = 'lampara'; placed[k(x0 + 1, y1 - 1)] = 'maceta';
+  placed[k(x1 - 1, y0 + 5)] = 'stairs@2'; pos[`placed:${k(x1 - 1, y0 + 5)}`] = [x1 - 0.5, y0 + 5.5, Math.PI];   // (up northwards: storey.js)
   for (let x = x0 + 1; x <= x0 + 6; x++) placed[k(x, y0 + 2)] = 'barra';
   for (const x of [x0 + 2, x0 + 4, x0 + 6]) placed[k(x, y0 + 3)] = 'taburete@2';
   for (const x of [x0 + 2, x1 - 2]) { placed[k(x, y0 + 5)] = 'mesa'; placed[k(x - 1, y0 + 5)] = 'silla@1'; if (x + 1 < x1 - 1) placed[k(x + 1, y0 + 5)] = 'silla@3'; }
   placed[k(x0 + 7, y0)] = 'puerta';   // (behind the bar, to the bath house: bathhouseBlueprint)
   placed[k(x1 - 1, y0 + 2)] = 'barber_chair@3';   // (Eusebio's barber chair, by the window at the end of the bar, facing the room)
   placed[k(dx, y0 + 4)] = 'candelabro';   // (en medio, sobre el paso)
-  return { placed, floor, roof: roofs };
+  return { placed, floor, roof: roofs, pos };
+}
+// The inn's upper storey (world/inn.js), over the tavern at (x0, y0): timber walls round it with their windows; a hall on the
+// north side, where the stairs come up by the east wall (tiles x0+8, y0+3..5), with its hearth, a table and two chairs; two
+// rooms on the south side, the lodger's (bed, chest, lamp, chair, basin, the balcony door) and the one rented for a night
+// (bed, chest, lamp); the stairwell walled off. A thatched roof over all of it. Its layers are the storey's (placed, roof)
+export function innUpperBlueprint({ x0, y0 }) {
+  const placed = {}, roofs = {}, k = (x, y) => `${x},${y}`, x1 = x0 + 9, y1 = y0 + 7;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) roofs[k(x, y)] = 'tejado_paja';
+  const wall = (x, y) => { placed[k(x, y)] = 'muro_madera'; };
+  for (let x = x0; x <= x1; x++) { wall(x, y0); wall(x, y1); }
+  for (let y = y0 + 1; y < y1; y++) { wall(x0, y); wall(x1, y); }
+  for (let x = x0 + 1; x <= x0 + 7; x++) wall(x, y0 + 3);   // (the hall's south side)
+  for (let y = y0 + 4; y < y1; y++) { wall(x0 + 4, y); wall(x0 + 7, y); }   // (between the rooms; the stairwell's side)
+  for (const [x, y] of [[x0 + 2, y0], [x0 + 6, y0], [x0, y0 + 2], [x0, y0 + 5], [x1, y0 + 2], [x1, y0 + 5], [x0 + 3, y1], [x0 + 6, y1]]) placed[k(x, y)] = 'ventana';
+  for (const [x, y] of [[x0 + 2, y0 + 3], [x0 + 6, y0 + 3], [x0 + 2, y1]]) placed[k(x, y)] = 'puerta';
+  // (the hall)
+  placed[k(x0 + 5, y0 + 1)] = 'chimenea'; placed[k(x0 + 2, y0 + 1)] = 'mesa'; placed[k(x0 + 1, y0 + 1)] = 'silla@1'; placed[k(x0 + 3, y0 + 1)] = 'silla@3';
+  placed[k(x0 + 8, y0 + 1)] = 'lampara';
+  // (r1, the lodger's: the bed's head to the hall, the chest by the west wall, the basin against the next room)
+  placed[k(x0 + 1, y0 + 4)] = 'cama'; placed[k(x0 + 1, y0 + 6)] = 'cofre@1'; placed[k(x0 + 3, y0 + 4)] = 'lampara'; placed[k(x0 + 3, y0 + 5)] = 'silla@3'; placed[k(x0 + 3, y0 + 6)] = 'lavabo@3';
+  // (r2: the bed's head to the front)
+  placed[k(x0 + 5, y0 + 6)] = 'cama@2'; placed[k(x0 + 6, y0 + 6)] = 'cofre@2'; placed[k(x0 + 5, y0 + 4)] = 'lampara';
+  return { placed, roof: roofs };
 }
 
 // The village chapel (7×11, project 'chapel'): stone and slate, a doorway with its bell in the middle of the front, plain
@@ -260,6 +287,11 @@ export function byChunk(bp, chunk, into = {}) {
       const c = (into[ck] ||= { placed: {}, floor: {}, roof: {} });
       c[layer][t] = id;
     }
+  }
+  // (a free thing's place, under 'placed:x,y': the inn's stairs)
+  for (const [key, p] of Object.entries(bp.pos || {})) {
+    const t = key.slice(key.indexOf(':') + 1), [tx, ty] = t.split(',').map(Number), ck = `${Math.floor(tx / chunk)},${Math.floor(ty / chunk)}`;
+    ((into[ck] ||= { placed: {}, floor: {}, roof: {} }).pos ||= {})[key] = p;
   }
   return into;
 }
