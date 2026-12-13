@@ -663,6 +663,8 @@ export class Explore {
   }
   // The trader of a hamlet, if there is anybody to trade with: at the stall, not dead of somebody's fists (deaths.js), nor
   // lying on the ground or run off from a fight (brawl.js)
+  // A hamlet's trader: the shop, or (coach.js) the stagecoach back to the village
+  traderAct(poi) { const C = this.game.coach; if (C) C.trader(poi, () => this.openShop(poi)); else this.openShop(poi); }
   traderOf(poi) { const who = this.traders.get(poi.key); return who && !who.hidden && !who.down && !this.game.brawl?.holds(who.fid) && Math.hypot(who.x - who.post[0], who.y - who.post[1]) < 0.6 ? who : null; }
   // The traders, each at their stall. In a fist fight brawl.js moves them (and their body, dead of one, while it lies); dead,
   // nobody is at the stall until the next day (deaths.js); left off their place by a fight, they walk back to it
@@ -842,7 +844,7 @@ export class Explore {
       if (poi.kind === 'faro') return this.lighthouseAction(poi);
       if (poi.kind === 'aldea') {
         const who = this.traderOf(poi);
-        if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.openShop(poi) };
+        if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.traderAct(poi) };
         return null;
       }
       const c = this.chestOf(poi);
@@ -908,7 +910,7 @@ export class Explore {
         if (p.tower?.gallery && p.floor > 4) out.push({ kind: 'sys', e: null, box: box(poi.x, poi.y + 1.14, 0.42, 0.4, GALLERY.H - 0.06, GALLERY.H + 0.16), act: () => this.lighthouseAction(poi) });
         else add(poi.x, poi.y, 1, 1, 4, () => this.lighthouseAction(poi), null, { model, exact: true });
       }
-      else if (poi.kind === 'aldea') { const who = this.traderOf(poi); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.openShop(poi) }), who); }
+      else if (poi.kind === 'aldea') { const who = this.traderOf(poi); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.traderAct(poi) }), who); }
       else {
         const c = this.chestOf(poi);
         if (c && this.level(c, p)) out.push({ kind: 'sys', e: null, box: box(c.x, c.y, 0.45, 0.45, c.up || 0, (c.up || 0) + 0.7), model: { name: `treasure:${c.open ? 1 : 0}`, x: c.x, y: c.y, yaw: c.yaw || 0, lift: (poi.z || 0) + (c.up || 0) }, exact: true, act: () => {

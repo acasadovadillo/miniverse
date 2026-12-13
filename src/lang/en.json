@@ -5814,5 +5814,15 @@
   "legend.none": "Legends? Not round here. Only ordinary beasts, and few enough of those.",
   "legend.tell.stag": "The King of the Wood… a stag bigger than a horse. They say he sleeps to the {dir}, some {km} km off. I've marked it for you. Go quietly.",
   "legend.tell.boar": "The Old One of the Hill. A boar the size of a cart, and as mean. His lair is to the {dir}, about {km} km. Mind yourself.",
-  "legend.think": "Let me think… ask me again in a little while, it'll come to me."
+  "legend.think": "Let me think… ask me again in a little while, it'll come to me.",
+  "coach.title": "The stagecoach",
+  "coach.ask": "Where to?",
+  "coach.row": "{name} · {km} km · {n} coins",
+  "coach.none": "The stagecoach only goes to hamlets you know. Find one first.",
+  "coach.poor": "The fare is {n} coins",
+  "coach.mounted": "Get down first: no horses or carts on the coach",
+  "coach.arrived": "After a long ride, you get down from the stagecoach.",
+  "coach.trader_ask": "What can I do for you?",
+  "coach.shop": "See what you sell",
+  "coach.back": "A coach ticket back to the village ({n} coins)"
 }

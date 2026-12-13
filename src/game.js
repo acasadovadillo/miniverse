@@ -64,6 +64,7 @@ import { Shows } from './shows.js';
 import { StrangerJob } from './strangerjob.js';
 import { Groups } from './groups.js';
 import { Legends } from './legends.js';
+import { Coach } from './coach.js';
 import { keyLabel } from './keymap.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
@@ -273,6 +274,7 @@ export class Game {
     this.stranger = this.addSystem(new StrangerJob(this));   // (a stranger's errand in parts: src/strangerjob.js)
     this.groups = this.addSystem(new Groups(this));   // (the village's groups and their liking: src/groups.js)
     this.legends = this.addSystem(new Legends(this));   // (Paco's word on the legendary animals: src/legends.js)
+    this.coach = this.addSystem(new Coach(this));   // (the stagecoach to the hamlets: src/coach.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro

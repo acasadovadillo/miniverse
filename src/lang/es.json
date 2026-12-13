@@ -6125,5 +6125,15 @@
   "legend.none": "¿Leyendas? Por aquí no. Solo bichos corrientes, y no muchos.",
   "legend.tell.stag": "El Rey del Bosque… un ciervo más grande que un caballo. Dicen que duerme al {dir}, a unos {km} km. Te lo he marcado. Ve sin hacer ruido.",
   "legend.tell.boar": "El Viejo del Monte. Un jabalí del tamaño de un carro, y con malas pulgas. Su cama está al {dir}, a unos {km} km. Ten cuidado.",
-  "legend.think": "Déjame pensar… pregúntame otra vez dentro de un rato, que ya me vendrá."
+  "legend.think": "Déjame pensar… pregúntame otra vez dentro de un rato, que ya me vendrá.",
+  "coach.title": "La diligencia",
+  "coach.ask": "¿Adónde?",
+  "coach.row": "{name} · {km} km · {n} monedas",
+  "coach.none": "La diligencia solo va a aldeas que conozcas. Encuentra alguna antes.",
+  "coach.poor": "El billete cuesta {n} monedas",
+  "coach.mounted": "Bájate antes: en la diligencia no van caballos ni carros",
+  "coach.arrived": "Tras un largo viaje, te bajas de la diligencia.",
+  "coach.trader_ask": "¿Qué se te ofrece?",
+  "coach.shop": "Ver lo que vendes",
+  "coach.back": "Un billete de diligencia al pueblo ({n} monedas)"
 }
