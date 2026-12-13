@@ -122,11 +122,11 @@ export class InnView {
     this.group.visible = true;
     const P = this.parts, up = innUp(p.x, p.y, p.z), inside = !up && inInn(p.x, p.y, -0.1) && p.z < INN.UP + 0.5;
     const close = closeView(), low = this.view.camera.position.y - this.group.position.y < INN.H;
-    const mode = up ? 'up' : inside ? (close || low ? 'in-low' : 'in') : 'out';
+    const mode = up ? (close ? 'up-low' : 'up') : inside ? (close || low ? 'in-low' : 'in') : 'out';   // (-low: the camera close, under the roof or the floor: those stay, as a ceiling)
     if (mode !== this.mode) {
       this.mode = mode;
-      P.roof.visible = mode === 'out';
-      P.upper.visible = mode === 'out' || mode === 'up';
+      P.roof.visible = mode === 'out' || mode === 'up-low';
+      P.upper.visible = mode === 'out' || mode === 'up' || mode === 'up-low';
       P.slab.visible = mode !== 'in';
     }
     // (upstairs, from above: the walls that face the camera are cut low, the rooms' walls too, to see in)
