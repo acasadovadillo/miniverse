@@ -98,6 +98,7 @@ export class InnView {
     tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -dd, 0, 0, dd, 0, PITCH * dd / D, 0], 3)); tri.computeVertexNormals();
     for (const x of [x0, x1]) { const o = new THREE.Mesh(tri, new THREE.MeshStandardMaterial({ color: 0x8a6040, roughness: 0.9, side: THREE.DoubleSide })); o.position.set(x, E, mid); parts.roof.add(o); }
     parts.roof.add(box(0.7, 2.6, 0.7, M.stone, x0 + 2.2, E + 1.0, y0 + 1.6));
+    this.chimney = [x0 + 2.2, base + E + 2.35, y0 + 1.6];   // (its smoke, as the tavern's had: world3d.js smoke)
     // The stairs, by the east wall: up northwards, from the tavern's floor to the corridor (world/inn.js innFloor)
     const S = INN.stair, n = 14, run = (S.y0 - S.y1) / n;
     for (let i = 0; i < n; i++) { const h = H * (i + 1) / n; parts.stairs.add(box(S.w, 0.06, run + 0.02, M.step, S.x, h - 0.03, S.y0 - run * (i + 0.5))); parts.stairs.add(box(S.w, h - 0.06, 0.04, M.beam, S.x, (h - 0.06) / 2, S.y0 - run * i - 0.02)); }

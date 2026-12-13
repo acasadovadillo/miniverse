@@ -1043,6 +1043,7 @@ export class World3D {
     const out = [];
     for (const c of this.chunks.values()) for (const s of c.smoke) out.push(s);
     for (const r of this.regions.values()) if (r.roof) for (const s of r.roof.userData.chimneys) out.push(s);
+    if (this.view.inn3d?.chimney && this.view.inn3d.group?.visible) out.push(this.view.inn3d.chimney);   // (the inn's kitchen: three/inn3d.js)
     return out;
   }
 }
