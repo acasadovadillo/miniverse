@@ -8,11 +8,15 @@
 // the shoulder one also steers a little with the player who curves going forward (engine.js steer; the user, 2026-12-03)
 // back: C held on foot, the camera looks back (input.js FOOT_C); mouse: Ajustes' «mouse camera» (settings.js mouseCam: in the
 // third person too the mouse turns the camera and the middle aims, as in GTA; off by default, the owner's choice)
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', back: false, mouse: false };
+// arch: the architect's view (build mode, U or the Room tool: build.js archCam), high over the plot looking down, at archDist; turned
+// with the arrows as ever, the cursor free; first person, put aside meanwhile, is kept in archFirst (and saved as it was). Never
+// saved: a reload never starts in it (PLAN-construccion-realista §2.1)
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', back: false, mouse: false, arch: false, archDist: 26, archFirst: false };
+export const ARCH = { min: 12, max: 48, pitch: 1.42, fov: 42 };
 // The mouse turns the camera and the middle of the screen aims: first person only (the third person's camera, with the arrows)
-export const aimCenter = () => CAM.first || CAM.mouse;
+export const aimCenter = () => !CAM.arch && (CAM.first || CAM.mouse);
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
-export const closeView = () => CAM.first || CAM.view === 'shoulder';
+export const closeView = () => !CAM.arch && (CAM.first || CAM.view === 'shoulder');
 export const PITCH = { min: 0.07, max: 1.5 };
 export const LOOK = { min: -1.2, max: 1.2 };
 export const DIST = { min: 7, max: 46 };
@@ -46,7 +50,7 @@ export function screenDirOf(view, flip) {
 }
 
 // Guardar y cargar la cámara con la partida
-export const camToSave = () => ({ yaw: +CAM.yaw.toFixed(3), pitch: +CAM.pitch.toFixed(3), dist: +CAM.dist.toFixed(2), first: CAM.first, look: +CAM.look.toFixed(3) });
+export const camToSave = () => ({ yaw: +CAM.yaw.toFixed(3), pitch: +CAM.pitch.toFixed(3), dist: +CAM.dist.toFixed(2), first: CAM.first || (CAM.arch && CAM.archFirst), look: +CAM.look.toFixed(3) });
 export function camFromSave(c) {
   if (!c || typeof c !== 'object') return;
   if (Number.isFinite(c.yaw)) CAM.yaw = c.yaw;

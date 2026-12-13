@@ -5940,5 +5940,16 @@
  "item.ladder.g": "f",
  "item.ladder.desc": "A builder's ladder: walk into it to climb to 1.9 m, onto a scaffold or to hammer a roof from its top.",
  "build.why.climb": "Climb up to do the roof: a ladder or a scaffold",
- "build.pair": "Between two: the beam goes up in one go"
+ "build.pair": "Between two: the beam goes up in one go",
+ "build.cat.Room": "Room",
+ "build.bar.room": "{min} to {max} m a side:",
+ "build.bar.room_floor": "floor",
+ "build.bar.room_placed": "walls",
+ "build.bar.room_roof": "roof",
+ "plans.hint.room_start": "Drag from corner to corner to plan a room · R: the door's side · U: from above",
+ "plans.hint.room": "{w} × {h} m ({m2} m²) · {n} pieces · {cost}",
+ "plans.hint.room_blocked": "{k} in the way",
+ "plans.why.room_small": "A room is {n} m a side at least",
+ "keys.do.architect": "View from above (build mode)",
+ "touch.u": "From above"
 }

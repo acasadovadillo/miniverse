@@ -724,7 +724,7 @@ export class Vehicles {
   }
   chaseZoom() { const z = Settings.v.carZoom; return Number.isInteger(z) && z >= 0 && z < CHASE_ZOOMS ? z : 1; }
   // The view on foot kept on getting in, and the vehicle's last one put (the first time, the one there was: as before)
-  footAway() { this.footView = { first: CAM.first, look: CAM.look }; if (this.carFirst !== null) CAM.first = this.carFirst; }
+  footAway() { this.game.build?.archCam?.(false); this.footView = { first: CAM.first, look: CAM.look }; if (this.carFirst !== null) CAM.first = this.carFirst; }
   footBack() { this.lookingBack = false; forgetCarKeys(); this.game.carMenu?.cancel(); if (!this.footView) return; this.carFirst = CAM.first; CAM.first = this.footView.first; CAM.look = this.footView.look; this.footView = null; }
   async getIn(id, seat) {
     const g = this.game, p = g.player, why = this.cantEnter(id, seat);

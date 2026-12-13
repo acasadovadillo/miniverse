@@ -6254,5 +6254,16 @@
  "item.ladder.g": "f",
  "item.ladder.desc": "Una escalera de obra: camina hacia ella para subir a 1,9 m, a un andamio o a dar martillazos al tejado desde arriba.",
  "build.why.climb": "Súbete para hacer el tejado: con una escalera de mano o un andamio",
- "build.pair": "Entre dos: la viga sube de una vez"
+ "build.pair": "Entre dos: la viga sube de una vez",
+ "build.cat.Room": "Habitación",
+ "build.bar.room": "De {min} a {max} m por lado:",
+ "build.bar.room_floor": "suelo",
+ "build.bar.room_placed": "muros",
+ "build.bar.room_roof": "tejado",
+ "plans.hint.room_start": "Arrastra de esquina a esquina para trazar una habitación · R: lado de la puerta · U: desde arriba",
+ "plans.hint.room": "{w} × {h} m ({m2} m²) · {n} piezas · {cost}",
+ "plans.hint.room_blocked": "{k} estorban",
+ "plans.why.room_small": "Una habitación mide al menos {n} m por lado",
+ "keys.do.architect": "Vista desde arriba (modo construir)",
+ "touch.u": "Desde arriba"
 }

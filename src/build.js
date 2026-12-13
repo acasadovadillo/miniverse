@@ -22,11 +22,13 @@ const PICK_NEAR = 14;   // (se apunta a lo que haya hasta aquí: lo que está m�
 export const REACH = 7;   // casillas de distancia a las que se puede construir
 import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
-import { planKey, PLAN_REACH } from './plans.js';
+import { planKey, PLAN_REACH, planned } from './plans.js';
 import { watchtower } from './world/tower.js';
 import { UPPER, UP_H } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, SPAN } from './structure.js';
 import { inTavern } from './world/village.js';
+import { CAM } from './camera.js';
+import { ROOM_ON, ROOM_MATS } from './houseplans.js';
 export const BUILD_STATION_REACH = 16;   // a cuántas casillas puede estar la estación que pide una pieza (el banco, para lo de madera; la mesa de cantero, para lo de piedra)
 export const UNDO_MS = 10 * 60 * 1000;   // what you have just put comes back whole, this long
 export const HOLD_S = 0.3;               // s: the rest is taken down holding (like X: input.js HOLD_X)
@@ -79,12 +81,24 @@ export class BuildMode {
     this.stroke = undefined;     // dragging: the id being swapped for another, or null (a stroke that puts new pieces)
     this.holdsMemo = { k: '', v: false };
     this.pickV = 0;              // (cambia al quitar algo: lo apuntado hay que volver a mirarlo)
+    this.mats = { ...ROOM_MATS }; // the Room tool's floor, walls and roof (houseplans.js): the last of each chosen
+  }
+  // The architect's view (U; choosing Room too): from above, over the plot; only in build mode, in the world, downstairs.
+  // on: true, false or (nothing) the other way. → whether it changed
+  archCam(on = !CAM.arch) {
+    const g = this.game;
+    if (on && (!ROOM_ON || !this.on || g.scene !== g.world || this.up || g.vehicles?.seat)) return false;
+    if (on === CAM.arch) return false;
+    if (on) { CAM.archFirst = CAM.first; CAM.first = false; } else if (CAM.archFirst) { CAM.first = true; CAM.archFirst = false; }
+    CAM.arch = on;
+    Audio.blip?.();
+    return true;
   }
   toggle(v = !this.on) {
     const g = this.game;
     if (v && (g.mode !== 'play' || !g.player || g.vehicles?.seat)) return false;   // (seated in a vehicle: no building, input.js seatedKey)
     if (v && g.law?.cell) { hud.toast(tr('law.why.cell'), 'warn'); Audio.error(); return false; }
-    if (!v) { this.dropCarry(); this.release(); }
+    if (!v) { this.game.houseplans?.roomCancel?.(); this.dropCarry(); this.release(); this.archCam(false); }   // (a room half dragged is dropped, not laid out)
     this.on = v;
     this.cursor = null;
     document.body.classList.toggle('building', v);
@@ -92,10 +106,15 @@ export class BuildMode {
     return true;
   }
   select(id) {
+    if (id !== 'room') this.game.houseplans?.roomCancel?.();   // (before release: a room half dragged is dropped, not laid out)
     this.dropCarry(); this.release(); this.erase = id === 'quitar'; this.move = id === 'mover';
     const plan = typeof id === 'string' && id.startsWith('plano:');
-    this.tool = id === 'copiar' ? 'copy' : plan ? 'stamp' : null; this.stampRef = plan ? id : null;
+    this.tool = id === 'copiar' ? 'copy' : plan ? 'stamp' : id === 'room' && ROOM_ON ? 'room' : null; this.stampRef = plan ? id : null;
     if (!this.erase && !this.move && !this.tool) this.piece = id;
+    // (a floor, a plain wall or a roof chosen: the Room tool's from now on)
+    const P = PIECES[id];
+    if (P && planned(id) && (P.layer === 'floor' || (P.layer === 'roof' && id !== UPPER) || (P.layer === 'placed' && P.kind === 'wall' && !frameKind(id)))) this.mats[P.layer] = id;
+    if (this.tool === 'room') this.archCam(true);
     this.onChange?.();
   }
   cycle(d) {
@@ -483,6 +502,7 @@ export class BuildMode {
   // arrastrar, una vez por pieza y solo de la misma capa que la primera, para que un temblor no se lleve lo de debajo.
   // A piece that needs holding starts here and ends in tick; moving on to another one starts again
   removeAt(t, drag = false, at = null) {
+    if (this.tool === 'room') { this.game.houseplans?.roomCancel(true); return; }   // (right click: the room dragged, dropped)
     const g = this.game, hit = this.eraseTarget(t, at), sc = this.sceneOf(hit);
     if (!hit) { this.held = null; if (!drag) Audio.error(); return; }
     const { tile, layer } = hit, key = keyOf(hit), dl = (hit.plan ? 'plan:' : '') + layer;
@@ -512,6 +532,8 @@ export class BuildMode {
   // Each frame: what is being taken down, holding. Aiming at something else (or out of reach) stops it
   tick() {
     const h = this.held, g = this.game;
+    // (the architect's view, only where it may be: out of build mode, indoors, upstairs, seated, it comes down)
+    if (CAM.arch && (!this.on || g.scene !== g.world || this.up || g.vehicles?.seat || g.mode !== 'play')) { if (!this.archCam(false)) CAM.arch = false; }
     if (!h) return;
     const m = g.mouse, hit = g.mode === 'play' && !g.busy && this.on ? this.eraseTarget(h.tile, m?.in ? [m.x, m.y] : h.at) : null;
     if (!hit || keyOf(hit) !== h.key || !this.reaches(hit)) { this.held = null; return; }

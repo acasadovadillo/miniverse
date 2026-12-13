@@ -116,7 +116,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // pile is a chest like any other, and a piece is paid from the backpack and the chests near you, as before). And §1.4: subir
 // (?subir=0: a roof is hammered from the ground, as before; ladders and scaffolds are still there to climb). And §1.5:
 // cuadrilla2 (?cuadrilla2=0: Nilo's hired hands only stand and hammer, as before; drawing only) and viga (?viga=0: two
-// hammering one piece at once count their blows one by one, as before; the host's switch decides)
+// hammering one piece at once count their blows one by one, as before; the host's switch decides). And §2.1: arquitecto
+// (?arquitecto=0: no Room tool and no architect's view in build mode, U does nothing)
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -127,7 +128,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   soporte: null, refugio: null, obra: null, deterioro: null, sat: null, mapa3d: null, sitios: '1', siluetas: null, lugares: '1', gossip: null, chatter: null, rumores: null, pests: null, shops: null, caminos: null, viajeros: null, law: null, juegos: null, misiones: null, codigo: null, viento3d: null, cuevas: '1', boda: null, cuadrilla: null, depredadores: null, creador: 'viejo', rapier: null,
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
-  fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null };
+  fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null };
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

@@ -1,6 +1,6 @@
 // Teclado, ratón y controles táctiles. Guarda qué está pulsado y avisa de las acciones.
 import { Audio } from './audio.js';
-import { CAM, DIST, lookBy, aimCenter } from './camera.js';
+import { CAM, DIST, ARCH, lookBy, aimCenter } from './camera.js';
 import { installKeymap } from './keymap.js';
 
 // use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
@@ -211,6 +211,7 @@ export function initInput(h) {
     if (e.code === 'KeyI' && !e.repeat) { if (handlers.bag()) e.preventDefault(); return; }
     if (e.code === 'KeyC' && !e.repeat) { e.preventDefault(); if (handlers.mapOpen?.() || !handlers.enabled()) handlers.craft(); else { FOOT_C.press(evTime(e)); FOOT_C.arm(); } return; }
     if (e.code === 'KeyB' && !e.repeat) { if (handlers.build()) e.preventDefault(); return; }
+    if (e.code === 'KeyU' && !e.repeat) { if (handlers.architect?.()) e.preventDefault(); return; }   // (build mode: the architect's view, build.js archCam)
     if (e.code === 'KeyJ' && !e.repeat) { if (handlers.journal?.()) e.preventDefault(); return; }
     if (e.code === 'KeyO' && !e.repeat) { if (handlers.health?.()) e.preventDefault(); return; }   // (the health panel, ui/healthpanel.js)
     // Con el mapa abierto, WASD, flechas y Shift mueven el mapa
@@ -248,7 +249,7 @@ export function initInput(h) {
     if (e.code === 'KeyW' && !e.repeat) pressW(evTime(e));
     if (/^Digit[1-9]$/.test(e.code)) handlers.select(+e.code.slice(5) - 1);
     if (e.code === 'KeyR' && !e.repeat) handlers.rotate(e.shiftKey ? -1 : 1);   // (lo libre gira mientras se mantiene)
-    if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); if (handlers.sizing?.()) handlers.size?.(); else CAM.first = !CAM.first; }   // (first or third person; a rug or a big table in the hand: its size)
+    if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); if (handlers.sizing?.()) handlers.size?.(); else if (!CAM.arch) CAM.first = !CAM.first; }   // (first or third person; a rug or a big table in the hand: its size)
     if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) handlers.erase();
     if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // saltar (con un diálogo abierto, seguir)
     if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.touch = !e.isTrusted; FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(!e.isTrusted); }
@@ -303,7 +304,7 @@ export function initInput(h) {
     if (!handlers.building?.()) return;
     handlers.point(e.clientX, e.clientY);
     if (e.buttons === 1) handlers.paint(e.clientX, e.clientY, true);
-    else if (e.buttons === 2) handlers.unpaint(e.clientX, e.clientY, true);
+    else if (e.buttons & 2) handlers.unpaint(e.clientX, e.clientY, true);   // (the right one, alone or pressed while the left drags: chorded, no pointerdown)
   });
   canvas.addEventListener('pointerdown', e => {
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
@@ -335,6 +336,7 @@ export function initInput(h) {
     // Ctrl + rueda (o pellizcar el panel táctil): acercar o alejar la cámara; la rueda sola cambia de objeto
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
     if (handlers.seated?.()) return;   // (seated in a vehicle: the wheel neither changes the item nor the camera on foot. A trackpad's two fingers send many)
+    if (e.ctrlKey && CAM.arch) { CAM.archDist = Math.max(ARCH.min, Math.min(ARCH.max, CAM.archDist * Math.exp(e.deltaY * 0.01))); return; }
     if (e.ctrlKey) { CAM.dist = Math.max(DIST.min, Math.min(DIST.max, CAM.dist * Math.exp(e.deltaY * 0.01))); return; }
     if (!handlers.enabled() || performance.now() - wheelAt < 60) return;
     wheelAt = performance.now();

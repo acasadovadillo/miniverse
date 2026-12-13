@@ -133,6 +133,7 @@ export class Works3D {
     const HP = game.houseplans, b = game.build, mt = b.on && HP?.tool ? game.mouseTile() : null;
     let list = null, key = '';
     if (mt && b.tool === 'stamp' && HP.chosen) { list = HP.tiles(HP.chosen, mt); key = `s|${HP.memo.key}`; }
+    else if (b.on && b.tool === 'room') { const T = HP.roomTiles(); if (T) { list = T; key = `r|${HP.roomMemo.key}`; } else if (HP.roomFrom || mt) { const a = HP.roomFrom || mt, z = HP.roomTo || a; key = `c|${a}|${z}`; list = [Math.min(a[0], z[0]), Math.min(a[1], z[1]), Math.max(a[0], z[0]), Math.max(a[1], z[1])]; } }
     else if (b.on && b.tool === 'copy') { const R = HP.copyRect(); if (R) { key = `c|${R}|${scene.touches}`; list = R; } else if (mt) { key = `c|${mt}`; list = [mt[0], mt[1], mt[0], mt[1]]; } }
     if (key === this.footKey) return;
     this.footKey = key;
@@ -151,6 +152,12 @@ export class Works3D {
         const X = e.x + sh(e.x), g = H.heightAt(X + 0.5, e.y + 0.5), kind = PIECES[e.id]?.kind, c = e.ok ? BLUE : RED, hgt = kind === 'door' ? 0.5 : e.id.startsWith('ventana') ? 0.9 : 1.2;
         if (kind === 'post') boxes.push([X + 0.38, g, e.y + 0.38, X + 0.62, g + hgt, e.y + 0.62, c]);
         else boxes.push([X + 0.12, g, e.y + 0.12, X + 0.88, g + hgt, e.y + 0.88, c]);
+      }
+      // (a room's roof, a thin slab up at the eaves: red where nothing would hold it, houseplans.js roomTiles)
+      if (b.tool === 'room') for (const e of list) {
+        if (e.layer !== 'roof') continue;
+        const X = e.x + sh(e.x), g = H.heightAt(X + 0.5, e.y + 0.5) + WALL_H;
+        boxes.push([X + 0.02, g, e.y + 0.02, X + 0.98, g + 0.04, e.y + 0.98, e.ok ? DIM : RED]);
       }
     }
     if (!this.foot || boxes.length > this.foot.count0) {

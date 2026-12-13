@@ -5,8 +5,9 @@ import { PIECES } from '../pieces.js';
 import { pieceSprite, BUILD_IDS, ALL_CATS, DEF, matText } from '../build.js';
 import { BUILDABLE, PLANS } from '../buildables.js';
 import { hitsOf, planned } from '../plans.js';
+import { frameKind } from '../structure.js';
 import { SHOPS } from '../economy.js';
-import { WORKS_ON, footprintIcon, planCost } from '../houseplans.js';
+import { WORKS_ON, footprintIcon, planCost, ROOM_ON, ROOM_MIN, ROOM_MAX } from '../houseplans.js';
 import { t, has } from '../i18n.js';
 import { pieceIcon } from '../art/build.js';
 import { itemIcon } from '../art/items.js';
@@ -19,7 +20,7 @@ export function initBuildBar(game) {
   let pinned = null;   // una pestaña abierta para mirarla sin tener aún nada suyo que elegir (todo pide plano): { cat, piece }
   const icons = {};
   const iconOf = id => (icons[id] ||= (BUILDABLE[id] ? itemIcon(id) : pieceIcon(pieceSprite(id))).toDataURL());
-  const TOOLS = { Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
+  const TOOLS = { ...(ROOM_ON ? { Room: 'room' } : {}), Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
   const PLANS_TAB = 'Planos';
   const plansIcons = new Map();
   const plansIcon = q => { const k = q.ref + '|' + q.name + '|' + planCost(q.bp).n; if (!plansIcons.has(k)) plansIcons.set(k, footprintIcon(q.bp).toDataURL()); return plansIcons.get(k); };
@@ -27,7 +28,7 @@ export function initBuildBar(game) {
   const planAt = id => Object.values(SHOPS).find(s => s.title && s.stock.some(e => e.plan === id))?.title.split(' de ').pop();   // (a shop with a name: the hamlets' and the pedlar's have none)
 
   function render() {
-    const tool = b.erase ? 'Quitar' : b.move ? 'Mover' : b.tool === 'copy' ? 'Copiar' : null;
+    const tool = b.erase ? 'Quitar' : b.move ? 'Mover' : b.tool === 'copy' ? 'Copiar' : b.tool === 'room' ? 'Room' : null;
     if (b.tool === 'stamp') { pinned = null; cat = PLANS_TAB; }
     if (pinned && (tool || b.piece !== pinned.piece)) pinned = null;
     if (pinned) cat = pinned.cat;
@@ -35,7 +36,7 @@ export function initBuildBar(game) {
     const shown = c => BUILD_IDS.filter(id => DEF(id).cat === c && b.available(id));
     const locked = c => BUILD_IDS.filter(id => DEF(id).cat === c && PLANS.has(id) && !b.available(id));
     $('bb-cats').textContent = '';
-    for (const c of [...ALL_CATS, ...(WORKS_ON ? [PLANS_TAB] : []), 'Mover', 'Quitar', ...(WORKS_ON ? ['Copiar'] : [])]) {
+    for (const c of [...ALL_CATS, ...(WORKS_ON ? [PLANS_TAB] : []), ...(ROOM_ON ? ['Room'] : []), 'Mover', 'Quitar', ...(WORKS_ON ? ['Copiar'] : [])]) {
       if (c !== PLANS_TAB && !TOOLS[c] && !shown(c).length && !locked(c).length) continue;   // (una categoría de la que aún no se conoce nada no sale, salvo que lo suyo pida plano)
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -47,6 +48,7 @@ export function initBuildBar(game) {
     }
     const box = $('bb-pieces');
     box.textContent = '';
+    if (tool === 'Room') { roomTab(box, shown); return; }
     if (tool) {
       box.innerHTML = `<div class="bb-note">${tool === 'Copiar' ? t('build.bar.copy', { n: game.houseplans.mine.length, max: 6 }) : tool === 'Quitar' ? t('build.bar.remove') : b.carry ? t('build.bar.carrying', { item: DEF(b.carry.id) }) : t('build.bar.move')}</div>`;
       return;
@@ -68,6 +70,20 @@ export function initBuildBar(game) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'bb-piece poor'; btn.disabled = true; btn.title = DEF(id).name;
       btn.innerHTML = `<img alt="" src="${iconOf(id)}"><span>${DEF(id).name}</span><small>${t('build.bar.plan', { shop: planAt(id) || t('build.bar.a_shop') })}</small>`;
+      box.append(btn);
+    }
+  }
+  // The Room tool: what it does, and a row each for its floor, its walls and its roof (the pieces you have of that layer; a
+  // click on one makes it the room's without leaving the tool)
+  function roomTab(box, shown) {
+    box.innerHTML = `<div class="bb-note" style="flex:none;white-space:nowrap">${t('build.bar.room', { min: ROOM_MIN, max: ROOM_MAX })}</div>`;
+    const all = ALL_CATS.flatMap(shown).filter(id => PIECES[id] && planned(id) || (game.admin && PIECES[id]));
+    const rows = [['floor', id => PIECES[id].layer === 'floor'], ['placed', id => PIECES[id].layer === 'placed' && PIECES[id].kind === 'wall' && !frameKind(id)], ['roof', id => PIECES[id].layer === 'roof' && id !== 'upper_floor']];
+    for (const [L, ok] of rows) for (const id of all.filter(ok)) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'bb-piece' + (b.mats[L] === id ? ' on' : ''); btn.title = PIECES[id].name;
+      btn.innerHTML = `<img alt="" src="${iconOf(id)}"><span>${PIECES[id].name}</span><small>${t('build.bar.room_' + L)}</small>`;
+      btn.onclick = () => { b.mats[L] = id; game.houseplans.roomMemo.key = ''; render(); };
       box.append(btn);
     }
   }

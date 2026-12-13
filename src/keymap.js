@@ -15,6 +15,7 @@ export const BINDABLE = [
   ['KeyI', 'keys.do.bag'], ['KeyB', 'keys.do.build'], ['KeyR', 'keys.do.rotate'], ['KeyJ', 'keys.do.journal'], ['KeyO', 'keys.do.health'],
   ['KeyM', 'keys.do.map'], ['KeyT', 'keys.do.chat'], ['KeyN', 'keys.do.whistle'], ['KeyG', 'keys.do.pat'], ['KeyH', 'keys.do.horn'],
   ['KeyK', 'keys.do.engine'], ['KeyL', 'keys.do.lights'], ['Comma', 'keys.do.left'], ['Period', 'keys.do.right'], ['KeyP', 'keys.do.pause'],
+  ['KeyU', 'keys.do.architect'],
 ];
 const CANON = new Set(BINDABLE.map(b => b[0]));
 // (keys never given: the movement, the arrows, Esc, the digits; the browser's own: F1-F12, Meta)
@@ -31,6 +32,8 @@ function rebuild() {
 }
 function load() {
   try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const [c, p] of Object.entries(v)) if (CANON.has(c) && typeof p === 'string' && canBind(p) && p !== c) user[c] = p; } catch { user = {}; }
+  // (an action added since, whose key another was moved onto: it takes that one's own key, a swap as bind() does, so no key does two)
+  for (const c of CANON) if (!user[c]) { const other = Object.keys(user).find(o => user[o] === c); if (other && !Object.values(user).includes(other)) user[c] = other; }
   rebuild();
 }
 const store = () => { try { localStorage.setItem(STORE, JSON.stringify(user)); } catch { /* (this device keeps them only now) */ } };

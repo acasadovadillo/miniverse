@@ -20,9 +20,16 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { Profile } from './accounts.js';
 import { areCouple } from './social.js';
+import { supportOn, SPAN } from './structure.js';
+import { matText } from './build.js';
 
 export const WORKS_ON = !apagada('cuadrilla');
 export const MINE_MAX = 6, COPY_MAX = 24;
+// The Room tool (PLAN-construccion-realista §2.1, ?arquitecto=0: none): dragged from corner to corner in build mode, a whole room in
+// blueprints, its floor, its walls with a door in the middle of one side (R: which) and its roof. At least ROOM_MIN a side, at
+// most ROOM_MAX; a roof wider than SPAN + 2 (the walls and SPAN between them: structure.js) has tiles nothing holds, shown red
+export const ROOM_ON = !apagada('arquitecto'), ROOM_MIN = 3, ROOM_MAX = 24;
+export const ROOM_MATS = { floor: 'suelo_madera', placed: 'muro_madera', roof: 'tejado_paja' };
 const LAYERS = ['floor', 'placed', 'roof'];
 const IDS = new WeakMap();
 let nextId = 0;
@@ -38,6 +45,11 @@ function box(w, h, { wall, roof, floor, door = [[w >> 1, h - 1]], windows = [] }
   for (const [x, y] of windows) placed[K(x, y)] = 'ventana';
   for (const [x, y] of door) placed[K(x, y)] = 'puerta';
   return { placed, floor: fl, roof: rf };
+}
+// A room of w × h with its door in the middle of one side (0 the south, y = h − 1; 1 the west; 2 the north; 3 the east)
+export function roomPlan(w, h, mats = ROOM_MATS, side = 0) {
+  const door = side === 0 ? [w >> 1, h - 1] : side === 1 ? [0, h >> 1] : side === 2 ? [w >> 1, 0] : [w - 1, h >> 1];
+  return { w, h, ...clean(box(w, h, { wall: mats.placed, roof: mats.roof, floor: mats.floor, door: [door] })) };
 }
 // A cabin (6 × 5): boards and thatch, a wooden floor, the door in the middle of the front and a window on each side
 const cabin = () => box(6, 5, { wall: 'muro_madera', roof: 'tejado_paja', floor: 'suelo_madera', door: [[3, 4]], windows: [[0, 2], [5, 2], [1, 4]] });
@@ -108,6 +120,10 @@ export class HousePlans {
     this.copyTo = null;
     this.v = 0;                 // goes up when the footprint to draw changes (three/works3d.js)
     this.memo = { key: '', tiles: null };
+    this.roomFrom = null;       // the Room tool: the tile the drag began on, and where it is now
+    this.roomTo = null;
+    this.roomSide = 0;          // its door's side (R)
+    this.roomMemo = { key: '', tiles: null, bp: null };
   }
   reset(save) {
     this.owned = new Set((Array.isArray(save?.housePlans) ? save.housePlans : []).filter(id => HOUSE_PLANS[id]));
@@ -152,7 +168,7 @@ export class HousePlans {
     if (!m) return null;
     return m[1] === 'house' ? (this.all().has(m[2]) ? housePlan(m[2]) : null) : this.mine[+m[2]] || null;
   }
-  get tool() { const b = this.game.build; return b.on && this.on ? b.tool : null; }
+  get tool() { const b = this.game.build; return b.on && (this.on || b.tool === 'room') ? b.tool : null; }
   get chosen() { const b = this.game.build; return this.tool === 'stamp' ? this.byRef(b.stampRef) : null; }
 
   // ---------- laying one out ----------
@@ -167,7 +183,12 @@ export class HousePlans {
   tiles(bp, tile) {
     const w = this.game.world, key = `${idOf(bp)}|${tile}|${this.q}|${w.touches}|${w.planV}`, M = this.memo;
     if (M.key === key) return M.tiles;
-    const at = this.placedAt(bp, tile), out = [], p = this.game.player, ground = new Map();
+    M.key = key; M.tiles = this.tilesAt(this.placedAt(bp, tile)); this.v++;
+    return M.tiles;
+  }
+  // (each tile of a plan put at: whether it can be drawn there)
+  tilesAt(at) {
+    const w = this.game.world, out = [], p = this.game.player, ground = new Map();
     for (const L of LAYERS) for (const [k, id] of Object.entries(at.maps[L])) {
       const [x, y] = k.split(',').map(Number), real = w.at(L, x, y), base = real && parsePlaced(real)[0];
       if (!ground.has(k)) ground.set(k, Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= PLAN_REACH && w.canPlace(x, y, 'suelo_madera', null));
@@ -176,7 +197,6 @@ export class HousePlans {
       const ok = same || (!real && (L === 'placed' ? near && w.canPlace(x, y, PIECES[id].kind === 'post' ? 'post' : 'muro_madera', null) : ground.get(k) || (L === 'roof' && near && !!w.at('floor', x, y))));
       out.push({ x, y, layer: L, id, ok, same });
     }
-    M.key = key; M.tiles = out; this.v++;
     return out;
   }
   // Click: every free tile is drawn, in the order its pieces lean on each other. → how many were drawn
@@ -185,19 +205,51 @@ export class HousePlans {
     if (!bp || !tile || !P) return 0;
     // (in creative it stands at once; with ?obra=0 there are no blueprints to lay out)
     if (!P.active && !g.admin) { g.gather.float(t('plans.why.no_plans'), '#ffb0a0'); Audio.error(); return 0; }
-    const list = this.tiles(bp, tile).filter(e => e.ok && !e.same).sort((a, b) => RANK(a.id) - RANK(b.id)), w = g.world;
+    const n = this.layOut(this.tiles(bp, tile));
+    this.memo.key = '';
+    return n;
+  }
+  // Every free tile of a list drawn, in the order its pieces lean on each other; what was drawn said. → how many
+  layOut(tiles) {
+    const g = this.game, P = g.plans, w = g.world;
+    const list = tiles.filter(e => e.ok && !e.same).sort((a, b) => RANK(a.id) - RANK(b.id));
     let n = 0, skip = 0;
     for (const e of list) {
       if (!P.active) { if (w.canPlace(e.x, e.y, e.id, null)) { w.place(e.x, e.y, e.id); n++; } else skip++; continue; }
       const c = P.check([e.x, e.y], e.id);
       if (c.ok && (c.plan === 'new' || c.plan === 'replace')) { if (P.draw(planKey(e.layer, e.x, e.y), e.id)) n++; } else skip++;
     }
-    const blocked = this.memo.tiles.filter(e => !e.ok).length + skip;
+    const blocked = tiles.filter(e => !e.ok).length + skip;
     if (n) g.gather.float(blocked ? t('plans.laid_some', { n, k: blocked }) : t('plans.laid', { n }), '#cfe6ff');
     else { g.gather.float(t('plans.why.nothing'), '#ffb0a0'); Audio.error(); }
-    this.memo.key = '';
     return n;
   }
+
+  // ---------- Room ----------
+  // The rectangle being dragged ([x0, y0, x1, y1], both ends in, at most ROOM_MAX a side), or null
+  roomRect() {
+    const a = this.roomFrom, b = this.roomTo || a;
+    if (!a) return null;
+    const sx = b[0] < a[0] ? -1 : 1, sy = b[1] < a[1] ? -1 : 1;
+    const ex = a[0] + sx * Math.min(Math.abs(b[0] - a[0]), ROOM_MAX - 1), ey = a[1] + sy * Math.min(Math.abs(b[1] - a[1]), ROOM_MAX - 1);
+    return [Math.min(a[0], ex), Math.min(a[1], ey), Math.max(a[0], ex), Math.max(a[1], ey)];
+  }
+  roomTurn(dir = 1) { this.roomSide = (this.roomSide + (dir < 0 ? 3 : 1)) % 4; this.v++; Audio.blip(); }
+  // Its tiles (tilesAt's, the roof that nothing would hold red, why: 'span'), and its plan; kept till the drag, the door, the
+  // materials or the world change. null: no drag, or too small
+  roomTiles() {
+    const R = this.roomRect(), b = this.game.build, w = this.game.world;
+    if (!R) return null;
+    const W = R[2] - R[0] + 1, H = R[3] - R[1] + 1, M = this.roomMemo, mats = b.mats || ROOM_MATS;
+    if (W < ROOM_MIN || H < ROOM_MIN) return null;
+    const key = `${R}|${this.roomSide}|${mats.floor}|${mats.placed}|${mats.roof}|${w.touches}|${w.planV}`;
+    if (M.key === key) return M.tiles;
+    const bp = roomPlan(W, H, mats, this.roomSide), out = this.tilesAt({ x0: R[0], y0: R[1], w: W, h: H, maps: turnBlueprint(bp, 0, R[0], R[1], [W, H]) });
+    if (supportOn() && Math.min(W, H) > SPAN + 2) for (const e of out) if (e.layer === 'roof' && e.x > R[0] + 1 && e.x < R[2] - 1 && e.y > R[1] + 1 && e.y < R[3] - 1) { e.ok = false; e.why = 'span'; }
+    M.key = key; M.tiles = out; M.bp = bp; this.v++;
+    return out;
+  }
+  roomCancel(abort = false) { if (abort && this.roomFrom) this.roomAborted = true; this.roomFrom = this.roomTo = null; this.roomMemo.key = ''; this.v++; }
 
   // ---------- Copy ----------
   // The rectangle being dragged (tiles, both ends in), or null
@@ -224,13 +276,29 @@ export class HousePlans {
   press(tile, drag) {
     const b = this.game.build;
     if (b.tool === 'stamp') { if (!drag) this.stamp(tile); return; }
+    if (b.tool === 'room') {
+      if (!tile || (drag && this.roomAborted)) return;   // (dropped with the right button or X while the left still drags: not begun again)
+      this.roomAborted = false;
+      if (!drag || !this.roomFrom) this.roomFrom = tile;
+      this.roomTo = tile; this.v++; return;
+    }
     if (b.tool !== 'copy' || !tile) return;
     if (!drag || !this.copyFrom) this.copyFrom = tile;
     this.copyTo = tile; this.v++;
   }
   // The mouse let go of: with Copy, what was dragged over is saved
   release() {
-    const g = this.game, R = this.copyRect();
+    const g = this.game;
+    this.roomAborted = false;
+    if (g.build.tool === 'room' && this.roomFrom) {
+      const T = this.roomTiles(), R = this.roomRect();
+      this.roomCancel();
+      if (!T) { g.gather.float(t('plans.why.room_small', { n: ROOM_MIN }), '#ffb0a0'); Audio.error(); return; }
+      if (!g.plans?.active && !g.admin) { g.gather.float(t('plans.why.no_plans'), '#ffb0a0'); Audio.error(); return; }
+      if (this.layOut(T)) Audio.chalk?.();
+      return R;
+    }
+    const R = this.copyRect();
     this.copyFrom = this.copyTo = null; this.v++;
     if (!R || g.build.tool !== 'copy') return;
     const bp = this.copyOf(R);
@@ -261,6 +329,13 @@ export class HousePlans {
   // What the bar's hint says
   hint(tile) {
     const b = this.game.build;
+    if (b.tool === 'room') {
+      if (!this.roomFrom) return t('plans.hint.room_start');
+      const R = this.roomRect(), W = R[2] - R[0] + 1, H = R[3] - R[1] + 1, T = this.roomTiles();
+      if (!T) return t('plans.why.room_small', { n: ROOM_MIN });
+      const c = planCost(this.roomMemo.bp), k = T.filter(e => !e.ok && !e.why).length, span = T.some(e => e.why === 'span');
+      return t('plans.hint.room', { w: W, h: H, m2: W * H, cost: matText(c.cost) || '—', n: c.n }) + (span ? ' · ' + t('build.why.span', { n: SPAN }) : '') + (k ? ' · ' + t('plans.hint.room_blocked', { k }) : '');
+    }
     if (b.tool === 'copy') { const R = this.copyRect(); return R ? t('plans.hint.copying', { w: R[2] - R[0] + 1, h: R[3] - R[1] + 1 }) : t('plans.hint.copy', { n: COPY_MAX }); }
     const bp = this.chosen;
     if (!bp || !tile) return '';

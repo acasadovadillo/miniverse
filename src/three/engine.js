@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { Outline } from './outline.js';
 import { AimDot } from '../ui/aimdot.js';
 import { AnimalMarks } from './animalmarks.js';
-import { CAM, aimCenter, closeView, PITCH, DIST, LOOK } from '../camera.js';
+import { CAM, aimCenter, closeView, PITCH, DIST, LOOK, ARCH } from '../camera.js';
 import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
@@ -357,6 +357,26 @@ export class View3D {
   }
 
   // ---------- cámara ----------
+  // The architect's view: high over the player, looking nearly straight down, the arrows turning it and + / − (or Ctrl + the wheel)
+  // bringing it nearer or further; it eases there from wherever the camera was, and back (CAM.arch, camera.js)
+  architect(game, scene, c, dt, ease) {
+    const p = game.player;
+    if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
+    CAM.archDist = Math.max(ARCH.min, Math.min(ARCH.max, CAM.archDist * Math.exp(c.zvel * dt)));
+    TOWER_CUT.inside.value = 0;
+    this.camScene = scene;
+    // (square with the tiles: let go of the arrows, it eases to the nearest quarter turn, so a drag across the screen is a room's side)
+    if (!CAM.turn && Math.abs(c.vel) < 0.05) { const q = Math.round(CAM.yaw / (Math.PI / 2)) * (Math.PI / 2); CAM.yaw += (q - CAM.yaw) * ease(5); }
+    c.target.lerp(this.from.set(p.x, this.feetY(scene, p) + 0.3, p.y), ease(6));
+    c.pitchNow = (c.pitchNow ?? ARCH.pitch) + (ARCH.pitch - (c.pitchNow ?? ARCH.pitch)) * ease(4);
+    c.distNow = (c.distNow ?? CAM.archDist) + (CAM.archDist - (c.distNow ?? CAM.archDist)) * ease(4);
+    c.low = 0;
+    if (Math.abs(this.camera.fov - ARCH.fov) > 0.01) { this.camera.fov = ARCH.fov; this.camera.updateProjectionMatrix(); }
+    dirOf(CAM.yaw, c.pitchNow, this.ray);
+    this.camera.position.copy(c.target).addScaledVector(this.ray, c.distNow);
+    this.camera.lookAt(c.target);
+    setViewAngle(CAM.yaw - Math.PI / 4);
+  }
   updateCamera(game, scene, dt, ease) {
     const c = this.cam;
     // Giro, inclinación y zoom: aceleran y frenan suave
@@ -374,6 +394,7 @@ export class View3D {
     // (in a vehicle: its own cameras, behind it or from the seat: vehicles3d.js)
     const VP = !menu && !cave && !p.down ? this.vehicles3d.seatedPose(game) : null;
     if (VP) return this.vehicles3d.camera(game, scene, c, dt, ease, VP);
+    if (CAM.arch && !menu && !cave && !p.down) return this.architect(game, scene, c, dt, ease);   // (build mode, from above: build.js archCam)
     if (CAM.first && !menu && !p?.down) return this.firstPerson(game, scene, c, dt);   // (on the ground, the body loose: from behind, down.js)
     if (CAM.view === 'shoulder' && !menu) return this.shoulder(game, scene, c, dt, ease, dive, cave);
     if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
