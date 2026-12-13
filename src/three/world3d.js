@@ -156,7 +156,7 @@ export class World3D {
       const b = r.box;
       if (b.x1 >= lo && b.x0 <= hi && b.y1 >= lz && b.y0 <= hz) continue;
       this.dropRegion(r); this.regions.delete(r.key); this.regionsV++;
-      for (const [x, y] of r.tiles) if (this.regionOf.get(`${x},${y}`) === r.key) this.regionOf.delete(`${x},${y}`);
+      for (const [x, y] of r.tiles) { const tk = (r.up ? 'u' : '') + `${x},${y}`; if (this.regionOf.get(tk) === r.key) this.regionOf.delete(tk); }
       for (const k of [...this.fadeMats.keys()]) if (k.startsWith(r.key + '|')) { for (const m of this.fadeMats.get(k).values()) m.dispose(); this.fadeMats.delete(k); this.fade.delete(k); }
     }
     this.updateNature(scene, ccx, ccy, t0, budget, instant);
@@ -242,7 +242,7 @@ export class World3D {
     this.insideKey = key; this.insideTile = o?.tile || null;
   }
   // ¿Está ahora oculto lo de este lado de la casa? (las paredes que dan a la cámara y el tejado, desde dentro)
-  faded(tx, ty, side) { const r = this.regionOf.get(`${tx},${ty}`); return !!r && (this.fade.get(`${r}|${side}`) ?? 1) < 0.5; }
+  faded(tx, ty, side, up = false) { const r = this.regionOf.get((up ? 'u' : '') + `${tx},${ty}`); return !!r && (this.fade.get(`${r}|${side}`) ?? 1) < 0.5; }
   // Firma de un trozo: si no cambia, no hace falta rehacerlo (el juego rehace sus datos cada pocos segundos)
   signature(scene, cx, cy, data) {
     const farm = this.farm(scene), d = scene.delta(cx, cy);
@@ -288,7 +288,11 @@ export class World3D {
       if (fm && dl?.cover?.[k]) this.placeModel(fm.bellModel(dl, k), t[0] + 0.5, t[1] + 0.5, 0, plain, c, group, false, LIFT);
       this.placeModel(`tilled:${fm ? fm.soilLook(dl, k) : 0}:${tilledMask(scene, t[0], t[1], LIFT, lv)}${tilledMore(dl, k, fm)}`, t[0] + 0.5, t[1] + 0.5, 0, plain, c, group, false, LIFT);
     }
+    // (what is built up on an upper floor: the same, through the storey's scene (world/scenes.js, makeUpper), one floor higher,
+    // in its own roof's region or, with none over it, fading with the upper floor under it when one is inside below)
+    const upEmit = E => (key, side) => E(key, side && side !== 'free' && side !== 'floor' ? side : 'up');
     for (const o of data.objects.concat(data.flats)) {
+      if (o.upper) { this.upperObject(scene, o, c, group, lv(...o.tile) + UP_H, emitFor, upEmit, l => (LIFT = l)); continue; }
       LIFT = o.decor ? o.z || 0 : o.flatY ? 0 : o.poi ? o.poi.z || 0 : o.treasure ? (o.treasure.z || 0) + (o.up || 0) : o.tile ? lv(...o.tile) : lv(Math.floor(o.x), Math.floor(o.y));
       if (o.placed && (o.layer === 'placed' || o.layer === 'hang' || o.layer === 'rug')) {
         const [tx, ty] = o.tile, piece = PIECES[o.placed], region = this.regionAt(scene, tx, ty);
@@ -346,16 +350,16 @@ export class World3D {
     for (const b of c.bells || []) { b.mesh = bellMesh(b.X); b.mesh.position.set(b.x, b.y + b.lift, b.z); group.add(b.mesh); }
     // Puertas: la hoja se anima aparte (y se desvanece con su pared)
     for (const d of c.doors) {
-      const k = `${d.tile[0]},${d.tile[1]}`, fk = d.region && d.side !== 'free' ? `${d.region}|${d.side}` : '';
+      const k = (d.up ? 'u' : '') + `${d.tile[0]},${d.tile[1]}`, fk = d.region && d.side !== 'free' ? `${d.region}|${d.up && !d.region.startsWith('u') ? 'up' : d.side}` : '';
       const M = k0 => { const key = d.wear && wearKind(k0) !== undefined ? k0 + WORN : k0; return fk ? this.fadeMat(fk, key) : this.mat(key); }, paint = paintKey(d.region);
       const leaf = d.gate ? gateLeaf(d, { fence: this.mat(d.wear ? 'fence' + WORN : 'fence') }) : d.glass ? doorLeaf(d, { pane: this.mat('pane'), iron: this.mat('paneIron'), kerb: baseMaterials().timber }) : doorLeaf(d, { door: M('door'), frame: M('frame'), paint: M(paint), iron: M('iron') });
       if (d.lift) leaf.position.y += d.lift;   // (a la altura de su casilla)
       leaf.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; } });
       const prev = this.doors.get(k);
-      const amount = prev ? prev.amount : scene.doorClosed(...d.tile) ? 0 : 1;
+      const amount = prev ? prev.amount : (d.up ? scene.upper : scene).doorClosed(...d.tile) ? 0 : 1;
       leaf.userData.setAngle(amount);
       group.add(leaf);
-      this.doors.set(k, { leaf, amount, tile: d.tile, group, swing: d.swing || 1 });
+      this.doors.set(k, { leaf, amount, tile: d.tile, group, swing: d.swing || 1, up: !!d.up });
     }
     group.matrixAutoUpdate = true;
     this.group.add(group);
@@ -368,7 +372,7 @@ export class World3D {
     this.stale(false, chunkBox(c.cx, c.cy));
     c.group.traverse(o => { if (o.userData.own) o.geometry.dispose(); });
     for (const d of c.doors) {
-      const dk = `${d.tile[0]},${d.tile[1]}`, e = this.doors.get(dk);
+      const dk = (d.up ? 'u' : '') + `${d.tile[0]},${d.tile[1]}`, e = this.doors.get(dk);
       if (e?.leaf.parent === this.spin) this.spin.remove(e.leaf);   // (a medio abrirse: estaba aparte, ver updateDoors)
       if (!rebuilding) this.doors.delete(dk);
     }
@@ -844,14 +848,14 @@ export class World3D {
   // ---------- regiones de tejado ----------
   // Región de tejado de una casilla (o '' si no tiene tejado). Se calcula la primera vez que se pregunta
   regionAt(scene, tx, ty) {
-    const k = `${tx},${ty}`;
+    const P = scene.isUp ? 'u' : '', k = P + `${tx},${ty}`;   // (u: a roof up on an upper floor, world/scenes.js makeUpper)
     if (this.regionOf.has(k)) {   // (si la casa ha subido de altura, su tejado se rehace)
       const key = this.regionOf.get(k), r = this.regions.get(key);
       if (r && scene.levelAt && r.level !== undefined && r.level !== this.regionLevel(scene, r.tiles)) { this.dropRegion(r); r.dirty = true; }
       return key;
     }
     if (!scene.roofAt(tx, ty)) return '';
-    const tiles = [], seen = new Set([k]), todo = [[tx, ty]];
+    const tiles = [], seen = new Set([`${tx},${ty}`]), todo = [[tx, ty]];
     while (todo.length && seen.size <= 900) {
       const [x, y] = todo.pop();
       tiles.push([x, y]);
@@ -859,14 +863,44 @@ export class World3D {
     }
     let key = null, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of tiles) { if (key === null || y < +key.split(',')[1] || (y === +key.split(',')[1] && x < +key.split(',')[0])) key = `${x},${y}`; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
-    key = `${key}:${tiles.length}`;
+    key = `${P}${key}:${tiles.length}`;
     // Si alguna de sus casillas era de otra región (la casa ha crecido o se ha partido), aquella ya no vale
-    const old = new Set(tiles.map(([x, y]) => this.regionOf.get(`${x},${y}`)).filter(Boolean));
+    const old = new Set(tiles.map(([x, y]) => this.regionOf.get(P + `${x},${y}`)).filter(Boolean));
     for (const o of old) { const r = this.regions.get(o); if (r && o !== key) this.invalidateRegion(r); }
-    for (const [x, y] of tiles) this.regionOf.set(`${x},${y}`, key);
+    for (const [x, y] of tiles) this.regionOf.set(P + `${x},${y}`, key);
     this.regionsV++;
-    if (!this.regions.has(key)) this.regions.set(key, { key, tiles, box: { x0, x1, y0, y1 }, roof: null, dirty: true });
+    if (!this.regions.has(key)) this.regions.set(key, { key, tiles, box: { x0, x1, y0, y1 }, roof: null, dirty: true, up: !!P });
     return key;
+  }
+  // Something built up on an upper floor (buildChunk): S, the storey's scene; L, the height of its floor. In its roof's region
+  // (u…) its walls fade as a house's; with no roof over it, all of it ('up') with the upper floor under it, from inside below
+  upperObject(scene, o, c, group, L, emitFor, upEmit, setLift) {
+    const S = scene.upper, [tx, ty] = o.tile, piece = PIECES[o.placed], own = this.regionAt(S, tx, ty), region = own || this.regionAt(scene, tx, ty);
+    if (region) c.regions.add(region);
+    const E = own ? upEmit(emitFor(region)) : (key => emitFor(region)(key, 'up'));
+    setLift(L);
+    if (o.layer === 'roof') return;   // (its roof: the region's, upperRoof)
+    if (piece?.kind === 'wall') wallTile(S, tx, ty, o.placed, E, { blooms: [], leaves: [], paint: paintKey(region), lift: L, windows: c.windows });
+    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [] }); Object.assign(d, { region, lift: L, up: true }); c.doors.push(d); }
+    else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
+    else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
+    else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, false, L);
+    else if (o.placed) this.placeModel(o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, o.off, L);
+  }
+  // The roof up on an upper floor: as a house's (updateRegions), through the storey's scene, one floor higher
+  upperRoof(scene, r, L) {
+    const S = scene.upper, H = L + UP_H;
+    r.roof = roofRegion(S, r.tiles, r.key);
+    r.roof.position.y = H;
+    r.roof.userData.chimneys = r.roof.userData.chimneys.map(([x, y, z]) => [x, y + H, z]);
+    r.roof.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; o.material = this.fadeMat(r.key + '|roof', matKeyOf(o.material) + (o.geometry.attributes.aWear ? WORN : '')); } });
+    this.group.add(r.roof);
+    this.view.gate?.(r.roof, null, regionBox(r));
+    this.stale(false, regionBox(r));
+    if (roofPitch(S, r.tiles) === 1) { r.ceil = this.ceiling(r.tiles, r.box, S); r.ceil.position.y = H; this.group.add(r.ceil); }
+    const shape = roofShape(r.tiles, (x, y) => this.regionOf.get(`u${x},${y}`) === r.key, roofPitch(S, r.tiles));
+    r.top = (px, py) => H + WALL_H + ROOF.thick + shape.H(px, py) * ROOF.level;
+    this.regionsV++;
   }
   // La altura de una casa: la más alta de sus casillas (without the ones of its porch, each on its ground; a shelter, only of
   // posts, the highest of them: scenes.js openTile)
@@ -884,7 +918,7 @@ export class World3D {
   invalidateRegion(r) {
     this.dropRegion(r);
     this.regions.delete(r.key); this.regionsV++;
-    for (const [x, y] of r.tiles) this.regionOf.delete(`${x},${y}`);
+    for (const [x, y] of r.tiles) this.regionOf.delete((r.up ? 'u' : '') + `${x},${y}`);
     // Los trozos que la tocan se rehacen (sus paredes la llevan apuntada)
     for (const c of this.chunks.values()) if (c.regions.has(r.key)) c.force = true;
   }
@@ -899,6 +933,7 @@ export class World3D {
       r.dirty = false;
       const L = (r.level = this.regionLevel(scene, r.tiles));
       // (an upper floor has no roof of its own: its tiles are drawn with their chunks, upperTile; the camera goes over its railing)
+      if (r.up) { this.upperRoof(scene, r, L); continue; }
       if (isUpper(scene, ...r.tiles[0])) { r.roof = new THREE.Group(); r.roof.userData.chimneys = []; this.group.add(r.roof); r.top = () => L + UP_H + RAIL_H; this.regionsV++; continue; }
       r.roof = roofRegion(scene, r.tiles, r.key);
       r.roof.position.y = L;
@@ -987,7 +1022,7 @@ export class World3D {
   }
   updateDoors(scene, dt) {
     for (const d of this.doors.values()) {
-      const want = scene.doorClosed(...d.tile) && !this.passing?.has(`${d.tile[0]},${d.tile[1]}`) ? 0 : 1;   // (passing: a neighbour goes through it, routine3d.js)
+      const want = (d.up ? scene.upper : scene).doorClosed(...d.tile) && !this.passing?.has(`${d.tile[0]},${d.tile[1]}`) ? 0 : 1;   // (passing: a neighbour goes through it, routine3d.js)
       // (la hoja da sombra: mientras gira, va con lo que se mueve (world.spin) y su sombra se pinta en cada fotograma sin
       // rehacer lo fijo; al empezar y al acabar, lo fijo se repinta una vez, sin ella y con ella. El grupo del trozo está
       // en el origen y sin giro, así que la hoja no cambia de sitio al pasar de uno a otro)
@@ -1003,10 +1038,10 @@ export class World3D {
   }
   updateFade(game, scene, dt) {
     // El techo por dentro, solo con la cámara por debajo de él (en primera persona o muy baja): desde arriba no tapa
-    const below = this.view.camera.position.y < WALL_H;
-    for (const r of this.regions.values()) if (r.ceil) r.ceil.visible = below;
+    const camY = this.view.camera.position.y, below = camY < WALL_H;
+    for (const r of this.regions.values()) if (r.ceil) r.ceil.visible = r.up ? camY > UP_H && camY < UP_H + WALL_H : below;
     // La casa en la que está el jugador: la región de tejado bajo sus pies (si está a cubierto)
-    const p = game.player, inside = p && game.scene === scene && game.underRoof ? this.regionOf.get(`${Math.floor(p.x)},${Math.floor(p.y)}`) || null : null;
+    const p = game.player, up = !!p && !!scene.upstairs?.(p.x, p.y, p.z), inside = p && game.scene === scene && game.underRoof ? this.regionOf.get((up ? 'u' : '') + `${Math.floor(p.x)},${Math.floor(p.y)}`) || null : null;
     const reg = inside ? this.regions.get(inside) : null;
     this.insideRegion = inside;   // (la clave de su tejado: quien esté bajo otro, se ve solo por ventanas y puertas; ver Actors.grade)
     this.insideHouse = reg?.cam || (reg ? (this.houseBoxes(), reg.cam) : null);
@@ -1014,7 +1049,9 @@ export class World3D {
     for (const [fk, mats] of this.fadeMats) {
       const [region, side] = fk.split('|');
       let goal = 1;
-      if (region === inside && !closeView()) goal = side === 'roof' ? 0 : N[side] && N[side][0] * toCam[0] + N[side][1] * toCam[1] > 0.12 ? 0 : 1;
+      if (region === inside && !closeView()) goal = side === 'roof' ? 0 : side === 'up' ? (up ? 1 : 0) : N[side] && N[side][0] * toCam[0] + N[side][1] * toCam[1] > 0.12 ? 0 : 1;
+      // (from inside below, the whole storey over it: world/storey.js)
+      else if (inside && !up && region.charCodeAt(0) === 117 && !closeView()) { const u = this.regions.get(region); if (u && this.regionOf.get(`${u.tiles[0][0]},${u.tiles[0][1]}`) === inside) goal = 0; }
       const v = this.fade.get(fk) ?? 1;
       if (v === goal) continue;
       const o = goal > v ? Math.min(goal, v + dt * 4) : Math.max(goal, v - dt * 4);

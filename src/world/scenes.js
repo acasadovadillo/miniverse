@@ -122,6 +122,70 @@ function shifted(v, off) {
 
 export const NILO_LOOK = { sex: 'chico', skin: '#8a5234', hair: '#c8c4cc', eyes: '#6a3a1e', cloth: '#4a9a4a', pants: '#3a4a6a', hairStyle: 'corto', outfit: 'tunica', beard: true };
 
+// ---------- the storey over an upper floor (world/storey.js) ----------
+// The world one floor up: the same chunks, with their own layers in them (up_placed, up_roof, up_closed…; a free thing's place, in
+// pos under 'up_placed:x,y'). Through it, the code of the ground floor builds, draws and collides what is up there: its delta()
+// gives each chunk's data seen from up there (UP_FIELD), and its contentFor what is built up there only (no nature, no village)
+const UP_FIELD = { placed: 'up_placed', roof: 'up_roof', chest: 'up_chest', closed: 'up_closed', off: 'up_off', hang: 'up_hang', rug: 'up_rug', barrow: 'up_barrow', fire: 'up_fire', signs: 'up_signs' };
+const UP_SHARED = new Set(['v', 'lvl']), UP_NONE = Object.freeze({}), UP_EMPTY = new Set(['tilled', 'removed', 'floor', 'gone', 'dig']);
+const upField = k => UP_FIELD[k] || 'up_' + k;
+function upPos(d) {
+  d.pos ||= {};
+  return new Proxy(d.pos, { get: (t, k) => (typeof k === 'string' ? t['up_' + k] : t[k]), set: (t, k, v) => { t['up_' + k] = v; return true; }, has: (t, k) => ('up_' + k) in t, deleteProperty: (t, k) => delete t['up_' + k] });
+}
+function upView(d) {
+  return new Proxy(d, {
+    get: (t, k) => {
+      if (typeof k !== 'string' || UP_SHARED.has(k)) return t[k];
+      if (k === 'pos') return upPos(t);
+      const v = t[upField(k)];
+      return v === undefined && UP_EMPTY.has(k) ? UP_NONE : v;
+    },
+    set: (t, k, v) => { if (typeof k !== 'string' || UP_SHARED.has(k)) t[k] = v; else if (k !== 'pos') t[upField(k)] = v; return true; },
+    has: (t, k) => (typeof k !== 'string' || UP_SHARED.has(k) ? k in t : upField(k) in t),
+    deleteProperty: (t, k) => (typeof k !== 'string' || UP_SHARED.has(k) ? delete t[k] : delete t[upField(k)]),
+  });
+}
+const NO_VILLAGE = { built: {}, colliders: [] };
+function makeUpper(W) {
+  const up = Object.create(W), views = new WeakMap();
+  Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], village: NO_VILLAGE, buildAnywhere: false, reserved: null });
+  up.setLevel = up.dropLevel = up.endBeds = () => {};   // (the levels are the ground's)
+  up.delta = (cx, cy, create = false) => { const d = W.delta(cx, cy, create); if (!d) return d; let v = views.get(d); if (!v) views.set(d, (v = upView(d))); return v; };
+  up.baseAt = () => undefined;
+  up.fixedGone = () => false;
+  up.contentFor = function (cx, cy) {
+    const own = wrapIndex(cx, CHUNK);
+    if (own !== cx) return shifted(this.contentFor(own, cy), (cx - own) * CHUNK);
+    const key = `${own},${cy}`, real = W.deltas.get(key), m = this.merged.get(key);
+    if (m && m.v === (real?.v ?? -1)) return m.data;
+    const data = real && (real.up_placed || real.up_roof) ? this.mergeContent(own, cy, this.delta(own, cy), [], false) : EMPTY_CONTENT;
+    this.merged.set(key, { v: real?.v ?? -1, data });
+    if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
+    return data;
+  };
+  up.colliderShapes = function (cx, cy) { return this.contentFor(cx, cy); };
+  up.collidersNear = function (x, y) { const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const c of this.contentFor(cx + i, cy + j).colliders) out.push(c); return out; };
+  // (a change up there is the chunk's: the ground's content is made again with it)
+  up.touch = (cx, cy) => W.touch(cx, cy);
+  up.touchAround = (tx, ty) => { W.touchAround(tx, ty); up.merged.clear(); };   // (a wall up there joins its neighbours': all made again)
+  up.dropWell = up.dropDeck = up.setDeck = up.touchStair = () => {};
+  // (one floor up: on the upper floor's tiles only, where one walks; nothing on the ground's water, wells or towers matters)
+  up.canPlace = function (tx, ty, id, player, rot = 0) {
+    if (!W.upperWalk(tx, ty) || extraTiles(id, tx, ty, rot).some(t => !W.upperWalk(...t))) return false;
+    if (layerOf(id) === 'floor' || id === UPPER || id === STAIRS) return false;
+    return W.canPlace.call(this, tx, ty, id, player, rot);
+  };
+  up.water = () => null;
+  up.wellAt = () => false;
+  up.towerOf = () => null;
+  up.deckAt = () => null;
+  up.upperAt = () => false;
+  up.stairsNear = () => NO_TILES;
+  return up;
+}
+const EMPTY_CONTENT = Object.freeze({ objects: [], colliders: [], tilled: [], flats: [], floors: [], lights: [], solids: [] });
+
 // ¿Estorba este choque a lo que se ponga en el centro de la casilla (x, y), con este margen? Lo bajo de una valla o de una
 // puerta de valla va en su casilla, y como mucho llega al borde (los postes de la puerta van justo ahí): solo se mira de cerca
 const LOW_MARGIN = 0.3;
@@ -831,6 +895,14 @@ export class Overworld {
     // (the inn: what stands downstairs blocks only below its upper floor, world/inn.js)
     if (vb) for (const c of colliders) { const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2; if (c.zmax === undefined && inInn(x, y, 0.35)) c.zmax = INN.CAP; }
     for (const layer of this.layers) layer.add(cx, cy, d, out);
+    // (the storey over an upper floor: its things, marked upper and keyed apart, drawn by world3d.js one floor up; its colliders
+    // stop only whoever is up there (zmin, as the railings; up: nothing put below minds them)
+    if (!this.isUp && d && (d.up_placed || d.up_roof)) {
+      const U = this.upper.contentFor(cx, cy);
+      for (const c of U.colliders) colliders.push({ ...c, zmin: c.zmin === undefined ? UNDER : c.zmin + UP_H, zmax: c.zmax === undefined ? undefined : c.zmax + UP_H, up: true });
+      for (const o of U.objects) objects.push({ ...o, upper: true, key: 'up:' + o.key });
+      for (const o of U.flats) flats.push({ ...o, upper: true, key: 'up:' + o.key });
+    }
     return { objects, colliders, tilled, flats, floors, lights, solids: out.solids };
   }
 
@@ -1054,7 +1126,11 @@ export class Overworld {
       if (id === UPPER && !fixed) {
         const S = this.stairsNear(o.x, o.y);
         if (S.some(q => stairCovers(q, tx, ty))) o.mask = 'h';
-        else { o.mask = railMask(tx, ty, (x, y) => !this.upperWalk(x, y, S), S); for (const c of railColliders(tx, ty, o.mask)) colliders.push(c); }
+        else {
+          const k = this.upper.pieceAt(tx, ty)?.kind;
+          o.mask = k === 'wall' || k === 'door' ? 0 : railMask(tx, ty, (x, y) => !this.upperWalk(x, y, S), S);
+          for (const c of railColliders(tx, ty, o.mask)) colliders.push(c);
+        }
       }
       objects.push(o);
     }
@@ -1804,6 +1880,8 @@ export class Overworld {
     return out;
   }
   // Colisiones cerca de una posición (el pueblo, Nilo y lo del trozo actual y sus vecinos)
+  // The storey over the upper floors (makeUpper): what is built up there is placed, taken, opened and closed through it
+  get upper() { return (this._upper ||= makeUpper(this)); }
   collidersNear(x, y) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [...this.village.colliders, ...(this.nilo.hidden || this.nilo.down ? [] : [{ x: this.nilo.x, y: this.nilo.y, r: 0.35 }]), ...(this.extraColliders || []), ...(this.vehicleColliders || [])];   // (Nilo on the ground or dead, brawl.js, deaths.js: nobody stands there; the motor vehicles near, vehicles.js walls)
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
@@ -1814,6 +1892,7 @@ export class Overworld {
   // sus postes, que van en círculo, no cortan: la valla de al lado sí. La que tiene uno debajo, no cuenta)
   reaches(x0, y0, x1, y1, low = false) {
     for (const c of this.collidersNear((x0 + x1) / 2, (y0 + y1) / 2)) {
+      if (c.up) continue;   // (what is up on an upper floor: world/storey.js)
       if (!c.wall && !(low && c.low && c.x0 !== undefined && !(x0 > c.x0 && x0 < c.x1 && y0 > c.y0 && y0 < c.y1))) continue;
       if (crosses(x0, y0, x1, y1, c)) return false;
     }

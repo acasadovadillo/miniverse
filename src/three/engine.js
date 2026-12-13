@@ -64,6 +64,7 @@ import { lightRoom, areaVersion, LIGHT_BOXES } from '../structure.js';
 import { VehiclesView } from './vehicles3d.js';
 import { reportFault } from '../faults.js';
 import { vaultTilt } from '../speedvault.js';
+import { UP_H } from '../world/storey.js';
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -366,6 +367,7 @@ export class View3D {
     const cave = scene.kind === 'grid';
     CAM.yaw += c.vel * dt;
     const p = game.player, menu = !p || !game.scene;
+    this.aimUp = !!p && scene.kind === 'world' && !!scene.upstairs?.(p.x, p.y, p.z);
     // (diving: the head under the water. The camera comes close and level behind the diver, and it eases back when the head
     // comes up: diveK. CAM, the saved camera, does not change)
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
@@ -661,6 +663,8 @@ export class View3D {
   // superficie. Con el fondo, el rayo cruzaba el agua y caía en la pared o en la orilla de enfrente, y el marco quedaba bajo
   // el agua, sin verse: no se sabía qué casilla del canal se iba a cavar o a rellenar
   aimY(scene, x, y) {
+    // (up on an upper floor one built: one aims at it, world/storey.js)
+    if (this.aimUp && scene?.upperAt?.(Math.floor(x), Math.floor(y))) return this.groundY(scene, x, y) + UP_H;
     const h = this.groundY(scene, x, y);
     return h < WATER_Y && scene?.floodAt?.(Math.floor(x), Math.floor(y)) !== undefined ? WATER_Y : h;
   }

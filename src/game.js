@@ -1,5 +1,6 @@
 // Núcleo del juego: estado, bucle de paso fijo e interacciones. El dibujo es en 3D (src/three/engine.js).
 import { innUp, inInn, INN } from './world/inn.js';
+import { UP_H } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
 import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
@@ -698,12 +699,12 @@ export class Game {
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
     if (sc === this.world && innUp(p.x, p.y, p.z)) return null;   // (upstairs at the inn: what is downstairs is out of reach; inn.js has the rooms)
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
-    const door = !upHere && sc.doorNear?.(p.x, p.y), da = door && this.doorAction(door);
+    const door = upHere ? sc.upper.doorNear(p.x, p.y) : sc.doorNear?.(p.x, p.y), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
     if (da) return da;
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
-    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y)) && !(upHere && sc.upperAt?.(Math.floor(o.x), Math.floor(o.y)))).sort((a, b) => dist(a) - dist(b));
+    const near = (sc.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!sc.reaches || sc.reaches(p.x, p.y, o.x, o.y)) && !o.upper && !(upHere && sc.upperAt?.(Math.floor(o.x), Math.floor(o.y)))).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
     if (o) return this.inB(this.placedAction(o, true), o);
     if (upHere) return null;
@@ -776,6 +777,14 @@ export class Game {
     if (sc.contentFor) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
       if (!o.tile || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R) continue;
       const [tx, ty] = o.tile, alongX = o.door ? o.door === 'x' : (o.mask & 3) || !(o.mask & 12);
+      // (up on an upper floor, only what is built up there, one floor higher; from below, nothing of it. world/storey.js)
+      if (o.upper ? !upHere : upHere && sc.upperAt(tx, ty)) continue;
+      if (o.upper) {
+        const L = UP_H, ub = (x, y, hx, hy, y0, y1) => box(x, y, hx, hy, y0 + L, y1 + L), sh = o.door ? null : o.window && sc.upper;
+        if (o.door) out.push({ kind: 'door', up: true, tile: o.tile, box: alongX ? ub(tx + 0.5, ty + 0.5, 0.46, 0.12, 0, 2.05) : ub(tx + 0.5, ty + 0.5, 0.12, 0.46, 0, 2.05) });
+        else if (sh) { const w = o.placed === 'ventana_contraventanas' && !sh.doorClosed(tx, ty) ? 0.7 : 0.45; out.push({ kind: 'window', up: true, tile: o.tile, box: alongX ? ub(tx + 0.5, ty + 0.5, w, 0.2, 0.88, 2.16) : ub(tx + 0.5, ty + 0.5, 0.2, w, 0.88, 2.16) }); }
+        continue;
+      }
       if (o.door) {
         // The doorway (open, it still offers to close) and the leaf as it is now: open, it stands inside, by the wall
         const y1 = o.gate ? 1 : 2.05, w = o.gate ? 0.5 : 0.46;
@@ -824,8 +833,8 @@ export class Game {
         if (ra && a.o.placed === 'silo' && !ra.alt) { const s = this.carry.sackFill?.(a.o); if (s) ra.alt = s; }   // (sacks: carry.js)
         return this.inB(ra || this.placedAction(a.o), a.o);
       }
-      case 'door': return this.doorAction(a.tile);
-      case 'window': return this.windowAction(a.tile);
+      case 'door': return a.up ? this.upperDoorAction(a.tile) : this.doorAction(a.tile);
+      case 'window': return this.windowAction(a.tile, a.up ? this.world.upper : this.scene);
       case 'hearth': return this.inB(this.hearthAction(a.tile), { tile: a.tile, placed: 'chimenea', own: !!this.scene.ownAt?.('placed', ...a.tile) });
       case 'npc': return this.neighbors.actionFor(a.n);
       case 'kid': return this.family.actionFor(a.id, a.e);
@@ -840,6 +849,12 @@ export class Game {
   }
   // Una puerta: se abre o se cierra (cerrarla con el jugador en el hueco lo dejaría atrapado: null). Cerrada y de
   // otro (de un vecino, o con alguien jugando contigo cerca), primero se llama
+  // A door up on an upper floor (its storey's, world/scenes.js makeUpper): opened and closed by hand, there and then
+  upperDoorAction(door) {
+    const sc = this.world.upper, closed = sc.doorClosed(...door), p = this.player;
+    if (!closed && Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) return null;
+    return { text: `${closed ? 'Abrir' : 'Cerrar'} la puerta`, run: () => { sc.toggleDoor(...door); Audio.place(); } };
+  }
   doorAction(door) {
     // (nor on a wheelbarrow in the doorway: yours or another player's, barrow.js)
     const sc = this.scene, p = this.player, closed = sc.doorClosed(...door), inGap = Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55 || (sc === this.world && !closed && !!this.barrow?.onDoor(door)), k = String(door);
@@ -925,7 +940,7 @@ export class Game {
     return { text: off ? 'Encender el fuego' : 'Apagar el fuego', run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: 'Recoger el hogar', run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
   }
   // Una ventana: se abre o se cierra (con contraventanas, por fuera; sin ellas, con postigos por dentro)
-  windowAction(win) { const sc = this.scene, closed = sc.doorClosed(...win); return { text: closed ? 'Abrir la ventana' : 'Cerrar la ventana', run: () => { sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }
+  windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: closed ? 'Abrir la ventana' : 'Cerrar la ventana', run: () => { sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }
   // La alfombra: con X se recoge (con E no, para no llevársela sin querer)
   rugAction(rug) { return { text: `${ITEMS[rug.placed].plain || ITEMS[rug.placed].name} de ${rug.rug.w}×${rug.rug.h}`, run: () => Audio.blip(), alt: { text: 'Recoger', run: () => { if (this.pickUp(rug)) this.onSave?.(); } } }; }
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
@@ -1723,7 +1738,8 @@ function faultName(s, hook) { return `${s.constructor?.name || 'sistema'}.${hook
 // (el que tiene suelo): delante de una puerta cerrada se está fuera, aunque el tejado llegue hasta ahí
 function underRoof(scene, x, y, z = 0) {
   const tx = Math.floor(x), ty = Math.floor(y);
-  if (!scene.roofAt(tx, ty) || scene.upstairs?.(x, y, z)) return false;   // (up on an upper floor one built is out in the open: world/storey.js)
+  if (scene.upstairs?.(x, y, z)) scene = scene.upper;   // (up on an upper floor one built: under the roof built up there, if any. world/storey.js)
+  if (!scene.roofAt(tx, ty)) return false;
   const c = scene.floorClip?.(tx, ty), u = x - tx - 0.5, v = y - ty - 0.5;
   return !c || (u >= c[0] && u <= c[1] && v >= c[2] && v <= c[3]);
 }

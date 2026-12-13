@@ -24,6 +24,7 @@ import { BUILDABLE, BUILD_CATS } from './buildables.js';
 import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here)
 import { planKey, PLAN_REACH } from './plans.js';
 import { watchtower } from './world/tower.js';
+import { UPPER, UP_H } from './world/storey.js';
 import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, SPAN } from './structure.js';
 export const BUILD_STATION_REACH = 16;   // a cuántas casillas puede estar la estación que pide una pieza (el banco, para lo de madera; la mesa de cantero, para lo de piedra)
 export const UNDO_MS = 10 * 60 * 1000;   // what you have just put comes back whole, this long
@@ -104,6 +105,16 @@ export class BuildMode {
   available(id) { const b = BUILDABLE[id]; return !b || this.game.admin || !!this.game.craft?.known.has(b.recipe); }
   // Lo que el modo construir lleva "en la mano" para colocarlo como un mueble (ver gather.js, pickTarget): el mueble o
   // la estación elegidos, o lo que se está moviendo; null con una pieza de casilla, quitando o sin nada cogido
+  // The scene the hammer works on: up on an upper floor, the storey's over it (world/scenes.js makeUpper), but for laying
+  // more of the upper floor itself; downstairs, the game's. inWorld: the world, or its storey
+  get scene() {
+    const g = this.game, p = g.player, W = g.world;
+    return g.scene === W && p && W.upstairs?.(p.x, p.y, p.z) && !(this.piece === UPPER && !this.erase && !this.move) ? W.upper : g.scene;
+  }
+  get up() { return !!this.game.world && this.scene === this.game.world._upper; }
+  inWorld(sc) { const W = this.game.world; return !!W && (sc === W || sc === W._upper); }
+  // (what an aimed thing is in: the upper floor, taken up from up there, is the world's)
+  sceneOf(hit) { return hit?.ground ? this.game.world : this.scene; }
   heldItem() {
     if (!this.on) return null;
     if (this.carry) return { id: this.carry.id };
@@ -167,14 +178,13 @@ export class BuildMode {
 
   // Qué pasaría en la casilla: { ok, why, code, swap }
   check(t) {
-    const g = this.game, sc = g.scene, no = (code, args) => ({ ok: false, code, why: tr('build.why.' + code, args) });
-    // (up on an upper floor: only it is laid or taken up from there; the rest, from below. world/storey.js)
-    const up = !!g.player && sc === g.world && !!sc.upstairs?.(g.player.x, g.player.y, g.player.z);
+    const g = this.game, sc = this.scene, no = (code, args) => ({ ok: false, code, why: tr('build.why.' + code, args) });
+    // (up on an upper floor: what is built up there, through its storey; furniture, not yet. world/storey.js)
+    const up = !!g.player && g.scene === g.world && !!g.world.upstairs?.(g.player.x, g.player.y, g.player.z);
     if (this.tool) return sc === g.world ? { ok: true } : no('indoors');   // (a house plan or Copy: houseplans.js says the rest)
     if (this.erase) {
       const hit = this.eraseTarget(t);
       if (!hit) return no('nothing');
-      if (up && hit.layer !== 'roof') return no('upstairs');
       if (!this.reaches(hit)) return no('far');
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
@@ -189,20 +199,20 @@ export class BuildMode {
       return tg?.ok ? { ok: true } : tg?.far ? no('far') : tg?.why ? { ok: false, why: tg.why } : no('no_fit');
     }
     if (this.move) {
-      const hit = this.eraseTarget(t), raw = hit && sc.at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
+      const hit = this.eraseTarget(t), raw = hit && this.sceneOf(hit).at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
       if (!hit || !BUILDABLE[id]) return no('move_what');
       if (up) return no('upstairs');
       if (watchtower(id)) return { ok: false, why: tr('why.watchtower.move') };
-      if (sc.ownAt && !sc.ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
+      if (sc.ownAt && !this.sceneOf(hit).ownAt(hit.layer, hit.tile[0], hit.tile[1])) return no('move_fixed');
       if (!this.inReach(hit.tile)) return no('far');
       return this.holds(hit) ? no('holds_roof') : { ok: true };
     }
     if (!t) return { ok: false };
-    if (sc !== g.world) return no('indoors');
-    if (up && layerOf(this.piece) !== 'roof') return no('upstairs');
+    if (!this.inWorld(sc)) return no('indoors');
+    if (up && (layerOf(this.piece) === 'floor' || this.piece === 'stairs')) return no('upstairs');
     const id = this.piece, sw = this.swapFor(t);
     // (drawing it: from farther away, with nothing in hand nor near. A wall that stands is still swapped at once)
-    if (!sw && g.plans?.active) { const c = g.plans.check(t, id); return c.ok ? c : no(c.code, { n: SPAN }); }
+    if (!sw && g.plans?.active && !up) { const c = g.plans.check(t, id); return c.ok ? c : no(c.code, { n: SPAN }); }
     if (!this.inReach(t)) return no('far');
     if (!(sw ? this.canPayNet(sw) : this.affordable(id))) return no('materials');
     if (!this.stationFor(id)) return no('station', { station: aStation(PIECES[id].needs) });
@@ -211,7 +221,7 @@ export class BuildMode {
     return { ok: true };
   }
   // Why a piece does not go in a tile (the code of build.why.<code>)
-  whyNot(t, id, sc = this.game.scene) {
+  whyNot(t, id, sc = this.scene) {
     const kind = PIECES[id].kind, [x, y] = t;
     if ((kind === 'door' || kind === 'gate') && sc.holeBeside?.(x, y)) return 'hole';
     if (!supportOn()) return PIECES[id].layer === 'roof' ? 'roof' : 'no_fit';
@@ -222,8 +232,10 @@ export class BuildMode {
   // Does what is aimed at hold a roof that would be left with nothing under it? (Creative, never: nothing is checked there.)
   // Asked in every frame while aiming at it: kept until something around changes
   holds(hit) {
-    const g = this.game, sc = g.scene, [x, y] = hit.tile;
-    if (hit.plan || hit.layer !== 'placed' || g.admin || sc !== g.world || !supportOn()) return false;
+    const g = this.game, sc = this.sceneOf(hit), [x, y] = hit.tile;
+    // (an upper floor with something built on it: that goes first. world/storey.js)
+    if (!hit.plan && hit.layer === 'roof' && sc === g.world && sc.at('roof', x, y) === UPPER && sc._upper && (sc._upper.ownAt('placed', x, y) || sc._upper.ownAt('roof', x, y))) return true;
+    if (hit.plan || hit.layer !== 'placed' || g.admin || !this.inWorld(sc) || !supportOn()) return false;
     const raw = sc.at('placed', x, y);
     if (!raw || !isSupport(parsePlaced(raw)[0])) return false;
     const k = `${x},${y},${sc.touches}`, M = this.holdsMemo;
@@ -235,8 +247,8 @@ export class BuildMode {
   // The piece chosen in the place of the one in this tile, or null: { tile, from, pay, back (lists of materials), why }. The
   // old one's materials come back whole and the new one's are paid: only the difference changes hands
   swapFor(t) {
-    const g = this.game, sc = g.scene;
-    if (!t || this.erase || this.move || !swappable(this.piece) || sc !== g.world || this.stroke === null) return null;
+    const g = this.game, sc = this.scene;
+    if (!t || this.erase || this.move || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null) return null;
     const raw = sc.at('placed', t[0], t[1]), from = raw && parsePlaced(raw)[0];
     if (!from || !swaps(from, this.piece) || (this.stroke && this.stroke !== from)) return null;
     const pay = [], back = [];
@@ -255,42 +267,41 @@ export class BuildMode {
   // With the mouse, the tile of a wall (a door, a fence…) that is under the cursor and can be swapped for the piece chosen:
   // the wall itself is aimed at, not the ground behind it. null: the ground's tile, as always
   swapTile(at) {
-    const g = this.game, sc = g.scene;
-    if (this.erase || this.move || !swappable(this.piece) || sc !== g.world || this.stroke === null || !(at || g.mouse?.in)) return null;
+    const g = this.game, sc = this.scene, L = this.up ? UP_H : 0;
+    if (this.erase || this.move || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null || !(at || g.mouse?.in)) return null;
     const m = g.mouse, x = at ? at[0] : m.x, y = at ? at[1] : m.y, M = (this.swapMemo ||= {});
     if (M.frame === g.frameNo && M.v === this.pickV && M.piece === this.piece && M.x === x && M.y === y) return M.tile;
     Object.assign(M, { frame: g.frameNo, v: this.pickV, piece: this.piece, x, y, tile: null });
     const ray = g.view3d.rayAt?.(x, y), p = g.player, view = g.view3d.world;
     if (!ray) return null;
-    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side), cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
+    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, !!L), cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
     let near = Infinity, best = null;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
-      if (o.layer !== 'placed' || !o.placed || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R || !PIECES[o.placed] || !this.inReach(o.tile)) continue;
-      const y0 = g.view3d.groundY(sc, o.x, o.y), whole = rayHits(ray.o, ray.d, { ...aabb(o.x - 0.6, o.y - 0.6, o.x + 0.6, o.y + 0.6), y0: y0 - 0.5, y1: y0 + WALL_H + 0.5 });
+      if (o.layer !== 'placed' || !o.placed || o.upper || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R || !PIECES[o.placed] || !this.inReach(o.tile)) continue;
+      const y0 = g.view3d.groundY(sc, o.x, o.y) + L, whole = rayHits(ray.o, ray.d, { ...aabb(o.x - 0.6, o.y - 0.6, o.x + 0.6, o.y + 0.6), y0: y0 - 0.5, y1: y0 + WALL_H + 0.5 });
       if (whole === null || whole >= near) continue;
       this.pieceBoxes(o, hidden, b => {
-        const gy = g.view3d.groundY(sc, b.x, b.y), t = rayHits(ray.o, ray.d, { ...b, y0: b.y0 + gy, y1: b.y1 + gy });
+        const gy = g.view3d.groundY(sc, b.x, b.y) + L, t = rayHits(ray.o, ray.d, { ...b, y0: b.y0 + gy, y1: b.y1 + gy });
         if (t !== null && t < near) { near = t; best = o; }
       });
     }
     // (the nearest one is looked at whether it can be swapped or not: the same one again hides what is behind. And so does a roof)
     if (!best || !swaps(best.placed, this.piece)) return null;
     if (ray.d[1] < 0) {
-      const t = (g.view3d.groundY(sc, best.x, best.y) + WALL_H - ray.o[1]) / ray.d[1], rx = Math.floor(ray.o[0] + ray.d[0] * t), rz = Math.floor(ray.o[2] + ray.d[2] * t);
+      const t = (g.view3d.groundY(sc, best.x, best.y) + L + WALL_H - ray.o[1]) / ray.d[1], rx = Math.floor(ray.o[0] + ray.d[0] * t), rz = Math.floor(ray.o[2] + ray.d[2] * t);
       if (t > 0 && t < near && sc.roofAt(rx, rz) && !hidden(rx, rz, 'roof')) return null;
     }
     return (M.tile = best.tile);
   }
   doSwap(sw) {
-    const g = this.game, sc = g.scene, [x, y] = sw.tile, id = this.piece, own = !!sc.ownAt('placed', x, y), key = `placed:${x},${y}`;
+    const g = this.game, sc = this.scene, [x, y] = sw.tile, id = this.piece, own = !!sc.ownAt('placed', x, y), key = `placed:${x},${y}`;
     if (!own && this.lived(sw.tile)) return false;
     if (!g.admin && sw.pay.length && !this.spend(sw.pay)) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return false; }
     if (!sc.swapPiece(x, y, id)) return false;
     if (!g.admin) this.giveBack(sw.back);
     // (an old piece does not become new, with all its materials, by changing it twice)
     if (this.isRecent(key, sw.from)) this.recent.set(key, { id, t: this.recent.get(key).t }); else this.recent.delete(key);
-    g.rep?.taken('placed', x, y, own);
-    g.rep?.placed('placed', x, y);
+    if (sc === g.world) { g.rep?.taken('placed', x, y, own); g.rep?.placed('placed', x, y); }
     this.pickV++;
     return true;
   }
@@ -340,9 +351,10 @@ export class BuildMode {
     if (c.swap) { if (!this.doSwap(c.swap)) return; return this.placedFx(t); }
     if (!c.ok) { if (!drag) { if (c.why) g.gather.float(c.why, '#ffb0a0'); Audio.error(); } return; }
     if (!g.admin && !this.spend(PIECES[this.piece].cost)) { if (!drag) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); } return; }   // (counted now: the chests nearby may have changed, carry.js)
-    g.scene.place(t[0], t[1], this.piece);
+    const sc = this.scene;
+    sc.place(t[0], t[1], this.piece);
     this.recent.set(`${layerOf(this.piece)}:${t}`, { id: this.piece, t: Date.now() });
-    if (g.scene === g.world) g.rep?.placed(layerOf(this.piece), t[0], t[1]);   // (put back where you took it from: reputation.js)
+    if (sc === g.world) g.rep?.placed(layerOf(this.piece), t[0], t[1]);   // (put back where you took it from: reputation.js)
     this.placedFx(t);
   }
   placedFx(t) {
@@ -356,7 +368,7 @@ export class BuildMode {
   // Mover: coger el mueble o la estación apuntados (vacíos: como al quitarlos) para dejarlos en otro sitio sin pagar
   lift(t, drag = false, at = null) {
     if (drag) return;
-    const g = this.game, sc = g.scene, c = this.check(t), hit = c.ok && this.eraseTarget(t, at);
+    const g = this.game, c = this.check(t), hit = c.ok && this.eraseTarget(t, at), sc = this.sceneOf(hit);
     if (!hit) { if (c.why) g.gather.float(c.why, '#ffb0a0'); Audio.error(); return; }
     const id = parsePlaced(sc.at(hit.layer, hit.tile[0], hit.tile[1]))[0];
     if (this.unknown(id, !sc.ownAt || sc.ownAt(hit.layer, hit.tile[0], hit.tile[1]))) return;
@@ -371,9 +383,9 @@ export class BuildMode {
   // En una casilla, lo que se quitaría, de arriba abajo (para cuando no se apunta): { tile, layer }. La casilla es donde
   // está guardado (una cama o una alfombra grandes ocupan más)
   removableAt(t) {
-    const sc = this.game.scene;
+    const sc = this.scene;
     if (!t || !sc.at) return null;
-    if (!this.move) for (const layer of ['roof', 'placed', 'floor']) { const e = this.planHit(planKey(layer, t[0], t[1])); if (e) return e; }
+    if (!this.move && !this.up) for (const layer of ['roof', 'placed', 'floor']) { const e = this.planHit(planKey(layer, t[0], t[1])); if (e) return e; }
     for (const layer of ['roof', 'hang', 'placed']) if (sc.at(layer, t[0], t[1])) return { tile: t, layer };
     const long = sc.anchorOf?.(t[0], t[1]);
     if (long) return { tile: long, layer: 'placed' };
@@ -384,13 +396,13 @@ export class BuildMode {
   removable(t) { return this.removableAt(t)?.layer || null; }
   // A plan as something to remove: { tile, layer, plan: its entry, o, box }, or null
   planHit(key) {
-    const P = this.game.plans, e = P && this.game.scene === this.game.world && (P.refresh(), P.byKey.get(key));
+    const P = this.game.plans, e = P && this.scene === this.game.world && (P.refresh(), P.byKey.get(key));
     return e ? { tile: e.tile, layer: e.layer, plan: e, o: { tile: e.tile, layer: e.layer, placed: e.id, plan: true }, box: P.boxOf(e) } : null;
   }
   // The boxes of a wall, a door, a post or a fence, to aim at it (those hidden from inside the house, not): add(box). false:
   // it is none of these
   pieceBoxes(o, hidden, add) {
-    const sc = this.game.scene, [tx, ty] = o.tile, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
+    const sc = this.scene, [tx, ty] = o.tile, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     if (o.fence) {
       const m = o.mask || 0, x0 = m & 2 ? -0.5 : -0.1, x1 = m & 1 ? 0.5 : 0.1, y0 = m & 8 ? -0.5 : -0.1, y1 = m & 4 ? 0.5 : 0.1;
       add(box(o.x + (x0 + x1) / 2, o.y + (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0.9));
@@ -409,16 +421,23 @@ export class BuildMode {
   }
   // Todo lo que se puede quitar cerca, cada cosa con la caja que ocupa de verdad: { tile, layer, o, box }
   pickables() {
-    const g = this.game, sc = g.scene, p = g.player, view = g.view3d.world, out = [], memo = new Map();
+    const g = this.game, sc = this.scene, up = this.up, L = up ? UP_H : 0, p = g.player, view = g.view3d.world, out = [], memo = new Map();
     const box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
-    const add = (o, b) => out.push({ tile: o.tile, layer: o.layer, o, box: b });
-    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side);
+    // (up on an upper floor: what is built up there, one floor higher (its storey, world/scenes.js makeUpper), and the upper
+    // floor's own tiles, which are the world's)
+    const add = (o, b) => out.push({ tile: o.tile, layer: o.layer, o, box: L ? { ...b, y0: b.y0 + L, y1: b.y1 + L } : b });
+    const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, up);
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
+    if (up) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of g.world.contentFor(cx + dx, cy + dy).objects) {
+      if (o.layer !== 'roof' || o.placed !== UPPER || o.fixed || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
+      const [tx, ty] = o.tile;
+      out.push({ tile: o.tile, layer: 'roof', o, ground: true, box: { ...aabb(tx, ty, tx + 1, ty + 1), y0: UP_H - 0.2, y1: UP_H } });
+    }
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const c = sc.contentFor(cx + dx, cy + dy);
       for (const o of c.floors) if (Math.abs(o.x - p.x) < PICK_NEAR && Math.abs(o.y - p.y) < PICK_NEAR) add(o, box(o.tile[0] + 0.5, o.tile[1] + 0.5, 0.5, 0.5, -0.05, 0.05));
       for (const o of [...c.objects, ...c.flats]) {
-        if ((!o.placed && !o.unknown) || !o.tile || !o.layer || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
+        if ((!o.placed && !o.unknown) || !o.tile || !o.layer || o.upper || Math.abs(o.x - p.x) > PICK_NEAR || Math.abs(o.y - p.y) > PICK_NEAR) continue;
         const [tx, ty] = o.tile;
         // (lo de una versión más nueva, con «?»: se apunta, para decir que no se quita)
         if (o.unknown) add(o, o.layer === 'hang' ? box(o.x, o.y, 0.45, 0.45, 0.9, 2) : o.layer === 'rug' ? { ...aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1]), y0: 0, y1: 0.08 } : { ...o.obb, y0: 0, y1: 0.75 });
@@ -439,8 +458,8 @@ export class BuildMode {
   // Lo primero que corta el rayo que sale por un punto de la pantalla (at; si no, el ratón): { tile, layer, o, box }, o
   // null. Así se quita lo que se ve ahí: el tejado desde fuera, la pared aunque tenga tejado encima, y lo de dentro de casa
   pick(at) {
-    const g = this.game, sc = g.scene, m = g.mouse;
-    if (sc !== g.world || !g.player || (!at && !m?.in)) return null;
+    const g = this.game, sc = this.scene, m = g.mouse;
+    if (!this.inWorld(sc) || !g.player || (!at && !m?.in)) return null;
     if (!at && m.pickFrame === g.frameNo && m.pickV === this.pickV) return m.pick;
     const ray = g.view3d.rayAt?.(at ? at[0] : m.x, at ? at[1] : m.y);
     let best = null, near = Infinity;
@@ -448,7 +467,7 @@ export class BuildMode {
       const gy = g.view3d.groundY(sc, c.box.x, c.box.y), t = rayHits(ray.o, ray.d, { ...c.box, y0: c.box.y0 + gy, y1: c.box.y1 + gy });
       if (t !== null && t < near) { near = t; best = c; }
     }
-    if (ray && !this.move && g.plans?.list.length) {
+    if (ray && !this.move && !this.up && g.plans?.list.length) {
       const e = g.plans.pickAt(at ? at[0] : m.x, at ? at[1] : m.y, PLAN_REACH, false, near);
       if (e) best = this.planHit(e.key);
     }
@@ -458,14 +477,14 @@ export class BuildMode {
   // Con ratón (o tocando la pantalla), lo que se apunta; si no hay nada, nada. Sin apuntar, lo de esa casilla
   eraseTarget(t, at) {
     const g = this.game;
-    return g.scene === g.world && (at || g.mouse?.in) ? this.pick(at) : this.removableAt(t);
+    return this.inWorld(this.scene) && (at || g.mouse?.in) ? this.pick(at) : this.removableAt(t);
   }
   remove(t = this.target()) { return this.removeAt(t); }
   // Quitar: si es lo que venía puesto (de una casa del pueblo o de una aldea), igual; se apunta que ya no está. drag: al
   // arrastrar, una vez por pieza y solo de la misma capa que la primera, para que un temblor no se lleve lo de debajo.
   // A piece that needs holding starts here and ends in tick; moving on to another one starts again
   removeAt(t, drag = false, at = null) {
-    const g = this.game, sc = g.scene, hit = this.eraseTarget(t, at);
+    const g = this.game, hit = this.eraseTarget(t, at), sc = this.sceneOf(hit);
     if (!hit) { this.held = null; if (!drag) Audio.error(); return; }
     const { tile, layer } = hit, key = keyOf(hit), dl = (hit.plan ? 'plan:' : '') + layer;
     if (drag && (this.painted === key || this.held?.key === key || (this.dragLayer && this.dragLayer !== dl))) return;
@@ -477,7 +496,7 @@ export class BuildMode {
     const id = parsePlaced(raw)[0];
     this.dragLayer = dl;
     if (this.needsHold(hit, id) && (hit.plan || !this.unknown(id, !sc.ownAt || sc.ownAt(layer, tile[0], tile[1])))) {
-      this.held = { key, tile, layer, id, o: hit.o || null, box: hit.box || null, ms: 0, last: performance.now(), at };
+      this.held = { key, tile, layer, id, o: hit.o || null, box: hit.box || null, ms: 0, last: performance.now(), at, ground: !!hit.ground };
       return;
     }
     this.painted = key;
@@ -508,7 +527,7 @@ export class BuildMode {
   holdK() { return this.held ? Math.min(1, this.held.ms / (HOLD_S * 1000)) : -1; }
   takeDown(hit) {
     if (hit.plan) { if (this.game.plans.cancel(hit.plan.key)) { this.pickV++; Audio.chalk(); } return; }
-    const g = this.game, sc = g.scene, { tile, layer } = hit, raw = sc.at(layer, tile[0], tile[1]);
+    const g = this.game, sc = this.sceneOf(hit), { tile, layer } = hit, raw = sc.at(layer, tile[0], tile[1]);
     if (!raw) return;
     const [id, k] = parsePlaced(raw), own = !sc.ownAt || sc.ownAt(layer, tile[0], tile[1]), o = { tile, layer, placed: id, ...(layer === 'rug' ? { rug: rugRect(tile[0], tile[1], k) } : {}), ...(own ? {} : { fixed: true, build: true }) };
     if (this.unknown(id, own)) return;
@@ -516,6 +535,7 @@ export class BuildMode {
     if (id === 'wheelbarrow' && g.barrow?.loaded(tile)) { g.gather.float(tr('barrow.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (its stacks or its big things: barrow.js)
     if (id === 'cart' && (g.barrow?.loaded(tile) || g.cart?.hitched(tile))) { g.gather.float(tr(g.cart?.hitched(tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (and the cart: cart.js)
     if (CHESTS[id] && sc.chestAt(...tile)?.some(Boolean)) { g.gather.float(tr('build.empty_first', { what: CHESTS[id][1] }), '#ffb0a0'); Audio.error(); return; }
+    if (sc !== g.scene && !(PIECES[id] && !ITEMS[id])) { Audio.error(); return; }   // (furniture up on an upper floor: not yet)
     if (PIECES[id] && !ITEMS[id]) {
       const back = this.backOf(hit, id);
       if (sc.unplace(o) === false) { Audio.error(); return; }
@@ -555,7 +575,7 @@ export class BuildMode {
 
   // Lo que se va a quitar (o mover), por su nombre: { item, id, hit } (null: nothing there; { newer } a thing of a newer version)
   aimedThing() {
-    const sc = this.game.scene, hit = this.eraseTarget(this.target()), raw = hit && (hit.plan ? hit.plan.id : sc.at(hit.layer, hit.tile[0], hit.tile[1])), id = raw && parsePlaced(raw)[0], def = id && (PIECES[id] || ITEMS[id]);
+    const hit = this.eraseTarget(this.target()), sc = this.sceneOf(hit), raw = hit && (hit.plan ? hit.plan.id : sc.at(hit.layer, hit.tile[0], hit.tile[1])), id = raw && parsePlaced(raw)[0], def = id && (PIECES[id] || ITEMS[id]);
     return def?.name ? { item: def, id, hit } : id ? { newer: true } : null;
   }
   eraseHint() {
@@ -576,7 +596,7 @@ export class BuildMode {
   // The row at the thing that is taken down holding (ui/prompts.js): { text, target, k } or null
   holdRow() {
     if (!this.on) return null;
-    const h = this.held, hit = h || (this.erase ? this.pick() : null), sc = this.game.scene;
+    const h = this.held, hit = h || (this.erase ? this.pick() : null), sc = this.sceneOf(hit);
     if (!hit || !this.reaches(hit)) return null;
     const raw = hit.plan ? hit.plan.id : sc.at(hit.layer, hit.tile[0], hit.tile[1]), id = raw && parsePlaced(raw)[0];
     if (!id || !PIECES[id]?.name || !this.needsHold(hit, id) || (!h && this.holds(hit))) return null;
