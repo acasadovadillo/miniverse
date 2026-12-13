@@ -58,6 +58,7 @@ const GLASS = new Set(['glass_wall', 'glass_roof']);
 const TILES = new Set(['tejado_rojo', 'tejado_azul', 'tejado_gris', 'tejado_verde']);
 const FRAMED = new Set(['muro_entramado', 'muro_cuadro', 'ventana', 'ventana_contraventanas']);   // (a timber frame, then filled with plaster)
 const GESTOS = !apagada('gestos');
+const CLIMB = !apagada('subir'), UP_TO_ROOF = 1.2;   // (a roof is done from up there: a ladder, a scaffold, an upper floor; §1.4)
 // (what a site pile is unloaded of: the materials any piece drawn here costs; carry.js unloadOnto)
 let MATS = null;
 const buildMats = () => (MATS ||= [...new Set(Object.values(PIECES).filter(q => LAYERS.has(q.layer)).flatMap(q => (q.cost || []).map(([m]) => m)))]);
@@ -294,6 +295,7 @@ export class Plans {
     if (p.mount || p.boat || p.aboard) return t('build.why.riding');
     if (g.carry?.handsBusy()) return t('build.why.hands');
     if (this.slot() < 0) return t('build.hint.no_hammer');
+    if (CLIMB && e.layer === 'roof' && e.id !== 'upper_floor' && !g.admin && (p.z || 0) < UP_TO_ROOF) return t('build.why.climb');
     // (a roof rests on what is there; the rest may count on what is drawn beside it: a door, on the wall that comes next)
     this.view.skip = e.key;
     let fits;

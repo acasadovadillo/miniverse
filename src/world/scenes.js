@@ -3,7 +3,7 @@
 // guardan con su número dentro del planeta; los de más allá de la costura (para verlos y chocar con ellos desde el
 // otro lado) son los mismos, corridos una vuelta. Fuera del planeta no se construye.
 import { INN } from './inn.js';
-import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders } from './storey.js';
+import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders } from './storey.js';
 import { clamp, ihash } from '../util.js';
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
@@ -351,6 +351,9 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
   // (the stairs: walked up, world/storey.js)
   else if (id === STAIRS) for (const c of stairColliders(x, y, a)) colliders.push(c);
+  // (a builder's ladder, climbed; a scaffold, stood on: storey.js)
+  else if (id === LADDER) for (const c of ladderColliders(x, y, a)) colliders.push(c);
+  else if (id === SCAFFOLD) for (const c of scaffoldColliders(x, y, a)) colliders.push(c);
   // (a hitching post is low: on horseback it is jumped, as a fence)
   else colliders.push({ ...bounds(box), obb: box, free: true, ...(id === 'hitching_post' && { low: true }), ...(MATTRESS[id] && { mattress: mattressOf(id, x, y, a) }) });
   for (const s of placeBoxes(local, x, y, a)) solids.push(s);
@@ -385,6 +388,9 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
   }
   if (id === 'silla' || id === 'antorcha' || id === 'maceta' || id === 'lampara' || id === 'cojin' || id === 'palomar' || id === 'rod_rest') colliders.push({ x: o.x, y: o.y, r: id === 'silla' || id === 'cojin' ? 0.3 : 0.2 });
   else if (MATTRESS[id]) { const M = mattressOf(id, o.x, o.y, o.yaw); colliders.push({ ...bounds(M.foot), mattress: M }); }   // (the crib)
+  // (a builder's ladder, climbed; a scaffold, stood on and walked under: storey.js)
+  else if (id === LADDER) for (const c of ladderColliders(o.x, o.y, o.yaw)) colliders.push(c);
+  else if (id === SCAFFOLD) for (const c of scaffoldColliders(o.x, o.y, o.yaw)) colliders.push(c);
   else colliders.push({ x0: tx + 0.06 + sx, y0: ty + 0.06 + sy, x1: tx + 0.94 + sx, y1: ty + 0.94 + sy });
   return false;
 }

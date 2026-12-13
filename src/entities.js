@@ -7,7 +7,7 @@ import { collide } from './physics.js';
 import { distTo } from './world/fit.js';
 import { Audio } from './audio.js';
 import { towerFloor, galleryFloor } from './world/tower.js';
-import { stairFloor } from './world/storey.js';
+import { stairFloor, deckFloor, stairHeight, SCAFF_H } from './world/storey.js';
 import { WATER_Y } from './world/planet.js';
 import { BARROW, WHEEL_AHEAD, pushedAhead, CART } from './carry-items.js';
 import { apagada } from './opciones.js';
@@ -90,6 +90,7 @@ export function floorAt(x, y, list, z = 0) {
   let h = 0;
   for (const c of list) {
     if (c.stair) { const f = stairFloor(c.stair, x, y, z); if (f !== null) h = Math.max(h, f); continue; }   // (a stairs one built: world/storey.js)
+    if (c.deck !== undefined) { const f = deckFloor(c, x, y, z); if (f !== null) h = Math.max(h, f); continue; }   // (a scaffold's deck: storey.js)
     if (c.top === undefined) { if (c.mattress && onMattress(c.mattress, x, y, z)) h = Math.max(h, c.mattress.h); continue; }
     if (c.spiral) { const f = towerFloor(c, x, y, z); if (f !== null) return f; continue; }   // (la escalera de la torre manda)
     if (c.gallery) { const f = galleryFloor(c, x, y, z); if (f !== null) return f; continue; }
@@ -416,6 +417,8 @@ export class Player extends Person {
     // no, se cae
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
     if (!this.mount && !this.swim) { const f = scene?.upperFloor?.(this.x, this.y, this.z); if (f != null) this.floor = Math.max(this.floor, f); }   // (an upper floor one built: world/storey.js)
+    // (half way up a builder's ladder: climbing, three/actors.js draws it)
+    this.climbing = !!near && !this.mount && this.floor > 0.15 && this.floor < SCAFF_H - 0.08 && near.some(c => c.stair?.ladder && stairHeight(c.stair, this.x, this.y) !== null);
     this.tower = towerIn(near, this.x, this.y);
     // (a vault's clock, speedvault.js: gone with anything that takes the feet off it; cut short, fading, if the keys let go
     // before the rail (the hop would land short of it). Its feet down, as drawn, sound as a step: the jump may go on a moment)

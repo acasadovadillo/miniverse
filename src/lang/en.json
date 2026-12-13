@@ -5932,5 +5932,12 @@
  "item.site_pile.g": "m",
  "item.site_pile.desc": "A pallet by a building site. Pieces drawn within 12 tiles are paid from it, and from a wheelbarrow, a cart or a boot left beside it; hammering by it, you unload the materials you carry. Holds 36 stacks: open it with E.",
  "build.why.lack_pile": "Missing at the site pile: {what}",
- "carry.unloaded": "Onto the site pile: {what}"
+ "carry.unloaded": "Onto the site pile: {what}",
+ "item.scaffold": "Scaffold",
+ "item.scaffold.g": "m",
+ "item.scaffold.desc": "A deck of planks at 1.9 m on four poles, with a rail along its back. Stand on it to hammer a roof; reach it with a ladder, and put several side by side along a wall.",
+ "item.ladder": "Ladder",
+ "item.ladder.g": "f",
+ "item.ladder.desc": "A builder's ladder: walk into it to climb to 1.9 m, onto a scaffold or to hammer a roof from its top.",
+ "build.why.climb": "Climb up to do the roof: a ladder or a scaffold"
 }

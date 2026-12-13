@@ -46,7 +46,7 @@ import * as CARRY from '../carry-items.js';   // (BARROW: read as a namespace, s
 import { WALL_H, FLOOR_H } from './build3d.js';
 import { SOLIDS, hull } from '../world/fit.js';
 import { TOWER, inHole, GALLERY, WATCHTOWERS, LIGHTHOUSES, SIDE } from '../world/tower.js';
-import { STAIR, UP_H } from '../world/storey.js';
+import { STAIR, UP_H, SCAFF_H, LADDER_RUN } from '../world/storey.js';
 
 // ---------- materiales ----------
 let MATS;
@@ -381,6 +381,22 @@ const BUILD = {
   // Baño: bañera de porcelana con patas de latón (dos casillas de largo), retrete y lavabo con espejo
   // The stairs up to an upper floor (world/storey.js), as the inn's: fifteen steps over three tiles, from the back edge of its
   // tile up along +z, closed at the sides and at its top end, with a rail on its right
+  // A builder's ladder: two stiles leaning from the back edge of its tile to SCAFF_H at its front, and rungs every 28 cm
+  ladder(m) {
+    const H = SCAFF_H + 0.75, W = LADDER_RUN.W / 2 - 0.03, z0 = -0.5, z1 = -0.5 + LADDER_RUN.L * (H / SCAFF_H) * 0.92;
+    for (const x of [-W, W]) beam(m, 'wood', [x, 0.02, z0 + 0.04], [x, H, z1], 0.05, 0.07, [0, 0, 1]);
+    for (let h = 0.28; h < H - 0.1; h += 0.28) { const z = z0 + 0.04 + (z1 - z0 - 0.04) * (h / H); m.box('light', -W, h - 0.018, z - 0.018, W, h + 0.018, z + 0.018); }
+  },
+  // A builder's scaffold: four poles, ledgers and the deck of planks at SCAFF_H, a guard rail and toe board along the back
+  // (−z), a brace on one side
+  scaffold(m) {
+    const P = 0.46, H = SCAFF_H, top = H + 0.98;
+    for (const x of [-P, P]) for (const z of [-P, P]) m.box('dark', x - 0.035, 0, z - 0.035, x + 0.035, top, z + 0.035);
+    for (const z of [-P, P]) m.box('dark', -P, H - 0.12, z - 0.03, P, H - 0.05, z + 0.03);
+    for (let i = 0; i < 4; i++) { const x = -P + 0.03 + i * 0.23; m.box('light', x, H - 0.05, -P - 0.02, x + 0.22, H, P + 0.02); }
+    m.box('wood', -P, H + 0.9, -P - 0.06, P, H + 0.96, -P - 0.02).box('wood', -P, H + 0.45, -P - 0.06, P, H + 0.5, -P - 0.02).box('light', -P, H, -P - 0.06, P, H + 0.15, -P - 0.03);
+    beam(m, 'dark', [P + 0.04, 0.1, -P], [P + 0.04, H - 0.15, P], 0.05, 0.05, [1, 0, 0]);
+  },
   stairs(m) {
     const { L, W, n } = STAIR, H = UP_H, run = L / n, rise = H / n, z0 = -0.5, x = W / 2 - 0.04, I = new THREE.Matrix4();
     for (let i = 0; i < n; i++) {

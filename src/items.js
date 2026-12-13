@@ -485,7 +485,8 @@ Object.assign(ITEMS, {
   mesa_baja: { name: 'Mesa baja', desc: 'Mesita de centro, con un estante abajo: para delante del sofá o del sillón.', place: 'furniture' },
   sillon: { name: 'Sillón', desc: 'De cuero, de una plaza, con orejas y un cojín. Siéntate en él con E.', place: 'furniture' },
   mesita: { name: 'Mesita de noche', desc: 'Con un cajón y un hueco para un libro: junto a la cama. Guarda 9 montones de cosas: ábrela con E.', place: 'furniture' },
-  site_pile: { place: 'furniture' },   // (the site's pile of materials: a pallet, a chest of 36; PLAN-construccion-realista §1.3)
+  site_pile: { place: 'furniture' },
+  scaffold: { place: 'furniture' }, ladder: { place: 'furniture' },   // (a builder's: up to do a roof, world/storey.js)   // (the site's pile of materials: a pallet, a chest of 36; PLAN-construccion-realista §1.3)
   comoda: { name: 'Cómoda', desc: 'Tres cajones grandes con tiradores de latón. Guarda 18 montones de cosas: ábrela con E.', place: 'furniture' },
 });
 // Lo que guarda cosas dentro (se abre con E): cuántos montones y cómo se dice

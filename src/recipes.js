@@ -27,7 +27,9 @@ const rugs = (kind, ins) => RUG_MADE.map(size => { const a = size[0] * size[1]; 
 export const RECIPES = [
   R('mano', 'tablas', 2, [['madera', 1]]),
   R('mano', 'cuerda', 1, [['fibra', 3]]),
-  R('mano', 'site_pile', 1, [['tablas', 4]]),   // (a pallet by a building site: its materials, PLAN-construccion-realista §1.3)
+  R('mano', 'site_pile', 1, [['tablas', 4]]),
+  R('banco', 'ladder', 1, [['tablas', 4]]),   // (a builder's ladder and scaffold: a roof is done from up there, world/storey.js)
+  R('banco', 'scaffold', 1, [['tablas', 6], ['cuerda', 1]]),   // (a pallet by a building site: its materials, PLAN-construccion-realista §1.3)
   R('mano', 'mochila', 1, [['fibra', 8], ['cuerda', 2]]),
   R('telar', 'mochila_grande', 1, [['cuero', 4], ['tela', 3], ['tablas', 2], ['cuerda', 3]]),
   R('mano', 'sombrero', 1, [['fibra', 6], ['cuerda', 1]]),

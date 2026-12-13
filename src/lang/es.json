@@ -6246,5 +6246,12 @@
  "item.site_pile.g": "m",
  "item.site_pile.desc": "Un palé junto a la obra. Las piezas dibujadas a menos de 12 casillas se pagan de él y de la carretilla, el carro o el maletero que dejes al lado; si das martillazos junto a él, descargas los materiales que llevas. Guarda 36 montones: ábrelo con E.",
  "build.why.lack_pile": "Faltan en el montón de obra: {what}",
- "carry.unloaded": "Descargas en el montón: {what}"
+ "carry.unloaded": "Descargas en el montón: {what}",
+ "item.scaffold": "Andamio",
+ "item.scaffold.g": "m",
+ "item.scaffold.desc": "Un tablero de tablas a 1,9 m sobre cuatro postes, con barandilla detrás. Súbete para dar martillazos a un tejado; se llega con una escalera de mano, y se ponen varios seguidos a lo largo del muro.",
+ "item.ladder": "Escalera de mano",
+ "item.ladder.g": "f",
+ "item.ladder.desc": "Una escalera de obra: camina hacia ella para subir a 1,9 m, a un andamio o a dar martillazos al tejado desde arriba.",
+ "build.why.climb": "Súbete para hacer el tejado: con una escalera de mano o un andamio"
 }

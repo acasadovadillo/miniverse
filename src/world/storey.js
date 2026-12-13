@@ -28,9 +28,9 @@ const local = (S, x, y) => { const dx = x - S.x0, dy = y - S.y0; return [dx * S.
 export const stairAt = (S, s, u = 0) => [S.x0 + S.vx * s + S.ux * u, S.y0 + S.vy * s + S.uy * u];
 // The height of its ramp at (x, y), or null off it
 export function stairHeight(S, x, y) {
-  const [s, u] = local(S, x, y);
-  if (Math.abs(u) > STAIR.W / 2 + 0.02 || s < -0.05 || s > STAIR.L + 0.04) return null;
-  return UP_H * Math.min(1, Math.max(0, s / STAIR.L));
+  const [s, u] = local(S, x, y), L = S.L ?? STAIR.L, W = S.W ?? STAIR.W;   // (a ladder has its own: LADDER)
+  if (Math.abs(u) > W / 2 + 0.02 || s < -0.05 || s > L + 0.04) return null;
+  return (S.H ?? UP_H) * Math.min(1, Math.max(0, s / L));
 }
 // What one stands on at (x, y) with the feet at z: its ramp, or null (off it, or below it: beside it on the ground)
 export function stairFloor(S, x, y, z) {
@@ -84,3 +84,30 @@ export function railColliders(tx, ty, mask) {
   for (const c of out) Object.assign(c, { zmin: UNDER, wall: true, up: true });
   return out;
 }
+
+// A builder's scaffold and ladder (PLAN-construccion-realista §1.4: a roof is done from up there). The scaffold, 1 × 1, put
+// like furniture: a deck of planks at SCAFF_H on four poles, with a rail along its back (−z of its model); one walks on its
+// deck (floorAt, deck) and under it between the poles. The ladder, 1 × 1: climbed up as a steep ramp from the back edge of its
+// tile to SCAFF_H at its front (+z of its model), where a scaffold's deck goes on
+export const SCAFFOLD = 'scaffold', LADDER = 'ladder';
+export const SCAFF_H = 1.9;
+export const LADDER_RUN = { L: 1, W: 0.62 };
+export function ladderColliders(x, y, a) {
+  const S = { ...stairOf(x, y, a), L: LADDER_RUN.L, W: LADDER_RUN.W, H: SCAFF_H, ladder: true };
+  return [box(S, 0, LADDER_RUN.L, -LADDER_RUN.W / 2, LADDER_RUN.W / 2, { top: SCAFF_H, stair: S, free: true })];
+}
+// Its deck (stood on from SCAFF_H − ON_RAMP up: from below one walks under it), its poles (for whoever is under the deck)
+// and its rail along the back (for whoever is on it)
+export function scaffoldColliders(x, y, a) {
+  const S = stairOf(x, y, a), P = 0.46;
+  const at = (s, u) => [S.x + S.vx * s + S.ux * u, S.y + S.vy * s + S.uy * u];
+  const xs = [at(-P, -P), at(-P, P), at(P, -P), at(P, P)];
+  // (the deck to the tile's edges: two side by side are one walk)
+  const out = [{ x0: Math.min(...xs.map(q => q[0])) - 0.04, y0: Math.min(...xs.map(q => q[1])) - 0.04, x1: Math.max(...xs.map(q => q[0])) + 0.04, y1: Math.max(...xs.map(q => q[1])) + 0.04, deck: SCAFF_H, top: SCAFF_H, free: true }];
+  for (const [px, py] of xs) out.push({ x: px, y: py, r: 0.05, zmax: SCAFF_H - ON_RAMP, free: true });
+  const [ax, ay] = at(-P, -P), [bx, by] = at(-P, P);
+  out.push({ x0: Math.min(ax, bx) - 0.03, y0: Math.min(ay, by) - 0.03, x1: Math.max(ax, bx) + 0.03, y1: Math.max(ay, by) + 0.03, zmin: SCAFF_H - 0.3, wall: true, free: true });
+  return out;
+}
+// Standing on a deck at (x, y) with the feet at z: its height, or null
+export const deckFloor = (c, x, y, z) => (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 && z >= c.deck - ON_RAMP ? c.deck : null);
