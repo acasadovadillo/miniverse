@@ -8,6 +8,7 @@ import { dxOf } from './world/planet.js';
 import { SPEED, slotAt, roadBetween, makeSpot, along } from './routines.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
+import { festivalOn } from './festivals.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 
@@ -18,6 +19,8 @@ const STAGE = () => WALK_NODES.plaza;
 
 // The show of a village day, or null: [performer, act]
 export function showOf(day) {
+  const F = festivalOn();
+  if (F) return [ACTS[Math.floor(ihash(day, 10, 4242) * ACTS.length)][0], F.act];   // (on a festival, every night, its act)
   if (ihash(day, 9, 4242) >= CHANCE) return null;
   return ACTS[Math.floor(ihash(day, 10, 4242) * ACTS.length)];
 }
@@ -65,9 +68,12 @@ export class Shows {
     const g = this.game, p = g.player, ms = g.days?.now;
     if (!p || !Number.isFinite(ms) || g.scene !== g.world || (this.t += dt) < 2) return;
     this.t = 0;
-    const day = Math.floor(ms / DAY), h = (ms - day * DAY) / HOUR, S = showOf(day);
-    if (!S) return;
+    const day = Math.floor(ms / DAY), h = (ms - day * DAY) / HOUR, S = showOf(day), F = festivalOn();
     const [x, y] = STAGE(), near = Math.hypot(dxOf(x, p.x), y - p.y) < 60;
+    // (a festival: said once a real day, on coming to the village)
+    const real = Math.floor(Date.now() / DAY);
+    if (F && near && this.fest !== real) { this.fest = real; hud.feed?.push?.({ kind: 'world', key: 'fest', text: t(`fest.${F.id}`) }); }
+    if (!S) return;
     // (said once, from 19:00, to who is in the village)
     if (this.told !== day && h >= 19 && h < TO && near) {
       this.told = day;
@@ -76,7 +82,7 @@ export class Shows {
     if (h < FROM || h > TO || Math.hypot(dxOf(x, p.x), y - p.y) > 18) return;
     const N = g.neighbors, list = N?.people || [];
     const actor = list.find(q => q.id === S[0]);
-    if (actor && Math.random() < 0.5) N.gesture(S[0], actor.entity || actor, S[1] === 'songs' ? 'cheer' : S[1] === 'juggling' ? 'point' : 'think');
+    if (actor && Math.random() < 0.5) N.gesture(S[0], actor.entity || actor, S[1] === 'songs' || S[1] === 'carols' || S[1] === 'dance' ? 'cheer' : S[1] === 'juggling' || S[1] === 'parade' ? 'point' : 'think');
     for (const q of list) if (q.id !== S[0] && CROWD.includes(q.id) && Math.random() < 0.12) N.gesture(q.id, q.entity || q, 'cheer');
   }
 }

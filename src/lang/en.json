@@ -5770,5 +5770,11 @@
   "show.tonight": "Tonight at nine, in the plaza: {act} with {who}",
   "show.act.stories": "stories",
   "show.act.songs": "songs",
-  "show.act.juggling": "juggling"
+  "show.act.juggling": "juggling",
+  "fest.harvest": "It's the harvest festival! Dancing in the plaza every night.",
+  "fest.costume": "It's the costume festival! A parade in the plaza every night.",
+  "fest.lights": "The winter lights are up in the plaza! Carols every night at nine.",
+  "show.act.dance": "harvest dancing",
+  "show.act.parade": "the costume parade",
+  "show.act.carols": "carols"
 }

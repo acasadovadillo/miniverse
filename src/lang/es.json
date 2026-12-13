@@ -6077,5 +6077,11 @@
   "show.tonight": "Esta noche a las nueve, en la plaza: {act} con {who}",
   "show.act.stories": "cuentos",
   "show.act.songs": "canciones",
-  "show.act.juggling": "malabares"
+  "show.act.juggling": "malabares",
+  "fest.harvest": "¡Es la fiesta de la cosecha! Baile en la plaza todas las noches.",
+  "fest.costume": "¡Es la fiesta de los disfraces! Desfile en la plaza todas las noches.",
+  "fest.lights": "¡Ya están las luces de invierno en la plaza! Villancicos todas las noches a las nueve.",
+  "show.act.dance": "el baile de la cosecha",
+  "show.act.parade": "el desfile de disfraces",
+  "show.act.carols": "villancicos"
 }
