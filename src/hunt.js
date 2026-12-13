@@ -34,6 +34,7 @@ import { roll } from './xp.js';
 import { woundsOn, trailKey } from './wildlife.js';
 import { scaleOf, nameKey } from './herds.js';
 import { t, noun } from './i18n.js';
+import { legendOf } from './legendtrophy.js';
 
 const HEAL_AFTER = 30000, HURT = 0.4, PANIC = 2.5, SCARED = 5;
 const r2 = v => Math.round(v * 100) / 100;
@@ -231,9 +232,11 @@ export class Hunt {
     if (!placed && here) {
       // (with the weight inventory, an adult deer, boar, cow, sheep, goat or pig leaves its carcass, to carry in the arms: carry.js)
       const body = !young && !!g.carry?.hunted(type, x, y, !!female, cq);
-      if (!body) g.gather.spawnDrops({ x, y }, { drops: young ? [[def.drops[0][0], 1, 1]] : killDrops(female && type === 'ciervo' ? def.drops.filter(d => d[0] !== 'asta') : def.drops, cq, g.days.now) });   // (a hind has no antlers)
+      if (!body) g.gather.spawnDrops({ x, y }, { drops: young ? [[def.drops[0][0], 1, 1]] : killDrops(female && type === 'ciervo' ? def.drops.filter(d => d[0] !== 'asta') : def.drops, cq, g.days.now, type) });   // (a hind has no antlers)
       if (ar && !(body && cq)) this.dropArrows(x, y, ar);
       if (cq && !young) g.gather.float(starText(starsOf(cq, g.days.now)), '#ffe08a');
+      const lg = !young && legendOf(type, cq);   // (a legend: legendtrophy.js)
+      if (lg) g.gather.float(t(`legend.down.${lg}`), '#f4e4b0');
       g.gather.chips(x, y, def.chips || 'dirt', 16);
     }
     if (!bled) Audio.noiseHit(180, 0.2, 0.35);

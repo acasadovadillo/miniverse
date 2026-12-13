@@ -3,6 +3,7 @@
 import { ITEMS, FISH, RUG_MADE, rugId, ARMOR_PIECES, ARMOR_METALS } from './items.js';
 import { small } from './catch.js';
 import { GROW, seedOf } from './cropdata.js';
+import { apagada } from './opciones.js';
 
 export const STATIONS = {
   mano: { name: 'A mano' },
@@ -291,6 +292,9 @@ for (const tool of ['hacha', 'pico', 'guadana', 'azada', 'pala']) RECIPES.push(R
 RECIPES.push(R('yunque', 'hammer', 1, [['lingote_hierro', 1], ['tablas', 1]]));
 // The hunt (Plan R3-4): what Paco teaches (huntcode.js: buying his deer call, and his horn at his full respect)
 RECIPES.push(R('banco', 'deer_call', 1, [['asta', 1], ['piel', 1]], { teach: 'Paco' }), R('banco', 'hunting_horn', 1, [['asta', 1], ['tablas', 1], ['cuero', 1]], { teach: 'Paco' }));
+// The legends' trophies (legendtrophy.js): the head salted and mounted on an oak shield at the bench, the hide edged with
+// cloth at the loom (?legendtrophy=0: not in the lists)
+if (!apagada('legendtrophy')) for (const k of ['stag', 'boar']) RECIPES.push(R('banco', `legend_${k}_mount`, 1, [[`legend_${k}_head`, 1], ['tablas', 2], ['salt', 1]]), R('telar', `legend_${k}_rug`, 1, [[`legend_${k}_hide`, 1], ['tela', 1]]));
 for (const r of RECIPES) if (!ITEMS[r.out] || r.ins.some(([id]) => !ITEMS[id])) throw new Error(`Receta rota: ${r.id}`);
 
 // ¿Está desbloqueada? `seen`: objetos que el jugador ha tenido alguna vez; `taught`: recetas aprendidas (las que enseña

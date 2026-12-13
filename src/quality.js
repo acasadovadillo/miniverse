@@ -23,6 +23,7 @@ import { climate } from './world/biomes.js';
 import { latOf } from './world/planet.js';
 import { AGE, dayOfYear, rutOn } from './herds.js';
 import { apagada } from './opciones.js';
+import { legendOf, legendize, LEGEND_PRICE_K } from './legendtrophy.js';
 
 export const Quality = { force: null };   // (the tests: on or off without the URL)
 export const qualityOn = () => Quality.force ?? !apagada('calidad');
@@ -99,15 +100,15 @@ export function kgOf(id, q) {
 }
 // How it slows you, the same share lighter once gutted
 export const slowOf = (id, q) => { const B = BULKY[id]; return !B ? 1 : q?.[1] ? 1 - (1 - B.slow) * GUT_KG : B.slow; };
-// Cut up in the field: the drops ([id, min, max, chance], as PREY's)
+// Cut up in the field: the drops ([id, min, max, chance], as PREY's). A legend's: its own hide and its head (legendtrophy.js)
 export function fieldDrops(id, q, now) {
   const B = BULKY[id], s = starsOf(q, now);
-  return B.drops.flatMap(([m, min, , chance], i) => {
+  return legendize(B.drops.flatMap(([m, min, , chance], i) => {
     if (!q) return [[m, min, min, chance]];
     if (i === 0) { const n = meatOf(min, q, s); return [[m, n, n]]; }
     if (m === 'asta') return q[6] & F.ANTLERS && s > 1 ? [[m, 1, 1, s > 2 ? 1 : chance]] : [];
     return [[m, min, min, chance]];
-  }).concat(q?.[3] ? [['flecha', q[3], q[3]]] : []);
+  }).concat(q?.[3] ? [['flecha', q[3], q[3]]] : []), legendOf(B.prey, q));
 }
 const meatOf = (n, q, s) => Math.max(1, n + (s > 2 ? 1 : s < 2 ? -1 : 0) - (q[6] & F.TAINTED ? 1 : 0));
 // At the kitchen: [[id, n]…]. roll: 0..1 (the antlers of a two-star one)
@@ -122,25 +123,27 @@ export function kitchenList(id, q, now, roll = Math.random()) {
   });
   if (s > 1) out.push([B.extra, 1]);
   if (q[3]) out.push(['flecha', q[3]]);
-  return out;
+  return legendize(out, legendOf(B.prey, q));
 }
 // As things of the backpack, where there is no carrying (the slot inventory, creative): the kitchen's, without the extra
 export function partsList(id, q, now) {
   if (!q) return BULKY_PARTS[id] || [];
   return kitchenList(id, q, now).filter(([m]) => m !== BULKY[id].extra || BULKY[id].drops.some(d => d[0] === m));
 }
-// The random drops of a kill with no carcass (the slot inventory, creative): PREY's, with the meat of its stars
-export function killDrops(drops, q, now) {
+// The random drops of a kill with no carcass (the slot inventory, creative): PREY's, with the meat of its stars (prey: its
+// species, for a legend's trophies; an old caller does not say it)
+export function killDrops(drops, q, now, prey = null) {
   if (!q) return drops;
   const s = starsOf(q, now);
-  return drops.flatMap(([m, min, max, chance], i) => (i === 0 ? [[m, meatOf(min, q, s), meatOf(max, q, s)]] : m === 'asta' ? (q[6] & F.ANTLERS && s > 1 ? [[m, 1, 1, s > 2 ? 1 : chance]] : []) : [[m, min, max, chance]]));
+  return legendize(drops.flatMap(([m, min, max, chance], i) => (i === 0 ? [[m, meatOf(min, q, s), meatOf(max, q, s)]] : m === 'asta' ? (q[6] & F.ANTLERS && s > 1 ? [[m, 1, 1, s > 2 ? 1 : chance]] : []) : [[m, min, max, chance]])), legendOf(prey, q));
 }
 
 // ---------- what Anselmo pays for a whole one ----------
+// (a legend's, LEGEND_PRICE_K times as much: legendtrophy.js)
 export const PRICE = { carcass_deer: 180, carcass_hind: 150, carcass_boar: 160 }, STAR_K = [0.55, 1, 1.5], WHOLE_K = 0.8;
 export const buysCarcass = id => PRICE[id] !== undefined;
 export function carcassPrice(id, q, now, factor = 1) {
-  return !buysCarcass(id) ? 0 : Math.max(1, Math.round(PRICE[id] * STAR_K[starsOf(q, now) - 1] * (q && !q[1] ? WHOLE_K : 1) * factor));
+  return !buysCarcass(id) ? 0 : Math.max(1, Math.round(PRICE[id] * STAR_K[starsOf(q, now) - 1] * (q && !q[1] ? WHOLE_K : 1) * (legendOf(BULKY[id].prey, q) ? LEGEND_PRICE_K : 1) * factor));
 }
 // What he would give now for what the arms carry (0: nothing he buys), by what the village thinks of you
 // (and what Paco vouching for you adds: huntcode.js)

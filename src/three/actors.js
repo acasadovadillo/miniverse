@@ -17,7 +17,7 @@ import { MONSTERS } from '../combat.js';
 import { CAM, screenToWorld, screenDirOf } from '../camera.js';
 import { ITEMS, TIERS } from '../items.js';
 import { WATER_Y } from './terrain.js';
-import { animalModel, animalKey, animateAnimal, horseModel, animateHorse, SEAT, setHorseDirt, setHorseCare, disposeAnimal, prewarmHorse, HORSE_ACTS } from './animals.js';
+import { animalModel, animalKey, lookOf, animateAnimal, horseModel, animateHorse, SEAT, setHorseDirt, setHorseCare, disposeAnimal, prewarmHorse, HORSE_ACTS } from './animals.js';
 import { nearX } from '../world/planet.js';
 import { scaleOf } from '../herds.js';
 import { raceKey } from '../horsebreeds.js';
@@ -627,7 +627,8 @@ export class Actors {
   makeThing(e) {
     if (ANIMALS[e.type]) {
       const fill = this.bagFill(null, e);
-      return { kind: 'animal', root: animalModel(e.type, e.breed, e.bags, fill, e.type === 'caballo' && !!e.shod, e.type === 'caballo' ? raceKey(e) : ''), key: animalKey(e, fill), aShod: e.type === 'caballo' && !!e.shod, aRace: e.type === 'caballo' ? raceKey(e) : '', aType: e.type, aBreed: e.breed || '', aBags: e.bags ? 1 + fill : 0, prev: null, speed: 0, phase: Math.random() * 6 };
+      const look = lookOf(e);   // (a legend's coat: animals.js)
+      return { kind: 'animal', root: animalModel(e.type, e.breed, e.bags, fill, e.type === 'caballo' && !!e.shod, e.type === 'caballo' ? raceKey(e) : '', look), key: animalKey(e, fill), aShod: e.type === 'caballo' && !!e.shod, aRace: e.type === 'caballo' ? raceKey(e) : '', aType: e.type, aBreed: e.breed || '', aBags: e.bags ? 1 + fill : 0, aLook: look, prev: null, speed: 0, phase: Math.random() * 6 };
     }
     if (MONSTERS[e.type]) return { kind: 'monster', root: monsterModel(e.type), prev: null, speed: 0, phase: Math.random() * 6 };
     return null;
@@ -1312,7 +1313,7 @@ export class Actors {
   // Does an animal's model still fit it (type, breed, and a horse's saddlebags with how full they look)? Compared field by
   // field: no key string made for every animal in every frame
   sameAnimal(m, e) {
-    return m.aType === e.type && m.aBreed === (e.breed || '') && m.aBags === (e.bags ? 1 + this.bagFill(m, e) : 0) && (e.type !== 'caballo' || (m.aShod === !!e.shod && m.aRace === raceKey(e)));
+    return m.aType === e.type && m.aBreed === (e.breed || '') && m.aBags === (e.bags ? 1 + this.bagFill(m, e) : 0) && (e.type !== 'caballo' || (m.aShod === !!e.shod && m.aRace === raceKey(e))) && (m.aLook || '') === (e.legend ? lookOf(e) : '');
   }
   // The Animal a player rides, looked for at most twice a second (its shoes and how it is looked after: those travel with it)
   riddenBy(m, e) {

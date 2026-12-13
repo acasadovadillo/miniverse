@@ -22,6 +22,8 @@ const BASE = {
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
+  // The legends' trophies (legendtrophy.js): far above any ordinary hide, antlers or tusks; mounted, or made a rug, more still
+  legend_stag_hide: 400, legend_boar_hide: 300, legend_stag_head: 600, legend_boar_head: 450, legend_stag_mount: 950, legend_boar_mount: 750, legend_stag_rug: 700, legend_boar_rug: 550,
   // Tackle (Plan R1-2): all of it sells for less than Lía asks
   worm: 1, cut_bait: 3, spoon: 12, jig: 15, fish_trap: 20,
   // The catch (Plan R1-3): what each of these is worth when it does not say what fish it was (stackPrice)
