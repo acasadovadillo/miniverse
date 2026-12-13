@@ -171,6 +171,9 @@ Object.assign(DRAW, {
   map_half_a(R) { R(2, 3, 7, 10, '#d8c48e'); R(2, 3, 1, 10, '#8a6a3e'); for (const [y, w] of [[3, 7], [5, 8], [7, 6], [9, 8], [11, 7]]) R(2 + w, y, 1, 2, '#c8b07a'); R(3, 4, 4, 3, '#8aa060'); for (const x of [4, 6, 8]) R(x, 9, 1, 1, '#7a3a24'); R(8, 7, 1, 1, '#b8282a'); R(7, 6, 1, 1, '#b8282a'); R(3, 12, 5, 1, '#b89c66'); },
   // (a whole old map, treasure.js: yellowed, rolled at the sides, a dotted way to a red X)
   treasure_map(R) { R(2, 3, 12, 10, '#d8c48e'); R(2, 3, 1, 10, '#8a6a3e'); R(13, 3, 1, 10, '#8a6a3e'); R(3, 4, 4, 3, '#8aa060'); R(9, 9, 4, 3, '#5a86a8'); for (const [x, y] of [[4, 9], [6, 10], [8, 9], [9, 7]]) R(x, y, 1, 1, '#7a3a24'); R(10, 5, 1, 1, '#b8282a'); R(11, 6, 1, 1, '#b8282a'); R(11, 4, 1, 1, '#b8282a'); R(10, 7, 1, 1, '#b8282a'); },
+  // (strangerjob.js: a folded letter with a red seal, and a parcel tied with string)
+  sealed_letter(R) { R(3, 5, 10, 7, '#efe6cf'); R(3, 5, 10, 1, '#d8ccb0'); R(4, 6, 1, 1, '#c8bca0'); R(11, 6, 1, 1, '#c8bca0'); R(7, 8, 2, 2, '#b8282a'); R(7, 8, 1, 1, '#d84a3a'); },
+  small_parcel(R) { R(3, 5, 10, 8, '#b8895a'); R(3, 5, 10, 1, '#c89a6a'); R(3, 12, 10, 1, '#8a6038'); R(7, 5, 1, 8, '#e8dcb8'); R(3, 8, 10, 1, '#e8dcb8'); R(6, 4, 3, 1, '#e8dcb8'); },
   map_half_b(R) { R(7, 3, 7, 10, '#d8c48e'); R(13, 3, 1, 10, '#8a6a3e'); for (const [y, w] of [[3, 0], [5, -1], [7, 1], [9, -1], [11, 0]]) R(7 + w, y, 1, 2, '#c8b07a'); R(9, 8, 4, 4, '#5a86a8'); for (const x of [8, 10]) R(x, 6, 1, 1, '#7a3a24'); R(9, 5, 1, 1, '#b8282a'); R(10, 4, 1, 1, '#b8282a'); R(8, 12, 5, 1, '#b89c66'); },
   // (the rattle: three knuckle bones tied on a cord, with a loop to throw it by)
   rattle(R, g) { line(g, 3, 3, 8, 8, '#b89a62'); line(g, 4, 3, 9, 8, '#8a6e40'); blob(g, 3, 3, 2, '#b89a62'); for (const [x, y] of [[8, 9], [11, 8], [10, 12]]) { blob(g, x, y, 2, '#ece2c8'); R(x - 1, y - 1, 1, 1, '#fffaf0'); R(x, y + 1, 1, 1, '#b8ac90'); } R(8, 10, 3, 1, '#8a6e40'); },

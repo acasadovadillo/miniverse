@@ -5776,5 +5776,21 @@
   "fest.lights": "The winter lights are up in the plaza! Carols every night at nine.",
   "show.act.dance": "harvest dancing",
   "show.act.parade": "the costume parade",
-  "show.act.carols": "carols"
+  "show.act.carols": "carols",
+  "traveller.opt.errand": "Can I help you with something?",
+  "stranger.ask": "Well… I have a letter for {a}, in the village, but I can't go back that way. Would you take it?",
+  "stranger.yes": "I'll take it",
+  "stranger.no": "Not today",
+  "stranger.no_room": "Your hands are full: you've nowhere to carry it.",
+  "stranger.thanks": "Thank you. Give it to {a}, they'll know what to do.",
+  "stranger.opt_letter": "A letter for you, from a stranger on the road",
+  "stranger.read": "Oh! It's from them… after all this time. Here: take this parcel to {b}. They'll understand.",
+  "stranger.opt_parcel": "A parcel, from the stranger's letter",
+  "stranger.paid": "So it came at last. They left this with me for whoever brought it: {n} coins. Thank you.",
+  "stranger.lost_letter": "A letter? I don't see any letter.",
+  "stranger.lost_parcel": "A parcel? You're not carrying any parcel.",
+  "item.sealed_letter": "Sealed letter",
+  "item.sealed_letter.desc": "A stranger's letter, with a red seal. Give it to whoever it's for.",
+  "item.small_parcel": "Small parcel",
+  "item.small_parcel.desc": "Tied with string. It's not yours to open."
 }

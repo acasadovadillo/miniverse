@@ -324,6 +324,7 @@ export class Travellers {
       else if (k === 'wood') await this.sellWood(T, e);
       else if (k === 'catch') await this.sellCatch(T, e);
       else if (k === 'news') await this.news(T, e);
+      else if (k === 'errand') await this.game.stranger.offer(T, e);
       if (talk.auto && ++T.rounds > 8) { talk.bye(T); return; }
     }
   }
@@ -333,6 +334,7 @@ export class Travellers {
     if (e.type === 'woodcutter' && e.carrying) rows.push({ id: 'wood', text: t('traveller.opt.wood', { n: 4, price: this.woodPrice() }) });
     if (e.type === 'fisher' && !this.bought.has(`${e.tid}:catch`)) { const c = this.catchOf(e); rows.push({ id: 'catch', text: t('traveller.opt.catch', { what: c.text, price: c.price }) }); }
     if (e.type === 'pilgrim') rows.push({ id: 'news', text: t('traveller.opt.news') });
+    if ((e.type === 'pilgrim' || e.type === 'pedlar') && this.game.stranger?.canOffer()) rows.push({ id: 'errand', text: t('traveller.opt.errand') });   // (strangerjob.js)
     rows.push({ id: 'road', text: t('traveller.opt.road') }, { id: 'bye', text: t('npc.opt.bye') });
     return rows;
   }

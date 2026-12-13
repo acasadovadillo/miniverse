@@ -61,6 +61,7 @@ import { Stealth } from './stealth.js';
 import { Hats } from './hats.js';
 import { Races } from './races.js';
 import { Shows } from './shows.js';
+import { StrangerJob } from './strangerjob.js';
 import { keyLabel } from './keymap.js';
 import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
@@ -267,6 +268,7 @@ export class Game {
     this.hats = this.addSystem(new Hats(this));   // (the hat comes off: src/hats.js)
     this.races = this.addSystem(new Races(this));   // (time trials from the board: src/races.js)
     this.shows = this.addSystem(new Shows(this));   // (shows in the plaza some nights: src/shows.js)
+    this.stranger = this.addSystem(new StrangerJob(this));   // (a stranger's errand in parts: src/strangerjob.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
