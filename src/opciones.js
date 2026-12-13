@@ -133,9 +133,11 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
-  jumps: null };
+  jumps: null, lazo: null };
 // And jumps (PENDIENTES.md #7, src/jumps.js): ?jumps=0, no stunt jumps here: none searched, marked, launched or listed on the board
 // (the records in the save's races stay as they are). Local only
+// The lasso (PENDIENTES.md #11, src/lasso.js): lazo (?lazo=0: thrown at wild horses only and rolled at once, nothing seen
+// flying, as before; no cow, sheep, goat or pig is caught, led or tied with it)
 
 // Phase 0 of the expansion (ROADMAP.md, the network): interp (?interp=0: the other players drawn as before, a lerp towards their
 // last message, in place of the timed buffer of src/interp.js). Drawing only: what is sent is the same, plus a ts old games ignore.

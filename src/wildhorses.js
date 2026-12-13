@@ -19,6 +19,7 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { talkOptions } from './talk.js';
 import { dirOf8 } from './lookout.js';
+import { Lasso } from './lasso.js';
 
 export const BAND = 320;                  // m: the grid of the bands' places
 export const WH = {
@@ -39,11 +40,12 @@ export class WildHorses {
   constructor(game) {
     this.game = game; this.bands = new Map(); this.sites = new Map(); this.trust = {}; this.taken = {}; this.look = 0;
     this.tame = null; this.chew = new Map();
+    this.lasso = new Lasso(game);   // (the lasso seen flying, and farm animals caught with it: lasso.js)
   }
   reset(save) {
     const s = save?.wildhorses || {};
     this.trust = { ...(s.trust || {}) }; this.taken = { ...(s.taken || {}) };
-    this.bands.clear(); this.sites.clear(); this.chew.clear(); this.stopTame();
+    this.bands.clear(); this.sites.clear(); this.chew.clear(); this.stopTame(); this.lasso.reset();
   }
   save(out) { out.wildhorses = { trust: this.trust, taken: this.taken }; }
   roll(bx, by, n) { return this.game.wildlife.herds.roll(bx * 7 + 3, by * 7 - 5, 7000 + n); }
@@ -82,6 +84,7 @@ export class WildHorses {
   }
   update(dt) {
     const g = this.game, p = g.player;
+    this.lasso.update(dt);
     if (!p || g.scene !== g.world || !g.wildlife?.herds) return;
     const T = this.tame;
     if (T) this.work(dt);
@@ -152,6 +155,7 @@ export class WildHorses {
   target(p, held) {
     const g = this.game;
     if (held?.id !== WH.LASSO || g.scene !== g.world || this.tame) return null;
+    if (!this.lasso.off) return this.lasso.target(p);   // (?lazo=0: as before, the roll at once and wild horses only)
     if (p.mount || p.aboard) return { tile: null, ok: false, label: t('wh.get_down') };
     let best = null, bd = WH.LASSO_R;
     for (const b of this.bands.values()) for (const a of b.list) { const d = Math.hypot(dxOf(a.x, p.x), a.y - p.y); if (d < bd) { bd = d; best = a; } }

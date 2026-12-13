@@ -16,6 +16,8 @@
 //   lead.tied(a, dt, day)   whoever runs the world: its step while tied
 //   lead.postAction(o)      E on a hitching post; aimables(): fences and trees while leading; action(): E with nothing aimed
 //   lead.knotOf(a)          the knot of a tied horse, looked for again now and then (the art), or null
+//   lead.canRope(a), lead.mayHold(a)   a cow, a sheep, a goat or a pig caught with the lasso (lasso.js) is led and tied the
+//     same way (take, letGo, tie, untie): its owner's, the couple's or nobody's; the host's ranch.js roped() leaves it to this
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 import { t } from './i18n.js';
@@ -27,6 +29,7 @@ import { distOf, nearX, wrapX } from './world/planet.js';
 import { CLIFF, STEEP_WALK, VERY } from './horseride.js';
 import { sizeOf, statsOf } from './horsebreeds.js';
 import { inYard } from './world/village.js';
+import { LASSO } from './lasso.js';
 
 // ---------- the numbers ----------
 // BACK: how far behind it comes (m, along the leader's way); SLIP: farther than this the reins slip out of the hand (leading
@@ -39,6 +42,7 @@ export const TIE = { AIM: 2.5, MENU: 3, ROPE: 0.9, BIT: 1.0, STAND: 0.5, CHECK: 
 const YOUNG = 0.55, EAT = [6, 10], REST = [40, 80], SAID = 2.5, SLOPE_T = 0.1, SLOPE_M = 0.8, STUCK = 0.25, HELD = 0.6, PROMPT = 4, FREE_T = 0.5, NO_LH = 5;
 const POST_RAIL = 0.94, POST_X = 0.55, KNOT_GAP = 0.45, BODY = 0.95;
 const TREES = new Set(['oak', 'fruit', 'pear', 'cherry', 'pine', 'snowPine', 'swampTree', 'palm']);
+const GRAZE = new Set(['caballo', 'vaca', 'oveja', 'cabra']);   // (tied, these graze what the rope lets them reach: ranch.js GRAZERS)
 const me = () => Profile.id || 'yo';
 const r2 = v => Math.round(v * 100) / 100;
 const within = ([a, b]) => a + Math.random() * (b - a);
@@ -127,13 +131,17 @@ export class HorseLead {
     return '';
   }
   canLead(a) { return !this.off && !!a?.def?.ride && this.ours(a) && !a.rider; }
+  // (lasso.js) A cow, a sheep, a goat or a pig on the lasso's rope: led and tied as a horse. Whose: as a horse's (owner or
+  // couple), or nobody's; another player's, never
+  mayHold(a) { return a.def.ride ? this.ours(a) : !a.owner || this.ours(a); }
+  canRope(a) { return !this.off && !apagada('lazo') && !!a && LASSO.KINDS.has(a.type) && !a.drove && !a.rider && this.mayHold(a); }
   take(a) {
-    const g = this.game, p = g.player;
-    if (!this.canLead(a) || this.mine === a) return false;
+    const g = this.game, p = g.player, horse = !!a?.def?.ride;
+    if (!(horse ? this.canLead(a) : this.canRope(a)) || this.mine === a) return false;
     const by = this.heldBy(a);
     if (by && by !== me()) { this.say('horse.lead.other', { who: this.nameOf(by), name: a.name }); Audio.error(); return false; }
     const why = this.handsFull();
-    if (why) { if (why === 'hands') this.say('horse.lead.hands', undefined, '#ffb0a0'); Audio.error(); return false; }
+    if (why) { if (why === 'hands') this.say(horse ? 'horse.lead.hands' : 'lasso.hands', undefined, '#ffb0a0'); Audio.error(); return false; }
     if (this.mine) this.letGo();
     if (a.tie) delete a.tie;
     delete a.stay; delete a.callBy; delete a.callAt; delete a.halt; a.bolt = null; a.calling = false;
@@ -142,8 +150,8 @@ export class HorseLead {
     g.ranch.stopGrazing(a);
     this.mine = a; p.leads = a.id; this.leads++;
     this.takenAt = g.time; this.stillT = 0;
-    Audio.snort?.(0.5);
-    this.say('horse.lead.taken', { name: a.name });
+    if (horse) Audio.snort?.(0.5); else Audio.place?.();
+    this.say(horse ? 'horse.lead.taken' : 'lasso.taken', { name: a.name }, horse ? undefined : '#c8f0b0');
     g.onSave?.();
     return true;
   }
@@ -158,7 +166,7 @@ export class HorseLead {
     delete a.lead;
     a.at = [r2(a.x), r2(a.y)]; a.wait = 4; a.grazeHome = null;
     this.drop(a);
-    this.say(why === 'slip' ? 'horse.lead.slip' : 'horse.lead.let_go', { name: a.name });
+    this.say(why === 'slip' ? (a.def.ride ? 'horse.lead.slip' : 'lasso.slip') : 'horse.lead.let_go', { name: a.name });
     g.onSave?.();
   }
   stop() { this.mine = null; if (this.game.player) this.game.player.leads = null; }
@@ -181,7 +189,7 @@ export class HorseLead {
     if (p) p.leads = this.mine?.id || null;
     if (this.mine) this.mineNow(dt, p);
     for (const a of r.animals) {
-      if (!a.def.ride) continue;
+      if (!a.def.ride && !a.lead && !a.tie) continue;   // (a farm animal only on the lasso's rope: lasso.js)
       if (a.lead && !a.rider) this.trail(a, dt);
       else {
         if (this.trails.size && this.trails.has(a.id)) this.drop(a);
@@ -207,7 +215,7 @@ export class HorseLead {
   freeOld() {
     const g = this.game, S = g.live?.guest ? g.live.items?.animals : null;
     if (!g.player || Profile.server) return;
-    for (const a of g.ranch.animals) if (a.def.ride && a.lead === me() && a !== this.mine && !S?.pending?.(a.id, 'lead')) { delete a.lead; a.at = [r2(a.x), r2(a.y)]; }
+    for (const a of g.ranch.animals) if (a.lead === me() && a !== this.mine && !S?.pending?.(a.id, 'lead')) { delete a.lead; a.at = [r2(a.x), r2(a.y)]; }
   }
   // (whoever runs the world, from ranch.moveHorse) Is its leader still here, with it in the hand? Their game says which one
   // they lead (st.lh): gone, or leading none for a while, and it is loose where it is
@@ -230,7 +238,7 @@ export class HorseLead {
     if (off) { L.x += off; L.trail.clear(); L.px = NaN; }   // (across the planet's seam)
     this.leaderStep(L, p, dt, mine);
     if (mine && !this.mine) return;   // (they leapt away, or it slipped: let go)
-    followStep(L, w, p, dt, statsOf(a).slope || 0, (a.young ? YOUNG : 1) * sizeOf(a));
+    followStep(L, w, p, dt, a.def.ride ? statsOf(a).slope || 0 : 0, (a.young ? YOUNG : 1) * (a.def.ride ? sizeOf(a) : 1));
     a.x = wrapX(L.x); a.y = L.y; a.tx = a.x; a.ty = a.y;
     a.vx = L.vx; a.vy = L.vy;
     (a.dir ||= [0, 1])[0] = Math.sin(L.yaw); a.dir[1] = Math.cos(L.yaw);
@@ -238,7 +246,7 @@ export class HorseLead {
     const d = Math.hypot(p.x - L.x, p.y - L.y);
     if (L.held && L.heldT >= (L.held === 'way' ? HELD : 0.15) && g.time - L.saidAt > SAID && !L.said) {
       L.said = true; L.saidAt = g.time;
-      a.act = { kind: 'toss', t: g.time };   // (it plants its feet)
+      if (a.def.ride) a.act = { kind: 'toss', t: g.time };   // (it plants its feet)
       if (mine) { this.say(WONT[L.held], { name: a.name }); Audio.snort?.(0.7); }
     }
     if (!L.held) L.said = false;
@@ -305,7 +313,7 @@ export class HorseLead {
   // Tied to a knot (or to the nearest one to it)
   tie(a, k = this.knotNear(a.x, a.y, TIE.MENU, true)) {
     const g = this.game;
-    if (this.off || !k || a.rider || !this.ours(a)) return false;
+    if (this.off || !k || a.rider || !this.mayHold(a)) return false;
     const by = this.heldBy(a);
     if (by && by !== me()) { this.say('horse.lead.other', { who: this.nameOf(by), name: a.name }); Audio.error(); return false; }
     if (this.mine === a) this.stop();
@@ -352,7 +360,7 @@ export class HorseLead {
       if (left > 0 && left < 60) { r.stopGrazing(a); S.x = a.x; S.y = a.y; a.vx = a.vy = 0; return true; }
       delete a.halt;
     }
-    if (S.far) { if (a.grazing || a.grazeAt) r.stopGrazing(a); a.vx = a.vy = 0; if (day) r.grazeFar(a, dt); return true; }   // (nobody near: it stands, and grazes as the others far away)
+    if (S.far) { if (a.grazing || a.grazeAt) r.stopGrazing(a); a.vx = a.vy = 0; if (day && (a.type === 'caballo' || GRAZE.has(a.type))) r.grazeFar(a, dt); return true; }   // (nobody near: it stands, and grazes as the others far away)
     if (!S.placed) { S.placed = true; const at = this.standBy(a, kx, ky, S.ang, size, 2.2); if (at) { S.x = at[0]; S.y = at[1]; S.ang = at[2]; } else { S.x = a.x; S.y = a.y; } }
     if (a.eating > 0) {
       a.vx = a.vy = 0;
@@ -371,7 +379,7 @@ export class HorseLead {
     }
     if ((S.wait -= dt) > 0) return true;
     S.wait = within(TIE.SHIFT);
-    if (day && g.time >= (a.grazeNext || 0) && r.grazedOn(a) < r.needOf(a) && this.grassBy(a, S, kx, ky, size)) { S.wait = 1; return true; }
+    if (day && GRAZE.has(a.type) && g.time >= (a.grazeNext || 0) && r.grazedOn(a) < r.needOf(a) && this.grassBy(a, S, kx, ky, size)) { S.wait = 1; return true; }
     a.grazeNext = Math.max(a.grazeNext || 0, g.time + 4);
     const at = this.standBy(a, kx, ky, S.ang + (Math.random() - 0.5) * 0.7, size, 0.2);
     if (at) { S.x = at[0]; S.y = at[1]; S.ang = at[2]; }
@@ -464,7 +472,7 @@ export class HorseLead {
     if (this.mine) { const k = this.knotOn(o, p.x, p.y); return k && Math.hypot(k.x - p.x, k.y - p.y) <= TIE.AIM ? this.tieAct(k) : null; }
     let best = null, bd = 1.2;
     for (const a of g.ranch.animals) {
-      if (!a.tie || !a.def.ride || !this.ours(a)) continue;
+      if (!a.tie || !this.mayHold(a)) continue;   // (a horse: ours; a farm animal tied with the lasso: ours or nobody's)
       if (this.knotOf(a)?.o?.tile?.join() !== o.tile?.join()) continue;
       const d = distOf(a.tie[0], a.tie[1], p.x, p.y);
       if (!best || d < bd) { best = a; bd = d; }

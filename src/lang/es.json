@@ -6158,7 +6158,7 @@
   "wh.get_down": "Bájate antes: se trabaja a pie",
   "item.lasso": "Lazo de vaquero",
   "item.lasso.g": "m",
-  "item.lasso.desc": "Una cuerda larga con un nudo corredizo. En la mano, lánzalo al cuello de un caballo salvaje: luego tendrás que aguantarlo hasta que se rinda.",
+  "item.lasso.desc": "Una cuerda larga con un nudo corredizo. En la mano, lánzalo al cuello de un caballo salvaje: luego tendrás que aguantarlo hasta que se rinda. También sirve para coger una vaca, una oveja, una cabra o un cerdo sueltos y llevarlos de la cuerda o atarlos.",
   "wh.lasso": "Echar el lazo ({m} m)",
   "wh.lasso_none": "No hay ningún caballo salvaje a tiro",
   "wh.lasso_hit": "¡Enlazado! Ahora aguántalo",
@@ -6358,5 +6358,13 @@
  "jump.result": "Salto: {m} m · {s} s",
  "jump.record": "¡Nuevo récord en el salto {n}! (antes: {old} m)",
  "jump.first": "Primera marca en el salto {n}: {m} m",
- "jump.beat": "¡Has superado los {m} m de {who}!"
+ "jump.beat": "¡Has superado los {m} m de {who}!",
+ "lasso.at": "Echar el lazo a {name} ({m} m)",
+ "lasso.none": "No hay ningún animal a tiro",
+ "lasso.not_yours": "{name} es de {who}: no puedes echarle el lazo",
+ "lasso.release": "Quitarle el lazo a {name}",
+ "lasso.hands": "Necesitas una mano libre para la cuerda",
+ "lasso.taken": "Lazo al cuello: llevas a {name} de la cuerda",
+ "lasso.slip": "Se te escapa la cuerda: {name} se queda atrás",
+ "lasso.miss": "Fallas: el lazo no llega a {name}"
 }

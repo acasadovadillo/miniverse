@@ -5846,7 +5846,7 @@
   "wh.tell2": "Don't go running at them: crouch, go slowly, and take carrots or apples. And a rope, if you mean to keep one.",
   "wh.get_down": "Get down first: you work it on foot",
   "item.lasso": "Lasso",
-  "item.lasso.desc": "A long rope with a running noose. In your hand, throw it over a wild horse's neck: then you must hold it until it gives in.",
+  "item.lasso.desc": "A long rope with a running noose. In your hand, throw it over a wild horse's neck: then you must hold it until it gives in. It also catches a loose cow, sheep, goat or pig, to lead it on the rope or tie it up.",
   "wh.lasso": "Throw the lasso ({m} m)",
   "wh.lasso_none": "No wild horse in reach",
   "wh.lasso_hit": "Caught! Now hold it",
@@ -6044,5 +6044,13 @@
  "jump.result": "Jump: {m} m · {s} s",
  "jump.record": "New record at jump {n}! (before: {old} m)",
  "jump.first": "First mark at jump {n}: {m} m",
- "jump.beat": "You beat {who}'s {m} m!"
+ "jump.beat": "You beat {who}'s {m} m!",
+ "lasso.at": "Throw the lasso at {name} ({m} m)",
+ "lasso.none": "Nothing in reach to lasso",
+ "lasso.not_yours": "{name} belongs to {who}: you can't lasso it",
+ "lasso.release": "Take the lasso off {name}",
+ "lasso.hands": "You need a free hand for the rope",
+ "lasso.taken": "Lassoed: you lead {name} on the rope",
+ "lasso.slip": "The rope slips from your hand: {name} stays behind",
+ "lasso.miss": "Missed: the lasso falls short of {name}"
 }

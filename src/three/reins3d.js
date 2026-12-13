@@ -10,8 +10,34 @@ const ROPE = { r: 0.0115, n: 22, sides: 5, lead: 1.5, tie: 1.25 }, REIN = { r: 0
 const PTS = new Float64Array((ROPE.n + 1) * 3), A = new THREE.Vector3(), B = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3();
 const MID = new THREE.Vector3(), PALM = new THREE.Vector3(0, -0.075, 0.015);
 
+// (a farm animal on the lasso's rope, lasso.js: no bridle, so no chin; the rope goes round its neck, half way up it, or just
+// behind the head of one with no neck of its own, the pig). Into out, and the neck's way into axis (if given); its scale, or 0
+const NECK_AT = 0.5, BEHIND = new THREE.Vector3(0, -0.03, -0.1);
+export function neckPoint(m, out, axis = null) {
+  const u = m?.root.userData;
+  if (u?.neck && u.rig) {
+    u.neck.updateWorldMatrix(true, false);
+    out.set(0, u.rig.L * NECK_AT, 0).applyMatrix4(u.neck.matrixWorld);
+    if (axis) axis.setFromMatrixColumn(u.neck.matrixWorld, 1).normalize();
+    return MID.setFromMatrixColumn(u.neck.matrixWorld, 0).length();
+  }
+  if (!u?.head) return 0;
+  u.head.updateWorldMatrix(true, false);
+  out.copy(BEHIND).applyMatrix4(u.head.matrixWorld);
+  if (axis) axis.setFromMatrixColumn(u.head.matrixWorld, 2).normalize();
+  return MID.setFromMatrixColumn(u.head.matrixWorld, 0).length();
+}
+// A hand of a person (P: its realperson), the palm, into out. false: no bones
+export function handAt(P, i, out) {
+  const b = P?.r?.bones, h = b && (i ? b.handL : b.handR);
+  if (!h) return false;
+  h.updateWorldMatrix(true, false);
+  out.copy(PALM).applyMatrix4(h.matrixWorld);
+  return true;
+}
+
 // strands tubes of n segments in one geometry. tint(i): the brightness of ring i (the twist of a rope)
-class Cord {
+export class Cord {
   constructor(mat, strands, { r, n, sides }, tint) {
     const vn = strands * (n + 1) * sides, pos = new Float32Array(vn * 3), nor = new Float32Array(vn * 3), col = new Float32Array(vn * 3), idx = [];
     for (let k = 0, m = 0; k < strands; k++) for (let i = 0; i <= n; i++) for (let j = 0; j < sides; j++, m++) {
@@ -130,7 +156,7 @@ export class ReinsView {
         if (!a.lead && !a.tie) continue;
         if (a.rider || this.n >= MAX || Math.abs(nearX(a.x, p.x) - p.x) > FAR || Math.abs(a.y - p.y) > FAR) continue;
         const m = X.models.get(a);
-        if (!m?.root.visible || !m.root.userData.chin) continue;
+        if (!m?.root.visible || !(m.root.userData.chin || (!a.def.ride && m.root.userData.head))) continue;   // (a farm animal: by the neck, neckPoint)
         if (a.lead) this.led(game, a, m, X); else this.tied(game, scene, a, m);
       }
       if (p.mount) this.ridden(X.player, X);
@@ -145,16 +171,11 @@ export class ReinsView {
   }
   chin(m, out) {
     const u = m.root.userData;
+    if (!u.chin) { neckPoint(m, out); return out; }
     u.head.updateWorldMatrix(true, false);
     return out.copy(u.chin).applyMatrix4(u.head.matrixWorld);
   }
-  hand(P, i, out) {
-    const b = P?.r?.bones, h = b && (i ? b.handL : b.handR);
-    if (!h) return false;
-    h.updateWorldMatrix(true, false);
-    out.copy(PALM).applyMatrix4(h.matrixWorld);
-    return true;
-  }
+  hand(P, i, out) { return handAt(P, i, out); }
   led(game, a, m, X) {
     const e = game.ranch.player(a.lead), mm = e && X.models.get(e);
     if (!mm?.person || !this.hand(mm.person, 1 - mm.person.toolArm, A)) return;
