@@ -12,7 +12,7 @@ import { ITEMS, CHESTS } from './items.js';
 import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite } from './art/build.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
-import { WALL_H, ROOF, outward } from './three/build3d.js';
+import { WALL_H, ROOF, outward, paintsAs } from './three/build3d.js';
 import { CHUNK } from './world/gen.js';
 import { aabb, hull, solidsOf, placeBoxes, rayHits } from './world/fit.js';
 import { wallRuns } from './art/build.js';
@@ -25,7 +25,8 @@ import { t as tr, has } from './i18n.js';   // (as tr: t is the target tile here
 import { planKey, PLAN_REACH, planned } from './plans.js';
 import { watchtower } from './world/tower.js';
 import { UPPER, UP_H } from './world/storey.js';
-import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, SPAN } from './structure.js';
+import { supportOn, roofWhy, holdsRoof, isSupport, frameKind, frameOk, swaps, swappable, roofSwap, SPAN } from './structure.js';
+import { PAINT_ON, WALL_PAINTS, TRIM_IDS, paintable, trimmable, PAINT_COST } from './paint.js';
 import { inTavern } from './world/village.js';
 import { CAM } from './camera.js';
 import { ROOM_ON, ROOM_MATS } from './houseplans.js';
@@ -69,8 +70,9 @@ export class BuildMode {
     this.erase = false;          // la "pieza" de quitar (para móvil)
     this.move = false;           // la herramienta de mover: coge un mueble o una estación y lo deja en otro sitio, sin coste
     this.carry = null;           // lo que se lleva al mover: { id }
-    this.tool = null;            // 'copy' (save what you built as a plan) or 'stamp' (lay out the plan stampRef): houseplans.js
+    this.tool = null;            // 'copy' (save what you built as a plan) or 'stamp' (lay out the plan stampRef): houseplans.js. Or 'paint'
     this.stampRef = null;
+    this.brush = null;           // the Paint tool's: { kind: 'wall' | 'trim' | 'none', id (a WALL_PAINTS id or a trim index), ref }; src/paint.js
     this.cursor = null;          // casilla apuntada con el ratón o el dedo, [x, y]
     this.cursorAt = 0;
     this.painted = null;         // al arrastrar, no repetir la misma casilla
@@ -109,7 +111,11 @@ export class BuildMode {
     if (id !== 'room') this.game.houseplans?.roomCancel?.();   // (before release: a room half dragged is dropped, not laid out)
     this.dropCarry(); this.release(); this.erase = id === 'quitar'; this.move = id === 'mover';
     const plan = typeof id === 'string' && id.startsWith('plano:');
-    this.tool = id === 'copiar' ? 'copy' : plan ? 'stamp' : id === 'room' && ROOM_ON ? 'room' : null; this.stampRef = plan ? id : null;
+    // (the Paint tool: 'paint' takes up the last brush again; 'paint:wall:<id>', 'paint:trim:<i>', 'paint:none' choose one)
+    const brush = id === 'paint' && PAINT_ON ? this.brush || brushOf('paint:wall:white') : brushOf(id);
+    if (!brush && typeof id === 'string' && (id === 'paint' || id.startsWith('paint:'))) return this.select(this.piece);   // (?pintura=0, or one not known)
+    if (brush) this.brush = brush;
+    this.tool = id === 'copiar' ? 'copy' : plan ? 'stamp' : id === 'room' && ROOM_ON ? 'room' : brush ? 'paint' : null; this.stampRef = plan ? id : null;
     if (!this.erase && !this.move && !this.tool) this.piece = id;
     // (a floor, a plain wall or a roof chosen: the Room tool's from now on)
     const P = PIECES[id];
@@ -168,6 +174,7 @@ export class BuildMode {
     const p = this.game.player;
     if (!p) return null;
     if (this.erase || this.move) { const hit = this.pick(); if (hit) { this.pointTo(hit.tile); return hit.tile; } }
+    if (this.tool === 'paint') { const o = this.paintUnder(); if (o) { this.pointTo(o.tile); return o.tile; } }
     // Con ratón, la casilla que hay debajo (y, si está sobre la barra de construir, la última); con el dedo, la
     // tocada hace poco; si no, la de delante
     const sw = this.swapTile();
@@ -201,6 +208,7 @@ export class BuildMode {
     const g = this.game, sc = this.scene, no = (code, args) => ({ ok: false, code, why: tr('build.why.' + code, args) });
     // (up on an upper floor: what is built up there, through its storey; furniture, not yet. world/storey.js)
     const up = !!g.player && g.scene === g.world && !!g.world.upstairs?.(g.player.x, g.player.y, g.player.z);
+    if (this.tool === 'paint') return this.inWorld(sc) ? this.paintCheck(this.paintUnder()) : no('indoors');
     if (this.tool) return sc === g.world ? { ok: true } : no('indoors');   // (a house plan or Copy: houseplans.js says the rest)
     if (this.erase) {
       const hit = this.eraseTarget(t);
@@ -266,8 +274,8 @@ export class BuildMode {
   // old one's materials come back whole and the new one's are paid: only the difference changes hands
   swapFor(t) {
     const g = this.game, sc = this.scene;
-    if (!t || this.erase || this.move || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null) return null;
-    const raw = sc.at('placed', t[0], t[1]), from = raw && parsePlaced(raw)[0];
+    if (!t || this.erase || this.move || this.tool === 'paint' || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null) return null;
+    const layer = layerOf(this.piece), raw = sc.at(layer, t[0], t[1]), from = raw && parsePlaced(raw)[0];   // (a roof for a roof: layer 'roof', §2.2)
     if (!from || !swaps(from, this.piece) || (this.stroke && this.stroke !== from)) return null;
     const pay = [], back = [];
     for (const m of new Set([...PIECES[from].cost, ...PIECES[this.piece].cost].map(c => c[0]))) {
@@ -278,18 +286,28 @@ export class BuildMode {
     // (a doorway one stands in is not walled up; a door does not open onto a hole)
     const why = (kind === 'door' || kind === 'gate') && sc.holeBeside?.(t[0], t[1]) ? 'hole'
       : supportOn() && !g.admin && !frameOk(sc, t[0], t[1], this.piece) ? (k === 'gate' ? 'gate_frame' : k === 'window' ? 'window_frame' : 'frame')
-        : kind !== 'door' && p && Math.abs(p.x - t[0] - 0.5) < 0.8 && Math.abs(p.y - t[1] - 0.5) < 0.8 ? 'no_fit' : null;
-    return { tile: t, from, pay, back, why };
+        : layer === 'placed' && kind !== 'door' && p && Math.abs(p.x - t[0] - 0.5) < 0.8 && Math.abs(p.y - t[1] - 0.5) < 0.8 ? 'no_fit' : null;
+    return { tile: t, from, pay, back, why, layer };
   }
   canPayNet(sw) { return this.game.admin || sw.pay.every(([m, n]) => this.have(m) >= n); }
   // With the mouse, the tile of a wall (a door, a fence…) that is under the cursor and can be swapped for the piece chosen:
   // the wall itself is aimed at, not the ground behind it. null: the ground's tile, as always
   swapTile(at) {
+    const g = this.game, sc = this.scene;
+    if (this.erase || this.move || this.tool === 'paint' || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null || !(at || g.mouse?.in)) return null;
+    if (roofSwap(this.piece)) { const o = this.roofUnder(at); return o && swaps(o.placed, this.piece) ? o.tile : null; }   // (a roof chosen: the roof aimed at)
+    const o = this.wallUnder(at);
+    return o && swaps(o.placed, this.piece) ? o.tile : null;
+  }
+  // With the mouse (or at, a point of the screen), the wall, door, post or fence under it within reach: its object of the
+  // chunk's content (o.tile, o.placed), or null. The nearest one is the one, whatever it is: it hides what is behind, and so
+  // does a roof in front of it. Kept for the frame
+  wallUnder(at) {
     const g = this.game, sc = this.scene, L = this.up ? UP_H : 0;
-    if (this.erase || this.move || !swappable(this.piece) || !this.inWorld(sc) || this.stroke === null || !(at || g.mouse?.in)) return null;
+    if (!this.inWorld(sc) || !g.player || !(at || g.mouse?.in)) return null;
     const m = g.mouse, x = at ? at[0] : m.x, y = at ? at[1] : m.y, M = (this.swapMemo ||= {});
-    if (M.frame === g.frameNo && M.v === this.pickV && M.piece === this.piece && M.x === x && M.y === y) return M.tile;
-    Object.assign(M, { frame: g.frameNo, v: this.pickV, piece: this.piece, x, y, tile: null });
+    if (M.frame === g.frameNo && M.v === this.pickV && M.sc === sc && M.x === x && M.y === y) return M.o;
+    Object.assign(M, { frame: g.frameNo, v: this.pickV, sc, x, y, o: null });
     const ray = g.view3d.rayAt?.(x, y), p = g.player, view = g.view3d.world;
     if (!ray) return null;
     const hidden = (tx, ty, side) => !!view?.faded?.(tx, ty, side, !!L), cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
@@ -304,24 +322,102 @@ export class BuildMode {
       });
     }
     // (the nearest one is looked at whether it can be swapped or not: the same one again hides what is behind. And so does a roof)
-    if (!best || !swaps(best.placed, this.piece)) return null;
+    if (!best) return null;
     if (ray.d[1] < 0) {
       const t = (g.view3d.groundY(sc, best.x, best.y) + L + WALL_H - ray.o[1]) / ray.d[1], rx = Math.floor(ray.o[0] + ray.d[0] * t), rz = Math.floor(ray.o[2] + ray.d[2] * t);
       if (t > 0 && t < near && sc.roofAt(rx, rz) && !hidden(rx, rz, 'roof')) return null;
     }
-    return (M.tile = best.tile);
+    return (M.o = best);
+  }
+  // With the mouse (or at), the roof tile under it within reach (§2.2: a roof for a roof): its object (o.tile, o.placed), or
+  // null. A box per roof tile, from the top of the walls to its slope there; one hidden from inside the house, not
+  roofUnder(at) {
+    const g = this.game, sc = this.scene, L = this.up ? UP_H : 0;
+    if (!this.inWorld(sc) || !g.player || !(at || g.mouse?.in)) return null;
+    const m = g.mouse, x = at ? at[0] : m.x, y = at ? at[1] : m.y, M = (this.roofMemo ||= {});
+    if (M.frame === g.frameNo && M.v === this.pickV && M.sc === sc && M.x === x && M.y === y) return M.o;
+    Object.assign(M, { frame: g.frameNo, v: this.pickV, sc, x, y, o: null });
+    const ray = g.view3d.rayAt?.(x, y), p = g.player, view = g.view3d.world, memo = new Map();
+    if (!ray) return null;
+    const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), R = REACH + 1;
+    let near = Infinity, best = null;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
+      if (o.layer !== 'roof' || !o.placed || o.upper || !o.tile || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R || !this.inReach(o.tile)) continue;
+      const [tx, ty] = o.tile;
+      if (view?.faded?.(tx, ty, 'roof', !!L)) continue;
+      const gy = g.view3d.groundY(sc, tx + 0.5, ty + 0.5) + L, top = WALL_H + ROOF.thick + ROOF.level * ((sc.roofGeometry?.(tx, ty, memo)?.h.c ?? 0) + 0.5);
+      const t = rayHits(ray.o, ray.d, { ...aabb(tx, ty, tx + 1, ty + 1), y0: gy + WALL_H - 0.1, y1: gy + top });
+      if (t !== null && t < near) { near = t; best = o; }
+    }
+    return (M.o = best);
   }
   doSwap(sw) {
-    const g = this.game, sc = this.scene, [x, y] = sw.tile, id = this.piece, own = !!sc.ownAt('placed', x, y), key = `placed:${x},${y}`;
+    const g = this.game, sc = this.scene, [x, y] = sw.tile, id = this.piece, layer = sw.layer || 'placed', own = !!sc.ownAt(layer, x, y), key = `${layer}:${x},${y}`;
     if (!own && this.lived(sw.tile)) return false;
     if (!g.admin && sw.pay.length && !this.spend(sw.pay)) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return false; }
-    if (!sc.swapPiece(x, y, id)) return false;
+    if (!(layer === 'roof' ? sc.swapRoof(x, y, id) : sc.swapPiece(x, y, id))) return false;
     if (!g.admin) this.giveBack(sw.back);
     // (an old piece does not become new, with all its materials, by changing it twice)
     if (this.isRecent(key, sw.from)) this.recent.set(key, { id, t: this.recent.get(key).t }); else this.recent.delete(key);
-    if (sc === g.world) { g.rep?.taken('placed', x, y, own); g.rep?.placed('placed', x, y); }
+    if (sc === g.world) { g.rep?.taken(layer, x, y, own); g.rep?.placed(layer, x, y); }
     this.pickV++;
     return true;
+  }
+
+  // ---------- painting (src/paint.js) ----------
+  // With the mouse (or at), the wall, window or door to paint: as wallUnder. With neither (a key, no mouse), the piece in the
+  // tile in front. Its object ({ tile, placed }) or null
+  paintUnder(at) {
+    const g = this.game, sc = this.scene;
+    if (!this.inWorld(sc) || !g.player) return null;
+    if (at || g.mouse?.in) return this.wallUnder(at);
+    const t = this.cursor && performance.now() - this.cursorAt < 4000 ? this.cursor : [Math.floor(g.player.x + g.player.face.x), Math.floor(g.player.y + g.player.face.y)];
+    const raw = sc.at('placed', t[0], t[1]), id = raw && parsePlaced(raw)[0];
+    return id && PIECES[id] && this.inReach(t) ? { tile: t, placed: id } : null;
+  }
+  // What the brush would do to it: { ok, why, code, tile, id, cost }
+  paintCheck(o) {
+    const g = this.game, sc = this.scene, B = this.brush, no = code => ({ ok: false, code, why: tr('build.why.' + code) });
+    if (!o || !B) return no('paint_what');
+    const [x, y] = o.tile, id = o.placed, wall = paintable(id), trim = trimmable(id);
+    if (!wall && !trim) return no('paint_what');
+    if (!this.inReach(o.tile)) return no('far');
+    const cost = g.admin || B.kind === 'none' ? [] : PAINT_COST;
+    const shows = paintsAs(sc, x, y);   // (what would never be seen: a window drawn as its stone wall, a corner's shutters, a glass doorway)
+    if (B.kind === 'wall') { if (!wall || shows === 'stone') return no('paint_wall'); if (sc.paintAt(x, y) === B.id) return no('paint_same'); }
+    else if (B.kind === 'trim') { if (!trim || shows) return no('paint_trim'); if (sc.trimAt(x, y) === B.id) return no('paint_same'); }
+    else if (sc.paintAt(x, y) === undefined && sc.trimAt(x, y) === undefined) return no('paint_bare');
+    if (cost.length && !cost.every(([m, n]) => this.have(m) >= n)) return no('materials');
+    return { ok: true, tile: o.tile, id, cost };
+  }
+  // A click (or a tap; dragging, each piece once) with the Paint tool
+  paintStroke(at, drag) {
+    const g = this.game, o = this.paintUnder(at);
+    if (!o) { if (!drag) { g.gather.float(tr('build.why.paint_what'), '#ffb0a0'); Audio.error(); } return; }
+    if (drag && this.painted === `${o.tile}`) return;
+    this.painted = `${o.tile}`;
+    const c = this.paintCheck(o);
+    if (!c.ok) { if (!drag) { if (c.why) g.gather.float(c.why, '#ffb0a0'); Audio.error(); } return; }
+    this.doPaint(c);
+  }
+  doPaint(c) {
+    const g = this.game, sc = this.scene, B = this.brush, [x, y] = c.tile;
+    if (!sc.ownAt('placed', x, y) && this.lived(c.tile)) return false;   // (somebody's house, the inn, the office: as doSwap)
+    if (c.cost.length && !this.spend(c.cost)) { g.gather.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return false; }
+    if (B.kind === 'wall') sc.setPaint(x, y, B.id);
+    else if (B.kind === 'trim') sc.setTrim(x, y, B.id);
+    else { sc.setPaint(x, y, null); sc.setTrim(x, y, null); }   // (bare: free, and nothing comes back)
+    Audio.place();
+    g.skills?.gain('construccion', 1);
+    return true;
+  }
+  paintHint() {
+    const c = this.check(), B = this.brush;
+    if (!c.ok) return c.why || '';
+    const cost = c.cost.length ? ' · ' + matText(c.cost) : '';
+    if (B.kind === 'none') return tr('build.hint.paint_bare');
+    if (B.kind === 'wall') return tr('build.hint.paint_wall', { colour: tr('paint.wall.' + B.id) }) + cost;
+    return tr(c.id === 'puerta' ? 'build.hint.paint_door' : 'build.hint.paint_shutters', { colour: tr('paint.trim.' + TRIM_IDS[B.id]) }) + cost;
   }
   giveBack(list) { const g = this.game, given = []; for (const [m, n] of list) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); } return given; }   // (→ what went into the backpack: live.js tookPlaced)
   // Did you put this piece here less than UNDO_MS ago?
@@ -340,6 +436,7 @@ export class BuildMode {
 
   place(t = this.target(), drag = false, at = null) {
     if (!this.on) return;
+    if (this.tool === 'paint') return this.paintStroke(at, drag);
     if (this.tool) return this.game.scene === this.game.world ? this.game.houseplans?.press(t, drag) : undefined;
     if (this.erase) return this.removeAt(t, drag, at);
     const held = this.heldItem();
@@ -629,6 +726,7 @@ export class BuildMode {
   }
   hint() {
     if (!this.on) return '';
+    if (this.tool === 'paint') return this.paintHint();
     if (this.tool) return this.game.houseplans?.hint(this.game.mouseTile() || this.target()) || '';
     const held = this.heldItem();
     if (held) { const c = this.check(), item = DEF(held.id); return c.ok ? tr(this.carry ? 'build.hint.drop' : 'build.hint.place', { item }) : tr('build.hint.why', { why: c.why || tr('build.hint.no_fit') }); }
@@ -637,6 +735,16 @@ export class BuildMode {
     return this.erase ? (c.ok ? this.eraseHint() : c.why || '') : c.ok ? (c.swap ? this.swapHint(c.swap) : c.plan ? this.planHint(c) : tr('build.hint.piece', { item: PIECES[this.piece] })) : c.why || '';
   }
 
+}
+// The Paint tool's brush of an id of the bar ('paint:wall:<id>', 'paint:trim:<i>', 'paint:none'), or null (?pintura=0: none)
+function brushOf(ref) {
+  if (!PAINT_ON || typeof ref !== 'string') return null;
+  const [p, kind, v] = ref.split(':');
+  if (p !== 'paint') return null;
+  if (kind === 'none') return { kind, id: null, ref };
+  if (kind === 'wall' && Object.hasOwn(WALL_PAINTS, v)) return { kind, id: v, ref };
+  if (kind === 'trim' && /^\d$/.test(v || '') && +v < TRIM_IDS.length) return { kind, id: +v, ref };
+  return null;
 }
 // (what is being removed: a plan and the piece under it are two things)
 const keyOf = hit => `${hit.plan ? 'plan:' : ''}${hit.layer}:${hit.tile}`;

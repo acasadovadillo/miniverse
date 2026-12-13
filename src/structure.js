@@ -156,8 +156,12 @@ export function frameOk(scene, tx, ty, id) {
   for (const [i, j] of SIDES) if (set.has(scene.pieceAt(tx + i, ty + j)?.kind)) return true;
   return false;
 }
-// Can one go in the place of the other in one go? Walls, windows and doors among themselves (and posts), and fences with gates
-const family = id => { const k = PIECES[id]?.kind; return k === 'wall' || k === 'door' || k === 'post' ? 1 : k === 'fence' || k === 'gate' ? 2 : 0; };
+// Can one go in the place of the other in one go? Walls, windows and doors among themselves (and posts), and fences with gates.
+// And roofs among themselves (§2.2: not the upper floor, which is walked on, nor glass, a greenhouse's), unless ?pintura=0
+const ROOF_SWAP = !apagada('pintura');
+const family = id => { const P = PIECES[id], k = P?.kind; return k === 'wall' || k === 'door' || k === 'post' ? 1 : k === 'fence' || k === 'gate' ? 2 : ROOF_SWAP && P?.layer === 'roof' && id !== 'upper_floor' && id !== 'glass_roof' ? 3 : 0; };
+// Is this a roof that is swapped for another (family 3)?
+export const roofSwap = id => family(id) === 3;
 export const swappable = id => family(id) > 0;
 export const swaps = (from, to) => from !== to && family(from) > 0 && family(from) === family(to);
 

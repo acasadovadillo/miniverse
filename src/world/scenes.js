@@ -35,6 +35,7 @@ import { deckHeight, deckBox, deckColliders, JETTY_Y, TIMBER_L } from './hamlets
 import { t as tr } from '../i18n.js';   // (as tr: t is a common local name here)
 import { tavernBlueprint, bathhouseBlueprint } from './blueprints.js';
 import { BUILDABLE } from '../buildables.js';
+import { paintable, trimmable } from '../paint.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 
@@ -1298,6 +1299,7 @@ export class Overworld {
     this.setLevel(tx, ty, id);   // (antes de ponerlo: lo de antes en la casilla, sin altura, se distingue así)
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
+    if (layer === 'placed') this.unpaint(d, `${tx},${ty}`, id);   // (what another piece left there, if this one does not take it)
     this.planGone(d, layer, tx, ty);
     if (deckSpec(id)) this.setDeck(id, tx, ty, rot);
     if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[`${tx},${ty}`] = true;   // (la puerta de valla empieza cerrada: el cercado ya guarda)
@@ -1364,8 +1366,45 @@ export class Overworld {
     this.wear?.put(d, 'placed', k, id);
     if (d.closed) delete d.closed[k];
     if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[k] = true;
+    this.unpaint(d, k, id);   // (its paint and its trim stay if the new piece takes them: src/paint.js)
     this.touchAround(tx, ty);
     return true;
+  }
+  // One roof for another in its place (build.js, swapFor with a roof chosen), in one go: as swapPiece, what came with the
+  // village or an aldea is noted as gone. false: there is no roof there
+  swapRoof(tx, ty, id) {
+    const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), d = this.delta(cx, cy, true), k = `${tx},${ty}`;
+    if (!this.ownAt('roof', tx, ty)) {
+      if (!this.baseAt('roof', tx, ty)) return false;
+      this.setLevel(tx, ty, id);
+      (d.gone ||= {})[goneKey('roof', k)] = true;
+    }
+    (d.roof ||= {})[k] = id;
+    this.wear?.put(d, 'roof', k, id);
+    this.planGone(d, 'roof', tx, ty);
+    this.touchAround(tx, ty);
+    return true;
+  }
+  // ---------- paint (src/paint.js) ----------
+  // The wall paint id of a tile (or undefined), and its trim colour, 0..4 (or undefined)
+  paintAt(tx, ty) { return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.paint?.[`${tx},${ty}`]; }
+  trimAt(tx, ty) { return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.trim?.[`${tx},${ty}`]; }
+  // Paint a tile's wall (c, a WALL_PAINTS id) or take it off (null). Its wear stays as it was. → whether anything changed
+  setPaint(tx, ty, c) { return this.setTileField('paint', tx, ty, c ?? null); }
+  // A door's leaf or a window's shutters: i, an index of TRIMS (0..4), or null for the house's own again
+  setTrim(tx, ty, i) { return this.setTileField('trim', tx, ty, i ?? null); }
+  setTileField(f, tx, ty, v) {
+    const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), v !== null), k = `${tx},${ty}`;
+    if (!d || (v === null ? d[f]?.[k] === undefined : d[f]?.[k] === v)) return false;
+    if (v === null) delete d[f][k]; else (d[f] ||= {})[k] = v;   // (the map stays, emptied: whole, it would go to the others as one, live.js)
+    this.touchAround(tx, ty);
+    return true;
+  }
+  // (a tile's paint and trim, gone with what held them: id, what stands there now, or nothing. Nothing is touched here)
+  unpaint(d, k, id = null) {
+    if (!d) return;
+    if (d.paint?.[k] !== undefined && !(id && paintable(id))) delete d.paint[k];
+    if (d.trim?.[k] !== undefined && !(id && trimmable(id))) delete d.trim[k];
   }
   // Quita algo de una casilla: lo que puso alguien o, con o.fixed, lo que venía puesto (se apunta que ya no está)
   unplace(o) {
@@ -1374,7 +1413,7 @@ export class Overworld {
       if (this.ownAt(layer, tx, ty) || !this.baseAt(layer, tx, ty)) return false;
       const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true);
       (d.gone ||= {})[goneKey(layer, k)] = true;
-      if (layer === 'placed') for (const l of ['chest', 'closed', 'off']) if (d[l]) delete d[l][k];
+      if (layer === 'placed') { for (const l of ['chest', 'closed', 'off']) if (d[l]) delete d[l][k]; this.unpaint(d, k); }
       this.touchAround(tx, ty);
       return true;
     }
@@ -1388,6 +1427,7 @@ export class Overworld {
     if (layer === 'placed' && d.barrow) delete d.barrow[k];   // (a wheelbarrow's id and big things: who takes it has read them first, barrow.js)
     if (layer === 'placed' && d.closed) delete d.closed[k];
     if (layer === 'placed' && d.off) delete d.off[k];
+    if (layer === 'placed') this.unpaint(d, k);   // (its paint and trim: src/paint.js)
     if (layer === 'placed') for (const f of [d.manure, d.compost, d.trough, d.garb, d.fire, d.signs]) if (f) delete f[k];   // (what was in it: who takes it has read it first, game.js pickUp)
     this.dropLevel(tx, ty);
     if (layer === 'placed') { this.dropWell(tx, ty, parsePlaced(was)[0]); this.dropDeck(tx, ty, was); }
@@ -1402,7 +1442,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);
@@ -1415,6 +1455,7 @@ export class Overworld {
       if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;   // (lo que venía puesto ya no está: al quitar esto no vuelve)
       (d[layer] ||= {})[k] = id;
       this.wear?.put(d, layer, k, id);
+      if (layer === 'placed') this.unpaint(d, k, id);
       if (layer === 'placed' && deckSpec(id)) this.setDeck(id, tx, ty, 0);
       this.planGone(d, layer, tx, ty);
     }

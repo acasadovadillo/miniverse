@@ -3,7 +3,7 @@
 // en vez de una por cada color (muchas menos llamadas de dibujo).
 import * as THREE from 'three';
 import { mat } from './geo.js';
-import { wood, stone } from './textures.js';
+import { wood, stone, plaster, siding } from './textures.js';
 import { sobrio } from '../arte.js';
 
 let MATS;
@@ -15,6 +15,9 @@ export function tintMats() {
     metal: mat({ vertexColors: true, metalness: 0.6, roughness: 0.4 }),
     woodT: mat({ vertexColors: true, map: wood('#d4d4d4'), roughness: 0.75 }),
     stoneT: mat({ vertexColors: true, map: stone('#d0d0d0'), roughness: 0.9 }),
+    // (painted walls, src/paint.js: their plaster or their boards, the colour per vertex; 'wallp:<hex>', 'sidep:<hex>')
+    plasterT: mat({ vertexColors: true, map: plaster(), roughness: 0.92 }),
+    sidingT: mat({ vertexColors: true, map: siding() }),
   });
 }
 // Clave de material → [material compartido, color]: la paleta sobria (madera gastada, piedra y cal apagadas, la paja y
@@ -50,5 +53,7 @@ export function tintOf(key) {
   if (key.startsWith('fruit:')) return PAINT(sobrio(key.slice(6)));   // (los frutos, algo apagados)
   if (key.startsWith('hide:')) return PAINT(sobrio(key.slice(5)));    // (the hide of a carcass: carry-items.js; its colour per vertex, as the fruit)
   if (key.startsWith('leafc:')) return ['paintDouble', sobrio(key.slice(6))];
+  if (key.startsWith('wallp:')) return ['plasterT', key.slice(6)];   // (a painted wall: build3d.js paintedExt)
+  if (key.startsWith('sidep:')) return ['sidingT', key.slice(6)];
   return null;
 }

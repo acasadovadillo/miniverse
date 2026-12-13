@@ -112,6 +112,9 @@ const EXTERIOR = { muro_madera: 'siding', muro_piedra: 'wallStone', bell_gable: 
 const TRIM = { muro_piedra: 'stone', ashlar_wall: 'ashlarV', limewash_wall: 'limewash' }, PLINTHS = { ashlar_wall: 'ashlarD' };   // (the cornice and the quoins; the plinth)
 const INNER = { ashlar_wall: 'ashlarW' };   // (the others, plaster)
 const framed = id => !EXTERIOR[id];
+// A wall's outside, painted (extras.wall, a hex: world3d.js from the tile's paint, src/paint.js): plaster and limewash take
+// the colour as 'wallp:<hex>', siding as 'sidep:<hex>', both over their own texture (tints.js); stone never. The inside stays
+const paintedExt = (ext, extras) => !extras?.wall ? ext : ext === 'plaster' || ext === 'limewash' ? 'wallp:' + extras.wall : ext === 'siding' ? 'sidep:' + extras.wall : ext;
 
 // (the side of a wall that gives on to the house, worn, shows it less: wear3d.js)
 const inside = (B, yes) => { if (yes && B.wearNow) B.wearNow *= INSIDE; return B; };
@@ -153,7 +156,8 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
     if (dir === 'pz' || dir === 'nz') return !((dir === 'pz' ? 1 : -1) === outX || sideX === 'free');
     return !((dir === 'px' ? 1 : -1) === outZ || sideZ === 'free');
   };
-  for (const f of ['px', 'nx', 'pz', 'nz']) inside(emit(faceIn(f) ? ins : ext, side), faceIn(f)).box(cx - T, 0, cz - T, cx + T, WALL_H, cz + T, { skip: ['px', 'nx', 'py', 'ny', 'pz', 'nz'].filter(k => k !== f).join(' ') });
+  const extP = paintedExt(ext, extras);   // (only the faces: the skirting below asks for the bare material)
+  for (const f of ['px', 'nx', 'pz', 'nz']) inside(emit(faceIn(f) ? ins : extP, side), faceIn(f)).box(cx - T, 0, cz - T, cx + T, WALL_H, cz + T, { skip: ['px', 'nx', 'py', 'ny', 'pz', 'nz'].filter(k => k !== f).join(' ') });
   emit('frame', side).box(cx - T, WALL_H - 0.02, cz - T, cx + T, WALL_H, cz + T, { skip: 'ny px nx pz nz' });
   // Rodapié en las caras del poste que dan a la casa sin brazo delante: el lado liso de un muro en T (si no,
   // queda cortado) y, en un rincón saliente, las dos (la de lo largo de x tapa la esquina)
@@ -184,6 +188,16 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
 }
 
 // El muro de tablas o de piedra que sigue a una ventana por alguno de sus lados (hasta 4 casillas, saltando ventanas), o null
+// What a wall tile shows outside, for the Paint tool (build.js paintCheck): 'stone' a window in a stone or ashlar wall (drawn as it),
+// 'glass' a door beside glass (a glass doorway), 'corner' a window at a corner or a T (no shutters); null, as it is
+export function paintsAs(scene, tx, ty) {
+  const id = parsePlaced(scene.at('placed', tx, ty) || '')[0], m = wallMask(scene, tx, ty);
+  if (PIECES[id]?.kind === 'door') return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isGlass(parsePlaced(scene.at('placed', tx + a, ty + b) || '')[0])) ? 'glass' : null;
+  if (!id?.startsWith('ventana')) return null;
+  if ((m & 3) && (m & 12)) return 'corner';
+  const f = familyOf(scene, tx, ty, !(m & 12));
+  return f && !['muro_madera', 'limewash_wall'].includes(f) && EXTERIOR[f] ? 'stone' : null;
+}
 function familyOf(scene, tx, ty, X) {
   for (const s of [-1, 1]) for (let i = 1; i <= 4; i++) {
     const v = X ? scene.at('placed', tx + s * i, ty) : scene.at('placed', tx, ty + s * i), k = v && parsePlaced(v)[0];
@@ -200,7 +214,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
   let house = false;   // (what is being added is on the side of the house: worn, less; wear3d.js)
   const box = (key, u0, u1, y0, y1, k0, k1, skip = '') => { const B = inside(emit(key, side), house), a0 = Math.min(u0, u1), a1 = Math.max(u0, u1), c0 = c + Math.min(k0, k1), c1 = c + Math.max(k0, k1); if (X) B.box(a0, y0, c0, a1, y1, c1, { skip }); else B.box(c0, y0, a0, c1, y1, a1, { skip: swapSkip(skip) }); };
   const outSign = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 0;
-  const ext = EXTERIOR[id] || 'plaster', ins = INNER[id] || 'plaster';
+  const ext = paintedExt(EXTERIOR[id] || 'plaster', extras), ins = INNER[id] || 'plaster';
   const matPlus = side === 'in' ? ins : side === 'free' ? ext : outSign > 0 ? ext : ins;
   const matMinus = side === 'in' ? ins : side === 'free' ? ext : outSign < 0 ? ext : ins;
   // El muro: tramos enteros entre huecos y encima y debajo de cada hueco. Cada cara de su material
@@ -354,8 +368,11 @@ export function doorTile(scene, tx, ty, emit, extras) {
   if (scene.pieceAt(tx, ty)?.bars) return cellDoorTile(scene, tx, ty, emit);   // (law3d.js)
   const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate'; };
   const X = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
-  const sideIds = X ? [scene.at('placed', tx - 1, ty), scene.at('placed', tx + 1, ty)] : [scene.at('placed', tx, ty - 1), scene.at('placed', tx, ty + 1)];
-  const next = sideIds.map(v => v && parsePlaced(v)[0]).find(n => PIECES[n]?.kind === 'wall' && !PIECES[n].bars) || 'muro_madera';
+  const sideTiles = X ? [[tx - 1, ty], [tx + 1, ty]] : [[tx, ty - 1], [tx, ty + 1]], sideIds = sideTiles.map(([x, y]) => scene.at('placed', x, y));
+  const ni = sideIds.map(v => v && parsePlaced(v)[0]).findIndex(n => PIECES[n]?.kind === 'wall' && !PIECES[n].bars), next = ni >= 0 ? parsePlaced(sideIds[ni])[0] : 'muro_madera';
+  // (the wall round the doorway, painted as the wall it goes on from: extras.paintOf, world3d.js)
+  const wall = ni >= 0 && extras?.paintOf ? extras.paintOf(...sideTiles[ni]) : null;
+  if (wall) extras = { ...extras, wall };
   const id = next.startsWith('ventana') || next === 'muro_cuadro' ? 'muro_entramado' : next;
   const side = outward(scene, tx, ty, X), cx = tx + 0.5, cz = ty + 0.5, u0 = X ? tx : ty, c = X ? cz : cx;
   if (isGlass(id)) {
@@ -666,6 +683,7 @@ function addChimneys(g, chimneys, regionKey) {
   return g;
 }
 const G_EXT = { ashlarW: 'ashlarG' };   // (the gable is not tinted by vertex: the same stone, in its own material)
+// (a painted wall's gable stays bare: its triangle is drawn with the roof, in untinted materials. A known gap of §2.2, paint.js)
 // A dos aguas (regiones rectangulares: ver world/roof.js). Todo se piensa en (u, v): u a lo largo de la
 // cumbrera y v de alero a alero. Faldones con la teja en filas paralelas al alero; en los lados largos, alero que baja
 // con la pendiente y su tabla; en los cortos, vuelo con su tabla; caballete en la cumbrera; y los hastiales (el muro

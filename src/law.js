@@ -642,7 +642,7 @@ export class Law {
     let ok = null, back = null;
     for (let i = 0; i < ops.length; i++) {
       const [f, c] = ops[i], tile = typeof c === 'string' ? c.replace(/^[a-z]+:/, '').split(',').map(Number) : null;
-      const no = f === 'pilfer' || (shut && ['placed', 'floor', 'roof', 'gone', 'closed', 'pos', 'dig'].includes(f) && tile?.length === 2 && tile.every(Number.isFinite) && this.protects(tile));
+      const no = f === 'pilfer' || (shut && ['placed', 'floor', 'roof', 'gone', 'closed', 'pos', 'dig', 'paint', 'trim'].includes(f) && tile?.length === 2 && tile.every(Number.isFinite) && this.protects(tile));
       if (!no) { ok?.push(ops[i]); continue; }
       ok ||= ops.slice(0, i);
       (back ||= []).push(tile === null ? (d?.[f] !== undefined ? [f, null, structuredClone(d[f])] : [f]) : d?.[f]?.[c] === undefined ? [f, c] : [f, c, structuredClone(d[f][c])]);

@@ -11,6 +11,7 @@ import { WORKS_ON, footprintIcon, planCost, ROOM_ON, ROOM_MIN, ROOM_MAX } from '
 import { t, has } from '../i18n.js';
 import { pieceIcon } from '../art/build.js';
 import { itemIcon } from '../art/items.js';
+import { PAINT_ON, WALL_PAINTS, TRIMS, TRIM_IDS, PAINT_COST } from '../paint.js';
 
 const $ = id => document.getElementById(id);
 
@@ -20,7 +21,7 @@ export function initBuildBar(game) {
   let pinned = null;   // una pestaña abierta para mirarla sin tener aún nada suyo que elegir (todo pide plano): { cat, piece }
   const icons = {};
   const iconOf = id => (icons[id] ||= (BUILDABLE[id] ? itemIcon(id) : pieceIcon(pieceSprite(id))).toDataURL());
-  const TOOLS = { ...(ROOM_ON ? { Room: 'room' } : {}), Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
+  const TOOLS = { ...(ROOM_ON ? { Room: 'room' } : {}), ...(PAINT_ON ? { Paint: 'paint' } : {}), Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
   const PLANS_TAB = 'Planos';
   const plansIcons = new Map();
   const plansIcon = q => { const k = q.ref + '|' + q.name + '|' + planCost(q.bp).n; if (!plansIcons.has(k)) plansIcons.set(k, footprintIcon(q.bp).toDataURL()); return plansIcons.get(k); };
@@ -28,7 +29,7 @@ export function initBuildBar(game) {
   const planAt = id => Object.values(SHOPS).find(s => s.title && s.stock.some(e => e.plan === id))?.title.split(' de ').pop();   // (a shop with a name: the hamlets' and the pedlar's have none)
 
   function render() {
-    const tool = b.erase ? 'Quitar' : b.move ? 'Mover' : b.tool === 'copy' ? 'Copiar' : b.tool === 'room' ? 'Room' : null;
+    const tool = b.erase ? 'Quitar' : b.move ? 'Mover' : b.tool === 'copy' ? 'Copiar' : b.tool === 'room' ? 'Room' : b.tool === 'paint' ? 'Paint' : null;
     if (b.tool === 'stamp') { pinned = null; cat = PLANS_TAB; }
     if (pinned && (tool || b.piece !== pinned.piece)) pinned = null;
     if (pinned) cat = pinned.cat;
@@ -36,7 +37,7 @@ export function initBuildBar(game) {
     const shown = c => BUILD_IDS.filter(id => DEF(id).cat === c && b.available(id));
     const locked = c => BUILD_IDS.filter(id => DEF(id).cat === c && PLANS.has(id) && !b.available(id));
     $('bb-cats').textContent = '';
-    for (const c of [...ALL_CATS, ...(WORKS_ON ? [PLANS_TAB] : []), ...(ROOM_ON ? ['Room'] : []), 'Mover', 'Quitar', ...(WORKS_ON ? ['Copiar'] : [])]) {
+    for (const c of [...ALL_CATS, ...(WORKS_ON ? [PLANS_TAB] : []), ...(ROOM_ON ? ['Room'] : []), ...(PAINT_ON ? ['Paint'] : []), 'Mover', 'Quitar', ...(WORKS_ON ? ['Copiar'] : [])]) {
       if (c !== PLANS_TAB && !TOOLS[c] && !shown(c).length && !locked(c).length) continue;   // (una categoría de la que aún no se conoce nada no sale, salvo que lo suyo pida plano)
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -49,6 +50,7 @@ export function initBuildBar(game) {
     const box = $('bb-pieces');
     box.textContent = '';
     if (tool === 'Room') { roomTab(box, shown); return; }
+    if (tool === 'Paint') { paintTab(box); return; }
     if (tool) {
       box.innerHTML = `<div class="bb-note">${tool === 'Copiar' ? t('build.bar.copy', { n: game.houseplans.mine.length, max: 6 }) : tool === 'Quitar' ? t('build.bar.remove') : b.carry ? t('build.bar.carrying', { item: DEF(b.carry.id) }) : t('build.bar.move')}</div>`;
       return;
@@ -86,6 +88,33 @@ export function initBuildBar(game) {
       btn.onclick = () => { b.mats[L] = id; game.houseplans.roomMemo.key = ''; render(); };
       box.append(btn);
     }
+  }
+  // The Paint tool (src/paint.js): what it does and costs, a row of wall colours and a row of trim colours (doors and
+  // shutters) with the bare one at its end. Each a button with its colour in a square and its name; a click or a tap
+  // chooses it (nothing on hover: mobile)
+  function paintTab(box) {
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    box.innerHTML = `<div class="bb-note" style="flex:none;white-space:nowrap">${game.admin ? t('build.bar.paint_free') : t('build.bar.paint', { cost: matText(PAINT_COST) })}</div>`;
+    const rows = document.createElement('div');
+    rows.style.cssText = 'flex:none;display:flex;flex-direction:column;gap:4px';
+    const row = () => { const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:5px'; rows.append(r); return r; };
+    const swatch = (r, ref, bg, label) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'bb-piece' + (b.tool === 'paint' && b.brush?.ref === ref ? ' on' : ''); btn.title = label;
+      btn.style.cssText = 'grid-template-columns:22px auto;padding:2px 8px 2px 2px';
+      const sq = document.createElement('i');
+      sq.style.cssText = `display:block;width:22px;height:22px;border-radius:3px;border:1px solid rgba(0,0,0,.45);background:${bg}`;
+      const name = document.createElement('span');
+      name.textContent = label;
+      btn.append(sq, name);
+      btn.onclick = () => b.select(ref);
+      r.append(btn);
+    };
+    const walls = row(), trims = row();
+    for (const [id, hex] of Object.entries(WALL_PAINTS)) swatch(walls, `paint:wall:${id}`, hex, cap(t('paint.wall.' + id)));
+    TRIM_IDS.forEach((id, i) => swatch(trims, `paint:trim:${i}`, TRIMS[id], cap(t('paint.trim.' + id))));
+    swatch(trims, 'paint:none', 'repeating-linear-gradient(45deg,#d4d1c8 0 4px,#9a968c 4px 8px)', t('build.bar.paint_none'));
+    box.append(rows);
   }
   // The house plans you have: their footprint, name and pieces; yours, with a pencil and a cross
   function plansTab(box) {

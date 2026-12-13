@@ -38,6 +38,12 @@ import { Site3D } from './site3d.js';
 import { Works3D } from './works3d.js';
 import { FRUIT } from '../orchard.js';
 import { weedYaw } from '../pests.js';
+import { PAINT_ON, wallHex, trimIndex } from '../paint.js';
+// A tile's own paint (src/paint.js; ?pintura=0, none): its wall's outside as a hex, and the key of its leaf's or shutters'
+// paint (with none of its own, the house's, by its region)
+const wallPaint = (S, tx, ty) => (PAINT_ON ? wallHex(S.paintAt?.(tx, ty)) : null);
+const trimKey = (S, tx, ty, region) => { const i = PAINT_ON ? trimIndex(S.trimAt?.(tx, ty)) : null; return i === null ? paintKey(region) : 'paint' + i; };
+const paintOf = S => (x, y) => wallPaint(S, x, y);
 
 const NEAR = 3;          // trozos alrededor del de la cámara con todo
 const NB = 2;            // la naturaleza y la cubierta del suelo van en bloques de NB × NB trozos (menos mallas)
@@ -249,6 +255,10 @@ export class World3D {
     for (const o of data.flats) s += o.key + (o.model || o.placed || '') + (o.rot || 0) + (o.free ? `@${o.x.toFixed(2)},${o.y.toFixed(2)},${o.yaw.toFixed(2)}` : '') + ',';
     for (const o of data.floors) s += o.key + ',';
     for (const t of data.tilled) { const k = `${t[0]},${t[1]}`; s += k + (farm ? farm.soilLook(d, k) : 0) + (d?.mulch?.[k] !== undefined ? 'm' : '') + (farm ? farm.soilTone(d, k) : 0) + (farm?.weedy(d, k) ? farm.weedModel(d, k) : '') + (farm && d?.cover?.[k] ? farm.bellModel(d, k) : '') + tilledMask(scene, t[0], t[1]) + ';'; }   // (with its neighbours: one tilled next door, in another chunk too, joins it)
+    // (its walls' paint and its doors' and shutters' trim, also up on an upper floor: src/paint.js)
+    if (d && (d.paint || d.trim || d.up_paint || d.up_trim)) s += 'p' + JSON.stringify([d.paint, d.trim, d.up_paint, d.up_trim]);
+    // (a door on the chunk's edge frames its doorway in the paint of the wall beside it, which may be the next chunk's)
+    if (scene.paintAt) for (const o of data.objects) if (o.placed && o.layer === 'placed' && PIECES[o.placed]?.kind === 'door') { const [x, y] = o.tile; s += `d${scene.paintAt(x + 1, y) || ''}${scene.paintAt(x - 1, y) || ''}${scene.paintAt(x, y + 1) || ''}${scene.paintAt(x, y - 1) || ''}`; }
     const W = scene.wear?.sig(cx, cy);   // (how worn what is built in it is: wear.js)
     return W?.all ? `${s}w${W.all}` : s;
   }
@@ -297,8 +307,8 @@ export class World3D {
         if (region) c.regions.add(region);
         WEAR = piece ? worn('placed', tx, ty) : 0;
         if (piece) { const tk = `${tx},${ty}`; if (struct.get(tk) !== 'full') struct.set(tk, piece.kind === 'fence' || piece.kind === 'gate' || piece.kind === 'post' ? 'post' : 'full'); }
-        if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: paintKey(region), lift: LIFT, windows: c.windows }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); }
-        else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [] }; const d = doorTile(scene, tx, ty, emitFor(region), ex); d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
+        if (piece?.kind === 'wall') { const ex = { blooms: [], leaves: [], paint: trimKey(scene, tx, ty, region), wall: wallPaint(scene, tx, ty), lift: LIFT, windows: c.windows }; wallTile(scene, tx, ty, o.placed, emitFor(region), ex); this.flowers(ex, region, group); }
+        else if (piece?.kind === 'door') { const ex = { blooms: [], leaves: [], paintOf: paintOf(scene) }; const d = doorTile(scene, tx, ty, emitFor(region), ex); d.region = region; d.lift = LIFT; d.wear = WEAR; c.doors.push(d); if (piece.bell) (c.bells ||= []).push({ ...bellGable(scene, tx, ty, d, emitFor(region)), lift: LIFT, key: `${tx},${ty}` }); }
         else if (piece?.kind === 'gate') { const d = gateTile(scene, tx, ty, plain); d.lift = LIFT; d.wear = WEAR; c.doors.push(d); }
         else if (piece?.kind === 'post') postTile(scene, tx, ty, o.placed, plain, region ? Math.max(-1.6, this.regionLift(scene, region) - LIFT) : 0);
         else if (piece?.kind === 'fence') fenceTile(scene, tx, ty, o.placed, plain);
@@ -349,7 +359,7 @@ export class World3D {
     // Puertas: la hoja se anima aparte (y se desvanece con su pared)
     for (const d of c.doors) {
       const k = (d.up ? 'u' : '') + `${d.tile[0]},${d.tile[1]}`, fk = d.region && d.side !== 'free' ? `${d.region}|${d.up && !d.region.startsWith('u') ? 'up' : d.side}` : '';
-      const M = k0 => { const key = d.wear && wearKind(k0) !== undefined ? k0 + WORN : k0; return fk ? this.fadeMat(fk, key) : this.mat(key); }, paint = paintKey(d.region);
+      const M = k0 => { const key = d.wear && wearKind(k0) !== undefined ? k0 + WORN : k0; return fk ? this.fadeMat(fk, key) : this.mat(key); }, paint = trimKey(d.up ? scene.upper : scene, d.tile[0], d.tile[1], d.region);
       const leaf = d.gate ? gateLeaf(d, { fence: this.mat(d.wear ? 'fence' + WORN : 'fence') }) : d.glass ? doorLeaf(d, { pane: this.mat('pane'), iron: this.mat('paneIron'), kerb: baseMaterials().timber }) : doorLeaf(d, { door: M('door'), frame: M('frame'), paint: M(paint), iron: M('iron') });
       if (d.lift) leaf.position.y += d.lift;   // (a la altura de su casilla)
       leaf.traverse(o => { if (o.isMesh && !o.userData.glass) { o.castShadow = true; o.receiveShadow = true; } });
@@ -878,8 +888,8 @@ export class World3D {
     const E = own ? upEmit(emitFor(region)) : (key => emitFor(region)(key, 'up'));
     setLift(L);
     if (o.layer === 'roof') return;   // (its roof: the region's, upperRoof)
-    if (piece?.kind === 'wall') wallTile(S, tx, ty, o.placed, E, { blooms: [], leaves: [], paint: paintKey(region), lift: L, windows: c.windows, upper: true });
-    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [] }); Object.assign(d, { region, lift: L, up: true }); c.doors.push(d); }
+    if (piece?.kind === 'wall') wallTile(S, tx, ty, o.placed, E, { blooms: [], leaves: [], paint: trimKey(S, tx, ty, region), wall: wallPaint(S, tx, ty), lift: L, windows: c.windows, upper: true });
+    else if (piece?.kind === 'door') { const d = doorTile(S, tx, ty, E, { blooms: [], leaves: [], paintOf: paintOf(S) }); Object.assign(d, { region, lift: L, up: true }); c.doors.push(d); }
     else if (piece?.kind === 'post') postTile(S, tx, ty, o.placed, E, 0);
     else if (piece?.kind === 'fence' || piece?.kind === 'gate') fenceTile(S, tx, ty, o.placed, E);
     else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), key => E(key), c, group, false, L);
