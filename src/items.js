@@ -480,6 +480,11 @@ export const FUEL_CAN_CL = 1000;
 const VEHICLE_ITEMS = { fuel_can: { stack: 4, fuel: FUEL_CAN_CL }, fuel_can_empty: { stack: 4 } };
 Object.assign(ITEMS, VEHICLE_ITEMS);
 defineNames(VEHICLE_ITEMS, 'item');
+// More boats (boats.js, ?masbarcos): a sailing dinghy and a fishing motorboat, built in the water as the rowing boat (vehicle
+// 'barca': explore.js target; boat: its kind)
+const BOAT_ITEMS = apagada('masbarcos') ? {} : { sailboat: { vehicle: 'barca', boat: 'sail', stack: 1 }, motorboat: { vehicle: 'barca', boat: 'motor', stack: 1 } };
+Object.assign(ITEMS, BOAT_ITEMS);
+defineNames(BOAT_ITEMS, 'item');
 // The fuel pump (fuelpump.js): built with B › Outside at an anvil; the village has one by the road from day one
 // and, with ?gasolinera on (opciones.js), the petrol station: that pump under a canopy (fuelpump.js STATION_ID, three/pump3d.js)
 const PUMP_ITEMS = { fuel_pump: { place: 'furniture' }, ...(apagada('gasolinera') ? {} : { fuel_station: { place: 'furniture' } }) };

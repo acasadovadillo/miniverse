@@ -8,6 +8,7 @@
 import { poiModel } from '../world/tower.js';
 import { WATER_Y } from './terrain.js';
 import { boatModel } from './actors.js';
+import { boatRig } from './boats3d.js';
 import { loadModel, placeLoad } from './carry3d.js';
 import { BULKY } from '../carry-items.js';
 import * as THREE from 'three';
@@ -29,6 +30,9 @@ import { yawOf } from '../art/stations.js';
 // Lo que brilla en los modelos y, apagado, con qué se dibuja
 const TWINS = new Map();   // (key → the material that draws it worn: wear3d.js)
 let BOAT = null;   // (el modelo de la barca, para las amarradas)
+// (the other kinds', boats.js: the same hull rigged, three/boats3d.js; their rigs left out of userData, so a clone does not
+// copy them through JSON)
+const BOATS = {}, boatOf = k => (!k ? (BOAT ||= boatModel()) : (BOATS[k] ||= (() => { const b = boatRig(boatModel(), k); delete b.userData.rigs; return b; })()));
 const UNLIT = { shade: 'cloth', lamp: 'white', ember: 'soot', glow: 'soot', crystal: 'crystal' };
 import { tintMats, tintOf } from './tints.js';
 import { wearKind, wearTwin, LOOK, WORN } from './wear3d.js';
@@ -319,7 +323,7 @@ export class World3D {
       else if (o.heap) this.placeModel(o.model, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);
       else if (o.crop && this.farm(scene)) this.placeModel(this.farm(scene).model(o.crop), o.x, o.y, 0, plain, c, group, false, LIFT);
       else if (o.boat) {   // (una barca amarrada; with a big thing in its bow, inside its clone: the outline takes it too)
-        const b = (BOAT ||= boatModel()).clone(true); b.position.set(o.x, WATER_Y - 0.12, o.y); b.rotation.y = o.yaw;
+        const b = boatOf(o.kind).clone(true); b.position.set(o.x, WATER_Y - 0.12, o.y); b.rotation.y = o.yaw;
         if (o.load && BULKY[o.load]) { const l = loadModel(o.load, 'bow'); placeLoad(l, o.load, 'bow'); b.add(l); }
         b.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); group.add(b); (c.boats ||= new Map()).set(o.key, b);
       }
