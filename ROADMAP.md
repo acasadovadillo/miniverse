@@ -88,9 +88,9 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Clima más realista
   - [ ] Más tipos de clima 🟡 — hay 7 (src/time.js WEATHER). Faltan clima por región o bioma, granizo, aguanieve, cambios durante el día; debe seguir siendo determinista o ir por red
   - [x] Arco iris tras la lluvia (hecho 2026-12-14: src/three/rainbow3d.js)
-  - [ ] Barro y charcos que afecten a la conducción 🟡 — el suelo se moja y el caballo va lento en pantano o tierra labrada. Faltan charcos y que la lluvia cambie el agarre
-  - [ ] Faros de noche (más luces dinámicas: cuidar el rendimiento; hoy hay 6 compartidas)
-- [ ] Día y noche más realistas 🟡 — hay hora por longitud y estaciones. Fases de la luna hechas 2026-12-14 (src/time.js moonPhase). Falta que la duración del día cambie con estación y latitud. Revisar todos los usos de isNight y darkness
+  - [x] Barro y charcos que afecten a la conducción (hecho 2026-12-14: src/puddles.js, src/three/puddles3d.js; falta que salgan en el suelo de las parcelas del pueblo)
+  - [x] Faros de noche (hecho 2026-12-14: faros automáticos al oscurecer, segunda luz prestada, faroles de la diligencia; src/carlights.js, src/three/carlights3d.js)
+- [x] Día y noche más realistas (hecho 2026-12-14: fases de la luna, y amanecer y anochecer según estación y latitud, src/time.js sunTimes; en el hemisferio sur el sol sigue pasando por el sur)
 - [ ] Rutinas de NPC complejas
   - [x] Horarios por franjas (ya existe: src/routines.js, src/neighbors.js)
   - [ ] Trabajar 🟡 — van a su puesto y atienden. Falta la animación de oficio
