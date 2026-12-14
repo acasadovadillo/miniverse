@@ -41,6 +41,7 @@ export class Rainbow {
     this.k = 0; this.want = 0; this.next = 0;
     this.wasRain = null;    // (null until the first look: joining a dry world is not the rain ending)
     this.endAt = null;      // the game clock (ms) when the rain stopped here, live
+    this.lockUntil = null;  // the op weather lock's end (Date.now ms) at the last look
     this.basis = new THREE.Matrix4(); this.ax = new THREE.Vector3(); this.ay = new THREE.Vector3(); this.az = new THREE.Vector3();
   }
   // How strong it should be now (0–1)
@@ -48,7 +49,10 @@ export class Rainbow {
     const T = game.days, v = this.view;
     if (!T || !game.player || !game.world) return 0;
     const info = T.info || {}, rain = !!info.rain, dry = !rain && !info.snow && !info.fog && T.weatherHere !== 'niebla';
-    if (this.wasRain && !rain && dry) this.endAt = T.now;
+    // (an op's lock running out ends at its shared `until`, turned to this clock, so every game starts it together)
+    const until = this.lockUntil;
+    this.lockUntil = game.weatherLock?.until ?? null;
+    if (this.wasRain && !rain && dry) this.endAt = until !== null && Date.now() >= until - 2000 ? until + (T.now - Date.now()) : T.now;
     this.wasRain = rain;
     if (!dry || cave || game.scene !== game.world || (game.indoors && !game.underGlass) || v.under) return 0;
     const s = v.skyU?.sunDir.value;
@@ -58,7 +62,7 @@ export class Rainbow {
     const seed = game.world.seed;
     let k = 0;
     if (this.endAt !== null) {
-      const t = (T.now - this.endAt) / 1000, dur = 180 + 300 * ihash(Math.floor(this.endAt / 60000), 7, seed);
+      const t = (T.now - this.endAt) / 1000, dur = 180 + 300 * ihash(T.dayIndex, 7, seed);   // (by the day, not the moment noticed)
       if (t > dur || t < 0) this.endAt = null; else k = env(t, dur);
     }
     const d = T.dayIndex;
@@ -69,6 +73,12 @@ export class Rainbow {
     return k * ek * (T.weatherHere === 'nubes' ? 0.7 : 1);
   }
   update(game, cave, dt) {
+    // (a cave or the water hides it at once, not after a slow fade over their dark background)
+    if (cave || this.view.under || (game.indoors && !game.underGlass)) {
+      this.k = this.want = 0; this.next = 0;
+      if (this.mesh) this.mesh.visible = false;
+      return;
+    }
     if ((this.next -= dt) <= 0) { this.next = 0.5; this.want = this.target(game, cave); }
     this.k += (this.want - this.k) * Math.min(1, dt * 0.8);
     if (this.k < 0.003 && !this.want) { if (this.mesh) this.mesh.visible = false; return; }
