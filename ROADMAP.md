@@ -129,9 +129,9 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Comida que se estropea (hecho 2026-12-14: pan, leche, carne, fruta, huevos, queso y guisos, src/catch.js SPOIL y src/freshness.js; las cuevas hacen de bodega, no hay hielo)
 - [ ] Medicina
   - [ ] Quitar la poción de vida (sigue en src/items.js:305, recetas y aldea minera). Decidir qué pasa con las que ya tienen los jugadores
-  - [ ] Vendas, analgésicos, antibióticos, férulas
-  - [ ] Médico o farmacia 🟡 — existe Octavio, pero solo hace cirugía estética (src/surgeon.js)
-  - [ ] Remedios con plantas
+  - [x] Vendas, analgésicos, antibióticos, férulas (hecho 2026-12-14: src/medicine.js)
+  - [x] Médico o farmacia (hecho 2026-12-14: Octavio pasa consulta y tiene farmacia, src/medic.js) 🟡 — existe Octavio, pero solo hace cirugía estética (src/surgeon.js)
+  - [x] Remedios con plantas (hecho 2026-12-14: manzanilla, menta, corteza de sauce y cataplasma de miel)
 - [ ] Durabilidad
   - [ ] Herramientas 🟡 — se gastan y se reparan en el yunque (src/gather.js, src/crafting.js). Falta que se vea en el modelo y que rindan peor. Decidir si las de nivel 1 siguen siendo infinitas
   - [x] Ropa que se desgasta, abriga menos y se repara (ya existe: src/clothing.js, src/body.js)
