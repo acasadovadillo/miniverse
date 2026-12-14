@@ -110,7 +110,7 @@ export function initShopUI(game, { onClose }) {
         if (tracked(s.id)) {   // (fish, and what is made of it: each stack has its price, by the kilo and how fresh it is)
           const p = sellPrice(s.id, s), n = s.n, i = game.inv.slots.indexOf(s), of = catchText(s);
           seen.add('fish:' + i);
-          const el = row(itemIconUrl(s.id), t('shop.stack', { item: ITEMS[s.id].name, n }), [t('shop.each', { price: p }), of].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sellStack(s, 1, p), true], [t('shop.sell_all'), () => sellStack(s, n, p), n > 1]]);
+          const el = row(itemIconUrl(s.id), t('shop.stack', { item: ITEMS[s.id].name, n }), [t('shop.each', { price: p }), of].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sellStack(s, 1, p), p > 0], [t('shop.sell_all'), () => sellStack(s, n, p), n > 1 && p > 0]]);
           catchMark(el, s);
           continue;
         }
