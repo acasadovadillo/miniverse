@@ -6606,5 +6606,10 @@
  "phone.weather.ventisca": "Blizzard",
  "phone.weather.granizo": "Hail",
  "phone.weather.aguanieve": "Sleet",
- "phone.call.says": "{name}: “{line}”"
+ "phone.call.says": "{name}: “{line}”",
+ "gui.settings.row.bloom": "Bloom",
+ "gui.settings.row.bloom.off": "Off",
+ "gui.settings.row.bloom.soft": "Soft",
+ "gui.settings.row.bloom.normal": "Normal",
+ "gui.settings.desc.bloom": "A soft glow round lamps, lit windows, fire and the sun on the water. Off costs nothing; Soft and Normal cost a little on weak graphics."
 }

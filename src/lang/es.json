@@ -6950,5 +6950,10 @@
  "phone.weather.ventisca": "Ventisca",
  "phone.weather.granizo": "Granizo",
  "phone.weather.aguanieve": "Aguanieve",
- "phone.call.says": "{name}: «{line}»"
+ "phone.call.says": "{name}: «{line}»",
+ "gui.settings.row.bloom": "Resplandor",
+ "gui.settings.row.bloom.off": "No",
+ "gui.settings.row.bloom.soft": "Suave",
+ "gui.settings.row.bloom.normal": "Normal",
+ "gui.settings.desc.bloom": "Un halo suave alrededor de faroles, ventanas encendidas, fuego y el sol en el agua. Sin él no cuesta nada; Suave y Normal cuestan un poco en gráficas modestas."
 }

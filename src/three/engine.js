@@ -17,7 +17,7 @@ import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
 import { latOf } from '../world/planet.js';
-import { Settings, GFX } from '../settings.js';
+import { Settings, GFX, BLOOM_K } from '../settings.js';
 import { paneFrame } from './glass3d.js';
 import { Terrain, WATER_Y, WET, RAIN, CAUST, PUDDLE, groundDetail } from './terrain.js';
 import { PuddleFx, PUDDLES_ON } from './puddles3d.js';
@@ -70,6 +70,10 @@ import { reportFault } from '../faults.js';
 import { vaultTilt } from '../speedvault.js';
 import { UP_H } from '../world/storey.js';
 import { Rainbow } from './rainbow3d.js';
+import { Bloom } from './bloom.js';
+// Bloom (?bloom=0: none, as before; ?q=low: none either): the glow pass after the frame, three/bloom.js; how strong, from the
+// settings (GFX.bloom). With it on, the Low preset also halves the sun's shadow map (read at startup: after a reload)
+const BLOOM = !apagada('bloom');
 const RAINBOW = !apagada('arcoiris');   // (?arcoiris=0: no rainbow after the rain)
 const MOON_PHASES = !apagada('fasesluna');   // (?fasesluna=0: the full moon every night, as before; time.js moonPhase)
 const DAY_LENGTH = !apagada('duraciondia');   // (?duraciondia=0: the old fixed day, time.js DAY_LENGTH: the moon's lit side as before)
@@ -284,7 +288,8 @@ export class View3D {
   makeLights() {
     const sun = (this.sun = new THREE.DirectionalLight('#fff0d8', 2.8));
     sun.castShadow = true;
-    sun.shadow.mapSize.set(LOW_Q ? 1024 : 2048, LOW_Q ? 1024 : 2048);
+    const shadowLow = LOW_Q || (BLOOM && Settings.preset === 'low');
+    sun.shadow.mapSize.set(shadowLow ? 1024 : 2048, shadowLow ? 1024 : 2048);
     // (de profundidad, lo justo alrededor de lo que se ve: lo que está más lejos hacia el sol no da sombra aquí)
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 18, far: 84 });
     sun.shadow.bias = -0.0004;
@@ -1017,7 +1022,7 @@ export class View3D {
     peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
     r.render(this.scene, this.camera);
     contactOn(false);
-    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawOutline(); return; }
+    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     this.scene.overrideMaterial = SILHOUETTE;
@@ -1027,7 +1032,15 @@ export class View3D {
     if (mats.length) r.render(this.scene, this.camera);
     peopleOn(false);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
+    this.drawBloom();
     this.drawOutline();
+  }
+  // The glow round what is bright (three/bloom.js), over the finished frame and before the aim's mark: made the first time it
+  // is wanted, never with ?bloom=0 or ?q=low
+  drawBloom() {
+    if (!BLOOM || LOW_Q || this.bloomFailed || !(GFX.bloom > 0)) return;
+    // (a fault turns it off until the page is reloaded: not one report a frame)
+    try { (this.bloom ||= new Bloom(this.renderer)).draw(GFX.bloom, this.cave ? 1 : this.night, GFX.bloom > BLOOM_K.soft ? 'normal' : 'soft'); } catch (e) { this.bloomFailed = true; reportFault(e, 'Bloom.draw'); }
   }
   // What is aimed at with the cursor (game.highlight), marked: a white dot in its middle (ui/aimdot.js; the key and what it
   // does go to its right, ui/prompts.js), or with ?contorno=0 the yellow outline of before. Not a mark on the ground

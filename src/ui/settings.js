@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion } from '../opciones.js';
@@ -48,6 +48,8 @@ export const settingsRows = {
     // one by one), how far the clear haze lets you see (three/engine.js) and a frame cap (game.js run: fewer frames, less heat)
     { id: 'preset', group: G + 'graphics', values: vals('preset', ...Object.keys(PRESETS)), get: () => Settings.preset, set: v => Settings.setPreset(v), def: 'medium', other: R + 'preset.custom', show: MENU },
     { id: 'view_dist', group: G + 'graphics', key: 'viewDist', values: vals('view_dist', ...Object.keys(VIEW_K)), get: () => (VIEW_K[Settings.v.viewDist] ? Settings.v.viewDist : 'normal'), show: MENU },
+    // The glow round lamps, lit windows, fire and the sun on the water (three/bloom.js; ?bloom=0: no row, no glow)
+    { id: 'bloom', group: G + 'graphics', key: 'bloom', values: vals('bloom', ...Object.keys(BLOOM_K)), get: () => (typeof Settings.v.bloom === 'string' && Object.hasOwn(BLOOM_K, Settings.v.bloom) ? Settings.v.bloom : 'soft'), show: () => MENU() && !apagada('bloom') },
     { id: 'fps_cap', group: G + 'graphics', key: 'fpsCap', values: FPS_CAPS.map(n => [n, n ? () => t(R + 'fps_cap.n', { n }) : R + 'fps_cap.off']), get: () => (FPS_CAPS.includes(+Settings.v.fpsCap) ? +Settings.v.fpsCap : 0), show: MENU },
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves

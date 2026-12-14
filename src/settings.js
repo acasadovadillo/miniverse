@@ -34,17 +34,24 @@ import { apagada } from './opciones.js';
 const KEY = 'pueblo-brotes:ajustes';
 const VOLUMES = ['master', 'music', 'sfx', 'voices', 'musicOn', 'musicMode'];
 const MENU = !apagada('opcionesmenu');
+// Bloom (?bloom=0: none, and the presets as before): 'off', 'soft' or 'normal', how strong the glow round what is brighter than
+// the rest is (three/bloom.js; GFX.bloom, 0 off). The presets set it too: off on Low, soft on Medium, normal on High
+const BLOOM = !apagada('bloom');
+export const BLOOM_K = { off: 0, soft: 0.45, normal: 0.8 };
 export const VIEW_K = { near: 0.7, normal: 1, far: 1.25 };
 export const FPS_CAPS = [30, 60, 0];
 // The graphics presets: what each sets (ui/settings.js shows «Custom» when the three do not match one)
 export const PRESETS = { low: { scale: 3, people: 'performance', viewDist: 'near' }, medium: { scale: 'auto', people: 'balanced', viewDist: 'normal' }, high: { scale: 1, people: 'quality', viewDist: 'far' } };
+if (BLOOM) { PRESETS.low.bloom = 'off'; PRESETS.medium.bloom = 'soft'; PRESETS.high.bloom = 'normal'; }
+// The bloom in use: anything unknown reads 'soft' (the Medium one)
+const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0 };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
-  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false });
+  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}) });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
@@ -63,7 +70,7 @@ export const Settings = {
   // The graphics preset that matches scale, people and viewDist now, or null (custom)
   get preset() {
     const v = this.v, vd = VIEW_K[v.viewDist] ? v.viewDist : 'normal', pp = ['performance', 'quality'].includes(v.people) ? v.people : 'balanced';
-    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd) return id;
+    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom))) return id;
     return null;
   },
   setPreset(id) {
@@ -91,6 +98,7 @@ export const Settings = {
     CAM.sens = MENU && sens >= 0.1 && sens <= 2 ? sens : 1;
     CAM.invY = MENU && v.invertY === true;
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
+    GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx });   // (off: as loud as the effects, as before)
     Music.enabled = v.musicOn;
