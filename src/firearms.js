@@ -18,6 +18,9 @@
 // the law office issues them, law.js counts) and never to a child. Per player: what is loaded is kept in save.firearms
 // ({ rifle: n, shotgun: n }); nothing of the world changes.
 //   firearms.press() (gather.js use), firearms.reload(), firearms.target(p, held, def), firearms.counterAction(o, pick) (game.js)
+// What is seen of a shot (?armas=0: none of it): shots counts them (three/fx.js: the muzzle flash, a borrowed light and a puff
+// of smoke at the gun's tip), camKick the camera's kick up (three/engine.js, easing back; off with the camera shake setting)
+// and aimK the gun raised to the shoulder (three/actors.js hold) while the button is held and a moment after a shot
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
@@ -25,6 +28,7 @@ import { hud } from './ui/hud.js';
 import { PREY, zoneOf } from './hunt.js';
 import { distOf, nearX, wrapX, WATER_Y } from './world/planet.js';
 import { aimCenter } from './camera.js';
+import { keys } from './input.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 
@@ -32,14 +36,17 @@ export const ARMS_ON = !apagada('armas');
 // mag: rounds in it; cycle: s between two shots; reload: s to load it all; range: m; pellets per shot; spread: rad (each
 // pellet's cone, or the rifle's own error); dmg: per pellet, as an arrow's (hunt.js ARROW_MAX 6 at most, by the host); mob: per
 // pellet against a creature; loud: presence.js noise (a bark is 1.5); scare: m within which the wild animals bolt; kick: rad of
-// spread one shot adds to the next (it settles at KICK_BACK a second)
+// spread one shot adds to the next (it settles at KICK_BACK a second); cam: rad the camera kicks up
 export const GUNS = {
-  rifle: { k: 'rifle', item: 'hunting_rifle', ammo: 'rifle_cartridge', mag: 5, cycle: 1.1, reload: 3, range: 160, pellets: 1, spread: 0.003, dmg: 6, mob: 14, loud: 3, scare: 110, kick: 0.04 },
-  shotgun: { k: 'shotgun', item: 'shotgun', ammo: 'shotgun_shell', mag: 2, cycle: 0.3, reload: 2, range: 40, pellets: 9, spread: 0.05, dmg: 1.2, mob: 2.5, loud: 2.6, scare: 80, kick: 0.07 },
+  rifle: { k: 'rifle', item: 'hunting_rifle', ammo: 'rifle_cartridge', mag: 5, cycle: 1.1, reload: 3, range: 160, pellets: 1, spread: 0.003, dmg: 6, mob: 14, loud: 3, scare: 110, kick: 0.04, cam: 0.03 },
+  shotgun: { k: 'shotgun', item: 'shotgun', ammo: 'shotgun_shell', mag: 2, cycle: 0.3, reload: 2, range: 40, pellets: 9, spread: 0.05, dmg: 1.2, mob: 2.5, loud: 2.6, scare: 80, kick: 0.07, cam: 0.045 },
 };
 const BV = 400, GRAV = 9.8, STEP = 1;            // the bullet's speed (m/s) for the aim, the drop, the march
 const DROP = GRAV * STEP / (BV * BV);           // what the direction bends down each step
 const MOVE_SPREAD = 0.025, CROUCH_K = 0.6, KICK_BACK = 0.12, KICK_MAX = 0.12, TOP_UP_S = 3, FALL_K = 0.25;
+// (the camera's kick: at most CAM_MAX rad, easing back at CAM_BACK /s; the shoulder pose: AIM_HOLD s after a shot, eased in
+// and out at AIM_EASE /s)
+const CAM_MAX = 0.1, CAM_BACK = 9, AIM_HOLD = 1.6, AIM_EASE = 10;
 const HEAR_PEOPLE = 45, AIMED_NEAR = 1.6, CRIME_GAP = 10, SAY_GAP = 20;
 export const GUNFIRE = { village: 60, aimed: 300 };   // the fines (law.js crime 'gunfire': lawrules.js)
 export const COUNTER_ID = 'gun_counter';
@@ -48,8 +55,8 @@ const childP = p => !!(p && (p.kid || p.child || p.look?.child || p.look?.age ==
 const P = [0, 0, 0], D = [0, 0, 0];             // (the march's point and direction: reused)
 
 export class Firearms {
-  constructor(game) { this.game = game; this.on = ARMS_ON; this.raw = undefined; this.hits = new Map(); this.start = [0, 0, 0]; this.clear(); }
-  clear() { this.loaded = { rifle: 0, shotgun: 0 }; this.cool = 0; this.kick = 0; this.last = -Infinity; this.reloading = null; this.crimeAt = -Infinity; this.sayAt = -Infinity; }
+  constructor(game) { this.game = game; this.on = ARMS_ON; this.raw = undefined; this.hits = new Map(); this.start = [0, 0, 0]; this.shots = 0; this.clear(); }
+  clear() { this.loaded = { rifle: 0, shotgun: 0 }; this.cool = 0; this.kick = 0; this.last = -Infinity; this.reloading = null; this.crimeAt = -Infinity; this.sayAt = -Infinity; this.camKick = 0; this.aimK = 0; }
   reset(save) {
     this.clear();
     const s = save?.firearms;
@@ -103,7 +110,10 @@ export class Firearms {
     const g = this.game, G = this.gun();
     if (this.cool > 0) this.cool -= dt;
     if (this.kick > 0) this.kick = Math.max(0, this.kick - KICK_BACK * dt);
-    if (!G || !g.player) { this.reloading = null; return; }
+    if (this.camKick > 0) this.camKick = this.camKick < 1e-4 ? 0 : this.camKick * Math.exp(-CAM_BACK * dt);
+    const p = g.player, aim = !!(G && p && g.mode === 'play' && !this.reloading && !p.swim && !p.mount && !g.vehicles?.seat && (keys.use || g.time - this.last < AIM_HOLD));
+    if (aim || this.aimK > 0) this.aimK = aim ? Math.min(1, this.aimK + AIM_EASE * dt) : Math.max(0, this.aimK - AIM_EASE * dt);
+    if (!G || !p) { this.reloading = null; return; }
     const R = this.reloading;
     if (R) {
       if (R.k !== G.k || g.mode !== 'play' || g.player.swim) { this.reloading = null; return; }
@@ -157,6 +167,7 @@ export class Firearms {
     if (!g.inv.infinite) g.gather.wearOut();
     g.combat?.exert?.(0.05);
     this.kick = Math.min(KICK_MAX, this.kick + G.kick);
+    this.camKick = Math.min(CAM_MAX, this.camKick + G.cam); this.shots++;
     this.bang(1);
     this.loud(G, p.x, p.y);
     if (sc === g.world) {

@@ -82,8 +82,12 @@ const DRIPS = 28, DRIP_RATE = 2.5, DRIP_R = 12, DRIP_WET = 0.6;
 // desert, powder on snow), at most KICKS alive, each KICK_LIFE s; and in the cold a horse's breath from its nostrils, every
 // HORSE_PUFF s standing and every HORSE_PUFF_HARD s while it gallops or is winded (the people's breath pool, PUFFS)
 const KICKS = 16, KICK_LIFE = 1.4, HORSE_PUFF = 3.4, HORSE_PUFF_HARD = 1.05;
-export const KICK_COLOR = { dust: '#9a8a6c', sand: '#c9b893', snow: '#f1f3f6' };
+export const KICK_COLOR = { dust: '#9a8a6c', sand: '#c9b893', snow: '#f1f3f6', smoke: '#c2c2c6' };   // (smoke: a gun's, muzzleFlash)
 const KICK_RGB = Object.fromEntries(Object.entries(KICK_COLOR).map(([k, c]) => [k, new THREE.Color(c)]));   // (parsed once: not a string a frame)
+// A gun's shot (firearms.js shots; ?armas=0: never made): at the muzzle a hot sprite and one of the engine's pooled lights
+// borrowed for FLASH_FRAMES frames, shrinking; FLASH_LIGHT its light; then a puff of smoke drifting ahead (kick, 'smoke')
+const ARMS_ON = !apagada('armas'), FLASH_FRAMES = 3, FLASH_SIZE = 0.42;
+const FLASH_LIGHT = { color: '#ffc070', range: 7, intensity: 14 };
 
 // Which way a wall, a door or a fence in this tile runs (0: along x), from what it joins
 function wallYaw(scene, tx, ty) {
@@ -208,7 +212,45 @@ export class Fx {
   // the horse goes (fx, fz); kind: dust, sand or snow
   kick(x, y, z, fx, fz, kind, t = this.t || 0) {
     if (this.kicks.length >= KICKS) this.kicks.shift();
-    this.kicks.push({ x, y, z, vx: -fx * (0.5 + Math.random() * 0.4) + (Math.random() - 0.5) * 0.5, vz: -fz * (0.5 + Math.random() * 0.4) + (Math.random() - 0.5) * 0.5, roll: Math.random() * 6.28, t0: t, c: KICK_COLOR[kind] || KICK_COLOR.dust, rgb: KICK_RGB[kind] || KICK_RGB.dust, s: kind === 'snow' ? 0.85 : 1 });
+    this.kicks.push({ x, y, z, vx: -fx * (0.5 + Math.random() * 0.4) + (Math.random() - 0.5) * 0.5, vz: -fz * (0.5 + Math.random() * 0.4) + (Math.random() - 0.5) * 0.5, roll: Math.random() * 6.28, t0: t, c: KICK_COLOR[kind] || KICK_COLOR.dust, rgb: KICK_RGB[kind] || KICK_RGB.dust, s: kind === 'snow' ? 0.85 : kind === 'smoke' ? 0.6 : 1 });
+  }
+  // The flash of the player's own shot (firearms.js shots, counted): a sprite and a borrowed light at the gun's muzzle (the tip
+  // actors.js gunModel marks) for a few frames, and a puff of smoke; all made once, at the first shot
+  muzzleFlash(game, playing, t) {
+    const F = game.firearms;
+    if (F && F.shots !== this.shotsSeen) {
+      const fresh = this.shotsSeen !== undefined;
+      this.shotsSeen = F.shots;
+      const tip = fresh && playing ? this.view.actors.player?.hand?.children[0]?.userData.muzzle : null;
+      if (tip) {
+        const f = this.flash ||= this.makeFlash();
+        tip.getWorldPosition(v3); V3B.setFromMatrixColumn(tip.parent.matrixWorld, 1).normalize();
+        f.sprite.position.copy(v3).addScaledVector(V3B, 0.06); f.sprite.material.rotation = Math.random() * 6.28;
+        f.light.x = v3.x; f.light.y = v3.y; f.light.z = v3.z; f.n = FLASH_FRAMES;
+        if (!this.view.cave) this.kick(v3.x, v3.y - 0.08, v3.z, -V3B.x, -V3B.z, 'smoke', t);
+      }
+    }
+    const M = this.flash;
+    if (!M) return;
+    const L = this.view.actors.lights, i = L.indexOf(M.light);
+    if (M.n > 0 && playing) {
+      const k = M.n / FLASH_FRAMES;
+      M.sprite.visible = true; M.sprite.scale.setScalar(FLASH_SIZE * (0.55 + 0.45 * k));
+      M.light.intensity = FLASH_LIGHT.intensity * k;
+      if (i < 0) L.push(M.light);
+      M.n--;
+    } else {
+      M.n = 0;
+      if (M.sprite.visible) M.sprite.visible = false;
+      if (i >= 0) L.splice(i, 1);
+    }
+  }
+  makeFlash() {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex('copo'), color: '#ffd890', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    sprite.visible = false; sprite.renderOrder = 6; sprite.frustumCulled = false; this.group.add(sprite);
+    // (as a vehicle's headlamps: first among the borrowed lights, no rooms worked out for it, no halo of its own)
+    const light = { x: 0, y: 0, z: 0, color: FLASH_LIGHT.color, range: FLASH_LIGHT.range, intensity: 0, always: true, noRoom: true, borrow: true, halo: 0 };
+    return { sprite, light, n: 0 };
   }
   updateKicks(playing, t) {
     const K = this.kicks;
@@ -300,6 +342,7 @@ export class Fx {
     this.updateBubbles(game, playing);
     this.updateDivers(game, scene, playing, dt, t);
     this.updateBody(game, scene, playing, dt, t);
+    if (ARMS_ON) this.muzzleFlash(game, playing, t);
     this.updateKicks(playing && !this.view.cave, t);
     // (the red at the edges: a moment when hurt; and in a fist fight with your guard up, under half your fight health, a lasting
     // tint as deep as it is low, brawl.js, plan C6. Written only when it changes)
