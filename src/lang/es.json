@@ -7056,5 +7056,14 @@
  "tale.doc.sister.title": "La carta de Tomás a su hermana",
  "tale.doc.sister": "Remedios: si te llega esto, no creas lo que digan. No me he ahogado y no he huido de la deuda. | Para pagar a Mora llevo meses descargándole cajas los jueves por la noche, en la cala de debajo del faro. Café y tabaco, me dijo, y yo no pregunté. | El jueves pasado se abrió una caja. No era café. Mañana voy a la guardia. | Lo he apuntado todo en el libro: fechas, barcas, nombres. Si me pasa algo, está donde el farero guarda su luz. No vengas a buscarme. — Tomás",
  "tale.doc.ledger.title": "El libro de cuentas de Tomás Ferrer",
- "tale.doc.ledger": "Dos años de jueves, con la letra cuidadosa de Tomás: fechas, cajas, barcas e iniciales. Las mismas una y otra vez: E. M. | Y otra, sin nombre: «el de Brotes lleva el farol». | La última anotación: «Jueves. Doce cajas. Se abrió una: fusiles, no café. Mañana, a Peral»."
+ "tale.doc.ledger": "Dos años de jueves, con la letra cuidadosa de Tomás: fechas, cajas, barcas e iniciales. Las mismas una y otra vez: E. M. | Y otra, sin nombre: «el de Brotes lleva el farol». | La última anotación: «Jueves. Doce cajas. Se abrió una: fusiles, no café. Mañana, a Peral».",
+ "gui.settings.group.controller": "Mando",
+ "gui.settings.row.pad_dead_l": "Zona muerta del stick izquierdo",
+ "gui.settings.desc.pad_dead_l": "Cuánto hay que inclinar el stick izquierdo para moverte. Súbela si tu personaje se mueve solo.",
+ "gui.settings.row.pad_dead_r": "Zona muerta del stick derecho",
+ "gui.settings.desc.pad_dead_r": "Cuánto hay que inclinar el stick derecho para girar la cámara. Súbela si la vista se desliza sola.",
+ "gui.settings.row.pad_invert_y": "Invertir eje Y (mando)",
+ "gui.settings.desc.pad_invert_y": "Al subir el stick derecho se mira hacia abajo, y al bajarlo, hacia arriba. Aparte del ajuste del ratón.",
+ "gui.settings.row.pad_rumble": "Vibración",
+ "gui.settings.desc.pad_rumble": "Una vibración corta y suave al recibir un golpe, disparar o cuando pica un pez, si tu mando la tiene."
 }

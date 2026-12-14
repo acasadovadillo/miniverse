@@ -236,6 +236,8 @@ export class ToolWheel {
     }
     this.mark();
   }
+  // (?mando) A gamepad's stick, x and y of 1: its direction picks, as the mouse's past the dead zone (0, 0: the dot back home)
+  aimAt(x, y) { if (!this.isOpen) return; this.sx = this.sy = 0; this.move(x * STICK, y * STICK); }
   // The mouse wheel: one slot more or less, and the stick back to the middle
   step(d) {
     if (!this.isOpen) return;

@@ -188,6 +188,7 @@ export class Combat {
     if (!this.scene.blocked(nx, ny)) { p.x = nx; p.y = ny; }
     this.paint();
     Audio.noiseHit(260, 0.15, 0.4);
+    g.pad?.rumble?.(0.4, 0.3, 140);   // (?mando: a short, weak rumble)
     g.flashHurt = g.time + 0.25;
     if (this.hp <= 0) this.faint();
   }

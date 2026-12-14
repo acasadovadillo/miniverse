@@ -134,6 +134,7 @@ export class Firearms {
     const g = this.game, p = g.player, sc = g.scene, A = g.archery;
     if (!sc || !A) return;
     this.loaded[G.k]--; this.cool = G.cycle; this.last = g.time;
+    g.pad?.rumble?.(G.k === 'shotgun' ? 0.5 : 0.4, 0.35, 90);   // (?mando: the kick, short and weak)
     const { d, from } = A.aim(p, BV), start = this.start;
     // (with no crosshair and no cursor the bow lobs a little upwards: a gun is held level)
     if (!aimCenter() && !g.mouse?.in) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }

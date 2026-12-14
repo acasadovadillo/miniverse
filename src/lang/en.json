@@ -6711,5 +6711,14 @@
  "tale.doc.sister.title": "Tomás's letter to his sister",
  "tale.doc.sister": "Remedios: if this reaches you, don't believe what they say. I haven't drowned and I haven't run from the debt. | To pay Mora I have been unloading crates for him on Thursday nights, at the cove below the lighthouse. Coffee and tobacco, he said, and I didn't ask. | Last Thursday a crate split open. It wasn't coffee. Tomorrow I am going to the guard. | I have written everything in the book: dates, boats, names. If anything happens to me, it is where the keeper keeps his light. Don't come looking for me. — Tomás",
  "tale.doc.ledger.title": "Tomás Ferrer's ledger",
- "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»"
+ "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»",
+ "gui.settings.group.controller": "Controller",
+ "gui.settings.row.pad_dead_l": "Left stick dead zone",
+ "gui.settings.desc.pad_dead_l": "How far the left stick must tilt before you move. Raise it if your character creeps on their own.",
+ "gui.settings.row.pad_dead_r": "Right stick dead zone",
+ "gui.settings.desc.pad_dead_r": "How far the right stick must tilt before the camera turns. Raise it if the view drifts by itself.",
+ "gui.settings.row.pad_invert_y": "Invert Y (controller)",
+ "gui.settings.desc.pad_invert_y": "Pushing the right stick up looks down, and down looks up. Apart from the mouse's setting.",
+ "gui.settings.row.pad_rumble": "Vibration",
+ "gui.settings.desc.pad_rumble": "A short, gentle rumble when you take a hit, fire a gun or a fish bites, if your controller has it."
 }

@@ -290,6 +290,7 @@ export class Fishing {
     s.side = Math.random() < 0.5 ? -1 : 1;
     s.sound = -1;
     if (s.bite === 'slam') this.bob(true);
+    if (!apagada('forcejeo')) this.game.pad?.rumble?.(s.bite === 'slam' ? 0.3 : 0.1, 0.25, 120);   // (?mando: the bite felt in the rod)
   }
   // (a real bite, from fishing level 4, is heard a little lower than a nibble: something learnt)
   bob(deep = false) {

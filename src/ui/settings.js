@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion } from '../opciones.js';
@@ -31,6 +31,7 @@ const forced = (param, on) => () => (on() ? { key: 'gui.settings.forced', params
 const volume = key => ({ bar: true, get: () => Math.round(Settings.v[key] * 100), set: v => Settings.set(key, v / 100), def: Math.round(DEFAULTS[key] * 100) });
 // The options menu (ROADMAP FASE 6; ?opcionesmenu=0 hides these rows, as before: settings.js)
 const MENU = () => !apagada('opcionesmenu');
+const PAD = () => !apagada('mando');
 export const settingsRows = {
   game: [
     // (its heading in both languages: whoever finds the game in one they do not read knows where it is. English is still
@@ -42,6 +43,11 @@ export const settingsRows = {
     // Riding (Plan R4-1): the horse's real weight, or quicker turns and stops
     { id: 'hints', group: G + 'help', key: 'hints' },
     { id: 'remarks', group: G + 'help', key: 'remarks', show: () => !apagada('comentarios') },
+    // The controller (src/gamepad.js; ?mando=0: no rows): each stick's dead zone (5-50 %), its own invert Y and its rumble
+    ...['padDeadL', 'padDeadR'].map((k, i) => ({ id: i ? 'pad_dead_r' : 'pad_dead_l', group: G + 'controller', bar: true, min: 5, max: 50, step: 1, format: n => `${n} %`,
+      get: () => Math.round(padDead(k) * 100), set: v => Settings.set(k, v / 100), def: Math.round(PAD_DEAD[k][2] * 100), show: PAD })),
+    { id: 'pad_invert_y', group: G + 'controller', key: 'padInvertY', show: PAD },
+    { id: 'pad_rumble', group: G + 'controller', key: 'padRumble', show: PAD },
   ],
   display: [
     // Graphics: a preset that sets resolution, character quality and view distance together («Custom» when they were changed
