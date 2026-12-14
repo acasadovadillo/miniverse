@@ -15,6 +15,7 @@ import { randomId } from './carry-items.js';
 import { HOLD_X } from './input.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
+import { boatKind, boatItem } from './boats.js';
 
 const REACH = 2.6, BEHIND = 0.7;   // desde dónde se sube y a qué distancia del que rema se va sentado
 const DEEP_BOARD = 0.3;   // (m of dive, entities.js: deeper than this, no boat is offered)
@@ -89,9 +90,10 @@ export class Crew {
     // (from a cart's bench: down to the ground beside it, never into a boat, even fording a river)
     if (p.cartSeat) { p.cartSeat = false; if (spot) [p.x, p.y] = spot; Audio.door(); return; }
     // (quien remaba ha bajado a tierra y tú también: la barca se queda amarrada donde ibas; él no la amarró, yendo tú)
-    if (spot && d && !d.boat && g.world.water(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d));
+    // (which boat it was and its fuel, the driver's: boats.js, told in their state, live.js bk bf)
+    if (spot && d && !d.boat && g.world.water(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d), undefined, undefined, d.boatKind, d.boatFuel ?? p.boatFuel);
     if (spot) [p.x, p.y] = spot;
-    else if (g.world.water(p.x, p.y)) { p.boat = true; hud.toast('Ahora remas tú'); }
+    else if (g.world.water(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast('Ahora remas tú'); }
     Audio.door();
   }
   // ---------- tu barca ----------
@@ -101,8 +103,9 @@ export class Crew {
     const p = this.p, w = this.game.world, ax = p.x + p.face.x * 1.1, ay = p.y + p.face.y * 1.1;
     const free = (x, y) => !w.water(x, y) && !w.blocked(x, y) && !w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3);
     const spot = free(ax, ay) ? [ax, ay] : this.land();
-    if (!spot) return this.hasMate() ? { text: 'En la barca', run: () => hud.toast('Acércate a la orilla para bajar') } : { text: 'Tirarse al agua', run: () => this.dive() };
-    return { text: 'Bajar a tierra', run: () => this.disembark(spot), ride: true };
+    if (!spot) { const alt = this.game.boats?.refuelAlt(); return this.hasMate() ? { text: 'En la barca', run: () => hud.toast('Acércate a la orilla para bajar'), ...(alt ? { alt } : {}) } : { text: 'Tirarse al agua', run: () => this.dive(), ...(alt ? { alt } : {}) }; }
+    const alt = this.game.boats?.refuelAlt();   // (a can of diesel into a motorboat's tank: boats.js)
+    return { text: 'Bajar a tierra', run: () => this.disembark(spot), ride: true, ...(alt ? { alt } : {}) };
   }
   // Lejos de tierra: al agua, por la borda (a un lado), y la barca se queda amarrada donde está (se vuelve a ella nadando)
   // (rowing with a big thing in the bow: it stays in the moored boat, with its mark, d.boatLoad: carry.js toBoat)
@@ -110,7 +113,7 @@ export class Crew {
     const g = this.game, p = this.p, yaw = this.turn(p), sx = Math.cos(yaw), sy = -Math.sin(yaw);
     if (p.aboard) p.aboard = null;
     else {
-      const n = g.carry?.held ? randomId() : undefined, id = g.world.moorBoat(p.x, p.y, yaw, n);
+      const n = g.carry?.held ? randomId() : undefined, id = g.world.moorBoat(p.x, p.y, yaw, n, undefined, p.boatKind, p.boatFuel);
       p.boat = false;
       if (n) g.carry.toBoat(id, n, p.x, p.y);
       g.carry?.syncArms();
@@ -123,7 +126,7 @@ export class Crew {
   disembark(spot) {
     const g = this.game, p = this.p, at = [p.x, p.y], yaw = this.turn(p);
     p.boat = false; [p.x, p.y] = spot; p.vx = p.vy = 0;
-    if (!this.hasMate()) g.world.moorBoat(at[0], at[1], yaw);   // (con pasajero, se la queda él: ver leave)
+    if (!this.hasMate()) g.world.moorBoat(at[0], at[1], yaw, undefined, undefined, p.boatKind, p.boatFuel);   // (con pasajero, se la queda él: ver leave)
     g.carry?.syncArms();   // (a big thing in the bow: back to the arms)
     Audio.door();
     g.onSave?.();
@@ -136,7 +139,7 @@ export class Crew {
     const load = g.carry?.loadOf(b), at = [p.x, p.y];
     if (!g.world.unmoorBoat(b)) return;   // (se la ha llevado otro)
     this.untied(b, 'row', at);
-    Object.assign(p, { boat: true, x: b.x, y: b.y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, wading: false });
+    Object.assign(p, { boat: true, boatKind: boatKind(b.kind), boatFuel: b.fuel || 0, x: b.x, y: b.y, vx: 0, vy: 0, z: 0, vz: 0, crouch: false, wading: false });
     if (load) g.carry.fromBoat(b, false, load);
     g.carry?.syncArms();
     Audio.door();
@@ -149,13 +152,13 @@ export class Crew {
     if (!g.world.unmoorBoat(b)) return;
     this.untied(b, 'parts');
     if (load) g.carry.fromBoat(b, true, load);   // (its big thing, on the shore: never lost)
-    for (const [m, n] of BUILDABLE.barca?.cost || []) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); }
+    for (const [m, n] of BUILDABLE[boatItem(b.kind)]?.cost || BUILDABLE.barca?.cost || []) { const left = g.inv.add(m, n); if (left) g.gather.throwOut(m, left); }
     Audio.pickup();
     g.onSave?.();
   }
   // (a guest) A moored boat untied here, to row it or take it apart: remembered a moment, in case whoever runs the world says
   // another took it first (lost)
-  untied(b, kind, at = null) { const L = this.game.live; this.took = BOATS_ON && L?.guest && L.joined ? { id: b.id, kind, at, t: this.game.time } : null; }
+  untied(b, kind, at = null) { const L = this.game.live; this.took = BOATS_ON && L?.guest && L.joined ? { id: b.id, kind, at, t: this.game.time, bk: b.kind } : null; }
   // (a guest) Whoever runs the world says these boats were not there to untie (live.js 'boatno'): rowing one, back to where
   // you stood; taken apart, its materials go back (what is left of them)
   lost(ids) {
@@ -163,19 +166,19 @@ export class Crew {
     if (!T || !Array.isArray(ids) || !ids.includes(T.id) || !(g.time - T.t <= LOST_WAIT)) return false;
     this.took = null;
     if (T.kind === 'row' && p?.boat && !p.aboard) { p.boat = false; if (T.at) [p.x, p.y] = T.at; p.vx = p.vy = 0; g.carry?.syncArms(); }
-    else if (T.kind === 'parts') for (const [m, n] of BUILDABLE.barca?.cost || []) g.inv.remove(m, Math.min(n, g.inv.count(m)));
+    else if (T.kind === 'parts') for (const [m, n] of BUILDABLE[boatItem(T.bk)]?.cost || BUILDABLE.barca?.cost || []) g.inv.remove(m, Math.min(n, g.inv.count(m)));
     else return false;
     hud.toast(t('boat.taken_first'), 'warn'); Audio.error?.();
     return true;
   }
-  mooredAction(b) { const C = this.game.carry; return { text: C?.dropFirst('boat') || C?.boatGuardText(b) || 'Subir a la barca', run: () => this.embark(b), ride: true, alt: { text: 'Desmontar la barca', hold: HOLD_X, run: () => this.dismantle(b) } }; }
+  mooredAction(b) { const C = this.game.carry, k = boatKind(b.kind); return { text: C?.dropFirst('boat') || C?.boatGuardText(b) || (k ? t(`boat.board.${k}`) : 'Subir a la barca'), run: () => this.embark(b), ride: true, alt: { text: k ? t(`boat.dismantle.${k}`) : 'Desmontar la barca', hold: HOLD_X, run: () => this.dismantle(b) } }; }
   // Dying while rowing (combat.js, before keepInventory is looked at): the boat stays moored where you are (it used to be
   // lost). Without keep, a big thing stays in it (not into the water); with keep, it stays in your arms
   onDeath(keep) {
     const g = this.game, p = this.p;
     if (!p?.boat || p.aboard || g.scene !== g.world) return;
     if (this.hasMate()) { p.boat = false; return; }   // (the passenger gets it: see leave)
-    const n = !keep && g.carry?.held ? randomId() : undefined, id = g.world.moorBoat(p.x, p.y, this.turn(p), n);
+    const n = !keep && g.carry?.held ? randomId() : undefined, id = g.world.moorBoat(p.x, p.y, this.turn(p), n, undefined, p.boatKind, p.boatFuel);
     p.boat = false;
     if (n) g.carry.toBoat(id, n, p.x, p.y, true);
     g.carry?.syncArms();

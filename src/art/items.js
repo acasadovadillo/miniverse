@@ -213,6 +213,9 @@ Object.assign(DRAW, {
   // Alambique: base de piedra, el soporte con el quemador y tres frascos
   // The rowing boat, side on: its strakes one over the other, the high stem and the two oars
   barca(R) { R(1, 6, 1, 2, '#6f5138'); R(14, 6, 1, 2, '#6f5138'); R(1, 8, 14, 1, '#b99468'); R(1, 9, 14, 1, '#9a7650'); R(2, 10, 12, 1, '#84623f'); R(2, 11, 12, 1, '#9a7650'); R(3, 12, 10, 1, '#6f5138'); R(4, 13, 8, 1, '#584029'); for (let i = 0; i < 6; i++) { R(4 + i, 7 - i, 1, 1, '#c9b48e'); R(11 - i, 7 - i, 1, 1, '#d8c5a0'); } R(10, 1, 2, 2, '#c9b48e'); R(3, 1, 2, 2, '#d8c5a0'); },
+  // (the other boats, boats.js: the hull low, with a mast and its sail, or an outboard on the stern)
+  sailboat(R) { R(1, 11, 14, 1, '#b99468'); R(2, 12, 12, 1, '#9a7650'); R(3, 13, 10, 1, '#6f5138'); R(4, 14, 8, 1, '#584029'); R(7, 1, 1, 10, '#7a5a38'); for (let i = 0; i < 8; i++) R(8, 2 + i, 1 + Math.floor(i * 0.7), 1, '#ece6d6'); R(8, 9, 6, 1, '#8a6a44'); R(3, 3, 4, 1, '#d8d0bc'); for (let i = 0; i < 5; i++) R(6 - i, 4 + i, 1 + i, 1, '#d8d0bc'); },
+  motorboat(R) { R(1, 9, 12, 1, '#c8ccd0'); R(1, 10, 12, 1, '#9fa6ad'); R(2, 11, 11, 1, '#7d868f'); R(3, 12, 9, 1, '#5c656e'); R(4, 13, 7, 1, '#454c54'); R(12, 4, 3, 4, '#2f4256'); R(12, 4, 3, 1, '#4a6078'); R(13, 8, 1, 5, '#25282a'); R(12, 13, 3, 1, '#25282a'); R(4, 7, 2, 2, '#a8322a'); R(8, 6, 1, 3, '#6a5136'); },
   caballo(R) { R(6, 2, 4, 12, '#c8a030'); R(6, 2, 4, 2, '#e8c050'); R(4, 12, 8, 2, '#a88020'); R(7, 5, 2, 1, '#6a4a10'); R(10, 3, 3, 1, '#e83a3a'); },
   brujula(R, g) { blob(g, 8, 8, 6, '#c8a030'); blob(g, 8, 8, 5, '#f4ecd8'); line(g, 8, 8, 11, 4, '#e83a3a'); line(g, 8, 8, 5, 12, '#4a4a54'); R(7, 7, 2, 2, '#2a1c22'); },
 });

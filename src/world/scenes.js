@@ -39,6 +39,7 @@ import { tavernBlueprint, bathhouseBlueprint } from './blueprints.js';
 import { BUILDABLE } from '../buildables.js';
 import { paintable, trimmable } from '../paint.js';
 import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
+import { boatKind } from '../boats.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 
@@ -659,9 +660,11 @@ export class Overworld {
   // n: the mark of a big thing left in it (d.boatLoad, barrow.js and carry.js): only that one is this boat's. Its id, back
   // owner: whose it is (who moored it last; none in old saves): the maps show a boat to them and their partner (ui/blips.js).
   // It goes fifth, after the mark (0: no mark), so a game from before reads the rest as always
-  moorBoat(x, y, yaw = 0, n, owner = Profile.id) {
+  // kind (boats.js: 'sail', 'motor'; none, the rowing boat) goes sixth and, a motorboat's, its fuel (litres) seventh
+  moorBoat(x, y, yaw = 0, n, owner = Profile.id, kind, fuel) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), d = this.delta(cx, cy, true), id = `${Math.round(x * 10)}_${Math.round(y * 10)}`;
-    (d.boats ||= {})[id] = [+x.toFixed(2), +y.toFixed(2), +(+yaw || 0).toFixed(2), ...(owner ? [n || 0, owner] : n ? [n] : [])];
+    const k = boatKind(kind), more = k ? [k, ...(k === 'motor' ? [+(Math.max(0, +fuel || 0)).toFixed(2)] : [])] : [];
+    (d.boats ||= {})[id] = [+x.toFixed(2), +y.toFixed(2), +(+yaw || 0).toFixed(2), ...(owner || k ? [n || 0, owner || 0] : n ? [n] : []), ...more];
     this.touch(cx, cy);
     return id;
   }
@@ -913,7 +916,7 @@ export class Overworld {
     // digWalls. dig: no estorba al colocar nada)
     if (d?.dig) for (const t of Object.keys(d.dig)) { const c = t.indexOf(','), tx = +t.slice(0, c), ty = +t.slice(c + 1); colliders.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1, dig: true }); }
     // (las barcas amarradas; load: the big thing left in its bow, if its mark is this boat's: d.boatLoad, carry.js)
-    if (d?.boats) for (const [id, b] of Object.entries(d.boats)) if (Array.isArray(b)) { const L = d.boatLoad?.[id], load = Array.isArray(L) && b[3] && L[5] === b[3] && BULKY[L[0]] ? L[0] : undefined; objects.push({ boat: true, id, x: b[0], y: b[1], yaw: b[2] || 0, load, key: `boat:${id}:${b[2] || 0}:${load || ''}` }); }
+    if (d?.boats) for (const [id, b] of Object.entries(d.boats)) if (Array.isArray(b)) { const L = d.boatLoad?.[id], load = Array.isArray(L) && b[3] && L[5] === b[3] && BULKY[L[0]] ? L[0] : undefined; const kind = boatKind(b[5]); objects.push({ boat: true, id, x: b[0], y: b[1], yaw: b[2] || 0, load, kind, fuel: kind === 'motor' ? Math.max(0, +b[6] || 0) : 0, key: `boat:${id}:${b[2] || 0}:${load || ''}${kind ? ':' + kind : ''}` }); }
     const vb = this.village.built?.[key];
     if (vb) this.addBuilt(vb, out, true);
     // (what stands under an upper floor, one's own or the village's (the inn), stops nobody up on it: world/storey.js)

@@ -34,6 +34,7 @@ import { STRIKES } from '../strikes.js';
 import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
 import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
+import { boatRig } from './boats3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
 import { bakeStowed, buildKit, brushModel, sawModel, trowelModel } from './kit3d.js';
@@ -733,6 +734,7 @@ export class Actors {
       if (m.boat) {
         // Barca y caballo
         m.boat.visible = !!e.boat; m.horse.visible = !!e.mount;
+        if (e.boat || m.boat.userData.rigKind) boatRig(m.boat, e.boat ? e.boatKind : undefined);   // (a sailing dinghy or a motorboat: boats3d.js)
         const seat = SEAT_HIP * (P.kid ? KID_REF : 1) - P.hipY;   // (con la cadera en el asiento)
         if (e.aboard && e.cartSeat) P.root.position.y = cartSize().SEAT_Y + 0.02 - SEAT_HIP * (P.kid ? KID_REF : 1) + seat;   // (beside a cart's driver: on its bench, cart.js)
         else if (e.aboard) { y = WATER_Y - 0.12 + Math.sin(t * 2.5) * 0.04; P.root.position.y = 0.3 + seat; }   // (de pasajero: la barca es la del que rema)

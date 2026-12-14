@@ -58,6 +58,7 @@ import { Wind } from './wind.js';
 import { EVENT } from './senses.js';
 import { Rest } from './rest.js';
 import { Crew } from './crew.js';
+import { Boats } from './boats.js';
 import { DoorWalk } from './doorwalk.js';
 import { Down } from './down.js';
 import { Brawl } from './brawl.js';
@@ -313,6 +314,7 @@ export class Game {
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
+    this.boats = this.addSystem(new Boats(this));   // the sailing dinghy and the motorboat: their gait, fuel and sound (src/boats.js, ?masbarcos)
     this.neighbors = this.addSystem(new Neighbors(this));
     this.rep = this.addSystem(new Reputation(this));   // the village's reputation (after stats and neighbors: an old game is born from them)
     this.gossip = this.addSystem(new Gossip(this));   // what the village knows about you, and who has heard it (src/gossip.js)
@@ -1346,7 +1348,7 @@ export class Game {
     const far = this.scene !== this.world || Math.hypot(dxOf(x, p.x), y - p.y) > JUMP_COVER;
     if (p.pose) this.rest.stand();
     if (this.scene !== this.world) { this.scene = this.world; p.inside = false; }
-    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.world.moorBoat(p.x, p.y, 0);   // (te llevan a tierra remando: la barca se queda amarrada donde estabas)
+    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.world.moorBoat(p.x, p.y, 0, undefined, undefined, p.boatKind, p.boatFuel);   // (te llevan a tierra remando: la barca se queda amarrada donde estabas)
     Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, boat: (p.boat || !!p.aboard) && !!this.world.water(x, y), aboard: null });
     if (cover && far) this.coverJump(); else this.view3d.snap();
     this.updatePlace();

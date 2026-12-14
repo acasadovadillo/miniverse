@@ -311,6 +311,8 @@ if (!apagada('armas')) RECIPES.push(R('banco', 'gun_counter', 1, [['tablas', 10]
 // rope for the seams and straps (what they do: carry-items.js QUIVER, POUCH, LEATHER_BAG)
 if (!apagada('cuero')) RECIPES.push(R('banco', 'leather_quiver', 1, [['piel', 1], ['cuerda', 1], ['tablas', 1]]), R('banco', 'belt_pouch', 1, [['piel', 1], ['cuerda', 1]]), R('banco', 'leather_bag', 1, [['piel', 3], ['cuerda', 2]]));
 if (!apagada('romper')) RECIPES.push(R('banco', 'sledgehammer', 1, [['lingote_hierro', 2], ['tablas', 2]]));
+// More boats (ROADMAP FASE 6, boats.js): the dinghy's hull, mast, sail and sheets; the motorboat's hull and its outboard (iron and copper)
+if (!apagada('masbarcos')) RECIPES.push(R('banco', 'sailboat', 1, [['tablas', 34], ['tela', 8], ['cuerda', 10]]), R('banco', 'motorboat', 1, [['tablas', 40], ['lingote_hierro', 6], ['lingote_cobre', 2], ['cuerda', 4]]));
 // The hunt (Plan R3-4): what Paco teaches (huntcode.js: buying his deer call, and his horn at his full respect)
 RECIPES.push(R('banco', 'deer_call', 1, [['asta', 1], ['piel', 1]], { teach: 'Paco' }), R('banco', 'hunting_horn', 1, [['asta', 1], ['tablas', 1], ['cuero', 1]], { teach: 'Paco' }));
 // The legends' trophies (legendtrophy.js): the head salted and mounted on an oak shield at the bench, the hide edged with

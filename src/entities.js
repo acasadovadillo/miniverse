@@ -190,6 +190,8 @@ export class Player extends Person {
     this.name = data.name;
     this.inside = !!data.inside;
     this.boat = !!data.boat;
+    // (which boat: none, the rowing one; 'sail' or 'motor', and the outboard's fuel in litres: boats.js)
+    this.boatKind = typeof data.bk === 'string' ? data.bk : undefined; this.boatFuel = Number.isFinite(data.bf) ? Math.max(0, data.bf) : 0;
     this.mount = !!data.mount;
     Object.assign(this, { horseId: data.horseId, horseCoat: data.horseCoat, horseBags: !!data.horseBags });   // el caballo que monta
     this.face = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };   // dirección a la que mira, en la rejilla
@@ -268,7 +270,7 @@ export class Player extends Person {
     const asked = gaitOf(keys), tier = this.noJog ? 0 : this.noSprint ? Math.min(1, asked) : asked;
     // (swimming under water, the walk and the jog both dive at DIVE_SPEED; the sprint is the fast swim, also under water)
     const base = this.swim ? (tier < 2 && this.dive > 0.3 ? DIVE_SPEED : GAIT.swim[tier])
-      : this.crouch ? CROUCH_SPEED : (this.boat ? GAIT.row : this.mount ? GAIT.ride : GAIT.foot)[tier];
+      : this.crouch ? CROUCH_SPEED : (this.boat ? this.boatGait || GAIT.row : this.mount ? GAIT.ride : GAIT.foot)[tier];   // (a sailing dinghy or a motorboat: its own, boats.js)
     const afootNow = !this.swim && !this.boat && !this.mount, mul = walkMul(this.speedMul || 1, afootNow && (tier === 0 || this.crouch));
     // (a punch thrown: the body keeps facing whom it hits until the blow lands, the feet almost planted; brawl.js use. Its
     // time left in game time, as the blow's: under load the keys never turn the chest away before it lands)
@@ -598,6 +600,6 @@ export class Player extends Person {
   // (game.update skips update while busy, in a dialogue or in a pose: no stale running or fast swimming for needs.js)
   stop() { this.vx = this.vy = 0; this.ride.v = 0; this.ride.slide = 0; this.ride.gait = 0; this.sprinting = this.fastSwim = this.jogging = false; this.gait = 0; }
   toSave() {
-    return { name: this.name, look: this.look, x: +this.x.toFixed(2), y: +this.y.toFixed(2), inside: this.inside, view: this.view === 'side' ? 'front' : this.view, boat: !!this.boat || !!this.aboard, mount: !!this.mount, horseId: this.horseId, horseCoat: this.horseCoat, horseBags: this.horseBags, spawn: this.spawn };
+    return { name: this.name, look: this.look, x: +this.x.toFixed(2), y: +this.y.toFixed(2), inside: this.inside, view: this.view === 'side' ? 'front' : this.view, boat: !!this.boat || !!this.aboard, mount: !!this.mount, horseId: this.horseId, horseCoat: this.horseCoat, horseBags: this.horseBags, spawn: this.spawn, ...((this.boat || this.aboard) && this.boatKind ? { bk: this.boatKind, bf: +(this.boatFuel || 0).toFixed(2) } : {}) };
   }
 }
