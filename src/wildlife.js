@@ -152,6 +152,9 @@ export const LEGEND_F = 1 << 22;
 // host's, Plan G's wildlife switch): no drinking spots, as before
 export const DRINK_R = 24, DRINK_S = [8, 15], DRINK_HOURS = [[6, 8], [18, 20]], DRINK_AT = 3.5;   // (DRINK_AT: m from the water where it may drink)
 export const drinkHour = h => DRINK_HOURS.some(([a, b]) => h >= a && h < b);
+// A dell's pond as a drinking spot (pondBanks): m between looks out from its middle, m from the water's edge to where it stands
+// (and as far again past it, for the slope), and the steepest rise it stands on (m up per m out). POND_BANKS: dell → its banks
+const BANK = { STEP: 0.4, OUT: 1, SLOPE: 0.6 }, POND_BANKS = new WeakMap();
 // The 'wild' message's f (index 11): the senses' bits (senses.js packF), the roar, the charge and the drink
 export const wildF = w => packF(w) | (w.roar >= 0 ? ROARING : 0) | (w.charge && w.charge.ph < 2 ? CHARGING : 0) | (w.drinking && w.eating > 0 ? DRINKING : 0) | (w.legend && w.traits && trophiesOn() ? LEGEND_F : 0);
 const DIR8 = Array.from({ length: 8 }, (_, i) => [Math.cos(i * TAU / 8), Math.sin(i * TAU / 8)]);
@@ -495,7 +498,7 @@ export class Wildlife {
     if (w.drank || w.toDrink || w.herd || !woundsOn() || (w.type !== 'ciervo' && w.type !== 'jabali') || w.young || w.bleed || w.lying || w.bedded || w.flight || w.alert || w.charge || w.callTo) return false;
     if (!drinkHour(g.days.hourAt(w.x))) return false;
     w.drank = true;   // (one look a life: found or not)
-    const bank = this.bankNear(w.x, w.y);
+    const bank = this.bankNear(w.x, w.y, KINDS[w.type]);
     if (!bank) return false;
     // (to the dry edge of it, and there it drinks, facing the water; if the water stops it first, it drinks there: wander)
     w.toDrink = [bank[2], bank[3]]; w.tx = w.x + dxOf(bank[0], w.x); w.ty = bank[1]; w.wait = 0; w.vx = w.vy = 0;
@@ -503,8 +506,13 @@ export class Wildlife {
   }
   // The nearest bank of fresh water within DRINK_R: [x, y (dry), wx, wy (the water)], or null. herds.js shore when there are
   // herds (from the climate, as their own drinking places); else, or when it finds none (it keeps clear of the village and
-  // reads only rivers and lakes), a look along eight ways for the fresh water there is (needs.js isFresh: dug canals too)
-  bankNear(x, y) {
+  // reads only rivers and lakes), a look along eight ways for the fresh water there is (needs.js isFresh: dug canals too).
+  // A dell's still pond (dells.js) nearer than that water is drunk from instead (pondBank; k: the kind, for where it may stand)
+  bankNear(x, y, k = KINDS.ciervo) {
+    const b = this.waterBank(x, y), p = this.pondBank(x, y, k);
+    return p && (!b || distOf(p[0], p[1], x, y) < distOf(b[0], b[1], x, y)) ? p : b;
+  }
+  waterBank(x, y) {
     const H = this.herds, b = H?.shore ? H.shore([x, y], DRINK_R) : null;
     if (b) return b;
     const N = this.game.needs;
@@ -516,6 +524,48 @@ export class Wildlife {
       if (!this.world.water(dx, dy)) return [dx, dy, wx, wy];
     }
     return null;
+  }
+  // The nearest bank of a dell's pond within DRINK_R (dells.js; none when they are off: ?relieve=0, a shared world, others
+  // playing in it), as bankNear's, or null. Each pond's banks are worked out once (pondBanks) and kept with it
+  pondBank(x, y, k) {
+    const D = this.game.dells;
+    if (!D?.on) return null;
+    let best = null, bd = DRINK_R;
+    D.each(x - DRINK_R, y - DRINK_R, x + DRINK_R, y + DRINK_R, d => {
+      if (!d.pond) return;
+      const banks = this.pondBanks(D, d);
+      for (let i = 0; i < banks.length; i += 4) {
+        const bx = wrapX(banks[i]), by = banks[i + 1], dd = distOf(bx, by, x, y);
+        if (dd < bd && !this.offLimits({ x: bx, y: by }, k)) { bd = dd; best = [bx, by, wrapX(banks[i + 2]), banks[i + 3]]; }
+      }
+    });
+    return best;
+  }
+  // A pond's banks, flat [x, y (dry), wx, wy (the water's edge)] ×n (raw x, as the dell's): along eight ways out from its
+  // middle, the last of the water (its depth just over 0) and a step past it on dry ground, where the ground is not too steep
+  // to stand on and lean down to drink (a sinkhole's steep sides have few or none). Kept per dell (POND_BANKS: a dell dropped
+  // takes its banks with it)
+  pondBanks(D, d) {
+    let banks = POND_BANKS.get(d);
+    if (banks) return banks;
+    banks = [];
+    const lv = d.pond.lv, L = d.R * d.e;
+    for (let a = 0; a < 8; a++) {
+      const ca = Math.cos(a * TAU / 8), sa = Math.sin(a * TAU / 8), u = ca * d.e, v = sa;
+      let ox = u * d.c - v * d.s, oy = u * d.s + v * d.c;
+      const n = Math.hypot(ox, oy) || 1; ox /= n; oy /= n;
+      let wet = -1;
+      for (let t = 0; t < L; t += BANK.STEP) {
+        const deep = lv - D.groundIn(d, d.x + ox * t, d.y + oy * t);
+        if (deep > 0) { wet = t; continue; }
+        if (wet < 0) continue;   // (a dry floor before the water: on)
+        const s = t + BANK.OUT, h0 = D.groundIn(d, d.x + ox * wet, d.y + oy * wet), h1 = D.groundIn(d, d.x + ox * (s + BANK.OUT), d.y + oy * (s + BANK.OUT));
+        if ((h1 - h0) / (s + BANK.OUT - wet) <= BANK.SLOPE) banks.push(d.x + ox * s, d.y + oy * s, d.x + ox * wet, d.y + oy * wet);
+        break;
+      }
+    }
+    POND_BANKS.set(d, banks);
+    return banks;
   }
   // Uno nuevo en un sitio que le vaya, a cierta distancia de quien juega (y de los demás) y fuera del pueblo
   spawn(q, walkers) {
