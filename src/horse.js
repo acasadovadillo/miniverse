@@ -77,6 +77,9 @@ const FAR_MARK = 6, COME_MARK = 90, ARRIVED = 3, BOLT_M = 8;
 const LEVEL_TICK = 0.5;
 
 const me = () => Profile.id || 'yo';   // (the same fallback as ranch.js: a.owner is written with it)
+// (a child in the saddle is never thrown: ?caballovivo=0, as before)
+const LIFE = !apagada('caballovivo');
+const kidRider = p => LIFE && !!(p && (p.kid || p.child || p.look?.child || p.look?.age === 'child'));
 const clamp01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
 const round2 = v => Math.round(v * 100) / 100;
 
@@ -140,7 +143,7 @@ export class Horse {
     this.lx = null; this.ly = null;
     this.lastSpook = -Infinity; this.spookAt = -Infinity; this.calmedSpook = null; this.calmUntil = -Infinity; this.throwAt = null;
     this.isOurs = false;
-    this.actKind = null; this.actUntil = -Infinity;
+    this.actKind = null; this.actUntil = -Infinity; this.balkUntil = -Infinity;   // (balkUntil: a startle's refusal or bolt, horselife.js)
     this.mobNear = false; this.boarNear = false; this.boltsSeen = this.game.days?.bolts || 0;
     this.patAt = -Infinity; this.rideAt = this.game.time || 0; this.stillT = 0;
     this.tileX = this.tileY = null; this.tileScene = null; this.said = null; this.saidAt = -Infinity;
@@ -270,7 +273,7 @@ export class Horse {
     if (this.stam <= 0) { const a = this.ridden; if (a) this.blow(a); else { this.stam = 0; this.winded = true; } }
     return true;
   }
-  held() { return (this.actKind === 'rear' || this.actKind === 'stumble') && this.game.time < this.actUntil; }
+  held() { return ((this.actKind === 'rear' || this.actKind === 'stumble') && this.game.time < this.actUntil) || this.game.time < this.balkUntil; }
 
   // ---------- riding with weight (R4-1; the physics is horseride.js, moved by entities.js) ----------
   // Before each mounted step (game.update). Always realistic: the arcade riding was removed (user, 2026-12-12)
@@ -346,7 +349,7 @@ export class Horse {
     this.stam = Math.max(0, this.stam - STUMBLE_STAM); this.restT = 0;
     if (this.stam <= 0 && a) this.blow(a);
     this.game.horsecare?.bad(a);   // (two within five minutes leave it sore)
-    if (a && p.mount && levelOf(a.love) === 1 && g.time - this.lastSpook >= SPOOK_EVERY && Math.random() < THROW_L1) { this.lastSpook = this.spookAt = g.time; this.throwAt = g.time + STAGGER; }
+    if (a && p.mount && !kidRider(p) && levelOf(a.love) === 1 && g.time - this.lastSpook >= SPOOK_EVERY && Math.random() < THROW_L1) { this.lastSpook = this.spookAt = g.time; this.throwAt = g.time + STAGGER; }
   }
 
   // ---------- the bond ----------
@@ -452,6 +455,7 @@ export class Horse {
     if (g.time - this.spookAt <= CALM_WINDOW && this.calmedSpook !== this.spookAt) {
       this.calmUntil = g.time + CALM_FOR; this.throwAt = null; this.calmedSpook = this.spookAt;
       if (this.actKind === 'rear') this.actUntil = Math.min(this.actUntil, g.time + 0.3);   // (it settles at once)
+      this.balkUntil = Math.min(this.balkUntil, g.time + 0.3);   // (a refusal too: horselife.js)
       if (this.isOurs) { a.bx = (+a.bx || 0) + gainFor(a, 'calm', g.ranch.today); g.onSave?.(); }
       g.gather.float(t('horse.calmed', { name: a.name }), '#c8f0a0');
       g.social?.emote(p, 'pat');
@@ -532,7 +536,7 @@ export class Horse {
     this.act('rear', REAR_S);
     g.gather.float(t('horse.spooked', { name: a.name }), '#ffb0a0');
     (Audio.whinnyScared || Audio.neigh)?.call(Audio);
-    if (levelOf(a.love) === 1 && Math.random() < THROW_L1) this.throwAt = g.time + REAR_S;
+    if (levelOf(a.love) === 1 && !kidRider(p) && Math.random() < THROW_L1) this.throwAt = g.time + REAR_S;
     return true;
   }
   // Thrown (level 1 only): beside the horse, 2 damage (never below diff.starve: it never kills on easy or normal), and the

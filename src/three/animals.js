@@ -29,6 +29,8 @@ import { sobrio } from '../arte.js';
 import { apagada } from '../opciones.js';
 import { bridle } from './tack3d.js';
 import { raceKey, buildOfKey, sizeOfBuild } from '../horsebreeds.js';
+// (ROADMAP FASE 5, horselife.js: the horse breathes at rest and its ears move; ?caballovivo=0, as before)
+const LIFE = !apagada('caballovivo');
 
 // (menos de dibujos animados: pelaje apagado y con variación de tono, ojos pequeños sin punto de brillo, patas más finas
 // por debajo de la rodilla y, en los cabezones, la cabeza algo más pequeña)
@@ -224,6 +226,7 @@ function finish(root, u) {
   root.traverse(o => { if (o.isMesh) before.add(o.geometry); });
   mergeInto(u.body);
   for (const k of ['head', 'tail', 'neck']) if (u[k]) mergeInto(u[k]);
+  if (u.ears) for (const E of u.ears) mergeInto(E.g);   // (a horse's ears, each on its own pivot: earOn)
   for (const l of u.legs) { mergeInto(l.hip); mergeInto(l.knee); }
   u.geos = [];
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; if (!before.has(o.geometry)) u.geos.push(o.geometry); } });
@@ -842,7 +845,8 @@ export function horseModel(breed = 'castano', bags = false, alone = false, fill 
   mesh(G.ball, morro, { p: [0, -0.2, 0.31], s: [0.052 * Math.min(mz, 1.1), 0.05 * Math.min(mz, 1.1), 0.07 * (0.6 + 0.4 * mz)], r: [0.6, 0, 0] }, head);   // el morro
   if (breed === 'blanco' || breed === 'tordo' || breed === 'palomino' || pio) mesh(G.ball, M('#f8f4ee'), { p: [0, -0.057 - 0.02 * P.dish, 0.243 - 0.014 * P.dish], s: [0.028, 0.012, 0.085], r: [0.76, 0, 0] }, head);   // the blaze, lying on the face
   for (const s of [-1, 1]) {
-    mesh(G.cone, M(cb), { p: [s * 0.045, 0.1, -0.06], s: [0.025, 0.08 * P.ear, 0.02], r: [-0.25, 0, -s * 0.12] }, head);
+    if (LIFE) earOn(head, u, s, M(cb), P.ear);
+    else mesh(G.cone, M(cb), { p: [s * 0.045, 0.1, -0.06], s: [0.025, 0.08 * P.ear, 0.02], r: [-0.25, 0, -s * 0.12] }, head);
     mesh(G.ball, M('#2a1a14'), { p: [s * 0.026 * mz, -0.205, 0.345], s: [0.012, 0.015, 0.012], r: [0.6, 0, 0] }, head);   // ollares
   }
   mesh(G.ball, mane, race ? { p: [0, 0.07, 0.02], s: [0.032, 0.03, 0.05] } : { p: [0, 0.08, 0.02], s: [0.035, 0.045, 0.055] }, head);   // el flequillo
@@ -870,6 +874,20 @@ export function horseModel(breed = 'castano', bags = false, alone = false, fill 
   finish(root, u);
   dirtify(root, u);
   return root;
+}
+// An ear (side s, k: how long, its breed's) where the old cone was, but on a pivot at its base, so animateHorse can turn it
+// towards a sound and pin it back (st.earP, st.earN, st.pin: horselife.js ears); a darker hollow in front shows which way
+// it faces. u.ears: [{ g, s, rx, rz }]
+const EAR_V = new THREE.Vector3();
+function earOn(head, u, s, mat, k) {
+  const h = 0.08 * k, g = new THREE.Group();
+  g.rotation.set(-0.25, 0, -s * 0.12);
+  EAR_V.set(0, -h / 2, 0).applyEuler(g.rotation);
+  g.position.set(s * 0.045 + EAR_V.x, 0.1 + EAR_V.y, -0.06 + EAR_V.z);
+  head.add(g);
+  mesh(G.cone, mat, { p: [0, h / 2, 0], s: [0.025, h, 0.02] }, g);
+  mesh(G.cone, M('#3a2a24'), { p: [0, h * 0.45, 0.009], s: [0.015, h * 0.75, 0.011] }, g);
+  (u.ears ||= []).push({ g, s, rx: -0.25, rz: -s * 0.12 });
 }
 // ---------- the saddlebags ----------
 // Two leather bags behind the cantle, one on each flank, each with its flap, a strap down the flap and a brass buckle,
@@ -1132,6 +1150,10 @@ const SHAKE = { roll: 0.12, hz: 5.6, head: 0.35 };
 export const SEAT = [1.16, -0.02];   // (the saddle's seat on the body, y and z: where the rider sits, for the rider's rear; u.dy higher, by its breed)
 // (winded: the flanks heave at 1.6 breaths a second and the head hangs low)
 const WINDED = { hz: 1.6, flank: 0.035, low: 0.4, head: 0.28 };
+// (?caballovivo: breathing always, about 13 a minute at rest; after a gallop (u.puff, 0..1: up over some seconds of it,
+// down over `settle` s) up to some 66 a minute and deeper, with a nod. The ears: pinned back and splayed while scared)
+const BREATH = { hz: 0.22, hzRun: 0.88, flank: 0.008, flankRun: 0.022, rise: 0.15, settle: 50, nod: 0.03 };
+const EARS = { pin: 1.1, back: 0.5, splay: 0.35 };
 export const horseCadence = (gait, speed) => speed / HORSE_GAITS[gait].stride;   // (cycles a second)
 // A hoof lands when its leg is furthest forward (the hip's swing at its lowest, sin = -1): did the phase a0 → a1 pass it?
 const FOOT = Math.PI * 1.5, wrapT = a => a - TAU * Math.floor(a / TAU);
@@ -1207,7 +1229,18 @@ export function animateHorse(h, speed, t, e, dt = 1 / 60, gait, st = null) {
     u.head.rotation.z = shake * SHAKE.head * Math.sin(ak * TAU * SHAKE.hz * HORSE_ACTS.shake + 0.9) + 0.2 * toss * Math.sin(ak * TAU * 2);
   }
   // (winded: the flanks heave; the trunk's own scale, so the legs barely notice)
-  u.body.scale.set(1 + WINDED.flank * w * breath, 1, 1 + 0.01 * w * breath);
+  if (LIFE) {
+    const eff = Math.max(gk, ridden ? 0 : Math.min(1, Math.max(0, (speed - 4) / 4)));
+    u.puff = eff > (u.puff || 0) ? (u.puff || 0) + (eff - (u.puff || 0)) * Math.min(1, dt * BREATH.rise) : Math.max(0, (u.puff || 0) - dt / BREATH.settle);
+    u.brP = ((u.brP || 0) + dt * TAU * (BREATH.hz + BREATH.hzRun * u.puff)) % TAU;
+    const sb = Math.sin(u.brP), fl = (1 - w) * (BREATH.flank + BREATH.flankRun * u.puff) * sb;
+    u.body.scale.set(1 + WINDED.flank * w * breath + fl, 1 + 0.3 * fl, 1 + 0.01 * w * breath + 0.3 * fl);
+    if (u.head) u.head.rotation.x += BREATH.nod * u.puff * sb;
+    if (u.ears) {
+      const pin = st?.pin || 0;
+      for (const E of u.ears) E.g.rotation.set(E.rx - EARS.pin * pin, (E.s > 0 ? st?.earP || 0 : st?.earN || 0) * (1 - pin) + E.s * EARS.back * pin, E.rz - E.s * EARS.splay * pin);
+    }
+  } else u.body.scale.set(1 + WINDED.flank * w * breath, 1, 1 + 0.01 * w * breath);
   posedAct(u, rear, shake, ak, t, st?.fp ? REAR_FP.pitch : 1, slide, stumble, bow, shy);
 }
 // The rear and the shake over the gait (rear, shake: their weights; ak: how far through it is). The channels nothing else
