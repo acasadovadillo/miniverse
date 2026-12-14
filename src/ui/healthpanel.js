@@ -60,6 +60,7 @@ export function initHealthPanel(game) {
     const H = game.combat.hyg, hy = H ? H.hygiene() : 100;
     const hyg = H ? stat('health.bladder', `<span style="color:${H.bladder >= 80 ? '#ff9a5e' : 'inherit'}">${Math.round(H.bladder)} %</span>`)
       + stat('health.hygiene', esc(t('health.hyg.' + (hy >= 75 ? 'clean' : hy >= 35 ? 'ok' : hy >= 15 ? 'smelly' : 'filthy'))))
+      + (game.laundry?.counts ? stat('health.clothes', esc(t('laundry.state.' + game.laundry.state()))) : '')   // (the worn clothes' dirt: laundry.js)
       + (H.bladder >= 15 ? `<button data-relieve style="margin:4px 0 6px;padding:3px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer">${esc(t('health.relieve'))}</button>` : '') : '';
     const M = game.combat.mind;
     const mind = M ? stat('health.mood', esc(t('mind.word.' + M.word())) + (M.reasons(3).length ? ' <span style="opacity:.6">(' + M.reasons(3).map(([k, v]) => (v > 0 ? '+' : '') + esc(t('mind.why.' + k))).join(', ') + ')</span>' : ''))

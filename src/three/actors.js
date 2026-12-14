@@ -709,7 +709,7 @@ export class Actors {
       // surface) or the material changes: §6, no uniform writes per frame for unchanged values)
       m.surf = this.surfaceOf(m, e);
       if (P.setGrime) {
-        const gk = e.bd !== undefined ? e.bd : e.grime, mat = P.r?.mesh?.material;
+        const gk = e.bdk !== undefined ? e.bdk : e.bd !== undefined ? e.bd : e.grime, mat = P.r?.mesh?.material;   // (bdk: bd and the clothes' cs together, live.js)
         if (m === this.player || gk !== m.grimeKey || mat !== m.grimeMat || P !== m.grimeP) {
           P.setGrime(m.surf);
           m.grimeKey = gk; m.grimeMat = P.r?.mesh?.material; m.grimeP = P;

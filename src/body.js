@@ -179,7 +179,7 @@ export class Body {
     // The growth steps applied to the look (not saved; appearance() reads them) and the reused answers
     this.applied = { hair: 0, beard: 0 };
     this._growth = { hairStep: 0, beardStep: 0, pending: false };
-    this._surface = { dirt: 0, mud: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0 };
+    this._surface = { dirt: 0, mud: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0, cloth: 0 };
     this._chip = { id: '', text: '' };
     this._chipKey = { id: '', item: null };
     this._feel = { airC: 15, feelC: 15, cold: 0, heat: 0 };
@@ -440,6 +440,7 @@ export class Body {
     const temp = this.counts && !this.off.cold;
     s.shiver = temp && this.cold >= SHIVER ? 1 : 0;
     s.sweat = temp && this.heat >= SWEAT ? 1 : 0;
+    s.cloth = off ? 0 : this.game.laundry?.k || 0;   // (the worn clothes' own dirt: laundry.js, ?ropasucia=0 always 0)
     return s;
   }
   growth() {
@@ -477,6 +478,8 @@ export class Body {
       if (this.mud >= 60) out.push('muddy');
       if (this.dirt >= 70) out.push('filthy');
     }
+    // (filthy clothes count as a filthy body: laundry.js; one 'filthy' at most)
+    if (g.laundry?.filthy() && !(this.dirt >= 70 && !this.off.surface)) out.push('filthy');
     if (g.combat?.hyg?.accidentToday()) out.push('accident');   // (S5: hygiene.js)
     if (g.combat?.hyg?.smelly()) out.push('smelly');
     if (g.combat?.cold?.state() === 'sick') out.push('coughing');
@@ -702,17 +705,22 @@ export class Body {
   washAlt(x, y) {
     const p = this.game.player;
     if (this.scrubbing) return { text: t('body.scrub.stop'), run: () => this.stopScrub() };
-    if (!this.washable() || !Number.isFinite(x) || !Number.isFinite(y) || !this.canScrubAt(p, x, y)) return null;
-    return { text: t('body.scrub'), run: () => this.scrub(x, y) };
+    const me = this.washable() && Number.isFinite(x) && Number.isFinite(y) && this.canScrubAt(p, x, y) ? { text: t('body.scrub'), run: () => this.scrub(x, y) } : null;
+    // (the worn clothes too, when they are dirty and the water is fresh: laundry.js asks which, or is the only one)
+    const L = this.game.laundry;
+    return L ? L.orClothes(me, { x, y }) : me;
   }
   // game.aimTargets: when Plan D puts no target on the water under the cursor (above 90 % of thirst), the scrub is the
   // main action there. The same slab as D's, through needs.waterAim (the ray is cast once per frame)
   aimables(p, sc, box) {
     const g = this.game, n = g.needs;
     if (!n || sc !== g.world || !p || p.swim || p.headUnder || p.boat || p.aboard) return null;
-    if (!this.scrubbing && !this.washable()) return null;
+    const L = g.laundry;
+    if (!this.scrubbing && !this.washable() && !L?.offered()) return null;
     const hit = n.waterAim?.(p);
     if (!hit || !this.canScrubAt(p, hit.x, hit.y)) return null;
+    // (only the clothes to wash: not on the sea, laundry.js canWash; a reused point, nothing allocated per frame)
+    if (!this.scrubbing && !this.washable() && !L.washing) { const q = (this._lq ||= { x: 0, y: 0 }); q.x = hit.x; q.y = hit.y; if (!L.canWash(q)) return null; }
     // (D has a target there: the scrub is its X. Needs runs before Body and says what it gave this frame; asked again only
     // if it did not)
     if (n.aimFrame === g.frameNo ? n.aimGave : n.aimables(p, sc, box)) return null;
@@ -732,7 +740,7 @@ export class Body {
   scrub(x, y) {
     const g = this.game, p = g.player;
     if (this.scrubbing) { this.stopScrub(); return false; }
-    if (!this.canScrubAt(p, x, y) || g.busy || this.bath) return false;
+    if (!this.canScrubAt(p, x, y) || g.busy || this.bath || g.laundry?.washing) return false;
     if (g.needs?.drinking) g.needs.stopDrinking();
     const salt = g.needs?.waterKind?.(x, y) === 'salt';
     this.scrubbing = { x, y, px: p.x, py: p.y, sc: g.scene, t: 0, salt, soap: !salt && this.hasSoap(), crouch: !!p.crouch, land: !p.wading, emoteAt: -Infinity };

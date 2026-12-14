@@ -6202,5 +6202,17 @@
  "needs.drink_still": "Drink (still water: it may make you ill)",
  "needs.canteen.boil": "Boil the water in {item, the}",
  "needs.canteen.boiled": "Boiled: the water in {item, the} is safe to drink now",
- "needs.canteen.still": "{item, The} has still water in it: boil it at a fire before you drink"
+ "needs.canteen.still": "{item, The} has still water in it: boil it at a fire before you drink",
+ "laundry.wash": "Wash your clothes",
+ "laundry.wash_either": "Wash yourself or your clothes",
+ "laundry.q": "What do you wash?",
+ "laundry.stop": "Stop washing your clothes",
+ "laundry.started": "Washing your clothes… keep still",
+ "laundry.done": "Clothes washed in plain water: still a little grubby, and wet",
+ "laundry.done_soap": "Clothes washed with soap: clean, and wet for a while",
+ "health.clothes": "Clothes",
+ "laundry.state.clean": "clean",
+ "laundry.state.worn": "worn a while",
+ "laundry.state.dirty": "dirty",
+ "laundry.state.filthy": "filthy"
 }

@@ -15,9 +15,9 @@ const PREV_MS = 500;   // (held this long, what was in hand counts as "the one b
 // chance of a sickness, needs.js); how worn a garment is: tear, 0..100,
 // Plan E §3.2, never dur, which the anvil reads as metal wear; a garment that has been worn: donned, 1, so putting it on
 // again is never "new clothes", body.js scanWorn; of the fish, what catch.js says); undefined si no hay nada
-export const extraOf = s => { const e = {}; if (s?.color) e.color = s.color; if (s?.dur !== undefined) e.dur = s.dur; if (s?.map) e.map = s.map; if (s?.sips > 0) e.sips = s.sips; if (s?.sips > 0 && s.foul > 0) e.foul = s.foul; if (s?.tear > 0) e.tear = s.tear; if (s?.donned) e.donned = 1; if (s && tracked(s.id)) for (const k of FIELDS) if (s[k] !== undefined) e[k] = s[k]; return Object.keys(e).length ? e : undefined; };
+export const extraOf = s => { const e = {}; if (s?.color) e.color = s.color; if (s?.dur !== undefined) e.dur = s.dur; if (s?.map) e.map = s.map; if (s?.sips > 0) e.sips = s.sips; if (s?.sips > 0 && s.foul > 0) e.foul = s.foul; if (s?.tear > 0) e.tear = s.tear; if (s?.soil > 0) e.soil = s.soil; if (s?.donned) e.donned = 1; if (s && tracked(s.id)) for (const k of FIELDS) if (s[k] !== undefined) e[k] = s[k]; return Object.keys(e).length ? e : undefined; };
 // What a piece keeps when it goes from a slot to the body or back: its colour, its wear (dur), its tear and donned
-const pieceOf = (s, color) => ({ color, ...(s.dur !== undefined && { dur: s.dur }), ...(s.tear > 0 && { tear: s.tear }), ...(s.donned && { donned: 1 }) });
+const pieceOf = (s, color) => ({ color, ...(s.dur !== undefined && { dur: s.dur }), ...(s.tear > 0 && { tear: s.tear }), ...(s.soil > 0 && { soil: s.soil }), ...(s.donned && { donned: 1 }) });
 
 export class Inventory {
   constructor(data) {

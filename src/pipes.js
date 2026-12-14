@@ -125,7 +125,9 @@ export class Pipes {
     if (hd?.canteen && (held.sips || 0) < hd.canteen) return { text: tag(t('needs.canteen.fill', { item: itemNoun(held.id), n: held.sips || 0, max: hd.canteen })), run: run(() => g.gather.fillCanteen()), alt: pick };
     if (held?.id === 'regadera' && g.farm) return { text: tag(t('farm.can.fill', { n: g.farm.can, max: CAN_MAX })), run: run(() => g.farm.refill()), alt: pick };
     if (o.placed !== 'fregadero') return null;
-    const at = this.tapAt(o), wash = { text: tag(t('body.wash_face')), run: () => { if (g.carry?.refuse?.()) return; this.flow(o, 3); g.body?.washFace?.(); } };
+    const at = this.tapAt(o), face = { text: tag(t('body.wash_face')), run: () => { if (g.carry?.refuse?.()) return; this.flow(o, 3); g.body?.washFace?.(); } };
+    // (dirty clothes: washed here too, laundry.js; asked which when both are offered)
+    const lw = g.laundry ? g.laundry.orClothes(face, { o }) : face, wash = lw === face ? face : { ...lw, text: tag(lw.text) };
     if (at && this.thirsty()) {
       return { text: tag(t('pipes.drink')), run: () => { g.needs.drinkAt(at.x, at.y); if (g.needs.drinking) this.flow(o, 1, () => !!g.needs.drinking); }, alt: pick || wash };
     }

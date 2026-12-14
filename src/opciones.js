@@ -142,10 +142,11 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null };
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)
 // Illness from raw food and dirty water (ROADMAP FASE 3 «Supervivencia realista», src/nutrition.js rawRisk, src/needs.js foulAt): enfermar (?enfermar=0: raw meat a flat 35 % and eggs safe, as before; still water from a swamp, pond or lake never makes you ill, canteens carry no foul water and nothing is boiled at a fire; soups and potions do not ease a sickness). Local, per player
+// Clothes get dirty and are washed (ROADMAP FASE 3 Durabilidad, src/laundry.js, three/grime.js uCloth): ropasucia (?ropasucia=0: worn clothes never get dirty, none drawn, sent, smelt or washed, as before; a soil already on a piece is kept as it is)
 // Each shop buys what makes sense (ROADMAP FASE 3 «Economía realista», src/bizrules.js shopBuys): comprasentido (?comprasentido=0: every neighbour's shop buys everything from you, as before). Local only
 // More weather (ROADMAP FASE 2 «Más tipos de clima», src/moreweather.js, time.js): masclima (?masclima=0: no hail or sleet, no weather by region or biome and no afternoon change: one weather a day for everybody, as before)
 // No resale for profit (ROADMAP FASE 3 «Economía realista», src/economy.js resaleCap): reventa (?reventa=0: what Rosa, the shops, your
