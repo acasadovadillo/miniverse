@@ -145,7 +145,7 @@ export function blend(s, e, k) {
   if (tracked(s.id)) {
     const was = k + s.n;
     if (SPOIL[s.id]) s.day = r4((dayRaw(s) * s.n + dayRaw(e) * k) / was);   // (close days: the mean)
-    else if (perishes(s.id)) s.day = dayOf(s);
+    else if (perishes(s.id)) s.day = SPOILS ? dayRaw(s) : dayOf(s);   // (the same day: with estropear, what a cool place gave back stays)
     if (s.g !== undefined || e.g !== undefined) s.g = r2((unitG(s) * s.n + unitG({ id: s.id, g: e.g }) * k) / was);
     if (s.val !== undefined || e.val !== undefined) { const d = hooks.price(s.id); s.val = r2(((s.val ?? d) * s.n + (e.val ?? d) * k) / was); }
   }
