@@ -212,11 +212,11 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
 - [x] Más barcos 🟡 — solo la barca de remos (src/crew.js) (hecho 2026-12-14: velero y lancha a motor, src/boats.js)
 - [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
-  - [ ] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL (2026-12-14: detalle, sombreado suave y sombras de contacto en el menú)
-  - [ ] Límite de FPS
-  - [ ] Distancia de dibujado
-  - [ ] Sensibilidad (src/camera.js SENS es constante)
-  - [ ] Controles reasignables (hace falta una capa de acciones sobre src/input.js KEYMAP)
+  - [x] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL (2026-12-14: detalle, sombreado suave y sombras de contacto en el menú) (comprobado 2026-12-15: Bajo/Medio/Alto/Ultra/Auto y filas sueltas)
+  - [x] Límite de FPS (comprobado 2026-12-15: fila 30/60/sin límite (FPS_CAPS))
+  - [x] Distancia de dibujado (comprobado 2026-12-15: fila cerca/normal/lejos (VIEW_K; solo escala la niebla))
+  - [x] Sensibilidad (src/camera.js SENS es constante) (comprobado 2026-12-15: fila del 10 al 200 % e invertir Y)
+  - [x] Controles reasignables (hace falta una capa de acciones sobre src/input.js KEYMAP) (comprobado 2026-12-15: Ajustes › Controles, 29 acciones (src/keymap.js); WASD y flechas fijos)
   - [x] Volúmenes por separado 🟡 — hay general, música y efectos. Faltan voces, ambiente e interfaz (hecho 2026-12-14: voces, ambiente e interfaz)
 
 ## FASE 7 — Gran salto
