@@ -23,6 +23,7 @@ import { t as tr } from './i18n.js';   // (as tr: t is the target in many places
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave, dated } from './groundsave.js';
+import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, groundAt } from './dropphysics.js';
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
@@ -46,6 +47,7 @@ const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   /
 // The swamp's grass, mown: wild water mint now and then (remedios, nutrition.js herbal)
 const SWAMP_GRASS = [...GRASS_DROPS, ['mint', 1, 2, 0.15]];
 const COOLDOWN = 0.32;      // segundos entre golpes
+const HAND_H = 1, TOSS_V = 1.7, TOSS_MOST = 4;   // (soltarfisica, toss) m over the feet a thing leaves the hand; m/s it goes; drops at most
 // Which system offered each target of pickTarget (a WeakMap: the targets are theirs, not to be written on)
 const OFFERED = new WeakMap();
 const TIRED_SLOW = 1.5;     // with no stamina left (needs.exhausted) tools still work, this much more slowly
@@ -276,7 +278,8 @@ export class Gathering {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.t += dt;
-      if (d.z > 0 || d.vz > 0) { d.vz -= 160 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (d.z === 0) d.vz = d.vz < -25 ? -d.vz * 0.35 : 0; }
+      if (DROP_PHYS_ON) { if (!d.ph) adopt(d); dropStep(g, d, dt); }   // (soltarfisica: falls, bounces, slides and rests where it can: dropphysics.js)
+      else if (d.z > 0 || d.vz > 0) { d.vz -= 160 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (d.z === 0) d.vz = d.vz < -25 ? -d.vz * 0.35 : 0; }
       if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); continue; }   // (lo que se suelta al morir dura un rato)
       if (!p || d.scene !== g.scene || g.gamemode === 'spectator') continue;   // (el espectador no recoge)
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
@@ -291,6 +294,7 @@ export class Gathering {
         }
         const sp = Math.min(dist, 7 * dt);
         d.x += (dx / dist) * sp; d.y += (dy / dist) * sp;
+        if (d.ph) dropWake(d);   // (pulled off a table: it falls)
       }
     }
     // Los objetos recogidos seguidos se juntan en un solo texto ("+4 Madera")
@@ -673,8 +677,22 @@ export class Gathering {
     const p = this.game.player;
     if (!p) return false;
     if (BULKY_PARTS[id]) { for (const [m, k] of BULKY_PARTS[id]) this.throwOut(m, n * k); return true; }   // (a big thing is never a drop: its parts)
+    if (DROP_PHYS_ON) { this.toss(p, id, n, extra); return true; }
     for (let i = 0; i < n; i++) this.addDrop({ id, extra, x: p.x + p.face.x * 1.2 + (Math.random() - 0.5) * 0.4, y: p.y + p.face.y * 1.2 + (Math.random() - 0.5) * 0.4, z: 6, vz: 40, t: -1.5, scene: this.game.scene });
     return true;
+  }
+  // (soltarfisica) Out of the hand, HAND_H over the feet, with the facing and the walk's speed: a few at most (TOSS_MOST), the
+  // rest in them as their count, so that a pocketful is a few things falling and not fifty (dropphysics.js)
+  toss(p, id, n, extra) {
+    const sc = this.game.scene, k = Math.min(n, TOSS_MOST), wet = p.boat || p.aboard || p.swim;
+    let h0 = groundAt(sc, p.x, p.y) + Math.max(p.z || 0, p.floor || 0) + HAND_H + (p.mount ? 0.9 : 0);   // (on horseback: from up there)
+    if (wet) h0 = Math.max(h0, WATER_Y + HAND_H * 0.6);
+    for (let i = 0; i < k; i++) {
+      const a = (Math.random() - 0.5) * 0.5, c = Math.cos(a), s = Math.sin(a), fx = p.face.x * c - p.face.y * s, fy = p.face.x * s + p.face.y * c, v = TOSS_V + Math.random() * 0.6;
+      const m = Math.floor(n / k) + (i < n % k ? 1 : 0), d = { id, extra, x: p.x + fx * 0.25, y: p.y + fy * 0.25, z: 0, vz: 0, t: -1.5, scene: sc };
+      if (m > 1) d.count = m;
+      this.addDrop(launch(d, h0, fx * v + (p.vx || 0), fy * v + (p.vy || 0), 1.2 + Math.random() * 0.6));
+    }
   }
   // Un objeto más en el suelo (jugando juntos, lo ven todos)
   addDrop(d) {

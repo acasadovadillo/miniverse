@@ -35,6 +35,7 @@ import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
 import { Track, INTERP } from './interp.js';
 import { apagada } from './opciones.js';
+import { DROP_PHYS_ON, launch } from './dropphysics.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { boatKind, TANK } from './boats.js';
 import { t } from './i18n.js';
@@ -707,7 +708,13 @@ export class Live {
       case 'mobdead': if (fromHost) g.mobs.killed(m); break;
       // Lo que se tira al suelo
       case 'drop':
-        if (this.joined && g.world) g.gather.drops.push({ id: m.id, extra: m.extra, count: m.k || 1, ttl: m.ttl, x: m.x, y: m.y, z: m.z, vz: m.vz, t: m.dt, scene: g.world, nid: m.n, owner: peer.id, free: !!m.free, back: !!m.back, born: g.time });
+        if (this.joined && g.world) {
+          const d = { id: m.id, extra: m.extra, count: m.k || 1, ttl: m.ttl, x: m.x, y: m.y, z: m.z, vz: m.vz, t: m.dt, scene: g.world, nid: m.n, owner: peer.id, free: !!m.free, back: !!m.back, born: g.time };
+          // (soltarfisica: thrown, it flies here as there, from the same hand at the same speed; from a game without it, p is not sent)
+          const P = m.p;
+          if (DROP_PHYS_ON && Array.isArray(P) && P.length === 4 && P.every(Number.isFinite) && Math.abs(P[0]) < 40 && Math.abs(P[1]) < 40 && Math.abs(P[2]) < 40 && Math.abs(P[3]) < 500) launch(d, P[3], P[0], P[1], P[2]);
+          g.gather.drops.push(d);
+        }
         break;
       // (k: what is left of it, when only part was taken; without k, or from a game from before, all of it. To whoever
       // runs the world it is also the word that it is gone: a late ask for it gets nothing)
@@ -1097,7 +1104,7 @@ export class Live {
     const g = this.game;
     if (!this.joined || d.scene !== g.world || !this.net?.ready) return;
     Object.assign(d, { nid: `${Profile.id}:${session}:${++this.dropN}`, owner: Profile.id, born: g.time, free: d.t < 0 });
-    this.net.send({ t: 'drop', n: d.nid, id: d.id, extra: d.extra, k: d.count > 1 ? d.count : undefined, ttl: d.ttl, x: r2(d.x), y: r2(d.y), z: d.z, vz: r2(d.vz), dt: d.t, free: d.free, back: d.back ? 1 : undefined });
+    this.net.send({ t: 'drop', n: d.nid, id: d.id, extra: d.extra, k: d.count > 1 ? d.count : undefined, ttl: d.ttl, x: r2(d.x), y: r2(d.y), z: d.z, vz: r2(d.vz), dt: d.t, free: d.free, back: d.back ? 1 : undefined, p: d.ph && Number.isFinite(d.ph.h) ? [r2(d.ph.vx), r2(d.ph.vy), r2(d.ph.vz), r2(d.ph.h)] : undefined });
   }
   mayTake(d) {
     if (!d.owner) return true;

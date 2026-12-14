@@ -26,6 +26,7 @@
 //   - What you drop on dying in the world stays as well (combat.js dropAll: no ttl); in a cave it still goes after a while.
 import { apagada } from './opciones.js';
 import { perishes, stateOf, ageOf, rotDays, hooks } from './catch.js';
+import { DROP_PHYS_ON, adopt, restRel } from './dropphysics.js';
 
 export const DROPS_SAVE_ON = !apagada('drops');   // (?drops=0: nothing saved nor brought back, as before)
 export const GROUND_KEEPS = DROPS_SAVE_ON && !apagada('guardarsuelo');
@@ -63,6 +64,8 @@ export function dropsToSave(g, now = Date.now()) {
     const n = d.count > 1 ? Math.min(MOST, d.count | 0) : 0, o = { id: d.id, x: r2(d.x), y: r2(d.y), at: d.at, nid: d.nid };
     if (n > 1) o.n = n;
     if (isMap(d.extra)) o.extra = d.extra;
+    const h = restRel(d);   // (soltarfisica: at rest up on something, or floating: that high over the ground)
+    if (h) o.h = h;
     if (d.ttl) o.ttl = Math.max(1, Math.round(d.ttl - Math.max(0, d.t)));
     return o;
   });
@@ -83,6 +86,7 @@ export function dropsFromSave(g, list, now = Date.now()) {
     if (isMap(r.extra)) d.extra = r.extra;
     if (ttl) d.ttl = ttl + 1;
     if (typeof r.nid === 'string' && r.nid && r.nid.length <= NID_MOST) d.nid = r.nid;
+    if (DROP_PHYS_ON && Number.isFinite(r.h) && r.h > 0) adopt(d, Math.min(r.h, 60));
     out.push(d);
   }
   return out;
@@ -96,7 +100,7 @@ export function dated(d) {
   return d;
 }
 const cellOf = (x, y) => Math.floor(x / CELL) * 65536 + Math.floor(y / CELL);
-const settled = d => !d.ttl && d.t >= SETTLED && !(d.z > 0) && !d.vz && d.id !== 'pelota' && d.ask === undefined;
+const settled = d => !d.ttl && d.t >= SETTLED && !(d.z > 0) && !d.vz && !d.ph?.awake && d.id !== 'pelota' && d.ask === undefined;
 // Rotten for ROT_GONE days or more (a trophy dries whole: never)
 function rottedAway(d) {
   const e = d.extra;
@@ -125,6 +129,7 @@ function tidy(g, list, now) {
   for (const p of piles) {
     const o = p.d, d = { id: o.id, x: o.x, y: o.y, z: 0, vz: 0, t: SETTLED, scene: g.world, at: p.at, back: true, count: p.n };
     if (o.extra) d.extra = o.extra;
+    if (o.ph) d.ph = o.ph;   // (soltarfisica: where the first one rests, on a table too)
     list.push(d); g.live?.dropped(d);
   }
 }
