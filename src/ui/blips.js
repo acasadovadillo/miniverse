@@ -42,6 +42,7 @@ export const KINDS = {
   shop: { glyph: 'shop', color: '#9fd8a4', filter: 'village', legend: 'map.legend.shops', pri: 50, mini: true },
   house: { glyph: 'house', color: '#dcc59c', filter: 'village', legend: 'map.legend.houses', pri: 55, mini: false },
   lot: { glyph: 'flag', color: '#e8c27a', filter: 'places', legend: 'map.legend.lots', pri: 47, mini: true },   // (a plot for sale, or yours: lots.js)
+  garage: { glyph: 'garage', color: '#ffb48a', filter: 'places', legend: 'map.legend.garages', pri: 46, mini: true },   // (yours or your couple's: garage.js)
   place: { glyph: 'place', color: '#ffffff', filter: 'places', legend: null, pri: 60, mini: true },
   rumour: { glyph: 'question', color: '#ffcf87', filter: 'places', legend: 'map.legend.rumours', pri: 57, mini: true },
   neighbor: { glyph: 'person', color: '#bfe3ff', filter: 'people', legend: 'gui.map.neighbors', pri: 20, mini: false },
@@ -179,6 +180,7 @@ blips.source('village', (out, { game }) => {
     if (!S || !at || (def.site && !hasBuilding(def.site))) continue;
     const b = out.add('shop', at[0], at[1]), h = S.hours[1] > 24 && hour < 6 ? hour + 24 : hour, open = R ? R.open : h >= S.hours[0] && h < S.hours[1], when = R ? hhmm(R.change % 864e5 / 36e5) : '';
     b.name = say('map.shop_of', def.name, def); b.dim = !open;
+    if (def.mapGlyph) b.glyph = def.mapGlyph;   // (the bakery's loaf: neighbors.js)
     if (R) b.sub = say(open ? 'map.card.open_until' : 'map.card.closed', when, { h: when });
     else if (S.hours[1] - S.hours[0] < 24) b.sub = open ? say('map.card.open_until', `${S.hours[1] % 24}:00`, { h: `${S.hours[1] % 24}:00` }) : say('map.card.closed', `${S.hours[0]}:00`, { h: `${S.hours[0]}:00` });
     b.to = def.mapTo && def.mapTo.x === at[0] && def.mapTo.y === at[1] ? def.mapTo : (def.mapTo = { x: at[0], y: at[1], kind: 'point' });

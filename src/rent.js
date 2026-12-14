@@ -15,6 +15,8 @@ import { talkOptions } from './talk.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { blips } from './ui/blips.js';
+import { HOUSES, WALK_NODES, doorOf } from './world/village.js';
 
 export const LET = { WEEK: 60, MONTH: 200, MONTH_DAYS: 30, NOTICE: 7, CHEST: 18 };
 const items = a => (Array.isArray(a) ? a.filter(o => o && typeof o.id === 'string' && o.n > 0).map(o => ({ ...o })) : []);
@@ -181,3 +183,21 @@ talkOptions.add({ id: 'rent_flat', order: 61, when: c => bruno(c) && R(c).flat =
 talkOptions.add({ id: 'rent_flat_pay', order: 61, when: c => bruno(c) && R(c).flat !== null && R(c).flatLeft() <= 3, label: () => t('rent.flat_pay_ask', { n: LET.MONTH }), run: c => c.talk.say(c.id, [R(c).flatPay()]) });
 talkOptions.add({ id: 'rent_flat_end', order: 62, when: c => bruno(c) && R(c).flat !== null && R(c).flatLeft() > 0, label: () => t('rent.flat_end_ask'), run: c => c.talk.say(c.id, [R(c).flatEnd()]) });
 talkOptions.add({ id: 'rent_flat_settle', order: 60, when: c => bruno(c) && R(c).flatDebt > 0, label: c => t('rent.settle_ask', { n: R(c).flatDebt }), run: c => c.talk.say(c.id, [R(c).flatSettle()]) });
+
+// ---------- on the maps: the room and the flat you rent ----------
+// (the room inside the inn, under the tavern's mark when they come close: lower than it; the flat over Bruno's, over his house's)
+const ROOM_AT = [7, 37.5], FLAT_AT = [(FLAT.x0 + FLAT.x1) / 2, (FLAT.y0 + FLAT.y1) / 2], TO = { room: null, flat: null };
+blips.source('rent', (out, { game }) => {
+  const R = game.rent;
+  if (!R) return;
+  if (R.roomOn()) {
+    const D = WALK_NODES.tavern_door, b = out.add('home', ROOM_AT[0], ROOM_AT[1]);
+    b.name = t('map.rent.room'); b.pri = 61;
+    if (D) b.to = TO.room && TO.room.x === D[0] && TO.room.y === D[1] ? TO.room : (TO.room = { x: D[0], y: D[1], kind: 'point' });
+  }
+  if (R.flatOn()) {
+    const b = out.add('home', FLAT_AT[0], FLAT_AT[1]);
+    b.name = t('map.rent.flat');
+    b.to = TO.flat ||= { ...doorOf(HOUSES.bruno), kind: 'point' };
+  }
+});

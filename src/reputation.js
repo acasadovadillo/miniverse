@@ -11,7 +11,8 @@
 // Days: a guest plays with the host's calendar (livesync.js dayBase), so the day caps and the days kept are only ever
 // compared with === and !== (as neighbors.js does with f.talk), and "recent" is 0 <= today - day <= n.
 import { t, tHtml } from './i18n.js';
-import { HOUSES, inTavern, inChapel, inLawOffice, inClinic, houseStands } from './world/village.js';
+import { HOUSES, BAKERY, inTavern, inChapel, inLawOffice, inClinic, inBakery, houseStands } from './world/village.js';
+import { BAKER } from './bakery.js';
 import { ROUTINES } from './routines.js';
 import { PEOPLE } from './neighbors.js';
 import { Audio } from './audio.js';
@@ -133,7 +134,14 @@ export class Reputation {
   // Whose house is this tile in: 'rosa', 'bruno', 'dani', 'taberna', 'clinic' (Octavio's)… or null (your own house and the hamlets do not count)
   houseAt(tx, ty) {
     for (const [id, h] of Object.entries(HOUSES)) if (houseStands(h) && tx >= h.x0 && tx < h.x1 && ty >= h.y0 && ty < h.y1) return id;
-    return inTavern(tx + 0.5, ty + 0.5) ? 'taberna' : inChapel(tx + 0.5, ty + 0.5) ? 'chapel' : inLawOffice(tx + 0.5, ty + 0.5) ? 'law_office' : inClinic(tx + 0.5, ty + 0.5) ? 'clinic' : null;
+    return inTavern(tx + 0.5, ty + 0.5) ? 'taberna' : inChapel(tx + 0.5, ty + 0.5) ? 'chapel' : inLawOffice(tx + 0.5, ty + 0.5) ? 'law_office' : inClinic(tx + 0.5, ty + 0.5) ? 'clinic' : this.inBakeryHouse(tx, ty) ? 'bakery' : null;
+  }
+  // The bakery is Tomasa's house (bakery.js): its walls and her room behind the shop always; the shop's floor too while it is
+  // shut (open, it is a shop as the others)
+  inBakeryHouse(tx, ty) {
+    if (!inBakery(tx + 0.5, ty + 0.5)) return false;
+    const shop = ty > BAKERY.y0 + 4 && ty < BAKERY.y1 - 1 && tx > BAKERY.x0 && tx < BAKERY.x1 - 1;
+    return !shop || !this.game.neighbors?.isOpen?.(BAKER);
   }
   // Who sees you take something from that house: its owner if they are in (even hidden indoors, as when you knock: they
   // speak from inside), in the tavern Anselmo at his place; if not, any neighbor in sight within SEEN_R. { n, inside } or null

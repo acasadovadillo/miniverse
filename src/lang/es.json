@@ -7371,5 +7371,9 @@
  "gui.settings.row.contact_shadow": "Sombras de contacto",
  "gui.settings.desc.contact_shadow": "El suelo se oscurece un poco al pie de los muros, bajo las mesas, junto a las rocas y bajo los árboles, para que nada parezca flotar.",
  "gui.settings.needs_reload": "Se aplica al volver a cargar el juego.",
- "gui.settings.reload_pending": "Cambiado: vuelve a cargar el juego para verlo."
+ "gui.settings.reload_pending": "Cambiado: vuelve a cargar el juego para verlo.",
+ "map.legend.garages": "Garajes",
+ "map.garage": "Tu garaje",
+ "map.rent.room": "Tu habitación alquilada en la posada",
+ "map.rent.flat": "Tu piso alquilado sobre la casa de Bruno"
 }

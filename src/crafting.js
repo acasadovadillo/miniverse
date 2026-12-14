@@ -8,6 +8,7 @@ import { BUILDABLE, PLANS_V, PLAN_BORN } from './buildables.js';
 import { GARMENTS } from './clothing.js';
 import { stackPrice } from './economy.js';
 import { plain, grilledVal } from './catch.js';
+import { bakedIn } from './bakery.js';
 
 export const STATION_REACH = 2.4;   // a cuántas casillas puede estar una estación para usarla
 const worn = it => !!it && !!ITEMS[it.id]?.dur && it.dur !== undefined && it.dur < ITEMS[it.id].dur;
@@ -239,6 +240,7 @@ export class Crafting {
     }
     if (made) {
       if (r.station === 'cocina') { g.skills?.gain('cocina', 3 * made); g.stats?.add('cocinados', made); g.xp?.add(0.35 * made); }
+      if (r.station === 'bread_oven') bakedIn(g, this.stationsNear().bread_oven);   // (its fire lit for a while: bakery.js)
       Audio.craft();
       this.say(`+${made * r.n} ${ITEMS[r.out].name}`, '#fff3c0');
     } else Audio.error();

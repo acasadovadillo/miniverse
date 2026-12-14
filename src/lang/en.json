@@ -7026,5 +7026,9 @@
  "gui.settings.row.contact_shadow": "Contact shadows",
  "gui.settings.desc.contact_shadow": "The ground darkens a little at the foot of walls, under tables, beside rocks and under the trees, so nothing seems to float.",
  "gui.settings.needs_reload": "It takes effect when the game is reloaded.",
- "gui.settings.reload_pending": "Changed: reload the game to see it."
+ "gui.settings.reload_pending": "Changed: reload the game to see it.",
+ "map.legend.garages": "Garages",
+ "map.garage": "Your garage",
+ "map.rent.room": "Your rented room at the inn",
+ "map.rent.flat": "Your rented flat above Bruno's house"
 }

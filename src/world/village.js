@@ -120,12 +120,13 @@ export const SITES = {
       nodes: { clinic_turn: [41.5, 34.0], door_clinic: [41.5, 33.8] }, edges: [['pond_s', 'clinic_turn'], ['clinic_turn', 'door_clinic']] },
   ],
   // The bakery (bakery.js): beyond the pond, a short walk east of the square, on a lane from the pond's south bank; or, if that
-  // ground is taken, at the end of the east lane past Rosa's door
+  // ground is taken, at the end of the east lane past Rosa's door. Inside, through the door, the place behind the counter
+  // (bakery: blueprints.js bakeryPlan counter; where Tomasa sells with ?rutinas=0, and her shop's mark on the maps)
   bakery: [
     { rect: { x0: 37, y0: 22, x1: 45, y1: 31 }, ways: [[[30.5, 30.8], [41.5, 31.7], [41.5, 31.3]]], annex: [{ x0: 35, y0: 22, x1: 47, y1: 34 }],
-      nodes: { bakery_turn: [41.5, 31.8], door_bakery: [41.5, 31.6] }, edges: [['pond_s', 'bakery_turn'], ['bakery_turn', 'door_bakery']] },
+      nodes: { bakery_turn: [41.5, 31.8], door_bakery: [41.5, 31.6], bakery_in: [41.6, 27.6], bakery: [42.5, 27.45] }, edges: [['pond_s', 'bakery_turn'], ['bakery_turn', 'door_bakery'], ['door_bakery', 'bakery_in'], ['bakery_in', 'bakery']] },
     { rect: { x0: 48, y0: 33, x1: 56, y1: 42 }, ways: [[[28.5, 43], [52.5, 43.3], [52.5, 42.6]]], annex: [{ x0: 46, y0: 31, x1: 59, y1: 46 }],
-      nodes: { bakery_turn: [40, 43.3], door_bakery: [52.5, 42.9] }, edges: [['door_rosa', 'bakery_turn'], ['bakery_turn', 'door_bakery']] },
+      nodes: { bakery_turn: [40, 43.3], door_bakery: [52.5, 42.9], bakery_in: [52.6, 38.6], bakery: [53.5, 38.45] }, edges: [['door_rosa', 'bakery_turn'], ['bakery_turn', 'door_bakery'], ['door_bakery', 'bakery_in'], ['bakery_in', 'bakery']] },
   ],
 };
 // Each building's site in this world: the index of its candidate, or null while none is free (villagesites.js). Until
