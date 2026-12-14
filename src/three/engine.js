@@ -156,7 +156,13 @@ const STEER = { hand: 1.5, cone: Math.PI / 3, minSpeed: 0.5, fullSpeed: 3.4, gai
 // grow m out), so the lens never sits against a sinkhole's wall or a mesa's cliff, where a margin straight down was a few cm
 // across the slope and the near plane cut into it. Off with ?relieve=0 (as the dells and mesas: the arm as before)
 const ARM_GROUND = !apagada('relieve');
-const ARM = { step: 0.5, r: 0.5, grow: 1.5 };
+// Cheaper (about 35 heightAt a frame for the 22 m arm, not 220): every step m only for the first near m, then every far m
+// (both on the step grid); the four side probes where this sample or the last one is under watch m of clearance (more when
+// the arm is steep: what a far step and r can hide) and on the last lens m before the end, where the camera sits; a crossing
+// found coarse or straight down, or the probes coming on after a sample without them, is walked again every step m with
+// them from a step before (back: what r reaches along the arm), so the reach is the one walking it all so gave. The reach is
+// kept for up to keep calls while the pivot moves under still m and the arm turns under turn (cos of 0.5°)
+const ARM = { step: 0.5, r: 0.5, grow: 1.5, near: 4, far: 1.5, watch: 1.5, lens: 1, still: 0.03, turn: Math.cos(0.5 * Math.PI / 180), keep: 8 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
@@ -222,7 +228,7 @@ export class View3D {
     this.caves = new Map();       // escena de cueva → su vista
     this.cave = null;
     this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
-    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.from = new THREE.Vector3();
+    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
     this.drawn = 0;   // fotogramas del mundo pintados (antes del primero, nada espera a sus programas: ver gate)
@@ -523,7 +529,7 @@ export class View3D {
     const fov0 = 30 + c.low * c.low * 12, fov = fov0 + (50 - fov0) * c.diveK + (menu ? 0 : game.places?.look?.breath || 0);   // (diving, 50°: close, the diver and round them)
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     dirOf(CAM.yaw + (CAM.back ? Math.PI : 0), c.pitchNow, this.ray);   // (C held: looking back; CAM.yaw untouched)
-    const reach = cave ? wantDist : Math.min(this.clearance(c.target, this.ray, wantDist, inside, false).reach, this.armReach(c.target, this.ray, wantDist, 0.35, 1.5));
+    const reach = cave ? wantDist : this.armReach(c.target, this.ray, Math.min(wantDist, this.clearance(c.target, this.ray, wantDist, inside, false).reach), 0.35, 1.5);   // (ARM: up to what clearance leaves, the same as the min of both)
     c.distNow ??= reach;
     c.distNow += (reach - c.distNow) * (reach < c.distNow ? ease(14) : ease(3));
     // (diving: never above WATER_Y - 0.25, along the ray: the distance shortens, the camera does not squash down; so the
@@ -602,7 +608,7 @@ export class View3D {
     // (to the camera: behind, and lower when looking up, higher when looking down)
     const pitch = Math.max(-0.55, Math.min(1.1, 0.12 - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
-    const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : Math.min(this.shoulderReach(scene, c.target, this.ray, dist, inside, cave), this.armReach(c.target, this.ray, dist, 0.25, 0.6));
+    const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : this.armReach(c.target, this.ray, Math.min(dist, this.shoulderReach(scene, c.target, this.ray, dist, inside, cave)), 0.25, 0.6);
     c.shD ??= reach;
     c.shD += (reach - c.shD) * (reach < c.shD ? 1 : ease(3));
     const cp = this.camera.position.copy(c.target).addScaledVector(this.ray, c.shD);
@@ -737,24 +743,56 @@ export class View3D {
     return { reach: max, blocked: false };
   }
   // The ground round (x, z) for the camera: the highest camGround at it and r m away on the four sides (ARM)
-  camNear(x, z, r) {
-    const g = this.camGround(x, z);
+  camNear(x, z, r) { return this.camRound(x, z, r, this.camGround(x, z)); }
+  // (g: camGround at (x, z), already looked up)
+  camRound(x, z, r, g) {
     return r > 0 ? Math.max(g, this.camGround(x + r, z), this.camGround(x - r, z), this.camGround(x, z + r), this.camGround(x, z - r)) : g;
   }
-  // How far along dir from from the camera can go keeping margin over camNear (ARM): sampled every ARM.step m, the crossing
+  // How far along dir from from the camera can go keeping margin over camNear (ARM): sampled along the arm, the crossing
   // found between the last two samples (so the reach does not jump by a step as the player moves); never under min, and
-  // max if the pivot itself is already low (standing against a wall: nothing to keep from there)
+  // max if the pivot itself is already low (standing against a wall: nothing to keep from there). Kept while still (ARM.keep)
   armReach(from, dir, max, margin, min) {
     if (!ARM_GROUND || max <= min) return max;
-    const q = this.probe3;
-    let d0 = 0, f0 = from.y - this.camNear(from.x, from.z, 0) - margin;
-    if (f0 <= 0) return max;
-    for (let i = 1; d0 < max; i++) {
-      const d = Math.min(max, i * ARM.step);
-      q.copy(from).addScaledVector(dir, d);
-      const f = q.y - this.camNear(q.x, q.z, ARM.r * Math.min(1, d / ARM.grow)) - margin;
-      if (f < 0) return Math.max(min, d0 + (d - d0) * f0 / (f0 - f));
-      d0 = d; f0 = f;
+    const C = this.armC;
+    if (C.n > 0 && Math.abs(C.max - max) < 0.02 && C.margin === margin && C.min === min && C.dive === !!this.diveCam && C.scene === this.camScene
+      && (from.x - C.x) ** 2 + (from.y - C.y) ** 2 + (from.z - C.z) ** 2 < ARM.still * ARM.still && dir.x * C.dx + dir.y * C.dy + dir.z * C.dz > ARM.turn) { C.n--; return C.reach; }
+    const reach = this.armWalk(from, dir, max, margin, min);
+    C.n = ARM.keep; C.x = from.x; C.y = from.y; C.z = from.z; C.dx = dir.x; C.dy = dir.y; C.dz = dir.z;
+    C.max = max; C.margin = margin; C.min = min; C.dive = !!this.diveCam; C.scene = this.camScene; C.reach = reach;
+    return reach;
+  }
+  // The clearance d m along the arm: over camNear (sides) or over camGround straight down only (ARM)
+  armF(from, dir, d, margin, sides) {
+    const q = this.probe3.copy(from).addScaledVector(dir, d), g = this.camGround(q.x, q.z);
+    return q.y - (sides ? this.camRound(q.x, q.z, ARM.r * Math.min(1, d / ARM.grow), g) : g) - margin;
+  }
+  armWalk(from, dir, max, margin, min) {
+    const fFrom = from.y - this.camGround(from.x, from.z) - margin;   // (r 0 at the pivot: camNear is camGround)
+    if (fFrom <= 0) return max;
+    const watch = Math.max(ARM.watch, Math.abs(dir.y) * (ARM.far + ARM.r)), hor = Math.max(0.25, Math.sqrt(dir.x * dir.x + dir.z * dir.z));
+    const back = ARM.step * Math.ceil(ARM.r / hor / ARM.step - 1e-6);
+    let d0 = 0, f0 = fFrom, s0 = true;   // (s0: f0 is over camNear, with the side probes)
+    while (d0 < max) {
+      const d = Math.min(max, d0 + (d0 < ARM.near - 1e-6 ? ARM.step : ARM.far));
+      const q = this.probe3.copy(from).addScaledVector(dir, d), g = this.camGround(q.x, q.z);
+      let f = q.y - g - margin, s = false;
+      const w = f0 < watch || f < watch;
+      if (w || d > max - ARM.lens - 1e-6) { f = q.y - this.camRound(q.x, q.z, ARM.r * Math.min(1, d / ARM.grow), g) - margin; s = true; }
+      if (f < 0 || (w && !s0)) {
+        // (two fine samples with the side probes: as always; else walked again every step m with them, from the last one
+        // that had them, or from back before the last one; further back while that one is not clear either)
+        if (s0 && d - d0 <= ARM.step + 1e-6) return Math.max(min, d0 + (d - d0) * f0 / (f0 - f));
+        let a = d0, fa = f0;
+        if (!s0) { a = Math.max(0, d0 - back) + ARM.step; do { a = Math.max(0, a - ARM.step); fa = a > 0 ? this.armF(from, dir, a, margin, true) : fFrom; } while (fa < 0); }
+        const fd = s ? f : this.armF(from, dir, d, margin, true);
+        while (a < d - 1e-6) {
+          const b = Math.min(d, a + ARM.step), fb = b < d - 1e-6 ? this.armF(from, dir, b, margin, true) : fd;
+          if (fb < 0) return Math.max(min, a + (b - a) * fa / (fa - fb));
+          a = b; fa = fb;
+        }
+        f = fd; s = true;   // (clear up to d, with them)
+      }
+      d0 = d; f0 = f; s0 = s;
     }
     return max;
   }
