@@ -117,14 +117,14 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Moneda parodia con céntimos (nombre en el archivo de configuración; dinero en céntimos enteros; migrar game.money de las partidas)
   - [ ] Precios reales
   - [x] Cada NPC compra lo que tiene sentido (hecho 2026-12-14: src/bizrules.js shopBuys; Rosa compra de todo)
-  - [ ] Pagan menos si les vendes mucho de lo mismo (guardar lo vendido por NPC y día, sincronizado)
+  - [x] Pagan menos si les vendes mucho de lo mismo (hecho 2026-12-14: src/glut.js, compartido en la partida)
   - [ ] Trabajos fijos 🟡 — hay 3 trabajos con guion y el tablón (src/missions.js, src/board.js). Faltan trabajos con jornal: ayudar al pescador, repartos
 - [ ] Supervivencia realista
   - [x] Hambre (ya existe: src/combat.js)
   - [x] Sed (ya existe: src/needs.js)
   - [x] Sueño (ya existe: src/needs.js, src/rest.js)
   - [x] Temperatura por bioma y hora, ropa que abriga o refresca (ya existe: src/clothing.js). Hoy no hace daño por decisión del dueño
-  - [ ] Enfermedades por comida cruda o agua sucia (hace falta agua sucia y un estado de salud guardado y sincronizado)
+  - [x] Enfermedades por comida cruda o agua sucia (hecho 2026-12-14: src/nutrition.js rawRisk, src/needs.js foulAt; hervir en hoguera)
   - [ ] Heridas que sangran o hacen cojear (hoy solo en animales)
   - [x] Comida que se estropea (hecho 2026-12-14: pan, leche, carne, fruta, huevos, queso y guisos, src/catch.js SPOIL y src/freshness.js; las cuevas hacen de bodega, no hay hielo)
 - [ ] Medicina
@@ -135,7 +135,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Durabilidad
   - [ ] Herramientas 🟡 — se gastan y se reparan en el yunque (src/gather.js, src/crafting.js). Falta que se vea en el modelo y que rindan peor. Decidir si las de nivel 1 siguen siendo infinitas
   - [x] Ropa que se desgasta, abriga menos y se repara (ya existe: src/clothing.js, src/body.js)
-  - [ ] La ropa se lava (hoy solo el cuerpo)
+  - [x] La ropa se lava (hecho 2026-12-14: src/laundry.js; en lavabo, río o lago)
 - [ ] Mapa de papel como objeto
   - [ ] Sin mapa no hay mapa ni minimapa (choca con ruta, blips, HUD mínimo y pistas: decidir qué se queda)
   - [ ] El mapa no marca tu posición
