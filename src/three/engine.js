@@ -1050,7 +1050,8 @@ export class View3D {
     peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
     r.render(this.scene, this.camera);
     contactOn(false);
-    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawAo(); this.drawBloom(); this.drawOutline(); return; }
+    // (the occlusion before the first person's body is shown again: hidden by its colorWrite, it stays out of the AO's depth too)
+    if (this.first || wet) { peopleOn(false); this.drawAo(); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     this.scene.overrideMaterial = SILHOUETTE;

@@ -50,8 +50,10 @@ const MUL = 'uniform sampler2D src; varying vec2 vUv; void main() { gl_FragColor
 const SIZE = new THREE.Vector2();
 const mat = (frag, uniforms, extra) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false, fog: false, ...extra });
 const target = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-// (what the depth pass leaves out: anything that would not hide what is behind it)
-const skipMat = m => m.transparent || m.depthWrite === false || m.colorWrite === false || m.alphaTest > 0 || !m.visible;
+// (what the depth pass leaves out: anything that would not hide what is behind it; cut-outs by alpha to coverage (hair, the
+// impostors' cards, turned to the camera in their own shader) and what moves its vertices in its own shader, marked noSsao
+// (the grass's sway and its far blades sunk: nature3d.js wind), which the plain depth material would draw where they are not)
+const skipMat = m => m.transparent || m.depthWrite === false || m.colorWrite === false || m.alphaTest > 0 || m.alphaToCoverage || !m.visible || m.userData.noSsao === true;
 const skips = o => {
   if (o.isPoints || o.isLine || o.isSprite) return true;
   const m = o.material;

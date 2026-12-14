@@ -969,6 +969,7 @@ function groundShapes() {
         vec3 sv = vec3(bside.x, 0.0, bside.y), root = vec3(blade.y, 0.0, blade.z);
         transformed = root + (transformed - sv - root) * gk + sv * (gk * wmul);`;
   const wind = (m, key, inst) => {
+    m.userData.noSsao = true;   // (moved in its shader: out of the screen occlusion's depth, three/ssao.js)
     m.onBeforeCompile = (sh, r) => {
       sh.uniforms.windTime = WIND;
       if (LEAN) sh.uniforms.windLean = WIND_LEAN;
