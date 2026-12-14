@@ -464,6 +464,13 @@ export class Law {
     }
     const r = this.record(id);
     if (!r || r.jail) return { ok: false };
+    // (bounty.js: to a bounty hunter who has you, all of it, settled as at Ramiro's desk)
+    if (a === 'payall') {
+      const n2 = this.arrestCost(id);
+      if (n2 > max) return { ok: false, n: n2 };
+      this.clearRecord(id); over(id);
+      return { ok: true, n: n2 };
+    }
     // (by region: one hamlet's, to its trader)
     if (a === 'payrg') {
       const n1 = REGION && isRegion(rg) ? this.owes(id, rg) : 0;
@@ -605,7 +612,7 @@ export class Law {
   }
   heardDo(conn, peer, m) {
     const g = this.game;
-    if (!this.decides() || typeof peer?.id !== 'string' || !['pay', 'serve', 'later', 'busy', 'bail', 'free', 'payrg'].includes(m.a)) return;
+    if (!this.decides() || typeof peer?.id !== 'string' || !['pay', 'serve', 'later', 'busy', 'bail', 'free', 'payrg', 'payall'].includes(m.a)) return;
     if (m.a === 'busy') peer.lawBusy = g.time + 4;
     // (an op's /tp took them out of the cell: pardoned)
     const r = m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of, rg: typeof m.rg === 'string' ? m.rg.slice(0, 24) : null });
@@ -617,7 +624,7 @@ export class Law {
     if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg, sur }); return; }
     if (L?.hostConn === null || L?.hostConn === undefined) return;
     L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined, rg: rg || undefined }, L.hostConn);
-    if (a === 'pay' || a === 'bail' || a === 'payrg') this.waiting = { a, until: g.time + 8, sur: !!sur };
+    if (a === 'pay' || a === 'bail' || a === 'payrg' || a === 'payall') this.waiting = { a, until: g.time + 8, sur: !!sur };
   }
   netOk(m) {
     if (this.decides() || !this.waiting || this.waiting.a !== m.a) return;   // (only what was asked for)
@@ -635,15 +642,15 @@ export class Law {
       g.onSave?.();
       return;
     }
-    if (a === 'pay' || a === 'bail') {
+    if (a === 'pay' || a === 'bail' || a === 'payall') {
       if (!ok) { if (n > 0) hud.toast(t('law.poor', { n }), 'warn'); Audio.error(); return; }
       g.addMoney(-n);
       Audio.coins ? Audio.coins() : Audio.pickup();
-      if (a === 'pay') g.rep?.change(5, 'fine_paid');
+      if (a !== 'bail') g.rep?.change(5, 'fine_paid');
       // (by region: paid to Ramiro what the village was owed, there may be more elsewhere)
       // (as a guest, the record may come from the host before or after this answer: what is not the village's either way)
       const more = REGION && a === 'pay' && !sur ? this.bounty() - this.local() : 0;
-      hud.toast(a === 'pay' ? (more > 0 ? t('law.paid.village', { n, left: more }) : t('law.paid', { n })) : t('law.bailed', { n, name: g.live?.nameOf?.(of) || '' }), 'money');
+      hud.toast(a !== 'bail' ? (more > 0 ? t('law.paid.village', { n, left: more }) : t('law.paid', { n })) : t('law.bailed', { n, name: g.live?.nameOf?.(of) || '' }), 'money');
       g.onSave?.();
     }
   }
@@ -788,7 +795,9 @@ export class Law {
   }
   deskAction() {
     const n = this.bounty();
-    return n && !this.jailed ? { text: t('law.surrender.at', { n: this.settle(me(), true) }), run: () => this.surrender() } : { text: t('law.desk'), run: () => { Audio.blip(); hud.toast(t(this.jailed ? 'law.desk.jailed' : 'law.clean')); } };
+    // (the bounty notices, bounty.js: as an alt)
+    const alt = (!this.jailed && this.game.bounty?.deskAlt?.()) || undefined;
+    return n && !this.jailed ? { text: t('law.surrender.at', { n: this.settle(me(), true) }), run: () => this.surrender(), alt } : { text: t('law.desk'), run: () => { Audio.blip(); hud.toast(t(this.jailed ? 'law.desk.jailed' : 'law.clean')); }, alt };
   }
   aimables(p, scene, box) {
     if (scene !== this.world || !this.active || Profile.server) return null;

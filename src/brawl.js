@@ -390,7 +390,7 @@ export class Brawl {
       if (HAMLET_LAW && e.place && !e.hired) g.law?.assaulted?.(id, e);   // (a hamlet's own: its law, law.js by region)
     }   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch: nobody calls Ramiro)
     if (first) this.crowd(e);
-    if (stranger) g.encounters?.hit?.(e, F, first);
+    if (stranger) { g.encounters?.hit?.(e, F, first); g.bounty?.hit?.(e, F, first); }
     if (F.hp <= 0) { this.npcDown(F, dir, by); if (zone && Math.random() < KO_BREAK) this.breakNpc(F, 'arm'); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
     // (the wry give up, hands up, and it is over with no knock-out; the gruff fight till they fall: plan B10)
     if (F.st === 'fight' && F.temper === 'wry' && F.hp <= NPC.give) {
@@ -527,7 +527,7 @@ export class Brawl {
     Audio.noiseHit(85, 0.3, 0.7);
     this.sendNpc(F, true);
     // (an encounter's stranger: nobody's record, no law; the encounter ends with them there)
-    if (e.encounter) { g.gather?.float?.(t('brawl.dead_them', { name: c.name }), '#ff8a7a'); g.encounters?.died?.(e); return; }
+    if (e.encounter) { g.gather?.float?.(t('brawl.dead_them', { name: c.name }), '#ff8a7a'); g.encounters?.died?.(e); g.bounty?.died?.(e); return; }
     g.deaths?.kill(F.id, e, daysOf(F.id));
     // (whose crime it is: whoever landed the last blow; another player's, their own game is told)
     if (by) this.send({ a: 'kd', id: F.id, to: by });

@@ -62,6 +62,7 @@ import { DoorWalk } from './doorwalk.js';
 import { Down } from './down.js';
 import { Brawl } from './brawl.js';
 import { Encounters } from './encounters.js';
+import { Bounty } from './bounty.js';
 import { Ambience } from './ambience.js';
 import { AnimalCalls } from './animalcalls.js';
 import { MonsterSounds } from './monstersounds.js';
@@ -356,6 +357,7 @@ export class Game {
     this.carReact = this.addSystem(new CarReact(this));   // the neighbours and children stepping aside from vehicles, and calling out at fast ones (src/carreact.js; after neighbors, vehicles and social)
     this.travellers = this.addSystem(new Travellers(this));
     this.encounters = this.addSystem(new Encounters(this));
+    this.bounty = apagada('cazarrecompensas') ? null : this.addSystem(new Bounty(this));   // (bounty hunters after you, and outlaws to bring in: src/bounty.js)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
     this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, slimes and bats heard near you: src/monstersounds.js)
