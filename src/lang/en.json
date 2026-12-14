@@ -6524,5 +6524,13 @@
  "gui.settings.row.invert_y": "Invert Y axis",
  "gui.settings.desc.invert_y": "Moving the mouse or the finger up looks down, and down looks up.",
  "gui.settings.row.voices": "Voices & ambience volume",
- "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you."
+ "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you.",
+ "hamlet.shop.note": "Cheap here: {cheap, lower}. They pay well for {want, lower}. Market day: {day}.",
+ "hamlet.shop.market": "Market day: a little cheaper, and they pay a little more. Cheap here: {cheap, lower}; they pay well for {want, lower}.",
+ "hamlet.folk.meal": ["Just a bite of bread and cheese before going back to work.", "Midday already. The best hour of the day is this one, at the door with something to eat.", "Sit down if you like. There isn't much, but it's shared."],
+ "hamlet.folk.market": ["Market day! People come from all around.", "On market day you have to come early, or the best is gone.", "The trader is in a good mood today. Make the most of it."],
+ "hamlet.folk.ourmarket": ["Our market is on {day}, in the morning: that's when {cheap, lower} is cheapest.", "Come on {day} morning, it's market day. You'll see the prices."],
+ "hamlet.rumour.trade": "In {place}, {dir} of here, {cheap, lower} goes cheap and they pay well for {want, lower}. Their market day is {day}.",
+ "hamlet.news.village": ["Word came from the village: they're talking about {news}.", "A carter from the village told us about {news}. News travels slowly, but it gets here."],
+ "hamlet.news.none": ["No news from the village lately. Up here the only news is the weather.", "Nobody has come up from the village for days. What's new down there?"]
 }

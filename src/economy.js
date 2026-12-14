@@ -184,6 +184,10 @@ if (!apagada('armas')) SHOPS.gunsmith = {
 export const ROSA_DISCOUNT = 0.9;
 const HAMLET_LOW = 0.85;
 let stallLows = null;   // id → [Rosa's price, the hamlets' least, the other stalls' least], before any discount
+// (a hamlet's own cheaper goods and its market day, hamletlife.js: the least factor a hamlet's stall can take off that thing on top
+// of HAMLET_LOW; null, none: ?aldeasvivas=0, as before)
+let hamletLow = null;
+export const setHamletLow = f => { hamletLow = f; stallLows = null; };
 // The least one can be bought for at any stall, with those discounts, rounded as the shop rounds (Infinity: no stall sells it).
 // The pedlar's goods are left out: they change by the day and always cost more than buyPrice (travellers.js goodsOf)
 export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
@@ -195,7 +199,7 @@ export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
       for (const e of S.stock) {
         if (!e.id || e.refill || !ITEMS[e.id]) continue;
         const L = stallLows.get(e.id) || [Infinity, Infinity, Infinity];
-        L[i] = Math.min(L[i], e.price ?? buyPrice(e.id));
+        L[i] = Math.min(L[i], (e.price ?? buyPrice(e.id)) * (i === 1 && hamletLow ? hamletLow(sid, e.id) : 1));
         stallLows.set(e.id, L);
       }
     }

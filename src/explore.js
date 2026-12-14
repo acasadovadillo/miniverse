@@ -13,6 +13,7 @@ import { placeBoxes, bounds, solidsOf, hull } from './world/fit.js';
 import { torParts, greatR } from './world/treedims.js';
 import { B, WATER_Y } from './world/biomes.js';
 import { residentsOf, updateResidents, talkTo } from './hamletfolk.js';
+import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote } from './hamletlife.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
@@ -690,11 +691,16 @@ export class Explore {
     // (by region: hunted, as this hamlet hears of it, they will not trade with you; law.js)
     if (this.game.law?.refusesAt?.(poi.key)) { hud.toast(t('law.refused_far'), 'warn'); Audio.error(); return; }
     // (each hamlet has its own prices, 15 % up or down)
-    this.shopK = { id: this.shopOf(poi), k: poi.form ? 0.85 + ihash(poi.id, 41, 7177) * 0.3 : 1 };
+    // (and, hamletlife.js, its own goods cheaper, what it lacks paid more, and its market day: sp, its trade)
+    this.shopK = { id: this.shopOf(poi), k: poi.form ? 0.85 + ihash(poi.id, 41, 7177) * 0.3 : 1, sp: LIVELY && poi.form ? this.planOf(poi)?.specialty || null : null, poi };
     this.game.onShop?.(this.shopK.id);
   }
-  // The price factor of the shop that is open (ui/shop.js)
-  shopFactor(id) { return this.shopK?.id === id ? this.shopK.k : 1; }
+  // The price factor of the shop that is open (ui/shop.js): of item, if given, what it sells cheaper or on its market day
+  shopFactor(id, item) { const K = this.shopK; return K?.id !== id ? 1 : K.sp && item ? K.k * buyK(K.sp, item, marketOn(K.poi, this.game.days)) : K.k; }
+  // …and on what it buys from you: what it lacks, and on its market day (1: as before)
+  sellFactor(id, item) { const K = this.shopK; return K?.id === id && K.sp && item ? sellK(K.sp, item, marketOn(K.poi, this.game.days)) : 1; }
+  // The line under its shop: what is cheap there, what it wants and its market ('' none)
+  shopNote(id) { const K = this.shopK; return K?.id === id && K.sp ? lifeNote(K.sp, K.poi, this.game.days) : ''; }
 
   // The lighthouses people have built near (x, y): up to the gallery (or down), and the lamp
   ownLights(p, r) {

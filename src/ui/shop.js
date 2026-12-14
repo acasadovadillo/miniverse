@@ -22,9 +22,9 @@ const $ = id => document.getElementById(id);
 export function initShopUI(game, { onClose }) {
   let shop = null, tab = 'buy', note = '';
   // (Rosa's discount, and the village's reputation: reputation.js; selling, the reputation only)
-  const discount = () => (shop === 'rosa' && game.neighbors.flags.descuento ? 0.9 : 1) * (game.rep?.buyFactor() ?? 1) * (game.places?.shopFactor?.(shop) ?? 1);   // (a hamlet's own prices: explore.js)
+  const discount = id => (shop === 'rosa' && game.neighbors.flags.descuento ? 0.9 : 1) * (game.rep?.buyFactor() ?? 1) * (game.places?.shopFactor?.(shop, id) ?? 1);   // (a hamlet's own prices, and of that thing: explore.js, hamletlife.js)
   // (and never as much as the least it can be bought for at a stall, with your discounts: economy.js resaleCap; ?reventa=0, as before)
-  const sellPrice = (id, s) => { const p = s ? stackPrice(s) : priceOf(id); return p ? resaleCap(id, Math.max(1, Math.round(p * (game.rep?.sellFactor() ?? 1))), s, game.rep?.buyFactor() ?? 1, game.neighbors.flags.descuento ? ROSA_DISCOUNT : 1) : 0; };
+  const sellPrice = (id, s) => { const p = s ? stackPrice(s) : priceOf(id); return p ? resaleCap(id, Math.max(1, Math.round(p * (game.rep?.sellFactor() ?? 1) * (game.places?.sellFactor?.(shop, id) ?? 1))), s, game.rep?.buyFactor() ?? 1, game.neighbors.flags.descuento ? ROSA_DISCOUNT : 1) : 0; };
 
   // (a shop that has bought a lot of the same lately pays less for the next one: glut.js; ?saturar=0, as before)
   const glut = () => game.glut ?? null;
@@ -58,11 +58,11 @@ export function initShopUI(game, { onClose }) {
     $('sh-title').textContent = has(`shop.title.${shop}`) ? t(`shop.title.${shop}`) : SHOPS[shop].title ?? '';
     hud.coins($('sh-money'), game.money);
     document.querySelectorAll('[data-shtab]').forEach(b => b.classList.toggle('on', b.dataset.shtab === tab));
-    $('sh-note').textContent = note || game.rep?.shopNote() || '';   // (why the prices are not the usual ones, until something else is said)
+    $('sh-note').textContent = note || game.rep?.shopNote() || game.places?.shopNote?.(shop) || '';   // (why the prices are not the usual ones, until something else is said)
     $('sh-list').textContent = '';
     if (tab === 'buy') {
       for (const e of stock()) {
-        const price = Math.round((e.price ?? (e.house ? HOUSE_PLANS[e.house].price : buyPrice(e.id))) * discount());
+        const price = Math.round((e.price ?? (e.house ? HOUSE_PLANS[e.house].price : buyPrice(e.id))) * discount(e.id));
         if (e.house) {   // (a house plan: bought once, laid out with B › Plans: houseplans.js)
           const bp = housePlan(e.house), has = game.houseplans.has(e.house), c = planCost(bp);
           row(footprintIcon(bp).toDataURL(), t(`plan.${e.house}`), has ? t('shop.plan.has') : t('shop.house.offer', { price, n: c.n, w: bp.w, h: bp.h }), [[has ? t('shop.plan.learned_btn') : t('shop.buy'), () => {
