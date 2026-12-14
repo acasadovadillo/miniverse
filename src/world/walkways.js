@@ -101,6 +101,7 @@ export function wayRound(w, R) {
   if (!changed) return R;
   pts.push(...R.pts.slice(i1 + 1));
   const at = [0];
-  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  // (a point's third number, its height up a stairs indoors: routines.js; counted as there)
+  for (let i = 1; i < pts.length; i++) { const dz = (pts[i][2] || 0) - (pts[i - 1][2] || 0); at.push(at[i - 1] + (dz ? Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], dz) : Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))); }
   return { ...R, pts, at, len: at[at.length - 1] };
 }

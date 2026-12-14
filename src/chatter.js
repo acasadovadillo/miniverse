@@ -61,7 +61,7 @@ export class Chatter {
     if (id === 'nilo') { const e = this.game.world?.nilo; return e ? { x: e.x, y: e.y, room: null, zone: 'plaza' } : null; }
     if (!ROUTINES) { const n = this.entity(id); return !n || n.hidden || n.path.length ? null : { x: n.x, y: n.y, room: n.def.seat ? 'taberna' : null, zone: n.node }; }
     const a = placeAt(id, ms), s = a.spot;
-    return a.moving || s.hidden || s.kind === 'asleep' || s.kind === 'away' ? null : { x: a.x, y: a.y, room: s.room, zone: s.room || s.kind };
+    return a.moving || s.hidden || s.kind === 'asleep' || s.kind === 'away' ? null : { x: a.x, y: a.y, room: s.room, zone: s.room || s.kind, up: !!s.up };
   }
   people() { const D = this.game.deaths; return ['nilo', ...this.game.neighbors.people.map(n => n.id)].filter(id => !D?.gone(id)).sort((a, b) => this.ids.indexOf(a) - this.ids.indexOf(b)); }
 
@@ -72,7 +72,7 @@ export class Chatter {
     const best = new Map();   // zone → its pair
     for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
       const [a, p] = at[i], [b, q] = at[j], n = pairNum(this.ids.indexOf(a), this.ids.indexOf(b));
-      if (p.room !== q.room || (kind !== 'tavern' && Math.hypot(p.x - q.x, p.y - q.y) > NEAR)) continue;
+      if (p.room !== q.room || !!p.up !== !!q.up || (kind !== 'tavern' && Math.hypot(p.x - q.x, p.y - q.y) > NEAR)) continue;
       if ((slot + Math.floor(ihash(n, 3, 811) * rest)) % rest) continue;   // (not their turn: so they rest)
       const score = ihash(slot, n, seed + 811), zone = p.zone, was = best.get(zone);
       if (!was || score < was.score) best.set(zone, { a, b, zone, score, n });

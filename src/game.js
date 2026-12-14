@@ -848,7 +848,12 @@ export class Game {
     // (a person's box is as tall as the person drawn: the head is aimed at too)
     const who = (kind, e, r, y1, more) => out.push({ kind, e, ...more, box: box(e.x, e.y, r, r, 0, y1) }), tall = (e, y1) => this.view3d?.personHeight?.(e, y1) ?? y1;
     if (!this.world.nilo.hidden && sees(this.world.nilo.x, this.world.nilo.y)) who('npc', this.world.nilo, 0.35, tall(this.world.nilo, 1.5), { n: null });
-    for (const n of this.neighbors.people) if (!n.hidden && sees(n.x, n.y)) { if (n.asleep) who('npc', n, 0.55, 1, { n }); else who('npc', n, 0.35, tall(n, 1.5), { n }); }
+    for (const n of this.neighbors.people) {
+      if (n.hidden) continue;
+      // (a neighbour upstairs or on the stairs, routines.js UPSTAIRS: from that floor only, the box at their height)
+      if (n.z > 0.05) { const up = this.world.upstairs(n.x, n.y, n.z); if (up ? !(upHere && sc.upper.reaches(p.x, p.y, n.x, n.y)) : upHere || !sees(n.x, n.y)) continue; const b = box(n.x, n.y, 0.35, 0.35, n.z, n.z + tall(n, 1.5)); out.push({ kind: 'npc', e: n, n, box: b }); continue; }
+      if (sees(n.x, n.y)) { if (n.asleep) who('npc', n, 0.55, 1, { n }); else who('npc', n, 0.35, tall(n, 1.5), { n }); }
+    }
     for (const [id, e] of this.family.ents) if (sees(e.x, e.y)) who('kid', e, e.lying ? 0.45 : 0.3, e.lying ? (e.h || 0) + 0.5 : tall(e, 1.1), { id });
     for (const a of this.ranch.animals) if ((!a.inside || this.ranch.stall(a)) && !a.rider && sees(a.x, a.y)) out.push({ kind: 'animal', e: a, box: bodyBox(a) });
     for (const w of this.wildlife.list) if (sees(w.x, w.y)) out.push({ kind: 'wild', e: w, box: bodyBox(w) });
