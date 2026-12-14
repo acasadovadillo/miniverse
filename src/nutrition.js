@@ -100,6 +100,8 @@ export class Nutrition {
     this.poison = { sev: s, left: POISON.min + Math.random() * (POISON.max - POISON.min), src };
     this.say(src === 'water' ? 'water.sick' : 'food.poisoned');
   }
+  // (would this ease the sickness there is? gather.eat does not refuse it then, at full health)
+  eases(id) { return !!this.poison && !apagada('enfermar') && REMEDY(id) > 0; }
   // Something eaten or drunk while ill (enfermar): a broth, a stew or a potion shortens it and eases it a little
   remedy(id) {
     const k = this.poison && !apagada('enfermar') ? REMEDY(id) : 0;

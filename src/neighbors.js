@@ -711,7 +711,7 @@ export class Neighbors {
     else if (def.hates.includes(item) || item === 'rotten_fish') { pts = -25; how = 'hated'; }
     const past = (Array.isArray(f.gifts) ? f.gifts : []).filter(x => Array.isArray(x) && recent(day, x[0], GIFT_REST - 1)), again = past.filter(x => x[1] === item).length;
     f.gifts = [...past, [day, item]].slice(-GIFTS_KEPT);
-    const part = how === 'hated' || !again ? 1 : again === 1 ? 2 : 4, wish = Array.isArray(f.wish) && f.wish[0] === item && recent(day, f.wish[1], WISH_DAYS);
+    const part = how === 'hated' || !again ? 1 : again === 1 ? 2 : 4, wish = !spoiled(held) && Array.isArray(f.wish) && f.wish[0] === item && recent(day, f.wish[1], WISH_DAYS);
     this.addPoints(id, Math.floor(pts / part) + (wish ? WISH_PTS : 0));
     if (how === 'loved' || how === 'liked') learn(f, item);
     if (how === 'loved') f.giftMood = day;   // (a good mood for the rest of the day)
