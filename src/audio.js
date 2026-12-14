@@ -50,6 +50,119 @@ function clop(t, hard, v) {
   o.connect(og).connect(sfx); o.start(t); o.stop(t + d + 0.02);
 }
 
+// ---- The farm and the wild's voices (Audio.animal, src/animalcalls.js) ----
+// Where one voice goes: its loudness (k), a lowpass that closes as it is farther, and a stereo panner (pan -1..1)
+function voiceOut(pan, k, lp) {
+  const out = ac.createGain(), f = ac.createBiquadFilter(), P = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  f.type = 'lowpass'; f.frequency.value = lp * (0.45 + 0.55 * k); out.gain.value = k;
+  if (P) { P.pan.value = Math.max(-1, Math.min(1, pan)) * 0.8; out.connect(f).connect(P).connect(sfx); } else out.connect(f).connect(sfx);
+  return out;
+}
+// One note of a voice at t, d s long, into out: an oscillator whose pitch follows pts ([fraction of d, Hz]...), through
+// bandpass formants (fm: [Hz, Q, Hz it sweeps to by mid-note]...) or bare, with a vibrato (vib: [Hz, depth in Hz]) or a
+// roughness (am: Hz of a throb on its loudness), at gain v
+function note(out, t, d, type, pts, v, { fm = null, vib = null, am = 0, atk = 0.03 } = {}) {
+  const o = ac.createOscillator(), g = ac.createGain(), more = [], a = Math.min(atk, d * 0.3);
+  o.type = type; o.frequency.setValueAtTime(pts[0][1], t);
+  for (let i = 1; i < pts.length; i++) o.frequency.exponentialRampToValueAtTime(pts[i][1], t + d * pts[i][0]);
+  if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg).connect(o.frequency); more.push(l); }
+  let src = o;
+  if (am) { const r = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); r.gain.value = 0.6; l.frequency.value = am; lg.gain.value = 0.4; l.connect(lg).connect(r.gain); o.connect(r); src = r; more.push(l); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  if (fm) for (const [f, q, f2] of fm) {
+    const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, t);
+    if (f2) b.frequency.linearRampToValueAtTime(f2, t + d * 0.5);
+    src.connect(b).connect(g);
+  } else src.connect(g);
+  g.connect(out);
+  for (const x of [o, ...more]) { x.start(t); x.stop(t + d + 0.05); }
+}
+// A breath of filtered noise at t into out (a hiss, a snuffle, the scrape in a bark)
+function breath(out, t, d, type, f, v, q = 1) {
+  const src = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.08, d * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.loop = true;   // (the noise buffer is 1 s: loop it so a long hiss is never cut short)
+  src.connect(b).connect(g).connect(out); src.start(t, Math.random() * 0.5, d + 0.05);
+}
+const rr = (a, b) => a + Math.random() * (b - a);
+// Each species' call (kind: the game's id), at t0 into out; scared: startled or fleeing
+const VOICES = {
+  // A cow's moo: a low hum that opens from «mm» into «oo» (a formant sweeping up and back) and sinks at the end
+  vaca(out, t0) {
+    const f = rr(100, 125), d = rr(1.1, 1.7);
+    note(out, t0, d, 'sawtooth', [[0, f], [0.3, f * 1.25], [0.75, f * 1.15], [1, f * 0.8]], 0.3, { fm: [[280, 3, 620], [900, 5, 1100]], atk: 0.25 });
+    breath(out, t0, d * 0.9, 'lowpass', 400, 0.05);
+  },
+  // A sheep's bleat: «baa-aa», a nasal note with a slow wobble; a goat's higher and shaking hard
+  oveja(out, t0, scared, goat = false) {
+    const f = goat ? rr(420, 520) : rr(300, 380), n = scared ? 2 : 1 + (Math.random() < 0.4 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * 0.75, d = rr(0.55, 0.85);
+      note(out, t, d, 'sawtooth', [[0, f * 0.85], [0.15, f * 1.05], [1, f * 0.8]], 0.3, { fm: [[goat ? 1300 : 1000, 3], [goat ? 2600 : 2200, 6]], vib: goat ? [rr(9, 11), f * 0.09] : [rr(5.5, 7), f * 0.04], atk: 0.05 });
+      breath(out, t, d * 0.4, 'bandpass', 1800, 0.03);
+    }
+  },
+  cabra(out, t0, scared) { VOICES.oveja(out, t0, scared, true); },
+  // A pig: a few low rough grunts; now and then (and always scared) a short squealing oink
+  cerdo(out, t0, scared) {
+    if (scared || Math.random() < 0.25) {
+      const f = scared ? rr(550, 700) : rr(300, 380), n = scared ? 3 : 1;
+      for (let i = 0; i < n; i++) note(out, t0 + i * 0.4, rr(0.22, 0.35), 'sawtooth', [[0, f], [0.35, f * 1.45], [1, f * 0.8]], 0.3, { fm: [[1100, 3], [2400, 5]], am: 30 });
+      return;
+    }
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * rr(0.28, 0.45), f = rr(85, 115);
+      note(out, t, rr(0.13, 0.22), 'sawtooth', [[0, f], [1, f * 0.85]], 0.45, { fm: [[420, 2]], am: 24, atk: 0.02 });
+      breath(out, t, 0.12, 'lowpass', 350, 0.08);
+    }
+  },
+  // A hen: soft «bok»s that drop; sometimes (and scared) a cackle, quick boks and a long «baaak» that rises
+  gallina(out, t0, scared) {
+    const n = scared ? 6 : 3 + Math.floor(Math.random() * 3), cackle = scared || Math.random() < 0.2;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * (cackle ? rr(0.11, 0.15) : rr(0.18, 0.32)), f = rr(380, 480);
+      note(out, t, 0.07, 'square', [[0, f * 1.15], [1, f * 0.8]], 0.12, { fm: [[1300, 4]], atk: 0.01 });
+    }
+    if (cackle) { const t = t0 + n * 0.14 + 0.05; note(out, t, 0.45, 'sawtooth', [[0, 620], [0.3, 950], [1, 700]], 0.18, { fm: [[1500, 3], [2800, 5]], vib: [16, 25], atk: 0.02 }); }
+  },
+  // A duck's quack: short, flat and nasal, two to four in a row (more and faster scared)
+  pato(out, t0, scared) {
+    const n = scared ? 5 : 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * (scared ? 0.16 : rr(0.22, 0.34)), f = rr(230, 270), d = rr(0.13, 0.2);
+      note(out, t, d, 'sawtooth', [[0, f * 1.08], [1, f * 0.9]], 0.32, { fm: [[1100, 5], [1900, 6]], am: 45, atk: 0.01 });
+      breath(out, t, d * 0.8, 'bandpass', 1400, 0.025, 2);
+    }
+  },
+  // A swan: a soft trumpeting honk or two; scared, a long hiss with the neck stretched
+  cisne(out, t0, scared) {
+    if (scared) { breath(out, t0, 1.1, 'highpass', 2400, 0.12); breath(out, t0 + 0.05, 0.9, 'bandpass', 4200, 0.06, 1.5); return; }
+    const n = 1 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) note(out, t0 + i * 0.5, rr(0.28, 0.4), 'square', [[0, rr(400, 440)], [0.4, 470], [1, 380]], 0.2, { fm: [[950, 3], [2100, 5]], atk: 0.04 });
+  },
+  // A fox at night: a hoarse yapping bark, three or four; rarely its scream, long, harsh and falling
+  zorro(out, t0) {
+    if (Math.random() < 0.25) {
+      note(out, t0, rr(0.8, 1.1), 'sawtooth', [[0, 700], [0.2, 1250], [0.6, 1050], [1, 560]], 0.28, { fm: [[1500, 2], [3000, 4]], vib: [22, 40], atk: 0.04 });
+      breath(out, t0, 0.9, 'bandpass', 2500, 0.07);
+      return;
+    }
+    const n = 3 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * rr(0.45, 0.65);
+      note(out, t, 0.16, 'sawtooth', [[0, 520], [0.3, 880], [1, 480]], 0.3, { fm: [[1300, 2]], atk: 0.01 });
+      breath(out, t, 0.12, 'bandpass', 1700, 0.06);
+    }
+  },
+  // A rabbit makes no call: only, fleeing, the thump of its hind feet, very quiet
+  conejo(out, t0) {
+    note(out, t0, 0.07, 'sine', [[0, 85], [1, 55]], 0.25, { atk: 0.004 });
+    breath(out, t0, 0.06, 'lowpass', 220, 0.12);
+  },
+};
+
 // ---- The ambience (ambience.js says how loud each is, four times a second) ----
 // Beds: looping noise, filtered as each sounds, swaying slowly of its own (an LFO on the filter and one on the gain), into a
 // bus of their own with a lowpass (indoors, as through the walls) and then the effects' bus. level 0..1 each
@@ -309,6 +422,14 @@ export const Audio = {
     Audio.noiseHit(600, 0.6, 0.08, 'bandpass');
   },
   meow() { if (!ac || !on) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(600, t); o.frequency.linearRampToValueAtTime(900, t + 0.15); o.frequency.linearRampToValueAtTime(500, t + 0.4); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42); o.connect(g).connect(sfx); o.start(t); o.stop(t + 0.45); },
+  // An animal's call (src/animalcalls.js): kind, the game's species id (VOICES); pan -1..1; k, how loud by how far; scared:
+  // startled or fleeing. true if it has a voice
+  animal(kind, pan = 0, k = 1, scared = false) {
+    const V = VOICES[kind];
+    if (!V || !ac || !on || !(k > 0.01)) return false;
+    V(voiceOut(pan, Math.min(1, k), kind === 'vaca' || kind === 'cerdo' ? 2200 : 5200), ac.currentTime + 0.02, scared);
+    return true;
+  },
   neigh(k = 1) { tone([[700, 0.08, 'sawtooth', 0.025 * k], [900, 0.1, 'sawtooth', 0.025 * k], [760, 0.12, 'sawtooth', 0.02 * k], [600, 0.18, 'sawtooth', 0.015 * k]]); },
   whistle() { tone([[1800, 0.12, 'sine', 0.05], [2400, 0.25, 'sine', 0.05]]); },
   // The horse (Plan F §5.4). The long whistle that gets no answer (too far): up, held, and falling away
