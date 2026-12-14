@@ -135,7 +135,9 @@ export class Law {
   // Whose is that point: a hamlet's place key (its houses and HAMLET_R round them) or the village (and the land that is nobody's)
   regionAt(x, y) {
     if (!REGION || inBounds(x, y)) return VILLAGE;
-    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), c = this.rgAt;
+    // (kept by tile, not by chunk: a hamlet's reach is a circle that cuts across chunks, and the answer for one point of a
+    // chunk (the HUD's, where you stand) must not decide the region of a crime elsewhere in it)
+    const cx = Math.floor(x), cy = Math.floor(y), c = this.rgAt;
     if (c && c.cx === cx && c.cy === cy && c.w === this.world) return c.rg;
     let rg = VILLAGE;
     try { const p = this.game.places?.hamletNear?.(x, y, HAMLET_R); if (p?.kind === 'aldea' && isRegion(p.key)) rg = p.key; } catch (e) { reportFault(e, 'Law.regionAt'); }
