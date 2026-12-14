@@ -35,6 +35,7 @@ import { DUNG, PILE_MAX, DIRTY_EVERY, HEAP_AT, heapSize, COMPOST, organic, compo
 import { parsePlaced } from './pieces.js';
 import { SHIRTS, PEST } from './pests.js';
 import { extraOf } from './inventory.js';
+import { FIXED_SUN } from './time.js';
 
 const PER_HOME = { gallinero: 4, establo: 4, conejera: 4, cuadra: 2, caseta: 1, cojin: 1 };
 const FRONT = { gallinero: 2.15, establo: 2.25 };   // las casas grandes: del centro a donde se entra (delante de la puerta)
@@ -382,11 +383,13 @@ export class Ranch {
     const g = this.game, p = g.player;
     if (g.live.guest) return;   // (en el mundo de otro, pasean donde dice su juego)
     if ((this.booksT = (this.booksT || 0) + dt) >= 1) { this.booksT = 0; this.horseBooks(); }   // (once a second, wherever you are)
-    const T = this.days, h = T.hour, night = h >= 19.5 || h < 6.5, bad = !!T.info.rain || T.season === 3, day = !night && !bad;
+    // (out from half an hour after sunrise to half an hour before sunset, the village's: time.js villageSun, 6:00 and 20:00
+    // with ?duraciondia=0)
+    const T = this.days, h = T.hour, S = T.villageSun?.() || FIXED_SUN, night = h >= S.set - 0.5 || h < S.rise + 0.5, bad = !!T.info.rain || T.season === 3, day = !night && !bad;
     if (g.scene !== this.world) { this.ridersAway(); if (day) this.awayDay(dt); return; }   // (dentro de una casa o en una cueva: ver awayDay)
     this.looked = false;   // (una búsqueda de hierba por fotograma para todo el rebaño: ver graze)
     // El gallo canta al amanecer
-    if (h >= 6 && h < 6.5 && this.crowed !== this.today && this.animals.some(a => a.breed === 'gallo' && Math.hypot(a.x - p.x, a.y - p.y) < 30)) { this.crowed = this.today; Audio.crow(); }
+    if (h >= S.rise && h < S.rise + 0.5 && this.crowed !== this.today && this.animals.some(a => a.breed === 'gallo' && Math.hypot(a.x - p.x, a.y - p.y) < 30)) { this.crowed = this.today; Audio.crow(); }
     this.mate(Date.now());
     // (lejos: de todos los que juegan, también los de los demás; el servidor sin pantalla no tiene a nadie suyo)
     const players = g.mobs.players();
@@ -1057,10 +1060,10 @@ export class Ranch {
   }
   // Por qué no salen aunque la puerta esté abierta (o nada)
   stayIn() {
-    const T = this.days, h = T.hour;
+    const T = this.days, h = T.hour, S = T.villageSun?.() || FIXED_SUN;
     if (T.season === 3) return 'Puerta abierta: en invierno se quedan dentro';
     if (T.info.rain) return 'Puerta abierta: saldrán cuando pare de llover';
-    return h >= 19.5 || h < 6.5 ? 'Puerta abierta: saldrán por la mañana' : '';
+    return h >= S.set - 0.5 || h < S.rise + 0.5 ? 'Puerta abierta: saldrán por la mañana' : '';
   }
   // El menú de una casa: quién vive en ella, abrir o cerrar la puerta (las que tienen) y asignarle uno de tus animales
   async houseMenu(o) {

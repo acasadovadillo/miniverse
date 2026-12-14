@@ -148,7 +148,9 @@ let frost = { day: NaN, x: NaN, y: NaN, min: 99 };
 function frostNow(game) {
   const p = game.player, T = game.days;
   if (!p || !T || !game.farm || game.scene !== game.world) return 0;
-  const h = T.localHour, k = h >= 20 ? Math.min(1, (h - 20) / 3) : h < 8 ? 1 : h < 10 ? 1 - (h - 8) / 2 : 0;
+  // (from sunset on, melting from 2 h after sunrise: time.js sunTimes, 20:00 and 8:00 with ?duraciondia=0)
+  const h = T.localHour, S = T.sunTimes?.(), set = S ? S.set : 20, melt = S ? S.rise + 2 : 8;
+  const k = h >= set ? Math.min(1, (h - set) / 3) : h < melt ? 1 : h < melt + 2 ? 1 - (h - melt) / 2 : 0;
   if (!k) return 0;
   const cx = Math.floor(p.x / 64), cy = Math.floor(p.y / 64), day = T.dayIndex - (h < 12 ? 1 : 0);
   if (frost.day !== day || frost.x !== cx || frost.y !== cy) { frost.day = day; frost.x = cx; frost.y = cy; frost.min = game.farm.fieldAt(day, Math.floor(p.x), Math.floor(p.y), {}).min; }

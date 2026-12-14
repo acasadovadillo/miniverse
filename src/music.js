@@ -62,8 +62,8 @@ export const LegacyMusic = {
     if (game.indoors) return 'casa';
     if (T.info.rain) return 'lluvia';
     if (T.season === 3) return T.isNight() ? 'noche' : 'invierno';
-    const h = T.hour;
-    return h >= 20 || h < 6 ? 'noche' : h >= 17 ? 'tarde' : 'dia';
+    const h = T.hour, S = T.villageSun?.(), rise = S ? S.rise : 6, set = S ? S.set : 20;   // (the village's sunrise and sunset, with its hour)
+    return h >= set || h < rise ? 'noche' : h >= set - 3 ? 'tarde' : 'dia';
   },
   update(game) {
     if (!Audio.ctx || !this.enabled) return;

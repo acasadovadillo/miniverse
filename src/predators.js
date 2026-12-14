@@ -322,7 +322,7 @@ export class Predators {
     }
     const lead = G.list[0], K = SENSES[lead.type], P = g.wildlife.presence;
     let sure = 0, heard = 0, best = 0, by = null, torch = null;
-    ENV.light = lightAt(h, K.night); ENV.diff = DIFF_K[g.difficulty] ?? 1;
+    ENV.light = lightAt(h, K.night, g.days.sunTimes?.(T.den[1])); ENV.diff = DIFF_K[g.difficulty] ?? 1;
     const V = g.wind; ENV.wx = V?.x ?? 1; ENV.wy = V?.y ?? 0;
     for (const w of G.list) {
       const f = w.dir, fl = f ? Math.hypot(f[0], f[1]) || 1 : 1;

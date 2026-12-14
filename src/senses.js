@@ -42,9 +42,10 @@ export const groundNoise = (biome, season, hard, wading) => (wading ? 1.3 : hard
 export const weatherNoise = w => (w === 'lluvia' ? 0.6 : w === 'tormenta' || w === 'ventisca' ? 0.4 : 1);
 export const weatherSight = w => ({ niebla: 0.5, lluvia: 0.75, tormenta: 0.6, nieve: 0.8, ventisca: 0.4 }[w] ?? 1);
 export const woods = biome => biome === B.FOREST || biome === B.PINES;
-// The light to see by: 1 by day, 0.75 as the sun rises or sets and `night` with the stars (the hour where it is)
-export function lightAt(hour, night) {
-  const d = hour < 12 ? hour - 6 : 20 - hour;   // (hours since sunrise, or to sunset)
+// The light to see by: 1 by day, 0.75 as the sun rises or sets and `night` with the stars (the hour where it is; S, that
+// place's sunrise and sunset, time.js sunTimes: by default the old 6:00 and 20:00)
+export function lightAt(hour, night, S = null) {
+  const d = hour < 12 ? hour - (S ? S.rise : 6) : (S ? S.set : 20) - hour;   // (hours since sunrise, or to sunset)
   return d >= 1 ? 1 : d <= -1 ? night : d >= 0 ? 0.75 + 0.25 * d : 0.75 + (0.75 - night) * d;
 }
 // The scent of a body: s = { dirt, mud, blood, sweat } (body.js surface, 0..1 each), fresh (a soap bath lately), carcass

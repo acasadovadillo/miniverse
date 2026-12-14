@@ -8,7 +8,7 @@ import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
 import { Settings } from './settings.js';
 import { hud } from './ui/hud.js';
-import { lonOf, latOf } from './world/planet.js';
+import { lonOf, latOf, PLANET } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
 import { apagada } from './opciones.js';
@@ -41,6 +41,33 @@ const SYNODIC = 29.530588853, NEW_MOON0 = Date.UTC(2000, 0, 6, 18, 14) / DAY_MS;
 export const MOON_NAMES = ['new', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'full', 'waningGibbous', 'lastQuarter', 'waningCrescent'];
 // How much of the disk is lit (0 new, 1 full) for a phase 0..1 (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter)
 export const moonLit = phase => (1 - Math.cos(phase * 2 * Math.PI)) / 2;
+// Day length by season and latitude (ROADMAP Phase 2 "Día y noche más realistas"): sunrise and sunset from the sun's
+// declination on the game's calendar day and the latitude where one is, the solar noon at 12 plus Madrid's offset (13:00
+// in winter, 14:00 in summer time, as the clock is Madrid's). Longer days in summer, shorter in winter, more so towards the
+// poles and nearly 12 hours at the equator; clamped so there is always some day and some night. The same for everybody at
+// the same place (the shared clock and the position only). ?duraciondia=0: the old fixed day, 6:00 to 20:00
+export const DAY_LENGTH = !apagada('duraciondia');
+export const FIXED_SUN = Object.freeze({ rise: 6, set: 20, len: 14, noon: 13, peak: 50 });
+const MIN_DAY = 4;                                   // hours of day, and of night, at least (no polar night nor midnight sun)
+const RAD = Math.PI / 180, TILT = 23.44 * RAD, HORIZON = Math.sin(-0.833 * RAD);   // (the sun's rim, with the air's refraction)
+const sunCache = new Map();   // (lat in quarter degrees → { rise, set, len, noon, peak }, for one day and offset)
+let sunKey = NaN;
+// Sunrise and sunset (local hours, 0..24) on realDay (days since 1970) at lat (degrees), with Madrid's offset offH (hours)
+export function sunTimesFor(realDay, lat, offH) {
+  const key = realDay * 4 + offH;
+  if (key !== sunKey) { sunKey = key; sunCache.clear(); }
+  const q = Math.round(Math.max(-89, Math.min(89, lat)) * 4);
+  let S = sunCache.get(q);
+  if (S) return S;
+  const y = new Date(realDay * DAY_MS).getUTCFullYear(), doy = realDay - Date.UTC(y, 0, 1) / DAY_MS;
+  const dec = -TILT * Math.cos((2 * Math.PI * (doy + 10)) / 365.24), phi = (q / 4) * RAD;
+  const c = (HORIZON - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  const len = Math.max(MIN_DAY, Math.min(24 - MIN_DAY, (2 * Math.acos(Math.max(-1, Math.min(1, c)))) / RAD / 15));
+  const noon = 12 + Math.max(0, Math.min(2, offH));
+  S = Object.freeze({ rise: noon - len / 2, set: Math.min(24, noon + len / 2), len, noon, peak: 90 - Math.abs(q / 4 - dec / RAD) });
+  sunCache.set(q, S);
+  return S;
+}
 // Probabilidades de cada tiempo por estación (lo que sobra es sol)
 const CHANCES = [
   [['lluvia', 0.28], ['tormenta', 0.05], ['niebla', 0.08], ['nubes', 0.15]],
@@ -108,7 +135,17 @@ export class TimeSystem {
   get dayOfSeason() { return this.realDay - seasonOf(this.realDay).start + 1; }
   get info() { return WEATHER[this.weatherHere]; }
   get raining() { return !!this.info.rain && !this.game.indoors; }
-  isNight() { const h = this.localHour; return h >= 20 || h < 6; }
+  isNight() {
+    const h = this.localHour;
+    if (!DAY_LENGTH) return h >= 20 || h < 6;
+    const S = this.sunTimes();
+    return h >= S.set || h < S.rise;
+  }
+  // Today's sunrise and sunset ({ rise, set, len, noon, peak: the sun's height at noon, degrees }, local hours) at the
+  // latitude of y (by default where the player is); with the switch off, always 6:00 and 20:00
+  sunTimes(y = this.here.y) { return DAY_LENGTH ? sunTimesFor(this.realDay, latOf(y), Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
+  // The village's (the village hour, days.hour, goes with it)
+  villageSun() { return DAY_LENGTH ? sunTimesFor(this.realDay, PLANET.homeLat, Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
   // The moon's phase, 0..1 (0 new, 0.5 full), the same for everybody (with the switch off, always full: 0.5)
   moonPhase() {
     if (!MOON_PHASES) return 0.5;
@@ -206,7 +243,14 @@ export class TimeSystem {
   // Oscuridad (0 a 1) según la hora de aquí
   darkness() {
     const h = this.localHour;
-    let d = h < 4.5 ? 0.72 : h < 7 ? 0.72 * (1 - (h - 4.5) / 2.5) : h < 18 ? 0 : h < 21 ? 0.72 * ((h - 18) / 3) : 0.72;
+    let d;
+    if (!DAY_LENGTH) d = h < 4.5 ? 0.72 : h < 7 ? 0.72 * (1 - (h - 4.5) / 2.5) : h < 18 ? 0 : h < 21 ? 0.72 * ((h - 18) / 3) : 0.72;
+    else {
+      // (the same ramps round today's sunrise and sunset: from 1.5 h before sunrise to 1 h after it, and from 2 h before
+      // sunset to 1 h after it; the half of the day after noon goes with the sunset, the other with the sunrise)
+      const S = this.sunTimes(), x = ((((h - S.noon + 12) % 24) + 24) % 24) - 12, half = S.len / 2;
+      d = 0.72 * Math.max(0, Math.min(1, x >= 0 ? (x - half + 2) / 3 : 1 - (x + half + 1.5) / 2.5));
+    }
     if (this.info.rain) d += 0.14 * this.info.rain;
     else if (['nubes', 'niebla', 'ventisca'].includes(this.weatherHere)) d += 0.06;
     return Math.min(0.85, d);
