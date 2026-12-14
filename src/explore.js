@@ -376,6 +376,9 @@ export class Explore {
     for (const p of this.formedAround(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))) {
       const L = this.planOf(p), k = `${tx},${ty}`;
       if (!L || !(L.placed[k] || L.floor[k] || L.roof[k]) || this.deserted(p)) continue;
+      const sale = p.kind === 'aldea' ? this.game.hamletHouses?.gate(p, tx, ty) : null;   // (a house for sale is the hamlet's; bought, yours: hamlethouses.js)
+      if (sale === 'own') continue;
+      if (sale === 'sale') return 'lived';
       if (p.kind === 'aldea' && L.homes.some(h => h.empty && tx >= h.x && tx < h.x + h.w && ty >= h.y && ty < h.y + h.h)) continue;
       return p.kind === 'aldea' || p.kind === 'faro' || p.hito === 'majada' ? 'lived' : 'kept';
     }

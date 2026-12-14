@@ -6564,5 +6564,19 @@
  "hamlet.news.village": ["Word came from the village: they're talking about {news}.", "A carter from the village told us about {news}. News travels slowly, but it gets here."],
  "hamlet.news.none": ["No news from the village lately. Up here the only news is the weather.", "Nobody has come up from the village for days. What's new down there?"],
  "item.beached_hull": "Wrecked launch",
- "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside."
+ "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside.",
+ "hhouse.sign_sale": "HOUSE FOR SALE\n{n} coins",
+ "hhouse.sign_yours": "Your house",
+ "hhouse.action_buy": "House for sale: {n} coins",
+ "hhouse.action_yours": "Your house: sell it back",
+ "hhouse.offer": "This house in {name} is for sale: {w} by {h} metres, for {n} coins. It belongs to the hamlet until somebody buys it.",
+ "hhouse.offer_bare": "It stands empty, with nothing inside: you would have to furnish it yourself, a bed and a chest at least.",
+ "hhouse.offer_furnished": "Nobody has lived in it for a while, but the old furniture is still inside.",
+ "hhouse.bought": "The house is yours. Sleep in a bed in it and you will wake up here; put a chest in it to keep your things.",
+ "hhouse.wake_here": "From now on you will wake up in this house.",
+ "hhouse.sell_offer": "The hamlet will buy the house back for {n} coins, seven tenths of what you paid. Whatever you left inside stays with it.",
+ "hhouse.sell_yes": "Sell it for {n} coins",
+ "hhouse.sold": "House sold back for {n} coins.",
+ "hhouse.folk_tell": "By the way: the house with the sign by its door is for sale. They are asking {n} coins for it, if you want somewhere to stay up here.",
+ "hhouse.map": "Your house in {name}"
 }
