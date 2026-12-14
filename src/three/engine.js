@@ -412,7 +412,7 @@ export class View3D {
     // y su reflejo a la mitad: mandan las luces cálidas
     const L = lightAt(night, dusk, rain || fog ? 1 : 0);
     // (the colour grade by hour and weather, eased: look.js; before the fog's colour, which goes through it)
-    if (GRADING) gradeAt(night, dusk, Math.max(0, 1 - Math.abs(hour - S.noon) / 3), indoors ? 0 : rain, fog && !indoors ? 1 : 0, snow && !indoors ? 1 : 0, Math.max(0, (this.skyU.cloudy.value - 0.3) / 0.7), indoors || !!this.cave, dt || 0);
+    if (GRADING) gradeAt(night, dusk, Math.max(0, 1 - Math.abs(hour - S.noon) / 3), indoors ? 0 : rain, fog && !indoors ? 1 : 0, snow && !indoors ? 1 : 0, Math.max(0, (this.skyU.cloudy.value - 0.3) / 0.7), indoors || !!this.cave, dt || 0, GFX.grade);
     this.skyU.top.value.copy(L.top); this.skyU.horizon.value.copy(L.horizon);
     this.skyU.glow.value = (1 - night) * (rain ? 0.1 : 0.45); this.skyU.cloudK.value = L.cloud;
     toneOut(L.horizon, CURVA.exp, this.scene.fog.color);

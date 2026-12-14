@@ -73,10 +73,17 @@ export const PRESETS = { low: { scale: 3, people: 'performance', viewDist: 'near
 if (BLOOM) { PRESETS.low.bloom = 'off'; PRESETS.medium.bloom = 'soft'; PRESETS.high.bloom = 'normal'; }
 if (REFL && MENU) { PRESETS.low.refl = 'off'; PRESETS.medium.refl = 'low'; PRESETS.high.refl = 'high'; }
 if (QUALITY && MENU) { Object.assign(PRESETS.low, { grass: 'few', shadowDist: 'near' }); Object.assign(PRESETS.medium, { grass: 'normal', shadowDist: 'normal' }); Object.assign(PRESETS.high, { grass: 'lots', shadowDist: 'far' }); }
+// Ultra (the quality levels' top; with ?gradacion=0 or ?reflejos=0 none, as before): High with a sharper cube of reflections, 256 px,
+// which is also a value of its own in the reflections' row. For strong graphics: the cube is drawn a face a frame, as the others
+if (QUALITY && MENU && REFL) { REFL_SIZE.ultra = 256; PRESETS.ultra = { ...PRESETS.high, refl: 'ultra' }; }
+// Colour grading (ROADMAP «Corrección de color», the same switch: ?gradacion=0, none): how strong the grade by hour and weather
+// is (three/look.js gradeAt; GFX.grade). Its own row, not in the presets (it costs nothing: a matter of taste); unknown reads normal
+export const GRADE_K = { off: 0, soft: 0.5, normal: 1 };
+export const gradingOf = v => (typeof v.grading === 'string' && Object.hasOwn(GRADE_K, v.grading) ? v.grading : 'normal');
 // The bloom in use: anything unknown reads 'soft' (the Medium one)
 const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1 };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -134,7 +141,7 @@ export const Settings = {
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
     GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
     GFX.refl = !REFL ? 0 : MENU ? REFL_SIZE[reflOf(v)] : REFL_PX[v.people] ?? REFL_PX.balanced;
-    { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; }
+    { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; GFX.grade = q ? GRADE_K[gradingOf(v)] : 1; }
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     // (voices off: as loud as the effects, as before; amb and ui are only heard with optionsplus: audio.js)
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx,

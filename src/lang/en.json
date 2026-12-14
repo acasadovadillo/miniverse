@@ -7093,5 +7093,12 @@
  "item.seal_roast": "Roast seal",
  "item.seal_roast.desc": "Dark and oily, a cold-country meal: it fills you up for a good while.",
  "item.seal_blubber": "Seal blubber",
- "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you."
+ "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you.",
+ "gui.settings.row.preset.ultra": "Ultra",
+ "gui.settings.row.refl.ultra": "Ultra (256)",
+ "gui.settings.row.grading": "Colour grading",
+ "gui.settings.row.grading.off": "Off",
+ "gui.settings.row.grading.soft": "Subtle",
+ "gui.settings.row.grading.normal": "Normal",
+ "gui.settings.desc.grading": "How much the colour follows the hour and the weather: warm dusks, cool blue nights, greyer rain and fog. Off shows the plain colours; it costs nothing either way."
 }

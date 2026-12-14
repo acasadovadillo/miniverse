@@ -128,8 +128,9 @@ export function renderUngraded(r, scene, camera) {
 // midday; rain 0-2, fog, snow, cloud (overcast) 0-1; inside: indoors or in a cave (nothing graded, the warm lamps rule).
 // Each look is a target mixed by weight, then eased (weather turns at once in time.js: here it takes a few seconds)
 const GT = new Float32Array(8), TINT = new Float32Array(3);
-export function gradeAt(night, dusk, noon, rain, fog, snow, cloud, inside, dt) {
-  const out = inside ? 0 : 1, day = 1 - night, wet = Math.min(1, rain), gold = dusk * day * (1 - wet) * (1 - fog);
+// (strength: how much of it, 0..1, the player's choice: settings.js GFX.grade)
+export function gradeAt(night, dusk, noon, rain, fog, snow, cloud, inside, dt, strength = 1) {
+  const out = inside ? 0 : strength, day = 1 - night, wet = Math.min(1, rain), gold = dusk * day * (1 - wet) * (1 - fog);
   const blue = 4 * night * day * (1 - wet) * (1 - fog), mid = noon * day * (1 - dusk) * (1 - wet) * (1 - fog) * (1 - cloud * 0.7);
   const grey = Math.max(wet, cloud * 0.6) * day, cold = snow * (0.5 + 0.5 * day);
   // tint (r, g, b offsets), then saturation, contrast and lift

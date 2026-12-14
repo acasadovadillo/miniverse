@@ -7442,5 +7442,12 @@
  "item.seal_blubber.desc": "Un trozo de la grasa de una foca. En el banco se derrite para hacer velas; cruda, en un apuro, alimenta muy poco.",
  "item.seal_meat.g": "f",
  "item.seal_roast.g": "f",
- "item.seal_blubber.g": "f"
+ "item.seal_blubber.g": "f",
+ "gui.settings.row.preset.ultra": "Ultra",
+ "gui.settings.row.refl.ultra": "Ultra (256)",
+ "gui.settings.row.grading": "Corrección de color",
+ "gui.settings.row.grading.off": "No",
+ "gui.settings.row.grading.soft": "Suave",
+ "gui.settings.row.grading.normal": "Normal",
+ "gui.settings.desc.grading": "Cuánto sigue el color a la hora y al tiempo: atardeceres cálidos, noches azuladas, lluvia y niebla más grises. Sin ella se ven los colores tal cual; no cuesta nada en ningún caso."
 }
