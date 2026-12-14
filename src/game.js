@@ -123,7 +123,7 @@ import { Carry, WeightInventory, weightMode } from './carry.js';
 import { BULKY, BARROW, SACK, bagOK } from './carry-items.js';
 import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
-import { FuelPump, PUMP_ID } from './fuelpump.js';
+import { FuelPump, isPump } from './fuelpump.js';
 import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
@@ -792,7 +792,7 @@ export class Game {
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
   fixedUsable(o, sc) {
     if (o.fixed && (o.upper || sc?.isUp) && INN_OWN.has(o.placed) && inInn(o.x, o.y)) return false;   // (the inn's beds, chests and basins upstairs: inn.js, by the room one has)
-    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || o.placed === PUMP_ID || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
@@ -951,7 +951,7 @@ export class Game {
     if (FIRE_MS[o.placed]) return this.fireAction(o, o.fixed ? null : pick);
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
-    if (o.placed === PUMP_ID) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
+    if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)

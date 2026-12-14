@@ -6720,5 +6720,8 @@
  "medic.opt.warm": "Hazme entrar en calor ({price} 🪙)",
  "medic.opt.pharmacy": "Farmacia",
  "medic.cure_done": "Sales en agua, algo para asentarlo y una hora tranquilo. Ahora se te pasará mucho antes. Comida suave un día.",
- "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más."
+ "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más.",
+ "item.fuel_station": "Gasolinera",
+ "item.fuel_station.desc": "Un surtidor en su isleta bajo una marquesina de acero que cubre el sitio de repostar. Para un vehículo con el tapón del depósito al lado y pulsa E para llenar, pagando por litro; también llena bidones vacíos. Los vecinos repostan en la tuya cada día y te quedas un pequeño margen.",
+ "pump.sold": "Los vecinos han repostado en tus surtidores: {l} l · +{n} monedas"
 }

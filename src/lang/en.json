@@ -6378,5 +6378,8 @@
  "medic.opt.warm": "Warm me up ({price} 🪙)",
  "medic.opt.pharmacy": "Pharmacy",
  "medic.cure_done": "Salts in water, something to settle it and a quiet hour. It will pass much sooner now. Plain food for a day.",
- "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time."
+ "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time.",
+ "item.fuel_station": "Petrol station",
+ "item.fuel_station.desc": "A fuel pump on its island under a steel canopy reaching over the bay. Stop a vehicle with its filler cap beside it and press E to fill up, paid by the litre; it fills empty cans too. The neighbours fill up at yours every day, and you keep a small margin.",
+ "pump.sold": "The neighbours filled up at your pumps: {l} l · +{n} coins"
 }
