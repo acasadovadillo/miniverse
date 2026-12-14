@@ -105,7 +105,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Otras entidades (hecho 2026-12-14: src/animalcalls.js)
   - [x] Pasos según el suelo (ya existe: src/audio.js STEPS); los de otros jugadores y NPC hechos 2026-12-14: src/othersteps.js
 - [ ] Voces IA por personaje (hoy hay murmullo sintetizado: src/social.js voice). Decidir pregrabado o TTS, en dos idiomas
-- [ ] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos)
+- [ ] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos) (2026-12-14: puertas revisadas y barca varada con interior, src/three/places3d.js)
 
 ## FASE 3 — Supervivencia y economía
 
@@ -195,7 +195,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Daños por partes y averías de vehículos (hecho 2026-12-14: motor, ruedas y luces, src/carparts.js)
 - [x] Gasolineras (hecho 2026-12-14: con marquesina, construible, src/fuelpump.js)
 - [ ] Más ropa 🟡 — hay 22 prendas (src/clothing.js)
-- [ ] Tiendas de ropa 🟡 — solo Marta y el telar
+- [x] Tiendas de ropa 🟡 — solo Marta y el telar (hecho 2026-12-14: mostrador de ropa construible con probador, src/clothesshop.js)
 - [x] Peinados y barbero (ya existe: src/barber.js, Eusebio)
 - [ ] Tatuajes 🟡 — uno facial en el creador o el cirujano (src/three/mh/skin.js). Faltan tatuador y tatuajes en el cuerpo
 - [ ] Mercado inmobiliario
@@ -205,12 +205,12 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Garaje
   - [ ] Viaje rápido (hoy solo /tp de op)
   - [ ] Alquilar a NPC (lo más cercano: negocio propio, src/business.js)
-- [ ] Dar vida a otros pueblos y majadas 🟡 — 1-3 residentes por aldea, sin guardar (src/hamletfolk.js)
+- [x] Dar vida a otros pueblos y majadas 🟡 — 1-3 residentes por aldea, sin guardar (src/hamletfolk.js) (hecho 2026-12-14: especialidad, día de mercado, rutina y noticias, src/hamletlife.js)
   - [x] Identidad por bioma (ya existe: src/world/hamlets.js; oficio, estilo y nombre)
   - [ ] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo
 - [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos)
 - [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
-- [ ] Más barcos 🟡 — solo la barca de remos (src/crew.js)
+- [x] Más barcos 🟡 — solo la barca de remos (src/crew.js) (hecho 2026-12-14: velero y lancha a motor, src/boats.js)
 - [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
   - [ ] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL
   - [ ] Límite de FPS
