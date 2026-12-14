@@ -227,7 +227,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
       for (const b of box.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.c === s.color); b.title = t('gui.inventory.dye_title'); }
     }
     $('inv-wearbtn').textContent = t(worn ? 'gui.inventory.take_off' : 'gui.inventory.put_on');
-    $('inv-eat').hidden = !def.food || !!worn;
+    $('inv-eat').hidden = !(def.food || def.med) || !!worn;
     $('inv-drop1').hidden = s.n < 2 || !!worn;
     $('inv-drop').hidden = !!worn;
   }

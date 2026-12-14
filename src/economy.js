@@ -28,6 +28,7 @@ const BASE = {
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
+  painkiller: 8, antibiotic: 25,   // (medicine.js)
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
   // Knives (knives.js): what Rosa gives, below what Bruno asks
@@ -149,6 +150,8 @@ export const SHOPS = {
   },
 };
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
+// Medicines (medicine.js): a box of painkillers and a course of antibiotics at Rosa's, with the health kit
+if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }, { id: 'antibiotic', price: 80 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------

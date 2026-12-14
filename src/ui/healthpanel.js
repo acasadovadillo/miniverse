@@ -73,6 +73,17 @@ export function initHealthPanel(game) {
       + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
       + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t((N.poison.src === 'water' ? 'health.water_sick.' : 'health.poison.') + (N.poison.sev > 0.7 ? 'strong' : 'mild')))}</span>`) : '');
   }
+  // (medicines: what works now, and a button to take each one carried; medicine.js, the switch medicinas)
+  function medRows(stat) {
+    const Md = game.combat?.med, inv = game.inv;
+    if (!Md || Md.off) return '';
+    const st = Md.status(), on = [];
+    if (st?.pk) on.push(t('health.med.pk', { n: st.pk }));
+    if (st?.ab) on.push(t('health.med.ab', { n: st.ab, of: st.of }) + (st.next ? ' · ' + t('health.med.next', { n: st.next }) : ''));
+    if (st?.upset) on.push(t('health.med.upset'));
+    const btns = ['painkiller', 'antibiotic'].map(id => { const n = inv?.count?.(id) || 0; return n ? `<button data-med="${id}" style="margin:4px 6px 0 0;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:inherit;cursor:pointer">${esc(t('health.med.take', { item: ITEMS[id]?.name || id }))} ×${n}</button>` : ''; }).join('');
+    return (on.length ? stat('health.meds', `<span style="color:#c8f0c8">${esc(on.join(', '))}</span>`) : '') + (btns ? `<div>${btns}</div>` : '');
+  }
   function painWord(p) { return t('health.pain.' + (p < 0.05 ? 'none' : p < 0.3 ? 'low' : p < 0.6 ? 'mid' : 'high')); }
   function render() {
     const S = W();
@@ -94,6 +105,7 @@ export function initHealthPanel(game) {
         ${S.temp ? stat('health.core', `<span style="color:${S.temp.stage() === 'ok' ? 'inherit' : S.temp.core < 37 ? '#8fb8ff' : '#ff9a5e'}">${S.temp.core.toFixed(1)} °C · ${esc(t('health.core.' + S.temp.stage()))}</span>`) : ''}
         ${S.temp && focus ? stat('health.skin', Math.round(S.temp.zoneC(focus)) + ' °C') : ''}
         ${nutriRows(stat)}
+        ${medRows(stat)}
         <div style="margin-top:8px">${rows || `<div style="opacity:.7;padding-top:6px">${esc(t(focus ? 'health.zone_fine' : 'health.no_wounds'))}</div>`}</div>
       </div></div>`;
   }
@@ -105,6 +117,8 @@ export function initHealthPanel(game) {
       if (why) game.gather?.float(t('hyg.why.' + why), '#ffe0a0'); else if (H?.relief) close();
       return;
     }
+    const m = e.target.closest?.('button[data-med]');
+    if (m) { if (game.combat?.med?.take(m.dataset.med) === '') { Audio.pickup?.(); game.combat.sync(); } else Audio.error?.(); render(); return; }
     const b = e.target.closest?.('button[data-act]');
     if (!b || b.disabled) return;
     const why = W()?.treat(+b.dataset.i, b.dataset.act);

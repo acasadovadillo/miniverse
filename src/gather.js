@@ -370,7 +370,7 @@ export class Gathering {
     this.flushStrike();   // (a new use goes through: the blow still on its way lands first)
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
-    if (def?.food || def?.heal || def?.buff) return auto ? undefined : this.eat(g.inv.selected);
+    if (def?.food || def?.heal || def?.buff || def?.med) return auto ? undefined : this.eat(g.inv.selected);
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
     if (def?.place) return this.place(held.id, auto);
     if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)
@@ -578,6 +578,7 @@ export class Gathering {
   // not thirsty or it does not quench. What it gave floats up in its bar's colour ("hunger +25 %", "thirst +30 %")
   eat(slot) {
     const g = this.game, it = g.inv.slots[slot], def = it && foodDef(it);   // (fish: what that one feeds)
+    if (it && ITEMS[it.id]?.med) { g.combat?.med?.take(it.id, slot); return; }   // (a painkiller or an antibiotic: medicine.js)
     if (!def?.food && !def?.heal && !def?.buff) return;
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;

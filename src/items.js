@@ -445,6 +445,11 @@ const BODY_ITEMS = { soap: {} };
 Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
+// Medicines (ROADMAP FASE 3 Medicina, medicine.js): taken like food (med: what it treats). Bought at Rosa's stall (economy.js;
+// none with the switch medicinas off). Names from the language files
+const MED_ITEMS = { painkiller: { stack: 20, med: 'pain' }, antibiotic: { stack: 12, med: 'germ' } };
+Object.assign(ITEMS, MED_ITEMS);
+defineNames(MED_ITEMS, 'item');
 // ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
 // (vehicles.js refuel). fuel: what it holds, in centilitres (the records' unit, world/vehiclerec.js). Bought at the smithy
 // (economy.js SHOPS.bruno, its price in prices.js); poured, it is left empty (fuel_can_empty), which the smithy fills again
