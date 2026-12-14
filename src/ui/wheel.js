@@ -11,6 +11,7 @@
 // below, injected so all of it stays in this file (as smarthud.js does).
 import { t, onLangChange } from '../i18n.js';
 import { ITEMS } from '../items.js';
+import { wearWord } from '../worntool.js';
 import { HOTBAR } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { keys } from '../input.js';
@@ -294,7 +295,7 @@ export class ToolWheel {
     let uses = '';
     if (def?.dur) {
       const left = s.dur ?? def.dur, k = Math.max(0, Math.min(1, left / def.dur));
-      uses += `<i><s style="width: ${Math.max(4, k * 100).toFixed(0)}%; background: hsl(${Math.round(k * 120)}, 75%, 50%)"></s></i><em>${t('hud.wheel.uses', { left, max: def.dur })}</em>`;
+      uses += `<i><s style="width: ${Math.max(4, k * 100).toFixed(0)}%; background: hsl(${Math.round(k * 120)}, 75%, 50%)"></s></i><em>${t('hud.wheel.uses', { left, max: def.dur })}${wearWord(s) ? ` · ${wearWord(s)}` : ''}</em>`;
     }
     if (def?.bow) {
       const n = g.archery.arrows();

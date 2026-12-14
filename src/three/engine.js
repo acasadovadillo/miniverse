@@ -26,7 +26,8 @@ import { apagada } from '../opciones.js';
 import { Audio } from '../audio.js';
 import { PAL } from '../arte.js';
 import { World3D } from './world3d.js';
-import { Actors, toolModel, swingArm, pullBow } from './actors.js';
+import { Actors, toolModel, swingArm, pullBow, wearLook } from './actors.js';
+import { wearStage } from '../worntool.js';
 import { ITEMS } from '../items.js';
 import { Fx } from './fx.js';
 import { ArrowsView } from './arrows.js';
@@ -650,10 +651,12 @@ export class View3D {
     const id = big || push ? vk : first && !away ? (m?.anim ? m.anim.item : game.plans?.handId() ?? game.inv?.held?.id) || null : null;   // (nadando, se guarda)
     if (this.vmItem !== id) {
       this.vmItem = id;
+      this.vmTool = null; this.vmWear = 0;
       vm.clear();
       if (big) vm.add(carriedView(big));
       if (push) vm.add(pushedView(push));
       const tool = !big && id && toolModel(id);
+      this.vmTool = tool || null;   // (its wear drawn below, worntool.js)
       if (tool) {
         // (la herramienta, girada sobre su mango para que el filo del hacha o de la guadaña mire al centro de
         // la pantalla; inclinada hacia delante y hacia dentro)
@@ -671,6 +674,8 @@ export class View3D {
     }
     vm.visible = !!vm.children.length;
     if (!vm.visible) return;
+    const vw = this.vmTool && id === game.inv?.held?.id ? Math.max(0, wearStage(game.inv.held)) : 0;   // (the tool worn: drawn so, only on a change)
+    if (vw !== this.vmWear) { this.vmWear = vw; wearLook(this.vmTool, vw); }
     if (push) {
       // (at the feet, turned as the camera looks; the wheelbarrow turns slower than the camera: its lag, at most 60° each
       // way so that it never leaves the screen; and tipped with the ground, as the body's one)

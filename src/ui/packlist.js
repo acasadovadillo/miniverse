@@ -11,6 +11,7 @@ import { itemIconUrl } from '../art/items.js';
 import { stateText } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
 import { t } from '../i18n.js';
+import { wearWord } from '../worntool.js';
 
 const $ = id => document.getElementById(id);
 const CSS = `
@@ -116,7 +117,7 @@ function paintRows(list, inv, slots, picked, onRow) {
     name.textContent = ITEMS[s.id].name + (gone ? ` · ${gone}` : '');
     n.textContent = s.n > 1 ? `×${s.n}` : '';
     w.textContent = t('gui.inventory.kg_l', { kg: kg(stackKg(s)), L: lit(stackL(s)) });   // (what it weighs and takes: the backpack has a limit of both, creative too)
-    el.title = ITEMS[s.id].name + (ITEMS[s.id].dur ? ` (${s.dur ?? ITEMS[s.id].dur}/${ITEMS[s.id].dur})` : ITEMS[s.id].canteen ? ` (${s.sips || 0}/${ITEMS[s.id].canteen})` : s.tear >= 40 ? ` (${conditionText(s)})` : catchText(s) ? ` (${catchText(s)})` : '');   // (a worn garment: its condition, Plan E §3.2)
+    el.title = ITEMS[s.id].name + (ITEMS[s.id].dur ? ` (${s.dur ?? ITEMS[s.id].dur}/${ITEMS[s.id].dur})${wearWord(s) ? ` · ${wearWord(s)}` : ''}` : ITEMS[s.id].canteen ? ` (${s.sips || 0}/${ITEMS[s.id].canteen})` : s.tear >= 40 ? ` (${conditionText(s)})` : catchText(s) ? ` (${catchText(s)})` : '');   // (a worn garment: its condition, Plan E §3.2)
     el.classList.toggle('sel', i === picked);
     rowTear(el, s);
     catchMark(el, s);

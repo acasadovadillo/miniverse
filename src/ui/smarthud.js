@@ -46,6 +46,7 @@ import { reportFault } from '../faults.js';
 import { hud } from './hud.js';
 import { markAt } from './routemark.js';
 import { miniMode } from './minimap.js';
+import { wearWord, wearStage } from '../worntool.js';
 
 const $ = id => document.getElementById(id);
 // What quenches thirst (items.thirstOf, Track A2; the same rule until it is there), and whether a stack is a drink now
@@ -713,6 +714,10 @@ export class SmartHud {
     if (slot !== this.foodSlot || bag !== this.foodBag) { this.foodSlot = slot; this.foodBag = bag; if (this.tip === 'hungry') this.paintTip('hungry'); }
     const h = inv.held, max = h && ITEMS[h.id]?.dur;
     if (max && h.dur !== undefined && h.dur / max < 0.15 && this.worn !== h) { this.worn = h; show('slots', SHOW.slots); }
+    // (the tool in hand wears into a worse stage, used, worn, about to break: the hotbar and its name with the word; worntool.js)
+    const st = wearStage(h);
+    if (h && h === this.wornOf && st > this.wornSt) { show('slots', SHOW.slots); this.itemName(h, now()); }
+    this.wornOf = h; this.wornSt = st;
     if (inv.count('tablas') >= 6) this.want('build');
     // (three tools or more in the hotbar: the tool wheel is worth knowing)
     let tools = 0;
@@ -732,7 +737,8 @@ export class SmartHud {
     // (an empty slot: no name; a bow with no arrows: the red ring says it. Either way the name before goes, or it would
     // stay over the new slot)
     if (!name || (ITEMS[s.id]?.bow && !this.game.archery.arrows())) { this.until.item = 0; return; }
-    this.el.item.textContent = name;
+    const worn = !s.hands && wearWord(s);   // (a worn tool says so: worntool.js)
+    this.el.item.textContent = worn ? `${name} · ${worn}` : name;
     this.until.item = T + SHOW.name;
   }
   delta(n, T) {

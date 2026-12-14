@@ -28,6 +28,7 @@ import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
 import { TWO_HANDS } from './bodyzones.js';
 import { uses as wearUses, harvestMat } from './toolwear.js';
+import { slowOf, slips, poorYield } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -399,12 +400,13 @@ export class Gathering {
       // (a tool's blow that says so, blow: the cooldown its use sets (a number), or true if it sets none, and then none is set
       // here either (true > 0 in JS: hence typeof). It lands with the tool, and the cadence stays that one)
       if (swing && t.blow) {
-        if (typeof t.blow === 'number') this.cooldown = t.blow * (this.tired() ? TIRED_SLOW : 1);
+        if (typeof t.blow === 'number') this.cooldown = t.blow * (this.tired() ? TIRED_SLOW : 1) * slowOf(held);
         this.strikeAt(held.id, () => { const left = this.cooldown; t.use(); this.cooldown = left; }, { still: true });
         return;
       }
       const r = t.use();
       if (def?.tool && this.tired()) this.cooldown *= TIRED_SLOW;
+      if (def?.tool) this.cooldown *= slowOf(held);   // (a worn tool, slower: worntool.js)
       return r;
     }
     if (auto && !(this.target?.obj || this.target?.ok)) return;
@@ -414,7 +416,7 @@ export class Gathering {
     const tool = def?.tool || null, tier = def?.tier || 1, t = this.target, o = t?.obj, slot = held ? g.inv.selected : null;
     // (an empty hand with nothing to take: a punch at the air, brawl.js air; never at whoever stands in front)
     if (!auto && !held && !o && g.brawl?.air?.()) return;
-    this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower)
+    this.cooldown = COOLDOWN * (1 - 0.07 * (tier - 1)) * (this.tired() ? TIRED_SLOW : 1) * (tool ? slowOf(held) : 1);   // (las de hierro van más deprisa que la mano; with no stamina, slower; worn, slower: worntool.js)
     this.swing = 0.25;
     this.swingItem = tool ? held.id : null;
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
@@ -458,6 +460,8 @@ export class Gathering {
   // What a blow does, when the tool lands (use: hits, how many it takes; slot, where the tool was on the click)
   blow(t, tool, held, slot, hits) {
     const g = this.game;
+    // (a tool about to break: now and then the blow glances off, doing nothing and taking no use: worntool.js)
+    if (tool && (t?.obj || t?.ok || t?.grass) && slips(held)) { this.float(tr('toolworn.slip'), '#ffb0a0'); Audio.swish(); return; }
     if (tool === 'pala') return this.shovel(t, held, slot);
     if (tool === 'azada') {
       if (!t?.ok || !this.spend('azada', slot, this.groundMat(...t.tile))) { if (!t?.ok) Audio.swish(); return; }
@@ -474,7 +478,7 @@ export class Gathering {
       g.world.mow(tx, ty, g.days.dayIndex);
       this.chips(tx + 0.5, ty + 0.5, 'leaf', 10);
       const wet = g.scene === g.world && !apagada('remedios') && g.world.gen?.biomeAt(tx, ty) === B.SWAMP;
-      this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS });
+      this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS }, false, poorYield(held));
       g.skills?.gain('agricultura', 0.5);
       g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
       g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
@@ -501,7 +505,7 @@ export class Gathering {
       this.chips(o.x, o.y, rule.chips, 16);
       const fruit = o.bare && rule.fruit ? { ...rule, drops: rule.drops.filter(([id]) => id !== rule.fruit) } : rule;   // (la palmera a la que se le acaban de coger los cocos ya no tiene)
       // (with the weight inventory, a tree leaves its log lying where it falls instead of the wood: carry.js)
-      if (!g.carry?.felled(o, fruit)) this.spawnDrops(o, fruit, skill && Math.random() < (g.skills?.bonus(skill) || 0));
+      if (!g.carry?.felled(o, fruit)) this.spawnDrops(o, fruit, skill && Math.random() < (g.skills?.bonus(skill) || 0), tool && poorYield(held));
       const ore = rule.drops.find(([id]) => XP_ORE[id]);   // (el carbón y las piedras preciosas dan experiencia)
       if (ore) g.xp?.add(roll(...XP_ORE[ore[0]]));
       if (o.kind === 'bush' && tool === 'guadana') g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
@@ -550,8 +554,8 @@ export class Gathering {
     this.spawnDrops({ x, y }, { drops: [['worm', 1, 2, WORM_P * (damp ? 2 : 1)]] });
   }
 
-  // Lo que suelta al romperse
-  spawnDrops(o, rule, extra = false) {
+  // Lo que suelta al romperse (poor: a tool about to break, one less of each, never below one: worntool.js)
+  spawnDrops(o, rule, extra = false, poor = false) {
     for (let [id, min, max, chance = 1] of rule.drops) {
       if (extra) { max++; extra = false; }   // la habilidad a veces da uno más
       if (Math.random() > chance) continue;
@@ -560,7 +564,8 @@ export class Gathering {
         if (!ok.length) continue;
         id = seedOf(ok[Math.floor(Math.random() * ok.length)]);
       }
-      const n = min + Math.floor(Math.random() * (max - min + 1));
+      let n = min + Math.floor(Math.random() * (max - min + 1));
+      if (poor && n > 1) n--;
       for (let i = 0; i < n; i++) {
         this.addDrop({ id, x: o.x + (Math.random() - 0.5) * 0.9, y: o.y + (Math.random() - 0.5) * 0.9, z: 4, vz: 50 + Math.random() * 40, t: 0, scene: this.game.scene });
       }

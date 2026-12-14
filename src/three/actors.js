@@ -34,6 +34,7 @@ import { STRIKES } from '../strikes.js';
 import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
 import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
+import { wearStage } from '../worntool.js';
 import { boatRig, sailTrim } from './boats3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
@@ -1596,7 +1597,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
-    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
       if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
@@ -2156,7 +2157,10 @@ export class Actors {
     const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
     const show = a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
-    if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; }
+    if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; }
+    // (the player's own tool, worn: drawn so, changed only when its stage does; worntool.js. Others' tools, as new)
+    const wt = m.holdTool && show === g.wearId && g.wear > 0 ? g.wear : 0;
+    if (wt !== (m.wornAs || 0)) { m.wornAs = wt; wearLook(m.hand.children[0], wt, m.mats ? o => ownMesh(o, m, true) : null); }
     if (m.hand2 && m.holding2 !== (left ? bite : null)) { this.inHand(m, m.hand2, left ? bite : null); m.holding2 = left ? bite : null; }
     // (el brazo de la mano que lleva la herramienta, la derecha; los gestos se pensaron para la izquierda: de lado y
     // el giro del tronco, al revés)
@@ -2779,6 +2783,44 @@ export function kitOn(P, ids) {
   const shown = shownOf(placeKit(ids, { bag: !!P.bag }), null);
   P.setKit(shown.length ? buildKit(shown, P.bagFit(), P.beltFit(), stowedGeo, { bag: !!P.bag }) : {});
 }
+// Where a worn blade is chipped, in the model's own frame (top: where its haft ends, toolModel's top): [position, rotation, size]
+const NOTCH = {
+  hacha: y => [[0.15, y + 0.035, 0], [0, 0, 0.3], [0.02, 0.022, 0.05]],
+  pico: y => [[0.215, y - 0.041, 0], [0, 0, 0.35], [0.02, 0.012, 0.045]],
+  guadana: y => [[0.26, y - 0.02 - 0.029, 0], [0, 0, 0.05], [0.03, 0.014, 0.024]],
+  azada: y => [[0.03, y - 0.0275, 0.0927], [Math.PI - 0.35, 0, 0], [0.024, 0.02, 0.03]],
+  pala: y => [[0.077, y + 0.07 + 0.259, 0.031], [0.12, 0, 0], [0.024, 0.022, 0.026]],
+};
+// A worn tool (worntool.js wearStage: 0 new, 1 used, 2 worn, 3 about to break): its iron darker and rusting, its edge dulled
+// and, from worn on, a chip out of the blade (a dark bite, toolModel's userData.notch). Run only when the stage changes, on
+// this one model's materials (each tool in a hand has its own); stage 0 puts it back as new (mended at the anvil).
+// own: what to do with a mesh added to the player's hand (actors.js ownMesh, for its outline)
+const GRIME = new THREE.Color('#34302c'), RUST = new THREE.Color('#7a3c1c');
+const WEAR_LOOK = [[0, 0, 0], [0.12, 0.06, 0.08], [0.26, 0.18, 0.2], [0.4, 0.3, 0.32]];   // [grime, rust, rougher] by stage
+let NOTCH_GEO = null;
+export function wearLook(tool, stage, own = null) {
+  if (!tool) return;
+  const [dk, rk, rough] = WEAR_LOOK[stage] || WEAR_LOOK[0];
+  tool.traverse(o => {
+    const part = o.isMesh && !Array.isArray(o.material) && o.userData.wearPart;
+    if (!part) return;
+    const mt = o.material, u = o.userData, edge = part === 'edge';
+    if (!u.wearBase) u.wearBase = [mt.color.clone(), mt.roughness, mt.metalness];
+    const [c, r, me] = u.wearBase;
+    mt.color.copy(c).lerp(GRIME, edge ? dk * 1.3 : dk).lerp(RUST, edge ? rk * 0.4 : rk);
+    mt.roughness = Math.min(1, r + rough * (edge ? 1.5 : 1));
+    mt.metalness = me * (1 - rough);
+  });
+  const spot = tool.userData.notch;
+  if (!spot) return;
+  let n = tool.userData.notchMesh;
+  if (!n && stage >= 2) {
+    const [p, r, s] = spot;
+    n = tool.userData.notchMesh = mesh(NOTCH_GEO ||= new THREE.BoxGeometry(1, 1, 1), M('#221e1b', { roughness: 1 }), { p, r, s }, tool);
+    if (own) own(n);
+  }
+  if (n) n.visible = stage >= 2;
+}
 export function toolModel(id) {
   const def = ITEMS[id];
   if (!def || !(def.tool || def.weapon || def.bow || def.gun)) return null;
@@ -2906,6 +2948,9 @@ export function toolModel(id) {
     const net = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 14, 1, true), mat({ color: '#f4f0e4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
     net.position.set(0, top + 0.13, -0.12); net.rotation.x = -Math.PI / 2; g.add(net);
   } else haft(0.5);
+  // (what wears, for wearLook: the iron and its edge, and where a chip would come out of the edge, if it has one)
+  g.traverse(o => { if (o.isMesh && (o.material === head || o.material === edge)) o.userData.wearPart = o.material === edge ? 'edge' : 'head'; });
+  if (NOTCH[kind]) g.userData.notch = NOTCH[kind](kind === 'hacha' ? 0.45 : kind === 'pico' ? 0.48 : kind === 'pala' ? 0.7 : 0.8);
   g.rotation.x = Math.PI / 2 - 0.3;   // en la mano, hacia delante
   if (kind === 'pala') g.rotation.y = Math.PI;   // (la pala, con la cara de la tierra hacia arriba)
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });

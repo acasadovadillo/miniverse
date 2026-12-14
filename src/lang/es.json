@@ -6969,5 +6969,11 @@
  "hhouse.sell_yes": "Venderla por {n} monedas",
  "hhouse.sold": "Casa vendida por {n} monedas.",
  "hhouse.folk_tell": "Por cierto: la casa del cartel en la puerta está en venta. Piden {n} monedas por ella, por si quieres quedarte por aquí.",
- "hhouse.map": "Tu casa en {name}"
+ "hhouse.map": "Tu casa en {name}",
+ "toolworn.new": "Nueva",
+ "toolworn.used": "Usada",
+ "toolworn.worn": "Gastada",
+ "toolworn.breaking": "A punto de romperse",
+ "toolworn.slip": "El filo gastado resbala",
+ "toolworn.state": "Estado: {word}."
 }

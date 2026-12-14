@@ -6625,5 +6625,11 @@
  "hhouse.sell_yes": "Sell it for {n} coins",
  "hhouse.sold": "House sold back for {n} coins.",
  "hhouse.folk_tell": "By the way: the house with the sign by its door is for sale. They are asking {n} coins for it, if you want somewhere to stay up here.",
- "hhouse.map": "Your house in {name}"
+ "hhouse.map": "Your house in {name}",
+ "toolworn.new": "New",
+ "toolworn.used": "Used",
+ "toolworn.worn": "Worn",
+ "toolworn.breaking": "About to break",
+ "toolworn.slip": "The worn edge glances off",
+ "toolworn.state": "State: {word}."
 }
