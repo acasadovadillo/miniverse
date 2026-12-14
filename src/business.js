@@ -48,7 +48,7 @@ const LOG = 20, ACKS = 24, HIST = 7, BEST = 24, LOTS = 60, MAX_N = 999;
 const SCAN = 20, RESCUE = 15, LIMBO = 2, LIMBO_WAIT = 10;   // s: the whole world looked through; an owner's lost counter; answers looked for; the least to wait for one
 const FLOAT_R = 40, SAY_R = 12;                              // tiles
 const ARRIVE = 8, PAY_AFTER = 9, SIT_MS = 12 * 6e4;         // s before paying they are there; s after it they go; how long they sit
-const OWN_FIELDS = ['color', 'dur', 'sips', 'tear', 'donned', ...FIELDS];
+const OWN_FIELDS = ['color', 'dur', 'sips', 'foul', 'tear', 'soil', 'donned', ...FIELDS];   // (foul: a canteen's still water, needs.js; soil: a garment's dirt, laundry.js)
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const me = () => Profile.id || 'me';
 const sound = r => isMap(r) && isMap(r.goods) && KINDS.includes(r.kind) && typeof r.by === 'string';   // (a kind from a newer game: left as it is)
@@ -349,7 +349,7 @@ export class Business {
       if (got.length && PEOPLE[v.npc]) { const F = (rec.fr ||= {}); if (F['@' + v.npc] !== v.day) { F['@' + v.npc] = v.day; F[v.npc] = (F[v.npc] || 0) + 1; } }
     }
     // (what is on sale never goes off entirely: after some days it is only worth less)
-    for (const s of Object.values(rec.goods)) if (perishes(s.id) && Number.isFinite(s.day) && hooks.today() - s.day >= rotDays(s.id)) s.day = hooks.today() - rotDays(s.id) + 1;
+    for (const s of Object.values(rec.goods)) if (perishes(s.id) && Number.isFinite(s.day) && hooks.today() - Math.floor(s.day) >= rotDays(s.id)) s.day = hooks.today() - rotDays(s.id) + 1;
     rec.settled = end;
     // (with nothing sold the moment is only written now and then: it is sent to everybody)
     if (sold || due.length || to - (this.noted?.get(key) || 0) > HOUR) { (this.noted ||= new Map()).set(key, to); this.touched(key); }

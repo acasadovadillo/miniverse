@@ -582,7 +582,8 @@ export class Gathering {
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;
     const stuff = !!def.food && !!g.combat?.survival && g.combat.nutri?.canStuff();   // (a full stomach still takes some more: it fattens, nutrition.js)
-    if (!hurt && !hungry && !thirsty && !def.buff && !stuff) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
+    const eases = !!g.combat?.survival && !!g.combat.nutri?.eases?.(it.id);   // (ill: a potion or a broth still helps, nutrition.js remedy)
+    if (!hurt && !hungry && !thirsty && !def.buff && !stuff && !eases) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
     // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts. Riding too, plan U3)
     this.gesture('bite', it.id);
     const ate = { ...it };   // (as it was: a fish's freshness, for the poisoning)
