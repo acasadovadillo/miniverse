@@ -135,6 +135,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
   jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
   romper: null, tuberias: null, planta2: null,
+  // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
+  arcoiris: null,
   casas: null };
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for
 // sale here, nor where you wake chosen; a house already laid is sold as a plot is, and stays protected as the village's until it

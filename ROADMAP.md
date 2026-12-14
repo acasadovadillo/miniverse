@@ -87,7 +87,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Al cambiar el relieve: regenerar homeroads.js, invalidar la caché de relieve y comprobar que las partidas viejas no pierden sus construcciones
 - [ ] Clima más realista
   - [ ] Más tipos de clima 🟡 — hay 7 (src/time.js WEATHER). Faltan clima por región o bioma, granizo, aguanieve, cambios durante el día; debe seguir siendo determinista o ir por red
-  - [ ] Arco iris tras la lluvia
+  - [x] Arco iris tras la lluvia (hecho 2026-12-14: src/three/rainbow3d.js)
   - [ ] Barro y charcos que afecten a la conducción 🟡 — el suelo se moja y el caballo va lento en pantano o tierra labrada. Faltan charcos y que la lluvia cambie el agarre
   - [ ] Faros de noche (más luces dinámicas: cuidar el rendimiento; hoy hay 6 compartidas)
 - [ ] Día y noche más realistas 🟡 — hay hora por longitud y estaciones. Falta que la duración del día cambie con estación y latitud, y fases de la luna. Revisar todos los usos de isNight y darkness

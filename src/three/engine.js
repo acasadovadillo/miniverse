@@ -66,6 +66,8 @@ import { VehiclesView } from './vehicles3d.js';
 import { reportFault } from '../faults.js';
 import { vaultTilt } from '../speedvault.js';
 import { UP_H } from '../world/storey.js';
+import { Rainbow } from './rainbow3d.js';
+const RAINBOW = !apagada('arcoiris');   // (?arcoiris=0: no rainbow after the rain)
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -792,6 +794,7 @@ export class View3D {
     { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; }
     this.skyU.time.value = t;
     this.sky.position.copy(this.camera.position);
+    if (RAINBOW) try { (this.rainbow ||= new Rainbow(this)).update(game, cave, dt); } catch (e) { reportFault(e, 'Rainbow.update'); }   // (after the rain, low sun: rainbow3d.js)
     { const L = this.updateLights(game, scene, target); this.glow.update(game, scene, L.src, L.lit, this.cave ? this.cave.flames() : this.world.flames(), t, this.vehicles3d.lamps.glows); }
     // Sombras alrededor de lo que se ve (con la cámara baja se ve más lejos: la zona crece y se adelanta), alineadas a los
     // texels del mapa para que no tiemblen; el sol, quieto entre repintado y repintado de lo fijo (ver sunshadow.js)
