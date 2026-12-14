@@ -29,6 +29,9 @@ function giveBack(held, chest) {
 // (a chest emptied into what is held)
 function takeAll(chest, held) { for (let i = 0; i < chest.length; i++) if (chest[i]) { held.push(chest[i]); chest[i] = null; } }
 
+// (the flat's bed and chest, upstairs: made once, looked at each frame one stands up there)
+const SPOTS = [{ kind: 'bed', x: FLAT.bed.x, y: FLAT.bed.y, r: 0.8, hx: 0.5, hy: 0.95 }, { kind: 'chest', x: FLAT.chest.x, y: FLAT.chest.y, r: 0.6 }];
+
 export class Rent {
   constructor(game) { this.game = game; this.reset({}); }
   reset(save) {
@@ -57,6 +60,9 @@ export class Rent {
     const g = this.game, d = this.today;
     if (!g.player || g.mode !== 'play' || this.told === d) return;
     this.told = d;
+    // (what a settling could not put back, the chest being full then: into it again as soon as there is room)
+    if (!this.roomDebt && this.roomHeld.length && g.inn) this.roomHeld = giveBack(this.roomHeld, g.inn.chest);
+    if (!this.flatDebt && this.flatHeld.length) this.flatHeld = giveBack(this.flatHeld, this.flatChest);
     if (this.roomOn() && d >= this.room + LET.NOTICE) {
       this.room = null; this.roomDebt += LET.WEEK; takeAll(g.inn.chest, this.roomHeld);
       hud.toast(t('rent.room_out', { n: this.roomDebt }), 'warn');
@@ -120,10 +126,7 @@ export class Rent {
   }
 
   // ---------- upstairs in the flat: the bed and the chest ----------
-  spots() {
-    const B = FLAT.bed, C = FLAT.chest;
-    return [{ kind: 'bed', x: B.x, y: B.y, r: 0.8, hx: 0.5, hy: 0.95 }, { kind: 'chest', x: C.x, y: C.y, r: 0.6 }];
-  }
+  spots() { return SPOTS; }
   actionFor(s) {
     const mine = this.flatOn(), visit = this.flatVisit === this.today;
     if (s.kind === 'bed' && mine) return { text: t('inn.sleep'), run: () => this.sleep() };
