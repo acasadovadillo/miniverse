@@ -15,6 +15,9 @@
 // in, or the roads come): a dell already made is only dropped if a road or a place's ground comes onto it (over), and a cell
 // whose roads are not known here yet (explore.js roadsKnown: none is worked out on this thread for it) waits, with no dell, and
 // is looked at again every RETRY ms; when it gets one, sig changes, so the mesh and the physics are made again.
+// New cells are decided a few at a time (BUDGET ms of the main thread per frame, the first always: cellBudget), so nearing new
+// land is no hitch: one not decided yet is as one that waits (no dell; its blocks are made again once it is, by sig), and the
+// cells round the player are decided ahead in the frames that decide none (update: PREFETCH cells each way).
 // Off with ?relieve=0 (opciones.js: the relief as it was).
 import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
@@ -34,6 +37,9 @@ const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
 const WAIT = { wait: true };      // (make: its roads are not known here yet)
 const RETRY = 1000;               // ms between looks at a cell that waits
+const BUDGET = 2;                 // ms of new cells decided per frame (also for the mesas, mesas.js)
+const PREFETCH = 2;               // cells each way round the player decided ahead, in the frames that decide none
+const RINGS = [0.5, 1], RINGS_MAKE = [0.5, 1, 1.35];   // (overPad and make: the rings looked at, made once)
 export const cellKey = (ix, iy) => (ix + 5e5) * 1e6 + iy + 5e5;   // (a number: no string made per height asked)
 // The relief at (x, y) with the dells and the mesas (mesas.js), as the mesh has it (for what reads gen.groundAt: the animals, the
 // birds, the jumps); under 0 (the water) as gen has it, and the relief as it was when they are off
@@ -50,6 +56,30 @@ function dip(d, x, y, h) {
   // (a wide dell: a broad floor and long gentle sides; a sinkhole: a small floor and steep sides)
   const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
   return h * (1 - d.k * p);
+}
+// May a new cell be decided now? (o: a layer's { frame, t0, spent }) The first of a frame always; then while the cells decided
+// in it have taken less than BUDGET ms. A new frame by game.frameNo, or 100 ms on (when nothing is drawn, frameNo stays still)
+export function cellBudget(o, game, now) {
+  const f = game.frameNo ?? 0;
+  if (f !== o.frame || now - o.t0 > 100) { o.frame = f; o.t0 = now; o.spent = 0; return true; }
+  return o.spent < BUDGET;
+}
+// The cells round (x, y) not decided yet, nearest first: decides the first one that may be (the layer's cell(ix, iy)), and
+// says whether all are (done: nothing to do there until the player crosses into another cell)
+export function prefetch(L, x, y, n, CELL_M, now) {
+  const cx = Math.floor(x / CELL_M), cy = Math.floor(y / CELL_M);
+  let done = true;
+  for (let r = 0; r <= n; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+    const key = cellKey(cx + i, cy + j);
+    if (L.cells.has(key)) continue;
+    done = false;
+    const t = L.wait.get(key);
+    if (t !== undefined && now - t < RETRY) continue;   // (waiting for its roads: looked at again later)
+    L.cell(cx + i, cy + j);
+    return false;
+  }
+  return done;
 }
 // Contract: game.dells; reset(save), save(out) (dellR); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
 
@@ -73,7 +103,7 @@ export function overRoad(roads, x, y, L) {
 export function overPad(w, x, y, L) {
   if (!w?.padDist) return false;
   if (w.padDist(x, y) < 1) return true;
-  for (const f of [0.5, 1]) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 1) return true;
+  for (const f of RINGS) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 1) return true;
   return false;
 }
 
@@ -88,13 +118,17 @@ export class Dells {
     this.bumps = new Map();       // cellKey → how many times its cell changed once it may have been shown (sig)
     this.made = 0;                // (goes up when a cell that waited gets a dell, or a dell is dropped: in sig)
     this.pending = false;         // (did a cell asked wait? near)
+    this.bud = { frame: -1, t0: 0, spent: 0 };   // (the time spent deciding new cells this frame: cellBudget)
+    this.busyF = -2;              // (the last frame a new cell was decided in: update prefetches only after one with none)
+    this.pfKey = -1;              // (the player's cell when all round it were decided: update)
+    this.lx = 0; this.ly = 0; this.lv = -1; this.ld = NONE;   // (the last cell asked and its dell, while v is lv: padTo asks the same cell many times)
     this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
   }
   get world() { return this.game.world; }
   get on() { return ON && this.own && Number.isFinite(this.r) && !this.game.live?.joined; }
   reset(save) {
     this.own = !save.sharedWorld && !Profile.server;
-    this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1;
+    this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1;
     this.r = Number.isFinite(save.dellR) && save.dellR >= 0 ? save.dellR : seenR(save);
     const w = this.world;
     if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
@@ -110,21 +144,35 @@ export class Dells {
     for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) n += this.bumps.get(cellKey(ix, iy)) || 0;
     return n ? `${s},${n}` : s;
   }
-  bump(key) { this.made++; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); }
+  bump(key) { this.made++; this.lv = -1; this.pfKey = -1; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); }
 
   // The dell of a cell (ix, iy: cell indices, ix not wrapped), or NONE: { x, y, R, k, c, s, e, soft, v }. fresh: a cell that waits
-  // is looked at now (not RETRY ms after the last time)
+  // is looked at now (not RETRY ms after the last time), and a new one decided now (not as the frame's budget lets it)
   cell(ix, iy, fresh = false) {
     const gen = this.world?.gen;
     if (!gen) return NONE;
     const pv = this.game.places?.version ?? 0;   // (the roads and the places it keeps clear of, as they are now)
     if (gen.roadsV !== this.rv || pv !== this.pv) { this.rv = gen.roadsV; this.pv = pv; this.v++; }
+    if (ix === this.lx && iy === this.ly && this.lv === this.v) return this.ld;   // (the same cell as the last time: no key, no lookup)
     const key = cellKey(ix, iy);   // (by the raw index: its x is on the same side of the seam as the ground asked for)
     let d = this.cells.get(key);
-    if (d !== undefined) return d && d.v !== this.v ? this.keep(key, d, gen) : d;
+    if (d !== undefined) {
+      if (d && d.v !== this.v) d = this.keep(key, d, gen);
+      if (!d || d.v === this.v) { this.lx = ix; this.ly = iy; this.lv = this.v; this.ld = d; }   // (not one whose roads are not known yet: keep looks again)
+      return d;
+    }
     const t = this.wait.get(key), now = performance.now();
     if (t !== undefined && !fresh && now - t < RETRY) { this.pending = true; return NONE; }
+    // (a new cell, when the frame's budget lets it: else it waits, to be looked at again in the next frame)
+    if (!cellBudget(this.bud, this.game, now) && !fresh) {
+      if (t === undefined) { this.wait.set(key, now - RETRY); if (this.wait.size > 4000) this.wait.delete(this.wait.keys().next().value); }
+      this.pending = true;
+      return NONE;
+    }
     d = this.make(ix, iy, wrapIndex(ix, CELL), gen);
+    const took = performance.now() - now;
+    this.bud.spent += took;
+    if (took > 0.2) this.busyF = this.game.frameNo ?? 0;
     if (d === WAIT) {
       this.wait.set(key, now); this.pending = true;
       if (this.wait.size > 4000) this.wait.delete(this.wait.keys().next().value);
@@ -133,8 +181,16 @@ export class Dells {
     if (t !== undefined) { this.wait.delete(key); if (d) this.bump(key); }   // (it may have been made flat meanwhile)
     if (d) d.v = this.v;
     this.cells.set(key, d);
-    if (this.cells.size > 4000) this.cells.delete(this.cells.keys().next().value);
+    if (this.cells.size > 4000) { this.cells.delete(this.cells.keys().next().value); this.lv = -1; }
     return d;
+  }
+  // Each frame: in one that decided no new cell (nor did the last), the next cell round the player not decided yet
+  update() {
+    const p = this.game.player, f = this.game.frameNo ?? 0;
+    if (!p || !this.on || this.busyF >= f - 1) return;
+    const key = cellKey(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
+    if (key === this.pfKey) return;
+    if (prefetch(this, p.x, p.y, PREFETCH, CELL, performance.now())) this.pfKey = key;
   }
   // The roads or the places have changed since a dell was made: it stays, unless one of them has come onto it (once its roads are
   // known here; until then it stays as it is)
@@ -166,7 +222,7 @@ export class Dells {
     const w = this.world;
     if (w?.padDist) {
       if (w.padDist(x, y) < 7) return NONE;
-      for (const f of [0.5, 1, 1.35]) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return NONE;
+      for (const f of RINGS_MAKE) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return NONE;
     }
     return { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink };
   }
@@ -209,7 +265,7 @@ export class Dells {
     let best = null, bd = Infinity;
     const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
-      const d = this.cell(cx + i, cy + j), dd = d ? Math.hypot(d.x - x, d.y - y) : Infinity;
+      const d = this.cell(cx + i, cy + j, true), dd = d ? Math.hypot(d.x - x, d.y - y) : Infinity;
       if (dd < bd) { bd = dd; best = d; }
     }
     return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, far: Math.round(bd) } : null;
