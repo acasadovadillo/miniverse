@@ -144,9 +144,10 @@ const nightK = h => Math.max(ease((h - 21) / 1.5), 1 - ease((h - 4) / 1.5));
 export class Herds {
   // gen: the world's generator (grassAt, seed). ready: sites of R7 not used yet (lick: see place of a deer group). store: where
   // the ones somebody took are kept, { read(cx, cy) → d.game or null, write(cx, cy, key, value) (null on a guest) }
-  // height: the relief as it is walked on (x, y → m; dells.js reliefAt), or gen's
-  constructor(gen, { lick = null, store = null, height = null } = {}) {
-    this.gen = gen; this.seed = gen.seed; this.lick = lick; this.store = store; this.height = height;
+  // height: the relief as it is walked on (x, y → m; dells.js reliefAt), or gen's. pond: a dell's still pond to drink at,
+  // { v() → its version (-1: none, the dells off), bank(p, max) → [x, y (dry), wx, wy] within max m of p, or null } (waterOf)
+  constructor(gen, { lick = null, store = null, height = null, pond = null } = {}) {
+    this.gen = gen; this.seed = gen.seed; this.lick = lick; this.store = store; this.height = height; this.pond = pond;
     this.cells = new Map();      // 'cx,cy' → its groups (an LRU)
     this.c = {};
     this.spooked = new Map();    // id → { till, dx, dy }: where a disturbed group is, off its hours' place
@@ -394,6 +395,22 @@ export class Herds {
     const water = g.water && d(g.water, best) <= HERD.FEED_R[1] && this.dryWay(best, g.water[0], g.water[1]) ? g.water : null;
     return (g.win = best === g.feed ? g : { bed: g.bed, feed: best, water });
   }
+  // Where a group's places (g, or its winter ones: P) drink: its usual water, or the bank of a dell's pond nearer its feeding
+  // place than that, on the same side of the water (pond: wildlife.js pondBank; none while the dells are off: ?relieve=0, a
+  // shared world, a guest, so every game that runs the world sees the same). Worked out again only when the ground changes
+  // (pond.v: world.groundV); a pond's bank is [x, y, wx, wy, 1] (raw x by its feeding place's)
+  waterOf(P) {
+    const v = this.pond && P.feed ? this.pond.v() : -1;
+    if (v < 0) return P.water;
+    if (P.pondV === v) return P.pondW;
+    P.pondV = v; P.pondW = P.water;
+    const f = P.feed, max = P.water ? Math.hypot(dxOf(P.water[0], f[0]), P.water[1] - f[1]) : HERD.WATER_R, b = this.pond.bank(f, max);
+    if (b) {
+      const x = f[0] + dxOf(b[0], f[0]), wx = x + dxOf(b[2], b[0]);
+      if (villageD(x, b[1]) >= HERD.VILLAGE && this.dryWay(f, x, b[1])) P.pondW = [x, b[1], wx, b[3], 1];
+    }
+    return P.pondW;
+  }
   // Its cast antler, the spring of a year: { key, x, y, yaw, five } or null (in woods near its bed)
   shedOf(g, year) {
     if (g.kind !== 'deer') return null;
@@ -417,11 +434,11 @@ export class Herds {
 
   // ---------- where ----------
   // Where a group's middle is at an hour (the one where it lives; ms: the game's clock, for its slow wander), into out:
-  // x, y, act, night (0..1). shift: where a disturbed one is (now: game seconds)
+  // x, y, act, night (0..1), water (where it drinks: waterOf). shift: where a disturbed one is (now: game seconds)
   where(g, h, ms, now, out) {
     const P = g.kind === 'deer' && winterOn(dayOfYear(ms, g.bed[1])) ? this.winterOf(g) : g;
-    const H = hours(g.kind, h, P.water, this.H), a = P[H.from], b = P[H.to];
-    out.act = H.act; out.night = nightK(h);
+    const W = g.kind === 'deer' ? this.waterOf(P) : P.water, H = hours(g.kind, h, W, this.H), a = H.from === 'water' ? W : P[H.from], b = H.to === 'water' ? W : P[H.to];
+    out.act = H.act; out.night = nightK(h); out.water = W;
     out.x = lerp(a[0], b[0], H.k); out.y = lerp(a[1], b[1], H.k);
     if (H.act === 'feed') {
       const R = lerp(HERD.DRIFT[0], HERD.DRIFT[1], out.night), p = this.roll(g.cx, g.cy, g.s + 60) * TAU + (ms / 1000 / HERD.DRIFT_S) * TAU;

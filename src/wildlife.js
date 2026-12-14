@@ -67,6 +67,7 @@ const MAX = 6, SPAWN_EVERY = 4, NEAR = [14, 26], GONE = 42, CREEP = 0.3, SEND_EV
 // counts the ones within ROOM of each player, so it is not spread thinner than before)
 const NEAR_S = [34, 56], GONE_S = 120, ROOM = 75, MAX_S = 10, NOBODY = [];
 const ESCAPE_FOR = 0.6;   // seconds a fleeing animal keeps the way it turned to when something was in its way
+const POND_WADE = 0.25;   // m of a dell's still pond a land animal wades into; deeper, it keeps out (offLimits)
 const LOCK_WAIT = 5;   // seconds a guest's hit waits for the host to say the animal bleeds (then no auto lock)
 const KINDS = {
   ciervo: { biomes: [B.FOREST, B.PINES, B.MEADOW], hours: [6, 20], speed: 0.8, flee: 5.5, fear: 7, r: 0.55 },
@@ -140,7 +141,7 @@ const REAIM = [0, 1, -1, 2, -2, 3, -3].map(n => n * Math.PI / 4);
 export const sensesOn = () => Wildlife.senses ?? !apagada('sentidos');
 // The herds: on unless ?manadas=0 (or without the senses). Wildlife.herding: the tests turn them on and off
 export const herdsOn = () => sensesOn() && (Wildlife.herding ?? !apagada('manadas'));
-const WHERE = { x: 0, y: 0, act: '', night: 0 }, TAU = Math.PI * 2, ROARING = 1 << 9, CHARGING = 1 << 18;
+const WHERE = { x: 0, y: 0, act: '', night: 0, water: null }, TAU = Math.PI * 2, ROARING = 1 << 9, CHARGING = 1 << 18;
 export const DRINKING = 1 << 21;
 // (bit 22: a legend, herds.js LEGEND: every game draws its coat and its size, and calls it by its name. An old guest ignores
 // it; an old host does not send it: an ordinary one, as before)
@@ -229,8 +230,13 @@ export class Wildlife {
   herdsOf() {
     const gen = this.world?.gen;
     if (!gen) return null;
-    if (!this.herds || this.herds.gen !== gen || this.herds.seed !== gen.seed) { this.disband(); this.herds = new Herds(gen, { store: this.storeOf(), height: (x, y) => reliefAt(this.game, x, y) }); }
+    if (!this.herds || this.herds.gen !== gen || this.herds.seed !== gen.seed) { this.disband(); this.herds = new Herds(gen, { store: this.storeOf(), height: (x, y) => reliefAt(this.game, x, y), pond: this.pondHook() }); }
     return this.herds;
+  }
+  // (herds.js waterOf) A herd drinks at a dell's pond nearer than its water: the ground's version (-1: the dells off), and the
+  // nearest bank within max m of a point
+  pondHook() {
+    return { v: () => (this.game.dells?.on ? this.world?.groundV ?? 0 : -1), bank: (p, max) => this.pondBank(p[0], p[1], KINDS.ciervo, max) };
   }
   // Where the ones taken of each cell are written: d.game of its first chunk (only whoever runs the world writes it)
   storeOf() {
@@ -284,7 +290,7 @@ export class Wildlife {
     for (let n = 0; n < 9 && !this.ready(x, y); n++) this.warm(x, y);
     const k = KINDS[g.type], at = this.spotFor(g, x, y, k, walkers);
     if (!at) return false;
-    const G = { g, id: g.id, list: [], x: at[0], y: at[1], act, night, lead: null, run: null, runT: -9, spook: 0, wary: herds.isWary(g, ms) };
+    const G = { g, id: g.id, list: [], x: at[0], y: at[1], act, night, water: WHERE.water, lead: null, run: null, runT: -9, spook: 0, wary: herds.isWary(g, ms) };
     const md = dayOfYear(ms, g.bed[1]), uneasy = herds.spooked.has(g.id);
     // (moved over, because of what is built there: it keeps off it a while)
     if (at[2]) herds.spook(g.id, dxOf(at[0], x), at[1] - y, time + HERD.SPOOKED);
@@ -385,7 +391,7 @@ export class Wildlife {
       herds.spook(G.id, dxOf(G.lead.x, WHERE.x), G.lead.y - WHERE.y, G.spook);
     }
     herds.where(G.g, h, ms, now, WHERE);
-    G.x = WHERE.x; G.y = WHERE.y; G.act = WHERE.act; G.night = WHERE.night; G.wary = herds.isWary(G.g, ms);
+    G.x = WHERE.x; G.y = WHERE.y; G.act = WHERE.act; G.night = WHERE.night; G.water = WHERE.water; G.wary = herds.isWary(G.g, ms);
     // (off its places, it does not go to the water: it grazes, or lies, where it is. And its place built over while it was here,
     // it keeps about where its leader is)
     const off = herds.spooked.has(G.id), k = KINDS[G.g.type];
@@ -463,9 +469,21 @@ export class Wildlife {
     }
     w.bedTry = 0;
     if (G.act === 'drink' && !(w.drankAt > time)) {
-      // (the shore, side by side: each up to the water, and there it drinks: wander)
-      const W = G.g.water, l = Math.hypot(W[2] - W[0], W[3] - W[1]) || 1, side = ((w.mi % 7) - 3) * 1.5;
-      go(wrapX(W[2] - (W[3] - W[1]) / l * side), W[3] + (W[2] - W[0]) / l * side, Math.random() * 2, false);
+      // (the shore, side by side: each up to the water, and there it drinks: wander. A dell's pond (W[4]) is not the world's
+      // water, nothing stops it at its edge: each from its place along the bank towards the water's edge, to the last of the
+      // dry ground (the bank curves round), and there it drinks, facing the water)
+      const W = G.water || G.g.water, l = Math.hypot(W[2] - W[0], W[3] - W[1]) || 1, side = ((w.mi % 7) - 3) * 1.5, ox = -(W[3] - W[1]) / l * side, oy = (W[2] - W[0]) / l * side;
+      if (W[4]) {
+        const D = this.game.dells;
+        let bx = W[0] + ox, by = W[1] + oy;
+        if (D?.pondDepth(wrapX(bx), by) > 0) { bx = W[0]; by = W[1]; }   // (its place along the bank in the water: the bank's own)
+        const tx = W[2] - bx, ty = W[3] - by, tl = Math.hypot(tx, ty) || 1, sx = tx / tl * 0.5, sy = ty / tl * 0.5;
+        for (let i = Math.floor(tl / 0.5); i > 0; i--) { if (D?.pondDepth(wrapX(bx + sx), by + sy) > 0) break; bx += sx; by += sy; }
+        if (distOf(bx, by, w.x, w.y) < 0.6) { w.faceTo(tx, ty); this.drink(w); return; }
+        go(wrapX(bx), by, Math.random() * 2, false);
+        return;
+      }
+      go(wrapX(W[2] + ox), W[3] + oy, Math.random() * 2, false);
       return;
     }
     const anchor = w.mom && !w.mom.flight ? w.mom : lead ? null : G.lead;
@@ -525,13 +543,14 @@ export class Wildlife {
     }
     return null;
   }
-  // The nearest bank of a dell's pond within DRINK_R (dells.js; none when they are off: ?relieve=0, a shared world, others
-  // playing in it), as bankNear's, or null. Each pond's banks are worked out once (pondBanks) and kept with it
-  pondBank(x, y, k) {
+  // The nearest bank of a dell's pond within R (DRINK_R; a herd's, nearer than its water: herds.js waterOf) (dells.js; none
+  // when they are off: ?relieve=0, a shared world, others playing in it), as bankNear's, or null. Each pond's banks are worked
+  // out once (pondBanks) and kept with it
+  pondBank(x, y, k, R = DRINK_R) {
     const D = this.game.dells;
     if (!D?.on) return null;
-    let best = null, bd = DRINK_R;
-    D.each(x - DRINK_R, y - DRINK_R, x + DRINK_R, y + DRINK_R, d => {
+    let best = null, bd = R;
+    D.each(x - R, y - R, x + R, y + R, d => {
       if (!d.pond) return;
       const banks = this.pondBanks(D, d);
       for (let i = 0; i < banks.length; i += 4) {
@@ -574,7 +593,7 @@ export class Wildlife {
     if (inBounds(x, y) || walkers.some(o => distOf(o.x, o.y, x, y) < near[0])) return;
     const biome = this.world.gen.biomeAt(x, y), water = !!this.world.water(x, y);
     const ok = Object.entries(KINDS).filter(([, k]) => !k.predator && k.biomes.includes(biome) && !!k.water === water && h >= k.hours[0] && h < k.hours[1]);
-    if (!ok.length || this.world.blocked?.(x, y)) return;
+    if (!ok.length || this.world.blocked?.(x, y) || this.deepPond(x, y)) return;
     const [type] = ok[Math.floor(Math.random() * ok.length)];
     if (this.built(x, y, KINDS[type].r + 0.5)) return;   // (ni dentro de una casa ni pegado a ella)
     const at = { x, y };
@@ -633,11 +652,15 @@ export class Wildlife {
     w.vx = (p.x - w.x) / dt; w.vy = (p.y - w.y) / dt;
     w.x = wrapX(p.x); w.y = p.y;
   }
-  // (cada uno en su medio, fuera del pueblo y de lo construido) May an animal of kind k not stand at p?
+  // (cada uno en su medio, fuera del pueblo y de lo construido) May an animal of kind k not stand at p? (a land one: nor in a
+  // dell's pond deeper than it wades: deepPond)
   offLimits(p, k) {
     const W = this.world;
-    return !!(k.water ? W.natWater : W.water).call(W, p.x, p.y) !== !!k.water || (k.water && W.digH(Math.floor(p.x), Math.floor(p.y)) !== null) || (!k.town && inBounds(p.x, p.y)) || this.built(p.x, p.y, k.r);   // (town: a fox goes to the coops)
+    return !!(k.water ? W.natWater : W.water).call(W, p.x, p.y) !== !!k.water || (k.water && W.digH(Math.floor(p.x), Math.floor(p.y)) !== null) || (!k.water && this.deepPond(p.x, p.y)) || (!k.town && inBounds(p.x, p.y)) || this.built(p.x, p.y, k.r);   // (town: a fox goes to the coops)
   }
+  // Is (x, y) in a dell's pond deeper than POND_WADE (dells.js)? Cheap: none while the dells are off, and pondOf is a cell's
+  // lookup (the ground under the water is read only inside a pond's oval)
+  deepPond(x, y) { const D = this.game.dells; return !!D?.on && D.pondDepth(x, y) > POND_WADE; }
 
   // ---------- senses (host side; Plan R3 §3.2, §3.4) ----------
   // Four times a second: how each player can be noticed (walkers: mobs.players without the spectators; null on a guest, who
