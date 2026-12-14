@@ -151,6 +151,12 @@ const headUnder = p => !!p && (p.headUnder ?? (!!p.swim && (p.sink || 0) + (p.di
 // within this angle (rad) of its forward; from this speed (m/s), at full rate from that one; the rate (1/s) per rad off, never
 // past max (rad/s); how fast that rate eases in, and out when it stops (1/s: out, at most max / easeOut rad more)
 const STEER = { hand: 1.5, cone: Math.PI / 3, minSpeed: 0.5, fullSpeed: 3.4, gain: 1.6, max: 1.0, ease: 4, easeOut: 10 };
+// The third-person cameras against the layered ground (relief, dells, mesas: terrain.heightAt, the mesh): along the arm, every
+// step m, the camera keeps margin m over the highest ground within r m round it (r grows from 0 at the pivot to full at
+// grow m out), so the lens never sits against a sinkhole's wall or a mesa's cliff, where a margin straight down was a few cm
+// across the slope and the near plane cut into it. Off with ?relieve=0 (as the dells and mesas: the arm as before)
+const ARM_GROUND = !apagada('relieve');
+const ARM = { step: 0.5, r: 0.5, grow: 1.5 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
@@ -216,7 +222,7 @@ export class View3D {
     this.caves = new Map();       // escena de cueva → su vista
     this.cave = null;
     this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
-    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.from = new THREE.Vector3();
+    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
     this.drawn = 0;   // fotogramas del mundo pintados (antes del primero, nada espera a sus programas: ver gate)
@@ -517,7 +523,7 @@ export class View3D {
     const fov0 = 30 + c.low * c.low * 12, fov = fov0 + (50 - fov0) * c.diveK + (menu ? 0 : game.places?.look?.breath || 0);   // (diving, 50°: close, the diver and round them)
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     dirOf(CAM.yaw + (CAM.back ? Math.PI : 0), c.pitchNow, this.ray);   // (C held: looking back; CAM.yaw untouched)
-    const reach = cave ? wantDist : this.clearance(c.target, this.ray, wantDist, inside, false).reach;
+    const reach = cave ? wantDist : Math.min(this.clearance(c.target, this.ray, wantDist, inside, false).reach, this.armReach(c.target, this.ray, wantDist, 0.35, 1.5));
     c.distNow ??= reach;
     c.distNow += (reach - c.distNow) * (reach < c.distNow ? ease(14) : ease(3));
     // (diving: never above WATER_Y - 0.25, along the ray: the distance shortens, the camera does not squash down; so the
@@ -526,7 +532,7 @@ export class View3D {
     this.camera.position.copy(c.target).addScaledVector(this.ray, c.distNow);
     if (!cave) {
       // (the floor: the bed while diving and, just after the head comes up, on its way back up to the water: no jump)
-      const cp = this.camera.position, fl = this.camGround(cp.x, cp.z) + 0.35;
+      const cp = this.camera.position, fl = (ARM_GROUND ? this.camNear(cp.x, cp.z, ARM.r * Math.min(1, c.distNow / ARM.grow)) : this.camGround(cp.x, cp.z)) + 0.35;   // (ARM: round it too)
       cp.y = Math.max(cp.y, dive || !c.diveK ? fl : fl - Math.max(0, WATER_Y - this.terrain.heightAt(cp.x, cp.z)) * c.diveK);
       if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
     }
@@ -596,11 +602,11 @@ export class View3D {
     // (to the camera: behind, and lower when looking up, higher when looking down)
     const pitch = Math.max(-0.55, Math.min(1.1, 0.12 - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
-    const reach = this.shoulderReach(scene, c.target, this.ray, dist, inside, cave);
+    const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : Math.min(this.shoulderReach(scene, c.target, this.ray, dist, inside, cave), this.armReach(c.target, this.ray, dist, 0.25, 0.6));
     c.shD ??= reach;
     c.shD += (reach - c.shD) * (reach < c.shD ? 1 : ease(3));
     const cp = this.camera.position.copy(c.target).addScaledVector(this.ray, c.shD);
-    if (!cave) cp.y = Math.max(cp.y, this.camGround(cp.x, cp.z) + 0.25);
+    if (!cave) cp.y = Math.max(cp.y, (ARM_GROUND ? this.camNear(cp.x, cp.z, ARM.r * Math.min(1, c.shD / ARM.grow)) : this.camGround(cp.x, cp.z)) + 0.25);
     if (inside) cp.y = Math.min(cp.y, feet + SH.ceiling);
     if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
     this.camera.lookAt(this.probe2.copy(cp).sub(this.ray));
@@ -729,6 +735,28 @@ export class View3D {
       if (boxes) for (const h of boxes) if (h !== inside && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1 && q.y < h.top(q.x, q.z) + 0.35) return { reach: d, blocked: true };
     }
     return { reach: max, blocked: false };
+  }
+  // The ground round (x, z) for the camera: the highest camGround at it and r m away on the four sides (ARM)
+  camNear(x, z, r) {
+    const g = this.camGround(x, z);
+    return r > 0 ? Math.max(g, this.camGround(x + r, z), this.camGround(x - r, z), this.camGround(x, z + r), this.camGround(x, z - r)) : g;
+  }
+  // How far along dir from from the camera can go keeping margin over camNear (ARM): sampled every ARM.step m, the crossing
+  // found between the last two samples (so the reach does not jump by a step as the player moves); never under min, and
+  // max if the pivot itself is already low (standing against a wall: nothing to keep from there)
+  armReach(from, dir, max, margin, min) {
+    if (!ARM_GROUND || max <= min) return max;
+    const q = this.probe3;
+    let d0 = 0, f0 = from.y - this.camNear(from.x, from.z, 0) - margin;
+    if (f0 <= 0) return max;
+    for (let i = 1; d0 < max; i++) {
+      const d = Math.min(max, i * ARM.step);
+      q.copy(from).addScaledVector(dir, d);
+      const f = q.y - this.camNear(q.x, q.z, ARM.r * Math.min(1, d / ARM.grow)) - margin;
+      if (f < 0) return Math.max(min, d0 + (d - d0) * f0 / (f0 - f));
+      d0 = d; f0 = f;
+    }
+    return max;
   }
   // El suelo para la cámara: el natural (el de la malla) o, en lo cavado y en la tierra apilada, el de esa casilla (llano). Con
   // el natural, en un hoyo el aire de encima contaba como tierra: la cámara se pegaba al jugador o se subía al borde
