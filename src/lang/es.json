@@ -7124,5 +7124,10 @@
  "gui.settings.row.pad_invert_y": "Invertir eje Y (mando)",
  "gui.settings.desc.pad_invert_y": "Al subir el stick derecho se mira hacia abajo, y al bajarlo, hacia arriba. Aparte del ajuste del ratón.",
  "gui.settings.row.pad_rumble": "Vibración",
- "gui.settings.desc.pad_rumble": "Una vibración corta y suave al recibir un golpe, disparar o cuando pica un pez, si tu mando la tiene."
+ "gui.settings.desc.pad_rumble": "Una vibración corta y suave al recibir un golpe, disparar o cuando pica un pez, si tu mando la tiene.",
+ "gui.settings.row.refl": "Reflejos",
+ "gui.settings.row.refl.off": "No",
+ "gui.settings.row.refl.low": "Bajos (64)",
+ "gui.settings.row.refl.high": "Altos (128)",
+ "gui.settings.desc.refl": "Lo que hay cerca se refleja en cristales, metal, la pintura de los coches y el agua. Sin ellos no cuesta nada; Bajos apenas cuesta y Altos se ven más nítidos, pero cuestan algo más en gráficas modestas."
 }

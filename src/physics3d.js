@@ -14,8 +14,9 @@
 // one fixed body with: the ground, a heightfield of the very mesh people walk on (scenes.js meshH: relief, the village pads,
 // the beds under water), or a triangle mesh where there is digging (d.dig: each dug tile flat at its height, with its earth
 // walls); a box under each built tile that stands above the ground (d.lvl: floors, decks, a podium); and the 2D colliders of
-// what is there (scenes.js colliderShapes: walls, doors, fences, trees, rocks, furniture, what was placed free) as 3D boxes
-// and cylinders with their heights. Water is no collider: the bed is the ground, and its depth is the scene's (waterDepth).
+// what is there (scenes.js colliderShapes: walls, doors, fences, trees, rocks, furniture, what was placed free; the village's
+// own and the travelling fair's booths while it is on, fair.js) as 3D boxes and cylinders with their heights. Water is no
+// collider: the bed is the ground, and its depth is the scene's (waterDepth).
 import { CHUNK } from './world/gen.js';
 import { wrapX, dxOf, wrapIndex, NORTH, SOUTH } from './world/planet.js';
 import { apagada } from './opciones.js';
@@ -80,7 +81,7 @@ export class World3D {
     this.tags = new Map();        // a world collider's handle → what it is: 'ground', 'level', 'wall', 'fence', 'rock', 'thing'
     this.contacts = new Map();    // a collider's handle → fn({ other, started, force })
     this.owners = new Set(); this.vehicles = new Set();
-    this.acc = 0; this.alpha = 0; this.seen = -1;
+    this.acc = 0; this.alpha = 0; this.seen = -1; this.fair = scene.fairColliders || null;
     this.stats = { chunks: 0, colliders: 0, builds: 0, buildMs: 0, buildMax: 0, groundMs: 0, levelMs: 0, solidMs: 0, steps: 0, stepMs: 0, stepMax: 0, rebases: 0 };
   }
 
@@ -173,6 +174,15 @@ export class World3D {
     // looked at, not only those round a focus now: one 2 chunks off that changed now would otherwise keep its old
     // colliders when the vehicle comes back to it. A few map lookups per kept chunk, only on a tick with a change)
     if (this.seen !== sc.touches) { this.seen = sc.touches; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
+    // (the travelling fair came, went or was laid out again (fair.js: a new array each time): the chunks its booths stand in,
+    // before and now, built again with them or without them. Only on the tick it changes)
+    if (this.fair !== (sc.fairColliders || null)) {
+      const old = this.fair; this.fair = sc.fairColliders || null;
+      for (const L of [old, this.fair]) if (L) for (const c of L) {
+        const x = c.x ?? (c.x0 + c.x1) / 2, y = c.y ?? (c.y0 + c.y1) / 2, ch = this.chunks.get(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
+        if (ch) ch.stale = true;
+      }
+    }
     let best = null, bd = Infinity;
     for (const [fx, fy] of at) for (let j = -NEAR; j <= NEAR; j++) for (let i = -NEAR; i <= NEAR; i++) {
       const cx = fx + i, cy = fy + j, k = `${wrapIndex(cx, CHUNK)},${cy}`, c = this.chunks.get(k);
@@ -229,7 +239,8 @@ export class World3D {
     const t2 = performance.now();
     // What stands there (the village's own loose colliders too: its fountain, stall, benches)
     const list = [...sc.colliderShapes(cx, cy).colliders];
-    for (const c of sc.village?.colliders || []) { const x = (c.x ?? (c.x0 + c.x1) / 2) - xw, y = c.y ?? (c.y0 + c.y1) / 2; if (x >= X0 && x < X0 + CHUNK && y >= Y0 && y < Y0 + CHUNK) list.push(xw ? shiftX(c, -xw) : c); }
+    // (and the travelling fair's booths while it is on: fair.js world.fairColliders, the same boxes the walkers bump into)
+    for (const V of [sc.village?.colliders, sc.fairColliders]) if (V) for (const c of V) { const x = (c.x ?? (c.x0 + c.x1) / 2) - xw, y = c.y ?? (c.y0 + c.y1) / 2; if (x >= X0 && x < X0 + CHUNK && y >= Y0 && y < Y0 + CHUNK) list.push(xw ? shiftX(c, -xw) : c); }
     for (const c of list) this.solid(c, X0, Y0, xw, add);
     this.drop(k);
     this.chunks.set(k, { body, handles, cx, cy, sig: this.sig(cx, cy), n: handles.length });
