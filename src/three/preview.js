@@ -37,6 +37,9 @@ export class CharacterPreview {
     this.scene.add(stage);
     this.person = null; this.angle = 0; this.want = 0; this.last = 0;
     this.walk = false;   // standing still (true: walking in place; the creator used to, the user wants it still)
+    // (lateBody: put the MakeHuman body on here when its shape is not made yet. Only actors.js buildNext does it otherwise,
+    // and a look the world has not made (a garment tried on in the shop: ui/shop.js) left the stage empty)
+    this.lateBody = false;
   }
   setLook(look) {
     if (this.person) { this.scene.remove(this.person.root); this.person.dispose(); }   // (suelta su malla: ver persona.js release)
@@ -44,14 +47,17 @@ export class CharacterPreview {
     // (si no se puede hacer, el escenario se queda vacío y el creador sigue: se avisa una vez)
     try { this.person = new RealPerson({ ...look }); }
     catch (err) { this.person = null; if (!this.warned) { this.warned = true; console.warn('Miniverse: no se pudo hacer la persona', err); } }
-    // Encuadres a la altura de quien se ve: el cuerpo entero y la cara
-    const h = this.person?.height ?? 1.7, face = h - 0.12;
-    this.shots = { body: [[0, h * 0.72, 4.9], [0, h * 0.52, 0]], face: [[0, face + 0.02, 1.75], [0, face - 0.1, 0]] };
+    this.frame();
     if (!this.person) return;
     if (this.kitIds) kitOn(this.person, this.kitIds);   // (the tools on the body: a new person would lose them)
     this.person.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.person.root.rotation.y = this.angle;
     this.scene.add(this.person.root);
+  }
+  // Encuadres a la altura de quien se ve: el cuerpo entero y la cara
+  frame() {
+    const h = this.person?.height ?? 1.7, face = h - 0.12;
+    this.shots = { body: [[0, h * 0.72, 4.9], [0, h * 0.52, 0]], face: [[0, face + 0.02, 1.75], [0, face - 0.1, 0]] };
   }
   // The tools carried, on the body (ids: kit.js kitOf). With no hand here, all of them show
   setKit(ids) {
@@ -69,6 +75,12 @@ export class CharacterPreview {
     let d = this.want - this.angle;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.angle += d * Math.min(1, dt * 8);
+    const P = this.person;
+    if (this.lateBody && P?.mhWant && !P.mhb && P.wearMh()) {   // (false while the pack is on its way: tried again next frame)
+      P.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      if (this.kitIds) kitOn(P, this.kitIds);
+      this.frame();
+    }
     if (this.person) { this.person.facing = this.angle; this.person.root.rotation.y = this.angle; this.person.update(dt, this.shot === 'face' || !this.walk ? 0 : 1.4); this.person.root.position.y = 0; }
     const [pos, at] = this.shots[this.shot], k = Math.min(1, dt * 7);
     this.cam[0].lerp(new THREE.Vector3(...pos), k); this.cam[1].lerp(new THREE.Vector3(...at), k);

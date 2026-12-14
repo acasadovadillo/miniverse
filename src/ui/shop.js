@@ -66,7 +66,7 @@ export function initShopUI(game, { onClose }) {
       fitCanvas.addEventListener('pointerdown', e => { fitDrag = e.clientX; fitCanvas.setPointerCapture(e.pointerId); });
       fitCanvas.addEventListener('pointermove', e => { if (fitDrag === null) return; fitAngle += (e.clientX - fitDrag) * 0.012; fitDrag = e.clientX; });
       for (const ev of ['pointerup', 'pointercancel']) fitCanvas.addEventListener(ev, () => { fitDrag = null; });
-      try { fitter = new CharacterPreview(fitCanvas); fitter.walk = false; } catch { fitter = null; }
+      try { fitter = new CharacterPreview(fitCanvas); fitter.walk = false; fitter.lateBody = true; } catch { fitter = null; }
     }
     // (sized to the screen each time: a phone held sideways has little height)
     fitter?.resize(150, Math.round(Math.max(170, Math.min(260, innerHeight * 0.45))));

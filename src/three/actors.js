@@ -34,7 +34,7 @@ import { STRIKES } from '../strikes.js';
 import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
 import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
-import { boatRig } from './boats3d.js';
+import { boatRig, sailTrim } from './boats3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
 import { bakeStowed, buildKit, brushModel, sawModel, trowelModel } from './kit3d.js';
@@ -60,7 +60,8 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
 const VAULT_WRIST = 0.07;   // (m: the wrist over the top rail, the palm on it: a vault's hand, vaultPose)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
-const SEAT_HIP = 0.36;   // (LIE_LEN, KID_REF: posemotion.js)
+const SEAT_HIP = 0.36;
+const HELM_AFT = 0.35;   // m: how far aft of the boat's middle the helm of a dinghy or a motorboat sits (boats3d.js)   // (LIE_LEN, KID_REF: posemotion.js)
 // Sitting on a bed's side on the way in or out of it (trFrame bedWay): the hip this far from the middle of the bed, and this
 // high over the floor (a chair's seat), m; and sitting on the floor, the hip this much higher than SEAT_HIP puts it (it went
 // 7 cm into the ground)
@@ -742,6 +743,12 @@ export class Actors {
           y = WATER_Y - 0.12 + Math.sin(t * 2.5) * 0.04; m.boat.rotation.y = P.root.rotation.y; m.boat.rotation.z = Math.sin(t * 1.7) * 0.03; P.root.position.y = 0.3 + seat;
           const row = Math.min(1, m.speed / 1.5);
           for (const o of m.boat.userData.oars) { const a = t * 5, sd = o.userData.side; o.rotation.y = sd * Math.sin(a) * 0.5 * row; o.rotation.z = sd * (Math.PI / 2 - OAR_DIP + Math.cos(a) * 0.15 * row); }   // (los dos a la vez; al volver, la pala sale del agua)
+          // (a dinghy or a motorboat, boats3d.js: steered from the stern, so the hull goes forward and the helm sits aft by the
+          // tiller; the dinghy's sail trimmed to the wind, the same for everybody)
+          const aft = m.boat.userData.rigKind ? HELM_AFT : 0, by = m.boat.rotation.y;
+          m.boat.position.x = Math.sin(by) * aft; m.boat.position.z = Math.cos(by) * aft;
+          const W = this.game?.wind;
+          if (W && m.boat.userData.rigKind === 'sail') sailTrim(m.boat, W.x, W.y, dt, t);
         }
         else if (e.mount && e.driving && e.cartPose) this.driveHorse(m, e, P, scene, x, z, dt, t);
         else if (e.mount) this.rideHorse(m, e, P, seat, x, z, scene, dt, t);
@@ -1637,6 +1644,10 @@ export class Actors {
     }
     // (on a cart's bench, the driver and the passenger alike: seated, the knees together, the feet on the footboard)
     if ((e.mount && e.driving) || e.cartSeat) { P.legs[0].rotation.x = P.legs[1].rotation.x = -1.42; P.legs[0].rotation.z = 0.1; P.legs[1].rotation.z = -0.1; for (const k of P.shins || []) k.rotation.x = 1.25; }
+    else if (e.boat && !e.mount && m.boat?.userData.rigKind) {   // (at the helm, boats3d.js: knees together, the right hand back on the tiller)
+      P.legs[0].rotation.x = P.legs[1].rotation.x = -1.4; P.legs[0].rotation.z = 0.08; P.legs[1].rotation.z = -0.08; for (const k of P.shins || []) k.rotation.x = 1.3;
+      if (casting === null && !m.fishOn) { P.arms[0].rotation.x = 0.35; if (P.fore?.[0]) P.fore[0].rotation.x = -0.25; P.arms[1].rotation.x = -0.35; }
+    }
     else if (e.mount || e.boat || e.aboard) { P.legs[0].rotation.x = P.legs[1].rotation.x = e.mount ? -1.1 : -1.4; P.legs[0].rotation.z = 0.5; P.legs[1].rotation.z = -0.5; for (const k of P.shins || []) k.rotation.x = e.mount ? 1.0 : 1.3; }
     else P.legs[0].rotation.z = P.legs[1].rotation.z = 0;
     // (seated or in a boat, the arm with the rod is the rod's: its cast, the line out, the fish held)

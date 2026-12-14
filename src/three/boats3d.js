@@ -40,10 +40,29 @@ function sailRig() {
   // (the boom and the sail swing together about the mast, eased out a little to one side)
   const swing = new THREE.Group(); swing.position.set(0, 0, 0.6); swing.rotation.y = 0.32; g.add(swing);
   part(swing, G.boom, M.spar, 0, 1.47, -0.8, Math.PI / 2);
-  part(swing, G.sail, M.canvas, 0, 0, 0);
+  const sail = part(swing, G.sail, M.canvas, 0, 0, 0);
   part(g, G.rudder, M.wood, 0, 0.12, -1.2);
   part(g, G.tiller, M.spar, 0, 0.5, -0.92, Math.PI / 2 - 0.25);
+  Object.assign(g.userData, { swing, sail, side: 1, flap: 0 });   // (trimmed to the wind: sailTrim)
   return g;
+}
+// The boom and the sail out to the side the wind blows to, by how far off the wind the boat points: close in close-hauled,
+// square out running before it; pointing into it (in irons, boats.js SAIL.irons) the sail luffs, shaking on the centreline.
+// wx, wy: the way the wind blows TO, unit (wind.js, tile axes: x, and y along the world's z); the boat's bow is its local +z
+// turned by rotation.y. Only numbers change
+const IRONS = 0.6;
+export function sailTrim(root, wx, wy, dt, t) {
+  const U = root.userData, R = U.rigKind === 'sail' ? U.rigs?.sail?.userData : null;
+  if (!R?.swing) return;
+  const yaw = root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+  const lx = wx * c - wy * s, lz = wx * s + wy * c, off = Math.acos(Math.max(-1, Math.min(1, -lz)));
+  if (lx > 0.08) R.side = 1; else if (lx < -0.08) R.side = -1;   // (dead downwind it keeps its side: no jibing back and forth)
+  const luff = off < IRONS;
+  // (the boom's aft end goes to -x as swing.rotation.y grows: to leeward, the side it is blown to)
+  const want = luff ? -R.side * 0.05 + Math.sin(t * 9) * 0.1 : -R.side * Math.min(1.35, 0.15 + (off - IRONS) * 0.5);
+  R.swing.rotation.y += (want - R.swing.rotation.y) * Math.min(1, dt * (luff ? 8 : 2.5));
+  R.flap += ((luff ? 1 : 0) - R.flap) * Math.min(1, dt * 4);
+  R.sail.rotation.y = R.flap * Math.sin(t * 14) * 0.2;
 }
 function motorRig() {
   const { geo: G, mat: M } = parts(), g = new THREE.Group();
