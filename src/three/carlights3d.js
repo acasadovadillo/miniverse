@@ -22,11 +22,13 @@ import { setLights, setOpen, LIGHT, FN, LAMP_NIGHT } from './vehicle3d.js';
 import { LAMP, DOOR } from '../world/vehiclerec.js';
 import { specOf } from '../drive.js';
 import { apagada } from '../opciones.js';
+import { PARTS_ON } from '../carparts.js';
 
 const NIGHT_MIN = 0.04;                 // the view's night under this: no halos, pools nor borrowed light
 const BORROW_NIGHT = 0.25, BORROW_NEAR = 45;   // (the borrowed light: from this much night, a vehicle this near the camera)
 const SPEED_FULL = 120, DASH_NIGHT = 0.25;     // (the speedometer's needle at its end at SPEED_FULL km/h; the dials lit from DASH_NIGHT)
 const LOW_FUEL = 0.12, BAD_DM = 700;
+const LIT_LAMPS = LIGHT.low | LIGHT.high | LIGHT.fog | LIGHT.tail | LIGHT.brake | LIGHT.reverse;
 const DOORS = DOOR.FL | DOOR.FR | DOOR.RL | DOOR.RR | DOOR.TAIL;
 const FAROS = !apagada('faros');
 const BEAMS = FAROS ? 2 : 1;            // (borrowed lights at most: the own one and the nearest other)
@@ -98,8 +100,10 @@ export class CarLamps {
     const driven = own ? V0.seat.seat === 0 || !!V0.remote.get(id) : Math.abs(P.v || 0) > 0.05 || !!(V0.remote.get(id) && game.time - V0.remote.get(id).at < 2.5);
     const D = own && V0.seat.seat === 0 && V0.drive?.ok ? V0.drive : null, rec = D || u.innerOn ? V0.find(id)?.rec : null;
     let warn = false;
-    if (D) { const T = specOf(rec?.k).tank; warn = !!D.hand || D.fuel / T < LOW_FUEL || D.dm > BAD_DM; }
-    const mask = maskOf(l, V0.ctlOf(id, 'dr'), driven && night > DASH_NIGHT, warn);
+    if (D) { const T = specOf(rec?.k).tank; warn = !!D.hand || D.fuel / T < LOW_FUEL || D.dm > BAD_DM || (PARTS_ON && (D.pe > BAD_DM || !!D.ty)); }
+    let mask = maskOf(l, V0.ctlOf(id, 'dr'), driven && night > DASH_NIGHT, warn);
+    // (its broken lamps do not light: the front ones, the headlamps and fogs; the rear ones, tail, brake and reversing. carparts.js)
+    if (PARTS_ON && mask & LIT_LAMPS) { const lb = D ? D.lb : V0.find(id)?.rec.lb; if (lb) mask &= ~((lb & 1 ? LIGHT.low | LIGHT.high | LIGHT.fog : 0) | (lb & 2 ? LIGHT.tail | LIGHT.brake | LIGHT.reverse : 0)); }
     if (u.mask !== mask) { u.mask = mask; setLights(m, mask); }
     // (the needles: only seen near)
     if (u.innerOn && u.pieces?.needle_speed) {

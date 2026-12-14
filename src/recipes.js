@@ -122,6 +122,9 @@ export const RECIPES = [
   R('yunque', 'post_lantern', 1, [['lingote_hierro', 1], ['tablas', 1], ['carbon', 1]]),
   R('yunque', 'fuel_pump', 1, [['lingote_hierro', 6], ['lingote_cobre', 2], ['piedra', 8], ['glass', 1]]),   // (fuelpump.js)
   ...(apagada('gasolinera') ? [] : [R('yunque', 'fuel_station', 1, [['lingote_hierro', 16], ['lingote_cobre', 2], ['piedra', 12], ['glass', 1], ['tablas', 4]])]),   // (the pump under its canopy: fuelpump.js)
+  // (the mechanic's workshop and its spare parts: workshop.js, carparts.js; ?averias=0, none)
+  ...(apagada('averias') ? [] : [R('yunque', 'car_lift', 1, [['lingote_hierro', 14], ['lingote_cobre', 2], ['piedra', 6]]), R('yunque', 'tool_bench', 1, [['lingote_hierro', 3], ['tablas', 4]]),
+    R('yunque', 'wrench', 1, [['lingote_hierro', 2]]), R('yunque', 'engine_parts', 1, [['lingote_hierro', 1], ['lingote_cobre', 1]]), R('yunque', 'lamp_unit', 1, [['glass', 1], ['lingote_cobre', 1]])]),
   R('mano', 'ivy', 1, [['fibra', 8]]),
   R('mano', 'sand_drift', 1, [['piedra', 6]]),
   R('mano', 'salt_lick', 1, [['piedra', 4], ['salt', 4]]),

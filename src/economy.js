@@ -166,6 +166,8 @@ if (!apagada('medico')) SHOPS.pharmacy = {
 // Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
 if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
+// (the spare parts and the spanners for the vehicles, workshop.js: ?averias=0, not sold)
+if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre', price: 120 }, { id: 'engine_parts', price: 260 }, { id: 'lamp_unit', price: 60 }, { id: 'wrench', price: 90 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------

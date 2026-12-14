@@ -76,6 +76,7 @@ import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
 import { CarDoors, REACH as DOOR_REACH, TAIL, BONNET } from './cardoors.js';
+import { PARTS_ON, ITEM_PART, seized } from './carparts.js';
 
 export const VILLAGE_ID = 'village';
 // The village's vehicles, made once per world each (seed): its id and kind, the first one's spot nearest the plaza and each
@@ -212,6 +213,7 @@ function stamp(r, D, more = {}) {
   const o = { ...r, x: r2(D.x), y: r2(D.y), a: r2(wrapA(D.a)), f: Math.round(D.fuel), dm: D.dm, ...more };
   if (D.dents.length) o.dn = D.dents.map(q => q.slice()); else delete o.dn;
   if (D.running !== false && D.fuel > 0) o.en = 1; else delete o.en;
+  if (PARTS_ON) for (const f of ['pe', 'ty', 'lb']) if (D[f]) o[f] = D[f]; else delete o[f];   // (its parts' faults: carparts.js)
   return o;
 }
 
@@ -246,6 +248,10 @@ export function arbitrateVehicles(world, peer, k, ops, { op = false, ours = () =
     if (Number.isFinite(nv.f)) next.f = Number.isFinite(cur.f) ? Math.min(cur.f, nv.f) : nv.f;
     if (Number.isFinite(nv.dm)) next.dm = Math.max(cur.dm || 0, nv.dm);
     if (nv.dn && Number.isFinite(nv.dm) && nv.dm >= (cur.dm || 0)) next.dn = nv.dn;   // (its dents, made with its damage)
+    // (its parts' faults, carparts.js: only more of them)
+    if (nv.pe > (cur.pe || 0)) next.pe = nv.pe;
+    if (nv.ty) next.ty = (cur.ty || 0) | nv.ty;
+    if (nv.lb) next.lb = (cur.lb || 0) | nv.lb;
     if (nv.by === by) next.by = by; else delete next.by;
     // (its parts and switches, the driver's final values (absent: 0); the lock only if it is theirs and somebody's)
     for (const f of CTL_FIELDS) {
@@ -444,10 +450,10 @@ export class Vehicles {
     if (!at && Math.abs(D.v) < LOOSE_V) { this.stopDrive(); return; }   // (let go of: stopped, parked)
     if (at) this.engineStep(dt);
     // The record: where it is, its fuel and damage (whole numbers), every REC_EVERY s if it moved or changed
-    const R = this.rec ||= { t: g.time, x: D.x, y: D.y, f: Math.round(D.fuel), dm: D.dm };
+    const R = this.rec ||= { t: g.time, x: D.x, y: D.y, f: Math.round(D.fuel), dm: D.dm, pt: D.parts };
     const f = Math.round(D.fuel);
-    if (g.time - R.t >= REC_EVERY && (Math.hypot(dxOf(D.x, R.x), D.y - R.y) >= REC_MOVED || f !== R.f || D.dm !== R.dm)) {
-      Object.assign(R, { t: g.time, x: D.x, y: D.y, f, dm: D.dm });
+    if (g.time - R.t >= REC_EVERY && (Math.hypot(dxOf(D.x, R.x), D.y - R.y) >= REC_MOVED || f !== R.f || D.dm !== R.dm || D.parts !== R.pt)) {
+      Object.assign(R, { t: g.time, x: D.x, y: D.y, f, dm: D.dm, pt: D.parts });
       this.write(id, stamp(r, D, { by: me() }));
     }
     // A wooden fence ahead, fast enough: broken, and it goes through (wreck.js; ?romper=0, never)
@@ -499,8 +505,9 @@ export class Vehicles {
     const D = this.drive;
     if (!this.atWheel() || !D?.ok || D.running || this.ign.busy) return false;
     if (D.fuel <= 0) { this.say(t('vehicle.no_fuel')); return false; }
-    const air = this.game.body?.airC;
-    this.ign.begin(startTries(D.dm, air), crankFor(D.dm, air));
+    if (PARTS_ON && seized(D.pe)) { this.say(t('parts.seized')); return false; }   // (a seized engine: carparts.js)
+    const air = this.game.body?.airC, bad = PARTS_ON ? Math.max(D.dm, D.pe) : D.dm;
+    this.ign.begin(startTries(bad, air), crankFor(bad, air));
     this.crankSound();
     return true;
   }
@@ -1159,7 +1166,8 @@ export class Vehicles {
 
   // ---------- fuel and repairs, from outside ----------
   // What is in hand for one: 'fuel' (a can of diesel), 'fix' (the hammer), or null
-  handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : null; }
+  // 'part': a spare part (carparts.js ITEM_PART: fitted at its bonnet, workshop.js)
+  handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : PARTS_ON && ITEM_PART[id] && this.game.workshop ? 'part' : null; }
   // Where the filler cap is (behind the passenger's door, on the right) or the bonnet, for a pose: { x, y, h }
   spot(P, k, tool) {
     const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + S.foot[1] + 0.35);
@@ -1337,7 +1345,7 @@ export class Vehicles {
   // E at its tailgate: tapped, the boot (or the big thing in the arms loaded, carbox.js); held, the doors' menu (cardoors.js)
   tailAction(id) { const a = this.box.tailAction(id); return a && { ...a, hold: this.carDoors.holdOf(id, TAIL) }; }
   // E at its bonnet: the repair with the hammer in hand (and its menu held), else open or shut it
-  frontAction(id, tool) { const a = tool === 'fix' ? this.serviceAction(id, 'fix') : null; return a ? { ...a, hold: this.carDoors.holdOf(id, BONNET) } : this.carDoors.partAction(id, BONNET); }
+  frontAction(id, tool) { const a = tool === 'fix' ? this.serviceAction(id, 'fix') : tool === 'part' ? this.game.workshop?.partAction(id) : null; return a ? { ...a, hold: this.carDoors.holdOf(id, BONNET) } : this.carDoors.partAction(id, BONNET); }
   // Its door nearest to p within DOOR_REACH that gets in somewhere, as E at it (null: none)
   nearestDoor(id, p) {
     const e = this.find(id);
@@ -1357,7 +1365,7 @@ export class Vehicles {
       for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && (this.doorSeats(rec.k, d.door).length || d.door === TAIL)) { bd = dd; best = [id, d.door]; } }
       if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
-    return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' ? this.frontAction(...best) : this.serviceAction(...best)) : best[1] === TAIL ? this.tailAction(best[0]) : this.doorAction(...best)) : null;
+    return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' || best[1] === 'part' ? this.frontAction(...best) : this.serviceAction(...best)) : best[1] === TAIL ? this.tailAction(best[0]) : this.doorAction(...best)) : null;
   }
   hint() {
     const S = this.seat, D = S && this.ownDrive(S.id);

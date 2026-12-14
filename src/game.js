@@ -126,6 +126,7 @@ import { BULKY, BARROW, SACK, bagOK } from './carry-items.js';
 import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
 import { FuelPump, isPump } from './fuelpump.js';
+import { Workshop, BENCH_ID } from './workshop.js';
 import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
@@ -259,6 +260,7 @@ export class Game {
     this.puddles = this.addSystem(new Puddles(this));   // (the soil's wetness and the puddles, after the rain: src/puddles.js; after days)
     this.barrow = this.addSystem(new Barrow(this));   // the wheelbarrow, pushed with both hands (before carry: its hint wins)
     this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
+    this.workshop = this.addSystem(new Workshop(this));   // the vehicles' parts mended: spare parts, the lift and the mechanic (src/workshop.js; ?averias=0 off)
     this.fuelPump = this.addSystem(new FuelPump(this));   // the fuel pumps: filling a vehicle or cans, paid by the litre (src/fuelpump.js)
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
     this.wreck = this.addSystem(new Wreck(this));   // fences a vehicle breaks and the hammer mends; the sledgehammer and its rubble (src/wreck.js; before wear: a broken fence first)
@@ -956,6 +958,7 @@ export class Game {
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
+    if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)

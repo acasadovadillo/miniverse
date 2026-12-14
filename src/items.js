@@ -474,6 +474,12 @@ defineNames(VEHICLE_ITEMS, 'item');
 const PUMP_ITEMS = { fuel_pump: { place: 'furniture' }, ...(apagada('gasolinera') ? {} : { fuel_station: { place: 'furniture' } }) };
 Object.assign(ITEMS, PUMP_ITEMS);
 defineNames(PUMP_ITEMS, 'item');
+// The mechanic's workshop and the spare parts (ROADMAP FASE 6, workshop.js, carparts.js): the lift and the tool bench built with
+// B › Outside at an anvil; the parts fitted at a vehicle's bonnet with the spanners in the bag. Always known (a world with them
+// loads with ?averias=0), only built, made and sold with it on
+const GARAGE_ITEMS = { car_lift: { place: 'furniture' }, tool_bench: { place: 'furniture' }, spare_tyre: { stack: 2 }, engine_parts: { stack: 4 }, lamp_unit: { stack: 4 }, wrench: { stack: 1 } };
+Object.assign(ITEMS, GARAGE_ITEMS);
+defineNames(GARAGE_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------

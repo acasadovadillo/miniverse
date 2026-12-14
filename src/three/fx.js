@@ -90,6 +90,7 @@ function wallYaw(scene, tx, ty) {
   const j = (x, y) => !!scene.pieceAt?.(x, y)?.kind;
   return !(j(tx - 1, ty) || j(tx + 1, ty)) && (j(tx, ty - 1) || j(tx, ty + 1)) ? Math.PI / 2 : 0;
 }
+const SMOKES = [null, null], NONE = [];   // (the smoke's sources: the chimneys and fires, the engines)
 export class Fx {
   constructor(view) {
     this.view = view;
@@ -287,7 +288,7 @@ export class Fx {
     this.updateHearts(game, scene, playing, t);
     { const P = playing ? game.missions?.petalList() : null; if (P?.length || this.petals.mesh.count) this.petals.update(P || [], dt, gy, x => nearX(x, game.player.x)); }
     this.updateFlames(scene, t);
-    this.updateSmoke(scene, t);
+    this.updateSmoke(scene, t, game);
     this.updateFountains(t);
     this.updateWeather(t);
     this.fishing.update(game, scene, playing, t);
@@ -543,12 +544,14 @@ export class Fx {
     if (this.flame2.instanceColor) this.flame2.instanceColor.needsUpdate = true;
   }
   // El humo: bocanadas planas de cara a la cámara que suben, se ladean con el viento, crecen y se desvanecen
-  updateSmoke(scene, t) {
+  // (and from the bonnets of worn engines running, workshop.js smoke: ?averias=0, none)
+  updateSmoke(scene, t, game) {
     if (this.view.cave) { this.puff2.count = 0; return; }
-    const src = this.view.world.smoke(), target = this.view.cam.target, fade = this.puff2.geometry.attributes.fade;
+    const target = this.view.cam.target, fade = this.puff2.geometry.attributes.fade;
+    SMOKES[0] = this.view.world.smoke(); SMOKES[1] = game?.workshop?.smoke?.() || NONE;
     qCam.copy(this.view.camera.quaternion);
     let n = 0;
-    for (const [x, y, z] of src) {
+    for (const src of SMOKES) for (const [x, y, z] of src) {
       if (Math.abs(x - target.x) > 45 || Math.abs(z - target.z) > 45) continue;
       for (let i = 0; i < 12 && n < 400; i++) {
         const q = (t * 0.16 + i / 12 + x * 0.13) % 1;

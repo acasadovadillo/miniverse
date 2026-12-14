@@ -25,6 +25,9 @@
 //     on the flat, flat out some 28 l/h); with the tank empty it dies (rpm 0, no force) until it is filled (vehicles.js refuel).
 //     Its load (load: the force asked of it over what it could give) is what the gearbox shifts by, not the key: W held at a
 //     steady top speed is a light load, and it goes up to fifth.
+//   - Its parts (carparts.js; ?averias=0: none): the engine's wear (pe: less force and power), the flat tyres (ty: less grip, a
+//     lower rim, a capped speed and a pull to their side) and the broken lamps (lb), from the hits and the wear here (parts:
+//     how many times they changed, for vehicles.js to write the record)
 import { Physics3D } from './physics3d.js';
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
@@ -32,6 +35,7 @@ import { inBounds, distToPath } from './world/village.js';
 import { dxOf, wrapX } from './world/planet.js';
 import { Gearbox } from './enginesound.js';
 import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
+import { PARTS_ON, partsOf, engineK, pullOf, crashParts, wearParts, FLAT } from './carparts.js';
 
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/offroad.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
@@ -152,6 +156,7 @@ export class Drive {
     this.game = game; this.id = id; this.kind = kind; this.S = specOf(kind); this.input = input;
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
+    const Pt = partsOf(rec); this.pe = Pt.pe; this.ty = Pt.ty; this.lb = Pt.lb; this.wear = 0; this.parts = 0; this.tyAt = -1;
     this.box = new Gearbox(this.S.engine); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     // (what it carries, kg: its boot, glovebox and big things, carbox.js; the chassis' mass is its kind's plus that: m)
     this.cargo = Math.max(0, +game.vehicles?.box?.kgOf?.(id) || 0); this.m = this.S.mass + this.cargo;
@@ -205,6 +210,12 @@ export class Drive {
     const [ix, iy, iz] = inertia(S, this.m);
     this.body.setAdditionalMassProperties(this.m, { x: 0, y: S.com, z: S.comZ || 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 }, true);
   }
+  // The wheels' radii by the flat tyres (a flat one sits FLAT.sink lower on its rim), when they change
+  rims() {
+    this.tyAt = this.ty;
+    const c = this.ctrl;
+    if (c?.setWheelRadius) for (let i = 0; i < 4; i++) c.setWheelRadius(i, this.S.r - (this.ty & (1 << i) ? FLAT.sink : 0));
+  }
   // Physics3D's owner: where the world is built round
   focus() { return { x: this.x, y: this.y }; }
 
@@ -213,6 +224,7 @@ export class Drive {
     if (!this.ok) return;
     const t0 = performance.now(), S = this.S, K = this.keys, c = this.ctrl, b = this.body, M = this.m;
     if (++this.n % MOVER_EVERY === 1) this.syncMovers();
+    if (PARTS_ON && this.tyAt !== this.ty) this.rims();
     const fwd = this.forward(), lv = b.linvel(), v = this.v = lv.x * fwd.x + lv.z * fwd.z, av = Math.abs(v);
     // The ground under its middle (once a tile), and water
     const gk = `${Math.floor(this.x)},${Math.floor(this.y)}`;
@@ -243,8 +255,11 @@ export class Drive {
     const sIn = RAMP.steerIn / (1 + av / 15) * h;
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
     // The engine: its force (all four wheels, or the front two: S.drive), up to what its power gives at this speed and none past the ground's top speed
-    const vmax = (this.gear > 0 ? Math.min(S.vmax, Gd.vmax) : S.back) * condK(this.dm);
-    let F = empty ? 0 : S.force * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
+    // (its parts: a worn engine gives less, a flat tyre caps the speed, rolls heavier and pulls to its side)
+    const ek = PARTS_ON ? engineK(this.pe) : 1, ty = PARTS_ON ? this.ty : 0, pull = ty ? pullOf(ty) : 0;
+    if (ty) crr += FLAT.crr * ((ty & 1) + ((ty >> 1) & 1) + ((ty >> 2) & 1) + ((ty >> 3) & 1));
+    const vmax = (this.gear > 0 ? Math.min(S.vmax, Gd.vmax, ty ? FLAT.vmax : Infinity) : S.back) * condK(this.dm);
+    let F = empty ? 0 : S.force * ek * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);
     if (depth > WADE) F *= 0.3;
     // (past DROWN, either gear: the engine only takes it towards shallower water, by the depth DEEP_LOOK m the way it would go;
     // a flat bed (a lake's, a flooded pond's) still lets it crawl while it is not much past DROWN, or a car turned along the
@@ -256,7 +271,7 @@ export class Drive {
       if (ahead > depth - 0.02) { if (ahead <= depth + 0.03 && depth < DROWN + CRAWL_TO) F = av < CRAWL_V ? S.force * this.throttle * CRAWL_K : 0; else { F = 0; stall = true; } }
     }
     // (its load: the force asked over what it could give at this speed)
-    const Fav = empty ? 0 : S.force * Math.min(1, S.power / (S.force * Math.max(av, 1)));
+    const Fav = empty ? 0 : S.force * ek * Math.min(1, S.power / (S.force * Math.max(av, 1)));
     this.load = Fav ? Math.min(1, F / Fav) : 0; this.F = F;
     F *= this.gear;
     // Brakes: the wheels' own (an impulse a step, a wheel) only stop it in proportion to its speed (from 20 m/s, 0.35 g on
@@ -269,8 +284,8 @@ export class Drive {
       const brk = handOn ? per * 1.4 : footB || coast;
       c.setWheelEngineForce(i, brk || (front && rear) ? 0 : front ? F / 2 : F / 4);
       c.setWheelBrake(i, brk);
-      c.setWheelSteering(i, rear ? 0 : this.steer);   // (positive: to the left, round the up axis; measured on sand, m-coche)
-      c.setWheelFrictionSlip(i, mu * (handOn ? 0.5 : 1));
+      c.setWheelSteering(i, rear ? 0 : this.steer + pull);   // (positive: to the left, round the up axis; measured on sand, m-coche)
+      c.setWheelFrictionSlip(i, mu * (handOn ? 0.5 : 1) * (ty & (1 << i) ? FLAT.mu : 1));
     }
     c.updateVehicle(h, WHEEL_FILTER);
     // Rolling resistance and the air (and the water), against the way it goes
@@ -283,6 +298,7 @@ export class Drive {
       const B = this.box.step(av, this.load, h, this.gear < 0);
       this.rpm = B.rpm;
       this.fuel = Math.max(0, this.fuel - fuelBurn(B.rpm, this.F, av, S) * h);
+      if (PARTS_ON && wearParts(this, h, B.rpm, this.ground, av)) this.parts++;
       if (this.fuel <= 0) { this.events.empty = true; this.rpm = 0; }
     } else this.rpm = 0;
     const ms = performance.now() - t0, T = this.stats;
@@ -296,7 +312,10 @@ export class Drive {
     const lv = this.body.linvel(), V = [lv.x, lv.y, lv.z];
     if (this.vPrev) {
       const dv = Math.hypot(V[0] - this.vPrev[0], V[1] - this.vPrev[1], V[2] - this.vPrev[2]);
-      if (dv > CRASH_DV) { this.dm = Math.min(1000, this.dm + Math.round((dv - CRASH_DV) * DENT_PER)); this.events.crash = Math.max(this.events.crash, dv); this.dent(V, dv); }
+      if (dv > CRASH_DV) {
+        this.dm = Math.min(1000, this.dm + Math.round((dv - CRASH_DV) * DENT_PER)); this.events.crash = Math.max(this.events.crash, dv); this.dent(V, dv);
+        if (PARTS_ON) { const P = this.vPrev, u = toLocal(this.body.rotation(), -(V[0] - P[0]) / dv, -(V[1] - P[1]) / dv, -(V[2] - P[2]) / dv); if (crashParts(this, u, dv, CRASH_DV)) this.parts++; }
+      }
     }
     this.vPrev = V;
   }

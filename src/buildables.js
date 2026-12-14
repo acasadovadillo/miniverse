@@ -18,6 +18,8 @@ export const BUILD_CATS = {
 };
 // (?gasolinera=0: no petrol station, the pump under its canopy, among what is built: fuelpump.js)
 if (!apagada('gasolinera')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'fuel_station');
+// (?averias=0: no mechanic's workshop, the lift and the tool bench, among what is built: workshop.js)
+if (!apagada('averias')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'car_lift', 'tool_bench');
 // id → { name, cat, cost: [[material, n]…], needs: la estación que hay que tener cerca (o null: a mano), recipe: la
 // receta que hay que conocer para que salga en la barra }
 export const BUILDABLE = {};
