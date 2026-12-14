@@ -303,6 +303,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // still carries the ambience, no ambience nor interface volume, and detail, baked shading and contact shadows only by the address;
 // with it, ambience and interface buses of their own in audio.js and those three in Settings › Display, applied on reload)
 // Whether the address itself brings it (not the options menu: see URL_RAW)
+export const enUrl = k => URL_RAW.has(k);
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?
