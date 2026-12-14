@@ -56,7 +56,17 @@ export class Trades {
     const g = this.game, k = g.rep?.buyFactor() ?? 1, sk = g.rep?.sellFactor() ?? 1, rk = g.neighbors?.flags?.descuento ? ROSA_DISCOUNT : 1;
     const [[id, n]] = t.give, low = lowestBuyPrice(id, k, rk);
     if (low === Infinity) return t.give;
-    const worth = t.get.reduce((v, [gid, m]) => v + resaleCap(gid, Math.round(priceOf(gid) * sk), null, k, rk) * m, 0);
+    // (what you get is worth what it sells for, or what it brings traded on, the better: an emerald for 2 pumpkin pies or 6
+    // loaves sells for far more than the emerald itself, so 12 ropes bought for an emerald paid back threefold)
+    const sell = gid => resaleCap(gid, Math.round(priceOf(gid) * sk), null, k, rk);
+    const onward = gid => {
+      let best = 0;
+      for (const L of Object.values(TRADES)) for (const u of L) {
+        if (u.give.length === 1 && u.give[0][0] === gid) best = Math.max(best, u.get.reduce((v, [x, m]) => v + sell(x) * m, 0) / u.give[0][1]);
+      }
+      return best;
+    };
+    const worth = t.get.reduce((v, [gid, m]) => v + Math.max(sell(gid), onward(gid)) * m, 0);
     return low * n > worth ? t.give : [[id, Math.floor(worth / low) + 1]];
   }
   // Los tratos que ofrece ahora: [{ i, t, text, left, why }] (why: por qué no se puede, o null)

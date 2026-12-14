@@ -136,8 +136,8 @@ export const COLLECTIONS = {
   // (guestWrites: false: a guest never writes it, whatever they send goes back as it is here; they ask with claims.js)
   missions: { items: g => (g.missions ? g.missions.netItems() : new Map()), whole: (g, v) => new Map((Array.isArray(v) ? v : []).filter(j => typeof j?.id === 'string').map(({ id, ...o }) => [id, o])), apply: (g, ops) => g.missions?.netApply(ops), guestDrops: false, guestWrites: false },
   // (what each shop has bought lately, glut.js: each player writes only their own keys, so nothing is summed; only whoever runs
-  // the world drops the old days)
-  glut: { items: g => g.glut?.netItems() ?? new Map(), whole: (g, v) => g.glut?.wholeItems(v) ?? new Map(), apply: (g, ops) => g.glut?.netApply(ops), guestDrops: false, guard: (g, id, f, v, pid) => !!g.glut?.guestKey(id, pid) },
+  // the world drops the old days. guardNew: a guest's new key is checked as well, not only its changes)
+  glut: { items: g => g.glut?.netItems() ?? new Map(), whole: (g, v) => g.glut?.wholeItems(v) ?? new Map(), apply: (g, ops) => g.glut?.netApply(ops), guestDrops: false, guardNew: true, guard: (g, id, f, v, pid) => !!g.glut?.guestKey(id, pid) },
   farm: { items: g => g.ranch.farmItems(), whole: (g, v) => g.ranch.farmItems(v || {}), apply: (g, ops) => g.ranch.farmApply(ops), counters: { hay: [0, Infinity] }, guestDrops: true },
 };
 const OPS = new Set(['put', 'set', 'del', 'add', 'drop']);
@@ -262,6 +262,8 @@ export class ItemSync {
       }
       if (kind === 'put') {
         if (!fromHost && this.gone.has(id)) { back.push(['drop', id]); continue; }   // (ya no está: no se resucita)
+        // (guardNew: a new element is asked of the guard too, field null: glut.js, a guest writes only keys of its own)
+        if (!have && guard && this.def.guardNew) { let yes = true; try { yes = guard(g, id, null, f, peer.id, null) !== false; } catch (e) { console.warn('guard', this.name, e); } if (!yes) { back.push(['drop', id]); continue; } }
         if (!have) { if (held(id, DROP)) continue; out.push(['put', id, f]); cur.set(id, f); if (fromHost) this.gone.delete(id); continue; }   // (lo acabas de quitar tú: no vuelve)
         // (uno que ya está: campo a campo, como si fueran set y del; the guard sees each of them, so a put does not get past it)
         for (const k of new Set([...Object.keys(have), ...Object.keys(f)])) {

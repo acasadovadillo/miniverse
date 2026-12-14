@@ -344,7 +344,8 @@ export class Lots {
     for (const e of [...this.sells]) {
       if (e.live || g.time - e.at < LIMBO_WAIT || (typeof e.wk === 'string' && e.wk !== wk)) continue;
       const d = w.deltas.get(chunkKey(...xyOf(e.key))), c = typeof e.n === 'string' ? d?.claim?.[e.n] : null;
-      if (isMap(c)) { if (c.ok !== undefined) this.sellDone(e, c); continue; }   // (still to be answered: whoever decides will)
+      // (still to be answered: whoever decides will; if that is this game now, nobody will: by the deed, as with no claim)
+      if (isMap(c) && (c.ok !== undefined || !this.decides())) { if (c.ok !== undefined) this.sellDone(e, c); continue; }
       if (!d) continue;
       const same = r => sound(r) && r.id === e.id && r.by === me() && r.day === e.dd && (r.q || null) === e.dq;
       const lot = isMap(d.lot) ? d.lot : {};
