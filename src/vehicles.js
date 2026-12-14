@@ -467,6 +467,7 @@ export class Vehicles {
     }
     if (D.events.crash) { const c = D.events.crash; D.events.crash = 0; if (c > 5) Audio.noiseHit?.(90, 0.3, Math.min(1, c / 15)); }
     if (D.events.empty) { D.events.empty = false; this.say(t('vehicle.no_fuel')); this.stopEngine(); }
+    if (PARTS_ON && D.running && seized(D.pe)) { this.say(t('parts.seized')); this.stopEngine(); }   // (worn out or smashed: it dies, carparts.js)
     // Its engine heard: the physics' revs and load; with the tank empty it dies (drive.js rpm 0)
     // (before its first physics step rpm is still 0 with fuel in: left alone, or the starter's catch and flare would be cut)
     // (the cabin's voice with this player in it; let go of and left running, one placed where it rolls, heard from outside)
