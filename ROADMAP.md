@@ -116,7 +116,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Arreglar ya la reventa con ganancia (hecho 2026-12-14: src/economy.js lowestBuyPrice y resaleCap; ningún NPC paga lo que cuesta comprarlo)
   - [ ] Moneda parodia con céntimos (nombre en el archivo de configuración; dinero en céntimos enteros; migrar game.money de las partidas)
   - [ ] Precios reales
-  - [ ] Cada NPC compra lo que tiene sentido 🟡 — ya pasa en los negocios del jugador (src/bizrules.js). Falta en las tiendas de vecinos (src/ui/shop.js)
+  - [x] Cada NPC compra lo que tiene sentido (hecho 2026-12-14: src/bizrules.js shopBuys; Rosa compra de todo)
   - [ ] Pagan menos si les vendes mucho de lo mismo (guardar lo vendido por NPC y día, sincronizado)
   - [ ] Trabajos fijos 🟡 — hay 3 trabajos con guion y el tablón (src/missions.js, src/board.js). Faltan trabajos con jornal: ayudar al pescador, repartos
 - [ ] Supervivencia realista
