@@ -7098,5 +7098,13 @@
  "item.lamp_oil.desc": "A small glass bottle of rendered fat. Seal blubber gives plenty, lard little; it fills a clay oil lamp for a night.",
  "item.oil_lamp": "Oil lamp",
  "item.oil_lamp.desc": "A clay lamp with a rope wick. E lights it with a bottle of lamp oil, and it burns about eight hours; E again while it burns tops it up.",
- "oil_lamp.top_up": "Top up the oil ({n} {item})"
+ "oil_lamp.top_up": "Top up the oil ({n} {item})",
+ "rentout.tenant_greet_home": ["Evening. Come to see how the house is keeping?", "Oh, it's you. I was just about to sit down to supper."],
+ "rentout.tenant_greet_out": ["Morning. Out for the day, as you see: the house is shut.", "Ah, the landlord. Off to work, me: we can talk another time."],
+ "rentout.tenant_intrude": "{name}: This is my home while I pay for it. You knock first.",
+ "rentout.knock": "Knock at the door",
+ "rentout.knock_none": "Nobody answers…",
+ "rentout.knock_late": "{name} (from inside): It's late! Come back tomorrow.",
+ "rentout.knock_in": "{name}: Coming! … Come in, come in.",
+ "rep.why.trespass": "Walking into somebody's home uninvited"
 }

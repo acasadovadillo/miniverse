@@ -945,7 +945,7 @@ export class Game {
     const sc = this.scene, p = this.player, closed = sc.doorClosed(...door), inGap = Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55 || (sc === this.world && !closed && !!this.barrow?.onDoor(door)), k = String(door);
     const gate = sc.pieceAt?.(...door)?.kind === 'gate';
     if (sc === this.world && this.law.locked(door)) return { text: t('law.locked'), run: () => Audio.error() };   // (the cell's, with somebody in it)
-    if (this.rentout?.lockedAt(door)) return { text: t('rentout.locked'), run: () => Audio.error() };   // (a house of yours let to somebody: rentout.js)
+    if (this.rentout?.lockedAt(door)) return this.rentout.knockAction(door) || { text: t('rentout.locked'), run: () => Audio.error() };   // (closed: knock, and the tenant answers if in)   // (a house of yours let to somebody: rentout.js)
     if (!gate && closed && !(this.knocked?.k === k && this.time < this.knocked.until) && this.knockable(door)) return { text: 'Llamar a la puerta', run: () => this.knock(door) };
     // (la puerta de valla, como las vallas, solo se quita con Quitar en el modo construir, B)
     // (a little away, one walks up to it first and pushes or pulls it by hand: doorwalk.js; it swings when the hand gets there)

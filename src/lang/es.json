@@ -7449,5 +7449,13 @@
  "item.oil_lamp.desc": "Un candil de barro con mecha de cuerda. Con E se enciende con un frasco de aceite y arde unas ocho horas; con E otra vez mientras arde, se rellena.",
  "oil_lamp.top_up": "Rellenar el aceite ({n} {item})",
  "item.lamp_oil.g": "m",
- "item.oil_lamp.g": "m"
+ "item.oil_lamp.g": "m",
+ "rentout.tenant_greet_home": ["Buenas tardes. ¿Vienes a ver cómo va la casa?", "Ah, eres tú. Iba a sentarme a cenar."],
+ "rentout.tenant_greet_out": ["Buenos días. Ya ves, me voy a trabajar: la casa queda cerrada.", "Hombre, el casero. Me voy al tajo: ya hablaremos otro rato."],
+ "rentout.tenant_intrude": "{name}: Esta es mi casa mientras la pague. Se llama antes de entrar.",
+ "rentout.knock": "Llamar a la puerta",
+ "rentout.knock_none": "No contesta nadie…",
+ "rentout.knock_late": "{name} (desde dentro): ¡Son horas de dormir! Vuelve mañana.",
+ "rentout.knock_in": "{name}: ¡Voy! … ¡Pasa, pasa!",
+ "rep.why.trespass": "Meterse en casa ajena sin permiso"
 }
