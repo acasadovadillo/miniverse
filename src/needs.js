@@ -426,9 +426,16 @@ export class Needs {
     let hit = null;
     const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);   // (the same cast as game.aimed's, this frame)
     // (standing in a dell with a pond, its own level, over WATER_Y: the ray against that plane; dells.js)
-    const pd = ray && g.dells?.pondOf(p.x, p.y), lv = pd ? pd.pond.lv : WATER_Y;
+    let pd = ray && g.dells?.pondOf(p.x, p.y), lv = pd ? pd.pond.lv : WATER_Y;
     if (ray && ray.d[1] < -1e-3 && ray.o[1] > lv) {
-      const s = (lv - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s;
+      let s = (lv - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s;
+      // (from just outside a pond's dell, the ray down to WATER_Y may end in it: no sea or river there, so that pond's own
+      // level, or nothing if the eye is under it)
+      if (!pd && (pd = g.dells?.pondOf(x, y))) {
+        lv = pd.pond.lv;
+        if (ray.o[1] > lv) { s = (lv - ray.o[1]) / ray.d[1]; x = ray.o[0] + ray.d[0] * s; y = ray.o[2] + ray.d[2] * s; }
+        else x = NaN;
+      }
       if (Math.hypot(x - p.x, y - p.y) <= DRINK_REACH) { const kind = this.waterKind(x, y); if (kind) hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), kind, lv }; }
     }
     this.aim = { frame: g.frameNo, hit };
