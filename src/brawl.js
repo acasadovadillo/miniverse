@@ -38,6 +38,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { EVENT } from './senses.js';
+import { ZONAS, HEAD_K, DAZE, ARM_K, WEAK_S, LIMP_K, LIMP_S, BROKEN_LEG_K, NPC_MEND_S, KO_BREAK, RIGHT_ONLY, zoneOf, breakChance, woundZone } from './bodyzones.js';
 import { STRIKES, SOUND, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_AT, DOWN_MISS, SERIES, SERIES_TOOL, landS, travel, WIND, REC, REC_HIT, AIM_COS, KB_T, KB_PER_M, KB_WALL, KB_LOOSE, kbOf, kbAt } from './strikes.js';
 
 // m: the farthest (centre to centre) a blow is ever begun from: a jab with the step in at somebody fleeing. Who can be hit,
@@ -108,6 +109,9 @@ const rnd = ([a, b]) => a + Math.random() * (b - a);
 const me = () => Profile.id || 'me';
 // A strike's name as another game sends it (an older one sends none: the jab)
 const strikeOf = k => (typeof k === 'string' && own(STRIKES, k) ? k : 'punch');
+// A body zone as another game sends it (bodyzones.js; an older one sends none: null, and it is chosen here)
+const ZONE_SET = new Set(['head', 'torso', 'arm', 'leg']);
+const zoneIn = z => (ZONAS && ZONE_SET.has(z) ? z : null);
 
 export class Brawl {
   constructor(game) { this.game = game; this.reset(); }
@@ -120,6 +124,8 @@ export class Brawl {
     this.sore = new Map();    // id → { hp, at, gave }: a fight that ended a moment ago (plan B11)
     this.watch = [];          // neighbours looking at a fight: { n, e: the one hit, until, back: they back off }
     this.slowUntil = 0;       // performance.now() ms: a knock-out's slow motion (game.js slowScale)
+    this.limbs = new Map();   // id → a neighbour's broken limb while it mends: { e, arm, leg: side or -1, until: real s } (bodyzones.js)
+    this.limbT = 0;
   }
   get p() { return this.game.player; }
   // (sprinting away, the guard is down: the time after the last blow does not keep it up, a fight going on does: plan C3)
@@ -132,7 +138,7 @@ export class Brawl {
   // under the cursor goes to the one you are fighting (nearestFoe), or into the air if a foe is near (whiff)
   use() {
     const g = this.game, p = this.p, S = g.social;
-    if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.() || g.gamemode === 'spectator' || g.scene !== g.world) return false;
+    if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.() || g.gamemode === 'spectator' || g.scene !== g.world || this.noFist()) return false;
     const m = g.mouse, c = (m?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null);
     if (!c) return this.whiff();
     if (this.busy('use')) return true;
@@ -172,13 +178,18 @@ export class Brawl {
   }
   // The next strike of the series (strikes.js SERIES: with a tool in the right hand, only the left's). A fight's first blow,
   // or one after a pause, is the jab; out of its reach (the hook is shorter), the jab
+  // (a broken arm, bodyzones.js: only the other's blows; the left broken, the right's cross)
   next(d, c) {
-    const g = this.game, L = g.inv?.held ? SERIES_TOOL : SERIES;
+    const g = this.game, B = this.brokenArms(), L = B === 2 ? RIGHT_ONLY : g.inv?.held || B === 1 ? SERIES_TOOL : SERIES;
     if (g.time - this.lastAt > SERIES_RESET) this.side = 0;
     this.lastAt = g.time;
     const k = L[this.side++ % L.length];
-    return !c || c.e.down || d <= this.reachOf(this.p, k) + (this.fleeing(c) ? LUNGE : STEP_IN) ? k : 'punch';
+    return !c || c.e.down || d <= this.reachOf(this.p, k) + (this.fleeing(c) ? LUNGE : STEP_IN) ? k : L[0];
   }
+  // Your broken arms (wounds.js brokenArms: 1 the right, 2 the left, 3 both; 0 with ?zonas=0 or out of survival)
+  brokenArms() { const C = this.game.combat; return ZONAS && C?.survival ? C.wounds?.brokenArms?.() || 0 : 0; }
+  // No fist to throw: both arms broken, or the left with a tool in the right hand
+  noFist() { const B = this.brokenArms(); return B === 3 || (B === 2 && !!this.game.inv?.held); }
   // Running from you (a neighbour fleeing, or anybody going faster than a jog's start): the long step in
   fleeing(c) {
     const F = c.kind === 'player' ? null : this.npcs.get(keyOf(c));
@@ -208,7 +219,7 @@ export class Brawl {
   // keeps the guard up (in a fight); an empty hand out of one does not raise it. false where no punch can be thrown
   air(guard = false) {
     const g = this.game, p = this.p;
-    if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held) return false;
+    if (!p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || this.noFist()) return false;
     if (this.busy(guard ? 'airGuard' : 'air')) return true;
     // (the series, as the aimed ones: use)
     const k = this.next(0, null);
@@ -304,10 +315,12 @@ export class Brawl {
     Audio.punch(...(SOUND[P.k] || SOUND.punch));
     this.grunt(e, 0.9);
     if (g.scene === g.world) g.wildlife?.noise?.(p.x, p.y, EVENT.shout);
-    const n = Math.round(rnd(MINE) * K.dmg * (this.tired() ? TIRED_HIT : 1)), dir = travel(P.k, [dx / d, dy / d]);   // (a hook sends them aside)
+    // (where it lands, bodyzones.js: by the strike, how high their chin is and their guard; a hurt arm of yours hits softer)
+    const z = ZONAS ? zoneOf(P.k, this.aimOf(p, e), !!e.fight, !!e.down) : null, armK = ZONAS && g.combat?.survival ? g.combat.wounds?.armK?.(K.arm) ?? 1 : 1;
+    const n = Math.round(rnd(MINE) * K.dmg * (this.tired() ? TIRED_HIT : 1) * armK), dir = travel(P.k, [dx / d, dy / d]);   // (a hook sends them aside)
     const was = !!e.down;
-    if (c.kind === 'player') this.hitPlayer(c, n, dir, P.k);
-    else this.hitNpc(c, n, dir, null, P.k);
+    if (c.kind === 'player') this.hitPlayer(c, n, dir, P.k, z);
+    else this.hitNpc(c, n, dir, null, P.k, z);
     // (who falls is the ragdoll's: only the one who hit is held, a little longer)
     this.freeze(p, !was && e.down ? FREEZE_KO : FREEZE); if (!e.down) this.freeze(e, FREEZE);
     g.view3d?.jolt?.(P.fx, P.fy, JOLT_GIVE);
@@ -331,11 +344,12 @@ export class Brawl {
 
   // ---------- neighbours ----------
   // by: the player whose punch it is, told by their game ('hn': this game moves that neighbour); null, yours. k: the strike
-  hitNpc(c, n, dir, by = null, k = 'punch') {
+  // z: the body zone it lands on (bodyzones.js; null: chosen here, or none with ?zonas=0)
+  hitNpc(c, n, dir, by = null, k = 'punch', z = null) {
     const g = this.game, id = keyOf(c), e = c.e;
     // (another game moves them now: it is told, and it counts the punch)
     const R = this.remote.get(id);
-    if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]), k }); this.lastHn = { id, t: g.time }; if (!e.down) this.hitOn(e, dir, k); return; }
+    if (R && g.time <= R.until) { this.send({ a: 'hn', id, n, dx: r2(dir[0]), dy: r2(dir[1]), k, z: z || undefined }); this.lastHn = { id, t: g.time }; if (!e.down) this.hitOn(e, dir, k); return; }
     let F = this.npcs.get(id);
     // (stranger: of an encounter on the road, no law, no village, encounters.js; known: a neighbour, with the law and a friendship)
     // (first: a new fight. One that ended under SORE_S ago goes on: their health as it was, no new crime, no new line, B11)
@@ -351,13 +365,15 @@ export class Brawl {
       this.take(F);
     }
     if (F.st === 'dead') return;
-    if (F.st === 'ko') { this.ground(F, c, dir, by); return; }
+    let zone = ZONAS ? zoneIn(z) || zoneOf(k, 0, F.st === 'fight', F.st === 'ko') : null;
+    if (F.st === 'ko') { if (zone) this.zoneNpc(F, zone, n, true); this.ground(F, c, dir, by); return; }
     // (plan B9, B10: who is throwing, or getting ready to, loses that blow; caught after their own, it hurts more; the third
     // within CHAIN does not stun; a fighter not busy with a blow may cover up, by temper)
     const T = g.time, busy = F.wind > 0 || F.landT !== undefined;
     F.recent = (F.recent || []).filter(t0 => T - t0 < CHAIN); F.recent.push(T);
     const cover = F.st === 'fight' && !busy && F.recent.length >= 2 && Math.random() < (COVER[F.temper] ?? COVER.stranger);
-    n = Math.round(n * (F.rec > 0 ? REC_HIT : 1) * (cover ? COVER_HIT : 1));
+    if (cover && zone) zone = 'arm';   // (covered up: the forearms take it)
+    n = Math.round(n * (F.rec > 0 ? REC_HIT : 1) * (cover ? COVER_HIT : 1) * (zone === 'head' ? HEAD_K : 1));
     F.hp -= n; F.hitAt = T; F.calm = 0;
     if (F.st === 'stand' && id !== 'nilo' && id !== RAMIRO) F.st = fights(id, F.temper) ? 'fight' : 'flee';
     if (first || F.st === 'flee') F.fleeT = NPC.flee;
@@ -374,7 +390,7 @@ export class Brawl {
     }   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch: nobody calls Ramiro)
     if (first) this.crowd(e);
     if (stranger) g.encounters?.hit?.(e, F, first);
-    if (F.hp <= 0) { this.npcDown(F, dir, by); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
+    if (F.hp <= 0) { this.npcDown(F, dir, by); if (zone && Math.random() < KO_BREAK) this.breakNpc(F, 'arm'); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
     // (the wry give up, hands up, and it is over with no knock-out; the gruff fight till they fall: plan B10)
     if (F.st === 'fight' && F.temper === 'wry' && F.hp <= NPC.give) {
       F.gave = true; if (busy) { F.wind = 0; F.landT = undefined; F.lunge = null; }
@@ -384,13 +400,36 @@ export class Brawl {
     // (the blow: the body reels from where it came, actors.js reel, and is shoved back over a moment, knock; covered, a little
     // of it, arms up)
     if (busy) { F.wind = 0; F.landT = undefined; F.lunge = null; }
-    if (!cover && F.recent.length < 3) F.stun = STUN;
+    if (!cover && F.recent.length < 3) F.stun = zone === 'head' ? DAZE : STUN;   // (a blow to the head dazes: bodyzones.js)
+    if (zone) this.zoneNpc(F, zone, n, false);
     F.punchT = Math.max(F.punchT, 0.45 + Math.random() * 0.3);
     this.hitOn(e, dir, k, cover ? (STRIKES[k]?.amp ?? 1) * COVER_HIT : undefined);
     if (cover) { g.social?.emote(e, 'flinch', { local: true }); F.emK = 'flinch'; } else F.emK = 'stagger';
     if (id !== 'nilo' && (F.st === 'fight' || F.st === 'flee')) this.shove(F, k, dir, cover ? COVER_HIT : 1);
     this.sendNpc(F, true);
   }
+  // What a blow on that zone leaves on a neighbour (bodyzones.js): a leg, a limp a while; an arm, weaker blows a while; hard
+  // enough, it breaks
+  zoneNpc(F, zone, n, down) {
+    const g = this.game;
+    if (zone === 'leg') F.limpT = g.time + LIMP_S;
+    else if (zone === 'arm') F.weakT = g.time + WEAK_S;
+    if (Math.random() < breakChance(zone, n, down)) this.breakNpc(F, zone);
+  }
+  // A neighbour's arm or leg broken: drawn held or limped on (actors.js woundBones) until it mends, NPC_MEND_S real s
+  // (this game's only, not saved)
+  breakNpc(F, limb) {
+    const e = F.n, side = Math.random() < 0.5 ? 0 : 1;
+    let L = this.limbs.get(F.id);
+    if (!L) { L = { e, arm: -1, leg: -1, until: 0 }; this.limbs.set(F.id, L); }
+    if (limb === 'arm') { if (L.arm >= 0) return; L.arm = side; } else { if (L.leg >= 0) return; L.leg = side; }
+    L.until = Date.now() / 1000 + NPC_MEND_S;
+    e.woundPose = { arm: L.arm, fore: true, leg: L.leg, lk: L.leg >= 0 ? 0.8 : 0 };
+    Audio.noiseHit(1400, 0.05, 0.35);
+    this.game.gather?.float?.(t(limb === 'arm' ? 'zones.broke_arm_them' : 'zones.broke_leg_them', { name: PEOPLE[F.id]?.name || e.name || '' }), '#ffb0a0');
+  }
+  // × a neighbour's speed: a broken leg, a kicked one (bodyzones.js)
+  legK(F) { const L = this.limbs.get(F.id); return L && L.leg >= 0 ? BROKEN_LEG_K : F.limpT > this.game.time ? LIMP_K : 1; }
   // A blow shoves who takes it back over a moment, never in one jump (plan B12; knock moves them): its strike's push, less
   // against something right behind them, half out of their guard (fleeing)
   shove(F, k, dir, f = 1) {
@@ -564,9 +603,10 @@ export class Brawl {
       if (F.kb) this.knock(F, dt);
       else {
         const o = g.law?.active && F.id !== RAMIRO ? OFFICE.out : null, ox = o ? nearX(o[0], n.x) - n.x : 0, oy = o ? o[1] - n.y : 0, od = Math.hypot(ox, oy);
-        if (o && od > 1 && (ox * dx + oy * dy) / (od * d) < 0.3) this.step(n, n.x + ox, n.y + oy, NPC.run, dt, 0.8);
+        const sp = NPC.run * this.legK(F);   // (limping: bodyzones.js)
+        if (o && od > 1 && (ox * dx + oy * dy) / (od * d) < 0.3) this.step(n, n.x + ox, n.y + oy, sp, dt, 0.8);
         else if (o && od <= 1) { n.vx = n.vy = 0; n.faceTo(dx, dy); }
-        else this.step(n, n.x - dx / d * 4, n.y - dy / d * 4, NPC.run, dt);
+        else this.step(n, n.x - dx / d * 4, n.y - dy / d * 4, sp, dt);
       }
     } else if (F.st === 'stand') {
       n.vx = n.vy = 0; n.faceTo(dx, dy);
@@ -617,7 +657,9 @@ export class Brawl {
         const K = STRIKES[F.k] || STRIKES.punch, [fx, fy] = F.aim || [n.dir?.[0] ?? 0, n.dir?.[1] ?? 1], l = Math.hypot(fx, fy) || 1;
         if (d <= this.reachOf(n, F.k) + NPC_MISS && (dx * fx + dy * fy) / (d * l) >= AIM_COS && !p.down && !away && this.sees(n.x, n.y, p.x, p.y)) {
           this.freeze(n, FREEZE); this.freeze(p, FREEZE);
-          this.hurtMe(Math.round(rnd(THEIRS) * K.dmg), travel(F.k, [dx / d, dy / d]), PEOPLE[F.id]?.name || F.n?.name || '', F.k);
+          // (where it lands on you and how hard, by their hit arm: bodyzones.js)
+          const zm = ZONAS ? zoneOf(F.k, this.aimOf(n, p), !!p.fight, false) : null, ak = ZONAS && F.weakT > g.time ? ARM_K : 1;
+          this.hurtMe(Math.round(rnd(THEIRS) * K.dmg * ak), travel(F.k, [dx / d, dy / d]), PEOPLE[F.id]?.name || F.n?.name || '', F.k, zm);
         }
       }
     }
@@ -627,8 +669,8 @@ export class Brawl {
   // A neighbour's next strike (their series, as yours: strikes.js; a hired hand's hammer in the right hand, only the left's),
   // or null when not even the jab reaches with its step in
   nextOf(F, d) {
-    const L = F.n.tool ? SERIES_TOOL : SERIES, k = L[((F.si ?? -1) + 1) % L.length];
-    return d < this.reachOf(F.n, k) + STEP_IN ? k : d < this.reachOf(F.n, 'punch') + STEP_IN ? 'punch' : null;
+    const A = this.limbs.get(F.id)?.arm ?? -1, L = A === 1 ? RIGHT_ONLY : F.n.tool || A === 0 ? SERIES_TOOL : SERIES, k = L[((F.si ?? -1) + 1) % L.length];   // (a broken arm: the other's, bodyzones.js)
+    return d < this.reachOf(F.n, k) + STEP_IN ? k : d < this.reachOf(F.n, L[0]) + STEP_IN ? L[0] : null;
   }
   // A fighter's feet (plan B10), by bands round their jab's reach (near): from afar they come at a walk (a run beyond 4 m);
   // within FAR m in short steps at NPC.close, always facing you; within near ± BAND they stand and only turn; nearer than
@@ -639,6 +681,7 @@ export class Brawl {
     if (d > FAR) { want = d > 4 ? NPC.run : NPC.speed; to = [tx, ty]; }
     else if (d < near - BACK) { want = NPC.back; to = [n.x - dx / d, n.y - dy / d]; }
     else if (j === 0 ? d > near + BAND : td > 0.3) { want = NPC.close; to = [tx, ty]; }
+    want *= this.legK(F);   // (limping: bodyzones.js)
     F.v = (F.v || 0) + (want - (F.v || 0)) * Math.min(1, dt * 8);
     if (to) F.to = to;
     if (F.v > 0.03 && F.to) this.step(n, F.to[0], F.to[1], F.v, dt, 0, d <= FAR ? [dx, dy] : null);
@@ -728,22 +771,36 @@ export class Brawl {
 
   // ---------- you, hit ----------
   // dir: where the blow goes (from them to you); k: its strike
-  hurtMe(n, dir, who, k = 'punch') {
+  // z: the body zone (bodyzones.js; null: chosen here, none with ?zonas=0)
+  hurtMe(n, dir, who, k = 'punch', z = null) {
     const g = this.game, p = this.p;
     if (!p || p.down || g.dying) return;
+    const zone = ZONAS ? zoneIn(z) || zoneOf(k, 0, !!p.fight, false) : null;
+    if (zone === 'head') n = Math.round(n * HEAD_K);
     this.hp -= n; this.lastHurt = g.time; this.stanceUntil = g.time + STANCE_S;
-    if (g.combat?.survival) { g.combat.wounds.add(k === 'punch' || k === 'cross' || k === 'hook' ? 'head' : 'torso', 'bruise', 0.25); g.combat.sync(); }   // (a bruise where it landed: wounds.js)
+    if (g.combat?.survival) {
+      // (a bruise where it landed: wounds.js. By zone, bodyzones.js: a leg's limps, an arm's weakens its punches; hard, it breaks)
+      if (zone) {
+        const W = g.combat.wounds, wz = woundZone(zone);
+        W.add(wz, 'bruise', zone === 'head' ? 0.35 : zone === 'torso' ? 0.25 : 0.8);
+        if (Math.random() < breakChance(zone, n)) this.breakMe(wz, zone);
+      } else g.combat.wounds.add(k === 'punch' || k === 'cross' || k === 'hook' ? 'head' : 'torso', 'bruise', 0.25);
+      g.combat.sync();
+    }
     g.flashHurt = g.time + 0.2;
     Audio.punch(...(SOUND[k] || SOUND.punch)); this.grunt(p, 1);
-    g.view3d?.jolt?.(dir[0], dir[1], JOLT_TAKE, (Math.random() < 0.5 ? -1 : 1) * JOLT_ROLL);
+    g.view3d?.jolt?.(dir[0], dir[1], JOLT_TAKE * (zone === 'head' ? 1.5 : 1), (Math.random() < 0.5 ? -1 : 1) * JOLT_ROLL * (zone === 'head' ? 2 : 1));
     // (your blow not landed yet is lost, unless it is about to: then the two trade; the next waits a moment. Plan B9, C5)
     if (this.pending && this.pending.t > 0.04) { this.pending = null; p.lunge = null; }
     this.gapT = Math.max(this.gapT, g.time + 0.30); this.queued = null;
     if (this.hp <= 0) {
       this.hp = HP * 0.35;
+      if (zone && g.combat?.survival && Math.random() < KO_BREAK) this.breakMe(woundZone('arm').replace('upper_arm', 'forearm'), 'arm');   // (the hand put out as you fall)
       if (g.down?.knock('ko', { v: [dir[0] * 1, 0.2, dir[1] * 1], s: PLAYER_KO_S, hit: 'head', hv: [dir[0] * 3.2, 0.6, dir[1] * 3.2] })) hud.toast(t('brawl.ko_you', { name: who }), 'warn');
       return;
     }
+    // (dazed by a blow to the head: no blow of yours a moment, bodyzones.js)
+    if (zone === 'head') { this.gapT = Math.max(this.gapT, g.time + DAZE); this.pending = null; p.lunge = null; g.gather?.float?.(t('zones.dazed'), '#ffd27a'); }
     // (sitting, lying or in a tub: up at once, not shoved off the seat still sitting)
     if (p.pose) { g.rest?.stand?.(); return; }
     // (the body reels from where it came (actors.js reel; the others are told 'stagger' and draw the same) and is shoved back
@@ -753,6 +810,13 @@ export class Brawl {
     if (!p.down && !p.mount && !p.boat && !p.aboard && !p.swim) { const K = kbOf(k, dir); if (g.world?.blocked?.(p.x + dir[0] * K.D, p.y + dir[1] * K.D)) K.D *= KB_WALL; K.T = KB_T + KB_PER_M * K.D; p.kb = K; p.kbUntil = performance.now() + K.T * 1000; }
   }
 
+  // Your arm or leg broken (bodyzones.js): a fracture there (wounds.js; splinted, it mends), said once
+  breakMe(wz, zone) {
+    const g = this.game;
+    g.combat.wounds.add(wz, 'fracture', 4);
+    Audio.noiseHit(1400, 0.05, 0.4);
+    hud.toast(t(zone === 'arm' ? 'zones.broke_arm' : 'zones.broke_leg'), 'warn');
+  }
   // A blow while you lie knocked out: it takes real health (combat.js), and at nothing you die of it, as of anything else;
   // and you stay down a little longer. Survival only: in creative nothing hurts, so nothing keeps you down either (you
   // get up when the knock-out is over, as before, however many times you are hit)
@@ -768,8 +832,8 @@ export class Brawl {
   // ---------- players ----------
   // A punch that landed on another player: their own game counts it ('hp', heard below), and this one waits to see them
   // fall (or, already knocked out, die)
-  hitPlayer(c, n, dir, k = 'punch') {
-    this.send({ a: 'hp', to: c.id, n, dx: r2(dir[0]), dy: r2(dir[1]), k });
+  hitPlayer(c, n, dir, k = 'punch', z = null) {
+    this.send({ a: 'hp', to: c.id, n, dx: r2(dir[0]), dy: r2(dir[1]), k, z: z || undefined });
     if (!c.e.down) this.hitOn(c.e, dir, k);   // (drawn here at once: their 'stagger', when it comes, is the same blow, actors.js)
     this.hitP = { e: c.e, name: c.name, until: this.game.time + (c.e.down ? 2.5 : 1.5), ground: !!c.e.down };
     this.pvp.set(c.id, this.game.time + STANCE_S);
@@ -812,7 +876,7 @@ export class Brawl {
     if (m.a === 'hn' && typeof m.id === 'string') {
       const F = own(PEOPLE, m.id) ? this.npcs.get(m.id) : null, d = Math.hypot(num(m.dx), num(m.dy)) || 1, e = peer.entity;
       // (knocked out too: their blows on the ground count here, and the last one is their crime, 'kd')
-      if (F && F.st !== 'up' && F.st !== 'dead' && e && Math.hypot(nearX(e.x, F.n.x) - F.n.x, e.y - F.n.y) <= REACH + 2.5) this.hitNpc({ kind: 'npc', id: m.id, e: F.n, name: PEOPLE[m.id]?.name || '' }, Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.id, strikeOf(m.k));
+      if (F && F.st !== 'up' && F.st !== 'dead' && e && Math.hypot(nearX(e.x, F.n.x) - F.n.x, e.y - F.n.y) <= REACH + 2.5) this.hitNpc({ kind: 'npc', id: m.id, e: F.n, name: PEOPLE[m.id]?.name || '' }, Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.id, strikeOf(m.k), zoneIn(m.z));
       return;
     }
     // (the neighbour you were punching, whom another game moves, died of your blow: the crime is yours)
@@ -829,7 +893,7 @@ export class Brawl {
       const d = Math.hypot(num(m.dx), num(m.dy)) || 1;
       this.pvp.set(peer.id, g.time + STANCE_S);
       if (p.down?.kind === 'ko') this.groundMe();
-      else this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name, strikeOf(m.k));
+      else this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name, strikeOf(m.k), zoneIn(m.z));
     }
   }
 
@@ -852,6 +916,12 @@ export class Brawl {
     const RN = this.remote.get('nilo'), nilo = g.world?.nilo;
     if (RN && (g.time > RN.until || RN.st === 'end')) { this.remote.delete('nilo'); if (nilo) { nilo.down = null; nilo.fight = false; } }
     if (this.hp < HP && g.time - this.lastHurt > REGEN_AFTER) this.hp = Math.min(HP, this.hp + REGEN * dt);
+    // (the neighbours' broken limbs that have mended: bodyzones.js; every 2 s)
+    if (this.limbs.size && (this.limbT -= dt) <= 0) {
+      this.limbT = 2;
+      const now = Date.now() / 1000;
+      for (const [id, L] of this.limbs) if (now > L.until) { if (L.e.woundPose?.fore) L.e.woundPose = null; this.limbs.delete(id); }
+    }
     p.fight = this.stance;
     if (this.watch.length) this.look(dt);
     // (the player your last punch landed on, knocked out by it: said as a neighbour's is)

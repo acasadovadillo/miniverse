@@ -26,6 +26,7 @@ import { dropsFromSave } from './groundsave.js';
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
+import { TWO_HANDS } from './bodyzones.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -374,6 +375,8 @@ export class Gathering {
     this.flushStrike();   // (a new use goes through: the blow still on its way lands first)
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
+    // (a broken arm: no tool that needs both hands, bodyzones.js; wounds.js brokenArms is 0 with ?zonas=0)
+    if (TWO_HANDS.has(def?.tool) && g.combat?.survival && g.combat.wounds?.brokenArms?.()) { if (!auto) hud.toast(tr('zones.no_two_hands'), 'warn'); this.cooldown = 0.6; return; }
     if (def?.food || def?.heal || def?.buff || def?.med) return auto ? undefined : this.eat(g.inv.selected);
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
     if (def?.place) return this.place(held.id, auto);

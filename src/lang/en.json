@@ -6378,5 +6378,11 @@
  "medic.opt.warm": "Warm me up ({price} 🪙)",
  "medic.opt.pharmacy": "Pharmacy",
  "medic.cure_done": "Salts in water, something to settle it and a quiet hour. It will pass much sooner now. Plain food for a day.",
- "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time."
+ "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time.",
+ "zones.dazed": "Dazed",
+ "zones.broke_arm": "Your arm is broken: splint it (O). No punches with it, nor tools for two hands",
+ "zones.broke_leg": "Your leg is broken: splint it (O). You cannot run on it",
+ "zones.broke_arm_them": "{name}'s arm breaks",
+ "zones.broke_leg_them": "{name}'s leg breaks",
+ "zones.no_two_hands": "With a broken arm you cannot use a two-handed tool"
 }

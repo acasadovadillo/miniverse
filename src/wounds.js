@@ -16,6 +16,7 @@ import { ITEMS } from './items.js';
 import { apagada } from './opciones.js';
 import { BodyTemp } from './bodytemp.js';
 import { AB_CLEAR } from './medicine.js';
+import { ZONAS } from './bodyzones.js';
 
 export const ZONES = ['head', 'neck', 'torso', 'belly', 'groin', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r',
   'thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'];
@@ -104,7 +105,7 @@ export class Wounds {
     const lk = this.limpK();
     for (const w of this.list) {
       if (!LEGS.has(w.z) || w.s < 0.1) continue;
-      const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : 1;
+      const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : ZONAS && w.k === 'bruise' ? 0.8 : 1;   // (a kicked or punched leg: a limp, bodyzones.js)
       k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5) * lk);
     }
     return k * this.temp.slow() * (this.game.combat?.nutri?.slow() ?? 1) * (this.game.needs?.rest < 15 ? 0.92 : 1);   // (hypothermia or heat: bodytemp.js; weight, poisoning: nutrition.js)
@@ -123,6 +124,21 @@ export class Wounds {
       if (LEGS.has(w.z) && v > 0.12 && v > lw) { lw = v; leg = side; }
     }
     return arm < 0 && leg < 0 ? null : { arm, fore, leg, lk: Math.min(1, lw * 1.5) * this.limpK() };
+  }
+  // The arms broken (bodyzones.js): 1 the right, 2 the left, 3 both; a fracture there not yet mended (splinted, it heals)
+  brokenArms() {
+    if (this.off || !ZONAS) return 0;
+    let m = 0;
+    for (const w of this.list) if (w.k === 'fracture' && w.s > 0.15 && ARMS.has(w.z)) m |= w.z.endsWith('_l') ? 2 : 1;
+    return m;
+  }
+  // How hard a punch thrown with that arm lands (side: 0 right, 1 left): its bruises and cuts weaken it (bodyzones.js)
+  armK(side) {
+    if (this.off || !ZONAS) return 1;
+    const end = side ? '_l' : '_r';
+    let s = 0;
+    for (const w of this.list) if (w.k !== 'fracture' && ARMS.has(w.z) && w.z.endsWith(end)) s += w.s;
+    return 1 - 0.6 * Math.min(1, s) * this.medK();
   }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
   noRun() { return this.temp.noRun() || this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
@@ -156,7 +172,8 @@ export class Wounds {
   hurtBy(cause, dmg, floorK = 0) {
     if (cause === 'fell') {
       const leg = pick(['shin_l', 'shin_r', 'foot_l', 'foot_r', 'thigh_l', 'thigh_r']);
-      if (dmg >= 4) { this.add(leg, 'fracture', dmg * 0.7); this.add(pick(['torso', 'forearm_l', 'forearm_r']), 'bruise', dmg * 0.3); }
+      // (a heavy fall: the hand put out may break the forearm too, bodyzones.js)
+      if (dmg >= 4) { this.add(leg, 'fracture', dmg * 0.7); if (ZONAS && Math.random() < 0.3) this.add(pick(['forearm_l', 'forearm_r']), 'fracture', dmg * 0.4); else this.add(pick(['torso', 'forearm_l', 'forearm_r']), 'bruise', dmg * 0.3); }
       else this.add(leg, 'bruise', dmg);
     } else if (cause === 'beaten') this.add(pick(['head', 'head', 'torso', 'belly']), 'bruise', dmg);
     else if (cause === 'thrown') this.add(pick(['torso', 'upper_arm_l', 'upper_arm_r', 'thigh_l', 'thigh_r']), 'bruise', dmg);

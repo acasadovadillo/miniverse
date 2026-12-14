@@ -6720,5 +6720,11 @@
  "medic.opt.warm": "Hazme entrar en calor ({price} 🪙)",
  "medic.opt.pharmacy": "Farmacia",
  "medic.cure_done": "Sales en agua, algo para asentarlo y una hora tranquilo. Ahora se te pasará mucho antes. Comida suave un día.",
- "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más."
+ "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más.",
+ "zones.dazed": "Aturdido",
+ "zones.broke_arm": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos",
+ "zones.broke_leg": "Tienes la pierna rota: entablíllala (O). No puedes correr",
+ "zones.broke_arm_them": "A {name} se le rompe el brazo",
+ "zones.broke_leg_them": "A {name} se le rompe la pierna",
+ "zones.no_two_hands": "Con el brazo roto no puedes usar una herramienta de dos manos"
 }
