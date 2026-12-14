@@ -128,7 +128,7 @@ export class HorseLife {
   // The ridden horse (the rider's game): a sidestep away and a snort; with little horsemanship a refusal or a short bolt
   startle(src = null, w = 1) {
     const g = this.game, H = g.horse, p = g.player, a = H?.ridden;
-    if (this.off || !a || !p?.mount || H.off || !H.survival || g.difficulty === 'peaceful' || g.scene !== g.world) return false;
+    if (this.off || !a || !p?.mount || p.driving || H.off || !H.survival || g.difficulty === 'peaceful' || g.scene !== g.world) return false;   // (pulling a cart: not here)
     if (g.time - H.lastSpook < SPOOK_EVERY || H.held()) return false;
     const L = levelOf(a.love);
     if (src && Math.random() >= SPOOK[L - 1] * statsOf(a).courage * w * (g.time < H.calmUntil ? 0.5 : 1)) return false;
