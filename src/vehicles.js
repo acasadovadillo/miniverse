@@ -507,7 +507,8 @@ export class Vehicles {
     if (!this.atWheel() || !D?.ok || D.running || this.ign.busy) return false;
     if (D.fuel <= 0) { this.say(t('vehicle.no_fuel')); return false; }
     if (PARTS_ON && seized(D.pe)) { this.say(t('parts.seized')); return false; }   // (a seized engine: carparts.js)
-    const air = this.game.body?.airC, bad = PARTS_ON ? Math.max(D.dm, D.pe) : D.dm;
+    const p = this.game.player, air0 = this.game.body?.airC, bad = PARTS_ON ? Math.max(D.dm, D.pe) : D.dm;
+    const air = p && this.game.garage ? this.game.garage.airFor(p.x, p.y, air0) : air0;   // (in a garage, as in a room: garage.js)
     this.ign.begin(startTries(bad, air), crankFor(bad, air));
     this.crankSound();
     return true;
@@ -684,6 +685,7 @@ export class Vehicles {
     if (this.seat) return t('vehicle.cant');
     if (p.mount || p.boat || p.aboard || p.swim || p.down || g.barrow?.pushing || g.cart?.rec) return t('vehicle.cant');
     if (g.carry?.held) return t('carry.hands_full');
+    { const why = g.garage?.lockedFor(e.rec); if (why) return why; }   // (shut in somebody else's garage: garage.js)
     return this.cantSit(id, seat);
   }
   // Why this player may not sit in that seat of it, getting in or moving over ('' if they may): somebody else there, or the

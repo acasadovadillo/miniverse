@@ -126,6 +126,7 @@ export const RECIPES = [
   // (the mechanic's workshop and its spare parts: workshop.js, carparts.js; ?averias=0, none)
   ...(apagada('averias') ? [] : [R('yunque', 'car_lift', 1, [['lingote_hierro', 14], ['lingote_cobre', 2], ['piedra', 6]]), R('yunque', 'tool_bench', 1, [['lingote_hierro', 3], ['tablas', 4]]),
     R('yunque', 'wrench', 1, [['lingote_hierro', 2]]), R('yunque', 'engine_parts', 1, [['lingote_hierro', 1], ['lingote_cobre', 1]]), R('yunque', 'lamp_unit', 1, [['glass', 1], ['lingote_cobre', 1]])]),
+  ...(apagada('garaje') ? [] : [R('yunque', 'carport', 1, [['piedra', 40], ['tablas', 24], ['lingote_hierro', 6]])]),   // (the home garage, its steel door of iron: garage.js)
   R('mano', 'ivy', 1, [['fibra', 8]]),
   R('mano', 'sand_drift', 1, [['piedra', 6]]),
   R('mano', 'salt_lick', 1, [['piedra', 4], ['salt', 4]]),

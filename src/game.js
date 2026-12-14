@@ -131,6 +131,7 @@ import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
 import { FuelPump, isPump } from './fuelpump.js';
 import { Workshop, BENCH_ID } from './workshop.js';
+import { Garage } from './garage.js';
 import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
@@ -267,6 +268,7 @@ export class Game {
     this.puddles = this.addSystem(new Puddles(this));   // (the soil's wetness and the puddles, after the rain: src/puddles.js; after days)
     this.barrow = this.addSystem(new Barrow(this));   // the wheelbarrow, pushed with both hands (before carry: its hint wins)
     this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
+    this.garage = new Garage(this);   // the home garage: its door, the vehicle kept in it (src/garage.js; ?garaje=0 off)
     this.workshop = this.addSystem(new Workshop(this));   // the vehicles' parts mended: spare parts, the lift and the mechanic (src/workshop.js; ?averias=0 off)
     this.fuelPump = this.addSystem(new FuelPump(this));   // the fuel pumps: filling a vehicle or cans, paid by the litre (src/fuelpump.js)
     this.plans = this.addSystem(new Plans(this));   // what is drawn with B, and the hammer that builds it (src/plans.js; before whatever else offers a target)
@@ -826,6 +828,13 @@ export class Game {
         for (const s of placeBoxes([...walls, ...roof], o.x, o.y, yaw)) out.push({ kind: 'placed', o, yaw, box: s });
         continue;
       }
+      // (the garage: its walls, its door and its roof one by one, so a vehicle in it is aimed at through the open door; inside,
+      // no roof: garage.js)
+      if (o.placed === 'carport' && o.free && !o.upper) {
+        const yaw = o.yaw ?? yawOf(o.rot), inside = this.garage.around(p.x, p.y) === o;
+        for (const s of placeBoxes((solidsOf(o.model || o.placed) || []).filter(s => !inside || s[1] < 1), o.x, o.y, yaw)) out.push({ kind: 'placed', o, yaw, box: s });
+        continue;
+      }
       if (o.layer === 'rug') { const L = o.upper ? UP_H : 0; out.push({ kind: 'placed', o, box: { ...(o.obb || aabb(o.fx[0], o.fy[0], o.fx[1], o.fy[1])), y0: L, y1: L + 0.06 } }); continue; }
       let h = hull(vehicleSolids(o.placed) || solidsOf(o.model || o.placed));
       if (!isFinite(h[0])) h = [-0.45, 0, -0.45, 0.45, 0.1, 0.45];
@@ -971,6 +980,7 @@ export class Game {
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
+    if (o.placed === 'carport') { const a = this.garage.action(o, pick); if (a) return a; }   // (its door, E: garage.js)
     if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
     if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
     if (o.placed === CLOTHES_COUNTER) { const a = clothesAction(this, o, pick); if (a) return a; }   // (the clothes shop and its fitting: clothesshop.js)
@@ -1742,7 +1752,7 @@ export class Game {
     if (this.scene === this.world) this.aroundPlanet();
     if (!p.inside) this.explore();
     // Bajo un tejado: cambia el ambiente (sonido, lluvia, nombre del sitio) y se guarda, como al entrar en casa
-    const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) : null;
+    const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) || (this.garage.off ? null : this.garage.around(p.x, p.y)) : null;   // (or the garage one stands in: garage.js)
     this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
     const under = this.scene === this.world && (underRoof(this.world, p.x, p.y, p.z) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)

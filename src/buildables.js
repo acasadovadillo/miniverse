@@ -26,6 +26,8 @@ if (!apagada('averias')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf(
 if (!apagada('puertas')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('beached_buried') + 1, 0, 'beached_hull');
 // (?armas=0: no gun counter among what is built: firearms.js)
 if (!apagada('armas')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'gun_counter');
+// (?garaje=0: no home garage among what is built: garage.js)
+if (!apagada('garaje')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'carport');
 // (?tiendaropa=0: no clothes counter among what is built: clothesshop.js)
 if (!apagada('tiendaropa')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'clothes_counter');
 // id → { name, cat, cost: [[material, n]…], needs: la estación que hay que tener cerca (o null: a mano), recipe: la

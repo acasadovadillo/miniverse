@@ -315,7 +315,7 @@ export class Outline {
     // model, which is the icon's. They keep their box, or the leaf of the door, see objectOf. The hearth is a model)
     const piece = PIECES[o.placed]?.kind;
     if (piece && piece !== 'hearth') return null;
-    const w = this.view.world, name = o.key && o.key === w?.insideKey ? `${o.placed}:in` : o.model || o.placed;
+    const w = this.view.world, name = o.key && o.key === w?.insideKey ? `${o.placed === 'carport' ? o.model : o.placed}:in` : o.model || o.placed;   // (the garage: its door as it is, garage.js)
     // (the yaw the chunk draws it with: the build mode does not say it, and the hearth and the pictures only have rot)
     return { name, x: o.x, y: o.y, yaw: o.yaw ?? a.yaw ?? yawOf(o.rot), lift: liftOf(scene, o) };
   }

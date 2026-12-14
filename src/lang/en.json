@@ -6662,5 +6662,12 @@
  "npc.pair.did.harvest": ["I lent a hand with the harvest. My arms are done for.", "Spent the afternoon in the fields. Good year, I think."],
  "npc.pair.did.wood": ["Brought in a load of firewood today. It'll be a cold week.", "Went up for wood this afternoon. Hands like ice."],
  "npc.pair.did.tavern": ["I came to see a friend tonight. Can't sit at home every evening.", "Good to get out of the house for a while."],
- "npc.pair.did.b": ["Good for you, {a}.", "That's how a day should go.", "Can't say I'm surprised.", "Sounds better than mine."]
+ "npc.pair.did.b": ["Good for you, {a}.", "That's how a day should go.", "Can't say I'm surprised.", "Sounds better than mine."],
+ "item.carport": "Garage",
+ "item.carport.desc": "A single-car garage of limewashed stone with a tiled roof and a wide steel up-and-over door. Press E to open or close it. A car shut inside is kept safe from thieves and the weather, and starts easily on a cold morning.",
+ "garage.open": "Open the garage door",
+ "garage.close": "Close the garage door",
+ "garage.blocked": "Something is in the doorway",
+ "garage.locked_in": "It is shut in somebody else's garage",
+ "garage.home": "Parked at home: {name}"
 }

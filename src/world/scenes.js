@@ -328,6 +328,8 @@ const HORSE_THINGS = new Set(['trough', 'hitching_post']);   // (longer than a t
 // (a hunted carcass, gutted: quality.js, the record's second; with Settings › blood off, as the others)
 for (const id of ['carcass_deer', 'carcass_hind', 'carcass_boar']) STORES[id] = (d, t) => (d.cq?.[t]?.[1] > 0 && Gore.on ? id + ':gutted' : undefined);
 const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (con la puerta abierta o cerrada)
+// The home garage (garage.js): its door shut unless the chunk's gdoor says 1 for its tile; open, one walks and drives in
+export const CARPORT_ID = 'carport', GARAGE_DOOR = 'gdoor';
 // (the wedding arch: only its two posts are solid, one walks under it; three/wedding3d.js ARCH_POSTS)
 function archPosts(x, y, a, colliders) { const [ux, uy] = sideOf(a); for (const u of [-0.3, 1.3]) colliders.push({ x: x + ux * u, y: y + uy * u, r: 0.13 }); }
 // Beds and the crib: jumped onto and stood on (entities.js floorAt; walking, a wall as before). h: where the feet go, the
@@ -351,7 +353,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   o.obb = box;
   // (en el establo con la puerta abierta se entra: chocan sus paredes, no todo él; lo alto no molesta)
   // (the big wreck, too: its sides but the breach, its stern and its cargo, three/places3d.js wreckHull)
-  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull') for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
+  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull' || id === CARPORT_ID) for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
   // (el pozo: lo bajo, la losa y el brocal; el tejadillo vuela por encima de la cabeza y no quita sitio a la casilla de al
   // lado, que se puede cercar o labrar pegada)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
@@ -1112,13 +1114,14 @@ export class Overworld {
         const D = deckOfId(id, tx, ty, rot), R = deckBox(D);
         Object.assign(o, { x: D.x, y: D.y, yaw: D.yaw, rot, free: true, deck: D, model: `${id}:${D.L}`, flatY: true, fx: [R[0], R[2]], fy: [R[1], R[3]] });
         for (const c of deckColliders(D)) colliders.push(Object.assign(c, { free: true }));
-      } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
+      } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
         o.off = this.lightOff(tx, ty);
         // (the wheelbarrow draws what it carries: its big things and, with stacks in it, a heap. Its boxes stay the empty one's)
         if (id === BARROW.ID) { const ids = (src.barrow?.[t]?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); if (ids.length || full) o.model = barrowKey(ids, full); }
         // (the cart too, and with its horse in the shafts it stands level: cart.js)
         if (id === CART.ID) { const B = src.barrow?.[t], ids = (B?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); o.model = cartKey(ids, full, B?.h ? 'h' : ''); }
         if (BIG_HOUSE.has(id) && src.door?.[`${tx},${ty}`] === 0) o.model = `${id}:shut`;
+        if (id === CARPORT_ID) o.model = `${id}:${src[GARAGE_DOOR]?.[t] === 1 ? 'open' : 'shut'}`;   // (its walls bump, and its door shut)
         if (STORES[id]) o.model = STORES[id](src, t);
         if (id === 'encimera' && !fixed) o.model = this.counterModel(tx, ty);
         const W = wellSpec(id), half = (W?.n || 1) / 2;

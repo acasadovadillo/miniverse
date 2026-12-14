@@ -7007,5 +7007,12 @@
  "npc.pair.did.harvest": ["He echado una mano con la cosecha. Tengo los brazos molidos.", "Toda la tarde en el campo. Buen año, creo."],
  "npc.pair.did.wood": ["Hoy he traído una carga de leña. Va a ser una semana fría.", "Esta tarde he subido a por leña. Tengo las manos heladas."],
  "npc.pair.did.tavern": ["Esta noche he venido a ver a un amigo. No va uno a quedarse en casa todas las tardes.", "Da gusto salir un rato de casa."],
- "npc.pair.did.b": ["Bien hecho, {a}.", "Así tiene que ser un día.", "No me extraña.", "Mejor que el mío, desde luego."]
+ "npc.pair.did.b": ["Bien hecho, {a}.", "Así tiene que ser un día.", "No me extraña.", "Mejor que el mío, desde luego."],
+ "item.carport": "Garaje",
+ "item.carport.desc": "Un garaje para un coche, de piedra encalada, con tejado de teja y una puerta basculante ancha de chapa. Pulsa E para abrirla o cerrarla. Un coche guardado dentro está a salvo de ladrones y del tiempo, y arranca bien en una mañana fría.",
+ "garage.open": "Abrir la puerta del garaje",
+ "garage.close": "Cerrar la puerta del garaje",
+ "garage.blocked": "Hay algo en la puerta",
+ "garage.locked_in": "Está cerrado en el garaje de otra persona",
+ "garage.home": "Aparcado en casa: {name}"
 }

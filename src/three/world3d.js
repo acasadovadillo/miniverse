@@ -317,7 +317,7 @@ export class World3D {
         else if (piece?.kind === 'post') postTile(scene, tx, ty, o.placed, plain, region ? Math.max(-1.6, this.regionLift(scene, region) - LIFT) : 0);
         else if (piece?.kind === 'fence') fenceTile(scene, tx, ty, o.placed, plain);
         else if (piece?.kind === 'pipe') pipeTile(scene, tx, ty, plain);   // (a water pipe: pipes.js)
-        else { WEAR = 0; this.placeModel(o.key === this.insideKey ? `${o.placed}:in` : o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), plain, c, group, o.off, LIFT); }
+        else { WEAR = 0; this.placeModel(o.key === this.insideKey ? `${o.placed === 'carport' ? o.model : o.placed}:in` : o.model || o.placed, o.x, o.y, o.yaw ?? yawOf(o.rot), plain, c, group, o.off, LIFT); }
         WEAR = 0;
       } else if (o.unknown) this.placeModel(o.model || 'unknown', o.x, o.y, o.yaw ?? yawOf(o.rot), plain, c, group, false, LIFT);   // (de una versión más nueva: la caja, o el tablón de los cuadros y las alfombras, con «?»)
       else if (o.heap) this.placeModel(o.model, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);

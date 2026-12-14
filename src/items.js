@@ -496,6 +496,11 @@ defineNames(PUMP_ITEMS, 'item');
 const GARAGE_ITEMS = { car_lift: { place: 'furniture' }, tool_bench: { place: 'furniture' }, spare_tyre: { stack: 2 }, engine_parts: { stack: 4 }, lamp_unit: { stack: 4 }, wrench: { stack: 1 } };
 Object.assign(ITEMS, GARAGE_ITEMS);
 defineNames(GARAGE_ITEMS, 'item');
+// The home garage (ROADMAP «Mercado inmobiliario › Garaje», garage.js): built with B › Outside at an anvil. Always known (a world
+// with one loads with ?garaje=0), only built with it on
+const CARPORT_ITEMS = { carport: { place: 'furniture' } };
+Object.assign(ITEMS, CARPORT_ITEMS);
+defineNames(CARPORT_ITEMS, 'item');
 // The mobile phone (src/phone.js): bought at Rosa's, carried in a pocket, used in the hand (its screen, src/ui/phone.js). Its
 // battery is kept on its slot (bat, 0-100; none: full). Always known, sold only with ?telefono on
 const PHONE_ITEMS = { phone: { stack: 1 } };
