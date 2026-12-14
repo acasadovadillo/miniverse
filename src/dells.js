@@ -9,7 +9,8 @@
 // chunk from the village, plus SEEN_M; a new game, past FREE_R). So an old save looks the same wherever its player has been.
 // A dell scales the hill down (h × (1 - k), k up to 0.92 at its floor): it never goes under 0, so it never makes water nor
 // touches a shore, a river or the sea; with no water of its own (the water comes from the climate: wetness), no ponds yet.
-// In a shared world (a guest, or a server's world) there are none yet: r is the host's own.
+// In a shared world (a guest, or a server's world) there are none yet: r is the host's own. The host keeps them while others
+// play in its world (live.joined): turning them off then would move the ground under what was built in them.
 // Off with ?relieve=0 (opciones.js: the relief as it was).
 import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
@@ -39,7 +40,7 @@ export class Dells {
     this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: () => this.sig() };
   }
   get world() { return this.game.world; }
-  get on() { return ON && this.own && Number.isFinite(this.r) && !this.game.live?.joined; }
+  get on() { return ON && this.own && Number.isFinite(this.r); }
   reset(save) {
     this.own = !save.sharedWorld && !Profile.server;
     this.cells.clear();

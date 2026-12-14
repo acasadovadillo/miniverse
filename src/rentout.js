@@ -263,7 +263,7 @@ export class RentOut {
     const g = this.game, p = g.player, i = this.shown.indexOf(L.who);
     const close = !!p && g.scene === g.world && Math.hypot(dxOf((o.x0 + o.x1) / 2, p.x), (o.y0 + o.y1) / 2 - p.y) < TENANT_R;
     if (!close) { if (i >= 0) this.shown.splice(i, 1); if (L.who) this.shutBehind(L.who, true); return; }
-    if (!L.sp || !(Math.abs(L.sigAt - g.time) <= SPOT_S)) this.respot(L, o);   // (a new game's clock: looked at again)
+    if (!L.sp || !(Math.abs(g.time - L.sigAt) < SPOT_S)) this.respot(L, o);   // (every SPOT_S s; a new game's clock: looked at again)
     if (!L.sp) return;
     const S = L.sp;
     if (!L.who) {
@@ -287,7 +287,7 @@ export class RentOut {
   // Their spots, made again when the house changed (furniture placed or taken, a door moved, a roof): looked at every SPOT_S
   // seconds, by a sum of what is in it. Those walking keep on, to the new spots; one standing at an old spot walks to its new one
   respot(L, o) {
-    L.sigAt = this.game.time + SPOT_S;
+    L.sigAt = this.game.time;
     const h = this.sigOf(o);
     if (L.sp && L.sig === h) return;
     const old = L.sp, S = this.spotsOf(o);
