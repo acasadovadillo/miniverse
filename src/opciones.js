@@ -142,7 +142,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, recompensaregion: null };
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)
 // Illness from raw food and dirty water (ROADMAP FASE 3 «Supervivencia realista», src/nutrition.js rawRisk, src/needs.js foulAt): enfermar (?enfermar=0: raw meat a flat 35 % and eggs safe, as before; still water from a swamp, pond or lake never makes you ill, canteens carry no foul water and nothing is boiled at a fire; soups and potions do not ease a sickness). Local, per player
@@ -211,6 +211,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // shade gone ash by the world's curve, no relief in the game; three/skinlook.js). Drawing only
 // And batch 6: hero (?hero=0: the 6 nearest people under 8 m drawn whole and alike, and the middle level's skin as before;
 // three/mh/tiers.js, which Settings › Display › Character quality sets). Drawing only
+// ROADMAP FASE 4: recompensaregion (?recompensaregion=0: one bounty a player for the whole world, as before; with it, each part by where
+// the crime was, the village or a hamlet: Ramiro and the posters only by the village's, a hamlet's paid to its trader; law.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

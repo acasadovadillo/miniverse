@@ -6214,5 +6214,16 @@
  "laundry.state.clean": "clean",
  "laundry.state.worn": "worn a while",
  "laundry.state.dirty": "dirty",
- "laundry.state.filthy": "filthy"
+ "laundry.state.filthy": "filthy",
+ "law.region.village": "Pueblo Brotes",
+ "law.region.hamlet": "a hamlet",
+ "law.chip.place": "{level} · {place}",
+ "law.paid.village": "Fine paid: {n} coins. You still owe {left} elsewhere.",
+ "law.paid.region": "Paid {n} coins. {place} owes you no grudge now.",
+ "law.surrender.q_far": "You come of your own accord: that counts. Of {b} coins ({far} owed in the hamlets, {k}% more if settled here), {n}. Or {mins, plural, one {# minute} other {# minutes}} in the cell.",
+ "law.settle.here": "Settle what you owe here ({n})",
+ "law.settle.q": "Word is you owe {place} {n} coins. Pay me and it is forgotten here.",
+ "law.journal.regions": "By place: {list}. A hamlet's is paid to its trader; at Ramiro's desk it costs {k}% more.",
+ "law.refused_far": "Word of what you owe has got here. Nobody will trade with you.",
+ "law.folk.wary": ["I have heard about you. Keep your hands where I can see them.", "They say you are wanted. No trouble here, understood?", "Word travels. Say what you want and be on your way."]
 }

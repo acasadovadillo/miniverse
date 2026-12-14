@@ -89,7 +89,10 @@ export async function talkTo(places, poi, who) {
   const no = g.rep?.hamletSnubs?.(who.place) ? tList('folk.snub') : null;
   let line = no?.length ? no[n % no.length] : null;
   if (line) g.social?.emote(who, 'dismiss');
-  else if (n % 3 === 0) {
+  // (wanted, as this hamlet hears of it: wary of you, law.js wary)
+  const wary = !line && g.law?.wary?.(poi.key) ? tList('law.folk.wary') : null;
+  if (wary?.length) line = wary[n % wary.length];
+  else if (!line && n % 3 === 0) {
     const q = places.nearest(poi.x, poi.y, ['torre', 'faro', 'templo', 'cueva', 'campamento', 'manantial', 'arbol', 'mina', 'barco'], 1200, new Set([...places.found, poi.key]));
     if (q) line = t('folk.rumour', { place: places.title(q), dir: t(`place.dir.${dirOf8(dxOf(q.x, poi.x), q.y - poi.y)}`) });
   }

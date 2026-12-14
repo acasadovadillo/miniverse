@@ -29,6 +29,7 @@ import { RAMIRO, OFFICE } from './law.js';
 import { RISE_S } from './down.js';
 import { DEAD_DAYS, STRANGER_DAYS, TRAVELLER_DAYS, BODY_S, BODY_FAR } from './deaths.js';
 import { inBounds } from './world/village.js';
+import { apagada } from './opciones.js';
 import { nearX } from './world/planet.js';
 import { collide } from './physics.js';
 import { aabb, rayHits } from './world/fit.js';
@@ -42,6 +43,9 @@ import { STRIKES, SOUND, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOW
 // m: the farthest (centre to centre) a blow is ever begun from: a jab with the step in at somebody fleeing. Who can be hit,
 // and from how far, by the strike: strikes.js (STRIKES reach, STEP_IN, LUNGE), startOf
 export const REACH = STRIKES.punch.reach * 1.12 + LUNGE;   // (1.12: the longest arm, reachOf)
+// (?recompensaregion=0: a hamlet's folk call no law, as before. With it, punching one of them or killing one by day is a crime
+// of their hamlet: law.js by region)
+const HAMLET_LAW = !apagada('recompensaregion');
 const FRONT = 0.35;                 // cos: in front enough
 // (the gap between two blows of yours is the strike's own length, strikes.js dur; a click in its last EARLY of it is kept
 // and thrown the moment it ends: chaining never cuts a blow)
@@ -364,7 +368,10 @@ export class Brawl {
       if (id !== 'nilo') g.neighbors?.addPoints?.(id, -40);
       g.gossip?.news?.('assault', id);   // (they tell it: gossip.js)
       this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.npc.flee');
-    } else if (first && !stranger) this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.far.flee');   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch: nobody calls Ramiro)
+    } else if (first && !stranger) {
+      this.line(F, F.st === 'fight' ? 'brawl.npc.fight' : 'brawl.far.flee');
+      if (HAMLET_LAW && e.place && !e.hired) g.law?.assaulted?.(id, e);   // (a hamlet's own: its law, law.js by region)
+    }   // (a traveller, a hamlet's, a hired hand: their word, and no law for a punch: nobody calls Ramiro)
     if (first) this.crowd(e);
     if (stranger) g.encounters?.hit?.(e, F, first);
     if (F.hp <= 0) { this.npcDown(F, dir, by); if (known) g.law?.assaulted?.(id, e); g.gather?.float?.(t('brawl.ko_them', { name: c.name }), '#ffb0a0'); return; }
@@ -492,7 +499,7 @@ export class Brawl {
     const g = this.game, N = g.neighbors, known = own(PEOPLE, id);
     g.gather?.float?.(t('brawl.dead_them', { name }), '#ff8a7a');
     if (known && N) { const f = N.friend(id); f.pts = 0; f.killed = g.days?.realDay ?? 0; }
-    const seen = g.rep?.witness?.(e.x, e.y, null) || null, open = inBounds(e.x, e.y) && !g.days?.isNight?.();
+    const seen = g.rep?.witness?.(e.x, e.y, null) || null, open = (inBounds(e.x, e.y) || (HAMLET_LAW && !!e.place && !e.hired)) && !g.days?.isNight?.();   // (a hamlet's own by day: their hamlet knows)
     if (seen || open) {
       const who = seen ? (seen.n === g.world?.nilo ? 'nilo' : seen.n.id) : null;
       g.law?.murdered?.(id, e);

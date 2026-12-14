@@ -232,6 +232,7 @@ export class Reputation {
       (next ? `<small>${tHtml('rep.next', { n: next.from - v.pts, level: t('rep.level.' + next.id) })}</small>` : '') +
       `<small>${prices}</small>` +
       (this.game.law?.bounty() && this.game.law.active ? `<small class="rep-law">${tHtml('law.journal', { n: this.game.law.bounty(), level: t('law.level.' + this.game.law.level()) })}</small>` : '') +
+      (this.game.law?.bounty() && this.game.law.active && this.game.law.regionsLine?.(true) ? `<small class="rep-law">${this.game.law.regionsLine(true)}</small>` : '') +   // (by region: where you owe what, law.js)
       (lines ? `<h4>${tHtml('rep.recent')}</h4><ul class="rep-log">${lines}</ul>` : '') +
       (this.game.gamemode !== 'survival' ? `<small class="rep-creative">${tHtml('rep.creative')}</small>` : '') + '</div>';
   }
