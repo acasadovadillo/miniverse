@@ -66,8 +66,9 @@ const bil = (a, n, x, y) => { const i = Math.min(n - 2, x | 0), j = Math.min(n -
 // chunk (cx, cy) on the main thread (ui/sattiles.js): n × n RGBA, ppt px per tile. lift(x, y, h): the ground there over the
 // relief's h. Its shading is undone and done again from the layered heights, and with rock (the big pictures) the bare rock of
 // the steep sides too, as satPixels paints them. Only the land changes (not the water: the layers never lower land under 0).
-// False if nothing changes in this chunk
-export function relayer(d, n, ppt, gen, cx, cy, lift, rock) {
+// pond(x, y): how deep a dell's still pond stands over that layered ground there, in m (0: none; dells.js), or null when no pond
+// reaches the chunk: its water is painted as the village pond's. False if nothing changes in this chunk
+export function relayer(d, n, ppt, gen, cx, cy, lift, rock, pond = null) {
   const N = CHUNK + 1, m = N + 2, x0 = cx * CHUNK - 1, y0 = cy * CHUNK - 1, a = new Float32Array(m * m), b = new Float32Array(m * m);
   let any = false;
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
@@ -87,11 +88,15 @@ export function relayer(d, n, ppt, gen, cx, cy, lift, rock) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i + 0.5) / ppt, y = (j + 0.5) / ppt, c = (Math.round(y) + 1) * m + Math.round(x) + 1;
     if (!(a[c] > 0)) continue;   // (water, or the village: as it was)
-    const v0 = bil(lit0, N, x, y), v1 = bil(lit1, N, x, y);
+    const v0 = bil(lit0, N, x, y), v1 = bil(lit1, N, x, y), o = (j * n + i) * 4;
     const r0 = rock ? 0.55 * ss(0.5, 0.95, bil(st0, N, x, y)) : 0, r1 = rock ? 0.55 * ss(0.5, 0.95, bil(st1, N, x, y)) : 0;
-    if (Math.abs(v1 - v0) < 1e-3 && Math.abs(r1 - r0) < 1e-3) continue;
-    const o = (j * n + i) * 4, t = (r1 - r0) / (1 - r0);
-    for (let k = 0; k < 3; k++) d[o + k] = (d[o + k] / v0 * (1 - t) + ROCK[k] * t) * v1;
+    if (Math.abs(v1 - v0) >= 1e-3 || Math.abs(r1 - r0) >= 1e-3) {
+      const t = (r1 - r0) / (1 - r0);
+      for (let k = 0; k < 3; k++) d[o + k] = (d[o + k] / v0 * (1 - t) + ROCK[k] * t) * v1;
+    }
+    // (a pond: still water over the floor, clearer on its banks, as the village pond is painted)
+    const w = pond ? pond(x0 + 1 + x, y0 + 1 + y) : 0;
+    if (w > 0) { const al = 0.45 + 0.4 * ss(0, 0.8, w); for (let k = 0; k < 3; k++) d[o + k] = d[o + k] * (1 - al) + POND[k] * al; }
   }
   return true;
 }
