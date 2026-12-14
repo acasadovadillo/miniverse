@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion, enUrl } from '../opciones.js';
@@ -72,6 +72,8 @@ export const settingsRows = {
       onReset: () => { delete Settings.v.grass; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
     { id: 'shadow_dist', group: G + 'graphics', key: 'shadowDist', values: vals('shadow_dist', ...Object.keys(SHADOW_K)), get: () => shadowOf(Settings.v),
       onReset: () => { delete Settings.v.shadowDist; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
+    // How strong the colour grade by hour and weather is (three/look.js gradeAt): golden dusks, blue nights, grey rain
+    { id: 'grading', group: G + 'graphics', key: 'grading', values: vals('grading', ...Object.keys(GRADE_K)), get: () => gradingOf(Settings.v), def: 'normal', show: () => MENU() && !apagada('gradacion') },
     // (read once at start: they take effect on the next reload)
     { id: 'detail', group: G + 'graphics', key: 'detail', values: vals('detail', 'normal', 'low'), get: () => (Settings.v.detail === 'low' ? 'low' : 'normal'), def: 'normal',
       desc: onReload('detail', () => (Settings.v.detail === 'low') === LOW_NOW), off: forced('q', () => enUrl('q')), show: MIX },

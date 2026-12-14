@@ -7457,5 +7457,12 @@
  "rentout.knock_none": "No contesta nadie…",
  "rentout.knock_late": "{name} (desde dentro): ¡Son horas de dormir! Vuelve mañana.",
  "rentout.knock_in": "{name}: ¡Voy! … ¡Pasa, pasa!",
- "rep.why.trespass": "Meterse en casa ajena sin permiso"
+ "rep.why.trespass": "Meterse en casa ajena sin permiso",
+ "gui.settings.row.preset.ultra": "Ultra",
+ "gui.settings.row.refl.ultra": "Ultra (256)",
+ "gui.settings.row.grading": "Corrección de color",
+ "gui.settings.row.grading.off": "No",
+ "gui.settings.row.grading.soft": "Suave",
+ "gui.settings.row.grading.normal": "Normal",
+ "gui.settings.desc.grading": "Cuánto sigue el color a la hora y al tiempo: atardeceres cálidos, noches azuladas, lluvia y niebla más grises. Sin ella se ven los colores tal cual; no cuesta nada en ningún caso."
 }

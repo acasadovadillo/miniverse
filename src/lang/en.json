@@ -7106,5 +7106,12 @@
  "rentout.knock_none": "Nobody answers…",
  "rentout.knock_late": "{name} (from inside): It's late! Come back tomorrow.",
  "rentout.knock_in": "{name}: Coming! … Come in, come in.",
- "rep.why.trespass": "Walking into somebody's home uninvited"
+ "rep.why.trespass": "Walking into somebody's home uninvited",
+ "gui.settings.row.preset.ultra": "Ultra",
+ "gui.settings.row.refl.ultra": "Ultra (256)",
+ "gui.settings.row.grading": "Colour grading",
+ "gui.settings.row.grading.off": "Off",
+ "gui.settings.row.grading.soft": "Subtle",
+ "gui.settings.row.grading.normal": "Normal",
+ "gui.settings.desc.grading": "How much the colour follows the hour and the weather: warm dusks, cool blue nights, greyer rain and fog. Off shows the plain colours; it costs nothing either way."
 }
