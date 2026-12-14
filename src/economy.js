@@ -223,6 +223,9 @@ let stallLows = null;   // id → [Rosa's price, the hamlets' least, the other s
 // of HAMLET_LOW; null, none: ?aldeasvivas=0, as before)
 let hamletLow = null;
 export const setHamletLow = f => { hamletLow = f; stallLows = null; };
+// (Rosa's goods that the hamlets send the village, hamletlife.js: the least factor its stock can take off them; null, none)
+let villageLow = null;
+export const setVillageLow = f => { villageLow = f; stallLows = null; };
 // The least one can be bought for at any stall, with those discounts, rounded as the shop rounds (Infinity: no stall sells it).
 // The pedlar's goods are left out: they change by the day and always cost more than buyPrice (travellers.js goodsOf)
 export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
@@ -234,7 +237,7 @@ export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
       for (const e of S.stock) {
         if (!e.id || e.refill || !ITEMS[e.id]) continue;
         const L = stallLows.get(e.id) || [Infinity, Infinity, Infinity];
-        L[i] = Math.min(L[i], (e.price ?? buyPrice(e.id)) * (i === 1 && hamletLow ? hamletLow(sid, e.id) : 1));
+        L[i] = Math.min(L[i], (e.price ?? buyPrice(e.id)) * (i === 1 && hamletLow ? hamletLow(sid, e.id) : 1) * (i === 0 && villageLow ? villageLow(e.id) : 1));
         stallLows.set(e.id, L);
       }
     }

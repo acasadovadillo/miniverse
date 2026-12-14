@@ -17,6 +17,7 @@ import { ROUTINES, placeAt, idNum, didToday } from './routines.js';
 import { involved } from './gossip.js';
 import { kindsOf } from './rumours.js';
 import { tomorrowsWeather } from './talktopics.js';
+import { villageNews } from './hamletlife.js';
 import { madridMs, WEATHERS, wxKind } from './time.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
@@ -97,6 +98,7 @@ export class Chatter {
     if (kindsOf(a).length) list.push(['rumour', 0.5]);   // (with no place to tell of, or one overheard today already: their work)
     const did = didToday(a, ms);   // (what they did today of their week: rhythms.js)
     if (did && has(`npc.pair.did.${did}`)) list.push(['did', 2]);
+    if (villageNews(g.days.realDay)) list.push(['trade', 1.5]);   // (a cart from the hamlets came in, or something is short: hamlettrade.js)
     let left = r * list.reduce((s, x) => s + x[1], 0), k = 0;
     while (k < list.length - 1 && (left -= list[k][1]) >= 0) k++;
     const topic = list[k][0];
@@ -135,6 +137,9 @@ export class Chatter {
         if ((rumour = g.rumours?.offerAloud(a) || null)) { const W = g.rumours.words(rumour, this.entity(a) || undefined); text = [say(tList('npc.pair.rumour.a'), 1, { ...P, ...W }), say(all('npc.pair.rumour.b', b), 2, { ...P, ...W })]; } else text = [say(all('npc.pair.work.a', a), 1, P), say(all('npc.pair.work.b', b), 2, P)];
         break;
       case 'did': text = [say(tList(`npc.pair.did.${T.did}`), 1, P), say(all('npc.pair.did.b', b), 2, P)]; break;
+      case 'trade': { const V = villageNews(g.days.realDay);   // (worked out again: each game says it in its own words)
+        if (V) text = [say(tList(`npc.pair.trade.${V.k}`), 1, { ...P, what: V.what }), say(tList(`npc.pair.trade.b.${V.k === 'came' ? 'came' : 'short'}`), 2, { ...P, what: V.what })];
+        break; }
       case 'third': text = [say(tList(`npc.opinion.${a}.${T.of}`), 1, P), say(all('npc.pair.third.b', b), 2, { ...P, who: name(T.of) })]; break;
     }
     if (!text?.[0] || !text[1]) return null;

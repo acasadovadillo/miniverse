@@ -7389,5 +7389,11 @@
  "rentout.sign_big": "Ese tejado es demasiado grande para que nadie lo alquile como casa.",
  "rentout.sign_taken": "Parte de esa casa ya está alquilada.",
  "coach.tt.on_foot": "{place}, por {hamlet}, y luego {km} km a pie",
- "coach.tt.shared": "En partida compartida el reloj no salta: la diligencia sale ya y no pasa el tiempo."
+ "coach.tt.shared": "En partida compartida el reloj no salta: la diligencia sale ya y no pasa el tiempo.",
+ "hamlet.trade.why.snow": "una nevada fuerte en el camino",
+ "npc.pair.trade.came": ["Esta mañana ha llegado un carro de las aldeas con {what, lower}.", "Hoy han descargado {what, lower} de las aldeas. Rosa estará contenta."],
+ "npc.pair.trade.short_new": ["En el pueblo andamos cortos de {what, lower}. El carro de las aldeas viene con retraso.", "Dice Rosa que casi no le queda {what, lower}."],
+ "npc.pair.trade.short": ["Seguimos cortos de {what, lower}. De las aldeas no ha venido nada.", "Ya van días sin que llegue {what, lower}. Rosa lo cobra algo más caro."],
+ "npc.pair.trade.b.came": ["Ya era hora. Ahora se calmarán los precios.", "Bien. Rosa lo estaba cobrando más caro.", "A ver si dura la semana."],
+ "npc.pair.trade.b.short": ["Los caminos, como siempre. Ya llegará.", "Nos apañaremos hasta que venga el carro.", "Pues costará un poco más una temporada."]
 }

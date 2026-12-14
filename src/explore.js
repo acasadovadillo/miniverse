@@ -13,7 +13,8 @@ import { placeBoxes, bounds, solidsOf, hull } from './world/fit.js';
 import { torParts, greatR } from './world/treedims.js';
 import { B, WATER_Y } from './world/biomes.js';
 import { residentsOf, updateResidents, talkTo } from './hamletfolk.js';
-import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote } from './hamletlife.js';
+import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote, villageItemBuyK, villageItemSellK } from './hamletlife.js';
+import { tradeWith } from './hamlettrade.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
@@ -75,6 +76,7 @@ class Clear {
 export class Explore {
   constructor(game) {
     this.game = game;
+    tradeWith(game);             // (the hamlets' trade reads the world's weather from it: hamlettrade.js)
     this.cache = new Map();      // "cx,cy" → the place there, a bare clearing ({ pad: true }) or null
     this.layer = { add: (cx, cy, d, out) => this.addContent(cx, cy, d, out), hides: o => this.hides(o), far: (cx, cy) => this.farTree(cx, cy), farV: () => this.version, pad: (x, y) => this.padDist(x, y), padTo: (x, y, h, curve) => this.padTo(x, y, h, curve), padSig: () => this.version, padNear: (x0, y0, x1, y1) => this.padNear(x0, y0, x1, y1), blocks: (tx, ty) => this.blocks(tx, ty), baseAt: (layer, tx, ty) => this.baseAt(layer, tx, ty), lvlAt: (x, y, tx, ty) => this.lvlAt(x, y, tx, ty), deckAt: (x, y) => this.deckAt(x, y) };
     this.plans = new Map();      // what each place of now is laid out like (hamlets.js), by its key
@@ -702,9 +704,10 @@ export class Explore {
   }
   // The price factor of the shop that is open (ui/shop.js): of item, if given, what it sells cheaper or on its market day (and,
   // hamlettrade.js, by its stock today)
-  shopFactor(id, item) { const K = this.shopK; return K?.id !== id ? 1 : K.sp && item ? K.k * buyK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : K.k; }
+  // (Rosa's: the goods the hamlets send the village, a little by the village's stock of them; hamlettrade.js villageStock)
+  shopFactor(id, item) { if (id === 'rosa') return item ? villageItemBuyK(item, this.game.days?.realDay) : 1; const K = this.shopK; return K?.id !== id ? 1 : K.sp && item ? K.k * buyK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : K.k; }
   // …and on what it buys from you: what it lacks, and on its market day (1: as before)
-  sellFactor(id, item) { const K = this.shopK; return K?.id === id && K.sp && item ? sellK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : 1; }
+  sellFactor(id, item) { if (id === 'rosa') return item ? villageItemSellK(item, this.game.days?.realDay) : 1; const K = this.shopK; return K?.id === id && K.sp && item ? sellK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : 1; }
   // The line under its shop: what is cheap there, what it wants and its market ('' none)
   shopNote(id) { const K = this.shopK; return K?.id === id && K.sp ? lifeNote(K.sp, K.poi, this.game.days) : ''; }
 
