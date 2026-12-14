@@ -19,8 +19,8 @@ const FAR = 70, MOVE = 30, WATER_K = 0.6, GLOSS = 0.42, GLOSS_REFL = 0.28;
 // userData.reflK (as userData.env, which engine.js setEnv dims with the sky); added: how many were ever marked
 const MATS = [];
 let added = 0;
-const OURS = new WeakSet();
-let TOOL_PROTO = null;   // (a metal tool's head, for prewarm: kept, see there)   // (the ones whose userData.env was set here, to be taken back)
+const OURS = new WeakSet();   // (the ones whose userData.env was set here, to be taken back)
+let TOOL_PROTO = null;   // (a metal tool's head, for prewarm: kept, see there)
 // Marks a MeshStandardMaterial as shiny (k: its reflection at full day, 0..1). Nothing with the switch off. Returns it
 export function reflective(m, k) {
   if (!REFL_ON || !m?.isMeshStandardMaterial || m.userData.env != null || m.userData.reflK != null) return m;
