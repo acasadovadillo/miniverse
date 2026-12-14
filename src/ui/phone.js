@@ -117,8 +117,18 @@ export function openPhone(game, phone) {
     return `<div style="font:600 15px var(--font-ui,sans-serif);margin-bottom:6px">${esc(T.label())}</div>` +
       row(esc(t('phone.clock.now')), `<b>${wx(w)}</b>`) +
       (S ? row(esc(t('phone.clock.sun')), `<b>${hm(S.rise)} · ${hm(S.set)}</b>`) : '') +
-      row(esc(t('phone.clock.tomorrow')), `<b>${am === pm ? wx(am) : `${wx(am)} → ${wx(pm)}`}</b>`) +
+      row(esc(t('phone.clock.tomorrow')), `<b>${am === pm ? wx(am) : `${wx(am)} → ${wx(pm)}`}</b>`) + rentRows() +
       `<div class="ph-dim" style="margin-top:6px;font-size:12px">${esc(t('phone.clock.note'))}</div>`;
+  }
+  // (rent.js: when the inn's room by the week and the flat are due, and what is owed)
+  function rentRows() {
+    const R = game.rent;
+    if (!R) return '';
+    const due = (left, debt) => debt > 0 ? t('phone.clock.rent_owed', { n: debt }) : left > 1 ? t('phone.clock.rent_in', { n: left }) : left === 1 ? t('phone.clock.rent_tomorrow') : t('phone.clock.rent_due');
+    let out = '';
+    if (R.roomOn() || R.roomDebt > 0) out += row(esc(t('phone.clock.rent_room')), `<b>${esc(due(R.roomLeft(), R.roomDebt))}</b>`);
+    if (R.flatOn() || R.flatDebt > 0) out += row(esc(t('phone.clock.rent_flat')), `<b>${esc(due(R.flatLeft(), R.flatDebt))}</b>`);
+    return out;
   }
   function contactRows() {
     const list = phone.contacts();

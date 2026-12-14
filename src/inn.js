@@ -38,7 +38,7 @@ export class Inn {
   owedDays() { return this.lodger ? Math.min(LODGE.CAP, Math.max(0, this.today - this.paidTo)) : 0; }
   owed() { return this.owedDays() * LODGE.RENT; }
   // Which room is yours tonight: the lodger's, or the one rented
-  myRoom() { if (this.lodger) return INN.rooms[0]; if (this.night === this.nightKey) return INN.rooms[1]; return null; }
+  myRoom() { if (this.lodger) return INN.rooms[0]; if (this.night === this.nightKey || this.game.rent?.roomOn()) return INN.rooms[1]; return null; }   // (rent.js: or rented by the week)
 
   // ---------- the errand pays the room (missions.js settle) ----------
   jobDone(giver) {
@@ -153,7 +153,7 @@ export class Inn {
 const anselmo = c => c.id === 'anselmo' && !c.cold && !!c.game.inn;
 talkOptions.add({ id: 'inn_meal', order: 21, when: c => anselmo(c) && c.game.inn.meal !== c.game.inn.today, label: () => t('inn.meal_ask', { n: LODGE.MEAL }), run: c => c.talk.say(c.id, [c.game.inn.meal_()]) });
 talkOptions.add({ id: 'inn_pay', order: 22, when: c => anselmo(c) && c.game.inn.owed() > 0, label: c => t('inn.pay_ask', { n: c.game.inn.owed() }), run: c => c.talk.say(c.id, [c.game.inn.pay()]) });
-talkOptions.add({ id: 'inn_rent', order: 22, when: c => anselmo(c) && !c.game.inn.lodger && c.game.inn.night !== c.game.inn.nightKey, label: () => t('inn.rent_ask', { n: LODGE.NIGHT }), run: c => c.talk.say(c.id, [c.game.inn.rent()]) });
+talkOptions.add({ id: 'inn_rent', order: 22, when: c => anselmo(c) && !c.game.inn.lodger && c.game.inn.night !== c.game.inn.nightKey && !c.game.rent?.roomOn(), label: () => t('inn.rent_ask', { n: LODGE.NIGHT }), run: c => c.talk.say(c.id, [c.game.inn.rent()]) });
 talkOptions.add({ id: 'inn_room', order: 23, when: c => anselmo(c) && c.game.inn.lodger, label: () => t('inn.room_ask'), run: c => c.talk.say(c.id, [t('inn.room_tell', { n: LODGE.RENT, days: LODGE.LIMIT, owed: c.game.inn.owed() })]) });
 // ---------- Nilo sells the house north of the square (game.buyHouse) ----------
 talkOptions.add({ id: 'house_buy', order: 59, when: c => c.id === 'nilo' && !c.cold && !!c.game.house?.lodger && !c.game.house.built && !c.game.live?.guest, label: () => t('inn.house_ask', { n: LODGE.HOUSE }), run: c => ({ modal: true, open: () => c.game.buyHouse() }) });
