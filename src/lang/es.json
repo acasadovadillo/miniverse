@@ -6735,5 +6735,11 @@
  "wear.fall_broke_many": "Se te han roto {n} cosas frágiles en la caída",
  "horse.shies": "¡{name} se aparta de un salto!",
  "horse.balks": "{name} se niega a seguir.",
- "horse.bolts": "¡{name} sale disparado unos metros!"
+ "horse.bolts": "¡{name} sale disparado unos metros!",
+ "reptiles.crab.catch": "Coger el cangrejo",
+ "reptiles.crab.dig": "Desenterrar el cangrejo",
+ "reptiles.crab.caught": "Cangrejo cogido",
+ "reptiles.crab.escaped": "El cangrejo se ha escapado",
+ "reptiles.viper.bit": "¡Te ha mordido una víbora!",
+ "reptiles.scorpion.stung": "¡Te ha picado un escorpión!"
 }
