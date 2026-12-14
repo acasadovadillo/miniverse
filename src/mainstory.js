@@ -36,18 +36,22 @@
 // Epilogue (tale4, once chapter 4 is done): Tomás lives in the village again. By day (WORK_H) he mends boats at the jetty's
 // shore end (the dock), in the evening he sits at the plaza, at night he sleeps in the room over the tavern (not drawn). E: a
 // few rotating lines about the past and thanks; at the jetty, once a real week, a small paid job (JOBS: planks, rope, charcoal
-// for the pitch pot): taken, kept in the save until you bring it (job), and the week it was paid (jobW).
+// for the pitch pot): taken, kept in the save until you bring it (job), and the week it was paid (jobW). Some weeks the job is
+// an oar he mended, for the fisherman of the nearest coastal hamlet you know: he hands it over, you give it to any of its folk
+// (hamletfolk.js talkTo → folkTalk), and he pays you when you are back at the jetty. Once, his boat keel up on its trestles
+// (three/places3d.js boat_trestles, B › Outside too) is put by the jetty if the ground there is free (trestles: tried).
 // Switch: tale4 (?tale4=0: no chapter 4, no Tomás drawn; a step4 in a save is kept as it is)
 // Switch: historia (?historia=0: nothing starts, is shown or offered; a chapter of a save is kept as it is)
 // Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name },
 //   step2?: chapter 2's step or 'done' (only once step is 'done'; a save without it starts chapter 2 at its first step),
 //   step3?: chapter 3's step or 'done' (only once step2 is 'done'), choice?: 'law' | 'hide', far?: { x, y, key, kind, name },
 //   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice),
-//   job?: { w, item, n, pay } (Tomás's job taken), jobW?: the real week the last one was paid }
+//   job?: { w, item, n, pay, to?: { x, y, key, kind, name } (the oar's hamlet), given?: true (the oar handed over) } (Tomás's
+//   job taken), jobW?: the real week the last one was paid, trestles?: 1 (his boat on its trestles tried by the jetty) }
 import { talkOptions } from './talk.js';
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
-import { CENTER, TAVERN, DOCK } from './world/village.js';
+import { CENTER, TAVERN, DOCK, townDigWhy, isGrass } from './world/village.js';
 import { nearX } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
@@ -77,9 +81,12 @@ const NOTARY_H = [7, 13], NOTARY_WAIT = 20;   // (the local hours Valcárcel's c
 const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   // (local hours: Tomás at the plaza, at his workshop; m)
 // (Tomás: grey-haired, careful hands, a carpenter's clothes; the same in every game)
 const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4;   // (epilogue: his hours at the jetty; the rotating lines at each place)
-const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }];
+const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }, { id: 'oar', item: 'oar', n: 1, pay: 85 }];
+// (his boat on its trestles: tried from this near the jetty (m), at the first of these spots [x, y, yaw] that is free)
+const TRESTLE_NEAR = 40, TRESTLE_SPOTS = [[24.4, 32.8, 0], [24.4, 28.2, 0], [22.8, 30.5, Math.PI / 2], [22.6, 33.2, Math.PI / 2]];
 const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);
-const okJob = v => isMap(v) && Number.isFinite(v.w) && JOBS.some(J => J.item === v.item) && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.pay) && v.pay >= 0;
+const okJob = v => isMap(v) && Number.isFinite(v.w) && JOBS.some(J => J.item === v.item) && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.pay) && v.pay >= 0
+  && (v.item !== 'oar' || (okPlace(v.to) && typeof v.to.key === 'string'));   // (the oar: with the hamlet it goes to)
 const TOMAS_LOOK = { sex: 'chico', skin: '#e8b07a', hair: '#8a8480', eyes: '#3a2a1e', cloth: '#6f5c48', pants: '#4a3f33', hairStyle: 'corto', outfit: 'larga' };
 const SHOWN3 = new Set(['road', 'folk', 'workshop', 'account', 'notary', 'law', 'hide', 'done']);
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -105,9 +112,10 @@ export class MainStory {
     this.raw4 = this.step3 === 'done' && s?.step4 !== undefined ? s.step4 : null;   // (as it came: with tale4 off it is written back untouched)
     const L4 = this.list4;
     this.step4 = ON4 && this.step3 === 'done' && (STEPS4.includes(s.step4) || s.step4 === 'done') ? (s.step4 === 'done' || L4.includes(s.step4) ? s.step4 : L4[0]) : null;
-    this.job = s && okJob(s.job) ? { w: s.job.w, item: s.job.item, n: s.job.n, pay: s.job.pay } : null;
+    this.job = s && okJob(s.job) ? { w: s.job.w, item: s.job.item, n: s.job.n, pay: s.job.pay, ...(s.job.item === 'oar' && { to: { ...s.job.to } }), ...(s.job.given === true && { given: true }) } : null;
     this.jobW = Number.isFinite(s?.jobW) ? s.jobW : null;
-    this.rawJob = s ? { job: s.job, jobW: s.jobW } : null;   // (as they came: with tale4 off they are written back untouched)
+    this.trestles = !!s?.trestles;
+    this.rawJob = s ? { job: s.job, jobW: s.jobW, trestles: s.trestles } : null;   // (as they came: with tale4 off they are written back untouched)
     if (this.tomas) this.tomas.shown = false;
     this.tomasAt = null; this.lifeI = null;
     this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false; this.early = null;
@@ -118,8 +126,8 @@ export class MainStory {
     out.tale = { step: this.step, docs: [...this.docs], since: this.since, ...(this.hamlet && { hamlet: this.hamlet }), ...(this.light && { light: this.light }), ...(this.step2 && { step2: this.step2 }),
       ...(this.step3 && { step3: this.step3 }), ...(this.choice && { choice: this.choice }), ...(this.far && { far: this.far }),
       ...(ON4 ? this.step4 && { step4: this.step4 } : this.raw4 !== null && { step4: this.raw4 }),
-      ...(ON4 ? { ...(this.job && { job: { ...this.job } }), ...(this.jobW !== null && { jobW: this.jobW }) }
-        : { ...(this.rawJob?.job !== undefined && { job: this.rawJob.job }), ...(this.rawJob?.jobW !== undefined && { jobW: this.rawJob.jobW }) }) };
+      ...(ON4 ? { ...(this.job && { job: { ...this.job } }), ...(this.jobW !== null && { jobW: this.jobW }), ...(this.trestles && { trestles: 1 }) }
+        : { ...(this.rawJob?.job !== undefined && { job: this.rawJob.job }), ...(this.rawJob?.jobW !== undefined && { jobW: this.rawJob.jobW }), ...(this.rawJob?.trestles !== undefined && { trestles: this.rawJob.trestles }) }) };
   }
   // (chapter 2 once chapter 1 is done and it has started, chapter 3 the same after 2; now: the step of the chapter being played)
   get two() { return this.step === 'done' && !!this.step2; }
@@ -227,6 +235,7 @@ export class MainStory {
     if (!this.active) {   // (the epilogue: Tomás's job taken, until it is brought)
       const J = ON4 && this.on && this.step4 === 'done' ? this.job : null;
       if (!J || (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S)) return '';
+      if (J.to) return `${t('tale3.tomas')}: ${J.given ? t('tale4.job.line_back') : t('tale4.job.line_oar', { place: this.placeName(J.to) })}`;   // (the oar)
       return `${t('tale3.tomas')}: ${t('tale4.job.line', { n: J.n, item: noun('item', J.item) })} · ${Math.min(g.inv?.count(J.item) || 0, J.n)}/${J.n}`;
     }
     if (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S) return '';
@@ -240,6 +249,7 @@ export class MainStory {
     this.checkT = CHECK_S;
     this.tendTomas();
     if (g.mode !== 'play' || g.busy || g.talk?.on || g.scene !== g.world || g.vehicles?.seat) return;   // (not at the wheel: a scene waits until you get out)
+    if (ON4 && this.step4 === 'done' && !this.trestles) this.tendTrestles();
     if (!this.step) { this.maybeStart(); return; }
     if (this.step === 'done' && !this.step2) { if (g.time - this.sayT >= CH2_WAIT) this.go(this.here(TALKS[STEPS2[0]]) ? STEPS2[0] : this.after(STEPS2[0]), true); return; }   // (chapter 2, a little after the first)
     if (this.step2 === 'done' && !this.step3) { if (g.time - this.sayT >= CH2_WAIT) this.go(STEPS3[0], true); return; }   // (chapter 3, the same)
@@ -410,6 +420,14 @@ export class MainStory {
     await hud.say(T.name, t(`tale4.life.${at}_${i}`, { name }).split(' | '), { e: T });
     if (at !== 'shore') return;
     const J = this.job;
+    if (J?.to) {   // (the oar: not yet with its fisherman, or handed over and paid here)
+      if (!J.given) { await hud.say(T.name, [t('tale4.job.oar_short', { place: this.placeName(J.to) })], { e: T }); return; }
+      g.addMoney(J.pay);
+      this.job = null; this.jobW = wk;
+      Audio.unlock?.(); g.onSave?.();
+      await hud.say(T.name, t('tale4.job.oar_paid', { n: J.pay, name }).split(' | '), { e: T });
+      return;
+    }
     if (J) {
       const item = noun('item', J.item), have = g.inv?.count(J.item) || 0;
       if (have < J.n) { await hud.say(T.name, [t('tale4.job.short', { item, n: J.n - have })], { e: T }); return; }
@@ -423,13 +441,59 @@ export class MainStory {
       return;
     }
     if (this.jobW !== null && this.jobW >= wk) return;   // (one a week)
-    const D = JOBS[((wk % JOBS.length) + JOBS.length) % JOBS.length];
-    const k = await hud.ask(T.name, t(`tale4.job.ask_${D.id}`, { n: D.n, item: noun('item', D.item), pay: D.pay }), [t('tale4.job.yes'), t('tale4.job.no')]);
+    let D = JOBS[((wk % JOBS.length) + JOBS.length) % JOBS.length], to = null;
+    if (D.id === 'oar' && !(to = this.findCoast())) D = JOBS[0];   // (no coastal hamlet known yet: the boards instead)
+    const k = await hud.ask(T.name, t(`tale4.job.ask_${D.id}`, { n: D.n, item: noun('item', D.item), pay: D.pay, place: to ? this.placeName(to) : '' }), [t(to ? 'tale4.job.yes_oar' : 'tale4.job.yes'), t('tale4.job.no')]);
     if (k !== 0 || this.job) return;
-    this.job = { w: wk, item: D.item, n: D.n, pay: D.pay };
+    this.job = { w: wk, item: D.item, n: D.n, pay: D.pay, ...(to && { to }) };
+    if (to) { const left = g.inv.add('oar', 1); if (left) g.gather?.throwOut?.('oar', left); }   // (his mended oar, in your hands)
     this.sayT = g.time;   // (the quest line shows the job a while)
     g.onSave?.();
-    await hud.say(T.name, [t('tale4.job.taken')], { e: T });
+    await hud.say(T.name, [to ? t('tale4.job.taken_oar', { place: this.placeName(to) }) : t('tale4.job.taken')], { e: T });
+  }
+  // (epilogue) The nearest coastal hamlet you know (its trade, fishing: world/hamlets.js), for the oar; or null
+  findCoast() {
+    const P = this.game.places;
+    let best = null, bd = Infinity;
+    try {
+      for (const p of P?.knownPlaces?.() || []) {
+        if (p.kind !== 'aldea' || !p.form || P.planOf(p)?.specialty !== 'fishing') continue;
+        const d = Math.hypot(nearX(p.x, CENTER.x) - CENTER.x, p.y - CENTER.y);
+        if (d < bd) { bd = d; best = p; }
+      }
+    } catch (e) { reportFault(e, 'MainStory.coast'); }
+    return best ? { x: best.x, y: best.y, key: best.key, kind: best.kind, name: String(P.nameOf(best) || '') } : null;
+  }
+  // (epilogue, hamletfolk.js talkTo) The oar handed to whoever of its hamlet you talk to; paid by Tomás at the jetty
+  async folkTalk(poi, who) {
+    const g = this.game, J = this.job;
+    if (!ON4 || !this.on || this.step4 !== 'done' || !J?.to || J.given || !poi || J.to.key !== poi.key) return;
+    if (!(g.inv?.count('oar') > 0)) { await hud.say(who.name, [t('tale4.oar.none')], { e: who }); return; }
+    const k = await hud.ask(who.name, t('tale4.oar.ask'), [t('tale4.job.give'), t('tale4.job.later')]);
+    if (k !== 0 || this.job !== J || J.given || !(g.inv?.count('oar') > 0)) return;
+    g.inv.remove('oar', 1);
+    J.given = true; this.sayT = g.time;
+    Audio.blip?.(); g.onSave?.();
+    await hud.say(who.name, t('tale4.oar.thanks', { name: g.player?.name || '' }).split(' | '), { e: who });
+  }
+  // (epilogue) Tomás's boat keel up on its trestles by the jetty: once, at the first spot whose ground is free (not on a path,
+  // a neighbour's walk, a garden or a plot; nothing there), as B › Outside builds it, so it comes apart the same way
+  tendTrestles() {
+    const g = this.game, w = g.world, p = g.player;
+    if (g.live?.guest || !w?.fitFree || Math.hypot(nearX(DOCK.x0, p.x) - p.x, DOCK.y0 - p.y) > TRESTLE_NEAR) return;
+    const ground = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y), why = townDigWhy(tx, ty); return (why === 'why.dig.dock' || (!why && isGrass(x, y))) && !w.lotGate?.(tx, ty); };
+    for (const [x, y, a] of TRESTLE_SPOTS) {
+      if (Math.hypot(dxOf(x, p.x), y - p.y) < 2.6) return;   // (not on top of you: tried again when you step away)
+      let f = null;
+      const was = w.buildAnywhere;   // (the village's own rules, checked here instead: the dock's margin is his workplace)
+      try { w.buildAnywhere = true; f = w.fitFree('boat_trestles', x, y, a, 0, p); } catch (e) { reportFault(e, 'MainStory.trestles'); } finally { w.buildAnywhere = was; }
+      if (!f?.ok || !f.anchor || Math.hypot(f.cx - (DOCK.x0 - 0.9), f.cy - (DOCK.y0 + 0.5)) < 1.8) continue;   // (and clear of where he stands)
+      if (![[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].every(([i, j]) => ground(f.cx + i, f.cy + j))) continue;
+      w.placeFree('boat_trestles', f);
+      break;
+    }
+    this.trestles = true;   // (once: with no free ground by the jetty, none)
+    g.onSave?.();
   }
   // (chapter 2) The night watch at the cove: Marta and her lantern, and the envelope she has kept
   async cove() {

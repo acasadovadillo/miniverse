@@ -530,6 +530,11 @@ export const FIRE_FUEL = { campfire: ['madera', 1], brazier: ['madera', 1], char
 export const PLACE_ITEMS = Object.fromEntries(['tent', 'campfire', 'brazier', 'signpost', 'stone_bench', 'stone_trough', 'jetty', 'stone_bridge', 'timber_bridge', 'bell_frame', 'lighthouse', 'lighthouse_stone', 'lighthouse_black', 'net_rack', 'fish_rack', 'hide_rack', 'log_pile', 'firewood', 'plank_stack', 'sawpit', 'chop_block', 'charcoal_clamp', 'charcoal_heap', 'hayrick', 'hay_pile', 'ore_cart', 'rail', 'spoil_heap', 'mine_front', 'crypt_hatch', 'beached_up', 'beached_trestle', 'beached_side', 'beached_keel', 'beached_buried', 'beached_hull', 'pennant', 'post_lantern', 'ivy', 'sand_drift', 'salt_lick'].map(id => [id, { place: 'furniture' }]));
 Object.assign(ITEMS, PLACE_ITEMS);
 defineNames(PLACE_ITEMS, 'item');
+// (the main story's epilogue, mainstory.js: Tomás's work at the jetty. A spare oar, made at the workbench, and the rowing boat keel up
+// on its trestles, B › Outside; built and crafted only with ?tale4 on, always known so a save with them loads)
+const TALE4_ITEMS = { oar: { stack: 2 }, boat_trestles: { place: 'furniture' } };
+Object.assign(ITEMS, TALE4_ITEMS);
+defineNames(TALE4_ITEMS, 'item');
 // ---------- The garden (docs/planes/realismo/PLAN-R2-huerto.md): straw, from wheat cut with the scythe; on tilled soil it keeps
 // the water in (farm.js, mulch) ----------
 // Compost (abono: its old id) feeds the soil, and so does the manure of the stables (soil.js); the bin makes it

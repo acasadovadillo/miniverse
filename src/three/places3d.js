@@ -736,6 +736,14 @@ const PROPS = {
   // ---------- what else the places have, for anyone to build ----------
   mine_front(m) { PROPS.mine_mouth(m); },   // (the mouth of a mine, with no mine behind)
   beached_up(m) { beached(m, 'up', '1'); }, beached_trestle(m) { beached(m, 'trestle', '1'); }, beached_side(m) { beached(m, 'side', '1'); }, beached_keel(m) { beached(m, 'keel', '2'); }, beached_buried(m) { beached(m, 'buried', '3'); }, beached_hull(m) { beached(m, 'hull', '1'); },
+  // A small rowing boat keel up on two trestles, being mended (Tomás's work at the jetty, mainstory.js; anyone's too): the hull
+  // and the tar pot of the trestled boat above, a new oar in pale wood leant on the near trestle and two fresh planks at its foot
+  boat_trestles(m) {
+    beached(m, 'trestle', '2');
+    oar(m, [-0.66, 0.68, -0.5], [-0.74, 0.22, -1.15], 'splitWood');   // (its loom on the trestle's beam end, its blade on the ground)
+    m.box('splitWood', -1.02, 0, 0.55, -0.76, 0.035, 1.35).box('splitWood', -0.99, 0.035, 0.6, -0.8, 0.07, 1.32);
+    m.solids = [[-1.02, 0, -1.5, 0.98, 1.3, 1.35]];
+  },
   // A pole with its pennant, half furled
   pennant(m) {
     for (let i = 0; i < 5; i++) pebble(m, 'crag', Math.cos(i * 1.26) * 0.15, 0.05, Math.sin(i * 1.26) * 0.15, 0.12, 0.09, 0.1, i);

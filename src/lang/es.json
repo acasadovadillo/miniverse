@@ -7419,5 +7419,19 @@
  "reptiles.frog.taken": "Una rana: demasiado pequeña para valer nada",
  "reptiles.seal.taken": "Foca cazada: la grasa y la piel",
  "reptiles.arctic_fox.taken": "Zorro ártico cazado: su piel de invierno",
- "reptiles.ibex.taken": "Cabra montés cazada"
+ "reptiles.ibex.taken": "Cabra montés cazada",
+ "item.oar": "Remo",
+ "item.oar.desc": "Un remo de fresno, la pala y el guion de una pieza. De repuesto para una barca de remos, o para devolvérselo a quien rompió el suyo.",
+ "item.boat_trestles": "Barca en reparación",
+ "item.boat_trestles.desc": "Una barca de remos pequeña quilla arriba sobre dos caballetes, con su caldero de brea, un remo nuevo y dos tablas recién cortadas. De adorno: no flota.",
+ "tale4.job.ask_oar": "Un pescador de {place} me dejó este remo con la pala rajada. Ya está arreglado, pero no puedo dejar las barcas. ¿Se lo llevas? Dáselo a cualquiera de allí; saben de quién es. {pay} monedas cuando vuelvas.",
+ "tale4.job.yes_oar": "Se lo llevo",
+ "tale4.job.taken_oar": "Toma. Cuidado con la pala, que la cola es de ayer. A {place}, y luego vuelves aquí.",
+ "tale4.job.oar_short": "El remo todavía tiene que llegar a {place}. Si lo has perdido, en cualquier banco de carpintero se hace otro con un par de tablas.",
+ "tale4.job.oar_paid": "¿Ya lo tiene? Bien. Mañana salen al alba, entonces. | Toma: {n} monedas. La semana que viene habrá otra cosa, {name}.",
+ "tale4.job.line_oar": "lleva el remo arreglado a {place}",
+ "tale4.job.line_back": "el remo entregado: vuelve al embarcadero",
+ "tale4.oar.none": "¿El remo de Tomás? No lo traes encima. Nos apañaremos con el viejo un tiempo más.",
+ "tale4.oar.ask": "¿Es el remo que arregló Tomás? ¿Se lo das?",
+ "tale4.oar.thanks": "Ese es, ya no tiene la raja. Siempre trabajó bien. | Dale las gracias, {name}. Le pagaré cuando baje al pueblo."
 }
