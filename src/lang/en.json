@@ -6711,5 +6711,21 @@
  "tale.doc.sister.title": "Tomás's letter to his sister",
  "tale.doc.sister": "Remedios: if this reaches you, don't believe what they say. I haven't drowned and I haven't run from the debt. | To pay Mora I have been unloading crates for him on Thursday nights, at the cove below the lighthouse. Coffee and tobacco, he said, and I didn't ask. | Last Thursday a crate split open. It wasn't coffee. Tomorrow I am going to the guard. | I have written everything in the book: dates, boats, names. If anything happens to me, it is where the keeper keeps his light. Don't come looking for me. — Tomás",
  "tale.doc.ledger.title": "Tomás Ferrer's ledger",
- "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»"
+ "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»",
+ "phone.app.tow": "Tow truck",
+ "phone.map.zoom_in": "Zoom in",
+ "phone.map.zoom_out": "Zoom out",
+ "phone.tow.none": "None of your vehicles is kept in a garage. Shut one in yours first.",
+ "phone.tow.at_home": "In the garage",
+ "phone.tow.call": "Tow it home ({n} coins)",
+ "phone.tow.call_free": "Tow it home",
+ "phone.tow.note": "The truck takes a while to come and is paid when it leaves the vehicle in your garage.",
+ "phone.tow.busy": "The tow truck is already on its way for your {name}.",
+ "phone.tow.home": "Your {name} is already at the garage.",
+ "phone.tow.driven": "Somebody is driving your {name}.",
+ "phone.tow.poor": "The tow costs {n} coins and you don't have them.",
+ "phone.tow.ordered": "Tow service: «We'll pick up your {name} and leave it in your garage. {n} coins on delivery.»",
+ "phone.tow.coming": "The tow truck is on its way for your {name}.",
+ "phone.tow.failed": "The tow truck couldn't bring your {name} home. Nothing to pay.",
+ "phone.tow.done": "The tow truck left your {name} in the garage ({n} coins)."
 }

@@ -13,6 +13,7 @@ import { foodDef } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
 import { t, noun } from '../i18n.js';
 import { wearWord } from '../worntool.js';
+import { batBar } from './phone.js';   // (the phone's battery on its slot)
 
 const $ = id => document.getElementById(id);
 
@@ -41,6 +42,7 @@ function paint(el, s) {
   wearBar(el, s);
   sipsBar(el, s);
   tearBar(el, s);
+  batBar(el, s);
   catchMark(el, s);
 }
 // A worn tool's word after its uses, ' · Worn' ('' when it does not apply: worntool.js)

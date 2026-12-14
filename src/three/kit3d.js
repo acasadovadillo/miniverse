@@ -157,6 +157,25 @@ export function paperMapModel(open) {
   ]);
   return shared(PAPER_GEO);
 }
+// The mobile phone in the hand (phone.js): a thin dark slab along +y from the grip, its glass on the face that is read (+x, as
+// the paper map's); its screen open, a lit pane over the glass (a basic material: it glows at night). Made once, never released
+let PHONE_GEO = null, PHONE_LIT = null;
+const PHONE_SCREEN = new THREE.MeshBasicMaterial({ color: '#a9d6f7' });
+export function phoneModel(on) {
+  if (!PHONE_GEO) PHONE_GEO = mergeParts([
+    box('#1c1e22', -0.0045, -0.02, -0.036, 0.0045, 0.13, 0.036, 0.004),      // the body
+    box('#0a0c0f', 0.0035, -0.008, -0.032, 0.0052, 0.12, 0.032, 0.001),      // its glass
+    box('#3a3d42', -0.0058, 0.09, -0.012, -0.004, 0.115, 0.012, 0.001),      // the camera on the back
+  ]);
+  const g = shared(PHONE_GEO);
+  if (on) {
+    PHONE_LIT ||= new THREE.BoxGeometry(0.0008, 0.122, 0.06);
+    const o = new THREE.Mesh(PHONE_LIT, PHONE_SCREEN);
+    o.position.set(0.0056, 0.056, 0); o.userData.shared = true;
+    g.add(o);
+  }
+  return g;
+}
 function shared(geo) { const g = new THREE.Group(), o = new THREE.Mesh(geo, KIT_MAT); o.castShadow = true; o.userData.shared = true; g.add(o); return g; }
 
 // The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more).

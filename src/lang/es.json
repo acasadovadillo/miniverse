@@ -7056,5 +7056,21 @@
  "tale.doc.sister.title": "La carta de Tomás a su hermana",
  "tale.doc.sister": "Remedios: si te llega esto, no creas lo que digan. No me he ahogado y no he huido de la deuda. | Para pagar a Mora llevo meses descargándole cajas los jueves por la noche, en la cala de debajo del faro. Café y tabaco, me dijo, y yo no pregunté. | El jueves pasado se abrió una caja. No era café. Mañana voy a la guardia. | Lo he apuntado todo en el libro: fechas, barcas, nombres. Si me pasa algo, está donde el farero guarda su luz. No vengas a buscarme. — Tomás",
  "tale.doc.ledger.title": "El libro de cuentas de Tomás Ferrer",
- "tale.doc.ledger": "Dos años de jueves, con la letra cuidadosa de Tomás: fechas, cajas, barcas e iniciales. Las mismas una y otra vez: E. M. | Y otra, sin nombre: «el de Brotes lleva el farol». | La última anotación: «Jueves. Doce cajas. Se abrió una: fusiles, no café. Mañana, a Peral»."
+ "tale.doc.ledger": "Dos años de jueves, con la letra cuidadosa de Tomás: fechas, cajas, barcas e iniciales. Las mismas una y otra vez: E. M. | Y otra, sin nombre: «el de Brotes lleva el farol». | La última anotación: «Jueves. Doce cajas. Se abrió una: fusiles, no café. Mañana, a Peral».",
+ "phone.app.tow": "Grúa",
+ "phone.map.zoom_in": "Acercar",
+ "phone.map.zoom_out": "Alejar",
+ "phone.tow.none": "No tienes ningún vehículo guardado en un garaje. Cierra antes alguno en el tuyo.",
+ "phone.tow.at_home": "En el garaje",
+ "phone.tow.call": "Llevarlo a casa ({n} monedas)",
+ "phone.tow.call_free": "Llevarlo a casa",
+ "phone.tow.note": "La grúa tarda un rato en llegar y se paga cuando deja el vehículo en tu garaje.",
+ "phone.tow.busy": "La grúa ya va de camino a por tu {name}.",
+ "phone.tow.home": "Tu {name} ya está en el garaje.",
+ "phone.tow.driven": "Alguien está conduciendo tu {name}.",
+ "phone.tow.poor": "La grúa cuesta {n} monedas y no las tienes.",
+ "phone.tow.ordered": "Grúas: «Vamos a por tu {name} y te lo dejamos en el garaje. Son {n} monedas a la entrega».",
+ "phone.tow.coming": "La grúa va de camino a por tu {name}.",
+ "phone.tow.failed": "La grúa no ha podido llevar tu {name} a casa. No hay nada que pagar.",
+ "phone.tow.done": "La grúa ha dejado tu {name} en el garaje ({n} monedas)."
 }

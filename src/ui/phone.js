@@ -4,6 +4,9 @@
 // marks or a known place near, ui/quickplaces.js known, set with route.js: the HUD follows it), the compass (its needle to the
 // north), the clock and the weather (today's here, tomorrow's forecast) and the contacts (phone.js call). Using the phone
 // again, Esc or its button close it. On a narrow or touch screen it takes the middle of the screen.
+//   The map zooms (ZOOMS px per tile) with its − and + buttons, the mouse wheel over it or a pinch. The tow app (only with
+// ?garaje on: phone.js towList, tow) lists your vehicles kept in a garage and calls the truck for one left away.
+//   batBar: the battery on the phone's slot (the hotbar and the inventory, ui/inventory.js paint), a small bar as a tool's wear.
 import { t } from '../i18n.js';
 import { CHUNK } from '../world/gen.js';
 import { nearX, wrapIndex } from '../world/planet.js';
@@ -13,11 +16,29 @@ import { accent } from './skin.js';
 import { known } from './quickplaces.js';
 import { distText } from './compass.js';
 import { Audio } from '../audio.js';
+import { apagada } from '../opciones.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const APPS = ['map', 'route', 'compass', 'clock', 'contacts'];
-const ICONS = { map: '🗺', route: '📍', compass: '🧭', clock: '🕒', contacts: '📞' };
-const MAP_PX = 260, MAP_S = 2, FOG = '#0d1016';   // (the map's canvas; px per tile; the land not explored)
+const APPS = ['map', 'route', 'compass', 'clock', 'contacts', 'tow'];
+const ICONS = { map: '🗺', route: '📍', compass: '🧭', clock: '🕒', contacts: '📞', tow: '🚚' };
+const MAP_PX = 260, FOG = '#0d1016';   // (the map's canvas; the land not explored)
+const ZOOMS = [0.5, 1, 2, 4, 8], ZOOM0 = 2, PINCH = 1.3;   // (the map's px per tile; the first; how much a pinch spreads or closes for a step)
+const PHONE_ON = !apagada('telefono');
+// The battery left on the phone's slot: a little bar at its foot, always there (as a canteen's water), green to red. Its own
+// class, never .dur (the anvil's repair and wearOut read that as wear); styled here, index.html has no rule for it
+export function batBar(el, s) {
+  const on = PHONE_ON && s?.id === 'phone';
+  let bar = el.querySelector('.bat');
+  if (!on) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('span'); bar.className = 'bat'; bar.innerHTML = '<span></span>';
+    bar.style.cssText = 'position:absolute;left:4px;right:4px;bottom:3px;height:3px;background:rgba(0,0,0,.6);pointer-events:none';
+    bar.firstChild.style.cssText = 'display:block;height:100%';
+    el.append(bar);
+  }
+  const k = Math.max(0, Math.min(100, s.bat ?? 100)) / 100, w = `${Math.max(4, k * 100).toFixed(0)}%`;
+  if (bar.firstChild.style.width !== w) { bar.firstChild.style.width = w; bar.firstChild.style.background = `hsl(${Math.round(k * 120)}, 75%, 50%)`; }
+}
 const DIAL = 200, FAST = 250, SLOW = 1000;         // (the compass's canvas; ms between two draws of the map and the compass, of the rest)
 const CSS = `
 #phone-panel { position: fixed; right: 24px; top: 90px; z-index: 40; width: 300px; max-width: 92vw; max-height: calc(100vh - 110px); overflow: auto;
@@ -28,7 +49,9 @@ const CSS = `
 #phone-panel .ph-apps button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: #1d2229; color: inherit; font-size: 18px; cursor: pointer; }
 #phone-panel .ph-apps button.on { background: ${'var(--accent, #3a6aa8)'}; }
 #phone-panel .ph-title { font: 600 17px var(--font-title, sans-serif); letter-spacing: .03em; margin: 2px 0 8px; }
-#phone-panel canvas { display: block; margin: 0 auto; border-radius: 12px; background: ${FOG}; }
+#phone-panel canvas { display: block; margin: 0 auto; border-radius: 12px; background: ${FOG}; touch-action: none; }
+#phone-panel .ph-zoom { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+#phone-panel .ph-zoom button { min-width: 44px; font-size: 18px; }
 #phone-panel .ph-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.07); }
 #phone-panel .ph-row button, #phone-panel .ph-btn { min-height: 34px; padding: 0 12px; border: 0; border-radius: 9px; background: #26303a; color: inherit; cursor: pointer; font: inherit; }
 #phone-panel .ph-row button:hover, #phone-panel .ph-btn:hover { background: #33404d; }
@@ -42,6 +65,9 @@ const weatherName = w => { const k = `phone.weather.${w}`, s = t(k); return s ==
 
 export function openPhone(game, phone) {
   let el = null, app = 'map', timer = 0, fast = 0, said = '', canvas = null, style = null, shown = [];   // (shown: the places the route app lists)
+  let zoom = ZOOM0, pinch = 0;                 // (the map's step in ZOOMS; the fingers' spread a pinch is measured from)
+  const touches = new Map();                   // (pointer id → [x, y] of the fingers down on the map)
+  const apps = () => APPS.filter(a => a !== 'tow' || (game.garage && !game.garage.off));
   const last = { bar: '', body: '' };   // (what is shown, not to rebuild it the same)
   const heading = () => ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360;
   function bar() {
@@ -55,8 +81,10 @@ export function openPhone(game, phone) {
     if (app === 'map' || app === 'compass') {
       const off = app === 'map' && game.scene !== game.world;
       return title + (off ? `<div class="ph-dim">${esc(t('phone.map.off'))}</div>` : `<canvas width="${app === 'map' ? MAP_PX : DIAL}" height="${app === 'map' ? MAP_PX : DIAL}"></canvas>`) +
-        (app === 'map' ? `<div class="ph-dim" style="margin-top:6px;font-size:12px">${esc(t('phone.map.hint'))}</div>` : `<div data-head style="text-align:center;margin-top:6px"></div>`);
+        (app === 'map' ? (off ? '' : `<div class="ph-zoom"><button class="ph-btn" data-zoom="-1" title="${esc(t('phone.map.zoom_out'))}" aria-label="${esc(t('phone.map.zoom_out'))}">−</button><button class="ph-btn" data-zoom="1" title="${esc(t('phone.map.zoom_in'))}" aria-label="${esc(t('phone.map.zoom_in'))}">+</button></div>`) +
+          `<div class="ph-dim" style="margin-top:6px;font-size:12px">${esc(t('phone.map.hint'))}</div>` : `<div data-head style="text-align:center;margin-top:6px"></div>`);
     }
+    if (app === 'tow') return title + towRows();
     if (app === 'route') return title + routeRows();
     if (app === 'clock') return title + clockRows();
     return title + contactRows();
@@ -98,11 +126,21 @@ export function openPhone(game, phone) {
     return list.map(c => row(`${esc(c.name)} <span class="ph-dim">${'♥'.repeat(Math.min(5, Math.ceil(c.hearts / 2)))}</span>`, `<button data-call="${esc(c.id)}">${esc(t('phone.call'))}</button>`)).join('') +
       (said ? `<div class="ph-say">${esc(said)}</div>` : '');
   }
+  function towRows() {
+    const list = phone.towList(), T = phone.towing, fee = phone.towFee;
+    let out = T ? `<div class="ph-say">${esc(t('phone.tow.coming', { name: T.name }))}</div>` : '';
+    if (!list.length) out += `<div class="ph-dim">${esc(t('phone.tow.none'))}</div>`;
+    for (const c of list) {
+      const right = c.home ? `<span class="ph-dim">${esc(t('phone.tow.at_home'))}</span>` : T ? '' : `<button data-tow="${esc(c.id)}">${esc(fee ? t('phone.tow.call', { n: fee }) : t('phone.tow.call_free'))}</button>`;
+      out += row(`${esc(c.name)}${c.home ? '' : ` · <span class="ph-dim">${esc(distText(c.d))}</span>`}`, right);
+    }
+    return out + `<div class="ph-dim" style="margin-top:6px;font-size:12px">${esc(t('phone.tow.note'))}</div>` + (said ? `<div class="ph-say">${esc(said)}</div>` : '');
+  }
   // ---- the drawings ----
   function drawMap() {
     const g = game, p = g.player, W = g.world;
     if (!canvas || !p || g.scene !== W) return;
-    const c = canvas.getContext('2d'), half = MAP_PX / MAP_S / 2, x0 = p.x - half, y0 = p.y - half;
+    const MAP_S = ZOOMS[zoom], c = canvas.getContext('2d'), half = MAP_PX / MAP_S / 2, x0 = p.x - half, y0 = p.y - half;
     c.imageSmoothingEnabled = false;
     c.fillStyle = FOG; c.fillRect(0, 0, MAP_PX, MAP_PX);
     const cx0 = Math.floor(x0 / CHUNK), cy0 = Math.floor(y0 / CHUNK), cx1 = Math.floor((x0 + half * 2) / CHUNK), cy1 = Math.floor((y0 + half * 2) / CHUNK);
@@ -156,8 +194,9 @@ export function openPhone(game, phone) {
   function render() {
     if (!el) return;
     const keepScroll = el.scrollTop;
+    if (!apps().includes(app)) app = 'map';
     last.bar = bar(); last.body = body();
-    el.innerHTML = `<div class="ph-bar">${last.bar}</div><div class="ph-apps">${APPS.map(a => `<button data-app="${a}" class="${a === app ? 'on' : ''}" title="${esc(t('phone.app.' + a))}" aria-label="${esc(t('phone.app.' + a))}">${ICONS[a]}</button>`).join('')}</div><div class="ph-body">${last.body}</div><button class="ph-close" data-close title="${esc(t('phone.close'))}" aria-label="${esc(t('phone.close'))}"></button>`;
+    el.innerHTML = `<div class="ph-bar">${last.bar}</div><div class="ph-apps">${apps().map(a => `<button data-app="${a}" class="${a === app ? 'on' : ''}" title="${esc(t('phone.app.' + a))}" aria-label="${esc(t('phone.app.' + a))}">${ICONS[a]}</button>`).join('')}</div><div class="ph-body">${last.body}</div><button class="ph-close" data-close title="${esc(t('phone.close'))}" aria-label="${esc(t('phone.close'))}"></button>`;
     el.scrollTop = keepScroll;
     canvas = el.querySelector('canvas');
     draw();
@@ -180,15 +219,48 @@ export function openPhone(game, phone) {
     if (b.hasAttribute('data-clear')) { R?.clear('user'); render(); return; }
     if (b.dataset.mark != null) { const m = g.marks?.list[+b.dataset.mark]; if (m && R?.set({ x: m.x, y: m.y, kind: 'point', name: m.n || t('map.marker.' + m.g) })) { Audio.blip?.(); app = 'map'; } render(); return; }
     if (b.dataset.place != null) { const q = shown[+b.dataset.place]; if (q && R?.set({ ...q.to, name: q.name })) { Audio.blip?.(); app = 'map'; } render(); return; }
+    if (b.dataset.zoom) { zoomBy(+b.dataset.zoom); return; }
+    if (b.dataset.tow) { const r = phone.tow(b.dataset.tow); said = r.text; if (r.ok) Audio.blip?.(); else Audio.error?.(); render(); return; }
     if (b.dataset.call) { const r = phone.call(b.dataset.call); said = r.ok ? t('phone.call.says', { name: phone.contacts().find(c => c.id === b.dataset.call)?.name || '', line: r.text }) : r.text; if (!r.ok) Audio.error?.(); render(); }
   }
+  function zoomBy(d) {
+    const z = Math.max(0, Math.min(ZOOMS.length - 1, zoom + d));
+    if (z === zoom) return;
+    zoom = z; Audio.blip?.(); draw();
+  }
+  // (the wheel and the fingers over the map: the wheel a step at a time, a pinch a step each PINCH times wider or narrower)
+  function onWheel(e) {
+    if (app !== 'map' || e.target !== canvas) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.ctrlKey || Math.abs(e.deltaY) < 1) return;
+    zoomBy(e.deltaY < 0 ? 1 : -1);
+  }
+  const spread = () => { let a = null, d = 0; for (const q of touches.values()) { if (a) d = Math.hypot(q[0] - a[0], q[1] - a[1]); else a = q; } return d; };
+  function onDown(e) {
+    e.stopPropagation();
+    if (app !== 'map' || e.target !== canvas || e.pointerType === 'mouse') return;
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) pinch = spread();
+  }
+  function onMove(e) {
+    const q = touches.get(e.pointerId);
+    if (!q) return;
+    q[0] = e.clientX; q[1] = e.clientY;
+    if (touches.size !== 2 || !(pinch > 0)) return;
+    const d = spread();
+    if (d > pinch * PINCH) { zoomBy(1); pinch = d; } else if (d < pinch / PINCH) { zoomBy(-1); pinch = d; }
+  }
+  function onUp(e) { if (touches.delete(e.pointerId)) pinch = touches.size === 2 ? spread() : 0; }
   function onKey(e) { if (el && e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } }
   function open() {
     if (el || typeof document === 'undefined') return;
     if (!style) { style = document.createElement('style'); style.textContent = CSS; document.head.append(style); }
     el = document.createElement('div'); el.id = 'phone-panel'; el.className = 'panel';
     el.addEventListener('click', onClick);
-    el.addEventListener('pointerdown', e => e.stopPropagation());
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, onUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
     document.body.append(el);
     addEventListener('keydown', onKey, true);
     said = ''; render();
@@ -197,7 +269,7 @@ export function openPhone(game, phone) {
   }
   function close() {
     if (!el) return;
-    clearInterval(timer); clearInterval(fast); el.remove(); el = null; canvas = null;
+    clearInterval(timer); clearInterval(fast); el.remove(); el = null; canvas = null; touches.clear(); pinch = 0;
     removeEventListener('keydown', onKey, true);
   }
   return { open, close, get isOpen() { return !!el; } };
