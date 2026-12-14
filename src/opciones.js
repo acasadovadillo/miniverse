@@ -135,7 +135,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
   jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
   romper: null, tuberias: null, planta2: null,
-  casas: null };
+  casas: null, sonidosanimales: null };
+// The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for
 // sale here, nor where you wake chosen; a house already laid is sold as a plot is, and stays protected as the village's until it
 // is. Its record, l.h, and save.homes are kept as they are)

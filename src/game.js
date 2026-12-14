@@ -62,6 +62,7 @@ import { Down } from './down.js';
 import { Brawl } from './brawl.js';
 import { Encounters } from './encounters.js';
 import { Ambience } from './ambience.js';
+import { AnimalCalls } from './animalcalls.js';
 import { Stealth } from './stealth.js';
 import { Hats } from './hats.js';
 import { Races } from './races.js';
@@ -336,6 +337,7 @@ export class Game {
     this.travellers = this.addSystem(new Travellers(this));
     this.encounters = this.addSystem(new Encounters(this));
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
+    this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
     this.money = 0;
     this.buffs = {};             // efectos de comida: { rapido: hasta cuándo, incansable: … }
     // Slow motion (see slowScale): timeScale, where it is now; timeScaleTarget, where it goes; simScale, what the last
