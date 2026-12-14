@@ -140,7 +140,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, recompra: null };
 // More weather (ROADMAP FASE 2 «Más tipos de clima», src/moreweather.js, time.js): masclima (?masclima=0: no hail or sleet, no weather by region or biome and no afternoon change: one weather a day for everybody, as before)
 // No resale for profit (ROADMAP FASE 3 «Economía realista», src/economy.js resaleCap): reventa (?reventa=0: what Rosa, the shops, your
 // business's customers and the trades give for a thing is as before, even above what a stall sells it for, and the old stall prices)
@@ -156,6 +156,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for
 // sale here, nor where you wake chosen; a house already laid is sold as a plot is, and stays protected as the village's until it
 // is. Its record, l.h, and save.homes are kept as they are)
+// And recompra (src/lothouses.js offerSell, lots.js askSell): ?recompra=0: a guest is never offered Nilo's buying a house back, and
+// whoever decides refuses a guest's request for it (save.lotsSell is kept as it is)
 // Realistic building, part 3 (docs/planes/PLAN-construccion-realista.md §3.1): romper (?romper=0: no vehicle breaks a wooden
 // fence, no sledgehammer in the workbench's list and none knocks anything down; a fence already broken is drawn and walked as whole
 // again, and rubble left lies unseen with its materials in the chunk; src/wreck.js)

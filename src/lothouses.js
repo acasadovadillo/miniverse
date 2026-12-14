@@ -14,9 +14,11 @@
 //     chose your main house (the bed's question: «Wake up here» / «Wake up at your main house»). The maps mark your homes and your
 //     couple's (lots.js, on the maps). /tp home and coming round go to the home chosen; the main house, the inn and Nilo's
 //     house sale are as before (game.homeSpot is not changed: the children still live at the main house).
-//   - Nilo buys a home back for half of what was paid (only alone or as the host: a guest's coins would need an escrow), if its
-//     cottage still stands whole, its chest is empty and nothing else stands on its plot (cottageOnly): the deed goes, the
-//     house is for sale again. Only whoever decides, for its own deed (lots.js CLAIMS.lot_sell).
+//   - Nilo buys a home back for half of what was paid, if its cottage still stands whole, its chest is empty and nothing else
+//     stands on its plot (cottageOnly): the deed goes, the house is for sale again. Only whoever decides takes a deed away
+//     (lots.js CLAIMS.lot_sell): alone or as the host at once; a guest asks it (lots.js askSell, a claim) and its coins come
+//     with the answer, into its own save (or, cut off meanwhile, by what the deed says then: lots.js sellLimbo).
+//     ?recompra=0: a guest is never offered it, as before (RESALE_ON).
 // ?casas=0: no cottage is laid and there are no homes to wake in; a house already laid is sold as a plot is, still protected as
 // the village's until then (lots.js holderOf; their record is kept as it is).
 import { CHUNK } from './world/gen.js';
@@ -34,6 +36,7 @@ import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
 export const HOUSES_ON = !apagada('casas');
+export const RESALE_ON = !apagada('recompra');           // (a guest may sell a home back too: Homes.offerSell, lots.js askSell)
 export const HOUSE_WANT = { village: 1, wild: 2 };          // how many houses for sale there are of each kind, at most
 const SIZE = { village: [6, 6], wild: [8, 7] };              // the cottage (w along its door wall, h deep)
 const FRONT = { village: 2, wild: 3 };                       // free rows between its door and the plot's edge by the sign
@@ -190,8 +193,18 @@ export class Homes {
   }
 
   // ---------- Nilo buys a home back ----------
-  // The homes you bought yourself (not your couple's), whose cottage stands whole
-  sellable() { return this.on && !this.game.live?.guest ? this.L.rec.list.filter(l => l.h && this.L.deedOf(l)?.by === me()) : []; }
+  // The homes you bought yourself (not your couple's), whose cottage stands whole (and, a guest, none already asked for)
+  sellable() {
+    if (!this.on || (!RESALE_ON && this.game.live?.guest)) return [];
+    const L = this.L, asked = RESALE_ON && L.sells.length ? L.sells : null;
+    return L.rec.list.filter(l => l.h && L.deedOf(l)?.by === me() && !asked?.some(e => e.id === l.id));
+  }
+  // A home sold back: it is no longer where you wake nor where you come round
+  forget(l) {
+    const g = this.game, s = g.player?.spawn;
+    if (this.last === l.id) this.last = null;
+    if (s?.length === 4 && this.L.lotAt(s[2], s[3]) === l) g.player.spawn = null;
+  }
   async offerSell() {
     const g = this.game, L = this.L, list = this.sellable();
     if (!list.length) return;
@@ -202,11 +215,15 @@ export class Homes {
     const d = L.deedOf(l), n = Math.floor((d?.pr || l.price) / 2);
     const pick = await hud.ask('Nilo', t('homes.sell_offer', { n }), [t('homes.sell_yes', { n }), t('npc.nilo.not_now')]);
     if (pick !== 0 || !L.deedOf(l) || L.deedOf(l).by !== me() || !cottageWhole(g.world, l) || !cottageOnly(g.world, l)) return;
+    // (a guest: whoever decides takes the deed away, and the coins come with its answer)
+    if (RESALE_ON && !L.decides()) {
+      if (!L.askSell(l, n)) { Audio.error(); return; }
+      await hud.say('Nilo', [t('homes.sell_sent', { n })]);
+      return;
+    }
     if (!L.sellBack(l)) { Audio.error(); return; }
     g.addMoney(n);
-    if (this.last === l.id) this.last = null;
-    const s = g.player?.spawn;
-    if (s?.length === 4 && L.lotAt(s[2], s[3]) === l) g.player.spawn = null;
+    this.forget(l);
     Audio.coin?.();
     await hud.say('Nilo', [t('homes.sold_back', { n })]);
     g.onSave?.();
