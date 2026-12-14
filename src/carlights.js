@@ -14,6 +14,11 @@
 // The horn scares the wild animals near (wildlife noise, as loud as a bark) and honking a lot in the village or at night
 // costs a little reputation (HONK_*). Those inside hear the indicators' relay tick, in step with the blinking (the world's
 // clock: vehiclerec.js blinkOn).
+// Automatic headlamps (ROADMAP FASE 2 «Faros de noche», ?faros=0 off): at the wheel with the engine running, the dipped
+// headlamps come on by themselves at dusk, at night, in fog and in a storm (the game's darkness, time.js darkness, and the
+// weather here), and go out again when it gets light or the engine stops; L still rules them (put out by hand while it is
+// dark, they stay out until it gets light). Set as the driver's own bits, so the others see them in its 'vh' l. Left parked
+// with the engine off, the ones lit by themselves go out (only those lit by hand stay, LEFT_ON)
 import { register } from './carkeys.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { LAMP, DOOR, blinkOn } from './world/vehiclerec.js';
@@ -24,6 +29,8 @@ import { inBounds } from './world/village.js';
 import { specOf } from './drive.js';
 import { t } from './i18n.js';
 import { TELL } from './ui/dashboard.js';
+import { hud } from './ui/hud.js';
+import { apagada } from './opciones.js';
 
 export const LEFT_ON = LAMP.HAZARD | LAMP.LOW | LAMP.FOG;   // (what stays lit parked: the record's lt)
 export const LEFT_RUNNING = LEFT_ON | LAMP.WIPE_OFF | LAMP.HEATER;   // (and left with its engine running: the driver's wipers and heater switches, carcabin.js)
@@ -35,6 +42,8 @@ const HONK_LOT = 4, HONK_WINDOW = 30, HONK_COST = -2, HONK_CAP = -10;   // (4 to
 const LOW_FUEL = 0.12, BAD_DM = 700;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const DOORS = DOOR.FL | DOOR.FR | DOOR.RL | DOOR.RR | DOOR.TAIL;
+const AUTO = !apagada('faros');
+const AUTO_ON = 0.2, AUTO_OFF = 0.12, AUTO_EVERY = 0.5;   // (the game's darkness, 0-0.85: on from 0.2, about 18:50 or a storm; out under 0.12; looked at every 0.5 s)
 
 let current = null;   // (the game's: the keys and the menu, registered once, act on the last one made)
 
@@ -47,6 +56,9 @@ export class CarLights {
     this.tickWas = null;       // (seated: the blink's last phase, for the relay's tick)
     this.horns = new Map();    // vehicle id → its horn's voice while it sounds (enginesound.js horn)
     this.honks = [];           // (game times of the last toots that counted for the reputation)
+    this.autoLit = false;      // the dipped headlamps were put on by themselves (AUTO), not by L
+    this.autoHeld = false;     // put out by hand while it is dark: left out until it gets light
+    this.darkWas = false; this.autoTold = false; this.autoT = 0;   // (dark at the last look; the toast said for this spell)
     current = this;
     install();
   }
@@ -54,10 +66,15 @@ export class CarLights {
   driving() { return this.V.seat?.seat === 0; }
   has(b) { return !!(this.V.lamps & b); }
   set(b, on) { this.V.setLamps(b, on); }
-  reset() { for (const v of this.horns.values()) v.stop(); this.horns.clear(); this.flash = false; this.turn = 0; this.yaw0 = null; this.tickWas = null; this.honks.length = 0; }
+  reset() { for (const v of this.horns.values()) v.stop(); this.horns.clear(); this.flash = false; this.turn = 0; this.yaw0 = null; this.tickWas = null; this.honks.length = 0; this.autoLit = this.autoHeld = this.darkWas = false; this.autoT = 0; }
 
   // ---------- the keys ----------
-  lowTap() { if (!this.driving()) return; const on = !this.has(LAMP.LOW); this.set(on ? LAMP.LOW : LAMP.LOW | LAMP.HIGH, on); this.flash = false; Audio.blip?.(); }
+  lowTap() {
+    if (!this.driving()) return;
+    const on = !this.has(LAMP.LOW);
+    this.set(on ? LAMP.LOW : LAMP.LOW | LAMP.HIGH, on); this.flash = false; Audio.blip?.();
+    this.autoLit = false; this.autoHeld = !on && this.darkWas;   // (by hand now: the automatic ones leave them be)
+  }
   highHold() {
     if (!this.driving()) return;
     if (this.has(LAMP.LOW)) { this.set(LAMP.HIGH, !this.has(LAMP.HIGH)); Audio.blip?.(); } else { this.flash = true; this.set(LAMP.HIGH, true); }
@@ -80,6 +97,7 @@ export class CarLights {
     const g = this.game, l = this.V.lamps;
     this.set(LAMP.BRAKE, D.brake > 0.05 || !!D.hand);
     this.set(LAMP.REVERSE, D.gear === -1 && D.fuel > 0);
+    if (AUTO && (this.autoT -= dt) <= 0) { this.autoT = AUTO_EVERY; this.autoLamps(D); }
     // (an indicator goes out after its turn: the car turned its way, the wheel back near the middle)
     const ind = l & (LAMP.IND_L | LAMP.IND_R), yaw = Number.isFinite(D.a) ? D.a : D.cur?.yaw;
     if (ind && Number.isFinite(yaw)) {
@@ -93,6 +111,24 @@ export class CarLights {
       if (this.hornLet && g.time - this.hornAt >= HORN_MIN) this.set(LAMP.HORN, false);
       else if ((this.noiseT -= dt) <= 0) { this.noiseT = HORN_NOISE; const P = D.cur; if (P && g.scene === g.world) g.wildlife?.noise?.(P.x, P.y, EVENT.horn ?? EVENT.bark); }
     }
+  }
+  // The automatic headlamps (AUTO): on when it gets dark with the engine running, out when it gets light or the engine stops
+  autoLamps(D) {
+    const run = !!D.running && D.fuel > 0, dark = this.murky(this.darkWas);
+    if (dark !== this.darkWas) { this.darkWas = dark; this.autoHeld = this.autoTold = false; }
+    if (run && dark && !this.autoHeld && !this.has(LAMP.LOW)) {
+      this.set(LAMP.LOW, true); this.autoLit = true;
+      if (!this.autoTold) { this.autoTold = true; hud.toast(t('vehicle.autoLightsOn')); }   // (said once each time it gets dark)
+    }
+    else if (this.autoLit && (!dark || !run)) { this.set(LAMP.LOW | LAMP.HIGH, false); this.autoLit = false; }
+    else if (this.autoLit && !this.has(LAMP.LOW)) this.autoLit = false;
+  }
+  // Dark enough for the headlamps: dusk, night or a storm (time.js darkness, with a gap between on and out), or fog here
+  murky(was) {
+    const d = this.game.days;
+    if (!d?.darkness) return false;
+    if (d.weatherHere === 'niebla' || d.info?.fog) return true;
+    return d.darkness() >= (was ? AUTO_OFF : AUTO_ON);
   }
   // A toot that counts: in the village or at night, too many cost a little reputation (at most HONK_CAP a day)
   honked() {
@@ -116,6 +152,9 @@ export class CarLights {
   leaving(S, running = false) {
     this.flash = false; this.turn = 0; this.yaw0 = null; this.tickWas = null;
     if (S?.seat !== 0) return;
+    // (the ones lit by themselves go out with the engine; with it left running they stay as they are)
+    if (this.autoLit && !running) this.V.lamps &= ~(LAMP.LOW | LAMP.HIGH);
+    this.autoLit = this.autoHeld = this.darkWas = false; this.autoT = 0;
     const keep = this.V.lamps & (running ? LEFT_RUNNING : LEFT_ON);
     if (keep !== this.V.ctlOf(S.id, 'lt')) this.V.ctl(S.id, 'lt', keep);
   }

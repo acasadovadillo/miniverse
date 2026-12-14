@@ -13,16 +13,25 @@
 //      out for a light moving at 25 m/s), borrow (engine.js updateLights: it gets its slot first)
 //   5. never a SpotLight (a new kind of light: every program made again, and lit in every pixel)
 // With no vehicle near nothing runs (vehicles3d.js does not call it); by day nothing of 2-4 is worked out.
+// Night headlamps (ROADMAP FASE 2 «Faros de noche», ?faros=0: as before): a second of the six lights may be borrowed, by the
+// nearest other lit vehicle (the own one still first: it only takes the slot a farther street lamp had, so no new light and
+// no new program), and a driving stagecoach's two lamps glow at night (halos only). The headlamps coming on by themselves
+// at the wheel are ../carlights.js's (the driver's bits, seen by everybody)
 import * as THREE from 'three';
 import { setLights, setOpen, LIGHT, FN, LAMP_NIGHT } from './vehicle3d.js';
 import { LAMP, DOOR } from '../world/vehiclerec.js';
 import { specOf } from '../drive.js';
+import { apagada } from '../opciones.js';
 
 const NIGHT_MIN = 0.04;                 // the view's night under this: no halos, pools nor borrowed light
 const BORROW_NIGHT = 0.25, BORROW_NEAR = 45;   // (the borrowed light: from this much night, a vehicle this near the camera)
 const SPEED_FULL = 120, DASH_NIGHT = 0.25;     // (the speedometer's needle at its end at SPEED_FULL km/h; the dials lit from DASH_NIGHT)
 const LOW_FUEL = 0.12, BAD_DM = 700;
 const DOORS = DOOR.FL | DOOR.FR | DOOR.RL | DOOR.RR | DOOR.TAIL;
+const FAROS = !apagada('faros');
+const BEAMS = FAROS ? 2 : 1;            // (borrowed lights at most: the own one and the nearest other)
+// The stagecoach's lamps (coachgeo.js: at the box's front corners, model space) and their halo
+const COACH_LAMPS = [[-0.845, 1.95, 1.3], [0.845, 1.95, 1.3]], COACH_HALO = { c: new THREE.Color(1, 0.72, 0.38), r: 0.32, i: 2.2 };
 // Each lamp's halo: its bit(s) in the mask, its colour (linear), radius (m) and strength (glow.js intensity) lit, and m: its
 // colour scaled down (the coloured ones: a halo is added on top of the lamp after the tone mapping, and a strong one turns
 // amber yellow and red pink); the headlamps full beam and the tail lamps braking are bigger and stronger
@@ -73,14 +82,15 @@ export class CarLamps {
     this.glows = [];      // the halos and pools of this frame (glow.js update's extra sources)
     this.beams = [];      // the borrowed light (0 or 1: world3d.js vehicleLights)
     this.beam = { x: 0, y: 0, z: 0, color: BEAM.color, range: BEAM.range, intensity: 0, always: true, noRoom: true, borrow: true, halo: 0 };
-    this.best = null; this.night = 0;
+    this.beam2 = { ...this.beam, borrow: false };   // (FAROS: the second one, by its distance as a street lamp)
+    this.best = null; this.best2 = null; this.night = 0;
   }
   // Before the vehicles of this frame
   begin() {
     const v = this.view;
     this.night = v.cave ? 1 : v.night || 0;
     LAMP_NIGHT.value = this.night;
-    this.glows.length = 0; this.best = null;
+    this.glows.length = 0; this.best = null; this.best2 = null;
   }
   // One vehicle, posed this frame (m its model, P its pose, own: this player sits in it)
   car(game, m, id, P, own) {
@@ -129,18 +139,47 @@ export class CarLamps {
     // (the one that borrows the light: the own one first, else the nearest to the camera)
     if (mask & (LIGHT.low | LIGHT.high) && night >= BORROW_NIGHT) {
       const d = own ? -1 : m.position.distanceTo(cam);
-      if (d < BORROW_NEAR && (!this.best || d < this.best.d)) this.best = { m, d, hi: !!(mask & LIGHT.high) };
+      if (d < BORROW_NEAR) {
+        const hi = !!(mask & LIGHT.high);
+        if (!this.best || d < this.best.d) { if (BEAMS > 1) this.best2 = this.best; this.best = { m, d, hi }; }
+        else if (BEAMS > 1 && (!this.best2 || d < this.best2.d)) this.best2 = { m, d, hi };
+      }
     }
   }
-  // After them: the borrowed light where it goes (or none)
-  end() {
-    const b = this.best, s = this.beam;
+  // After them: the borrowed light(s) where they go (or none); game: the stagecoaches' lamps (FAROS)
+  end(game) {
     this.beams.length = 0;
-    if (!b) return;
+    if (FAROS && game) this.coaches(game);
+    if (!this.best) return;
+    this.aim(this.best, this.beam);
+    if (this.best2) this.aim(this.best2, this.beam2);
+  }
+  aim(b, s) {
     V.set(0, BEAM.up, b.hi ? BEAM.zHi : BEAM.z).applyMatrix4(b.m.matrix);
     s.x = V.x; s.y = V.y; s.z = V.z; s.range = b.hi ? BEAM.rangeHi : BEAM.range; s.borrow = b.d < 0;   // (first slot only for the own one: another's by its distance, as a street lamp)
     s.intensity = (b.hi ? BEAM.iHi : BEAM.i) * Math.min(1, this.night / 0.6);
     this.beams.push(s);
   }
-  clear() { this.glows.length = 0; this.beams.length = 0; this.best = null; }
+  // A driving stagecoach's two lamps lit at night: their halos, dimmer turned from the camera (no light borrowed)
+  coaches(game) {
+    const night = this.night, list = game.coach?.coaches;
+    if (night < BORROW_NIGHT || !list?.size || this.view.cave) return;
+    const cam = this.view.camera.position;
+    for (const c of list.values()) {
+      const M = c.model;
+      if (!M?.visible || !c.driving || !M.parent) continue;
+      if (M.position.distanceToSquared(cam) > 90 * 90) continue;
+      M.updateMatrix();
+      const G = M.userData.lampGlow ||= COACH_LAMPS.map(() => ({ x: 0, y: 0, z: 0, color: new THREE.Color(), halo: COACH_HALO.r, intensity: COACH_HALO.i }));
+      N.set(0, 0, 1).transformDirection(M.matrix);
+      COACH_LAMPS.forEach((p, i) => {
+        V.set(p[0], p[1], p[2]).applyMatrix4(M.matrix);
+        const k = 0.35 + 0.65 * Math.max(0, Math.min(1, (N.dot(CAMV.subVectors(cam, V).normalize()) + 0.3) / 0.8));   // (a lantern shows from the side too)
+        const s = G[i];
+        s.x = V.x; s.y = V.y; s.z = V.z; s.color.copy(COACH_HALO.c).multiplyScalar(k * Math.min(1, night / 0.5));
+        this.glows.push(s);
+      });
+    }
+  }
+  clear() { this.glows.length = 0; this.beams.length = 0; this.best = null; this.best2 = null; }
 }
