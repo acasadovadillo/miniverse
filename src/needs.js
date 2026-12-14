@@ -59,6 +59,7 @@ const DRINK_RATE = 5;           // half-units of thirst per second while drinkin
 const DRINK_STEP = 5;           // a gulp sound and water chips at each step of this
 const DRINK_OFFER = 0.9;        // the "Drink" target only at or below this share of thirst (else it sits over every pond)
 const DRINK_REACH = 2.2;        // tiles from the player to the aimed water
+const POND_MIN = 0.05;          // m of a dell's pond's water, at least, to drink or fill there (dells.js pondDepth)
 const DESERT_HEAT = 1.5, HEAT_POLL = 2;   // idle thirst ×1.5 in the desert; the biome is looked at every 2 s
 const TOO_TIRED_EVERY = 20;     // s between two 'needs.too_tired' floats
 const FRESH_TTL = 1;            // s an isFresh answer for a tile is kept (dug canals can change it)
@@ -407,6 +408,7 @@ export class Needs {
     let v = this.fresh.get(k);
     if (v !== undefined) return v;
     if (w.wellAt?.(x, y)) { v = 'fresh'; this.ftype.set(k, 'pozo'); }
+    else if (g.dells?.pondDepth(x, y) > POND_MIN) { v = 'fresh'; this.ftype.set(k, 'estanque'); }   // (a pond in a dell: still water, dells.js)
     else {
       const type = g.fishing?.waterType(x, y);
       v = !type || type === 'hielo' ? null : type === 'mar' ? 'salt' : 'fresh';
@@ -415,17 +417,19 @@ export class Needs {
     this.fresh.set(k, v);
     return v;
   }
-  // The water under the cursor, near the player: { x, y, tx, ty, kind } or null (once per frame). The camera ray against
-  // the plane of the water (WATER_Y), within DRINK_REACH tiles
+  // The water under the cursor, near the player: { x, y, tx, ty, kind, lv } or null (once per frame). The camera ray against
+  // the plane of the water (WATER_Y, or lv: a dell's pond's), within DRINK_REACH tiles
   waterAim(p) {
     const g = this.game, m = g.mouse;
     if (!m?.in || !g.view3d?.rayAt) return null;
     if (this.aim?.frame === g.frameNo) return this.aim.hit;
     let hit = null;
     const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);   // (the same cast as game.aimed's, this frame)
-    if (ray && ray.d[1] < -1e-3 && ray.o[1] > WATER_Y) {
-      const s = (WATER_Y - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s;
-      if (Math.hypot(x - p.x, y - p.y) <= DRINK_REACH) { const kind = this.waterKind(x, y); if (kind) hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), kind }; }
+    // (standing in a dell with a pond, its own level, over WATER_Y: the ray against that plane; dells.js)
+    const pd = ray && g.dells?.pondOf(p.x, p.y), lv = pd ? pd.pond.lv : WATER_Y;
+    if (ray && ray.d[1] < -1e-3 && ray.o[1] > lv) {
+      const s = (lv - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s;
+      if (Math.hypot(x - p.x, y - p.y) <= DRINK_REACH) { const kind = this.waterKind(x, y); if (kind) hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), kind, lv }; }
     }
     this.aim = { frame: g.frameNo, hit };
     return hit;
@@ -448,7 +452,7 @@ export class Needs {
     if (!hit || (hit.kind === 'salt' && p.swim)) return null;
     // (a swimmer with a find in reach: the slab at the surface would cover it; E on nothing aimed still drinks, swimAction)
     if (p.swim && g.dive?.reachable?.(p).length) return null;
-    const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: WATER_Y - 0.06, y1: WATER_Y + 0.02, abs: true };
+    const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.06, y1: hit.lv + 0.02, abs: true };
     // (alt, X: scrub yourself there, body.js washAlt, Plan E §4.2; the sea washes too)
     if (hit.kind === 'salt') return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.sea_salty'), run: () => Audio.error(), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
     return [{ kind: 'sys', box: slab, act: () => ({ text: t(this.foulAt(hit.x, hit.y) ? 'needs.drink_still' : 'needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];

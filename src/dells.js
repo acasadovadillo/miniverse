@@ -8,7 +8,14 @@
 // scenes.js padDist), and only out past the land the save had already seen when dells came (r: the farthest explored
 // chunk from the village, plus SEEN_M; a new game, past FREE_R). So an old save looks the same wherever its player has been.
 // A dell scales the hill down (h × (1 - k), k up to 0.92 at its floor): it never goes under 0, so it never makes water nor
-// touches a shore, a river or the sea; with no water of its own (the water comes from the climate: wetness), no ponds yet.
+// touches a shore, a river or the sea (the world's water comes from the climate: wetness).
+// Ponds (ROADMAP «Depresiones»): half of the sinkholes, and some wide dells with a floor deep enough (DEEP m), hold a small
+// still pond at the bottom, where the climate there is neither desert nor frozen: its water stands flat a little above the
+// lowest of the floor (PUDDLE_M) and well under the lowest of the rim (no spill), decided with the dell (the same in every game
+// of the world). Only past the land the save had seen when ponds came (pondR, as dellR), so an old save's dells it already
+// walked stay dry. Drawn by three/ponds3d.js (the water's own 'charca' material) and drunk from or filled at through needs.js
+// (pondDepth: still water, as the village pond's). Not yet in the world's waterDepth (wading, fishing, boats, the animals):
+// the world's water stands at WATER_Y everywhere, and a pond's level is its own.
 // In a shared world (a guest, or a server's world) there are none yet: r is the host's own. While others play in the host's
 // world (live.joined) they are off too, like the mesas, so host and guests stand on the same ground (dellR is not shared yet).
 // A cell, once decided, sticks (so no ground rises or sinks under the player's eyes when the landmarks are hunted a few seconds
@@ -20,6 +27,7 @@ import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
+import { climate } from './world/biomes.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 
@@ -34,6 +42,13 @@ const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
 const WAIT = { wait: true };      // (make: its roads are not known here yet)
 const RETRY = 1000;               // ms between looks at a cell that waits
+const POND_SINK = 0.5;            // share of the sinkholes with a pond (if the climate lets it)
+const POND_WIDE = 0.35;           // …and of the wide dells whose floor lies DEEP m or more under the hill round it
+const DEEP = 1.6;
+const PUDDLE_M = [0.35, 0.8];     // m of water over the lowest of the floor (the least and the most)
+const FREEBOARD = 0.5;            // m from the water up to the lowest of the rim, at least
+const MIN_POND = 0.2;             // m of water at its deepest, at least (less: no pond)
+const CL = {};                    // (climate's out: no object per dell)
 export const cellKey = (ix, iy) => (ix + 5e5) * 1e6 + iy + 5e5;   // (a number: no string made per height asked)
 // The relief at (x, y) with the dells and the mesas (mesas.js), as the mesh has it (for what reads gen.groundAt: the animals, the
 // birds, the jumps); under 0 (the water) as gen has it, and the relief as it was when they are off
@@ -51,7 +66,14 @@ function dip(d, x, y, h) {
   const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
   return h * (1 - d.k * p);
 }
-// Contract: game.dells; reset(save), save(out) (dellR); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
+// The ground in dell d at (x, y) (as padTo lays it; the dell alone: nothing else is let onto it)
+const groundIn = (d, gen, x, y) => dip(d, x, y, gen.groundAt(x, y));
+// Is (x, y) inside dell d's oval?
+function inside(d, x, y) {
+  const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c;
+  return u * u + v * v < d.R * d.R;
+}
+// Contract: game.dells; reset(save), save(out) (dellR, pondR); pondDepth(x, y), pondOf(x, y) (needs.js, three/ponds3d.js); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
 
 // (first time: past all that was explored, or round the village in a new game; also for the mesas, mesas.js)
 export function seenR(save) {
@@ -81,6 +103,7 @@ export class Dells {
   constructor(game) {
     this.game = game;
     this.r = Infinity;            // (saved) no dell nearer the village than this: the land seen before them
+    this.pr = Infinity;           // (saved) no pond nearer the village than this: the land seen before ponds came
     this.own = false;             // the game's own world (not shared)
     this.cells = new Map();       // cellKey(ix, iy) (not wrapped) → its dell or NONE, once decided (it sticks)
     this.wait = new Map();        // …or when it was last looked at, while its roads are not known here (performance.now ms)
@@ -96,10 +119,14 @@ export class Dells {
     this.own = !save.sharedWorld && !Profile.server;
     this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1;
     this.r = Number.isFinite(save.dellR) && save.dellR >= 0 ? save.dellR : seenR(save);
+    this.pr = Number.isFinite(save.pondR) && save.pondR >= 0 ? save.pondR : seenR(save);
     const w = this.world;
     if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
-  save(out) { if (this.own && Number.isFinite(this.r)) out.dellR = Math.round(this.r); }
+  save(out) {
+    if (this.own && Number.isFinite(this.r)) out.dellR = Math.round(this.r);
+    if (this.own && Number.isFinite(this.pr)) out.pondR = Math.round(this.pr);
+  }
   // (what the ground here is made with: a rectangle's, the changes of its cells alone, for the rest of the land not to be made again)
   sig(x0, y0, x1, y1) {
     if (!this.on) return 'd0';
@@ -168,8 +195,41 @@ export class Dells {
       if (w.padDist(x, y) < 7) return NONE;
       for (const f of [0.5, 1, 1.35]) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return NONE;
     }
-    return { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink };
+    const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, pond: null };
+    if (distOf(x, y, CENTER.x, CENTER.y) - L >= this.pr) d.pond = this.pondFor(d, wi, iy, sd, gen);
+    return d;
   }
+  // A dell's pond, or null: { lv (m: its water's level), floor (m: the lowest of the floor), rim (m: the lowest of the rim) }
+  pondFor(d, wi, iy, sd, gen) {
+    if (ihash(wi, iy, sd + 8) >= (d.soft ? POND_WIDE : POND_SINK)) return null;
+    if (d.soft && gen.groundAt(d.x, d.y) * d.k < DEEP) return null;
+    // (not in a desert, nor where the land is frozen: classify's own lines, biomes.js)
+    climate(d.x, d.y, gen.seed, CL);
+    if (CL.Tl < 0.32 || CL.Q > 0.5 || (CL.Tl > 0.62 && CL.Ml < 0.46)) return null;
+    // (the lowest of the floor, the middle and two rings; the lowest of the rim, on its edge: the oval, turned)
+    let floor = groundIn(d, gen, d.x, d.y), rim = Infinity;
+    for (let a = 0; a < 16; a++) {
+      const ca = Math.cos(a * Math.PI / 8), sa = Math.sin(a * Math.PI / 8), u = ca * d.e, v = sa;
+      const ox = u * d.c - v * d.s, oy = u * d.s + v * d.c;   // (a unit of the oval's radius, in the world)
+      for (const f of [0.3, 0.55]) floor = Math.min(floor, groundIn(d, gen, d.x + ox * d.R * f, d.y + oy * d.R * f));
+      rim = Math.min(rim, gen.groundAt(d.x + ox * d.R, d.y + oy * d.R), groundIn(d, gen, d.x + ox * d.R * 0.85, d.y + oy * d.R * 0.85));
+    }
+    const want = PUDDLE_M[0] + ihash(wi, iy, sd + 9) * (PUDDLE_M[1] - PUDDLE_M[0]), lv = Math.min(floor + want, rim - FREEBOARD);
+    return lv - floor >= MIN_POND ? { lv, floor, rim } : null;
+  }
+  // The dell with a pond whose oval holds (x, y), or null (a dell keeps inside its own cell: only that cell's)
+  pondOf(x, y) {
+    if (!this.on) return null;
+    const d = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
+    return d?.pond && inside(d, x, y) ? d : null;
+  }
+  // How deep a dell's pond is at (x, y), in m (0: none there, or dry ground on its banks)
+  pondDepth(x, y) {
+    const d = this.pondOf(x, y), gen = this.world?.gen;
+    return d && gen ? Math.max(0, d.pond.lv - groundIn(d, gen, x, y)) : 0;
+  }
+  // (three/ponds3d.js) The ground under a pond's water at (x, y), as the mesh has it
+  groundIn(d, x, y) { const gen = this.world?.gen; return gen ? groundIn(d, gen, x, y) : 0; }
   padTo(x, y, h) {
     if (!this.on) return h;
     const d = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
@@ -212,6 +272,6 @@ export class Dells {
       const d = this.cell(cx + i, cy + j), dd = d ? Math.hypot(d.x - x, d.y - y) : Infinity;
       if (dd < bd) { bd = dd; best = d; }
     }
-    return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, far: Math.round(bd) } : null;
+    return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, pond: best.pond ? +(best.pond.lv - best.pond.floor).toFixed(2) : 0, far: Math.round(bd) } : null;
   }
 }

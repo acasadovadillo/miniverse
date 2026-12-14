@@ -1,0 +1,87 @@
+// The ponds at the bottom of the deepest dells drawn (src/dells.js pondFor; off with ?relieve=0, as the dells). Drawing only:
+// nothing is saved or sent. Each pond is a flat sheet at its own level (not WATER_Y), with the water's own 'charca' material
+// (terrain.js waterMaterial: no foam, the colour and the clearness by the depth per vertex, the bank mirrored by the shore
+// per vertex), on spokes from the middle of the dell out a little past where its floor comes out of the water: the material
+// drops what is over dry ground (depth <= 0), so the shoreline follows the ground between two rings.
+// Looked at every LOOK s, the ponds within REACH m of the player; a sheet is made once per dell and dropped when it goes
+// out of reach or its dell is dropped (a road came onto it).
+import * as THREE from 'three';
+
+const LOOK = 0.5;                 // s between looks for ponds near
+const REACH = 170;                // m from the player to a pond drawn
+const SPOKES = 28;
+const RINGS = [0.2, 0.4, 0.6, 0.75, 0.88, 1, 1.12];   // (× the spoke's waterline: the last one is over dry ground)
+const STEP = 0.04;                // (of the oval's radius: the march along a spoke to its waterline)
+
+export class PondFx {
+  constructor(view) {
+    this.view = view;
+    this.group = new THREE.Group();
+    this.group.name = 'ponds';
+    view.terrain.water.group.add(this.group);   // (hidden in caves with the rest of the water: engine.js)
+    this.sheets = new Map();      // dell → its mesh
+    this.acc = LOOK;
+    this.seen = 0;
+  }
+  update(game, scene, dt) {
+    const D = game.dells, p = game.player;
+    const on = !!(D?.on && p && game.world && scene === game.world);
+    this.group.visible = on;
+    if (!on) { if (this.sheets.size && !D?.on) this.clear(); return; }
+    if ((this.acc += dt) < LOOK) return;
+    this.acc = 0;
+    const stamp = ++this.seen;
+    D.each(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, d => {
+      if (!d.pond) return;
+      let m = this.sheets.get(d);
+      if (!m) { m = this.make(D, d); this.sheets.set(d, m); this.group.add(m); }
+      m.userData.seen = stamp;
+    });
+    for (const [d, m] of this.sheets) if (m.userData.seen !== stamp) this.drop(d, m);
+  }
+  drop(d, m) { this.group.remove(m); m.geometry.dispose(); this.sheets.delete(d); }
+  clear() { for (const [d, m] of this.sheets) this.drop(d, m); }
+  // The sheet of dell d's pond, at (d.x, lv, d.y)
+  make(D, d) {
+    const lv = d.pond.lv, bank = Math.min(4, Math.max(0.3, d.pond.rim - lv)), NR = RINGS.length, n = 1 + SPOKES * NR;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), depth = new Float32Array(n), shore = new Float32Array(n * 4);
+    for (let v = 0; v < n; v++) nor[v * 3 + 1] = 1;
+    depth[0] = lv - D.groundIn(d, d.x, d.y);
+    shore[0] = d.R; shore[3] = bank;
+    for (let a = 0; a < SPOKES; a++) {
+      const ca = Math.cos(a * 2 * Math.PI / SPOKES), sa = Math.sin(a * 2 * Math.PI / SPOKES), u = ca * d.e, v = sa;
+      const ox = (u * d.c - v * d.s) * d.R, oy = (u * d.s + v * d.c) * d.R, len = Math.hypot(ox, oy);   // (the spoke at q = 1, in the world)
+      // (its waterline: the first q where the ground comes out of the water)
+      let qw = STEP;
+      while (qw < 0.98 && D.groundIn(d, d.x + ox * qw, d.y + oy * qw) < lv) qw += STEP;
+      for (let r = 0; r < NR; r++) {
+        const q = Math.min(0.99, qw * RINGS[r]), x = ox * q, y = oy * q, i = 1 + a * NR + r;
+        pos[i * 3] = x; pos[i * 3 + 2] = y;
+        depth[i] = lv - D.groundIn(d, d.x + x, d.y + y);
+        shore[i * 4] = Math.max(0, (qw - q) * len); shore[i * 4 + 1] = -ox / len; shore[i * 4 + 2] = -oy / len; shore[i * 4 + 3] = bank;
+      }
+    }
+    const idx = new Uint16Array(SPOKES * (3 + (NR - 1) * 6));
+    let k = 0;
+    for (let a = 0; a < SPOKES; a++) {
+      const b = (a + 1) % SPOKES, A = 1 + a * NR, Bq = 1 + b * NR;
+      idx[k++] = 0; idx[k++] = Bq; idx[k++] = A;   // (facing up: counter-clockwise seen from above, x east and z south)
+      for (let r = 0; r < NR - 1; r++) {
+        const a0 = A + r, a1 = A + r + 1, b0 = Bq + r, b1 = Bq + r + 1;
+        idx[k++] = a0; idx[k++] = b0; idx[k++] = a1; idx[k++] = a1; idx[k++] = b0; idx[k++] = b1;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
+    geo.setAttribute('shore', new THREE.BufferAttribute(shore, 4));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, this.view.terrain.water.pool);
+    m.position.set(d.x, lv, d.y);
+    m.renderOrder = 2; m.receiveShadow = true;
+    m.matrixAutoUpdate = false; m.updateMatrix();
+    return m;
+  }
+}

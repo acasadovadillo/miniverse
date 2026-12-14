@@ -729,7 +729,8 @@ export class Body {
     c.x = hit.x; c.y = hit.y;
     if (c.tx !== hit.tx || c.ty !== hit.ty) {
       c.tx = hit.tx; c.ty = hit.ty;
-      const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: WATER_Y - 0.06, y1: WATER_Y + 0.02, abs: true };
+      const lv = hit.lv ?? WATER_Y;   // (a dell's pond has its own level: needs.waterAim)
+      const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: lv - 0.06, y1: lv + 0.02, abs: true };
       // (E and X both wash here: X is the key the tip and the controls name, wherever the target comes from)
       c.out = [{ kind: 'sys', box: slab, act: () => { const a = this.washAlt(c.x, c.y); return a && { text: a.text, run: a.run, alt: a }; } }];
     }
