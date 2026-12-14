@@ -65,6 +65,7 @@ import { Ambience } from './ambience.js';
 import { AnimalCalls } from './animalcalls.js';
 import { MonsterSounds } from './monstersounds.js';
 import { OtherSteps } from './othersteps.js';
+import { Puddles } from './puddles.js';
 import { Stealth } from './stealth.js';
 import { Hats } from './hats.js';
 import { Races } from './races.js';
@@ -250,6 +251,7 @@ export class Game {
     this.stats = this.addSystem(new Stats());
     this.skills = this.addSystem(new Skills(this));
     this.days = this.addSystem(new TimeSystem(this));
+    this.puddles = this.addSystem(new Puddles(this));   // (the soil's wetness and the puddles, after the rain: src/puddles.js; after days)
     this.barrow = this.addSystem(new Barrow(this));   // the wheelbarrow, pushed with both hands (before carry: its hint wins)
     this.vehicles = this.addSystem(new Vehicles(this));   // motor vehicles: the world's records, getting in, driving (src/vehicles.js, drive.js)
     this.fuelPump = this.addSystem(new FuelPump(this));   // the fuel pumps: filling a vehicle or cans, paid by the litre (src/fuelpump.js)
