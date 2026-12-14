@@ -62,7 +62,7 @@ export class Puddles {
     this.W = 0; this.P = 0; this.slick = 0;
     this.ver = 0;              // (goes up when W moves by a step: horse.js looks at its ground again then)
     this.force = null;         // (console: a wetness to try)
-    this.acc = EVERY; this.locked = false;
+    this.acc = EVERY; this.locked = false; this.wasRaining = false;
     this.crrK = 1;             // (grip()'s second answer)
     this.ready = false;        // (worked out once at least: three/puddles3d.js starts from it)
   }

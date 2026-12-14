@@ -38,12 +38,12 @@ import { distOf, dxOf } from './world/planet.js';
 import { collide } from './physics.js';
 import { fillOf } from './saddlebags.js';
 import { GROUND, CLIMB, CLIMB_DRAIN, VERY, STEEP_WALK, STAGGER, STUMBLE_STAM } from './horseride.js';
-// (which of GROUND a ground is, for puddles.js horseGround: only the soft ones turn muddy)
-const groundKey = gr => gr === GROUND.open ? 'open' : gr === GROUND.forest ? 'forest' : gr === GROUND.mud ? 'mud' : '';
 import { G_FLOOR, G_PATH, G_SOFT } from './body.js';
 import { B } from './world/biomes.js';
 import { EVENT } from './senses.js';
 import { statsOf, PLAIN } from './horsebreeds.js';
+// (which of GROUND a ground is, for puddles.js horseGround: only the soft ones turn muddy)
+const groundKey = gr => gr === GROUND.open ? 'open' : gr === GROUND.forest ? 'forest' : gr === GROUND.mud ? 'mud' : '';
 
 // ---------- the rules (§2.3) ----------
 export const LEVEL_AT = [0, 3, 6, 9];                     // hearts where levels 1..4 start
