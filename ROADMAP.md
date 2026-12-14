@@ -146,14 +146,14 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Ragdoll (ya existe: src/down.js, src/three/ragdoll.js)
 - [ ] Daño por zonas del cuerpo 🟡 — existe solo para animales (src/anatomy.js). Falta en personas
 - [ ] Extremidades rotas
-- [ ] Cuchillos
+- [x] Cuchillos (hecho 2026-12-14: src/knives.js, cuchillo de caza y de cocina)
 - [ ] Armas de fuego
 - [ ] Armería (hoy Bruno vende espada, arco y flechas)
-- [ ] Licencias: caza, armas, pesca, conducir, navegación
-- [ ] Delito por no tener licencia
+- [x] Licencias: caza, armas, pesca, conducir, navegación (hecho 2026-12-14: src/licences.js, se compran a Ramiro)
+- [x] Delito por no tener licencia (hecho 2026-12-14: aviso y luego multa si te ven)
 - [ ] Búsqueda mixta
   - [x] Rural: alguacil, multas, calabozo (ya existe: src/law.js, src/lawrules.js)
-  - [ ] Recompensa por región 🟡 — hay una recompensa por jugador para todo el mundo. Falta separarla por regiones y ley en las aldeas
+  - [x] Recompensa por región (hecho 2026-12-14: el pueblo y cada aldea con la suya, src/law.js y src/lawrules.js)
   - [ ] Cazarrecompensas
   - [ ] Ciudad con estrellas (depende de la ciudad de la Fase 7)
 
