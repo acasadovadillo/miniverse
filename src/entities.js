@@ -64,9 +64,9 @@ const FOOT = { accel: [9, 7, 5], stop: 13, stopFast: 8, stopFastV: 4 };
 // what goes is the running): walking or crouched, a factor k under 1 slows by √k
 const walkMul = (k, walking) => (walking && k < 1 ? Math.sqrt(k) : k);
 // Metres of one footstep by speed (the sound of the steps; about what real/persona.js draws): short steps creeping, some
-// 0.7 m strolling, a metre jogging, longer sprinting
+// 0.7 m strolling, a metre jogging, longer sprinting (also the others' steps: othersteps.js)
 const STEP_LEN = [[0, 0.4], [GAIT.foot[0], 0.68], [GAIT.foot[1], 1.0], [GAIT.foot[2], 1.15]];
-const stepLen = v => { let i = 1; while (i < STEP_LEN.length - 1 && v > STEP_LEN[i][0]) i++; const [a, la] = STEP_LEN[i - 1], [b, lb] = STEP_LEN[i]; return la + (lb - la) * Math.max(0, Math.min(1, (v - a) / (b - a))); };
+export const stepLen = v => { let i = 1; while (i < STEP_LEN.length - 1 && v > STEP_LEN[i][0]) i++; const [a, la] = STEP_LEN[i - 1], [b, lb] = STEP_LEN[i]; return la + (lb - la) * Math.max(0, Math.min(1, (v - a) / (b - a))); };
 // Hunger from running, per metre (combat.exert): the sprint as the run of before, the jog less than half
 const EXERT = [0, 0.02, 0.05];
 // Diving (docs/planes/gta/PLAN-D-barras-buceo.md §4.4; ?buceo=0 turns it off: crouching sinks a little, as before).
