@@ -313,6 +313,8 @@ if (!apagada('armas')) RECIPES.push(R('banco', 'gun_counter', 1, [['tablas', 10]
 // The clothes counter (clothesshop.js), at the workbench: an oak counter, an iron rail for the hanging clothes and cloth for the
 // dress form (?tiendaropa=0: not listed)
 if (!apagada('tiendaropa')) RECIPES.push(R('banco', 'clothes_counter', 1, [['tablas', 10], ['lingote_hierro', 1], ['tela', 2]]));
+// The "To let" board (rentout.js), at the workbench: two planks, the letters in charcoal (?alquilarnpc=0: not listed)
+if (!apagada('alquilarnpc')) RECIPES.push(R('banco', 'to_let_sign', 1, [['tablas', 2], ['carbon', 1]]));
 // The sledgehammer (wreck.js, PLAN-construccion-realista §3.1), at the workbench: an iron head on an ash handle (?romper=0: not listed)
 // ROADMAP F5, leather bags and quiver (?cuero=0: not made): a hunted hide scraped, tanned and sewn at the workbench with
 // rope for the seams and straps (what they do: carry-items.js QUIVER, POUCH, LEATHER_BAG)

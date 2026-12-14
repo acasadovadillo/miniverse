@@ -149,7 +149,7 @@ import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
 import { HamletHouses } from './hamlethouses.js';
-import { RentOut } from './rentout.js';
+import { RentOut, RENT_OUT_ON, SIGN } from './rentout.js';
 import { Law } from './law.js';
 import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
@@ -986,6 +986,7 @@ export class Game {
     if (o.placed === 'lavabo') return { text: tap(this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror')), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
     if (FIRE_MS[o.placed]) return this.fireAction(o, o.fixed ? null : pick);
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
+    if (o.placed === SIGN && RENT_OUT_ON && sc === this.world && o.tile && this.rentout) return this.rentout.signAction(o, pick);   // (a "To let" board by a house you built: rentout.js)
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === 'carport') { const a = this.garage.action(o, pick); if (a) return a; }   // (its door, E: garage.js)

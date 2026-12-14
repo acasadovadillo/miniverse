@@ -7026,5 +7026,18 @@
  "gui.settings.row.contact_shadow": "Contact shadows",
  "gui.settings.desc.contact_shadow": "The ground darkens a little at the foot of walls, under tables, beside rocks and under the trees, so nothing seems to float.",
  "gui.settings.needs_reload": "It takes effect when the game is reloaded.",
- "gui.settings.reload_pending": "Changed: reload the game to see it."
+ "gui.settings.reload_pending": "Changed: reload the game to see it.",
+ "item.to_let_sign": "To let board",
+ "item.to_let_sign.desc": "Two planks lettered in charcoal, hung from a short post. Put it up by the door of a house you built out in the country and E on it lets the house to a tenant.",
+ "rentout.action_sign": "To let board: let this house",
+ "rentout.moved_in_built": "{name} has moved into the house you built.",
+ "rentout.sign_down": "You took the board down: {name} has a week's notice to leave the house.",
+ "rentout.sign_nohouse": "There is no house here to let.",
+ "rentout.sign_village": "In the village, houses are let through the council. This board is for a house you have built out in the country.",
+ "rentout.sign_hamlet": "In a hamlet, a house you own is let from its own board.",
+ "rentout.sign_nodoor": "Put the board up right by the door of a house you built, with a roof of yours over it.",
+ "rentout.sign_big": "That roof is too big for anybody to rent as a house.",
+ "rentout.sign_taken": "Part of that house is already let.",
+ "coach.tt.on_foot": "{place}, by {hamlet}, then {km} km on foot",
+ "coach.tt.shared": "In a shared game the clock does not jump: the coach leaves now and no time passes."
 }

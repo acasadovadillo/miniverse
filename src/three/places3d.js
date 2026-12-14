@@ -749,6 +749,21 @@ const PROPS = {
     rod(m, 'iron', [0, 2.05, 0], [0, 2.1, 0.46], 0.016, 0.014, 6); rod(m, 'iron', [0, 1.75, 0.05], [0, 2.07, 0.32], 0.012, 0.012, 5); lantern(m, 0, 1.8, 0.44);
     m.solids = [[-0.09, 0, -0.09, 0.09, 2.3, 0.09]];
   },
+  // A "To let" board hung from the arm of a short post, by the door of a house one built (rentout.js): pale planks on two short
+  // chains, the letters daubed in charcoal on both faces
+  to_let_sign(m) {
+    for (let i = 0; i < 3; i++) pebble(m, 'crag', Math.cos(i * 2.1) * 0.13, 0.04, Math.sin(i * 2.1) * 0.13, 0.1, 0.08, 0.09, i);
+    rod(m, 'oldWood', [0, -0.15, 0], [0, 1.75, 0], 0.06, 0.05, 8); m.geo('oldWood', new THREE.ConeGeometry(0.065, 0.1, 8), 0, 1.8, 0);
+    m.box('oldWood', -0.03, 1.6, -0.03, 0.03, 1.66, 0.64);
+    for (const z of [0.13, 0.53]) rod(m, 'iron', [0, 1.6, z], [0, 1.43, z], 0.008, 0.008, 4, false);
+    m.box('plankGrey', -0.018, 1.08, 0.07, 0.018, 1.25, 0.59).box('plankGrey', -0.018, 1.26, 0.07, 0.018, 1.43, 0.59);
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const z = 0.13 + i * 0.1, x0 = s * 0.018, x1 = s * 0.024;
+      m.box('soot', Math.min(x0, x1), 1.3, z, Math.max(x0, x1), 1.39, z + 0.05);
+      if (i < 4) m.box('soot', Math.min(x0, x1), 1.13, z + 0.03, Math.max(x0, x1), 1.21, z + 0.08);
+    }
+    m.solids = [[-0.08, 0, -0.08, 0.08, 1.8, 0.08]];
+  },
   // Ivy up a wall (its back to -z: against one)
   ivy(m) {
     sheet(m.B('ivy'), (u, v) => [(u - 0.5) * 1.7, v * 2.6 - 0.05, 0.03 + 0.05 * Math.sin(u * 17 + v * 11) ** 2], 10, 8, { uv: (u, v) => [u, v] });

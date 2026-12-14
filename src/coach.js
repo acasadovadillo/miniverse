@@ -25,7 +25,10 @@
 // NEED_FLOOR: a ride alone never starves anyone). No seat for the wanted (law.js), for a carcass or a log in the arms, the
 // wheelbarrow or an overloaded pack; a horse on the lead stays at the stop (horselead.js letGo); a dog that follows you
 // comes along on the box (ranch.js brings it to you). Only alone (live.aloneInWorld, the clock not frozen): in a shared
-// game nobody else's clock can jump, so it goes when asked and no time passes, as before. ?viajerapido=0: as before
+// game nobody else's clock can jump, so it goes when asked and no time passes, as before (the timetable says so). ?viajerapido=0: as before
+// Past the hamlets, the coast you have found: a lighthouse a track reaches (world/roads.js track) is a stop of its own, set down by
+// its door at the track's end; a lighthouse with no track, or a wreck on the beach, is reached through the hamlet you know nearest
+// to it, and from there on foot (the row says how far). COAST_MAX of them, the nearest first
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
 import { along } from './world/travel.js';
@@ -63,6 +66,7 @@ const DEPARTS = [8, 12, 17];          // the local hours it leaves a stop (viaje
 const BOARD_H = 0.5;                  // h it waits at the stop for passengers before each departure
 const TROT_KMH = 9, HITCH_MIN = 10;   // its pace on the road, stops for the horses included; and the minutes to load and hitch
 const HUNGER_S = 150;                 // s sitting for half a drumstick of hunger (combat.js IDLE)
+const COAST = new Set(['faro', 'barco']), COAST_MAX = 3;   // the coast places that are stops or near one (viajerapido)
 const NEED_FLOOR = 3;                 // half-units: a ride or a wait never takes hunger or thirst under this
 const REST_FLOOR = 10;                // nor tiredness past this (rest, of REST_MAX)
 export const rideMins = d => HITCH_MIN + Math.round(d / 1000 / TROT_KMH * 60);
@@ -118,8 +122,28 @@ export class Coach {
       const at = P.planOf?.(p)?.trader || [p.x, p.y];
       out.push({ name: P.title(p), d, x: at[0] + 1.5, y: at[1] + 1.5, go: () => ({ from: fromStop(), to: this.hamletStop(p) }) });
     }
+    if (FAST) this.coast(from, fx, fy, fromStop, out);
     for (const s of out) { s.n = fare(s.d); s.mins = rideMins(s.d); }
     return out;
+  }
+  // (destinations) The lighthouses and wrecks you have found: by their track, or to the hamlet you know nearest and then on foot
+  coast(from, fx, fy, fromStop, out) {
+    const g = this.game, P = g.places, R = g.world?.gen?.roads, known = P?.knownPlaces?.() || [];
+    const C = known.filter(p => COAST.has(p.kind)).map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, COAST_MAX);
+    for (const { p, d } of C) {
+      let r = null;
+      if (R && p.kind === 'faro') try { r = R.track(p); } catch (e) { reportFault(e, 'Coach.coast'); }
+      if (r && r.n >= 2) {   // (set down where the track meets its door, the point before its last: world/roads.js traceTrack)
+        const i = r.n - 2, x = wrapX(r.pts[i * 2]), y = r.pts[i * 2 + 1];
+        out.push({ name: P.title(p), d, x, y, go: () => ({ from: fromStop(), to: null }) });
+        continue;
+      }
+      let best = null, bd = Infinity;
+      for (const h of known) { if (h.kind !== 'aldea') continue; const q = Math.hypot(dxOf(h.x, p.x), h.y - p.y); if (q < bd) { bd = q; best = h; } }
+      if (!best || best.key === from.poi?.key) continue;   // (none, or this very hamlet: walk from here)
+      const at = P.planOf?.(best)?.trader || [best.x, best.y], dh = Math.hypot(dxOf(best.x, fx), best.y - fy);
+      out.push({ name: t('coach.tt.on_foot', { place: P.title(p), hamlet: P.title(best), km: (bd / 1000).toFixed(1) }), d: dh, x: at[0] + 1.5, y: at[1] + 1.5, go: () => ({ from: fromStop(), to: this.hamletStop(best) }) });
+    }
   }
   // Will the coachman take you? (a toast if not)
   mayBoard(price) {
@@ -138,7 +162,8 @@ export class Coach {
     if (!S.length) { await hud.say(t('coach.title'), [t('coach.none')]); return false; }
     for (;;) {
       const timed = this.timed(), N = this.nextDeparture(x), now = !timed || N.wait <= 0;
-      const head = !timed ? t('coach.ask') : now ? t('coach.tt.boarding', { h: hhmm(N.at) }) : t('coach.tt.next', { h: hhmm(N.at), w: span(N.wait * 60) });
+      const shared = FAST && !!this.game.live && !this.game.live.aloneInWorld;   // (a shared game: nobody's clock jumps, so it goes now and takes no time)
+      const head = (!timed ? t('coach.ask') : now ? t('coach.tt.boarding', { h: hhmm(N.at) }) : t('coach.tt.next', { h: hhmm(N.at), w: span(N.wait * 60) })) + (shared ? ' ' + t('coach.tt.shared') : '');
       const rows = S.map(s => t('coach.tt.row', { name: s.name, km: (s.d / 1000).toFixed(1), n: s.n, time: span(s.mins) }));
       const opts = [...rows, ...(now ? [] : [t('coach.tt.wait', { h: hhmm(N.at) })]), t('common.back')];
       const k = await hud.ask(t('coach.tt.title'), head, opts);
