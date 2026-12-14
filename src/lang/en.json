@@ -6279,5 +6279,6 @@
  "health.med.ab": "antibiotic {n}/{of}",
  "health.med.next": "next in {n} min",
  "health.med.upset": "upset stomach",
- "health.med.take": "Take {item}"
+ "health.med.take": "Take {item}",
+ "gui.inventory.take": "Take"
 }

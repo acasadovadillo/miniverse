@@ -228,6 +228,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     }
     $('inv-wearbtn').textContent = t(worn ? 'gui.inventory.take_off' : 'gui.inventory.put_on');
     $('inv-eat').hidden = !(def.food || def.med) || !!worn;
+    $('inv-eat').textContent = t(def.med ? 'gui.inventory.take' : 'gui.inventory.eat');   // (a medicine is taken: medicine.js)
     $('inv-drop1').hidden = s.n < 2 || !!worn;
     $('inv-drop').hidden = !!worn;
   }

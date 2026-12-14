@@ -50,8 +50,7 @@ export class Medicine {
     const why = this.off || !g.combat?.survival ? 'med.no_effect' : id === 'painkiller' ? this.painkiller() : this.antibiotic();
     if (why) { this.say(why, '#ffb0a0'); return why; }
     g.gather?.gesture?.('bite', id);
-    if (Number.isInteger(slot)) inv.take(slot, 1); else inv.remove(id, 1);
-    inv.changed?.();
+    if (Number.isInteger(slot)) inv.take(slot, 1); else { inv.remove(id, 1); inv.changed?.(); }
     return '';
   }
   painkiller() {

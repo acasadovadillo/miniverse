@@ -149,9 +149,9 @@ export const SHOPS = {
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
 };
-// Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 // Medicines (medicine.js): a box of painkillers and a course of antibiotics at Rosa's, with the health kit
 if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }, { id: 'antibiotic', price: 80 });
+// Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------
