@@ -6866,5 +6866,8 @@
  "gui.settings.row.invert_y": "Invertir eje Y",
  "gui.settings.desc.invert_y": "Al subir el ratón o el dedo se mira hacia abajo, y al bajarlo, hacia arriba.",
  "gui.settings.row.voices": "Volumen de voces y ambiente",
- "gui.settings.desc.voices": "La gente que habla y ríe, los pájaros, los grillos, los búhos y el viento, las hojas y el agua de alrededor."
+ "gui.settings.desc.voices": "La gente que habla y ríe, los pájaros, los grillos, los búhos y el viento, las hojas y el agua de alrededor.",
+ "item.beached_hull": "Lancha varada",
+ "item.beached_hull.g": "f",
+ "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol."
 }

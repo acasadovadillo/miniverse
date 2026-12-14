@@ -912,7 +912,7 @@ export class Game {
   upperDoorAction(door) {
     const sc = this.world.upper, closed = sc.doorClosed(...door), p = this.player;
     if (!closed && Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) return null;
-    return { text: `${closed ? 'Abrir' : 'Cerrar'} la puerta`, run: () => { sc.toggleDoor(...door); Audio.place(); } };
+    return { text: `${closed ? 'Abrir' : 'Cerrar'} la puerta`, run: () => { sc.toggleDoor(...door); Audio.place(); this.onSave?.(); } };   // (saved as one downstairs is)
   }
   doorAction(door) {
     // (nor on a wheelbarrow in the doorway: yours or another player's, barrow.js)

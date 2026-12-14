@@ -1048,7 +1048,7 @@ export class World3D {
   }
   updateDoors(scene, dt) {
     for (const d of this.doors.values()) {
-      const want = (d.up ? scene.upper : scene).doorClosed(...d.tile) && !this.passing?.has(`${d.tile[0]},${d.tile[1]}`) ? 0 : 1;   // (passing: a neighbour goes through it, routine3d.js)
+      const want = (d.up ? scene.upper : scene).doorClosed(...d.tile) && !(!d.up && this.passing?.has(`${d.tile[0]},${d.tile[1]}`)) ? 0 : 1;   // (passing: a neighbour goes through it, routine3d.js)
       // (la hoja da sombra: mientras gira, va con lo que se mueve (world.spin) y su sombra se pinta en cada fotograma sin
       // rehacer lo fijo; al empezar y al acabar, lo fijo se repinta una vez, sin ella y con ella. El grupo del trozo está
       // en el origen y sin giro, así que la hoja no cambia de sitio al pasar de uno a otro)

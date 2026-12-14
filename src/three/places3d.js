@@ -294,7 +294,8 @@ function hullP(t, s, out = 0) {
 }
 const hullN = (t, s, sg) => { const e = 0.02, p = hullP(t - e, s), q = hullP(t + e, s), a = hullP(t, Math.max(0.02, s - 0.05)), b = hullP(t, Math.min(1, s + 0.05)), u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, f = n[0] < 0 || (Math.abs(n[0]) < 1e-3 && n[1] > 0) ? -1 : 1; return [n[0] / l * f * sg, n[1] / l * f, n[2] / l * f]; };
 function boat(m, M4, o) { addB(m, 'boatHull', hull(o), M4); }
-function hull({ hole = () => false, paint = '#6f6a5e', inside = '#7b6f5e', rim = '#57504a', bench = true, seed = 3 } = {}) {
+// (rib(t, sg): false where a frame is gone, the big wreck's breach; hole(STRAKES, j, sg): where its gunwale is gone too)
+function hull({ hole = () => false, rib = () => true, paint = '#6f6a5e', inside = '#7b6f5e', rim = '#57504a', bench = true, seed = 3 } = {}) {
   const O = new Builder(), R = rng(seed), C = (hex, k) => { O.tint('#' + new THREE.Color(hex).multiplyScalar(k).getHexString()); };
   const lap = 0.016;
   for (const sg of [-1, 1]) for (let i = 0; i < STRAKES; i++) {
@@ -312,6 +313,7 @@ function hull({ hole = () => false, paint = '#6f6a5e', inside = '#7b6f5e', rim =
   }
   // Frames, inside
   for (const t of [0.14, 0.32, 0.5, 0.67, 0.81]) for (const sg of [-1, 1]) for (let k = 0; k < 5; k++) {
+    if (!rib(t, sg)) continue;
     const P = (s, o, dz) => { const p = hullP(t, s, o); return [p[0] * sg, p[1], p[2] + dz]; }, s0 = k / 5, s1 = (k + 1) / 5, w = 0.022;
     C(inside, 0.78);
     O.quadN(P(s0, -0.05, -w), P(s0, -0.05, w), P(s1, -0.05, w), P(s1, -0.05, -w), [-sg * 0.8, 0.6, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -319,6 +321,7 @@ function hull({ hole = () => false, paint = '#6f6a5e', inside = '#7b6f5e', rim =
   }
   // Gunwale, transom, keel and stem
   for (const sg of [-1, 1]) for (let j = 0; j < HN; j++) {
+    if (hole(STRAKES, j, sg)) continue;
     const P = (t, dx, dy) => { const p = hullP(t, 1, 0); return [(p[0] + dx) * sg, p[1] + dy, p[2]]; }, t0 = j / HN, t1 = (j + 1) / HN;
     C(rim, 0.95 + R() * 0.1);
     for (const [x0, y0, x1, y1, n] of [[-0.045, 0.02, 0.03, 0.02, [0, 1, 0]], [0.03, -0.03, 0.03, 0.02, [sg, 0, 0]], [-0.045, -0.03, -0.045, 0.02, [-sg, 0, 0]]]) O.quadN(P(t0, x0, y0), P(t1, x0, y0), P(t1, x1, y1), P(t0, x1, y1), n, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -402,8 +405,57 @@ function beached(m, pose = 'up', seed = '1', snow) {
     sheet(m.B('dune'), (u, v) => [lerp(-0.42, 0.42, u), 0.36 - 0.12 * v + 0.07 * Math.sin(u * Math.PI), lerp(-0.8, 0.25, v)], 6, 6, { flip: true });
     netOver(m, (u, v) => { const z = lerp(-0.3, 0.7, u), x = lerp(-0.1, -1.35, v); return [x, v < 0.42 ? 0.6 + 0.16 * Math.sin(v * 7) : Math.max(0.16 * (1 - v) + 0.05, 0.66 * (1 - (v - 0.42) / 0.25)), z + 0.1 * Math.sin(v * 6)]; }, 8, 10, 1, 1.5, 4);
   }
+  if (pose === 'hull') { wreckHull(m, s, snow); return; }
   if (snow) sandMound(m, 0.1, 0, 1.5, 1.7, 0.16, s + 5, 'snow');
   if (!m.solids.length || pose !== 'up') m.solids = [[-0.6, 0, -1, 0.6, 0.75, 1.1]];
+}
+// The big wreck (?puertas=0: none; world/hamlets.js wreckPlan): an open fishing launch some 6 m long, the same hull scaled up
+// (WRECK), sunk in the sand to its bilge and stove in on its starboard side (x+) amidships: a breach of two planks' width
+// (sections 4 and 5, every strake, the gunwale and the frame between them) one walks in through, as through a door. Inside,
+// sand over its bottom boards, a thwart aft with a lantern hung from it (lit), two crates, a barrel, a coil of rope and an oar.
+// What one bumps into (m.solids, scenes.js freeObject: each box apart, as a stable's walls): its sides section by section
+// but the breach, its transom, its bow, and the cargo
+export const WRECK = { sx: 2.1, sy: 3.2, sz: 2.8, dz: -0.25, sink: 0.28 };
+export const wreckZ = t => hullAt.z(t) * WRECK.sz + WRECK.dz;
+const BREACH = (i, j, sg) => sg === 1 && (j === 4 || j === 5 || (j === 3 && i <= 1) || (j === 6 && i === 0));
+function wreckHull(m, s, snow) {
+  const W = WRECK, paint = PAINTS[s % PAINTS.length], worn = BAD_PLANKS(s * 11 + 4);
+  const M4 = new THREE.Matrix4().compose(new THREE.Vector3(0, -W.sink, W.dz), new THREE.Quaternion(), new THREE.Vector3(W.sx, W.sy, W.sz));
+  addB(m, 'boatHull', hull({ paint, inside: '#80776a', bench: false, seed: s, hole: (i, j, sg) => BREACH(i, j, sg) || (sg === -1 && i >= 3 && worn(i, j, 1)), rib: (t, sg) => !(sg === 1 && t === 0.5) }), M4);
+  // (the sand: in it and heaped round it, higher under the bow, which stands off the ground)
+  sandMound(m, 0, -0.2, 0.95, 2.2, 0.05, s);
+  sandMound(m, 0, 2.6, 0.8, 1.0, 0.55, s + 1); sandMound(m, 1.45, -1.6, 0.55, 1.2, 0.3, s + 2); sandMound(m, -1.45, 0.4, 0.6, 1.8, 0.35, s + 3);
+  if (snow) sandMound(m, -0.2, 0.6, 1.6, 2.8, 0.14, s + 5, 'snow');
+  // (a few planks of the breach on the sand, outside)
+  m.box('oldWood', 1.55, 0, -0.55, 1.7, 0.04, 0.45).box('oldWood', 1.85, 0, -0.2, 2.3, 0.035, -0.06);
+  const zA = wreckZ(0.16), top = (hullAt.top(0.16) * W.sy) - W.sink, half = hullAt.b(0.16) * W.sx;
+  // (the thwart aft, and the lantern hung from it)
+  m.B('oldWood').box(-half + 0.08, top - 0.16, zA - 0.12, half - 0.08, top - 0.1, zA + 0.12);
+  m.B('oldWood').box(-half + 0.14, 0.4, wreckZ(0) + 0.05, half - 0.14, 0.45, zA + 0.12);
+  rod(m, 'rope', [0.25, top - 0.16, zA], [0.25, top - 0.42, zA], 0.008, 0.008, 4, false);
+  lantern(m, 0.25, top - 0.68, zA, true);
+  const solids = [];
+  // (the cargo: two crates aft, a barrel on its end, the rope and an oar on the bottom boards; the chest goes forward, hamlets.js)
+  for (const [x, z, w, h, d] of [[-0.55, -1.5, 0.3, 0.42, 0.26], [-0.5, -0.95, 0.26, 0.34, 0.22]]) {
+    m.B('plankGrey').box(x - w, 0, z - d, x + w, h, z + d);
+    m.B('oldWood').box(x - w - 0.01, h - 0.06, z - d - 0.01, x + w + 0.01, h - 0.02, z + d + 0.01);
+    solids.push([x - w, 0, z - d, x + w, h, z + d]);
+  }
+  m.B('oldWood').addGeometry(new THREE.CylinderGeometry(0.25, 0.25, 0.72, 12), new THREE.Matrix4().makeTranslation(0.55, 0.36, 0.8));
+  for (const y of [0.12, 0.6]) m.B('iron').addGeometry(new THREE.CylinderGeometry(0.262, 0.262, 0.04, 12), new THREE.Matrix4().makeTranslation(0.55, y, 0.8));
+  solids.push([0.3, 0, 0.55, 0.8, 0.72, 1.05]);
+  for (let i = 0; i < 3; i++) m.B('rope').addGeometry(new THREE.TorusGeometry(0.2 - i * 0.03, 0.025, 5, 14), new THREE.Matrix4().compose(new THREE.Vector3(0.45, 0.03 + i * 0.045, -1.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, i)), _one));
+  oar(m, [-0.7, 0.05, 0.1], [-0.4, 0.06, 1.9]);
+  // (its sides, section by section, x from where it is at half its height to its outside; the bow, narrow, whole)
+  for (let j = 0; j < HN; j++) {
+    const t0 = j / HN, t1 = (j + 1) / HN, z0 = wreckZ(t0), z1 = wreckZ(t1), b = Math.max(hullAt.b(t0), hullAt.b(t1)) * W.sx, a = Math.min(hullAt.b(t0), hullAt.b(t1)) * W.sx * 0.72, y1 = Math.max(hullAt.top(t0), hullAt.top(t1)) * W.sy - W.sink;
+    if (j >= 9) { solids.push([-b - 0.04, 0, z0, b + 0.04, y1, z1 + 0.08]); continue; }
+    for (const sg of [-1, 1]) if (!(sg === 1 && (j === 4 || j === 5))) solids.push(sg > 0 ? [a, 0, z0, b + 0.04, y1, z1] : [-b - 0.04, 0, z0, -a, y1, z1]);
+  }
+  // (the transom and the stern sheets under the thwart: one sits there, nobody walks under it)
+  const z0 = wreckZ(0), b0 = hullAt.b(0) * W.sx;
+  solids.push([-b0, 0, z0 - 0.08, b0, hullAt.top(0) * W.sy - W.sink, zA + 0.14]);
+  m.solids = solids;
 }
 
 // ---------- what a hamlet works with ----------
@@ -683,7 +735,7 @@ const PROPS = {
   },
   // ---------- what else the places have, for anyone to build ----------
   mine_front(m) { PROPS.mine_mouth(m); },   // (the mouth of a mine, with no mine behind)
-  beached_up(m) { beached(m, 'up', '1'); }, beached_trestle(m) { beached(m, 'trestle', '1'); }, beached_side(m) { beached(m, 'side', '1'); }, beached_keel(m) { beached(m, 'keel', '2'); }, beached_buried(m) { beached(m, 'buried', '3'); },
+  beached_up(m) { beached(m, 'up', '1'); }, beached_trestle(m) { beached(m, 'trestle', '1'); }, beached_side(m) { beached(m, 'side', '1'); }, beached_keel(m) { beached(m, 'keel', '2'); }, beached_buried(m) { beached(m, 'buried', '3'); }, beached_hull(m) { beached(m, 'hull', '1'); },
   // A pole with its pennant, half furled
   pennant(m) {
     for (let i = 0; i < 5; i++) pebble(m, 'crag', Math.cos(i * 1.26) * 0.15, 0.05, Math.sin(i * 1.26) * 0.15, 0.12, 0.09, 0.1, i);

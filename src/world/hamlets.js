@@ -7,6 +7,7 @@
 //     (where its people work), trader: [x, y], boats: [[x, y, yaw]], chest: [x, y, yaw], mine: [x, y] }
 // Everything in it can be built by the players: pieces (pieces.js), or the things of B › Outside (buildables.js); the rest is land.
 import { ihash } from '../util.js';
+import { apagada } from '../opciones.js';
 import { B } from './biomes.js';
 import { HOMES, STYLES, homeBlueprint, shedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
 
@@ -280,8 +281,17 @@ export const campPlan = (p, state) => lay(campLayout(campOf(p), state, p.snow), 
 
 // ---------- the beached boats ----------
 const POSES = ['side', 'keel', 'buried'];
+const BIG_WRECK = !apagada('puertas');
 export function wreckPlan(p) {
   const P = new Plan(), n = 1 + Math.floor(ihash(p.id, 33, 7177) * 3), r = k => ihash(p.id, 34 + k, 7177);
+  // (?puertas=0: only rowing boats, as before. Otherwise the big wreck, walked into through its breach, with the chest inside
+  // by its bow (three/places3d.js wreckHull: local x -0.25, z 1.6), and nothing else: it takes the room the boats had)
+  if (BIG_WRECK) {
+    const a = r(8) * 6.28, s = Math.sin(a), c = Math.cos(a), x = -0.25, z = 1.6;
+    P.put(`beached:hull:${1 + Math.floor(r(4) * 4)}${p.snow ? ':snow' : ''}`, 0.5, 0.5, a);
+    P.chest = [0.5 + x * c + z * s, 0.5 - x * s + z * c, a + Math.PI];
+    return lay(P, Math.floor(p.x), Math.floor(p.y), 0, null);
+  }
   const AT = [[0.5, 0.5], [-3.0, 1.4], [3.8, -0.6]];
   for (let i = 0; i < n; i++) P.put(`beached:${POSES[Math.floor(r(i) * 3)]}:${1 + Math.floor(r(i + 4) * 4)}${p.snow ? ':snow' : ''}`, AT[i][0], AT[i][1], r(i + 8) * 6.28);
   P.chest = [0.5, 2.9, 0.3];

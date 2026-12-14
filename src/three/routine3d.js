@@ -50,7 +50,8 @@ export class RoutineView {
     S.clear();
     for (const n of N.people) {
       if (n.hidden || !n.path.length) continue;
-      for (const d of W.doors.values()) if (Math.abs(d.tile[0] + 0.5 - n.x) < 1.3 && Math.abs(d.tile[1] + 0.5 - n.y) < 1.3) S.add(`${d.tile[0]},${d.tile[1]}`);
+      // (not the doors of an upper floor over their heads: they never go up there)
+      for (const d of W.doors.values()) if (!d.up && Math.abs(d.tile[0] + 0.5 - n.x) < 1.3 && Math.abs(d.tile[1] + 0.5 - n.y) < 1.3) S.add(`${d.tile[0]},${d.tile[1]}`);
     }
     W.passing = S.size ? S : null;
   }

@@ -6524,5 +6524,7 @@
  "gui.settings.row.invert_y": "Invert Y axis",
  "gui.settings.desc.invert_y": "Moving the mouse or the finger up looks down, and down looks up.",
  "gui.settings.row.voices": "Voices & ambience volume",
- "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you."
+ "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you.",
+ "item.beached_hull": "Wrecked launch",
+ "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside."
 }
