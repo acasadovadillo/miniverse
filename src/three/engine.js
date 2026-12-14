@@ -38,6 +38,7 @@ import { LandTint } from './landtint3d.js';
 import { Tracks3D } from './tracks3d.js';
 import { Landmarks } from './landmarks3d.js';
 import { RoutineView } from './routine3d.js';
+import { TradeView } from './trades3d.js';
 import { VisitorsView } from './visitors3d.js';
 import { Fauna3D } from './fauna3d.js';
 import { BusinessView } from './business3d.js';
@@ -193,6 +194,7 @@ export class View3D {
     this.encounters3d = new EncounterView(this);   // (what an encounter on the road has that is not a person: the cart on its side)   // (the goods on sale in the players' shops, and their slates)
     this.tables3d = new TableView(this);   // (the table games: the dice, the tiles, the pot)
     this.routine3d = new RoutineView(this);   // (the neighbours' routines: meals, the card, the windows, the bell)
+    this.trades3d = new TradeView(this);      // (their trades at their posts: the anvil, the counter, the rod, the bar…)
     this.visitors3d = new VisitorsView(this);   // (the birds that come down to the garden: src/visitors.js)
     this.fauna3d = new Fauna3D(this);   // (the wild rabbits and the gulls: src/fauna2.js; nothing while ?fauna2=0, as game.fauna2 is null)
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
@@ -800,6 +802,7 @@ export class View3D {
     { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat); }   // (seated in a vehicle too: no silhouette through its body)   // (ver draw; vadeando con el agua por debajo de la rodilla, casi todo el cuerpo queda fuera y vale la silueta de siempre, que lo deja ver tras los árboles)
     this.updateViewmodel(game, this.first && !game.vehicles?.seat);   // (in a vehicle, nothing in the hand shows)
     this.routine3d.update(game, scene, sdt);
+    this.trades3d.update(game, scene, sdt);
     this.visitors3d.update(game, scene);
     this.fauna3d.update(game, scene);
     this.business3d.update(game, scene, sdt);
