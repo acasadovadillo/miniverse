@@ -445,6 +445,22 @@ const BODY_ITEMS = { soap: {} };
 Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
+// Medicines (ROADMAP FASE 3 Medicina, medicine.js): taken like food (med: what it treats). Bought at Rosa's stall (economy.js;
+// none with the switch medicinas off; and at Octavio's pharmacy counter, medic.js). Names from the language files
+const MED_ITEMS = { painkiller: { stack: 20, med: 'pain' }, antibiotic: { stack: 12, med: 'germ' } };
+Object.assign(ITEMS, MED_ITEMS);
+defineNames(MED_ITEMS, 'item');
+// Folk remedies from plants (ROADMAP FASE 3 Medicina, the switch remedios): chamomile (among the meadow daisies), mint (in the
+// swamp's grass) and willow bark (from the swamp's willows), the infusions made of them at the kitchen (nutrition.js herbal) and a
+// honey poultice laid under a bandage (wounds.js poultice). Always known, so a save with them loads with ?remedios=0 too. Names
+// from the language files
+const REMEDY_ITEMS = {
+  chamomile: { flower: true }, mint: { flower: true }, willow_bark: {},
+  chamomile_tea: { food: 2, drink: true, thirst: 6 }, mint_tea: { food: 2, drink: true, thirst: 6 }, willow_tea: { food: 1, drink: true, thirst: 5 },
+  poultice: { stack: 10 },
+};
+Object.assign(ITEMS, REMEDY_ITEMS);
+defineNames(REMEDY_ITEMS, 'item');
 // ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
 // (vehicles.js refuel). fuel: what it holds, in centilitres (the records' unit, world/vehiclerec.js). Bought at the smithy
 // (economy.js SHOPS.bruno, its price in prices.js); poured, it is left empty (fuel_can_empty), which the smithy fills again
@@ -639,6 +655,8 @@ Object.assign(HARVEST, {
   veta_diamante: VEIN('diamante', 7, [['diamante', 1, 1]]),
   veta_fosil: VEIN('fosil', 3, [['fosil_concha', 1, 1, 0.5], ['fosil_hueso', 1, 1, 0.35], ['fosil_ambar', 1, 1, 0.2], ['piedra', 1, 2]]),
 });
+// (remedios: wild chamomile grows among the daisies, and a willow felled gives its bark)
+if (!apagada('remedios')) { HARVEST.margarita.drops.push(['chamomile', 1, 2, 0.4]); HARVEST.swampTree.drops.push(['willow_bark', 1, 2, 0.8]); }
 
 // Lo que cansa cada uso de herramienta (en cansancio de combat.js: a 4, medio muslo de hambre menos)
 export const TOOL_COST = { hacha: 1, pico: 1, guadana: 0.5, azada: 1, pala: 1, mano: 0.5, regadera: 0.5, cana: 0.5, red: 0.5, hammer: 0.08, sledgehammer: 1.2 };

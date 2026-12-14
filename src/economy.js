@@ -28,6 +28,9 @@ const BASE = {
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
+  painkiller: 8, antibiotic: 25,   // (medicine.js)
+  // Folk remedies (remedios): the herbs, the infusions and the honey poultice
+  chamomile: 2, mint: 2, willow_bark: 2, chamomile_tea: 6, mint_tea: 6, willow_tea: 6, poultice: 18,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
   // Knives (knives.js): what Rosa gives, below what Bruno asks
@@ -150,6 +153,18 @@ export const SHOPS = {
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
 };
+// Medicines (medicine.js): a box of painkillers and a course of antibiotics at Rosa's, with the health kit
+if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }, { id: 'antibiotic', price: 80 });
+// The doctor's pharmacy counter (medic.js; ?medico=0: none): Octavio sells it at his desk in the clinic (talk.js 'pharmacy':
+// his consulting hours, not these). The health kit at Rosa's prices, and the medicines (medicine.js; ?medicinas=0: not these,
+// a little cheaper than Rosa's); it buys back only what it sells
+if (!apagada('medico')) SHOPS.pharmacy = {
+  get title() { return t('shop.title.pharmacy'); }, hours: [0, 24],
+  stock: [{ id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
+    ...(apagada('medicinas') ? [] : [{ id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }])],
+};
+// Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
+if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 

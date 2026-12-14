@@ -21,7 +21,7 @@ const count = s => (s.n > 1 ? `×${s.n}` : '');
 // (an item with no name in the language files yet: the name in items.js, as the old screen showed it)
 const nm = id => (t('item.' + id) !== 'item.' + id ? noun('item', id) : { name: ITEMS[id]?.name || id });
 const nameOf = id => t('bag.name', { item: nm(id) });
-const edible = id => { const d = ITEMS[id]; return !!d && (!!d.food || !!d.heal || !!d.buff || !!d.drink || catOf(id) === 'fish'); };
+const edible = id => { const d = ITEMS[id]; return !!d && (!!d.food || !!d.heal || !!d.buff || !!d.drink || !!d.med || catOf(id) === 'fish'); };
 
 function bagSlots(inv) {
   if (inv.weight) return inv.listSlots();
@@ -106,7 +106,7 @@ function carriedList(game, list, i) {
       if (!s || s.id !== was) return [];
       const out = [];
       if (ITEMS[s.id]?.wear) out.push({ text: t('bag.wear', { item: nm(s.id) }), run: () => { if (!inv.wear(i)) { hud.toast(t('bag.cant_wear')); return true; } return false; } });
-      if (edible(s.id)) out.push({ text: t(ITEMS[s.id]?.drink ? 'bag.drink' : 'bag.eat', { item: nm(s.id) }), run: () => { game.gather.eat(i); return !!inv.slots[i]; } });
+      if (edible(s.id)) out.push({ text: t(ITEMS[s.id]?.med ? 'bag.take_med' : ITEMS[s.id]?.drink ? 'bag.drink' : 'bag.eat', { item: nm(s.id) }), run: () => { game.gather.eat(i); return !!inv.slots[i]; } });
       if (inv.equip.espalda && bagOK(s.id)) out.push({ text: t('bag.store', { item: nm(s.id) }), run: () => !storeIn(inv, i) });
       out.push({ text: t('bag.to_key'), note: `${i + 1} ›`, run: () => { keyList(game, list, i); } });
       out.push({ text: t('bag.drop_one'), run: () => { drop(game, i, false); return !!inv.slots[i]; } });

@@ -8,10 +8,14 @@
 // Contract: Wounds(game); list; blood; sys; health() 0..1; pain() 0..1; hitBy(from, dmg); hurtBy(cause, dmg, floorK);
 // update(dt, fedOK); treat(i, act) → '' or why not; canTreat(w, act); noRun(); clear(); save(); reset(save).
 // ?heridas=0: the old health (no zones: damage and food healing as before, the panel off).
+// Folk remedies (ROADMAP FASE 3 Medicina, the switch remedios): a honey poultice laid under a clean bandage (w.pl, the time) mends
+// 20 % faster and infects at half the rate until the bandage is changed or dirty; willow bark tea (nutrition.js herbal) dulls the
+// pain by a quarter. Weaker than the real kit: disinfectant still stops an infection, the poultice only slows it. ?remedios=0: neither
 // Only the player for now (NPCs: S7). Children are never hurt (nothing here touches them).
 import { ITEMS } from './items.js';
 import { apagada } from './opciones.js';
 import { BodyTemp } from './bodytemp.js';
+import { AB_CLEAR } from './medicine.js';
 
 export const ZONES = ['head', 'neck', 'torso', 'belly', 'groin', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r',
   'thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'];
@@ -37,7 +41,7 @@ export const KINDS = {
   burn:     { bleed: 0,   clot: 0,    heal: 5,  slow: 0.6, floor: 0,   pain: 0.7, load: 0.8, germ: 0.3,  treat: ['bandage', 'disinfect'] },
 };
 // What each treatment uses
-export const TREAT_ITEM = { bandage: 'bandage', disinfect: 'disinfectant', stitch: 'suture_kit', splint: 'splint' };
+export const TREAT_ITEM = { bandage: 'bandage', disinfect: 'disinfectant', stitch: 'suture_kit', splint: 'splint', poultice: 'poultice' };
 const BLOOD_DEAD = 45;              // % of blood at which you die (some 2 litres lost)
 const BLOOD_REGEN = 4, BLOOD_REGEN_LOW = 1;   // % an hour, fed and watered or not
 const SYS_REGEN = 0.1;              // of health an hour, fed and watered
@@ -55,7 +59,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export class Wounds {
-  constructor(game) { this.game = game; this.off = apagada('heridas'); this.temp = new BodyTemp(game); this.clear(); }
+  constructor(game) { this.game = game; this.off = apagada('heridas'); this.herbs = !apagada('remedios'); this.temp = new BodyTemp(game); this.clear(); }
   clear() { this.list = []; this.blood = 100; this.sys = 0; this.at = now(); if (this.temp) this.temp.core = 37; }
   save() { return { l: this.list.map(w => ({ ...w })), b: Math.round(this.blood * 10) / 10, s: Math.round(this.sys * 1000) / 1000, c: this.temp.save(), at: Math.round(now()) }; }
   // old: the health an old save had (before wounds), taken as `sys` so that it comes back the same way
@@ -74,16 +78,22 @@ export class Wounds {
   // ---- the summary ----
   load() { let L = 0; for (const w of this.list) L += w.s * KINDS[w.k].load * zoneW(w.z) * 0.5 + (w.i || 0) * FEVER_LOAD; return L; }
   health() { return clamp01(1 - this.load() - this.sys - Math.max(0, 100 - this.blood) / (100 - BLOOD_DEAD)); }
-  pain() { let P = 0; for (const w of this.list) P += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.6 : 1); return clamp01(P / 2); }
+  pain() { let P = 0; for (const w of this.list) P += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.6 : 1); return clamp01(P / 2) * this.medK() * (this.game.combat?.nutri?.herb('eased') ? 0.75 : 1); }   // (willow bark tea: remedios)
+  // (a painkiller taken: the pain felt and the limp, less; medicine.js. 1 without one or with the switch medicinas off)
+  medK() { return this.game.combat?.med?.painK() ?? 1; }
+  limpK() { return this.game.combat?.med?.limpK() ?? 1; }
   bleeding() { return this.list.reduce((t, w) => t + this.bleedOf(w), 0); }
   bleedOf(w) { return (w.b || 0) * KINDS[w.k].bleed * w.s * (w.st ? 0 : w.bn ? 1 - BANDAGE_STOP : 1); }
   infected(w) { return (w.i || 0) > 0.05; }
-  dirtyBandage(w) { return !!w.bn && (now() - w.bn) / 3600 > BANDAGE_DIRTY_H; }
+  dirtyBandage(w, t = now()) { return !!w.bn && (t - w.bn) / 3600 > BANDAGE_DIRTY_H; }
+  // A honey poultice under this bandage, still good (remedios): laid since the bandage was, and the bandage clean
+  poulticed(w, t = now()) { return this.herbs && !!w.pl && !!w.bn && w.pl >= w.bn && !this.dirtyBandage(w, t); }
   // How much the aim shakes (radians, at most): pain anywhere, and more for a hurt arm or hand (archery.js fire). S6 adds stress
   aimShake() {
     if (this.off) return 0;
     let arm = 0;
     for (const w of this.list) if (ARMS.has(w.z)) arm += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.5 : 1);
+    arm *= this.medK();
     const M = this.game.combat?.mind;
     return Math.min(0.15, (M ? M.shake.bind(M) : s => s)(0.06 * this.pain() + 0.05 * Math.min(1, arm) + (this.game.combat?.nutri?.buff('tipsy') ? 0.03 : 0) + (this.game.needs?.rest < 15 ? 0.02 : 0)));   // (worn out: S4; the mind: S6)
   }
@@ -91,10 +101,11 @@ export class Wounds {
   legSlow() {
     if (this.off) return 1;
     let k = 1;
+    const lk = this.limpK();
     for (const w of this.list) {
       if (!LEGS.has(w.z) || w.s < 0.1) continue;
       const f = w.k === 'fracture' ? (w.sp ? 0.75 : 0.55) : w.k === 'deep' || w.k === 'bite' || w.k === 'puncture' ? 0.85 : 1;
-      k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5));
+      k = Math.min(k, 1 - (1 - f) * Math.min(1, w.s * 1.5) * lk);
     }
     return k * this.temp.slow() * (this.game.combat?.nutri?.slow() ?? 1) * (this.game.needs?.rest < 15 ? 0.92 : 1);   // (hypothermia or heat: bodytemp.js; weight, poisoning: nutrition.js)
   }
@@ -111,7 +122,7 @@ export class Wounds {
       if (ARMS.has(w.z) && v > 0.12 && v > aw) { aw = v; arm = side; fore = !w.z.startsWith('upper'); }
       if (LEGS.has(w.z) && v > 0.12 && v > lw) { lw = v; leg = side; }
     }
-    return arm < 0 && leg < 0 ? null : { arm, fore, leg, lk: Math.min(1, lw * 1.5) };
+    return arm < 0 && leg < 0 ? null : { arm, fore, leg, lk: Math.min(1, lw * 1.5) * this.limpK() };
   }
   // A leg that cannot carry a run: a fracture there, or a deep wound not stitched
   noRun() { return this.temp.noRun() || this.list.some(w => LEGS.has(w.z) && w.s > 0.15 && (w.k === 'fracture' || (w.k === 'deep' && !w.st))); }
@@ -160,7 +171,7 @@ export class Wounds {
   update(dt, fedOK, away = false) {
     if (this.off) { if (fedOK) this.sys = Math.max(0, this.sys - dt * OLD_REGEN); return; }
     if (!away) this.temp.update(dt);
-    const h = dt / 3600, t = now();
+    const h = dt / 3600, t = now(), cov = !!this.game.combat?.med?.covered();   // (an antibiotic course: medicine.js)
     for (const w of this.list) {
       const K = KINDS[w.k];
       // the bleeding stops by itself (small ones), with a bandage it slows, stitched it is over
@@ -171,12 +182,15 @@ export class Wounds {
         if (!away) this.blood -= this.bleedOf(w) * dt / 60;
       }
       // infection: dirt in it, not disinfected in time
-      if (w.g && !w.d && (t - w.t) / 3600 > INFECT_GRACE_H) w.i = Math.min(1, (w.i || 0) + INFECT_RATE * h * (this.dirtyBandage(w) ? 1.5 : w.bn ? 0.7 : 1));
-      if (w.d && (w.i || 0) > 0 && w.i <= INFECT_CURE) w.i = Math.max(0, w.i - 0.5 * h);
+      // (an antibiotic covering you: it does not grow and fades; a finished course (w.ab): it fades like one disinfected in time)
+      const pl = this.poulticed(w, t);
+      if (w.g && !w.d && !cov && (t - w.t) / 3600 > INFECT_GRACE_H) w.i = Math.min(1, (w.i || 0) + INFECT_RATE * h * (this.dirtyBandage(w, t) ? 1.5 : w.bn ? 0.7 : 1) * (pl ? 0.5 : 1));
+      if (cov) { if ((w.i || 0) > 0) w.i = Math.max(0, w.i - AB_CLEAR * h); }
+      else if ((w.d || w.ab) && (w.i || 0) > 0 && (w.ab || w.i <= INFECT_CURE)) w.i = Math.max(0, w.i - 0.5 * h);
       // mending: by its days, treated or not; infected, it stops
       if ((w.i || 0) < 0.3) {
         const treated = K.treat.length === 0 || (w.k === 'fracture' ? w.sp : w.k === 'deep' ? w.st : w.bn || w.st || w.k === 'scratch');
-        const rate = (treated ? 1 : K.slow) * (fedOK ? 1 : 0.4) * (this.healK ?? 1) / (K.heal * 24);   // (healK: little protein, nutrition.js)
+        const rate = (treated ? 1 : K.slow) * (fedOK ? 1 : 0.4) * (this.healK ?? 1) * (pl ? 1.2 : 1) / (K.heal * 24);   // (healK: little protein, nutrition.js; pl: a poultice)
         const floor = treated ? 0 : K.floor;
         if (w.s > floor) w.s = Math.max(floor, w.s - rate * h);
       }
@@ -200,7 +214,9 @@ export class Wounds {
     }
     this.blood = Math.min(100, this.blood + 10);
   }
-  canTreat(w, act) { return KINDS[w.k].treat.includes(act) && !(act === 'stitch' && w.st) && !(act === 'splint' && w.sp) && !(act === 'disinfect' && w.d && !(w.i > INFECT_CURE)); }
+  canTreat(w, act) {
+    if (act === 'poultice') return this.herbs && !!w.bn && !this.dirtyBandage(w) && !this.poulticed(w);   // (on a clean bandage, once)
+    return KINDS[w.k].treat.includes(act) && !(act === 'stitch' && w.st) && !(act === 'splint' && w.sp) && !(act === 'disinfect' && w.d && !(w.i > INFECT_CURE)); }
   treat(i, act) {
     const w = this.list[i], inv = this.game.inv, id = TREAT_ITEM[act];
     if (!w || !this.canTreat(w, act)) return 'no';
@@ -210,6 +226,7 @@ export class Wounds {
     else if (act === 'disinfect') { w.d = 1; w.g = 0; if ((w.i || 0) > INFECT_CURE) w.i = Math.max(0, w.i - CURE_STEP); }
     else if (act === 'stitch') { w.st = 1; w.b = 0; }
     else if (act === 'splint') w.sp = 1;
+    else if (act === 'poultice') w.pl = now();
     return '';
   }
 }

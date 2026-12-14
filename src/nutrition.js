@@ -16,8 +16,12 @@
 //     most, beef and mutton less, a raw egg a little; fish as before; fruit and greens none), and still water drunk (needs.js
 //     drankFoul: a pond, a swamp, a lake) the same sickness with its own words (src 'water'). A soup, a stew or a potion
 //     while ill shortens it (remedy). ?enfermar=0: raw meat 35 % as before, eggs safe, no water sickness
+//   - folk remedies (ROADMAP FASE 3 Medicina, the switch remedios): an infusion drunk gives its buff for a while, milder than
+//     real medicine. Chamomile (calm: sleep a little better, needs.js quality; and a stomach sickness a little shorter), mint
+//     (settled: the stomach keeps what it has while ill) and willow bark (eased: pain weighs 25 % less, wounds.js pain).
+//     ?remedios=0: none of it, as before
 // Contract: Nutrition(game); eat(stack, fed, cooked) after eating; spend(units) → units the hunger must still lose;
-// canStuff(); update(dt); slow(); coldK(); kg(); bmi(); save(); reset(save); sicken(sev, src); remedy(id)
+// canStuff(); update(dt); slow(); coldK(); kg(); bmi(); save(); reset(save); sicken(sev, src); remedy(id); herbal(id)
 import { isFish, stateOf, spoilRisk } from './catch.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
@@ -32,7 +36,7 @@ export function kindOf(id) {
   if (/huevo|leche|nata|mantequilla|queso/.test(id)) return DAIRY;
   if (/^pan|tarta|palomitas|tostada/.test(id)) return BREAD;
   if (/sopa|estofado|tortilla|guiso/.test(id)) return DISH;
-  if (/sidra|cerveza|hidromiel/.test(id)) return DRINK;
+  if (/sidra|cerveza|hidromiel|_tea$/.test(id)) return DRINK;
   if (/pinones|coco|trufa/.test(id)) return NUTS;
   return SWEET;   // (fruit, berries, honey, jams, cactus pulp)
 }
@@ -45,12 +49,15 @@ const RAW_RISK = [[/^carne_(ave|cerdo|jabali)$/, 0.45], [/^carne_(venado|conejo)
 export const rawRisk = id => { if (apagada('enfermar')) return RAW(id) ? 0.35 : 0; for (const [re, k] of RAW_RISK) if (re.test(id)) return k; return 0; };
 // What shortens a sickness (enfermar): a broth or a stew, a healing potion; the share of the time left it takes away
 const REMEDY = id => (/sopa|estofado|guiso|garlic_soup|bean_stew/.test(id) ? 0.3 : /^pocion(_regeneracion)?$/.test(id) ? 0.5 : 0);
+// The folk remedies (remedios): [buff, seconds, share of a stomach sickness's time it takes away]
+const HERBAL = { chamomile_tea: ['calm', 3600, 0.15], mint_tea: ['settled', 1800, 0.05], willow_tea: ['eased', 2400, 0] };
+export const herbalOf = id => (HERBAL[id] && !apagada('remedios') ? HERBAL[id] : null);
 const STUFF = 6, KG_UNITS = 20, MIX_K = 0.15, LOW_PROTEIN = 0.12;
 const POISON = { min: 20 * 60, max: 40 * 60, tick: 60 };
 const KG_RANGE = [40, 140];
 
 export class Nutrition {
-  constructor(game) { this.game = game; this.clear(); }
+  constructor(game) { this.game = game; this.herbs = !apagada('remedios'); this.clear(); }
   clear() { this.sat = 5; this.bal = 0; this.stuffed = 0; this.mix = [0.25, 0.5, 0.25]; this.buffs = {}; this.poison = null; this.tick = 0; this.weighT = 0; }
   save() {
     const r = v => Math.round(v * 100) / 100, nowS = this.game.time || 0, b = {};
@@ -68,6 +75,7 @@ export class Nutrition {
     if (Array.isArray(save.p) && Number.isFinite(save.p[0]) && Number.isFinite(save.p[1])) this.poison = { sev: save.p[0], left: save.p[1], src: save.p[2] ? 'water' : 'food' };
   }
   buff(k) { return (this.buffs[k] || 0) > (this.game.time || 0); }
+  herb(k) { return this.herbs && this.buff(k); }   // (a remedy's buff: none with ?remedios=0, even one from a save)
   canStuff() { return this.stuffed < STUFF; }
   // What the effort takes: the saturation first. units → what the hunger must still lose (0 while there is saturation);
   // with the hunger at 0 the units are spent from the body (bal: thinner)
@@ -109,6 +117,14 @@ export class Nutrition {
     this.poison.left *= 1 - k; this.poison.sev = Math.max(0.2, this.poison.sev - k * 0.5);
     this.say('sick.eased');
   }
+  // An infusion drunk (remedios): its buff, and a sickness a little shorter
+  herbal(id) {
+    const h = herbalOf(id);
+    if (!h) return;
+    this.buffs[h[0]] = (this.game.time || 0) + h[1];
+    if (h[2] && this.poison) { this.poison.left *= 1 - h[2]; this.poison.sev = Math.max(0.2, this.poison.sev - h[2]); }
+    this.say('remedy.' + h[0]);
+  }
   say(key) { this.game.gather?.float(t(key), '#ffe0a0'); }
   kg() {
     const look = this.game.player?.look, m = look?.mh?.macro;
@@ -131,7 +147,7 @@ export class Nutrition {
       this.poison.left -= dt;
       if ((this.tick += dt) >= POISON.tick) {
         this.tick = 0;
-        if (C.hunger > 0) { C.hunger--; this.sat = Math.min(this.sat, C.hunger); C.paint?.(); }
+        if (C.hunger > 0 && !this.herb('settled')) { C.hunger--; this.sat = Math.min(this.sat, C.hunger); C.paint?.(); }
         if (g.needs && g.needs.thirst > 0) { g.needs.thirst = Math.max(0, g.needs.thirst - 1); g.needs.paint?.(); }
         if (this.poison.sev > 0.7) C.hurt(1, 'poisoned');
       }

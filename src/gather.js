@@ -24,6 +24,8 @@ import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in 
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave } from './groundsave.js';
 import { knifeOf } from './knives.js';
+import { herbalOf } from './nutrition.js';
+import { apagada } from './opciones.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -39,6 +41,8 @@ const rugK = id => Math.max(0, RUG_SIZES.findIndex(([w, h]) => w === ITEMS[id].s
 const REACH = 1.7;          // alcance en casillas
 const HAND_SIDE = { hacha: 0.3, pico: 0.2, azada: 0.18, pala: 0.15 };   // m: where each long tool goes down, right of the body's middle (faceUse)
 const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   // (the soils with worms, and how often one is found)
+// The swamp's grass, mown: wild water mint now and then (remedios, nutrition.js herbal)
+const SWAMP_GRASS = [...GRASS_DROPS, ['mint', 1, 2, 0.15]];
 const COOLDOWN = 0.32;      // segundos entre golpes
 // Which system offered each target of pickTarget (a WeakMap: the targets are theirs, not to be written on)
 const OFFERED = new WeakMap();
@@ -370,7 +374,7 @@ export class Gathering {
     this.flushStrike();   // (a new use goes through: the blow still on its way lands first)
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
-    if (def?.food || def?.heal || def?.buff) return auto ? undefined : this.eat(g.inv.selected);
+    if (def?.food || def?.heal || def?.buff || def?.med) return auto ? undefined : this.eat(g.inv.selected);
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
     if (def?.place) return this.place(held.id, auto);
     if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)
@@ -459,7 +463,8 @@ export class Gathering {
       const [tx, ty] = t.tile;
       g.world.mow(tx, ty, g.days.dayIndex);
       this.chips(tx + 0.5, ty + 0.5, 'leaf', 10);
-      this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: GRASS_DROPS });
+      const wet = g.scene === g.world && !apagada('remedios') && g.world.gen?.biomeAt(tx, ty) === B.SWAMP;
+      this.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: wet ? SWAMP_GRASS : GRASS_DROPS });
       g.skills?.gain('agricultura', 0.5);
       g.ranch?.mowed();   // (con un silo, el heno se guarda solo)
       g.missions?.mowed?.(tx, ty);   // (Bruno's meadow: missions/lawn.js)
@@ -578,17 +583,19 @@ export class Gathering {
   // not thirsty or it does not quench. What it gave floats up in its bar's colour ("hunger +25 %", "thirst +30 %")
   eat(slot) {
     const g = this.game, it = g.inv.slots[slot], def = it && foodDef(it);   // (fish: what that one feeds)
+    if (it && ITEMS[it.id]?.med) { g.combat?.med?.take(it.id, slot); return; }   // (a painkiller or an antibiotic: medicine.js)
     if (!def?.food && !def?.heal && !def?.buff) return;
     const quench = thirstOf(def), N = g.needs;
     const hurt = g.combat && g.combat.hp < HP_MAX, hungry = g.combat && g.combat.hunger < HUNGER_MAX, thirsty = !!N && quench > 0 && N.thirst < THIRST_MAX;
     const stuff = !!def.food && !!g.combat?.survival && g.combat.nutri?.canStuff();   // (a full stomach still takes some more: it fattens, nutrition.js)
     const eases = !!g.combat?.survival && !!g.combat.nutri?.eases?.(it.id);   // (ill: a potion or a broth still helps, nutrition.js remedy)
-    if (!hurt && !hungry && !thirsty && !def.buff && !stuff && !eases) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
+    const herbal = !!g.combat?.survival && !!herbalOf(it.id);   // (an infusion is drunk for what it does: remedios)
+    if (!hurt && !hungry && !thirsty && !def.buff && !stuff && !eases && !herbal) { this.float(tr(def.drink ? 'needs.not_thirsty' : 'needs.not_hungry'), '#d8e8ff'); return; }
     // (to the mouth, in the hand: three/actors.js bite; it stays in the hand while the gesture lasts. Riding too, plan U3)
     this.gesture('bite', it.id);
     const ate = { ...it };   // (as it was: a fish's freshness, for the poisoning)
     g.inv.take(slot, 1);
-    if (g.combat?.survival) g.combat.nutri?.remedy(ate.id);   // (a broth or a potion eases a sickness: nutrition.js, enfermar)
+    if (g.combat?.survival) { g.combat.nutri?.remedy(ate.id); g.combat.nutri?.herbal(ate.id); }   // (a broth or a potion eases a sickness: nutrition.js, enfermar; an infusion, remedios)
     // (los platos de la cocina quitan más hambre con cada nivel de cocina)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;
     if (fed && g.combat) { const was = g.combat.hunger; g.combat.feed(fed); const got = g.combat.hunger - was; if (got > 0) this.float(tr('item.restores.hunger', { n: pctOf(got) }), FLOAT_HUNGER); if (g.combat.survival) { g.combat.nutri?.eat(ate, fed, got, cooked); if (cooked) g.combat.mind?.feel('ate_well'); } }

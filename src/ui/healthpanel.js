@@ -46,6 +46,7 @@ export function initHealthPanel(game) {
     if (w.bn) out.push(S.dirtyBandage(w) ? ['dirty', '#c9a86a'] : ['bandaged', '#cfd8dc']);
     if (w.st) out.push(['stitched', '#cfd8dc']);
     if (w.sp) out.push(['splinted', '#cfd8dc']);
+    if (S.poulticed(w)) out.push(['poultice', '#e8c070']);   // (remedios: wounds.js)
     if (S.infected(w)) out.push(['infected', '#c38be0']);
     else if (w.d) out.push(['disinfected', '#9fd8b0']);
     return out.map(([k, c]) => `<span style="color:${c};margin-right:8px">${esc(t('wound.st.' + k))}</span>`).join('');
@@ -54,7 +55,7 @@ export function initHealthPanel(game) {
   function nutriRows(stat) {
     const N = game.combat?.nutri;
     if (!N || !game.combat.survival) return '';
-    const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).map(k => t('health.buff.' + k));
+    const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).concat(['calm', 'settled', 'eased'].filter(k => N.herb(k))).map(k => t('health.buff.' + k));
     const Nd = game.needs, lying = /lie/i.test(game.player?.pose?.kind || '');
     const sleep = Nd ? stat('health.rest', Math.round(Nd.rest) + ' %' + (lying ? ' · ' + esc(t('health.sleep.' + (Nd.sleepQ > 0.85 ? 'good' : Nd.sleepQ > 0.55 ? 'fair' : 'bad'))) : '')) + stat('health.fit', Math.round((Nd.fit ?? 0.5) * 100) + ' %') : '';
     const H = game.combat.hyg, hy = H ? H.hygiene() : 100;
@@ -73,13 +74,24 @@ export function initHealthPanel(game) {
       + (on.length ? stat('health.buffs', esc(on.join(', '))) : '')
       + (N.poison ? stat('health.poison', `<span style="color:#a8d86a">${esc(t((N.poison.src === 'water' ? 'health.water_sick.' : 'health.poison.') + (N.poison.sev > 0.7 ? 'strong' : 'mild')))}</span>`) : '');
   }
+  // (medicines: what works now, and a button to take each one carried; medicine.js, the switch medicinas)
+  function medRows(stat) {
+    const Md = game.combat?.med, inv = game.inv;
+    if (!Md || Md.off) return '';
+    const st = Md.status(), on = [];
+    if (st?.pk) on.push(t('health.med.pk', { n: st.pk }));
+    if (st?.ab) on.push(t('health.med.ab', { n: st.ab, of: st.of }) + (st.next ? ' · ' + t('health.med.next', { n: st.next }) : ''));
+    if (st?.upset) on.push(t('health.med.upset'));
+    const btns = ['painkiller', 'antibiotic'].map(id => { const n = inv?.count?.(id) || 0; return n ? `<button data-med="${id}" style="margin:4px 6px 0 0;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:inherit;cursor:pointer">${esc(t('health.med.take', { item: ITEMS[id]?.name || id }))} ×${n}</button>` : ''; }).join('');
+    return (on.length ? stat('health.meds', `<span style="color:#c8f0c8">${esc(on.join(', '))}</span>`) : '') + (btns ? `<div>${btns}</div>` : '');
+  }
   function painWord(p) { return t('health.pain.' + (p < 0.05 ? 'none' : p < 0.3 ? 'low' : p < 0.6 ? 'mid' : 'high')); }
   function render() {
     const S = W();
     if (!el || !S) return;
     const inv = game.inv, feel = game.body?.feelC;
     const rows = S.list.map((w, i) => ({ w, i })).filter(o => !focus || o.w.z === focus).sort((a, b) => b.w.s - a.w.s).map(({ w, i }) => {
-      const acts = KINDS[w.k].treat.filter(a => S.canTreat(w, a)).map(a => {
+      const acts = [...KINDS[w.k].treat, 'poultice'].filter(a => S.canTreat(w, a)).map(a => {
         const n = inv?.count?.(TREAT_ITEM[a]) || 0;
         return `<button data-i="${i}" data-act="${a}" ${n ? '' : 'disabled'} title="${esc(ITEMS[TREAT_ITEM[a]]?.name || '')}" style="margin:4px 6px 0 0;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:${n ? 'rgba(255,255,255,.12)' : 'transparent'};color:inherit;opacity:${n ? 1 : 0.45};cursor:${n ? 'pointer' : 'default'}">${esc(t('wound.act.' + a))} ×${n}</button>`;
       }).join('');
@@ -94,6 +106,7 @@ export function initHealthPanel(game) {
         ${S.temp ? stat('health.core', `<span style="color:${S.temp.stage() === 'ok' ? 'inherit' : S.temp.core < 37 ? '#8fb8ff' : '#ff9a5e'}">${S.temp.core.toFixed(1)} °C · ${esc(t('health.core.' + S.temp.stage()))}</span>`) : ''}
         ${S.temp && focus ? stat('health.skin', Math.round(S.temp.zoneC(focus)) + ' °C') : ''}
         ${nutriRows(stat)}
+        ${medRows(stat)}
         <div style="margin-top:8px">${rows || `<div style="opacity:.7;padding-top:6px">${esc(t(focus ? 'health.zone_fine' : 'health.no_wounds'))}</div>`}</div>
       </div></div>`;
   }
@@ -105,6 +118,8 @@ export function initHealthPanel(game) {
       if (why) game.gather?.float(t('hyg.why.' + why), '#ffe0a0'); else if (H?.relief) close();
       return;
     }
+    const m = e.target.closest?.('button[data-med]');
+    if (m) { if (game.combat?.med?.take(m.dataset.med) === '') { Audio.pickup?.(); game.combat.sync(); } else Audio.error?.(); render(); return; }
     const b = e.target.closest?.('button[data-act]');
     if (!b || b.disabled) return;
     const why = W()?.treat(+b.dataset.i, b.dataset.act);

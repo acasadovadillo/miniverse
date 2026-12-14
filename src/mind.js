@@ -60,6 +60,7 @@ export class Mind {
     if (H?.smelly()) s.smelly = -8;
     if (H?.bladder >= 80) s.bladder = -10;
     if (C.nutri?.poison) s.sick = -15; else if (C.cold?.state() === 'sick') s.sick = -10;
+    if (C.med?.upsetNow()) s.upset = -10;   // (too many painkillers: medicine.js)
     if (C.nutri?.buff?.('tipsy')) s.tipsy = 8;
     if (g.body?.partnerNear?.(p)) s.company = 12;
     if (trophyNear(g)) s.trophy = TROPHY_MOOD;   // (a legend's trophy up near you: legendtrophy.js)

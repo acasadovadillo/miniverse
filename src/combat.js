@@ -18,6 +18,7 @@ import { DRY_EXERT, RATES } from './needs.js';
 import { Nutrition } from './nutrition.js';
 import { Hygiene } from './hygiene.js';
 import { Mind } from './mind.js';
+import { Medicine } from './medicine.js';
 import { Cold } from './cold.js';
 import { knifeOf } from './knives.js';
 import { distOf } from './world/planet.js';
@@ -60,13 +61,14 @@ export class Combat {
     this.cold = new Cold(game);   // (a cold of your own: cold.js)
     this.mind = new Mind(game);   // (mood, stress, focus: mind.js, plan S6)
     this.hyg = new Hygiene(game);   // (bladder and hygiene: hygiene.js, plan S5)
+    this.med = new Medicine(game);   // (painkillers and antibiotics: medicine.js, the switch medicinas)
     this.hunger = HUNGER_MAX;
     this.exhaust = 0;
     this.invuln = 0;
     this.regen = 0;
   }
-  reset(save) { this.cold.reset(save.cold); this.mind.reset(save.mind); this.hyg.reset(save.hyg); this.nutri.reset(save.nutri); this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
-  save(out) { out.cold = this.cold.save(); out.mind = this.mind.save(); out.hyg = this.hyg.save(); out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
+  reset(save) { this.med.reset(save.med); this.cold.reset(save.cold); this.mind.reset(save.mind); this.hyg.reset(save.hyg); this.nutri.reset(save.nutri); this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
+  save(out) { out.cold = this.cold.save(); out.mind = this.mind.save(); out.hyg = this.hyg.save(); out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); if (!this.med.off) out.med = this.med.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
   get survival() { return this.game.gamemode === 'survival'; }
   get diff() { return DIFF[this.game.difficulty] || DIFF.normal; }
   // Cansarse: cada EXHAUST, medio muslo menos de hambre (solo en supervivencia, y no en pacífico). What is not idle also
@@ -129,6 +131,7 @@ export class Combat {
       this.nutri.update(dt);
       this.hyg.update(dt);
       this.mind.update(dt);
+      this.med.update(dt);
       this.cold.update(dt);
       const hp = HP_MAX * this.wounds.health();
       if (Math.abs(hp - this.hp) > 0.02) { this.hp = hp; this.paint(); }
@@ -212,7 +215,7 @@ export class Combat {
     await hud.fade(true);
     g.body?.applyGrowth();   // (hair and beard grown, while it is dark)
     g.addMoney(-lost);
-    this.hunger = HUNGER_MAX; this.exhaust = 0; this.nutri.clear(); this.hyg.clear(); this.mind.clear(); this.cold.clear();
+    this.hunger = HUNGER_MAX; this.exhaust = 0; this.nutri.clear(); this.hyg.clear(); this.mind.clear(); this.cold.clear(); this.med.clear();
     try { g.needs?.refill({ death: true }); } catch (e) { reportFault(e, 'Needs.refill'); }   // (thirst, stamina and air full, rest at least half, awake)
     // (out of the tub or the chair where you fell, without the step back to it, and no scrub: body.js onDeath)
     try { g.body?.onDeath?.(); } catch (e) { reportFault(e, 'Body.onDeath'); }
