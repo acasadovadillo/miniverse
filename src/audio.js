@@ -82,6 +82,7 @@ function breath(out, t, d, type, f, v, q = 1) {
   const src = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.08, d * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.loop = true;   // (the noise buffer is 1 s: loop it so a long hiss is never cut short)
   src.connect(b).connect(g).connect(out); src.start(t, Math.random() * 0.5, d + 0.05);
 }
 const rr = (a, b) => a + Math.random() * (b - a);
@@ -90,7 +91,7 @@ const VOICES = {
   // A cow's moo: a low hum that opens from «mm» into «oo» (a formant sweeping up and back) and sinks at the end
   vaca(out, t0) {
     const f = rr(100, 125), d = rr(1.1, 1.7);
-    note(out, t0, d, 'sawtooth', [[0, f], [0.3, f * 1.25], [0.75, f * 1.15], [1, f * 0.8]], 0.5, { fm: [[280, 3, 620], [900, 5, 1100]], atk: 0.25 });
+    note(out, t0, d, 'sawtooth', [[0, f], [0.3, f * 1.25], [0.75, f * 1.15], [1, f * 0.8]], 0.3, { fm: [[280, 3, 620], [900, 5, 1100]], atk: 0.25 });
     breath(out, t0, d * 0.9, 'lowpass', 400, 0.05);
   },
   // A sheep's bleat: «baa-aa», a nasal note with a slow wobble; a goat's higher and shaking hard
