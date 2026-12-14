@@ -2,6 +2,7 @@
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
+import { Rent } from './rent.js';
 import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
@@ -318,6 +319,7 @@ export class Game {
     this.wildhorses = this.addSystem(new WildHorses(this));   // (wild horses and taming them: src/wildhorses.js)
     this.fair = this.addSystem(new Fair(this));
     this.inn = this.addSystem(new Inn(this));   // (lodged at Anselmo's inn: src/inn.js)   // (the travelling fair by the plaza: src/fair.js)
+    this.rent = apagada('alquiler') ? null : this.addSystem(new Rent(this));   // (the inn's room by the week, the flat over Bruno's: src/rent.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro

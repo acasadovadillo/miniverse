@@ -6,6 +6,7 @@ import { INN } from './inn.js';
 import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
 import { apagada } from '../opciones.js';
+import { FLAT, FLAT_ON, flatGroundBlueprint, flatUpperBlueprint } from './flat.js';
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
 
@@ -323,9 +324,10 @@ export function buildVillage() {
   }
 
   // Casas de los vecinos: planos de piezas (muros de entramado, ventanas, puerta, tejado y muebles)
-  for (const h of Object.values(HOUSES)) {
+  for (const [id, h] of Object.entries(HOUSES)) {
     if (!houseStands(h)) continue;
     const bp = houseBlueprint({ x0: h.x0, y0: h.y0, roof: h.roof, furnish: 'npc', beds: h.beds });
+    if (FLAT_ON && id === FLAT.house) { flatGroundBlueprint(bp); Object.assign(fixed.pos ||= {}, bp.pos); }   // (the flat upstairs: world/flat.js)
     for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], bp[layer]);
   }
 
@@ -371,6 +373,8 @@ export function buildVillage() {
   // wades or swims through it (entities.js), as in any other water
   colliders.push({ x: POND.x, y: POND.y, rx: POND.rx * 0.98, ry: POND.ry * 0.98, pond: true });
   // (the storeys: what stands up on the upper floors, the inn's; scenes.js makeUpper)
-  const upBuilt = byChunk({ floor: {}, ...innUpperBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 }) }, CHUNK);
+  const up = innUpperBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 });
+  if (FLAT_ON && houseStands(HOUSES[FLAT.house])) { const h = HOUSES[FLAT.house], f = flatUpperBlueprint({ x0: h.x0, y0: h.y0, roof: h.roof }); Object.assign(up.placed, f.placed); Object.assign(up.roof, f.roof); }
+  const upBuilt = byChunk({ floor: {}, ...up }, CHUNK);
   return { objects, colliders, built: byChunk(fixed, CHUNK), upBuilt };
 }
