@@ -332,3 +332,16 @@ export class Dells {
     return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, pond: best.pond ? +(best.pond.lv - best.pond.floor).toFixed(2) : 0, far: Math.round(bd) } : null;
   }
 }
+
+// (fishing.js) The dell with a pond in the cell of (x, y), whether (x, y) is in its oval or not, or null: a cast from its
+// bank is aimed at its water's level (d.pond.lv), not at the world's (WATER_Y)
+export function pondNear(dells, x, y) {
+  if (!dells?.on) return null;
+  const d = dells.cell(Math.floor(x / CELL), Math.floor(y / CELL));
+  return d?.pond ? d : null;
+}
+// (fishing.js, entities.js through game.js) The level of a pond's water at (x, y), or NaN where there is none
+export function pondLevel(dells, x, y) {
+  const d = dells?.pondOf(x, y);
+  return d ? d.pond.lv : NaN;
+}

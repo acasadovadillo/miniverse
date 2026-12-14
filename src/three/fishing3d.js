@@ -8,6 +8,8 @@ import { FISH, ITEMS } from '../items.js';
 import { CAM } from '../camera.js';
 import { nearX } from '../world/planet.js';
 import { WATER_Y } from './terrain.js';
+
+let LV = WATER_Y;   // the level of the water the line being drawn is in: a dell's pond's own (fishing.js s.lv), or the world's
 import { foodModel } from './food3d.js';
 import { BITES, BITE_IDS, RIGS } from '../fishing.js';
 
@@ -101,6 +103,7 @@ export class FishingView {
   own(rig, game, s, t) {
     const A = this.view.actors.player, host = CAM.first && this.view.viewmodel?.visible ? this.view.viewmodel : A?.hand;
     const L = Math.hypot(s.bx - s.px, s.by - s.py) || 1, fight = s.phase === 'fight', o = OUT;
+    LV = Number.isFinite(s.lv) ? s.lv : WATER_Y;
     let x = s.bx, z = s.by, sag = Math.min(0.5, L * 0.07), bend = 0.03;
     o.x = o.z = o.tilt = 0; o.y = Math.sin(t * 3) * SETTLE * 0.7; o.sunk = false;
     if (fight) { x = s.ex; z = s.ey; o.y = -0.1; o.sunk = true; sag = 0; bend = 0.28 + s.load * (0.4 + 0.4 * s.run) + 0.03 * Math.sin(t * 23); }
@@ -112,13 +115,13 @@ export class FishingView {
     x += (-dz * side) * o.x; z += dx * side * o.x;   // (a run goes off to the side)
     const tip = this.rodOf(rig, host);
     this.tipOf(host, tip, s.px, s.py);
-    if (rig.rod) { this.point(rig.rod, dir.set(x, WATER_Y, z).sub(from), bend); this.tipOf(host, tip, s.px, s.py); }
+    if (rig.rod) { this.point(rig.rod, dir.set(x, LV, z).sub(from), bend); this.tipOf(host, tip, s.px, s.py); }
     this.draw(rig, x, z, o, sag, s.fly, Math.atan2(-dz * side, dx * side), kind, fight, t);
     const busy = s.phase === 'bite' || (s.nib > 0 && !kind), r = this.ripple;
     r.visible = busy && s.fly === 1;
     if (r.visible) {
       const w = (t * 2) % 1, small = s.phase !== 'bite';
-      r.position.set(x, WATER_Y + 0.012, z); r.scale.setScalar((small ? 0.7 : 1) + w * 1.5); r.material.opacity = (small ? 0.4 : 0.7) * (1 - w);
+      r.position.set(x, LV + 0.012, z); r.scale.setScalar((small ? 0.7 : 1) + w * 1.5); r.material.opacity = (small ? 0.4 : 0.7) * (1 - w);
     }
   }
   // Another player's, from what they send: the times of the bite are counted here
@@ -126,6 +129,7 @@ export class FishingView {
     const m = this.view.actors.models.get(e), fb = e.fb, S = rig.seen;
     if (!m?.root.visible) return false;
     const phase = fb[2], fresh = rig.e !== e || S.phase === -1;
+    LV = WATER_Y;   // (no ponds in a shared world: dells.js)
     if (rig.e !== e) { if (rig.rod) this.bend(rig.rod, 0); rig.rod = null; rig.e = e; }
     if (fresh || S.phase !== phase) { S.phase = phase; S.at = t; }
     const tx = fb[0] + off, tz = fb[1];
@@ -175,7 +179,7 @@ export class FishingView {
   tipOf(host, tip, x, z) {
     if (tip) tip.getWorldPosition(from);
     else if (host) { host.getWorldPosition(from); from.y += 0.9; }
-    else from.set(x, WATER_Y + 1.3, z);
+    else from.set(x, LV + 1.3, z);
   }
   // The rod bent (0-1) towards where the line pulls: a curve, sharper towards the tip. The shaft (its geometry is its own) is
   // rewritten only when the bend changes
@@ -210,7 +214,7 @@ export class FishingView {
   }
 
   draw(rig, x, z, o, sag, fly, yaw, kind = 0, fight = false, t = 0) {
-    to.set(x, WATER_Y + (kind === 1 ? -0.35 : kind ? -0.02 : 0.03 + o.y), z);
+    to.set(x, LV + (kind === 1 ? -0.35 : kind ? -0.02 : 0.03 + o.y), z);
     if (fly < 1) { to.lerpVectors(from, to, fly); to.y += Math.sin(fly * Math.PI) * 1.2; sag = 0.1; }
     const b = rig.bobber;
     b.visible = !kind && (fly < 1 || !o.sunk);
@@ -218,7 +222,7 @@ export class FishingView {
     l.visible = kind > 0 && !fight && (fly < 1 || kind > 1);   // (the lead, or the lure: in the air; and the lure, coming)
     if (l.visible) {
       l.position.copy(to);
-      if (fly === 1) { l.position.y = WATER_Y + 0.015; this.shine.opacity = 0.5 + 0.5 * Math.abs(Math.sin(t * 7)); }
+      if (fly === 1) { l.position.y = LV + 0.015; this.shine.opacity = 0.5 + 0.5 * Math.abs(Math.sin(t * 7)); }
       l.rotation.y = Math.atan2(from.x - to.x, from.z - to.z);
       l.children[0].rotation.z = Math.sin(t * 13) * 0.6;
       l.children[1].visible = fly === 1; l.children[1].scale.setScalar(kind === 3 ? 1.5 : 1);
