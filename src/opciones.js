@@ -146,7 +146,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  medicinas: null, remedios: null };
+  medicinas: null, remedios: null, medico: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
@@ -220,6 +220,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // three/mh/tiers.js, which Settings › Display › Character quality sets). Drawing only
 // ROADMAP FASE 4: recompensaregion (?recompensaregion=0: one bounty a player for the whole world, as before; with it, each part by where
 // the crime was, the village or a hamlet: Ramiro and the posters only by the village's, a hamlet's paid to its trader; law.js)
+// The village doctor (ROADMAP FASE 3 Medicina, src/medic.js): medico (?medico=0: Octavio only operates and treats wounds, as before:
+// no check-up, stomach or chill treated, no pharmacy counter; the medicines themselves are medicinas', medicine.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

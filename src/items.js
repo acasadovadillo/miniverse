@@ -446,7 +446,7 @@ Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, 
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
 // Medicines (ROADMAP FASE 3 Medicina, medicine.js): taken like food (med: what it treats). Bought at Rosa's stall (economy.js;
-// none with the switch medicinas off). Names from the language files
+// none with the switch medicinas off; and at Octavio's pharmacy counter, medic.js). Names from the language files
 const MED_ITEMS = { painkiller: { stack: 20, med: 'pain' }, antibiotic: { stack: 12, med: 'germ' } };
 Object.assign(ITEMS, MED_ITEMS);
 defineNames(MED_ITEMS, 'item');

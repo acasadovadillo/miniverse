@@ -153,9 +153,17 @@ export const SHOPS = {
 };
 // Medicines (medicine.js): a box of painkillers and a course of antibiotics at Rosa's, with the health kit
 if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }, { id: 'antibiotic', price: 80 });
-// Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
+// The doctor's pharmacy counter (medic.js; ?medico=0: none): Octavio sells it at his desk in the clinic (talk.js 'pharmacy':
+// his consulting hours, not these). The health kit at Rosa's prices, and the medicines (medicine.js; ?medicinas=0: not these,
+// a little cheaper than Rosa's); it buys back only what it sells
+if (!apagada('medico')) SHOPS.pharmacy = {
+  get title() { return t('shop.title.pharmacy'); }, hours: [0, 24],
+  stock: [{ id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
+    ...(apagada('medicinas') ? [] : [{ id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }])],
+};
 // Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
 if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
+// Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------

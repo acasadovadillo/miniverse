@@ -25,6 +25,7 @@ import { TRADES } from './trades.js';
 import { FISH, ITEMS, itemNoun } from './items.js';
 import { openBarber } from './barber.js';
 import { openSurgeon, surgeryFactor } from './surgeon.js';
+import { MEDICO_ON, checkupPrice, checkupLines, curable, curePrice, cure, warmable, warmPrice, warm } from './medic.js';
 import { ROUTINES, slotAt, hhmm } from './routines.js';
 import { talkContext, pickTopic, topicLines, forecastBy, moodOf, someOf, countOf, tierOf } from './talktopics.js';
 import { nearX } from './world/planet.js';
@@ -50,7 +51,7 @@ const WET = ['lluvia', 'tormenta', 'nieve', 'granizo', 'aguanieve'];
 export const lineTime = text => Math.max(2.2, Math.min(6, 1.8 + text.length / 18));   // s a line stays
 // Their gesture is as big as their character
 const AMP = { cheerful: 1, kind: 0.8, wry: 0.6, gruff: 0.4, shy: 0.3 };
-const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'surgery', 'treat', 'trade']);   // (what a hunted player is refused; never Nilo's plans)
+const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'surgery', 'treat', 'trade', 'checkup', 'cure', 'warm', 'pharmacy']);   // (what a hunted player is refused; never Nilo's plans)
 const AGAIN = '\u0000again', BACK = '\u0000back', NEXT = '\u0000next';   // (rows of its own)
 
 const registry = () => ({
@@ -83,6 +84,20 @@ opt('treat', 55.5, c => c.def.service === 'surgeon' && !!c.npc && !c.game.combat
   return c.talk.say(c.id, [t('surgeon.wounds_done')]);
 });
 const woundPrice = g => Math.max(10, Math.round(g.combat.wounds.surgeonCost() * surgeryFactor(g)));
+// (and the village doctor, medic.js; ?medico=0: none of these. At his desk: a check-up that names what you have, the stomach
+// treated, a chill warmed, and his pharmacy counter; anywhere else, when to come. Each paid once it is done)
+const doctor = c => MEDICO_ON && c.def.service === 'surgeon' && !!c.npc;
+const paid = (c, price, done) => {
+  if (!c.N.inConsult(c.id)) return c.talk.say(c.id, [c.N.serviceWhen(c.id)]);
+  const g = c.game;
+  if (g.money < price) return c.talk.say(c.id, [t('medic.money', { price })]);
+  if (price) g.addMoney(-price);
+  return c.talk.say(c.id, done());
+};
+opt('checkup', 55.2, doctor, c => t('medic.opt.checkup', { price: checkupPrice(c.game) }), c => paid(c, checkupPrice(c.game), () => checkupLines(c.game)));
+opt('cure', 55.6, c => doctor(c) && curable(c.game), c => t('medic.opt.cure', { price: curePrice(c.game) }), c => paid(c, curePrice(c.game), () => (cure(c.game) ? [t('medic.cure_done')] : [t('medic.check.fine')])));
+opt('warm', 55.7, c => doctor(c) && warmable(c.game), c => t('medic.opt.warm', { price: warmPrice(c.game) }), c => paid(c, warmPrice(c.game), () => (warm(c.game) ? [t('medic.warm_done')] : [t('medic.check.fine')])));
+opt('pharmacy', 55.8, doctor, () => t('medic.opt.pharmacy'), c => (c.N.inConsult(c.id) ? { line: 'handoff', open: () => c.game.onShop?.('pharmacy') } : c.talk.say(c.id, [c.N.serviceWhen(c.id)])));
 opt('trade', 56, c => c.open && !!TRADES[c.id], () => t('npc.opt.trade'), c => ({ modal: true, open: () => c.N.trade(c.id) }));
 opt('plans', 58, c => c.id === 'nilo', () => t('npc.opt.plans'), c => ({ line: 'handoff', open: () => c.game.onShop?.('nilo') }));   // (the furniture's of always: economy.js, SHOPS.nilo)
 opt('house', 60, c => c.id === 'nilo' && !c.game.house.family && Profile.admin && !c.game.live.guest, () => t('npc.opt.house'),   // (the house is the world owner's)

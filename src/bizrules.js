@@ -77,6 +77,7 @@ export const BUYS = {
   marta: { kinds: ['cloth', 'wear'], ids: ['fibra'] },
   dani: { kinds: ['gem', 'decor', 'cloth'], ids: ['madera', 'tablas', 'glass', 'piedra', 'asta', 'colmillo', 'wolf_hide'] },
   nilo: { kinds: ['decor'], ids: ['madera', 'tablas'] },
+  pharmacy: { kinds: [], ids: [] },   // (Octavio's counter, medic.js: only what it sells)
   hamlet_fishing: { kinds: ['fish', 'bait'], ids: ['seashell', 'pearl', 'mussel', 'seaweed', 'salt', 'cuerda', 'madera'] },
   hamlet_shepherds: { kinds: ['cloth', 'dairy', 'wear'], ids: ['heno', 'straw', 'salt'] },
   hamlet_woodcutters: { kinds: ['tool', 'meat'], ids: ['madera', 'tablas', 'bellota', 'pina', 'carbon', 'fibra', 'cuerda'] },
