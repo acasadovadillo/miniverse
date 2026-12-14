@@ -102,7 +102,8 @@ export function initShopUI(game, { onClose }) {
     btns.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
     for (const [label, fn, ok] of [
       [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1)) fit = null; }, game.money >= price],
-      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id; if (!buy(id, price, 1)) return; fit = null; const i = game.inv.slots.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
+      // (and on at once: the new one, not a worn one of the same already in the bag)
+      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id; if (!buy(id, price, 1)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
       [t('shop.fit.back'), () => { fit = null; note = ''; }, true],
     ]) {
       const b = document.createElement('button');
