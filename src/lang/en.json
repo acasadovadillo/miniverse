@@ -7043,5 +7043,11 @@
  "rentout.sign_big": "That roof is too big for anybody to rent as a house.",
  "rentout.sign_taken": "Part of that house is already let.",
  "coach.tt.on_foot": "{place}, by {hamlet}, then {km} km on foot",
- "coach.tt.shared": "In a shared game the clock does not jump: the coach leaves now and no time passes."
+ "coach.tt.shared": "In a shared game the clock does not jump: the coach leaves now and no time passes.",
+ "hamlet.trade.why.snow": "heavy snow on the road",
+ "npc.pair.trade.came": ["A cart came in from the hamlets this morning with {what, lower}.", "They unloaded {what, lower} from the hamlets today. Rosa will be glad."],
+ "npc.pair.trade.short_new": ["We're running short of {what, lower} in the village. The cart from the hamlets is overdue.", "Rosa says she's nearly out of {what, lower}."],
+ "npc.pair.trade.short": ["Still short of {what, lower}. Nothing has come from the hamlets.", "Days now without {what, lower} coming in. Rosa's asking a bit more for it."],
+ "npc.pair.trade.b.came": ["About time. Prices should settle now.", "Good. Rosa had been asking more for it.", "Let's hope it lasts the week."],
+ "npc.pair.trade.b.short": ["The roads, as ever. It'll come.", "We'll manage until the cart comes.", "Then it'll cost a little more for a while."]
 }
