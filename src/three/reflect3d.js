@@ -19,7 +19,8 @@ const FAR = 70, MOVE = 30, WATER_K = 0.6, GLOSS = 0.42, GLOSS_REFL = 0.28;
 // userData.reflK (as userData.env, which engine.js setEnv dims with the sky); added: how many were ever marked
 const MATS = [];
 let added = 0;
-const OURS = new WeakSet();   // (the ones whose userData.env was set here, to be taken back)
+const OURS = new WeakSet();
+let TOOL_PROTO = null;   // (a metal tool's head, for prewarm: kept, see there)   // (the ones whose userData.env was set here, to be taken back)
 // Marks a MeshStandardMaterial as shiny (k: its reflection at full day, 0..1). Nothing with the switch off. Returns it
 export function reflective(m, k) {
   if (!REFL_ON || !m?.isMeshStandardMaterial || m.userData.env != null || m.userData.reflK != null) return m;
@@ -146,10 +147,36 @@ export class Reflections {
       if (m.userData.env == null) { m.userData.env = m.userData.reflK; OURS.add(m); }
     });
     this.used = added;
+    if (!(this.warmed ||= new Set()).has(this.size)) { this.warmed.add(this.size); this.prewarm(tex); }
     const U = this.v.terrain.water.uniforms;
     if (U.uReflCube) { U.uReflCube.value = tex; U.uReflK.value = WATER_K; }
     WET_GLOSS.value = GLOSS_REFL;
     this.v.envNow = -1;   // (engine.js setEnv: every material's strength, again)
+  }
+  // The first time a material is drawn with the cube it compiles again (its program has the reflection in it), and a tool
+  // picked up or a car come near would stall that frame. Once per cube size (the program depends on it), as soon as the cube
+  // is ready: every marked material alive (the kit's iron, the cars' paint and glass, the glass's iron, the tools held) and
+  // a stand-in for a metal tool's head made later, compiled for the frame (not the cube) out of it, where the browser can.
+  // A one-triangle mesh each, let go after; the stand-in's material is kept, so its program stays while no tool is out
+  prewarm(tex) {
+    const v = this.v, r = v.renderer;
+    if (typeof r?.compileAsync !== 'function') return;
+    TOOL_PROTO ||= new THREE.MeshStandardMaterial({ color: '#c8d0d8', metalness: 0.65, roughness: 0.32 });
+    TOOL_PROTO.envMap = tex;
+    const g = new THREE.BufferGeometry(), tmp = new THREE.Group();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    g.setAttribute('metal', new THREE.Float32BufferAttribute([0, 1, 0], 1));
+    const add = m => { if (m.envMap === tex) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; tmp.add(o); } };
+    eachMat(add);
+    add(TOOL_PROTO);
+    const old = r.getRenderTarget();
+    let p;
+    try { r.setRenderTarget(null); p = r.compileAsync(tmp, v.camera, v.scene); }
+    catch (e) { console.warn(e); p = Promise.resolve(); } finally { r.setRenderTarget(old); }
+    p.catch(e => console.warn(e)).finally(() => g.dispose());
   }
   detach() {
     const tex = this.rt?.texture;

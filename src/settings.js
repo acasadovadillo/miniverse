@@ -56,12 +56,12 @@ export const REFL_SIZE = { off: 0, low: 64, high: 128 };
 const REFL_OF_PEOPLE = { performance: 'off', balanced: 'low', quality: 'high' };
 export const reflOf = v => (typeof v.refl === 'string' && Object.hasOwn(REFL_SIZE, v.refl) ? v.refl : REFL_OF_PEOPLE[v.people] || 'low');
 // Quality levels (ROADMAP «Niveles de calidad»; ?gradacion=0: none of these, as before): grass, how much of it ('few': about half
-// the grassy tiles keep their tuft, read when a chunk's grass is next built, three/nature3d.js buildGround; dens), and how soon
+// the grassy tiles keep their tuft, 'lots' gives about a quarter of them a second one; read when a chunk's grass is next built, three/nature3d.js buildGround; dens), and how soon
 // the far tufts thin (lod: GRASS.lodK, three/world3d.js updateGrass, at once); shadowDist, how far round the view the sun's
 // shadows reach (shadowK: the shadow zone's half side, three/engine.js). Their own rows (ui/settings.js); the presets set them
 // (few/near on Low, normal on Medium, lots/far on High); never chosen (a device from before), they follow the people's quality
 const QUALITY = !apagada('gradacion');
-export const GRASS_Q = { few: { dens: 0.55, lod: 1.3 }, normal: { dens: 1, lod: 1 }, lots: { dens: 1, lod: 0.8 } };
+export const GRASS_Q = { few: { dens: 0.55, lod: 1.3 }, normal: { dens: 1, lod: 1 }, lots: { dens: 1.25, lod: 0.8 } };
 export const SHADOW_K = { near: 0.75, normal: 1, far: 1.2 };
 const GRASS_OF_PEOPLE = { performance: 'few', balanced: 'normal', quality: 'lots' }, SHADOW_OF_PEOPLE = { performance: 'near', balanced: 'normal', quality: 'far' };
 export const grassOf = v => (typeof v.grass === 'string' && Object.hasOwn(GRASS_Q, v.grass) ? v.grass : GRASS_OF_PEOPLE[v.people] || 'normal');
