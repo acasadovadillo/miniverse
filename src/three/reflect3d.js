@@ -106,17 +106,23 @@ export class Reflections {
   }
   roots() { return (this.keep ||= [this.v.terrain.group, this.v.world.group]); }
   // One face: only the ground and the world's group (the grass is on layer 3, which the cube's cameras do not see), cleared
-  // to the sky's colour with alpha 0; the shadows as they are (not drawn again), the matrices as the frame left them
+  // to the sky's colour with alpha 0; the shadows as they are (not drawn again), the matrices as the frame left them.
+  // Nothing drawn into the cube may read it: the water of a well, a fountain or a trough is in the world's group with the
+  // game's pool material (world3d.js placeModel), which samples the cube itself (uReflCube): taken off while a face is
+  // drawn (else WebGL's "feedback loop" between the framebuffer and the texture, and that draw dropped). And its PMREM is
+  // not made again in the middle of a face (Three r160 would set the cube back as the target at face 0, not this one)
   drawFace(i) {
     const v = this.v, r = v.renderer, scene = v.scene, sm = r.shadowMap, kids = scene.children, vis = this.vis, keep = this.roots();
     const old = r.getRenderTarget(), auto = r.autoClear, smU = sm.needsUpdate, mau = scene.matrixWorldAutoUpdate;
-    const U = v.terrain.water.uniforms;
+    const U = v.terrain.water.uniforms, tex = this.rt.texture, pm = tex.needsPMREMUpdate, cube = U.uReflCube?.value ?? null;
     SKY.copy(U.sky.value).lerp(U.skyTop.value, 0.5);
     r.getClearColor(CLR);
     const ca = r.getClearAlpha();
     for (let j = 0; j < kids.length; j++) { const o = kids[j]; vis[j] = o.visible; if (!o.isLight && o !== keep[0] && o !== keep[1]) o.visible = false; }
     try {
       sm.needsUpdate = false; scene.matrixWorldAutoUpdate = false;
+      tex.needsPMREMUpdate = false;
+      if (cube) U.uReflCube.value = null;
       r.setRenderTarget(this.rt, i);
       r.state.buffers.color.setClear(SKY.r, SKY.g, SKY.b, 0);   // (not premultiplied: the colour stays where alpha is 0)
       r.clear(true, true, false);
@@ -125,6 +131,8 @@ export class Reflections {
     } finally {
       for (let j = 0; j < kids.length; j++) kids[j].visible = vis[j];
       r.autoClear = auto; sm.needsUpdate = smU; scene.matrixWorldAutoUpdate = mau;
+      tex.needsPMREMUpdate = pm;
+      if (cube) U.uReflCube.value = cube;
       r.setRenderTarget(old);
       r.setClearColor(CLR, ca);
     }
