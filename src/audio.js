@@ -189,6 +189,25 @@ Object.assign(VOICES, {
     if (!scared && Math.random() < 0.4) for (let i = 0; i < 3; i++) note(out, t0 + 0.4 + i * 0.12, 0.08, 'sine', [[0, rr(1900, 2300)], [1, rr(2400, 2900)]], 0.12, { atk: 0.01 });
   },
 });
+// The dolphins and monkeys of src/sealife.js (?marina=0: none)
+Object.assign(VOICES, {
+  // A dolphin surfacing: the sharp «pff» of its blow; now and then a whistle that rises and bends, and a burst of clicks
+  dolphin(out, t0, jump) {
+    breath(out, t0, 0.35, 'bandpass', 900, 0.14, 0.8);
+    if (jump) breath(out, t0 + 0.9, 0.5, 'lowpass', 1200, 0.18);   // (falling back in: the splash)
+    const f = rr(5000, 7000);
+    note(out, t0 + 0.3, rr(0.4, 0.7), 'sine', [[0, f], [0.4, f * 1.35], [0.8, f * 1.1], [1, f * 1.4]], 0.06, { atk: 0.04 });
+    for (let i = 0; i < 6; i++) breath(out, t0 + 0.35 + i * 0.03, 0.012, 'highpass', 6000, 0.05);
+  },
+  // A capuchin: a chatter of short high squeaks and chirps; alarmed, loud harsh shrieks and barks
+  monkey(out, t0, scared) {
+    const n = scared ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * (scared ? rr(0.16, 0.22) : rr(0.1, 0.16)), f = scared ? rr(1300, 1700) : rr(1600, 2400);
+      note(out, t, scared ? rr(0.15, 0.22) : rr(0.05, 0.09), scared ? 'sawtooth' : 'triangle', [[0, f * 0.9], [0.4, f * 1.2], [1, f * 0.85]], scared ? 0.2 : 0.12, { fm: [[f, 3], [f * 2, 5]], am: scared ? 60 : 0, atk: 0.01 });
+    }
+  },
+});
 
 // ---- The night's creatures (Audio.monster, src/monstersounds.js): skeletons, slimes and bats ----
 // A click of noise at t into out: f Hz through a bandpass of Q q, d s long, at v (a bone on a bone, a drop, a crack)

@@ -6771,5 +6771,6 @@
  "reptiles.crab.caught": "Cangrejo cogido",
  "reptiles.crab.escaped": "El cangrejo se ha escapado",
  "reptiles.viper.bit": "¡Te ha mordido una víbora!",
- "reptiles.scorpion.stung": "¡Te ha picado un escorpión!"
+ "reptiles.scorpion.stung": "¡Te ha picado un escorpión!",
+ "sealife.monkey.stole": "¡Un mono te lo ha quitado de la mano!"
 }
