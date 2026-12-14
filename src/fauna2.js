@@ -91,7 +91,7 @@ export class Fauna2 {
     const n = Math.round(within(K.group));
     for (let i = 0; i < n; i++) {
       const ax = wrapX(x + (Math.random() - 0.5) * 3), ay = y + (Math.random() - 0.5) * 3;
-      if (this.free(ax, ay, K.r)) this.list.push({ id: ++this.n, kind, mode: K.mode, x: ax, y: ay, z: 0, yaw: Math.random() * 6.28, st: 'sit', wait: within(HOP.wait), tx: ax, ty: ay, ph: 0, hp: K.hp, run: 0 });
+      if (this.free(ax, ay, K.r)) this.list.push({ id: ++this.n, small: true, kind, mode: K.mode, x: ax, y: ay, z: 0, yaw: Math.random() * 6.28, st: 'sit', wait: within(HOP.wait), tx: ax, ty: ay, ph: 0, hp: K.hp, run: 0 });
     }
   }
   // Gulls: a flock over a beach (the spot they land on), circling it
@@ -108,7 +108,7 @@ export class Fauna2 {
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * 6.28, R = within(K.ring);
       f.n++;
-      this.list.push({ id: ++this.n, kind, mode: K.mode, flock: f, x: wrapX(lx + Math.cos(ang) * R), y: ly + Math.sin(ang) * R, z: within(K.alt), yaw: 0, pitch: 0,
+      this.list.push({ id: ++this.n, small: true, kind, mode: K.mode, flock: f, x: wrapX(lx + Math.cos(ang) * R), y: ly + Math.sin(ang) * R, z: within(K.alt), yaw: 0, pitch: 0,
         st: 'fly', ang, R, dir: Math.random() < 0.5 ? 1 : -1, alt: within(K.alt), t: within(GULL.flyFor), wing: Math.random() * 6, glide: 0, flapT: 0, tx: lx, ty: ly, cry: within(K.cry), scared: 0 });
     }
   }
@@ -216,7 +216,7 @@ export class Fauna2 {
   // ---------- the bow ----------
   // What an arrow may hit (archery.js targets): the rabbits (game), never a gull
   targets() { return this.list; }
-  huntable(a) { return !!SMALL[a.kind].game && a.hp > 0; }
+  huntable(a) { return !!a?.small && !!SMALL[a.kind]?.game && a.hp > 0; }
   // An arrow hit it (archery.js strike): it runs, or it falls and leaves its meat and its hide
   shot(a, dmg) {
     const K = SMALL[a.kind], g = this.game, i = this.list.indexOf(a);

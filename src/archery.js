@@ -373,7 +373,7 @@ export class Archery {
   // is told where (the zone of a wild one: hunt.js zoneOf), a creature only how hard. And where the arrow goes: through it,
   // left in it, or to the ground beside it
   strike(a, e, hit = null, d = null) {
-    if (e.mode === 'hop' && this.game.fauna2?.huntable(e)) {   // (a wild rabbit, fauna2.js: the arrow falls beside it)
+    if (e.small && this.game.fauna2?.huntable(e)) {   // (a wild rabbit, fauna2.js: the arrow falls beside it)
       const g = this.game;
       if (a.scene === g.world) g.live.net?.send({ t: 'arrowgone', id: a.id });
       if (hit && d) this.again(a, [hit[0] - d[0] * 0.3, hit[1] + 0.1, hit[2] - d[2] * 0.3], [-d[0] * FALL_V, 0.3, -d[2] * FALL_V], {});
