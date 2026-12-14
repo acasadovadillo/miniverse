@@ -1644,7 +1644,7 @@ export class Game {
 
   // ---------- bucle ----------
   run() {
-    let last = performance.now(), acc = 0, drawnAt = -1e9, ticks = 0;
+    let last = performance.now(), acc = 0, drawnAt = -1e9, ticks = 0, prevNow = 0;
     const perf = this.perf = { frames: 0, steps: 0, update: 0, draw: 0, max: 0 };   // (lo que cuesta cada fotograma: para el panel de F3)
     // Avanzar el juego (la simulación y la red) hasta ahora, a pasos fijos; cap: lo que se recupera como mucho de una vez
     const advance = (now, cap) => {
@@ -1669,6 +1669,8 @@ export class Game {
       const cap = GFX.frameMs;
       if (cap && !this.unfocused ? now - drawnAt >= cap - 2 : !this.unfocused || now - drawnAt >= BLUR_MS - 4) {
         drawnAt = cap && !this.unfocused ? Math.max(drawnAt + cap, now - cap) : now;
+        // (Settings' Auto quality: the gap between drawn frames in the world, focused and shown; elsewhere it starts measuring again)
+        if (Settings.v.autoQ) { if (this.mode !== 'menu' && !this.unfocused && !document.hidden && prevNow) Settings.autoFrame(now - prevNow); else Settings.autoPause(); prevNow = now; }
         // (un fallo al dibujar no para el juego: se avisa y se sigue)
         try { this.render(); } catch (e) { reportFault(e, 'dibujo'); this.renderError = e.message; }
       }

@@ -7464,5 +7464,8 @@
  "gui.settings.row.grading.off": "No",
  "gui.settings.row.grading.soft": "Suave",
  "gui.settings.row.grading.normal": "Normal",
- "gui.settings.desc.grading": "Cuánto sigue el color a la hora y al tiempo: atardeceres cálidos, noches azuladas, lluvia y niebla más grises. Sin ella se ven los colores tal cual; no cuesta nada en ningún caso."
+ "gui.settings.desc.grading": "Cuánto sigue el color a la hora y al tiempo: atardeceres cálidos, noches azuladas, lluvia y niebla más grises. Sin ella se ven los colores tal cual; no cuesta nada en ningún caso.",
+ "gui.settings.row.preset.auto": "Auto",
+ "gui.settings.row.preset.auto_now": "Auto ({level})",
+ "gui.settings.desc.preset_auto": "Auto elige el nivel según los fotogramas por segundo que mide mientras juegas: baja cuando le cuesta y sube cuando le sobra (en el móvil, nunca por encima de Alta)."
 }

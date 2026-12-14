@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion, enUrl } from '../opciones.js';
@@ -38,6 +38,7 @@ const PAD = () => !apagada('mando');
 const MIX = () => MENU() && !apagada('optionsplus');
 const onReload = (id, now) => () => `${t('gui.settings.desc.' + id)} ${t(now() ? 'gui.settings.needs_reload' : 'gui.settings.reload_pending')}`;
 const LOW_NOW = opcion('q') === 'low', AO_NOW = !apagada('ao'), CONTACT_NOW = !apagada('contacto');   // (what this start runs with)
+const AUTO_TEXT = { toString: () => (Settings.autoLevel ? t(R + 'preset.auto_now', { level: t(R + 'preset.' + Settings.autoLevel) }) : t(R + 'preset.auto')) };
 export const settingsRows = {
   game: [
     // (its heading in both languages: whoever finds the game in one they do not read knows where it is. English is still
@@ -58,7 +59,11 @@ export const settingsRows = {
   display: [
     // Graphics: a preset that sets resolution, character quality and view distance together («Custom» when they were changed
     // one by one), how far the clear haze lets you see (three/engine.js) and a frame cap (game.js run: fewer frames, less heat)
-    { id: 'preset', group: G + 'graphics', values: vals('preset', ...Object.keys(PRESETS)), get: () => Settings.preset, set: v => Settings.setPreset(v), def: 'medium', other: R + 'preset.custom', show: MENU },
+    // (Auto, with the quality levels' switches as Ultra: the level follows the frame rate, settings.js autoFrame; «Auto (Medium)».
+    // Its text is read each time the row is shown, not when it is built: the level changes while playing)
+    { id: 'preset', group: G + 'graphics', values: [...vals('preset', ...Object.keys(PRESETS)), ...(AUTO_Q ? [['auto', () => AUTO_TEXT]] : [])],
+      get: () => (Settings.autoLevel ? 'auto' : Settings.preset), set: v => Settings.setPreset(v), def: 'medium', other: R + 'preset.custom', show: MENU,
+      desc: () => (AUTO_Q ? `${t('gui.settings.desc.preset')} ${t('gui.settings.desc.preset_auto')}` : t('gui.settings.desc.preset')) },
     { id: 'view_dist', group: G + 'graphics', key: 'viewDist', values: vals('view_dist', ...Object.keys(VIEW_K)), get: () => (VIEW_K[Settings.v.viewDist] ? Settings.v.viewDist : 'normal'), show: MENU },
     // The glow round lamps, lit windows, fire and the sun on the water (three/bloom.js; ?bloom=0: no row, no glow)
     { id: 'bloom', group: G + 'graphics', key: 'bloom', values: vals('bloom', ...Object.keys(BLOOM_K)), get: () => (typeof Settings.v.bloom === 'string' && Object.hasOwn(BLOOM_K, Settings.v.bloom) ? Settings.v.bloom : 'soft'), show: () => MENU() && !apagada('bloom') },
