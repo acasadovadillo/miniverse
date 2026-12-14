@@ -6730,5 +6730,7 @@
  "fauna2.rabbit.taken": "Conejo de monte cazado",
  "item.fuel_station": "Gasolinera",
  "item.fuel_station.desc": "Un surtidor en su isleta bajo una marquesina de acero que cubre el sitio de repostar. Para un vehículo con el tapón del depósito al lado y pulsa E para llenar, pagando por litro; también llena bidones vacíos. Los vecinos repostan en la tuya cada día y te quedas un pequeño margen.",
- "pump.sold": "Los vecinos han repostado en tus surtidores: {l} l · +{n} monedas"
+ "pump.sold": "Los vecinos han repostado en tus surtidores: {l} l · +{n} monedas",
+ "wear.fall_broke": "Se te ha roto en la caída: {item}",
+ "wear.fall_broke_many": "Se te han roto {n} cosas frágiles en la caída"
 }

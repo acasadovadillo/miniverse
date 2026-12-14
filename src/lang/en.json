@@ -6388,5 +6388,7 @@
  "fauna2.rabbit.taken": "Wild rabbit taken",
  "item.fuel_station": "Petrol station",
  "item.fuel_station.desc": "A fuel pump on its island under a steel canopy reaching over the bay. Stop a vehicle with its filler cap beside it and press E to fill up, paid by the litre; it fills empty cans too. The neighbours fill up at yours every day, and you keep a small margin.",
- "pump.sold": "The neighbours filled up at your pumps: {l} l · +{n} coins"
+ "pump.sold": "The neighbours filled up at your pumps: {l} l · +{n} coins",
+ "wear.fall_broke": "Your {item} broke in the fall",
+ "wear.fall_broke_many": "{n} fragile things broke in the fall"
 }

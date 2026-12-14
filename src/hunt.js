@@ -36,6 +36,7 @@ import { scaleOf, nameKey } from './herds.js';
 import { t, noun } from './i18n.js';
 import { legendOf } from './legendtrophy.js';
 import { knifeOf } from './knives.js';
+import { bodyMat } from './toolwear.js';
 
 const HEAL_AFTER = 30000, HURT = 0.4, PANIC = 2.5, SCARED = 5;
 const r2 = v => Math.round(v * 100) / 100;
@@ -124,7 +125,7 @@ export class Hunt {
     const g = this.game, c = g.combat, p = g.player;
     // (dead or gone meanwhile, killed by an arrow or another player: nothing. A guest's word goes to the host, who judges)
     if (!this.canHit(e) || g.scene !== g.world || (!g.live.guest && !g.ranch.animals.includes(e) && !g.wildlife.list.includes(e))) return;
-    const dmg = c.blow(def, slot);
+    const dmg = c.blow(def, slot, bodyMat(e.type));
     e.hurt = HURT;
     if (ANIMALS[e.type].wild) e.lockAsk = g.time;   // (if it bleeds, its trail is locked for you: see damage and wildlife netList)
     g.gather.chips(e.x, e.y, PREY[e.type].chips || 'dirt', 4);
