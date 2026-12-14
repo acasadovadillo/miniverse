@@ -161,8 +161,8 @@ export class Social {
     for (const [id, e] of g.family.ents) if (!e.baby && !e.lying) out.push({ kind: 'kid', id, e, name: e.name });
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
     for (const e of g.works?.workers || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
-    for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });
-    for (const e of g.bounty?.people || []) if (!e.hidden && !e.tied) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (a bounty hunter, an outlaw: bounty.js)   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
+    for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
+    for (const e of g.bounty?.people || []) if (!e.hidden && !e.tied) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (a bounty hunter, an outlaw: bounty.js)
     // (the people of the hamlets, the lighthouse and the fold, and the hamlets' traders: strangers with a hamlet of their own,
     // hamletfolk.js, explore.js; fid is their key, as in a fist fight: brawl.js)
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
