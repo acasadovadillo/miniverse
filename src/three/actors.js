@@ -871,7 +871,7 @@ export class Actors {
         setHorseDirt(m.root, m.dirtK);
         this.careLook(m, m.root, e, dirt);
         if (e.cart || m.root.userData.collar) setCollar(m.root, !!e.cart);   // (standing in a parked cart's shafts: cart.js)
-        animateAnimal(m, dt, t, e, this.horseState(m, e, e.act, false, dt, vol));
+        animateAnimal(m, dt, t, e, this.horseState(m, e, e.act, false, dt, vol, m.root));
         if (m.root.userData.hits && m.speed > 1.5 && this.game?.horse?.ours?.(e)) this.hooves(m, e, m.speed > 4.5 ? 2 : 1, scene, vol);
         if (m.root.userData.hits && m.speed > DUST_SPEED) this.dust(m, m.root, e, scene, x, z);
       } else animateAnimal(m, dt, t, e);
@@ -1367,7 +1367,7 @@ export class Actors {
     this.bank(m, yaw, dt);
     setHorseDirt(m.horse, e.horseDirt || 0);
     this.careLook(m, m.horse, this.riddenBy(m, e), e.horseDirt || 0);
-    animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol));
+    animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol, m.horse));
     m.gallopK = (m.gallopK || 0) + ((m.speed > 3 ? (e.gait === 2 ? 1 : e.gait === 3 ? 0.35 : 0) : 0) - (m.gallopK || 0)) * Math.min(1, dt * 4);
     if (m.gallopK < 1e-3) m.gallopK = 0;
     // (where the seat is: 0.92 on an Español)
@@ -1406,7 +1406,7 @@ export class Actors {
     P.root.rotation.z = 0;
     setHorseDirt(m.horse, e.horseDirt || 0);
     this.careLook(m, m.horse, this.riddenBy(m, e), e.horseDirt || 0);
-    animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol));
+    animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol, m.horse));
     m.gallopK = 0;
     setCollar(m.horse, true);
     if (m.horse.userData.hits) this.hooves(m, e, e.gait, scene, vol);
@@ -1491,7 +1491,7 @@ export class Actors {
   // the clock, never twice, and a model made again in the middle of it goes on where it was. Its sounds: horse.js plays
   // yours when they happen (the neigh of a rear, the snort of getting winded); here, another player's, the snort that
   // ends a shake, and the snorts of a winded horse now and then
-  horseState(m, e, act, winded, dt, vol) {
+  horseState(m, e, act, winded, dt, vol, h = null) {   // (h: the model, for its ears: horselife.js)
     const S = (m.hs ||= { act: null, at: 0, winded: 0, on: false, nextSnort: 0 }), now = this.game?.time ?? 0, mine = m === this.player;
     const was = S.act, wasAt = S.at;
     S.act = null; S.deep = e.depth || 0; S.fp = mine && CAM.first;   // (from its rider's own eyes: the rear's head and neck stay out of the view)
@@ -1513,6 +1513,7 @@ export class Actors {
     if (!winded && S.winded < 0.01) S.winded = 0;
     if (winded && !on) S.nextSnort = this.time + (mine ? 2.8 : 0);   // (yours: horse.js snorted as it happened)
     if (winded && vol > 0.3 && this.time >= S.nextSnort) { Audio.snort(vol); S.nextSnort = this.time + 2.6 + Math.random() * 1.2; }
+    if (h?.userData?.ears) this.game?.horselife?.ears(S, e, h, dt);   // (where its ears turn, and pinned back when scared)
     return S;
   }
   // How loud this one's horse sounds here (0..1): yours under you, all of it; another's fades out at HEAR_M

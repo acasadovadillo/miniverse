@@ -101,6 +101,7 @@ export class Presence {
   noise(x, y, n, r = Infinity, mine = true) {
     const g = this.game, t = g.time;
     if (mine && g.player && distOf(g.player.x, g.player.y, x, y) < 3) { this.pulse = t; this.pulseN = n; }
+    g.horselife?.heard(x, y, n);   // (the horses hear it too: their ears, and a startle if it is loud)
     if (g.live?.guest) {
       if (t - this.sent < MSG_EVERY) return;
       this.sent = t;
