@@ -16,10 +16,22 @@ import { SAT_N, SAT_PX, relayer } from '../world/satpixels.js';
 import { wrapIndex } from '../world/planet.js';
 import { onVillageChange, BOUNDS } from '../world/village.js';
 import { apagada } from '../opciones.js';
+import { CELL as DELL_CELL, cellKey } from '../dells.js';
+import { CELL as MESA_CELL } from '../mesas.js';
 
 export const TILES = 900, THUMBS = 4000;
 const FLYING = 6, BUSY = 2, ASK_MS = 1600, CHECK_MS = 2000, AGAIN_MS = 3000, FAIL_MS = 5000;
 export const SAT = !apagada('sat');
+
+// (a layer's bumps in the cells of CELL m a side this rectangle touches; layersOf)
+function bumpsIn(L, C, x0, y0, x1, y1) {
+  if (!L?.on) return 0;
+  L.near?.(x0, y0, x1, y1);
+  if (!L.bumps?.size) return 0;
+  let n = 0;
+  for (let iy = Math.floor(y0 / C); iy <= Math.floor(y1 / C); iy++) for (let ix = Math.floor(x0 / C); ix <= Math.floor(x1 / C); ix++) n += L.bumps.get(cellKey(ix, iy)) || 0;
+  return n;
+}
 
 export class SatTiles {
   // terrain(): the terrain of the view in 3D (or null); world(): the world of the game (what was felled); places(): the
@@ -81,7 +93,8 @@ export class SatTiles {
   // crowns reach into it), the places discovered there and the village's projects
   sigOf(kind, cx, cy) {
     const near = (cx + 2) * CHUNK > BOUNDS.x0 && (cx - 1) * CHUNK < BOUNDS.x1 && (cy + 2) * CHUNK > BOUNDS.y0 && (cy - 1) * CHUNK < BOUNDS.y1 ? this.village : 0;
-    if (kind !== 'sat') return near;
+    const lay = this.layersOf(cx, cy);
+    if (kind !== 'sat') return lay ? `${near}b${lay}` : near;
     const W = this.world(), P = this.places();
     let n = 0, f = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -89,7 +102,17 @@ export class SatTiles {
       if (d?.removed) n += this.felled(d);
       if (P?.found?.has(k)) f++;
     }
-    return near * 1e8 + f * 1e6 + n;
+    const s = near * 1e8 + f * 1e6 + n;
+    return lay ? `${s}b${lay}` : s;
+  }
+  // How many times the cells of the dells and the mesas under a chunk changed once they may have been shown (dells.js bump):
+  // a picture made while one waited for its roads (with none) is made again when it gets one. Those that wait are looked at
+  // again here (near), as lifter does; 0 when they are off or none changed
+  layersOf(cx, cy) {
+    const g = this.game(), D = g?.dells, M = g?.mesas;
+    if (!g || g.world?.gen !== this.gen || !(D?.on || M?.on)) return 0;
+    const x0 = cx * CHUNK - 2, y0 = cy * CHUNK - 2, x1 = x0 + CHUNK + 4, y1 = y0 + CHUNK + 4;
+    return bumpsIn(D, DELL_CELL, x0, y0, x1, y1) + bumpsIn(M, MESA_CELL, x0, y0, x1, y1);
   }
   // How many things were taken from a chunk (remembered by its version)
   felled(d) {
