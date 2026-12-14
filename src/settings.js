@@ -76,6 +76,12 @@ if (QUALITY && MENU) { Object.assign(PRESETS.low, { grass: 'few', shadowDist: 'n
 // Ultra (the quality levels' top; with ?gradacion=0 or ?reflejos=0 none, as before): High with a sharper cube of reflections, 256 px,
 // which is also a value of its own in the reflections' row. For strong graphics: the cube is drawn a face a frame, as the others
 if (QUALITY && MENU && REFL) { REFL_SIZE.ultra = 256; PRESETS.ultra = { ...PRESETS.high, refl: 'ultra' }; }
+// Screen-space occlusion (ROADMAP «AO»; ?ao=0 or ?opcionesmenu=0: none, its row neither): aoMode, 'baked' (only the chunks' baked
+// shading, three/ao3d.js, as before) or 'screen' (that and a half-resolution pass over the frame, three/ssao.js; GFX.ao). Ultra sets
+// it, the other presets put it back; never on phones. A device from before has none: baked, and its preset reads as it did
+const AO_ON = MENU && !apagada('ao');
+export const AO_MODES = ['baked', 'screen'];
+if (AO_ON && PRESETS.ultra) { for (const id of Object.keys(PRESETS)) PRESETS[id].aoMode = 'baked'; PRESETS.ultra.aoMode = 'screen'; }
 // Auto quality (ROADMAP «Niveles de calidad», the same switches as Ultra: ?opcionesmenu=0 or ?gradacion=0, none): Settings.v.autoQ
 // (a device from before has none: off) makes the preset follow the measured frame rate (autoFrame, from game.js each frame in the
 // world): a running average of the frame gap, down a level when it stays under ~40 fps for 5 s, up when over ~58 fps for 20 s
@@ -85,6 +91,9 @@ export const AUTO_Q = QUALITY && MENU;
 const AUTO_LEVELS = ['low', 'medium', 'high', 'ultra'].filter(id => PRESETS[id]);
 const PRESET_KEYS = new Set(Object.values(PRESETS).flatMap(Object.keys));
 const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024;   // (as mobile.js isMobile)
+// (the screen occlusion's row and pass: not on phones; anything unknown, or a phone, reads baked)
+export const AO_SCREEN = AO_ON && !PHONE;
+export const aoModeOf = v => (AO_SCREEN && v.aoMode === 'screen' ? 'screen' : 'baked');
 const AUTO_TOP = PHONE ? AUTO_LEVELS.indexOf('high') : AUTO_LEVELS.length - 1;
 const AUTO_WARM = 3, AUTO_DOWN_S = 5, AUTO_UP_S = 20, AUTO_GAP_S = 20, AUTO_UP_BLOCK_S = 60;
 const auto = { avg: 0, warm: AUTO_WARM, low: 0, high: 0, since: AUTO_GAP_S, upBlock: 0 };   // (seconds; avg: the frame gap in ms. The first step may come soon)
@@ -96,7 +105,7 @@ export const gradingOf = v => (typeof v.grading === 'string' && Object.hasOwn(GR
 // The bloom in use: anything unknown reads 'soft' (the Medium one)
 const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1 };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -125,7 +134,7 @@ export const Settings = {
   // The graphics preset that matches scale, people and viewDist now, or null (custom)
   get preset() {
     const v = this.v, vd = VIEW_K[v.viewDist] ? v.viewDist : 'normal', pp = ['performance', 'quality'].includes(v.people) ? v.people : 'balanced';
-    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom)) && (!P.refl || P.refl === reflOf(v)) && (!P.grass || P.grass === grassOf(v)) && (!P.shadowDist || P.shadowDist === shadowOf(v))) return id;
+    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom)) && (!P.refl || P.refl === reflOf(v)) && (!P.grass || P.grass === grassOf(v)) && (!P.shadowDist || P.shadowDist === shadowOf(v)) && (!P.aoMode || v.aoMode === undefined || P.aoMode === (v.aoMode === 'screen' ? 'screen' : 'baked'))) return id;
     return null;
   },
   // (id 'auto': the level in use now, kept to what this device may reach, and Auto remembered; auto: a step of Auto's own)
@@ -185,6 +194,7 @@ export const Settings = {
     GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
     GFX.refl = !REFL ? 0 : MENU ? REFL_SIZE[reflOf(v)] : REFL_PX[v.people] ?? REFL_PX.balanced;
     { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; GFX.grade = q ? GRADE_K[gradingOf(v)] : 1; }
+    GFX.ao = aoModeOf(v) === 'screen';
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     // (voices off: as loud as the effects, as before; amb and ui are only heard with optionsplus: audio.js)
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx,

@@ -7116,5 +7116,9 @@
  "gui.settings.desc.grading": "How much the colour follows the hour and the weather: warm dusks, cool blue nights, greyer rain and fog. Off shows the plain colours; it costs nothing either way.",
  "gui.settings.row.preset.auto": "Auto",
  "gui.settings.row.preset.auto_now": "Auto ({level})",
- "gui.settings.desc.preset_auto": "Auto picks the level by the frames a second it measures while you play: down when it struggles, up when it has room to spare (never above High on phones)."
+ "gui.settings.desc.preset_auto": "Auto picks the level by the frames a second it measures while you play: down when it struggles, up when it has room to spare (never above High on phones).",
+ "gui.settings.row.ao_mode": "Ambient occlusion",
+ "gui.settings.row.ao_mode.baked": "Baked",
+ "gui.settings.row.ao_mode.screen": "Screen",
+ "gui.settings.desc.ao_mode": "Baked keeps only the soft shading worked out once for walls and furniture. Screen adds a pass over the picture that also darkens corners, creases and the ground round people and things; it costs some frames, so only Ultra turns it on."
 }
