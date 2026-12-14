@@ -847,7 +847,7 @@ export class Overworld {
   padSig(x0, y0, x1, y1) {
     let s = '';
     for (let cy = Math.floor((y0 - PAD_R) / CHUNK); cy <= Math.floor((y1 + PAD_R) / CHUNK); cy++) for (let cx = Math.floor((x0 - PAD_R) / CHUNK); cx <= Math.floor((x1 + PAD_R) / CHUNK); cx++) s += (this.builtTiles(cx, cy).length || '') + ',';
-    for (const l of this.layers) if (l.padSig) s += `${l.padSig()};`;   // (the places: their list may change, explore.js)
+    for (const l of this.layers) if (l.padSig) s += `${l.padSig(x0, y0, x1, y1)};`;   // (the places: their list may change, explore.js; the dells and mesas, of this rectangle)
     return s;
   }
 

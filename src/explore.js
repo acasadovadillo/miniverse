@@ -643,6 +643,13 @@ export class Explore {
     if (!T?.workers?.length || T.gen !== this.world.gen) { if (!R.warm(x, y, ROADS_R)) done(); return; }
     W.asked = !!T.askMap('lines', this.world.gen, Math.floor(x / CHUNK), Math.floor(y / CHUNK), -1e6 + 8, { x, y, r: ROADS_R, have: [...R.lines.keys()] }, m => { W.asked = false; if (this.world?.gen.roads !== R || !m?.list) return; R.adopt(m.list, m.cells); done(); });
   }
+  // Are the roads within r of (x, y) all known here (warmRoads: worked out, or handed over by the ground worker), so that onRoad
+  // there works nothing out on this thread? (what waits for them: dells.js, mesas.js) With no roads, once it is known there are none
+  roadsKnown(x, y, r) {
+    const R = this.world?.gen?.roads, W = this.roadsWarm;
+    if (!R) return OLD || NO_ROADS || !!this.places1;
+    return !!W && W.roads === R && !!W.done && Math.hypot(dxOf(x, W.x), y - W.y) + r <= ROADS_R;
+  }
   // (and then the landmarks, and what the hamlets ahead are laid out like: one thing at a time) false: nothing left to do
   warmMore(p) {
     if (this.places1?.r !== FORM) return false;
