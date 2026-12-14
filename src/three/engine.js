@@ -19,7 +19,8 @@ import { CENTER } from '../world/village.js';
 import { latOf } from '../world/planet.js';
 import { Settings } from '../settings.js';
 import { paneFrame } from './glass3d.js';
-import { Terrain, WATER_Y, WET, RAIN, CAUST, groundDetail } from './terrain.js';
+import { Terrain, WATER_Y, WET, RAIN, CAUST, PUDDLE, groundDetail } from './terrain.js';
+import { PuddleFx, PUDDLES_ON } from './puddles3d.js';
 import { B, climate } from '../world/biomes.js';
 import { apagada } from '../opciones.js';
 import { Audio } from '../audio.js';
@@ -808,6 +809,7 @@ export class View3D {
     paneFrame(this, game, dt, t);   // (the glass: glass3d.js)
     // El suelo se moja con la lluvia (en un minuto) y se seca despacio (unos cinco); el agua, con sus gotas
     { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; }
+    if (PUDDLES_ON) try { (this.puddleFx ||= new PuddleFx(this)).update(game, scene, cave, dt, WET, PUDDLE); } catch (e) { reportFault(e, 'PuddleFx.update'); }   // (the soil's wetness and the puddles: puddles3d.js)
     this.skyU.time.value = t;
     this.sky.position.copy(this.camera.position);
     if (RAINBOW) try { (this.rainbow ||= new Rainbow(this)).update(game, cave, dt); } catch (e) { reportFault(e, 'Rainbow.update'); }   // (after the rain, low sun: rainbow3d.js)

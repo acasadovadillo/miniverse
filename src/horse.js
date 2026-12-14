@@ -42,6 +42,8 @@ import { G_FLOOR, G_PATH, G_SOFT } from './body.js';
 import { B } from './world/biomes.js';
 import { EVENT } from './senses.js';
 import { statsOf, PLAIN } from './horsebreeds.js';
+// (which of GROUND a ground is, for puddles.js horseGround: only the soft ones turn muddy)
+const groundKey = gr => gr === GROUND.open ? 'open' : gr === GROUND.forest ? 'forest' : gr === GROUND.mud ? 'mud' : '';
 
 // ---------- the rules (§2.3) ----------
 export const LEVEL_AT = [0, 3, 6, 9];                     // hearts where levels 1..4 start
@@ -280,10 +282,12 @@ export class Horse {
     R.winded = this.noGallop(); R.noGallop = R.winded || !!C?.sore(a);   // (sore: the canter at most)
     R.hold = this.held();
     R.cartK = p.driving ? this.game.cart?.speedK?.() ?? 1 : 1;   // (the cart's load and the breed: cart.js)
-    const tx = Math.floor(p.x), ty = Math.floor(p.y);
-    if (tx === this.tileX && ty === this.tileY && sc === this.tileScene && R.on) return;
-    this.tileX = tx; this.tileY = ty; this.tileScene = sc;
+    const tx = Math.floor(p.x), ty = Math.floor(p.y), Pz = this.game.puddles, wv = Pz && !Pz.off ? Pz.ver : 0;
+    if (tx === this.tileX && ty === this.tileY && sc === this.tileScene && R.on && wv === this.wetV) return;
+    this.tileX = tx; this.tileY = ty; this.tileScene = sc; this.wetV = wv;
     R.ground = this.groundAt(p, sc, tx, ty);
+    // (wet soft ground, puddles.js: a little slower and less sure in the turns, more in mud; indoors or ?charcos=0, as it is)
+    if (wv && sc === this.game.world && !this.game.indoors) R.ground = Pz.horseGround(R.ground, groundKey(R.ground), this.wetGround ||= {});
   }
   // What the horse treads on this tile (asked when the tile changes): what is built, the paths and the soft ground as the
   // body has them (body.js groundKind), the rest by the biome, as the route's costs (routegrid.js)

@@ -31,6 +31,11 @@ export { WATER_Y };   // (la del mundo: planet.js)
 // El clima en el suelo y el agua: WET, de 0 a 1, cuánto ha llovido (oscurece y abrillanta el suelo, y se seca
 // despacio); RAIN, de 0 a 1, lo que llueve ahora (los círculos de las gotas en el agua). Los pone engine.js
 export const WET = { value: 0 }, RAIN = { value: 0 };
+// The puddles (src/puddles.js, switch ?charcos=0: none, and the ground shader as before): PUDDLE, 0..1, their level (engine.js
+// sets it from game.puddles.P). Where they lie is a noise of the place, the same one puddles.js reads (puddleNoise): only on
+// flat ground, not on rock or snow, nor at the water's edge; gone far off (they would shimmer)
+export const PUDDLE = { value: 0 };
+const PUDDLES = !apagada('charcos');
 // The light the waves focus on the bed (caustics), seen only from under the water: k, from 0 to 1 (engine.js: 0 above the
 // water and at night, so above it the ground pays one uniform branch), t the time, and map the small baked pattern
 // (causticMap). ?caustica=0 takes the code out of the ground shader. Docs: docs/planes/gta/PLAN-D-barras-buceo.md §4.2
@@ -562,7 +567,7 @@ export const groundDetail = () => (DETAIL ||= { grass: { value: grassDetail() },
 export const GROUND_GAIN = { value: 1.0 };
 function groundMaterial(map) {
   const m = mat({ roughness: 0.96, map }), D = groundDetail();
-  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : 'suelo-v3');
+  m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos' : 'suelo-v3');
   m.onBeforeCompile = (sh, r) => {
     // (la sombra de contacto: lee el sitio en el mundo que ya declara el detalle, sin otro varying. Solo en el renderer
     // del juego; el orden con lo de abajo da igual, cada uno deja '#include <common>' delante de lo suyo)
@@ -575,6 +580,11 @@ function groundMaterial(map) {
     sh.uniforms.rockMap = D.rock; sh.uniforms.rockCol = D.rockCol; sh.uniforms.uGain = GROUND_GAIN;
     if (CAUSTICS) { CAUST.map.value ||= causticMap(); sh.uniforms.uCaust = CAUST.k; sh.uniforms.uCaustT = CAUST.t; sh.uniforms.caustMap = CAUST.map; }
     if (BEDFIX) sh.uniforms.uUnder = CAUST.u;
+    if (PUDDLES) {
+      sh.uniforms.uPud = PUDDLE;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPud;')
+        .replace('#include <normal_fragment_begin>', 'roughnessFactor = mix(roughnessFactor, 0.05, pudK);   // (a puddle: a mirror of the sky)\n#include <normal_fragment_begin>');
+    }
     // (la media de cada detalle, de su lienzo o de su foto, cuando llega: ver meanOf. Se lee al subir los uniformes, así
     // sigue a la foto sin que cada píxel lea el último mipmap)
     sh.uniforms.uMean = (D.mean ||= { get value() { return (this.v ||= new THREE.Vector3()).set(meanOf(D.grass.value), meanOf(D.soil.value), meanOf(D.rock.value)); } });
@@ -642,10 +652,23 @@ function groundMaterial(map) {
           rock = mix(rock, rock * vec3(0.9, 0.95, 1.02), snowy);
           rock = mix(rock, base, snowy * 0.75 * smoothstep(0.62, 0.7, ny + (r1 - 1.0) * 0.6));
           diffuseColor.rgb = mix(diffuseColor.rgb, rock, rockK);
-        }${BEDFIX ? BED_GLSL : ''}${CAUSTICS ? CAUSTIC_GLSL : ''}`);
+        }${BEDFIX ? BED_GLSL : ''}${CAUSTICS ? CAUSTIC_GLSL : ''}${PUDDLES ? PUDDLE_GLSL : ''}`);
   };
   return m;
 }
+// The puddles (PUDDLE, uPud > 0: a uniform, one branch for every pixel; dry, they cost nothing): the noise of puddles.js
+// puddleNoise over its threshold, on flat ground only (the normal nearly up), not on rock or snow, above the water's edge and
+// nearer than some 200 m; a soaked rim round each, and the water dark and glossy (its roughness, at normal_fragment_begin)
+const PUDDLE_GLSL = `
+        float pudK = 0.0;
+        if (uPud > 0.0) {
+          float pn = gNoise(P * 0.21) * 0.65 + gNoise(mat2(0.8, -0.6, 0.6, 0.8) * P * 0.63 + 3.1) * 0.35, th = 1.02 - 0.27 * uPud;
+          float pf = smoothstep(0.975, 0.992, nW.y) * (1.0 - rockK) * (1.0 - snowy) * (1.0 - smoothstep(120.0, 200.0, far))
+            * smoothstep(${(WATER_Y + 0.04).toFixed(2)}, ${(WATER_Y + 0.12).toFixed(2)}, vGP.y);
+          pudK = smoothstep(th, th + 0.03, pn) * pf;
+          diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(th - 0.06, th, pn) * pf;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32 + vec3(0.018, 0.022, 0.026), pudK * 0.9);
+        }`;
 // Seen from under the water, the paint of the shore (the pale water colour and the foam, painted to be seen through the
 // surface from above) reads as a white wall wherever the bed below the waterline is steep, as on the sides of the big
 // lakes: there the texture, laid from above, stretches down the slope. With the camera under the water (uUnder > 0, a

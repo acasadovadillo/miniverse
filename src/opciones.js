@@ -138,7 +138,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null };
+  pasosajenos: null, fasesluna: null, charcos: null };
+// Mud and puddles (ROADMAP FASE 2, src/puddles.js, three/puddles3d.js): charcos (?charcos=0: no soil wetness lasting after the rain, no puddles drawn or felt, no splashes; vehicles lose grip only while it rains and horses are not slowed by wet ground, as before)
 // The others' footsteps (ROADMAP FASE 2, src/othersteps.js): pasosajenos (?pasosajenos=0: the neighbours, children, travellers and other players walking near you are not heard, as before). Sound only, local
 // The moon's phases (ROADMAP FASE 2, src/time.js moonPhase): fasesluna (?fasesluna=0: a full moon every night with the same moonlight, as before, and no phase on the clock). Drawing only
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local

@@ -11,7 +11,8 @@
 //     middle, until it stops.
 //   - The ground under it (asked per tile, cached): grip (the wheels' friction slip), rolling resistance and the top speed
 //     each surface allows: about 25 m/s on roads and paths, less on grass, forest, sand, mud and snow; rain makes the soil
-//     slipperier and heavier. Deep water slows it hard (the bed is the ground: physics3d.js), and past DROWN the engine only
+//     slipperier and heavier (puddles.js grip: by the soil's wetness, which lasts after the rain, soft ground turning to mud,
+//     and the puddles; ?charcos=0, only while it rains). Deep water slows it hard (the bed is the ground: physics3d.js), and past DROWN the engine only
 //     takes it towards shallower water, either gear.
 //   - What moves round it (other players, neighbours, children, animals, other vehicles) goes in as kinematic bodies a few
 //     metres round: it stops against them. A player hit faster than KNOCK_V is thrown (down.js 'thrown', in their own game:
@@ -216,8 +217,11 @@ export class Drive {
     // The ground under its middle (once a tile), and water
     const gk = `${Math.floor(this.x)},${Math.floor(this.y)}`;
     if (gk !== this.groundAt) { this.groundAt = gk; this.ground = this.groundKind(this.x, this.y); }
-    const Gd = S.ground[this.ground] || S.ground.grass, wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors;
-    const mu = Gd.mu * (wet ? Gd.wet[0] : 1), crr = Gd.crr * (wet ? Gd.wet[1] : 1), depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
+    const Gd = S.ground[this.ground] || S.ground.grass, Pz = this.game.puddles, depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
+    let mu, crr;
+    // (puddles.js: the soil's wetness after the rain, mud on soft ground and the puddles; ?charcos=0, only while it rains, as before)
+    if (Pz && !Pz.off && !this.game.indoors) { mu = Gd.mu * Pz.grip(this.ground, Gd, this.x, this.y); crr = Gd.crr * Pz.crrK; }
+    else { const wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors; mu = Gd.mu * (wet ? Gd.wet[0] : 1); crr = Gd.crr * (wet ? Gd.wet[1] : 1); }
     // The keys, smoothed: forwards (gear 1) W pushes and S brakes; stopped, S held turns into reverse (gear -1), where it is the other way
     const up = !!K.up, down = !!K.down, empty = this.fuel <= 0 || !this.running;
     let wantT = 0, wantB = 0;
