@@ -76,6 +76,7 @@ const HEAD_UNDER = 0.42, SWIM_EYE = 0.7;   // (as entities.js and engine.js: onl
 // (people within 15 m share it); under a roof, in a cave or in the water, no breath shows
 const PUFFS = 18, PUFF_EVERY = 2.6, PUFF_LIFE = 1.9, PUFF_R = 15, PUFF_AIR = 3, AIR_EVERY = 1;
 const DROP_DRAW_R = 96;   // m: the drops on the ground drawn round the player (updateDrops)
+const DROP_LIFT = 0.2;    // m: a drop's middle over what it rests on (soltarfisica: lying still where it fell)
 const LEAK_H = 2.74, NO_LEAKS = [];   // (from the boards of the ceiling to the floor)
 const DRIPS = 28, DRIP_RATE = 2.5, DRIP_R = 12, DRIP_WET = 0.6;
 // The horse (Plan F phase 2): a puff kicked up by the hooves at the gallop on dry ground (dust; sand on the beach and in the
@@ -464,7 +465,17 @@ export class Fx {
       seen.add(d);
       let o = this.drops.get(d);
       if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
-      const g = gy(d.x, d.y), bob = Math.sin(t * 2.6 + o.seed) * 0.05;
+      const g = gy(d.x, d.y), ph = d.ph;
+      if (ph) {   // (soltarfisica: where it fell and rests, still; floating, rocking a little; dropphysics.js)
+        const h = Number.isFinite(ph.h) ? ph.h : g + ph.rel, base = ph.air || ph.on >= 2 ? h : g + (ph.on === 1 ? ph.s : 0);
+        o.s.position.set(d.x, base + DROP_LIFT + (ph.on === 2 && !ph.air ? Math.sin(t * 1.7 + o.seed) * 0.015 : 0), d.y);
+        o.s.rotation.y = o.seed + ph.spin;
+        o.b.position.set(d.x, (ph.air ? g : base) + 0.02, d.y);
+        o.b.scale.setScalar(1 - Math.min(0.5, Math.max(0, h - g) / 2));
+        o.b.visible = ph.on !== 2 && ph.on !== 3;
+        continue;
+      }
+      const bob = Math.sin(t * 2.6 + o.seed) * 0.05;
       o.s.position.set(d.x, g + 0.26 + d.z / 24 + bob, d.y);
       o.s.rotation.y = t * 1.6 + o.seed;
       o.b.position.set(d.x, g + 0.02, d.y);
