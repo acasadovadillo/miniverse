@@ -42,6 +42,11 @@ export const BLOOM_K = { off: 0, soft: 0.45, normal: 0.8 };
 // how well the people are drawn, which the presets set: none on Low, 64 px on Medium, 128 px on High
 const REFL = !apagada('reflejos');
 export const REFL_PX = { performance: 0, balanced: 64, quality: 128 };
+// The gamepad (?mando=0: none of these, as before): the sticks' dead zones (of 1: src/gamepad.js), its own invert Y (apart
+// from the mouse's) and its rumble (a hit taken, a shot, a fish's bite: gamepad.js rumble)
+const PAD = !apagada('mando');
+export const PAD_DEAD = { padDeadL: [0.05, 0.5, 0.22], padDeadR: [0.05, 0.5, 0.15] };   // [min, max, default]
+export const padDead = k => { const v = +Settings.v[k], r = PAD_DEAD[k]; return v >= r[0] && v <= r[1] ? v : r[2]; };   // (read each frame: no array made)
 export const VIEW_K = { near: 0.7, normal: 1, far: 1.25 };
 export const FPS_CAPS = [30, 60, 0];
 // The graphics presets: what each sets (ui/settings.js shows «Custom» when the three do not match one)
@@ -55,7 +60,8 @@ export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
-  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}) });
+  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}),
+  ...(PAD ? { padDeadL: 0.22, padDeadR: 0.15, padInvertY: false, padRumble: true } : {}) });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {

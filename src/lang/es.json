@@ -7115,5 +7115,14 @@
  "tale.doc.tavern.title": "El libro de la taberna de Anselmo",
  "tale.doc.tavern": "Doce años de noches con la letra de Anselmo: la caja, los barriles, quién sirvió. Todas las noches acaban igual: «Cerrado a las dos. A.» | Y todos los jueves, en el margen, la misma línea: «M. se va a las diez, a coser». | La primera es del jueves siguiente a la desaparición de Tomás Ferrer.",
  "tale.doc.envelope.title": "Un sobre de Vallescuro",
- "tale.doc.envelope": "Un sobre corriente, a nombre de «Marta, la costurera, Brotes». Matasellos: Vallescuro, en la sierra, hace tres semanas. | Dentro, doblado alrededor de unos billetes, un papelito: «Para la viuda de Andrés. Perdóname. — T.» | La T tiene el mismo rabo largo que la de la carta de Tomás a su hermana."
+ "tale.doc.envelope": "Un sobre corriente, a nombre de «Marta, la costurera, Brotes». Matasellos: Vallescuro, en la sierra, hace tres semanas. | Dentro, doblado alrededor de unos billetes, un papelito: «Para la viuda de Andrés. Perdóname. — T.» | La T tiene el mismo rabo largo que la de la carta de Tomás a su hermana.",
+ "gui.settings.group.controller": "Mando",
+ "gui.settings.row.pad_dead_l": "Zona muerta del stick izquierdo",
+ "gui.settings.desc.pad_dead_l": "Cuánto hay que inclinar el stick izquierdo para moverte. Súbela si tu personaje se mueve solo.",
+ "gui.settings.row.pad_dead_r": "Zona muerta del stick derecho",
+ "gui.settings.desc.pad_dead_r": "Cuánto hay que inclinar el stick derecho para girar la cámara. Súbela si la vista se desliza sola.",
+ "gui.settings.row.pad_invert_y": "Invertir eje Y (mando)",
+ "gui.settings.desc.pad_invert_y": "Al subir el stick derecho se mira hacia abajo, y al bajarlo, hacia arriba. Aparte del ajuste del ratón.",
+ "gui.settings.row.pad_rumble": "Vibración",
+ "gui.settings.desc.pad_rumble": "Una vibración corta y suave al recibir un golpe, disparar o cuando pica un pez, si tu mando la tiene."
 }

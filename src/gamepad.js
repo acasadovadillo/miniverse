@@ -8,14 +8,20 @@
 // In a menu screen (ui/frontend.js), a list (ui/glist.js) or a window (ui/windows.js): the D-pad or the left stick move
 // the focus (the screens' own arrows; in a window a ring around the button), A presses it, B goes back.
 // Prompts that show E show A instead while the pad was the last thing touched (keymap.js setPadGlyphs).
-import { keys, padUse, padCycle } from './input.js';
+// Playing, the D-pad's left/right are Tab: a tap goes back to the item held before (the last two swap), held opens the tool
+// wheel (ui/wheel.js). With the tool wheel or the vehicle's menu (ui/vehiclewheel.js) open, the right stick picks by its angle
+// and the D-pad's left/right step through it; in the vehicle's menu A runs the one picked. B with the pointer locked pauses, as
+// Start (a made-up Esc does not free the pointer, so input.js would wait for a pause that never comes).
+// Ajustes › Game › Controller (settings.js): each stick's dead zone, its own invert Y, the rumble (rumble(): game.pad.rumble).
+import { keys, padUse, padCycle, aimLock } from './input.js';
 import { CAM, lookBy } from './camera.js';
 import { physOf, setPadGlyphs } from './keymap.js';
 import { apagada } from './opciones.js';
 import { hud } from './ui/hud.js';
+import { Settings, padDead } from './settings.js';
 import { t } from './i18n.js';
 
-const DEAD = 0.22, RUN = 0.8, SLANT = 0.38, LOOK_DEAD = 0.15, TRIGGER = 0.45;
+const RUN = 0.8, SLANT = 0.38, TRIGGER = 0.45;   // (the dead zones: Ajustes, settings.js padDead)
 const LOOK_X = 1100, LOOK_Y = 700;   // (px a second of mouse at full tilt, before lookBy's own scale)
 const NAV_FIRST = 350, NAV_EVERY = 130;   // ms: a direction held in a menu repeats
 // The standard mapping's buttons
@@ -29,6 +35,7 @@ const sent = new Array(N).fill(null);   // the key code a button's press sent (i
 const stick = { on: false, up: false, down: false, left: false, right: false, run: false, sprint: false };
 const nav = { dir: 0, at: 0, next: 0 };   // (a direction held in a menu: 1 up, 2 down, 3 left, 4 right)
 let sprint = false, aimed = false, wasFirst = false, rtOn = false, padLast = false, lastNow = 0, focusEl = null, count = 0;
+let padIdx = -1, menuAim = false, aimX = 0, aimY = 0;   // (the pad in use; the right stick in a radial menu, where it was last sent)
 
 function send(type, code) {
   dispatchEvent(new KeyboardEvent(type, { code, key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
@@ -94,9 +101,9 @@ function stickOff() {
   if (stick.run) keys.run = keys.sprint = false;
   stick.up = stick.down = stick.left = stick.right = stick.run = stick.sprint = false;
 }
-function stickMove(x, y, can) {
+function stickMove(x, y, can, dead) {
   const m = Math.min(1, Math.hypot(x, y));
-  if (m < DEAD || !can) { stickOff(); return; }
+  if (m < dead || !can) { stickOff(); return; }
   const ux = x / m, uy = y / m;
   // (out of breath, needs.js dropSprint took the sprint: the toggle goes off too, as the keyboard's three taps)
   if (stick.sprint && !keys.sprint) sprint = false;
@@ -113,9 +120,13 @@ function press(i, game, kind) {
     else if (i === UP || i === DOWN || i === LEFT || i === RIGHT) { const dir = i - UP + 1; navStep(kind, dir); nav.dir = dir; nav.next = lastNow + NAV_FIRST; }
     return;
   }
+  // (a radial menu open: the vehicle's, or the tool wheel)
+  const cm = game.carMenu?.open ? game.carMenu : null, ring = cm || (game.wheel?.open ? game.wheel : null);
+  if (cm && i === A) { if (cm.sel >= 0) cm.pick(cm.sel); else cm.cancel(); return; }
   switch (i) {
     case A: keyDown(i, 'KeyE'); break;
-    case B: keyDown(i, 'Escape'); break;
+    case B: keyDown(i, aimLock.locked && !ring && !game.quick?.open ? 'KeyP' : 'Escape'); break;
+    case LEFT: case RIGHT: if (ring) ring.step(i === LEFT ? -1 : 1); else if (game.mode === 'play') keyDown(i, 'Tab'); break;
     case X: keyDown(i, 'Space'); break;
     case Y: keyDown(i, 'KeyF'); break;
     case START: keyDown(i, game.mode === 'map' ? 'Escape' : 'KeyP'); break;
@@ -133,8 +144,9 @@ function poll(game, now) {
   if (!count) return;
   const pads = navigator.getGamepads?.();
   let p = null;
-  if (pads) for (let i = 0; i < pads.length; i++) if (pads[i]?.connected && pads[i].mapping === 'standard') { p = pads[i]; break; }
-  if (!p) { stickOff(); return; }
+  if (pads) for (let i = 0; i < pads.length; i++) if (pads[i]?.connected && pads[i].mapping === 'standard') { p = pads[i]; padIdx = i; break; }
+  if (!p) { stickOff(); padIdx = -1; return; }
+  const deadL = padDead('padDeadL'), deadR = padDead('padDeadR');
   const bt = p.buttons, ax = p.axes, kind = menuKind(game), playing = game.mode === 'play' && !kind;
   let any = false;
   for (let i = 0; i < N && i < bt.length; i++) {
@@ -151,7 +163,7 @@ function poll(game, now) {
   const lt = !!prev[LT] && playing && !CAM.arch;
   if (lt !== aimed) { aimed = lt; if (lt) { wasFirst = CAM.first; CAM.first = true; } else CAM.first = wasFirst; }
   const lx = ax[0] || 0, ly = ax[1] || 0, rx = ax[2] || 0, ry = ax[3] || 0;
-  if (Math.hypot(lx, ly) > DEAD || Math.hypot(rx, ry) > LOOK_DEAD) any = true;
+  if (Math.hypot(lx, ly) > deadL || Math.hypot(rx, ry) > deadR) any = true;
   if (any) setPadLast(true);
   if (kind) {
     stickOff();
@@ -165,14 +177,31 @@ function poll(game, now) {
   }
   nav.dir = 0;
   if (focusEl) unfocus();
-  stickMove(lx, ly, game.mode === 'play' || game.mode === 'map');
-  if (!playing) return;
-  // The right stick: the camera, a curve for fine aim near the middle
+  stickMove(lx, ly, game.mode === 'play' || game.mode === 'map', deadL);
+  if (!playing) { menuAim = false; return; }
   const rm = Math.hypot(rx, ry);
-  if (rm > LOOK_DEAD) {
-    const k = (rm - LOOK_DEAD) / (1 - LOOK_DEAD) / rm, c = k * k * rm;
-    lookBy(rx * c * LOOK_X * dt, ry * c * LOOK_Y * dt);
+  // (a radial menu open: the right stick is its, as the mouse is; sent again only when it moved)
+  const ring = game.carMenu?.open ? game.carMenu : game.wheel?.open ? game.wheel : null;
+  if (ring) {
+    if (rm > deadR) { if (!menuAim || Math.abs(rx - aimX) + Math.abs(ry - aimY) > 0.03) { menuAim = true; aimX = rx; aimY = ry; ring.aimAt(rx, ry); } }
+    else if (menuAim) { menuAim = false; ring.aimAt(0, 0); }
+    return;
   }
+  menuAim = false;
+  // The right stick: the camera, a curve for fine aim near the middle (its own invert Y: lookBy turns it with the mouse's)
+  if (rm > deadR) {
+    const k = (rm - deadR) / (1 - deadR) / rm, c = k * k * rm, inv = (Settings.v.padInvertY === true) !== CAM.invY ? -1 : 1;
+    lookBy(rx * c * LOOK_X * dt, inv * ry * c * LOOK_Y * dt);
+  }
+}
+
+// A short, weak rumble (a hit taken, a shot, a fish's bite), if the pad has one, is in use and Ajustes allows it. strong and
+// weak: 0-1, the two motors; ms: how long
+function rumble(strong, weak, ms) {
+  if (!count || !padLast || padIdx < 0 || Settings.v.padRumble === false) return;
+  const act = navigator.getGamepads?.()[padIdx]?.vibrationActuator;
+  if (!act?.playEffect) return;
+  try { act.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* (no rumble) */ }
 }
 
 export function initGamepad(game) {
@@ -201,5 +230,5 @@ export function initGamepad(game) {
   addEventListener('mousemove', e => { if (e.isTrusted && (Math.abs(e.movementX) > 2 || Math.abs(e.movementY) > 2)) setPadLast(false); }, true);
   setPadGlyphs(k => (padLast ? GLYPHS[k] || null : null));
   game.padPoll = now => poll(game, now);
-  game.pad = { get connected() { return count > 0; }, get last() { return padLast; } };   // (for the console)
+  game.pad = { get connected() { return count > 0; }, get last() { return padLast; }, rumble };   // (for the console; rumble: combat.js, brawl.js, firearms.js, fishing.js)
 }

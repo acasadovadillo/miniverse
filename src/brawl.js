@@ -790,6 +790,7 @@ export class Brawl {
     }
     g.flashHurt = g.time + 0.2;
     Audio.punch(...(SOUND[k] || SOUND.punch)); this.grunt(p, 1);
+    g.pad?.rumble?.(zone === 'head' ? 0.45 : 0.3, 0.3, 140);   // (?mando: a short, weak rumble)
     g.view3d?.jolt?.(dir[0], dir[1], JOLT_TAKE * (zone === 'head' ? 1.5 : 1), (Math.random() < 0.5 ? -1 : 1) * JOLT_ROLL * (zone === 'head' ? 2 : 1));
     // (your blow not landed yet is lost, unless it is about to: then the two trade; the next waits a moment. Plan B9, C5)
     if (this.pending && this.pending.t > 0.04) { this.pending = null; p.lunge = null; }

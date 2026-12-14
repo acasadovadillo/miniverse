@@ -140,6 +140,8 @@ export class VehicleWheel {
     if (Math.hypot(x, y) > DEAD) { const n = this.list.length, a = (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360; this.sel = Math.round(a / (360 / n)) % n; }
     this.mark();
   }
+  // (?mando) A gamepad's stick, x and y of 1: its direction picks, as the mouse's past the dead zone (0, 0: the dot back home)
+  aimAt(x, y) { if (!this.isOpen) return; this.sx = this.sy = 0; this.move(x * STICK, y * STICK); }
   step(d) { if (!this.isOpen || !this.list.length) return; const n = this.list.length; this.sel = ((this.sel < 0 ? (d > 0 ? -1 : 0) : this.sel) + d + n) % n; this.sx = this.sy = 0; this.mark(); }
 
   // ---------- the page (made when it opens: the entries offered change) ----------

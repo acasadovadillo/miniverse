@@ -6770,5 +6770,14 @@
  "tale.doc.tavern.title": "Anselmo's tavern book",
  "tale.doc.tavern": "Twelve years of nights in Anselmo's hand: takings, barrels, who served. Every night ends the same way: «Closed at two. A.» | And every Thursday, in the margin, the same line: «M. off at ten, her mending.» | The first of them is the Thursday after Tomás Ferrer vanished.",
  "tale.doc.envelope.title": "An envelope from Vallescuro",
- "tale.doc.envelope": "A plain envelope, to «Marta, the tailor, Brotes». Postmark: Vallescuro, in the mountains, three weeks ago. | Inside, folded round a few banknotes, a slip of paper: «For Andrés's widow. Forgive me. — T.» | The T has the same long tail as the one on Tomás's letter to his sister."
+ "tale.doc.envelope": "A plain envelope, to «Marta, the tailor, Brotes». Postmark: Vallescuro, in the mountains, three weeks ago. | Inside, folded round a few banknotes, a slip of paper: «For Andrés's widow. Forgive me. — T.» | The T has the same long tail as the one on Tomás's letter to his sister.",
+ "gui.settings.group.controller": "Controller",
+ "gui.settings.row.pad_dead_l": "Left stick dead zone",
+ "gui.settings.desc.pad_dead_l": "How far the left stick must tilt before you move. Raise it if your character creeps on their own.",
+ "gui.settings.row.pad_dead_r": "Right stick dead zone",
+ "gui.settings.desc.pad_dead_r": "How far the right stick must tilt before the camera turns. Raise it if the view drifts by itself.",
+ "gui.settings.row.pad_invert_y": "Invert Y (controller)",
+ "gui.settings.desc.pad_invert_y": "Pushing the right stick up looks down, and down looks up. Apart from the mouse's setting.",
+ "gui.settings.row.pad_rumble": "Vibration",
+ "gui.settings.desc.pad_rumble": "A short, gentle rumble when you take a hit, fire a gun or a fish bites, if your controller has it."
 }
