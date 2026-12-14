@@ -420,7 +420,9 @@ export class Map3D {
     // (nothing of this place yet: flat, so that its picture shows, and it rises when the heights come)
     if (!G || G.gen !== V.gen || Math.max(Math.abs(nearX(V.cx, G.cx) - G.cx), Math.abs(V.cy - G.cy)) > half * G.s * 0.7) { this.flatten(V, L.s); G = this.grid; }
     if (this.pending || now - this.failedAt < 2) return;
-    if (!G.flat && G.s === L.s && G.n === V.explored.size && Math.max(Math.abs(nearX(V.cx, G.cx) - G.cx), Math.abs(V.cy - G.cy)) < L.far) return;
+    // (a dell or a mesa decided since, or dropped: dells.js, mesas.js made; looked at once a second, as the exploring)
+    const lm = this.layersMade(), same = G.lm === lm || now - G.at < 1;
+    if (!G.flat && G.s === L.s && G.n === V.explored.size && same && Math.max(Math.abs(nearX(V.cx, G.cx) - G.cx), Math.abs(V.cy - G.cy)) < L.far) return;
     if (!G.flat && G.s === L.s && G.n !== V.explored.size && now - G.at < 1 && Math.hypot(nearX(V.cx, G.cx) - G.cx, V.cy - G.cy) < L.far) return;   // (while exploring: once a second)
     const s = L.s, cx = Math.round(V.cx / s) * s, cy = Math.round(V.cy / s) * s, x0 = cx - half * s, y0 = cy - half * s;
     const mx = Math.floor(x0 / CHUNK), my = Math.floor(y0 / CHUNK), mw = Math.floor((x0 + (N - 1) * s) / CHUNK) - mx + 1, mh = Math.floor((y0 + (N - 1) * s) / CHUNK) - my + 1, seen = new Uint8Array(mw * mh);
@@ -436,9 +438,23 @@ export class Map3D {
       if (D && gen === D.world?.gen) D.onGrid(m.data, x0, y0, s, N);   // (the dells: the worker has only the relief; dells.js)
       const Me = this.view.game.mesas;
       if (Me && gen === Me.world?.gen) Me.onGrid(m.data, x0, y0, s, N);   // (and the mesas: mesas.js)
-      this.take({ x0, y0, s, cx, cy, h: m.data, gen, n, at: this.view.now });
+      if (D && gen === D.world?.gen) this.ponds(D, m.data, x0, y0, s);
+      this.take({ x0, y0, s, cx, cy, h: m.data, gen, n, at: this.view.now, lm: this.layersMade() });
     });
     if (!this.pending) this.failedAt = now;
+  }
+  // How many times the dells' and mesas' cells changed (their made: off, 0), for the grid to be asked again when one does
+  layersMade() { const g = this.view.game; return (g.dells?.made ?? 0) + (g.mesas?.made ?? 0); }
+  // The dells' still ponds (dells.js d.pond) on the grid's heights: the points in a pond's oval under its level stand at it,
+  // its flat water (the picture paints it: ui/sattiles.js ponder)
+  ponds(D, H, x0, y0, s) {
+    const x1 = x0 + (N - 1) * s, y1 = y0 + (N - 1) * s;
+    D.each(x0, y0, x1, y1, d => {
+      if (!d.pond) return;
+      const L = d.R * d.e, lv = d.pond.lv, i0 = Math.max(0, Math.ceil((d.x - L - x0) / s)), i1 = Math.min(N - 1, Math.floor((d.x + L - x0) / s));
+      const j0 = Math.max(0, Math.ceil((d.y - L - y0) / s)), j1 = Math.min(N - 1, Math.floor((d.y + L - y0) / s));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (H[q] > 0 && H[q] < lv && D.pondOf(x0 + i * s, y0 + j * s) === d) H[q] = lv; }
+    });
   }
   flatten(V, s) {
     const cx = Math.round(V.cx / s) * s, cy = Math.round(V.cy / s) * s, half = (N - 1) / 2;

@@ -19,7 +19,9 @@ export const PAPER_MAP = 'paper_map';
 const ZOOMS = [0.5, 1, 2, 3, 4], ZOOM0 = 2;   // (screen px per tile)
 const EVERY = 250, CLICK_PX = 6, NEAR_PX = 14;  // (ms between two looks; what is a click and not a drag; how near a right click takes a mark)
 const LABELS = new Set(['home', 'tavern', 'shop', 'place']);   // (what is written on it: the places you know, never people nor animals)
-const INK = '#3a2614', PENCIL = '#46423c';
+const INK = '#3a2614', PENCIL = '#46423c', WASH = '#55767c';   // (WASH: a pond's water, a thin blue-grey wash)
+const SHORE_N = 16;                             // (a pond's shore: so many points round its oval)
+const shores = new WeakMap();                   // dell → its pond's shore, as fractions of its oval's radius (made once)
 const HAND = '"Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", "Comic Sans MS", cursive';
 const CSS = `
 #paper-map { position: fixed; inset: 0; z-index: 45; overflow: hidden; cursor: crosshair; touch-action: none; user-select: none;
@@ -193,6 +195,7 @@ export class PaperMap {
     D.each(x0, y0, x0 + W / s, y0 + H / s, d => {
       if (!g.explored.has(`${wrapIndex(Math.floor(d.x / CHUNK), CHUNK)},${Math.floor(d.y / CHUNK)}`)) return;
       const u = (d.x - x0) * s, v = (d.y - y0) * s, a = d.R * d.e * s, b = d.R * s, c = d.c, sn = d.s;
+      if (d.pond) this.pond(I, D, d, u, v, a, b);
       I.beginPath(); I.ellipse(u, v, a, b, Math.atan2(sn, c), 0, Math.PI * 2); I.stroke();
       const n = Math.max(6, Math.min(16, Math.round((a + b) / 3))), L = Math.min(4, b * 0.4);
       I.beginPath();
@@ -204,6 +207,31 @@ export class PaperMap {
       I.stroke();
     });
     I.restore();
+  }
+  // A dell's still pond (dells.js d.pond), washed in where its level stands over the floor (u, v: its middle on the sheet; a, b:
+  // its oval's half axes there), and its shore inked thin
+  pond(I, D, d, u, v, a, b) {
+    let f = shores.get(d);
+    if (!f) {
+      f = new Float32Array(SHORE_N);
+      for (let k = 0; k < SHORE_N; k++) {
+        const w = k / SHORE_N * Math.PI * 2, ex = Math.cos(w) * d.e, ey = Math.sin(w), ox = ex * d.c - ey * d.s, oy = ex * d.s + ey * d.c;
+        let r = 0;
+        for (let q = 0.05; q < 1; q += 0.05) { if (D.groundIn(d, d.x + ox * d.R * q, d.y + oy * d.R * q) >= d.pond.lv) break; r = q; }
+        f[k] = r;
+      }
+      shores.set(d, f);
+    }
+    I.beginPath();
+    for (let k = 0; k < SHORE_N; k++) {
+      const w = k / SHORE_N * Math.PI * 2, ex = Math.cos(w) * a * f[k], ey = Math.sin(w) * b * f[k], px = u + ex * d.c - ey * d.s, py = v + ex * d.s + ey * d.c;
+      if (k) I.lineTo(px, py); else I.moveTo(px, py);
+    }
+    I.closePath();
+    const was = I.globalAlpha;
+    I.fillStyle = WASH; I.globalAlpha = 0.4; I.fill();
+    I.globalAlpha = was * 0.8; I.stroke();
+    I.globalAlpha = was;
   }
   // A compass rose in a corner: north is up on the sheet
   rose(I, x, y) {

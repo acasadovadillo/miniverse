@@ -174,7 +174,7 @@ export class SatTiles {
   fromPixels(w, base, m, gen) {   // (a thread without bitmaps)
     const n = w.kind === 'sat' ? SAT_N : CHUNK, c = document.createElement('canvas'), lift = this.lifter(w, gen);
     c.width = c.height = n;
-    if (lift) relayer(m.pixels, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat');
+    if (lift) relayer(m.pixels, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat', this.ponder(w));
     c.getContext('2d').putImageData(new ImageData(m.pixels, n, n), 0, 0);
     this.keep(w, this.withLayers(base, w.cx, w.cy), c, m.ms);   // (the layers' part once laid: what deciding their cells bumped counts)
   }
@@ -188,6 +188,20 @@ export class SatTiles {
     if (!D?.near?.(x0, y0, x1, y1) && !M?.near?.(x0, y0, x1, y1)) return null;
     return (this.lift ||= (x, y, h) => { const G = this.game(); h = G.dells ? G.dells.padTo(x, y, h) : h; return G.mesas ? G.mesas.padTo(x, y, h) : h; });
   }
+  // The dells' still ponds (dells.js d.pond): (x, y) → how deep the water stands over the layered ground there (lifter's), in m;
+  // null when no pond reaches this picture (its dells were decided by lifter's near just before)
+  ponder(w) {
+    const D = this.game()?.dells;
+    if (!D?.on) return null;
+    const x0 = w.cx * CHUNK - 2, y0 = w.cy * CHUNK - 2;
+    this.anyPond = false;
+    D.each(x0, y0, x0 + CHUNK + 4, y0 + CHUNK + 4, this.seePond ||= d => { if (d.pond) this.anyPond = true; });
+    if (!this.anyPond) return null;
+    return (this.pondAt ||= (x, y) => {
+      const G = this.game(), d = G.dells?.pondOf(x, y), gen = G.world?.gen;
+      return d && gen ? d.pond.lv - this.lift(x, y, gen.groundAt(x, y)) : 0;
+    });
+  }
   layered(w, gen, bmp) {
     const lift = this.lifter(w, gen);
     if (!lift) return bmp;
@@ -196,7 +210,7 @@ export class SatTiles {
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(bmp, 0, 0);
     const img = ctx.getImageData(0, 0, n, n);
-    if (!relayer(img.data, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat')) return bmp;
+    if (!relayer(img.data, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat', this.ponder(w))) return bmp;
     ctx.putImageData(img, 0, 0);
     bmp.close?.();
     return c;
