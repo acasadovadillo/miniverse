@@ -60,7 +60,7 @@ import { carriedView, pushedView } from './carry3d.js';
 import { Cave3D } from './cave3d.js';
 import { SunShadow } from './sunshadow.js';
 import { setRenderer as contactRenderer, contactOn, contactSun, contactRestored } from './contact3d.js';
-import { TONE_MAPPING, CURVA, lightAt, toneOut } from './look.js';
+import { TONE_MAPPING, CURVA, lightAt, toneOut, GRADING, GRADE, gradeAt } from './look.js';
 import { preloadPhotos, photosSettled } from './photos.js';
 import { trackVram, vramLost } from './vram.js';
 import { warmObjects } from './warmup.js';
@@ -244,6 +244,7 @@ export class View3D {
   // ---------- cielo y luz ----------
   makeSky() {
     this.skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: 1 }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, moonPhase: { value: 0.5 }, moonLit: { value: 1 }, moonFlip: { value: 0 }, cloudy: { value: 0.3 }, cloudK: { value: 1 } };
+    if (GRADING) Object.assign(this.skyU, GRADE);   // (the sky is graded with the rest: look.js gradeAt)
     this.moonK = 1;   // (how much the moonlight is scaled by the phase: updateSky)
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -398,6 +399,8 @@ export class View3D {
     // La luz de la tabla de look.js, mezclada según la hora y el tiempo. Dentro de casa, la luz del cielo
     // y su reflejo a la mitad: mandan las luces cálidas
     const L = lightAt(night, dusk, rain || fog ? 1 : 0);
+    // (the colour grade by hour and weather, eased: look.js; before the fog's colour, which goes through it)
+    if (GRADING) gradeAt(night, dusk, Math.max(0, 1 - Math.abs(hour - S.noon) / 3), indoors ? 0 : rain, fog && !indoors ? 1 : 0, snow && !indoors ? 1 : 0, Math.max(0, (this.skyU.cloudy.value - 0.3) / 0.7), indoors || !!this.cave, dt || 0);
     this.skyU.top.value.copy(L.top); this.skyU.horizon.value.copy(L.horizon);
     this.skyU.glow.value = (1 - night) * (rain ? 0.1 : 0.45); this.skyU.cloudK.value = L.cloud;
     toneOut(L.horizon, CURVA.exp, this.scene.fog.color);
@@ -855,7 +858,7 @@ export class View3D {
     { const L = this.updateLights(game, scene, target); this.glow.update(game, scene, L.src, L.lit, this.cave ? this.cave.flames() : this.world.flames(), t, this.vehicles3d.lamps.glows); }
     // Sombras alrededor de lo que se ve (con la cámara baja se ve más lejos: la zona crece y se adelanta), alineadas a los
     // texels del mapa para que no tiemblen; el sol, quieto entre repintado y repintado de lo fijo (ver sunshadow.js)
-    this.shadows.place(target, CAM.yaw, this.cam.low, cave, this.sunDir, 24 + 6 * this.cam.low);
+    this.shadows.place(target, CAM.yaw, this.cam.low, cave, this.sunDir, (24 + 6 * this.cam.low) * GFX.shadowK);   // (GFX.shadowK: the preset's shadow reach, settings.js; 1 as made)
     contactSun(this.shadows.dir);   // (la sombra lejana de las copas cae hacia donde está pintado el sol de las sombras)
     if (cave) { this.sun.intensity = 0; this.hemi.intensity = 0.4; this.hemi.color.set('#8a9ac0'); this.hemi.groundColor.set('#2a2018'); this.setEnv(0.1); }
     // (under the water: less sun the deeper, the sky light tinted by the water, and the caustics on the bed by day; and the

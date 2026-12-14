@@ -17,6 +17,7 @@ import { bellGable, bellMesh } from './chapel3d.js';
 import * as village from '../world/village.js';
 import { PIECES } from '../pieces.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
+import { GFX } from '../settings.js';
 import { Builder } from './geo.js';
 import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, tuftLods, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
@@ -500,7 +501,7 @@ export class World3D {
   // (todas las hojas, las N[1] primeras o las N[2]). Los cambios de malla no se ven: el sombreador ya ha hundido las
   // hojas que se dejan de dibujar
   updateGrass(target) {
-    const cam = this.view.camera, k = Math.tan(cam.fov * Math.PI / 360) / Math.tan(Math.PI / 12);
+    const cam = this.view.camera, k = Math.tan(cam.fov * Math.PI / 360) / Math.tan(Math.PI / 12) * GFX.grassLod;   // (grassLod: the grass setting, settings.js; 1 as made)
     GRASS.lodK.value = k; GRASS.center.value.set(target.x, target.z); GRASS.fade.value.set(FADE[0], FADE[1]);
     cam.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));

@@ -7174,5 +7174,15 @@
  "tale3.say.law": "Siéntate. … Fechas, barcos, iniciales, y la firma de un hombre que todos creían en el fondo del mar. | Con la declaración de Marta y esto, no necesito el expediente de Peral. Hoy mismo salen copias para la Audiencia, en mano, no por la estafeta de Puerto Albar. | Y el nombre de Mora va a mi tablón, con precio. Un notario no sube una sierra por un hombre que no le da miedo. Mora tiene miedo. Eso es nuevo.",
  "tale3.say.hide": "Vivo. … Vivo. | Doce años encendiendo ese farol, y él arreglando ruedas de carro al otro lado de la sierra. | No, no estoy enfadada. Sí, lo estoy. Las dos cosas. | No te preocupes: sé callar, tengo práctica. Pero ese notario no subió allí a tomar el aire. Si Mora sabe dónde está Tomás, también sabe dónde estás tú.",
  "tale.doc.statement.title": "La declaración de Tomás Ferrer",
- "tale.doc.statement": "Cuatro hojas con la letra cuidadosa de Tomás: «Yo, Tomás Ferrer, carpintero de barcas de Brotes, declaro…» | El préstamo de Mora y las cajas de los jueves; los fusiles; la noche que se lo contó al sargento Peral y en lugar de la guardia vinieron los hombres de Mora; la barca a la deriva más allá de la punta. | Al pie, dos firmas: «Tomás Ferrer» y, debajo, más pequeña, «Tobías Roig, que lo ha sido desde entonces»."
+ "tale.doc.statement": "Cuatro hojas con la letra cuidadosa de Tomás: «Yo, Tomás Ferrer, carpintero de barcas de Brotes, declaro…» | El préstamo de Mora y las cajas de los jueves; los fusiles; la noche que se lo contó al sargento Peral y en lugar de la guardia vinieron los hombres de Mora; la barca a la deriva más allá de la punta. | Al pie, dos firmas: «Tomás Ferrer» y, debajo, más pequeña, «Tobías Roig, que lo ha sido desde entonces».",
+ "gui.settings.row.grass": "Hierba",
+ "gui.settings.row.grass.few": "Poca",
+ "gui.settings.row.grass.normal": "Normal",
+ "gui.settings.row.grass.lots": "Mucha",
+ "gui.settings.desc.grass": "Cuánta hierba crece en el suelo y hasta dónde se ve tupida. Con Poca va más ligero en gráficas modestas y móviles; se nota según se vuelve a dibujar el terreno a tu alrededor.",
+ "gui.settings.row.shadow_dist": "Distancia de sombras",
+ "gui.settings.row.shadow_dist.near": "Cerca",
+ "gui.settings.row.shadow_dist.normal": "Normal",
+ "gui.settings.row.shadow_dist.far": "Lejos",
+ "gui.settings.desc.shadow_dist": "Hasta dónde dan sombra las cosas al sol a tu alrededor. Cerca cuesta algo menos y se ven más nítidas; Lejos llegan más allá, algo más suaves."
 }

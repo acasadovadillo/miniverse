@@ -15,6 +15,7 @@ import { FLOWER_GEO, FLOWER_COLORS } from './flowers3d.js';
 import { ageOf, broadDims, pineDims, palmDims, cactusK, torParts } from '../world/treedims.js';
 import { injectContact, contactKey } from './contact3d.js';
 import { opcion, apagada } from '../opciones.js';
+import { GFX } from '../settings.js';
 
 const tmp = new THREE.Object3D(), col = new THREE.Color();
 const REFL = !apagada('reflejos') && opcion('q') !== 'low';   // (reflections: three/reflect3d.js)
@@ -728,7 +729,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   const s = gen.seed, out = { pos: [], col: [], sway: [] };
   const GRASS = [['#5f7a3a', '#6a8442', '#56703a'], ['#56692f', '#5f7336', '#4d6130'], ['#8f7d42', '#9c8a4a', '#86743c'], ['#a4ac9e', '#b2b8ae', '#98a094']][season];
   const A = (GROUND ||= groundShapes()), K = MAC_K[season], M = new THREE.Matrix4(), c = new THREE.Color();
-  const REACH = A.tuft[0].userData.reach, TOP = A.tuft[0].userData.top;
+  const REACH = A.tuft[0].userData.reach, TOP = A.tuft[0].userData.top, dens = GFX.grass;   // (dens: the grass setting, settings.js; 1 all)
   for (const [kx, ky, idx, want] of chunks) {
     const X0 = kx * CHUNK, Y0 = ky * CHUNK, tufts = [];
     let wet = false, y0 = Infinity, y1 = -Infinity, lo = Infinity, hi = -Infinity;
@@ -745,6 +746,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
         const sx = (groundY(cx + 0.5, cy) - groundY(cx - 0.5, cy)), sz = (groundY(cx, cy + 0.5) - groundY(cx, cy - 0.5));
         // (en las cuestas fuertes, donde el suelo es roca, no hay; en las medias, menos: grassKeep, como el sombreador)
         if (ihash(tx, ty, s + 24) > grassKeep(Math.hypot(sx, sz))) continue;
+        if (dens < 1 && ihash(tx, ty, s + 25) > dens) continue;   // (less grass: the same tiles go bare each time)
         // (las manchas, con la franja de la orilla)
         if (!SUELO_V2 && !wet) { wet = true; wetGrid(X0, Y0, s); }
         const mac = SUELO_V2 ? null : macroOf(cx, cy, s, wetAt(cx, cy, X0, Y0), TM);

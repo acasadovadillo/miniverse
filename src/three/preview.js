@@ -6,7 +6,7 @@ import { mat } from './geo.js';
 import { planks } from './textures.js';
 import { RealPerson } from './realperson.js';
 import { kitOn } from './actors.js';
-import { TONE_MAPPING, CURVA } from './look.js';
+import { TONE_MAPPING, CURVA, renderUngraded } from './look.js';
 
 // Las luces del estudio, de las de antes (pensadas para la curva ACES): con la del juego, al 70 %, el color de la mejilla
 // sale como en el juego a mediodía (docs/pruebas-arte/t10/artev2.js)
@@ -86,6 +86,6 @@ export class CharacterPreview {
     this.cam[0].lerp(new THREE.Vector3(...pos), k); this.cam[1].lerp(new THREE.Vector3(...at), k);
     this.camera.position.copy(this.cam[0]);
     this.camera.lookAt(this.cam[1]);
-    this.renderer.render(this.scene, this.camera);
+    renderUngraded(this.renderer, this.scene, this.camera);   // (a studio picture: no colour grade, look.js)
   }
 }

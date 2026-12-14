@@ -6829,5 +6829,15 @@
  "tale3.say.law": "Sit down. … Dates, boats, initials, and the signature of a man everybody thought was at the bottom of the sea. | With Marta's statement and this, I don't need Peral's file. Copies go to the provincial court today, by my own hand, not through the post office in Puerto Albar. | And Mora's name goes up on my board, with a price on it. A notary doesn't climb a mountain for a man he isn't afraid of. Mora is afraid. That's new.",
  "tale3.say.hide": "Alive. … Alive. | Twelve years lighting that lantern, and he was mending cart wheels on the other side of the mountains. | No, I'm not angry. Yes, I am. Both. | Don't worry: I'm good at keeping quiet, I've had the practice. But that notary didn't go up there for the air. If Mora knows where Tomás is, he knows where you are too.",
  "tale.doc.statement.title": "Tomás Ferrer's statement",
- "tale.doc.statement": "Four pages in Tomás's careful hand: «I, Tomás Ferrer, boat carpenter of Brotes, declare…» | Mora's loan and the Thursday crates; the rifles; the night he told Sergeant Peral and Mora's men came instead of the guard; the boat left adrift past the point. | At the bottom, two signatures: «Tomás Ferrer», and under it, smaller, «Tobías Roig, who has been him ever since»."
+ "tale.doc.statement": "Four pages in Tomás's careful hand: «I, Tomás Ferrer, boat carpenter of Brotes, declare…» | Mora's loan and the Thursday crates; the rifles; the night he told Sergeant Peral and Mora's men came instead of the guard; the boat left adrift past the point. | At the bottom, two signatures: «Tomás Ferrer», and under it, smaller, «Tobías Roig, who has been him ever since».",
+ "gui.settings.row.grass": "Grass",
+ "gui.settings.row.grass.few": "Sparse",
+ "gui.settings.row.grass.normal": "Normal",
+ "gui.settings.row.grass.lots": "Lush",
+ "gui.settings.desc.grass": "How much grass grows on the ground and how far its blades stay full. Sparse is lighter on modest graphics and phones; it shows as the land around you is redrawn.",
+ "gui.settings.row.shadow_dist": "Shadow distance",
+ "gui.settings.row.shadow_dist.near": "Near",
+ "gui.settings.row.shadow_dist.normal": "Normal",
+ "gui.settings.row.shadow_dist.far": "Far",
+ "gui.settings.desc.shadow_dist": "How far around you the sun casts shadows. Near is a little cheaper and sharper; Far reaches further, a little softer."
 }
