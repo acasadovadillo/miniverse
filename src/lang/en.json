@@ -7124,5 +7124,7 @@
  "gui.settings.row.ao_mode": "Ambient occlusion",
  "gui.settings.row.ao_mode.baked": "Baked",
  "gui.settings.row.ao_mode.screen": "Screen",
- "gui.settings.desc.ao_mode": "Baked keeps only the soft shading worked out once for walls and furniture. Screen adds a pass over the picture that also darkens corners, creases and the ground round people and things; it costs some frames, so only Ultra turns it on."
+ "gui.settings.desc.ao_mode": "Baked keeps only the soft shading worked out once for walls and furniture. Screen adds a pass over the picture that also darkens corners, creases and the ground round people and things; it costs some frames, so only Ultra turns it on.",
+ "oil_lamp.left": "Oil for about {h} h",
+ "oil_lamp.full": "Full: about {h} h of oil left"
 }

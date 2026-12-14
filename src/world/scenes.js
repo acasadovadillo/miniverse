@@ -95,6 +95,18 @@ const ANIMAL_DOOR = { gallinero: 2.15, establo: 2.25, conejera: 1 };
 // La firma de lo cavado de un trozo (para saber si ha cambiado, venga de aquí o de la red). Con los pozos (una p): el agua
 // de lo cavado no entra en ellos (ver reflood) y, al ponerlo o quitarlo, se vuelve a mirar
 const wellIn = (d, k) => { const v = d.placed?.[k]; return !!v && !!wellSpec(v.split('@')[0]); };   // (a big well, in its anchor tile: the other three, see reflood)
+// The fires of a chunk (d.fire, d.up_fire; a cave's state.fire) burnt out more than a day ago: forgotten, so the saves do not
+// keep every one ever lit. Whether anything went (to be saved so), when a chunk is loaded or saved: game.js flush
+const FIRE_KEEP = 864e5;
+export function pruneFires(d, now = Date.now()) {
+  let gone = false;
+  for (const f of ['fire', 'up_fire']) {
+    const F = d?.[f];
+    if (!F || typeof F !== 'object') continue;
+    for (const k in F) if (typeof F[k] === 'number' && F[k] < now - FIRE_KEEP) { delete F[k]; gone = true; }
+  }
+  return gone;
+}
 const digSigOf = d => (d?.dig ? Object.entries(d.dig).map(([k, h]) => k + ':' + h + (wellIn(d, k) ? 'p' : '')).join(';') : '');
 // El agua en lo cavado (ver reflood): un hoyo se llena si su fondo queda más de FLOOD_MIN por debajo del agua (WATER_Y) y
 // toca el agua de verdad, o lo cavado que ya tiene agua; como mucho, a FLOOD_REACH casillas de ella siguiendo lo cavado, y
@@ -440,6 +452,7 @@ export class Overworld {
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
     // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
     for (const [k, d] of deltas) if (d?.tilled && !k.startsWith('u:') && this.healBeds(d)) this.dirty.add(k);
+    { const now = Date.now(); for (const [k, d] of deltas) if (pruneFires(d, now)) this.dirty.add(k); }   // (fires long out: pruneFires)
     // Lo cavado: los trozos que tienen algo (clave → su firma; ver digNote) y una cuenta que sube con cada cambio (la vista
     // rehace con ella los hoyos del suelo). Las alturas de las esquinas, guardadas mientras no cambie nada (ver cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;

@@ -9,7 +9,7 @@ import { prewarmIcons } from './three/icons.js';
 import { itemIcon } from './art/items.js';
 import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
-import { Overworld, NILO_LOOK, wellSpec, vehicleSolids } from './world/scenes.js';
+import { Overworld, NILO_LOOK, wellSpec, vehicleSolids, pruneFires } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
 import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, houseStands, setFamilyHouse } from './world/village.js';
 import { PIECES, parsePlaced } from './pieces.js';
@@ -669,8 +669,9 @@ export class Game {
   async flush(accountId) {
     const w = this.world;
     if (!w || !w.dirty.size) return;
-    const keys = [...w.dirty];
+    const keys = [...w.dirty], now = Date.now();
     w.dirty.clear();
+    for (const k of keys) pruneFires(w.deltas.get(k), now);   // (the fires long out go before it is written: world/scenes.js)
     await WorldStore.write(accountId, w.deltas, keys);
   }
   addMoney(n) {
@@ -987,7 +988,7 @@ export class Game {
     if (o.placed === 'banera') return { text: this.carry.dropFirst() || tap(t(this.body.hasSoap() && this.gamemode === 'survival' ? 'body.bath.soap' : 'body.bath')), run: () => { const ok = this.body.bathe(o); if (ok) this.pipes?.flow(o, 5); return ok; }, alt: pick };
     // (no dropFirst here: the mirror still works with full arms; the wash itself refuses them, menus.js)
     if (o.placed === 'lavabo') return { text: tap(this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror')), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
-    if (FIRE_MS[o.placed] && (o.placed !== 'oil_lamp' || sc === this.world || sc?.isUp)) return this.fireAction(o, o.fixed ? null : pick, sc?.isUp ? sc : this.world);   // (up on an upper floor, its fire is kept apart: d.up_fire, world/scenes.js fireAt)
+    if (FIRE_MS[o.placed] && (o.placed !== 'oil_lamp' || sc === this.world || sc?.isUp || sc?.kind === 'grid')) return this.fireAction(o, o.fixed ? null : pick, sc?.isUp || sc?.kind === 'grid' ? sc : this.world);   // (up on an upper floor, its fire is kept apart: d.up_fire, world/scenes.js fireAt; in a cave or a temple, in its own state: world/underground.js)
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === SIGN && RENT_OUT_ON && sc === this.world && o.tile && this.rentout) return this.rentout.signAction(o, pick);   // (a "To let" board by a house you built: rentout.js)
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
@@ -1023,10 +1024,17 @@ export class Game {
     return act;
   }
   // A fire one has built (a campfire, a brazier, a charcoal clamp): E lights it, with its fuel; X takes it down (in build mode)
-  fireAction(o, pick, sc = this.world) {   // (sc: the world, or its storey one floor up, whose delta() keeps it in up_fire)
-    const lit = sc.fireAt(...o.tile), [m, n] = FIRE_FUEL[o.placed];
-    const burn = () => this.lightFire(() => { const [tx, ty] = o.tile, d = sc.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true); (d.fire ||= {})[`${tx},${ty}`] = Date.now() + FIRE_MS[o.placed]; sc.touchAround(tx, ty); }, m, n);
-    if (lit && o.placed === 'oil_lamp') return { text: t('oil_lamp.top_up', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };   // (another bottle in it: a full night again)
+  fireAction(o, pick, sc = this.world) {   // (sc: the world, or its storey one floor up, whose delta() keeps it in up_fire; or a cave, its state.fire)
+    const lit = sc.fireAt(...o.tile), [m, n] = FIRE_FUEL[o.placed], MS = FIRE_MS[o.placed], lamp = o.placed === 'oil_lamp';
+    // (an oil lamp alight: the bottle goes on what is left in it, up to two bottles' worth; any other fire, a full one again)
+    const burn = () => this.lightFire(() => {
+      const [tx, ty] = o.tile, grid = sc.kind === 'grid', d = grid ? sc.state : sc.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), k = `${tx},${ty}`, now = Date.now();
+      const end = (d.fire ||= {})[k] = lamp ? Math.min(Math.max(sc.fireEnd(tx, ty), now) + MS, now + 2 * MS) : now + MS;
+      if (grid) sc.touched(); else sc.touchAround(tx, ty);
+      if (lamp) this.gather.float(t('oil_lamp.left', { h: Math.round((end - now) / 36e5) }), '#ffe0a0');
+    }, m, n);
+    if (lit && lamp && sc.fireEnd(...o.tile) - Date.now() > MS) return { text: t('oil_lamp.full', { h: Math.round((sc.fireEnd(...o.tile) - Date.now()) / 36e5) }), run: () => Audio.error(), alt: pick };   // (more than a bottle left: another would not fit)
+    if (lit && lamp) return { text: t('oil_lamp.top_up', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };   // (another bottle in it: added to what is left)
     if (lit) return { ...(this.needs?.boilAction?.() || { text: t('fire.burning'), run: () => {} }), alt: pick };   // (a canteen of still water in hand: boil it, needs.js)
     return { text: t('fire.light_with', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };
   }

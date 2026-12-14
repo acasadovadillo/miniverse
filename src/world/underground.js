@@ -39,7 +39,8 @@ export class GridScene {
       out.push({ x: tx + 0.5, y: ty + 0.5, tile: [tx, ty], solid: true, box: { x0: tx + 0.05, y0: ty + 0.05, x1: tx + 0.95, y1: ty + 0.95 }, block: b });
     }
     // (a cave of before whose torches were given back, caves.js refund: only with ?cuevas=1 is one made again, and then without them)
-    if (!(this.id[0] === 'c' && this.game.caves?.refunded)) for (const [k, id] of Object.entries(st.placed)) { const [tx, ty] = k.split(',').map(Number); out.push({ x: tx + 0.5, y: ty + 0.5, placed: id, tile: [tx, ty], layer: 'placed' }); }
+    // (an oil lamp: alight only while its oil lasts, st.fire, as the world's d.fire: game.js fireAction)
+    if (!(this.id[0] === 'c' && this.game.caves?.refunded)) { const now = Date.now(); for (const [k, id] of Object.entries(st.placed)) { const [tx, ty] = k.split(',').map(Number); out.push({ x: tx + 0.5, y: ty + 0.5, placed: id, tile: [tx, ty], layer: 'placed', off: id === 'oil_lamp' && !(st.fire?.[k] > now) }); } }
     this.cache = out; this.cacheV = this.game.frameNo;
     return out;
   }
@@ -56,18 +57,21 @@ export class GridScene {
     const out = [];
     for (const o of this.live()) {
       if (o.shine) out.push({ x: o.x, y: o.y, z: 12, r: o.shine });
-      if (o.placed && LIGHT[o.placed]) { const [lx, ly, lz, lr] = LIGHT[o.placed]; out.push({ x: o.x + lx, y: o.y + ly, z: lz, r: lr }); }
+      if (o.placed && LIGHT[o.placed] && !o.off) { const [lx, ly, lz, lr] = LIGHT[o.placed]; out.push({ x: o.x + lx, y: o.y + ly, z: lz, r: lr }); }
     }
     return out;
   }
-  // Solo se pueden poner antorchas (y quitarlas)
+  // Solo se pueden poner antorchas y candiles (y quitarlas)
   at(layer, tx, ty) { return layer === 'placed' ? this.state.placed[`${tx},${ty}`] : undefined; }
+  // Is the oil lamp at this tile burning? Until when (Date.now ms; 0, never lit): st.fire, kept with the scene (game.js fireAction)
+  fireEnd(tx, ty) { const v = this.state.fire?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
+  fireAt(tx, ty) { return this.fireEnd(tx, ty) > Date.now(); }
   // (and a big thing carried in the arms, carry.js: never on the stairs nor next to them, where it would block them)
   // (nor in the water of a cave, nor beside its mouth, its pit or its rope, cavegen.js)
-  canPlace(tx, ty, id) { const big = !!BULKY[id]; return (id === 'antorcha' || big) && !this.wall(tx, ty) && !this.pool?.[ty * this.w + tx] && !this.state.placed[`${tx},${ty}`] && !this.live().some(o => o.tile && (big && (o.ladder || o.pit || o.rope || o.mouth) ? Math.abs(o.tile[0] - tx) <= 1 && Math.abs(o.tile[1] - ty) <= 1 : o.tile[0] === tx && o.tile[1] === ty)); }
+  canPlace(tx, ty, id) { const big = !!BULKY[id]; return (id === 'antorcha' || id === 'oil_lamp' || big) && !this.wall(tx, ty) && !this.pool?.[ty * this.w + tx] && !this.state.placed[`${tx},${ty}`] && !this.live().some(o => o.tile && (big && (o.ladder || o.pit || o.rope || o.mouth) ? Math.abs(o.tile[0] - tx) <= 1 && Math.abs(o.tile[1] - ty) <= 1 : o.tile[0] === tx && o.tile[1] === ty)); }
   place(tx, ty, id) { this.state.placed[`${tx},${ty}`] = id; this.touched(); }
   // (false when nothing was there, as the world's: whoever takes it gives nothing back then, game.js pickUp)
-  unplace(o) { const k = `${o.tile[0]},${o.tile[1]}`; if (this.state.placed[k] === undefined) return false; delete this.state.placed[k]; this.touched(); return true; }
+  unplace(o) { const k = `${o.tile[0]},${o.tile[1]}`; if (this.state.placed[k] === undefined) return false; delete this.state.placed[k]; if (this.state.fire) delete this.state.fire[k]; this.touched(); return true; }   // (its oil goes with it, as the world's)
   placedNear(x, y, r) { return this.live().filter(o => o.placed && Math.hypot(o.x - x, o.y - y) < r); }
   chestAt() { return null; }
   chestTouched() {}

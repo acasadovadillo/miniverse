@@ -297,18 +297,19 @@ export class Cave3D {
     // Lo de dentro se rehace cuando cambia (una veta picada, un cofre abierto, una reja, una antorcha…)
     const live = this.sc.live(), st = this.sc.state;
     let sig = st.flags?.rope ? 'R' : '';
-    for (const o of live) sig += (o.key || '') + (o.chest ? (st.opened[o.key] ? 'o' : 'c') : '') + (o.open ? 'g' : '') + (o.lever !== undefined ? (st.flags['g' + o.lever] ? 'L' : 'l') : '') + (o.plate !== undefined ? (st.flags['g' + o.plate] ? 'P' : 'p') : '') + (o.tile ? o.tile.join(':') : '') + (o.placed || '') + ',';
+    for (const o of live) sig += (o.key || '') + (o.chest ? (st.opened[o.key] ? 'o' : 'c') : '') + (o.open ? 'g' : '') + (o.lever !== undefined ? (st.flags['g' + o.lever] ? 'L' : 'l') : '') + (o.plate !== undefined ? (st.flags['g' + o.plate] ? 'P' : 'p') : '') + (o.tile ? o.tile.join(':') : '') + (o.placed || '') + (o.off ? '~' : '') + ',';
     if (sig !== this.sig) { this.sig = sig; this.buildItems(live, st); }
   }
   buildItems(live, st) {
     if (this.items) { this.group.remove(this.items); this.items.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); }
     const g = (this.items = new THREE.Group());
     this.lightList = []; this.flameList = [];
-    const put = (name, x, z, yaw = 0, y = 0) => {
+    const put = (name, x, z, yaw = 0, y = 0, off = false) => {   // (off: out, without its light nor its flame: an oil lamp with no oil left)
       const m = getModel(name);
       if (!m) return;
       for (const [key, B] of m.parts) { const mesh = B.transformed(x, y, z, yaw).mesh(modelMat(key)); mesh.userData.own = true; g.add(mesh); }
       for (const e of m.extras) { const o = e.clone(); o.position.add(new THREE.Vector3(x, y, z)); g.add(o); }
+      if (off) return;
       for (const l of m.lights) this.lightList.push({ ...l, x: x + l.x, y: y + l.y, z: z + l.z });
       for (const f of m.fires) this.flameList.push([x + f[0], y + f[1], z + f[2], f[3]]);
     };
@@ -349,7 +350,7 @@ export class Cave3D {
         const on = !!st.flags['g' + o.plate];
         add(own(new THREE.BoxGeometry(0.8, on ? 0.02 : 0.08, 0.8)), x, on ? 0.01 : 0.04, z).material = modelMat(on ? 'gold' : 'templeD');
       } else if (o.block) add(own(new THREE.BoxGeometry(0.9, 0.9, 0.9)), x, 0.45, z).material = modelMat('templeD');
-      else if (o.placed) put(o.placed, x, z);
+      else if (o.placed) put(o.placed, x, z, 0, 0, !!o.off);
       if (o.tile && g.children.length > from) this.items_.set(`${o.tile[0]},${o.tile[1]}`, g.children.slice(from));
     }
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
