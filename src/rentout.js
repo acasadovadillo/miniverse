@@ -14,7 +14,11 @@
 // the same way through a "To let" board (items.js to_let_sign, B › Outside) put up by its door: E on it is its board. The house is
 // what is under your own roof behind that door (a flood over the roofed tiles, walls and all), and what is up on its upper floor
 // counts too (world.upper). Its lease is keyed by the board's tile ('b<x>,<y>') and keeps the house's box (box: [x0, y0, x1, y1]);
-// take the board down while it is let and the tenant has a week's notice. No tenant walks about there (they are a hamlet's).
+// take the board down while it is let and the tenant has a week's notice.
+// Its tenant is somebody you see (a Person, never saved, made again the same from the lease: only within TENANT_R of you, one a
+// lease): in the evening and at night at home, by the bed or the table; by day out, at the nearest road (or towards the village,
+// or a few steps out of the door). E on them, a word; a knock at the door, an answer (in, in the evening: they open and ask you
+// in); in a let house uninvited, while they are in, you are trespassing (reputation.js houseAt: the tenant's home while let).
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
 import { parsePlaced, PIECES } from './pieces.js';
@@ -25,7 +29,7 @@ import { hud } from './ui/hud.js';
 import { reportFault } from './faults.js';
 import { t, tList } from './i18n.js';
 import { apagada } from './opciones.js';
-import { inBounds } from './world/village.js';
+import { inBounds, CENTER as VILLAGE } from './world/village.js';
 
 export const RENT_OUT_ON = !apagada('alquilarnpc');
 const PER_M2 = 0.7;                   // coins a week a square metre of house
@@ -41,6 +45,10 @@ export const SIGN = 'to_let_sign';
 const HOUSE_MAX = 400;                // roofed tiles at most of a house one built (a bigger roof is no house to let)
 const SIDES4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const builtKey = (x, y) => `b${x},${y}`;
+const TENANT_R = 60, TALK_R = 1.6;  // tiles: a built house's tenant is about within this of you; and talked to within this
+const HOME_H = [19, 8];               // hours: at home from the evening to the morning
+const T_WALK = 1.2;                   // m/s
+const ROAD_R = 14;                    // tiles round the door the nearest road is looked for in
 
 function readLease(v) {
   if (!isMap(v) || typeof v.k !== 'string' || !/^b?-?\d{1,7},-?\d{1,7}$/.test(v.k) || !num(v.rent) || !num(v.from) || !num(v.paid)) return null;
@@ -52,16 +60,16 @@ function readLease(v) {
 }
 
 export class RentOut {
-  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; }
+  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; this.shown = []; this.knocked = null; }
   get on() { return RENT_OUT_ON && !!this.game.hamletHouses?.on; }
   reset(save) {
-    this.leases.clear(); this.tick = 0;
+    this.leases.clear(); this.tick = 0; this.shown.length = 0; this.knocked = null;
     const s = isMap(save?.rentOut) ? save.rentOut : null;
     for (const v of Array.isArray(s?.list) ? s.list.slice(0, MAX) : []) { const r = readLease(v); if (r) this.leases.set(r.k, r); }
   }
   save(out) {
     if (!this.leases.size) return;
-    out.rentOut = { list: [...this.leases.values()].map(({ who, checked, o, ...r }) => r) };
+    out.rentOut = { list: [...this.leases.values()].map(({ who, checked, o, sp, intr, inv, ...r }) => r) };
   }
   get day() { return this.game.days?.realDay ?? 0; }
   // The house of a lease: a hamlet's (hamlethouses.js owned; null with that switch off), or one you built (from its box)
@@ -102,9 +110,21 @@ export class RentOut {
   lockedAt(tile) {
     const g = this.game;
     if (!RENT_OUT_ON || !this.leases.size || g.scene !== g.world || !tile) return false;
-    for (const L of this.leases.values()) { const o = L.in && this.houseOf(L); if (o && inside(o, tile[0], tile[1])) return true; }
-    return false;
+    return !!this.leaseAt(tile[0], tile[1]);
   }
+  // The lease of a house somebody lives in now, this tile in it (or null)
+  leaseAt(tx, ty) {
+    for (const L of this.leases.values()) { const o = L.in && this.houseOf(L); if (o && inside(o, tx, ty)) return L; }
+    return null;
+  }
+  // (reputation.js houseAt) A let house is its tenant's home while they live in it: 'tenant', or null
+  homeAt(tx, ty) {
+    const g = this.game;
+    return RENT_OUT_ON && this.leases.size && g.scene === g.world && this.leaseAt(tx, ty) ? 'tenant' : null;
+  }
+  // Is the tenant of this lease at home now (a built house's: indoors at their hours; a hamlet's: not out among its people)?
+  tenantIn(L) { return L.box ? (L.who ? L.who.at === 'home' : this.homeHour()) : !!L.who && !L.who.here; }
+  homeHour() { const h = this.game.days?.hour ?? 12; return h >= HOME_H[0] || h < HOME_H[1]; }
   why() { return t('rentout.why'); }
   // ---------- the board ----------
   boardAction(o) {
@@ -152,6 +172,7 @@ export class RentOut {
   }
   // ---------- the days ----------
   update(dt) {
+    if (this.shown.length) this.walk(dt);
     if (!this.leases.size || (this.tick -= dt) > 0) return;
     this.tick = 1;
     if (!RENT_OUT_ON) return;
@@ -193,6 +214,7 @@ export class RentOut {
       g.onSave?.();
     }
     if (near && !L.box) this.about(L, o);
+    if (L.box) this.tend(L, o, day);
   }
   // You will not wake in a house somebody else lives in (hamlethouses.js wake; a spot by its bed: game.bed)
   unwake(o) {
@@ -224,7 +246,119 @@ export class RentOut {
     }
     if (!list.includes(L.who)) list.push(L.who);
   }
+  // ---------- the tenant of a house you built ----------
+  // Once a second: shown within TENANT_R of you (made the first time, from the lease: the same look and name always), where
+  // their hour has them; far from you, there at once, near, walking (walk). Uninvited in their house while they are in: trespass
+  tend(L, o, day) {
+    const g = this.game, p = g.player, i = this.shown.indexOf(L.who);
+    const close = !!p && g.scene === g.world && Math.hypot(dxOf((o.x0 + o.x1) / 2, p.x), (o.y0 + o.y1) / 2 - p.y) < TENANT_R;
+    if (!close) { if (i >= 0) this.shown.splice(i, 1); return; }
+    if (!L.sp) { L.sp = this.spotsOf(o); if (!L.sp) return; }
+    const S = L.sp;
+    if (!L.who) {
+      const q = lookOf(Math.abs(o.x0 * 7919 + o.y0 * 104729) % 1e6, 7 + L.seed % 9, '', null);   // (as its name was made: board)
+      L.who = Object.assign(new Person({ x: S.home[0], y: S.home[1], look: q.look }), { name: L.nm || q.name, tenant: true, at: null, path: [], talking: false });
+    }
+    const T = L.who, want = this.homeHour() ? 'home' : 'out', to = S[want];
+    if (i < 0) this.shown.push(T);
+    if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.vx = T.vy = 0; T.path.length = 0; } }
+    else if (T.at !== want) { T.path.length = 0; T.path.push(S.door, to); }
+    if (T.at === 'home' && want === 'out') this.shut(o);   // (going out for the day, they shut the door after them)
+    T.at = want;
+    const px = Math.floor(p.x), py = Math.floor(p.y);   // (under its roof: the doorstep is no trespass)
+    if (want === 'home' && !T.path.length && L.inv !== day && L.intr !== day && inside(o, px, py) && g.world.ownAt('roof', px, py)) {
+      L.intr = day;
+      g.gather?.float(t('rentout.tenant_intrude', { name: T.name }), '#ffb0a0');
+      g.rep?.change(-3, 'trespass');
+    }
+  }
+  // Where they are at each hour: home (by the bed, or the table, indoors), door (the doorway), out (the nearest road; or a few
+  // tiles towards the village; or out of the door). Tile centres; null without a door
+  spotsOf(o) {
+    const w = this.game.world, [sx, sy] = o.sign, roads = w.gen?.roads;
+    let door = null, step = null;
+    for (let dy = -1; dy <= 1 && !door; dy++) for (let dx = -1; dx <= 1 && !door; dx++) {
+      const x = sx + dx, y = sy + dy, v = w.ownAt('placed', x, y);
+      if (!v || PIECES[parsePlaced(v)[0]]?.kind !== 'door') continue;
+      for (const [a, b] of SIDES4) if (w.ownAt('roof', x + a, y + b)) { door = [x, y]; step = [a, b]; break; }
+    }
+    if (!door) return null;
+    const free = (x, y) => !!w.ownAt('roof', x, y) && !w.at('placed', x, y);
+    let home = [door[0] + step[0], door[1] + step[1]];
+    for (const pick of ['cama', 'mesa']) {
+      let got = null;
+      for (let y = o.y0; y < o.y1 && !got; y++) for (let x = o.x0; x < o.x1 && !got; x++) {
+        const v = w.at('placed', x, y);
+        if (!v || !parsePlaced(v)[0].startsWith(pick)) continue;
+        for (const [a, b] of SIDES4) if (free(x + a, y + b)) { got = [x + a, y + b]; break; }
+      }
+      if (got) { home = got; break; }
+    }
+    let out = null, best = Infinity;
+    for (let y = door[1] - ROAD_R; y <= door[1] + ROAD_R; y++) for (let x = door[0] - ROAD_R; x <= door[0] + ROAD_R; x++) {
+      const d = Math.hypot(x - door[0], y - door[1]);
+      if (d < best && !inside(o, x, y) && roads?.onRoad(x, y)) { best = d; out = [x, y]; }
+    }
+    if (!out) {
+      const vx = dxOf(VILLAGE.x, door[0]), vy = VILLAGE.y - door[1], vd = Math.hypot(vx, vy);
+      out = vd < 120 && vd > 8 ? [Math.round(door[0] + vx / vd * 8), Math.round(door[1] + vy / vd * 8)] : [door[0] - step[0] * 4, door[1] - step[1] * 4];
+    }
+    const c = q => [q[0] + 0.5, q[1] + 0.5];
+    return { home: c(home), door: c(door), out: c(out) };
+  }
+  // Each frame: those shown walk their way (no allocation: their path is two points made once)
+  walk(dt) {
+    const p = this.game.player, step = T_WALK * dt;
+    for (const T of this.shown) {
+      if (T.talking || !T.path.length) { T.vx = T.vy = 0; if (!T.talking && p && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 3) T.faceTo(dxOf(p.x, T.x), p.y - T.y); continue; }
+      const q = T.path[0], dx = q[0] - T.x, dy = q[1] - T.y, d = Math.hypot(dx, dy);
+      if (p && Math.hypot(p.x - T.x - dx / (d || 1) * 0.6, p.y - T.y - dy / (d || 1) * 0.6) < 0.5) { T.vx = T.vy = 0; continue; }   // (not through you)
+      if (d <= Math.max(0.05, step)) { T.x = q[0]; T.y = q[1]; T.path.shift(); T.vx = T.vy = 0; continue; }
+      T.vx = dx / d * T_WALK; T.vy = dy / d * T_WALK; T.x += T.vx * dt; T.y += T.vy * dt; T.faceTo(dx, dy); T.step += step * 3.2;
+    }
+  }
+  entities(scene) { return RENT_OUT_ON && this.shown.length && scene === this.game.world ? this.shown : null; }
+  interact(p, sc) {
+    if (!RENT_OUT_ON || !this.shown.length || sc !== this.game.world || this.game.busy) return null;
+    for (const L of this.leases.values()) {
+      const T = L.who;
+      if (T && this.shown.includes(T) && !T.talking && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < TALK_R) return { text: t('place.resident.talk', { name: T.name }), run: () => { this.talkTenant(L).catch(e => reportFault(e, 'RentOut.talk')); } };
+    }
+    return null;
+  }
+  async talkTenant(L) {
+    const g = this.game, T = L.who, p = g.player, o = this.houseOf(L);
+    if (!T || !o) return;
+    g.busy = true; T.talking = true;
+    T.faceTo(dxOf(p.x, T.x), p.y - T.y);
+    try {
+      const hi = tList(T.at === 'home' ? 'rentout.tenant_greet_home' : 'rentout.tenant_greet_out'), l = tList(this.furnish(o).worn ? 'rentout.tenant_complain' : 'rentout.tenant_happy');
+      const lines = [hi[this.day % (hi.length || 1)], l[this.day % (l.length || 1)]].filter(Boolean);
+      if (lines.length) await hud.say(T.name, lines, { e: T });
+    } finally { g.busy = false; T.talking = false; }
+  }
+  // (game.js doorAction) The closed door of a let house: knocking at it, once in a while (else null: it is locked)
+  knockAction(door) {
+    const g = this.game, L = RENT_OUT_ON && g.scene === g.world ? this.leaseAt(door[0], door[1]) : null, k = String(door);
+    if (!L || !g.world.doorClosed(...door) || (this.knocked?.k === k && g.time < this.knocked.until)) return null;
+    return { text: t('rentout.knock'), run: () => this.knock(L, door) };
+  }
+  knock(L, door) {
+    const g = this.game, k = String(door), h = g.days?.hour ?? 12;
+    this.knocked = { k, until: g.time + 8 };
+    Audio.knock?.();
+    setTimeout(() => {
+      if (this.leases.get(L.k) !== L) return;
+      if (!this.tenantIn(L)) { g.gather?.float(t('rentout.knock_none'), '#d8c3a0'); return; }
+      if (h >= 22 || h < 7) { g.gather?.float(t('rentout.knock_late', { name: L.nm }), '#fff3c0'); return; }
+      g.gather?.float(t('rentout.knock_in', { name: L.nm }), '#fff3c0');
+      L.inv = this.day;   // (asked in: no trespass today)
+      if (g.world.doorClosed(...door)) { g.world.toggleDoor(...door); Audio.door?.(); }
+    }, 900);
+  }
   leave(L, key) {
+    const s = L.who ? this.shown.indexOf(L.who) : -1;
+    if (s >= 0) this.shown.splice(s, 1);
     this.leases.delete(L.k);
     const list = this.game.places?.folk?.get(L.k), i = L.who && list ? list.indexOf(L.who) : -1;
     if (i >= 0) list.splice(i, 1);
@@ -284,5 +418,5 @@ export class RentOut {
     return o;
   }
   // (the console, the tests) The leases
-  list() { return [...this.leases.values()].map(({ who, o, ...r }) => r); }
+  list() { return [...this.leases.values()].map(({ who, o, sp, ...r }) => r); }
 }

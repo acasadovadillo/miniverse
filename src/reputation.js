@@ -131,8 +131,11 @@ export class Reputation {
   eventsWait() { return this.counts && this.index <= levelIndex('distrusted'); }
 
   // ---------- the neighbors' houses ----------
-  // Whose house is this tile in: 'rosa', 'bruno', 'dani', 'taberna', 'clinic' (Octavio's)… or null (your own house and the hamlets do not count)
+  // Whose house is this tile in: 'rosa', 'bruno', 'dani', 'taberna', 'clinic' (Octavio's)… or null (your own house and the hamlets do not count).
+  // A house of yours let to somebody is theirs while they live in it: 'tenant' (rentout.js homeAt)
   houseAt(tx, ty) {
+    const let_ = this.game.rentout?.homeAt(tx, ty);
+    if (let_) return let_;
     for (const [id, h] of Object.entries(HOUSES)) if (houseStands(h) && tx >= h.x0 && tx < h.x1 && ty >= h.y0 && ty < h.y1) return id;
     return inTavern(tx + 0.5, ty + 0.5) ? 'taberna' : inChapel(tx + 0.5, ty + 0.5) ? 'chapel' : inLawOffice(tx + 0.5, ty + 0.5) ? 'law_office' : inClinic(tx + 0.5, ty + 0.5) ? 'clinic' : this.inBakeryHouse(tx, ty) ? 'bakery' : null;
   }

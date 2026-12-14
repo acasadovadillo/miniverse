@@ -7093,5 +7093,13 @@
  "item.seal_roast": "Roast seal",
  "item.seal_roast.desc": "Dark and oily, a cold-country meal: it fills you up for a good while.",
  "item.seal_blubber": "Seal blubber",
- "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you."
+ "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you.",
+ "rentout.tenant_greet_home": ["Evening. Come to see how the house is keeping?", "Oh, it's you. I was just about to sit down to supper."],
+ "rentout.tenant_greet_out": ["Morning. Out for the day, as you see: the house is shut.", "Ah, the landlord. Off to work, me: we can talk another time."],
+ "rentout.tenant_intrude": "{name}: This is my home while I pay for it. You knock first.",
+ "rentout.knock": "Knock at the door",
+ "rentout.knock_none": "Nobody answers…",
+ "rentout.knock_late": "{name} (from inside): It's late! Come back tomorrow.",
+ "rentout.knock_in": "{name}: Coming! … Come in, come in.",
+ "rep.why.trespass": "Walking into somebody's home uninvited"
 }
