@@ -75,7 +75,7 @@ import { Rainbow } from './rainbow3d.js';
 import { Bloom } from './bloom.js';
 import { Reflections, REFL_ON } from './reflect3d.js';
 // Bloom (?bloom=0: none, as before; ?q=low: none either): the glow pass after the frame, three/bloom.js; how strong, from the
-// settings (GFX.bloom). With it on, the Low preset also halves the sun's shadow map (read at startup: after a reload)
+// settings (GFX.bloom). With it on, the Low preset also halves the sun's shadow map (at once: shadowSize)
 const BLOOM = !apagada('bloom');
 const RAINBOW = !apagada('arcoiris');   // (?arcoiris=0: no rainbow after the rain)
 const MOON_PHASES = !apagada('fasesluna');   // (?fasesluna=0: the full moon every night, as before; time.js moonPhase)
@@ -239,6 +239,18 @@ export class View3D {
     this.renderer.domElement.style.height = innerHeight + 'px';
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
+    if (BLOOM) this.shadowSize();
+  }
+  // The sun's shadow map's side (px): halved on ?q=low, and on the Low preset with bloom on
+  shadowMapPx() { return LOW_Q || (BLOOM && Settings.preset === 'low') ? 1024 : 2048; }
+  // The preset changed (Settings.apply, through resize): the shadow map at its new size now, not after a reload. The old one
+  // let go; Three makes the new one at the next shadow pass, and what is fixed is painted into it again (sunshadow.js resized)
+  shadowSize() {
+    const sh = this.sun?.shadow, n = this.shadowMapPx();
+    if (!sh || sh.mapSize.x === n) return;
+    sh.map?.dispose(); sh.map = null;
+    sh.mapSize.set(n, n);
+    this.shadows?.resized();
   }
 
   // ---------- cielo y luz ----------
@@ -293,8 +305,8 @@ export class View3D {
   makeLights() {
     const sun = (this.sun = new THREE.DirectionalLight('#fff0d8', 2.8));
     sun.castShadow = true;
-    const shadowLow = LOW_Q || (BLOOM && Settings.preset === 'low');
-    sun.shadow.mapSize.set(shadowLow ? 1024 : 2048, shadowLow ? 1024 : 2048);
+    const n = this.shadowMapPx();
+    sun.shadow.mapSize.set(n, n);
     // (de profundidad, lo justo alrededor de lo que se ve: lo que está más lejos hacia el sol no da sombra aquí)
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 18, far: 84 });
     sun.shadow.bias = -0.0004;

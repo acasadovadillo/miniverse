@@ -720,6 +720,9 @@ function wetAt(x, y, X0, Y0) {
   for (let q = 0; q < WK.length; q++) { const a = WG[q]; WV[WK[q]] = a[b] + (a[b + 1] - a[b]) * u + (a[b + 5] - a[b]) * v + (a[b] - a[b + 1] - a[b + 5] + a[b + 6]) * u * v; }
   return wetness(WV);
 }
+// More grass ('lots', settings.js GRASS_Q dens above 1): at most this share of the grassy tiles get a second tuft, this far (m)
+// from the tile's centre
+const EXTRA_MAX = 0.25, EXTRA_OFF = 0.3;
 // chunks: [[cx, cy, i, matas]], los trozos que se recorren y si se hacen sus matas; cover: si se hace la cubierta (al
 // segar no hace falta: una casilla con hierba solo lleva su mata, así que lo segado no cambia la cubierta). Se hace por
 // pasos: un yield por trozo, con { i, tufts (la malla de sus matas o null), box y bounds (sus cajas, para el nivel de
@@ -730,6 +733,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   const GRASS = [['#5f7a3a', '#6a8442', '#56703a'], ['#56692f', '#5f7336', '#4d6130'], ['#8f7d42', '#9c8a4a', '#86743c'], ['#a4ac9e', '#b2b8ae', '#98a094']][season];
   const A = (GROUND ||= groundShapes()), K = MAC_K[season], M = new THREE.Matrix4(), c = new THREE.Color();
   const REACH = A.tuft[0].userData.reach, TOP = A.tuft[0].userData.top, dens = GFX.grass;   // (dens: the grass setting, settings.js; 1 all)
+  const extra = Math.min(dens - 1, EXTRA_MAX), pad = extra > 0 ? EXTRA_OFF : 0;   // (above 1: the share of tiles with a second tuft)
   for (const [kx, ky, idx, want] of chunks) {
     const X0 = kx * CHUNK, Y0 = ky * CHUNK, tufts = [];
     let wet = false, y0 = Infinity, y1 = -Infinity, lo = Infinity, hi = -Infinity;
@@ -759,6 +763,19 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
         if (gy > y1) y1 = gy;
         if (gy - S < lo) lo = gy - S;
         if (gy + S + tall * TOP > hi) hi = gy + S + tall * TOP;
+        // (more grass, 'lots': some tiles get a second, smaller tuft off their centre, the same every time; at most EXTRA_MAX
+        // of them, and never off the tile)
+        if (extra > 0 && ihash(tx, ty, s + 26) < extra) {
+          const a = ihash(tx, ty, s + 27) * Math.PI * 2, ex = cx + Math.cos(a) * EXTRA_OFF, ez = cy + Math.sin(a) * EXTRA_OFF, ey = groundY(ex, ez);
+          if (ey > -0.05) {
+            const h2 = tall * (season === 3 ? 0.6 : 1) * (cut ? STUB_H : 1) * 0.75;
+            tufts.push([ex, ey, ez, ihash(tx, ty, s + 28) * Math.PI * 2, h2, sx, sz, GRASS[Math.floor(ihash(tx, ty, s + 29) * 3)], 0.88 + ihash(tx, ty, s + 23) * 0.2, mac ? mac.dry : 0, mac ? mac.lush : 0, mac ? mac.v : 1, cut]);
+            if (ey < y0) y0 = ey;
+            if (ey > y1) y1 = ey;
+            if (ey - S < lo) lo = ey - S;
+            if (ey + S + tall * TOP > hi) hi = ey + S + tall * TOP;
+          }
+        }
         continue;
       }
       if (!cover) continue;
@@ -797,7 +814,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
     yield {
       i: idx, tufts: im,
       box: { x0: X0 + 0.5, x1: X0 + CHUNK - 0.5, z0: Y0 + 0.5, z1: Y0 + CHUNK - 0.5, y0: im ? y0 : 0, y1: im ? y1 : 0 },
-      bounds: im ? new THREE.Box3(new THREE.Vector3(X0 + 0.5 - REACH, lo - 0.05, Y0 + 0.5 - REACH), new THREE.Vector3(X0 + CHUNK - 0.5 + REACH, hi + 0.05, Y0 + CHUNK - 0.5 + REACH)) : null,
+      bounds: im ? new THREE.Box3(new THREE.Vector3(X0 + 0.5 - REACH - pad, lo - 0.05, Y0 + 0.5 - REACH - pad), new THREE.Vector3(X0 + CHUNK - 0.5 + REACH + pad, hi + 0.05, Y0 + CHUNK - 0.5 + REACH + pad)) : null,
     };
   }
   if (!cover || !out.pos.length) return null;

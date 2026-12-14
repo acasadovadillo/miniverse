@@ -68,6 +68,10 @@ export class SunShadow {
     this.ok = !ALL && r.capabilities.isWebGL2 && typeof r.getContext().blitFramebuffer === 'function';
   }
 
+  // The sun's shadow map was let go for one of another size (engine.js shadowSize): what is fixed, painted again into the new
+  // one at once (the cache follows its size: ensureCache), and the old patches, in texels of the old size, forgotten
+  resized() { this.prev = []; this.staticDirty = true; this.zoneSet = false; }
+
   // Lo que se mueve: van en sus propios grupos, colgados de la escena (lo demás de la escena es fijo)
   dynRoots() {
     const v = this.v;
