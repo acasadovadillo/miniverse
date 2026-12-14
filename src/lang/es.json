@@ -6955,5 +6955,19 @@
  "gui.settings.row.bloom.off": "No",
  "gui.settings.row.bloom.soft": "Suave",
  "gui.settings.row.bloom.normal": "Normal",
- "gui.settings.desc.bloom": "Un halo suave alrededor de faroles, ventanas encendidas, fuego y el sol en el agua. Sin él no cuesta nada; Suave y Normal cuestan un poco en gráficas modestas."
+ "gui.settings.desc.bloom": "Un halo suave alrededor de faroles, ventanas encendidas, fuego y el sol en el agua. Sin él no cuesta nada; Suave y Normal cuestan un poco en gráficas modestas.",
+ "hhouse.sign_sale": "CASA EN VENTA\n{n} monedas",
+ "hhouse.sign_yours": "Tu casa",
+ "hhouse.action_buy": "Casa en venta: {n} monedas",
+ "hhouse.action_yours": "Tu casa: venderla",
+ "hhouse.offer": "Se vende esta casa de {name}: {w} por {h} metros, por {n} monedas. Es de la aldea hasta que alguien la compre.",
+ "hhouse.offer_bare": "Está vacía, sin nada dentro: tendrías que amueblarla tú, por lo menos con una cama y un cofre.",
+ "hhouse.offer_furnished": "Hace tiempo que no vive nadie en ella, pero los muebles viejos siguen dentro.",
+ "hhouse.bought": "La casa es tuya. Si duermes en una cama de aquí, despertarás aquí; pon un cofre para guardar tus cosas.",
+ "hhouse.wake_here": "A partir de ahora despertarás en esta casa.",
+ "hhouse.sell_offer": "La aldea te vuelve a comprar la casa por {n} monedas, siete décimas partes de lo que pagaste. Lo que hayas dejado dentro se queda con ella.",
+ "hhouse.sell_yes": "Venderla por {n} monedas",
+ "hhouse.sold": "Casa vendida por {n} monedas.",
+ "hhouse.folk_tell": "Por cierto: la casa del cartel en la puerta está en venta. Piden {n} monedas por ella, por si quieres quedarte por aquí.",
+ "hhouse.map": "Tu casa en {name}"
 }

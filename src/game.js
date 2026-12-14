@@ -144,6 +144,7 @@ import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
+import { HamletHouses } from './hamlethouses.js';
 import { Law } from './law.js';
 import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
@@ -354,6 +355,7 @@ export class Game {
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
+    this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
     this.missions = this.addSystem(new Missions(this));   // the jobs, alone or in company (src/missions.js; after ranch, talk and live)
@@ -630,7 +632,7 @@ export class Game {
   }
   // Where you wake with no bed of your own to come round in: the home you chose (a house bought on a plot: src/lothouses.js),
   // or the main house (or your room at the inn) as always
-  wakeSpot() { return this.homes?.spot() || this.homeSpot(); }
+  wakeSpot() { return this.hamletHouses?.spot() || this.homes?.spot() || this.homeSpot(); }   // (a house of yours in a hamlet: hamlethouses.js)
   bedSpawn(o) {
     const p = this.player, [tx, ty] = o.tile, s = p.spawn;
     if (s?.length === 4 && s[2] === tx && s[3] === ty) return;
@@ -1025,6 +1027,7 @@ export class Game {
     const lot = this.scene === this.world && o.tile ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';
     if (lot) { this.gather.float(lot, '#ffb0a0'); Audio.error(); return; }
     if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
+    else if (o.fixed && this.scene === this.world) this.hamletHouses?.bedHere(o);   // (the bed of a house of yours in a hamlet: where you come round, hamlethouses.js)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     if ((o.tent || o.placed === 'tent') && !(await this.rest.toTent(o))) return;   // (to its mouth first, rest.js)
     const wake = o.fixed || o.tent || o.placed === 'tent' ? null : this.homes?.wakeOption(o);   // (a tent is no bed to come round in)   // (in a house of yours on a plot: where you wake, lothouses.js)
