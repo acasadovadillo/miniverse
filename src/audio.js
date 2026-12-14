@@ -198,6 +198,20 @@ Object.assign(VOICES, {
     if (!scared && Math.random() < 0.4) for (let i = 0; i < 3; i++) note(out, t0 + 0.4 + i * 0.12, 0.08, 'sine', [[0, rr(1900, 2300)], [1, rr(2400, 2900)]], 0.12, { atk: 0.01 });
   },
 });
+// The frogs and seals of src/reptiles.js (the arctic fox barks as the fox; ?reptiles=0: none)
+Object.assign(VOICES, {
+  // A common frog: a soft, low purring croak, «grrok-grrok», three to six in a quick run
+  frog(out, t0) {
+    const n = 3 + Math.floor(Math.random() * 4), f = rr(120, 160);
+    for (let i = 0; i < n; i++) note(out, t0 + i * rr(0.16, 0.22), 0.1, 'sawtooth', [[0, f], [1, f * 0.85]], 0.2, { fm: [[600, 2]], am: rr(45, 60), atk: 0.01 });
+  },
+  // A ringed seal hauled out: a low grunting moan, or a short snort through the nose (always the snort, startled)
+  seal(out, t0, scared) {
+    if (scared || Math.random() < 0.4) { breath(out, t0, 0.25, 'lowpass', 700, 0.12); return; }
+    const f = rr(90, 130), d = rr(0.7, 1.3);
+    note(out, t0, d, 'sawtooth', [[0, f], [0.4, f * 1.35], [1, f * 0.75]], 0.26, { fm: [[350, 3], [800, 5]], vib: [5, f * 0.05], atk: 0.12 });
+  },
+});
 // The dolphins and monkeys of src/sealife.js (?marina=0: none)
 Object.assign(VOICES, {
   // A dolphin surfacing: the sharp «pff» of its blow; now and then a whistle that rises and bends, and a burst of clicks
