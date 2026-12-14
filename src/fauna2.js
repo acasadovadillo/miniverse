@@ -15,6 +15,7 @@ import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their table and their 'soar' and 'perch' modes)
 import { REPTILES, Crawl } from './reptiles.js';
+import { SEALIFE, MOVES3 } from './sealife.js';   // (fish, dolphins and monkeys: their table and their 'swim' and 'climb' modes)
 
 // mode: how it moves; biomes: where it is found; hours: when (local); max: the most near one player; group: how many come
 // together; near: how far from the player they appear (m); gone: past this from everybody they go; fear: how near a
@@ -29,6 +30,8 @@ if (!apagada('aves2')) Object.assign(SMALL, AVES2);   // (?aves2=0: no eagles no
 // Crabs, snakes and scorpions (src/reptiles.js: mode 'crawl'); ?reptiles=0: none
 const REPT = !apagada('reptiles');
 if (REPT) Object.assign(SMALL, REPTILES);
+// Fish, dolphins and monkeys (src/sealife.js: modes 'swim' and 'climb', run as aves2's through MOVES2); ?marina=0: none
+if (!apagada('marina')) { Object.assign(SMALL, SEALIFE); Object.assign(MOVES2, MOVES3); }
 const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9] };   // (a flock's rhythm)
@@ -246,7 +249,8 @@ export class Fauna2 {
   }
   // (for the console and F3) how many of each are about
   summary() { const o = {}; for (const a of this.list) o[a.kind] = (o[a.kind] || 0) + 1; return o; }
-  // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near)
+  // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near),
+  // 'fish' or 'dolphin' (in the water near / the open sea), 'monkey' (in a tree near)
   bring(kind = 'rabbit') {
     const p = this.game.player, K = SMALL[kind];
     if (!p || !K) return 0;

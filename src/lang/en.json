@@ -6490,5 +6490,6 @@
  "bounty.say.outlaw.fight": ["You want me? Come and get me.", "Bad idea, friend.", "Nobody takes me in."],
  "bounty.say.outlaw.tied": ["All right... you win.", "Ow. Not so tight."],
  "bounty.say.outlaw.greet": ["What are you looking at?", "Move along. I am just resting."],
- "bounty.say.ramiro.thanks": ["Good work, {name}. Into the cell with him. Here is your money.", "One less on the roads. Well done, {name}."]
+ "bounty.say.ramiro.thanks": ["Good work, {name}. Into the cell with him. Here is your money.", "One less on the roads. Well done, {name}."],
+ "sealife.monkey.stole": "A monkey snatched it from your hand!"
 }

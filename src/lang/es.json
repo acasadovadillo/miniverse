@@ -6832,5 +6832,6 @@
  "bounty.say.outlaw.fight": ["¿Me buscas? Ven a por mí.", "Mala idea, amigo.", "A mí no me lleva nadie."],
  "bounty.say.outlaw.tied": ["Vale... tú ganas.", "Ay. No tan fuerte."],
  "bounty.say.outlaw.greet": ["¿Qué miras?", "Sigue tu camino. Solo estoy descansando."],
- "bounty.say.ramiro.thanks": ["Buen trabajo, {name}. A la celda con él. Aquí tienes tu dinero.", "Uno menos en los caminos. Bien hecho, {name}."]
+ "bounty.say.ramiro.thanks": ["Buen trabajo, {name}. A la celda con él. Aquí tienes tu dinero.", "Uno menos en los caminos. Bien hecho, {name}."],
+ "sealife.monkey.stole": "¡Un mono te lo ha quitado de la mano!"
 }
