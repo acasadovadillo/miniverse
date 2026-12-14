@@ -651,7 +651,7 @@ export class Explore {
     if (!this.traders.has(poi.key)) {
       const r = k => ihash(poi.id, k, 1);
       const look = { sex: r(1) < 0.5 ? 'chico' : 'chica', skin: ['#f6c9a0', '#c98a5a', '#8a5234', '#e8b07a'][Math.floor(r(2) * 4)], hair: ['#2a1e1e', '#a8442a', '#e8c060', '#f0e6c8'][Math.floor(r(3) * 4)], eyes: '#3a2a1e', cloth: ['#b84a8a', '#2e8a8a', '#d8742a'][Math.floor(r(4) * 3)], pants: '#3a3a3a', hairStyle: ['corto', 'largo', 'mono'][Math.floor(r(5) * 3)], outfit: 'larga' };
-      const L = this.planOf(poi), at = L ? L.trader : [poi.x, poi.y];
+      const L = this.planOf(poi), at = L ? L.shop?.post || L.trader : [poi.x, poi.y];   // (shop: behind the counter of the hamlet's smithy, yard or barn, world/hamlets.js)
       // (fid: their key in a fist fight and among the dead, as a resident's: brawl.js, deaths.js; post: their place at the stall)
       // (common: «the trader» is no name of their own, brawl.js murdered; place: their hamlet, whose memory of you they share, reputation.js hamlets)
       this.traders.set(poi.key, Object.assign(new Person({ x: at[0], y: at[1], look }), { name: t('place.trader.name'), common: true, fid: `hf:${poi.key}:t`, post: [at[0], at[1]], place: poi.key, hold: 0 }));
@@ -669,6 +669,8 @@ export class Explore {
   // lying on the ground or run off from a fight (brawl.js)
   // A hamlet's trader: the shop, or (coach.js) the stagecoach back to the village
   traderAct(poi) { const C = this.game.coach; if (C) C.trader(poi, () => this.openShop(poi)); else this.openShop(poi); }
+  // Near enough to trade: by the trader, or (a hamlet's shop) at the front of its counter, across which they serve
+  atTrader(poi, who, p) { if (Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return true; const c = this.planOf(poi)?.shop?.counter; return !!c && Math.hypot(dxOf(p.x, c[0]), p.y - c[1]) < 1.2; }
   traderOf(poi) { const who = this.traders.get(poi.key); return who && !who.hidden && !who.down && !this.game.brawl?.holds(who.fid) && Math.hypot(who.x - who.post[0], who.y - who.post[1]) < 0.6 ? who : null; }
   // The traders, each at their stall. In a fist fight brawl.js moves them (and their body, dead of one, while it lies); dead,
   // nobody is at the stall until the next day (deaths.js); left off their place by a fight, they walk back to it
@@ -845,7 +847,7 @@ export class Explore {
   interact(p, scene) {
     const g = this.game;
     if (scene === this.world) {
-      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traderOf(q); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q), alt: this.game.law?.settleAlt?.(q) || undefined }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
+      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traderOf(q); if (who && this.atTrader(q, who, p)) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q), alt: this.game.law?.settleAlt?.(q) || undefined }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
       for (const q of this.ownLights(p, 2.6)) return this.ownLightAction(q);
       { const e = this.builtEdge(p); if (e) return e.act(); }
       const H = this.hamletNear(p.x, p.y, 2.2), poi = H?.kind === 'aldea' ? H : this.poiNear(p.x, p.y, 2.2);
@@ -855,7 +857,7 @@ export class Explore {
       if (poi.kind === 'faro') return this.lighthouseAction(poi);
       if (poi.kind === 'aldea') {
         const who = this.traderOf(poi);
-        if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.traderAct(poi), alt: this.game.law?.settleAlt?.(poi) || undefined };   // (alt: what this hamlet is owed, law.js)
+        if (who && this.atTrader(poi, who, p)) return { text: t('place.trader.talk'), run: () => this.traderAct(poi), alt: this.game.law?.settleAlt?.(poi) || undefined };   // (alt: what this hamlet is owed, law.js)
         return null;
       }
       const c = this.chestOf(poi);

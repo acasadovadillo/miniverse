@@ -9,7 +9,7 @@
 import { ihash } from '../util.js';
 import { apagada } from '../opciones.js';
 import { B } from './biomes.js';
-import { HOMES, STYLES, homeBlueprint, shedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
+import { HOMES, STYLES, homeBlueprint, shedBlueprint, shopShedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
 
 export const SPECIALTIES = ['fishing', 'shepherds', 'woodcutters', 'miners', 'farmers'];
 export const HALF = 24;          // a hamlet is all within this of its middle (so that it reaches the chunks next to its own, no more)
@@ -25,7 +25,7 @@ const turnT = (x, y, q) => (q === 1 ? [y, -x - 1] : q === 2 ? [-x - 1, -y - 1] :
 
 // A plan while it is laid out, in parts: each goes in whole or not at all (a house in the water does not)
 class Plan {
-  constructor() { this.parts = []; this.trader = [0.5, 1.5]; this.chest = null; this.mine = null; this.boats = []; }
+  constructor() { this.parts = []; this.trader = [0.5, 1.5]; this.shop = null; this.chest = null; this.mine = null; this.boats = []; }
   part(kind, o) { this.parts.push({ kind, placed: {}, floor: {}, roof: {}, props: [], crops: [], nature: [], work: [], decks: [], ...o }); return this.parts[this.parts.length - 1]; }
   add(bp, o = {}) { this.part('piece', { ...bp, ...o }); return this; }
   // A home whose front (q: 0 south, 1 east, 2 north, 3 west) is there: (x, y) its corner
@@ -76,6 +76,7 @@ function lay(P, cx, cy, q, land, exact = true) {
       for (let i = 0; i < ts.length && fits; i += step) fits = ok(...ts[i]);
       if (!fits) continue;
     }
+    if (p.shopPart) out.shopLaid = true;   // (the trader keeps shop in it only if it was laid)
     out.score += p.kind === 'home' ? 12 : p.kind === 'piece' ? 4 : p.kind === 'path' ? 0 : 1;
     if (p.home) {
       const o = p.home, a = turnT(o.x, o.y, q), b = turnT(o.x + o.w - 1, o.y + o.h - 1, q);
@@ -98,6 +99,7 @@ function lay(P, cx, cy, q, land, exact = true) {
   }
   if (!exact) return out;
   out.trader = Pt(...P.trader);
+  if (P.shop && out.shopLaid) out.shop = { post: Pt(...P.shop.post), counter: Pt(...P.shop.counter) };
   out.boats = P.boats.map(([x, y, a]) => [...Pt(x, y), a + (q * Math.PI) / 2]);
   if (P.chest) { const [x, y] = Pt(P.chest[0], P.chest[1]); out.chest = [x, y, (P.chest[2] || 0) + (q * Math.PI) / 2]; }
   if (P.mine) out.mine = Pt(...P.mine);
@@ -137,6 +139,9 @@ function square(P, { big = false, X = 22 } = {}) {
 }
 // (the gardens: the light crops of the cold season, some 600 triangles a plant: three/wintercrops.js)
 const GARDEN = ['potato', 'cabbage', 'broad_bean', 'garlic'];
+// ROADMAP «Entrar en todos los edificios» (?puertas=0: the traders in the square, the sheds open and bare, as before): in the
+// smithy, the timber yard and the barn, the hamlet's trader keeps shop behind a counter (shop: post and counter, explore.js)
+const SHOPS_IN = !apagada('puertas');
 const HAMLET = {
   // (by the water, which is to the south, from y = shore on)
   fishing(P, S, { shore = 15 }) {
@@ -171,7 +176,10 @@ const HAMLET = {
     P.home('small', S, -17, -14).home('porched', S, 4, -13).home('porched', S, -16, 3, 2);
     P.path(-11, -4, -11, -2).path(8, -2, 8, -2).path(-12, 1, -12, 2);
     // The yard: the saw, the logs that come in and the boards that go out
-    P.add(turnBlueprint(shedBlueprint('woods', 9, 5), 2, 5, 12, [9, 5]));
+    // (?puertas=0: the open shed as before. With it, the yard's counter across its front, the trader behind it: walked into
+    // by the gaps between its posts. Its pieces in the shed's own tiles, so the hamlet is laid and turned as before)
+    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('woods', 9, 5, { floor: 'suelo_madera', placed: [[6, 4, 'barra'], [7, 4, 'barra'], [1, 3, 'lampara']] }), 2, 5, 12, [9, 5]), { shopPart: true }); P.shop = { post: [7, 13.5], counter: [7, 11.6] }; }
+    else P.add(turnBlueprint(shedBlueprint('woods', 9, 5), 2, 5, 12, [9, 5]));
     P.put('plank_stack', 7.2, 14.7).put('plank_stack', 9.5, 14.8).put('plank_stack', 11.7, 14.6, 0.05);
     P.put('sawpit', 9, 7, 0.06).put('log_pile:3', 14.5, 4.2, 1.5).put('log_pile:2', 14.2, 7.4, 1.65).put('log_pile:3', 15.8, 10.4, 1.5).put('log', 5.6, 8.6, 0.7).put('log', 5.2, 7.9, 0.5).put('chop_block', 3.4, 11.2).put('firewood', -0.5, -11.5).put('firewood', -8.4, -5.2, Math.PI / 2 + 0.02);
     // The burners', off to one side
@@ -186,7 +194,9 @@ const HAMLET = {
     P.put('mine_mouth', 9.5, -15.5, 0, { r: 2.5 });
     for (let y = -13.5; y < -5; y++) P.put('rail', 9.5, y, 0, { r: 0 });
     P.put('ore_cart:full', 9.5, -10.2).put('ore_cart:empty', 9.5, -6.1).put('spoil_heap', 14.6, -8.6, 0.4).put('spoil_heap', 5, -11.5, 1.4).put('log_pile:2', 14.5, -13.2, 1.3).put('signpost:180', 6.6, -5.4);
-    P.add(turnBlueprint(shedBlueprint('north', 8, 5), 2, 0, 5, [8, 5]));
+    // (the smithy: with ?puertas on, its floor of stone, the counter by the forge with the smith's shelf and lamp behind it)
+    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('north', 8, 5, { floor: 'suelo_piedra', placed: [[5, 2, 'barra'], [6, 2, 'barra'], [4, 1, 'alacena@0'], [3, 1, 'lampara']] }), 2, 0, 5, [8, 5]), { shopPart: true }); P.shop = { post: [2.4, 8.5], counter: [2, 6.6] }; }
+    else P.add(turnBlueprint(shedBlueprint('north', 8, 5), 2, 0, 5, [8, 5]));
     P.set('horno@2', 1, 8).set('yunque', 3, 6);
     P.put('barril', 6.3, 8.4).put('charcoal_heap', 5.8, 7.0, 0.5);
     P.path(9, -4, 10, -2).path(3, 1, 4, 4);
@@ -201,7 +211,9 @@ const HAMLET = {
     const g = i => GARDEN[(i + salt) % GARDEN.length];
     P.pen(-17, 15, -8, 20, 'valla', [[-13, 15]]).field(-16, 16, -14, 18, g(0)).field(-11, 16, -9, 18, g(1));
     P.pen(-3, 12, 5, 17, 'valla', [[1, 12]]).field(-2, 13, 0, 14, g(2)).field(2, 16, 4, 16, g(3)).field(-2, 16, -1, 16, g(0), 2);
-    P.add(turnBlueprint(shedBlueprint('meadow', 10, 5), 0, 10, 16, [10, 5]));
+    // (the barn: with ?puertas on, boarded, with the counter in its east bay, beside the hay, and a lamp)
+    if (SHOPS_IN) { P.add(turnBlueprint(shopShedBlueprint('meadow', 10, 5, { floor: 'suelo_madera', placed: [[7, 3, 'barra'], [8, 3, 'barra'], [8, 1, 'lampara']] }), 0, 10, 16, [10, 5]), { shopPart: true }); P.shop = { post: [18.5, 18.2], counter: [18, 20.35] }; }
+    else P.add(turnBlueprint(shedBlueprint('meadow', 10, 5), 0, 10, 16, [10, 5]));
     P.put('hay_pile', 12.5, 17.8).put('hay_pile', 16.2, 17.6, 1).put('wheelbarrow', 15, 21.4, 0.6).put('hayrick', 21.4, 10.6).put('hayrick', 8, 13.6, 2).put('firewood', -4.8, -8, Math.PI / 2).put('stone_trough', 8.6, 22.2).put('colmena', -20.6, 1.8, 2.6).put('colmena', -19.3, 2.3, 2.9).put('barril', 5.8, -5.2);
     P.work(-13, 13.8, 0).work(1, 10.8, 0).work(14, 21.6, 2.8);
   },

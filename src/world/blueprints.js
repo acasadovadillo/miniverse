@@ -255,6 +255,14 @@ export function shedBlueprint(style = 'woods', w = 8, h = 5) {
   for (const x of [0, Math.round((w - 1) / 3), Math.round((w - 1) * 2 / 3), w - 1]) placed[K(x, h - 1)] = 'post';
   return { placed, floor, roof };
 }
+// The same shed kept as a hamlet's shop (hamlets.js; ROADMAP «Entrar en todos los edificios»): its floor laid, and inside the
+// counter, what is sold from and a lamp, all pieces and furniture a player can build. shop: { floor, placed: [[x, y, id]] }
+export function shopShedBlueprint(style, w, h, shop) {
+  const bp = shedBlueprint(style, w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bp.floor[K(x, y)] = shop.floor;
+  for (const [x, y, id] of shop.placed) bp.placed[K(x, y)] = id;
+  return bp;
+}
 // A shepherds' stone hut (6 × 6)
 export function hutBlueprint(roofId = 'tejado_gris') {
   const placed = {}, floor = {}, roof = {}, n = 6;
