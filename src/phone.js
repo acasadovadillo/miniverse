@@ -12,7 +12,7 @@
 // the friendship, once a day for each (CALL_PTS; their friend record's phoned, the day).
 //   The tow app (only with ?garaje on, garage.js): a vehicle of yours remembered in your garage and left away from it is
 // brought back there by a tow truck after TOW_WAIT s, paid on delivery (TOW_FEE coins; nothing for an admin). The order is
-// not saved: a reload before it comes cancels it, unpaid.
+// saved (phoneTow: { id, name, t }): after a reload the truck is still on its way, with the seconds it had left.
 //   The battery is shown on the phone's slot (ui/phone.js batBar), redrawn on the hotbar when its whole percent changes.
 // Contract: Phone(game) on game.phone (null with the switch off); open(slot) → whether it opened; close(); isOpen; slot();
 // battery(); charging; signal() 0-4; contacts() [{ id, name, hearts, awake }]; call(id) → { ok, text }; towList(); tow(id)
@@ -36,7 +36,13 @@ const pocketed = s => s?.id === 'phone';
 
 export class Phone {
   constructor(game) { this.game = game; this.ui = null; this.t = 0; this.charging = false; this.at = -1; this.towing = null; this.shown = -1; }
-  reset() { this.close(); this.t = 0; this.charging = false; this.at = -1; this.towing = null; this.shown = -1; }
+  reset(save) {
+    this.close(); this.t = 0; this.charging = false; this.at = -1; this.towing = null; this.shown = -1;
+    // (a tow ordered before the reload: still coming, with the time it had left; a bad record, none)
+    const T = save?.phoneTow;
+    if (T && T.id != null && Number.isFinite(T.t)) this.towing = { id: T.id, name: String(T.name || ''), t: Math.max(1, Math.min(TOW_WAIT, T.t)) };
+  }
+  save(out) { if (this.towing) out.phoneTow = { id: this.towing.id, name: this.towing.name, t: Math.round(this.towing.t * 10) / 10 }; }
   get isOpen() { return !!this.ui?.isOpen; }
   // The slot of the phone in use: the one in the hand, else the first carried (-1: none)
   slot() {

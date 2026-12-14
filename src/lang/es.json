@@ -7276,5 +7276,8 @@
  "tale4.tomas.wait_law": "Un juez, en Brotes. Lo diré todo otra vez, las veces que haga falta. | Tú solo dime cuándo.",
  "tale4.tomas.wait_hide": "Sin ruido, entonces. Doce años callado: en eso soy bueno. | Si Remedios te ayuda, Mora no tiene nada que hacer.",
  "tale4.tomas.ready": "El hatillo lleva días hecho. Lo deshacía cada noche.",
- "tale4.tomas.home": "Escúchalo. Doce años, y suena igual. | Buenas tardes, {name}."
+ "tale4.tomas.home": "Escúchalo. Doce años, y suena igual. | Buenas tardes, {name}.",
+ "item.compass_north": "Brújula de bolsillo",
+ "item.compass_north.desc": "Una brujulita de acero con tapa de cristal. Su aguja roja marca siempre el norte, y mientras la llevas encima la brújula de la pantalla la muestra. Úsala en la mano para saber hacia dónde miras.",
+ "compass_north.facing": "Mirando al {dir}, {n}°"
 }

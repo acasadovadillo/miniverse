@@ -511,6 +511,11 @@ defineNames(PHONE_ITEMS, 'item');
 const PAPER_MAP_ITEMS = { paper_map: { stack: 1 } };
 Object.assign(ITEMS, PAPER_MAP_ITEMS);
 defineNames(PAPER_MAP_ITEMS, 'item');
+// A pocket compass that points north (ui/compass.js: carried, its needle on the HUD compass; gather.js: used, your bearing). Made
+// at the anvil with ?mapapapel on; known always, so one carried stays in the bag with the switch off
+const COMPASS_N_ITEMS = { compass_north: { stack: 1 } };
+Object.assign(ITEMS, COMPASS_N_ITEMS);
+defineNames(COMPASS_N_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------

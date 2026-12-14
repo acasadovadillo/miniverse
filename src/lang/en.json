@@ -6931,5 +6931,8 @@
  "tale4.tomas.wait_law": "A judge, in Brotes. I'll say it all again, as many times as they want. | Just tell me when.",
  "tale4.tomas.wait_hide": "Quietly, then. Twelve years of being quiet: I'm good at that. | If Remedios is helping you, Mora doesn't stand a chance.",
  "tale4.tomas.ready": "The bag's been packed for days. I kept unpacking it.",
- "tale4.tomas.home": "Listen to it. Twelve years, and it sounds just the same. | Evening, {name}."
+ "tale4.tomas.home": "Listen to it. Twelve years, and it sounds just the same. | Evening, {name}.",
+ "item.compass_north": "Pocket compass",
+ "item.compass_north.desc": "A small steel compass with a glass face. Its red needle always points north, and while you carry it the HUD compass shows it. Use it in the hand to read your bearing.",
+ "compass_north.facing": "Facing {dir}, {n}°"
 }

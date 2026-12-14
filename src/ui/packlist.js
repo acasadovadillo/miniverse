@@ -60,7 +60,7 @@ export function kindOf(id) {
   const d = ITEMS[id];
   if (!d) return 'other';
   if (d.wear) return 'clothes';
-  if (d.tool || d.weapon || d.bow || id === 'flecha' || d.vehicle || id === 'brujula' || /^mapa/.test(id) || id === 'pelota' || id === 'cepillo') return 'tools';
+  if (d.tool || d.weapon || d.bow || id === 'flecha' || d.vehicle || id === 'brujula' || id === 'compass_north' || /^mapa/.test(id) || id === 'pelota' || id === 'cepillo') return 'tools';
   if (d.food || d.heal || d.potion || d.buff || d.canteen) return 'food';   // (the canteen and the jug go with the drinks)
   if (d.place || d.seed || d.sapling || d.flower || d.bug || d.fossil || d.relic || d.gem) return 'other';
   return 'materials';

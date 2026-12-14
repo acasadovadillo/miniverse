@@ -11,6 +11,7 @@
 // anything solid covers it and it only tints the sky; faded out at the horizon. Checked twice a second, not each frame
 import * as THREE from 'three';
 import { ihash } from '../util.js';
+import { GRADING, GRADE } from './look.js';
 
 const R = 100, TH0 = 39, TH1 = 54.5, NT = 8, NP = 96;   // (radius, the band's inner and outer angle in degrees, its rings and steps)
 const FADE_IN = 20, FADE_OUT = 150;                      // seconds
@@ -95,7 +96,8 @@ export class Rainbow {
   }
   make() {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, fog: false,
+      uniforms: { k: { value: 0 }, ...(GRADING ? GRADE : null) }, transparent: true,   // (+ look.js's colour grade: gradacion)
+      depthWrite: false, fog: false,
       vertexShader: `varying vec3 vLocal; varying float vUp;
         void main(){ vLocal = position; vUp = normalize((modelMatrix * vec4(position, 0.0)).xyz).y;
           vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); p.z = p.w; gl_Position = p; }`,

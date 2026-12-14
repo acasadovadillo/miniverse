@@ -26,6 +26,7 @@ import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
 import { LEAKS } from '../wearrules.js';
 import { ihash } from '../util.js';
+import { GRADING, GRADE } from './look.js';
 import { Audio } from '../audio.js';
 const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 // (the URL switches of Plan E §11: ?frio=0, no breath in the cold; ?cuerpo=0, no drops from the soaked)
@@ -153,7 +154,7 @@ export class Fx {
     // aire: más fuerte junto a la lente y nada en la punta, y de canto (por donde se ve menos espesor de haz) se va del todo,
     // sin borde. Cuando apunta a quien mira (de frente, el cono se ve de canto por todos lados) destella: se mira a lo largo
     // de todo el haz (también sin borde: el destello se apaga igual de canto, solo que más tarde). La niebla, a mano, como en glow.js: la de Three le sumaría su color (sale un cuadro claro sobre el bosque)
-    this.beamU = { k: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 } };
+    this.beamU = { k: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 }, ...(GRADING ? GRADE : null) };   // (+ look.js's colour grade: gradacion)
     this.beam = new THREE.Mesh(new THREE.ConeGeometry(3, 26, 24, 1, true).translate(0, -13, 0).rotateZ(Math.PI / 2), new THREE.ShaderMaterial({
       uniforms: this.beamU, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
       vertexShader: `varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vAx;
@@ -286,7 +287,7 @@ export class Fx {
     for (let i = 0; i < SNOW; i++) { pos[i * 3] = rnd() * SNOW_BOX; pos[i * 3 + 1] = rnd() * SNOW_BOX; pos[i * 3 + 2] = rnd() * SNOW_BOX; size[i] = 0.015 + rnd() * 0.03; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    this.snowU = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uScale: { value: 400 }, uColor: { value: new THREE.Color('#9fb4b0') } };
+    this.snowU = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uScale: { value: 400 }, uColor: { value: new THREE.Color('#9fb4b0') }, ...(GRADING ? GRADE : null) };
     this.specks = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: this.snowU, transparent: true, depthWrite: false, fog: false,
       vertexShader: `uniform vec3 uCam; uniform float uTime; uniform float uScale; attribute float aSize; varying float vA;

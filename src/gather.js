@@ -321,6 +321,12 @@ export class Gathering {
     this.pending.set(id, e);
   }
 
+  // The pocket compass read (compass_north): the way you face, as the HUD's compass says it, in words and degrees
+  bearing() {
+    const h = this.game.minimap?.heading ?? ((-CAM.yaw * 180 / Math.PI) % 360 + 360) % 360, d = Math.round(h) % 360;
+    this.float(tr('compass_north.facing', { dir: tr(`minimap.heading.${['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'][Math.round(h / 45) % 8]}`), n: d }), '#e8eef4');
+    this.cooldown = 0.5;
+  }
   // Texto que sube sobre la cabeza del jugador (en el mundo: x, y de la rejilla y el número de fila)
   float(text, color = '#ffffff') {
     const p = this.game.player;
@@ -389,6 +395,7 @@ export class Gathering {
     if (TWO_HANDS.has(def?.tool) && g.combat?.survival && g.combat.wounds?.brokenArms?.()) { if (!auto) hud.toast(tr('zones.no_two_hands'), 'warn'); this.cooldown = 0.6; return; }
     if (def?.food || def?.heal || def?.buff || def?.med) return auto ? undefined : this.eat(g.inv.selected);
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
+    if (held?.id === 'compass_north') return auto || apagada('mapapapel') ? undefined : void this.bearing();   // (your bearing, read off it: north is its red needle)
     if (held?.id === 'paper_map') return auto || !g.papermap ? undefined : void g.papermap.toggle();   // (unfolded: papermap.js; ?mapapapel=0, nothing)
     if (held?.id === 'phone') return auto || !g.phone ? undefined : void g.phone.open(g.inv.selected);   // (its screen: phone.js; ?telefono=0, nothing)
     if (def?.place) return this.place(held.id, auto);

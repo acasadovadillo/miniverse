@@ -4,11 +4,18 @@
 import { PIECES, parsePlaced } from '../pieces.js';
 import { ITEMS } from '../items.js';
 import { pondDist } from './village.js';
+import { CHUNK } from './gen.js';
+import { distTo } from './fit.js';
+import { apagada } from '../opciones.js';
 
 const MARGIN = 14, MAX_OPEN = 3000;
+// A home garage (garage.js; ?garaje=0: as before, only its anchor tile) is gone round whole, its door open or shut: nobody of
+// the village walks in through a player's open garage door. GARAGE_REACH: m from a tile's centre to the garage's walls that
+// count; GARAGE_HALF: more than half its diagonal, so the chunks looked at are the ones it may stand in
+const GARAGES = !apagada('garaje'), CARPORT = 'carport', GARAGE_REACH = 0.35, GARAGE_HALF = 4;
 // What they go round: walls, fences, posts, furniture… (not doors, gates, rugs, crops or what is hung). strict: doors and gates
 // too (a traveller of the roads never goes in through a player's door: travellers.js)
-export function solid(w, tx, ty, strict = false) {
+export function solid(w, tx, ty, strict = false, memo = null) {
   const raw = w.at('placed', tx, ty);
   if (raw) {
     const id = parsePlaced(raw)[0], kind = PIECES[id]?.kind;
@@ -20,7 +27,28 @@ export function solid(w, tx, ty, strict = false) {
   }
   const x = tx + 0.5, y = ty + 0.5;
   if (pondDist(x, y) < 1.02) return true;
+  if (GARAGES && inGarage(w, x, y, memo)) return true;
   for (const c of w.village?.colliders || []) if (!c.pond && (c.r !== undefined ? Math.hypot(x - c.x, y - c.y) < c.r + 0.35 : x > c.x0 - 0.2 && x < c.x1 + 0.2 && y > c.y0 - 0.2 && y < c.y1 + 0.2)) return true;
+  return false;
+}
+// (the garages of a chunk, looked for once per search: memo, under 'g' + the chunk)
+function garagesOf(w, cx, cy, memo) {
+  const k = `g${cx},${cy}`;
+  let v = memo?.get(k);
+  if (v === undefined) {
+    v = null;
+    for (const o of w.contentFor(cx, cy).objects) if (o.placed === CARPORT && o.obb && !o.upper) (v ||= []).push(o);
+    memo?.set(k, v);
+  }
+  return v;
+}
+function inGarage(w, x, y, memo) {
+  if (typeof w.contentFor !== 'function') return false;
+  const cx0 = Math.floor((x - GARAGE_HALF) / CHUNK), cx1 = Math.floor((x + GARAGE_HALF) / CHUNK), cy0 = Math.floor((y - GARAGE_HALF) / CHUNK), cy1 = Math.floor((y + GARAGE_HALF) / CHUNK);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+    const G = garagesOf(w, cx, cy, memo);
+    if (G) for (const o of G) if (distTo(o.obb, x, y) < GARAGE_REACH) return true;
+  }
   return false;
 }
 const key = (x, y) => `${x},${y}`;
@@ -33,7 +61,7 @@ function blockedLine(w, a, b, memo) {
   }
   return false;
 }
-function isSolid(w, x, y, memo) { const k = key(x, y); let v = memo.get(k); if (v === undefined) memo.set(k, v = solid(w, x, y, memo.strict)); return v; }
+function isSolid(w, x, y, memo) { const k = key(x, y); let v = memo.get(k); if (v === undefined) memo.set(k, v = solid(w, x, y, memo.strict, memo)); return v; }
 // The tiles between two points, round what is solid (A*, eight ways without cutting corners), or null
 function search(w, a, b, memo, max = MAX_OPEN) {
   const sx = Math.floor(a[0]), sy = Math.floor(a[1]), ex = Math.floor(b[0]), ey = Math.floor(b[1]);

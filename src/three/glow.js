@@ -11,6 +11,7 @@
 // las fuentes de alrededor de lo que mira la cámara (NEAR), y las del borde se van apagando: no saltan al cruzarlo.
 import * as THREE from 'three';
 import { DIG_LAMPS } from './dig3d.js';
+import { GRADING, GRADE } from './look.js';
 
 const LOW_Q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('q') === 'low';
 const MAX = { halo: 320, card: 192, pool: 128 };
@@ -39,7 +40,7 @@ function material(U, vertexShader, fragmentShader, extra = {}) {
 export class Glow {
   constructor(view) {
     this.view = view;
-    this.U = { time: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 } };
+    this.U = { time: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 }, ...(GRADING ? GRADE : null) };   // (+ look.js's colour grade: gradacion)
     this.group = new THREE.Group();
     // Halos: un cuadrado de cara a la cámara (en el sombreador), adelantado hacia ella para no cortarse con la farola o la
     // pared de detrás. iCol: el color ya con su fuerza y, en a, una semilla para el parpadeo; iSize: el radio y cuánto parpadea
