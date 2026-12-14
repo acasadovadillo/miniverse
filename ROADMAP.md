@@ -203,21 +203,21 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Casas en otros pueblos (hecho 2026-12-14: una casa en venta por aldea, src/hamlethouses.js)
   - [x] Pisos (hecho 2026-12-14: alquilar la habitación de la posada y el piso de arriba de Bruno, src/rent.js)
   - [x] Garaje (hecho 2026-12-14: garaje construible con puerta, src/garage.js)
-  - [ ] Viaje rápido (hoy solo /tp de op)
-  - [ ] Alquilar a NPC (lo más cercano: negocio propio, src/business.js)
+  - [x] Viaje rápido (hoy solo /tp de op) (hecho 2026-12-14: diligencia con horario a las 8, 12 y 17, src/coach.js)
+  - [x] Alquilar a NPC (lo más cercano: negocio propio, src/business.js) (hecho 2026-12-14: alquilar a un inquilino la casa comprada en una aldea, src/rentout.js)
 - [x] Dar vida a otros pueblos y majadas 🟡 — 1-3 residentes por aldea, sin guardar (src/hamletfolk.js) (hecho 2026-12-14: especialidad, día de mercado, rutina y noticias, src/hamletlife.js)
   - [x] Identidad por bioma (ya existe: src/world/hamlets.js; oficio, estilo y nombre)
-  - [ ] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo
+  - [x] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo (hecho 2026-12-14: existencias por aldea, carros diarios y precios que las siguen, src/hamlettrade.js)
 - [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos) (2026-12-14: capítulos 1 «La casa vacía», 2 «El farol del acantilado», 3 «Carrera a Vallescuro» y 4 «En casa», la historia de Tomás completa, src/mainstory.js)
 - [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
 - [x] Más barcos 🟡 — solo la barca de remos (src/crew.js) (hecho 2026-12-14: velero y lancha a motor, src/boats.js)
 - [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
-  - [ ] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL
+  - [ ] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL (2026-12-14: detalle, sombreado suave y sombras de contacto en el menú)
   - [ ] Límite de FPS
   - [ ] Distancia de dibujado
   - [ ] Sensibilidad (src/camera.js SENS es constante)
   - [ ] Controles reasignables (hace falta una capa de acciones sobre src/input.js KEYMAP)
-  - [ ] Volúmenes por separado 🟡 — hay general, música y efectos. Faltan voces, ambiente e interfaz
+  - [x] Volúmenes por separado 🟡 — hay general, música y efectos. Faltan voces, ambiente e interfaz (hecho 2026-12-14: voces, ambiente e interfaz)
 
 ## FASE 7 — Gran salto
 
