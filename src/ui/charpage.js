@@ -93,6 +93,13 @@ function clothesHtml(game) {
   };
   return `<section><h3>${t('gui.char.clothes')}</h3>${rows.length ? `<div class="pc-clothes">${rows.map(row).join('')}</div>` : `<p class="j-note">${t('gui.char.no_clothes')}</p>`}</section>`;
 }
+// Your papers: the licences still valid (licences.js; none listed with ?licencias=0, nor before the law office is built)
+function docsHtml(game) {
+  const L = game.licences;
+  if (!L?.on || !game.law?.active) return '';
+  const rows = L.rows();
+  return `<section><h3>${t('licence.docs')}</h3>${rows.length ? `<div class="pc-tags">${rows.map(r => `<span>${esc(t('licence.doc', { what: r.name, n: r.n }))}</span>`).join('')}</div>` : `<p class="j-note">${t('licence.docs_none')}</p>`}</section>`;
+}
 function skillsHtml(game) {
   return `<section class="pc-skills"><h3>${t('gui.char.skills')}</h3>${game.skills.rows().map(s => `<div class="j-row pc-skill"><b>${esc(s.name)}</b>${segs((s.level + (s.level < 10 ? s.pct / 100 : 0)) / 10)}<span class="lvl">${t('skill.level', { n: s.level })}</span><small>${esc(s.perk)}</small></div>`).join('')}</section>`;
 }
@@ -124,7 +131,7 @@ export function initCharPage(game, { soon }) {
     $('ps-char-rep').innerHTML = R ? `<small>${t('gui.char.rep')}</small><b>${tHtml('rep.level.' + R.level.id)}</b>` : '';
   }
   function text() {
-    const html = `<div class="pc-cols"><div>${statusHtml(game)}${loadHtml(game)}${bodyHtml(game)}${clothesHtml(game)}</div><div>${skillsHtml(game)}<div class="pc-you"></div></div></div>`;
+    const html = `<div class="pc-cols"><div>${statusHtml(game)}${loadHtml(game)}${bodyHtml(game)}${clothesHtml(game)}${docsHtml(game)}</div><div>${skillsHtml(game)}<div class="pc-you"></div></div></div>`;
     const box = $('ps-char-body');
     if (html !== seen) {
       seen = html; seenYou = '';

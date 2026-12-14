@@ -2,12 +2,13 @@
 // how a bounty goes down by itself and how long the cell is. And what a player's record may hold: anything else is left out
 //   law[playerId] = { name, look, bounty, crimes: [[ms, kind, n, key?]], since, clean (the day of the last crime), cut (the last day it
 //     went down), jail: { until (real ms), mins } | null, chases }
-// (murder: beaten to death with the fists, brawl.js: over HUNTED at once)
-export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800 };
+// (murder: beaten to death with the fists, brawl.js: over HUNTED at once; no_licence: hunting, fishing, a weapon, driving or a
+// boat without the licence, seen, licences.js: larger each time, up to 150, past WANTED)
+export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 15 };
 // The most one of them can cost (what a guest asks for is capped: live.js 'crime')
-const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800 };
+const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 150 };
 export const KINDS = Object.keys(FINES);
-export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable'];   // (what each game says of itself; evade is the host's)
+export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable', 'no_licence'];   // (what each game says of itself; evade is the host's)
 export const WANTED = 100, HUNTED = 400, BOUNTY_MAX = 2000, CRIMES_KEPT = 12;
 export const SIGHT = { fined: 6, wanted: 14, hunted: 24 };       // tiles: how far Ramiro sees you
 // tiles/s. The design (PLAN-H §4.4): walking about as the player strolls, chasing at some 0.81 (wanted) and 0.86 (hunted) of

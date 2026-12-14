@@ -244,6 +244,7 @@ export class Hunt {
     g.stats?.add('cazados', 1);
     g.xp?.add(roll(1, 3));
     g.nature?.harvested(type);   // (the nature book: hunted → Known; also through killed and bledOut, which come here)
+    if (ANIMALS[type].wild && !ANIMALS[type].predator && !bled) g.licences?.did('hunting');   // (without a hunting licence, seen: licences.js)
     if (ANIMALS[type].wild && !ANIMALS[type].predator) g.huntcode?.killed({ type, young: !!young, female: !!female, x, y, bled: !!bled, placed: !!placed || (!young && !!g.carry?.bigNow && !bled), mo, cl, cq });   // (the hunter's code: huntcode.js)
     g.onSave?.();
   }
