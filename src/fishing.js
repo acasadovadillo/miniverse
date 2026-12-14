@@ -28,7 +28,7 @@ import { hud } from './ui/hud.js';
 import { nearX } from './world/planet.js';
 import { t as tr, has, fmt, getLang } from './i18n.js';
 import * as FW from './fishwater.js';
-import { pondNear, pondLevel } from './dells.js';
+import { pondNear, pondLevel, pondFrozen, iceHoleAt, pondHoles } from './dells.js';
 import { HOLD_X, keys } from './input.js';
 import { apagada } from './opciones.js';
 
@@ -172,7 +172,15 @@ export class Fishing {
   }
 
   // (a dell's pond too, out of the world's water: still water as the village pond's, at its own level; dells.js)
-  waterType(x, y) { return FW.waterType(this.world, x, y) || (this.game.dells?.pondDepth(x, y) > FW.POND_FISH ? 'estanque' : null); }
+  // (frozen over, only through a hole broken in its ice: 'hielo', fished as under the ice; pondWater)
+  waterType(x, y) { const w = FW.waterType(this.world, x, y) || this.pondWater(x, y); return w === 'frozen' ? null : w; }
+  // A dell's pond's water at (x, y): 'estanque', 'hielo' (a hole in its ice: dells.js iceHoleAt), 'frozen' (its ice, no hole)
+  // or null (none there)
+  pondWater(x, y) {
+    const D = this.game.dells;
+    if (!(D?.pondDepth(x, y) > FW.POND_FISH)) return null;
+    return !pondFrozen(this.game, D.pondOf(x, y)) ? 'estanque' : iceHoleAt(this.game, x, y) >= 0 ? 'hielo' : 'frozen';
+  }
   // The level of the water at (x, y): a dell's pond's own, or the world's
   levelAt(x, y) {
     if (FW.waterType(this.world, x, y)) return WATER_Y;
@@ -192,9 +200,12 @@ export class Fishing {
       for (let i = D ? 0 : 1; i < 2 && !hit; i++) {
         const lv = i ? WATER_Y : D.pond.lv;
         if (!ray || !(ray.d[1] < -1e-3) || !(ray.o[1] > lv)) continue;
-        const s = (lv - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s, r = Math.hypot(x - p.x, y - p.y);
+        const s = (lv - ray.o[1]) / ray.d[1]; let x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s, r = Math.hypot(x - p.x, y - p.y);
         if (r >= 40) continue;
-        const water = i ? FW.waterType(this.world, x, y) : this.game.dells.pondDepth(x, y) > FW.POND_FISH ? 'estanque' : null;
+        const water = i ? FW.waterType(this.world, x, y) : this.pondWater(x, y);
+        // (its ice: no cast without a hole broken in it, fish.ice_no_hole; into a hole, at its middle)
+        if (water === 'frozen') { hit = r <= R ? { ice: true, water } : null; continue; }
+        if (water === 'hielo') { const h = pondHoles(g, g.dells.pondOf(x, y)), k = iceHoleAt(g, x, y); if (h && k >= 0) { x = h[k]; y = h[k + 1]; r = Math.hypot(x - p.x, y - p.y); } }
         if (water) hit = this.canCast(p, x, y, r) ? { x, y, r, water, lv } : r > R ? { far: true, water } : null;
       }
       this.aim = { frame: g.frameNo, R, hit };
@@ -207,6 +218,7 @@ export class Fishing {
       if (water && this.canCast(p, x, y, r)) hit = { x, y, r, water };
       else if (hit) break;
     }
+    if (!hit) for (let r = MIN_CAST; r <= 3; r += 0.6) if (this.pondWater(p.x + f.x * r, p.y + f.y * r) === 'frozen') return { ice: true, water: 'frozen' };   // (ice ahead, no hole)
     if (hit) hit.lv = this.levelAt(hit.x, hit.y);
     return hit;
   }
@@ -223,6 +235,7 @@ export class Fishing {
     if (s) return { tile: null, ok: true, still: true, fish: true, label: s.phase === 'wait' && s.fly === 1 ? tr('fish.reel') : '', use: () => this.press() };
     const spot = this.aimSpot(p);
     if (!spot) return null;
+    if (spot.ice) return { tile: null, ok: false, label: tr('fish.ice_no_hole') };
     return spot.far ? { tile: null, ok: false, label: tr('fish.too_far') } : { tile: null, ok: true, fish: true, label: this.card ? '' : tr(`fish.in.${spot.water}`), use: () => this.press() };
   }
 
@@ -247,6 +260,7 @@ export class Fishing {
 
   cast() {
     const g = this.game, p = g.player, held = g.inv.held, spot = this.aimSpot(p);
+    if (spot?.ice) { g.gather.float(tr('fish.ice_no_hole'), '#cfe8f4'); Audio.error(); return; }
     if (!spot || spot.far || !g.gather.spend('cana')) return;
     g.gather.swing = 0.25; g.gather.swingItem = held.id;
     Audio.swish();

@@ -28,7 +28,7 @@ import { apagada } from './opciones.js';
 import { B } from './world/biomes.js';
 import { WATER_Y } from './world/planet.js';
 import { aabb } from './world/fit.js';
-import { pondFrozen, pondIceAt } from './dells.js';
+import { pondFrozen, pondIceAt, iceHoleAt, breakIce } from './dells.js';
 
 // ---------- constants (§2.1) ----------
 export const THIRST_MAX = 20, DRY = 4, DRY_IDLE = 120;        // half-units like hunger; idle: 1 unit per 120 s (empty in 40 min)
@@ -61,6 +61,12 @@ const DRINK_STEP = 5;           // a gulp sound and water chips at each step of 
 const DRINK_OFFER = 0.9;        // the "Drink" target only at or below this share of thirst (else it sits over every pond)
 const DRINK_REACH = 2.2;        // tiles from the player to the aimed water
 const POND_MIN = 0.05;          // m of a dell's pond's water, at least, to drink or fill there (dells.js pondDepth)
+// Breaking a frozen pond's ice (dells.js breakIce): blows of a pick or an axe at one spot, each no longer than CHIP_GAP s
+// after the last one there, until it gives (the pick's point goes through sooner than the axe's edge)
+const ICE_BLOWS = { pico: 4, hacha: 6 };
+const CHIP_GAP = 6;             // s: a longer pause and the blows start again
+const CHIP_SPOT = 0.6;          // m: a blow further than this from the last one starts a new spot
+const ICE_AHEAD = [0.9, 1.4];   // m ahead of the player where the ice is looked for, without a mouse (interact)
 const DESERT_HEAT = 1.5, HEAT_POLL = 2;   // idle thirst ×1.5 in the desert; the biome is looked at every 2 s
 const TOO_TIRED_EVERY = 20;     // s between two 'needs.too_tired' floats
 const FRESH_TTL = 1;            // s an isFresh answer for a tile is kept (dug canals can change it)
@@ -105,6 +111,7 @@ export class Needs {
     this.ftype = new Map();     // (the same tiles' water type, fishwater.js, or 'pozo': for foulAt; cleared with fresh)
     this.freshAt = 0;
     this.aim = null;            // { frame, hit }: the water under the cursor this frame (waterAim)
+    this.chip = null;           // { d, x, y, n, at }: the blows given to a frozen pond's ice at one spot (chipIce)
     this.iceFn = (x, y) => pondIceAt(this.game, x, y);   // (the player's pondIce: a dell's pond frozen over is walked on, entities.js)
     // (the URL switches of src/opciones.js: ?sed=0, ?cansancio=0, ?aguante=0)
     this.off = { thirst: apagada('sed'), rest: apagada('cansancio'), stamina: apagada('aguante'), sick: apagada('enfermar') };
@@ -411,7 +418,7 @@ export class Needs {
     const k = `${Math.floor(x)},${Math.floor(y)}`;
     // (a pond in a dell: still water, dells.js; never in the world's water, so no other answer for that point)
     const pd = g.dells?.pondOf(x, y);
-    if (pd && pd.pond.lv - g.dells.groundIn(pd, x, y) > POND_MIN) { this.ftype.set(k, 'estanque'); return pondFrozen(g, pd) ? 'ice' : 'fresh'; }
+    if (pd && pd.pond.lv - g.dells.groundIn(pd, x, y) > POND_MIN) { this.ftype.set(k, 'estanque'); return pondFrozen(g, pd) && iceHoleAt(g, x, y) < 0 ? 'ice' : 'fresh'; }   // (a hole broken in its ice: water again)
     let v = this.fresh.get(k);
     if (v !== undefined) return v;
     if (w.wellAt?.(x, y)) { v = 'fresh'; this.ftype.set(k, 'pozo'); }
@@ -459,18 +466,65 @@ export class Needs {
   }
   waterTargets(p, sc, box) {
     const g = this.game;
-    if (!this.survival || sc !== g.world || !p || p.headUnder || p.boat || p.aboard) return null;
-    if (this.thirst > DRINK_OFFER * THIRST_MAX && !this.drinking) return null;
+    if (sc !== g.world || !p || p.headUnder || p.boat || p.aboard) return null;
+    // (a pick or an axe in hand: a frozen pond's ice is offered to break, whatever the thirst and the mode)
+    const tool = !p.swim && this.iceTool(), thirsty = this.survival && (this.thirst <= DRINK_OFFER * THIRST_MAX || !!this.drinking);
+    if (!thirsty && !tool) return null;
     const hit = this.waterAim(p);
     if (!hit || (hit.kind === 'salt' && p.swim)) return null;
-    // (a dell's pond frozen over: neither drunk from nor scrubbed at; the ice is not broken here)
-    if (hit.kind === 'ice') return [{ kind: 'sys', box: { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.02, y1: hit.lv + 0.06, abs: true }, act: () => ({ text: t('needs.pond_frozen'), run: () => Audio.error() }) }];
+    // (a dell's pond frozen over: neither drunk from nor scrubbed at, unless a hole is broken in it first: chipIce)
+    if (hit.kind === 'ice') {
+      const ice = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.02, y1: hit.lv + 0.06, abs: true };
+      if (tool) return [{ kind: 'sys', box: ice, act: () => ({ text: t('needs.ice_break'), run: () => this.chipIce(hit.x, hit.y) }) }];
+      return [{ kind: 'sys', box: ice, act: () => ({ text: t('needs.pond_frozen'), run: () => Audio.error() }) }];
+    }
+    if (!thirsty) return null;
     // (a swimmer with a find in reach: the slab at the surface would cover it; E on nothing aimed still drinks, swimAction)
     if (p.swim && g.dive?.reachable?.(p).length) return null;
     const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.06, y1: hit.lv + 0.02, abs: true };
     // (alt, X: scrub yourself there, body.js washAlt, Plan E §4.2; the sea washes too)
     if (hit.kind === 'salt') return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.sea_salty'), run: () => Audio.error(), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
     return [{ kind: 'sys', box: slab, act: () => ({ text: t(this.foulAt(hit.x, hit.y) ? 'needs.drink_still' : 'needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
+  }
+  // The tool in hand that breaks ice ('pico' or 'hacha'), or null
+  iceTool() {
+    const id = this.game.inv?.held?.id, k = id && ITEMS[id]?.tool;
+    return k === 'pico' || k === 'hacha' ? k : null;
+  }
+  // A blow at a frozen pond's ice at (x, y) with the pick or the axe in hand (at the blow's moment: gather.strikeAt). The
+  // blows at one spot add up; enough of them and a hole goes through (dells.js breakIce: for today, not saved)
+  chipIce(x, y) {
+    const g = this.game, p = g.player, held = g.inv?.held, tool = this.iceTool(), d = g.dells?.pondOf(x, y);
+    if (!p || !tool || !d || !pondFrozen(g, d) || !g.gather) return;
+    if (!p.pose && !p.mount) { const r = Math.hypot(x - p.x, y - p.y); if (r > 0.1) p.face = { x: (x - p.x) / r, y: (y - p.y) / r }; }
+    g.gather.cooldown = 0.5;
+    g.gather.strikeAt(held.id, () => {
+      if (!pondFrozen(g, d)) return;
+      const c = this.chip;
+      if (c && c.d === d && Math.hypot(c.x - x, c.y - y) < CHIP_SPOT && g.time - c.at < CHIP_GAP) c.n++;
+      else this.chip = { d, x, y, n: 1, at: 0 };
+      const k = this.chip, lv = d.pond.lv;
+      k.at = g.time;
+      g.gather.spend(tool);
+      g.gather.chips(k.x, k.y, 'water', 5, lv + 0.02, 0.1);
+      Audio.noiseHit(3800 + Math.random() * 900, 0.05, 0.2, 'highpass'); Audio.noiseHit(420, 0.08, 0.25, 'lowpass');   // (the ice cracks)
+      if (k.n < ICE_BLOWS[tool]) return;
+      this.chip = null;
+      breakIce(g, d, k.x, k.y);
+      Audio.noiseHit(2600, 0.18, 0.3, 'bandpass'); Audio.plop();   // (it gives: the water comes up through)
+      g.gather.chips(k.x, k.y, 'water', 10, lv + 0.02, 0.2);
+      g.gather.float(t('needs.ice_hole'), '#cfe8f4');
+      this.aim = null;
+    });
+  }
+  // Without a mouse (game.js nearest: a touch screen): a pick or an axe in hand and a frozen pond's ice a step ahead, a blow at it
+  interact(p, sc) {
+    if (sc !== this.game.world || !p || p.swim || p.boat || p.aboard || !p.face || !this.iceTool()) return null;
+    for (const r of ICE_AHEAD) {
+      const x = p.x + p.face.x * r, y = p.y + p.face.y * r;
+      if (this.waterKind(x, y) === 'ice') return { text: t('needs.ice_break'), run: () => this.chipIce(x, y) };
+    }
+    return null;
   }
   // Swimming E without a mouse target (game.js nearest while p.swim: no mouse, or nothing of the systems aimed at): drink if the water here is fresh and the
   // head is above it. An action { text, run }, or null

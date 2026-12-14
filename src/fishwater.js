@@ -18,6 +18,7 @@ import { CHUNK } from './world/gen.js';
 import { B, climate } from './world/biomes.js';
 import { inBounds, pondDist, POND } from './world/village.js';
 import { wrapIndex } from './world/planet.js';
+import { pondFrozen, iceHoleAt } from './dells.js';
 
 export const W0 = 28;                     // s: the mean wait where the rates add up to 1
 export const WAIT = [6, 150];             // s: the shortest and the longest wait
@@ -212,14 +213,20 @@ export function takeFrom(w, x, y, type, day, n) {
 // All of it at a point of the world, for whoever is there now (local hour, season and weather: time.js), or null on land.
 // rod: the rod's own factor; rig and bait: what is on the hook (baitK, rigK)
 export function here(g, x, y, rod = 1, rig = '', bait = '') {
-  // (a dell's pond, out of the world's water: still fresh water, the village pond's fish; dells.js pondDepth, its own level)
-  const w = g.world, T = g.days, sea = waterType(w, x, y), pond = sea ? 0 : g.dells?.pondDepth?.(x, y) || 0, water = sea || (pond > POND_FISH ? 'estanque' : null);
+  // (a dell's pond, out of the world's water: still fresh water, the village pond's fish; dells.js pondDepth, its own level.
+  // Frozen over, only through a hole broken in its ice, fished as under the ice: 'hielo'; pondKind)
+  const w = g.world, T = g.days, sea = waterType(w, x, y), pond = sea ? 0 : g.dells?.pondDepth?.(x, y) || 0, water = sea || (pond > POND_FISH ? pondKind(g, x, y) : null);
   if (!water) return null;
   const depth = pond || bedDepth(w, x, y), season = T.localSeason, hour = T.localHour, weather = T.weatherHere;
   const c = { x, y, water, depth, tempC: waterC(w, x, y, season, water, depth), hour, season, weather, spot: structure(w, x, y, water, depth), stock: stockK(caughtAt(w, x, y, water, T.realDay), water) };
   if (rig) { c.rig = rig; c.bait = bait; c.margin = rig === 'float' && depth > 2 && RING.some(([a, b]) => !(w.waterDepth?.(x + a, y + b) > 0)); }
   c.k = c.spot * c.stock * rod * skyK(c, hour >= 15 && T.weatherFor(T.dayIndex + 1) === 'tormenta');
   return c;
+}
+// A dell's pond's water at (x, y), where it is deep enough: 'estanque'; frozen over, 'hielo' at a hole in its ice, else null
+function pondKind(g, x, y) {
+  if (!pondFrozen(g, g.dells.pondOf(x, y))) return 'estanque';
+  return iceHoleAt(g, x, y) >= 0 ? 'hielo' : null;
 }
 // The sky over all of them: the weather, the pressure falling on the evening before a storm, the glare of a summer noon
 export const skyK = (c, eve) => weatherK(c.weather) * (eve && c.weather !== 'tormenta' ? 1.3 : 1) * (c.weather === 'sol' && c.season === 1 && c.hour >= 12 && c.hour < 16 ? 0.8 : 1);

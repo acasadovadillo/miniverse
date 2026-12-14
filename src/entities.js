@@ -543,9 +543,10 @@ export class Player extends Person {
     this.wading = !this.swim && d > 0;
     // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them; only wading, no swim)
     // (frozen over, dells.js pondFrozen: no water over the feet, its ice walked on at the water's level, as a floor: update)
-    const under = world && !d && !this.mount && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
+    // (a horse ridden onto it walks on its ice too, at the same level: no wading there; unfrozen, it is not waded, as before)
+    const under = world && !d && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
     this.ice = under > 0 && this.pondIce?.(this.x, this.y) ? under : 0;
-    this.pond = this.pose || this.ice ? 0 : under;
+    this.pond = this.pose || this.ice || this.mount ? 0 : under;
     // La pared de un canal delante (a 0,9 m), si se está en el agua con lo cavado cerca: lo alto que está su borde (ver CLIMB;
     // la orilla de verdad, que sube poco a poco, no hace falta)
     const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (d >= WADE_CLIMB && !this.mount);

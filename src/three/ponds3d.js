@@ -7,9 +7,11 @@
 // out of reach or its dell is dropped (a road came onto it).
 // Frozen over (dells.js pondFrozen: the last two days freezing there), the same sheet takes the ice's look instead (the ice
 // land's own colour, biomes.js B.ICE, a little glossy and opaque): what is over dry ground stays under the ground's mesh.
+// The holes broken in it (dells.js pondHoles: needs.js chipIce) on it: a dark disc of open water each, in a ring of crushed
+// ice, children of the sheet, made again only when their number changes (a geometry and a material shared by all).
 import * as THREE from 'three';
 import { BIOMES, B } from '../world/biomes.js';
-import { pondFrozen } from '../dells.js';
+import { pondFrozen, pondHoles, HOLE_R } from '../dells.js';
 
 const LOOK = 0.5;                 // s between looks for ponds near
 const REACH = 170;                // m from the player to a pond drawn
@@ -37,8 +39,10 @@ export class PondFx {
         m = this.make(this.D, d); this.sheets.set(d, m); this.group.add(m); this.made = true;
       }
       m.userData.seen = this.seen;
-      const mat = pondFrozen(this.game, d) ? this.ice() : this.view.terrain.water.pool;
+      const frozen = pondFrozen(this.game, d), mat = frozen ? this.ice() : this.view.terrain.water.pool;
       if (m.material !== mat) m.material = mat;
+      const h = frozen ? pondHoles(this.game, d) : null, n = h ? h.length / 2 : 0;
+      if ((m.userData.holes || 0) !== n || (n && m.userData.hx !== h[h.length - 2])) this.holes(m, d, h, n);
     };
   }
   update(game, scene, dt) {
@@ -58,6 +62,27 @@ export class PondFx {
   }
   // (the ice's material, made once and shared by every frozen sheet: never disposed with a sheet)
   ice() { return (this.iceMat ||= new THREE.MeshStandardMaterial({ color: BIOMES[B.ICE].base, roughness: 0.22, metalness: 0 })); }
+  // The holes in a frozen sheet's ice (h: [x, y, …] in the world, n of them), as children of its mesh (at the sheet's level)
+  holes(m, d, h, n) {
+    for (let i = m.children.length - 1; i >= 0; i--) m.remove(m.children[i]);
+    m.userData.holes = n; m.userData.hx = n ? h[h.length - 2] : NaN;
+    if (!n) return;
+    if (!this.holeGeo) {
+      this.holeGeo = new THREE.CircleGeometry(HOLE_R, 18).rotateX(-Math.PI / 2);
+      this.rimGeo = new THREE.RingGeometry(HOLE_R * 0.95, HOLE_R * 1.45, 18).rotateX(-Math.PI / 2);
+      this.holeMat = new THREE.MeshStandardMaterial({ color: 0x142630, roughness: 0.08, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      this.rimMat = new THREE.MeshStandardMaterial({ color: 0xe6f0f4, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    }
+    for (let i = 0; i < n * 2; i += 2) {
+      for (const [geo, mat, up] of [[this.rimGeo, this.rimMat, 0.008], [this.holeGeo, this.holeMat, 0.012]]) {
+        const o = new THREE.Mesh(geo, mat);
+        o.position.set(h[i] - d.x, up, h[i + 1] - d.y);
+        o.renderOrder = 3; o.receiveShadow = true;
+        o.matrixAutoUpdate = false; o.updateMatrix();
+        m.add(o);
+      }
+    }
+  }
   drop(d, m) { this.group.remove(m); m.geometry.dispose(); this.sheets.delete(d); }
   clear() { for (const [d, m] of this.sheets) this.drop(d, m); }
   // The sheet of dell d's pond, at (d.x, lv, d.y)

@@ -7127,5 +7127,8 @@
  "gui.settings.desc.ao_mode": "Baked keeps only the soft shading worked out once for walls and furniture. Screen adds a pass over the picture that also darkens corners, creases and the ground round people and things; it costs some frames, so only Ultra turns it on.",
  "oil_lamp.left": "Oil for about {h} h",
  "oil_lamp.full": "Full: about {h} h of oil left",
- "needs.pond_frozen": "The pond is frozen over: nothing to drink here"
+ "needs.pond_frozen": "The pond is frozen over: nothing to drink here",
+ "needs.ice_break": "Break the ice",
+ "needs.ice_hole": "A hole through the ice",
+ "fish.ice_no_hole": "You need to break a hole in the ice"
 }

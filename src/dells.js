@@ -373,3 +373,32 @@ export function pondIceAt(game, x, y) {
   const d = game?.dells?.pondOf(x, y);
   return !!d && pondFrozen(game, d);
 }
+
+// Holes broken in a frozen pond's ice (needs.js: a pick or an axe, a few blows): drunk from, filled at and fished through
+// (fishing.js, fishwater.js 'hielo'), drawn as dark discs on the ice (three/ponds3d.js). Kept on the dell for the day they
+// were broken (d.holes: [x, y, …], d.holeDay; nothing saved): the next frozen day the pond has frozen over them again.
+// Off with the dells (?relieve=0)
+export const HOLE_R = 0.3;        // m: a hole's radius
+const HOLE_REACH = 0.55;          // m from a hole's middle where it is still the hole (aimed at, cast into)
+const HOLES_MAX = 6;              // holes in one pond's ice at most (an older one freezes again)
+// The holes in dell d's ice today, as [x, y, …], or null (none, or not frozen: the ice has gone with them)
+export function pondHoles(game, d) {
+  if (!d?.holes || !pondFrozen(game, d) || d.holeDay !== d.iceDay) return null;
+  return d.holes.length ? d.holes : null;
+}
+// The index (into pondHoles) of the hole at (x, y) in the ice, or -1
+export function iceHoleAt(game, x, y) {
+  const d = game?.dells?.pondOf(x, y), h = d && pondHoles(game, d);
+  if (!h) return -1;
+  for (let i = 0; i < h.length; i += 2) if (Math.hypot(h[i] - x, h[i + 1] - y) <= HOLE_REACH) return i;
+  return -1;
+}
+// A hole broken through dell d's ice at (x, y) (one there already: none more)
+export function breakIce(game, d, x, y) {
+  if (!pondFrozen(game, d)) return false;
+  if (d.holeDay !== d.iceDay || !d.holes) { d.holes = []; d.holeDay = d.iceDay; }
+  if (iceHoleAt(game, x, y) >= 0) return true;
+  if (d.holes.length >= HOLES_MAX * 2) d.holes.splice(0, 2);
+  d.holes.push(x, y);
+  return true;
+}
