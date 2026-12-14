@@ -6907,5 +6907,10 @@
  "hamlet.news.none": ["Del pueblo no sabemos nada estos días. Aquí arriba la única noticia es el tiempo.", "Hace días que no sube nadie del pueblo. ¿Qué se cuenta por allí?"],
  "item.beached_hull": "Lancha varada",
  "item.beached_hull.g": "f",
- "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol."
+ "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol.",
+ "gui.settings.row.bloom": "Resplandor",
+ "gui.settings.row.bloom.off": "No",
+ "gui.settings.row.bloom.soft": "Suave",
+ "gui.settings.row.bloom.normal": "Normal",
+ "gui.settings.desc.bloom": "Un halo suave alrededor de faroles, ventanas encendidas, fuego y el sol en el agua. Sin él no cuesta nada; Suave y Normal cuestan un poco en gráficas modestas."
 }
