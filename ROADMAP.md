@@ -161,7 +161,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 - [ ] Más fauna por bioma 🟡 — hay ciervo, jabalí, cisne, lobo y zorro (src/wildlife.js). Playa, desierto, pantano, roca, mar y hielo están vacíos
   - [x] Conejos salvajes (hoy solo de granja o plaga) (hecho 2026-12-14: src/fauna2.js)
-  - [ ] Águilas
+  - [x] Águilas (hecho 2026-12-14: src/aves2.js)
   - [x] Gaviotas (hecho 2026-12-14: src/fauna2.js)
   - [ ] Cangrejos vivos (hoy solo como captura)
   - [ ] Peces visibles nadando (hoy solo como captura)
@@ -169,7 +169,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Serpientes
   - [ ] Escorpiones
   - [ ] Monos
-  - [ ] Loros
+  - [x] Loros (hecho 2026-12-14: src/aves2.js, en zonas cálidas)
   - [x] Base para animales que vuelan y que nadan a la vista, con instancias o LOD (hecho 2026-12-14: src/fauna2.js y three/fauna3d.js)
 - [ ] Caza realista
   - [x] Calidad según cómo cazas (ya existe: src/quality.js)
@@ -191,8 +191,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ## FASE 6 — Contenido y progresión
 
-- [ ] Taller mecánico: reparar y tunear
-- [ ] Daños por partes y averías de vehículos
+- [x] Taller mecánico: reparar y tunear (hecho 2026-12-14: elevador y banco construibles, Bruno repara, src/workshop.js; falta el tuneo)
+- [x] Daños por partes y averías de vehículos (hecho 2026-12-14: motor, ruedas y luces, src/carparts.js)
 - [x] Gasolineras (hecho 2026-12-14: con marquesina, construible, src/fuelpump.js)
 - [ ] Más ropa 🟡 — hay 22 prendas (src/clothing.js)
 - [ ] Tiendas de ropa 🟡 — solo Marta y el telar
