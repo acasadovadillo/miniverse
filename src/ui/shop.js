@@ -3,7 +3,7 @@ import { ITEMS, TIERS, LEGACY_ITEMS, clothesText } from '../items.js';
 import { STATIONS } from '../recipes.js';
 import { BUILDABLE, PLANS } from '../buildables.js';
 import { HOUSE_PLANS, WORKS_ON, housePlan, planCost, footprintIcon } from '../houseplans.js';
-import { SHOPS, priceOf, buyPrice, stackPrice } from '../economy.js';
+import { SHOPS, priceOf, buyPrice, stackPrice, resaleCap, ROSA_DISCOUNT } from '../economy.js';
 import { tracked } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
 import { itemIconUrl } from '../art/items.js';
@@ -21,7 +21,8 @@ export function initShopUI(game, { onClose }) {
   let shop = null, tab = 'buy', note = '';
   // (Rosa's discount, and the village's reputation: reputation.js; selling, the reputation only)
   const discount = () => (shop === 'rosa' && game.neighbors.flags.descuento ? 0.9 : 1) * (game.rep?.buyFactor() ?? 1) * (game.places?.shopFactor?.(shop) ?? 1);   // (a hamlet's own prices: explore.js)
-  const sellPrice = (id, s) => { const p = s ? stackPrice(s) : priceOf(id); return p ? Math.max(1, Math.round(p * (game.rep?.sellFactor() ?? 1))) : 0; };
+  // (and never as much as the least it can be bought for at a stall, with your discounts: economy.js resaleCap; ?reventa=0, as before)
+  const sellPrice = (id, s) => { const p = s ? stackPrice(s) : priceOf(id); return p ? resaleCap(id, Math.max(1, Math.round(p * (game.rep?.sellFactor() ?? 1))), s, game.rep?.buyFactor() ?? 1, game.neighbors.flags.descuento ? ROSA_DISCOUNT : 1) : 0; };
 
   function stock() {
     const s = SHOPS[shop], season = game.days.season;
