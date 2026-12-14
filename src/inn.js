@@ -16,6 +16,12 @@ import { STEP_CTX } from './steps.js';
 export const LODGE = { HOUSE: 600, RENT: 12, NIGHT: 15, BATH: 3, MEAL: 8, GRACE: 2, LIMIT: 3, CAP: 7, CHEST: 18, REACH: 1.2 };
 // (where one comes down to: by the foot of the stairs, inside the tavern; for the respawn and «home» of a lodger)
 export const INN_FOOT = [9.5, 38.55];
+// (the wake spot set by sleeping at a foot of stairs, back to the default once that bed is no longer yours; true if it was)
+export function unwake(p, foot) {
+  const s = p?.spawn;
+  if (!s || s.length !== 2 || s[0] !== foot[0] || s[1] !== foot[1]) return false;
+  p.spawn = null; return true;
+}
 const pad = a => { const out = Array.from({ length: LODGE.CHEST }, (_, i) => (a[i] && a[i].id && a[i].n > 0 ? { ...a[i] } : null)); return out; };
 
 export class Inn {
@@ -50,6 +56,7 @@ export class Inn {
   update() {
     const g = this.game, p = g.player;
     if (!this.hi && p && g.mode === 'play') { this.hi = true; hud.toast(t('inn.welcome', { days: LODGE.GRACE }), 'good'); }
+    if (p?.spawn && !this.lodger && !this.myRoom()) unwake(p, INN_FOOT);   // (the night, the week or the lodging over: you wake at home again)
     if (!p || g.scene !== g.world || !this.lodger || this.told === this.today || !inTavern(p.x, p.y)) return;
     const n = this.owedDays();
     if (n < 1) return;
@@ -146,7 +153,7 @@ export class Inn {
     return t('inn.rented', { n: LODGE.NIGHT });
   }
   // (a lodger who bought a house: no more room)
-  leave() { this.lodger = false; STEP_CTX.inn = false; }
+  leave() { this.lodger = false; STEP_CTX.inn = false; if (!this.myRoom()) unwake(this.game.player, INN_FOOT); }
 }
 
 // ---------- Anselmo, at the bar ----------

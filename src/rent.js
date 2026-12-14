@@ -17,6 +17,7 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { blips } from './ui/blips.js';
 import { HOUSES, WALK_NODES, doorOf } from './world/village.js';
+import { unwake } from './inn.js';
 
 export const LET = { WEEK: 60, MONTH: 200, MONTH_DAYS: 30, NOTICE: 7, CHEST: 18 };
 const items = a => (Array.isArray(a) ? a.filter(o => o && typeof o.id === 'string' && o.n > 0).map(o => ({ ...o })) : []);
@@ -60,6 +61,7 @@ export class Rent {
   // ---------- once a day: the reminder, and whoever is a week behind is asked to leave ----------
   update() {
     const g = this.game, d = this.today;
+    if (g.player?.spawn && this.flat === null) unwake(g.player, FLAT.foot);   // (the flat no longer yours, as an older game may have it: you wake at home)
     if (!g.player || g.mode !== 'play' || this.told === d) return;
     this.told = d;
     // (what a settling could not put back, the chest being full then: into it again as soon as there is room)
@@ -70,7 +72,7 @@ export class Rent {
       hud.toast(t('rent.room_out', { n: this.roomDebt }), 'warn');
     } else if (this.roomOn() && d >= this.room) hud.toast(t('rent.room_due', { n: LET.WEEK }), 'social');
     if (this.flat !== null && d >= this.flat + LET.NOTICE) {
-      this.flat = null; this.flatDebt += LET.MONTH; takeAll(this.flatChest, this.flatHeld);
+      this.flat = null; this.flatDebt += LET.MONTH; takeAll(this.flatChest, this.flatHeld); unwake(g.player, FLAT.foot);
       hud.toast(t('rent.flat_out', { n: this.flatDebt }), 'warn');
     } else if (this.flat !== null && d >= this.flat) hud.toast(t('rent.flat_due', { n: LET.MONTH }), 'social');
   }
@@ -116,7 +118,7 @@ export class Rent {
   }
   flatEnd() {
     if (this.flatChest.some(Boolean)) return t('rent.flat_end_chest');
-    this.flat = null; this.game.onSave?.();
+    this.flat = null; unwake(this.game.player, FLAT.foot); this.game.onSave?.();
     return t('rent.flat_ended');
   }
   flatSettle() {

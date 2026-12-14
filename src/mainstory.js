@@ -50,6 +50,7 @@ import { hud } from './ui/hud.js';
 import { t, tHtml } from './i18n.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
+import { PEOPLE } from './neighbors.js';
 
 const ON = !apagada('historia'), ON4 = ON && !apagada('tale4');
 export const STEPS = ['anselmo', 'marta', 'bruno', 'hamlet', 'chest', 'ramiro', 'lighthouse'];
@@ -114,6 +115,9 @@ export class MainStory {
   get now() { return this.four ? this.step4 : this.three ? this.step3 : this.two ? this.step2 : this.step; }
   get active() { const s = this.now; return this.on && !!s && s !== 'done'; }
   here(id) { return !!this.game.neighbors?.people.some(n => n.id === id); }
+  // Somebody to talk to who is surely not in this world: only once the neighbours are there (a list, after loading), and never
+  // one who moves in with a building still to come (neighbors.js site: the law office)
+  gone(id) { const N = this.game.neighbors?.people; return !!id && !!N?.length && !PEOPLE[id]?.site && !this.here(id); }
   // The step after one, skipping a talk with a neighbour who is not in this world
   after(step) {
     if (step === 'notary') { const b = this.choice === 'law' ? 'law' : 'hide'; return this.here(TALKS[b]) ? b : 'done'; }   // (the branch chosen)
@@ -224,7 +228,9 @@ export class MainStory {
       if (g.time - this.sayT >= CH2_WAIT) { const L = this.list4, f = L[0]; this.go(!TALKS[f] || this.here(TALKS[f]) ? f : this.after(f), true); }
       return;
     }
-    const now = this.now, G = AT_PLACE[now] && this.goal();
+    const now = this.now;
+    if (this.gone(TALKS[now])) { this.go(this.after(now)); return; }   // (an old game's talk with somebody no longer in this world: the next step)
+    const G = AT_PLACE[now] && this.goal();
     if (!G) return;
     if ((now === 'notary' || now === 'notary4') && (!this.morning() || g.time - this.sayT < NOTARY_WAIT)) { this.near = false; return; }   // (his coach: in the morning)
     const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = AT_PLACE[now] === 'light' ? LIGHT_R : AT_PLACE[now] === 'plaza' ? PLAZA_R : HAMLET_R;

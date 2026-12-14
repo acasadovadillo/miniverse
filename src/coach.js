@@ -13,7 +13,7 @@
 // Cosmetic and local: nothing of it is saved in the world or sent. In a shared game the trip is the jump in the dark, as
 // before (the others would see you sitting on the road, sliding along it: actors.js puts a remote player sitting where no
 // seat is on the floor); the coaches still wait at their stops. Only your arrival is saved if the game is saved during a
-// drive (save). ?coachtrip=0 (opciones.js): as before (no coach seen, no stop, the jump in the dark). The coach a player
+// drive (save), and the ride's minutes (coachRide), passed with their hunger and thirst once it is loaded. ?coachtrip=0 (opciones.js): as before (no coach seen, no stop, the jump in the dark). The coach a player
 // builds and parks (items.js stagecoach, models.js) is the same, with its pole down.
 //
 // Fast travel by timetable (ROADMAP «Viaje rápido», switch viajerapido): at a stop (the village board, E at a coach, a
@@ -74,7 +74,7 @@ const hhmm = h => `${Math.floor(h) % 24}:${String(Math.round((h % 1) * 60) % 60)
 const span = m => (m = Math.max(1, Math.round(m))) < 60 ? t('coach.tt.min', { n: m }) : t('coach.tt.hmin', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') });
 
 export class Coach {
-  constructor(game) { this.game = game; this.coaches = new Map(); this.trip = null; this.hStops = new Map(); this.vStop = undefined; this.vAt = -1e9; this.tmp = { x: 0, y: 0, ux: 0, uy: 0, i: 0 }; }
+  constructor(game) { this.game = game; this.coaches = new Map(); this.trip = null; this.owed = 0; this.hStops = new Map(); this.vStop = undefined; this.vAt = -1e9; this.tmp = { x: 0, y: 0, ux: 0, uy: 0, i: 0 }; }
   get world() { return this.game.world; }
 
   // ---------- the menus (board.js, explore.js) ----------
@@ -509,7 +509,9 @@ export class Coach {
   }
   update(dt) {
     const g = this.game, p = g.player, w = this.world;
-    if (OFF || !p || !w) return;
+    if (!p || !w) return;
+    if (this.owed > 0 && g.mode === 'play' && g.days) { const m = this.owed; this.owed = 0; this.passTime(m, false); }   // (loaded at the stop: the ride's time gone by)
+    if (OFF) return;
     if (this.trip) this.drive(this.trip, dt);
     // (the village's coach waits at its stop by day, and while it has brought someone)
     const near = Math.hypot(dxOf(BOARD.x, p.x), BOARD.y - p.y) < SHOW_R + 40;
@@ -611,11 +613,14 @@ export class Coach {
   // A game saved during a drive is saved where it was going, the camera as it was
   save(out) {
     const T = this.trip;
-    if (!T || !out?.player) return;
+    if (!T || !out?.player) { if (this.owed > 0 && out) out.coachRide = { mins: this.owed }; return; }
     out.player.x = +wrapX(T.door[0]).toFixed(2); out.player.y = +T.door[1].toFixed(2);
+    if (T.mins > 0) out.coachRide = { mins: Math.round(T.mins) };   // (the ride's time and hunger, owed on loading: reset, update)
     if (out.cam3d && T.cam) Object.assign(out.cam3d, { pitch: +T.cam.pitch.toFixed(3), dist: +T.cam.dist.toFixed(2), first: T.cam.first, look: +T.cam.look.toFixed(3) });
   }
-  reset() {
+  reset(save) {
+    const m = save?.coachRide?.mins;
+    this.owed = Number.isFinite(m) && m > 0 ? Math.min(m, 24 * 60) : 0;   // (a game saved during a ride: its minutes still to pass)
     try {
       if (this.trip) this.camBack(this.trip.cam);
       this.trip = null;
