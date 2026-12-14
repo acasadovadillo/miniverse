@@ -90,8 +90,19 @@ export class SatTiles {
   }
   have(kind, cx, cy) { return this.kept[kind].get(`${cx},${cy}`)?.bmp || null; }
   // What a picture depends on besides its chunk and the season: what was felled in it and in the chunks round it (their
-  // crowns reach into it), the places discovered there and the village's projects
-  sigOf(kind, cx, cy) {
+  // crowns reach into it), the places discovered there and the village's projects; and the dells and mesas reaching into it
+  sigOf(kind, cx, cy) { return this.withLayers(this.baseSig(kind, cx, cy), cx, cy); }
+  // (base: what the worker is told; the layers are laid here on arrival: their part is taken then, keep)
+  withLayers(base, cx, cy) { const L = this.layerSig(cx, cy); return L ? `${base}|${L}` : base; }
+  // The dells' and mesas' signature of the rectangle lifter shades (only its cells' changes, and their switch: off in a shared
+  // world), or '' while neither is on: then the pictures are as before
+  layerSig(cx, cy) {
+    const g = this.game(), D = g?.dells, M = g?.mesas;
+    if (!D?.on && !M?.on) return '';
+    const x0 = cx * CHUNK - 2, y0 = cy * CHUNK - 2, x1 = x0 + CHUNK + 4, y1 = y0 + CHUNK + 4;
+    return `${D?.sig?.(x0, y0, x1, y1) ?? ''},${M?.sig?.(x0, y0, x1, y1) ?? ''}`;
+  }
+  baseSig(kind, cx, cy) {
     const near = (cx + 2) * CHUNK > BOUNDS.x0 && (cx - 1) * CHUNK < BOUNDS.x1 && (cy + 2) * CHUNK > BOUNDS.y0 && (cy - 1) * CHUNK < BOUNDS.y1 ? this.village : 0;
     const lay = this.layersOf(cx, cy);
     if (kind !== 'sat') return lay ? `${near}b${lay}` : near;
@@ -139,7 +150,7 @@ export class SatTiles {
     }
   }
   send(T, id, w) {
-    const sig = this.sigOf(w.kind, w.cx, w.cy), gen = this.gen, data = { season: w.season };
+    const base = this.baseSig(w.kind, w.cx, w.cy), gen = this.gen, data = { season: w.season };
     if (w.kind === 'sat') {
       const gone = [], W = this.world();
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const r = W?.deltas?.get(`${wrapIndex(w.cx + dx, CHUNK)},${w.cy + dy}`)?.removed; if (r) for (const k of Object.keys(r)) gone.push(k); }
@@ -152,20 +163,20 @@ export class SatTiles {
       if (this.gen !== gen) { m?.bmp?.close?.(); return; }   // (of the world before: clear() already forgot it)
       this.flying.delete(id);
       if (!m) this.failed.set(id, t0);
-      else if (m.bmp) this.keep(w, sig, this.layered(w, gen, m.bmp), m.ms);
-      else this.fromPixels(w, sig, m, gen);
+      else if (m.bmp) { const bmp = this.layered(w, gen, m.bmp); this.keep(w, this.withLayers(base, w.cx, w.cy), bmp, m.ms); }
+      else this.fromPixels(w, base, m, gen);
       const ms = performance.now() - t0;
       this.stats.main += ms; this.stats.mainMax = Math.max(this.stats.mainMax, ms);
       this.pump();
     });
     if (n) this.flying.set(id, n); else this.failed.set(id, performance.now());
   }
-  fromPixels(w, sig, m, gen) {   // (a thread without bitmaps)
+  fromPixels(w, base, m, gen) {   // (a thread without bitmaps)
     const n = w.kind === 'sat' ? SAT_N : CHUNK, c = document.createElement('canvas'), lift = this.lifter(w, gen);
     c.width = c.height = n;
     if (lift) relayer(m.pixels, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat');
     c.getContext('2d').putImageData(new ImageData(m.pixels, n, n), 0, 0);
-    this.keep(w, sig, c, m.ms);
+    this.keep(w, this.withLayers(base, w.cx, w.cy), c, m.ms);   // (the layers' part once laid: what deciding their cells bumped counts)
   }
   // The worker shades the relief alone: where a dell or a mesa (dells.js, mesas.js) reaches into the chunk, its picture is
   // shaded again here from the ground as it is walked (satpixels.js relayer); few chunks have one, the rest are untouched.
