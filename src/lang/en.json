@@ -7120,5 +7120,9 @@
  "tale4.job.lapsed": "About the {item}, {name}: the week went by, and that's all right. I found a way. | Come by the jetty another day; there's always something.",
  "tale4.job.lapsed_oar": "That oar's still with you, I see. Give it here, I'll take it to {place} myself when the weather turns. | Thanks all the same, {name}.",
  "tale4.job.lapsed_oar_none": "The oar for {place} went astray, did it? Never mind. Oars float; it'll turn up somewhere.",
- "gui.settings.auto_step": "Quality: {level}"
+ "gui.settings.auto_step": "Quality: {level}",
+ "gui.settings.row.ao_mode": "Ambient occlusion",
+ "gui.settings.row.ao_mode.baked": "Baked",
+ "gui.settings.row.ao_mode.screen": "Screen",
+ "gui.settings.desc.ao_mode": "Baked keeps only the soft shading worked out once for walls and furniture. Screen adds a pass over the picture that also darkens corners, creases and the ground round people and things; it costs some frames, so only Ultra turns it on."
 }

@@ -73,6 +73,7 @@ import { vaultTilt } from '../speedvault.js';
 import { UP_H } from '../world/storey.js';
 import { Rainbow } from './rainbow3d.js';
 import { Bloom } from './bloom.js';
+import { SSAO } from './ssao.js';
 import { Reflections, REFL_ON } from './reflect3d.js';
 // Bloom (?bloom=0: none, as before; ?q=low: none either): the glow pass after the frame, three/bloom.js; how strong, from the
 // settings (GFX.bloom). With it on, the Low preset also halves the sun's shadow map (at once: shadowSize)
@@ -1049,7 +1050,7 @@ export class View3D {
     peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
     r.render(this.scene, this.camera);
     contactOn(false);
-    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
+    if (this.first || wet) { peopleOn(false); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawAo(); this.drawBloom(); this.drawOutline(); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     this.scene.overrideMaterial = SILHOUETTE;
@@ -1059,8 +1060,16 @@ export class View3D {
     if (mats.length) r.render(this.scene, this.camera);
     peopleOn(false);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
+    this.drawAo();
     this.drawBloom();
     this.drawOutline();
+  }
+  // The screen-space occlusion (three/ssao.js; Ultra's aoMode 'screen', GFX.ao), multiplied over the finished frame before the
+  // bloom: made the first time it is wanted and freed when it is switched off, never with ?ao=0, ?opcionesmenu=0, ?q=low or on phones
+  drawAo() {
+    if (!GFX.ao || LOW_Q || this.aoFailed) { if (this.ssao) { this.ssao.dispose(); this.ssao = null; } return; }
+    // (a fault turns it off until the page is reloaded: not one report a frame)
+    try { (this.ssao ||= new SSAO(this.renderer)).draw(this.scene, this.camera); } catch (e) { this.aoFailed = true; this.ssao?.dispose(); this.ssao = null; reportFault(e, 'SSAO.draw'); }
   }
   // The glow round what is bright (three/bloom.js), over the finished frame and before the aim's mark: made the first time it
   // is wanted, never with ?bloom=0 or ?q=low

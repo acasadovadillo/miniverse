@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf, AO_SCREEN, AO_MODES, aoModeOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion, enUrl } from '../opciones.js';
@@ -79,6 +79,9 @@ export const settingsRows = {
       onReset: () => { delete Settings.v.shadowDist; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
     // How strong the colour grade by hour and weather is (three/look.js gradeAt): golden dusks, blue nights, grey rain
     { id: 'grading', group: G + 'graphics', key: 'grading', values: vals('grading', ...Object.keys(GRADE_K)), get: () => gradingOf(Settings.v), def: 'normal', show: () => MENU() && !apagada('gradacion') },
+    // Ambient occlusion: only the baked one of the chunks (three/ao3d.js) or that and a pass over the screen (three/ssao.js),
+    // which Ultra turns on. At once; never on phones (?ao=0, ?opcionesmenu=0: no row)
+    { id: 'ao_mode', group: G + 'graphics', key: 'aoMode', values: vals('ao_mode', ...AO_MODES), get: () => aoModeOf(Settings.v), def: 'baked', show: () => AO_SCREEN },
     // (read once at start: they take effect on the next reload)
     { id: 'detail', group: G + 'graphics', key: 'detail', values: vals('detail', 'normal', 'low'), get: () => (Settings.v.detail === 'low' ? 'low' : 'normal'), def: 'normal',
       desc: onReload('detail', () => (Settings.v.detail === 'low') === LOW_NOW), off: forced('q', () => enUrl('q')), show: MIX },
