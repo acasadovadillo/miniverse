@@ -76,6 +76,19 @@ if (QUALITY && MENU) { Object.assign(PRESETS.low, { grass: 'few', shadowDist: 'n
 // Ultra (the quality levels' top; with ?gradacion=0 or ?reflejos=0 none, as before): High with a sharper cube of reflections, 256 px,
 // which is also a value of its own in the reflections' row. For strong graphics: the cube is drawn a face a frame, as the others
 if (QUALITY && MENU && REFL) { REFL_SIZE.ultra = 256; PRESETS.ultra = { ...PRESETS.high, refl: 'ultra' }; }
+// Auto quality (ROADMAP «Niveles de calidad», the same switches as Ultra: ?opcionesmenu=0 or ?gradacion=0, none): Settings.v.autoQ
+// (a device from before has none: off) makes the preset follow the measured frame rate (autoFrame, from game.js each frame in the
+// world): a running average of the frame gap, down a level when it stays under ~40 fps for 5 s, up when over ~58 fps for 20 s
+// (against the frame cap's rate when there is one), never two steps within 20 s, no step up for a minute after a step down, and
+// never above High on phones. The levels go through setPreset like a chosen one; changing one of their rows by hand ends Auto
+export const AUTO_Q = QUALITY && MENU;
+const AUTO_LEVELS = ['low', 'medium', 'high', 'ultra'].filter(id => PRESETS[id]);
+const PRESET_KEYS = new Set(Object.values(PRESETS).flatMap(Object.keys));
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024;   // (as mobile.js isMobile)
+const AUTO_TOP = PHONE ? AUTO_LEVELS.indexOf('high') : AUTO_LEVELS.length - 1;
+const AUTO_WARM = 3, AUTO_DOWN_S = 5, AUTO_UP_S = 20, AUTO_GAP_S = 20, AUTO_UP_BLOCK_S = 60;
+const auto = { avg: 0, warm: AUTO_WARM, low: 0, high: 0, since: AUTO_GAP_S, upBlock: 0 };   // (seconds; avg: the frame gap in ms. The first step may come soon)
+const autoLevelOf = id => Math.max(0, Math.min(AUTO_TOP, AUTO_LEVELS.indexOf(id) < 0 ? AUTO_LEVELS.indexOf('medium') : AUTO_LEVELS.indexOf(id)));
 // Colour grading (ROADMAP «Corrección de color», the same switch: ?gradacion=0, none): how strong the grade by hour and weather
 // is (three/look.js gradeAt; GFX.grade). Its own row, not in the presets (it costs nothing: a matter of taste); unknown reads normal
 export const GRADE_K = { off: 0, soft: 0.5, normal: 1 };
@@ -100,6 +113,7 @@ export const Settings = {
   set(k, val) {
     // ('preset' is no field: from the console, set('preset', 'low') does what the Settings row does, so the shadow map follows)
     if (BLOOM && k === 'preset') return this.setPreset(val);
+    if (this.v.autoQ && PRESET_KEYS.has(k)) delete this.v.autoQ;   // (one of its rows by hand: Auto ends, as a preset turns Custom)
     this.v[k] = val;
     this.store();
     this.apply();
@@ -114,12 +128,41 @@ export const Settings = {
     for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom)) && (!P.refl || P.refl === reflOf(v)) && (!P.grass || P.grass === grassOf(v)) && (!P.shadowDist || P.shadowDist === shadowOf(v))) return id;
     return null;
   },
-  setPreset(id) {
+  // (id 'auto': the level in use now, kept to what this device may reach, and Auto remembered; auto: a step of Auto's own)
+  setPreset(id, auto = false) {
+    if (AUTO_Q && id === 'auto') { this.v.autoQ = true; id = AUTO_LEVELS[autoLevelOf(this.preset)]; this.autoPause(); }
+    else if (!auto) delete this.v.autoQ;
     if (!PRESETS[id]) return;
     Object.assign(this.v, PRESETS[id]);
     this.store();
     this.apply();
   },
+  // Auto's level now ('low'… 'ultra'), or null when Auto is not chosen (or its switches are off)
+  get autoLevel() { return AUTO_Q && this.v.autoQ ? this.preset : null; },
+  // One drawn frame in the world (game.js run; gapMs: since the one before). Nothing made: a few numbers
+  autoFrame(gapMs) {
+    if (!AUTO_Q || !this.v.autoQ) return;
+    const dt = Math.min(gapMs, 250) / 1000;
+    if (!(dt > 0)) return;
+    auto.since += dt; auto.upBlock -= dt;
+    if (auto.warm > 0) { auto.warm -= dt; auto.avg = gapMs; return; }   // (the first seconds after loading or a step: shaders, textures)
+    auto.avg += (Math.min(gapMs, 250) - auto.avg) * Math.min(1, dt * 2);   // (about half a second's average)
+    const capFps = GFX.frameMs ? 1000 / GFX.frameMs : 60, fps = 1000 / auto.avg;
+    auto.low = fps < capFps * (40 / 60) ? auto.low + dt : 0;
+    auto.high = fps > capFps * (58 / 60) ? auto.high + dt : 0;
+    if (auto.since < AUTO_GAP_S) return;
+    const step = auto.low >= AUTO_DOWN_S ? -1 : auto.high >= AUTO_UP_S && auto.upBlock <= 0 ? 1 : 0;
+    if (!step) return;
+    const now = this.preset;
+    if (!now) { delete this.v.autoQ; this.store(); return; }   // (its rows changed some other way: Custom, so no longer Auto)
+    const i = autoLevelOf(now), j = Math.max(0, Math.min(AUTO_TOP, i + step));
+    if (step < 0) auto.upBlock = AUTO_UP_BLOCK_S;
+    if (j === i) { auto.low = auto.high = 0; return; }
+    this.setPreset(AUTO_LEVELS[j], true);
+    autoRestart();
+  },
+  // (out of the world, hidden or unfocused: start measuring again when back)
+  autoPause() { auto.warm = AUTO_WARM; auto.low = auto.high = 0; },
   // The language: 'auto', 'en' or 'es' (i18n.js reads it at startup; here it is saved and switched without reloading)
   setLang(v) { this.set('lang', v); return useLangSetting(v); },
   store() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch { /* no pasa nada */ } },
@@ -156,3 +199,5 @@ export const Settings = {
     this.onApply?.();
   },
 };
+// (after a step: a fresh warm-up, and the 20 s before the next one)
+function autoRestart() { auto.warm = AUTO_WARM; auto.low = auto.high = 0; auto.since = 0; }
