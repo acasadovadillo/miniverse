@@ -22,7 +22,7 @@ import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
-import { dropsFromSave } from './groundsave.js';
+import { dropsFromSave, dated } from './groundsave.js';
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
@@ -666,7 +666,7 @@ export class Gathering {
   // Un objeto más en el suelo (jugando juntos, lo ven todos)
   addDrop(d) {
     if (BULKY_PARTS[d.id]) { for (const [m, k] of BULKY_PARTS[d.id]) for (let i = 0; i < k * (d.count || 1); i++) this.addDrop({ ...d, id: m, count: undefined }); return; }   // (its parts: a big thing would never be picked up)
-    this.drops.push(d); this.game.live.dropped(d);
+    this.drops.push(dated(d)); this.game.live.dropped(d);   // (food with its day, to go on going off on the ground: groundsave.js)
   }
 
 
