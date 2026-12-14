@@ -1596,7 +1596,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
-    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
       if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
@@ -2168,6 +2168,16 @@ export class Actors {
     pullBow(m.hand, g.bowPull || 0);
     // (tensando el arco: el brazo estirado y el arco de pie)
     if (g.bowPull > 0 && !a) { arm.rotation.x = -1.5; m.hand.rotation.x = 1.5; if (P.fore) P.fore[T].rotation.x = -0.1; return; }
+    // (a gun raised to the shoulder, aiming or just fired: firearms.js aimK. The arm forward, the elbow bent, the barrel level
+    // ahead and the butt back against the shoulder; eased from the arm's own swing)
+    if (g.gunAim > 0 && !a && ITEMS[id]?.gun) {
+      const k = g.gunAim, ax = arm.rotation.x + (GUN_AIM.arm - arm.rotation.x) * k;
+      arm.rotation.x = ax; arm.rotation.z *= 1 - k;
+      const fx = P.fore ? (P.fore[T].rotation.x += (GUN_AIM.fore - P.fore[T].rotation.x) * k) : 0;
+      m.hand.rotation.x = (Math.PI / 2 - ax - fx) * k;
+      m.toolIdle = false;
+      return;
+    }
     if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (usando algo, el brazo casi estirado)
     // (una postura fija: pescando. fishPose, no pose: pose es sentarse o tumbarse, y los demás jugadores la traen)
     if (!a) {
@@ -2276,6 +2286,8 @@ const AIM_BASE = 0.07, AIM_LEVER = 0.4, AIM_DOWN = 0.6, AIM_UP = 1.3;
 const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
 const arm4 = (a, b, x) => ({ ax: a.ax + (b.ax - a.ax) * x, ay: a.ay + (b.ay - a.ay) * x, az: a.az + (b.az - a.az) * x, fx: Math.max(-2.5, a.fx + (b.fx - a.fx) * x) });
 const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
+// The gun at the shoulder (hold, gunAim): the arm's swing forward and the elbow's bend, rad (the hand turns the rest)
+const GUN_AIM = { arm: -1.3, fore: -0.4 };
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
@@ -2707,6 +2719,8 @@ function gunModel(kind) {
   for (const x of shot ? [-0.011, 0.011] : [0]) mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 8), steel, { p: [x, 0.14 + len / 2, -0.008] }, g);
   mesh(new THREE.BoxGeometry(0.008, 0.016, 0.008), steel, { p: [0, 0.14 + len - 0.01, -0.024] }, g);   // the sight
   if (!shot) mesh(new THREE.BoxGeometry(0.012, 0.025, 0.012), dark, { p: [0.022, 0.08, 0] }, g);     // the bolt handle
+  const tip = new THREE.Object3D(); tip.position.set(0, 0.14 + len + 0.02, -0.008); g.add(tip);
+  g.userData.muzzle = tip;   // (where the flash and the smoke come out: three/fx.js)
   return g;
 }
 // Tensar el arco que haya en este grupo: k de 0 (suelto) a 1

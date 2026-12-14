@@ -790,6 +790,9 @@ export class View3D {
     else this.renderer.setClearColor('#000000');
     try { this.vehicles3d.update(game, scene, sdt); } catch (e) { reportFault(e, 'VehiclesView.update'); }   // (before the camera: a seated one's goes with the vehicle)
     this.updateCamera(game, scene, dt, ease);
+    // (a gun's kick: the view tipped up after a shot, easing back, firearms.js camKick; every view sets its own aim afresh each
+    // frame above, so this never piles up. Off with Ajustes › Comfort › Camera shake)
+    { const gk = game.firearms?.camKick || 0; if (gk > 1e-4 && game.player && !game.vehicles?.seat && !CAM.arch && !game.refit?.cam && Settings.v.shake !== false) this.camera.rotateX(gk); }
     this.updateUnder(game, scene, cave, dt);   // (with this frame's camera; after updateSky and the cave's fog, which it overrides)
     const target = this.cam.target;
     if (!cave) {
