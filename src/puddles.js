@@ -16,6 +16,7 @@
 import { apagada } from './opciones.js';
 import { lonOf, latOf } from './world/planet.js';
 import { smoothstep, clamp } from './util.js';
+import { snowy } from './tracks.js';
 
 export const PUDDLES_OFF = apagada('charcos');
 const EVERY = 2;                         // s between two looks at the wetness
@@ -59,7 +60,7 @@ export class Puddles {
   constructor(game) {
     this.game = game;
     this.off = PUDDLES_OFF;
-    this.W = 0; this.P = 0; this.slick = 0;
+    this.W = 0; this.P = 0; this.slick = 0; this.snowy = false;
     this.ver = 0;              // (goes up when W moves by a step: horse.js looks at its ground again then)
     this.force = null;         // (console: a wetness to try)
     this.acc = EVERY; this.locked = false; this.wasRaining = false;
@@ -80,6 +81,10 @@ export class Puddles {
     else if (T.locked) W = this.stepW(this.W, T.weather, T.localHour, T.localSeason, step / 3600);   // (an op's weather: on from where it was)
     else W = this.wetness(T, x);
     this.locked = !!T.locked;
+    // (winter snow lying where you are, the ground painter's own test: the puddles are not drawn there, three/terrain.js and
+    // puddles3d.js FLOOR_SNOW, so none is felt or splashed either; sleet can wet a snowy land)
+    const gen = this.game.world.gen;
+    this.snowy = !!gen?.biomeAt && snowy(gen.biomeAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5), gen.season);
     const raining = !!T.info?.rain && !polar;
     const old = this.W;
     this.W = W; this.P = smoothstep(PUD_FROM, PUD_FULL, W); this.slick = raining ? 1 : clamp((W - 0.2) / 0.6, 0, 1); this.ready = true;
@@ -108,7 +113,7 @@ export class Puddles {
   }
   // 0..1: how deep a puddle is at (x, y) now (0: none)
   puddleAt(x, y) {
-    if (this.off || this.P <= 0) return 0;
+    if (this.off || this.P <= 0 || this.snowy) return 0;
     const n = puddleNoise(x, y), th = puddleTh(this.P);
     return n <= th ? 0 : Math.min(1, (n - th) / 0.06);
   }

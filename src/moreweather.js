@@ -54,7 +54,8 @@ export class MoreWeather {
   }
   // The season there (0 spring … 3 winter) and the day of it, for the game's day `day` ({ s, dos }, reused)
   cal(day, R) {
-    if (day !== this.sKey) { this.sKey = day; this.sVal = this.seasonOf(day + this.T.base); }
+    const rd = day + this.T.base;   // (the real day: a guest's day 0 is the host's, so the game's day alone is not enough)
+    if (rd !== this.sKey) { this.sKey = rd; this.sVal = this.seasonOf(rd); }
     const S = this.sVal, c = this.c;
     c.s = latOf(R.y) < 0 ? (S.season + 2) % 4 : S.season; c.dos = day + this.T.base - S.start + 1;
     return c;

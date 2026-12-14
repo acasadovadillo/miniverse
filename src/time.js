@@ -42,7 +42,9 @@ if (MORE_WEATHER) Object.assign(WEATHER, {
   aguanieve: { get name() { return tr('weather.name.aguanieve'); }, icon: '🌨', rain: 1, sleet: true, kind: 'lluvia' },
 });
 // The old weather a weather counts as (granizo a storm, aguanieve rain; the others, themselves)
-export const wxKind = w => WEATHER[w]?.kind || w;
+// (also with ?masclima=0, for an op's lock saved with one of them: never a weather no text knows)
+const OLD_KIND = { granizo: 'tormenta', aguanieve: 'lluvia' };
+export const wxKind = w => WEATHER[w]?.kind || OLD_KIND[w] || w;
 const weekdayOf = realDay => (((realDay + 4) % 7) + 7) % 7;   // (as routines.js: 0 Sunday)
 const POLAR = 86;   // a partir de esta latitud, ventisca
 // The moon's phases (ROADMAP Phase 2): the real lunar month, 29.53 days from a known new moon (6 January 2000, 18:14 UTC), on

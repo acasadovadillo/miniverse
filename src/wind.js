@@ -52,7 +52,9 @@ export class Wind {
     windAt(g.world.seed ?? g.world.gen?.seed ?? 0, Date.now(), this);
     if (h) { this.dir = h.dir; this.gust = 1; }
     this.x = Math.cos(this.dir); this.y = Math.sin(this.dir);
-    this.s = this.sAt(g.days.here.y);
+    // (more weather, time.js: the weather differs by region, so one's own wind blows with the weather where one is)
+    const T = g.days;
+    this.s = T.more && !T.locked && !h ? (WIND_S[T.weatherHere] ?? 0.4) * this.gust : this.sAt(T.here.y);
   }
   sAt(y) { return this.held ? this.held.s : (WIND_S[weatherAt(this.game.days, y)] ?? 0.4) * this.gust; }
 }
