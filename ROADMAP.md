@@ -200,7 +200,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Tatuajes 🟡 — uno facial en el creador o el cirujano (src/three/mh/skin.js). Faltan tatuador y tatuajes en el cuerpo
 - [ ] Mercado inmobiliario
   - [ ] Terrenos (decidir qué pasa con construir gratis fuera del pueblo)
-  - [ ] Casas en otros pueblos
+  - [x] Casas en otros pueblos (hecho 2026-12-14: una casa en venta por aldea, src/hamlethouses.js)
   - [ ] Pisos
   - [ ] Garaje
   - [ ] Viaje rápido (hoy solo /tp de op)
@@ -226,7 +226,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Sombras (ya existe: src/three/sunshadow.js, src/three/contact3d.js). Falta ajuste de calidad
 - [ ] Reflejos 🟡 — el agua refleja el cielo
 - [ ] AO 🟡 — solo oclusión horneada en el suelo
-- [ ] Bloom
+- [x] Bloom (hecho 2026-12-14: src/three/bloom.js, por calidad)
 - [ ] Corrección de color 🟡 — curva AgX retocada (src/three/look.js)
 - [ ] Niveles de calidad 🟡 — solo escala y ?q=low
 - [ ] Ciudad
@@ -235,7 +235,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Tiendas
   - [ ] Tatuador
   - [ ] Pisos
-- [ ] Móvil del personaje con mapa y GPS (reutilizar src/route.js y los mapas)
+- [x] Móvil del personaje con mapa y GPS (reutilizar src/route.js y los mapas) (hecho 2026-12-14: src/phone.js, src/ui/phone.js)
 - [ ] Aviones
 - [ ] Helicópteros
 - [ ] Avionetas
@@ -243,5 +243,5 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ## PARA MÁS ADELANTE
 
-- [ ] Soporte para mando (Gamepad API)
+- [x] Soporte para mando (Gamepad API) (hecho 2026-12-14: src/gamepad.js)
 - [ ] Versión móvil táctil — choca con la regla «solo ordenador»; confirmar con el dueño antes de empezar
