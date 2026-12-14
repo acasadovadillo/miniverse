@@ -6958,5 +6958,21 @@
  "npc.events.tomasa.3": ["Take this sponge cake. I made one too many, and you always pay without haggling."],
  "npc.events.tomasa.6": ["Half a dozen rolls, on the house. Friends don't queue at my counter."],
  "npc.topic.their_day.work.tomasa": ["Bread, rolls, sponge cake. What will it be?", "Mind the tray, it's just out of the oven."],
- "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."]
+ "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."],
+ "gui.settings.row.voices_only": "Voices volume",
+ "gui.settings.desc.voices_only": "People talking, murmuring and laughing around you.",
+ "gui.settings.row.ambience": "Ambience volume",
+ "gui.settings.desc.ambience": "Wind, leaves, rivers and the sea, rain, hail and thunder, birds, crickets and owls.",
+ "gui.settings.row.ui_volume": "Interface volume",
+ "gui.settings.desc.ui_volume": "Menu clicks and the soft sounds of notices. Menu sounds in Interface turns them off altogether.",
+ "gui.settings.row.detail": "Detail",
+ "gui.settings.row.detail.normal": "Normal",
+ "gui.settings.row.detail.low": "Low",
+ "gui.settings.desc.detail": "Low uses a smaller map picture, simpler distant trees and hair, shorter grass reach and no reflections. Lighter on modest graphics.",
+ "gui.settings.row.baked_ao": "Soft shading",
+ "gui.settings.desc.baked_ao": "Wall feet, eaves, furniture and what stands under something are a little darker, worked out once as the land is built.",
+ "gui.settings.row.contact_shadow": "Contact shadows",
+ "gui.settings.desc.contact_shadow": "The ground darkens a little at the foot of walls, under tables, beside rocks and under the trees, so nothing seems to float.",
+ "gui.settings.needs_reload": "It takes effect when the game is reloaded.",
+ "gui.settings.reload_pending": "Changed: reload the game to see it."
 }

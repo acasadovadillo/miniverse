@@ -1,18 +1,24 @@
 // Sonidos sintetizados con Web Audio: pasos, puerta, diálogos y pájaros.
+import { apagada } from './opciones.js';
 let ac = null, on = true, noise = null, master = null, sfx = null, musicBus = null;
 // voices: the voices & ambience bus (murmurs, laughs, birds, crickets, owls and the ambience beds), beside the effects' with a
 // volume of its own (Settings › Audio, ROADMAP FASE 6); with ?opcionesmenu=0 settings.js gives it the effects' volume, as before
 let voices = null;
-const vol = { master: 0.7, music: 0.5, sfx: 1, voices: 1 };
+// amb and uiBus (?optionsplus=0: none, as before): the ambience (wind, leaves, water and sea beds, rain, hail, thunder, birds,
+// crickets, owls) and the interface (menu clicks, notices) on buses of their own, each with its volume (Settings › Audio).
+// Without them amb is the voices' bus and the rain and the interface go to the effects', as before
+const MIX = !apagada('optionsplus') && !apagada('opcionesmenu');
+let amb = null, uiBus = null;
+const vol = { master: 0.7, music: 0.5, sfx: 1, voices: 1, amb: 1, ui: 1 };
 
-function tone(seq) {
+function tone(seq, out = sfx) {
   if (!ac || !on) return;
   let t = ac.currentTime;
   for (const [fr, d, type = 'square', v = 0.05] of seq) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = fr;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(sfx); o.start(t); o.stop(t + d + 0.02); t += d;
+    o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.02); t += d;
   }
 }
 let hailNext = 0;
@@ -37,7 +43,7 @@ function chirp() {
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * 1.35, t + 0.07);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    o.connect(g).connect(voices); o.start(t); o.stop(t + 0.1); t += 0.14;
+    o.connect(g).connect(amb); o.start(t); o.stop(t + 0.1); t += 0.14;
   }
 }
 
@@ -336,7 +342,7 @@ let bedBus = null, bedLow = null;
 function bedOf(name) {
   if (beds[name]) return beds[name];
   const B = BED[name], t = ac.currentTime;
-  if (!bedBus) { bedBus = ac.createGain(); bedLow = lowPass(); bedBus.connect(bedLow).connect(voices); }
+  if (!bedBus) { bedBus = ac.createGain(); bedLow = lowPass(); bedBus.connect(bedLow).connect(amb); }
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), amp = ac.createGain();
   src.buffer = noise; src.loop = true; src.playbackRate.value = B.pitch;
   f.type = B.type; f.frequency.value = B.f; f.Q.value = B.q;
@@ -384,6 +390,8 @@ export const Audio = {
     master = ac.createGain(); master.gain.value = on ? vol.master : 0; master.connect(ac.destination);
     sfx = ac.createGain(); sfx.gain.value = vol.sfx; sfx.connect(master);
     voices = ac.createGain(); voices.gain.value = vol.voices; voices.connect(master);
+    if (MIX) { amb = ac.createGain(); amb.gain.value = vol.amb; amb.connect(master); uiBus = ac.createGain(); uiBus.gain.value = vol.ui; uiBus.connect(master); }
+    else { amb = voices; uiBus = sfx; }
     musicBus = ac.createGain(); musicBus.gain.value = vol.music; musicBus.connect(master);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0);
@@ -452,19 +460,19 @@ export const Audio = {
   menuSounds: true,
   ui(name) {
     if (!ac || !on || !Audio.menuSounds) return;
-    if (name === 'feed') { const T = ac.currentTime; if (T - feedAt < 0.5) return; feedAt = T; Audio.noiseHit(1500, 0.12, 0.035); }   // (a line of the feed: a soft airy touch, one every half second at most)
-    else if (name === 'stamp') { tone([[82, 0.22, 'sine', 0.09], [61, 0.3, 'sine', 0.06]]); Audio.noiseHit(180, 0.25, 0.1, 'lowpass'); }   // (a big message)
-    else if (name === 'tick') tone([[1600, 0.018, 'sine', 0.03]]);
-    else if (name === 'select') tone([[660, 0.05, 'triangle', 0.04], [990, 0.05, 'triangle', 0.04]]);
-    else if (name === 'back') tone([[990, 0.05, 'triangle', 0.035], [660, 0.05, 'triangle', 0.035]]);
-    else if (name === 'deny') tone([[220, 0.04, 'square', 0.02], [1, 0.03, 'sine', 0.0002], [220, 0.04, 'square', 0.02]]);
+    if (name === 'feed') { const T = ac.currentTime; if (T - feedAt < 0.5) return; feedAt = T; Audio.noiseHit(1500, 0.12, 0.035, 'bandpass', uiBus); }   // (a line of the feed: a soft airy touch, one every half second at most)
+    else if (name === 'stamp') { tone([[82, 0.22, 'sine', 0.09], [61, 0.3, 'sine', 0.06]], uiBus); Audio.noiseHit(180, 0.25, 0.1, 'lowpass', uiBus); }   // (a big message)
+    else if (name === 'tick') tone([[1600, 0.018, 'sine', 0.03]], uiBus);
+    else if (name === 'select') tone([[660, 0.05, 'triangle', 0.04], [990, 0.05, 'triangle', 0.04]], uiBus);
+    else if (name === 'back') tone([[990, 0.05, 'triangle', 0.035], [660, 0.05, 'triangle', 0.035]], uiBus);
+    else if (name === 'deny') tone([[220, 0.04, 'square', 0.02], [1, 0.03, 'sine', 0.0002], [220, 0.04, 'square', 0.02]], uiBus);
     else if (name === 'tab' || name === 'open') {   // (a short airy sweep; opening, over a low thump)
       const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), now = ac.currentTime;
       src.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.2;
       f.frequency.setValueAtTime(900, now); f.frequency.exponentialRampToValueAtTime(2800, now + 0.09);
       g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.09);
-      src.connect(f).connect(g).connect(sfx); src.start(now, Math.random() * 0.8, 0.1);
-      if (name === 'open') tone([[110, 0.06, 'sine', 0.05]]);
+      src.connect(f).connect(g).connect(uiBus); src.start(now, Math.random() * 0.8, 0.1);
+      if (name === 'open') tone([[110, 0.06, 'sine', 0.05]], uiBus);
     }
   },
   place() { Audio.noiseHit(220, 0.1, 0.35); tone([[140, 0.08, 'triangle', 0.08]]); },
@@ -472,12 +480,12 @@ export const Audio = {
   love: () => tone([[523, 0.22, 'sine', 0.06], [659, 0.22, 'sine', 0.06], [784, 0.22, 'sine', 0.06], [659, 0.22, 'sine', 0.05], [880, 0.3, 'sine', 0.06], [784, 0.3, 'sine', 0.05], [1047, 0.7, 'sine', 0.06]]),
   unlock: () => tone([[523, 0.08, 'triangle', 0.06], [659, 0.08, 'triangle', 0.06], [784, 0.08, 'triangle', 0.06], [1047, 0.16, 'triangle', 0.06]]),
   // Golpe de ruido filtrado (madera, piedra, tierra…)
-  noiseHit(freq, dur, vol, type = 'bandpass') {
+  noiseHit(freq, dur, vol, type = 'bandpass', out = sfx) {
     if (!ac || !on) return;
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
     src.buffer = noise; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f).connect(g).connect(sfx); src.start(t, Math.random() * 0.8, dur + 0.05);
+    src.connect(f).connect(g).connect(out); src.start(t, Math.random() * 0.8, dur + 0.05);
   },
   blip: () => tone([[880, 0.03, 'square', 0.03]]),
   // Toc, toc, toc: llamar a una puerta
@@ -735,8 +743,8 @@ export const Audio = {
     }
   },
   // Little things of the ambience: a cricket's chirp, an owl's hoot, the forge's anvil, a dog far off, a laugh
-  cricket(v = 1) { if (!ac || !on) return; let t = ac.currentTime; const f = 4200 + Math.random() * 600; for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035); o.connect(g).connect(voices); o.start(t); o.stop(t + 0.04); t += 0.05; } },
-  owl(v = 1) { if (!ac || !on) return; const t = ac.currentTime, hoot = (at, f, d) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 0.92, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.045 * v, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(voices); o.start(at); o.stop(at + d + 0.02); }; hoot(t, 420, 0.35); hoot(t + 0.55, 400, 0.22); hoot(t + 0.85, 390, 0.6); },
+  cricket(v = 1) { if (!ac || !on) return; let t = ac.currentTime; const f = 4200 + Math.random() * 600; for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035); o.connect(g).connect(amb); o.start(t); o.stop(t + 0.04); t += 0.05; } },
+  owl(v = 1) { if (!ac || !on) return; const t = ac.currentTime, hoot = (at, f, d) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, at); o.frequency.linearRampToValueAtTime(f * 0.92, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.045 * v, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(amb); o.start(at); o.stop(at + d + 0.02); }; hoot(t, 420, 0.35); hoot(t + 0.55, 400, 0.22); hoot(t + 0.85, 390, 0.6); },
   anvil(v = 1) { const k = 0.95 + Math.random() * 0.1; tone([[1850 * k, 0.04, 'triangle', 0.05 * v], [2780 * k, 0.25, 'sine', 0.025 * v]]); Audio.noiseHit(3200, 0.03, 0.08 * v, 'highpass'); },
   barkFar(v = 0.4) { tone([[300, 0.06, 'sawtooth', 0.03 * v], [230, 0.08, 'square', 0.02 * v]]); Audio.noiseHit(500, 0.08, 0.1 * v, 'lowpass'); },
   laugh(v = 1, f0 = 150) { if (!ac || !on) return; let t = ac.currentTime; const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { syllable(t, f0 * (1.15 - i * 0.04), 0.09, 0.05 * v, Math.random); t += 0.14; } },
@@ -748,7 +756,7 @@ export const Audio = {
       rainSrc = ac.createBufferSource(); rainSrc.buffer = noise; rainSrc.loop = true;
       const f = rainTone = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.4;
       rainGain = ac.createGain(); rainGain.gain.value = 0;
-      rainSrc.connect(f).connect(rainGain).connect(sfx); rainSrc.start();
+      rainSrc.connect(f).connect(rainGain).connect(MIX ? amb : sfx); rainSrc.start();
     }
     const v = glass ? level * 0.075 : Audio.indoors ? level * 0.02 : level * 0.06;
     rainTone.frequency.setTargetAtTime(glass ? 3600 : 1800, ac.currentTime, 0.4);
@@ -763,7 +771,7 @@ export const Audio = {
     const t0 = Math.max(now + 0.02, hailNext), v = (Audio.indoors && !roof ? 0.3 : 1) * level;
     for (let i = 0; i < HAIL_CLICKS; i++) {
       const f = roof ? 1100 + Math.random() * 1300 : 2600 + Math.random() * 2600;
-      clackAt(sfx, t0 + Math.random() * 0.25, f, 0.018 + Math.random() * 0.03, (0.01 + Math.random() * 0.022) * v, roof ? 3 : 2);
+      clackAt(MIX ? amb : sfx, t0 + Math.random() * 0.25, f, 0.018 + Math.random() * 0.03, (0.01 + Math.random() * 0.022) * v, roof ? 3 : 2);
     }
     hailNext = t0 + 0.25;
   },
@@ -772,7 +780,7 @@ export const Audio = {
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + 0.3 + Math.random() * 0.8;
     src.buffer = noise; src.loop = true; f.type = 'lowpass'; f.frequency.value = 160;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
-    src.connect(f).connect(g).connect(sfx); src.start(t); src.stop(t + 2.4);
+    src.connect(f).connect(g).connect(MIX ? amb : sfx); src.start(t); src.stop(t + 2.4);
   },
   // Under the water the world sounds muffled: a lowpass of about 600 Hz on the effects bus while on (diving: engine.js
   // calls it when the camera goes under or comes up), eased over a fifth of a second. The music gets its own gentler one
@@ -785,6 +793,7 @@ export const Audio = {
       lowpass = lowPass(); musicLow = lowPass();
       sfx.disconnect(); sfx.connect(lowpass).connect(master);
       voices.disconnect(); voices.connect(lowpass);
+      if (MIX) { amb.disconnect(); amb.connect(lowpass); }   // (the interface's bus stays clear: the pause's menu under the water)
       wireMusic();
     }
     lowpass.frequency.setTargetAtTime(down ? MUFFLE_HZ.sfx : 20000, ac.currentTime, 0.06);
@@ -812,13 +821,14 @@ export const Audio = {
   // muffle comes after it)
   get sfxBus() { return sfx; },
   get volumes() { return { ...vol }; },
-  // Volúmenes de 0 a 1: general, música, efectos y voces y ambiente (voices)
+  // Volúmenes de 0 a 1: general, música, efectos y voces y ambiente (voices); with optionsplus, the ambience (amb) and the interface (ui) apart
   setVolumes(v) {
     Object.assign(vol, v);
     if (!ac) return;
     master.gain.value = on ? vol.master : 0;
     sfx.gain.value = vol.sfx;
     voices.gain.value = vol.voices;
+    if (MIX) { amb.gain.value = vol.amb; uiBus.gain.value = vol.ui; }
     musicBus.gain.value = vol.music;
   },
 };

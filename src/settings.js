@@ -24,6 +24,9 @@
 // lookSens (0.1..2: the mouse's and the finger's camera, CAM.sens) and invertY (CAM.invY: camera.js lookBy, mobile.js), voices
 // (the voices & ambience bus: murmurs, laughs, birds, crickets and the ambience beds; Audio.setVolumes; in the save with the
 // volumes). The graphics preset has no field: it sets scale, people and viewDist at once (PRESETS) and reads back from them
+// Its leftovers (?optionsplus=0: none, as before): ambience and uiVolume (the ambience's and the interface's buses, audio.js; in the
+// save with the volumes) and detail ('normal' or 'low': ?q=low), bakedAo and contactShadow (?ao=0, ?contacto=0), which are read once
+// at start: opciones.js puts them in as if they came in the address, so they take effect on the next reload
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { useLangSetting } from './i18n.js';
@@ -32,8 +35,9 @@ import { CAM } from './camera.js';
 import { apagada } from './opciones.js';
 
 const KEY = 'pueblo-brotes:ajustes';
-const VOLUMES = ['master', 'music', 'sfx', 'voices', 'musicOn', 'musicMode'];
 const MENU = !apagada('opcionesmenu');
+const MIX = MENU && !apagada('optionsplus');
+const VOLUMES = ['master', 'music', 'sfx', 'voices', ...(MIX ? ['ambience', 'uiVolume'] : []), 'musicOn', 'musicMode'];
 // Bloom (?bloom=0: none, and the presets as before): 'off', 'soft' or 'normal', how strong the glow round what is brighter than
 // the rest is (three/bloom.js; GFX.bloom, 0 off). The presets set it too: off on Low, soft on Medium, normal on High
 const BLOOM = !apagada('bloom');
@@ -78,7 +82,8 @@ export const MUSIC_MODES = ['dynamic', 'calm'];
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
   carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false, ...(BLOOM ? { bloom: 'soft' } : {}),
-  ...(PAD ? { padDeadL: 0.22, padDeadR: 0.15, padInvertY: false, padRumble: true } : {}) });
+  ...(PAD ? { padDeadL: 0.22, padDeadR: 0.15, padInvertY: false, padRumble: true } : {}),
+  ...(MIX ? { ambience: 1, uiVolume: 1, detail: 'normal', bakedAo: true, contactShadow: true } : {}) });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
@@ -121,7 +126,7 @@ export const Settings = {
     const v = this.v;
     CAM.view = v.camera === 'high' ? 'high' : 'shoulder';
     CAM.mouse = !!v.mouseCam;   // (the mouse camera: camera.js aimCenter)   // (the third person's camera: camera.js)
-    const sens = +v.lookSens, voices = +v.voices;
+    const sens = +v.lookSens, voices = +v.voices, amb = +v.ambience, ui = +v.uiVolume;
     CAM.sens = MENU && sens >= 0.1 && sens <= 2 ? sens : 1;
     CAM.invY = MENU && v.invertY === true;
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
@@ -129,7 +134,9 @@ export const Settings = {
     GFX.refl = !REFL ? 0 : MENU ? REFL_SIZE[reflOf(v)] : REFL_PX[v.people] ?? REFL_PX.balanced;
     { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; }
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
-    Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx });   // (off: as loud as the effects, as before)
+    // (voices off: as loud as the effects, as before; amb and ui are only heard with optionsplus: audio.js)
+    Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx,
+      amb: amb >= 0 && amb <= 1 ? amb : 1, ui: ui >= 0 && ui <= 1 ? ui : 1 });
     Music.enabled = v.musicOn;
     Music.calm = this.musicMode === 'calm';
     Audio.menuSounds = v.menuSfx !== false;
