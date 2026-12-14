@@ -27,6 +27,7 @@ export const WEIGHT = {
   pear: 0.2, cherry: 0.02, pear_sapling: 0.8, cherry_sapling: 0.8,
   potato: 0.2, cabbage: 1.2, garlic: 0.06, broad_bean: 0.05, seed_potato: 0.06,
   pelota: 0.2, cepillo: 0.3, herraduras: 1, trufa: 0.1,
+  leather_quiver: 0.5, belt_pouch: 0.15, leather_bag: 1.2,   // (ROADMAP F5: sewn from a hide, see LEATHER below)
   // (thirst and diving: the canteen and the jug empty; their water is SIP_KG a sip, see stackKg. The pearl is lighter than
   // the gem rule's 0.02)
   canteen: 0.3, water_jug: 1, apple_juice: 0.4, seashell: 0.02, pearl: 0.01, seaweed: 0.1, mussel: 0.05,
@@ -110,8 +111,13 @@ export const stackKg = s => (s ? (s.g > 0 && tracked(s.id) ? unitG(s) / 1000 : w
 // What goes where: a backpack holds so many litres and so many kg; the pockets (the hotbar's things that are not tools or
 // weapons, which hang from the body) POCKETS_L; what cannot go in any bag (by its category) is carried in the hands, one at
 // a time (WeightInventory: a slot of the hotbar, the only one that can be held then)
-export const BAGS = { mochila: { L: 25, kg: 20, comfort: 25 }, mochila_grande: { L: 50, kg: 35, comfort: 45 } };
+export const BAGS = { mochila: { L: 25, kg: 20, comfort: 25 }, mochila_grande: { L: 50, kg: 35, comfort: 45 }, leather_bag: { L: 35, kg: 27, comfort: 35 } };
 export const POCKETS_L = 3;
+// ROADMAP FASE 5, leather bags and quiver (?cuero=0: none of it counts, carry.js): sewn from a hunted hide at the workbench
+// (recipes.js). The quiver, hanging from the body (a hotbar slot), holds QUIVER_N arrows that take no room in the pockets
+// or the backpack (they still weigh); the belt pouch, hanging from the belt (a hotbar slot too), adds POUCH_L litres to the
+// pockets; the leather bag is a backpack between the small and the big one (BAGS). Only one quiver and one pouch count
+export const QUIVER = 'leather_quiver', QUIVER_N = 30, POUCH = 'belt_pouch', POUCH_L = 2, LEATHER_BAG = 'leather_bag', ARROW = 'flecha';
 // The sack an older game's excess goes down in (items.js; carry.js dropOverflow)
 export const SACK = 'sack';
 // The categories: bag, whether it goes in a bag (or the pockets); body, whether in the hotbar it hangs from the body or
@@ -134,6 +140,7 @@ export const VOLUME = {
   hacha_hierro: 3, pico_hierro: 4, guadana_hierro: 9, azada_hierro: 4, pala_hierro: 5, pala_llena: 9, hammer: 0.8, regadera: 8, cana: 3, cana_fibra: 3,
   red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, hunting_knife: 0.4, kitchen_knife: 0.5, landing_net: 6,
   brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, treasure_map: 0.1, sealed_letter: 0.05, small_parcel: 1.2, lasso: 2, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
+  leather_quiver: 2, belt_pouch: 0.4, leather_bag: 10,
   caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
   hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4,
   spoon: 0.01, jig: 0.01, worm: 0.002, cut_bait: 0.05, seaweed: 0.3, mussel: 0.05, seashell: 0.05, pearl: 0.001, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
@@ -146,6 +153,7 @@ export const VOLUME = {
 // The category of those the rule by kind (catOf) would get wrong
 export const CATEGORY = {
   flecha: 'ammo', vela: 'light', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
+  leather_quiver: 'bag', belt_pouch: 'bag', leather_bag: 'bag',
   alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', treasure_map: 'small', sealed_letter: 'small', small_parcel: 'small', lasso: 'tool', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
   cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
   worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
@@ -215,6 +223,15 @@ export const bagOf = id => (id && BAGS[id]) || (id && ITEMS[id]?.bag ? BAGS.moch
 const NEW = {};
 for (const id of Object.keys(BULKY)) NEW[id] = ITEMS[id] = { name: id, desc: '', place: 'furniture', stack: 1, bulky: true, hide: true };
 defineNames(NEW, 'item');
+// The leather ones (ROADMAP F5): always known, so a game that has them loads them whatever the switch (it only takes away
+// what they do and their recipes). Names and descriptions from the language files
+const LEATHER = {
+  [QUIVER]: { name: QUIVER, desc: '', stack: 1 },
+  [POUCH]: { name: POUCH, desc: '', stack: 1 },
+  [LEATHER_BAG]: { name: LEATHER_BAG, desc: '', wear: 'espalda', bag: 27, dye: '#7a5030', place: 'furniture', stack: 1 },
+};
+Object.assign(ITEMS, LEATHER);
+defineNames(LEATHER, 'item');
 
 // ---------- the wheelbarrow (barrow.js; docs/planes/gta/PLAN-C2-fase2.md) ----------
 // One geometry for everything that needs it: the movement, parking, doors, and the drawing (three/models.js, carry3d.js).

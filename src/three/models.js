@@ -532,6 +532,13 @@ const BUILD = {
     m.cyl('cloth', 0.23, 0.71, 0.01, 0.075, 0.075, 0.46, 10, [0, 0, Math.PI / 2]);   // (base at x 0.23, laid along -x)
     for (const x of [-0.12, 0.12]) m.box(dark, x - 0.015, 0.63, -0.07, x + 0.015, 0.8, 0.09);
   },
+  // (ROADMAP F5: the leather bag, between the two: a soft sack of tanned hide with its flap laced down, no frame)
+  leather_bag(m) {
+    const bag = 'leather', dark = 'leatherD';
+    m.box(bag, -0.18, 0, -0.11, 0.18, 0.5, 0.14).box(dark, -0.19, 0.36, -0.12, 0.19, 0.52, 0.155).box(dark, -0.13, 0.1, 0.14, 0.13, 0.26, 0.18);
+    m.cyl('rope', 0, 0.4, 0.16, 0.008, 0.008, 0.08, 4);
+    for (const x of [-0.1, 0.1]) m.box(dark, x - 0.02, 0.02, -0.14, x + 0.02, 0.5, -0.11);
+  },
   // (a full sack of grain, flour, maize or hay lying on its side along x, tied at the neck (−x): carry-items.js; on the
   // shoulder it goes as the log does, carry3d.js HOLD.shoulder)
   sack_trigo(m) { grainSack(m); }, sack_harina(m) { grainSack(m); }, sack_maiz(m) { grainSack(m); }, sack_heno(m) { grainSack(m); },

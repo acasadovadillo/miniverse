@@ -74,14 +74,14 @@ export function volLine(el, inv) {
   el.hidden = !U;
   if (!U) return;
   if (!el.firstChild) el.innerHTML = '<span></span><div class="pk-bar"><i></i></div><b></b><em></em>';
-  const [label, bar, num, sub] = el.children, bag = inv.bag, eps = 1e-6;
-  const r = bag ? U.bagL / bag.L : U.pocketL / POCKETS_L, over = bag ? U.bagL > bag.L + eps || U.bagKg > bag.kg + eps : U.pocketL > POCKETS_L + eps;
+  const [label, bar, num, sub] = el.children, bag = inv.bag, eps = 1e-6, P = U.pocketsL ?? POCKETS_L;   // (P: with a belt pouch, more: carry.js)
+  const r = bag ? U.bagL / bag.L : U.pocketL / P, over = bag ? U.bagL > bag.L + eps || U.bagKg > bag.kg + eps : U.pocketL > P + eps;
   const cls = over ? 'over' : r > 0.85 || (bag && U.bagKg / bag.kg > 0.85) ? 'heavy' : '';
   label.textContent = t(bag ? 'gui.inventory.vol_bag_label' : 'gui.inventory.vol_pockets_label');
   bar.children[0].style.width = `${Math.min(1, r) * 100}%`;
   bar.className = 'pk-bar ' + cls; el.className = 'pk-load pk-vol ' + cls;
-  num.textContent = t('gui.inventory.litres', { L: lit(bag ? U.bagL : U.pocketL), cap: bag ? bag.L : POCKETS_L });
-  sub.textContent = bag ? t('gui.inventory.vol_sub', { kg: kg(U.bagKg), capKg: bag.kg, L: lit(U.pocketL), cap: POCKETS_L }) : '';
+  num.textContent = t('gui.inventory.litres', { L: lit(bag ? U.bagL : U.pocketL), cap: bag ? bag.L : P });
+  sub.textContent = bag ? t('gui.inventory.vol_sub', { kg: kg(U.bagKg), capKg: bag.kg, L: lit(U.pocketL), cap: P }) : '';
   sub.hidden = !bag;
 }
 

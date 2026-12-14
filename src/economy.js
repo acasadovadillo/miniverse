@@ -134,6 +134,8 @@ export const SHOPS = {
       { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },
       // (the backpacks too, also made by hand / at the telar: the small one at Rosa's as well)
       { id: 'mochila', price: 180 }, { id: 'mochila_grande', price: 650 },
+      // (ROADMAP F5: the leather ones sewn from a hide; ?cuero=0: not sold)
+      ...(apagada('cuero') ? [] : [{ id: 'belt_pouch', price: 70 }, { id: 'leather_quiver', price: 120 }, { id: 'leather_bag', price: 380 }]),
     ],
   },
   // The traders of the hamlets, by what each lives on (explore.js, shopOf; the farmers' is the trader of always, 'viajero'). Each hamlet

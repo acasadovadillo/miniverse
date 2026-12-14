@@ -13,7 +13,7 @@
 import { Inventory, HOTBAR, SLOTS } from './inventory.js';
 import { tracked, stamp, joins, blend, takeOrder, plain, sameStack } from './catch.js';
 import { ITEMS, LEGACY_ITEMS, CHESTS } from './items.js';
-import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
+import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, QUIVER, QUIVER_N, POUCH, POUCH_L, LEATHER_BAG, ARROW, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
 import { qualityOn, cleanCq, dayOfCq, starsOf, starText, whyOf, isGame, kgOf, slowOf, fieldDrops, kitchenList, partsList, warmAt, F, GUT_TTL } from './quality.js';
 import { reportFault } from './faults.js';
 import { BUILD_STATION_REACH } from './build.js';
@@ -57,7 +57,10 @@ const SACK_AFTER = 3;          // seconds of play with the world in sight before
 // the URL
 export const weightMode = () => Carry.force ?? (!apagada('inventario') && !Profile.server);
 // The backpack's description says what it does in the inventory there is (items.js has the old one, of the slots)
-for (const id of ['mochila', 'mochila_grande']) Object.defineProperty(ITEMS[id], 'desc', { configurable: true, enumerable: true, get: () => t(weightMode() ? `item.${id}.desc` : 'item.mochila.desc_slots', { base: BASE_CAP, L: BAGS[id].L, kg: BAGS[id].kg, comfort: BASE_CAP + BAGS[id].comfort, pockets: POCKETS_L, n: ITEMS[id].bag }) });   // (its litres and kg: carry-items.js BAGS)
+// ROADMAP F5 (?cuero=0: the quiver, the belt pouch and the leather bag do nothing, and are not offered: carry-items.js)
+const LEATHER_ON = !apagada('cuero');
+if (!LEATHER_ON) for (const id of [QUIVER, POUCH, LEATHER_BAG]) ITEMS[id].hide = true;
+for (const id of ['mochila', 'mochila_grande', LEATHER_BAG]) Object.defineProperty(ITEMS[id], 'desc', { configurable: true, enumerable: true, get: () => t(weightMode() ? `item.${id}.desc` : 'item.mochila.desc_slots', { base: BASE_CAP, L: BAGS[id].L, kg: BAGS[id].kg, comfort: BASE_CAP + BAGS[id].comfort, pockets: POCKETS_L, n: ITEMS[id].bag }) });   // (its litres and kg: carry-items.js BAGS)
 
 // ---------- the weight inventory ----------
 // The same slots as Inventory, of variable length: 0-8 the hotbar (as always), 9… the list (with a backpack, without a
@@ -106,18 +109,28 @@ export class WeightInventory extends Inventory {
   get load() { return this.kg / this.capKg; }
   // What is used: the backpack's litres and kg (the list) and the pockets' litres (the hotbar's things that neither hang
   // from the body nor go in the hands). Counted again when the inventory changes (v)
+  // (ROADMAP F5: the arrows the leather quiver holds take no litres, the hotbar's first: quiver; the pouch on the belt
+  // widens the pockets: pocketsL)
   use() {
     if (this.useV !== this.v || !this.useNow) {
-      let bagL = 0, bagKg = 0, pocketL = 0;
+      let bagL = 0, bagKg = 0, pocketL = 0, q = this.quiverCap(), quiver = 0, pocketsL = POCKETS_L;
       this.slots.forEach((s, i) => {
         if (!s || !ITEMS[s.id]) return;
-        if (i >= HOTBAR) { bagL += stackL(s); bagKg += stackKg(s); }
-        else if (bagOK(s.id) && !onBody(s.id)) pocketL += stackL(s);
+        let L = stackL(s);
+        if (q > 0 && s.id === ARROW && s.n > 0) { const k = Math.min(q, s.n); q -= k; quiver += k; L *= (s.n - k) / s.n; }
+        if (i >= HOTBAR) { bagL += L; bagKg += stackKg(s); }
+        else if (bagOK(s.id) && !onBody(s.id)) pocketL += L;
+        else if (LEATHER_ON && s.id === POUCH) pocketsL = POCKETS_L + POUCH_L;
       });
-      this.useNow = { bagL, bagKg, pocketL }; this.useV = this.v;
+      this.useNow = { bagL, bagKg, pocketL, quiver, pocketsL }; this.useV = this.v;
     }
     return this.useNow;
   }
+  // The pockets' litres: POCKETS_L, more with a belt pouch hanging in the hotbar (ROADMAP F5)
+  pocketsL() { return this.use().pocketsL; }
+  // How many arrows the leather quiver holds (0 without one in the hotbar, or with ?cuero=0), and how many more fit in it
+  quiverCap() { if (!LEATHER_ON) return 0; for (let i = 0; i < HOTBAR; i++) if (this.slots[i]?.id === QUIVER) return QUIVER_N; return 0; }
+  quiverFree() { return Math.max(0, this.quiverCap() - this.use().quiver); }
   // The hotbar slot of what the hands carry (a thing that goes in no bag), or -1
   handsSlot() { for (let i = 0; i < HOTBAR; i++) { const s = this.slots[i]; if (s && ITEMS[s.id] && !bagOK(s.id)) return i; } return -1; }
   // (the hands are free for one such thing: none in the hotbar, nothing big in the arms, no wheelbarrow, and a hole for it)
@@ -141,19 +154,20 @@ export class WeightInventory extends Inventory {
       return n - 1;
     }
     const one = { id, n: 1, ...extra }, u = stackL(one), w = stackKg(one), body = onBody(id), U = this.use();
-    let pL = POCKETS_L - U.pocketL, bL = bag ? bag.L - U.bagL : 0, bK = bag ? bag.kg - U.bagKg : 0;
-    const inPockets = k => (body ? k : Math.max(0, Math.min(k, u > 0 ? Math.floor((pL + eps) / u) : k)));
-    const inBag = k => (bag ? Math.max(0, Math.min(k, u > 0 ? Math.floor((bL + eps) / u) : k, w > 0 ? Math.floor((bK + eps) / w) : k)) : 0);
+    let pL = U.pocketsL - U.pocketL, bL = bag ? bag.L - U.bagL : 0, bK = bag ? bag.kg - U.bagKg : 0, qf = id === ARROW ? this.quiverFree() : 0;   // (qf: arrows that go in the quiver, taking no litres)
+    const inPockets = k => (body ? k : Math.max(0, Math.min(k, u > 0 ? Math.floor((pL + qf * u + eps) / u) : k)));
+    const inBag = k => (bag ? Math.max(0, Math.min(k, u > 0 ? Math.floor((bL + qf * u + eps) / u) : k, w > 0 ? Math.floor((bK + eps) / w) : k)) : 0);
     const same = s => s && s.id === id && s.n < max && (fish ? joins(s, fish) : !s.color), join = !extra || fish;
-    const toBag = k => { bL -= k * u; bK -= k * w; };
-    if (join) for (let i = 0; i < HOTBAR && n > 0; i++) { const s = S[i]; if (same(s)) { const k = inPockets(Math.min(n, max - s.n)); if (k > 0) { blend(s, fish || s, k); n -= k; if (!body) pL -= k * u; } } }
+    const free = k => { const f = Math.min(k, qf); qf -= f; return k - f; };
+    const toBag = k => { bK -= k * w; bL -= free(k) * u; };
+    if (join) for (let i = 0; i < HOTBAR && n > 0; i++) { const s = S[i]; if (same(s)) { const k = inPockets(Math.min(n, max - s.n)); if (k > 0) { blend(s, fish || s, k); n -= k; if (!body) pL -= free(k) * u; } } }
     if (body) for (let i = 0; i < HOTBAR && n > 0; i++) if (!S[i]) { const k = Math.min(n, whole); S[i] = { id, n: k, ...extra }; n -= k; }
     if (bag) {
       if (join) for (let i = HOTBAR; i < S.length && n > 0; i++) { const s = S[i]; if (same(s)) { const k = inBag(Math.min(n, max - s.n)); if (k > 0) { blend(s, fish || s, k); n -= k; toBag(k); } } }
       for (let i = HOTBAR; i < S.length && n > 0; i++) if (!S[i]) { const k = inBag(Math.min(n, whole)); if (k <= 0) break; S[i] = { id, n: k, ...extra }; n -= k; toBag(k); }
       while (n > 0) { const k = inBag(Math.min(n, whole)); if (k <= 0) break; S.push({ id, n: k, ...extra }); n -= k; toBag(k); }
     }
-    if (!body) for (let i = 0; i < HOTBAR && n > 0; i++) if (!S[i]) { const k = inPockets(Math.min(n, whole)); if (k <= 0) break; S[i] = { id, n: k, ...extra }; n -= k; pL -= k * u; }
+    if (!body) for (let i = 0; i < HOTBAR && n > 0; i++) if (!S[i]) { const k = inPockets(Math.min(n, whole)); if (k <= 0) break; S[i] = { id, n: k, ...extra }; n -= k; pL -= free(k) * u; }
     if (n < start) this.changed();
     return n;
   }
@@ -165,15 +179,16 @@ export class WeightInventory extends Inventory {
     const S = this.slots, max = ITEMS[id].stack, fish = tracked(id) ? stamp(id) : null, one = { id, n: 1, ...fish }, u = stackL(one), w = stackKg(one), U = this.use(), bag = this.bag, eps = 1e-6;
     let hot = 0;
     for (let i = 0; i < HOTBAR; i++) { const s = S[i]; hot += !s ? max : s.id === id && (fish ? joins(s, fish) : !s.color) ? max - s.n : 0; }
-    if (!onBody(id) && u > 0) hot = Math.min(hot, Math.max(0, Math.floor((POCKETS_L - U.pocketL + eps) / u)));
-    const inBag = bag ? Math.max(0, Math.min(u > 0 ? Math.floor((bag.L - U.bagL + eps) / u) : 1e6, w > 0 ? Math.floor((bag.kg - U.bagKg + eps) / w) : 1e6)) : 0;
+    const qf = id === ARROW ? this.quiverFree() : 0;   // (arrows: the quiver's room too, ROADMAP F5)
+    if (!onBody(id) && u > 0) hot = Math.min(hot, Math.max(0, Math.floor((U.pocketsL - U.pocketL + eps) / u)) + (bag ? 0 : qf));
+    const inBag = bag ? Math.max(0, Math.min(u > 0 ? Math.max(0, Math.floor((bag.L - U.bagL + eps) / u)) + qf : 1e6, w > 0 ? Math.floor((bag.kg - U.bagKg + eps) / w) : 1e6)) : 0;
     return hot + inBag;
   }
   // Does what is carried now fit, against how it was before (a move never makes a full place fuller)? strict: against the
   // limits alone. '' if it fits; if not, where: 'pockets', 'bag' (litres) or 'heavy' (the backpack's kg)
   fitsNow(before, strict = false) {
     const A = this.use(), bag = this.bag, eps = 1e-6, most = (cap, was) => (strict ? cap : Math.max(cap, was ?? 0)) + eps;
-    if (A.pocketL > most(POCKETS_L, before?.pocketL)) return 'pockets';
+    if (A.pocketL > most(A.pocketsL, before?.pocketL)) return 'pockets';
     if (bag && A.bagL > most(bag.L, before?.bagL)) return 'bag';
     if (bag && A.bagKg > most(bag.kg, before?.bagKg)) return 'heavy';
     return '';
@@ -235,12 +250,14 @@ export class WeightInventory extends Inventory {
       if (s.n > 1) out.push({ ...s, n: s.n - 1 });
       S[i] = null; S[j] = { ...s, n: 1 }; this.selected = j; this.bare = false;
     }
-    let pL = 0;
-    for (let i = 0; i < HOTBAR; i++) if (S[i] && ITEMS[S[i].id] && bagOK(S[i].id) && !onBody(S[i].id)) pL += stackL(S[i]);
-    for (let i = HOTBAR - 1; i >= 0 && pL > POCKETS_L + eps; i--) {
+    // (ROADMAP F5: the quiver's arrows take no litres, the hotbar's first; the belt pouch widens the pockets. As use())
+    let pL = 0, q = this.quiverCap(), cap = POCKETS_L;
+    const quivered = s => { if (q <= 0 || s.id !== ARROW || !(s.n > 0)) return 0; const k = Math.min(q, s.n); q -= k; return k; };
+    for (let i = 0; i < HOTBAR; i++) if (S[i] && ITEMS[S[i].id] && bagOK(S[i].id) && !onBody(S[i].id)) { const s = S[i], k = quivered(s); pL += k ? stackL(s) * (s.n - k) / s.n : stackL(s); } else if (LEATHER_ON && S[i]?.id === POUCH) cap = POCKETS_L + POUCH_L;
+    for (let i = HOTBAR - 1; i >= 0 && pL > cap + eps; i--) {
       const s = S[i];
       if (!s || !ITEMS[s.id] || !bagOK(s.id) || onBody(s.id)) continue;
-      const u = stackL({ ...s, n: 1 }), k = Math.min(s.n, u > 0 ? Math.ceil((pL - POCKETS_L - eps) / u) : s.n);
+      const u = stackL({ ...s, n: 1 }), k = Math.min(s.n, u > 0 ? Math.ceil((pL - cap - eps) / u) : s.n);
       pend.push({ ...s, n: k }); s.n -= k; pL -= k * u;
       if (s.n <= 0) S[i] = null;
     }
@@ -252,7 +269,7 @@ export class WeightInventory extends Inventory {
     else {
       S.push(...pend);
       let L = 0, K = 0;
-      for (let i = HOTBAR; i < S.length; i++) if (S[i] && ITEMS[S[i].id]) { L += stackL(S[i]); K += stackKg(S[i]); }
+      for (let i = HOTBAR; i < S.length; i++) if (S[i] && ITEMS[S[i].id]) { const k = quivered(S[i]); L += k ? stackL(S[i]) * (S[i].n - k) / S[i].n : stackL(S[i]); K += stackKg(S[i]); }
       for (let i = S.length - 1; i >= HOTBAR && (L > bag.L + eps || K > bag.kg + eps); i--) {
         const s = S[i];
         if (!s || !ITEMS[s.id]) continue;

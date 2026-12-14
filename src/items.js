@@ -518,7 +518,7 @@ Object.assign(ITEMS, {
 // (their names and descriptions come from the language files)
 defineNames({ site_pile: ITEMS.site_pile, scaffold: ITEMS.scaffold, ladder: ITEMS.ladder }, 'item');
 // Lo que guarda cosas dentro (se abre con E): cuántos montones y cómo se dice
-export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mochila_grande: [40, 'la mochila grande'], sack: [60, 'el saco'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'], site_pile: [36, 'el montón'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
+export const CHESTS = { cofre: [18, 'el cofre'], armario: [27, 'el armario'], mochila: [27, 'la mochila'], mochila_grande: [40, 'la mochila grande'], leather_bag: [32, 'la bolsa de cuero'], sack: [60, 'el saco'], mesita: [9, 'la mesita'], comoda: [18, 'la cómoda'], wheelbarrow: [12, 'la carretilla'], cart: [24, 'el carro'], site_pile: [36, 'el montón'] };   // (the wheelbarrow's texts go with t(): the second value only gives its gender)
 // Armaduras: casco, peto, grebas y botas de cobre, hierro y oro, que se forjan en el yunque y se llevan puestas en
 // los huecos de la ropa (cabeza, encima, piernas y pies). armor: lo que protege (cada punto quita un 4 % del daño,
 // como en Minecraft); dur: los golpes que aguanta

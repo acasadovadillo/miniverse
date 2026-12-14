@@ -6587,5 +6587,14 @@
  "law.settle.q": "Dicen que debes a {place} {n} monedas. Págamelas y aquí queda olvidado.",
  "law.journal.regions": "Por sitios: {list}. Lo de una aldea se paga a su tendero; en la mesa de Ramiro cuesta un {k}% más.",
  "law.refused_far": "Lo que debes ya se sabe aquí. Nadie quiere tratos contigo.",
- "law.folk.wary": ["Ya he oído hablar de ti. Las manos donde pueda verlas.", "Dicen que te buscan. Aquí nada de líos, ¿entendido?", "Las noticias corren. Di lo que quieras y sigue tu camino."]
+ "law.folk.wary": ["Ya he oído hablar de ti. Las manos donde pueda verlas.", "Dicen que te buscan. Aquí nada de líos, ¿entendido?", "Las noticias corren. Di lo que quieras y sigue tu camino."],
+ "item.leather_quiver": "Carcaj de cuero",
+ "item.leather_quiver.g": "m",
+ "item.leather_quiver.desc": "Un tubo de piel curtida con fondo de madera que se lleva a la espalda. Colgado en tu barra rápida guarda 30 flechas que no ocupan sitio en los bolsillos ni en la mochila. Se cose en el banco de carpintero con una piel.",
+ "item.belt_pouch": "Bolsa de cinturón",
+ "item.belt_pouch.g": "f",
+ "item.belt_pouch.desc": "Una bolsita de cuero al cinturón. Colgada en tu barra rápida da 2 litros más a los bolsillos. Se cose en el banco de carpintero con una piel.",
+ "item.leather_bag": "Bolsa de cuero",
+ "item.leather_bag.g": "f",
+ "item.leather_bag.desc": "Una bolsa blanda de piel curtida, sin armazón: {L} litros y hasta {kg} kg dentro, y llevas bien {comfort} kg en vez de {base}. Entre la mochila pequeña y la grande. Se cose en el banco de carpintero con tres pieles."
 }
