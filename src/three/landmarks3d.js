@@ -152,9 +152,10 @@ export class Landmarks {
   }
   // The watchtowers people have built, wherever they are (their list is made again when something has changed)
   builtTowers(scene, t) {
+    if (scene === this.builtScene && scene.groundV !== undefined && scene.groundV !== this.builtGV) this.reseat(scene);
     if (scene.touches === this.builtTouches && scene === this.builtScene) return this.built;
     if (scene === this.builtScene && Math.abs(t - this.builtAt) < BUILT_S) return this.built;
-    this.builtAt = t; this.builtTouches = scene.touches; this.builtScene = scene;
+    this.builtAt = t; this.builtTouches = scene.touches; this.builtScene = scene; this.builtGV = scene.groundV;
     this.built.length = 0;
     for (const [k, d] of scene.deltas) {
       if (!d?.placed) continue;
@@ -163,6 +164,17 @@ export class Landmarks {
       for (const q of scene.towersIn(cx, cy)) this.built.push(q.light ? { kind: 'faro', key: q.key, x: q.x, y: q.y, z: scene.levelAt(q.x, q.y) || 0, livery: q.light, lit: scene.fireAt(q.tx, q.ty) } : { kind: 'torre', key: q.key, x: q.x, y: q.y, z: scene.levelAt(q.x, q.y) || 0, h: q.h, yaw: q.yaw, stone: stoneOf(scene.gen.biomeAt(q.x, q.y)) });
     }
     return this.built;
+  }
+  // A dell or a mesa decided (scenes.js groundChanged): the towers inside what changed stand on their ground as it is now, and
+  // the shapes are made again if one moved
+  reseat(scene) {
+    const v = this.builtGV;
+    this.builtGV = scene.groundV;
+    for (const q of this.built) {
+      if (!scene.groundMoved(v, q.x, q.y, 1)) continue;
+      const z = scene.levelAt(q.x, q.y) || 0;
+      if (z !== q.z) { q.z = z; this.key = ''; }
+    }
   }
   slotsOf(places, p) {
     let s = this.slots.get(p.key);

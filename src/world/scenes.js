@@ -42,6 +42,7 @@ import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
 import { boatKind } from '../boats.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
+const GROUND_RECTS = 8;   // (the ground rectangles kept: groundChanged, groundMoved)
 
 // Lo de un trozo visto desde el otro lado de la costura: lo mismo, corrido off casillas en x
 const X_KEYS = new Set(['x', 'x0', 'x1', 'cx']);
@@ -445,6 +446,7 @@ export class Overworld {
     this.onTouch = null;          // avisa de cada trozo que cambia (para jugar juntos en directo)
     this.touches = 0;             // sube con cada cambio de cualquier trozo (lo lejano solo se vuelve a mirar entonces)
     this.groundV = 0;             // goes up when a ground layer (dells.js, mesas.js) decides or drops a cell: groundChanged
+    this.groundRects = new Float64Array(GROUND_RECTS * 5);   // the last GROUND_RECTS rectangles groundChanged was told of: x0, y0, x1, y1, groundV
     this.planV = 0;               // goes up with each plan drawn, begun or gone (plans.js)
     this.wear = null;             // how what is built has worn (wear.js), in the world being played
     this.onPlanTaken = null;      // told of a plan (its key) whose tile and layer something real takes
@@ -490,12 +492,27 @@ export class Overworld {
   // is built, and came several times a second when travelling fast. A few thousand keys at most, only then
   groundChanged(x0, y0, x1, y1) {
     this.groundV++;
+    { const R = this.groundRects, i = (this.groundV % GROUND_RECTS) * 5; R[i] = x0; R[i + 1] = y0; R[i + 2] = x1; R[i + 3] = y1; R[i + 4] = this.groundV; }
     if (this.cornersT !== this.touches || !this.corners.size) return;
     const mx = (x0 + x1) / 2, hx = (x1 - x0) / 2 + 1;
     for (const k of this.corners.keys()) {
       const i = k.indexOf(','), y = +k.slice(i + 1);
       if (y >= y0 - 1 && y <= y1 + 1 && Math.abs(dxOf(+k.slice(0, i), mx)) <= hx) this.corners.delete(k);
     }
+  }
+  // Has the ground at (x, y) (pad m round it) changed since groundV was v? From the last GROUND_RECTS rectangles; older than
+  // those, it may have: true. For what sits on the ground and looks again only then (dropphysics.js, wreck3d.js, landmarks3d.js)
+  groundMoved(v, x, y, pad = 0) {
+    if (v === this.groundV) return false;
+    if (!(v >= this.groundV - GROUND_RECTS)) return true;
+    const R = this.groundRects;
+    for (let w = v + 1; w <= this.groundV; w++) {
+      const i = (w % GROUND_RECTS) * 5;
+      if (R[i + 4] !== w) return true;
+      const mx = (R[i] + R[i + 2]) / 2, hx = (R[i + 2] - R[i]) / 2 + 1 + pad;
+      if (y >= R[i + 1] - 1 - pad && y <= R[i + 3] + 1 + pad && Math.abs(dxOf(x, mx)) <= hx) return true;
+    }
+    return false;
   }
   // La altura del suelo natural en un punto, sin lo cavado: la de la malla (cada casilla, dos triángulos entre sus esquinas),
   // y bajo el agua, su fondo (meshH). Así los pies junto a lo cavado van a la misma altura que en el agua (ver entities.js:
