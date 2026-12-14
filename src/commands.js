@@ -16,6 +16,7 @@ import { RECIPES } from './recipes.js';
 import { ACH } from './progress.js';
 import { placeKind } from './explore.js';
 import { wrapX, dxOf, distOf, inPlanet } from './world/planet.js';
+import { WEATHER } from './time.js';
 
 // Horas con nombre para /time set (además de HH:MM)
 const NAMED_HOURS = { sunrise: 6, day: 7, noon: 12, sunset: 19, night: 21, midnight: 0, amanecer: 6, dia: 7, mediodia: 12, tarde: 17, noche: 21, medianoche: 0 };
@@ -36,8 +37,8 @@ function findItem(text) {
 }
 // Lo que se puede escribir en cada comando (en inglés, como en Minecraft, y en español)
 const GM_NAMES = { supervivencia: 'survival', survival: 'survival', s: 'survival', 0: 'survival', creativo: 'creative', creative: 'creative', c: 'creative', 1: 'creative', espectador: 'spectator', spectator: 'spectator', sp: 'spectator', 3: 'spectator' };
-const WEATHER_NAMES = { blizzard: 'ventisca', ventisca: 'ventisca', storm: 'tormenta', clear: 'sol', clouds: 'nubes', cloudy: 'nubes', rain: 'lluvia', thunder: 'tormenta', fog: 'niebla', snow: 'nieve', sol: 'sol', despejado: 'sol', nubes: 'nubes', nublado: 'nubes', lluvia: 'lluvia', tormenta: 'tormenta', niebla: 'niebla', nieve: 'nieve' };
-const WEATHER_SAID = { sol: 'sol', nubes: 'nubes', lluvia: 'lluvia', tormenta: 'tormenta', niebla: 'niebla', nieve: 'nieve', ventisca: 'ventisca' };
+const WEATHER_NAMES = { blizzard: 'ventisca', ventisca: 'ventisca', storm: 'tormenta', clear: 'sol', clouds: 'nubes', cloudy: 'nubes', rain: 'lluvia', thunder: 'tormenta', fog: 'niebla', snow: 'nieve', sol: 'sol', despejado: 'sol', nubes: 'nubes', nublado: 'nubes', lluvia: 'lluvia', tormenta: 'tormenta', niebla: 'niebla', nieve: 'nieve', hail: 'granizo', granizo: 'granizo', sleet: 'aguanieve', aguanieve: 'aguanieve' };
+const WEATHER_SAID = { sol: 'sol', nubes: 'nubes', lluvia: 'lluvia', tormenta: 'tormenta', niebla: 'niebla', nieve: 'nieve', ventisca: 'ventisca', granizo: 'granizo', aguanieve: 'aguanieve' };
 const DIFF_NAMES = { pacifico: 'peaceful', peaceful: 'peaceful', p: 'peaceful', 0: 'peaceful', facil: 'easy', easy: 'easy', e: 'easy', 1: 'easy', normal: 'normal', n: 'normal', 2: 'normal', dificil: 'hard', hard: 'hard', h: 'hard', 3: 'hard' };
 const EFFECTS = { speed: 'rapido', rapidez: 'rapido', strength: 'fuerza', fuerza: 'fuerza', resistance: 'resistencia', resistencia: 'resistencia', regeneration: 'regeneracion', regeneracion: 'regeneracion', tireless: 'incansable', incansable: 'incansable', instant_health: 'curacion', curacion: 'curacion' };
 const PLACES = { village: 'aldea', aldea: 'aldea', temple: 'templo', templo: 'templo', lighthouse: 'faro', faro: 'faro', cave: 'cueva', cueva: 'cueva', camp: 'campamento', campamento: 'campamento', tower: 'torre', torre: 'torre', shipwreck: 'barco', barco: 'barco', mine: 'mina', mina: 'mina', spring: 'manantial', manantial: 'manantial', tree: 'arbol', arbol: 'arbol', tor: 'risco', risco: 'risco', salt_lick: 'salegar', salegar: 'salegar' };
@@ -272,7 +273,7 @@ export const COMMANDS = {
         say('Vuelve el tiempo del día.', 'ok');
         return;
       }
-      const w = WEATHER_NAMES[word], forever = ['forever', 'inf', 'infinite', 'siempre'].includes(plain(mins)), m = forever ? null : num(mins) ?? 15;
+      const w = WEATHER[WEATHER_NAMES[word]] ? WEATHER_NAMES[word] : null, forever = ['forever', 'inf', 'infinite', 'siempre'].includes(plain(mins)), m = forever ? null : num(mins) ?? 15;
       if (!w || (!forever && m <= 0)) { say('Uso: /weather clear|clouds|rain|thunder|fog|snow|blizzard [minutos|forever], o /weather reset', 'err'); return; }
       game.weatherLock = { w, until: forever ? null : Date.now() + m * 60000 };
       game.onSave?.();

@@ -12,6 +12,8 @@ function tone(seq) {
     o.connect(g).connect(sfx); o.start(t); o.stop(t + d + 0.02); t += d;
   }
 }
+let hailNext = 0;
+const HAIL_CLICKS = 9;   // (clicks a quarter of a second, hail)
 let rainSrc = null, rainGain = null, rainTone = null, lowpass = null, musicLow = null, duckLow = null, duckGain = null, ducked = false;
 const MUFFLE_HZ = { sfx: 600, music: 1600 };   // (the lowpass of each bus under the water: see muffle)
 const DUCK = { hz: 700, gain: 0.55 };          // (the music behind the pause: see duck)
@@ -703,6 +705,19 @@ export const Audio = {
     const v = glass ? level * 0.075 : Audio.indoors ? level * 0.02 : level * 0.06;
     rainTone.frequency.setTargetAtTime(glass ? 3600 : 1800, ac.currentTime, 0.4);
     rainGain.gain.setTargetAtTime(v, ac.currentTime, 0.8);
+  },
+  // Hail (time.js, more weather): level 0..1; a batch of little hard clicks every quarter of a second, scheduled ahead (no
+  // node lives longer than its click). roof: on a roof over one's head, lower and hollower
+  hail(level, roof = false) {
+    if (!ac || !on || !noise || !(level > 0)) return;
+    const now = ac.currentTime;
+    if (hailNext > now + 0.1) return;
+    const t0 = Math.max(now + 0.02, hailNext), v = (Audio.indoors && !roof ? 0.3 : 1) * level;
+    for (let i = 0; i < HAIL_CLICKS; i++) {
+      const f = roof ? 1100 + Math.random() * 1300 : 2600 + Math.random() * 2600;
+      clackAt(sfx, t0 + Math.random() * 0.25, f, 0.018 + Math.random() * 0.03, (0.01 + Math.random() * 0.022) * v, roof ? 3 : 2);
+    }
+    hailNext = t0 + 0.25;
   },
   thunder() {
     if (!ac || !on) return;

@@ -26,8 +26,8 @@ export const SUNRISE = 6.5, SUNSET = 19.5;   // (the sky's own: engine.js update
 const WATER_K = { mar: 0.75, rio: 0.76, lago: 0.75, estanque: 1.1, pantano: 1.45, hielo: 1.5 };
 const SEASON_WATER = [12, 21, 15, 6];      // °C of the water in the village's climate, by local season
 const TL_REF = 0.52;                       // (the village's large-scale temperature: clothing.js TEMP.tlRef)
-const WEATHER_K = { sol: 1, nubes: 1.15, niebla: 1.1, lluvia: 1.25, tormenta: 0.5, nieve: 0.8, ventisca: 0.4 };
-const WET = new Set(['lluvia', 'tormenta']);
+const WEATHER_K = { sol: 1, nubes: 1.15, niebla: 1.1, lluvia: 1.25, tormenta: 0.5, nieve: 0.8, ventisca: 0.4, granizo: 0.4, aguanieve: 0.9 };
+const WET = new Set(['lluvia', 'tormenta', 'granizo', 'aguanieve']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- the place ----------

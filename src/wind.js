@@ -8,7 +8,7 @@ import { latOf } from './world/planet.js';
 
 const DAY_S = 86400, TAU = Math.PI * 2;
 // How strong it blows with each weather (time.js WEATHER), 0..1
-export const WIND_S = { sol: 0.4, nubes: 0.5, niebla: 0.15, lluvia: 0.6, tormenta: 1, nieve: 0.4, ventisca: 1 };
+export const WIND_S = { sol: 0.4, nubes: 0.5, niebla: 0.15, lluvia: 0.6, tormenta: 1, nieve: 0.4, ventisca: 1, granizo: 0.9, aguanieve: 0.6 };
 const POLAR = 86;   // (beyond this latitude, always a blizzard: time.js)
 
 // The weather where y is: the same for everyone but at the poles (an op's weather holds there too). T: the TimeSystem

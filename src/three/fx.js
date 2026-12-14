@@ -24,6 +24,7 @@ import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
+const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 import { LEAKS } from '../wearrules.js';
 import { ihash } from '../util.js';
 import { Audio } from '../audio.js';
@@ -586,6 +587,7 @@ export class Fx {
 
   // ---------- ambiente ----------
   updateWeather(t) {
+    if (MORE_WX) { this.updateWeather2(t); return; }
     const w = this.view.weather || {}, c = this.view.camera.position, rain = w.rain || 0, N = this.drop.length;
     const glass = (rain || w.snow) && !this.view.cave ? this.view.world.panesNear(c) : null;   // (neither falls inside a greenhouse, which one sees into)
     this.rain.visible = !!rain && !this.view.cave;
@@ -608,6 +610,62 @@ export class Fx {
         const x = c.x + (a - 0.5) * 44 + Math.sin(t + i) * 0.4, z = c.z + (b - 0.5) * 44 + Math.cos(t * 0.7 + i) * 0.4, Y = y + this.view.cam.target.y - 2;
         if (glass && this.view.world.underPanes(glass, x, Y, z)) { p[i * 3 + 1] = -1e4; continue; }
         p.set([x, Y, z], i * 3);
+      }
+      this.snowGeo.attributes.position.needsUpdate = true;
+    }
+  }
+
+  // More weather (time.js, ?masclima=0: updateWeather above, as before): the same streaks and flakes, eased in and out over
+  // a few seconds (rain does not start or stop at a stroke), and two more: hail, white pellets falling fast that bounce off
+  // the ground, and sleet, rain with wet flakes falling fast among it
+  updateWeather2(t) {
+    const w = this.view.weather || {}, c = this.view.camera.position, N = this.drop.length, cave = this.view.cave;
+    const dt = Math.min(0.2, Math.max(0, t - (this.wxT ?? t))); this.wxT = t;
+    const rainT = cave ? 0 : w.hail ? 0.45 : w.rain === 2 ? 1 : w.rain ? 0.6 : 0, mode = w.hail ? 2 : w.sleet ? 1 : w.snow ? 0 : this.flakeMode ?? 0;
+    const flakeT = cave ? 0 : w.hail ? 0.7 : w.sleet ? 0.35 : w.snow ? 1 : 0;
+    if (w.rain) this.fallNow = w.rain === 2 ? 22 : 16;
+    if (mode !== this.flakeMode) { this.flakeMode = mode; this.snow.material.size = mode === 2 ? 0.08 : mode === 1 ? 0.11 : 0.13; this.snow.material.opacity = mode === 1 ? 0.8 : 0.95; }
+    const ease = Math.min(1, dt * 0.35);
+    this.rainK = (this.rainK || 0) + (rainT - (this.rainK || 0)) * ease;
+    this.flakeK = (this.flakeK || 0) + (flakeT - (this.flakeK || 0)) * ease;
+    if (rainT === 0 && this.rainK < 0.01) this.rainK = 0;
+    if (flakeT === 0 && this.flakeK < 0.01) this.flakeK = 0;
+    const rainK = this.rainK, flakeK = this.flakeK, base = this.view.cam.target.y - 2;
+    const glass = (rainK || flakeK) && !cave ? this.view.world.panesNear(c) : null;   // (neither falls inside a greenhouse, which one sees into)
+    this.rain.visible = rainK > 0 && !cave;
+    this.snow.visible = flakeK > 0 && !cave;
+    if (this.rain.visible) {
+      const p = this.rainGeo.attributes.position.array, n = Math.floor(N * rainK), fall = this.fallNow || 16;
+      for (let i = 0; i < N; i++) {
+        const [a, b, h] = this.drop[i];
+        if (i >= n) { p.fill(0, i * 6, i * 6 + 6); continue; }
+        const y = 18 - ((t * fall + h * 18) % 18), x = c.x + (a - 0.5) * 50 + y * 0.2, z = c.z + (b - 0.5) * 50, L = 0.7 + h * 0.4;
+        if (glass && this.view.world.underPanes(glass, x, y + base, z)) { p.fill(0, i * 6, i * 6 + 6); continue; }
+        p[i * 6] = x; p[i * 6 + 1] = y + base; p[i * 6 + 2] = z; p[i * 6 + 3] = x - 0.14 * L / 0.5; p[i * 6 + 4] = y + L + base; p[i * 6 + 5] = z;
+      }
+      this.rainGeo.attributes.position.needsUpdate = true;
+    }
+    if (this.snow.visible) {
+      const p = this.snowGeo.attributes.position.array, n = Math.floor(N * flakeK), tg = this.view.cam.target;
+      // (hail bounces off the ground under the camera's target, worked out once a frame)
+      const gy = mode === 2 ? (this.view.terrain?.heightAt?.(tg.x, tg.z) ?? base + 0.4) : 0;
+      for (let i = 0; i < N; i++) {
+        if (i >= n) { p[i * 3 + 1] = -1e4; continue; }
+        const [a, b, h] = this.drop[i];
+        let x, Y, z;
+        if (mode === 2) {
+          // (a pellet: 14 m down at 13-18 m/s, then a hop of up to a few tens of cm, then the next one)
+          const v = 13 + h * 5, ft = 14 / v, ph = (t + h * 7.3) % (ft + 0.4);
+          x = c.x + (a - 0.5) * 40; z = c.z + (b - 0.5) * 40;
+          if (ph < ft) Y = gy + 14 - ph * v;
+          else { const u = ph - ft; Y = gy + 0.03 + u * (2.6 - 6.5 * u) * (0.5 + h); x += u * (a - 0.5) * 1.5; z += u * (b - 0.5) * 1.5; }
+        } else {
+          // (snow drifts down; sleet's wet flakes fall faster, nearly straight)
+          const sp = mode === 1 ? 2.6 + h * 1.2 : 1.0 + h * 0.5, sw = mode === 1 ? 0.12 : 0.4, y = 16 - ((t * sp + h * 16) % 16);
+          x = c.x + (a - 0.5) * 44 + Math.sin(t + i) * sw; z = c.z + (b - 0.5) * 44 + Math.cos(t * 0.7 + i) * sw; Y = y + base;
+        }
+        if (glass && this.view.world.underPanes(glass, x, Y, z)) { p[i * 3 + 1] = -1e4; continue; }
+        p[i * 3] = x; p[i * 3 + 1] = Y; p[i * 3 + 2] = z;
       }
       this.snowGeo.attributes.position.needsUpdate = true;
     }

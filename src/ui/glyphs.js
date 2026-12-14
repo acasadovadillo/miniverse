@@ -45,7 +45,7 @@ export const GLYPHS = {
   car_radio: 'M3 8h18v12H3zM17.4 3.6l.5 1.9L7.1 8.3l-.5-1.9zM12.5 14a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0zM5.5 11v1.6h5V11zM5.5 14.4V16h5v-1.6z',
 };
 // Each state of the weather (time.js WEATHER) → its glyph; by night a clear sky is the moon
-const SKY = { sol: 'sun', nubes: 'cloud', lluvia: 'rain', tormenta: 'storm', niebla: 'fog', nieve: 'snow', ventisca: 'snow' };
+const SKY = { sol: 'sun', nubes: 'cloud', lluvia: 'rain', tormenta: 'storm', niebla: 'fog', nieve: 'snow', ventisca: 'snow', granizo: 'storm', aguanieve: 'rain' };
 export const skyGlyph = (weather, night) => (night && weather === 'sol' ? 'moon' : SKY[weather] || 'cloud');
 
 export const glyph = (name, cls = '') => `<svg class="gl${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPHS[name] || ''}"/></svg>`;

@@ -6166,5 +6166,8 @@
  "time.moon.lastQuarter": "Last quarter",
  "time.moon.waningCrescent": "Waning crescent",
  "vehicle.autoLightsOn": "Headlights on by themselves: it is getting dark (L to switch them off)",
- "gui.pause.sun": "Sunrise {rise}, sunset {set}"
+ "gui.pause.sun": "Sunrise {rise}, sunset {set}",
+ "weather.name.granizo": "Hail",
+ "weather.name.aguanieve": "Sleet",
+ "weather.hail.start": "It's hailing: get under a roof until it passes"
 }

@@ -6496,5 +6496,8 @@
  "time.moon.lastQuarter": "Cuarto menguante",
  "time.moon.waningCrescent": "Luna menguante",
  "vehicle.autoLightsOn": "Faros encendidos solos: está oscureciendo (L para apagarlos)",
- "gui.pause.sun": "Amanece a las {rise}, anochece a las {set}"
+ "gui.pause.sun": "Amanece a las {rise}, anochece a las {set}",
+ "weather.name.granizo": "Granizo",
+ "weather.name.aguanieve": "Aguanieve",
+ "weather.hail.start": "Está granizando: ponte bajo techo hasta que pase"
 }

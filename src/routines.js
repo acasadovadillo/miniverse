@@ -39,7 +39,7 @@ const HOLIDAYS = new Set(['1-1', '1-6', '5-1', '8-15', '10-12', '11-1', '12-6', 
 // Their Sunday hours (the rest of the week, economy.js): shorter, never closed the whole day. The tavern's do not change
 export const SUNDAY_HOURS = { rosa: [10, 14], bruno: [10, 14], lia: [8, 13], dani: [10, 14] };
 const MARKET_OF = { bruno: 'market_a', lia: 'market_b' };
-const WET = new Set(['lluvia', 'tormenta', 'nieve']);
+const WET = new Set(['lluvia', 'tormenta', 'nieve', 'granizo', 'aguanieve']);
 
 // ---------- the calendar ----------
 export const weekdayOf = realDay => (((realDay + 4) % 7) + 7) % 7;   // 0 Sunday … 6 Saturday

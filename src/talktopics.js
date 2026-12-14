@@ -23,7 +23,7 @@ import { ITEMS, CROPS, FISH, itemNoun } from './items.js';
 import { GROW, MULCH_FROST, rateAt, seedOf } from './cropdata.js';
 import { SHOPS } from './economy.js';
 import { ORES } from './world/underground.js';
-import { DAY_MS } from './time.js';
+import { DAY_MS, wxKind } from './time.js';
 import { Profile } from './accounts.js';
 import { ihash } from './util.js';
 import { momentK, waterC } from './fishwater.js';
@@ -55,7 +55,8 @@ export const someOf = id => (has(`some.${id}`) ? noun('some', id) : thing(id));
 // "3 eggs", "20 de madera": a number of things as it is said
 export const countOf = (id, n) => (has(`npc.count.${id}`) ? t(`npc.count.${id}`, { n }) : t('npc.count.other', { n, item: thing(id) }));
 export const tierOf = hearts => (hearts >= 6 ? 'close' : hearts >= 2 ? 'friend' : 'acquaintance');
-const weatherOn = (game, realDay) => { const T = game.days; return realDay === T.realDay ? T.weather : T.weatherFor(realDay - T.base); };
+// (hail and sleet, time.js more weather, count as the storm and the rain they are: wxKind)
+const weatherOn = (game, realDay) => { const T = game.days; return realDay === T.realDay ? wxKind(T.weather) : T.weatherFor(realDay - T.base); };
 
 // ---------- mood ----------
 export function moodOf(id, realDay, game, f = game.neighbors?.friends?.[id]) {
@@ -72,7 +73,7 @@ export function moodOf(id, realDay, game, f = game.neighbors?.friends?.[id]) {
 export function tomorrowsWeather(game) {
   const T = game.days, lock = game.weatherLock;
   if (game.rules?.doDaylightCycle === false) return null;
-  if (lock && lock.until === null) return lock.w;
+  if (lock && lock.until === null) return wxKind(lock.w);
   if (lock && lock.until > Date.now() + (DAY_MS - T.now % DAY_MS)) return null;   // (it runs into tomorrow)
   return T.weatherFor(T.dayIndex + 1);
 }
@@ -106,7 +107,7 @@ export function talkContext(game, id, n) {
   const guest = !!game.live?.guest, me = Profile.id || 'yo';
   const ctx = {
     game, id, def, f, temper: def.temper, hour: T.hour, realDay: T.realDay, place: placeOf(id, n), hearts, tier: tierOf(hearts),
-    weather: T.weather, season: T.season, seasonId: SEASON_IDS[T.season], mood: moodOf(id, T.realDay, game, f), guest,
+    weather: wxKind(T.weather), season: T.season, seasonId: SEASON_IDS[T.season], mood: moodOf(id, T.realDay, game, f), guest,
     goal: n?.path?.length ? n.path[n.path.length - 1] : null,
     name: game.player?.name || '', sex: game.player?.look?.sex === 'chica' ? 'girl' : 'boy',
     others: ['nilo', ...N.people.map(p => p.id)].filter(o => o !== id),

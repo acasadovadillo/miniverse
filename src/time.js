@@ -12,6 +12,7 @@ import { lonOf, latOf, PLANET } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
 import { apagada } from './opciones.js';
+import { MoreWeather } from './moreweather.js';
 
 // (antes, un día duraba 20 minutos y empezaba a las 7: con eso se sabe en qué día iban las partidas de entonces)
 const OLD_DAY_LEN = 1200, OLD_START_HOUR = 7;
@@ -31,6 +32,17 @@ export const WEATHER = {
   nieve: { name: 'Nieve', icon: '❄', snow: true },
   ventisca: { name: 'Ventisca', icon: '🌨', snow: true, fog: true },   // (cerca de los polos, siempre)
 };
+// More weather (ROADMAP Phase 2 «Más tipos de clima», src/moreweather.js): hail (short bursts in a spring or summer storm
+// afternoon: white pellets that bounce, a rattle; harmless) and sleet (cold rain with wet snow near freezing: it wets as rain
+// and never settles). kind: the old weather it counts as where only the old ones are known (moods, talk).
+// ?masclima=0: neither exists, nor the weather by region or the afternoon's weather: the weather of before
+export const MORE_WEATHER = !apagada('masclima');
+if (MORE_WEATHER) Object.assign(WEATHER, {
+  granizo: { get name() { return tr('weather.name.granizo'); }, icon: '🧊', rain: 2, hail: true, kind: 'tormenta' },
+  aguanieve: { get name() { return tr('weather.name.aguanieve'); }, icon: '🌨', rain: 1, sleet: true, kind: 'lluvia' },
+});
+// The old weather a weather counts as (granizo a storm, aguanieve rain; the others, themselves)
+export const wxKind = w => WEATHER[w]?.kind || w;
 const weekdayOf = realDay => (((realDay + 4) % 7) + 7) % 7;   // (as routines.js: 0 Sunday)
 const POLAR = 86;   // a partir de esta latitud, ventisca
 // The moon's phases (ROADMAP Phase 2): the real lunar month, 29.53 days from a known new moon (6 January 2000, 18:14 UTC), on
@@ -69,7 +81,7 @@ export function sunTimesFor(realDay, lat, offH) {
   return S;
 }
 // Probabilidades de cada tiempo por estación (lo que sobra es sol)
-const CHANCES = [
+export const CHANCES = [
   [['lluvia', 0.28], ['tormenta', 0.05], ['niebla', 0.08], ['nubes', 0.15]],
   [['lluvia', 0.1], ['tormenta', 0.12], ['niebla', 0.03], ['nubes', 0.1]],
   [['lluvia', 0.28], ['tormenta', 0.07], ['niebla', 0.2], ['nubes', 0.15]],
@@ -114,6 +126,8 @@ export class TimeSystem {
     this.bolts = 0;          // how many bolts have struck (horse.js counts them: the flash is too short to look at, and may be off)
     this.nextBolt = 5;
     this.shown = -1; this.shownSky = '';
+    this.hereW = 'sol';      // (more weather: the weather where the player is, moreweather.js)
+    this.more = MORE_WEATHER ? new MoreWeather(this, CHANCES, seasonOf) : null;
   }
   // Jugando en el mundo de otro, su día 0 y su reloj (los manda su juego con la hora)
   get remote() { return this.game.live?.guest ? this.game.live.clockBase : null; }
@@ -128,7 +142,7 @@ export class TimeSystem {
   get here() { const p = this.game.player; return p && this.game.scene === this.game.world ? p : { x: 0, y: 30 }; }
   get localHour() { return this.hourAt(this.here.x); }
   get localSeason() { return latOf(this.here.y) < 0 ? (this.season + 2) % 4 : this.season; }
-  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.y)) > POLAR ? 'ventisca' : this.weather; }   // (lo que manda un op, también en los polos)
+  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
   get t() { return this.dayIndex + this.hour / 24; }                // (con decimales)
   get season() { return seasonOf(this.realDay).season; }
   get year() { return new Date(this.realDay * DAY_MS).getUTCFullYear(); }
@@ -189,7 +203,7 @@ export class TimeSystem {
 
   update(dt) {
     const g = this.game, rd = this.realDay;
-    if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); }
+    if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); if (this.more && !this.locked) this.more.tick(0, true); }
     if (g.world.gen.season !== this.localSeason) this.applySeason();   // (al cruzar el ecuador)
     // Amanece (ya jugando): un día nuevo, o los que han pasado sin jugar, cada uno con su tiempo
     if (rd > this.day && dt > 0) {
@@ -197,6 +211,7 @@ export class TimeSystem {
       for (let r = this.day + 1; r <= rd; r++) { this.weather = this.weatherFor(r - this.base); g.hook('onDay', r - this.base); }
       this.day = rd;
       this.weather = this.weatherFor(this.dayIndex);
+      if (this.more && !this.locked) this.more.tick(0, true);
       const first = this.dayOfSeason === 1 ? ' · ¡Empieza ' + SEASONS[this.season].toLowerCase() + '!' : '';
       if (n > 1 && !g.live.guest) hud.toast(`Han pasado ${n} días desde la última vez · ${SEASONS[this.season]}, día ${this.dayOfSeason}${first} · ${this.info.name}`);
       else if (n === 1) hud.big({ title: tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.season) }), sub: `${this.info.name}${first}`, kind: 'world', line: `${SEASONS[this.season]}, día ${this.dayOfSeason}${first} · ${this.info.name}` });
@@ -206,7 +221,14 @@ export class TimeSystem {
     const lock = g.weatherLock;
     if (lock && lock.until !== null && Date.now() >= lock.until) g.weatherLock = null;
     if (g.weatherLock && WEATHER[g.weatherLock.w]) { this.weather = g.weatherLock.w; this.locked = true; }
-    else if (this.locked) { this.locked = false; this.weather = this.weatherFor(this.dayIndex); }
+    else if (this.locked) { this.locked = false; this.weather = this.weatherFor(this.dayIndex); this.more?.tick(0, true); }
+    if (this.more && !this.locked) {
+      this.more.tick(dt, dt === 0);
+      // (hail coming: said once, outdoors)
+      const hail = this.hereW === 'granizo';
+      if (hail && !this.hailSaid && !g.indoors && g.scene === g.world && dt > 0) hud.toast(tr('weather.hail.start'));
+      this.hailSaid = hail;
+    }
     // /gamerule doDaylightCycle false: el reloj se queda a la hora que era (lo lleva quien lleva el mundo)
     if (g.rules.doDaylightCycle === false && !g.live.guest) {
       if (g.frozenHour == null) g.frozenHour = this.hour;
@@ -219,6 +241,8 @@ export class TimeSystem {
     // (in a vehicle with its windows up, carcabin.js: on its roof, a patter, as on a glass roof)
     const w = this.info, cab = !!g.player?.pose?.shelter?.shut, outside = !g.indoors && !cab, roof = g.underGlass || cab;
     Audio.rain(w.rain && (outside || roof) ? w.rain : 0, !outside && roof);
+    // (hail: a rattle on the ground, on the roof over one's head, or muffled on the house's roof)
+    if (MORE_WEATHER) Audio.hail(!w.hail ? 0 : outside || roof ? 1 : g.indoors && g.scene === g.world ? 0.45 : 0, !outside);
     Audio.quietBirds = this.isNight() || !!w.rain || !!w.snow;
     if (w.rain === 2 && (outside || roof)) {
       this.nextBolt -= dt;

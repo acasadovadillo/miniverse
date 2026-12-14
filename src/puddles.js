@@ -87,20 +87,21 @@ export class Puddles {
   }
   // One stretch of h hours of weather wName at local hour lh (season s) from wetness W
   stepW(W, wName, lh, s, h) {
-    const up = RAIN_UP[wName === 'tormenta' ? 2 : wName === 'lluvia' ? 1 : 0];
+    const up = RAIN_UP[wName === 'tormenta' || wName === 'granizo' ? 2 : wName === 'lluvia' || wName === 'aguanieve' ? 1 : 0];   // (hail and sleet: time.js more weather)
     if (up) return Math.min(1, W + up * h);
     const k = (DRY[wName] ?? DRY.nubes) * SEASON_DRY[s] * (lh >= 7 && lh < 20 ? 1 : NIGHT_DRY);
     return Math.max(0, W - k * h);
   }
   // The wetness now at longitude x: the last BACK days and today up to now, an hour at a time, each day with its weather
-  wetness(T, x) {
-    const today = T.dayIndex, hourNow = T.hour, lon = lonOf(x) / 15, s = T.localSeason;
+  // (more weather, time.js: hour by hour the weather of the place, its afternoon, its biome; y: where, then)
+  wetness(T, x, y = T.here.y) {
+    const today = T.dayIndex, hourNow = T.hour, lon = lonOf(x) / 15, s = T.localSeason, M = T.more;
     let W = 0;
     for (let d = today - BACK; d <= today; d++) {
-      const w = d <= 0 ? 'sol' : T.weatherFor(d), end = d === today ? hourNow : 24;
+      const day = d <= 0 ? 'sol' : T.weatherFor(d), end = d === today ? hourNow : 24;
       for (let h = 0; h < end; h++) {
         const len = Math.min(1, end - h), lh = (((h + len / 2 + lon) % 24) + 24) % 24;
-        W = this.stepW(W, w, lh, s, len);
+        W = this.stepW(W, M && d > 0 ? M.weatherAt(d + Math.floor((h + len / 2 + lon) / 24), lh, x, y) : day, lh, s, len);
       }
     }
     return W;

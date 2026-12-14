@@ -53,7 +53,8 @@ export function roomFire(room, fireD) {
 // By localSeason (art/seasons.js order: spring, summer, autumn, winter)
 export const SEASON_C = [0, 8, -1, -8];
 // By weather id (time.js WEATHER). nieve also caps airC at TEMP.snowCap
-export const WEATHER_C = { sol: 0, nubes: -1, lluvia: -3, tormenta: -4, niebla: -2, nieve: -6, ventisca: -15 };
+export const WEATHER_C = { sol: 0, nubes: -1, lluvia: -3, tormenta: -4, niebla: -2, nieve: -6, ventisca: -15, granizo: -6, aguanieve: -5 };
+const SLEET_CAP = 3;   // (sleet, time.js more weather: near freezing, airC at most this)
 const SNOWING = new Set(['nieve', 'ventisca']);
 const clamp01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -74,6 +75,7 @@ export function feelOf(env, out = {}) {
   else {
     air = T.base + (env.Tl - T.tlRef) * T.tlScale + (SEASON_C[env.season] || 0) + T.dayAmp * Math.cos((2 * Math.PI * (env.hour - T.warmHour)) / 24) + (WEATHER_C[env.weather] || 0);
     if (SNOWING.has(env.weather)) air = Math.min(air, T.snowCap);
+    else if (env.weather === 'aguanieve') air = Math.min(air, SLEET_CAP);
     if (env.glass !== undefined) air += env.glass;
     else if (env.indoors) air += (T.indoorC - air) * (env.pull ?? T.indoorPull);
   }

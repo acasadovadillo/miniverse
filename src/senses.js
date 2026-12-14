@@ -39,8 +39,8 @@ export const EVENT_S = 1, ARROW_R = 6;
 const GROUND = { [B.MEADOW]: 0.9, [B.FOREST]: 1, [B.PINES]: 1, [B.SWAMP]: 1, [B.SNOW]: 1.2, [B.ICE]: 1.1, [B.ROCKY]: 1, [B.BEACH]: 0.8, [B.DESERT]: 0.8 };
 // (season: 2 is the autumn, with its dry leaves; hard: a path, a floor or the village; wading: water under the feet)
 export const groundNoise = (biome, season, hard, wading) => (wading ? 1.3 : hard ? 0.7 : biome === B.FOREST && season === 2 ? 1.4 : GROUND[biome] ?? 0.9);
-export const weatherNoise = w => (w === 'lluvia' ? 0.6 : w === 'tormenta' || w === 'ventisca' ? 0.4 : 1);
-export const weatherSight = w => ({ niebla: 0.5, lluvia: 0.75, tormenta: 0.6, nieve: 0.8, ventisca: 0.4 }[w] ?? 1);
+export const weatherNoise = w => (w === 'lluvia' || w === 'aguanieve' ? 0.6 : w === 'tormenta' || w === 'ventisca' || w === 'granizo' ? 0.4 : 1);
+export const weatherSight = w => ({ niebla: 0.5, lluvia: 0.75, tormenta: 0.6, nieve: 0.8, ventisca: 0.4, granizo: 0.55, aguanieve: 0.7 }[w] ?? 1);
 export const woods = biome => biome === B.FOREST || biome === B.PINES;
 // The light to see by: 1 by day, 0.75 as the sun rises or sets and `night` with the stars (the hour where it is; S, that
 // place's sunrise and sunset, time.js sunTimes: by default the old 6:00 and 20:00)

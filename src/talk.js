@@ -46,7 +46,7 @@ const DANGER_R = 8, PARTNER_R = 3, BOW_COS = Math.cos(15 * Math.PI / 180);
 const THINK_S = 0.9, POINT_S = 1.2, STAY = 1.8, HANDOFF_S = 1.1;
 const HERE = 7, SEEN = 60;                    // tiles: who is this near is not asked about; how far a player is seen
 const SLOW = 0.25;                            // s between two looks at what is dearer (danger, schedule…)
-const WET = ['lluvia', 'tormenta', 'nieve'];
+const WET = ['lluvia', 'tormenta', 'nieve', 'granizo', 'aguanieve'];
 export const lineTime = text => Math.max(2.2, Math.min(6, 1.8 + text.length / 18));   // s a line stays
 // Their gesture is as big as their character
 const AMP = { cheerful: 1, kind: 0.8, wry: 0.6, gruff: 0.4, shy: 0.3 };

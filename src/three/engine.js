@@ -359,7 +359,7 @@ export class View3D {
     const flash = days?.flash || 0;
     this.sunDir = day && night < 0.9 ? sunDir : moonDir;
     this.skyU.night.value = night;
-    this.skyU.cloudy.value = rain ? 1 : info.name === 'Nubes' || game.days?.weather === 'nubes' ? 0.75 : 0.3;
+    this.skyU.cloudy.value = rain ? 1 : info.name === 'Nubes' || (game.days?.more ? game.days.weatherHere : game.days?.weather) === 'nubes' ? 0.75 : 0.3;   // (more weather: the clouds where one is)
     this.skyU.sunDir.value.copy(day ? sunDir : moonDir);
     // (la luna sale poco a poco al cambiar de dirección: a las 20:30 ya es casi de noche y su disco no salta de golpe, ni en el
     // cielo ni en el agua; al amanecer se va igual)
@@ -371,7 +371,7 @@ export class View3D {
     this.skyU.moonPhase.value = phase; this.skyU.moonLit.value = lit;
     this.moonK = MOON_PHASES && days ? 1 + (0.7 + 0.42 * lit - 1) * this.skyU.moon.value : 1;
     this.night = night;
-    this.weather = { rain: indoors ? 0 : rain, snow: !indoors && snow };
+    this.weather = { rain: indoors ? 0 : rain, snow: !indoors && snow, hail: !indoors && !!info.hail, sleet: !indoors && !!info.sleet };   // (hail, sleet: time.js more weather)
     this.fogNow = fog && !indoors;
     // La luz de la tabla de look.js, mezclada según la hora y el tiempo. Dentro de casa, la luz del cielo
     // y su reflejo a la mitad: mandan las luces cálidas

@@ -527,7 +527,7 @@ export class Gathering {
     if (g.scene !== w || !WORMY.has(w.gen.biomeAt(x, y)) || this.turned.has(`${tx},${ty}`)) return;
     this.turned.add(`${tx},${ty}`);   // (digging and filling the same tile again and again finds no more)
     if (this.turned.size > 400) this.turned.delete(this.turned.values().next().value);
-    const damp = g.days?.weatherHere === 'lluvia' || g.days?.weatherHere === 'tormenta' || [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => w.water(x + dx, y + dy));
+    const damp = !!g.days?.info?.rain || [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => w.water(x + dx, y + dy));
     this.spawnDrops({ x, y }, { drops: [['worm', 1, 2, WORM_P * (damp ? 2 : 1)]] });
   }
 

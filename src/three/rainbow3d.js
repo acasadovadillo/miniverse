@@ -16,7 +16,7 @@ const R = 100, TH0 = 39, TH1 = 54.5, NT = 8, NP = 96;   // (radius, the band's i
 const FADE_IN = 20, FADE_OUT = 150;                      // seconds
 const ramp = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const env = (t, dur) => (t < 0 || t > dur ? 0 : Math.min(1, t / FADE_IN) * Math.min(1, (dur - t) / FADE_OUT));
-const RAINY = w => w === 'lluvia' || w === 'tormenta';
+const RAINY = w => w === 'lluvia' || w === 'tormenta' || w === 'granizo' || w === 'aguanieve';
 
 function ringGeometry() {
   const pos = [], idx = [];

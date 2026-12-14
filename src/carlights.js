@@ -128,7 +128,7 @@ export class CarLights {
   murky(was) {
     const d = this.game.days;
     if (!d?.darkness) return false;
-    if (d.weatherHere === 'niebla' || d.info?.fog) return true;
+    if (d.weatherHere === 'niebla' || d.info?.fog || d.info?.hail) return true;   // (and a burst of hail: more weather)
     return d.darkness() >= (was ? AUTO_OFF : AUTO_ON);
   }
   // A toot that counts: in the village or at night, too many cost a little reputation (at most HONK_CAP a day)
