@@ -7355,5 +7355,21 @@
  "hamlet.rumour.trade_short": "En {place}, al {dir} de aquí, venden {cheap, lower} barato, y ahora mismo andan cortos de {want, lower}: lo pagan bien. Su día de mercado es el {day}.",
  "traveller.opt.cargo": "¿Qué llevas?",
  "traveller.cargo": ["{what, Lower}, de {from} a {to}. Ese es mi oficio: llevar lo que a uno le sobra adonde falta.", "Una carga de {what, lower} para {to}. La recogí en {from}."],
- "traveller.cargo.late": ["{what, Lower} para {to}, y con retraso: {why}. Allí lo estarán esperando.", "Una carga de {what, lower} de {from}. Perdí un día con {why}, y en {to} les falta."]
+ "traveller.cargo.late": ["{what, Lower} para {to}, y con retraso: {why}. Allí lo estarán esperando.", "Una carga de {what, lower} de {from}. Perdí un día con {why}, y en {to} les falta."],
+ "gui.settings.row.voices_only": "Volumen de voces",
+ "gui.settings.desc.voices_only": "La gente que habla, murmura y ríe a tu alrededor.",
+ "gui.settings.row.ambience": "Volumen del ambiente",
+ "gui.settings.desc.ambience": "El viento, las hojas, los ríos y el mar, la lluvia, el granizo y los truenos, los pájaros, los grillos y los búhos.",
+ "gui.settings.row.ui_volume": "Volumen de la interfaz",
+ "gui.settings.desc.ui_volume": "Los clics de los menús y el sonido suave de los avisos. Sonidos de los menús, en Interfaz, los quita del todo.",
+ "gui.settings.row.detail": "Detalle",
+ "gui.settings.row.detail.normal": "Normal",
+ "gui.settings.row.detail.low": "Bajo",
+ "gui.settings.desc.detail": "En Bajo, el mapa con menos resolución, los árboles lejanos y el pelo más sencillos, la hierba hasta menos distancia y sin reflejos. Va más ligero en gráficas modestas.",
+ "gui.settings.row.baked_ao": "Sombreado suave",
+ "gui.settings.desc.baked_ao": "El pie de las paredes, los aleros, los muebles y lo que queda debajo de algo se oscurecen un poco; se calcula una vez al levantar el terreno.",
+ "gui.settings.row.contact_shadow": "Sombras de contacto",
+ "gui.settings.desc.contact_shadow": "El suelo se oscurece un poco al pie de los muros, bajo las mesas, junto a las rocas y bajo los árboles, para que nada parezca flotar.",
+ "gui.settings.needs_reload": "Se aplica al volver a cargar el juego.",
+ "gui.settings.reload_pending": "Cambiado: vuelve a cargar el juego para verlo."
 }

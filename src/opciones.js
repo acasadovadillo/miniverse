@@ -10,6 +10,19 @@
 // ?relieve-max=N (cuántos bloques del relieve se guardan), que no son volver a lo de antes.
 // También en los hilos: cada uno lee la dirección con la que se creó (terrain.js le pasa al del suelo lo que le toca)
 const RAW = (() => { try { return new URLSearchParams(globalThis.location?.search || ''); } catch { return new URLSearchParams(); } })();
+// The address as it came (before the options menu adds its own: below), to tell what the address forces from what was chosen
+const URL_RAW = new URLSearchParams(RAW);
+// optionsplus (Settings › Display, «needs a reload»): the graphics that are read once at start and only came by the address
+// (?q=low, ?ao=0, ?contacto=0) are also chosen in the menu, saved with the settings (settings.js detail, bakedAo, contactShadow)
+// and put here as if they came in the address, unless it already brings them. Only in a page (not in a thread or the server)
+if (RAW.get('optionsplus') !== '0' && RAW.get('opcionesmenu') !== '0' && typeof document !== 'undefined') {
+  try {
+    const s = JSON.parse(globalThis.localStorage?.getItem('pueblo-brotes:ajustes') || '{}') || {};
+    if (s.detail === 'low' && !RAW.has('q')) RAW.set('q', 'low');
+    if (s.bakedAo === false && !RAW.has('ao')) RAW.set('ao', '0');
+    if (s.contactShadow === false && !RAW.has('contacto')) RAW.set('contacto', '0');
+  } catch { /* (the address alone, as before) */ }
+}
 // (cada parte, con el valor que tenía antes para lo mismo)
 // Plan D (status bars and diving, docs/planes/gta/PLAN-D-barras-buceo.md), each with ?x=0: sed (thirst stays full, its
 // row hidden), cansancio (rest stays 100, no stamina cap), aguante (stamina: unlimited sprint, no row), buceo (no diving
@@ -149,7 +162,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null, mando: null, telefono: null, bloom: null, casasaldea: null, herramientagastada: null, mapapapel: null, soltarfisica: null, rutinas: null, garaje: null, historia: null, reflejos: null, ao: null, gradacion: null, alquiler: null, tale4: null, panaderia: null, viajerapido: null, alquilarnpc: null, comercioaldeas: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null, mando: null, telefono: null, bloom: null, casasaldea: null, herramientagastada: null, mapapapel: null, soltarfisica: null, rutinas: null, garaje: null, historia: null, reflejos: null, ao: null, gradacion: null, alquiler: null, tale4: null, panaderia: null, viajerapido: null, alquilarnpc: null, comercioaldeas: null, optionsplus: null };
 // The main story, chapters 1 «The empty house», 2 «The lantern on the cliff» and 3 «The race to Vallescuro» (ROADMAP «Historia principal seria», src/mainstory.js): historia (?historia=0: no chapter starts, is offered in a talk, marked or shown in the journal, as before; one in a save is kept)
 // Renting (ROADMAP «Mercado inmobiliario › Pisos», src/rent.js, src/world/flat.js): alquiler (?alquiler=0: the inn's room only for a night, Bruno's house with no flat upstairs and no rent on the phone's clock, as before; a lease in a save is not written back while it is off)
 // Letting a house to an NPC (ROADMAP «Alquilar a NPC», src/rentout.js): alquilarnpc (?alquilarnpc=0: your hamlet house's board only sells it back, nobody asks to rent it, no tenant, no rent and nothing locked, as before; a save's leases are kept)
@@ -286,6 +299,10 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // ROADMAP «Corrección de color», «Niveles de calidad»: gradacion (?gradacion=0: the tone curve alone and the presets as before; with it, a colour grade by hour and weather in three/look.js, and grass density and shadow reach per preset: settings.js)
 // The village bakery (src/bakery.js): panaderia (?panaderia=0: no bakery, no baker, no bread oven to build, as before)
 // ROADMAP FASE 6 «Comercio entre ellos»: comercioaldeas (?comercioaldeas=0: hamlet prices are hamletlife.js's fixed factors, as before; with it, each hamlet's stock moves with a daily trader to and from the village and its prices follow it: src/hamlettrade.js)
+// Options menu leftovers (ROADMAP FASE 6 «Menú de opciones»): optionsplus (?optionsplus=0: as before: the voices & ambience volume
+// still carries the ambience, no ambience nor interface volume, and detail, baked shading and contact shadows only by the address;
+// with it, ambience and interface buses of their own in audio.js and those three in Settings › Display, applied on reload)
+// Whether the address itself brings it (not the options menu: see URL_RAW)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

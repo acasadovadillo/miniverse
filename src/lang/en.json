@@ -7010,5 +7010,21 @@
  "hamlet.rumour.trade_short": "In {place}, {dir} of here, {cheap, lower} goes cheap, and they're short of {want, lower} just now: they'll pay well for it. Their market day is {day}.",
  "traveller.opt.cargo": "What are you carrying?",
  "traveller.cargo": ["{what, Lower}, from {from} to {to}. That's my trade: what one place has left over, where it's missing.", "A load of {what, lower} for {to}. I picked it up in {from}."],
- "traveller.cargo.late": ["{what, Lower} for {to}, and late: {why}. They'll be waiting for it.", "A load of {what, lower} from {from}. I lost a day with {why}, and in {to} they're short of it."]
+ "traveller.cargo.late": ["{what, Lower} for {to}, and late: {why}. They'll be waiting for it.", "A load of {what, lower} from {from}. I lost a day with {why}, and in {to} they're short of it."],
+ "gui.settings.row.voices_only": "Voices volume",
+ "gui.settings.desc.voices_only": "People talking, murmuring and laughing around you.",
+ "gui.settings.row.ambience": "Ambience volume",
+ "gui.settings.desc.ambience": "Wind, leaves, rivers and the sea, rain, hail and thunder, birds, crickets and owls.",
+ "gui.settings.row.ui_volume": "Interface volume",
+ "gui.settings.desc.ui_volume": "Menu clicks and the soft sounds of notices. Menu sounds in Interface turns them off altogether.",
+ "gui.settings.row.detail": "Detail",
+ "gui.settings.row.detail.normal": "Normal",
+ "gui.settings.row.detail.low": "Low",
+ "gui.settings.desc.detail": "Low uses a smaller map picture, simpler distant trees and hair, shorter grass reach and no reflections. Lighter on modest graphics.",
+ "gui.settings.row.baked_ao": "Soft shading",
+ "gui.settings.desc.baked_ao": "Wall feet, eaves, furniture and what stands under something are a little darker, worked out once as the land is built.",
+ "gui.settings.row.contact_shadow": "Contact shadows",
+ "gui.settings.desc.contact_shadow": "The ground darkens a little at the foot of walls, under tables, beside rocks and under the trees, so nothing seems to float.",
+ "gui.settings.needs_reload": "It takes effect when the game is reloaded.",
+ "gui.settings.reload_pending": "Changed: reload the game to see it."
 }

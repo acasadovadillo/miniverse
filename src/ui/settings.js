@@ -10,7 +10,7 @@
 import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
-import { apagada, opcion } from '../opciones.js';
+import { apagada, opcion, enUrl } from '../opciones.js';
 import { FE, tabStrip, list, optionRow, legend, ring, paneNav } from './frontend.js';
 import { skinNow, accentOf, ACCENTS, ACCENT_IDS, ROUTE_COLOURS } from './skin.js';
 import { MODES, miniMode } from './minimap.js';
@@ -32,6 +32,12 @@ const volume = key => ({ bar: true, get: () => Math.round(Settings.v[key] * 100)
 // The options menu (ROADMAP FASE 6; ?opcionesmenu=0 hides these rows, as before: settings.js)
 const MENU = () => !apagada('opcionesmenu');
 const PAD = () => !apagada('mando');
+// Its leftovers (?optionsplus=0: none of these, as before): the ambience's and the interface's volumes, and three graphics that are
+// read once at start (detail, baked shading, contact shadows: opciones.js), whose line says a reload is needed, or is pending.
+// The address decides over them (?q=low, ?ao=0, ?contacto=0: the row cannot be changed)
+const MIX = () => MENU() && !apagada('optionsplus');
+const onReload = (id, now) => () => `${t('gui.settings.desc.' + id)} ${t(now() ? 'gui.settings.needs_reload' : 'gui.settings.reload_pending')}`;
+const LOW_NOW = opcion('q') === 'low', AO_NOW = !apagada('ao'), CONTACT_NOW = !apagada('contacto');   // (what this start runs with)
 export const settingsRows = {
   game: [
     // (its heading in both languages: whoever finds the game in one they do not read knows where it is. English is still
@@ -59,13 +65,20 @@ export const settingsRows = {
     // The near things in glass, metal, car paint and water (three/reflect3d.js: a cube of 64 or 128 px; ?reflejos=0 or ?q=low:
     // no row, none). R: back to what the people's quality brings (the presets set it too)
     { id: 'refl', group: G + 'graphics', key: 'refl', values: vals('refl', ...Object.keys(REFL_SIZE)), get: () => reflOf(Settings.v),
-      onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && new URLSearchParams(location.search).get('q') !== 'low' },
+      onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && opcion('q') !== 'low' },
     // Quality levels (?gradacion=0: no rows, as before): how much grass (new chunks take it as they are built) and how far the
     // sun's shadows reach. R: back to what the people's quality brings (the presets set them too)
     { id: 'grass', group: G + 'graphics', key: 'grass', values: vals('grass', ...Object.keys(GRASS_Q)), get: () => grassOf(Settings.v),
       onReset: () => { delete Settings.v.grass; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
     { id: 'shadow_dist', group: G + 'graphics', key: 'shadowDist', values: vals('shadow_dist', ...Object.keys(SHADOW_K)), get: () => shadowOf(Settings.v),
       onReset: () => { delete Settings.v.shadowDist; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
+    // (read once at start: they take effect on the next reload)
+    { id: 'detail', group: G + 'graphics', key: 'detail', values: vals('detail', 'normal', 'low'), get: () => (Settings.v.detail === 'low' ? 'low' : 'normal'), def: 'normal',
+      desc: onReload('detail', () => (Settings.v.detail === 'low') === LOW_NOW), off: forced('q', () => enUrl('q')), show: MIX },
+    { id: 'baked_ao', group: G + 'graphics', key: 'bakedAo', get: () => Settings.v.bakedAo !== false, def: true,
+      desc: onReload('baked_ao', () => (Settings.v.bakedAo !== false) === AO_NOW), off: forced('ao', () => enUrl('ao')), show: MIX },
+    { id: 'contact_shadow', group: G + 'graphics', key: 'contactShadow', get: () => Settings.v.contactShadow !== false, def: true,
+      desc: onReload('contact_shadow', () => (Settings.v.contactShadow !== false) === CONTACT_NOW), off: forced('contacto', () => enUrl('contacto')), show: MIX },
     { id: 'fps_cap', group: G + 'graphics', key: 'fpsCap', values: FPS_CAPS.map(n => [n, n ? () => t(R + 'fps_cap.n', { n }) : R + 'fps_cap.off']), get: () => (FPS_CAPS.includes(+Settings.v.fpsCap) ? +Settings.v.fpsCap : 0), show: MENU },
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves
@@ -116,7 +129,11 @@ export const settingsRows = {
     { id: 'music', group: G + 'volume', ...volume('music') },
     { id: 'sfx', group: G + 'volume', ...volume('sfx') },
     // Voices and ambience: murmurs, laughs, birds, crickets and the ambience beds, apart from the effects (audio.js)
-    { id: 'voices', group: G + 'volume', ...volume('voices'), show: MENU },
+    { id: 'voices', group: G + 'volume', ...volume('voices'), show: MENU,
+      label: () => t(MIX() ? 'gui.settings.row.voices_only' : 'gui.settings.row.voices'), desc: () => t(MIX() ? 'gui.settings.desc.voices_only' : 'gui.settings.desc.voices') },
+    // (with optionsplus the ambience, birds, rain and wind included, and the menus' and notices' sounds have their own: audio.js)
+    { id: 'ambience', group: G + 'volume', ...volume('ambience'), show: MIX },
+    { id: 'ui_volume', group: G + 'volume', ...volume('uiVolume'), show: MIX },
   ],
 };
 const say = x => (typeof x === 'function' ? x() : t(x));
