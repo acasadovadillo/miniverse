@@ -128,6 +128,7 @@ export class HamletHouses {
   signText(s) { return this.mine(s) ? t('hhouse.sign_yours') : t('hhouse.sign_sale', { n: s.price }); }
   action(s) {
     const own = this.mine(s);
+    if (own && this.game.rentout?.on) return this.game.rentout.boardAction(own);   // (let it, or sell it: rentout.js)
     if (own) return { text: t('hhouse.action_yours'), run: () => { this.offerSell(own).catch(e => reportFault(e, 'HamletHouses.sell')); } };
     return { text: t('hhouse.action_buy', { n: s.price }), run: () => { this.offer(s, t('lots.sign')).catch(e => reportFault(e, 'HamletHouses.offer')); } };
   }
@@ -180,10 +181,12 @@ export class HamletHouses {
   }
   // (hamletfolk.js talkTo) The first time one talks to a resident: the house for sale there, and the offer
   async folkTalk(poi, who) {
-    if (!this.on || who.toldSale) return;
+    if (!this.on) return;
+    const s = this.saleAt(poi), own = s && this.mine(s);
+    if (own) { await this.game.rentout?.folkTalk(own, who); return; }   // (yours: its tenant, or one who would rent it, rentout.js)
+    if (who.toldSale) return;
     who.toldSale = true;
-    const s = this.saleAt(poi);
-    if (!s || this.mine(s)) return;
+    if (!s) return;
     await hud.say(who.name, [t('hhouse.folk_tell', { n: s.price })], { e: who });
     await this.offer(s, who.name);
   }
