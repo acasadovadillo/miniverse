@@ -163,11 +163,11 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Conejos salvajes (hoy solo de granja o plaga) (hecho 2026-12-14: src/fauna2.js)
   - [x] Águilas (hecho 2026-12-14: src/aves2.js)
   - [x] Gaviotas (hecho 2026-12-14: src/fauna2.js)
-  - [ ] Cangrejos vivos (hoy solo como captura)
+  - [x] Cangrejos vivos (hoy solo como captura) (hecho 2026-12-14: src/reptiles.js)
   - [ ] Peces visibles nadando (hoy solo como captura)
   - [ ] Delfines
-  - [ ] Serpientes
-  - [ ] Escorpiones
+  - [x] Serpientes (hecho 2026-12-14: src/reptiles.js)
+  - [x] Escorpiones (hecho 2026-12-14: src/reptiles.js)
   - [ ] Monos
   - [x] Loros (hecho 2026-12-14: src/aves2.js, en zonas cálidas)
   - [x] Base para animales que vuelan y que nadan a la vista, con instancias o LOD (hecho 2026-12-14: src/fauna2.js y three/fauna3d.js)
