@@ -98,7 +98,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Charlar entre ellos (ya existe: src/chatter.js)
   - [x] Reaccionar al jugador (ya existe: src/social.js, src/remarks.js, src/stealth.js)
   - [x] Reaccionar a vehículos (hecho 2026-12-14: src/carreact.js)
-- [ ] Sonidos que faltan
+- [x] Sonidos que faltan (todos hechos 2026-12-14)
   - [x] Esqueletos (hecho 2026-12-14: src/monstersounds.js)
   - [x] Slimes (y murciélagos) (hecho 2026-12-14: src/monstersounds.js)
   - [x] Caballos (ya existe: src/audio.js neigh, snort, hooves)
