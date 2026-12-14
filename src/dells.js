@@ -345,3 +345,26 @@ export function pondLevel(dells, x, y) {
   const d = dells?.pondOf(x, y);
   return d ? d.pond.lv : NaN;
 }
+
+// Ice on a dell's pond: still and shallow, it freezes over once the days there have been freezing. From the field's climate
+// at its place (farm.js fieldAt, fieldclimate.js: the day's mean, the same constants as the body's air): frozen while the
+// mean of the day before and of today stands at or under ICE_C, so one hard night alone does not do it and a mild day thaws
+// it again. Worked out once a day per dell (d.iceDay, d.ice: nothing saved; the clock and the weather are the shared ones).
+// Its top stands at the water's level (d.pond.lv): walked on there (entities.js, through needs.js pondIce), neither drunk
+// from nor filled at (needs.js waterKind 'ice'), drawn as ice (three/ponds3d.js). Off with the dells (?relieve=0)
+const ICE_C = 0;                  // °C: the mean of the last two days at or under this, and the pond is frozen over
+const ICE_DAY = {};               // (fieldAt's out: no object per look)
+export function pondFrozen(game, d) {
+  const F = game?.farm, day = F?.fieldAt ? F.today : NaN;
+  if (!d?.pond || !Number.isFinite(day)) return false;
+  if (d.iceDay !== day) {
+    const a = F.fieldAt(day - 1, d.x, d.y, ICE_DAY).mean, b = F.fieldAt(day, d.x, d.y, ICE_DAY).mean;
+    d.iceDay = day; d.ice = (a + b) / 2 <= ICE_C;
+  }
+  return d.ice;
+}
+// Is the pond at (x, y) frozen over? (false where there is none)
+export function pondIceAt(game, x, y) {
+  const d = game?.dells?.pondOf(x, y);
+  return !!d && pondFrozen(game, d);
+}

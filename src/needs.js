@@ -28,6 +28,7 @@ import { apagada } from './opciones.js';
 import { B } from './world/biomes.js';
 import { WATER_Y } from './world/planet.js';
 import { aabb } from './world/fit.js';
+import { pondFrozen, pondIceAt } from './dells.js';
 
 // ---------- constants (§2.1) ----------
 export const THIRST_MAX = 20, DRY = 4, DRY_IDLE = 120;        // half-units like hunger; idle: 1 unit per 120 s (empty in 40 min)
@@ -104,6 +105,7 @@ export class Needs {
     this.ftype = new Map();     // (the same tiles' water type, fishwater.js, or 'pozo': for foulAt; cleared with fresh)
     this.freshAt = 0;
     this.aim = null;            // { frame, hit }: the water under the cursor this frame (waterAim)
+    this.iceFn = (x, y) => pondIceAt(this.game, x, y);   // (the player's pondIce: a dell's pond frozen over is walked on, entities.js)
     // (the URL switches of src/opciones.js: ?sed=0, ?cansancio=0, ?aguante=0)
     this.off = { thirst: apagada('sed'), rest: apagada('cansancio'), stamina: apagada('aguante'), sick: apagada('enfermar') };
   }
@@ -159,6 +161,7 @@ export class Needs {
 
   update(dt) {
     const g = this.game, p = g.player;
+    if (p && p.pondIce !== this.iceFn) p.pondIce = this.iceFn;
     // 1. Mode: creative, spectator (the world server too) or no player: everything full
     if (!p || !this.survival) { this.fill(); return; }
     // 2. Busy (dialogue, the sleep fade, death, a jump in the dark): stamina comes back, nothing drains
@@ -398,17 +401,20 @@ export class Needs {
   // Is the water at world point (x, y) fresh? A well, or fishing.waterType not 'mar', not 'hielo', not null (dug canals
   // take their source's type through floodSrc). Cached per tile for a moment: the climate call runs once per tile
   isFresh(x, y) { return this.waterKind(x, y) === 'fresh'; }
-  // 'fresh', 'salt' or null (land, ice, or not in the world), cached per tile for FRESH_TTL s (a few tiles at most:
-  // the cursor, the tiles ahead, where a swimmer floats)
+  // 'fresh', 'salt', 'ice' (a dell's pond frozen over: dells.js pondFrozen) or null (land, the ice land, or not in the
+  // world), cached per tile for FRESH_TTL s (a few tiles at most: the cursor, the tiles ahead, where a swimmer floats). A
+  // dell's pond is asked per point, never cached: its bank tiles are part water, part dry ground
   waterKind(x, y) {
     const g = this.game, w = g.world;
     if (!w || g.scene !== w) return null;
     if (!this.fresh || Math.abs(g.time - this.freshAt) > FRESH_TTL || this.fresh.size > 32) { this.fresh = new Map(); this.ftype.clear(); this.freshAt = g.time; }
     const k = `${Math.floor(x)},${Math.floor(y)}`;
+    // (a pond in a dell: still water, dells.js; never in the world's water, so no other answer for that point)
+    const pd = g.dells?.pondOf(x, y);
+    if (pd && pd.pond.lv - g.dells.groundIn(pd, x, y) > POND_MIN) { this.ftype.set(k, 'estanque'); return pondFrozen(g, pd) ? 'ice' : 'fresh'; }
     let v = this.fresh.get(k);
     if (v !== undefined) return v;
     if (w.wellAt?.(x, y)) { v = 'fresh'; this.ftype.set(k, 'pozo'); }
-    else if (g.dells?.pondDepth(x, y) > POND_MIN) { v = 'fresh'; this.ftype.set(k, 'estanque'); }   // (a pond in a dell: still water, dells.js)
     else {
       const type = g.fishing?.waterType(x, y);
       v = !type || type === 'hielo' ? null : type === 'mar' ? 'salt' : 'fresh';
@@ -457,6 +463,8 @@ export class Needs {
     if (this.thirst > DRINK_OFFER * THIRST_MAX && !this.drinking) return null;
     const hit = this.waterAim(p);
     if (!hit || (hit.kind === 'salt' && p.swim)) return null;
+    // (a dell's pond frozen over: neither drunk from nor scrubbed at; the ice is not broken here)
+    if (hit.kind === 'ice') return [{ kind: 'sys', box: { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.02, y1: hit.lv + 0.06, abs: true }, act: () => ({ text: t('needs.pond_frozen'), run: () => Audio.error() }) }];
     // (a swimmer with a find in reach: the slab at the surface would cover it; E on nothing aimed still drinks, swimAction)
     if (p.swim && g.dive?.reachable?.(p).length) return null;
     const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.06, y1: hit.lv + 0.02, abs: true };

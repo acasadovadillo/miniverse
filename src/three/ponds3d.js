@@ -5,7 +5,11 @@
 // drops what is over dry ground (depth <= 0), so the shoreline follows the ground between two rings.
 // Looked at every LOOK s, the ponds within REACH m of the player; a sheet is made once per dell and dropped when it goes
 // out of reach or its dell is dropped (a road came onto it).
+// Frozen over (dells.js pondFrozen: the last two days freezing there), the same sheet takes the ice's look instead (the ice
+// land's own colour, biomes.js B.ICE, a little glossy and opaque): what is over dry ground stays under the ground's mesh.
 import * as THREE from 'three';
+import { BIOMES, B } from '../world/biomes.js';
+import { pondFrozen } from '../dells.js';
 
 const LOOK = 0.5;                 // s between looks for ponds near
 const REACH = 170;                // m from the player to a pond drawn
@@ -33,6 +37,8 @@ export class PondFx {
         m = this.make(this.D, d); this.sheets.set(d, m); this.group.add(m); this.made = true;
       }
       m.userData.seen = this.seen;
+      const mat = pondFrozen(this.game, d) ? this.ice() : this.view.terrain.water.pool;
+      if (m.material !== mat) m.material = mat;
     };
   }
   update(game, scene, dt) {
@@ -43,13 +49,15 @@ export class PondFx {
     if (!on) { if (this.sheets.size && !D?.on) this.clear(); return; }
     if ((this.acc += dt) < LOOK) return;
     this.acc = 0;
-    this.D = D; this.made = this.more = false;
+    this.D = D; this.game = game; this.made = this.more = false;
     const stamp = ++this.seen;
     D.each(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, this.visit);
     // (a pond not made yet in this look is not dropped: it was never in sheets. The next one, in the next frame)
     if (this.more) this.acc = LOOK;
     for (const [d, m] of this.sheets) if (m.userData.seen !== stamp) this.drop(d, m);
   }
+  // (the ice's material, made once and shared by every frozen sheet: never disposed with a sheet)
+  ice() { return (this.iceMat ||= new THREE.MeshStandardMaterial({ color: BIOMES[B.ICE].base, roughness: 0.22, metalness: 0 })); }
   drop(d, m) { this.group.remove(m); m.geometry.dispose(); this.sheets.delete(d); }
   clear() { for (const [d, m] of this.sheets) this.drop(d, m); }
   // The sheet of dell d's pond, at (d.x, lv, d.y)

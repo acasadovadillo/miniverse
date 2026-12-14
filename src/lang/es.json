@@ -7477,5 +7477,6 @@
  "gui.settings.row.ao_mode.screen": "Pantalla",
  "gui.settings.desc.ao_mode": "Horneada deja solo la sombra suave calculada una vez para paredes y muebles. Pantalla añade una pasada sobre la imagen que oscurece también rincones, pliegues y el suelo alrededor de personas y cosas; cuesta algunos fotogramas, por eso solo la enciende Ultra.",
  "oil_lamp.left": "Aceite para unas {h} h",
- "oil_lamp.full": "Lleno: quedan unas {h} h de aceite"
+ "oil_lamp.full": "Lleno: quedan unas {h} h de aceite",
+ "needs.pond_frozen": "La charca está helada: aquí no hay agua que beber"
 }
