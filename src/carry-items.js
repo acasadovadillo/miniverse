@@ -19,7 +19,7 @@ export const WEIGHT = {
   regadera: 1, cana: 0.6, cana_fibra: 0.5, red: 0.4, arco: 1, flecha: 0.03, espada: 1.5, espada_oro: 2, hunting_knife: 0.25, kitchen_knife: 0.2, hunting_rifle: 3.6, shotgun: 3.2, rifle_cartridge: 0.012, shotgun_shell: 0.035, brujula: 0.1, mapa: 0.05, mapa_vacio: 0.05, treasure_map: 0.05, paper_map: 0.08, compass_north: 0.06, oar: 2.2, sealed_letter: 0.02, small_parcel: 1, lasso: 1.2,
   madera: 2, tablas: 0.5, piedra: 1, cobre: 1.5, hierro: 1.5, oro: 1.5, lingote_cobre: 1, lingote_hierro: 1, lingote_oro: 1.2, carbon: 0.3,
   fibra: 0.02, cuerda: 0.05, tela: 0.2, cuero: 0.5, piel: 1, lana: 0.1, lana_fina: 0.1, angora: 0.05, fieltro: 0.2, heno: 0.3, straw: 0.1, harina: 0.5,
-  hueso: 0.3, manteca: 0.3, plumas: 0.02, asta: 1, colmillo: 0.2, frasco: 0.2, glass: 1, cloche: 1.5, baba: 0.1, calavera: 1, abono: 1, manure: 1,
+  hueso: 0.3, manteca: 0.3, seal_blubber: 0.4, seal_meat: 0.5, plumas: 0.02, asta: 1, colmillo: 0.2, frasco: 0.2, glass: 1, cloche: 1.5, baba: 0.1, calavera: 1, abono: 1, manure: 1,
   huevo: 0.06, huevo_pato: 0.08, huevo_oro: 0.1, manzana: 0.2, coco: 1, pan: 0.5, leche: 1, leche_cabra: 1, nata: 0.5, queso: 0.5, queso_cabra: 0.5,
   mantequilla: 0.25, miel: 0.5, carne_ave: 0.3, carne_conejo: 0.4, estofado: 1, calabaza: 4, sidra: 0.5, cerveza: 0.6, hidromiel: 0.5,
   bandage: 0.05, disinfectant: 0.3, suture_kit: 0.05, splint: 0.4, painkiller: 0.02, antibiotic: 0.03,
@@ -98,7 +98,7 @@ export function weightOf(id) {
   if (d.flower || d.gem || d.relic) return 0.02;
   if (d.fossil) return 0.3;
   if (d.potion) return 0.3;
-  if (/^carne_/.test(id)) return 0.5;
+  if (/^carne_|^seal_meat$/.test(id)) return 0.5;
   if (d.food) return 0.4;
   if (d.place === 'wall') return 2;
   if (d.place) return 5;
@@ -136,7 +136,7 @@ export const CATS = {
 export const VOLUME = {
   madera: 3, tablas: 1.2, piedra: 0.4, fibra: 0.1, carbon: 0.5, cobre: 0.5, hierro: 0.5, oro: 0.4, lingote_cobre: 0.12, lingote_hierro: 0.13, lingote_oro: 0.07,
   cuerda: 0.3, tela: 0.5, cuero: 0.8, piel: 3, lana: 1, lana_fina: 1, angora: 0.6, fieltro: 0.5, heno: 3, straw: 2, harina: 0.6, salt: 0.3,
-  hueso: 0.3, manteca: 0.3, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
+  hueso: 0.3, manteca: 0.3, seal_blubber: 0.45, seal_meat: 0.5, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
   huevo: 0.07, huevo_pato: 0.09, huevo_oro: 0.07, manzana: 0.25, pear: 0.25, cherry: 0.01, coco: 1.5, bayas: 0.2, pan: 1.5, leche: 1.1, leche_cabra: 1.1,
   nata: 0.5, queso: 0.6, queso_cabra: 0.6, mantequilla: 0.25, miel: 0.5, estofado: 1, calabaza: 8, cabbage: 2.5, potato: 0.2, garlic: 0.05, broad_bean: 0.02,
   trigo: 0.5, grain_sack: 0.6, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
@@ -205,7 +205,7 @@ export function volOf(id) {
   if (d.relic) return 0.03;
   if (d.fossil) return 0.3;
   if (d.potion) return 0.35;
-  if (/^carne_/.test(id)) return 0.5;
+  if (/^carne_|^seal_meat$/.test(id)) return 0.5;
   if (d.food) return 0.4;
   if (d.place === 'wall') return 8;
   if (d.place) return 15;

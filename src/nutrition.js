@@ -29,10 +29,11 @@ import { apagada } from './opciones.js';
 // [protein, carbohydrate, fat] shares and saturation per hunger unit
 const MEAT = { m: [0.5, 0.05, 0.45], sat: 0.9 }, FISH = { m: [0.7, 0, 0.3], sat: 0.8 }, DAIRY = { m: [0.3, 0.1, 0.6], sat: 0.8 };
 const BREAD = { m: [0.12, 0.7, 0.18], sat: 0.5 }, SWEET = { m: [0.03, 0.9, 0.07], sat: 0.2 }, DISH = { m: [0.3, 0.45, 0.25], sat: 0.7 };
-const DRINK = { m: [0, 1, 0], sat: 0.1 }, NUTS = { m: [0.15, 0.25, 0.6], sat: 0.6 };
+const DRINK = { m: [0, 1, 0], sat: 0.1 }, NUTS = { m: [0.15, 0.25, 0.6], sat: 0.6 }, FAT = { m: [0.02, 0, 0.98], sat: 0.3 };   // (FAT: a seal's raw blubber)
 export function kindOf(id) {
   if (isFish(id) || /fillet|salted_fish|pescado/.test(id)) return FISH;
-  if (/^carne_|asad|filete|chuleta|pollo/.test(id)) return MEAT;
+  if (id === 'seal_blubber') return FAT;
+  if (/^carne_|^seal_(meat|roast)$|asad|filete|chuleta|pollo/.test(id)) return MEAT;
   if (/huevo|leche|nata|mantequilla|queso/.test(id)) return DAIRY;
   if (/^pan|tarta|palomitas|tostada|bread_roll|sponge_cake/.test(id)) return BREAD;
   if (/sopa|estofado|tortilla|guiso/.test(id)) return DISH;
@@ -43,9 +44,9 @@ export function kindOf(id) {
 // [buff, seconds]
 const BUFF_OF = id => (/sopa|estofado|guiso/.test(id) ? ['warm', 1200] : /miel|mermelada/.test(id) ? ['energy', 900] : /sidra|cerveza|hidromiel/.test(id) ? ['tipsy', 600] : null);
 // The chance of a poisoning: raw meat; fish raw, old, rotten
-const RAW = id => /^carne_/.test(id);
+const RAW = id => /^carne_|^seal_meat$/.test(id);
 // (enfermar: the chance of each raw thing, the first that matches; none for fruit, greens and what is cooked)
-const RAW_RISK = [[/^carne_(ave|cerdo|jabali)$/, 0.45], [/^carne_(venado|conejo)$/, 0.35], [/^carne_/, 0.25], [/^huevo(_pato)?$/, 0.06]];
+const RAW_RISK = [[/^carne_(ave|cerdo|jabali)$/, 0.45], [/^carne_(venado|conejo)$/, 0.35], [/^carne_|^seal_meat$/, 0.25], [/^huevo(_pato)?$/, 0.06]];
 export const rawRisk = id => { if (apagada('enfermar')) return RAW(id) ? 0.35 : 0; for (const [re, k] of RAW_RISK) if (re.test(id)) return k; return 0; };
 // What shortens a sickness (enfermar): a broth or a stew, a healing potion; the share of the time left it takes away
 const REMEDY = id => (/sopa|estofado|guiso|garlic_soup|bean_stew/.test(id) ? 0.3 : /^pocion(_regeneracion)?$/.test(id) ? 0.5 : 0);

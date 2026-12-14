@@ -59,7 +59,7 @@ export function classOf(id) {
   if (!def) return 'misc';
   const r = RECIPES.find(q => q.out === id);
   c = ORE.has(id) ? 'ore' : GEM.has(id) ? 'gem' : CLOTH.has(id) ? 'cloth' : DAIRY.has(id) ? 'dairy' : BAIT.has(id) ? 'bait' : FISH[id] || id === 'fillet' || id === 'salted_fish' ? 'fish'
-    : CROPS[id] ? 'crop' : def.drink || def.potion ? 'drink' : id.startsWith('carne_') ? 'meat' : def.food ? (r?.station === 'cocina' ? 'dish' : 'fruit')
+    : CROPS[id] ? 'crop' : def.drink || def.potion ? 'drink' : id.startsWith('carne_') || id === 'seal_meat' ? 'meat' : def.food ? (r?.station === 'cocina' ? 'dish' : 'fruit')
     : def.flower ? 'flower' : def.wear ? 'wear' : def.tool || def.weapon || def.bow ? 'tool' : def.place ? 'decor' : 'misc';
   classes.set(id, c);
   return c;

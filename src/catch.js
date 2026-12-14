@@ -49,15 +49,16 @@ export const isFish = id => !!FISH[id];
 export const SPOILS = !apagada('estropear');
 const SPOIL = {};
 if (SPOILS) for (const [kind, fresh, rot, ids] of [
-  ['meat', 1, 3, ['carne_ave', 'carne_conejo', 'carne_vaca', 'carne_cordero', 'carne_cabra', 'carne_cerdo', 'carne_venado', 'carne_jabali']],
+  ['meat', 1, 3, ['carne_ave', 'carne_conejo', 'carne_vaca', 'carne_cordero', 'carne_cabra', 'carne_cerdo', 'carne_venado', 'carne_jabali', 'seal_meat']],
   ['meat', 1, 2, ['mussel']],
-  ['dish', 2, 4, ['pollo_asado', 'conejo_asado', 'filete', 'cordero_asado', 'cabra_asada', 'chuleta', 'venado_asado', 'jabali_asado', 'pescado_asado', 'estofado', 'tortilla', 'sopa_verduras', 'baked_potato', 'potato_omelette', 'garlic_soup', 'bean_stew', 'manzana_asada']],
+  ['dish', 2, 4, ['pollo_asado', 'conejo_asado', 'filete', 'cordero_asado', 'cabra_asada', 'chuleta', 'venado_asado', 'jabali_asado', 'seal_roast', 'pescado_asado', 'estofado', 'tortilla', 'sopa_verduras', 'baked_potato', 'potato_omelette', 'garlic_soup', 'bean_stew', 'manzana_asada']],
   ['bread', 2, 7, ['pan', 'pan_bellota', 'tostada_miel']],
   ['bread', 3, 6, ['tarta_calabaza', 'wedding_cake']],
   ['milk', 1, 2, ['leche', 'leche_cabra']],
   ['milk', 1, 3, ['nata']],
   ['milk', 2, 5, ['apple_juice']],
   ['fat', 10, 30, ['mantequilla']],
+  ['fat', 4, 12, ['seal_blubber']],
   ['cheese', 30, 90, ['queso', 'queso_cabra']],
   ['egg', 14, 35, ['huevo', 'huevo_pato']],
   ['produce', 2, 5, ['fresa', 'bayas', 'seaweed']],

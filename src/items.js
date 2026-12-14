@@ -301,6 +301,11 @@ const HUNT_ITEMS = { deer_call: { stack: 1, call: true }, hunting_horn: { place:
   wolf_hide: {}, wolf_rug: { place: 'rug' } };
 Object.assign(ITEMS, HUNT_ITEMS);
 defineNames(HUNT_ITEMS, 'item');
+// ---------- A seal's (reptiles.js): its meat, roasted at the kitchen; its blubber, rendered at the bench into candles, or
+// eaten raw in a pinch (little use to the body: nutrition.js FAT) ----------
+const SEAL_ITEMS = { seal_meat: { food: 10 }, seal_roast: { food: 38 }, seal_blubber: { food: 3 } };
+Object.assign(ITEMS, SEAL_ITEMS);
+defineNames(SEAL_ITEMS, 'item');
 // ---------- The legends' trophies (legendtrophy.js): each legend's hide and head; the head mounted on an oak shield, to hang
 // on a wall indoors, and the hide made a rug (2 × 3, its pelt drawn whole: three/models.js peltRug) ----------
 const LEGEND_ITEMS = {};

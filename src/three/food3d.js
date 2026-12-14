@@ -218,9 +218,9 @@ const BUILD = {
   leche: bottle('#f4f0e8', false), leche_cabra: bottle('#f4f0e8', false), nata: bowl('#f4efe4', ['#f4efe4']),
   chamomile_tea: glass('#d8c070'), mint_tea: glass('#9ab060'), willow_tea: glass('#a8743c'),   // (the infusions: remedios)
   sidra: glass('#d8b048'), cerveza: mug('#c88a2a', '#f4eee0'), hidromiel: mug('#d8a030'),
-  carne_ave: raw('#e8a898'), carne_conejo: raw('#d88a80'), carne_vaca: raw('#a8303a'), carne_cordero: raw('#b8484a'), carne_cabra: raw('#a83a3a'), carne_cerdo: raw('#e0909a'), carne_venado: raw('#8a2a30'), carne_jabali: raw('#9a3a38'),
+  carne_ave: raw('#e8a898'), carne_conejo: raw('#d88a80'), carne_vaca: raw('#a8303a'), carne_cordero: raw('#b8484a'), carne_cabra: raw('#a83a3a'), carne_cerdo: raw('#e0909a'), carne_venado: raw('#8a2a30'), carne_jabali: raw('#9a3a38'), seal_meat: raw('#5a1a22'), seal_blubber: raw('#ece0c4'),
   pollo_asado: g => { add(g, EGG, M('#b8783a', { roughness: 0.7 }), [0, 0.02, 0], [0.035, 0.05, 0.035]); add(g, CYL, M('#efe6d2'), [0, -0.05, 0], [0.008, 0.05, 0.008]); add(g, BALL, M('#efe6d2'), [0, -0.078, 0], 0.013); },
-  conejo_asado: roast('#a06a34'), cordero_asado: roast('#8a5a2a'), cabra_asada: roast('#7a4e2a'), venado_asado: roast('#6a3e22'), jabali_asado: roast('#6a4228'),
+  conejo_asado: roast('#a06a34'), cordero_asado: roast('#8a5a2a'), cabra_asada: roast('#7a4e2a'), venado_asado: roast('#6a3e22'), jabali_asado: roast('#6a4228'), seal_roast: roast('#4e2e1c'),
   filete: g => { add(g, SLAB, M('#6a3a22', { roughness: 0.8 }), [0, 0, 0], 0.065); for (let i = -1; i <= 1; i++) add(g, CYL, M('#2a1a10'), [i * 0.025, 0.021, 0], [0.004, 0.002, 0.05], [0, 0.6, 0]); },
   chuleta: roast('#9a6034'),
   pescado_asado: fishModel('#a8703a', true),

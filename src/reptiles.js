@@ -44,7 +44,7 @@ export const REPTILES = {
   //    hump to the edge and slide in. A low moan or a snort now and then.
   seal: { mode: 'crawl', biomes: [B.ICE, B.SNOW], shore: 5, hours: [0, 24], max: 3, group: [1, 3], near: [25, 50], gone: 90,
     fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true, call: [25, 70], callR: 50,
-    hp: 6, game: true, drops: [['manteca', 2, 4], ['piel', 1, 1], ['hueso', 1, 1]], taken: 'reptiles.seal.taken', box: [0.45, 0.42] },
+    hp: 6, game: true, drops: [['seal_meat', 1, 3], ['seal_blubber', 2, 4], ['piel', 1, 1], ['hueso', 1, 1]], taken: 'reptiles.seal.taken', box: [0.45, 0.42] },
   //  · An arctic fox, alone, on the ice and the snowy tundra: it trots about nosing the snow and lopes off if you come near.
   arctic_fox: { mode: 'crawl', biomes: [B.ICE, B.SNOW], hours: [0, 24], max: 1, group: [1, 1], near: [20, 45], gone: 80,
     fear: 16, creep: 8, walk: 0.7, run: 5.5, runTo: [10, 18], rest: [4, 12], roam: [2, 6], r: 0.2, gait: 2.5, call: [40, 120], callR: 60, voice: 'zorro', callAt: [19, 7],
