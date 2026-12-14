@@ -6486,5 +6486,13 @@
  "npc.car.cheerful": ["¡Vaya cacharro! Pero más despacito, ¿eh?", "¡Qué bien suena ese motor!"],
  "npc.car.shy": ["¡Ay, qué susto!", "Uf… casi me da algo."],
  "npc.car.wry": ["Ni que llegara tarde a su propia boda.", "Con prisa se llega antes… al cementerio."],
- "npc.car.kind": ["¡Despacio, hombre, que aquí vive gente!", "Ve con cuidado, que se te cruza cualquiera."]
+ "npc.car.kind": ["¡Despacio, hombre, que aquí vive gente!", "Ve con cuidado, que se te cruza cualquiera."],
+ "time.moon.new": "Luna nueva",
+ "time.moon.waxingCrescent": "Luna creciente",
+ "time.moon.firstQuarter": "Cuarto creciente",
+ "time.moon.waxingGibbous": "Gibosa creciente",
+ "time.moon.full": "Luna llena",
+ "time.moon.waningGibbous": "Gibosa menguante",
+ "time.moon.lastQuarter": "Cuarto menguante",
+ "time.moon.waningCrescent": "Luna menguante"
 }

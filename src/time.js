@@ -11,6 +11,7 @@ import { hud } from './ui/hud.js';
 import { lonOf, latOf } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
+import { apagada } from './opciones.js';
 
 // (antes, un día duraba 20 minutos y empezaba a las 7: con eso se sabe en qué día iban las partidas de entonces)
 const OLD_DAY_LEN = 1200, OLD_START_HOUR = 7;
@@ -32,6 +33,14 @@ export const WEATHER = {
 };
 const weekdayOf = realDay => (((realDay + 4) % 7) + 7) % 7;   // (as routines.js: 0 Sunday)
 const POLAR = 86;   // a partir de esta latitud, ventisca
+// The moon's phases (ROADMAP Phase 2): the real lunar month, 29.53 days from a known new moon (6 January 2000, 18:14 UTC), on
+// the game's clock (the real one plus the admin's shift; a guest's is the host's), so every player sees the same moon.
+// ?fasesluna=0: the full moon every night, as before, and no phase on the clock
+const MOON_PHASES = !apagada('fasesluna');
+const SYNODIC = 29.530588853, NEW_MOON0 = Date.UTC(2000, 0, 6, 18, 14) / DAY_MS;
+export const MOON_NAMES = ['new', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'full', 'waningGibbous', 'lastQuarter', 'waningCrescent'];
+// How much of the disk is lit (0 new, 1 full) for a phase 0..1 (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter)
+export const moonLit = phase => (1 - Math.cos(phase * 2 * Math.PI)) / 2;
 // Probabilidades de cada tiempo por estación (lo que sobra es sol)
 const CHANCES = [
   [['lluvia', 0.28], ['tormenta', 0.05], ['niebla', 0.08], ['nubes', 0.15]],
@@ -100,9 +109,19 @@ export class TimeSystem {
   get info() { return WEATHER[this.weatherHere]; }
   get raining() { return !!this.info.rain && !this.game.indoors; }
   isNight() { const h = this.localHour; return h >= 20 || h < 6; }
+  // The moon's phase, 0..1 (0 new, 0.5 full), the same for everybody (with the switch off, always full: 0.5)
+  moonPhase() {
+    if (!MOON_PHASES) return 0.5;
+    const d = (this.now - zone.off) / DAY_MS - NEW_MOON0;   // (now is Madrid's as if it were UTC: back to UTC)
+    return (((d / SYNODIC) % 1) + 1) % 1;
+  }
+  // The phase, how much is lit, its id (MOON_NAMES) and its name in the player's language
+  moon() { const phase = this.moonPhase(), key = MOON_NAMES[Math.floor(phase * 8 + 0.5) % 8]; return { phase, lit: moonLit(phase), key, name: tr('time.moon.' + key) }; }
   label() {
     const hl = this.localHour, h = Math.floor(hl), m = Math.floor((hl % 1) * 60);
-    return `${tr(`time.weekday.${weekdayOf(this.realDay)}`)} · ${tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.localSeason) })} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    // (at night, the moon's phase after the time)
+    const moon = MOON_PHASES && this.isNight() ? ` · ${this.moon().name}` : '';
+    return `${tr(`time.weekday.${weekdayOf(this.realDay)}`)} · ${tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.localSeason) })} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}${moon}`;
   }
   weatherFor(day) {
     if (day === 0) return 'sol';

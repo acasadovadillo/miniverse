@@ -137,7 +137,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   romper: null, tuberias: null, planta2: null,
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
-  casas: null, sonidosanimales: null, reaccionvehiculos: null };
+  casas: null, sonidosanimales: null, reaccionvehiculos: null, fasesluna: null };
+// The moon's phases (ROADMAP FASE 2, src/time.js moonPhase): fasesluna (?fasesluna=0: a full moon every night with the same moonlight, as before, and no phase on the clock). Drawing only
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
 // NPC routines, react to vehicles (ROADMAP Phase 2, src/carreact.js): reaccionvehiculos (?reaccionvehiculos=0: neighbours and children
 // neither step aside from a moving vehicle (a drawn offset only, their routine untouched) nor look at it, nor call out at fast ones). Local only
