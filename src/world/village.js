@@ -5,6 +5,7 @@
 import { INN } from './inn.js';
 import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
+import { apagada } from '../opciones.js';
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, byChunk } from './blueprints.js';
 
@@ -362,7 +363,8 @@ export function buildVillage() {
   add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25, zmax: UNDER });   // (el cartel de la taberna: under the inn's balcony)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
-  if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `fuel_pump@${PUMP.rot}`;   // (the petrol station's pump: fuelpump.js)
+  // (the petrol station's pump, fuelpump.js; with ?gasolinera on, under its canopy: the petrol station anyone can build too)
+  if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `${apagada('gasolinera') ? 'fuel_pump' : 'fuel_station'}@${PUMP.rot}`;
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)
 
   // Estanque (la orilla y los nenúfares los pone la vista). pond: only animals, mobs and children go round it; the player

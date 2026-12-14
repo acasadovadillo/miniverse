@@ -579,6 +579,7 @@ export class Gathering {
     if (id === 'big_well') this.float(tr('toast.big_well.placed'), '#9ad0ff');
     if (id === 'shop_counter') this.float(tr('toast.shop_counter.placed'), '#fff3c0');
     if (id === 'wheelbarrow') this.float(tr('toast.wheelbarrow.placed'), '#fff3c0');
+    if ((id === 'fuel_pump' || id === 'fuel_station') && !t.up && g.scene === g.world) g.fuelPump?.placed(t.free ? t.fit.anchor : t.tile);   // (one's own: sells to the neighbours, fuelpump.js)
     if (id === 'cart' && g.scene === g.world) { g.cart?.placed(t.free ? t.fit.anchor : t.tile); this.float(tr('toast.cart.placed'), '#fff3c0'); }   // (yours, and your partner's: cart.js)
   }
 

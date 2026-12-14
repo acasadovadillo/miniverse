@@ -16,6 +16,12 @@
 //     and pays when the answer comes for what went in (less if another filled it meanwhile, nothing if refused or never answered).
 //   - What is paid goes to nobody for now (no owner's till: the village pump is nobody's, and a player's pump sells at the
 //     same price to everybody, its builder too).
+//   - The petrol station (?gasolinera, opciones.js; ROADMAP Phase 6): the same pump under a steel canopy (STATION_ID, its model
+//     three/pump3d.js fuelStation), built with B › Outside at an anvil; the village's pump is one. Both are pumps here alike.
+//     The stations and pumps a player builds are written in their own save (owned: their tiles, at most OWN_MAX); each day that
+//     passes, the neighbours' vehicles fill up at each one still standing there and its owner gets the margin on what they
+//     bought (SALES: a few dozen litres; a bare pump, half): a small income, no record in the world, so a guest keeps it in
+//     their save and the host's world is untouched (a station moved or taken down is simply not found, and earns nothing).
 // Costs nothing while nobody pumps (update returns at once); nothing is drawn but the pumps themselves.
 import { t, fmt } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -28,8 +34,14 @@ import { VEHICLES, validVehicleId } from './world/vehiclerec.js';
 import { FUEL_LITRE, fuelCents, coins } from './prices.js';
 import { dxOf } from './world/planet.js';
 import { GESTURE_DUR } from './gestures.js';
+import { apagada } from './opciones.js';
+import { ihash } from './util.js';
 
-export const PUMP_ID = 'fuel_pump';
+export const PUMP_ID = 'fuel_pump', STATION_ID = 'fuel_station';
+export const isPump = id => id === PUMP_ID || id === STATION_ID;
+const STATIONS_ON = !apagada('gasolinera');   // (?gasolinera=0: no station built, no village canopy, no neighbours' sales)
+const OWN_MAX = 8;               // the most pumps and stations of one's own that sell to the neighbours
+const SALES = { min: 20, max: 60, margin: 0.12, pump: 0.5 };   // litres the neighbours buy a day at one; the owner's share of the price; a bare pump's part
 const HOSE = 4;                  // m from the pump's middle to a vehicle's filler cap
 const FLOW = 1000;               // cl a second: 5 l every 0.5 s
 const MOVE = 0.6;                // m: walking farther from where the pumping began stops it
@@ -50,7 +62,7 @@ export function affordable(fuel, room, money) {
 // The pump within reach of a vehicle's filler cap (its pose P, its kind k), or null
 export function pumpNear(world, V, P, k) {
   const s = V.spot(P, k, 'fuel');
-  return world?.placedNear?.(s.x, s.y, HOSE + 0.5).find(o => o.placed === PUMP_ID && !o.unknown && Math.hypot(dxOf(o.x, s.x), o.y - s.y) <= HOSE) || null;
+  return world?.placedNear?.(s.x, s.y, HOSE + 0.5).find(o => isPump(o.placed) && !o.unknown && Math.hypot(dxOf(o.x, s.x), o.y - s.y) <= HOSE) || null;
 }
 // A guest's pumped fuel (barrow.js resolve, in whoever decides): only with nobody at its wheel and a pump within reach where it
 // stands; what went in comes back in got
@@ -68,7 +80,32 @@ export class FuelPump {
     this.game = game;
     this.run = null;   // the pumping now: { kind: 'car' | 'can', id, fuel, want, got, f0, x, y, gest, cans }
     this.wait = null;  // (a guest) what it pumped into a vehicle, shown until the word comes: { id, f, owe (its coins, paid then) }
+    this.owned = [];   // the tiles ('x,y') of the pumps and stations this player built in the world (save.fuelOwned)
   }
+  // One of ours, just built (gather.js place, in the world)
+  placed(tile) {
+    if (!STATIONS_ON || !Array.isArray(tile)) return;
+    const k = `${tile[0]},${tile[1]}`;
+    if (!this.owned.includes(k)) this.owned = [...this.owned, k].slice(-OWN_MAX);
+  }
+  // A day passed (time.js): the neighbours filled up at each of ours still standing, and its owner got the margin
+  onDay(day) {
+    const g = this.game, W = g.world;
+    if (!STATIONS_ON || !this.owned.length || !W?.placedObjectAt) return;
+    let cents = 0, l = 0;
+    for (const k of this.owned) {
+      const [tx, ty] = k.split(',').map(Number), o = W.placedObjectAt(tx, ty);
+      if (!o || o.fixed || o.unknown || !isPump(o.placed)) continue;
+      const fuel = ihash(tx, ty, day) < 0.6 ? 'diesel' : 'petrol', part = o.placed === STATION_ID ? 1 : SALES.pump;
+      const cl = Math.round((SALES.min + ihash(ty, tx, day) * (SALES.max - SALES.min)) * part) * 100;
+      l += cl / 100; cents += fuelCents(fuel, cl) * SALES.margin;
+    }
+    const n = Math.round(cents / 100);
+    if (!n) return;
+    g.addMoney(n);
+    g.gather?.float(t('pump.sold', { l: fmt.num(l), n }), '#c8f0b0');
+  }
+  save(out) { if (this.owned.length) out.fuelOwned = [...this.owned]; }
   pays() { return !this.game.admin; }
   // The coins one may pump for: one's money less what a guest's pumping still waiting for its answer will cost
   purse() { return Math.max(0, this.game.money - (this.wait?.owe || 0)); }
@@ -217,7 +254,11 @@ export class FuelPump {
     return true;
   }
   // A new game (another slot, joining or leaving a session): nothing of the last one's pumping is left
-  reset() { this.run = null; this.wait = null; }
+  reset(save) {
+    this.run = null; this.wait = null;
+    const o = save?.fuelOwned;
+    this.owned = Array.isArray(o) ? o.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(-OWN_MAX) : [];
+  }
   // Leaving the world (game.end, after the save): a pumping under way is dropped, nothing written and nothing paid
   onEnd() { this.run = null; this.wait = null; }
   onDeath() { if (this.run) this.stop(); }

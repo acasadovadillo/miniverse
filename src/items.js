@@ -470,7 +470,8 @@ const VEHICLE_ITEMS = { fuel_can: { stack: 4, fuel: FUEL_CAN_CL }, fuel_can_empt
 Object.assign(ITEMS, VEHICLE_ITEMS);
 defineNames(VEHICLE_ITEMS, 'item');
 // The fuel pump (fuelpump.js): built with B › Outside at an anvil; the village has one by the road from day one
-const PUMP_ITEMS = { fuel_pump: { place: 'furniture' } };
+// and, with ?gasolinera on (opciones.js), the petrol station: that pump under a canopy (fuelpump.js STATION_ID, three/pump3d.js)
+const PUMP_ITEMS = { fuel_pump: { place: 'furniture' }, ...(apagada('gasolinera') ? {} : { fuel_station: { place: 'furniture' } }) };
 Object.assign(ITEMS, PUMP_ITEMS);
 defineNames(PUMP_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their

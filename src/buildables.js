@@ -16,6 +16,8 @@ export const BUILD_CATS = {
   Exterior: ['barca', 'pozo', 'big_well', 'wheelbarrow', 'cart', 'stagecoach', 'site_pile', 'ladder', 'scaffold', 'tent', 'campfire', 'brazier', 'signpost', 'stone_bench', 'stone_trough', 'jetty', 'timber_bridge', 'stone_bridge', 'watchtower', 'watchtower_tall', 'lighthouse', 'lighthouse_stone', 'lighthouse_black', 'bell_frame', 'net_rack', 'fish_rack', 'hide_rack', 'log_pile', 'firewood', 'plank_stack', 'sawpit', 'chop_block', 'charcoal_clamp', 'fuel_pump', 'charcoal_heap', 'hayrick', 'hay_pile', 'ore_cart', 'rail', 'spoil_heap', 'mine_front', 'crypt_hatch', 'beached_up', 'beached_trestle', 'beached_side', 'beached_keel', 'beached_buried', 'pennant', 'post_lantern', 'ivy', 'sand_drift', 'salt_lick', 'wedding_arch', 'straw_bale', 'pumpkin_pile', 'corn_sheaf', 'harvest_garland', 'apple_basket', 'harvest_cart'],   // (la barca: se amarra en el agua, ver crew.js; el pozo, en un hoyo cavado con la pala, ver scenes.js)
   Rancho: ['gallinero', 'establo', 'cuadra', 'conejera', 'caseta', 'palomar', 'comedero', 'silo', 'colmena', 'incubadora', 'compost_bin', 'scarecrow', 'trough', 'hitching_post'],
 };
+// (?gasolinera=0: no petrol station, the pump under its canopy, among what is built: fuelpump.js)
+if (!apagada('gasolinera')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'fuel_station');
 // id → { name, cat, cost: [[material, n]…], needs: la estación que hay que tener cerca (o null: a mano), recipe: la
 // receta que hay que conocer para que salga en la barra }
 export const BUILDABLE = {};

@@ -8855,7 +8855,7 @@ async function soloTests(game) {
       needsBase(); await until(() => V.find('village'), 8000, "the village's 4x4");
       check(PUMP.on, 'no village pump in this layout');
       await goTo(game, PUMP.x - 0.4, PUMP.y + 1.2);
-      const pump = game.world.placedNear(PUMP.x + 0.5, PUMP.y + 0.5, 1).find(o => o.placed === 'fuel_pump');
+      const pump = game.world.placedNear(PUMP.x + 0.5, PUMP.y + 0.5, 1).find(o => o.placed === 'fuel_pump' || o.placed === 'fuel_station');
       check(pump?.fixed, `no village pump at ${PUMP.x},${PUMP.y}`);
       const r = V.raw('village'), f0 = r.f, at = { x: r.x, y: r.y, a: r.a }, B = pumpBay();
       V.write('village', { ...r, ...B, f: 1500 }); V.scan();   // (in its bay by the pump, wherever it was left)

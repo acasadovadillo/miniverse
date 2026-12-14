@@ -6385,5 +6385,8 @@
  "zones.broke_arm_them": "{name}'s arm breaks",
  "zones.broke_leg_them": "{name}'s leg breaks",
  "zones.no_two_hands": "With a broken arm you cannot use a two-handed tool",
- "fauna2.rabbit.taken": "Wild rabbit taken"
+ "fauna2.rabbit.taken": "Wild rabbit taken",
+ "item.fuel_station": "Petrol station",
+ "item.fuel_station.desc": "A fuel pump on its island under a steel canopy reaching over the bay. Stop a vehicle with its filler cap beside it and press E to fill up, paid by the litre; it fills empty cans too. The neighbours fill up at yours every day, and you keep a small margin.",
+ "pump.sold": "The neighbours filled up at your pumps: {l} l · +{n} coins"
 }

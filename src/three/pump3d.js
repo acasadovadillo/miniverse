@@ -83,3 +83,31 @@ export function fuelPump(m) {
   m.B('pumpHose').addGeometry(hose, new THREE.Matrix4());
   m.solids.push([-0.45, 0, -0.45, 0.45, B.y1 + B.d + 0.3, 0.45]);
 }
+
+// ---------- the petrol station: the pump under its canopy ----------
+// (fuelpump.js STATION_ID; the village's one when ?gasolinera is on, world/village.js PUMP, and the ones players build) The same
+// pump on its island, and behind it one steel column carrying a flat canopy that reaches out over the bay in front (+z), where a
+// vehicle stops with its filler cap by the hose: two steel beams under a deck of sheet metal, its edge a deep fascia painted as
+// the pump, with a cream band. The roof goes into the drawing only (B(...).box, not m.box): it flies over the tiles round it and
+// over the vehicles, so what is bumped into, and what keeps other things off, is the island and the column (m.solids)
+const CAN = { x: 2.3, z0: -1.0, z1: 4.6, y: 4.1, deck: 0.08, fascia: 0.42, col: 0.11, cz: -0.34 };
+export function fuelStation(m) {
+  fuelPump(m);
+  const { x, z0, z1, y, deck, fascia, col, cz } = CAN, s = { s: 0.5 };
+  // the column, its foot plate, and the two beams it carries (a short knee bracing each)
+  m.box('iron', -col - 0.03, 0.14, cz - col - 0.03, col + 0.03, 0.18, Math.min(cz + col + 0.03, -B.d - 0.03));
+  m.box('iron', -col, 0.18, cz - col, col, y, cz + col);
+  for (const bx of [-0.9, 0.9]) m.B('iron').box(bx - 0.06, y - 0.22, z0 + 0.1, bx + 0.06, y, z1 - 0.1, s);
+  m.B('iron').box(-x + 0.2, y - 0.22, cz - 0.06, x - 0.2, y, cz + 0.06, s);
+  for (const k of [-1, 1]) m.B('iron').box(-0.04, y - 1.0, cz + k * col, 0.04, y, cz + k * (col + 0.55), s);
+  // the deck (its underside cream enamel), and the fascia round its edge (the pump's paint) with a cream band
+  const P = m.B('pumpPaint'), C = m.B('pumpCream');
+  C.box(-x, y, z0, x, y + deck, z1, s);
+  const f0 = y - 0.06, f1 = y + fascia - 0.06, t = 0.05, b0 = f0 + 0.1, b1 = b0 + 0.07, o = t + 0.004;
+  for (const [B0, y0, y1, w] of [[P, f0, f1, t], [C, b0, b1, o]]) {
+    B0.box(-x - w, y0, z1, x + w, y1, z1 + w, s); B0.box(-x - w, y0, z0 - w, x + w, y1, z0, s);
+    B0.box(-x - w, y0, z0, -x, y1, z1, s); B0.box(x, y0, z0, x + w, y1, z1, s);
+  }
+  // (the roof over the deck, a shade darker: the paint's)
+  P.box(-x, f1 - 0.02, z0, x, f1, z1, s);
+}

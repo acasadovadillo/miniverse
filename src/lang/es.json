@@ -6727,5 +6727,8 @@
  "zones.broke_arm_them": "A {name} se le rompe el brazo",
  "zones.broke_leg_them": "A {name} se le rompe la pierna",
  "zones.no_two_hands": "Con el brazo roto no puedes usar una herramienta de dos manos",
- "fauna2.rabbit.taken": "Conejo de monte cazado"
+ "fauna2.rabbit.taken": "Conejo de monte cazado",
+ "item.fuel_station": "Gasolinera",
+ "item.fuel_station.desc": "Un surtidor en su isleta bajo una marquesina de acero que cubre el sitio de repostar. Para un vehículo con el tapón del depósito al lado y pulsa E para llenar, pagando por litro; también llena bidones vacíos. Los vecinos repostan en la tuya cada día y te quedas un pequeño margen.",
+ "pump.sold": "Los vecinos han repostado en tus surtidores: {l} l · +{n} monedas"
 }
