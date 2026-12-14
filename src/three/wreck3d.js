@@ -30,11 +30,12 @@ function geos() {
 }
 
 export class WreckView {
-  constructor(view) { this.view = view; this.group = new THREE.Group(); view.scene.add(this.group); this.pool = []; this.list = []; this.t = 0; this.at = null; this.seen = -1; this.fly = null; }
+  constructor(view) { this.view = view; this.group = new THREE.Group(); view.scene.add(this.group); this.pool = []; this.list = []; this.t = 0; this.at = null; this.seen = -1; this.gv = -1; this.fly = null; }
   update(game, scene) {
     if (!WRECK_ON) return;
     const now = performance.now() / 1000, w = game.world;
-    if (scene !== this.at || now - this.t > EVERY || (w && w.touches !== this.seen)) { this.at = scene; this.t = now; this.seen = w?.touches ?? -1; this.look(game, scene); }
+    if (scene !== this.at || now - this.t > EVERY || (w && w.touches !== this.seen)) { this.at = scene; this.t = now; this.seen = w?.touches ?? -1; this.gv = w?.groundV ?? -1; this.look(game, scene); }
+    else if (w && w.groundV !== undefined && w.groundV !== this.gv) this.reseat(scene, w);
     const me = game.player;
     for (let i = 0; i < this.pool.length; i++) {
       const r = this.list[i], g = this.pool[i];
@@ -65,6 +66,16 @@ export class WreckView {
       g.position.set(r.x, this.view.groundY(scene, r.x, r.y), r.y);
       g.rotation.y = (r.x * 7.3 + r.y * 3.1) % 6.28;
     });
+  }
+  // A dell or a mesa decided (scenes.js groundChanged): the heaps inside what changed sit on the ground as it is now
+  reseat(scene, w) {
+    const v = this.gv;
+    this.gv = w.groundV;
+    if (scene !== w) return;
+    for (let i = 0; i < this.list.length; i++) {
+      const r = this.list[i];
+      if (w.groundMoved(v, r.x, r.y, 0.5)) this.pool[i].position.y = this.view.groundY(scene, r.x, r.y);
+    }
   }
   make() {
     const G = geos(), M = mats(), g = new THREE.Group();

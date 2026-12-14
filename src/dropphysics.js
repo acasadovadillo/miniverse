@@ -166,7 +166,7 @@ function slopeAt(sc, ph, x, y) {
 // A thing leaving the hand at (x, y), its bottom h0 m high (as the ground), with that speed (m/s)
 export function launch(d, h0, vx, vy, vz) {
   d.z = 0; d.vz = 0;   // (the old bounce: never, gather.js update)
-  d.ph = { h: h0, vx, vy, vz, awake: true, air: true, rest: 0, life: 0, on: 0, s: 0, rel: 0, cols: null, cx: 0, cy: 0, colsT: 0, px: d.x, py: d.y, wet: false, spin: 0, tch: 0, gk: NaN, ax: 0, ay: 0 };
+  d.ph = { h: h0, vx, vy, vz, awake: true, air: true, rest: 0, life: 0, on: 0, s: 0, rel: 0, cols: null, cx: 0, cy: 0, colsT: 0, px: d.x, py: d.y, wet: false, spin: 0, tch: 0, gv: 0, gk: NaN, ax: 0, ay: 0 };
   return d;
 }
 // A drop that has none yet (from before, from the network, from a save, made elsewhere): lying where it is, or falling from
@@ -177,7 +177,7 @@ export function adopt(d, rel = 0) {
   const ph = d.ph;
   if (z > 0 || vz) { ph.h = groundAt(sc, d.x, d.y) + z; return d; }
   ph.awake = false; ph.air = false; ph.rel = rel; ph.h = NaN;   // (asleep: its height found on its first frame, step)
-  ph.on = rel > 0.02 ? 1 : 0; ph.s = rel; ph.tch = sc?.touches ?? 0;
+  ph.on = rel > 0.02 ? 1 : 0; ph.s = rel; ph.tch = sc?.touches ?? 0; ph.gv = sc?.groundV ?? 0;
   return d;
 }
 // Shake it awake (the pull of a pickup moved it, the ground changed under it)
@@ -189,6 +189,16 @@ export function step(game, d, dt) {
   if (!Number.isFinite(ph.h)) {   // (once: from the save, or woken from it)
     ph.h = groundAt(sc, d.x, d.y) + ph.rel;
     if (waterAt(sc, d.x, d.y) && ph.h < WATER_Y + 0.01) ph.on = floats(d.id) && ph.h > WATER_Y - 0.1 ? 2 : 3;
+  }
+  if (!ph.awake && sc?.groundV !== undefined && ph.gv !== sc.groundV) {   // (a dell or a mesa decided round it, scenes.js groundChanged: on the ground as it is now)
+    const moved = sc.groundMoved(ph.gv, d.x, d.y, 1);
+    ph.gv = sc.groundV;
+    if (moved) {
+      ph.h = NaN;   // (re-placed at its height over the new ground, as from the save)
+      const p = game.player;
+      if (p && game.scene === sc && Math.abs(p.x - d.x) < WAKE_R && Math.abs(p.y - d.y) < WAKE_R) wake(d);   // (near: it may slide or roll down the new slope)
+      else return false;
+    }
   }
   if (!ph.awake) {
     if (sc?.touches !== undefined && ph.tch !== sc.touches) {   // (something was built or dug: near the player, look again)
@@ -265,7 +275,7 @@ function sleep(d, ph, sc) {
   ph.awake = false; ph.vx = ph.vy = ph.vz = 0; ph.rest = 0; ph.life = 0;
   ph.rel = Math.max(0, ph.h - groundAt(sc, d.x, d.y));
   ph.cols = null;   // (let them go: they are got again when it wakes)
-  ph.tch = sc?.touches ?? 0;
+  ph.tch = sc?.touches ?? 0; ph.gv = sc?.groundV ?? 0;
 }
 
 // The height to keep in the save (m over the ground), or 0
