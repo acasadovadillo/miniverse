@@ -144,7 +144,10 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null,
+  remedios: null };
+// Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
+// gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)

@@ -28,6 +28,8 @@ const BASE = {
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
+  // Folk remedies (remedios): the herbs, the infusions and the honey poultice
+  chamomile: 2, mint: 2, willow_bark: 2, chamomile_tea: 6, mint_tea: 6, willow_tea: 6, poultice: 18,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
   // Knives (knives.js): what Rosa gives, below what Bruno asks
@@ -149,6 +151,8 @@ export const SHOPS = {
   },
 };
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
+// Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
+if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------

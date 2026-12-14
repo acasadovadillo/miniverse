@@ -87,6 +87,11 @@ Object.assign(DRAW, {
   hueso(R, g) { line(g, 4, 12, 12, 4, '#e8e0cc'); line(g, 4, 11, 11, 4, '#fff8e8'); for (const [x, y] of [[3, 11], [5, 13], [11, 3], [13, 5]]) blob(g, x, y, 2, '#f4ecd8'); },
   // (the health kit, plan S1: a rolled bandage, a bottle of spirit, needle and thread on a card, two slats with a strap)
   bandage(R) { R(3, 5, 10, 7, '#e8e2d2'); R(3, 5, 10, 1, '#f6f2e8'); R(5, 5, 1, 7, '#cfc6b0'); R(9, 5, 1, 7, '#cfc6b0'); R(11, 9, 3, 4, '#e8e2d2'); R(3, 11, 10, 1, '#bfb49a'); },
+  // (the folk remedies, remedios: a sprig of chamomile heads, a sprig of mint, a curl of willow bark, a poultice folded in cloth)
+  chamomile(R) { R(7, 7, 1, 8, '#5a8a3a'); R(4, 9, 3, 1, '#5a8a3a'); R(9, 8, 3, 1, '#5a8a3a'); for (const [x, y] of [[6, 3], [10, 5], [3, 7], [12, 6]]) { R(x - 1, y, 3, 1, '#f4f0e4'); R(x, y - 1, 1, 3, '#f4f0e4'); R(x, y, 1, 1, '#e8b828'); } },
+  mint(R) { R(7, 3, 2, 12, '#4a7a34'); for (const [y, w] of [[4, 3], [7, 4], [10, 5]]) { R(7 - w, y, w, 2, '#5aa048'); R(9, y, w, 2, '#5aa048'); R(7 - w, y, w, 1, '#7cc060'); R(9, y, w, 1, '#7cc060'); } },
+  willow_bark(R) { R(3, 4, 10, 8, '#7a5a3c'); R(3, 4, 10, 1, '#9a7a56'); R(3, 11, 10, 1, '#4e3826'); for (const x of [5, 8, 11]) R(x, 5, 1, 6, '#5e4430'); R(4, 6, 8, 1, '#c8a878'); },
+  poultice(R) { R(3, 5, 10, 8, '#e8e2d2'); R(3, 5, 10, 1, '#f6f2e8'); R(5, 7, 6, 4, '#e0a830'); R(6, 8, 2, 1, '#f4d070'); R(9, 9, 1, 1, '#6a9a44'); R(3, 12, 10, 1, '#bfb49a'); },
   disinfectant(R) { R(6, 2, 4, 2, '#7a5230'); R(7, 4, 2, 2, '#a7c4c8'); R(4, 6, 8, 8, '#8fb6bc'); R(4, 6, 8, 1, '#c4dde0'); R(5, 9, 6, 3, '#f0ead8'); R(7, 10, 2, 1, '#b03a2e'); },
   suture_kit(R) { R(3, 3, 10, 10, '#d9cfb8'); R(3, 3, 10, 1, '#eee6d2'); R(5, 5, 1, 6, '#9aa3ab'); R(5, 4, 1, 1, '#d6dde2'); R(7, 6, 4, 1, '#2e2a26'); R(7, 8, 4, 1, '#2e2a26'); R(7, 10, 3, 1, '#2e2a26'); },
   splint(R) { R(4, 2, 3, 12, '#b08a5a'); R(9, 2, 3, 12, '#b08a5a'); R(4, 2, 3, 1, '#cfa874'); R(9, 2, 3, 1, '#cfa874'); R(3, 6, 10, 2, '#6a4a2c'); R(3, 10, 10, 2, '#6a4a2c'); },

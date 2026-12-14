@@ -46,6 +46,7 @@ export function initHealthPanel(game) {
     if (w.bn) out.push(S.dirtyBandage(w) ? ['dirty', '#c9a86a'] : ['bandaged', '#cfd8dc']);
     if (w.st) out.push(['stitched', '#cfd8dc']);
     if (w.sp) out.push(['splinted', '#cfd8dc']);
+    if (S.poulticed(w)) out.push(['poultice', '#e8c070']);   // (remedios: wounds.js)
     if (S.infected(w)) out.push(['infected', '#c38be0']);
     else if (w.d) out.push(['disinfected', '#9fd8b0']);
     return out.map(([k, c]) => `<span style="color:${c};margin-right:8px">${esc(t('wound.st.' + k))}</span>`).join('');
@@ -54,7 +55,7 @@ export function initHealthPanel(game) {
   function nutriRows(stat) {
     const N = game.combat?.nutri;
     if (!N || !game.combat.survival) return '';
-    const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).map(k => t('health.buff.' + k));
+    const kg = N.kg(), on = ['warm', 'energy', 'tipsy'].filter(k => N.buff(k)).concat(['calm', 'settled', 'eased'].filter(k => N.herb(k))).map(k => t('health.buff.' + k));
     const Nd = game.needs, lying = /lie/i.test(game.player?.pose?.kind || '');
     const sleep = Nd ? stat('health.rest', Math.round(Nd.rest) + ' %' + (lying ? ' · ' + esc(t('health.sleep.' + (Nd.sleepQ > 0.85 ? 'good' : Nd.sleepQ > 0.55 ? 'fair' : 'bad'))) : '')) + stat('health.fit', Math.round((Nd.fit ?? 0.5) * 100) + ' %') : '';
     const H = game.combat.hyg, hy = H ? H.hygiene() : 100;
@@ -79,7 +80,7 @@ export function initHealthPanel(game) {
     if (!el || !S) return;
     const inv = game.inv, feel = game.body?.feelC;
     const rows = S.list.map((w, i) => ({ w, i })).filter(o => !focus || o.w.z === focus).sort((a, b) => b.w.s - a.w.s).map(({ w, i }) => {
-      const acts = KINDS[w.k].treat.filter(a => S.canTreat(w, a)).map(a => {
+      const acts = [...KINDS[w.k].treat, 'poultice'].filter(a => S.canTreat(w, a)).map(a => {
         const n = inv?.count?.(TREAT_ITEM[a]) || 0;
         return `<button data-i="${i}" data-act="${a}" ${n ? '' : 'disabled'} title="${esc(ITEMS[TREAT_ITEM[a]]?.name || '')}" style="margin:4px 6px 0 0;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:${n ? 'rgba(255,255,255,.12)' : 'transparent'};color:inherit;opacity:${n ? 1 : 0.45};cursor:${n ? 'pointer' : 'default'}">${esc(t('wound.act.' + a))} ×${n}</button>`;
       }).join('');
