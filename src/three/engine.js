@@ -73,6 +73,7 @@ import { vaultTilt } from '../speedvault.js';
 import { UP_H } from '../world/storey.js';
 import { Rainbow } from './rainbow3d.js';
 import { Bloom } from './bloom.js';
+import { Reflections, REFL_ON } from './reflect3d.js';
 // Bloom (?bloom=0: none, as before; ?q=low: none either): the glow pass after the frame, three/bloom.js; how strong, from the
 // settings (GFX.bloom). With it on, the Low preset also halves the sun's shadow map (read at startup: after a reload)
 const BLOOM = !apagada('bloom');
@@ -338,6 +339,7 @@ export class View3D {
     this.world.impostorsLost();
     contactRestored();
     peopleRestored();
+    this.refl?.restored();
     for (const g of this.gated?.splice(0) || []) { try { g.show(); } catch (e) { console.warn(e); } }
     this.known = null;   // (lo que se había visto listo ya no lo está)
     if (this.prep) { this.prep.busy = null; this.prep.seen = null; this.prep.warm = false; this.prep.warmed = null; }
@@ -873,6 +875,8 @@ export class View3D {
     // compilado: ver prepare)
     this.openGates();
     if (this.prepare()) { this.renderer.setClearColor('#000000'); this.renderer.clear(); return; }
+    // (what is near, in a small cube for the water, glass and metal: three/reflect3d.js; nothing at all with ?reflejos=0)
+    if (REFL_ON && !this.reflFailed) try { (this.refl ||= new Reflections(this)).update(game, cave, target); } catch (e) { this.reflFailed = true; reportFault(e, 'Reflections.update'); try { this.refl?.resize(0); } catch {} }
     this.draw();
     this.drawn++;
     if (OUTLINE && !this.outliner.warm) this.outliner.prewarm();   // (its programs, before the first thing is aimed at)

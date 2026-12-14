@@ -17,6 +17,7 @@ import { injectContact, contactKey } from './contact3d.js';
 import { opcion, apagada } from '../opciones.js';
 
 const tmp = new THREE.Object3D(), col = new THREE.Color();
+const REFL = !apagada('reflejos') && opcion('q') !== 'low';   // (reflections: three/reflect3d.js)
 // Viento: el tiempo que mueve la hierba y las copas (lo avanza el dibujo)
 export const WIND = { value: 0 };
 // And the way it blows (Plan R3-4: x, z where it blows to, y its strength; the grass and the leaves lean that way): world3d.js
@@ -787,6 +788,7 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
       im.receiveShadow = true;
       im.computeBoundingSphere();
       im.frustumCulled = false;   // (lo recorta World3D.updateGrass con su caja, más ajustada que la esfera)
+      if (REFL) im.layers.set(3);   // (seen by the main camera, which sees every layer, but not by the reflections' cube: reflect3d.js)
     }
     // (box, la de los centros de las matas, que es lo que mira el sombreador para el nivel de detalle; bounds, la de todo
     // lo que se dibuja, para recortar)

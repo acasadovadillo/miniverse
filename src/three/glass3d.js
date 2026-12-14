@@ -6,6 +6,7 @@
 // once for its two faces and gives no shadow: the iron bars do. Far away the small things of it are left out.
 // A pane's uv go 0 to 1 along its sides (the edges).
 import * as THREE from 'three';
+import { reflective } from './reflect3d.js';
 import { Builder, mat } from './geo.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
 import { PIECES, parsePlaced } from '../pieces.js';
@@ -32,6 +33,7 @@ export function ironMaterial() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW;\n' + CUT_PARS).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cutMain('vCutW'));
   };
   IRONM.customProgramCacheKey = () => 'glass-iron';
+  reflective(IRONM, 0.35);   // (reflect3d.js)
   return IRONM;
 }
 

@@ -5,6 +5,7 @@
 // is one mesh (on the chest bone) and the hip another (on the hip bone), two draw calls per person at most. Each place
 // has its matrix, fitted to each body with what RealPerson measures of it (bagFit for the back, beltFit for the waist).
 import * as THREE from 'three';
+import { reflective } from './reflect3d.js';
 import { Builder, paint, mergeParts } from './geo.js';
 import { G } from './shapes.js';
 import { BACK_SPOTS, SCABBARD } from '../kit.js';
@@ -21,6 +22,7 @@ KIT_MAT.onBeforeCompile = sh => {
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.3, vMetal);');
 };
 KIT_MAT.customProgramCacheKey = () => 'kit-metal';
+reflective(KIT_MAT, 0.3);   // (the iron and the cars' chrome show what is near: reflect3d.js)
 // Its programs (as it is and see-through, for a spectator: actors.js ghost), compiled without stopping the game when the
 // world first shows (engine.js): otherwise the first tool picked up, or the first player coming in with tools, would
 // compile them in the middle of the game. A one-triangle mesh, released after; the see-through material is kept for good

@@ -19,6 +19,7 @@
 //     (disposeVehicle).
 // ?vehicles=0 (opciones.js PARTES): no model is ever loaded (vehicleNear gives null).
 import * as THREE from 'three';
+import { reflective } from './reflect3d.js';
 import { M } from './shapes.js';
 import { KIT_MAT } from './kit3d.js';
 import { apagada } from '../opciones.js';
@@ -37,7 +38,7 @@ const LOD_SLACK = 1.5;
 let MATS = null;
 function mats() {
   if (MATS) return MATS;
-  const glass = new THREE.MeshStandardMaterial({ color: '#27313a', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32, depthWrite: false });
+  const glass = reflective(new THREE.MeshStandardMaterial({ color: '#27313a', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32, depthWrite: false }), 0.9);   // (reflect3d.js)
   return (MATS = {
     paint: M('#56664a', { roughness: 0.5 }), roof: M('#dad8cf', { roughness: 0.5 }), trim: M('#1d1d1c', { roughness: 0.8 }), glass,
     chrome: M('#a2a4a3', { roughness: 0.3, metalness: 0.8 }), lamp: M('#f0eee4', { roughness: 0.15, emissive: '#2a2924' }),

@@ -38,6 +38,10 @@ const MENU = !apagada('opcionesmenu');
 // the rest is (three/bloom.js; GFX.bloom, 0 off). The presets set it too: off on Low, soft on Medium, normal on High
 const BLOOM = !apagada('bloom');
 export const BLOOM_K = { off: 0, soft: 0.45, normal: 0.8 };
+// Reflections (?reflejos=0: none, as before): the size of the cube of what is near (three/reflect3d.js; GFX.refl, 0 off), after
+// how well the people are drawn, which the presets set: none on Low, 64 px on Medium, 128 px on High
+const REFL = !apagada('reflejos');
+export const REFL_PX = { performance: 0, balanced: 64, quality: 128 };
 export const VIEW_K = { near: 0.7, normal: 1, far: 1.25 };
 export const FPS_CAPS = [30, 60, 0];
 // The graphics presets: what each sets (ui/settings.js shows «Custom» when the three do not match one)
@@ -46,7 +50,7 @@ if (BLOOM) { PRESETS.low.bloom = 'off'; PRESETS.medium.bloom = 'soft'; PRESETS.h
 // The bloom in use: anything unknown reads 'soft' (the Medium one)
 const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0 };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -99,6 +103,7 @@ export const Settings = {
     CAM.invY = MENU && v.invertY === true;
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
     GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
+    GFX.refl = REFL ? REFL_PX[v.people] ?? REFL_PX.balanced : 0;
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx });   // (off: as loud as the effects, as before)
     Music.enabled = v.musicOn;
