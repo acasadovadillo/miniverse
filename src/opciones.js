@@ -145,7 +145,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
@@ -259,6 +259,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // and a fishing motorboat with an outboard that burns fuel, both built at the workbench: boats.js, three/boats3d.js)
 // ROADMAP FASE 6 «Dar vida a otros pueblos»: aldeasvivas (?aldeasvivas=0: hamlet prices, folk's day and talk as before; with it, each
 // hamlet sells its own goods cheaper and pays more for what it lacks, a weekly market, meals at the door and news: hamletlife.js)
+// ROADMAP FASE 2 «Revisar todas las puertas e interior del barco varado»: puertas (?puertas=0: the wrecks only rowing boats, as
+// before; with it, the big wreck walked into through its breach, lit, with cargo and the chest inside: three/places3d.js wreckHull)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

@@ -6904,5 +6904,8 @@
  "hamlet.folk.ourmarket": ["Nuestro mercado es el {day} por la mañana: es cuando más barato sale {cheap, the}.", "Ven el {day} por la mañana, que hay mercado, y verás qué precios."],
  "hamlet.rumour.trade": "En {place}, al {dir} de aquí, venden {cheap, lower} barato y pagan bien {want, the}. Su día de mercado es el {day}.",
  "hamlet.news.village": ["Ha llegado recado del pueblo: se habla de {news}.", "Un carretero del pueblo nos contó lo de {news}. Las noticias van despacio, pero llegan."],
- "hamlet.news.none": ["Del pueblo no sabemos nada estos días. Aquí arriba la única noticia es el tiempo.", "Hace días que no sube nadie del pueblo. ¿Qué se cuenta por allí?"]
+ "hamlet.news.none": ["Del pueblo no sabemos nada estos días. Aquí arriba la única noticia es el tiempo.", "Hace días que no sube nadie del pueblo. ¿Qué se cuenta por allí?"],
+ "item.beached_hull": "Lancha varada",
+ "item.beached_hull.g": "f",
+ "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol."
 }

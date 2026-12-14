@@ -22,6 +22,8 @@ if (!apagada('masbarcos')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexO
 if (!apagada('gasolinera')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'fuel_station');
 // (?averias=0: no mechanic's workshop, the lift and the tool bench, among what is built: workshop.js)
 if (!apagada('averias')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'car_lift', 'tool_bench');
+// (?puertas=0: no big wreck among what is built: three/places3d.js wreckHull)
+if (!apagada('puertas')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('beached_buried') + 1, 0, 'beached_hull');
 // (?armas=0: no gun counter among what is built: firearms.js)
 if (!apagada('armas')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'gun_counter');
 // (?tiendaropa=0: no clothes counter among what is built: clothesshop.js)

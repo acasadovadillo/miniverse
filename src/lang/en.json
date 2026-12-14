@@ -6562,5 +6562,7 @@
  "hamlet.folk.ourmarket": ["Our market is on {day}, in the morning: that's when {cheap, lower} is cheapest.", "Come on {day} morning, it's market day. You'll see the prices."],
  "hamlet.rumour.trade": "In {place}, {dir} of here, {cheap, lower} goes cheap and they pay well for {want, lower}. Their market day is {day}.",
  "hamlet.news.village": ["Word came from the village: they're talking about {news}.", "A carter from the village told us about {news}. News travels slowly, but it gets here."],
- "hamlet.news.none": ["No news from the village lately. Up here the only news is the weather.", "Nobody has come up from the village for days. What's new down there?"]
+ "hamlet.news.none": ["No news from the village lately. Up here the only news is the weather.", "Nobody has come up from the village for days. What's new down there?"],
+ "item.beached_hull": "Wrecked launch",
+ "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside."
 }

@@ -118,6 +118,7 @@ export const RECIPES = [
   R('banco', 'mine_front', 1, [['madera', 12], ['tablas', 8], ['piedra', 30]]),
   R('cantero', 'crypt_hatch', 1, [['piedra', 14]]),
   ...['up', 'trestle', 'side', 'keel', 'buried'].map(p => R('banco', `beached_${p}`, 1, [['tablas', 16], ['cuerda', 2]])),
+  ...(apagada('puertas') ? [] : [R('banco', 'beached_hull', 1, [['tablas', 60], ['madera', 12], ['cuerda', 4]])]),   // (the big wreck, walked into: three/places3d.js wreckHull)
   R('banco', 'pennant', 1, [['tablas', 2], ['tela', 1]]),
   R('yunque', 'post_lantern', 1, [['lingote_hierro', 1], ['tablas', 1], ['carbon', 1]]),
   R('yunque', 'fuel_pump', 1, [['lingote_hierro', 6], ['lingote_cobre', 2], ['piedra', 8], ['glass', 1]]),   // (fuelpump.js)

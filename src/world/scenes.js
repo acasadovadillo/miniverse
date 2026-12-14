@@ -350,7 +350,8 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   const local = vehicleSolids(id) || solidsOf(o.model || id), box = placeBoxes([hull(local)], x, y, a)[0];
   o.obb = box;
   // (en el establo con la puerta abierta se entra: chocan sus paredes, no todo él; lo alto no molesta)
-  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front') for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
+  // (the big wreck, too: its sides but the breach, its stern and its cargo, three/places3d.js wreckHull)
+  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull') for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
   // (el pozo: lo bajo, la losa y el brocal; el tejadillo vuela por encima de la cabeza y no quita sitio a la casilla de al
   // lado, que se puede cercar o labrar pegada)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
