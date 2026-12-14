@@ -39,6 +39,7 @@ import { Tracks3D } from './tracks3d.js';
 import { Landmarks } from './landmarks3d.js';
 import { RoutineView } from './routine3d.js';
 import { VisitorsView } from './visitors3d.js';
+import { Fauna3D } from './fauna3d.js';
 import { BusinessView } from './business3d.js';
 import { FestiveView } from './festive3d.js';
 import { LungeView } from './lunge3d.js';
@@ -193,6 +194,7 @@ export class View3D {
     this.tables3d = new TableView(this);   // (the table games: the dice, the tiles, the pot)
     this.routine3d = new RoutineView(this);   // (the neighbours' routines: meals, the card, the windows, the bell)
     this.visitors3d = new VisitorsView(this);   // (the birds that come down to the garden: src/visitors.js)
+    this.fauna3d = new Fauna3D(this);   // (the wild rabbits and the gulls: src/fauna2.js; nothing while ?fauna2=0, as game.fauna2 is null)
     this.landmarks = new Landmarks(this);   // (what stands out far off: landmarks3d.js)
     this.tracks3d = new Tracks3D(this);   // (prints, blood and bent grass on the ground: src/tracks.js, Plan G)
     this.glow = new Glow(this);   // (los halos, las ventanas y los charcos de luz de noche)
@@ -799,6 +801,7 @@ export class View3D {
     this.updateViewmodel(game, this.first && !game.vehicles?.seat);   // (in a vehicle, nothing in the hand shows)
     this.routine3d.update(game, scene, sdt);
     this.visitors3d.update(game, scene);
+    this.fauna3d.update(game, scene);
     this.business3d.update(game, scene, sdt);
     this.festive3d.update(game, scene, sdt);
     this.lunge3d.update(game, scene);

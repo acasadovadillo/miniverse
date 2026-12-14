@@ -219,6 +219,7 @@ export class Archery {
     if (sc === g.world) {
       for (const e of g.ranch.animals) if (PREY[e.type] && (!e.inside || g.ranch.stall(e)) && !e.rider && g.hunt.canHit(e)) out.push([e, bodyBox(e), gy(e)]);
       for (const e of g.wildlife.list) out.push([e, bodyBox(e), gy(e)]);
+      for (const e of g.fauna2?.targets() || []) if (g.fauna2.huntable(e)) out.push([e, { ...aabb(e.x - 0.18, e.y - 0.18, e.x + 0.18, e.y + 0.18), y0: e.z, y1: e.z + 0.32 }, gy(e)]);   // (a wild rabbit: fauna2.js)
     }
     return out;
   }
@@ -372,6 +373,13 @@ export class Archery {
   // is told where (the zone of a wild one: hunt.js zoneOf), a creature only how hard. And where the arrow goes: through it,
   // left in it, or to the ground beside it
   strike(a, e, hit = null, d = null) {
+    if (e.mode === 'hop' && this.game.fauna2?.huntable(e)) {   // (a wild rabbit, fauna2.js: the arrow falls beside it)
+      const g = this.game;
+      if (a.scene === g.world) g.live.net?.send({ t: 'arrowgone', id: a.id });
+      if (hit && d) this.again(a, [hit[0] - d[0] * 0.3, hit[1] + 0.1, hit[2] - d[2] * 0.3], [-d[0] * FALL_V, 0.3, -d[2] * FALL_V], {});
+      g.fauna2.shot(e, a.dmg); Audio.chop();
+      return;
+    }
     const g = this.game, prey = !!PREY[e.type], gy = g.view3d.groundY?.(g.scene, e.x, e.y) || 0, zone = prey ? zoneOf(e, hit, gy, a.dmg, d) : ZONE.body;
     const organs = prey && hasOrgans(e), angle = organs && d ? angleOf(e, d) : null, power = a.power ?? a.dmg / MAX_DMG;
     const through = !!angle && angle.c >= HEAD_ON && PASS[zone] !== undefined && power >= PASS[zone];

@@ -6720,5 +6720,6 @@
  "medic.opt.warm": "Hazme entrar en calor ({price} 🪙)",
  "medic.opt.pharmacy": "Farmacia",
  "medic.cure_done": "Sales en agua, algo para asentarlo y una hora tranquilo. Ahora se te pasará mucho antes. Comida suave un día.",
- "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más."
+ "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más.",
+ "fauna2.rabbit.taken": "Conejo de monte cazado"
 }

@@ -163,6 +163,14 @@ const VOICES = {
     note(out, t0, 0.07, 'sine', [[0, 85], [1, 55]], 0.25, { atk: 0.004 });
     breath(out, t0, 0.06, 'lowpass', 220, 0.12);
   },
+  // A herring gull (src/fauna2.js): its long call, a «kyow» that rises and breaks, then a few short laughing «ha-ha-ha»
+  // falling away; startled, only the hard «ka-ka» of alarm
+  gull(out, t0, scared) {
+    if (scared) { for (let i = 0; i < 3; i++) note(out, t0 + i * 0.16, 0.1, 'sawtooth', [[0, rr(900, 1000)], [1, 700]], 0.18, { fm: [[1600, 3], [3200, 5]], atk: 0.01 }); return; }
+    note(out, t0, rr(0.35, 0.45), 'sawtooth', [[0, 750], [0.35, 1350], [0.7, 1250], [1, 800]], 0.22, { fm: [[1500, 3, 1900], [3000, 5]], vib: [28, 30], atk: 0.03 });
+    const n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) note(out, t0 + 0.5 + i * rr(0.15, 0.2), 0.11, 'sawtooth', [[0, 1100 - i * 40], [0.4, 1250 - i * 50], [1, 850 - i * 40]], 0.16 * (1 - i * 0.12), { fm: [[1500, 3], [3000, 5]], atk: 0.01 });
+  },
 };
 
 // ---- The night's creatures (Audio.monster, src/monstersounds.js): skeletons, slimes and bats ----
