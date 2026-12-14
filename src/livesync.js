@@ -17,7 +17,7 @@ import { setFamilyHouse } from './world/village.js';
 // puesto un op y la dificultad)
 // (groundDrops: what lies on the world's ground, saved with it and given to whoever comes in; it has no blob: the drops go by
 // 'drop' and 'take', live.js. See groundsave.js)
-export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots'];
+export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots', 'glut'];
 
 // Lo del mundo guardado que este juego no conoce: de una versión más nueva (una clave que se añadió después). Quien lleva
 // el mundo lo vuelve a guardar tal cual (ver worldOf en live.js), para no perderlo. RETIRED: lo que se quitó del juego
@@ -93,6 +93,8 @@ export const BLOBS = {
   deaths: { get: g => g.deaths.v, set: (g, v) => { if (g.live.role !== 'host') g.deaths.share(v); } },
   // (the jobs, missions.js: only whoever runs the world writes them; here whole, for a game from before)
   missions: { get: g => (g.missions ? [...g.missions.list.values()] : []), set: (g, v) => { if (g.live.role !== 'host') g.missions?.share(v); } },
+  // (what each shop has bought of each thing lately, glut.js: whole only for a game from before; else element by element, below)
+  glut: { get: g => g.glut?.v ?? {}, set: (g, v) => { if (g.live.role !== 'host') g.glut?.share(v); } },
   maps: { get: g => g.maps.data, set: (g, v) => { g.maps.data = v || {}; } },   // (lo dibujado en los mapas)
   defaultGamemode: { get: g => g.defaultGamemode, set: (g, v) => { g.defaultGamemode = v; } },
 };
@@ -133,6 +135,9 @@ export const COLLECTIONS = {
   law: { items: g => g.law.netItems(), whole: (g, v) => new Map(Object.entries(isMap(v) ? v : {})), apply: (g, ops) => g.law.netApply(ops), guestDrops: false, hostOnly: true },
   // (guestWrites: false: a guest never writes it, whatever they send goes back as it is here; they ask with claims.js)
   missions: { items: g => (g.missions ? g.missions.netItems() : new Map()), whole: (g, v) => new Map((Array.isArray(v) ? v : []).filter(j => typeof j?.id === 'string').map(({ id, ...o }) => [id, o])), apply: (g, ops) => g.missions?.netApply(ops), guestDrops: false, guestWrites: false },
+  // (what each shop has bought lately, glut.js: each player writes only their own keys, so nothing is summed; only whoever runs
+  // the world drops the old days)
+  glut: { items: g => g.glut?.netItems() ?? new Map(), whole: (g, v) => g.glut?.wholeItems(v) ?? new Map(), apply: (g, ops) => g.glut?.netApply(ops), guestDrops: false, guard: (g, id, f, v, pid) => !!g.glut?.guestKey(id, pid) },
   farm: { items: g => g.ranch.farmItems(), whole: (g, v) => g.ranch.farmItems(v || {}), apply: (g, ops) => g.ranch.farmApply(ops), counters: { hay: [0, Infinity] }, guestDrops: true },
 };
 const OPS = new Set(['put', 'set', 'del', 'add', 'drop']);

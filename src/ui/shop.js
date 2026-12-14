@@ -26,6 +26,11 @@ export function initShopUI(game, { onClose }) {
   // (and never as much as the least it can be bought for at a stall, with your discounts: economy.js resaleCap; ?reventa=0, as before)
   const sellPrice = (id, s) => { const p = s ? stackPrice(s) : priceOf(id); return p ? resaleCap(id, Math.max(1, Math.round(p * (game.rep?.sellFactor() ?? 1))), s, game.rep?.buyFactor() ?? 1, game.neighbors.flags.descuento ? ROSA_DISCOUNT : 1) : 0; };
 
+  // (a shop that has bought a lot of the same lately pays less for the next one: glut.js; ?saturar=0, as before)
+  const glut = () => game.glut ?? null;
+  const unitNow = (id, p) => glut()?.unit(shop, id, p) ?? p;
+  const glutNote = id => (glut()?.glutted(shop, id) ? (PEOPLE[shop]?.name ? t('shop.glut', { name: PEOPLE[shop].name }) : t('shop.glut_here')) : '');
+
   function stock() {
     const s = SHOPS[shop], season = game.days.season;
     return s.stock.filter(e => (!e.seasons || e.seasons.includes(season)) && (e.animal || (e.refill ? !!ITEMS[e.gives] && !!ITEMS[e.refill] : e.horse ? !racesOff() : e.house ? WORKS_ON && !!HOUSE_PLANS[e.house] : e.plan ? PLANS.has(e.plan) : ITEMS[e.id] && !LEGACY_ITEMS[e.id])));   // (lo que ahora se construye no se vende, ya no es un objeto: se vende su plano)
@@ -119,7 +124,7 @@ export function initShopUI(game, { onClose }) {
         if (tracked(s.id)) {   // (fish, and what is made of it: each stack has its price, by the kilo and how fresh it is)
           const p = sellPrice(s.id, s), n = s.n, i = game.inv.slots.indexOf(s), of = catchText(s);
           seen.add('fish:' + i);
-          const el = row(itemIconUrl(s.id), t('shop.stack', { item: ITEMS[s.id].name, n }), [t('shop.each', { price: p }), of].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sellStack(s, 1, p), p > 0], [t('shop.sell_all'), () => sellStack(s, n, p), n > 1 && p > 0]]);
+          const el = row(itemIconUrl(s.id), t('shop.stack', { item: ITEMS[s.id].name, n }), [t('shop.each', { price: unitNow(s.id, p) }), glutNote(s.id), of].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sellStack(s, 1, p), p > 0], [t('shop.sell_all'), () => sellStack(s, n, p), n > 1 && p > 0]]);
           catchMark(el, s);
           continue;
         }
@@ -127,7 +132,7 @@ export function initShopUI(game, { onClose }) {
         const p = sellPrice(s.id), n = game.inv.count(s.id), def = ITEMS[s.id];
         if (!p || (def.tool && (def.tier === 1 || TIERS[def.tier]))) continue;   // (las herramientas de siempre no se venden)
         if (!shopBuys(shop, s.id)) { refuse(s.id, `${def.name} ×${n}`); continue; }
-        row(itemIconUrl(s.id), `${def.name} ×${n}`, `${p} 🪙 cada uno`, [['Vender 1', () => sell(s.id, 1, p), true], ['Todo', () => sell(s.id, n, p), n > 1]]);
+        row(itemIconUrl(s.id), `${def.name} ×${n}`, [t('shop.each', { price: unitNow(s.id, p) }), glutNote(s.id)].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sell(s.id, 1, p), true], [t('shop.sell_all'), () => sell(s.id, n, p), n > 1]]);
       }
       $('sh-list').append(...nope);
       if (!seen.size) note = 'No llevas nada que vender.';
@@ -157,17 +162,21 @@ export function initShopUI(game, { onClose }) {
     const i = game.inv.slots.indexOf(s);
     if (i < 0 || s.n < n) return;
     if (s.tr) game.gossip?.news('big_catch', shop, s.id);   // (a trophy: whoever buys it tells it)
+    const id = s.id;
     game.inv.take(i, n);
-    sold(n, p);
+    sold(id, n, p);
   }
   function sell(id, n, p) {
     game.inv.remove(id, n);
-    sold(n, p);
+    sold(id, n, p);
   }
-  function sold(n, p) {
-    game.addMoney(p * n);
-    game.stats?.add('ventas', p * n);
-    note = `+${p * n} monedas`;
+  // (p: the usual price of one; each past what the shop takes at it, less: glut.js)
+  function sold(id, n, p) {
+    const G = glut(), sum = G ? G.total(shop, id, p, n) : p * n;
+    G?.add(shop, id, n);
+    game.addMoney(sum);
+    game.stats?.add('ventas', sum);
+    note = `+${sum} monedas`;
     Audio.pickup();
   }
   document.querySelectorAll('[data-shtab]').forEach(b => { b.onclick = () => { tab = b.dataset.shtab; note = ''; render(); }; });

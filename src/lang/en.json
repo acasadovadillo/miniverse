@@ -6191,5 +6191,7 @@
  "homes.sold_back_paid": "The house has been sold back to Nilo: {n} coins for you. It goes back up for sale.",
  "homes.sell_failed": "Nilo couldn't buy the house back after all: it's still yours and nothing was paid.",
  "shop.no_buy": "{name} doesn't buy this",
- "shop.no_buy_here": "Not bought here"
+ "shop.no_buy_here": "Not bought here",
+ "shop.glut": "{name} has plenty of this today",
+ "shop.glut_here": "They have plenty of this here today"
 }

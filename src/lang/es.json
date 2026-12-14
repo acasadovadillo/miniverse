@@ -6521,5 +6521,7 @@
  "homes.sold_back_paid": "Le has vendido la casa a Nilo: {n} monedas para ti. Vuelve a estar en venta.",
  "homes.sell_failed": "Al final Nilo no ha podido comprarte la casa: sigue siendo tuya y no se ha pagado nada.",
  "shop.no_buy": "{name} no compra esto",
- "shop.no_buy_here": "Aquí no se compra"
+ "shop.no_buy_here": "Aquí no se compra",
+ "shop.glut": "{name} ya tiene mucho de esto hoy",
+ "shop.glut_here": "Hoy ya tienen mucho de esto aquí"
 }

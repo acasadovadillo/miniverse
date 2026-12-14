@@ -138,6 +138,7 @@ import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
 import { Law } from './law.js';
 import { Deaths } from './deaths.js';
+import { Glut } from './glut.js';
 import { TableGames } from './tablegames.js';
 import { Missions } from './missions.js';
 import { Rumours } from './rumours.js';
@@ -286,6 +287,7 @@ export class Game {
     this.rest = this.addSystem(new Rest(this));
     this.down = this.addSystem(new Down(this));   // (on the ground, the body loose: src/down.js, three/ragdoll.js)
     this.deaths = this.addSystem(new Deaths(this));   // who is dead of somebody's fists, and until which day (src/deaths.js; before brawl and the neighbours, who ask it)
+    this.glut = this.addSystem(new Glut(this));   // what each shop has bought of each thing lately: it pays less for a lot of the same (src/glut.js)
     this.brawl = this.addSystem(new Brawl(this));
     this.hats = this.addSystem(new Hats(this));   // (the hat comes off: src/hats.js)
     this.races = this.addSystem(new Races(this));   // (time trials from the board: src/races.js)
