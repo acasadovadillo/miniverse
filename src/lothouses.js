@@ -17,7 +17,7 @@
 //   - Nilo buys a home back for half of what was paid, if its cottage still stands whole, its chest is empty and nothing else
 //     stands on its plot (cottageOnly): the deed goes, the house is for sale again. Only whoever decides takes a deed away
 //     (lots.js CLAIMS.lot_sell): alone or as the host at once; a guest asks it (lots.js askSell, a claim) and its coins come
-//     with the answer, into its own save (or, cut off meanwhile, by what the deed says then: lots.js sellLimbo).
+//     with the answer, into its own save (or, cut off meanwhile, by the sale's receipt in the sign's chunk: lots.js sellLimbo).
 //     ?recompra=0: a guest is never offered it, as before (RESALE_ON).
 // ?casas=0: no cottage is laid and there are no homes to wake in; a house already laid is sold as a plot is, still protected as
 // the village's until then (lots.js holderOf; their record is kept as it is).
