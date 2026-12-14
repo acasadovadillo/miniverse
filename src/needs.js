@@ -12,7 +12,13 @@
 //   from the player (entities.js): p.sprinting, p.jogging, p.fastSwim (from the gated tier), p.headUnder, p.swim, p.pose,
 //     p.forceRise (set here: push the diver up until the head is out), p.onJump (wired in game.js to spend), p.sleeping
 //     (set here while asleep in a bed; cleared by rest.stand, Rest.reset and refill)
-//   for the others: quench, dryBy, spend, work, noRun, refill, gulp, drinkAt, isFresh, sleep, target, swimAction, aimables
+//   for the others: quench, dryBy, spend, work, noRun, refill, gulp, drinkAt, isFresh, sleep, target, swimAction, aimables,
+//     foulAt, drankFoul, boilAction
+//
+// Dirty water (ROADMAP FASE 3, the switch enfermar): still water (a swamp, the village pond, a lake: WATER_FOUL) may make
+// you ill, the food poisoning's sickness with its own words (nutrition.js sicken(…, 'water')). Rivers, wells, taps and
+// rain are clean. A canteen or jug filled there carries it (s.foul, the chance of a full drink); boiling it at a lit
+// campfire or brazier (game.fireAction → boilAction) or topping it up with clean water clears or thins it. ?enfermar=0: as before
 import { TOOL_COST, ITEMS, pctOf } from './items.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -59,6 +65,10 @@ const FRESH_TTL = 1;            // s an isFresh answer for a tile is kept (dug c
 const DAY_NAP_FULL = 90;        // by day, from this rest up you are not sleepy
 const DOZE_MS = 1500;           // the sleep fade, in all (fade in included)
 const AWAKE_RATE = 100 / (AWAKE_MIN * 60);
+// (enfermar) the chance of a sickness from a full drink (FOUL_FULL half-units or more; less, in proportion) of each still
+// water (fishwater.js waterType); a canal takes its source's. Ill: the stamina refills at SICK_REGEN
+export const WATER_FOUL = { pantano: 0.35, estanque: 0.2, lago: 0.08 };
+const FOUL_FULL = 10, WATER_SEV = 0.45, SICK_REGEN = 0.75;
 
 const fin = (v, def, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def);
 const r2 = v => Math.round(v * 100) / 100;
@@ -90,10 +100,11 @@ export class Needs {
     this.heatT = 0;
     this.dozing = false;        // in the sleep fade
     this.fresh = null;          // Map 'tx,ty' → waterKind answer, kept FRESH_TTL s (freshAt: since when)
+    this.ftype = new Map();     // (the same tiles' water type, fishwater.js, or 'pozo': for foulAt; cleared with fresh)
     this.freshAt = 0;
     this.aim = null;            // { frame, hit }: the water under the cursor this frame (waterAim)
     // (the URL switches of src/opciones.js: ?sed=0, ?cansancio=0, ?aguante=0)
-    this.off = { thirst: apagada('sed'), rest: apagada('cansancio'), stamina: apagada('aguante') };
+    this.off = { thirst: apagada('sed'), rest: apagada('cansancio'), stamina: apagada('aguante'), sick: apagada('enfermar') };
   }
 
   // The stamina cap (0..STAMINA_MAX): low rest takes part of it away (the energy bar's locked tail)
@@ -209,6 +220,7 @@ export class Needs {
       if (this.rest < 50) rate *= RATES.regenTired + (1 - RATES.regenTired) * (this.rest / 50);
       rate *= g.body?.factors.regen ?? 1;   // (cold and heat refill it more slowly: body.js, Plan E §2.4)
       rate *= 0.8 + 0.4 * (this.fit ?? FIT.start);   // (trained: S4)
+      if (g.combat?.nutri?.poison && !this.off.sick) rate *= SICK_REGEN;   // (ill from food or water: enfermar)
       this.stamina += rate * dt;
     }
     this.stamina = Math.max(0, Math.min(this.cap, this.stamina));   // (falling rest pulls it down)
@@ -327,7 +339,7 @@ export class Needs {
     if (p.headUnder) return;
     g.body?.stopScrub?.();   // (scrubbing there: it stops first, or both would put the crouch back, each its own way)
     const land = !p.swim;
-    this.drinking = { x, y, px: p.x, py: p.y, sc: g.scene, land, crouch: !!p.crouch, step: Math.floor(this.thirst / DRINK_STEP), emoteAt: -Infinity, from: this.thirst };
+    this.drinking = { x, y, px: p.x, py: p.y, sc: g.scene, land, crouch: !!p.crouch, step: Math.floor(this.thirst / DRINK_STEP), emoteAt: -Infinity, from: this.thirst, foul: this.foulAt(x, y) };
     if (land) p.crouch = true;   // (st.cr shows it to the others)
     this.sip(x, y);
   }
@@ -338,6 +350,33 @@ export class Needs {
     // (what was drunk, as the canteen and the drinks say it: gather.js; not when dying or leaving)
     const got = d ? pctOf(this.thirst - d.from) : 0;
     if (got > 0 && p && !g.dying) g.gather?.float(t('item.restores.thirst', { n: got }), '#4a9fd8');
+    if (got > 0 && p && !g.dying && d.foul) this.drankFoul(d.foul, this.thirst - d.from);
+  }
+  // (enfermar) How foul the water at world point (x, y) is: the chance of a sickness from a full drink (0: clean, a well,
+  // a river, the sea, land, or not in the world). Read once per drink or fill, never per frame
+  foulAt(x, y) {
+    if (this.off.sick || !this.waterKind(x, y)) return 0;
+    return WATER_FOUL[this.ftype.get(`${Math.floor(x)},${Math.floor(y)}`)] || 0;
+  }
+  // n half-units of thirst drunk from water this foul (a drink from the world, a sip from a canteen): maybe ill. Survival
+  // only; the chance is Math.random, as the food's poisoning
+  drankFoul(foul, n) {
+    const C = this.game.combat;
+    if (this.off.sick || !(foul > 0) || !this.survival || !C?.survival || !C.nutri) return;
+    if (Math.random() < foul * Math.min(1, n / FOUL_FULL)) C.nutri.sicken(WATER_SEV, 'water');
+  }
+  // (enfermar) At a lit fire (game.fireAction): a canteen or jug in hand with still water in it, boil it. The act, or null
+  boilAction() {
+    const g = this.game, s = g.inv?.held, def = s && ITEMS[s.id];
+    if (this.off.sick || !def?.canteen || !(s.sips > 0) || !(s.foul > 0)) return null;
+    return { text: t('needs.canteen.boil', { item: noun('item', s.id) }), run: () => {
+      const h = g.inv.held;
+      if (h !== s || !(h.foul > 0)) return;
+      delete h.foul;
+      g.inv.changed();
+      Audio.noiseHit(500, 0.2, 0.4);
+      g.gather?.float(t('needs.canteen.boiled', { item: noun('item', h.id) }), '#9ad0ff');
+    } };
   }
   // One frame of drinking: thirst up, a gulp at each step; it stops at full, on a move, with the head under or elsewhere
   drinkStep(dt, p) {
@@ -362,14 +401,15 @@ export class Needs {
   waterKind(x, y) {
     const g = this.game, w = g.world;
     if (!w || g.scene !== w) return null;
-    if (!this.fresh || Math.abs(g.time - this.freshAt) > FRESH_TTL || this.fresh.size > 32) { this.fresh = new Map(); this.freshAt = g.time; }
+    if (!this.fresh || Math.abs(g.time - this.freshAt) > FRESH_TTL || this.fresh.size > 32) { this.fresh = new Map(); this.ftype.clear(); this.freshAt = g.time; }
     const k = `${Math.floor(x)},${Math.floor(y)}`;
     let v = this.fresh.get(k);
     if (v !== undefined) return v;
-    if (w.wellAt?.(x, y)) v = 'fresh';
+    if (w.wellAt?.(x, y)) { v = 'fresh'; this.ftype.set(k, 'pozo'); }
     else {
       const type = g.fishing?.waterType(x, y);
       v = !type || type === 'hielo' ? null : type === 'mar' ? 'salt' : 'fresh';
+      if (type) this.ftype.set(k, type);
     }
     this.fresh.set(k, v);
     return v;
@@ -410,7 +450,7 @@ export class Needs {
     const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: WATER_Y - 0.06, y1: WATER_Y + 0.02, abs: true };
     // (alt, X: scrub yourself there, body.js washAlt, Plan E §4.2; the sea washes too)
     if (hit.kind === 'salt') return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.sea_salty'), run: () => Audio.error(), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
-    return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
+    return [{ kind: 'sys', box: slab, act: () => ({ text: t(this.foulAt(hit.x, hit.y) ? 'needs.drink_still' : 'needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
   }
   // Swimming E without a mouse target (game.js nearest while p.swim: no mouse, or nothing of the systems aimed at): drink if the water here is fresh and the
   // head is above it. An action { text, run }, or null
@@ -449,10 +489,14 @@ export class Needs {
   fillHeld(spot) {
     const g = this.game, s = g.inv?.held, max = s && ITEMS[s.id]?.canteen;
     if (!max) return;
+    // (enfermar: still water makes it all foul; clean water thins what was left: s.foul, inventory.js extraOf)
+    const f = spot ? this.foulAt(spot[0], spot[1]) : 0, left = (s.foul || 0) * (s.sips || 0) / max;
+    if (f > 0 || s.foul) { const v = Math.round(Math.max(f, left) * 100) / 100; if (v >= 0.01) s.foul = v; else delete s.foul; }
     s.sips = max;
     g.inv.changed();
     Audio.plop();
     if (spot) g.gather?.chips(spot[0], spot[1], 'water', 8);
+    if (f > 0) g.gather?.float(t('needs.canteen.still', { item: noun('item', s.id) }), '#e8c46a');
   }
 
   // ---------- sleeping (§2.6) ----------

@@ -142,7 +142,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, enfermar: null };
+// Illness from raw food and dirty water (ROADMAP FASE 3 «Supervivencia realista», src/nutrition.js rawRisk, src/needs.js foulAt): enfermar (?enfermar=0: raw meat a flat 35 % and eggs safe, as before; still water from a swamp, pond or lake never makes you ill, canteens carry no foul water and nothing is boiled at a fire; soups and potions do not ease a sickness). Local, per player
 // Each shop buys what makes sense (ROADMAP FASE 3 «Economía realista», src/bizrules.js shopBuys): comprasentido (?comprasentido=0: every neighbour's shop buys everything from you, as before). Local only
 // More weather (ROADMAP FASE 2 «Más tipos de clima», src/moreweather.js, time.js): masclima (?masclima=0: no hail or sleet, no weather by region or biome and no afternoon change: one weather a day for everybody, as before)
 // No resale for profit (ROADMAP FASE 3 «Economía realista», src/economy.js resaleCap): reventa (?reventa=0: what Rosa, the shops, your

@@ -12,10 +12,15 @@
 //   - food poisoning: raw meat or fish, fish gone old or rotten (catch.js stateOf), other food past its days (catch.js
 //     spoilRisk, the switch estropear). For POISON minutes: the stomach and the
 //     thirst empty, it hurts, slower; strong, it does damage (combat.hurt 'poisoned').
+//   - illness (ROADMAP FASE 3, the switch enfermar): each raw thing its own chance (RAW_RISK: raw chicken, pork and boar the
+//     most, beef and mutton less, a raw egg a little; fish as before; fruit and greens none), and still water drunk (needs.js
+//     drankFoul: a pond, a swamp, a lake) the same sickness with its own words (src 'water'). A soup, a stew or a potion
+//     while ill shortens it (remedy). ?enfermar=0: raw meat 35 % as before, eggs safe, no water sickness
 // Contract: Nutrition(game); eat(stack, fed, cooked) after eating; spend(units) → units the hunger must still lose;
-// canStuff(); update(dt); slow(); coldK(); kg(); bmi(); save(); reset(save)
+// canStuff(); update(dt); slow(); coldK(); kg(); bmi(); save(); reset(save); sicken(sev, src); remedy(id)
 import { isFish, stateOf, spoilRisk } from './catch.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
 
 // [protein, carbohydrate, fat] shares and saturation per hunger unit
 const MEAT = { m: [0.5, 0.05, 0.45], sat: 0.9 }, FISH = { m: [0.7, 0, 0.3], sat: 0.8 }, DAIRY = { m: [0.3, 0.1, 0.6], sat: 0.8 };
@@ -35,6 +40,11 @@ export function kindOf(id) {
 const BUFF_OF = id => (/sopa|estofado|guiso/.test(id) ? ['warm', 1200] : /miel|mermelada/.test(id) ? ['energy', 900] : /sidra|cerveza|hidromiel/.test(id) ? ['tipsy', 600] : null);
 // The chance of a poisoning: raw meat; fish raw, old, rotten
 const RAW = id => /^carne_/.test(id);
+// (enfermar: the chance of each raw thing, the first that matches; none for fruit, greens and what is cooked)
+const RAW_RISK = [[/^carne_(ave|cerdo|jabali)$/, 0.45], [/^carne_(venado|conejo)$/, 0.35], [/^carne_/, 0.25], [/^huevo(_pato)?$/, 0.06]];
+export const rawRisk = id => { if (apagada('enfermar')) return RAW(id) ? 0.35 : 0; for (const [re, k] of RAW_RISK) if (re.test(id)) return k; return 0; };
+// What shortens a sickness (enfermar): a broth or a stew, a healing potion; the share of the time left it takes away
+const REMEDY = id => (/sopa|estofado|guiso|garlic_soup|bean_stew/.test(id) ? 0.3 : /^pocion(_regeneracion)?$/.test(id) ? 0.5 : 0);
 const STUFF = 6, KG_UNITS = 20, MIX_K = 0.15, LOW_PROTEIN = 0.12;
 const POISON = { min: 20 * 60, max: 40 * 60, tick: 60 };
 const KG_RANGE = [40, 140];
@@ -45,7 +55,7 @@ export class Nutrition {
   save() {
     const r = v => Math.round(v * 100) / 100, nowS = this.game.time || 0, b = {};
     for (const k in this.buffs) if (this.buffs[k] > nowS) b[k] = Math.round(this.buffs[k] - nowS);
-    return { s: r(this.sat), b: r(this.bal), m: this.mix.map(r), f: b, ...(this.poison && { p: [r(this.poison.sev), Math.round(this.poison.left)] }) };
+    return { s: r(this.sat), b: r(this.bal), m: this.mix.map(r), f: b, ...(this.poison && { p: [r(this.poison.sev), Math.round(this.poison.left), ...(this.poison.src === 'water' ? [1] : [])] }) };
   }
   reset(save) {
     this.clear();
@@ -55,7 +65,7 @@ export class Nutrition {
     if (Array.isArray(save.m) && save.m.length === 3) this.mix = save.m.map(Number);
     const nowS = this.game.time || 0;
     for (const k in save.f || {}) this.buffs[k] = nowS + save.f[k];
-    if (Array.isArray(save.p)) this.poison = { sev: save.p[0], left: save.p[1] };
+    if (Array.isArray(save.p) && Number.isFinite(save.p[0]) && Number.isFinite(save.p[1])) this.poison = { sev: save.p[0], left: save.p[1], src: save.p[2] ? 'water' : 'food' };
   }
   buff(k) { return (this.buffs[k] || 0) > (this.game.time || 0); }
   canStuff() { return this.stuffed < STUFF; }
@@ -80,12 +90,22 @@ export class Nutrition {
     // poisoning
     const st = isFish(id) || id === 'fillet' ? stateOf(stack) : null;
     const sp = spoilRisk(stack), gone = st === 'rotten' || sp >= 0.5;   // (food that spoils, gone off)
-    const risk = Math.max(sp, RAW(id) ? 0.35 : st === 'rotten' ? 0.9 : st === 'old' ? 0.4 : isFish(id) && !cooked ? 0.15 : 0);
-    if (risk && Math.random() < risk) {
-      const sev = Math.min(1, (this.poison?.sev || 0) + (gone ? 0.8 : 0.45));
-      this.poison = { sev, left: POISON.min + Math.random() * (POISON.max - POISON.min) };
-      this.say('food.poisoned');
-    }
+    const raw = cooked ? 0 : rawRisk(id);
+    const risk = Math.max(sp, raw || (st === 'rotten' ? 0.9 : st === 'old' ? 0.4 : isFish(id) && !cooked ? 0.15 : 0));
+    if (risk && Math.random() < risk) this.sicken(gone ? 0.8 : 0.45, 'food');
+  }
+  // Taken ill (src 'food' or 'water': its words); sev adds to one already there, and the time starts again
+  sicken(sev, src = 'food') {
+    const s = Math.min(1, (this.poison?.sev || 0) + sev);
+    this.poison = { sev: s, left: POISON.min + Math.random() * (POISON.max - POISON.min), src };
+    this.say(src === 'water' ? 'water.sick' : 'food.poisoned');
+  }
+  // Something eaten or drunk while ill (enfermar): a broth, a stew or a potion shortens it and eases it a little
+  remedy(id) {
+    const k = this.poison && !apagada('enfermar') ? REMEDY(id) : 0;
+    if (!k) return;
+    this.poison.left *= 1 - k; this.poison.sev = Math.max(0.2, this.poison.sev - k * 0.5);
+    this.say('sick.eased');
   }
   say(key) { this.game.gather?.float(t(key), '#ffe0a0'); }
   kg() {
@@ -113,7 +133,7 @@ export class Nutrition {
         if (g.needs && g.needs.thirst > 0) { g.needs.thirst = Math.max(0, g.needs.thirst - 1); g.needs.paint?.(); }
         if (this.poison.sev > 0.7) C.hurt(1, 'poisoned');
       }
-      if (this.poison.left <= 0) { this.poison = null; this.say('food.poison_over'); }
+      if (this.poison.left <= 0) { const w = this.poison.src === 'water'; this.poison = null; this.say(w ? 'water.sick_over' : 'food.poison_over'); }
     }
     // the weight follows the balance, a kg at a time, every so often
     if ((this.weighT += dt) >= 30 && Math.abs(this.bal) >= KG_UNITS) { this.weighT = 0; this.weigh(Math.sign(this.bal)); }

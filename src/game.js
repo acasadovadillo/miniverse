@@ -974,7 +974,7 @@ export class Game {
   // A fire one has built (a campfire, a brazier, a charcoal clamp): E lights it, with its fuel; X takes it down (in build mode)
   fireAction(o, pick) {
     const lit = this.world.fireAt(...o.tile), [m, n] = FIRE_FUEL[o.placed];
-    if (lit) return { text: t('fire.burning'), run: () => {}, alt: pick };
+    if (lit) return { ...(this.needs?.boilAction?.() || { text: t('fire.burning'), run: () => {} }), alt: pick };   // (a canteen of still water in hand: boil it, needs.js)
     return { text: t('fire.light_with', { n, item: ITEMS[m].name.toLowerCase() }), run: () => this.lightFire(() => { const [tx, ty] = o.tile, d = this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true); (d.fire ||= {})[`${tx},${ty}`] = Date.now() + FIRE_MS[o.placed]; this.world.touchAround(tx, ty); }, m, n), alt: pick };
   }
   // …whatever it is: what it takes, from the bag, and it burns (done: what notes it)
