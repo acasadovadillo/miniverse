@@ -31,6 +31,10 @@ export { WATER_Y };   // (la del mundo: planet.js)
 // El clima en el suelo y el agua: WET, de 0 a 1, cuánto ha llovido (oscurece y abrillanta el suelo, y se seca
 // despacio); RAIN, de 0 a 1, lo que llueve ahora (los círculos de las gotas en el agua). Los pone engine.js
 export const WET = { value: 0 }, RAIN = { value: 0 };
+// Reflections (three/reflect3d.js; ?reflejos=0 or ?q=low: none, and these shaders as before): how glossy the wet ground gets
+// (its roughness at full wetness, set by reflect3d.js) and, on the water, the cube of what is near over the painted sky
+const REFL = !apagada('reflejos') && opcion('q') !== 'low';
+export const WET_GLOSS = { value: 0.42 };
 // The puddles (src/puddles.js, switch ?charcos=0: none, and the ground shader as before): PUDDLE, 0..1, their level (engine.js
 // sets it from game.puddles.P). Where they lie is a noise of the place, the same one puddles.js reads (puddleNoise): only on
 // flat ground, not on rock or snow, nor at the water's edge; gone far off (they would shimmer)
@@ -576,8 +580,9 @@ function groundMaterial(map) {
     // del juego; el orden con lo de abajo da igual, cada uno deja '#include <common>' delante de lo suyo)
     injectContact(sh, r, 'frag', SUELO_V2 ? 'vWorld' : 'vGP.xz');
     sh.uniforms.grassMap = D.grass; sh.uniforms.soilMap = D.soil; sh.uniforms.uWet = WET;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, 0.42, uWet * 0.75);   // (mojado: brilla un poco)')
+    if (REFL) sh.uniforms.uWetGloss = WET_GLOSS;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet;${REFL ? '\nuniform float uWetGloss;' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, ${REFL ? 'uWetGloss' : '0.42'}, uWet * 0.75);   // (mojado: brilla un poco)`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n        diffuseColor.rgb *= 1.0 - 0.24 * uWet;   // (y más oscuro)');
     if (SUELO_V2) { oldDetail(sh); return; }
     sh.uniforms.rockMap = D.rock; sh.uniforms.rockCol = D.rockCol; sh.uniforms.uGain = GROUND_GAIN;
@@ -788,7 +793,7 @@ uniform float moon;
 uniform float cloudy;
 uniform float cloudK;
 uniform vec3 bank;
-uniform vec2 origin;
+${REFL ? 'uniform samplerCube uReflCube;\nuniform float uReflK;\n' : ''}uniform vec2 origin;
 uniform float built[${N_BUILT}];
 uniform float rainK;
 uniform vec3 uMurk;
@@ -922,6 +927,8 @@ function waterMaterial(uniforms, kind) {
         float hit = smoothstep(0.0, 0.3, toLand) * (1.0 - smoothstep(bh * 0.5, bh, run * Rw.y / max(length(Rw.xz), 1e-3))) * smoothstep(9.0, 3.0, vShore.x)
           * smoothstep(0.1, 0.4, vShore.w) * smoothstep(0.01, 0.2, dot(vShore.yz, vShore.yz));
         refl = mix(refl, bank, hit);
+        ${REFL ? `// (what is near, from the cube of reflect3d.js: where it drew something, over the painted sky and bank)
+        if (uReflK > 0.0) { vec4 nearC = textureCube(uReflCube, Rw); refl = mix(refl, nearC.rgb, uReflK * nearC.a); }` : ''}
         // Lo de debajo (el color del agua con su luz) se cambia por el reflejo según Fresnel; el brillo del sol o de la luna
         // (la luz directa en las ondas, con su sombra) se queda encima. La espuma no refleja
         float rk = F * (1.0 - foam);
@@ -941,6 +948,7 @@ function makeWater() {
     origin: { value: new THREE.Vector2() }, built: { value: new Float32Array(N_BUILT) },
     // (the colour of the water seen from inside it, linear, and the depth of the far plane: engine.js and farDepth)
     uMurk: { value: new THREE.Color('#2f4a4f') }, uFarDepth: { value: 1 },
+    ...(REFL ? { uReflCube: { value: null }, uReflK: { value: 0 } } : {}),
   };
   const geo = new THREE.PlaneGeometry(520, 520, 1, 1);
   geo.rotateX(-Math.PI / 2);

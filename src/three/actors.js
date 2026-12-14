@@ -6,6 +6,7 @@
 // con su nombre encima.
 import { foodModel } from './food3d.js';
 import * as THREE from 'three';
+import { reflective } from './reflect3d.js';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
 import { armIK, bendTrunk, legIK, ankleIn, pelvisPoint } from './ik.js';
@@ -2835,6 +2836,7 @@ export function toolModel(id) {
   const metal = def.weapon || tier >= 3, flat = !metal;
   const head = mat({ color: base, metalness: metal ? 0.65 : 0, roughness: metal ? 0.32 : 0.85, flatShading: flat });
   const edge = mat({ color: '#' + new THREE.Color(base).lerp(new THREE.Color('#ffffff'), metal ? 0.45 : 0.25).getHexString(), metalness: metal ? 0.8 : 0, roughness: metal ? 0.2 : 0.7, flatShading: flat });
+  if (metal) { reflective(head, 0.5); reflective(edge, 0.6); }   // (what is near, shining in the iron: reflect3d.js)
   const wood = M('#7a4e2c'), grip = M('#4a2e1c'), g = new THREE.Group();
   const at = (geo, m, p, r = [0, 0, 0], s = [1, 1, 1]) => mesh(geo, m, { p, r, s }, g);
   // Mango: algo más grueso abajo, con la empuñadura forrada y un remate
