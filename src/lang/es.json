@@ -6907,5 +6907,7 @@
  "hamlet.news.none": ["Del pueblo no sabemos nada estos días. Aquí arriba la única noticia es el tiempo.", "Hace días que no sube nadie del pueblo. ¿Qué se cuenta por allí?"],
  "item.beached_hull": "Lancha varada",
  "item.beached_hull.g": "f",
- "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol."
+ "item.beached_hull.desc": "Una vieja lancha de pesca abierta y desfondada en la arena. Se entra por la brecha del costado; dentro cuelga un farol.",
+ "pad.connected": "Mando conectado",
+ "pad.disconnected": "Mando desconectado"
 }

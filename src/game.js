@@ -1630,6 +1630,7 @@ export class Game {
     this.advance = advance;   // (for the tests)
     const frame = now => {
       const t0 = performance.now();
+      if (this.padPoll) try { this.padPoll(now); } catch (e) { reportFault(e, 'padPoll'); }   // (?mando: the gamepad, src/gamepad.js)
       advance(now, 0.25);
       const t1 = performance.now();
       // Sin el foco (otra ventana delante, con esta aún a la vista), se dibuja a unos 20 fps: menos calor y batería, y la

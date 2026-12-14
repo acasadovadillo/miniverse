@@ -26,6 +26,7 @@ import { HuntOverlay } from './ui/huntoverlay.js';
 import { FloorPlan } from './ui/floorplan.js';
 import { reportFault } from './faults.js';
 import { waitLandscape, initJoystick } from './mobile.js';
+import { initGamepad } from './gamepad.js';
 import { GList } from './ui/glist.js';
 import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
@@ -178,6 +179,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   addEventListener('blur', () => showPlayers(false));
   game.run();
   initJoystick(() => document.body.classList.contains('playing'));   // (touch screens only: #touch shows with pointer: coarse)
+  initGamepad(game);   // (?mando: a controller, src/gamepad.js)
   if (login) menus.boot();
 
   // Acceso desde la consola del navegador, para depurar

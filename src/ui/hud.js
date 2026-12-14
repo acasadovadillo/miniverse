@@ -110,6 +110,8 @@ export const hud = {
   // (its chip has a ring: promptHold). at: [x, y] on the screen, beside which it goes (ui/prompts.js: the thing aimed at, or
   // the cursor); without it, at the bottom, in the middle. The page is written only when the rows change or it moves a pixel
   // head: whose rows they are, over them (a neighbour: talk.js focus), { name, tier, hearts, doing, mood }
+  // (its chips drawn again at the next prompt(): the keys' names changed, ?mando's pad glyphs)
+  promptRefresh() { prompt.sig = ''; },
   prompt(rows, at = null, key = 'E', head = null) {
     if (typeof rows === 'string' || rows === null || rows === undefined) { one.key = key; one.text = rows || ''; rows = rows ? single : none; }
     const P = prompt, el = P.el ||= $('prompt');

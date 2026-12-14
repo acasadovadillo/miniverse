@@ -6564,5 +6564,7 @@
  "hamlet.news.village": ["Word came from the village: they're talking about {news}.", "A carter from the village told us about {news}. News travels slowly, but it gets here."],
  "hamlet.news.none": ["No news from the village lately. Up here the only news is the weather.", "Nobody has come up from the village for days. What's new down there?"],
  "item.beached_hull": "Wrecked launch",
- "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside."
+ "item.beached_hull.desc": "An old open fishing boat stove in on the sand. You walk in through the breach in its side; a lantern hangs inside.",
+ "pad.connected": "Controller connected",
+ "pad.disconnected": "Controller disconnected"
 }

@@ -60,7 +60,11 @@ export const nameOfCode = c => NAMES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3) : 
 export const keyLabel = canon => nameOfCode(physOf(canon));
 // A prompt's or a hint's key (a letter, 'Tab', 'Shift', 'Space'…, or 'mouse:l'), as the player has it
 const LETTER = { Tab: 'Tab', Shift: 'ShiftLeft', Space: 'Space', Ctrl: 'ControlLeft', Alt: 'AltLeft', ',': 'Comma', '.': 'Period' };
+// (?mando) The gamepad's glyph for a prompt's letter while the pad was the last thing touched (src/gamepad.js; null: none)
+let padGlyph = null;
+export function setPadGlyphs(fn) { padGlyph = fn; }
 export function showKey(k) {
+  if (padGlyph) { const g = padGlyph(k); if (g) return g; }
   if (!keysMoved() || typeof k !== 'string') return k;
   const canon = /^[A-Z]$/.test(k) ? `Key${k}` : LETTER[k];
   return canon && CANON.has(canon) ? keyLabel(canon) : k;

@@ -157,6 +157,19 @@ function seatedKey(e) {
 export const footE = FOOT_E;
 export const seatedKeys = { C: CAR_C, E: CAR_E, J: CAR_J, owns: c => CAR_KEYS.has(c) || isDigit(c) || !!CAMKEYS[c] || c === 'KeyC' || c === 'KeyE' || c === 'KeyJ' || c === 'KeyF' };
 
+// (?mando) The gamepad's triggers and bumpers (src/gamepad.js): RT is the mouse's left button (use, held to keep using), LB
+// and RB the wheel (the item in hand). The same paths as the mouse's, with the same gates
+export function padUse(on) {
+  if (!on) { keys.use = false; handlers.release?.(); return; }
+  if (handlers.wheelOpen?.() || handlers.quickOpen?.() || !handlers.enabled()) return;
+  Audio.start();
+  if (!handlers.seated?.()) keys.use = true;
+  handlers.use();
+}
+export function padCycle(d) {
+  if (handlers.wheelOpen?.() || handlers.quickOpen?.() || handlers.seated?.() || !handlers.enabled()) return;
+  handlers.cycle(d);
+}
 export function clearKeys() { for (const k in keys) keys[k] = false; walkOnly(); W_TAPS.held = false; forgetShift(); held.clear(); camAxes(); WASD.clear(); CAR_C.forget(); CAR_E.forget(); CAR_J.forget(); FOOT_E.forget(); FOOT_C.forget(); CTRL.forget(); CAM.back = false; handlers.lookBack?.(false); handlers.carKeysForget?.(); }
 // Letting go of W (or A, S, D) always stops: macOS sends no keyup for a key let go while Cmd is down, so letting go of Cmd
 // lets go of the movement keys too (one still held comes back with its next key repeat)
