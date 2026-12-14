@@ -687,6 +687,8 @@ export class Explore {
   // What a hamlet's trader sells: by its trade (the farmers', what the trader always had)
   shopOf(poi) { const sp = poi.form && this.planOf(poi)?.specialty; return sp && sp !== 'farmers' ? `hamlet_${sp}` : 'viajero'; }
   openShop(poi) {
+    // (by region: hunted, as this hamlet hears of it, they will not trade with you; law.js)
+    if (this.game.law?.refusesAt?.(poi.key)) { hud.toast(t('law.refused_far'), 'warn'); Audio.error(); return; }
     // (each hamlet has its own prices, 15 % up or down)
     this.shopK = { id: this.shopOf(poi), k: poi.form ? 0.85 + ihash(poi.id, 41, 7177) * 0.3 : 1 };
     this.game.onShop?.(this.shopK.id);
@@ -834,7 +836,7 @@ export class Explore {
   interact(p, scene) {
     const g = this.game;
     if (scene === this.world) {
-      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traderOf(q); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q) }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
+      for (const q of this.formedAround(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))) { const list = this.formedAct(p, q), who = this.traderOf(q); if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) list.push({ x: who.x, y: who.y, act: () => ({ text: t('place.trader.talk'), run: () => this.openShop(q), alt: this.game.law?.settleAlt?.(q) || undefined }) }); if (list.length) { list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return list[0].act(); } }
       for (const q of this.ownLights(p, 2.6)) return this.ownLightAction(q);
       { const e = this.builtEdge(p); if (e) return e.act(); }
       const H = this.hamletNear(p.x, p.y, 2.2), poi = H?.kind === 'aldea' ? H : this.poiNear(p.x, p.y, 2.2);
@@ -844,7 +846,7 @@ export class Explore {
       if (poi.kind === 'faro') return this.lighthouseAction(poi);
       if (poi.kind === 'aldea') {
         const who = this.traderOf(poi);
-        if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.traderAct(poi) };
+        if (who && Math.hypot(p.x - who.x, p.y - who.y) < 1.6) return { text: t('place.trader.talk'), run: () => this.traderAct(poi), alt: this.game.law?.settleAlt?.(poi) || undefined };   // (alt: what this hamlet is owed, law.js)
         return null;
       }
       const c = this.chestOf(poi);
@@ -910,7 +912,7 @@ export class Explore {
         if (p.tower?.gallery && p.floor > 4) out.push({ kind: 'sys', e: null, box: box(poi.x, poi.y + 1.14, 0.42, 0.4, GALLERY.H - 0.06, GALLERY.H + 0.16), act: () => this.lighthouseAction(poi) });
         else add(poi.x, poi.y, 1, 1, 4, () => this.lighthouseAction(poi), null, { model, exact: true });
       }
-      else if (poi.kind === 'aldea') { const who = this.traderOf(poi); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.traderAct(poi) }), who); }
+      else if (poi.kind === 'aldea') { const who = this.traderOf(poi); if (who) add(who.x, who.y, 0.35, 0.35, g.view3d?.personHeight?.(who, 1.5) ?? 1.5, () => ({ text: t('place.trader.talk'), run: () => this.traderAct(poi), alt: this.game.law?.settleAlt?.(poi) || undefined }), who); }
       else {
         const c = this.chestOf(poi);
         if (c && this.level(c, p)) out.push({ kind: 'sys', e: null, box: box(c.x, c.y, 0.45, 0.45, c.up || 0, (c.up || 0) + 0.7), model: { name: `treasure:${c.open ? 1 : 0}`, x: c.x, y: c.y, yaw: c.yaw || 0, lift: (poi.z || 0) + (c.up || 0) }, exact: true, act: () => {

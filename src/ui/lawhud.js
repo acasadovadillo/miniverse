@@ -1,6 +1,7 @@
 // The law on the screen, for both interfaces (law.js; docs/planes/gta/PLAN-H-pueblo-vivo.md §6.1): the paper chip with what you owe,
 // under the money (when it changes, while Ramiro is after you or near, with Tab and with a window open), and the time left in the cell.
-// Nothing here reads the DOM each frame: a few numbers are compared and the page is written only when the answer changes
+// By region (?recompensaregion=0: the whole bounty, as before): what you owe where you stand, and where it is when it is not only
+// the village's. Nothing here reads the DOM each frame: a few numbers are compared and the page is written only when the answer changes
 import { t, onLangChange } from '../i18n.js';
 import { apagada } from '../opciones.js';
 import { distOf } from '../world/planet.js';
@@ -29,6 +30,7 @@ export class LawHud {
   constructor(game) {
     this.game = game;
     this.off = apagada('law');
+    this.region = !apagada('recompensaregion');
     this.chip = null; this.cell = null; this.sig = ''; this.cellSig = ''; this.bounty = null; this.until = -1; this.at = -1;
     if (this.off) return;
     const style = document.createElement('style');
@@ -48,18 +50,22 @@ export class LawHud {
     const now = performance.now() / 1000, chased = L.chased;
     if (now - this.at < EVERY && chased === this.was) return;
     this.at = now; this.was = chased;
-    const n = L.active && g.gamemode === 'survival' ? L.bounty() : 0, lv = L.level();
-    if (n !== this.bounty) { if (this.bounty !== null && n > 0) this.until = now + SHOW; this.bounty = n; }
     const m = L.man, p = g.player;
-    const near = lv && lv !== 'fined' && m && !m.hidden && g.scene === g.world && distOf(m.x, m.y, p.x, p.y) < NEAR;
+    // (by region: that of where you are; its name, if you owe in more than the village)
+    const rg = this.region && L.active && g.scene === g.world ? L.regionAt(p.x, p.y) : 'village';
+    const n = L.active && g.gamemode === 'survival' ? (this.region ? L.owes(undefined, rg) : L.bounty()) : 0, lv = this.region ? L.levelIn(rg) : L.level();
+    const place = this.region && n > 0 && (rg !== 'village' || L.regionCount() > 1) ? L.regionName(rg) : '';
+    if (n !== this.bounty) { if (this.bounty !== null && n > 0) this.until = now + SHOW; this.bounty = n; }
+    const lvR = this.region ? L.levelIn('village') : lv;
+    const near = lvR && lvR !== 'fined' && m && !m.hidden && g.scene === g.world && distOf(m.x, m.y, p.x, p.y) < NEAR;
     const on = n > 0 && !L.cell && !g.busy && (now < this.until || chased || near || g.windowsOpen || document.body.classList.contains('hud-all'));
-    const sig = on ? `${lv}|${n}|${chased ? 1 : 0}` : '';
+    const sig = on ? `${lv}|${n}|${chased ? 1 : 0}|${place}` : '';
     const right = document.getElementById('hud-right') || document.body;
     if (this.chip.parentNode !== right) right.append(this.chip);
     if (sig !== this.sig) {
       this.sig = sig;
       this.chip.className = on ? `on ${lv}${chased ? ' chased' : ''}` : this.chip.className.replace(/\bon\b|\bchased\b/g, '').trim();
-      if (on) { this.chip.querySelector('i').textContent = t(`law.level.${lv}`); this.chip.querySelector('b').textContent = String(n); }
+      if (on) { this.chip.querySelector('i').textContent = place ? t('law.chip.place', { level: t(`law.level.${lv}`), place }) : t(`law.level.${lv}`); this.chip.querySelector('b').textContent = String(n); }
     }
     const left = L.cell ? Math.ceil(L.left() / 1000) : -1, cs = left >= 0 ? String(left) : '';
     if (cs !== this.cellSig) {

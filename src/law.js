@@ -18,7 +18,12 @@
 //
 // The cell: 1 to 5 real minutes (until is real time, so being away counts). Whoever is in it is kept inside (leash), cannot build,
 // sprint or use the wheel, and comes out at the door. Nothing of theirs is ever taken.
-import { LAW_OFFICE, STALL, BOUNDS, WALK_NODES, hasBuilding, inOwnHouse, inLawOffice, onVillageChange } from './world/village.js';
+//
+// By region (ROADMAP FASE 4; ?recompensaregion=0: one bounty for the whole world, as before): what a player owes is split by where
+// each crime was (lawrules.js regions): the village (and the land that is no hamlet's) or a hamlet (explore.js, its place key).
+// Ramiro and the posters of the board only go by the village's; each part goes down by itself; a hamlet's is paid to its trader,
+// or at Ramiro's desk with a surcharge. Elsewhere it is known by hearsay (RUMOUR): who will not sell to you, what the folk say.
+import { LAW_OFFICE, STALL, BOUNDS, WALK_NODES, hasBuilding, inOwnHouse, inLawOffice, onVillageChange, inBounds } from './world/village.js';
 import { lawOfficePlan } from './world/blueprints.js';
 import { CHUNK } from './world/gen.js';
 import { distOf, nearX, dxOf } from './world/planet.js';
@@ -38,11 +43,13 @@ import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { reportFault } from './faults.js';
 import { hud } from './ui/hud.js';
-import { t, tList, formatMessage } from './i18n.js';
+import { t, tHtml, tList, formatMessage } from './i18n.js';
 import { apagada } from './opciones.js';
-import { FINES, REPORTED, WANTED, BOUNTY_MAX, CRIMES_KEPT, SIGHT, SPEEDS, levelOf, fineOf, minsOf, surrendered, evadeOf, decayed, cleanRecord, cleanName } from './lawrules.js';
+import { FINES, REPORTED, WANTED, BOUNTY_MAX, CRIMES_KEPT, SIGHT, SPEEDS, levelOf, fineOf, minsOf, surrendered, evadeOf, decayed, cleanRecord, cleanName, VILLAGE, RUMOUR, SURCHARGE, isRegion, fitRegions, decayRegions, settleOf } from './lawrules.js';
 
 const OFF = apagada('law');         // (?law=0: this game says nothing of its own crimes and shows no chip)
+const REGION = !apagada('recompensaregion');   // (?recompensaregion=0: one bounty for the whole world, as before)
+const HAMLET_R = 24;                           // tiles beyond a hamlet's own reach (world/hamlets.js HALF) that are still its
 export const RAMIRO = 'ramiro';
 // (the law office's plan where it stands in this world: villagesites.js; laid out again whenever the village changes)
 export const OFFICE = {};
@@ -115,7 +122,7 @@ export class Law {
   reset(save) {
     this.clear();
     this.v = {};
-    for (const [id, r] of Object.entries(isMap(save?.law) ? save.law : {})) { const q = cleanRecord(r, this.now()); if (q) this.v[id] = q; }
+    for (const [id, r] of Object.entries(isMap(save?.law) ? save.law : {})) { const q = cleanRecord(r, this.now()); if (q) this.v[id] = REGION ? fitRegions(q) : q; }   // (an old save's bounty: the village's)
   }
   save(out) { out.law = this.v; }
   onEnd() { this.clear(); }
@@ -124,20 +131,73 @@ export class Law {
   record(id = me()) { return own(this.v, id) ? this.v[id] : null; }
   bounty(id = me()) { return this.record(id)?.bounty || 0; }
   level(id = me()) { return this.active ? levelOf(this.bounty(id)) : null; }
-  // Hunted: nobody sells them anything nor buys from them (talk.js, business.js)
-  refuses(id = me()) { const r = this.record(id); return this.active && !!r && !r.jail && levelOf(r.bounty) === 'hunted'; }
+  // ---------- by region ----------
+  // Whose is that point: a hamlet's place key (its houses and HAMLET_R round them) or the village (and the land that is nobody's)
+  regionAt(x, y) {
+    if (!REGION || inBounds(x, y)) return VILLAGE;
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), c = this.rgAt;
+    if (c && c.cx === cx && c.cy === cy && c.w === this.world) return c.rg;
+    let rg = VILLAGE;
+    try { const p = this.game.places?.hamletNear?.(x, y, HAMLET_R); if (p?.kind === 'aldea' && isRegion(p.key)) rg = p.key; } catch (e) { reportFault(e, 'Law.regionAt'); }
+    this.rgAt = { cx, cy, w: this.world, rg };
+    return rg;
+  }
+  // What that player owes in one region (Ramiro and the posters: the village's); without regions, all of it
+  owes(id = me(), rg = VILLAGE) { const r = this.record(id); return !r ? 0 : !REGION ? r.bounty : fitRegions(r).regions[rg]?.[0] || 0; }
+  local(id = me()) { return this.owes(id, VILLAGE); }
+  // What is known of it there: its own, and the rest by hearsay
+  heard(id = me(), rg = VILLAGE) { const all = this.bounty(id), o = this.owes(id, rg); return REGION ? Math.round(o + RUMOUR * (all - o)) : all; }
+  regionCount(id = me()) { const r = this.record(id); return !r ? 0 : !REGION ? 1 : Object.keys(fitRegions(r).regions).length; }
+  levelIn(rg = VILLAGE, id = me()) { return this.active ? levelOf(this.owes(id, rg)) : null; }
+  // Each region where they owe something: [{ rg, n, name }], the village first, then the most
+  regions(id = me()) {
+    const r = this.record(id);
+    if (!r) return [];
+    if (!REGION) return [{ rg: VILLAGE, n: r.bounty, name: this.regionName(VILLAGE) }];
+    const R = fitRegions(r).regions;
+    return Object.keys(R).sort((a, b) => (a === VILLAGE ? -1 : b === VILLAGE ? 1 : R[b][0] - R[a][0] || (a < b ? -1 : 1))).map(rg => ({ rg, n: R[rg][0], name: this.regionName(rg) }));
+  }
+  regionName(rg) {
+    if (rg === VILLAGE) return t('law.region.village');
+    let p = null;
+    try { p = this.game.places?.poiOf?.(rg); } catch { p = null; }
+    return p ? this.game.places.title(p) : t('law.region.hamlet');
+  }
+  // What settling it all at Ramiro's costs (sur: giving oneself up)
+  settle(id = me(), sur = true) { const r = this.record(id); return !r ? 0 : REGION ? settleOf(fitRegions(r), sur) : sur ? surrendered(r.bounty) : r.bounty; }
+  // (whoever decides) One region paid: it is gone from the record
+  dropRegion(id, rg) {
+    const r = this.record(id), a = r && fitRegions(r).regions[rg];
+    if (!a) return 0;
+    delete r.regions[rg];
+    r.bounty -= a[0];
+    if (r.bounty <= 0) this.clearRecord(id); else this.changed();
+    return a[0];
+  }
+  // Hunted: nobody sells them anything nor buys from them (talk.js, business.js). By region: as the village hears of it
+  refuses(id = me()) { const r = this.record(id); return this.active && !!r && !r.jail && levelOf(REGION ? this.heard(id, VILLAGE) : r.bounty) === 'hunted'; }
+  // A hamlet's trader (explore.js): as that hamlet hears of it
+  refusesAt(rg, id = me()) { const r = this.record(id); return REGION && this.active && !!r && !r.jail && levelOf(this.heard(id, rg)) === 'hunted'; }
+  // A hamlet's folk (hamletfolk.js): wary of you
+  wary(rg, id = me()) { const r = this.record(id), l = REGION && this.active && r && !r.jail ? levelOf(this.heard(id, rg)) : null; return l === 'wanted' || l === 'hunted'; }
   get jailed() { return this.jailedId(me()); }
   jailedId(id) { const r = this.record(id); return this.active && !!r?.jail; }
   anyJailed() { for (const id in this.v) if (this.v[id].jail) return true; return false; }
   left() { const r = this.record(); return r?.jail ? Math.max(0, r.jail.until - this.now()) : 0; }
   // Whose poster is up, the most wanted first
-  posters() { return !this.active ? [] : Object.entries(this.v).filter(([, r]) => !r.jail && r.bounty >= WANTED).sort((a, b) => b[1].bounty - a[1].bounty || (a[0] < b[0] ? -1 : 1)).map(([id, r]) => ({ id, ...r })); }
+  posters() {
+    if (!this.active) return [];
+    // (by region: those of the village's board, for what they owe the village)
+    const list = Object.entries(this.v).filter(([, r]) => !r.jail).map(([id, r]) => ({ id, ...r, bounty: REGION ? this.owes(id, VILLAGE) : r.bounty }));
+    return list.filter(q => q.bounty >= WANTED).sort((a, b) => b.bounty - a.bounty || (a.id < b.id ? -1 : 1));
+  }
   changed() { this.game.onSave?.(); }
   // (whoever decides) A crime of a player
-  add(id, { name, look, kind, n, key = null }) {
+  add(id, { name, look, kind, n, key = null, rg = VILLAGE }) {
     const fine = fineOf(kind, n);
     if (!this.decides() || !this.active || typeof id !== 'string' || !id || !(fine > 0) || this.jailedId(id)) return 0;
     const r = this.v[id] ||= { name: '', look: null, bounty: 0, crimes: [], since: this.now(), clean: 0, jail: null, chases: 0 }, was = r.bounty;
+    if (REGION) this.onRegion(r, isRegion(rg) ? rg : VILLAGE, Math.min(BOUNTY_MAX, r.bounty + fine) - was);
     r.name = cleanName(name) || r.name || '?';
     if (isMap(look) && !r.look) r.look = structuredClone(look);   // (as they looked the first time)
     r.bounty = Math.min(BOUNTY_MAX, r.bounty + fine);
@@ -153,11 +213,20 @@ export class Law {
     if (!r || r.jail || (this.con.st === 'hold' && this.con.tg === id)) return false;
     const i = r.crimes.findIndex(c => c[3] === key && key);
     if (i < 0) return false;
+    // (by region: what can be put back is a house's of the village)
+    if (REGION) { const a = fitRegions(r).regions[VILLAGE]; if (a) { a[0] -= Math.min(a[0], r.crimes[i][2]); if (!(a[0] > 0)) delete r.regions[VILLAGE]; } }
     r.bounty -= r.crimes[i][2];
+    if (REGION && r.bounty > 0) fitRegions(r);
     r.crimes.splice(i, 1);
     if (r.bounty <= 0) delete this.v[id];
     this.changed();
     return true;
+  }
+  // (by region) A crime's cost to its region, which has a clean day of its own from it (before the bounty changes)
+  onRegion(r, rg, d) {
+    const a = (fitRegions(r).regions[rg] ||= [0, this.today()]);
+    a[0] += Math.max(0, d); a[1] = this.today(); a.length = 2;
+    if (!(a[0] > 0)) delete r.regions[rg];
   }
   clearRecord(id) { const was = this.v[id]?.jail; delete this.v[id]; if (was && !this.anyJailed()) this.openCell(); this.changed(); }
   // (whoever decides) Each second: the sentences that are over; each minute: the bounties go down by themselves
@@ -168,7 +237,10 @@ export class Law {
     this.decayT = 60;
     const day = this.today();
     for (const id of Object.keys(this.v)) {
-      const r = this.v[id], q = decayed(r, day);
+      const r = this.v[id];
+      // (by region: each part by its own clean day)
+      if (REGION) { r.clean = Math.min(r.clean, day); const ch = decayRegions(r, day); if (r.bounty <= 0) this.clearRecord(id); else if (ch) this.changed(); continue; }
+      const q = decayed(r, day);
       r.clean = q.clean;
       if (!q.changed) continue;
       if (q.bounty <= 0) { this.clearRecord(id); continue; }
@@ -183,7 +255,7 @@ export class Law {
     const g = this.game;
     if (!this.counts || !REPORTED.includes(kind)) return false;
     const fine = fineOf(kind, n);
-    if (this.decides()) this.add(me(), { name: g.player.name, look: g.appearance(), kind, n: fine, key });
+    if (this.decides()) this.add(me(), { name: g.player.name, look: g.appearance(), kind, n: fine, key, rg: this.regionAt(x, y) });
     else if (g.live?.hostConn !== null && g.live?.hostConn !== undefined) g.live.net?.send({ t: 'crime', kind, x: r2(x), y: r2(y), n: fine, k: key || undefined }, g.live.hostConn);
     return true;
   }
@@ -293,7 +365,7 @@ export class Law {
     // (knocked out on the ground or getting up, brawl.js, here or by the word of the game that holds the fight: he catches and
     // asks nobody until he is on his feet)
     if (n.down || g.brawl?.grounded(RAMIRO)) { if (K.near) K.near = 0; return; }
-    const L = this.targets(), T = K.tg ? L.find(q => q.id === K.tg) : null, lvl = K.tg ? levelOf(this.bounty(K.tg)) : null;
+    const L = this.targets(), T = K.tg ? L.find(q => q.id === K.tg) : null, lvl = K.tg ? levelOf(this.local(K.tg)) : null;
     K.t = (K.t || 0) + dt;
     if (K.st === 'routine' || K.st === 'return') {
       if ((this.lookT -= dt) > 0) { if (K.st === 'return') this.returning(n, K); return; }
@@ -301,7 +373,7 @@ export class Law {
       if (!(K.st === 'routine' && (n.asleep || n.spot?.kind === 'away'))) {
         let best = null, bd = Infinity;
         for (const q of L) {
-          const lv = levelOf(this.bounty(q.id));
+          const lv = levelOf(this.local(q.id));
           if (!lv || !this.free(q) || (q.self && OFF)) continue;
           if (lv === 'fined' ? K.st === 'return' || (this.asked.get(q.id) ?? -1) > g.time : (this.rest.get(q.id) ?? -1) > g.time) continue;
           if (!this.sees(n, q, SIGHT[lv])) continue;
@@ -320,7 +392,7 @@ export class Law {
       if (lvl !== 'fined') { this.start(n, 'chase', K.tg); return; }
       if (!this.free(T) || d > ASK_FAR || K.t > 25) { this.asked.set(K.tg, g.time + 120); this.back(n); return; }
       K.goal = [T.x, T.y]; K.speed = SPEEDS.walk;
-      if (d < ASK_R && this.sees(n, T, 3)) { Object.assign(K, { st: 'hold', kind: 'ask', t: 0, goal: null }); this.asked.set(K.tg, g.time + ASK_AGAIN); this.order(T, { t: 'arrest', ask: 1, n: this.bounty(K.tg), mins: minsOf(this.bounty(K.tg)) }); }
+      if (d < ASK_R && this.sees(n, T, 3)) { Object.assign(K, { st: 'hold', kind: 'ask', t: 0, goal: null }); this.asked.set(K.tg, g.time + ASK_AGAIN); this.order(T, { t: 'arrest', ask: 1, n: this.local(K.tg), mins: minsOf(this.arrestCost(K.tg)) }); }
       return;
     }
     if (K.st === 'chase') {
@@ -328,7 +400,7 @@ export class Law {
       K.lost = seen && !(T.swim && d > 3) ? 0 : (K.lost || 0) + dt;
       K.near = d < CATCH_R && this.free(T) && seen ? (K.near || 0) + dt : Math.max(0, (K.near || 0) - dt * 0.5);
       K.goal = [T.x, T.y]; K.speed = SPEEDS[lvl] || SPEEDS.wanted;
-      if (K.near >= CATCH_S) { Object.assign(K, { st: 'hold', kind: 'arrest', t: 0, goal: null }); this.order(T, { t: 'arrest', n: this.bounty(K.tg), mins: minsOf(this.bounty(K.tg)) }); return; }
+      if (K.near >= CATCH_S) { Object.assign(K, { st: 'hold', kind: 'arrest', t: 0, goal: null }); this.order(T, { t: 'arrest', n: this.local(K.tg), mins: minsOf(this.arrestCost(K.tg)) }); return; }
       const out = Math.max(BOUNDS.x0 - T.x, T.x - BOUNDS.x1, BOUNDS.y0 - T.y, T.y - BOUNDS.y1);
       if (K.lost > LOST_S || out > OUT_R || K.t > CHASE_S) { this.giveUp(n, T); return; }
       return;
@@ -350,8 +422,9 @@ export class Law {
   giveUp(n, T) {
     const K = this.con, id = K.tg, r = this.record(id);
     if (r && K.t >= MIN_CHASE && T.ok) {
-      const was = r.bounty;
-      r.bounty = Math.min(BOUNTY_MAX, r.bounty + evadeOf(r.bounty));
+      const was = r.bounty, add = evadeOf(REGION ? this.local(id) || r.bounty : r.bounty);
+      if (REGION) this.onRegion(r, VILLAGE, Math.min(BOUNTY_MAX, r.bounty + add) - was);
+      r.bounty = Math.min(BOUNTY_MAX, r.bounty + add);
       r.crimes = [...r.crimes, [this.now(), 'evade', r.bounty - was]].slice(-CRIMES_KEPT);
       r.clean = this.today(); delete r.cut; r.chases = (r.chases || 0) + 1;
       this.changed();
@@ -372,7 +445,9 @@ export class Law {
     else if (T.conn !== undefined) this.game.live.net?.send(m, T.conn);
   }
   // What a player answers or asks (whoever decides): { ok, n }
-  act(id, a, { sur = 0, max = Infinity, of = null } = {}) {
+  // (by region: the cell covers all of it, so its time goes by all of it as settled at his desk)
+  arrestCost(id) { return REGION ? this.settle(id, false) : this.bounty(id); }
+  act(id, a, { sur = 0, max = Infinity, of = null, rg = null } = {}) {
     const K = this.con, n = this.man, over = who => { if (K.tg === who && n) this.back(n); };
     if (!this.active) return { ok: false };
     if (a === 'later') { if (K.st === 'hold' && K.kind === 'ask' && K.tg === id) { this.asked.set(id, this.game.time + LATER_AGAIN); this.back(n); } return { ok: true, n: 0 }; }
@@ -380,16 +455,27 @@ export class Law {
     if (a === 'bail') {
       const r = typeof of === 'string' && areCouple(this.game.family?.v, id, of) ? this.record(of) : null;
       if (!r) return { ok: false };
-      if (r.bounty > max) return { ok: false, n: r.bounty };
-      const cost = r.bounty;
+      const cost = REGION ? this.settle(of, false) : r.bounty;
+      if (cost > max) return { ok: false, n: cost };
       this.clearRecord(of); over(of);
       return { ok: true, n: cost };
     }
     const r = this.record(id);
     if (!r || r.jail) return { ok: false };
-    const n0 = sur ? surrendered(r.bounty) : r.bounty;
+    // (by region: one hamlet's, to its trader)
+    if (a === 'payrg') {
+      const n1 = REGION && isRegion(rg) ? this.owes(id, rg) : 0;
+      if (!n1) return { ok: false };
+      if (n1 > max) return { ok: false, n: n1 };
+      this.dropRegion(id, rg); if (!this.record(id)) over(id);
+      return { ok: true, n: n1 };
+    }
+    // (by region: to Ramiro when he has caught you, what you owe the village; at his desk, all of it, the rest with the surcharge)
+    const n0 = REGION ? (sur ? this.settle(id, true) : a === 'pay' ? this.local(id) : this.arrestCost(id)) : sur ? surrendered(r.bounty) : r.bounty;
     if (a === 'pay') {
+      if (REGION && !n0) return { ok: false };
       if (n0 > max) return { ok: false, n: n0 };
+      if (REGION && !sur) { this.dropRegion(id, VILLAGE); over(id); return { ok: true, n: n0 }; }
       this.clearRecord(id); over(id);
       return { ok: true, n: n0 };
     }
@@ -513,37 +599,49 @@ export class Law {
     if (peer.at && distOf(peer.at[0], peer.at[1], m.x, m.y) > 24) return false;
     if (g.time - (this.lastCrime.get(id) ?? -Infinity) < CRIME_GAP) return false;
     this.lastCrime.set(id, g.time);
-    return this.add(id, { name: peer.name, look: peer.look, kind: m.kind, n: m.n, key: typeof m.k === 'string' ? m.k : null }) > 0;
+    return this.add(id, { name: peer.name, look: peer.look, kind: m.kind, n: m.n, key: typeof m.k === 'string' ? m.k : null, rg: this.regionAt(m.x, m.y) }) > 0;
   }
   heardDo(conn, peer, m) {
     const g = this.game;
-    if (!this.decides() || typeof peer?.id !== 'string' || !['pay', 'serve', 'later', 'busy', 'bail', 'free'].includes(m.a)) return;
+    if (!this.decides() || typeof peer?.id !== 'string' || !['pay', 'serve', 'later', 'busy', 'bail', 'free', 'payrg'].includes(m.a)) return;
     if (m.a === 'busy') peer.lawBusy = g.time + 4;
     // (an op's /tp took them out of the cell: pardoned)
-    const r = m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of });
-    if (m.a !== 'later' && m.a !== 'busy') g.live.net?.send({ t: 'lawok', a: m.a, ok: r.ok ? 1 : 0, n: r.n || 0, of: m.of }, conn);
+    const r = m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of, rg: typeof m.rg === 'string' ? m.rg.slice(0, 24) : null });
+    if (m.a !== 'later' && m.a !== 'busy') g.live.net?.send({ t: 'lawok', a: m.a, ok: r.ok ? 1 : 0, n: r.n || 0, of: m.of, rg: m.a === 'payrg' && typeof m.rg === 'string' ? m.rg.slice(0, 24) : undefined }, conn);
   }
   // What this player asks for; the answer comes to done()
-  ask(a, { sur = 0, of = null } = {}) {
+  ask(a, { sur = 0, of = null, rg = null } = {}) {
     const g = this.game, L = g.live;
-    if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of }); this.done({ a, ok: r.ok, n: r.n, of }); return; }
+    if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg, sur }); return; }
     if (L?.hostConn === null || L?.hostConn === undefined) return;
-    L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined }, L.hostConn);
-    if (a === 'pay' || a === 'bail') this.waiting = { a, until: g.time + 8 };
+    L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined, rg: rg || undefined }, L.hostConn);
+    if (a === 'pay' || a === 'bail' || a === 'payrg') this.waiting = { a, until: g.time + 8, sur: !!sur };
   }
   netOk(m) {
     if (this.decides() || !this.waiting || this.waiting.a !== m.a) return;   // (only what was asked for)
+    const sur = !!this.waiting.sur;
     this.waiting = null;
-    this.done({ a: m.a, ok: !!m.ok, n: Number.isFinite(m.n) ? Math.max(0, Math.min(BOUNTY_MAX, m.n)) : 0, of: typeof m.of === 'string' ? m.of : null });
+    this.done({ sur, a: m.a, ok: !!m.ok, n: Number.isFinite(m.n) ? Math.max(0, Math.min(BOUNTY_MAX * 2, m.n)) : 0, of: typeof m.of === 'string' ? m.of : null, rg: isRegion(m.rg) ? m.rg : null });
   }
-  done({ a, ok, n, of }) {
+  done({ a, ok, n, of, rg = null, sur = false }) {
     const g = this.game;
+    if (a === 'payrg') {
+      if (!ok) { if (n > 0) hud.toast(t('law.poor', { n }), 'warn'); Audio.error(); return; }
+      g.addMoney(-n);
+      Audio.coins ? Audio.coins() : Audio.pickup();
+      hud.toast(t('law.paid.region', { n, place: rg ? this.regionName(rg) : t('law.region.hamlet') }), 'money');
+      g.onSave?.();
+      return;
+    }
     if (a === 'pay' || a === 'bail') {
       if (!ok) { if (n > 0) hud.toast(t('law.poor', { n }), 'warn'); Audio.error(); return; }
       g.addMoney(-n);
       Audio.coins ? Audio.coins() : Audio.pickup();
       if (a === 'pay') g.rep?.change(5, 'fine_paid');
-      hud.toast(a === 'pay' ? t('law.paid', { n }) : t('law.bailed', { n, name: g.live?.nameOf?.(of) || '' }), 'money');
+      // (by region: paid to Ramiro what the village was owed, there may be more elsewhere)
+      // (as a guest, the record may come from the host before or after this answer: what is not the village's either way)
+      const more = REGION && a === 'pay' && !sur ? this.bounty() - this.local() : 0;
+      hud.toast(a === 'pay' ? (more > 0 ? t('law.paid.village', { n, left: more }) : t('law.paid', { n })) : t('law.bailed', { n, name: g.live?.nameOf?.(of) || '' }), 'money');
       g.onSave?.();
     }
   }
@@ -575,25 +673,27 @@ export class Law {
     const g = this.game, b = this.bounty();
     if (!b || this.jailed || this.settling) { if (!b) hud.toast(t('law.clean')); return; }
     if (busy && !this.freeToAnswer) return;
-    const n = surrendered(b), mins = minsOf(n), list = [];
+    const n = this.settle(me(), true), mins = minsOf(n), list = [], far = REGION ? b - this.local() : 0;
     if (g.money >= n) list.push(['pay', t('law.pay', { n })]);
     list.push(['serve', t('law.serve', { mins })], [null, t('law.not_now')]);
     this.settling = true;
     try {
       if (busy) { g.busy = true; g.player.stop(); }
-      const pick = await hud.ask(PEOPLE[RAMIRO].name, t('law.surrender.q', { b, n, mins }), list.map(q => q[1]));
+      // (by region: what is owed in the hamlets too, with its surcharge)
+      const q = far > 0 ? t('law.surrender.q_far', { b, n, mins, far, k: Math.round(SURCHARGE * 100) }) : t('law.surrender.q', { b, n, mins });
+      const pick = await hud.ask(PEOPLE[RAMIRO].name, q, list.map(q => q[1]));
       if (g.player && list[pick]?.[0]) this.ask(list[pick][0], { sur: 1 });
     } finally { this.settling = false; if (busy) g.busy = false; }
   }
   async bail(id, name) {
-    const n = this.bounty(id), g = this.game;
+    const n = REGION ? this.settle(id, false) : this.bounty(id), g = this.game;
     if (!n) return;
     if (g.money < n) { Audio.error(); await hud.say(PEOPLE[RAMIRO].name, [t('law.poor', { n })]); return; }
     const pick = await hud.ask(PEOPLE[RAMIRO].name, t(this.jailedId(id) ? 'law.bail.q_cell' : 'law.bail.q', { name, n }), [t('law.pay', { n }), t('law.not_now')]);
     if (g.player && pick === 0) this.ask('bail', { of: id });
   }
   // Whom of your couple you can pay for: [{ id, name, n }]
-  bailable() { const F = this.game.family?.v; return this.active ? Object.keys(this.v).filter(id => id !== me() && areCouple(F, me(), id)).map(id => ({ id, name: this.v[id].name, n: this.v[id].bounty })) : []; }
+  bailable() { const F = this.game.family?.v; return this.active ? Object.keys(this.v).filter(id => id !== me() && areCouple(F, me(), id)).map(id => ({ id, name: this.v[id].name, n: REGION ? this.settle(id, false) : this.v[id].bounty })) : []; }
 
   // ---------- the cell ----------
   enterCell(first) {
@@ -686,7 +786,7 @@ export class Law {
   }
   deskAction() {
     const n = this.bounty();
-    return n && !this.jailed ? { text: t('law.surrender.at', { n: surrendered(n) }), run: () => this.surrender() } : { text: t('law.desk'), run: () => { Audio.blip(); hud.toast(t(this.jailed ? 'law.desk.jailed' : 'law.clean')); } };
+    return n && !this.jailed ? { text: t('law.surrender.at', { n: this.settle(me(), true) }), run: () => this.surrender() } : { text: t('law.desk'), run: () => { Audio.blip(); hud.toast(t(this.jailed ? 'law.desk.jailed' : 'law.clean')); } };
   }
   aimables(p, scene, box) {
     if (scene !== this.world || !this.active || Profile.server) return null;
@@ -719,27 +819,51 @@ export class Law {
   ramiroAction() {
     const st = this.state;
     if (st === 'routine' || st === 'return' || !this.active) return null;
-    if (this.prey === me() && this.bounty() && !this.jailed) return { text: t('law.surrender.at', { n: surrendered(this.bounty()) }), run: () => this.surrender() };
+    if (this.prey === me() && this.bounty() && !this.jailed) return { text: t('law.surrender.at', { n: this.settle(me(), true) }), run: () => this.surrender() };
     return { text: t('law.busy'), run: () => { Audio.blip(); const n = this.man; if (n) this.game.social?.say(n, any(tList('law.say.busy')), { name: PEOPLE[RAMIRO].name }); } };
   }
+  // ---------- a hamlet's own (by region) ----------
+  // Held X on a hamlet's trader (explore.js): paying them what that hamlet is owed, with no surcharge
+  settleAlt(poi) {
+    if (!REGION || OFF || !poi || !isRegion(poi.key) || poi.key === VILLAGE || !this.active || this.jailed || this.waiting || Profile.server) return null;
+    const n = this.owes(me(), poi.key);
+    return n > 0 ? { text: t('law.settle.here', { n }), hold: 1, run: () => this.settleHere(poi) } : null;
+  }
+  async settleHere(poi) {
+    const g = this.game, n = this.owes(me(), poi.key), place = this.regionName(poi.key);
+    if (!n || this.settling || g.busy) return;
+    if (g.money < n) { Audio.error(); hud.toast(t('law.poor', { n }), 'warn'); return; }
+    this.settling = true; g.busy = true; g.player?.stop();
+    try {
+      const pick = await hud.ask(t('place.trader.name'), t('law.settle.q', { n, place }), [t('law.pay', { n }), t('law.not_now')]);
+      if (g.player && pick === 0) this.ask('payrg', { rg: poi.key });
+    } finally { this.settling = false; g.busy = false; }
+  }
+  // For the journal (reputation.js): where you owe what, when it is more than one place
+  regionsLine(html = false) {
+    if (!REGION) return '';
+    const L = this.regions();
+    return L.length > 1 || (L.length === 1 && L[0].rg !== VILLAGE) ? (html ? tHtml : t)('law.journal.regions', { list: L.map(q => `${q.name}: ${q.n}`).join(' · '), k: Math.round(SURCHARGE * 100) }) : '';
+  }
+
   // ---------- the shared collection (livesync.js) ----------
   netItems() { return new Map(Object.entries(this.v)); }
   netApply(ops) {
     const now = this.now();
     for (const [kind, id, f, val] of ops) {
       if (kind === 'drop') { delete this.v[id]; continue; }
-      if (kind === 'put') { const q = cleanRecord(f, now); if (q) this.v[id] = q; else delete this.v[id]; continue; }
+      if (kind === 'put') { const q = cleanRecord(f, now); if (q) this.v[id] = REGION ? fitRegions(q) : q; else delete this.v[id]; continue; }
       if (!own(this.v, id)) continue;
       const o = { ...this.v[id] };
       if (kind === 'del') delete o[f]; else if (kind === 'set') o[f] = val;
       const q = cleanRecord(o, now);
-      if (q) this.v[id] = q;
+      if (q) this.v[id] = REGION ? fitRegions(q) : q;
     }
   }
-  share(v) { this.v = {}; for (const [id, r] of Object.entries(isMap(v) ? v : {})) { const q = cleanRecord(r, this.now()); if (q) this.v[id] = q; } }
+  share(v) { this.v = {}; for (const [id, r] of Object.entries(isMap(v) ? v : {})) { const q = cleanRecord(r, this.now()); if (q) this.v[id] = REGION ? fitRegions(q) : q; } }
 }
 
 // ---------- talking with him (talk.js) ----------
 const about = c => c.id === RAMIRO && c.game.law?.active;
-talkOptions.add({ id: 'law_settle', order: 12, when: c => about(c) && c.game.law.bounty() > 0 && !c.game.law.jailed, label: c => t('law.opt.settle', { n: surrendered(c.game.law.bounty()) }), run: c => ({ modal: true, open: () => c.game.law.surrender(false) }) });
+talkOptions.add({ id: 'law_settle', order: 12, when: c => about(c) && c.game.law.bounty() > 0 && !c.game.law.jailed, label: c => t('law.opt.settle', { n: c.game.law.settle(undefined, true) }), run: c => ({ modal: true, open: () => c.game.law.surrender(false) }) });
 talkOptions.add({ id: 'law_bail', order: 13, when: c => about(c) && c.game.law.bailable().length > 0, label: c => t('law.opt.bail', { name: c.game.law.bailable()[0].name, n: c.game.law.bailable()[0].n }), run: c => { const q = c.game.law.bailable()[0]; return { modal: true, open: () => c.game.law.bail(q.id, q.name) }; } });

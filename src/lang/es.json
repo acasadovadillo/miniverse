@@ -6576,5 +6576,16 @@
  "licence.docs": "Documentos",
  "licence.docs_none": "Ninguna licencia. Las vende Ramiro, en el cuartelillo.",
  "licence.doc": "{what} · {n, plural, one {# día más} other {# días más}}",
- "licence.already": "{what}: aún vale {n, plural, one {# día} other {# días}}, hasta que acabe la estación"
+ "licence.already": "{what}: aún vale {n, plural, one {# día} other {# días}}, hasta que acabe la estación",
+ "law.region.village": "Pueblo Brotes",
+ "law.region.hamlet": "una aldea",
+ "law.chip.place": "{level} · {place}",
+ "law.paid.village": "Multa pagada: {n} monedas. Aún debes {left} en otros sitios.",
+ "law.paid.region": "Pagadas {n} monedas. {place} ya no te guarda rencor.",
+ "law.surrender.q_far": "Vienes por tu propio pie: eso cuenta. De {b} monedas ({far} debidas en las aldeas, un {k}% más si se arreglan aquí), {n}. O {mins, plural, one {# minuto} other {# minutos}} en el calabozo.",
+ "law.settle.here": "Saldar lo que debes aquí ({n})",
+ "law.settle.q": "Dicen que debes a {place} {n} monedas. Págamelas y aquí queda olvidado.",
+ "law.journal.regions": "Por sitios: {list}. Lo de una aldea se paga a su tendero; en la mesa de Ramiro cuesta un {k}% más.",
+ "law.refused_far": "Lo que debes ya se sabe aquí. Nadie quiere tratos contigo.",
+ "law.folk.wary": ["Ya he oído hablar de ti. Las manos donde pueda verlas.", "Dicen que te buscan. Aquí nada de líos, ¿entendido?", "Las noticias corren. Di lo que quieras y sigue tu camino."]
 }
