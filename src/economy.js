@@ -173,6 +173,8 @@ if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, {
 if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre', price: 120 }, { id: 'engine_parts', price: 260 }, { id: 'lamp_unit', price: 60 }, { id: 'wrench', price: 90 });
 // The mobile phone (phone.js; ?telefono=0: not on her stall)
 if (!apagada('telefono')) SHOPS.rosa.stock.push({ id: 'phone', price: 350 });
+// (a paper map, src/papermap.js: Nilo, who sells the plans, sells it too; ?mapapapel=0, not)
+if (!apagada('mapapapel')) SHOPS.nilo.stock.push({ id: 'paper_map', price: 60 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 // More boats (ROADMAP FASE 6, boats.js): Lía and the fishing hamlets sell the plans of the sailing dinghy and the motorboat
 if (!apagada('masbarcos')) for (const s of [SHOPS.lia, SHOPS.hamlet_fishing]) s.stock.push({ plan: 'sailboat', price: 900 }, { plan: 'motorboat', price: 1800 });

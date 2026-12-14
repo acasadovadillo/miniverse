@@ -136,6 +136,25 @@ export function trowelModel() {
   ]);
   return shared(TROWEL_GEO);
 }
+// A paper map in the hand (papermap.js): folded in three, a thin sheet along +y from the grip; unfolded while it is read, a
+// wider sheet across the hand (z), its two folds darker on both faces. Made once, never released, with KIT_MAT
+let PAPER_GEO = null, PAPER_OPEN_GEO = null;
+export function paperMapModel(open) {
+  if (open) {
+    if (!PAPER_OPEN_GEO) PAPER_OPEN_GEO = mergeParts([
+      box('#e2cc98', -0.0015, -0.03, -0.14, 0.0015, 0.21, 0.14, 0.001),        // the sheet, open
+      box('#a8854c', -0.0025, -0.03, -0.05, 0.0025, 0.21, -0.044, 0),          // its folds
+      box('#a8854c', -0.0025, -0.03, 0.044, 0.0025, 0.21, 0.05, 0),
+      box('#8a6a42', 0.0016, 0.04, -0.1, 0.0026, 0.05, 0.03, 0),               // a road in ink on the face that is read
+    ]);
+    return shared(PAPER_OPEN_GEO);
+  }
+  if (!PAPER_GEO) PAPER_GEO = mergeParts([
+    box('#e2cc98', -0.005, -0.03, -0.045, 0.005, 0.13, 0.045, 0.002),          // the folded sheet
+    box('#a8854c', -0.006, -0.03, -0.015, 0.006, 0.13, -0.011, 0),             // the fold's edge
+  ]);
+  return shared(PAPER_GEO);
+}
 function shared(geo) { const g = new THREE.Group(), o = new THREE.Mesh(geo, KIT_MAT); o.castShadow = true; o.userData.shared = true; g.add(o); return g; }
 
 // The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more).
