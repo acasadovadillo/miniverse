@@ -51,6 +51,9 @@ const FEVER_LOAD = 0.3;             // what a full infection weighs on health
 const MAX_WOUNDS = 24;
 const OLD_REGEN = 1 / 20 / 4;      // ?heridas=0: half a heart every 4 s, fed, as before
 const now = () => Date.now() / 1000;
+// The doctor's medicines (medic.js, ?medico=0: none): a painkiller working leaves this share of the pain; an antibiotic
+// working stops infections and clears this much an hour (nutrition.js buffs)
+const MEDS_ON = !apagada('medico'), PAINKILLER_K = 0.4, ANTIBIOTIC_RATE = 0.15;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
@@ -74,7 +77,8 @@ export class Wounds {
   // ---- the summary ----
   load() { let L = 0; for (const w of this.list) L += w.s * KINDS[w.k].load * zoneW(w.z) * 0.5 + (w.i || 0) * FEVER_LOAD; return L; }
   health() { return clamp01(1 - this.load() - this.sys - Math.max(0, 100 - this.blood) / (100 - BLOOD_DEAD)); }
-  pain() { let P = 0; for (const w of this.list) P += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.6 : 1); return clamp01(P / 2); }
+  pain() { let P = 0; for (const w of this.list) P += w.s * KINDS[w.k].pain * (w.sp || w.st ? 0.6 : 1); return clamp01(P / 2) * (MEDS_ON && this.onMed('painkiller') ? PAINKILLER_K : 1); }
+  onMed(k) { return !!this.game.combat?.nutri?.buff(k); }
   bleeding() { return this.list.reduce((t, w) => t + this.bleedOf(w), 0); }
   bleedOf(w) { return (w.b || 0) * KINDS[w.k].bleed * w.s * (w.st ? 0 : w.bn ? 1 - BANDAGE_STOP : 1); }
   infected(w) { return (w.i || 0) > 0.05; }
@@ -160,7 +164,7 @@ export class Wounds {
   update(dt, fedOK, away = false) {
     if (this.off) { if (fedOK) this.sys = Math.max(0, this.sys - dt * OLD_REGEN); return; }
     if (!away) this.temp.update(dt);
-    const h = dt / 3600, t = now();
+    const h = dt / 3600, t = now(), abx = MEDS_ON && this.onMed('antibiotic');
     for (const w of this.list) {
       const K = KINDS[w.k];
       // the bleeding stops by itself (small ones), with a bandage it slows, stitched it is over
@@ -171,7 +175,8 @@ export class Wounds {
         if (!away) this.blood -= this.bleedOf(w) * dt / 60;
       }
       // infection: dirt in it, not disinfected in time
-      if (w.g && !w.d && (t - w.t) / 3600 > INFECT_GRACE_H) w.i = Math.min(1, (w.i || 0) + INFECT_RATE * h * (this.dirtyBandage(w) ? 1.5 : w.bn ? 0.7 : 1));
+      if (abx) { if (w.i > 0) w.i = Math.max(0, w.i - ANTIBIOTIC_RATE * h); }   // (an antibiotic working: medic.js)
+      else if (w.g && !w.d && (t - w.t) / 3600 > INFECT_GRACE_H) w.i = Math.min(1, (w.i || 0) + INFECT_RATE * h * (this.dirtyBandage(w) ? 1.5 : w.bn ? 0.7 : 1));
       if (w.d && (w.i || 0) > 0 && w.i <= INFECT_CURE) w.i = Math.max(0, w.i - 0.5 * h);
       // mending: by its days, treated or not; infected, it stops
       if ((w.i || 0) < 0.3) {

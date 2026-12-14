@@ -27,7 +27,7 @@ const BASE = {
   seashell: 5, pearl: 180, mussel: 4, seaweed: 2, canteen: 24, water_jug: 20, apple_juice: 30,
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
-  bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
+  bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12, painkiller: 6, antibiotic: 25,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
   // Knives (knives.js): what Rosa gives, below what Bruno asks
@@ -147,6 +147,12 @@ export const SHOPS = {
     stock: [{ id: 'maceta', price: 80 }, { id: 'alfombra', price: 140 }, { id: 'lampara', price: 200 }, { id: 'caballo', price: 3000 },
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
+};
+// The doctor's pharmacy counter (medic.js; ?medico=0: none): Octavio sells it at his desk in the clinic (talk.js 'pharmacy':
+// his consulting hours, not these). The health kit at Rosa's prices, and the medicines; it buys back only what it sells
+if (!apagada('medico')) SHOPS.pharmacy = {
+  get title() { return t('shop.title.pharmacy'); }, hours: [0, 24],
+  stock: [{ id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 }, { id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }],
 };
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });

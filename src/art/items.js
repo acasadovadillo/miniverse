@@ -89,6 +89,9 @@ Object.assign(DRAW, {
   bandage(R) { R(3, 5, 10, 7, '#e8e2d2'); R(3, 5, 10, 1, '#f6f2e8'); R(5, 5, 1, 7, '#cfc6b0'); R(9, 5, 1, 7, '#cfc6b0'); R(11, 9, 3, 4, '#e8e2d2'); R(3, 11, 10, 1, '#bfb49a'); },
   disinfectant(R) { R(6, 2, 4, 2, '#7a5230'); R(7, 4, 2, 2, '#a7c4c8'); R(4, 6, 8, 8, '#8fb6bc'); R(4, 6, 8, 1, '#c4dde0'); R(5, 9, 6, 3, '#f0ead8'); R(7, 10, 2, 1, '#b03a2e'); },
   suture_kit(R) { R(3, 3, 10, 10, '#d9cfb8'); R(3, 3, 10, 1, '#eee6d2'); R(5, 5, 1, 6, '#9aa3ab'); R(5, 4, 1, 1, '#d6dde2'); R(7, 6, 4, 1, '#2e2a26'); R(7, 8, 4, 1, '#2e2a26'); R(7, 10, 3, 1, '#2e2a26'); },
+  // (the doctor's medicines, medic.js: a blister of white tablets; a small brown bottle with a label)
+  painkiller(R) { R(3, 4, 10, 8, '#c8ccd2'); R(3, 4, 10, 1, '#e4e8ec'); R(3, 11, 10, 1, '#9aa0a8'); for (let x = 4; x < 12; x += 3) { R(x, 5, 2, 2, '#ffffff'); R(x, 8, 2, 2, '#ffffff'); } },
+  antibiotic(R) { R(6, 2, 4, 2, '#f4f0e8'); R(6, 4, 4, 1, '#d8d2c4'); R(4, 5, 8, 9, '#7a4a1e'); R(4, 5, 8, 1, '#a8703a'); R(5, 8, 6, 4, '#f0ead8'); R(7, 9, 2, 2, '#3a7ac0'); },
   splint(R) { R(4, 2, 3, 12, '#b08a5a'); R(9, 2, 3, 12, '#b08a5a'); R(4, 2, 3, 1, '#cfa874'); R(9, 2, 3, 1, '#cfa874'); R(3, 6, 10, 2, '#6a4a2c'); R(3, 10, 10, 2, '#6a4a2c'); },
   // (a bar of soap, Plan E: cream with a pressed edge and two bubbles)
   soap(R, g) { R(3, 7, 10, 7, '#cfc2a2'); R(3, 7, 10, 1, '#ece4cc'); R(3, 13, 10, 1, '#a89a78'); R(4, 8, 8, 4, '#e2d8bc'); R(5, 9, 6, 1, '#f4eedc'); blob(g, 11, 4, 2, '#eaf4f8'); blob(g, 6, 4, 1, '#ffffff'); R(11, 3, 1, 1, '#ffffff'); },

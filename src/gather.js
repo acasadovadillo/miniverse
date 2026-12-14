@@ -20,7 +20,8 @@ import { B } from './world/biomes.js';
 import { CHUNK } from './world/gen.js';
 import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
-import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
+import { BULKY_PARTS } from './carry-items.js';
+import { takeMed, MEDICO_ON } from './medic.js';   // (the doctor's medicines, taken from the hand)   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave } from './groundsave.js';
 import { knifeOf } from './knives.js';
@@ -371,6 +372,7 @@ export class Gathering {
     if (g.carry?.handsBusy()) return g.carry.handsFull(auto);   // (something in the arms, or the hands on the wheelbarrow: no punches, nothing picked by hand; carry.js. Riding or rowing with it, the tool works)
     const held = g.inv.held, def = held && ITEMS[held.id];
     if (def?.food || def?.heal || def?.buff) return auto ? undefined : this.eat(g.inv.selected);
+    if (def?.med && MEDICO_ON) { if (!auto && takeMed(g, g.inv.selected)) this.cooldown = COOLDOWN; return; }   // (a painkiller, an antibiotic: medic.js)
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
     if (def?.place) return this.place(held.id, auto);
     if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)

@@ -443,6 +443,8 @@ for (const [id, g] of Object.entries(GARMENTS)) {
 const BODY_ITEMS = { soap: {} };
 // The health kit (plan S1, wounds.js): used from the health panel (key O) on a wound. Names from the language files
 Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
+// The doctor's medicines (medic.js): taken from the hand (med: which); bought at Octavio's pharmacy counter (economy.js SHOPS.pharmacy)
+Object.assign(BODY_ITEMS, { painkiller: { stack: 10, med: 'painkiller' }, antibiotic: { stack: 10, med: 'antibiotic' } });
 Object.assign(ITEMS, BODY_ITEMS);
 defineNames(BODY_ITEMS, 'item');
 // ---------- Motor vehicles (ROADMAP Phase 1): a can of diesel, poured into a vehicle's tank with E at its filler, held
