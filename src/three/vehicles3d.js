@@ -79,7 +79,7 @@ export class VehiclesView {
       V.box?.draw(m, id, dt, bayModel, setOpen);   // (its glovebox's lid and the big things in its bay: carbox.js)
       this.cabin.car(game, m, id, id === V.seat?.id);
     }
-    this.lamps.end(); this.cabin.end(game);
+    this.lamps.end(game); this.cabin.end(game);
     if (seen.size) this.seated.frame(game, this.view, this.models, dt);
     if (this.view.world) this.view.world.vehicleLights = this.lamps.beams;   // (the borrowed light: world3d.js lights)
     for (const [id, m] of this.models) if (!seen.has(id)) this.drop(id, m);

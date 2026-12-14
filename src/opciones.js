@@ -138,7 +138,9 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null };
+  pasosajenos: null, fasesluna: null,
+  faros: null };
+// Night headlamps (ROADMAP FASE 2 «Faros de noche», src/carlights.js and src/three/carlights3d.js): faros (?faros=0: the headlamps only by hand with L, as before; one borrowed light at most and no stagecoach lamps lit)
 // The others' footsteps (ROADMAP FASE 2, src/othersteps.js): pasosajenos (?pasosajenos=0: the neighbours, children, travellers and other players walking near you are not heard, as before). Sound only, local
 // The moon's phases (ROADMAP FASE 2, src/time.js moonPhase): fasesluna (?fasesluna=0: a full moon every night with the same moonlight, as before, and no phase on the clock). Drawing only
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
