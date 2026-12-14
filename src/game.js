@@ -102,7 +102,7 @@ import { Predators } from './predators.js';
 import { Archery } from './archery.js';
 import { Firearms, COUNTER_ID } from './firearms.js';
 import { CLOTHES_COUNTER, clothesAction } from './clothesshop.js';
-import { BAKERY_ON, bakeryAction } from './bakery.js';
+import { BAKERY_ON, bakeryAction, ovenCold } from './bakery.js';
 import { reportFault } from './faults.js';
 import { ANIMALS } from './art/farm.js';
 import { syncLook, aimLock } from './input.js';
@@ -425,6 +425,7 @@ export class Game {
     setFamilyHouse(save.house?.family);   // (antes de hacer el pueblo: con la casa familiar, su jardín cambia)
     this.world = new Overworld(WORLD_SEED, deltas);
     this.world.onTouch = k => this.live.touched(k);
+    if (BAKERY_ON) this.world.ovenCold = (tx, ty) => ovenCold(this, tx, ty);   // (the bread ovens' fire only while they are hot: bakery.js)
     if (moved) for (const k of deltas.keys()) this.world.dirty.add(k);   // que se guarde ya así
     this.world.clock = save.clock || 0;
     this.inv = new (weightMode() ? WeightInventory : Inventory)(save.inventory);   // (the weight one, unless ?inventario=casillas or on the world server: carry.js)

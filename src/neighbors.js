@@ -180,12 +180,12 @@ Object.assign(PEOPLE, {
 });
 // Tomasa, the baker (bakery.js; ?panaderia=0: not in the village): lives behind her bakery (the site 'bakery'). Bakes before
 // dawn, sells bread, rolls and cake at her counter from 7 to 14 (economy.js SHOPS.baker), rests in the afternoon and goes to
-// bed early
+// bed early. With ?rutinas=0 she stands behind her counter from 7 to 14 (the walk point 'bakery', world/village.js)
 if (!apagada('panaderia')) Object.assign(PEOPLE, {
   tomasa: {
     name: 'Tomasa', temper: 'cheerful', weather: { likes: ['nieve'], hates: ['tormenta'] }, home: 'bakery', site: 'bakery', work: 'bakery', shop: 'baker', eatOut: 0.1, evening: 'pond_w', bed: 21,
     look: { sex: 'chica', skin: '#f2c49a', hair: '#6a4a2e', eyes: '#5a3a1e', cloth: '#e8dcc4', pants: '#5a4a3a', hairStyle: 'mono', outfit: 'delantal' },
-    schedule: [[0, 'door_bakery'], [14, 'plaza'], [16, 'door_bakery'], [18, 'pond_w'], [20, 'door_bakery']],
+    schedule: [[0, 'door_bakery'], [7, 'bakery'], [14, 'plaza'], [16, 'door_bakery'], [18, 'pond_w'], [20, 'door_bakery']], mapGlyph: 'bread',
     routine: {
       work: [[0, '@home'], [4.5, '@bake'], [7, '@counter'], [14, '@lunch'], [15, '@home'], [18, '@evening'], [20, '@dinner'], [21, '@home']],
       sat: [[0, '@home'], [4.5, '@bake'], [7, '@counter'], [14, '@lunch'], [15, '@home'], [17.5, 'plaza'], [20, '@dinner'], [21, '@home']],

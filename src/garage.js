@@ -22,6 +22,8 @@ import { CARPORT } from './three/carport3d.js';
 import { sideOf, dirOf } from './world/fit.js';
 import { dxOf } from './world/planet.js';
 import { EVENT } from './senses.js';
+import { blips } from './ui/blips.js';
+import { parsePlaced } from './pieces.js';
 
 export const GARAGE_ON = !apagada('garaje');
 const HOME = 'gcar';        // (the chunk's field: the garage's tile → the id of the vehicle shut in it last)
@@ -133,3 +135,31 @@ export class Garage {
     return true;
   }
 }
+
+// ---------- on the maps: your garages and your couple's ----------
+// (the world's garages, looked for again only when something in the world changed: as the boats, ui/blips.js; on somebody
+// else's plot, theirs)
+const MARKS = { world: null, touches: -1, list: [] };
+blips.source('garages', (out, { game, ours }) => {
+  const w = game.world;
+  if (!GARAGE_ON || !w?.deltas) return;
+  if (w !== MARKS.world || w.touches !== MARKS.touches) {
+    MARKS.world = w; MARKS.touches = w.touches; MARKS.list.length = 0;
+    for (const [key, d] of w.deltas) {
+      if (!d?.placed || key.startsWith('u:')) continue;
+      for (const k in d.placed) {
+        const v = d.placed[k];
+        if (typeof v !== 'string' || parsePlaced(v)[0] !== CARPORT_ID) continue;
+        const [tx, ty] = k.split(',').map(Number), at = d.pos?.[`placed:${k}`], x = Array.isArray(at) ? at[0] : tx + 0.5, y = Array.isArray(at) ? at[1] : ty + 0.5;
+        MARKS.list.push({ tx, ty, x, y, to: { x, y, kind: 'point' } });
+      }
+    }
+  }
+  const L = game.lots;
+  for (const q of MARKS.list) {
+    const D = L?.on ? L.holderAt(q.tx, q.ty) : null;
+    if (D && !ours(D.by)) continue;
+    const b = out.add('garage', q.x, q.y);
+    b.name = t('map.garage'); b.to = q.to;
+  }
+});
