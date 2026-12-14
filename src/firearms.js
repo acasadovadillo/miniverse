@@ -23,7 +23,8 @@ import { Audio } from './audio.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { PREY, zoneOf } from './hunt.js';
-import { distOf, nearX, WATER_Y } from './world/planet.js';
+import { distOf, nearX, wrapX, WATER_Y } from './world/planet.js';
+import { aimCenter } from './camera.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 
@@ -124,6 +125,8 @@ export class Firearms {
     if (!sc || !A) return;
     this.loaded[G.k]--; this.cool = G.cycle; this.last = g.time;
     const { d, from } = A.aim(p, BV), start = this.start;
+    // (with no crosshair and no cursor the bow lobs a little upwards: a gun is held level)
+    if (!aimCenter() && !g.mouse?.in) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }
     // (from the point of the aiming ray beside the shooter: in first person, the eye; over the shoulder, past the camera, so
     // nothing between the camera and the shooter is hit)
     const ph = (g.view3d.groundY?.(sc, p.x, p.y) || 0) + (p.crouch ? 0.75 : 1.15) + (p.z || 0);
@@ -180,7 +183,7 @@ export class Firearms {
       const x = P[0] + D[0] * L, h = P[1] + D[1] * L, y = P[2] + D[2] * L, ground = gy(x, y);
       if (world && h <= WATER_Y && sc.water?.(x, y)) return { kind: 'water', t: s + L, at: [x, h, y] };
       if (h <= ground) return { kind: 'dirt', t: s + L, at: [x, ground, y] };
-      P[0] = x; P[1] = h; P[2] = y;
+      P[0] = world ? wrapX(x) : x; P[1] = h; P[2] = y;
       D[1] -= DROP;
       const l = Math.hypot(D[0], D[1], D[2]) || 1; D[0] /= l; D[1] /= l; D[2] /= l;
     }
