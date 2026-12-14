@@ -47,8 +47,8 @@ export class TradeView {
   // A neighbour's trade now, or null: at work, at their post, standing (not seated), not eating nor asleep
   ofNeighbour(n) {
     const s = n.spot;
-    if (!s?.work || !n.still || n.hidden || n.path?.length || n.meal || n.asleep || s.pose || n.pose) return null;
-    return s.keeper ? 'barman' : AT_NODE[s.node] || null;
+    if (!(s?.work || s?.trade) || !n.still || n.hidden || n.path?.length || n.meal || n.asleep || s.pose || n.pose) return null;
+    return s.trade || (s.keeper ? 'barman' : AT_NODE[s.node] || null);   // (trade: a hobby's, rhythms.js: a cast at the pond, the hoe at home)
   }
   // A hamlet resident's: at their work spot, arrived
   ofFolk(who) { return who.here && who.at === 'work' && !who.path?.length ? (TRADES[who.trade] ? who.trade : null) : null; }

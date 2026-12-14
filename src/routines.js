@@ -20,7 +20,7 @@
 //   @surgery  the surgeon at his desk in the clinic (the site 'clinic'), seeing whoever comes
 //   @away     out of the village (those of the tavern: they come and go down the road); seat, their place in the tavern
 // A neighbour with only `schedule` (or only `seat` and `hours`) gets a day out of it: nothing else has to be written
-import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, WALK_NODES, WALK_EDGES, hasBuilding, onVillageChange } from './world/village.js';
+import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
 import { chapelPews, lawOfficePlan, clinicPlan } from './world/blueprints.js';
 import { SHOPS } from './economy.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
@@ -28,6 +28,7 @@ import { ihash } from './util.js';
 import { apagada } from './opciones.js';
 import { sickOf, lowOn } from './folkstate.js';   // (S7: a cold at home, a low day)
 import { UP_H, STAIR, stairOf, stairAt } from './world/storey.js';
+import { RHYTHMS, weekOf, areFriends } from './rhythms.js';   // (the week: hobbies, the season's work, friends; ?rutinas=0)
 
 export const ROUTINES = !apagada('routines');
 // Neighbours upstairs (?vecinosarriba=0: as before): two more places in the tavern, the chairs of the inn's upstairs hall by its
@@ -244,14 +245,34 @@ const eatsOut = (id, realDay, meal) => {
 export function visitOf(realDay) {
   const L = housed().filter(q => !PEOPLE[q].law);
   if (L.length < 2 || ihash(realDay, 31, 2671) > 0.4 || WET.has(env.weather?.(realDay))) return null;
-  const who = L[Math.floor(ihash(realDay, 32, 2671) * L.length)], to = L.filter(q => PEOPLE[q].home !== PEOPLE[who].home);
+  const who = L[Math.floor(ihash(realDay, 32, 2671) * L.length)], all = L.filter(q => PEOPLE[q].home !== PEOPLE[who].home);
+  // (rhythms.js: a friend's house, if they have one in the village)
+  const pals = RHYTHMS ? all.filter(q => areFriends(who, q)) : [], to = pals.length ? pals : all;
   return to.length ? { who, host: to[Math.floor(ihash(realDay, 33, 2671) * to.length)] } : null;
+}
+// Some other evenings (rhythms.js), two friends meet at the tavern, or one goes to find a friend who is always there:
+// { a, b (the other one, if they live in the village too) } or null
+export function meetOf(realDay) {
+  if (!RHYTHMS || ihash(realDay, 34, 2671) > 0.35) return null;
+  const v = visitOf(realDay), L = housed().filter(q => !PEOPLE[q].law && q !== v?.who && q !== v?.host);
+  const pals = a => Object.keys(PEOPLE).filter(q => q !== a && areFriends(a, q) && here(q) && (L.includes(q) || (PEOPLE[q].seat && !PEOPLE[q].home)));
+  const can = L.filter(q => pals(q).length);
+  if (!can.length) return null;
+  const a = can[Math.floor(ihash(realDay, 35, 2671) * can.length)], P = pals(a), b = P[Math.floor(ihash(realDay, 36, 2671) * P.length)];
+  return { a, b: L.includes(b) ? b : null, with: b };
 }
 const ERRANDS = { bruno: ['shop_front', 'pond_s', 'plaza'], dani: ['shop_front', 'board', 'pond_s'], rosa: ['board', 'plaza'], lia: ['shop_front', 'board'], octavio: ['shop_front', 'board', 'plaza'] };
 const shelter = (id, realDay, k) => (roll(id, realDay, 40 + k) < 0.45 && PEOPLE[id].home ? tavernSpot(seatIndex(id, realDay), false) : null);
 const chairAt = id => { const h = PEOPLE[id].home; return chairOf(h, residents(h).indexOf(id), null); };
 function resolve(id, token, realDay, i) {
   const d = PEOPLE[id];
+  // (the week's tokens, rhythms.js: @hobby:<what>:<place>, @season:<what>:<place>, @evening:<what>)
+  if (token.charCodeAt(0) === 64 && token.indexOf(':') > 0) {
+    const [tag, what, was] = token.split(':');
+    const sp = (tag === '@evening' && eveningOf(id, realDay, d)) || weekSpot(id, what, realDay, i);
+    if (sp) return sp;
+    token = tag === '@evening' ? '@evening' : was;
+  }
   switch (token) {
     case 'seat': return seatSpot(id);
     case '@away': return awaySpot();
@@ -268,10 +289,8 @@ function resolve(id, token, realDay, i) {
     case '@patient': return patientSpot(id);
     case '@patrol': return roundSpot(ROUNDS[(i + Math.floor(roll(id, realDay, 9) * ROUNDS.length)) % ROUNDS.length]);
     case '@evening': {
-      const v = visitOf(realDay);
-      if (v?.who === id) { const H = PEOPLE[v.host].home; return chairOf(H, 1, v.host, 'visit'); }
-      if (v?.host === id) { const h = d.home; return chairOf(h, 0, null); }
-      if (d.home && lowOn(id, realDay)) return tavernSpot(seatIndex(id, realDay), false);   // (a low day: company, S7)
+      const e = eveningOf(id, realDay, d);
+      if (e) return e;
       token = d.evening || 'plaza';
       break;
     }
@@ -283,6 +302,55 @@ function resolve(id, token, realDay, i) {
   if (wetDay(id, realDay) && d.home) return shelter(id, realDay, i) || chairAt(id);
   return nodeSpot(id, token);
 }
+// An evening's visit, receiving one, a low day's company (S7) or a friend at the tavern (rhythms.js): their spot, or null
+function eveningOf(id, realDay, d) {
+  const v = visitOf(realDay);
+  if (v?.who === id) { const H = PEOPLE[v.host].home; return chairOf(H, 1, v.host, 'visit'); }
+  if (v?.host === id) { const h = d.home; return chairOf(h, 0, null); }
+  if (d.home && lowOn(id, realDay)) return tavernSpot(seatIndex(id, realDay), false);   // (a low day: company, S7)
+  const m = RHYTHMS && d.home ? meetOf(realDay) : null;
+  if (m && (m.a === id || m.b === id)) { const t = tavernSpot(seatIndex(id, realDay), false), who = m.a === id ? m.with : m.a, k = `meet:${t.key}:${who}`; return spot(k, () => ({ ...t, key: k, hobby: 'tavern', who })); }
+  return null;
+}
+// ---------- the week's places (rhythms.js) ----------
+// The lane they walk up and down, a stop every STROLL hours; the patch before a house's door (x from its west wall)
+const STROLL_NODES = ['p37', 'p41', 'p43', 'p46', 'p52', 'p55', 'p57', 'p55', 'p52', 'p46', 'p43', 'p41'], STROLL = 0.3;
+const GARDEN_X = { rosa: 9.6, bruno: 3.4, dani: 9.6 };
+const strollSpot = (id, q) => {
+  const node = STROLL_NODES[(q + idNum(id)) % STROLL_NODES.length];
+  return spot(`stroll:${node}:${id}`, () => { const [x, y] = WALK_NODES[node], a = idNum(id) * 2.4; return { kind: 'stroll', goal: 'stroll', node, via: [[x + Math.sin(a) * 0.5, y + Math.cos(a) * 0.5]], hobby: 'walk', stroll: true }; });
+};
+// At the pond's edge, along the shore from its point (not on whoever works there), facing the water: they cast (three/trades3d.js)
+const fishSpot = (id, node) => spot(`fish:${node}:${id}`, () => {
+  const [x, y] = WALK_NODES[node], off = idNum(id) % 2 ? 1.3 : -1.3, along = node === 'pond_w';
+  return { kind: 'fish', goal: 'pond', node, via: [along ? [x, y + off] : [x + off, y]], yaw: FACE[node] ?? null, trade: 'fisher', hobby: 'fish' };
+});
+const gardenSpot = (id, house) => spot(`garden:${house}:${id}`, () => {
+  const H = HOUSES[house], x = H.x0 + (GARDEN_X[house] ?? 3.4) + residents(house).indexOf(id) * 1.2;
+  return { kind: 'garden', goal: 'garden', node: `door_${house}`, via: [[x, H.y1 + 1.1]], yaw: N, trade: 'farmers', hobby: 'garden' };
+});
+// Out of the village down the road, to the fields or the forest, and back
+const toilSpot = what => spot(`toil:${what}`, () => ({ kind: what, goal: what, node: 'road_s', via: [], hidden: true, toil: true, hobby: what }));
+// Their hobby or the season's work as a spot, or null (the place of before): with rain or snow only reading at home
+function weekSpot(id, what, realDay, i) {
+  const d = PEOPLE[id];
+  if (what === 'read') { if (!d.home) return null; const c = chairAt(id); return spot(`read:${c.key}`, () => ({ ...c, key: `read:${c.key}`, kind: 'read', goal: 'home', hobby: 'read' })); }
+  if (wetDay(id, realDay)) return null;
+  if (what === 'fish') return fishSpot(id, roll(id, realDay, 70 + i) < 0.5 ? 'pond_w' : 'pond_s');
+  if (what === 'garden') return d.home && HOUSES[d.home] && houseStands(HOUSES[d.home]) ? gardenSpot(id, d.home) : null;
+  if (what === 'walk') return strollSpot(id, Math.floor(roll(id, realDay, 80 + i) * STROLL_NODES.length));
+  if (what === 'harvest' || what === 'wood') return toilSpot(what);
+  return null;
+}
+// What they did (or are doing) of the week's today, by that moment: 'fish', 'read', 'garden', 'walk', 'harvest', 'wood',
+// 'tavern', or null (chatter.js: they tell each other)
+export function didToday(id, nowMs) {
+  if (!RHYTHMS || !PEOPLE[id] || PEOPLE[id].fixed) return null;
+  const day = Math.floor(nowMs / DAY), hour = (nowMs - day * DAY) / HOUR, P = planFor(id, day);
+  let out = null;
+  for (let i = 0; i < P.length && P[i].at <= hour; i++) if (P[i].spot.hobby) out = P[i].spot.hobby;
+  return out;
+}
 const mealAt = id => { const c = chairAt(id); return spot(`meal:${c.key}`, () => ({ ...c, key: `meal:${c.key}`, meal: true })); };
 // The template of their day, as [hour, place]
 function template(id, realDay) {
@@ -290,8 +358,8 @@ function template(id, realDay) {
   // (S7, folkstate.js: ill, a day at home; the first day, the surgeon at ten)
   const ill = d.home && id !== 'octavio' ? sickOf(id, realDay) : null;
   if (ill) return ill.day === 0 && PEOPLE.octavio ? [[0, '@home'], [10, '@patient'], [11, '@home']] : [[0, '@home']];
-  if (R[kind]) return R[kind];
-  if (R.work) return R.work;
+  if (R[kind]) return weekOf(id, realDay, kind, R[kind], d);
+  if (R.work) return weekOf(id, realDay, kind, R.work, d);
   if (d.seat) {
     const [a, b] = d.hours;
     return b > 24 ? [[0, 'seat'], [b - 24, '@away'], [a, 'seat']] : [[0, '@away'], [a, 'seat'], [b, '@away']];
@@ -321,6 +389,8 @@ export function planFor(id, realDay) {
     out.push({ h, at, spot: sp });
     // (the round: a stop every twelve minutes)
     if (token === '@patrol') for (let q = 1; h + q * 0.2 < end - 0.1; q++) out.push({ h, at: at + q * 0.2, spot: resolve(id, token, realDay, i + q) });
+    // (a walk: up and down the lane, a stop every STROLL hours)
+    if (sp.stroll) for (let q = 1; h + q * STROLL < end - 0.1; q++) out.push({ h, at: at + q * STROLL, spot: strollSpot(id, Math.floor(roll(id, realDay, 80 + i) * STROLL_NODES.length) + q) });
     // (round the market: from stall to stall)
     if (token === '@browse') for (let q = 1; h + q * 0.35 < end - 0.1; q++) out.push({ h, at: h + q * 0.35, spot: resolve(id, token, realDay, i + q) });
   });
@@ -355,7 +425,7 @@ export function freeSlots(id, realDay) {
   const P = planFor(id, realDay), out = [];
   P.forEach((e, i) => {
     const s = e.spot, end = P[i + 1]?.at ?? 24, seated = s.seat && !s.keeper;
-    if (s.work || s.gather || s.door || s.kind === 'asleep' || (s.meal && !seated)) return;
+    if (s.work || s.gather || s.door || s.toil || s.kind === 'asleep' || (s.meal && !seated)) return;
     const from = s.kind === 'away' ? Math.max(e.at, end - 2) : e.at;
     if (s.kind === 'away' && !P[i + 1]) return;
     // (those who spend the day at the tavern, not while they eat there)
