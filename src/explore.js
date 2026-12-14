@@ -603,7 +603,7 @@ export class Explore {
   fireEnd(id, p) { const v = this.world.delta(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))?.fire?.[id]; return typeof v === 'number' ? v : 0; }
   lightFire(o, p) {
     const g = this.game, cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
-    g.lightFire(() => { const d = this.world.delta(cx, cy, true); (d.fire ||= {})[o.fireId] = Date.now() + FIRE_MS.campfire; this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK)); this.world.touch(cx, cy); });
+    g.lightFire(() => { const d = this.world.delta(cx, cy, true); (d.fire ||= {})[o.fireId] = Date.now() + FIRE_MS.campfire; const ox = Math.floor(o.x / CHUNK), oy = Math.floor(o.y / CHUNK); this.world.delta(ox, oy, true); this.world.touch(ox, oy); this.world.touch(cx, cy); });   // (the fire's own chunk may have no delta yet: touch needs one)
   }
 
   update(dt) {

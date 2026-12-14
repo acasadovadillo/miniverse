@@ -19,6 +19,7 @@ import { PEOPLE } from './neighbors.js';
 import { GAIT } from './entities.js';
 import { SPEED, jumpK, STEEP, CLIFF } from './horseride.js';
 import { ihash } from './util.js';
+import { reliefAt } from './dells.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, getLang } from './i18n.js';
@@ -308,9 +309,9 @@ export class Jumps {
   }
   // A jump worked out as a good go at it would be (no flying: only the result and the records)
   sim(n, mode = 'foot') {
-    const s = this.spot(n), gen = this.game.world?.gen;
+    const s = this.spot(n), g = this.game, gen = g.world?.gen;
     if (!s || !gen || !MIN_V[mode]) return null;
-    const H = (x, y) => (inBounds(wrapX(x), y) ? 0 : gen.groundAt(wrapX(x), y));
+    const H = (x, y) => (inBounds(wrapX(x), y) ? 0 : reliefAt(g, wrapX(x), y));   // (with the dells, as the flight would land: not the list's search, pure)
     const v = mode === 'foot' ? GAIT.foot[2] : mode === 'horse' ? SPEED.gallop : 14, vz = Math.max(mode === 'car' ? 0 : mode === 'horse' ? JUMP * 1.1 * jumpK(v) : JUMP, v * s.ramp);
     const F = flight(H, s.x, s.y, s.dx, s.dy, v, vz);
     return this.result(s, mode, F.m, F.s);

@@ -432,6 +432,8 @@ export class Map3D {
       if (!m) { this.failedAt = this.view.now; if (++this.failed > 4) this.broken = true; return; }
       this.failed = 0;
       this.stats.meshes++; this.stats.meshMs = m.ms;
+      const D = this.view.game.dells;
+      if (D && gen === D.world?.gen) D.onGrid(m.data, x0, y0, s, N);   // (the dells: the worker has only the relief; dells.js)
       this.take({ x0, y0, s, cx, cy, h: m.data, gen, n, at: this.view.now });
     });
     if (!this.pending) this.failedAt = now;

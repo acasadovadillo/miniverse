@@ -144,8 +144,9 @@ const nightK = h => Math.max(ease((h - 21) / 1.5), 1 - ease((h - 4) / 1.5));
 export class Herds {
   // gen: the world's generator (grassAt, seed). ready: sites of R7 not used yet (lick: see place of a deer group). store: where
   // the ones somebody took are kept, { read(cx, cy) → d.game or null, write(cx, cy, key, value) (null on a guest) }
-  constructor(gen, { lick = null, store = null } = {}) {
-    this.gen = gen; this.seed = gen.seed; this.lick = lick; this.store = store;
+  // height: the relief as it is walked on (x, y → m; dells.js reliefAt), or gen's
+  constructor(gen, { lick = null, store = null, height = null } = {}) {
+    this.gen = gen; this.seed = gen.seed; this.lick = lick; this.store = store; this.height = height;
     this.cells = new Map();      // 'cx,cy' → its groups (an LRU)
     this.c = {};
     this.spooked = new Map();    // id → { till, dx, dy }: where a disturbed group is, off its hours' place
@@ -384,7 +385,7 @@ export class Herds {
   // Its places in winter: the lowest feeding place there is (out of the wind and the deep snow), and its water if it can be walked to
   winterOf(g) {
     if (g.win || g.kind !== 'deer') return g.win || g;
-    const H = (x, y) => this.gen.groundAt?.(wrapX(x), y) ?? 0, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const H = (x, y) => (this.height ? this.height(wrapX(x), y) : this.gen.groundAt?.(wrapX(x), y)) ?? 0, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     let best = g.feed, h = H(...g.feed);
     for (const r of HERD.WINTER_R) for (let i = 0; i < DIRS.length; i += 2) {
       const x = g.bed[0] + DIRS[i][0] * r, y = g.bed[1] + DIRS[i][1] * r, k = H(x, y);

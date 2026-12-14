@@ -60,6 +60,7 @@ import { trophiesOn } from './legendtrophy.js';
 import { thermalAt } from './wind.js';
 import { CAM } from './camera.js';
 import { SENSES, ALERT, CALM, TENSE, ALARM, FAR, DIFF_K, EVENT, EVENT_S, ARROW_R, A_CALM, A_ALERT, A_ALARM, A_TENSE, perceive, hearEvent, advance, lightAt, packF, unpackF } from './senses.js';
+import { reliefAt } from './dells.js';
 
 const MAX = 6, SPAWN_EVERY = 4, NEAR = [14, 26], GONE = 42, CREEP = 0.3, SEND_EVERY = 0.15, RESEND = 2;
 // With the senses: they see further than they used to run from, so they appear further off and stay longer (the cap
@@ -225,7 +226,7 @@ export class Wildlife {
   herdsOf() {
     const gen = this.world?.gen;
     if (!gen) return null;
-    if (!this.herds || this.herds.gen !== gen || this.herds.seed !== gen.seed) { this.disband(); this.herds = new Herds(gen, { store: this.storeOf() }); }
+    if (!this.herds || this.herds.gen !== gen || this.herds.seed !== gen.seed) { this.disband(); this.herds = new Herds(gen, { store: this.storeOf(), height: (x, y) => reliefAt(this.game, x, y) }); }
     return this.herds;
   }
   // Where the ones taken of each cell are written: d.game of its first chunk (only whoever runs the world writes it)

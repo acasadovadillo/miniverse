@@ -21,6 +21,7 @@ import { CHUNK } from './world/gen.js';
 import { Gore, GUT_TTL } from './quality.js';
 import { broadDims, pineDims, palmDims, canopyOf } from './world/treedims.js';
 import { Audio } from './audio.js';
+import { reliefAt } from './dells.js';
 
 // As fauna2's SMALL (mode, biomes, hours, max, group, near, gone, fear, creep, r, cry, cryR), and: soar, its speed round
 // the circle (m/s); alt, how high above the ground (m); ring, the circle's radius; reach, how far it sees a rabbit from;
@@ -56,8 +57,8 @@ function call(F, a, p, K, kind, scared, k0 = 0.5) {
   const k = k0 * Math.pow(1 - d / K.cryR, 1.3) * (inside ? 0.35 : 1), pan = g.wildlife?.panOf ? g.wildlife.panOf(p, a.x, a.y) : 0;
   Audio.animal?.(kind, pan, k, scared);
 }
-// The ground (or the water's top) under a point, for an eagle's height (it flies far above what is built)
-const groundOf = (F, x, y) => Math.max(F.world.gen?.groundAt?.(x, y) || 0, WATER_Y);
+// The ground (or the water's top) under a point, for an eagle's height (it flies far above what is built; down a dell too)
+const groundOf = (F, x, y) => Math.max((F.world.gen ? reliefAt(F.game, x, y) : 0) || 0, WATER_Y);
 
 // ---------- eagles ----------
 const soar = {

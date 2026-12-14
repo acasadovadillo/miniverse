@@ -163,6 +163,7 @@ export class PaperMap {
     // The ink: the places you know, by hand, and your pencil marks. No dot of yours
     const I = this.ink.getContext('2d');
     I.setTransform(r, 0, 0, r, 0, 0); I.clearRect(0, 0, W, H);
+    this.hollows(I, x0, y0, W, H, s);
     I.textAlign = 'center'; I.textBaseline = 'bottom';
     for (const q of this.places) {
       const [u, v] = this.toScreen(q.x, q.y);
@@ -182,6 +183,27 @@ export class PaperMap {
       I.textAlign = 'center'; I.textBaseline = 'bottom';
     }
     this.rose(I, W - 70, H - 90);
+  }
+  // The dells and sinkholes of the land explored (dells.js), as a hand draws a hollow: its rim, and short ticks down into it
+  // (not when the sheet is held far: too small to draw)
+  hollows(I, x0, y0, W, H, s) {
+    const g = this.game, D = g.dells;
+    if (!D || s < 1) return;
+    I.save(); I.strokeStyle = INK; I.globalAlpha = 0.55; I.lineWidth = 1;
+    D.each(x0, y0, x0 + W / s, y0 + H / s, d => {
+      if (!g.explored.has(`${wrapIndex(Math.floor(d.x / CHUNK), CHUNK)},${Math.floor(d.y / CHUNK)}`)) return;
+      const u = (d.x - x0) * s, v = (d.y - y0) * s, a = d.R * d.e * s, b = d.R * s, c = d.c, sn = d.s;
+      I.beginPath(); I.ellipse(u, v, a, b, Math.atan2(sn, c), 0, Math.PI * 2); I.stroke();
+      const n = Math.max(6, Math.min(16, Math.round((a + b) / 3))), L = Math.min(4, b * 0.4);
+      I.beginPath();
+      for (let k = 0; k < n; k++) {
+        const w = k / n * Math.PI * 2, ex = Math.cos(w) * a, ey = Math.sin(w) * b, px = u + ex * c - ey * sn, py = v + ex * sn + ey * c;
+        const dx = u - px, dy = v - py, m = Math.hypot(dx, dy) || 1;
+        I.moveTo(px, py); I.lineTo(px + dx / m * L, py + dy / m * L);
+      }
+      I.stroke();
+    });
+    I.restore();
   }
   // A compass rose in a corner: north is up on the sheet
   rose(I, x, y) {

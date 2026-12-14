@@ -27,7 +27,18 @@ const FREE_R = 160;               // m round the village with no dells in a new 
 const SEEN_M = 192;               // m past the farthest explored chunk of an old save (what was seen from there too)
 const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
-// Contract: game.dells; reset(save), save(out) (dellR); layer padTo/padNear/padSig in world.layers; nearest(x, y) for the console
+// The relief at (x, y) with the dells, as the mesh has it (for what reads gen.groundAt: the animals, the birds, the jumps); under
+// 0 (the water) as gen has it, and the relief as it was when dells are off
+export function reliefAt(game, x, y) { const h = game.world.gen.groundAt(x, y); return h > 0 && game.dells ? game.dells.padTo(x, y, h) : h; }
+// A dell's ground at (x, y), from the relief's h there
+function dip(d, x, y, h) {
+  const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, q = Math.sqrt(u * u + v * v) / d.R;
+  if (q >= 1) return h;
+  // (a wide dell: a broad floor and long gentle sides; a sinkhole: a small floor and steep sides)
+  const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
+  return h * (1 - d.k * p);
+}
+// Contract: game.dells; reset(save), save(out) (dellR); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
 
 export class Dells {
   constructor(game) {
@@ -101,12 +112,25 @@ export class Dells {
   padTo(x, y, h) {
     if (!this.on) return h;
     const d = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
-    if (!d) return h;
-    const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, q = Math.sqrt(u * u + v * v) / d.R;
-    if (q >= 1) return h;
-    // (a wide dell: a broad floor and long gentle sides; a sinkhole: a small floor and steep sides)
-    const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
-    return h * (1 - d.k * p);
+    return d ? dip(d, x, y, h) : h;
+  }
+  // Each dell within this rectangle (raw x: not wrapped, its dell's x on the same side), to fn(d); none when they are off
+  each(x0, y0, x1, y1, fn) {
+    if (!this.on) return;
+    for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
+      const d = this.cell(ix, iy);
+      if (d && d.x + d.R * d.e > x0 && d.x - d.R * d.e < x1 && d.y + d.R * d.e > y0 && d.y - d.R * d.e < y1) fn(d);
+    }
+  }
+  // The dells on a grid of heights (the 3D map's, satpixels.js satHeights: n × n, s m apart from (x0, y0), row by row): only
+  // the land above 0 changes (not the water, nor NONE, what is not explored)
+  onGrid(H, x0, y0, s, n) {
+    const x1 = x0 + (n - 1) * s, y1 = y0 + (n - 1) * s;
+    this.each(x0, y0, x1, y1, d => {
+      const L = d.R * d.e, i0 = Math.max(0, Math.ceil((d.x - L - x0) / s)), i1 = Math.min(n - 1, Math.floor((d.x + L - x0) / s));
+      const j0 = Math.max(0, Math.ceil((d.y - L - y0) / s)), j1 = Math.min(n - 1, Math.floor((d.y + L - y0) / s));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * n + i; if (H[q] > 0) H[q] = dip(d, x0 + i * s, y0 + j * s, H[q]); }
+    });
   }
   // Is a dell within this rectangle? (the rectangle may cross a cell's edge: the cells it touches)
   near(x0, y0, x1, y1) {
