@@ -9,6 +9,8 @@
 import { apagada } from '../opciones.js';
 import { nearX, dxOf } from '../world/planet.js';
 import { Audio } from '../audio.js';
+import { snowy } from '../tracks.js';
+import { FLOOR_SNOW } from './terrain.js';
 
 export const PUDDLES_ON = !apagada('charcos');
 const EASE = 0.2;
@@ -29,6 +31,14 @@ export class PuddleFx {
     this.w += (Pz.W - this.w) * k; this.p += (Pz.P - this.p) * k;
     if (this.w > WET.value) WET.value = this.w;
     PUDDLE.value = this.p < 0.002 ? 0 : this.p;
+    // (snow lying where you are, the ground painter's own test: the gravel floors' puddles fade out, terrain.js FLOOR_SNOW)
+    const me0 = game.player, gen = game.world.gen;
+    if (me0 && gen?.biomeAt && Number.isFinite(me0.x)) {
+      const tx = Math.floor(me0.x), ty = Math.floor(me0.y);
+      if (tx !== this.snowX || ty !== this.snowY || gen.season !== this.snowS) { this.snowX = tx; this.snowY = ty; this.snowS = gen.season; this.snowT = snowy(gen.biomeAt(tx + 0.5, ty + 0.5), gen.season) ? 1 : 0; }
+      FLOOR_SNOW.value = this.snowW === gen ? FLOOR_SNOW.value + (this.snowT - FLOOR_SNOW.value) * k : this.snowT;   // (a new world or game: at once)
+      this.snowW = gen;
+    }
     if (!PUDDLE.value || cave || !game.player) return;
     if ((this.acc += dt) < SPRAY_EVERY) return;
     this.acc = 0;

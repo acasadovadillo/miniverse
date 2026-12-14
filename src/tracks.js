@@ -90,7 +90,7 @@ const SURF_MAX = 8192, NO_OPTS = {}, TWO_PI = Math.PI * 2, TURNS = [0, 0.7, -0.7
 // never sits white-tinted on bare ground or the other way round. Snow and ice always; otherwise a near-white, grey
 // palette in that season (the same luminance and chroma test as terrain.js's snowy)
 const SNOWY = new Int8Array(BIOMES.length * 4).fill(-1);
-function snowy(b, season) {
+export function snowy(b, season) {
   if (b === B.SNOW || b === B.ICE) return true;
   const k = b * 4 + season;
   if (SNOWY[k] < 0) {

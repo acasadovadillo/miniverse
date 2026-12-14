@@ -35,6 +35,9 @@ export const WET = { value: 0 }, RAIN = { value: 0 };
 // sets it from game.puddles.P). Where they lie is a noise of the place, the same one puddles.js reads (puddleNoise): only on
 // flat ground, not on rock or snow, nor at the water's edge; gone far off (they would shimmer)
 export const PUDDLE = { value: 0 };
+// (1 where winter snow lies about the player, eased: the gravel floors' puddles fade out under it, as the ground's skip its
+// snowy pixels. puddles3d.js sets it from tracks.js snowy)
+export const FLOOR_SNOW = { value: 0 };
 const PUDDLES = !apagada('charcos');
 // The light the waves focus on the bed (caustics), seen only from under the water: k, from 0 to 1 (engine.js: 0 above the
 // water and at night, so above it the ground pays one uniform branch), t the time, and map the small baked pattern
@@ -671,19 +674,19 @@ const PUDDLE_GLSL = `
         }`;
 // The same puddles on a laid gravel path outdoors (build3d.js 'floor_camino_wet': the streets and plots of the villages and
 // hamlets, which cover the ground's own), so the ones drawn there are the ones puddles.js puddleAt() feels: the same noise and
-// level (uPud), on its flat top only (not its edges), above the water's edge and nearer than some 200 m. The floor has no vGP:
-// its own world position and up-ness
+// level (uPud), on its flat top only (not its edges), above the water's edge and nearer than some 200 m, and none under the
+// snow (uPudSnow, FLOOR_SNOW). The floor has no vGP: its own world position and up-ness
 export function puddleFloor(sh) {
-  sh.uniforms.uPud = PUDDLE;
+  sh.uniforms.uPud = PUDDLE; sh.uniforms.uPudSnow = FLOOR_SNOW;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPdP;\nvarying float vPdUp;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPdP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPdUp = normalize(mat3(modelMatrix) * objectNormal).y;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPud;\nvarying vec3 vPdP;\nvarying float vPdUp;\n' + NOISE)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPud;\nuniform float uPudSnow;\nvarying vec3 vPdP;\nvarying float vPdUp;\n' + NOISE)
     .replace('#include <map_fragment>', `#include <map_fragment>
         float pudK = 0.0;
-        if (uPud > 0.0) {
+        if (uPud > 0.0 && uPudSnow < 0.999) {
           vec2 P = vPdP.xz;
           float pn = gNoise(P * 0.21) * 0.65 + gNoise(mat2(0.8, -0.6, 0.6, 0.8) * P * 0.63 + 3.1) * 0.35, th = 1.02 - 0.27 * uPud;
-          float pf = smoothstep(0.975, 0.992, vPdUp) * (1.0 - smoothstep(120.0, 200.0, distance(vPdP, cameraPosition)))
+          float pf = smoothstep(0.975, 0.992, vPdUp) * (1.0 - uPudSnow) * (1.0 - smoothstep(120.0, 200.0, distance(vPdP, cameraPosition)))
             * smoothstep(${(WATER_Y + 0.04).toFixed(2)}, ${(WATER_Y + 0.12).toFixed(2)}, vPdP.y);
           pudK = smoothstep(th, th + 0.03, pn) * pf;
           diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(th - 0.06, th, pn) * pf;
