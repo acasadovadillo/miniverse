@@ -90,7 +90,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Arco iris tras la lluvia (hecho 2026-12-14: src/three/rainbow3d.js)
   - [ ] Barro y charcos que afecten a la conducción 🟡 — el suelo se moja y el caballo va lento en pantano o tierra labrada. Faltan charcos y que la lluvia cambie el agarre
   - [ ] Faros de noche (más luces dinámicas: cuidar el rendimiento; hoy hay 6 compartidas)
-- [ ] Día y noche más realistas 🟡 — hay hora por longitud y estaciones. Falta que la duración del día cambie con estación y latitud, y fases de la luna. Revisar todos los usos de isNight y darkness
+- [ ] Día y noche más realistas 🟡 — hay hora por longitud y estaciones. Fases de la luna hechas 2026-12-14 (src/time.js moonPhase). Falta que la duración del día cambie con estación y latitud. Revisar todos los usos de isNight y darkness
 - [ ] Rutinas de NPC complejas
   - [x] Horarios por franjas (ya existe: src/routines.js, src/neighbors.js)
   - [ ] Trabajar 🟡 — van a su puesto y atienden. Falta la animación de oficio
@@ -99,11 +99,11 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Reaccionar al jugador (ya existe: src/social.js, src/remarks.js, src/stealth.js)
   - [x] Reaccionar a vehículos (hecho 2026-12-14: src/carreact.js)
 - [ ] Sonidos que faltan
-  - [ ] Esqueletos
-  - [ ] Slimes (y murciélagos)
+  - [x] Esqueletos (hecho 2026-12-14: src/monstersounds.js)
+  - [x] Slimes (y murciélagos) (hecho 2026-12-14: src/monstersounds.js)
   - [x] Caballos (ya existe: src/audio.js neigh, snort, hooves)
   - [x] Otras entidades (hecho 2026-12-14: src/animalcalls.js)
-  - [x] Pasos según el suelo (ya existe: src/audio.js STEPS) — falta que suenen los de otros jugadores y NPC
+  - [x] Pasos según el suelo (ya existe: src/audio.js STEPS); los de otros jugadores y NPC hechos 2026-12-14: src/othersteps.js
 - [ ] Voces IA por personaje (hoy hay murmullo sintetizado: src/social.js voice). Decidir pregrabado o TTS, en dos idiomas
 - [ ] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos)
 
