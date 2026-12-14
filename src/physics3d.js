@@ -196,6 +196,7 @@ export class World3D {
   sig(cx, cy) {
     let s = '';
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += (this.scene.deltas.get(`${wrapIndex(cx + i, CHUNK)},${cy + j}`)?.v ?? '-') + ',';
+    for (const l of this.scene.layers || []) if (l.padSig) s += `${l.padSig()};`;   // (the ground's layers, the places and the dells: as the mesh, terrain.js padSigOf)
     return s;
   }
   drop(k) {
