@@ -8,9 +8,14 @@ import { mergeParts, paint } from './geo.js';
 import { nearX } from '../world/planet.js';
 import { WATER_Y } from '../world/biomes.js';
 import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js)
+import { apagada } from '../opciones.js';
+import { RCAP, RCULL, reptileMeshes, reptilesBegin, reptileDraw, reptilesEnd } from './reptiles3d.js';
 
 const CAP = { rabbit: 24, gull: 32 };          // (the most drawn of each)
 const CULL = { rabbit: 55, gull: 130 }, FLAP = 45;
+// (crabs, snakes and scorpions: three/reptiles3d.js; ?reptiles=0: none)
+const REPT = !apagada('reptiles');
+if (REPT) { Object.assign(CAP, RCAP); Object.assign(CULL, RCULL); }
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
 const ball = (c, ...p) => paint(at(new THREE.SphereGeometry(1, 10, 8), ...p), c);
 const stick = (c, r0, r1, h, ...p) => paint(at(new THREE.CylinderGeometry(r0, r1, h, 5), ...p), c);
@@ -69,19 +74,22 @@ export class Fauna3D {
     const mat = tintMats().paint, mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
     this.meshes = { rabbit: mk(rabbitGeo(), CAP.rabbit), gull: mk(gullGeo(), CAP.gull), wing: mk(wingGeo(), CAP.gull * 2) };
     this.aves = new Aves3D(this.group, mat);
+    if (REPT) Object.assign(this.meshes, reptileMeshes(mk));
   }
   update(game, scene) {
     const F = game.fauna2, list = F && scene === game.world && game.player ? F.list : null;
-    if (!list?.length) { if (this.meshes && (this.meshes.rabbit.count || this.meshes.gull.count)) for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); return; }
+    if (!list?.length) { if (this.meshes) for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); return; }
     if (!this.meshes) this.build();
     const { rabbit, gull, wing } = this.meshes, p = game.player, view = this.view;
     let nr = 0, ng = 0, nw = 0;
     this.aves.begin();
+    reptilesBegin();
     for (const a of list) {
       const x = nearX(a.x, p.x), d = Math.hypot(x - p.x, a.y - p.y);
       if (this.aves.has(a.kind)) { this.aves.put(a, x, d, view, scene); continue; }
       if (d > CULL[a.kind]) continue;
       const ground = view.groundY(scene, x, a.y);
+      if (a.mode === 'crawl') { reptileDraw(this.meshes, a, x, ground, d); continue; }   // (three/reptiles3d.js)
       if (a.kind === 'rabbit') {
         if (nr >= CAP.rabbit) continue;
         const sq = a.st === 'sit' ? 1 : 1 + a.z * 0.8;   // (stretched out in the air)
@@ -103,6 +111,7 @@ export class Fauna3D {
     }
     this.aves.end();
     rabbit.count = nr; gull.count = ng; wing.count = nw;
+    reptilesEnd(this.meshes);
     rabbit.instanceMatrix.needsUpdate = gull.instanceMatrix.needsUpdate = wing.instanceMatrix.needsUpdate = true;
   }
 }

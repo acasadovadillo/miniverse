@@ -14,6 +14,7 @@ import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their table and their 'soar' and 'perch' modes)
+import { REPTILES, Crawl } from './reptiles.js';
 
 // mode: how it moves; biomes: where it is found; hours: when (local); max: the most near one player; group: how many come
 // together; near: how far from the player they appear (m); gone: past this from everybody they go; fear: how near a
@@ -25,6 +26,9 @@ export const SMALL = {
     fear: 7, creep: 4, walk: 0.45, fly: 7.5, alt: [6, 15], ring: [7, 16], r: 0.2, cry: [7, 20], cryR: 45 },
 };
 if (!apagada('aves2')) Object.assign(SMALL, AVES2);   // (?aves2=0: no eagles nor parrots, as before)
+// Crabs, snakes and scorpions (src/reptiles.js: mode 'crawl'); ?reptiles=0: none
+const REPT = !apagada('reptiles');
+if (REPT) Object.assign(SMALL, REPTILES);
 const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9] };   // (a flock's rhythm)
@@ -47,6 +51,7 @@ export class Fauna2 {
       if (this.far(a.x, a.y, SMALL[a.kind].gone, who)) { this.drop(i); continue; }
       const X = MOVES2[a.mode];   // (aves2.js)
       if (X) { X.step(this, a, dt, who, p); continue; }
+      if (a.mode === 'crawl') { if (this.crawler.step(a, dt, who, p)) this.drop(i); continue; }   // (src/reptiles.js)
       if (a.mode === 'hop') this.hop(a, dt, who); else this.fly(a, dt, who, p);
     }
     for (let i = this.flocks.length - 1; i >= 0; i--) {
@@ -86,7 +91,8 @@ export class Fauna2 {
       if (MOVES2[K.mode]) { const r = within(K.near); MOVES2[K.mode].spawn(this, kind, K, wrapX(p.x + Math.cos(ang) * r), p.y + Math.sin(ang) * r); continue; }   // (aves2.js)
       if (K.mode === 'fly' ? this.flocks.length >= K.max || info.snow : this.count(kind) >= K.max) continue;
       const r = within(K.near), x = wrapX(p.x + Math.cos(ang) * r), y = p.y + Math.sin(ang) * r;
-      if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
+      if (K.mode === 'crawl') this.crawler.spawn(kind, K, x, y);   // (src/reptiles.js)
+      else if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
     }
   }
   // Rabbits: in a meadow, or in a wood only near its edge (a meadow within a few metres)
@@ -248,8 +254,14 @@ export class Fauna2 {
     if (MOVES2[K.mode]) { MOVES2[K.mode].spawn(this, kind, K, p.x, p.y, true); return this.list.length - before; }   // (an eagle over you, parrots in a tree near: aves2.js)
     for (let i = 0; i < 40 && this.list.length === before; i++) {
       const ang = Math.random() * 6.28, r = K.mode === 'fly' ? Math.random() * 60 : within([8, 16]), x = wrapX(p.x + Math.cos(ang) * r), y = p.y + Math.sin(ang) * r;
-      if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
+      if (K.mode === 'crawl') this.crawler.spawn(kind, K, x, y, true);
+      else if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
     }
     return this.list.length - before;
   }
+  // ---------- crabs, snakes and scorpions (src/reptiles.js) ----------
+  get crawler() { return this._crawl ||= new Crawl(this); }
+  // E on a crab within reach: catch it by hand (without a mouse, the nearest; with one, the one aimed at)
+  interact(p, sc) { return REPT ? this.crawler.interact(p, sc) : null; }
+  aimables(p, sc, box) { return REPT ? this.crawler.aimables(p, sc, box) : null; }
 }

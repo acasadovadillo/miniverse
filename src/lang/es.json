@@ -6765,5 +6765,11 @@
  "parts.mechanic": "Que Bruno arregle {name}: {n} monedas",
  "parts.mechanic_free": "Que Bruno arregle {name}",
  "parts.mechanic_poor": "Bruno pide {n} monedas por el trabajo",
- "parts.mechanic_done": "Bruno ha arreglado {name} ({n} monedas)"
+ "parts.mechanic_done": "Bruno ha arreglado {name} ({n} monedas)",
+ "reptiles.crab.catch": "Coger el cangrejo",
+ "reptiles.crab.dig": "Desenterrar el cangrejo",
+ "reptiles.crab.caught": "Cangrejo cogido",
+ "reptiles.crab.escaped": "El cangrejo se ha escapado",
+ "reptiles.viper.bit": "¡Te ha mordido una víbora!",
+ "reptiles.scorpion.stung": "¡Te ha picado un escorpión!"
 }

@@ -6423,5 +6423,11 @@
  "parts.mechanic": "Have Bruno mend the {name}: {n} coins",
  "parts.mechanic_free": "Have Bruno mend the {name}",
  "parts.mechanic_poor": "Bruno asks {n} coins for the job",
- "parts.mechanic_done": "Bruno mended the {name} ({n} coins)"
+ "parts.mechanic_done": "Bruno mended the {name} ({n} coins)",
+ "reptiles.crab.catch": "Catch the crab",
+ "reptiles.crab.dig": "Dig out the crab",
+ "reptiles.crab.caught": "Crab caught",
+ "reptiles.crab.escaped": "The crab got away",
+ "reptiles.viper.bit": "A viper bit you!",
+ "reptiles.scorpion.stung": "A scorpion stung you!"
 }
