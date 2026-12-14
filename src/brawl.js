@@ -124,6 +124,7 @@ export class Brawl {
     this.sore = new Map();    // id → { hp, at, gave }: a fight that ended a moment ago (plan B11)
     this.watch = [];          // neighbours looking at a fight: { n, e: the one hit, until, back: they back off }
     this.slowUntil = 0;       // performance.now() ms: a knock-out's slow motion (game.js slowScale)
+    if (this.limbs) for (const L of this.limbs.values()) if (L.e.woundPose?.fore) L.e.woundPose = null;   // (nobody left held or limping)
     this.limbs = new Map();   // id → a neighbour's broken limb while it mends: { e, arm, leg: side or -1, until: real s } (bodyzones.js)
     this.limbT = 0;
   }
