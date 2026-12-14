@@ -26,8 +26,10 @@ export function reflective(m, k) {
   m.userData.reflK = k;
   MATS.push(new WeakRef(m));
   added++;
+  if ((added & 255) === 0) eachMat(NOOP);   // (with the cube off, attach never runs: the dead ones dropped here now and then)
   return m;
 }
+const NOOP = () => {};
 // Each marked material still alive (the dead ones are dropped as it goes)
 function eachMat(fn) {
   let n = 0;

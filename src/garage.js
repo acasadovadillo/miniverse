@@ -28,9 +28,10 @@ const HOME = 'gcar';        // (the chunk's field: the garage's tile → the id 
 const WARM_C = 8;           // °C: the least a shut-in engine feels starting (carengine.js: colder than 3 °C starts harder)
 const CAR_HALF = 2.3;       // m: a vehicle's middle nearer the doorway than this has its nose or tail in it
 const IN_DOOR = 0.6;        // m either side of the door's line: somebody standing in the doorway
+const HERE_MS = 250, HERE_M = 0.3;   // (the player's garage, looked for again: after this long, or this far)
 
 export class Garage {
-  constructor(game) { this.game = game; this.off = !GARAGE_ON; }
+  constructor(game) { this.game = game; this.off = !GARAGE_ON; this.last = { w: null, x: NaN, y: NaN, t: -Infinity, o: null }; }
   // (x, y) in the garage o's own frame: [across, along (+ towards the door)]
   local(o, x, y) {
     const a = o.yaw ?? 0, [ux, uy] = sideOf(a), [vx, vy] = dirOf(a), dx = dxOf(x, o.x), dy = y - o.y;
@@ -43,6 +44,14 @@ export class Garage {
     if (!w?.placedNear || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     for (const o of w.placedNear(x, y, 4)) if (o.placed === CARPORT_ID && o.free && !o.upper && this.within(o, x, y)) return o;
     return null;
+  }
+  // (game.js, each frame: the garage the player stands in. placedNear goes through nine chunks and sorts, so it is looked at
+  // again only after a step or HERE_MS)
+  here(x, y) {
+    const c = this.last, now = performance.now(), w = this.game.world;
+    if (c.w === w && now - c.t < HERE_MS && Math.abs(x - c.x) < HERE_M && Math.abs(y - c.y) < HERE_M) return c.o;
+    c.w = w; c.x = x; c.y = y; c.t = now; c.o = this.around(x, y);
+    return c.o;
   }
   key(o) { const [tx, ty] = o.tile; return [this.game.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), `${tx},${ty}`]; }
   isOpen(o) { const [d, k] = this.key(o); return d?.[GARAGE_DOOR]?.[k] === 1; }

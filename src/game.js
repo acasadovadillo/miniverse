@@ -836,7 +836,7 @@ export class Game {
       // (the garage: its walls, its door and its roof one by one, so a vehicle in it is aimed at through the open door; inside,
       // no roof: garage.js)
       if (o.placed === 'carport' && o.free && !o.upper) {
-        const yaw = o.yaw ?? yawOf(o.rot), inside = this.garage.around(p.x, p.y) === o;
+        const yaw = o.yaw ?? yawOf(o.rot), inside = this.garage.here(p.x, p.y) === o;
         for (const s of placeBoxes((solidsOf(o.model || o.placed) || []).filter(s => !inside || s[1] < 1), o.x, o.y, yaw)) out.push({ kind: 'placed', o, yaw, box: s });
         continue;
       }
@@ -1758,7 +1758,7 @@ export class Game {
     if (this.scene === this.world) this.aroundPlanet();
     if (!p.inside) this.explore();
     // Bajo un tejado: cambia el ambiente (sonido, lluvia, nombre del sitio) y se guarda, como al entrar en casa
-    const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) || (this.garage.off ? null : this.garage.around(p.x, p.y)) : null;   // (or the garage one stands in: garage.js)
+    const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) || (this.garage.off ? null : this.garage.here(p.x, p.y)) : null;   // (or the garage one stands in: garage.js)
     this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
     const under = this.scene === this.world && (underRoof(this.world, p.x, p.y, p.z) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)
