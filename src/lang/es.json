@@ -6480,5 +6480,11 @@
  "map.home_partner": "Casa de {name}",
  "map.house_sale": "Casa en venta",
  "homes.sell_not_bare": "Te compro la casa, no lo que hayas puesto en el solar. Llévate antes lo tuyo y lo de tu pareja: cofres con cosas, muebles o cuartos añadidos, el huerto, los escombros, la planta de arriba. Luego vuelve a verme.",
- "homes.bed_not_yours": "Esa cama ya no es tuya: apareces en casa"
+ "homes.bed_not_yours": "Esa cama ya no es tuya: apareces en casa",
+ "npc.car": ["¡Más despacio!", "¡Cuidado, que hay niños!", "¡Que esto no es una carretera!", "¡Eh, sin correr por el pueblo!"],
+ "npc.car.gruff": ["¡Como atropelles a alguien, verás!", "Malditos trastos, todo el día de acá para allá…", "¡Frena, insensato!"],
+ "npc.car.cheerful": ["¡Vaya cacharro! Pero más despacito, ¿eh?", "¡Qué bien suena ese motor!"],
+ "npc.car.shy": ["¡Ay, qué susto!", "Uf… casi me da algo."],
+ "npc.car.wry": ["Ni que llegara tarde a su propia boda.", "Con prisa se llega antes… al cementerio."],
+ "npc.car.kind": ["¡Despacio, hombre, que aquí vive gente!", "Ve con cuidado, que se te cruza cualquiera."]
 }

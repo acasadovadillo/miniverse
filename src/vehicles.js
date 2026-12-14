@@ -1090,7 +1090,8 @@ export class Vehicles {
   // ---------- what moves round the one driven (drive.js asks) ----------
   movers(self, x, y, r) {
     const g = this.game, out = [], near = (ex, ey) => Math.hypot(dxOf(ex, x), ey - y) < r;
-    const add = (key, e, rad, kind, id, extra) => { if (near(e.x, e.y)) out.push({ key, x: nearX(e.x, x), y: e.y, h: g.world.surfaceAt(e.x, e.y), r: rad, kind, id, ...extra }); };
+    // (vox, voy: a neighbour or child stepped aside from it, carreact.js: the obstacle where they are drawn; 0 for anybody else)
+    const add = (key, e, rad, kind, id, extra) => { const ex = e.x + (e.vox || 0), ey = e.y + (e.voy || 0); if (near(ex, ey)) out.push({ key, x: nearX(ex, x), y: ey, h: g.world.surfaceAt(ex, ey), r: rad, kind, id, ...extra }); };
     if (g.live?.joined) for (const [conn, peer] of g.live.peers) { const e = peer.entity; if (peer.playing && peer.sc === 'world' && e && !e.vseat && !e.boat && !e.aboard && !e.down) add('p:' + peer.id, e, e.mount ? 0.6 : 0.32, 'player', peer.id, { conn }); }
     const W = g.world;
     if (W.nilo && !W.nilo.hidden && !W.nilo.down) add('n:nilo', W.nilo, 0.32, 'npc', 'nilo');
