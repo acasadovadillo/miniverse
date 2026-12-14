@@ -76,7 +76,7 @@ const swim = {
       }
       if (!ok) return;
     } else if (dol ? !openSea(F, x, y, K) : !fishWater(F, x, y, K)) return;
-    const f = { n: 0, cx: x, cy: y, h: Math.random() * 6.28, turn: within(dol ? POD.turn : SCHOOL.turn), scared: 0, sp: K.swim, boat: null }, n = Math.round(within(K.group));
+    const f = { n: 0, cx: x, cy: y, h: Math.random() * 6.28, turn: within(dol ? POD.turn : SCHOOL.turn), scared: 0, sp: K.swim }, n = Math.round(within(K.group));
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * 6.28, R = dol ? 2 + i * 1.6 : 0.3 + Math.random() * SCHOOL.spread;
       const a = { id: ++F.n, small: true, kind, mode: K.mode, flock: f, ox: Math.cos(ang) * R, oy: Math.sin(ang) * R, x: wrapX(x + Math.cos(ang) * R), y: y + Math.sin(ang) * R,
@@ -187,7 +187,7 @@ const climb = {
     for (let i = 0; i < n; i++) {
       const [h, r] = crown(o), s = Math.random() * 6.28;
       const a = { id: ++F.n, small: true, kind, mode: K.mode, flock: f, gen: 1, tree: o, x: wrapX(o.x + Math.cos(s) * r), y: o.y + Math.sin(s) * r, z: h, yaw: Math.random() * 6.28, pitch: 0,
-        st: 'sit', ph: Math.random() * 6, wp: new Float32Array(20), nw: 0, iw: 0, fidget: within(TROOP.fidget), cry: within(K.cry), delay: 0, carry: null, eat: 0, beg: 0, tries: 0, cd: 0, sz: i ? 0.85 + Math.random() * 0.2 : 1 };
+        st: 'sit', ph: Math.random() * 6, wp: new Float32Array(20), nw: 0, iw: 0, fidget: within(TROOP.fidget), cry: within(K.cry), delay: 0, carry: null, eat: 0, beg: 0, tries: 0, sz: i ? 0.85 + Math.random() * 0.2 : 1 };
       f.n++; F.list.push(a);
     }
   },
@@ -198,16 +198,15 @@ const climb = {
     if (f.bold > 0) f.bold -= dn;
     if ((a.cry -= dt) <= 0) { a.cry = within(K.cry) * (f.scared > 0 ? 0.3 : 1); call(F, a, p, K, 'monkey', f.scared > 0, 0.4); }
     if (a.carry && (a.eat -= dt) <= 0) a.carry = null;   // (eaten)
-    if (a.cd > 0) a.cd -= dt;
     // (someone comes too near one low down: the whole troop scrambles off up and away, shrieking)
     if (q && f.scared <= 0 && a.st !== 'come' && a.st !== 'beg' && a.z < 2 && d < (q.crouch ? K.creep : K.fear)) { f.scared = 8; f.sx = q.x; f.sy = q.y; f.t = 0; }
     if (a.gen !== f.gen) { a.gen = f.gen; a.delay = Math.random() * 1.2; if (a.st !== 'come' && a.st !== 'beg') { route(a, K, f.tree, a.x, a.y, f.scared > 0); a.st = 'wait'; } }
     if (a.st === 'wait') { if ((a.delay -= dt) <= 0) a.st = 'go'; else return; }
     // (a bold one comes down to an adult holding food)
-    if (a.st === 'sit' && f.bold <= 0 && f.scared <= 0 && !a.carry && q === p && d < TROOP.beg && this.tempting(g, p)) {
+    if (a.st === 'sit' && f.bold <= 0 && f.scared <= 0 && !a.carry && p && distOf(p.x, p.y, a.x, a.y) < TROOP.beg && this.tempting(g, p)) {
       f.bold = within(TROOP.bold); route(a, K, null, wrapX(p.x + (a.x > p.x ? 1 : -1) * 0.9), p.y, false); a.st = 'come'; a.beg = 15; a.tries = TROOP.tries;
     }
-    if (a.st === 'beg') { this.beg(F, a, dt, p, K, d); return; }
+    if (a.st === 'beg') { this.beg(F, a, dt, p, K); return; }
     if (a.st === 'sit') {
       if ((a.fidget -= dt) <= 0) {   // (looking about, scratching, shifting along the bough)
         a.fidget = within(TROOP.fidget); a.yaw += (Math.random() - 0.5) * 2.4;
@@ -233,7 +232,7 @@ const climb = {
     if (l > 0.05) a.yaw = Math.atan2(dx, dy);
     a.pitch = Math.abs(dz) > l ? 1.3 * Math.sign(dz) : 0;
     a.ph += dt * v * 5;
-    if (v >= SEALIFE.monkey.leap && l > 0.2) a.z += Math.sin(Math.min(1, 1 - l / 7) * Math.PI) * 0.6 * dt * v;   // (a leap's arc)
+    if (v >= SEALIFE.monkey.leap && l > 0.2) a.z += Math.sin(Math.max(0, Math.min(1, 1 - l / 7)) * Math.PI) * 0.6 * dt * v;   // (a leap's arc)
   },
   // Holding food, an adult on foot, not busy elsewhere
   tempting(g, p) {
@@ -242,8 +241,10 @@ const climb = {
     return !!(h && ITEMS[h.id]?.food);
   },
   // Near the one with food: it waits, looks, reaches; now and then it snatches it and is off up a tree to eat it
-  beg(F, a, dt, p, K, d) {
+  beg(F, a, dt, p, K) {
     const f = a.flock, g = F.game;
+    if (!p) { this.home(F, a, K, false); return; }
+    const d = distOf(p.x, p.y, a.x, a.y);
     a.yaw = Math.atan2(dxOf(p.x, a.x), p.y - a.y); a.pitch = 0;
     if (d > 4 || (a.beg -= dt) <= 0 || f.scared > 0 || !this.tempting(g, p)) { this.home(F, a, K, false); return; }
     if (d > K.steal) { const k = Math.min(1, K.walk * 0.5 * dt / d); a.x = wrapX(a.x + dxOf(p.x, a.x) * k); a.y += (p.y - a.y) * k; a.ph += dt * 6; return; }
