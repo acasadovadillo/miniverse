@@ -669,6 +669,28 @@ const PUDDLE_GLSL = `
           diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(th - 0.06, th, pn) * pf;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32 + vec3(0.018, 0.022, 0.026), pudK * 0.9);
         }`;
+// The same puddles on a laid gravel path outdoors (build3d.js 'floor_camino_wet': the streets and plots of the villages and
+// hamlets, which cover the ground's own), so the ones drawn there are the ones puddles.js puddleAt() feels: the same noise and
+// level (uPud), on its flat top only (not its edges), above the water's edge and nearer than some 200 m. The floor has no vGP:
+// its own world position and up-ness
+export function puddleFloor(sh) {
+  sh.uniforms.uPud = PUDDLE;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPdP;\nvarying float vPdUp;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPdP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPdUp = normalize(mat3(modelMatrix) * objectNormal).y;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPud;\nvarying vec3 vPdP;\nvarying float vPdUp;\n' + NOISE)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+        float pudK = 0.0;
+        if (uPud > 0.0) {
+          vec2 P = vPdP.xz;
+          float pn = gNoise(P * 0.21) * 0.65 + gNoise(mat2(0.8, -0.6, 0.6, 0.8) * P * 0.63 + 3.1) * 0.35, th = 1.02 - 0.27 * uPud;
+          float pf = smoothstep(0.975, 0.992, vPdUp) * (1.0 - smoothstep(120.0, 200.0, distance(vPdP, cameraPosition)))
+            * smoothstep(${(WATER_Y + 0.04).toFixed(2)}, ${(WATER_Y + 0.12).toFixed(2)}, vPdP.y);
+          pudK = smoothstep(th, th + 0.03, pn) * pf;
+          diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(th - 0.06, th, pn) * pf;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32 + vec3(0.018, 0.022, 0.026), pudK * 0.9);
+        }`)
+    .replace('#include <normal_fragment_begin>', 'roughnessFactor = mix(roughnessFactor, 0.05, pudK);   // (a puddle: a mirror of the sky)\n#include <normal_fragment_begin>');
+}
 // Seen from under the water, the paint of the shore (the pale water colour and the foam, painted to be seen through the
 // surface from above) reads as a white wall wherever the bed below the waterline is steep, as on the sides of the big
 // lakes: there the texture, laid from above, stretches down the slope. With the camera under the water (uUnder > 0, a

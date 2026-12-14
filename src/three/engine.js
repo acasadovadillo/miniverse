@@ -347,14 +347,18 @@ export class View3D {
     const days = game.player ? game.days : null, hour = days ? days.localHour : 16.5, info = days?.info || {};   // (la hora de donde estás en el planeta)
     const dark = days ? days.darkness() : 0, rain = info.rain || 0, snow = !!info.snow, fog = !!info.fog || game.days?.weatherHere === 'niebla';
     const glass = !!game.underGlass, indoors = !!game.indoors && !glass;   // (in a greenhouse one sees the sky, the weather and, outside, the rain: fx.js keeps it out)
-    // El sol sale por el este (+x) y se pone por el oeste, pasando por el sur
+    // El sol sale por el este (+x) y se pone por el oeste, pasando por el sur (por el norte, al sur del trópico: side)
     // (today's sunrise and sunset where you are, time.js sunTimes: the old 6:00 and 20:00 with ?duraciondia=0. The sun is
     // higher at noon in summer and lower in winter and towards the poles: peak, its height at noon)
     const S = days ? days.sunTimes() : FIXED_SUN, rise = S.rise, set = S.set;
     const a = ((hour - rise) / S.len) * Math.PI, day = (hour > rise - 0.5 && hour < set + 0.5) || hour < set - 23.5;
     const up = S.peak === 50 ? 1 : Math.max(0.5, Math.min(1.25, Math.sin(Math.max(1, S.peak) * DEG) / SIN50));
-    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(0.12, Math.sin(a)) * 1.1 * up, 0.45).normalize();
-    const moonDir = new THREE.Vector3(-Math.cos(a + Math.PI) * 0.6, 0.85, -0.4).normalize();
+    // (south of the sun's latitude, in the southern hemisphere or the tropics in their summer, the noon sun crosses the north,
+    // and the moon's path turns round with it: side, 1 as before, -1 mirrored, eased over 10° round the latitude where the sun
+    // stands overhead. The moon keeps a little of its tilt there, so it is never straight up: the sky's disk is turned by it)
+    const side = S.south === undefined ? 1 : Math.max(-1, Math.min(1, S.south / 10)), moonSide = side >= 0 ? Math.max(0.25, side) : Math.min(-0.25, side);
+    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(0.12, Math.sin(a)) * 1.1 * up, 0.45 * side).normalize();
+    const moonDir = new THREE.Vector3(-Math.cos(a + Math.PI) * 0.6, 0.85, -0.4 * moonSide).normalize();
     const night = Math.min(1, dark / 0.72), dusk = Math.max(0, 1 - Math.abs(hour - (hour < S.noon ? rise + 0.5 : set - 1)) / 1.6) * (1 - night * 0.6);
     const flash = days?.flash || 0;
     this.sunDir = day && night < 0.9 ? sunDir : moonDir;

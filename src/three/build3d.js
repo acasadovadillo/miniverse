@@ -20,6 +20,12 @@ import { placeMat, weathered } from './places3d.js';
 import { barsTile, cellDoorTile, cellDoorLeaf } from './law3d.js';   // (a cycle, read only inside functions)
 import { paneMaterial, ironMaterial, glassWall, glassDoorway, glassLeaf, GlassRoof, isGlass } from './glass3d.js';
 import { UP_H, UP_SLAB, RAIL_H } from '../world/storey.js';
+import { puddleFloor } from './terrain.js';
+import { apagada } from '../opciones.js';
+
+// The puddles (src/puddles.js, switch ?charcos=0): a gravel path out in the open ('camino' with no roof over it: the villages'
+// streets and plots) shows them as the open ground does, with its own material, floor_camino_wet; with the switch off, none
+const PUDDLES = !apagada('charcos');
 
 // Puertas y contraventanas de tablas pintadas con uno de cinco colores minerales por casa, dintel y alféizar en las
 // ventanas, cornisa, esquinas de sillería o de tablas y tapajuntas en los muros, y tejados a dos aguas (ver roof.js)
@@ -75,6 +81,12 @@ export function baseMaterials() {
     const m = BASE[key];
     m.onBeforeCompile = (sh, r) => injectContact(sh, r, 'frag');
     m.customProgramCacheKey = () => contactKey('suelo-casa');
+  }
+  // (the gravel out in the open, with the puddles too: a twin of floor_camino, with its own program; see PUDDLES)
+  if (PUDDLES) {
+    const m = BASE.floor_camino_wet = BASE.floor_camino.clone();
+    m.onBeforeCompile = (sh, r) => { injectContact(sh, r, 'frag'); puddleFloor(sh); };
+    m.customProgramCacheKey = () => contactKey('suelo-casa-charcos');
   }
   return BASE;
 }
@@ -616,7 +628,7 @@ export function postTile(scene, tx, ty, id, emit, more = 0) {
 export const FLOOR_H = 0.03;   // lo que levanta el suelo de tablas o de piedra (el camino, menos)
 export function floorTile(scene, tx, ty, id, emit) {
   const clip = scene.floorClip?.(tx, ty) || [-0.5, 0.5, -0.5, 0.5], cx = tx + 0.5, cz = ty + 0.5;
-  const key = id === 'suelo_piedra' ? 'floor_piedra' : id === 'camino' ? 'floor_camino' : 'floor_madera', h = id === 'camino' ? 0.02 : FLOOR_H;
+  const key = id === 'suelo_piedra' ? 'floor_piedra' : id === 'camino' ? (PUDDLES && !scene.roofAt?.(tx, ty) ? 'floor_camino_wet' : 'floor_camino') : 'floor_madera', h = id === 'camino' ? 0.02 : FLOOR_H;
   const B = emit(key, 'floor'), x0 = cx + clip[0], x1 = cx + clip[1], z0 = cz + clip[2], z1 = cz + clip[3];
   // (el suelo de tablas se mira con su textura a 2 m: doce hileras)
   const u = id === 'suelo_madera' ? 0.5 : 1;

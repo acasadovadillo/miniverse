@@ -64,7 +64,9 @@ const MIN_DAY = 4;                                   // hours of day, and of nig
 const RAD = Math.PI / 180, TILT = 23.44 * RAD, HORIZON = Math.sin(-0.833 * RAD);   // (the sun's rim, with the air's refraction)
 const sunCache = new Map();   // (lat in quarter degrees → { rise, set, len, noon, peak }, for one day and offset)
 let sunKey = NaN;
-// Sunrise and sunset (local hours, 0..24) on realDay (days since 1970) at lat (degrees), with Madrid's offset offH (hours)
+// Sunrise and sunset (local hours, 0..24) on realDay (days since 1970) at lat (degrees), with Madrid's offset offH (hours);
+// peak, the sun's height at noon (degrees), and south, how far north of the sun's own latitude one is (degrees: > 0, the noon
+// sun is to the south; < 0, south of the tropics or in the southern hemisphere, to the north. engine.js updateSky)
 export function sunTimesFor(realDay, lat, offH) {
   const key = realDay * 4 + offH;
   if (key !== sunKey) { sunKey = key; sunCache.clear(); }
@@ -76,7 +78,7 @@ export function sunTimesFor(realDay, lat, offH) {
   const c = (HORIZON - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
   const len = Math.max(MIN_DAY, Math.min(24 - MIN_DAY, (2 * Math.acos(Math.max(-1, Math.min(1, c)))) / RAD / 15));
   const noon = 12 + Math.max(0, Math.min(2, offH));
-  S = Object.freeze({ rise: noon - len / 2, set: Math.min(24, noon + len / 2), len, noon, peak: 90 - Math.abs(q / 4 - dec / RAD) });
+  S = Object.freeze({ rise: noon - len / 2, set: Math.min(24, noon + len / 2), len, noon, peak: 90 - Math.abs(q / 4 - dec / RAD), south: q / 4 - dec / RAD });
   sunCache.set(q, S);
   return S;
 }
