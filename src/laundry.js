@@ -116,7 +116,7 @@ export class Laundry {
       let v = Number.isFinite(it.soil) ? it.soil : 0;
       if (swim > 0) { if (v > SWIM_MIN) v = Math.max(SWIM_MIN, v - swim); }
       else v = Math.min(100, v + n);
-      if (v !== (it.soil || 0)) it.soil = Math.round(v * 100) / 100;   // (in place: saved with the equip, nothing to redraw)
+      if (v !== (it.soil || 0)) it.soil = v;   // (in place, unrounded as tear is: a second's gain is under 0.01. Saved with the equip)
     }
   }
   // The mean (what the neighbours smell), the worst (whether a wash is worth it) and what is drawn and sent
@@ -203,7 +203,7 @@ export class Laundry {
     for (const k in eq) {
       const it = eq[k];
       if (!soilable(k, it) || !(it.soil > 0)) continue;
-      const v = soap ? 0 : Math.round(it.soil * SOAPLESS * 100) / 100;
+      const v = soap ? 0 : it.soil * SOAPLESS;
       if (v > 0) it.soil = v; else delete it.soil;
     }
     // (wet now: they dry on you, and cool you meanwhile, as any wet does)

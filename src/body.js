@@ -719,6 +719,8 @@ export class Body {
     if (!this.scrubbing && !this.washable() && !L?.offered()) return null;
     const hit = n.waterAim?.(p);
     if (!hit || !this.canScrubAt(p, hit.x, hit.y)) return null;
+    // (only the clothes to wash: not on the sea, laundry.js canWash; a reused point, nothing allocated per frame)
+    if (!this.scrubbing && !this.washable() && !L.washing) { const q = (this._lq ||= { x: 0, y: 0 }); q.x = hit.x; q.y = hit.y; if (!L.canWash(q)) return null; }
     // (D has a target there: the scrub is its X. Needs runs before Body and says what it gave this frame; asked again only
     // if it did not)
     if (n.aimFrame === g.frameNo ? n.aimGave : n.aimables(p, sc, box)) return null;
