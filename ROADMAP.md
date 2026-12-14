@@ -91,7 +91,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Barro y charcos que afecten a la conducción (hecho 2026-12-14: src/puddles.js, src/three/puddles3d.js; falta que salgan en el suelo de las parcelas del pueblo)
   - [x] Faros de noche (hecho 2026-12-14: faros automáticos al oscurecer, segunda luz prestada, faroles de la diligencia; src/carlights.js, src/three/carlights3d.js)
 - [x] Día y noche más realistas (hecho 2026-12-14: fases de la luna, y amanecer y anochecer según estación y latitud, src/time.js sunTimes; en el hemisferio sur el sol sigue pasando por el sur)
-- [ ] Rutinas de NPC complejas
+- [x] Rutinas de NPC complejas (hecho 2026-12-14: ritmo semanal, aficiones, visitas y trabajo de temporada, src/rhythms.js)
   - [x] Horarios por franjas (ya existe: src/routines.js, src/neighbors.js)
   - [x] Trabajar (hecho 2026-12-14: animaciones de oficio, src/three/trades3d.js) 🟡 — van a su puesto y atienden. Falta la animación de oficio
   - [x] Comer (ya existe: src/routines.js, src/three/routine3d.js)
@@ -110,7 +110,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 3 — Supervivencia y economía
 
 - [ ] Objetos con físicas reales
-  - [ ] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo (2026-12-14: lo soltado ya se guarda en el mundo 30 días, src/groundsave.js; faltan las físicas)
+  - [x] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo (2026-12-14: lo soltado ya se guarda en el mundo 30 días, src/groundsave.js; faltan las físicas) (hecho 2026-12-14: caen, ruedan, flotan o se hunden y se paran, src/dropphysics.js)
   - [x] Que se rompan según material y fuerza (hecho 2026-12-14: src/toolwear.js, y frágiles que se rompen al caer)
 - [ ] Economía realista
   - [x] Arreglar ya la reventa con ganancia (hecho 2026-12-14: src/economy.js lowestBuyPrice y resaleCap; ningún NPC paga lo que cuesta comprarlo)
@@ -125,7 +125,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Sueño (ya existe: src/needs.js, src/rest.js)
   - [x] Temperatura por bioma y hora, ropa que abriga o refresca (ya existe: src/clothing.js). Hoy no hace daño por decisión del dueño
   - [x] Enfermedades por comida cruda o agua sucia (hecho 2026-12-14: src/nutrition.js rawRisk, src/needs.js foulAt; hervir en hoguera)
-  - [ ] Heridas que sangran o hacen cojear (hoy solo en animales)
+  - [x] Heridas que sangran o hacen cojear (hoy solo en animales) (ya hecho: src/wounds.js, plan de supervivencia S1)
   - [x] Comida que se estropea (hecho 2026-12-14: pan, leche, carne, fruta, huevos, queso y guisos, src/catch.js SPOIL y src/freshness.js; las cuevas hacen de bodega, no hay hielo)
 - [ ] Medicina
   - [ ] Quitar la poción de vida (sigue en src/items.js:305, recetas y aldea minera). Decidir qué pasa con las que ya tienen los jugadores
@@ -133,12 +133,12 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Médico o farmacia (hecho 2026-12-14: Octavio pasa consulta y tiene farmacia, src/medic.js) 🟡 — existe Octavio, pero solo hace cirugía estética (src/surgeon.js)
   - [x] Remedios con plantas (hecho 2026-12-14: manzanilla, menta, corteza de sauce y cataplasma de miel)
 - [ ] Durabilidad
-  - [ ] Herramientas 🟡 — se gastan y se reparan en el yunque (src/gather.js, src/crafting.js). Falta que se vea en el modelo y que rindan peor. Decidir si las de nivel 1 siguen siendo infinitas
+  - [ ] Herramientas 🟡 — se gastan y se reparan en el yunque (src/gather.js, src/crafting.js). Falta que se vea en el modelo y que rindan peor. Decidir si las de nivel 1 siguen siendo infinitas (2026-12-14: gastadas rinden peor y se ven melladas, src/worntool.js)
   - [x] Ropa que se desgasta, abriga menos y se repara (ya existe: src/clothing.js, src/body.js)
   - [x] La ropa se lava (hecho 2026-12-14: src/laundry.js; en lavabo, río o lago)
 - [ ] Mapa de papel como objeto
   - [ ] Sin mapa no hay mapa ni minimapa (choca con ruta, blips, HUD mínimo y pistas: decidir qué se queda)
-  - [ ] El mapa no marca tu posición
+  - [x] El mapa no marca tu posición (hecho 2026-12-14: mapa de papel, src/papermap.js)
   - [x] Brújula (ya existe: src/ui/compass.js tira de rumbo). El objeto brújula apunta a casa: falta una que apunte al norte
 
 ## FASE 4 — Combate y ley
