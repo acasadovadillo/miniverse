@@ -812,6 +812,8 @@ export class Actors {
         if (m.swimK) { const sy = this.swimY(m, e, P, dt, bed); y += ((e.swim ? sy : Math.max(sy, y)) - y) * m.swimK; }
         // (vadeando, las piernas abren ondas al andar)
         else if (e.depth > 0.08 && m.speed > 0.4 && !(e.z > 0.05) && (m.wadeT = (m.wadeT || 0) + dt) > 0.42) { m.wadeT = 0; view.fx.rippleAt(x, z, 0.75, 0.32); }
+        // (in a dell's pond, the feet on its bed: the rings on its own water, e.pond over them; entities.js inWater)
+        else if (e.pond > 0.08 && m.speed > 0.4 && !(e.z > 0.05) && (m.wadeT = (m.wadeT || 0) + dt) > 0.42) { m.wadeT = 0; view.fx.rippleAt(x, z, 0.75, 0.32, y + e.pond + 0.012); }
       } else {
         m.swimK = 0;
         // (a caballo, en el agua: el caballo pisa el fondo; en lo más hondo de un río, con el agua al cuello)

@@ -208,6 +208,7 @@ export class Player extends Person {
     this.noSprint = false; this.noJog = false;   // (set by game.js each step: a load, the arms, exhaustion; the wheelbarrow)
     this.sleeping = false;             // (asleep in a bed: needs.js sleep sets it, rest.js stand clears it; st.zz)
     this.depth = 0;                    // lo hondo del agua donde está (0 en tierra)
+    this.pond = 0;                     // m of a dell's pond's water over the feet, on foot (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
     this.bank = null;                  // en el agua junto a la pared de un canal, la altura de su borde (para salir de un salto)
     this.pushing = null;               // the wheelbarrow pushed (its model key: barrow.js); not saved
     this.driving = null;               // the cart driven (its model key: cart.js), and where it is: cartPose { x, y, yaw, roll } (its axle); not saved
@@ -264,7 +265,8 @@ export class Player extends Person {
     const l = st ? 1 : Math.hypot(sx, sy);
     if (this.mount || this.boat || this.aboard || this.ghost || this.pose) { this.swim = false; this.dive = 0; }
     // (en el agua: nadando, más despacio y agachado no frena, que es para hundirse; andando, cuanto más hondo más cuesta)
-    const wade = this.wading ? 1 - 0.45 * clamp(this.depth / SWIM_OUT, 0, 1) : 1;
+    // (a dell's pond: as shallow water, by its own depth at the feet)
+    const wade = this.wading ? 1 - 0.45 * clamp(this.depth / SWIM_OUT, 0, 1) : this.pond > 0 ? 1 - 0.45 * clamp(this.pond / SWIM_OUT, 0, 1) : 1;
     // The tier the keys ask for, as far as it can be: noJog (the wheelbarrow, overloaded: carry.js) walks; noSprint (loaded,
     // something in the arms, out of breath: carry.js, needs.js) jogs at most
     const asked = gaitOf(keys), tier = this.noJog ? 0 : this.noSprint ? Math.min(1, asked) : asked;
@@ -449,7 +451,7 @@ export class Player extends Person {
     // (one footstep every stepLen metres: two units of step, the sound on the odd ones; a vault's feet down, while the jump
     // goes on, too)
     this.step = moved < 0.002 ? 0 : this.step + moved * 2 / stepLen(dt > 0 ? moved / dt : 0);
-    if ((!this.airborne || (this.vault && this.vault.cut === undefined && this.vault.t >= this.vault.D)) && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if (this.wading && this.depth > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
+    if ((!this.airborne || (this.vault && this.vault.cut === undefined && this.vault.t >= this.vault.D)) && !this.mount && Math.floor(this.step) !== before && Math.floor(this.step) % 2 === 1) { if ((this.wading && this.depth > 0.12) || this.pond > 0.12) Audio.wade(); else Audio.step(this.stepKind?.() ?? (this.inside || this.underRoof)); }   // (en el agua, chapoteando; what the feet are on: game.js stepKind)
   }
   // Just off a bed or a crib, falling beside it (matSlip): no step further into its wall, and out of it at OFF_V, so one
   // lands clear of it (what is left, little, collide pushes on landing)
@@ -537,6 +539,8 @@ export class Player extends Person {
       } else if (this.swim && d < SWIM_OUT) { this.swim = false; this.z = 0; this.vz = 0; this.sink = 0; this.crouch = false; }
     } else this.swim = false;
     this.wading = !this.swim && d > 0;
+    // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them; only wading, no swim)
+    this.pond = world && !d && !this.mount && !this.pose && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
     // La pared de un canal delante (a 0,9 m), si se está en el agua con lo cavado cerca: lo alto que está su borde (ver CLIMB;
     // la orilla de verdad, que sube poco a poco, no hace falta)
     const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (d >= WADE_CLIMB && !this.mount);

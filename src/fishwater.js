@@ -7,7 +7,7 @@
 //   bedDepth(w, x, y)           metres of water over the bed there
 //   structure(w, x, y, type)    0.6-1.6: how good a spot it is (drop-offs, the margin, inlets, cover)
 //   waterC(w, x, y, days, ...)  °C of the water there now
-//   here(game, x, y)            all of it: the ctx below, or null on land
+//   here(game, x, y)            all of it: the ctx below, or null on land (a dell's pond: 'estanque', game.dells)
 //   rateOf(f, ctx), rates(ctx)  bites of a species, of all (W0 / rate = mean seconds between bites)
 //   waitFor(rate, rnd)          the seconds until the next bite
 //   pickFish(ctx, rnd)          which one
@@ -29,6 +29,7 @@ const TL_REF = 0.52;                       // (the village's large-scale tempera
 const WEATHER_K = { sol: 1, nubes: 1.15, niebla: 1.1, lluvia: 1.25, tormenta: 0.5, nieve: 0.8, ventisca: 0.4, granizo: 0.4, aguanieve: 0.9 };
 const WET = new Set(['lluvia', 'tormenta', 'granizo', 'aguanieve']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const POND_FISH = 0.1;              // m of a dell's pond's water, at least, to fish there (here, fishing.js)
 
 // ---------- the place ----------
 export function waterType(w, x, y) {
@@ -211,9 +212,10 @@ export function takeFrom(w, x, y, type, day, n) {
 // All of it at a point of the world, for whoever is there now (local hour, season and weather: time.js), or null on land.
 // rod: the rod's own factor; rig and bait: what is on the hook (baitK, rigK)
 export function here(g, x, y, rod = 1, rig = '', bait = '') {
-  const w = g.world, T = g.days, water = waterType(w, x, y);
+  // (a dell's pond, out of the world's water: still fresh water, the village pond's fish; dells.js pondDepth, its own level)
+  const w = g.world, T = g.days, sea = waterType(w, x, y), pond = sea ? 0 : g.dells?.pondDepth?.(x, y) || 0, water = sea || (pond > POND_FISH ? 'estanque' : null);
   if (!water) return null;
-  const depth = bedDepth(w, x, y), season = T.localSeason, hour = T.localHour, weather = T.weatherHere;
+  const depth = pond || bedDepth(w, x, y), season = T.localSeason, hour = T.localHour, weather = T.weatherHere;
   const c = { x, y, water, depth, tempC: waterC(w, x, y, season, water, depth), hour, season, weather, spot: structure(w, x, y, water, depth), stock: stockK(caughtAt(w, x, y, water, T.realDay), water) };
   if (rig) { c.rig = rig; c.bait = bait; c.margin = rig === 'float' && depth > 2 && RING.some(([a, b]) => !(w.waterDepth?.(x + a, y + b) > 0)); }
   c.k = c.spot * c.stock * rod * skyK(c, hour >= 15 && T.weatherFor(T.dayIndex + 1) === 'tormenta');

@@ -499,6 +499,7 @@ export class Game {
     this.player.stepKind = () => this.stepKind();   // (what the feet are on, for the sound of the steps)   // (a landing from high up: src/down.js)
     this.player.onLand = () => this.farm.trample(this.player);   // (caer de un salto sobre tierra labrada la deshace)
     this.player.onSplash = (x, y, n) => { this.gather.splash(x, y, n); Audio.splash(); };   // (al caer al agua o saltar de ella)
+    this.player.pondAt = (x, y) => (this.scene === this.world && this.dells ? this.dells.pondDepth(x, y) : 0);   // (wading a dell's pond: entities.js inWater)
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };
     this.scene = this.world;
     this.underRoof = this.underGlass = false;
