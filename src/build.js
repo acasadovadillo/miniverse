@@ -688,6 +688,7 @@ export class BuildMode {
   }
   // …and if so, it is said and nothing is done there: built, taken down, moved, swapped or painted (true)
   lotNo(tile) {
+    if (this.game.rentout?.lockedAt(tile)) { this.game.gather.float(this.game.rentout.why(), '#ffb0a0'); Audio.error(); return true; }   // (a house of yours let to somebody: rentout.js)
     const d = this.lotOf(tile);
     if (!d) return false;
     this.game.gather.float(this.game.lots.whyOf(d), '#ffb0a0'); Audio.error();

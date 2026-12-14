@@ -24,7 +24,7 @@ const GRUFF = new Set(['shepherds', 'woodcutters', 'miners']);   // (the trades 
 // Their temper (social.js TEMPERS): the same brawl.js gives them, so who answers a provocation gruffly is who fights back
 export const folkTemper = who => who.temper || (GRUFF.has(who.trade) ? 'gruff' : 'kind');
 
-function lookOf(id, i, trade, named) {
+export function lookOf(id, i, trade, named) {   // (a tenant too: rentout.js)
   const r = k => ihash(id, 60 + i * 20 + k, 7177), sex = named || r(1) < 0.5 ? 'chico' : 'chica', of = (l, k) => l[Math.floor(r(k) * l.length)];
   return { name: of(NAMES[sex], 2), look: { sex, skin: of(SKIN, 3), hair: of(HAIR, 4), eyes: '#3a2a1e', cloth: of(CLOTH[trade] || CLOTH.farmers, 5), pants: r(6) < 0.5 ? '#3a3a3a' : '#4a3f33', hairStyle: sex === 'chico' ? 'corto' : of(['largo', 'mono'], 7), outfit: 'larga' } };
 }

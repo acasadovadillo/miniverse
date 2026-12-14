@@ -149,6 +149,7 @@ import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
 import { HamletHouses } from './hamlethouses.js';
+import { RentOut } from './rentout.js';
 import { Law } from './law.js';
 import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
@@ -365,6 +366,7 @@ export class Game {
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
+    this.rentout = this.addSystem(new RentOut(this));   // a house of yours let to a tenant (src/rentout.js)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
     this.missions = this.addSystem(new Missions(this));   // the jobs, alone or in company (src/missions.js; after ranch, talk and live)
@@ -942,6 +944,7 @@ export class Game {
     const sc = this.scene, p = this.player, closed = sc.doorClosed(...door), inGap = Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55 || (sc === this.world && !closed && !!this.barrow?.onDoor(door)), k = String(door);
     const gate = sc.pieceAt?.(...door)?.kind === 'gate';
     if (sc === this.world && this.law.locked(door)) return { text: t('law.locked'), run: () => Audio.error() };   // (the cell's, with somebody in it)
+    if (this.rentout?.lockedAt(door)) return { text: t('rentout.locked'), run: () => Audio.error() };   // (a house of yours let to somebody: rentout.js)
     if (!gate && closed && !(this.knocked?.k === k && this.time < this.knocked.until) && this.knockable(door)) return { text: 'Llamar a la puerta', run: () => this.knock(door) };
     // (la puerta de valla, como las vallas, solo se quita con Quitar en el modo construir, B)
     // (a little away, one walks up to it first and pushes or pulls it by hand: doorwalk.js; it swings when the hand gets there)
@@ -995,7 +998,7 @@ export class Game {
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
     // (a chest or a backpack on somebody else's plot, or in a house for sale: not yours to open or take. lots.js; up on an
     // upper floor too, whose tiles are the plot's)
-    const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';
+    const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? (this.lots?.why?.(o.tile[0], o.tile[1]) || (this.rentout?.lockedAt(o.tile) ? this.rentout.why() : '')) : '';   // (or let to somebody: rentout.js)
     const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
     if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
