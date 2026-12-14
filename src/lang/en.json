@@ -6263,5 +6263,7 @@
  "item.belt_pouch": "Belt pouch",
  "item.belt_pouch.desc": "A small leather pouch on the belt. Hanging in your hotbar it gives your pockets 2 more litres. Sewn at the workbench from a hide.",
  "item.leather_bag": "Leather bag",
- "item.leather_bag.desc": "A soft bag of tanned hide, without a frame: {L} litres and up to {kg} kg inside, and you carry {comfort} kg comfortably instead of {base}. Between the small backpack and the big one. Sewn at the workbench from three hides."
+ "item.leather_bag.desc": "A soft bag of tanned hide, without a frame: {L} litres and up to {kg} kg inside, and you carry {comfort} kg comfortably instead of {base}. Between the small backpack and the big one. Sewn at the workbench from three hides.",
+ "fish.tug.tip": "Hold to reel in · ease off when it runs",
+ "fish.tug.slack": "Too much slack: it threw the hook"
 }

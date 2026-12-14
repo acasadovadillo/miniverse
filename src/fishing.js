@@ -2,7 +2,10 @@
 // fibre one). Then you watch it. Now and then it trembles and it is nothing (a small fish pecking: pulling then scares them
 // off, and now and then one steals the bait); when something bites, each kind does it its own way (BITES): two dips and
 // under, a slow run, a lift, gone at once, a string of taps and a steady pull. A click (or Space) in its window strikes.
-// The fight plays out by itself (no bars, no timing game): the rod bends, the reel ticks, and the line holds or breaks by
+// The fight (forcejeo, ROADMAP FASE 5): the fish runs in bursts, as hard as its weight over what the line holds; the click
+// (Space, or the touch use button) held reels in and raises the line's tension, let go the reel gives line and it eases.
+// Held hard into a run the line snaps (the bait or lure with it); slack too long and the fish throws the hook. A bar shows
+// the tension (ui/fishcard.js). With ?forcejeo=0, as before: it plays out by itself and the line holds or breaks by
 // the weight of the fish. On the bank, a card says what it is: E keeps it, X held lets it go.
 // What bites, and how soon, is the water's word (fishwater.js): its kind and depth, the spot, the light, the season, the
 // water's temperature, the weather and how fished-out that spot is.
@@ -25,7 +28,8 @@ import { hud } from './ui/hud.js';
 import { nearX } from './world/planet.js';
 import { t as tr, has, fmt, getLang } from './i18n.js';
 import * as FW from './fishwater.js';
-import { HOLD_X } from './input.js';
+import { HOLD_X, keys } from './input.js';
+import { apagada } from './opciones.js';
 
 export const MIN_CAST = 1.2, REACH = { 1: 6, 2: 9 };      // tiles: the least, and how far each rod throws
 const LINE_KG = { 1: 5, 2: 12 }, SEDAL_KG = 2;            // kg the line holds; Lía's good line (her gift at three hearts) adds
@@ -66,6 +70,9 @@ export const kgText = kg => fmt.num(kg, { maximumFractionDigits: kg < 1 ? 2 : 1 
 // P(the line breaks) for what the fish pulls over what it holds (o)
 export const breakP = o => (o <= 0.8 ? 0 : o <= 2.5 ? (o - 0.8) * 0.22 : Math.min(0.92, 0.374 + (o - 2.5) * 0.25));
 export const fightS = (kg, pull) => clamp(1.5 + 2.2 * Math.sqrt(kg) * pull, 1.5, 22);
+// The fight by hand: the tension it starts at, under which the line is slack (and the s it may stay so, a little more with
+// the skill), the s it can stay at the top before it snaps, and the s after which a fish never reeled in gets off
+export const TUG = { start: 0.35, low: 0.15, slack: 2.4, top: 0.3, max: 40 };
 
 export class Fishing {
   constructor(game) {
@@ -217,6 +224,7 @@ export class Fishing {
   }
   // Space strikes too
   space() {
+    if (this.state?.phase === 'fight' && this.state.tug) return true;   // (by hand, Space held reels: keys.space)
     if (this.state?.phase !== 'bite') return false;
     this.strike();
     return true;
@@ -312,13 +320,50 @@ export class Fishing {
     s.breakAt = Math.random() < breakP(o) ? s.T * (0.5 + 0.5 * Math.random()) : Infinity;
     this.home(s);
     s.ex = s.bx; s.ey = s.by;
+    if (!apagada('forcejeo')) this.tugStart(s, o);
     Audio.splash(); this.game.gather.chips(s.bx, s.by, 'water', 8);
+  }
+  // By hand: str, how hard it pulls (its weight over the line; a boot hardly at all); ten, the tension (0-1); got, how much
+  // of the way in (0-1); its runs, burst s long with power, gap s apart (the strong ones run more often)
+  tugStart(s, o) {
+    const str = s.find ? 0.1 : clamp(0.15 + 0.6 * o, 0.15, 1.4);
+    Object.assign(s, { tug: true, str, ten: TUG.start, got: 0, slack: 0, over: 0, burst: 0, power: 0, gap: 0.5 + Math.random() * 0.8, cried: false, reeling: false, breakAt: Infinity });
+  }
+  // A step of it: the line goes in only while reeling, faster with the fibre rod and slower while it runs; a run takes some
+  // back. Reeling raises the tension (much more into a run); easing off lets it fall
+  tug(s, dt) {
+    const reel = s.reeling = keys.use || keys.space;
+    if ((s.gap -= dt) <= 0 && s.burst <= 0) {
+      s.burst = (0.5 + Math.random() * 0.9) * (0.6 + 0.4 * s.str);
+      s.power = (0.6 + 0.4 * Math.random()) * (1 - 0.45 * s.got);   // (a tired fish, near the bank, pulls less)
+      s.gap = s.burst + Math.max(0.5, 1.8 - 0.9 * s.str) + Math.random() * 1.4;
+      if (s.str > 0.3) this.splashAt(s.ex, s.ey, 0.4 + 0.4 * s.str);
+    }
+    if (s.burst > 0) s.burst -= dt;
+    s.run += ((s.burst > 0 ? s.power : 0) - s.run) * Math.min(1, dt * 8);
+    const pull = s.run * s.str;
+    s.ten = clamp(s.ten + dt * (reel ? 0.45 + 1.3 * pull : 0.35 * pull - 0.7), 0, 1);
+    s.got = clamp(s.got + dt * ((reel ? (1 - s.run) * (this.tier > 1 ? 1.15 : 1) / (3 + 6 * Math.min(1, s.str)) : 0) - 0.08 * pull), 0, 1);
+    s.load = clamp(0.15 + 0.85 * s.ten, 0.15, 1);   // (the rod's bend and the angler's lean)
+    if (s.ten >= 1) { if ((s.over += dt) > TUG.top) return this.snap(); }
+    else s.over = 0;
+    if (s.ten > 0.85 && !s.cried) { s.cried = true; Audio.lineCry(0.5); }
+    else if (s.ten < 0.7) s.cried = false;
+    if (s.ten < TUG.low) { if ((s.slack += dt) > TUG.slack + 0.1 * this.level) return this.missed(tr('fish.tug.slack')); }
+    else s.slack = Math.max(0, s.slack - dt * 2);
+    if (s.ft > TUG.max) return this.missed(tr('fish.gone'));
+    const e = clamp(s.got - 0.12 * s.run, 0, 1), side = Math.sin(s.ft * 1.7 + s.ph * 2) * (0.4 + 1.2 * Math.min(1, s.str)) * (1 - s.got) * Math.min(1, s.ft);
+    s.ex = s.bx + (s.hx - s.bx) * e + s.nx * side; s.ey = s.by + (s.hy - s.by) * e + s.ny * side;
+    if ((s.click -= dt) <= 0) { s.click = reel ? 0.09 : s.run > 0.2 ? 0.05 : 0.4; if (reel || s.run > 0.2) Audio.reel(reel ? 0.5 : 0.3 + 0.7 * s.run); }
+    if ((s.splash -= dt) <= 0) { s.splash = 1.5 + Math.random() * 2.5; this.splashAt(s.ex, s.ey, 0.3 + s.str * 0.4); }
+    if (s.got >= 1) this.bank();
   }
   fight(dt) {
     const s = this.state, g = this.game, p = g.player, far = Math.hypot(p.x - s.px, p.y - s.py);
     s.ft += dt;
     if (s.ft >= s.breakAt) return this.snap();
     if (!p.boat && !p.aboard && far > 1.2) return this.snap();
+    if (s.tug) return this.tug(s, dt);
     const k = Math.min(1, s.ft / s.T);
     // (it comes in little by little, running back out and to the sides; the harder, the heavier)
     const wild = 0.35 + 0.65 * s.load, q = s.ft * (1.6 + 0.5 * wild) + s.ph;

@@ -6596,5 +6596,7 @@
  "item.belt_pouch.desc": "Una bolsita de cuero al cinturón. Colgada en tu barra rápida da 2 litros más a los bolsillos. Se cose en el banco de carpintero con una piel.",
  "item.leather_bag": "Bolsa de cuero",
  "item.leather_bag.g": "f",
- "item.leather_bag.desc": "Una bolsa blanda de piel curtida, sin armazón: {L} litros y hasta {kg} kg dentro, y llevas bien {comfort} kg en vez de {base}. Entre la mochila pequeña y la grande. Se cose en el banco de carpintero con tres pieles."
+ "item.leather_bag.desc": "Una bolsa blanda de piel curtida, sin armazón: {L} litros y hasta {kg} kg dentro, y llevas bien {comfort} kg en vez de {base}. Entre la mochila pequeña y la grande. Se cose en el banco de carpintero con tres pieles.",
+ "fish.tug.tip": "Mantén para recoger · afloja cuando tire",
+ "fish.tug.slack": "Demasiado flojo: se ha soltado del anzuelo"
 }
