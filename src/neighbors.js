@@ -16,6 +16,7 @@ import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, sho
 import { wayRound } from './world/walkways.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
 import { spoiled } from './catch.js';
+import { apagada } from './opciones.js';
 
 // Puntos del pueblo por los que se camina (sobre el camino, para no chocar con nada) y cómo se unen: village.js
 const NODES = WALK_NODES, EDGES = WALK_EDGES;
@@ -175,6 +176,23 @@ Object.assign(PEOPLE, {
     },
     loves: ['pearl', 'trufa', 'hidromiel'], likes: ['sidra', 'queso', 'miel', 'flores'], hates: ['manure', 'baba', 'anguila'],
     events: { 3: { gift: [['soap', 3]] }, 6: { flag: 'surgeon_discount' } },
+  },
+});
+// Tomasa, the baker (bakery.js; ?panaderia=0: not in the village): lives behind her bakery (the site 'bakery'). Bakes before
+// dawn, sells bread, rolls and cake at her counter from 7 to 14 (economy.js SHOPS.baker), rests in the afternoon and goes to
+// bed early
+if (!apagada('panaderia')) Object.assign(PEOPLE, {
+  tomasa: {
+    name: 'Tomasa', temper: 'cheerful', weather: { likes: ['nieve'], hates: ['tormenta'] }, home: 'bakery', site: 'bakery', work: 'bakery', shop: 'baker', eatOut: 0.1, evening: 'pond_w', bed: 21,
+    look: { sex: 'chica', skin: '#f2c49a', hair: '#6a4a2e', eyes: '#5a3a1e', cloth: '#e8dcc4', pants: '#5a4a3a', hairStyle: 'mono', outfit: 'delantal' },
+    schedule: [[0, 'door_bakery'], [14, 'plaza'], [16, 'door_bakery'], [18, 'pond_w'], [20, 'door_bakery']],
+    routine: {
+      work: [[0, '@home'], [4.5, '@bake'], [7, '@counter'], [14, '@lunch'], [15, '@home'], [18, '@evening'], [20, '@dinner'], [21, '@home']],
+      sat: [[0, '@home'], [4.5, '@bake'], [7, '@counter'], [14, '@lunch'], [15, '@home'], [17.5, 'plaza'], [20, '@dinner'], [21, '@home']],
+      sun: [[0, '@home'], [5.5, '@bake'], [8, '@counter'], [CALL, '@chapel'], [12.75, '@counter'], [14, '@lunch_long'], [16, 'pond_w'], [20, '@home']],
+    },
+    loves: ['miel', 'mermelada_fresa', 'harina'], likes: ['huevo', 'leche', 'mantequilla', 'manzana'], hates: ['baba', 'anguila'],
+    events: { 3: { gift: [['sponge_cake', 1]] }, 6: { gift: [['bread_roll', 6]] } },
   },
 });
 for (const p of Object.values(PEOPLE)) hud.faces[p.name] = p.look;

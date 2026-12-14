@@ -34,7 +34,7 @@ export function kindOf(id) {
   if (isFish(id) || /fillet|salted_fish|pescado/.test(id)) return FISH;
   if (/^carne_|asad|filete|chuleta|pollo/.test(id)) return MEAT;
   if (/huevo|leche|nata|mantequilla|queso/.test(id)) return DAIRY;
-  if (/^pan|tarta|palomitas|tostada/.test(id)) return BREAD;
+  if (/^pan|tarta|palomitas|tostada|bread_roll|sponge_cake/.test(id)) return BREAD;
   if (/sopa|estofado|tortilla|guiso/.test(id)) return DISH;
   if (/sidra|cerveza|hidromiel|_tea$/.test(id)) return DRINK;
   if (/pinones|coco|trufa/.test(id)) return NUTS;

@@ -205,6 +205,14 @@ if (!apagada('tiendaropa')) SHOPS.clothier = {
   ],
 };
 
+// The village bakery (bakery.js; ?panaderia=0: none): Tomasa's bread, rolls and cakes at her counter, from 7 to 14, a little
+// cheaper than the loaf at Rosa's or the tavern (it is hers, and still warm); and the plan of her shelf of loaves
+if (!apagada('panaderia')) SHOPS.baker = {
+  get title() { return t('shop.title.baker'); }, hours: [7, 14],
+  stock: [{ id: 'pan', price: 55 }, { id: 'bread_roll', price: 18 }, { id: 'sponge_cake', price: 140 }, { id: 'tarta_calabaza', price: 150, seasons: [2] },
+    { id: 'tostada_miel', price: 60 }, { id: 'harina', price: 40 }, { plan: 'bread_shelf', price: 90 }],
+};
+
 // ---------- no resale for profit ----------
 // The discounts that lower a stall's price (ui/shop.js discount): the reputation's (k, the buyer's own: reputation.js buyFactor),
 // Rosa's to a friend (flags.descuento) and a hamlet's, the cheapest of them (explore.js openShop: 0.85 to 1.15)

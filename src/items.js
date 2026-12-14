@@ -381,6 +381,12 @@ defineNames(GUN_ITEMS, 'item');
 const CLOTHIER_ITEMS = { clothes_counter: { place: 'furniture' } };
 Object.assign(ITEMS, CLOTHIER_ITEMS);
 defineNames(CLOTHIER_ITEMS, 'item');
+// The village bakery (bakery.js): a soft roll and a sponge cake (Tomasa sells them, or baked in a bread oven from flour), the
+// brick bread oven (a station: B › Stations) and a shelf of loaves (B › Business). Always known, so a save with them loads with
+// ?panaderia=0 too. Names from the language files
+const BAKERY_ITEMS = { bread_roll: { food: 12 }, sponge_cake: { food: 55 }, bread_oven: { place: 'station' }, bread_shelf: { place: 'furniture' } };
+Object.assign(ITEMS, BAKERY_ITEMS);
+defineNames(BAKERY_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

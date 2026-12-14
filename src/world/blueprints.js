@@ -195,6 +195,25 @@ export function clinicBlueprint({ x0, y0 }) {
 export function clinicPlan({ x0, y0 }) {
   return { chair: [x0 + 6, y0 + 5], patient: [x0 + 6, y0 + 7], couch: [x0 + 1, y0 + 5], bed: [x0 + 6, y0 + 1], door: [x0 + 4, y0 + 8], room: { x0: x0 + 1, y0: y0 + 5, x1: x0 + 7, y1: y0 + 8 } };
 }
+// The village bakery (bakery.js; ?panaderia=0: none): 8×9, limewash and red tile, its door in the middle of the south row. The
+// shop in front (the brick bread oven, two shelves of loaves, the counter the baker stands behind and a lamp) and the baker's
+// room behind (bed, chest of drawers, a table and a chair, a flour barrel)
+export function bakeryBlueprint({ x0, y0 }) {
+  const w = 8, h = 9, placed = {}, floor = {}, roofs = {}, k = (x, y) => `${x},${y}`, x1 = x0 + w - 1, y1 = y0 + h - 1, mid = y0 + 4, P = (dx, dy, id) => { placed[k(x0 + dx, y0 + dy)] = id; };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { floor[k(x, y)] = y > mid ? 'suelo_piedra' : 'suelo_madera'; roofs[k(x, y)] = 'tejado_rojo'; }
+  for (let x = x0; x <= x1; x++) { placed[k(x, y0)] = 'limewash_wall'; placed[k(x, y1)] = 'limewash_wall'; placed[k(x, mid)] = 'limewash_wall'; }
+  for (let y = y0; y <= y1; y++) { placed[k(x0, y)] = 'limewash_wall'; placed[k(x1, y)] = 'limewash_wall'; }
+  P(4, 8, 'puerta'); P(5, 4, 'puerta');
+  for (const dx of [2, 6]) P(dx, 8, 'ventana_contraventanas');
+  P(0, 6, 'ventana'); P(7, 2, 'ventana'); P(2, 0, 'ventana');
+  P(1, 5, 'bread_oven'); P(2, 5, 'bread_shelf'); P(3, 5, 'bread_shelf'); P(6, 5, 'lampara'); P(5, 6, 'encimera'); P(6, 6, 'encimera');   // the shop
+  P(6, 1, 'cama'); P(5, 1, 'comoda'); P(1, 1, 'estanteria'); P(2, 3, 'mesa'); P(2, 2, 'silla'); P(3, 1, 'barril'); P(1, 3, 'lampara');   // her room
+  return { placed, floor, roof: roofs };
+}
+// Its places, from its corner: behind the counter, before the oven, her chair, her bed, the door and the shop's room
+export function bakeryPlan({ x0, y0 }) {
+  return { counter: [x0 + 5, y0 + 5], oven: [x0 + 1, y0 + 6], chair: [x0 + 2, y0 + 2], bed: [x0 + 6, y0 + 1], door: [x0 + 4, y0 + 8], room: { x0: x0 + 1, y0: y0 + 5, x1: x0 + 7, y1: y0 + 8 } };
+}
 // ---------- the houses of the hamlets (hamlets.js; PLAN-R7 §3.6.3) ----------
 // Three sizes (and one with a porch, 10 × 10 with it); of what they are built, by the land: thatch and timber frame in the meadows, limewash and red tile in the warm
 // south and by the sea, stone and slate in the north and the mountains, boards and thatch in the woods.

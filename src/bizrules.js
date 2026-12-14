@@ -85,6 +85,8 @@ export const BUYS = {
   hamlet_woodcutters: { kinds: ['tool', 'meat'], ids: ['madera', 'tablas', 'bellota', 'pina', 'carbon', 'fibra', 'cuerda'] },
   hamlet_miners: { kinds: ['ore', 'gem', 'tool', 'dish'], ids: ['piedra', 'madera', 'tablas', 'cuerda'] },
 };
+// (the baker, bakery.js: what goes into her bread)
+if (SHOPS.baker) BUYS.baker = { kinds: ['dairy'], ids: ['harina', 'trigo', 'huevo', 'miel', 'leche', 'mantequilla', 'madera', 'salt'] };
 const buyLists = new Map();   // shop → Set of the ids it takes by name (its BUYS ids and its own stock)
 export function shopBuys(shop, id) {
   const B = BUYS[shop], S = SHOPS[shop];

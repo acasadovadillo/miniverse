@@ -18,10 +18,11 @@
 //   @evening  a stroll, a visit to another neighbour or receiving one; @errand, something to see to
 //   @patrol   the constable's round, from point to point; @desk, at his desk in the law office (the project 'law_office')
 //   @surgery  the surgeon at his desk in the clinic (the site 'clinic'), seeing whoever comes
+//   @bake     the baker before her bread oven (the site 'bakery'); @counter, behind its counter, selling
 //   @away     out of the village (those of the tavern: they come and go down the road); seat, their place in the tavern
 // A neighbour with only `schedule` (or only `seat` and `hours`) gets a day out of it: nothing else has to be written
-import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
-import { chapelPews, lawOfficePlan, clinicPlan } from './world/blueprints.js';
+import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, BAKERY, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
+import { chapelPews, lawOfficePlan, clinicPlan, bakeryPlan } from './world/blueprints.js';
 import { SHOPS } from './economy.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { ihash } from './util.js';
@@ -166,12 +167,25 @@ onVillageChange(placeClinic);
 const surgerySpot = (kind = 'home') => spot(`clinic:${kind}`, () => ({ kind, goal: kind, node: 'door_clinic', via: [...CLI_IN, [CLX + 5.7, CLY + 5.4], [CLI.chair[0] + 0.5, CLI.chair[1] + 0.44]], yaw: S, pose: sit(S), tile: CLI.chair, room: 'clinic', home: 'clinic', work: kind === 'clinic' }));
 const patientSpot = who => spot(`visit:clinic:${who}`, () => ({ kind: 'visit', goal: 'visit', node: 'door_clinic', via: [...CLI_IN.slice(0, 2), [CLX + 5.5, CLY + 7.5], [CLI.patient[0] + 0.5, CLI.patient[1] + 0.56]], yaw: N, pose: sit(N), tile: CLI.patient, room: 'clinic', who }));
 const clinicBed = () => spot('bed:clinic', () => ({ kind: 'asleep', goal: 'home', node: 'door_clinic', via: [...CLI_IN, [CLX + 5.5, CLY + 4.5], [CLX + 5.5, CLY + 3.2], [CLX + 5.9, CLY + 2.6]], pose: { kind: 'lie', yaw: S, h: BED }, tile: CLI.bed, room: 'clinic', home: 'clinic' }));
+// The bakery (bakery.js): before the oven, behind the counter, her chair and her bed (world/blueprints.js bakeryPlan: the
+// clinic's rooms, so the same way in)
+let BK, BKX, BKY, BK_IN;
+const placeBakery = () => { BK = bakeryPlan(BAKERY); BKX = BAKERY.x0; BKY = BAKERY.y0; BK_IN = [[BKX + 4.5, BKY + 8.5], [BKX + 4.5, BKY + 7.3], [BKX + 4.6, BKY + 5.6]]; };
+placeBakery();
+onVillageChange(placeBakery);
+const ovenSpot = () => spot('bakery:oven', () => ({ kind: 'bakery', goal: 'bakery', node: 'door_bakery', via: [...BK_IN.slice(0, 2), [BKX + 2.5, BKY + 7.2], [BK.oven[0] + 0.5, BK.oven[1] + 0.35]], yaw: N, room: 'bakery', home: 'bakery', work: true }));
+const counterSpot = () => spot('bakery:counter', () => ({ kind: 'bakery', goal: 'bakery', node: 'door_bakery', via: [...BK_IN, [BK.counter[0] + 0.5, BK.counter[1] + 0.45]], yaw: S, room: 'bakery', home: 'bakery', work: true }));
+const bakeryChair = (kind = 'home') => spot(`bakery:${kind}`, () => ({ kind, goal: kind, node: 'door_bakery', via: [...BK_IN, [BKX + 5.5, BKY + 4.5], [BKX + 5.5, BKY + 3.4], [BKX + 3.5, BKY + 2.5], [BK.chair[0] + 0.5, BK.chair[1] + 0.44]], yaw: S, pose: sit(S), tile: BK.chair, room: 'bakery', home: 'bakery' }));
+// (a visitor: at the counter, on the customers' side)
+const bakeryGuest = who => spot(`visit:bakery:${who}`, () => ({ kind: 'visit', goal: 'visit', node: 'door_bakery', via: [...BK_IN.slice(0, 2), [BK.counter[0] + 0.5, BK.counter[1] + 2.4]], yaw: N, room: 'bakery', who }));
+const bakeryBed = () => spot('bed:bakery', () => ({ kind: 'asleep', goal: 'home', node: 'door_bakery', via: [...BK_IN, [BKX + 5.5, BKY + 4.5], [BKX + 5.5, BKY + 3.2], [BKX + 5.9, BKY + 2.6]], pose: { kind: 'lie', yaw: S, h: BED }, tile: BK.bed, room: 'bakery', home: 'bakery' }));
 const ROUNDS = ['plaza', 'board', 'p29', 'p34', 'p37', 'p41', 'p43', 'p46', 'p52', 'p55', 'p57', 'p46', 'p37', 'p29', 'easel'];
 // A stop of the round: a step aside of the point, where nobody else stands
 const roundSpot = node => spot(`round:${node}`, () => { const [x, y] = WALK_NODES[node]; return { kind: 'patrol', node, via: [[x + 0.62, y + 0.72]] }; });
 function chairOf(house, i, who, kind = 'home') {
   if (house === 'law_office') return deskSpot();
   if (house === 'clinic') return kind === 'visit' ? patientSpot(who) : surgerySpot();
+  if (house === 'bakery') return kind === 'visit' ? bakeryGuest(who) : bakeryChair();
   const H = HOUSES[house], left = i % 2 === 0, x = H.x0 + (left ? 7.62 : 9.38), y = H.y0 + 4.5;
   return spot(`${kind}:${house}:${i % 2}:${kind === 'visit' ? who : ''}`, () => ({ kind, goal: kind, node: `door_${house}`, via: [...enter(H), [H.x0 + (left ? 6.9 : 9.4), H.y0 + 5.9], [x, y]],
     yaw: left ? E : W, pose: sit(left ? E : W), tile: [H.x0 + (left ? 7 : 9), H.y0 + 4], room: house, home: kind === 'home' ? house : null, who }));
@@ -180,6 +194,7 @@ function chairOf(house, i, who, kind = 'home') {
 function bedOf(house, i) {
   if (house === 'law_office') return lawBed();
   if (house === 'clinic') return clinicBed();
+  if (house === 'bakery') return bakeryBed();
   const H = HOUSES[house], second = i > 0;
   return spot(`bed:${house}:${i}`, () => ({ kind: 'asleep', goal: 'home', node: `door_${house}`, via: [...enter(H), [H.x0 + 3.2, H.y0 + (second ? 6.6 : 3.9)], second ? [H.x0 + 2.4, H.y0 + 6.5] : [H.x0 + 2.3, H.y0 + 2.6]],
     pose: { kind: 'lie', yaw: second ? E : S, h: BED }, tile: [H.x0 + 1, H.y0 + (second ? 5 : 1)], room: house, home: house }));
@@ -286,6 +301,8 @@ function resolve(id, token, realDay, i) {
     case '@chapel': return chapelSpot(id);
     case '@desk': return deskSpot('law_desk');
     case '@surgery': return surgerySpot('clinic');
+    case '@bake': return ovenSpot();
+    case '@counter': return counterSpot();
     case '@patient': return patientSpot(id);
     case '@patrol': return roundSpot(ROUNDS[(i + Math.floor(roll(id, realDay, 9) * ROUNDS.length)) % ROUNDS.length]);
     case '@evening': {
