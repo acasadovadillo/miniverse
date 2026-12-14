@@ -23,6 +23,7 @@ import { Cold } from './cold.js';
 import { knifeOf } from './knives.js';
 import { distOf } from './world/planet.js';
 import { bodyMat } from './toolwear.js';
+import { GROUND_KEEPS } from './groundsave.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
@@ -245,7 +246,7 @@ export class Combat {
     const scene = g.scene, sceneKey = g.sceneKey(scene);
     out.forEach((s, i) => {
       const a = (i / out.length) * Math.PI * 2, r = 0.3 + Math.random() * 0.6;
-      g.gather.addDrop({ id: s.id, count: s.n, extra: extraOf(s), x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: 4, vz: 30, t: 0, scene, sceneKey, ttl: DROP_TTL });
+      g.gather.addDrop({ id: s.id, count: s.n, extra: extraOf(s), x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: 4, vz: 30, t: 0, scene, sceneKey, ttl: GROUND_KEEPS && scene === g.world ? undefined : DROP_TTL });   // (guardarsuelo: in the world it stays, saved with it)
     });
     return out.length;
   }
