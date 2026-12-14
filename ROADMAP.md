@@ -201,14 +201,14 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Mercado inmobiliario
   - [ ] Terrenos (decidir qué pasa con construir gratis fuera del pueblo)
   - [x] Casas en otros pueblos (hecho 2026-12-14: una casa en venta por aldea, src/hamlethouses.js)
-  - [ ] Pisos
+  - [x] Pisos (hecho 2026-12-14: alquilar la habitación de la posada y el piso de arriba de Bruno, src/rent.js)
   - [x] Garaje (hecho 2026-12-14: garaje construible con puerta, src/garage.js)
   - [ ] Viaje rápido (hoy solo /tp de op)
   - [ ] Alquilar a NPC (lo más cercano: negocio propio, src/business.js)
 - [x] Dar vida a otros pueblos y majadas 🟡 — 1-3 residentes por aldea, sin guardar (src/hamletfolk.js) (hecho 2026-12-14: especialidad, día de mercado, rutina y noticias, src/hamletlife.js)
   - [x] Identidad por bioma (ya existe: src/world/hamlets.js; oficio, estilo y nombre)
   - [ ] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo
-- [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos) (2026-12-14: capítulos 1 «La casa vacía» y 2 «El farol del acantilado», src/mainstory.js; faltan los siguientes)
+- [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos) (2026-12-14: capítulos 1 «La casa vacía», 2 «El farol del acantilado» y 3 «Carrera a Vallescuro», src/mainstory.js; faltan los siguientes)
 - [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
 - [x] Más barcos 🟡 — solo la barca de remos (src/crew.js) (hecho 2026-12-14: velero y lancha a motor, src/boats.js)
 - [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
@@ -227,8 +227,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js)
 - [ ] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js)
 - [x] Bloom (hecho 2026-12-14: src/three/bloom.js, por calidad)
-- [ ] Corrección de color 🟡 — curva AgX retocada (src/three/look.js)
-- [ ] Niveles de calidad 🟡 — solo escala y ?q=low
+- [ ] Corrección de color 🟡 — curva AgX retocada (src/three/look.js) (2026-12-14: gradación por hora y tiempo, src/three/look.js gradeAt)
+- [ ] Niveles de calidad 🟡 — solo escala y ?q=low (2026-12-14: hierba y distancia de sombras por nivel)
 - [ ] Ciudad
   - [ ] Deportivos
   - [ ] Policía con estrellas 🟡 — existe la ley de pueblo con nivel de búsqueda (src/law.js)
