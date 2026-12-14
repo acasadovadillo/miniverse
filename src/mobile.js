@@ -7,6 +7,7 @@
 import { keys } from './input.js';
 import { CAM, PITCH } from './camera.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
 
 export const isMobile = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024;
 const portrait = () => innerHeight > innerWidth;
@@ -111,7 +112,8 @@ function initKeys(box) {
   #tdrawer[hidden] { display: none; }
   #tdrawer button { position: static; width: 62px; height: 54px; border-radius: 10px; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }
   #tdrawer small { font: 600 9px var(--font-ui, sans-serif); margin-top: 3px; opacity: .85; }
-  body.building #touch [data-key='KeyE'], body.building #touch [data-key='KeyY'] { display: none; }`;
+  body.building #touch [data-key='KeyE'], body.building #touch [data-key='KeyY'] { display: none; }
+  #touch .tradio { display: none; } body.car-radio #touch .tradio { display: flex; }`;
   document.head.append(css);
   const mk = (code, glyph, lk, cls) => {
     const b = document.createElement('button');
@@ -123,6 +125,13 @@ function initKeys(box) {
     const b = mk(code, glyph, lk, 'tk');
     Object.assign(b.style, { right: r + 'px', bottom: bt + 'px', width: sz + 'px', height: sz + 'px', fontSize: (sz * 0.38 | 0) + 'px' });
     b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`);
+    box.append(b);
+  }
+  // (?radio) The car radio's button, only while seated (carradio.js: body.car-radio): R pressed, so a tap changes station and a hold turns it off
+  if (!apagada('radio')) {
+    const b = mk('KeyR', '📻', 'touch.radio', 'tk tradio');
+    Object.assign(b.style, { right: '30px', bottom: '222px', width: '48px', height: '48px', fontSize: '18px' });
+    b.insertAdjacentHTML('beforeend', `<small>${label('touch.radio')}</small>`);
     box.append(b);
   }
   ROW.forEach(([code, glyph, lk], i) => { const b = mk(code, glyph, lk, 'tr'); b.style.left = `calc(50% - 130px + ${i * 54}px)`; box.append(b); });

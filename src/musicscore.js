@@ -199,6 +199,15 @@ SCORES.radio_noche = S(58, 52, 'aeolian', { pad: null, bass: 'bass', pluck: 'plu
   bass: pat([[0, 0, 3, 0.8], [3, 2, 3, 0.55]]),
   drum: [],
 });
+// Valley Talk's bed (carradio.js TALK_RD, ?radio): a slow, quiet C Ionian loop under the hosts' voices (radiotalk.js), pluck
+// and bass only, soft so the talk sits over it
+SCORES.radio_talk = S(84, 60, 'ionian', { pad: null, bass: 'bass', pluck: 'pluck', lead: null, drum: null }, 0.1, {
+  vol: 0.35,
+  progression: [0, 3, 4, 0, 5, 3, 4, 0],
+  pluck: pat([[0, 0, 1, 0.5], [1, 2, 1, 0.35], [2, 4, 1, 0.4], [3, 2, 1, 0.35]]),
+  bass: pat([[0, 0, 4, 0.6]]),
+  drum: [],
+});
 // Three original dance tunes for the band (6/8; units are eighths, a 2-bar motif spans 12)
 export const TAVERN_TUNES = [
   { root: 55, mode: 'mixolydian', progression: [0, 6, 0, 6, 0, 6, 3, 0, 3, 0, 3, 6, 0, 6, 3, 0], motifs: [

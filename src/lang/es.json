@@ -6771,5 +6771,16 @@
  "reptiles.crab.caught": "Cangrejo cogido",
  "reptiles.crab.escaped": "El cangrejo se ha escapado",
  "reptiles.viper.bit": "¡Te ha mordido una víbora!",
- "reptiles.scorpion.stung": "¡Te ha picado un escorpión!"
+ "reptiles.scorpion.stung": "¡Te ha picado un escorpión!",
+ "vehicle.radio.station5": "Charlas del Valle",
+ "touch.radio": "Radio",
+ "radio.talk.time": "{name}: son las {time} en el valle.",
+ "radio.talk.weather.fair": "{name}: cielo despejado en la carretera, buen día para conducir.",
+ "radio.talk.weather.cloudy": "{name}: nublado por ahora, sin lluvia a la vista.",
+ "radio.talk.weather.wet": "{name}: lluvia en las carreteras. Luces encendidas y curvas despacio.",
+ "radio.talk.weather.storm": "{name}: aviso de tormenta. Mejor pararse a cubierto hasta que pase.",
+ "radio.talk.weather.fog": "{name}: niebla espesa. Luces de cruce y guarde la distancia.",
+ "radio.talk.weather.snow": "{name}: nieve en las carreteras. Conduzca con suavidad y cuidado con el hielo.",
+ "radio.talk.news_line": "{name}: {line}",
+ "radio.talk.news": ["El mercado anuncia buenos precios para el trigo esta semana.", "Los pescadores dicen que el mar está en calma y la pesca es abundante.", "El pueblo recuerda a los conductores que vayan despacio cerca de la plaza.", "Una vecina ha perdido una cabra cerca del molino. Si la ve, llévela a casa.", "El panadero promete pan recién hecho al amanecer, como siempre.", "Los caminos a las aldeas están despejados y abiertos.", "Los agricultores piden: cierren las cancelas al pasar.", "Objetos perdidos: unos guantes olvidados en la taberna."]
 }

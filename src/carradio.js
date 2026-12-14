@@ -10,6 +10,9 @@
 // with them down. One band plays at a time (the tavern or a radio): the loudest wins (musicstate.js hearVenues).
 // The station's name shows a moment when it comes on (the feed) and stays on the dashboard while seated.
 // Cost: nothing with no vehicle near or every radio off (a look at the few records each step); a venue moved per step.
+// ROADMAP FASE 6 «Radio en vehículos» (?radio=0: as before): a fifth station, Valley Talk, two hosts talking over a quiet bed
+// with its chime, the time signal, the weather and the village's news (radiotalk.js); the radio goes off when the last one
+// gets out (unless they leave the engine running); and on a phone a radio button while seated (mobile.js, the R key).
 import { register } from './carkeys.js';
 import { registerVehicleMenu } from './ui/vehiclewheel.js';
 import { Music } from './music.js';
@@ -21,10 +24,19 @@ import { dxOf } from './world/planet.js';
 import { PLAZA } from './world/village.js';
 import { WINDOW } from './world/vehiclerec.js';
 import { specOf } from './drive.js';
+import { apagada } from './opciones.js';
+import { TalkShow } from './radiotalk.js';
+import { Profile } from './accounts.js';
+
+const TALK_ON = !apagada('radio');
+const me = () => Profile.id || 'me';
 
 export const STATIONS = ['vehicle.radio.station1', 'vehicle.radio.station2', 'vehicle.radio.station3', 'vehicle.radio.station4'];   // (each station's name, an i18n key; rd is its index + 1)
 // What each plays (musicscore.js SCORES: the tavern's tunes or a piece of its own) and how full its band is (0-4: musicscore composeBar)
 export const STATION_SCORE = ['tavern', 'radio_serena', 'radio_faro', 'radio_noche'], STATION_BAND = [0, 2, 3, 1];
+// The talk station (radiotalk.js): its rd, with ?radio=0 none (a 5 from another game plays the first, as any unknown one)
+export const TALK_RD = TALK_ON ? STATIONS.push('vehicle.radio.station5') : 0;
+if (TALK_ON) { STATION_SCORE.push('radio_talk'); STATION_BAND.push(1); }
 // From outside: how much is heard at the body (as musicstate's BAND_OUT), how far (m) and the glass's lowpass (Hz), with every
 // window up and with them down (two or more down: all of it)
 export const RADIO_OUT = { up: { out: 0.12, reach: 12, lp: 480 }, down: { out: 0.35, reach: 25, lp: 1500 } };
@@ -51,6 +63,8 @@ export class CarRadio {
     keysOnce();
     this.venues = new Map();   // vehicle id → its Music.venue: { spec, drop }
     this.said = { id: null, rd: 0 };   // (the station last shown to this player, and in which vehicle)
+    this.talk = TALK_ON ? new TalkShow(vehicles.game, () => stationName(TALK_RD)) : null;
+    this.inId = null;   // (the vehicle this player sat in last step)
   }
   get game() { return this.V.game; }
   // The station of the one this player sits in (0: off, or not seated)
@@ -79,7 +93,7 @@ export class CarRadio {
   update() {
     const V = this.V, have = this.venues;
     if (!V.list.length && !have.size) return;
-    let seen = null;
+    let seen = null, talk = null, talkB = 0;
     for (const { id, rec } of V.list) {
       const rd = V.ctlOf(id, 'rd'), P = rd && V.shown.get(id);
       if (!P) continue;
@@ -88,7 +102,9 @@ export class CarRadio {
       if (!v) { const spec = { x: P.x, y: P.y, rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, score: 'tavern', radio: true, inside: () => V.seat?.id === id }; v = { spec, drop: Music.venue(spec) }; have.set(id, v); }
       v.spec.score = STATION_SCORE[rd - 1] || 'tavern'; v.spec.patrons = STATION_BAND[rd - 1] | 0;
       this.place(v.spec, P, rec, V.ctlOf(id, 'wn'));
+      if (rd === TALK_RD && this.talk) { const b = V.seat?.id === id ? 2 : 1 / (1 + Math.hypot(dxOf(P.x, V.game.player?.x || 0), P.y - (V.game.player?.y || 0))); if (b > talkB) { talkB = b; talk = v.spec; } }
     }
+    if (this.talk) this.talk.update(talk, talkB === 2);
     for (const [id, v] of have) if (!seen?.has(id)) { v.drop(); have.delete(id); }
     const S = V.seat;
     if (S) {
@@ -97,6 +113,20 @@ export class CarRadio {
       else if (!rd && this.said.rd) this.said.rd = 0;
       if (Dashboard.shown) Dashboard.update({ radio: rd ? stationName(rd) : '' });
     } else this.said.id = null;
+    if (TALK_ON) this.leaving(S);
+  }
+  // (?radio) Out of the one this player sat in: its radio off if nobody else is in it and its engine was not left running.
+  // And on a phone the radio button shows only while seated (mobile.js)
+  leaving(S) {
+    const id = S?.id ?? null;
+    if (id === this.inId) return;
+    const was = this.inId;
+    this.inId = id;
+    if (typeof document !== 'undefined') document.body.classList.toggle('car-radio', !!id);
+    const V = this.V;
+    if (!was || id || !V.ctlOf(was, 'rd') || V.ctlOf(was, 'en')) return;
+    if (!V.occupants(was, false).every(o => !o || o === me())) return;
+    V.ctl(was, 'rd', 0);
   }
   // The venue where the vehicle is drawn: its turned footprint's box, how it is heard from outside and its hiss
   place(spec, P, rec, wn) {
@@ -106,5 +136,5 @@ export class CarRadio {
     spec.out = o.out; spec.reach = o.reach; spec.lp = o.lp; spec.noise = noiseAt(P.x, P.y);
   }
   // Every venue let go (the world left, the game reset)
-  reset() { for (const v of this.venues.values()) v.drop(); this.venues.clear(); this.said = { id: null, rd: 0 }; }
+  reset() { for (const v of this.venues.values()) v.drop(); this.venues.clear(); this.said = { id: null, rd: 0 }; this.talk?.reset(); if (this.inId && typeof document !== 'undefined') document.body.classList.remove('car-radio'); this.inId = null; }
 }
