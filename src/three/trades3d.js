@@ -94,6 +94,7 @@ export class TradeView {
     S.n = Math.round(rnd(W.burst, Math.random()));
   }
   work(e, S, dt, p) {
+    if (e.fight || e.down) { this.stop(e); return; }   // (no tool in a fist fight: put down at once)
     if (S.hit >= 0 && (S.hit -= dt) < 0 && S.way.sound && Math.hypot(dxOf(e.x, p.x), e.y - p.y) < LOUD) Audio.hammer?.(S.way.sound);
     if (e.emote || e.hold > 0 || e.talkWith || e.talking || (S.t -= dt) > 0) return;   // (a word, a gesture or a talk first, the tool kept in the hand: social.js, neighbors.js, hamletfolk.js)
     const W = S.way;

@@ -1589,8 +1589,10 @@ export class Actors {
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
     if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
-    else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js; a neighbour's at their trade: trades3d.js)
-    else if (m.holding || m.anim) this.hold(m, NO_TOOL, dt);   // (the tool put down: the hand let go, the stroke ended)
+    else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
+      if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
+      if (m.hand) this.hold(m, e.tool, dt);
+    } else if (m.hand && (m.holding || m.anim)) this.hold(m, NO_TOOL, dt);   // (the tool put down: the hand let go, the stroke ended)
     // (climbing a builder's ladder: hand over hand, entities.js climbing)
     if (e.climbing && !m.anim) { const t = performance.now() / 1000 * 6; for (let i = 0; i < 2; i++) { const s = Math.sin(t + i * Math.PI); P.arms[i].rotation.x = -2.35 + 0.4 * s; P.arms[i].rotation.z = 0; if (P.fore) P.fore[i].rotation.x = -0.55 - 0.35 * s; } }
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
