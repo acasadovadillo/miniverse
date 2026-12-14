@@ -110,7 +110,8 @@ export class Dells {
     for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) n += this.bumps.get(cellKey(ix, iy)) || 0;
     return n ? `${s},${n}` : s;
   }
-  bump(key) { this.made++; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); }
+  // (and the world is touched: what keeps the ground's heights until it is, scenes.js cornerH and the physics, physics3d.js, look again)
+  bump(key) { this.made++; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); const w = this.world; if (w && w.touches !== undefined) w.touches++; }
 
   // The dell of a cell (ix, iy: cell indices, ix not wrapped), or NONE: { x, y, R, k, c, s, e, soft, v }. fresh: a cell that waits
   // is looked at now (not RETRY ms after the last time)
