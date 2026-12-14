@@ -39,7 +39,7 @@ export const WEIGHT = {
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
   // (the vehicles' spare parts and the spanners in their roll: workshop.js)
-  spare_tyre: 11, engine_parts: 4, lamp_unit: 1.2, wrench: 2.5,
+  spare_tyre: 11, engine_parts: 4, lamp_unit: 1.2, wrench: 2.5, phone: 0.18,
   // (the legends' trophies, legendtrophy.js: a big hide, a head with its antlers or tusks, the head on its oak shield)
   legend_stag_hide: 5, legend_boar_hide: 4, legend_stag_head: 9, legend_boar_head: 7, legend_stag_mount: 10, legend_boar_mount: 8, legend_stag_rug: 6, legend_boar_rug: 5,
 };
@@ -146,7 +146,7 @@ export const VOLUME = {
   leather_quiver: 2, belt_pouch: 0.4, leather_bag: 10,
   willow_bark: 0.2, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.1,   // (remedios)
   caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, painkiller: 0.03, antibiotic: 0.05, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
-  hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4, spare_tyre: 45, engine_parts: 6, lamp_unit: 3, wrench: 2,
+  hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4, spare_tyre: 45, engine_parts: 6, lamp_unit: 3, wrench: 2, phone: 0.1,
   spoon: 0.01, jig: 0.01, worm: 0.002, cut_bait: 0.05, seaweed: 0.3, mussel: 0.05, seashell: 0.05, pearl: 0.001, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
   pear_sapling: 4, cherry_sapling: 4,
   // (what goes in the hands: only shown, it never goes in a bag)
@@ -159,7 +159,7 @@ export const CATEGORY = {
   flecha: 'ammo', vela: 'light', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
   leather_quiver: 'bag', belt_pouch: 'bag', leather_bag: 'bag',
   alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', treasure_map: 'small', sealed_letter: 'small', small_parcel: 'small', lasso: 'tool', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
-  cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', painkiller: 'small', antibiotic: 'small', poultice: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
+  cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', painkiller: 'small', antibiotic: 'small', phone: 'small', poultice: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
   worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
   water_jug: 'container', fuel_can: 'container', fuel_can_empty: 'container', frasco: 'container', calavera: 'valuable', huevo_oro: 'valuable',
   // (the legends' heads, loose or mounted, go wrapped in a bag as the hunting horn does: never drawn in the hands)

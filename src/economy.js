@@ -29,6 +29,7 @@ const BASE = {
   soap: 10,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
   painkiller: 8, antibiotic: 25,   // (medicine.js)
+  phone: 120,   // (phone.js: second hand, well below Rosa's price)
   // Folk remedies (remedios): the herbs, the infusions and the honey poultice
   chamomile: 2, mint: 2, willow_bark: 2, chamomile_tea: 6, mint_tea: 6, willow_tea: 6, poultice: 18,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
@@ -170,6 +171,8 @@ if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, {
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
 // (the spare parts and the spanners for the vehicles, workshop.js: ?averias=0, not sold)
 if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre', price: 120 }, { id: 'engine_parts', price: 260 }, { id: 'lamp_unit', price: 60 }, { id: 'wrench', price: 90 });
+// The mobile phone (phone.js; ?telefono=0: not on her stall)
+if (!apagada('telefono')) SHOPS.rosa.stock.push({ id: 'phone', price: 350 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 // More boats (ROADMAP FASE 6, boats.js): Lía and the fishing hamlets sell the plans of the sailing dinghy and the motorboat
 if (!apagada('masbarcos')) for (const s of [SHOPS.lia, SHOPS.hamlet_fishing]) s.stock.push({ plan: 'sailboat', price: 900 }, { plan: 'motorboat', price: 1800 });
