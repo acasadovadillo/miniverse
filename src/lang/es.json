@@ -6896,5 +6896,13 @@
  "boat.motor.ran_dry": "El fueraborda se ha quedado sin gasóleo: rema con el canalete o vierte una lata",
  "boat.motor.refuel": "Verter una lata de gasóleo en el fueraborda",
  "boat.motor.refuelled": "El depósito del fueraborda tiene {l} l",
- "boat.motor.hint": "Fueraborda: {l} de {tank} l"
+ "boat.motor.hint": "Fueraborda: {l} de {tank} l",
+ "hamlet.shop.note": "Aquí sale barato: {cheap, lower}. Pagan bien: {want, lower}. Día de mercado: el {day}.",
+ "hamlet.shop.market": "Día de mercado: todo un poco más barato, y pagan un poco más. Aquí sale barato: {cheap, lower}; pagan bien: {want, lower}.",
+ "hamlet.folk.meal": ["Un bocado de pan y queso antes de volver al tajo.", "Ya es mediodía. La mejor hora del día es esta, a la puerta con algo de comer.", "Siéntate si quieres. No hay mucho, pero se comparte."],
+ "hamlet.folk.market": ["¡Día de mercado! Viene gente de toda la comarca.", "El día de mercado hay que venir temprano, que lo bueno vuela.", "Hoy el mercader está de buenas. Aprovecha."],
+ "hamlet.folk.ourmarket": ["Nuestro mercado es el {day} por la mañana: es cuando más barato sale {cheap, the}.", "Ven el {day} por la mañana, que hay mercado, y verás qué precios."],
+ "hamlet.rumour.trade": "En {place}, al {dir} de aquí, venden {cheap, lower} barato y pagan bien {want, the}. Su día de mercado es el {day}.",
+ "hamlet.news.village": ["Ha llegado recado del pueblo: se habla de {news}.", "Un carretero del pueblo nos contó lo de {news}. Las noticias van despacio, pero llegan."],
+ "hamlet.news.none": ["Del pueblo no sabemos nada estos días. Aquí arriba la única noticia es el tiempo.", "Hace días que no sube nadie del pueblo. ¿Qué se cuenta por allí?"]
 }

@@ -10,6 +10,7 @@ import { dxOf } from './world/planet.js';
 import { dirOf8 } from './lookout.js';
 import { hud } from './ui/hud.js';
 import { t, tList } from './i18n.js';
+import { LIVELY, lifeStop, lifeStops, lifeLine, marketDay, weekdayOf } from './hamletlife.js';
 
 const NAMES = { chico: ['Aurelio', 'Benito', 'Celso', 'Donato', 'Eladio', 'Fermín', 'Gaspar', 'Hilario', 'Isidro', 'Julián', 'Laureano', 'Matías', 'Nicasio', 'Pascual', 'Quintín', 'Ramiro', 'Saturnino', 'Teófilo', 'Valentín', 'Zacarías'], chica: ['Águeda', 'Benita', 'Casilda', 'Dorotea', 'Eulalia', 'Felisa', 'Gregoria', 'Herminia', 'Jacinta', 'Leonor', 'Martina', 'Nicolasa', 'Obdulia', 'Petra', 'Remedios', 'Sabina', 'Teodora', 'Úrsula', 'Vicenta', 'Zoila'] };
 const SKIN = ['#f6c9a0', '#c98a5a', '#8a5234', '#e8b07a', '#f0c8a8'], HAIR = ['#2a1e1e', '#5a3a24', '#a8442a', '#c9a060', '#8a8480'], CLOTH = { fishing: ['#3f5f7a', '#6a7d86', '#8a8f86'], shepherds: ['#8a7458', '#6f5c48', '#9a8a70'], woodcutters: ['#8a4438', '#5c6b48', '#7a5a3c'], miners: ['#5a5a58', '#6f5f4c', '#4d5560'], farmers: ['#8a7a4c', '#a0664a', '#6c7a58'], keeper: ['#2e4460'] };
@@ -40,7 +41,10 @@ export function residentsOf(places, poi) {
     list = [];
     for (let i = 0; i < n; i++) {
       const sq = [[-2.4, 1.6], [3.2, 1.2], [0.4, 3.2]][i], q = L.q || 0, [a, b] = q === 1 ? [sq[1], -sq[0]] : q === 2 ? [-sq[0], -sq[1]] : q === 3 ? [-sq[1], sq[0]] : sq;
-      list.push(make(i, L.specialty, { work: L.work[i], home: homes[i].door, square: [Math.floor(poi.x) + a, Math.floor(poi.y) + b, 0], mid: [Math.floor(poi.x) + 0.5, Math.floor(poi.y)] }));
+      const who = make(i, L.specialty, { work: L.work[i], home: homes[i].door, square: [Math.floor(poi.x) + a, Math.floor(poi.y) + b, 0], mid: [Math.floor(poi.x) + 0.5, Math.floor(poi.y)] });
+      // (their day with more in it: a meal at the doorstep, the market at the stall; hamletlife.js)
+      if (LIVELY) { Object.assign(who.stops, lifeStops(i, homes[i], L.trader, who.stops.mid)); who.mday = marketDay(poi); }
+      list.push(who);
     }
   } else if (poi.kind === 'faro' && poi.form && poi.lived) {
     const door = [poi.x + 2.2, poi.y + 3.5, 0], home = L?.homes?.[0]?.door || [poi.x, poi.y + 1.9];
@@ -53,13 +57,13 @@ export function residentsOf(places, poi) {
 export function stopAt(h, i = 0) { h -= i * 0.4; return h >= NIGHT[0] || h < NIGHT[1] ? 'home' : h < 13 ? 'work' : h < 14.5 ? 'home' : h < 19 ? 'work' : 'square'; }
 export function updateResidents(places, dt) {
   const g = places.game, p = g.player, h = g.days?.localHour ?? 12;
-  const B = g.brawl, D = g.deaths?.any() ? g.deaths : null;
+  const B = g.brawl, D = g.deaths?.any() ? g.deaths : null, wd = LIVELY ? weekdayOf(g.days?.realDay ?? 0) : -1;
   for (const list of places.folk?.values() || []) for (const [i, who] of (list || []).entries()) {
     if (B?.drive(who, dt)) continue;   // (in a fist fight, or lying dead of one: brawl.js moves them)
     // (dead of somebody's fists, deaths.js: nowhere until the next day; back, where their hour has them)
     if (D?.gone(who.fid)) { who.here = false; who.dead = true; who.hidden = false; who.down = null; who.vx = who.vy = 0; continue; }
     if (who.dead || who.hidden) { who.dead = who.hidden = false; who.at = null; }
-    const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = stopAt(h, i), to = who.stops[want];
+    const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = who.mday !== undefined ? lifeStop(h, i, who.mday === wd) : stopAt(h, i), to = who.stops[want];
     if (who.at === null || (far && who.at !== want)) { who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
     if (who.at !== want) { who.at = want; who.here = true; who.path = who.stops.mid && Math.hypot(who.x - to[0], who.y - to[1]) > 9 ? [who.stops.mid, to] : [to]; }
     if (who.hold > 0) {   // (stopped a moment to answer you: social.js reply; then back to how they stood: at a stop, its way, if not as before)
@@ -92,6 +96,7 @@ export async function talkTo(places, poi, who) {
   // (wanted, as this hamlet hears of it: wary of you, law.js wary)
   const wary = !line && g.law?.wary?.(poi.key) ? tList('law.folk.wary') : null;
   if (wary?.length) line = wary[n % wary.length];
+  else if (!line && LIVELY && (line = lifeLine(places, poi, who, n))) { /* (life here and elsewhere: hamletlife.js) */ }
   else if (!line && n % 3 === 0) {
     const q = places.nearest(poi.x, poi.y, ['torre', 'faro', 'templo', 'cueva', 'campamento', 'manantial', 'arbol', 'mina', 'barco'], 1200, new Set([...places.found, poi.key]));
     if (q) line = t('folk.rumour', { place: places.title(q), dir: t(`place.dir.${dirOf8(dxOf(q.x, poi.x), q.y - poi.y)}`) });
