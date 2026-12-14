@@ -209,6 +209,7 @@ export class Player extends Person {
     this.sleeping = false;             // (asleep in a bed: needs.js sleep sets it, rest.js stand clears it; st.zz)
     this.depth = 0;                    // lo hondo del agua donde está (0 en tierra)
     this.pond = 0;                     // m of a dell's pond's water over the feet, on foot (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
+    this.ice = 0;                      // m of a frozen pond's ice top over the ground under it: walked on there, as a floor (pondIce: needs.js; dells.js pondFrozen)
     this.bank = null;                  // en el agua junto a la pared de un canal, la altura de su borde (para salir de un salto)
     this.pushing = null;               // the wheelbarrow pushed (its model key: barrow.js); not saved
     this.driving = null;               // the cart driven (its model key: cart.js), and where it is: cartPose { x, y, yaw, roll } (its axle); not saved
@@ -421,6 +422,7 @@ export class Player extends Person {
     // no, se cae
     this.floor = near && !this.mount && !this.swim ? floorAt(this.x, this.y, near, this.z) : 0;
     if (!this.mount && !this.swim) { const f = scene?.upperFloor?.(this.x, this.y, this.z); if (f != null) this.floor = Math.max(this.floor, f); }   // (an upper floor one built: world/storey.js)
+    if (this.ice > this.floor) this.floor = this.ice;   // (a dell's pond frozen over: on its ice, at the water's level; inWater)
     // (half way up a builder's ladder: climbing, three/actors.js draws it)
     this.climbing = !!near && !this.mount && this.floor > 0.15 && this.floor < SCAFF_H - 0.08 && near.some(c => c.stair?.ladder && stairHeight(c.stair, this.x, this.y) !== null);
     this.tower = towerIn(near, this.x, this.y);
@@ -540,7 +542,10 @@ export class Player extends Person {
     } else this.swim = false;
     this.wading = !this.swim && d > 0;
     // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them; only wading, no swim)
-    this.pond = world && !d && !this.mount && !this.pose && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
+    // (frozen over, dells.js pondFrozen: no water over the feet, its ice walked on at the water's level, as a floor: update)
+    const under = world && !d && !this.mount && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
+    this.ice = under > 0 && this.pondIce?.(this.x, this.y) ? under : 0;
+    this.pond = this.pose || this.ice ? 0 : under;
     // La pared de un canal delante (a 0,9 m), si se está en el agua con lo cavado cerca: lo alto que está su borde (ver CLIMB;
     // la orilla de verdad, que sube poco a poco, no hace falta)
     const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (d >= WADE_CLIMB && !this.mount);
