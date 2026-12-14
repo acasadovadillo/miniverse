@@ -364,6 +364,12 @@ defineNames({ hammer: ITEMS.hammer }, 'item');
 // known, so a save with one loads with ?romper=0 too
 ITEMS.sledgehammer = { tool: 'sledgehammer', tier: 4, stack: 1, dur: 400 };
 defineNames({ sledgehammer: ITEMS.sledgehammer }, 'item');
+// Knives (ROADMAP FASE 4, knives.js): the hunting knife and the kitchen knife, forged at the anvil and sold by Bruno. Weapons
+// (weapon: what a stab takes) that are tools too (knife: gutting, fibre). Always known, so a save with one loads with
+// ?cuchillos=0 too. Names from the language files
+const KNIFE_ITEMS = { hunting_knife: { weapon: 2, knife: 1, stack: 1, dur: 180 }, kitchen_knife: { weapon: 1.5, knife: 1, stack: 1, dur: 110 } };
+Object.assign(ITEMS, KNIFE_ITEMS);
+defineNames(KNIFE_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

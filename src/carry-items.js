@@ -16,7 +16,7 @@ export const CARCASS_DAYS = 2;
 // kg each, where the rule by kind (weightOf) is not enough
 export const WEIGHT = {
   hacha_hierro: 1.8, pico_hierro: 2.5, guadana_hierro: 2, azada_hierro: 1.6, pala_hierro: 2.2, pala_llena: 8.2, hammer: 0.9,
-  regadera: 1, cana: 0.6, cana_fibra: 0.5, red: 0.4, arco: 1, flecha: 0.03, espada: 1.5, espada_oro: 2, brujula: 0.1, mapa: 0.05, mapa_vacio: 0.05, treasure_map: 0.05, sealed_letter: 0.02, small_parcel: 1, lasso: 1.2,
+  regadera: 1, cana: 0.6, cana_fibra: 0.5, red: 0.4, arco: 1, flecha: 0.03, espada: 1.5, espada_oro: 2, hunting_knife: 0.25, kitchen_knife: 0.2, brujula: 0.1, mapa: 0.05, mapa_vacio: 0.05, treasure_map: 0.05, sealed_letter: 0.02, small_parcel: 1, lasso: 1.2,
   madera: 2, tablas: 0.5, piedra: 1, cobre: 1.5, hierro: 1.5, oro: 1.5, lingote_cobre: 1, lingote_hierro: 1, lingote_oro: 1.2, carbon: 0.3,
   fibra: 0.02, cuerda: 0.05, tela: 0.2, cuero: 0.5, piel: 1, lana: 0.1, lana_fina: 0.1, angora: 0.05, fieltro: 0.2, heno: 0.3, straw: 0.1, harina: 0.5,
   hueso: 0.3, manteca: 0.3, plumas: 0.02, asta: 1, colmillo: 0.2, frasco: 0.2, glass: 1, cloche: 1.5, baba: 0.1, calavera: 1, abono: 1, manure: 1,
@@ -132,7 +132,7 @@ export const VOLUME = {
   nata: 0.5, queso: 0.6, queso_cabra: 0.6, mantequilla: 0.25, miel: 0.5, estofado: 1, calabaza: 8, cabbage: 2.5, potato: 0.2, garlic: 0.05, broad_bean: 0.02,
   trigo: 0.5, grain_sack: 0.6, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
   hacha_hierro: 3, pico_hierro: 4, guadana_hierro: 9, azada_hierro: 4, pala_hierro: 5, pala_llena: 9, hammer: 0.8, regadera: 8, cana: 3, cana_fibra: 3,
-  red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, landing_net: 6,
+  red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, hunting_knife: 0.4, kitchen_knife: 0.5, landing_net: 6,
   brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, treasure_map: 0.1, sealed_letter: 0.05, small_parcel: 1.2, lasso: 2, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
   caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
   hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4,

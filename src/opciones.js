@@ -142,7 +142,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null };
+// Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)
 // Illness from raw food and dirty water (ROADMAP FASE 3 «Supervivencia realista», src/nutrition.js rawRisk, src/needs.js foulAt): enfermar (?enfermar=0: raw meat a flat 35 % and eggs safe, as before; still water from a swamp, pond or lake never makes you ill, canteens carry no foul water and nothing is boiled at a fire; soups and potions do not ease a sickness). Local, per player

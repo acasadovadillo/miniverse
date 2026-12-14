@@ -90,6 +90,9 @@ export function bakeStowed(model, kind) {
     parts.push(withMetal(g, o.material.metalness > 0.3 ? 1 : 0));
   });
   if (kind === 'espada') parts.push(...scabbardParts());
+  // (a knife's leather sheath, over its blade: where toolModel says the blade is)
+  const kb = kind === 'knife' && model.userData.blade;
+  if (kb) parts.push(box(LEATHER, kb[0], kb[2], -0.011, kb[1], kb[3], 0.011, 0.006), box(LEATHER_DARK, kb[0] - 0.002, kb[2] + 0.025, -0.013, kb[1] + 0.002, kb[2] + 0.04, 0.013, 0.004));
   const geo = mergeParts(parts);
   if (LONG.has(kind)) geo.scale(LONG_SCALE, LONG_SCALE, LONG_SCALE);
   geo.computeBoundingBox();
@@ -201,6 +204,8 @@ function spotMatrix(s, geo, fit, belt, bag, pose) {
       order = 'XYZ';
       // (the hammer in its loop: the head on the belt, the handle hanging, a little back)
       if (s.kind === 'hammer') { pos = [belt.w + 0.045, 0.02, 0.0]; rot = [crouch ? 1.05 : 0.38, Math.PI / 2, 0]; anchor = hi - 0.035; break; }
+      // (a knife in its sheath, the handle up, hung at its guard from the belt, a little back: as the sword, shorter)
+      if (s.kind === 'knife') { pos = [belt.w + 0.04, 0.01, 0.02]; rot = [crouch ? 1.0 : 0.35, Math.PI / 2, Math.PI]; anchor = 0.062; break; }
       pos = [belt.w + 0.06, 0.03, 0.01]; rot = [crouch ? 1.25 : 0.75, Math.PI / 2, Math.PI]; anchor = 0.1; break;
     case 'hipR':
       order = 'XYZ';
@@ -208,6 +213,7 @@ function spotMatrix(s, geo, fit, belt, bag, pose) {
       if (s.kind === 'regadera') { pos = [-(belt.w - 0.02), 0.04, belt.back - 0.09]; rot = [0, Math.PI / 2, 0]; anchor = hi; }
       // (the axe through the belt, the head just over it and the edge back, the handle tilted back: clear of the thigh)
       else if (s.kind === 'hammer') { pos = [-(belt.w + 0.045), 0.02, 0.0]; rot = [crouch ? 1.05 : 0.38, Math.PI / 2, 0]; anchor = hi - 0.035; }
+      else if (s.kind === 'knife') { pos = [-(belt.w + 0.04), 0.01, 0.02]; rot = [crouch ? 1.0 : 0.35, Math.PI / 2, Math.PI]; anchor = 0.062; }
       else { pos = [-(belt.w + 0.05), 0.02, 0.0]; rot = [crouch ? 1.25 : 0.65, Math.PI / 2, 0]; anchor = hi - 0.02; }
       break;
     default: pos = [0, 0, 0]; rot = [0, 0, 0];

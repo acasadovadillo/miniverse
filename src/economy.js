@@ -30,6 +30,8 @@ const BASE = {
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
   // The hunt (Plan R3-4): what Rosa gives for Paco's things, far below what he asks for the call
   deer_call: 90, hunting_horn: 70,
+  // Knives (knives.js): what Rosa gives, below what Bruno asks
+  hunting_knife: 45, kitchen_knife: 30,
   // The legends' trophies (legendtrophy.js): far above any ordinary hide, antlers or tusks; mounted, or made a rug, more still
   legend_stag_hide: 400, legend_boar_hide: 300, legend_stag_head: 600, legend_boar_head: 450, legend_stag_mount: 950, legend_boar_mount: 750, legend_stag_rug: 700, legend_boar_rug: 550,
   // Tackle (Plan R1-2): all of it sells for less than Lía asks
@@ -146,6 +148,8 @@ export const SHOPS = {
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
 };
+// Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)
+if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
 
 // ---------- no resale for profit ----------
 // The discounts that lower a stall's price (ui/shop.js discount): the reputation's (k, the buyer's own: reputation.js buyFactor),

@@ -2632,6 +2632,11 @@ const HAMMER_CHEEK = sh => { sh.moveTo(-0.03, -0.021); sh.lineTo(0.026, -0.021);
 const HAMMER_CLAW = sh => { sh.moveTo(-0.026, 0.025); sh.quadraticCurveTo(-0.08, 0.03, -0.122, -0.026); sh.lineTo(-0.114, -0.031); sh.quadraticCurveTo(-0.076, 0.004, -0.026, -0.016); sh.lineTo(-0.026, 0.025); };
 const HOE = sh => { sh.moveTo(-0.075, 0); sh.lineTo(0.075, 0); sh.lineTo(0.06, 0.13); sh.lineTo(-0.06, 0.13); sh.lineTo(-0.075, 0); };
 const BLADE = sh => { sh.moveTo(-0.028, 0); sh.lineTo(0.028, 0); sh.lineTo(0.028, 0.47); sh.lineTo(0, 0.56); sh.lineTo(-0.028, 0.47); sh.lineTo(-0.028, 0); };
+// The knives (knives.js), their edge to x+ as an axe's: the hunting knife's clip point with its curved belly, and the kitchen
+// knife's broad chef's blade, straight along the edge until it sweeps up to the point. KNIFE_BLADE: [x0, x1, length] of each
+const HUNT_BLADE = sh => { sh.moveTo(-0.011, 0); sh.lineTo(0.015, 0); sh.lineTo(0.016, 0.075); sh.quadraticCurveTo(0.017, 0.125, -0.004, 0.145); sh.lineTo(-0.009, 0.118); sh.lineTo(-0.011, 0.1); sh.lineTo(-0.011, 0); };
+const CHEF_BLADE = sh => { sh.moveTo(-0.008, 0); sh.lineTo(0.03, 0); sh.lineTo(0.03, 0.095); sh.quadraticCurveTo(0.029, 0.165, -0.006, 0.19); sh.lineTo(-0.008, 0.18); sh.lineTo(-0.008, 0); };
+const KNIFE_BLADE = { hunting_knife: [-0.011, 0.016, 0.145], kitchen_knife: [-0.008, 0.03, 0.19] };
 // La pala: la hoja con los hombros rectos (donde se pisa) y la punta redondeada, y su filo, una franja a lo largo de la punta
 const SPADE = sh => { sh.moveTo(-0.03, -0.035); sh.lineTo(0.03, -0.035); sh.lineTo(0.105, 0.012); sh.lineTo(0.115, 0.19); sh.quadraticCurveTo(0.105, 0.285, 0, 0.31); sh.quadraticCurveTo(-0.105, 0.285, -0.115, 0.19); sh.lineTo(-0.105, 0.012); sh.lineTo(-0.03, -0.035); };
 const SPADE_EDGE = sh => { sh.moveTo(0.115, 0.19); sh.quadraticCurveTo(0.105, 0.285, 0, 0.31); sh.quadraticCurveTo(-0.105, 0.285, -0.115, 0.19); sh.lineTo(-0.1, 0.19); sh.quadraticCurveTo(-0.09, 0.27, 0, 0.292); sh.quadraticCurveTo(0.09, 0.27, 0.1, 0.19); sh.lineTo(0.115, 0.19); };
@@ -2738,7 +2743,7 @@ export function toolModel(id) {
     at(G.ball, grip, [0, -0.1, 0], [0, 0, 0], [r * 1.4, r * 1.1, r * 1.4]);
     return len - 0.1;   // dónde acaba
   };
-  const kind = def.weapon ? 'espada' : def.tool;
+  const kind = def.knife ? 'knife' : def.weapon ? 'espada' : def.tool;
   if (kind === 'hacha') {
     const top = haft(0.62), y = top - 0.07;
     at(profile('axe', AXE, 0.034), head, [0.012, y, 0]);
@@ -2798,6 +2803,25 @@ export function toolModel(id) {
     at(G.cyl, brass, [0, 0.075, 0], [0, 0, 0], [0.1, 0.022, 0.028]);
     for (const sx of [-1, 1]) at(G.ball, brass, [sx * 0.1, 0.075, 0], [0, 0, 0], 0.02);
     at(profile('blade', BLADE, 0.008, 0.006), head, [0, 0.085, 0]);
+  } else if (kind === 'knife') {
+    // A knife (knives.js): the hand on its handle, the blade drawn from a guard (the hunting knife's, of brass, on a handle of
+    // stained wood) or a steel bolster (the kitchen knife's, a flat black handle with two rivets). userData.blade: where the
+    // blade is, for its sheath at the hip (kit3d.js bakeStowed)
+    const chef = id === 'kitchen_knife', [x0, x1, len] = KNIFE_BLADE[chef ? 'kitchen_knife' : 'hunting_knife'], y0 = 0.064;
+    if (chef) {
+      const black = M('#241a14'), steel = M('#c8ccd2', { metalness: 0.7, roughness: 0.3 });
+      at(new THREE.BoxGeometry(0.026, 0.115, 0.016), black, [0.009, -0.002, 0]);
+      at(new THREE.BoxGeometry(0.036, 0.012, 0.014), steel, [0.011, 0.058, 0]);
+      for (const y of [-0.03, 0.025]) at(new THREE.CylinderGeometry(0.0035, 0.0035, 0.018, 6), steel, [0.009, y, 0], [Math.PI / 2, 0, 0]);
+      at(profile('chefBlade', CHEF_BLADE, 0.002, 0.001), head, [0, y0, 0]);
+    } else {
+      const brass = M('#8a6a3a', { metalness: 0.6, roughness: 0.35 });
+      at(new THREE.CylinderGeometry(0.0125, 0.0145, 0.11, 8), M('#5a3a22'), [0, 0, 0]);
+      at(G.ball, brass, [0, -0.06, 0], [0, 0, 0], 0.016);
+      at(new THREE.BoxGeometry(0.05, 0.01, 0.018), brass, [0.002, 0.059, 0]);
+      at(profile('huntBlade', HUNT_BLADE, 0.003, 0.0015), head, [0, y0, 0]);
+    }
+    g.userData.blade = [x0 - 0.006, x1 + 0.006, y0 - 0.004, y0 + len + 0.01];
   } else if (kind === 'regadera') {
     // Se lleva colgando del asa: el cuerpo, el caño con su alcachofa y el asa
     const tin = M('#7a9ab0', { metalness: 0.55, roughness: 0.35 }), dark = M('#5a7a8e', { metalness: 0.5, roughness: 0.4 });

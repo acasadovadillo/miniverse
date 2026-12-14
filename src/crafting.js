@@ -17,6 +17,7 @@ export function repairMat(id) {
   if (def.metal) return `lingote_${def.metal}`;
   if (id === 'espada') return 'lingote_hierro';
   if (id === 'espada_oro') return 'lingote_oro';
+  if (def.knife) return 'lingote_hierro';   // (the knives: knives.js)
   if (def.tool === 'cana' || def.tool === 'red') return 'cuerda';
   return def.tool ? 'lingote_hierro' : null;
 }

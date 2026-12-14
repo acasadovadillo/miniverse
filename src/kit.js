@@ -21,6 +21,7 @@ export const KIT_SPOTS = {
   red: ['backB', 'backA'],
   regadera: ['hipR'],
   hammer: ['hipL', 'hipR'],
+  knife: ['hipR', 'hipL'],   // (a knife in its sheath on the belt: knives.js)
 };
 export const BACK_SPOTS = new Set(['backA', 'backB', 'quiver', 'bagSide']);   // (hang from the chest bone; the rest from the hip)
 export const MAX_TOOLS = 4;
@@ -34,7 +35,7 @@ const EMPTY = Object.freeze([]);
 // The kind of a tool (null: it is not one). The shovel full of earth is a shovel
 export function kindOf(id) {
   const d = id && ITEMS[id];
-  return !d ? null : d.bow ? 'arco' : d.weapon ? 'espada' : KIT_SPOTS[d.tool] ? d.tool : null;
+  return !d ? null : d.bow ? 'arco' : d.knife ? 'knife' : d.weapon ? 'espada' : KIT_SPOTS[d.tool] ? d.tool : null;
 }
 // Everything you carry that shows: one id per kind in slot order (the one in hand too, so nothing moves when you switch),
 // and the arrows last ('flecha', or 'flecha:6' with ten or more: six feathers in the quiver instead of three). It only

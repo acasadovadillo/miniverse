@@ -28,6 +28,7 @@ import { t, noun } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { keys, HOLD_X } from './input.js';
 import { EVENT } from './senses.js';
+import { bestKnife } from './knives.js';
 
 // The trees that leave a log when felled (cactus and bushes, as before)
 const LOG_TREES = new Set(['oak', 'pine', 'snowPine', 'fruit', 'pear', 'cherry', 'swampTree', 'palm']);
@@ -44,7 +45,8 @@ const COOLDOWN = 0.32;         // (as gather.js: between two blows)
 const SAY_RUN = 10;            // seconds between two "too loaded to run"
 const MINE_FIRST = 3;          // seconds a felled log or a hunted carcass is only for whoever got it (as the drops: live.js)
 const OLD_WARN_AFTER = 2.5;    // seconds of play with the world in sight before the notice of an old game carrying too much
-const GUT_S = 6, GUT_AWAY = 0.35;   // s it takes to gut a carcass; moving this far from where you began leaves it
+const GUT_S = 6, GUT_AWAY = 0.35;   // s it takes to gut a carcass (with the bare hands: a knife carried, less, knives.js); moving this far from where you began leaves it
+const KNIFE_WEAR = 2;                // uses a knife wears gutting a carcass (butchering one: 1)
 const PICK_KEEP = 60;          // (seconds a note of who got it stays in its chunk: older ones go when another is written)
 const HANDS_SLOW = 0.85;       // the speed with a thing that goes in no bag in the hands (a lamp, a rug, a picture)
 const SACK_AFTER = 3;          // seconds of play with the world in sight before what did not fit goes down in a sack
@@ -299,7 +301,7 @@ export class Carry {
     this.held = null;        // the id of what the arms carry (a key of BULKY), or null
     this.day = null;         // (a carcass: the day it was hunted, so it keeps rotting on the ground: see today)
     this.cq = null;          // (a hunted carcass: its record, quality.js)
-    this.gutting = null;     // ({ k, tile, o, sc, x, y, t, beat }: gutting one, see gut)
+    this.gutting = null;     // ({ k, tile, o, sc, x, y, t, beat, need }: gutting one, see gut)
     this.owner = null;       // (the player it belongs to: a new game does not get the last one's)
     this.splits = new Map(); // the axe blows each log on the ground has had
     this.saidAt = -1e9; this.rotAt = 0; this.oldWarn = false; this.oldWarnIn = 0; this.level = 0; this.shownKg = 0; this.shownUntil = 0; this.runSaidAt = -1e9; this.runWas = false;
@@ -544,9 +546,9 @@ export class Carry {
     const why = this.cantTake();
     if (why) return { text: why, run: () => { this.say(why); Audio.error(); } };
     const q = BULKY[id].prey ? this.cqAt(o.tile) : null, G = this.gutting;
-    if (G && G.k === String(o.tile) && G.sc === this.game.scene) return { text: t('carry.gutting', { item }), run: () => {}, alt: { text: t('carry.gut'), hold: GUT_S, run: () => {} } };
+    if (G && G.k === String(o.tile) && G.sc === this.game.scene) return { text: t('carry.gutting', { item }), run: () => {}, alt: { text: t('carry.gut'), hold: G.need || GUT_S, run: () => {} } };
     const text = q ? t('carry.carry_stars', { item, stars: starText(starsOf(q, this.now())), kg: kgOf(id, q) }) : t('carry.shoulder', { item });
-    return { text, run: () => this.take(o), alt: BULKY[id].sack ? { text: t('carry.sack_empty'), hold: HOLD_X, run: () => this.emptySack(o) } : !BULKY[id].prey ? null : q && !q[1] ? { text: t('carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) } };
+    return { text, run: () => this.take(o), alt: BULKY[id].sack ? { text: t('carry.sack_empty'), hold: HOLD_X, run: () => this.emptySack(o) } : !BULKY[id].prey ? null : q && !q[1] ? { text: t(bestKnife(this.game.inv) ? 'carry.gut_knife' : 'carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) } };
   }
   // Phase 4: an empty sack filled with SACK_N of what you have most of, at the water mill or the silo (X held; null: no)
   sackFill(o) {
@@ -643,7 +645,8 @@ export class Carry {
     const dx = o.x - p.x, dy = o.y - p.y, l = Math.hypot(dx, dy);
     p.stop();
     if (l > 0.05) { p.face = { x: dx / l, y: dy / l }; p.dir = [dx, dy]; }
-    this.gutting = { k: String(o.tile), tile: o.tile, o, sc: g.scene, x: p.x, y: p.y, t: 0, beat: 0, crouch: !!p.crouch };
+    // (need: the seconds it takes, less with a knife carried: knives.js)
+    this.gutting = { k: String(o.tile), tile: o.tile, o, sc: g.scene, x: p.x, y: p.y, t: 0, beat: 0, crouch: !!p.crouch, need: bestKnife(g.inv)?.k.gut || GUT_S };
     p.crouch = true;   // (st.cr shows it to the others)
   }
   gutTick(dt) {
@@ -656,8 +659,8 @@ export class Carry {
     G.t += dt;
     if (!p.emote && g.social?.canEmote?.(p)) g.social.emote(p, 'scrub');   // (both hands at work)
     if ((G.beat -= dt) <= 0) { G.beat = 1.1; Audio.noiseHit(260, 0.12, 0.12); g.gather.chips(G.o.x, G.o.y, 'dirt', 3); }
-    hud.promptHold('X', Math.min(1, G.t / GUT_S));
-    if (G.t < GUT_S) return;
+    hud.promptHold('X', Math.min(1, G.t / G.need));
+    if (G.t < G.need) return;
     hud.promptHold('X', 1, true);
     this.gutting = null; p.crouch = G.crouch;
     const now = Math.round(this.now()), r = [...q];
@@ -667,6 +670,7 @@ export class Carry {
     if (P) P[String(at)] = now;
     if (G.sc === g.world) { const c = v => Math.floor(v / CHUNK); g.world.touch(c(G.tile[0]), c(G.tile[1])); if (c(at[0]) !== c(G.tile[0]) || c(at[1]) !== c(G.tile[1])) g.world.note(c(at[0]), c(at[1])); } else G.sc.touched?.();
     g.body?.butchered();
+    this.knifeWear(G.need < GUT_S ? KNIFE_WEAR : 0);
     Audio.noiseHit(180, 0.2, 0.35);
     const s = starsOf(r, now), why = s < 3 ? whyOf(r, now) : '';
     g.gather.float(`${starText(s)} ${t(`hunt.quality.${s}`)}${why ? ` · ${t(`hunt.quality.why.${why}`)}` : ''}`, '#ffe08a');
@@ -689,8 +693,14 @@ export class Carry {
     g.huntcode?.used(cq);   // (a clean kill, used: huntcode.js)
     g.gather.chips(o.x, o.y, 'dirt', 14);
     g.body?.butchered();
+    this.knifeWear(1);
     Audio.noiseHit(180, 0.2, 0.35);
     g.onSave?.();
+  }
+  // The knife carried wears n uses with the field's work (knives.js; none carried, or ?cuchillos=0: nothing)
+  knifeWear(n) {
+    const g = this.game;
+    for (let i = 0; i < n; i++) { const k = bestKnife(g.inv); if (!k) return; g.gather.wearOut(k.slot); }
   }
   // Q (only Q: E always does what it says, never drops it): put it down in front, or on the tile the cursor points at if
   // it is close

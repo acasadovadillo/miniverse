@@ -23,6 +23,7 @@ import { t as tr } from './i18n.js';   // (as tr: t is the target in many places
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave } from './groundsave.js';
+import { knifeOf } from './knives.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -404,7 +405,8 @@ export class Gathering {
     this.swingItem = tool ? held.id : null;
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
     if (tool === 'pala' && !(t?.shovel && t.ok)) return this.noDig(t);
-    const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? rule.hand : 0;
+    // (a knife in the hand cuts a bush's fibre at one go, where the bare hand pulls twice: knives.js)
+    const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? (rule.hand > 1 && knifeOf(held?.id) && rule.drops?.some(([id]) => id === 'fibra') ? 1 : rule.hand) : 0;
     if (o && !hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
     // (facing what it hits: the tree, the rock, the tile. Plan U2)
     if (o) this.faceUse(o.x, o.y); else if (t?.tile && (tool === 'azada' || tool === 'pala' || t.grass)) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);

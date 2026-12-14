@@ -6214,5 +6214,10 @@
  "laundry.state.clean": "clean",
  "laundry.state.worn": "worn a while",
  "laundry.state.dirty": "dirty",
- "laundry.state.filthy": "filthy"
+ "laundry.state.filthy": "filthy",
+ "item.hunting_knife": "Hunting knife",
+ "item.hunting_knife.desc": "A short steel blade with a brass guard. In the hand, quick stabs at close range: faster than the sword but weaker. Carried, you gut a carcass in half the time; in the hand, it cuts a bush's fibre at one go. Wears with use; mended at the anvil with iron.",
+ "item.kitchen_knife": "Kitchen knife",
+ "item.kitchen_knife.desc": "A broad chef's blade on a black handle. Quick but weak as a weapon, with the shortest reach. Carried, you gut a carcass faster than with your bare hands; in the hand, it cuts fibre at one go. Wears with use; mended at the anvil with iron.",
+ "carry.gut_knife": "Gut it with the knife"
 }

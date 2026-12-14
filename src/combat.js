@@ -19,6 +19,8 @@ import { Nutrition } from './nutrition.js';
 import { Hygiene } from './hygiene.js';
 import { Mind } from './mind.js';
 import { Cold } from './cold.js';
+import { knifeOf } from './knives.js';
+import { distOf } from './world/planet.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
@@ -248,12 +250,15 @@ export class Combat {
   target(p, held, def) {
     if (!this.monsters?.length || def?.lure) return null;   // (the rattle in the hand: the click throws it, missions/strongbox.js)
     // (en primera persona, a la que está en la cruceta)
-    const g = this.game, aim = aimCenter() && g.mouse ? g.aimed() : null, m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p);
+    // (a knife reaches less: knives.js; one aimed at beyond it is a stab into the air)
+    const g = this.game, k = knifeOf(def && held?.id), aim = aimCenter() && g.mouse ? g.aimed() : null;
+    let m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p, k?.reach);
+    if (m && k && distOf(m.x, m.y, p.x, p.y) > k.reach + 0.3) m = null;   // (the world's creatures, across the seam too)
     if (!m && !def?.weapon) return null;
     return { tile: null, ok: true, auto: true, label: m ? `Atacar (${m.def.name.toLowerCase()})` : 'Atacar', use: () => this.attack(m, def) };
   }
-  inFront(p) {
-    let best = null, bd = 1.6;
+  inFront(p, reach = 1.6) {
+    let best = null, bd = reach;
     for (const m of this.monsters) {
       const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
       if (d < bd && (dx * p.face.x + dy * p.face.y) / (d || 1) > 0.2) { bd = d; best = m; }
@@ -263,8 +268,8 @@ export class Combat {
   // El gesto de pegar, acierte o no: on the click; the swish and what the blow does (run) when the weapon gets there, as a
   // tool's (gather.js strikeAt, plan U1)
   swing(run) {
-    const g = this.game, h = g.inv.held?.id, def = h && ITEMS[h];
-    g.gather.cooldown = 0.38;
+    const g = this.game, h = g.inv.held?.id, def = h && ITEMS[h], k = knifeOf(h);
+    g.gather.cooldown = k ? k.cool * (g.gather.tired?.() ? 1.5 : 1) : 0.38;   // (a knife's stab, quicker; with no stamina, slower: knives.js)
     g.gather.strikeAt(def && (def.weapon || def.tool) ? h : null, () => { Audio.swish(); run?.(); });
   }
   // Un golpe que acierta: lo que cuesta y cuánto pega (con filo, y con la poción de fuerza, más). slot: what was in the hand

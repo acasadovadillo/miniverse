@@ -6544,5 +6544,10 @@
  "laundry.state.clean": "limpia",
  "laundry.state.worn": "usada",
  "laundry.state.dirty": "sucia",
- "laundry.state.filthy": "mugrienta"
+ "laundry.state.filthy": "mugrienta",
+ "item.hunting_knife": "Cuchillo de monte",
+ "item.hunting_knife.desc": "Una hoja corta de acero con guarda de latón. En la mano, cuchilladas rápidas de cerca: más rápido que la espada, pero más flojo. Si lo llevas, destripas una pieza en la mitad de tiempo; en la mano, corta la fibra de un arbusto de una vez. Se gasta con el uso; se repara en el yunque con hierro.",
+ "item.kitchen_knife": "Cuchillo de cocina",
+ "item.kitchen_knife.desc": "Una hoja ancha de cocinero con mango negro. Rápido pero flojo como arma, y el de menos alcance. Si lo llevas, destripas una pieza antes que a mano; en la mano, corta la fibra de una vez. Se gasta con el uso; se repara en el yunque con hierro.",
+ "carry.gut_knife": "Destriparla con el cuchillo"
 }

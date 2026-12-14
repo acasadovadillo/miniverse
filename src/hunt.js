@@ -35,6 +35,7 @@ import { woundsOn, trailKey } from './wildlife.js';
 import { scaleOf, nameKey } from './herds.js';
 import { t, noun } from './i18n.js';
 import { legendOf } from './legendtrophy.js';
+import { knifeOf } from './knives.js';
 
 const HEAL_AFTER = 30000, HURT = 0.4, PANIC = 2.5, SCARED = 5;
 const r2 = v => Math.round(v * 100) / 100;
@@ -93,12 +94,13 @@ export class Hunt {
   // ¿Se le puede pegar? (los de otra persona, no)
   canHit(e, who = me()) { return !!PREY[e.type] && !e.drove && !(e.owner && e.owner !== who); }
   // A quién se le pegaría ahora: al que está bajo el cursor (o, sin ratón y con un arma, al que está delante)
-  prey(p, def) {
+  // (a knife reaches less: knives.js; an animal aimed at beyond its reach is not offered)
+  prey(p, def, k = null) {
     const g = this.game;
     if (g.scene !== g.world) return null;
-    if (g.mouse) { const aim = g.aimed(); return (aim?.kind === 'animal' || aim?.kind === 'wild') && this.canHit(aim.e) ? aim.e : null; }
+    if (g.mouse) { const aim = g.aimed(); return (aim?.kind === 'animal' || aim?.kind === 'wild') && this.canHit(aim.e) && !(k && distOf(aim.e.x, aim.e.y, p.x, p.y) > k.reach + 0.5) ? aim.e : null; }
     if (!def?.weapon) return null;
-    let best = null, bd = 1.8;
+    let best = null, bd = k ? k.reach + 0.2 : 1.8;
     for (const e of [...g.ranch.animals, ...g.wildlife.list]) {
       if (e.inside || e.rider || !this.canHit(e)) continue;
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
@@ -108,7 +110,7 @@ export class Hunt {
   }
   target(p, held, def) {
     if (def?.food || def?.heal || def?.buff || def?.lure) return null;   // (con comida en la mano, el clic es para comer; with the rattle, to throw it)
-    const e = this.prey(p, def);
+    const e = this.prey(p, def, knifeOf(def && held?.id));
     if (!e) return null;
     return { tile: null, ok: true, auto: true, prey: e, label: t('hunt.attack', { target: e.name || kindNoun(e) }), use: () => this.hit(e, def) };
   }
