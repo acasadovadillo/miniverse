@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion } from '../opciones.js';
@@ -60,6 +60,12 @@ export const settingsRows = {
     // no row, none). R: back to what the people's quality brings (the presets set it too)
     { id: 'refl', group: G + 'graphics', key: 'refl', values: vals('refl', ...Object.keys(REFL_SIZE)), get: () => reflOf(Settings.v),
       onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && new URLSearchParams(location.search).get('q') !== 'low' },
+    // Quality levels (?gradacion=0: no rows, as before): how much grass (new chunks take it as they are built) and how far the
+    // sun's shadows reach. R: back to what the people's quality brings (the presets set them too)
+    { id: 'grass', group: G + 'graphics', key: 'grass', values: vals('grass', ...Object.keys(GRASS_Q)), get: () => grassOf(Settings.v),
+      onReset: () => { delete Settings.v.grass; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
+    { id: 'shadow_dist', group: G + 'graphics', key: 'shadowDist', values: vals('shadow_dist', ...Object.keys(SHADOW_K)), get: () => shadowOf(Settings.v),
+      onReset: () => { delete Settings.v.shadowDist; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('gradacion') },
     { id: 'fps_cap', group: G + 'graphics', key: 'fpsCap', values: FPS_CAPS.map(n => [n, n ? () => t(R + 'fps_cap.n', { n }) : R + 'fps_cap.off']), get: () => (FPS_CAPS.includes(+Settings.v.fpsCap) ? +Settings.v.fpsCap : 0), show: MENU },
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves

@@ -6784,5 +6784,15 @@
  "gui.settings.row.refl.off": "Off",
  "gui.settings.row.refl.low": "Low (64)",
  "gui.settings.row.refl.high": "High (128)",
- "gui.settings.desc.refl": "What is near shows in glass, metal, car paint and water. Off costs nothing; Low is cheap, High is sharper and costs a little more on weak graphics."
+ "gui.settings.desc.refl": "What is near shows in glass, metal, car paint and water. Off costs nothing; Low is cheap, High is sharper and costs a little more on weak graphics.",
+ "gui.settings.row.grass": "Grass",
+ "gui.settings.row.grass.few": "Sparse",
+ "gui.settings.row.grass.normal": "Normal",
+ "gui.settings.row.grass.lots": "Lush",
+ "gui.settings.desc.grass": "How much grass grows on the ground and how far its blades stay full. Sparse is lighter on modest graphics and phones; it shows as the land around you is redrawn.",
+ "gui.settings.row.shadow_dist": "Shadow distance",
+ "gui.settings.row.shadow_dist.near": "Near",
+ "gui.settings.row.shadow_dist.normal": "Normal",
+ "gui.settings.row.shadow_dist.far": "Far",
+ "gui.settings.desc.shadow_dist": "How far around you the sun casts shadows. Near is a little cheaper and sharper; Far reaches further, a little softer."
 }

@@ -51,16 +51,28 @@ export const padDead = k => { const v = +Settings.v[k], r = PAD_DEAD[k]; return 
 export const REFL_SIZE = { off: 0, low: 64, high: 128 };
 const REFL_OF_PEOPLE = { performance: 'off', balanced: 'low', quality: 'high' };
 export const reflOf = v => (typeof v.refl === 'string' && Object.hasOwn(REFL_SIZE, v.refl) ? v.refl : REFL_OF_PEOPLE[v.people] || 'low');
+// Quality levels (ROADMAP «Niveles de calidad»; ?gradacion=0: none of these, as before): grass, how much of it ('few': about half
+// the grassy tiles keep their tuft, read when a chunk's grass is next built, three/nature3d.js buildGround; dens), and how soon
+// the far tufts thin (lod: GRASS.lodK, three/world3d.js updateGrass, at once); shadowDist, how far round the view the sun's
+// shadows reach (shadowK: the shadow zone's half side, three/engine.js). Their own rows (ui/settings.js); the presets set them
+// (few/near on Low, normal on Medium, lots/far on High); never chosen (a device from before), they follow the people's quality
+const QUALITY = !apagada('gradacion');
+export const GRASS_Q = { few: { dens: 0.55, lod: 1.3 }, normal: { dens: 1, lod: 1 }, lots: { dens: 1, lod: 0.8 } };
+export const SHADOW_K = { near: 0.75, normal: 1, far: 1.2 };
+const GRASS_OF_PEOPLE = { performance: 'few', balanced: 'normal', quality: 'lots' }, SHADOW_OF_PEOPLE = { performance: 'near', balanced: 'normal', quality: 'far' };
+export const grassOf = v => (typeof v.grass === 'string' && Object.hasOwn(GRASS_Q, v.grass) ? v.grass : GRASS_OF_PEOPLE[v.people] || 'normal');
+export const shadowOf = v => (typeof v.shadowDist === 'string' && Object.hasOwn(SHADOW_K, v.shadowDist) ? v.shadowDist : SHADOW_OF_PEOPLE[v.people] || 'normal');
 export const VIEW_K = { near: 0.7, normal: 1, far: 1.25 };
 export const FPS_CAPS = [30, 60, 0];
 // The graphics presets: what each sets (ui/settings.js shows «Custom» when the three do not match one)
 export const PRESETS = { low: { scale: 3, people: 'performance', viewDist: 'near' }, medium: { scale: 'auto', people: 'balanced', viewDist: 'normal' }, high: { scale: 1, people: 'quality', viewDist: 'far' } };
 if (BLOOM) { PRESETS.low.bloom = 'off'; PRESETS.medium.bloom = 'soft'; PRESETS.high.bloom = 'normal'; }
 if (REFL && MENU) { PRESETS.low.refl = 'off'; PRESETS.medium.refl = 'low'; PRESETS.high.refl = 'high'; }
+if (QUALITY && MENU) { Object.assign(PRESETS.low, { grass: 'few', shadowDist: 'near' }); Object.assign(PRESETS.medium, { grass: 'normal', shadowDist: 'normal' }); Object.assign(PRESETS.high, { grass: 'lots', shadowDist: 'far' }); }
 // The bloom in use: anything unknown reads 'soft' (the Medium one)
 const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0 };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -85,7 +97,7 @@ export const Settings = {
   // The graphics preset that matches scale, people and viewDist now, or null (custom)
   get preset() {
     const v = this.v, vd = VIEW_K[v.viewDist] ? v.viewDist : 'normal', pp = ['performance', 'quality'].includes(v.people) ? v.people : 'balanced';
-    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom)) && (!P.refl || P.refl === reflOf(v))) return id;
+    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd && (!BLOOM || P.bloom === bloomOf(v.bloom)) && (!P.refl || P.refl === reflOf(v)) && (!P.grass || P.grass === grassOf(v)) && (!P.shadowDist || P.shadowDist === shadowOf(v))) return id;
     return null;
   },
   setPreset(id) {
@@ -115,6 +127,7 @@ export const Settings = {
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
     GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
     GFX.refl = !REFL ? 0 : MENU ? REFL_SIZE[reflOf(v)] : REFL_PX[v.people] ?? REFL_PX.balanced;
+    { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; }
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx });   // (off: as loud as the effects, as before)
     Music.enabled = v.musicOn;

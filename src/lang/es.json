@@ -7129,5 +7129,15 @@
  "gui.settings.row.refl.off": "No",
  "gui.settings.row.refl.low": "Bajos (64)",
  "gui.settings.row.refl.high": "Altos (128)",
- "gui.settings.desc.refl": "Lo que hay cerca se refleja en cristales, metal, la pintura de los coches y el agua. Sin ellos no cuesta nada; Bajos apenas cuesta y Altos se ven más nítidos, pero cuestan algo más en gráficas modestas."
+ "gui.settings.desc.refl": "Lo que hay cerca se refleja en cristales, metal, la pintura de los coches y el agua. Sin ellos no cuesta nada; Bajos apenas cuesta y Altos se ven más nítidos, pero cuestan algo más en gráficas modestas.",
+ "gui.settings.row.grass": "Hierba",
+ "gui.settings.row.grass.few": "Poca",
+ "gui.settings.row.grass.normal": "Normal",
+ "gui.settings.row.grass.lots": "Mucha",
+ "gui.settings.desc.grass": "Cuánta hierba crece en el suelo y hasta dónde se ve tupida. Con Poca va más ligero en gráficas modestas y móviles; se nota según se vuelve a dibujar el terreno a tu alrededor.",
+ "gui.settings.row.shadow_dist": "Distancia de sombras",
+ "gui.settings.row.shadow_dist.near": "Cerca",
+ "gui.settings.row.shadow_dist.normal": "Normal",
+ "gui.settings.row.shadow_dist.far": "Lejos",
+ "gui.settings.desc.shadow_dist": "Hasta dónde dan sombra las cosas al sol a tu alrededor. Cerca cuesta algo menos y se ven más nítidas; Lejos llegan más allá, algo más suaves."
 }

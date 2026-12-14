@@ -2,6 +2,7 @@
 // del día (mediodía, atardecer, noche y lluvia) que se mezcla de forma continua según la hora y el tiempo.
 // Los valores vienen de las pruebas de aspecto (docs/pruebas-arte/look/base.js), calibrados sobre capturas.
 import * as THREE from 'three';
+import { apagada } from '../opciones.js';
 // La curva: exposición, potencia, contraste y saturación (con poca luz el color se apaga: si no, la pintura se
 // satura en la sombra y de noche)
 export const CURVA = { exp: 2.2, pot: 1.15, con: 0.4, sat: 1.08 };
@@ -15,6 +16,14 @@ let TONE = THREE.AgXToneMapping;
 // (color); '' if three's chunk has changed. Only the skin's programs use it: the world keeps its curve
 export let SKIN_TONE_GLSL = '';
 export const SKIN_SAT = 0.75;
+// Colour grading (ROADMAP «Corrección de color»; ?gradacion=0: the curve alone, as before): a small grade inside the curve
+// itself, so it is applied once per pixel with no extra pass (bloom.js copies the finished canvas: never twice). gradeA: rgb,
+// the tint's multiplier less 1 (luminance kept), a: saturation less 1; gradeB: x contrast (+ more S, - softer), y lift of the
+// shadows. Float32Arrays, so three's uniform cloning shares them with every built-in material (all zero: untouched; a shader
+// material without them, the same). gradeAt moves them each frame
+export const GRADING = !apagada('gradacion');
+export const GRADE = { gradeA: { value: new Float32Array(4) }, gradeB: { value: new Float32Array(4) } };
+const GA = GRADE.gradeA.value, GB = GRADE.gradeB.value;
 {
   const C = THREE.ShaderChunk, chunk = C.tonemapping_pars_fragment, m = chunk.match(/vec3 AgXToneMapping\( vec3 color \) \{[\s\S]*?\n\}/), hueco = /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/;
   const sig = 'color = agxDefaultContrastApprox( color );', f = n => n.toFixed(4);
@@ -22,10 +31,22 @@ export const SKIN_SAT = 0.75;
     const ajuste = `${sig}
       float lkL = pow(max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 0.0), ${f(CURVA.pot)});
       color = clamp(lkL + mix(0.62, ${f(CURVA.sat)}, smoothstep(0.12, 0.48, lkL)) * (pow(max(color, vec3(0.0)), vec3(${f(CURVA.pot)})) - lkL), 0.0, 1.0);
-      color = mix(color, color * color * (3.0 - 2.0 * color), ${f(CURVA.con)});`;
-    C.tonemapping_pars_fragment = chunk.replace(hueco, '') + '\n' + m[0].replace('AgXToneMapping', 'CustomToneMapping').replace(sig, ajuste);
+      color = mix(color, color * color * (3.0 - 2.0 * color), ${f(CURVA.con)});${GRADING ? '\n      color = lkGrade(color);' : ''}`;
+    const grade = GRADING ? `
+uniform vec4 gradeA;
+uniform vec4 gradeB;
+vec3 lkGrade(vec3 c) {
+  c *= 1.0 + gradeA.rgb;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = clamp(mix(vec3(l), c, 1.0 + gradeA.a), 0.0, 1.0);
+  c = mix(c, c * c * (3.0 - 2.0 * c), gradeB.x);
+  return gradeB.y + c * (1.0 - gradeB.y);
+}` : '';
+    C.tonemapping_pars_fragment = chunk.replace(hueco, '') + grade + '\n' + m[0].replace('AgXToneMapping', 'CustomToneMapping').replace(sig, ajuste);
     SKIN_TONE_GLSL = m[0].replace('AgXToneMapping', 'SkinToneMapping').replace(sig, ajuste.replace('mix(0.62,', `mix(${f(SKIN_SAT)},`));
     TONE = THREE.CustomToneMapping;
+    // (every built-in material's uniforms are cloned from ShaderLib when its program is made: the arrays go by reference)
+    if (GRADING) for (const k in THREE.ShaderLib) if (THREE.ShaderLib[k].uniforms) Object.assign(THREE.ShaderLib[k].uniforms, GRADE);
   } else console.warn('La curva de tono de Three ha cambiado: se usa AgX tal cual');
   if (C.shadowmap_pars_fragment.includes('return shadow;'))
     C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('return shadow;', 'vec2 lkB = abs(shadowCoord.xy * 2.0 - 1.0); return mix(shadow, 1.0, smoothstep(0.82, 1.0, max(lkB.x, lkB.y)));');
@@ -85,7 +106,42 @@ export function toneOut(c, exposure, out) {
   if (TONE === THREE.CustomToneMapping) {
     const L = Math.pow(Math.max(0, 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]), CURVA.pot), sat = 0.62 + (CURVA.sat - 0.62) * smooth(0.12, 0.48, L);
     v = v.map(x => { const s = Math.max(0, Math.min(1, L + sat * (Math.pow(Math.max(0, x), CURVA.pot) - L))); return s + (s * s * (3 - 2 * s) - s) * CURVA.con; });
+    if (GRADING) {   // (the same grade as lkGrade: the fog, mixed after the curve, keeps matching the graded sky)
+      for (let i = 0; i < 3; i++) v[i] *= 1 + GA[i];
+      const l = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+      for (let i = 0; i < 3; i++) { const c = Math.max(0, Math.min(1, l + (1 + GA[3]) * (v[i] - l))); v[i] = GB[1] + (c + (c * c * (3 - 2 * c) - c) * GB[0]) * (1 - GB[1]); }
+    }
   }
   const o = M3(A_OUT, M3(AGX_O, v).map(x => Math.pow(Math.max(0, x), 2.2))).map(srgb);
   return out.setRGB(o[0], o[1], o[2], THREE.SRGBColorSpace);
+}
+
+// A studio picture (portrait.js, preview.js: another renderer, the same shared arrays) is drawn ungraded: render(r, scene,
+// camera) puts the grade by, draws and puts it back
+const KEEP = new Float32Array(8);
+export function renderUngraded(r, scene, camera) {
+  if (!GRADING) { r.render(scene, camera); return; }
+  KEEP.set(GA, 0); KEEP.set(GB, 4); GA.fill(0); GB.fill(0);
+  try { r.render(scene, camera); } finally { GA.set(KEEP.subarray(0, 4)); GB.set(KEEP.subarray(4, 8)); }
+}
+// The grade for this moment (GRADING only; engine.js updateSky, each frame). dusk and night as lightAt; noon, 0-1 how near
+// midday; rain 0-2, fog, snow, cloud (overcast) 0-1; inside: indoors or in a cave (nothing graded, the warm lamps rule).
+// Each look is a target mixed by weight, then eased (weather turns at once in time.js: here it takes a few seconds)
+const GT = new Float32Array(8), TINT = new Float32Array(3);
+export function gradeAt(night, dusk, noon, rain, fog, snow, cloud, inside, dt) {
+  const out = inside ? 0 : 1, day = 1 - night, wet = Math.min(1, rain), gold = dusk * day * (1 - wet) * (1 - fog);
+  const blue = 4 * night * day * (1 - wet) * (1 - fog), mid = noon * day * (1 - dusk) * (1 - wet) * (1 - fog) * (1 - cloud * 0.7);
+  const grey = Math.max(wet, cloud * 0.6) * day, cold = snow * (0.5 + 0.5 * day);
+  // tint (r, g, b offsets), then saturation, contrast and lift
+  TINT[0] = (0.05 * gold - 0.045 * blue - 0.02 * cold - 0.01 * grey) * out;
+  TINT[1] = (0.012 * gold - 0.01 * blue + 0.004 * cold) * out;
+  TINT[2] = (-0.07 * gold + 0.075 * blue + 0.045 * cold + 0.02 * grey) * out;
+  const l = 1 + 0.2126 * TINT[0] + 0.7152 * TINT[1] + 0.0722 * TINT[2];
+  for (let i = 0; i < 3; i++) GT[i] = (1 + TINT[i]) / l - 1;
+  GT[3] = (0.07 * gold - 0.04 * blue - 0.16 * grey - 0.1 * fog - 0.05 * snow) * out;
+  GT[4] = (0.07 * mid - 0.1 * wet - 0.14 * fog) * out;
+  GT[5] = (0.035 * fog + 0.012 * snow) * (0.4 + 0.6 * day) * out;   // (less at night: the dark stays dark)
+  const k = Math.min(1, dt / 2.5);
+  for (let i = 0; i < 4; i++) GA[i] += (GT[i] - GA[i]) * k;
+  GB[0] += (GT[4] - GB[0]) * k; GB[1] += (GT[5] - GB[1]) * k;
 }

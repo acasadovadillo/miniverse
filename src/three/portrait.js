@@ -3,7 +3,7 @@
 // todos; cada retrato se pinta la primera vez que hace falta y se guarda.
 import * as THREE from 'three';
 import { RealPerson } from './realperson.js';
-import { TONE_MAPPING, CURVA } from './look.js';
+import { TONE_MAPPING, CURVA, renderUngraded } from './look.js';
 import { STUDIO } from './preview.js';
 import { mhData, mhFailed } from './mh/ingame.js';
 import { texturesReady } from './mh/person.js';
@@ -103,7 +103,7 @@ export function portrait3D(look, { force = false } = {}) {
   if (camera.fov !== FOV || camera.aspect !== 1) { camera.fov = FOV; camera.aspect = 1; camera.updateProjectionMatrix(); }
   camera.position.set(0, head.y + 0.1, 1.15); camera.lookAt(0, head.y + 0.02, 0);
   sized(PORTRAIT_SIZE, PORTRAIT_SIZE);
-  renderer.render(scene, camera);
+  renderUngraded(renderer, scene, camera);   // (a studio picture: no colour grade, look.js)
   scene.remove(p.root);
   // (se sueltan las copias y la persona, no su malla ni su lienzo de verdad: son los mismos que los de quien tenga este look
   // en el mundo, y geometry.dispose los borraría también de la gráfica del juego. Se liberan juntos cuando ya no los usa
@@ -163,7 +163,7 @@ export class Figure {
     camera.fov = FOV; camera.aspect = a; camera.updateProjectionMatrix();
     camera.position.set(0, p.height * 0.58, d); camera.lookAt(0, p.height * 0.5, 0);
     sized(w, h);
-    renderer.render(scene, camera);
+    renderUngraded(renderer, scene, camera);   // (a studio picture: no colour grade, look.js)
     scene.remove(p.root);
     const g = cv.getContext('2d'), foot = new THREE.Vector3(0, 0, 0).project(camera), fy = (1 - foot.y) / 2 * h, r = 0.4 / (2 * half * d) * h;
     // (its shadow on the floor)
