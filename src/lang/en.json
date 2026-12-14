@@ -7069,5 +7069,9 @@
  "tale4.job.give": "Give",
  "tale4.job.later": "Later",
  "tale4.job.paid": "That's what I needed. Here: {n} coins, and don't argue. | Same time next week, {name}, if the boats keep breaking.",
- "tale4.job.line": "bring {n} × {item} to the jetty"
+ "tale4.job.line": "bring {n} × {item} to the jetty",
+ "reptiles.frog.taken": "A frog: too small to be worth anything",
+ "reptiles.seal.taken": "Seal taken: blubber and the hide",
+ "reptiles.arctic_fox.taken": "Arctic fox taken: its winter pelt",
+ "reptiles.ibex.taken": "Ibex taken"
 }

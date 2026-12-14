@@ -7415,5 +7415,9 @@
  "tale4.job.give": "Dar",
  "tale4.job.later": "Luego",
  "tale4.job.paid": "Justo lo que necesitaba. Toma: {n} monedas, y no discutas. | La semana que viene a la misma hora, {name}, si las barcas siguen rompiéndose.",
- "tale4.job.line": "lleva {n} × {item} al embarcadero"
+ "tale4.job.line": "lleva {n} × {item} al embarcadero",
+ "reptiles.frog.taken": "Una rana: demasiado pequeña para valer nada",
+ "reptiles.seal.taken": "Foca cazada: la grasa y la piel",
+ "reptiles.arctic_fox.taken": "Zorro ártico cazado: su piel de invierno",
+ "reptiles.ibex.taken": "Cabra montés cazada"
 }

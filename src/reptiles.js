@@ -12,7 +12,9 @@
 // Only the local player can be bitten or stung, and never a child (nor anyone in a saddle, a boat or a vehicle). Like the
 // rest of fauna2 they are each game's own: not world state, not saved, not sent. ?reptiles=0 (opciones.js): none of this.
 // On the same walk, for the biomes that had no animal: frogs in the swamp, seals and an arctic fox on the ice and the snowy
-// tundra, ibex on the rocky mountain (see their entries below). None of them harms anybody.
+// tundra, ibex on the rocky mountain (see their entries below). None of them harms anybody. These four are game, as fauna2's
+// rabbit (fauna2.js shot, the bow or a gun): each leaves what its size gives (a frog nothing worth taking; a seal its blubber
+// and its hide; a fox its pelt; an ibex the carcass of a wild goat, carry.js, or its meat and hide without the weight).
 import { B } from './world/biomes.js';
 import { wrapX, dxOf, distOf } from './world/planet.js';
 import { Audio } from './audio.js';
@@ -32,20 +34,25 @@ export const REPTILES = {
     tread: 0.35, harm: { p: 0.2, wound: 'puncture', dmg: 0.6, zones: ['foot_l', 'foot_r'], msg: 'reptiles.scorpion.stung' } },
   // (2026-12-14: the biomes that had none, on the same walk) roam: m of a stroll; gait: how fast its step cycles (per m/s);
   // dive: startled near the water it makes for it and slips in (gone; snort: with a snort); call/callR/callAt: a voice now and then (audio.js
-  // VOICES: voice, else the kind), at those local hours only
+  // VOICES: voice, else the kind), at those local hours only; hp, game, drops: as fauna2's rabbit (taken: the line shown, box:
+// [half width, height] of what an arrow hits, m); carcass: the prey (hunt.js PREY) whose carcass it leaves, carry.js hunted
   //  · Common frogs by the swamp's pools: they sit, hop a little and plop into the water when you come; they croak at night.
   frog: { mode: 'crawl', biomes: [B.SWAMP], shore: 5, hours: [0, 24], noSnow: true, max: 4, group: [1, 3], near: [10, 26], gone: 45,
-    fear: 3, creep: 1.2, walk: 0.15, run: 1.6, runTo: [1, 2.5], rest: [4, 14], r: 0.05, gait: 6, dive: true, call: [5, 15], callR: 30, callAt: [19, 7] },
+    fear: 3, creep: 1.2, walk: 0.15, run: 1.6, runTo: [1, 2.5], rest: [4, 14], r: 0.05, gait: 6, dive: true, call: [5, 15], callR: 30, callAt: [19, 7],
+    hp: 1, game: true, drops: [], taken: 'reptiles.frog.taken', box: [0.1, 0.1] },
   //  · Ringed seals hauled out on the ice (or the snowy shore) beside open water: they lie still for long; startled, they
   //    hump to the edge and slide in. A low moan or a snort now and then.
   seal: { mode: 'crawl', biomes: [B.ICE, B.SNOW], shore: 5, hours: [0, 24], max: 3, group: [1, 3], near: [25, 50], gone: 90,
-    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true, call: [25, 70], callR: 50 },
+    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true, call: [25, 70], callR: 50,
+    hp: 6, game: true, drops: [['manteca', 2, 4], ['piel', 1, 1], ['hueso', 1, 1]], taken: 'reptiles.seal.taken', box: [0.45, 0.42] },
   //  · An arctic fox, alone, on the ice and the snowy tundra: it trots about nosing the snow and lopes off if you come near.
   arctic_fox: { mode: 'crawl', biomes: [B.ICE, B.SNOW], hours: [0, 24], max: 1, group: [1, 1], near: [20, 45], gone: 80,
-    fear: 16, creep: 8, walk: 0.7, run: 5.5, runTo: [10, 18], rest: [4, 12], roam: [2, 6], r: 0.2, gait: 2.5, call: [40, 120], callR: 60, voice: 'zorro', callAt: [19, 7] },
+    fear: 16, creep: 8, walk: 0.7, run: 5.5, runTo: [10, 18], rest: [4, 12], roam: [2, 6], r: 0.2, gait: 2.5, call: [40, 120], callR: 60, voice: 'zorro', callAt: [19, 7],
+    hp: 2, game: true, drops: [['piel', 1, 1]], taken: 'reptiles.arctic_fox.taken', box: [0.2, 0.42] },
   //  · Iberian ibex on the rocky mountain, a small herd by day: they browse step by step and, wary, bound off up the rock.
   ibex: { mode: 'crawl', biomes: [B.ROCKY], hours: [5, 21], max: 4, group: [2, 4], near: [30, 60], gone: 110,
-    fear: 22, creep: 12, walk: 0.5, run: 4.5, runTo: [12, 20], rest: [6, 20], roam: [1, 5], r: 0.4, gait: 2.5 },
+    fear: 22, creep: 12, walk: 0.5, run: 4.5, runTo: [12, 20], rest: [6, 20], roam: [1, 5], r: 0.4, gait: 2.5,
+    hp: 6, game: true, drops: [['carne_cabra', 1, 3], ['piel', 1, 1], ['hueso', 1, 1]], carcass: 'cabra', taken: 'reptiles.ibex.taken', box: [0.4, 1.05] },
 };
 const REACH = 1.5;      // (m: a crab within hand's reach)
 const HISS_R = 14;      // (m: a hiss is heard this far)
@@ -76,7 +83,7 @@ export class Crawl {
       const ax = wrapX(x + (Math.random() - 0.5) * 3), ay = y + (Math.random() - 0.5) * 3;
       if (!F.free(ax, ay, K.r)) continue;
       F.list.push({ id: ++F.n, small: true, kind, mode: 'crawl', x: ax, y: ay, z: 0, yaw: Math.random() * 6.28, st: 'rest', wait: within(K.rest), tx: ax, ty: ay,
-        ph: Math.random() * 6, run: 0, cd: 0, hissT: 0, cry: K.call ? within(K.call) : 0, viper: !!K.viper && Math.random() < (K.viper[b] || 0) });
+        ph: Math.random() * 6, run: 0, cd: 0, hissT: 0, hp: K.hp || 0, cry: K.call ? within(K.call) : 0, viper: !!K.viper && Math.random() < (K.viper[b] || 0) });
     }
   }
 
@@ -130,6 +137,8 @@ export class Crawl {
     a.slow = a.wet = 0;
     if (K.hide) { a.st = 'hide'; a.wait = within(K.hide); } else { a.st = 'rest'; a.wait = within(K.rest); }
   }
+  // Hit but not down (fauna2.js shot): a diver makes for the water, the rest run from whoever shot it
+  hit(a, q, K) { if (!K.dive || !this.toWater(a, K)) this.flee(a, q, K); }
   flee(a, q, K, slow = 0) {
     let ang = (q ? Math.atan2(a.y - q.y, dxOf(a.x, q.x)) : Math.random() * 6.28) + (Math.random() - 0.5) * 0.8;
     const r = within(K.runTo);

@@ -219,7 +219,7 @@ export class Archery {
     if (sc === g.world) {
       for (const e of g.ranch.animals) if (PREY[e.type] && (!e.inside || g.ranch.stall(e)) && !e.rider && g.hunt.canHit(e)) out.push([e, bodyBox(e), gy(e)]);
       for (const e of g.wildlife.list) out.push([e, bodyBox(e), gy(e)]);
-      for (const e of g.fauna2?.targets() || []) if (g.fauna2.huntable(e)) out.push([e, { ...aabb(e.x - 0.18, e.y - 0.18, e.x + 0.18, e.y + 0.18), y0: e.z, y1: e.z + 0.32 }, gy(e)]);   // (a wild rabbit: fauna2.js)
+      for (const e of g.fauna2?.targets() || []) if (g.fauna2.huntable(e)) { const [w, h] = g.fauna2.boxOf(e); out.push([e, { ...aabb(e.x - w, e.y - w, e.x + w, e.y + w), y0: e.z, y1: e.z + h }, gy(e)]); }   // (a wild rabbit, a seal, an ibex: fauna2.js)
     }
     return out;
   }

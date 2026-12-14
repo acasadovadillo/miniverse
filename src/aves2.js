@@ -6,8 +6,14 @@
 // - Parrots, in warm woods, swamps and palm shores (the world has no jungle: these are its warm places): a small loud
 //   flock, macaws or amazons, perched in one tree's crown, chattering; every while it moves on to another tree, and if
 //   someone comes near it bursts out screeching and flies off to a tree farther away. They never touch anybody.
+// - Grey herons on the shores of swamp pools, lakes and rivers (never the sea's): one stands still in the shallows for long,
+//   now and then stalks a few slow steps or stabs at a fish; when someone comes near it croaks and flies off low with slow
+//   deep beats to another shore farther on (or away for good if there is none).
+// - Griffon vultures over the rocky mountain and the desert by day: a kettle of 2 to 4 circling high on one thermal, all the
+//   same way round. A carcass on the ground near (a hunted one, carry.js) brings them down in spirals to land beside it and
+//   stay a while; anybody coming near puts them up again. Never hunted, never a target.
 // Like the rest of fauna2 they are each game's own: not world state, not saved nor sent. ?aves2=0 (opciones.js): none.
-// Movement modes 'soar' (eagles) and 'perch' (parrots): fauna2.js calls MOVES2[mode].spawn / .step.
+// Movement modes 'soar' (eagles), 'perch' (parrots), 'wade' (herons) and 'kettle' (vultures): fauna2.js calls MOVES2[mode].spawn / .step.
 import { B, climate, WATER_Y } from './world/biomes.js';
 import { wrapX, dxOf, distOf } from './world/planet.js';
 import { broadDims, pineDims, palmDims, canopyOf } from './world/treedims.js';
@@ -21,10 +27,20 @@ export const AVES2 = {
     soar: 10, alt: [30, 55], ring: [22, 42], reach: 60, r: 0.5, cry: [30, 75], cryR: 150 },
   parrot: { mode: 'perch', biomes: [B.FOREST, B.SWAMP, B.BEACH], warm: 0.58, hours: [6, 19], max: 9, group: [4, 8], near: [14, 34], gone: 90,
     fear: 9, creep: 4.5, fly: 9, alt: [5, 9], hop: [15, 35], r: 0.12, cry: [5, 16], cryR: 42 },
+  // (stalk: its wading pace, m/s; hop: how far it flies when flushed; the rest as above)
+  heron: { mode: 'wade', biomes: [B.SWAMP, B.MEADOW, B.FOREST, B.PINES, B.SHALLOW, B.LAKE], hours: [5, 21], max: 1, group: [1, 1], near: [18, 45], gone: 150,
+    fear: 16, creep: 8, stalk: 0.22, fly: 6.5, alt: [3, 6], hop: [35, 70], r: 0.3, cry: [70, 180], cryR: 60 },
+  // (fear: how near anybody may come to one on the ground; look: s between two looks for a carcass; feed: s on the ground)
+  vulture: { mode: 'kettle', biomes: [B.ROCKY, B.DESERT], hours: [9, 18], max: 4, group: [2, 4], near: [40, 90], gone: 280,
+    soar: 9, alt: [40, 75], ring: [16, 32], fear: 18, look: 15, feed: [60, 180], r: 0.6 },
 };
 const EAGLE = { hunt: [25, 70], dive: 21, climb: 3.2, carry: 25, abort: 9, people: 9, newAlt: [20, 40] };
 const PARROT = { stay: [25, 70], seek: 12, delay: 0.7 };
 const TREES = { oak: 1, fruit: 1, pear: 1, cherry: 1, swampTree: 1, palm: 1, pine: 1 };   // (what a parrot perches in)
+const HERON = { stand: [8, 30], step: [0.6, 2.5], strike: [20, 60], land: 18 };
+const SHORE = { [B.SWAMP]: 1, [B.MEADOW]: 1, [B.FOREST]: 1, [B.PINES]: 1 };   // (the land a heron's shallows may be beside: never a beach)
+const VULT = { shy: 90, land: [1.2, 3], sink: 3, climb: 2.2, carcass: 30 };
+const NONE = [];
 const within = ([a, b]) => a + Math.random() * (b - a);
 const C = {};   // (climate, reused)
 
@@ -191,4 +207,144 @@ const perch = {
   },
 };
 
-export const MOVES2 = { soar, perch };
+// ---------- herons ----------
+// Shallow water (a hand or two deep) of a pool, a lake or a river, its shore near; not the sea's
+function wetSpot(F, x, y) {
+  const w = F.world, gen = w.gen;
+  if (w.water(x, y) !== 'shallow' || gen.groundAt(x, y) < -0.55) return false;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, lx = wrapX(x + Math.cos(a) * 2), ly = y + Math.sin(a) * 2;
+    if (!w.water(lx, ly)) return !!SHORE[gen.biomeAt(lx, ly)];
+  }
+  return false;
+}
+// Such a spot within r of (x, y), in SP (n tries); false if none
+const SP = { x: 0, y: 0 };
+function shallowsNear(F, x, y, r, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.28, d = i ? r * Math.sqrt(Math.random()) : 0, sx = wrapX(x + Math.cos(a) * d), sy = y + Math.sin(a) * d;
+    if (wetSpot(F, sx, sy)) { SP.x = sx; SP.y = sy; return true; }
+  }
+  return false;
+}
+const wade = {
+  // One heron in the shallows near (x, y), far enough from anybody
+  spawn(F, kind, K, x, y, force) {
+    if (!force && (F.count(kind) >= K.max || Math.random() < 0.6 || !K.biomes.includes(F.world.gen.biomeAt(x, y)))) return;
+    if (!shallowsNear(F, x, y, force ? 35 : 12, force ? 80 : 10)) return;
+    if (!force && !F.far(SP.x, SP.y, K.fear * 1.5, F.who)) return;
+    F.list.push({ id: ++F.n, small: true, kind, mode: K.mode, x: SP.x, y: SP.y, z: 0, yaw: Math.random() * 6.28, pitch: 0, st: 'stand', t: within(HERON.stand),
+      tx: SP.x, ty: SP.y, alt: 0, leave: 0, wing: 0, neck: 0, strike: within(HERON.strike), cry: within(K.cry) });
+  },
+  step(F, a, dt, who, p) {
+    const K = AVES2[a.kind], q = F.nearest(a, who), d = F.nd;
+    if ((a.cry -= dt) <= 0) { a.cry = within(K.cry); if (a.st !== 'fly') call(F, a, p, K, 'heron', false, 0.3); }
+    if (a.st !== 'fly' && q && d < (q.crouch ? K.creep : K.fear)) { this.flush(F, a, q, K); call(F, a, p, K, 'heron', true, 0.55); }
+    if (a.st === 'fly') { this.fly(F, a, dt, K); return; }
+    a.neck += ((a.st === 'strike' ? 1 : 0) - a.neck) * Math.min(1, dt * 9);
+    if (a.st === 'strike') { if ((a.t -= dt) <= 0) { a.st = 'stand'; a.t = within(HERON.stand); } return; }
+    if (a.st === 'stalk') {   // (a few slow, high steps through the water)
+      const dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
+      if (l < 0.05) { a.st = 'stand'; a.t = within(HERON.stand); return; }
+      const k = Math.min(1, K.stalk * dt / l);
+      a.x = wrapX(a.x + dx * k); a.y += dy * k; a.yaw = Math.atan2(dx, dy);
+      return;
+    }
+    if ((a.strike -= dt) <= 0) { a.strike = within(HERON.strike); a.st = 'strike'; a.t = 0.7; return; }   // (a stab at a fish)
+    if ((a.t -= dt) <= 0) {
+      const ang = a.yaw + (Math.random() - 0.5) * 2, r = within(HERON.step), x = wrapX(a.x + Math.sin(ang) * r), y = a.y + Math.cos(ang) * r;
+      if (wetSpot(F, x, y)) { a.st = 'stalk'; a.tx = x; a.ty = y; } else { a.yaw += (Math.random() - 0.5) * 1.5; a.t = within([3, 8]); }
+    }
+  },
+  // Up and away from who came, low, to other shallows farther on; with none there, off for good
+  flush(F, a, q, K) {
+    const ang = Math.atan2(a.y - q.y, dxOf(a.x, q.x)) + (Math.random() - 0.5) * 0.8, r = within(K.hop);
+    const tx = wrapX(a.x + Math.cos(ang) * r), ty = a.y + Math.sin(ang) * r;
+    a.leave = shallowsNear(F, tx, ty, HERON.land, 10) ? 0 : 1;
+    a.tx = a.leave ? tx : SP.x; a.ty = a.leave ? ty : SP.y;
+    a.st = 'fly'; a.alt = within(K.alt); a.neck = 0; a.wing = 0;
+  },
+  fly(F, a, dt, K) {
+    a.wing += dt * 5.5;   // (slow, deep beats)
+    let dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
+    if (a.leave && l < 3) { a.tx = wrapX(a.tx + Math.sin(a.yaw) * 40); a.ty += Math.cos(a.yaw) * 40; dx = dxOf(a.tx, a.x); dy = a.ty - a.y; l = Math.hypot(dx, dy); }
+    if (!a.leave && l < 0.15 && a.z < 0.05) { a.z = 0; a.pitch = 0; a.st = 'stand'; a.t = within(HERON.stand); return; }
+    const sp = Math.min(K.fly, 0.5 + l * 0.9), k = l > 1e-6 ? Math.min(1, sp * dt / l) : 1;
+    a.x = wrapX(a.x + dx * k); a.y += dy * k;
+    const want = a.leave || l > 8 ? a.alt : 0, vz = Math.max(-1.5, Math.min(2.2, (want - a.z) * 1.2));
+    a.z = Math.max(0, a.z + vz * dt);
+    if (l > 0.05) a.yaw = Math.atan2(dx, dy);
+    a.pitch = Math.max(-0.25, Math.min(0.3, vz * 0.12));
+  },
+};
+
+// ---------- vultures ----------
+// A carcass on the ground within VULT.carcass of (x, y) (carry.js: a hunted one), or null. Rare: each kettle's look
+function carcassNear(F, x, y) {
+  for (const o of F.world.placedNear?.(x, y, VULT.carcass) || NONE) if (typeof o.placed === 'string' && o.placed.startsWith('carcass_')) return o;
+  return null;
+}
+const kettle = {
+  // A kettle of 2 to 4 over the rocks or the desert, all on one thermal centred at (x, y); none in the rain
+  spawn(F, kind, K, x, y, force) {
+    if (!force && (F.game.days?.info?.rain || F.count(kind) > 0 || !K.biomes.includes(F.world.gen.biomeAt(x, y)))) return;
+    const f = { n: 0, lx: x, ly: y, ca: Math.random() * 6.28, dir: Math.random() < 0.5 ? 1 : -1, look: within([2, 6]), food: 0, fx: 0, fy: 0, shy: 0 };
+    const n = Math.min(K.max, Math.round(within(K.group))), gnd = groundOf(F, x, y);
+    for (let i = 0; i < n; i++) {
+      const R = within(K.ring), ang = Math.random() * 6.28, alt = within(K.alt);
+      F.list.push({ id: ++F.n, small: true, kind, mode: K.mode, flock: f, x: wrapX(x + Math.cos(ang) * R), y: y + Math.sin(ang) * R, z: alt, base: gnd, gnd, gT: 0,
+        ang, R, alt, st: 'soar', yaw: 0, pitch: 0, roll: 0, wing: Math.random() * 6, flap: 0, flapT: within([5, 12]), sweep: 0, gx: 0, gy: 0, t: 0 });
+      f.n++;
+    }
+  },
+  step(F, a, dt, who, p) {
+    const K = AVES2[a.kind], f = a.flock;
+    // (the kettle's clocks, shared out among its birds: n of them each take dt / n)
+    if (f.shy > 0) f.shy -= dt / f.n;
+    if ((f.look -= dt / f.n) <= 0) { f.look = K.look; this.look(F, f, p); }
+    if ((a.gT -= dt) <= 0) { a.gT = 0.6; a.gnd = groundOf(F, a.x, a.y); }
+    a.base += (a.gnd - a.base) * Math.min(1, dt * (a.z < 8 ? 2 : 0.35));
+    a.wing += dt * 3;
+    if (a.st === 'feed') {   // (on the ground by it, a hop and a turn now and then)
+      a.z = 0; a.flap = 0;
+      if (!F.far(a.x, a.y, K.fear, who)) { f.shy = VULT.shy; f.food = 0; }
+      if (!f.food || (a.t -= dt) <= 0) { a.st = 'up'; return; }
+      if (Math.random() < dt * 0.3) a.yaw = Math.atan2(dxOf(f.fx, a.x), f.fy - a.y) + (Math.random() - 0.5) * 1.2;
+      return;
+    }
+    let cx = f.lx, cy = f.ly, R = a.R, sp = K.soar;
+    if (a.st === 'down') {   // (spiralling down to its spot beside the carcass, the circle closing as it sinks)
+      if (!f.food) { a.st = 'up'; return; }
+      a.z = Math.max(0, a.z - dt * (a.z > 6 ? VULT.sink : 1.2));
+      cx = a.gx; cy = a.gy; R = Math.min(a.R, a.z * 0.6); sp = a.z < 3 ? 3.5 : K.soar;
+      a.flap = a.z < 4 ? 1 : 0;
+      if (a.z <= 0 && distOf(a.x, a.y, a.gx, a.gy) < 0.3) { a.st = 'feed'; a.t = within(K.feed); a.pitch = 0.3; a.roll = 0; return; }
+    } else {
+      f.ca += dt * 0.004; cx = wrapX(f.lx + Math.cos(f.ca) * 15); cy = f.ly + Math.sin(f.ca) * 15;
+      if (a.st === 'up') { a.flap = 1; a.z += VULT.climb * dt; if (a.z > a.alt * 0.6) { a.st = 'soar'; a.flapT = 3; } }
+      else {
+        if ((a.flapT -= dt) <= 0) { a.flap = a.flap ? 0 : 1; a.flapT = a.flap ? within([1, 2]) : within([8, 18]); }
+        a.z += Math.max(-0.8, Math.min(0.8, (a.alt - a.z) * 0.3)) * dt;
+        if (f.food && f.shy <= 0 && Math.random() < dt * 0.06 && F.far(f.fx, f.fy, K.fear, who)) {   // (one by one they come down)
+          const g = Math.random() * 6.28, r = within(VULT.land);
+          a.gx = wrapX(f.fx + Math.cos(g) * r); a.gy = f.fy + Math.sin(g) * r; a.st = 'down';
+        }
+      }
+    }
+    a.ang += f.dir * sp / Math.max(R, 3) * dt;
+    const tx = wrapX(cx + Math.cos(a.ang) * R), ty = cy + Math.sin(a.ang) * R, dx = dxOf(tx, a.x), dy = ty - a.y, l = Math.hypot(dx, dy);
+    const v = Math.min(sp * 1.6, sp + l * 0.3), k = l > 1e-6 ? Math.min(1, v * dt / l) : 1;
+    a.x = wrapX(a.x + dx * k); a.y += dy * k;
+    if (l > 0.05) a.yaw = Math.atan2(dx, dy);
+    a.pitch = a.st === 'down' ? -0.15 : a.st === 'up' ? 0.15 : 0; a.roll = a.z > 2 ? f.dir * 0.3 : 0;
+  },
+  // A look for a carcass near the player (the kettle drifts over to it); a known one still there, or gone
+  look(F, f, p) {
+    if (f.food) { const o = carcassNear(F, f.fx, f.fy); if (!o || distOf(o.x, o.y, f.fx, f.fy) > 1.5) f.food = 0; return; }
+    if (!p || f.shy > 0 || distOf(p.x, p.y, f.lx, f.ly) > 150) return;
+    const o = carcassNear(F, p.x, p.y);
+    if (o) { f.food = 1; f.fx = o.x; f.fy = o.y; f.lx = o.x; f.ly = o.y; }
+  },
+};
+
+export const MOVES2 = { soar, perch, wade, kettle };

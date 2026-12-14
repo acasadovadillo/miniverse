@@ -267,7 +267,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // ROADMAP FASE 6: averias (?averias=0: a vehicle has only its one damage and dents, mended with the hammer, as before; with it, the
 // engine, tyres and lamps break and wear apart, and a mechanic's workshop to mend them: carparts.js, workshop.js)
 // ROADMAP FASE 5 «10 animals»: aves2 (?aves2=0: no golden eagles soaring over the mountains and pines nor parrot flocks in warm
-// woods, none drawn or heard, as before; src/aves2.js, three/aves3d.js). Local only
+// woods, no herons in the shallows nor vulture kettles over the rocks and the desert, none drawn or heard, as before;
+// src/aves2.js, three/aves3d.js). Local only
 // ROADMAP FASE 4: cazarrecompensas (?cazarrecompensas=0: no bounty hunters after a wanted player, no outlaws offered at Ramiro's; src/bounty.js)
 // ROADMAP FASE 5 «10 animals»: marina (?marina=0: no fish schools under the water, dolphins at sea nor monkeys in warm woods,
 // none drawn or heard, and no monkey snatching food from the hand, as before; src/sealife.js, three/sealife3d.js). Local only

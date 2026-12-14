@@ -181,7 +181,7 @@ const VOICES = {
     for (let i = 0; i < n; i++) note(out, t0 + 0.5 + i * rr(0.15, 0.2), 0.11, 'sawtooth', [[0, 1100 - i * 40], [0.4, 1250 - i * 50], [1, 850 - i * 40]], 0.16 * (1 - i * 0.12), { fm: [[1500, 3], [3000, 5]], atk: 0.01 });
   },
 };
-// The eagles and parrots of src/aves2.js (?aves2=0: none)
+// The eagles, parrots and herons of src/aves2.js (the vultures are silent; ?aves2=0: none)
 Object.assign(VOICES, {
   // A golden eagle: not a scream, a thin high yelping «kyee-kyee», three to six, a little hoarse
   eagle(out, t0) {
@@ -196,6 +196,11 @@ Object.assign(VOICES, {
       note(out, t, rr(0.18, 0.3), 'sawtooth', [[0, f], [0.35, f * 1.5], [1, f * 1.05]], scared ? 0.26 : 0.2, { fm: [[1800, 2, 2400], [3200, 4]], am: rr(55, 80), atk: 0.012 });
     }
     if (!scared && Math.random() < 0.4) for (let i = 0; i < 3; i++) note(out, t0 + 0.4 + i * 0.12, 0.08, 'sine', [[0, rr(1900, 2300)], [1, rr(2400, 2900)]], 0.12, { atk: 0.01 });
+  },
+  // A grey heron: a harsh, deep, rasping croak, «fraank», now and then; flushed, louder and twice
+  heron(out, t0, scared) {
+    const n = scared ? 2 : 1;
+    for (let i = 0; i < n; i++) note(out, t0 + i * rr(0.4, 0.55), rr(0.22, 0.32), 'sawtooth', [[0, rr(420, 500)], [0.3, rr(560, 620)], [1, rr(330, 380)]], scared ? 0.26 : 0.2, { fm: [[900, 3], [1700, 5]], am: rr(35, 50), atk: 0.02 });
   },
 });
 // The frogs and seals of src/reptiles.js (the arctic fox barks as the fox; ?reptiles=0: none)

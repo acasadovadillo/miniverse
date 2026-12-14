@@ -37,6 +37,7 @@ const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9] };   // (a flock's rhythm)
 const within = ([a, b]) => a + Math.random() * (b - a);
 const NONE = [];
+const RABBIT_BOX = [0.18, 0.32];
 
 export class Fauna2 {
   constructor(game) { this.game = game; this.list = []; this.flocks = []; this.spawnT = EVERY; this.n = 0; this.who = []; this.nd = Infinity; }
@@ -232,16 +233,19 @@ export class Fauna2 {
   // What an arrow may hit (archery.js targets): the rabbits (game), never a gull
   targets() { return this.list; }
   huntable(a) { return !!a?.small && !!SMALL[a.kind]?.game && a.hp > 0; }
+  // What an arrow hits of it: [half its width, its height] (m); a rabbit's unless its kind says (src/reptiles.js)
+  boxOf(a) { return SMALL[a.kind]?.box || RABBIT_BOX; }
   // An arrow hit it (archery.js strike): it runs, or it falls and leaves its meat and its hide
   shot(a, dmg) {
     const K = SMALL[a.kind], g = this.game, i = this.list.indexOf(a);
     if (!K.game || i < 0) return;
     a.hp -= Math.max(1, dmg || 1);
-    if (a.hp > 0) { this.flee(a, g.player); return; }
+    if (a.hp > 0) { if (a.mode === 'crawl') this.crawler.hit(a, g.player, K); else this.flee(a, g.player); return; }
     this.drop(i);
-    g.gather?.spawnDrops({ x: a.x, y: a.y }, { drops: K.drops });
+    // (an ibex leaves a wild goat's carcass, as the big game: carry.js; without the weight, its meat and hide as before)
+    if (!K.carcass || !g.carry?.hunted?.(K.carcass, a.x, a.y)) g.gather?.spawnDrops({ x: a.x, y: a.y }, { drops: K.drops });
     g.gather?.chips(a.x, a.y, 'dirt', 10);
-    g.gather?.float(t('fauna2.rabbit.taken'), '#e8d8b0');
+    g.gather?.float(t(K.taken || 'fauna2.rabbit.taken'), '#e8d8b0');
     g.skills?.gain('combate', 1);
     g.stats?.add('cazados', 1);
     g.licences?.did('hunting');
@@ -250,6 +254,7 @@ export class Fauna2 {
   // (for the console and F3) how many of each are about
   summary() { const o = {}; for (const a of this.list) o[a.kind] = (o[a.kind] || 0) + 1; return o; }
   // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near),
+  // 'heron' (in shallows of a pool, lake or river within 35 m), 'vulture' (a kettle over you),
   // 'fish' or 'dolphin' (in the water near / the open sea), 'monkey' (in a tree near); 'frog' (swamp, by water), 'seal' (ice or snow,
   // by water), 'arctic_fox' (ice or snow), 'ibex' (rocky mountain): only where they live, src/reptiles.js
   bring(kind = 'rabbit') {
