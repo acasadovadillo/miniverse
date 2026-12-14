@@ -49,6 +49,7 @@ const TENANT_R = 60, TALK_R = 1.6;  // tiles: a built house's tenant is about wi
 const HOME_H = [19, 8];               // hours: at home from the evening to the morning
 const T_WALK = 1.2;                   // m/s
 const ROAD_R = 14;                    // tiles round the door the nearest road is looked for in
+const DOOR_OPEN = 1.2, DOOR_SHUT = 0.8, DOOR_HEAR = 14;   // tiles from the door: opened coming to it, shut once through; heard within
 
 function readLease(v) {
   if (!isMap(v) || typeof v.k !== 'string' || !/^b?-?\d{1,7},-?\d{1,7}$/.test(v.k) || !num(v.rent) || !num(v.from) || !num(v.paid)) return null;
@@ -252,7 +253,7 @@ export class RentOut {
   tend(L, o, day) {
     const g = this.game, p = g.player, i = this.shown.indexOf(L.who);
     const close = !!p && g.scene === g.world && Math.hypot(dxOf((o.x0 + o.x1) / 2, p.x), (o.y0 + o.y1) / 2 - p.y) < TENANT_R;
-    if (!close) { if (i >= 0) this.shown.splice(i, 1); return; }
+    if (!close) { if (i >= 0) this.shown.splice(i, 1); if (L.who) this.shutBehind(L.who, true); return; }
     if (!L.sp) { L.sp = this.spotsOf(o); if (!L.sp) return; }
     const S = L.sp;
     if (!L.who) {
@@ -261,7 +262,8 @@ export class RentOut {
     }
     const T = L.who, want = this.homeHour() ? 'home' : 'out', to = S[want];
     if (i < 0) this.shown.push(T);
-    if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.vx = T.vy = 0; T.path.length = 0; } }
+    T.dw = S.door; T.dk = S.dk;
+    if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.vx = T.vy = 0; T.path.length = 0; this.shutBehind(T, true); } }
     else if (T.at !== want) { T.path.length = 0; T.path.push(S.door, to); }
     if (T.at === 'home' && want === 'out') this.shut(o);   // (going out for the day, they shut the door after them)
     T.at = want;
@@ -294,22 +296,30 @@ export class RentOut {
       }
       if (got) { home = got; break; }
     }
+    // (out: land one can stand on: no water, nothing solid, under no roof (another house, or this one); else the doorstep)
+    const land = (x, y) => {
+      const cx = x + 0.5, cy = y + 0.5;
+      if (inside(o, x, y) || w.roofAt(x, y) || w.water(cx, cy) || w.blocked?.(cx, cy)) return false;
+      return !w.collidersNear(cx, cy).some(q => !q.dig && (q.r !== undefined ? Math.hypot(q.x - cx, q.y - cy) < q.r + 0.2 : !q.rx && cx > q.x0 - 0.15 && cx < q.x1 + 0.15 && cy > q.y0 - 0.15 && cy < q.y1 + 0.15));
+    };
     let out = null, best = Infinity;
     for (let y = door[1] - ROAD_R; y <= door[1] + ROAD_R; y++) for (let x = door[0] - ROAD_R; x <= door[0] + ROAD_R; x++) {
       const d = Math.hypot(x - door[0], y - door[1]);
-      if (d < best && !inside(o, x, y) && roads?.onRoad(x, y)) { best = d; out = [x, y]; }
+      if (d < best && !inside(o, x, y) && roads?.onRoad(x, y) && land(x, y)) { best = d; out = [x, y]; }
     }
     if (!out) {
       const vx = dxOf(VILLAGE.x, door[0]), vy = VILLAGE.y - door[1], vd = Math.hypot(vx, vy);
       out = vd < 120 && vd > 8 ? [Math.round(door[0] + vx / vd * 8), Math.round(door[1] + vy / vd * 8)] : [door[0] - step[0] * 4, door[1] - step[1] * 4];
+      if (!land(out[0], out[1])) out = [door[0] - step[0], door[1] - step[1]];
     }
     const c = q => [q[0] + 0.5, q[1] + 0.5];
-    return { home: c(home), door: c(door), out: c(out) };
+    return { home: c(home), door: c(door), out: c(out), dk: door };
   }
   // Each frame: those shown walk their way (no allocation: their path is two points made once)
   walk(dt) {
     const p = this.game.player, step = T_WALK * dt;
     for (const T of this.shown) {
+      if (T.dk && (T.opened || T.path.length)) this.doorOf(T);
       if (T.talking || !T.path.length) { T.vx = T.vy = 0; if (!T.talking && p && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 3) T.faceTo(dxOf(p.x, T.x), p.y - T.y); continue; }
       const q = T.path[0], dx = q[0] - T.x, dy = q[1] - T.y, d = Math.hypot(dx, dy);
       if (p && Math.hypot(p.x - T.x - dx / (d || 1) * 0.6, p.y - T.y - dy / (d || 1) * 0.6) < 0.5) { T.vx = T.vy = 0; continue; }   // (not through you)
@@ -317,6 +327,24 @@ export class RentOut {
       T.vx = dx / d * T_WALK; T.vy = dy / d * T_WALK; T.x += T.vx * dt; T.y += T.vy * dt; T.faceTo(dx, dy); T.step += step * 3.2;
     }
   }
+  // The door on their way: a closed one they open as they come to it, and shut behind them once through (as the player does:
+  // its state in the world, its sound). One already open is left as it is
+  doorOf(T) {
+    const w = this.game.world, k = T.dk, d = Math.hypot(k[0] + 0.5 - T.x, k[1] + 0.5 - T.y);
+    if (!T.opened) {
+      if (T.path[0] === T.dw && d < DOOR_OPEN && w.doorClosed(k[0], k[1])) { w.toggleDoor(k[0], k[1]); T.opened = true; this.doorSound(k); }
+    } else if (T.path[0] !== T.dw && d > DOOR_SHUT) this.shutBehind(T);
+  }
+  // (now: they are put where their hour has them, or no longer shown: shut at once, unless you stand in the doorway)
+  shutBehind(T, now = false) {
+    if (!T.opened) return;
+    const w = this.game.world, k = T.dk;
+    if (w.doorClosed(k[0], k[1]) || w.pieceAt(k[0], k[1])?.kind !== 'door') { T.opened = false; return; }   // (you shut it meanwhile; or it is gone)
+    if (this.game.doorBlocked?.(k)) return;
+    w.toggleDoor(k[0], k[1]); T.opened = false;
+    if (!now) this.doorSound(k);
+  }
+  doorSound(k) { const p = this.game.player; if (p && Math.hypot(dxOf(k[0] + 0.5, p.x), k[1] + 0.5 - p.y) < DOOR_HEAR) Audio.door?.(); }
   entities(scene) { return RENT_OUT_ON && this.shown.length && scene === this.game.world ? this.shown : null; }
   interact(p, sc) {
     if (!RENT_OUT_ON || !this.shown.length || sc !== this.game.world || this.game.busy) return null;
@@ -358,7 +386,7 @@ export class RentOut {
   }
   leave(L, key) {
     const s = L.who ? this.shown.indexOf(L.who) : -1;
-    if (s >= 0) this.shown.splice(s, 1);
+    if (s >= 0) { this.shown.splice(s, 1); this.shutBehind(L.who, true); }
     this.leases.delete(L.k);
     const list = this.game.places?.folk?.get(L.k), i = L.who && list ? list.indexOf(L.who) : -1;
     if (i >= 0) list.splice(i, 1);
