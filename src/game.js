@@ -115,7 +115,7 @@ import { Stats, Skills, Collection, Achievements, Story } from './progress.js';
 import { Music } from './music.js';
 import { Live } from './live.js';
 import { Family } from './family.js';
-import { Settings } from './settings.js';
+import { Settings, GFX } from './settings.js';
 import { apagada } from './opciones.js';
 import { savedLang, t, tList, formatMessage, noun } from './i18n.js';
 import { keys, clearKeys, dropSprint } from './input.js';
@@ -1630,8 +1630,10 @@ export class Game {
       const t1 = performance.now();
       // Sin el foco (otra ventana delante, con esta aún a la vista), se dibuja a unos 20 fps: menos calor y batería, y la
       // gráfica para lo que sí se está mirando. El juego y la red siguen a su paso, en cada fotograma
-      if (!this.unfocused || now - drawnAt >= BLUR_MS - 4) {
-        drawnAt = now;
+      // (Ajustes' frame cap, GFX.frameMs: 0 unlimited; drawnAt steps by the gap so a 144 Hz screen still averages the cap)
+      const cap = GFX.frameMs;
+      if (cap && !this.unfocused ? now - drawnAt >= cap - 2 : !this.unfocused || now - drawnAt >= BLUR_MS - 4) {
+        drawnAt = cap && !this.unfocused ? Math.max(drawnAt + cap, now - cap) : now;
         // (un fallo al dibujar no para el juego: se avisa y se sigue)
         try { this.render(); } catch (e) { reportFault(e, 'dibujo'); this.renderError = e.message; }
       }

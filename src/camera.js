@@ -11,7 +11,9 @@
 // arch: the architect's view (build mode, U or the Room tool: build.js archCam), high over the plot looking down, at archDist; turned
 // with the arrows as ever, the cursor free; first person, put aside meanwhile, is kept in archFirst (and saved as it was). Never
 // saved: a reload never starts in it (PLAN-construccion-realista §2.1)
-export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', back: false, mouse: false, arch: false, archDist: 26, archFirst: false };
+// sens and invY: Ajustes' look sensitivity (×, 1 as made) and invert Y, for the mouse and the finger (settings.js lookSens, invertY;
+// ROADMAP FASE 6, 1 and false with ?opcionesmenu=0)
+export const CAM = { yaw: Math.PI / 4, pitch: 0.84, dist: 22, turn: 0, tilt: 0, zoom: 0, first: false, look: 0, view: 'shoulder', back: false, mouse: false, arch: false, archDist: 26, archFirst: false, sens: 1, invY: false };
 export const ARCH = { min: 12, max: 48, pitch: 1.42, fov: 42 };
 // The mouse turns the camera and the middle of the screen aims: first person only (the third person's camera, with the arrows)
 export const aimCenter = () => !CAM.arch && (CAM.first || CAM.mouse);
@@ -24,9 +26,10 @@ export const DIST = { min: 7, max: 46 };
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
 const SENS = 0.0024;
 export function lookBy(dx, dy) {
-  CAM.yaw -= dx * SENS;
-  if (CAM.first) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * SENS));
-  else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * SENS));   // (the mouse camera: up and down tilt it)
+  const k = SENS * CAM.sens, ky = CAM.invY ? -k : k;
+  CAM.yaw -= dx * k;
+  if (CAM.first) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * ky));
+  else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * ky));   // (the mouse camera: up and down tilt it)
 }
 
 // Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo

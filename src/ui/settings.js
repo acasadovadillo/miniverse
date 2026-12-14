@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion } from '../opciones.js';
@@ -24,10 +24,13 @@ const SAID_MS = 1600;   // how long «Reset» stays in the description line
 // { id, group (the key of its heading), label, desc (keys, or functions; by default gui.settings.row.<id> and .desc.<id>),
 //   key (a field of Settings.v) or get and set, values: [[value, key or function]] | bar: true (a volume, 0-100) | neither: yes and
 //   no, def (by default the field's in DEFAULTS), onReset (instead of def), show() (false: it is not there), off() (the key of why it
-//   cannot be changed now, or null), colours, keep: true (the page's reset leaves it as it is) }
+//   cannot be changed now, or null), colours, keep: true (the page's reset leaves it as it is), other (the text of a value not in
+//   values), min, max, step and format (a bar that is not a volume) }
 const G = 'gui.settings.group.', R = 'gui.settings.row.', vals = (id, ...v) => v.map(x => (Array.isArray(x) ? [x[0], `${R}${id}.${x[1]}`] : [x, `${R}${id}.${x}`]));
 const forced = (param, on) => () => (on() ? { key: 'gui.settings.forced', params: { what: `?${param}=${opcion(param)}` } } : null);
 const volume = key => ({ bar: true, get: () => Math.round(Settings.v[key] * 100), set: v => Settings.set(key, v / 100), def: Math.round(DEFAULTS[key] * 100) });
+// The options menu (ROADMAP FASE 6; ?opcionesmenu=0 hides these rows, as before: settings.js)
+const MENU = () => !apagada('opcionesmenu');
 export const settingsRows = {
   game: [
     // (its heading in both languages: whoever finds the game in one they do not read knows where it is. English is still
@@ -41,6 +44,11 @@ export const settingsRows = {
     { id: 'remarks', group: G + 'help', key: 'remarks', show: () => !apagada('comentarios') },
   ],
   display: [
+    // Graphics: a preset that sets resolution, character quality and view distance together («Custom» when they were changed
+    // one by one), how far the clear haze lets you see (three/engine.js) and a frame cap (game.js run: fewer frames, less heat)
+    { id: 'preset', group: G + 'graphics', values: vals('preset', ...Object.keys(PRESETS)), get: () => Settings.preset, set: v => Settings.setPreset(v), def: 'medium', other: R + 'preset.custom', show: MENU },
+    { id: 'view_dist', group: G + 'graphics', key: 'viewDist', values: vals('view_dist', ...Object.keys(VIEW_K)), get: () => (VIEW_K[Settings.v.viewDist] ? Settings.v.viewDist : 'normal'), show: MENU },
+    { id: 'fps_cap', group: G + 'graphics', key: 'fpsCap', values: FPS_CAPS.map(n => [n, n ? () => t(R + 'fps_cap.n', { n }) : R + 'fps_cap.off']), get: () => (FPS_CAPS.includes(+Settings.v.fpsCap) ? +Settings.v.fpsCap : 0), show: MENU },
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves
     { id: 'fullscreen', group: G + 'screen', get: () => !!document.fullscreenElement, set: v => toggleFullscreen(v), def: false, off: () => (document.fullscreenEnabled ? null : { key: 'gui.settings.no_fullscreen' }) },
@@ -50,6 +58,9 @@ export const settingsRows = {
     { id: 'car_back', group: G + 'camera', key: 'carBack' },
     // The mouse turns the third person's camera too and the middle of the screen aims, as in GTA (off: the arrows, the cursor free)
     { id: 'mouse_cam', group: G + 'camera', key: 'mouseCam' },
+    // How fast the mouse and the finger turn the camera (10-200 %), and up and down the other way round (camera.js lookBy, mobile.js)
+    { id: 'look_sens', group: G + 'camera', bar: true, min: 10, max: 200, step: 10, format: n => `${n} %`, get: () => Math.round((+Settings.v.lookSens || 1) * 100), set: v => Settings.set('lookSens', v / 100), def: 100, show: MENU },
+    { id: 'invert_y', group: G + 'camera', key: 'invertY', show: MENU },
     { id: 'scale', group: G + 'screen', key: 'scale', values: vals('scale', 'auto', [1, 'max'], [2, 'high'], [3, 'medium'], [4, 'low']) },
     // How many people are drawn at their best, whom you talk with first (three/mh/tiers.js). At once
     { id: 'people', group: G + 'screen', key: 'people', values: vals('people', 'performance', 'balanced', 'quality'), get: () => (['performance', 'quality'].includes(Settings.v.people) ? Settings.v.people : 'balanced'), off: forced('hero', () => apagada('hero')) },
@@ -86,6 +97,8 @@ export const settingsRows = {
     { id: 'music_mode', group: G + 'volume', key: 'musicMode', values: [['dynamic', 'settings.music.dynamic'], ['calm', 'settings.music.calm']], get: () => Settings.musicMode, show: () => !apagada('musica') },
     { id: 'music', group: G + 'volume', ...volume('music') },
     { id: 'sfx', group: G + 'volume', ...volume('sfx') },
+    // Voices and ambience: murmurs, laughs, birds, crickets and the ambience beds, apart from the effects (audio.js)
+    { id: 'voices', group: G + 'volume', ...volume('voices'), show: MENU },
   ],
 };
 const say = x => (typeof x === 'function' ? x() : t(x));
@@ -126,7 +139,7 @@ export function initSettingsUI({ onClose, extra = null, accent = null }) {
       const why = spec.off?.() || null, get = spec.get || (() => Settings.v[spec.key]), set = spec.set || (v => Settings.set(spec.key, v));
       const opt = optionRow({
         label: say(spec.label || R + spec.id), get, set: v => { set(v); after(); }, disabled: !!why,
-        ...(spec.bar ? { min: 0, max: 100, step: 5 } : { values: spec.values?.map(([v, x]) => [v, say(x)]) }),
+        ...(spec.bar ? { min: spec.min ?? 0, max: spec.max ?? 100, step: spec.step ?? 5, format: spec.format } : { values: spec.values?.map(([v, x]) => [v, say(x)]), other: spec.other && say(spec.other) }),
         def: spec.def ?? DEFAULTS[spec.key], onReset: spec.onReset && (() => { spec.onReset(); after(); }), colours: spec.colours,
       });
       opt.el.dataset.row = spec.id;

@@ -17,7 +17,7 @@ import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
 import { latOf } from '../world/planet.js';
-import { Settings } from '../settings.js';
+import { Settings, GFX } from '../settings.js';
 import { paneFrame } from './glass3d.js';
 import { Terrain, WATER_Y, WET, RAIN, CAUST, PUDDLE, groundDetail } from './terrain.js';
 import { PuddleFx, PUDDLES_ON } from './puddles3d.js';
@@ -391,7 +391,8 @@ export class View3D {
     this.skyU.top.value.copy(L.top); this.skyU.horizon.value.copy(L.horizon);
     this.skyU.glow.value = (1 - night) * (rain ? 0.1 : 0.45); this.skyU.cloudK.value = L.cloud;
     toneOut(L.horizon, CURVA.exp, this.scene.fog.color);
-    this.scene.fog.near = fog ? 12 : L.near; this.scene.fog.far = fog ? 70 : L.far;
+    // (the clear haze, by Ajustes' view distance: GFX.viewK, 1 as made; the weather's fog stays as thick)
+    this.scene.fog.near = fog ? 12 : L.near * GFX.viewK; this.scene.fog.far = fog ? 70 : L.far * GFX.viewK;
     this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night * this.moonK) + flash * 3;   // (entre la puesta y la noche cerrada, el sol ya no está)
     this.hemi.color.copy(L.hemiC); this.hemi.groundColor.copy(L.hemiS); this.hemi.intensity = (indoors ? 0.5 : 1) + flash;
     this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (poco: aclaraba y apagaba el contraste)
