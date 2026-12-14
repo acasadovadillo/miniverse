@@ -7,6 +7,7 @@
 // A pane's uv go 0 to 1 along its sides (the edges).
 import * as THREE from 'three';
 import { reflective } from './reflect3d.js';
+import { GRADING, GRADE } from './look.js';
 import { Builder, mat } from './geo.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
 import { PIECES, parsePlaced } from '../pieces.js';
@@ -49,7 +50,7 @@ export function paneMaterial() {
   const lampP = Array.from({ length: 6 }, () => new THREE.Vector4()), lampC = Array.from({ length: 6 }, () => new THREE.Vector4());
   PANE_U.uLampP.value ||= lampP; PANE_U.uLampC.value ||= lampC;
   PANE = new THREE.ShaderMaterial({
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...PANE_U, ...CUT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...PANE_U, ...CUT, ...(GRADING ? GRADE : null) },   // (+ look.js's colour grade: gradacion) transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
     vertexShader: `uniform vec4 uLampP[6]; uniform vec4 uLampC[6]; uniform int uLampN;
       varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec3 vLamp;
       #include <fog_pars_vertex>

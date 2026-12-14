@@ -6869,5 +6869,8 @@
  "phone.clock.rent_in": "due in {n} days",
  "phone.clock.rent_tomorrow": "due tomorrow",
  "phone.clock.rent_due": "due now",
- "phone.clock.rent_owed": "{n} coins owed"
+ "phone.clock.rent_owed": "{n} coins owed",
+ "item.compass_north": "Pocket compass",
+ "item.compass_north.desc": "A small steel compass with a glass face. Its red needle always points north, and while you carry it the HUD compass shows it. Use it in the hand to read your bearing.",
+ "compass_north.facing": "Facing {dir}, {n}°"
 }

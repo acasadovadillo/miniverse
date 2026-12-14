@@ -7214,5 +7214,8 @@
  "phone.clock.rent_in": "vence en {n} días",
  "phone.clock.rent_tomorrow": "vence mañana",
  "phone.clock.rent_due": "vence ya",
- "phone.clock.rent_owed": "debes {n} monedas"
+ "phone.clock.rent_owed": "debes {n} monedas",
+ "item.compass_north": "Brújula de bolsillo",
+ "item.compass_north.desc": "Una brujulita de acero con tapa de cristal. Su aguja roja marca siempre el norte, y mientras la llevas encima la brújula de la pantalla la muestra. Úsala en la mano para saber hacia dónde miras.",
+ "compass_north.facing": "Mirando al {dir}, {n}°"
 }
