@@ -77,11 +77,12 @@ export class Licences {
   buy(kind) {
     const g = this.game, L = LICENCES[kind];
     if (!L || !this.counts) return false;
+    // (one still valid is renewed from its end; a season's one, only once that season is over)
+    const until = L.days > 0 ? Math.max(this.day, this.v.lic[kind] ?? 0) + L.days : this.untilOf(kind);
+    if (until <= (this.v.lic[kind] ?? -Infinity)) { hud.toast(t('licence.already', { what: t(`licence.title.${kind}`), n: this.daysLeft(kind) })); return false; }
     if (g.money < L.price) { hud.toast(t('licence.money', { price: L.price })); Audio.error?.(); return false; }
     g.addMoney(-L.price);
-    // (one still valid is renewed from its end)
-    const from = Math.max(this.day, this.v.lic[kind] ?? 0);
-    this.v.lic[kind] = from + (this.untilOf(kind) - this.day);
+    this.v.lic[kind] = until;
     hud.toast(t('licence.bought', { what: t(`licence.title.${kind}`), n: this.daysLeft(kind) }));
     Audio.pickup?.();
     g.onSave?.();

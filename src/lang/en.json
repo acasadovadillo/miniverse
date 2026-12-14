@@ -6240,5 +6240,6 @@
  "licence.fined": "Fined {n, plural, one {# coin} other {# coins}}: no {what}",
  "licence.docs": "Documents",
  "licence.docs_none": "No licences. Ramiro sells them at the law office.",
- "licence.doc": "{what} · {n, plural, one {# day left} other {# days left}}"
+ "licence.doc": "{what} · {n, plural, one {# day left} other {# days left}}",
+ "licence.already": "{what}: still valid for {n, plural, one {# day} other {# days}}, until the season ends"
 }

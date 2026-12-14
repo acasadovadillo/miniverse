@@ -6570,5 +6570,6 @@
  "licence.fined": "Multa de {n, plural, one {# moneda} other {# monedas}}: sin {what}",
  "licence.docs": "Documentos",
  "licence.docs_none": "Ninguna licencia. Las vende Ramiro, en el cuartelillo.",
- "licence.doc": "{what} · {n, plural, one {# día más} other {# días más}}"
+ "licence.doc": "{what} · {n, plural, one {# día más} other {# días más}}",
+ "licence.already": "{what}: aún vale {n, plural, one {# día} other {# días}}, hasta que acabe la estación"
 }
