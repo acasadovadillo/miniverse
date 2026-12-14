@@ -7375,5 +7375,19 @@
  "map.legend.garages": "Garajes",
  "map.garage": "Tu garaje",
  "map.rent.room": "Tu habitación alquilada en la posada",
- "map.rent.flat": "Tu piso alquilado sobre la casa de Bruno"
+ "map.rent.flat": "Tu piso alquilado sobre la casa de Bruno",
+ "item.to_let_sign": "Cartel de «Se alquila»",
+ "item.to_let_sign.g": "m",
+ "item.to_let_sign.desc": "Dos tablas rotuladas con carbón, colgadas de un poste corto. Ponlo junto a la puerta de una casa que hayas construido en el campo y con E alquilas la casa a un inquilino.",
+ "rentout.action_sign": "Cartel de «Se alquila»: alquilar esta casa",
+ "rentout.moved_in_built": "{name} se ha mudado a la casa que construiste.",
+ "rentout.sign_down": "Has quitado el cartel: {name} tiene una semana para dejar la casa.",
+ "rentout.sign_nohouse": "Aquí no hay ninguna casa que alquilar.",
+ "rentout.sign_village": "En el pueblo, las casas se alquilan por el ayuntamiento. Este cartel es para una casa que hayas construido en el campo.",
+ "rentout.sign_hamlet": "En una aldea, la casa que es tuya se alquila desde su propio letrero.",
+ "rentout.sign_nodoor": "Pon el cartel justo junto a la puerta de una casa que hayas construido, con un tejado tuyo encima.",
+ "rentout.sign_big": "Ese tejado es demasiado grande para que nadie lo alquile como casa.",
+ "rentout.sign_taken": "Parte de esa casa ya está alquilada.",
+ "coach.tt.on_foot": "{place}, por {hamlet}, y luego {km} km a pie",
+ "coach.tt.shared": "En partida compartida el reloj no salta: la diligencia sale ya y no pasa el tiempo."
 }

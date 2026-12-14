@@ -550,6 +550,11 @@ defineNames(WEDDING_ITEMS, 'item');
 export const HARVEST_ITEMS = Object.fromEntries(['straw_bale', 'pumpkin_pile', 'corn_sheaf', 'harvest_garland', 'harvest_cart', 'apple_basket'].map(id => [id, { place: 'furniture' }]));
 Object.assign(ITEMS, HARVEST_ITEMS);
 defineNames(HARVEST_ITEMS, 'item');
+// (the "To let" board one puts up by the door of a house one built, to let it to somebody: rentout.js; B › Outside with
+// ?alquilarnpc on. Known always, so one standing in a save stays where it was)
+const LET_ITEMS = { to_let_sign: { place: 'furniture' } };
+Object.assign(ITEMS, LET_ITEMS);
+defineNames(LET_ITEMS, 'item');
 defineNames({ comedero: ITEMS.comedero, herraduras: ITEMS.herraduras }, 'item', ['desc']);
 // Muebles de la casa familiar: dormitorios, cocina y baño
 Object.assign(ITEMS, {
