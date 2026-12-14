@@ -338,7 +338,8 @@ export class Missions {
   // Where the job sends you (the gold mark and the minimap): { x, y }, or null
   goal() {
     const g = this.game, j = this.on && this.active;
-    if (!j || g.scene !== g.world) return null;
+    if (!j) return g.tale?.goal() || null;   // (no job: the main story's step, mainstory.js)
+    if (g.scene !== g.world) return null;
     const G = KINDS[j.kind].goal?.(g, j);
     return G && Number.isFinite(G.x) ? G : null;
   }

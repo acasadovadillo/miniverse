@@ -114,6 +114,7 @@ import { Route } from './route.js';
 import { MapMarks } from './mapmarks.js';
 import { Explore } from './explore.js';
 import { Stats, Skills, Collection, Achievements, Story } from './progress.js';
+import { MainStory } from './mainstory.js';
 import { Music } from './music.js';
 import { Live } from './live.js';
 import { Family } from './family.js';
@@ -346,6 +347,7 @@ export class Game {
     this.nature = this.addSystem(new NatureBook(this));   // the nature book (src/nature.js, Plan G; after collection: its backfill reads it)
     this.achievements = this.addSystem(new Achievements(this));
     this.story = this.addSystem(new Story(this));
+    this.tale = this.addSystem(new MainStory(this));   // the main story, chapter by chapter (src/mainstory.js; ?historia=0: none)
     this.steps = this.addSystem(new Steps(this));   // los primeros pasos
     this.playTime = this.addSystem(new PlayTime());   // how long this character has been played (src/playtime.js)
     this.recap = this.addSystem(new Recap(this));   // what was done this session, for the loading screen (after the statistics and the time played)
