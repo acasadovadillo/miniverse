@@ -1986,9 +1986,17 @@ export class Overworld {
     for (const [k, end] of w.tiles) {
       if (end > now) { if (end < next) next = end; continue; }
       w.tiles.delete(k);
-      const i = k.indexOf(','); this.touchAround(+k.slice(0, i), +k.slice(i + 1));
+      const i = k.indexOf(','), tx = +k.slice(0, i), ty = +k.slice(i + 1);
+      if (this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))) this.touchAround(tx, ty);   // (its chunk's changes gone meanwhile: nothing to draw again)
     }
     if (next < Infinity) { w.at = next; w.timer = setTimeout(() => this.fireWoke(), next - now + 50); }
+  }
+  // (game.js end, start) Leaving this world: its fires' timers stop (and its storey's), so none rings on a world no longer played
+  stopWakes() {
+    for (const s of [this, this._upper]) {
+      const w = s && Object.hasOwn(s, '_wake') ? s._wake : null;
+      if (w) { clearTimeout(w.timer); w.tiles.clear(); w.at = Infinity; w.timer = 0; }
+    }
   }
   // The well that takes tile (tx, ty), or null: { id, tx, ty, n } with its anchor tile (the small one, in its own; the big
   // one, in the one with the lowest x and y of its 2 × 2)

@@ -390,7 +390,7 @@ export class RentOut {
     this.knocked = { k, until: g.time + 8 };
     Audio.knock?.();
     setTimeout(() => {
-      if (this.leases.get(L.k) !== L) return;
+      if (this.leases.get(L.k) !== L || !g.player) return;   // (another game loaded, or back at the menu, meanwhile)
       if (!this.tenantIn(L)) { g.gather?.float(t('rentout.knock_none'), '#d8c3a0'); return; }
       if (h >= 22 || h < 7) { g.gather?.float(t('rentout.knock_late', { name: L.nm }), '#fff3c0'); return; }
       g.gather?.float(t('rentout.knock_in', { name: L.nm }), '#fff3c0');

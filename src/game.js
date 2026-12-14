@@ -423,6 +423,7 @@ export class Game {
       save = { ...save, explored: [], found: [], spotted: [], lookouts: {} };
     }
     setFamilyHouse(save.house?.family);   // (antes de hacer el pueblo: con la casa familiar, su jardín cambia)
+    this.world?.stopWakes?.();   // (the world played before: its fires' timers, world/scenes.js fireWake)
     this.world = new Overworld(WORLD_SEED, deltas);
     this.world.onTouch = k => this.live.touched(k);
     if (BAKERY_ON) this.world.ovenCold = (tx, ty) => ovenCold(this, tx, ty);   // (the bread ovens' fire only while they are hot: bakery.js)
@@ -729,6 +730,7 @@ export class Game {
     try { this.vehicles?.onEnd(); } catch (e) { reportFault(e, 'Vehicles.onEnd'); }   // (in a motor vehicle: out, and it is left parked where it is)
     try { this.fuelPump?.onEnd(); } catch (e) { reportFault(e, 'FuelPump.onEnd'); }   // (pumping: dropped, nothing paid or written)
     this.live.left();
+    this.world?.stopWakes?.();   // (its fires' timers: world/scenes.js fireWake)
     hud.log.clear();   // (what was said to this one)
     this.covers = (this.covers || 0) + 1;   // (un salto a oscuras a medias ya no destapa: ver coverJump)
     this.jumping = false; this.view3d.hold = false;
@@ -1669,8 +1671,9 @@ export class Game {
       const cap = GFX.frameMs;
       if (cap && !this.unfocused ? now - drawnAt >= cap - 2 : !this.unfocused || now - drawnAt >= BLUR_MS - 4) {
         drawnAt = cap && !this.unfocused ? Math.max(drawnAt + cap, now - cap) : now;
-        // (Settings' Auto quality: the gap between drawn frames in the world, focused and shown; elsewhere it starts measuring again)
-        if (Settings.v.autoQ) { if (this.mode !== 'menu' && !this.unfocused && !document.hidden && prevNow) Settings.autoFrame(now - prevNow); else Settings.autoPause(); prevNow = now; }
+        // (Settings' Auto quality: the gap between drawn frames in the world, focused and shown; elsewhere (the menu, the pause and the
+        // map, where the world is not drawn and frames cost nothing) it starts measuring again)
+        if (Settings.v.autoQ) { if (this.mode === 'play' && this.player && !this.unfocused && !document.hidden && prevNow) Settings.autoFrame(now - prevNow); else Settings.autoPause(); prevNow = now; }
         // (un fallo al dibujar no para el juego: se avisa y se sigue)
         try { this.render(); } catch (e) { reportFault(e, 'dibujo'); this.renderError = e.message; }
       }
