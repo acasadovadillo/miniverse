@@ -17,6 +17,7 @@ import { DAY_MS } from './time.js';
 import { dxOf } from './world/planet.js';
 import { dirOf8 } from './lookout.js';
 import { t, tList, formatMessage } from './i18n.js';
+import { TRADE_ON, STOCK_LOW, stockOf, stockBuyK, stockSellK, levelOf } from './hamlettrade.js';
 
 export const LIVELY = !apagada('aldeasvivas');
 export const SPECIAL_K = 0.8, WANT_K = 1.25;        // its own goods, bought; what it lacks, sold to it
@@ -48,17 +49,44 @@ export function marketOn(poi, days) {
   const h = days.hourAt(poi.x);
   return weekdayOf(days.realDay) === marketDay(poi) && h >= MARKET_H[0] && h < MARKET_H[1];
 }
-// The factor on what one buys there (id) and on what one sells there
-export const buyK = (sp, id, market) => (isCheap(sp, id) ? SPECIAL_K : 1) * (market ? MARKET_BUY : 1);
-export const sellK = (sp, id, market) => (isWanted(sp, id) ? WANT_K : 1) * (market ? MARKET_SELL : 1);
-if (LIVELY) setHamletLow((sid, id) => { const sp = tradeOfShop(sid); return (sp && isCheap(sp, id) ? SPECIAL_K : 1) * MARKET_BUY; });
+// The factor on what one buys there (id) and on what one sells there; with poi and the world's day, its stock too (hamlettrade.js)
+export const lineOf = (sp, id) => (isCheap(sp, id) ? 'own' : isWanted(sp, id) ? 'want' : null);
+export const buyK = (sp, id, market, poi, day) => (isCheap(sp, id) ? SPECIAL_K : 1) * (market ? MARKET_BUY : 1) * (poi && day != null ? stockBuyK(poi.id, day, lineOf(sp, id)) : 1);
+export const sellK = (sp, id, market, poi, day) => (isWanted(sp, id) ? WANT_K : 1) * (market ? MARKET_SELL : 1) * (poi && day != null ? stockSellK(poi.id, day, lineOf(sp, id)) : 1);
+// (a glut can take a little more off: hamlettrade.js STOCK_LOW, on what it makes or lacks)
+if (LIVELY) setHamletLow((sid, id) => { const sp = tradeOfShop(sid); return (sp && isCheap(sp, id) ? SPECIAL_K : 1) * MARKET_BUY * (TRADE_ON && sp && lineOf(sp, id) ? STOCK_LOW : 1); });
 
 // The line under a hamlet's shop: what is cheap and wanted, and its market
 export function shopNote(sp, poi, days) {
   const G = GOODS[sp];
   if (!G) return '';
   const P = { cheap: someOf(G.say[0]), want: someOf(G.say[1]), day: t(`time.weekday.long.${marketDay(poi)}`) };
-  return t(marketOn(poi, days) ? 'hamlet.shop.market' : 'hamlet.shop.note', P);
+  const base = t(marketOn(poi, days) ? 'hamlet.shop.market' : 'hamlet.shop.note', P);
+  if (!TRADE_ON || !days) return base;
+  // (and how its stock stands today: the cart late, a shortage, a glut; hamlettrade.js)
+  const S = stockOf(poi.id, days.realDay), short = levelOf(S.wantK) === 'scarce', glut = levelOf(S.ownK) === 'glut';
+  const k = short && S.late && S.bad ? 'hamlet.trade.shop.late' : short ? 'hamlet.trade.shop.scarce' : glut ? 'hamlet.trade.shop.glut' : null;
+  return k ? `${base} ${t(k, { ...P, why: S.bad ? t(`hamlet.trade.why.${S.bad}`) : '' })}` : base;
+}
+// A line of theirs about the trade with the village today (null: nothing to tell)
+function tradeLine(pick, poi, sp, day) {
+  const G = GOODS[sp];
+  if (!TRADE_ON || !G) return null;
+  const S = stockOf(poi.id, day), P = { cheap: someOf(G.say[0]), want: someOf(G.say[1]), why: S.bad ? t(`hamlet.trade.why.${S.bad}`) : '' };
+  if (S.late && S.bad) return pick('hamlet.trade.folk.late', P);
+  if (S.came) return pick('hamlet.trade.folk.came', P);
+  if (S.shipped) return pick('hamlet.trade.folk.shipped', P);
+  if (levelOf(S.wantK) === 'scarce') return pick('hamlet.trade.folk.short', P);
+  if (levelOf(S.ownK) === 'glut') return pick('hamlet.trade.folk.glut', P);
+  return null;
+}
+// What a trader on the roads carries today between the village and a hamlet (poi, of trade sp), going to it (toward) or from it:
+// { what, late, why } (null: not a trade road). Its surplus going out, what it lacks coming in (travellers.js)
+export function cargoOf(poi, sp, toward, day) {
+  const G = GOODS[sp];
+  if (!TRADE_ON || !LIVELY || !G || !poi) return null;
+  const S = stockOf(poi.id, day);
+  return { what: someOf(G.say[toward ? 1 : 0]), late: toward && S.late > 0 && !!S.bad, why: S.bad ? t(`hamlet.trade.why.${S.bad}`) : '' };
 }
 
 // Where one of the folk is at hour h (i: which of them, a little later each), with the market on today or not: 'home' (asleep
@@ -96,12 +124,15 @@ export function lifeLine(places, poi, who, n) {
       if (d < bd) { bd = d; q = o; G = GOODS[L.specialty]; }
     }
     if (!G) return null;
-    return t('hamlet.rumour.trade', { place: places.title(q), dir: t(`place.dir.${dirOf8(dxOf(q.x, poi.x), q.y - poi.y)}`), cheap: someOf(G.say[0]), want: someOf(G.say[1]), day: t(`time.weekday.long.${marketDay(q)}`) });
+    // (short of what it lacks there just now: hamlettrade.js)
+    const short = TRADE_ON && places.game.days && levelOf(stockOf(q.id, places.game.days.realDay).wantK) === 'scarce';
+    return t(short ? 'hamlet.rumour.trade_short' : 'hamlet.rumour.trade', { place: places.title(q), dir: t(`place.dir.${dirOf8(dxOf(q.x, poi.x), q.y - poi.y)}`), cheap: someOf(G.say[0]), want: someOf(G.say[1]), day: t(`time.weekday.long.${marketDay(q)}`) });
   }
   if (m === 2) {   // (the village: its news, once it has walked this far)
     const Gs = places.game.gossip, now = Gs?.now ?? 0, e = Gs?.all?.().filter(x => now - x[1] > NEWS_LAG && Gs.label(x)).pop();
     return e ? pick('hamlet.news.village', { news: Gs.label(e) }) : pick('hamlet.news.none');
   }
+  if (m === 0 && poi.kind === 'aldea' && places.game.days) return tradeLine(pick, poi, places.plans?.get(poi.key)?.specialty, places.game.days.realDay);
   if (m === 3 && poi.kind === 'aldea' && GOODS[who.trade]) return pick('hamlet.folk.ourmarket', { day: t(`time.weekday.long.${marketDay(poi)}`), cheap: someOf(GOODS[who.trade].say[0]) });
   return null;
 }

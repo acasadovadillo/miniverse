@@ -7341,5 +7341,19 @@
  "rentout.left_unfit": "{name} se ha ido de tu casa: sin cama o sin puerta no hay quien viva ahí.",
  "rentout.folk_tell": "Tu casa está vacía, ¿verdad? Hay alguien que trabaja por aquí y anda buscando techo, y te pagaría unas {n} monedas a la semana.",
  "rentout.tenant_happy": ["Es buena casa. Tranquila de noche, y el tejado aguanta.", "El alquiler va llegando, como quedamos. No hace falta que vengas a pedirlo."],
- "rentout.tenant_complain": ["Hay algo en la casa que está hecho una pena. Yo pago mi alquiler: estaría bien que lo arreglaras."]
+ "rentout.tenant_complain": ["Hay algo en la casa que está hecho una pena. Yo pago mi alquiler: estaría bien que lo arreglaras."],
+ "hamlet.trade.shop.late": "El carro del pueblo viene con retraso ({why}): aquí escasea {want, lower} y está más caro.",
+ "hamlet.trade.shop.scarce": "Andan cortos de {want, lower}: cuesta más, y lo pagan mejor.",
+ "hamlet.trade.shop.glut": "Se les ha juntado demasiado {cheap, lower}: más barato que de costumbre.",
+ "hamlet.trade.why.storm": "una tormenta en el camino",
+ "hamlet.trade.why.wolves": "lobos en el camino",
+ "hamlet.trade.folk.late": ["El carro del pueblo no ha llegado: {why}. Nos falta {want, lower}.", "Nada del pueblo desde hace días, con {why}. Lo poco que queda de {want, lower} vale un dineral."],
+ "hamlet.trade.folk.came": ["Hoy ha subido el carro del pueblo con {want, lower}. Ya era hora.", "Esta mañana han traído {want, lower} del pueblo. Ahora se calmarán los precios."],
+ "hamlet.trade.folk.shipped": ["Esta mañana un tratante se ha llevado una carga de nuestro {cheap, lower} al pueblo.", "Hoy ha bajado nuestro {cheap, lower} al pueblo. Mejor, que se nos amontonaba."],
+ "hamlet.trade.folk.short": ["Nos estamos quedando sin {want, lower}. A ver si viene pronto el carro.", "Aquí arriba escasea {want, lower}. El que tenga, que pida lo que quiera."],
+ "hamlet.trade.folk.glut": ["Tenemos más {cheap, lower} del que podemos vender. Ya tendrá que venir el tratante.", "Tanto {cheap, lower} y nadie que se lo lleve. Se está malvendiendo."],
+ "hamlet.rumour.trade_short": "En {place}, al {dir} de aquí, venden {cheap, lower} barato, y ahora mismo andan cortos de {want, lower}: lo pagan bien. Su día de mercado es el {day}.",
+ "traveller.opt.cargo": "¿Qué llevas?",
+ "traveller.cargo": ["{what, Lower}, de {from} a {to}. Ese es mi oficio: llevar lo que a uno le sobra adonde falta.", "Una carga de {what, lower} para {to}. La recogí en {from}."],
+ "traveller.cargo.late": ["{what, Lower} para {to}, y con retraso: {why}. Allí lo estarán esperando.", "Una carga de {what, lower} de {from}. Perdí un día con {why}, y en {to} les falta."]
 }
