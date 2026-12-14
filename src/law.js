@@ -612,17 +612,18 @@ export class Law {
   // What this player asks for; the answer comes to done()
   ask(a, { sur = 0, of = null, rg = null } = {}) {
     const g = this.game, L = g.live;
-    if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg }); return; }
+    if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg, sur }); return; }
     if (L?.hostConn === null || L?.hostConn === undefined) return;
     L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined, rg: rg || undefined }, L.hostConn);
-    if (a === 'pay' || a === 'bail' || a === 'payrg') this.waiting = { a, until: g.time + 8 };
+    if (a === 'pay' || a === 'bail' || a === 'payrg') this.waiting = { a, until: g.time + 8, sur: !!sur };
   }
   netOk(m) {
     if (this.decides() || !this.waiting || this.waiting.a !== m.a) return;   // (only what was asked for)
+    const sur = !!this.waiting.sur;
     this.waiting = null;
-    this.done({ a: m.a, ok: !!m.ok, n: Number.isFinite(m.n) ? Math.max(0, Math.min(BOUNTY_MAX * 2, m.n)) : 0, of: typeof m.of === 'string' ? m.of : null, rg: isRegion(m.rg) ? m.rg : null });
+    this.done({ sur, a: m.a, ok: !!m.ok, n: Number.isFinite(m.n) ? Math.max(0, Math.min(BOUNTY_MAX * 2, m.n)) : 0, of: typeof m.of === 'string' ? m.of : null, rg: isRegion(m.rg) ? m.rg : null });
   }
-  done({ a, ok, n, of, rg = null }) {
+  done({ a, ok, n, of, rg = null, sur = false }) {
     const g = this.game;
     if (a === 'payrg') {
       if (!ok) { if (n > 0) hud.toast(t('law.poor', { n }), 'warn'); Audio.error(); return; }
@@ -638,7 +639,8 @@ export class Law {
       Audio.coins ? Audio.coins() : Audio.pickup();
       if (a === 'pay') g.rep?.change(5, 'fine_paid');
       // (by region: paid to Ramiro what the village was owed, there may be more elsewhere)
-      const more = REGION && a === 'pay' ? this.bounty() : 0;
+      // (as a guest, the record may come from the host before or after this answer: what is not the village's either way)
+      const more = REGION && a === 'pay' && !sur ? this.bounty() - this.local() : 0;
       hud.toast(a === 'pay' ? (more > 0 ? t('law.paid.village', { n, left: more }) : t('law.paid', { n })) : t('law.bailed', { n, name: g.live?.nameOf?.(of) || '' }), 'money');
       g.onSave?.();
     }
