@@ -208,7 +208,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Dar vida a otros pueblos y majadas 🟡 — 1-3 residentes por aldea, sin guardar (src/hamletfolk.js) (hecho 2026-12-14: especialidad, día de mercado, rutina y noticias, src/hamletlife.js)
   - [x] Identidad por bioma (ya existe: src/world/hamlets.js; oficio, estilo y nombre)
   - [ ] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo
-- [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos) (2026-12-14: capítulos 1 «La casa vacía», 2 «El farol del acantilado» y 3 «Carrera a Vallescuro», src/mainstory.js; faltan los siguientes)
+- [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos) (2026-12-14: capítulos 1 «La casa vacía», 2 «El farol del acantilado», 3 «Carrera a Vallescuro» y 4 «En casa», la historia de Tomás completa, src/mainstory.js)
 - [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
 - [x] Más barcos 🟡 — solo la barca de remos (src/crew.js) (hecho 2026-12-14: velero y lancha a motor, src/boats.js)
 - [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
