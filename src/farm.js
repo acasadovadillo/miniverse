@@ -680,7 +680,7 @@ export class Farm {
   reapable(c) { return c?.id === 'trigo' && this.ready(c); }
   reap(tx, ty) {
     const g = this.game, f = g.player.face, [sx, sy] = Math.abs(f.x) > Math.abs(f.y) ? [0, 1] : [1, 0];
-    if (this.lotNo(tx, ty) || !g.gather.spend('guadana')) return;
+    if (this.lotNo(tx, ty) || !g.gather.spend('guadana', undefined, 'grass')) return;
     for (const i of [0, -1, 1]) if (this.reapable(this.cropAt(tx + i * sx, ty + i * sy))) this.harvest(tx + i * sx, ty + i * sy, 1, i !== 0);
     g.gather.cooldown = REAP_CD;
     Audio.swish();
@@ -718,7 +718,7 @@ export class Farm {
   pulled(tx, ty, hoe, slot) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty);
     if (!this.weedy(d, k)) return;
-    if (hoe && !g.gather.spend('azada', slot)) return;
+    if (hoe && !g.gather.spend('azada', slot, 'soil')) return;
     delete d.weeds[k];
     this.forget();
     g.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: GRASS_DROPS });
@@ -859,7 +859,7 @@ export class Farm {
   // Cut down a crop that is still growing: the tile stays tilled and its seed drops, to sow it again
   cut(tx, ty) {
     const g = this.game, d = this.d(tx, ty), k = key(tx, ty), c = d?.crops?.[k];
-    if (!c || this.lotNo(tx, ty) || !g.gather.spend('guadana')) return;
+    if (!c || this.lotNo(tx, ty) || !g.gather.spend('guadana', undefined, 'grass')) return;
     delete d.crops[k];
     this.forget();
     if (ITEMS[seedOf(c.id)]) g.gather.spawnDrops({ x: tx + 0.5, y: ty + 0.5 }, { drops: [[seedOf(c.id), 1, 1]] });

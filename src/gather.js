@@ -26,6 +26,7 @@ import { dropsFromSave } from './groundsave.js';
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
+import { uses as wearUses, harvestMat } from './toolwear.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -345,20 +346,24 @@ export class Gathering {
   // uso. Siempre se puede trabajar: con el hambre a cero lo que baja es la vida (según la dificultad)
   // Also stamina (needs.work: TOOL_COST × toolK, halved by the skill; the buff turns it off there): the hunger cost stays
   // exactly as it was. And dirt on the body (body.work: a little per use, Plan E §2.3), whatever the buff
-  spend(kind, slot = this.game.inv.selected) {   // (slot: the hammer of build mode is not in the hand: plans.js)
+  // mat: what is worked (toolwear.js MAT_WEAR), for a wear by material; none, one use as before
+  spend(kind, slot = this.game.inv.selected, mat = null) {   // (slot: the hammer of build mode is not in the hand: plans.js)
     const g = this.game;
     if (!(g.buffs?.incansable > g.time)) g.combat?.exert(TOOL_COST[kind] * (g.skills?.costCut(kind) ? 0.5 : 1));   // (la sopa de verduras quita el cansancio un rato)
     g.needs?.work(kind);
     g.wildlife?.toolHit();   // (heard by the wild animals: presence.js)
     g.body?.work(kind);   // (and it dirties you and wears the clothes on a little: Plan E §2.3, §3.2, on the time worked)
-    this.wearOut(slot);
+    this.wearOut(slot, mat);
     return true;
   }
   // Lo que se lleva en la mano (herramienta o arma) se gasta un uso; si se acaba, se rompe (en creativo, no)
-  wearOut(slot = this.game.inv.selected) {
+  // (mat: what it hit; by it a blow may take none, one or more uses: toolwear.js)
+  wearOut(slot = this.game.inv.selected, mat = null) {
     const g = this.game, s = g.inv.slots[slot], def = s && ITEMS[s.id];
     if (!def?.dur || g.inv.infinite) return;
-    s.dur = (s.dur ?? def.dur) - 1;
+    const n = mat ? wearUses(s.id, mat) : 1;
+    if (!n) return;
+    s.dur = (s.dur ?? def.dur) - n;
     if (s.dur <= 0) { g.inv.slots[slot] = null; this.float(`¡Se ha roto: ${def.name.toLowerCase()}!`, '#ffb0a0'); Audio.error(); }
     g.inv.changed();
   }
@@ -450,7 +455,7 @@ export class Gathering {
     const g = this.game;
     if (tool === 'pala') return this.shovel(t, held, slot);
     if (tool === 'azada') {
-      if (!t?.ok || !this.spend('azada', slot)) { if (!t?.ok) Audio.swish(); return; }
+      if (!t?.ok || !this.spend('azada', slot, this.groundMat(...t.tile))) { if (!t?.ok) Audio.swish(); return; }
       g.world.till(...t.tile);
       this.worms(...t.tile);
       g.stats?.add('labrados', 1);
@@ -459,7 +464,7 @@ export class Gathering {
       return;
     }
     if (t?.grass && tool === 'guadana') {   // (la hierba de una casilla: da fibra y vuelve a salir)
-      if (!this.spend('guadana', slot)) return;
+      if (!this.spend('guadana', slot, 'grass')) return;
       const [tx, ty] = t.tile;
       g.world.mow(tx, ty, g.days.dayIndex);
       this.chips(tx + 0.5, ty + 0.5, 'leaf', 10);
@@ -475,7 +480,7 @@ export class Gathering {
     const o = t.obj, rule = HARVEST[o.kind];
     const lot = o.planted && g.lots?.why?.(Math.floor(o.x), Math.floor(o.y));   // (a tree planted on somebody else's plot: lots.js)
     if (lot) { this.float(lot, '#ffb0a0'); Audio.error(); return; }
-    if (!this.spend(tool || 'mano', slot)) return;
+    if (!this.spend(tool || 'mano', slot, harvestMat(o.kind))) return;
     o.hits = (o.hits || 0) + 1;
     const skill = { hacha: 'tala', pico: 'mineria', guadana: 'agricultura' }[rule.tool];
     if (skill) g.skills?.gain(skill, 0.5);
@@ -500,6 +505,8 @@ export class Gathering {
     }
   }
 
+  // The ground a hoe or a shovel works (toolwear.js): sand on beaches and deserts, soil elsewhere
+  groundMat(tx, ty) { const g = this.game, b = g.scene === g.world ? g.world.gen?.biomeAt(tx, ty) : null; return b === B.BEACH || b === B.DESERT ? 'sand' : 'soil'; }
   // The shovel cannot dig there: said on the click (use), with no blow
   noDig(t) { this.float(t?.why || tr('gather.shovel.no_dig'), '#ffb0a0'); Audio.error(); this.cooldown = COOLDOWN; }
   // Cavar con la pala vacía (se llena) o soltar la tierra que lleva (se vacía): el suelo de la casilla baja o sube un bloque
@@ -516,7 +523,7 @@ export class Gathering {
     // (la misma pala, con su desgaste, llena o vacía; y luego se gasta un uso)
     g.inv.slots[slot] = { ...held, id: up ? ITEMS[held.id].empty : ITEMS[held.id].full };
     g.inv.changed();
-    this.spend('pala', slot);
+    this.spend('pala', slot, this.groundMat(tx, ty));
     // (en el agua de un canal, o al abrirlo y entrar el agua: salpica y suena a agua; la tierra que salta, solo si queda en
     // seco, que bajo el agua no se vería)
     if (wasWet || wet) { this.splash(tx + 0.5, ty + 0.5, 14, 1.3); g.view3d?.fx?.rippleAt?.(tx + 0.5, ty + 0.5, 1.4, 0.6); Audio.splash(); }

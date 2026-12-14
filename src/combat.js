@@ -22,6 +22,7 @@ import { Medicine } from './medicine.js';
 import { Cold } from './cold.js';
 import { knifeOf } from './knives.js';
 import { distOf } from './world/planet.js';
+import { bodyMat } from './toolwear.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
@@ -277,9 +278,10 @@ export class Combat {
   }
   // Un golpe que acierta: lo que cuesta y cuánto pega (con filo, y con la poción de fuerza, más). slot: what was in the hand
   // on the click (null: the empty hand, the wheel's included, wears nothing)
-  blow(def, slot) {
+  // mat: what the blow meets (toolwear.js bodyMat): bone wears an edge more than a slime
+  blow(def, slot, mat = null) {
     const g = this.game, dmg = (def?.weapon || 1) + (g.skills?.level('combate') >= 5 ? 1 : 0) + (g.buffs.fuerza > g.time ? 2 : 0);
-    g.gather.wearOut(slot);   // (el arma, o la herramienta con que se pega, se gasta)
+    g.gather.wearOut(slot, mat);   // (el arma, o la herramienta con que se pega, se gasta)
     this.exert(0.1);
     g.needs?.spend(RATES.blow);   // (a blow costs a little stamina, but does not delay its refill)
     Audio.chop();
@@ -293,7 +295,7 @@ export class Combat {
   land(m, def, slot) {
     const g = this.game;
     if (!m.world && !this.monsters?.includes(m)) return;   // (killed meanwhile; the world's, its keeper judges)
-    const dmg = this.blow(def, slot);
+    const dmg = this.blow(def, slot, bodyMat(m.type));
     // (las de fuera son del mundo: el golpe se lo da quien lo lleva)
     if (m.world) { g.mobs.strike(m, dmg); return; }
     m.hp -= dmg; m.hurt = 0.4;

@@ -5,6 +5,7 @@
 // nothing is done and nobody walks; then up, where the hips lay, getting up over a moment.
 import { Audio } from './audio.js';
 import { mattressAt } from './entities.js';
+import { fallBreak } from './toolwear.js';
 
 export const DOWN_KINDS = ['ko', 'dead', 'fall', 'thrown'];
 const GRAVITY = 15;              // (entities.js)
@@ -37,6 +38,7 @@ export class Down {
       const dmg = Math.round((h - 3) * FALL_DMG);
       g.combat?.hurt?.(dmg, 'fell', 0);
       if (g.dying) return;
+      fallBreak(g, h);   // (eggs, jars and bottles carried may break: toolwear.js)
     }
     this.knock('fall', { v: [p.vx * 0.7, -1.5, p.vy * 0.7], s: 1.2 + Math.min(2.5, h / 4) });
   }

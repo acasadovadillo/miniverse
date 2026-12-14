@@ -6378,5 +6378,7 @@
  "medic.opt.warm": "Warm me up ({price} 🪙)",
  "medic.opt.pharmacy": "Pharmacy",
  "medic.cure_done": "Salts in water, something to settle it and a quiet hour. It will pass much sooner now. Plain food for a day.",
- "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time."
+ "medic.warm_done": "Blankets, a hot drink and the stove. Your colour is back: dress warmer next time.",
+ "wear.fall_broke": "Your {item} broke in the fall",
+ "wear.fall_broke_many": "{n} fragile things broke in the fall"
 }
