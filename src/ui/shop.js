@@ -14,6 +14,8 @@ import { horseIconUrl } from '../three/icons.js';
 import { Audio } from '../audio.js';
 import { hud } from './hud.js';
 import { t, fmt, has } from '../i18n.js';
+import { shopBuys } from '../bizrules.js';
+import { PEOPLE } from '../neighbors.js';
 
 const $ = id => document.getElementById(id);
 
@@ -104,9 +106,16 @@ export function initShopUI(game, { onClose }) {
         ]);
       }
     } else {
-      const seen = new Set();
+      // (what this shop does not take for its trade: greyed, after the rest, saying so: bizrules.js shopBuys)
+      const seen = new Set(), nope = [], why = PEOPLE[shop]?.name ? t('shop.no_buy', { name: PEOPLE[shop].name }) : t('shop.no_buy_here');
+      const refuse = (id, name) => {
+        const el = row(itemIconUrl(id), name, why, [[t('shop.sell_one'), () => {}, false]]);
+        el.classList.add('no-buy'); el.style.opacity = '.55';
+        nope.push(el);
+      };
       for (const s of game.inv.slots) {
         if (!s || seen.has(s.id)) continue;
+        if (tracked(s.id) && !shopBuys(shop, s.id)) { seen.add(s.id); refuse(s.id, `${ITEMS[s.id].name} ×${game.inv.count(s.id)}`); continue; }
         if (tracked(s.id)) {   // (fish, and what is made of it: each stack has its price, by the kilo and how fresh it is)
           const p = sellPrice(s.id, s), n = s.n, i = game.inv.slots.indexOf(s), of = catchText(s);
           seen.add('fish:' + i);
@@ -117,8 +126,10 @@ export function initShopUI(game, { onClose }) {
         seen.add(s.id);
         const p = sellPrice(s.id), n = game.inv.count(s.id), def = ITEMS[s.id];
         if (!p || (def.tool && (def.tier === 1 || TIERS[def.tier]))) continue;   // (las herramientas de siempre no se venden)
+        if (!shopBuys(shop, s.id)) { refuse(s.id, `${def.name} ×${n}`); continue; }
         row(itemIconUrl(s.id), `${def.name} ×${n}`, `${p} 🪙 cada uno`, [['Vender 1', () => sell(s.id, 1, p), true], ['Todo', () => sell(s.id, n, p), n > 1]]);
       }
+      $('sh-list').append(...nope);
       if (!seen.size) note = 'No llevas nada que vender.';
     }
   }
