@@ -33,12 +33,17 @@
 // Anselmo that he gives the claim up, then the same: Tomás fetched home and seen at the plaza. The last journal page closes it.
 // Tomás himself is drawn (TOMAS: a Person of this system, as hamletfolk.js makes them): at his workshop spot in the far hamlet
 // by day from chapter 3 on, at the plaza in the evening once he is home; E: a few words by the story's step. Never saved.
+// Epilogue (tale4, once chapter 4 is done): Tomás lives in the village again. By day (WORK_H) he mends boats at the jetty's
+// shore end (the dock), in the evening he sits at the plaza, at night he sleeps in the room over the tavern (not drawn). E: a
+// few rotating lines about the past and thanks; at the jetty, once a real week, a small paid job (JOBS: planks, rope, charcoal
+// for the pitch pot): taken, kept in the save until you bring it (job), and the week it was paid (jobW).
 // Switch: tale4 (?tale4=0: no chapter 4, no Tomás drawn; a step4 in a save is kept as it is)
 // Switch: historia (?historia=0: nothing starts, is shown or offered; a chapter of a save is kept as it is)
 // Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name },
 //   step2?: chapter 2's step or 'done' (only once step is 'done'; a save without it starts chapter 2 at its first step),
 //   step3?: chapter 3's step or 'done' (only once step2 is 'done'), choice?: 'law' | 'hide', far?: { x, y, key, kind, name },
-//   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice) }
+//   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice),
+//   job?: { w, item, n, pay } (Tomás's job taken), jobW?: the real week the last one was paid }
 import { talkOptions } from './talk.js';
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
@@ -47,7 +52,7 @@ import { nearX } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
-import { t, tHtml } from './i18n.js';
+import { t, tHtml, noun } from './i18n.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
 import { PEOPLE } from './neighbors.js';
@@ -71,6 +76,10 @@ const HAMLET_R = 16, LIGHT_R = 14, SEARCH_R = 4000, CHECK_S = 0.5, START_DAYS = 
 const NOTARY_H = [7, 13], NOTARY_WAIT = 20;   // (the local hours Valcárcel's coach comes in, and the s after Tomás's story at least)
 const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   // (local hours: Tomás at the plaza, at his workshop; m)
 // (Tomás: grey-haired, careful hands, a carpenter's clothes; the same in every game)
+const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4;   // (epilogue: his hours at the jetty; the rotating lines at each place)
+const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }];
+const realDay = g => g.days?.realDay ?? Math.floor(Date.now() / 864e5);
+const okJob = v => isMap(v) && Number.isFinite(v.w) && JOBS.some(J => J.item === v.item) && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.pay) && v.pay >= 0;
 const TOMAS_LOOK = { sex: 'chico', skin: '#e8b07a', hair: '#8a8480', eyes: '#3a2a1e', cloth: '#6f5c48', pants: '#4a3f33', hairStyle: 'corto', outfit: 'larga' };
 const SHOWN3 = new Set(['road', 'folk', 'workshop', 'account', 'notary', 'law', 'hide', 'done']);
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -96,8 +105,11 @@ export class MainStory {
     this.raw4 = this.step3 === 'done' && s?.step4 !== undefined ? s.step4 : null;   // (as it came: with tale4 off it is written back untouched)
     const L4 = this.list4;
     this.step4 = ON4 && this.step3 === 'done' && (STEPS4.includes(s.step4) || s.step4 === 'done') ? (s.step4 === 'done' || L4.includes(s.step4) ? s.step4 : L4[0]) : null;
+    this.job = s && okJob(s.job) ? { w: s.job.w, item: s.job.item, n: s.job.n, pay: s.job.pay } : null;
+    this.jobW = Number.isFinite(s?.jobW) ? s.jobW : null;
+    this.rawJob = s ? { job: s.job, jobW: s.jobW } : null;   // (as they came: with tale4 off they are written back untouched)
     if (this.tomas) this.tomas.shown = false;
-    this.tomasAt = null;
+    this.tomasAt = null; this.lifeI = null;
     this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false; this.early = null;
   }
   save(out) {
@@ -105,7 +117,9 @@ export class MainStory {
     if (!this.step) { if (this.since !== null) out.tale = { since: this.since }; return; }   // (when you came: the days before it starts)
     out.tale = { step: this.step, docs: [...this.docs], since: this.since, ...(this.hamlet && { hamlet: this.hamlet }), ...(this.light && { light: this.light }), ...(this.step2 && { step2: this.step2 }),
       ...(this.step3 && { step3: this.step3 }), ...(this.choice && { choice: this.choice }), ...(this.far && { far: this.far }),
-      ...(ON4 ? this.step4 && { step4: this.step4 } : this.raw4 !== null && { step4: this.raw4 }) };
+      ...(ON4 ? this.step4 && { step4: this.step4 } : this.raw4 !== null && { step4: this.raw4 }),
+      ...(ON4 ? { ...(this.job && { job: { ...this.job } }), ...(this.jobW !== null && { jobW: this.jobW }) }
+        : { ...(this.rawJob?.job !== undefined && { job: this.rawJob.job }), ...(this.rawJob?.jobW !== undefined && { jobW: this.rawJob.jobW }) }) };
   }
   // (chapter 2 once chapter 1 is done and it has started, chapter 3 the same after 2; now: the step of the chapter being played)
   get two() { return this.step === 'done' && !!this.step2; }
@@ -209,7 +223,12 @@ export class MainStory {
   // (steps.js) The quest line: a while after each step, or always with the full interface
   line() {
     const g = this.game;
-    if (!this.active || Profile.server) return '';
+    if (Profile.server) return '';
+    if (!this.active) {   // (the epilogue: Tomás's job taken, until it is brought)
+      const J = ON4 && this.on && this.step4 === 'done' ? this.job : null;
+      if (!J || (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S)) return '';
+      return `${t('tale3.tomas')}: ${t('tale4.job.line', { n: J.n, item: noun('item', J.item) })} · ${Math.min(g.inv?.count(J.item) || 0, J.n)}/${J.n}`;
+    }
     if (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S) return '';
     return `${t(`${this.pre}.title`)}: ${this.goalText()}`;
   }
@@ -337,8 +356,8 @@ export class MainStory {
   tomasWhere() {
     const g = this.game, h = g.days?.localHour ?? 12;
     if (!ON4 || !this.three || !SHOWN3.has(this.step3)) return null;
-    const home = this.step4 === 'plaza' || this.step4 === 'done';
-    if (home) return h >= EVENING[0] && h < EVENING[1] ? 'plaza' : null;
+    if (this.step4 === 'done') return h >= WORK_H[0] && h < WORK_H[1] ? 'shore' : h >= EVENING[0] && h < EVENING[1] ? 'plaza' : null;   // (night: the tavern's room)
+    if (this.step4 === 'plaza') return h >= EVENING[0] && h < EVENING[1] ? 'plaza' : null;
     return this.far?.key && h >= TOMAS_DAY[0] && h < TOMAS_DAY[1] ? 'far' : null;
   }
   tendTomas() {
@@ -348,8 +367,8 @@ export class MainStory {
     if (!T) return;
     if (at !== this.tomasAt) {   // (moved: put where he stands, once)
       this.tomasAt = at; T.shown = false;
-      const spot = at === 'plaza' ? [CENTER.x + 1.5, CENTER.y + 2.5] : at === 'far' ? this.workshopSpot() : null;
-      if (spot) { T.x = spot[0]; T.y = spot[1]; T.vx = T.vy = 0; T.shown = true; T.faceTo(0, 1); }
+      const spot = at === 'plaza' ? [CENTER.x + 1.5, CENTER.y + 2.5] : at === 'far' ? this.workshopSpot() : at === 'shore' ? [DOCK.x0 - 0.9, DOCK.y0 + 0.5] : null;
+      if (spot) { T.x = spot[0]; T.y = spot[1]; T.vx = T.vy = 0; T.shown = true; if (at === 'shore') T.faceTo(1, 0); else T.faceTo(0, 1); }   // (at the jetty: facing the boats)
     }
     T.name = this.step3 === 'road' || this.step3 === 'folk' || this.step3 === 'workshop' ? t('tale4.tobias') : t('tale3.tomas');
     if (T.shown && p && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 4) T.faceTo(dxOf(p.x, T.x), p.y - T.y);   // (he looks at you when you come close)
@@ -372,11 +391,45 @@ export class MainStory {
   }
   async talkTomas() {
     const g = this.game, T = this.tomas, s3 = this.step3, s4 = this.step4;
+    if (s4 === 'done') {   // (the epilogue: his life in the village)
+      g.busy = true; T.talking = true;
+      try { await this.talkLife(); } catch (e) { reportFault(e, 'MainStory.talkLife'); } finally { g.busy = false; T.talking = false; }
+      return;
+    }
     const key = this.tomasAt === 'plaza' ? 'home' : s3 === 'road' || s3 === 'folk' || s3 === 'workshop' ? 'stranger' : s3 === 'account' || s3 === 'notary' ? 'wait'
       : !s4 ? 'after' : s4 === 'fetch' ? 'ready' : `wait_${this.choice === 'law' ? 'law' : 'hide'}`;
     g.busy = true; T.talking = true;
     try { await hud.say(T.name, t(`tale4.tomas.${key}`, { name: g.player?.name || '', ...this.names }).split(' | '), { e: T }); }
     catch (e) { reportFault(e, 'MainStory.talkTomas'); } finally { g.busy = false; T.talking = false; }
+  }
+  // (epilogue) A rotating line by where he is; at the jetty, the week's job: offered, reminded, or handed over and paid
+  async talkLife() {
+    const g = this.game, T = this.tomas, at = this.tomasAt === 'shore' ? 'shore' : 'plaza', wk = Math.floor(realDay(g) / 7), name = g.player?.name || '';
+    if (this.lifeI === null) this.lifeI = realDay(g);   // (a different first line each day)
+    const i = this.lifeI++ % (at === 'shore' ? SHORE_N : PLAZA_N);
+    await hud.say(T.name, t(`tale4.life.${at}_${i}`, { name }).split(' | '), { e: T });
+    if (at !== 'shore') return;
+    const J = this.job;
+    if (J) {
+      const item = noun('item', J.item), have = g.inv?.count(J.item) || 0;
+      if (have < J.n) { await hud.say(T.name, [t('tale4.job.short', { item, n: J.n - have })], { e: T }); return; }
+      const k = await hud.ask(T.name, t('tale4.job.give_ask', { item, n: J.n }), [t('tale4.job.give'), t('tale4.job.later')]);
+      if (k !== 0 || this.job !== J || (g.inv?.count(J.item) || 0) < J.n) return;
+      g.inv.remove(J.item, J.n);
+      g.addMoney(J.pay);
+      this.job = null; this.jobW = wk;
+      Audio.unlock?.(); g.onSave?.();
+      await hud.say(T.name, t('tale4.job.paid', { n: J.pay, name }).split(' | '), { e: T });
+      return;
+    }
+    if (this.jobW !== null && this.jobW >= wk) return;   // (one a week)
+    const D = JOBS[((wk % JOBS.length) + JOBS.length) % JOBS.length];
+    const k = await hud.ask(T.name, t(`tale4.job.ask_${D.id}`, { n: D.n, item: noun('item', D.item), pay: D.pay }), [t('tale4.job.yes'), t('tale4.job.no')]);
+    if (k !== 0 || this.job) return;
+    this.job = { w: wk, item: D.item, n: D.n, pay: D.pay };
+    this.sayT = g.time;   // (the quest line shows the job a while)
+    g.onSave?.();
+    await hud.say(T.name, [t('tale4.job.taken')], { e: T });
   }
   // (chapter 2) The night watch at the cove: Marta and her lantern, and the envelope she has kept
   async cove() {
