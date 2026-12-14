@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, VIEW_K, FPS_CAPS, BLOOM_K, REFL_SIZE, reflOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion } from '../opciones.js';
@@ -50,6 +50,10 @@ export const settingsRows = {
     { id: 'view_dist', group: G + 'graphics', key: 'viewDist', values: vals('view_dist', ...Object.keys(VIEW_K)), get: () => (VIEW_K[Settings.v.viewDist] ? Settings.v.viewDist : 'normal'), show: MENU },
     // The glow round lamps, lit windows, fire and the sun on the water (three/bloom.js; ?bloom=0: no row, no glow)
     { id: 'bloom', group: G + 'graphics', key: 'bloom', values: vals('bloom', ...Object.keys(BLOOM_K)), get: () => (typeof Settings.v.bloom === 'string' && Object.hasOwn(BLOOM_K, Settings.v.bloom) ? Settings.v.bloom : 'soft'), show: () => MENU() && !apagada('bloom') },
+    // The near things in glass, metal, car paint and water (three/reflect3d.js: a cube of 64 or 128 px; ?reflejos=0 or ?q=low:
+    // no row, none). R: back to what the people's quality brings (the presets set it too)
+    { id: 'refl', group: G + 'graphics', key: 'refl', values: vals('refl', ...Object.keys(REFL_SIZE)), get: () => reflOf(Settings.v),
+      onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && new URLSearchParams(location.search).get('q') !== 'low' },
     { id: 'fps_cap', group: G + 'graphics', key: 'fpsCap', values: FPS_CAPS.map(n => [n, n ? () => t(R + 'fps_cap.n', { n }) : R + 'fps_cap.off']), get: () => (FPS_CAPS.includes(+Settings.v.fpsCap) ? +Settings.v.fpsCap : 0), show: MENU },
     // The game takes the whole screen, without the browser. With the keyboard locked (Chrome and Edge), Esc still opens the
     // pause and is held to leave; else, Esc leaves

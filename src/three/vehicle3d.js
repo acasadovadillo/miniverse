@@ -5,7 +5,8 @@
 // facing +Z, the origin on the ground halfway between the axles; the wheels roll round their local X and the front ones steer
 // round Y.
 //   - Baked once per kind when it loads (bake): each node's opaque parts become ONE mesh with its colours per vertex and a
-//     'metal' attribute, drawn with kit3d.js's shared material (KIT_MAT: no program of its own); its glass stays as it is (the
+//     'metal' attribute, drawn with kit3d.js's shared material (KIT_MAT: no program of its own; the outer parts with CAR_MAT,
+//     its glossy paint, while there are reflections); its glass stays as it is (the
 //     game's glass); the body's cabin (seats, dash, dials) is a mesh apart that casts no shadow; every lamp is one mesh (lights)
 //     with its function per vertex (FN), drawn with LIGHTS_MAT: each copy has its own clone of it whose only difference is a
 //     mask of the lamps lit (setLights: a uniform, no new program; the program is compiled when the file loads, warmVehicle).
@@ -19,7 +20,7 @@
 //     (disposeVehicle).
 // ?vehicles=0 (opciones.js PARTES): no model is ever loaded (vehicleNear gives null).
 import * as THREE from 'three';
-import { reflective } from './reflect3d.js';
+import { reflective, REFL_ON } from './reflect3d.js';
 import { M } from './shapes.js';
 import { KIT_MAT } from './kit3d.js';
 import { apagada } from '../opciones.js';
@@ -52,6 +53,25 @@ const KIND_COLORS = { hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8'
 const kindColor = {};
 const colorOf = (kind, n) => { const c = KIND_COLORS[kind]?.[n]; return c ? (kindColor[kind + n] ||= M(c).color) : (mats()[n] || mats().paint).color; };
 const METAL = { chrome: 1, rim: 0.6 };
+// The body's paint (ROADMAP «Reflejos»; ?reflejos=0 or ?q=low: none, everything outside drawn with KIT_MAT, matte, as before):
+// the outer parts drawn with CAR_MAT, KIT_MAT's shader and one more mark, a negative 'metal' (-1) on the vertices of the paint
+// and the roof, a waxed coat (roughness PAINT_R, no metalness) that shows a little of what is near (reflect3d.js) and the sky.
+// One shared material for every car (no program per copy, a plain MeshStandardMaterial: no clearcoat pass)
+const GLOSSY = new Set(['paint', 'roof']), PAINT_R = 0.32;
+const CAR_MAT = REFL_ON ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }) : KIT_MAT;
+if (CAR_MAT !== KIT_MAT) {
+  CAR_MAT.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float metal;\nvarying float vMetal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetal = metal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vMetal;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.7, max(vMetal, 0.0));')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.3, max(vMetal, 0.0)), ${PAINT_R.toFixed(2)}, max(-vMetal, 0.0));`);
+  };
+  CAR_MAT.customProgramCacheKey = () => 'car-paint';
+  reflective(CAR_MAT, 0.4);
+}
 const INSIDE = new Set(['seat', 'cabin', 'dial']);   // (the body's cabin: a mesh apart, never dented, no shadow)
 
 // The moving parts: round an axis of the model's frame through their pivot (a: the angle at 1, rad), their height scaled (sy:
@@ -191,7 +211,8 @@ function merge(list, withFn = false) {
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   return g;
 }
-const entry = (o, kind, m = null) => { const n = o.material?.name || 'paint'; return { geo: o.geometry, m, c: colorOf(kind, n), metal: METAL[n] || 0, n }; };
+// (gloss: the paint and the roof marked -1, for CAR_MAT; only on the outer parts, and only with it)
+const entry = (o, kind, gloss = false) => { const n = o.material?.name || 'paint'; return { geo: o.geometry, m: null, c: colorOf(kind, n), metal: METAL[n] || (gloss && GLOSSY.has(n) ? -1 : 0), n }; };
 function made(geo, mat, part, shadow, name) {
   const o = new THREE.Mesh(geo, mat);
   o.name = name; o.castShadow = shadow; o.receiveShadow = true; o.userData.shared = true; o.userData.part = part;
@@ -210,9 +231,9 @@ function bake(root, nodes, kind) {
     const groups = { out: [], in: [], glass: [], dial: [] };
     for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && n === 'dial' ? 'dial' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
     const key = k => k + ':' + groups[k].map(o => o.geometry.uuid).join(',');
-    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o, kind)), lights || k === 'dial')); return cache.get(id); };
+    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o, kind, CAR_MAT !== KIT_MAT && k === 'out' && !lights)), lights || k === 'dial')); return cache.get(id); };
     const parts = [];
-    if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : KIT_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
+    if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : CAR_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
     if (groups.in.length) parts.push(made(geoOf('in'), KIT_MAT, 'cabin', false, N.name + '#in'));
     // (the dials' faces: a lamp of their own, FN.dial, backlit at night with the copy's lamps' material; hidden past INNER_NEAR)
     if (groups.dial.length) { const d = made(geoOf('dial'), LIGHTS_MAT, 'lights', false, N.name + '#dial'); d.geometry.attributes.lfn?.array.fill(FN.dial); d.userData.dial = true; parts.push(d); }
@@ -241,7 +262,7 @@ function bake(root, nodes, kind) {
     else F.out.push({ geo: o.geometry, m, c: null, metal: 0, vc: true });
   });
   const far = new THREE.Group(); far.name = 'lod_far'; far.visible = false; far.userData.noDent = true;
-  far.add(made(mergeKeep(F.out), KIT_MAT, 'paint', true, 'lod_far#out'), made(mergeKeep(F.glass), T.glass, 'glass', false, 'lod_far#glass'), made(mergeKeep(F.lights, true), LIGHTS_MAT, 'lights', false, 'lod_far#lights'));
+  far.add(made(mergeKeep(F.out), CAR_MAT, 'paint', true, 'lod_far#out'), made(mergeKeep(F.glass), T.glass, 'glass', false, 'lod_far#glass'), made(mergeKeep(F.lights, true), LIGHTS_MAT, 'lights', false, 'lod_far#lights'));
   base.add(far);
   return tris;
 }

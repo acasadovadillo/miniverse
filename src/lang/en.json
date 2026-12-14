@@ -6711,5 +6711,10 @@
  "tale.doc.sister.title": "Tomás's letter to his sister",
  "tale.doc.sister": "Remedios: if this reaches you, don't believe what they say. I haven't drowned and I haven't run from the debt. | To pay Mora I have been unloading crates for him on Thursday nights, at the cove below the lighthouse. Coffee and tobacco, he said, and I didn't ask. | Last Thursday a crate split open. It wasn't coffee. Tomorrow I am going to the guard. | I have written everything in the book: dates, boats, names. If anything happens to me, it is where the keeper keeps his light. Don't come looking for me. — Tomás",
  "tale.doc.ledger.title": "Tomás Ferrer's ledger",
- "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»"
+ "tale.doc.ledger": "Two years of Thursdays, in Tomás's careful hand: dates, crates, boats and initials. The same ones again and again: E. M. | And another, without a name: «the Brotes man carries the lantern». | The last entry: «Thursday. Twelve crates. One split open: rifles, not coffee. Tomorrow, to Peral.»",
+ "gui.settings.row.refl": "Reflections",
+ "gui.settings.row.refl.off": "Off",
+ "gui.settings.row.refl.low": "Low (64)",
+ "gui.settings.row.refl.high": "High (128)",
+ "gui.settings.desc.refl": "What is near shows in glass, metal, car paint and water. Off costs nothing; Low is cheap, High is sharper and costs a little more on weak graphics."
 }
