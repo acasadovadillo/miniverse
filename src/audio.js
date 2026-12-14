@@ -163,6 +163,115 @@ const VOICES = {
   },
 };
 
+// ---- The night's creatures (Audio.monster, src/monstersounds.js): skeletons, slimes and bats ----
+// A click of noise at t into out: f Hz through a bandpass of Q q, d s long, at v (a bone on a bone, a drop, a crack)
+function clackAt(out, t, f, d, v, q = 2) {
+  const src = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(b).connect(g).connect(out); src.start(t, Math.random() * Math.max(0, 0.9 - d), d + 0.03);
+}
+// A wet slosh at t into out: noise through a filter (type, Q q) that sweeps from f0 to f1 Hz in d s, at v
+function slosh(out, t, d, f0, f1, v, type = 'lowpass', q = 4) {
+  const src = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noise; b.type = type; b.Q.value = q;
+  b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.012, d * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(b).connect(g).connect(out); src.start(t, Math.random() * Math.max(0, 0.9 - d), d + 0.03);   // (within the 1 s of noise)
+}
+// Wings beating at t into out: soft low noise throbbing rate times a second, d s long, at v
+function flap(out, t, d, rate, v) {
+  const src = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
+  src.buffer = noise; b.type = 'bandpass'; b.frequency.value = rr(650, 950); b.Q.value = 0.9;
+  a.gain.value = 0.5; l.type = 'triangle'; l.frequency.value = rate; lg.gain.value = 0.5; l.connect(lg).connect(a.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.05); g.gain.setValueAtTime(v, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(b).connect(a).connect(g).connect(out);
+  src.start(t, Math.random() * Math.max(0, 0.9 - d), d + 0.05); l.start(t); l.stop(t + d + 0.05);
+}
+// Each creature's sounds (kind: the game's id; what: 'step' | 'hop' | 'flutter' | 'squeak' | 'hit' | 'death'), at t0 into
+// out. Each returns how long it sounds (s), for the cap on how many at once (monstersounds.js)
+const MONSTER = {
+  esqueleto: {
+    // A footfall: the foot's dry clack and a hollow knock, then the loose bones knocking after it; now and then a longer rattle
+    step(out, t0) {
+      clackAt(out, t0, rr(1600, 2400), 0.03, 0.3);
+      note(out, t0, 0.05, 'triangle', [[0, rr(650, 850)], [1, 420]], 0.1, { atk: 0.003 });
+      const n = Math.random() < 0.25 ? 5 + Math.floor(Math.random() * 4) : 1 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) clackAt(out, t0 + 0.04 + i * rr(0.02, 0.045), rr(2200, 4200), 0.018, rr(0.06, 0.15), 4);
+      return 0.4;
+    },
+    // Struck: a dry crack of bone and a hollow knock, the ribs rattling after it
+    hit(out, t0) {
+      clackAt(out, t0, rr(1200, 1500), 0.06, 0.55, 1.2);
+      note(out, t0, 0.08, 'triangle', [[0, 320], [1, 190]], 0.22, { atk: 0.003 });
+      for (let i = 0; i < 4; i++) clackAt(out, t0 + 0.06 + i * rr(0.025, 0.05), rr(2000, 3800), 0.02, rr(0.1, 0.2), 4);
+      return 0.3;
+    },
+    // Killed: the crack, then the bones tumbling down in a heap (clicks and knocks thinning out) and the skull's thud last
+    death(out, t0) {
+      clackAt(out, t0, 1300, 0.07, 0.6, 1.2);
+      note(out, t0, 0.09, 'triangle', [[0, 300], [1, 170]], 0.22, { atk: 0.003 });
+      let t = t0 + 0.08;
+      for (let i = 0; i < 13; i++) {
+        const v = 0.3 * (1 - i / 15);
+        clackAt(out, t, rr(1500, 4200), 0.025, v * rr(0.6, 1), 3);
+        if (i % 3 === 0) note(out, t, 0.04, 'triangle', [[0, rr(500, 900)], [1, 350]], v * 0.4, { atk: 0.003 });
+        t += rr(0.025, 0.07) * (1 + i * 0.08);
+      }
+      note(out, t + 0.03, 0.1, 'sine', [[0, 140], [1, 80]], 0.25, { atk: 0.004 });
+      clackAt(out, t + 0.03, 400, 0.08, 0.35, 0.8);
+      return t + 0.15 - t0;
+    },
+  },
+  limo: {
+    // Landing from a hop: a wet squelch (a filter closing on noise) and the blob's soft low bump
+    hop(out, t0) {
+      slosh(out, t0, rr(0.12, 0.16), rr(1200, 1600), 260, 0.45, 'lowpass', 6);
+      note(out, t0, 0.1, 'sine', [[0, rr(180, 220)], [1, 85]], 0.22, { atk: 0.005 });
+      if (Math.random() < 0.3) note(out, t0 + 0.08, 0.05, 'sine', [[0, 420], [1, 760]], 0.06, { atk: 0.004 });   // (a little bubble)
+      return 0.2;
+    },
+    // Struck: a squish that rises, and the bump squeezed out of it
+    hit(out, t0) {
+      slosh(out, t0, 0.11, 500, 1700, 0.5, 'bandpass', 3);
+      note(out, t0, 0.1, 'sine', [[0, 280], [1, 130]], 0.28, { atk: 0.004 });
+      return 0.2;
+    },
+    // Killed: it pops, splats on the ground and a few drops fall after it
+    death(out, t0) {
+      note(out, t0, 0.04, 'sine', [[0, 300], [1, 1100]], 0.3, { atk: 0.002 });
+      slosh(out, t0 + 0.03, 0.3, 2000, 180, 0.65, 'lowpass', 3);
+      note(out, t0 + 0.03, 0.14, 'sine', [[0, 160], [1, 60]], 0.25, { atk: 0.004 });
+      for (let i = 0; i < 5; i++) { const t = t0 + 0.12 + i * rr(0.04, 0.09), f = rr(700, 1400); note(out, t, 0.04, 'sine', [[0, f], [1, f * 0.6]], 0.07, { atk: 0.003 }); }
+      return 0.65;
+    },
+  },
+  murcielago: {
+    // Its wings: a soft fast throb of air
+    flutter(out, t0) { const d = rr(0.35, 0.45); flap(out, t0, d, rr(13, 18), 0.16); return d; },
+    // Its call: two to four high, short squeaks, each falling
+    squeak(out, t0) {
+      const n = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) { const f = rr(4200, 6200); note(out, t0 + i * rr(0.06, 0.09), 0.04, 'sine', [[0, f], [1, f * 0.7]], 0.06, { atk: 0.004 }); }
+      return n * 0.09 + 0.05;
+    },
+    // Struck: a shriller squeal and a beat of the wings
+    hit(out, t0) {
+      note(out, t0, 0.12, 'triangle', [[0, 5200], [0.3, 6000], [1, 2600]], 0.1, { atk: 0.004 });
+      flap(out, t0, 0.2, 20, 0.2);
+      return 0.25;
+    },
+    // Killed: a long squeal falling away, the wings giving out, and the small body landing
+    death(out, t0) {
+      note(out, t0, 0.3, 'sine', [[0, 4800], [1, 1400]], 0.1, { vib: [30, 300], atk: 0.004 });
+      flap(out, t0, 0.28, 11, 0.16);
+      note(out, t0 + 0.36, 0.06, 'sine', [[0, 120], [1, 70]], 0.18, { atk: 0.003 });
+      clackAt(out, t0 + 0.36, 500, 0.05, 0.18, 0.8);
+      return 0.45;
+    },
+  },
+};
+
 // ---- The ambience (ambience.js says how loud each is, four times a second) ----
 // Beds: looping noise, filtered as each sounds, swaying slowly of its own (an LFO on the filter and one on the gain), into a
 // bus of their own with a lowpass (indoors, as through the walls) and then the effects' bus. level 0..1 each
@@ -429,6 +538,13 @@ export const Audio = {
     if (!V || !ac || !on || !(k > 0.01)) return false;
     V(voiceOut(pan, Math.min(1, k), kind === 'vaca' || kind === 'cerdo' ? 2200 : 5200), ac.currentTime + 0.02, scared);
     return true;
+  },
+  // A skeleton's, a slime's or a bat's sound (src/monstersounds.js): kind, the game's id (MONSTER); what, which ('step',
+  // 'hop', 'flutter', 'squeak', 'hit', 'death'); pan -1..1; k, how loud by how far. How long it sounds (s), 0 if none
+  monster(kind, what, pan = 0, k = 1) {
+    const f = MONSTER[kind]?.[what];
+    if (!f || !ac || !on || !(k > 0.01)) return 0;
+    return f(voiceOut(pan, Math.min(1, k), kind === 'murcielago' ? 12000 : 7000), ac.currentTime + 0.01) || 0.3;
   },
   neigh(k = 1) { tone([[700, 0.08, 'sawtooth', 0.025 * k], [900, 0.1, 'sawtooth', 0.025 * k], [760, 0.12, 'sawtooth', 0.02 * k], [600, 0.18, 'sawtooth', 0.015 * k]]); },
   whistle() { tone([[1800, 0.12, 'sine', 0.05], [2400, 0.25, 'sine', 0.05]]); },

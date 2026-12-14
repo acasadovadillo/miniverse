@@ -303,6 +303,7 @@ export class Combat {
   // Una criatura muerta por ti: lo que suelta, y lo que aprendes
   reward(m) {
     const g = this.game;
+    g.monsterSounds?.died(m);   // (its fall heard: monstersounds.js)
     g.gather.spawnDrops(m, { drops: m.def.drops });
     g.gather.chips(m.x, m.y, m.type === 'limo' ? 'leaf' : 'stone', 12);
     g.skills?.gain('combate', 4);

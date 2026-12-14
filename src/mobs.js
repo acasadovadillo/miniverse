@@ -190,10 +190,13 @@ export class Mobs {
     const old = new Map(this.list.map(m => [m.id, m]));
     this.list = arr.filter(([, type]) => MONSTERS[type]).map(([id, type, x, y, hurt, sleep]) => {   // (una criatura de una versión más nueva, que este juego no conoce, no se ve)
       const m = old.get(id) || new Mob(type, x, y, id);
+      old.delete(id);
       m.netTo = [x, y]; m.sleep = sleep === 1;
       if (hurt && m.hurt <= 0) m.hurt = 0.4;
       return m;
     });
+    // (one gone while hurt: killed, by someone else; its fall heard here, monstersounds.js)
+    if (old.size && this.game.monsterSounds) for (const m of old.values()) if (m.hurt > 0) this.game.monsterSounds.died(m);
   }
   follow(dt) {
     const k = 1 - Math.exp(-dt * 10);
@@ -222,7 +225,7 @@ export class Mobs {
     this.remove(m);
     if (m.guard) this.game.missions?.guardDown?.(m);
     if (by === null) this.game.combat.reward(m);
-    else this.game.live.net?.send({ t: 'mobdead', id: m.id, x: r2(m.x), y: r2(m.y), type: m.type }, by);
+    else { this.game.monsterSounds?.died(m); this.game.live.net?.send({ t: 'mobdead', id: m.id, x: r2(m.x), y: r2(m.y), type: m.type }, by); }   // (a peer's kill: its fall heard here too, monstersounds.js)
     return true;
   }
   hitBy(conn, peer, msg) {
