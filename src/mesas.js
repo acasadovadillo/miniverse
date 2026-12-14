@@ -131,7 +131,7 @@ const RETRY = 1000;               // ms between looks at a cell that waits
 
 // The ground at (x, y) with the dells and the mesas, as the mesh has it, for what reads the relief (gen.groundAt) and should
 // stand on what is walked: the lookouts (lookout.js), the country plots (lots.js). Under 0 (the water) as gen has it
-export function groundAt(game, x, y) { const h = reliefAt(game, x, y); return h > 0 && game.mesas ? game.mesas.padTo(x, y, h) : h; }
+export function groundAt(game, x, y) { return reliefAt(game, x, y); }   // (dells.js reliefAt lays both)
 // A mesa's ground at (x, y), from the ground's h there (as padTo: it tapers out on the low ground by the water, never into
 // it, and fades over the last of its reach)
 function rise(m, x, y, h) {
