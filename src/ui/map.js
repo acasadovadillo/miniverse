@@ -108,7 +108,7 @@ export class MapView {
     this.me = null;              // where you were then
     this.game = null;            // (game.js; until then there are no satellite pictures and no blips)
     this.screen = null;          // (mapscreen.js: frame(), each frame the map is open)
-    this.tiles = new SatTiles({ terrain: () => this.game?.view3d?.terrain || null, world: () => this.world || null, places: () => this.game?.places || null });
+    this.tiles = new SatTiles({ terrain: () => this.game?.view3d?.terrain || null, world: () => this.world || null, places: () => this.game?.places || null, game: () => this.game || null });
     this.built = new MapOverlay({ world: () => this.world || null, places: () => this.game?.places || null });
     this.ground = new MapGround(this);
     this.roadLines = new RoadLines(() => this.game, () => this.game?.view3d?.terrain || null);

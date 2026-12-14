@@ -62,6 +62,39 @@ export function hillshade(dx, dy) {
   return Math.max(HILL[0], Math.min(HILL[1], v));
 }
 const bil = (a, n, x, y) => { const i = Math.min(n - 2, x | 0), j = Math.min(n - 2, y | 0), u = x - i, v = y - j, q = j * n + i; return (a[q] * (1 - u) + a[q + 1] * u) * (1 - v) + (a[q + n] * (1 - u) + a[q + n + 1] * u) * v; };
+// The relief layers the worker does not know (the dells and the mesas: dells.js, mesas.js), put on a finished picture d of the
+// chunk (cx, cy) on the main thread (ui/sattiles.js): n × n RGBA, ppt px per tile. lift(x, y, h): the ground there over the
+// relief's h. Its shading is undone and done again from the layered heights, and with rock (the big pictures) the bare rock of
+// the steep sides too, as satPixels paints them. Only the land changes (not the water: the layers never lower land under 0).
+// False if nothing changes in this chunk
+export function relayer(d, n, ppt, gen, cx, cy, lift, rock) {
+  const N = CHUNK + 1, m = N + 2, x0 = cx * CHUNK - 1, y0 = cy * CHUNK - 1, a = new Float32Array(m * m), b = new Float32Array(m * m);
+  let any = false;
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+    const q = j * m + i, h = heightOf(gen, x0 + i, y0 + j);
+    a[q] = h; b[q] = h > 0 ? lift(x0 + i, y0 + j, h) : h;
+    if (b[q] !== h) any = true;
+  }
+  if (!any) return false;
+  const lit0 = new Float32Array(N * N), lit1 = new Float32Array(N * N), st0 = new Float32Array(N * N), st1 = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const q = (j + 1) * m + i + 1, k = j * N + i;
+    let dx = (a[q + 1] - a[q - 1]) / 2, dy = (a[q + m] - a[q - m]) / 2;
+    lit0[k] = hillshade(dx, dy); st0[k] = Math.hypot(dx, dy);
+    dx = (b[q + 1] - b[q - 1]) / 2; dy = (b[q + m] - b[q - m]) / 2;
+    lit1[k] = hillshade(dx, dy); st1[k] = Math.hypot(dx, dy);
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / ppt, y = (j + 0.5) / ppt, c = (Math.round(y) + 1) * m + Math.round(x) + 1;
+    if (!(a[c] > 0)) continue;   // (water, or the village: as it was)
+    const v0 = bil(lit0, N, x, y), v1 = bil(lit1, N, x, y);
+    const r0 = rock ? 0.55 * ss(0.5, 0.95, bil(st0, N, x, y)) : 0, r1 = rock ? 0.55 * ss(0.5, 0.95, bil(st1, N, x, y)) : 0;
+    if (Math.abs(v1 - v0) < 1e-3 && Math.abs(r1 - r0) < 1e-3) continue;
+    const o = (j * n + i) * 4, t = (r1 - r0) / (1 - r0);
+    for (let k = 0; k < 3; k++) d[o + k] = (d[o + k] / v0 * (1 - t) + ROCK[k] * t) * v1;
+  }
+  return true;
+}
 
 // The trees and big bushes of a chunk as [x, y (in the chunk), r, kind, key, a number of its own], remembered (a chunk's picture needs those of its neighbours)
 const TREES_MAX = 260;

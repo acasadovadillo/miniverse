@@ -9,6 +9,7 @@ import { Audio } from './audio.js';
 import { Settings } from './settings.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { groundAt } from './mesas.js';
 
 export const TALL = new Set(['aldea', 'torre', 'faro', 'templo']);   // (what stands out from afar)
 const TIERS = ['hamlet', 'major'];
@@ -94,10 +95,10 @@ export class Lookout {
   }
   // The chunks explored round one, walking: two, and more from the high ground and with the skill
   radius(x, y) {
-    const gen = this.places.world.gen, h = q => Math.max(0, q);
+    const g = this.game, h = q => Math.max(0, q);   // (the ground as it is walked: with the dells and the mesas, mesas.js)
     let sum = 0;
-    for (const [i, j] of RING8) sum += h(gen.groundAt(x + i * RING_R, y + j * RING_R));
-    const rise = h(gen.groundAt(x, y)) - sum / 8;
+    for (const [i, j] of RING8) sum += h(groundAt(g, x + i * RING_R, y + j * RING_R));
+    const rise = h(groundAt(g, x, y)) - sum / 8;
     return 2 + RISES.filter(q => rise >= q).length + (this.level >= 3 ? 1 : 0);
   }
   // The land within n chunks, on the map. Returns how many are new
