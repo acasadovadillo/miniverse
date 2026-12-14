@@ -137,7 +137,9 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   romper: null, tuberias: null, planta2: null,
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
-  casas: null, sonidosanimales: null, reaccionvehiculos: null };
+  casas: null, sonidosanimales: null, reaccionvehiculos: null,
+  pasosajenos: null };
+// The others' footsteps (ROADMAP FASE 2, src/othersteps.js): pasosajenos (?pasosajenos=0: the neighbours, children, travellers and other players walking near you are not heard, as before). Sound only, local
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
 // NPC routines, react to vehicles (ROADMAP Phase 2, src/carreact.js): reaccionvehiculos (?reaccionvehiculos=0: neighbours and children
 // neither step aside from a moving vehicle (a drawn offset only, their routine untouched) nor look at it, nor call out at fast ones). Local only

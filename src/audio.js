@@ -215,6 +215,8 @@ const STEPS = {
   wood: { type: 'bandpass', f: 1000, q: 1, g: 0.3, d: 0.1, knock: 165, kg: 0.06 },
   snow: { type: 'bandpass', f: 1500, q: 0.8, g: 0.16, d: 0.2 },
   sand: { type: 'highpass', f: 1700, q: 0.7, g: 0.1, d: 0.13 },
+  // (only somebody else's, othersteps.js: a step with the water at the knees, as Audio.wade)
+  wade: { type: 'lowpass', f: 650, q: 0.7, g: 0.12, d: 0.18 },
 };
 export const Audio = {
   indoors: false,
@@ -231,15 +233,23 @@ export const Audio = {
     (function bird() { setTimeout(() => { chirp(); bird(); }, 2500 + Math.random() * 6000); })();
   },
   // A footstep, by what is under it (game.js stepKind): 'grass', 'soil', 'mud', 'stone', 'wood', 'snow', 'sand' (true: wood,
-  // false: grass, as before). Each a filtered noise of its own length, and a low knock on wood and stone
-  step(kind) {
-    if (!ac || !on) return;
+  // false: grass, as before). Each a filtered noise of its own length, and a low knock on wood and stone.
+  // vol and pan: somebody else's step (othersteps.js), as loud as near (0..1, and duller the farther: voiceOut) and where it is
+  // (-1..1); the player's own, neither (as before)
+  step(kind, vol = 1, pan = 0) {
+    if (!ac || !on || !(vol > 0.01)) return;
     const k = kind === true ? 'wood' : kind === false || !STEPS[kind] ? 'grass' : kind, S = STEPS[k], r = 0.85 + Math.random() * 0.3;
     const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+    const out = vol < 1 || pan ? voiceOut(pan, Math.min(1, vol), 6000) : sfx;
     src.buffer = noise; f.type = S.type; f.frequency.value = S.f * r; f.Q.value = S.q;
     g.gain.setValueAtTime(S.g * (0.8 + Math.random() * 0.4), t); g.gain.exponentialRampToValueAtTime(0.001, t + S.d);
-    src.connect(f).connect(g).connect(sfx); src.start(t, Math.random() * 0.8, S.d + 0.05);
-    if (S.knock) tone([[S.knock * r, 0.05, 'triangle', S.kg]]);
+    src.connect(f).connect(g).connect(out); src.start(t, Math.random() * 0.8, S.d + 0.05);
+    if (!S.knock) return;
+    if (out === sfx) { tone([[S.knock * r, 0.05, 'triangle', S.kg]]); return; }
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = S.knock * r;
+    og.gain.setValueAtTime(S.kg, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(og).connect(out); o.start(t); o.stop(t + 0.07);
   },
   door: () => tone([[180, 0.08, 'triangle', 0.08], [140, 0.12, 'triangle', 0.08]]),
   // A motor vehicle's door shut (k: how loud, by how far; light: the bonnet or the tailgate let down) and its lock (two short
