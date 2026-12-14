@@ -126,7 +126,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Temperatura por bioma y hora, ropa que abriga o refresca (ya existe: src/clothing.js). Hoy no hace daño por decisión del dueño
   - [ ] Enfermedades por comida cruda o agua sucia (hace falta agua sucia y un estado de salud guardado y sincronizado)
   - [ ] Heridas que sangran o hacen cojear (hoy solo en animales)
-  - [ ] Comida que se estropea 🟡 — solo pescado, filetes y canales (src/freshness.js). Falta el resto, vigilando el coste del repaso de cofres
+  - [x] Comida que se estropea (hecho 2026-12-14: pan, leche, carne, fruta, huevos, queso y guisos, src/catch.js SPOIL y src/freshness.js; las cuevas hacen de bodega, no hay hielo)
 - [ ] Medicina
   - [ ] Quitar la poción de vida (sigue en src/items.js:305, recetas y aldea minera). Decidir qué pasa con las que ya tienen los jugadores
   - [ ] Vendas, analgésicos, antibióticos, férulas
