@@ -124,9 +124,10 @@ export function pickMood(game, here = null) {
   if ((here ?? hearVenues(game, p, sc, null)).band >= 1) return 'tavern';
   if (game.indoors) return 'home';
   if (T?.info?.rain) return 'rain';
-  const h = T?.localHour ?? 12, night = h >= 20 || h < 6;
+  // (today's sunrise and sunset where the player is, time.js sunTimes; without it, the old 6:00 and 20:00)
+  const h = T?.localHour ?? 12, S = T?.sunTimes?.(), rise = S ? S.rise : 6, set = S ? S.set : 20, night = h >= set || h < rise;
   if (T?.localSeason === 3) return night ? 'night' : 'winter';
-  return night ? 'night' : h >= 17 ? 'dusk' : 'day';
+  return night ? 'night' : h >= set - 3 ? 'dusk' : 'day';
 }
 
 // Is a venue playing at this village hour? hours [from, to], to may pass 24 (neighbors.js isIn); none: always

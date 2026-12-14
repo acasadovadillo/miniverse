@@ -69,6 +69,8 @@ import { UP_H } from '../world/storey.js';
 import { Rainbow } from './rainbow3d.js';
 const RAINBOW = !apagada('arcoiris');   // (?arcoiris=0: no rainbow after the rain)
 const MOON_PHASES = !apagada('fasesluna');   // (?fasesluna=0: the full moon every night, as before; time.js moonPhase)
+const DEG = Math.PI / 180, SIN50 = Math.sin(50 * DEG);   // (the sun's height at noon: 50° is the old sky's, time.js FIXED_SUN)
+const FIXED_SUN = { rise: 6, set: 20, len: 14, noon: 13, peak: 50 };   // (no game yet: the old fixed day)
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -345,10 +347,14 @@ export class View3D {
     const dark = days ? days.darkness() : 0, rain = info.rain || 0, snow = !!info.snow, fog = !!info.fog || game.days?.weatherHere === 'niebla';
     const glass = !!game.underGlass, indoors = !!game.indoors && !glass;   // (in a greenhouse one sees the sky, the weather and, outside, the rain: fx.js keeps it out)
     // El sol sale por el este (+x) y se pone por el oeste, pasando por el sur
-    const a = ((hour - 6) / 14) * Math.PI, day = hour > 5.5 && hour < 20.5;
-    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(0.12, Math.sin(a)) * 1.1, 0.45).normalize();
+    // (today's sunrise and sunset where you are, time.js sunTimes: the old 6:00 and 20:00 with ?duraciondia=0. The sun is
+    // higher at noon in summer and lower in winter and towards the poles: peak, its height at noon)
+    const S = days ? days.sunTimes() : FIXED_SUN, rise = S.rise, set = S.set;
+    const a = ((hour - rise) / S.len) * Math.PI, day = (hour > rise - 0.5 && hour < set + 0.5) || hour < set - 23.5;
+    const up = S.peak === 50 ? 1 : Math.max(0.5, Math.min(1.25, Math.sin(Math.max(1, S.peak) * DEG) / SIN50));
+    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(0.12, Math.sin(a)) * 1.1 * up, 0.45).normalize();
     const moonDir = new THREE.Vector3(-Math.cos(a + Math.PI) * 0.6, 0.85, -0.4).normalize();
-    const night = Math.min(1, dark / 0.72), dusk = Math.max(0, 1 - Math.abs(hour - (hour < 12 ? 6.5 : 19)) / 1.6) * (1 - night * 0.6);
+    const night = Math.min(1, dark / 0.72), dusk = Math.max(0, 1 - Math.abs(hour - (hour < S.noon ? rise + 0.5 : set - 1)) / 1.6) * (1 - night * 0.6);
     const flash = days?.flash || 0;
     this.sunDir = day && night < 0.9 ? sunDir : moonDir;
     this.skyU.night.value = night;
@@ -357,7 +363,7 @@ export class View3D {
     // (la luna sale poco a poco al cambiar de dirección: a las 20:30 ya es casi de noche y su disco no salta de golpe, ni en el
     // cielo ni en el agua; al amanecer se va igual)
     const ssH = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    this.skyU.moon.value = day ? 0 : hour >= 12 ? ssH(20.5, 21.3, hour) : 1 - ssH(4.7, 5.5, hour);
+    this.skyU.moon.value = day ? 0 : hour >= 12 ? ssH(set + 0.5, set + 1.3, hour) : Math.min(ssH(set + 0.5, set + 1.3, hour + 24), 1 - ssH(rise - 1.3, rise - 0.5, hour));
     // The moon's phase (the same for every player: time.js moonPhase, from the game's clock). The moonlight is a little
     // stronger at full moon and weaker at new moon, eased in with the moon itself (isNight and darkness, the game's, unchanged)
     const phase = MOON_PHASES && days ? days.moonPhase() : 0.5, lit = (1 - Math.cos(phase * 2 * Math.PI)) / 2;

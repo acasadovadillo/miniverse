@@ -6164,5 +6164,6 @@
  "time.moon.full": "Full moon",
  "time.moon.waningGibbous": "Waning gibbous",
  "time.moon.lastQuarter": "Last quarter",
- "time.moon.waningCrescent": "Waning crescent"
+ "time.moon.waningCrescent": "Waning crescent",
+ "gui.pause.sun": "Sunrise {rise}, sunset {set}"
 }

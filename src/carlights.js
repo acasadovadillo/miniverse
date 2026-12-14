@@ -23,6 +23,7 @@ import { EVENT } from './senses.js';
 import { inBounds } from './world/village.js';
 import { specOf } from './drive.js';
 import { t } from './i18n.js';
+import { DAY_LENGTH } from './time.js';
 import { TELL } from './ui/dashboard.js';
 
 export const LEFT_ON = LAMP.HAZARD | LAMP.LOW | LAMP.FOG;   // (what stays lit parked: the record's lt)
@@ -176,8 +177,11 @@ export class CarLights {
   }
   // The line the HUD adds at the wheel: L Lights, at night with them off
   hint() {
-    const g = this.game, h = g.days?.hour;
-    return this.driving() && !this.has(LAMP.LOW) && Number.isFinite(h) && (h < 7.5 || h >= 19.5) ? { key2: 'L', text2: t('vehicle.lights') } : null;
+    // (from half an hour before sunset to 1.5 h after sunrise where you are: time.js sunTimes; with ?duraciondia=0 the old
+    // 19:30 to 7:30 of the village hour)
+    const g = this.game, d = g.days, S = DAY_LENGTH ? d?.sunTimes?.() : null, h = S ? d.localHour : d?.hour;
+    const dark = S ? h < S.rise + 1.5 || h >= S.set - 0.5 : h < 7.5 || h >= 19.5;
+    return this.driving() && !this.has(LAMP.LOW) && Number.isFinite(h) && dark ? { key2: 'L', text2: t('vehicle.lights') } : null;
   }
 }
 

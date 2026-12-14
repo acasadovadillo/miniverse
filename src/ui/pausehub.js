@@ -22,6 +22,7 @@ import { initCharPage } from './charpage.js';
 import { initProgressPage } from './progresspage.js';
 import { tipsHtml } from './loading.js';
 import { MOVED } from './journal.js';
+import { DAY_LENGTH } from '../time.js';
 
 const $ = id => document.getElementById(id);
 export const PAUSE_TABS = ['map', 'brief', 'char', 'journal', 'progress', 'settings', 'game'];
@@ -152,7 +153,10 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     const p = game.player, d = game.days, L = game.live;
     if (!p) return;
     $('ps-name').textContent = p.name;
-    const hl = d.localHour, hhmm = `${String(Math.floor(hl)).padStart(2, '0')}:${String(Math.floor((hl % 1) * 60)).padStart(2, '0')}`, when = [t('gui.pause.day', { n: d.dayIndex + 1 }), t(`nature.season.${d.localSeason}`), hhmm];
+    const hm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+    const hl = d.localHour, hhmm = hm(hl), when = [t('gui.pause.day', { n: d.dayIndex + 1 }), t(`nature.season.${d.localSeason}`), hhmm];
+    // (today's sunrise and sunset where you are, time.js sunTimes; not with ?duraciondia=0, when they were always the same)
+    if (DAY_LENGTH && d.sunTimes) { const S = d.sunTimes(); when.push(t('gui.pause.sun', { rise: hm(S.rise), set: hm(S.set) })); }
     if (game.body?.weatherOn) when.push(fmt.num(Math.round(game.body.feelC), { style: 'unit', unit: 'celsius' }));
     $('ps-when').textContent = when.join(' · ');
     $('ps-money').textContent = t('gui.pause.money', { n: game.money });

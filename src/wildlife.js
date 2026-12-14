@@ -614,7 +614,7 @@ export class Wildlife {
     const g = this.game, K = this.kOf(w), P = this.presence, f = w.dir, fl = f ? Math.hypot(f[0], f[1]) || 1 : 1;
     let fx = f ? f[0] / fl : 0, fy = f ? f[1] / fl : 1, sure = 0, heard = 0, best = 0, by = null, bx = 0, byY = 0;
     if (w.staring) { fx = Math.sin(w.stareYaw); fy = Math.cos(w.stareYaw); }
-    ENV.light = lightAt(g.days.hourAt(w.x), K.night);
+    ENV.light = lightAt(g.days.hourAt(w.x), K.night, g.days.sunTimes?.(w.y));
     ENV.diff = (DIFF_K[g.difficulty] ?? 1) * (w.herd?.wary ? HERD.WARY_K : 1);
     this.airAt(w.x, w.y, P.list[0]?.ws ?? 0.4, AIR, w);
     ENV.wx = AIR.x; ENV.wy = AIR.y;

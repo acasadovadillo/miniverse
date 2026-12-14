@@ -14,7 +14,7 @@
 // does nothing (no pathing); the job wakes it (wake). Awake, it goes to the nearest live lure first (a thrown rattle,
 // lures), then after whoever is near as any other, and with nobody, back to its post, where it falls asleep again. The
 // sleep travels as an optional 6th field of the 'mobs' message (an older game ignores it).
-import { madridMs } from './time.js';
+import { madridMs, FIXED_SUN } from './time.js';
 import { MONSTERS, DIFF } from './combat.js';
 import { collide } from './physics.js';
 import { CHUNK } from './world/gen.js';
@@ -56,8 +56,9 @@ export class Mobs {
   // La del cielo ahora en x (la hora es la de esa longitud): 15 de día, 4 de noche (al amanecer y al atardecer,
   // entre medias); con lluvia, algo menos, y con tormenta, poca (aparecen monstruos también de día, como en Minecraft)
   sky(x = this.game.player?.x ?? 0) {
-    const T = this.game.days, h = T.hourAt(x);
-    let s = h >= 6.5 && h < 19 ? 15 : h >= 5 && h < 6.5 ? 4 + (h - 5) / 1.5 * 11 : h >= 19 && h < 20.5 ? 15 - (h - 19) / 1.5 * 11 : 4;
+    // (round today's sunrise and sunset where the player is, time.js sunTimes: 6:00 and 20:00 with ?duraciondia=0)
+    const T = this.game.days, h = T.hourAt(x), S = T.sunTimes?.() || FIXED_SUN, r = S.rise, e = S.set;
+    let s = h >= r + 0.5 && h < e - 1 ? 15 : h >= r - 1 && h < r + 0.5 ? 4 + (h - (r - 1)) / 1.5 * 11 : h >= e - 1 && h < e + 0.5 ? 15 - (h - (e - 1)) / 1.5 * 11 : 4;
     const rain = T.info?.rain || 0;
     if (rain >= 2) s = Math.min(s, 6); else if (rain) s -= 3;
     return Math.max(4, Math.round(s));

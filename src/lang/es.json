@@ -6494,5 +6494,6 @@
  "time.moon.full": "Luna llena",
  "time.moon.waningGibbous": "Gibosa menguante",
  "time.moon.lastQuarter": "Cuarto menguante",
- "time.moon.waningCrescent": "Luna menguante"
+ "time.moon.waningCrescent": "Luna menguante",
+ "gui.pause.sun": "Amanece a las {rise}, anochece a las {set}"
 }
