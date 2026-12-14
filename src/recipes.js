@@ -281,6 +281,10 @@ export const RECIPES = [
   R('banco', 'abono', 2, [['rotten_fish', 1]], { id: 'abono_pescado' }),
   R('banco', 'vela', 2, [['manteca', 1], ['cuerda', 1]], { id: 'vela_manteca' }),
   R('banco', 'vela', 2, [['seal_blubber', 1], ['cuerda', 1]], { id: 'vela_blubber' }),   // (a seal's blubber, rendered: reptiles.js)
+  // Lamp oil (items.js OIL_ITEMS): lard gives little, a seal's blubber plenty (?reptiles=0: no seals, so not that one); and the lamp
+  R('cocina', 'lamp_oil', 1, [['manteca', 2], ['frasco', 1]], { id: 'lamp_oil_lard' }),
+  ...(apagada('reptiles') ? [] : [R('cocina', 'lamp_oil', 2, [['seal_blubber', 1], ['frasco', 2]], { id: 'lamp_oil_blubber' })]),
+  R('horno', 'oil_lamp', 1, [['piedra', 2], ['carbon', 1], ['cuerda', 1]]),   // (fired clay, a rope wick)
   R('cocina', 'estofado', 1, [['pulpa', 2], ['bayas', 1]]),
   R('cocina', 'pollo_asado', 1, [['carne_ave', 1]]),
   R('cocina', 'conejo_asado', 1, [['carne_conejo', 1]]),

@@ -306,6 +306,12 @@ defineNames(HUNT_ITEMS, 'item');
 const SEAL_ITEMS = { seal_meat: { food: 10 }, seal_roast: { food: 38 }, seal_blubber: { food: 3 } };
 Object.assign(ITEMS, SEAL_ITEMS);
 defineNames(SEAL_ITEMS, 'item');
+// ---------- Lamp oil, rendered at the kitchen from a seal's blubber (a good yield) or from lard (a poor one), in a small glass
+// bottle; and the clay oil lamp it fills: lit with E it burns a bottle's worth (FIRE_MS / FIRE_FUEL below, kept in d.fire as a
+// campfire's), and E on it while it burns tops it up with another ----------
+const OIL_ITEMS = { lamp_oil: {}, oil_lamp: { place: 'furniture' } };
+Object.assign(ITEMS, OIL_ITEMS);
+defineNames(OIL_ITEMS, 'item');
 // ---------- The legends' trophies (legendtrophy.js): each legend's hide and head; the head mounted on an oak shield, to hang
 // on a wall indoors, and the hide made a rug (2 × 3, its pelt drawn whole: three/models.js peltRug) ----------
 const LEGEND_ITEMS = {};
@@ -530,8 +536,8 @@ defineNames(COMPASS_N_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------
-export const FIRE_MS = { campfire: 2 * 36e5, brazier: 4 * 36e5, charcoal_clamp: 6 * 36e5, lighthouse: 7 * 864e5 };
-export const FIRE_FUEL = { campfire: ['madera', 1], brazier: ['madera', 1], charcoal_clamp: ['madera', 2], lighthouse: ['carbon', 4] };
+export const FIRE_MS = { campfire: 2 * 36e5, brazier: 4 * 36e5, charcoal_clamp: 6 * 36e5, lighthouse: 7 * 864e5, oil_lamp: 8 * 36e5 };
+export const FIRE_FUEL = { campfire: ['madera', 1], brazier: ['madera', 1], charcoal_clamp: ['madera', 2], lighthouse: ['carbon', 4], oil_lamp: ['lamp_oil', 1] };
 export const PLACE_ITEMS = Object.fromEntries(['tent', 'campfire', 'brazier', 'signpost', 'stone_bench', 'stone_trough', 'jetty', 'stone_bridge', 'timber_bridge', 'bell_frame', 'lighthouse', 'lighthouse_stone', 'lighthouse_black', 'net_rack', 'fish_rack', 'hide_rack', 'log_pile', 'firewood', 'plank_stack', 'sawpit', 'chop_block', 'charcoal_clamp', 'charcoal_heap', 'hayrick', 'hay_pile', 'ore_cart', 'rail', 'spoil_heap', 'mine_front', 'crypt_hatch', 'beached_up', 'beached_trestle', 'beached_side', 'beached_keel', 'beached_buried', 'beached_hull', 'pennant', 'post_lantern', 'ivy', 'sand_drift', 'salt_lick'].map(id => [id, { place: 'furniture' }]));
 Object.assign(ITEMS, PLACE_ITEMS);
 defineNames(PLACE_ITEMS, 'item');

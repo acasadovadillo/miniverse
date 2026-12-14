@@ -7093,5 +7093,10 @@
  "item.seal_roast": "Roast seal",
  "item.seal_roast.desc": "Dark and oily, a cold-country meal: it fills you up for a good while.",
  "item.seal_blubber": "Seal blubber",
- "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you."
+ "item.seal_blubber.desc": "A slab of a seal's fat. At the bench it renders into candles; eaten raw, in a pinch, it does very little for you.",
+ "item.lamp_oil": "Lamp oil",
+ "item.lamp_oil.desc": "A small glass bottle of rendered fat. Seal blubber gives plenty, lard little; it fills a clay oil lamp for a night.",
+ "item.oil_lamp": "Oil lamp",
+ "item.oil_lamp.desc": "A clay lamp with a rope wick. E lights it with a bottle of lamp oil, and it burns about eight hours; E again while it burns tops it up.",
+ "oil_lamp.top_up": "Top up the oil ({n} {item})"
 }

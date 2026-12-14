@@ -1115,7 +1115,7 @@ export class Overworld {
         Object.assign(o, { x: D.x, y: D.y, yaw: D.yaw, rot, free: true, deck: D, model: `${id}:${D.L}`, flatY: true, fx: [R[0], R[2]], fy: [R[1], R[3]] });
         for (const c of deckColliders(D)) colliders.push(Object.assign(c, { free: true }));
       } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty));   // (a bread oven, hot only while baking: bakery.js)
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && (this.isUp || !this.fireAt?.(tx, ty)));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
         // (the wheelbarrow draws what it carries: its big things and, with stacks in it, a heap. Its boxes stay the empty one's)
         if (id === BARROW.ID) { const ids = (src.barrow?.[t]?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); if (ids.length || full) o.model = barrowKey(ids, full); }
         // (the cart too, and with its horse in the shafts it stands level: cart.js)
@@ -1134,7 +1134,7 @@ export class Overworld {
         if (freeObject(o, id, rot, src.pos?.[o.key] || [tx + half, ty + half, (rot % 4) * Math.PI / 2], out)) { flats.push(o); continue; }
         if (fire) { o.lit = lit; o.glow = lit ? GLOW.horno : null; }
       } else {
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty));
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && (this.isUp || !this.fireAt?.(tx, ty)));
         const tuck = this.tuckShift(id, tx, ty, rot);
         if (tuck) o.tuck = true;
         if (STORES[id]) o.model = STORES[id](src, t);

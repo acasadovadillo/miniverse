@@ -520,6 +520,12 @@ const BUILD = {
     m.cyl('candle', 0, 0.05, 0, 0.022, 0.022, 0.14, 10).cyl('soot', 0, 0.19, 0, 0.003, 0.003, 0.02, 4);
     m.fire(0, 0.22, 0, 0.22).light(0, 0.26, 0, { color: '#ffc070', intensity: 1.2, range: 4, flicker: true });
   },
+  oil_lamp(m) {   // a clay oil lamp: a squat bowl, its spout with the wick alight, and a loop for a handle at the back
+    m.cyl('pot', 0, 0, 0, 0.07, 0.09, 0.05, 12).cyl('pot', 0, 0.05, 0, 0.09, 0.06, 0.03, 12).cyl('soot', 0, 0.075, 0, 0.025, 0.025, 0.006, 8);
+    m.box('pot', 0.06, 0.04, -0.022, 0.15, 0.07, 0.022).cyl('soot', 0.14, 0.07, 0, 0.006, 0.006, 0.015, 4);
+    m.geo('pot', new THREE.TorusGeometry(0.03, 0.009, 4, 10, Math.PI), -0.09, 0.05, 0, [0, 0, Math.PI / 2]);
+    m.fire(0.14, 0.1, 0, 0.12).light(0.14, 0.13, 0, { color: '#ffb860', intensity: 1, range: 4.5, flicker: true });
+  },
   mochila(m) {   // una mochila en el suelo, de pie: cuerpo, solapa con hebilla, bolsillo y correas
     const bag = 'leather', dark = 'leatherD';
     m.box(bag, -0.17, 0, -0.1, 0.17, 0.42, 0.12).box(dark, -0.18, 0.3, -0.11, 0.18, 0.44, 0.135).box(dark, -0.12, 0.08, 0.12, 0.12, 0.22, 0.16);

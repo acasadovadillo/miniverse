@@ -7442,5 +7442,12 @@
  "item.seal_blubber.desc": "Un trozo de la grasa de una foca. En el banco se derrite para hacer velas; cruda, en un apuro, alimenta muy poco.",
  "item.seal_meat.g": "f",
  "item.seal_roast.g": "f",
- "item.seal_blubber.g": "f"
+ "item.seal_blubber.g": "f",
+ "item.lamp_oil": "Aceite de lámpara",
+ "item.lamp_oil.desc": "Un frasquito de grasa derretida. La grasa de foca da mucho; la manteca, poco. Llena una lámpara de aceite para una noche.",
+ "item.oil_lamp": "Candil de aceite",
+ "item.oil_lamp.desc": "Un candil de barro con mecha de cuerda. Con E se enciende con un frasco de aceite y arde unas ocho horas; con E otra vez mientras arde, se rellena.",
+ "oil_lamp.top_up": "Rellenar el aceite ({n} {item})",
+ "item.lamp_oil.g": "m",
+ "item.oil_lamp.g": "m"
 }

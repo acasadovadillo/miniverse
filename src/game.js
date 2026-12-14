@@ -985,7 +985,7 @@ export class Game {
     if (o.placed === 'banera') return { text: this.carry.dropFirst() || tap(t(this.body.hasSoap() && this.gamemode === 'survival' ? 'body.bath.soap' : 'body.bath')), run: () => { const ok = this.body.bathe(o); if (ok) this.pipes?.flow(o, 5); return ok; }, alt: pick };
     // (no dropFirst here: the mirror still works with full arms; the wash itself refuses them, menus.js)
     if (o.placed === 'lavabo') return { text: tap(this.onBasin && this.body && !this.body.off?.surface ? t('body.basin.use') : t('body.mirror')), run: () => (this.onBasin ? this.onBasin(o) : this.onMirror?.()), alt: pick };   // (onBasin: ui/menus.js asks wash or mirror)
-    if (FIRE_MS[o.placed]) return this.fireAction(o, o.fixed ? null : pick);
+    if (FIRE_MS[o.placed] && (o.placed !== 'oil_lamp' || sc === this.world)) return this.fireAction(o, o.fixed ? null : pick);   // (an oil lamp's oil is kept on the ground's tiles only)
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === SIGN && RENT_OUT_ON && sc === this.world && o.tile && this.rentout) return this.rentout.signAction(o, pick);   // (a "To let" board by a house you built: rentout.js)
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
@@ -1023,8 +1023,10 @@ export class Game {
   // A fire one has built (a campfire, a brazier, a charcoal clamp): E lights it, with its fuel; X takes it down (in build mode)
   fireAction(o, pick) {
     const lit = this.world.fireAt(...o.tile), [m, n] = FIRE_FUEL[o.placed];
+    const burn = () => this.lightFire(() => { const [tx, ty] = o.tile, d = this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true); (d.fire ||= {})[`${tx},${ty}`] = Date.now() + FIRE_MS[o.placed]; this.world.touchAround(tx, ty); }, m, n);
+    if (lit && o.placed === 'oil_lamp') return { text: t('oil_lamp.top_up', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };   // (another bottle in it: a full night again)
     if (lit) return { ...(this.needs?.boilAction?.() || { text: t('fire.burning'), run: () => {} }), alt: pick };   // (a canteen of still water in hand: boil it, needs.js)
-    return { text: t('fire.light_with', { n, item: ITEMS[m].name.toLowerCase() }), run: () => this.lightFire(() => { const [tx, ty] = o.tile, d = this.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true); (d.fire ||= {})[`${tx},${ty}`] = Date.now() + FIRE_MS[o.placed]; this.world.touchAround(tx, ty); }, m, n), alt: pick };
+    return { text: t('fire.light_with', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };
   }
   // …whatever it is: what it takes, from the bag, and it burns (done: what notes it)
   lightFire(done, m = 'madera', n = 1) {
