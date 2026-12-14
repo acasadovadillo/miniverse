@@ -225,7 +225,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Materiales realistas 🟡 — PBR con texturas foto
 - [x] Sombras (ya existe: src/three/sunshadow.js, src/three/contact3d.js). Falta ajuste de calidad
 - [ ] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js)
-- [ ] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js)
+- [ ] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js) — 2026-12-14: SSAO de pantalla en Ultra (src/three/ssao.js), por ajustar a ojo
 - [x] Bloom (hecho 2026-12-14: src/three/bloom.js, por calidad)
 - [x] Corrección de color 🟡 — curva AgX retocada (src/three/look.js) (2026-12-14: gradación por hora y tiempo, src/three/look.js gradeAt) (hecho 2026-12-14: curva, tono por hora y tiempo, y fila de intensidad en Opciones)
 - [x] Niveles de calidad 🟡 — solo escala y ?q=low (2026-12-14: hierba y distancia de sombras por nivel) (hecho 2026-12-14: Bajo, Medio, Alto, Ultra y Auto según los FPS medidos)
