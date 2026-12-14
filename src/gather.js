@@ -29,7 +29,7 @@ import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
 import { TWO_HANDS } from './bodyzones.js';
 import { uses as wearUses, harvestMat } from './toolwear.js';
-import { slowOf, slips, poorYield } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
+import { slowOf, slips, poorYield, wearStage } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -375,8 +375,10 @@ export class Gathering {
     if (!def?.dur || g.inv.infinite) return;
     const n = mat ? wearUses(s.id, mat) : 1;
     if (!n) return;
+    const was = wearStage(s);   // (-1 with ?herramientagastada=0 or a tool that does not wear this way: no warning, as before)
     s.dur = (s.dur ?? def.dur) - n;
-    if (s.dur <= 0) { g.inv.slots[slot] = null; this.float(`¡Se ha roto: ${def.name.toLowerCase()}!`, '#ffb0a0'); Audio.error(); }
+    if (s.dur <= 0) { g.inv.slots[slot] = null; this.float(tr('toolworn.broke', { item: itemNoun(s.id) }), '#ffb0a0'); Audio.error(); }
+    else if (was >= 0 && was < 3 && wearStage(s) === 3) hud.toast(tr('toolworn.warn', { item: itemNoun(s.id) }), 'warn');   // (once, as it crosses into about to break: worntool.js)
     g.inv.changed();
   }
 

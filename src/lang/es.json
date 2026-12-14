@@ -7481,5 +7481,7 @@
  "needs.pond_frozen": "La charca está helada: aquí no hay agua que beber",
  "needs.ice_break": "Romper el hielo",
  "needs.ice_hole": "Un agujero en el hielo",
- "fish.ice_no_hole": "Hay que abrir un agujero en el hielo"
+ "fish.ice_no_hole": "Hay que abrir un agujero en el hielo",
+ "toolworn.broke": "¡Se ha roto: {item, lower}!",
+ "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque"
 }
