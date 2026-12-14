@@ -82,7 +82,7 @@ export class World3D {
     this.tags = new Map();        // a world collider's handle → what it is: 'ground', 'level', 'wall', 'fence', 'rock', 'thing'
     this.contacts = new Map();    // a collider's handle → fn({ other, started, force })
     this.owners = new Set(); this.vehicles = new Set();
-    this.acc = 0; this.alpha = 0; this.seen = -1; this.layersAt = 0; this.layersSeen = ''; this.fair = scene.fairColliders || null;
+    this.acc = 0; this.alpha = 0; this.seen = -1; this.groundSeen = -1; this.layersAt = 0; this.layersSeen = ''; this.fair = scene.fairColliders || null;
     this.stats = { chunks: 0, colliders: 0, builds: 0, buildMs: 0, buildMax: 0, groundMs: 0, levelMs: 0, solidMs: 0, steps: 0, stepMs: 0, stepMax: 0, rebases: 0 };
   }
 
@@ -177,7 +177,7 @@ export class World3D {
     // (the ground's layers too (dells.js, mesas.js, explore.js): a cell decided, or switched off and on as one joins or
     // leaves a shared world (live.joined), with no touch at all. Their whole-world signature, looked at every LAYERS_MS,
     // says when; then each chunk's own rectangle says which, as the terrain mesh does (terrain.js padCheck))
-    let look = this.seen !== sc.touches;
+    let look = this.seen !== sc.touches || this.groundSeen !== sc.groundV;   // (groundV: a layer's cell decided, scenes.js groundChanged)
     const now = performance.now();
     if (now >= this.layersAt) {
       this.layersAt = now + LAYERS_MS;
@@ -185,7 +185,7 @@ export class World3D {
       for (const l of sc.layers || []) if (l.padSig) ls += `${l.padSig()};`;
       if (ls !== this.layersSeen) { this.layersSeen = ls; look = true; }
     }
-    if (look) { this.seen = sc.touches; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
+    if (look) { this.seen = sc.touches; this.groundSeen = sc.groundV; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
     // (the travelling fair came, went or was laid out again (fair.js: a new array each time): the chunks its booths stand in,
     // before and now, built again with them or without them. Only on the tick it changes)
     if (this.fair !== (sc.fairColliders || null)) {

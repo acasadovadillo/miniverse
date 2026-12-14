@@ -171,8 +171,13 @@ export class Dells {
     for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) n += this.bumps.get(cellKey(ix, iy)) || 0;
     return n ? `${s},${n}` : s;
   }
-  // (and the world is touched: what keeps the ground's heights until it is, scenes.js cornerH and the physics, physics3d.js, look again)
-  bump(key) { this.made++; this.lv = -1; this.pfKey = -1; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); const w = this.world; if (w && w.touches !== undefined) w.touches++; }
+  // (and the world is told, only of the ground in dell d's rectangle: scenes.js groundChanged forgets the corners there and
+  // groundV goes up, for the physics, physics3d.js, to look again; not touches, which empties every cache of what is built)
+  bump(key, d) {
+    this.made++; this.lv = -1; this.pfKey = -1; this.bumps.set(key, (this.bumps.get(key) || 0) + 1);
+    const L = d.R * d.e;
+    this.world?.groundChanged?.(d.x - L, d.y - L, d.x + L, d.y + L);
+  }
 
   // The dell of a cell (ix, iy: cell indices, ix not wrapped), or NONE: { x, y, R, k, c, s, e, soft, v }. fresh: a cell that waits
   // is looked at now (not RETRY ms after the last time), and a new one decided now (not as the frame's budget lets it)
@@ -206,7 +211,7 @@ export class Dells {
       if (this.wait.size > 4000) this.wait.delete(this.wait.keys().next().value);
       return NONE;
     }
-    if (t !== undefined) { this.wait.delete(key); if (d) this.bump(key); }   // (it may have been made flat meanwhile)
+    if (t !== undefined) { this.wait.delete(key); if (d) this.bump(key, d); }   // (it may have been made flat meanwhile)
     if (d) d.v = this.v;
     this.cells.set(key, d);
     if (this.cells.size > 4000) { this.cells.delete(this.cells.keys().next().value); this.lv = -1; }
@@ -227,7 +232,7 @@ export class Dells {
     if (P?.roadsKnown && !P.roadsKnown(d.x, d.y, d.R * d.e)) return d;
     d.v = this.v;
     if (!overRoad(gen.roads, d.x, d.y, d.R * d.e) && !overPad(this.world, d.x, d.y, d.R * d.e)) return d;
-    this.cells.set(key, NONE); this.bump(key);
+    this.cells.set(key, NONE); this.bump(key, d);
     return NONE;
   }
   make(ix, iy, wi, gen) {

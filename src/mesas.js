@@ -183,8 +183,11 @@ export class Mesas {
     for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) n += this.bumps.get(cellKey(ix, iy)) || 0;
     return n ? `${s},${n}` : s;
   }
-  // (and the world is touched: what keeps the ground's heights until it is, scenes.js cornerH and the physics, physics3d.js, look again)
-  bump(key) { this.made++; this.lv = -1; this.pfKey = -1; this.bumps.set(key, (this.bumps.get(key) || 0) + 1); const w = this.world; if (w && w.touches !== undefined) w.touches++; }
+  // (and the world is told, only of the ground in mesa m's rectangle: as dells.js bump, scenes.js groundChanged)
+  bump(key, m) {
+    this.made++; this.lv = -1; this.pfKey = -1; this.bumps.set(key, (this.bumps.get(key) || 0) + 1);
+    this.world?.groundChanged?.(m.x - m.L, m.y - m.L, m.x + m.L, m.y + m.L);
+  }
 
   // The mesa of a cell (ix, iy: cell indices, ix not wrapped), or NONE: { x, y, R, e, c, s, rc, rs, hc, T, L, v }. fresh: a new
   // one decided now (not as the frame's budget lets it)
@@ -208,7 +211,7 @@ export class Mesas {
       if (t === undefined) { this.wait.set(key, now - RETRY); if (this.wait.size > 2000) this.wait.delete(this.wait.keys().next().value); }
       return NONE;
     }
-    m = this.make(ix, iy, wrapIndex(ix, CELL), gen, key);
+    m = this.make(ix, iy, wrapIndex(ix, CELL), gen, key, fresh);
     const took = performance.now() - now;
     this.bud.spent += took;
     if (took > 0.2) this.busyF = this.game.frameNo ?? 0;
@@ -217,7 +220,7 @@ export class Mesas {
       if (this.wait.size > 2000) this.wait.delete(this.wait.keys().next().value);
       return NONE;
     }
-    if (t !== undefined) { this.wait.delete(key); if (m) this.bump(key); }   // (it may have been made flat meanwhile)
+    if (t !== undefined) { this.wait.delete(key); if (m) this.bump(key, m); }   // (it may have been made flat meanwhile)
     if (m) m.v = this.v;
     this.cells.set(key, m);
     if (this.cells.size > 2000) { this.cells.delete(this.cells.keys().next().value); this.lv = -1; }
@@ -238,7 +241,7 @@ export class Mesas {
     if (P?.roadsKnown && !P.roadsKnown(m.x, m.y, m.L)) return m;
     m.v = this.v;
     if (!overRoad(gen.roads, m.x, m.y, m.L) && !overPad(this.world, m.x, m.y, m.L)) return m;
-    this.cells.set(key, NONE); this.bump(key);
+    this.cells.set(key, NONE); this.bump(key, m);
     return NONE;
   }
   // (a cell that waits: the mesa that fits its hill is kept, for the hill not to be looked for again)
@@ -247,7 +250,7 @@ export class Mesas {
     if (this.fitted.size > 500) this.fitted.delete(this.fitted.keys().next().value);
     return WAIT;
   }
-  make(ix, iy, wi, gen, key) {
+  make(ix, iy, wi, gen, key, fresh = false) {
     const sd = gen.seed + S;
     if (ihash(wi, iy, sd) > CHANCE) return NONE;
     const x0 = ix * CELL, y0 = iy * CELL;
@@ -262,8 +265,9 @@ export class Mesas {
     if (P?.roadsKnown && !P.roadsKnown(x, y, L + 3)) return this.waits(key, m);
     // (no place nor hamlet in its chunks or the next ones)
     if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return NONE;
-    // (no dell under it, nor one that may come: their cells decided first)
-    const dl = this.game.dells?.near?.(x - L - 2, y - L - 2, x + L + 2, y + L + 2, true);
+    // (no dell under it, nor one that may come: their cells decided first, as the dells' frame budget lets them (else it
+    // waits, and is looked at again RETRY ms on); fresh, the console's nearest, at once)
+    const dl = this.game.dells?.near?.(x - L - 2, y - L - 2, x + L + 2, y + L + 2, fresh);
     if (dl === undefined) return this.waits(key, m);
     if (dl) return NONE;
     // (no road under it or by it)

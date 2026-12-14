@@ -444,6 +444,7 @@ export class Overworld {
     this.layers = [];             // otras capas de contenido por trozo (cultivos, lugares…): { add(cx, cy, delta, out), baseAt?(layer, tx, ty) }
     this.onTouch = null;          // avisa de cada trozo que cambia (para jugar juntos en directo)
     this.touches = 0;             // sube con cada cambio de cualquier trozo (lo lejano solo se vuelve a mirar entonces)
+    this.groundV = 0;             // goes up when a ground layer (dells.js, mesas.js) decides or drops a cell: groundChanged
     this.planV = 0;               // goes up with each plan drawn, begun or gone (plans.js)
     this.wear = null;             // how what is built has worn (wear.js), in the world being played
     this.onPlanTaken = null;      // told of a plan (its key) whose tile and layer something real takes
@@ -483,6 +484,18 @@ export class Overworld {
     let h = this.corners.get(k);
     if (h === undefined) { h = this.groundRaw(x, y); if (this.corners.size > 4000) this.corners.clear(); this.corners.set(k, h); }
     return h;
+  }
+  // A ground layer (dells.js, mesas.js) decided or dropped a cell, its ground within this rectangle: only the corners kept there
+  // are forgotten, and groundV goes up (the physics look again, physics3d.js); not touches, which empties every cache of what
+  // is built, and came several times a second when travelling fast. A few thousand keys at most, only then
+  groundChanged(x0, y0, x1, y1) {
+    this.groundV++;
+    if (this.cornersT !== this.touches || !this.corners.size) return;
+    const mx = (x0 + x1) / 2, hx = (x1 - x0) / 2 + 1;
+    for (const k of this.corners.keys()) {
+      const i = k.indexOf(','), y = +k.slice(i + 1);
+      if (y >= y0 - 1 && y <= y1 + 1 && Math.abs(dxOf(+k.slice(0, i), mx)) <= hx) this.corners.delete(k);
+    }
   }
   // La altura del suelo natural en un punto, sin lo cavado: la de la malla (cada casilla, dos triángulos entre sus esquinas),
   // y bajo el agua, su fondo (meshH). Así los pies junto a lo cavado van a la misma altura que en el agua (ver entities.js:
@@ -1820,7 +1833,7 @@ export class Overworld {
   fitTower(px, py, a, player, id) {
     const Q = Math.PI / 2, tx = Math.floor(px), ty = Math.floor(py), x = tx + 0.5, y = ty + 0.5, H = halfOf(watchtower(id)), TS = H * 2 + 1, why1 = watchtower(id).light ? 'lighthouse' : 'watchtower';
     a = ((Math.round(a / Q) % 4) + 4) % 4 * Q;
-    const k = `${id},${tx},${ty},${this.touches}`;
+    const k = `${id},${tx},${ty},${this.touches},${this.groundV}`;
     if (this.towerTry?.k !== k) this.towerTry = { k, ...this.towerFits(id, tx, ty) };   // (only when the tile, or the world, changes: it looks at 49)
     const { lvl, low, why } = this.towerTry, box = { ...aabb(x - TS / 2, y - TS / 2, x + TS / 2, y + TS / 2), y0: 0, y1: watchtower(id).h };
     const res = w => ({ ok: !w, why: w, ox: x, oy: y, a, k: 0, model: this.towerModel(id, x, y, lvl, low), cx: x, cy: y, box, anchor: w ? null : [tx, ty], lvl, square: [tx - H, ty - H, TS], reach: TS + (H > 1 ? 2 : 4) });
@@ -1946,7 +1959,7 @@ export class Overworld {
   // Where a jetty or a bridge would go: the jetty from the shore straight out (its last half over the water); the bridge, from one
   // bank to the other, its middle on the water
   fitDeck(px, py, a, player, id) {
-    const Q = Math.PI / 2, tx = Math.floor(px), ty = Math.floor(py), r = ((Math.round(a / Q) % 4) + 4) % 4, k = `${id},${tx},${ty},${r},${this.touches}`;
+    const Q = Math.PI / 2, tx = Math.floor(px), ty = Math.floor(py), r = ((Math.round(a / Q) % 4) + 4) % 4, k = `${id},${tx},${ty},${r},${this.touches},${this.groundV}`;
     // (the timber bridge: the shortest one that reaches both banks; with none, what is wrong with the one in the middle)
     if (this.deckTry?.k !== k) {
       const all = DECKS[id].all, list = (all || [0]).map((_, i) => { const q = r + 4 * i, D = deckOfId(id, tx, ty, q); return { q, D, why: null }; });
