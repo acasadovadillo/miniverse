@@ -93,7 +93,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Día y noche más realistas (hecho 2026-12-14: fases de la luna, y amanecer y anochecer según estación y latitud, src/time.js sunTimes; en el hemisferio sur el sol sigue pasando por el sur)
 - [ ] Rutinas de NPC complejas
   - [x] Horarios por franjas (ya existe: src/routines.js, src/neighbors.js)
-  - [ ] Trabajar 🟡 — van a su puesto y atienden. Falta la animación de oficio
+  - [x] Trabajar (hecho 2026-12-14: animaciones de oficio, src/three/trades3d.js) 🟡 — van a su puesto y atienden. Falta la animación de oficio
   - [x] Comer (ya existe: src/routines.js, src/three/routine3d.js)
   - [x] Charlar entre ellos (ya existe: src/chatter.js)
   - [x] Reaccionar al jugador (ya existe: src/social.js, src/remarks.js, src/stealth.js)
@@ -147,14 +147,14 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [x] Daño por zonas del cuerpo 🟡 — existe solo para animales (src/anatomy.js). Falta en personas (hecho 2026-12-14: src/bodyzones.js)
 - [x] Extremidades rotas (hecho 2026-12-14: por golpes fuertes y caídas)
 - [x] Cuchillos (hecho 2026-12-14: src/knives.js, cuchillo de caza y de cocina)
-- [ ] Armas de fuego
-- [ ] Armería (hoy Bruno vende espada, arco y flechas)
+- [x] Armas de fuego (hecho 2026-12-14: rifle de caza y escopeta, src/firearms.js)
+- [x] Armería (hoy Bruno vende espada, arco y flechas) (hecho 2026-12-14: mostrador de armería construible, pide licencia)
 - [x] Licencias: caza, armas, pesca, conducir, navegación (hecho 2026-12-14: src/licences.js, se compran a Ramiro)
 - [x] Delito por no tener licencia (hecho 2026-12-14: aviso y luego multa si te ven)
 - [ ] Búsqueda mixta
   - [x] Rural: alguacil, multas, calabozo (ya existe: src/law.js, src/lawrules.js)
   - [x] Recompensa por región (hecho 2026-12-14: el pueblo y cada aldea con la suya, src/law.js y src/lawrules.js)
-  - [ ] Cazarrecompensas
+  - [x] Cazarrecompensas (hecho 2026-12-14: src/bounty.js, te persiguen y puedes cobrar forajidos)
   - [ ] Ciudad con estrellas (depende de la ciudad de la Fase 7)
 
 ## FASE 5 — Fauna, caza, pesca, caballos
@@ -164,11 +164,11 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Águilas (hecho 2026-12-14: src/aves2.js)
   - [x] Gaviotas (hecho 2026-12-14: src/fauna2.js)
   - [x] Cangrejos vivos (hoy solo como captura) (hecho 2026-12-14: src/reptiles.js)
-  - [ ] Peces visibles nadando (hoy solo como captura)
-  - [ ] Delfines
+  - [x] Peces visibles nadando (hoy solo como captura) (hecho 2026-12-14: src/sealife.js)
+  - [x] Delfines (hecho 2026-12-14: src/sealife.js)
   - [x] Serpientes (hecho 2026-12-14: src/reptiles.js)
   - [x] Escorpiones (hecho 2026-12-14: src/reptiles.js)
-  - [ ] Monos
+  - [x] Monos (hecho 2026-12-14: src/sealife.js)
   - [x] Loros (hecho 2026-12-14: src/aves2.js, en zonas cálidas)
   - [x] Base para animales que vuelan y que nadan a la vista, con instancias o LOD (hecho 2026-12-14: src/fauna2.js y three/fauna3d.js)
 - [ ] Caza realista
@@ -209,9 +209,9 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Identidad por bioma (ya existe: src/world/hamlets.js; oficio, estilo y nombre)
   - [ ] Comercio entre ellos 🟡 — solo un factor fijo de precio y viajeros (src/explore.js, src/travellers.js). Falta oferta y demanda, decidida por quien lleva el mundo
 - [ ] Historia principal seria (hoy 6 páginas de lore y trabajos sueltos)
-- [ ] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio)
+- [x] Radio en vehículos: emisoras, locutores, anuncios, noticias del mundo, música libre (con bus de audio propio) (hecho 2026-12-14: emisora de charla Charlas del Valle, botón táctil, src/radiotalk.js)
 - [ ] Más barcos 🟡 — solo la barca de remos (src/crew.js)
-- [ ] Menú de opciones
+- [x] Menú de opciones (hecho 2026-12-14: calidad, FPS, distancia, sensibilidad, invertir Y y volumen de voces)
   - [ ] Calidad gráfica 🟡 — solo escala de resolución (src/ui/settings.js). Pasar al menú lo que hoy va por URL
   - [ ] Límite de FPS
   - [ ] Distancia de dibujado
