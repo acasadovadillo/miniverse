@@ -184,5 +184,6 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
 
   // Acceso desde la consola del navegador, para depurar
   window.pueblo = game;
+  if (!apagada('bloom')) game.settings = Settings;   // (pueblo.settings.setPreset('low'): what the Settings preset row does)
   return game;
 }

@@ -91,6 +91,8 @@ export const Settings = {
     this.apply();
   },
   set(k, val) {
+    // ('preset' is no field: from the console, set('preset', 'low') does what the Settings row does, so the shadow map follows)
+    if (BLOOM && k === 'preset') return this.setPreset(val);
     this.v[k] = val;
     this.store();
     this.apply();
