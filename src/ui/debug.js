@@ -66,7 +66,7 @@ export function initDebug(game) {
     const v = game.view3d, r = v.renderer, info = v.lastInfo || { calls: 0, triangles: 0 }, mem = r?.info.memory, sc = game.scene, w = game.world, p = game.player, lines = [];
     lines.push(`<b>Miniverse ${version}</b> · F3 cierra`);
     lines.push(frameStats());
-    if (r) lines.push(`dibujo: ${info.calls} llamadas · ${(info.triangles / 1000).toFixed(0)}k triángulos · ×${v.pixelRatio.toFixed(2)} (${Math.round(innerWidth * v.pixelRatio)}×${Math.round(innerHeight * v.pixelRatio)}) · sombras ${r.shadowMap.enabled ? 'sí' : 'no'}${Settings.autoLevel ? ` · quality: auto, ${Settings.autoLevel}` : ''}`);
+    if (r) lines.push(`dibujo: ${info.calls} llamadas · ${(info.triangles / 1000).toFixed(0)}k triángulos · ×${v.pixelRatio.toFixed(2)} (${Math.round(innerWidth * v.pixelRatio)}×${Math.round(innerHeight * v.pixelRatio)}) · sombras ${r.shadowMap.enabled ? 'sí' : 'no'}${Settings.autoLevel ? ` · quality: auto, ${Settings.autoLevel}${Settings.autoFps ? ` (${Settings.autoFps} fps avg)` : ''}` : ''}`);
     // (lo que ocupan en la gráfica las texturas, compartidas una vez, y los búferes de dibujo: mapas de sombras, atlas…)
     const vr = r && vramOf(r.getContext());
     if (mem) lines.push(`memoria: ${mem.geometries} geometrías · ${mem.textures} texturas${vr ? ` (${Math.round(vr.texMB)} MB en la gráfica, más ${Math.round(vr.rbMB)} MB de búferes)` : ''} · ${r.info.programs?.length ?? '?'} programas${performance.memory ? ` · JS ${MB(performance.memory.usedJSHeapSize)}` : ''}`);

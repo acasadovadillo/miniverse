@@ -78,10 +78,11 @@ if (QUALITY && MENU) { Object.assign(PRESETS.low, { grass: 'few', shadowDist: 'n
 if (QUALITY && MENU && REFL) { REFL_SIZE.ultra = 256; PRESETS.ultra = { ...PRESETS.high, refl: 'ultra' }; }
 // Screen-space occlusion (ROADMAP «AO»; ?ao=0 or ?opcionesmenu=0: none, its row neither): aoMode, 'baked' (only the chunks' baked
 // shading, three/ao3d.js, as before) or 'screen' (that and a half-resolution pass over the frame, three/ssao.js; GFX.ao). Ultra sets
-// it, the other presets put it back; never on phones. A device from before has none: baked, and its preset reads as it did
+// it, the other presets put it back; never on phones. A device from before has none: baked, and its preset reads as it did.
+// Its row is a row like the others: 'screen' picked on any other preset (or with no Ultra, ?reflejos=0) makes it Custom
 const AO_ON = MENU && !apagada('ao');
 export const AO_MODES = ['baked', 'screen'];
-if (AO_ON && PRESETS.ultra) { for (const id of Object.keys(PRESETS)) PRESETS[id].aoMode = 'baked'; PRESETS.ultra.aoMode = 'screen'; }
+if (AO_ON) { for (const id of Object.keys(PRESETS)) PRESETS[id].aoMode = 'baked'; if (PRESETS.ultra) PRESETS.ultra.aoMode = 'screen'; }
 // Auto quality (ROADMAP «Niveles de calidad», the same switches as Ultra: ?opcionesmenu=0 or ?gradacion=0, none): Settings.v.autoQ
 // (a device from before has none: off) makes the preset follow the measured frame rate (autoFrame, from game.js each frame in the
 // world): a running average of the frame gap, down a level when it stays under ~40 fps for 5 s, up when over ~58 fps for 20 s
@@ -149,6 +150,8 @@ export const Settings = {
   },
   // Auto's level now ('low'… 'ultra'), or null when Auto is not chosen (or its switches are off)
   get autoLevel() { return AUTO_Q && this.v.autoQ ? this.preset : null; },
+  // The frame rate Auto measures now (its running average, rounded), or null while it warms up or is not chosen (F3: ui/debug.js)
+  get autoFps() { return AUTO_Q && this.v.autoQ && auto.warm <= 0 && auto.avg > 0 ? Math.round(1000 / auto.avg) : null; },
   // One drawn frame in the world (game.js run; gapMs: since the one before). Nothing made: a few numbers
   autoFrame(gapMs) {
     if (!AUTO_Q || !this.v.autoQ) return;

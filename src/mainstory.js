@@ -237,7 +237,7 @@ export class MainStory {
     if (Profile.server) return '';
     if (!this.active) {   // (the epilogue: Tomás's job taken, until it is brought)
       const J = ON4 && this.on && this.step4 === 'done' ? this.job : null;
-      if (!J || (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S)) return '';
+      if (!J || this.jobLapsed(J) || (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S)) return '';   // (lapsed: no line, though he only says so when you next talk to him)
       if (J.to) return `${t('tale3.tomas')}: ${J.given ? t('tale4.job.line_back') : t('tale4.job.line_oar', { place: this.placeName(J.to) })}`;   // (the oar)
       return `${t('tale3.tomas')}: ${t('tale4.job.line', { n: J.n, item: noun('item', J.item) })} · ${Math.min(g.inv?.count(J.item) || 0, J.n)}/${J.n}`;
     }
@@ -455,11 +455,16 @@ export class MainStory {
     g.onSave?.();
     await hud.say(T.name, [to ? t('tale4.job.taken_oar', { place: this.placeName(to) }) : t('tale4.job.taken')], { e: T });
   }
+  // (epilogue) Whether job J is past its week and grace and not brought (nothing changed: the quest line asks it too)
+  jobLapsed(J) {
+    const g = this.game;
+    if (!J || J.given || realDay(g) < (J.w + 1) * 7 + JOB_GRACE) return false;
+    return !!J.to || (g.inv?.count(J.item) || 0) < J.n;   // (all of it with you: brought late, still taken at the jetty)
+  }
   // (epilogue) A job past its week and JOB_GRACE days, not brought: Tomás lets it go kindly (the oar: asked back). True if so
   async lapseJob() {
     const g = this.game, T = this.tomas, J = this.job;
-    if (!J || J.given || realDay(g) < (J.w + 1) * 7 + JOB_GRACE) return false;
-    if (!J.to && (g.inv?.count(J.item) || 0) >= J.n) return false;   // (all of it with you: brought late, still taken at the jetty)
+    if (!this.jobLapsed(J)) return false;
     let key = 'lapsed';
     if (J.to) { if ((g.inv?.count('oar') || 0) > 0) { g.inv.remove('oar', 1); key = 'lapsed_oar'; } else key = 'lapsed_oar_none'; }
     this.job = null;
