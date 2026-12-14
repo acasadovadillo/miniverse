@@ -22,21 +22,32 @@ export class PondFx {
     this.sheets = new Map();      // dell → its mesh
     this.acc = LOOK;
     this.seen = 0;
+    this.world = null;            // (the world the sheets are of: another one loaded, they go at once)
+    this.made = false;            // (a sheet made in this look: one per look, make asks the ground some 900 times)
+    this.more = false;            // (…and another one waits: looked at again in the next frame)
+    this.visit = d => {           // (each's callback, made once: no closure per look)
+      if (!d.pond) return;
+      let m = this.sheets.get(d);
+      if (!m) {
+        if (this.made) { this.more = true; return; }
+        m = this.make(this.D, d); this.sheets.set(d, m); this.group.add(m); this.made = true;
+      }
+      m.userData.seen = this.seen;
+    };
   }
   update(game, scene, dt) {
     const D = game.dells, p = game.player;
+    if (game.world !== this.world) { this.world = game.world; if (this.sheets.size) this.clear(); this.acc = LOOK; }
     const on = !!(D?.on && p && game.world && scene === game.world);
     this.group.visible = on;
     if (!on) { if (this.sheets.size && !D?.on) this.clear(); return; }
     if ((this.acc += dt) < LOOK) return;
     this.acc = 0;
+    this.D = D; this.made = this.more = false;
     const stamp = ++this.seen;
-    D.each(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, d => {
-      if (!d.pond) return;
-      let m = this.sheets.get(d);
-      if (!m) { m = this.make(D, d); this.sheets.set(d, m); this.group.add(m); }
-      m.userData.seen = stamp;
-    });
+    D.each(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, this.visit);
+    // (a pond not made yet in this look is not dropped: it was never in sheets. The next one, in the next frame)
+    if (this.more) this.acc = LOOK;
     for (const [d, m] of this.sheets) if (m.userData.seen !== stamp) this.drop(d, m);
   }
   drop(d, m) { this.group.remove(m); m.geometry.dispose(); this.sheets.delete(d); }

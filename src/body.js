@@ -725,11 +725,11 @@ export class Body {
     // if it did not)
     if (n.aimFrame === g.frameNo ? n.aimGave : n.aimables(p, sc, box)) return null;
     // (one target per water tile, reused while the cursor stays on it: no garbage per frame; its act reads the point now)
-    const c = (this._aim ||= { tx: NaN, ty: NaN, x: 0, y: 0, out: null });
+    const c = (this._aim ||= { tx: NaN, ty: NaN, lv: NaN, x: 0, y: 0, out: null });
+    const lv = hit.lv ?? WATER_Y;   // (a dell's pond has its own level: needs.waterAim; the slab is made again if it changes)
     c.x = hit.x; c.y = hit.y;
-    if (c.tx !== hit.tx || c.ty !== hit.ty) {
-      c.tx = hit.tx; c.ty = hit.ty;
-      const lv = hit.lv ?? WATER_Y;   // (a dell's pond has its own level: needs.waterAim)
+    if (c.tx !== hit.tx || c.ty !== hit.ty || c.lv !== lv) {
+      c.tx = hit.tx; c.ty = hit.ty; c.lv = lv;
       const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: lv - 0.06, y1: lv + 0.02, abs: true };
       // (E and X both wash here: X is the key the tip and the controls name, wherever the target comes from)
       c.out = [{ kind: 'sys', box: slab, act: () => { const a = this.washAlt(c.x, c.y); return a && { text: a.text, run: a.run, alt: a }; } }];
