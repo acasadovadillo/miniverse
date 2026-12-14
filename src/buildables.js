@@ -34,6 +34,8 @@ if (!apagada('tiendaropa')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.index
 if (!apagada('panaderia')) { BUILD_CATS.Estaciones.push('bread_oven'); BUILD_CATS.Business.push('bread_shelf'); }
 // (?alquilarnpc=0: no "To let" board for a house one built: rentout.js)
 if (!apagada('alquilarnpc')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('signpost') + 1, 0, 'to_let_sign');
+// (?tale4=0: no boat on its trestles among what is built: mainstory.js epilogue, three/places3d.js boat_trestles)
+if (!apagada('historia') && !apagada('tale4')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('beached_trestle') + 1, 0, 'boat_trestles');
 // id → { name, cat, cost: [[material, n]…], needs: la estación que hay que tener cerca (o null: a mano), recipe: la
 // receta que hay que conocer para que salga en la barra }
 export const BUILDABLE = {};

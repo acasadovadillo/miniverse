@@ -222,6 +222,7 @@ Object.assign(DRAW, {
   motorboat(R) { R(1, 9, 12, 1, '#c8ccd0'); R(1, 10, 12, 1, '#9fa6ad'); R(2, 11, 11, 1, '#7d868f'); R(3, 12, 9, 1, '#5c656e'); R(4, 13, 7, 1, '#454c54'); R(12, 4, 3, 4, '#2f4256'); R(12, 4, 3, 1, '#4a6078'); R(13, 8, 1, 5, '#25282a'); R(12, 13, 3, 1, '#25282a'); R(4, 7, 2, 2, '#a8322a'); R(8, 6, 1, 3, '#6a5136'); },
   caballo(R) { R(6, 2, 4, 12, '#c8a030'); R(6, 2, 4, 2, '#e8c050'); R(4, 12, 8, 2, '#a88020'); R(7, 5, 2, 1, '#6a4a10'); R(10, 3, 3, 1, '#e83a3a'); },
   compass_north(R, g) { blob(g, 8, 8, 6, '#9aa2aa'); blob(g, 8, 8, 5, '#eef0ec'); R(7, 3, 2, 5, '#d83a32'); R(7, 8, 2, 5, '#3a3e46'); R(7, 1, 2, 1, '#2a2c30'); R(7, 7, 2, 2, '#c8a030'); },   // (silver; red half to the north)
+  oar(R, g) { line(g, 2, 14, 10, 6, '#9a6a3a'); line(g, 3, 14, 11, 6, '#6a4422'); R(10, 3, 3, 3, '#b07a44'); R(11, 2, 3, 3, '#c89058'); R(12, 1, 3, 2, '#c89058'); R(1, 14, 2, 2, '#5a3a20'); },   // (a spare oar: mainstory.js)
   brujula(R, g) { blob(g, 8, 8, 6, '#c8a030'); blob(g, 8, 8, 5, '#f4ecd8'); line(g, 8, 8, 11, 4, '#e83a3a'); line(g, 8, 8, 5, 12, '#4a4a54'); R(7, 7, 2, 2, '#2a1c22'); },
 });
 // What the sea bed and the bottom of lakes give (dive.js): a scallop shell, a pearl in its open oyster, a frond of

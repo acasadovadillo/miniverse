@@ -7069,5 +7069,19 @@
  "tale4.job.give": "Give",
  "tale4.job.later": "Later",
  "tale4.job.paid": "That's what I needed. Here: {n} coins, and don't argue. | Same time next week, {name}, if the boats keep breaking.",
- "tale4.job.line": "bring {n} × {item} to the jetty"
+ "tale4.job.line": "bring {n} × {item} to the jetty",
+ "item.oar": "Oar",
+ "item.oar.desc": "An ash oar, loom and blade in one piece. A spare for a rowing boat, or one to give back to whoever broke theirs.",
+ "item.boat_trestles": "Boat being mended",
+ "item.boat_trestles.desc": "A small rowing boat keel up on two trestles, with its tar pot, a new oar and two fresh planks. For show: it does not float.",
+ "tale4.job.ask_oar": "A fisherman from {place} left me this oar with its blade split. It's mended now, but I can't leave the boats. Would you take it to him? Give it to any of them there; they know whose it is. {pay} coins when you're back.",
+ "tale4.job.yes_oar": "I'll take it",
+ "tale4.job.taken_oar": "Here. Mind the blade, the glue is a day old. {place}, and then back here.",
+ "tale4.job.oar_short": "The oar still needs to get to {place}. If you lost it, any carpenter's bench will make another from a couple of boards.",
+ "tale4.job.oar_paid": "He has it? Good. They'll be out at dawn, then. | Here: {n} coins. Next week there'll be something else, {name}.",
+ "tale4.job.line_oar": "take the mended oar to {place}",
+ "tale4.job.line_back": "the oar delivered: back to the jetty",
+ "tale4.oar.none": "Tomás's oar? You've not got it with you. We'll manage with the old one a while yet.",
+ "tale4.oar.ask": "Is that the oar Tomás mended? Hand it over?",
+ "tale4.oar.thanks": "That's it, the split is gone. He always did good work. | Tell him thank you, {name}. He'll be paid when I'm next in the village."
 }

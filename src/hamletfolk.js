@@ -105,6 +105,7 @@ export async function talkTo(places, poi, who) {
   g.busy = true;
   await hud.say(who.name, [line], { e: who });   // (their voice too)
   if (!no?.length && !wary?.length) { try { await g.hamletHouses?.folkTalk(poi, who); } catch (e) { console.warn(e); } }   // (the house for sale here: hamlethouses.js)
+  if (!no?.length && !wary?.length) { try { await g.tale?.folkTalk?.(poi, who); } catch (e) { console.warn(e); } }   // (Tomás's mended oar, for this hamlet: mainstory.js)
   g.busy = false;
   who.talking = false;
   if (old && !who.path.length) who.faceTo(...old);
