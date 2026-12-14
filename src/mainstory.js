@@ -40,6 +40,9 @@
 // an oar he mended, for the fisherman of the nearest coastal hamlet you know: he hands it over, you give it to any of its folk
 // (hamletfolk.js talkTo → folkTalk), and he pays you when you are back at the jetty. Once, his boat keel up on its trestles
 // (three/places3d.js boat_trestles, B › Outside too) is put by the jetty if the ground there is free (trestles: tried).
+// A job not brought by the end of its week and JOB_GRACE days more lapses: the next time you talk to him (jetty or plaza) he says
+// so kindly and it is cleared, so another can be offered; the oar not yet handed over he asks back (out of your bag if you have
+// it; if not, only a line). An oar handed over is paid whenever you come, late or not.
 // Switch: tale4 (?tale4=0: no chapter 4, no Tomás drawn; a step4 in a save is kept as it is)
 // Switch: historia (?historia=0: nothing starts, is shown or offered; a chapter of a save is kept as it is)
 // Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name },
@@ -80,7 +83,7 @@ const HAMLET_R = 16, LIGHT_R = 14, SEARCH_R = 4000, CHECK_S = 0.5, START_DAYS = 
 const NOTARY_H = [7, 13], NOTARY_WAIT = 20;   // (the local hours Valcárcel's coach comes in, and the s after Tomás's story at least)
 const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   // (local hours: Tomás at the plaza, at his workshop; m)
 // (Tomás: grey-haired, careful hands, a carpenter's clothes; the same in every game)
-const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4;   // (epilogue: his hours at the jetty; the rotating lines at each place)
+const WORK_H = [8, 18], SHORE_N = 4, PLAZA_N = 4, JOB_GRACE = 3;   // (epilogue: his hours at the jetty; the rotating lines at each place)
 const JOBS = [{ id: 'planks', item: 'tablas', n: 6, pay: 110 }, { id: 'rope', item: 'cuerda', n: 3, pay: 80 }, { id: 'pitch', item: 'carbon', n: 4, pay: 75 }, { id: 'oar', item: 'oar', n: 1, pay: 85 }];
 // (his boat on its trestles: tried from this near the jetty (m), at the first of these spots [x, y, yaw] that is free)
 const TRESTLE_NEAR = 40, TRESTLE_SPOTS = [[24.4, 32.8, 0], [24.4, 28.2, 0], [22.8, 30.5, Math.PI / 2], [22.6, 33.2, Math.PI / 2]];
@@ -418,6 +421,7 @@ export class MainStory {
     if (this.lifeI === null) this.lifeI = realDay(g);   // (a different first line each day)
     const i = this.lifeI++ % (at === 'shore' ? SHORE_N : PLAZA_N);
     await hud.say(T.name, t(`tale4.life.${at}_${i}`, { name }).split(' | '), { e: T });
+    if (await this.lapseJob()) return;
     if (at !== 'shore') return;
     const J = this.job;
     if (J?.to) {   // (the oar: not yet with its fisherman, or handed over and paid here)
@@ -450,6 +454,18 @@ export class MainStory {
     this.sayT = g.time;   // (the quest line shows the job a while)
     g.onSave?.();
     await hud.say(T.name, [to ? t('tale4.job.taken_oar', { place: this.placeName(to) }) : t('tale4.job.taken')], { e: T });
+  }
+  // (epilogue) A job past its week and JOB_GRACE days, not brought: Tomás lets it go kindly (the oar: asked back). True if so
+  async lapseJob() {
+    const g = this.game, T = this.tomas, J = this.job;
+    if (!J || J.given || realDay(g) < (J.w + 1) * 7 + JOB_GRACE) return false;
+    if (!J.to && (g.inv?.count(J.item) || 0) >= J.n) return false;   // (all of it with you: brought late, still taken at the jetty)
+    let key = 'lapsed';
+    if (J.to) { if ((g.inv?.count('oar') || 0) > 0) { g.inv.remove('oar', 1); key = 'lapsed_oar'; } else key = 'lapsed_oar_none'; }
+    this.job = null;
+    g.onSave?.();
+    await hud.say(T.name, t(`tale4.job.${key}`, { name: g.player?.name || '', item: noun('item', J.item), place: J.to ? this.placeName(J.to) : '' }).split(' | '), { e: T });
+    return true;
   }
   // (epilogue) The nearest coastal hamlet you know (its trade, fishing: world/hamlets.js), for the oar; or null
   findCoast() {

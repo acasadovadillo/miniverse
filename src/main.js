@@ -155,6 +155,9 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     carMenuPick: i => carMenu.pick(i),
   });
   Settings.onApply = () => game.resize();
+  // (Auto quality: its level, as a short notice when it steps, only the first few times a session: settings.js autoFrame)
+  let autoSteps = 0;
+  Settings.onAutoStep = level => { if (autoSteps++ < 3) hud.toast(t('gui.settings.auto_step', { level: t('gui.settings.row.preset.' + level) })); };
   initKeyBinds();   // (Ajustes › Controles: change the keys, ui/keybinds.js)
 
   // La lista de jugadores, mientras se mantiene Tab (como en Minecraft): quién juega, quién lleva el mundo, quién es

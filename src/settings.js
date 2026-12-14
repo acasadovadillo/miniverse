@@ -81,6 +81,7 @@ if (QUALITY && MENU && REFL) { REFL_SIZE.ultra = 256; PRESETS.ultra = { ...PRESE
 // world): a running average of the frame gap, down a level when it stays under ~40 fps for 5 s, up when over ~58 fps for 20 s
 // (against the frame cap's rate when there is one), never two steps within 20 s, no step up for a minute after a step down, and
 // never above High on phones. The levels go through setPreset like a chosen one; changing one of their rows by hand ends Auto
+// Each step calls Settings.onAutoStep(level, ±1) (main.js: a toast the first 3 times a session); F3 shows the level (ui/debug.js)
 export const AUTO_Q = QUALITY && MENU;
 const AUTO_LEVELS = ['low', 'medium', 'high', 'ultra'].filter(id => PRESETS[id]);
 const PRESET_KEYS = new Set(Object.values(PRESETS).flatMap(Object.keys));
@@ -160,6 +161,7 @@ export const Settings = {
     if (j === i) { auto.low = auto.high = 0; return; }
     this.setPreset(AUTO_LEVELS[j], true);
     autoRestart();
+    try { this.onAutoStep?.(AUTO_LEVELS[j], step); } catch { /* only a notice */ }   // (main.js: a short notice, the first few times)
   },
   // (out of the world, hidden or unfocused: start measuring again when back)
   autoPause() { auto.warm = AUTO_WARM; auto.low = auto.high = 0; },
