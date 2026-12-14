@@ -3,7 +3,8 @@
 // pequeños eventos y regalos. Nilo es el vecino de siempre: no se mueve de la plaza.
 import { Person } from './entities.js';
 import { ITEMS, CROPS, itemNoun } from './items.js';
-import { NILO, STALL, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
+import { NILO, STALL, TAVERN, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
+import { STAIRS, UNDER } from './world/storey.js';
 import { mendPrice, SHOPS } from './economy.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -11,7 +12,7 @@ import { t, tHtml, tList, has, fmt, formatMessage } from './i18n.js';
 import { talkContext, pickTopic, moodOf, learn, thing, someOf, countOf, WISH_DAYS } from './talktopics.js';
 import { levelIndex, recent } from './reputation.js';
 import { tearStage, TEAR } from './clothing.js';
-import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm } from './routines.js';   // (a cycle too, the same way)
+import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm, UPSTAIRS, setInnUp } from './routines.js';   // (a cycle too, the same way)
 import { wayRound } from './world/walkways.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
 
@@ -263,16 +264,21 @@ class Neighbor extends Person {
     const at = this.whereAt(now - this.lag * 1000), s = at.spot;
     if (!at.moving) {
       this.settle(s);
-      if (this.hidden) { this.x = s.x; this.y = s.y; this.vx = this.vy = 0; this.still = true; return; }
+      if (this.hidden) { this.x = s.x; this.y = s.y; this.lift(s.z); this.vx = this.vy = 0; this.still = true; return; }
       const d = Math.hypot(this.x - s.x, this.y - s.y);
-      if (jumped || d < 0.06 || d > SNAP || this.still) { this.drawAt(s); return; }
+      // (another floor: not straight through it, put there)
+      if (jumped || d < 0.06 || d > SNAP || this.still || Math.abs((this.z || 0) - (s.z || 0)) > 0.3) { this.drawAt(s); return; }
       this.head(s.x, s.y, dt);   // (put somewhere else: they walk to their place)
       return;
     }
     this.still = false; this.path = [s.goal]; this.node = s.kind; this.spot = null; this.pose = null; this.meal = false; this.asleep = false; this.atHome = false; this.hidden = false; delete this.yaw;
+    // (up or down a stairs, the feet on its steps: the height of the way there, routines.js along)
+    this.lift(at.z);
     if (jumped || Math.hypot(this.x - at.x, this.y - at.y) > SNAP) { this.x = at.x; this.y = at.y; this.faceTo(at.dx, at.dy); return; }
     this.head(at.x, at.y, dt);
   }
+  // Their height over the ground: on a stairs or upstairs (routines.js UPSTAIRS; as before, always on the ground)
+  lift(z) { if (UPSTAIRS) this.z = this.floor = z || 0; }
   // A step towards a point, at their pace (a little more if they are behind)
   head(x, y, dt) {
     const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy), go = Math.min(d, SPEED * CATCH * dt);
@@ -300,7 +306,8 @@ class Neighbor extends Person {
   furniture(s) {
     const g = this.game, t = g.time || 0;
     if (this.fur?.s === s && Math.abs(t - this.fur.t) < 0.5) return this.fur.o;
-    const raw = g.world.at('placed', ...s.tile), o = raw ? g.world.placedNear?.(s.tile[0] + 0.5, s.tile[1] + 0.5, 1.6).find(q => q.tile && q.tile[0] === s.tile[0] && q.tile[1] === s.tile[1] && q.layer !== 'hang' && q.layer !== 'rug') || { none: true } : null;
+    const w = s.up ? g.world.upper : g.world;   // (a chair upstairs: the storey's, world/scenes.js makeUpper)
+    const raw = w.at('placed', ...s.tile), o = raw ? w.placedNear?.(s.tile[0] + 0.5, s.tile[1] + 0.5, 1.6).find(q => q.tile && q.tile[0] === s.tile[0] && q.tile[1] === s.tile[1] && q.layer !== 'hang' && q.layer !== 'rug') || { none: true } : null;
     this.fur = { s, t, o };
     return o;
   }
@@ -314,18 +321,21 @@ class Neighbor extends Person {
       if (!o) { pose = null; yaw = s.pose ? s.pose.yaw : yaw; }
       else if (pose?.kind === 'lie') { if (o.none) pose = null; else { x = o.x + Math.sin(o.yaw || 0) * 1.05; y = o.y + Math.cos(o.yaw || 0) * 1.05; } }
     }
-    // (a player in their seat of the tavern: they stand at the bar)
-    if (pose?.kind === 'sit' && s.room === 'taberna' && this.taken(x, y)) {
-      for (let i = BAR_FROM; i < SEATS; i++) { const q = tavernSpot(i); if (!this.taken(q.x, q.y, 0.6)) { ({ x, y, yaw } = q); pose = null; break; } }
+    // (a player in their seat of the tavern: they stand at the bar; upstairs, in the hall's aisle beside it: routines.js, its way
+    // comes from there)
+    let z = s.z || 0;
+    if (pose?.kind === 'sit' && s.room === 'taberna' && this.taken(x, y, 0.45, z)) {
+      if (s.up) { const v = s.via[s.via.length - 2]; yaw = pose.yaw; pose = null; x = v[0]; y = v[1]; }
+      else for (let i = BAR_FROM; i < SEATS; i++) { const q = tavernSpot(i); if (!this.taken(q.x, q.y, 0.6)) { ({ x, y, yaw } = q); z = 0; pose = null; break; } }
     }
-    this.x = x; this.y = y;
+    this.x = x; this.y = y; this.lift(z);
     if (this.pose?.kind !== pose?.kind || this.pose?.yaw !== pose?.yaw) this.pose = pose ? { ...pose } : null;
     if (pose) this.yaw = pose.yaw;
     else if (yaw !== null && yaw !== undefined) { delete this.yaw; if (!this.lookedAt) { const dx = Math.sin(yaw), dy = Math.cos(yaw); if (!this.dir || Math.abs(this.dir[0] - dx) + Math.abs(this.dir[1] - dy) > 0.02) this.faceTo(dx, dy); } }
     else delete this.yaw;
   }
-  taken(x, y, r = 0.45) {
-    const g = this.game, at = e => e && Math.hypot(e.x - x, e.y - y) < r;
+  taken(x, y, r = 0.45, z = 0) {
+    const g = this.game, at = e => e && Math.hypot(e.x - x, e.y - y) < r && (!UPSTAIRS || Math.abs((e.z || 0) - z) < 1.5);   // (z: on that floor)
     if (g.player && g.scene === g.world && at(g.player)) return true;
     if (g.live?.joined) for (const q of g.live.peers.values()) if (q.entity && q.sc === 'world' && at(q.entity)) return true;
     return r > 0.5 && g.neighbors.people.some(n => n !== this && !n.hidden && at(n));
@@ -348,7 +358,7 @@ export class Neighbors {
     this.flags = save.flags || {};
     // (a game from before the introductions: whoever you already get along with knows you)
     if (!this.flags.met) { for (const f of Object.values(this.friends)) if (f && f.intro === undefined && (f.pts > 0 || (f.talk ?? -1) !== -1 || (f.gift ?? -1) !== -1 || f.events?.length)) f.intro = -1; this.flags.met = 1; }
-    forget(); this.sync();
+    forget(); this.sync(); this.upT = 0; this.innUp();
     this.people = Object.entries(PEOPLE).filter(([, d]) => !d.fixed && (!d.site || hasBuilding(d.site))).map(([id, d]) => this.make(id));
     for (const n of this.people) n.placeAt(this.game.days.hour);
     this.world.reserved = new Set(this.people.filter(n => n.def.seat).map(n => `${Math.floor(n.def.seat[0])},${Math.floor(n.def.seat[1])}`));
@@ -377,24 +387,37 @@ export class Neighbors {
     n.buried = true; n.dead = false; n.down = null; n.fight = false; n.pose = null; delete n.yaw; delete n.gait;
     n.hidden = true; n.atHome = n.asleep = n.meal = n.still = false; n.spot = null; n.path = []; n.now = null; n.wayOf = null; n.vx = n.vy = 0; n.hold = 0; n.talkWith = null;
   }
+  // Are the inn's stairs and its hall up there standing (somebody may have taken them down)? If not, nobody goes up: the six
+  // places of before (routines.js setInnUp; looked at every two seconds, the same world in every game)
+  innUp(dt = 0) {
+    if (!UPSTAIRS || (this.upT = (this.upT || 0) - dt) > 0) return;
+    this.upT = 2;
+    const w = this.world, X = TAVERN.x0, Y = TAVERN.y0;
+    if (!w?.at || !w.upperWalk) return;
+    setInnUp(String(w.at('placed', X + 8, Y + 5) || '').split('@')[0] === STAIRS && w.upperWalk(X + 8, Y + 2) && w.upperWalk(X + 3, Y + 2) && w.upperWalk(X + 1, Y + 2));
+  }
+  // Moved by somebody else's code (a fight, the law) off the floor up there: on the ground again
+  drop(n) { if (n.z > 0 && !this.world?.upstairs?.(n.x, n.y, n.z)) n.lift(0); }
   update(dt) {
     const now = this.clock(dt), D = this.game.deaths?.any() ? this.game.deaths : null;
     this.sync();
+    this.innUp(dt);
     for (const n of this.people) {
       const who = this.game.talk?.holder(n) || this.game.tables?.holder(n) || null;   // (you, or another player, talking with them: talk.js; or playing with them: tablegames.js)
       if (n.talkWith !== who) n.talkWith = who;
       n.lookedAt = !!who || n.hold > 0;
-      if (this.game.brawl?.drive(n, dt)) continue;   // (in a fist fight: brawl.js moves them; and their body, dead of one, while it lies)
+      if (this.game.brawl?.drive(n, dt)) { this.drop(n); continue; }   // (in a fist fight: brawl.js moves them; and their body, dead of one, while it lies)
       // (dead of somebody's fists, deaths.js: gone from everywhere until their day; back, where their day has them)
       // (buried and seen again: another game's word of the body came back after it was taken for gone, brawl.js drive)
       if (D?.gone(n.id)) { if (!n.buried || !n.hidden) this.bury(n); continue; }
       if (n.buried || n.dead) { n.buried = n.dead = false; n.placeAt(this.game.days.hour); }
-      if (n.def.law && this.game.law?.drive(n, dt)) continue;   // (after somebody: law.js moves him)
+      if (n.def.law && this.game.law?.drive(n, dt)) { this.drop(n); continue; }   // (after somebody: law.js moves him)
       n.update(dt, now);
       // (si le han quitado la silla o el taburete, de pie; si vuelve a haberlo, sentado)
       if (!ROUTINES && n.def.sits) { const has = !!this.world.at('placed', Math.floor(n.x), Math.floor(n.y)); if (has !== !!n.pose) n.pose = has ? { kind: 'sit', yaw: n.def.seat[2], h: n.def.sits } : null; }
     }
-    this.world.extraColliders = this.people.filter(n => !n.hidden && !n.asleep && !n.down).map(n => ({ x: n.x, y: n.y, r: 0.3, npc: n.id }));
+    // (upstairs or on the stairs, they stop only whoever is on that floor: zmin, zmax, entities.js)
+    this.world.extraColliders = this.people.filter(n => !n.hidden && !n.asleep && !n.down).map(n => (UPSTAIRS ? (n.z > 0.05 ? { x: n.x, y: n.y, r: 0.3, npc: n.id, zmin: n.z - 1, zmax: n.z + 1.6 } : { x: n.x, y: n.y, r: 0.3, npc: n.id, zmax: UNDER }) : { x: n.x, y: n.y, r: 0.3, npc: n.id }));
   }
   entities(scene) { return scene === this.world ? this.people.filter(n => !n.hidden) : null; }
   // At their counter (not on the way to it)

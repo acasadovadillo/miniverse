@@ -27,8 +27,17 @@ import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functio
 import { ihash } from './util.js';
 import { apagada } from './opciones.js';
 import { sickOf, lowOn } from './folkstate.js';   // (S7: a cold at home, a low day)
+import { UP_H, STAIR, stairOf, stairAt } from './world/storey.js';
 
 export const ROUTINES = !apagada('routines');
+// Neighbours upstairs (?vecinosarriba=0: as before): two more places in the tavern, the chairs of the inn's upstairs hall by its
+// hearth, reached up the inn's stairs. A spot up there has z (its height: storey.js UP_H) and up; the points of its way, a third
+// number, their height (0 if none): along() gives it, so the feet follow the steps. Only while the stairs and the floor up
+// there are standing (neighbors.js looks: every game sees the same world, so every game has the same days)
+export const UPSTAIRS = ROUTINES && !apagada('vecinosarriba');
+let innUp = UPSTAIRS;
+export const innUpOn = () => innUp;
+export function setInnUp(on) { on = UPSTAIRS && !!on; if (on !== innUp) { innUp = on; forget(); } }
 const HOUR = 36e5, DAY = 864e5;
 export const SPEED = 1.3;            // tiles (m) a second, walking: an unhurried pace, a little under the player's stroll (1.4, entities.js GAIT)
 const BED_HOUR = 23, WAKE = 0.5, JITTER = 0.08;   // hours
@@ -79,6 +88,8 @@ function links() {
   return graph;
 }
 const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+// (up a stairs, the height too: the steps take a little longer than the floor)
+const walkGap = (p, q) => { const dz = (q[2] || 0) - (p[2] || 0); return dz ? Math.hypot(p[0] - q[0], p[1] - q[1], dz) : gap(p, q); };
 // The shortest way between two nodes: their names, both ends in, or null
 export function nodesBetween(from, to) {
   const G = links(), best = { [from]: 0 }, prev = {}, open = new Set([from]);
@@ -104,19 +115,19 @@ function road(a, b) {
   // (a spot whose node is passed in both directions would be walked to and back: not when they stay under the same roof)
   const same = !!a.room && a.room === b.room, pts = same ? [...[...a.via].reverse().slice(0, -2), ...b.via.slice(2)] : raw;
   const at = [0];
-  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + gap(pts[i - 1], pts[i]));
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + walkGap(pts[i - 1], pts[i]));
   roads.set(k, r = { pts, at, len: at[at.length - 1] || 0, from: a, to: b, out: same ? null : [a.via.length, raw.length - 1 - b.via.length] });
   return r;
 }
 export const roadBetween = (a, b) => road(a, b);
-// The point of a road at a distance, and which way it goes: [x, y, dx, dy]
+// The point of a road at a distance, which way it goes and how high it is: [x, y, dx, dy, z]
 export function along(R, d) {
   const { pts, at } = R;
-  if (pts.length < 2) return [pts[0]?.[0] ?? 0, pts[0]?.[1] ?? 0, 0, 1];
+  if (pts.length < 2) return [pts[0]?.[0] ?? 0, pts[0]?.[1] ?? 0, 0, 1, pts[0]?.[2] || 0];
   let i = 1;
   while (i < pts.length - 1 && at[i] < d) i++;
-  const [a, b] = [pts[i - 1], pts[i]], L = at[i] - at[i - 1] || 1, k = Math.max(0, Math.min(1, (d - at[i - 1]) / L));
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  const [a, b] = [pts[i - 1], pts[i]], L = at[i] - at[i - 1] || 1, k = Math.max(0, Math.min(1, (d - at[i - 1]) / L)), za = a[2] || 0;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / L, (b[1] - a[1]) / L, za + ((b[2] || 0) - za) * k];
 }
 
 // ---------- the spots ----------
@@ -181,8 +192,18 @@ const tavernSeats = () => [
   { via: [[TX + 5.2, TY + 4.5], [TX + 5.5, TY + 3.35]], yaw: N },
   { via: [[TX + 4.5, TY + 4.5], [TX + 3.5, TY + 3.4]], yaw: N },
   { via: [[TX + 4.5, TY + 4.5], [TX + 1.5, TY + 3.5]], yaw: N },
+  // (upstairs, UPSTAIRS: the two chairs of the hall's table, by the hearth; world/blueprints.js innUpperBlueprint)
+  { via: [...upWay(), [TX + 4.5, TY + 2.5, UP_H], [TX + 4.5, TY + 1.5, UP_H], [TX + 3.38, TY + 1.5, UP_H]], yaw: W, pose: sit(W), tile: [TX + 3, TY + 1], z: UP_H, up: true },
+  { via: [...upWay(), [TX + 1.62, TY + 2.5, UP_H], [TX + 1.62, TY + 1.5, UP_H]], yaw: E, pose: sit(E), tile: [TX + 1, TY + 1], z: UP_H, up: true },
 ];
+// The way up the inn's stairs (blueprints.js tavernBlueprint: up northwards by the east wall), from the tavern's door to the hall
+// up there: along the south wall to the stairs' foot, up its steps (the height rising with them) and onto the landing
+function upWay() {
+  const S = stairOf(TX + 8.5, TY + 5.5, Math.PI), at = (s, z) => [...stairAt(S, s), z];
+  return [[TX + 5.5, TY + 6.3], at(-0.5, 0), at(0, 0), at(STAIR.L, UP_H), at(STAIR.L + 0.5, UP_H)];
+}
 export const SEATS = 6, BAR_FROM = 3;   // (how many, and from which one on they are standing at the bar)
+const seatsNow = () => (innUp ? SEATS + 2 : SEATS);   // (with the hall upstairs, its two chairs too)
 export const tavernSpot = (i, meal = true) => spot(`tavern:${i}:${meal ? 1 : 0}`, () => { const q = tavernSeats()[i]; return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', room: 'taberna', meal, ...q, via: [...TD, ...q.via] }; });
 // Their own place there (PEOPLE seat): the way to it
 const SEAT_VIA = { anselmo: [[6.5, 36.6], [8.5, 36.3], [8.5, 33.45]], eusebio: [[5.4, 36.4], [3.5, 36.3]], ines: [[6.5, 36.5], [7.5, 36.3]], marta: [[5.4, 36.4], [2.6, 36.5]], paco: [[6.6, 37.6]] };
@@ -191,7 +212,7 @@ const seatSpot = id => spot(`seat:${id}`, () => {
   return { kind: 'taberna', goal: 'taberna', node: 'tavern_door', via: [...TD, ...(SEAT_VIA[id] || []), [x, y]], yaw, pose: d.sits ? sit(yaw, d.sits) : null, tile: d.sits ? [Math.floor(x), Math.floor(y)] : null, room: 'taberna', work: d.work === 'taberna', meal: !keeper && !d.mends, seat: true, keeper };
 });
 // Who eats out takes the same place all day, and nobody else has it
-function seatIndex(id, realDay) { const i = housed().indexOf(id); return (Math.max(0, i) + Math.floor(ihash(realDay, 5, 2611) * SEATS)) % SEATS; }
+function seatIndex(id, realDay) { const i = housed().indexOf(id), n = seatsNow(); return (Math.max(0, i) + Math.floor(ihash(realDay, 5, 2611) * n)) % n; }
 // The pews, or a place by the fountain, in the order of PEOPLE
 function chapelSpot(id) {
   const i = Object.keys(PEOPLE).filter(q => !PEOPLE[q].fixed).indexOf(id);
@@ -365,10 +386,10 @@ export function placeAt(id, nowMs, detour = null) {
   if (R && detour) R = detour(R, s);
   const d = R ? Math.max(0, (nowMs - s.start) / 1000) * SPEED : 0;
   if (R && d < R.len) {
-    const [x, y, dx, dy] = along(R, d);
-    return { x, y, dx, dy, spot: s.spot, moving: true, yaw: null, slot: s };
+    const [x, y, dx, dy, z] = along(R, d);
+    return { x, y, z, dx, dy, spot: s.spot, moving: true, yaw: null, slot: s };
   }
-  return { x: s.spot.x, y: s.spot.y, dx: 0, dy: 0, spot: s.spot, moving: false, yaw: s.spot.yaw, slot: s };
+  return { x: s.spot.x, y: s.spot.y, z: s.spot.z || 0, dx: 0, dy: 0, spot: s.spot, moving: false, yaw: s.spot.yaw, slot: s };
 }
 // Is their shop open: them at the counter (not walking to it) within the day's hours
 export function openAt(id, shop, nowMs) {

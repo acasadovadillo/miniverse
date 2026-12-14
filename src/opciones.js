@@ -61,6 +61,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // Plan R8-2 (the maps, docs/planes/realismo/PLAN-R8-hud-mapa.md): sat (?sat=0: the maps' ground as before, 1 px per tile made
 // in the game's own thread; no satellite pictures, nothing built on them)
 // Plan R8-5 (the big map in 3D, src/three/map3d.js): mapa3d (?mapa3d=0: the big map is always flat)
+// Neighbours upstairs (the second storey's leftover, src/routines.js): vecinosarriba (?vecinosarriba=0: nobody sits in the inn's
+// upstairs hall; every tavern-goer stays downstairs, at the six places of before, drawn at ground height as before)
 // Plan H1 (the neighbours' routines, docs/planes/gta/PLAN-H-pueblo-vivo.md §2): routines (?routines=0: the hours of before,
 // no weekdays, meals, bed, market or chapel gathering). Local: on one's own it only changes where they are drawn; the host's
 // world is the same
@@ -138,7 +140,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, vecinosarriba: null };
 // Mud and puddles (ROADMAP FASE 2, src/puddles.js, three/puddles3d.js): charcos (?charcos=0: no soil wetness lasting after the rain, no puddles drawn or felt, no splashes; vehicles lose grip only while it rains and horses are not slowed by wet ground, as before)
 // Night headlamps (ROADMAP FASE 2 «Faros de noche», src/carlights.js and src/three/carlights3d.js): faros (?faros=0: the headlamps only by hand with L, as before; one borrowed light at most and no stagecoach lamps lit)
 // The others' footsteps (ROADMAP FASE 2, src/othersteps.js): pasosajenos (?pasosajenos=0: the neighbours, children, travellers and other players walking near you are not heard, as before). Sound only, local

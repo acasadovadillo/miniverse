@@ -64,7 +64,7 @@ export class RoutineView {
       if (!m) {
         const day = game.days.realDay, [dish, drink] = DISHES[Math.floor(ihash(day, n.id.length * 7 + n.id.charCodeAt(0), 2801) * DISHES.length)];
         const g = new THREE.Group(), yaw = n.pose?.yaw ?? s.yaw ?? 0, bar = s.tile === null || Math.abs(Math.abs(yaw) - Math.PI) < 0.1, d = bar ? 0.98 : 0.66, dx = Math.sin(yaw), dz = Math.cos(yaw);
-        const y = (bar ? BAR_Y : TABLE_Y) + this.view.groundY(game.world, s.x, s.y), a = foodModel(dish), b = foodModel(drink);
+        const y = (bar ? BAR_Y : TABLE_Y) + this.view.groundY(game.world, s.x, s.y) + (s.z || 0), a = foodModel(dish), b = foodModel(drink);
         if (a) { a.position.set(s.x + dx * d, y, s.y + dz * d); g.add(a); }
         if (b) { b.position.set(s.x + dx * (d + 0.04) - dz * 0.21, y, s.y + dz * (d + 0.04) + dx * 0.21); g.add(b); }
         g.traverse(o => { if (o.isMesh) o.castShadow = false; });

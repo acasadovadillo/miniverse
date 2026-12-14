@@ -61,7 +61,7 @@ export class Shows {
     }
     if (ms < leave) return null;
     const s = e.spot;
-    if (e.R) { const d = (ms - leave) / 1000 * SPEED; if (d < e.R.len) { const [x, y, dx, dy] = along(e.R, d); return { x, y, dx, dy, spot: s, moving: true, yaw: null }; } }
+    if (e.R) { const d = (ms - leave) / 1000 * SPEED; if (d < e.R.len) { const [x, y, dx, dy, z] = along(e.R, d); return { x, y, z, dx, dy, spot: s, moving: true, yaw: null }; } }
     else if (h < FROM) return null;
     return { x: s.x, y: s.y, dx: 0, dy: 0, spot: s, moving: false, yaw: s.yaw };
   }

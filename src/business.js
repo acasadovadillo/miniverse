@@ -593,8 +593,8 @@ export class Business {
     Object.assign(e, { made: 1, from: meal ? S.start : leave, leave, arrive: leave + tIn, go, to, Rin, Rout, spot, home, A, seat, paid: v.ms + PAY_AFTER * 1000 });
   }
   along(e, ms) {
-    const still = s => ({ x: s.x, y: s.y, dx: 0, dy: 0, spot: s, moving: false, yaw: s.yaw, trip: e });
-    const walk = (R, d, s) => { const [x, y, dx, dy] = along(R, d); return { x, y, dx, dy, spot: s, moving: true, yaw: null, trip: e }; };
+    const still = s => ({ x: s.x, y: s.y, z: s.z || 0, dx: 0, dy: 0, spot: s, moving: false, yaw: s.yaw, trip: e });
+    const walk = (R, d, s) => { const [x, y, dx, dy, z] = along(R, d); return { x, y, z, dx, dy, spot: s, moving: true, yaw: null, trip: e }; };   // (z: down from upstairs, routines.js)
     if (ms < e.leave) return still(e.A);
     if (ms < e.arrive) return walk(e.Rin, (ms - e.leave) / 1000 * SPEED, e.spot);
     const Q = e.seat;
