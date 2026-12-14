@@ -11,14 +11,23 @@
 //   val   coins for each, for what is made of a fish (fillets, grilled, salted): what the fish was worth goes along
 // A stack without them (from an older game, the shop, /give, a present) is a typical fish of today: what it was always
 // worth. An older game keeps them when it moves the stack, and loses them when it merges it (a typical fish again)
+//
+// Food that spoils (ROADMAP phase 3, switch estropear): the rest of what goes off (SPOIL) has its day too, and nothing else of
+// the fish's: bread goes stale, milk sour, fruit and meat rot, each at its pace. Unlike the fish it never turns into another
+// thing: past its days it is spoiled (stateOf 'rotten'), worth next to nothing, feeds little and can make you ill
+// (nutrition.js), and nothing takes it by itself (plain): no recipe, order or errand. Stacks of close days join (the mean day).
+//   ck    the minute (of the clock) its place was last looked at: where it is cool it goes off slower (spoilRate), and the
+//         days it was not going off are given back on its day (cool). A cellar is a cave; snow and winter are the air
 import { ITEMS, FISH } from './items.js';
 import { defineNames, t } from './i18n.js';
+import { apagada } from './opciones.js';
 
 // What others know and this file must not import: the real day (game.js sets it) and an item's price (economy.js)
 export const hooks = { today: () => 0, price: () => 0 };
 
 export const FRESH_DAYS = 2, ROT_DAYS = 4;            // whole days it stays fresh; from which it is rotten
 export const OLD_PRICE = 0.6, OLD_FOOD = 0.7;         // a few days old
+const STALE_FOOD = 0.85, ROT_FOOD = 0.3;              // food that spoils: past its best; gone off
 export const GRILL_G = 2000, CLEAN_G = 600;           // g up to which one is grilled whole; from which it is worth cleaning
 export const FILLET_G = 600, SCRAP_G = 1500, FILLET_YIELD = 0.55;   // g of fish for each fillet and each piece of bait; what of it is flesh
 export const SALT_KEEP = 0.45, SALT_PRICE = 1.3, SALT_FOOD = 1.3;   // what is left of its weight dried; its price and its food
@@ -34,12 +43,47 @@ for (const [id, f] of Object.entries(FISH)) if (!f.rare && Object.getOwnProperty
 // ---------- which ones ----------
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 export const isFish = id => !!FISH[id];
-export const perishes = id => !!FISH[id] || id === 'fillet';                 // (has its day)
+// The rest of the food that goes off: [kind (its words: spoil.<kind>.old/rotten), whole days fresh, the day it is spoiled
+// from, ids]. Days at a cool room's temperature (the clock goes on while nobody plays). Honey, jams, salt, grain and flour,
+// salted fish, nuts, popcorn, cider, beer and mead keep for ever
+export const SPOILS = !apagada('estropear');
+const SPOIL = {};
+if (SPOILS) for (const [kind, fresh, rot, ids] of [
+  ['meat', 1, 3, ['carne_ave', 'carne_conejo', 'carne_vaca', 'carne_cordero', 'carne_cabra', 'carne_cerdo', 'carne_venado', 'carne_jabali']],
+  ['meat', 1, 2, ['mussel']],
+  ['dish', 2, 4, ['pollo_asado', 'conejo_asado', 'filete', 'cordero_asado', 'cabra_asada', 'chuleta', 'venado_asado', 'jabali_asado', 'pescado_asado', 'estofado', 'tortilla', 'sopa_verduras', 'baked_potato', 'potato_omelette', 'garlic_soup', 'bean_stew', 'manzana_asada']],
+  ['bread', 2, 7, ['pan', 'pan_bellota', 'tostada_miel']],
+  ['bread', 3, 6, ['tarta_calabaza', 'wedding_cake']],
+  ['milk', 1, 2, ['leche', 'leche_cabra']],
+  ['milk', 1, 3, ['nata']],
+  ['milk', 2, 5, ['apple_juice']],
+  ['fat', 10, 30, ['mantequilla']],
+  ['cheese', 30, 90, ['queso', 'queso_cabra']],
+  ['egg', 14, 35, ['huevo', 'huevo_pato']],
+  ['produce', 2, 5, ['fresa', 'bayas', 'seaweed']],
+  ['produce', 3, 7, ['cherry', 'pulpa']],
+  ['produce', 4, 10, ['maiz', 'broad_bean']],
+  ['produce', 5, 12, ['tomate', 'trufa']],
+  ['produce', 10, 25, ['pear']],
+  ['produce', 14, 30, ['cabbage']],
+  ['produce', 14, 35, ['nabo', 'zanahoria']],
+  ['produce', 14, 40, ['manzana']],
+  ['produce', 30, 60, ['coco']],
+  ['produce', 40, 100, ['potato', 'calabaza']],
+  ['produce', 60, 180, ['garlic']],
+]) for (const id of ids) if (!FISH[id] && id !== 'fillet') SPOIL[id] = { kind, fresh, rot, join: Math.floor(fresh / 4) };   // (join: days apart two stacks of it still join)
+export const spoils = id => !!SPOIL[id];
+export const perishes = id => !!FISH[id] || id === 'fillet' || !!SPOIL[id];  // (has its day)
 const VALUED = new Set(['fillet', 'salted_fish', 'pescado_asado']);          // (carries its val)
 const WEIGHED = new Set(['fillet', 'salted_fish', 'rotten_fish']);           // (and its g, with the fish)
-export const tracked = id => !!FISH[id] || VALUED.has(id) || WEIGHED.has(id);
-// (nothing that picks by itself takes a trophy)
-export const plain = s => !s.tr;
+export const tracked = id => !!FISH[id] || VALUED.has(id) || WEIGHED.has(id) || !!SPOIL[id];
+// The days it stays fresh, and the day it is spoiled from
+export const freshDays = id => SPOIL[id]?.fresh ?? FRESH_DAYS;
+export const rotDays = id => SPOIL[id]?.rot ?? ROT_DAYS;
+// (nothing that picks by itself takes a trophy, nor food gone off)
+export const plain = s => !s.tr && !(SPOIL[s.id] && stateOf(s) === 'rotten');
+// Food gone off (not the fish: that turns into rotten fish)
+export const spoiled = s => !!s && !!SPOIL[s.id] && stateOf(s) === 'rotten';
 // Grams of a typical one: the mean of those that bite (fishwater.js sizeOf: u²), so fishing pays the same per hour by the
 // kilo as by the fish, and a fish of an older save is worth what it was
 const typical = new Map();
@@ -61,7 +105,7 @@ export const ageOf = s => (perishes(s?.id) ? Math.max(0, hooks.today() - dayOf(s
 export function stateOf(s) {
   if (!s || !perishes(s.id)) return '';
   const age = ageOf(s);
-  return age < FRESH_DAYS ? 'fresh' : age < ROT_DAYS || s.tr ? 'old' : 'rotten';
+  return age < freshDays(s.id) ? 'fresh' : age < rotDays(s.id) || s.tr ? 'old' : 'rotten';
 }
 export const freshK = s => (stateOf(s) === 'old' ? OLD_PRICE : 1);
 // A stack settled on today, in place: what it lacks is given (a typical fish of today), a day to come is today, and what
@@ -70,9 +114,9 @@ export function settle(s, canRot = true) {
   if (!s || !perishes(s.id)) return 0;
   let out = 0;
   const today = hooks.today();
-  if (!fin(s.day, 0, 1e7) || s.day > today) { s.day = today; out = 1; }
+  if (!fin(s.day, 0, 1e7) || (SPOILS ? s.day >= today + 1 : s.day > today)) { s.day = today; out = 1; }   // (with estropear a day may be part of today: what a cool place gave back)
   if (isFish(s.id) && !fin(s.g, 0.01, 1e6)) { s.g = typicalG(s.id); out = 1; }
-  if (!canRot || stateOf(s) !== 'rotten') return out;
+  if (!canRot || SPOIL[s.id] || stateOf(s) !== 'rotten') return out;
   s.g = unitG(s); s.id = 'rotten_fish';
   for (const k of ['day', 'val', 'tr', 'cm']) delete s[k];
   return 2;
@@ -86,19 +130,22 @@ export function stamp(id, extra) {
     e.g = fin(extra?.g, 0.01, 1e6) ? extra.g : typicalG(id);
     if (extra?.tr) { e.tr = 1; if (fin(extra.cm, 1, 1000)) e.cm = extra.cm; }
   } else if (WEIGHED.has(id) && fin(extra?.g, 0.01, 1e6)) e.g = extra.g;
-  if (perishes(id)) e.day = dayOf(extra);
+  if (perishes(id)) e.day = SPOILS && fin(extra?.day, 0, 1e7) ? r4(topDay(extra.day)) : dayOf(extra);   // (food that spoils: what its place gave back, too)
   if (VALUED.has(id) && fin(extra?.val, 0.01, 1e6)) e.val = extra.val;
   return e;
 }
 // Does e (a stack, or its fields) go into s, of the same id?
-export const joins = (s, e) => !s.color && !s.tr && !e.tr && (!perishes(s.id) || dayOf(s) === dayOf(e));
+export const joins = (s, e) => !s.color && !s.tr && !e.tr && (!perishes(s.id) || (SPOIL[s.id] ? Math.abs(dayOf(s) - dayOf(e)) <= SPOIL[s.id].join : dayOf(s) === dayOf(e)));
 export const sameStack = (a, b) => a.id === b.id && (tracked(a.id) ? joins(a, b) : !a.color && !b.color);
 // k of them, with e's fields, into s: each field the mean of all
-const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 1e4) / 1e4;
+// (a day as written, never past today's end: dayOf takes its whole part)
+const topDay = v => Math.min(v, hooks.today() + 0.9999), dayRaw = s => (fin(s?.day, 0, 1e7) ? topDay(s.day) : hooks.today());
 export function blend(s, e, k) {
   if (tracked(s.id)) {
     const was = k + s.n;
-    if (perishes(s.id)) s.day = dayOf(s);
+    if (SPOIL[s.id]) s.day = r4((dayRaw(s) * s.n + dayRaw(e) * k) / was);   // (close days: the mean)
+    else if (perishes(s.id)) s.day = dayOf(s);
     if (s.g !== undefined || e.g !== undefined) s.g = r2((unitG(s) * s.n + unitG({ id: s.id, g: e.g }) * k) / was);
     if (s.val !== undefined || e.val !== undefined) { const d = hooks.price(s.id); s.val = r2(((s.val ?? d) * s.n + (e.val ?? d) * k) / was); }
   }
@@ -123,6 +170,7 @@ export function foodOf(s) {
   if (!def?.food) return 0;
   const raw = g => clamp(Math.round(g / 1000 * 8), 2, 20);
   if (isFish(s.id)) return raw(unitG(s)) * (stateOf(s) === 'old' ? OLD_FOOD : 1);
+  if (SPOIL[s.id]) { const st = stateOf(s); return def.food * (st === 'rotten' ? ROT_FOOD : st === 'old' ? STALE_FOOD : 1); }
   if (s.id === 'salted_fish') return raw(unitG(s) / SALT_KEEP) * SALT_FOOD;
   return def.food * (stateOf(s) === 'old' ? OLD_FOOD : 1);
 }
@@ -143,4 +191,35 @@ export function cleaned(s, price) {
 export const salted = (s, price) => [['salted_fish', 1, { g: r2(unitG(s) * SALT_KEEP), val: r2(price * SALT_PRICE) }]];
 export const grilledVal = price => r2(price * GRILL_PRICE + GRILL_MORE);
 // For the windows: 'a few days old', 'rotten' or nothing
-export const stateText = s => { const st = stateOf(s); return st === 'old' ? t('fish.fresh.old') : st === 'rotten' ? t('fish.fresh.rotten') : ''; };
+export const stateText = s => {
+  const st = stateOf(s), k = SPOIL[s?.id]?.kind;
+  if (k && st) return st === 'fresh' ? '' : t(`spoil.${k}.${st}`);
+  return st === 'old' ? t('fish.fresh.old') : st === 'rotten' ? t('fish.fresh.rotten') : '';
+};
+
+// ---------- where it is kept (the switch estropear) ----------
+// How fast food goes off at c °C, as a share of its days: frozen, it stops; a cold larder or the snow, a quarter; a cellar
+// or a cave, a half; a room, as it says; the summer's heat, faster
+export const spoilRate = c => (c <= -1 ? 0 : c < 5 ? 0.25 : c < 12.5 ? 0.5 : c < 26 ? 1 : 1.25);
+// Is it time to look at its place again? now: minutes of the clock; least: minutes between two looks
+export const due = (s, now, least) => !!s && perishes(s.id) && (!fin(s.ck, 0, 1e9) || now < s.ck || now - s.ck >= least);
+// The minutes since it was last looked at, at the rate of the place it is in (counted up to most: the rest goes as in a
+// room), given back on its day. Returns 0 (nothing), 1 (only noted) or 2 (its day moved)
+export function cool(s, rate, now, most = Infinity) {
+  if (!s || !perishes(s.id)) return 0;
+  if (!fin(s.ck, 0, 1e9) || now < s.ck) { s.ck = now; return 1; }   // (the first look, or a clock put back)
+  const gap = Math.min(now - s.ck, most);
+  s.ck = now;
+  if (!gap || rate === 1 || !fin(s.day, 0, 1e7)) return 1;
+  const was = s.day;
+  s.day = r4(topDay(s.day + gap / 1440 * (1 - rate)));
+  return s.day !== was ? 2 : 1;
+}
+// The chance that eating one makes you ill, for food that spoils (0 for the rest: nutrition.js has its own for raw meat and
+// fish). Stale bread or soft fruit do no harm; meat, milk, eggs and dishes gone a bit, some; anything gone off, much
+export function spoilRisk(s) {
+  const P = SPOIL[s?.id];
+  if (!P) return 0;
+  const st = stateOf(s), soft = P.kind === 'bread' || P.kind === 'produce';
+  return st === 'rotten' ? (soft ? 0.5 : 0.9) : st === 'old' && !soft && P.kind !== 'cheese' && P.kind !== 'fat' ? 0.2 : 0;
+}

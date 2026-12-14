@@ -9,11 +9,12 @@
 //     Thin (BMI < 18.5) feels the cold more; heavy (BMI > 30) tires and walks a little slower.
 //   - a few dishes do something for a while (BUFFS): warm (soups and stews: bodytemp.js), energy (honey and jams: less
 //     hunger from the effort), tipsy (cider, beer, mead: warm, and the aim shakes).
-//   - food poisoning: raw meat or fish, fish gone old or rotten (catch.js stateOf). For POISON minutes: the stomach and the
+//   - food poisoning: raw meat or fish, fish gone old or rotten (catch.js stateOf), other food past its days (catch.js
+//     spoilRisk, the switch estropear). For POISON minutes: the stomach and the
 //     thirst empty, it hurts, slower; strong, it does damage (combat.hurt 'poisoned').
 // Contract: Nutrition(game); eat(stack, fed, cooked) after eating; spend(units) → units the hunger must still lose;
 // canStuff(); update(dt); slow(); coldK(); kg(); bmi(); save(); reset(save)
-import { isFish, stateOf } from './catch.js';
+import { isFish, stateOf, spoilRisk } from './catch.js';
 import { t } from './i18n.js';
 
 // [protein, carbohydrate, fat] shares and saturation per hunger unit
@@ -78,9 +79,10 @@ export class Nutrition {
     if (b) { this.buffs[b[0]] = (this.game.time || 0) + b[1]; this.say('food.buff.' + b[0]); }
     // poisoning
     const st = isFish(id) || id === 'fillet' ? stateOf(stack) : null;
-    const risk = RAW(id) ? 0.35 : st === 'rotten' ? 0.9 : st === 'old' ? 0.4 : isFish(id) && !cooked ? 0.15 : 0;
+    const sp = spoilRisk(stack), gone = st === 'rotten' || sp >= 0.5;   // (food that spoils, gone off)
+    const risk = Math.max(sp, RAW(id) ? 0.35 : st === 'rotten' ? 0.9 : st === 'old' ? 0.4 : isFish(id) && !cooked ? 0.15 : 0);
     if (risk && Math.random() < risk) {
-      const sev = Math.min(1, (this.poison?.sev || 0) + (st === 'rotten' ? 0.8 : 0.45));
+      const sev = Math.min(1, (this.poison?.sev || 0) + (gone ? 0.8 : 0.45));
       this.poison = { sev, left: POISON.min + Math.random() * (POISON.max - POISON.min) };
       this.say('food.poisoned');
     }

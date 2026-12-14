@@ -124,6 +124,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // drawn with no paint of their own; the paint data in the world, src/paint.js, is kept as it is)
 // And §2.3: lots (?lots=0: no plots for sale are chosen, no signs, no map marks, nothing protected: a plot bought is ordinary land
 // again; its deed and the world's list, src/lots.js, are kept as they are)
+// ROADMAP Phase 3, food that spoils (src/catch.js SPOIL, src/freshness.js): estropear (?estropear=0: only fish and fillets go off,
+// as before; bread, milk, meat, fruit and dishes keep for ever, and no place keeps anything cool. Days already written stay)
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -140,7 +142,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null };
 // More weather (ROADMAP FASE 2 «Más tipos de clima», src/moreweather.js, time.js): masclima (?masclima=0: no hail or sleet, no weather by region or biome and no afternoon change: one weather a day for everybody, as before)
 // No resale for profit (ROADMAP FASE 3 «Economía realista», src/economy.js resaleCap): reventa (?reventa=0: what Rosa, the shops, your
 // business's customers and the trades give for a thing is as before, even above what a stall sells it for, and the old stall prices)

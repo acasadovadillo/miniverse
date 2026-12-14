@@ -15,6 +15,7 @@ import { tearStage, TEAR } from './clothing.js';
 import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm, UPSTAIRS, setInnUp } from './routines.js';   // (a cycle too, the same way)
 import { wayRound } from './world/walkways.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
+import { spoiled } from './catch.js';
 
 // Puntos del pueblo por los que se camina (sobre el camino, para no chocar con nada) y cómo se unen: village.js
 const NODES = WALK_NODES, EDGES = WALK_EDGES;
@@ -704,7 +705,8 @@ export class Neighbors {
     g.inv.take(g.inv.selected, 1);
     const isFlower = item === 'maceta';
     let pts = 25, how = 'neutral';
-    if (def.loves.includes(item)) { pts = 90; how = 'loved'; }
+    if (spoiled(held)) { pts = -25; how = 'hated'; }   // (food gone off: nobody thanks you for it, whatever it was)
+    else if (def.loves.includes(item)) { pts = 90; how = 'loved'; }
     else if (def.likes.includes(item) || (isFlower && def.likes.includes('flores')) || (CROPS[item] && def.likes.includes('cultivos'))) { pts = 50; how = 'liked'; }
     else if (def.hates.includes(item) || item === 'rotten_fish') { pts = -25; how = 'hated'; }
     const past = (Array.isArray(f.gifts) ? f.gifts : []).filter(x => Array.isArray(x) && recent(day, x[0], GIFT_REST - 1)), again = past.filter(x => x[1] === item).length;

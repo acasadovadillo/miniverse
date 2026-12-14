@@ -28,7 +28,7 @@ import { KINDS, HOURS, HOUR_IDS, CATCH_UP, PCT, CAP, REACH, NEAR_NODE, LEG, TRAV
 import { areCouple } from './social.js';
 import { CLAIMS } from './claims.js';
 import { extraOf } from './inventory.js';
-import { sameStack, blend, perishes, FIELDS, ROT_DAYS, hooks } from './catch.js';
+import { sameStack, blend, perishes, FIELDS, rotDays, hooks } from './catch.js';
 import { madridMs } from './time.js';
 import { randomId, BULKY } from './carry-items.js';
 import { ihash } from './util.js';
@@ -349,7 +349,7 @@ export class Business {
       if (got.length && PEOPLE[v.npc]) { const F = (rec.fr ||= {}); if (F['@' + v.npc] !== v.day) { F['@' + v.npc] = v.day; F[v.npc] = (F[v.npc] || 0) + 1; } }
     }
     // (what is on sale never goes off entirely: after some days it is only worth less)
-    for (const s of Object.values(rec.goods)) if (perishes(s.id) && Number.isFinite(s.day) && hooks.today() - s.day >= ROT_DAYS) s.day = hooks.today() - ROT_DAYS + 1;
+    for (const s of Object.values(rec.goods)) if (perishes(s.id) && Number.isFinite(s.day) && hooks.today() - s.day >= rotDays(s.id)) s.day = hooks.today() - rotDays(s.id) + 1;
     rec.settled = end;
     // (with nothing sold the moment is only written now and then: it is sent to everybody)
     if (sold || due.length || to - (this.noted?.get(key) || 0) > HOUR) { (this.noted ||= new Map()).set(key, to); this.touched(key); }
