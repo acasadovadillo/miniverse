@@ -6191,5 +6191,17 @@
  "homes.sold_back_paid": "The house has been sold back to Nilo: {n} coins for you. It goes back up for sale.",
  "homes.sell_failed": "Nilo couldn't buy the house back after all: it's still yours and nothing was paid.",
  "shop.no_buy": "{name} doesn't buy this",
- "shop.no_buy_here": "Not bought here"
+ "shop.no_buy_here": "Not bought here",
+ "laundry.wash": "Wash your clothes",
+ "laundry.wash_either": "Wash yourself or your clothes",
+ "laundry.q": "What do you wash?",
+ "laundry.stop": "Stop washing your clothes",
+ "laundry.started": "Washing your clothes… keep still",
+ "laundry.done": "Clothes washed in plain water: still a little grubby, and wet",
+ "laundry.done_soap": "Clothes washed with soap: clean, and wet for a while",
+ "health.clothes": "Clothes",
+ "laundry.state.clean": "clean",
+ "laundry.state.worn": "worn a while",
+ "laundry.state.dirty": "dirty",
+ "laundry.state.filthy": "filthy"
 }

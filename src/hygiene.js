@@ -35,7 +35,8 @@ export class Hygiene {
   hygiene() {
     const b = this.game.body, days = (now() - this.washedAt) / 864e5;
     const dirt = b ? b.dirt * 0.35 + b.mud * 0.2 + b.blood * 0.3 : 0;
-    return Math.max(0, Math.min(100, 100 - dirt - this.sweat * 0.3 - days * UNWASHED_PER_DAY));
+    const clothes = this.game.laundry?.smell() || 0;   // (dirty clothes smell too: laundry.js, ?ropasucia=0 none)
+    return Math.max(0, Math.min(100, 100 - dirt - clothes - this.sweat * 0.3 - days * UNWASHED_PER_DAY));
   }
   smelly() { return !!this.game.combat?.survival && this.hygiene() < SMELLY; }
   accidentToday() { return this.accDay >= 0 && this.accDay === this.game.days?.dayIndex; }

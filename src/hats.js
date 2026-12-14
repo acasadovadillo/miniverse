@@ -20,7 +20,7 @@ export class Hats {
     inv.changed?.();
     const W = g.wind, far = why === 'wind' ? 3 + Math.random() * 4 : 0.6 + Math.random() * 0.6;
     const dx = why === 'wind' ? W.x : Math.random() - 0.5, dy = why === 'wind' ? W.y : Math.random() - 0.5, n = Math.hypot(dx, dy) || 1;
-    const extra = { color: it.color, ...(it.tear > 0 && { tear: it.tear }), ...(it.dur !== undefined && { dur: it.dur }) };
+    const extra = { color: it.color, ...(it.tear > 0 && { tear: it.tear }), ...(it.soil > 0 && { soil: it.soil }), ...(it.dur !== undefined && { dur: it.dur }) };
     g.gather.addDrop({ id: it.id, extra, x: p.x + dx / n * far, y: p.y + dy / n * far, z: 6, vz: 40, t: -1.5, scene: g.scene });
     g.gather.float(t('hat.off.' + why), '#e8e0c8');
     g.onSave?.();

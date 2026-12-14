@@ -6521,5 +6521,17 @@
  "homes.sold_back_paid": "Le has vendido la casa a Nilo: {n} monedas para ti. Vuelve a estar en venta.",
  "homes.sell_failed": "Al final Nilo no ha podido comprarte la casa: sigue siendo tuya y no se ha pagado nada.",
  "shop.no_buy": "{name} no compra esto",
- "shop.no_buy_here": "Aquí no se compra"
+ "shop.no_buy_here": "Aquí no se compra",
+ "laundry.wash": "Lavar la ropa",
+ "laundry.wash_either": "Lavarte o lavar la ropa",
+ "laundry.q": "¿Qué lavas?",
+ "laundry.stop": "Dejar de lavar la ropa",
+ "laundry.started": "Lavando la ropa… quieto",
+ "laundry.done": "Ropa lavada solo con agua: aún algo sucia, y mojada",
+ "laundry.done_soap": "Ropa lavada con jabón: limpia, y mojada un rato",
+ "health.clothes": "Ropa",
+ "laundry.state.clean": "limpia",
+ "laundry.state.worn": "usada",
+ "laundry.state.dirty": "sucia",
+ "laundry.state.filthy": "mugrienta"
 }

@@ -807,14 +807,18 @@ export function initMenus(game) {
     const body = game.body;
     if (!body || body.off?.surface || typeof body.washFace !== 'function') { game.onMirror?.(); return; }
     const P = game.pipes, at = o && P?.onTap(o) ? P.tapAt(o) : null, drink = !!at && P.thirsty();
+    // (dirty clothes: "Wash your clothes" too, laundry.js; it comes last before Nothing, so the others keep their place)
+    const L = game.laundry, clothes = !!o && !!L?.canWash({ o });
     game.busy = true;
     let pick;
-    try { pick = await hud.ask(game.player.name, t('body.basin.q'), [t('body.wash_face'), t('body.mirror'), ...(drink ? [t('pipes.drink')] : []), t('body.basin.nothing')]); }
+    try { pick = await hud.ask(game.player.name, t('body.basin.q'), [t('body.wash_face'), t('body.mirror'), ...(drink ? [t('pipes.drink')] : []), ...(clothes ? [t('laundry.wash')] : []), t('body.basin.nothing')]); }
     finally { game.busy = false; }
     if (!game.player || game.mode !== 'play') return;   // (the game ended or a window took over meanwhile)
+    const wash = drink ? 3 : 2;
     if (pick === 0 && !game.carry?.refuse()) { P?.flow(o, 3); body.washFace(); }
     else if (pick === 1) game.onMirror?.();
     else if (pick === 2 && drink) { game.needs.drinkAt(at.x, at.y); if (game.needs.drinking) P.flow(o, 1, () => !!game.needs.drinking); }
+    else if (pick === wash && clothes) L.start({ o });
   };
   // (the start button says "Done" at the mirror: through its data-i18n key, so a language switch keeps it right)
   function setStartLabel(key) { const b = $('cr-start'); b.dataset.i18n = key; applyDom(b); if (creatorOpen()) paintCreatorKeys(); }

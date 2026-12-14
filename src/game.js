@@ -129,6 +129,7 @@ import { Cart } from './cart.js';
 import { Needs, RATES } from './needs.js';
 import { Body } from './body.js';
 import { Pipes } from './pipes.js';
+import { Laundry } from './laundry.js';
 import { Remarks } from './remarks.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
@@ -310,6 +311,7 @@ export class Game {
     this.needs = this.addSystem(new Needs(this));   // thirst, stamina, rest, air and sleep (health and hunger stay in combat)
     this.body = this.addSystem(new Body(this));   // the body: dirt, mud, wet, snow, blood, felt temperature, growth clocks (feeds needs through body.factors: right after needs)
     this.pipes = this.addSystem(new Pipes(this));   // running water through the pipes laid with B, from a well to a sink, a basin or a tub (src/pipes.js)
+    this.laundry = this.addSystem(new Laundry(this));   // the worn clothes' dirt and their wash (src/laundry.js, ?ropasucia=0: none)
     this.dive = this.addSystem(new Dive(this));   // the finds on the sea and lake beds, while swimming
     this.mobs =this.addSystem(new Mobs(this));   // la luz y las criaturas de fuera, de noche
     this.xp = this.addSystem(new Experience(this));   // la experiencia y los niveles
