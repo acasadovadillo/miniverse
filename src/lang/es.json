@@ -7446,7 +7446,7 @@
  "item.lamp_oil": "Aceite de lámpara",
  "item.lamp_oil.desc": "Un frasquito de grasa derretida. La grasa de foca da mucho; la manteca, poco. Llena una lámpara de aceite para una noche.",
  "item.oil_lamp": "Candil de aceite",
- "item.oil_lamp.desc": "Un candil de barro con mecha de cuerda. Con E se enciende con un frasco de aceite y arde unas ocho horas; con E otra vez mientras arde, se rellena.",
+ "item.oil_lamp.desc": "Un candil de barro con mecha de cuerda. Con E se enciende con un frasco de aceite y arde unas ocho horas; con E otra vez mientras arde, se rellena, hasta dieciséis horas como mucho. También se puede dejar en cuevas y templos, como una antorcha.",
  "oil_lamp.top_up": "Rellenar el aceite ({n} {item})",
  "item.lamp_oil.g": "m",
  "item.oil_lamp.g": "m",
