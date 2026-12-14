@@ -1105,7 +1105,7 @@ export class Overworld {
       } else if (watchtower(id)) {
         // A watchtower one builds: one climbs it as the others (tower.js); for what is put by it, its box
         const W = watchtower(id), S = halfOf(W) + 0.5, [x, y] = src.pos?.[o.key] || [tx + 0.5, ty + 0.5], a = (rot % 4) * Math.PI / 2, h = W.h, L = src.lvl?.[t] || 0;
-        const lit = !!W.light && this.fireAt(tx, ty);
+        const lit = !!W.light && this.litFire(tx, ty);
         Object.assign(o, { x, y, yaw: a, rot, free: true, tower: { x, y, h, yaw: a, light: W.light, lit }, model: this.towerModel(id, x, y, L, this.towerGround(tx, ty, halfOf(W))[1], lit), obb: aabb(x - S, y - S, x + S, y + S) });
         if (W.light) { for (const c of lighthouseColliders(x, y, `w:${t}`, a)) colliders.push(Object.assign(c, { free: true })); if (lit) lights.push({ x, y, z: 160, r: 120 }); }
         else for (const c of towerColliders(x, y, { h, yaw: a, key: `w:${t}` })) colliders.push(Object.assign(c, { free: true }));
@@ -1115,7 +1115,7 @@ export class Overworld {
         Object.assign(o, { x: D.x, y: D.y, yaw: D.yaw, rot, free: true, deck: D, model: `${id}:${D.L}`, flatY: true, fx: [R[0], R[2]], fy: [R[1], R[3]] });
         for (const c of deckColliders(D)) colliders.push(Object.assign(c, { free: true }));
       } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && (this.isUp || !this.fireAt?.(tx, ty)));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
         // (the wheelbarrow draws what it carries: its big things and, with stacks in it, a heap. Its boxes stay the empty one's)
         if (id === BARROW.ID) { const ids = (src.barrow?.[t]?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); if (ids.length || full) o.model = barrowKey(ids, full); }
         // (the cart too, and with its horse in the shafts it stands level: cart.js)
@@ -1127,14 +1127,14 @@ export class Overworld {
         const W = wellSpec(id), half = (W?.n || 1) / 2;
         if (id === 'pozo') o.model = wellModel(src.lvl?.[t], src.dig?.[t]);   // (hasta el fondo del hoyo)
         else if (W) o.model = wellModel(src.lvl?.[t], this.wellBottom(tx, ty, W.n), id);   // (the big one: down to its deepest tile)
-        const fire = FIRE_MODEL[id], lit = !!fire && this.fireAt(tx, ty), own = src.models?.[o.key];   // (own: how the one of a place is; explore.js)
+        const fire = FIRE_MODEL[id], lit = !!fire && this.litFire(tx, ty), own = src.models?.[o.key];   // (own: how the one of a place is; explore.js)
         if (fire) o.model = own ? (lit ? own.replace(/:(laid|cold)/, ':lit') : own) : fire(lit); else if (own) o.model = own;
         // (a signpost somebody has written on: roadside.js)
         if (id === 'signpost' && !fixed) { const m = src.signs?.[t] && this.signModel?.(t, src.signs[t], ...src.pos[o.key]); if (m) o.model = m; }
         if (freeObject(o, id, rot, src.pos?.[o.key] || [tx + half, ty + half, (rot % 4) * Math.PI / 2], out)) { flats.push(o); continue; }
         if (fire) { o.lit = lit; o.glow = lit ? GLOW.horno : null; }
       } else {
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && (this.isUp || !this.fireAt?.(tx, ty)));
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty));
         const tuck = this.tuckShift(id, tx, ty, rot);
         if (tuck) o.tuck = true;
         if (STORES[id]) o.model = STORES[id](src, t);
@@ -1966,7 +1966,30 @@ export class Overworld {
     return null;
   }
   // Is the fire at this tile burning? (a campfire, a brazier, a lighthouse's lamp: lit for a while, d.fire; game.js fireAction)
-  fireAt(tx, ty) { const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.fire?.[`${tx},${ty}`]; return typeof v === 'number' && v > Date.now(); }
+  // (one floor up, its own: up_fire, so an oil lamp up there does not share the ground's tile under it; makeUpper)
+  fireAt(tx, ty) { return this.fireEnd(tx, ty) > Date.now(); }
+  fireEnd(tx, ty) { const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[this.isUp ? 'up_fire' : 'fire']?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
+  // …and, drawing it (mergeContent), whether it burns: lit, its tile is drawn again when it burns out (fireWake)
+  litFire(tx, ty) { const v = this.fireEnd(tx, ty); if (v <= Date.now()) return false; this.fireWake(tx, ty, v); return true; }
+  // A fire drawn alight until end (Date.now ms): one timer per scene, for the earliest; when it rings, the tiles whose fire has
+  // burnt out are touched, so their chunks are drawn again, out (before, only when something else redrew them)
+  fireWake(tx, ty, end) {
+    const w = Object.hasOwn(this, '_wake') ? this._wake : (this._wake = { tiles: new Map(), at: Infinity, timer: 0 });
+    w.tiles.set(`${tx},${ty}`, end);
+    if (end >= w.at) return;
+    clearTimeout(w.timer); w.at = end;
+    w.timer = setTimeout(() => this.fireWoke(), Math.max(0, end - Date.now()) + 50);
+  }
+  fireWoke() {
+    const w = this._wake, now = Date.now(); let next = Infinity;
+    w.at = Infinity;
+    for (const [k, end] of w.tiles) {
+      if (end > now) { if (end < next) next = end; continue; }
+      w.tiles.delete(k);
+      const i = k.indexOf(','); this.touchAround(+k.slice(0, i), +k.slice(i + 1));
+    }
+    if (next < Infinity) { w.at = next; w.timer = setTimeout(() => this.fireWoke(), next - now + 50); }
+  }
   // The well that takes tile (tx, ty), or null: { id, tx, ty, n } with its anchor tile (the small one, in its own; the big
   // one, in the one with the lowest x and y of its 2 × 2)
   wellOf(tx, ty) {
