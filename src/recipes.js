@@ -17,6 +17,8 @@ export const STATIONS = {
   alambique: { name: 'Alambique' },
   noria: { name: 'Noria', fem: true },
 };
+// (the bakery's brick bread oven, bakery.js; ?panaderia=0: none. Its name from the language files)
+if (!apagada('panaderia')) Object.defineProperty(STATIONS, 'bread_oven', { enumerable: true, value: { get name() { return ITEMS.bread_oven.name; } } });
 // «un banco de carpintero», «una mesa de cantero»: para los avisos
 export const aStation = id => `${STATIONS[id].fem ? 'una' : 'un'} ${STATIONS[id].name.toLowerCase()}`;
 
@@ -340,3 +342,12 @@ export function lockedHint(r, seen) {
   const missing = r.ins.filter(([id]) => !seen.has(id)).map(([id]) => ITEMS[id].name.toLowerCase());
   return `Consigue antes: ${missing.join(', ')}`;
 }
+// The village bakery (bakery.js; ?panaderia=0: none): the brick bread oven, built at the mason's table, and a shelf of loaves at
+// the bench; in the oven, two loaves from three of flour, rolls and a sponge cake
+if (!apagada('panaderia')) RECIPES.push(
+  R('cantero', 'bread_oven', 1, [['piedra', 16], ['tablas', 2], ['lingote_hierro', 1]]),
+  R('banco', 'bread_shelf', 1, [['tablas', 6]]),
+  R('bread_oven', 'pan', 2, [['harina', 3]], { id: 'pan_horno' }),
+  R('bread_oven', 'bread_roll', 3, [['harina', 1]]),
+  R('bread_oven', 'sponge_cake', 1, [['harina', 2], ['huevo', 2], ['miel', 1]]),
+);

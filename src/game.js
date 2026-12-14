@@ -11,7 +11,7 @@ import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
-import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, houseStands, setFamilyHouse } from './world/village.js';
+import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, houseStands, setFamilyHouse } from './world/village.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { BUILDABLE } from './buildables.js';
 import { Caves } from './caves.js';
@@ -102,6 +102,7 @@ import { Predators } from './predators.js';
 import { Archery } from './archery.js';
 import { Firearms, COUNTER_ID } from './firearms.js';
 import { CLOTHES_COUNTER, clothesAction } from './clothesshop.js';
+import { BAKERY_ON, bakeryAction } from './bakery.js';
 import { reportFault } from './faults.js';
 import { ANIMALS } from './art/farm.js';
 import { syncLook, aimLock } from './input.js';
@@ -817,7 +818,7 @@ export class Game {
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
   fixedUsable(o, sc) {
     if (o.fixed && (o.upper || sc?.isUp) && INN_OWN.has(o.placed) && inInn(o.x, o.y)) return false;   // (the inn's beds, chests and basins upstairs: inn.js, by the room one has)
-    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || (BAKERY_ON && o.placed === 'encimera' && inBakery(o.x, o.y)) || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
@@ -988,6 +989,7 @@ export class Game {
     if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
     if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
     if (o.placed === CLOTHES_COUNTER) { const a = clothesAction(this, o, pick); if (a) return a; }   // (the clothes shop and its fitting: clothesshop.js)
+    if (o.placed === 'encimera' && o.fixed) { const a = bakeryAction(this, o, pick); if (a) return a; }   // (Tomasa's counter: bakery.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)

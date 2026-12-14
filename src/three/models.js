@@ -1426,6 +1426,25 @@ Object.assign(BUILD, {
   carport,   // (the home garage, 'carport:shut|open[:in]': carport3d.js, garage.js)
   gun_counter: gunCounter,   // (the gun counter: gunshop3d.js, firearms.js)
   clothes_counter: clothesCounter,   // (the clothes shop: clothesshop3d.js, clothesshop.js)
+  // (the village bakery, bakery.js: the brick bread oven, a dome on a stone base with its iron door, embers and a flue; a shelf
+  // of loaves and rolls)
+  bread_oven(m) {
+    m.box('stone', -0.48, 0, -0.44, 0.48, 0.62, 0.4, 0.6);
+    m.ball('brick', 0, 0.62, -0.04, 0.46, 0.44, 0.42, 12);
+    m.box('brick', -0.24, 0.62, 0.28, 0.24, 0.98, 0.44, 0.6).box('soot', -0.16, 0.64, 0.4, 0.16, 0.9, 0.45);
+    m.box('iron', -0.2, 0.62, 0.44, 0.2, 0.66, 0.5).box('wood', -0.5, 0.6, 0.4, 0.5, 0.64, 0.5);
+    m.cyl('brick', 0.1, 1.0, -0.22, 0.09, 0.08, 0.6, 8);
+    m.geo('ember', ICO, 0, 0.7, 0.36, [0, 0, 0], [0.12, 0.04, 0.04]);
+    m.light(0, 0.8, 0.6, { color: '#ff8a3a', intensity: 1.2, range: 4, flicker: true });
+    m.smoke.push([0.1, 1.65, -0.22]);
+  },
+  bread_shelf(m) {
+    m.box('dark', -0.46, 0, -0.22, -0.42, 1.5, 0.18).box('dark', 0.42, 0, -0.22, 0.46, 1.5, 0.18).box('wood', -0.42, 0, -0.22, 0.42, 1.5, -0.19);
+    for (const [i, y] of [0.08, 0.56, 1.04].entries()) {
+      m.box('wood', -0.42, y, -0.19, 0.42, y + 0.04, 0.18);
+      for (let k = 0; k < 4; k++) { const x = -0.3 + k * 0.2; if (i === 1) m.ball('quiltB', x, y + 0.1, 0, 0.08, 0.06, 0.08, 8); else m.ball('pot', x, y + 0.1, -0.02, 0.09, 0.07, 0.16, 8); }
+    }
+  },
   cuadro_valle: m => painting(m, 'art_valle', 'dark'), cuadro_mar: m => painting(m, 'art_mar', 'light'),
   cuadro_flores: m => painting(m, 'art_flores', 'gold'), cuadro_noche: m => painting(m, 'art_noche', 'dark'),
 });
