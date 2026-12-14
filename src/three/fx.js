@@ -625,7 +625,9 @@ export class Fx {
     const flakeT = cave ? 0 : w.hail ? 0.7 : w.sleet ? 0.35 : w.snow ? 1 : 0;
     if (w.rain) this.fallNow = w.rain === 2 ? 22 : 16;
     if (mode !== this.flakeMode) { this.flakeMode = mode; this.snow.material.size = mode === 2 ? 0.08 : mode === 1 ? 0.11 : 0.13; this.snow.material.opacity = mode === 1 ? 0.8 : 0.95; }
-    const ease = Math.min(1, dt * 0.35);
+    // (going in or out of a house or a cave: at once, as before; only the weather's own changes ease)
+    const where = cave ? 2 : w.in ? 1 : 0, ease = where !== this.wxWhere ? 1 : Math.min(1, dt * 0.35);
+    this.wxWhere = where;
     this.rainK = (this.rainK || 0) + (rainT - (this.rainK || 0)) * ease;
     this.flakeK = (this.flakeK || 0) + (flakeT - (this.flakeK || 0)) * ease;
     if (rainT === 0 && this.rainK < 0.01) this.rainK = 0;

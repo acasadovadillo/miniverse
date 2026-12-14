@@ -17,7 +17,7 @@ import { ROUTINES, placeAt, idNum } from './routines.js';
 import { involved } from './gossip.js';
 import { kindsOf } from './rumours.js';
 import { tomorrowsWeather } from './talktopics.js';
-import { madridMs, WEATHERS } from './time.js';
+import { madridMs, WEATHERS, wxKind } from './time.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 import { ihash } from './util.js';
@@ -125,7 +125,8 @@ export class Chatter {
         text = [say(tList('npc.pair.forecast.a'), 1, P), say(WEATHERS.includes(T.w) && has(`npc.pair.forecast.b.${T.w}`) ? tList(`npc.pair.forecast.b.${T.w}`) : [], 2, P), say(tList(right ? 'npc.pair.forecast.right' : 'npc.pair.forecast.wrong'), 3, P)];
         break;
       }
-      case 'weather': { const w = SAME[g.days.weather] || 'fair'; text = [say(all(`npc.pair.weather.${w}.a`, a), 1, P), say(all('npc.pair.weather.b', b), 2, P)]; break; }
+      case 'weather': { const w = SAME[wxKind(g.days.weather)] || 'fair';   // (hail and sleet: the storm and the rain they are, time.js)
+        text = [say(all(`npc.pair.weather.${w}.a`, a), 1, P), say(all('npc.pair.weather.b', b), 2, P)]; break; }
       case 'work': text = [say(all('npc.pair.work.a', a), 1, P), say(all('npc.pair.work.b', b), 2, P)]; break;
       case 'tavern': text = [say(all('npc.pair.tavern.a', a), 1, P), say(all('npc.pair.tavern.b', b), 2, P)]; break;
       case 'rumour':
