@@ -6524,5 +6524,17 @@
  "gui.settings.row.invert_y": "Invert Y axis",
  "gui.settings.desc.invert_y": "Moving the mouse or the finger up looks down, and down looks up.",
  "gui.settings.row.voices": "Voices & ambience volume",
- "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you."
+ "gui.settings.desc.voices": "People talking and laughing, birds, crickets, owls and the wind, leaves and water around you.",
+ "item.clothes_counter": "Clothes counter",
+ "item.clothes_counter.desc": "An oak counter with folded clothes, a rail of hanging coats and a dress form: a shop assistant sells clothes for the season here from 9 to 20, and you can try them on first.",
+ "shop.title.clothier": "Clothes shop",
+ "clothier.counter": "Look at the clothes",
+ "clothier.closed": "The clothes shop is closed: it opens from {from} to {to}",
+ "shop.fit.try": "Try on",
+ "shop.fit.note": "Trying on {item, lower}: turn round to see how it looks.",
+ "shop.fit.buy": "Buy ({price} 🪙)",
+ "shop.fit.buy_wear": "Buy and wear",
+ "shop.fit.back": "Take it off",
+ "shop.fit.worn": "You keep {item, lower} on: what you wore before is in your bag.",
+ "shop.fit.greet": "The shop assistant looks up from her folding: «Try on anything you like, the fitting is free.»"
 }

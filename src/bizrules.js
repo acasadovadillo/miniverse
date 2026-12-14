@@ -78,6 +78,7 @@ export const BUYS = {
   dani: { kinds: ['gem', 'decor', 'cloth'], ids: ['madera', 'tablas', 'glass', 'piedra', 'asta', 'colmillo', 'wolf_hide'] },
   nilo: { kinds: ['decor'], ids: ['madera', 'tablas'] },
   pharmacy: { kinds: [], ids: [] },
+  clothier: { kinds: ['cloth', 'wear'], ids: [] },   // (the clothes shop, clothesshop.js: clothes and cloth)
   gunsmith: { kinds: [], ids: [] },   // (the gun counter, firearms.js: only what it sells)   // (Octavio's counter, medic.js: only what it sells)
   hamlet_fishing: { kinds: ['fish', 'bait'], ids: ['seashell', 'pearl', 'mussel', 'seaweed', 'salt', 'cuerda', 'madera'] },
   hamlet_shepherds: { kinds: ['cloth', 'dairy', 'wear'], ids: ['heno', 'straw', 'salt'] },

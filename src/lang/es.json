@@ -6866,5 +6866,17 @@
  "gui.settings.row.invert_y": "Invertir eje Y",
  "gui.settings.desc.invert_y": "Al subir el ratón o el dedo se mira hacia abajo, y al bajarlo, hacia arriba.",
  "gui.settings.row.voices": "Volumen de voces y ambiente",
- "gui.settings.desc.voices": "La gente que habla y ríe, los pájaros, los grillos, los búhos y el viento, las hojas y el agua de alrededor."
+ "gui.settings.desc.voices": "La gente que habla y ríe, los pájaros, los grillos, los búhos y el viento, las hojas y el agua de alrededor.",
+ "item.clothes_counter": "Mostrador de ropa",
+ "item.clothes_counter.desc": "Un mostrador de roble con ropa doblada, una barra de abrigos colgados y un maniquí: una dependienta vende aquí ropa de temporada de 9 a 20, y te la puedes probar antes.",
+ "shop.title.clothier": "Tienda de ropa",
+ "clothier.counter": "Mirar la ropa",
+ "clothier.closed": "La tienda de ropa está cerrada: abre de {from} a {to}",
+ "shop.fit.try": "Probar",
+ "shop.fit.note": "Te pruebas {item, lower}: gírate para ver cómo te queda.",
+ "shop.fit.buy": "Comprar ({price} 🪙)",
+ "shop.fit.buy_wear": "Comprar y llevar puesto",
+ "shop.fit.back": "Quitártelo",
+ "shop.fit.worn": "Te quedas con {item, lower} puesto: lo que llevabas va a la mochila.",
+ "shop.fit.greet": "La dependienta levanta la vista de la ropa que dobla: «Pruébate lo que quieras, probarse no cuesta nada.»"
 }

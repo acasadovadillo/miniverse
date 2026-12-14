@@ -376,6 +376,11 @@ defineNames(KNIFE_ITEMS, 'item');
 const GUN_ITEMS = { hunting_rifle: { gun: 'rifle', stack: 1, dur: 600 }, shotgun: { gun: 'shotgun', stack: 1, dur: 500 }, rifle_cartridge: { ammo: 'rifle' }, shotgun_shell: { ammo: 'shotgun' }, gun_counter: { place: 'furniture' } };
 Object.assign(ITEMS, GUN_ITEMS);
 defineNames(GUN_ITEMS, 'item');
+// The clothes counter (ROADMAP FASE 6 «Tiendas de ropa», clothesshop.js): always known, so a save with one built loads with
+// ?tiendaropa=0 too (then only furniture). Names from the language files
+const CLOTHIER_ITEMS = { clothes_counter: { place: 'furniture' } };
+Object.assign(ITEMS, CLOTHIER_ITEMS);
+defineNames(CLOTHIER_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

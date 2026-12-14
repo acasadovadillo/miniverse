@@ -22,6 +22,8 @@ if (!apagada('gasolinera')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.index
 if (!apagada('averias')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'car_lift', 'tool_bench');
 // (?armas=0: no gun counter among what is built: firearms.js)
 if (!apagada('armas')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'gun_counter');
+// (?tiendaropa=0: no clothes counter among what is built: clothesshop.js)
+if (!apagada('tiendaropa')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'clothes_counter');
 // id → { name, cat, cost: [[material, n]…], needs: la estación que hay que tener cerca (o null: a mano), recipe: la
 // receta que hay que conocer para que salga en la barra }
 export const BUILDABLE = {};

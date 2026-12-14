@@ -99,6 +99,7 @@ import './pranks.js';   // (jokes, with a reaction by character)
 import { Predators } from './predators.js';
 import { Archery } from './archery.js';
 import { Firearms, COUNTER_ID } from './firearms.js';
+import { CLOTHES_COUNTER, clothesAction } from './clothesshop.js';
 import { reportFault } from './faults.js';
 import { ANIMALS } from './art/farm.js';
 import { syncLook, aimLock } from './input.js';
@@ -964,6 +965,7 @@ export class Game {
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
     if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
+    if (o.placed === CLOTHES_COUNTER) { const a = clothesAction(this, o, pick); if (a) return a; }   // (the clothes shop and its fitting: clothesshop.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)

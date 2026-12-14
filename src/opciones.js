@@ -145,7 +145,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
@@ -253,6 +253,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // before; with it, a fifth talk station with chimes, time and weather, off when the last one gets out, and a touch button: radiotalk.js)
 // ROADMAP FASE 6 «Menú de opciones»: opcionesmenu (?opcionesmenu=0: the settings as before: no graphics preset, view distance, frame cap,
 // look sensitivity, invert Y nor voices & ambience volume; those rows hidden and their values unused: settings.js, ui/settings.js)
+// ROADMAP FASE 6 «Tiendas de ropa»: tiendaropa (?tiendaropa=0: no clothes counter built nor opened, no fitting at any shop, as before;
+// with it, a buildable clothes counter whose assistant sells the season's clothes from 9 to 20, tried on first: clothesshop.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

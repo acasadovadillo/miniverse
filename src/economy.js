@@ -178,6 +178,26 @@ if (!apagada('armas')) SHOPS.gunsmith = {
   stock: [{ id: 'hunting_rifle', price: 650 }, { id: 'shotgun', price: 480 }, { id: 'rifle_cartridge', price: 4 }, { id: 'shotgun_shell', price: 3 }],
 };
 
+// The clothes shop (clothesshop.js; ?tiendaropa=0: none): sold at a clothes counter a player built, by its shop assistant in
+// shop hours. The garments the game has by the village season (as Marta's: 0 spring … 3 winter), the everyday ones all year;
+// Marta's winter pieces a little dearer than at her tavern seat (a shop has its rent), the rest at a village tailor's price.
+// It buys back only clothes and cloth (bizrules.js)
+if (!apagada('tiendaropa')) SHOPS.clothier = {
+  get title() { return t('shop.title.clothier'); }, hours: [9, 20],
+  stock: [
+    // the cold months
+    { id: 'wool_coat', price: 480, seasons: [2, 3] }, { id: 'sheepskin_jacket', price: 640, seasons: [3] }, { id: 'lined_boots', price: 300, seasons: [3] },
+    { id: 'gloves', price: 150, seasons: [2, 3] }, { id: 'gorro', price: 130, seasons: [2, 3] }, { id: 'wool_socks', price: 95, seasons: [2, 3] },
+    // the warm ones
+    { id: 'linen_shirt', price: 125, seasons: [0, 1] }, { id: 'sombrero', price: 70, seasons: [0, 1] }, { id: 'falda', price: 95, seasons: [0, 1] },
+    // all year
+    { id: 'camisa', price: 100 }, { id: 'pantalon', price: 110 }, { id: 'tunica', price: 130 }, { id: 'tunica_larga', price: 170 },
+    { id: 'chaleco', price: 90 }, { id: 'delantal', price: 60 }, { id: 'botas', price: 220 }, { id: 'calcetines', price: 25 }, { id: 'hijab', price: 60 },
+    { id: 'camiseta_interior', price: 30 }, { id: 'calzoncillos', price: 20 }, { id: 'bragas', price: 20 },
+    { id: 'lazo', price: 15 }, { id: 'diadema', price: 20 }, { id: 'horquillas', price: 10 },
+  ],
+};
+
 // ---------- no resale for profit ----------
 // The discounts that lower a stall's price (ui/shop.js discount): the reputation's (k, the buyer's own: reputation.js buyFactor),
 // Rosa's to a friend (flags.descuento) and a hamlet's, the cheapest of them (explore.js openShop: 0.85 to 1.15)

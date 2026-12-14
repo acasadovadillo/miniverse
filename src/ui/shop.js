@@ -16,6 +16,8 @@ import { hud } from './hud.js';
 import { t, fmt, has } from '../i18n.js';
 import { shopBuys } from '../bizrules.js';
 import { PEOPLE } from '../neighbors.js';
+import { CharacterPreview } from '../three/preview.js';
+import { CLOTHES_ON } from '../clothesshop.js';
 
 const $ = id => document.getElementById(id);
 
@@ -52,6 +54,67 @@ export function initShopUI(game, { onClose }) {
     return el;
   }
 
+  // ---------- the fitting (clothesshop.js; ?tiendaropa=0: none, as before) ----------
+  // A garment tried on before it is bought: you in 3D (three/preview.js, the inventory's figure) wearing what you have on with
+  // that piece in its place, turning slowly (or dragged round). Nothing is worn or paid until Buy. One preview for the whole
+  // game, made the first time (a WebGL context); its loop runs only while the fitting is shown
+  let fit = null, fitter = null, fitCanvas = null, fitAngle = 0.4, fitDrag = null, fitLast = 0, fitLoop = false;
+  function fitView() {
+    if (!fitCanvas) {
+      fitCanvas = document.createElement('canvas');
+      fitCanvas.style.cssText = 'flex:none;touch-action:none;cursor:grab;border-radius:4px;background:rgba(0,0,0,.22)';
+      fitCanvas.addEventListener('pointerdown', e => { fitDrag = e.clientX; fitCanvas.setPointerCapture(e.pointerId); });
+      fitCanvas.addEventListener('pointermove', e => { if (fitDrag === null) return; fitAngle += (e.clientX - fitDrag) * 0.012; fitDrag = e.clientX; });
+      for (const ev of ['pointerup', 'pointercancel']) fitCanvas.addEventListener(ev, () => { fitDrag = null; });
+      try { fitter = new CharacterPreview(fitCanvas); fitter.walk = false; } catch { fitter = null; }
+    }
+    // (sized to the screen each time: a phone held sideways has little height)
+    fitter?.resize(150, Math.round(Math.max(170, Math.min(260, innerHeight * 0.45))));
+    return fitCanvas;
+  }
+  function tryOn(id, price) {
+    const base = game.appearance?.(), def = ITEMS[id];
+    if (!base || !def?.wear) return;
+    fit = { id, price };
+    fitView();
+    fitter?.setLook({ ...base, wear: { ...base.wear, [def.wear]: { id, color: def.dye } } });
+    note = t('shop.fit.note', { item: def });
+    if (!fitLoop) { fitLoop = true; requestAnimationFrame(fitSpin); }
+  }
+  function fitSpin(ts) {
+    if (!fit || game.mode !== 'shop' || !fitter) { fitLoop = false; fit = game.mode === 'shop' ? fit : null; return; }
+    if (fitDrag === null) fitAngle += Math.min(0.05, (ts - fitLast) / 1000 || 0) * 0.35;
+    fitLast = ts;
+    fitter.setAngle(fitAngle);
+    fitter.render(ts);
+    requestAnimationFrame(fitSpin);
+  }
+  function renderFit() {
+    const def = ITEMS[fit.id], price = fit.price, clothes = clothesText(def), box = document.createElement('div');
+    box.className = 'sh-row'; box.style.alignItems = 'flex-start';
+    box.append(fitView());
+    const info = document.createElement('div');
+    info.innerHTML = `<b></b><small></small><p style="margin:6px 0;font-size:13px;color:var(--dim)"></p>`;
+    info.querySelector('b').textContent = def.name;
+    info.querySelector('small').textContent = `${price} 🪙${clothes ? ` · ${clothes}` : ''}`;
+    info.querySelector('p').textContent = def.desc || '';
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
+    for (const [label, fn, ok] of [
+      [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1)) fit = null; }, game.money >= price],
+      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id; if (!buy(id, price, 1)) return; fit = null; const i = game.inv.slots.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
+      [t('shop.fit.back'), () => { fit = null; note = ''; }, true],
+    ]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = label; b.disabled = !ok;
+      b.onclick = () => { fn(); render(); };
+      btns.append(b);
+    }
+    info.append(btns);
+    box.append(info);
+    $('sh-list').append(box);
+  }
+
   function render() {
     if (!shop || !SHOPS[shop]) return;
     // (the title from the language files when the shop has one, shop.title.<id>: Marta's, Plan E §4.4; else its own)
@@ -60,6 +123,7 @@ export function initShopUI(game, { onClose }) {
     document.querySelectorAll('[data-shtab]').forEach(b => b.classList.toggle('on', b.dataset.shtab === tab));
     $('sh-note').textContent = note || game.rep?.shopNote() || '';   // (why the prices are not the usual ones, until something else is said)
     $('sh-list').textContent = '';
+    if (fit && tab === 'buy') { renderFit(); return; }
     if (tab === 'buy') {
       for (const e of stock()) {
         const price = Math.round((e.price ?? (e.house ? HOUSE_PLANS[e.house].price : buyPrice(e.id))) * discount());
@@ -106,6 +170,8 @@ export function initShopUI(game, { onClose }) {
         }
         const def = ITEMS[e.id], clothes = clothesText(def);   // (a garment also says what it does: "Warmth +3 · Keeps off rain")
         row(itemIconUrl(e.id), def.name, `${price} 🪙 · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
+          // (a garment, not a bag: tried on first, the fitting above)
+          ...(CLOTHES_ON && def.wear && !def.bag ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
           [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price],
           ['×5', () => buy(e.id, price, 5), game.money >= price * 5 && def.stack > 1],
         ]);
@@ -138,13 +204,15 @@ export function initShopUI(game, { onClose }) {
       if (!seen.size) note = 'No llevas nada que vender.';
     }
   }
+  // (true: bought)
   function buy(id, price, n) {
-    if (game.money < price * n) return;
-    if (game.inv.room(id) < n) { note = 'No te cabe: no llevas sitio libre'; Audio.error(); return; }
+    if (game.money < price * n) return false;
+    if (game.inv.room(id) < n) { note = 'No te cabe: no llevas sitio libre'; Audio.error(); return false; }
     game.addMoney(-price * n);
     game.inv.add(id, n);
     note = `Has comprado ${n} × ${ITEMS[id].name.toLowerCase()}.`;
     Audio.pickup();
+    return true;
   }
   // n empty ones (e.refill) given in and as many full ones (e.gives) back
   function refill(e, price, n) {
@@ -179,7 +247,8 @@ export function initShopUI(game, { onClose }) {
     note = `+${sum} monedas`;
     Audio.pickup();
   }
-  document.querySelectorAll('[data-shtab]').forEach(b => { b.onclick = () => { tab = b.dataset.shtab; note = ''; render(); }; });
+  document.querySelectorAll('[data-shtab]').forEach(b => { b.onclick = () => { tab = b.dataset.shtab; note = ''; fit = null; render(); }; });
   $('sh-close').onclick = () => onClose();
-  return { render, open(id) { shop = id; tab = 'buy'; note = ''; render(); } };
+  // (the clothes shop's assistant greets you: clothesshop.js)
+  return { render, open(id) { shop = id; tab = 'buy'; fit = null; note = id === 'clothier' ? t('shop.fit.greet') : ''; render(); } };
 }
