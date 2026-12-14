@@ -23,7 +23,7 @@ import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
-import { seenR, cellKey, overRoad, overPad } from './dells.js';
+import { seenR, cellKey, overRoad, overPad, reliefAt } from './dells.js';
 
 const ON = !apagada('relieve');
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
@@ -126,7 +126,21 @@ function fits(m, Lmax) {
 }
 const WAIT = { wait: true };      // (make: its roads or its dells are not known here yet)
 const RETRY = 1000;               // ms between looks at a cell that waits
-// Contract: game.mesas; reset(save), save(out) (mesaR); layer padTo/padNear/padSig in world.layers; nearest(x, y) for the console
+// Contract: game.mesas; reset(save), save(out) (mesaR); layer padTo/padNear/padSig in world.layers; each and onGrid (the maps);
+// groundAt(game, x, y); nearest(x, y) for the console
+
+// The ground at (x, y) with the dells and the mesas, as the mesh has it, for what reads the relief (gen.groundAt) and should
+// stand on what is walked: the lookouts (lookout.js), the country plots (lots.js). Under 0 (the water) as gen has it
+export function groundAt(game, x, y) { const h = reliefAt(game, x, y); return h > 0 && game.mesas ? game.mesas.padTo(x, y, h) : h; }
+// A mesa's ground at (x, y), from the ground's h there (as padTo: it tapers out on the low ground by the water, never into
+// it, and fades over the last of its reach)
+function rise(m, x, y, h) {
+  if (!(h > 0)) return h;
+  const dx = x - m.x, dy = y - m.y, r2 = dx * dx + dy * dy;
+  if (r2 >= m.L * m.L) return h;
+  const up = lift(m, dx, dy, h);
+  return up > 0 ? h + Math.min(up, TAPER * h) * smoothstep(m.L, m.L - FADE, Math.sqrt(r2)) : h;
+}
 
 export class Mesas {
   constructor(game) {
@@ -244,12 +258,24 @@ export class Mesas {
   padTo(x, y, h) {
     if (!this.on || !(h > 0)) return h;
     const m = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
-    if (!m) return h;
-    const dx = x - m.x, dy = y - m.y, r2 = dx * dx + dy * dy;
-    if (r2 >= m.L * m.L) return h;
-    const up = lift(m, dx, dy, h);
-    // (it tapers out on the low ground by the water, never into it, and fades over the last of its reach)
-    return up > 0 ? h + Math.min(up, TAPER * h) * smoothstep(m.L, m.L - FADE, Math.sqrt(r2)) : h;
+    return m ? rise(m, x, y, h) : h;
+  }
+  // Each mesa within this rectangle (raw x: not wrapped, its mesa's x on the same side), to fn(m); none when they are off
+  each(x0, y0, x1, y1, fn) {
+    if (!this.on) return;
+    for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
+      const m = this.cell(ix, iy);
+      if (m && m.x + m.L > x0 && m.x - m.L < x1 && m.y + m.L > y0 && m.y - m.L < y1) fn(m);
+    }
+  }
+  // The mesas on a grid of heights (the 3D map's, as dells.js onGrid): only the land above 0 changes
+  onGrid(H, x0, y0, s, n) {
+    const x1 = x0 + (n - 1) * s, y1 = y0 + (n - 1) * s;
+    this.each(x0, y0, x1, y1, m => {
+      const i0 = Math.max(0, Math.ceil((m.x - m.L - x0) / s)), i1 = Math.min(n - 1, Math.floor((m.x + m.L - x0) / s));
+      const j0 = Math.max(0, Math.ceil((m.y - m.L - y0) / s)), j1 = Math.min(n - 1, Math.floor((m.y + m.L - y0) / s));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * n + i; if (H[q] > 0) H[q] = rise(m, x0 + i * s, y0 + j * s, H[q]); }
+    });
   }
   // Is a mesa within this rectangle?
   near(x0, y0, x1, y1) {

@@ -12,7 +12,7 @@
 // Few at a time (FLYING; BUSY while the thread has ground to make), so the thread is never more than one picture away from
 // the ground it has to make.
 import { CHUNK } from '../world/gen.js';
-import { SAT_N } from '../world/satpixels.js';
+import { SAT_N, SAT_PX, relayer } from '../world/satpixels.js';
 import { wrapIndex } from '../world/planet.js';
 import { onVillageChange, BOUNDS } from '../world/village.js';
 import { apagada } from '../opciones.js';
@@ -23,9 +23,9 @@ export const SAT = !apagada('sat');
 
 export class SatTiles {
   // terrain(): the terrain of the view in 3D (or null); world(): the world of the game (what was felled); places(): the
-  // places (the discovered ones have no trees on them)
-  constructor({ terrain, world = () => null, places = () => null }) {
-    this.terrain = terrain; this.world = world; this.places = places;
+  // places (the discovered ones have no trees on them); game(): the game (its dells and mesas, which the worker does not know)
+  constructor({ terrain, world = () => null, places = () => null, game = () => null }) {
+    this.terrain = terrain; this.world = world; this.places = places; this.game = game;
     this.v = 0;
     this.kept = { sat: new Map(), thumb: new Map() };   // "cx,cy" → { bmp, season, sig, village, chk }
     this.wanted = new Map();    // "sat:cx,cy" → { kind, cx, cy, pri, at, season, gen }
@@ -129,19 +129,43 @@ export class SatTiles {
       if (this.gen !== gen) { m?.bmp?.close?.(); return; }   // (of the world before: clear() already forgot it)
       this.flying.delete(id);
       if (!m) this.failed.set(id, t0);
-      else if (m.bmp) this.keep(w, sig, m.bmp, m.ms);
-      else this.fromPixels(w, sig, m);
+      else if (m.bmp) this.keep(w, sig, this.layered(w, gen, m.bmp), m.ms);
+      else this.fromPixels(w, sig, m, gen);
       const ms = performance.now() - t0;
       this.stats.main += ms; this.stats.mainMax = Math.max(this.stats.mainMax, ms);
       this.pump();
     });
     if (n) this.flying.set(id, n); else this.failed.set(id, performance.now());
   }
-  fromPixels(w, sig, m) {   // (a thread without bitmaps)
-    const n = w.kind === 'sat' ? SAT_N : CHUNK, c = document.createElement('canvas');
+  fromPixels(w, sig, m, gen) {   // (a thread without bitmaps)
+    const n = w.kind === 'sat' ? SAT_N : CHUNK, c = document.createElement('canvas'), lift = this.lifter(w, gen);
     c.width = c.height = n;
+    if (lift) relayer(m.pixels, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat');
     c.getContext('2d').putImageData(new ImageData(m.pixels, n, n), 0, 0);
     this.keep(w, sig, c, m.ms);
+  }
+  // The worker shades the relief alone: where a dell or a mesa (dells.js, mesas.js) reaches into the chunk, its picture is
+  // shaded again here from the ground as it is walked (satpixels.js relayer); few chunks have one, the rest are untouched.
+  // lifter: the layered ground (x, y, h) → h for this picture, or null when none reaches it
+  lifter(w, gen) {
+    const g = this.game(), D = g?.dells, M = g?.mesas;
+    if (!g || gen !== g.world?.gen || !(D?.on || M?.on)) return null;
+    const x0 = w.cx * CHUNK - 2, y0 = w.cy * CHUNK - 2, x1 = x0 + CHUNK + 4, y1 = y0 + CHUNK + 4;
+    if (!D?.near?.(x0, y0, x1, y1) && !M?.near?.(x0, y0, x1, y1)) return null;
+    return (this.lift ||= (x, y, h) => { const G = this.game(); h = G.dells ? G.dells.padTo(x, y, h) : h; return G.mesas ? G.mesas.padTo(x, y, h) : h; });
+  }
+  layered(w, gen, bmp) {
+    const lift = this.lifter(w, gen);
+    if (!lift) return bmp;
+    const n = w.kind === 'sat' ? SAT_N : CHUNK, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const img = ctx.getImageData(0, 0, n, n);
+    if (!relayer(img.data, n, w.kind === 'sat' ? SAT_PX : 1, gen, w.cx, w.cy, lift, w.kind === 'sat')) return bmp;
+    ctx.putImageData(img, 0, 0);
+    bmp.close?.();
+    return c;
   }
   keep(w, sig, bmp, ms = 0) {
     const M = this.kept[w.kind], k = `${w.cx},${w.cy}`, was = M.get(k), now = performance.now();

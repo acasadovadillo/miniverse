@@ -434,6 +434,8 @@ export class Map3D {
       this.stats.meshes++; this.stats.meshMs = m.ms;
       const D = this.view.game.dells;
       if (D && gen === D.world?.gen) D.onGrid(m.data, x0, y0, s, N);   // (the dells: the worker has only the relief; dells.js)
+      const Me = this.view.game.mesas;
+      if (Me && gen === Me.world?.gen) Me.onGrid(m.data, x0, y0, s, N);   // (and the mesas: mesas.js)
       this.take({ x0, y0, s, cx, cy, h: m.data, gen, n, at: this.view.now });
     });
     if (!this.pending) this.failedAt = now;

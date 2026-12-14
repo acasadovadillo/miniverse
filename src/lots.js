@@ -41,6 +41,7 @@ import { hud } from './ui/hud.js';
 import { blips } from './ui/blips.js';
 import { setOwnLand } from './ui/landmask.js';
 import { t } from './i18n.js';
+import { groundAt } from './mesas.js';
 import { apagada } from './opciones.js';
 import { HOUSES_ON, RESALE_ON, HOUSE_WANT, readHouse, layCottage, housePrice, cottageWhole, cottageOnly } from './lothouses.js';
 
@@ -460,8 +461,8 @@ export class Lots {
     // (firm, dry land: not marsh nor ice. Roads are few out there: one near is not needed, the sign then faces the village)
     const land = b => b === B.MEADOW || b === B.FOREST || b === B.PINES || b === B.BEACH || b === B.DESERT || b === B.ROCKY || b === B.SNOW;
     if (!land(gen.biomeAt(mx, my)) || P.sites.near(mx, my, 60).length) return null;
-    let lo = Infinity, hi = -Infinity;
-    for (let j = 0; j <= 4; j++) for (let k = 0; k <= 4; k++) { const h = gen.groundAt(x0 + k * W_SIZE / 4, y0 + j * W_SIZE / 4); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    let lo = Infinity, hi = -Infinity;   // (the ground as walked, with the dells and the mesas: mesas.js)
+    for (let j = 0; j <= 4; j++) for (let k = 0; k <= 4; k++) { const h = groundAt(this.game, x0 + k * W_SIZE / 4, y0 + j * W_SIZE / 4); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo > 1.5) return null;
     for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
       if (!land(gen.biomeAt(tx + 0.5, ty + 0.5)) || w.water(tx + 0.5, ty + 0.5) || R.bits(tx, ty)) return null;
@@ -483,10 +484,10 @@ export class Lots {
   // What one sees from there: water in two directions or more within 40 m (the sea, a lake, a river), high over the land 48 m
   // round (a hill), or low land below in three directions (a valley); or null
   viewOf(x, y) {
-    const w = this.world, gen = w.gen, h0 = gen.groundAt(x, y);
+    const w = this.world, gen = w.gen, g = this.game, h0 = groundAt(g, x, y);   // (the ground as walked: mesas.js)
     let sum = 0, low = 0, sea = 0, lake = 0, river = 0;
     for (const [dx, dy] of RING8) {
-      const h = gen.groundAt(x + dx * 48, y + dy * 48);
+      const h = groundAt(g, x + dx * 48, y + dy * 48);
       sum += h;
       if (h0 - h >= 6) low++;
       for (let d = 10; d <= 40; d += 10) {
