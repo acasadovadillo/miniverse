@@ -23,6 +23,8 @@ import { solid, wayTo } from './world/walkways.js';
 import { dirOf8 } from './lookout.js';
 import { dress } from './three/travellers3d.js';
 import { apagada } from './opciones.js';
+import { TRADE_ON } from './hamlettrade.js';
+import { cargoOf } from './hamletlife.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, tList, fmt, formatMessage } from './i18n.js';
@@ -324,6 +326,7 @@ export class Travellers {
       else if (k === 'wood') await this.sellWood(T, e);
       else if (k === 'catch') await this.sellCatch(T, e);
       else if (k === 'news') await this.news(T, e);
+      else if (k === 'cargo') { const c = e.cargo; if (c) await talk.say(id, [this.pick(e, c.late ? 'traveller.cargo.late' : 'traveller.cargo', c)]); }
       else if (k === 'errand') await this.game.stranger.offer(T, e);
       if (talk.auto && ++T.rounds > 8) { talk.bye(T); return; }
     }
@@ -331,12 +334,24 @@ export class Travellers {
   rows(e) {
     const rows = [{ id: 'where', text: t('traveller.opt.where') }];
     if (e.type === 'pedlar') rows.push({ id: 'goods', text: t('traveller.opt.goods') });
+    if ((e.cargo = this.cargo(e))) rows.push({ id: 'cargo', text: t('traveller.opt.cargo') });
     if (e.type === 'woodcutter' && e.carrying) rows.push({ id: 'wood', text: t('traveller.opt.wood', { n: 4, price: this.woodPrice() }) });
     if (e.type === 'fisher' && !this.bought.has(`${e.tid}:catch`)) { const c = this.catchOf(e); rows.push({ id: 'catch', text: t('traveller.opt.catch', { what: c.text, price: c.price }) }); }
     if (e.type === 'pilgrim') rows.push({ id: 'news', text: t('traveller.opt.news') });
     if ((e.type === 'pilgrim' || e.type === 'pedlar') && this.game.stranger?.canOffer()) rows.push({ id: 'errand', text: t('traveller.opt.errand') });   // (strangerjob.js)
     rows.push({ id: 'road', text: t('traveller.opt.road') }, { id: 'bye', text: t('npc.opt.bye') });
     return rows;
+  }
+  // What a pedlar carries today between the village and a hamlet, or between two hamlets, and where (hamlettrade.js): to a
+  // hamlet, what it lacks; from one, its surplus. { what, late, why, to, from } (null: not a trade road, or ?comercioaldeas=0).
+  // Only hamlets already laid out (explore.js plans): nothing is worked out for this
+  cargo(e) {
+    if (!TRADE_ON || e.type !== 'pedlar' || !this.plan) return null;
+    const o = this.plan.where(e.slot, this.now, this.at), toB = o.toward !== 0, P = this.game.places, day = this.game.days?.realDay ?? 0;
+    const hamlet = n => { const poi = n && n.kind !== 'home' && P?.poiOf(n.id), sp = poi?.kind === 'aldea' && P.plans?.get(poi.key)?.specialty; return sp ? [poi, sp] : null; };
+    const A = hamlet(toB ? e.slot.e.b : e.slot.e.a), B = !A && hamlet(toB ? e.slot.e.a : e.slot.e.b);
+    const c = A ? cargoOf(A[0], A[1], true, day) : B ? cargoOf(B[0], B[1], false, day) : null;
+    return c && { ...c, to: this.endTitle(e.slot, toB ? 1 : 0), from: this.endTitle(e.slot, toB ? 0 : 1) };
   }
   // The end of his road he goes to, in words
   endTitle(slot, end) {

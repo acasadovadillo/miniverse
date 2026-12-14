@@ -700,10 +700,11 @@ export class Explore {
     this.shopK = { id: this.shopOf(poi), k: poi.form ? 0.85 + ihash(poi.id, 41, 7177) * 0.3 : 1, sp: LIVELY && poi.form ? this.planOf(poi)?.specialty || null : null, poi };
     this.game.onShop?.(this.shopK.id);
   }
-  // The price factor of the shop that is open (ui/shop.js): of item, if given, what it sells cheaper or on its market day
-  shopFactor(id, item) { const K = this.shopK; return K?.id !== id ? 1 : K.sp && item ? K.k * buyK(K.sp, item, marketOn(K.poi, this.game.days)) : K.k; }
+  // The price factor of the shop that is open (ui/shop.js): of item, if given, what it sells cheaper or on its market day (and,
+  // hamlettrade.js, by its stock today)
+  shopFactor(id, item) { const K = this.shopK; return K?.id !== id ? 1 : K.sp && item ? K.k * buyK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : K.k; }
   // …and on what it buys from you: what it lacks, and on its market day (1: as before)
-  sellFactor(id, item) { const K = this.shopK; return K?.id === id && K.sp && item ? sellK(K.sp, item, marketOn(K.poi, this.game.days)) : 1; }
+  sellFactor(id, item) { const K = this.shopK; return K?.id === id && K.sp && item ? sellK(K.sp, item, marketOn(K.poi, this.game.days), K.poi, this.game.days?.realDay) : 1; }
   // The line under its shop: what is cheap there, what it wants and its market ('' none)
   shopNote(id) { const K = this.shopK; return K?.id === id && K.sp ? lifeNote(K.sp, K.poi, this.game.days) : ''; }
 

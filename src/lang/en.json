@@ -6958,5 +6958,19 @@
  "npc.events.tomasa.3": ["Take this sponge cake. I made one too many, and you always pay without haggling."],
  "npc.events.tomasa.6": ["Half a dozen rolls, on the house. Friends don't queue at my counter."],
  "npc.topic.their_day.work.tomasa": ["Bread, rolls, sponge cake. What will it be?", "Mind the tray, it's just out of the oven."],
- "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."]
+ "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."],
+ "hamlet.trade.shop.late": "The cart from the village is late ({why}): {want, lower} is scarce here and dearer.",
+ "hamlet.trade.shop.scarce": "They are running low on {want, lower}: it costs more, and they pay more for it.",
+ "hamlet.trade.shop.glut": "Too much {cheap, lower} piled up: cheaper than usual.",
+ "hamlet.trade.why.storm": "a storm on the road",
+ "hamlet.trade.why.wolves": "wolves on the road",
+ "hamlet.trade.folk.late": ["The cart from the village hasn't come: {why}. We're short of {want, lower}.", "Nothing from the village for days, with {why}. Whatever {want, lower} is left goes for a fortune."],
+ "hamlet.trade.folk.came": ["The cart came up from the village today with {want, lower}. About time.", "They brought {want, lower} from the village this morning. Prices will settle now."],
+ "hamlet.trade.folk.shipped": ["A trader took a load of our {cheap, lower} down to the village this morning.", "Our {cheap, lower} went down to the village today. Good, it was piling up."],
+ "hamlet.trade.folk.short": ["We're running short of {want, lower}. Let's hope the cart comes soon.", "{want, Lower} is getting scarce up here. Whoever has some can name their price."],
+ "hamlet.trade.folk.glut": ["We've more {cheap, lower} than we can sell. The trader will have to come soon.", "So much {cheap, lower} and nobody to take it. It's going cheap."],
+ "hamlet.rumour.trade_short": "In {place}, {dir} of here, {cheap, lower} goes cheap, and they're short of {want, lower} just now: they'll pay well for it. Their market day is {day}.",
+ "traveller.opt.cargo": "What are you carrying?",
+ "traveller.cargo": ["{what, Lower}, from {from} to {to}. That's my trade: what one place has left over, where it's missing.", "A load of {what, lower} for {to}. I picked it up in {from}."],
+ "traveller.cargo.late": ["{what, Lower} for {to}, and late: {why}. They'll be waiting for it.", "A load of {what, lower} from {from}. I lost a day with {why}, and in {to} they're short of it."]
 }
