@@ -82,7 +82,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 - [ ] Relieve más realista
   - [ ] Montañas 🟡 — hay montañas de hasta unos 25 m (src/world/biomes.js reliefOf). Falta altura y forma
-  - [ ] Depresiones 🟡 — solo fondos de agua. Faltan cuencas secas y mesetas
+  - [ ] Depresiones 🟡 — solo fondos de agua. Faltan cuencas secas y mesetas — 2026-12-14: hondonadas y simas secas en las colinas fuera de lo explorado (src/dells.js); faltan mesetas y charcas
   - [ ] Cañones y desfiladeros (la malla de alturas no permite paredes verticales: hace falta otra geometría)
   - [ ] Al cambiar el relieve: regenerar homeroads.js, invalidar la caché de relieve y comprobar que las partidas viejas no pierden sus construcciones
 - [x] Clima más realista
