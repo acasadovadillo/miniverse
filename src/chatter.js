@@ -13,7 +13,7 @@
 // (gossip.js), with a notice now and then. Only drawn within SEE tiles; indoors, only from inside the same room.
 // Nothing here costs or gives anything but that. ?chatter=0 turns it off.
 import { PEOPLE } from './neighbors.js';
-import { ROUTINES, placeAt, idNum } from './routines.js';
+import { ROUTINES, placeAt, idNum, didToday } from './routines.js';
 import { involved } from './gossip.js';
 import { kindsOf } from './rumours.js';
 import { tomorrowsWeather } from './talktopics.js';
@@ -95,10 +95,12 @@ export class Chatter {
     const here = [a, b], others = this.people().filter(o => !here.includes(o) && has(`npc.opinion.${a}.${o}`) && this.where(o, ms)?.zone !== zone);   // (not of somebody who is right there)
     if (others.length) list.push(['third', 1.5]);
     if (kindsOf(a).length) list.push(['rumour', 0.5]);   // (with no place to tell of, or one overheard today already: their work)
+    const did = didToday(a, ms);   // (what they did today of their week: rhythms.js)
+    if (did && has(`npc.pair.did.${did}`)) list.push(['did', 2]);
     let left = r * list.reduce((s, x) => s + x[1], 0), k = 0;
     while (k < list.length - 1 && (left -= list[k][1]) >= 0) k++;
     const topic = list[k][0];
-    return { topic, ...(topic === 'third' && { of: others[Math.floor(r2 * others.length)] }), ...(topic === 'tie' && { key: tie }), ...(topic === 'forecast' && { w: wx }) };
+    return { topic, ...(topic === 'third' && { of: others[Math.floor(r2 * others.length)] }), ...(topic === 'tie' && { key: tie }), ...(topic === 'forecast' && { w: wx }), ...(topic === 'did' && { did }) };
   }
   tieOf(a, b) { for (const k of [`${a}_${b}`, `${b}_${a}`]) if (has(`npc.pair.tie.${k}`)) return k; return null; }
 
@@ -132,6 +134,7 @@ export class Chatter {
       case 'rumour':
         if ((rumour = g.rumours?.offerAloud(a) || null)) { const W = g.rumours.words(rumour, this.entity(a) || undefined); text = [say(tList('npc.pair.rumour.a'), 1, { ...P, ...W }), say(all('npc.pair.rumour.b', b), 2, { ...P, ...W })]; } else text = [say(all('npc.pair.work.a', a), 1, P), say(all('npc.pair.work.b', b), 2, P)];
         break;
+      case 'did': text = [say(tList(`npc.pair.did.${T.did}`), 1, P), say(all('npc.pair.did.b', b), 2, P)]; break;
       case 'third': text = [say(tList(`npc.opinion.${a}.${T.of}`), 1, P), say(all('npc.pair.third.b', b), 2, { ...P, who: name(T.of) })]; break;
     }
     if (!text?.[0] || !text[1]) return null;

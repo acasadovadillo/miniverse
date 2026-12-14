@@ -601,7 +601,8 @@ export class Neighbors {
       const a = placeAt(id, this.clock()), s = a.slot, until = s.untilHour, at = [a.x, a.y], k = a.spot.kind;
       if (a.moving) return { kind: 'road', until, goal: a.spot.goal, at };
       if (k === 'away') return { kind: 'away', until, at: null };
-      if (a.spot.home && !a.spot.work) return { kind: k === 'asleep' ? k : a.spot.meal ? 'meal_home' : 'home', until: leavesHome(id, T.now) ?? until, at: k === 'asleep' ? null : at };
+      if (a.spot.toil) return { kind: k, until, at: null };   // (out in the fields or the forest: rhythms.js)
+      if (a.spot.home && !a.spot.work && !a.spot.hobby) return { kind: k === 'asleep' ? k : a.spot.meal ? 'meal_home' : 'home', until: leavesHome(id, T.now) ?? until, at: k === 'asleep' ? null : at };
       return { kind: k, until, at, who: a.spot.who };
     }
     const S = n.def.schedule, at = [n.x, n.y];
