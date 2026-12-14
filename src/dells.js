@@ -28,9 +28,14 @@ const FREE_R = 160;               // m round the village with no dells in a new 
 const SEEN_M = 192;               // m past the farthest explored chunk of an old save (what was seen from there too)
 const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
-// The relief at (x, y) with the dells, as the mesh has it (for what reads gen.groundAt: the animals, the birds, the jumps); under
-// 0 (the water) as gen has it, and the relief as it was when dells are off
-export function reliefAt(game, x, y) { const h = game.world.gen.groundAt(x, y); return h > 0 && game.dells ? game.dells.padTo(x, y, h) : h; }
+// The relief at (x, y) with the dells and the mesas (mesas.js), as the mesh has it (for what reads gen.groundAt: the animals, the
+// birds, the jumps); under 0 (the water) as gen has it, and the relief as it was when they are off
+export function reliefAt(game, x, y) {
+  let h = game.world.gen.groundAt(x, y);
+  if (!(h > 0)) return h;
+  if (game.dells) h = game.dells.padTo(x, y, h);
+  return game.mesas ? game.mesas.padTo(x, y, h) : h;
+}
 // A dell's ground at (x, y), from the relief's h there
 function dip(d, x, y, h) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, q = Math.sqrt(u * u + v * v) / d.R;
