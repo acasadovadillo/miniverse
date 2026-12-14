@@ -6384,5 +6384,6 @@
  "zones.broke_leg": "Your leg is broken: splint it (O). You cannot run on it",
  "zones.broke_arm_them": "{name}'s arm breaks",
  "zones.broke_leg_them": "{name}'s leg breaks",
- "zones.no_two_hands": "With a broken arm you cannot use a two-handed tool"
+ "zones.no_two_hands": "With a broken arm you cannot use a two-handed tool",
+ "fauna2.rabbit.taken": "Wild rabbit taken"
 }

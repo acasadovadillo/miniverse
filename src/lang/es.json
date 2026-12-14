@@ -6726,5 +6726,6 @@
  "zones.broke_leg": "Tienes la pierna rota: entablíllala (O). No puedes correr",
  "zones.broke_arm_them": "A {name} se le rompe el brazo",
  "zones.broke_leg_them": "A {name} se le rompe la pierna",
- "zones.no_two_hands": "Con el brazo roto no puedes usar una herramienta de dos manos"
+ "zones.no_two_hands": "Con el brazo roto no puedes usar una herramienta de dos manos",
+ "fauna2.rabbit.taken": "Conejo de monte cazado"
 }

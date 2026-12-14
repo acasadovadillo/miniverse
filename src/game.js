@@ -81,6 +81,7 @@ import { footTile, front, extraTiles, yawOf } from './art/stations.js';
 import { solidsOf, hull, placeBoxes, aabb, distTo, rayHits } from './world/fit.js';
 import { HOTBAR, extraOf } from './inventory.js';
 import { Visitors } from './visitors.js';
+import { Fauna2 } from './fauna2.js';
 import { Travellers } from './travellers.js';
 import { Neighbors } from './neighbors.js';
 import { Reputation } from './reputation.js';
@@ -285,6 +286,7 @@ export class Game {
     this.wind = this.addSystem(new Wind(this));   // the wind, the same for everyone (src/wind.js, Plan R3: it carries the scent; before wildlife, which reads it)
     this.wildlife = this.addSystem(new Wildlife(this));
     this.predators = this.addSystem(new Predators(this));   // wolves and foxes: packs, howls, kill sites, scavengers (src/predators.js, Plan R3-5; after wildlife, whose list holds them)
+    this.fauna2 = apagada('fauna2') ? null : this.addSystem(new Fauna2(this));   // the wild rabbits and the gulls, each game's own (src/fauna2.js)
     this.visitors = this.addSystem(new Visitors(this));   // the birds and the rabbits seen coming to the garden (src/visitors.js; after wildlife: they count together)
     this.rest = this.addSystem(new Rest(this));
     this.down = this.addSystem(new Down(this));   // (on the ground, the body loose: src/down.js, three/ragdoll.js)
