@@ -129,6 +129,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // Licences (ROADMAP FASE 4 «Licencias», src/licences.js): licencias (?licencias=0: Ramiro sells none and hunting, fishing, a weapon in
 // the village, driving and rowing are never an offence, as before; no documents on the character page. A save's licences are kept)
 // Gamepad (src/gamepad.js): mando (?mando=0: a controller does nothing, prompts always show the keyboard's keys, as before)
+// The mobile phone (src/phone.js, src/ui/phone.js): telefono (?telefono=0: Rosa sells none and the item does nothing; one already
+// carried stays in the bag as a dead weight)
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -146,7 +148,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null, mando: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null, mando: null, telefono: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only

@@ -96,6 +96,8 @@ Object.assign(DRAW, {
   suture_kit(R) { R(3, 3, 10, 10, '#d9cfb8'); R(3, 3, 10, 1, '#eee6d2'); R(5, 5, 1, 6, '#9aa3ab'); R(5, 4, 1, 1, '#d6dde2'); R(7, 6, 4, 1, '#2e2a26'); R(7, 8, 4, 1, '#2e2a26'); R(7, 10, 3, 1, '#2e2a26'); },
   splint(R) { R(4, 2, 3, 12, '#b08a5a'); R(9, 2, 3, 12, '#b08a5a'); R(4, 2, 3, 1, '#cfa874'); R(9, 2, 3, 1, '#cfa874'); R(3, 6, 10, 2, '#6a4a2c'); R(3, 10, 10, 2, '#6a4a2c'); },
   // (medicine.js: a blister of white tablets on its foil; a brown bottle of capsules with a white label)
+  // (phone.js: a dark handset, its lit screen and a button)
+  phone(R) { R(5, 1, 6, 14, '#1c1f24'); R(5, 1, 6, 1, '#3a3f48'); R(6, 3, 4, 9, '#5a8cc8'); R(6, 3, 4, 2, '#8fb8e8'); R(7, 13, 2, 1, '#6a707a'); },
   painkiller(R) { R(2, 4, 12, 8, '#c9ced4'); R(2, 4, 12, 1, '#e6eaee'); R(2, 11, 12, 1, '#9aa2aa'); for (const x of [4, 7, 10]) for (const y of [6, 9]) { R(x, y, 2, 2, '#fbfbf8'); R(x, y + 1, 2, 1, '#dcdcd6'); } },
   antibiotic(R) { R(5, 2, 6, 3, '#e8e4dc'); R(5, 2, 6, 1, '#ffffff'); R(4, 5, 8, 10, '#7a4a22'); R(4, 5, 8, 1, '#a06a3a'); R(5, 8, 6, 4, '#f2eee4'); R(6, 9, 4, 1, '#3a6aa8'); R(6, 11, 3, 1, '#b03a2e'); R(11, 6, 1, 8, '#5a3416'); },
   // (a bar of soap, Plan E: cream with a pressed edge and two bubbles)

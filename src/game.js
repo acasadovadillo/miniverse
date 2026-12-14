@@ -155,6 +155,7 @@ import { Dive } from './dive.js';
 import { Tracks } from './tracks.js';
 import { NatureBook } from './nature.js';
 import { Physics3D } from './physics3d.js';
+import { Phone } from './phone.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // Lo que ya no existe en el juego y lo que costó. Al cargar una partida se quita de donde esté (la mochila, los cofres, las
@@ -335,6 +336,7 @@ export class Game {
     this.maps = this.addSystem(new Maps(this));   // los mapas (objetos) y la brújula
     this.route = this.addSystem(new Route(this));   // the marked route: a pin on the big map and the way to it (Plan J)
     this.marks = this.addSystem(new MapMarks(this));   // your own marks on the map, and your couple's
+    this.phone = apagada('telefono') ? null : this.addSystem(new Phone(this));   // the mobile phone: its battery and its screen (src/phone.js)
     this.places = this.addSystem(new Explore(this));
     this.caves = this.addSystem(new Caves(this));   // the caves and mines of now: the cave map, ropes, slopes, their ends, the refund of the old ones (src/caves.js)
     this.collection = this.addSystem(new Collection(this));
@@ -1759,7 +1761,7 @@ export class Game {
   render() {
     this.frameNo++;
     // En primera persona el ratón mueve la cámara y se apunta con la cruceta, en el centro de la pantalla
-    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen);   // (con una ventana abierta, el cursor es para ella)
+    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen);   // (con una ventana abierta, el cursor es para ella)
     document.body.classList.toggle('talking', this.busy || hud.asking);   // (hablando, las ventanas se apartan; a subtitle alone leaves them)
     this.onFrame?.();
     if (aimLock.locked) { const c = this.mouse ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; }

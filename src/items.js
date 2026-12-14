@@ -496,6 +496,11 @@ defineNames(PUMP_ITEMS, 'item');
 const GARAGE_ITEMS = { car_lift: { place: 'furniture' }, tool_bench: { place: 'furniture' }, spare_tyre: { stack: 2 }, engine_parts: { stack: 4 }, lamp_unit: { stack: 4 }, wrench: { stack: 1 } };
 Object.assign(ITEMS, GARAGE_ITEMS);
 defineNames(GARAGE_ITEMS, 'item');
+// The mobile phone (src/phone.js): bought at Rosa's, carried in a pocket, used in the hand (its screen, src/ui/phone.js). Its
+// battery is kept on its slot (bat, 0-100; none: full). Always known, sold only with ?telefono on
+const PHONE_ITEMS = { phone: { stack: 1 } };
+Object.assign(ITEMS, PHONE_ITEMS);
+defineNames(PHONE_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------
