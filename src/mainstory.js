@@ -26,11 +26,22 @@
 // the guard, the boat set adrift); then Valcárcel's morning coach (NOTARY_H, local hours, and a little after his story). A
 // quiet standoff with the notary, and the player's choice (choice): hand the ledger to the law ('law': Ramiro at the law
 // office) or keep Tomás hidden ('hide': tell Marta, and only her). Each its own end; the closing line points at chapter 4.
+// Chapter 4, «Home» (keys tale4.*), starts a little after chapter 3 ends, by its choice. 'law' (LAW4): Ramiro wants witnesses,
+// Marta agrees, Remedios comes down from her hamlet, the hearing in the village annuls Mora's claim on the debts, you fetch Tomás
+// from Vallescuro's side and see him at the plaza one evening. 'hide' (HIDE4): Remedios kept copies of the letters the notary
+// signed for, Marta dates them, Valcárcel's morning coach again (the letters against his own signature), Mora's word through
+// Anselmo that he gives the claim up, then the same: Tomás fetched home and seen at the plaza. The last journal page closes it.
+// Tomás himself is drawn (TOMAS: a Person of this system, as hamletfolk.js makes them): at his workshop spot in the far hamlet
+// by day from chapter 3 on, at the plaza in the evening once he is home; E: a few words by the story's step. Never saved.
+// Switch: tale4 (?tale4=0: no chapter 4, no Tomás drawn; a step4 in a save is kept as it is)
 // Switch: historia (?historia=0: nothing starts, is shown or offered; a chapter of a save is kept as it is)
 // Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name },
 //   step2?: chapter 2's step or 'done' (only once step is 'done'; a save without it starts chapter 2 at its first step),
-//   step3?: chapter 3's step or 'done' (only once step2 is 'done'), choice?: 'law' | 'hide', far?: { x, y, key, kind, name } }
+//   step3?: chapter 3's step or 'done' (only once step2 is 'done'), choice?: 'law' | 'hide', far?: { x, y, key, kind, name },
+//   step4?: chapter 4's step or 'done' (only once step3 is 'done'; of LAW4 or HIDE4 by choice) }
 import { talkOptions } from './talk.js';
+import { Person } from './entities.js';
+import { dxOf } from './world/planet.js';
 import { CENTER, TAVERN, DOCK } from './world/village.js';
 import { nearX } from './world/planet.js';
 import { Profile } from './accounts.js';
@@ -40,24 +51,33 @@ import { t, tHtml } from './i18n.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
 
-const ON = !apagada('historia');
+const ON = !apagada('historia'), ON4 = ON && !apagada('tale4');
 export const STEPS = ['anselmo', 'marta', 'bruno', 'hamlet', 'chest', 'ramiro', 'lighthouse'];
 export const STEPS2 = ['scarf', 'barber', 'cards', 'tally', 'alibi', 'cove', 'postmark'];
 export const STEPS3 = ['road', 'folk', 'workshop', 'account', 'notary', 'law', 'hide'];   // (law and hide: one or the other, by choice)
+export const LAW4 = ['office', 'witness', 'sister4', 'hearing', 'fetch', 'plaza'];   // (chapter 4, by chapter 3's choice)
+export const HIDE4 = ['sister4', 'letters', 'notary4', 'mora', 'fetch', 'plaza'];
+const STEPS4 = [...new Set([...LAW4, ...HIDE4])];
 const CHOICES = ['law', 'hide'];
 const TALKS = { anselmo: 'anselmo', marta: 'marta', bruno: 'bruno', ramiro: 'ramiro',   // (step → the neighbour to talk to)
-  scarf: 'ines', barber: 'eusebio', cards: 'paco', tally: 'anselmo', alibi: 'marta', postmark: 'ramiro', law: 'ramiro', hide: 'marta' };
-const DOCS1 = ['notary', 'sister', 'ledger'], DOCS2 = ['tavern', 'envelope'], DOCS3 = ['statement'], DOCS = [...DOCS1, ...DOCS2, ...DOCS3];
+  scarf: 'ines', barber: 'eusebio', cards: 'paco', tally: 'anselmo', alibi: 'marta', postmark: 'ramiro', law: 'ramiro', hide: 'marta',
+  office: 'ramiro', witness: 'marta', hearing: 'ramiro', letters: 'marta', mora: 'anselmo' };
+const DOCS1 = ['notary', 'sister', 'ledger'], DOCS2 = ['tavern', 'envelope'], DOCS3 = ['statement'], DOCS4 = ['ruling', 'withdrawal', 'last'], DOCS = [...DOCS1, ...DOCS2, ...DOCS3, ...DOCS4];
 const AT_PLACE = { hamlet: 'hamlet', chest: 'hamlet', lighthouse: 'light', cove: 'light',   // (a step done by going somewhere → its place)
-  road: 'far', folk: 'far', workshop: 'far', account: 'far', notary: 'far' };
+  road: 'far', folk: 'far', workshop: 'far', account: 'far', notary: 'far',
+  sister4: 'hamlet', notary4: 'far', fetch: 'far', plaza: 'plaza' };
 const HAMLET_R = 16, LIGHT_R = 14, SEARCH_R = 4000, CHECK_S = 0.5, START_DAYS = 2, LINE_S = 12, CH2_WAIT = 40;
 const NOTARY_H = [7, 13], NOTARY_WAIT = 20;   // (the local hours Valcárcel's coach comes in, and the s after Tomás's story at least)
+const EVENING = [18, 22], TOMAS_DAY = [7, 20.5], TOMAS_R = 2.2, PLAZA_R = 10;   // (local hours: Tomás at the plaza, at his workshop; m)
+// (Tomás: grey-haired, careful hands, a carpenter's clothes; the same in every game)
+const TOMAS_LOOK = { sex: 'chico', skin: '#e8b07a', hair: '#8a8480', eyes: '#3a2a1e', cloth: '#6f5c48', pants: '#4a3f33', hairStyle: 'corto', outfit: 'larga' };
+const SHOWN3 = new Set(['road', 'folk', 'workshop', 'account', 'notary', 'law', 'hide', 'done']);
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const okPlace = v => isMap(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class MainStory {
-  constructor(game) { this.game = game; this.on = ON; this.reset({}); }
+  constructor(game) { this.game = game; this.on = ON; this.tomas = null; this.tomasL = null; this.tomasAt = null; this.reset({}); }
   reset(save) {
     const s = isMap(save?.tale) ? save.tale : null;
     this.raw = s;   // (kept as it came: with the switch off it is written back untouched)
@@ -72,38 +92,53 @@ export class MainStory {
     if ((this.step3 === 'law' || this.step3 === 'hide') && this.step3 !== this.choice) this.choice = this.step3;   // (a branch step is its choice)
     if (this.step3 === 'done' && !this.choice) this.choice = 'hide';
     this.far = okPlace(s?.far) ? { ...s.far } : null;
+    this.raw4 = this.step3 === 'done' && s?.step4 !== undefined ? s.step4 : null;   // (as it came: with tale4 off it is written back untouched)
+    const L4 = this.list4;
+    this.step4 = ON4 && this.step3 === 'done' && (STEPS4.includes(s.step4) || s.step4 === 'done') ? (s.step4 === 'done' || L4.includes(s.step4) ? s.step4 : L4[0]) : null;
+    if (this.tomas) this.tomas.shown = false;
+    this.tomasAt = null;
     this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false;
   }
   save(out) {
     if (!this.on) { if (this.raw) out.tale = this.raw; return; }
     if (!this.step) { if (this.since !== null) out.tale = { since: this.since }; return; }   // (when you came: the days before it starts)
     out.tale = { step: this.step, docs: [...this.docs], since: this.since, ...(this.hamlet && { hamlet: this.hamlet }), ...(this.light && { light: this.light }), ...(this.step2 && { step2: this.step2 }),
-      ...(this.step3 && { step3: this.step3 }), ...(this.choice && { choice: this.choice }), ...(this.far && { far: this.far }) };
+      ...(this.step3 && { step3: this.step3 }), ...(this.choice && { choice: this.choice }), ...(this.far && { far: this.far }),
+      ...(ON4 ? this.step4 && { step4: this.step4 } : this.raw4 !== null && { step4: this.raw4 }) };
   }
   // (chapter 2 once chapter 1 is done and it has started, chapter 3 the same after 2; now: the step of the chapter being played)
   get two() { return this.step === 'done' && !!this.step2; }
   get three() { return this.two && this.step2 === 'done' && !!this.step3; }
-  get now() { return this.three ? this.step3 : this.two ? this.step2 : this.step; }
+  get four() { return ON4 && this.three && this.step3 === 'done' && !!this.step4; }
+  get list4() { return this.choice === 'law' ? LAW4 : HIDE4; }
+  get now() { return this.four ? this.step4 : this.three ? this.step3 : this.two ? this.step2 : this.step; }
   get active() { const s = this.now; return this.on && !!s && s !== 'done'; }
   here(id) { return !!this.game.neighbors?.people.some(n => n.id === id); }
   // The step after one, skipping a talk with a neighbour who is not in this world
   after(step) {
     if (step === 'notary') { const b = this.choice === 'law' ? 'law' : 'hide'; return this.here(TALKS[b]) ? b : 'done'; }   // (the branch chosen)
     if (step === 'law' || step === 'hide') return 'done';
+    if (STEPS4.includes(step)) {
+      const L = this.list4;
+      for (let i = L.indexOf(step) + 1; i < L.length; i++) { const s = L[i], who = TALKS[s]; if (!who || this.here(who)) return s; }
+      return 'done';
+    }
     const L = STEPS3.includes(step) ? STEPS3 : STEPS2.includes(step) ? STEPS2 : STEPS;
     for (let i = L.indexOf(step) + 1; i < L.length; i++) { const s = L[i], who = TALKS[s]; if (!who || this.here(who)) return s; }
     return 'done';
   }
   go(step, quiet = false) {
-    const g = this.game, three = STEPS3.includes(step) || (step === 'done' && this.three);
-    const two = !three && (STEPS2.includes(step) || (step === 'done' && this.step === 'done'));
-    if (three) this.step3 = step; else if (two) this.step2 = step; else this.step = step;
-    const pre = three ? 'tale3' : two ? 'tale2' : 'tale';
+    const g = this.game, four = STEPS4.includes(step) || (step === 'done' && this.four);
+    const three = !four && (STEPS3.includes(step) || (step === 'done' && this.three));
+    const two = !four && !three && (STEPS2.includes(step) || (step === 'done' && this.step === 'done'));
+    if (four) this.step4 = step; else if (three) this.step3 = step; else if (two) this.step2 = step; else this.step = step;
+    const pre = four ? 'tale4' : three ? 'tale3' : two ? 'tale2' : 'tale';
     this.sayT = g.time; this.near = false;
     if (step === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
     if (step === 'lighthouse' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
     if (step === 'cove' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
-    if (three && AT_PLACE[step] === 'far' && !this.far) this.far = this.findFar();
+    if ((three || four) && AT_PLACE[step] === 'far' && !this.far) this.far = this.findFar();
+    if (four && AT_PLACE[step] === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
     if (step === 'done') { Audio.unlock(); hud.toast(t(this.endKey(pre)), 'good'); }
     else if (quiet) hud.toast(t(`${pre}.start`, { far: this.placeName(this.far) }), 'good');
     else { Audio.blip(); hud.toast(t('tale.new_goal', { goal: this.goalText() }), 'social'); }
@@ -132,14 +167,15 @@ export class MainStory {
     } catch (e) { reportFault(e, 'MainStory.far'); }
     return best ? { x: best.x, y: best.y, key: best.key, kind: best.kind, name: String(P.nameOf(best) || '') } : this.hamlet ? { ...this.hamlet } : null;
   }
-  endKey(pre) { return pre === 'tale3' ? `tale3.end.${this.choice === 'law' ? 'law' : 'hide'}` : `${pre}.end`; }
+  endKey(pre) { return pre === 'tale3' || pre === 'tale4' ? `${pre}.end.${this.choice === 'law' ? 'law' : 'hide'}` : `${pre}.end`; }
+  evening() { const h = this.game.days?.localHour; return Number.isFinite(h) && h >= EVENING[0] && h < EVENING[1]; }
   morning() { const h = this.game.days?.localHour; return Number.isFinite(h) && h >= NOTARY_H[0] && h < NOTARY_H[1]; }
   read(id) {
     if (!this.docs.includes(id)) { this.docs.push(id); this.game.onSave?.(); }
     return hud.say(t(`tale.doc.${id}.title`), t(`tale.doc.${id}`).split(' | '));
   }
   placeName(v) { return !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? t(`place.title.${v.kind}`, { name: v.name }) : v.name; }
-  get pre() { return this.three ? 'tale3' : this.two ? 'tale2' : 'tale'; }   // (the current chapter's text keys)
+  get pre() { return this.four ? 'tale4' : this.three ? 'tale3' : this.two ? 'tale2' : 'tale'; }   // (the current chapter's text keys)
   get names() { return { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light), far: this.placeName(this.far) }; }
   goalText() { return t(`${this.pre}.goal.${this.now}`, this.names); }
 
@@ -155,6 +191,7 @@ export class MainStory {
     }
     if (at === 'hamlet') return this.hamlet ? { x: this.hamlet.x, y: this.hamlet.y } : { x: CENTER.x, y: CENTER.y };
     if (at === 'far') return this.far ? { x: this.far.x, y: this.far.y } : { x: CENTER.x, y: CENTER.y };
+    if (at === 'plaza') return { x: CENTER.x, y: CENTER.y };
     return this.light ? { x: this.light.x, y: this.light.y } : { x: (DOCK.x0 + DOCK.x1) / 2, y: DOCK.y1 };
   }
   markWay() {
@@ -174,14 +211,19 @@ export class MainStory {
     const g = this.game, p = g.player;
     if (!this.on || Profile.server || !p || this.busy || (this.checkT -= dt) > 0) return;
     this.checkT = CHECK_S;
+    this.tendTomas();
     if (g.mode !== 'play' || g.busy || g.talk?.on || g.scene !== g.world || g.vehicles?.seat) return;   // (not at the wheel: a scene waits until you get out)
     if (!this.step) { this.maybeStart(); return; }
     if (this.step === 'done' && !this.step2) { if (g.time - this.sayT >= CH2_WAIT) this.go(this.here(TALKS[STEPS2[0]]) ? STEPS2[0] : this.after(STEPS2[0]), true); return; }   // (chapter 2, a little after the first)
     if (this.step2 === 'done' && !this.step3) { if (g.time - this.sayT >= CH2_WAIT) this.go(STEPS3[0], true); return; }   // (chapter 3, the same)
+    if (ON4 && this.step3 === 'done' && !this.step4) {   // (chapter 4, the same: its first step by the choice, or the next with somebody here)
+      if (g.time - this.sayT >= CH2_WAIT) { const L = this.list4, f = L[0]; this.go(!TALKS[f] || this.here(TALKS[f]) ? f : this.after(f), true); }
+      return;
+    }
     const now = this.now, G = AT_PLACE[now] && this.goal();
     if (!G) return;
-    if (now === 'notary' && (!this.morning() || g.time - this.sayT < NOTARY_WAIT)) { this.near = false; return; }   // (his coach: in the morning)
-    const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = AT_PLACE[now] === 'light' ? LIGHT_R : HAMLET_R;
+    if ((now === 'notary' || now === 'notary4') && (!this.morning() || g.time - this.sayT < NOTARY_WAIT)) { this.near = false; return; }   // (his coach: in the morning)
+    const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = AT_PLACE[now] === 'light' ? LIGHT_R : AT_PLACE[now] === 'plaza' ? PLAZA_R : HAMLET_R;
     if (d > r + 6) { this.near = false; return; }
     if (d > r || this.near) return;
     this.near = true;   // (once each time you come: walk away and back to be asked again)
@@ -218,6 +260,10 @@ export class MainStory {
       else if (step === 'workshop') await this.workshop();
       else if (step === 'account') await this.account();
       else if (step === 'notary') await this.notary();
+      else if (step === 'sister4') await this.sister4();
+      else if (step === 'notary4') await this.notary4();
+      else if (step === 'fetch') await this.fetch();
+      else if (step === 'plaza') await this.plaza();
     } catch (e) { reportFault(e, 'MainStory.scene'); } finally { this.busy = false; g.busy = false; this.near = true; }   // (near: walk away and back to be asked again)
   }
   // (chapter 3) Asking around the hamlet, the workshop, Tomás's side, and the notary's coach
@@ -250,6 +296,77 @@ export class MainStory {
     await hud.say(t('tale3.title'), t(`tale3.say.chose_${this.choice}`).split(' | '));
     this.go(this.after('notary'));
   }
+  // (chapter 4) Remedios in her hamlet, Valcárcel's coach again, Tomás fetched, the evening at the plaza
+  async sister4() {
+    const k = await hud.ask(t('tale4.sister.title'), t('tale4.sister.ask', this.names), [t('tale4.sister.knock'), t('tale4.sister.later')]);
+    if (k !== 0) return;
+    await hud.say(t('tale4.remedios'), t(`tale4.say.sister_${this.choice === 'law' ? 'law' : 'hide'}`, this.names).split(' | '));
+    this.go(this.after('sister4'));
+  }
+  async notary4() {
+    await hud.say(t('tale4.title'), t('tale4.say.notary_1').split(' | '));
+    await hud.say(t('tale3.valcarcel'), t('tale4.say.notary_2').split(' | '));
+    this.go(this.after('notary4'));
+  }
+  async fetch() {
+    const k = await hud.ask(t('tale4.fetch.title'), t(`tale4.fetch.ask_${this.choice === 'law' ? 'law' : 'hide'}`), [t('tale4.fetch.go'), t('tale4.fetch.later')]);
+    if (k !== 0) return;
+    await hud.say(t('tale3.tomas'), t('tale4.say.fetch', { name: this.game.player?.name || '' }).split(' | '));
+    this.go(this.after('fetch'));
+  }
+  async plaza() {
+    if (!this.evening()) { await hud.say(t('tale4.title'), [t('tale4.say.plaza_day')]); return; }
+    await hud.say(t('tale4.title'), t('tale4.say.plaza_1').split(' | '));
+    await hud.say(t('tale3.tomas'), t('tale4.say.plaza_2', { name: this.game.player?.name || '' }).split(' | '));
+    await this.read('last');
+    this.go('done');
+  }
+  // ---------- Tomás, seen (tale4): at his workshop spot in the far hamlet, home at the plaza in the evening ----------
+  // (where he is now, or null: the far hamlet by day from chapter 3 on until you fetch him; the plaza in the evening after)
+  tomasWhere() {
+    const g = this.game, h = g.days?.localHour ?? 12;
+    if (!ON4 || !this.three || !SHOWN3.has(this.step3)) return null;
+    const home = this.step4 === 'plaza' || this.step4 === 'done';
+    if (home) return h >= EVENING[0] && h < EVENING[1] ? 'plaza' : null;
+    return this.far?.key && h >= TOMAS_DAY[0] && h < TOMAS_DAY[1] ? 'far' : null;
+  }
+  tendTomas() {
+    const g = this.game, p = g.player, at = this.tomasWhere();
+    if (at && !this.tomas) { this.tomas = Object.assign(new Person({ x: CENTER.x, y: CENTER.y, look: TOMAS_LOOK }), { tale: true, shown: false }); this.tomasL = [this.tomas]; }
+    const T = this.tomas;
+    if (!T) return;
+    if (at !== this.tomasAt) {   // (moved: put where he stands, once)
+      this.tomasAt = at; T.shown = false;
+      const spot = at === 'plaza' ? [CENTER.x + 1.5, CENTER.y + 2.5] : at === 'far' ? this.workshopSpot() : null;
+      if (spot) { T.x = spot[0]; T.y = spot[1]; T.vx = T.vy = 0; T.shown = true; T.faceTo(0, 1); }
+    }
+    T.name = this.step3 === 'road' || this.step3 === 'folk' || this.step3 === 'workshop' ? t('tale4.tobias') : t('tale3.tomas');
+    if (T.shown && p && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 4) T.faceTo(dxOf(p.x, T.x), p.y - T.y);   // (he looks at you when you come close)
+  }
+  // (his workshop: the hamlet's fourth work spot if it has one, else a corner of its square; hamletfolk.js residentsOf's plan)
+  workshopSpot() {
+    const P = this.game.places, F = this.far;
+    let poi = null, L = null;
+    try { poi = P?.poiOf?.(F.key) || null; L = poi?.form && poi.kind === 'aldea' ? P.planOf(poi) : null; } catch (e) { reportFault(e, 'MainStory.tomas'); }
+    if (L?.work?.length > 3) return [L.work[3][0], L.work[3][1]];
+    const x = Math.floor(poi?.x ?? F.x), y = Math.floor(poi?.y ?? F.y), q = L?.q || 0, sq = [-3.0, -1.4];
+    const [a, b] = q === 1 ? [sq[1], -sq[0]] : q === 2 ? [-sq[0], -sq[1]] : q === 3 ? [-sq[1], sq[0]] : sq;
+    return [x + a, y + b];
+  }
+  entities(scene) { return ON4 && scene === this.game.world && this.tomas?.shown && !Profile.server ? this.tomasL : null; }
+  interact(p, sc) {
+    const T = this.tomas;
+    if (!ON4 || !T?.shown || sc !== this.game.world || this.busy || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > TOMAS_R) return null;
+    return { text: t('place.resident.talk', { name: T.name }), run: () => this.talkTomas() };
+  }
+  async talkTomas() {
+    const g = this.game, T = this.tomas, s3 = this.step3, s4 = this.step4;
+    const key = this.tomasAt === 'plaza' ? 'home' : s3 === 'road' || s3 === 'folk' || s3 === 'workshop' ? 'stranger' : s3 === 'account' || s3 === 'notary' ? 'wait'
+      : !s4 ? 'after' : s4 === 'fetch' ? 'ready' : `wait_${this.choice === 'law' ? 'law' : 'hide'}`;
+    g.busy = true; T.talking = true;
+    try { await hud.say(T.name, t(`tale4.tomas.${key}`, { name: g.player?.name || '', ...this.names }).split(' | '), { e: T }); }
+    catch (e) { reportFault(e, 'MainStory.talkTomas'); } finally { g.busy = false; T.talking = false; }
+  }
   // (chapter 2) The night watch at the cove: Marta and her lantern, and the envelope she has kept
   async cove() {
     if (!this.game.days.isNight()) { await hud.say(t('tale2.title'), [t('tale2.say.cove_day')]); return; }
@@ -275,6 +392,7 @@ export class MainStory {
     this.chapterHtml(out, 'tale', STEPS, DOCS1, this.step, P);
     if (this.two) this.chapterHtml(out, 'tale2', STEPS2, DOCS2, this.step2, P);   // (chapter 2 under chapter 1)
     if (this.three) this.chapterHtml(out, 'tale3', STEPS3, DOCS3, this.step3, P);   // (and chapter 3 under it)
+    if (this.four) this.chapterHtml(out, 'tale4', this.list4, DOCS4, this.step4, P);   // (and chapter 4, by the choice)
     return out.join('');
   }
   chapterHtml(out, pre, list, docs, step, P) {
@@ -323,3 +441,9 @@ talkStep('postmark', next2, 'tale2');
 // (chapter 3: the ledger to Ramiro, or Tomás's secret to Marta)
 talkStep('law', (c, S) => { S.go(S.after('law')); return 'end'; }, 'tale3');
 talkStep('hide', (c, S) => { S.go(S.after('hide')); return 'end'; }, 'tale3');
+// (chapter 4: the law office and the hearing, or the letters and Mora's word through Anselmo)
+talkStep('office', next2, 'tale4');
+talkStep('witness', next2, 'tale4');
+talkStep('hearing', (c, S) => { S.go(S.after('hearing')); return { modal: true, open: () => S.read('ruling') }; }, 'tale4');
+talkStep('letters', next2, 'tale4');
+talkStep('mora', (c, S) => { S.go(S.after('mora')); return { modal: true, open: () => S.read('withdrawal') }; }, 'tale4');
