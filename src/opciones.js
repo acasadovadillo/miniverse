@@ -138,8 +138,10 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null };
 // More weather (ROADMAP FASE 2 «Más tipos de clima», src/moreweather.js, time.js): masclima (?masclima=0: no hail or sleet, no weather by region or biome and no afternoon change: one weather a day for everybody, as before)
+// No resale for profit (ROADMAP FASE 3 «Economía realista», src/economy.js resaleCap): reventa (?reventa=0: what Rosa, the shops, your
+// business's customers and the trades give for a thing is as before, even above what a stall sells it for, and the old stall prices)
 // Mud and puddles (ROADMAP FASE 2, src/puddles.js, three/puddles3d.js): charcos (?charcos=0: no soil wetness lasting after the rain, no puddles drawn or felt, no splashes; vehicles lose grip only while it rains and horses are not slowed by wet ground, as before)
 // Night headlamps (ROADMAP FASE 2 «Faros de noche», src/carlights.js and src/three/carlights3d.js): faros (?faros=0: the headlamps only by hand with L, as before; one borrowed light at most and no stagecoach lamps lit)
 // The others' footsteps (ROADMAP FASE 2, src/othersteps.js): pasosajenos (?pasosajenos=0: the neighbours, children, travellers and other players walking near you are not heard, as before). Sound only, local

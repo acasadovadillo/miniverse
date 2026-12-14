@@ -6,6 +6,14 @@ import { RECIPES } from './recipes.js';
 import { RACES, RACE_IDS } from './horsebreeds.js';
 import { hooks, isFish, unitG, typicalG, freshK, stateOf } from './catch.js';
 import { sellCoins, buyCoins, refillCoins } from './prices.js';
+import { apagada } from './opciones.js';
+
+// No resale for profit (ROADMAP FASE 3 «Economía realista»; ?reventa=0: the old prices, below): what an NPC gives for a thing
+// is always below the least it can be bought for at any stall, so nothing bought is worth selling again (resaleCap). A few stall
+// prices go up with it (fair()), where the old one sat below what the thing is worth when made, caught or raised: the hamlets'
+// fish, fine wool, felt and goat's cheese and milk, Anselmo's beer and dice
+export const RESALE_ON = !apagada('reventa');
+const fair = (was, now) => (RESALE_ON ? now : was);
 
 const BASE = {
   madera: 2, piedra: 2, fibra: 2, carbon: 6, cobre: 10, hierro: 18, oro: 40, bellota: 5, pina: 5,
@@ -89,7 +97,7 @@ export const SHOPS = {
   },
   anselmo: {
     title: 'Taberna de Anselmo', hours: [10, 26],
-    stock: [{ id: 'cerveza', price: 45 }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: 40 }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }],
+    stock: [{ id: 'cerveza', price: fair(45, 50) }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: fair(40, 85) }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }],
   },
   bruno: {
     title: 'Herrería de Bruno', hours: [8, 17],
@@ -128,8 +136,8 @@ export const SHOPS = {
   },
   // The traders of the hamlets, by what each lives on (explore.js, shopOf; the farmers' is the trader of always, 'viajero'). Each hamlet
   // has its own prices
-  hamlet_fishing: { hours: [7, 21], stock: [{ id: 'cana', price: 150 }, { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'sardina', price: 60 }, { id: 'trucha', price: 110 }, { id: 'salt', price: 8 }, { id: 'cuerda', price: 14 }, { plan: 'barca', price: 480 }] },
-  hamlet_shepherds: { hours: [7, 21], stock: [{ id: 'lana', price: 60 }, { id: 'lana_fina', price: 110 }, { id: 'queso', price: 120 }, { id: 'queso_cabra', price: 140 }, { id: 'leche_cabra', price: 45 }, { id: 'fieltro', price: 90 }, { id: 'cuero', price: 70 }, { id: 'heno', price: 12 }, { id: 'lasso', price: 90 }, { id: 'caballo', price: 2600 }] },
+  hamlet_fishing: { hours: [7, 21], stock: [{ id: 'cana', price: 150 }, { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'sardina', price: fair(60, 380) }, { id: 'trucha', price: fair(110, 700) }, { id: 'salt', price: 8 }, { id: 'cuerda', price: 14 }, { plan: 'barca', price: 480 }] },
+  hamlet_shepherds: { hours: [7, 21], stock: [{ id: 'lana', price: 60 }, { id: 'lana_fina', price: fair(110, 220) }, { id: 'queso', price: 120 }, { id: 'queso_cabra', price: fair(140, 160) }, { id: 'leche_cabra', price: fair(45, 50) }, { id: 'fieltro', price: fair(90, 200) }, { id: 'cuero', price: 70 }, { id: 'heno', price: 12 }, { id: 'lasso', price: 90 }, { id: 'caballo', price: 2600 }] },
   hamlet_woodcutters: { hours: [7, 21], stock: [{ id: 'madera', price: 9 }, { id: 'tablas', price: 6 }, { id: 'carbon', price: 14 }, { id: 'hacha_hierro', price: 380 }, { id: 'bellota', price: 8 }, { id: 'semilla_manzano', price: 85 }, { id: 'cuerda', price: 14 }, { id: 'antorcha', price: 12 }, { plan: 'wheelbarrow', price: 220 }] },
   hamlet_miners: { hours: [7, 21], stock: [{ id: 'antorcha', price: 10 }, { id: 'cuerda', price: 14 }, { id: 'pico_hierro', price: 380 }, { id: 'pala_hierro', price: 380 }, { id: 'carbon', price: 14 }, { id: 'piedra', price: 5 }, { id: 'lingote_cobre', price: 80 }, { id: 'lingote_hierro', price: 150 }, { id: 'pocion', price: 120 }] },
   dani: {
@@ -138,3 +146,41 @@ export const SHOPS = {
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },
 };
+
+// ---------- no resale for profit ----------
+// The discounts that lower a stall's price (ui/shop.js discount): the reputation's (k, the buyer's own: reputation.js buyFactor),
+// Rosa's to a friend (flags.descuento) and a hamlet's, the cheapest of them (explore.js openShop: 0.85 to 1.15)
+export const ROSA_DISCOUNT = 0.9;
+const HAMLET_LOW = 0.85;
+let stallLows = null;   // id → [Rosa's price, the hamlets' least, the other stalls' least], before any discount
+// The least one can be bought for at any stall, with those discounts, rounded as the shop rounds (Infinity: no stall sells it).
+// The pedlar's goods are left out: they change by the day and always cost more than buyPrice (travellers.js goodsOf)
+export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
+  if (!stallLows) {   // (once, at the first sale: by then explore.js has added the hamlets' trader, SHOPS.viajero)
+    stallLows = new Map();
+    for (const [sid, S] of Object.entries(SHOPS)) {
+      if (sid === 'pedlar') continue;
+      const i = sid === 'rosa' ? 0 : sid === 'viajero' || sid.startsWith('hamlet_') ? 1 : 2;
+      for (const e of S.stock) {
+        if (!e.id || e.refill || !ITEMS[e.id]) continue;
+        const L = stallLows.get(e.id) || [Infinity, Infinity, Infinity];
+        L[i] = Math.min(L[i], e.price ?? buyPrice(e.id));
+        stallLows.set(e.id, L);
+      }
+    }
+  }
+  const L = stallLows.get(id);
+  return L ? Math.min(Math.round(L[0] * k * rosaK), Math.round(L[1] * k * HAMLET_LOW), Math.round(L[2] * k)) : Infinity;
+}
+// The first price no NPC pays for one of that stack (s, optional): the least it is sold for; a fish's by its weight (a stall's
+// is a typical one: catch.js stamp)
+export function resaleLine(id, s, k = 1, rosaK = ROSA_DISCOUNT) {
+  const low = lowestBuyPrice(id, k, rosaK);
+  return low !== Infinity && s && isFish(id) ? Math.max(1, Math.floor(low * unitG(s) / typicalG(id))) : low;
+}
+// What an NPC gives for one, at most: p (what it would give else), held below that line (0: nothing)
+export function resaleCap(id, p, s, k = 1, rosaK = ROSA_DISCOUNT) {
+  if (!RESALE_ON || !(p > 0)) return p;
+  const line = resaleLine(id, s, k, rosaK);
+  return line === Infinity ? p : Math.max(0, Math.min(p, line - 1));
+}

@@ -8,7 +8,7 @@
 // The customers are the neighbours (routines.js says when they are free) and two travellers nobody sees
 import { ITEMS, CROPS, FISH } from './items.js';
 import { RECIPES } from './recipes.js';
-import { SHOPS, priceOf, buyPrice, stackPrice } from './economy.js';
+import { SHOPS, priceOf, buyPrice, stackPrice, RESALE_ON, resaleLine } from './economy.js';
 import { stateOf } from './catch.js';
 import { freeSlots, mealSlots, dayKind, idNum } from './routines.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
@@ -75,8 +75,13 @@ export function wantOf(npc, s) {
 }
 // What the village's own stalls sell, nobody pays as much for anywhere else: the first price nobody pays (a fifth less than the
 // stall's, so what is bought there, with every discount, is never worth selling again; or over what Rosa would give)
-const stalls = new Map();
-export function stallPrice(id) {
+// With no resale for profit (economy.js, ?reventa=0 as before): a tenth below the least it is sold for at any stall, with every
+// discount there is (the best reputation's, Rosa's, a hamlet's; one of that stack s: a fish by its weight), and no floor at what
+// Rosa would give: nothing bought anywhere is sold here for as much
+let best;   // (the best reputation's buy factor, read once in a function: reputation.js is in a cycle)
+const stalls = new Map(), bestBuy = () => (best ??= Math.min(...REP_LEVELS.map(l => l.buy)));
+export function stallPrice(id, s) {
+  if (RESALE_ON) { const line = resaleLine(id, s, bestBuy()); return line === Infinity ? line : Math.floor(line * 0.9); }
   if (!stalls.size) for (const S of Object.values(SHOPS)) for (const e of S.stock) if (e.id) { const p = e.price ?? buyPrice(e.id); stalls.set(e.id, Math.min(stalls.get(e.id) ?? Infinity, p)); }
   const p = stalls.get(id);
   return p === undefined ? Infinity : Math.max(Math.floor(p * 0.8), priceOf(id) + 1);
@@ -88,10 +93,10 @@ export const unitPrice = s => Math.max(1, Math.round(stackPrice(s) * (s.m || PCT
 // The price most of them find fair: at it, half of those who want one take it at least
 export function fairOf(rec, s) {
   const L = Object.keys(PEOPLE).filter(id => !PEOPLE[id].fixed && !PEOPLE[id].law), w = L.reduce((t, id) => t + worthOf(rec, id, s), 0) / L.length;
-  return Math.max(1, Math.round(Math.min(w * 1.1, stallPrice(s.id) - 1)));
+  return Math.max(1, Math.round(Math.min(w * 1.1, stallPrice(s.id, s) - 1)));
 }
 const MEAL_K = 1.3;   // (hungry and served at a table, a dish is worth more)
-export const chanceAt = (worth, price, id) => (price >= stallPrice(id) ? 0 : Math.max(0, Math.min(1, 1.8 - price / worth)));
+export const chanceAt = (worth, price, id, s) => (price >= stallPrice(id, s) ? 0 : Math.max(0, Math.min(1, 1.8 - price / worth)));
 // How many of a kind a day, in one business
 export const dayCap = price => Math.max(1, Math.ceil(9 / Math.sqrt(Math.max(1, price))));
 
@@ -174,7 +179,7 @@ export function serve(rec, v, { cap, seats = Infinity, roll = k => dice(v.day, v
     for (const x of L) { t -= x[2]; if (t < 0) { e = x; break; } }
     if (!e) return;
     const [lot, s, , p] = e;
-    if (roll(k * 4 + 1) >= chanceAt(worthOf(rec, v.npc, s) * (v.meal ? MEAL_K : 1), p, s.id)) return;
+    if (roll(k * 4 + 1) >= chanceAt(worthOf(rec, v.npc, s) * (v.meal ? MEAL_K : 1), p, s.id, s)) return;
     if (p > purse && roll(k * 4 + 2) >= purse / p) return;   // (they seldom spend as much)
     const most = Math.min(s.n, dayCap(priceOf(s.id)) - (rec.sold.c[s.id] || 0)), n = Math.max(1, Math.min(most, p * 2 <= purse && roll(k * 4 + 3) < 0.45 ? 2 : 1)), coins = p * n;
     purse = Math.max(0, purse - coins);

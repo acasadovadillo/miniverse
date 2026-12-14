@@ -4,6 +4,7 @@
 // nuevos, y tú ganas experiencia. Es de cada uno, como la amistad.
 import { ITEMS } from './items.js';
 import { roll } from './xp.js';
+import { RESALE_ON, ROSA_DISCOUNT, lowestBuyPrice, resaleCap, priceOf } from './economy.js';
 
 export const RANKS = ['novato', 'aprendiz', 'oficial', 'experto', 'maestro'];
 const NEED = [0, 10, 70, 150, 250];   // la experiencia de oficio que hace falta para cada rango
@@ -48,12 +49,22 @@ export class Trades {
     if (f.trade.day !== today) { f.trade.day = today; f.trade.uses = {}; }   // (cada día vuelven)
     return f.trade;
   }
+  // What a trade asks for: with no resale for profit (economy.js, ?reventa=0 as before), what you give, when a stall sells it, never
+  // costs less to buy than what you get sells for (6 ropes or 20 boards for an emerald did): then as many more as it takes
+  giveOf(t) {
+    if (!RESALE_ON || t.give.length !== 1) return t.give;
+    const g = this.game, k = g.rep?.buyFactor() ?? 1, sk = g.rep?.sellFactor() ?? 1, rk = g.neighbors?.flags?.descuento ? ROSA_DISCOUNT : 1;
+    const [[id, n]] = t.give, low = lowestBuyPrice(id, k, rk);
+    if (low === Infinity) return t.give;
+    const worth = t.get.reduce((v, [gid, m]) => v + resaleCap(gid, Math.round(priceOf(gid) * sk), null, k, rk) * m, 0);
+    return low * n > worth ? t.give : [[id, Math.floor(worth / low) + 1]];
+  }
   // Los tratos que ofrece ahora: [{ i, t, text, left, why }] (why: por qué no se puede, o null)
   offers(id, f) {
     const s = this.state(f), rank = rankOf(s.xp), inv = this.game.inv;
     return (TRADES[id] || []).map((t, i) => ({ i, t })).filter(o => o.t.rank <= rank).map(({ i, t }) => {
-      const left = t.uses - (s.uses[i] || 0), short = t.give.find(([gid, n]) => !inv.infinite && inv.count(gid) < n);
-      return { i, t, left, text: `${list(t.give)} → ${list(t.get)}${left > 0 ? '' : ' (agotado hoy)'}`, why: left <= 0 ? 'Por hoy ya no: vuelve mañana' : short ? `Te falta ${ITEMS[short[0]].name.toLowerCase()}` : null };
+      const give = this.giveOf(t), left = t.uses - (s.uses[i] || 0), short = give.find(([gid, n]) => !inv.infinite && inv.count(gid) < n);
+      return { i, t, give, left, text: `${list(give)} → ${list(t.get)}${left > 0 ? '' : ' (agotado hoy)'}`, why: left <= 0 ? 'Por hoy ya no: vuelve mañana' : short ? `Te falta ${ITEMS[short[0]].name.toLowerCase()}` : null };
     });
   }
   // Hacer un trato. Devuelve el texto que dice el vecino (o por qué no se puede)
@@ -61,7 +72,7 @@ export class Trades {
     const g = this.game, s = this.state(f), inv = g.inv;
     if (o.why) return o.why;
     const before = rankOf(s.xp);
-    for (const [gid, n] of o.t.give) inv.remove(gid, n);
+    for (const [gid, n] of o.give || o.t.give) inv.remove(gid, n);
     for (const [gid, n] of o.t.get) { const left = inv.add(gid, n); if (left) g.gather.throwOut(gid, left); }
     s.uses[o.i] = (s.uses[o.i] || 0) + 1;
     s.xp += o.t.xp;
