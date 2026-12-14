@@ -19,19 +19,32 @@
 // people: how well the near people are drawn: 'performance', 'balanced' or 'quality' (three/mh/tiers.js; read each frame)
 // blood (Plan G §5.3, §8): wounded animals' trails are drawn with a muted red; off, scuffed soil instead (no red). Only
 // on this device (not in the save); three/tracks3d.js reads Settings.v.blood and fieldhud.js says "scuffed" with it off
+// The options menu (ROADMAP FASE 6; ?opcionesmenu=0: none of these, as before): viewDist ('near', 'normal', 'far': how far the
+// haze lets you see, GFX.viewK, three/engine.js), fpsCap (0: unlimited, 30 or 60: game.js draws no more often, GFX.frameMs),
+// lookSens (0.1..2: the mouse's and the finger's camera, CAM.sens) and invertY (CAM.invY: camera.js lookBy, mobile.js), voices
+// (the voices & ambience bus: murmurs, laughs, birds, crickets and the ambience beds; Audio.setVolumes; in the save with the
+// volumes). The graphics preset has no field: it sets scale, people and viewDist at once (PRESETS) and reads back from them
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { useLangSetting } from './i18n.js';
 import { applySkin, applyRouteColour } from './ui/skin.js';
 import { CAM } from './camera.js';
+import { apagada } from './opciones.js';
 
 const KEY = 'pueblo-brotes:ajustes';
-const VOLUMES = ['master', 'music', 'sfx', 'musicOn', 'musicMode'];
+const VOLUMES = ['master', 'music', 'sfx', 'voices', 'musicOn', 'musicMode'];
+const MENU = !apagada('opcionesmenu');
+export const VIEW_K = { near: 0.7, normal: 1, far: 1.25 };
+export const FPS_CAPS = [30, 60, 0];
+// The graphics presets: what each sets (ui/settings.js shows «Custom» when the three do not match one)
+export const PRESETS = { low: { scale: 3, people: 'performance', viewDist: 'near' }, medium: { scale: 'auto', people: 'balanced', viewDist: 'normal' }, high: { scale: 1, people: 'quality', viewDist: 'far' } };
+// What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
+export const GFX = { viewK: 1, frameMs: 0 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
   prompts: 'object', feed: 'all', blipSize: 'm', routeCol: 'mine', hints: true, remarks: true, camera: 'shoulder', shake: true,
-  carBack: true, people: 'balanced', mouseCam: false });
+  carBack: true, people: 'balanced', mouseCam: false, voices: 1, viewDist: 'normal', fpsCap: 0, lookSens: 1, invertY: false });
 export const Settings = {
   v: { ...DEFAULTS },
   load() {
@@ -47,6 +60,18 @@ export const Settings = {
   },
   // The music mode in use: anything but 'calm' (an old save, a hand-edited value) is 'dynamic'
   get musicMode() { return this.v.musicMode === 'calm' ? 'calm' : 'dynamic'; },
+  // The graphics preset that matches scale, people and viewDist now, or null (custom)
+  get preset() {
+    const v = this.v, vd = VIEW_K[v.viewDist] ? v.viewDist : 'normal', pp = ['performance', 'quality'].includes(v.people) ? v.people : 'balanced';
+    for (const [id, P] of Object.entries(PRESETS)) if (String(P.scale) === String(v.scale ?? 'auto') && P.people === pp && P.viewDist === vd) return id;
+    return null;
+  },
+  setPreset(id) {
+    if (!PRESETS[id]) return;
+    Object.assign(this.v, PRESETS[id]);
+    this.store();
+    this.apply();
+  },
   // The language: 'auto', 'en' or 'es' (i18n.js reads it at startup; here it is saved and switched without reloading)
   setLang(v) { this.set('lang', v); return useLangSetting(v); },
   store() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch { /* no pasa nada */ } },
@@ -62,7 +87,12 @@ export const Settings = {
     const v = this.v;
     CAM.view = v.camera === 'high' ? 'high' : 'shoulder';
     CAM.mouse = !!v.mouseCam;   // (the mouse camera: camera.js aimCenter)   // (the third person's camera: camera.js)
-    Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx });
+    const sens = +v.lookSens, voices = +v.voices;
+    CAM.sens = MENU && sens >= 0.1 && sens <= 2 ? sens : 1;
+    CAM.invY = MENU && v.invertY === true;
+    GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
+    GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
+    Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx });   // (off: as loud as the effects, as before)
     Music.enabled = v.musicOn;
     Music.calm = this.musicMode === 'calm';
     Audio.menuSounds = v.menuSfx !== false;

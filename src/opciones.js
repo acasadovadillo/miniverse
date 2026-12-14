@@ -145,7 +145,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, opcionesmenu: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
@@ -242,6 +242,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // engine, tyres and lamps break and wear apart, and a mechanic's workshop to mend them: carparts.js, workshop.js)
 // ROADMAP FASE 5 «10 animals»: aves2 (?aves2=0: no golden eagles soaring over the mountains and pines nor parrot flocks in warm
 // woods, none drawn or heard, as before; src/aves2.js, three/aves3d.js). Local only
+// ROADMAP FASE 6 «Menú de opciones»: opcionesmenu (?opcionesmenu=0: the settings as before: no graphics preset, view distance, frame cap,
+// look sensitivity, invert Y nor voices & ambience volume; those rows hidden and their values unused: settings.js, ui/settings.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?
