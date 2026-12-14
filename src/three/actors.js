@@ -167,6 +167,7 @@ const BRUSH = '\u0001brush';
 // pane or a tile; plans.js siteGesture. Not items: the hammer is what is held)
 const SAW = '\u0001saw', TROWEL = '\u0001trowel', BARE = '\u0001bare';
 const SITE_HAND = { saw: SAW, trowel: TROWEL, tie: BARE, fit: BARE };
+const NO_TOOL = { held: null, swing: 0 };   // (a trade's tool put down: trades3d.js)
 const SITE_MODEL = { [SAW]: sawModel, [TROWEL]: trowelModel, [BARE]: () => null };
 const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // cada cuánto se posan los huesos en cada nivel (3: fuera de la vista)
 const LOD_PX = [60, 72];                   // de lejos por debajo de 60 px; de cerca otra vez por encima de 72
@@ -1588,7 +1589,8 @@ export class Actors {
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
     if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
-    else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js)
+    else if (e.tool) this.hold(m, e.tool, dt);   // (a hired hand's hammer: works.js; a neighbour's at their trade: trades3d.js)
+    else if (m.holding || m.anim) this.hold(m, NO_TOOL, dt);   // (the tool put down: the hand let go, the stroke ended)
     // (climbing a builder's ladder: hand over hand, entities.js climbing)
     if (e.climbing && !m.anim) { const t = performance.now() / 1000 * 6; for (let i = 0; i < 2; i++) { const s = Math.sin(t + i * Math.PI); P.arms[i].rotation.x = -2.35 + 0.4 * s; P.arms[i].rotation.z = 0; if (P.fore) P.fore[i].rotation.x = -0.55 - 0.35 * s; } }
     const casting = m.anim?.kind === 'lanzar' ? P.arms[P.toolArm].rotation.x : null;
@@ -2206,6 +2208,14 @@ const GESTURES = {
   trowel: { dur: GESTURE_DUR.trowel, arm: [[0, 0], [0.25, -0.45], [0.45, -0.55], [0.62, -1.05], [0.8, -0.95], [1, 0]], twist: [[0, 0], [0.25, 0.3], [0.62, -0.2], [0.8, 0.22], [1, 0]], lean: [[0, 0], [0.25, 0.3], [0.62, 0.2], [1, 0]], tilt: [[0, 0], [0.25, 0.9], [0.45, 0.3], [0.62, 1.2], [0.8, 1.0], [1, 0]], fore: [[0, -0.1], [0.25, -0.9], [0.62, -0.3], [1, -0.1]] },
   tie: { dur: GESTURE_DUR.tie, arm: [[0, 0], [0.3, -2.25], [0.5, -1.85], [0.62, -2.15], [0.8, -1.7], [1, 0]], side: [[0, 0], [0.3, -0.2], [0.5, 0.25], [0.8, -0.1], [1, 0]], twist: [[0, 0], [0.3, -0.15], [0.62, 0.2], [1, 0]], fore: [[0, -0.1], [0.3, -0.5], [0.5, -1.1], [0.8, -0.4], [1, -0.1]] },
   fit: { dur: GESTURE_DUR.fit, arm: [[0, 0], [0.35, -1.35], [0.55, -1.5], [0.7, -1.4], [1, 0]], fore: [[0, -0.1], [0.35, -0.85], [0.55, -0.12], [0.7, -0.2], [1, -0.1]], lean: [[0, 0], [0.55, 0.12], [1, 0]], tilt: [[0, 0], [0.35, -0.3], [0.55, 0.2], [1, 0]] },
+  // (the trades at their posts, three/trades3d.js: the hammer up by the head and down on the anvil before the belt, leaning
+  // over it; a thing reached down and set on the counter; the forearm up before the chest, the hand turning round the mug it
+  // rubs; a line pulled up from the hands low before the body, twice; small dabs at a canvas at shoulder height)
+  anvil: { dur: GESTURE_DUR.anvil, arm: [[0, 0], [0.34, -1.95], [0.55, -0.42], [0.66, -0.55], [1, 0]], fore: [[0, -0.1], [0.34, -1.25], [0.55, -0.35], [1, -0.1]], twist: [[0, 0], [0.34, -0.12], [0.55, 0.06], [1, 0]], lean: [[0, 0], [0.34, 0.02], [0.55, 0.18], [1, 0]], tilt: [[0, 0], [0.34, -0.4], [0.55, 0.3], [1, 0]] },
+  arrange: { dur: GESTURE_DUR.arrange, arm: [[0, 0], [0.3, -1.0], [0.55, -0.82], [0.75, -0.95], [1, 0]], fore: [[0, -0.1], [0.3, -0.65], [0.55, -0.2], [1, -0.1]], lean: [[0, 0], [0.4, 0.22], [0.75, 0.16], [1, 0]], side: [[0, 0], [0.3, 0.14], [0.75, -0.1], [1, 0]], tilt: [[0, 0], [0.55, 0.35], [1, 0]] },
+  polish: { dur: GESTURE_DUR.polish, arm: [[0, 0], [0.15, -0.7], [0.35, -0.85], [0.55, -0.7], [0.75, -0.85], [0.9, -0.72], [1, 0]], fore: [[0, -0.1], [0.15, -1.45], [0.9, -1.45], [1, -0.1]], side: [[0, 0], [0.35, 0.1], [0.55, -0.06], [0.75, 0.1], [1, 0]], tilt: [[0, 0], [0.2, 0.45], [0.45, 0.1], [0.7, 0.45], [1, 0]] },
+  mend: { dur: GESTURE_DUR.mend, arm: [[0, 0], [0.22, -0.6], [0.45, -1.0], [0.6, -0.65], [0.8, -0.95], [1, 0]], fore: [[0, -0.1], [0.22, -1.35], [0.45, -0.75], [0.6, -1.3], [0.8, -0.8], [1, -0.1]], lean: [[0, 0], [0.25, 0.14], [0.8, 0.12], [1, 0]], side: [[0, 0], [0.45, 0.22], [0.8, 0.18], [1, 0]] },
+  paint: { dur: GESTURE_DUR.paint, arm: [[0, 0], [0.3, -1.2], [0.48, -1.36], [0.62, -1.22], [0.78, -1.34], [1, 0]], fore: [[0, -0.1], [0.3, -0.55], [0.48, -0.22], [0.62, -0.5], [0.78, -0.24], [1, -0.1]], side: [[0, 0], [0.48, -0.08], [0.78, 0.07], [1, 0]], tilt: [[0, 0], [0.48, 0.25], [1, 0]] },
 };
 // The axe into a trunk (plan U review): up over the head with the elbow bent, down close to the body, and the arm and the
 // wrist straightened out at the blow (HIT_K 0.6) so the blade bites the trunk's face at the waist or the chest, s m ahead
