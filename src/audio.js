@@ -172,6 +172,23 @@ const VOICES = {
     for (let i = 0; i < n; i++) note(out, t0 + 0.5 + i * rr(0.15, 0.2), 0.11, 'sawtooth', [[0, 1100 - i * 40], [0.4, 1250 - i * 50], [1, 850 - i * 40]], 0.16 * (1 - i * 0.12), { fm: [[1500, 3], [3000, 5]], atk: 0.01 });
   },
 };
+// The eagles and parrots of src/aves2.js (?aves2=0: none)
+Object.assign(VOICES, {
+  // A golden eagle: not a scream, a thin high yelping «kyee-kyee», three to six, a little hoarse
+  eagle(out, t0) {
+    const n = 3 + Math.floor(Math.random() * 4), f0 = rr(1500, 1700);
+    for (let i = 0; i < n; i++) note(out, t0 + i * rr(0.22, 0.3), rr(0.13, 0.17), 'triangle', [[0, f0 * 0.85], [0.3, f0], [1, f0 * 0.78]], 0.2 * (1 - i * 0.08), { fm: [[f0, 4], [f0 * 2.1, 6]], vib: [30, 25], atk: 0.015 });
+  },
+  // A parrot: a harsh rasping squawk, or (perched, at ease) a chatter of short notes and a whistle; scared, loud screeches
+  parrot(out, t0, scared) {
+    const n = scared ? 2 + Math.floor(Math.random() * 2) : 1;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * rr(0.25, 0.35), f = rr(1100, 1500);
+      note(out, t, rr(0.18, 0.3), 'sawtooth', [[0, f], [0.35, f * 1.5], [1, f * 1.05]], scared ? 0.26 : 0.2, { fm: [[1800, 2, 2400], [3200, 4]], am: rr(55, 80), atk: 0.012 });
+    }
+    if (!scared && Math.random() < 0.4) for (let i = 0; i < 3; i++) note(out, t0 + 0.4 + i * 0.12, 0.08, 'sine', [[0, rr(1900, 2300)], [1, rr(2400, 2900)]], 0.12, { atk: 0.01 });
+  },
+});
 
 // ---- The night's creatures (Audio.monster, src/monstersounds.js): skeletons, slimes and bats ----
 // A click of noise at t into out: f Hz through a bandpass of Q q, d s long, at v (a bone on a bone, a drop, a crack)

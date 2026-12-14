@@ -12,6 +12,8 @@ import { wrapX, dxOf, distOf } from './world/planet.js';
 import { Audio } from './audio.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
+import { apagada } from './opciones.js';
+import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their table and their 'soar' and 'perch' modes)
 
 // mode: how it moves; biomes: where it is found; hours: when (local); max: the most near one player; group: how many come
 // together; near: how far from the player they appear (m); gone: past this from everybody they go; fear: how near a
@@ -22,6 +24,7 @@ export const SMALL = {
   gull: { mode: 'fly', biomes: [B.BEACH], hours: [6, 21], max: 2, group: [3, 6], near: [18, 45], gone: 110,
     fear: 7, creep: 4, walk: 0.45, fly: 7.5, alt: [6, 15], ring: [7, 16], r: 0.2, cry: [7, 20], cryR: 45 },
 };
+if (!apagada('aves2')) Object.assign(SMALL, AVES2);   // (?aves2=0: no eagles nor parrots, as before)
 const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9] };   // (a flock's rhythm)
@@ -42,6 +45,8 @@ export class Fauna2 {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i];
       if (this.far(a.x, a.y, SMALL[a.kind].gone, who)) { this.drop(i); continue; }
+      const X = MOVES2[a.mode];   // (aves2.js)
+      if (X) { X.step(this, a, dt, who, p); continue; }
       if (a.mode === 'hop') this.hop(a, dt, who); else this.fly(a, dt, who, p);
     }
     for (let i = this.flocks.length - 1; i >= 0; i--) {
@@ -78,6 +83,7 @@ export class Fauna2 {
     for (const kind in SMALL) {
       const K = SMALL[kind];
       if (h < K.hours[0] || h >= K.hours[1]) continue;
+      if (MOVES2[K.mode]) { const r = within(K.near); MOVES2[K.mode].spawn(this, kind, K, wrapX(p.x + Math.cos(ang) * r), p.y + Math.sin(ang) * r); continue; }   // (aves2.js)
       if (K.mode === 'fly' ? this.flocks.length >= K.max || info.snow : this.count(kind) >= K.max) continue;
       const r = within(K.near), x = wrapX(p.x + Math.cos(ang) * r), y = p.y + Math.sin(ang) * r;
       if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
@@ -234,11 +240,12 @@ export class Fauna2 {
   }
   // (for the console and F3) how many of each are about
   summary() { const o = {}; for (const a of this.list) o[a.kind] = (o[a.kind] || 0) + 1; return o; }
-  // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach)
+  // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near)
   bring(kind = 'rabbit') {
     const p = this.game.player, K = SMALL[kind];
     if (!p || !K) return 0;
     const before = this.list.length;
+    if (MOVES2[K.mode]) { MOVES2[K.mode].spawn(this, kind, K, p.x, p.y, true); return this.list.length - before; }   // (an eagle over you, parrots in a tree near: aves2.js)
     for (let i = 0; i < 40 && this.list.length === before; i++) {
       const ang = Math.random() * 6.28, r = K.mode === 'fly' ? Math.random() * 60 : within([8, 16]), x = wrapX(p.x + Math.cos(ang) * r), y = p.y + Math.sin(ang) * r;
       if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);

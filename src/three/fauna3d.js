@@ -7,6 +7,7 @@ import { tintMats } from './tints.js';
 import { mergeParts, paint } from './geo.js';
 import { nearX } from '../world/planet.js';
 import { WATER_Y } from '../world/biomes.js';
+import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js)
 
 const CAP = { rabbit: 24, gull: 32 };          // (the most drawn of each)
 const CULL = { rabbit: 55, gull: 130 }, FLAP = 45;
@@ -67,15 +68,18 @@ export class Fauna3D {
   build() {
     const mat = tintMats().paint, mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
     this.meshes = { rabbit: mk(rabbitGeo(), CAP.rabbit), gull: mk(gullGeo(), CAP.gull), wing: mk(wingGeo(), CAP.gull * 2) };
+    this.aves = new Aves3D(this.group, mat);
   }
   update(game, scene) {
     const F = game.fauna2, list = F && scene === game.world && game.player ? F.list : null;
-    if (!list?.length) { if (this.meshes && (this.meshes.rabbit.count || this.meshes.gull.count)) for (const k in this.meshes) this.meshes[k].count = 0; return; }
+    if (!list?.length) { if (this.meshes && (this.meshes.rabbit.count || this.meshes.gull.count)) for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); return; }
     if (!this.meshes) this.build();
     const { rabbit, gull, wing } = this.meshes, p = game.player, view = this.view;
     let nr = 0, ng = 0, nw = 0;
+    this.aves.begin();
     for (const a of list) {
       const x = nearX(a.x, p.x), d = Math.hypot(x - p.x, a.y - p.y);
+      if (this.aves.has(a.kind)) { this.aves.put(a, x, d, view, scene); continue; }
       if (d > CULL[a.kind]) continue;
       const ground = view.groundY(scene, x, a.y);
       if (a.kind === 'rabbit') {
@@ -97,6 +101,7 @@ export class Fauna3D {
         wing.setMatrixAt(nw++, W.premultiply(M));
       }
     }
+    this.aves.end();
     rabbit.count = nr; gull.count = ng; wing.count = nw;
     rabbit.instanceMatrix.needsUpdate = gull.instanceMatrix.needsUpdate = wing.instanceMatrix.needsUpdate = true;
   }
