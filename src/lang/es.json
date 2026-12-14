@@ -7467,5 +7467,9 @@
  "gui.settings.desc.grading": "Cuánto sigue el color a la hora y al tiempo: atardeceres cálidos, noches azuladas, lluvia y niebla más grises. Sin ella se ven los colores tal cual; no cuesta nada en ningún caso.",
  "gui.settings.row.preset.auto": "Auto",
  "gui.settings.row.preset.auto_now": "Auto ({level})",
- "gui.settings.desc.preset_auto": "Auto elige el nivel según los fotogramas por segundo que mide mientras juegas: baja cuando le cuesta y sube cuando le sobra (en el móvil, nunca por encima de Alta)."
+ "gui.settings.desc.preset_auto": "Auto elige el nivel según los fotogramas por segundo que mide mientras juegas: baja cuando le cuesta y sube cuando le sobra (en el móvil, nunca por encima de Alta).",
+ "tale4.job.lapsed": "Lo de {item}, {name}: pasó la semana, y no pasa nada. Ya me apañé. | Pásate por el embarcadero otro día; siempre hay algo.",
+ "tale4.job.lapsed_oar": "Veo que el remo sigue contigo. Dámelo, ya lo llevo yo a {place} cuando cambie el tiempo. | Gracias de todos modos, {name}.",
+ "tale4.job.lapsed_oar_none": "Se perdió el remo de {place}, ¿eh? No importa. Los remos flotan; ya aparecerá por algún lado.",
+ "gui.settings.auto_step": "Calidad: {level}"
 }
