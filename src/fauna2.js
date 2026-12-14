@@ -250,7 +250,8 @@ export class Fauna2 {
   // (for the console and F3) how many of each are about
   summary() { const o = {}; for (const a of this.list) o[a.kind] = (o[a.kind] || 0) + 1; return o; }
   // (for the console) bring some now, round the player: kind 'rabbit' or 'gull' (gulls only where there is a beach), 'eagle' or 'parrot' (in a tree near),
-  // 'fish' or 'dolphin' (in the water near / the open sea), 'monkey' (in a tree near)
+  // 'fish' or 'dolphin' (in the water near / the open sea), 'monkey' (in a tree near); 'frog' (swamp, by water), 'seal' (ice or snow,
+  // by water), 'arctic_fox' (ice or snow), 'ibex' (rocky mountain): only where they live, src/reptiles.js
   bring(kind = 'rabbit') {
     const p = this.game.player, K = SMALL[kind];
     if (!p || !K) return 0;
