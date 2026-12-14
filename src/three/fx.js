@@ -24,10 +24,10 @@ import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
 import { apagada } from '../opciones.js';
-const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 import { LEAKS } from '../wearrules.js';
 import { ihash } from '../util.js';
 import { Audio } from '../audio.js';
+const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 // (the URL switches of Plan E §11: ?frio=0, no breath in the cold; ?cuerpo=0, no drops from the soaked)
 const PUFFS_ON = !apagada('frio'), DRIPS_ON = !apagada('cuerpo');
 // Texturas pintadas para el fuego, el humo y los copos: una llama en gota (blanca, el color va por instancia) y
