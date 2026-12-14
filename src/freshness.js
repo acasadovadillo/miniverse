@@ -8,8 +8,16 @@
 //     otherwise write over it. What comes out of one already gone off turns in the backpack.
 //   - Cleaning and salting at the kitchen (E on it: ui/crafting.js lists what there is, yours and, with the weight inventory,
 //     of the chests that also pay for crafting). Salted fish never goes off.
+//   - Food that spoils (switch estropear, catch.js SPOIL): the rest of the food goes off as well, by the same passes. Its
+//     state is worked out when it is looked at (its day and the clock), so the passes only write the day of what has none
+//     and, now and then (CHEST_NOTE), what its place gave back: the backpack at the air you feel (body.airC), a chest at
+//     the day's mean air where it stands (under a roof, the room's), a cave's at the cave's (the cellar), so a chest is
+//     touched at most once every few hours. What goes off in your backpack is said, once.
 import { ITEMS, itemNoun } from './items.js';
-import { settle, perishes, sameStack, blend, unitG, canClean, canSalt, cleaned, salted, saltFor, hooks } from './catch.js';
+import { settle, perishes, sameStack, blend, unitG, canClean, canSalt, cleaned, salted, saltFor, hooks, SPOILS, spoils, spoiled, spoilRate, due, cool } from './catch.js';
+import { climate } from './world/biomes.js';
+import { TEMP, feelOf } from './clothing.js';
+import { seasonAt } from './fieldclimate.js';
 import { stackPrice } from './economy.js';
 import { BARROW, vehicleOf } from './carry-items.js';
 import { Profile } from './accounts.js';
@@ -19,11 +27,15 @@ import { t } from './i18n.js';
 
 const OWN_EVERY = 60, WORLD_EVERY = 30, NEAR = 8, SETTLE = 10;   // s; s; m; s after changing worlds in which the clock's jumps are not time gone by
 const DAY_MS = 864e5, HOUR_MS = 36e5;
+const CHEST_NOTE = 180, OWN_MOST = 10;   // min between two looks at a chest's place; min of the backpack's counted at most (a longer gap: the game was shut)
 
 export class Freshness {
   constructor(game) {
     this.game = game;
     hooks.today = () => this.game.days?.realDay ?? 0;
+    this._env = { cave: false, indoors: false, Tl: TEMP.tlRef, season: 0, hour: TEMP.warmHour + 6, weather: 'sol', fireD: Infinity, swim: null, W: 0, rain: 0, shade: 0, wet: 0, raining: false };
+    this._feel = {}; this._clim = {};
+    this.seen = new WeakSet();   // (the stacks of the backpack seen still good: one of them gone off is said, once)
     this.reset(null);
   }
   reset(save) {
@@ -66,9 +78,35 @@ export class Freshness {
       any = true;
       if (r === 2) { n += s.n; this.gather(S, i); }
     }
+    if (SPOILS) any = this.keep(S) || any;
     if (any) I.changed();
     if (n && g.mode === 'play') g.gather?.float(t('fish.rotted', { n }), '#c8b060');
     return n;
+  }
+  // The food that spoils in the backpack: kept at the air you feel; what has just gone off, said. Returns whether a day moved
+  keep(S) {
+    const g = this.game, c = g.body?.airC, rate = spoilRate(Number.isFinite(c) ? c : 15), now = this.minute;
+    let moved = false, names = null;
+    for (const s of S) {
+      if (!s || !perishes(s.id)) continue;
+      if (cool(s, rate, now, OWN_MOST) === 2) moved = true;
+      if (!spoils(s.id)) continue;
+      if (!spoiled(s)) this.seen.add(s);
+      else if (this.seen.delete(s) && !(names ||= []).includes(s.id)) names.push(s.id);
+    }
+    if (names && g.mode === 'play') g.gather?.float(t('spoil.went_off', { items: names.slice(0, 3).map(id => ITEMS[id].name).join(', ') }), '#c8b060');
+    return moved;
+  }
+  get minute() { return Math.floor(this.game.days.now / 6e4); }
+  // How fast food goes off kept at x, y of the world (spoilRate): the day's mean air of that place and its weather, a
+  // room's under a roof
+  rateAt(x, y) {
+    const g = this.game, w = g.world, T = g.days, e = this._env;
+    e.Tl = w?.gen ? climate(x, y, w.gen.seed, this._clim).Tl : TEMP.tlRef;
+    e.season = seasonAt(T.season ?? 0, Math.floor(y));
+    e.weather = T.weather || 'sol';
+    e.indoors = !!w?.roofAt?.(Math.floor(x), Math.floor(y));
+    return spoilRate(feelOf(e, this._feel).airC);
   }
   // (what has just gone off, with the other rotten fish there is)
   gather(list, i) {
@@ -81,23 +119,35 @@ export class Freshness {
     }
     if (s.n <= 0) list[i] = null;
   }
-  // A chest, the bags. Returns whether something changed
-  list(c) {
-    let out = false;
+  // A chest, the bags. Returns whether something changed. For the food that spoils, where it is kept: x, y of the world, or
+  // the rate of its place when it is known (fixed: a cave's, a room's)
+  list(c, x = NaN, y = NaN, fixed = -1) {
+    let out = false, rate = fixed, now = 0;
     if (!Array.isArray(c)) return false;
+    const where = SPOILS && (fixed >= 0 || Number.isFinite(x));
+    if (where) now = this.minute;
     for (let i = 0; i < c.length; i++) {
       const s = c[i];
       if (!s || !perishes(s.id)) continue;
       const r = settle(s);
       if (r) out = true;
-      if (r === 2) this.gather(c, i);
+      if (r === 2) { this.gather(c, i); continue; }
+      if (where && due(s, now, CHEST_NOTE)) {
+        if (rate < 0) rate = this.rateAt(x, y);
+        if (cool(s, rate, now)) out = true;
+      }
     }
     return out;
   }
   // The world's (whoever decides it), and the cave you are in, which is only yours
   sweep() {
     const g = this.game, w = g.world, sc = g.scene;
-    if (sc?.state && sc !== w && sc.state.chest) { let any = false; for (const c of Object.values(sc.state.chest)) if (this.list(c)) any = true; if (any) sc.touched?.(); }
+    if (sc?.state && sc !== w && sc.state.chest) {
+      const fixed = sc.kind === 'grid' ? spoilRate(TEMP.caveC) : 1;   // (a cave keeps as a cellar)
+      let any = false;
+      for (const c of Object.values(sc.state.chest)) if (this.list(c, NaN, NaN, fixed)) any = true;
+      if (any) sc.touched?.();
+    }
     if (!w?.deltas || !g.carry?.rotsWorld()) return;
     const L = g.live, near = [];
     if (L?.joined) for (const p of L.peers.values()) if (p.playing && p.entity) near.push(p.entity);
@@ -107,12 +157,12 @@ export class Freshness {
       for (const [tp, c] of Object.entries(d.chest)) {
         if (!Array.isArray(c) || !c.some(s => s && perishes(s.id))) continue;
         const [tx, ty] = tp.split(',').map(Number);
-        if (!free(tx + 0.5, ty + 0.5) || !this.list(c)) continue;
+        if (!free(tx + 0.5, ty + 0.5) || !this.list(c, tx + 0.5, ty + 0.5)) continue;
         w.chestTouched(tx, ty);
         if (vehicleOf(d.placed?.[tp])) g.barrow?.stacksChanged([tx, ty]);
       }
     }
-    for (const a of g.ranch?.animals || []) if (Array.isArray(a.bags) && g.saddlebags?.canTouch(a) && free(a.x, a.y) && this.list(a.bags)) g.saddlebags.changed(a);
+    for (const a of g.ranch?.animals || []) if (Array.isArray(a.bags) && g.saddlebags?.canTouch(a) && free(a.x, a.y) && this.list(a.bags, a.x, a.y)) g.saddlebags.changed(a);
   }
 
   // ---------- the kitchen ----------

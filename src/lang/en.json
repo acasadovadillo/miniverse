@@ -6169,5 +6169,22 @@
  "gui.pause.sun": "Sunrise {rise}, sunset {set}",
  "weather.name.granizo": "Hail",
  "weather.name.aguanieve": "Sleet",
- "weather.hail.start": "It's hailing: get under a roof until it passes"
+ "weather.hail.start": "It's hailing: get under a roof until it passes",
+ "spoil.meat.old": "Going off",
+ "spoil.meat.rotten": "Spoiled",
+ "spoil.dish.old": "A day or two old",
+ "spoil.dish.rotten": "Spoiled",
+ "spoil.bread.old": "Stale",
+ "spoil.bread.rotten": "Mouldy",
+ "spoil.milk.old": "On the turn",
+ "spoil.milk.rotten": "Gone sour",
+ "spoil.fat.old": "Going rancid",
+ "spoil.fat.rotten": "Rancid",
+ "spoil.cheese.old": "Very ripe",
+ "spoil.cheese.rotten": "Mouldy",
+ "spoil.egg.old": "Not so fresh",
+ "spoil.egg.rotten": "Gone bad",
+ "spoil.produce.old": "Past its best",
+ "spoil.produce.rotten": "Rotten",
+ "spoil.went_off": "Gone off in your backpack: {items}. Keep food somewhere cool"
 }

@@ -6499,5 +6499,22 @@
  "gui.pause.sun": "Amanece a las {rise}, anochece a las {set}",
  "weather.name.granizo": "Granizo",
  "weather.name.aguanieve": "Aguanieve",
- "weather.hail.start": "Está granizando: ponte bajo techo hasta que pase"
+ "weather.hail.start": "Está granizando: ponte bajo techo hasta que pase",
+ "spoil.meat.old": "Empieza a oler",
+ "spoil.meat.rotten": "En mal estado",
+ "spoil.dish.old": "De hace un día o dos",
+ "spoil.dish.rotten": "En mal estado",
+ "spoil.bread.old": "Ya no es del día",
+ "spoil.bread.rotten": "Con moho",
+ "spoil.milk.old": "A punto de cortarse",
+ "spoil.milk.rotten": "Se ha agriado",
+ "spoil.fat.old": "Poniéndose rancia",
+ "spoil.fat.rotten": "Rancia",
+ "spoil.cheese.old": "Muy curado",
+ "spoil.cheese.rotten": "Con moho",
+ "spoil.egg.old": "No tan fresco",
+ "spoil.egg.rotten": "Podrido",
+ "spoil.produce.old": "Ya no está en su punto",
+ "spoil.produce.rotten": "Se ha podrido",
+ "spoil.went_off": "Se te ha echado a perder en la mochila: {items}. Guarda la comida en un sitio fresco"
 }
