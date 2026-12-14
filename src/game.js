@@ -148,6 +148,7 @@ import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Dells } from './dells.js';
+import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { HamletHouses } from './hamlethouses.js';
 import { RentOut, RENT_OUT_ON, SIGN } from './rentout.js';
@@ -367,6 +368,7 @@ export class Game {
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
     this.dells = this.addSystem(new Dells(this));   // dry hollows and sinkholes in the hills, past the land already seen (src/dells.js; after places and lots)
+    this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
     this.rentout = this.addSystem(new RentOut(this));   // a house of yours let to a tenant (src/rentout.js)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)

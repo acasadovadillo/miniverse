@@ -29,6 +29,17 @@ const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
 // Contract: game.dells; reset(save), save(out) (dellR); layer padTo/padNear/padSig in world.layers; nearest(x, y) for the console
 
+// (first time: past all that was explored, or round the village in a new game; also for the mesas, mesas.js)
+export function seenR(save) {
+  let far = 0;
+  for (const k of save.explored || []) {
+    if (typeof k !== 'string') continue;
+    const [a, b] = k.split(','), cx = +a, cy = +b;
+    if (Number.isFinite(cx) && Number.isFinite(cy)) far = Math.max(far, distOf((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK, CENTER.x, CENTER.y));
+  }
+  return far > 0 ? Math.max(FREE_R, far + SEEN_M) : FREE_R;
+}
+
 export class Dells {
   constructor(game) {
     this.game = game;
@@ -43,16 +54,7 @@ export class Dells {
   reset(save) {
     this.own = !save.sharedWorld && !Profile.server;
     this.cells.clear();
-    if (Number.isFinite(save.dellR) && save.dellR >= 0) this.r = save.dellR;
-    else {   // (first time: past all that was explored, or round the village in a new game)
-      let far = 0;
-      for (const k of save.explored || []) {
-        if (typeof k !== 'string') continue;
-        const [a, b] = k.split(','), cx = +a, cy = +b;
-        if (Number.isFinite(cx) && Number.isFinite(cy)) far = Math.max(far, distOf((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK, CENTER.x, CENTER.y));
-      }
-      this.r = far > 0 ? Math.max(FREE_R, far + SEEN_M) : FREE_R;
-    }
+    this.r = Number.isFinite(save.dellR) && save.dellR >= 0 ? save.dellR : seenR(save);
     const w = this.world;
     if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
