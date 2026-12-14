@@ -85,8 +85,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Depresiones 🟡 — solo fondos de agua. Faltan cuencas secas y mesetas
   - [ ] Cañones y desfiladeros (la malla de alturas no permite paredes verticales: hace falta otra geometría)
   - [ ] Al cambiar el relieve: regenerar homeroads.js, invalidar la caché de relieve y comprobar que las partidas viejas no pierden sus construcciones
-- [ ] Clima más realista
-  - [ ] Más tipos de clima 🟡 — hay 7 (src/time.js WEATHER). Faltan clima por región o bioma, granizo, aguanieve, cambios durante el día; debe seguir siendo determinista o ir por red
+- [x] Clima más realista
+  - [x] Más tipos de clima (hecho 2026-12-14: granizo, aguanieve, clima por región y bioma, cambio por la tarde; src/moreweather.js. El granizo no daña cultivos)
   - [x] Arco iris tras la lluvia (hecho 2026-12-14: src/three/rainbow3d.js)
   - [x] Barro y charcos que afecten a la conducción (hecho 2026-12-14: src/puddles.js, src/three/puddles3d.js; falta que salgan en el suelo de las parcelas del pueblo)
   - [x] Faros de noche (hecho 2026-12-14: faros automáticos al oscurecer, segunda luz prestada, faroles de la diligencia; src/carlights.js, src/three/carlights3d.js)
@@ -113,7 +113,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo
   - [ ] Que se rompan según material y fuerza
 - [ ] Economía realista
-  - [ ] Arreglar ya la reventa con ganancia (pan, cerveza, hidromiel, sardina y trucha de la aldea, lana fina): lo que paga un NPC nunca más de lo que cobra
+  - [x] Arreglar ya la reventa con ganancia (hecho 2026-12-14: src/economy.js lowestBuyPrice y resaleCap; ningún NPC paga lo que cuesta comprarlo)
   - [ ] Moneda parodia con céntimos (nombre en el archivo de configuración; dinero en céntimos enteros; migrar game.money de las partidas)
   - [ ] Precios reales
   - [ ] Cada NPC compra lo que tiene sentido 🟡 — ya pasa en los negocios del jugador (src/bizrules.js). Falta en las tiendas de vecinos (src/ui/shop.js)
