@@ -501,6 +501,11 @@ defineNames(GARAGE_ITEMS, 'item');
 const PHONE_ITEMS = { phone: { stack: 1 } };
 Object.assign(ITEMS, PHONE_ITEMS);
 defineNames(PHONE_ITEMS, 'item');
+// A paper map (src/papermap.js): made at the bench or bought from Nilo, used in the hand: the land you explored, without you on
+// it. Always known (a save keeps it with ?mapapapel=0), made and sold only with the switch on
+const PAPER_MAP_ITEMS = { paper_map: { stack: 1 } };
+Object.assign(ITEMS, PAPER_MAP_ITEMS);
+defineNames(PAPER_MAP_ITEMS, 'item');
 // ---------- What the places of the world have, that anyone can build (PLAN-R7 §3.6.1; B › Outside): their models, three/places3d.js; their
 // names and descriptions come from the language files. The fires burn for a while after they are lit (FIRE_MS, real ms: the game's
 // clock is the real one), with what FIRE_FUEL says (game.js fireAction; kept in d.fire of the chunk) ----------

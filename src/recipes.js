@@ -325,6 +325,8 @@ if (!apagada('legendtrophy')) for (const k of ['stag', 'boar']) RECIPES.push(R('
 // Folk remedies (the switch remedios: nutrition.js herbal, wounds.js poultice): infusions steeped at the kitchen, and a poultice
 // of honey and crushed chamomile spread on a strip of cloth, by hand (?remedios=0: not listed)
 if (!apagada('remedios')) RECIPES.push(R('cocina', 'chamomile_tea', 1, [['chamomile', 2]]), R('cocina', 'mint_tea', 1, [['mint', 2]]), R('cocina', 'willow_tea', 1, [['willow_bark', 2]]), R('mano', 'poultice', 2, [['miel', 1], ['chamomile', 1], ['tela', 1]]));
+// A paper map (src/papermap.js): a sheet of leather and charcoal to draw with, at the bench (?mapapapel=0: not listed)
+if (!apagada('mapapapel')) RECIPES.push(R('banco', 'paper_map', 1, [['cuero', 1], ['carbon', 1]]));
 for (const r of RECIPES) if (!ITEMS[r.out] || r.ins.some(([id]) => !ITEMS[id])) throw new Error(`Receta rota: ${r.id}`);
 
 // ¿Está desbloqueada? `seen`: objetos que el jugador ha tenido alguna vez; `taught`: recetas aprendidas (las que enseña

@@ -6631,5 +6631,12 @@
  "toolworn.worn": "Worn",
  "toolworn.breaking": "About to break",
  "toolworn.slip": "The worn edge glances off",
- "toolworn.state": "State: {word}."
+ "toolworn.state": "State: {word}.",
+ "item.paper_map": "Paper map",
+ "item.paper_map.desc": "An old map on a sheet of leather. Use it in the hand to unfold it: the land you have explored, the places you know and your marks, but not where you are. That you work out yourself.",
+ "papermap.title": "Map of the land",
+ "papermap.hint": "Click: a pencil mark · Right click on a mark: rub it out · Drag: move · Wheel: closer · Esc: fold it",
+ "papermap.north": "N",
+ "papermap.not_here": "You cannot read a map in here",
+ "papermap.fold": "Fold it"
 }

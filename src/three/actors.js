@@ -38,7 +38,7 @@ import { wearStage } from '../worntool.js';
 import { boatRig, sailTrim } from './boats3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
-import { bakeStowed, buildKit, brushModel, sawModel, trowelModel } from './kit3d.js';
+import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel } from './kit3d.js';
 import { carriedModel, placeCarried, holdPose, pushedModel, placePushed, pushPose, pushedReach, loadModel, placeLoad } from './carry3d.js';
 import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './models.js';
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
@@ -172,6 +172,8 @@ const SAW = '\u0001saw', TROWEL = '\u0001trowel', BARE = '\u0001bare';
 const SITE_HAND = { saw: SAW, trowel: TROWEL, tie: BARE, fit: BARE };
 const NO_TOOL = { held: null, swing: 0 };   // (a trade's tool put down: trades3d.js)
 const SITE_MODEL = { [SAW]: sawModel, [TROWEL]: trowelModel, [BARE]: () => null };
+// (a paper map, papermap.js: folded in the hand, or unfolded and held up in both while it is read, g.readMap)
+const PAPER_MAP = 'paper_map', PAPER_OPEN = '\u0001paper_open';
 const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // cada cuánto se posan los huesos en cada nivel (3: fuera de la vista)
 const LOD_PX = [60, 72];                   // de lejos por debajo de 60 px; de cerca otra vez por encima de 72
 const LOD_GAP = 0.6;                       // segundos, como poco, entre dos cambios de detalle de la misma persona
@@ -1597,7 +1599,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
-    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, readMap: !!game.papermap?.isOpen, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
       if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
@@ -2131,8 +2133,8 @@ export class Actors {
       else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
     });
     grp.clear();
-    const site = !!show && Object.hasOwn(SITE_MODEL, show), tm = !site && show && show !== BRUSH && toolModel(show);
-    const tool = site ? SITE_MODEL[show]() : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
+    const site = !!show && Object.hasOwn(SITE_MODEL, show), paper = show === PAPER_MAP || show === PAPER_OPEN, tm = !site && !paper && show && show !== BRUSH && toolModel(show);
+    const tool = site ? SITE_MODEL[show]() : paper ? paperMapModel(show === PAPER_OPEN) : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
     if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
     if (tool) grp.add(tool);
     if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
@@ -2155,7 +2157,8 @@ export class Actors {
     // (eating with a tool in the hand: it stays in the right one and the food goes to the left, which takes it to the mouth,
     // emote() bite; with anything else, the food in the right hand while the gesture lasts. Plan U3)
     const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
-    const show = a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
+    const reading = !a && !left && !bite && !!g.readMap && id === PAPER_MAP && !g.fishPose;   // (a paper map unfolded: papermap.js)
+    const show = reading ? PAPER_OPEN : a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
     if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; }
     // (the player's own tool, worn: drawn so, changed only when its stage does; worntool.js. Others' tools, as new)
@@ -2182,6 +2185,8 @@ export class Actors {
       m.toolIdle = false;
       return;
     }
+    // (reading a paper map: both forearms up before the chest, the sheet between the hands)
+    if (reading && P.fore) { for (let i = 0; i < 2; i++) { const A = P.arms[i]; A.rotation.x = -0.62; A.rotation.z = (i ? 1 : -1) * 0.12; P.fore[i].rotation.x = -0.9; } m.toolIdle = false; return; }
     if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (usando algo, el brazo casi estirado)
     // (una postura fija: pescando. fishPose, no pose: pose es sentarse o tumbarse, y los demás jugadores la traen)
     if (!a) {

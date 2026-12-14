@@ -6975,5 +6975,13 @@
  "toolworn.worn": "Gastada",
  "toolworn.breaking": "A punto de romperse",
  "toolworn.slip": "El filo gastado resbala",
- "toolworn.state": "Estado: {word}."
+ "toolworn.state": "Estado: {word}.",
+ "item.paper_map": "Mapa de papel",
+ "item.paper_map.g": "m",
+ "item.paper_map.desc": "Un mapa antiguo en una hoja de cuero. Úsalo en la mano para desplegarlo: la tierra que has explorado, los sitios que conoces y tus marcas, pero no dónde estás. Eso lo averiguas tú.",
+ "papermap.title": "Mapa de la comarca",
+ "papermap.hint": "Clic: una marca a lápiz · Clic derecho en una marca: borrarla · Arrastrar: moverlo · Rueda: acercar · Esc: plegarlo",
+ "papermap.north": "N",
+ "papermap.not_here": "Aquí dentro no se puede leer un mapa",
+ "papermap.fold": "Plegarlo"
 }
