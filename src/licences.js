@@ -1,7 +1,7 @@
 // Licences (ROADMAP FASE 4 «Licencias» and «Delito por no tener licencia»): paper documents bought from Ramiro, the constable
 // (law.js; a talk option, only once the law office is built), each with a price and a short validity in real days, the game's
 // days (time.js realDay; a guest's, its host's clock):
-//   hunting   until the season ends (time.js seasonOf)        fishing  FISH_DAYS        weapons  a sword or a bow held openly in the village
+//   hunting   until the season ends (time.js seasonOf)        fishing  FISH_DAYS        weapons  a sword or a bow held openly in the village (not a knife)
 //   driving   a motor vehicle at the wheel (vehicles.js)       boating  rowing a boat (crew.js; never as a passenger)
 // Doing it without one is a minor offence ONLY when somebody sees it (stealth.js seenBy, within SEE_R): any neighbour in or near
 // the village (VILLAGE_M tiles round it); far out in the wilds only an officer (PEOPLE[id].law: Ramiro). The first time a warning;
@@ -155,7 +155,7 @@ export class Licences {
     if (V && !V.off && V.atWheel?.() && Math.abs(V.drive?.v || 0) > DRIVE_V) this.did('driving');
     if (p.boat && !p.aboard && Math.hypot(p.vx || 0, p.vy || 0) > ROW_V) this.did('boating');
     const held = g.inv?.held, it = held && ITEMS[held.id];
-    if (it && (it.weapon || it.bow) && !p.inside && !p.boat && !V?.seat && inBounds(p.x, p.y) && !inOwnHouse(p.x, p.y)) this.did('weapons');
+    if (it && ((it.weapon && !it.knife) || it.bow) && !p.inside && !p.boat && !V?.seat && inBounds(p.x, p.y) && !inOwnHouse(p.x, p.y)) this.did('weapons');
   }
 }
 
