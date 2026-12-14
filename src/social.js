@@ -161,7 +161,8 @@ export class Social {
     for (const [id, e] of g.family.ents) if (!e.baby && !e.lying) out.push({ kind: 'kid', id, e, name: e.name });
     for (const e of g.travellers?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.tid, e, name: e.name });   // (the roads': travellers.js)
     for (const e of g.works?.workers || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.wid, e, name: e.name });
-    for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
+    for (const e of g.encounters?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });
+    for (const e of g.bounty?.people || []) if (!e.hidden && !e.tied) out.push({ kind: 'traveller', id: e.eid, e, name: e.name });   // (a bounty hunter, an outlaw: bounty.js)   // (an encounter's strangers: encounters.js)   // (the crew's hired hands answer as strangers do: works.js)
     // (the people of the hamlets, the lighthouse and the fold, and the hamlets' traders: strangers with a hamlet of their own,
     // hamletfolk.js, explore.js; fid is their key, as in a fist fight: brawl.js)
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
@@ -308,7 +309,7 @@ export class Social {
       if (a) c.e.crossAt = performance.now();   // (no smile for a while: three/idle.js)
       // (a traveller of the roads: no friendship, no reputation; their own answer, here only. Somebody of a hamlet: every game
       // has them, so their answer goes too, by indexes, as a neighbour's: heard)
-      const r = c.e.encounter ? g.encounters.answer(c.e, a) : c.e.fid ? this.folkReply(c.e, a) : g.travellers.answer(c.e, a);
+      const r = c.e.bounty && g.bounty ? g.bounty.answer(c.e, a) : c.e.encounter ? g.encounters.answer(c.e, a) : c.e.fid ? this.folkReply(c.e, a) : g.travellers.answer(c.e, a);
       if (c.e.fid && r.key) Object.assign(msg, { hf: c.e.fid, fk: FOLK_REPLIES.indexOf(r.key), rl: r.li, rg: EMOTE_KINDS.indexOf(r.gesture) });
       this.later(() => this.reply(c.e, r.text, r.gesture, c.name, true));
     } else if (c) {
