@@ -6257,5 +6257,7 @@
  "law.settle.q": "Word is you owe {place} {n} coins. Pay me and it is forgotten here.",
  "law.journal.regions": "By place: {list}. A hamlet's is paid to its trader; at Ramiro's desk it costs {k}% more.",
  "law.refused_far": "Word of what you owe has got here. Nobody will trade with you.",
- "law.folk.wary": ["I have heard about you. Keep your hands where I can see them.", "They say you are wanted. No trouble here, understood?", "Word travels. Say what you want and be on your way."]
+ "law.folk.wary": ["I have heard about you. Keep your hands where I can see them.", "They say you are wanted. No trouble here, understood?", "Word travels. Say what you want and be on your way."],
+ "fish.tug.tip": "Hold to reel in · ease off when it runs",
+ "fish.tug.slack": "Too much slack: it threw the hook"
 }

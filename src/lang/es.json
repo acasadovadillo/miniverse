@@ -6587,5 +6587,7 @@
  "law.settle.q": "Dicen que debes a {place} {n} monedas. Págamelas y aquí queda olvidado.",
  "law.journal.regions": "Por sitios: {list}. Lo de una aldea se paga a su tendero; en la mesa de Ramiro cuesta un {k}% más.",
  "law.refused_far": "Lo que debes ya se sabe aquí. Nadie quiere tratos contigo.",
- "law.folk.wary": ["Ya he oído hablar de ti. Las manos donde pueda verlas.", "Dicen que te buscan. Aquí nada de líos, ¿entendido?", "Las noticias corren. Di lo que quieras y sigue tu camino."]
+ "law.folk.wary": ["Ya he oído hablar de ti. Las manos donde pueda verlas.", "Dicen que te buscan. Aquí nada de líos, ¿entendido?", "Las noticias corren. Di lo que quieras y sigue tu camino."],
+ "fish.tug.tip": "Mantén para recoger · afloja cuando tire",
+ "fish.tug.slack": "Demasiado flojo: se ha soltado del anzuelo"
 }

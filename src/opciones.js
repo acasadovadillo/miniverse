@@ -144,7 +144,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, forcejeo: null };
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)
@@ -216,6 +216,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // three/mh/tiers.js, which Settings › Display › Character quality sets). Drawing only
 // ROADMAP FASE 4: recompensaregion (?recompensaregion=0: one bounty a player for the whole world, as before; with it, each part by where
 // the crime was, the village or a hamlet: Ramiro and the posters only by the village's, a hamlet's paid to its trader; law.js)
+// ROADMAP FASE 5: forcejeo (?forcejeo=0: a hooked fish fights by itself and the line holds or breaks by its weight, as before;
+// with it, the player reels (held click, Space or the touch use button) against its runs, with a tension bar: fishing.js)
 // El valor tal cual (o null)
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?

@@ -1,6 +1,9 @@
 // The catch card (fishing.js card): the kind, its length and weight, a record or a trophy, and what to do with it: E keeps
 // it, X held lets it go. Bottom centre, over the hotbar, for both interfaces; its CSS is here (the tokens of ui-glass).
 // Per frame it compares two references; the text is written once per catch.
+// And the fight by hand (fishing.js tug, ?forcejeo): a tension bar in the same place, with how much of the line is in under
+// it; red near the top (it will snap), blue when slack (it will get off), amber edged while the fish runs. Written only when
+// a value changes by a step.
 import { t, onLangChange } from '../i18n.js';
 import { chip, ring } from './frontend.js';
 import { fishName, kgText } from '../fishing.js';
@@ -15,7 +18,18 @@ const CSS = `
 #fishcard em { display: inline-block; font-style: normal; font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--accent-2, #e8c67a); margin: 4px 6px 0; }
 #fishcard p { margin: 9px 0 0; padding-top: 7px; border-top: 1px solid var(--hair, rgba(255, 255, 255, .12)); font-size: 14px; color: var(--dim, #b9b6ae); white-space: nowrap; }
 #fishcard .chip { vertical-align: middle; margin: 0 6px 0 10px; }
+#fishtug { position: fixed; left: 50%; bottom: 150px; z-index: 6; transform: translateX(-50%); width: min(260px, 60vw); padding: 9px 12px 7px; text-align: center; pointer-events: none;
+  background: var(--glass, rgba(14, 16, 18, .72)); border: 1px solid var(--hair, rgba(255, 255, 255, .12)); border-radius: 10px; color: var(--dim, #b9b6ae); font: 13px/1.3 var(--font-ui, sans-serif); opacity: 0; transition: opacity .18s, border-color .12s; }
+#fishtug.on { opacity: 1; }
+#fishtug.run { border-color: var(--accent-2, #e8c67a); }
+#fishtug .bar { position: relative; height: 10px; border-radius: 5px; overflow: hidden; background: linear-gradient(90deg, rgba(110, 160, 255, .3) 0 15%, rgba(255, 255, 255, .1) 15% 85%, rgba(255, 90, 70, .35) 85% 100%); }
+#fishtug .fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: #e9e4d6; transition: background .12s; }
+#fishtug.hot .fill { background: #ff6a55; }
+#fishtug.slack .fill { background: #7fb0ff; }
+#fishtug .got { height: 3px; margin-top: 5px; border-radius: 2px; transform-origin: left; transform: scaleX(0); background: #8fd18a; }
+#fishtug small { display: block; margin-top: 5px; white-space: nowrap; }
 `;
+const STEPS = 60;   // (the bar moves in sixtieths: its style is written only when one is crossed)
 
 export class FishCard {
   constructor(game) {
@@ -31,7 +45,13 @@ export class FishCard {
     this.x = chip('X', true);   // (held: its ring)
     el.lastChild.append(chip('E'), words(), this.x, words());
     document.body.append(el);
-    onLangChange(() => { if (this.card) this.write(this.card); });
+    const tug = this.tug = document.createElement('div');
+    tug.id = 'fishtug';
+    tug.innerHTML = '<div class="bar"><div class="fill"></div></div><div class="got"></div><small></small>';
+    this.fill = tug.querySelector('.fill'); this.got = tug.querySelector('.got'); this.tip = tug.querySelector('small');
+    this.tugOn = false; this.tenQ = -1; this.gotQ = -1; this.look = '';
+    document.body.append(tug);
+    onLangChange(() => { if (this.card) this.write(this.card); this.tip.textContent = t('fish.tug.tip'); });
   }
   frame() {
     const g = this.game, c = g.player && g.mode === 'play' ? g.fishing?.card || null : null, el = this.el;
@@ -43,6 +63,23 @@ export class FishCard {
     }
     const hold = !!c && c.x0 !== null;
     if (hold !== this.holding) { this.holding = hold; if (hold) this.run = ring(this.x, HOLD_X * 1000); else { if (c) this.run?.cancel(); this.run = null; } }
+    this.tugFrame(g);
+  }
+  tugFrame(g) {
+    const s = g.player && g.mode === 'play' ? g.fishing?.state : null, on = !!s && s.phase === 'fight' && !!s.tug, el = this.tug;
+    if (on !== this.tugOn) {
+      this.tugOn = on;
+      el.classList.toggle('on', on);
+      if (on) { this.tip.textContent = t('fish.tug.tip'); this.tenQ = this.gotQ = -1; }
+    }
+    if (!on) return;
+    const tq = Math.round(s.ten * STEPS), gq = Math.round(s.got * STEPS);
+    if (tq !== this.tenQ) { this.tenQ = tq; this.fill.style.transform = `scaleX(${tq / STEPS})`; }
+    if (gq !== this.gotQ) { this.gotQ = gq; this.got.style.transform = `scaleX(${gq / STEPS})`; }
+    const look = s.ten > 0.85 ? 'hot' : s.ten < 0.15 ? 'slack' : '';
+    if (look !== this.look) { if (this.look) el.classList.remove(this.look); if (look) el.classList.add(look); this.look = look; }
+    const run = s.run > 0.3;
+    if (run !== el.classList.contains('run')) el.classList.toggle('run', run);
   }
   write(c) {
     const el = this.el, [keep, free] = el.querySelectorAll('s'), tags = el.querySelector('span');
