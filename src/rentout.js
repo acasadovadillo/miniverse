@@ -297,11 +297,12 @@ export class RentOut {
       if (got) { home = got; break; }
     }
     // (out: land one can stand on: no water, nothing solid, under no roof (another house, or this one); else the doorstep)
-    const land = (x, y) => {
-      const cx = x + 0.5, cy = y + 0.5;
+    const landAt = (cx, cy) => {
+      const x = Math.floor(cx), y = Math.floor(cy);
       if (inside(o, x, y) || w.roofAt(x, y) || w.water(cx, cy) || w.blocked?.(cx, cy)) return false;
       return !w.collidersNear(cx, cy).some(q => !q.dig && (q.r !== undefined ? Math.hypot(q.x - cx, q.y - cy) < q.r + 0.2 : !q.rx && cx > q.x0 - 0.15 && cx < q.x1 + 0.15 && cy > q.y0 - 0.15 && cy < q.y1 + 0.15));
     };
+    const land = (x, y) => landAt(x + 0.5, y + 0.5);
     let out = null, best = Infinity;
     for (let y = door[1] - ROAD_R; y <= door[1] + ROAD_R; y++) for (let x = door[0] - ROAD_R; x <= door[0] + ROAD_R; x++) {
       const d = Math.hypot(x - door[0], y - door[1]);
@@ -311,6 +312,19 @@ export class RentOut {
       const vx = dxOf(VILLAGE.x, door[0]), vy = VILLAGE.y - door[1], vd = Math.hypot(vx, vy);
       out = vd < 120 && vd > 8 ? [Math.round(door[0] + vx / vd * 8), Math.round(door[1] + vy / vd * 8)] : [door[0] - step[0] * 4, door[1] - step[1] * 4];
       if (!land(out[0], out[1])) out = [door[0] - step[0], door[1] - step[1]];
+    }
+    // (they walk to it straight from the door: every half tile of the way, past the door's own tile, must be land too; else
+    // they stop at the last good point before what is in the way, or on the doorstep)
+    const step0 = [door[0] - step[0], door[1] - step[1]];
+    if (out[0] !== step0[0] || out[1] !== step0[1]) {
+      const ax = door[0] + 0.5, ay = door[1] + 0.5, ex = out[0] - door[0], ey = out[1] - door[1], len = Math.hypot(ex, ey);
+      let last = null;
+      for (let k = 1; k * 0.5 < len; k++) {
+        const f = k * 0.5 / len, px = ax + ex * f, py = ay + ey * f;
+        if (k * 0.5 < 0.9 || (Math.floor(px) === door[0] && Math.floor(py) === door[1])) continue;   // (the door and its frame)
+        if (!landAt(px, py)) { out = last || step0; break; }
+        last = [px - 0.5, py - 0.5];   // (c below adds the half back)
+      }
     }
     const c = q => [q[0] + 0.5, q[1] + 0.5];
     return { home: c(home), door: c(door), out: c(out), dk: door };

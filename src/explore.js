@@ -570,7 +570,10 @@ export class Explore {
       }
       // (a fire that somebody has lit; and what a lit fire is for the cold: body.js)
       if (o.fireId) {
-        const lit = this.fireLit(o.fireId, p) || o.decor.includes(':lit') || camp === 1, m = lit ? o.decor.replace(/:(laid|cold)/, ':lit') : camp === 2 ? o.decor.replace(':laid', ':cold') : o.decor;
+        // (lit by somebody: its tile drawn again when it burns out, as a fire of a scene: world/scenes.js fireWake)
+        const end = this.fireEnd(o.fireId, p), burns = end > Date.now();
+        if (burns) this.world.fireWake(Math.floor(o.x), Math.floor(o.y), end);
+        const lit = burns || o.decor.includes(':lit') || camp === 1, m = lit ? o.decor.replace(/:(laid|cold)/, ':lit') : camp === 2 ? o.decor.replace(':laid', ':cold') : o.decor;
         out.objects.push({ ...o, decor: m, key: `${o.key}:${lit ? 1 : camp === 2 ? 2 : 0}`, glow: lit ? FIRE_GLOW : null });
         if (lit) out.lights.push({ x: o.x, y: o.y, z: 6, r: 60 });
       } else if (o.decor.startsWith('signpost')) { const m = this.postOf(p, o); out.objects.push(m ? { ...o, decor: m } : o); }
@@ -595,7 +598,9 @@ export class Explore {
     return m;
   }
   // Is this fire of a place (its key, '#' and its number) burning? Lit by somebody, for a while: d.fire of the place's chunk
-  fireLit(id, p) { const v = this.world.delta(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))?.fire?.[id]; return typeof v === 'number' && v > Date.now(); }
+  fireLit(id, p) { return this.fireEnd(id, p) > Date.now(); }
+  // …and until when (Date.now ms; 0, never lit)
+  fireEnd(id, p) { const v = this.world.delta(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))?.fire?.[id]; return typeof v === 'number' ? v : 0; }
   lightFire(o, p) {
     const g = this.game, cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
     g.lightFire(() => { const d = this.world.delta(cx, cy, true); (d.fire ||= {})[o.fireId] = Date.now() + FIRE_MS.campfire; this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK)); this.world.touch(cx, cy); });
