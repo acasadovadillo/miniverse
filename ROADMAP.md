@@ -110,8 +110,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 3 — Supervivencia y economía
 
 - [ ] Objetos con físicas reales
-  - [ ] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo
-  - [ ] Que se rompan según material y fuerza
+  - [ ] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo (2026-12-14: lo soltado ya se guarda en el mundo 30 días, src/groundsave.js; faltan las físicas)
+  - [x] Que se rompan según material y fuerza (hecho 2026-12-14: src/toolwear.js, y frágiles que se rompen al caer)
 - [ ] Economía realista
   - [x] Arreglar ya la reventa con ganancia (hecho 2026-12-14: src/economy.js lowestBuyPrice y resaleCap; ningún NPC paga lo que cuesta comprarlo)
   - [ ] Moneda parodia con céntimos (nombre en el archivo de configuración; dinero en céntimos enteros; migrar game.money de las partidas)
@@ -144,8 +144,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 4 — Combate y ley
 
 - [x] Ragdoll (ya existe: src/down.js, src/three/ragdoll.js)
-- [ ] Daño por zonas del cuerpo 🟡 — existe solo para animales (src/anatomy.js). Falta en personas
-- [ ] Extremidades rotas
+- [x] Daño por zonas del cuerpo 🟡 — existe solo para animales (src/anatomy.js). Falta en personas (hecho 2026-12-14: src/bodyzones.js)
+- [x] Extremidades rotas (hecho 2026-12-14: por golpes fuertes y caídas)
 - [x] Cuchillos (hecho 2026-12-14: src/knives.js, cuchillo de caza y de cocina)
 - [ ] Armas de fuego
 - [ ] Armería (hoy Bruno vende espada, arco y flechas)
@@ -160,9 +160,9 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 5 — Fauna, caza, pesca, caballos
 
 - [ ] Más fauna por bioma 🟡 — hay ciervo, jabalí, cisne, lobo y zorro (src/wildlife.js). Playa, desierto, pantano, roca, mar y hielo están vacíos
-  - [ ] Conejos salvajes (hoy solo de granja o plaga)
+  - [x] Conejos salvajes (hoy solo de granja o plaga) (hecho 2026-12-14: src/fauna2.js)
   - [ ] Águilas
-  - [ ] Gaviotas
+  - [x] Gaviotas (hecho 2026-12-14: src/fauna2.js)
   - [ ] Cangrejos vivos (hoy solo como captura)
   - [ ] Peces visibles nadando (hoy solo como captura)
   - [ ] Delfines
@@ -170,7 +170,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Escorpiones
   - [ ] Monos
   - [ ] Loros
-  - [ ] Base para animales que vuelan y que nadan a la vista, con instancias o LOD
+  - [x] Base para animales que vuelan y que nadan a la vista, con instancias o LOD (hecho 2026-12-14: src/fauna2.js y three/fauna3d.js)
 - [ ] Caza realista
   - [x] Calidad según cómo cazas (ya existe: src/quality.js)
   - [x] Rastreo de huellas (ya existe: src/tracks.js)
@@ -184,16 +184,16 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Caballos
   - [x] Sonidos (ya existe: src/audio.js)
   - [ ] Mejor modelo 🟡 — procedural con razas y pelajes (src/three/animals.js)
-  - [ ] Respiración 🟡 — solo agotado. Falta en reposo y vaho con frío
-  - [ ] Cabeza y orejas 🟡 — la cabeza se mueve; las orejas son fijas
-  - [ ] Se asustan con ruidos y vehículos 🟡 — con monstruos, jabalí, lobo y rayos (src/horse.js spookCheck). Faltan otros ruidos y vehículos
+  - [x] Respiración 🟡 — solo agotado. Falta en reposo y vaho con frío (hecho 2026-12-14: también en reposo, src/three/animals.js)
+  - [x] Cabeza y orejas 🟡 — la cabeza se mueve; las orejas son fijas (hecho 2026-12-14: orejas que giran hacia los ruidos)
+  - [x] Se asustan con ruidos y vehículos 🟡 — con monstruos, jabalí, lobo y rayos (src/horse.js spookCheck). Faltan otros ruidos y vehículos (hecho 2026-12-14: bocinas, ladridos y vehículos, src/horselife.js)
   - [x] Hambre y vínculo (ya existe: src/horsecare.js, src/horse.js)
 
 ## FASE 6 — Contenido y progresión
 
 - [ ] Taller mecánico: reparar y tunear
 - [ ] Daños por partes y averías de vehículos
-- [ ] Gasolineras
+- [x] Gasolineras (hecho 2026-12-14: con marquesina, construible, src/fuelpump.js)
 - [ ] Más ropa 🟡 — hay 22 prendas (src/clothing.js)
 - [ ] Tiendas de ropa 🟡 — solo Marta y el telar
 - [x] Peinados y barbero (ya existe: src/barber.js, Eusebio)
