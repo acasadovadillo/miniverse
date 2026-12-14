@@ -6150,5 +6150,11 @@
  "map.home_partner": "{name}'s house",
  "map.house_sale": "House for sale",
  "homes.sell_not_bare": "I'll buy the house, not whatever you've put on the plot. Take away your things and your partner's first: chests with things in them, furniture or rooms you've added, the garden, the rubble, the upper floor. Then come and see me.",
- "homes.bed_not_yours": "That bed is no longer yours: you come round at home"
+ "homes.bed_not_yours": "That bed is no longer yours: you come round at home",
+ "npc.car": ["Slow down!", "Careful, there are children about!", "This isn't a racetrack!", "Hey, no speeding through the village!"],
+ "npc.car.gruff": ["Run somebody over and you'll see!", "Blasted contraptions, up and down all day…", "Brake, you fool!"],
+ "npc.car.cheerful": ["What a machine! But a bit slower, eh?", "That engine sounds lovely!"],
+ "npc.car.shy": ["Oh, what a fright!", "Phew… nearly gave me a turn."],
+ "npc.car.wry": ["Anyone would think they were late for their own wedding.", "Hurry gets you there sooner… to the cemetery."],
+ "npc.car.kind": ["Easy now, people live here!", "Mind how you go, anyone could step out."]
 }

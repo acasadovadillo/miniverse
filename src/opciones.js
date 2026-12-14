@@ -136,6 +136,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
   romper: null, tuberias: null, planta2: null,
 <<<<<<< HEAD
+<<<<<<< HEAD
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null };
@@ -143,6 +144,12 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   casas: null, sonidosanimales: null };
 // The farm's and the wild's voices (ROADMAP FASE 2, src/animalcalls.js): sonidosanimales (?sonidosanimales=0: no cow, sheep, goat, pig, hen, duck, swan, fox or rabbit is heard, as before). Sound only, local
 >>>>>>> refs/heads/worktree-wf_9d7cd604-1b3-2
+=======
+  casas: null,
+  reaccionvehiculos: null };
+// NPC routines, react to vehicles (ROADMAP Phase 2, src/carreact.js): reaccionvehiculos (?reaccionvehiculos=0: neighbours and children
+// neither step aside from a moving vehicle (a drawn offset only, their routine untouched) nor look at it, nor call out at fast ones). Local only
+>>>>>>> refs/heads/worktree-wf_9d7cd604-1b3-3
 // Houses for sale as a second home (PENDIENTES.md #19, src/lothouses.js): casas (?casas=0: no cottage is laid on the plots for
 // sale here, nor where you wake chosen; a house already laid is sold as a plot is, and stays protected as the village's until it
 // is. Its record, l.h, and save.homes are kept as they are)

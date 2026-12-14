@@ -129,6 +129,7 @@ import { Pipes } from './pipes.js';
 import { Remarks } from './remarks.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
+import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
@@ -334,6 +335,7 @@ export class Game {
     this.missions = this.addSystem(new Missions(this));   // the jobs, alone or in company (src/missions.js; after ranch, talk and live)
     this.rumours = this.addSystem(new Rumours(this));   // the places the neighbours tell you of (src/rumours.js; after places and talk)
     this.chatter = this.addSystem(new Chatter(this));   // the neighbours talking among themselves (src/chatter.js)
+    this.carReact = this.addSystem(new CarReact(this));   // the neighbours and children stepping aside from vehicles, and calling out at fast ones (src/carreact.js; after neighbors, vehicles and social)
     this.travellers = this.addSystem(new Travellers(this));
     this.encounters = this.addSystem(new Encounters(this));
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)

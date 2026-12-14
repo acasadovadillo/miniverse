@@ -635,7 +635,7 @@ export class Actors {
   }
 
   pose(m, e, scene, dt, t, game) {
-    const view = this.view, x = this.me && scene.kind === 'world' ? nearX(e.x, this.me.x) : e.x, z = e.y;   // (lo del otro lado de la costura del planeta, a este lado)
+    const view = this.view, x = (this.me && scene.kind === 'world' ? nearX(e.x, this.me.x) : e.x) + (e.vox || 0), z = e.y + (e.voy || 0);   // (lo del otro lado de la costura del planeta, a este lado; vox, voy: a step aside from a vehicle, drawn only: carreact.js)
     // Velocidad (para animar) a partir de lo que se ha movido
     const d = m.prev ? Math.hypot(x - m.prev[0], z - m.prev[1]) : 0;
     m.prev = [x, z];
