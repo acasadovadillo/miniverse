@@ -138,6 +138,7 @@ import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Homes } from './lothouses.js';
 import { Law } from './law.js';
+import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
 import { Glut } from './glut.js';
 import { TableGames } from './tablegames.js';
@@ -336,6 +337,7 @@ export class Game {
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)
     this.law = this.addSystem(new Law(this));   // the law: crimes, bounties, the constable and the cell (src/law.js; after neighbors and barrow)
+    this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)

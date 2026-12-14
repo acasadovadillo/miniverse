@@ -384,6 +384,7 @@ export class Fishing {
     const fresh = !!g.collection && !g.collection.got.has(id);   // (Collections' "new" toast wins over the book's message)
     g.collection?.found(id);
     g.nature?.harvested(id, 1, fresh);   // (the nature book: Studied, five catches Known)
+    g.licences?.did('fishing');   // (without a fishing licence, seen: licences.js)
     if (trophy || (this.card.rec && kg >= TALKED_KG)) { const by = g.gossip?.seenBy(); if (by) g.gossip.news('big_catch', by, id); }   // (whoever sees it tells it: gossip.js)
     // (a record or a trophy is told to the others: heard)
     if ((this.card.rec || trophy) && !Profile.server && g.live?.joined) g.live.net?.send({ t: 'catch', id, cm, g: grams, rec: this.card.rec ? 1 : 0 });

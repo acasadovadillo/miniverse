@@ -126,6 +126,8 @@ const RAW = (() => { try { return new URLSearchParams(globalThis.location?.searc
 // again; its deed and the world's list, src/lots.js, are kept as they are)
 // ROADMAP Phase 3, food that spoils (src/catch.js SPOIL, src/freshness.js): estropear (?estropear=0: only fish and fillets go off,
 // as before; bread, milk, meat, fruit and dishes keep for ever, and no place keeps anything cool. Days already written stay)
+// Licences (ROADMAP FASE 4 «Licencias», src/licences.js): licencias (?licencias=0: Ramiro sells none and hunting, fishing, a weapon in
+// the village, driving and rowing are never an offence, as before; no documents on the character page. A save's licences are kept)
 export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, relieve: null, contacto: null, sombras: 'todas', personas: 'todas', suelo: 'v2', inventario: 'casillas',
   sed: null, cansancio: null, aguante: null, buceo: null, fondo: null, caustica: null,
   ruta: null, rutasuelo: null, musica: 'chip',
@@ -142,7 +144,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null };
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
 // A shop pays less for a lot of the same (ROADMAP FASE 3 «Economía realista», src/glut.js): saturar (?saturar=0: every shop pays its full
 // price for any amount, as before; nothing sold is written down)
