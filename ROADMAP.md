@@ -159,7 +159,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ## FASE 5 — Fauna, caza, pesca, caballos
 
-- [ ] Más fauna por bioma 🟡 — hay ciervo, jabalí, cisne, lobo y zorro (src/wildlife.js). Playa, desierto, pantano, roca, mar y hielo están vacíos
+- [x] Más fauna por bioma 🟡 — hay ciervo, jabalí, cisne, lobo y zorro (src/wildlife.js). Playa, desierto, pantano, roca, mar y hielo están vacíos (hecho 2026-12-14: todos los biomas con animales; ranas, focas, zorro ártico e íbices en src/reptiles.js)
   - [x] Conejos salvajes (hoy solo de granja o plaga) (hecho 2026-12-14: src/fauna2.js)
   - [x] Águilas (hecho 2026-12-14: src/aves2.js)
   - [x] Gaviotas (hecho 2026-12-14: src/fauna2.js)
