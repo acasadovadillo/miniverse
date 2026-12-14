@@ -90,7 +90,7 @@ export function cure(g) {
 export const curable = g => !!live(g)?.nutri?.poison;
 
 // ---------- a chill: blankets and a hot drink by his stove ----------
-const chilled = g => { const T = woundsOf(g)?.temp; return !!T && live(g) && T.core < 35.5; };
+const chilled = g => { const T = woundsOf(g)?.temp; return !!T && !!live(g) && T.core < 35.5; };
 export const warmPrice = g => (chilled(g) ? price(g, WARM) : 0);
 export const warmable = chilled;
 export function warm(g) {

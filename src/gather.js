@@ -20,8 +20,8 @@ import { B } from './world/biomes.js';
 import { CHUNK } from './world/gen.js';
 import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
-import { BULKY_PARTS } from './carry-items.js';
-import { takeMed, MEDICO_ON } from './medic.js';   // (the doctor's medicines, taken from the hand)   // (the big things carried in the arms: never a drop, their parts)
+import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
+import { takeMed, MEDICO_ON } from './medic.js';   // (the doctor's medicines, taken from the hand)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave } from './groundsave.js';
 import { knifeOf } from './knives.js';
