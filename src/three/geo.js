@@ -139,6 +139,7 @@ export class Builder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     if (this.col) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (this.wr) g.setAttribute('aWear', new THREE.Float32BufferAttribute(this.wr, 2));
+    if (this.ao) g.setAttribute('aBakeAO', new THREE.Float32BufferAttribute(this.ao, 2));   // (baked occlusion: ao3d.js)
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;

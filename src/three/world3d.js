@@ -36,6 +36,7 @@ const BOATS = {}, boatOf = k => (!k ? (BOAT ||= boatModel()) : (BOATS[k] ||= (()
 const UNLIT = { shade: 'cloth', lamp: 'white', ember: 'soot', glow: 'soot', crystal: 'crystal' };
 import { tintMats, tintOf } from './tints.js';
 import { wearKind, wearTwin, LOOK, WORN } from './wear3d.js';
+import { AO_ON, bakeFoot, bakeCover } from './ao3d.js';
 import { Seabed } from './seabed3d.js';
 import { TrapsView } from './traps3d.js';
 import { Site3D } from './site3d.js';
@@ -349,10 +350,15 @@ export class World3D {
     this.flowers(extras, '', group);
     for (const [k, B] of sinks) {
       if (B.empty) continue;
+      if (AO_ON) bakeFoot(k.slice(k.indexOf('#') + 1), B);   // (baked occlusion, its height over its own floor first: ao3d.js)
       if (B.marks) for (let m = 0; m < B.marks.length; m++) {   // (cada casilla, a su altura)
         const [from, lift] = B.marks[m], to = m + 1 < B.marks.length ? B.marks[m + 1][0] : B.pos.length;
         if (lift) for (let i = from + 1; i < to; i += 3) B.pos[i] += lift;
       }
+    }
+    if (AO_ON) bakeCover(sinks.values());
+    for (const [k, B] of sinks) {
+      if (B.empty) continue;
       const [fadeKey, key] = k.split('#'), mk = B.wr ? key + WORN : key, m = fadeKey ? this.fadeMat(fadeKey, mk) : this.mat(mk), mesh = B.mesh(m);
       mesh.castShadow = key !== 'glass' && key !== 'pane'; mesh.receiveShadow = key !== 'pane';
       if (fadeKey) mesh.userData.fade = fadeKey;
