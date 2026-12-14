@@ -7303,5 +7303,20 @@
  "npc.events.tomasa.3": ["Toma este bizcocho. Me salió uno de más, y tú siempre pagas sin regatear."],
  "npc.events.tomasa.6": ["Media docena de panecillos, invita la casa. Los amigos no hacen cola en mi mostrador."],
  "npc.topic.their_day.work.tomasa": ["Pan, panecillos, bizcocho. ¿Qué va a ser?", "Cuidado con la bandeja, que acaba de salir del horno."],
- "npc.topic.their_day.home.tomasa": ["Estoy descansando. El horno me tiene en pie desde antes del alba."]
+ "npc.topic.their_day.home.tomasa": ["Estoy descansando. El horno me tiene en pie desde antes del alba."],
+ "coach.tt.title": "Horario de la diligencia",
+ "coach.tt.village": "El pueblo",
+ "coach.tt.row": "{name} · {km} km · {time} · {n} monedas",
+ "coach.tt.next": "Salidas a las 8:00, 12:00 y 17:00. La próxima sale a las {h}, dentro de {w}.",
+ "coach.tt.boarding": "La diligencia de las {h} está subiendo viajeros. ¿Adónde vas?",
+ "coach.tt.wait": "Sentarse en el banco hasta las {h}",
+ "coach.tt.wait_ask": "La próxima diligencia sale a las {h}, dentro de {w}. ¿La esperas en el banco?",
+ "coach.tt.wait_go": "Esperar la diligencia de las {h}",
+ "coach.tt.waited": "La diligencia llega a la parada.",
+ "coach.tt.law": "El cochero te ha visto la cara en los carteles. No te lleva.",
+ "coach.tt.load": "Eso no cabe dentro. Deja primero lo que llevas en brazos.",
+ "coach.tt.horse_stays": "No hay sitio para {name} en la diligencia: se queda aquí, en la parada.",
+ "coach.tt.trader": "El horario de la diligencia",
+ "coach.tt.min": "{n} min",
+ "coach.tt.hmin": "{h} h {m} min"
 }

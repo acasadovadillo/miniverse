@@ -6958,5 +6958,20 @@
  "npc.events.tomasa.3": ["Take this sponge cake. I made one too many, and you always pay without haggling."],
  "npc.events.tomasa.6": ["Half a dozen rolls, on the house. Friends don't queue at my counter."],
  "npc.topic.their_day.work.tomasa": ["Bread, rolls, sponge cake. What will it be?", "Mind the tray, it's just out of the oven."],
- "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."]
+ "npc.topic.their_day.home.tomasa": ["I'm resting. The oven has had me since before dawn."],
+ "coach.tt.title": "Stagecoach timetable",
+ "coach.tt.village": "The village",
+ "coach.tt.row": "{name} · {km} km · {time} · {n} coins",
+ "coach.tt.next": "Departures at 8:00, 12:00 and 17:00. The next one leaves at {h}, in {w}.",
+ "coach.tt.boarding": "The {h} coach is boarding. Where to?",
+ "coach.tt.wait": "Sit on the bench until {h}",
+ "coach.tt.wait_ask": "The next coach leaves at {h}, in {w}. Wait for it on the bench?",
+ "coach.tt.wait_go": "Wait for the {h} coach",
+ "coach.tt.waited": "The coach pulls up at the stop.",
+ "coach.tt.law": "The coachman has seen your face on the posters. He won't take you.",
+ "coach.tt.load": "No room inside for that. Put down what you are carrying first.",
+ "coach.tt.horse_stays": "No room for {name} on the coach: it stays here at the stop.",
+ "coach.tt.trader": "The coach timetable",
+ "coach.tt.min": "{n} min",
+ "coach.tt.hmin": "{h} h {m} min"
 }

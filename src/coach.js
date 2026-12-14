@@ -15,6 +15,17 @@
 // seat is on the floor); the coaches still wait at their stops. Only your arrival is saved if the game is saved during a
 // drive (save). ?coachtrip=0 (opciones.js): as before (no coach seen, no stop, the jump in the dark). The coach a player
 // builds and parks (items.js stagecoach, models.js) is the same, with its pole down.
+//
+// Fast travel by timetable (ROADMAP «Viaje rápido», switch viajerapido): at a stop (the village board, E at a coach, a
+// hamlet's trader) a timetable lists where it goes: from the village the hamlets you have found, from a hamlet the village
+// and the other hamlets you know; each with its fare (as before, by the distance) and its time on the road (rideMins). It
+// leaves only at DEPARTS (the stop's local hours, boarding BOARD_H before it pulls away); out of hours you may sit on the
+// stop's bench until the next one (the screen dark, the time passed). On arrival the clock has gone on by the ride (the
+// shared shift, time.js, as /time set) and hunger, thirst and tiredness with it, as for that time sitting (never under
+// NEED_FLOOR: a ride alone never starves anyone). No seat for the wanted (law.js), for a carcass or a log in the arms, the
+// wheelbarrow or an overloaded pack; a horse on the lead stays at the stop (horselead.js letGo); a dog that follows you
+// comes along on the box (ranch.js brings it to you). Only alone (live.aloneInWorld, the clock not frozen): in a shared
+// game nobody else's clock can jump, so it goes when asked and no time passes, as before. ?viajerapido=0: as before
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
 import { along } from './world/travel.js';
@@ -30,6 +41,8 @@ import { COACH, coachModel, poseCoach, coachSeen, disposeCoach } from './three/c
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
+import { THIRST_MAX, DRY_IDLE, REST_MAX, AWAKE_MIN, RATES } from './needs.js';
+import { HEAVY } from './carry-items.js';
 
 const MAX = 6, BASE = 10, PER_M = 1 / 25;
 export const fare = d => BASE + Math.round(d * PER_M);
@@ -45,6 +58,16 @@ const CAM_TRIP = { dist: 13, pitch: 0.3 };   // the camera while riding: high, b
 const PATH_MAX = 160;                // m of road it may need ahead
 const DIR4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const FAST = !apagada('viajerapido');
+const DEPARTS = [8, 12, 17];          // the local hours it leaves a stop (viajerapido)
+const BOARD_H = 0.5;                  // h it waits at the stop for passengers before each departure
+const TROT_KMH = 9, HITCH_MIN = 10;   // its pace on the road, stops for the horses included; and the minutes to load and hitch
+const HUNGER_S = 150;                 // s sitting for half a drumstick of hunger (combat.js IDLE)
+const NEED_FLOOR = 3;                 // half-units: a ride or a wait never takes hunger or thirst under this
+const REST_FLOOR = 10;                // nor tiredness past this (rest, of REST_MAX)
+export const rideMins = d => HITCH_MIN + Math.round(d / 1000 / TROT_KMH * 60);
+const hhmm = h => `${Math.floor(h) % 24}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`;
+const span = m => (m = Math.max(1, Math.round(m))) < 60 ? t('coach.tt.min', { n: m }) : t('coach.tt.hmin', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') });
 
 export class Coach {
   constructor(game) { this.game = game; this.coaches = new Map(); this.trip = null; this.hStops = new Map(); this.vStop = undefined; this.vAt = -1e9; this.tmp = { x: 0, y: 0, ux: 0, uy: 0, i: 0 }; }
@@ -57,20 +80,115 @@ export class Coach {
     return L.map(p => ({ p, d: Math.hypot(dxOf(p.x, BOARD.x), p.y - BOARD.y) })).sort((a, b) => a.d - b.d).slice(0, MAX);
   }
   // Pay and go: the trip, seen, if there is a stop at each end that it fits (go: { from, to }); if not, as before, in the dark
-  ride(x, y, price, go = null) {
+  ride(x, y, price, go = null, mins = 0) {
     const g = this.game;
     if (g.money < price) { Audio.error?.(); hud.toast?.(t('coach.poor', { n: price }), 'bad'); return false; }
     if (g.player?.mount || g.player?.aboard || g.vehicles?.seat) { Audio.error?.(); hud.toast?.(t('coach.mounted'), 'bad'); return false; }
     g.addMoney(-price);
     let seen = false;
     if (go && !OFF) try { seen = this.depart(go, x, y); } catch (e) { reportFault(e, 'Coach.depart'); this.drop(); }
-    if (seen) return true;
+    if (seen) { if (this.trip) this.trip.mins = mins; return true; }
     g.teleport(x, y, true);
+    this.passTime(mins, false);
     hud.toast?.(t('coach.arrived'), 'good');
     return true;
   }
+
+  // ---------- the timetable (viajerapido) ----------
+  // Can the time be passed here? Alone in the world, with the clock running (time.js; /gamerule doDaylightCycle)
+  timed() { const g = this.game; return FAST && !!g.days && !!g.live?.aloneInWorld && g.rules?.doDaylightCycle !== false; }
+  // The next departure from a stop at longitude x: { at (local hour), wait (h; 0: boarding now) }
+  nextDeparture(x) {
+    const h = this.game.days?.hourAt?.(x) ?? 12;
+    for (const D of DEPARTS) if (h < D + BOARD_H) { const w = D - h; return { at: D, wait: w > 1 / 120 ? w : 0 }; }
+    return { at: DEPARTS[0], wait: DEPARTS[0] + 24 - h };
+  }
+  // Where it goes from a stop (from: { home } the village's, or { poi } a hamlet's): [{ name, d, n (fare), mins, x, y, go() }]
+  destinations(from) {
+    const g = this.game, P = g.places, fx = from.home ? BOARD.x : from.poi.x, fy = from.home ? BOARD.y : from.poi.y;
+    const out = [];
+    const fromStop = () => from.home ? this.villageStop() : this.hamletStop(from.poi);
+    if (!from.home) {
+      const d = Math.hypot(dxOf(BOARD.x, fx), BOARD.y - fy);
+      out.push({ name: t('coach.tt.village'), d, x: BOARD.x, y: BOARD.y + 1.6, go: () => ({ from: fromStop(), to: this.villageStop() }) });
+    }
+    const L = (P?.knownPlaces?.() || []).filter(p => p.kind === 'aldea' && p.key !== from.poi?.key)
+      .map(p => ({ p, d: Math.hypot(dxOf(p.x, fx), p.y - fy) })).sort((a, b) => a.d - b.d).slice(0, MAX);
+    for (const { p, d } of L) {
+      const at = P.planOf?.(p)?.trader || [p.x, p.y];
+      out.push({ name: P.title(p), d, x: at[0] + 1.5, y: at[1] + 1.5, go: () => ({ from: fromStop(), to: this.hamletStop(p) }) });
+    }
+    for (const s of out) { s.n = fare(s.d); s.mins = rideMins(s.d); }
+    return out;
+  }
+  // Will the coachman take you? (a toast if not)
+  mayBoard(price) {
+    const g = this.game, p = g.player, no = k => { Audio.error?.(); hud.toast?.(t(k, { n: price }), 'bad'); return false; };
+    if (g.money < price) return no('coach.poor');
+    if (p?.mount || p?.aboard || g.vehicles?.seat) return no('coach.mounted');
+    const lv = g.law?.level?.();
+    if (lv === 'wanted' || lv === 'hunted' || g.law?.jailed) return no('coach.tt.law');
+    if (p?.carrying || g.barrow?.pushing || (g.carry?.on && !g.carry.free?.() && g.inv?.load > HEAVY)) return no('coach.tt.load');
+    return true;
+  }
+  // The timetable at a stop; true if you went
+  async timetable(from) {
+    const g = this.game, x = from.home ? BOARD.x : from.poi.x;
+    const S = this.destinations(from);
+    if (!S.length) { await hud.say(t('coach.title'), [t('coach.none')]); return false; }
+    for (;;) {
+      const timed = this.timed(), N = this.nextDeparture(x), now = !timed || N.wait <= 0;
+      const head = !timed ? t('coach.ask') : now ? t('coach.tt.boarding', { h: hhmm(N.at) }) : t('coach.tt.next', { h: hhmm(N.at), w: span(N.wait * 60) });
+      const rows = S.map(s => t('coach.tt.row', { name: s.name, km: (s.d / 1000).toFixed(1), n: s.n, time: span(s.mins) }));
+      const opts = [...rows, ...(now ? [] : [t('coach.tt.wait', { h: hhmm(N.at) })]), t('common.back')];
+      const k = await hud.ask(t('coach.tt.title'), head, opts);
+      if (k < 0 || k >= opts.length - 1) return false;
+      if (k >= S.length) { await this.wait(N.wait); continue; }
+      const s = S[k];
+      if (!this.mayBoard(s.n)) return false;
+      if (!now) {
+        const q = await hud.ask(t('coach.tt.title'), t('coach.tt.wait_ask', { h: hhmm(N.at), w: span(N.wait * 60) }), [t('coach.tt.wait_go', { h: hhmm(N.at) }), t('common.back')]);
+        if (q !== 0) continue;
+        await this.wait(N.wait);
+        if (!this.mayBoard(s.n)) return false;
+      }
+      this.leaveHorse();
+      return this.ride(s.x, s.y, s.n, OFF ? null : s.go(), timed ? s.mins : 0);
+    }
+  }
+  // Sitting on the stop's bench for h hours: dark, the time passed, the screen back
+  async wait(h) {
+    if (!(h > 0) || !this.timed()) return;
+    const g = this.game;
+    await hud.fade(true);
+    try { this.passTime(h * 60, true); } catch (e) { reportFault(e, 'Coach.wait'); }
+    if (!g.jumping) hud.fade(false);
+    hud.toast?.(t('coach.tt.waited'), 'good');
+  }
+  // No room for a horse: one on the lead stays here (tied where it stands)
+  leaveHorse() {
+    const L = this.game.horselead;
+    if (L?.mine) { const name = L.mine.name; L.letGo(); hud.toast?.(t('coach.tt.horse_stays', { name: name || '' })); }
+  }
+  // mins of the world's time gone by (a ride, or a wait on the bench: bench), and the body with them: sitting, hunger and
+  // thirst at their idle pace; tiredness, awake on the jolting road, or rested on the bench (needs.js restSit)
+  passTime(mins, bench) {
+    const g = this.game;
+    if (!(mins > 0) || !this.timed()) return;
+    g.days.shift += mins / 60;
+    const s = mins * 60, C = g.combat, N = g.needs;
+    if (C?.survival && g.difficulty !== 'peaceful' && C.hunger > NEED_FLOOR) { C.hunger = Math.max(NEED_FLOOR, Math.round(C.hunger - s / HUNGER_S)); }
+    if (N?.thirstOn && N.thirst > NEED_FLOOR) N.thirst = Math.max(NEED_FLOOR, Math.min(THIRST_MAX, N.thirst - s / DRY_IDLE));
+    if (N?.fatigueOn) {
+      if (bench) N.rest = Math.min(REST_MAX, N.rest + RATES.restSit * s);
+      else if (N.rest > REST_FLOOR) N.rest = Math.max(REST_FLOOR, N.rest - s * REST_MAX / (AWAKE_MIN * 60));
+    }
+    g.combat?.paint?.();
+  }
+
   // (board.js) Where it goes from the village
   async board() {
+    if (FAST) return this.timetable({ home: true });
     const S = this.stops(), P = this.game.places;
     if (!S.length) { await hud.say(t('coach.title'), [t('coach.none')]); return false; }
     const k = await hud.ask(t('coach.title'), t('coach.ask'), [...S.map(s => t('coach.row', { name: P.title(s.p), n: fare(s.d), km: (s.d / 1000).toFixed(1) })), t('common.back')]);
@@ -81,14 +199,15 @@ export class Coach {
   // (explore.js) A hamlet's trader: the shop, or the coach back to the village
   async trader(poi, shop) {
     const d = Math.hypot(dxOf(poi.x, BOARD.x), poi.y - BOARD.y), n = fare(d);
-    const k = await hud.ask(t('place.trader.name'), t('coach.trader_ask'), [t('coach.shop'), t('coach.back', { n }), t('common.close')]);
+    const k = await hud.ask(t('place.trader.name'), t('coach.trader_ask'), [t('coach.shop'), FAST ? t('coach.tt.trader') : t('coach.back', { n }), t('common.close')]);
     if (k === 0) shop();
-    else if (k === 1) this.back(poi, n);
+    else if (k === 1) { if (FAST) await this.timetable({ poi }); else this.back(poi, n); }
   }
   back(poi, n) { return this.ride(BOARD.x, BOARD.y + 1.6, n, OFF ? null : { from: this.hamletStop(poi), to: this.villageStop() }); }
   // E at a coach waiting at its stop
   async openAt(c) {
     if (c.home) { await this.board(); return; }
+    if (FAST && c.poi) { await this.timetable({ poi: c.poi }); return; }
     const poi = c.poi, d = Math.hypot(dxOf(poi.x, BOARD.x), poi.y - BOARD.y), n = fare(d);
     const k = await hud.ask(t('coach.title'), t('coach.back_ask'), [t('coach.back', { n }), t('common.close')]);
     if (k === 0) this.back(poi, n);
@@ -317,6 +436,7 @@ export class Coach {
     const [x, y, dx, dy] = T.door;
     if (T.to) { const c = this.coachAt(T.to); c.until = g.time + STAY; }
     g.teleport(x, y, true);
+    this.passTime(T.mins || 0, false);
     if (p) { p.face = { x: dx, y: dy }; p.dir = [dx, dy]; p.faceTo?.(dx, dy); }
     if (!g.jumping) hud.fade(false);
     hud.toast?.(t('coach.arrived'), 'good');
