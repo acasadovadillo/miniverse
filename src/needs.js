@@ -258,6 +258,7 @@ export class Needs {
     if (C?.nutri?.poison) q *= 0.6;
     q *= C?.cold?.sleepK?.() ?? 1;
     q *= C?.mind?.sleepMul?.() ?? 1;   // (stress: mind.js, S6)
+    if (C?.nutri?.herb('calm')) q = Math.min(1, q * 1.15);   // (a chamomile infusion: nutrition.js herbal, remedios)
     return Math.max(0.2, q);
   }
   // 6. Thirst: one unit every DRY_IDLE s (×1.5 in the desert) plus a share of each exertion (dryBy, from combat.exert).

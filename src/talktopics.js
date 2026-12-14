@@ -31,6 +31,7 @@ import { recent } from './reputation.js';
 import { t, tList, has, noun, formatMessage } from './i18n.js';
 import { dayOfYear } from './herds.js';
 import { feelingOf } from './folkstate.js';
+import { apagada } from './opciones.js';
 
 export const REST = 10;            // days a line rests after being said
 export const KEEP_TOPICS = 2;      // topics that do not come back at once
@@ -244,7 +245,16 @@ export const TOPICS = {
   tip: { weight: c => (c.id === 'nilo' ? 3 : 0), keys: () => [{ key: 'npc.chat.nilo.tip' }] },
   // (Paco, the hunter: the year of the animals and his code; Plan R3-4, huntcode.js)
   hunting: { weight: c => (c.id === 'paco' && c.game.huntcode?.on ? 2.5 : 0), subs: c => huntTalk(c) },
+  // (folk remedies, remedios: the old ways with herbs; more likely when you are ill or hurt, and then about that)
+  remedies: { weight: c => (apagada('remedios') ? 0 : (c.ail = ailOf(c.game)) ? 2.5 : 0.4), subs: c => [{ sub: c.ail || '' }] },
 };
+// What ails you that a neighbour would see (remedios): sick to the stomach, or in pain from a wound; '' neither
+function ailOf(game) {
+  const C = game.combat;
+  if (!C?.survival) return '';
+  if (C.nutri?.poison) return 'sick';
+  return C.wounds && !C.wounds.off && C.wounds.pain() > 0.2 ? 'hurt' : '';
+}
 const goalKey = node => (node.startsWith('door') ? 'home' : node.startsWith('pond') ? 'pond' : node);
 // What Paco can say of the hunt now (keys npc.topic.hunting.<sub>): every line true
 function huntTalk(c) {
