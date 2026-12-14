@@ -6519,5 +6519,7 @@
  "spoil.went_off": "Se te ha echado a perder en la mochila: {items}. Guarda la comida en un sitio fresco",
  "homes.sell_sent": "Trato hecho: hago firmar la escritura ahora mismo, y las {n} monedas serán tuyas en cuanto esté.",
  "homes.sold_back_paid": "Le has vendido la casa a Nilo: {n} monedas para ti. Vuelve a estar en venta.",
- "homes.sell_failed": "Al final Nilo no ha podido comprarte la casa: sigue siendo tuya y no se ha pagado nada."
+ "homes.sell_failed": "Al final Nilo no ha podido comprarte la casa: sigue siendo tuya y no se ha pagado nada.",
+ "shop.no_buy": "{name} no compra esto",
+ "shop.no_buy_here": "Aquí no se compra"
 }

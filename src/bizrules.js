@@ -15,6 +15,7 @@ import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functio
 import { REP_LEVELS } from './reputation.js';
 import { thirstOf } from './items.js';
 import { ihash } from './util.js';
+import { apagada } from './opciones.js';
 
 const HOUR = 36e5, DAY = 864e5;
 export const KINDS = ['shop', 'tavern'];
@@ -62,6 +63,36 @@ export function classOf(id) {
     : def.flower ? 'flower' : def.wear ? 'wear' : def.tool || def.weapon || def.bow ? 'tool' : def.place ? 'decor' : 'misc';
   classes.set(id, c);
   return c;
+}
+// ---------- what each neighbour's shop buys from you ----------
+// Each shop buys what fits its trade (ROADMAP FASE 3 «Economía realista»; ?comprasentido=0: every shop buys everything, as
+// before): the kinds above (classOf), a few things by name, and whatever it sells itself. Rosa's stall buys everything (buysAll,
+// economy.js), so farm, forage and sea goods can always be sold somewhere; a shop not listed here (the hamlets' trader of
+// always, the pedlar) too. Pure: the same for every player
+export const SENSE_ON = !apagada('comprasentido');
+export const BUYS = {
+  anselmo: { kinds: ['dish', 'drink', 'dairy', 'crop', 'fruit', 'fish', 'meat'], ids: ['harina', 'salt', 'madera', 'manteca', 'trufa'] },
+  bruno: { kinds: ['ore', 'tool'], ids: ['piedra', 'madera', 'fuel_can_empty'] },
+  lia: { kinds: ['fish', 'bait'], ids: ['seashell', 'pearl', 'mussel', 'seaweed', 'salt', 'cuerda', 'fibra'] },
+  marta: { kinds: ['cloth', 'wear'], ids: ['fibra'] },
+  dani: { kinds: ['gem', 'decor', 'cloth'], ids: ['madera', 'tablas', 'glass', 'piedra', 'asta', 'colmillo', 'wolf_hide'] },
+  nilo: { kinds: ['decor'], ids: ['madera', 'tablas'] },
+  hamlet_fishing: { kinds: ['fish', 'bait'], ids: ['seashell', 'pearl', 'mussel', 'seaweed', 'salt', 'cuerda', 'madera'] },
+  hamlet_shepherds: { kinds: ['cloth', 'dairy', 'wear'], ids: ['heno', 'straw', 'salt'] },
+  hamlet_woodcutters: { kinds: ['tool', 'meat'], ids: ['madera', 'tablas', 'bellota', 'pina', 'carbon', 'fibra', 'cuerda'] },
+  hamlet_miners: { kinds: ['ore', 'gem', 'tool', 'dish'], ids: ['piedra', 'madera', 'tablas', 'cuerda'] },
+};
+const buyLists = new Map();   // shop → Set of the ids it takes by name (its BUYS ids and its own stock)
+export function shopBuys(shop, id) {
+  const B = BUYS[shop], S = SHOPS[shop];
+  if (!SENSE_ON || !B || !S || S.buysAll) return true;
+  let L = buyLists.get(shop);
+  if (!L) {
+    L = new Set(B.ids);
+    for (const e of S.stock) { if (e.id) L.add(e.id); if (e.refill) L.add(e.refill); }
+    buyLists.set(shop, L);
+  }
+  return L.has(id) || B.kinds.includes(classOf(id));
 }
 // What a tavern serves
 export const served = id => !!(ITEMS[id]?.food || thirstOf(ITEMS[id]) > 0);

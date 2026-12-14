@@ -6189,5 +6189,7 @@
  "spoil.went_off": "Gone off in your backpack: {items}. Keep food somewhere cool",
  "homes.sell_sent": "Deal: I'll have the deed signed over at once, and the {n} coins will be yours as soon as it is.",
  "homes.sold_back_paid": "The house has been sold back to Nilo: {n} coins for you. It goes back up for sale.",
- "homes.sell_failed": "Nilo couldn't buy the house back after all: it's still yours and nothing was paid."
+ "homes.sell_failed": "Nilo couldn't buy the house back after all: it's still yours and nothing was paid.",
+ "shop.no_buy": "{name} doesn't buy this",
+ "shop.no_buy_here": "Not bought here"
 }
