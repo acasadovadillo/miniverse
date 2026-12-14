@@ -97,6 +97,7 @@ import './lessons.js';   // (lessons with the neighbours: their talk options)
 import './pranks.js';   // (jokes, with a reaction by character)
 import { Predators } from './predators.js';
 import { Archery } from './archery.js';
+import { Firearms, COUNTER_ID } from './firearms.js';
 import { reportFault } from './faults.js';
 import { ANIMALS } from './art/farm.js';
 import { syncLook, aimLock } from './input.js';
@@ -270,6 +271,7 @@ export class Game {
     this.houseplans = this.addSystem(new HousePlans(this));   // house plans to lay out with B, and the Copy tool (src/houseplans.js)
     this.carry = this.addSystem(new Carry(this));   // weight and things in the arms (the default; ?inventario=casillas: the slots. Before the bow, so its hint wins)
     this.archery = this.addSystem(new Archery(this));   // el arco (antes que lo que se haga con E o con la herramienta)
+    this.firearms = this.addSystem(new Firearms(this));   // the hunting rifle, the shotgun and the gun counter (src/firearms.js; after the bow, whose aim and targets it uses)
     this.villageSites = this.addSystem(new VillageSites(this));   // where the village's buildings stand in this world, chosen once (src/villagesites.js)
     this.board = this.addSystem(new Board(this));
     this.farm = this.addSystem(new Farm(this));
@@ -959,6 +961,7 @@ export class Game {
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
+    if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)

@@ -304,6 +304,8 @@ for (const tool of ['hacha', 'pico', 'guadana', 'azada', 'pala']) RECIPES.push(R
 RECIPES.push(R('yunque', 'hammer', 1, [['lingote_hierro', 1], ['tablas', 1]]));
 // Knives (knives.js), at the anvil: an iron blade on a wooden handle (?cuchillos=0: not listed)
 if (!apagada('cuchillos')) RECIPES.push(R('yunque', 'hunting_knife', 1, [['lingote_hierro', 1], ['tablas', 1]]), R('yunque', 'kitchen_knife', 1, [['lingote_hierro', 1], ['tablas', 1]]));
+// The gun counter (firearms.js), at the workbench: a glass case on an oak counter, an iron rack behind (?armas=0: not listed)
+if (!apagada('armas')) RECIPES.push(R('banco', 'gun_counter', 1, [['tablas', 10], ['lingote_hierro', 2], ['glass', 2]]));
 // The sledgehammer (wreck.js, PLAN-construccion-realista §3.1), at the workbench: an iron head on an ash handle (?romper=0: not listed)
 // ROADMAP F5, leather bags and quiver (?cuero=0: not made): a hunted hide scraped, tanned and sewn at the workbench with
 // rope for the seams and straps (what they do: carry-items.js QUIVER, POUCH, LEATHER_BAG)

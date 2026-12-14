@@ -370,6 +370,12 @@ defineNames({ sledgehammer: ITEMS.sledgehammer }, 'item');
 const KNIFE_ITEMS = { hunting_knife: { weapon: 2, knife: 1, stack: 1, dur: 180 }, kitchen_knife: { weapon: 1.5, knife: 1, stack: 1, dur: 110 } };
 Object.assign(ITEMS, KNIFE_ITEMS);
 defineNames(KNIFE_ITEMS, 'item');
+// Firearms (ROADMAP FASE 4 «Armas de fuego», «Armería»; firearms.js): the hunting rifle and the shotgun (gun: its kind), their
+// ammunition (ammo: the gun it feeds) and the gun counter (firearms.js), built with B › Outside at a workbench. Always known, so a
+// save with one loads with ?armas=0 too (then inert, as a stick). Names from the language files
+const GUN_ITEMS = { hunting_rifle: { gun: 'rifle', stack: 1, dur: 600 }, shotgun: { gun: 'shotgun', stack: 1, dur: 500 }, rifle_cartridge: { ammo: 'rifle' }, shotgun_shell: { ammo: 'shotgun' }, gun_counter: { place: 'furniture' } };
+Object.assign(ITEMS, GUN_ITEMS);
+defineNames(GUN_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

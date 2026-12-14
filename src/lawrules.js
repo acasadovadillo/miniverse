@@ -5,12 +5,13 @@
 // regions (ROADMAP FASE 4, ?recompensaregion=0 to go without): the bounty split by where its crimes were, each part with its own
 // clean day: { village | a hamlet's place key 'cx,cy' (explore.js): [n, clean, cut?] }. Its parts add up to bounty (fitRegions)
 // (murder: beaten to death with the fists, brawl.js: over HUNTED at once; no_licence: hunting, fishing, a weapon, driving or a
-// boat without the licence, seen, licences.js: larger each time, up to 150, past WANTED)
-export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 15 };
+// boat without the licence, seen, licences.js: larger each time, up to 150, past WANTED; gunfire: a gun fired in or near the
+// village with a neighbour in earshot, 60, or past a person anywhere, 300 (wanted at once): firearms.js)
+export const FINES = { theft_house: 40, theft_stall: 30, shove: 60, shove_constable: 150, evade: 0, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 15, gunfire: 60 };
 // The most one of them can cost (what a guest asks for is capped: live.js 'crime')
-const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 150 };
+const MOST = { theft_house: 140, theft_stall: 30, shove: 60, shove_constable: 150, evade: 500, assault: 80, assault_constable: 200, murder: 500, murder_constable: 800, no_licence: 150, gunfire: 400 };
 export const KINDS = Object.keys(FINES);
-export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable', 'no_licence'];   // (what each game says of itself; evade is the host's)
+export const REPORTED = ['theft_house', 'theft_stall', 'shove', 'shove_constable', 'assault', 'assault_constable', 'murder', 'murder_constable', 'no_licence', 'gunfire'];   // (what each game says of itself; evade is the host's)
 export const WANTED = 100, HUNTED = 400, BOUNTY_MAX = 2000, CRIMES_KEPT = 12;
 export const SIGHT = { fined: 6, wanted: 14, hunted: 24 };       // tiles: how far Ramiro sees you
 // tiles/s. The design (PLAN-H §4.4): walking about as the player strolls, chasing at some 0.81 (wanted) and 0.86 (hunted) of

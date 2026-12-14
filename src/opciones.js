@@ -145,7 +145,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   arcoiris: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
-  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null };
+  pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null };
 // Folk remedies from plants (ROADMAP FASE 3 Medicina, src/nutrition.js herbal, src/wounds.js poultice): remedios (?remedios=0: no chamomile, mint or willow bark
 // gathered, no infusions or honey poultice made, sold or taken to any effect, and no neighbour talks of them, as before). Local, per player
 // Knives (ROADMAP FASE 4 «Combate y ley», src/knives.js): cuchillos (?cuchillos=0: no knife at the anvil nor at Bruno's; a knife from a save is a weapon as the sword, no faster stab, shorter reach, quicker gutting or one-cut fibre). Local only
@@ -238,6 +238,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // goes after 5 min, as before; with it, many days, piles per area, food still going off and rotting away: groundsave.js)
 // ROADMAP FASE 5: caballovivo (?caballovivo=0: horses as before: no breathing at rest, fixed ears, no shying at loud noises or
 // fast cars, and a child rider can be thrown like anybody; horselife.js)
+// Firearms and the gun counter (ROADMAP FASE 4 «Armas de fuego», «Armería», src/firearms.js): armas (?armas=0: no hunting rifle, shotgun or
+// ammunition sold, no gun counter built, a gun from a save does nothing in the hand, no 'gunfire' crime). Local, per player
 // ROADMAP FASE 6: averias (?averias=0: a vehicle has only its one damage and dents, mended with the hammer, as before; with it, the
 // engine, tyres and lamps break and wear apart, and a mechanic's workshop to mend them: carparts.js, workshop.js)
 // ROADMAP FASE 5 «10 animals»: aves2 (?aves2=0: no golden eagles soaring over the mountains and pines nor parrot flocks in warm

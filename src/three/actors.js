@@ -2671,6 +2671,19 @@ function bowModel() {
   pullBow(g, 0);
   return g;
 }
+// A long gun (firearms.js), held as a tool is, along y: the walnut stock below the hand, the dark action at it, the barrel (or
+// the shotgun's two, side by side) up from there, with the rifle's scope-less iron sight and the shotgun's bead
+function gunModel(kind) {
+  const g = new THREE.Group(), wood = M('#5a3820'), dark = M('#26262a'), steel = mat({ color: '#3c4046', metalness: 0.75, roughness: 0.35 });
+  const shot = kind === 'shotgun', len = shot ? 0.66 : 0.74;
+  mesh(new THREE.BoxGeometry(0.04, 0.36, 0.07), wood, { p: [0, -0.2, -0.015] }, g);                 // the stock, the butt down
+  mesh(new THREE.BoxGeometry(0.036, 0.16, 0.05), dark, { p: [0, 0.06, 0] }, g);                     // the action
+  mesh(new THREE.BoxGeometry(0.034, 0.24, 0.04), wood, { p: [0, 0.25, 0.012] }, g);                 // the fore-end
+  for (const x of shot ? [-0.011, 0.011] : [0]) mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 8), steel, { p: [x, 0.14 + len / 2, -0.008] }, g);
+  mesh(new THREE.BoxGeometry(0.008, 0.016, 0.008), steel, { p: [0, 0.14 + len - 0.01, -0.024] }, g);   // the sight
+  if (!shot) mesh(new THREE.BoxGeometry(0.012, 0.025, 0.012), dark, { p: [0.022, 0.08, 0] }, g);     // the bolt handle
+  return g;
+}
 // Tensar el arco que haya en este grupo: k de 0 (suelto) a 1
 export function pullBow(root, k) {
   let bow = null;
@@ -2729,8 +2742,9 @@ export function kitOn(P, ids) {
 }
 export function toolModel(id) {
   const def = ITEMS[id];
-  if (!def || !(def.tool || def.weapon || def.bow)) return null;
+  if (!def || !(def.tool || def.weapon || def.bow || def.gun)) return null;
   if (def.bow) return bowModel();
+  if (def.gun) return gunModel(def.gun);
   const tier = def.tier || 4, base = def.weapon ? (def.weapon > 3 ? '#f0c840' : '#c8d0d8') : TIERS[tier]?.head || '#b8c2ce';
   const metal = def.weapon || tier >= 3, flat = !metal;
   const head = mat({ color: base, metalness: metal ? 0.65 : 0, roughness: metal ? 0.32 : 0.85, flatShading: flat });

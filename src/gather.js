@@ -386,6 +386,7 @@ export class Gathering {
     if (held?.id === 'mapa_vacio') return auto ? undefined : g.maps.create(g.inv.selected);
     if (def?.place) return this.place(held.id, auto);
     if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)
+    if (def?.gun) { if (!auto) g.firearms?.press(); return; }   // (a shot each press: firearms.js; ?armas=0, nothing)
     // (a canteen or a jug: a sip, unless the fresh water aimed at fills it (needs.target). Like food, what other systems
     // offer (a crop to harvest…) waits until it is put away. Never with the button held, like eating)
     if (def?.canteen && !this.fills(this.target)) return auto ? undefined : this.sip(g.inv.selected);

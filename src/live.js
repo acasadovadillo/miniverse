@@ -688,6 +688,7 @@ export class Live {
       // Las flechas: las ve volar todo el mundo y la que ya no está, deja de verse (si se le da a alguien, to: a quién). La
       // clavada del otro se le pide a él para recogerla (arrowtake: ver archery.js)
       case 'arrow': g.archery.ghost(m, conn); break;
+      case 'gunshot': if (this.joined) g.firearms?.heard(m, peer); break;   // (another player's shot, heard: firearms.js)
       // (un fallo en el juego de otro: el mundo del servidor lo saca en su terminal, uno por minuto y jugador)
       case 'fault': if (Profile.server && typeof m.text === 'string' && g.time - (peer.faultAt ?? -99) >= 60) { peer.faultAt = g.time; this.say?.(`Fallo en el juego de ${peer.name}: ${m.text.slice(0, 240)}`, 'sys'); } break;
       case 'arrowgone': g.archery.gone(m.id, Number.isFinite(m.to) ? m.to : null); break;

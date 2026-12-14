@@ -35,6 +35,8 @@ const BASE = {
   deer_call: 90, hunting_horn: 70,
   // Knives (knives.js): what Rosa gives, below what Bruno asks
   hunting_knife: 45, kitchen_knife: 30,
+  // Firearms (firearms.js): what Rosa gives, far below the gun counter's prices
+  hunting_rifle: 220, shotgun: 160, rifle_cartridge: 1, shotgun_shell: 1,
   // The legends' trophies (legendtrophy.js): far above any ordinary hide, antlers or tusks; mounted, or made a rug, more still
   legend_stag_hide: 400, legend_boar_hide: 300, legend_stag_head: 600, legend_boar_head: 450, legend_stag_mount: 950, legend_boar_mount: 750, legend_stag_rug: 700, legend_boar_rug: 550,
   // Tackle (Plan R1-2): all of it sells for less than Lía asks
@@ -169,6 +171,12 @@ if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, {
 // (the spare parts and the spanners for the vehicles, workshop.js: ?averias=0, not sold)
 if (!apagada('averias')) SHOPS.bruno.stock.push({ id: 'spare_tyre', price: 120 }, { id: 'engine_parts', price: 260 }, { id: 'lamp_unit', price: 60 }, { id: 'wrench', price: 90 });
 if (!apagada('cuchillos')) SHOPS.bruno.stock.push({ id: 'hunting_knife', price: 160 }, { id: 'kitchen_knife', price: 110 });
+// The gun counter (firearms.js; ?armas=0: none): Bruno's guns and ammunition, sold at a counter a player built, only to who holds
+// the weapons licence (firearms.js checks it before the window opens). It buys back only what it sells
+if (!apagada('armas')) SHOPS.gunsmith = {
+  get title() { return t('shop.title.gunsmith'); }, hours: [0, 24],
+  stock: [{ id: 'hunting_rifle', price: 650 }, { id: 'shotgun', price: 480 }, { id: 'rifle_cartridge', price: 4 }, { id: 'shotgun_shell', price: 3 }],
+};
 
 // ---------- no resale for profit ----------
 // The discounts that lower a stall's price (ui/shop.js discount): the reputation's (k, the buyer's own: reputation.js buyFactor),

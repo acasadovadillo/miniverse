@@ -18,6 +18,7 @@ import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
 import { fuelPump, fuelStation, PUMP_MATS } from './pump3d.js';
 import { carLift, toolBench } from './garage3d.js';
+import { gunCounter } from './gunshop3d.js';
 import { pew } from './chapel3d.js';
 import { desk } from './law3d.js';
 import { shopCounter, displayShelf, goodsCrate } from './shop3d.js';
@@ -1420,6 +1421,7 @@ Object.assign(BUILD, {
   fuel_pump: fuelPump,   // (the petrol station's pump: pump3d.js)
   fuel_station: fuelStation,   // (the pump under its canopy: pump3d.js)
   car_lift: carLift, tool_bench: toolBench,   // (the mechanic's workshop: garage3d.js, workshop.js)
+  gun_counter: gunCounter,   // (the gun counter: gunshop3d.js, firearms.js)
   cuadro_valle: m => painting(m, 'art_valle', 'dark'), cuadro_mar: m => painting(m, 'art_mar', 'light'),
   cuadro_flores: m => painting(m, 'art_flores', 'gold'), cuadro_noche: m => painting(m, 'art_noche', 'dark'),
 });
