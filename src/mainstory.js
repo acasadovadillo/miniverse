@@ -10,8 +10,17 @@
 // Story page) and its place (missions.js goal: the gold mark and the maps; the journal's «Mark the way»: route.js).
 // It starts on its own after Anselmo's first errand or the second day. A neighbour that is not in this world (the law office
 // or the tavern regulars not there) is skipped.
+//
+// Chapter 2, «The lantern on the cliff» (dialogue keys tale2.*), starts a little after chapter 1 ends (at once on loading a save
+// with chapter 1 done). The scarf seen by the lantern is one of three Marta knitted, the winter of the big storm, for the three
+// who sit by the tavern fire: herself, Anselmo and Eusebio. Steps (STEPS2): Inés tells you whose scarves they are, Eusebio's
+// alibi (cards till closing) is checked with Paco, Anselmo's (behind his bar) with his own tavern book, which also shows Marta
+// leaving early on Thursdays; Marta's alibi falls apart, a night watch at the cove below the lighthouse finds her answering the
+// boats (Mora holds her late husband's debt on her roof), and she hands over the envelope that comes for her every autumn: Tomás's
+// hand, postmarked in Vallescuro a few weeks ago. Ramiro reads the postmark; the notary who sorts that mail works for Mora.
 // Switch: historia (?historia=0: nothing starts, is shown or offered; a chapter of a save is kept as it is)
-// Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name } }
+// Save: out.tale = { step, docs: [ids read], since, hamlet?: { x, y, key, kind, name }, light?: { x, y, key, kind, name },
+//   step2?: chapter 2's step or 'done' (only once step is 'done'; a save without it starts chapter 2 at its first step) }
 import { talkOptions } from './talk.js';
 import { CENTER, TAVERN, DOCK } from './world/village.js';
 import { nearX } from './world/planet.js';
@@ -24,9 +33,12 @@ import { reportFault } from './faults.js';
 
 const ON = !apagada('historia');
 export const STEPS = ['anselmo', 'marta', 'bruno', 'hamlet', 'chest', 'ramiro', 'lighthouse'];
-const TALKS = { anselmo: 'anselmo', marta: 'marta', bruno: 'bruno', ramiro: 'ramiro' };   // (step → the neighbour to talk to)
-const DOCS = ['notary', 'sister', 'ledger'];
-const HAMLET_R = 16, LIGHT_R = 14, SEARCH_R = 4000, CHECK_S = 0.5, START_DAYS = 2, LINE_S = 12;
+export const STEPS2 = ['scarf', 'barber', 'cards', 'tally', 'alibi', 'cove', 'postmark'];
+const TALKS = { anselmo: 'anselmo', marta: 'marta', bruno: 'bruno', ramiro: 'ramiro',   // (step → the neighbour to talk to)
+  scarf: 'ines', barber: 'eusebio', cards: 'paco', tally: 'anselmo', alibi: 'marta', postmark: 'ramiro' };
+const DOCS1 = ['notary', 'sister', 'ledger'], DOCS2 = ['tavern', 'envelope'], DOCS = [...DOCS1, ...DOCS2];
+const AT_PLACE = { hamlet: 'hamlet', chest: 'hamlet', lighthouse: 'light', cove: 'light' };   // (a step done by going somewhere → its place)
+const HAMLET_R = 16, LIGHT_R = 14, SEARCH_R = 4000, CHECK_S = 0.5, START_DAYS = 2, LINE_S = 12, CH2_WAIT = 40;
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const okPlace = v => isMap(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,27 +53,34 @@ export class MainStory {
     this.since = Number.isFinite(s?.since) ? s.since : null;
     this.hamlet = okPlace(s?.hamlet) ? { ...s.hamlet } : null;
     this.light = okPlace(s?.light) ? { ...s.light } : null;
+    this.step2 = this.step === 'done' && (STEPS2.includes(s.step2) || s.step2 === 'done') ? s.step2 : null;
     this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false;
   }
   save(out) {
     if (!this.on) { if (this.raw) out.tale = this.raw; return; }
     if (!this.step) { if (this.since !== null) out.tale = { since: this.since }; return; }   // (when you came: the days before it starts)
-    out.tale = { step: this.step, docs: [...this.docs], since: this.since, ...(this.hamlet && { hamlet: this.hamlet }), ...(this.light && { light: this.light }) };
+    out.tale = { step: this.step, docs: [...this.docs], since: this.since, ...(this.hamlet && { hamlet: this.hamlet }), ...(this.light && { light: this.light }), ...(this.step2 && { step2: this.step2 }) };
   }
-  get active() { return this.on && !!this.step && this.step !== 'done'; }
+  // (chapter 2 once chapter 1 is done and it has started; now: the step of the chapter being played)
+  get two() { return this.step === 'done' && !!this.step2; }
+  get now() { return this.two ? this.step2 : this.step; }
+  get active() { const s = this.now; return this.on && !!s && s !== 'done'; }
   here(id) { return !!this.game.neighbors?.people.some(n => n.id === id); }
   // The step after one, skipping a talk with a neighbour who is not in this world
   after(step) {
-    for (let i = STEPS.indexOf(step) + 1; i < STEPS.length; i++) { const s = STEPS[i], who = TALKS[s]; if (!who || this.here(who)) return s; }
+    const L = STEPS2.includes(step) ? STEPS2 : STEPS;
+    for (let i = L.indexOf(step) + 1; i < L.length; i++) { const s = L[i], who = TALKS[s]; if (!who || this.here(who)) return s; }
     return 'done';
   }
   go(step, quiet = false) {
-    const g = this.game;
-    this.step = step; this.sayT = g.time; this.near = false;
+    const g = this.game, two = STEPS2.includes(step) || (step === 'done' && this.step === 'done');
+    if (two) this.step2 = step; else this.step = step;
+    this.sayT = g.time; this.near = false;
     if (step === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
     if (step === 'lighthouse' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
-    if (step === 'done') { Audio.unlock(); hud.toast(t('tale.end'), 'good'); }
-    else if (quiet) hud.toast(t('tale.start'), 'good');
+    if (step === 'cove' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
+    if (step === 'done') { Audio.unlock(); hud.toast(t(two ? 'tale2.end' : 'tale.end'), 'good'); }
+    else if (quiet) hud.toast(t(two ? 'tale2.start' : 'tale.start'), 'good');
     else { Audio.blip(); hud.toast(t('tale.new_goal', { goal: this.goalText() }), 'social'); }
     const R = g.route;
     if (R?.active && R.target?.id === 'tale') { if (step === 'done') R.clear('user'); else this.markWay(); }
@@ -79,31 +98,32 @@ export class MainStory {
     return hud.say(t(`tale.doc.${id}.title`), t(`tale.doc.${id}`).split(' | '));
   }
   placeName(v) { return !v?.name ? t('tale.somewhere') : typeof v.kind === 'string' && v.kind ? t(`place.title.${v.kind}`, { name: v.name }) : v.name; }
-  goalText() { return t(`tale.goal.${this.step}`, { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light) }); }
+  get pre() { return this.two ? 'tale2' : 'tale'; }   // (the current chapter's text keys)
+  goalText() { return t(`${this.pre}.goal.${this.now}`, { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light) }); }
 
   // ---------- where it sends you ----------
   goal() {
     const g = this.game;
     if (!this.active || g.scene !== g.world) return null;
-    const who = TALKS[this.step];
+    const now = this.now, who = TALKS[now], at = AT_PLACE[now];
     if (who) {
       const n = g.neighbors?.people.find(q => q.id === who);
       if (n && !n.hidden && Number.isFinite(n.x)) return { x: n.x, y: n.y };
       return { x: (TAVERN.x0 + TAVERN.x1) / 2, y: TAVERN.y1 + 0.5 };
     }
-    if (this.step === 'hamlet' || this.step === 'chest') return this.hamlet ? { x: this.hamlet.x, y: this.hamlet.y } : { x: CENTER.x, y: CENTER.y };
+    if (at === 'hamlet') return this.hamlet ? { x: this.hamlet.x, y: this.hamlet.y } : { x: CENTER.x, y: CENTER.y };
     return this.light ? { x: this.light.x, y: this.light.y } : { x: (DOCK.x0 + DOCK.x1) / 2, y: DOCK.y1 };
   }
   markWay() {
     const G = this.goal(), R = this.game.route;
-    if (G && R) R.set({ x: G.x, y: G.y, kind: 'mission', id: 'tale', name: t('tale.title') });
+    if (G && R) R.set({ x: G.x, y: G.y, kind: 'mission', id: 'tale', name: t(`${this.pre}.title`) });
   }
   // (steps.js) The quest line: a while after each step, or always with the full interface
   line() {
     const g = this.game;
     if (!this.active || Profile.server) return '';
     if (g.smartHud && !g.smartHud.showAll && g.time - this.sayT > LINE_S) return '';
-    return `${t('tale.title')}: ${this.goalText()}`;
+    return `${t(`${this.pre}.title`)}: ${this.goalText()}`;
   }
 
   // ---------- each frame (twice a second): the start, and the places reached ----------
@@ -113,13 +133,14 @@ export class MainStory {
     this.checkT = CHECK_S;
     if (g.mode !== 'play' || g.busy || g.talk?.on || g.scene !== g.world || g.vehicles?.seat) return;   // (not at the wheel: a scene waits until you get out)
     if (!this.step) { this.maybeStart(); return; }
-    const G = (this.step === 'hamlet' || this.step === 'chest' || this.step === 'lighthouse') && this.goal();
+    if (this.step === 'done' && !this.step2) { if (g.time - this.sayT >= CH2_WAIT) this.go(this.here(TALKS[STEPS2[0]]) ? STEPS2[0] : this.after(STEPS2[0]), true); return; }   // (chapter 2, a little after the first)
+    const now = this.now, G = AT_PLACE[now] && this.goal();
     if (!G) return;
-    const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = this.step === 'lighthouse' ? LIGHT_R : HAMLET_R;
+    const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = AT_PLACE[now] === 'light' ? LIGHT_R : HAMLET_R;
     if (d > r + 6) { this.near = false; return; }
     if (d > r || this.near) return;
     this.near = true;   // (once each time you come: walk away and back to be asked again)
-    this.scene(this.step);
+    this.scene(now);
   }
   maybeStart() {
     const g = this.game, days = g.days?.dayIndex ?? 0;
@@ -143,8 +164,19 @@ export class MainStory {
         await this.read('ledger');
         await hud.say(t('tale.title'), t('tale.say.light_2').split(' | '));
         this.go('done');
-      }
+      } else if (step === 'cove') await this.cove();
     } catch (e) { reportFault(e, 'MainStory.scene'); } finally { this.busy = false; g.busy = false; }
+  }
+  // (chapter 2) The night watch at the cove: Marta and her lantern, and the envelope she has kept
+  async cove() {
+    if (!this.game.days.isNight()) { await hud.say(t('tale2.title'), [t('tale2.say.cove_day')]); return; }
+    const k = await hud.ask(t('tale2.cove.title'), t('tale2.cove.ask'), [t('tale2.cove.wait'), t('tale2.cove.later')]);
+    if (k !== 0) return;
+    await hud.say(t('tale2.title'), t('tale2.say.cove_1').split(' | '));
+    await hud.say(t('tale2.marta'), t('tale2.say.cove_2').split(' | '));
+    await this.read('envelope');
+    await hud.say(t('tale2.marta'), t('tale2.say.cove_3').split(' | '));
+    this.go(this.after('cove'));
   }
   async chest() {
     const k = await hud.ask(t('tale.chest.title'), t('tale.chest.ask'), [t('tale.chest.open'), t('tale.chest.later')]);
@@ -156,33 +188,38 @@ export class MainStory {
   // ---------- the journal (Story page, on top of the keeper's pages) ----------
   journal() {
     if (!this.on || !this.step) return '';
-    const at = this.step === 'done' ? STEPS.length : STEPS.indexOf(this.step), P = { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light) };
-    const out = [`<h3>${tHtml('tale.chapter')}</h3><p class="j-note">${tHtml('tale.intro')}</p>`];
-    for (let i = 0; i <= Math.min(at, STEPS.length - 1); i++) {
-      const s = STEPS[i];
-      if (TALKS[s] && i < at && !this.here(TALKS[s])) continue;   // (a talk skipped: that neighbour is not in this world)
-      out.push(`<div class="j-row ach ${i < at ? 'done' : ''}"><b>${i < at ? '✓' : '▸'} ${tHtml(`tale.goal.${s}`, P)}</b></div>`);
-    }
-    if (this.step === 'done') out.push(`<p class="j-goal">${tHtml('tale.end')}</p>`);
-    else out.push(`<p><button type="button" class="btn" data-tale-way style="width:auto">${tHtml('tale.mark_way')}</button></p>`);
-    for (const d of DOCS) if (this.docs.includes(d)) out.push(`<div class="j-page"><b>${tHtml(`tale.doc.${d}.title`)}</b>${t(`tale.doc.${d}`).split(' | ').map(l => `<p>${esc(l)}</p>`).join('')}</div>`);
+    const P = { hamlet: this.placeName(this.hamlet), light: this.placeName(this.light) }, out = [];
+    this.chapterHtml(out, 'tale', STEPS, DOCS1, this.step, P);
+    if (this.two) this.chapterHtml(out, 'tale2', STEPS2, DOCS2, this.step2, P);   // (chapter 2 under chapter 1)
     return out.join('');
+  }
+  chapterHtml(out, pre, list, docs, step, P) {
+    const at = step === 'done' ? list.length : list.indexOf(step);
+    out.push(`<h3>${tHtml(`${pre}.chapter`)}</h3><p class="j-note">${tHtml(`${pre}.intro`)}</p>`);
+    for (let i = 0; i <= Math.min(at, list.length - 1); i++) {
+      const s = list[i];
+      if (TALKS[s] && i < at && !this.here(TALKS[s])) continue;   // (a talk skipped: that neighbour is not in this world)
+      out.push(`<div class="j-row ach ${i < at ? 'done' : ''}"><b>${i < at ? '✓' : '▸'} ${tHtml(`${pre}.goal.${s}`, P)}</b></div>`);
+    }
+    if (step === 'done') out.push(`<p class="j-goal">${tHtml(`${pre}.end`)}</p>`);
+    else out.push(`<p><button type="button" class="btn" data-tale-way style="width:auto">${tHtml('tale.mark_way')}</button></p>`);
+    for (const d of docs) if (this.docs.includes(d)) out.push(`<div class="j-page"><b>${tHtml(`tale.doc.${d}.title`)}</b>${t(`tale.doc.${d}`).split(' | ').map(l => `<p>${esc(l)}</p>`).join('')}</div>`);
   }
   bind(el) { el.querySelectorAll('[data-tale-way]').forEach(b => { b.onclick = () => { this.markWay(); Audio.blip(); }; }); }
 }
 
 // ---------- the talks: one option with the neighbour of the step ----------
-const talkStep = (step, run) => talkOptions.add({
+const talkStep = (step, run, pre = 'tale') => talkOptions.add({
   id: `tale_${step}`, order: 44,
-  when: c => ON && !!c.game.tale?.active && c.game.tale.step === step && c.id === TALKS[step] && !c.game.tale.busy,
-  label: () => t(`tale.opt.${step}`),
+  when: c => ON && !!c.game.tale?.active && c.game.tale.now === step && c.id === TALKS[step] && !c.game.tale.busy,
+  label: () => t(`${pre}.opt.${step}`),
   run: async c => {
     const S = c.game.tale;
     if (step === 'bruno' && !S.hamlet) S.hamlet = S.findPlace(['aldea'], CENTER, 'hamlet');   // (he names the hamlet the chest went to)
-    await c.talk.mine(t(`tale.ask.${step}`));
+    await c.talk.mine(t(`${pre}.ask.${step}`));
     if (!c.T.live) return 'end';
-    await c.talk.say(c.id, t(`tale.say.${step}`, { name: c.game.player?.name || '', hamlet: S.placeName(S.hamlet) }).split(' | '), { wait: true });
-    if (!c.T.live || S.step !== step) return 'end';
+    await c.talk.say(c.id, t(`${pre}.say.${step}`, { name: c.game.player?.name || '', hamlet: S.placeName(S.hamlet), light: S.placeName(S.light) }).split(' | '), { wait: true });
+    if (!c.T.live || S.now !== step) return 'end';
     return run(c, S);
   },
 });
@@ -190,3 +227,11 @@ talkStep('anselmo', (c, S) => { S.go(S.after('anselmo')); return { modal: true, 
 talkStep('marta', (c, S) => { S.go(S.after('marta')); return 'end'; });
 talkStep('bruno', (c, S) => { S.go(S.after('bruno')); return 'end'; });
 talkStep('ramiro', (c, S) => { S.go(S.after('ramiro')); return 'end'; });
+// (chapter 2: the three scarves, the alibis, the postmark)
+const next2 = (c, S) => { S.go(S.after(S.now)); return 'end'; };
+talkStep('scarf', next2, 'tale2');
+talkStep('barber', next2, 'tale2');
+talkStep('cards', next2, 'tale2');
+talkStep('tally', (c, S) => { S.go(S.after('tally')); return { modal: true, open: () => S.read('tavern') }; }, 'tale2');
+talkStep('alibi', (c, S) => { S.go(S.after('alibi')); return 'end'; }, 'tale2');
+talkStep('postmark', next2, 'tale2');
