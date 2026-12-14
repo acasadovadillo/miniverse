@@ -68,6 +68,7 @@ import { vaultTilt } from '../speedvault.js';
 import { UP_H } from '../world/storey.js';
 import { Rainbow } from './rainbow3d.js';
 const RAINBOW = !apagada('arcoiris');   // (?arcoiris=0: no rainbow after the rain)
+const MOON_PHASES = !apagada('fasesluna');   // (?fasesluna=0: the full moon every night, as before; time.js moonPhase)
 const OUTLINE = apagada('contorno');   // (?contorno=0: the yellow outline of before, in place of the white dot)
 
 const LOW_Q = new URLSearchParams(location.search).get('q') === 'low';
@@ -226,11 +227,12 @@ export class View3D {
 
   // ---------- cielo y luz ----------
   makeSky() {
-    this.skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: 1 }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, cloudy: { value: 0.3 }, cloudK: { value: 1 } };
+    this.skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, glow: { value: 1 }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, moonPhase: { value: 0.5 }, moonLit: { value: 1 }, cloudy: { value: 0.3 }, cloudK: { value: 1 } };
+    this.moonK = 1;   // (how much the moonlight is scaled by the phase: updateSky)
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform float glow; uniform float time; uniform float night; uniform float moon; uniform float cloudy; uniform float cloudK; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform float glow; uniform float time; uniform float night; uniform float moon; uniform float moonPhase; uniform float moonLit; uniform float cloudy; uniform float cloudK; varying vec3 vDir;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
         float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * n2(p); p *= 2.03; a *= 0.5; } return v; }
@@ -240,8 +242,17 @@ export class View3D {
           // halo frío alrededor. Antes de las nubes, que la tapan
           if (night > 0.0) {
             if (d.y > 0.0) { vec2 st = floor(d.xz / (d.y + 0.3) * 160.0); float star = step(0.9975, h2(st)); c += vec3(star) * night * 0.9 * smoothstep(0.05, 0.3, d.y); }
-            float mo = dot(d, sunDir);
-            c += vec3(0.82, 0.87, 1.0) * (smoothstep(0.99935, 0.99965, mo) * 1.4 + pow(max(mo, 0.0), 60.0) * 0.10) * night * moon;
+            float mo = dot(d, sunDir), disk = smoothstep(0.99935, 0.99965, mo);
+            // (its phase: the disk as a ball lit from the side the sun is on, moonPhase 0 new, 0.5 full; waxing, lit on
+            // the right. The dark side keeps a faint earthshine; the halo dims with how much is lit)
+            if (disk > 0.0 && moonLit < 0.999) {
+              vec3 rt = normalize(cross(sunDir, vec3(0.0, 1.0, 0.0))), up = cross(rt, sunDir);
+              vec2 q = vec2(dot(d, rt), dot(d, up)) / 0.033;
+              vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
+              float th = moonPhase * 6.2831853;
+              disk *= mix(0.05, 1.0, smoothstep(-0.12, 0.04, dot(n, vec3(sin(th), 0.0, -cos(th)))));
+            }
+            c += vec3(0.82, 0.87, 1.0) * (disk * 1.4 + pow(max(mo, 0.0), 60.0) * 0.10 * (0.2 + 0.8 * moonLit)) * night * moon;
           }
           if (d.y > 0.0) {
             vec2 uv = d.xz / (d.y + 0.12) * 1.3 + vec2(time * 0.006, time * 0.003);
@@ -347,6 +358,11 @@ export class View3D {
     // cielo ni en el agua; al amanecer se va igual)
     const ssH = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     this.skyU.moon.value = day ? 0 : hour >= 12 ? ssH(20.5, 21.3, hour) : 1 - ssH(4.7, 5.5, hour);
+    // The moon's phase (the same for every player: time.js moonPhase, from the game's clock). The moonlight is a little
+    // stronger at full moon and weaker at new moon, eased in with the moon itself (isNight and darkness, the game's, unchanged)
+    const phase = MOON_PHASES && days ? days.moonPhase() : 0.5, lit = (1 - Math.cos(phase * 2 * Math.PI)) / 2;
+    this.skyU.moonPhase.value = phase; this.skyU.moonLit.value = lit;
+    this.moonK = MOON_PHASES && days ? 1 + (0.7 + 0.42 * lit - 1) * this.skyU.moon.value : 1;
     this.night = night;
     this.weather = { rain: indoors ? 0 : rain, snow: !indoors && snow };
     this.fogNow = fog && !indoors;
@@ -357,7 +373,7 @@ export class View3D {
     this.skyU.glow.value = (1 - night) * (rain ? 0.1 : 0.45); this.skyU.cloudK.value = L.cloud;
     toneOut(L.horizon, CURVA.exp, this.scene.fog.color);
     this.scene.fog.near = fog ? 12 : L.near; this.scene.fog.far = fog ? 70 : L.far;
-    this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night) + flash * 3;   // (entre la puesta y la noche cerrada, el sol ya no está)
+    this.sun.color.copy(L.sun); this.sun.intensity = (day ? 1 : night * this.moonK) + flash * 3;   // (entre la puesta y la noche cerrada, el sol ya no está)
     this.hemi.color.copy(L.hemiC); this.hemi.groundColor.copy(L.hemiS); this.hemi.intensity = (indoors ? 0.5 : 1) + flash;
     this.setEnv((ENV_DAY * (1 - night) + 0.02 * night) * (indoors ? 0.5 : 1));   // (poco: aclaraba y apagaba el contraste)
   }
@@ -910,7 +926,7 @@ export class View3D {
     const U = this.terrain.water.uniforms, S = this.skyU;
     U.time.value = t;
     U.sky.value.copy(S.horizon.value); U.skyTop.value.copy(S.top.value); U.sunDir.value.copy(S.sunDir.value);
-    U.glow.value = S.glow.value; U.night.value = S.night.value; U.moon.value = S.moon.value; U.cloudy.value = S.cloudy.value; U.cloudK.value = S.cloudK.value;
+    U.glow.value = S.glow.value; U.night.value = S.night.value; U.moon.value = S.moon.value * (0.12 + 0.88 * S.moonLit.value); U.cloudy.value = S.cloudy.value; U.cloudK.value = S.cloudK.value;
     const a = BANK[this.terrain.season] || BANK[0], k = Math.max(0.15, this.sunDir?.y || 0) * this.sun.intensity;
     U.bank.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity).add(TMP_C.copy(this.sun.color).multiplyScalar(k)).multiply(a).multiplyScalar(0.6 / Math.PI);
   }
