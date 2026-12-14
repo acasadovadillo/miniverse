@@ -88,6 +88,14 @@ function busy(w, tx, ty) {
   return !!(P && (P[`placed:${k}`] || P[`floor:${k}`] || P[`roof:${k}`]));
 }
 
+// The same clearance for other festive things (fair.js, the travelling fair's booths): tileOk(tx, ty), a tile that may be
+// dressed (village land off the path and the neighbours' walks, clear of every village collider and of the show's ring);
+// overOk(x, y), nothing tall (a house, the tavern, a lamp, a sign) at that point; busy(tx, ty), something of anybody's on it
+export function dressClearance(w) {
+  const S = staticPart(w);
+  return { tileOk: S.tileOk, overOk: S.overOk, busy: (tx, ty) => busy(w, tx, ty) };
+}
+
 // ---------- the layout ----------
 let laid = null, laidN = 0;
 // What goes where now: { items: [{ name, x, y, yaw, up }], posts: [[x, y]], swags: [[i, j]], table: { x, y } | null }. Cached:

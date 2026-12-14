@@ -4,6 +4,7 @@
 // tickets (kept) buy prizes. Drawn by three/fair3d.js: the market's stalls, and the hammer's post with its bell.
 import { PLAZA } from './world/village.js';
 import { festivalOn } from './festivals.js';
+import { dressClearance } from './harvestdeco.js';
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -16,12 +17,15 @@ export const GAMES = {
   hammer: { model: null, speed: 1.3, zone: 0.06, up: true },
 };
 export const PRIZES = [['pelota', 3], ['lazo', 4], ['sidra', 5], ['rattle', 6], ['tarta_calabaza', 8], ['lasso', 12]];
-// Where the four go, round the plaza (the first ones with room): [x, y, yaw]
+// Where the four go, round the plaza (the first ones with room, the nearest that fits to each of these): [x, y]
 const SPOTS = [[13.5, 27], [29.5, 27.5], [15, 31.5], [28, 32], [14, 20], [29, 20.5], [21.5, 34]];
+// A booth's tiles along its counter (the stalls: 2, like the market's; the hammer: 1). Each stands on whole tiles, its front
+// to the plaza, and is solid there (world.fairColliders, scenes.js collidersNear) while the fair is on
+const SIZE = { shoot: 2, shoes: 2, hammer: 1, prizes: 2 };
 
 export class Fair {
-  constructor(game) { this.game = game; this.tickets = 0; this.spots = null; this.play = null; this.told = -1; }
-  reset(save) { this.tickets = save?.fair?.tickets || 0; this.spots = null; this.stop(); }
+  constructor(game) { this.game = game; this.tickets = 0; this.spots = null; this.cols = null; this.play = null; this.told = -1; this.was = false; this.ver = 0; }
+  reset(save) { this.tickets = save?.fair?.tickets || 0; this.spots = null; this.cols = null; this.ver++; this.stop(); }
   save(out) { out.fair = { tickets: this.tickets }; }
   // Is it here now (day and hour)?
   on() {
@@ -30,23 +34,80 @@ export class Fair {
     const h = D.localHour, day = D.realDay ?? 0;
     return h >= FAIR.HOURS[0] && h < FAIR.HOURS[1] && (((day % FAIR.EVERY) + FAIR.EVERY) % FAIR.EVERY < FAIR.STAYS || !!festivalOn(undefined, true));
   }
-  // Its booths: [{ kind, x, y, yaw }] (worked out once, where there is room)
+  // Its booths: [{ kind, x, y, yaw, col }] (worked out each time it comes, where there is room). The same clearance as the
+  // harvest's dressing (harvestdeco.js): its tiles village land off the path and the walks, clear of every village collider
+  // and the show's ring; nothing of anybody's on them nor round them (a fence, a wall, a house); its awning clear of houses
+  // and tall things; a free tile in front to play from. A booth that does not fit by its spot goes to the next with room
   booths() {
     if (this.spots) return this.spots;
-    const w = this.game.world, free = (x, y) => { for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, 1.2], [-1, 1.2], [1, 1.2]]) if (w.blocked?.(x + dx, y + dy)) return false; return true; };
-    const kinds = ['shoot', 'shoes', 'hammer', 'prizes'], out = [];
-    for (const [x, y] of SPOTS) {
+    const w = this.game.world, out = [];
+    if (!w?.village) return out;
+    const C = dressClearance(w), cols = w.village.colliders.filter(c => !c.pond && !c.rx);
+    const taken = new Set(), K = (x, y) => `${x},${y}`, kinds = ['shoot', 'shoes', 'hammer', 'prizes'];
+    // (does a box come within m of a village collider?)
+    const hits = (x0, y0, x1, y1, m) => cols.some(c => c.r !== undefined
+      ? Math.hypot(Math.max(x0 - c.x, 0, c.x - x1), Math.max(y0 - c.y, 0, c.y - y1)) < c.r + m
+      : c.x0 !== undefined && c.x0 < x1 + m && c.x1 > x0 - m && c.y0 < y1 + m && c.y1 > y0 - m);
+    // (n tiles from (tx, ty), along x or along y; null if it does not fit)
+    const fit = (tx, ty, n, alongX) => {
+      const x0 = tx, y0 = ty, x1 = tx + (alongX ? n : 1), y1 = ty + (alongX ? 1 : n), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const fx = alongX ? 0 : (Math.sign(PLAZA.x - cx) || 1), fy = alongX ? (Math.sign(PLAZA.y - cy) || 1) : 0;
+      for (let i = 0; i < n; i++) { const a = tx + (alongX ? i : 0), b = ty + (alongX ? 0 : i); if (taken.has(K(a, b)) || !C.tileOk(a, b)) return null; }
+      for (let b = y0 - 1; b <= y1; b++) for (let a = x0 - 1; a <= x1; a++) if (C.busy(a, b)) return null;
+      if (hits(x0, y0, x1, y1, 0.35)) return null;
+      for (let i = 0; i < n; i++) {
+        const a = tx + (alongX ? i : 0) + fx, b = ty + (alongX ? 0 : i) + fy;
+        if (taken.has(K(a, b)) || w.blocked?.(a + 0.5, b + 0.5) || hits(a + 0.1, b + 0.1, a + 0.9, b + 0.9, 0)) return null;
+      }
+      // (the awning: a little past the posts at the ends, 0.65 out in front and behind)
+      const hx = alongX ? n / 2 + 0.2 : 0.65, hy = alongX ? 0.65 : n / 2 + 0.2;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) if (!C.overOk(cx + sx * hx, cy + sy * hy)) return null;
+      if (out.some(o => Math.hypot(o.x - cx, o.y - cy) < 3)) return null;
+      return { x0, y0, x1, y1, cx, cy, fx, fy };
+    };
+    const place = (kind, tx, ty) => {
+      const n = SIZE[kind], first = Math.abs(ty + 0.5 - PLAZA.y) * PLAZA.rx >= Math.abs(tx + 0.5 - PLAZA.x) * PLAZA.ry;
+      for (const alongX of [first, !first]) {
+        const F = fit(tx, ty, n, alongX);
+        if (!F) continue;
+        for (let b = F.y0 - 1; b <= F.y1; b++) for (let a = F.x0 - 1; a <= F.x1; a++) taken.add(K(a, b));
+        for (let i = 0; i < n; i++) taken.add(K(tx + (alongX ? i : 0) + F.fx * 2, ty + (alongX ? 0 : i) + F.fy * 2));
+        // (the hammer's post a little back, so its pad stays on its tile)
+        const back = kind === 'hammer' ? 0.2 : 0;
+        out.push({ kind, x: F.cx - F.fx * back, y: F.cy - F.fy * back, yaw: Math.atan2(F.fx, F.fy), col: { x0: F.x0, y0: F.y0, x1: F.x1, y1: F.y1 } });
+        return true;
+      }
+      return false;
+    };
+    const near = (ax, ay, R) => {
+      const list = [];
+      for (let ty = Math.floor(ay - R); ty <= Math.ceil(ay + R); ty++) for (let tx = Math.floor(ax - R); tx <= Math.ceil(ax + R); tx++) {
+        const d = Math.hypot(tx + 0.5 - ax, ty + 0.5 - ay);
+        if (d <= R) list.push([tx, ty, d]);
+      }
+      return list.sort((p, q) => p[2] - q[2]);
+    };
+    for (const [ax, ay] of SPOTS) {
       if (out.length >= kinds.length) break;
-      if (!free(x, y)) continue;
-      // (facing the plaza's middle)
-      out.push({ kind: kinds[out.length], x, y, yaw: Math.atan2(PLAZA.x - x, PLAZA.y - y) });
+      for (const [tx, ty] of near(ax, ay, 3)) if (place(kinds[out.length], tx, ty)) break;
     }
+    // (still short: anywhere round the plaza's rim)
+    if (out.length < kinds.length) for (const [tx, ty] of near(PLAZA.x, PLAZA.y, PLAZA.rx * 1.9)) {
+      if (out.length >= kinds.length) break;
+      const k = Math.hypot((tx + 0.5 - PLAZA.x) / PLAZA.rx, (ty + 0.5 - PLAZA.y) / PLAZA.ry);
+      if (k >= 1 && k <= 1.8) place(kinds[out.length], tx, ty);
+    }
+    this.cols = out.map(b => b.col);
     return (this.spots = out);
   }
   update(dt) {
-    const g = this.game;
+    const g = this.game, on = this.on();
+    // (each time it comes, laid out again where there is room then: three/fair3d.js redraws on a new ver)
+    if (on !== this.was) { this.was = on; if (on) { this.spots = null; this.cols = null; this.ver++; } }
+    // (its booths are solid while it is here)
+    if (g.world) { const want = on ? (this.booths(), this.cols) : null; if (g.world.fairColliders !== want) g.world.fairColliders = want; }
     if (this.play) return this.tick(dt);
-    if (g.scene !== g.world || !this.on()) return;
+    if (g.scene !== g.world || !on) return;
     const day = g.days.realDay;
     if (this.told !== day) { this.told = day; hud.feed?.push?.({ kind: 'world', key: 'fair', text: t('fair.here') }); }
   }
