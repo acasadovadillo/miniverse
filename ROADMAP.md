@@ -118,7 +118,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [ ] Precios reales
   - [x] Cada NPC compra lo que tiene sentido (hecho 2026-12-14: src/bizrules.js shopBuys; Rosa compra de todo)
   - [x] Pagan menos si les vendes mucho de lo mismo (hecho 2026-12-14: src/glut.js, compartido en la partida)
-  - [ ] Trabajos fijos 🟡 — hay 3 trabajos con guion y el tablón (src/missions.js, src/board.js). Faltan trabajos con jornal: ayudar al pescador, repartos
+  - [x] Trabajos fijos (hecho 2026-12-14: repartos de Rosa y día de pesca de Lía, src/missions/parcel.js y fishday.js) 🟡 — hay 3 trabajos con guion y el tablón (src/missions.js, src/board.js). Faltan trabajos con jornal: ayudar al pescador, repartos
 - [ ] Supervivencia realista
   - [x] Hambre (ya existe: src/combat.js)
   - [x] Sed (ya existe: src/needs.js)
@@ -174,12 +174,12 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Caza realista
   - [x] Calidad según cómo cazas (ya existe: src/quality.js)
   - [x] Rastreo de huellas (ya existe: src/tracks.js)
-  - [ ] Mejoras con pieles 🟡 — las pieles dan cuero, ropa y alforjas. Faltan bolsas o carcaj mayores y calidad de piel
+  - [x] Mejoras con pieles (hecho 2026-12-14: carcaj, riñonera y bolsa de cuero; falta la calidad de piel) 🟡 — las pieles dan cuero, ropa y alforjas. Faltan bolsas o carcaj mayores y calidad de piel
   - [x] Cargar presas en el vehículo (ya existe: src/carry-items.js; carretilla, carro, caballo, barca). Falta en el coche
 - [ ] Pesca
   - [x] Cebos por especie (ya existe: src/fishing.js BAITS)
   - [x] Guía de especies (ya existe: src/nature.js)
-  - [ ] Forcejeo 🟡 — se ve y se oye, pero el jugador no controla nada (src/fishing.js). Falta tensión y recogida manual, sincronizado
+  - [x] Forcejeo 🟡 — se ve y se oye, pero el jugador no controla nada (src/fishing.js). Falta tensión y recogida manual, sincronizado (hecho 2026-12-14: barra de tensión, src/fishing.js)
   - [x] El pescado se come y se vende (ya existe: src/catch.js, src/economy.js)
 - [ ] Caballos
   - [x] Sonidos (ya existe: src/audio.js)
