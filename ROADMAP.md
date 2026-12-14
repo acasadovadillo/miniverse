@@ -97,12 +97,12 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Comer (ya existe: src/routines.js, src/three/routine3d.js)
   - [x] Charlar entre ellos (ya existe: src/chatter.js)
   - [x] Reaccionar al jugador (ya existe: src/social.js, src/remarks.js, src/stealth.js)
-  - [ ] Reaccionar a vehículos (sin romper que las rutinas son iguales en todos los juegos)
+  - [x] Reaccionar a vehículos (hecho 2026-12-14: src/carreact.js)
 - [ ] Sonidos que faltan
   - [ ] Esqueletos
   - [ ] Slimes (y murciélagos)
   - [x] Caballos (ya existe: src/audio.js neigh, snort, hooves)
-  - [ ] Otras entidades 🟡 — faltan vaca, oveja, cabra, cerdo, gallina, pato, cisne, zorro y conejo
+  - [x] Otras entidades (hecho 2026-12-14: src/animalcalls.js)
   - [x] Pasos según el suelo (ya existe: src/audio.js STEPS) — falta que suenen los de otros jugadores y NPC
 - [ ] Voces IA por personaje (hoy hay murmullo sintetizado: src/social.js voice). Decidir pregrabado o TTS, en dos idiomas
 - [ ] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos)
