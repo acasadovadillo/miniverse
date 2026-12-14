@@ -6186,5 +6186,8 @@
  "spoil.egg.rotten": "Gone bad",
  "spoil.produce.old": "Past its best",
  "spoil.produce.rotten": "Rotten",
- "spoil.went_off": "Gone off in your backpack: {items}. Keep food somewhere cool"
+ "spoil.went_off": "Gone off in your backpack: {items}. Keep food somewhere cool",
+ "homes.sell_sent": "Deal: I'll have the deed signed over at once, and the {n} coins will be yours as soon as it is.",
+ "homes.sold_back_paid": "The house has been sold back to Nilo: {n} coins for you. It goes back up for sale.",
+ "homes.sell_failed": "Nilo couldn't buy the house back after all: it's still yours and nothing was paid."
 }
