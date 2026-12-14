@@ -97,7 +97,7 @@ export class MainStory {
     this.step4 = ON4 && this.step3 === 'done' && (STEPS4.includes(s.step4) || s.step4 === 'done') ? (s.step4 === 'done' || L4.includes(s.step4) ? s.step4 : L4[0]) : null;
     if (this.tomas) this.tomas.shown = false;
     this.tomasAt = null;
-    this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false;
+    this.checkT = 0; this.sayT = -Infinity; this.busy = false; this.near = false; this.early = null;
   }
   save(out) {
     if (!this.on) { if (this.raw) out.tale = this.raw; return; }
@@ -133,7 +133,7 @@ export class MainStory {
     const two = !four && !three && (STEPS2.includes(step) || (step === 'done' && this.step === 'done'));
     if (four) this.step4 = step; else if (three) this.step3 = step; else if (two) this.step2 = step; else this.step = step;
     const pre = four ? 'tale4' : three ? 'tale3' : two ? 'tale2' : 'tale';
-    this.sayT = g.time; this.near = false;
+    this.sayT = g.time; this.near = false; this.early = null;
     if (step === 'hamlet' && !this.hamlet) this.hamlet = this.findPlace(['aldea'], CENTER, 'hamlet');
     if (step === 'lighthouse' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
     if (step === 'cove' && !this.light) this.light = this.findPlace(['faro'], this.hamlet || CENTER, 'light') || this.findPlace(['barco'], CENTER, 'light');
@@ -168,8 +168,12 @@ export class MainStory {
     return best ? { x: best.x, y: best.y, key: best.key, kind: best.kind, name: String(P.nameOf(best) || '') } : this.hamlet ? { ...this.hamlet } : null;
   }
   endKey(pre) { return pre === 'tale3' || pre === 'tale4' ? `${pre}.end.${this.choice === 'law' ? 'law' : 'hide'}` : `${pre}.end`; }
-  evening() { const h = this.game.days?.localHour; return Number.isFinite(h) && h >= EVENING[0] && h < EVENING[1]; }
-  morning() { const h = this.game.days?.localHour; return Number.isFinite(h) && h >= NOTARY_H[0] && h < NOTARY_H[1]; }
+  // (the hours a scene waits for; with the clock stopped, /gamerule doDaylightCycle false, any hour will do: it never comes)
+  frozen() { return this.game.rules?.doDaylightCycle === false; }
+  night() { return this.frozen() || !!this.game.days?.isNight?.(); }
+  evening() { const h = this.game.days?.localHour; return this.frozen() || (Number.isFinite(h) && h >= EVENING[0] && h < EVENING[1]); }
+  morning() { const h = this.game.days?.localHour; return this.frozen() || (Number.isFinite(h) && h >= NOTARY_H[0] && h < NOTARY_H[1]); }
+  timeOk(step) { return step === 'lighthouse' || step === 'cove' ? this.night() : step === 'plaza' ? this.evening() : true; }
   read(id) {
     if (!this.docs.includes(id)) { this.docs.push(id); this.game.onSave?.(); }
     return hud.say(t(`tale.doc.${id}.title`), t(`tale.doc.${id}`).split(' | '));
@@ -225,6 +229,7 @@ export class MainStory {
     if ((now === 'notary' || now === 'notary4') && (!this.morning() || g.time - this.sayT < NOTARY_WAIT)) { this.near = false; return; }   // (his coach: in the morning)
     const d = Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y), r = AT_PLACE[now] === 'light' ? LIGHT_R : AT_PLACE[now] === 'plaza' ? PLAZA_R : HAMLET_R;
     if (d > r + 6) { this.near = false; return; }
+    if (this.near && this.early === now && d <= r && this.timeOk(now)) this.near = false;   // (told to come back at its hour, and still here when it comes)
     if (d > r || this.near) return;
     this.near = true;   // (once each time you come: walk away and back to be asked again)
     this.scene(now);
@@ -238,7 +243,7 @@ export class MainStory {
   }
   async scene(step) {
     const g = this.game;
-    this.busy = true; g.busy = true; g.player.stop?.();
+    this.busy = true; g.busy = true; g.player.stop?.(); this.early = null;
     try {
       if (step === 'hamlet') {
         await hud.say(t('tale.folk'), t('tale.say.hamlet', { hamlet: this.placeName(this.hamlet) }).split(' | '));
@@ -246,7 +251,7 @@ export class MainStory {
         await this.chest();
       } else if (step === 'chest') await this.chest();
       else if (step === 'lighthouse') {
-        if (!g.days.isNight()) { await hud.say(t('tale.title'), [t('tale.say.light_day')]); return; }
+        if (!this.night()) { this.early = step; await hud.say(t('tale.title'), [t('tale.say.light_day')]); return; }
         await hud.say(t('tale.title'), t('tale.say.light_1').split(' | '));
         await this.read('ledger');
         await hud.say(t('tale.title'), t('tale.say.light_2').split(' | '));
@@ -315,7 +320,7 @@ export class MainStory {
     this.go(this.after('fetch'));
   }
   async plaza() {
-    if (!this.evening()) { await hud.say(t('tale4.title'), [t('tale4.say.plaza_day')]); return; }
+    if (!this.evening()) { this.early = 'plaza'; await hud.say(t('tale4.title'), [t('tale4.say.plaza_day')]); return; }
     await hud.say(t('tale4.title'), t('tale4.say.plaza_1').split(' | '));
     await hud.say(t('tale3.tomas'), t('tale4.say.plaza_2', { name: this.game.player?.name || '' }).split(' | '));
     await this.read('last');
@@ -369,7 +374,7 @@ export class MainStory {
   }
   // (chapter 2) The night watch at the cove: Marta and her lantern, and the envelope she has kept
   async cove() {
-    if (!this.game.days.isNight()) { await hud.say(t('tale2.title'), [t('tale2.say.cove_day')]); return; }
+    if (!this.night()) { this.early = 'cove'; await hud.say(t('tale2.title'), [t('tale2.say.cove_day')]); return; }
     const k = await hud.ask(t('tale2.cove.title'), t('tale2.cove.ask'), [t('tale2.cove.wait'), t('tale2.cove.later')]);
     if (k !== 0) return;
     await hud.say(t('tale2.title'), t('tale2.say.cove_1').split(' | '));
