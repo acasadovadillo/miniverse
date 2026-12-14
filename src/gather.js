@@ -585,6 +585,7 @@ export class Gathering {
     this.gesture('bite', it.id);
     const ate = { ...it };   // (as it was: a fish's freshness, for the poisoning)
     g.inv.take(slot, 1);
+    if (g.combat?.survival) g.combat.nutri?.remedy(ate.id);   // (a broth or a potion eases a sickness: nutrition.js, enfermar)
     // (los platos de la cocina quitan más hambre con cada nivel de cocina)
     const cooked = RECIPES.some(r => r.out === it.id && r.station === 'cocina'), fed = def.food ? Math.max(1, Math.round(hungerOf(def) * (cooked ? 1 + (g.skills?.level('cocina') || 0) * 0.05 : 1))) : 0;
     if (fed && g.combat) { const was = g.combat.hunger; g.combat.feed(fed); const got = g.combat.hunger - was; if (got > 0) this.float(tr('item.restores.hunger', { n: pctOf(got) }), FLOAT_HUNGER); if (g.combat.survival) { g.combat.nutri?.eat(ate, fed, got, cooked); if (cooked) g.combat.mind?.feel('ate_well'); } }
@@ -610,8 +611,10 @@ export class Gathering {
     if (!g.needs || g.needs.thirst >= THIRST_MAX) { this.float(tr('needs.not_thirsty'), '#d8e8ff'); return false; }
     const was = g.needs.thirst;
     this.gesture('sip', s.id);   // (to the mouth, tipped up: three/actors.js sip)
-    if (!g.inv.infinite) { s.sips--; if (!s.sips) delete s.sips; }   // (empty: no sips at all, as one just made)
+    const foul = s.foul || 0;   // (still water in it, not boiled: needs.js drankFoul)
+    if (!g.inv.infinite) { s.sips--; if (!s.sips) { delete s.sips; delete s.foul; } }   // (empty: no sips at all, as one just made)
     g.needs.gulp(SIP);
+    if (foul) g.needs.drankFoul?.(foul, SIP);
     const got = g.needs.thirst - was;
     if (got > 0) this.float(tr('item.restores.thirst', { n: pctOf(got) }), FLOAT_THIRST);
     g.inv.changed();
@@ -629,6 +632,7 @@ export class Gathering {
   fillCanteen(slot = this.game.inv.selected) {
     const g = this.game, s = g.inv.slots[slot], def = s && ITEMS[s.id];
     if (!def?.canteen || (s.sips || 0) >= def.canteen) return false;
+    if (s.foul) { s.foul = Math.round(s.foul * (s.sips || 0) / def.canteen * 100) / 100; if (!(s.foul >= 0.01)) delete s.foul; }   // (clean water thins what still water was left in it)
     s.sips = def.canteen;
     g.inv.changed();
     this.cooldown = COOLDOWN;

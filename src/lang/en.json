@@ -6193,5 +6193,14 @@
  "shop.no_buy": "{name} doesn't buy this",
  "shop.no_buy_here": "Not bought here",
  "shop.glut": "{name} has plenty of this today",
- "shop.glut_here": "They have plenty of this here today"
+ "shop.glut_here": "They have plenty of this here today",
+ "water.sick": "Your stomach turns: that still water has made you ill",
+ "water.sick_over": "Your stomach has settled: the bug from the water has passed",
+ "sick.eased": "You feel a little better",
+ "health.water_sick.mild": "stomach bug (dirty water)",
+ "health.water_sick.strong": "dysentery (dirty water)",
+ "needs.drink_still": "Drink (still water: it may make you ill)",
+ "needs.canteen.boil": "Boil the water in {item, the}",
+ "needs.canteen.boiled": "Boiled: the water in {item, the} is safe to drink now",
+ "needs.canteen.still": "{item, The} has still water in it: boil it at a fire before you drink"
 }

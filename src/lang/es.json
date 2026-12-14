@@ -6523,5 +6523,14 @@
  "shop.no_buy": "{name} no compra esto",
  "shop.no_buy_here": "Aquí no se compra",
  "shop.glut": "{name} ya tiene mucho de esto hoy",
- "shop.glut_here": "Hoy ya tienen mucho de esto aquí"
+ "shop.glut_here": "Hoy ya tienen mucho de esto aquí",
+ "water.sick": "Se te revuelve el estómago: esa agua estancada te ha sentado mal",
+ "water.sick_over": "Se te ha asentado el estómago: ya se te ha pasado lo del agua",
+ "sick.eased": "Te sientes un poco mejor",
+ "health.water_sick.mild": "descomposición (agua sucia)",
+ "health.water_sick.strong": "disentería (agua sucia)",
+ "needs.drink_still": "Beber (agua estancada: puede sentarte mal)",
+ "needs.canteen.boil": "Hervir el agua {item, del}",
+ "needs.canteen.boiled": "Hervida: el agua {item, del} ya se puede beber",
+ "needs.canteen.still": "{item, The} lleva agua estancada: hiérvela en un fuego antes de beber"
 }
