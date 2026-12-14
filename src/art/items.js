@@ -68,6 +68,7 @@ Object.assign(DRAW, {
   carne_cerdo: (R, g) => steak(R, g, '#f09a98', '#fac0b8', '#fff0e4'),
   carne_venado: (R, g) => steak(R, g, '#8a2428', '#b04040', '#d8b8a8'),
   carne_jabali: (R, g) => steak(R, g, '#a03038', '#c85058', '#4a3028'),
+  seal_meat: (R, g) => steak(R, g, '#5a1a22', '#7a2a34', '#e8dcc8'),   // (a seal's: near black red, a rind of blubber)
   carne_cordero: (R, g) => chop(R, g, '#d84a50', '#f07a78', '#f4e4d4'),
   carne_cabra: (R, g) => chop(R, g, '#a83a3a', '#c85a58', '#e8d4c0'),
   pollo_asado: (R, g) => drumstick(R, g, '#d89038', '#f0b85a', '#8a5420'),
@@ -76,6 +77,7 @@ Object.assign(DRAW, {
   chuleta: (R, g) => chop(R, g, '#c08040', '#dca060', '#7a4c20', '#5a3418'),
   venado_asado: (R, g) => steak(R, g, '#6a3820', '#885030', '#442412', '#2a160a'),
   jabali_asado: (R, g) => steak(R, g, '#7a4424', '#985c34', '#2a1a10', '#2a160a'),
+  seal_roast: (R, g) => steak(R, g, '#4a2a1a', '#6a3c24', '#c8a878', '#221208'),
   cordero_asado: (R, g) => chop(R, g, '#a86030', '#c88048', '#6a3c18', '#4a2a10'),
   cabra_asada: (R, g) => chop(R, g, '#8a4c28', '#a86838', '#583018', '#3a2010'),
   flecha(R, g) { line(g, 3, 13, 12, 4, '#b08a58'); line(g, 3, 12, 11, 4, '#c8a878'); poly(g, [[14, 2], [10, 3], [13, 6]], '#8a9098'); R(13, 3, 1, 1, '#c8d0d8'); R(1, 11, 3, 2, '#f4f0e8'); R(3, 13, 2, 2, '#e0dcd0'); R(2, 13, 1, 1, '#c8c0b0'); },
@@ -106,6 +108,7 @@ Object.assign(DRAW, {
   fuel_can(R, g) { R(3, 4, 10, 11, '#3e5a34'); R(3, 4, 10, 1, '#5c7c4a'); R(3, 14, 10, 1, '#26381f'); R(12, 5, 1, 9, '#2e4428'); line(g, 4, 6, 11, 13, '#557548'); line(g, 11, 6, 4, 13, '#557548'); R(4, 2, 6, 2, '#2e4428'); R(5, 2, 1, 1, '#1e2a1a'); R(8, 2, 1, 1, '#1e2a1a'); R(11, 1, 2, 3, '#8a8c86'); R(11, 1, 2, 1, '#b4b6b0'); },
   // (the same can, poured: paler and scuffed, its spout left open)
   fuel_can_empty(R, g) { R(3, 4, 10, 11, '#6a7a5e'); R(3, 4, 10, 1, '#8a9a7a'); R(3, 14, 10, 1, '#4a5642'); R(12, 5, 1, 9, '#56644a'); line(g, 4, 6, 11, 13, '#7c8c6c'); line(g, 11, 6, 4, 13, '#7c8c6c'); R(4, 2, 6, 2, '#56644a'); R(5, 2, 1, 1, '#2e3428'); R(8, 2, 1, 1, '#2e3428'); R(11, 2, 2, 2, '#8a8c86'); R(11, 2, 2, 1, '#1a1a18'); R(6, 9, 2, 1, '#9aa88a'); R(9, 12, 1, 1, '#9aa88a'); },
+  seal_blubber(R, g) { R(3, 6, 10, 8, '#f0e6cc'); R(3, 6, 10, 1, '#fff8e8'); R(3, 13, 10, 1, '#c8b890'); R(3, 5, 10, 1, '#3a3a40'); R(4, 9, 3, 2, '#e4d4ac'); R(9, 8, 2, 3, '#fffaf0'); },   // (a slab of blubber, its dark skin on top)
   manteca(R, g) { R(3, 9, 10, 6, '#b8784a'); R(3, 9, 10, 1, '#d89a68'); R(3, 14, 10, 1, '#8a5430'); ellipse(g, 8, 8, 5, 3, '#fff8ea'); blob(g, 7, 6, 2, '#ffffff'); R(10, 7, 1, 1, '#e8dcc8'); },
   asta(R, g) { line(g, 5, 15, 8, 3, '#8a6a44'); line(g, 6, 15, 9, 3, '#c8a878'); line(g, 7, 9, 12, 6, '#c8a878'); line(g, 7, 12, 3, 9, '#a8865a'); line(g, 8, 6, 12, 2, '#c8a878'); R(3, 8, 1, 1, '#f0e0c0'); R(12, 5, 1, 1, '#f0e0c0'); R(12, 1, 1, 1, '#f0e0c0'); },
   // (ROADMAP F5: the leather quiver, a tube of hide with its strap and three fletchings; the belt pouch, a small flapped bag on its loop)

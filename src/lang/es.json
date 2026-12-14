@@ -7417,7 +7417,7 @@
  "tale4.job.paid": "Justo lo que necesitaba. Toma: {n} monedas, y no discutas. | La semana que viene a la misma hora, {name}, si las barcas siguen rompiéndose.",
  "tale4.job.line": "lleva {n} × {item} al embarcadero",
  "reptiles.frog.taken": "Una rana: demasiado pequeña para valer nada",
- "reptiles.seal.taken": "Foca cazada: la grasa y la piel",
+ "reptiles.seal.taken": "Foca cazada: la carne, la grasa y la piel",
  "reptiles.arctic_fox.taken": "Zorro ártico cazado: su piel de invierno",
  "reptiles.ibex.taken": "Cabra montés cazada",
  "item.oar": "Remo",
@@ -7433,5 +7433,14 @@
  "tale4.job.line_back": "el remo entregado: vuelve al embarcadero",
  "tale4.oar.none": "¿El remo de Tomás? No lo traes encima. Nos apañaremos con el viejo un tiempo más.",
  "tale4.oar.ask": "¿Es el remo que arregló Tomás? ¿Se lo das?",
- "tale4.oar.thanks": "Ese es, ya no tiene la raja. Siempre trabajó bien. | Dale las gracias, {name}. Le pagaré cuando baje al pueblo."
+ "tale4.oar.thanks": "Ese es, ya no tiene la raja. Siempre trabajó bien. | Dale las gracias, {name}. Le pagaré cuando baje al pueblo.",
+ "item.seal_meat": "Carne de foca",
+ "item.seal_meat.desc": "Oscura, grasa y de sabor fuerte. Cruda alimenta poco: ásala en la cocina.",
+ "item.seal_roast": "Foca asada",
+ "item.seal_roast.desc": "Oscura y aceitosa, comida de tierra fría: llena para rato.",
+ "item.seal_blubber": "Grasa de foca",
+ "item.seal_blubber.desc": "Un trozo de la grasa de una foca. En el banco se derrite para hacer velas; cruda, en un apuro, alimenta muy poco.",
+ "item.seal_meat.g": "f",
+ "item.seal_roast.g": "f",
+ "item.seal_blubber.g": "f"
 }

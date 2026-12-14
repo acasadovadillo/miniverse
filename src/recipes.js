@@ -280,6 +280,7 @@ export const RECIPES = [
   R('banco', 'abono', 3, [['hueso', 1]], { id: 'abono_hueso' }),
   R('banco', 'abono', 2, [['rotten_fish', 1]], { id: 'abono_pescado' }),
   R('banco', 'vela', 2, [['manteca', 1], ['cuerda', 1]], { id: 'vela_manteca' }),
+  R('banco', 'vela', 2, [['seal_blubber', 1], ['cuerda', 1]], { id: 'vela_blubber' }),   // (a seal's blubber, rendered: reptiles.js)
   R('cocina', 'estofado', 1, [['pulpa', 2], ['bayas', 1]]),
   R('cocina', 'pollo_asado', 1, [['carne_ave', 1]]),
   R('cocina', 'conejo_asado', 1, [['carne_conejo', 1]]),
@@ -289,6 +290,7 @@ export const RECIPES = [
   R('cocina', 'chuleta', 1, [['carne_cerdo', 1]]),
   R('cocina', 'venado_asado', 1, [['carne_venado', 1]]),
   R('cocina', 'jabali_asado', 1, [['carne_jabali', 1]]),
+  R('cocina', 'seal_roast', 1, [['seal_meat', 1]]),
   // Thirst and diving (docs/planes/gta/PLAN-D-barras-buceo.md §3.2): the canteen and the jug are made empty (no sips)
   R('telar', 'canteen', 1, [['cuero', 1], ['cuerda', 1]]),
   R('horno', 'water_jug', 1, [['piedra', 3], ['carbon', 1]]),

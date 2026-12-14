@@ -10,12 +10,15 @@
 //   now and then stalks a few slow steps or stabs at a fish; when someone comes near it croaks and flies off low with slow
 //   deep beats to another shore farther on (or away for good if there is none).
 // - Griffon vultures over the rocky mountain and the desert by day: a kettle of 2 to 4 circling high on one thermal, all the
-//   same way round. A carcass on the ground near (a hunted one, carry.js) brings them down in spirals to land beside it and
-//   stay a while; anybody coming near puts them up again. Never hunted, never a target.
+//   same way round. A carcass on the ground near (a hunted one, carry.js), or the gut pile left where one was gutted (carry.js
+//   gut, until it is gone in a day), brings them down in spirals to land beside it and stay a while; anybody coming near
+//   puts them up again. Never hunted, never a target.
 // Like the rest of fauna2 they are each game's own: not world state, not saved nor sent. ?aves2=0 (opciones.js): none.
 // Movement modes 'soar' (eagles), 'perch' (parrots), 'wade' (herons) and 'kettle' (vultures): fauna2.js calls MOVES2[mode].spawn / .step.
 import { B, climate, WATER_Y } from './world/biomes.js';
-import { wrapX, dxOf, distOf } from './world/planet.js';
+import { wrapX, dxOf, distOf, wrapIndex } from './world/planet.js';
+import { CHUNK } from './world/gen.js';
+import { Gore, GUT_TTL } from './quality.js';
 import { broadDims, pineDims, palmDims, canopyOf } from './world/treedims.js';
 import { Audio } from './audio.js';
 
@@ -284,6 +287,23 @@ function carcassNear(F, x, y) {
   for (const o of F.world.placedNear?.(x, y, VULT.carcass) || NONE) if (typeof o.placed === 'string' && o.placed.startsWith('carcass_')) return o;
   return null;
 }
+// A gut pile within r of (x, y) (carry.js gut: d.gut["tx,ty"] = when, in the world's chunk deltas, gone in GUT_TTL), its
+// middle in GUT, or null. None with Settings › blood off (no piles are drawn then: three/gut3d.js)
+const GUT = { x: 0, y: 0 };
+function gutNear(F, x, y, r) {
+  const w = F.world, now = F.game.days?.now;
+  if (!Gore.on || !w?.deltas || now == null) return null;
+  const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), n = Math.ceil(r / CHUNK);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const M = w.deltas.get(`${wrapIndex(cx + i, CHUNK)},${cy + j}`)?.gut;
+    if (M) for (const k in M) {
+      if (!(now - M[k] < GUT_TTL)) continue;
+      const c = k.indexOf(','), gx = +k.slice(0, c) + 0.5, gy = +k.slice(c + 1) + 0.5;
+      if (distOf(gx, gy, x, y) <= r) { GUT.x = gx; GUT.y = gy; return GUT; }
+    }
+  }
+  return null;
+}
 const kettle = {
   // A kettle of 2 to 4 over the rocks or the desert, all on one thermal centred at (x, y); none in the rain
   spawn(F, kind, K, x, y, force) {
@@ -338,11 +358,11 @@ const kettle = {
     if (l > 0.05) a.yaw = Math.atan2(dx, dy);
     a.pitch = a.st === 'down' ? -0.15 : a.st === 'up' ? 0.15 : 0; a.roll = a.z > 2 ? f.dir * 0.3 : 0;
   },
-  // A look for a carcass near the player (the kettle drifts over to it); a known one still there, or gone
+  // A look for a carcass or a gut pile near the player (the kettle drifts over to it); a known one still there, or gone
   look(F, f, p) {
-    if (f.food) { const o = carcassNear(F, f.fx, f.fy); if (!o || distOf(o.x, o.y, f.fx, f.fy) > 1.5) f.food = 0; return; }
+    if (f.food) { const o = carcassNear(F, f.fx, f.fy); if ((!o || distOf(o.x, o.y, f.fx, f.fy) > 1.5) && !gutNear(F, f.fx, f.fy, 1.5)) f.food = 0; return; }
     if (!p || f.shy > 0 || distOf(p.x, p.y, f.lx, f.ly) > 150) return;
-    const o = carcassNear(F, p.x, p.y);
+    const o = carcassNear(F, p.x, p.y) || gutNear(F, p.x, p.y, VULT.carcass);
     if (o) { f.food = 1; f.fx = o.x; f.fy = o.y; f.lx = o.x; f.ly = o.y; }
   },
 };
