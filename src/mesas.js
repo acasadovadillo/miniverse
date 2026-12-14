@@ -1,14 +1,18 @@
 // Mesas in the relief (ROADMAP «Relieve», Depresiones: «faltan mesetas»): small table hills on the hills, a flat top of
-// 20 to 36 m across (a little oval) standing 4 to 9 m over the ground round it, with steep sides (up to 45°: a short
+// 12 to 24 m across (a little oval) standing 3 to 7 m over the hilltop it sits on, with steep sides (up to 45°: a short
 // scramble on foot, and bare rock in their steepest middle, where terrain.js paints rock from 32° to 38°) and, on one side,
 // a talus ramp of loose ground at half that (27°: a horse walks up it, a cart does not). Made as the dells are (dells.js):
 // the relief itself is untouched, a mesa raises what the ground looks like and what is walked on through a world layer's
 // padTo (scenes.js padH), so it is in the mesh (terrain.js), in terrain.heightAt, in groundSmooth and in the physics.
-// Where: at most one per cell of CELL m (four of the dells' cells; by the world's seed), only where the ground at its
-// middle is RISE m or more and stays dry and gentle under all of it (no water, no river: never under MIN_H; a hill rising
-// less than RANGE_UP × its height across it, and falling less than RANGE_DN), never on a road, nor near something built, a
-// place or a hamlet, nor on a dell; and only out past the land the save had already seen when mesas came (r, saved as
-// mesaR, worked out as the dells' own: dells.js seenR). So an old save looks the same wherever its player has been.
+// Where: at most one per cell of CELL m (four of the dells' cells; by the world's seed), on the highest hill of the cell (the
+// best of a grid of points, then climbed to its top), when that hilltop is RISE m or more. Its size comes from the seed
+// and fits the hill: if the hill is too small for it, a lower one is tried (down to H_MIN). Its top and the inner part of
+// its sides stand on dry ground (MIN_H or more: no river, no pond, no shore) and no hill pokes through its top (UP); its
+// sides run down to whatever ground there is and end where they meet it (scanned along RAYS rays from its middle); on the
+// low ground by the water their toe tapers out (TAPER: never into water, no step at the shore), and never out of the cell. Never on
+// a road, nor near something built, a place or a hamlet, nor on a dell; and only out past the land the save had already
+// seen when mesas came (r, saved as mesaR, worked out as the dells' own: dells.js seenR). So an old save looks the same
+// wherever its player has been.
 // Its top follows the hill a little (TOP_K of it), so it is not a table; it never lowers the ground (no water, no shore).
 // In a shared world (a guest, or a server's world) there are none yet. Off with ?relieve=0 (opciones.js), as the dells.
 import { CHUNK } from './world/gen.js';
@@ -21,16 +25,103 @@ import { seenR } from './dells.js';
 
 const ON = !apagada('relieve');
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
-const EDGE = 64;                  // a mesa's middle stays this far into its cell; its reach L is less, so it never reaches the next one
+const EDGE = 24;                  // a mesa's middle stays this far into its cell, and its reach L stays 2 m inside it: never in the next one
 const CHANCE = 0.8;               // cells with a mesa (if the land lets it)
-const RISE = 2;                   // m of hill at its middle, at least (on the hills, not on the plain)
-const MIN_H = 0.8;                // m of ground under all of it, at least (dry: no river, no pond, no shore)
-const RANGE_UP = 0.7, RANGE_DN = 0.4;   // × its height: how far the hill under it may rise over, or fall under, its middle
+const RISE = 2;                   // m of hill at its middle (the hilltop), at least (on the hills, not on the plain)
+const MIN_H = 0.8;                // m of ground under its top and the inner part of its sides, at least (dry: no river, no pond, no shore)
+const TAPER = 3;                  // m it lifts per m of ground under it, at most: its toe tapers out on low ground (and none on water)
+const TOE = 1.3;                  // m down per m out (sampled every STEP m): the steepest its toe, where it tapers (52°, a short scramble)
+const UP = 0.5;                   // × its height: how far the hill under its top may rise over the hilltop
+const H_MIN = 3;                  // m: the lowest mesa (its height over the hilltop is 3 to 7 m, smaller where the hill is small)
 const SIDE = 1.5, RAMP = 3;       // m of side per m it drops: up to 45° (1.5 × drop / width), on the ramp up to 27°
 const TOP_K = 0.2;                // how much of the hill under it its top keeps
-const DROP_MAX = 1 + RANGE_DN * (1 - TOP_K);   // × its height: the most a side can drop (to the lowest ground allowed)
+const FADE = 4;                   // m: its lift fades out over the last of its reach L (so its edge is never a step)
+const GRID = 6, TOPS_N = 8, SIZES = 3;   // (the hilltop search: GRID × GRID points, its TOPS_N best tried; each at SIZES + 1 sizes)
+const RAYS = 24, STEP = 2;        // (the sides: the ground along RAYS rays, sampled every STEP m)
+const NR = Math.ceil(CELL / 2 / STEP) + 1;
+const RAY_G = new Float32Array(RAYS * NR), TOPS = new Float64Array(3 * TOPS_N);
+const RAY_C = Float64Array.from({ length: RAYS }, (_, q) => Math.cos(q * 2 * Math.PI / RAYS)), RAY_S = RAY_C.map((_, q) => Math.sin(q * 2 * Math.PI / RAYS));
 const S = 9377;                   // (the seed offset of the mesas' hashes)
 const NONE = null;
+// How much a mesa m lifts the ground h at (dx, dy) from its middle (0: not at all)
+function lift(m, dx, dy, h) {
+  const top = m.T + (h - m.hc) * TOP_K, drop = top - h;
+  if (drop <= 0) return 0;
+  const u = (dx * m.c + dy * m.s) / m.e, v = -dx * m.s + dy * m.c, d = Math.sqrt(u * u + v * v) - m.R;
+  if (d <= 0) return drop;
+  // (the side: its width in proportion to how far it drops here, so it is as steep on the low side as on the high one;
+  // wider towards the ramp)
+  const f = smoothstep(0.55, 0.9, (dx * m.rc + dy * m.rs) / Math.sqrt(dx * dx + dy * dy));
+  const W = drop * (SIDE + (RAMP - SIDE) * f);
+  return d >= W ? 0 : drop * smoothstep(W, 0, d);
+}
+// The cell's highest hills (x0, y0: its corner): the TOPS_N best points of a GRID × GRID grid, each climbed to its top
+// (inside the cell, EDGE m from its sides), highest first, the same top only once. Into TOPS (x, y, height); how many
+function hilltops(x0, y0, gen) {
+  const lo = EDGE, hi = CELL - EDGE, st = (hi - lo) / GRID;
+  for (let k = 0; k < TOPS_N; k++) TOPS[3 * k + 2] = -Infinity;
+  for (let b = 0; b < GRID; b++) for (let a = 0; a < GRID; a++) {
+    const px = x0 + lo + (a + 0.5) * st, py = y0 + lo + (b + 0.5) * st, g = gen.groundAt(px, py);
+    if (!(g >= RISE * 0.5) || g <= TOPS[3 * TOPS_N - 1]) continue;
+    let k = TOPS_N - 1;
+    for (; k > 0 && TOPS[3 * k - 1] < g; k--) { TOPS[3 * k] = TOPS[3 * k - 3]; TOPS[3 * k + 1] = TOPS[3 * k - 2]; TOPS[3 * k + 2] = TOPS[3 * k - 1]; }
+    TOPS[3 * k] = px; TOPS[3 * k + 1] = py; TOPS[3 * k + 2] = g;
+  }
+  let n = 0;
+  for (let k = 0; k < TOPS_N; k++) {
+    let x = TOPS[3 * k], y = TOPS[3 * k + 1], hc = TOPS[3 * k + 2];
+    if (!(hc > -Infinity)) break;
+    for (let s = 16; s >= 2; s /= 2) for (let q = 0; q < 4; q++) {
+      let bx = x, by = y;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const px = Math.min(x0 + hi, Math.max(x0 + lo, x + i * s)), py = Math.min(y0 + hi, Math.max(y0 + lo, y + j * s));
+        if (px === x && py === y) continue;
+        const g = gen.groundAt(px, py);
+        if (g > hc) { hc = g; bx = px; by = py; }
+      }
+      if (bx === x && by === y) break;
+      x = bx; y = by;
+    }
+    if (!(hc >= RISE)) continue;
+    let dup = false;
+    for (let j = 0; j < n && !dup; j++) dup = Math.abs(TOPS[3 * j] - x) < 8 && Math.abs(TOPS[3 * j + 1] - y) < 8;
+    if (dup) continue;
+    TOPS[3 * n] = x; TOPS[3 * n + 1] = y; TOPS[3 * n + 2] = hc; n++;
+  }
+  return n;
+}
+// The ground along RAYS rays from (x, y), every STEP m out to Lmax, into RAY_G
+let rayN = 0;
+function sampleRays(x, y, Lmax, gen) {
+  rayN = Math.min(NR, Math.floor(Lmax / STEP) + 1);
+  for (let q = 0; q < RAYS; q++) {
+    const ca = RAY_C[q], sa = RAY_S[q];
+    for (let n = 0; n < rayN; n++) RAY_G[q * NR + n] = gen.groundAt(x + ca * n * STEP, y + sa * n * STEP);
+  }
+}
+// Does the mesa m fit the hill sampled in RAY_G? Its reach L if so (its sides end on dry ground, inside Lmax, and no hill
+// pokes through its top), else 0
+function fits(m, Lmax) {
+  let last = 0;
+  const inner = m.R * m.e + 0.5 * SIDE * m.H;   // (its top and the inner half of its sides, as they would be on flat ground)
+  for (let q = 0; q < RAYS; q++) {
+    const ca = RAY_C[q], sa = RAY_S[q];
+    let gp = 0, sp = 0;
+    for (let n = 0; n < rayN; n++) {
+      const g = RAY_G[q * NR + n], r = n * STEP, up = lift(m, ca * r, sa * r, g), sf = g + Math.min(up, TAPER * g);
+      if (r <= m.R && g > m.hc + UP * m.H) return 0;
+      // (dry and whole under its top and the inner half of its sides; out of them, where it tapers on low ground, its toe
+      // no steeper than TOE, or than the ground itself is there)
+      if (up > 0.01) {
+        if (r <= inner ? g < MIN_H || up > TAPER * g : sp - sf > Math.max(gp - g, STEP * TOE)) return 0;
+        if (r > last) last = r;
+      }
+      gp = g; sp = sf;
+    }
+  }
+  const L = last + STEP + FADE;
+  return L <= Lmax ? L : 0;
+}
 // Contract: game.mesas; reset(save), save(out) (mesaR); layer padTo/padNear/padSig in world.layers; nearest(x, y) for the console
 
 export class Mesas {
@@ -52,7 +143,7 @@ export class Mesas {
     if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
   save(out) { if (this.own && Number.isFinite(this.r)) out.mesaR = Math.round(this.r); }
-  sig() { return this.on ? `m${this.r},${this.world?.gen?.roadsV ?? 0},${this.game.places?.version ?? 0}` : 'm0'; }
+  sig() { return this.on ? `m2,${this.r},${this.world?.gen?.roadsV ?? 0},${this.game.places?.version ?? 0}` : 'm0'; }
 
   // The mesa of a cell (ix, iy: cell indices, ix not wrapped), or NONE: { x, y, R, e, c, s, rc, rs, hc, T, L }
   cell(ix, iy) {
@@ -72,25 +163,34 @@ export class Mesas {
   make(ix, iy, wi, gen) {
     const sd = gen.seed + S;
     if (ihash(wi, iy, sd) > CHANCE) return NONE;
-    const span = CELL - 2 * EDGE, x = ix * CELL + EDGE + ihash(wi, iy, sd + 1) * span, y = iy * CELL + EDGE + ihash(wi, iy, sd + 2) * span;
-    const R = 10 + ihash(wi, iy, sd + 3) * 6, H = 4 + ihash(wi, iy, sd + 4) * 5;   // (its top's short half; its height)
+    const x0 = ix * CELL, y0 = iy * CELL;
+    if (distOf(x0 + CELL / 2, y0 + CELL / 2, CENTER.x, CENTER.y) + CELL * 0.71 < this.r) return NONE;   // (all of the cell in the land seen)
+    const Rh = 6 + ihash(wi, iy, sd + 3) * 6, Hh = H_MIN + ihash(wi, iy, sd + 4) * 4;   // (its top's short half: 12 to 24 m across; its height)
     const t = ihash(wi, iy, sd + 5) * Math.PI, e = 1 + ihash(wi, iy, sd + 6) * 0.12, a = ihash(wi, iy, sd + 7) * 2 * Math.PI;   // (the oval turned any way; the ramp facing any way)
-    const L = (R + RAMP * DROP_MAX * H) * e;   // (its farthest reach: the foot of the ramp, at most EDGE - 6)
+    const m = { x: 0, y: 0, R: 0, e, c: Math.cos(t), s: Math.sin(t), rc: Math.cos(a), rs: Math.sin(a), hc: 0, T: 0, H: 0, L: 0 };
+    // (the cell's highest hills, then on the first that fits it the largest size that fits, down to the smallest)
+    const n = hilltops(x0, y0, gen);
+    let L = 0;
+    for (let k = 0; k < n && !L; k++) {
+      const x = TOPS[3 * k], y = TOPS[3 * k + 1], hc = TOPS[3 * k + 2];
+      const Lmax = Math.min(x - x0, x0 + CELL - x, y - y0, y0 + CELL - y) - 2;
+      m.x = x; m.y = y; m.hc = hc;
+      sampleRays(x, y, Lmax, gen);
+      for (let z = SIZES; z >= 0 && !L; z--) {
+        const f = z / SIZES;
+        m.R = 6 + (Rh - 6) * f; m.H = H_MIN + (Hh - H_MIN) * f; m.T = hc + m.H;
+        L = fits(m, Lmax);
+      }
+    }
+    if (!L) return NONE;
+    m.L = L;
+    const x = m.x, y = m.y;
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
-    const hc = gen.groundAt(x, y);
-    if (!(hc >= RISE)) return NONE;
     // (no place nor hamlet in its chunks or the next ones)
     const P = this.game.places, M = L + CHUNK;
     if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return NONE;
     // (no dell under it)
     if (this.game.dells?.near?.(x - L - 2, y - L - 2, x + L + 2, y + L + 2)) return NONE;
-    // (dry and gentle ground under all of it)
-    const up = hc + RANGE_UP * H, dn = hc - RANGE_DN * H, Lg = L + 2;
-    for (let j = -Lg; j <= Lg; j += 4) for (let i = -Lg; i <= Lg; i += 4) {
-      if (i * i + j * j > Lg * Lg) continue;
-      const g = gen.groundAt(x + i, y + j);
-      if (!(g >= MIN_H) || g > up || g < dn) return NONE;
-    }
     // (no road under it or by it)
     const roads = gen.roads, Rr = L + 3;
     if (roads) for (let j = -Rr; j <= Rr; j += 2) for (let i = -Rr; i <= Rr; i += 2) if (i * i + j * j <= Rr * Rr && roads.onRoad(Math.floor(x + i), Math.floor(y + j))) return NONE;
@@ -100,23 +200,17 @@ export class Mesas {
       if (w.padDist(x, y) < 7) return NONE;
       for (const f of [0.35, 0.7, 1, 1.1]) for (let k = 0; k < 12; k++) if (w.padDist(x + Math.cos(k * Math.PI / 6) * L * f, y + Math.sin(k * Math.PI / 6) * L * f) < 7) return NONE;
     }
-    return { x, y, R, e, c: Math.cos(t), s: Math.sin(t), rc: Math.cos(a), rs: Math.sin(a), hc, T: hc + H, H, L };
+    return m;
   }
   padTo(x, y, h) {
-    if (!this.on) return h;
+    if (!this.on || !(h > 0)) return h;
     const m = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
     if (!m) return h;
     const dx = x - m.x, dy = y - m.y, r2 = dx * dx + dy * dy;
     if (r2 >= m.L * m.L) return h;
-    const top = m.T + (h - m.hc) * TOP_K, drop = top - h;
-    if (drop <= 0) return h;
-    const u = (dx * m.c + dy * m.s) / m.e, v = -dx * m.s + dy * m.c, d = Math.sqrt(u * u + v * v) - m.R;
-    if (d <= 0) return top;
-    // (the side: its width in proportion to how far it drops here, so it is as steep on the low side as on the high one;
-    // wider towards the ramp)
-    const f = smoothstep(0.55, 0.9, (dx * m.rc + dy * m.rs) / Math.sqrt(r2));
-    const W = drop * (SIDE + (RAMP - SIDE) * f);
-    return d >= W ? h : h + drop * smoothstep(W, 0, d);
+    const up = lift(m, dx, dy, h);
+    // (it tapers out on the low ground by the water, never into it, and fades over the last of its reach)
+    return up > 0 ? h + Math.min(up, TAPER * h) * smoothstep(m.L, m.L - FADE, Math.sqrt(r2)) : h;
   }
   // Is a mesa within this rectangle?
   near(x0, y0, x1, y1) {
