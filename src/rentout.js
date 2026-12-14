@@ -48,6 +48,7 @@ const builtKey = (x, y) => `b${x},${y}`;
 const TENANT_R = 60, TALK_R = 1.6;  // tiles: a built house's tenant is about within this of you; and talked to within this
 const HOME_H = [19, 8];               // hours: at home from the evening to the morning
 const T_WALK = 1.2;                   // m/s
+const SPOT_S = 4;                     // seconds between looks at whether a let house you built changed (its tenant's spots)
 const ROAD_R = 14;                    // tiles round the door the nearest road is looked for in
 const DOOR_OPEN = 1.2, DOOR_SHUT = 0.8, DOOR_HEAR = 14;   // tiles from the door: opened coming to it, shut once through; heard within
 
@@ -61,7 +62,7 @@ function readLease(v) {
 }
 
 export class RentOut {
-  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; this.shown = []; this.knocked = null; }
+  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; this.shown = []; this.knocked = null; this.dt = [0, 0]; }
   get on() { return RENT_OUT_ON && !!this.game.hamletHouses?.on; }
   reset(save) {
     this.leases.clear(); this.tick = 0; this.shown.length = 0; this.knocked = null;
@@ -70,7 +71,7 @@ export class RentOut {
   }
   save(out) {
     if (!this.leases.size) return;
-    out.rentOut = { list: [...this.leases.values()].map(({ who, checked, o, sp, intr, inv, ...r }) => r) };
+    out.rentOut = { list: [...this.leases.values()].map(({ who, checked, o, sp, sig, sigAt, shutWait, intr, inv, ...r }) => r) };
   }
   get day() { return this.game.days?.realDay ?? 0; }
   // The house of a lease: a hamlet's (hamlethouses.js owned; null with that switch off), or one you built (from its box)
@@ -195,11 +196,14 @@ export class RentOut {
     if (!L.in) {
       if (near && inside(o, Math.floor(p.x), Math.floor(p.y))) return;   // (not while you are inside)
       L.in = true; L.paid = Math.max(L.paid, day);
-      this.shut(o); this.unwake(o);
+      L.shutWait = !this.shut(o); this.unwake(o);
       hud.toast(t(L.box ? 'rentout.moved_in_built' : 'rentout.moved_in', { name: L.nm }), 'good');
       g.onSave?.();
     }
     if (L.end !== null && day >= L.end) { this.leave(L, 'rentout.left'); return; }
+    // (a door they could not shut, you in its doorway: shut once you are out of it; not once they asked you in, nor while they
+    // are going through it themselves)
+    if (L.shutWait && (L.inv === day || (!L.who?.opened && this.shut(o)))) L.shutWait = false;
     if (L.checked !== day) {
       L.checked = day;
       const f = this.furnish(o);
@@ -223,13 +227,18 @@ export class RentOut {
     if (H && H.wake === o.k) H.wake = null;
     if (p?.spawn?.length === 4 && inside(o, p.spawn[2], p.spawn[3])) p.spawn = null;
   }
-  // Shut the doors of the house (moving in)
+  // Shut the doors of the house (moving in; going out): never one you stand in the doorway of (game.js doorBlocked, as your own
+  // door toggle). False if one was left open so (step shuts it once you are out of the way)
   shut(o) {
-    const w = this.game.world;
+    const w = this.game.world, k = this.dt;
+    let all = true;
     for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) {
       const v = w.at('placed', x, y);
-      if (v && PIECES[parsePlaced(v)[0]]?.kind === 'door' && !w.doorClosed(x, y)) w.toggleDoor(x, y);
+      if (!v || PIECES[parsePlaced(v)[0]]?.kind !== 'door' || w.doorClosed(x, y)) continue;
+      k[0] = x; k[1] = y;
+      if (this.game.doorBlocked?.(k)) all = false; else w.toggleDoor(x, y);
     }
+    return all;
   }
   // The tenant among the hamlet's people (hamletfolk.js moves and shows them as one of its residents)
   about(L, o) {
@@ -254,7 +263,8 @@ export class RentOut {
     const g = this.game, p = g.player, i = this.shown.indexOf(L.who);
     const close = !!p && g.scene === g.world && Math.hypot(dxOf((o.x0 + o.x1) / 2, p.x), (o.y0 + o.y1) / 2 - p.y) < TENANT_R;
     if (!close) { if (i >= 0) this.shown.splice(i, 1); if (L.who) this.shutBehind(L.who, true); return; }
-    if (!L.sp) { L.sp = this.spotsOf(o); if (!L.sp) return; }
+    if (!L.sp || !(Math.abs(L.sigAt - g.time) <= SPOT_S)) this.respot(L, o);   // (a new game's clock: looked at again)
+    if (!L.sp) return;
     const S = L.sp;
     if (!L.who) {
       const q = lookOf(Math.abs(o.x0 * 7919 + o.y0 * 104729) % 1e6, 7 + L.seed % 9, '', null);   // (as its name was made: board)
@@ -265,7 +275,7 @@ export class RentOut {
     T.dw = S.door; T.dk = S.dk;
     if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.vx = T.vy = 0; T.path.length = 0; this.shutBehind(T, true); } }
     else if (T.at !== want) { T.path.length = 0; T.path.push(S.door, to); }
-    if (T.at === 'home' && want === 'out') this.shut(o);   // (going out for the day, they shut the door after them)
+    if (T.at === 'home' && want === 'out' && !this.shut(o)) L.shutWait = true;   // (going out for the day, they shut the door after them)
     T.at = want;
     const px = Math.floor(p.x), py = Math.floor(p.y);   // (under its roof: the doorstep is no trespass)
     if (want === 'home' && !T.path.length && L.inv !== day && L.intr !== day && inside(o, px, py) && g.world.ownAt('roof', px, py)) {
@@ -273,6 +283,35 @@ export class RentOut {
       g.gather?.float(t('rentout.tenant_intrude', { name: T.name }), '#ffb0a0');
       g.rep?.change(-3, 'trespass');
     }
+  }
+  // Their spots, made again when the house changed (furniture placed or taken, a door moved, a roof): looked at every SPOT_S
+  // seconds, by a sum of what is in it. Those walking keep on, to the new spots; one standing at an old spot walks to its new one
+  respot(L, o) {
+    L.sigAt = this.game.time + SPOT_S;
+    const h = this.sigOf(o);
+    if (L.sp && L.sig === h) return;
+    const old = L.sp, S = this.spotsOf(o);
+    L.sig = h; L.sp = S;
+    const T = L.who;
+    if (!old || !T) return;
+    if (!S) { const i = this.shown.indexOf(T); if (i >= 0) this.shown.splice(i, 1); this.shutBehind(T, true); T.at = null; T.path.length = 0; return; }   // (no door now: not about)
+    if (old.dk[0] !== S.dk[0] || old.dk[1] !== S.dk[1]) { this.shutBehind(T, true); if (T.opened) L.shutWait = true; T.opened = false; }
+    T.dw = S.door; T.dk = S.dk;
+    for (let i = 0; i < T.path.length; i++) { const q = T.path[i]; T.path[i] = q === old.door ? S.door : q === old.home ? S.home : q === old.out ? S.out : q; }
+    const was = T.at && old[T.at], now = T.at && S[T.at];
+    if (!T.path.length && was && (was[0] !== now[0] || was[1] !== now[1])) T.path.push(now);
+  }
+  sigOf(o) {
+    const w = this.game.world, sx = o.sign[0], sy = o.sign[1];
+    let h = 0;
+    const add = (v, x, y) => { h = (h * 31 + x * 73 + y * 151) | 0; for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0; };
+    for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) {
+      const v = w.at('placed', x, y);
+      if (v) add(v, x, y);
+      if (w.ownAt('roof', x, y)) h = (h * 31 + 1) | 0;
+    }
+    for (let y = sy - 1; y <= sy + 1; y++) for (let x = sx - 1; x <= sx + 1; x++) { const v = w.ownAt('placed', x, y); if (v) add(v, x, y); }
+    return h;
   }
   // Where they are at each hour: home (by the bed, or the table, indoors), door (the doorway), out (the nearest road; or a few
   // tiles towards the village; or out of the door). Tile centres; null without a door
