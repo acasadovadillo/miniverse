@@ -216,7 +216,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // three/mh/tiers.js, which Settings › Display › Character quality sets). Drawing only
 // ROADMAP FASE 4: recompensaregion (?recompensaregion=0: one bounty a player for the whole world, as before; with it, each part by where
 // the crime was, the village or a hamlet: Ramiro and the posters only by the village's, a hamlet's paid to its trader; law.js)
-   };
+// ROADMAP FASE 3: jornal (?jornal=0: Rosa offers no deliveries and Lía no fishing day, as before; missions/parcel.js, missions/fishday.js)
 // ROADMAP FASE 5: cuero (?cuero=0: no leather quiver, belt pouch or leather bag: not made nor sold, and those had do nothing; carry.js)
 // ROADMAP FASE 5: forcejeo (?forcejeo=0: a hooked fish fights by itself and the line holds or breaks by its weight, as before;
 // with it, the player reels (held click, Space or the touch use button) against its runs, with a tension bar: fishing.js)
