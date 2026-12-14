@@ -26,6 +26,7 @@ const SRC = './vendor/rapier3d-compat-0.19.3/rapier.mjs';
 export const STEP_H = 1 / 60;   // (the fixed step; at most MAX_SUB of them a game step, the rest of a long frame is dropped)
 const MAX_SUB = 3, REBASE_AT = 256;
 const NEAR = 1, KEEP = 2;       // (chunks built round a focus, Chebyshev; dropped past KEEP)
+const LAYERS_MS = 250;          // (how often the ground layers are asked whether they changed: stream)
 const GRAVITY = -9.81;
 // Heights of what has only a footprint (metres over its ground): a wall or a door as build3d.js WALL_H, a fence or a gate,
 // a rock its own top, a bed what one clears to get on it, the stairs of a tower up to zmax; the rest (trees, posts, furniture,
@@ -81,7 +82,7 @@ export class World3D {
     this.tags = new Map();        // a world collider's handle → what it is: 'ground', 'level', 'wall', 'fence', 'rock', 'thing'
     this.contacts = new Map();    // a collider's handle → fn({ other, started, force })
     this.owners = new Set(); this.vehicles = new Set();
-    this.acc = 0; this.alpha = 0; this.seen = -1; this.fair = scene.fairColliders || null;
+    this.acc = 0; this.alpha = 0; this.seen = -1; this.layersAt = 0; this.layersSeen = ''; this.fair = scene.fairColliders || null;
     this.stats = { chunks: 0, colliders: 0, builds: 0, buildMs: 0, buildMax: 0, groundMs: 0, levelMs: 0, solidMs: 0, steps: 0, stepMs: 0, stepMax: 0, rebases: 0 };
   }
 
@@ -173,7 +174,18 @@ export class World3D {
     // (the world changed somewhere: which of ours, by the version of each chunk and its neighbours. Every chunk kept is
     // looked at, not only those round a focus now: one 2 chunks off that changed now would otherwise keep its old
     // colliders when the vehicle comes back to it. A few map lookups per kept chunk, only on a tick with a change)
-    if (this.seen !== sc.touches) { this.seen = sc.touches; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
+    // (the ground's layers too (dells.js, mesas.js, explore.js): a cell decided, or switched off and on as one joins or
+    // leaves a shared world (live.joined), with no touch at all. Their whole-world signature, looked at every LAYERS_MS,
+    // says when; then each chunk's own rectangle says which, as the terrain mesh does (terrain.js padCheck))
+    let look = this.seen !== sc.touches;
+    const now = performance.now();
+    if (now >= this.layersAt) {
+      this.layersAt = now + LAYERS_MS;
+      let ls = '';
+      for (const l of sc.layers || []) if (l.padSig) ls += `${l.padSig()};`;
+      if (ls !== this.layersSeen) { this.layersSeen = ls; look = true; }
+    }
+    if (look) { this.seen = sc.touches; for (const c of this.chunks.values()) if (!c.stale && c.sig !== this.sig(c.cx, c.cy)) c.stale = true; }
     // (the travelling fair came, went or was laid out again (fair.js: a new array each time): the chunks its booths stand in,
     // before and now, built again with them or without them. Only on the tick it changes)
     if (this.fair !== (sc.fairColliders || null)) {
