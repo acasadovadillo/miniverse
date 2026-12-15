@@ -673,7 +673,7 @@ export class View3D {
     const eye = head ? head.getWorldPosition(this.probe) : this.probe.set(p.x, ground + 1.55, p.y);   // (sin cabeza aún: los ojos de una persona de pie)
     // (en el agua, los ojos nunca por debajo de ella, salvo buceando: con la cabeza bajo el agua, siempre bajo ella y nunca en
     // la franja de la superficie, para que el plano cercano no la corte; ?buceo=0, asomada como antes)
-    if (p.swim || p.depth > 0) eye.y = this.diveCam ? Math.min(eye.y, WATER_Y - 0.15) : Math.max(eye.y, WATER_Y + 0.1);
+    if (p.swim || p.depth > 0) eye.y = this.diveCam ? Math.min(eye.y, WATER_Y - 0.15) : Math.max(eye.y, (p.wl ?? WATER_Y) + 0.1);
     dirOf(CAM.yaw, 0, this.ray).negate();   // hacia delante, en horizontal
     c.target.set(p.x, ground + 0.9, p.y);
     c.low = 1;
@@ -942,7 +942,7 @@ export class View3D {
   // la cámara mira a su cabeza, a ras del agua (con los pies de verdad, a un metro largo, miraba bajo el agua y se pegaba a
   // él). Andando por lo hondo o saltando de ahí a la orilla, no más abajo que nadando: la cámara no se hunde de golpe
   feetY(scene, p) {
-    if (p.swim) return WATER_Y - SWIM_EYE - (DIVING ? (p.dive || 0) + (this.diveCam ? Math.max(0, p.sink || 0) : 0) : 0);   // (diving, that much deeper)
+    if (p.swim) return (p.wl ?? WATER_Y) - SWIM_EYE - (DIVING ? (p.dive || 0) + (this.diveCam ? Math.max(0, p.sink || 0) : 0) : 0);   // (diving, that much deeper)
     if (p.depth > 0 && !p.boat && !p.aboard) return WATER_Y - Math.min(p.depth, SWIM_EYE);
     // (en barca por un canal cavado, a ras del agua como en un río: ahí groundY da su fondo, y la cámara se metía en la barca)
     if (p.boat || p.aboard) return Math.max(this.groundY(scene, p.x, p.y), WATER_Y - 0.3);

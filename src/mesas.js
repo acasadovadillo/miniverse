@@ -11,23 +11,20 @@
 // sides run down to whatever ground there is and end where they meet it (scanned along RAYS rays from its middle); on the
 // low ground by the water their toe tapers out (TAPER: never into water, no step at the shore), and never out of the cell. Never on
 // a road, nor near something built, a place or a hamlet, nor on a dell; and only out past the land the save had already
-// seen when mesas came (r, saved as mesaR, worked out as the dells' own: dells.js seenR). So an old save looks the same
+// seen when mesas came (r: dells.js rel.m, worked out as the dells' own: dells.js seenR). So an old save looks the same
 // wherever its player has been.
 // Its top follows the hill a little (TOP_K of it), so it is not a table; it never lowers the ground (no water, no shore).
-// A cell, once decided, sticks, as the dells' do (dells.js): a mesa already made is only dropped if a road or a place's ground
-// comes onto it, and a cell whose roads (explore.js roadsKnown) or dells are not known yet waits, with no mesa.
+// A cell comes out the same each time it is decided, in every game of the world, as the dells' do (dells.js): when the roads or
+// the places change it is looked at again by the same rules (again), and a cell whose roads (explore.js roadsKnown) or dells are not known yet waits, with no mesa.
 // New cells are decided a few at a time, as the dells' (dells.js cellBudget: deciding one takes a few ms), and those round the
 // player ahead (update); while one waits, the hill it found is kept (fitted), so looking at it again is cheap.
-// In a shared world (a guest, or a server's world) there are none yet. Off with ?relieve=0 (opciones.js), as the dells.
+// In a shared world, from the radii of whoever runs it, as the dells (dells.js rel, its m: this.r). Off with ?relieve=0 (opciones.js), as the dells.
 import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
-import { Profile } from './accounts.js';
-import { apagada } from './opciones.js';
-import { seenR, cellKey, overRoad, overPad, reliefAt, cellBudget, prefetch } from './dells.js';
+import { cellKey, overRoad, reliefAt, cellBudget, prefetch, evict, RELIEF_ON as ON } from './dells.js';
 
-const ON = !apagada('relieve');
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
 const EDGE = 24;                  // a mesa's middle stays this far into its cell, and its reach L stays 2 m inside it: never in the next one
 const CHANCE = 0.8;               // cells with a mesa (if the land lets it)
@@ -130,7 +127,7 @@ const WAIT = { wait: true };      // (make: its roads or its dells are not known
 const RETRY = 1000;               // ms between looks at a cell that waits
 const PREFETCH = 1;               // cells each way round the player decided ahead, in the frames that decide none
 const RINGS = [0.35, 0.7, 1, 1.1];   // (make: the rings looked at for something built, made once)
-// Contract: game.mesas; reset(save), save(out) (mesaR); layer padTo/padNear/padSig in world.layers; each and onGrid (the maps);
+// Contract: game.mesas; reset(), forget() (its radius is saved and shared by dells.js: rel.m); layer padTo/padNear/padSig in world.layers; each and onGrid (the maps);
 // groundAt(game, x, y); nearest(x, y) for the console
 
 // The ground at (x, y) with the dells and the mesas, as the mesh has it, for what reads the relief (gen.groundAt) and should
@@ -149,9 +146,7 @@ function rise(m, x, y, h) {
 export class Mesas {
   constructor(game) {
     this.game = game;
-    this.r = Infinity;            // (saved) no mesa nearer the village than this: the land seen before them
-    this.own = false;             // the game's own world (not shared)
-    this.cells = new Map();       // cellKey(ix, iy) (not wrapped) → its mesa or NONE, once decided (it sticks)
+    this.cells = new Map();       // cellKey(ix, iy) (not wrapped) → its mesa, NONE (the land or the seed lets none) or { off, m } (a road, a place or a dell is there: again), once decided
     this.wait = new Map();        // …or when it was last looked at, while it waits (performance.now ms)
     this.rv = -1; this.pv = -1; this.v = 0;   // (the roads' and the places' versions; v, each time either changes: a mesa's m.v is when it was last checked)
     this.bumps = new Map();       // cellKey → how many times its cell changed once it may have been shown (sig)
@@ -164,15 +159,14 @@ export class Mesas {
     this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
   }
   get world() { return this.game.world; }
-  get on() { return ON && this.own && Number.isFinite(this.r) && !this.game.live?.joined; }
-  reset(save) {
-    this.own = !save.sharedWorld && !Profile.server;
-    this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.fitted.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1;
-    this.r = Number.isFinite(save.mesaR) && save.mesaR >= 0 ? save.mesaR : seenR(save);
+  get r() { return this.game.dells?.rel?.m ?? Infinity; }   // no mesa nearer the village than this: the land seen before them
+  get on() { return ON && !!this.game.dells?.on; }
+  reset() {
+    this.forget();
     const w = this.world;
-    if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
+    if (ON && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
-  save(out) { if (this.own && Number.isFinite(this.r)) out.mesaR = Math.round(this.r); }
+  forget() { this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.fitted.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1; this.made++; }
   // (what the ground here is made with: a rectangle's, the changes of its cells alone, for the rest of the land not to be made again)
   sig(x0, y0, x1, y1) {
     if (!this.on) return 'm0';
@@ -200,9 +194,10 @@ export class Mesas {
     const key = cellKey(ix, iy);
     let m = this.cells.get(key);
     if (m !== undefined) {
-      if (m && m.v !== this.v) m = this.keep(key, m, gen);
-      if (!m || m.v === this.v) { this.lx = ix; this.ly = iy; this.lv = this.v; this.lm = m; }   // (not one whose roads are not known yet: keep looks again)
-      return m;
+      if (m && m.v !== this.v) m = this.again(key, m, ix, iy, gen);
+      const M = m && !m.off ? m : NONE;
+      if (!m || m.v === this.v) { this.lx = ix; this.ly = iy; this.lv = this.v; this.lm = M; }   // (not one whose roads are not known here now: again looks once more)
+      return M;
     }
     const t = this.wait.get(key), now = performance.now();
     if (t !== undefined && now - t < RETRY) return NONE;
@@ -220,11 +215,11 @@ export class Mesas {
       if (this.wait.size > 2000) this.wait.delete(this.wait.keys().next().value);
       return NONE;
     }
-    if (t !== undefined) { this.wait.delete(key); if (m) this.bump(key, m); }   // (it may have been made flat meanwhile)
+    if (t !== undefined) { this.wait.delete(key); if (m && !m.off) this.bump(key, m); }   // (it may have been made flat meanwhile)
     if (m) m.v = this.v;
     this.cells.set(key, m);
-    if (this.cells.size > 2000) { this.cells.delete(this.cells.keys().next().value); this.lv = -1; }
-    return m;
+    if (evict(this.cells, 2000, this.game.player, CELL)) this.lv = -1;
+    return m && !m.off ? m : NONE;
   }
   // Each frame: in one that decided no new cell (nor did the last), the next cell round the player not decided yet
   update() {
@@ -234,15 +229,18 @@ export class Mesas {
     if (key === this.pfKey) return;
     if (prefetch(this, p.x, p.y, PREFETCH, CELL, performance.now())) this.pfKey = key;
   }
-  // The roads or the places have changed since a mesa was made: it stays, unless one of them has come onto it (once its roads are
-  // known here; until then it stays as it is)
-  keep(key, m, gen) {
-    const P = this.game.places;
-    if (P?.roadsKnown && !P.roadsKnown(m.x, m.y, m.L)) return m;
-    m.v = this.v;
-    if (!overRoad(gen.roads, m.x, m.y, m.L) && !overPad(this.world, m.x, m.y, m.L)) return m;
-    this.cells.set(key, NONE); this.bump(key, m);
-    return NONE;
+  // The roads or the places have changed since a cell was decided (c: its mesa, or { off, m }): decided again by the same rules, the
+  // same mesa on the same hill, once its roads and its dells are known here (until then it stays as it is)
+  again(key, c, ix, iy, gen) {
+    const P = this.game.places, m = c.off ? c.m : c;
+    if (P?.roadsKnown && !P.roadsKnown(m.x, m.y, m.L + 3)) return c;
+    this.fitted.set(key, m);
+    const n = this.make(ix, iy, wrapIndex(ix, CELL), gen, key);
+    if (n === WAIT) return c;
+    this.fitted.delete(key);
+    if (!n || !!n.off === !!c.off) { c.v = this.v; return c; }
+    n.v = this.v; this.cells.set(key, n); this.bump(key, m);
+    return n;
   }
   // (a cell that waits: the mesa that fits its hill is kept, for the hill not to be looked for again)
   waits(key, m) {
@@ -264,20 +262,20 @@ export class Mesas {
     const P = this.game.places, M = L + CHUNK;
     if (P?.roadsKnown && !P.roadsKnown(x, y, L + 3)) return this.waits(key, m);
     // (no place nor hamlet in its chunks or the next ones)
-    if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return NONE;
+    if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return { off: true, m, v: 0 };
     // (no dell under it, nor one that may come: their cells decided first, as the dells' frame budget lets them (else it
     // waits, and is looked at again RETRY ms on); fresh, the console's nearest, at once)
-    const dl = this.game.dells?.near?.(x - L - 2, y - L - 2, x + L + 2, y + L + 2, fresh);
+    const dl = this.game.dells?.near?.(x - L - 2, y - L - 2, x + L + 2, y + L + 2, fresh, true);
     if (dl === undefined) return this.waits(key, m);
-    if (dl) return NONE;
+    if (dl) return { off: true, m, v: 0 };
     // (no road under it or by it)
     const roads = gen.roads, Rr = L + 3;
-    if (overRoad(roads, x, y, Rr)) return NONE;
+    if (overRoad(roads, x, y, Rr)) return { off: true, m, v: 0 };
     // (nothing built near it, and no place's flattened ground)
     const w = this.world;
     if (w?.padDist) {
-      if (w.padDist(x, y) < 7) return NONE;
-      for (const f of RINGS) for (let k = 0; k < 12; k++) if (w.padDist(x + Math.cos(k * Math.PI / 6) * L * f, y + Math.sin(k * Math.PI / 6) * L * f) < 7) return NONE;
+      if (w.padDist(x, y) < 7) return { off: true, m, v: 0 };
+      for (const f of RINGS) for (let k = 0; k < 12; k++) if (w.padDist(x + Math.cos(k * Math.PI / 6) * L * f, y + Math.sin(k * Math.PI / 6) * L * f) < 7) return { off: true, m, v: 0 };
     }
     return m;
   }

@@ -17,7 +17,7 @@ import { setFamilyHouse } from './world/village.js';
 // puesto un op y la dificultad)
 // (groundDrops: what lies on the world's ground, saved with it and given to whoever comes in; it has no blob: the drops go by
 // 'drop' and 'take', live.js. See groundsave.js)
-export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots', 'glut'];
+export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots', 'glut', 'relief'];
 
 // Lo del mundo guardado que este juego no conoce: de una versión más nueva (una clave que se añadió después). Quien lleva
 // el mundo lo vuelve a guardar tal cual (ver worldOf en live.js), para no perderlo. RETIRED: lo que se quitó del juego
@@ -85,6 +85,9 @@ export const BLOBS = {
   // (the plots for sale, lots.js: only whoever runs the world chooses them, a guest's is never taken. Whose each one is goes in
   // its sign's chunk, d.lot)
   lots: { get: g => g.lots?.rec ?? null, set: (g, v) => { if (g.live.role !== 'host') g.lots?.share(v); } },
+  // (past which radii the dells, their ponds and the mesas begin, dells.js: only whoever runs the world works them out, a guest's are
+  // never taken. The cells themselves come out the same in every game, from the seed, the roads and the places)
+  relief: { get: g => g.dells?.rel ?? null, set: (g, v) => { if (g.live.role !== 'host') g.dells?.share(v); } },
   // (the clock of the wear of what is built, wear.js: only whoever runs the world writes it)
   wear: { get: g => ({ d: g.wear.v.d }), set: (g, v) => { if (g.live.role !== 'host') g.wear.share(v); } },
   // (who owes what to the law, law.js: only whoever runs the world writes it; as a list of elements, below)

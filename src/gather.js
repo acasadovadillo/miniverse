@@ -345,12 +345,12 @@ export class Gathering {
   }
 
   // Gotas que salpican del agua (al nadar, al caer en ella): salen de la superficie, poco y cerca, y se hunden al caer
-  splash(x, y, n = 6, k = 1) {
+  splash(x, y, n = 6, k = 1, lv = WATER_Y) {   // (lv: the water's level there, a dell's pond's own)
     if (this.parts.length > 200) return;
     const cols = CHIPS.water;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random() * 0.9) * k;
-      this.parts.push({ x: x + (Math.random() - 0.5) * 0.4, y: y + (Math.random() - 0.5) * 0.4, z: WATER_Y + 0.02, floor: WATER_Y - 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (1.2 + Math.random() * 1.8) * k, t: 0, life: 0.35 + Math.random() * 0.25, col: cols[i % cols.length], s: 0.5 });
+      this.parts.push({ x: x + (Math.random() - 0.5) * 0.4, y: y + (Math.random() - 0.5) * 0.4, z: lv + 0.02, floor: lv - 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (1.2 + Math.random() * 1.8) * k, t: 0, life: 0.35 + Math.random() * 0.25, col: cols[i % cols.length], s: 0.5 });
     }
   }
 

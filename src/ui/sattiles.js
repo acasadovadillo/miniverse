@@ -82,8 +82,8 @@ export class SatTiles {
   sigOf(kind, cx, cy) { return this.withLayers(this.baseSig(kind, cx, cy), cx, cy); }
   // (base: what the worker is told; the layers are laid here on arrival: their part is taken then, keep)
   withLayers(base, cx, cy) { const L = this.layerSig(cx, cy); return L ? `${base}|${L}` : base; }
-  // The dells' and mesas' signature of the rectangle lifter shades (only its cells' changes, and their switch: off in a shared
-  // world), or '' while neither is on: then the pictures are as before
+  // The dells' and mesas' signature of the rectangle lifter shades (only its cells' changes, and their switch: off with a host
+  // that does not lay them), or '' while neither is on: then the pictures are as before
   layerSig(cx, cy) {
     const g = this.game(), D = g?.dells, M = g?.mesas;
     if (!D?.on && !M?.on) return '';
@@ -92,7 +92,10 @@ export class SatTiles {
     // its bump is in sig, and the picture is made again. Their bumps are counted here only, not in baseSig: taken before
     // the picture is laid, they made each picture whose cells were decided while laying it be made twice)
     if (g.world?.gen === this.gen) { D?.near?.(x0, y0, x1, y1); M?.near?.(x0, y0, x1, y1); }
-    return `${D?.sig?.(x0, y0, x1, y1) ?? ''},${M?.sig?.(x0, y0, x1, y1) ?? ''}`;
+    // (and the level of the ponds there, which follows the rain: dells.js Pond.lv)
+    this.pondLvs = 0;
+    if (D?.on && g.world?.gen === this.gen) D.each(x0, y0, x1, y1, this.sumPond ||= d => { if (d.pond) this.pondLvs += Math.round(d.pond.lv * 50) || 1; });
+    return `${D?.sig?.(x0, y0, x1, y1) ?? ''},${M?.sig?.(x0, y0, x1, y1) ?? ''}${this.pondLvs ? `,${this.pondLvs}` : ''}`;
   }
   baseSig(kind, cx, cy) {
     const near = (cx + 2) * CHUNK > BOUNDS.x0 && (cx - 1) * CHUNK < BOUNDS.x1 && (cy + 2) * CHUNK > BOUNDS.y0 && (cy - 1) * CHUNK < BOUNDS.y1 ? this.village : 0;

@@ -244,7 +244,7 @@ export class Terrain {
       this.farDepthAt = now + 1000;
       const r = (RADIUS + 0.5) * BLOCK;
       let sum = 0, n = 0;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, h = gen.groundAt(x + Math.cos(a) * r, z + Math.sin(a) * r); if (h < WATER_Y) { sum += WATER_Y - h; n++; } }
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; if (h < WATER_Y) { sum += WATER_Y - h; n++; } }
       this.farDepthGoal = n ? Math.max(1, Math.min(8, sum / n)) : 1;
     }
     U.uFarDepth.value += ((this.farDepthGoal ?? 1) - U.uFarDepth.value) * 0.05;

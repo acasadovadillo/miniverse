@@ -185,11 +185,11 @@ class SatTexture extends MapGround {
 
 // ---------- the materials (their programs stay when the map closes: opening it again compiles nothing) ----------
 // Colours are the screen's own, as they are in the pictures: no light nor tone curve of the game
-const GROUND_VS = `attribute float h; uniform vec2 uO; uniform float uS, uK; varying vec2 vW; varying vec2 vG; varying float vH; varying vec3 vP;
-  void main() { vec3 p = vec3(uO.x + position.x * uS, h * uK, uO.y + position.y * uS); vG = position.xy / ${(N - 1).toFixed(1)}; vH = h; vW = p.xz; vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+const GROUND_VS = `attribute float h, pond; varying float vPond; uniform vec2 uO; uniform float uS, uK; varying vec2 vW; varying vec2 vG; varying float vH; varying vec3 vP;
+  void main() { vec3 p = vec3(uO.x + position.x * uS, h * uK, uO.y + position.y * uS); vG = position.xy / ${(N - 1).toFixed(1)}; vH = h; vPond = pond; vW = p.xz; vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
 const SLATE = `uniform vec3 uFog, uGrid; uniform float uLine;
   vec3 slate(vec2 w) { vec2 g = w / uLine, d = abs(fract(g - 0.5) - 0.5) / max(fwidth(g), vec2(1e-5)); return mix(uFog, uGrid, 1.0 - min(1.0, min(d.x, d.y))); }`;
-const GROUND_FS = `uniform sampler2D uMap, uMask; uniform vec2 uBase, uLo, uHi; uniform float uWin; uniform vec3 uCool, uGlint; varying vec2 vW; varying vec2 vG; varying float vH; varying vec3 vP;
+const GROUND_FS = `uniform sampler2D uMap, uMask; uniform vec2 uBase, uLo, uHi; uniform float uWin; uniform vec3 uCool, uGlint; varying vec2 vW; varying vec2 vG; varying float vH, vPond; varying vec3 vP;
   float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
   ${SLATE}
@@ -197,7 +197,7 @@ const GROUND_FS = `uniform sampler2D uMap, uMask; uniform vec2 uBase, uLo, uHi; 
     vec2 w = vW + uBase, uv = w / uWin, e = min(vG, 1.0 - vG), a = min(vW - uLo, uHi - vW);
     float m = texture2D(uMask, uv).r * smoothstep(0.0, ${EDGE}, min(e.x, e.y)) * step(0.0, min(a.x, a.y));
     vec3 c = texture2D(uMap, uv).rgb;
-    float wet = smoothstep(0.05, 0.14, c.b - c.r) * (1.0 - smoothstep(0.1, 0.5, vH));
+    float wet = smoothstep(0.05, 0.14, c.b - c.r) * max(1.0 - smoothstep(0.1, 0.5, vH), smoothstep(0.2, 0.6, vPond));   // (low down, or in a dell's pond: what is blue there)
     if (wet > 0.0) {
       // (the water: the sky of a slant look, and where the light comes back from, broken by the waves)
       float a = noise(w * 0.35) + 0.5 * noise(w * 0.9 + 7.3), b = noise(w.yx * 0.31 + 3.7) + 0.5 * noise(w.yx * 0.83);
@@ -304,6 +304,7 @@ export class Map3D {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('h', new THREE.BufferAttribute(new Float32Array(N * N).fill(NONE), 1));
+    g.setAttribute('pond', new THREE.BufferAttribute(new Uint8Array(N * N), 1, true));   // (1 in and round the dells' ponds: water up in the hills)
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     const add = (o, order) => { o.frustumCulled = false; o.renderOrder = order; S.add(o); return o; };
     this.ground = add(new THREE.Mesh(g, M.ground), 0);
@@ -410,7 +411,7 @@ export class Map3D {
   // (the graphics card lost what it had)
   drop() { this.hide(); this.free(); this.asked = this.compiled = false; }
   // What it holds, for F3, the tests and the bench
-  get memory() { return this.scene ? { tex: ((this.cur ? 1 : 0) + (this.next ? 1 : 0)) * (TEX * TEX * 4 + MASK * MASK) + BATCH * BATCH * 4, geo: N * N * (6 + 4) + (N - 1) ** 2 * 12 } : { tex: 0, geo: 0 }; }
+  get memory() { return this.scene ? { tex: ((this.cur ? 1 : 0) + (this.next ? 1 : 0)) * (TEX * TEX * 4 + MASK * MASK) + BATCH * BATCH * 4, geo: N * N * (6 + 4 + 1) + (N - 1) ** 2 * 12 } : { tex: 0, geo: 0 }; }
 
   // ---------- the land ----------
   // Its heights, when the view is near the edge of what it has, closer or farther, or more is explored
@@ -438,23 +439,29 @@ export class Map3D {
       if (D && gen === D.world?.gen) D.onGrid(m.data, x0, y0, s, N);   // (the dells: the worker has only the relief; dells.js)
       const Me = this.view.game.mesas;
       if (Me && gen === Me.world?.gen) Me.onGrid(m.data, x0, y0, s, N);   // (and the mesas: mesas.js)
-      if (D && gen === D.world?.gen) this.ponds(D, m.data, x0, y0, s);
-      this.take({ x0, y0, s, cx, cy, h: m.data, gen, n, at: this.view.now, lm: this.layersMade() });
+      const pond = D && gen === D.world?.gen ? this.ponds(D, m.data, x0, y0, s) : null;
+      this.take({ x0, y0, s, cx, cy, pond, h: m.data, gen, n, at: this.view.now, lm: this.layersMade() });
     });
     if (!this.pending) this.failedAt = now;
   }
-  // How many times the dells' and mesas' cells changed (their made: off, 0), for the grid to be asked again when one does
-  layersMade() { const g = this.view.game; return (g.dells?.made ?? 0) + (g.mesas?.made ?? 0); }
+  // How many times the dells' and mesas' cells changed (their made: off, 0), and the day, whose weather moves the ponds' level (dells.js
+  // Pond.lv), for the grid to be asked again when one does
+  layersMade() { const g = this.view.game; return (g.dells?.made ?? 0) + (g.mesas?.made ?? 0) + (g.dells?.on ? g.farm?.today || 0 : 0); }
   // The dells' still ponds (dells.js d.pond) on the grid's heights: the points in a pond's oval under its level stand at it,
-  // its flat water (the picture paints it: ui/sattiles.js ponder)
+  // its flat water (the picture paints it: ui/sattiles.js ponder). Returns a 255 for each point in a pond's oval or next to it (N × N),
+  // for its blue to shine as the sea's (GROUND_FS), or null with none
   ponds(D, H, x0, y0, s) {
     const x1 = x0 + (N - 1) * s, y1 = y0 + (N - 1) * s;
+    let P = null;
     D.each(x0, y0, x1, y1, d => {
       if (!d.pond) return;
+      P ||= new Uint8Array(N * N);
+      { const l = d.R * d.e, i0 = Math.max(0, Math.floor((d.x - l - x0) / s)), i1 = Math.min(N - 1, Math.ceil((d.x + l - x0) / s)), j0 = Math.max(0, Math.floor((d.y - l - y0) / s)), j1 = Math.min(N - 1, Math.ceil((d.y + l - y0) / s)); for (let j = j0; j <= j1; j++) P.fill(255, j * N + i0, j * N + i1 + 1); }
       const L = d.R * d.e, lv = d.pond.lv, i0 = Math.max(0, Math.ceil((d.x - L - x0) / s)), i1 = Math.min(N - 1, Math.floor((d.x + L - x0) / s));
       const j0 = Math.max(0, Math.ceil((d.y - L - y0) / s)), j1 = Math.min(N - 1, Math.floor((d.y + L - y0) / s));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (H[q] > 0 && H[q] < lv && D.pondOf(x0 + i * s, y0 + j * s) === d) H[q] = lv; }
     });
+    return P;
   }
   flatten(V, s) {
     const cx = Math.round(V.cx / s) * s, cy = Math.round(V.cy / s) * s, half = (N - 1) / 2;
@@ -466,6 +473,7 @@ export class Map3D {
     this.grid = G;
     const a = this.ground.geometry.attributes.h;
     a.array.set(G.h); a.needsUpdate = true;
+    if (G.pond || was?.pond) { const p = this.ground.geometry.attributes.pond; if (G.pond) p.array.set(G.pond); else p.array.fill(0); p.needsUpdate = true; }
     this.origin.set(G.cx, G.cy);
     const U = this.mats.ground.uniforms;
     U.uO.value.set(G.x0 - G.cx, G.y0 - G.cy); U.uS.value = G.s;

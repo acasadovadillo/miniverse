@@ -147,7 +147,7 @@ import { Chatter } from './chatter.js';
 import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
-import { Dells } from './dells.js';
+import { Dells, pondLevel } from './dells.js';
 import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { HamletHouses } from './hamlethouses.js';
@@ -498,8 +498,9 @@ export class Game {
     this.player.onFall = v => this.down.fell(v);
     this.player.stepKind = () => this.stepKind();   // (what the feet are on, for the sound of the steps)   // (a landing from high up: src/down.js)
     this.player.onLand = () => this.farm.trample(this.player);   // (caer de un salto sobre tierra labrada la deshace)
-    this.player.onSplash = (x, y, n) => { this.gather.splash(x, y, n); Audio.splash(); };   // (al caer al agua o saltar de ella)
-    this.player.pondAt = (x, y) => (this.scene === this.world && this.dells ? this.dells.pondDepth(x, y) : 0);   // (wading a dell's pond: entities.js inWater)
+    this.player.onSplash = (x, y, n, lv) => { this.gather.splash(x, y, n, 1, lv); Audio.splash(); };   // (al caer al agua o saltar de ella)
+    this.player.pondAt = (x, y) => (this.scene === this.world && this.dells ? this.dells.pondDepth(x, y) : 0);   // (wading a dell's pond, and swimming in it, at its own level: entities.js inWater)
+    this.player.pondLv = (x, y) => pondLevel(this.dells, x, y);
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };
     this.scene = this.world;
     this.underRoof = this.underGlass = false;
@@ -961,7 +962,7 @@ export class Game {
     return null;
   }
   // (when the hand gets there: closing it, not on somebody in the gap now, nor on a wheelbarrow)
-  doorBlocked(door) { const p = this.player; return (!!p && Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) || (this.scene === this.world && !!this.barrow?.onDoor(door)); }
+  doorBlocked(door) { const p = this.player; return (!!p && Math.hypot(this.scene === this.world ? dxOf(door[0] + 0.5, p.x) : door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) || (this.scene === this.world && !!this.barrow?.onDoor(door)); }
   // Lo colocado: las estaciones se usan, en la cama te tumbas o duermes, en la silla te sientas, las luces se
   // apagan y se encienden, el cofre, el armario y la mochila se abren; lo demás se recoge (con X, lo que se usa
   // con E). hungFirst: si encima del mueble cuelga un cuadro, se recoge antes el cuadro (sin apuntar con el ratón)

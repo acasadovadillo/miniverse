@@ -19,11 +19,15 @@
 // Its level follows the weather there (pondShift: up to WET_M over what it was decided at after rainy days, down to DRY_M under
 // it in a dry, hot spell, its edges dry), from the date and the past days' weather alone (nothing saved), once a game day per
 // pond; and its bed is the ground as dug or filled with the spade (Pond.digs). Everything reads them here: d.pond.lv, groundIn.
-// In a shared world (a guest, or a server's world) there are none yet: r is the host's own. While others play in the host's
-// world (live.joined) they are off too, like the mesas, so host and guests stand on the same ground (dellR is not shared yet).
-// A cell, once decided, sticks (so no ground rises or sinks under the player's eyes when the landmarks are hunted a few seconds
-// in, or the roads come): a dell already made is only dropped if a road or a place's ground comes onto it (over), and a cell
-// whose roads are not known here yet (explore.js roadsKnown: none is worked out on this thread for it) waits, with no dell, and
+// In a shared world whoever runs it says those radii (rel: { r, p, m }, the mesas' too; livesync.js 'relief', saved with the
+// world), worked out the first time past all that was explored or touched in it (builtR); a guest waits for them, and has no dells
+// nor mesas till they come, nor with a host that does not lay them (an older game, or ?relieve=0: no rl in its 'hi', live.js).
+// Everything else a cell is decided from is the same in every game of the world: the seed, the roads and the places (places1 is
+// shared), and what is built at 0, from before the dells, which the radii leave out. So a cell comes out the same in all of them,
+// and the same again when it is decided anew (put out of the cells kept, evict; or the world loaded again).
+// For that, when the roads or the places change (a landmark hunted a few seconds in, a place kept for a guest) each cell is looked
+// at again with the very same rules as the first time (again): a dell by the new thing goes, one that its going left room for
+// comes. A cell whose roads are not known here yet (explore.js roadsKnown: none is worked out on this thread for it) waits, with no dell, and
 // is looked at again every RETRY ms; when it gets one, sig changes, so the mesh and the physics are made again.
 // New cells are decided a few at a time (BUDGET ms of the main thread per frame, the first always: cellBudget), so nearing new
 // land is no hitch: one not decided yet is as one that waits (no dell; its blocks are made again once it is, by sig), and the
@@ -37,7 +41,8 @@ import { climate } from './world/biomes.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 
-const ON = !apagada('relieve');
+export const RELIEF_ON = !apagada('relieve');
+const ON = RELIEF_ON;
 export const CELL = 128;          // m a side of the grid of dells (the planet's width is a whole number of them)
 const EDGE = 28;                  // a dell's middle stays this far into its cell, so it never reaches the next one
 const CHANCE = 0.55;              // cells with a dell (if the land lets it)
@@ -47,10 +52,12 @@ const SEEN_M = 192;               // m past the farthest explored chunk of an ol
 const S = 9301;                   // (the seed offset of the dells' hashes)
 const NONE = null;
 const WAIT = { wait: true };      // (make: its roads are not known here yet)
+const NEAR_KEPT = 4;              // cells each way round the player never put out of the ones kept (evict)
+const PAD_M = 7;                  // m round what stands at 0 where the ground goes down to it (scenes.js PAD_R)
 const RETRY = 1000;               // ms between looks at a cell that waits
 const BUDGET = 2;                 // ms of new cells decided per frame (also for the mesas, mesas.js)
 const PREFETCH = 2;               // cells each way round the player decided ahead, in the frames that decide none
-const RINGS = [0.5, 1], RINGS_MAKE = [0.5, 1, 1.35];   // (overPad and make: the rings looked at, made once)
+const RINGS_MAKE = [0.5, 1, 1.35];   // (make: the rings looked at, made once)
 const POND_SINK = 0.5;            // share of the sinkholes with a pond (if the climate lets it)
 const POND_WIDE = 0.35;           // …and of the wide dells whose floor lies DEEP m or more under the hill round it
 const DEEP = 1.6;
@@ -106,12 +113,32 @@ export function prefetch(L, x, y, n, CELL_M, now) {
   }
   return done;
 }
+// Puts the oldest cell out when more than max are kept (cells: cellKey → it), never one by the player p (they go to the end):
+// the ground they stand on is not decided again under them, and their ponds stay the same. Was one put out?
+export function evict(cells, max, p, CELL_M) {
+  if (cells.size <= max) return false;
+  const cx = p ? Math.floor(p.x / CELL_M) : 0, cy = p ? Math.floor(p.y / CELL_M) : 0;
+  for (const [k, c] of cells) {
+    cells.delete(k);
+    const ix = Math.floor(k / 1e6) - 5e5, iy = k % 1e6 - 5e5;
+    if (!p || Math.abs(ix - cx) > NEAR_KEPT || Math.abs(iy - cy) > NEAR_KEPT) return true;
+    cells.set(k, c);
+  }
+  return false;
+}
+// The radii as they are sent and saved, { r, p, m } (m from the village: dells, ponds, mesas), or null if they are not that
+function cleanRelief(v) {
+  const ok = n => Number.isFinite(n) && n >= 0;
+  return v && typeof v === 'object' && ok(v.r) && ok(v.p) && ok(v.m) ? { r: v.r, p: v.p, m: v.m } : null;
+}
 // The ground in dell d at (x, y) (as padTo lays it; the dell alone: nothing else is let onto it)
 const groundIn = (d, gen, x, y) => dip(d, x, y, gen.groundAt(x, y));
-// The bed of dell d's pond at (x, y): as groundIn, or the height its tile was dug or filled to
-function bedIn(d, gen, x, y) {
-  const g = d.pond?.digs(), h = g ? g.get(digKey(d, Math.floor(x), Math.floor(y))) : undefined;
-  return h !== undefined ? h : groundIn(d, gen, x, y);
+// The bed of dell d's pond at (x, y): as groundIn (and down to 0 by what stands at 0 near it, as the mesh: scenes.js padH), or
+// the height its tile was dug or filled to (raw: as it was before)
+function bedIn(d, gen, x, y, raw = false) {
+  d.pond?.pads();
+  const g = d.pond?.digs(), h = g && !raw ? g.get(digKey(d, Math.floor(x), Math.floor(y))) : undefined;
+  return h !== undefined ? h : d.pond?.flat ? groundIn(d, gen, x, y) * d.pond.D.world.padK(x, y) : groundIn(d, gen, x, y);
 }
 // (a tile near dell d as a number: no string per look)
 const digKey = (d, tx, ty) => (ty - Math.floor(d.y) + 64) * 256 + tx - Math.floor(d.x) + 64;
@@ -141,6 +168,7 @@ class Pond {
     this.D = D; this.d = d; this.base = base; this.floor = floor; this.rim = rim;
     this.now = base; this.day = NaN;
     this.dug = null; this.dugSig = 0; this.digV = -1; this.digW = null;
+    this.flat = false; this.padS = 0; this.padT = -1; this.padW = null;   // (something standing at 0 levels the ground of its dell: pads)
     this.v = 0;
   }
   get lv() {
@@ -152,7 +180,22 @@ class Pond {
     }
     return this.now;
   }
-  get ver() { this.lv; this.digs(); return this.v; }
+  get ver() { this.lv; this.digs(); this.pads(); return this.v; }
+  // Is the ground of its dell levelled by what stands at 0 near it (scenes.js padK)? Looked at again when anything changes in
+  // the world (touches); ver goes up when what stands there does, for the sheet and the banks to be made again
+  pads() {
+    const w = this.D.world;
+    if (!w?.builtTiles || (w.touches === this.padT && w === this.padW)) return;
+    this.padT = w.touches; this.padW = w;
+    const d = this.d, L = d.R * d.e + PAD_M;
+    let s = 0, any = false;
+    for (let cy = Math.floor((d.y - L) / CHUNK); cy <= Math.floor((d.y + L) / CHUNK); cy++) for (let cx = Math.floor((d.x - L) / CHUNK); cx <= Math.floor((d.x + L) / CHUNK); cx++) {
+      const T = w.builtTiles(cx, cy);
+      for (let i = 0; i < T.length; i += 2) { any = true; s = (s + Math.imul(T[i] * 4099 + T[i + 1] + 1, 2654435761)) | 0; }
+    }
+    this.flat = any;
+    if (s !== this.padS) { this.padS = s; this.v++; }
+  }
   // The tiles dug or filled in its dell: digKey → the height of their ground, or null (none). Looked at again when something is
   // dug somewhere (world.digV). One dug across the oval's edge stays as dry ground (the water ends at the oval); one filled
   // counts always
@@ -179,7 +222,7 @@ function inside(d, x, y) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c;
   return u * u + v * v < d.R * d.R;
 }
-// Contract: game.dells; reset(save), save(out) (dellR, pondR); pondDepth(x, y), pondOf(x, y) (needs.js, three/ponds3d.js); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
+// Contract: game.dells; reset(save), save(out) (relief, and dellR, pondR, mesaR as older games read them); rel, share(v) (livesync.js); pondDepth(x, y), pondOf(x, y) (needs.js, three/ponds3d.js); layer padTo/padNear/padSig in world.layers; each(x0, y0, x1, y1, fn) and onGrid (the maps); reliefAt(game, x, y); nearest(x, y) for the console
 
 // (first time: past all that was explored, or round the village in a new game; also for the mesas, mesas.js)
 export function seenR(save) {
@@ -192,26 +235,34 @@ export function seenR(save) {
   return far > 0 ? Math.max(FREE_R, far + SEEN_M) : FREE_R;
 }
 
+// …and past every chunk touched in the world w (felled, dug, built by whoever it was), for one that others have played in: what
+// each of them explored is not known
+function builtR(w) {
+  let far = 0;
+  for (const k of w?.deltas?.keys?.() || []) {
+    if (typeof k !== 'string' || k.startsWith('u:')) continue;
+    const c = k.indexOf(','), cx = +k.slice(0, c), cy = +k.slice(c + 1);
+    if (Number.isFinite(cx) && Number.isFinite(cy)) far = Math.max(far, distOf((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK, CENTER.x, CENTER.y));
+  }
+  return far > 0 ? Math.max(FREE_R, far + SEEN_M) : FREE_R;
+}
+
 // Is a road within L m of (x, y)? (on the tiles every 2 m; the roads must be known here: roadsKnown)
 export function overRoad(roads, x, y, L) {
   if (roads) for (let j = -L; j <= L; j += 2) for (let i = -L; i <= L; i += 2) if (i * i + j * j <= L * L && roads.onRoad(Math.floor(x + i), Math.floor(y + j))) return true;
-  return false;
-}
-// Is something built, or a place's flattened ground, within L m of (x, y)? (its middle, and two rings round it)
-export function overPad(w, x, y, L) {
-  if (!w?.padDist) return false;
-  if (w.padDist(x, y) < 1) return true;
-  for (const f of RINGS) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 1) return true;
   return false;
 }
 
 export class Dells {
   constructor(game) {
     this.game = game;
-    this.r = Infinity;            // (saved) no dell nearer the village than this: the land seen before them
-    this.pr = Infinity;           // (saved) no pond nearer the village than this: the land seen before ponds came
-    this.own = false;             // the game's own world (not shared)
-    this.cells = new Map();       // cellKey(ix, iy) (not wrapped) → its dell or NONE, once decided (it sticks)
+    this.rel = null;              // (saved, shared) { r, p, m }: the radii of the dells, the ponds and the mesas; null: not known (all off)
+    this.r = Infinity;            // no dell nearer the village than this: the land seen before them
+    this.pr = Infinity;           // no pond nearer the village than this: the land seen before ponds came
+    this.ok = true;               // (false: a guest of a host that does not lay them)
+    this.had = null;              // (in a shared world: one's own world's radii, kept as they came for one's own save)
+    this.seen = FREE_R;           // (how far this save had explored: seenR)
+    this.cells = new Map();       // cellKey(ix, iy) (not wrapped) → its dell, NONE (the land or the seed lets none) or { off } (a road or a place is there: again), once decided
     this.wait = new Map();        // …or when it was last looked at, while its roads are not known here (performance.now ms)
     this.rv = -1; this.pv = -1; this.v = 0;   // (the roads' and the places' versions; v, each time either changes: a dell's d.v is when it was last checked)
     this.bumps = new Map();       // cellKey → how many times its cell changed once it may have been shown (sig)
@@ -224,18 +275,45 @@ export class Dells {
     this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
   }
   get world() { return this.game.world; }
-  get on() { return ON && this.own && Number.isFinite(this.r) && !this.game.live?.joined; }
+  get on() { return ON && this.ok && this.rel !== null; }
   reset(save) {
-    this.own = !save.sharedWorld && !Profile.server;
-    this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1;
-    this.r = Number.isFinite(save.dellR) && save.dellR >= 0 ? save.dellR : seenR(save);
-    this.pr = Number.isFinite(save.pondR) && save.pondR >= 0 ? save.pondR : seenR(save);
-    const w = this.world;
-    if (ON && this.own && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
+    const own = !save.sharedWorld && !Profile.server, w = this.world, was = k => (Number.isFinite(save[k]) && save[k] >= 0 ? save[k] : this.seen);
+    this.had = own ? null : { dellR: save.dellR, pondR: save.pondR, mesaR: save.mesaR };
+    this.ok = true; this.seen = seenR(save);
+    let v = cleanRelief(save.relief);
+    // (one's own world from before the radii were shared: as it had them; one that others may have played in, not a single-player
+    // game, also past all that was touched in it, for nothing they built while these were off to be left over a hollow)
+    if (!v && own) { const far = this.game.live?.local ? 0 : builtR(w); v = { r: Math.round(Math.max(far, was('dellR'))), p: Math.round(Math.max(far, was('pondR'))), m: Math.round(Math.max(far, was('mesaR'))) }; }
+    this.put(v);   // (none: a shared world that came without them: update)
+    if (ON && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
   save(out) {
-    if (this.own && Number.isFinite(this.r)) out.dellR = Math.round(this.r);
-    if (this.own && Number.isFinite(this.pr)) out.pondR = Math.round(this.pr);
+    if (this.rel) out.relief = this.rel;
+    if (this.had) { for (const k in this.had) if (this.had[k] !== undefined) out[k] = this.had[k]; }
+    else if (this.rel) { out.dellR = this.rel.r; out.pondR = this.rel.p; out.mesaR = this.rel.m; }
+  }
+  // The radii, and every cell forgotten (the mesas' too)
+  put(v) {
+    this.rel = v; this.r = v ? v.r : Infinity; this.pr = v ? v.p : Infinity;
+    this.forget(); this.game.mesas?.forget?.();
+  }
+  forget() { this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1; this.made++; }
+  // (while playing: the ground of the whole world may be another)
+  changed() { this.world?.groundChanged?.(-1e9, -1e9, 1e9, 1e9); }
+  // (a guest) The world's radii, from its host (livesync.js)
+  share(v) {
+    const c = cleanRelief(v), o = this.rel;
+    if (!c || (o && o.r === c.r && o.p === c.p && o.m === c.m)) return;
+    this.put(c); this.changed();
+  }
+  // (each frame, on one of every 16) Whoever runs a shared world that has no radii yet works them out, once; a guest looks whether
+  // its host lays them at all
+  settle() {
+    const L = this.game.live;
+    let ok = true;
+    if (L?.joined && L.guest) { for (const p of L.peers.values()) if (p.host) ok = !!p.rl; }
+    else if (!this.rel) { const r = Math.round(Math.max(this.seen, builtR(this.world))); this.put({ r, p: r, m: r }); this.changed(); }
+    if (ok !== this.ok) { this.ok = ok; this.made++; this.changed(); }
   }
   // (what the ground here is made with: a rectangle's, the changes of its cells alone, for the rest of the land not to be made again)
   sig(x0, y0, x1, y1) {
@@ -266,9 +344,11 @@ export class Dells {
     const key = cellKey(ix, iy);   // (by the raw index: its x is on the same side of the seam as the ground asked for)
     let d = this.cells.get(key);
     if (d !== undefined) {
-      if (d && d.v !== this.v) d = this.keep(key, d, gen);
-      if (!d || d.v === this.v) { this.lx = ix; this.ly = iy; this.lv = this.v; this.ld = d; }   // (not one whose roads are not known yet: keep looks again)
-      return d;
+      if (d && d.v !== this.v) d = this.again(key, d, ix, iy, gen);
+      const D = d && !d.off ? d : NONE;
+      if (!d || d.v === this.v) { this.lx = ix; this.ly = iy; this.lv = this.v; this.ld = D; }
+      else this.pending = true;   // (its roads are not known here now: again looks once more)
+      return D;
     }
     const t = this.wait.get(key), now = performance.now();
     if (t !== undefined && !fresh && now - t < RETRY) { this.pending = true; return NONE; }
@@ -287,29 +367,31 @@ export class Dells {
       if (this.wait.size > 4000) this.wait.delete(this.wait.keys().next().value);
       return NONE;
     }
-    if (t !== undefined) { this.wait.delete(key); if (d) this.bump(key, d); }   // (it may have been made flat meanwhile)
+    if (t !== undefined) { this.wait.delete(key); if (d && !d.off) this.bump(key, d); }   // (it may have been made flat meanwhile)
     if (d) d.v = this.v;
     this.cells.set(key, d);
-    if (this.cells.size > 4000) { this.cells.delete(this.cells.keys().next().value); this.lv = -1; }
-    return d;
+    if (evict(this.cells, 4000, this.game.player, CELL)) this.lv = -1;
+    return d && !d.off ? d : NONE;
   }
   // Each frame: in one that decided no new cell (nor did the last), the next cell round the player not decided yet
   update() {
     const p = this.game.player, f = this.game.frameNo ?? 0;
+    if (ON && p && (f & 15) === 0) this.settle();
     if (!p || !this.on || this.busyF >= f - 1) return;
     const key = cellKey(Math.floor(p.x / CELL), Math.floor(p.y / CELL));
     if (key === this.pfKey) return;
     if (prefetch(this, p.x, p.y, PREFETCH, CELL, performance.now())) this.pfKey = key;
   }
-  // The roads or the places have changed since a dell was made: it stays, unless one of them has come onto it (once its roads are
-  // known here; until then it stays as it is)
-  keep(key, d, gen) {
+  // The roads or the places have changed since a cell was decided (c: its dell, or { off }): decided again by the same rules (make),
+  // once its roads are known here (until then it stays as it is). Still a dell: the same one, with its pond
+  again(key, c, ix, iy, gen) {
     const P = this.game.places;
-    if (P?.roadsKnown && !P.roadsKnown(d.x, d.y, d.R * d.e)) return d;
-    d.v = this.v;
-    if (!overRoad(gen.roads, d.x, d.y, d.R * d.e) && !overPad(this.world, d.x, d.y, d.R * d.e)) return d;
-    this.cells.set(key, NONE); this.bump(key, d);
-    return NONE;
+    if (P?.roadsKnown && !P.roadsKnown(c.x, c.y, c.R * c.e + 3)) return c;
+    const n = this.make(ix, iy, wrapIndex(ix, CELL), gen);
+    if (n === WAIT) return c;
+    if (!n || !!n.off === !!c.off) { c.v = this.v; return c; }
+    n.v = this.v; this.cells.set(key, n); this.bump(key, n);
+    return n;
   }
   make(ix, iy, wi, gen) {
     const sd = gen.seed + S;
@@ -324,14 +406,14 @@ export class Dells {
     // (no road under it or by it: once they are known here, for none to be worked out on this thread)
     const Rr = L + 3, P = this.game.places, M = L + CHUNK;
     if (P?.roadsKnown && !P.roadsKnown(x, y, Rr)) return WAIT;
-    if (overRoad(gen.roads, x, y, Rr)) return NONE;
+    if (overRoad(gen.roads, x, y, Rr)) return { off: true, x, y, R, e, v: 0 };   // (what may change: again)
     // (no place nor hamlet in its chunks or the next ones: those that stand at their own height level the ground round them)
-    if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return NONE;
+    if (P?.entry) for (let cy = Math.floor((y - M) / CHUNK); cy <= Math.floor((y + M) / CHUNK); cy++) for (let cx = Math.floor((x - M) / CHUNK); cx <= Math.floor((x + M) / CHUNK); cx++) if (P.entry(cx, cy)) return { off: true, x, y, R, e, v: 0 };
     // (nothing built near it, and no place's flattened ground)
     const w = this.world;
     if (w?.padDist) {
-      if (w.padDist(x, y) < 7) return NONE;
-      for (const f of RINGS_MAKE) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return NONE;
+      if (w.padDist(x, y) < 7) return { off: true, x, y, R, e, v: 0 };
+      for (const f of RINGS_MAKE) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return { off: true, x, y, R, e, v: 0 };
     }
     const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, pond: null };
     if (distOf(x, y, CENTER.x, CENTER.y) - L >= this.pr) d.pond = this.pondFor(d, wi, iy, sd, gen);
@@ -367,7 +449,7 @@ export class Dells {
     return d && gen ? Math.max(0, d.pond.lv - bedIn(d, gen, x, y)) : 0;
   }
   // (three/ponds3d.js) The ground under a pond's water at (x, y), as the mesh has it: dug and filled too, or not (raw)
-  groundIn(d, x, y, raw = false) { const gen = this.world?.gen; return gen ? (raw ? groundIn : bedIn)(d, gen, x, y) : 0; }
+  groundIn(d, x, y, raw = false) { const gen = this.world?.gen; return gen ? bedIn(d, gen, x, y, raw) : 0; }
   // (three/ponds3d.js) The height the tile (tx, ty) was dug or filled to in dell d's pond, or undefined (as it was)
   dugIn(d, tx, ty) { return d.pond.digs()?.get(digKey(d, tx, ty)); }
   // (herds.js, through wildlife.js) Goes up when some pond may have changed: a cell decided, the ground dug, a new day's level
@@ -396,13 +478,17 @@ export class Dells {
     });
   }
   // Is a dell within this rectangle? (the rectangle may cross a cell's edge: the cells it touches) undefined: none yet, but a cell
-  // it touches waits for its roads (fresh: those are looked at now; mesas.js)
-  near(x0, y0, x1, y1, fresh = false) {
+  // it touches waits for its roads (fresh: those are looked at now; sure: nor one not looked at again since the roads or the places
+  // changed, for what is decided from it; mesas.js)
+  near(x0, y0, x1, y1, fresh = false, sure = false) {
     if (!this.on) return false;
     this.pending = false;
     for (let iy = Math.floor(y0 / CELL); iy <= Math.floor(y1 / CELL); iy++) for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
       const d = this.cell(ix, iy, fresh);
-      if (d && d.x + d.R * d.e > x0 && d.x - d.R * d.e < x1 && d.y + d.R * d.e > y0 && d.y - d.R * d.e < y1) return true;
+      if (d && d.x + d.R * d.e > x0 && d.x - d.R * d.e < x1 && d.y + d.R * d.e > y0 && d.y - d.R * d.e < y1) {
+        if (!sure || d.v === this.v) return true;
+        this.pending = true;
+      }
     }
     return this.pending ? undefined : false;
   }
@@ -425,7 +511,7 @@ export function pondNear(dells, x, y) {
   const d = dells.cell(Math.floor(x / CELL), Math.floor(y / CELL));
   return d?.pond ? d : null;
 }
-// (fishing.js, entities.js through game.js) The level of a pond's water at (x, y), or NaN where there is none
+// (fishing.js, entities.js through game.js, three/actors.js, three/fishing3d.js) The level of a pond's water at (x, y), or NaN where there is none
 export function pondLevel(dells, x, y) {
   const d = dells?.pondOf(x, y);
   return d ? d.pond.lv : NaN;

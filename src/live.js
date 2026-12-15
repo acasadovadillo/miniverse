@@ -39,6 +39,7 @@ import { DROP_PHYS_ON, launch } from './dropphysics.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { boatKind, TANK } from './boats.js';
 import { t } from './i18n.js';
+import { RELIEF_ON } from './dells.js';
 import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
@@ -411,7 +412,7 @@ export class Live {
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
-    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined, vh: 1, ve: 1, vs: 1 }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground; ve: a vehicle's engine at will, carengine.js; vs: knows the vehicles' seats, children riding included, vehicles.js)
+    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined, vh: 1, ve: 1, vs: 1, rl: RELIEF_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground; ve: a vehicle's engine at will, carengine.js; vs: knows the vehicles' seats, children riding included, vehicles.js)
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
@@ -495,7 +496,7 @@ export class Live {
     let peer = this.peers.get(conn);
     if (m.t === 'hi') {
       const was = peer?.playing, wasHost = peer?.host;
-      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk, vehicles: !!m.vh, engine: !!m.ve, vseats: !!m.vs };   // (vh: arbitrates who drives a motor vehicle, vehicles.js; ve: writes its engine's en)
+      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk, vehicles: !!m.vh, engine: !!m.ve, vseats: !!m.vs, rl: !!m.rl };   // (vh: arbitrates who drives a motor vehicle, vehicles.js; ve: writes its engine's en)
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
@@ -929,7 +930,7 @@ export class Live {
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
-    const save = { ...her, places1: 0, village: 0, lots: 0, wear: null, law: null, missions: [], deaths: null, groundDrops: null, glut: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
+    const save = { ...her, places1: 0, village: 0, lots: 0, wear: null, law: null, missions: [], deaths: null, groundDrops: null, glut: null, relief: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
     const deltas = new Map(world.deltas);
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };

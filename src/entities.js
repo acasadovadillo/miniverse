@@ -78,6 +78,7 @@ const EXERT = [0, 0.02, 0.05];
 export const HEAD_UNDER = 0.42;
 const DIVE_DOWN = 1.5, DIVE_UP = 1.8, DIVE_DRIFT = 0.15, DIVE_SPEED = 1.3, DIVE_BED = 1.0, DIVE_PITCH = 0.25;
 const diving = !apagada('buceo');
+const POND_SINK = 0.38;   // m a swimmer sinks at most in a dell's pond: less than HEAD_UNDER
 // En el agua de lo cavado (un canal: ver scenes.js, reflood), nadando se pasa por encima de todo lo que queda bajo el agua y
 // solo frena lo que asoma (sus paredes por encima del agua). Para salir, la orilla de tierra de un canal es una pared: el
 // salto desde el agua (nadando, o de pie con el agua por encima de WADE_CLIMB: se toma impulso en el fondo) llega hasta
@@ -208,7 +209,8 @@ export class Player extends Person {
     this.noSprint = false; this.noJog = false;   // (set by game.js each step: a load, the arms, exhaustion; the wheelbarrow)
     this.sleeping = false;             // (asleep in a bed: needs.js sleep sets it, rest.js stand clears it; st.zz)
     this.depth = 0;                    // lo hondo del agua donde está (0 en tierra)
-    this.pond = 0;                     // m of a dell's pond's water over the feet, on foot (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
+    this.pond = 0;                     // m of a dell's pond's water over the feet, on foot or swimming in it (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
+    this.wl = WATER_Y;                 // the level of the water one is in: the world's, or that pond's (pondLv: game.js)
     this.ice = 0;                      // m of a frozen pond's ice top over the ground under it: walked on there, as a floor (pondIce: needs.js; dells.js pondFrozen)
     this.bank = null;                  // en el agua junto a la pared de un canal, la altura de su borde (para salir de un salto)
     this.pushing = null;               // the wheelbarrow pushed (its model key: barrow.js); not saved
@@ -233,11 +235,12 @@ export class Player extends Person {
     if (this.swim) {
       if (!this.shore || this.dive >= 0.05) return;   // (diving, Space only comes up: the jump out is at the surface)
       this.swim = false; this.sink = 0; this.dive = 0;
-      this.z = Math.max(0, this.depth - SWIM_ROOT); this.vz = JUMP * 1.15;
+      const deep = this.depth || this.pond;   // (a dell's pond: its own depth and level)
+      this.z = Math.max(0, deep - SWIM_ROOT); this.vz = JUMP * 1.15;
       // (a la pared de un canal: hasta su borde, con lo que suba el salto de más; ver inWater, bank)
-      const need = this.bank === null ? 0 : this.bank + CLIMB - (WATER_Y - this.depth + this.z);
+      const need = this.bank === null ? 0 : this.bank + CLIMB - (this.wl - deep + this.z);
       if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need);
-      this.onExert?.(0.05); this.onSplash?.(this.x, this.y, 10); this.onJump?.();
+      this.onExert?.(0.05); this.onSplash?.(this.x, this.y, 10, this.wl); this.onJump?.();
       return;
     }
     if (this.canJump && !this.canJump()) return;   // (riding a winded horse: no jump, horse.js; game.js sets it)
@@ -247,7 +250,7 @@ export class Player extends Person {
     if (R) { R.clears = R.v >= CLEAR_V; R.slide = 0; R.fence = R.blocked = false; R.max = R.obs = Infinity; }
     this.vz = JUMP * (this.mount ? 1.1 * (R ? Math.max(jumpK(R.v), this.byHole ? 1 : 0) : 1) : 1) * (this.jumpMul ?? 1);   // (jumpMul: loaded or carrying something, carry.js; never too low to leave a hole)
     // (con el agua por la cintura junto a la pared de un canal: hasta su borde, ver CLIMB)
-    if (this.bank !== null && !this.mount && this.depth >= WADE_CLIMB) { const need = this.bank + CLIMB - (WATER_Y - this.depth + this.floor); if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need); }
+    if (this.bank !== null && !this.mount && (this.depth || this.pond) >= WADE_CLIMB) { const need = this.bank + CLIMB - (this.wl - (this.depth || this.pond) + this.floor); if (need > this.vz * this.vz / (2 * GRAVITY)) this.vz = Math.sqrt(2 * GRAVITY * need); }
     this.z = this.floor + 0.001;
     this.vaultAsk = !this.mount;   // (on foot: over a fence, a vault, planned with the colliders at the next step: speedvault.js)
     this.onExert?.(0.05); this.onJump?.();   // (onJump: the stamina of a jump, needs.js)
@@ -306,7 +309,7 @@ export class Player extends Person {
     const ask = this.vaultAsk; this.vaultAsk = false;
     // (cerca de lo cavado: dónde están los pies, de verdad, para las paredes de los hoyos y los montones de tierra)
     // (nadando, los pies van flotando: solo frena lo que asoma del agua, ver CLIMB)
-    const dug = !this.boat && !this.ghost && !!scene.digNear?.(this.x, this.y), feet = !dug ? 0 : this.swim ? WATER_Y - STEP_UP - 0.02 : scene.surfaceAt(this.x, this.y) + this.z;
+    const dug = !this.boat && !this.ghost && !!scene.digNear?.(this.x, this.y), feet = !dug ? 0 : this.swim ? this.wl - STEP_UP - 0.02 : scene.surfaceAt(this.x, this.y) + this.z;
     if (!this.boat && !this.ghost) {
       // (las rocas no frenan: se sube uno encima; y saltando, a pie o a caballo, se pasa por encima de las vallas)
       near = scene.collidersNear(p.x, p.y);
@@ -346,7 +349,7 @@ export class Player extends Person {
     // (and with something in the arms, on foot, into nothing that would have to be swum: carry.js)
     // (and pushing the wheelbarrow, into nothing deeper than BARROW.DEEP)
     const deepH = this.driving ? CART.DEEP : HORSE_DEEP;   // (with the cart behind, the horse goes into nothing it could not pull it through)
-    const blocked = this.ghost ? null : this.boat ? (x, y) => !scene.water?.(x, y) : world ? (this.mount ? (x, y) => scene.waterDepth(x, y) >= deepH : push && !this.swim ? (x, y) => scene.waterDepth(x, y) >= BARROW.DEEP : this.carrying && !this.swim ? (x, y) => scene.waterDepth(x, y) >= SWIM_IN : null) : scene.blocked?.bind(scene);
+    const blocked = this.ghost ? null : this.boat ? (x, y) => !scene.water?.(x, y) : world ? (this.mount ? (x, y) => scene.waterDepth(x, y) >= deepH : push && !this.swim ? (x, y) => scene.waterDepth(x, y) >= BARROW.DEEP || this.pondDeep(x, y, BARROW.DEEP) : this.carrying && !this.swim ? (x, y) => scene.waterDepth(x, y) >= SWIM_IN || this.pondDeep(x, y, SWIM_IN) : null) : scene.blocked?.bind(scene);
     if (blocked) {
       const wet = (x, y) => blocked(x, y) || blocked(x + RADIUS, y) || blocked(x - RADIUS, y) || blocked(x, y + RADIUS) || blocked(x, y - RADIUS);
       // (a caballo ya en lo hondo, llevado allí de otra forma: que pueda salir hacia lo menos hondo, y no se quede quieto
@@ -532,39 +535,45 @@ export class Player extends Person {
       if (this.z < this.floor) { this.z = this.floor; if (this.vz < 0) this.vz = 0; }
     }
     this.depth = d;
-    if (!this.mount && !this.pose && d > 0) {
-      // Se empieza a nadar al entrar en lo hondo con los pies abajo (cayendo de un salto, al llegar a donde se flota)
-      if (!this.swim && d >= SWIM_IN && this.z - this.floor <= Math.max(0.01, d - SWIM_ROOT) && this.vz <= 0) {
-        this.swim = true; this.sink = 0; this.crouch = false;
-        if (this.vz < -2 || this.z > 0.2) this.onSplash?.(this.x, this.y, 16);
-        this.z = 0; this.vz = 0;
-      } else if (this.swim && d < SWIM_OUT) { this.swim = false; this.z = 0; this.vz = 0; this.sink = 0; this.crouch = false; }
-    } else this.swim = false;
-    this.wading = !this.swim && d > 0;
-    // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them; only wading, no swim)
+    // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them, its level wl)
     // (frozen over, dells.js pondFrozen: no water over the feet, its ice walked on at the water's level, as a floor: update)
     // (a horse ridden onto it walks on its ice too, at the same level: no wading there; unfrozen, it is not waded, as before)
     const under = world && !d && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
     this.ice = under > 0 && this.pondIce?.(this.x, this.y) ? under : 0;
     this.pond = this.pose || this.ice || this.mount ? 0 : under;
+    const pl = this.pond > 0 ? this.pondLv?.(this.x, this.y) : NaN, deep = d || (Number.isFinite(pl) ? this.pond : 0);   // (the water one is in, whichever it is)
+    this.wl = Number.isFinite(pl) ? pl : WATER_Y;
+    if (!this.mount && !this.pose && deep > 0) {
+      // Se empieza a nadar al entrar en lo hondo con los pies abajo (cayendo de un salto, al llegar a donde se flota)
+      if (!this.swim && deep >= SWIM_IN && this.z - this.floor <= Math.max(0.01, deep - SWIM_ROOT) && this.vz <= 0) {
+        this.swim = true; this.sink = 0; this.crouch = false;
+        if (this.vz < -2 || this.z > 0.2) this.onSplash?.(this.x, this.y, 16, this.wl);
+        this.z = 0; this.vz = 0;
+      } else if (this.swim && deep < SWIM_OUT) { this.swim = false; this.z = 0; this.vz = 0; this.sink = 0; this.crouch = false; }
+    } else this.swim = false;
+    this.wading = !this.swim && d > 0;
     // La pared de un canal delante (a 0,9 m), si se está en el agua con lo cavado cerca: lo alto que está su borde (ver CLIMB;
     // la orilla de verdad, que sube poco a poco, no hace falta)
-    const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (d >= WADE_CLIMB && !this.mount);
+    const f = this.face, ax = this.x + f.x * 0.9, ay = this.y + f.y * 0.9, deepish = this.swim || (deep >= WADE_CLIMB && !this.mount), inPond = !d && deep > 0;
     // (solo desde el agua de lo cavado: desde un río, a un montón de tierra de la orilla, no hay salto de más)
-    const wall = deepish && scene.digNear?.(this.x, this.y, 1) && scene.floodAt?.(Math.floor(this.x), Math.floor(this.y)) !== undefined && scene.waterDepth(ax, ay) < SWIM_OUT;
+    const wall = deepish && scene.digNear?.(this.x, this.y, 1) && (inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.floodAt?.(Math.floor(this.x), Math.floor(this.y)) !== undefined && scene.waterDepth(ax, ay) < SWIM_OUT);
     const top = wall ? scene.surfaceAt(ax, ay) : null;
-    this.bank = top !== null && top - WATER_Y <= CLIMB_MAX ? top : null;
+    this.bank = top !== null && top - this.wl <= CLIMB_MAX ? top : null;
     if (!this.swim) { this.sink = 0; this.dive = 0; this.forceRise = false; this.shore = false; return; }
-    if (diving) this.diveStep(dt, keys, d, ahead);
+    // (in a pond the head stays out: it is small, and the view under water is the world's water's alone)
+    const dd = inPond ? Math.min(deep, 0.55 + POND_SINK) : d;
+    if (diving) this.diveStep(dt, keys, dd, ahead);
     else {
       // Con espacio, se asoma más; agachado, se hunde (sin tocar el fondo)
-      const want = keys.space ? -0.12 : this.crouch ? Math.min(SINK, Math.max(0, d - 0.55)) : 0;
+      const want = keys.space ? -0.12 : this.crouch ? Math.min(SINK, Math.max(0, dd - 0.55)) : 0;
       this.sink += (want - this.sink) * Math.min(1, dt * 3);
     }
     // La orilla: delante se hace pie
-    this.shore = scene.waterDepth(ax, ay) < SWIM_OUT;
+    this.shore = inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.waterDepth(ax, ay) < SWIM_OUT;
     this.onExert?.(Math.hypot(this.vx, this.vy) * dt * 0.04);   // (nadar cansa algo más que andar)
   }
+  // Is a dell's pond (not frozen) least m deep or more at (x, y)?
+  pondDeep(x, y, least) { return !!this.pondAt && this.pondAt(x, y) >= least && !this.pondIce?.(x, y); }
   // Diving, one step (see DIVE_*): d is the water's depth here, ahead the swimming speed asked for
   diveStep(dt, keys, d, ahead) {
     const room = Math.max(0, d - DIVE_BED - SINK);   // (dive's limit here: the bed, which pushes a diver up as it rises)

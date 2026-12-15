@@ -8,6 +8,7 @@ import { FISH, ITEMS } from '../items.js';
 import { CAM } from '../camera.js';
 import { nearX } from '../world/planet.js';
 import { WATER_Y } from './terrain.js';
+import { pondLevel } from '../dells.js';
 
 let LV = WATER_Y;   // the level of the water the line being drawn is in: a dell's pond's own (fishing.js s.lv), or the world's
 import { foodModel } from './food3d.js';
@@ -76,6 +77,7 @@ export class FishingView {
   }
 
   update(game, scene, playing, t) {
+    this.game = game;
     const me = playing && scene === game.world && !this.view.cave, F = game.fishing, s = me ? F?.state : null;
     let n = 0;
     if (s) { this.own(this.rigs[0], game, s, t); n = 1; } else this.off(this.rigs[0]);
@@ -125,12 +127,14 @@ export class FishingView {
       r.position.set(x, LV + 0.012, z); r.scale.setScalar((small ? 0.7 : 1) + w * 1.5); r.material.opacity = (small ? 0.4 : 0.7) * (1 - w);
     }
   }
+  // The level of the water another player's line is in: a dell's pond's own (dells.js), or the world's
+  peerLv(x, y) { const v = pondLevel(this.game?.dells, x, y); return Number.isFinite(v) ? v : WATER_Y; }
   // Another player's, from what they send: the times of the bite are counted here
   peer(rig, e, off, t) {
     const m = this.view.actors.models.get(e), fb = e.fb, S = rig.seen;
     if (!m?.root.visible) return false;
     const phase = fb[2], fresh = rig.e !== e || S.phase === -1;
-    LV = WATER_Y;   // (no ponds in a shared world: dells.js)
+    LV = this.peerLv(fb[0], fb[1]);
     if (rig.e !== e) { if (rig.rod) this.bend(rig.rod, 0); rig.rod = null; rig.e = e; }
     if (fresh || S.phase !== phase) { S.phase = phase; S.at = t; S.ten = 0.35; }
     const tx = fb[0] + off, tz = fb[1];

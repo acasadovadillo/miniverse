@@ -18,6 +18,7 @@ import { MONSTERS } from '../combat.js';
 import { CAM, screenToWorld, screenDirOf } from '../camera.js';
 import { ITEMS, TIERS } from '../items.js';
 import { WATER_Y } from './terrain.js';
+import { pondLevel } from '../dells.js';
 import { animalModel, animalKey, lookOf, animateAnimal, horseModel, animateHorse, SEAT, setHorseDirt, setHorseCare, disposeAnimal, prewarmHorse, HORSE_ACTS } from './animals.js';
 import { nearX } from '../world/planet.js';
 import { scaleOf } from '../herds.js';
@@ -823,7 +824,10 @@ export class Actors {
       // En el agua, a pie (ver entities.js): vadeando, con los pies en el fondo (groundY no baja de 30 cm bajo el agua, que
       // es lo que vale para lo demás); nadando, flota (swimY). De andar a nadar y al revés se pasa poco a poco (swimK)
       if (!pz && !e.mount && !e.boat && !e.aboard) {
-        const bed = e.depth > 0 ? WATER_Y - e.depth : null;
+        // (swimming in a dell's pond, dells.js: its own level and bed, m.wl; just out of its oval, another player's, the last one)
+        const pl = e.swim && !(e.depth > 0) ? pondLevel(this.game?.dells, e.x, e.y) : NaN;
+        if (e.depth > 0) m.wl = WATER_Y; else if (pl === pl) m.wl = pl;
+        const bed = e.depth > 0 ? WATER_Y - e.depth : pl === pl ? pl - this.game.dells.pondDepth(e.x, e.y) : null;
         if (bed !== null) y = bed + zDraw;
         m.swimK = (m.swimK || 0) + ((e.swim ? 1 : 0) - (m.swimK || 0)) * Math.min(1, dt * 5);
         if (m.swimK < 0.003 && !e.swim) m.swimK = 0;
@@ -2074,7 +2078,7 @@ export class Actors {
   // p, de 0 a 1, y s, lo que nada de 0, quieto, a 1). La brazada sigue a lo que avanza (una cada 1,6 m) y, quieto, va
   // despacio. bed: el fondo, del que no baja. De paso, las gotas y el sonido de cada brazada
   swimY(m, e, P, dt, bed) {
-    const S = (m.swimS ||= { p: Math.random(), s: 0 }), was = S.p;
+    const S = (m.swimS ||= { p: Math.random(), s: 0 }), was = S.p, wl = m.wl ?? WATER_Y, up = wl + 0.012;   // (wl: the level of the water it is in)
     S.s += (Math.min(1, m.speed / 1.0) - S.s) * Math.min(1, dt * 3);
     S.p = (S.p + dt * Math.max(0.45, m.speed / 1.6)) % 1;
     // (diving: how much of the dive pose (k), the vertical speed eased (v, + down) and the kick's phase (ph))
@@ -2087,13 +2091,13 @@ export class Actors {
     if (loud && m.swimK > 0.9 && S.s > 0.3 && this.game?.gather) {
       const yaw = P.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
       // (al sacar las manos por delante y al cerrar las piernas, por detrás; el jugador, además, lo oye)
-      if (passed(was, S.p, 0.5)) { this.game.gather.splash(e.x + fx * 0.75, e.y + fz * 0.75, 3, 0.6); this.view.fx.rippleAt(m.root.position.x + fx * 0.55, m.root.position.z + fz * 0.55, 1.3, 0.5); }
-      if (passed(was, S.p, 0.66)) { this.game.gather.splash(e.x - fx * 0.95, e.y - fz * 0.95, 4, 0.7); if (m === this.player) Audio.swim(); }
-    } else if (loud && m.swimK > 0.9 && passed(was, S.p, 0.25)) this.view.fx.rippleAt(m.root.position.x, m.root.position.z, 1.0, 0.35);   // (flotando: una onda suave a cada vaivén)
+      if (passed(was, S.p, 0.5)) { this.game.gather.splash(e.x + fx * 0.75, e.y + fz * 0.75, 3, 0.6, wl); this.view.fx.rippleAt(m.root.position.x + fx * 0.55, m.root.position.z + fz * 0.55, 1.3, 0.5, up); }
+      if (passed(was, S.p, 0.66)) { this.game.gather.splash(e.x - fx * 0.95, e.y - fz * 0.95, 4, 0.7, wl); if (m === this.player) Audio.swim(); }
+    } else if (loud && m.swimK > 0.9 && passed(was, S.p, 0.25)) this.view.fx.rippleAt(m.root.position.x, m.root.position.z, 1.0, 0.35, up);   // (flotando: una onda suave a cada vaivén)
     // (diving, the hip goes from where it floats to where it strokes, so stopping or stroking does not lift it or drop it)
     const s = S.s, float = SWIM_HIP.tread + 0.025 * Math.sin(S.p * Math.PI * 2) + (SWIM_HIP.stroke - keys(BRAZA.rise, S.p) - SWIM_HIP.tread) * s;
     const hip = float + (SWIM_HIP.stroke - float) * D.k + under, flat = Math.max(s, D.k);
-    let y = WATER_Y - hip - P.hipY;
+    let y = wl - hip - P.hipY;
     if (bed !== null) y = Math.max(y, bed + SWIM_BED.tread + (SWIM_BED.stroke - SWIM_BED.tread) * flat - P.hipY);
     return y;
   }
