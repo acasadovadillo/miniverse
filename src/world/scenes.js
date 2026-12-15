@@ -22,6 +22,7 @@ import { feedModel, compostModel } from '../soil.js';
 import { scarecrowModel } from '../pests.js';
 import { troughModel } from '../troughs.js';
 import { solidsOf, hull, placeBoxes, bounds, aabb, sat, hitsCircle, distTo, obb, dirOf, sideOf, SOLIDS, CANOPY } from './fit.js';
+import { SHELTER } from '../coachstop.js';
 import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-items.js';
 import { Gore } from '../quality.js';
 import { wallRuns, WINDOW_Z, T } from '../art/build.js';
@@ -170,7 +171,7 @@ function upView(d) {
 const NO_VILLAGE = { built: {}, colliders: [] };
 // What can be put up on an upper floor: furniture and stations, not what needs the ground (wells, watchtowers, decks, the
 // waterwheel), what rolls (the wheelbarrow, the cart) nor the stairs
-const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== BARROW.ID && id !== CART.ID;
+const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
 function makeUpper(W) {
   const up = Object.create(W), views = new WeakMap();
   Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
@@ -337,7 +338,7 @@ const SNAP = 0.35, MAX_PUSH = 0.45, NUDGE = 0.12;   // (a menos de SNAP de un mu
 const STORES = { comedero: (d, t) => feedModel(d.feed?.[t], d.fodder?.[t]), compost_bin: (d, t) => compostModel(d.compost?.[t]), trough: (d, t) => troughModel(d.trough?.[t]), scarecrow: (d, t) => scarecrowModel(d.garb?.[t]) };
 // (what a fire one builds looks like, lit or not)
 const FIRE_MODEL = { campfire: lit => `campfire:${lit ? 'lit' : 'laid'}`, brazier: lit => `brazier:${lit ? 'lit' : 'cold'}`, charcoal_clamp: lit => `charcoal_clamp:${lit ? 'lit' : 'cold'}` };
-const HORSE_THINGS = new Set(['trough', 'hitching_post']);   // (longer than a tile: where their boxes are, with /setblock too)
+const HORSE_THINGS = new Set(['trough', 'hitching_post', 'windmill', SHELTER]);   // (longer than a tile: where their boxes are, with /setblock and in the village too; the windmill and the coach stop's shelter as well)
 // (a hunted carcass, gutted: quality.js, the record's second; with Settings › blood off, as the others)
 for (const id of ['carcass_deer', 'carcass_hind', 'carcass_boar']) STORES[id] = (d, t) => (d.cq?.[t]?.[1] > 0 && Gore.on ? id + ':gutted' : undefined);
 const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (con la puerta abierta o cerrada)
@@ -356,6 +357,7 @@ function mattressOf(id, x, y, a) {
   const [x0, z0, x1, z1] = M.at;
   return { h: M.h, over: M.over ?? M.h, foot: placeBoxes([[x0, 0, z0, x1, 1, z1]], x, y, a)[0] };
 }
+const MILL_R = 1.46;   // (three/mill3d.js windmill, its foot)
 function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   Object.assign(o, { x, y, yaw: a, rot, free: true, glow: GLOW[id] });
   const [ux, uy] = sideOf(a), [vx, vy] = dirOf(a);
@@ -366,11 +368,12 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   o.obb = box;
   // (en el establo con la puerta abierta se entra: chocan sus paredes, no todo él; lo alto no molesta)
   // (the big wreck, too: its sides but the breach, its stern and its cargo, three/places3d.js wreckHull)
-  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull' || id === CARPORT_ID) for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
+  if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull' || id === CARPORT_ID || id === SHELTER) for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
   // (el pozo: lo bajo, la losa y el brocal; el tejadillo vuela por encima de la cabeza y no quita sitio a la casilla de al
   // lado, que se puede cercar o labrar pegada)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
+  else if (id === 'windmill') colliders.push({ x, y, r: MILL_R, free: true });   // (its round tower: the sails go over one's head)
   // (the stairs: walked up, world/storey.js)
   else if (id === STAIRS) for (const c of stairColliders(x, y, a)) colliders.push(c);
   // (a builder's ladder, climbed; a scaffold, stood on: storey.js)

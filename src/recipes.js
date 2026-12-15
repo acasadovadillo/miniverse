@@ -18,7 +18,7 @@ export const STATIONS = {
   noria: { name: 'Noria', fem: true },
 };
 // (the bakery's brick bread oven, bakery.js; ?panaderia=0: none. Its name from the language files)
-if (!apagada('panaderia')) Object.defineProperty(STATIONS, 'bread_oven', { enumerable: true, value: { get name() { return ITEMS.bread_oven.name; } } });
+if (!apagada('panaderia')) for (const id of ['bread_oven', 'windmill']) Object.defineProperty(STATIONS, id, { enumerable: true, value: { get name() { return ITEMS[id].name; } } });   // (and the windmill that grinds its flour: machines.js)
 // «un banco de carpintero», «una mesa de cantero»: para los avisos
 export const aStation = id => `${STATIONS[id].fem ? 'una' : 'un'} ${STATIONS[id].name.toLowerCase()}`;
 
@@ -340,6 +340,7 @@ if (!apagada('remedios')) RECIPES.push(R('cocina', 'chamomile_tea', 1, [['chamom
 // (?tale4=0: neither the spare oar nor the boat on its trestles is made: items.js TALE4_ITEMS)
 if (!apagada('historia') && !apagada('tale4')) RECIPES.push(R('banco', 'oar', 1, [['tablas', 2]]), R('banco', 'boat_trestles', 1, [['tablas', 14], ['madera', 4]]));
 if (!apagada('mapapapel')) RECIPES.push(R('banco', 'paper_map', 1, [['cuero', 1], ['carbon', 1]]), R('yunque', 'compass_north', 1, [['lingote_hierro', 1], ['glass', 1]]));   // (and the pocket compass that points north)
+if (!apagada('coachtrip')) RECIPES.push(R('banco', 'coach_shelter', 1, [['tablas', 22], ['lingote_hierro', 1]]));   // (the coach stop's shelter: coachstop.js)
 for (const r of RECIPES) if (!ITEMS[r.out] || r.ins.some(([id]) => !ITEMS[id])) throw new Error(`Receta rota: ${r.id}`);
 
 // ¿Está desbloqueada? `seen`: objetos que el jugador ha tenido alguna vez; `taught`: recetas aprendidas (las que enseña
@@ -355,7 +356,9 @@ export function lockedHint(r, seen) {
 // The village bakery (bakery.js; ?panaderia=0: none): the brick bread oven, built at the mason's table, and a shelf of loaves at
 // the bench; in the oven, two loaves from three of flour, rolls and a sponge cake
 if (!apagada('panaderia')) RECIPES.push(
-  R('cantero', 'bread_oven', 1, [['piedra', 16], ['tablas', 2], ['lingote_hierro', 1]]),
+  R('horno', 'brick', 4, [['clay', 4], ['carbon', 1]]),   // (clay dug by the water, gather.js)
+  R('cantero', 'bread_oven', 1, [['brick', 16], ['piedra', 6], ['lingote_hierro', 1]]),
+  R('banco', 'windmill', 1, [['piedra', 60], ['tablas', 40], ['tela', 8], ['lingote_hierro', 4]]),
   R('banco', 'bread_shelf', 1, [['tablas', 6]]),
   R('bread_oven', 'pan', 2, [['harina', 3]], { id: 'pan_horno' }),
   R('bread_oven', 'bread_roll', 3, [['harina', 1]]),

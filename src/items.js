@@ -398,6 +398,12 @@ defineNames(CLOTHIER_ITEMS, 'item');
 const BAKERY_ITEMS = { bread_roll: { food: 12 }, sponge_cake: { food: 55 }, bread_oven: { place: 'station' }, bread_shelf: { place: 'furniture' } };
 Object.assign(ITEMS, BAKERY_ITEMS);
 defineNames(BAKERY_ITEMS, 'item');
+// The windmill (a station that grinds: machines.js; the village's and the ones built), the coach stop's shelter (coachstop.js),
+// and clay and bricks: clay dug with the shovel by the water (gather.js clay), fired into bricks in the furnace, which the
+// bread oven is built of. Always known, so a save with them loads with their switches off too. Names from the language files
+const MILL_ITEMS = { windmill: { place: 'station' }, coach_shelter: { place: 'furniture' }, clay: {}, brick: {} };
+Object.assign(ITEMS, MILL_ITEMS);
+defineNames(MILL_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

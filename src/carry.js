@@ -571,7 +571,7 @@ export class Carry {
   // Phase 4: an empty sack filled with SACK_N of what you have most of, at the water mill or the silo (X held; null: no)
   sackFill(o) {
     const g = this.game;
-    if (!this.bigNow || this.held || (o.placed !== 'noria' && o.placed !== 'silo') || !(g.inv.count('grain_sack') > 0)) return null;
+    if (!this.bigNow || this.held || (o.placed !== 'noria' && o.placed !== 'windmill' && o.placed !== 'silo') || !(g.inv.count('grain_sack') > 0)) return null;
     const crop = SACKABLE.filter(c => g.inv.count(c) >= SACK_N).sort((a, b) => g.inv.count(b) - g.inv.count(a))[0];
     if (!crop) return null;
     return { text: t('carry.sack_fill', { n: SACK_N, item: ITEMS[crop].name.toLowerCase() }), hold: HOLD_X, run: () => {

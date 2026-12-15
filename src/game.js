@@ -78,6 +78,7 @@ import { StrangerJob } from './strangerjob.js';
 import { Groups } from './groups.js';
 import { Legends } from './legends.js';
 import { Coach } from './coach.js';
+import { SHELTER } from './coachstop.js';
 import { WildHorses } from './wildhorses.js';
 import { Fair } from './fair.js';
 import { keyLabel } from './keymap.js';
@@ -829,7 +830,7 @@ export class Game {
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
   fixedUsable(o, sc) {
     if (o.fixed && (o.upper || sc?.isUp) && INN_OWN.has(o.placed) && inInn(o.x, o.y)) return false;   // (the inn's beds, chests and basins upstairs: inn.js, by the room one has)
-    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || (BAKERY_ON && o.placed === 'encimera' && inBakery(o.x, o.y)) || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || (BAKERY_ON && o.placed === 'encimera' && inBakery(o.x, o.y)) || o.placed === 'signpost' || o.placed === SHELTER || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
@@ -997,6 +998,7 @@ export class Game {
     if (FIRE_MS[o.placed] && (o.placed !== 'oil_lamp' || sc === this.world || sc?.isUp || sc?.kind === 'grid')) return this.fireAction(o, o.fixed ? null : pick, sc?.isUp || sc?.kind === 'grid' ? sc : this.world);   // (up on an upper floor, its fire is kept apart: d.up_fire, world/scenes.js fireAt; in a cave or a temple, in its own state: world/underground.js)
     if (o.placed === 'signpost' && sc === this.world) return this.places.roadside.action(o, pick);
     if (o.placed === SIGN && RENT_OUT_ON && sc === this.world && o.tile && this.rentout) return this.rentout.signAction(o, pick);   // (a "To let" board by a house you built: rentout.js)
+    if (o.placed === SHELTER && this.coach && sc === this.world) return this.coach.shelterAction(o, o.fixed ? null : pick);   // (the coach stop's board and bench: coach.js)
     if (o.placed === 'wedding_arch') return this.missions.archAction(o, pick);   // (the wedding: missions/wedding.js)
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === 'carport') { const a = this.garage.action(o, pick); if (a) return a; }   // (its door, E: garage.js)

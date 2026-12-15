@@ -10,7 +10,7 @@ import { catchMark, kgOf } from './catchmark.js';
 import { MACHINES, machineAt, settle, fits } from '../machines.js';
 
 const $ = id => document.getElementById(id);
-const TAB_ICON = { mano: null, banco: 'banco', cantero: 'cantero', horno: 'horno', yunque: 'yunque', telar: 'telar', cocina: 'cocina', quesera: 'quesera', alambique: 'alambique', noria: 'noria', bread_oven: 'pan' };
+const TAB_ICON = { mano: null, banco: 'banco', cantero: 'cantero', horno: 'horno', yunque: 'yunque', telar: 'telar', cocina: 'cocina', quesera: 'quesera', alambique: 'alambique', noria: 'noria', bread_oven: 'pan', windmill: 'windmill' };
 
 export function initCraftingUI(game, { onClose, onBag }) {
   const cr = () => game.craft;
@@ -148,7 +148,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
     for (const [slot, label] of Object.entries(def.slots)) ins.append(slotBtn(slot, label, m[slot]));
     const bars = document.createElement('div');
     bars.className = 'mc-bars';
-    bars.innerHTML = (def.fuels ? `<span class="mc-fire" title="Combustible"><i style="height:${m.max ? Math.round((m.burn / m.max) * 100) : 0}%"></i></span>` : '<span class="mc-fire mc-water" title="La mueve el río"><i style="height:100%"></i></span>') + `<span class="mc-arrow" title="Lo que lleva hecho"><i style="width:${Math.round(((m.prog || 0) / def.time) * 100)}%"></i></span>`;
+    bars.innerHTML = (def.fuels ? `<span class="mc-fire" title="Combustible"><i style="height:${m.max ? Math.round((m.burn / m.max) * 100) : 0}%"></i></span>` : `<span class="mc-fire mc-water" title="${def.wind ? t('mill.wind') : 'La mueve el río'}"><i style="height:100%"></i></span>`) + `<span class="mc-arrow" title="Lo que lleva hecho"><i style="width:${Math.round(((m.prog || 0) / def.time) * 100)}%"></i></span>`;
     wrap.append(ins, bars, slotBtn('out', 'Hecho', m.out));
     box.append(wrap);
     if (picking) {

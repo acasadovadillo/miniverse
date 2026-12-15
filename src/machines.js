@@ -7,6 +7,7 @@
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { Audio } from './audio.js';
+import { t } from './i18n.js';
 
 // time: segundos por cada cosa; makes: lo que sale de cada cosa y la experiencia que da; fuels: los segundos que arde
 // cada combustible (sin fuels, no le hace falta); the: cómo se dice; help: lo que se explica con él vacío
@@ -26,6 +27,12 @@ export const MACHINES = {
   noria: {
     title: 'Moler', the: 'la noria', time: 6, slots: { in: 'Para moler' },
     help: 'Pon trigo: el río la mueve y cada uno sale en harina en 6 segundos, aunque te vayas. Además, cada mañana riega sola la tierra labrada de alrededor (hasta 4 casillas a cada lado).',
+    makes: { trigo: ['harina', 0.1] },
+  },
+  // (the windmill: three times as fast as the waterwheel, and anywhere. Its texts from the language files)
+  windmill: {
+    get title() { return t('mill.title'); }, get the() { return t('mill.the'); }, time: 2, slots: { get in() { return t('mill.in'); } }, wind: true,
+    get help() { return t('mill.help'); },
     makes: { trigo: ['harina', 0.1] },
   },
 };

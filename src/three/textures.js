@@ -244,6 +244,21 @@ export const stone = (base = '#a59e92', photoKey = 'piedra') => photoTex(`stone|
   speckle(g, w, h, r, base, 1800, 1, 0.35);
 });
 
+// Brick: courses of fired bricks, 25 × 8.3 cm with their joint, each a little different (one metre of wall)
+export const bricks = (base = '#9a5a44') => once(`bricks|${base}`, () => make(256, 256, (g, w, h) => {
+  const r = rng(17), rows = 12, cols = 4, bh = h / rows, bw = w / cols;
+  g.fillStyle = '#8f877a'; g.fillRect(0, 0, w, h);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const k = (r() - 0.5) * 0.36, x = i * bw + (j % 2 ? bw / 2 : 0), y = j * bh;
+    for (const ox of x + bw > w ? [0, -w] : [0]) {   // (the one cut by the edge goes on at the other side)
+      g.fillStyle = hex(base, k); g.fillRect(x + ox + 1.5, y + 1.5, bw - 3, bh - 3);
+      g.fillStyle = hex(base, k + 0.14); g.fillRect(x + ox + 1.5, y + 1.5, bw - 3, 1.5);
+      g.fillStyle = hex(base, k - 0.2); g.fillRect(x + ox + 1.5, y + bh - 3, bw - 3, 1.5);
+    }
+  }
+  speckle(g, w, h, r, base, 900, 1, 0.3);
+}, { scale: 2 }));
+
 // La cara de una roca suelta (sin sillares): manchas y motas, con la foto de la roca encima cuando llega
 export const rockFace = (base = '#d8d4cc') => photoTex(`rock|${base}`, 'roca', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(9);

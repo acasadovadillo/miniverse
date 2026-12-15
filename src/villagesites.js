@@ -75,6 +75,14 @@ export function siteBusy(world, c, skip = null) {
   }
   return n;
 }
+// Does a path of candidate b pass over the ground of a (or within 1.3 tiles of it)? For those that stand by themselves on the
+// grass (village.js alone: the windmill, the coach stop's shelter), whatever the order they are chosen in
+const crossed = (a, b) => b.ways.some(w => w.some((p, i) => {
+  const q = w[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 2)), R = a.rect;
+  for (let k = 0; k <= n; k++) { const x = p[0] + (q[0] - p[0]) * k / n, y = p[1] + (q[1] - p[1]) * k / n; if (Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.y0 - y, 0, y - R.y1)) < 1.3) return true; }
+  return false;
+}));
+const inWay = (c, cands) => cands.some(q => (c.alone && crossed(c, q)) || (q.alone && crossed(q, c)));
 const overlaps = (a, b, gap) => a.x0 - gap < b.x1 && a.x1 + gap > b.x0 && a.y0 - gap < b.y1 && a.y1 + gap > b.y0;
 
 // The record as it is kept: { v: 2, sites: { id: index | null }, moved?: [ids] }, or null if it is not there or not valid
@@ -88,16 +96,16 @@ export function readVillage(v) {
 // the same deltas: the buildings and their candidates always in the same order. keep: the sites already chosen (the morning
 // look: only those still waiting are chosen). lots: the rectangles of the plots for sale (lots.js), which no building takes
 export function chooseSites(world, old = null, keep = null, lots = []) {
-  const sites = {}, taken = [], moved = [];
+  const sites = {}, taken = [], cands = [], moved = [];   // (cands: the candidates taken, for their paths)
   const onLot = c => lots.some(r => overlaps(r, c.rect, 1) || c.annex.some(a => overlaps(r, a, 0)));
-  for (const id of SITE_ORDER) if (keep && Number.isInteger(keep[id])) { sites[id] = keep[id]; taken.push(SITES[id][keep[id]].rect); }
+  for (const id of SITE_ORDER) if (keep && Number.isInteger(keep[id])) { sites[id] = keep[id]; taken.push(SITES[id][keep[id]].rect); cands.push(SITES[id][keep[id]]); }
   for (const id of SITE_ORDER) {
     if (id in sites) continue;
     // (what an old game had built stays where it stood, but the chapel and the law office: those move)
-    if (old?.[OLD[id]] && !MOVED.has(id)) { sites[id] = 0; taken.push(SITES[id][0].rect); continue; }
-    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !onLot(c) && !siteBusy(world, c));
+    if (old?.[OLD[id]] && !MOVED.has(id)) { sites[id] = 0; taken.push(SITES[id][0].rect); cands.push(SITES[id][0]); continue; }
+    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !onLot(c) && !inWay(c, cands) && !siteBusy(world, c));
     sites[id] = i >= 0 ? i : null;
-    if (i >= 0) taken.push(SITES[id][i].rect);
+    if (i >= 0) { taken.push(SITES[id][i].rect); cands.push(SITES[id][i]); }
     if (old?.[OLD[id]] && MOVED.has(id)) moved.push(id);
   }
   // (in the buildings' order, whatever was kept: the same text everywhere)

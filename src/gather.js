@@ -18,6 +18,7 @@ import { XP_ORE, roll } from './xp.js';
 import { dxOf, WATER_Y } from './world/planet.js';
 import { B } from './world/biomes.js';
 import { CHUNK } from './world/gen.js';
+import { inBounds, pondDist } from './world/village.js';
 import { reportFault } from './faults.js';
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
@@ -44,6 +45,7 @@ const rugK = id => Math.max(0, RUG_SIZES.findIndex(([w, h]) => w === ITEMS[id].s
 
 const REACH = 1.7;          // alcance en casillas
 const HAND_SIDE = { hacha: 0.3, pico: 0.2, azada: 0.18, pala: 0.15 };   // m: where each long tool goes down, right of the body's middle (faceUse)
+const CLAY_ON = !apagada('panaderia'), CLAY_R = 3, CLAYEY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP, B.LAKE]);   // (clay: where the soil has it, and how near the water, in tiles)
 const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   // (the soils with worms, and how often one is found)
 // The swamp's grass, mown: wild water mint now and then (remedios, nutrition.js herbal)
 const SWAMP_GRASS = [...GRASS_DROPS, ['mint', 1, 2, 0.15]];
@@ -75,6 +77,7 @@ export class Gathering {
     this.floaters = [];     // textos que suben ("+3 Madera")
     this.pending = new Map();
     this.turned = new Set();   // (the tiles whose earth has been turned this session: worms)
+    this.clayed = new Set();   // (and those that have given their clay)
     this.target = null;
     this.rot = 0;           // giro de lo que va contra un muro (cuadros y hogar: cuatro, con R)
     this.angle = 0;         // giro de lo que se coloca libre (radianes: R lo va girando poco a poco)
@@ -553,6 +556,7 @@ export class Gathering {
     if (!wet) this.chips(tx + 0.5, ty + 0.5, 'dirt', up ? 10 : 14);
     if (!wasWet && !wet) { if (up) Audio.dump(); else Audio.dig(); }
     if (first && !wet) this.worms(tx, ty);
+    if (first) this.clay(tx, ty);
     if (!up && !wet) digTreasure(g, tx, ty);   // (a treasure map's X: treasure.js)
     g.stats?.add(up ? 'tierra_soltada' : 'cavados', 1);
   }
@@ -566,6 +570,20 @@ export class Gathering {
     if (this.turned.size > 400) this.turned.delete(this.turned.values().next().value);
     const damp = !!g.days?.info?.rain || [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => w.water(x + dx, y + dy));
     this.spawnDrops({ x, y }, { drops: [['worm', 1, 2, WORM_P * (damp ? 2 : 1)]] });
+  }
+
+  // Clay (items.js clay; ?panaderia=0: none, as nothing is made of it): the soil of a bank, within CLAY_R of a river, a lake, a
+  // marsh or the village's pond, gives two or three lumps the first time a tile is dug. None in sand, rock or snow
+  clay(tx, ty) {
+    const g = this.game, w = g.world, x = tx + 0.5, y = ty + 0.5, k = `${tx},${ty}`;
+    if (!CLAY_ON || g.scene !== w || !CLAYEY.has(w.gen.biomeAt(x, y)) || this.clayed.has(k)) return;
+    const wet = (px, py) => w.natWater(px, py) || (inBounds(px, py) && pondDist(px, py) < 1);
+    let near = !!wet(x, y);
+    for (let i = 0; i < 12 && !near; i++) { const a = i * Math.PI / 6; near = !!(wet(x + Math.sin(a) * CLAY_R, y + Math.cos(a) * CLAY_R) || wet(x + Math.sin(a) * CLAY_R / 2, y + Math.cos(a) * CLAY_R / 2)); }
+    if (!near) return;
+    this.clayed.add(k);   // (digging and filling the same tile again finds no more)
+    if (this.clayed.size > 400) this.clayed.delete(this.clayed.values().next().value);
+    this.spawnDrops({ x, y }, { drops: [['clay', 2, 3]] });
   }
 
   // Lo que suelta al romperse (poor: a tool about to break, one less of each, never below one: worntool.js)
