@@ -45,12 +45,13 @@ import { hud } from './ui/hud.js';
 import { t } from './i18n.js';
 import { THIRST_MAX, DRY_IDLE, REST_MAX, AWAKE_MIN, RATES } from './needs.js';
 import { HEAVY } from './carry-items.js';
+import { DEPARTS, DAY, BENCH, signHours } from './coachstop.js';
 
 const MAX = 6, BASE = 10, PER_M = 1 / 25;
 export const fare = d => BASE + Math.round(d * PER_M);
 
 const OFF = apagada('coachtrip');
-const DAY = [7, 21];                 // the local hours it waits at the village stop (any other time it is fetched when a ticket is bought)
+// (DAY, coachstop.js: the local hours it waits at the village stop; any other time it is fetched when a ticket is bought)
 const DRIVE = 14;                    // s of driving before the screen goes dark
 const VMAX = 4.4, ACC = 0.8;         // m/s at its trot, and how fast it gets there (m/s²)
 const SHOW_R = 90, HIDE_R = 120;     // m: a coach is made this near you, and let go this far
@@ -61,7 +62,7 @@ const PATH_MAX = 160;                // m of road it may need ahead
 const DIR4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const FAST = !apagada('viajerapido');
-const DEPARTS = [8, 12, 17];          // the local hours it leaves a stop (viajerapido)
+// (DEPARTS, coachstop.js: the local hours it leaves a stop, viajerapido)
 const BOARD_H = 0.5;                  // h it waits at the stop for passengers before each departure
 const TROT_KMH = 9, HITCH_MIN = 10;   // its pace on the road, stops for the horses included; and the minutes to load and hitch
 const HUNGER_S = 150;                 // s sitting for half a drumstick of hunger (combat.js IDLE)
@@ -235,6 +236,33 @@ export class Coach {
     const poi = c.poi, d = Math.hypot(dxOf(poi.x, BOARD.x), poi.y - BOARD.y), n = fare(d);
     const k = await hud.ask(t('coach.title'), t('coach.back_ask'), [t('coach.back', { n }), t('common.close')]);
     if (k === 0) this.back(poi, n);
+  }
+
+  // ---------- the shelter of a stop (coachstop.js; the village's and the ones built) ----------
+  // E on it (game.js placedAction): its board; X, its bench (in build mode, on one of yours: taken down, pick)
+  shelterAction(o, pick) { return { text: t('coach.sign.read'), run: () => { this.readSign(o); }, alt: pick || { text: t('place.sit'), run: () => this.sitIn(o) } }; }
+  // On its bench, on the seat nearer to you
+  sitIn(o) {
+    const p = this.game.player, a = o.yaw || 0, ux = Math.cos(a), uy = -Math.sin(a), vx = Math.sin(a), vy = Math.cos(a);
+    const side = dxOf(o.x, p.x) * ux + (p.y - o.y) * uy, [s0, s1] = BENCH.seats, s = Math.abs(side - s0) < Math.abs(side - s1) ? s0 : s1;
+    this.game.rest.sit({ placed: 'stone_bench', x: o.x + ux * s + vx * BENCH.z, y: o.y + uy * s + vy * BENCH.z, yaw: a });
+  }
+  // The stop a shelter is at: the village's, a hamlet's you know, or null (one built anywhere else: only what the board says)
+  stopBy(o) {
+    const R = 45;
+    if (inBounds(o.x, o.y) || Math.hypot(dxOf(BOARD.x, o.x), o.y - BOARD.y) < R) return { home: true };
+    const poi = (this.game.places?.knownPlaces?.() || []).find(p => p.kind === 'aldea' && Math.hypot(dxOf(p.x, o.x), p.y - o.y) < R);
+    return poi ? { poi } : null;
+  }
+  // What its board says: the hours it leaves and where it goes; at a stop, the coach itself can be taken there
+  async readSign(o) {
+    const at = this.stopBy(o), S = this.destinations(at || { home: true }).slice(0, 5);
+    const hours = t(FAST ? 'coach.sign.times' : 'coach.sign.day', { h: signHours().join(' · ') });
+    const goes = S.length ? t('coach.sign.goes', { list: S.map(s => t('coach.sign.row', { name: s.name, n: s.n, time: span(s.mins) })).join('; ') }) : t('coach.none');
+    if (!at) { await hud.say(t('coach.tt.title'), [hours, goes, t('coach.sign.far')]); return; }
+    if (!S.length) { await hud.say(t('coach.tt.title'), [hours, goes]); return; }
+    const k = await hud.ask(t('coach.tt.title'), `${hours} ${goes}`, [t('coach.take'), t('common.back')]);
+    if (k === 0) await this.openAt({ home: !!at.home, poi: at.poi });
   }
 
   // ---------- the stops ----------

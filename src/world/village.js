@@ -86,6 +86,10 @@ if (!apagada('panaderia')) SITE_ORDER.push('bakery');
 export const OFFICES = new Set(['pharmacy', 'notary']);
 if (!apagada('medico')) SITE_ORDER.push('pharmacy');
 if (!apagada('lots')) SITE_ORDER.push('notary');
+// (the windmill, with the bakery's switch, and the coach stop's shelter, with the coach's: 2026-12-15, after the others)
+if (!apagada('panaderia')) SITE_ORDER.push('mill');
+if (!apagada('coachtrip')) SITE_ORDER.push('coach_stop');
+const alone = (x, y, margin) => ({ rect: { x0: x, y0: y, x1: x + 3, y1: y + 3 }, ways: [], annex: [], nodes: {}, edges: [], margin, alone: true });
 export const SITES = {
   chapel: [
     // (the south entrance: west of the road in, its door on a lane to the road)
@@ -165,6 +169,12 @@ export const SITES = {
     { rect: { x0: 48, y0: 35, x1: 55, y1: 42 }, ways: [[[28.5, 43], [41.5, 43.3], [51.5, 43.3], [51.5, 42.6]]], annex: [{ x0: 46, y0: 33, x1: 57, y1: 46 }],
       nodes: { notary_turn: [41.5, 43.3], door_notary: [51.5, 42.9] }, edges: [['door_rosa', 'notary_turn'], ['notary_turn', 'door_notary']], link: ['door_clinic', 'notary_turn', 'clinic'] },
   ],
+  // The windmill (three/mill3d.js, machines.js): on the grass at the village's south-east edge; or between Bruno's and the chapel; or
+  // east of Dani's. And the shelter of the coach stop (coachstop.js), beside the street, across from where the coach waits
+  // (coach.js villageStop). One piece each, in the middle of its 3 × 3 tiles; they bring no path, and stand off the others' (alone:
+  // villagesites.js)
+  mill: [[35, 59], [3, 57], [36, 53]].map(([x, y]) => alone(x, y, 2)),
+  coach_stop: [[13, 35], [13, 36]].map(([x, y]) => alone(x, y, 1)),
 };
 // Each building's site in this world: the index of its candidate, or null while none is free (villagesites.js). Until
 // the world says (the workers and the tools, a fresh world), every building on its first site
@@ -242,7 +252,7 @@ export function setVillage(v) {
     // without its edges nobody walks to them)
     Object.assign(WALK_NODES, (c || SITES[id][0]).nodes);
     if (!c) continue;
-    if (id === 'chapel' || id === 'law_office' || id === 'clinic' || id === 'bakery' || OFFICES.has(id)) LOTS[id] = { ...rectOf(c.rect), name: id };
+    if (id === 'chapel' || id === 'law_office' || id === 'clinic' || id === 'bakery' || OFFICES.has(id) || c.alone) LOTS[id] = { ...rectOf(c.rect), name: id };
     if (id === 'market_a' || id === 'market_b') MARKET.push([c.rect.x0, c.rect.y0, id === 'market_a' ? 'stall2' : 'stall3']);
     for (const w of c.ways) { WAYS.push(w); for (let i = 0; i + 1 < w.length; i++) SPURS.push([w[i], w[i + 1]]); }
     for (const a of c.annex) { ANNEX.push(a); BOUNDS.x0 = Math.min(BOUNDS.x0, a.x0); BOUNDS.y0 = Math.min(BOUNDS.y0, a.y0); BOUNDS.x1 = Math.max(BOUNDS.x1, a.x1); BOUNDS.y1 = Math.max(BOUNDS.y1, a.y1); }
@@ -404,6 +414,8 @@ export function buildVillage() {
 
   if (hasBuilding('pharmacy')) { const ph = pharmacyBlueprint(PHARMACY); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], ph[layer]); }
   if (hasBuilding('notary')) { const no = notaryBlueprint(NOTARY); for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], no[layer]); }
+  // The windmill, its sails to the village (north), and the coach stop's shelter, its front to the street (east)
+  for (const [id, raw] of [['mill', 'windmill@2'], ['coach_stop', 'coach_shelter@1']]) { const R = siteOf(id)?.rect; if (R) fixed.placed[`${R.x0 + 1},${R.y0 + 1}`] = raw; }
 
   // Puesto de Rosa, tablón de encargos, la fuente, el mercado y el muelle (todo en casillas enteras; fx, fy: la huella de
   // lo que ocupa más de una)

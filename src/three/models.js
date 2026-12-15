@@ -17,6 +17,7 @@ import { apagado } from '../arte.js';
 import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
 import { fuelPump, fuelStation, PUMP_MATS } from './pump3d.js';
+import { windmill, coachShelter, breadOven, MILL_MATS } from './mill3d.js';
 import { carLift, toolBench } from './garage3d.js';
 import { carport } from './carport3d.js';
 import { gunCounter } from './gunshop3d.js';
@@ -1437,16 +1438,7 @@ Object.assign(BUILD, {
   clothes_counter: clothesCounter,   // (the clothes shop: clothesshop3d.js, clothesshop.js)
   // (the village bakery, bakery.js: the brick bread oven, a dome on a stone base with its iron door, embers and a flue; a shelf
   // of loaves and rolls)
-  bread_oven(m) {
-    m.box('stone', -0.48, 0, -0.44, 0.48, 0.62, 0.4, 0.6);
-    m.ball('brick', 0, 0.62, -0.04, 0.46, 0.44, 0.42, 12);
-    m.box('brick', -0.24, 0.62, 0.28, 0.24, 0.98, 0.44, 0.6).box('soot', -0.16, 0.64, 0.4, 0.16, 0.9, 0.45);
-    m.box('iron', -0.2, 0.62, 0.44, 0.2, 0.66, 0.5).box('wood', -0.5, 0.6, 0.4, 0.5, 0.64, 0.5);
-    m.cyl('brick', 0.1, 1.0, -0.22, 0.09, 0.08, 0.6, 8);
-    m.geo('ember', ICO, 0, 0.7, 0.36, [0, 0, 0], [0.12, 0.04, 0.04]);
-    m.light(0, 0.8, 0.6, { color: '#ff8a3a', intensity: 1.2, range: 4, flicker: true });
-    m.smoke.push([0.1, 1.65, -0.22]);
-  },
+  bread_oven: breadOven, windmill: m => windmill(m, modelMats()), coach_shelter: coachShelter,   // (and the windmill and the coach stop's shelter: mill3d.js)
   bread_shelf(m) {
     m.box('dark', -0.46, 0, -0.22, -0.42, 1.5, 0.18).box('dark', 0.42, 0, -0.22, 0.46, 1.5, 0.18).box('wood', -0.42, 0, -0.22, 0.42, 1.5, -0.19);
     for (const [i, y] of [0.08, 0.56, 1.04].entries()) {
@@ -1567,7 +1559,7 @@ const OWN = {
   towerWall_granite: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#ccd2d8', roughness: 0.92 })), towerStone_granite: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#cfd5da', roughness: 0.9 })),
   towerWall_slate: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#c2cad0', roughness: 0.88 })), towerStone_slate: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#c0c8ce', roughness: 0.86 })),
   // (the village mailbox's paints and wood: mailbox3d.js; the fountain's stone: fountain3d.js)
-  ...MAIL_MATS, ...FOUNT_MATS, ...PUMP_MATS,
+  ...MAIL_MATS, ...FOUNT_MATS, ...PUMP_MATS, ...MILL_MATS,
   ...Object.fromEntries(Object.keys(PLACE_MATS).map(k => [k, () => placeMat(k)])),
   ...ROAD_MATS,
 };
