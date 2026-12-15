@@ -7145,5 +7145,8 @@
  "carry.butcher_hand": "Butcher it by hand (slow, less meat)",
  "bounty.outlaw.cut": "Cut {name}'s rope and let them go",
  "bounty.cut": "You cut {name} loose: the bounty is lost.",
- "farm.hail.hit": "Hail has damaged part of the crop"
+ "farm.hail.hit": "Hail has damaged part of the crop",
+ "map.bounty": "Bounty · {name}, last seen here",
+ "map.card.bounty": "Somewhere around here, says Ramiro",
+ "map.legend.bounty": "Bounty"
 }

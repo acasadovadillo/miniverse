@@ -7496,5 +7496,8 @@
  "carry.butcher_hand": "Despiezarla a mano (lento, menos carne)",
  "bounty.outlaw.cut": "Cortarle la cuerda a {name} y soltarlo",
  "bounty.cut": "Has soltado a {name}: adiós a la recompensa.",
- "farm.hail.hit": "El granizo ha dañado parte de la cosecha"
+ "farm.hail.hit": "El granizo ha dañado parte de la cosecha",
+ "map.bounty": "Recompensa · {name}, visto por aquí",
+ "map.card.bounty": "Por esta zona, según Ramiro",
+ "map.legend.bounty": "Recompensa"
 }

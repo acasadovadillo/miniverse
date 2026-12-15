@@ -102,6 +102,9 @@ const BATH_HIP = 0.26;
 // Shivering (body.js cold ≥ 0.6: surface().shiver, or another player's bd bit) while standing still: how fast it comes in
 // and goes (1/s) and the tremble (Hz)
 export const SHIVER = { in: 3, out: 2, hz: 8, ax: -0.3, az: 0.5, ay: 0, fx: -1.9 };   // (and the hug: shoulder forward, shoulder in, elbow; see shiverBones)
+// Hands tied behind the back (bounty.js, e.tied: the outlaw on your rope): the upper arms back and in, the forearms near straight,
+// the wrists together behind the hips; eased in and out at 4/s (tiedArms)
+const TIED = { ax: 0.5, az: 0.24, fx: -0.15, k: 4 };
 const LOOK_R = 2.6;      // a qué distancia se mira a quien se tiene al lado
 // Nadar a braza: claves de una brazada (momento de 0 a 1, valor; ver keys). Tira con los brazos abiertos y la cabeza
 // arriba para respirar (0-0,44; los codos bajan y las manos barren por debajo, sin pasar nunca de la horizontal, o salen
@@ -1690,7 +1693,7 @@ export class Actors {
     // 9: shivering with cold, standing still and with nothing else to do: shoulders up, arms hugging the chest, a small
     // tremble (an idle layer over the pose, eased in and out). Not in a fight: its hug wiped the guard. The face's mood (H)
     // goes after it
-    const shiver = !!m.surf?.shiver && !e.fight && !pz && !lying && !busy && !m.anim && !e.emote && m.speed < 0.3 && !(m.swimK > 0.05) && !e.mount && !e.boat && !e.aboard && !(P.crouch > 0.1);
+    const shiver = !!m.surf?.shiver && !e.tied && !e.fight && !pz && !lying && !busy && !m.anim && !e.emote && m.speed < 0.3 && !(m.swimK > 0.05) && !e.mount && !e.boat && !e.aboard && !(P.crouch > 0.1);
     m.shivK = (m.shivK || 0) + ((shiver ? 1 : 0) - (m.shivK || 0)) * Math.min(1, dt * (shiver ? SHIVER.in : SHIVER.out));
     if (m.shivK > 0.01) { shiverBones(m, P, m.shivK, this.time, !!(game || e.remote)); m.shivTw = true; }
     else if (m.shivTw) { m.shivTw = false; for (const A of P.arms) A.rotation.y = 0; }
@@ -1704,6 +1707,8 @@ export class Actors {
       if (!game && !e.remote) idleBones(m, e, P, free, dt, this.time);
       if (P.mhb) P.mood = game || e.remote ? PLAIN : idleFace((P.moodF ||= {}), m, e, P.kid, dt, calm, m.lookBest === this.me || e.lookTarget === this.me, this.game?.rep?.index);
     }
+    // 9c: hands tied behind the back (bounty.js), over whatever the walk and the rest pose left
+    if (e.tied || m.tieK) { m.tieK = (m.tieK || 0) + ((e.tied && afoot ? 1 : 0) - (m.tieK || 0)) * Math.min(1, dt * TIED.k); if (m.tieK > 0.01) tiedArms(P, m.tieK); else m.tieK = 0; }
     // 10: the head last: it reads what the gestures left (C)
     this.lookAt(m, e, dt, lying);
     // (the guard's turned hips and a blow's turned trunk do not take the face away from whom they fight)
@@ -2440,6 +2445,16 @@ function bathBones(P) {
     const s = i === 0 ? -1 : 1;   // (arms[0], the right one, goes out to -x: see EMOTES)
     P.arms[i].rotation.x = 0.2; P.arms[i].rotation.z = s * 0.62;
     if (P.fore?.[i]) P.fore[i].rotation.x = -0.35;
+  }
+}
+// Hands tied behind the back (k 0..1): both upper arms back and in towards the spine, the elbows nearly straight, so the wrists meet
+// behind the hips (see TIED)
+function tiedArms(P, k) {
+  for (let i = 0; i < 2; i++) {
+    const s = i === 0 ? -1 : 1, A = P.arms[i], F = P.fore?.[i];   // (arms[0], the right one: in is -s, as shiverBones)
+    if (!A) continue;
+    A.rotation.x += (TIED.ax - A.rotation.x) * k; A.rotation.z += (-s * TIED.az - A.rotation.z) * k;
+    if (F) F.rotation.x += (TIED.fx - F.rotation.x) * k;
   }
 }
 // Shivering (k 0..1 eases it in and out; t the time, for the tremble): the shoulders up, the arms hugging the chest (only

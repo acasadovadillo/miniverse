@@ -26,7 +26,8 @@ import { dirOf8 } from './lookout.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
-import { t, tList, formatMessage } from './i18n.js';
+import { t, tList, formatMessage, getLang } from './i18n.js';
+import { blips } from './ui/blips.js';
 import { apagada } from './opciones.js';
 import { knifeOf } from './knives.js';
 
@@ -39,6 +40,8 @@ const CATCH_R = 1.1, CATCH_S = 1, LOST_S = 20, CHASE_S = 120, ANSWER_S = 30;
 // m from Ramiro's desk (or from him) he is handed over; the reward
 const NEAR_R = 80, NOTICE_R = 10, RUN = 4.4, TIRE_S = 25, TIRED = 2.4, ESCAPE_R = 55, ESCAPE_S = 12, HAND_R = 7, ACT_R = 2.4;
 const REWARD = [60, 200], SEARCH_R = 1800, CRIMES = 4, ROPE = 'cuerda';
+// On the maps: m round where he was last seen (the hamlet), and how far off its centre is from the hamlet (a share of it: never the spot)
+const AREA_R = 60, AREA_OFF = 0.4;
 const TYPES = ['pedlar', 'woodcutter', 'fisher', 'pilgrim'];
 const rnd = ([a, b]) => a + Math.random() * (b - a);
 const any = key => { const l = tList(key); return l.length ? l[Math.floor(Math.random() * l.length)] : ''; };
@@ -50,7 +53,7 @@ export class Bounty {
   constructor(game) { this.game = game; this.job = null; this.lastDay = -1; this.clear(); }
   clear() {
     this.people = []; this.hunter = null; this.outlaw = null; this.poi = null; this.seen = null;
-    this.wait = rnd(FIRST); this.lookT = 0; this.trailT = 0; this.jobT = 0; this.asking = false;
+    this.wait = rnd(FIRST); this.lookT = 0; this.trailT = 0; this.jobT = 0; this.asking = false; this.mark = null;
   }
   get world() { return this.game.world; }
   get p() { return this.game.player; }
@@ -216,6 +219,17 @@ export class Bounty {
     if (!J) return null;
     if (this.poi?.key !== J.place) { try { this.poi = this.game.places?.poiOf?.(J.place) || null; } catch { this.poi = null; } }
     return this.poi;
+  }
+  // (the maps, blips.js) The area he was last seen about while the bounty is yours: a circle round the hamlet, its centre off it
+  // by the job's seed (where in it he stands is for you to find). None once his hands are tied: he is with you. Made once a job
+  // (and language)
+  area() {
+    const J = this.job, poi = J && this.jobPoi();
+    if (!poi || this.outlaw?.st === 'tied') return null;
+    const M = this.mark, lang = getLang();
+    if (M?.job === J && M.lang === lang) return M;
+    const a = (J.seed * 37 % 1) * Math.PI * 2, off = AREA_R * AREA_OFF * (0.4 + 0.6 * (J.seed * 53 % 1)), x = poi.x + Math.sin(a) * off, y = poi.y + Math.cos(a) * off;
+    return (this.mark = { job: J, lang, x, y, r: AREA_R, name: t('map.bounty', { name: J.name }), sub: t('map.card.bounty'), to: { x, y, kind: 'point' } });
   }
   bring(dt) {
     const g = this.game, p = this.p, J = this.job, O = this.outlaw;
@@ -401,3 +415,12 @@ export class Bounty {
 const ramiro = c => !OFF && c.id === RAMIRO && !!c.game.law?.active && !!c.game.bounty;
 talkOptions.add({ id: 'bounty_ask', order: 14, when: c => ramiro(c) && !c.game.bounty.job, label: () => t('bounty.opt.ask'), run: c => ({ modal: true, open: () => c.game.bounty.offer(true) }) });
 talkOptions.add({ id: 'bounty_drop', order: 15, when: c => ramiro(c) && !!c.game.bounty.job, label: c => t('bounty.opt.drop', { name: c.game.bounty.job.name }), run: c => ({ modal: true, open: () => c.game.bounty.giveUp(true) }) });
+
+// ---------- on the maps ----------
+// (the paper/satellite map and the minimap: a ring where the outlaw of your bounty was last seen, while the job is yours)
+blips.source('bounty', (out, { game }) => {
+  const m = !OFF && game.bounty?.area();
+  if (!m) return;
+  const b = out.add('bounty', m.x, m.y);
+  b.r = m.r; b.name = m.name; b.sub = m.sub; b.to = m.to;
+});

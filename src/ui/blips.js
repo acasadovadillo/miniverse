@@ -55,6 +55,7 @@ export const KINDS = {
   boat: { glyph: 'boat', color: '#7fd6d0', filter: 'boats', legend: 'map.legend.group.boats', pri: 45, mini: true },
   trap: { glyph: 'trap', color: '#e2b87a', filter: 'boats', legend: 'map.legend.traps', pri: 42, mini: true },
   goal: { glyph: 'goal', color: '#ffd77a', filter: 'jobs', legend: null, pri: 95, mini: true, track: true },
+  bounty: { glyph: 'person', color: '#ff9466', filter: 'jobs', legend: 'map.legend.bounty', pri: 66, mini: true, track: true },   // (the outlaw of your bounty: where he was last seen, an area; bounty.js)
   route: { glyph: 'pin', color: ACCENTS[0], filter: 'markers', legend: 'map.legend.route', pri: 100, mini: true, track: true, pin: 'route' },
   mark: { glyph: 'star', color: ACCENTS[0], filter: 'markers', legend: 'map.legend.marks', pri: 88, mini: true },
   pin: { glyph: 'pin', color: '#5a8cff', filter: 'markers', legend: 'map.legend.pins', pri: 80, mini: true, pin: 'shared' },
