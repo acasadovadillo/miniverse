@@ -43,6 +43,7 @@ import { SOIL, FOOD, OLD_FERT, OLD_FERT_RATE, FAMILY_TIRED, TIRED_HEALTH, RICH_M
 import { dxOf, latOf } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
+import { ihash } from './util.js';
 
 export const CAN_MAX = 20;
 const key = (tx, ty) => `${tx},${ty}`;
@@ -57,6 +58,11 @@ const WATER_CD = 0.3, REAP_CD = 0.35;
 const FAMILIES = new Map([['brassica', 'farm.family.brassica'], ['root', 'farm.family.root'], ['nightshade', 'farm.family.nightshade'], ['grass', 'farm.family.grass'], ['cucurbit', 'farm.family.cucurbit'], ['allium', 'farm.family.allium'], ['legume', 'farm.family.legume'], ['berry', 'farm.family.berry']]);
 const ALMANAC = { now: 0, glass_only: 1, wait: 2, no: 2, tonight: 2 };   // (the order of the crops in the diary)
 const HARVEST_COLOR = { excellent: '#ffe08a', good: '#a8f0a0', poor: '#d8c3a0' };
+// Hail (moreweather.js, switch masclima): the morning after a burst over a field, some of its young plants in the open (not
+// under glass, not under a cloche; a seed still in the soil, no) lost part of a day's growth and some health (a smaller
+// harvest); never killed. hit: the share of them, chosen by the tile and the day (the same in every game); grow: the days
+// lost; health: how good that day counts for its health (0..1, as a frost bite's 0.5)
+const HAIL = { hit: 0.4, grow: 0.6, health: 0.3 };
 const WATERS = { aspersor: 1, noria: 4 };   // lo que riega solo cada mañana: hasta cuántas casillas a cada lado
 
 export class Farm {
@@ -68,7 +74,7 @@ export class Farm {
     this.rooms = null;   // (the greenhouses of the world: greenhouse.js)
     this.cals = []; this.frosts = new Map();   // (the calendar of each hemisphere; the frosts on the wild blossom, by chunk)
     this.pests = new Pests(this); this.told = -1; this.tellT = 0;
-    this.tickT = 0; this.warned = -1; this.said = {}; this.days = {}; this.line = { text: '', key: '' };
+    this.tickT = 0; this.warned = -1; this.hailTold = -1; this.said = {}; this.days = {}; this.line = { text: '', key: '' };
     this.layer = { add: (cx, cy, d, out) => this.addContent(cx, cy, d, out), blocks: (tx, ty) => !!this.cropAt(tx, ty) };
   }
   get world() { return this.game.world; }
@@ -213,6 +219,34 @@ export class Farm {
     if (!g.live.guest && g.ranch.farm.pests === undefined) g.ranch.farm.pests = today;
     if (this.told !== today && h >= NEWS_FROM && !Profile.server && g.player && g.scene === this.world && (this.tellT -= TICK) <= 0) { this.tellT = NEWS_EVERY; this.tellNews(); }
     if (this.warned !== today && h >= WARN_FROM && h < WARN_TO && !Profile.server && g.player && g.scene === this.world) { this.warned = today; this.warnFrost(); }
+    // (hail falling here: once that day, if it is hitting young plants in a garden near)
+    if (this.hailTold !== today && g.days.weatherHere === 'granizo' && !Profile.server && g.player && g.scene === this.world) { this.hailTold = today; if (this.hailNear(today)) hud.toast(t('farm.hail.hit'), 'warn'); }
+  }
+  // Did hail fall on a field on that day? (an op's weather set for good says it instead)
+  hailed(day, tx, ty) {
+    const L = this.game.weatherLock;
+    if (L && L.until === null && WEATHER[L.w]) return L.w === 'granizo';
+    return !!this.game.days.more?.hailedOn(day, tx, ty);
+  }
+  // Does the hail of that day hit this plant? (young, in the open, and its tile's roll)
+  hailHits(c, day, d, k, tx, ty) {
+    const crop = CROPS[c?.id];
+    return !!crop && !c.dead && c.bolt === undefined && c.grow >= 1 && c.grow < crop.days && d.roof?.[k] !== GLASS_ROOF && !d.cover?.[k] && ihash(tx, ty, day * 7919 + 6151) < HAIL.hit;
+  }
+  hailHit(c) {
+    c.grow = Math.round(Math.max(1, c.grow - HAIL.grow) * 1000) / 1000;
+    if (c.hn !== undefined) { c.hs = Math.round((c.hs + HAIL.health) * 100) / 100; c.hn++; }
+  }
+  // Is today's hail hitting some plant in a garden near the player?
+  hailNear(day) {
+    const p = this.game.player;
+    for (const [ck, d] of this.world.deltas) {
+      if (!d.crops || ck.startsWith('u:')) continue;
+      const i = ck.indexOf(','), cx = +ck.slice(0, i), cy = +ck.slice(i + 1), x = cx * CHUNK, y = cy * CHUNK;
+      if (Math.abs(dxOf(x + CHUNK / 2, p.x)) > WARN_R || Math.abs(y + CHUNK / 2 - p.y) > WARN_R || !this.hailed(day, x, y)) continue;
+      for (const k in d.crops) { const j = k.indexOf(','); if (this.hailHits(d.crops[k], day, d, k, +k.slice(0, j), +k.slice(j + 1))) return true; }
+    }
+    return false;
   }
   // Tonight's frost, in the evening: once, only if there are crops near that it may bite
   warnFrost() {
@@ -331,6 +365,7 @@ export class Farm {
         const tx = cx * CHUNK, ty = cy * CHUNK, swamp = this.land(tx, ty).swamp, start = this.soilStartAt(tx, ty);
         this.fieldAt(day - 1, tx, ty, F); this.fieldAt(day, tx, ty, N);
         const rain = !!WEATHER[N.weather].rain, snow = N.weather === 'nieve', dry = dryingAt(F.max, F.weather), rained = !!WEATHER[F.weather].rain;
+        const hail = played && this.hailed(day - 1, tx, ty);   // (yesterday's hail on this field: hailHits)
         let back = null;
         d.wet ||= {}; d.moist ||= {};
         glass.fill(null);   // (this field's day under each kind of glass, made when a bed asks)
@@ -347,6 +382,7 @@ export class Farm {
             const s = ((d.soil ||= {})[k] ||= [start, GROW[c.id].fam, 1]);   // (sown before the soil counted: what its land has)
             if (c.fert === true) { c.fert = 2; s[0] = clampSoil(s[0] + OLD_FERT); }
             this.growCrop(c, day, G, m, (mulch ? MULCH_FROST : 0) + (bell ? BELL.min : 0), played, s[0], weedy);
+            if (hail) { const i = k.indexOf(','); if (this.hailHits(c, day - 1, d, k, +k.slice(0, i), +k.slice(i + 1))) this.hailHit(c); }
           } else if (!c || c.dead) this.restSoil(d, k, start);
           m = Math.max(swamp ? WATER.damp + 5 : 0, m - (roofed ? dryingAt(G.max, F.weather) * GLASS.dry : dry) * (mulch ? DRY.mulch : 1) * (bell ? BELL.dry : 1) * (weedy ? WEEDS.thirst : 1));
           if (roofed) { /* neither rain nor snow: by hand, or a sprinkler */ }
