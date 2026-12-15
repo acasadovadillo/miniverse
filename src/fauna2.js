@@ -4,17 +4,20 @@
 // runs off in long ones) or 'fly' (a flock that circles over the shore, glides, lands on the sand and takes off when
 // scared). They are light: plain records moved here, drawn with a few instanced meshes in three/fauna3d.js, only near you.
 // A rabbit can be hunted with the bow (archery.js targets, shot): meat and a hide; a gull cannot, nor is it a target.
-// Like the birds that come to the garden (visitors.js) they are each game's own: they are not world state, nor saved,
-// nor sent; every player sees their own round them. ?fauna2=0 (opciones.js): none of this, the game as before.
+// Like the birds that come to the garden (visitors.js) they are each game's own: they are not world state, nor saved. The
+// rabbits and the gulls are also seen by the other players near (faunashare.js); the rest, only by their own. Both flee from a
+// dog as well as from people, and a player's dog runs after them a little (ranch.js chase). ?fauna2=0 (opciones.js): none of this, the game as before.
 import { B } from './world/biomes.js';
 import { inBounds } from './world/village.js';
-import { wrapX, dxOf, distOf } from './world/planet.js';
+import { wrapX, dxOf, distOf, WATER_Y } from './world/planet.js';
+import { CHUNK } from './world/gen.js';
 import { Audio } from './audio.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their table and their 'soar' and 'perch' modes)
 import { REPTILES, Crawl } from './reptiles.js';
+import { FaunaShare } from './faunashare.js';
 import { SEALIFE, MOVES3 } from './sealife.js';   // (fish, dolphins and monkeys: their table and their 'swim' and 'climb' modes)
 
 // mode: how it moves; biomes: where it is found; hours: when (local); max: the most near one player; group: how many come
@@ -36,20 +39,25 @@ const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
 const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9], rockP: 0.4, rockR: 10, shore: [2.5, 5] };   // (a flock's rhythm; rockP: the share of landings on a rock by the water within rockR of the beach, shore: how near the water it must be (m))
 const PERCH = { rock: 1, boulder: 1 };   // (what a gull stands on besides the sand: its top, the collider's col.top)
+// Besides the rocks, a gull perches over the water, on a jetty or a bridge within r of the beach or on a moored boat's thwart
+// (z over its waterline, back: m aft of its middle), p: how often it looks for one; look: s between two looks at whether it is still there
+const PIER = { p: 0.45, r: 14, tries: 30, boatR: 25, z: 0.355, back: 0.1, look: 0.3 };
+const DOG = { rabbit: 10, gull: 9, land: 14, quarry: 9 };   // m: how near a dog scares each (half, heeling), keeps a flock up, and sees one to run after
 const within = ([a, b]) => a + Math.random() * (b - a);
 const NONE = [];
 const RABBIT_BOX = [0.18, 0.32];
 
 export class Fauna2 {
-  constructor(game) { this.game = game; this.list = []; this.flocks = []; this.spawnT = EVERY; this.n = 0; this.who = []; this.nd = Infinity; }
+  constructor(game) { this.game = game; this.list = []; this.flocks = []; this.spawnT = EVERY; this.n = 0; this.who = []; this.nd = Infinity; this.dogs = []; this.dd = Infinity; this.seen = []; this.share = new FaunaShare(this); }
   get world() { return this.game.world; }
   reset() { this.list.length = this.flocks.length = 0; this.spawnT = EVERY; }
 
   update(dt) {
     const g = this.game, p = g.player;
     if (!p || Profile.server || !this.world) return;
-    if (g.scene !== this.world) { if (this.list.length) this.reset(); return; }
+    if (g.scene !== this.world) { if (this.list.length) this.reset(); this.share.update(dt, p); return; }
     const who = this.walkers();
+    this.dogsAbout();
     if ((this.spawnT -= dt) <= 0) { this.spawnT = EVERY; this.spawn(p); }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const a = this.list[i];
@@ -64,7 +72,49 @@ export class Fauna2 {
       if (!f.n) { this.flocks.splice(i, 1); continue; }
       f.a += dt * 0.02; f.cx = wrapX(f.lx + Math.cos(f.a) * 8); f.cy = f.ly + Math.sin(f.a) * 8;   // (the circle drifts along the shore)
     }
+    this.share.update(dt, p);
   }
+  get headless() { return !!Profile.server; }
+  // Every one to draw or to aim at: this game's and, playing together, the others' (reused, no allocation)
+  all() {
+    if (!this.share.n) return this.list;
+    const out = this.seen; out.length = 0;
+    for (const a of this.list) out.push(a);
+    this.share.into(out);
+    return out;
+  }
+  // Another player's one, seen here (faunashare.js): ghost, the connection of whose it is
+  ghost(kind, id, ghost, x, y, z, yaw) {
+    const K = SMALL[kind];
+    return { id, small: true, ghost, kind, mode: K.mode, x, y, z, yaw, pitch: 0, st: 'sit', hp: K.hp || 0, ph: 0, wing: Math.random() * 6, glide: 0, cry: K.cry ? within(K.cry) : 0, scared: 0, overW: false };
+  }
+  // The dogs up and about (everybody's, and the strays). Reused, no allocation
+  dogsAbout() {
+    const out = this.dogs; out.length = 0;
+    for (const a of this.game.ranch?.animals || NONE) if (a.type === 'perro' && !a.inside && !a.sleep) out.push(a);
+  }
+  // The nearest dog that scares something at a (r: how near it may come; heeling or pointing, half), or null; this.dd: how far
+  dogNear(a, r) {
+    let best = null; this.dd = Infinity;
+    for (const q of this.dogs) { const d = distOf(q.x, q.y, a.x, a.y); if (d < (q.dogK ? r / 2 : r) && d < this.dd) { this.dd = d; best = q; } }
+    return best;
+  }
+  // (ranch.js chase) Something a dog at (x, y) would run after: a rabbit, or a gull standing on the sand; or null
+  quarry(x, y) {
+    let best = this.quarryIn(this.list, x, y, null);
+    for (const P of this.share.peers.values()) if (this.share.fresh(P)) best = this.quarryIn(P.list, x, y, best);
+    return best;
+  }
+  quarryIn(list, x, y, best) {
+    for (const a of list) {
+      if (!(a.kind === 'rabbit' || (a.kind === 'gull' && a.z < 0.1 && !a.overW))) continue;
+      const d = distOf(a.x, a.y, x, y);
+      if (d < DOG.quarry && (!best || d < distOf(best.x, best.y, x, y))) best = a;
+    }
+    return best;
+  }
+  // Is it still worth running after? (there, and not up in the air)
+  chased(a) { return a.z < 2.5 && (a.ghost !== undefined ? this.share.has(a) : this.list.includes(a)); }
   // Who scares them: the players on foot or riding (not a spectator). Reused, no allocation
   walkers() {
     const out = this.who; out.length = 0;
@@ -94,7 +144,7 @@ export class Fauna2 {
       const K = SMALL[kind];
       if (h < K.hours[0] || h >= K.hours[1]) continue;
       if (MOVES2[K.mode]) { const r = within(K.near); MOVES2[K.mode].spawn(this, kind, K, wrapX(p.x + Math.cos(ang) * r), p.y + Math.sin(ang) * r); continue; }   // (aves2.js)
-      if (K.mode === 'fly' ? this.flocks.length >= K.max || info.snow : this.count(kind) >= K.max) continue;
+      if (K.mode === 'fly' ? this.flocks.length + Math.ceil(this.share.count(kind, p.x, p.y, K.gone) / K.group[1]) >= K.max || info.snow : this.count(kind) + this.share.count(kind, p.x, p.y, K.gone) >= K.max) continue;
       const r = within(K.near), x = wrapX(p.x + Math.cos(ang) * r), y = p.y + Math.sin(ang) * r;
       if (K.mode === 'crawl') this.crawler.spawn(kind, K, x, y);   // (src/reptiles.js)
       else if (K.mode === 'fly') this.flockAt(kind, K, x, y); else this.burrow(kind, K, x, y);
@@ -132,8 +182,11 @@ export class Fauna2 {
 
   // ---------- on the ground, hopping ----------
   hop(a, dt, who) {
-    const K = SMALL[a.kind], q = this.nearest(a, who), d = this.nd;
-    if (q && a.st !== 'run' && d < (q.crouch ? K.creep : K.fear)) this.flee(a, q);
+    const K = SMALL[a.kind];
+    let q = this.nearest(a, who), d = this.nd, near = q ? (q.crouch ? K.creep : K.fear) : 0;
+    const h = this.dogNear(a, DOG.rabbit);
+    if (h && (d >= near || this.dd < d)) { q = h; d = this.dd; near = Infinity; }   // (a dog, nearer than anybody who scares it)
+    if (q && a.st !== 'run' && d < near) this.flee(a, q);
     if (a.st === 'sit') {
       a.z = 0;
       if ((a.wait -= dt) > 0) return;
@@ -168,10 +221,11 @@ export class Fauna2 {
   fly(a, dt, who, p) {
     const K = SMALL[a.kind], f = a.flock, q = this.nearest(a, who), d = this.nd, g = this.game;
     a.wing += dt * 9;
-    if ((a.cry -= dt) <= 0) { a.cry = within(K.cry); this.call(a, p, K); }
+    this.cries(a, dt, p);
     if (a.scared > 0) a.scared -= dt;
+    if (a.overW && a.st !== 'fly' && a.st !== 'up' && (a.look -= dt) <= 0) { a.look = PIER.look; if (!this.holds(a)) { this.takeOff(a, true); return; } }   // (the boat left, or the boards were taken up)
     if (a.st === 'sit') {
-      if (q && d < (q.crouch ? K.creep : K.fear)) { this.takeOff(a, true); return; }
+      if (q && d < (q.crouch ? K.creep : K.fear) || this.dogNear(a, DOG.gull)) { this.takeOff(a, true); return; }
       if ((a.t -= dt) <= 0) { this.takeOff(a, false); return; }
       if (a.perch) { a.z = a.perch; a.pitch = 0; if ((a.wait -= dt) <= 0) { a.wait = within(GULL.stroll); a.yaw += (Math.random() - 0.5) * 2; } return; }   // (on a rock: it only turns about)
       if ((a.wait -= dt) <= 0) {   // (a few steps along the sand)
@@ -186,7 +240,8 @@ export class Fauna2 {
     }
     if (a.st === 'down') {
       const dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
-      if (q && d < K.fear * 1.5) { this.takeOff(a, true); return; }
+      if (q && d < K.fear * 1.5 || this.dogNear(a, DOG.gull)) { this.takeOff(a, true); return; }
+      if (l < 0.3 && a.z > (a.perch || 0) + 0.06) { a.z = Math.max(a.perch || 0, a.z - 2 * dt); a.glide = 0; a.pitch = 0.2; return; }   // (over its spot and still high: beating, straight down)
       if (l < 0.3) { a.st = 'sit'; a.z = a.perch || 0; a.t = within(GULL.sitFor); a.wait = within(GULL.stroll); a.tx = a.x; a.ty = a.y; return; }
       const sp = Math.max(1.2, Math.min(K.fly * 0.6, l * 0.8)), k = Math.min(1, sp * dt / l);
       a.x = wrapX(a.x + dx * k); a.y += dy * k; a.z = Math.max(a.perch || 0, a.z - Math.max(0.4, a.z / Math.max(0.5, l / sp)) * dt);
@@ -206,12 +261,14 @@ export class Fauna2 {
       a.glide = a.st === 'up' || a.glide ? 0 : 1;   // (climbing, it always beats)
       a.flapT = a.glide ? within([2, 5]) : within([0.8, 1.8]);
     }
-    if (a.st === 'up' && a.z > a.alt * 0.8) a.st = 'fly';
+    if (a.st === 'up' && a.z > a.alt * 0.8) { a.st = 'fly'; if (a.overW) { a.overW = false; a.boat = null; a.z = Math.max(0.1, a.z - this.rise(a.x, a.y)); } }
     if (a.st === 'fly' && (a.t -= dt) <= 0) {
       a.t = within(GULL.flyFor);
       if (a.scared > 0 || g.days?.info?.rain) return;   // (scared, or in the rain, it stays up a while longer)
       if (!this.far(f.lx, f.ly, K.fear * 2, who)) return;
+      for (const q of this.dogs) if (distOf(q.x, q.y, f.lx, f.ly) < DOG.land) return;
       a.perch = 0;
+      if (Math.random() < PIER.p && this.overWater(a, f.lx, f.ly)) { a.st = 'down'; a.z += this.rise(a.x, a.y); a.overW = true; a.look = PIER.look; return; }
       if (Math.random() < GULL.rockP) { const o = this.perchNear(f.lx, f.ly); if (o) { a.st = 'down'; a.tx = o.x; a.ty = o.y; a.perch = o.col.top; return; } }
       for (let i = 0; i < 4; i++) {
         const x = wrapX(f.lx + (Math.random() - 0.5) * 2 * GULL.landR), y = f.ly + (Math.random() - 0.5) * 2 * GULL.landR;
@@ -234,11 +291,52 @@ export class Fauna2 {
     }
     return best;
   }
+  // How far what is under (x, y) stands over the water (a gull over it is as high over the water as a.z says: a.overW)
+  rise(x, y) { return Math.max(0, this.world.surfaceAt(x, y) - WATER_Y); }
+  // Sets where a gull goes to perch over the water near (x, y), a moored boat or a jetty (a.tx, a.ty, a.perch, over the water;
+  // a.boat: which, or null); false if there is none, or only with people by it. Rare: when it comes down
+  overWater(a, x, y) {
+    const w = this.world, K = SMALL[a.kind];
+    let n = 0;
+    for (const b of w.boatsNear?.(x, y, PIER.boatR) || NONE) {
+      const bx = wrapX(b.x - Math.sin(b.yaw) * PIER.back), by = b.y - Math.cos(b.yaw) * PIER.back;
+      if (this.perched(bx, by) || !this.far(bx, by, K.fear * 1.5, this.who) || Math.random() * ++n >= 1) continue;
+      a.tx = bx; a.ty = by; a.perch = PIER.z; a.boat = b.id; a.bcx = Math.floor(b.x / CHUNK); a.bcy = Math.floor(b.y / CHUNK);
+    }
+    if (n && Math.random() < 0.6) return true;
+    for (let i = 0; i < PIER.tries; i++) {
+      const r = Math.sqrt(Math.random()) * PIER.r, ang = Math.random() * 6.28, px = wrapX(x + Math.cos(ang) * r), py = y + Math.sin(ang) * r;
+      if (!w.water(px, py)) continue;
+      const L = w.levelAt(px, py);
+      if (L === null || L <= WATER_Y || w.roofAt(Math.floor(px), Math.floor(py)) || this.perched(px, py) || !this.far(px, py, K.fear * 1.5, this.who) || this.post(px, py)) continue;
+      a.tx = px; a.ty = py; a.perch = L - WATER_Y; a.boat = null;
+      return true;
+    }
+    return n > 0;
+  }
+  // Does another gull stand, or is it coming down, there?
+  perched(x, y) { for (const b of this.list) if (b.perch && b.kind === 'gull' && Math.abs(dxOf(b.tx, x)) < 0.5 && Math.abs(b.ty - y) < 0.5) return true; return false; }
+  // A mooring post, a lamp or a barrel there?
+  post(x, y) {
+    for (const c of this.world.collidersNear(x, y)) {
+      if (c.deck !== undefined || c.pond || c.dig) continue;
+      if (c.r !== undefined ? Math.hypot(dxOf(c.x, x), c.y - y) < c.r + 0.15 : c.x0 !== undefined && x > c.x0 - 0.15 && x < c.x1 + 0.15 && y > c.y0 - 0.15 && y < c.y1 + 0.15) return true;
+    }
+    return false;
+  }
+  // Is what it perches on over the water still there? (a boat somebody boards is no longer moored: scenes.js unmoorBoat)
+  holds(a) {
+    if (a.boat) return !!this.world.delta(a.bcx, a.bcy)?.boats?.[a.boat];
+    const L = this.world.levelAt(a.tx, a.ty);
+    return L !== null && Math.abs(L - WATER_Y - a.perch) < 0.3;
+  }
   takeOff(a, scared) {
     a.perch = 0;
     a.st = 'up'; a.alt = within(SMALL[a.kind].alt); a.t = within(GULL.flyFor); a.glide = 0; a.flapT = 2;
     if (scared) { a.scared = GULL.spook; a.cry = Math.min(a.cry, Math.random() * 0.6); }
   }
+  // (every few seconds, its own clock)
+  cries(a, dt, p) { const K = SMALL[a.kind]; if ((a.cry -= dt) <= 0) { a.cry = within(K.cry); this.call(a, p, K); } }
   // Its cry, heard near enough (the panning as the wild ones': wildlife.js panOf)
   call(a, p, K) {
     if (!p) return;
@@ -251,13 +349,19 @@ export class Fauna2 {
 
   // ---------- the bow ----------
   // What an arrow may hit (archery.js targets): the rabbits (game), never a gull
-  targets() { return this.list; }
+  targets() { return this.all(); }
   huntable(a) { return !!a?.small && !!SMALL[a.kind]?.game && a.hp > 0; }
   // What an arrow hits of it: [half its width, its height] (m); a rabbit's unless its kind says (src/reptiles.js)
   boxOf(a) { return SMALL[a.kind]?.box || RABBIT_BOX; }
   // An arrow hit it (archery.js strike): it runs, or it falls and leaves its meat and its hide
   shot(a, dmg) {
-    const K = SMALL[a.kind], g = this.game, i = this.list.indexOf(a);
+    const K = SMALL[a.kind], g = this.game;
+    if (a.ghost !== undefined) {   // (another player's: this game's from now on, faunashare.js)
+      if (!K.game || !this.share.take(a)) return;
+      a = { id: ++this.n, small: true, kind: a.kind, mode: a.mode, x: a.x, y: a.y, z: 0, yaw: a.yaw, st: 'sit', wait: 1, tx: a.x, ty: a.y, ph: 0, hp: a.hp, run: 0 };
+      this.list.push(a);
+    }
+    const i = this.list.indexOf(a);
     if (!K.game || i < 0) return;
     a.hp -= Math.max(1, dmg || 1);
     if (a.hp > 0) { if (a.mode === 'crawl') this.crawler.hit(a, g.player, K); else this.flee(a, g.player); return; }

@@ -80,7 +80,7 @@ export class Fauna3D {
     if (MARINA) this.sea = new Sea3D(this.group, mat);
   }
   update(game, scene) {
-    const F = game.fauna2, list = F && scene === game.world && game.player ? F.list : null;
+    const F = game.fauna2, list = F && scene === game.world && game.player ? F.all() : null;
     if (!list?.length) { if (this.meshes) for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); this.sea?.clear(); return; }
     if (!this.meshes) this.build();
     const { rabbit, gull, wing } = this.meshes, p = game.player, view = this.view;
@@ -102,7 +102,7 @@ export class Fauna3D {
         continue;
       }
       if (ng >= CAP.gull) continue;
-      const base = a.z > 0.05 ? Math.max(ground, WATER_Y) : ground;
+      const base = a.overW ? WATER_Y : a.z > 0.05 ? Math.max(ground, WATER_Y) : ground;
       P.set(x, base + a.z, a.y); E.set(-a.pitch, a.yaw, 0); Q.setFromEuler(E);
       gull.setMatrixAt(ng++, M.compose(P, Q, ONE));
       if (a.st === 'sit') continue;   // (on the ground, its wings are folded: part of the body)

@@ -686,6 +686,8 @@ export class Live {
       // Las criaturas de fuera (mobs.js): dónde están (de quien lleva el mundo), a cuál le pega quién (a quien lo
       // lleva), a quién muerden y quién ha matado a una (de quien lo lleva)
       case 'noise': if (peer && this.joined && !this.guest) g.wildlife?.presence.heard(peer, m); break;   // (a loud thing where another player is, for the wild animals: presence.js)
+      case 'fz': if (this.joined && peer.playing) g.fauna2?.share.heard(conn, peer, m); break;   // (another player's wild rabbits and gulls: faunashare.js)
+      case 'fzhit': if (this.joined && peer.playing) g.fauna2?.share.taken(m); break;   // (one of mine, shot by them)
       case 'mobs': if (fromHost && Array.isArray(m.m)) g.mobs.netList(m.m); break;
       case 'wild': if (fromHost && Array.isArray(m.w)) g.wildlife.netList(m.w); break;
       // Las flechas: las ve volar todo el mundo y la que ya no está, deja de verse (si se le da a alguien, to: a quién). La

@@ -43,6 +43,7 @@ export const AVES2 = {
 };
 const EAGLE = { hunt: [25, 70], dive: 21, climb: 3.2, carry: 25, abort: 9, people: 9, newAlt: [20, 40] };
 const PARROT = { stay: [25, 70], seek: 12, delay: 0.7, look: 0.5, ahead: 8, clear: 0.7, hold: [0.35, 0.1] };   // (look: s between two looks at what is built ahead, that many m of it; clear: m it passes above; hold: its pace while it climbs over, a little or much lower than it)
+const BOOTH = { over: 0.2, stall: 2.5, hammer: 4.25 };   // (three/fair3d.js: m, a stall's awning, the strength hammer's post and bell, one tile)
 const ROOF_Y = { wall: 2.94, level: 0.62, tower: 3 };   // (three/build3d.js: a wall and the roof's thickness, what a roof rises per tile in from its edge; what stands above a tower's deck)
 const TREES = { oak: 1, fruit: 1, pear: 1, cherry: 1, swampTree: 1, palm: 1, pine: 1 };   // (what a parrot perches in)
 const HERON = { stand: [8, 30], step: [0.6, 2.5], strike: [20, 60], land: 18 };
@@ -161,6 +162,8 @@ function perchOn(a, o) {
 // How high what is built on a tile stands above the ground (m): a house's roof, its upper storey's, a tower; 0: nothing.
 // A roof's rise is reckoned from how far in from its edges the tile is (never less than what is drawn; world/roof.js)
 function builtTop(w, tx, ty) {
+  // (the travelling fair's booths while it is here: world.fairColliders, their awnings a little past their tiles)
+  for (const c of w.fairColliders || NONE) if (tx < c.x1 + BOOTH.over && tx + 1 > c.x0 - BOOTH.over && ty < c.y1 + BOOTH.over && ty + 1 > c.y0 - BOOTH.over) return (c.x1 - c.x0) * (c.y1 - c.y0) > 1 ? BOOTH.stall : BOOTH.hammer;
   const T = w.towerOf?.(tx, ty);
   if (T) return (T.h || TOWER.H) + ROOF_Y.tower;
   if (!w.roofAt(tx, ty)) return 0;

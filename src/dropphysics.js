@@ -46,12 +46,14 @@ const ROLLS = new Set(['pelota', 'manzana', 'pear', 'coco', 'calabaza', 'cabbage
 // Metals, stone and glass sink whatever their packed volume says; wood floats
 const SINKS = /hierro|_oro$|^oro$|lingote|cobre|piedra|espada|hammer|wrench|knife|rifle|shotgun|cartridge|shell$|herraduras|engine|spare_tyre|glass|frasco|calavera|ring|gem|anvil|yunque/;
 const FLOATS = new Set(['madera', 'tablas', 'pelota', 'coco', 'straw', 'heno', 'plumas', 'fibra', 'cuerda', 'corcho', 'barca']);
+// Raw meat, its fat and its hide stay at the surface: what is shot over deep water can be picked up from a boat or swimming
+const CARCASS = /^carne_|^seal_(meat|blubber)$|^piel$/;
 const floatsMemo = new Map();
 export function floats(id) {
   let f = floatsMemo.get(id);
   if (f === undefined) {
     const d = ITEMS[id];
-    f = FLOATS.has(id) || (!SINKS.test(id) && !d?.gem && !d?.armor && !(d?.tool && !/madera|wood/.test(id)) && weightOf(id) / Math.max(0.001, volOf(id)) < 1);
+    f = FLOATS.has(id) || CARCASS.test(id) || (!SINKS.test(id) && !d?.gem && !d?.armor && !(d?.tool && !/madera|wood/.test(id)) && weightOf(id) / Math.max(0.001, volOf(id)) < 1);
     floatsMemo.set(id, f);
   }
   return f;
@@ -205,7 +207,7 @@ export function adopt(d, rel = 0) {
   const sc = d.scene, z = d.z > 0 ? d.z / OLD_Z : 0, vz = d.vz ? d.vz / OLD_Z : 0;
   launch(d, 0, 0, 0, vz);
   const ph = d.ph;
-  if (z > 0 || vz) { ph.h = groundAt(sc, d.x, d.y) + z; return d; }
+  if (z > 0 || vz) { const g = groundAt(sc, d.x, d.y); ph.h = (waterAt(sc, d.x, d.y) ? Math.max(g, WATER_Y) : g) + z; return d; }   // (over water, from its surface, not from the bottom)
   ph.awake = false; ph.air = false; ph.rel = rel; ph.h = NaN;   // (asleep: its height found on its first frame, step)
   ph.on = rel > 0.02 ? 1 : 0; ph.s = rel; ph.tch = sc?.touches ?? 0; ph.gv = sc?.groundV ?? 0;
   return d;
