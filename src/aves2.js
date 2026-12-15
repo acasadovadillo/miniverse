@@ -22,6 +22,9 @@ import { Gore, GUT_TTL } from './quality.js';
 import { broadDims, pineDims, palmDims, canopyOf } from './world/treedims.js';
 import { Audio } from './audio.js';
 import { reliefAt } from './dells.js';
+import { ROOF_CAP } from './world/roof.js';
+import { UP_H } from './world/storey.js';
+import { TOWER } from './world/tower.js';
 
 // As fauna2's SMALL (mode, biomes, hours, max, group, near, gone, fear, creep, r, cry, cryR), and: soar, its speed round
 // the circle (m/s); alt, how high above the ground (m); ring, the circle's radius; reach, how far it sees a rabbit from;
@@ -39,7 +42,8 @@ export const AVES2 = {
     soar: 9, alt: [40, 75], ring: [16, 32], fear: 18, look: 15, feed: [60, 180], r: 0.6 },
 };
 const EAGLE = { hunt: [25, 70], dive: 21, climb: 3.2, carry: 25, abort: 9, people: 9, newAlt: [20, 40] };
-const PARROT = { stay: [25, 70], seek: 12, delay: 0.7 };
+const PARROT = { stay: [25, 70], seek: 12, delay: 0.7, look: 0.5, ahead: 8, clear: 0.7, hold: [0.35, 0.1] };   // (look: s between two looks at what is built ahead, that many m of it; clear: m it passes above; hold: its pace while it climbs over, a little or much lower than it)
+const ROOF_Y = { wall: 2.94, level: 0.62, tower: 3 };   // (three/build3d.js: a wall and the roof's thickness, what a roof rises per tile in from its edge; what stands above a tower's deck)
 const TREES = { oak: 1, fruit: 1, pear: 1, cherry: 1, swampTree: 1, palm: 1, pine: 1 };   // (what a parrot perches in)
 const HERON = { stand: [8, 30], step: [0.6, 2.5], strike: [20, 60], land: 18 };
 const SHORE = { [B.SWAMP]: 1, [B.MEADOW]: 1, [B.FOREST]: 1, [B.PINES]: 1 };   // (the land a heron's shallows may be beside: never a beach)
@@ -69,7 +73,7 @@ const soar = {
     F.list.push({ id: ++F.n, small: true, kind, mode: K.mode, x: wrapX(x + Math.cos(ang) * R), y: y + Math.sin(ang) * R, z: alt, base: gnd, gnd, gT: 0,
       lx: x, ly: y, ca: Math.random() * 6.28, ang, R, dir: Math.random() < 0.5 ? 1 : -1, alt, altT: within(EAGLE.newAlt),
       st: 'soar', yaw: 0, pitch: 0, roll: 0, wing: 0, flapT: within([4, 9]), flap: 0, sweep: 0,
-      hunt: within(EAGLE.hunt), prey: null, tx: 0, ty: 0, dT: 0, carry: 0, cry: within([3, 12]) });
+      hunt: within(EAGLE.hunt), prey: null, load: null, tx: 0, ty: 0, dT: 0, carry: 0, cry: within([3, 12]) });
   },
   step(F, a, dt, who, p) {
     const K = AVES2[a.kind];
@@ -122,8 +126,8 @@ const soar = {
     if (a.dT > EAGLE.abort || !F.far(a.tx, a.ty, EAGLE.people, who)) { this.pullUp(a); return; }   // (people near: it lets it be)
     const dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy), sp = Math.min(EAGLE.dive, 4 + l * 1.5);
     if (l < 0.7 && a.z < 1.2) {   // (the grab)
-      if (r) { const i = F.list.indexOf(r); if (i >= 0) { F.drop(i); a.carry = EAGLE.carry; } }
-      else a.carry = Math.random() < 0.4 ? EAGLE.carry : 0;
+      if (r) { const i = F.list.indexOf(r); if (i >= 0) { F.drop(i); a.carry = EAGLE.carry; a.load = 'rabbit'; } }
+      else if (Math.random() < 0.4) { a.carry = EAGLE.carry; a.load = 'fish'; }   // (load: what hangs from its claws, until it is out of sight: three/aves3d.js)
       this.pullUp(a); return;
     }
     const k = Math.min(1, sp * dt / Math.max(l, 1e-6)), down = Math.max(2, Math.min(24, (a.z - 0.4) / Math.max(0.2, l / sp)));
@@ -154,6 +158,29 @@ function perchOn(a, o) {
   const rr = k === 'palm' ? 0.5 : R * (0.6 + Math.random() * 0.4);
   a.px = wrapX(o.x + Math.cos(a.slot) * rr); a.py = o.y + Math.sin(a.slot) * rr; a.pz = z + (Math.random() - 0.5) * 0.4;
 }
+// How high what is built on a tile stands above the ground (m): a house's roof, its upper storey's, a tower; 0: nothing.
+// A roof's rise is reckoned from how far in from its edges the tile is (never less than what is drawn; world/roof.js)
+function builtTop(w, tx, ty) {
+  const T = w.towerOf?.(tx, ty);
+  if (T) return (T.h || TOWER.H) + ROOF_Y.tower;
+  if (!w.roofAt(tx, ty)) return 0;
+  const up = w.upperAt?.(tx, ty), S = up ? w.upper : w;
+  if (up && !S.roofAt(tx, ty)) return UP_H + 1;   // (a roof terrace and its railing)
+  let a = 1, b = 1, c = 1, d = 1;
+  while (a < ROOF_CAP && S.roofAt(tx + a, ty)) a++;
+  while (b < ROOF_CAP && S.roofAt(tx - b, ty)) b++;
+  while (c < ROOF_CAP && S.roofAt(tx, ty + c)) c++;
+  while (d < ROOF_CAP && S.roofAt(tx, ty - d)) d++;
+  return (up ? UP_H : 0) + ROOF_Y.wall + Math.max(Math.min(a, b), Math.min(c, d)) * ROOF_Y.level;
+}
+// The highest of it on a parrot's way (dx, dy: to where it goes, l m off), from under it to PARROT.ahead m on; not the last
+// metre (the tree it lands in may lean over a roof)
+function topAhead(F, a, dx, dy, l) {
+  const far = Math.min(PARROT.ahead, l - 1);
+  let top = 0;
+  for (let s = 0; s <= far; s += 1) top = Math.max(top, builtTop(F.world, Math.floor(wrapX(a.x + dx / l * s)), Math.floor(a.y + dy / l * s)));
+  return top;
+}
 const perch = {
   // A flock in a warm wood's tree near (x, y): macaws or amazons (one kind each flock)
   spawn(F, kind, K, x, y, force) {
@@ -166,7 +193,7 @@ const perch = {
     const f = { n: 0, tree: o, gen: 1, t: within(PARROT.stay), sx: 0, sy: 0, scared: 0, leave: 0 }, sp = Math.random() < 0.5 ? 0 : 1, n = Math.round(within(K.group));
     for (let i = 0; i < n; i++) {
       const a = { id: ++F.n, small: true, kind, mode: K.mode, sp, flock: f, gen: 1, slot: Math.random() * 6.28, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0,
-        st: 'sit', yaw: Math.random() * 6.28, pitch: 0.75, wing: Math.random() * 6, delay: 0, turn: within([2, 8]), alt: within(K.alt), cry: within(K.cry) };
+        st: 'sit', yaw: Math.random() * 6.28, pitch: 0.75, wing: Math.random() * 6, delay: 0, turn: within([2, 8]), alt: within(K.alt), cry: within(K.cry), top: 0, topT: 0 };
       perchOn(a, o); a.x = a.px; a.y = a.py; a.z = a.pz;
       f.n++; F.list.push(a);
     }
@@ -180,7 +207,7 @@ const perch = {
     if (a.gen !== f.gen) { a.gen = f.gen; a.delay = Math.random() * PARROT.delay; a.alt = within(K.alt); if (f.tree) perchOn(a, f.tree); else { a.px = f.hx; a.py = f.hy; a.pz = a.alt; } if (f.scared > 0) a.cry = Math.min(a.cry, Math.random() * 0.8); }
     if ((a.cry -= dt) <= 0) { a.cry = within(K.cry) * (a.st === 'sit' ? 1 : 0.4); call(F, a, p, K, 'parrot', f.scared > 0, a.st === 'sit' ? 0.3 : 0.5); }
     if (a.st === 'sit') {
-      if (a.px !== a.x || a.py !== a.y) { if ((a.delay -= dt) <= 0) a.st = 'fly'; return; }
+      if (a.px !== a.x || a.py !== a.y) { if ((a.delay -= dt) <= 0) { a.st = 'fly'; a.topT = 0; } return; }
       if ((a.turn -= dt) <= 0) { a.turn = within([2, 8]); a.yaw += (Math.random() - 0.5) * 2; }   // (looking about, sidling)
       return;
     }
@@ -190,9 +217,11 @@ const perch = {
       if (!f.tree) { f.hx = wrapX(f.hx + Math.sin(a.yaw) * 40); f.hy += Math.cos(a.yaw) * 40; f.gen++; return; }   // (flying off: on and on)
       a.x = a.px; a.y = a.py; a.z = a.pz; a.st = 'sit'; a.pitch = 0.75; return;
     }
-    const sp = Math.min(K.fly, 0.8 + l * 1.6), k = l > 1e-6 ? Math.min(1, sp * dt / l) : 1;
+    // (a house on its way: it goes up over it, and hangs back while it is still lower than that)
+    if ((a.topT -= dt) <= 0) { a.topT = PARROT.look; a.top = l > 1 ? topAhead(F, a, dx, dy, l) : 0; }
+    const over = a.top && l > 1 ? a.top + PARROT.clear : 0, sp = Math.min(K.fly, 0.8 + l * 1.6) * (a.z < over - 2 ? PARROT.hold[1] : a.z < over - 0.3 ? PARROT.hold[0] : 1), k = l > 1e-6 ? Math.min(1, sp * dt / l) : 1;
     a.x = wrapX(a.x + dx * k); a.y += dy * k;
-    const want = l > 5 ? Math.max(a.pz, a.alt) : a.pz, vz = Math.max(-3, Math.min(4, (want - a.z) * 2));
+    const want = Math.max(l > 5 ? Math.max(a.pz, a.alt) : a.pz, over), vz = Math.max(-3, Math.min(4, (want - a.z) * 2));
     a.z += vz * dt;
     if (l > 0.05) a.yaw = Math.atan2(dx, dy);
     a.pitch = Math.max(-0.3, Math.min(0.4, vz * 0.1));
