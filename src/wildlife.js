@@ -236,7 +236,7 @@ export class Wildlife {
   // (herds.js waterOf) A herd drinks at a dell's pond nearer than its water: the ground's version (-1: the dells off), and the
   // nearest bank within max m of a point
   pondHook() {
-    return { v: () => (this.game.dells?.on ? this.world?.groundV ?? 0 : -1), bank: (p, max) => this.pondBank(p[0], p[1], KINDS.ciervo, max) };
+    return { v: () => (this.game.dells?.on ? this.game.dells.waterV : -1), bank: (p, max) => this.pondBank(p[0], p[1], KINDS.ciervo, max) };
   }
   // Where the ones taken of each cell are written: d.game of its first chunk (only whoever runs the world writes it)
   storeOf() {
@@ -566,8 +566,8 @@ export class Wildlife {
   // takes its banks with it)
   pondBanks(D, d) {
     let banks = POND_BANKS.get(d);
-    if (banks) return banks;
-    banks = [];
+    if (banks?.ver === d.pond.ver) return banks;   // (until its level or its dug bed change)
+    banks = []; banks.ver = d.pond.ver;
     const lv = d.pond.lv, L = d.R * d.e;
     for (let a = 0; a < 8; a++) {
       const ca = Math.cos(a * TAU / 8), sa = Math.sin(a * TAU / 8), u = ca * d.e, v = sa;

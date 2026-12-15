@@ -3,8 +3,9 @@
 // (terrain.js waterMaterial: no foam, the colour and the clearness by the depth per vertex, the bank mirrored by the shore
 // per vertex), on spokes from the middle of the dell out a little past where its floor comes out of the water: the material
 // drops what is over dry ground (depth <= 0), so the shoreline follows the ground between two rings.
-// Looked at every LOOK s, the ponds within REACH m of the player; a sheet is made once per dell and dropped when it goes
-// out of reach or its dell is dropped (a road came onto it).
+// Looked at every LOOK s, the ponds within REACH m of the player; a sheet is made once per dell, again when its level or its
+// dug bed change (d.pond.ver; one sheet a frame, the old one stays till then), and dropped when it goes out of reach or its
+// dell is dropped (a road came onto it). One with tiles dug or filled in it is made of tiles instead (makeDug).
 // Frozen over (dells.js pondFrozen: the last two days freezing there), the same sheet takes the ice's look instead (the ice
 // land's own colour, biomes.js B.ICE, a little glossy and opaque): what is over dry ground stays under the ground's mesh.
 // The holes broken in it (dells.js pondHoles: needs.js chipIce) on it: a dark disc of open water each, in a ring of crushed
@@ -33,10 +34,14 @@ export class PondFx {
     this.more = false;            // (…and another one waits: looked at again in the next frame)
     this.visit = d => {           // (each's callback, made once: no closure per look)
       if (!d.pond) return;
+      const ver = d.pond.ver;
       let m = this.sheets.get(d);
-      if (!m) {
-        if (this.made) { this.more = true; return; }
-        m = this.make(this.D, d); this.sheets.set(d, m); this.group.add(m); this.made = true;
+      if (!m || m.userData.ver !== ver) {
+        if (!this.made) {
+          if (m) this.drop(d, m);
+          m = d.pond.digs() ? this.makeDug(this.D, d) : this.make(this.D, d);
+          m.userData.ver = ver; this.sheets.set(d, m); this.group.add(m); this.made = true;
+        } else { this.more = true; if (!m) return; }
       }
       m.userData.seen = this.seen;
       const frozen = pondFrozen(this.game, d), mat = frozen ? this.ice() : this.view.terrain.water.pool;
@@ -115,6 +120,55 @@ export class PondFx {
         idx[k++] = a0; idx[k++] = b0; idx[k++] = a1; idx[k++] = a1; idx[k++] = b0; idx[k++] = b1;
       }
     }
+    return this.sheet(d, lv, pos, nor, depth, shore, idx);
+  }
+  // The same with tiles dug or filled in it (Pond.digs): by tiles, each with its own corners, for the depth to change at once
+  // at a dug one's walls: a dug one flat and at one depth, a natural one in 2 × 2 (its heights on a grid of half metres, each
+  // asked once). Only those with water; none over a filled one that comes out of it. The bank (shore) by the waterline along
+  // the spokes, as make's
+  makeDug(D, d) {
+    const lv = d.pond.lv, bank = Math.min(4, Math.max(0.3, d.pond.rim - lv)), L = d.R * d.e;
+    const qws = new Float32Array(SPOKES);
+    let far = 0;
+    for (let a = 0; a < SPOKES; a++) {
+      const u = Math.cos(a * 2 * Math.PI / SPOKES) * d.e, v = Math.sin(a * 2 * Math.PI / SPOKES);
+      const ox = (u * d.c - v * d.s) * d.R, oy = (u * d.s + v * d.c) * d.R;
+      let qw = STEP;
+      while (qw < 0.98 && D.groundIn(d, d.x + ox * qw, d.y + oy * qw, true) < lv) qw += STEP;
+      qws[a] = qw; far = Math.max(far, qw);
+    }
+    const x0 = Math.floor(d.x - L), y0 = Math.floor(d.y - L), nx = Math.ceil(d.x + L) - x0, ny = Math.ceil(d.y + L) - y0, W = nx * 2 + 1;
+    const H = new Float32Array(W * (ny * 2 + 1)).fill(NaN);   // (the depth over the natural ground at each half metre)
+    const deep = (i, j) => { const k = j * W + i; return Number.isNaN(H[k]) ? (H[k] = lv - D.groundIn(d, x0 + i / 2, y0 + j / 2, true)) : H[k]; };
+    const pos = [], depth = [], shore = [], idx = [], reach = far + 1 / d.R;
+    const vert = (x, y, dp) => {
+      const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, r = Math.hypot(dx, dy), q = Math.hypot(u, v) / d.R;
+      const a = ((Math.atan2(v, u) / (2 * Math.PI) + 1) % 1) * SPOKES, i = Math.floor(a) % SPOKES, f = a - Math.floor(a), qw = qws[i] * (1 - f) + qws[(i + 1) % SPOKES] * f;
+      pos.push(dx, 0, dy); depth.push(dp);
+      shore.push(q > 1e-6 ? Math.max(0, (qw - q) * r / q) : d.R, r > 1e-6 ? -dx / r : 0, r > 1e-6 ? -dy / r : 0, bank);
+    };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const tx = x0 + i, ty = y0 + j, h = D.dugIn(d, tx, ty), at = depth.length;
+      if (h !== undefined) {
+        if (h >= lv) continue;
+        vert(tx, ty, lv - h); vert(tx + 1, ty, lv - h); vert(tx, ty + 1, lv - h); vert(tx + 1, ty + 1, lv - h);
+        idx.push(at, at + 2, at + 1, at + 1, at + 2, at + 3);   // (facing up, as make's)
+        continue;
+      }
+      const dx = tx + 0.5 - d.x, dy = ty + 0.5 - d.y;
+      if (Math.hypot((dx * d.c + dy * d.s) / d.e, -dx * d.s + dy * d.c) > reach * d.R) continue;   // (past the waterline all round)
+      let wet = false;
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) if (deep(i * 2 + a, j * 2 + b) > 0) wet = true;
+      if (!wet) continue;
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) vert(tx + a / 2, ty + b / 2, deep(i * 2 + a, j * 2 + b));
+      for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = at + b * 3 + a; idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4); }
+    }
+    const n = depth.length, nor = new Float32Array(n * 3);
+    for (let v = 0; v < n; v++) nor[v * 3 + 1] = 1;
+    return this.sheet(d, lv, new Float32Array(pos), nor, new Float32Array(depth), new Float32Array(shore), n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx));
+  }
+  // The mesh of a sheet from its arrays
+  sheet(d, lv, pos, nor, depth, shore, idx) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));

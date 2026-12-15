@@ -16,6 +16,9 @@
 // walked stay dry. Drawn by three/ponds3d.js (the water's own 'charca' material) and drunk from or filled at through needs.js
 // (pondDepth: still water, as the village pond's). Not yet in the world's waterDepth (wading, fishing, boats, the animals):
 // the world's water stands at WATER_Y everywhere, and a pond's level is its own.
+// Its level follows the weather there (pondShift: up to WET_M over what it was decided at after rainy days, down to DRY_M under
+// it in a dry, hot spell, its edges dry), from the date and the past days' weather alone (nothing saved), once a game day per
+// pond; and its bed is the ground as dug or filled with the spade (Pond.digs). Everything reads them here: d.pond.lv, groundIn.
 // In a shared world (a guest, or a server's world) there are none yet: r is the host's own. While others play in the host's
 // world (live.joined) they are off too, like the mesas, so host and guests stand on the same ground (dellR is not shared yet).
 // A cell, once decided, sticks (so no ground rises or sinks under the player's eyes when the landmarks are hunted a few seconds
@@ -54,6 +57,13 @@ const DEEP = 1.6;
 const PUDDLE_M = [0.35, 0.8];     // m of water over the lowest of the floor (the least and the most)
 const FREEBOARD = 0.5;            // m from the water up to the lowest of the rim, at least
 const MIN_POND = 0.2;             // m of water at its deepest, at least (less: no pond)
+const WET_M = 0.15, DRY_M = 0.25; // m a pond's level rises at most over the one it was decided at, and falls at most under it
+const LEFT_M = 0.12;              // m of water left at its deepest in the worst drought (or it would be gone)
+const PAST = 24, EASE = 0.9;      // days of weather looked back at, and how much of their change is left a day later (springs, seepage)
+// m a day of each kind of weather brings (its slopes drain to it; half from the morning's, half from the afternoon's)
+const RAIN_M = { lluvia: 0.035, tormenta: 0.07, granizo: 0.07, aguanieve: 0.03, nieve: 0.012 };
+// m a clear day dries per °C of its mean over DRY_C (a grey one, half; a rainy one, none)
+const DRY_K = 0.0019, DRY_C = 4.5;
 const CL = {};                    // (climate's out: no object per dell)
 export const cellKey = (ix, iy) => (ix + 5e5) * 1e6 + iy + 5e5;   // (a number: no string made per height asked)
 // The relief at (x, y) with the dells and the mesas (mesas.js), as the mesh has it (for what reads gen.groundAt: the animals, the
@@ -98,6 +108,72 @@ export function prefetch(L, x, y, n, CELL_M, now) {
 }
 // The ground in dell d at (x, y) (as padTo lays it; the dell alone: nothing else is let onto it)
 const groundIn = (d, gen, x, y) => dip(d, x, y, gen.groundAt(x, y));
+// The bed of dell d's pond at (x, y): as groundIn, or the height its tile was dug or filled to
+function bedIn(d, gen, x, y) {
+  const g = d.pond?.digs(), h = g ? g.get(digKey(d, Math.floor(x), Math.floor(y))) : undefined;
+  return h !== undefined ? h : groundIn(d, gen, x, y);
+}
+// (a tile near dell d as a number: no string per look)
+const digKey = (d, tx, ty) => (ty - Math.floor(d.y) + 64) * 256 + tx - Math.floor(d.x) + 64;
+// How far the level of a pond at (x, y) is on a game day from the one it was decided at, in m: the rain and the drying of the
+// PAST days before it, oldest first, each day's change fading after it (EASE). A freezing day changes nothing (under its
+// ice); the days before the game began (0 and earlier) count for nothing, so a new game starts at the ponds' own level.
+const WX = {};                    // (fieldAt's out: no object per day)
+function pondShift(game, day, x, y) {
+  const F = game.farm, M = game.days.more;
+  let s = 0;
+  for (let q = Math.max(1, day - PAST); q < day; q++) {
+    const mean = F.fieldAt(q, x, y, WX).mean;
+    if (mean <= ICE_C) continue;
+    const am = M ? M.weatherAt(q, 8, x, y) : WX.weather, pm = M ? M.weatherAt(q, 17, x, y) : am;
+    const rain = ((RAIN_M[am] || 0) + (RAIN_M[pm] || 0)) / 2;
+    s = s * EASE + rain;
+    if (!rain) s -= Math.max(0, mean - DRY_C) * DRY_K * ((am === 'sol' ? 0.5 : 0.25) + (pm === 'sol' ? 0.5 : 0.25));
+    s = Math.max(-DRY_M, Math.min(WET_M, s));
+  }
+  return s;
+}
+// A dell's pond: base (m: the level it was decided at), floor (m: the lowest of the dell's floor), rim (m: the lowest of its
+// rim); lv (m: its water's level today, worked out once per game day) and ver (goes up when its level or its dug bed change:
+// for what is kept of it, the sheet and the banks)
+class Pond {
+  constructor(D, d, base, floor, rim) {
+    this.D = D; this.d = d; this.base = base; this.floor = floor; this.rim = rim;
+    this.now = base; this.day = NaN;
+    this.dug = null; this.dugSig = 0; this.digV = -1; this.digW = null;
+    this.v = 0;
+  }
+  get lv() {
+    const day = this.D.game.farm?.today;
+    if (day !== this.day && Number.isFinite(day)) {
+      this.day = day;
+      const lv = Math.max(this.floor + LEFT_M, this.base + pondShift(this.D.game, day, this.d.x, this.d.y));
+      if (lv !== this.now) { this.now = lv; this.v++; }
+    }
+    return this.now;
+  }
+  get ver() { this.lv; this.digs(); return this.v; }
+  // The tiles dug or filled in its dell: digKey → the height of their ground, or null (none). Looked at again when something is
+  // dug somewhere (world.digV). One dug across the oval's edge stays as dry ground (the water ends at the oval); one filled
+  // counts always
+  digs() {
+    const w = this.D.world;
+    if (w && (w.digV !== this.digV || w !== this.digW)) {
+      this.digV = w.digV; this.digW = w; this.dug = null;
+      const d = this.d, L = d.R * d.e;
+      let sig = 0;
+      if (w.digChunks?.size) for (const [tx, ty, h] of w.digList(Math.floor(d.x - L), Math.floor(d.y - L), Math.ceil(d.x + L), Math.ceil(d.y + L))) {
+        const n = inside(d, tx, ty) + inside(d, tx + 1, ty) + inside(d, tx, ty + 1) + inside(d, tx + 1, ty + 1);
+        if (!n || (n < 4 && h < groundIn(d, w.gen, tx + 0.5, ty + 0.5))) continue;
+        const k = digKey(d, tx, ty);
+        (this.dug ||= new Map()).set(k, h);
+        sig = (sig + Math.imul(k * 4096 + Math.round(h * 100) + 2048, 2654435761)) | 0;   // (a sum: in any order)
+      }
+      if (sig !== this.dugSig) { this.dugSig = sig; this.v++; }
+    }
+    return this.dug;
+  }
+}
 // Is (x, y) inside dell d's oval?
 function inside(d, x, y) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c;
@@ -261,7 +337,7 @@ export class Dells {
     if (distOf(x, y, CENTER.x, CENTER.y) - L >= this.pr) d.pond = this.pondFor(d, wi, iy, sd, gen);
     return d;
   }
-  // A dell's pond, or null: { lv (m: its water's level), floor (m: the lowest of the floor), rim (m: the lowest of the rim) }
+  // A dell's pond (Pond), or null
   pondFor(d, wi, iy, sd, gen) {
     if (ihash(wi, iy, sd + 8) >= (d.soft ? POND_WIDE : POND_SINK)) return null;
     if (d.soft && gen.groundAt(d.x, d.y) * d.k < DEEP) return null;
@@ -277,7 +353,7 @@ export class Dells {
       rim = Math.min(rim, gen.groundAt(d.x + ox * d.R, d.y + oy * d.R), groundIn(d, gen, d.x + ox * d.R * 0.85, d.y + oy * d.R * 0.85));
     }
     const want = PUDDLE_M[0] + ihash(wi, iy, sd + 9) * (PUDDLE_M[1] - PUDDLE_M[0]), lv = Math.min(floor + want, rim - FREEBOARD);
-    return lv - floor >= MIN_POND ? { lv, floor, rim } : null;
+    return lv - floor >= MIN_POND ? new Pond(this, d, lv, floor, rim) : null;
   }
   // The dell with a pond whose oval holds (x, y), or null (a dell keeps inside its own cell: only that cell's)
   pondOf(x, y) {
@@ -288,10 +364,14 @@ export class Dells {
   // How deep a dell's pond is at (x, y), in m (0: none there, or dry ground on its banks)
   pondDepth(x, y) {
     const d = this.pondOf(x, y), gen = this.world?.gen;
-    return d && gen ? Math.max(0, d.pond.lv - groundIn(d, gen, x, y)) : 0;
+    return d && gen ? Math.max(0, d.pond.lv - bedIn(d, gen, x, y)) : 0;
   }
-  // (three/ponds3d.js) The ground under a pond's water at (x, y), as the mesh has it
-  groundIn(d, x, y) { const gen = this.world?.gen; return gen ? groundIn(d, gen, x, y) : 0; }
+  // (three/ponds3d.js) The ground under a pond's water at (x, y), as the mesh has it: dug and filled too, or not (raw)
+  groundIn(d, x, y, raw = false) { const gen = this.world?.gen; return gen ? (raw ? groundIn : bedIn)(d, gen, x, y) : 0; }
+  // (three/ponds3d.js) The height the tile (tx, ty) was dug or filled to in dell d's pond, or undefined (as it was)
+  dugIn(d, tx, ty) { return d.pond.digs()?.get(digKey(d, tx, ty)); }
+  // (herds.js, through wildlife.js) Goes up when some pond may have changed: a cell decided, the ground dug, a new day's level
+  get waterV() { const w = this.world; return (w?.groundV ?? 0) + (w?.digV ?? 0) + Math.max(0, this.game.farm?.today || 0); }
   padTo(x, y, h) {
     if (!this.on) return h;
     const d = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));
@@ -334,7 +414,7 @@ export class Dells {
       const d = this.cell(cx + i, cy + j, true), dd = d ? Math.hypot(d.x - x, d.y - y) : Infinity;
       if (dd < bd) { bd = dd; best = d; }
     }
-    return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, pond: best.pond ? +(best.pond.lv - best.pond.floor).toFixed(2) : 0, far: Math.round(bd) } : null;
+    return best ? { x: Math.round(best.x), y: Math.round(best.y), R: Math.round(best.R), k: +best.k.toFixed(2), sinkhole: !best.soft, pond: best.pond ? +(best.pond.lv - best.pond.floor).toFixed(2) : 0, shift: best.pond ? +(best.pond.lv - best.pond.base).toFixed(3) : 0, far: Math.round(bd) } : null;
   }
 }
 
