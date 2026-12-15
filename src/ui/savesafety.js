@@ -52,14 +52,14 @@ function paintNotices() {
 }
 
 // El aviso de que no se guarda en GitHub (st: Profile.syncState()), con el motivo y qué hacer
-export function syncNoticeText(st, { admin = false, adminName = 'el admin', user = '' } = {}) {
+export function syncNoticeText(st, { admin = false, adminName = t('save.the_admin'), user = '' } = {}) {
   if (!st) return null;
   const who = admin ? 'admin' : 'user', kind = ['offline', 'expired', 'denied', 'limit'].includes(st.kind) ? st.kind : 'other';
   const why = kind === 'other' ? (st.message || t('save.why.other')).replace(/\.$/, '') : t(`save.why.${kind}${kind === 'expired' || kind === 'denied' ? '.' + who : ''}`, { admin: adminName, user });
   return t(st.what === 'world' ? 'save.sync.world' : 'save.sync.game', { when: when(st.since), why });
 }
 // El aviso de que el permiso de guardado va a caducar (at: cuándo), o null si falta más de una semana
-export function expiryNoticeText(at, { admin = false, adminName = 'el admin', user = '' } = {}) {
+export function expiryNoticeText(at, { admin = false, adminName = t('save.the_admin'), user = '' } = {}) {
   if (!at) return null;
   const left = at - Date.now();
   if (left > EXPIRY_WARN) return null;

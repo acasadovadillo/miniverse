@@ -59,7 +59,7 @@ async function call(token, method, path, body) {
   if (body) headers['Content-Type'] = 'application/json';
   const text = body && JSON.stringify(body);
   let res;
-  try { res = await timedFetch(API + path, { method, headers, body: text, cache: 'no-store' }, timeoutFor(text?.length)); } catch (e) { throw e?.timeout ? e : Object.assign(new Error('No hay conexión con GitHub.'), { kind: 'offline' }); }
+  try { res = await timedFetch(API + path, { method, headers, body: text, cache: 'no-store' }, timeoutFor(text?.length)); } catch (e) { throw e?.timeout ? e : Object.assign(new Error(t('github.offline')), { kind: 'offline' }); }
   const exp = token && res.headers.get('github-authentication-token-expiration');
   const at = exp ? expiryTime(exp) : NaN;
   if (Number.isFinite(at)) expiries.set(token, at);
@@ -71,8 +71,7 @@ async function call(token, method, path, body) {
 const failure = res => {
   const limited = (res.status === 403 || res.status === 429) && (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after'));
   const kind = res.status === 401 ? 'expired' : limited || res.status === 429 ? 'limit' : res.status === 403 || res.status === 404 ? 'denied' : 'other';
-  const text = { expired: 'GitHub no acepta el token (¿ha caducado?).', limit: 'GitHub ha limitado las peticiones por un rato.', denied: 'El token no tiene permiso para ese repositorio.' }[kind] || `GitHub ha respondido con un error (${res.status}).`;
-  return Object.assign(new Error(text), { kind, status: res.status });
+  return Object.assign(new Error(t(`github.error.${kind}`, { status: String(res.status) })), { kind, status: res.status });
 };
 
 // Un archivo: { bytes, sha } o null si no existe. ref: el commit del que se quiere (por omisión, el de ahora)
@@ -83,7 +82,7 @@ export async function getFile(token, repo, path, ref = null) {
   const info = await bodyOf(res, 'json');
   // (los de más de 1 MB no traen el contenido: se pide aparte, tal cual)
   if (!info.content && info.size) {
-    const raw = await timedFetch(`${API}/repos/${OWNER}/${repo}/git/blobs/${info.sha}`, { headers: { Accept: 'application/vnd.github.raw+json', ...(token && { Authorization: `Bearer ${token}` }) }, cache: 'no-store' }, timeoutFor(info.size)).catch(e => { throw e?.timeout ? e : Object.assign(new Error('No hay conexión con GitHub.'), { kind: 'offline' }); });
+    const raw = await timedFetch(`${API}/repos/${OWNER}/${repo}/git/blobs/${info.sha}`, { headers: { Accept: 'application/vnd.github.raw+json', ...(token && { Authorization: `Bearer ${token}` }) }, cache: 'no-store' }, timeoutFor(info.size)).catch(e => { throw e?.timeout ? e : Object.assign(new Error(t('github.offline')), { kind: 'offline' }); });
     if (!raw.ok) throw failure(raw);
     return { bytes: new Uint8Array(await bodyOf(raw, 'arrayBuffer')), sha: info.sha };
   }
@@ -108,7 +107,7 @@ export async function putFile(token, repo, path, bytes, message, sha) {
     if (res.ok) return (await bodyOf(res, 'json')).content.sha;
     if (res.status !== 409 && res.status !== 422) throw failure(res);
   }
-  throw Object.assign(new Error('No se ha podido guardar en GitHub (el archivo ha cambiado mientras tanto).'), { kind: 'other' });
+  throw Object.assign(new Error(t('github.changed')), { kind: 'other' });
 }
 
 export async function deleteFile(token, repo, path) {
@@ -136,6 +135,6 @@ export async function readAccounts(token = null) {
   } catch {
     const res = await timedFetch(`accounts.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
     if (res?.ok) return { data: await bodyOf(res, 'json'), sha: undefined };
-    throw new Error('No se ha podido leer la lista de cuentas. Prueba dentro de un rato.');
+    throw new Error(t('github.no_accounts'));
   }
 }

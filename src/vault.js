@@ -3,6 +3,8 @@
 // clave se cifran su partida, en el archivo <usuario>-miniverse-data.enc, y su token de guardado. Las
 // contraseñas y los tokens nunca se guardan tal cual.
 // Formato del archivo: "MVENC1" + sal (16 bytes) + iv (12 bytes) + el JSON de la partida cifrado.
+import { t } from './i18n.js';
+
 const MAGIC = new TextEncoder().encode('MVENC1');
 const ITERATIONS = 310000;
 
@@ -23,7 +25,7 @@ export async function encryptText(key, text) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return { iv: toB64(iv), data: toB64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text)))) };
 }
-export async function decryptText(key, box, wrong = 'Contraseña incorrecta.') {
+export async function decryptText(key, box, wrong = t('vault.wrong_password')) {
   try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data))); } catch { throw new Error(wrong); }
 }
 
@@ -37,11 +39,12 @@ export async function seal(key, salt, data) {
 }
 export const isVault = bytes => bytes.length > MAGIC.length + 28 && MAGIC.every((v, i) => bytes[i] === v);
 const sameSalt = (bytes, salt) => salt.every((v, i) => v === bytes[MAGIC.length + i]);
+// (code says why, whatever the language: accounts.js tells the player with it)
 export async function unseal(bytes, key, salt) {
-  if (!isVault(bytes)) throw new Error('Ese archivo no tiene datos cifrados de Miniverse.');
-  if (salt && !sameSalt(bytes, salt)) throw new Error('Ese archivo es de otra cuenta.');
+  if (!isVault(bytes)) throw Object.assign(new Error(t('vault.no_data')), { code: 'no_data' });
+  if (salt && !sameSalt(bytes, salt)) throw Object.assign(new Error(t('vault.other_account')), { code: 'other_account' });
   const iv = bytes.slice(MAGIC.length + 16, MAGIC.length + 28);
-  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, bytes.slice(MAGIC.length + 28)))); } catch { throw new Error('No se puede abrir ese archivo con tu contraseña.'); }
+  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, bytes.slice(MAGIC.length + 28)))); } catch { throw Object.assign(new Error(t('vault.cannot_open')), { code: 'password' }); }
 }
 
 // Código de invitación: 12 letras y números fáciles de dictar (sin 0/O ni 1/I/L), en tres grupos

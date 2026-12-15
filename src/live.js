@@ -460,11 +460,11 @@ export class Live {
   }
   // Lo que manda el propio servidor desde su terminal
   fromServer(m) {
-    if (m.t === 'say') { this.say?.(`[Servidor] ${m.text}`, 'say'); hud.toast(`[Servidor] ${m.text}`, 'net'); }
-    else if (m.t === 'save') { this.say?.(Profile.server ? 'Guardando el mundo…' : 'El servidor guarda: guardando la partida…', 'sys'); this.onServerSave?.(); }
+    if (m.t === 'say') { const said = t('live.server_says', { text: String(m.text) }); this.say?.(said, 'say'); hud.toast(said, 'net'); }
+    else if (m.t === 'save') { this.say?.(Profile.server ? 'Guardando el mundo…' : t('live.server_saving'), 'sys'); this.onServerSave?.(); }
     else if (m.t === 'need') { if (Profile.admin) this.giveKeys(); }
     else if (m.t === 'servers') { this.serverConns = new Set(m.ids || []); for (const [c, p] of this.peers) if (p.server && !this.serverConns.has(c)) p.server = false; }
-    else if (m.t === 'autosave') { this.game.worldSaving = !!m.on; this.say?.(m.on ? 'El servidor vuelve a guardar el mundo.' : 'El servidor ha dejado de guardar el mundo (/save-off).', 'sys'); }
+    else if (m.t === 'autosave') { this.game.worldSaving = !!m.on; this.say?.(t(m.on ? 'live.autosave_on' : 'live.autosave_off'), 'sys'); }
     else if (m.t === 'idle') this.idleMinutes = m.minutes || 0;
     else if (m.t === 'cmd' || m.t === 'tps') this.onServerCmd?.(m);
     // /tp desde el terminal del servidor: a casa, o adonde está otro jugador (lo sabe tu juego)
@@ -563,7 +563,7 @@ export class Live {
         if (peer.entity) peer.entity.look = m.look;
         break;
       case 'chat':
-        if (m.say) this.say?.(`[${peer.name}] ${m.text}`, 'say');   // (/say de un op)
+        if (m.say) this.say?.(`[${peer.name}] ${m.k === 'reload' ? t('live.reload') : m.text}`, 'say');   // (/say de un op)
         else if (m.me) this.say?.(`* ${peer.name} ${m.text}`, 'me');   // (/me)
         else if (m.adv) this.say?.(t('live.adv', { name: peer.name, what: m.text }), 'say');   // (con announceAdvancements)
         else if (m.dm) this.say?.(t('live.dm', { name: peer.name, what: m.text }), 'dm');   // (/msg)
@@ -794,7 +794,7 @@ export class Live {
       else this.outdated(peer.v);
     } else if (cmp < 0 && peer.server && !this.toldServerOld && (Profile.admin || this.amOp)) {
       this.toldServerOld = true;
-      const text = `El mundo del servidor tiene una versión anterior del juego (${peer.v || 'sin número'}): escribe /update en el terminal del servidor para ponerlo al día (si no lo conoce, cierra multijugador.py y vuelve a abrirlo).`;
+      const text = t('live.server_old', { v: peer.v || t('live.no_version') });
       if (g.player) hud.toast(text, 'net'); else this.serverOld = text;
       this.changed();
     }
@@ -831,7 +831,7 @@ export class Live {
   tellOld(conn, peer) {
     if (peer.toldOld) return;
     peer.toldOld = true;
-    this.net.send({ t: 'chat', say: true, text: 'Hay una versión nueva del juego: recarga la página.' }, conn);
+    this.net.send({ t: 'chat', say: true, text: t('live.reload'), k: 'reload' }, conn);   // (k: whoever knows it reads it in their own language)
     if (Profile.server) this.say?.(`${peer.name} tiene una versión anterior del juego (${peer.v || 'sin número'}): no puede tocar el mundo hasta que recargue la página.`, 'sys');
   }
   // (el mundo del servidor lo cuenta en el terminal; como mucho, una vez cada medio minuto por jugador)
