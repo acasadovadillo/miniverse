@@ -7154,5 +7154,8 @@
  "keys.do.engine_kick": "Engine (on foot: kick)",
  "touch.kick": "Kick",
  "zones.no_kick": "You cannot kick with a broken leg",
- "zones.broke_arm_kick": "Your arm is broken: splint it (O). No punches with it, nor tools for two hands; you can still kick ({key})"
+ "zones.broke_arm_kick": "Your arm is broken: splint it (O). No punches with it, nor tools for two hands; you can still kick ({key})",
+ "fish.tug.ease": "Let go: the line is about to snap!",
+ "fish.tug.reel": "Too slack: reel in",
+ "fish.tug.run": "It's running: ease off"
 }

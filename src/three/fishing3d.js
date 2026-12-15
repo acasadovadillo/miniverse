@@ -20,6 +20,7 @@ const LEAP_S = 0.55;
 const from = new THREE.Vector3(), to = new THREE.Vector3(), dir = new THREE.Vector3(), Q = new THREE.Quaternion();
 const smooth = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const N = 10, LEN = 1.3, BUTT = 0.08, GUIDE_Y = [0.4, 0.75, 1.1], CURVE = new Float32Array((N + 1) * 2), AT = { up: 0 };   // (the rod: actors.js toolModel)
+const slackOf = ten => Math.max(0, 0.3 - ten) * 1.4;   // (m the line hangs in the fight by hand with so little tension on it)
 const HOW = { sag: 0, bend: 0 };
 const OUT = { x: 0, z: 0, y: 0, tilt: 0, bend: 0, sunk: false };   // (what bobAt says: reused)
 
@@ -65,7 +66,7 @@ export class FishingView {
       lure.add(new THREE.Mesh(glint, shine), new THREE.Mesh(vee, foam));
       line.visible = bobber.visible = lure.visible = false;
       fx.group.add(line, bobber, lure);
-      return { line, bobber, ball, lure, e: null, rod: null, seen: { phase: -1, at: 0, bite: 0, x: 0, y: 0 }, bendAt: 0 };
+      return { line, bobber, ball, lure, e: null, rod: null, seen: { phase: -1, at: 0, bite: 0, x: 0, y: 0, ten: 0 }, bendAt: 0 };
     });
     this.ripple = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.19, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0f4ff', transparent: true, opacity: 0.7, depthWrite: false }));
     this.ripple.visible = false;
@@ -106,7 +107,7 @@ export class FishingView {
     LV = Number.isFinite(s.lv) ? s.lv : WATER_Y;
     let x = s.bx, z = s.by, sag = Math.min(0.5, L * 0.07), bend = 0.03;
     o.x = o.z = o.tilt = 0; o.y = Math.sin(t * 3) * SETTLE * 0.7; o.sunk = false;
-    if (fight) { x = s.ex; z = s.ey; o.y = -0.1; o.sunk = true; sag = 0; bend = 0.28 + s.load * (0.4 + 0.4 * s.run) + 0.03 * Math.sin(t * 23); }
+    if (fight) { x = s.ex; z = s.ey; o.y = -0.1; o.sunk = true; sag = s.tug ? slackOf(s.ten) : 0; bend = (s.tug ? 0.1 + 0.18 * Math.min(1, s.ten * 2) : 0.28) + s.load * (0.4 + 0.4 * s.run) + 0.03 * Math.sin(t * 23); }
     else if (s.phase === 'bite') { bobAt(s.bite, s.bt, s.taps, s.pre, t); bend = o.bend; sag *= 0.7; }
     else if (s.nib > 0) { o.y -= 0.035 * Math.sin((s.nib / 0.3) * Math.PI); o.tilt = 0.12 * Math.sin(s.nib * 40); bend = 0.06; }
     const kind = Math.max(0, RIGS.indexOf(s.rig));
@@ -131,13 +132,17 @@ export class FishingView {
     const phase = fb[2], fresh = rig.e !== e || S.phase === -1;
     LV = WATER_Y;   // (no ponds in a shared world: dells.js)
     if (rig.e !== e) { if (rig.rod) this.bend(rig.rod, 0); rig.rod = null; rig.e = e; }
-    if (fresh || S.phase !== phase) { S.phase = phase; S.at = t; }
+    if (fresh || S.phase !== phase) { S.phase = phase; S.at = t; S.ten = 0.35; }
     const tx = fb[0] + off, tz = fb[1];
     if (fresh || Math.hypot(tx - S.x, tz - S.y) > 4) { S.x = tx; S.y = tz; } else { S.x += (tx - S.x) * 0.2; S.y += (tz - S.y) * 0.2; }
     const px = m.root.position.x, pz = m.root.position.z, L = Math.hypot(S.x - px, S.y - pz) || 1, b = t - S.at, o = OUT;
     let sag = Math.min(0.5, L * 0.07), bend = 0.03;
     o.x = o.z = o.tilt = 0; o.y = Math.sin(t * 3 + 1) * SETTLE * 0.7; o.sunk = false;
-    if (phase === 3) { o.y = -0.1; o.sunk = true; sag = 0; bend = 0.3 + 0.2 * fb[4] + 0.1 * Math.sin(t * 3.4); }
+    if (phase === 3) {
+      o.y = -0.1; o.sunk = true; sag = 0; bend = 0.3 + 0.2 * fb[4] + 0.1 * Math.sin(t * 3.4);
+      // (a game that sends the tension: the rod and the line as it says)
+      if (e.fk >= 0) { S.ten += (e.fk - S.ten) * 0.15; sag = slackOf(S.ten); bend = 0.12 + 0.85 * S.ten + 0.03 * Math.sin(t * 23); }
+    }
     else if (phase === 2) { const bite = BITE_IDS[fb[3]] || 'dip'; bobAt(bite, b, 4, bite === 'taps' ? 1.6 : BITES[bite].pre, t); bend = o.bend; }
     if (e.fg) { const q = this.other(e.fg, phase === 3 ? 'fight' : phase === 2 ? 'bite' : 'wait', BITE_IDS[fb[3]], sag, bend, 0, t); sag = q.sag; bend = q.bend; }
     const dx = (S.x - px) / L, dz = (S.y - pz) / L, x = S.x - dz * o.x, z = S.y + dx * o.x, tip = this.rodOf(rig, m.hand);

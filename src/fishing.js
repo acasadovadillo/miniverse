@@ -71,9 +71,33 @@ export const kgText = kg => fmt.num(kg, { maximumFractionDigits: kg < 1 ? 2 : 1 
 // P(the line breaks) for what the fish pulls over what it holds (o)
 export const breakP = o => (o <= 0.8 ? 0 : o <= 2.5 ? (o - 0.8) * 0.22 : Math.min(0.92, 0.374 + (o - 2.5) * 0.25));
 export const fightS = (kg, pull) => clamp(1.5 + 2.2 * Math.sqrt(kg) * pull, 1.5, 22);
-// The fight by hand: the tension it starts at, under which the line is slack (and the s it may stay so, a little more with
-// the skill), the s it can stay at the top before it snaps, and the s after which a fish never reeled in gets off
-export const TUG = { start: 0.35, low: 0.15, slack: 2.4, top: 0.3, max: 40 };
+// The fight by hand: the tension it starts at; under low the line is slack (and the s it may stay so, a little more with the
+// skill); over red, the s of it in all the line takes (easing off mends it, at mend a second); and the s after which a fish
+// never brought in gets off
+export const TUG = { start: 0.35, low: 0.15, slack: 3.2, red: 0.85, snap: 1.2, mend: 1.5, max: 75 };
+// What a fish is on this line (o: its pull over what the line holds): str, how hard it runs; dead, the weight it hangs on
+// the line even without running (over twice what the line holds: it has to be pumped in); haul, the s of reeling it takes
+export const tugOf = (kg, pull, o) => ({ str: clamp(0.2 + 0.6 * Math.sqrt(o), 0.2, 1.4), dead: clamp((o - 2) * 0.06, 0, 0.3), haul: clamp(2.4 + 2.6 * Math.sqrt(kg) * pull, 2.4, 13) });
+// A step of it, pure: the tension goes towards where the reel and the run take it, quicker up than down. It tires with the
+// line tight, and its runs get weaker and rarer; on a slack line it gets its breath back. True: a run begins
+export function tugStep(s, dt, reel, fast = 1) {
+  let starts = false;
+  if (s.burst > 0) s.burst -= dt;
+  else if ((s.gap -= dt) <= 0) {
+    starts = true;
+    s.burst = (0.6 + Math.random() * 0.8) * (0.7 + 0.4 * s.str);
+    s.power = (0.7 + 0.3 * Math.random()) * (1 - 0.6 * s.tired);
+    s.gap = 1.5 - 0.5 * s.str + 1.8 * s.tired + Math.random() * 1.3;
+  }
+  s.run += ((s.burst > 0 ? s.power : 0) - s.run) * Math.min(1, dt * 6);
+  const pull = s.run * s.str, to = reel ? 0.5 + 0.1 * s.str + s.dead + 1.05 * pull : 0.55 * pull;
+  s.ten = clamp(s.ten + (to - s.ten) * Math.min(1, dt * (to > s.ten ? 3 : 1.6)), 0, 1);
+  s.tired = clamp(s.tired + dt * (s.ten < TUG.low ? -0.08 : (0.4 + s.ten) / (s.haul * 1.8)), 0, 1);
+  s.got = clamp(s.got + dt * (reel ? (1 - Math.min(1, s.run * 1.1)) * fast / s.haul : 0) - dt * 0.04 * pull, 0, 1);
+  s.over = s.ten > TUG.red ? s.over + dt : Math.max(0, s.over - dt * TUG.mend);
+  s.slack = s.ten < TUG.low ? s.slack + dt : Math.max(0, s.slack - dt);
+  return starts;
+}
 
 export class Fishing {
   constructor(game) {
@@ -353,34 +377,21 @@ export class Fishing {
     if (!apagada('forcejeo')) this.tugStart(s, o);
     Audio.splash(); this.game.gather.chips(s.bx, s.by, 'water', 8);
   }
-  // By hand: str, how hard it pulls (its weight over the line; a boot hardly at all); ten, the tension (0-1); got, how much
-  // of the way in (0-1); its runs, burst s long with power, gap s apart (the strong ones run more often)
+  // By hand: ten, the tension (0-1); got, how much of the way in (0-1); tired (0-1); its runs, burst s long with power, gap s
+  // apart; over and slack, the s in the red and slack (tugOf, tugStep)
   tugStart(s, o) {
-    const str = s.find ? 0.1 : clamp(0.15 + 0.6 * o, 0.15, 1.4);
-    Object.assign(s, { tug: true, str, ten: TUG.start, got: 0, slack: 0, over: 0, burst: 0, power: 0, gap: 0.5 + Math.random() * 0.8, cried: false, reeling: false, breakAt: Infinity });
+    const pull = s.find ? 0.6 : FISH[s.id].pull || 1;
+    Object.assign(s, tugOf(s.kg, pull, o), s.find && { str: 0.1, haul: 1.6 }, { tug: true, ten: TUG.start, got: 0, tired: 0, slack: 0, over: 0, burst: 0, power: 0, gap: 0.6 + Math.random() * 0.8, cried: false, reeling: false, breakAt: Infinity });
   }
-  // A step of it: the line goes in only while reeling, faster with the fibre rod and slower while it runs; a run takes some
-  // back. Reeling raises the tension (much more into a run); easing off lets it fall
+  // A step of it: the line goes in only while reeling, faster with the fibre rod and hardly at all while it runs
   tug(s, dt) {
     const reel = s.reeling = keys.use || keys.space;
-    if ((s.gap -= dt) <= 0 && s.burst <= 0) {
-      s.burst = (0.5 + Math.random() * 0.9) * (0.6 + 0.4 * s.str);
-      s.power = (0.6 + 0.4 * Math.random()) * (1 - 0.45 * s.got);   // (a tired fish, near the bank, pulls less)
-      s.gap = s.burst + Math.max(0.5, 1.8 - 0.9 * s.str) + Math.random() * 1.4;
-      if (s.str > 0.3) this.splashAt(s.ex, s.ey, 0.4 + 0.4 * s.str);
-    }
-    if (s.burst > 0) s.burst -= dt;
-    s.run += ((s.burst > 0 ? s.power : 0) - s.run) * Math.min(1, dt * 8);
-    const pull = s.run * s.str;
-    s.ten = clamp(s.ten + dt * (reel ? 0.45 + 1.3 * pull : 0.35 * pull - 0.7), 0, 1);
-    s.got = clamp(s.got + dt * ((reel ? (1 - s.run) * (this.tier > 1 ? 1.15 : 1) / (3 + 6 * Math.min(1, s.str)) : 0) - 0.08 * pull), 0, 1);
+    if (tugStep(s, dt, reel, this.tier > 1 ? 1.15 : 1) && s.str > 0.3) this.splashAt(s.ex, s.ey, 0.4 + 0.4 * s.str * (1 - s.tired));
     s.load = clamp(0.15 + 0.85 * s.ten, 0.15, 1);   // (the rod's bend and the angler's lean)
-    if (s.ten >= 1) { if ((s.over += dt) > TUG.top) return this.snap(); }
-    else s.over = 0;
-    if (s.ten > 0.85 && !s.cried) { s.cried = true; Audio.lineCry(0.5); }
+    if (s.over > TUG.snap + 0.05 * this.level) return this.snap();
+    if (s.ten > TUG.red && !s.cried) { s.cried = true; Audio.lineCry(0.5); }
     else if (s.ten < 0.7) s.cried = false;
-    if (s.ten < TUG.low) { if ((s.slack += dt) > TUG.slack + 0.1 * this.level) return this.missed(tr('fish.tug.slack')); }
-    else s.slack = Math.max(0, s.slack - dt * 2);
+    if (s.slack > TUG.slack + 0.1 * this.level) return this.missed(tr('fish.tug.slack'));
     if (s.ft > TUG.max) return this.missed(tr('fish.gone'));
     const e = clamp(s.got - 0.12 * s.run, 0, 1), side = Math.sin(s.ft * 1.7 + s.ph * 2) * (0.4 + 1.2 * Math.min(1, s.str)) * (1 - s.got) * Math.min(1, s.ft);
     s.ex = s.bx + (s.hx - s.bx) * e + s.nx * side; s.ey = s.by + (s.hy - s.by) * e + s.ny * side;
@@ -643,6 +654,8 @@ export class Fishing {
     const fight = s.phase === 'fight';
     return [r2(fight ? s.ex : s.bx), r2(fight ? s.ey : s.by), s.fly < 1 ? 0 : PHASES[s.phase], s.bite ? BITE_IDS.indexOf(s.bite) : 0, fight ? Math.max(kgClass(s.kg), Math.round(s.load * 3)) : 0];
   }
+  // st.fk, only fighting by hand: the line's tension (0-1), for the bend of the rod and the line
+  netTug() { const s = this.state; return s?.phase === 'fight' && s.tug ? r2(s.ten) : undefined; }
   // st.fg, only when it is not the float: 1 the bottom, 2 spinning, 3 trolling (no float: the line goes into the water)
   netRig() { const k = this.state ? RIGS.indexOf(this.state.rig) : 0; return k > 0 ? k : undefined; }
   // A record or a trophy of another player: in the feed if they are near or your couple

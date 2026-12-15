@@ -7505,5 +7505,8 @@
  "keys.do.engine_kick": "Motor (a pie: patada)",
  "touch.kick": "Patada",
  "zones.no_kick": "No puedes dar patadas con una pierna rota",
- "zones.broke_arm_kick": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos; puedes seguir dando patadas ({key})"
+ "zones.broke_arm_kick": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos; puedes seguir dando patadas ({key})",
+ "fish.tug.ease": "¡Suelta: el sedal va a partirse!",
+ "fish.tug.reel": "Demasiado flojo: recoge",
+ "fish.tug.run": "Está tirando: afloja"
 }
