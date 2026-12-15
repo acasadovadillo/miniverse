@@ -381,6 +381,15 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   for (const s of placeBoxes(local, x, y, a)) solids.push(s);
   return false;
 }
+// The height of a thing placed by tiles (its model's highest box, m): what a dropped thing rests at on it (dropphysics.js).
+// undefined with no model at hand
+function heightOf(name) {
+  const L = SOLIDS.of?.(name);
+  if (!L) return undefined;
+  let h = 0;
+  for (const b of L) h = Math.max(h, b[4]);
+  return h > 0 ? h : undefined;
+}
 // Lo de una versión más nueva del juego (un id que este no conoce): una caja con «?» donde se puso, que choca y no deja
 // poner nada encima, pero no se usa ni se recoge (en los datos del trozo sigue tal cual: ver knownItem en items.js)
 function unknownObject(o, id, pos, { colliders, solids }) {
@@ -403,7 +412,7 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
     o.fx = [x0 + sx, x1 + sx]; o.fy = [y0 + sy, y1 + sy];
     if (id === 'wedding_arch') { archPosts(o.x, o.y, o.yaw, colliders); return false; }
     const M = mattressOf(id, o.x, o.y, o.yaw);   // (a bed: its own footprint, which by tiles is never turned, so a plain box)
-    colliders.push(M ? { ...bounds(M.foot), mattress: M } : { x0: x0 + 0.06 + sx, y0: y0 + 0.06 + sy, x1: x1 - 0.06 + sx, y1: y1 - 0.06 + sy });
+    colliders.push(M ? { ...bounds(M.foot), mattress: M } : { x0: x0 + 0.06 + sx, y0: y0 + 0.06 + sy, x1: x1 - 0.06 + sx, y1: y1 - 0.06 + sy, tall: heightOf(LONG[id] === 'table' ? `mesa_grande:${x1 - x0}x${y1 - y0}` : id) });
     // (la mesa grande se dibuja de su tamaño, centrada en lo que ocupa y sin girar)
     if (LONG[id] === 'table') Object.assign(o, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, yaw: 0, model: `mesa_grande:${x1 - x0}x${y1 - y0}` });
     return false;
@@ -413,7 +422,7 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
   // (a builder's ladder, climbed; a scaffold, stood on and walked under: storey.js)
   else if (id === LADDER) for (const c of ladderColliders(o.x, o.y, o.yaw)) colliders.push(c);
   else if (id === SCAFFOLD) for (const c of scaffoldColliders(o.x, o.y, o.yaw)) colliders.push(c);
-  else colliders.push({ x0: tx + 0.06 + sx, y0: ty + 0.06 + sy, x1: tx + 0.94 + sx, y1: ty + 0.94 + sy });
+  else colliders.push({ x0: tx + 0.06 + sx, y0: ty + 0.06 + sy, x1: tx + 0.94 + sx, y1: ty + 0.94 + sy, tall: heightOf(o.model || id) });
   return false;
 }
 
@@ -1355,6 +1364,7 @@ export class Overworld {
     if (layer === 'placed' && this.reserved?.has(k) && id !== 'silla' && id !== 'taburete') return false;   // (el sitio de alguien de la taberna, aunque ahora no esté)
     if (layer === 'floor') return true;
     // (a roof goes where something holds it, floors do not: structure.js. Creative, anywhere)
+    if (layer === 'roof' && this.underCanopy(tx, ty)) return false;
     if (layer === 'roof') return supportOn() ? this.buildAnywhere || !roofWhy(this, tx, ty) : !!(this.at('floor', tx, ty) || ['wall', 'door'].includes(this.pieceAt(tx, ty)?.kind));
     if (supportOn() && !this.buildAnywhere && !frameOk(this, tx, ty, id)) return false;   // (a door, a window or a gate, in its frame)
     if (this.layers.some(l => l.blocks?.(tx, ty))) return false;
@@ -1510,7 +1520,7 @@ export class Overworld {
     if (layer === 'placed' && d.off) delete d.off[k];
     if (layer === 'placed' && d.broke) delete d.broke[k];   // (a broken fence taken away: src/wreck.js)
     if (layer === 'placed') this.unpaint(d, k);   // (its paint and trim: src/paint.js)
-    if (layer === 'placed') for (const f of [d.manure, d.compost, d.trough, d.garb, d.fire, d.signs]) if (f) delete f[k];   // (what was in it: who takes it has read it first, game.js pickUp)
+    if (layer === 'placed') for (const f of [d.manure, d.compost, d.trough, d.garb, d.fire, d.signs, d.pumpOwn]) if (f) delete f[k];   // (what was in it: who takes it has read it first, game.js pickUp)
     this.dropLevel(tx, ty);
     if (layer === 'placed') { this.dropWell(tx, ty, parsePlaced(was)[0]); this.dropDeck(tx, ty, was); }
     this.touchAround(tx, ty);
@@ -1524,7 +1534,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim', 'broke', 'rubble']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'pumpOwn', 'cover', 'paint', 'trim', 'broke', 'rubble']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);
@@ -1766,6 +1776,18 @@ export class Overworld {
     tiles.sort((p, r) => Math.hypot(p[0] + 0.5 - w.x, p[1] + 0.5 - w.y) - Math.hypot(r[0] + 0.5 - w.x, r[1] + 0.5 - w.y));
     anchor = tiles.find(([x, y]) => !this.at(layer, x, y) && (rug || !this.pieceAt(x, y)) && !tilled(x, y)) || null;
     return anchor ? res(true, null) : res(false, 'Ahí no cabe');
+  }
+  // The other way round: would a roof on this tile cut into the canopy of a petrol station that stands there?
+  underCanopy(tx, ty) {
+    if (this.isUp) return false;
+    const x = tx + 0.5, y = ty + 0.5, far = CANOPY.z1 + 2, cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), EAVE = 0.5;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of this.contentFor(cx + i, cy + j).objects) {
+      if (o.placed !== 'fuel_station' || Math.abs(dxOf(o.x, x)) > far || Math.abs(o.y - y) > far) continue;
+      const a = o.yaw || 0, [ux, uy] = sideOf(a), [vx, vy] = dirOf(a), dx = dxOf(x, o.x), dy = y - o.y, u = dx * ux + dy * uy, v = dx * vx + dy * vy;
+      const r = 0.5 * (Math.abs(ux) + Math.abs(uy));   // (half the tile, seen along the canopy's sides)
+      if (Math.abs(u) < CANOPY.x + EAVE + r && v > CANOPY.z0 - EAVE - r && v < CANOPY.z1 + EAVE + r) return true;
+    }
+    return false;
   }
   // Would a petrol station's canopy (its pump at (ox, oy), turned a) cut into a roof? Any roofed tile under it, or within EAVE of
   // its edge (a roof hangs out over its walls)

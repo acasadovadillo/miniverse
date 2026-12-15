@@ -22,8 +22,10 @@
 //     passes, the neighbours' vehicles fill up at each one still standing there and its owner gets the margin on what they
 //     bought (SALES: a few dozen litres; a bare pump, half): a small income, no record in the world, so a guest keeps it in
 //     their save and the host's world is untouched. Taken up, its tile leaves the list (lifted), and put down somewhere else the
-//     new one goes in (placed): moved as often as one likes it still earns, and takes one place in the list.
-// Costs nothing while nobody pumps (update returns at once); nothing is drawn but the pumps themselves.
+//     new one goes in (placed): moved as often as one likes it still earns, and takes one place in the list. Whose each is is
+//     also written in the world (the chunk's OWNER['x,y'] = the player's id; an older game ignores it), so one moved by another
+//     player is still its owner's: the mark goes with it and the owner's game finds it where it stands now (findOwned).
+// Costs nothing while nobody pumps (update returns at once, but for one look at whose each is); nothing is drawn but the pumps themselves.
 import { t, fmt } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
@@ -32,6 +34,8 @@ import { CLAIMS } from './claims.js';
 import { fuelUp } from './vehicles.js';
 import { specOf, fuelOf } from './drive.js';
 import { VEHICLES, validVehicleId } from './world/vehiclerec.js';
+import { CHUNK } from './world/gen.js';
+import { Profile } from './accounts.js';
 import { FUEL_LITRE, fuelCents, coins } from './prices.js';
 import { dxOf } from './world/planet.js';
 import { GESTURE_DUR } from './gestures.js';
@@ -41,6 +45,7 @@ import { ihash } from './util.js';
 export const PUMP_ID = 'fuel_pump', STATION_ID = 'fuel_station';
 export const isPump = id => id === PUMP_ID || id === STATION_ID;
 const STATIONS_ON = !apagada('gasolinera');   // (?gasolinera=0: no station built, no village canopy, no neighbours' sales)
+export const OWNER = 'pumpOwn';   // (the chunk's field: whose each built pump is)
 const OWN_MAX = 8;               // the most pumps and stations of one's own that sell to the neighbours
 const SALES = { min: 20, max: 60, margin: 0.12, pump: 0.5 };   // litres the neighbours buy a day at one; the owner's share of the price; a bare pump's part
 const HOSE = 4;                  // m from the pump's middle to a vehicle's filler cap
@@ -83,10 +88,38 @@ export class FuelPump {
     this.wait = null;  // (a guest) what it pumped into a vehicle, shown until the word comes: { id, f, owe (its coins, paid then) }
     this.owned = [];   // the tiles ('x,y') of the pumps and stations this player built in the world (save.fuelOwned)
   }
-  // One of ours, just built (gather.js place, in the world)
-  placed(tile) {
+  // Whose the pump on a tile is: a player's id, or null (not said: from an older game, or nobody's)
+  ownerOf(tile) {
+    const v = this.game.world?.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK))?.[OWNER]?.[`${tile[0]},${tile[1]}`];
+    return typeof v === 'string' && v ? v : this.owned.includes(`${tile[0]},${tile[1]}`) ? Profile.id || null : null;
+  }
+  mark(tile, id) {
+    const W = this.game.world, cx = Math.floor(tile[0] / CHUNK), cy = Math.floor(tile[1] / CHUNK), k = `${tile[0]},${tile[1]}`;
+    if (!id || !W?.delta || W.delta(cx, cy)?.[OWNER]?.[k] === id) return;
+    const d = W.delta(cx, cy, true);
+    (isMap(d[OWNER]) ? d[OWNER] : (d[OWNER] = {}))[k] = id;
+    W.note(cx, cy);
+  }
+  // Ours in the world: the ones in our list that stand and say nothing (an older game's) are marked, those another player moved
+  // go in the list where they are now, and a tile where somebody else's stands leaves it
+  findOwned() {
+    const W = this.game.world, me = Profile.id;
+    if (!STATIONS_ON || !me || !W?.deltas || !W.placedObjectAt) return;
+    for (const k of this.owned) {
+      if (!this.standing(k)) continue;
+      const tile = k.split(',').map(Number), who = this.ownerOf(tile);
+      if (who && who !== me) this.owned = this.owned.filter(q => q !== k); else this.mark(tile, me);
+    }
+    const found = [];
+    for (const d of W.deltas.values()) if (isMap(d?.[OWNER])) for (const k in d[OWNER]) if (d[OWNER][k] === me && !this.owned.includes(k) && /^-?\d+,-?\d+$/.test(k)) found.push(k);
+    for (const k of found) if (this.standing(k)) this.placed(k.split(',').map(Number));
+  }
+  // One of ours, just built (gather.js place, in the world). owner: whose it was, if it was being moved: another player's stays theirs
+  placed(tile, owner = null) {
     if (!STATIONS_ON || !Array.isArray(tile)) return;
     const k = `${tile[0]},${tile[1]}`;
+    this.mark(tile, owner || Profile.id);
+    if (owner && owner !== Profile.id) { this.lifted(tile); return; }
     if (this.owned.includes(k)) return;
     const own = [...this.owned, k];
     // (over the most: first out, a tile with no pump on it any more, as the ones moved in older saves left behind; else the oldest)
@@ -106,7 +139,9 @@ export class FuelPump {
   // A day passed (time.js): the neighbours filled up at each of ours still standing, and its owner got the margin
   onDay(day) {
     const g = this.game, W = g.world;
-    if (!STATIONS_ON || !this.owned.length || !W?.placedObjectAt) return;
+    if (!STATIONS_ON || !W?.placedObjectAt) return;
+    this.findOwned();
+    if (!this.owned.length) return;
     let cents = 0, l = 0;
     for (const k of this.owned) {
       const [tx, ty] = k.split(',').map(Number), o = this.standing(k);
@@ -200,6 +235,7 @@ export class FuelPump {
     return this.wait?.id === id ? this.wait.f : null;
   }
   update(dt) {
+    if (this.findIn > 0 && (this.findIn -= dt) <= 0) this.findOwned();   // (once, with the world in: each new day too)
     const R = this.run;
     if (!R) return;
     const g = this.game, p = g.player, V = g.vehicles, G = g.gather;
@@ -270,7 +306,7 @@ export class FuelPump {
   }
   // A new game (another slot, joining or leaving a session): nothing of the last one's pumping is left
   reset(save) {
-    this.run = null; this.wait = null;
+    this.run = null; this.wait = null; this.findIn = 20;
     const o = save?.fuelOwned;
     this.owned = Array.isArray(o) ? o.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(-OWN_MAX) : [];
   }

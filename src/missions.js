@@ -112,6 +112,8 @@ export class Missions {
   running() { return this.jobs().filter(j => !j.done); }
   // The job you are in, going on
   get active() { const id = me(); return this.running().find(j => j.crew.includes(id)) || null; }
+  // Does this player have the parcel of the job they are in? (carry.js parcel: seen in both hands)
+  inHands() { const j = this.list.size ? this.active : null; return !!j && !!KINDS[j.kind].inHands?.(j, me()); }
   isAway(j, id) { return Array.isArray(j.away) && j.away.includes(id); }
   here(j) { return j.crew.filter(id => !this.isAway(j, id)); }
   changed() { this.v++; this.look(); this.game.onSave?.(); }

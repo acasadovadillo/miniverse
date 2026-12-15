@@ -28,6 +28,9 @@
 //   Its parts' faults (carparts.js, ROADMAP FASE 6; whole numbers, absent is 0: as new): pe the engine's wear (0..1000), ty its
 //   flat tyres (bits by wheel), lb its broken lamps (1 front, 2 rear). The driver writes them with the record (only more, from a
 //   guest: vehicles.js arbitrateVehicles); mended by whoever decides (workshop.js)
+//   What was fitted at a workshop (carparts.js TUNE, workshop.js; absent: as it left the factory): tu the upgrades (bits: 1 the tuned
+//   engine, 2 all-terrain tyres, 4 stiffer springs), pc its paint (1.. PAINTS' colours, 0 its own). Written only by whoever decides
+//   (the claim vehicle_tune); an older game keeps them and does nothing with them
 //   Any other field is kept as it is (what a newer version adds: an older game moves the vehicle without losing it).
 //
 // What is kept in it (the glovebox, the boot, the big things, and their locks: PLAN-coche-interior T6) lives OUT of the record, in
@@ -58,6 +61,7 @@ export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST,
 export const CTL_FIELDS = Object.keys(CTL);
 // The parts' faults (above; carparts.js PART_FIELDS): each one's highest value
 export const PARTS = { pe: 1000, ty: 15, lb: 3 };
+const FITTED = ['tu', 'pc'], FITTED_MOST = 0xffff;
 // The lamps, the indicators and the horn: the bits of the driver's 'vh' l (vehicles.js; sent at once when it changes) and of the
 // record's lt. The horn sounds from when its bit goes to 1 until it is 0 again. Two more switches of the driver's ride in it
 // (carcabin.js, never left on parked): WIPE_OFF, the wipers switched off (else they sweep by themselves in the rain with the
@@ -93,6 +97,7 @@ export function cleanVehicle(r) {
   for (const k of ['o', 'by']) if (r[k] !== undefined && !(typeof r[k] === 'string' && r[k] && r[k].length <= WHO_MOST)) delete o[k];
   for (const f of CTL_FIELDS) if (r[f] !== undefined) { const v = ctlValue(f, r[f]); if (v) o[f] = v; else delete o[f]; }
   for (const f in PARTS) if (r[f] !== undefined) { const v = Number.isFinite(r[f]) ? int(r[f], 0, PARTS[f]) : 0; if (v) o[f] = v; else delete o[f]; }
+  for (const f of FITTED) if (r[f] !== undefined && !(Number.isInteger(r[f]) && r[f] > 0 && r[f] <= FITTED_MOST)) delete o[f];
   if (!o.o) delete o.lk;   // (nobody's: never locked)
   if (!o.by) delete o.ab;
   return o;

@@ -35,7 +35,7 @@ const STEP = 0.1;              // m: what a thing on the ground climbs (a ledge 
 const WATER_DRAG = 2.2, WATER_DRAG_V = 6;   // 1/s in water, along and up and down
 const FLOAT_IN = 0.04;         // m a floating thing sits under the surface
 const SINK_G = 0.5;            // a sinking thing falls at this part of G (what the water holds up)
-const TILE_TOP = 0.8, TILE_MOST = 3.1;   // m: a furniture box with no height of its own (placed by tiles), and its widest side
+const TILE_TOP = 0.8, TILE_MOST = 3.1;   // m: a furniture box placed by tiles whose height is not known (c.tall: scenes.js heightOf), and its widest side
 const LOW_TOP = 1;             // m: a fence's or a hitching post's height when it says none
 const COLS_S = 0.5, COLS_M = 1;
 const SUB = 1 / 60;            // s: the longest step
@@ -105,7 +105,7 @@ function topOf(c, rel) {
   if (c.obb) return c.obb.y1 ?? Infinity;
   if (c.wall || c.vehicle) return Infinity;
   if (c.low) return c.rail ?? LOW_TOP;
-  if (c.x0 !== undefined && !c.r && !c.rx && c.x1 - c.x0 <= TILE_MOST && c.y1 - c.y0 <= TILE_MOST) return TILE_TOP;
+  if (c.x0 !== undefined && !c.r && !c.rx && c.x1 - c.x0 <= TILE_MOST && c.y1 - c.y0 <= TILE_MOST) return c.tall ?? TILE_TOP;
   return Infinity;   // (a trunk, a post, a well: a wall)
 }
 // Is (x, y) over c's footprint (for resting on its top)?

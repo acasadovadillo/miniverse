@@ -13,7 +13,7 @@
 import { Inventory, HOTBAR, SLOTS } from './inventory.js';
 import { tracked, stamp, joins, blend, takeOrder, plain, sameStack, PLACE_GROUND, PLACE_TRUNK } from './catch.js';
 import { ITEMS, LEGACY_ITEMS, CHESTS } from './items.js';
-import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, QUIVER, QUIVER_N, POUCH, POUCH_L, LEATHER_BAG, ARROW, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
+import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, QUIVER, QUIVER_N, POUCH, POUCH_L, LEATHER_BAG, ARROW, PARCEL_BOX, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
 import { qualityOn, cleanCq, dayOfCq, starsOf, starText, whyOf, isGame, kgOf, slowOf, fieldDrops, kitchenList, partsList, warmAt, F, GUT_TTL } from './quality.js';
 import { reportFault } from './faults.js';
 import { BUILD_STATION_REACH } from './build.js';
@@ -89,6 +89,12 @@ export class WeightInventory extends Inventory {
     // your feet once the world is in sight (dropOverflow). Saved in keep meanwhile, so nothing is lost
     this.overflow = [];
     this.useV = -1; this.useNow = null; this.saidAt = -1e9;
+    // (a game from before the quiver and the pouch had their own slot: the first of each, wherever it is, put on. Once: hung 1
+    // in the save, so one taken off stays off)
+    if (LEATHER_ON && data?.equip && !data.hung) for (const id of [QUIVER, POUCH]) {
+      const slot = ITEMS[id].wear, i = this.equip[slot] || this.keptEquip[slot] ? -1 : this.slots.findIndex(s => s?.id === id);
+      if (i >= 0) { this.equip[slot] = { id }; this.slots[i] = null; }
+    }
     this.fitAll();
   }
   get held() { return this.armsFull || this.bare ? null : this.slots[this.selected]; }
@@ -116,7 +122,7 @@ export class WeightInventory extends Inventory {
   // widens the pockets: pocketsL)
   use() {
     if (this.useV !== this.v || !this.useNow) {
-      let bagL = 0, bagKg = 0, pocketL = 0, q = this.quiverCap(), quiver = 0, pocketsL = POCKETS_L;
+      let bagL = 0, bagKg = 0, pocketL = 0, q = this.quiverCap(), quiver = 0, pocketsL = this.pouchOn() ? POCKETS_L + POUCH_L : POCKETS_L;
       this.slots.forEach((s, i) => {
         if (!s || !ITEMS[s.id]) return;
         let L = stackL(s);
@@ -129,10 +135,11 @@ export class WeightInventory extends Inventory {
     }
     return this.useNow;
   }
-  // The pockets' litres: POCKETS_L, more with a belt pouch hanging in the hotbar (ROADMAP F5)
+  // The pockets' litres: POCKETS_L, more with a belt pouch worn, or hanging in the hotbar (ROADMAP F5)
   pocketsL() { return this.use().pocketsL; }
-  // How many arrows the leather quiver holds (0 without one in the hotbar, or with ?cuero=0), and how many more fit in it
-  quiverCap() { if (!LEATHER_ON) return 0; for (let i = 0; i < HOTBAR; i++) if (this.slots[i]?.id === QUIVER) return QUIVER_N; return 0; }
+  pouchOn() { return LEATHER_ON && this.equip.pouch?.id === POUCH; }
+  // How many arrows the leather quiver holds (0 without one worn or in the hotbar, or with ?cuero=0), and how many more fit in it
+  quiverCap() { if (!LEATHER_ON) return 0; if (this.equip.quiver?.id === QUIVER) return QUIVER_N; for (let i = 0; i < HOTBAR; i++) if (this.slots[i]?.id === QUIVER) return QUIVER_N; return 0; }
   quiverFree() { return Math.max(0, this.quiverCap() - this.use().quiver); }
   // The hotbar slot of what the hands carry (a thing that goes in no bag), or -1
   handsSlot() { for (let i = 0; i < HOTBAR; i++) { const s = this.slots[i]; if (s && ITEMS[s.id] && !bagOK(s.id)) return i; } return -1; }
@@ -254,7 +261,7 @@ export class WeightInventory extends Inventory {
       S[i] = null; S[j] = { ...s, n: 1 }; this.selected = j; this.bare = false;
     }
     // (ROADMAP F5: the quiver's arrows take no litres, the hotbar's first; the belt pouch widens the pockets. As use())
-    let pL = 0, q = this.quiverCap(), cap = POCKETS_L;
+    let pL = 0, q = this.quiverCap(), cap = this.pouchOn() ? POCKETS_L + POUCH_L : POCKETS_L;
     const quivered = s => { if (q <= 0 || s.id !== ARROW || !(s.n > 0)) return 0; const k = Math.min(q, s.n); q -= k; return k; };
     for (let i = 0; i < HOTBAR; i++) if (S[i] && ITEMS[S[i].id] && bagOK(S[i].id) && !onBody(S[i].id)) { const s = S[i], k = quivered(s); pL += k ? stackL(s) * (s.n - k) / s.n : stackL(s); } else if (LEATHER_ON && S[i]?.id === POUCH) cap = POCKETS_L + POUCH_L;
     for (let i = HOTBAR - 1; i >= 0 && pL > cap + eps; i--) {
@@ -286,8 +293,15 @@ export class WeightInventory extends Inventory {
   }
   // Taking off clothes or armour: with a backpack the list has no limit, so there is always a hole for it (at the end)
   unwear(slot) {
-    if (slot !== 'espalda' && this.equip.espalda && this.equip[slot] && !this.slots.includes(null)) this.slots.push(null);
-    return super.unwear(slot);
+    const it = this.equip[slot], hung = !!it && !!ITEMS[it.id]?.hung, before = hung ? { ...this.use() } : null, was = hung ? this.slots.slice() : null;
+    if (slot !== 'espalda' && this.equip.espalda && it && !this.slots.includes(null)) this.slots.push(null);
+    const why = super.unwear(slot);
+    if (why || !hung) return why;
+    // (the quiver or the pouch: not while what it holds has nowhere else to go)
+    const A = this.use(), bad = A.pocketL - A.pocketsL > Math.max(0, before.pocketL - before.pocketsL) + 1e-6 ? 'pockets' : this.fitsNow({ ...before, pocketL: Infinity });
+    if (!bad) return null;
+    this.slots.length = 0; this.slots.push(...was); this.equip[slot] = it; this.changed();
+    return t('carry.empty_first', { item: noun('item', it.id) });
   }
   // The rows of the list: the slot of each stack after the hotbar (holes skipped)
   listSlots() { const out = []; for (let i = HOTBAR; i < this.slots.length; i++) if (this.slots[i]) out.push(i); return out; }
@@ -302,7 +316,7 @@ export class WeightInventory extends Inventory {
     for (const [k, it] of Object.entries(this.keptEquip)) { if (!equip[k]) equip[k] = { ...it }; else keep.push({ ...it, n: 1 }); }
     for (const o of this.overflow) keep.push({ ...o });   // (not yet in its sack: see dropOverflow)
     if (this.armsItem) keep.push({ id: this.armsItem.id, n: 1, arms: 1, ...(this.armsItem.day !== undefined && this.armsItem.day !== null && { day: this.armsItem.day }), ...(this.armsItem.cq && { cq: this.armsItem.cq }) });
-    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }), ...(this.bare && { hand: 1 }), w: 1 };
+    return { slots, selected: this.selected, equip, wardrobe: 2, ...(keep.length && { keep }), ...(this.bare && { hand: 1 }), w: 1, hung: 1 };
   }
 }
 
@@ -348,11 +362,22 @@ export class Carry {
   handsBusy() { const g = this.game, p = g.player; return !!g.barrow?.pushing || (!!this.held && !p?.mount && !p?.boat); }
   // The id of what the hands carry in the hotbar (a thing that goes in no bag: WeightInventory.handsSlot), or null
   handsId() { const inv = this.game.inv, i = inv?.weight ? inv.handsSlot() : -1; return i >= 0 ? inv.slots[i].id : null; }
+  // The parcel of a delivery (missions/parcel.js, the stranger's: strangerjob.js), in both hands with nothing else in them: PARCEL_BOX
+  // or null. With a tool out, riding, rowing, swimming, sitting or lying it is put away. It is only seen: the hands are not
+  // busy, so taking out a tool just works. Whose the job's is, looked at twice a second
+  parcel() {
+    const g = this.game, p = g.player, inv = g.inv;
+    if (!p || !inv || p.mount || p.boat || p.aboard || p.swim || p.pose || p.down || g.barrow?.pushing || g.gamemode === 'spectator') return null;
+    const at = g.time || 0, v = inv.v;
+    if (!(Math.abs(at - (this.boxAt ?? -1e9)) < 0.5) || this.boxV !== v) { this.boxAt = at; this.boxV = v; this.boxOn = !!g.missions?.inHands?.() || inv.count('small_parcel') > 0; }
+    const held = inv.held;
+    return this.boxOn && (!held || held.id === 'small_parcel') ? PARCEL_BOX : null;
+  }
   // The arms as the inventory (held is null while busy: either inventory) and the body (the drawing and the network:
   // carrying, armsBusy, pushing) see them. Asked every step: it only writes what changed (changed: always tell the inventory)
   syncArms(changed = false) {
     const g = this.game, inv = g.inv, p = g.player, push = g.barrow?.pushing || null, busy = this.handsBusy();
-    const hands = this.handsId();   // (a thing that goes in no bag, in the hands: drawn and sent as what the arms carry)
+    const hands = this.handsId() || (this.held ? null : this.parcel());   // (a thing that goes in no bag, in the hands, or a delivery's parcel: drawn and sent as what the arms carry)
     if (p) { p.carrying = this.held || hands; p.pushing = push; p.armsBusy = push ? 'push' : (this.held || hands) && !p.mount && !p.boat ? holdOf(this.held || hands) : null; }
     if (!inv) return;
     if (inv.armsFull !== busy) { inv.armsFull = busy; changed = true; }
@@ -363,7 +388,7 @@ export class Carry {
   viewKey() {
     const g = this.game, p = g.player;
     if (g.barrow?.pushing) return 'push:' + g.barrow.pushing;
-    const id = this.held || this.handsId();   // (a thing in the hands too, hugged in front)
+    const id = this.held || this.handsId() || this.parcel();   // (a thing in the hands too, hugged in front)
     if (!id || !p || p.swim || p.mount) return null;
     return p.boat ? (this.held ? 'bow:' + this.held : null) : 'carry:' + id;
   }
@@ -1017,7 +1042,7 @@ export class Carry {
   // For the network (live.js, st.ca): only when carrying something, or pushing the wheelbarrow (its model key)
   state() {
     if (this.game.gamemode === 'spectator') return undefined;
-    return this.game.barrow?.pushing || this.held || this.handsId() || undefined;
+    return this.game.barrow?.pushing || this.held || this.handsId() || this.parcel() || undefined;
   }
 
   // ---------- a big thing in a boat (crew.js; PLAN-C2 §4) ----------

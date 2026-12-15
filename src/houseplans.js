@@ -195,7 +195,7 @@ export class HousePlans {
       if (!ground.has(k)) ground.set(k, Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= PLAN_REACH && w.canPlace(x, y, 'suelo_madera', null));
       // (what stands in a tile is asked of a plain wall or post, which needs nothing beside it: a door's frame comes with the plan)
       const near = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= PLAN_REACH, same = base === id;
-      const ok = same || (!real && (L === 'placed' ? near && w.canPlace(x, y, PIECES[id].kind === 'post' ? 'post' : 'muro_madera', null) : ground.get(k) || (L === 'roof' && near && !!w.at('floor', x, y))));
+      const ok = same || (!real && (L === 'placed' ? near && w.canPlace(x, y, PIECES[id].kind === 'post' ? 'post' : 'muro_madera', null) : (ground.get(k) || (L === 'roof' && near && !!w.at('floor', x, y))) && !(L === 'roof' && w.underCanopy?.(x, y))));
       out.push({ x, y, layer: L, id, ok, same });
     }
     return out;

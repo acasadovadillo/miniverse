@@ -1037,7 +1037,7 @@ export class Vehicles {
       const was = shown.get(id);
       P.spin = ((was?.spin || 0) + (P.v || 0) / specOf(rec.k).r * Math.min(dt, 0.1)) % (Math.PI * 2);
       shown.set(id, P);
-      out.push({ id, k: rec.k, P, dist: d2, dn: own ? this.drive.dents : rec.dn });
+      out.push({ id, k: rec.k, P, dist: d2, dn: own ? this.drive.dents : rec.dn, pc: rec.pc || 0 });
     }
     for (const id of shown.keys()) if (!out.some(o => o.id === id)) shown.delete(id);
     // The seated: this player, and the others whose st says a seat (their place each frame from the vehicle drawn here)

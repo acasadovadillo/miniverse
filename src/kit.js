@@ -30,6 +30,7 @@ export const MAX_TOOLS = 4;
 // quiver, which is on the right shoulder too (its arrows would come out through the bundle)
 const BUSY_HIDES = { across: ['backA', 'backB', 'quiver'], shoulder: ['backB', 'quiver'] };
 const ARROWS = 'flecha', MANY_ARROWS = 10;
+export const NO_ARROWS = ARROWS + ':0';
 const EMPTY = Object.freeze([]);
 
 // The kind of a tool (null: it is not one). The shovel full of earth is a shovel
@@ -38,7 +39,7 @@ export function kindOf(id) {
   return !d ? null : d.bow ? 'arco' : d.knife ? 'knife' : d.weapon ? 'espada' : KIT_SPOTS[d.tool] ? d.tool : null;
 }
 // Everything you carry that shows: one id per kind in slot order (the one in hand too, so nothing moves when you switch),
-// and the arrows last ('flecha', or 'flecha:6' with ten or more: six feathers in the quiver instead of three). It only
+// and the arrows last ('flecha', or 'flecha:6' with ten or more: six feathers in the quiver instead of three; 'flecha:0', an empty quiver worn). It only
 // reads the slots you can use, never the one selected
 export function kitOf(inv) {
   const out = [], seen = new Set(), cap = inv.cap;
@@ -50,6 +51,7 @@ export function kitOf(inv) {
   }
   const n = inv.count(ARROWS);
   if (n > 0) out.push(n >= MANY_ARROWS ? `${ARROWS}:6` : ARROWS);
+  else if (inv.quiverCap?.() > 0) out.push(NO_ARROWS);   // (the leather quiver, carry.js; an older game draws it with arrows)
   return out;
 }
 export const kitKey = ids => ids.join(',');

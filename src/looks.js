@@ -75,6 +75,7 @@ export const wearStage = (slot, it) => (TEAR_DRAWN.has(slot) && it.tear > 0 && c
 export function dressed(look, equip, grow = null) {
   const wear = {};
   for (const [k, it] of Object.entries(equip)) {
+    if (k === 'quiver' || k === 'pouch') continue;   // (hung from the body, no clothes: the quiver is drawn with the tools, kit.js)
     const r = wearStage(k, it);
     wear[k] = r ? { id: it.id, color: it.color, r } : { id: it.id, color: it.color };
   }

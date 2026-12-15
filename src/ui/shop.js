@@ -175,7 +175,7 @@ export function initShopUI(game, { onClose }) {
         const def = ITEMS[e.id], clothes = clothesText(def);   // (a garment also says what it does: "Warmth +3 · Keeps off rain")
         row(itemIconUrl(e.id), def.name, `${price} 🪙${few} · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
           // (a garment, not a bag: tried on first, the fitting above)
-          ...(CLOTHES_ON && def.wear && !def.bag ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
+          ...(CLOTHES_ON && def.wear && !def.bag && !def.hung ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
           [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price && left >= 1],
           ['×5', () => buy(e.id, price, 5), left >= 5 && game.money >= price * 5 && def.stack > 1],
         ]);

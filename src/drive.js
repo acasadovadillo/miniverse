@@ -35,7 +35,7 @@ import { inBounds, distToPath } from './world/village.js';
 import { dxOf, wrapX } from './world/planet.js';
 import { Gearbox } from './enginesound.js';
 import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
-import { PARTS_ON, partsOf, engineK, pullOf, crashParts, wearParts, FLAT } from './carparts.js';
+import { PARTS_ON, partsOf, engineK, pullOf, crashParts, wearParts, FLAT, pullK, tyreGround, springK } from './carparts.js';
 
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/offroad.py): mass (kg), the centre of
 // mass over the origin, the box of the body (half sizes, its centre), the wheels (half track, half wheelbase, radius, where the
@@ -156,7 +156,7 @@ export class Drive {
     this.game = game; this.id = id; this.kind = kind; this.S = specOf(kind); this.input = input;
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
-    const Pt = partsOf(rec); this.pe = Pt.pe; this.ty = Pt.ty; this.lb = Pt.lb; this.wear = 0; this.parts = 0; this.tyAt = -1;
+    const Pt = partsOf(rec); this.pe = Pt.pe; this.ty = Pt.ty; this.lb = Pt.lb; this.tu = PARTS_ON && Number.isInteger(rec.tu) ? rec.tu : 0; this.grounds = {}; this.wear = 0; this.parts = 0; this.tyAt = -1;
     this.box = new Gearbox(this.S.engine); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     // (what it carries, kg: its boot, glovebox and big things, carbox.js; the chassis' mass is its kind's plus that: m)
     this.cargo = Math.max(0, +game.vehicles?.box?.kgOf?.(id) || 0); this.m = this.S.mass + this.cargo;
@@ -190,11 +190,12 @@ export class Drive {
     P.onContact(this.col, e => this.contact(e));
     const c = this.ctrl = P.vehicle(this.body);
     c.indexUpAxis = 1;
+    const sp = springK(this.tu);   // (stiffer springs, fitted at a workshop: carparts.js TUNE)
     c.setIndexForwardAxis = 2;   // (Rapier's setter has this name: forward is the model's +Z)
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       c.addWheel({ x: sx * S.track, y: S.conn, z: sz * S.base }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, S.rest, S.r);
       const i = c.numWheels() - 1;
-      c.setWheelSuspensionStiffness(i, S.stiff); c.setWheelSuspensionCompression(i, S.comp); c.setWheelSuspensionRelaxation(i, S.relax);
+      c.setWheelSuspensionStiffness(i, S.stiff * sp.stiff); c.setWheelSuspensionCompression(i, S.comp * sp.damp); c.setWheelSuspensionRelaxation(i, S.relax * sp.damp);
       c.setWheelMaxSuspensionTravel(i, S.travel); c.setWheelMaxSuspensionForce(i, S.maxF); c.setWheelFrictionSlip(i, GROUNDS.grass.mu); c.setWheelSideFrictionStiffness(i, 1);
     }
     this.snap();
@@ -229,7 +230,7 @@ export class Drive {
     // The ground under its middle (once a tile), and water
     const gk = `${Math.floor(this.x)},${Math.floor(this.y)}`;
     if (gk !== this.groundAt) { this.groundAt = gk; this.ground = this.groundKind(this.x, this.y); }
-    const Gd = S.ground[this.ground] || S.ground.grass, Pz = this.game.puddles, depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
+    const Gd = this.grounds[this.ground] ||= tyreGround(this.tu, S.ground[this.ground] || S.ground.grass, this.ground), Pz = this.game.puddles, depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
     let mu, crr;
     // (puddles.js: the soil's wetness after the rain, mud on soft ground and the puddles; ?charcos=0, only while it rains, as before)
     if (Pz && !Pz.off && !this.game.indoors) { mu = Gd.mu * Pz.grip(this.ground, Gd, this.x, this.y); crr = Gd.crr * Pz.crrK; }
@@ -256,7 +257,7 @@ export class Drive {
     this.steer = Math.sign(want) === Math.sign(this.steer) || !this.steer ? ramp(this.steer, want, sIn, RAMP.steerOut * h, true) : ramp(this.steer, want, RAMP.steerOut * h, RAMP.steerOut * h, true);
     // The engine: its force (all four wheels, or the front two: S.drive), up to what its power gives at this speed and none past the ground's top speed
     // (its parts: a worn engine gives less, a flat tyre caps the speed, rolls heavier and pulls to its side)
-    const ek = PARTS_ON ? engineK(this.pe) : 1, ty = PARTS_ON ? this.ty : 0, pull = ty ? pullOf(ty) : 0;
+    const ek = PARTS_ON ? engineK(this.pe) * pullK(this.tu) : 1, ty = PARTS_ON ? this.ty : 0, pull = ty ? pullOf(ty) : 0;
     if (ty) crr += FLAT.crr * ((ty & 1) + ((ty >> 1) & 1) + ((ty >> 2) & 1) + ((ty >> 3) & 1));
     const vmax = (this.gear > 0 ? Math.min(S.vmax, Gd.vmax, ty ? FLAT.vmax : Infinity) : S.back) * condK(this.dm);
     let F = empty ? 0 : S.force * ek * this.throttle * Math.min(1, S.power / (S.force * Math.max(av, 1))) * clamp01((vmax - av) / TOP_EASE);

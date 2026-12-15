@@ -258,7 +258,7 @@ export class BuildMode {
     if ((kind === 'door' || kind === 'gate') && sc.holeBeside?.(x, y)) return 'hole';
     if (!supportOn()) return PIECES[id].layer === 'roof' ? 'roof' : 'no_fit';
     if (sc.at(layerOf(id), x, y) || inWater(sc, x, y)) return 'no_fit';
-    if (PIECES[id].layer === 'roof') return roofWhy(sc, x, y) || 'no_fit';
+    if (PIECES[id].layer === 'roof') return sc.underCanopy?.(x, y) ? 'under_canopy' : roofWhy(sc, x, y) || 'no_fit';
     return frameOk(sc, x, y, id) ? 'no_fit' : frameKind(id) === 'gate' ? 'gate_frame' : frameKind(id) === 'window' ? 'window_frame' : 'frame';
   }
   // Does what is aimed at hold a roof that would be left with nothing under it? (Creative, never: nothing is checked there.)
@@ -495,8 +495,9 @@ export class BuildMode {
     const id = parsePlaced(sc.at(hit.layer, hit.tile[0], hit.tile[1]))[0];
     if (this.unknown(id, !sc.ownAt || sc.ownAt(hit.layer, hit.tile[0], hit.tile[1]))) return;
     const signs = id === 'signpost' && sc === g.world ? g.places.roadside.arms(hit) : null;   // (what it says goes with it: gather.js)
+    const owner = sc === g.world && hit.layer === 'placed' && (id === 'fuel_pump' || id === 'fuel_station') ? g.fuelPump?.ownerOf(hit.tile) : null;   // (and whose it is: fuelpump.js)
     if (!g.pickUp({ tile: hit.tile, layer: hit.layer, placed: id }, true, sc)) return;
-    this.carry = signs ? { id, signs } : { id };
+    this.carry = signs ? { id, signs } : owner ? { id, owner } : { id };
     this.pickV++;
     g.gather.chips(hit.tile[0] + 0.5, hit.tile[1] + 0.5, 'wood', 4);
     this.onChange?.();

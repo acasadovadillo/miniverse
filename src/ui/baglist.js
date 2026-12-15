@@ -79,7 +79,7 @@ function wornList(game, list, slot) {
       const it = inv.equip[slot];
       if (!it) return [];
       const out = [{ text: t('bag.unwear', { item: nm(it.id) }), run: () => { const why = inv.unwear(slot); if (why) { hud.toast(why); return true; } return false; } }];
-      if (ITEMS[it.id]?.wear && !ITEMS[it.id].armor && slot !== 'espalda') out.push({ text: t('bag.dye'), note: '›', run: () => { dyeList(game, list, slot); } });
+      if (ITEMS[it.id]?.wear && !ITEMS[it.id].armor && !ITEMS[it.id].noDye && slot !== 'espalda') out.push({ text: t('bag.dye'), note: '›', run: () => { dyeList(game, list, slot); } });
       if (slot === 'espalda') out.push({ text: t('bag.leave'), run: () => { const why = game.dropBackpack(); if (why) { hud.toast(why); return true; } hud.toast(t('gui.inventory.bag_left')); list.close(true); return true; } });
       return out;
     },
