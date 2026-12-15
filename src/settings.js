@@ -95,6 +95,9 @@ const PRESET_KEYS = new Set(Object.values(PRESETS).flatMap(Object.keys));
 const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024;   // (as mobile.js isMobile)
 // (the screen occlusion's row and pass: not on phones; anything unknown, or a phone, reads baked)
 export const AO_SCREEN = AO_ON && !PHONE;
+// (what stands behind still water and puddles, mirrored in them: three/mirror3d.js, GFX.mirror, 1 with refl 'high', 2 with 'ultra'; not
+// on phones, which keep the cube alone)
+export const MIRROR_ON = REFL && MENU && !PHONE;
 export const aoModeOf = v => (AO_SCREEN && v.aoMode === 'screen' ? 'screen' : 'baked');
 const AUTO_TOP = PHONE ? AUTO_LEVELS.indexOf('high') : AUTO_LEVELS.length - 1;
 const AUTO_WARM = 3, AUTO_DOWN_S = 5, AUTO_UP_S = 20, AUTO_GAP_S = 20, AUTO_UP_BLOCK_S = 60;
@@ -114,7 +117,7 @@ export const VIEW_RINGS = 3;   // (the most there can be)
 export const viewRings = () => (GFX.viewK > 1.001 ? VIEW_RINGS : 2);
 export const viewReach2 = made => (Math.abs(GFX.viewK - 1) < 0.001 ? Infinity : (CLEAR * GFX.viewK + SPARE + (made ? KEEP : 0)) ** 2);
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, mirror: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -205,6 +208,7 @@ export const Settings = {
     GFX.viewK = MENU ? VIEW_K[v.viewDist] || 1 : 1;
     GFX.bloom = BLOOM ? BLOOM_K[bloomOf(v.bloom)] : 0;
     GFX.refl = !REFL ? 0 : MENU ? REFL_SIZE[reflOf(v)] : REFL_PX[v.people] ?? REFL_PX.balanced;
+    GFX.mirror = !MIRROR_ON ? 0 : reflOf(v) === 'ultra' ? 2 : reflOf(v) === 'high' ? 1 : 0;
     { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; GFX.grade = q ? GRADE_K[gradingOf(v)] : 1; }
     GFX.ao = aoModeOf(v) === 'screen';
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;

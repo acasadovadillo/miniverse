@@ -24,7 +24,8 @@ import '../world/groundcache.js';
 import '../world/satpixels.js';   // (the same: the maps' pictures)
 import { opcion, apagada, paraHilo } from '../opciones.js';
 import { WATER_Y } from '../world/biomes.js';
-import { VIEW_RINGS, viewRings, viewReach2 } from '../settings.js';
+import { VIEW_RINGS, viewRings, viewReach2, MIRROR_ON } from '../settings.js';
+import { MIRROR_PARS, MIRROR_MIX, PUDDLE_MIRROR, mirrorUniforms } from './mirror3d.js';
 
 export { BLOCK };
 const RADIUS = VIEW_RINGS;              // blocks round the camera's at most (as made 2, 5 × 5; by the view distance: settings.js viewRings)
@@ -35,6 +36,8 @@ export const WET = { value: 0 }, RAIN = { value: 0 };
 // Reflections (three/reflect3d.js; ?reflejos=0 or ?q=low: none, and these shaders as before): how glossy the wet ground gets
 // (its roughness at full wetness, set by reflect3d.js) and, on the water, the cube of what is near over the painted sky
 const REFL = !apagada('reflejos') && opcion('q') !== 'low';
+// (and what stands behind the water and the puddles, mirrored: mirror3d.js; not on phones, whose shaders have none of it)
+const MIR = REFL && MIRROR_ON;
 export const WET_GLOSS = { value: 0.42 };
 // The puddles (src/puddles.js, switch ?charcos=0: none, and the ground shader as before): PUDDLE, 0..1, their level (engine.js
 // sets it from game.puddles.P). Where they lie is a noise of the place, the same one puddles.js reads (puddleNoise): only on
@@ -609,6 +612,7 @@ function groundMaterial(map) {
       sh.uniforms.uPud = PUDDLE;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPud;')
         .replace('#include <normal_fragment_begin>', 'roughnessFactor = mix(roughnessFactor, 0.05, pudK);   // (a puddle: a mirror of the sky)\n#include <normal_fragment_begin>');
+      if (MIR) puddleMirror(sh, 'vGP');
     }
     // (la media de cada detalle, de su lienzo o de su foto, cuando llega: ver meanOf. Se lee al subir los uniformes, así
     // sigue a la foto sin que cada píxel lea el último mipmap)
@@ -715,6 +719,14 @@ export function puddleFloor(sh) {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32 + vec3(0.018, 0.022, 0.026), pudK * 0.9);
         }`)
     .replace('#include <normal_fragment_begin>', 'roughnessFactor = mix(roughnessFactor, 0.05, pudK);   // (a puddle: a mirror of the sky)\n#include <normal_fragment_begin>');
+  if (MIR) puddleMirror(sh, 'vPdP');
+}
+// The sky and what stands behind it in a puddle (mirror3d.js; at: the varying with the place in the world). On top of the shader's
+// own light; its functions go after the noise's, which they use
+function puddleMirror(sh, at) {
+  mirrorUniforms(sh.uniforms);
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${MIRROR_PARS}void main() {`)
+    .replace('#include <opaque_fragment>', PUDDLE_MIRROR(at)).replace('#include <colorspace_fragment>', MIRROR_MIX);
 }
 // Seen from under the water, the paint of the shore (the pale water colour and the foam, painted to be seen through the
 // surface from above) reads as a white wall wherever the bed below the waterline is steep, as on the sides of the big
@@ -810,7 +822,7 @@ uniform float moon;
 uniform float cloudy;
 uniform float cloudK;
 uniform vec3 bank;
-${REFL ? 'uniform samplerCube uReflCube;\nuniform float uReflK;\n' : ''}uniform vec2 origin;
+${REFL ? 'uniform samplerCube uReflCube;\nuniform float uReflK;\n' : ''}${MIR ? MIRROR_PARS : ''}uniform vec2 origin;
 uniform vec4 built[${N_BUILT}];
 uniform float rainK;
 uniform vec3 uMurk;
@@ -866,6 +878,7 @@ function waterMaterial(uniforms, kind) {
   m.customProgramCacheKey = () => (pool ? 'agua-charca-v2' : block ? 'agua-bloque-v3' : 'agua-fondo-v4');   // (si no, Three les da el mismo programa a los dos: el texto de onBeforeCompile es el mismo)
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { rainK: RAIN }, uniforms);
+    if (MIR) mirrorUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vW;\nvarying float vDepth;\nvarying vec4 vShore;${block ? '\nattribute float depth;\nattribute vec4 shore;' : '\nuniform float uFarDepth;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xz;\nvDepth = ${block ? 'depth' : 'uFarDepth'};\nvShore = ${block ? 'shore' : 'vec4(50.0, 0.0, 0.0, 0.0)'};`);
@@ -914,7 +927,7 @@ function waterMaterial(uniforms, kind) {
       .replace('#include <lights_fragment_maps>', '')
       .replace('#include <opaque_fragment>', `
         // El cielo reflejado, en el mundo: la normal y la dirección a la cámara (de la vista al mundo, con la traspuesta)
-        vec3 Vw = normalize((vec4(vViewPosition, 0.0) * viewMatrix).xyz);
+        vec3 Vw = normalize((vec4(vViewPosition, 0.0) * viewMatrix).xyz);${MIR ? '\n        vec4 mirC = vec4(0.0);' : ''}
         if (!wUp) {
           // From below (Vw points down, to the camera): the sky inside Snell's window (the ray up within some 49° of the
           // vertical, its edge bent by the waves), darker at night; outside it the murk, opaque (what is above is not seen)
@@ -943,9 +956,23 @@ function waterMaterial(uniforms, kind) {
         float toLand = -dot(normalize(Rf.xz + 1e-5), vShore.yz), run = max(vShore.x, 0.0) / max(toLand, 0.08), bh = max(vShore.w, 0.05);
         float hit = smoothstep(0.0, 0.3, toLand) * (1.0 - smoothstep(bh * 0.5, bh, run * Rw.y / max(length(Rw.xz), 1e-3))) * smoothstep(9.0, 3.0, vShore.x)
           * smoothstep(0.1, 0.4, vShore.w) * smoothstep(0.01, 0.2, dot(vShore.yz, vShore.yz));
+        ${MIR ? `// (how much of what stands behind is in the mirror of mirror3d.js here: the painted bank and the cube give way to it)
+        vec3 mirP = cameraPosition - Vw * far;
+        float mirK = mirHere(mirP, far);
+        hit *= 1.0 - 0.7 * mirK;` : ''}
         refl = mix(refl, bank, hit);
         ${REFL ? `// (what is near, from the cube of reflect3d.js: where it drew something, over the painted sky and bank)
-        if (uReflK > 0.0) { vec4 nearC = textureCube(uReflCube, Rw); refl = mix(refl, nearC.rgb, uReflK * nearC.a); }` : ''}
+        if (uReflK > 0.0) { vec4 nearC = textureCube(uReflCube, Rw); refl = mix(refl, nearC.rgb, uReflK * nearC.a${MIR ? ' * (1.0 - mirK)' : ''}); }` : ''}
+        ${MIR ? `// (the mirror, read twice along the ray the waves reflect, the second a little up: the farther, the more it is smeared upright,
+        // as the waves too small to draw would. Its part of the reflection is added after the tone curve)
+        if (mirK > 0.0) {
+          vec3 Rs = normalize(Rw + vec3(0.0, 0.012 + 0.04 * smoothstep(8.0, 60.0, far), 0.0));
+          vec4 mA = mirAt(mirP, Rw, 2.5), mB = mirAt(mirP, Rs, 4.5);
+          float mS = mA.a + mB.a;
+          mirC = vec4((mA.rgb * mA.a + mB.rgb * mB.a) / max(mS, 1e-3), mS * 0.5 * mirK);
+          refl *= 1.0 - mirC.a;
+          mirC.a *= F * (1.0 - foam);
+        }` : ''}
         // Lo de debajo (el color del agua con su luz) se cambia por el reflejo según Fresnel; el brillo del sol o de la luna
         // (la luz directa en las ondas, con su sombra) se queda encima. La espuma no refleja
         float rk = F * (1.0 - foam);
@@ -953,6 +980,7 @@ function waterMaterial(uniforms, kind) {
         diffuseColor.a = mix(diffuseColor.a, 1.0, rk * 0.6) * wEdge;
         }
         #include <opaque_fragment>`);
+    if (MIR) sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', MIRROR_MIX);
   };
   return m;
 }

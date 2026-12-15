@@ -1111,8 +1111,9 @@ export class View3D {
     this.openGates();
     if (this.prepare()) { this.renderer.setClearColor('#000000'); this.renderer.clear(); return; }
     // (what is near, in a small cube for the water, glass and metal: three/reflect3d.js; nothing at all with ?reflejos=0)
-    if (REFL_ON && !this.reflFailed) try { (this.refl ||= new Reflections(this)).update(game, cave, target); } catch (e) { this.reflFailed = true; reportFault(e, 'Reflections.update'); try { this.refl?.resize(0); } catch {} }
+    if (REFL_ON && !this.reflFailed) try { (this.refl ||= new Reflections(this)).update(game, cave, target); } catch (e) { this.reflFailed = true; reportFault(e, 'Reflections.update'); try { this.refl?.mirror?.dispose(); this.refl?.resize(0); } catch {} }
     this.draw();
+    this.refl?.afterFrame(cave);   // (what still water mirrors, for the next frames: mirror3d.js)
     this.drawn++;
     if (OUTLINE && !this.outliner.warm) this.outliner.prewarm();   // (its programs, before the first thing is aimed at)
     if (!this.kitWarm) { this.kitWarm = true; prewarmKit(this.renderer, this.camera, this.scene); prewarmSite(this.renderer, this.camera, this.scene); }   // (and the tools on the body's: kit3d.js)
@@ -1273,7 +1274,9 @@ export class View3D {
     // materiales no la lee)
     contactOn(!this.cave);
     peopleOn(!this.cave);   // (in every pass, the player's too: peoplelight.js)
+    this.refl?.beforeWorld();   // (the water's mirror, read only in this pass: mirror3d.js)
     r.render(this.scene, this.camera);
+    this.refl?.afterWorld();
     contactOn(false);
     // (the occlusion before the first person's body is shown again: hidden by its colorWrite, it stays out of the AO's depth too)
     if (this.first || wet) { peopleOn(false); this.drawAo(); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
@@ -1295,7 +1298,7 @@ export class View3D {
   drawAo() {
     if (!GFX.ao || LOW_Q || this.aoFailed) { if (this.ssao) { this.ssao.dispose(); this.ssao = null; } return; }
     // (a fault turns it off until the page is reloaded: not one report a frame)
-    try { (this.ssao ||= new SSAO(this.renderer)).draw(this.scene, this.camera); } catch (e) { this.aoFailed = true; this.ssao?.dispose(); this.ssao = null; reportFault(e, 'SSAO.draw'); }
+    try { (this.ssao ||= new SSAO(this.renderer)).draw(this.scene, this.camera, this.sun, this.hemi); } catch (e) { this.aoFailed = true; this.ssao?.dispose(); this.ssao = null; reportFault(e, 'SSAO.draw'); }
   }
   // The glow round what is bright (three/bloom.js), over the finished frame and before the aim's mark: made the first time it
   // is wanted, never with ?bloom=0 or ?q=low
