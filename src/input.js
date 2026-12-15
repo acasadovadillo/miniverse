@@ -276,6 +276,7 @@ export function initInput(h) {
     if (KEYMAP[e.code]) { const d = KEYMAP[e.code]; if (!(e.code.startsWith('Arrow') && handlers.seated?.() && [...WASD].some(k => KEYMAP[k] === d))) keys[d] = false; }
     if (e.code === 'KeyC') { CAR_C.release(evTime(e)); FOOT_C.release(evTime(e)); }
     if (e.code === 'KeyJ') CAR_J.release(evTime(e));
+    if (e.code === 'KeyQ') handlers.dropEnd?.();   // (held: thrown, game.js tossRelease)
     if (isCtrl(e.code)) CTRL.release(evTime(e));
     if (isAlt(e.code)) handlers.gestures?.(false);
     if (e.code === 'KeyE') { CAR_E.release(evTime(e)); FOOT_E.release(evTime(e)); }
@@ -295,7 +296,7 @@ export function initInput(h) {
     if (e.code === 'KeyM') handlers.mapRelease?.();
     if (e.code === SOCIAL_KEY) handlers.social?.(false, 'key');
   });
-  addEventListener('blur', () => { handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; clearKeys(); });
+  addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; clearKeys(); });
 
   // Ratón sobre el juego: clic para usar (mantener para seguir), rueda para cambiar de objeto.
   // En modo construcción, el ratón (o el dedo) apunta a la casilla: clic pone, clic derecho quita, arrastrar pinta.

@@ -26,7 +26,7 @@
 //   - What you drop on dying in the world stays as well (combat.js dropAll: no ttl); in a cave it still goes after a while.
 import { apagada } from './opciones.js';
 import { perishes, stateOf, ageOf, rotDays, hooks } from './catch.js';
-import { DROP_PHYS_ON, adopt, restRel } from './dropphysics.js';
+import { DROP_PHYS_ON, adopt, restRel, disturb } from './dropphysics.js';
 
 export const DROPS_SAVE_ON = !apagada('drops');   // (?drops=0: nothing saved nor brought back, as before)
 export const GROUND_KEEPS = DROPS_SAVE_ON && !apagada('guardarsuelo');
@@ -126,6 +126,7 @@ function tidy(g, list, now) {
   let w = 0;
   for (let r = 0; r < list.length; r++) { const d = list[r]; if (gone.has(d)) g.live?.taken(d); else list[w++] = d; }
   list.length = w;
+  if (DROP_PHYS_ON) for (const d of gone) disturb(g, d);   // (what lay on one of them falls)
   for (const p of piles) {
     const o = p.d, d = { id: o.id, x: o.x, y: o.y, z: 0, vz: 0, t: SETTLED, scene: g.world, at: p.at, back: true, count: p.n };
     if (o.extra) d.extra = o.extra;

@@ -64,6 +64,8 @@ import { Boats } from './boats.js';
 import { DoorWalk } from './doorwalk.js';
 import { Down } from './down.js';
 import { Brawl } from './brawl.js';
+import { LooseBig } from './loosebig.js';
+import { DROP_PHYS_ON } from './dropphysics.js';
 import { Encounters } from './encounters.js';
 import { Bounty } from './bounty.js';
 import { Ambience } from './ambience.js';
@@ -238,6 +240,7 @@ const BLUR_MS = 50;      // sin el foco, un dibujo cada tanto (unos 20 fps; ver 
 // Sin dibujo (el mundo del servidor, server.js): lo que el juego le pregunta a la vista en 3D, sin vista
 const NO_VIEW = { world: null, actors: { player: null }, snap() {}, resize() {}, render() {}, tileAt: () => null, pointAt: () => null, rayAt: () => null, groundY: () => 0 };
 
+const THROW_WAIT = 0.22, THROW_FULL = 0.9;   // s (tossPress)
 export class Game {
   constructor(canvas, { headless = false } = {}) {
     this.canvas = canvas;
@@ -318,6 +321,7 @@ export class Game {
     this.deaths = this.addSystem(new Deaths(this));   // who is dead of somebody's fists, and until which day (src/deaths.js; before brawl and the neighbours, who ask it)
     this.glut = this.addSystem(new Glut(this));   // what each shop has bought of each thing lately: it pays less for a lot of the same (src/glut.js)
     this.brawl = this.addSystem(new Brawl(this));
+    this.loosebig = this.addSystem(new LooseBig(this));   // (a log or a sack let go on a slope, kicked or run into: src/loosebig.js)
     this.hats = this.addSystem(new Hats(this));   // (the hat comes off: src/hats.js)
     this.races = this.addSystem(new Races(this));   // (time trials from the board: src/races.js)
     this.shows = this.addSystem(new Shows(this));   // (shows in the plaza some nights: src/shows.js)
@@ -1138,6 +1142,32 @@ export class Game {
     if (act?.hold) this.prompts.start(act); else act?.run();
   }
   altRelease() { this.prompts.stop(); }
+  // Q on the thing in the hand: a tap drops it (toss); held THROW_WAIT s or more, it is thrown on letting go, the further the
+  // longer held, up to THROW_FULL s more (gather.js hurl). Whatever else Q does goes off on the press, as always
+  tossPress(all = false) {
+    const p = this.player, held = this.inv.held;
+    this.throwing = null;
+    if (!DROP_PHYS_ON || this.barrow.pushing || this.carry.held || !p || !held || this.busy || this.mode !== 'play' || p.pose || this.gamemode === 'spectator') return this.toss(all);
+    this.throwing = { at: this.time, all, i: this.inv.selected, id: held.id };
+  }
+  tossRelease() {
+    const T = this.throwing, p = this.player, held = this.inv.held, pow = this.throwPower();
+    this.throwing = null;
+    if (!T || !p || !held || this.busy || this.mode !== 'play' || p.pose || this.inv.selected !== T.i || held.id !== T.id) return;
+    if (this.time - T.at < THROW_WAIT) return this.toss(T.all);
+    const n = T.all ? held.n : 1, { id, n: _, ...extra } = held;
+    this.inv.take(T.i, n, true);
+    this.gather.hurl(p, id, n, Object.keys(extra).length ? extra : undefined, pow);
+    this.gather.swing = 0.3; this.gather.swingItem = null;
+    Audio.swish();
+  }
+  // How far the throw being readied would go, 0 to 1 (0 too with none: gather.js hint)
+  throwPower() {
+    const T = this.throwing;
+    if (!T) return 0;
+    if (this.busy || this.mode !== 'play' || this.player?.pose || this.inv.selected !== T.i || this.inv.held?.id !== T.id) { this.throwing = null; return 0; }
+    return Math.max(0, Math.min(1, (this.time - T.at - THROW_WAIT) / THROW_FULL));
+  }
   // Tirar al suelo lo que se lleva en la mano (uno, o el montón entero)
   toss(all = false) {
     if (this.barrow.pushing) { if (this.mode === 'play' && !this.busy) this.barrow.park(this.barrow.stuckFor() > 2 ? 'q' : false); return; }   // (Q parks the wheelbarrow; stuck in something for 2 s, further away: barrow.js park)

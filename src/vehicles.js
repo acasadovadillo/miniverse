@@ -458,6 +458,7 @@ export class Vehicles {
     }
     // A wooden fence ahead, fast enough: broken, and it goes through (wreck.js; ?romper=0, never)
     if (g.wreck?.on) try { g.wreck.ram(D); } catch (e) { reportFault(e, 'Wreck.ram'); }
+    if (g.loosebig) try { g.loosebig.ram(D); } catch (e) { reportFault(e, 'LooseBig.ram'); }   // (a log or a sack in its way: knocked ahead, loosebig.js)
     // What it hit: a player hit hard is thrown, in their own game ('vhit'); a crash sounds
     for (const h of D.hits.splice(0)) {
       if (h.kind === 'player' && h.v > KNOCK_V && h.conn !== undefined && !(g.time - (this.hitAt.get(h.id) ?? -99) < HIT_EVERY)) {

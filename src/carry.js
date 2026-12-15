@@ -778,7 +778,9 @@ export class Carry {
     if (!this.held || !p || g.busy || g.mode !== 'play') return false;
     const tile = this.dropTile();
     if (!tile) { this.say(t('carry.cant_here')); Audio.error(); return false; }
-    this.putAt(tile);
+    const rolls = g.loosebig?.letGo(tile);   // (on a slope or over an edge: where it stops, and its way there; loosebig.js)
+    this.putAt(rolls ? rolls.to : tile);
+    if (rolls) g.loosebig.start(rolls);
     Audio.place();
     if (g.scene === g.world) g.wildlife?.noise(p.x, p.y, EVENT.drop);   // (a thud the wild animals hear)
     g.onSave?.();

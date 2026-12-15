@@ -22,10 +22,10 @@ import { inBounds, pondDist } from './world/village.js';
 import { reportFault } from './faults.js';
 const VERB = { Talar: 'fell', Cortar: 'cut', Segar: 'mow', Coger: 'pick', Picar: 'mine' };   // (items.js HARVEST's verb → its text, gather.verb.*)
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
-import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
+import { BULKY_PARTS, weightOf } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
 import { dropsFromSave, dated } from './groundsave.js';
-import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, groundAt } from './dropphysics.js';
+import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, groundAt, beginDrops, shove, driven, carHit, disturb, sendMoves } from './dropphysics.js';
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
@@ -53,6 +53,7 @@ const WORMY = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), WORM_P = 0.2;   /
 const SWAMP_GRASS = [...GRASS_DROPS, ['mint', 1, 2, 0.15]];
 const COOLDOWN = 0.32;      // segundos entre golpes
 const HAND_H = 1, TOSS_V = 1.7, TOSS_MOST = 4;   // (soltarfisica, toss) m over the feet a thing leaves the hand; m/s it goes; drops at most
+const HURL_H = 1.45, HURL_V = 17, HURL_KG = 0.6, HURL_UP = 0.62;   // (hurl) m over the feet; m/s of something that weighs nothing, slower by its kg; rad up at full power
 // Which system offered each target of pickTarget (a WeakMap: the targets are theirs, not to be written on)
 const OFFERED = new WeakMap();
 const TIRED_SLOW = 1.5;     // with no stamina left (needs.exhausted) tools still work, this much more slowly
@@ -232,6 +233,8 @@ export class Gathering {
   hint() {
     const g = this.game, held = g.inv.held, def = held && ITEMS[held.id], t = this.target;
     if (!g.player || g.mode !== 'play' || g.busy) return '';
+    const pow = g.throwPower?.() || 0;
+    if (pow > 0) return { text: tr('gather.throw_power', { n: Math.round(pow * 10) * 10 }), key: 'Q' };
     if (g.player.swim) return '';   // (nadando no se usa nada: ver use)
     if (def?.food) return tr(def.drink ? 'act.drink' : 'act.eat', { item: itemNoun(held.id) });
     if (def?.heal) return tr('act.drink', { item: itemNoun(held.id) });
@@ -281,28 +284,31 @@ export class Gathering {
     this.target = this.pickTarget();
 
     // Objetos en el suelo: caen, rebotan y luego van hacia el jugador
+    const car = DROP_PHYS_ON ? driven(g) : null;
+    if (DROP_PHYS_ON) beginDrops();
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.t += dt;
-      if (DROP_PHYS_ON) { if (!d.ph) adopt(d); dropStep(g, d, dt); }   // (soltarfisica: falls, bounces, slides and rests where it can: dropphysics.js)
+      if (DROP_PHYS_ON) { if (!d.ph) adopt(d); if (car && d.scene === g.scene) carHit(g, d, car); dropStep(g, d, dt); }   // (soltarfisica: falls, bounces, slides and rests where it can: dropphysics.js)
       else if (d.z > 0 || d.vz > 0) { d.vz -= 160 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (d.z === 0) d.vz = d.vz < -25 ? -d.vz * 0.35 : 0; }
-      if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); continue; }   // (lo que se suelta al morir dura un rato)
+      if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); if (d.ph) disturb(g, d); continue; }   // (lo que se suelta al morir dura un rato)
       if (!p || d.scene !== g.scene || g.gamemode === 'spectator') continue;   // (el espectador no recoge)
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
-      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back) && ITEMS[d.id] && g.live.mayTake(d)) {   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
+      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back || (DROP_PHYS_ON && p.crouch)) && ITEMS[d.id] && g.live.mayTake(d) && (!DROP_PHYS_ON || this.fits(d, dist))) {   // (soltarfisica: the ball you kick about is picked up crouching; what does not fit stays where it lies)   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
         if (dist < 0.35) {
           // (playing together, whoever runs the world says how many are yours: it stays at your feet until it answers, live.js grab)
           if (g.live.asks(d)) { const n = Math.min(d.count || 1, g.inv.room(d.id)); if (n > 0) g.live.grab(d, n); d.x = p.x; d.y = p.y; continue; }
           const n = d.count || 1, left = g.inv.add(d.id, n, d.extra);
           for (let k = left; k < n; k++) this.collected(d.id);
-          if (left === 0) { this.drops.splice(i, 1); g.live.taken(d); } else if (left < n) { d.count = left; g.live.taken(d, left); }   // (part of it: the others see what is left)
+          if (left === 0) { this.drops.splice(i, 1); g.live.taken(d); if (d.ph) disturb(g, d); } else if (left < n) { d.count = left; g.live.taken(d, left); }   // (part of it: the others see what is left)
           continue;
         }
         const sp = Math.min(dist, 7 * dt);
         d.x += (dx / dist) * sp; d.y += (dy / dist) * sp;
         if (d.ph) dropWake(d);   // (pulled off a table: it falls)
-      }
+      } else if (DROP_PHYS_ON && dist < 1) shove(g, d);   // (not for you, or not yet: it is pushed along; dropphysics.js)
     }
+    if (DROP_PHYS_ON) sendMoves(g, dt);
     // Los objetos recogidos seguidos se juntan en un solo texto ("+4 Madera")
     for (const [id, e] of this.pending) {
       e.t += dt;
@@ -318,6 +324,18 @@ export class Gathering {
     this.parts = this.parts.filter(q => q.t < q.life);
   }
 
+  // Does one of it fit in what you carry? Asked of what is near only, a few times a second of each kind; at your
+  // feet it is tried once a second anyway (a full stack of its own colour may take it)
+  fits(d, dist) {
+    const g = this.game, F = (this.fitN ||= new Map()), now = g.time;
+    if (g.inv.infinite || !g.inv.room) return true;
+    let f = F.get(d.id);
+    if (!f) F.set(d.id, f = { at: -1, ok: true, tried: -9 });
+    if (!(now - f.at < 0.25 && now >= f.at)) { f.at = now; f.ok = g.inv.room(d.id) > 0; }
+    if (f.ok) return true;
+    if (dist < 0.35 && !(now - f.tried < 1 && now >= f.tried)) { f.tried = now; return true; }
+    return false;
+  }
   collected(id) {
     Audio.pickup();
     this.game.collection?.found(id);
@@ -729,6 +747,18 @@ export class Gathering {
       const m = Math.floor(n / k) + (i < n % k ? 1 : 0), d = { id, extra, x: p.x + fx * 0.25, y: p.y + fy * 0.25, z: 0, vz: 0, t: -1.5, scene: sc };
       if (m > 1) d.count = m;
       this.addDrop(launch(d, h0, fx * v + (p.vx || 0), fy * v + (p.vy || 0), 1.2 + Math.random() * 0.6));
+    }
+  }
+  // (soltarfisica) Thrown with the arm, power 0 to 1 (Q held: game.js tossRelease): in an arc ahead, the further the lighter it is
+  hurl(p, id, n, extra, power) {
+    const sc = this.game.scene, k = Math.min(n, TOSS_MOST), wet = p.boat || p.aboard || p.swim;
+    let h0 = groundAt(sc, p.x, p.y) + Math.max(p.z || 0, p.floor || 0) + HURL_H + (p.mount ? 0.9 : 0);
+    if (wet) h0 = Math.max(h0, WATER_Y + HAND_H * 0.6);
+    for (let i = 0; i < k; i++) {
+      const m = Math.floor(n / k) + (i < n % k ? 1 : 0), top = HURL_V / (1 + HURL_KG * weightOf(id) * m), v = TOSS_V + Math.max(0, top - TOSS_V) * power, vh = v * Math.cos(HURL_UP * power), a = k > 1 ? (i - (k - 1) / 2) * 0.1 : 0;
+      const fx = p.face.x - p.face.y * a, fy = p.face.y + p.face.x * a, d = { id, extra, x: p.x + fx * 0.3, y: p.y + fy * 0.3, z: 0, vz: 0, t: -1.5, scene: sc };
+      if (m > 1) d.count = m;
+      this.addDrop(launch(d, h0, fx * vh + (p.vx || 0), fy * vh + (p.vy || 0), v * Math.sin(HURL_UP * power) + 0.8));
     }
   }
   // Un objeto más en el suelo (jugando juntos, lo ven todos)
