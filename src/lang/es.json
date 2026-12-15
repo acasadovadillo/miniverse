@@ -5868,7 +5868,6 @@
  "keys.do.whistle": "Silbar al caballo",
  "keys.do.pat": "Acariciar al caballo y guantera",
  "keys.do.horn": "Encabritar y claxon",
- "keys.do.engine": "Motor",
  "keys.do.lights": "Luces",
  "keys.do.left": "Intermitente izquierdo",
  "keys.do.right": "Intermitente derecho",
@@ -6722,7 +6721,6 @@
  "medic.cure_done": "Sales en agua, algo para asentarlo y una hora tranquilo. Ahora se te pasará mucho antes. Comida suave un día.",
  "medic.warm_done": "Mantas, algo caliente y la estufa. Ya tienes color: la próxima vez abrígate más.",
  "zones.dazed": "Aturdido",
- "zones.broke_arm": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos",
  "zones.broke_leg": "Tienes la pierna rota: entablíllala (O). No puedes correr",
  "zones.broke_arm_them": "A {name} se le rompe el brazo",
  "zones.broke_leg_them": "A {name} se le rompe la pierna",
@@ -7503,5 +7501,9 @@
  "handlamp.filled": "{item}: aceite para unas {h} h",
  "map.bounty": "Recompensa · {name}, visto por aquí",
  "map.card.bounty": "Por esta zona, según Ramiro",
- "map.legend.bounty": "Recompensa"
+ "map.legend.bounty": "Recompensa",
+ "keys.do.engine_kick": "Motor (a pie: patada)",
+ "touch.kick": "Patada",
+ "zones.no_kick": "No puedes dar patadas con una pierna rota",
+ "zones.broke_arm_kick": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos; puedes seguir dando patadas ({key})"
 }

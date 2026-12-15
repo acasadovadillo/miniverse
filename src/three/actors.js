@@ -2329,7 +2329,7 @@ const GUN_AIM = { arm: -1.3, fore: -0.4 };
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
-const FIST = new Set(['punch', 'hook', 'cross', 'windup', 'pound', 'fist', 'cheer']);   // (gestures made with the fists closed)
+const FIST = new Set(['punch', 'hook', 'cross', 'windup', 'pound', 'kick', 'fist', 'cheer']);   // (gestures made with the fists closed)
 const REEL = { w: 13, z: 0.45, kick: 7, side: 10, max: 0.6, hw: 22, hz: 0.35, headKick: 9, headSide: 15, hmax: 0.55 };   // (side over kick: the trunk leans less per radian sideways than back, so a blow from a side shows as much; hw..hmax: the head's own spring)
 // On one knee (the blow on the ground, plan C7): the rear thigh's angle (rad, back) and the knee's height over the ground (m)
 const KNEEL = { thigh: 0.15, knee: 0.05 };
@@ -2428,6 +2428,12 @@ export const EMOTES = {
     const side = (a?.one ?? 0) === 0 ? 1 : -1;
     return { ...arm4({ ax: -0.90, ay: 0, az: s * 0.90, fx: -2.30 }, { ax: -1.00, ay: 0, az: -s * 0.05, fx: -0.15 }, u), tx: (0.45 + 0.35 * u) * c, ty: side * (-0.30 + 0.60 * u) * c, sz: 0.10 * c * u,
       lxAbs: [KNEEL.thigh, -1.57], kxAbs: [1.75, 1.66], footAbs: [null, -0.09], legW: c, kneel: c }; } },
+  // The kick (K, strikes.js): the right knee up, the sole driven straight ahead (the contact at k 0.42) and back, on the left
+  // leg, the trunk leaning away; the arms as they are (the guard's, or a hurt one held). a.low: down at somebody on the ground
+  kick: { dur: STRIKES.kick.dur, in: 0.08, out: 0.14, nostance: true, pose: (k, s, r, amp, a) => {
+    const c = ease(seg(k, 0, 0.26)) * (1 - ease(seg(k, 0.70, 1))), x = k < 0.26 ? 0 : k < 0.42 ? seg(k, 0.26, 0.42) ** 1.6 : k < 0.50 ? 1 : 1 - ease(seg(k, 0.50, 0.74));
+    const th = a?.low ? -1.10 + 0.55 * x : -1.45 + 0.10 * x, kn = a?.low ? 1.60 - 1.40 * x : 1.75 - 1.63 * x;
+    return { lxAbs: [th, 0.06], kxAbs: [kn, 0.12], footAbs: [a?.low ? 0.10 : -0.34 * x, -0.18], legW: c, tx: (a?.low ? 0.06 : -0.20) * c, hx: (a?.low ? 0.12 : 0.10) * c }; } },
   // (the hand with the food in it, to the mouth twice: gather.js eat; the food stays in the hand meanwhile, e.emote.item.
   // Chewing in between, a small nod; the mouth moves at each bite, poseBones P.say. With a tool in the right hand, the left
   // one eats: hold, m.food2)

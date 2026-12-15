@@ -31,6 +31,7 @@ export function zoneOf(k, aim = 0, guard = false, down = false) {
   let head, torso, arm, leg;
   if (down) { head = 0.25; torso = 0.4; arm = 0.2; leg = 0.15; }
   else {
+    if (k === 'kick') { const r = Math.random(); return r < 0.55 ? 'torso' : r < 0.9 ? 'leg' : 'arm'; }   // (a kick never gets to the head of somebody standing)
     head = (k === 'hook' ? 0.55 : k === 'cross' ? 0.45 : 0.4) * Math.max(0.4, Math.min(1.5, 1 - aim * 1.5));
     torso = 0.35; arm = 0.1; leg = 0.05;
     if (guard) { arm += head * 0.4; head *= 0.6; }

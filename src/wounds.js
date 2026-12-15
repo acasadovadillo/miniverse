@@ -132,6 +132,8 @@ export class Wounds {
     for (const w of this.list) if (w.k === 'fracture' && w.s > 0.15 && ARMS.has(w.z)) m |= w.z.endsWith('_l') ? 2 : 1;
     return m;
   }
+  // A leg broken: no kick stands on it, nor is thrown with it (brawl.js kick)
+  brokenLeg() { return !this.off && ZONAS && this.list.some(w => w.k === 'fracture' && w.s > 0.15 && LEGS.has(w.z)); }
   // How hard a punch thrown with that arm lands (side: 0 right, 1 left): its bruises and cuts weaken it (bodyzones.js)
   armK(side) {
     if (this.off || !ZONAS) return 1;

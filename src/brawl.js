@@ -36,10 +36,11 @@ import { aabb, rayHits } from './world/fit.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
+import { keyLabel } from './keymap.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { EVENT } from './senses.js';
 import { ZONAS, HEAD_K, DAZE, ARM_K, WEAK_S, LIMP_K, LIMP_S, BROKEN_LEG_K, NPC_MEND_S, KO_BREAK, RIGHT_ONLY, zoneOf, breakChance, woundZone } from './bodyzones.js';
-import { STRIKES, SOUND, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_AT, DOWN_MISS, SERIES, SERIES_TOOL, landS, travel, WIND, REC, REC_HIT, AIM_COS, KB_T, KB_PER_M, KB_WALL, KB_LOOSE, kbOf, kbAt } from './strikes.js';
+import { STRIKES, SOUND, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_AT, DOWN_MISS, SERIES, SERIES_TOOL, LEFT_POUND, landS, travel, WIND, REC, REC_HIT, AIM_COS, KB_T, KB_PER_M, KB_WALL, KB_LOOSE, kbOf, kbAt } from './strikes.js';
 
 // m: the farthest (centre to centre) a blow is ever begun from: a jab with the step in at somebody fleeing. Who can be hit,
 // and from how far, by the strike: strikes.js (STRIKES reach, STEP_IN, LUNGE), startOf
@@ -60,17 +61,22 @@ const MINE = [12, 16], THEIRS = [10, 14];
 const KO_S = 7, PLAYER_KO_S = 6;   // s on the ground knocked out
 // Killing with the fists (how long they are gone and how long the body lies: deaths.js DEAD_DAYS, BODY_S, BODY_FAR)
 export const LETHAL = 3;            // blows on somebody knocked out on the ground, and they die
+const GROUND_FULL = 12;             // fight points of a whole blow on the ground (a jab's least, MINE): a softer one counts for less (groundK)
 const GROUND_KO = 3;                // s more on the ground after each of them: nobody gets up in the middle
 export const GROUND_HP = 7;         // real health (of 20) each of them takes from a knocked-out player: three kill
 export const REP_MURDER = -150;     // the village's reputation for a murder seen or done in the village by day
 const WITNESS_PTS = -60;            // friendship with who saw it
+const KICK_MOB = 1.4;               // m: a creature this near in front takes the kick
+// Armour under a fist or a kick (combat.js wearArmor): the uses a blow of GROUND_FULL points takes from the piece over where
+// it lands, by zone (items.js WEAR_SLOTS; the arms have none)
+const ARMOR_FIST = 0.15, ARMOR_AT = { head: 'cabeza', torso: 'encima', leg: 'piernas' };
 const STALE = 90;                   // steps without being moved by its owner, and a stranger's fight is forgotten
 const STANCE_S = 5;                 // s in the guard after the last punch given or taken
 const APART = 16;                   // m: this far from you, a neighbour's fight is over
 const FOE_NEAR = 3;                 // m: a foe this near, and a click with nobody under the cursor is a punch at the air
 const LOCK_S = 0.12;                // s the body keeps facing the blow after it lands (entities.js faceLock)
 const DOWN_STEP = 0.6;              // of a blow on the ground's time to its contact: its step in, before the knee is down
-const COST = { punch: 5, cross: 5, hook: 5, pound: 5, air: 3 }, TIRED = 15, TIRED_GAP = 1.4, TIRED_HIT = 0.7;   // stamina per blow (needs.js); under TIRED, slower and softer
+const COST = { punch: 5, cross: 5, hook: 5, pound: 5, kick: 8, air: 3 }, TIRED = 15, TIRED_GAP = 1.4, TIRED_HIT = 0.7;   // stamina per blow (needs.js); under TIRED, slower and softer
 const SLOT = 50 * Math.PI / 180;    // the places round you of two or more fighting you, this far apart (seen from you)
 const APART_NPC = 0.6;              // m: two fighters never closer (they have no colliders of their own)
 const AWAY_S = 4;                   // s: riding, rowing or swimming away from a fight, and it is over
@@ -107,6 +113,8 @@ const r2 = v => Math.round(v * 100) / 100;
 const any = l => l[Math.floor(Math.random() * l.length)] || '';
 const rnd = ([a, b]) => a + Math.random() * (b - a);
 const me = () => Profile.id || 'me';
+// How much of a whole blow n points are on somebody knocked out (the weak left fist, a kick, a tired one: less)
+const groundK = n => (ZONAS ? Math.max(0.25, Math.min(1, n / GROUND_FULL)) : 1);
 // A strike's name as another game sends it (an older one sends none: the jab)
 const strikeOf = k => (typeof k === 'string' && own(STRIKES, k) ? k : 'punch');
 // A body zone as another game sends it (bodyzones.js; an older one sends none: null, and it is chosen here)
@@ -143,10 +151,37 @@ export class Brawl {
     const m = g.mouse, c = (m?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null);
     if (!c) return this.whiff();
     if (this.busy('use')) return true;
+    return this.strikeAt(c);
+  }
+  // The kick (K on foot, input.js): at whoever the punch would go to (use: the aim on them, or the one you are fighting),
+  // a creature in front of you (combat.js), or the air. It needs no arm, only both legs whole. Nothing with ?zonas=0
+  kick() {
+    const g = this.game, p = this.p, S = g.social;
+    if (!ZONAS || !p || p.down || p.mount || p.boat || p.aboard || p.swim || p.pose || g.carry?.held || !S?.can?.()) return false;
+    if (this.busy('kick')) return true;
+    if (g.combat?.survival && g.combat.wounds?.brokenLeg?.()) { this.gapT = g.time + 0.6; this.early = 0; g.gather?.float?.(t('zones.no_kick'), '#ffd27a'); return true; }
+    p.crouch = false;
+    const c = g.scene === g.world ? (g.mouse?.in ? this.under() : null) || (this.stance ? this.nearestFoe() : null) : null;
+    if (c) return this.strikeAt(c, true);
+    const K = STRIKES.kick, T = landS('kick'), m = g.combat?.monsters?.length ? g.combat.inFront(p, KICK_MOB) : null;
+    if (m) { const dx = nearX(m.x, p.x) - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; p.face = { x: dx / d, y: dy / d }; p.dir = [dx, dy]; }
+    this.gapT = g.time + K.dur * (this.tired() ? TIRED_GAP : 1); this.early = EARLY * K.dur;
+    p.lunge = null;
+    if (p.face) p.faceLock = { x: p.face.x, y: p.face.y, left: T + LOCK_S };
+    S.emote(p, 'kick');
+    Audio.swish();
+    if (this.stance) this.stanceUntil = g.time + STANCE_S;
+    g.needs?.spend(COST.kick, true);
+    this.pending = { c: null, m, t: T, k: 'kick' };
+    return true;
+  }
+  // A blow thrown at c (use, kick): the next of the series, the one on the ground, or the kick
+  strikeAt(c, kick = false) {
+    const g = this.game, p = this.p, S = g.social;
     const [ex, ey] = this.at(c.e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1, fx = dx / d, fy = dy / d;
     // (the series, jab, cross, jab, hook: its strike, its length and the frame its fist reaches, strikes.js. Somebody knocked
     // out on the ground: down on a knee and the fist onto them, pound, plan B13)
-    const down = c.e.down?.kind === 'ko', k = down ? 'pound' : this.next(d, c), K = STRIKES[k], T = landS(k), reach = this.reachOf(p, k);
+    const down = c.e.down?.kind === 'ko', k = kick ? 'kick' : down ? 'pound' : this.next(d, c), K = STRIKES[k], T = landS(k), reach = this.reachOf(p, k);
     this.gapT = g.time + K.dur * (this.tired() ? TIRED_GAP : 1); this.early = EARLY * K.dur;
     p.face = { x: fx, y: fy }; p.dir = [dx, dy];
     // (the body keeps facing them until the blow lands, whatever the keys say: entities.js; and the blow is judged against
@@ -160,13 +195,15 @@ export class Brawl {
     const Ts = down ? T * DOWN_STEP : T;
     // (left: the metres still to go, so the whole step is taken by the frame the blow lands, however the frames fall)
     p.lunge = step > 0.01 ? { x: fx, y: fy, v: Math.min(LUNGE_V, step / Ts), left: step, until: performance.now() + (Ts + 0.1) * 1000 } : null;
-    S.emote(p, k);
+    // (the blow on the ground with the left when the right arm is broken, or holds a tool: actors.js swap; broken, it lands softer)
+    const left = k === 'pound' && this.brokenArms() === 1, arm = k === 'pound' && (left || g.inv?.held) ? 1 : K.arm;
+    S.emote(p, k, { low: kick && down });
     Audio.swish();   // (the throw's sound, landing or not: plan C6)
-    if (p.emote?.k === k) { p.emote.aim = this.aimOf(p, c.e); p.emote.to = c.e; }   // (the fist at their chin, however tall: actors.js EMOTES; to: whom, drawn here, never sent)
+    if (p.emote?.k === k) { p.emote.aim = this.aimOf(p, c.e); p.emote.to = c.e; if (left) p.emote.arm = 1; }   // (the fist at their chin, however tall: actors.js EMOTES; to: whom, drawn here, never sent)
     this.stanceUntil = g.time + STANCE_S;
     g.combat?.exert?.(0.15);
     g.needs?.spend(COST[k] ?? COST.punch, true);   // (true: no refill for a moment, as a jump)
-    this.pending = { c, t: T, k, fx, fy };
+    this.pending = { c, t: T, k, fx, fy, arm, w: left ? LEFT_POUND : 1 };
     return true;
   }
   // A blow still being thrown: true (the click is spent). In its last EARLY of it, the click is kept (queued) and thrown the
@@ -309,6 +346,8 @@ export class Brawl {
   // from who takes it, both bodies held a moment and the camera jolted along it, plan C6)
   land(P) {
     const g = this.game, p = this.p, c = P.c;
+    // (a kick at a creature, if it is still in front: as a bare hand's blow, combat.js land)
+    if (P.m && g.combat?.monsters?.length && g.combat.inFront(p, KICK_MOB + 0.3) === P.m) g.combat.land(P.m, null, null);
     if (!c) return;   // (a punch at the air: air)
     // (the fist reached no nearer than its reach and a little: it went into the air; on the ground, from where the body lies)
     const e = c.e, [ex, ey] = this.at(e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1, K = STRIKES[P.k] || STRIKES.punch;
@@ -317,8 +356,8 @@ export class Brawl {
     this.grunt(e, 0.9);
     if (g.scene === g.world) g.wildlife?.noise?.(p.x, p.y, EVENT.shout);
     // (where it lands, bodyzones.js: by the strike, how high their chin is and their guard; a hurt arm of yours hits softer)
-    const z = ZONAS ? zoneOf(P.k, this.aimOf(p, e), !!e.fight, !!e.down) : null, armK = ZONAS && g.combat?.survival ? g.combat.wounds?.armK?.(K.arm) ?? 1 : 1;
-    const n = Math.round(rnd(MINE) * K.dmg * (this.tired() ? TIRED_HIT : 1) * armK), dir = travel(P.k, [dx / d, dy / d]);   // (a hook sends them aside)
+    const z = ZONAS ? zoneOf(P.k, this.aimOf(p, e), !!e.fight, !!e.down) : null, armK = ZONAS && P.arm !== null && g.combat?.survival ? g.combat.wounds?.armK?.(P.arm) ?? 1 : 1;
+    const n = Math.round(rnd(MINE) * K.dmg * (this.tired() ? TIRED_HIT : 1) * armK * (P.w ?? 1)), dir = travel(P.k, [dx / d, dy / d]);   // (a hook sends them aside)
     const was = !!e.down;
     if (c.kind === 'player') this.hitPlayer(c, n, dir, P.k, z);
     else this.hitNpc(c, n, dir, null, P.k, z);
@@ -367,7 +406,7 @@ export class Brawl {
     }
     if (F.st === 'dead') return;
     let zone = ZONAS ? zoneIn(z) || zoneOf(k, 0, F.st === 'fight', F.st === 'ko') : null;
-    if (F.st === 'ko') { if (zone) this.zoneNpc(F, zone, n, true); this.ground(F, c, dir, by); return; }
+    if (F.st === 'ko') { if (zone) this.zoneNpc(F, zone, n, true); this.ground(F, c, dir, by, groundK(n)); return; }
     // (plan B9, B10: who is throwing, or getting ready to, loses that blow; caught after their own, it hurts more; the third
     // within CHAIN does not stun; a fighter not busy with a blow may cover up, by temper)
     const T = g.time, busy = F.wind > 0 || F.landT !== undefined;
@@ -508,9 +547,10 @@ export class Brawl {
     this.sendNpc(F, true);
   }
   // A blow on somebody knocked out on the ground: the body jolts and stays down longer; at LETHAL of them, dead
-  ground(F, c, dir, by) {
+  // (w: how much of a whole blow it is, groundK)
+  ground(F, c, dir, by, w = 1) {
     const g = this.game, e = F.n;
-    F.ground = (F.ground || 0) + 1; F.hitAt = g.time; F.t = Math.max(F.t, GROUND_KO);
+    F.ground = (F.ground || 0) + w; F.hitAt = g.time; F.t = Math.max(F.t, GROUND_KO);
     if (by) Audio.noiseHit(120, 0.16, 0.6);   // (yours sounded as it landed: land)
     if (F.ground >= LETHAL) { this.kill(F, c, dir, by); return; }
     // (low and along the ground, no hop: the body shifts, it is not lifted; plan B13. Nilo, off his spot by nothing: he gets up
@@ -783,6 +823,7 @@ export class Brawl {
       // (a bruise where it landed: wounds.js. By zone, bodyzones.js: a leg's limps, an arm's weakens its punches; hard, it breaks)
       if (zone) {
         const W = g.combat.wounds, wz = woundZone(zone);
+        if (ARMOR_AT[zone]) g.combat.wearArmor(ARMOR_FIST * n / GROUND_FULL, ARMOR_AT[zone]);
         W.add(wz, 'bruise', zone === 'head' ? 0.35 : zone === 'torso' ? 0.25 : 0.8);
         if (Math.random() < breakChance(zone, n)) this.breakMe(wz, zone);
       } else g.combat.wounds.add(k === 'punch' || k === 'cross' || k === 'hook' ? 'head' : 'torso', 'bruise', 0.25);
@@ -817,18 +858,20 @@ export class Brawl {
     const g = this.game;
     g.combat.wounds.add(wz, 'fracture', 4);
     Audio.noiseHit(1400, 0.05, 0.4);
-    hud.toast(t(zone === 'arm' ? 'zones.broke_arm' : 'zones.broke_leg'), 'warn');
+    hud.toast(t(zone === 'arm' ? 'zones.broke_arm_kick' : 'zones.broke_leg', { key: keyLabel('KeyK') }), 'warn');
   }
   // A blow while you lie knocked out: it takes real health (combat.js), and at nothing you die of it, as of anything else;
   // and you stay down a little longer. Survival only: in creative nothing hurts, so nothing keeps you down either (you
   // get up when the knock-out is over, as before, however many times you are hit)
-  groundMe() {
+  // (n: its points, a soft one takes less: groundK)
+  groundMe(n = GROUND_FULL) {
     const g = this.game, p = this.p, D = p?.down;
     if (!p || g.dying || D?.kind !== 'ko' || !g.combat?.survival) return;
     D.until = Math.max(D.until, g.time + GROUND_KO);
     this.lastHurt = g.time;
     Audio.noiseHit(120, 0.16, 0.6);
-    g.combat.hurt(GROUND_HP, 'beaten', 0);
+    if (ZONAS) g.combat.wearArmor(ARMOR_FIST * 2, 'encima');
+    g.combat.hurt(GROUND_HP * groundK(n), 'beaten', 0);
   }
 
   // ---------- players ----------
@@ -894,7 +937,7 @@ export class Brawl {
       if (p.mount || p.boat || p.aboard || p.swim || g.gamemode === 'spectator') return;
       const d = Math.hypot(num(m.dx), num(m.dy)) || 1;
       this.pvp.set(peer.id, g.time + STANCE_S);
-      if (p.down?.kind === 'ko') this.groundMe();
+      if (p.down?.kind === 'ko') this.groundMe(Math.max(0, Math.min(40, num(m.n))));
       else this.hurtMe(Math.max(0, Math.min(40, num(m.n))), [num(m.dx) / d, num(m.dy) / d], peer.name, strikeOf(m.k), zoneIn(m.z));
     }
   }
@@ -906,7 +949,7 @@ export class Brawl {
     this.tick++;
     if (P && (P.t -= dt) <= 0) { this.pending = null; if (!p.down) this.land(P); }
     // (a click kept in the last of a blow: thrown now it is over, at whoever is under the cursor then)
-    if (this.queued && g.time >= this.gapT) { const q = this.queued; this.queued = null; if (!p.down) { if (q === 'use') this.use(); else this.air(q === 'airGuard'); } }
+    if (this.queued && g.time >= this.gapT) { const q = this.queued; this.queued = null; if (!p.down) { if (q === 'use') this.use(); else if (q === 'kick') this.kick(); else this.air(q === 'airGuard'); } }
     // (Nilo, who is not one of the walking neighbours, and whoever only stands: run here)
     for (const F of [...this.npcs.values()]) {
       if (F.id === 'nilo' || F.st === 'stand') this.run(F, dt);
