@@ -48,7 +48,7 @@ import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
 import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY, holdOf } from '../carry-items.js';
-import { handLight } from '../handlamp.js';
+import { handLight, HAND_LIGHT } from '../handlamp.js';
 import { inBounds, distToPath } from '../world/village.js';
 const HAND_AT = new THREE.Vector3();   // (where the hand's light is: handLight)
 // (saddlebags.js fillOf, read lazily as needs.js reads the gestures: a static import would pull the game's modules,
@@ -325,6 +325,28 @@ export class Actors {
         this.lights.push(H);
       }
     }
+    if (p && scene.kind !== 'grid' && game.live?.joined) this.peerLights(game, p);
+  }
+  // The torch or lamp in another player's hand (handlamp.js, live.js hl): the two nearest, each a source of its own, reused
+  peerLights(game, p) {
+    const P = this.peerL ||= [0, 1].map(() => ({ x: 0, y: 0, z: 0, intensity: 0, range: 0, color: '', always: true, flicker: true, room: null, tile: -1 }));
+    let a = null, b = null, da = 900, db = 900;   // (30 m, squared: engine.js updateLights)
+    for (const q of game.live.peers.values()) {
+      const e = q.entity;
+      if (!e?.handLit || q.sc !== 'world' || e.gm === 3 || !Object.hasOwn(HAND_LIGHT, e.held || '') || !this.models.get(e)?.hand) continue;
+      const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      if (d < da) { b = a; db = da; a = e; da = d; } else if (d < db) { b = e; db = d; }
+    }
+    if (a) this.peerLight(P[0], a);
+    if (b) this.peerLight(P[1], b);
+  }
+  peerLight(H, e) {
+    const L = HAND_LIGHT[e.held];
+    this.models.get(e).hand.getWorldPosition(HAND_AT);
+    const tile = Math.floor(HAND_AT.x) * 100003 + Math.floor(HAND_AT.z);
+    if (tile !== H.tile) { H.tile = tile; H.room = null; }
+    H.x = HAND_AT.x; H.y = HAND_AT.y + 0.15; H.z = HAND_AT.z; H.intensity = L.intensity; H.range = L.range; H.color = L.color;
+    this.lights.push(H);
   }
 
   // Quitar un modelo: fuera de la escena y suelta lo que es suyo. La malla y el lienzo de una persona son de todas las

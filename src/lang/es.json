@@ -7567,5 +7567,7 @@
  "parts.paint.ochre": "Ocre",
  "wear.slot.quiver": "Carcaj",
  "wear.slot.pouch": "Cinturón",
- "carry.empty_first": "Lo que llevas en {item, the} no cabe en otro sitio: vacía algo antes"
+ "carry.empty_first": "Lo que llevas en {item, the} no cabe en otro sitio: vacía algo antes",
+ "lampoil.empty": "Está vacía: para encenderla hace falta {item} (E).",
+ "rentout.sign_others": "Esa casa, o parte de ella, la ha construido otra persona: solo ella puede alquilarla."
 }

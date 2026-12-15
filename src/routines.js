@@ -40,6 +40,17 @@ export const UPSTAIRS = ROUTINES && !apagada('vecinosarriba');
 let innUp = UPSTAIRS;
 export const innUpOn = () => innUp;
 export function setInnUp(on) { on = UPSTAIRS && !!on; if (on !== innUp) { innUp = on; forget(); } }
+// A neighbour's house with an upper floor somebody built on it and a stairs they can walk up (world/upway.js, looked at by
+// neighbors.js): some stretches at home they spend up there. house → [{ x, y, yaw, pts }…], a place for each who lives in it
+const upIn = new Map();
+export function setHouseUp(house, list) {
+  const sig = UPSTAIRS && list ? JSON.stringify(list) : '';
+  if (sig === (upIn.get(house)?.sig || '')) return;
+  if (sig) upIn.set(house, { sig, list }); else upIn.delete(house);
+  forget();
+}
+export const houseUp = house => upIn.get(house)?.list || null;   // (the console, the tests)
+const UP_P = 0.55;   // (how often a stretch at home, reading or out of the rain, is up there)
 const HOUR = 36e5, DAY = 864e5;
 export const SPEED = 1.3;            // tiles (m) a second, walking: an unhurried pace, a little under the player's stroll (1.4, entities.js GAIT)
 const BED_HOUR = 23, WAKE = 0.5, JITTER = 0.08;   // hours
@@ -317,6 +328,12 @@ export function meetOf(realDay) {
 const ERRANDS = { bruno: ['shop_front', 'pond_s', 'plaza'], dani: ['shop_front', 'board', 'pond_s'], rosa: ['board', 'plaza'], lia: ['shop_front', 'board'], octavio: ['shop_front', 'board', 'plaza'] };
 const shelter = (id, realDay, k) => (roll(id, realDay, 40 + k) < 0.45 && PEOPLE[id].home ? tavernSpot(seatIndex(id, realDay), false) : null);
 const chairAt = id => { const h = PEOPLE[id].home; return chairOf(h, residents(h).indexOf(id), null); };
+// (up there, or null: not the first stretch of the day, the one they get up in)
+function upHome(id, realDay, i) {
+  const h = PEOPLE[id].home, k = residents(h).indexOf(id), q = upIn.get(h)?.list[k];
+  if (!q || !i || roll(id, realDay, 90 + i) >= UP_P) return null;
+  return spot(`up:${h}:${k}`, () => ({ kind: 'home', goal: 'home', node: `door_${h}`, via: [enter(HOUSES[h])[0], q.pts[0].slice(0, 2), ...q.pts], yaw: q.yaw, room: h, home: h, z: UP_H, up: true }));
+}
 // (wet: it rains or snows then, and they do not like it)
 function resolve(id, token, realDay, i, wet = false) {
   const d = PEOPLE[id];
@@ -330,7 +347,7 @@ function resolve(id, token, realDay, i, wet = false) {
   switch (token) {
     case 'seat': return seatSpot(id);
     case '@away': return awaySpot();
-    case '@home': return d.home ? chairAt(id) : awaySpot();
+    case '@home': return d.home ? upHome(id, realDay, i) || chairAt(id) : awaySpot();
     case '@lunch': case '@dinner': case '@lunch_long': {
       if (!d.home) return d.seat ? seatSpot(id) : awaySpot();
       return eatsOut(id, realDay, token.slice(1)) ? tavernSpot(seatIndex(id, realDay)) : mealAt(id);
@@ -355,7 +372,7 @@ function resolve(id, token, realDay, i, wet = false) {
   if (token === d.work) return nodeSpot(id, token, { work: true });
   if (token.startsWith('door')) return nodeSpot(id, token);
   // (what is for pleasure, not with rain or snow: home, or the tavern)
-  if (wet && d.home) return shelter(id, realDay, i) || chairAt(id);
+  if (wet && d.home) return shelter(id, realDay, i) || upHome(id, realDay, i) || chairAt(id);
   return nodeSpot(id, token);
 }
 // An evening's visit, receiving one, a low day's company (S7) or a friend at the tavern (rhythms.js): their spot, or null
@@ -390,7 +407,7 @@ const toilSpot = what => spot(`toil:${what}`, () => ({ kind: what, goal: what, n
 // Their hobby or the season's work as a spot, or null (the place of before): with rain or snow only reading at home
 function weekSpot(id, what, realDay, i, wet) {
   const d = PEOPLE[id];
-  if (what === 'read') { if (!d.home) return null; const c = chairAt(id); return spot(`read:${c.key}`, () => ({ ...c, key: `read:${c.key}`, kind: 'read', goal: 'home', hobby: 'read' })); }
+  if (what === 'read') { if (!d.home) return null; const c = upHome(id, realDay, i) || chairAt(id); return spot(`read:${c.key}`, () => ({ ...c, key: `read:${c.key}`, kind: 'read', goal: 'home', hobby: 'read' })); }
   if (wet) return null;
   if (what === 'fish') return fishSpot(id, roll(id, realDay, 70 + i) < 0.5 ? 'pond_w' : 'pond_s');
   if (what === 'garden') return d.home && HOUSES[d.home] && houseStands(HOUSES[d.home]) ? gardenSpot(id, d.home) : null;

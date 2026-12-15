@@ -7213,5 +7213,7 @@
  "parts.paint.ochre": "Ochre",
  "wear.slot.quiver": "Quiver",
  "wear.slot.pouch": "Belt",
- "carry.empty_first": "What {item, the} holds has no room anywhere else: take things out first"
+ "carry.empty_first": "What {item, the} holds has no room anywhere else: take things out first",
+ "lampoil.empty": "It is empty: it takes {item} to light it (E).",
+ "rentout.sign_others": "That house, or part of it, was built by somebody else: only they can let it."
 }

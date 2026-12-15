@@ -370,7 +370,8 @@ export class Works {
       if (!r.p && !this.payNear(tx, ty, PIECES[r.id].cost)) { s.stop = this.missing(s); break; }
       delete d.plan[key];
       w.planNote(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
-      w.place(tx, ty, r.id, r.r || 0);
+      w.roofWho = s.by || null;   // (whose the roof is: scenes.js roofNote)
+      try { w.place(tx, ty, r.id, r.r || 0); } finally { w.roofWho = null; }
       s.keys.shift(); s.done = (s.done | 0) + 1; s.credit -= 1; s.stop = null; built++; tries = 0;
     }
     if (s.stop) s.credit = Math.min(s.credit, 1);   // (held up, the hours are not saved up)

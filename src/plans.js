@@ -326,7 +326,8 @@ export class Plans {
     const S = this.seen, fresh = S.planV === w.planV && S.touches === w.touches, e = this.byKey.get(key);
     delete w.deltas.get(chunkKey(tx, ty))[planField(at.up)][rawKey(key)];
     this.note(key);
-    sc.place(tx, ty, r.id, r.r || 0);   // (up: through the storey, into up_placed or up_roof)
+    w.roofWho = typeof r.by === 'string' ? r.by : null;   // (a roof is whoever's plan it was, not the hand's: scenes.js roofNote)
+    try { sc.place(tx, ty, r.id, r.r || 0); } finally { w.roofWho = null; }   // (up: through the storey, into up_placed or up_roof)
     // (what was drawn there stands now: for the rest of the list nothing changes, it only leaves it)
     if (e && fresh) { this.list = this.list.filter(q => q !== e); this.byKey.delete(key); this.listV++; S.planV = w.planV; S.touches = w.touches; }
     extra.done = 1;

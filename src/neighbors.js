@@ -3,7 +3,7 @@
 // pequeños eventos y regalos. Nilo es el vecino de siempre: no se mueve de la plaza.
 import { Person } from './entities.js';
 import { ITEMS, CROPS, itemNoun } from './items.js';
-import { NILO, STALL, TAVERN, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
+import { NILO, STALL, TAVERN, HOUSES, houseStands, hasBuilding, inClinic, WALK_NODES, WALK_EDGES } from './world/village.js';
 import { STAIRS, UNDER } from './world/storey.js';
 import { mendPrice, SHOPS } from './economy.js';
 import { Audio } from './audio.js';
@@ -12,8 +12,10 @@ import { t, tHtml, tList, has, fmt, formatMessage } from './i18n.js';
 import { talkContext, pickTopic, moodOf, learn, thing, someOf, countOf, WISH_DAYS } from './talktopics.js';
 import { levelIndex, recent } from './reputation.js';
 import { tearStage, TEAR } from './clothing.js';
-import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm, UPSTAIRS, setInnUp } from './routines.js';   // (a cycle too, the same way)
+import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm, UPSTAIRS, setInnUp, setHouseUp } from './routines.js';   // (a cycle too, the same way)
 import { wayRound } from './world/walkways.js';
+import { upstairsOf } from './world/upway.js';
+import { FLAT, FLAT_ON } from './world/flat.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
 import { spoiled } from './catch.js';
 import { apagada } from './opciones.js';
@@ -422,6 +424,18 @@ export class Neighbors {
     const w = this.world, X = TAVERN.x0, Y = TAVERN.y0;
     if (!w?.at || !w.upperWalk) return;
     setInnUp(String(w.at('placed', X + 8, Y + 5) || '').split('@')[0] === STAIRS && w.upperWalk(X + 8, Y + 2) && w.upperWalk(X + 3, Y + 2) && w.upperWalk(X + 1, Y + 2));
+    this.homesUp(w);
+  }
+  // And the neighbours' houses: the way up in those where somebody built an upper floor (world/upway.js), again only when
+  // something changed in the world. Not the house with the flat to let: that floor is whoever rents it's
+  homesUp(w) {
+    if (!w.stairsNear || (this.upW === w && this.upSeen === w.touches && this.upVillage === w.village)) return;
+    this.upW = w; this.upSeen = w.touches; this.upVillage = w.village;
+    for (const [id, h] of Object.entries(HOUSES)) {
+      let list = null;
+      if (!(FLAT_ON && id === FLAT.house) && houseStands(h)) try { list = upstairsOf(w, h, [h.x0 + 6.5, h.y1 - 1.9], h.beds || 1); } catch (e) { console.warn(e); }
+      setHouseUp(id, list);
+    }
   }
   // Moved by somebody else's code (a fight, the law) off the floor up there: on the ground again
   drop(n) { if (n.z > 0 && !this.world?.upstairs?.(n.x, n.y, n.z)) n.lift(0); }

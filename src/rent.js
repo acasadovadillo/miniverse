@@ -171,6 +171,13 @@ export class Rent {
   }
 }
 
+// (?alquiler=0) Nothing is rented, but the rents a save brings go back into it as they were, not read nor changed
+export class RentKeeper {
+  constructor() { this.kept = undefined; }
+  reset(save) { this.kept = save?.rent && typeof save.rent === 'object' ? structuredClone(save.rent) : undefined; }
+  save(out) { if (this.kept) out.rent = this.kept; }
+}
+
 // ---------- Anselmo, at the bar ----------
 const anselmo = c => c.id === 'anselmo' && !c.cold && !!c.game.inn && !!c.game.rent;
 const R = c => c.game.rent;
