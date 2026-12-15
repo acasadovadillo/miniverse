@@ -240,7 +240,7 @@ export const TOPICS = {
   },
   personal: { weight: c => (c.hearts >= 3 ? 1.5 : 0), keys: c => [{ key: `npc.chat.${c.id}.personal` }] },
   misc: { weight: () => 1, keys: c => [{ key: `npc.chat.${c.id}.misc` }] },
-  feeling: { weight: c => ((c.feel = feelingOf(c.id, c.game)) ? (c.feel === 'sick' || c.feel === 'house_sick' ? 4 : 1.5) : 0), subs: c => (c.feel ? [{ sub: c.feel }] : []) },   // (S7, folkstate.js)
+  feeling: { weight: c => ((c.feel = feelingOf(c.id, c.game)) ? (c.feel === 'sick' || c.feel === 'sick_meds' || c.feel === 'house_sick' ? 4 : 1.5) : 0), subs: c => (c.feel ? [{ sub: c.feel }] : []) },   // (S7, folkstate.js)
   rumour_tease: { weight: c => (c.hearts >= 1 && c.game.rumours?.offer(c.id) ? 1 : 0), subs: c => { const a = c.game.rumours?.tease(c.id); return a ? [{ sub: '', params: { a } }] : []; } },   // (a place they could tell you of: rumours.js)
   tip: { weight: c => (c.id === 'nilo' ? 3 : 0), keys: () => [{ key: 'npc.chat.nilo.tip' }] },
   // (Paco, the hunter: the year of the animals and his code; Plan R3-4, huntcode.js)

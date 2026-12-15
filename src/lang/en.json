@@ -7145,5 +7145,7 @@
  "carry.butcher_hand": "Butcher it by hand (slow, less meat)",
  "bounty.outlaw.cut": "Cut {name}'s rope and let them go",
  "bounty.cut": "You cut {name} loose: the bounty is lost.",
- "farm.hail.hit": "Hail has damaged part of the crop"
+ "farm.hail.hit": "Hail has damaged part of the crop",
+ "npc.topic.feeling.sick_meds": ["I've caught a cold… Octavio gave me a box of painkillers at his counter. The fever's coming down.", "Still in bed, {name}, but the pills from the clinic help. I'll be up tomorrow, I hope.", "A cold, of all things. At least the doctor had something for the fever."],
+ "npc.gift.cold_ease": ["For my cold? You're very kind, {name}. I'll take it right away.", "Just what I needed with this fever. Thank you, {name}.", "You thought of me while I'm ill… That does me as much good as the medicine."]
 }

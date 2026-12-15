@@ -17,6 +17,7 @@ import { wayRound } from './world/walkways.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
 import { spoiled } from './catch.js';
 import { apagada } from './opciones.js';
+import { sickOf } from './folkstate.js';   // (S7: a cold; a cycle, read only inside functions)
 
 // Puntos del pueblo por los que se camina (sobre el camino, para no chocar con nada) y cómo se unen: village.js
 const NODES = WALK_NODES, EDGES = WALK_EDGES;
@@ -206,6 +207,8 @@ const CHAT_PTS = 15, FRESH_PTS = 5;
 const condKey = tear => (tear >= TEAR.rags ? 'item.cond.rags' : tearStage(tear) >= 2 ? 'item.cond.torn' : tearStage(tear) >= 1 ? 'item.cond.worn' : 'item.cond.used');
 
 const GIFTS_KEPT = 12;      // gifts remembered for that
+// (S7: what eases a cold, given by hand to a neighbour who has one: thanked as a liked gift, whatever their tastes)
+const COLD_EASE = new Set(['painkiller', 'willow_bark', 'chamomile', 'mint']);
 const GIFT_REST = 7;        // days: the same thing again gives half, then a quarter
 const WISH_PTS = 40, DELIVER_PTS = 10;   // (a wish kept, on top of the gift; a request of the board handed over in person)
 const MOOD_CHANCE = 0.4, WARM_CHANCE = 0.5, EXTRA_CHANCE = 0.5;   // a talk: how often the mood, or a good name in the village, is the greeting; a good mood adds a friendly line
@@ -728,6 +731,8 @@ export class Neighbors {
     else if (def.loves.includes(item)) { pts = 90; how = 'loved'; }
     else if (def.likes.includes(item) || (isFlower && def.likes.includes('flores')) || (CROPS[item] && def.likes.includes('cultivos'))) { pts = 50; how = 'liked'; }
     else if (def.hates.includes(item) || item === 'rotten_fish') { pts = -25; how = 'hated'; }
+    const eases = how !== 'hated' && COLD_EASE.has(item) && !!sickOf(id, day);
+    if (eases && pts < 50) { pts = 50; how = 'liked'; }
     const past = (Array.isArray(f.gifts) ? f.gifts : []).filter(x => Array.isArray(x) && recent(day, x[0], GIFT_REST - 1)), again = past.filter(x => x[1] === item).length;
     f.gifts = [...past, [day, item]].slice(-GIFTS_KEPT);
     const part = how === 'hated' || !again ? 1 : again === 1 ? 2 : 4, wish = !spoiled(held) && Array.isArray(f.wish) && f.wish[0] === item && recent(day, f.wish[1], WISH_DAYS);
@@ -741,7 +746,7 @@ export class Neighbors {
     const R = g.rep, rep = pts >= 90 ? [8, 'gift_loved'] : pts >= 50 ? [4, 'gift_liked'] : pts > 0 ? [2, 'gift'] : [-1, 'gift_hated'];
     if (R) { const n = rep[0] > 0 ? Math.floor(rep[0] / part) : rep[0]; R.change(n > 0 && R.index <= levelIndex('distrusted') ? n * 2 : n, rep[1]); }
     const gs = GIFT_GESTURE[how];
-    await this.tell(id, [this.say(id, wish ? 'wish.kept' : again && how !== 'hated' ? 'gift.again' : `gift.${how}`, { item: thing(item) })]);
+    await this.tell(id, [this.say(id, wish ? 'wish.kept' : eases ? 'gift.cold_ease' : again && how !== 'hated' ? 'gift.again' : `gift.${how}`, { item: thing(item) })]);
     this.gesture(id, npc, typeof gs === 'string' ? gs : gs[def.temper] || 'shrug');
   }
 
