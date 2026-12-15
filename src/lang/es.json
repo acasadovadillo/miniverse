@@ -7498,5 +7498,7 @@
  "bounty.cut": "Has soltado a {name}: adiós a la recompensa.",
  "farm.hail.hit": "El granizo ha dañado parte de la cosecha",
  "npc.topic.feeling.sick_meds": ["He pillado un resfriado… Octavio me dio una caja de analgésicos en su mostrador. Ya me baja la fiebre.", "Sigo en cama, {name}, pero las pastillas de la consulta ayudan. Mañana me levanto, espero.", "Un catarro, mira tú. Al menos el médico tenía algo para la fiebre."],
- "npc.gift.cold_ease": ["¿Para mi resfriado? Qué amable, {name}. Me lo tomo ahora mismo.", "Justo lo que necesitaba con esta fiebre. Gracias, {name}.", "Te has acordado de mí estando malo… Eso me hace tanto bien como la medicina."]
+ "npc.gift.cold_ease": ["¿Para mi resfriado? Qué amable, {name}. Me lo tomo ahora mismo.", "Justo lo que necesitaba con esta fiebre. Gracias, {name}.", "Te has acordado de mí estando malo… Eso me hace tanto bien como la medicina."],
+ "handlamp.no_oil": "{item}: sin aceite, no se puede encender",
+ "handlamp.filled": "{item}: aceite para unas {h} h"
 }
