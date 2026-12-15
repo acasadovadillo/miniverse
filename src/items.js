@@ -654,6 +654,7 @@ export function clothesText(def, s) {
   if (def.rain > 0) list.push(t('item.rain'));
   if (def.shade > 0) list.push(t('item.shade'));
   if (def.work > 0) list.push(t('item.work'));
+  if (s?.fit === 'close' || s?.fit === 'loose') list.push(t('clothes.fit.' + s.fit));   // (bought in another cut: clothing.js FITS)
   const cond = conditionText(s);
   if (cond) list.push(cond);
   return list.join(' · ');

@@ -1,7 +1,7 @@
 // Aspecto de las personas ("look"): opciones del creador de personaje y valores por defecto. Las partidas y
 // los vecinos de antes no tienen los rasgos que se añadieron después (ojos, cejas, nariz, orejas, barba y
 // mofletes): fullLook los completa a partir de lo que sí tienen.
-import { tearStage, canTear } from './clothing.js';
+import { tearStage, canTear, cutOf } from './clothing.js';
 export const LOOK_OPTIONS = {
   sex: [['chico', 'Chico'], ['chica', 'Chica']],
   hairStyle: [['corto', 'Corto'], ['largo', 'Largo'], ['coleta', 'Coleta'], ['rizado', 'Rizado'], ['mono', 'Moño'], ['rapado', 'Rapado'], ['calvo', 'Calvo'], ['pinchos', 'Pinchos'],
@@ -76,8 +76,9 @@ export function dressed(look, equip, grow = null) {
   const wear = {};
   for (const [k, it] of Object.entries(equip)) {
     if (k === 'quiver' || k === 'pouch') continue;   // (hung from the body, no clothes: the quiver is drawn with the tools, kit.js)
-    const r = wearStage(k, it);
+    const r = wearStage(k, it), f = cutOf(it);
     wear[k] = r ? { id: it.id, color: it.color, r } : { id: it.id, color: it.color };
+    if (f) wear[k].f = f;   // (bought close or loose, clothing.js: a game from before ignores it)
   }
   const out = { ...look, wear };
   if (grow?.hair > 0) out.hairGrow = grow.hair;

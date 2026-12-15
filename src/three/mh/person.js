@@ -656,7 +656,7 @@ const BEARD = { bigote: [1, 0, 0], perilla: [0, 1, 0], candado: [1, 1, 0], compl
 const restCloth = new Map(), clothNb = new Map();
 // But never into the skin: where the smoothing took a vertex in by more than its own ease over its skin triangle (less
 // 2 mm), as over a very strong body's trapezius under the collar, it goes back out by the rest, softly round it
-function looseCloth(D, name, v, body) {
+function looseCloth(D, name, v, body, cut = 0) {
   if (name === 'botas' || name === 'botas_forro' || name === 'cinturon' || name === 'guantes') return v;
   let rest = restCloth.get(name), nb = clothNb.get(name);
   if (!rest) {
@@ -704,7 +704,24 @@ function looseCloth(D, name, v, body) {
     }
     for (let i = 0; i < n3; i++) if (push[i] > 0) for (let k = 0; k < 3; k++) v[i * 3 + k] += dv[i * 3 + k] * push[i];
   }
+  if (cut) cutCloth(name, v, dv, d.off, cut);
   return v;
+}
+// A garment bought close (-1) or loose (1, clothing.js FITS): its cloth in or out along the skin's normals (N), never nearer the
+// skin than 3 mm. Not where it meets another piece or its openings: the collar and the cuffs (the arms are still out, in the A
+// pose); of a close shirt, the hem over the trousers; the trousers only from the hips to the knee (the shirt over the waist,
+// the boots over the shins). Decimetres
+const CUT_OUT = { pantalon: 0.11, abrigo: 0.14, zamarra: 0.12 }, CUT_SHIRT = 0.1, CUT_IN = 0.05, CUT_EASE = 0.03;
+const ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+function cutCloth(name, v, N, off, cut) {
+  let top = -Infinity, low = Infinity, wide = 0.01;
+  for (let i = 0; i < v.length; i += 3) { top = Math.max(top, v[i + 1]); low = Math.min(low, v[i + 1]); wide = Math.max(wide, Math.abs(v[i])); }
+  const legs = name === 'pantalon', shirt = name === 'camisa' || name === 'camisa_corta', out = CUT_OUT[name] || CUT_SHIRT, tall = top - low || 1;
+  for (let i = 0; i < v.length; i += 3) {
+    const t = (top - v[i + 1]) / tall, w = legs ? ramp(0.2, 0.36, t) * (1 - ramp(0.5, 0.64, t)) : ramp(0.02, 0.14, t) * (1 - ramp(0.72, 0.9, Math.abs(v[i]) / wide)) * (shirt && cut < 0 ? 1 - ramp(0.5, 0.68, t) : 1);
+    const k = w * (cut > 0 ? out : -Math.min(CUT_IN, Math.max(0, off[i + 2] - CUT_EASE)));
+    v[i] += N[i] * k; v[i + 1] += N[i + 1] * k; v[i + 2] += N[i + 2] * k;
+  }
 }
 
 // A built person: root (a Group, feet on y 0, facing +z), height, eyeY (for the camera), ms (how long it took), and the
@@ -723,7 +740,7 @@ export class MhPerson {
   }
   // The shape key: what needs the geometry made again (colours and the skin's layers only touch the materials)
   static shapeKey(look) {
-    return JSON.stringify([look.sex, look.mh?.macro || null, look.mh?.face || null, look.hairStyle, look.brows, look.outfit, look.outer || null, look.hairAcc || null, look.wear ? Object.values(look.wear).map(w => w?.id).join() : null, hairKey(look)]);
+    return JSON.stringify([look.sex, look.mh?.macro || null, look.mh?.face || null, look.hairStyle, look.brows, look.outfit, look.outer || null, look.hairAcc || null, look.wear ? Object.values(look.wear).map(w => (w?.f ? `${w.id}:${w.f}` : w?.id)).join() : null, hairKey(look)]);
   }
   build(look) { const it = this.steps(look); while (!it.next().done); }
   // The build, giving way (yield) when late() says so (the game's frames: ingame.js), at once otherwise
@@ -762,7 +779,7 @@ export class MhPerson {
     for (const c of garmentsOf(look)) {
       if (late()) yield;
       const d = garment(D, c.name);
-      if (d) fitted.push({ kind: 'garment', name: c.name, wear: c, P: D.garments.get(c.name), d, v: looseCloth(D, c.name, fitGarment(D, v, c.name), v) });
+      if (d) fitted.push({ kind: 'garment', name: c.name, wear: c, P: D.garments.get(c.name), d, v: looseCloth(D, c.name, fitGarment(D, v, c.name), v, c.cut) });
     }
     if (late()) yield;
     // (a skirt over the shirt tucked in it, on any belly; an apron over a flared skirt lies on it)

@@ -22,6 +22,7 @@ const TRADES = {
   shop: { held: ['manzana', 'tomate', 'zanahoria', 'fresa', 'huevo', 'pan'], kind: 'arrange', burst: [1, 3], rest: [2.5, 6] },
   market: { held: null, kind: 'arrange', burst: [1, 3], rest: [2.5, 6] },
   fisher: { held: 'cana', kind: 'lanzar', burst: [1, 1], rest: [7, 12], alt: { held: null, kind: 'mend', burst: [3, 6], rest: [2, 4] } },
+  clothier: { held: null, kind: 'arrange', burst: [2, 4], rest: [2.5, 6] },   // (folding, at a clothes counter: clothesshop.js)
   painter: { held: null, kind: 'paint', burst: [2, 5], rest: [2, 5] },
   barman: { held: 'cerveza', kind: 'polish', burst: [2, 4], rest: [3, 7] },
   farmers: { held: 'azada_hierro', kind: 'cavar', burst: [3, 6], rest: [2.5, 5], beat: 1.05 },
@@ -66,6 +67,7 @@ export class TradeView {
     const near = e => Math.hypot(dxOf(e.x, p.x), e.y - p.y) < FAR, ok = e => !e.fight && !e.down && !e.dead && !e.carrying && !e.mount;
     for (const n of game.neighbors?.people || []) { const k = near(n) && ok(n) && this.ofNeighbour(n); if (k) this.start(n, k, seen); }
     for (const list of game.places?.folk?.values() || []) for (const w of list || []) { const k = near(w) && ok(w) && this.ofFolk(w); if (k) this.start(w, k, seen); }
+    for (const w of game.clothes?.people || []) { const k = near(w) && ok(w) && !w.hidden && this.ofFolk(w); if (k) this.start(w, k, seen); }
     for (const e of this.st.keys()) if (!seen.has(e)) this.stop(e);
   }
   start(e, k, seen) {

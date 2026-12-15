@@ -166,6 +166,7 @@ export class Social {
     // (the people of the hamlets, the lighthouse and the fold, and the hamlets' traders: strangers with a hamlet of their own,
     // hamletfolk.js, explore.js; fid is their key, as in a fist fight: brawl.js)
     for (const l of g.places?.folk?.values?.() || []) for (const e of l || []) if (e.here && e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
+    for (const e of g.clothes?.people || []) if (!e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });   // (the clothes shops' assistants: clothesshop.js)
     for (const e of g.places?.traders?.values?.() || []) if (e.fid && !e.hidden) out.push({ kind: 'traveller', id: e.fid, e, name: e.name });
     if (g.live.joined) for (const [conn, peer] of g.live.peers) if (peer.playing && !peer.server && peer.sc === 'world' && peer.entity && peer.entity.gm !== 3) out.push({ kind: 'player', id: peer.id, e: peer.entity, name: peer.name, conn, peer });
     // (one floor up, only who is up there too; from below, nobody up there: world/storey.js)
@@ -558,7 +559,7 @@ export class Social {
     const npc = npcId === 'nilo' ? g.world.nilo : npcId ? g.neighbors.people.find(n => n.id === npcId && !n.hidden) : null;
     const toMe = m.to === Profile.id, other = !toMe && typeof m.to === 'string' ? [...g.live.peers.values()].find(q => q.id === m.to) : null;
     // (somebody of a hamlet: the same in every game, found by their fid if this game has them out; hamletfolk.js, explore.js)
-    const folk = !npcId && !kid && typeof m.hf === 'string' ? g.places?.folkById?.(m.hf) : null, folkHere = !!folk && !folk.hidden && !folk.down && folk.here !== false && !g.brawl?.holds?.(folk.fid);
+    const folk = !npcId && !kid && typeof m.hf === 'string' ? g.places?.folkById?.(m.hf) || g.clothes?.byId(m.hf) || null : null, folkHere = !!folk && !folk.hidden && !folk.down && folk.here !== false && !g.brawl?.holds?.(folk.fid);
     const name = npcId ? PEOPLE[npcId].name : kid ? kidName || '' : folk ? folk.name : toMe ? g.player.name : other?.name || '';
     // (pn: the line by a hamlet resident's name, if this game has them made; if not, p, the stranger's greeting: act)
     const pi = folk && int(m.pn) && PLAYER_LINES[m.pn] ? m.pn : m.p;
