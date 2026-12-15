@@ -3,10 +3,10 @@
 // Per frame it compares two references; the text is written once per catch.
 // And the fight by hand (fishing.js tug, ?forcejeo): a tension bar in the same place, with how much of the line is in under
 // it; red near the top (it will snap), blue when slack (it will get off), amber edged while the fish runs. Written only when
-// a value changes by a step.
+// a value changes by a step; the words under it say what to do now (reel, ease off, let go).
 import { t, onLangChange } from '../i18n.js';
 import { chip, ring } from './frontend.js';
-import { fishName, kgText } from '../fishing.js';
+import { fishName, kgText, TUG } from '../fishing.js';
 import { HOLD_X } from '../input.js';
 
 const CSS = `
@@ -25,6 +25,7 @@ const CSS = `
 #fishtug .bar { position: relative; height: 10px; border-radius: 5px; overflow: hidden; background: linear-gradient(90deg, rgba(110, 160, 255, .3) 0 15%, rgba(255, 255, 255, .1) 15% 85%, rgba(255, 90, 70, .35) 85% 100%); }
 #fishtug .fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: #e9e4d6; transition: background .12s; }
 #fishtug.hot .fill { background: #ff6a55; }
+#fishtug.hot { border-color: #ff6a55; color: #ffb0a0; }
 #fishtug.slack .fill { background: #7fb0ff; }
 #fishtug .got { height: 3px; margin-top: 5px; border-radius: 2px; transform-origin: left; transform: scaleX(0); background: #8fd18a; }
 #fishtug small { display: block; margin-top: 5px; white-space: nowrap; }
@@ -49,9 +50,9 @@ export class FishCard {
     tug.id = 'fishtug';
     tug.innerHTML = '<div class="bar"><div class="fill"></div></div><div class="got"></div><small></small>';
     this.fill = tug.querySelector('.fill'); this.got = tug.querySelector('.got'); this.tip = tug.querySelector('small');
-    this.tugOn = false; this.tenQ = -1; this.gotQ = -1; this.look = '';
+    this.tugOn = false; this.tenQ = -1; this.gotQ = -1; this.look = ''; this.say = '';
     document.body.append(tug);
-    onLangChange(() => { if (this.card) this.write(this.card); this.tip.textContent = t('fish.tug.tip'); });
+    onLangChange(() => { if (this.card) this.write(this.card); this.say = ''; });
   }
   frame() {
     const g = this.game, c = g.player && g.mode === 'play' ? g.fishing?.card || null : null, el = this.el;
@@ -70,16 +71,19 @@ export class FishCard {
     if (on !== this.tugOn) {
       this.tugOn = on;
       el.classList.toggle('on', on);
-      if (on) { this.tip.textContent = t('fish.tug.tip'); this.tenQ = this.gotQ = -1; }
+      if (on) { this.say = ''; this.tenQ = this.gotQ = -1; }
     }
     if (!on) return;
     const tq = Math.round(s.ten * STEPS), gq = Math.round(s.got * STEPS);
     if (tq !== this.tenQ) { this.tenQ = tq; this.fill.style.transform = `scaleX(${tq / STEPS})`; }
     if (gq !== this.gotQ) { this.gotQ = gq; this.got.style.transform = `scaleX(${gq / STEPS})`; }
-    const look = s.ten > 0.85 ? 'hot' : s.ten < 0.15 ? 'slack' : '';
+    const look = s.ten > TUG.red ? 'hot' : s.ten < TUG.low ? 'slack' : '';
     if (look !== this.look) { if (this.look) el.classList.remove(this.look); if (look) el.classList.add(look); this.look = look; }
     const run = s.run > 0.3;
     if (run !== el.classList.contains('run')) el.classList.toggle('run', run);
+    // (what to do now, in words: written only when it changes)
+    const say = look === 'hot' ? 'fish.tug.ease' : look === 'slack' ? 'fish.tug.reel' : run && s.str > 0.4 ? 'fish.tug.run' : 'fish.tug.tip';
+    if (say !== this.say) { this.say = say; this.tip.textContent = t(say); }
   }
   write(c) {
     const el = this.el, [keep, free] = el.querySelectorAll('s'), tags = el.querySelector('span');

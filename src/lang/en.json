@@ -7152,5 +7152,8 @@
  "handlamp.filled": "{item} filled: about {h} h of oil",
  "map.bounty": "Bounty · {name}, last seen here",
  "map.card.bounty": "Somewhere around here, says Ramiro",
- "map.legend.bounty": "Bounty"
+ "map.legend.bounty": "Bounty",
+ "fish.tug.ease": "Let go: the line is about to snap!",
+ "fish.tug.reel": "Too slack: reel in",
+ "fish.tug.run": "It's running: ease off"
 }

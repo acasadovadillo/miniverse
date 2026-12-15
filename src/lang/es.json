@@ -7503,5 +7503,8 @@
  "handlamp.filled": "{item}: aceite para unas {h} h",
  "map.bounty": "Recompensa · {name}, visto por aquí",
  "map.card.bounty": "Por esta zona, según Ramiro",
- "map.legend.bounty": "Recompensa"
+ "map.legend.bounty": "Recompensa",
+ "fish.tug.ease": "¡Suelta: el sedal va a partirse!",
+ "fish.tug.reel": "Demasiado flojo: recoge",
+ "fish.tug.run": "Está tirando: afloja"
 }
