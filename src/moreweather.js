@@ -128,6 +128,12 @@ export class MoreWeather {
     const T = this.T, lon = lonOf(R.x) / 15, d = T.dayIndex + Math.floor((T.hour + lon) / 24);
     return this.at(d, T.hourAt(R.x), R);
   }
+  // The village's at its hour `hour` (time.js hour, 0..24) of the game's day `day`: what tick() will give then (routines.js: the
+  // neighbours take cover when the rain starts and come out when it is over)
+  villageAt(day, hour) {
+    const R = this.region(HOME.x, HOME.y), h = hour + lonOf(R.x) / 15, d = Math.floor(h / 24);
+    return this.at(day + d, h - d * 24, R);
+  }
   // Once a second (or at once with force): the weather where the player is (T.hereW) and in the village (T.weather)
   tick(dt, force = false) {
     const T = this.T;

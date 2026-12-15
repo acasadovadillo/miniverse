@@ -4,7 +4,7 @@
 // tickets (kept) buy prizes. Drawn by three/fair3d.js: the market's stalls, and the hammer's post with its bell.
 import { PLAZA } from './world/village.js';
 import { festivalOn } from './festivals.js';
-import { dressClearance } from './harvestdeco.js';
+import { dressClearance, harvestTiles, harvestOff } from './harvestdeco.js';
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -24,7 +24,7 @@ const SPOTS = [[13.5, 27], [29.5, 27.5], [15, 31.5], [28, 32], [14, 20], [29, 20
 const SIZE = { shoot: 2, shoes: 2, hammer: 1, prizes: 2 };
 
 export class Fair {
-  constructor(game) { this.game = game; this.tickets = 0; this.spots = null; this.cols = null; this.play = null; this.told = -1; this.was = false; this.ver = 0; }
+  constructor(game) { this.game = game; this.tickets = 0; this.spots = null; this.cols = null; this.play = null; this.told = -1; this.was = false; this.ver = 0; this.look = 5; }
   reset(save) { this.tickets = save?.fair?.tickets || 0; this.spots = null; this.cols = null; this.ver++; this.stop(); }
   save(out) { out.fair = { tickets: this.tickets }; }
   // Is it here now (day and hour)?
@@ -33,6 +33,13 @@ export class Fair {
     if (!D) return false;
     const h = D.localHour, day = D.realDay ?? 0;
     return h >= FAIR.HOURS[0] && h < FAIR.HOURS[1] && (((day % FAIR.EVERY) + FAIR.EVERY) % FAIR.EVERY < FAIR.STAYS || !!festivalOn(undefined, true));
+  }
+  // The tiles of the harvest's dressing (harvestdeco.js) if it is up today, or null
+  harvest(w) { return w?.village && !harvestOff() && festivalOn()?.id === 'harvest' ? harvestTiles(w) : null; }
+  // Does the harvest's dressing stand on a booth? (it is laid out again when somebody builds round the plaza)
+  clash() {
+    const T = this.spots && this.harvest(this.game.world);
+    return !!T && this.spots.some(({ col: c }) => { for (let y = c.y0; y < c.y1; y++) for (let x = c.x0; x < c.x1; x++) if (T.has(`${x},${y}`)) return true; return false; });
   }
   // Its booths: [{ kind, x, y, yaw, col }] (worked out each time it comes, where there is room). The same clearance as the
   // harvest's dressing (harvestdeco.js): its tiles village land off the path and the walks, clear of every village collider
@@ -43,7 +50,8 @@ export class Fair {
     const w = this.game.world, out = [];
     if (!w?.village) return out;
     const C = dressClearance(w), cols = w.village.colliders.filter(c => !c.pond && !c.rx);
-    const taken = new Set(), K = (x, y) => `${x},${y}`, kinds = ['shoot', 'shoes', 'hammer', 'prizes'];
+    // (while the harvest festival's dressing is up, its pieces keep their place: the booths go where there is none)
+    const dressed = this.harvest(w), taken = new Set(dressed), K = (x, y) => `${x},${y}`, kinds = ['shoot', 'shoes', 'hammer', 'prizes'];
     // (does a box come within m of a village collider?)
     const hits = (x0, y0, x1, y1, m) => cols.some(c => c.r !== undefined
       ? Math.hypot(Math.max(x0 - c.x, 0, c.x - x1), Math.max(y0 - c.y, 0, c.y - y1)) < c.r + m
@@ -91,11 +99,11 @@ export class Fair {
       if (out.length >= kinds.length) break;
       for (const [tx, ty] of near(ax, ay, 3)) if (place(kinds[out.length], tx, ty)) break;
     }
-    // (still short: anywhere round the plaza's rim)
-    if (out.length < kinds.length) for (const [tx, ty] of near(PLAZA.x, PLAZA.y, PLAZA.rx * 1.9)) {
+    // (still short: anywhere round the plaza's rim; with the harvest's dressing there, a little farther out too)
+    for (const far of dressed ? [1.8, 3] : [1.8]) if (out.length < kinds.length) for (const [tx, ty] of near(PLAZA.x, PLAZA.y, PLAZA.rx * (far + 0.1))) {
       if (out.length >= kinds.length) break;
       const k = Math.hypot((tx + 0.5 - PLAZA.x) / PLAZA.rx, (ty + 0.5 - PLAZA.y) / PLAZA.ry);
-      if (k >= 1 && k <= 1.8) place(kinds[out.length], tx, ty);
+      if (k >= 1 && k <= far) place(kinds[out.length], tx, ty);
     }
     this.cols = out.map(b => b.col);
     return (this.spots = out);
@@ -108,6 +116,8 @@ export class Fair {
     if (g.world) { const want = on ? (this.booths(), this.cols) : null; if (g.world.fairColliders !== want) g.world.fairColliders = want; }
     if (this.play) return this.tick(dt);
     if (g.scene !== g.world || !on) return;
+    // (the harvest's dressing laid out again where a booth is: the fair goes round it, every few seconds)
+    if ((this.look -= dt) <= 0) { this.look = 5; if (Math.hypot(g.player.x - PLAZA.x, g.player.y - PLAZA.y) < 95 && this.clash()) { this.spots = null; this.cols = null; this.ver++; } }
     const day = g.days.realDay;
     if (this.told !== day) { this.told = day; hud.feed?.push?.({ kind: 'world', key: 'fair', text: t('fair.here') }); }
   }

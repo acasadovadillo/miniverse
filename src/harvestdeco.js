@@ -196,6 +196,27 @@ export function harvestLayout(w) {
   return laid;
 }
 
+// The tiles it takes, for what is put up besides it (fair.js, the fair's booths): a Set of 'x,y', of every piece, of the cart with
+// what its wheels stand over and of what is under the swags. The same one until it is laid out again
+const tilesOf = { sig: '', set: null };
+export function harvestTiles(w) {
+  const L = harvestLayout(w);
+  if (tilesOf.set && tilesOf.sig === L.sig) return tilesOf.set;
+  const T = new Set(), add = (x, y) => T.add(`${Math.floor(x)},${Math.floor(y)}`);
+  for (const it of L.items) {
+    add(it.x, it.y);
+    if (it.name !== 'harvest_cart') continue;
+    const dx = Math.round(Math.sin(it.yaw)), dy = Math.round(Math.cos(it.yaw));
+    for (const f of [0, 1]) for (const s of [-1, 0, 1]) add(it.x + dx * f + dy * s, it.y + dy * f - dx * s);
+  }
+  for (const [i, j] of L.swags) {
+    const [x0, y0] = L.posts[i], [x1, y1] = L.posts[j], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+    for (let s = 0; s <= n; s++) { const x = x0 + (x1 - x0) * s / n, y = y0 + (y1 - y0) * s / n; for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) add(x + a, y + b); }
+  }
+  tilesOf.sig = L.sig;
+  return (tilesOf.set = T);
+}
+
 // ---------- the pumpkin contest ----------
 // On a harvest day, from 18:00 to the dance at 21:00 (village time), the table of the contest in the plaza: come to it with a
 // pumpkin you grew in the bag and the judges weigh your best (the more you bring, the likelier a big one) against Rosa's,
