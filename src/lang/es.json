@@ -7619,5 +7619,16 @@
  "coach.sign.day": "La diligencia sale cuando se le pide, entre {h}.",
  "coach.sign.goes": "Va a: {list}.",
  "coach.sign.row": "{name} ({n} monedas, {time})",
- "coach.sign.far": "Aquí no para: cógela en el pueblo o en una aldea."
+ "coach.sign.far": "Aquí no para: cógela en el pueblo o en una aldea.",
+ "law.guard.q": "Te pillé. Debes {n} monedas en {place}. Págame o te llevo al calabozo de Ramiro: {mins, plural, one {# minuto} other {# minutos}} por todo lo que has hecho.",
+ "law.guard.go": "Al calabozo de Ramiro ({mins} min)",
+ "law.guard.lost": ["¡Y no vuelvas!", "Anda, vete. No pienso correr detrás de ti hasta el valle de al lado.", "Me quedo con tu cara."],
+ "law.pay.changed": "Lo que debes ha cambiado: ahora son {n} monedas.",
+ "folk.guard.1": "Voy de una punta a otra de la calle. Hay días en que no pasa nada más.",
+ "folk.guard.2": "Ramiro tiene una oficina. Yo tengo un par de botas y este brazalete.",
+ "folk.guard.3": "Aquí, las manos quietas, y nos llevaremos bien.",
+ "hamlet.trade.folk.got": ["Hoy ha venido una mula de {place} con {want, lower}. Sin esperar al pueblo.", "De {place} nos han mandado {want, lower} esta mañana, directamente de allí."],
+ "hamlet.trade.folk.sold": ["Hoy hemos vendido una carga de {cheap, lower} a {place}. Queda más cerca que el pueblo.", "Esta mañana ha salido una mula para {place} con nuestro {cheap, lower}."],
+ "coach.road": "En marcha: el camino lleva su tiempo.",
+ "coach.tt.shared_road": "En partida compartida el reloj no salta: la diligencia sale ya y el camino dura unos segundos."
 }

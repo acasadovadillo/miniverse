@@ -14,7 +14,7 @@ import { torParts, greatR } from './world/treedims.js';
 import { B, WATER_Y } from './world/biomes.js';
 import { residentsOf, updateResidents, talkTo } from './hamletfolk.js';
 import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote, villageItemBuyK, villageItemSellK } from './hamletlife.js';
-import { tradeWith } from './hamlettrade.js';
+import { tradeWith, TRADE_ON, LINK_R } from './hamlettrade.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
@@ -125,7 +125,7 @@ export class Explore {
     this.found = new Set(this.found);   // (so that the maps make their list again: ui/blips.js)
     this.foundN = -1;
     const w = this.world;
-    this.useRoads();
+    this.useRoads(); this.roadside?.clear();   // (the hamlets' name signs too)
     if (w?.merged) { w.merged.clear(); w.touches++; }   // (what is drawn of each chunk, and the ground round the places)
   }
   // The roads of this world: none until it is known what was built in their way (places1.c)
@@ -655,6 +655,9 @@ export class Explore {
     if (this.places1?.r !== FORM) return false;
     if (!this.sites.hitos) { if (this.sites.hunt()) { this.version++; this.roadside.clear(); this.posts?.clear(); this.cache.clear(); this.plans.clear(); this.lvls?.clear(); this.described?.clear(); this.foundN = -1; const w = this.world; if (w?.merged) { w.merged.clear(); w.touches++; } } return true; }
     for (const s of this.sites.near(p.x, p.y, 420, ['aldea', 'templo', 'faro'])) { const q = this.poiOf(s.key); if (q?.form && q.kind === s.kind && !this.plans.has(q.key)) { this.planOf(q); return true; } }
+    // (and those the hamlet you are by may deal with, so that its stall opens at once: hamlettrade.js dealsOf)
+    const H = TRADE_ON ? this.hamletNear(p.x, p.y, 60) : null;
+    if (H?.form && H.kind === 'aldea') for (const s of this.sites.near(H.x, H.y, LINK_R, ['aldea'])) { const q = this.poiOf(s.key); if (q?.form && q.kind === 'aldea' && !this.plans.has(q.key)) { this.planOf(q); return true; } }
     return false;
   }
   entities(scene) {
@@ -857,7 +860,7 @@ export class Explore {
       out.push({ x: o.x, y: o.y, hx: 0.4, hy: 0.4, h: 0.9, lift: L.lvl || 0, act: () => ({ text, run: () => this.reap(poi, o, id, k.slice(1)) }) });
     }
     // (nobody talks lying on the ground, knocked out or dead, nor in the middle of a fist fight, running off or getting up: brawl.js)
-    for (const who of residentsOf(this, poi) || []) if (who.here && !who.down && !this.game.brawl?.holds(who.fid) && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who) }) });
+    for (const who of residentsOf(this, poi) || []) if (who.here && !who.down && !this.game.brawl?.holds(who.fid) && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who), alt: (who.guard && this.game.law?.settleAlt?.(poi, who.name)) || undefined }) });   // (alt: the guard takes what his hamlet is owed, as the trader)
     return out;
   }
   interact(p, scene) {

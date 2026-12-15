@@ -10,6 +10,7 @@ import { dxOf } from './world/planet.js';
 import { dirOf8 } from './lookout.js';
 import { hud } from './ui/hud.js';
 import { t, tList } from './i18n.js';
+import { makeGuard, driveGuard } from './hamletguard.js';
 import { LIVELY, lifeStop, lifeStops, lifeLine, marketDay, weekdayOf } from './hamletlife.js';
 
 const NAMES = { chico: ['Aurelio', 'Benito', 'Celso', 'Donato', 'Eladio', 'Fermín', 'Gaspar', 'Hilario', 'Isidro', 'Julián', 'Laureano', 'Matías', 'Nicasio', 'Pascual', 'Quintín', 'Ramiro', 'Saturnino', 'Teófilo', 'Valentín', 'Zacarías'], chica: ['Águeda', 'Benita', 'Casilda', 'Dorotea', 'Eulalia', 'Felisa', 'Gregoria', 'Herminia', 'Jacinta', 'Leonor', 'Martina', 'Nicolasa', 'Obdulia', 'Petra', 'Remedios', 'Sabina', 'Teodora', 'Úrsula', 'Vicenta', 'Zoila'] };
@@ -46,6 +47,9 @@ export function residentsOf(places, poi) {
       if (LIVELY) { Object.assign(who.stops, lifeStops(i, homes[i], L.trader, who.stops.mid)); who.mday = marketDay(poi); }
       list.push(who);
     }
+    // (and its guard, the last of them: hamletguard.js; ?aldeasvivas=0: none, as before)
+    const guard = LIVELY ? makeGuard(poi, L, lookOf(poi.id, 7, 'guard')) : null;
+    if (guard) list.push(guard);
   } else if (poi.kind === 'faro' && poi.form && poi.lived) {
     const door = [poi.x + 2.2, poi.y + 3.5, 0], home = L?.homes?.[0]?.door || [poi.x, poi.y + 1.9];
     list = [make(0, 'keeper', { work: door, home, square: [poi.x - 1.6, poi.y + 3.2, 2.6], mid: null }, poi.hito ? 'Tomás' : null)];
@@ -63,6 +67,7 @@ export function updateResidents(places, dt) {
     // (dead of somebody's fists, deaths.js: nowhere until the next day; back, where their hour has them)
     if (D?.gone(who.fid)) { who.here = false; who.dead = true; who.hidden = false; who.down = null; who.vx = who.vy = 0; continue; }
     if (who.dead || who.hidden) { who.dead = who.hidden = false; who.at = null; }
+    if (who.guard && driveGuard(places, who, h, Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, dt)) continue;   // (on duty: hamletguard.js)
     const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = who.mday !== undefined ? lifeStop(h, i, who.mday === wd) : stopAt(h, i), to = who.stops[want];
     if (who.at === null || (far && who.at !== want)) { who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
     if (who.at !== want) { who.at = want; who.here = true; who.path = who.stops.mid && Math.hypot(who.x - to[0], who.y - to[1]) > 9 ? [who.stops.mid, to] : [to]; }

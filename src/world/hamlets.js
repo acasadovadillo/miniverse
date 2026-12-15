@@ -270,6 +270,25 @@ export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
   L.mine = L.specialty === 'miners' && L.props.some(o => o.m === 'mine_mouth') ? L.mine : null;
   return L;
 }
+// The ends of a hamlet's street, as roads.js portsOf finds them (the farthest gravel each way, along its middle): [{ i, j, a, ox,
+// oy }]: its way out, how far from the middle, and a point of the street's middle line. For the coach's stop (coach.js), the
+// guard's round (hamletguard.js) and the name signs (roadside.js)
+const DIR4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export function streetEnds(L, poi) {
+  const out = [];
+  for (const [i, j] of DIR4) {
+    let best = null, far = 6;
+    for (const [k, id] of Object.entries(L.floor || {})) {
+      if (id !== 'camino') continue;
+      const c = k.indexOf(','), x = +k.slice(0, c) + 0.5 - poi.x, y = +k.slice(c + 1) + 0.5 - poi.y, a = x * i + y * j, o = Math.abs(x * j - y * i);
+      if (o < 1.6 && a > far) { far = a; best = a; }
+    }
+    if (best === null) continue;
+    const side = i ? [0, L.q & 1 ? 0 : -0.5] : [L.q & 1 ? -0.5 : 0, 0];
+    out.push({ i, j, a: best, ox: poi.x + side[0], oy: poi.y + side[1] });
+  }
+  return out;
+}
 // The same, of a trade one asks for, with nothing in its way (the test pages)
 export function hamletLayout(sp, { land = null, shore = 14 } = {}) { const P = new Plan(); HAMLET[sp](P, land || DRY[sp], { shore }); return lay(P, 0, 0, 0, null); }
 

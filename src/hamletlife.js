@@ -90,11 +90,14 @@ export function shopNote(sp, poi, days) {
   return k ? `${base} ${t(k, { ...P, why: S.bad ? t(`hamlet.trade.why.${S.bad}`) : '' })}` : base;
 }
 // A line of theirs about the trade with the village today (null: nothing to tell)
-function tradeLine(pick, poi, sp, day) {
+function tradeLine(pick, places, poi, sp, day) {
   const G = GOODS[sp];
   if (!TRADE_ON || !G) return null;
   const S = stockOf(poi, day), P = { cheap: someOf(G.say[0]), want: someOf(G.say[1]), why: S.bad ? t(`hamlet.trade.why.${S.bad}`) : '' };
   if (S.late && S.bad) return pick('hamlet.trade.folk.late', P);
+  // (a deal with a hamlet near this one, no village between: hamlettrade.js dealsOf)
+  const q = S.got || S.sold, o = q ? places.poiOf(q) : null;
+  if (o) return pick(S.got ? 'hamlet.trade.folk.got' : 'hamlet.trade.folk.sold', { ...P, place: places.title(o) });
   if (S.came) return pick('hamlet.trade.folk.came', P);
   if (S.shipped) return pick('hamlet.trade.folk.shipped', P);
   if (levelOf(S.wantK) === 'scarce') return pick('hamlet.trade.folk.short', P);
@@ -153,7 +156,7 @@ export function lifeLine(places, poi, who, n) {
     const Gs = places.game.gossip, now = Gs?.now ?? 0, e = Gs?.all?.().filter(x => now - x[1] > NEWS_LAG && Gs.label(x)).pop();
     return e ? pick('hamlet.news.village', { news: Gs.label(e) }) : pick('hamlet.news.none');
   }
-  if (m === 0 && poi.kind === 'aldea' && places.game.days) return tradeLine(pick, poi, places.plans?.get(poi.key)?.specialty, places.game.days.realDay);
+  if (m === 0 && poi.kind === 'aldea' && places.game.days) return tradeLine(pick, places, poi, places.plans?.get(poi.key)?.specialty, places.game.days.realDay);
   if (m === 3 && poi.kind === 'aldea' && GOODS[who.trade]) return pick('hamlet.folk.ourmarket', { day: t(`time.weekday.long.${marketDay(poi)}`), cheap: someOf(GOODS[who.trade].say[0]) });
   return null;
 }
