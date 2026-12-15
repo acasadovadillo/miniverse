@@ -34,6 +34,7 @@ import { ITEMS } from '../items.js';
 import { Fx } from './fx.js';
 import { ArrowsView } from './arrows.js';
 import { GutView } from './gut3d.js';
+import { LooseBigView } from './loosebig3d.js';
 import { WreckView } from './wreck3d.js';
 import { ShedView } from './sheds3d.js';
 import { KillView } from './kill3d.js';
@@ -214,6 +215,7 @@ export class View3D {
     this.fx = new Fx(this);
     this.arrows = new ArrowsView(this);
     this.guts = new GutView(this);
+    this.looseBig = new LooseBigView(this);   // (a log or a sack on its way down a slope: src/loosebig.js)
     this.wrecks = new WreckView(this);   // (rubble, and the planks off a fence a vehicle broke: src/wreck.js)
     this.sheds = new ShedView(this);   // (the cast antlers of spring: huntcode.js)
     this.kills = new KillView(this);   // (the wolves' kill sites: predators.js)
@@ -1070,6 +1072,7 @@ export class View3D {
     routeGround(this, game, scene, t);   // (the marked route on the ground: nothing at all without one, route3d.js)
     this.arrows.update(game, scene);
     this.guts.update(game, scene);
+    this.looseBig.frame(game, scene);
     this.wrecks.update(game, scene);
     this.sheds.update(game, scene);
     this.kills.update(game, scene);

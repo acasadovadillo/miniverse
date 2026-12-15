@@ -36,7 +36,7 @@ import { accentOf } from './ui/skin.js';
 import { DOWN_KINDS } from './down.js';
 import { Track, INTERP } from './interp.js';
 import { apagada } from './opciones.js';
-import { DROP_PHYS_ON, launch } from './dropphysics.js';
+import { DROP_PHYS_ON, launch, disturb, ownDrop, heardMoves } from './dropphysics.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { boatKind, TANK } from './boats.js';
 import { t } from './i18n.js';
@@ -742,15 +742,18 @@ export class Live {
           // (soltarfisica: thrown, it flies here as there, from the same hand at the same speed; from a game without it, p is not sent)
           const P = m.p;
           if (DROP_PHYS_ON && Array.isArray(P) && P.length === 4 && P.every(Number.isFinite) && Math.abs(P[0]) < 40 && Math.abs(P[1]) < 40 && Math.abs(P[2]) < 40 && Math.abs(P[3]) < 500) launch(d, P[3], P[0], P[1], P[2]);
+          d.by = peer.id; d.cl = 1;
           g.gather.drops.push(d);
         }
         break;
+      case 'dm': if (this.joined && peer.playing) heardMoves(g, peer, m.l); break;   // (dropped things another player pushed, kicked or threw: where they go and stop, dropphysics.js)
+      case 'bm': if (this.joined && peer.playing) g.loosebig?.heard(m); break;   // (a log or a sack rolling where another player let it go: loosebig.js)
       // (k: what is left of it, when only part was taken; without k, or from a game from before, all of it. To whoever
       // runs the world it is also the word that it is gone: a late ask for it gets nothing)
       case 'take': {
         if (typeof m.n !== 'string') break;
         const i = g.gather.drops.findIndex(d => d.nid === m.n), k = Number.isInteger(m.k) && m.k > 0 ? m.k : 0;
-        if (i >= 0) { if (k) g.gather.drops[i].count = Math.min(g.gather.drops[i].count || 1, k); else g.gather.drops.splice(i, 1); }
+        if (i >= 0) { if (k) g.gather.drops[i].count = Math.min(g.gather.drops[i].count || 1, k); else { const [gone] = g.gather.drops.splice(i, 1); if (gone.ph) disturb(g, gone); } }
         if (this.role === 'host' && !fromHost) this.leftOf(m.n, k);
         break;
       }
@@ -1136,6 +1139,7 @@ export class Live {
     if (!this.joined || d.scene !== g.world || !this.net?.ready) return;
     Object.assign(d, { nid: `${Profile.id}:${session}:${++this.dropN}`, owner: Profile.id, born: g.time, free: d.t < 0 });
     this.net.send({ t: 'drop', n: d.nid, id: d.id, extra: d.extra, k: d.count > 1 ? d.count : undefined, ttl: d.ttl, x: r2(d.x), y: r2(d.y), z: d.z, vz: r2(d.vz), dt: d.t, free: d.free, back: d.back ? 1 : undefined, p: d.ph && Number.isFinite(d.ph.h) ? [r2(d.ph.vx), r2(d.ph.vy), r2(d.ph.vz), r2(d.ph.h)] : undefined });
+    ownDrop(d);   // (where it stops, told too)
   }
   mayTake(d) {
     if (!d.owner) return true;

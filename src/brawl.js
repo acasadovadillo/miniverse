@@ -24,6 +24,7 @@
 // and nobody has to accept). It takes their fight health, and at nothing they are knocked out; a blow on a knocked-out
 // player takes their real health (GROUND_HP: combat.js hurt 'beaten'), so they die and come back by the game's own rules.
 // No crime, no reputation. Each game counts what it takes ('bw' hp, from the one who punched).
+import { kickLoose } from './dropphysics.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { RAMIRO, OFFICE } from './law.js';
 import { RISE_S } from './down.js';
@@ -393,6 +394,7 @@ export class Brawl {
     const g = this.game, p = this.p, c = P.c;
     // (a kick at a creature, if it is still in front: as a bare hand's blow, combat.js land)
     if (P.m && g.combat?.monsters?.length && g.combat.inFront(p, KICK_MOB + 0.3) === P.m) g.combat.land(P.m, null, null);
+    if (!c && !P.m && P.k === 'kick' && !kickLoose(g, p)) g.loosebig?.kick(p);   // (nobody there: what lies in front of the boot)
     if (!c) return;   // (a punch at the air: air)
     // (the fist reached no nearer than its reach and a little: it went into the air; on the ground, from where the body lies)
     const e = c.e, [ex, ey] = this.at(e), dx = nearX(ex, p.x) - p.x, dy = ey - p.y, d = Math.hypot(dx, dy) || 1, K = STRIKES[P.k] || STRIKES.punch;

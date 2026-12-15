@@ -5849,7 +5849,7 @@
  "keys.do.ride": "Subir y bajar de vehículos y monturas",
  "keys.do.wheel": "Rueda de herramientas (mantenida)",
  "keys.do.alt": "Segunda acción y quitar",
- "keys.do.drop": "Soltar",
+ "keys.do.drop": "Soltar (mantener: lanzar)",
  "keys.do.jump": "Saltar y freno de mano",
  "keys.do.posture": "Postura (agacharse, sentarse, tumbarse)",
  "keys.do.crouch": "Agacharse rápido",
@@ -8887,5 +8887,6 @@
  "live.autosave_off": "El servidor ha dejado de guardar el mundo (/save-off).",
  "live.server_old": "El mundo del servidor tiene una versión anterior del juego ({v}): escribe /update en el terminal del servidor para ponerlo al día (si no lo conoce, cierra multijugador.py y vuelve a abrirlo).",
  "live.no_version": "sin número",
- "live.reload": "Hay una versión nueva del juego: recarga la página."
+ "live.reload": "Hay una versión nueva del juego: recarga la página.",
+ "gather.throw_power": "Lanzar más lejos: {n} % (suelta para lanzar)"
 }
