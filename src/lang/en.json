@@ -6397,7 +6397,7 @@
  "item.tool_bench": "Mechanic's tool bench",
  "item.tool_bench.desc": "A steel bench with a vice, a pegboard of spanners and a red tool chest. Beside a car lift it makes a workshop; press E at it to have Bruno mend the vehicle on the lift.",
  "item.spare_tyre": "Spare tyre",
- "item.spare_tyre.desc": "A wheel with its tyre, ready to fit. Hold it and press E at a vehicle's bonnet to change a flat tyre (you need the spanners in your bag).",
+ "item.spare_tyre.desc": "A wheel with its tyre, ready to fit. Hold it and press E beside a vehicle's flat wheel to change it (you need the spanners in your bag).",
  "item.engine_parts": "Engine parts",
  "item.engine_parts.desc": "Gaskets, belts, plugs and filters for an overhaul. Fitted at a workshop (a car lift with a tool bench), they leave a worn engine as new.",
  "item.lamp_unit": "Lamp unit",
@@ -7158,5 +7158,6 @@
  "fish.tug.ease": "Let go: the line is about to snap!",
  "fish.tug.reel": "Too slack: reel in",
  "fish.tug.run": "It's running: ease off",
- "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house"
+ "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house",
+ "parts.fine.wheel": "This tyre is not flat"
 }

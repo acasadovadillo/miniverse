@@ -12,6 +12,8 @@ import { yawOf, rugRect, tableRect } from '../art/stations.js';
 import { ITEMS } from '../items.js';
 import { PIECES } from '../pieces.js';
 import { getModel } from './models.js';
+import { boatModel } from './actors.js';
+import { boatRig } from './boats3d.js';
 import { FishingView } from './fishing3d.js';
 import { ReinsView } from './reins3d.js';
 import { LassoView } from './lasso3d.js';
@@ -380,7 +382,8 @@ export class Fx {
         else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: la pala, también en rojo donde no se puede)
           this.showTile(tg.tile, ay, tg.ok ? pulse : '#ff7a6a');
           // (la alfombra y la mesa grande, enteras, del tamaño elegido; lo demás, arrimado al muro de detrás)
-          if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
+          if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max(WATER_Y - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
+          else if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place) { const [sx, sy] = (tg.up ? game.world.upper : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
           if (tg.up && at) ghostLvl = ay(...at);   // (up on an upper floor: world/storey.js)
@@ -435,7 +438,14 @@ export class Fx {
       else if (kind === 'pipe') { box(-0.5, 0, -0.04, 0.5, 0.08, 0.04); box(-0.055, -0.01, -0.055, 0.055, 0.095, 0.055); }   // (a pipe: pipes.js)
       return g;
     }
+    if (key.startsWith('boat:')) return this.boatGhost(key.slice(5));
     return this.modelGhost(key);
+  }
+  // (the hull and its rig, boats3d.js: made once for each kind, '' the rowing boat)
+  boatGhost(kind) {
+    const B = (this.boatGhosts ||= {});
+    if (!B[kind]) { B[kind] = boatRig(boatModel(), kind); B[kind].traverse(o => { if (o.isMesh) { o.material = this.ghostMat; o.castShadow = o.receiveShadow = false; } }); }
+    return B[kind];
   }
   modelGhost(name) {
     const m = getModel(name), g = new THREE.Group();

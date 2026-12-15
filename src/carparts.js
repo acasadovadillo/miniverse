@@ -85,12 +85,19 @@ export function wearParts(P, h, rpm, g, av, rnd = Math.random) {
 export const PART_ITEM = { engine: 'engine_parts', tyre: 'spare_tyre', lamp: 'lamp_unit' };
 export const ITEM_PART = { engine_parts: 'engine', spare_tyre: 'tyre', lamp_unit: 'lamp' };
 export const needsFix = (r, part) => (part === 'engine' ? (r?.pe || 0) > 0 : part === 'tyre' ? !!(r?.ty) : part === 'lamp' ? !!(r?.lb) : false);
-// One part mended: the engine overhauled (as new), one flat tyre changed (the first), one set of lamps (front first). false:
-// nothing to do, or somebody drives it
-export function fixPart(r, part) {
+// Is that wheel's tyre (0-3, TYRE's order) flat?
+export const flatAt = (r, wheel) => !!((r?.ty || 0) & (1 << wheel));
+// One part mended: the engine overhauled (as new), one flat tyre changed (that wheel's, 0-3; none given: the first), one set
+// of lamps (front first). false: nothing to do, or somebody drives it
+export function fixPart(r, part, wheel = null) {
   if (!r || typeof r !== 'object' || r.by || !needsFix(r, part)) return false;
   if (part === 'engine') delete r.pe;
-  else if (part === 'tyre') { const ty = r.ty & (r.ty - 1); if (ty) r.ty = ty; else delete r.ty; }
+  else if (part === 'tyre') {
+    const one = wheel === 0 || wheel === 1 || wheel === 2 || wheel === 3;
+    if (one && !flatAt(r, wheel)) return false;
+    const ty = one ? r.ty & ~(1 << wheel) : r.ty & (r.ty - 1);
+    if (ty) r.ty = ty; else delete r.ty;
+  }
   else { const lb = r.lb & (r.lb - 1); if (lb) r.lb = lb; else delete r.lb; }
   return true;
 }

@@ -76,7 +76,7 @@ import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from
 import { GESTURE_DUR } from './gestures.js';
 import { KID_REF } from './posemotion.js';
 import { CarDoors, REACH as DOOR_REACH, TAIL, BONNET } from './cardoors.js';
-import { PARTS_ON, ITEM_PART, seized } from './carparts.js';
+import { PARTS_ON, ITEM_PART, flatAt, seized } from './carparts.js';
 
 export const VILLAGE_ID = 'village';
 // The village's vehicles, made once per world each (seed): its id and kind, the first one's spot nearest the plaza and each
@@ -1169,13 +1169,21 @@ export class Vehicles {
 
   // ---------- fuel and repairs, from outside ----------
   // What is in hand for one: 'fuel' (a can of diesel), 'fix' (the hammer), or null
-  // 'part': a spare part (carparts.js ITEM_PART: fitted at its bonnet, workshop.js)
+  // 'part': a spare part (carparts.js ITEM_PART: fitted at its bonnet, a tyre at its wheel, workshop.js)
   handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : PARTS_ON && ITEM_PART[id] && this.game.workshop ? 'part' : null; }
   // Where the filler cap is (behind the passenger's door, on the right) or the bonnet, for a pose: { x, y, h }
   spot(P, k, tool) {
     const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + S.foot[1] + 0.35);
     return { x, y, h };
   }
+  // Beside one of its wheels (0 front left, 1 front right, 2 rear left, 3 rear right: drive.js), outside the body
+  wheelSpot(P, k, i) {
+    const S = specOf(k), [x, y, h] = pointOf(P, (i % 2 ? -1 : 1) * (S.foot[0] + 0.2), 0, i < 2 ? S.base : -S.base);
+    return { x, y, h };
+  }
+  // A spare tyre in hand: it goes at the wheels, not at the bonnet
+  tyreInHand(tool) { return tool === 'part' && ITEM_PART[this.game.inv?.held?.id] === 'tyre'; }
+  wheelAction(id, i) { return this.game.workshop?.partAction(id, i) || null; }
   // An anvil or a workbench near this player (looked at twice a second at most)
   stationNear() {
     const g = this.game, p = g.player, C = this.stations, now = performance.now();
@@ -1313,7 +1321,7 @@ export class Vehicles {
   // ---------- the game's hooks ----------
   aimables(p, sc, box) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
-    const out = [], tool = this.handTool();
+    const out = [], tool = this.handTool(), tyre = this.tyreInHand(tool);
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
@@ -1324,6 +1332,7 @@ export class Vehicles {
       if (tl && !this.doorSeats(rec.k, TAIL).length) out.push({ kind: 'sys', e: null, box: box(nearX(tl.x, p.x), tl.y, 0.5, 0.5, 0.4, 1.6), act: () => this.tailAction(id) });   // (tap: the boot, carbox.js; held: the doors' menu)
       const bn = this.spot(P, rec.k, 'fix');
       out.push({ kind: 'sys', e: null, box: box(nearX(bn.x, p.x), bn.y, 0.6, 0.6, 0.4, 1.45), act: () => this.frontAction(id, tool) });
+      if (tyre) for (let i = 0; i < 4; i++) { const s = this.wheelSpot(P, rec.k, i); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.42, 0.42, 0.02, S.r * 2 + 0.1), act: () => this.wheelAction(id, i) }); }
       if (tool === 'fuel') { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4), act: () => this.serviceAction(id, tool) }); }
       // (the rest of its body: its nearest door, within DOOR_REACH of the player; none so near, the aim goes through to what is beyond)
       const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]);
@@ -1361,13 +1370,15 @@ export class Vehicles {
   interact(p, sc) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
     let best = null, bd = DOOR_REACH;
-    const tool = this.handTool();
+    const tool = this.handTool(), tyre = this.tyreInHand(tool);
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
       for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && (this.doorSeats(rec.k, d.door).length || d.door === TAIL)) { bd = dd; best = [id, d.door]; } }
-      if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
+      if (tyre) for (let i = 0; i < 4; i++) { if (!flatAt(rec, i)) continue; const s = this.wheelSpot(P, rec.k, i), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, 'wheel', i]; } }
+      else if (tool) { const s = this.spot(P, rec.k, tool), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, tool]; } }
     }
+    if (best?.[1] === 'wheel') return this.wheelAction(best[0], best[2]);
     return best ? (typeof best[1] === 'string' ? (best[1] === 'fix' || best[1] === 'part' ? this.frontAction(...best) : this.serviceAction(...best)) : best[1] === TAIL ? this.tailAction(best[0]) : this.doorAction(...best)) : null;
   }
   hint() {
