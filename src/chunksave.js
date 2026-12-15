@@ -188,6 +188,19 @@ export function makeLocal(db, { on = CHUNKSAVE } = {}) {
     } catch (e) { return e || new Error('IndexedDB'); }
   }
 
+  // No room even in the parts' place: they are removed first, apart. They may be the newest save there is, so if the blob does not
+  // fit even so they go back (unless another tab has saved its own meanwhile). null, or the error
+  async function makeRoom(key, bytes, savedAt, err) {
+    const pre = key + MARK;
+    let rows = [];
+    try { rows = await db.entries(STORE, pre); if (rows.length) { await db.delPrefix(STORE, pre); err = await putWhole(key, bytes, savedAt, false); } } catch { /* (as it was) */ }
+    if (err && rows.length) {
+      await db.batch(STORE, s => { const r = s.get(pre + 'm'); r.onsuccess = () => { if (!r.result) for (const [k, v] of rows) s.put(v, k); }; })
+        .catch(e => console.warn('Saving by chunks:', e));
+    }
+    return err;
+  }
+
   return {
     info,
     // The newest whole game there is here: { data (or null), broken (why what was newest could not be used, or null), at (when that was saved) }
@@ -195,6 +208,7 @@ export function makeLocal(db, { on = CHUNKSAVE } = {}) {
       const st = stateOf(a, key);
       st.base = null;
       const row = await db.get(STORE, key).catch(() => null), blobAt = row?.bytes ? row.savedAt || 0 : -Infinity;
+      st.wholeTime = blobAt;
       const tryParts = newerThan => (parted ? readParts(a, key, newerThan).catch(e => ({ broken: e?.message || 'IndexedDB', at: Infinity })) : null);
       const use = (p, broken) => {
         if (on) { st.base = p.base; info.parts = Object.keys(p.base.parts).length; }
@@ -234,10 +248,11 @@ export function makeLocal(db, { on = CHUNKSAVE } = {}) {
       // (no room for both, or the parts fail again: only the blob from here on, as before)
       let giveUp = st.fails > 1, err = await putWhole(key, bytes, savedAt, giveUp);
       if (err && !giveUp) { giveUp = true; err = await putWhole(key, bytes, savedAt, true); }
-      if (err && !ok && err.name === 'QuotaExceededError') { try { await db.delPrefix(STORE, key + MARK); err = await putWhole(key, bytes, savedAt, false); } catch { /* (as it was) */ } }
+      if (err && !ok && err.name === 'QuotaExceededError') err = await makeRoom(key, bytes, savedAt, err);
       if (!err) { st.wholeAt = t0; st.wholeTime = savedAt; if (giveUp) { st.off = true; st.base = null; } }
       info.last.ms = Date.now() - t0;
-      return { local: ok || !err, bytes };
+      // (only the parts, and a blob with a later time is still there, the clock went back: that one would be opened, so it is not saved)
+      return { local: !err || (ok && savedAt >= st.wholeTime), bytes };
     },
     // The parts of a game that is removed
     drop: key => { if (curKey === key) cur = curKey = null; return db.delPrefix ? db.delPrefix(STORE, key + MARK) : Promise.resolve(); },
