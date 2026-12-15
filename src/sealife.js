@@ -13,6 +13,7 @@
 // Drawn by three/sealife3d.js (through three/fauna3d.js).
 import { B, climate, WATER_Y } from './world/biomes.js';
 import { wrapX, dxOf, distOf } from './world/planet.js';
+import { CHUNK } from './world/gen.js';
 import { broadDims, palmDims, canopyOf } from './world/treedims.js';
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
@@ -151,6 +152,11 @@ function treeNear(F, x, y, r, not) {
   }
   return best;
 }
+// Whether tree o still stands (not felled: still in its chunk's content, by its key; a planted one's key too)
+function standing(F, o) {
+  for (const k of F.world.contentFor(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK)).objects) if (k === o || (o.key !== undefined && k.key === o.key)) return true;
+  return false;
+}
 // How high a monkey sits in a tree, and how far out from the trunk
 function crown(o) {
   if (o.kind === 'palm') return [palmDims(o).H - 0.4, 0.35];
@@ -198,6 +204,7 @@ const climb = {
     if (f.bold > 0) f.bold -= dn;
     if ((a.cry -= dt) <= 0) { a.cry = within(K.cry) * (f.scared > 0 ? 0.3 : 1); call(F, a, p, K, 'monkey', f.scared > 0, 0.4); }
     if (a.carry && (a.eat -= dt) <= 0) a.carry = null;   // (eaten)
+    if (a.tree && (a.chk = (a.chk || Math.random()) - dt) <= 0) { a.chk = 1; if (!standing(F, a.tree)) this.felled(F, a.tree, K, q); }   // (its tree is gone: down and off)
     // (someone comes too near one low down: the whole troop scrambles off up and away, shrieking)
     if (q && f.scared <= 0 && a.st !== 'come' && a.st !== 'beg' && a.z < 2 && d < (q.crouch ? K.creep : K.fear)) { f.scared = 8; f.sx = q.x; f.sy = q.y; f.t = 0; }
     if (a.gen !== f.gen) { a.gen = f.gen; a.delay = Math.random() * 1.2; if (a.st !== 'come' && a.st !== 'beg') { route(a, K, f.tree, a.x, a.y, f.scared > 0); a.st = 'wait'; } }
@@ -219,6 +226,24 @@ const climb = {
       if (a.st === 'come') { a.st = 'beg'; return; }
       if (!a.tree) { route(a, K, f.tree || treeNear(F, a.x, a.y, TROOP.seek), a.x, a.y, true); if (!a.tree) { f.t = 1e9; a.st = 'sit'; } return; }   // (off the ground again)
       a.st = 'sit'; a.pitch = 0;
+    }
+  },
+  // Tree o was felled under them: every monkey of the troop in it (or climbing it) drops to the ground and runs off, away
+  // from who is nearest (q), shrieking; the troop then makes for another tree near, if there is one
+  felled(F, o, K, q) {
+    const f = F.list.find(m => m.tree === o && m.mode === 'climb')?.flock;
+    if (!f) return;
+    if (f.tree === o || !f.tree) { f.tree = treeNear(F, o.x, o.y, TROOP.seek, o); f.gen++; f.t = within(TROOP.stay); }
+    f.scared = 8; f.sx = q ? q.x : o.x; f.sy = q ? q.y : o.y;
+    for (const m of F.list) {
+      if (m.tree !== o || m.flock !== f) continue;
+      const away = Math.atan2(m.y - f.sy, dxOf(m.x, f.sx)) + (Math.random() - 0.5) * 0.8, r = within([1, 1.8]), run = within([8, 13]);
+      const gx = wrapX(m.x + Math.cos(away) * r), gy = m.y + Math.sin(away) * r;
+      m.tree = null; m.gen = f.gen; m.pitch = 0; m.cry = Math.min(m.cry, Math.random() * 0.8);   // (and soon a shriek)
+      legs(m);
+      if (m.z > 0.05) leg(m, gx, gy, 0, K.leap * 1.4);   // (a jump down from the bough)
+      leg(m, wrapX(gx + Math.cos(away) * run), gy + Math.sin(away) * run, 0, K.walk * 1.6);
+      m.st = 'wait'; m.delay = Math.random() * 0.4;
     }
   },
   // Along its legs: a.pitch tells how it holds itself (0 on all fours, up a trunk upright), a.ph its gait
