@@ -12,7 +12,9 @@
 //     state is worked out when it is looked at (its day and the clock), so the passes only write the day of what has none
 //     and, now and then (CHEST_NOTE), what its place gave back: the backpack at the air you feel (body.airC), a chest at
 //     the day's mean air where it stands (under a roof, the room's), a cave's at the cave's (the cellar), so a chest is
-//     touched at most once every few hours. What goes off in your backpack is said, once.
+//     touched at most once every few hours. What goes off in your backpack is said, once. A chest upstairs (d.up_chest, world/
+//     scenes.js makeUpper) keeps as a room; a vehicle's glovebox and boot (carbox.js, whoever decides, not while somebody holds
+//     its lock) as the shade outside, and a closed car on a clear warm day warms up (TRUNK_SUN).
 import { ITEMS, itemNoun } from './items.js';
 import { settle, perishes, sameStack, blend, unitG, canClean, canSalt, cleaned, salted, saltFor, hooks, SPOILS, spoils, spoiled, spoilRate, due, cool } from './catch.js';
 import { climate } from './world/biomes.js';
@@ -28,6 +30,8 @@ import { t } from './i18n.js';
 const OWN_EVERY = 60, WORLD_EVERY = 30, NEAR = 8, SETTLE = 10;   // s; s; m; s after changing worlds in which the clock's jumps are not time gone by
 const DAY_MS = 864e5, HOUR_MS = 36e5;
 const CHEST_NOTE = 180, OWN_MOST = 10;   // min between two looks at a chest's place; min of the backpack's counted at most (a longer gap: the game was shut)
+const TRUNK_SUN = 6, TRUNK_WARM = 15;   // °C a shut vehicle in the clear sun adds to the air; °C of air from which it does
+const PLACE_GROUND = 0, PLACE_UP = 1, PLACE_TRUNK = 2;   // (where a chest stands, rateAt: under the ground's roofs or not, upstairs, a vehicle)
 
 export class Freshness {
   constructor(game) {
@@ -99,14 +103,16 @@ export class Freshness {
   }
   get minute() { return Math.floor(this.game.days.now / 6e4); }
   // How fast food goes off kept at x, y of the world (spoilRate): the day's mean air of that place and its weather, a
-  // room's under a roof
-  rateAt(x, y) {
+  // room's under a roof (upstairs always one); a vehicle's, the shade outside, warmer shut in the clear sun
+  rateAt(x, y, place = PLACE_GROUND) {
     const g = this.game, w = g.world, T = g.days, e = this._env;
     e.Tl = w?.gen ? climate(x, y, w.gen.seed, this._clim).Tl : TEMP.tlRef;
     e.season = seasonAt(T.season ?? 0, Math.floor(y));
     e.weather = T.weather || 'sol';
-    e.indoors = !!w?.roofAt?.(Math.floor(x), Math.floor(y));
-    return spoilRate(feelOf(e, this._feel).airC);
+    e.indoors = place === PLACE_UP || (place === PLACE_GROUND && !!w?.roofAt?.(Math.floor(x), Math.floor(y)));
+    let c = feelOf(e, this._feel).airC;
+    if (place === PLACE_TRUNK && e.weather === 'sol' && c >= TRUNK_WARM) c += TRUNK_SUN;
+    return spoilRate(c);
   }
   // (what has just gone off, with the other rotten fish there is)
   gather(list, i) {
@@ -120,8 +126,8 @@ export class Freshness {
     if (s.n <= 0) list[i] = null;
   }
   // A chest, the bags. Returns whether something changed. For the food that spoils, where it is kept: x, y of the world, or
-  // the rate of its place when it is known (fixed: a cave's, a room's)
-  list(c, x = NaN, y = NaN, fixed = -1) {
+  // the rate of its place when it is known (fixed: a cave's, a room's); place: rateAt's
+  list(c, x = NaN, y = NaN, fixed = -1, place = PLACE_GROUND) {
     let out = false, rate = fixed, now = 0;
     if (!Array.isArray(c)) return false;
     const where = SPOILS && (fixed >= 0 || Number.isFinite(x));
@@ -133,7 +139,7 @@ export class Freshness {
       if (r) out = true;
       if (r === 2) { this.gather(c, i); continue; }
       if (where && due(s, now, CHEST_NOTE)) {
-        if (rate < 0) rate = this.rateAt(x, y);
+        if (rate < 0) rate = this.rateAt(x, y, place);
         if (cool(s, rate, now)) out = true;
       }
     }
@@ -153,14 +159,25 @@ export class Freshness {
     if (L?.joined) for (const p of L.peers.values()) if (p.playing && p.entity) near.push(p.entity);
     const free = (x, y) => near.every(e => distOf(e.x, e.y, x, y) > NEAR);
     for (const [key, d] of w.deltas) {
-      if (!d?.chest || key.startsWith('u:')) continue;
-      for (const [tp, c] of Object.entries(d.chest)) {
+      if (!d || !(d.chest || d.up_chest) || key.startsWith('u:')) continue;
+      if (d.chest) for (const [tp, c] of Object.entries(d.chest)) {
         if (!Array.isArray(c) || !c.some(s => s && perishes(s.id))) continue;
         const [tx, ty] = tp.split(',').map(Number);
         if (!free(tx + 0.5, ty + 0.5) || !this.list(c, tx + 0.5, ty + 0.5)) continue;
         w.chestTouched(tx, ty);
         if (vehicleOf(d.placed?.[tp])) g.barrow?.stacksChanged([tx, ty]);
       }
+      if (SPOILS && d.up_chest) for (const [tp, c] of Object.entries(d.up_chest)) {   // (upstairs: a room's air)
+        if (!Array.isArray(c) || !c.some(s => s && perishes(s.id))) continue;
+        const [tx, ty] = tp.split(',').map(Number);
+        if (free(tx + 0.5, ty + 0.5) && this.list(c, tx + 0.5, ty + 0.5, -1, PLACE_UP)) w.upper.chestTouched(tx, ty);
+      }
+    }
+    const V = g.vehicles, B = V?.box;
+    if (SPOILS && B) for (const { id, rec } of V.list || []) {   // (a vehicle's glovebox and boot: none while somebody has it open)
+      const E = B.entry(id);
+      if (!E || !free(rec.x, rec.y)) continue;
+      for (const part of ['gb', 'bt']) if (Array.isArray(E[part]) && E[part].some(s => s && perishes(s.id)) && !B.holder(id, part) && this.list(E[part], rec.x, rec.y, -1, PLACE_TRUNK)) B.changed(id, part);
     }
     for (const a of g.ranch?.animals || []) if (Array.isArray(a.bags) && g.saddlebags?.canTouch(a) && free(a.x, a.y) && this.list(a.bags, a.x, a.y)) g.saddlebags.changed(a);
   }
