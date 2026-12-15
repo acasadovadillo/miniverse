@@ -3,7 +3,7 @@
 // the engine's six PointLights; none by day). The lamps burn oil while they give it: what is left lives on the stack as
 // s.oil, ms of burning (inventory.js extraOf keeps it in chests and on the ground). When it runs dry a bottle of lamp oil
 // from the pack is poured in, a bottle's worth as a placed oil lamp (items.js FIRE_MS); with none, it goes dark. A torch just
-// burns. Old saves: a lamp without s.oil is an empty one, filled from the first bottle.
+// burns. The other players see it: live.js sends hl (handLit) with what is in the hand. Old saves: a lamp without s.oil is an empty one, filled from the first bottle.
 import { ITEMS, FIRE_MS } from './items.js';
 import { t } from './i18n.js';
 
@@ -13,6 +13,7 @@ export const HAND_LIGHT = {
   oil_lamp: { intensity: 1.6, range: 5, color: '#ffb860' },
 };
 const OIL = 'lamp_oil', TANK = FIRE_MS.oil_lamp;
+let lit = false;     // (whether it gave light the last time it was asked)
 let warned = null;   // (the stack told it has no oil: once, not every frame)
 
 // Pour a bottle into the lamp in hand; false if there is none
@@ -29,7 +30,9 @@ function pour(game, s) {
 
 // The light of what is in the hand now (HAND_LIGHT's), or null: not a light, daylight, or a lamp out of oil. dark: it is
 // dark enough to light it; dt: seconds since the last frame, burnt off the lamp's oil
-export function handLight(game, dark, dt) {
+export function handLight(game, dark, dt) { const L = lightOf(game, dark, dt); lit = !!L; return L; }
+export const handLit = () => lit;
+function lightOf(game, dark, dt) {
   const s = game.inv?.held, L = s && HAND_LIGHT[s.id];
   if (!L || !dark) return null;
   if (s.id === 'antorcha') return L;

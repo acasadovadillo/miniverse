@@ -27,6 +27,7 @@ import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, ground
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
+import { LAMP, lampPut } from './lampoil.js';
 import { TWO_HANDS } from './bodyzones.js';
 import { uses as wearUses, harvestMat } from './toolwear.js';
 import { slowOf, slips, poorYield, wearStage } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
@@ -595,6 +596,7 @@ export class Gathering {
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
     if (t.moor) g.world.moorBoat(...t.moor);   // (la barca: amarrada en el agua)
     else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
+    if (id === LAMP && !t.moor) lampPut(g, t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.build.on ? null : g.inv.slots[g.inv.selected]);   // (with the oil it had: lampoil.js)
     if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);
     if (g.build.on) g.build.paid(id); else g.inv.take(g.inv.selected, 1);   // (construyendo, se pagan sus materiales)

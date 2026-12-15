@@ -7514,5 +7514,7 @@
  "keys.do.back": "Andar hacia atrás y frenar",
  "keys.do.step_left": "Andar a la izquierda",
  "keys.do.step_right": "Andar a la derecha",
- "parts.fine.wheel": "Esta rueda no está pinchada"
+ "parts.fine.wheel": "Esta rueda no está pinchada",
+ "lampoil.empty": "Está vacía: para encenderla hace falta {item} (E).",
+ "rentout.sign_others": "Esa casa, o parte de ella, la ha construido otra persona: solo ella puede alquilarla."
 }

@@ -15,10 +15,15 @@
 // what is under your own roof behind that door (a flood over the roofed tiles, walls and all), and what is up on its upper floor
 // counts too (world.upper). Its lease is keyed by the board's tile ('b<x>,<y>') and keeps the house's box (box: [x0, y0, x1, y1]);
 // take the board down while it is let and the tenant has a week's notice.
+// Playing together each roof is noted as whose it is (scenes.js roofNote): one of somebody else's (not your couple's) is not let.
 // Its tenant is somebody you see (a Person, never saved, made again the same from the lease: only within TENANT_R of you, one a
 // lease): in the evening and at night at home, by the bed or the table; by day out, at the nearest road (or towards the village,
 // or a few steps out of the door). E on them, a word; a knock at the door, an answer (in, in the evening: they open and ask you
-// in); in a let house uninvited, while they are in, you are trespassing (reputation.js houseAt: the tenant's home while let).
+// in). The other players see them too (v, shared as 'tenants', livesync.js): each game tells whoever runs the world who lives in
+// its houses ('let'), and everybody draws them from that, at the same spots by the same clock (others).
+// With an upper floor and a stairs they can walk up (world/upway.js), some half hours of the evening up there, and the night if
+// the bed is there. In a let house uninvited, while they are in, you are trespassing (reputation.js houseAt: the tenant's home
+// while let).
 import { Person } from './entities.js';
 import { dxOf } from './world/planet.js';
 import { parsePlaced, PIECES } from './pieces.js';
@@ -29,7 +34,11 @@ import { hud } from './ui/hud.js';
 import { reportFault } from './faults.js';
 import { t, tList } from './i18n.js';
 import { apagada } from './opciones.js';
+import { Profile } from './accounts.js';
+import { areCouple } from './social.js';
 import { inBounds, CENTER as VILLAGE } from './world/village.js';
+import { upstairsOf } from './world/upway.js';
+import { UPSTAIRS } from './routines.js';
 
 export const RENT_OUT_ON = !apagada('alquilarnpc');
 const PER_M2 = 0.7;                   // coins a week a square metre of house
@@ -52,6 +61,9 @@ const SPOT_S = 4;                     // seconds between looks at whether a let 
 const ROAD_R = 14;                    // tiles round the door the nearest road is looked for in
 const DOOR_OPEN = 1.2, DOOR_SHUT = 0.8, DOOR_HEAR = 14;   // tiles from the door: opened coming to it, shut once through; heard within
 
+const me = () => Profile.id || 'me';
+const OWNERS = 200, TELL_S = 5;       // players whose tenants are kept at most; seconds between two tells of the same
+
 function readLease(v) {
   if (!isMap(v) || typeof v.k !== 'string' || !/^b?-?\d{1,7},-?\d{1,7}$/.test(v.k) || !num(v.rent) || !num(v.from) || !num(v.paid)) return null;
   const built = v.k[0] === 'b', box = built && Array.isArray(v.box) && v.box.length === 4 && v.box.every(num) ? v.box.map(Math.round) : null;
@@ -61,15 +73,30 @@ function readLease(v) {
   return L;
 }
 
+// A tenant as the others are told of them ({ k, nm, seed, box: the house }), checked; or null
+function readTenant(v) {
+  if (!isMap(v) || typeof v.k !== 'string' || !/^b?-?\d{1,7},-?\d{1,7}$/.test(v.k) || !Array.isArray(v.box) || v.box.length !== 4 || !v.box.every(Number.isInteger)) return null;
+  const [x0, y0, x1, y1] = v.box;
+  if (x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) > HOUSE_MAX * 4) return null;
+  return { k: v.k, nm: typeof v.nm === 'string' ? v.nm.slice(0, 40) : '', seed: num(v.seed) ? Math.abs(Math.round(v.seed)) % 1000 : 0, box: [x0, y0, x1, y1] };
+}
+const readTenants = l => (Array.isArray(l) ? l.slice(0, MAX).map(readTenant).filter(Boolean) : []);
+
 export class RentOut {
-  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; this.shown = []; this.knocked = null; this.dt = [0, 0]; }
+  constructor(game) { this.game = game; this.leases = new Map(); this.tick = 0; this.f = { bed: 0, table: 0, chest: 0, stove: 0, door: 0, worn: 0 }; this.shown = []; this.knocked = null; this.dt = [0, 0]; this.v = {}; this.others = new Map(); this.toldAt = -1e9; }
   get on() { return RENT_OUT_ON && !!this.game.hamletHouses?.on; }
   reset(save) {
     this.leases.clear(); this.tick = 0; this.shown.length = 0; this.knocked = null;
+    this.others.clear(); this.toldAt = -1e9; this.v = {};
+    if (isMap(save?.tenants)) for (const id of Object.keys(save.tenants).slice(0, OWNERS)) { const l = readTenants(save.tenants[id]); if (l.length) this.v[id] = l; }
+    this.meet();
+    const w = this.game.world;
+    if (w) w.roofer = () => (this.game.live?.joined ? me() : null);
     const s = isMap(save?.rentOut) ? save.rentOut : null;
     for (const v of Array.isArray(s?.list) ? s.list.slice(0, MAX) : []) { const r = readLease(v); if (r) this.leases.set(r.k, r); }
   }
   save(out) {
+    if (Object.keys(this.v).length) out.tenants = this.v;
     if (!this.leases.size) return;
     out.rentOut = { list: [...this.leases.values()].map(({ who, checked, o, sp, sig, sigAt, shutWait, intr, inv, ...r }) => r) };
   }
@@ -125,7 +152,14 @@ export class RentOut {
     return RENT_OUT_ON && this.leases.size && g.scene === g.world && this.leaseAt(tx, ty) ? 'tenant' : null;
   }
   // Is the tenant of this lease at home now (a built house's: indoors at their hours; a hamlet's: not out among its people)?
-  tenantIn(L) { return L.box ? (L.who ? L.who.at === 'home' : this.homeHour()) : !!L.who && !L.who.here; }
+  tenantIn(L) { return L.box ? (L.who?.at ? L.who.at !== 'out' : this.homeHour()) : !!L.who && !L.who.here; }
+  // Indoors, up there now? At night where the bed is; in the evening, one half hour in three (the same in every game)
+  upNow(L) {
+    const U = L.sp?.up;
+    if (!U) return false;
+    const D = this.game.days, h = D?.hour ?? 12;
+    return h >= 22.5 || h < HOME_H[1] ? U.bed : (Math.floor(h * 2) + L.seed + (D?.realDay ?? 0)) % 3 === 0;
+  }
   homeHour() { const h = this.game.days?.hour ?? 12; return h >= HOME_H[0] || h < HOME_H[1]; }
   why() { return t('rentout.why'); }
   // ---------- the board ----------
@@ -175,11 +209,79 @@ export class RentOut {
   // ---------- the days ----------
   update(dt) {
     if (this.shown.length) this.walk(dt);
-    if (!this.leases.size || (this.tick -= dt) > 0) return;
+    if ((this.tick -= dt) > 0) return;
     this.tick = 1;
     if (!RENT_OUT_ON) return;
+    if (this.game.live?.joined) { try { this.tell(); } catch (e) { reportFault(e, 'RentOut.tell'); } }
+    if (this.others.size) this.stepOthers();
     const day = this.day;
     for (const L of this.leases.values()) { try { this.step(L, day); } catch (e) { reportFault(e, 'RentOut.step'); } }
+  }
+  // ---------- playing together: the tenants of the others' houses ----------
+  // Once a second: who lives in your houses, told to whoever runs the world when it is not what everybody has (a host from
+  // before takes no notice: it is said again now and then, no more)
+  tell() {
+    const g = this.game, L = g.live, had = this.v[me()];
+    if (!this.leases.size && !had) return;
+    const l = [];
+    for (const q of this.leases.values()) { const o = q.in && this.houseOf(q); if (o) l.push({ k: q.k, nm: q.nm, seed: q.seed, box: [o.x0, o.y0, o.x1, o.y1] }); }
+    if (JSON.stringify(l) === JSON.stringify(had || [])) return;
+    if (!L.guest) this.put(me(), l);
+    else if (L.hostConn !== null && g.time - this.toldAt > TELL_S) { this.toldAt = g.time; L.net?.send({ t: 'let', l }, L.hostConn); }
+  }
+  // (whoever runs the world) What a guest says of their own houses
+  heard(peer, m) { if (typeof peer?.id === 'string' && peer.id) this.put(peer.id, readTenants(m.l)); }
+  put(id, l) {
+    if (l.length) { if (!Object.hasOwn(this.v, id) && Object.keys(this.v).length >= OWNERS) return; this.v[id] = l; } else delete this.v[id];
+    this.meet();
+  }
+  // (a guest) As whoever runs the world has it
+  share(v) { this.v = isMap(v) ? v : {}; this.meet(); }
+  // The others' tenants, made again from v: those that go on are the same people
+  meet() {
+    const now = new Map(), mine = me();
+    for (const id of Object.keys(this.v)) {
+      if (id === mine) continue;
+      for (const q of readTenants(this.v[id])) {
+        const key = `${id}|${q.k}`, sig = JSON.stringify(q), was = this.others.get(key);
+        if (was?.same === sig) { now.set(key, was); continue; }
+        const [x0, y0, x1, y1] = q.box, built = q.k[0] === 'b', o = { k: q.k, x0, y0, x1, y1 };
+        if (built) Object.assign(o, { built: true, sign: q.k.slice(1).split(',').map(Number) });
+        now.set(key, { ...q, o, who: null, owner: id, same: sig, built });
+      }
+    }
+    for (const [key, F] of this.others) if (now.get(key) !== F) this.part(F);
+    this.others = now;
+  }
+  // One of them no longer about
+  part(F) {
+    const T = F.who;
+    if (!T) return;
+    const i = this.shown.indexOf(T), list = this.game.places?.folk?.get(F.k), j = list ? list.indexOf(T) : -1;
+    if (i >= 0) this.shown.splice(i, 1);
+    if (j >= 0) list.splice(j, 1);
+    if (T.opened) this.shutBehind(T, true);
+    F.who = null;
+  }
+  stepOthers() {
+    const g = this.game, p = g.player;
+    for (const F of this.others.values()) {
+      try {
+        if (F.built) this.tend(F, F.o, this.day);
+        else if (!this.leases.has(F.k) && p && g.scene === g.world && Math.hypot(dxOf((F.o.x0 + F.o.x1) / 2, p.x), (F.o.y0 + F.o.y1) / 2 - p.y) < NEAR) this.about(F, F.o);
+      } catch (e) { reportFault(e, 'RentOut.others'); }
+    }
+  }
+  // Is it this game that opens and shuts the door for another's tenant? One only: their landlord's, if near enough to have
+  // them about; if not, of those near, the first by id
+  minds(F) {
+    const g = this.game, o = F.o, mine = me(), cx = (o.x0 + o.x1) / 2, cy = (o.y0 + o.y1) / 2;
+    if (!g.live?.joined) return true;
+    for (const q of g.live.peers.values()) {
+      if (!q.playing || q.server || q.sc !== 'world' || !q.entity || Math.hypot(dxOf(cx, q.entity.x), cy - q.entity.y) >= TENANT_R) continue;
+      if (q.id === F.owner || q.id < mine) return false;
+    }
+    return true;
   }
   step(L, day) {
     if (!L.box && !this.on) return;   // (a hamlet's, with its switch off: kept as it was)
@@ -270,15 +372,21 @@ export class RentOut {
       const q = lookOf(Math.abs(o.x0 * 7919 + o.y0 * 104729) % 1e6, 7 + L.seed % 9, '', null);   // (as its name was made: board)
       L.who = Object.assign(new Person({ x: S.home[0], y: S.home[1], look: q.look }), { name: L.nm || q.name, tenant: true, at: null, path: [], talking: false });
     }
-    const T = L.who, want = this.homeHour() ? 'home' : 'out', to = S[want];
+    const T = L.who, want = this.homeHour() ? (this.upNow(L) ? 'up' : 'home') : 'out', to = S[want];
     if (i < 0) this.shown.push(T);
-    T.dw = S.door; T.dk = S.dk;
-    if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.vx = T.vy = 0; T.path.length = 0; this.shutBehind(T, true); } }
-    else if (T.at !== want) { T.path.length = 0; T.path.push(S.door, to); }
-    if (T.at === 'home' && want === 'out' && !this.shut(o)) L.shutWait = true;   // (going out for the day, they shut the door after them)
+    T.dw = S.door; T.dk = S.dk; T.minds = !L.owner || this.minds(L);
+    if (T.at === null || Math.hypot(dxOf(T.x, p.x), T.y - p.y) > 30) { if (T.at !== want) { T.x = to[0]; T.y = to[1]; T.z = T.floor = to[2] || 0; T.vx = T.vy = 0; T.path.length = 0; T.climb = false; this.shutBehind(T, true); } }
+    else if (T.at !== want) {
+      if (T.path.length && (T.climb || want === 'up')) return;   // (on their way up or down, or coming in: there first)
+      T.path.length = 0; T.climb = T.at === 'up' || want === 'up';
+      if (T.at === 'up') T.path.push(...S.up.back); else if (T.at === 'out') T.path.push(S.door, S.home);
+      if (want === 'up') T.path.push(...S.up.pts); else if (want === 'out') T.path.push(S.door, S.out);
+    }
+    if (T.at !== 'out' && T.at !== null && want === 'out' && T.minds && !this.shut(o)) L.shutWait = true;   // (going out for the day, they shut the door after them)
     T.at = want;
+    if (L.owner) return;   // (another player's tenant: only seen)
     const px = Math.floor(p.x), py = Math.floor(p.y);   // (under its roof: the doorstep is no trespass)
-    if (want === 'home' && !T.path.length && L.inv !== day && L.intr !== day && inside(o, px, py) && g.world.ownAt('roof', px, py)) {
+    if (want !== 'out' && !T.path.length && L.inv !== day && L.intr !== day && inside(o, px, py) && g.world.ownAt('roof', px, py)) {
       L.intr = day;
       g.gather?.float(t('rentout.tenant_intrude', { name: T.name }), '#ffb0a0');
       g.rep?.change(-3, 'trespass');
@@ -295,6 +403,8 @@ export class RentOut {
     const T = L.who;
     if (!old || !T) return;
     if (!S) { const i = this.shown.indexOf(T); if (i >= 0) this.shown.splice(i, 1); this.shutBehind(T, true); T.at = null; T.path.length = 0; return; }   // (no door now: not about)
+    // (up there, or on the stairs, and the house changed: down by the bed or the table, till they are next looked at)
+    if (T.at === 'up' || T.climb) { T.climb = false; T.path.length = 0; T.at = 'home'; T.x = S.home[0]; T.y = S.home[1]; T.z = T.floor = 0; T.vx = T.vy = 0; }
     if (old.dk[0] !== S.dk[0] || old.dk[1] !== S.dk[1]) { this.shutBehind(T, true); if (T.opened) L.shutWait = true; T.opened = false; }
     T.dw = S.door; T.dk = S.dk;
     for (let i = 0; i < T.path.length; i++) { const q = T.path[i]; T.path[i] = q === old.door ? S.door : q === old.home ? S.home : q === old.out ? S.out : q; }
@@ -308,7 +418,9 @@ export class RentOut {
     for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) {
       const v = w.at('placed', x, y);
       if (v) add(v, x, y);
-      if (w.ownAt('roof', x, y)) h = (h * 31 + 1) | 0;
+      const r = w.ownAt('roof', x, y), u = w.upper?.ownAt('placed', x, y);
+      if (r) h = (h * 31 + r.charCodeAt(0)) | 0;   // (an upper floor is not a roof)
+      if (u) add(u, x, y);
     }
     for (let y = sy - 1; y <= sy + 1; y++) for (let x = sx - 1; x <= sx + 1; x++) { const v = w.ownAt('placed', x, y); if (v) add(v, x, y); }
     return h;
@@ -366,17 +478,27 @@ export class RentOut {
       }
     }
     const c = q => [q[0] + 0.5, q[1] + 0.5];
-    return { home: c(home), door: c(door), out: c(out), dk: door };
+    const S = { home: c(home), door: c(door), out: c(out), dk: door, up: null };
+    if (UPSTAIRS) try { S.up = this.upOf(o, S.home); } catch (e) { reportFault(e, 'RentOut.up'); }
+    return S;
+  }
+  // Their place on the upper floor, if there is one and a way up to it: [x, y, height] with bed (it is by a bed), pts (the way
+  // from home) and back (the way down)
+  upOf(o, home) {
+    const q = upstairsOf(this.game.world, o, home)?.[0];
+    return q ? Object.assign([q.x, q.y, q.pts[q.pts.length - 1][2]], { bed: q.bed, pts: q.pts, back: [...q.pts.slice(0, -1).reverse(), home] }) : null;
   }
   // Each frame: those shown walk their way (no allocation: their path is two points made once)
   walk(dt) {
     const p = this.game.player, step = T_WALK * dt;
     for (const T of this.shown) {
       if (T.dk && (T.opened || T.path.length)) this.doorOf(T);
-      if (T.talking || !T.path.length) { T.vx = T.vy = 0; if (!T.talking && p && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 3) T.faceTo(dxOf(p.x, T.x), p.y - T.y); continue; }
+      const near = !p || Math.abs((p.z || 0) - (T.z || 0)) < 1.5;   // (on the same floor)
+      if (T.talking || !T.path.length) { T.vx = T.vy = 0; if (!T.talking && p && near && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < 3) T.faceTo(dxOf(p.x, T.x), p.y - T.y); continue; }
       const q = T.path[0], dx = q[0] - T.x, dy = q[1] - T.y, d = Math.hypot(dx, dy);
-      if (p && Math.hypot(p.x - T.x - dx / (d || 1) * 0.6, p.y - T.y - dy / (d || 1) * 0.6) < 0.5) { T.vx = T.vy = 0; continue; }   // (not through you)
-      if (d <= Math.max(0.05, step)) { T.x = q[0]; T.y = q[1]; T.path.shift(); T.vx = T.vy = 0; continue; }
+      if (p && near && Math.hypot(p.x - T.x - dx / (d || 1) * 0.6, p.y - T.y - dy / (d || 1) * 0.6) < 0.5) { T.vx = T.vy = 0; continue; }   // (not through you)
+      if (d <= Math.max(0.05, step)) { T.x = q[0]; T.y = q[1]; T.z = T.floor = q[2] || 0; T.path.shift(); T.vx = T.vy = 0; if (!T.path.length) T.climb = false; continue; }
+      T.z = T.floor = (T.z || 0) + ((q[2] || 0) - (T.z || 0)) * (step / d);   // (up the steps, evenly: the way there is straight)
       T.vx = dx / d * T_WALK; T.vy = dy / d * T_WALK; T.x += T.vx * dt; T.y += T.vy * dt; T.faceTo(dx, dy); T.step += step * 3.2;
     }
   }
@@ -385,7 +507,7 @@ export class RentOut {
   doorOf(T) {
     const w = this.game.world, k = T.dk, d = Math.hypot(k[0] + 0.5 - T.x, k[1] + 0.5 - T.y);
     if (!T.opened) {
-      if (T.path[0] === T.dw && d < DOOR_OPEN && w.doorClosed(k[0], k[1])) { w.toggleDoor(k[0], k[1]); T.opened = true; this.doorSound(k); }
+      if (T.minds !== false && T.path[0] === T.dw && d < DOOR_OPEN && w.doorClosed(k[0], k[1])) { w.toggleDoor(k[0], k[1]); T.opened = true; this.doorSound(k); }
     } else if (T.path[0] !== T.dw && d > DOOR_SHUT) this.shutBehind(T);
   }
   // (now: they are put where their hour has them, or no longer shown: shut at once, unless you stand in the doorway)
@@ -401,19 +523,19 @@ export class RentOut {
   entities(scene) { return RENT_OUT_ON && this.shown.length && scene === this.game.world ? this.shown : null; }
   interact(p, sc) {
     if (!RENT_OUT_ON || !this.shown.length || sc !== this.game.world || this.game.busy) return null;
-    for (const L of this.leases.values()) {
+    for (const M of [this.leases, this.others]) for (const L of M.values()) {
       const T = L.who;
-      if (T && this.shown.includes(T) && !T.talking && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < TALK_R) return { text: t('place.resident.talk', { name: T.name }), run: () => { this.talkTenant(L).catch(e => reportFault(e, 'RentOut.talk')); } };
+      if (T && !T.talking && Math.abs((p.z || 0) - (T.z || 0)) < 1.5 && Math.hypot(dxOf(T.x, p.x), T.y - p.y) < TALK_R && this.shown.includes(T)) return { text: t('place.resident.talk', { name: T.name }), run: () => { this.talkTenant(L).catch(e => reportFault(e, 'RentOut.talk')); } };
     }
     return null;
   }
   async talkTenant(L) {
-    const g = this.game, T = L.who, p = g.player, o = this.houseOf(L);
+    const g = this.game, T = L.who, p = g.player, o = L.owner ? L.o : this.houseOf(L);
     if (!T || !o) return;
     g.busy = true; T.talking = true;
     T.faceTo(dxOf(p.x, T.x), p.y - T.y);
     try {
-      const hi = tList(T.at === 'home' ? 'rentout.tenant_greet_home' : 'rentout.tenant_greet_out'), l = tList(this.furnish(o).worn ? 'rentout.tenant_complain' : 'rentout.tenant_happy');
+      const hi = tList(T.at !== 'out' ? 'rentout.tenant_greet_home' : 'rentout.tenant_greet_out'), l = tList(this.furnish(o).worn ? 'rentout.tenant_complain' : 'rentout.tenant_happy');
       const lines = [hi[this.day % (hi.length || 1)], l[this.day % (l.length || 1)]].filter(Boolean);
       if (lines.length) await hud.say(T.name, lines, { e: T });
     } finally { g.busy = false; T.talking = false; }
@@ -481,6 +603,7 @@ export class RentOut {
       for (const [a, b] of SIDES4) if (w.ownAt('roof', x + a, y + b) && (x + a !== sx || y + b !== sy)) { start = [x + a, y + b]; break; }
     }
     if (!start) return no('rentout.sign_nodoor');
+    if (this.othersRoof(start[0], start[1])) return no('rentout.sign_others');
     // (the house: the roofed tiles that touch, yours all of them)
     const seen = new Set([`${start[0]},${start[1]}`]), todo = [start[0], start[1]];
     let x0 = start[0], y0 = start[1], x1 = x0, y1 = y0;
@@ -490,6 +613,7 @@ export class RentOut {
       for (const [a, b] of SIDES4) {
         const nx = x + a, ny = y + b, k = `${nx},${ny}`;
         if (seen.has(k) || !w.ownAt('roof', nx, ny)) continue;
+        if (this.othersRoof(nx, ny)) return no('rentout.sign_others');
         seen.add(k); todo.push(nx, ny);
         if (seen.size > HOUSE_MAX) return no('rentout.sign_big');
       }
@@ -497,6 +621,11 @@ export class RentOut {
     const o = { k: builtKey(sx, sy), x0: x0 - 1, y0: y0 - 1, x1: x1 + 2, y1: y1 + 2, built: true, sign: [sx, sy] };
     if (this.taken(o)) return no('rentout.sign_taken');
     return o;
+  }
+  // Was this roof put by somebody else, not your couple? (scenes.js roofNote; on a plot of yours, what stands there is yours)
+  othersRoof(x, y) {
+    const w = this.game.world, by = w.ownAt('roofBy', x, y);
+    return typeof by === 'string' && by !== me() && !areCouple(this.game.family?.v, by, me()) && w.lotGate?.(x, y) !== 'own';
   }
   // (the console, the tests) The leases
   list() { return [...this.leases.values()].map(({ who, o, sp, ...r }) => r); }

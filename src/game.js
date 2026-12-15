@@ -2,7 +2,7 @@
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
-import { Rent } from './rent.js';
+import { Rent, RentKeeper } from './rent.js';
 import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
@@ -152,6 +152,7 @@ import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { HamletHouses } from './hamlethouses.js';
 import { RentOut, RENT_OUT_ON, SIGN } from './rentout.js';
+import { LampOil, oilLamp, lampAction, lampSwitch, lampTake } from './lampoil.js';
 import { Law } from './law.js';
 import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
@@ -323,7 +324,7 @@ export class Game {
     this.wildhorses = this.addSystem(new WildHorses(this));   // (wild horses and taming them: src/wildhorses.js)
     this.fair = this.addSystem(new Fair(this));
     this.inn = this.addSystem(new Inn(this));   // (lodged at Anselmo's inn: src/inn.js)   // (the travelling fair by the plaza: src/fair.js)
-    this.rent = apagada('alquiler') ? null : this.addSystem(new Rent(this));   // (the inn's room by the week, the flat over Bruno's: src/rent.js)
+    this.rent = apagada('alquiler') ? (this.addSystem(new RentKeeper()), null) : this.addSystem(new Rent(this));   // (the inn's room by the week, the flat over Bruno's: src/rent.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
@@ -370,6 +371,7 @@ export class Game {
     this.dells = this.addSystem(new Dells(this));   // dry hollows and sinkholes in the hills, past the land already seen (src/dells.js; after places and lots)
     this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
+    this.lampOil = this.addSystem(new LampOil(this));   // the oil of the old lamps one puts in a house (src/lampoil.js)
     this.rentout = this.addSystem(new RentOut(this));   // a house of yours let to a tenant (src/rentout.js)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
@@ -1013,7 +1015,9 @@ export class Game {
     const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
     if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
-    if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
+    const oily = oilLamp(this, o, sc);   // (an old lamp one has put: it burns oil, lampoil.js)
+    if (oily) { const a = lampAction(this, o, pick, sc); if (a) return a; }
+    if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { if (oily) lampSwitch(sc, ...o.tile); sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
   }
   // What is built (furniture, stations, the Rancho's, the outdoor things, the pieces: BUILDABLE, or a piece that is no item) is
@@ -1224,12 +1228,13 @@ export class Game {
     // (a watchtower: not while you are in it; of one that is not new, only a part comes back, as of the pieces: build.js)
     const tall = watchtower(o.placed), back = tall ? this.build.backOf({ layer: 'placed', tile: o.tile }, o.placed) : B?.cost;
     if (tall && this.player?.tower?.key === `w:${o.tile}`) { this.gather.float(t('why.watchtower.inside'), '#ffb0a0'); Audio.error(); return false; }
+    const oil = lampTake(this, o, sc);   // (an old lamp's: it goes with it)
     // (nothing comes back from what is no longer there in this game's copy of the world: a second press on what was aimed
     // a moment ago would give one more each time. Another player's take that has not reached this game yet is not caught)
     if (sc.unplace(o) === false) return false;
     if (spill) this.gather.throwOut(...spill);
     const given = [];   // (what this take gave, kept a moment: if whoever runs the world says it was not there to take, it goes back, live.js notYours)
-    if (!B) { if (!this.inv.add(id, 1)) given.push([id, 1]); }
+    if (!B) { if (!this.inv.add(id, 1, oil)) given.push([id, 1]); }
     else if (!carry) for (const [m, n] of back) { const left = this.inv.add(m, n); if (left) this.gather.throwOut(m, left); if (n > left) given.push([m, n - left]); }
     if (!carry && sc === this.world && o.tile && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, given);
     // (from a neighbor's house the village notices; taking again what you had given back costs again: reputation.js.

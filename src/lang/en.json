@@ -7163,5 +7163,7 @@
  "keys.do.back": "Walk back and brake",
  "keys.do.step_left": "Walk left",
  "keys.do.step_right": "Walk right",
- "parts.fine.wheel": "This tyre is not flat"
+ "parts.fine.wheel": "This tyre is not flat",
+ "lampoil.empty": "It is empty: it takes {item} to light it (E).",
+ "rentout.sign_others": "That house, or part of it, was built by somebody else: only they can let it."
 }

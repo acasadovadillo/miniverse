@@ -104,7 +104,8 @@ export function pruneFires(d, now = Date.now()) {
   for (const f of ['fire', 'up_fire']) {
     const F = d?.[f];
     if (!F || typeof F !== 'object') continue;
-    for (const k in F) if (typeof F[k] === 'number' && F[k] < now - FIRE_KEEP) { delete F[k]; gone = true; }
+    const P = d[f === 'fire' ? 'placed' : 'up_placed'];   // (not an old lamp's: nothing noted there means full, src/lampoil.js)
+    for (const k in F) if (typeof F[k] === 'number' && F[k] < now - FIRE_KEEP && !(typeof P?.[k] === 'string' && P[k].startsWith('lampara'))) { delete F[k]; gone = true; }
   }
   return gone;
 }
@@ -1158,7 +1159,7 @@ export class Overworld {
         Object.assign(o, { x: D.x, y: D.y, yaw: D.yaw, rot, free: true, deck: D, model: `${id}:${D.L}`, flatY: true, fx: [R[0], R[2]], fy: [R[1], R[3]] });
         for (const c of deckColliders(D)) colliders.push(Object.assign(c, { free: true }));
       } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty)) || (id === 'lampara' && !fixed && this.lampDark(tx, ty));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
         // (the wheelbarrow draws what it carries: its big things and, with stacks in it, a heap. Its boxes stay the empty one's)
         if (id === BARROW.ID) { const ids = (src.barrow?.[t]?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); if (ids.length || full) o.model = barrowKey(ids, full); }
         // (the cart too, and with its horse in the shafts it stands level: cart.js)
@@ -1177,7 +1178,7 @@ export class Overworld {
         if (freeObject(o, id, rot, src.pos?.[o.key] || [tx + half, ty + half, (rot % 4) * Math.PI / 2], out)) { flats.push(o); continue; }
         if (fire) { o.lit = lit; o.glow = lit ? GLOW.horno : null; }
       } else {
-        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty));
+        o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty)) || (id === 'lampara' && !fixed && this.lampDark(tx, ty));
         const tuck = this.tuckShift(id, tx, ty, rot);
         if (tuck) o.tuck = true;
         if (STORES[id]) o.model = STORES[id](src, t);
@@ -1375,6 +1376,7 @@ export class Overworld {
     this.setLevel(tx, ty, id);   // (antes de ponerlo: lo de antes en la casilla, sin altura, se distingue así)
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
+    if (layer === 'roof') this.roofNote(d, `${tx},${ty}`);
     if (layer === 'placed') this.unpaint(d, `${tx},${ty}`, id);   // (what another piece left there, if this one does not take it)
     if (layer === 'placed' && d.broke) delete d.broke[`${tx},${ty}`];   // (a mark another game left: src/wreck.js)
     this.planGone(d, layer, tx, ty);
@@ -1448,6 +1450,14 @@ export class Overworld {
     this.touchAround(tx, ty);
     return true;
   }
+  // Whose each roof is, playing together: d.roofBy[tile], whoever put it (roofWho: for whom it is put, a plan's or a crew's
+  // builder: plans.js, works.js; roofer(), set by rentout.js, which asks it: this player, or null alone). Nothing noted: from
+  // before, or alone
+  roofNote(d, k) {
+    if (this.isUp) return;
+    const mine = this.roofer?.() || null, who = mine && (this.roofWho || mine);
+    if (who) (d.roofBy ||= {})[k] = who; else if (d.roofBy) delete d.roofBy[k];
+  }
   // One roof for another in its place (build.js, swapFor with a roof chosen), in one go: as swapPiece, what came with the
   // village or an aldea is noted as gone. false: there is no roof there
   swapRoof(tx, ty, id) {
@@ -1459,6 +1469,7 @@ export class Overworld {
     }
     (d.roof ||= {})[k] = id;
     this.wear?.put(d, 'roof', k, id);
+    this.roofNote(d, k);
     this.planGone(d, 'roof', tx, ty);
     this.touchAround(tx, ty);
     return true;
@@ -1503,6 +1514,7 @@ export class Overworld {
     if (layer === 'placed' && parsePlaced(was)[0] === STAIRS) this.touchStair(d.pos?.[`placed:${k}`]);
     delete d[layer][k];
     this.wear?.gone(d, layer, k);
+    if (layer === 'roof' && d.roofBy) delete d.roofBy[k];
     if (d.pos) delete d.pos[`${layer}:${k}`];
     if (layer === 'placed' && CHESTS[o.placed]) delete d.chest[k];
     if (layer === 'placed' && d.barrow) delete d.barrow[k];   // (a wheelbarrow's id and big things: who takes it has read them first, barrow.js)
@@ -1524,7 +1536,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim', 'broke', 'rubble']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'cover', 'paint', 'trim', 'broke', 'rubble', 'roofBy']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);
@@ -1537,6 +1549,7 @@ export class Overworld {
       if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;   // (lo que venía puesto ya no está: al quitar esto no vuelve)
       (d[layer] ||= {})[k] = id;
       this.wear?.put(d, layer, k, id);
+      if (layer === 'roof') this.roofNote(d, k);
       if (layer === 'placed') this.unpaint(d, k, id);
       if (layer === 'placed' && deckSpec(id)) this.setDeck(id, tx, ty, 0);
       this.planGone(d, layer, tx, ty);
@@ -2023,6 +2036,11 @@ export class Overworld {
   // (one floor up, its own: up_fire, so an oil lamp up there does not share the ground's tile under it; makeUpper)
   fireAt(tx, ty) { return this.fireEnd(tx, ty) > Date.now(); }
   fireEnd(tx, ty) { const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[this.isUp ? 'up_fire' : 'fire']?.[`${tx},${ty}`]; return typeof v === 'number' ? v : 0; }
+  // An old lamp somebody put, out of oil (src/lampoil.js: nothing noted, or less than 0, it has some)
+  lampDark(tx, ty) {
+    const v = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`)?.[this.isUp ? 'up_fire' : 'fire']?.[`${tx},${ty}`];
+    return typeof v === 'number' && v >= 0 && !this.litFire(tx, ty);
+  }
   // …and, drawing it (mergeContent), whether it burns: lit, its tile is drawn again when it burns out (fireWake)
   litFire(tx, ty) { const v = this.fireEnd(tx, ty); if (v <= Date.now()) return false; this.fireWake(tx, ty, v); return true; }
   // A fire drawn alight until end (Date.now ms): one timer per scene, for the earliest; when it rings, the tiles whose fire has

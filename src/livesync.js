@@ -17,7 +17,7 @@ import { setFamilyHouse } from './world/village.js';
 // puesto un op y la dificultad)
 // (groundDrops: what lies on the world's ground, saved with it and given to whoever comes in; it has no blob: the drops go by
 // 'drop' and 'take', live.js. See groundsave.js)
-export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots', 'glut'];
+export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'groundDrops', 'lots', 'glut', 'tenants'];
 
 // Lo del mundo guardado que este juego no conoce: de una versión más nueva (una clave que se añadió después). Quien lleva
 // el mundo lo vuelve a guardar tal cual (ver worldOf en live.js), para no perderlo. RETIRED: lo que se quitó del juego
@@ -91,6 +91,8 @@ export const BLOBS = {
   law: { get: g => g.law.v, set: (g, v) => { if (g.live.role !== 'host') g.law.share(v); } },
   // (who is dead of somebody's fists and until which day, deaths.js: only whoever runs the world writes it; a guest asks, 'dead')
   deaths: { get: g => g.deaths.v, set: (g, v) => { if (g.live.role !== 'host') g.deaths.share(v); } },
+  // (the tenants living in the houses each player lets, rentout.js: only whoever runs the world writes it; a guest tells theirs, 'let')
+  tenants: { get: g => g.rentout?.v ?? {}, set: (g, v) => { if (g.live.role !== 'host') g.rentout?.share(v); } },
   // (the jobs, missions.js: only whoever runs the world writes them; here whole, for a game from before)
   missions: { get: g => (g.missions ? [...g.missions.list.values()] : []), set: (g, v) => { if (g.live.role !== 'host') g.missions?.share(v); } },
   // (what each shop has bought of each thing lately, glut.js: whole only for a game from before; else element by element, below)
