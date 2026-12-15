@@ -18,7 +18,7 @@ import { MH_ON } from './folk.js';
 import { HAIR_STYLE, HAIR2, LOW_HAIR, LOW_HULL, lowHairShader } from './hair.js';
 import { opcion } from '../../opciones.js';
 import { dyed } from './cloth.js';
-import { injectGrime, grimeMaterial, writeGrime, clearGrime } from '../grime.js';
+import { injectGrime, grimeMaterial, writeGrime, clearGrime, clothAt } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { skinOn, skinKey, fleshTone, lowSkin } from '../skinlook.js';
 import { fingersOf, chains, bend } from './fingers.js';
@@ -328,7 +328,7 @@ class MhShape {
     Object.assign(body.mat, { bumpMap: null, sheen: 0, needsUpdate: true });
     // (the surface overlay on the skin and the clothes)
     this.grimeMats = [withGrime(body.mat, '1.0')];
-    for (const p of this.parts) if (kindOf(p.name) === 'cloth' || kindOf(p.name) === 'hat') for (const m of [].concat(p.mat)) this.grimeMats.push(withGrime(m, '0.0'));
+    for (const p of this.parts) if (kindOf(p.name) === 'cloth' || kindOf(p.name) === 'hat') for (const m of [].concat(p.mat)) { const at = clothAt(p.name); if (at !== undefined) m.userData.clothAt = at; this.grimeMats.push(withGrime(m, '0.0')); }
     // (only the body, the clothes, the hair and a hat cast a shadow: what else would cast one is too small to see in it)
     for (const p of this.parts) if (!/^(body|garment|cloth|ownhair|hair|hat):?/.test(p.name)) p.shadow = false;
     this.stage = 'under';

@@ -317,6 +317,7 @@ export class HorseCare {
     return !!k && k !== 'mar' && k !== 'hielo';
   }
   deltaOf([tx, ty], make = false) { return this.game.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), make); }
+  get TROUGH() { return TROUGH; }   // (washtub.js: the same numbers, without importing this file from ranch.js)
   troughAt(tile) { return Math.max(0, +this.deltaOf(tile)?.trough?.[`${tile[0]},${tile[1]}`] || 0); }
   // Drinking takes one drink from a trough. take: now; else only whether there is one
   useTrough(s, take) {

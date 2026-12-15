@@ -13,7 +13,8 @@
 //   Swimming clothed rinses them a little (down to SWIM_MIN).
 //   Drawn: the shader overlay's cloth channel (three/grime.js uCloth: duller and darker, in stains, on the cloth only),
 //   from body.surface().cloth; the other players see it through st.cs (live.js: 1..15, sent only when nonzero; a game
-//   from before neither sends nor reads it).
+//   from before neither sends nor reads it). Each garment its own dirt: zones (what shows at the feet, the legs, the upper body
+//   and the head, and each upper piece), in body.surface().cloths and, for the others, st.cz (four of 0..15 in one number).
 //   Social: hygiene.js hygiene() drops by up to SMELL_K × the mean soil (the neighbours smell it as body dirt), and above
 //   FILTHY the remark 'filthy' holds (body.js conditions), as body dirt's does.
 //   Washing, "Wash your clothes" (WASH_T s, standing still; moving stops it): at a sink on tap (pipes.js fixtureAction),
@@ -44,6 +45,9 @@ const WASH_FROM = 10;                 // the wash is offered when a worn piece i
 const WASH_T = 12, SOAPLESS = 0.3, DAMP = 55;
 const FILTHY = 80, SMELL_K = 0.25;
 const VIS = 0.85;                     // the drawn share at 100 of soil
+// Where each worn piece is drawn dirty (zones: three/grime.js CLOTH_AT): what shows at the feet, the legs, the upper body and the
+// head, and each of the upper pieces and the gloves by itself
+const Z = { feet: 0, legs: 1, upper: 2, head: 3, torso: 4, encima: 5, outer: 6, manos: 7 };
 const FEET = new Set(['pies', 'calcetines']), LEGS = new Set(['piernas', 'interiorAbajo']);
 const UNDER_SLOTS = new Set(['torso', 'interiorArriba']);
 // Which worn pieces get dirty: the garments (not the hair's, not the backpack)
@@ -60,10 +64,12 @@ export class Laundry {
     this.on = LAUNDRY_ON;
     this.last = { dirt: -1, mud: 0, blood: 0 };   // (the body's channels at the last look: only their rises count)
     this.gain = { feet: 0, legs: 0, upper: 0, under: 0 };
+    this.zones = new Float32Array(8);   // (0..1 each, in the order of Z)
     this.reset();
   }
   reset() {
-    this.acc = 0; this.avg = 0; this.worst = 0; this.k = 0; this.cs = 0;
+    this.acc = 0; this.avg = 0; this.worst = 0; this.k = 0; this.cs = 0; this.cz = 0;
+    this.zones.fill(0);
     this.last.dirt = -1;
     this.job = null;   // { t, px, py, sc, o, x, y, water, crouch, soap, emoteAt } while washing
   }
@@ -84,7 +90,7 @@ export class Laundry {
     if ((this.acc += dt) < TICK) return;
     const s = Math.min(this.acc, 5);
     this.acc = 0;
-    if (!this.counts || !p) { this.avg = this.worst = this.k = 0; this.cs = 0; this.last.dirt = -1; if (this.job) this.stop(); return; }
+    if (!this.counts || !p) { this.avg = this.worst = this.k = 0; this.cs = this.cz = 0; this.zones.fill(0); this.last.dirt = -1; if (this.job) this.stop(); return; }
     this.soilStep(s, p);
     this.look();
   }
@@ -133,6 +139,16 @@ export class Laundry {
     this.avg = n ? sum / n : 0; this.worst = worst;
     this.k = vn ? (vis / vn / 100) * VIS : 0;
     this.cs = Math.max(0, Math.min(15, Math.round(this.k * 15)));
+    // each piece its own: the outermost over each part of the body (a tunic alone covers the legs too)
+    const D = this.zones, at = k => (soilable(k, eq[k]) ? (eq[k].soil || 0) / 100 * VIS : -1), or = (a, b) => (a >= 0 ? a : b);
+    D[Z.torso] = Math.max(0, or(at('torso'), at('interiorArriba')));
+    D[Z.encima] = Math.max(0, at('encima')); D[Z.outer] = Math.max(0, at('outer')); D[Z.manos] = Math.max(0, at('manos')); D[Z.head] = Math.max(0, at('cabeza'));
+    D[Z.upper] = or(at('outer'), or(at('encima'), D[Z.torso]));
+    D[Z.legs] = or(at('piernas'), Math.max(0, or(at('torso'), at('interiorAbajo'))));
+    D[Z.feet] = Math.max(0, or(at('pies'), at('calcetines')));
+    let cz = 0;
+    for (let i = 3; i >= 0; i--) cz = cz * 16 + Math.max(0, Math.min(15, Math.round(D[i] * 15)));
+    this.cz = cz;
   }
 
   // ---------- washing ----------
@@ -172,12 +188,12 @@ export class Laundry {
     if (!this.canWash(at) || g.busy || b?.bath || b?.scrubbing) return false;
     if (g.carry?.refuse?.()) return false;   // (both hands are needed)
     if (g.needs?.drinking) g.needs.stopDrinking();
-    const water = !at.o;
-    this.job = { t: 0, px: p.x, py: p.y, sc: g.scene, o: at.o || null, x: water ? at.x : p.x, y: water ? at.y : p.y, water, crouch: !!p.crouch, soap: !!b?.hasSoap?.(), emoteAt: -Infinity };
+    const tub = at.o?.placed === 'wash_tub', water = !at.o || tub, from = tub ? at.o : at;   // (on one's knees by the tub, as at the bank: washtub.js)
+    this.job = { t: 0, px: p.x, py: p.y, sc: g.scene, o: at.o || null, x: water ? from.x : p.x, y: water ? from.y : p.y, water, crouch: !!p.crouch, soap: !!b?.hasSoap?.(), emoteAt: -Infinity };
     if (water) p.crouch = true;   // (st.cr shows it to the others)
     if (at.o) g.pipes?.flow?.(at.o, WASH_T, () => this.job?.o === at.o);
     Audio.plop();
-    if (water) g.gather?.chips?.(at.x, at.y, 'water', 6);
+    if (water) g.gather?.chips?.(from.x, from.y, 'water', 6);
     g.gather?.float(t('laundry.started'), '#a8f0ff');
     return true;
   }

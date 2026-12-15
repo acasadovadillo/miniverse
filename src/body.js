@@ -179,7 +179,7 @@ export class Body {
     // The growth steps applied to the look (not saved; appearance() reads them) and the reused answers
     this.applied = { hair: 0, beard: 0 };
     this._growth = { hairStep: 0, beardStep: 0, pending: false };
-    this._surface = { dirt: 0, mud: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0, cloth: 0 };
+    this._surface = { dirt: 0, mud: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0, cloth: 0, cloths: null };
     this._chip = { id: '', text: '' };
     this._chipKey = { id: '', item: null };
     this._feel = { airC: 15, feelC: 15, cold: 0, heat: 0 };
@@ -441,6 +441,7 @@ export class Body {
     s.shiver = temp && this.cold >= SHIVER ? 1 : 0;
     s.sweat = temp && this.heat >= SWEAT ? 1 : 0;
     s.cloth = off ? 0 : this.game.laundry?.k || 0;   // (the worn clothes' own dirt: laundry.js, ?ropasucia=0 always 0)
+    s.cloths = off ? null : this.game.laundry?.zones || null;   // (and each garment's)
     return s;
   }
   growth() {
@@ -739,13 +740,14 @@ export class Body {
   }
   // Scrub at the water: a crouch and a scrubbing gesture for about 8 s, stopped by moving. Fresh water with soap in the
   // bag: one is used at the end, dirt goes to 0 and you are fresh; the sea washes too, without soap's effect
-  scrub(x, y) {
+  // tub: a wash tub one has filled (washtub.js): fresh water, and a whole wash rather than half
+  scrub(x, y, tub = false) {
     const g = this.game, p = g.player;
     if (this.scrubbing) { this.stopScrub(); return false; }
-    if (!this.canScrubAt(p, x, y) || g.busy || this.bath || g.laundry?.washing) return false;
+    if ((tub ? !p || p.swim || p.pose || p.boat || p.aboard || p.mount || g.carry?.held : !this.canScrubAt(p, x, y)) || g.busy || this.bath || g.laundry?.washing) return false;
     if (g.needs?.drinking) g.needs.stopDrinking();
-    const salt = g.needs?.waterKind?.(x, y) === 'salt';
-    this.scrubbing = { x, y, px: p.x, py: p.y, sc: g.scene, t: 0, salt, soap: !salt && this.hasSoap(), crouch: !!p.crouch, land: !p.wading, emoteAt: -Infinity };
+    const salt = !tub && g.needs?.waterKind?.(x, y) === 'salt';
+    this.scrubbing = { x, y, px: p.x, py: p.y, sc: g.scene, t: 0, tub, salt, soap: !salt && this.hasSoap(), crouch: !!p.crouch, land: !p.wading, emoteAt: -Infinity };
     p.crouch = true;   // (st.cr shows it to the others)
     Audio.plop();
     g.gather?.chips?.(x, y, 'water', 6);
@@ -771,7 +773,7 @@ export class Body {
     if (!p.emote && g.time - s.emoteAt > 1.6 && emoteKinds.includes('scrub') && g.social?.canEmote?.(p)) { s.emoteAt = g.time; g.social.emote(p, 'scrub'); }
     if (Math.floor(s.t / 2) !== Math.floor((s.t - dt) / 2)) { Audio.plop(); g.gather?.chips?.(s.x, s.y, 'water', 4); }
     if (s.t >= SCRUB_T) {
-      g.combat?.hyg?.washed(!!s.soap, true);   // (hygiene.js, S5: a scrub washes half)
+      g.combat?.hyg?.washed(!!s.soap, !s.tub);   // (hygiene.js, S5: a scrub washes half; in a tub, whole)
       if (s.soap && this.counts && this.hasSoap()) {
         if (!g.inv.infinite) g.inv.remove('soap', 1);
         this.dirt = 0;

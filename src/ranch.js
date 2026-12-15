@@ -35,6 +35,7 @@ import { DUNG, PILE_MAX, DIRTY_EVERY, HEAP_AT, heapSize, COMPOST, organic, compo
 import { parsePlaced } from './pieces.js';
 import { SHIRTS, PEST } from './pests.js';
 import { extraOf } from './inventory.js';
+import { tubAction } from './washtub.js';
 import { FIXED_SUN } from './time.js';
 
 const PER_HOME = { gallinero: 4, establo: 4, conejera: 4, cuadra: 2, caseta: 1, cojin: 1 };
@@ -1169,6 +1170,7 @@ export class Ranch {
       case 'compost_bin': return this.compostAction(o, d, k);
       case 'scarecrow': return this.scarecrowAction(o, d, k);
       case 'trough': return this.game.horsecare.troughAction(o);
+      case 'wash_tub': return tubAction(this.game, o);
       case 'palomar': return this.dovecote();
     }
     return null;

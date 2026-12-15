@@ -28,6 +28,7 @@ import { cupModel, diceModel, tileBox, gameTable } from './tgmodels.js';
 import { archModel, ringModel } from './wedding3d.js';
 import { tintOf } from './tints.js';
 import { trough, hitchingPost } from './stable3d.js';
+import { iceBox, washTub } from './washday3d.js';
 import { rodRest } from './rest3d.js';
 import { cloche } from './glass3d.js';
 import { compostBin, manureHeap, troughFill, soilBits } from './soil3d.js';
@@ -763,6 +764,8 @@ const BUILD = {
   scarecrow(m, kind, color, torn) { scarecrow(m, kind, color, torn); },
   trough(m, level) { trough(m, level); },
   hitching_post(m) { hitchingPost(m); },
+  ice_box(m) { iceBox(m); },
+  wash_tub(m, level) { washTub(m, level); },
   rod_rest(m) { rodRest(m); },
   manure_heap(m, size) { manureHeap(m, +size || 2); },
   // Granja, segunda parte

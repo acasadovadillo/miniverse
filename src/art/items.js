@@ -89,6 +89,8 @@ Object.assign(DRAW, {
   hueso(R, g) { line(g, 4, 12, 12, 4, '#e8e0cc'); line(g, 4, 11, 11, 4, '#fff8e8'); for (const [x, y] of [[3, 11], [5, 13], [11, 3], [13, 5]]) blob(g, x, y, 2, '#f4ecd8'); },
   // (the health kit, plan S1: a rolled bandage, a bottle of spirit, needle and thread on a card, two slats with a strap)
   bandage(R) { R(3, 5, 10, 7, '#e8e2d2'); R(3, 5, 10, 1, '#f6f2e8'); R(5, 5, 1, 7, '#cfc6b0'); R(9, 5, 1, 7, '#cfc6b0'); R(11, 9, 3, 4, '#e8e2d2'); R(3, 11, 10, 1, '#bfb49a'); },
+  // (a block of ice cut from a pond: a pale slab, its lit top, a crack and a bubble or two)
+  ice_block(R, g) { R(3, 5, 10, 9, '#a9cfe2'); poly(g, [[3, 5], [5, 2], [15, 2], [13, 5]], '#e6f5fb'); poly(g, [[13, 5], [15, 2], [15, 11], [13, 14]], '#86b3cc'); R(4, 6, 1, 7, '#d4ecf5'); line(g, 6, 8, 10, 12, '#c8e4ef'); R(9, 7, 1, 1, '#eaf7fc'); R(11, 10, 1, 1, '#eaf7fc'); },
   // (the folk remedies, remedios: a sprig of chamomile heads, a sprig of mint, a curl of willow bark, a poultice folded in cloth)
   chamomile(R) { R(7, 7, 1, 8, '#5a8a3a'); R(4, 9, 3, 1, '#5a8a3a'); R(9, 8, 3, 1, '#5a8a3a'); for (const [x, y] of [[6, 3], [10, 5], [3, 7], [12, 6]]) { R(x - 1, y, 3, 1, '#f4f0e4'); R(x, y - 1, 1, 3, '#f4f0e4'); R(x, y, 1, 1, '#e8b828'); } },
   mint(R) { R(7, 3, 2, 12, '#4a7a34'); for (const [y, w] of [[4, 3], [7, 4], [10, 5]]) { R(7 - w, y, w, 2, '#5aa048'); R(9, y, w, 2, '#5aa048'); R(7 - w, y, w, 1, '#7cc060'); R(9, y, w, 1, '#7cc060'); } },

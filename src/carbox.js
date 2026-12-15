@@ -556,11 +556,11 @@ export class CarBox {
       if (shut) { const r = V.raw(id); if (r) { const next = { ...r, dr: (r.dr || 0) & ~shut }; if (!next.dr) delete next.dr; V.ctlAt.set(id + '|dr', this.game.time); V.write(id, next); } }   // (stamped: a guest driver's older copy does not put it back)
     }
   }
-  // (whoever rots the world: carry.js rot) The carcasses in a bay old enough (old(day)) go: their bones and arrows beside the tailgate
+  // (whoever rots the world: carry.js rot) The carcasses in a bay old enough there (old(day, x, y), by the food's own rates) go: their bones and arrows beside the tailgate
   rot(old) {
     const g = this.game;
-    for (const { id } of this.V.list) {
-      const l = this.loads(id), gone = l.filter(([bid, day]) => BULKY[bid]?.prey && Number.isFinite(day) && old(day));
+    for (const { id, rec } of this.V.list) {
+      const l = this.loads(id), gone = l.filter(([bid, day]) => BULKY[bid]?.prey && Number.isFinite(day) && old(day, rec.x, rec.y));
       if (!gone.length) continue;
       this.write(id, X => ({ ...X, bl: l.filter(e => !gone.includes(e)) }));
       const T = this.tail(id) || this.V.find(id)?.rec;

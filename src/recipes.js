@@ -62,6 +62,8 @@ export const RECIPES = [
   R('banco', 'alacena', 1, [['tablas', 8], ['piedra', 2]]),
   R('banco', 'armario', 1, [['tablas', 10], ['cuerda', 1]]),
   R('banco', 'mueble_bano', 1, [['tablas', 4], ['tela', 1]]),
+  R('banco', 'ice_box', 1, [['tablas', 10], ['fibra', 6], ['lingote_hierro', 1]]),   // (double walls packed with fibre)
+  R('banco', 'wash_tub', 1, [['tablas', 6], ['lingote_hierro', 1]]),
   R('cantero', 'chimenea', 1, [['piedra', 8]]),
   // (las vallas y sus puertas no se fabrican: se construyen con B, con un banco cerca; ver pieces.js)
   // Cuadros: un marco de tablas, el lienzo de tela y bayas para los colores

@@ -40,7 +40,7 @@ function beganOn(id, day) {
 }
 // Would they buy, stock aside: ill from that day, the surgeon in (not Sunday, he is there at ten), the money that week
 const wouldBuy = (id, day) => MEDS_ON && !!PEOPLE.octavio && dayKind(day) !== 'sun' && ihash(day, idNum(id), 5104) < AFFORD && beganOn(id, day);
-const weekStart = day => day - ((day + 3) % 7);   // (Monday: day 0, 1 Jan 1970, was a Thursday)
+export const weekStart = day => day - ((day + 3) % 7);   // (Monday: day 0, 1 Jan 1970, was a Thursday)
 const buys = new Map();
 // The village's buyers at the counter from Monday to that day, in order: [id…]
 function buyersTo(day) {

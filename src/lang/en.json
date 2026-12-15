@@ -7169,5 +7169,21 @@
  "lasso.cut": "Cut {name}'s rope",
  "lasso.was_cut": "You cut the rope: {name} is loose",
  "wh.cut": "Cut the rope and let it go",
- "wh.was_cut": "You cut the rope and the horse runs off with its band"
+ "wh.was_cut": "You cut the rope and the horse runs off with its band",
+ "item.ice_block": "Block of ice",
+ "item.ice_block.desc": "Broken out of a frozen pond with a pick or an axe. It melts in a day or two; in an icebox it lasts some days and keeps the food there cold.",
+ "item.ice_box": "Icebox",
+ "item.ice_box.desc": "A cupboard with thick walls packed with fibre: food keeps in it twice as long as in a room, and four times as long while there is ice in it. It holds 18 stacks.",
+ "item.wash_tub": "Wash tub",
+ "item.wash_tub.desc": "To wash yourself and your clothes at home, with no river or pipes: fill it with the watering can. A full tub is enough for two washes.",
+ "ice.melted": "The ice has melted",
+ "spoil.ice.old": "Melting",
+ "spoil.ice.rotten": "Melted",
+ "tub.fill": "Fill the tub with {item, the} ({n}/{max})",
+ "tub.low": "Wash tub ({n}/{max}): bring water in the watering can",
+ "tub.ready": "Wash tub ({n}/{max}): nothing to wash",
+ "tub.wash": "Wash yourself in the tub",
+ "shop.week_left": "{n} left this week",
+ "shop.week_none": "None left until Monday",
+ "wound.dirt_warn": "Dirt is getting into your wound: wash, or cover it with a clean bandage"
 }

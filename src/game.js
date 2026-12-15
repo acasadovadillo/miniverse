@@ -1013,7 +1013,7 @@ export class Game {
     // upper floor too, whose tiles are the plot's)
     const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? (this.lots?.why?.(o.tile[0], o.tile[1]) || (this.rentout?.lockedAt(o.tile) ? this.rentout.why() : '')) : '';   // (or let to somebody: rentout.js)
     const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: o.placed === 'ice_box' ? t('gui.bag.open', { item: noun('item', o.placed) }) : `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
     if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;

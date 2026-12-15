@@ -66,8 +66,9 @@ export class Rainbow {
       const t = (T.now - this.endAt) / 1000, dur = 180 + 300 * ihash(T.dayIndex, 7, seed);   // (by the day, not the moment noticed)
       if (t > dur || t < 0) this.endAt = null; else k = env(t, dur);
     }
-    const d = T.dayIndex;
-    if (RAINY(T.weatherFor(d - 1)) && ihash(d, 131, seed) < 0.7) {
+    // (more weather: yesterday's where the player is, not the village's: moreweather.js)
+    const d = T.dayIndex, at = T.here, was = T.more && !T.locked ? T.more.weatherAt(d - 1, 17, at.x, at.y) : T.weatherFor(d - 1);
+    if (RAINY(was) && ihash(d, 131, seed) < 0.7) {
       const h0 = 7 + 1.7 * ihash(d, 132, seed), dur = 180 + 300 * ihash(d, 133, seed);
       k = Math.max(k, env((T.localHour - h0) * 3600, dur));
     }

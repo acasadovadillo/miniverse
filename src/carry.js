@@ -11,7 +11,7 @@
 // Only game.js imports this file (and the tests): inventory.js imports carry-items.js, never this one (a cycle with
 // `extends Inventory` would stop the game from loading).
 import { Inventory, HOTBAR, SLOTS } from './inventory.js';
-import { tracked, stamp, joins, blend, takeOrder, plain, sameStack } from './catch.js';
+import { tracked, stamp, joins, blend, takeOrder, plain, sameStack, PLACE_GROUND, PLACE_TRUNK } from './catch.js';
 import { ITEMS, LEGACY_ITEMS, CHESTS } from './items.js';
 import { BULKY, CARCASS_OF, CARCASS_DAYS, BASE_CAP, BAG_CAP, HEAVY, BARROW, POCKETS_L, SACK, SACK_N, SACKABLE, BAGS, QUIVER, QUIVER_N, POUCH, POUCH_L, LEATHER_BAG, ARROW, weightOf, stackKg, stackL, bagOK, onBody, bagOf, holdOf, vehicleOf } from './carry-items.js';
 import { qualityOn, cleanCq, dayOfCq, starsOf, starText, whyOf, isGame, kgOf, slowOf, fieldDrops, kitchenList, partsList, warmAt, F, GUT_TTL } from './quality.js';
@@ -471,12 +471,20 @@ export class Carry {
   // this world's calendar), never in the future
   today() { return this.game.days?.realDay ?? 0; }
   dayOf(v) { const d = this.game.days; return Math.min(this.today(), v < 1e4 ? v + (d?.base ?? 0) : v); }
+  // Is a carcass of that day only bones by now? Its days where it lies count as the food's do (freshness.js aged: in the cold they
+  // hardly do). x, y of the world and place (rateAt's), or the steady rate of a cave (fixed)
+  gone(day, x, y, place = PLACE_GROUND, fixed = -1) {
+    const n = this.today() - this.dayOf(day);
+    if (!(n >= CARCASS_DAYS)) return false;   // (also a day that is not a number. No rate makes two days of one)
+    const F = this.game.freshness;
+    return !F?.aged || F.aged(n, x, y, place, fixed) >= CARCASS_DAYS;
+  }
   rot() {
-    const g = this.game, w = g.world, sc = g.scene, today = this.today();
+    const g = this.game, w = g.world, sc = g.scene;
     if (sc?.state && sc !== w && g.player) {
-      const C = sc.state.carcass;
+      const C = sc.state.carcass, rate = g.freshness?.sceneRate?.(sc) ?? 1;
       for (const [k, day] of Object.entries(C || {})) {
-        if (!(today - this.dayOf(day) >= CARCASS_DAYS)) continue;
+        if (!this.gone(day, NaN, NaN, PLACE_GROUND, rate)) continue;
         const [tx, ty] = k.split(',').map(Number), id = sc.at?.('placed', tx, ty);
         const q = sc.state.cq?.[k];
         delete C[k];
@@ -494,8 +502,9 @@ export class Carry {
       if (!C || key.startsWith('u:')) continue;   // (u:… are the caves' states)
       let stale = false;
       for (const [k, day] of Object.entries(C)) {
-        if (!(today - this.dayOf(day) >= CARCASS_DAYS)) continue;   // (also skips a day that is not a number)
-        const [tx, ty] = k.split(',').map(Number), raw = w.ownAt('placed', tx, ty), id = raw && raw.split('@')[0];
+        const [tx, ty] = k.split(',').map(Number);
+        if (!this.gone(day, tx + 0.5, ty + 0.5)) continue;
+        const raw = w.ownAt('placed', tx, ty), id = raw && raw.split('@')[0];
         const q = d.cq?.[k];
         delete C[k];
         if (d.cq) delete d.cq[k];
@@ -504,7 +513,7 @@ export class Carry {
       }
       if (stale) { const [cx, cy] = key.split(',').map(Number); w.touch(cx, cy); }
     }
-    try { g.vehicles?.box?.rot(day => today - this.dayOf(day) >= CARCASS_DAYS); } catch (e) { reportFault(e, 'CarBox.rot'); }   // (and in the vehicles' bays: carbox.js)
+    try { g.vehicles?.box?.rot((day, x, y) => this.gone(day, x, y, PLACE_TRUNK)); } catch (e) { reportFault(e, 'CarBox.rot'); }   // (and in the vehicles' bays: carbox.js)
     if (work.length && g.barrow) try { g.barrow.sweep(work); } catch (e) { reportFault(e, 'Barrow.sweep'); }
   }
   // (the records of what is no longer there, taken by an older game, and the old gut piles)

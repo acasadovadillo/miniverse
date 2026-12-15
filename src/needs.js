@@ -30,6 +30,7 @@ import { apagada } from './opciones.js';
 import { B } from './world/biomes.js';
 import { WATER_Y } from './world/planet.js';
 import { aabb } from './world/fit.js';
+import { SPOILS, ICE } from './catch.js';
 import { pondFrozen, pondIceAt, iceHoleAt, breakIce } from './dells.js';
 
 // ---------- constants (§2.1) ----------
@@ -66,6 +67,7 @@ const POND_MIN = 0.05;          // m of a dell's pond's water, at least, to drin
 // Breaking a frozen pond's ice (dells.js breakIce): blows of a pick or an axe at one spot, each no longer than CHIP_GAP s
 // after the last one there, until it gives (the pick's point goes through sooner than the axe's edge)
 const ICE_BLOWS = { pico: 4, hacha: 6 };
+const ICE_GIVES = 2;              // blocks of ice a hole gives
 const CHIP_GAP = 6;             // s: a longer pause and the blows start again
 const CHIP_SPOT = 0.6;          // m: a blow further than this from the last one starts a new spot
 const ICE_AHEAD = [0.9, 1.4];   // m ahead of the player where the ice is looked for, without a mouse (interact)
@@ -537,6 +539,11 @@ export class Needs {
       Audio.noiseHit(2600, 0.18, 0.3, 'bandpass'); Audio.plop();   // (it gives: the water comes up through)
       g.gather.chips(k.x, k.y, 'water', 10, lv + 0.02, 0.2);
       g.gather.float(t('needs.ice_hole'), '#cfe8f4');
+      if (SPOILS && g.inv) {   // (the blocks broken out of it: for an icebox, freshness.js)
+        const left = g.inv.add(ICE, ICE_GIVES);
+        if (left) g.gather.throwOut(ICE, left);
+        if (left < ICE_GIVES) g.gather.float(`+${ICE_GIVES - left} ${ITEMS[ICE].name}`, '#fff3c0');
+      }
       this.aim = null;
     });
   }

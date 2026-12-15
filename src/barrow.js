@@ -17,7 +17,7 @@
 //   - Moving with it: entities.js (barrowPen, turnPushed: never into a wall, never stuck); its speed and the hands:
 //     carry.js (speedMul, noRun, handsBusy, syncArms). What it carries does not weigh on you.
 // Only the game imports this file (and the tests); it never imports src/three (the drawing reads e.pushing, o.model).
-import { BARROW, CENTER_AHEAD, WHEEL_AHEAD, BULKY, CARCASS_DAYS, barrowKey, parseBarrowKey, randomId, CART, VEHICLES, vehicleOf, parseCartKey } from './carry-items.js';
+import { BARROW, CENTER_AHEAD, WHEEL_AHEAD, BULKY, barrowKey, parseBarrowKey, randomId, CART, VEHICLES, vehicleOf, parseCartKey } from './carry-items.js';
 import { cleanCq, dayOfCq, isGame } from './quality.js';
 import { CHUNK } from './world/gen.js';
 import { wrapIndex, inPlanet } from './world/planet.js';
@@ -645,7 +645,7 @@ export class Barrow {
   // without its boat goes to the shore, old requests go and unanswered ones are answered, and the big things of a tile that
   // is no longer a wheelbarrow (/setblock) go to the ground
   sweep(keys) {
-    const g = this.game, w = g.world, L = g.live, now = g.time, clock = w.clock || 0, today = g.carry?.today?.() ?? 0;
+    const g = this.game, w = g.world, L = g.live, now = g.time, clock = w.clock || 0;
     for (const [tp, R] of this.recent) if (!(R.until > now)) this.recent.delete(tp);
     // (who is pushing now, by the network: their newest record is alive)
     const pushers = new Set();
@@ -668,7 +668,7 @@ export class Barrow {
           delete d.barrow[tp]; touched = true;
           continue;
         }
-        const kind = vehicleOf(d.placed[tp]), l = loadsFor(kind, B?.l), keep = l.filter(([id, day]) => !(BULKY[id].prey && Number.isFinite(day) && today - g.carry.dayOf(day) >= CARCASS_DAYS));
+        const kind = vehicleOf(d.placed[tp]), l = loadsFor(kind, B?.l), keep = l.filter(([id, day]) => !(BULKY[id].prey && Number.isFinite(day) && g.carry.gone(day, tx + 0.5, ty + 0.5)));
         if (keep.length === l.length) continue;
         B.l = keep; touched = true;
         const chest = d.chest[tp] ||= stacksAt(kind, null);
