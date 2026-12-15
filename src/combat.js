@@ -79,8 +79,9 @@ export class Combat {
     this.invuln = 0;
     this.regen = 0;
   }
-  reset(save) { this.med.reset(save.med); this.cold.reset(save.cold); this.mind.reset(save.mind); this.hyg.reset(save.hyg); this.nutri.reset(save.nutri); this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
-  save(out) { out.cold = this.cold.save(); out.mind = this.mind.save(); out.hyg = this.hyg.save(); out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); if (!this.med.off) out.med = this.med.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
+  reset(save) { const ph = save.pharm; this.pharm = ph && Number.isFinite(ph.w) && ph.n && typeof ph.n === 'object' ? { w: ph.w, n: { ...ph.n } } : null;   // (what was bought at the pharmacy this week: pharmacystock.js)
+    this.med.reset(save.med); this.cold.reset(save.cold); this.mind.reset(save.mind); this.hyg.reset(save.hyg); this.nutri.reset(save.nutri); this.wounds.reset(save.wounds, save.hp); this.hp = save.wounds ? HP_MAX * this.wounds.health() : save.hp ?? HP_MAX; this.hunger = save.hunger ?? HUNGER_MAX; this.exhaust = save.exhaust || 0; this.invuln = 0; this.regen = 0; this.paint(); }
+  save(out) { if (this.pharm) out.pharm = { w: this.pharm.w, n: { ...this.pharm.n } }; out.cold = this.cold.save(); out.mind = this.mind.save(); out.hyg = this.hyg.save(); out.nutri = this.nutri.save(); out.wounds = this.wounds.save(); if (!this.med.off) out.med = this.med.save(); out.hp = Math.round(this.hp * 10) / 10; out.hunger = this.hunger; out.exhaust = Math.round(this.exhaust * 100) / 100; }
   get survival() { return this.game.gamemode === 'survival'; }
   get diff() { return DIFF[this.game.difficulty] || DIFF.normal; }
   // Cansarse: cada EXHAUST, medio muslo menos de hambre (solo en supervivencia, y no en pacífico). What is not idle also

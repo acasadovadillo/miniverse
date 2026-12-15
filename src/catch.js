@@ -34,7 +34,8 @@ export const SALT_KEEP = 0.45, SALT_PRICE = 1.3, SALT_FOOD = 1.3;   // what is l
 export const GRILL_PRICE = 1.5, GRILL_MORE = 8;       // (as any dish: economy.js priceOf)
 
 // ---------- the new things (names and descriptions from the language files) ----------
-const NEW = { fillet: { food: 10 }, salted_fish: { food: 6 }, rotten_fish: {}, salt: {} };
+// (ice_block: cut from a frozen pond, needs.js chipIce; it keeps an icebox cold, freshness.js)
+const NEW = { fillet: { food: 10 }, salted_fish: { food: 6 }, rotten_fish: {}, salt: {}, ice_block: { stack: 4 } };
 for (const id of Object.keys(NEW)) ITEMS[id] = NEW[id] = { name: id, desc: '', stack: 99, ...NEW[id] };
 defineNames(NEW, 'item');
 // (the fish whose description was still in items.js: how it is sold and what the kitchen does with it)
@@ -72,6 +73,7 @@ if (SPOILS) for (const [kind, fresh, rot, ids] of [
   ['produce', 30, 60, ['coco']],
   ['produce', 40, 100, ['potato', 'calabaza']],
   ['produce', 60, 180, ['garlic']],
+  ['ice', 1, 2, ['ice_block']],   // (it melts by the same clock: nothing is left of it, freshness.js)
 ]) for (const id of ids) if (!FISH[id] && id !== 'fillet') SPOIL[id] = { kind, fresh, rot, join: Math.floor(fresh / 4) };   // (join: days apart two stacks of it still join)
 export const spoils = id => !!SPOIL[id];
 export const perishes = id => !!FISH[id] || id === 'fillet' || !!SPOIL[id];  // (has its day)
@@ -202,6 +204,22 @@ export const stateText = s => {
 // How fast food goes off at c °C, as a share of its days: frozen, it stops; a cold larder or the snow, a quarter; a cellar
 // or a cave, a half; a room, as it says; the summer's heat, faster
 export const spoilRate = c => (c <= -1 ? 0 : c < 5 ? 0.25 : c < 12.5 ? 0.5 : c < 26 ? 1 : 1.25);
+// The icebox (items.js ice_box): its thick walls keep it as a cellar; with ice in it, as a cold larder, while the ice lasts
+export const ICE = 'ice_block', ICE_BOX = 'ice_box';
+const BOX_RATE = 0.5, ICED_RATE = 0.25;
+export const PLACE_GROUND = 0, PLACE_UP = 1, PLACE_TRUNK = 2;   // (where a thing is kept, freshness.js rateAt: under the ground's roofs or not, upstairs, a vehicle)
+// The rate in one (c: its slots; s: a stack of it), where the air would give rate, over the minutes since s was last looked at:
+// the part of them the ice was there (it melts at ICED_RATE) and the rest
+export function boxRate(c, s, rate, now) {
+  const dry = Math.min(rate, BOX_RATE), cold = Math.min(rate, ICED_RATE);
+  let until = -1;   // (the minute the last of its ice is gone)
+  for (const i of c) if (i?.id === ICE) { const at = fin(i.ck, 0, 1e9) ? Math.min(i.ck, now) : now; until = Math.max(until, cold > 0 ? at + Math.max(0, rotDays(ICE) - (at / 1440 - dayRaw(i))) / cold * 1440 : Infinity); }
+  if (until < 0) return dry;
+  const from = fin(s.ck, 0, 1e9) ? Math.min(s.ck, now) : now, gap = now - from;
+  if (!gap || until >= now) return cold;
+  const k = Math.max(0, until - from) / gap;
+  return cold * k + dry * (1 - k);
+}
 // Is it time to look at its place again? now: minutes of the clock; least: minutes between two looks
 export const due = (s, now, least) => !!s && perishes(s.id) && (!fin(s.ck, 0, 1e9) || now < s.ck || now - s.ck >= least);
 // The minutes since it was last looked at, at the rate of the place it is in (counted up to most: the rest goes as in a

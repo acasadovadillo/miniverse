@@ -20,7 +20,7 @@ import '../buildables.js';   // (LEGACY_ITEMS con los muebles: también en el se
 import { extraTiles, LONG, BED_BACK, HEARTH_BACK, GLOW, LIGHT, front, SIDE, rugRect, RUG_SIZES, TABLE_SIZES, TABLES, TUCK } from '../art/stations.js';
 import { feedModel, compostModel } from '../soil.js';
 import { scarecrowModel } from '../pests.js';
-import { troughModel } from '../troughs.js';
+import { troughModel, tubModel } from '../troughs.js';
 import { solidsOf, hull, placeBoxes, bounds, aabb, sat, hitsCircle, distTo, obb, dirOf, sideOf, SOLIDS, CANOPY } from './fit.js';
 import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-items.js';
 import { Gore } from '../quality.js';
@@ -237,7 +237,7 @@ const ROOF_MAX_LEVEL = 4;     // altura máxima de un tejado, en niveles
 // (de la casilla a la parte de atrás de cada mueble, medido en su modelo: con un muro detrás, se pega a él)
 const BACK = {
   legend_stag_mount: 0.06, legend_boar_mount: 0.06,   // (the legends' heads on their shields: three/models.js MOUNT_BACK)
-  cama: BED_BACK, cama_doble: BED_BACK, sofa: 0.42, pew: 0.36, display_shelf: 0.24, shop_counter: 0.34, desk: 0.36, cama_nino: 0.42, banera: 0.43, estanteria: 0.2, alacena: 0.28, encimera: 0.28, fregadero: 0.32, lavabo: 0.42, inodoro: 0.34, chimenea: HEARTH_BACK, lampara: 0.18,
+  cama: BED_BACK, cama_doble: BED_BACK, sofa: 0.42, pew: 0.36, display_shelf: 0.24, shop_counter: 0.34, desk: 0.36, cama_nino: 0.42, banera: 0.43, estanteria: 0.2, alacena: 0.28, ice_box: 0.28, encimera: 0.28, fregadero: 0.32, lavabo: 0.42, inodoro: 0.34, chimenea: HEARTH_BACK, lampara: 0.18,
   cocina: 0.38, horno: 0.44, bread_oven: 0.44, bread_shelf: 0.22, banco: 0.32, cantero: 0.36, yunque: 0.3, telar: 0.3, quesera: 0.24, cofre: 0.28, armario: 0.33, mueble_bano: 0.24, mesita: 0.22, comoda: 0.26, sillon: 0.42, cuadro_valle: 0.05, hunting_horn: 0.1, cuadro_mar: 0.05, cuadro_flores: 0.05, cuadro_noche: 0.05, vitrina: 0.32, cuna: 0.3, mesa: 0.42, incubadora: 0.26, maceta: 0.28, silla: 0.22,
 };
 
@@ -334,7 +334,7 @@ function crosses(x0, y0, x1, y1, b) {
 // colocar otra cosa al lado, con cada una de sus cajas, a su altura (solids). Devuelve true si es plano
 const SNAP = 0.35, MAX_PUSH = 0.45, NUDGE = 0.12;   // (a menos de SNAP de un muro, se pega; si lo corta menos de MAX_PUSH, se saca; de un mueble, solo si lo roza: NUDGE)
 // What shows what it has inside: the trough and the compost bin (soil.js)
-const STORES = { comedero: (d, t) => feedModel(d.feed?.[t], d.fodder?.[t]), compost_bin: (d, t) => compostModel(d.compost?.[t]), trough: (d, t) => troughModel(d.trough?.[t]), scarecrow: (d, t) => scarecrowModel(d.garb?.[t]) };
+const STORES = { comedero: (d, t) => feedModel(d.feed?.[t], d.fodder?.[t]), compost_bin: (d, t) => compostModel(d.compost?.[t]), trough: (d, t) => troughModel(d.trough?.[t]), wash_tub: (d, t) => tubModel(d.trough?.[t]), scarecrow: (d, t) => scarecrowModel(d.garb?.[t]) };
 // (what a fire one builds looks like, lit or not)
 const FIRE_MODEL = { campfire: lit => `campfire:${lit ? 'lit' : 'laid'}`, brazier: lit => `brazier:${lit ? 'lit' : 'cold'}`, charcoal_clamp: lit => `charcoal_clamp:${lit ? 'lit' : 'cold'}` };
 const HORSE_THINGS = new Set(['trough', 'hitching_post']);   // (longer than a tile: where their boxes are, with /setblock too)

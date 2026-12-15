@@ -15,6 +15,7 @@ import { Audio } from '../audio.js';
 import { hud } from './hud.js';
 import { t, fmt, has } from '../i18n.js';
 import { shopBuys } from '../bizrules.js';
+import { stockLeft, bought } from '../pharmacystock.js';
 import { PEOPLE } from '../neighbors.js';
 import { CharacterPreview } from '../three/preview.js';
 import { CLOTHES_ON } from '../clothesshop.js';
@@ -170,12 +171,13 @@ export function initShopUI(game, { onClose }) {
           ]);
           continue;
         }
+        const left = stockLeft(game, shop, e.id), few = Number.isFinite(left) ? ` · ${t(left > 0 ? 'shop.week_left' : 'shop.week_none', { n: left })}` : '';   // (the pharmacy's counter, stocked each Monday: pharmacystock.js)
         const def = ITEMS[e.id], clothes = clothesText(def);   // (a garment also says what it does: "Warmth +3 · Keeps off rain")
-        row(itemIconUrl(e.id), def.name, `${price} 🪙 · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
+        row(itemIconUrl(e.id), def.name, `${price} 🪙${few} · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
           // (a garment, not a bag: tried on first, the fitting above)
           ...(CLOTHES_ON && def.wear && !def.bag ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
-          [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price],
-          ['×5', () => buy(e.id, price, 5), game.money >= price * 5 && def.stack > 1],
+          [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price && left >= 1],
+          ['×5', () => buy(e.id, price, 5), left >= 5 && game.money >= price * 5 && def.stack > 1],
         ]);
       }
     } else {
@@ -210,10 +212,11 @@ export function initShopUI(game, { onClose }) {
   }
   // (true: bought)
   function buy(id, price, n) {
-    if (game.money < price * n) return false;
+    if (game.money < price * n || stockLeft(game, shop, id) < n) return false;
     if (game.inv.room(id) < n) { note = t('shop.refill.no_room'); Audio.error(); return false; }
     game.addMoney(-price * n);
     game.inv.add(id, n);
+    bought(game, shop, id, n);
     note = t('shop.bought', { n, item: ITEMS[id] });
     Audio.pickup();
     return true;

@@ -27,6 +27,7 @@ const BASE = {
   seashell: 5, pearl: 180, mussel: 4, seaweed: 2, canteen: 24, water_jug: 20, apple_juice: 30,
   // The body (Plan E §2.3): soap sells for less than Rosa asks
   soap: 10,
+  ice_block: 1,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
   painkiller: 8, antibiotic: 25,   // (medicine.js)
   phone: 120,   // (phone.js: second hand, well below Rosa's price)

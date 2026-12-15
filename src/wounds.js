@@ -14,6 +14,7 @@
 // Only the player for now (NPCs: S7). Children are never hurt (nothing here touches them).
 import { ITEMS } from './items.js';
 import { apagada } from './opciones.js';
+import { t as tr } from './i18n.js';
 import { BodyTemp } from './bodytemp.js';
 import { AB_CLEAR } from './medicine.js';
 import { ZONAS } from './bodyzones.js';
@@ -52,6 +53,9 @@ const INFECT_GRACE_H = 2;           // hours before a dirty wound starts to infe
 const INFECT_RATE = 0.2;            // an hour, once it starts
 const INFECT_CURE = 0.6;            // up to this, disinfectant clears it; over it, each use takes CURE_STEP off
 const CURE_STEP = 0.2;
+// A wound left open and dirty (ROADMAP, dirt over time): after DIRT_H hours of it, each more may bring the dirt in (DIRT_GERM an hour,
+// × the kind's own germ; at a filthy skin); from then on it infects as any other that had it, and is treated as any other
+const DIRT_FROM = 0.45, DIRT_H = 4, DIRT_GERM = 0.05, DIRT_FADE = 4;   // (how dirty counts, 0..1; hours; a chance; × as fast clean)
 const FEVER_LOAD = 0.3;             // what a full infection weighs on health
 const MAX_WOUNDS = 24;
 const OLD_REGEN = 1 / 20 / 4;      // ?heridas=0: half a heart every 4 s, fed, as before
@@ -206,6 +210,7 @@ export class Wounds {
       if (w.g && !w.d && !cov && (t - w.t) / 3600 > INFECT_GRACE_H) w.i = Math.min(1, (w.i || 0) + INFECT_RATE * h * (this.dirtyBandage(w, t) ? 1.5 : w.bn ? 0.7 : 1) * (pl ? 0.5 : 1));
       if (cov) { if ((w.i || 0) > 0) w.i = Math.max(0, w.i - AB_CLEAR * h); }
       else if ((w.d || w.ab) && (w.i || 0) > 0 && (w.ab || w.i <= INFECT_CURE)) w.i = Math.max(0, w.i - 0.5 * h);
+      if (!away && K.germ) this.dirtStep(w, K, h, t);
       // mending: by its days, treated or not; infected, it stops
       if ((w.i || 0) < 0.3) {
         const treated = K.treat.length === 0 || (w.k === 'fracture' ? w.sp : w.k === 'deep' ? w.st : w.bn || w.st || w.k === 'scratch');
@@ -217,6 +222,18 @@ export class Wounds {
     this.list = this.list.filter(w => w.s > 0.01 || (w.i || 0) > 0.05);
     this.blood = Math.min(100, this.blood + (fedOK ? BLOOD_REGEN : BLOOD_REGEN_LOW) * h);
     if (fedOK) this.sys = Math.max(0, this.sys - SYS_REGEN * h);
+  }
+  // The dirt of the body, or of a bandage past its hours, in an open wound (w.dh: the hours of it so far, fading once clean)
+  dirtStep(w, K, h, t) {
+    if (w.g || w.d || w.ab || w.s < 0.08) { if (w.dh) delete w.dh; return; }
+    const b = this.game.body, C = this.game.combat;
+    const skin = b && !b.off?.surface && C?.survival ? Math.max(b.dirt || 0, LEGS.has(w.z) ? b.mud || 0 : 0) / 100 : 0;
+    const dirt = w.bn ? (this.dirtyBandage(w, t) ? Math.max(0.6, skin) : 0) : skin;
+    if (dirt < DIRT_FROM) { if (w.dh > 0) { w.dh -= h * DIRT_FADE; if (w.dh <= 0) delete w.dh; } return; }
+    const was = w.dh || 0;
+    w.dh = was + h;
+    if (was < DIRT_H / 2 && w.dh >= DIRT_H / 2) this.game.gather?.float?.(tr('wound.dirt_warn'), '#ffe0a0');
+    if (w.dh > DIRT_H && Math.random() < DIRT_GERM * K.germ * dirt * (w.st ? 0.5 : 1) * h) { w.g = 1; delete w.dh; }
   }
   // ---- treating ----
   // The surgeon (talk.js 'treat'): what he would charge, and everything done at once: stitched, splinted, disinfected (an

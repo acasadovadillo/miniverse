@@ -23,6 +23,7 @@ export const WEIGHT = {
   huevo: 0.06, huevo_pato: 0.08, huevo_oro: 0.1, manzana: 0.2, coco: 1, pan: 0.5, leche: 1, leche_cabra: 1, nata: 0.5, queso: 0.5, queso_cabra: 0.5,
   mantequilla: 0.25, miel: 0.5, carne_ave: 0.3, carne_conejo: 0.4, estofado: 1, calabaza: 4, sidra: 0.5, cerveza: 0.6, hidromiel: 0.5,
   bandage: 0.05, disinfectant: 0.3, suture_kit: 0.05, splint: 0.4, painkiller: 0.02, antibiotic: 0.03,
+  ice_block: 4,
   chamomile: 0.02, mint: 0.02, willow_bark: 0.08, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.08,
   vela: 0.2, oil_lamp: 0.4, lamp_oil: 0.2, antorcha: 0.5, lampara: 3, candelabro: 4, maceta: 3, mochila: 1.5, alforjas: 2, caballo: 0.05, barca: 0.5,
   pear: 0.2, cherry: 0.02, pear_sapling: 0.8, cherry_sapling: 0.8,
@@ -144,6 +145,7 @@ export const VOLUME = {
   red: 5, arco: 4, flecha: 0.05, espada: 3, espada_oro: 3, hunting_knife: 0.4, kitchen_knife: 0.5, hunting_rifle: 6, shotgun: 5, rifle_cartridge: 0.004, shotgun_shell: 0.012, landing_net: 6,
   brujula: 0.1, mapa: 0.1, mapa_vacio: 0.1, treasure_map: 0.1, paper_map: 0.1, compass_north: 0.1, oar: 6, sealed_letter: 0.05, small_parcel: 1.2, lasso: 2, map_half_a: 0.05, map_half_b: 0.05, vela: 0.2, antorcha: 1, mochila: 8, mochila_grande: 15, alforjas: 12,
   leather_quiver: 2, belt_pouch: 0.4, leather_bag: 10,
+  ice_block: 4.4,
   willow_bark: 0.2, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.1,   // (remedios)
   caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, painkiller: 0.03, antibiotic: 0.05, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
   hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4, spare_tyre: 45, engine_parts: 6, lamp_unit: 3, wrench: 2, phone: 0.1,
