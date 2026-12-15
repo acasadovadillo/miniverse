@@ -215,7 +215,8 @@ export class Combat {
   // Caer en una cueva: Nilo te lleva adonde reapareces y por el camino se pierde algo de dinero (salvo con
   // /gamerule keepInventory true)
   async faint() {
-    const lost = await this.die(null);
+    const p = this.game.player, lost = await this.die(null);
+    if (this.game.player !== p) return;   // (put out of the game meanwhile)
     await hud.say('Nilo', [t('combat.found_you', { to: this.game.player.spawn ? 'bed' : 'home', n: lost || 0 })]);
     this.game.busy = false;
   }
@@ -236,6 +237,7 @@ export class Combat {
     const p0 = g.player, down = p0?.down;
     if (g.down?.knock('dead', { v: down ? [0, 0, 0] : [(p0.vx || 0) * 0.5, 0, (p0.vy || 0) * 0.5] })) await new Promise(r => setTimeout(r, 1800));
     await hud.fade(true);
+    if (g.player !== p0) { g.dying = false; await hud.fade(false); return 0; }   // (put out of the game meanwhile, a cut or a kick: none of the rest is theirs)
     g.body?.applyGrowth();   // (hair and beard grown, while it is dark)
     g.addMoney(-lost);
     this.hunger = HUNGER_MAX; this.exhaust = 0; this.nutri.clear(); this.hyg.clear(); this.mind.clear(); this.cold.clear(); this.med.clear();

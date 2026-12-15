@@ -31,6 +31,14 @@ const REAR = [2, 3, 4];   // (the seats a child takes: behind)
 // A child's car field from outside (a save, the network): [vehicle id, seat, 0 walking to it | 1 seated], or null
 export const cleanCar = v => (Array.isArray(v) && v.length === 3 && validVehicleId(v[0]) && Number.isInteger(v[1]) && v[1] >= 0 && v[1] < SEATS_MOST && (v[2] === 0 || v[2] === 1) ? v : null);
 
+// The record as it must be, whatever came (a save from before, or broken): the children, a list
+function tidy(v) {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? structuredClone(v) : {};
+  o.kids = (Array.isArray(o.kids) ? o.kids : []).filter(k => k && typeof k === 'object' && !Array.isArray(k));
+  for (const k of o.kids) if (!k.look || typeof k.look !== 'object') k.look = { sex: k.sex === 'chica' ? 'chica' : 'chico' };
+  o.expecting = o.expecting && typeof o.expecting === 'object' ? o.expecting : null;
+  return o;
+}
 export class Family {
   constructor(game) {
     this.game = game;
@@ -46,8 +54,9 @@ export class Family {
   get world() { return this.game.world; }
   get today() { return this.game.days.dayIndex; }
   reset(save) {
-    this.v = structuredClone(save.family || { kids: [], expecting: null }); this.ents.clear(); this.naming = null;
-    for (const k of this.v.kids || []) delete k.car;   // (loaded, every child at home: none in a vehicle)
+    this.v = tidy(save.family); this.ents.clear();
+    this.naming = this.v.kids.find(k => k.named === false)?.id ?? null;   // (born and not named yet when the game was left: asked again)
+    for (const k of this.v.kids) delete k.car;   // (loaded, every child at home: none in a vehicle)
     this.riding = 0;
     this.pair = this.theirs = this.scene = null; this.hearts = []; this.warned = null;
     this.paintHeart(); this.glow(false);
@@ -58,7 +67,7 @@ export class Family {
   // nacido alguien y ya tiene nombre). Con los de ahora va hijo a hijo: ver netApply
   share(v) {
     const had = new Set(this.v.kids.filter(k => k.named !== false).map(k => k.id));
-    this.v = structuredClone(v);
+    this.v = tidy(v);
     for (const k of this.v.kids) if (k.named !== false && !had.has(k.id) && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');
     for (const id of [...this.ents.keys()]) if (!this.v.kids.some(k => k.id === id)) this.ents.delete(id);
   }
@@ -95,6 +104,7 @@ export class Family {
         const nk = { ...f, id: kid };
         if (nk.car !== undefined && !cleanCar(nk.car)) delete nk.car;
         this.v.kids.push(nk);
+        if (nk.named === false) this.naming = nk.id;   // (perhaps it is you who names it: names)
         if (f.named !== false && this.game.player) hud.toast(t('family.born', { name: f.name }), 'good');
       } else if (!k) continue;
       else if (kind === 'drop') { this.v.kids.splice(i, 1); this.ents.delete(kid); }
@@ -250,6 +260,15 @@ export class Family {
     }
     for (const k of this.v.kids) if (day - k.born === GROW) hud.toast(t('family.grown', { name: k.name }));
   }
+  // Is it this game that names that baby? Whoever runs the world; if that is the world server, nobody is there to answer: its
+  // mother does, or its father while she is not playing
+  names(k) {
+    const L = this.game.live;
+    if (Profile.server) return false;
+    if (!L.guest) return true;
+    const [a, b] = this.parentsOf(k), me = Profile.id;
+    return !!L.host?.server && !!me && (a === me || (b === me && !L.others.some(p => p.id === a && p.playing)));
+  }
   // Ponerle nombre al que acaba de nacer (en cuanto se pueda, sin interrumpir nada)
   async name(kid) {
     const g = this.game;
@@ -268,7 +287,7 @@ export class Family {
     this.updateHearts(dt);
     this.watchCouple();
     if (!p || g.scene !== this.world) return;
-    if (this.naming && !g.busy && !hud.dialogOpen && g.mode === 'play') { const k = this.v.kids.find(k => k.id === this.naming); this.naming = null; if (k) this.name(k); }
+    if (this.naming && (this.nameT = (this.nameT || 0) - dt) <= 0 && !g.busy && !hud.dialogOpen && g.mode === 'play') { this.nameT = 1; const k = this.v.kids.find(k => k.id === this.naming), ok = k?.named === false; if (!ok || this.names(k)) this.naming = null; if (ok && !this.naming) this.name(k); }
     const beds = this.beds(), h = g.days.hour, night = h >= NIGHT[0] || h < NIGHT[1];
     this.riding = 0;
     for (const k of this.v.kids) {

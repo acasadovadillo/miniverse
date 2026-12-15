@@ -217,7 +217,7 @@ export class Minimap {
   }
   // How far what you go to is, over the map: the route's end along its way, or where a first step sends you
   distance() {
-    const g = this.game, R = g.route, G = g.map.goal, p = g.player, d = R?.active ? R.left() : G ? Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y) : -1;
+    const g = this.game, R = g.route, G = g.map.goal, p = g.scene?.kind === 'grid' && g.scene.exitTo || g.player, d = R?.active ? R.left() : G ? Math.hypot(nearX(G.x, p.x) - p.x, G.y - p.y) : -1;
     const key = d < 0 ? null : d < 1000 ? Math.round(d) : Math.round(d / 100) * 100;
     if (key === this.distKey) return;
     this.distKey = key;

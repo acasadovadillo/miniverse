@@ -10,7 +10,7 @@
 // is ui/minimap.js, which uses the pictures, the overlay and the drawing of the route of this file. game.js sets map.game.
 import { CHUNK } from '../world/gen.js';
 import { BIOMES, B } from '../world/biomes.js';
-import { nearX, wrapIndex, wrapX } from '../world/planet.js';
+import { HALF, nearX, wrapIndex, wrapX } from '../world/planet.js';
 import { KIND } from '../world/routegrid.js';
 import { t, getLang } from '../i18n.js';
 import { SatTiles } from './sattiles.js';
@@ -333,7 +333,7 @@ export class MapView {
   keepIn(explored, px, py) {
     const b = this.bounds(explored);
     let x0 = b.x0, x1 = b.x1, y0 = b.y0, y1 = b.y1;
-    if (px < x0 - CHUNK || px > x1 + CHUNK) { x0 = -Infinity; x1 = Infinity; }
+    if (px < x0 - CHUNK || px > x1 + CHUNK || (x0 <= -HALF && x1 >= HALF)) { x0 = -Infinity; x1 = Infinity; }   // (explored on both sides of the seam: it goes on round the planet)
     if (py < y0 - CHUNK || py > y1 + CHUNK) { y0 = -Infinity; y1 = Infinity; }
     for (const q of this.game ? blips.list : []) { const x = nearX(q.x, px); if (x < x0) x0 = x; if (x > x1) x1 = x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
     const x = clamp(this.pan.x, x0 - px, x1 - px), y = clamp(this.pan.y, y0 - py, y1 - py);
@@ -496,11 +496,11 @@ export class MapView {
   }
   // Rectángulo (en casillas) de lo explorado; se recalcula solo cuando se explora algo nuevo
   bounds(explored) {
-    if (this.boundsFor !== explored.size) {
+    if (this.boundsFor !== explored.size || this.boundsOf !== explored) {   // (another game's, with as many chunks)
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const key of explored) { const [cx, cy] = String(key).split(',').map(Number); if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue; x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }   // (una zona mal apuntada no estropea el mapa)
       this.boundsBox = Number.isFinite(x0) ? { x0: x0 * CHUNK, y0: y0 * CHUNK, x1: (x1 + 1) * CHUNK, y1: (y1 + 1) * CHUNK } : { x0: 0, y0: 0, x1: 0, y1: 0 };
-      this.boundsFor = explored.size;
+      this.boundsFor = explored.size; this.boundsOf = explored;
     }
     return this.boundsBox;
   }
