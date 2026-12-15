@@ -50,15 +50,15 @@ export class PaperMap {
     this.key = ''; this.missing = false; this.places = [];
     this.down = null;   // { x, y, cx, cy, far }: a press on it
     this.onKey = e => { if (this.el && e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); this.close(); } };
-    this.onDown = e => { e.stopPropagation(); if (e.button !== 0 || e.target.closest?.('button')) return; this.down = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, far: false }; this.el.setPointerCapture?.(e.pointerId); };
+    this.onDown = e => { e.stopPropagation(); if (e.button !== 0 || e.target.closest?.('button')) return; if (this.down && e.isPrimary === false) { this.down.far = true; return; } this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, far: false }; this.el.setPointerCapture?.(e.pointerId); };
     this.onMove = e => {
       const d = this.down;
-      if (!d) return;
+      if (!d || e.pointerId !== d.id) return;   // (a second finger moves nothing)
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (!d.far && Math.hypot(dx, dy) > CLICK_PX) d.far = true;
       if (d.far) { this.cx = d.cx - dx / ZOOMS[this.z]; this.cy = Math.max(NORTH, Math.min(SOUTH, d.cy - dy / ZOOMS[this.z])); this.draw(); }
     };
-    this.onUp = e => { const d = this.down; this.down = null; if (d && !d.far && e.button === 0) this.pencil(e.clientX, e.clientY); };
+    this.onUp = e => { const d = this.down; if (d && e.pointerId !== d.id) return; this.down = null; if (d && !d.far && e.button === 0) this.pencil(e.clientX, e.clientY); };
     this.onWheel = e => {
       e.preventDefault(); e.stopPropagation();
       const z = Math.max(0, Math.min(ZOOMS.length - 1, this.z + (e.deltaY < 0 ? 1 : -1)));
@@ -66,7 +66,7 @@ export class PaperMap {
       const [wx, wy] = this.toWorld(e.clientX, e.clientY);   // (what is under the cursor stays under it)
       this.z = z;
       const s = ZOOMS[z];
-      this.cx = wx - (e.clientX - innerWidth / 2) / s; this.cy = wy - (e.clientY - innerHeight / 2) / s;
+      this.cx = wx - (e.clientX - innerWidth / 2) / s; this.cy = Math.max(NORTH, Math.min(SOUTH, wy - (e.clientY - innerHeight / 2) / s));
       this.draw();
     };
     this.onMenu = e => { e.preventDefault(); e.stopPropagation(); this.rubOut(e.clientX, e.clientY); };
@@ -93,7 +93,7 @@ export class PaperMap {
     el.addEventListener('pointerdown', this.onDown);
     el.addEventListener('pointermove', this.onMove);
     el.addEventListener('pointerup', this.onUp);
-    el.addEventListener('pointercancel', () => { this.down = null; });
+    el.addEventListener('pointercancel', e => { if (e.pointerId === this.down?.id) this.down = null; });
     el.addEventListener('wheel', this.onWheel, { passive: false });
     el.addEventListener('contextmenu', this.onMenu);
     document.body.append(el);

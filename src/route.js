@@ -237,7 +237,7 @@ export class Route {
     if (had) this.version++;
   }
   left() {
-    const p = this.game.player, tg = this.target;
+    const g = this.game, p = g.scene?.kind === 'grid' && g.scene.exitTo || g.player, tg = this.target;
     if (!tg || !p) return 0;
     if (this.state === 'ready') return this.leftT;
     return Math.hypot(nearX(tg.x, p.x) - p.x, tg.y - p.y);

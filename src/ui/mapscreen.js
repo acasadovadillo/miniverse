@@ -438,14 +438,16 @@ export function initMapScreen(game) {
   // (a click that hardly moved, < 5 px and < 350 ms, marks a route there or snaps to a spot: route.pickAt; dragging pans. Right click
   // on the map removes the route; in play right click is the greeting, untouched)
   big.addEventListener('pointerdown', e => {
+    if (drag && e.isPrimary === false) { drag.far = true; return; }   // (a second finger: the first one goes on dragging, and no tap comes of it)
     look(e);
     if (e.button !== 0 && e.pointerType === 'mouse') return;   // (only the left button drags or clicks)
     if (editing) { endEdit(true); return; }
     if (filters) setFilters(false);
-    drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false };
     try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ }
   });
   big.addEventListener('pointermove', e => {
+    if (drag && e.pointerId !== drag.id) return;
     look(e);
     if (!drag) return;
     map.scroll(-(e.clientX - drag.x), -(e.clientY - drag.y), [drag.x, drag.y], [e.clientX, e.clientY]);
@@ -455,12 +457,13 @@ export function initMapScreen(game) {
   big.addEventListener('pointerleave', () => { if (!drag && !byKey) mouse = null; });
   big.addEventListener('pointerup', e => {
     const d = drag;
+    if (d && e.pointerId !== d.id) return;
     drag = null;
     if (!d || d.far || performance.now() - d.at > CLICK_MS || game.mode !== 'map') return;
     point();
     pick();
   });
-  big.addEventListener('pointercancel', () => { drag = null; });
+  big.addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; });
   big.addEventListener('contextmenu', e => { e.preventDefault(); if (game.mode === 'map') game.route?.clear('user'); });
   function pick() {
     const xy = at && map.toWorld(at[0], at[1]);

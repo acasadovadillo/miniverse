@@ -172,6 +172,7 @@ import { NatureBook } from './nature.js';
 import { Physics3D } from './physics3d.js';
 import { Phone } from './phone.js';
 import { PaperMap } from './papermap.js';
+import { checkSave } from './savecheck.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
 // Lo que ya no existe en el juego y lo que costó. Al cargar una partida se quita de donde esté (la mochila, los cofres, las
@@ -428,6 +429,7 @@ export class Game {
   // ---------- partida ----------
   // deltas: cambios del jugador en el mundo, cargados de IndexedDB
   start(save, deltas = new Map()) {
+    save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
     const owed = retireItems(save, deltas);
     // Solo hay un mundo. Una partida de antes, de otro mundo, pasa a este: lo construido se queda donde
     // estaba, pero se olvida lo que dependía de la naturaleza de aquel (lo talado, recogido y saqueado),
