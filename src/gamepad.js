@@ -4,7 +4,7 @@
 // same keys.up/down/left/right the joystick and W A S D set, the right stick turns the camera as the mouse does
 // (camera.js lookBy: Ajustes' sensitivity and invert Y), RT and LB/RB go through input.js padUse/padCycle (the mouse's
 // paths). Layout: A use (E), B back (Esc), X jump (Space), Y ride (F), RT use, LT aim (first person while held), LB/RB
-// and the D-pad's up/down the item in hand, Start the pause (P), Back the map (M), L3 sprint on/off, R3 crouch (Ctrl).
+// and the D-pad's up/down the item in hand, LT held with a gun in it: X reloads (R), Start the pause (P), Back the map (M), L3 sprint on/off, R3 crouch (Ctrl).
 // In a menu screen (ui/frontend.js), a list (ui/glist.js) or a window (ui/windows.js): the D-pad or the left stick move
 // the focus (the screens' own arrows; in a window a ring around the button), A presses it, B goes back.
 // Prompts that show E show A instead while the pad was the last thing touched (keymap.js setPadGlyphs).
@@ -127,7 +127,7 @@ function press(i, game, kind) {
     case A: keyDown(i, 'KeyE'); break;
     case B: keyDown(i, aimLock.locked && !ring && !game.quick?.open ? 'KeyP' : 'Escape'); break;
     case LEFT: case RIGHT: if (ring) ring.step(i === LEFT ? -1 : 1); else if (game.mode === 'play') keyDown(i, 'Tab'); break;
-    case X: keyDown(i, 'Space'); break;
+    case X: keyDown(i, aimed && game.firearms?.gun() ? 'KeyR' : 'Space'); break;   // (aiming a gun: reload it, firearms.js)
     case Y: keyDown(i, 'KeyF'); break;
     case START: keyDown(i, game.mode === 'map' ? 'Escape' : 'KeyP'); break;
     case BACK: keyDown(i, 'KeyM'); break;

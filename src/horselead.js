@@ -11,6 +11,7 @@
 //     network, st.lh, and the art)
 //   lead.take(a), lead.letGo(why?), lead.canLead(a)     the reins; heldBy(a): who has them now, in this world, or null
 //   lead.tie(a, knot?), lead.untie(a), lead.knotNear(x, y, r, gates?), lead.knotAt(x, y)   knot: { kind, x, y, h, r, yaw }
+//   lead.cutAct(a), lead.cut(a)   the rope of one tied or led cut with the knife in the hand (X held: ranch.js talk)
 //   lead.freed(a)           mounted, or put in its stable: neither led nor tied (nothing is said)
 //   lead.follows(a)         this game moves it now, behind its leader (live.js: the host's positions are not for it)
 //   lead.tied(a, dt, day)   whoever runs the world: its step while tied
@@ -30,6 +31,7 @@ import { CLIFF, STEEP_WALK, VERY } from './horseride.js';
 import { sizeOf, statsOf } from './horsebreeds.js';
 import { inYard } from './world/village.js';
 import { LASSO } from './lasso.js';
+import { knifeOf } from './knives.js';
 
 // ---------- the numbers ----------
 // BACK: how far behind it comes (m, along the leader's way); SLIP: farther than this the reins slip out of the hand (leading
@@ -166,7 +168,7 @@ export class HorseLead {
     delete a.lead;
     a.at = [r2(a.x), r2(a.y)]; a.wait = 4; a.grazeHome = null;
     this.drop(a);
-    this.say(why === 'slip' ? (a.def.ride ? 'horse.lead.slip' : 'lasso.slip') : 'horse.lead.let_go', { name: a.name });
+    if (why !== 'cut') this.say(why === 'slip' ? (a.def.ride ? 'horse.lead.slip' : 'lasso.slip') : 'horse.lead.let_go', { name: a.name });
     g.onSave?.();
   }
   stop() { this.mine = null; if (this.game.player) this.game.player.leads = null; }
@@ -333,6 +335,27 @@ export class HorseLead {
     a.at = [r2(a.x), r2(a.y)]; a.tx = a.x; a.ty = a.y; a.vx = a.vy = 0; a.wait = 4; a.grazeHome = null; a.tiedS = null;
     this.game.ranch.stopGrazing(a);
     if (!quiet) { Audio.place(); this.say('horse.untied', { name: a.name }); this.game.onSave?.(); }
+    return true;
+  }
+  // A knife in the hand cuts the rope of an animal tied or led (as an outlaw's: bounty.js): loose at once where it stands. A
+  // lasso, cut, is only a length of rope. The act (X held), or null
+  cutAct(a) {
+    if (this.off || !a || !(a.tie || this.mine === a) || !knifeOf(this.game.inv?.held?.id) || !this.mayHold(a)) return null;
+    return { text: t('lasso.cut', { name: a.name }), hold: 1, run: () => this.cut(a) };
+  }
+  cut(a) {
+    const g = this.game, inv = g.inv;
+    if (!this.cutAct(a)) return false;
+    if (a.tie) this.untie(a, true); else this.letGo('cut');
+    if (!a.def.ride && !inv.infinite && inv.count(LASSO.ID)) {
+      inv.remove(LASSO.ID, 1);
+      const left = inv.add('cuerda', 1);
+      if (left) g.gather.throwOut('cuerda', left);
+    }
+    g.gather.wearOut();
+    Audio.noiseHit(420, 0.08, 0.15);
+    this.say('lasso.was_cut', { name: a.name });
+    g.onSave?.();
     return true;
   }
   // The knot of a tied horse, as the art needs it: looked for again every CHECK s (kept on the horse, never saved)

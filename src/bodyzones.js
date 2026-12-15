@@ -8,7 +8,7 @@
 //   leg:   a limp a while (a neighbour: LIMP_K of their speed for LIMP_S s; you: the bruise, wounds.js legSlow)
 // A hard blow on an arm or a leg, or a knock-out fall (the hand put out), may break it: wounds.js 'fracture' for you (a broken
 // arm throws no punch and holds no two-handed tool, a broken leg runs not: noRun, until splinted and healed); a neighbour's
-// the same while it mends (NPC_MEND_S, real time; this game's only, not saved: brawl.js limbs).
+// the same while it mends (NPC_MEND_S, real time; saved with the world and the same in every game: brawl.js limbs, bones).
 // Children are never hurt: nothing here is ever called for a kid (brawl.js target turns them down).
 // ?zonas=0: a blow is just its points, as before (a bruise on your head or torso), nothing breaks.
 import { apagada } from './opciones.js';

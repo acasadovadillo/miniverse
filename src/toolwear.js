@@ -43,6 +43,14 @@ export function uses(id, mat) {
   return n + (Math.random() < k - n ? 1 : 0);
 }
 
+// Whole uses a piece of work takes (carry.js: gutting, butchering): base, by how hard the material is and how big the piece is
+// (size, 1 the usual one: from 0.7 to 1.7 times), the fraction by chance. The switch off: base, as before
+export function workUses(base, mat, size = 1) {
+  if (apagada('desgaste')) return base;
+  const k = base * (MAT_WEAR[mat] ?? 1) * Math.max(0.7, Math.min(1.7, size)), n = Math.floor(k);
+  return n + (Math.random() < k - n ? 1 : 0);
+}
+
 // Fragile: what a hard fall can break (potions: every bottle, by their potion colour)
 const FRAGILE = new Set(['huevo', 'huevo_pato', 'frasco', 'mermelada', 'glass', 'cloche']);
 export const fragile = id => FRAGILE.has(id) || !!ITEMS[id]?.potion;
