@@ -5,6 +5,7 @@
 // and the buttons at the bottom right (index.html #touch, input.js); one finger dragged on the rest of the screen turns
 // the camera.
 import { keys } from './input.js';
+import { physOf } from './keymap.js';
 import { CAM, PITCH } from './camera.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
@@ -85,7 +86,8 @@ export function initJoystick(enabled) {
 // pointer while it is open). TAP keys go down and up together when the finger lifts (the chat: iOS shows the keyboard only
 // for a field focused on a lifted finger).
 const KEY_OF = { Space: ' ', ShiftLeft: 'Shift', Tab: 'Tab' };
-const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
+// (code: what the button does; sent as the key the player has for it, which keymap.js turns back)
+const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physOf(code), key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
 const TAP = new Set(['KeyT']);
 // [code, glyph, label key, right, bottom, size]
 const MAIN = [

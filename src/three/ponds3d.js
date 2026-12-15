@@ -1,7 +1,7 @@
 // The ponds at the bottom of the deepest dells drawn (src/dells.js pondFor; off with ?relieve=0, as the dells). Drawing only:
 // nothing is saved or sent. Each pond is a flat sheet at its own level (not WATER_Y), with the water's own 'charca' material
 // (terrain.js waterMaterial: no foam, the colour and the clearness by the depth per vertex, the bank mirrored by the shore
-// per vertex), on spokes from the middle of the dell out a little past where its floor comes out of the water: the material
+// per vertex), on spokes from the deepest of the dell out a little past where its floor comes out of the water: the material
 // drops what is over dry ground (depth <= 0), so the shoreline follows the ground between two rings.
 // Looked at every LOOK s, the ponds within REACH m of the player; a sheet is made once per dell, again when its level or its
 // dug bed change (d.pond.ver; one sheet a frame, the old one stays till then), and dropped when it goes out of reach or its
@@ -90,24 +90,44 @@ export class PondFx {
   }
   drop(d, m) { this.group.remove(m); m.geometry.dispose(); this.sheets.delete(d); }
   clear() { for (const [d, m] of this.sheets) this.drop(d, m); }
+  // Where the natural bed is lowest, from the middle of dell d: [x, y]. On a slope the water lies to one side, and the middle
+  // may be dry
+  deepest(D, d) {
+    let bx = 0, by = 0, low = D.groundIn(d, d.x, d.y, true);
+    for (let f = 0.1; f < 0.95; f += 0.1) for (let a = 0; a < SPOKES; a++) {
+      const u = Math.cos(a * 2 * Math.PI / SPOKES) * d.e, v = Math.sin(a * 2 * Math.PI / SPOKES);
+      const x = (u * d.c - v * d.s) * d.R * f, y = (u * d.s + v * d.c) * d.R * f, h = D.groundIn(d, d.x + x, d.y + y, true);
+      if (h < low) { low = h; bx = x; by = y; }
+    }
+    return [bx, by];
+  }
+  // m from (cx, cy) (from the dell's middle) along (ux, uy) to where the ground comes out of the water, or the dell's oval ends
+  waterline(D, d, cx, cy, ux, uy, step, raw) {
+    const lv = d.pond.lv;
+    let l = step;
+    for (; l < d.R * 4; l += step) {
+      const x = cx + ux * l, y = cy + uy * l, p = (x * d.c + y * d.s) / d.e, q = -x * d.s + y * d.c;
+      if (p * p + q * q >= d.R * d.R * 0.96 || D.groundIn(d, d.x + x, d.y + y, raw) >= lv) break;
+    }
+    return l;
+  }
   // The sheet of dell d's pond, at (d.x, lv, d.y)
   make(D, d) {
     const lv = d.pond.lv, bank = Math.min(4, Math.max(0.3, d.pond.rim - lv)), NR = RINGS.length, n = 1 + SPOKES * NR;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), depth = new Float32Array(n), shore = new Float32Array(n * 4);
     for (let v = 0; v < n; v++) nor[v * 3 + 1] = 1;
-    depth[0] = lv - D.groundIn(d, d.x, d.y);
+    const [cx, cy] = this.deepest(D, d), step = STEP * d.R;
+    pos[0] = cx; pos[2] = cy;
+    depth[0] = lv - D.groundIn(d, d.x + cx, d.y + cy);
     shore[0] = d.R; shore[3] = bank;
     for (let a = 0; a < SPOKES; a++) {
-      const ca = Math.cos(a * 2 * Math.PI / SPOKES), sa = Math.sin(a * 2 * Math.PI / SPOKES), u = ca * d.e, v = sa;
-      const ox = (u * d.c - v * d.s) * d.R, oy = (u * d.s + v * d.c) * d.R, len = Math.hypot(ox, oy);   // (the spoke at q = 1, in the world)
-      // (its waterline: the first q where the ground comes out of the water)
-      let qw = STEP;
-      while (qw < 0.98 && D.groundIn(d, d.x + ox * qw, d.y + oy * qw) < lv) qw += STEP;
+      const ux = Math.cos(a * 2 * Math.PI / SPOKES), uy = Math.sin(a * 2 * Math.PI / SPOKES);
+      const lw = this.waterline(D, d, cx, cy, ux, uy, step, false);   // (m out to its waterline)
       for (let r = 0; r < NR; r++) {
-        const q = Math.min(0.99, qw * RINGS[r]), x = ox * q, y = oy * q, i = 1 + a * NR + r;
+        const l = lw * RINGS[r], x = cx + ux * l, y = cy + uy * l, i = 1 + a * NR + r;
         pos[i * 3] = x; pos[i * 3 + 2] = y;
         depth[i] = lv - D.groundIn(d, d.x + x, d.y + y);
-        shore[i * 4] = Math.max(0, (qw - q) * len); shore[i * 4 + 1] = -ox / len; shore[i * 4 + 2] = -oy / len; shore[i * 4 + 3] = bank;
+        shore[i * 4] = Math.max(0, lw - l); shore[i * 4 + 1] = -ux; shore[i * 4 + 2] = -uy; shore[i * 4 + 3] = bank;
       }
     }
     const idx = new Uint16Array(SPOKES * (3 + (NR - 1) * 6));
@@ -128,24 +148,17 @@ export class PondFx {
   // the spokes, as make's
   makeDug(D, d) {
     const lv = d.pond.lv, bank = Math.min(4, Math.max(0.3, d.pond.rim - lv)), L = d.R * d.e;
-    const qws = new Float32Array(SPOKES);
-    let far = 0;
-    for (let a = 0; a < SPOKES; a++) {
-      const u = Math.cos(a * 2 * Math.PI / SPOKES) * d.e, v = Math.sin(a * 2 * Math.PI / SPOKES);
-      const ox = (u * d.c - v * d.s) * d.R, oy = (u * d.s + v * d.c) * d.R;
-      let qw = STEP;
-      while (qw < 0.98 && D.groundIn(d, d.x + ox * qw, d.y + oy * qw, true) < lv) qw += STEP;
-      qws[a] = qw; far = Math.max(far, qw);
-    }
+    const lws = new Float32Array(SPOKES), [cx, cy] = this.deepest(D, d), step = STEP * d.R;
+    for (let a = 0; a < SPOKES; a++) lws[a] = this.waterline(D, d, cx, cy, Math.cos(a * 2 * Math.PI / SPOKES), Math.sin(a * 2 * Math.PI / SPOKES), step, true);
     const x0 = Math.floor(d.x - L), y0 = Math.floor(d.y - L), nx = Math.ceil(d.x + L) - x0, ny = Math.ceil(d.y + L) - y0, W = nx * 2 + 1;
     const H = new Float32Array(W * (ny * 2 + 1)).fill(NaN);   // (the depth over the natural ground at each half metre)
     const deep = (i, j) => { const k = j * W + i; return Number.isNaN(H[k]) ? (H[k] = lv - D.groundIn(d, x0 + i / 2, y0 + j / 2, true)) : H[k]; };
-    const pos = [], depth = [], shore = [], idx = [], reach = far + 1 / d.R;
+    const pos = [], depth = [], shore = [], idx = [];
     const vert = (x, y, dp) => {
-      const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, r = Math.hypot(dx, dy), q = Math.hypot(u, v) / d.R;
-      const a = ((Math.atan2(v, u) / (2 * Math.PI) + 1) % 1) * SPOKES, i = Math.floor(a) % SPOKES, f = a - Math.floor(a), qw = qws[i] * (1 - f) + qws[(i + 1) % SPOKES] * f;
-      pos.push(dx, 0, dy); depth.push(dp);
-      shore.push(q > 1e-6 ? Math.max(0, (qw - q) * r / q) : d.R, r > 1e-6 ? -dx / r : 0, r > 1e-6 ? -dy / r : 0, bank);
+      const dx = x - d.x - cx, dy = y - d.y - cy, r = Math.hypot(dx, dy);   // (from the deepest)
+      const a = ((Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1) * SPOKES, i = Math.floor(a) % SPOKES, f = a - Math.floor(a), lw = lws[i] * (1 - f) + lws[(i + 1) % SPOKES] * f;
+      pos.push(x - d.x, 0, y - d.y); depth.push(dp);
+      shore.push(r > 1e-6 ? Math.max(0, lw - r) : d.R, r > 1e-6 ? -dx / r : 0, r > 1e-6 ? -dy / r : 0, bank);
     };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const tx = x0 + i, ty = y0 + j, h = D.dugIn(d, tx, ty), at = depth.length;
@@ -156,7 +169,7 @@ export class PondFx {
         continue;
       }
       const dx = tx + 0.5 - d.x, dy = ty + 0.5 - d.y;
-      if (Math.hypot((dx * d.c + dy * d.s) / d.e, -dx * d.s + dy * d.c) > reach * d.R) continue;   // (past the waterline all round)
+      if (Math.hypot((dx * d.c + dy * d.s) / d.e, -dx * d.s + dy * d.c) > d.R) continue;   // (out of its oval)
       let wet = false;
       for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) if (deep(i * 2 + a, j * 2 + b) > 0) wet = true;
       if (!wet) continue;
