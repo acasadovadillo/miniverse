@@ -8887,5 +8887,6 @@
  "live.autosave_off": "El servidor ha dejado de guardar el mundo (/save-off).",
  "live.server_old": "El mundo del servidor tiene una versión anterior del juego ({v}): escribe /update en el terminal del servidor para ponerlo al día (si no lo conoce, cierra multijugador.py y vuelve a abrirlo).",
  "live.no_version": "sin número",
- "live.reload": "Hay una versión nueva del juego: recarga la página."
+ "live.reload": "Hay una versión nueva del juego: recarga la página.",
+ "gui.settings.desc.refl_mirror": "En Altos y Ultra, el agua en calma y los charcos reflejan además las casas, los árboles y la gente que hay detrás; si el juego va lento, se dibuja menos veces o se quita un rato."
 }

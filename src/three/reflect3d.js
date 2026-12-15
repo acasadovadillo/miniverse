@@ -6,10 +6,12 @@
 // is (a house, a tree, the bank's slope), and the shiny materials marked here (glass, metal, the kit's iron and the cars'
 // chrome) take it as their reflection in place of the fixed grey ball (engine.js makeEnv), through Three's PMREM, which is
 // made again only after each whole cube. Everything is made once and reused; nothing is allocated a frame.
+// On High and Ultra, over it, still water and puddles mirror what stands behind them (mirror3d.js, this.mirror).
 import * as THREE from 'three';
-import { GFX } from '../settings.js';
+import { GFX, MIRROR_ON } from '../settings.js';
 import { apagada } from '../opciones.js';
-import { WET_GLOSS } from './terrain.js';
+import { WET_GLOSS, RAIN } from './terrain.js';
+import { Mirror } from './mirror3d.js';
 
 export const REFL_ON = !apagada('reflejos') && new URLSearchParams(location.search).get('q') !== 'low';
 // How far the cube sees (m: past it, the sky); how far the player goes before it is drawn again; how strong the near things
@@ -52,6 +54,7 @@ export class Reflections {
   }
   // Each frame, before the world is drawn. target: what the camera follows; cave: in a cave (none there)
   update(game, cave, target) {
+    if (MIRROR_ON) this.updateMirror(game, cave);
     const size = cave ? 0 : GFX.refl | 0;
     if (size !== this.size) this.resize(size);
     if (!size || this.busy) return;
@@ -187,6 +190,13 @@ export class Reflections {
     WET_GLOSS.value = GLOSS;
     this.v.envNow = -1;
   }
+  // The mirror of the water (a fault turns it off until the page is reloaded; the cube goes on)
+  updateMirror(game, cave) { if (!this.noMirror) try { (this.mirror ||= new Mirror(this.v)).update(game, cave); } catch (e) { this.dropMirror(e); } }
+  // Round the world's pass on the canvas, and once the canvas is done (engine.js draw)
+  beforeWorld() { this.mirror?.begin(RAIN.value, this.v.clock.elapsedTime); }
+  afterWorld() { this.mirror?.end(); }
+  afterFrame(cave) { if (this.mirror) try { this.mirror.draw(cave); } catch (e) { this.dropMirror(e); } }
+  dropMirror(e) { console.warn('Mirror:', e); this.noMirror = true; try { this.mirror?.dispose(); } catch { /* nothing left to free */ } this.mirror = null; }
   // The graphics card lost what was drawn on it: drawn again (Three makes its PMREM again after the whole cube)
-  restored() { this.key = -1; this.face = 6; }
+  restored() { this.key = -1; this.face = 6; this.mirror?.dispose(); }
 }

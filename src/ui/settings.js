@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf, AO_SCREEN, AO_MODES, aoModeOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf, AO_SCREEN, MIRROR_ON, AO_MODES, aoModeOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion, enUrl } from '../opciones.js';
@@ -68,8 +68,10 @@ export const settingsRows = {
     // The glow round lamps, lit windows, fire and the sun on the water (three/bloom.js; ?bloom=0: no row, no glow)
     { id: 'bloom', group: G + 'graphics', key: 'bloom', values: vals('bloom', ...Object.keys(BLOOM_K)), get: () => (typeof Settings.v.bloom === 'string' && Object.hasOwn(BLOOM_K, Settings.v.bloom) ? Settings.v.bloom : 'soft'), show: () => MENU() && !apagada('bloom') },
     // The near things in glass, metal, car paint and water (three/reflect3d.js: a cube of 64 or 128 px; ?reflejos=0 or ?q=low:
-    // no row, none). R: back to what the people's quality brings (the presets set it too)
+    // no row, none; High and Ultra also mirror what stands behind still water: three/mirror3d.js, not on phones). R: back to what
+    // the people's quality brings (the presets set it too)
     { id: 'refl', group: G + 'graphics', key: 'refl', values: vals('refl', ...Object.keys(REFL_SIZE)), get: () => reflOf(Settings.v),
+      desc: () => (MIRROR_ON ? `${t('gui.settings.desc.refl')} ${t('gui.settings.desc.refl_mirror')}` : t('gui.settings.desc.refl')),
       onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && opcion('q') !== 'low' },
     // Quality levels (?gradacion=0: no rows, as before): how much grass (new chunks take it as they are built) and how far the
     // sun's shadows reach. R: back to what the people's quality brings (the presets set them too)
