@@ -77,7 +77,16 @@ const HEAD_UNDER = 0.42, SWIM_EYE = 0.7;   // (as entities.js and engine.js: onl
 // (people within 15 m share it); under a roof, in a cave or in the water, no breath shows
 const PUFFS = 18, PUFF_EVERY = 2.6, PUFF_LIFE = 1.9, PUFF_R = 15, PUFF_AIR = 3, AIR_EVERY = 1;
 const DROP_DRAW_R = 96;   // m: the drops on the ground drawn round the player (updateDrops)
-const DROP_LIFT = 0.2;    // m: a drop's middle over what it rests on (soltarfisica: lying still where it fell)
+// How a drop rests (soltarfisica): what is long or flat lies down, its thinnest side up and down (lie: the turn that does it,
+// about x or z), tumbling as it falls (TUMBLE: of its spin) and leaning as the ground does; the rest stands on its base. hy and ht: half of what it
+// measures upright, and lying. DROP_FLOAT: m a floating one's middle is over its bottom at least, so that it shows
+const TUMBLE = 0.6, DROP_FLOAT = 0.06, DROP_LEAN = 0.7;   // (DROP_LEAN: m per m, steeper is a step and not a slope)
+const STANDS = new Set(['pelota']);   // (round: it does not lie)
+function dropLay(box, lies) {
+  const hx = Math.max(-box.min.x, box.max.x), hy = Math.max(-box.min.y, box.max.y), hz = Math.max(-box.min.z, box.max.z), ht = Math.min(hx, hz);
+  return { z: hx < hz, hy, ht, lie: lies && ht < hy ? Math.PI / 2 : 0 };
+}
+const UP_Y = new THREE.Vector3(0, 1, 0), AX_X = new THREE.Vector3(1, 0, 0), AX_Z = new THREE.Vector3(0, 0, 1), LEAN_N = new THREE.Vector3(), LEAN_Q = new THREE.Quaternion();
 const LEAK_H = 2.74, NO_LEAKS = [];   // (from the boards of the ceiling to the floor)
 const DRIPS = 28, DRIP_RATE = 2.5, DRIP_R = 12, DRIP_WET = 0.6;
 // The horse (Plan F phase 2): a puff kicked up by the hooves at the gallop on dry ground (dust; sand on the beach and in the
@@ -113,6 +122,7 @@ export class Fx {
     // Objetos caídos: su icono, de cara a la cámara, con una sombrita
     this.drops = new Map();
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+    this.dropLays = new Map();   // (how each kind of item lies on the ground: dropLayOf)
     this.dropMods = new Map();   // (the 3D model of each item on the ground, built once: dropMesh)
     this.solids = new Map(); this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });   // (los objetos del suelo, en 3D)
     this.icons = new Map();
@@ -462,15 +472,17 @@ export class Fx {
   updateDrops(game, scene, playing, t, gy) {
     const p = game.player, R2 = DROP_DRAW_R * DROP_DRAW_R, near = d => !p || (dxOf(d.x, p.x) ** 2 + (d.y - p.y) ** 2 < R2);
     const list = playing ? game.gather.drops.filter(d => d.scene === scene && near(d)) : [], seen = new Set();
+    const ease = Math.min(1, Math.max(0, t - (this.dropT ?? t)) * 14); this.dropT = t;
     for (const d of list) {
       seen.add(d);
       let o = this.drops.get(d);
-      if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(); o = { s, b, seed: Math.random() * 6 }; this.group.add(s, b); this.drops.set(d, o); }
+      if (!o) { const s = this.dropMesh(d.id) || new THREE.Mesh(this.solid(d.id, d.extra?.color), this.solidMat); s.castShadow = true; const b = this.blob.clone(), lay = this.dropLayOf(d.id, s); o = { s, b, seed: Math.random() * 6, lay, a: d.ph?.air ? 0 : lay.lie, spin: d.ph?.spin || 0, lx: 0, lz: 0, gx: 0, gz: 0, fresh: true, kx: NaN, ky: NaN, kg: NaN }; this.group.add(s, b); this.drops.set(d, o); }
       const g = gy(d.x, d.y), ph = d.ph;
       if (ph) {   // (soltarfisica: where it fell and rests, still; floating, rocking a little; dropphysics.js)
         const h = Number.isFinite(ph.h) ? ph.h : g + ph.rel, base = ph.air || ph.on >= 2 ? h : g + (ph.on === 1 ? ph.s : 0);
-        o.s.position.set(d.x, base + DROP_LIFT + (ph.on === 2 && !ph.air ? Math.sin(t * 1.7 + o.seed) * 0.015 : 0), d.y);
-        o.s.rotation.y = o.seed + ph.spin;
+        this.restDrop(o, d, ph, g, gy, ease);
+        const lift = Math.abs(Math.cos(o.a)) * o.lay.hy + Math.abs(Math.sin(o.a)) * o.lay.ht, floats = ph.on === 2 && !ph.air;
+        o.s.position.set(d.x, base + (floats ? Math.max(DROP_FLOAT, lift) + Math.sin(t * 1.7 + o.seed) * 0.015 : lift + 0.005), d.y);
         o.b.position.set(d.x, (ph.air ? g : base) + 0.02, d.y);
         o.b.scale.setScalar(1 - Math.min(0.5, Math.max(0, h - g) / 2));
         o.b.visible = ph.on !== 2 && ph.on !== 3;
@@ -483,6 +495,36 @@ export class Fx {
       o.b.scale.setScalar(1 - Math.min(0.5, d.z / 40) + bob);
     }
     for (const [d, o] of this.drops) if (!seen.has(d)) { this.group.remove(o.s, o.b); this.drops.delete(d); }
+  }
+  // How it is turned: tumbling in the air, settling on its side once down, and leaning with the ground under it (looked at
+  // only when it or the ground moves)
+  restDrop(o, d, ph, g, gy, ease) {
+    const L = o.lay, Q = o.s.quaternion;
+    Q.setFromAxisAngle(UP_Y, o.seed + ph.spin);
+    if (!L.lie) return;
+    const lying = !ph.air && (ph.on === 0 || ph.on === 3);
+    if (ph.air) o.a += (ph.spin - o.spin) * TUMBLE;
+    else { const to = L.lie + Math.round((o.a - L.lie) / Math.PI) * Math.PI; o.a += (to - o.a) * ease; }   // (on whichever side is nearer)
+    o.spin = ph.spin;
+    if (lying && (o.kx !== d.x || o.ky !== d.y || o.kg !== g)) {
+      o.kx = d.x; o.ky = d.y; o.kg = g;
+      const e = 0.15, sx = (gy(d.x + e, d.y) - gy(d.x - e, d.y)) / (2 * e), sz = (gy(d.x, d.y + e) - gy(d.x, d.y - e)) / (2 * e), ok = Math.abs(sx) < DROP_LEAN && Math.abs(sz) < DROP_LEAN;
+      o.gx = ok ? sx : 0; o.gz = ok ? sz : 0;
+    }
+    const k = o.fresh ? 1 : ease; o.fresh = false;
+    o.lx += ((lying ? o.gx : 0) - o.lx) * k; o.lz += ((lying ? o.gz : 0) - o.lz) * k;
+    Q.multiply(LEAN_Q.setFromAxisAngle(L.z ? AX_Z : AX_X, o.a));
+    if (o.lx || o.lz) Q.premultiply(LEAN_Q.setFromUnitVectors(UP_Y, LEAN_N.set(-o.lx, 1, -o.lz).normalize()));
+  }
+  // (once per kind of thing, with the model it has on the ground: the tools, the fish, the cut flowers and what is drawn from its icon, flat, lie)
+  dropLayOf(id, s) {
+    let L = this.dropLays.get(id);
+    if (!L) {
+      const d = ITEMS[id], flat = !this.dropMods.get(id);
+      L = dropLay(new THREE.Box3().setFromObject(s), !STANDS.has(id) && (flat || !!(d?.tool || d?.weapon || d?.bow || d?.gun || d?.fish || d?.flower)));
+      this.dropLays.set(id, L);
+    }
+    return L;
   }
   // The 3D model of a drop: built once per item and kept (dropMods), each drop a clone that shares its geometry and materials.
   // A drop leaves the drawn set when the player walks away and comes back when they return: a fresh build each time would cost

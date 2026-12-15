@@ -14,11 +14,12 @@
 // ground when asleep; cols: the colliders near (refreshed every COLS_S s or COLS_M m) }. The save keeps rel (groundsave.js),
 // so a thing that came to rest on a table is on the table again after a restart.
 import { apagada } from './opciones.js';
-import { WATER_Y } from './world/planet.js';
+import { WATER_Y, dxOf } from './world/planet.js';
 import { ITEMS } from './items.js';
 import { weightOf, volOf } from './carry-items.js';
 import { collide } from './physics.js';
 import { floorAt } from './entities.js';
+import { Audio } from './audio.js';
 
 export const DROP_PHYS_ON = !apagada('soltarfisica');
 
@@ -54,6 +55,35 @@ export function floats(id) {
     floatsMemo.set(id, f);
   }
   return f;
+}
+
+// What it is made of, for the sound of its fall (Audio.dropped)
+const WOODEN = /^(madera|tablas|oar|arco|flecha|cana|cana_fibra|red|landing_net|rod_rest|antorcha|barca|splint|cepillo|dice|tile_box|coco|fish_trap)$|madera|wood|plank|_log$/;
+const METAL = /hierro|_oro$|^oro$|lingote|cobre|espada|hammer|wrench|knife|rifle|shotgun|cartridge|shotgun_shell|herraduras|engine|regadera|brujula|compass|ring$|yunque|anvil|fuel_can|canteen|horquillas|^spoon$|^jig$|^moneda|(^|_)key$/;
+const STONY = /piedra|stone|carbon$|fosil|calavera|hueso|^asta$|brick|seashell|mussel/;
+const GLASSY = /glass|frasco|pocion|disinfectant|cloche|pearl|lamp_unit/;
+const madeMemo = new Map();
+export function madeOf(id) {
+  let m = madeMemo.get(id);
+  if (m === undefined) {
+    const d = ITEMS[id];
+    m = (d?.wear && !d.armor) || /^huevo|cuero|leather|lana/.test(id) ? 'soft' : WOODEN.test(id) ? 'wood' : GLASSY.test(id) ? 'glass' : d?.armor || METAL.test(id) ? 'metal' : STONY.test(id) || d?.gem ? 'stone' : d?.tool ? 'wood' : d?.weapon ? 'metal' : 'soft';
+    madeMemo.set(id, m);
+  }
+  return m;
+}
+// The sound of one hitting what is under it at v m/s: only near the player, and one every IMPACT_MS at most (several thrown
+// together land together)
+const HEAR = 14, IMPACT_MS = 70, IMPACT_V = 1.2;
+let lastImpact = -1e9;
+function impact(game, d, ph, sc, v) {
+  const p = game.player;
+  if (v < IMPACT_V || !p || game.scene !== sc) return;
+  const far = Math.hypot(dxOf(d.x, p.x), d.y - p.y), now = performance.now();
+  if (far > HEAR || now - lastImpact < IMPACT_MS) return;
+  lastImpact = now;
+  const kg = weightOf(d.id) * Math.min(6, d.count || 1);
+  Audio.dropped(madeOf(d.id), Math.min(1, v / 5) * (0.4 + 0.6 * Math.min(1, kg / 2)) * (1 - far / HEAR), kg, ph.on === 1 || sc?.kind !== 'world' || (sc.levelAt?.(d.x, d.y) ?? null) !== null);   // (hard: on something, inside, or on a built floor)
 }
 
 // The ground at (x, y) in a scene: what is built, dug or natural (the world), a cave's floor
@@ -246,6 +276,7 @@ function sub(game, d, ph, sc, dt) {
     // (on the ground or on something: a bounce, or lying on it)
     ph.h = floor; ph.s = s; ph.air = false;
     ph.on = s > 0.01 ? 1 : wet ? 3 : 0;
+    if (!wet) impact(game, d, ph, sc, -ph.vz);
     if (ph.vz < -MIN_BOUNCE && !wet) { ph.vz = -ph.vz * BOUNCE; ph.vx *= 0.7; ph.vy *= 0.7; return; }
     ph.vz = 0;
     // (a slope pulls it down: the ground's, never a table's, which is flat)

@@ -39,7 +39,7 @@ import { wearStage } from '../worntool.js';
 import { boatRig, sailTrim } from './boats3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
-import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel, phoneModel } from './kit3d.js';
+import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel, phoneModel, compassModel, turnNeedle } from './kit3d.js';
 import { carriedModel, placeCarried, holdPose, pushedModel, placePushed, pushPose, pushedReach, loadModel, placeLoad } from './carry3d.js';
 import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './models.js';
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
@@ -183,6 +183,8 @@ const PAPER_MAP = 'paper_map', PAPER_OPEN = '\u0001paper_open';
 // (the mobile phone, phone.js: a dark slab in the hand, its screen lit and held up before the face while it is open, g.phoneOn;
 // with ?telefono=0 nothing, as before)
 const PHONE = 'phone', PHONE_OPEN = '\u0001phone_open', PHONE_ON = !apagada('telefono');
+// (the pocket compass, gather.js bearing: held level before the body, its needle to the north; ?mapapapel=0: nothing, as before)
+const COMPASS = 'compass_north', COMPASS_ON = !apagada('mapapapel');
 const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // cada cuánto se posan los huesos en cada nivel (3: fuera de la vista)
 const LOD_PX = [60, 72];                   // de lejos por debajo de 60 px; de cerca otra vez por encima de 72
 const LOD_GAP = 0.6;                       // segundos, como poco, entre dos cambios de detalle de la misma persona
@@ -2158,9 +2160,9 @@ export class Actors {
       else if (m.mats?.includes(o.material)) { o.material.dispose(); for (const list of [m.mats, m.body]) { const i = list.indexOf(o.material); if (i >= 0) list.splice(i, 1); } }
     });
     grp.clear();
-    const site = !!show && Object.hasOwn(SITE_MODEL, show), paper = show === PAPER_MAP || show === PAPER_OPEN, phone = PHONE_ON && (show === PHONE || show === PHONE_OPEN);
-    const tm = !site && !paper && !phone && show && show !== BRUSH && toolModel(show);
-    const tool = site ? SITE_MODEL[show]() : paper ? paperMapModel(show === PAPER_OPEN) : phone ? phoneModel(show === PHONE_OPEN) : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
+    const site = !!show && Object.hasOwn(SITE_MODEL, show), paper = show === PAPER_MAP || show === PAPER_OPEN, phone = PHONE_ON && (show === PHONE || show === PHONE_OPEN), compass = COMPASS_ON && show === COMPASS;
+    const tm = !site && !paper && !phone && !compass && show && show !== BRUSH && toolModel(show);
+    const tool = site ? SITE_MODEL[show]() : paper ? paperMapModel(show === PAPER_OPEN) : phone ? phoneModel(show === PHONE_OPEN) : compass ? compassModel() : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
     if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
     if (tool) grp.add(tool);
     if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
@@ -2187,7 +2189,8 @@ export class Actors {
     const calling = PHONE_ON && !a && !left && !bite && !!g.phoneOn && id === PHONE && !g.fishPose;   // (the phone's screen open: phone.js)
     const show = reading ? PAPER_OPEN : calling ? PHONE_OPEN : a ? (SITE_HAND[a.kind] ?? a.item) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
-    if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; }
+    if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; m.needle = m.hand.children[0]?.userData.needle || null; }
+    if (m.needle) turnNeedle(m.needle, dt);
     // (the player's own tool, worn: drawn so, changed only when its stage does; worntool.js. Others' tools, as new)
     const wt = m.holdTool && show === g.wearId && g.wear > 0 ? g.wear : 0;
     if (wt !== (m.wornAs || 0)) { m.wornAs = wt; wearLook(m.hand.children[0], wt, m.mats ? o => ownMesh(o, m, true) : null); }
@@ -2216,6 +2219,14 @@ export class Actors {
     if (reading && P.fore) { for (let i = 0; i < 2; i++) { const A = P.arms[i]; A.rotation.x = -0.62; A.rotation.z = (i ? 1 : -1) * 0.12; P.fore[i].rotation.x = -0.9; } m.toolIdle = false; return; }
     // (the phone open: its arm up, the forearm bent, the screen before the chest)
     if (calling && P.fore) { arm.rotation.x = -0.62; arm.rotation.z = mir * 0.12; P.fore[T].rotation.x = -0.9; m.toolIdle = false; return; }
+    // (the compass: the forearm level before the body, the dial up; less so running)
+    if (m.needle && !a && !g.fishPose && P.fore) {
+      const k = 1 - 0.8 * (m.runArm || 0);
+      arm.rotation.x += (-0.35 - arm.rotation.x) * k; arm.rotation.z += (mir * 0.06 - arm.rotation.z) * k;
+      P.fore[T].rotation.x += (-1.2 - P.fore[T].rotation.x) * k;
+      m.toolIdle = false;
+      return;
+    }
     if ((a || g.fishPose) && P.fore) P.fore[T].rotation.x = -0.1;   // (usando algo, el brazo casi estirado)
     // (una postura fija: pescando. fishPose, no pose: pose es sentarse o tumbarse, y los demás jugadores la traen)
     if (!a) {
