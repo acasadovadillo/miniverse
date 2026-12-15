@@ -24,7 +24,7 @@ import { distText } from './compass.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined) el.textContent = text; return el; };
-const SNAP = 14, CLICK_PX = 5, CLICK_MS = 350, WHEEL = 40, WHEEL_MS = 90;   // (px the ring catches from; what is a click; px of wheel of a step of the zoom, and ms between two)
+const SNAP = 14, CLICK_PX = 5, CLICK_MS = 350, WHEEL = 40, WHEEL_MS = 90, PINCH = 1.4;   // (px the ring catches from; what is a click; px of wheel of a step of the zoom, and ms between two; how much farther apart two fingers go for one)
 const HOLD_MS = 500, SURE_MS = 5000, FLY_WAIT = 140;                        // (R held to take a mark away; to say yes to the eleventh; ms over a row of the index before flying there)
 // (the biomes' own names, biomes.js, are in Spanish)
 const landName = b => { if (getLang() === 'es') return BIOMES[b].name; const n = t(`nature.biome.${b}`); return n.charAt(0).toUpperCase() + n.slice(1); };
@@ -116,7 +116,7 @@ body.big-text .ml, body.big-text #map-info, body.big-text #map-card > em, body.b
 
 export function initMapScreen(game) {
   const map = game.map, big = $('bigmap'), style = document.createElement('style');
-  style.textContent = CSS;
+  style.textContent = CSS.replaceAll('#map-3d', ':is(#map-3d, #map-globe)');   // (the globe's marks, three/globe3d.js, are those of the map in relief)
   document.head.append(style);
   const cursor = $('map-cursor'), card = $('map-card'), index = $('map-index');
   cursor.innerHTML = '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="rgba(8,9,12,.75)" stroke-width="4.4"/><circle cx="13" cy="13" r="10" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="13" cy="13" r="2.6" fill="#fff" stroke="rgba(8,9,12,.75)" stroke-width="1.4"/></svg>';
@@ -216,13 +216,14 @@ export function initMapScreen(game) {
     $('map-route').hidden = !R?.active;
     $('map-share').hidden = !(R?.active && R.canShare);
     $('map-home').disabled = !moved;
-    $('map-in').disabled = map.zoom === LADDER.length - 1; $('map-out').disabled = map.zoom === 0;
-    $('map-scale').textContent !== t(`map.zoom.${ZOOM_NAMES[map.zoom]}`) && ($('map-scale').textContent = t(`map.zoom.${ZOOM_NAMES[map.zoom]}`));
+    $('map-in').disabled = !map.canIn; $('map-out').disabled = !map.canOut;
+    const scale = t(map.globe?.on ? 'map.zoom.planet' : `map.zoom.${ZOOM_NAMES[map.zoom]}`);
+    if ($('map-scale').textContent !== scale) $('map-scale').textContent = scale;
     paintLegend();
     if (list && (performance.now() - list.at > INDEX_MS && blips.v !== list.v)) fillIndex(true);
     const rose = `rotate(${(-map.yaw * 180 / Math.PI).toFixed(1)}deg)`, svg0 = $('map-north').firstChild;
     if (rose !== frame.rose) { frame.rose = rose; svg0.style.transform = rose; $('map-north').classList.toggle('turned', Math.abs(map.yaw) > 1e-3); }
-    const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}`;
+    const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}${!!map.globe?.on}`;
     if (s !== frame.keys) { frame.keys = s; game.pauseHub?.keys?.(); }
     game.marks?.update();
   }
@@ -438,7 +439,11 @@ export function initMapScreen(game) {
   // (a click that hardly moved, < 5 px and < 350 ms, marks a route there or snaps to a spot: route.pickAt; dragging pans. Right click
   // on the map removes the route; in play right click is the greeting, untouched)
   big.addEventListener('pointerdown', e => {
-    if (drag && e.isPrimary === false) { drag.far = true; return; }   // (a second finger: the first one goes on dragging, and no tap comes of it)
+    if (drag && e.isPrimary === false) {   // (a second finger: no tap comes of it; both together, nearer or farther, and they drag too)
+      drag.far = true;
+      if (!drag.two) { drag.two = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 }; try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ } }
+      return;
+    }
     look(e);
     if (e.button !== 0 && e.pointerType === 'mouse') return;   // (only the left button drags or clicks)
     if (editing) { endEdit(true); return; }
@@ -447,6 +452,7 @@ export function initMapScreen(game) {
     try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ }
   });
   big.addEventListener('pointermove', e => {
+    if (drag?.two && (e.pointerId === drag.id || e.pointerId === drag.two.id)) { pinch(e); return; }
     if (drag && e.pointerId !== drag.id) return;
     look(e);
     if (!drag) return;
@@ -454,16 +460,28 @@ export function initMapScreen(game) {
     drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) >= CLICK_PX) drag.far = true;
   });
+  // Two fingers: what is between them follows them, and the farther apart, the nearer (the globe bit by bit, the flat map by steps)
+  function pinch(e) {
+    const a = drag, b = a.two, q = e.pointerId === a.id ? a : b, x0 = (a.x + b.x) / 2, y0 = (a.y + b.y) / 2;
+    q.x = e.clientX; q.y = e.clientY;
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+    map.scroll(x0 - x, y0 - y, [x0, y0], [x, y]);
+    if (!b.d) { b.d = d; return; }
+    const k = d / b.d;
+    if (map.globe?.on && !map.landing && !map.globe.atEdge(k)) { map.globe.pinch(k, x, y); b.d = d; } else if (k > PINCH || k < 1 / PINCH) { zoom(k > 1 ? 1 : -1, x, y); b.d = d; }
+  }
   big.addEventListener('pointerleave', () => { if (!drag && !byKey) mouse = null; });
   big.addEventListener('pointerup', e => {
     const d = drag;
+    if (d?.two?.id === e.pointerId) { d.two = null; map.globe?.settle(); return; }
     if (d && e.pointerId !== d.id) return;
     drag = null;
+    if (d?.far) map.globe?.release();
     if (!d || d.far || performance.now() - d.at > CLICK_MS || game.mode !== 'map') return;
     point();
     pick();
   });
-  big.addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; });
+  big.addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; else if (drag?.two?.id === e.pointerId) drag.two = null; });
   big.addEventListener('contextmenu', e => { e.preventDefault(); if (game.mode === 'map') game.route?.clear('user'); });
   function pick() {
     const xy = at && map.toWorld(at[0], at[1]);
@@ -531,7 +549,8 @@ export function initMapScreen(game) {
         L('map.keys.marker', ['R']);
         L('map.keys.places', ['L'], { onClick: openIndex });
         L('map.keys.filters', ['F'], { onClick: () => setFilters(true) });
-        if (map.relief || map.canSolid) {
+        if (map.globe?.on) L('map.globe.turn', ['mouse:l', '←', '→']);
+        else if (map.relief || map.canSolid) {
           const near = map.step >= SOLID && map.canSolid;
           L(Settings.v.mapFlat || !near ? 'map.view.3d' : 'map.view.2d', ['V'], { dim: !near, onClick: solid });
           L('map.keys.turn', ['Z', 'C'], { dim: !(near && map.solid && !Settings.v.mapFlat) });

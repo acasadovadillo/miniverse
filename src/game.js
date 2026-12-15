@@ -1953,6 +1953,7 @@ export class Game {
       this.map.face = this.player.face;   // (their arrow on the big map points where they face)
       if (this.mode === 'map') { const at = this.scene?.kind === 'grid' && this.scene.exitTo || this.player; this.map.drawBig(this.world.gen, this.explored, at.x, at.y, this.time); }   // (in a cave: where its mouth is)
       else if (this.map.relief?.on) this.map.relief.close();   // (left without closing it)
+      else if (this.map.globe?.on) this.map.globe.dispose();
       try { this.minimap?.frame(); } catch (e) { reportFault(e, 'Minimap.frame'); }   // (the minimap and the compass strip: src/ui/minimap.js; hidden, it draws nothing)
     }
   }

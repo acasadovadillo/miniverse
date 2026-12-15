@@ -220,3 +220,22 @@ export function satTrees(gen, cx, cy, season, { gone = null, clear = null } = {}
   }
   return new Float32Array(out);
 }
+
+// The same land from so far away that a pixel is many tiles (world/globepixels.js, the planet as a globe): what thumbPixels
+// paints, on average. farLand: the colour of a biome, its ground and its crowns, as [r, g, b]; farWater: that of the water
+// over a bed h metres under 0 (h: negative), into out
+const FAR = new Map();
+export function farLand(b, season) {
+  const k = b * 4 + season;
+  let c = FAR.get(k);
+  if (c) return c;
+  const pal = seasonalPalette(b, BIOMES[b], season), wood = WOOD[b] || 0, p = Math.min(1, wood * 1.4), a = wood && p * 0.75 + (1 - p) * wood * 0.4;
+  const crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG;
+  FAR.set(k, c = [0, 1, 2].map(i => { const g = (pal[0][i] + pal[1][i]) / 2; return g + (crown[i] - g) * a; }));
+  return c;
+}
+export function farWater(h, out) {
+  const t = Math.max(ss(0.3, 2.3, -h) * 0.75, Math.min(1, (-h - 2.2) / 9));
+  for (let i = 0; i < 3; i++) out[i] = WATER_IN[i] + (WATER_OUT[i] - WATER_IN[i]) * t;
+  return out;
+}
