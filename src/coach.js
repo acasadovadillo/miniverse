@@ -10,8 +10,8 @@
 // walking and then trotting (its wheels turning, the horses' legs at their gait); then the screen goes dark and you are at
 // the other stop (game.js teleport, covered), stepping down by its door. Getting up (Space, E or the touch jump) skips the
 // drive: dark at once. Without a stop where it fits, as before: dark, and there.
-// Cosmetic and local: nothing of it is saved in the world or sent. In a shared game the trip is the jump in the dark, as
-// before (the others would see you sitting on the road, sliding along it: actors.js puts a remote player sitting where no
+// Cosmetic and local: nothing of it is saved in the world or sent. In a shared game the trip is in the dark, as
+// before (some seconds of it, byRoad; the others would see you sitting on the road, sliding along it: actors.js puts a remote player sitting where no
 // seat is on the floor); the coaches still wait at their stops. Only your arrival is saved if the game is saved during a
 // drive (save), and the ride's minutes (coachRide), passed with their hunger and thirst once it is loaded. ?coachtrip=0 (opciones.js): as before (no coach seen, no stop, the jump in the dark). The coach a player
 // builds and parks (items.js stagecoach, models.js) is the same, with its pole down.
@@ -25,12 +25,13 @@
 // NEED_FLOOR: a ride alone never starves anyone). No seat for the wanted (law.js), for a carcass or a log in the arms, the
 // wheelbarrow or an overloaded pack; a horse on the lead stays at the stop (horselead.js letGo); a dog that follows you
 // comes along on the box (ranch.js brings it to you). Only alone (live.aloneInWorld, the clock not frozen): in a shared
-// game nobody else's clock can jump, so it goes when asked and no time passes, as before (the timetable says so). ?viajerapido=0: as before
+// game nobody else's clock can jump, so it goes when asked and the clock is not touched: the road takes some seconds, in the dark (byRoad; the timetable says so). ?viajerapido=0: as before
 // Past the hamlets, the coast you have found: a lighthouse a track reaches (world/roads.js track) is a stop of its own, set down by
 // its door at the track's end; a lighthouse with no track, or a wreck on the beach, is reached through the hamlet you know nearest
 // to it, and from there on foot (the row says how far). COAST_MAX of them, the nearest first
 import { BOARD, villagePaths, inBounds } from './world/village.js';
 import { solid } from './world/walkways.js';
+import { streetEnds } from './world/hamlets.js';
 import { along } from './world/travel.js';
 import { dxOf, nearX, wrapX } from './world/planet.js';
 import { Person } from './entities.js';
@@ -59,7 +60,6 @@ const STAY = 150;                    // s a coach that brought you stays at a ha
 const USE_R = 3.4;                   // m from its middle (or the box) to take it with E
 const CAM_TRIP = { dist: 13, pitch: 0.3 };   // the camera while riding: high, behind
 const PATH_MAX = 160;                // m of road it may need ahead
-const DIR4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const FAST = !apagada('viajerapido');
 const DEPARTS = [8, 12, 17];          // the local hours it leaves a stop (viajerapido)
@@ -67,6 +67,7 @@ const BOARD_H = 0.5;                  // h it waits at the stop for passengers b
 const TROT_KMH = 9, HITCH_MIN = 10;   // its pace on the road, stops for the horses included; and the minutes to load and hitch
 const HUNGER_S = 150;                 // s sitting for half a drumstick of hunger (combat.js IDLE)
 const COAST = new Set(['faro', 'barco']), COAST_MAX = 3;   // the coast places that are stops or near one (viajerapido)
+const ROAD_S = [8, 20], ROAD_K = 0.6;   // (a shared game) s of the road in the dark, and how many a minute of the trip
 const NEED_FLOOR = 3;                 // half-units: a ride or a wait never takes hunger or thirst under this
 const REST_FLOOR = 10;                // nor tiredness past this (rest, of REST_MAX)
 export const rideMins = d => HITCH_MIN + Math.round(d / 1000 / TROT_KMH * 60);
@@ -92,10 +93,39 @@ export class Coach {
     let seen = false;
     if (go && !OFF) try { seen = this.depart(go, x, y); } catch (e) { reportFault(e, 'Coach.depart'); this.drop(); }
     if (seen) { if (this.trip) this.trip.mins = mins; return true; }
+    if (go && this.byRoad(x, y, go)) return true;
     g.teleport(x, y, true);
     this.passTime(mins, false);
     hud.toast?.(t('coach.arrived'), 'good');
     return true;
+  }
+  // In a shared game nobody's clock can jump, and it is not touched: the trip takes a while of everybody's time instead (by its
+  // length, ROAD_S), in the dark, and then the other stop. Until then you are still at the stop for the game and the others, so
+  // nothing is out of step; a blow, and you are off at once. false: not now (it goes as before, at once)
+  byRoad(x, y, go) {
+    const g = this.game, p = g.player;
+    if (!FAST || !g.live || g.live.aloneInWorld || g.jumping || g.scene !== this.world || typeof document === 'undefined') return false;
+    const from = go.from || p, d = Math.hypot(dxOf(x, from.x), y - from.y), s = Math.max(ROAD_S[0], Math.min(ROAD_S[1], rideMins(d) * ROAD_K));
+    this.onRoad(x, y, s).catch(e => reportFault(e, 'Coach.onRoad'));
+    return true;
+  }
+  async onRoad(x, y, s) {
+    const g = this.game, p = g.player, x0 = p.x, y0 = p.y, hp = g.combat?.hp ?? 0, mine = (g.covers = (g.covers || 0) + 1);
+    // (as a jump of the game's own, game.js coverJump: kept still, nothing opens in the dark; dying or leaving the world takes over)
+    const on = () => g.covers === mine && g.jumping === mine && g.player === p && !g.dying && Math.hypot(dxOf(p.x, x0), p.y - y0) < 5;   // (moved by somebody else, an op: no trip)
+    g.jumping = mine;
+    p.stop();
+    hud.toast?.(t('coach.road'), 'good');
+    let there = false;
+    try {
+      await hud.fade(true);
+      for (const end = performance.now() + s * 1000; on() && performance.now() < end && (g.combat?.hp ?? 0) >= hp - 0.5;) await new Promise(r => setTimeout(r, 200));
+      there = on();
+    } finally { if (g.jumping === mine) g.jumping = false; }
+    if (!there) { if (g.covers === mine) hud.fade(false); return; }
+    g.teleport(x, y, true);
+    if (!g.jumping) hud.fade(false);   // (too near for a jump of its own)
+    hud.toast?.(t('coach.arrived'), 'good');
   }
 
   // ---------- the timetable (viajerapido) ----------
@@ -162,8 +192,8 @@ export class Coach {
     if (!S.length) { await hud.say(t('coach.title'), [t('coach.none')]); return false; }
     for (;;) {
       const timed = this.timed(), N = this.nextDeparture(x), now = !timed || N.wait <= 0;
-      const shared = FAST && !!this.game.live && !this.game.live.aloneInWorld;   // (a shared game: nobody's clock jumps, so it goes now and takes no time)
-      const head = (!timed ? t('coach.ask') : now ? t('coach.tt.boarding', { h: hhmm(N.at) }) : t('coach.tt.next', { h: hhmm(N.at), w: span(N.wait * 60) })) + (shared ? ' ' + t('coach.tt.shared') : '');
+      const shared = FAST && !!this.game.live && !this.game.live.aloneInWorld;   // (a shared game: nobody's clock jumps, so it goes now and the road takes some seconds: onRoad)
+      const head = (!timed ? t('coach.ask') : now ? t('coach.tt.boarding', { h: hhmm(N.at) }) : t('coach.tt.next', { h: hhmm(N.at), w: span(N.wait * 60) })) + (shared ? ' ' + t('coach.tt.shared_road') : '');
       const rows = S.map(s => t('coach.tt.row', { name: s.name, km: (s.d / 1000).toFixed(1), n: s.n, time: span(s.mins) }));
       const opts = [...rows, ...(now ? [] : [t('coach.tt.wait', { h: hhmm(N.at) })]), t('common.back')];
       const k = await hud.ask(t('coach.tt.title'), head, opts);
@@ -638,21 +668,4 @@ function lineOf(pts) {
   let len = 0;
   for (let i = 0; i < n; i++) { P[i * 2] = pts[i][0]; P[i * 2 + 1] = pts[i][1]; if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); at[i] = len; }
   return { pts: P, at, n, len };
-}
-// The ends of a hamlet's street, as roads.js portsOf finds them (the farthest gravel each way, along its middle): [{ i, j, a, ox,
-// oy }]: its way out, how far from the middle, and a point of the street's middle line
-function streetEnds(L, poi) {
-  const out = [];
-  for (const [i, j] of DIR4) {
-    let best = null, far = 6;
-    for (const [k, id] of Object.entries(L.floor || {})) {
-      if (id !== 'camino') continue;
-      const c = k.indexOf(','), x = +k.slice(0, c) + 0.5 - poi.x, y = +k.slice(c + 1) + 0.5 - poi.y, a = x * i + y * j, o = Math.abs(x * j - y * i);
-      if (o < 1.6 && a > far) { far = a; best = a; }
-    }
-    if (best === null) continue;
-    const side = i ? [0, L.q & 1 ? 0 : -0.5] : [L.q & 1 ? -0.5 : 0, 0];
-    out.push({ i, j, a: best, ox: poi.x + side[0], oy: poi.y + side[1] });
-  }
-  return out;
 }

@@ -11,13 +11,16 @@
 //   The village keeps a small stock of what the hamlets send it, by trade (TRADES; villageStock): up when a cart comes in (not on a
 // bad day on its own road), down with what it uses each day. It moves Rosa's prices of those goods a little (VILLAGE_LOW..
 // VILLAGE_HIGH; the low end counts in economy.js's resale line: hamletlife.js setVillageLow) and gives the chatter a word.
+//   Hamlets near each other (LINK_R) deal straight too, with no village between: when one makes what the other lacks (dealsOf), on
+// some days (DEAL_P, by the pair and the day) a mule load goes from one to the other, if the road between them is open: DEAL less
+// of its own goods at one, DEAL more of what it lacks at the other, on the same day for both.
 // The weather is the world's (its seed, the host's day 0: game.days.base), so a guest works out the same delays.
 // ?comercioaldeas=0: only hamletlife.js's fixed factors, as before.
 import { ihash } from './util.js';
 import { apagada } from './opciones.js';
 import { seasonOf } from './time.js';
 import { B, biomeAt } from './world/biomes.js';
-import { latOf } from './world/planet.js';
+import { latOf, dxOf } from './world/planet.js';
 
 export const TRADE_ON = !apagada('comercioaldeas');
 export const STOCK_LOW = 0.8, STOCK_HIGH = 1.3;    // the price factor of a glut and of a shortage
@@ -32,6 +35,8 @@ const HEAVY_SNOW = 0.5;                            // of the snowy days, those h
 const WOLF_WINTER = 0.08, WOLF_FOREST = 0.04;      // the chance of wolves on the road: winter nights, a forest road
 const STORMY = { tormenta: 1, granizo: 1, ventisca: 1 };
 const SALT = 7411;
+export const LINK_R = 800;                         // m between two hamlets that deal straight
+const DEAL_P = 0.22, DEAL = 2, L_SALT = 7417;      // the chance of a deal on a day, and its load
 // The village's stock of each trade's goods: its usual level and top, a cart's load, the chance a cart of that trade comes on a
 // day, the level that is a shortage, and how far its price at Rosa's moves (bounded)
 export const TRADES = ['fishing', 'shepherds', 'woodcutters', 'miners', 'farmers'];
@@ -39,6 +44,34 @@ const V_MID = 8, V_CAP = 16, V_LOAD = 4, V_ARRIVE = 0.42, V_SHORT = 3, V_SPAN = 
 export const VILLAGE_LOW = 0.96, VILLAGE_HIGH = 1.06;
 const V_SELL = [0.97, 1.04];                       // (on what Rosa pays you for them: narrower)
 const VILLAGE = { x: 21, y: 30 };                  // (moreweather.js HOME)
+
+// Whom each trade sells to: those that lack what it makes (hamletlife.js GOODS)
+const SELLS = { fishing: ['shepherds', 'farmers'], shepherds: ['farmers'], woodcutters: ['fishing', 'miners'], miners: [], farmers: [] };
+// The neighbours a hamlet deals with: [{ key, out (it sells to them; if not, they sell to it), x, y (half way), h (the pair's
+// number) }], worked out once per hamlet and world (explore.js warmMore has their plans ready): the same in every game
+const NONE = [], links = new Map();
+let linksOf = null, linksAt = -1;
+export function dealsOf(poi) {
+  const P = game?.places;
+  if (!P?.sites || !poi?.form || !poi.key) return NONE;
+  if (linksOf !== P.sites || linksAt !== P.version) { links.clear(); linksOf = P.sites; linksAt = P.version; }
+  let L = links.get(poi.key);
+  if (L) return L;
+  L = [];
+  const sp = P.planOf(poi)?.specialty;
+  for (const s of sp ? P.sites.near(poi.x, poi.y, LINK_R, ['aldea']) : NONE) {
+    const q = s.key === poi.key ? null : P.poiOf(s.key);
+    if (!q?.form || q.kind !== 'aldea') continue;
+    const sq = P.planOf(q)?.specialty, out = !!SELLS[sp]?.includes(sq);
+    if (!out && !SELLS[sq]?.includes(sp)) continue;
+    const a = poi.key < q.key ? poi : q, b = a === poi ? q : poi;
+    L.push({ key: q.key, out, x: a.x + dxOf(b.x, a.x) / 2, y: (a.y + b.y) / 2, h: Math.floor(ihash(a.id, 61, L_SALT) * 1e6) + Math.floor(ihash(b.id, 62, L_SALT) * 1e6) });
+  }
+  links.set(poi.key, L);
+  return L;
+}
+// Does that pair deal on day d? (the same asked from either end: its number, the day, the road half way)
+const dealOn = (K, d) => ihash(K.h, d, L_SALT) < DEAL_P && !badDay(K.x, K.y, d, k => ihash(K.h, d * 8 + k, L_SALT + 2), false, latOf(K.y) < 0);
 
 // The game whose world and clock give the weather (explore.js); null: not yet, the old draws
 let game = null;
@@ -64,14 +97,16 @@ function badDay(x, y, rd, r, forest, south) {
 
 const cache = new Map();   // poi id → its day's state (one per hamlet and day)
 // The day's state of a hamlet (poi: { id, x, y }): { day, own, want, bad ('storm' | 'snow' | 'wolves' | null, today), late (days
-// the delivery is overdue), shipped (a trader carried its goods out today), came (the cart came today), ownK, wantK }
+// the delivery is overdue), shipped (a trader carried its goods out today), came (the cart came today), sold / got (the key of
+// the neighbour it sold a load to or got one from today, or null), ownK, wantK }
 export function stockOf(poi, day) {
   const id = poi.id, key = keyOf();
   let S = cache.get(id);
   if (S?.day === day && S.key === key) return S;
-  if (!S) { if (cache.size > 64) cache.delete(cache.keys().next().value); S = { day: 0, key: -1, own: 0, want: 0, bad: null, late: 0, shipped: false, came: false, ownK: 1, wantK: 1 }; cache.set(id, S); }
+  if (!S) { if (cache.size > 64) cache.delete(cache.keys().next().value); S = { day: 0, key: -1, own: 0, want: 0, bad: null, late: 0, shipped: false, came: false, sold: null, got: null, ownK: 1, wantK: 1 }; cache.set(id, S); }
   const W = key !== -1 ? game.world : null, forest = !!W && isForest(biomeAt(poi.x, poi.y, W.gen?.seed ?? W.seed)), south = latOf(poi.y) < 0;
-  let own = MID, want = MID, late = 0, bad = null, shipped = false, came = false;
+  const near = W ? dealsOf(poi) : NONE;
+  let own = MID, want = MID, late = 0, bad = null, shipped = false, came = false, sold = null, got = null;
   for (let d = day - WINDOW; d <= day; d++) {
     const r = k => ihash(id, d * 8 + k, SALT);
     bad = W ? badDay(poi.x, poi.y, d, r, forest, south) : r(0) < BAD_P ? (r(1) < 0.6 ? 'storm' : 'wolves') : null;
@@ -80,9 +115,12 @@ export function stockOf(poi, day) {
     shipped = came = false;
     if (own >= SHIP_AT && !bad) { own -= SHIP; shipped = true; }
     if (want <= ORDER_AT) { if (bad) late++; else { want = Math.min(CAP, want + ORDER); came = true; late = 0; } }
+    // (its deals with the neighbours: today's, whom with)
+    sold = got = null;
+    for (const K of near) if (dealOn(K, d)) { if (K.out) { own -= DEAL; sold = K.key; } else { want = Math.min(CAP, want + DEAL); got = K.key; } }
     own = Math.max(0, own);
   }
-  S.day = day; S.key = key; S.own = own; S.want = want; S.bad = bad; S.late = late; S.shipped = shipped; S.came = came;
+  S.day = day; S.key = key; S.own = own; S.want = want; S.bad = bad; S.late = late; S.shipped = shipped; S.came = came; S.sold = sold; S.got = got;
   S.ownK = kOf(own, STOCK_LOW, STOCK_HIGH); S.wantK = kOf(want, STOCK_LOW, STOCK_HIGH);
   return S;
 }

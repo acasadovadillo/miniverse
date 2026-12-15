@@ -58,6 +58,7 @@ const placeOffice = () => { const P = lawOfficePlan(LAW_OFFICE); for (const k of
 placeOffice();
 onVillageChange(placeOffice);
 const DAY = 864e5, THINK = 0.1, LOOK = 0.5, SEND = 0.25;
+const PAY_R = 24 + HAMLET_R + 8;   // m from a hamlet's middle: where a guest can pay it (its reach, and what they moved since they last said)
 const CATCH_R = 1.1, CATCH_S = 1, LOST_S = 20, CHASE_S = 90, OUT_R = 40, ASK_R = 1.7, ASK_FAR = 10;
 const HOLD_S = 40, ASK_S = 35, ANSWER_S = 30, REST_S = 60, ASK_AGAIN = 15 * 60, LATER_AGAIN = 30 * 60, MIN_CHASE = 6;   // s
 // (RETURN_S: how long he walks back after a chase before his day takes him again: 120 s at lawrules.js SPEEDS.walk 1.3 reach
@@ -149,6 +150,7 @@ export class Law {
   local(id = me()) { return this.owes(id, VILLAGE); }
   // What is known of it there: its own, and the rest by hearsay
   heard(id = me(), rg = VILLAGE) { const all = this.bounty(id), o = this.owes(id, rg); return REGION ? Math.round(o + RUMOUR * (all - o)) : all; }
+  regionOwes(rg, id = me()) { return REGION && this.active ? this.owes(id, rg) : 0; }   // (a hamlet's guard, hamletguard.js: nothing without regions)
   regionCount(id = me()) { const r = this.record(id); return !r ? 0 : !REGION ? 1 : Object.keys(fitRegions(r).regions).length; }
   levelIn(rg = VILLAGE, id = me()) { return this.active ? levelOf(this.owes(id, rg)) : null; }
   // Each region where they owe something: [{ rg, n, name }], the village first, then the most
@@ -449,7 +451,7 @@ export class Law {
   // What a player answers or asks (whoever decides): { ok, n }
   // (by region: the cell covers all of it, so its time goes by all of it as settled at his desk)
   arrestCost(id) { return REGION ? this.settle(id, false) : this.bounty(id); }
-  act(id, a, { sur = 0, max = Infinity, of = null, rg = null } = {}) {
+  act(id, a, { sur = 0, max = Infinity, of = null, rg = null, said = null } = {}) {
     const K = this.con, n = this.man, over = who => { if (K.tg === who && n) this.back(n); };
     if (!this.active) return { ok: false };
     if (a === 'later') { if (K.st === 'hold' && K.kind === 'ask' && K.tg === id) { this.asked.set(id, this.game.time + LATER_AGAIN); this.back(n); } return { ok: true, n: 0 }; }
@@ -475,7 +477,8 @@ export class Law {
     if (a === 'payrg') {
       const n1 = REGION && isRegion(rg) ? this.owes(id, rg) : 0;
       if (!n1) return { ok: false };
-      if (n1 > max) return { ok: false, n: n1 };
+      // (said: what they were told they owe and agreed to pay. It is owed more or less by now: they are asked again, nothing is forgotten)
+      if (n1 > max || (said !== null && said !== n1)) return { ok: false, n: n1 };
       this.dropRegion(id, rg); if (!this.record(id)) over(id);
       return { ok: true, n: n1 };
     }
@@ -610,20 +613,26 @@ export class Law {
     this.lastCrime.set(id, g.time);
     return this.add(id, { name: peer.name, look: peer.look, kind: m.kind, n: m.n, key: typeof m.k === 'string' ? m.k : null, rg: this.regionAt(m.x, m.y) }) > 0;
   }
+  // (whoever decides) May that guest pay a hamlet there? Only being in it, where its trader and its guard are, as this game knows
+  // where they are. What it costs is always this game's record of it (act), never what they say
+  mayPay(peer, m) {
+    const p = isRegion(m.rg) && m.rg !== VILLAGE && Array.isArray(peer.at) ? this.game.places?.poiOf?.(m.rg) : null;
+    return !!p && p.kind === 'aldea' && distOf(peer.at[0], peer.at[1], p.x, p.y) <= PAY_R && Number.isFinite(m.max) && m.max > 0 && (m.n === undefined || (Number.isInteger(m.n) && m.n > 0 && m.n <= m.max));
+  }
   heardDo(conn, peer, m) {
     const g = this.game;
     if (!this.decides() || typeof peer?.id !== 'string' || !['pay', 'serve', 'later', 'busy', 'bail', 'free', 'payrg', 'payall'].includes(m.a)) return;
     if (m.a === 'busy') peer.lawBusy = g.time + 4;
     // (an op's /tp took them out of the cell: pardoned)
-    const r = m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of, rg: typeof m.rg === 'string' ? m.rg.slice(0, 24) : null });
+    const r = m.a === 'payrg' && !this.mayPay(peer, m) ? { ok: false } : m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of, rg: typeof m.rg === 'string' ? m.rg.slice(0, 24) : null, said: m.n === undefined ? null : m.n });
     if (m.a !== 'later' && m.a !== 'busy') g.live.net?.send({ t: 'lawok', a: m.a, ok: r.ok ? 1 : 0, n: r.n || 0, of: m.of, rg: m.a === 'payrg' && typeof m.rg === 'string' ? m.rg.slice(0, 24) : undefined }, conn);
   }
   // What this player asks for; the answer comes to done()
-  ask(a, { sur = 0, of = null, rg = null } = {}) {
+  ask(a, { sur = 0, of = null, rg = null, n = null } = {}) {
     const g = this.game, L = g.live;
     if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg, sur }); return; }
     if (L?.hostConn === null || L?.hostConn === undefined) return;
-    L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined, rg: rg || undefined }, L.hostConn);
+    L.net?.send({ t: 'lawdo', a, sur: sur ? 1 : undefined, max: g.money, of: of || undefined, rg: rg || undefined, n: a === 'payrg' && n > 0 ? n : undefined }, L.hostConn);
     if (a === 'pay' || a === 'bail' || a === 'payrg' || a === 'payall') this.waiting = { a, until: g.time + 8, sur: !!sur };
   }
   netOk(m) {
@@ -635,7 +644,7 @@ export class Law {
   done({ a, ok, n, of, rg = null, sur = false }) {
     const g = this.game;
     if (a === 'payrg') {
-      if (!ok) { if (n > 0) hud.toast(t('law.poor', { n }), 'warn'); Audio.error(); return; }
+      if (!ok) { if (n > 0) hud.toast(t(n > g.money ? 'law.poor' : 'law.pay.changed', { n }), 'warn'); Audio.error(); return; }
       g.addMoney(-n);
       Audio.coins ? Audio.coins() : Audio.pickup();
       hud.toast(t('law.paid.region', { n, place: rg ? this.regionName(rg) : t('law.region.hamlet') }), 'money');
@@ -835,19 +844,19 @@ export class Law {
   }
   // ---------- a hamlet's own (by region) ----------
   // Held X on a hamlet's trader (explore.js): paying them what that hamlet is owed, with no surcharge
-  settleAlt(poi) {
+  settleAlt(poi, name = null) {
     if (!REGION || OFF || !poi || !isRegion(poi.key) || poi.key === VILLAGE || !this.active || this.jailed || this.waiting || Profile.server) return null;
     const n = this.owes(me(), poi.key);
-    return n > 0 ? { text: t('law.settle.here', { n }), hold: 1, run: () => this.settleHere(poi) } : null;
+    return n > 0 ? { text: t('law.settle.here', { n }), hold: 1, run: () => this.settleHere(poi, name) } : null;
   }
-  async settleHere(poi) {
+  async settleHere(poi, name = null) {
     const g = this.game, n = this.owes(me(), poi.key), place = this.regionName(poi.key);
     if (!n || this.settling || g.busy) return;
     if (g.money < n) { Audio.error(); hud.toast(t('law.poor', { n }), 'warn'); return; }
     this.settling = true; g.busy = true; g.player?.stop();
     try {
-      const pick = await hud.ask(t('place.trader.name'), t('law.settle.q', { n, place }), [t('law.pay', { n }), t('law.not_now')]);
-      if (g.player && pick === 0) this.ask('payrg', { rg: poi.key });
+      const pick = await hud.ask(name || t('place.trader.name'), t('law.settle.q', { n, place }), [t('law.pay', { n }), t('law.not_now')]);
+      if (g.player && pick === 0) this.ask('payrg', { rg: poi.key, n });
     } finally { this.settling = false; g.busy = false; }
   }
   // For the journal (reputation.js): where you owe what, when it is more than one place

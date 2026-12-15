@@ -7163,5 +7163,16 @@
  "keys.do.back": "Walk back and brake",
  "keys.do.step_left": "Walk left",
  "keys.do.step_right": "Walk right",
- "parts.fine.wheel": "This tyre is not flat"
+ "parts.fine.wheel": "This tyre is not flat",
+ "law.guard.q": "Caught you. You owe {place} {n} coins. Pay me, or I walk you to Ramiro's cell: {mins, plural, one {# minute} other {# minutes}} for everything you have done.",
+ "law.guard.go": "To Ramiro's cell ({mins} min)",
+ "law.guard.lost": ["And don't come back!", "Off you go. I'm not running after you to the next valley.", "I'll remember that face."],
+ "law.pay.changed": "What you owe has changed: it is {n} coins now.",
+ "folk.guard.1": "I walk from one end of the street to the other. Some days that is all that happens.",
+ "folk.guard.2": "Ramiro has an office. I have a pair of boots and this armband.",
+ "folk.guard.3": "Keep your hands to yourself here and we will get along.",
+ "hamlet.trade.folk.got": ["A mule came over from {place} today with {want, lower}. No need to wait for the village.", "{place} sent us some {want, lower} this morning, straight from there."],
+ "hamlet.trade.folk.sold": ["We sold a load of {cheap, lower} to {place} today. It is nearer than the village.", "A mule left for {place} this morning with our {cheap, lower}."],
+ "coach.road": "Off you go: the road takes its time.",
+ "coach.tt.shared_road": "In a shared game the clock does not jump: the coach leaves now and the road takes a few seconds."
 }

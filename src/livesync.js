@@ -137,7 +137,7 @@ export const COLLECTIONS = {
   missions: { items: g => (g.missions ? g.missions.netItems() : new Map()), whole: (g, v) => new Map((Array.isArray(v) ? v : []).filter(j => typeof j?.id === 'string').map(({ id, ...o }) => [id, o])), apply: (g, ops) => g.missions?.netApply(ops), guestDrops: false, guestWrites: false },
   // (what each shop has bought lately, glut.js: each player writes only their own keys, so nothing is summed; only whoever runs
   // the world drops the old days. guardNew: a guest's new key is checked as well, not only its changes)
-  glut: { items: g => g.glut?.netItems() ?? new Map(), whole: (g, v) => g.glut?.wholeItems(v) ?? new Map(), apply: (g, ops) => g.glut?.netApply(ops), guestDrops: false, guardNew: true, guard: (g, id, f, v, pid) => !!g.glut?.guestKey(id, pid) },
+  glut: { items: g => g.glut?.netItems() ?? new Map(), whole: (g, v) => g.glut?.wholeItems(v) ?? new Map(), apply: (g, ops) => g.glut?.netApply(ops), guestDrops: false, guardNew: true, guard: (g, id, f, v, pid, el) => !!g.glut?.guestMay(id, f, v, pid, el) },
   farm: { items: g => g.ranch.farmItems(), whole: (g, v) => g.ranch.farmItems(v || {}), apply: (g, ops) => g.ranch.farmApply(ops), counters: { hay: [0, Infinity] }, guestDrops: true },
 };
 const OPS = new Set(['put', 'set', 'del', 'add', 'drop']);
