@@ -166,7 +166,13 @@ const ARM = { step: 0.5, r: 0.5, grow: 1.5, near: 4, far: 1.5, watch: 1.5, lens:
 // The ground straight under the arm on that grid (ARM.step m up to ARM.near, then ARM.far m), looked up once a frame for an arm
 // (from, dir) and shared by clearance and armWalk (armGm): at most n samples (DIST.max 46 m: 36)
 const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
-const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2 };
+// Riding, driving or sailing (shoulder; vehicles3d.js): where the pivot and the arm will be in s seconds, going and turning as
+// now, is looked at too (a sample every m along it, margin m over the ground), and the arm starts to come in towards that
+// (rate /s, never under min for it) before the dell's rim or the mesa's wall gets there, not all at once in one frame. Only
+// for ground over rise m higher than under the pivot (on the flat, looking up, nothing changes), and only from this speed
+// (m/s) or turn (rad/s)
+const AHEAD = { s: 0.8, margin: 0.4, rate: 5, min: 1.2, rise: 0.5, speed: 1.5, turn: 0.3, turnMax: 0.8, smooth: 10 };
+const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
 // after s seconds it is over (what is left then: under 1/40000 of it)
@@ -231,7 +237,7 @@ export class View3D {
     this.caves = new Map();       // escena de cueva → su vista
     this.cave = null;
     this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
-    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
+    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.armA = { x: NaN, z: NaN, yaw: 0, vx: 0, vz: 0, w: 0, c: 0, r: Infinity, t: 0, skip: false }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
     this.drawn = 0;   // fotogramas del mundo pintados (antes del primero, nada espera a sus programas: ver gate)
@@ -613,8 +619,7 @@ export class View3D {
     const pitch = Math.max(-0.55, Math.min(1.1, 0.12 - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
     const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : this.armReach(c.target, this.ray, Math.min(dist, this.shoulderReach(scene, c.target, this.ray, dist, inside, cave)), 0.25, 0.6);
-    c.shD ??= reach;
-    c.shD += (reach - c.shD) * (reach < c.shD ? 1 : ease(3));
+    c.shD = this.armEase(c.shD ?? reach, reach, !cave && !inside && !dive && (ride || p.boat || p.aboard) ? this.armAhead(c.target, CAM.yaw, pitch, dist, dt) : dist, ease);
     const cp = this.camera.position.copy(c.target).addScaledVector(this.ray, c.shD);
     if (!cave) cp.y = Math.max(cp.y, (ARM_GROUND ? this.camNear(cp.x, cp.z, ARM.r * Math.min(1, c.shD / ARM.grow)) : this.camGround(cp.x, cp.z)) + 0.25);
     if (inside) cp.y = Math.min(cp.y, feet + SH.ceiling);
@@ -638,16 +643,23 @@ export class View3D {
       const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
       this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
     }
-    const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin;
+    // (the ground: from the arm's grid, shared with the armReach that comes after, and looked up at each d only where that grid
+    // passes near it; armReach is the one that keeps off what falls between two of its samples)
+    const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin, grid = ARM_GROUND && !cave;
+    let i = 0, b = 0, fa = 0, fb = 0;
+    if (grid) { this.armGo(from, dir); fb = from.y - this.armGAt(0, from) - 0.22; }
     for (let d = 0.3; d <= max; d += 0.12) {
-      const q = this.probe.copy(from).addScaledVector(dir, d), g = cave ? null : this.camGround(q.x, q.z);
-      if (g !== null && q.y < g + 0.22) return Math.max(0.6, d - 0.15);
+      const q = this.probe.copy(from).addScaledVector(dir, d);
+      let g = null;
+      if (grid) while (d > b + 1e-9) { fa = fb; b = this.armGrid(++i); const w = this.probe3.copy(from).addScaledVector(dir, b); fb = w.y - this.armGAt(b, w) - 0.22; }
+      if (!cave && (!grid || fa < SH.watch || fb < SH.watch)) { g = this.camGround(q.x, q.z); if (q.y < g + 0.22) return Math.max(0.6, d - 0.15); }
       if (boxes) for (const h of boxes) if (h !== inside && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1 && q.y < h.top(q.x, q.z) + 0.3) return Math.max(0.5, d - M);
-      const g0 = g ?? 0;
       for (const c of this.shCols) {
+        if (!(c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12)) continue;
+        const g0 = cave ? 0 : (g ??= this.camGround(q.x, q.z));
         const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.over : c.low ? g0 + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
         if (q.y > top + 0.1 || (c.zmax !== undefined && q.y > g0 + c.zmax + 0.1) || (c.zmin !== undefined && q.y < g0 + c.zmin)) continue;   // (zmin, zmax: a storey's, world/storey.js)
-        if (c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12) return Math.max(0.5, d - M);
+        return Math.max(0.5, d - M);
       }
     }
     return max;
@@ -812,6 +824,8 @@ export class View3D {
   }
   // The ground round (x, z) for the camera: the highest camGround at it and r m away on the four sides (ARM)
   camNear(x, z, r) { return this.camRound(x, z, r, this.camGround(x, z)); }
+  // Where the camera's floor is at the end of an arm d m long: camNear, its sides growing with d as along the arm (ARM)
+  camFloor(x, z, d) { return ARM_GROUND ? this.camNear(x, z, ARM.r * Math.min(1, d / ARM.grow)) : this.camGround(x, z); }
   // (g: camGround at (x, z), already looked up)
   camRound(x, z, r, g) {
     return r > 0 ? Math.max(g, this.camGround(x + r, z), this.camGround(x - r, z), this.camGround(x, z + r), this.camGround(x, z - r)) : g;
@@ -828,6 +842,45 @@ export class View3D {
     C.n = ARM.keep; C.x = from.x; C.y = from.y; C.z = from.z; C.dx = dir.x; C.dy = dir.y; C.dz = dir.z;
     C.max = max; C.margin = margin; C.min = min; C.dive = !!this.diveCam; C.scene = this.camScene; C.reach = reach;
     return reach;
+  }
+  // How far the arm will be able to go AHEAD.s from now (from: the pivot; yaw, pitch: the arm's), or max: with nothing in the
+  // way then, going slowly, or just cut to somewhere else (looking back, another place: nothing to come in smoothly for)
+  armAhead(from, yaw, pitch, max, dt) {
+    if (!ARM_GROUND || dt <= 0) return max;
+    const A = this.armA, dx = from.x - A.x, dz = from.z - A.z, da = Math.atan2(Math.sin(yaw - A.yaw), Math.cos(yaw - A.yaw)), far = 60 * dt + 0.5;
+    A.x = from.x; A.z = from.z; A.yaw = yaw;
+    if (!(dx * dx + dz * dz < far * far) || Math.abs(da) > 0.4) { A.vx = A.vz = A.w = A.c = A.t = 0; return max; }
+    const k = Math.min(1, dt * AHEAD.smooth);
+    // (c: how fast its way bends, rad/s, from how far the smoothed way is behind the one gone now: round a bend the pivot does not go straight on)
+    A.c += (Math.atan2(A.vx * dz - A.vz * dx, A.vx * dx + A.vz * dz) * AHEAD.smooth - A.c) * k;
+    A.vx += (dx / dt - A.vx) * k; A.vz += (dz / dt - A.vz) * k; A.w += (da / dt - A.w) * k;
+    // (the shortest one found stays until the arm gets there, AHEAD.s later: a rim seen coming is not forgotten as the look
+    // ahead goes past it. Looked up every other frame)
+    A.t -= dt;
+    if ((A.skip = !A.skip) || (A.vx * A.vx + A.vz * A.vz < AHEAD.speed * AHEAD.speed && Math.abs(A.w) < AHEAD.turn)) return A.t > 0 ? Math.min(max, A.r) : max;
+    const r = this.armThen(from, yaw, pitch, max);
+    if (r < max && (A.t <= 0 || r <= A.r)) { A.r = r; A.t = AHEAD.s; }
+    return A.t > 0 ? Math.min(max, A.r) : max;
+  }
+  // (the look itself: how far the arm goes there, or max)
+  armThen(from, yaw, pitch, max) {
+    const A = this.armA;
+    // (the pivot as high over the ground there as it is here)
+    const b = Math.max(-AHEAD.turnMax, Math.min(AHEAD.turnMax, A.c * (AHEAD.s / 2 + 1 / AHEAD.smooth))), cb = Math.cos(b) * AHEAD.s, sb = Math.sin(b) * AHEAD.s;
+    const x = from.x + A.vx * cb - A.vz * sb, z = from.z + A.vx * sb + A.vz * cb, g0 = this.camGround(x, z), up = from.y - this.camGround(from.x, from.z);
+    const dir = dirOf(yaw + Math.max(-AHEAD.turnMax, Math.min(AHEAD.turnMax, A.w * AHEAD.s)), pitch, this.pdir);
+    let d0 = 0, f0 = up - AHEAD.margin;
+    if (f0 <= 0) return max;
+    while (d0 < max) {
+      const d = Math.min(max, d0 + 1), g = this.camGround(x + dir.x * d, z + dir.z * d), f = g0 + up + dir.y * d - g - AHEAD.margin;
+      if (f < 0) return g - g0 > AHEAD.rise ? Math.min(max, Math.max(AHEAD.min, d0 + (d - d0) * f0 / (f0 - f))) : max;
+      d0 = d; f0 = f;
+    }
+    return max;
+  }
+  // The arm's length D, this frame: never past reach (in at once), coming in smoothly towards ahead (armAhead), and back out slowly
+  armEase(D, reach, ahead, ease) {
+    return reach < D ? reach : ahead < D ? D + (ahead - D) * ease(AHEAD.rate) : D + (Math.min(reach, ahead) - D) * ease(3);
   }
   // The clearance d m along the arm: over camNear (sides) or over camGround straight down only (ARM)
   armF(from, dir, d, margin, sides) {
