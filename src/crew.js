@@ -97,6 +97,8 @@ export function arbitrateRowed(world, peer, k, ops, { edit = true, find = () => 
     out.ok.push(['boats', c, mooredOf(v[0], v[1], v[2], typeof v[3] === 'string' && RID.test(v[3]) ? v[3] : 0, by, kind, Number.isFinite(v[6]) ? v[6] : R.f)]);
     out.end.push(rid);
   }
+  // (taking it again and mooring it in one message: its record goes back as over, not as it was. Nobody would ever take it from there)
+  if (out.end.length) out.back = out.back.map(o => (o[0] === ROWED && out.end.includes(o[1]) ? [ROWED, o[1]] : o));
   return out;
 }
 // Pure: the moored boats a guest's changes of a chunk (ops) untie that are not there to untie in d, that chunk as whoever
@@ -494,7 +496,9 @@ export class Crew {
     this.tt = 0;
     if ((this.listT += 1) >= LIST_EVERY) this.dirty = true;
     if (!p.aboard) this.with = false; else if (!p.cartSeat && !this.with) this.with = !!this.recOf(p.aboard);
-    this.active();   // (does the host of now keep records? Remembered for when there is none)
+    // (does the host of now keep records? Remembered for when there is none. One that does not, a server from before that took
+    // the world over: the record goes, as it would stay there for good and leave a second boat the day that server is updated)
+    if (!this.active() && this.rid && L.joined && !L.cut && L.hostConn !== null) { this.endRec(this.rid); this.rid = this.src = null; }
     if (this.back && (this.decides() || (!L.cut && L.hostConn !== null))) { this.back = false; this.resume(); }
     if (this.rid && !p.boat) this.rid = this.src = null;   // (out of it some other way: whoever decides leaves it moored)
     // (rowing one with no record: from a save of before, or from playing alone)
@@ -518,16 +522,23 @@ export class Crew {
     this.src = { k, c: null, v: null, prev: null, rec: copy(rec) };
     this.setRec(k, this.rid, rec);
   }
+  // Does another record say it is the same moored boat as rid's? (two untied it at once, and the host that gave it to the other went)
+  rival(rid) {
+    const R = this.rec(rid);
+    return !!R?.r.b && this.list().some(e => e.rid !== rid && e.k === R.k && this.rec(e.rid)?.r.b === R.r.b);
+  }
   // (whoever decides) Who rows each one, and the ones nobody rows any more
   sweep() {
     const g = this.game, L = g.live, p = this.p;
     if (this.late) {   // (moored as a guest of somebody who went without answering: it stands)
-      const { rid, k, id } = this.late, B = g.world.delta(...xyOf(k))?.boats?.[id];
+      const { rid, k, id, untold } = this.late, D = g.world.delta(...xyOf(k)), B = D?.boats?.[id];
       this.late = null;
-      if (B?.[7] === rid) { B.length = 7; if (!B[5]) B.length = 5; else if (B[5] !== 'motor') B.length = 6; g.world.touch(...xyOf(k)); this.endRec(rid); }
+      if (B?.[7] === rid && untold && this.rival(rid)) { delete D.boats[id]; g.world.touch(...xyOf(k)); this.endRec(rid); }   // (that boat was another's)
+      else if (B?.[7] === rid) { B.length = 7; if (!B[5]) B.length = 5; else if (B[5] !== 'motor') B.length = 6; g.world.touch(...xyOf(k)); this.endRec(rid); }
     }
     // (rowing one that the host before this one had already left moored, or never heard of)
-    if (p.boat && !p.aboard && this.rid && !this.rec(this.rid)) { if (L.joined) this.over(); else this.rid = this.src = null; }
+    // (alone too, with the world somebody else ran last: it is moored in it, and keeping it as well would make two)
+    if (p.boat && !p.aboard && this.rid && !this.rec(this.rid)) { if (L.joined) this.over(); else this.off(null, true); }
     if (!this.list().length) return;
     for (const { rid } of [...this.list()]) {
       const r = this.rec(rid)?.r;
@@ -536,7 +547,10 @@ export class Crew {
         if (p.boat && !p.aboard && (this.rid === rid || !this.rid)) {
           if (!L.joined) { this.endRec(rid); this.rid = null; continue; }   // (alone: it goes in the player's save, as always)
           this.rid = rid; this.idle.delete(rid);
-          if (!this.ok) { this.askAgain(); this.ok = true; continue; }   // (asked of a host that went without answering: the others are told)
+          if (!this.ok) {   // (asked of a host that went without answering: the others are told, unless that host gave the same boat to another)
+            if (this.rival(rid)) { this.endRec(rid); this.lost([], [rid]); } else { this.askAgain(); this.ok = true; }
+            continue;
+          }
           delete r.nw;
           this.write(rid, p.x, p.y, this.turn(p), p.boatFuel, g.carry?.held);
           continue;
@@ -583,7 +597,7 @@ export class Crew {
     // (the passenger went on with it while this game was cut off: back aboard, beside them)
     if (R) {
       const d = this.driver(R.r.by), full = this.game.live.others.some(q => q.entity?.aboard === R.r.by);
-      if (d?.boat && !full) { p.boat = false; this.rid = this.src = null; Object.assign(p, { aboard: R.r.by, vx: 0, vy: 0 }); this.game.carry?.syncArms(); this.seat(p, d); }
+      if (d?.boat && !full) { p.boat = false; this.rid = this.src = null; Object.assign(p, { aboard: R.r.by, vx: 0, vy: 0 }); this.with = true; this.game.carry?.syncArms(); this.seat(p, d); }   // (with: it has a record, so it is not theirs too when the other gets off)
       else this.off(null);
       return;
     }
