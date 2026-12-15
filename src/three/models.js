@@ -1666,6 +1666,8 @@ function strongboxModel(m, open) {
 }
 BUILD.strongbox = m => strongboxModel(m, false);
 BUILD.strongbox_open = m => strongboxModel(m, true);
+// (the village's board, mailbox, street lamp, market stall and fountain, for whoever builds one: the same models)
+BUILD.notice_board = m => VILLAGE.board(m); BUILD.rural_mailbox = m => VILLAGE.mailbox(m); BUILD.street_lamp = m => VILLAGE.lamp(m); BUILD.market_stall = m => VILLAGE.stall(m); BUILD.plaza_fountain = m => VILLAGE.fountain(m);
 BUILD.wedding_arch = archModel; BUILD.ring = ringModel;   // (the wedding: wedding3d.js)
 // Bruno's anvil, by his forge in the village: on an oak stump, its horn to +x, the hammer on its face, the tongs against the
 // stump and the quench bucket beside it

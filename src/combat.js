@@ -118,7 +118,7 @@ export class Combat {
   // default: peaceful none, easy to 10, normal to 1, hard kills). cause: 'starved' | 'dehydrated' | 'drowned' (needs.*)
   hurt(dmg, cause, floor = this.diff.starve) {
     const g = this.game;
-    if (!(dmg > 0) || this.hp <= floor || g.dying) return false;
+    if (!this.survival || !(dmg > 0) || this.hp <= floor || g.dying) return false;   // (nothing hurts in creative nor as a spectator)
     this.wounds.hurtBy(cause, dmg, Math.max(0, floor) / HP_MAX);
     this.sync();
     Audio.noiseHit(200, 0.12, 0.3);
@@ -132,8 +132,12 @@ export class Combat {
     this.invuln = Math.max(0, this.invuln - dt);
     // En creativo y de espectador, ni hambre ni daño; en supervivencia, el hambre baja sola y cada poco se cura
     // (con el hambre a 18 o más) o duele el hambre (a 0: hasta medio corazón)
-    if (!this.survival) { if (this.hp < HP_MAX || this.hunger < HUNGER_MAX || this.wounds.list.length) { this.wounds.clear(); this.hp = HP_MAX; this.hunger = HUNGER_MAX; this.paint(); } }
-    else if (p && !g.busy) {
+    if (!this.survival) {
+      // (and what comes back is clean: no poisoning, cold, full bladder, stress nor pills left waiting. Weight and diet stay)
+      if (!this.cleared) { this.cleared = true; this.wounds.clear(); this.nutri.poison = null; this.hyg.clear(); this.mind.clear(); this.cold.clear(); this.med.clear(); }
+      if (this.hp < HP_MAX || this.hunger < HUNGER_MAX || this.wounds.list.length) { this.wounds.clear(); this.hp = HP_MAX; this.hunger = HUNGER_MAX; this.paint(); }
+    } else if (p && !g.busy) {
+      this.cleared = false;
       // (the cold makes you hungrier: body.factors.hunger, 1 unless it is cold, Plan E §2.4)
       this.exert(dt * EXHAUST / IDLE * (g.body?.factors.hunger ?? 1), true);
       // (con la poción de regeneración, medio corazón cada poco)

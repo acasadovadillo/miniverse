@@ -28,6 +28,8 @@ const SHOP_DYES = [0, 3, 4, 5, 8, 10, 14, 17];
 
 export function initShopUI(game, { onClose }) {
   let shop = null, tab = 'buy', note = '';
+  // (in creative everything is had for nothing, and nothing is sold: what one has never runs out)
+  const purse = () => (game.admin ? Infinity : game.money), pay = n => { if (!game.admin) game.addMoney(-n); };
   // (Rosa's discount, and the village's reputation: reputation.js; selling, the reputation only)
   const discount = id => (shop === 'rosa' && game.neighbors.flags.descuento ? 0.9 : 1) * (game.rep?.buyFactor() ?? 1) * (game.places?.shopFactor?.(shop, id) ?? 1);   // (a hamlet's own prices, and of that thing: explore.js, hamletlife.js)
   // (and never as much as the least it can be bought for at a stall, with your discounts: economy.js resaleCap; ?reventa=0, as before)
@@ -130,9 +132,9 @@ export function initShopUI(game, { onClose }) {
     const btns = document.createElement('div');
     btns.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
     for (const [label, fn, ok] of [
-      [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1, fitExtra())) fit = null; }, game.money >= price],
+      [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1, fitExtra())) fit = null; }, purse() >= price],
       // (and on at once: the new one, not a worn one of the same already in the bag)
-      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id, x = fitExtra(); if (!buy(id, price, 1, x)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil && q.color === x.color && q.fit === x.fit); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
+      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id, x = fitExtra(); if (!buy(id, price, 1, x)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil && q.color === x.color && q.fit === x.fit); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, purse() >= price],
       [t('shop.fit.back'), () => { fit = null; note = ''; }, true],
     ]) {
       const b = document.createElement('button');
@@ -160,9 +162,9 @@ export function initShopUI(game, { onClose }) {
         if (e.house) {   // (a house plan: bought once, laid out with B › Plans: houseplans.js)
           const bp = housePlan(e.house), has = game.houseplans.has(e.house), c = planCost(bp);
           row(footprintIcon(bp).toDataURL(), t(`plan.${e.house}`), has ? t('shop.plan.has') : t('shop.house.offer', { price, n: c.n, w: bp.w, h: bp.h }), [[has ? t('shop.plan.learned_btn') : t('shop.buy'), () => {
-            game.addMoney(-price); game.houseplans.learn(e.house);
+            pay(price); game.houseplans.learn(e.house);
             note = t('shop.house.learned', { plan: t(`plan.${e.house}`) }); Audio.unlock();
-          }, !has && game.money >= price]]);
+          }, !has && purse() >= price]]);
           continue;
         }
         if (e.animal) {
@@ -170,12 +172,12 @@ export function initShopUI(game, { onClose }) {
           row(animalIcon(e.animal), name, t('shop.animal.sub', { price, home: ITEMS[ANIMALS[e.animal].home] }), [[t('shop.buy'), () => {
             const why = game.ranch.add(e.animal);
             if (why) { note = why; Audio.error(); return; }
-            game.addMoney(-price); note = t('shop.animal.home', { name }); Audio.unlock();
-          }, game.money >= price]]);
+            pay(price); note = t('shop.animal.home', { name }); Audio.unlock();
+          }, purse() >= price]]);
           continue;
         }
         if (e.horse) {   // (a horse of a breed: its four bars; its coat and its name are asked once the window is closed)
-          const el = row(horseIconUrl(e.horse), t('horse.race.' + e.horse), t('shop.horse.sub', { price, what: t('horse.race.' + e.horse + '.desc') }), [[t('shop.buy'), () => { onClose(); shop = null; game.ranch.buyHorse(e.horse, price); }, game.money >= price]]);
+          const el = row(horseIconUrl(e.horse), t('horse.race.' + e.horse), t('shop.horse.sub', { price, what: t('horse.race.' + e.horse + '.desc') }), [[t('shop.buy'), () => { onClose(); shop = null; game.ranch.buyHorse(e.horse, game.admin ? 0 : price); }, purse() >= price]]);
           el.classList.add('horse');
           el.querySelector('div').insertAdjacentHTML('beforeend', statBars(raceStats(e.horse), 'small'));
           continue;
@@ -185,17 +187,17 @@ export function initShopUI(game, { onClose }) {
           const cost = fmt.list(d.cost.map(([m, n]) => t('shop.cost_part', { n, item: ITEMS[m] })));
           const offer = S ? t('shop.plan.offer_station', { price, cost, station: { name: S.name, g: S.fem ? 'f' : 'm' } }) : t('shop.plan.offer', { price, cost });
           row(itemIconUrl(e.plan), t('shop.plan.name', { item: d }), has ? t('shop.plan.has') : offer, [[has ? t('shop.plan.learned_btn') : t('shop.buy'), () => {
-            game.addMoney(-price); game.craft.learnPlan(e.plan);
+            pay(price); game.craft.learnPlan(e.plan);
             note = t('shop.plan.learned', { item: d }); Audio.unlock();
-          }, !has && game.money >= price]]);
+          }, !has && purse() >= price]]);
           continue;
         }
         if (e.refill) {   // (an empty one (refill) filled again (gives): shown only with one in the bag; one or all of them)
           const n = game.inv.count(e.refill);
           if (!n) continue;
           row(itemIconUrl(e.gives), t('shop.refill.name', { item: ITEMS[e.gives] }), t('shop.refill.offer', { price, item: ITEMS[e.refill], n }), [
-            [t('shop.refill.btn'), () => refill(e, price, 1), game.money >= price],
-            [t('shop.sell_all'), () => refill(e, price, Math.min(n, Math.floor(game.money / price))), n > 1 && game.money >= price * 2],
+            [t('shop.refill.btn'), () => refill(e, price, 1), purse() >= price],
+            [t('shop.sell_all'), () => refill(e, price, Math.min(n, Math.floor(purse() / price))), n > 1 && purse() >= price * 2],
           ]);
           continue;
         }
@@ -204,8 +206,8 @@ export function initShopUI(game, { onClose }) {
         row(itemIconUrl(e.id), def.name, `${price} 🪙${few} · ${clothes ? `${clothes} · ` : ''}${def.desc}`, [   // (what it does first: the line is cut when long)
           // (a garment, not a bag: tried on first, the fitting above)
           ...(CLOTHES_ON && def.wear && !def.bag && !def.hung ? [[t('shop.fit.try'), () => tryOn(e.id, price), true]] : []),
-          [t('shop.buy'), () => buy(e.id, price, 1), game.money >= price && left >= 1],
-          ['×5', () => buy(e.id, price, 5), left >= 5 && game.money >= price * 5 && def.stack > 1],
+          [t('shop.buy'), () => buy(e.id, price, 1), purse() >= price && left >= 1],
+          ['×5', () => buy(e.id, price, 5), left >= 5 && purse() >= price * 5 && def.stack > 1],
         ]);
       }
     } else {
@@ -240,9 +242,9 @@ export function initShopUI(game, { onClose }) {
   }
   // (true: bought)
   function buy(id, price, n, extra) {
-    if (game.money < price * n || stockLeft(game, shop, id) < n) return false;
+    if (purse() < price * n || stockLeft(game, shop, id) < n) return false;
     if (game.inv.room(id) < n) { note = t('shop.refill.no_room'); Audio.error(); return false; }
-    game.addMoney(-price * n);
+    pay(price * n);
     game.inv.add(id, n, extra);
     bought(game, shop, id, n);
     note = t('shop.bought', { n, item: ITEMS[id] });
@@ -252,16 +254,18 @@ export function initShopUI(game, { onClose }) {
   // n empty ones (e.refill) given in and as many full ones (e.gives) back
   function refill(e, price, n) {
     n = Math.min(n, game.inv.count(e.refill));
-    if (n < 1 || game.money < price * n) return;
+    if (n < 1 || purse() < price * n) return;
     game.inv.remove(e.refill, n);
     const left = game.inv.add(e.gives, n);
     if (left) { game.inv.remove(e.gives, n - left); game.inv.add(e.refill, n); note = t('shop.refill.no_room'); Audio.error(); return; }
-    game.addMoney(-price * n);
+    pay(price * n);
     note = t('shop.refill.done', { n, item: ITEMS[e.gives] });
     Audio.pickup();
   }
+  const noSale = () => { if (game.admin) { note = t('shop.creative_no_sale'); Audio.error(); } return game.admin; };
   // (of that stack and no other: another day's, or a trophy, is worth something else)
   function sellStack(s, n, p) {
+    if (noSale()) return;
     const i = game.inv.slots.indexOf(s);
     if (i < 0 || s.n < n) return;
     if (s.tr) game.gossip?.news('big_catch', shop, s.id);   // (a trophy: whoever buys it tells it)
@@ -270,6 +274,7 @@ export function initShopUI(game, { onClose }) {
     sold(id, n, p);
   }
   function sell(id, n, p) {
+    if (noSale()) return;
     game.inv.remove(id, n);
     sold(id, n, p);
   }

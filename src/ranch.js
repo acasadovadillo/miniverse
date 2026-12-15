@@ -1209,6 +1209,7 @@ export class Ranch {
   spillOf(o) {
     const d = this.world.delta(Math.floor(o.tile[0] / CHUNK), Math.floor(o.tile[1] / CHUNK)), k = `${o.tile[0]},${o.tile[1]}`, pile = Math.floor(d?.manure?.[k] || 0);
     if (o.placed === 'compost_bin' && d?.compost?.[k]) { const c = compostAt(d.compost[k], this.today); return c.ready ? ['abono', COMPOST.gives] : c.units ? ['fibra', c.units] : null; }
+    if (o.placed === 'incubadora' && ITEMS[d?.incub?.[k]?.id]) return [d.incub[k].id, 1];   // (the egg in it: it starts again in another one)
     if (o.placed === 'scarecrow' && ITEMS[d?.garb?.[k]?.id]) { const { id, ...extra } = d.garb[k]; return [id, 1, extra]; }
     return HEAP_AT[o.placed] && pile >= 1 ? ['manure', pile] : null;
   }

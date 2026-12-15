@@ -29,7 +29,7 @@ import { HP_MAX, HUNGER_MAX } from '../combat.js';
 import { THIRST_MAX, STAMINA_MAX, REST_MAX } from '../needs.js';
 import { apagada } from '../opciones.js';
 import { showKey } from '../keymap.js';
-import { keyProse } from './keytexts.js';
+import { keyProse, slotWord } from './keytexts.js';
 import { LOW } from './needsbar.js';
 import { STAM_MAX, levelOf } from '../horse.js';
 import { shopHours } from '../routines.js';

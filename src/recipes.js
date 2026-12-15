@@ -105,6 +105,12 @@ export const RECIPES = [
   R('banco', 'timber_bridge', 1, [['tablas', 20], ['madera', 10]]),
   R('cantero', 'stone_bridge', 1, [['piedra', 90]]),
   R('cantero', 'bell_frame', 1, [['piedra', 20], ['lingote_cobre', 4], ['tablas', 2]]),
+  // (the village's plaza and market)
+  R('banco', 'notice_board', 1, [['tablas', 8], ['carbon', 1]]),
+  R('yunque', 'rural_mailbox', 1, [['lingote_hierro', 1], ['tablas', 2]]),
+  R('yunque', 'street_lamp', 1, [['lingote_hierro', 3], ['piedra', 2], ['glass', 1]]),
+  R('banco', 'market_stall', 1, [['tablas', 16], ['tela', 3], ['cuerda', 1]]),
+  R('cantero', 'plaza_fountain', 1, [['piedra', 60], ['lingote_cobre', 2]]),
   R('banco', 'net_rack', 1, [['tablas', 3], ['cuerda', 4]]),
   R('banco', 'fish_rack', 1, [['tablas', 3], ['cuerda', 2]]),
   R('banco', 'hide_rack', 1, [['tablas', 2], ['cuerda', 2], ['cuero', 1]]),

@@ -331,7 +331,7 @@ export class Family {
     if (out && late && !s.late) { s.late = 1; say('curfew.kid', '#e8e0ff'); }
     if (out && late && past >= 0.5 && !s.seen) {
       const seen = (g.stealth?.watchers?.() || []).some(([, n]) => Math.hypot(dxOf(n.x, e.x), n.y - e.y) < 15);
-      if (seen) { s.seen = 1; g.reputation?.change?.(-3, 'curfew'); say('curfew.seen', '#ffb08a'); }
+      if (seen) { s.seen = 1; g.rep?.change(-3, 'curfew'); say('curfew.seen', '#ffb08a'); }
     }
     if (!out && s.late && !s.home) { s.home = 1; say('curfew.home', '#c8f0c8'); }
   }
