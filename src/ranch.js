@@ -65,6 +65,8 @@ const SPEED = { gallina: 1.1, pato: 0.9, conejo: 1.3, cerdo: 0.8, cabra: 1, caba
 const HEEL = { BACK: 1.5, NEAR: 0.6, SLOW: 0.6 }, POINT = { R: 40, EVERY: 2, FOR: 4, REST: 6, LEASH: 12 };
 // Searching a trail (Plan R3-4 §3.10, huntcode.js): its speed, and it waits when its owner falls this far behind
 const SEARCH = { SPEED: 1.9, WAIT: 15 };
+// Running after a rabbit or a gull (chase): how near its owner it starts (m) and how far it goes from them, how long, and s until the next
+const CHASE = { NEAR: 8, LEASH: 13, FOR: 4, REST: 25 };
 const AIR = { x: 1, y: 0, th: false };
 const RUN = { perro: 4.2, gato: 2.6, caballo: 5 };   // corriendo (siguiendo a su dueño o al llamarlo)
 // A called horse (Plan F §1.3): its speed by level (always faster than a player who walks, 3.2, so it catches up), slower for
@@ -709,6 +711,7 @@ export class Ranch {
       const d = Math.hypot(owner.x - a.x, owner.y - a.y);
       if (a.search && this.searchTrail(a, owner, d, dt)) return;
       if (this.stalk(a, owner, d, dt)) return;
+      if (this.chase(a, owner, d, dt)) return;
       // (se había quedado atrás: aparece corriendo; si su dueño nada, no: los perros no nadan, lo espera en la orilla)
       if (d > 16) { if (!owner.swim && !this.world.blocked(owner.x - 1, owner.y - 1)) { a.x = a.tx = owner.x - 1; a.y = a.ty = owner.y - 1; } else a.vx = a.vy = 0; return; }
       if (d > 2.2) { a.go(owner.x - 0.8, owner.y - 0.8); a.walk(dt, this.world, d > 5 ? RUN.perro * (owner.mount ? 1.4 : 1) : SPEED.perro * 1.8); }
@@ -793,6 +796,25 @@ export class Ranch {
       if (d < bd && d > 2 && downwind(A.x, A.y, dx, dy, d)) { bd = d; best = w; }
     }
     return best;
+  }
+  // Out for a walk, a rabbit or a gull on the sand near it (fauna2.js): it barks and runs after it a few seconds, never far from
+  // its owner, and comes back (they are faster: it never gets one). true: that is what it does now
+  chase(a, owner, d, dt) {
+    const g = this.game, F = g.fauna2, now = g.time, C = a.quarry;
+    if (!F) return false;
+    if (C) {
+      if (now < a.quarryTill && d < CHASE.LEASH && !owner.mount && !(a.stuck > 0.5) && F.chased(C)) { a.go(a.x + dxOf(C.x, a.x), C.y); a.walk(dt, this.world, RUN.perro); return true; }
+      a.quarry = null; a.stuck = 0; a.quarryNext = now + CHASE.REST * (1 + Math.random());
+      return false;
+    }
+    if ((a.quarryT = (a.quarryT || 0) - dt) > 0) return false;
+    a.quarryT = 0.5;
+    if (now < (a.quarryNext || 0) || d > CHASE.NEAR || owner.mount || owner.swim || owner.boat) return false;
+    const q = F.quarry(a.x, a.y);
+    if (!q) return false;
+    a.quarry = q; a.quarryTill = now + CHASE.FOR; a.stuck = 0;
+    if ((this.barked || 0) < now) { this.barked = now + 6; g.wildlife?.noise(a.x, a.y, EVENT.bark); if (g.player && Math.hypot(g.player.x - a.x, g.player.y - a.y) < 20) Audio.bark(); }
+    return true;
   }
   // Lo que hace el perro de paseo: escarbar una vez al día (sale algo), y ladrar a los animales salvajes
   dogChores(a, owner, dt) {
