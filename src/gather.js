@@ -294,19 +294,21 @@ export class Gathering {
       if (d.ttl && d.t > d.ttl) { this.drops.splice(i, 1); if (d.ph) disturb(g, d); continue; }   // (lo que se suelta al morir dura un rato)
       if (!p || d.scene !== g.scene || g.gamemode === 'spectator') continue;   // (el espectador no recoge)
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy);
-      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back || (DROP_PHYS_ON && p.crouch)) && ITEMS[d.id] && g.live.mayTake(d) && (!DROP_PHYS_ON || this.fits(d, dist))) {   // (soltarfisica: the ball you kick about is picked up crouching; what does not fit stays where it lies)   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
+      let fit = true;
+      if (d.t > 0.45 && dist < 1.8 && (d.id !== 'pelota' || d.back || (DROP_PHYS_ON && p.crouch)) && ITEMS[d.id] && g.live.mayTake(d) && (fit = this.fits(d, dist))) {   // (soltarfisica: the ball you kick about is picked up crouching; what does not fit stays where it lies)   // (la pelota lanzada es para el perro; lo de una versión más nueva, sin ITEMS, se queda en el suelo)
         if (dist < 0.35) {
           // (playing together, whoever runs the world says how many are yours: it stays at your feet until it answers, live.js grab)
-          if (g.live.asks(d)) { const n = Math.min(d.count || 1, g.inv.room(d.id)); if (n > 0) g.live.grab(d, n); d.x = p.x; d.y = p.y; continue; }
+          if (g.live.asks(d)) { const n = Math.min(d.count || 1, g.inv.room(d.id)); if (n > 0) { g.live.grab(d, n); d.x = p.x; d.y = p.y; } else d.full = g.inv.v; continue; }
           const n = d.count || 1, left = g.inv.add(d.id, n, d.extra);
           for (let k = left; k < n; k++) this.collected(d.id);
           if (left === 0) { this.drops.splice(i, 1); g.live.taken(d); if (d.ph) disturb(g, d); } else if (left < n) { d.count = left; g.live.taken(d, left); }   // (part of it: the others see what is left)
+          if (left > 0) d.full = g.inv.v;
           continue;
         }
         const sp = Math.min(dist, 7 * dt);
         d.x += (dx / dist) * sp; d.y += (dy / dist) * sp;
         if (d.ph) dropWake(d);   // (pulled off a table: it falls)
-      } else if (DROP_PHYS_ON && dist < 1) shove(g, d);   // (not for you, or not yet: it is pushed along; dropphysics.js)
+      } else if (DROP_PHYS_ON && dist < 1 && fit) shove(g, d);   // (not for you, or not yet: it is pushed along; dropphysics.js. What does not fit is stepped over: it would go along with you)
     }
     if (DROP_PHYS_ON) sendMoves(g, dt);
     // Los objetos recogidos seguidos se juntan en un solo texto ("+4 Madera")
@@ -324,16 +326,20 @@ export class Gathering {
     this.parts = this.parts.filter(q => q.t < q.life);
   }
 
-  // Does one of it fit in what you carry? Asked of what is near only, a few times a second of each kind; at your
-  // feet it is tried once a second anyway (a full stack of its own colour may take it)
+  // Does it fit in what you carry? Asked of what is near only, a few times a second of each kind. Only as many as there is room
+  // for come to you (coming: those on their way this frame); the rest stay where they fell. At your feet it is tried anyway (a
+  // full stack of its own colour may take it), and what was tried and left (full: the inventory's v then) is not tried again
+  // until something changes in what you carry: so nothing goes after you. Also with everything infinite, whose bag fills up too
   fits(d, dist) {
-    const g = this.game, F = (this.fitN ||= new Map()), now = g.time;
-    if (g.inv.infinite || !g.inv.room) return true;
+    const g = this.game, F = (this.fitN ||= new Map()), now = g.time, inv = g.inv;
+    if (!inv.room) return true;
+    if (d.full === inv.v) return false;
     let f = F.get(d.id);
-    if (!f) F.set(d.id, f = { at: -1, ok: true, tried: -9 });
-    if (!(now - f.at < 0.25 && now >= f.at)) { f.at = now; f.ok = g.inv.room(d.id) > 0; }
-    if (f.ok) return true;
-    if (dist < 0.35 && !(now - f.tried < 1 && now >= f.tried)) { f.tried = now; return true; }
+    if (!f) F.set(d.id, f = { at: -1, v: -1, room: 0, tried: -9, frame: -1, coming: 0 });
+    if (f.v !== inv.v || !(now - f.at < 0.25 && now >= f.at)) { f.at = now; f.v = inv.v; f.room = inv.room(d.id); }
+    if (f.frame !== now) { f.frame = now; f.coming = 0; }
+    if (f.coming < f.room) { f.coming += d.count || 1; return true; }
+    if (f.room <= 0 && dist < 0.35 && !(now - f.tried < 1 && now >= f.tried)) { f.tried = now; return true; }
     return false;
   }
   collected(id) {
