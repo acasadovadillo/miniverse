@@ -1235,6 +1235,7 @@ export class Game {
     // (from a neighbor's house the village notices; taking again what you had given back costs again: reputation.js.
     // Here and not only in B › Remove, so picking it up with X or moving it with B › Move counts the same)
     if (W) this.rep?.taken(o.layer, o.tile[0], o.tile[1], own, id);
+    if (W && isPump(o.placed)) this.fuelPump?.lifted(o.tile);   // (its income goes with it when it is put down again: fuelpump.js)
     Audio.pickup();
     this.bend();
     return true;

@@ -7508,5 +7508,6 @@
  "zones.broke_arm_kick": "Tienes el brazo roto: entablíllalo (O). Con él ni puñetazos ni herramientas de dos manos; puedes seguir dando patadas ({key})",
  "fish.tug.ease": "¡Suelta: el sedal va a partirse!",
  "fish.tug.reel": "Demasiado flojo: recoge",
- "fish.tug.run": "Está tirando: afloja"
+ "fish.tug.run": "Está tirando: afloja",
+ "build.why.canopy_roof": "La marquesina cortaría un tejado: apártala de la casa"
 }

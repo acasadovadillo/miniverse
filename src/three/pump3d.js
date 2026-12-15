@@ -10,6 +10,7 @@ import { mat } from './geo.js';
 import { apagado } from '../arte.js';
 import { t, fmt, onLangChange } from '../i18n.js';
 import { FUEL_LITRE } from '../prices.js';
+import { CANOPY } from '../world/fit.js';
 
 const B = { w: 0.22, d: 0.16, y0: 0.3, y1: 1.42 };   // (the body: half width, half depth, its foot and its shoulders)
 const SIGN = { w: 0.185, y0: 0.94, y1: 1.36, W: 384, H: 448 };
@@ -90,7 +91,7 @@ export function fuelPump(m) {
 // vehicle stops with its filler cap by the hose: two steel beams under a deck of sheet metal, its edge a deep fascia painted as
 // the pump, with a cream band. The roof goes into the drawing only (B(...).box, not m.box): it flies over the tiles round it and
 // over the vehicles, so what is bumped into, and what keeps other things off, is the island and the column (m.solids)
-const CAN = { x: 2.3, z0: -1.0, z1: 4.6, y: 4.1, deck: 0.08, fascia: 0.42, col: 0.11, cz: -0.34 };
+const CAN = { ...CANOPY, y: 4.1, deck: 0.08, fascia: 0.42, col: 0.11, cz: -0.34 };
 export function fuelStation(m) {
   fuelPump(m);
   const { x, z0, z1, y, deck, fascia, col, cz } = CAN, s = { s: 0.5 };
@@ -110,4 +111,10 @@ export function fuelStation(m) {
   }
   // (the roof over the deck, a shade darker: the paint's)
   P.box(-x, f1 - 0.02, z0, x, f1, z1, s);
+  // its lamp: two long tubes in a tray under the deck, between the beams, over the bay. Lit at night with the street lamps (the
+  // shared 'lamp' material, world3d.js), one source among those that share the engine's six lights, and its puddle (glow.js)
+  const L0 = 0.35, L1 = 3.45;
+  C.box(-0.2, y - 0.05, L0 - 0.06, 0.2, y, L1 + 0.06, s);
+  for (const k of [-1, 1]) m.B('lamp').box(k * 0.1 - 0.035, y - 0.11, L0, k * 0.1 + 0.035, y - 0.05, L1, s);
+  m.light(0, y - 0.3, (L0 + L1) / 2, { color: '#ffd9a0', intensity: 5, range: 10, pool: 3 });
 }

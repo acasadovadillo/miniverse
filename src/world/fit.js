@@ -7,6 +7,9 @@
 
 // Las cajas de cada modelo en sus coordenadas ([x0, y0, z0, x1, y1, z1]): las pone el dibujo al cargar
 export const SOLIDS = { of: null };
+// The petrol station's canopy over the ground, from its pump (x: its half width; z: its back and its front): drawn by
+// three/pump3d.js, and kept off the roofs by scenes.js fitFree (it is not in its boxes: one walks and parks under it)
+export const CANOPY = { x: 2.3, z0: -1.0, z1: 4.6 };
 const FALLBACK = [[-0.45, 0, -0.45, 0.45, 1, 0.45]];
 export const solidsOf = name => SOLIDS.of?.(name) || FALLBACK;
 // Todas sus cajas, también las de un modelo con muchas piezas (para lo que vuela: ver shots.js)

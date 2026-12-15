@@ -21,7 +21,8 @@
 //     The stations and pumps a player builds are written in their own save (owned: their tiles, at most OWN_MAX); each day that
 //     passes, the neighbours' vehicles fill up at each one still standing there and its owner gets the margin on what they
 //     bought (SALES: a few dozen litres; a bare pump, half): a small income, no record in the world, so a guest keeps it in
-//     their save and the host's world is untouched (a station moved or taken down is simply not found, and earns nothing).
+//     their save and the host's world is untouched. Taken up, its tile leaves the list (lifted), and put down somewhere else the
+//     new one goes in (placed): moved as often as one likes it still earns, and takes one place in the list.
 // Costs nothing while nobody pumps (update returns at once); nothing is drawn but the pumps themselves.
 import { t, fmt } from './i18n.js';
 import { hud } from './ui/hud.js';
@@ -86,7 +87,21 @@ export class FuelPump {
   placed(tile) {
     if (!STATIONS_ON || !Array.isArray(tile)) return;
     const k = `${tile[0]},${tile[1]}`;
-    if (!this.owned.includes(k)) this.owned = [...this.owned, k].slice(-OWN_MAX);
+    if (this.owned.includes(k)) return;
+    const own = [...this.owned, k];
+    // (over the most: first out, a tile with no pump on it any more, as the ones moved in older saves left behind; else the oldest)
+    if (own.length > OWN_MAX) own.splice(Math.max(0, this.owned.findIndex(q => !this.standing(q))), 1);
+    this.owned = own;
+  }
+  // One taken up, to move it or for good (game.js pickUp): its old tile earns no more
+  lifted(tile) {
+    const k = `${tile[0]},${tile[1]}`;
+    if (this.owned.includes(k)) this.owned = this.owned.filter(q => q !== k);
+  }
+  // The pump or station a player built standing on a tile ('x,y'), or null
+  standing(k) {
+    const [tx, ty] = k.split(',').map(Number), o = this.game.world?.placedObjectAt?.(tx, ty);
+    return o && !o.fixed && !o.unknown && isPump(o.placed) ? o : null;
   }
   // A day passed (time.js): the neighbours filled up at each of ours still standing, and its owner got the margin
   onDay(day) {
@@ -94,8 +109,8 @@ export class FuelPump {
     if (!STATIONS_ON || !this.owned.length || !W?.placedObjectAt) return;
     let cents = 0, l = 0;
     for (const k of this.owned) {
-      const [tx, ty] = k.split(',').map(Number), o = W.placedObjectAt(tx, ty);
-      if (!o || o.fixed || o.unknown || !isPump(o.placed)) continue;
+      const [tx, ty] = k.split(',').map(Number), o = this.standing(k);
+      if (!o) continue;
       const fuel = ihash(tx, ty, day) < 0.6 ? 'diesel' : 'petrol', part = o.placed === STATION_ID ? 1 : SALES.pump;
       const cl = Math.round((SALES.min + ihash(ty, tx, day) * (SALES.max - SALES.min)) * part) * 100;
       l += cl / 100; cents += fuelCents(fuel, cl) * SALES.margin;

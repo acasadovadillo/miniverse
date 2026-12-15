@@ -7157,5 +7157,6 @@
  "zones.broke_arm_kick": "Your arm is broken: splint it (O). No punches with it, nor tools for two hands; you can still kick ({key})",
  "fish.tug.ease": "Let go: the line is about to snap!",
  "fish.tug.reel": "Too slack: reel in",
- "fish.tug.run": "It's running: ease off"
+ "fish.tug.run": "It's running: ease off",
+ "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house"
 }
