@@ -131,7 +131,9 @@ float pointRoomK( const in int i, const in vec3 p ) {
 
 const ROOM_EVERY = 250;   // ms (see lightBoxes)
 const SWIM_EYE = 0.7;   // (ver feetY)
-const FAR = 420;        // (how far the camera sees, as made: under the water, only to the end of the fog)
+// How far the camera sees: 420 m as made, with Ajustes' view distance (Near 320, Far 525: always past where the haze closes and
+// the landmarks over it, landmarks3d.js lmFar × 2.1); under the water, only to the end of the fog
+const farPlane = () => Math.max(320, 420 * GFX.viewK);
 // Diving (docs/planes/gta/PLAN-D-barras-buceo.md §4.3; ?buceo=0 turns it off: no underwater camera, as before). With the
 // head under the water (p.headUnder, entities.js), the camera follows the diver close and level; with the camera itself
 // under it, the view goes under (updateUnder): murk fog and background, no sky, less sun, caustics on the bed, everything
@@ -165,6 +167,7 @@ const ARM_GROUND = !apagada('relieve');
 const ARM = { step: 0.5, r: 0.5, grow: 1.5, near: 4, far: 1.5, watch: 1.5, lens: 1, still: 0.03, turn: Math.cos(0.5 * Math.PI / 180), keep: 8 };
 // The ground straight under the arm on that grid (ARM.step m up to ARM.near, then ARM.far m), looked up once a frame for an arm
 // (from, dir) and shared by clearance and armWalk (armGm): at most n samples (DIST.max 46 m: 36)
+const CAM_TILES = 128;   // (camGround's tiles kept for a frame, by a hash of their place: a power of 2)
 const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
 // Riding, driving or sailing (shoulder; vehicles3d.js): where the pivot and the arm will be in s seconds, going and turning as
 // now, is looked at too (a sample every m along it, margin m over the ground), and the arm starts to come in towards that
@@ -237,7 +240,7 @@ export class View3D {
     this.caves = new Map();       // escena de cueva → su vista
     this.cave = null;
     this.cam = { target: new THREE.Vector3(CENTER.x, 0, CENTER.y), vel: 0, pvel: 0, zvel: 0, pitchNow: null, distNow: null, low: 0 };
-    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.armA = { x: NaN, z: NaN, yaw: 0, vx: 0, vz: 0, w: 0, c: 0, r: Infinity, t: 0, skip: false }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
+    this.ray = new THREE.Vector3(); this.probe = new THREE.Vector3(); this.probe2 = new THREE.Vector3(); this.probe3 = new THREE.Vector3(); this.pdir = new THREE.Vector3(); this.armC = { n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, margin: 0, min: 0, dive: false, scene: null, reach: 0 }; this.armGm = { s: 1, x: NaN, y: 0, z: 0, dx: 0, dy: 0, dz: 0, dive: false, scene: null, g: new Float64Array(ARM_G.n), at: new Int32Array(ARM_G.n) }; this.camT = { s: 1, scene: null, digV: undefined, terrain: null, looks: 0, at: new Int32Array(CAM_TILES), x: new Int32Array(CAM_TILES), z: new Int32Array(CAM_TILES), kind: new Uint8Array(CAM_TILES), v: new Float64Array(CAM_TILES * 6) }; this.armA = { x: NaN, z: NaN, yaw: 0, vx: 0, vz: 0, w: 0, c: 0, r: Infinity, t: 0, skip: false }; this.clC = [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, max: 0, inside: null, houses: false, block: false, dive: false, scene: null, reach: 0, blocked: false, ground: false })); this.clR = { reach: 0, blocked: false, ground: false }; this.from = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.frames = 0; this.acc = 0;
     this.drawn = 0;   // fotogramas del mundo pintados (antes del primero, nada espera a sus programas: ver gate)
@@ -487,7 +490,7 @@ export class View3D {
   }
   updateCamera(game, scene, dt, ease) {
     const c = this.cam;
-    this.armGm.s++;   // (the arm's ground samples: looked up again each frame)
+    this.armGm.s++; this.camT.s++;   // (the arm's ground samples and the tiles under them: looked up again each frame)
     // Giro, inclinación y zoom: aceleran y frenan suave
     c.vel += (CAM.turn * 2.1 - c.vel) * Math.min(1, dt * (CAM.turn ? 5 : 7));
     c.pvel += (CAM.tilt * 0.75 - c.pvel) * Math.min(1, dt * (CAM.tilt ? 5 : 7));
@@ -878,6 +881,9 @@ export class View3D {
     }
     return max;
   }
+  // How far the arm goes over the ground alone, now (armWalk), never kept: asked for another pitch than the arm's own
+  // (vehicles3d.js, the chase camera rising over a rim)
+  armOver(from, dir, max, margin, min) { return ARM_GROUND ? this.armWalk(from, dir, max, margin, min) : max; }
   // The arm's length D, this frame: never past reach (in at once), coming in smoothly towards ahead (armAhead), and back out slowly
   armEase(D, reach, ahead, ease) {
     return reach < D ? reach : ahead < D ? D + (ahead - D) * ease(AHEAD.rate) : D + (Math.min(reach, ahead) - D) * ease(3);
@@ -920,12 +926,27 @@ export class View3D {
   }
   // El suelo para la cámara: el natural (el de la malla) o, en lo cavado y en la tierra apilada, el de esa casilla (llano). Con
   // el natural, en un hoyo el aire de encima contaba como tierra: la cámara se pegaba al jugador o se subía al borde
+  // (asked by tile, not by point: the arm's samples and the four probes round each fall on a few tiles, and each tile is looked
+  // up once a frame, camT; the height at the point is then heightAt's own sum, so the same to the last bit)
   camGround(x, z) {
-    const S = this.camScene, D = S?.digH?.(Math.floor(x), Math.floor(z));
-    // (en lo cavado con agua, el agua: la cámara no se mete bajo ella, como en el agua de verdad)
-    if (D !== null && D !== undefined) return D < WATER_Y && S.floodAt?.(Math.floor(x), Math.floor(z)) !== undefined ? WATER_Y : D;
+    const tx = Math.floor(x), tz = Math.floor(z), T = this.camT, i = (Math.imul(tx, 73856093) ^ Math.imul(tz, 19349663)) & (CAM_TILES - 1), S = this.camScene;
+    if (T.scene !== S || T.digV !== S?.digV || T.terrain !== this.terrain) { T.scene = S; T.digV = S?.digV; T.terrain = this.terrain; T.s++; }
+    const o = i * 6, V = T.v;
+    if (T.at[i] !== T.s || T.x[i] !== tx || T.z[i] !== tz) {
+      T.at[i] = T.s; T.x[i] = tx; T.z[i] = tz; T.looks++;
+      const D = S?.digH?.(tx, tz);
+      // (en lo cavado con agua, el agua: la cámara no se mete bajo ella, como en el agua de verdad)
+      if (D !== null && D !== undefined) { T.kind[i] = 1; V[o] = D < WATER_Y && S.floodAt?.(tx, tz) !== undefined ? WATER_Y : D; }
+      else T.kind[i] = this.terrain.tileAt?.(tx, tz, V, o) ? 2 : 0;
+    }
+    if (T.kind[i] === 1) return V[o];
+    let h;
+    if (T.kind[i] === 2) {
+      const fu = x - V[o] - (tx - V[o]), fv = z - V[o + 1] - (tz - V[o + 1]), a = V[o + 2], b = V[o + 3], c = V[o + 4], d = V[o + 5];
+      h = fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
+    } else h = this.terrain.heightAt(x, z);
     // (el agua, como el suelo: la cámara no se mete bajo ella; buceando, sí: el suelo es el fondo)
-    return this.diveCam ? this.terrain.heightAt(x, z) : Math.max(this.terrain.heightAt(x, z), WATER_Y);
+    return this.diveCam ? h : Math.max(h, WATER_Y);
   }
   // The bed under (x, y) as drawn (the mesh), for what goes on it: dive.js reach, seabed3d.js
   bedY(x, y) { return this.terrain.heightAt(x, y); }
@@ -1126,7 +1147,8 @@ export class View3D {
       try { Audio.muffle(false); } catch {}
     }
     this.uwK = 0; this.underLight = 1;
-    if (this.camera.far !== FAR) { this.camera.far = FAR; this.camera.updateProjectionMatrix(); }
+    const far = farPlane();
+    if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
   }
   updateUnder(game, scene, cave, dt) {
     const cp = this.camera.position;
@@ -1142,7 +1164,8 @@ export class View3D {
     const k0 = this.uwK || 0, k = (this.uwK = k0 + ((under ? 1 : 0) - k0) * Math.min(1, dt / UW_EASE));
     if (!under && k < 0.003) {
       this.uwK = 0; this.underLight = 1;
-      if (this.camera.far !== FAR) { this.camera.far = FAR; this.camera.updateProjectionMatrix(); }
+      const far = farPlane();
+      if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
       return;
     }
     const depth = (this.uwDepth = Math.max(0, WATER_Y - cp.y)), now = performance.now();
@@ -1165,7 +1188,7 @@ export class View3D {
     const fog = this.scene.fog;
     fog.color.lerp(UW_OUT, k); fog.near += (0.5 - fog.near) * k; fog.far += (far - fog.far) * k;
     if (under) { this.sky.visible = false; this.renderer.setClearColor(fog.color); }
-    const want = under ? Math.ceil(fog.far + 4) : FAR;
+    const want = under ? Math.ceil(fog.far + 4) : farPlane();
     if (this.camera.far !== want) { this.camera.far = want; this.camera.updateProjectionMatrix(); }
   }
   // El cielo que refleja el agua (el mismo que se ve: horizonte y cenit, el sol o la luna, su halo, la noche y las nubes) y

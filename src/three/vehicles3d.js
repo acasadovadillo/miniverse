@@ -31,6 +31,10 @@ const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
 // The chase camera: how far behind (m, more the faster), the pivot over the vehicle's origin, when it comes back behind after
 // the arrows (s) and how fast, its field of view (more the faster)
 const CH = { dist: 6.8, distV: 0.1, distMax: 2.5, up: 1.7, back: 1.2, ease: 2.2, fov: 58, fovV: 0.3, fovMax: 8, lookMin: -0.9, lookMax: 0.8 };
+// Over a rim right behind the car: rather than the arm coming in over its roof, the camera rises (RISE): while the ground leaves
+// the arm under arm m, the pitch goes up, the faster the less is left (up rad/s at most, ease /s), to max rad; and back down,
+// down rad/s, while a pitch look rad lower would leave it clear m
+const RISE = { arm: 3, clear: 3.5, up: 2.6, down: 0.6, look: 0.1, ease: 9, max: 1.32 }, RISE_RAY = new THREE.Vector3();
 const CH_ZOOM = [0.72, 1, 1.45], CH_UP = [0.85, 1, 1.25];   // (near, mid, far: × its distance and its pivot's height; vehicles.js chaseZoom)
 const DOOR_OPEN_S = 0.45, DOOR_SHUT_S = 0.28;   // s: a door (the tailgate, the bonnet) opening, shutting
 const SLAM_HEAR = 30;                          // m: a door's slam heard within this, fainter with the distance
@@ -46,6 +50,7 @@ export class VehiclesView {
     view.scene.add(this.group);
     this.models = new Map();   // vehicle id → its model
     this.handT = 0;
+    this.rise = this.riseV = 0;   // (the chase camera raised over a rim: rad, rad/s)
     setVehicleView(view);      // (a kind's new programs compiled while its file loads: vehicle3d.js warmVehicle)
     this.lamps = new CarLamps(view);   // (their lamps, halos, pools and the borrowed light: carlights3d.js)
     this.cabin = new CarCabin3D(view);   // (their windows, wipers and the raindrops seen from the seat: carcabin3d.js)
@@ -109,13 +114,29 @@ export class VehiclesView {
     return S && game.vehicles.shown.get(S.id) || null;
   }
 
+  // How much the chase camera is raised over its own pitch (rise, rad) for the next frame (RISE). Only for the ground, now or
+  // where the car will be in a moment (armThen): a wall or a roof behind brings the arm in, as always
+  rising(from, yaw, pitch0, pitch, dist, reach, ahead, dt) {
+    const v = this.view;
+    let want = 0;
+    const left = Math.min(reach < RISE.arm ? v.armOver(from, dirOf(yaw, pitch, RISE_RAY), dist, 0.18, 0.6) : dist, ahead < RISE.arm ? v.armThen(from, yaw, pitch, dist) : dist);
+    if (left < RISE.arm) want = RISE.up * Math.min(1, 0.35 + (RISE.arm - left) / RISE.arm);
+    else if (this.rise > 0) {
+      const q = Math.max(pitch0, pitch - RISE.look);
+      if (v.armOver(from, dirOf(yaw, q, RISE_RAY), dist, 0.18, 0.6) >= RISE.clear && v.armThen(from, yaw, q, dist) >= RISE.clear) want = -RISE.down;
+    }
+    this.riseV += (want - this.riseV) * Math.min(1, dt * RISE.ease);
+    this.rise = Math.max(0, Math.min(RISE.max - pitch0, this.rise + this.riseV * dt));
+    if (!this.rise && this.riseV < 0) this.riseV = 0;
+  }
+
   // ---------- the cameras (engine.js updateCamera, seated) ----------
   camera(game, scene, c, dt, ease, P) {
     const v = this.view, cam = v.camera, p = game.player, k = game.vehicles.find(game.vehicles.seat.id)?.rec.k;
     // (the arrows turn it round the vehicle; let go, it comes back behind while it moves: the offset, eased to 0)
     // (just in: it turns round to behind by itself, unless the arrows take it first)
     const S = game.vehicles.seat;
-    if (this.seatOf !== S) { this.seatOf = S; this.recenter = true; }
+    if (this.seatOf !== S) { this.seatOf = S; this.recenter = true; this.rise = this.riseV = 0; }
     this.handT = CAM.turn || CAM.tilt ? 0 : this.handT + dt;
     if (!this.handT) this.recenter = false;
     let off = wrapA(CAM.yaw - (P.yaw + Math.PI));
@@ -126,6 +147,7 @@ export class VehiclesView {
     c.low = 1; c.shOn = false;
     const x = nearX(P.x, p.x);
     if (CAM.first) {
+      this.rise = this.riseV = 0;
       CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
       // (looking back, the head leans to the middle, between the two front seats: from the seat itself its own back fills the view)
       const S = specOf(k), e = S.eyes?.[game.vehicles.seat.seat] || S.eye, [ex, ey, eh] = pointOf(P, e[0] * (back ? 0.1 : 1), e[1], e[2] + (back ? 0.12 : 0));
@@ -142,11 +164,14 @@ export class VehiclesView {
     if (CAM.look === CH.lookMin || CAM.look === CH.lookMax) c.pvel = 0;
     const z = game.vehicles.chaseZoom(), av = Math.abs(P.v || 0), dist = CH.dist * CH_ZOOM[z] + Math.min(CH.distMax, av * CH.distV);
     c.target.set(x, P.h + CH.up * CH_UP[z], P.y);
-    const pitch = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), ray = dirOf(yaw, pitch, v.ray);
+    const pitch0 = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), pitch = Math.min(RISE.max, pitch0 + this.rise), ray = dirOf(yaw, pitch, v.ray);
     // (off the walls of the dells and mesas as on foot, and coming in a little before they get there: engine.js armReach, armAhead)
     v.camScene = scene;
     const reach = v.armReach(c.target, ray, Math.min(dist, v.shoulderReach(scene, c.target, ray, dist, false, false)), 0.18, 0.6);
-    c.vD = v.armEase(c.vD ?? reach, reach, v.armAhead(c.target, yaw, pitch, dist, dt), ease);
+    const ahead = v.armAhead(c.target, yaw, pitch, dist, dt);
+    // (what is coming is kept off by rising, so it brings the arm in only to RISE.arm)
+    c.vD = v.armEase(c.vD ?? reach, reach, Math.max(ahead, RISE.arm), ease);
+    this.rising(c.target, yaw, pitch0, pitch, dist, reach, ahead, dt);
     const cp = cam.position.copy(c.target).addScaledVector(ray, c.vD);
     cp.y = Math.max(cp.y, v.camFloor(cp.x, cp.z, c.vD) + 0.3);
     cam.lookAt(c.target);

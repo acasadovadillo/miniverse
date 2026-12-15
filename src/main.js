@@ -31,6 +31,7 @@ import { GList } from './ui/glist.js';
 import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
 import { initKeyBinds } from './ui/keybinds.js';
+import { initKeyTexts } from './ui/keytexts.js';
 
 // Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
 // Con ?modo=pruebas, el juego de siempre, pero jugado por las pruebas automáticas (pruebas.js; las lanza probar.py)
@@ -160,6 +161,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   let autoSteps = 0;
   Settings.onAutoStep = level => { if (autoSteps++ < 3) hud.toast(t('gui.settings.auto_step', { level: t('gui.settings.row.preset.' + level) })); };
   initKeyBinds();   // (Ajustes › Controles: change the keys, ui/keybinds.js)
+  initKeyTexts();   // (and the list of keys below, with the player's: ui/keytexts.js)
 
   // La lista de jugadores, mientras se mantiene Tab (como en Minecraft): quién juega, quién lleva el mundo, quién es
   // op y en qué modo está
