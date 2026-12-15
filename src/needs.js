@@ -31,7 +31,7 @@ import { B } from './world/biomes.js';
 import { WATER_Y } from './world/planet.js';
 import { aabb } from './world/fit.js';
 import { SPOILS, ICE } from './catch.js';
-import { pondFrozen, pondIceAt, iceHoleAt, breakIce } from './dells.js';
+import { pondFrozen, pondIceAt, iceHoleAt, breakIce, pondHoles } from './dells.js';
 
 // ---------- constants (§2.1) ----------
 export const THIRST_MAX = 20, DRY = 4, DRY_IDLE = 120;        // half-units like hunger; idle: 1 unit per 120 s (empty in 40 min)
@@ -120,6 +120,8 @@ export class Needs {
     this.aim = null;            // { frame, hit }: the water under the cursor this frame (waterAim)
     this.chip = null;           // { d, x, y, n, at }: the blows given to a frozen pond's ice at one spot (chipIce)
     this.iceFn = (x, y) => pondIceAt(this.game, x, y);   // (the player's pondIce: a dell's pond frozen over is walked on, entities.js)
+    this.holeFn = (x, y) => iceHoleAt(this.game, x, y) >= 0;   // (…a hole broken in it here: one goes under its ice, and comes up, through it)
+    this.keepFn = (x, y) => { const g = this.game, d = g.dells?.pondOf(x, y); if (d && !pondHoles(g, d)) breakIce(g, d, x, y); };   // (somebody under its ice with no hole in it today: one here)
     // (the URL switches of src/opciones.js: ?sed=0, ?cansancio=0, ?aguante=0)
     this.off = { thirst: apagada('sed'), rest: apagada('cansancio'), stamina: apagada('aguante'), sick: apagada('enfermar') };
   }
@@ -175,7 +177,7 @@ export class Needs {
 
   update(dt) {
     const g = this.game, p = g.player;
-    if (p && p.pondIce !== this.iceFn) p.pondIce = this.iceFn;
+    if (p && p.pondIce !== this.iceFn) { p.pondIce = this.iceFn; p.iceHole = this.holeFn; p.iceKeep = this.keepFn; }
     // 1. Mode: creative, spectator (the world server too) or no player: everything full
     if (!p || !this.survival) { this.fill(); return; }
     // 2. Busy (dialogue, the sleep fade, death, a jump in the dark): stamina comes back, nothing drains

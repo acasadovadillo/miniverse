@@ -77,7 +77,7 @@ export class Crew {
     const w = this.game.world;
     for (const r of [1, 1.5, 2, 2.5, 3, 3.5]) for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2, x = cx + Math.sin(a) * r, y = cy + Math.cos(a) * r;
-      if (w.water(x, y) || w.blocked(x, y)) continue;
+      if (w.boatWater(x, y) || w.blocked(x, y)) continue;
       if (w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3)) continue;
       return [x, y];
     }
@@ -91,9 +91,9 @@ export class Crew {
     if (p.cartSeat) { p.cartSeat = false; if (spot) [p.x, p.y] = spot; Audio.door(); return; }
     // (quien remaba ha bajado a tierra y tú también: la barca se queda amarrada donde ibas; él no la amarró, yendo tú)
     // (which boat it was and its fuel, the driver's: boats.js, told in their state, live.js bk bf)
-    if (spot && d && !d.boat && g.world.water(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d), undefined, undefined, d.boatKind, d.boatFuel ?? p.boatFuel);
+    if (spot && d && !d.boat && g.world.boatWater(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d), undefined, undefined, d.boatKind, d.boatFuel ?? p.boatFuel);
     if (spot) [p.x, p.y] = spot;
-    else if (g.world.water(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast('Ahora remas tú'); }
+    else if (g.world.boatWater(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast('Ahora remas tú'); }
     Audio.door();
   }
   // ---------- tu barca ----------
@@ -101,7 +101,7 @@ export class Crew {
   // Remando: E baja a tierra (delante, o lo más cerca que haya) y deja la barca amarrada
   ownAction() {
     const p = this.p, w = this.game.world, ax = p.x + p.face.x * 1.1, ay = p.y + p.face.y * 1.1;
-    const free = (x, y) => !w.water(x, y) && !w.blocked(x, y) && !w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3);
+    const free = (x, y) => !w.boatWater(x, y) && !w.blocked(x, y) && !w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3);
     const spot = free(ax, ay) ? [ax, ay] : this.land();
     if (!spot) { const alt = this.game.boats?.refuelAlt(); return this.hasMate() ? { text: 'En la barca', run: () => hud.toast('Acércate a la orilla para bajar'), ...(alt ? { alt } : {}) } : { text: 'Tirarse al agua', run: () => this.dive(), ...(alt ? { alt } : {}) }; }
     const alt = this.game.boats?.refuelAlt();   // (a can of diesel into a motorboat's tank: boats.js)
@@ -120,7 +120,7 @@ export class Crew {
     }
     p.x += sx * 1.6; p.y += sy * 1.6; p.vx = p.vy = 0;   // (más allá de los remos)
     // (cae desde la borda: los pies, algo por encima del agua, y la altura va sobre el fondo; ver entities.js, inWater)
-    p.depth = g.world.waterDepth(p.x, p.y); p.z = p.depth + 0.3; p.vz = 0.5;
+    p.depth = g.world.waterDepth(p.x, p.y); p.z = g.world.wetDepth(p.x, p.y) + 0.3; p.vz = 0.5;
     g.onSave?.();
   }
   disembark(spot) {
@@ -207,10 +207,12 @@ export class Crew {
     }
     return null;
   }
+  // (a boat on a dell's still pond, dells.js: its box from the pond's own level, not from the bed under it)
+  onPond(b, B) { const lv = this.game.world.stillLv?.(b.x, b.y); return Number.isFinite(lv) ? { ...B, y0: lv - 0.3, y1: lv + 0.9, abs: true } : B; }
   aimables(p, scene, box) {
-    const moored = this.canRow(p, scene) ? this.game.world.boatsNear(p.x, p.y, 5).map(b => ({ kind: 'sys', e: b, boat: b.key, exact: true, box: box(nearX(b.x, p.x), b.y, 0.9, 0.9, -0.3, 0.9), act: () => this.mooredAction(b) })) : [];
+    const moored = this.canRow(p, scene) ? this.game.world.boatsNear(p.x, p.y, 5).map(b => ({ kind: 'sys', e: b, boat: b.key, exact: true, box: this.onPond(b, box(nearX(b.x, p.x), b.y, 0.9, 0.9, -0.3, 0.9)), act: () => this.mooredAction(b) })) : [];
     if (!this.canBoard(p, scene)) return moored.length ? moored : null;
-    return moored.concat(this.game.live.others.filter(q => q.entity?.boat && q.sc === 'world').map(peer => ({ kind: 'sys', e: peer.entity, box: box(peer.entity.x, peer.entity.y, 0.9, 0.9, 0, 1.6), act: () => this.actionOn(peer) })));
+    return moored.concat(this.game.live.others.filter(q => q.entity?.boat && q.sc === 'world').map(peer => ({ kind: 'sys', e: peer.entity, box: this.onPond(peer.entity, box(peer.entity.x, peer.entity.y, 0.9, 0.9, 0, 1.6)), act: () => this.actionOn(peer) })));
   }
   board(peer) {
     if (this.game.carry?.refuse()) return;

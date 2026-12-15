@@ -117,7 +117,7 @@ export function rideStep(R, dt) {
   // (what the ground asks is eased into; what the rider asks is braked for)
   if (gait >= 0 && target < R.v && !R.hard && (gait < ask || gk < 1) && R.v <= ownSpeed(R, ask) * mul + 0.3) down = SOFT;
   // Collecting: a sharp turn asked at speed is taken slower; the opposite way, a sliding stop and a turn on the haunches
-  if (R.going && !arc && !R.air) {
+  if (R.going && !R.air) {
     if (!R.slide && e > COLLECT[2] && R.v >= SLIDE_V * Math.max(1, mul)) { R.slide = SLIDE; ev = 'slide'; }
     if (e > COLLECT[2]) target = Math.min(target, SPEED.walk * mul);
     else if (e > COLLECT[1]) target = Math.min(target, SPEED.trot * mul);

@@ -590,7 +590,7 @@ function ahead(L, w, x, y, fx, fy, sure) {
   const reach = LEAD.REACH + L.v * SLOPE_T, ax = x + fx * reach, ay = y + fy * reach;
   L.cap = LEAD.MAX;
   if (refusesTile(w, ax, ay) && !refusesTile(w, x, y)) return 'door';
-  const wet = w.waterDepth?.(ax, ay) || 0, here = w.waterDepth?.(x, y) || 0;
+  const deepAt = (a, b) => (w.wetDepth ? w.wetDepth(a, b) : w.waterDepth?.(a, b)) || 0, wet = deepAt(ax, ay), here = deepAt(x, y);   // (a dell's pond's too)
   if (wet >= LEAD.DEEP && wet >= here) return 'deep';
   if (here > 0.6) L.cap = 2.4; else if (here > 0.3) L.cap = 4;
   if (w.surfaceAt && here < 0.15 && wet < 0.15) {
@@ -609,7 +609,7 @@ function clearWay(L, w, p) {
   for (let s = 0.4; s < d - 0.4; s += 0.4) {
     const x = Q2.x = L.x + ux * s, y = Q2.y = L.y + uy * s;
     collide(Q2, L.list, LEAD.R);
-    if (Math.abs(Q2.x - x) + Math.abs(Q2.y - y) > 0.06 || (w.waterDepth?.(x, y) || 0) >= LEAD.DEEP || refusesTile(w, x, y)) return false;
+    if (Math.abs(Q2.x - x) + Math.abs(Q2.y - y) > 0.06 || ((w.wetDepth ? w.wetDepth(x, y) : w.waterDepth?.(x, y)) || 0) >= LEAD.DEEP || refusesTile(w, x, y)) return false;
     const n = w.surfaceAt?.(x, y) ?? 0;
     if (Math.abs(n - h) / 0.4 >= CLIFF) return false;
     h = n;

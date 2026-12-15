@@ -324,7 +324,7 @@ export class World3D {
       else if (o.heap) this.placeModel(o.model, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);
       else if (o.crop && this.farm(scene)) this.placeModel(this.farm(scene).model(o.crop), o.x, o.y, 0, plain, c, group, false, LIFT);
       else if (o.boat) {   // (una barca amarrada; with a big thing in its bow, inside its clone: the outline takes it too)
-        const b = boatOf(o.kind).clone(true); b.position.set(o.x, WATER_Y - 0.12, o.y); b.rotation.y = o.yaw;
+        const b = boatOf(o.kind).clone(true); b.position.set(o.x, (scene.boatLv?.(o.x, o.y) ?? WATER_Y) - 0.12, o.y); b.rotation.y = o.yaw;   // (on a dell's pond, at its level: ponds3d.js keeps it there)
         if (o.load && BULKY[o.load]) { const l = loadModel(o.load, 'bow'); placeLoad(l, o.load, 'bow'); b.add(l); }
         b.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); group.add(b); (c.boats ||= new Map()).set(o.key, b);
       }
