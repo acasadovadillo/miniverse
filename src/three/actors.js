@@ -47,7 +47,9 @@ import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
 import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY, holdOf } from '../carry-items.js';
+import { handLight } from '../handlamp.js';
 import { inBounds, distToPath } from '../world/village.js';
+const HAND_AT = new THREE.Vector3();   // (where the hand's light is: handLight)
 // (saddlebags.js fillOf, read lazily as needs.js reads the gestures: a static import would pull the game's modules,
 // barrow.js and entities.js, into the drawing's)
 let fillOfKg = null;
@@ -302,6 +304,18 @@ export class Actors {
     // En cuevas y mazmorras el jugador lleva un farol
     this.lights.length = 0;
     if (p && scene.kind === 'grid') this.lights.push({ x: p.x, y: 1.8, z: p.y, intensity: 8, range: 14, color: '#ffc880', always: true, flicker: true });
+    // (elsewhere, a torch or a lit lamp in the hand at night: one source, reused, at the hand; handlamp.js burns its oil)
+    else if (p && this.player?.hand) {
+      const L = handLight(game, (this.view.night || 0) > 0.3, this.liveDt);
+      if (L) {
+        const H = this.handL ||= { x: 0, y: 0, z: 0, intensity: 0, range: 0, color: '', always: true, flicker: true, room: null, tile: -1 };
+        this.player.hand.getWorldPosition(HAND_AT);
+        const tile = Math.floor(HAND_AT.x) * 100003 + Math.floor(HAND_AT.z);
+        if (tile !== H.tile) { H.tile = tile; H.room = null; }   // (a new tile: its room again, engine.js lightBoxes)
+        H.x = HAND_AT.x; H.y = HAND_AT.y + 0.15; H.z = HAND_AT.z; H.intensity = L.intensity; H.range = L.range; H.color = L.color;
+        this.lights.push(H);
+      }
+    }
   }
 
   // Quitar un modelo: fuera de la escena y suelta lo que es suyo. La malla y el lienzo de una persona son de todas las
