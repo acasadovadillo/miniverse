@@ -8395,5 +8395,7 @@
  "item.market_stall": "Market stall",
  "item.market_stall.desc": "A counter with crates of fruit under a striped awning. It is only to look at: to sell, put a shop counter.",
  "item.plaza_fountain": "Stone fountain",
- "item.plaza_fountain.desc": "A round limestone basin with its bowl and its jet of water. It takes three tiles by three."
+ "item.plaza_fountain.desc": "A round limestone basin with its bowl and its jet of water. It takes three tiles by three.",
+ "save.parts.broken": "Part of what was saved last on this computer was damaged and could not be opened: the newest whole copy, from {when}, is the one opened. Nothing else is lost.",
+ "save.parts.broken_old": "Part of what was saved last on this computer was damaged and could not be opened: an older whole copy is the one opened."
 }

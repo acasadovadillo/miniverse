@@ -8910,5 +8910,7 @@
  "item.market_stall.desc": "Un mostrador con cajas de fruta bajo un toldo de rayas. Es solo para verlo: para vender, pon un mostrador de tienda.",
  "item.plaza_fountain": "Fuente de piedra",
  "item.plaza_fountain.g": "f",
- "item.plaza_fountain.desc": "Un pilón redondo de piedra caliza con su taza y su chorro de agua. Ocupa tres casillas por tres."
+ "item.plaza_fountain.desc": "Un pilón redondo de piedra caliza con su taza y su chorro de agua. Ocupa tres casillas por tres.",
+ "save.parts.broken": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto la copia completa más reciente, de {when}. No se pierde nada más.",
+ "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior."
 }

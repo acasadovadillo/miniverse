@@ -10,8 +10,9 @@
 // left where it was: an old version still finds it. If an old version plays it again, the next login brings that in too.
 //
 // io: { db: { get, put, del } (src/db.js), getFile(account, path), putFile(account, path, bytes, message, sha), deleteFile(account,
-// path), onUpload(error or null) }: the tests give their own (no GitHub). The account: { id, key, salt, name, token }
+// path), onUpload(error or null), onBroken(time of the copy opened)? }: the tests give their own (no GitHub). The account: { id, key, salt, name, token }
 import { seal, unseal } from './vault.js';
+import { makeLocal } from './chunksave.js';
 
 export const slotFile = (acc, id) => `${acc}-slot-${id}.enc`;
 export const indexFile = acc => `${acc}-slots.enc`;
@@ -51,6 +52,8 @@ export function makeSlots(io) {
   // (one thing at a time: an autosave does not cross the save of quitting. Each step keeps the account it was asked with)
   const run = fn => (queue = queue.then(fn, fn));
 
+  // (each game's copy here, with its parts by chunks: chunksave.js. The index is small and goes whole)
+  const local = makeLocal(io.db);
   const readLocal = async (a, key) => {
     const r = await io.db.get('vaults', key).catch(() => null);
     if (!r?.bytes) return null;
@@ -77,20 +80,18 @@ export function makeSlots(io) {
     remoteKnown = true;
   }
   // Seals a game and keeps it here; to GitHub if asked, or if it has been a while (returns { local, remote } as Profile.persist)
-  async function writeSlot(a, id, record, upload) {
-    const bytes = await seal(a.key, a.salt, record);
-    let local = true;
-    try { await io.db.put('vaults', { bytes, savedAt: record.save?.savedAt || Date.now() }, slotKey(a.id, id)); } catch { local = false; }
+  async function writeSlot(a, id, record, upload, whole = false) {
+    const now = Date.now(), up = upload || (now - (uploadedAt.get(id) || 0) > UPLOAD_EVERY && now - failedAt > RETRY_AFTER);
+    const { local: here, bytes } = await local.write(a, slotKey(a.id, id), record, { whole: whole || up, savedAt: record.save?.savedAt || now });
     dirty.add(id);
-    const now = Date.now();
-    if (!upload && !(now - (uploadedAt.get(id) || 0) > UPLOAD_EVERY && now - failedAt > RETRY_AFTER)) { await writeIndex(a, false); return { local, remote: null }; }
+    if (!up) { await writeIndex(a, false); return { local: here, remote: null }; }
     try {
       sha.set(id, await io.putFile(a, slotFile(a.id, id), bytes, `Partida individual de ${a.name || a.id}`, sha.has(id) ? sha.get(id) : undefined));
       uploadedAt.set(id, Date.now()); dirty.delete(id);
       await writeIndex(a, true);
       io.onUpload?.(null);
-      return { local, remote: true };
-    } catch (e) { sha.delete(id); failedAt = Date.now(); io.onUpload?.(e); await writeIndex(a, false); return { local, remote: false, error: e }; }
+      return { local: here, remote: true };
+    } catch (e) { sha.delete(id); failedAt = Date.now(); io.onUpload?.(e); await writeIndex(a, false); return { local: here, remote: false, error: e }; }
   }
   const entry = (id, save, title) => ({ id, title: title || '', card: cardOf(save), savedAt: save?.savedAt || 0, at: Date.now() });
 
@@ -106,9 +107,10 @@ export function makeSlots(io) {
         if (acc !== a) return;
         index = mergeIndex(here?.format === INDEX_FORMAT ? here : null, there?.format === INDEX_FORMAT ? there : null);
         if (here && there && JSON.stringify(here) !== JSON.stringify(index)) await writeIndex(a, false);
+        for (const id of Object.keys(index.removed)) await local.drop(slotKey(a.id, id)).catch(() => {});   // (removed on another computer: its parts here are of no use)
       });
     },
-    close() { acc = null; index = emptyIndex(); indexSha = undefined; sha.clear(); uploadedAt.clear(); dirty.clear(); },
+    close() { acc = null; local.forget(); index = emptyIndex(); indexSha = undefined; sha.clear(); uploadedAt.clear(); dirty.clear(); },
     // [{ id, title, card, savedAt }], the last played first
     list() { return Object.values(index.slots).sort((x, y) => (y.savedAt || 0) - (x.savedAt || 0)); },
     get(id) { return index.slots[id] || null; },
@@ -130,23 +132,24 @@ export function makeSlots(io) {
       const a = acc;
       return run(async () => {
         if (!a || acc !== a || !index.slots[id]) throw new Error('no such game');
-        const here = await readLocal(a, slotKey(a.id, id));
+        const { data: here, broken, at } = await local.read(a, slotKey(a.id, id));
         // (if GitHub cannot be asked, it throws: this browser's copy may be older than another computer's, and would go up over it)
         const r = await readRemote(a, slotFile(a.id, id)), there = r.data, why = r.broken ? 'broken' : null;
         sha.set(id, r.sha);
         const best = [here, there].filter(d => d?.format === FORMAT && d.save).sort((x, y) => (y.save.savedAt || 0) - (x.save.savedAt || 0))[0];
         if (!best) throw new Error(why === 'broken' ? 'damaged' : 'missing');
+        if (broken && at >= (best.save.savedAt || 0)) io.onBroken?.(best.save.savedAt || 0);
         return { save: best.save, deltas: new Map(best.deltas || []) };
       });
     },
     // Saves the game being played (savedAt: now)
-    store(id, save, deltas, { upload = false } = {}) {
+    store(id, save, deltas, { upload = false, whole = false } = {}) {
       const a = acc;
       return run(async () => {
         if (!a || acc !== a || !index.slots[id]) return { local: false, remote: null };   // (logged out meanwhile: it was saved on quitting)
         const s = { ...save, savedAt: Date.now() };
         index.slots[id] = entry(id, s, index.slots[id].title);
-        return writeSlot(a, id, { format: FORMAT, version: 1, id, save: s, deltas: [...deltas] }, upload);
+        return writeSlot(a, id, { format: FORMAT, version: 1, id, save: s, deltas: [...deltas] }, upload, whole);
       });
     },
     // Its name in the list ('' : the character's)
@@ -169,6 +172,7 @@ export function makeSlots(io) {
         delete index.slots[id];
         index.removed[id] = Date.now();
         await io.db.del('vaults', slotKey(a.id, id)).catch(() => {});
+        await local.drop(slotKey(a.id, id)).catch(() => {});
         try { await writeIndex(a, true); await io.deleteFile(a, slotFile(a.id, id)); } catch (e) { io.onUpload?.(e); }
         sha.delete(id); dirty.delete(id); uploadedAt.delete(id);
         return true;
@@ -205,6 +209,7 @@ export function makeSlots(io) {
       });
     },
     whenIdle: () => queue,
+    get localInfo() { return local.info; },
   };
   return api;
 }

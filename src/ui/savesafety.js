@@ -58,6 +58,8 @@ export function syncNoticeText(st, { admin = false, adminName = t('save.the_admi
   const why = kind === 'other' ? (st.message || t('save.why.other')).replace(/\.$/, '') : t(`save.why.${kind}${kind === 'expired' || kind === 'denied' ? '.' + who : ''}`, { admin: adminName, user });
   return t(st.what === 'world' ? 'save.sync.world' : 'save.sync.game', { when: when(st.since), why });
 }
+// What was saved last on this computer is damaged, and an older copy was opened (at: when it is from; chunksave.js)
+export const brokenNoticeText = at => (at ? t('save.parts.broken', { when: when(at) }) : t('save.parts.broken_old'));
 // El aviso de que el permiso de guardado va a caducar (at: cuándo), o null si falta más de una semana
 export function expiryNoticeText(at, { admin = false, adminName = t('save.the_admin'), user = '' } = {}) {
   if (!at) return null;

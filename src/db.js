@@ -64,5 +64,16 @@ export const db = {
     });
     return out;
   },
+  // Several operations in one transaction: all of them or none. action(store, range(prefix)) asks for them (also from the
+  // onsuccess of its own requests)
+  async batch(store, action) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB: aborted'));   // (a request that fails aborts it too)
+      try { action(tx.objectStore(store), prefixRange); } catch (e) { reject(e); try { tx.abort(); } catch { /* (already) */ } }
+    });
+  },
   delPrefix: (store, prefix) => run(store, 'readwrite', s => s.delete(prefixRange(prefix))),
 };

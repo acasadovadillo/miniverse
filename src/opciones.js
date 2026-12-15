@@ -160,6 +160,9 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   romper: null, tuberias: null, planta2: null,
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
+  // Saving by changed chunks: chunksave (?chunksave=0: each save on this computer seals and writes the whole game, as before; a game
+  // saved last with it on opens the same; src/chunksave.js)
+  chunksave: null,
   casas: null, sonidosanimales: null, reaccionvehiculos: null, sonidosmonstruos: null,
   // ROADMAP FASE 3 Medicina: medicinas (?medicinas=0: no painkillers nor antibiotics at Rosa's; the pain, the limp and infections as before; src/medicine.js)
   pasosajenos: null, fasesluna: null, charcos: null, faros: null, duraciondia: null, masclima: null, reventa: null, vecinosarriba: null, estropear: null, recompra: null, comprasentido: null, saturar: null, enfermar: null, ropasucia: null, cuchillos: null, licencias: null, recompensaregion: null, cuero: null, forcejeo: null, jornal: null, medicinas: null, remedios: null, medico: null, zonas: null, fauna2: null, gasolinera: null, desgaste: null, guardarsuelo: null, caballovivo: null, averias: null, aves2: null, reptiles: null, armas: null, cazarrecompensas: null, marina: null, oficios: null, radio: null, opcionesmenu: null, tiendaropa: null, masbarcos: null, aldeasvivas: null, puertas: null, mando: null, telefono: null, bloom: null, casasaldea: null, herramientagastada: null, mapapapel: null, soltarfisica: null, rutinas: null, garaje: null, historia: null, reflejos: null, ao: null, gradacion: null, alquiler: null, tale4: null, panaderia: null, viajerapido: null, alquilarnpc: null, comercioaldeas: null, optionsplus: null };
