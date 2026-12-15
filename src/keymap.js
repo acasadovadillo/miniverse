@@ -56,7 +56,7 @@ export function onKeysChange(fn) { fns.add(fn); return () => fns.delete(fn); }
 export function capture(fn) { waiting = fn; }
 export const capturing = () => !!waiting;
 // A key's name to show
-const NAMES = { Space: 'Espacio', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
+const NAMES = { get Space() { return globalThis.document?.documentElement.lang === 'en' ? 'Space' : 'Espacio'; }, ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
 // What the player's keyboard prints on each key, where the browser tells it (Chrome, Edge) and its letters are not QWERTY's: a
 // code is a place on the keyboard, so on an AZERTY one KeyW is the key with a Z on it, and the game moves with Z Q S D as it
 // comes. Null: QWERTY, or not known (and a keyboard without Latin letters keeps the codes' ones)
@@ -76,12 +76,16 @@ const printedOn = c => (printed && !c.startsWith('Digit') ? printed.get(c)?.toUp
 export const nameOfCode = c => printedOn(c) ?? NAMES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : c);
 export const keyLabel = canon => nameOfCode(physOf(canon));
 // A prompt's or a hint's key (a letter, 'Tab', 'Shift', 'Space'…, or 'mouse:l'), as the player has it
-const LETTER = { Tab: 'Tab', Shift: 'ShiftLeft', Space: 'Space', Ctrl: 'ControlLeft', Alt: 'AltLeft', ',': 'Comma', '.': 'Period' };
+const LETTER = { Tab: 'Tab', Shift: 'ShiftLeft', Space: 'Space', Espacio: 'Space', Ctrl: 'ControlLeft', Alt: 'AltLeft', ',': 'Comma', '.': 'Period' };
 // (?mando) The gamepad's glyph for a prompt's letter while the pad was the last thing touched (src/gamepad.js; null: none)
 let padGlyph = null;
 export function setPadGlyphs(fn) { padGlyph = fn; }
 export function showKey(k) {
   if (padGlyph) { const g = padGlyph(k); if (g) return g; }
+  return keyWord(k);
+}
+// (the same, always the keyboard's: the written list of keys, ui/keytexts.js)
+export function keyWord(k) {
   if ((!keysMoved() && !printed) || typeof k !== 'string') return k;
   const canon = /^[A-Z]$/.test(k) ? `Key${k}` : LETTER[k];
   if (!canon || !CANON.has(canon) || (physOf(canon) === canon && !printedOn(canon))) return k;   // (not moved: as it was said)

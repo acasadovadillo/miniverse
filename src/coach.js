@@ -36,7 +36,6 @@ import { dxOf, nearX, wrapX } from './world/planet.js';
 import { Person } from './entities.js';
 import { personOf } from './travellers.js';
 import { CAM } from './camera.js';
-import { keyLabel, keysMoved } from './keymap.js';
 import { apagada } from './opciones.js';
 import { reportFault } from './faults.js';
 import { CHUNK } from './world/gen.js';
@@ -606,9 +605,9 @@ export class Coach {
   }
   hint() {
     if (!this.trip || this.trip.ending) return '';
-    // (the key in the player's language, or as they moved it; on a touch screen, no key: the jump button gets up)
+    // (the key in the player's language, or as they moved it: hud.js hint; on a touch screen, no key: the jump button gets up)
     if (typeof document !== 'undefined' && document.body?.classList.contains('mobile')) return { text: t('coach.skip'), key: '' };
-    return { text: t('coach.skip'), key: keysMoved() ? keyLabel('Space') : t('key.space') };
+    return { text: t('coach.skip'), key: t('key.space') };
   }
   // A game saved during a drive is saved where it was going, the camera as it was
   save(out) {

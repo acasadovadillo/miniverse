@@ -28,7 +28,8 @@ import * as items from '../items.js';   // (items.thirstOf, read when it is ther
 import { HP_MAX, HUNGER_MAX } from '../combat.js';
 import { THIRST_MAX, STAMINA_MAX, REST_MAX } from '../needs.js';
 import { apagada } from '../opciones.js';
-import { keyLabel, showKey } from '../keymap.js';
+import { showKey } from '../keymap.js';
+import { keyProse } from './keytexts.js';
 import { LOW } from './needsbar.js';
 import { STAM_MAX, levelOf } from '../horse.js';
 import { shopHours } from '../routines.js';
@@ -873,11 +874,11 @@ export class SmartHud {
     // (the horse's: its name, whichever horse it was about; escaped, it may come from another player)
     const [k, sub, params] = id === 'hungry' ? this.hungryTip() : id === 'thirsty' ? this.thirstyTip() : id === 'all' && this.game.gamemode !== 'survival' ? [TIPS.all.key, 'nohealth']
       : id === 'whistle' || id === 'pat' || id === 'tie' ? [TIPS[id].key, null, { name: this.names?.[id] || '' }]
-        : id === 'gait' ? [TIPS.gait.key, null, { w: keyLabel('KeyW') }] : [TIPS[id].key];
+        : id === 'gait' ? [TIPS.gait.key, null, { w: 'W' }] : [TIPS[id].key];
     const card = TIPS[id]?.card;
     if (card) return this.paintCard(id, card);
     this.el.tip.classList.remove('hm-card');
-    const text = tHtml(`hud.tip.${id}${sub ? '.' + sub : ''}`, params), sig = `${k}|${text}`;
+    const text = keyProse(tHtml(`hud.tip.${id}${sub ? '.' + sub : ''}`, params)), sig = `${k}|${text}`;
     if (sig !== this.tipSig) { this.tipSig = sig; this.el.tip.innerHTML = `${k ? kbd(k) : ''}<span>${text}</span>`; }
     return text;
   }

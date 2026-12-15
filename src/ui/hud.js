@@ -8,6 +8,8 @@
 import { Audio } from '../audio.js';
 import { t, fmt } from '../i18n.js';
 import { chip } from './frontend.js';
+import { showKey, onKeysChange } from '../keymap.js';
+import { keyProse } from './keytexts.js';
 import { feed, KINDS } from './feed.js';
 import { glyph } from './glyphs.js';
 import { HudLog } from './hudlog.js';
@@ -16,6 +18,8 @@ import { tkStyle, tkRow, nameColor } from './talkui.js';
 
 const $ = id => document.getElementById(id);
 let shownCoords = null, shownHint = null, shownHintKey, shownHint2, shownHint3, shownClock = null, dialog = null;
+let shownKey2, shownKey3, hintRaw = null, hintText = null;   // (hintRaw, hintText: the hint as given, and with the player's keys)
+onKeysChange(() => { hintRaw = shownHint = shownHint2 = shownHint3 = null; });
 
 // ---------- the subtitles of say, ask and askText ----------
 const READ_MIN = 2.2, READ_MAX = 14, QUESTION = 1e6;   // s: a line of say (longer than a talk's: a page of the diary); a question's stays
@@ -188,16 +192,22 @@ export const hud = {
     shownClock = { text, sky };
   },
   // key: the key on its label (undefined: the click, as always; '': none; 'Q'…: that one)
+  // (the keys, and those its words name, as the player has them: keymap.js showKey, keytexts.js)
   hint(text, key, key2, text2, key3, text3) {
-    if (text === shownHint && key === shownHintKey && text2 === shownHint2 && text3 === shownHint3) return;
+    if (key) key = showKey(key);
+    if (text2) key2 = showKey(key2);
+    if (text3) key3 = showKey(key3);
+    if (text !== hintRaw) { hintRaw = text; hintText = keyProse(text); }
+    text = hintText;
+    if (text === shownHint && key === shownHintKey && text2 === shownHint2 && text3 === shownHint3 && (!text2 || key2 === shownKey2) && (!text3 || key3 === shownKey3)) return;
     // (a second key and its words, after the first: R and the bait, fishing.js; a third: G and the glovebox, a passenger's, vehicles.js)
     const more = (id, k, tx) => {
       let el = $(id);
       if (!el && tx) { el = document.createElement('span'); el.id = id; el.className = 'hint-more'; el.append(document.createElement('kbd'), document.createElement('span')); $('hint').append(el); }
       if (el) { el.style.display = tx ? '' : 'none'; if (tx) { el.firstChild.textContent = k; el.lastChild.textContent = tx; } }
     };
-    if (text2 !== shownHint2) { shownHint2 = text2; more('hint-more', key2, text2); }
-    if (text3 !== shownHint3) { shownHint3 = text3; more('hint-more3', key3, text3); }
+    if (text2 !== shownHint2 || key2 !== shownKey2) { shownHint2 = text2; shownKey2 = key2; more('hint-more', key2, text2); }
+    if (text3 !== shownHint3 || key3 !== shownKey3) { shownHint3 = text3; shownKey3 = key3; more('hint-more3', key3, text3); }
     shownHint = text; shownHintKey = key;
     $('hint').classList.toggle('show', !!text);
     if (text) $('hint-text').textContent = text;

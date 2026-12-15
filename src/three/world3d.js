@@ -17,7 +17,7 @@ import { bellGable, bellMesh } from './chapel3d.js';
 import * as village from '../world/village.js';
 import { PIECES } from '../pieces.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
-import { GFX } from '../settings.js';
+import { GFX, viewRings, viewReach2 } from '../settings.js';
 import { Builder } from './geo.js';
 import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, tuftLods, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
@@ -62,7 +62,6 @@ const FADE = [GROUND_R * CHUNK - 10, GROUND_R * CHUNK - 1];
 const VIEW = new THREE.Frustum(), VIEW_M = new THREE.Matrix4();   // (lo que ve la cámara, para recortar las matas)
 const SHADOW_R = 2;      // … cuya naturaleza da sombra
 const FAR_BLOCK = 4;     // trozos por lado de un bloque lejano
-const FAR_R = 2;         // bloques lejanos alrededor
 const FAR_KINDS = new Set(['oak', 'fruit', 'pear', 'cherry', 'pine', 'snowPine', 'swampTree', 'cactus', 'palm', 'boulder', 'snowBoulder']);   // lo que se ve de lejos
 const FADE_MS = 600;     // lo que tarda un bloque de naturaleza en fundirse con lo lejano, al llegar y al irse
 const NATURE = new Set(['oak', 'fruit', 'pear', 'cherry', 'pine', 'snowPine', 'swampTree', 'cactus', 'palm', 'boulder', 'rock', 'bush', 'deadBush', 'snowBoulder', 'margarita', 'diente_leon',
@@ -104,7 +103,7 @@ export class World3D {
     // La máscara de lo cercano: por trozo, cuánto se ve ya el árbol de cerca (0, nada: se ve el lejano; 255, del todo). La
     // leen los impostores y los árboles sencillos de lejos, que solo se apartan donde el de cerca ya está hecho: sin
     // árboles dobles ni huecos mientras se construyen los bloques. Va centrada en la cámara, MASK × MASK trozos: cubre de
-    // sobra lo lejano (FAR_R bloques de FAR_BLOCK). impFar: hasta dónde se pinta lo lejano (la niebla)
+    // sobra lo lejano (settings.js viewRings bloques de FAR_BLOCK). impFar: hasta dónde se pinta lo lejano (la niebla)
     this.maskData = new Uint8Array(MASK * MASK); this.maskNext = new Uint8Array(MASK * MASK); this.maskAt = [NaN, NaN];
     this.mask = new THREE.DataTexture(this.maskData, MASK, MASK, THREE.RedFormat);
     this.mask.minFilter = this.mask.magFilter = THREE.NearestFilter; this.mask.needsUpdate = true;
@@ -501,11 +500,12 @@ export class World3D {
   // (todas las hojas, las N[1] primeras o las N[2]). Los cambios de malla no se ven: el sombreador ya ha hundido las
   // hojas que se dejan de dibujar
   updateGrass(target) {
+    const kf = Math.max(0.8, Math.min(1, GFX.viewK));   // (the view distance on Near: the circle of grass, a little smaller; its edge thins out as always)
     const cam = this.view.camera, k = Math.tan(cam.fov * Math.PI / 360) / Math.tan(Math.PI / 12) * GFX.grassLod;   // (grassLod: the grass setting, settings.js; 1 as made)
-    GRASS.lodK.value = k; GRASS.center.value.set(target.x, target.z); GRASS.fade.value.set(FADE[0], FADE[1]);
+    GRASS.lodK.value = k; GRASS.center.value.set(target.x, target.z); GRASS.fade.value.set(FADE[0] * kf, FADE[1] * kf);
     cam.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const p = cam.position, lods = tuftLods(), R2 = FADE[1] * FADE[1];
+    const p = cam.position, lods = tuftLods(), R2 = (FADE[1] * kf) ** 2;
     for (const b of this.nature.values()) for (const pc of b.tufts.values()) {
       const B = pc.box, im = pc.tufts;
       if (!im) continue;
@@ -671,11 +671,17 @@ export class World3D {
     const A = this.useImpostors && this.impostors?.ready && this.impostors.season === scene.gen.season ? this.impostors : null, mode = A ? 'imp' + A.gen : 'old';
     const gy = (x, y) => this.view.groundY(scene, x, y);
     // (las firmas, solo cuando ha cambiado algún trozo del mundo desde la última vez: si no, las de antes)
-    if (scene !== this.farSigScene || scene.touches === undefined || scene.touches !== this.farTouches || this.farDay !== this.today() || this.farSigs.size > 64) {
+    if (scene !== this.farSigScene || scene.touches === undefined || scene.touches !== this.farTouches || this.farDay !== this.today() || this.farSigs.size > 128) {
       this.farSigs.clear(); this.farSigScene = scene; this.farTouches = scene.touches; this.farDay = this.today();
     }
-    for (let dy = -FAR_R; dy <= FAR_R; dy++) for (let dx = -FAR_R; dx <= FAR_R; dx++) {
+    // (how many blocks round: by the view distance, as the ground's: terrain.js update, settings.js viewRings)
+    const R = viewRings(), reach2 = viewReach2(false), keep2 = viewReach2(true);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const k = `${bx + dx},${by + dy}`, old = this.far.get(k);
+      if (reach2 < Infinity) {
+        const x0 = (bx + dx) * FAR_BLOCK, y0 = (by + dy) * FAR_BLOCK, ex = Math.max(x0 - ccx - 1, 0, ccx - x0 - FAR_BLOCK) * CHUNK, ey = Math.max(y0 - ccy - 1, 0, ccy - y0 - FAR_BLOCK) * CHUNK, e = ex * ex + ey * ey;
+        if (e > keep2 || (e > reach2 && !old)) continue;
+      }
       let sig = this.farSigs.get(k);
       if (sig === undefined) this.farSigs.set(k, (sig = this.farSig(scene, bx + dx, by + dy)));
       keep.add(k);

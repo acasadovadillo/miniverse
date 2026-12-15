@@ -106,6 +106,13 @@ export const GRADE_K = { off: 0, soft: 0.5, normal: 1 };
 export const gradingOf = v => (typeof v.grading === 'string' && Object.hasOwn(GRADE_K, v.grading) ? v.grading : 'normal');
 // The bloom in use: anything unknown reads 'soft' (the Medium one)
 const bloomOf = v => (typeof v === 'string' && Object.hasOwn(BLOOM_K, v) ? v : 'soft');
+// How far the land and the far trees are made, with the clear haze (GFX.viewK): blocks of 64 m round the player's (RINGS; as
+// made, 2) and, on Near and Far, only those nearer than where the haze of the clearest day closes (150 m × viewK), and a bit
+// more; reach2: that distance squared (Infinity as made), for a block already made a little more, so none comes and goes
+const CLEAR = 150, SPARE = 12, KEEP = 24;
+export const VIEW_RINGS = 3;   // (the most there can be)
+export const viewRings = () => (GFX.viewK > 1.001 ? VIEW_RINGS : 2);
+export const viewReach2 = made => (Math.abs(GFX.viewK - 1) < 0.001 ? Infinity : (CLEAR * GFX.viewK + SPARE + (made ? KEEP : 0)) ** 2);
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
 export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false };
 export const MUSIC_MODES = ['dynamic', 'calm'];

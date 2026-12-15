@@ -24,9 +24,10 @@ import '../world/groundcache.js';
 import '../world/satpixels.js';   // (the same: the maps' pictures)
 import { opcion, apagada, paraHilo } from '../opciones.js';
 import { WATER_Y } from '../world/biomes.js';
+import { VIEW_RINGS, viewRings, viewReach2 } from '../settings.js';
 
 export { BLOCK };
-const RADIUS = 2;                       // bloques alrededor del de la cámara (5 × 5)
+const RADIUS = VIEW_RINGS;              // blocks round the camera's at most (as made 2, 5 × 5; by the view distance: settings.js viewRings)
 export { WATER_Y };   // (la del mundo: planet.js)
 // El clima en el suelo y el agua: WET, de 0 a 1, cuánto ha llovido (oscurece y abrillanta el suelo, y se seca
 // despacio); RAIN, de 0 a 1, lo que llueve ahora (los círculos de las gotas en el agua). Los pone engine.js
@@ -168,7 +169,14 @@ export class Terrain {
     const w = this.world;
     if (w?.digList && (w !== this.digWorld || w.digV !== this.digV)) { this.digWorld = w; this.digV = w.digV; for (const b of this.blocks.values()) this.applyDigs(b); }
     const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK), want = [];
-    for (let dz = -RADIUS; dz <= RADIUS; dz++) for (let dx = -RADIUS; dx <= RADIUS; dx++) want.push([bx + dx, bz + dz, dx * dx + dz * dz]);
+    const R = viewRings(), reach2 = viewReach2(false), keep2 = viewReach2(true);
+    for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+      if (reach2 < Infinity) {   // (nearer or farther than as made: those the haze hides are not made)
+        const x0 = (bx + dx) * BLOCK, z0 = (bz + dz) * BLOCK, ex = Math.max(x0 - x, 0, x - x0 - BLOCK), ez = Math.max(z0 - z, 0, z - z0 - BLOCK), e = ex * ex + ez * ez;
+        if (e > keep2 || (e > reach2 && !this.blocks.has(`${bx + dx},${bz + dz}`))) continue;
+      }
+      want.push([bx + dx, bz + dz, dx * dx + dz * dz]);
+    }
     want.sort((a, b) => a[2] - b[2]);
     const keep = new Set(want.map(([a, b]) => `${a},${b}`));
     for (const [k, b] of this.blocks) if (!keep.has(k)) { this.dispose(b); this.blocks.delete(k); }
@@ -242,7 +250,7 @@ export class Terrain {
     const U = this.water.uniforms, now = performance.now();
     if (now > (this.farDepthAt || 0)) {
       this.farDepthAt = now + 1000;
-      const r = (RADIUS + 0.5) * BLOCK;
+      const r = (viewRings() + 0.5) * BLOCK;
       let sum = 0, n = 0;
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; if (h < WATER_Y) { sum += WATER_Y - h; n++; } }
       this.farDepthGoal = n ? Math.max(1, Math.min(8, sum / n)) : 1;
@@ -551,6 +559,15 @@ export class Terrain {
     // (cada casilla son dos triángulos: a-c-b y b-c-d)
     return fu + fv <= 1 ? a + (bb - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (bb - d) * (1 - fv);
   }
+  // The tile (tx, tz) as heightAt reads it, for whoever asks for many points of the same few tiles (engine.js camGround): its
+  // block's corner and its four heights into out at o. false while its block is not made
+  tileAt(tx, tz, out, o) {
+    const b = this.blocks.get(`${Math.floor(tx / BLOCK)},${Math.floor(tz / BLOCK)}`);
+    if (!b) return false;
+    const H = b.heights, n = b.n, at = (tz - b.z0) * n + tx - b.x0;
+    out[o] = b.x0; out[o + 1] = b.z0; out[o + 2] = H[at]; out[o + 3] = H[at + 1]; out[o + 4] = H[at + n]; out[o + 5] = H[at + n + 1];
+    return true;
+  }
 }
 
 // Los índices del agua de un bloque: dos triángulos por casilla con agua (cells: su número en el bloque), sin las de holes
@@ -782,7 +799,7 @@ function oldDetail(sh) {
 //   y los círculos de las gotas cuando llueve
 const lin = c => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
 const WATER = { color: PAL.agua.media, shallow: lin(PAL.agua.orilla), deep: lin(PAL.agua.profunda), foam: lin(PAL.agua.espuma) };
-const N_BUILT = (2 * RADIUS + 1) ** 2;
+const N_BUILT = Math.ceil((2 * RADIUS + 1) ** 2 / 4);   // (packed four to a vec4: an array of floats takes a whole one each)
 const WATER_PARS = `uniform float time;
 uniform vec3 sky;
 uniform vec3 skyTop;
@@ -794,7 +811,7 @@ uniform float cloudy;
 uniform float cloudK;
 uniform vec3 bank;
 ${REFL ? 'uniform samplerCube uReflCube;\nuniform float uReflK;\n' : ''}uniform vec2 origin;
-uniform float built[${N_BUILT}];
+uniform vec4 built[${N_BUILT}];
 uniform float rainK;
 uniform vec3 uMurk;
 varying vec2 vW;
@@ -846,7 +863,7 @@ function waterMaterial(uniforms, kind) {
   const block = kind !== 'fondo', pool = kind === 'charca';
   const m = new THREE.MeshStandardMaterial({ color: WATER.color, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
   m.forceSinglePass = true;
-  m.customProgramCacheKey = () => (pool ? 'agua-charca-v2' : block ? 'agua-bloque-v3' : 'agua-fondo-v3');   // (si no, Three les da el mismo programa a los dos: el texto de onBeforeCompile es el mismo)
+  m.customProgramCacheKey = () => (pool ? 'agua-charca-v2' : block ? 'agua-bloque-v3' : 'agua-fondo-v4');   // (si no, Three les da el mismo programa a los dos: el texto de onBeforeCompile es el mismo)
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { rainK: RAIN }, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -856,7 +873,7 @@ function waterMaterial(uniforms, kind) {
       .replace('#include <common>', `#include <common>\n${WATER_PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         ${block ? '' : `vec2 bq = floor((vW - origin) / ${BLOCK}.0);
-        if (bq.x >= 0.0 && bq.x < ${2 * RADIUS + 1}.0 && bq.y >= 0.0 && bq.y < ${2 * RADIUS + 1}.0 && built[int(bq.y) * ${2 * RADIUS + 1} + int(bq.x)] > 0.5) discard;`}
+        if (bq.x >= 0.0 && bq.x < ${2 * RADIUS + 1}.0 && bq.y >= 0.0 && bq.y < ${2 * RADIUS + 1}.0 ){ int bi = int(bq.y) * ${2 * RADIUS + 1} + int(bq.x); if (built[bi / 4][bi % 4] > 0.5) discard; }`}
         if (vDepth <= 0.0) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dp = vDepth, sd = vShore.x, far = length(vViewPosition);
@@ -945,7 +962,7 @@ function makeWater() {
   const uniforms = {
     time: { value: 0 }, sky: { value: new THREE.Color('#cfe6f4') }, skyTop: { value: new THREE.Color('#7f9fb8') }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
     glow: { value: 0.45 }, night: { value: 0 }, moon: { value: 0 }, cloudy: { value: 0.3 }, cloudK: { value: 1 }, bank: { value: new THREE.Color('#2a3320') },
-    origin: { value: new THREE.Vector2() }, built: { value: new Float32Array(N_BUILT) },
+    origin: { value: new THREE.Vector2() }, built: { value: new Float32Array(N_BUILT * 4) },
     // (the colour of the water seen from inside it, linear, and the depth of the far plane: engine.js and farDepth)
     uMurk: { value: new THREE.Color('#2f4a4f') }, uFarDepth: { value: 1 },
     ...(REFL ? { uReflCube: { value: null }, uReflK: { value: 0 } } : {}),

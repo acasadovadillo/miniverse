@@ -13,6 +13,7 @@ import { MARK_NAME } from '../mapmarks.js';
 import { Audio } from '../audio.js';
 import { Settings } from '../settings.js';
 import { t, getLang, onLangChange } from '../i18n.js';
+import { onKeysChange } from '../keymap.js';
 import { chip, ring } from './frontend.js';
 import { mapPane, paneKeys } from './pausehub.js';
 import { ZOOM_NAMES, LADDER, SHARED, FOG, SOLID } from './map.js';
@@ -485,7 +486,8 @@ export function initMapScreen(game) {
   const turn = d => { if (map.turn(d)) Audio.ui('tick'); else if (d) Audio.ui('deny'); };
   $('map-north').onclick = () => turn(0);
   // The marked route (Plan J §4.2, route.js): remove it, or share its pin with everyone playing with you
-  for (const [id, k, key] of [['map-route', 'X', 'gui.map.route_clear'], ['map-share', 'G', 'map.pin.share']]) { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); $(id).replaceChildren(chip(k), s); }
+  const routeKeys = () => { for (const [id, k, key] of [['map-route', 'X', 'gui.map.route_clear'], ['map-share', 'G', 'map.pin.share']]) { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); $(id).replaceChildren(chip(k), s); } };
+  routeKeys(); onKeysChange(routeKeys);   // (their keys, as the player has them)
   $('map-route').onclick = () => game.route?.clear('user');
   $('map-share').onclick = () => game.route?.share();
   for (const el of [$('map-in'), $('map-out'), $('map-home'), $('map-route'), $('map-share')]) el.addEventListener('click', () => el.blur());
