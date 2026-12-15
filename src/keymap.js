@@ -9,6 +9,7 @@
 // settings' «press a key»). Saved on this device only (localStorage 'pueblo-brotes:teclas').
 const STORE = 'pueblo-brotes:teclas';
 export const BINDABLE = [
+  ['KeyW', 'keys.do.forward'], ['KeyS', 'keys.do.back'], ['KeyA', 'keys.do.step_left'], ['KeyD', 'keys.do.step_right'],
   ['KeyE', 'keys.do.use'], ['KeyF', 'keys.do.ride'], ['Tab', 'keys.do.wheel'], ['KeyX', 'keys.do.alt'], ['KeyQ', 'keys.do.drop'],
   ['Space', 'keys.do.jump'], ['ShiftLeft', 'keys.do.posture'], ['ControlLeft', 'keys.do.crouch'], ['AltLeft', 'keys.do.gestures'],
   ['KeyY', 'keys.do.greet'], ['KeyV', 'keys.do.view'], ['KeyZ', 'keys.do.players'], ['KeyC', 'keys.do.craft'],
@@ -18,8 +19,8 @@ export const BINDABLE = [
   ['KeyU', 'keys.do.architect'],
 ];
 const CANON = new Set(BINDABLE.map(b => b[0]));
-// (keys never given: the movement, the arrows, Esc, the digits; the browser's own: F1-F12, Meta)
-const FIXED = /^(Key[WASD]|Arrow|Escape|Digit|Numpad|F\d|Meta|OS|CapsLock|Backspace|Delete|Enter|NumLock|ContextMenu)/;
+// (keys never given: the arrows, Esc, the digits; the browser's own: F1-F12, Meta)
+const FIXED = /^(Arrow|Escape|Digit|Numpad|F\d|Meta|OS|CapsLock|Backspace|Delete|Enter|NumLock|ContextMenu)/;
 export const canBind = phys => !!phys && !FIXED.test(phys);
 let user = {};        // canonical → the keyboard's key (only those moved)
 let trans = new Map();   // the keyboard's key → the canonical key it does ('Unbound': none)
@@ -56,7 +57,23 @@ export function capture(fn) { waiting = fn; }
 export const capturing = () => !!waiting;
 // A key's name to show
 const NAMES = { Space: 'Espacio', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
-export const nameOfCode = c => NAMES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : c);
+// What the player's keyboard prints on each key, where the browser tells it (Chrome, Edge) and its letters are not QWERTY's: a
+// code is a place on the keyboard, so on an AZERTY one KeyW is the key with a Z on it, and the game moves with Z Q S D as it
+// comes. Null: QWERTY, or not known (and a keyboard without Latin letters keeps the codes' ones)
+let printed = null;
+async function readPrinted() {
+  try {
+    const map = await navigator.keyboard?.getLayoutMap?.();
+    if (!map) return;
+    let latin = 0, moved = false;
+    for (let i = 97; i < 123; i++) { const l = String.fromCharCode(i), k = map.get(`Key${l.toUpperCase()}`); if (/^[a-z]$/.test(k)) latin++; if (k !== l) moved = true; }
+    if (latin < 20 || !moved) return;
+    printed = map;
+    for (const f of fns) try { f(); } catch { /* (a listener's own fault) */ }
+  } catch { /* (not allowed here: the codes' letters) */ }
+}
+const printedOn = c => (printed && !c.startsWith('Digit') ? printed.get(c)?.toUpperCase() : undefined);
+export const nameOfCode = c => printedOn(c) ?? NAMES[c] ?? (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : c);
 export const keyLabel = canon => nameOfCode(physOf(canon));
 // A prompt's or a hint's key (a letter, 'Tab', 'Shift', 'Space'…, or 'mouse:l'), as the player has it
 const LETTER = { Tab: 'Tab', Shift: 'ShiftLeft', Space: 'Space', Ctrl: 'ControlLeft', Alt: 'AltLeft', ',': 'Comma', '.': 'Period' };
@@ -65,9 +82,10 @@ let padGlyph = null;
 export function setPadGlyphs(fn) { padGlyph = fn; }
 export function showKey(k) {
   if (padGlyph) { const g = padGlyph(k); if (g) return g; }
-  if (!keysMoved() || typeof k !== 'string') return k;
+  if ((!keysMoved() && !printed) || typeof k !== 'string') return k;
   const canon = /^[A-Z]$/.test(k) ? `Key${k}` : LETTER[k];
-  return canon && CANON.has(canon) ? keyLabel(canon) : k;
+  if (!canon || !CANON.has(canon) || (physOf(canon) === canon && !printedOn(canon))) return k;   // (not moved: as it was said)
+  return keyLabel(canon);
 }
 
 const SIDES = { ShiftRight: 'ShiftLeft', ControlRight: 'ControlLeft', AltRight: 'AltLeft' };
@@ -76,6 +94,7 @@ export function installKeymap() {
   if (installed) return;
   installed = true;
   load();
+  readPrinted();
   const typing = e => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
   const fix = e => {
     if (waiting && e.type === 'keydown') {

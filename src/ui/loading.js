@@ -8,6 +8,7 @@
 import { t, fmt, onLangChange } from '../i18n.js';
 import { Profile } from '../accounts.js';
 import { reportFault } from '../faults.js';
+import { keyLabel } from '../keymap.js';
 import { recapOf } from '../recap.js';
 import { madridMs, seasonOf } from '../time.js';
 import { inBounds } from '../world/village.js';
@@ -29,7 +30,7 @@ const frame = () => new Promise(r => { const x = setTimeout(r, 150); requestAnim
 // ---------- tips ----------
 // How many there are: the keys tip.1 … tip.N of the language files (a new one, at the end)
 export const TIPS = 54;
-export const tipText = n => t(`tip.${n}`);
+export const tipText = n => t(`tip.${n}`, { w: keyLabel('KeyW') });   // (tip 4 says the key that walks)
 // Shuffled, and none again until all have been seen (they go on from one loading to the next)
 let deck = [];
 function nextTip() {

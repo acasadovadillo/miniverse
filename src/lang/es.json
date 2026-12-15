@@ -1045,7 +1045,7 @@
  "tip.1": "Mantén Tab para verlo todo: las barras, el reloj, el mapa y el dinero.",
  "tip.2": "Toca F para volver a la herramienta de antes; mantenla para abrir la rueda.",
  "tip.3": "Haz clic en el mapa para marcar una ruta; con el clic derecho se quita.",
- "tip.4": "Toca W y vuelve a pulsarla para trotar; dos toques y mantener, para correr.",
+ "tip.4": "Toca {w} y vuelve a pulsarla para trotar; dos toques y mantener, para correr.",
  "tip.5": "Un toque de Shift y te agachas; mantenlo para sentarte en el suelo.",
  "tip.6": "Apunta a un río, un lago o un pozo y pulsa E para beber.",
  "tip.7": "El agua del mar es demasiado salada para beber.",
@@ -2612,7 +2612,7 @@
  "hud.tip.tired": "Tienes sueño: duerme en una cama (E sobre ella)",
  "hud.tip.dive": "Mantén Shift para bucear y Espacio para subir",
  "hud.tip.posture": "Un toque: agacharte o levantarte · mantenlo: sentarte en el suelo, y otra vez: tumbarte",
- "hud.tip.gait": "Un toque de W y mantenla: trotar · dos toques y mantenla: esprintar (gasta energía)",
+ "hud.tip.gait": "Un toque de {w} y mantenla: trotar · dos toques y mantenla: esprintar (gasta energía)",
  "hud.tip.air": "Te quedas sin aire: mantén Espacio para subir",
  "needs.drink_water": "Beber",
  "needs.sea_salty": "Agua de mar: demasiado salada para beber",
@@ -7509,5 +7509,9 @@
  "fish.tug.ease": "¡Suelta: el sedal va a partirse!",
  "fish.tug.reel": "Demasiado flojo: recoge",
  "fish.tug.run": "Está tirando: afloja",
- "build.why.canopy_roof": "La marquesina cortaría un tejado: apártala de la casa"
+ "build.why.canopy_roof": "La marquesina cortaría un tejado: apártala de la casa",
+ "keys.do.forward": "Andar hacia delante (toque y mantener: trotar)",
+ "keys.do.back": "Andar hacia atrás y frenar",
+ "keys.do.step_left": "Andar a la izquierda",
+ "keys.do.step_right": "Andar a la derecha"
 }

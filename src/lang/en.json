@@ -1033,7 +1033,7 @@
  "tip.1": "Hold Tab to see the whole interface: the bars, the clock, the map and the money.",
  "tip.2": "Tap F to go back to the tool you had before; hold it for the tool wheel.",
  "tip.3": "Click on the map to mark a route; right click removes it.",
- "tip.4": "Tap W, then press and hold it to jog; two taps and a hold to sprint.",
+ "tip.4": "Tap {w}, then press and hold it to jog; two taps and a hold to sprint.",
  "tip.5": "A tap of Shift crouches; hold it to sit on the ground.",
  "tip.6": "Aim at a river, a lake or a well and press E to drink.",
  "tip.7": "Sea water is too salty to drink.",
@@ -2549,7 +2549,7 @@
  "hud.tip.tired": "You're tired: sleep in a bed (E on it)",
  "hud.tip.dive": "Hold Shift to dive, Space to come up",
  "hud.tip.posture": "Tap to crouch or stand up · hold to sit on the ground, and hold again to lie down",
- "hud.tip.gait": "Tap W, then hold it: jog · tap it twice, then hold it: sprint (it uses energy)",
+ "hud.tip.gait": "Tap {w}, then hold it: jog · tap it twice, then hold it: sprint (it uses energy)",
  "hud.tip.air": "Out of air: hold Space to surface",
  "needs.drink_water": "Drink",
  "needs.sea_salty": "Sea water: too salty to drink",
@@ -7158,5 +7158,9 @@
  "fish.tug.ease": "Let go: the line is about to snap!",
  "fish.tug.reel": "Too slack: reel in",
  "fish.tug.run": "It's running: ease off",
- "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house"
+ "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house",
+ "keys.do.forward": "Walk forward (tap, then hold: jog)",
+ "keys.do.back": "Walk back and brake",
+ "keys.do.step_left": "Walk left",
+ "keys.do.step_right": "Walk right"
 }
