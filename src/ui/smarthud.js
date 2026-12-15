@@ -28,6 +28,7 @@ import * as items from '../items.js';   // (items.thirstOf, read when it is ther
 import { HP_MAX, HUNGER_MAX } from '../combat.js';
 import { THIRST_MAX, STAMINA_MAX, REST_MAX } from '../needs.js';
 import { apagada } from '../opciones.js';
+import { keyLabel, showKey } from '../keymap.js';
 import { LOW } from './needsbar.js';
 import { STAM_MAX, levelOf } from '../horse.js';
 import { shopHours } from '../routines.js';
@@ -243,7 +244,7 @@ body.hud-min #quest.hm-compact:not(:hover) b { font-size: 16px; }
 .hud-keys dd { margin: 0; color: var(--cream); }
 `;
 
-const kbd = k => `<kbd>${k}</kbd>`;
+const kbd = k => `<kbd>${String(showKey(k)).replace(/[&<]/g, c => (c === '<' ? '&lt;' : '&amp;'))}</kbd>`;   // (as the player has it: keymap.js)
 // (no keys card with Tab any more: the user asked for it, the keys are in Pause › Controls)
 function buildCard() {
   const rows = [[t('key.click'), 'place'], [`${t('hud.key.right_click')} / ${kbd('X')}`, 'remove'], [kbd('R'), 'rotate'], [kbd('B'), 'exit']];
@@ -871,7 +872,8 @@ export class SmartHud {
     // (Tab's: in creative and as a spectator there is no health to see)
     // (the horse's: its name, whichever horse it was about; escaped, it may come from another player)
     const [k, sub, params] = id === 'hungry' ? this.hungryTip() : id === 'thirsty' ? this.thirstyTip() : id === 'all' && this.game.gamemode !== 'survival' ? [TIPS.all.key, 'nohealth']
-      : id === 'whistle' || id === 'pat' || id === 'tie' ? [TIPS[id].key, null, { name: this.names?.[id] || '' }] : [TIPS[id].key];
+      : id === 'whistle' || id === 'pat' || id === 'tie' ? [TIPS[id].key, null, { name: this.names?.[id] || '' }]
+        : id === 'gait' ? [TIPS.gait.key, null, { w: keyLabel('KeyW') }] : [TIPS[id].key];
     const card = TIPS[id]?.card;
     if (card) return this.paintCard(id, card);
     this.el.tip.classList.remove('hm-card');
