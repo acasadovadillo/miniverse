@@ -23,7 +23,7 @@ const OLD = { fountain: 'fuente', dock: 'muelle', market_a: 'mercado', market_b:
 const MOVED = new Set(['chapel', 'law_office']);
 // What a chunk keeps that is nothing of a player's: the wild (felled, picked, opened, fished, dived), the weather and the
 // grass, and the marks of what came with the world and was taken away
-const NATURAL = new Set(['v', 'removed', 'picked', 'gone', 'mown', 'moist', 'wet', 'frostYear', 'weeds', 'dived', 'shoo', 'opened', 'fished', 'pilfer', 'roofBy', 'wallBy']);   // (roofBy, wallBy: only whose a roof or a wall is; they count themselves)
+const NATURAL = new Set(['v', 'removed', 'picked', 'gone', 'mown', 'moist', 'wet', 'frostYear', 'weeds', 'dived', 'shoo', 'opened', 'fished', 'pilfer', 'roofBy', 'wallBy', 'rooms']);   // (rooms: roomsettle.js, a mark of the world's own; roofBy, wallBy: only whose a roof or a wall is; they count themselves)
 const LONG = 2.4;   // (m from the middle of a parked vehicle to its ends)
 const HOUR = 6;   // (the morning look at those still waiting, from this hour)
 

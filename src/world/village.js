@@ -6,6 +6,7 @@ import { INN } from './inn.js';
 import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
 import { apagada } from '../opciones.js';
+import { villageRoom } from './rooms.js';
 import { FLAT, FLAT_ON, flatGroundBlueprint, flatUpperBlueprint } from './flat.js';
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, bakeryBlueprint, pharmacyBlueprint, notaryBlueprint, byChunk } from './blueprints.js';
@@ -402,6 +403,7 @@ export function buildVillage() {
   for (const [id, h] of Object.entries(HOUSES)) {
     if (!houseStands(h)) continue;
     const bp = houseBlueprint({ x0: h.x0, y0: h.y0, roof: h.roof, furnish: 'npc', beds: h.beds });
+    { const R = villageRoom(id, h.x0, h.y0); for (const k in R) bp.placed[k] ||= R[k]; }   // (their stove, their wardrobe and what is theirs: world/rooms.js)
     if (FLAT_ON && id === FLAT.house) { flatGroundBlueprint(bp); Object.assign(fixed.pos ||= {}, bp.pos); }   // (the flat upstairs: world/flat.js)
     for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], bp[layer]);
   }

@@ -9,6 +9,7 @@
 import { ihash } from '../util.js';
 import { apagada } from '../opciones.js';
 import { B } from './biomes.js';
+import { homeRoom, homeWays, turnWays, ROOMS_ON } from './rooms.js';
 import { HOMES, STYLES, homeBlueprint, shedBlueprint, shopShedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
 
 export const SPECIALTIES = ['fishing', 'shepherds', 'woodcutters', 'miners', 'farmers'];
@@ -25,14 +26,17 @@ const turnT = (x, y, q) => (q === 1 ? [y, -x - 1] : q === 2 ? [-x - 1, -y - 1] :
 
 // A plan while it is laid out, in parts: each goes in whole or not at all (a house in the water does not)
 class Plan {
-  constructor() { this.parts = []; this.trader = [0.5, 1.5]; this.shop = null; this.chest = null; this.mine = null; this.boats = []; }
+  // (trade: what its people live of; nHomes: how many homes so far; rooms.js, what is in them)
+  constructor(trade = null) { this.trade = trade; this.nHomes = 0; this.parts = []; this.trader = [0.5, 1.5]; this.shop = null; this.chest = null; this.mine = null; this.boats = []; }
   part(kind, o) { this.parts.push({ kind, placed: {}, floor: {}, roof: {}, props: [], crops: [], nature: [], work: [], decks: [], ...o }); return this.parts[this.parts.length - 1]; }
   add(bp, o = {}) { this.part('piece', { ...bp, ...o }); return this; }
   // A home whose front (q: 0 south, 1 east, 2 north, 3 west) is there: (x, y) its corner
   home(kind, style, x, y, q = 0) {
     const { w, h } = HOMES[kind], H = h + (kind === 'porched' ? 2 : 0), S = STYLES[style] || STYLES.meadow, bp = turnBlueprint(homeBlueprint(kind, style), q, x, y, [w, H]);
+    // (more: what it has inside besides, out of the tiles the hamlet is laid by; ways: the way in to its beds and its table)
+    const room = homeRoom(kind, this.trade, this.nHomes++), P = [(a, b) => [a + x, b + y], (a, b) => [b + x, w - a + y], (a, b) => [w - a + x, H - b + y], (a, b) => [H - b + x, a + y]][q];
     const door = Object.keys(bp.placed).find(k => bp.placed[k].startsWith('puerta')).split(',').map(Number), out = [[0, 1], [1, 0], [0, -1], [-1, 0]][q];
-    this.part('home', { ...bp, home: { x, y, w: q & 1 ? H : w, h: q & 1 ? w : H, roof: S.roof, wall: S.wall, door: [door[0] + 0.5 + out[0] * 1.2, door[1] + 0.5 + out[1] * 1.2] }, kindOf: kind, style, bp: [kind, style, q] });
+    this.part('home', { ...bp, home: { x, y, w: q & 1 ? H : w, h: q & 1 ? w : H, roof: S.roof, wall: S.wall, door: [door[0] + 0.5 + out[0] * 1.2, door[1] + 0.5 + out[1] * 1.2] }, kindOf: kind, style, bp: [kind, style, q], more: room && turnBlueprint(room, q, x, y, [w, H]).placed, ways: turnWays(homeWays(kind), P, q) });
     return this;
   }
   // Gravel, from (x0, y0) to (x1, y1): tile by tile
@@ -63,8 +67,23 @@ function tilesOf(p) {
 }
 // Laid on the land at the tile (cx, cy), turned q: the parts that fit. land: { wet(x, y), height(x, y) } or null (all fits);
 // exact: tile by tile (if not, a few of them: to compare the four turns)
+// What a part has inside besides (rooms.js), laid with it: { home (its number, or -1), placed, tiles, x0, y0, x1, y1 (the tiles
+// of its building) }. Kept apart till furnish() puts it in
+function roomOf(p, T, q, home) {
+  const r = { home, placed: {}, tiles: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const [k, raw] of Object.entries(p.more)) { const [a, b] = T(...k.split(',').map(Number)), [id, rot] = raw.split('@'), n = (+(rot || 0) + q) % 4; r.placed[`${a},${b}`] = n ? `${id}@${n}` : id; }
+  for (const k of Object.keys(p.roof)) { const [a, b] = T(...k.split(',').map(Number)); r.x0 = Math.min(r.x0, a); r.y0 = Math.min(r.y0, b); r.x1 = Math.max(r.x1, a); r.y1 = Math.max(r.y1, b); }
+  return r;
+}
+// The rooms put in where somebody lives: in no empty house, and over nothing that is there. L.rooms: those put in (explore.js
+// keeps them out of the houses of an old world where somebody has been at work)
+function furnish(L) {
+  L.rooms = L.rooms.filter(r => !L.homes[r.home]?.empty);
+  for (const r of L.rooms) { for (const k of Object.keys(r.placed)) if (L.placed[k]) delete r.placed[k]; Object.assign(L.placed, r.placed); r.tiles = Object.keys(r.placed); }
+  return L;
+}
 function lay(P, cx, cy, q, land, exact = true) {
-  const out = { placed: {}, floor: {}, roof: {}, props: [], nature: [], crops: [], decks: [], work: [], homes: [], boats: [], box: [Infinity, Infinity, -Infinity, -Infinity], q, score: 0, lvl: null };
+  const out = { placed: {}, floor: {}, roof: {}, props: [], nature: [], crops: [], decks: [], work: [], homes: [], boats: [], box: [Infinity, Infinity, -Infinity, -Infinity], q, score: 0, lvl: null, rooms: [] };
   const grow = (x0, y0, x1, y1) => { const b = out.box; b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); };
   const T = (x, y) => { const [a, b] = turnT(x, y, q); return [a + cx, b + cy]; }, Pt = (x, y) => { const [a, b] = turnP(x, y, q); return [a + cx, b + cy]; };
   const ok = (x, y) => { const [a, b] = T(x, y); return !land.wet(a + 0.5, b + 0.5) && land.height(a + 0.5, b + 0.5) < LOW; };
@@ -81,8 +100,10 @@ function lay(P, cx, cy, q, land, exact = true) {
     if (p.home) {
       const o = p.home, a = turnT(o.x, o.y, q), b = turnT(o.x + o.w - 1, o.y + o.h - 1, q);
       out.homes.push({ x: Math.min(a[0], b[0]) + cx, y: Math.min(a[1], b[1]) + cy, w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1, roof: o.roof, wall: o.wall, door: Pt(...o.door) });
+      if (exact && p.ways) out.homes[out.homes.length - 1].ways = turnWays(p.ways, Pt, q);
     }
     if (!exact) continue;
+    if (p.more) out.rooms.push(roomOf(p, T, q, p.home ? out.homes.length - 1 : -1));
     for (const l of ['placed', 'floor', 'roof']) for (const [k, id] of Object.entries(p[l])) {
       const [x, y] = k.split(',').map(Number), i = id.indexOf('@'); let [a, b] = T(x, y); const base = i < 0 ? id : id.slice(0, i), rot = i < 0 ? 0 : +id.slice(i + 1);
       if (id === 'big_well') { const [c, d] = T(x + 1, y + 1); a = Math.min(a, c); b = Math.min(b, d); }   // (its anchor has the lowest of its four tiles)
@@ -164,7 +185,7 @@ const HAMLET = {
     P.path(-11, -4, -11, -2).path(2, -6, 2, -5);
     // The fold, with its hay barn and its trough, the rick outside
     P.pen(8, -13, 21, -4, 'valla_piedra', [[13, -4], [14, -4]]);
-    P.add(turnBlueprint(shedBlueprint('north', 8, 4), 0, 13, -12, [8, 4]));
+    P.add(turnBlueprint(shedBlueprint('north', 8, 4), 0, 13, -12, [8, 4]), { more: ROOMS_ON ? { '14,-11': 'lampara@0' } : null });   // (more: a lamp, for the lambing nights)
     P.put('hay_pile', 15.3, -10.4).put('hay_pile', 18.6, -10.2, 1.2).put('stone_trough', 10.2, -10.5, Math.PI / 2).put('comedero', 10.5, -6);
     P.path(13, -3, 14, -2);
     P.put('hayrick', 5, 8).put('hayrick', 9.3, 9.2, 1).put('firewood', -6.6, -5.4).put('hide_rack:goat', 13.5, 4.5, 0.5).put('chop_block', -3.2, -5).put('spring:trough', -6.5, 9.5, Math.PI * 0.85, { r: 2 });
@@ -242,7 +263,7 @@ export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
   // (tile by tile: the water as it is in the world, each asked once; the height, as above)
   const exact = { wet: (x, y) => { const k = Math.floor(x) * 100003 + Math.floor(y); let v = wets.get(k); if (v === undefined) wets.set(k, (v = land.wet(x, y))); return v; }, height: rough.height };
   let best = null, bs = -1;
-  const made = new Map(), plan = (sp, o) => { const k = sp + (o.shore || ''); let P = made.get(k); if (!P) { P = new Plan(); HAMLET[sp](P, styleOf(sp, p.biome), { salt, ...o }); made.set(k, P); } return P; };
+  const made = new Map(), plan = (sp, o) => { const k = sp + (o.shore || ''); let P = made.get(k); if (!P) { P = new Plan(sp); HAMLET[sp](P, styleOf(sp, p.biome), { salt, ...o }); made.set(k, P); } return P; };
   const take = (sp, q, o, bonus) => { const P = plan(sp, o); const L = lay(P, cx, cy, q, rough, false), s = L.homes.length < 2 ? -1 : L.score + bonus + ihash(p.id, 40 + q, 7177); if (s > bs) { bs = s; best = { sp, q, P }; } };
   for (let q = 0; q < 4; q++) { const shore = shoreOf(cx, cy, q, land); if (shore) take('fishing', q, { shore }, 30); }
   if (!best) {
@@ -253,7 +274,7 @@ export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
   }
   let L = best.P && lay(best.P, cx, cy, best.q, exact);
   if (!L || L.homes.length < 2) {
-    const P = new Plan(), S = styleOf(best.sp, p.biome);
+    const P = new Plan(best.sp), S = styleOf(best.sp, p.biome);
     P.path(-4, -4, 4, 3); P.set('pozo', -2, -3); P.trader = [1.5, 1.8];
     for (const [x, y] of scattered) P.home('small', S, x, y, 0);
     P.put('signpost:90-270-200', 3.6, -1.9).put('stone_bench', -2.2, 2.9, Math.PI).put('firewood', 0, 4.8).work(0.5, 4, 0);
@@ -267,6 +288,10 @@ export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
     if (!h.empty) return;
     for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) { const k = `${x},${y}`, v = L.placed[k]; if (v && TURNS.has(v.split('@')[0]) || v === 'candelabro') delete L.placed[k]; }
   });
+  // (nor in the one for sale, nobody's home: the empty one or the first past its residents', hamlethouses.js saleOf)
+  const full = L.homes.filter(h => !h.empty), sale = full.length === L.homes.length ? full[Math.min(3, full.length, L.work.length, 1 + Math.floor(ihash(p.id, 51, 7177) * 3))] : null;
+  if (sale) L.rooms = L.rooms.filter(r => L.homes[r.home] !== sale);
+  furnish(L);
   L.mine = L.specialty === 'miners' && L.props.some(o => o.m === 'mine_mouth') ? L.mine : null;
   return L;
 }
@@ -290,7 +315,7 @@ export function streetEnds(L, poi) {
   return out;
 }
 // The same, of a trade one asks for, with nothing in its way (the test pages)
-export function hamletLayout(sp, { land = null, shore = 14 } = {}) { const P = new Plan(); HAMLET[sp](P, land || DRY[sp], { shore }); return lay(P, 0, 0, 0, null); }
+export function hamletLayout(sp, { land = null, shore = 14 } = {}) { const P = new Plan(sp); HAMLET[sp](P, land || DRY[sp], { shore }); return furnish(lay(P, 0, 0, 0, null)); }
 
 // ---------- the camps ----------
 // Whose a camp is: fishers by the water, hunters and charcoal burners in the woods, shepherds in the open
@@ -365,9 +390,9 @@ export function keeperPlan(p, land) {
     let lo = Infinity, hi = -Infinity, dry = true;
     for (let j = 0; j <= 4 && dry; j++) for (let i = 0; i <= 4; i++) { const X = cx + x + i * 2, Y = cy + y + j * 2, h = land.height(X, Y); if (land.wet(X, Y)) { dry = false; break; } lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (!dry || hi - lo > 1.1) continue;
-    const P = new Plan();
+    const P = new Plan('keeper');
     P.home('cottage', S, x, y, q);
-    const L = lay(P, cx, cy, 0, null);
+    const L = furnish(lay(P, cx, cy, 0, null));
     L.lvl = Math.ceil(hi / 0.25 - 0.05) * 0.25;
     L.work = [[L.homes[0].door[0], L.homes[0].door[1], q ? Math.PI : 0]];
     return L;
@@ -384,7 +409,7 @@ export function landmarkLayout(id) {
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.26; P.put('stone_bench', 0.5 + Math.sin(a) * 3.3, 0.5 + Math.cos(a) * 3.3, a); }
     P.put('signpost:45-135-225', 4.6, 4.2);
   } else if (id === 'majada') {
-    P.add(turnBlueprint(hutBlueprint('tejado_gris'), 0, -9, -6, [6, 6]));
+    P.add(turnBlueprint(hutBlueprint('tejado_gris'), 0, -9, -6, [6, 6]), { more: ROOMS_ON ? turnBlueprint(homeRoom('hut'), 0, -9, -6, [6, 6]).placed : null });
     P.pen(-2, -7, 8, 3, 'valla_piedra', [[-2, -2], [-2, -1]]);
     P.put('spring:trough', -7.2, 4.2, Math.PI * 0.9, { r: 2 }).put('stone_trough', 2.2, -5.6).put('hayrick', 6, -4.6).put('firewood', -10.4, -3, Math.PI / 2).put('stone_bench', -3.6, 1.8).put('chop_block', -10.8, 1.2);
     P.put('comedero', 4.2, -1.4, 0.1);   // (in the fold, after the rest: the keys of what was there before stay as they were)
@@ -398,7 +423,8 @@ export function landmarkLayout(id) {
   return P;
 }
 export function landmarkPlan(p, id) {
-  const L = lay(landmarkLayout(id), Math.floor(p.x), Math.floor(p.y), 0, null);
+  const L = furnish(lay(landmarkLayout(id), Math.floor(p.x), Math.floor(p.y), 0, null));
+  if (id === 'majada') L.hut = turnWays(homeWays('hut'), (x, y) => [x - 9 + Math.floor(p.x), y - 6 + Math.floor(p.y)], 0);   // (the shepherd's way in: hamletfolk.js)
   if (id === 'puente') { L.decks = L.decks.map(d => ({ ...d, yaw: p.yaw || 0, L: p.len || 9 })); L.props = L.props.map(o => ({ ...o, m: `stone_bridge:${p.len || 9}`, yaw: p.yaw || 0 })); L.box = deckBox(L.decks[0]); }
   else if (L.box[0] === Infinity) L.box = [p.x - 5, p.y - 5, p.x + 5, p.y + 5];
   if (id !== 'roble' && id !== 'puente') L.lvl = p.z ? p.z : null;

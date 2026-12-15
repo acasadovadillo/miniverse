@@ -83,7 +83,7 @@ export function bathhouseBlueprint({ x0, y0, x1, y1 }) {
   for (let y = y0; y < y1; y++) { placed[k(x0, y)] = 'muro_madera'; placed[k(x1, y)] = 'muro_madera'; }
   placed[k(x0 + 2, y0)] = 'ventana'; placed[k(x1, y0 + 2)] = 'ventana';
   placed[k(x0 + 1, y0 + 1)] = 'banera'; placed[k(x0 + 3, y0 + 1)] = 'banera';
-  placed[k(x1 - 1, y0 + 1)] = 'lampara'; placed[k(x0 + 1, y1 - 1)] = 'lavabo@3'; placed[k(x0 + 3, y1 - 1)] = 'taburete';
+  placed[k(x1 - 1, y0 + 1)] = 'lampara'; placed[k(x0 + 1, y1 - 1)] = 'lavabo@1'; placed[k(x0 + 3, y1 - 1)] = 'taburete';   // (the basin with its back to the west wall)
   return { placed, floor, roof: roofs };
 }
 export function tavernBlueprint({ x0, y0 }) {

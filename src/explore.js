@@ -8,7 +8,10 @@ import { towerColliders, lighthouseColliders, chestSpot, poiModel, TOWER, GALLER
 import { wrapIndex, wrapX, dxOf } from './world/planet.js';
 import { Lookout } from './lookout.js';
 import { houseBlueprint, houseSize, byChunk } from './world/blueprints.js';
+import { ROOMS_ON, villageRoom } from './world/rooms.js';
+import { roomsSettled, markRooms, keepOut, chunkTouched } from './roomsettle.js';
 import { hamletPlan, campPlan, campOf, wreckPlan, templePlan, keeperPlan, landmarkPlan, liveryOf, deckHeight, deckBox, deckColliders, JETTY_Y } from './world/hamlets.js';
+import { HOUSES, houseStands } from './world/village.js';
 import { placeBoxes, bounds, solidsOf, hull } from './world/fit.js';
 import { torParts, greatR } from './world/treedims.js';
 import { B, WATER_Y } from './world/biomes.js';
@@ -102,7 +105,7 @@ export class Explore {
     this.oldFound = new Set(Array.isArray(save.oldFound) ? save.oldFound : save.placesV === 2 ? [] : save.found || []);
     this.foundAt = save.foundAt && typeof save.foundAt === 'object' ? { ...save.foundAt } : {};
     this.start = { x: save.player?.x, y: save.player?.y, spawn: save.worldSpawn, animals: save.animals };
-    this.toldHost = null; this.warmAt = 0;
+    this.toldHost = null; this.warmAt = 0; this.roomsDone = this.roomsLeft = null;
     this.look.reset(save);
     this.setPlaces(readPlaces(save.places1));
     // (your own world, or the server's: its list is made now, before any land is. A shared world that came without one, 0
@@ -600,6 +603,30 @@ export class Explore {
   }
   // Is this fire of a place (its key, '#' and its number) burning? Lit by somebody, for a while: d.fire of the place's chunk
   fireLit(id, p) { return this.fireEnd(id, p) > Date.now(); }
+  // What the houses have inside since 2026-12 (world/rooms.js) put in this world, once, by the game that runs it: nothing of it
+  // in a house where somebody put, took or left anything. The village's houses at once, then a place a frame (each may have
+  // to be planned), those with something done near them; then the world's mark, and never again
+  roomsIn() {
+    const w = this.world, D = this.game.gather?.drops;
+    if (this.roomsDone === w || (!ART_OLD && this.unsettled)) return;
+    if (roomsSettled(w)) { this.roomsDone = w; this.roomsLeft = null; return; }
+    if (!this.roomsLeft || this.roomsLeft.w !== w) {
+      for (const [id, h] of Object.entries(HOUSES)) if (houseStands(h)) keepOut(w, { x0: h.x0, y0: h.y0, x1: h.x1 - 1, y1: h.y1 - 1, tiles: Object.keys(villageRoom(id, h.x0, h.y0)) }, D);
+      const chunks = new Set();
+      for (const [k, d] of w.deltas) if (/^-?\d+,-?\d+$/.test(k) && chunkTouched(d)) chunks.add(k);
+      for (const o of D || []) if (o.scene === w) chunks.add(`${wrapIndex(Math.floor(o.x / CHUNK), CHUNK)},${Math.floor(o.y / CHUNK)}`);
+      this.roomsLeft = { w, list: [...chunks], seen: new Set() };
+    }
+    const Q = this.roomsLeft;
+    for (let n = 0; n < 40 && Q.list.length; n++) {
+      const [cx, cy] = Q.list[Q.list.length - 1].split(',').map(Number), q = this.formedAround(cx, cy).find(o => !Q.seen.has(o.key) && (o.kind === 'aldea' || o.kind === 'faro' || o.hito === 'majada'));
+      if (!q) { Q.list.pop(); continue; }
+      Q.seen.add(q.key);
+      for (const r of this.planOf(q)?.rooms || []) keepOut(w, r, D);
+      return;
+    }
+    if (!Q.list.length) { markRooms(w); this.roomsDone = w; this.roomsLeft = null; }
+  }
   // …and until when (Date.now ms; 0, never lit)
   fireEnd(id, p) { const v = this.world.delta(Math.floor(p.x / CHUNK), Math.floor(p.y / CHUNK))?.fire?.[id]; return typeof v === 'number' ? v : 0; }
   lightFire(o, p) {
@@ -609,7 +636,7 @@ export class Explore {
 
   update(dt) {
     const g = this.game, p = g.player, L = g.live;
-    if (!OLD && (!L?.joined || L.role === 'host')) { if (!this.places1) this.settle(); else if (!ART_OLD && this.unsettled) this.resettle(); else if (this.places1.b === undefined) this.bridgeSettle(); }
+    if (!OLD && (!L?.joined || L.role === 'host')) { if (!this.places1) this.settle(); else if (!ART_OLD && this.unsettled) this.resettle(); else if (this.places1.b === undefined) this.bridgeSettle(); if (ROOMS_ON && this.places1) this.roomsIn(); }
     if (L?.joined && L.guest) this.tellHost();
     if (g.scene !== this.world) return;
     // (the cells ahead, one at a time, so that none has to be worked out when the land is made)
@@ -793,7 +820,7 @@ export class Explore {
     this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
     g.onSave?.();
     // (somebody of the place a few steps off sees it)
-    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && Math.hypot(q.x - o.x, q.y - o.y) < 12);   // (not lying knocked out or dead: brawl.js)
+    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && !q.asleep && Math.hypot(q.x - o.x, q.y - o.y) < 12);   // (not lying knocked out or dead: brawl.js)
     if (who) g.gather.float(t('place.crop.seen', { name: who.name }), '#ffb0a0');
   }
   // Is the tile (tx, ty) a piece of a place of now (a hamlet's, the majada's)? Their lamps are lit and put out by anybody (game.js)
@@ -816,7 +843,7 @@ export class Explore {
     this.world.delta(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK), true);
     this.world.touch(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
     if (first) g.rep?.change(FEED_REP, 'feed');
-    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && Math.hypot(q.x - o.x, q.y - o.y) < 14);
+    const who = (residentsOf(this, poi) || []).find(q => q.here && !q.down && !q.asleep && Math.hypot(q.x - o.x, q.y - o.y) < 14);
     g.gather.float(who ? t('place.feed.thanks', { name: who.name }) : t('place.feed.done'), '#bdf0a0');
     g.onSave?.();
   }
@@ -893,7 +920,7 @@ export class Explore {
       out.push({ x: o.x, y: o.y, hx: 0.4, hy: 0.4, h: 0.9, lift: L.lvl || 0, act: () => ({ text, run: () => this.reap(poi, o, id, k.slice(1)) }) });
     }
     // (nobody talks lying on the ground, knocked out or dead, nor in the middle of a fist fight, running off or getting up: brawl.js)
-    for (const who of residentsOf(this, poi) || []) if (who.here && !who.down && !this.game.brawl?.holds(who.fid) && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who), alt: (who.guard && this.game.law?.settleAlt?.(poi, who.name)) || undefined }) });   // (alt: the guard takes what his hamlet is owed, as the trader)
+    for (const who of residentsOf(this, poi) || []) if (who.here && !who.down && !who.asleep && !this.game.brawl?.holds(who.fid) && near(who.x, who.y, 2.2)) out.push({ x: who.x, y: who.y, hx: 0.35, hy: 0.35, h: 1.6, who, act: () => ({ text: t('place.resident.talk', { name: who.name }), run: () => talkTo(this, poi, who), alt: (who.guard && this.game.law?.settleAlt?.(poi, who.name)) || undefined }) });   // (alt: the guard takes what his hamlet is owed, as the trader)
     return out;
   }
   interact(p, scene) {

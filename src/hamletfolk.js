@@ -10,7 +10,8 @@ import { dxOf } from './world/planet.js';
 import { dirOf8 } from './lookout.js';
 import { hud } from './ui/hud.js';
 import { t, tList } from './i18n.js';
-import { makeGuard, driveGuard } from './hamletguard.js';
+import { makeGuard, driveGuard, ON_DUTY } from './hamletguard.js';
+import { ROOMS_ON } from './world/rooms.js';
 import { LIVELY, lifeStop, lifeStops, lifeLine, marketDay, weekdayOf } from './hamletlife.js';
 
 const NAMES = { chico: ['Aurelio', 'Benito', 'Celso', 'Donato', 'Eladio', 'Fermín', 'Gaspar', 'Hilario', 'Isidro', 'Julián', 'Laureano', 'Matías', 'Nicasio', 'Pascual', 'Quintín', 'Ramiro', 'Saturnino', 'Teófilo', 'Valentín', 'Zacarías'], chica: ['Águeda', 'Benita', 'Casilda', 'Dorotea', 'Eulalia', 'Felisa', 'Gregoria', 'Herminia', 'Jacinta', 'Leonor', 'Martina', 'Nicolasa', 'Obdulia', 'Petra', 'Remedios', 'Sabina', 'Teodora', 'Úrsula', 'Vicenta', 'Zoila'] };
@@ -18,6 +19,9 @@ const SKIN = ['#f6c9a0', '#c98a5a', '#8a5234', '#e8b07a', '#f0c8a8'], HAIR = ['#
 const WALK = 1.15, NEAR = 70;    // m/s; how far their walking is looked at
 const LINES = 3;                 // lines of each trade; and any
 const NIGHT = [21.5, 6.5];
+const BED_FROM = 20, BED_TO = 9;  // at home from that hour till this one, in bed; at any other, at their table
+const IN_SEE = 14, LOOK_IN = 1;   // m: how near the player has to be for them to be drawn indoors; s between looks at whether their bed is there
+const LIE = 1.05, LIE_H = 0.6, SIT_H = 0.14, TUCK_IN = 0.12;   // (as the neighbours lie and sit: neighbors.js drawAt, routines.js)
 // Their answers to a greeting or a provocation (social.js folkReply): only add at the end, they travel by index (the 'greet'
 // message's fk, social.js heard)
 export const FOLK_REPLIES = ['folk.reply.greet', 'folk.reply.greet.gruff', 'folk.reply.greet.cold', 'folk.reply.greet.rain', 'folk.reply.insult', 'folk.reply.insult.gruff', 'folk.reply.insult.cold'];
@@ -28,6 +32,52 @@ export const folkTemper = who => who.temper || (GRUFF.has(who.trade) ? 'gruff' :
 export function lookOf(id, i, trade, named) {   // (a tenant too: rentout.js)
   const r = k => ihash(id, 60 + i * 20 + k, 7177), sex = named || r(1) < 0.5 ? 'chico' : 'chica', of = (l, k) => l[Math.floor(r(k) * l.length)];
   return { name: of(NAMES[sex], 2), look: { sex, skin: of(SKIN, 3), hair: of(HAIR, 4), eyes: '#3a2a1e', cloth: of(CLOTH[trade] || CLOTH.farmers, 5), pants: r(6) < 0.5 ? '#3a3a3a' : '#4a3f33', hairStyle: sex === 'chico' ? 'corto' : of(['largo', 'mono'], 7), outfit: 'larga' } };
+}
+// Their way in to their bed and their chair, by the door (world/rooms.js; R: the ways of their house), and out again the other way
+// round; second: the guard, who has the second bed of the house. Their spots go with their stops: 'bed' and 'seat'
+function moveIn(who, R, second = false) {
+  const bed = R && (second ? R.bed2 : R.bed);
+  if (!ROOMS_ON || !bed) return who;
+  const to = (f, kind) => {
+    if (!f) return null;
+    const yaw = f.r * Math.PI / 2, way = [who.stops.home, R.door, R.hall, ...f.way];
+    return { kind, x: f.x, y: f.y, tile: [Math.floor(f.x), Math.floor(f.y)], way, out: [...way].reverse(), pose: kind === 'bed' ? { kind: 'lie', yaw, h: LIE_H } : { kind: 'sit', yaw, h: SIT_H } };
+  };
+  who.room = { bed: to(bed, 'bed'), seat: second ? null : to(R.chair, 'seat') };   // (his landlord's chair is taken)
+  who.room.seat ||= who.room.bed;
+  who.stops.bed = who.room.bed.way[who.room.bed.way.length - 1]; who.stops.seat = who.room.seat.way[who.room.seat.way.length - 1]; who.stops.out = who.stops.home;
+  who.lookT = 0; who.asleep = false; who.rested = false;
+  return who;
+}
+// Up from the bed or the chair
+function getUp(who) { if (!who.rested) return; who.rested = false; who.pose = null; who.asleep = false; delete who.yaw; }
+// At home, there already: drawn only with the player by; lying or sitting if their bed or their chair is still there and nobody is
+// in it, if not standing by it
+function indoors(g, who, dt) {
+  const p = g.player, S = who.room[who.at], at = who.stops[who.at];
+  who.vx = who.vy = 0;
+  who.here = g.scene === g.world && Math.hypot(dxOf(who.x, p.x), who.y - p.y) < IN_SEE;
+  if (!who.here) { who.lookT = 0; return; }
+  if ((who.lookT -= dt) > 0) return;
+  who.lookT = LOOK_IN;
+  const o = furnitureAt(g.world, S), lie = S.kind === 'bed';
+  // (a chair is drawn pushed under the table: one sits by its tile's middle, as the neighbours do)
+  const x = o ? (lie ? o.x + Math.sin(S.pose.yaw) * LIE : S.x + Math.sin(S.pose.yaw) * TUCK_IN) : 0, y = o ? (lie ? o.y + Math.cos(S.pose.yaw) * LIE : S.y + Math.cos(S.pose.yaw) * TUCK_IN) : 0;
+  if (o && (who.rested || !someoneAt(g, o.x + Math.sin(S.pose.yaw) * 0.4, o.y + Math.cos(S.pose.yaw) * 0.4, 0.7))) { if (!who.rested) who.pose = { ...S.pose }; who.rested = true; who.x = x; who.y = y; who.yaw = S.pose.yaw; who.asleep = lie; return; }
+  getUp(who);
+  who.x = at[0]; who.y = at[1]; who.faceTo(Math.sin(S.pose.yaw), Math.cos(S.pose.yaw));
+}
+function furnitureAt(w, S) {
+  const raw = w.at('placed', S.tile[0], S.tile[1]);
+  if (!raw || !raw.startsWith(S.kind === 'bed' ? 'cama' : 'silla')) return null;
+  for (const o of w.placedNear(S.x, S.y, 1.6)) if (o.tile && !o.upper && o.layer === 'placed' && o.tile[0] === S.tile[0] && o.tile[1] === S.tile[1]) return o;
+  return null;
+}
+function someoneAt(g, x, y, r) {
+  const p = g.player;
+  if (Math.hypot(dxOf(p.x, x), p.y - y) < r) return true;
+  if (g.live?.joined) for (const q of g.live.peers.values()) if (q.entity && q.sc === 'world' && Math.hypot(dxOf(q.entity.x, x), q.entity.y - y) < r) return true;
+  return false;
 }
 // Those of a place (made the first time), or null. here: is it outdoors now?
 export function residentsOf(places, poi) {
@@ -45,44 +95,56 @@ export function residentsOf(places, poi) {
       const who = make(i, L.specialty, { work: L.work[i], home: homes[i].door, square: [Math.floor(poi.x) + a, Math.floor(poi.y) + b, 0], mid: [Math.floor(poi.x) + 0.5, Math.floor(poi.y)] });
       // (their day with more in it: a meal at the doorstep, the market at the stall; hamletlife.js)
       if (LIVELY) { Object.assign(who.stops, lifeStops(i, homes[i], L.trader, who.stops.mid)); who.mday = marketDay(poi); }
-      list.push(who);
+      list.push(moveIn(who, homes[i].ways));
     }
     // (and its guard, the last of them: hamletguard.js; ?aldeasvivas=0: none, as before)
     const guard = LIVELY ? makeGuard(poi, L, lookOf(poi.id, 7, 'guard')) : null;
-    if (guard) list.push(guard);
+    if (guard) list.push(moveIn(guard, homes[0]?.ways, true));
   } else if (poi.kind === 'faro' && poi.form && poi.lived) {
     const door = [poi.x + 2.2, poi.y + 3.5, 0], home = L?.homes?.[0]?.door || [poi.x, poi.y + 1.9];
     list = [make(0, 'keeper', { work: door, home, square: [poi.x - 1.6, poi.y + 3.2, 2.6], mid: null }, poi.hito ? 'Tomás' : null)];
-  } else if (poi.hito === 'majada' && L) list = [make(0, 'shepherds', { work: L.work[0], home: [poi.x - 5.5, poi.y + 1.2], square: [poi.x - 3.4, poi.y + 2.4, 0.4], mid: null })];
+    moveIn(list[0], L?.homes?.[0]?.ways);
+  } else if (poi.hito === 'majada' && L) list = [moveIn(make(0, 'shepherds', { work: L.work[0], home: [poi.x - 5.5, poi.y + 1.2], square: [poi.x - 3.4, poi.y + 2.4, 0.4], mid: null }), L.hut)];
   F.set(poi.key, list);
   return list;
 }
+// Are two points (a person or a stop) more than 9 m apart?
+const far9 = (a, b) => Math.hypot((a.x ?? a[0]) - b[0], (a.y ?? a[1]) - b[1]) > 9;
 // Where one is at this hour: 'work', 'square' or 'home' (indoors)
 export function stopAt(h, i = 0) { h -= i * 0.4; return h >= NIGHT[0] || h < NIGHT[1] ? 'home' : h < 13 ? 'work' : h < 14.5 ? 'home' : h < 19 ? 'work' : 'square'; }
 export function updateResidents(places, dt) {
   const g = places.game, p = g.player, h = g.days?.localHour ?? 12;
   const B = g.brawl, D = g.deaths?.any() ? g.deaths : null, wd = LIVELY ? weekdayOf(g.days?.realDay ?? 0) : -1;
   for (const list of places.folk?.values() || []) for (const [i, who] of (list || []).entries()) {
-    if (B?.drive(who, dt)) continue;   // (in a fist fight, or lying dead of one: brawl.js moves them)
+    if (B?.drive(who, dt)) { if (who.rested) { who.rested = who.asleep = false; delete who.yaw; } if (who.at === 'bed' || who.at === 'seat') who.at = 'home'; continue; }   // (in a fist fight, or lying dead of one: brawl.js moves them)
     // (dead of somebody's fists, deaths.js: nowhere until the next day; back, where their hour has them)
-    if (D?.gone(who.fid)) { who.here = false; who.dead = true; who.hidden = false; who.down = null; who.vx = who.vy = 0; continue; }
-    if (who.dead || who.hidden) { who.dead = who.hidden = false; who.at = null; }
-    if (who.guard && driveGuard(places, who, h, Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, dt)) continue;   // (on duty: hamletguard.js)
-    const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR, want = who.mday !== undefined ? lifeStop(h, i, who.mday === wd) : stopAt(h, i), to = who.stops[want];
-    if (who.at === null || (far && who.at !== want)) { who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
-    if (who.at !== want) { who.at = want; who.here = true; who.path = who.stops.mid && Math.hypot(who.x - to[0], who.y - to[1]) > 9 ? [who.stops.mid, to] : [to]; }
+    if (D?.gone(who.fid)) { getUp(who); who.here = false; who.dead = true; who.hidden = false; who.down = null; who.vx = who.vy = 0; continue; }
+    if (who.dead || who.hidden) { getUp(who); who.dead = who.hidden = false; who.at = null; }
+    const far = Math.hypot(dxOf(who.x, p.x), who.y - p.y) > NEAR;
+    // (the guard, on duty: hamletguard.js; up in the morning, first out of the house by its door)
+    const leaving = who.guard && !far && who.room && h >= ON_DUTY[0] && h < ON_DUTY[1] && (who.at === 'bed' || who.at === 'seat' || (who.at === 'out' && who.path.length > 0));
+    if (who.guard && !leaving) { if (h >= ON_DUTY[0] && h < ON_DUTY[1]) getUp(who); if (driveGuard(places, who, h, far, dt)) continue; }
+    const stop = leaving ? 'out' : who.mday !== undefined ? lifeStop(h, i, who.mday === wd) : stopAt(h, i), want = stop === 'home' && who.room ? (h >= BED_FROM || h < BED_TO ? 'bed' : 'seat') : stop, to = who.stops[want], inside = want === 'bed' || want === 'seat';
+    if (who.at === null || (far && who.at !== want)) { getUp(who); who.lookT = 0; who.x = to[0]; who.y = to[1]; who.at = want; who.path.length = 0; who.here = want !== 'home'; who.vx = who.vy = 0; if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); continue; }
+    if (who.at !== want) {
+      // (from their bed or their table, out by the door; to them, in by it)
+      const from = who.at === 'bed' || who.at === 'seat' ? who.room[who.at] : null, a = from ? who.stops.home : who, b = inside ? who.stops.home : to;
+      getUp(who);
+      who.at = want; who.here = true; who.lookT = 0;
+      who.path = [...(from ? from.out : []), ...(who.stops.mid && far9(a, b) ? [who.stops.mid] : []), ...(inside ? who.room[want].way : [to])];
+    }
     if (who.hold > 0) {   // (stopped a moment to answer you: social.js reply; then back to how they stood: at a stop, its way, if not as before)
       who.hold -= dt; who.vx = who.vy = 0;
       if (who.hold <= 0 && !who.path.length) { if (to[2] !== undefined) who.faceTo(Math.sin(to[2]), Math.cos(to[2])); else if (who.faceOld) who.faceTo(...who.faceOld); }
       if (who.hold <= 0) who.faceOld = null;
       continue;
     }
-    if (!who.path.length) { who.vx = who.vy = 0; continue; }
+    if (!who.path.length) { if (inside) indoors(g, who, dt); else who.vx = who.vy = 0; continue; }
     const q = who.path[0], dx = q[0] - who.x, dy = q[1] - who.y, d = Math.hypot(dx, dy), step = WALK * dt;
     if (who.talking || Math.hypot(p.x - who.x - dx / (d || 1) * 0.6, p.y - who.y - dy / (d || 1) * 0.6) < 0.5) { who.vx = who.vy = 0; continue; }   // (one does not walk through you)
     if (d <= Math.max(0.05, step)) {
       who.x = q[0]; who.y = q[1]; who.path.shift();
-      if (!who.path.length) { who.vx = who.vy = 0; if (want === 'home') who.here = false; else if (q[2] !== undefined) who.faceTo(Math.sin(q[2]), Math.cos(q[2])); }
+      if (!who.path.length) { who.vx = who.vy = 0; if (want === 'home') who.here = false; else if (inside) who.lookT = 0; else if (q[2] !== undefined) who.faceTo(Math.sin(q[2]), Math.cos(q[2])); }
       continue;
     }
     who.vx = dx / d * WALK; who.vy = dy / d * WALK; who.x += who.vx * dt; who.y += who.vy * dt; who.faceTo(dx, dy);
