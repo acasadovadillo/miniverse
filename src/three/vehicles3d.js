@@ -143,11 +143,12 @@ export class VehiclesView {
     const z = game.vehicles.chaseZoom(), av = Math.abs(P.v || 0), dist = CH.dist * CH_ZOOM[z] + Math.min(CH.distMax, av * CH.distV);
     c.target.set(x, P.h + CH.up * CH_UP[z], P.y);
     const pitch = Math.max(-0.3, Math.min(1.1, 0.2 - CAM.look * 0.85)), ray = dirOf(yaw, pitch, v.ray);
-    const reach = v.shoulderReach(scene, c.target, ray, dist, false, false);
-    c.vD ??= reach;
-    c.vD += (reach - c.vD) * (reach < c.vD ? 1 : ease(3));
+    // (off the walls of the dells and mesas as on foot, and coming in a little before they get there: engine.js armReach, armAhead)
+    v.camScene = scene;
+    const reach = v.armReach(c.target, ray, Math.min(dist, v.shoulderReach(scene, c.target, ray, dist, false, false)), 0.18, 0.6);
+    c.vD = v.armEase(c.vD ?? reach, reach, v.armAhead(c.target, yaw, pitch, dist, dt), ease);
     const cp = cam.position.copy(c.target).addScaledVector(ray, c.vD);
-    cp.y = Math.max(cp.y, v.camGround(cp.x, cp.z) + 0.3);
+    cp.y = Math.max(cp.y, v.camFloor(cp.x, cp.z, c.vD) + 0.3);
     cam.lookAt(c.target);
     const fov = CH.fov + Math.min(CH.fovMax, av * CH.fovV);
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); }
