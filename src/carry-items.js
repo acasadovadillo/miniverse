@@ -117,8 +117,8 @@ export const stackKg = s => (s ? (s.g > 0 && tracked(s.id) ? unitG(s) / 1000 : w
 export const BAGS = { mochila: { L: 25, kg: 20, comfort: 25 }, mochila_grande: { L: 50, kg: 35, comfort: 45 }, leather_bag: { L: 35, kg: 27, comfort: 35 } };
 export const POCKETS_L = 3;
 // ROADMAP FASE 5, leather bags and quiver (?cuero=0: none of it counts, carry.js): sewn from a hunted hide at the workbench
-// (recipes.js). The quiver, hanging from the body (a hotbar slot), holds QUIVER_N arrows that take no room in the pockets
-// or the backpack (they still weigh); the belt pouch, hanging from the belt (a hotbar slot too), adds POUCH_L litres to the
+// (recipes.js). The quiver, worn across the back (its own slot; hanging in the hotbar it counts too), holds QUIVER_N arrows that take no room in the pockets
+// or the backpack (they still weigh); the belt pouch, worn on the belt (the same), adds POUCH_L litres to the
 // pockets; the leather bag is a backpack between the small and the big one (BAGS). Only one quiver and one pouch count
 export const QUIVER = 'leather_quiver', QUIVER_N = 30, POUCH = 'belt_pouch', POUCH_L = 2, LEATHER_BAG = 'leather_bag', ARROW = 'flecha';
 // The sack an older game's excess goes down in (items.js; carry.js dropOverflow)
@@ -219,7 +219,10 @@ export const bagOK = id => CATS[catOf(id)]?.bag !== false;
 // In the hotbar, does it hang from the body (no pocket room: tools, weapons, a bag carried by its strap)?
 export const onBody = id => !!CATS[catOf(id)]?.body;
 // How the arms hold it: a big thing, as it says (BULKY); a thing that goes in no bag, hugged in front; anything else, not
-export const holdOf = id => BULKY[id]?.hold || (ITEMS[id] && !bagOK(id) ? 'front' : null);
+// (PARCEL_BOX: the delivery's parcel, shown in both hands while the errand lasts; no item, only what is drawn and sent as st.ca, which
+// an older game does not know and draws nothing for: carry.js parcel)
+export const PARCEL_BOX = 'delivery_box';
+export const holdOf = id => id === PARCEL_BOX ? 'front' : BULKY[id]?.hold || (ITEMS[id] && !bagOK(id) ? 'front' : null);
 // The bag worn (its litres and kg; null without one)
 export const bagOf = id => (id && BAGS[id]) || (id && ITEMS[id]?.bag ? BAGS.mochila : null);
 
@@ -230,8 +233,8 @@ defineNames(NEW, 'item');
 // The leather ones (ROADMAP F5): always known, so a game that has them loads them whatever the switch (it only takes away
 // what they do and their recipes). Names and descriptions from the language files
 const LEATHER = {
-  [QUIVER]: { name: QUIVER, desc: '', stack: 1 },
-  [POUCH]: { name: POUCH, desc: '', stack: 1 },
+  [QUIVER]: { name: QUIVER, desc: '', wear: 'quiver', hung: true, noDye: true, stack: 1 },   // (hung: worn in its own slot, but no clothes: not tried on nor part of the look)
+  [POUCH]: { name: POUCH, desc: '', wear: 'pouch', hung: true, noDye: true, stack: 1 },
   [LEATHER_BAG]: { name: LEATHER_BAG, desc: '', wear: 'espalda', bag: 27, dye: '#7a5030', place: 'furniture', stack: 1 },
 };
 Object.assign(ITEMS, LEATHER);

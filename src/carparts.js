@@ -114,3 +114,38 @@ export function mechanicPrice(r) {
   if (!(P.pe || P.ty || P.lb || dm || r?.dn)) return 0;
   return Math.round(MECHANIC.call + (P.pe ? MECHANIC.engine + P.pe * MECHANIC.enginePer : 0) + flats(P.ty) * MECHANIC.tyre + flats(P.lb) * MECHANIC.lamp + dm * MECHANIC.bodyPer);
 }
+
+// ---------- tuning (workshop.js: fitted at the bench with the vehicle on the lift; the record's tu and pc) ----------
+// Each upgrade once, and for good: its bit, what it takes (materials) and what Bruno asks for the work (coins)
+//   engine  a head skimmed, the timing and the jets: PULL more force and power (and the fuel that goes with it)
+//   tyres   four all-terrain ones: off the road more grip, less sinking in and a little faster; on it, a little less grip and noisier
+//   springs stiffer and better damped: it leans and wallows less, and takes a heavy load better
+export const TUNE = {
+  engine: { bit: 1, cost: [['engine_parts', 1], ['lingote_cobre', 2]], coins: 320 },
+  tyres: { bit: 2, cost: [['spare_tyre', 4]], coins: 120 },
+  springs: { bit: 4, cost: [['lingote_hierro', 6]], coins: 180 },
+};
+export const TUNES = Object.keys(TUNE);
+export const tuned = (r, what) => !!((r?.tu || 0) & TUNE[what].bit);
+const PULL = 1.1, AT = { road: { mu: 0.95, crr: 1.15, vmax: 1 }, ice: { mu: 1, crr: 1, vmax: 1 }, off: { mu: 1.15, crr: 0.85, vmax: 1.15 } }, SPRING = 1.3, DAMP = 1.15;
+export const pullK = tu => (tu & TUNE.engine.bit ? PULL : 1);
+// (the ground g's numbers as those tyres feel it: the same object with the factory ones; else one made here, for each ground
+// once: drive.js asks for it when the ground changes)
+export function tyreGround(tu, g, kind) { if (!(tu & TUNE.tyres.bit)) return g; const k = AT[kind] || AT.off; return { ...g, mu: g.mu * k.mu, crr: g.crr * k.crr, vmax: g.vmax * k.vmax }; }
+export const springK = tu => (tu & TUNE.springs.bit ? { stiff: SPRING, damp: DAMP } : { stiff: 1, damp: 1 });
+// The paints: their names (parts.paint.<id>) and colours; the record's pc is the place in the list, 0 its own colour
+export const PAINTS = [['own', null], ['white', '#e2dfd6'], ['black', '#1a1b1d'], ['silver', '#8d9193'], ['red', '#8e231d'], ['navy', '#24436b'], ['green', '#2f5638'], ['ochre', '#b5852f']];
+export const PAINT_JOB = { cost: [['piedra', 2]], coins: 150 };
+export const paintOf = pc => PAINTS[pc]?.[1] || null;
+// One upgrade fitted (the record changed in place), or painted (v: the colour). false: it has it already, or somebody drives it
+export function fitTune(r, what, v = 0) {
+  if (!r || typeof r !== 'object' || r.by) return false;
+  if (what === 'paint') {
+    if (!Number.isInteger(v) || v < 0 || v >= PAINTS.length || v === (r.pc || 0)) return false;
+    if (v) r.pc = v; else delete r.pc;
+    return true;
+  }
+  if (!Object.prototype.hasOwnProperty.call(TUNE, what) || tuned(r, what)) return false;
+  r.tu = (r.tu || 0) | TUNE[what].bit;
+  return true;
+}

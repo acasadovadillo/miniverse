@@ -407,6 +407,8 @@ export const WEAR_SLOTS = [
 // The coats' slot (Plan E §3.1), over everything else, right after `encima`. Its label comes from the language files
 // (read when it is shown: wearSlotLabel); an older game does not know it and keeps what is worn there (keptEquip)
 WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'encima') + 1, 0, ['outer', 'Outer']);
+// Hung from the body, not clothes: the leather quiver across the back and the pouch on the belt (carry-items.js LEATHER)
+WEAR_SLOTS.push(['quiver', 'Quiver'], ['pouch', 'Belt pouch']);
 export const wearSlotLabel = slot => (has(`wear.slot.${slot}`) ? t(`wear.slot.${slot}`) : WEAR_SLOTS.find(([k]) => k === slot)?.[1] ?? slot);
 Object.assign(ITEMS, {
   camisa: { name: 'Camisa', desc: 'De manga larga. Encima puede ir un chaleco o un delantal.', wear: 'torso', dye: '#3a5ab8' },

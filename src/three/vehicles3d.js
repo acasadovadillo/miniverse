@@ -13,7 +13,7 @@
 //     each eased open or shut (DOOR_OPEN_S, DOOR_SHUT_S), a slam where one shuts; one open, or dents, keep the near model at
 //     any distance. And who sits in it, posed by it (hands on the wheel, the pedal, looking back: three/carpose3d.js)
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, paintVehicle, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
 import { loadModel } from './carry3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
@@ -25,6 +25,7 @@ import { CarLamps } from './carlights3d.js';
 import { CarCabin3D } from './carcabin3d.js';
 import { CarPose } from './carpose3d.js';
 import { PARTS } from '../cardoors.js';
+import { PARTS_ON, paintOf } from '../carparts.js';
 import { Audio } from '../audio.js';
 
 const WHEELS = ['fl', 'fr', 'rl', 'rr'];   // (drive.js's order of the wheels)
@@ -55,7 +56,7 @@ export class VehiclesView {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
     const seen = new Set(), own = V?.drive?.ok ? V.driveId : null;   // (the one this game simulates: at its wheel, or let go of)
     this.lamps.begin(); this.cabin.begin(dt, game.time);
-    for (const { id, k, P, dist, dn } of list) {
+    for (const { id, k, P, dist, dn, pc } of list) {
       let m = this.models.get(id);
       if (m && m.userData.id !== k) { this.drop(id, m); m = null; }
       if (!m) {
@@ -68,6 +69,7 @@ export class VehiclesView {
       m.visible = true;
       const sig = dentSig(dn), open = this.doors(m, V, id, dt, dist);
       { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z), open || !!sig); }
+      { const c = PARTS_ON ? paintOf(pc) : null; if ((m.userData.paint || null) !== c) { m.userData.paint = c; undentVehicle(m); m.userData.dents = ''; paintVehicle(m, c); } }   // (painted at a workshop)
       if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
       m.position.set(nearX(P.x, p.x), P.h, P.y);
       if (P.q) m.quaternion.set(P.q.x, P.q.y, P.q.z, P.q.w); else m.rotation.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ');

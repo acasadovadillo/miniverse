@@ -5,7 +5,8 @@
 // backpack) and how the arms hold it.
 import * as THREE from 'three';
 import { getModel, modelMat, barrowSize, barrowName } from './models.js';
-import { BULKY, holdOf } from '../carry-items.js';
+import { BULKY, PARCEL_BOX, holdOf } from '../carry-items.js';
+import { parcelModel } from './kit3d.js';
 import { ITEMS } from '../items.js';
 
 // model name → [[material key, geometry]]: never released (the carried things, a few small ones, < 100 KB in all; and
@@ -29,7 +30,7 @@ function meshes(list) {
 // The thing as a group of meshes (the models are made with the ground at y = 0 and the centre in the origin). A thing that
 // goes in no bag, carried in the hands (carry.js, carry-items.js bagOK): its own model, made smaller if it is big, to
 // HANDS_MAX across; a rug, rolled up
-export function carriedModel(id) { return BULKY[id] ? meshes(parts(id)) : handsModel(id); }
+export function carriedModel(id) { return id === PARCEL_BOX ? parcelModel() : BULKY[id] ? meshes(parts(id)) : handsModel(id); }
 const HANDS_MAX = 0.75, HANDS = new Map(), RUG_INK = { alfombra: '#a04a3a', alfombra_persa: '#2e4a86', alfombra_rayas: '#c08a3a', alfombra_rombos: '#d8cfb4', alfombra_trenzada: '#8a6a4a', wolf_rug: '#7d7a76', legend_stag_rug: '#d8d0be', legend_boar_rug: '#463c34' };
 const RUG_MAT = new Map();
 function handsModel(id) {
@@ -80,9 +81,10 @@ export const ARMS = {
   across: { R: [-0.28, 0, 0.25], L: [-0.28, 0, -0.25], fR: -1.85, fL: -1.85 },
   front: { R: [-0.42, 0, -0.18], L: [-0.42, 0, 0.18], fR: -0.95, fL: -0.95 },
 };
+const PARCEL_UP = 0.3, PARCEL_VIEW = 0.06;   // (m: the parcel, smaller than the strongbox, between the hands and not at the hips)
 export function placeCarried(o, id, fit) {
   const H = HOLD[holdOf(id)] || HOLD.across, [x, y, z] = H.pos;
-  o.position.set(x, fit.top + y, z);
+  o.position.set(x, fit.top + y + (id === PARCEL_BOX ? PARCEL_UP : 0), z);
   o.rotation.set(...H.rot, 'YXZ');
   o.scale.set(...H.scale);
 }
@@ -127,7 +129,7 @@ export function carriedView(id) {
       if (push < 0.01) break;
     }
     o.rotation.x = best.rx; o.position.copy(best.pos);
-  } else o.position.set(...V.pos);
+  } else { o.position.set(...V.pos); if (id === PARCEL_BOX) o.position.y += PARCEL_VIEW; }
   g.add(o);
   return g;
 }

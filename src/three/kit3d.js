@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { reflective } from './reflect3d.js';
 import { Builder, paint, mergeParts } from './geo.js';
 import { G } from './shapes.js';
-import { BACK_SPOTS, SCABBARD } from '../kit.js';
+import { BACK_SPOTS, SCABBARD, NO_ARROWS } from '../kit.js';
 
 // One material for all: iron with metalness 0.7 and roughness 0.3, wood and leather with 0 and 0.8, as in the hand
 export const KIT_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
@@ -176,6 +176,21 @@ export function phoneModel(on) {
   }
   return g;
 }
+// The delivery's parcel (carry-items.js PARCEL_BOX): a box wrapped in brown paper, tied with string both ways, the knot on top and
+// its label. Its foot at y = 0, its front to +z. Made once, never released
+let PARCEL_GEO = null;
+export function parcelModel() {
+  const W = 0.2, H = 0.25, D = 0.14, S = 0.005, T = '#e2d6b0';
+  PARCEL_GEO ||= mergeParts([
+    box('#b08a5c', -W, 0, -D, W, H, D, 0.008),
+    box('#a07a4e', -W + 0.004, H * 0.46, D, W - 0.004, H * 0.54, D + 0.0015, 0.0005),      // (the fold of the paper)
+    box(T, -S, -S / 2, -D - S / 2, S, H + S / 2, D + S / 2 + 0.002, 0.002),                 // the string, over and under
+    box(T, -W - S / 2, -S / 2, -S, W + S / 2, H + S / 2, S, 0.002),                         // and across
+    box(T, -0.022, H, -0.012, 0.022, H + 0.014, 0.012, 0.005),                              // the knot
+    box('#f1ece0', 0.045, H, 0.035, 0.145, H + 0.0015, 0.105, 0.0005),                      // the label
+  ]);
+  return shared(PARCEL_GEO);
+}
 // The pocket compass in the hand (items.js compass_north): a round brass case with its ring at the top, the pale dial with its
 // four marks (north's, dark) and the needle, its red half to the north. Lying flat on the fingers with the forearm level
 // (actors.js hold): the dial faces +z of the hand. userData.needle: what hold turns. Made once, never released, with KIT_MAT
@@ -200,10 +215,11 @@ export function compassModel() {
   g.userData.needle = o;
   return g;
 }
-// Its needle turned to the world's north (-z) as the hand holds it, swinging to it as it settles (dt s)
+// Its needle turned to the world's north (-z) as the hand holds it, swinging to it as it settles (dt s). dir: another way to
+// point, on the ground, [x, y] of length 1 (the home compass: maps.js homeDir)
 const NORTH = new THREE.Vector3(), INV = new THREE.Matrix4();
-export function turnNeedle(o, dt) {
-  NORTH.set(0, 0, -1).transformDirection(INV.copy(o.parent.matrixWorld).invert());
+export function turnNeedle(o, dt, dir = null) {
+  NORTH.set(dir ? dir[0] : 0, 0, dir ? dir[1] : -1).transformDirection(INV.copy(o.parent.matrixWorld).invert());
   if (!(NORTH.x * NORTH.x + NORTH.z * NORTH.z > 0.01)) return;   // (held on its edge to the north: it stays)
   let d = Math.atan2(-NORTH.x, -NORTH.z) - o.rotation.y;
   d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
@@ -211,7 +227,7 @@ export function turnNeedle(o, dt) {
 }
 function shared(geo) { const g = new THREE.Group(), o = new THREE.Mesh(geo, KIT_MAT); o.castShadow = true; o.userData.shared = true; g.add(o); return g; }
 
-// The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more).
+// The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more; many null: none).
 // Along +y from its bottom
 const QUIVER = new Map();
 export function quiverGeo(many) {
@@ -220,7 +236,7 @@ export function quiverGeo(many) {
   parts.push(cyl(LEATHER, 0.042, 0.052, L, 12, M4([0, L / 2, 0])));
   parts.push(cyl(LEATHER_DARK, 0.055, 0.055, 0.03, 12, M4([0, L - 0.012, 0])));
   parts.push(cyl(LEATHER_DARK, 0.045, 0.045, 0.025, 12, M4([0, 0.012, 0])));
-  const n = many ? 6 : 3;
+  const n = many === null ? 0 : many ? 6 : 3;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + 0.4, r = n > 3 ? 0.026 : 0.018, x = Math.cos(a) * r, z = Math.sin(a) * r, tip = L + 0.1 + (i % 2) * 0.025;
     parts.push(cyl('#b08a58', 0.0045, 0.0045, tip - L + 0.06, 5, M4([x, L - 0.03 + (tip - L + 0.06) / 2, z])));
@@ -228,7 +244,7 @@ export function quiverGeo(many) {
     for (const turn of [0, Math.PI / 2]) parts.push(box(i % 3 === 1 ? '#a83a2a' : '#efe6d4', -0.0015, tip - 0.075, -0.012, 0.0015, tip, 0.012, 0.001).applyMatrix4(M4([x, 0, z], [0, turn + a, 0])));
   }
   const geo = mergeParts(parts);
-  geo.userData.lo = 0; geo.userData.hi = L + 0.15;
+  geo.userData.lo = 0; geo.userData.hi = L + 0.15;   // (the same without arrows: it does not move when the last one is shot)
   QUIVER.set(many, geo);
   return geo;
 }
@@ -306,7 +322,7 @@ export function buildKit(shown, fit, belt, geoOf, { bag = false, pose = '' } = {
   const back = [], hip = [];
   let onBack = false;
   for (const s of shown) {
-    const src = s.kind === 'flecha' ? quiverGeo(s.id !== 'flecha') : s.id === SCABBARD ? scabbardGeo() : geoOf(s.id);
+    const src = s.kind === 'flecha' ? quiverGeo(s.id === NO_ARROWS ? null : s.id !== 'flecha') : s.id === SCABBARD ? scabbardGeo() : geoOf(s.id);
     if (!src) continue;
     (BACK_SPOTS.has(s.spot) ? back : hip).push([src, spotMatrix(s, src, fit, belt, bag, pose)]);
     if (s.spot === 'backA' || s.spot === 'backB' || s.spot === 'quiver') onBack = true;

@@ -542,6 +542,29 @@ function cutNear(geo0, M, list, budget) {
   geo.userData = { dent: true };
   return geo;
 }
+// Its paint (the record's pc: carparts.js PAINTS; hex, or null: its kind's own): the vertices of the kind's paint take the new
+// colour in a geometry that shares everything else with the kind's, made once for each colour and shared by every copy of it (the
+// far shape too). With no dents on it: undentVehicle first, dentVehicle after (vehicles3d.js)
+const PAINTED = new Map();
+export function paintVehicle(g, hex) {
+  const own = colorOf(g.userData.id, 'paint'), c = hex ? M(hex).color : null;
+  g.traverse(o => {
+    if (!o.isMesh || o.userData.part !== 'paint' || !o.geometry.attributes.color) return;
+    const base = o.userData.geoOwn || o.geometry;
+    if (!c) { o.geometry = base; delete o.userData.geoOwn; return; }
+    const key = base.uuid + hex;
+    let q = PAINTED.get(key);
+    if (!q) {
+      const A = base.attributes.color, col = new Float32Array(A.array);
+      for (let i = 0; i < A.count; i++) if (Math.abs(col[i * 3] - own.r) < 1e-4 && Math.abs(col[i * 3 + 1] - own.g) < 1e-4 && Math.abs(col[i * 3 + 2] - own.b) < 1e-4) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      q = new THREE.BufferGeometry();
+      for (const n in base.attributes) q.setAttribute(n, n === 'color' ? new THREE.BufferAttribute(col, 3) : base.attributes[n]);
+      q.setIndex(base.index); q.boundingSphere = base.boundingSphere;
+      PAINTED.set(key, q);
+    }
+    o.userData.geoOwn = base; o.geometry = q;
+  });
+}
 // Back to the shared geometry, freeing the dented copies
 export function undentVehicle(g) {
   g.traverse(o => { if (o.isMesh && o.userData.geo0) { o.geometry.dispose(); o.geometry = o.userData.geo0; delete o.userData.geo0; } });

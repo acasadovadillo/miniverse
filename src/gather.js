@@ -597,6 +597,7 @@ export class Gathering {
     else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
     if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);
+    const owner = g.build.on ? g.build.carry?.owner : null;   // (a petrol station being moved, whose it is: fuelpump.js)
     if (g.build.on) g.build.paid(id); else g.inv.take(g.inv.selected, 1);   // (construyendo, se pagan sus materiales)
     this.chips(t.free ? t.fit.cx : t.tile[0] + 0.5, t.free ? t.fit.cy : t.tile[1] + 0.5, 'dirt', 8);
     Audio.place();
@@ -607,7 +608,7 @@ export class Gathering {
     if (id === 'big_well') this.float(tr('toast.big_well.placed'), '#9ad0ff');
     if (id === 'shop_counter') this.float(tr('toast.shop_counter.placed'), '#fff3c0');
     if (id === 'wheelbarrow') this.float(tr('toast.wheelbarrow.placed'), '#fff3c0');
-    if ((id === 'fuel_pump' || id === 'fuel_station') && !t.up && g.scene === g.world) g.fuelPump?.placed(t.free ? t.fit.anchor : t.tile);   // (one's own: sells to the neighbours, fuelpump.js)
+    if ((id === 'fuel_pump' || id === 'fuel_station') && !t.up && g.scene === g.world) g.fuelPump?.placed(t.free ? t.fit.anchor : t.tile, owner);   // (one's own: sells to the neighbours, fuelpump.js)
     if (id === 'cart' && g.scene === g.world) { g.cart?.placed(t.free ? t.fit.anchor : t.tile); this.float(tr('toast.cart.placed'), '#fff3c0'); }   // (yours, and your partner's: cart.js)
   }
 

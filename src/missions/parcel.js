@@ -57,6 +57,7 @@ export const parcel = {
   },
   // (whoever carries it leaves the job: the parcel is left back where it was, for the others)
   quitted(g, j, by) { if (j.data.carrier === by) { j.data = { ...j.data, carrier: null }; j.stage = 'pickup'; } },
+  inHands: (j, id) => j.stage === 'deliver' && j.data.carrier === id,
   reward: j => ({ coins: PAY + (j.done?.fast ? TIP : 0) }),
   interact(g, p) {
     const j = g.missions.active;
@@ -65,6 +66,7 @@ export const parcel = {
     if (j.stage === 'pickup' && at(p, D.from)) return { text: t('job.parcel.pick', { place: placeOf(D.from[0]) }), run: () => g.missions.event('pickup', {}, ok => {
       if (!ok) { Audio.error(); return; }
       Audio.place?.();
+      g.inv?.hand();   // (what was in the hand, put away: the parcel takes both, carry.js parcel)
       hud.feed?.push?.({ kind: 'world', key: 'parcel', text: t('job.parcel.picked', { place: placeOf(D.to[0]) }) });
     }) };
     if (j.stage === 'deliver' && D.carrier === me() && at(p, D.to)) return { text: t('job.parcel.drop', { place: placeOf(D.to[0]) }), run: () => g.missions.event('drop', {}, ok => {
