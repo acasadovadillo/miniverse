@@ -34,7 +34,7 @@ const IDLE = 150, TICK = 4;      // y cada TICK s se cura (con el hambre a 18 o 
 const REGEN_FOOD = 18, REGEN_WATER = 10;   // what natural regeneration needs: hunger 18 (as before) and thirst 10 (50 %)
 const DROP_TTL = 300;            // segundos que dura en el suelo lo que se suelta al morir
 
-export const DIFFICULTIES = { peaceful: 'pacífico', easy: 'fácil', normal: 'normal', hard: 'difícil' };
+export const DIFFICULTIES = Object.defineProperties({}, Object.fromEntries(['peaceful', 'easy', 'normal', 'hard'].map(k => [k, { enumerable: true, get: () => t('difficulty.name.' + k) }])));
 // Los efectos (de las pociones, de la comida o de /effect), por su nombre
 export const EFFECT_NAMES = Object.defineProperties({}, Object.fromEntries(['rapido', 'fuerza', 'resistencia', 'regeneracion', 'incansable', 'curacion'].map(k => [k, { enumerable: true, get: () => t('effect.name.' + k) }])));
 // Por dificultad: cuántas criaturas de fuera como mucho alrededor de cada uno, cuánto muerden y hasta dónde quita

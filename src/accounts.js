@@ -116,8 +116,7 @@ async function begin(account, seed = null) {
   if (rError) {
     damaged = { account, local: lData, seed, sha: remote.sha, found: undefined };
     me = null;
-    const why = /otra cuenta/.test(rError.message) ? 'no es de esta cuenta (¿está dañada?)' : /no tiene datos/.test(rError.message) ? 'no tiene el formato de las partidas (¿está dañada o cortada?)' : 'no se descifra con tu contraseña (¿está dañada?)';
-    throw Object.assign(new Error(`No se puede abrir tu partida guardada en GitHub: ${why}. No se ha tocado nada.`), { damaged: true });
+    throw Object.assign(new Error(t('account.game_damaged', { why: rError.code || 'password' })), { damaged: true });
   }
   data = [rData, lData, seed].filter(Boolean).sort((a, b) => timeOf(b) - timeOf(a))[0] || emptyData();
   await opened(!rData || timeOf(data) > timeOf(rData));
@@ -182,7 +181,7 @@ export const Profile = {
 
   async login(user, password) {
     const id = idOf(user), acc = book?.accounts[id];
-    if (!acc || acc.invite) return 'Ese usuario no existe.';
+    if (!acc || acc.invite) return t('account.unknown');
     const salt = fromB64(acc.salt), key = await deriveKey(password, salt);
     let token;
     try { token = await decryptText(key, acc.token); } catch (e) { return e.message; }
@@ -190,8 +189,8 @@ export const Profile = {
     try { await begin({ id, name: acc.name, admin: !!acc.admin, key, salt, token }); } catch (e) {
       me = null;
       // (un token caducado: el admin pega uno nuevo aquí mismo; los demás se lo piden a él)
-      if (e.kind === 'expired' && acc.admin) { renewing = { id, name: acc.name, admin: true, key, salt }; return 'GitHub ya no acepta tu token de admin (¿ha caducado?): crea uno nuevo en GitHub y pégalo aquí.'; }
-      if (e.kind === 'expired') return `GitHub ya no acepta tu permiso de guardado (¿ha caducado?): pide a ${book.accounts[ADMIN_ID]?.name || 'el admin'} uno nuevo (/account reset ${acc.name}) y entra con el código que te dé.`;
+      if (e.kind === 'expired' && acc.admin) { renewing = { id, name: acc.name, admin: true, key, salt }; return t('account.expired_admin'); }
+      if (e.kind === 'expired') return t('account.expired_user', { admin: book.accounts[ADMIN_ID]?.name || t('save.the_admin'), user: acc.name });
       return e.message;
     }
     return null;
@@ -222,19 +221,19 @@ export const Profile = {
   // guarda con ella el token nuevo; si no, la contraseña elegida pasa a ser la suya.
   async activate(user, code, password, password2) {
     const id = idOf(user), acc = book?.accounts[id];
-    if (!acc?.invite) return 'Ese usuario no existe.';
+    if (!acc?.invite) return t('account.unknown');
     let token;
-    try { token = await decryptText(await deriveKey(normalizeCode(code), fromB64(acc.invite.salt)), acc.invite.token, 'El código de invitación no es correcto.'); } catch (e) { return e.message; }
+    try { token = await decryptText(await deriveKey(normalizeCode(code), fromB64(acc.invite.salt)), acc.invite.token, t('account.bad_code')); } catch (e) { return e.message; }
     try {
       const kf = await getFile(token, DATA_REPO, keyFile(id));
       let salt, key;
       if (kf) {
         const info = JSON.parse(text(kf.bytes));
         salt = fromB64(info.salt); key = await deriveKey(password, salt);
-        await decryptText(key, info.token);   // (si la contraseña no es la de siempre, lanza «Contraseña incorrecta»)
+        await decryptText(key, info.token);   // (si la contraseña no es la de siempre, lanza vault.wrong_password)
       } else {
-        if (password.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
-        if (password !== password2) return 'Las contraseñas no coinciden.';
+        if (password.length < 8) return t('account.short_password');
+        if (password !== password2) return t('account.passwords_differ');
         salt = newSalt(); key = await deriveKey(password, salt);
       }
       await putFile(token, DATA_REPO, keyFile(id), bytesOf({ salt: toB64(salt), token: await encryptText(key, token), updated: Date.now() }), `Contraseña de ${acc.name}`, kf?.sha ?? null);
@@ -246,13 +245,13 @@ export const Profile = {
   // La cuenta de admin, la primera vez: su contraseña y su token (que puede escribir en los dos repositorios).
   // Su partida empieza con la que hubiera en este navegador.
   async setup(password, password2, token) {
-    if (password.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
-    if (password !== password2) return 'Las contraseñas no coinciden.';
+    if (password.length < 8) return t('account.short_password');
+    if (password !== password2) return t('account.passwords_differ');
     token = token.trim();
     try {
       if (!(await canWrite(token, GAME_REPO)) || !(await canWrite(token, DATA_REPO))) return t('save.token.no_write', { a: GAME_REPO, b: DATA_REPO });
       await loadBook(token);
-      if (book.accounts[ADMIN_ID]) return 'La cuenta de Alberto ya existe: entra con tu contraseña.';
+      if (book.accounts[ADMIN_ID]) return t('account.admin_exists');
       const salt = newSalt(), key = await deriveKey(password, salt);
       me = { id: ADMIN_ID, name: 'Alberto', admin: true, key, salt, token };
       book.accounts[ADMIN_ID] = { name: 'Alberto', admin: true, salt: toB64(salt), token: await encryptText(key, token), created: today() };
@@ -299,7 +298,7 @@ export const Profile = {
   async resolveDamaged(choice) {
     const d = damaged;
     const picked = !d ? null : choice === 'local' ? d.local : choice === 'older' ? d.found?.data : choice === 'empty' ? d.seed || emptyData() : null;
-    if (!picked) return 'Esa copia no está.';
+    if (!picked) return t('account.no_copy');
     try {
       me = d.account; data = picked; remoteSha = d.sha; damaged = null;
       await opened(true);
@@ -381,28 +380,28 @@ export const Profile = {
   // Cuenta nueva (o renovada, con reset): su token de guardado queda cifrado con un código de invitación,
   // que se devuelve para pasárselo a esa persona
   async invite(name, token, reset = false) {
-    if (!me?.admin) throw new Error('Solo el admin puede crear cuentas.');
+    if (!me?.admin) throw new Error(t('account.admin_creates'));
     name = name.trim();
-    if (!NAME_RE.test(name)) throw new Error('El usuario debe tener entre 3 y 16 letras, números, guiones o guiones bajos.');
+    if (!NAME_RE.test(name)) throw new Error(t('account.bad_name'));
     const id = idOf(name);
-    if (id === ADMIN_ID) throw new Error('Esa es tu cuenta.');
-    if (!(await canWrite(token.trim(), DATA_REPO))) throw new Error(`Ese token no puede escribir en ${DATA_REPO}.`);
+    if (id === ADMIN_ID) throw new Error(t('account.own'));
+    if (!(await canWrite(token.trim(), DATA_REPO))) throw new Error(t('account.no_write', { repo: DATA_REPO }));
     await loadBook(me.token);
     const acc = book.accounts[id];
-    if (acc && !reset) throw new Error(`La cuenta ${acc.name} ya existe (para darle un token nuevo: /account reset ${acc.name}).`);
-    if (!acc && reset) throw new Error(`No existe la cuenta ${name}.`);
+    if (acc && !reset) throw new Error(t('account.exists', { name: acc.name }));
+    if (!acc && reset) throw new Error(t('account.none', { name }));
     const code = inviteCode(), salt = newSalt();
     book.accounts[id] = { ...(acc || { name, created: today() }), invite: { salt: toB64(salt), token: await encryptText(await deriveKey(normalizeCode(code), salt), token.trim()), issued: Date.now() } };
     await writeBook(reset ? `Token nuevo para ${book.accounts[id].name}` : `Cuenta nueva: ${name}`);
     return { name: book.accounts[id].name, code };
   },
   async remove(name) {
-    if (!me?.admin) throw new Error('Solo el admin puede borrar cuentas.');
+    if (!me?.admin) throw new Error(t('account.admin_deletes'));
     const id = idOf(name);
-    if (id === ADMIN_ID) throw new Error('No puedes borrar tu propia cuenta.');
+    if (id === ADMIN_ID) throw new Error(t('account.delete_own'));
     await loadBook(me.token);
     const acc = book.accounts[id];
-    if (!acc) throw new Error(`No existe la cuenta ${name}.`);
+    if (!acc) throw new Error(t('account.none', { name }));
     delete book.accounts[id];
     await writeBook(`Cuenta borrada: ${acc.name}`);
     await deleteFile(me.token, DATA_REPO, dataFile(id));
@@ -412,7 +411,7 @@ export const Profile = {
     return acc.name;
   },
   async list() {
-    if (!me?.admin) throw new Error('Solo el admin puede ver las cuentas.');
+    if (!me?.admin) throw new Error(t('account.admin_lists'));
     await this.syncAccounts();
     return Object.values(book.accounts).map(a => ({ name: a.name, admin: !!a.admin, pending: !!a.invite }));
   },
@@ -457,7 +456,7 @@ export const Profile = {
     worldSha = f?.sha ?? null;
     if (!f) return null;
     try { return await openWorld(key, f.bytes); }
-    catch { throw Object.assign(new Error('No se puede abrir el mundo compartido (¿es de otra clave del mundo?).'), { wrongKey: true }); }
+    catch { throw Object.assign(new Error(t('account.world_key')), { wrongKey: true }); }
   },
   // (el mundo del servidor) La copia del mundo que guardó en este navegador, o null
   async localWorld() {
