@@ -387,8 +387,13 @@ export class Neighbors {
   }
   save(out) { out.friends = this.friends; out.flags = this.flags; }
   make(id) { const n = new Neighbor(id, PEOPLE[id]); n.game = this.game; return n; }
-  // What their days depend on besides the clock and the projects: this world's weather (the host's day 0, its seed)
-  sync() { const T = this.game.days; setEnv(`${T.base}:${this.world.seed}`, day => T.weatherFor(day - T.base)); }
+  // What their days depend on besides the clock and the projects: this world's weather (the host's day 0, its seed), hour by
+  // hour with the afternoon's change (moreweather.js; ?masclima=0: one for the whole day)
+  sync() {
+    const T = this.game.days;
+    this.sky ||= (day, hour) => { const D = this.game.days; return D.more ? D.more.villageAt(day - D.base, hour) : D.weatherFor(day - D.base); };
+    setEnv(`${T.base}:${this.world.seed}`, this.sky);
+  }
   friend(id) { return (this.friends[id] ||= { pts: 0, talk: -1, gift: -1, events: [] }); }
   hearts(id) { return Math.min(10, Math.floor(this.friend(id).pts / 100)); }
   addPoints(id, n) { const f = this.friend(id); f.pts = Math.max(0, Math.min(1000, f.pts + n)); }

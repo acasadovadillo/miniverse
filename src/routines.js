@@ -1,5 +1,5 @@
 // The neighbours' routines (docs/planes/gta/PLAN-H-pueblo-vivo.md §2): where each one is at any moment, as a pure function of
-// the village's clock (the host's: time.js now), the weekday, the weather of the day and the village's projects. So every game
+// the village's clock (the host's: time.js now), the weekday, the weather hour by hour and the village's projects. So every game
 // and the world server agree with nothing sent. What is only drawn (a chair taken away, someone stopped to talk, a detour
 // round what a player built) is neighbors.js's and never goes into it.
 //
@@ -68,16 +68,53 @@ export function shopHours(shop, realDay) {
 }
 
 // ---------- the world they read ----------
-// weather(realDay): that day's weather, as time.js has it for this world; key: when it changes, the plans are made again
+// weather(realDay, hour): the village's weather then, as time.js and moreweather.js have it for this world; key: when it changes,
+// the plans are made again
 const env = { key: '', weather: null };
 const plans = new Map(), roads = new Map(), spots = new Map();
+const skies = new Map();   // (realDay → its weather: [[hour it comes in, weather]…])
 const states = new Map(), now = new Map();   // (now: the slot each one is in, until it ends)
-export function forget() { now.clear(); states.clear(); plans.clear(); roads.clear(); spots.clear(); graph = null; }
-export function setEnv(key, weather) { if (env.key !== key) { env.key = key; plans.clear(); states.clear(); now.clear(); } env.weather = weather; }
+export function forget() { now.clear(); states.clear(); plans.clear(); skies.clear(); roads.clear(); spots.clear(); graph = null; }
+export function setEnv(key, weather) { if (env.key !== key) { env.key = key; plans.clear(); skies.clear(); states.clear(); now.clear(); } env.weather = weather; }
 onVillageChange(forget);
 export const idNum = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973; return h; };
 const roll = (id, realDay, k) => ihash(realDay, idNum(id), 2600 + k);
-const wetDay = (id, realDay) => { const w = env.weather?.(realDay); return WET.has(w) && !PEOPLE[id]?.weather?.likes?.includes(w); };
+// The weather of a day: when each comes in (looked at every ten minutes, then to the half minute)
+const LOOK = 1 / 6;
+function skyOf(realDay) {
+  let S = skies.get(realDay);
+  if (S) return S;
+  const at = h => env.weather?.(realDay, h);
+  S = [[0, at(0)]];
+  for (let n = 1; n < 144; n++) {
+    const h = n * LOOK, w = at(h);
+    if (w === S[S.length - 1][1]) continue;
+    let a = h - LOOK, b = h;
+    for (let k = 0; k < 5; k++) { const m = (a + b) / 2; if (at(m) === w) b = m; else a = m; }
+    S.push([b, w]);
+  }
+  if (skies.size > 60) skies.clear();
+  skies.set(realDay, S);
+  return S;
+}
+const skyAt = (realDay, hour) => { const S = skyOf(realDay); let w = S[0][1]; for (const [h, v] of S) if (h <= hour) w = v; return w; };
+// A slot of theirs from h to end, cut where the rain or the snow starts and where it is over: [[from, wet]…]. A lull shorter than
+// LULL does not bring them out, nor the last half hour of the slot; not what falls in its first or last minutes either
+const LULL = 0.9;
+function wetParts(id, realDay, h, end) {
+  const likes = PEOPLE[id]?.weather?.likes, spells = [], S = skyOf(realDay);
+  S.forEach(([a, w], i) => {
+    if (!WET.has(w) || likes?.includes(w)) return;
+    const b = S[i + 1]?.[0] ?? 24, q = spells[spells.length - 1];
+    if (q && a - q[1] < LULL) q[1] = b; else spells.push([a, b]);
+  });
+  const t0 = h + 0.15, out = [[h, spells.some(([a, b]) => t0 >= a && t0 < b)]];
+  for (const [a, b] of spells) {
+    if (a > t0 && a < end - 0.25) out.push([a, true]);
+    if (b > t0 && b < end - 0.5) out.push([b, false]);
+  }
+  return out;
+}
 const here = id => { const d = PEOPLE[id]; return !!d && (!d.site || hasBuilding(d.site)); };
 const housed = () => Object.keys(PEOPLE).filter(id => PEOPLE[id].home && here(id));
 
@@ -256,10 +293,11 @@ const eatsOut = (id, realDay, meal) => {
   const base = PEOPLE[id].eatOut ?? 0, w = weekdayOf(realDay), p = meal === 'lunch_long' ? 0.6 : meal === 'dinner' && (w === 5 || w === 6) ? base * 2 : base;
   return roll(id, realDay, meal === 'dinner' ? 2 : 1) < p;
 };
-// Some evenings, somebody visits somebody: { who, host } or null
+// Some evenings, somebody visits somebody (not with rain or snow at VISIT_H): { who, host } or null
+const VISIT_H = 20;
 export function visitOf(realDay) {
   const L = housed().filter(q => !PEOPLE[q].law);
-  if (L.length < 2 || ihash(realDay, 31, 2671) > 0.4 || WET.has(env.weather?.(realDay))) return null;
+  if (L.length < 2 || ihash(realDay, 31, 2671) > 0.4 || WET.has(skyAt(realDay, VISIT_H))) return null;
   const who = L[Math.floor(ihash(realDay, 32, 2671) * L.length)], all = L.filter(q => PEOPLE[q].home !== PEOPLE[who].home);
   // (rhythms.js: a friend's house, if they have one in the village)
   const pals = RHYTHMS ? all.filter(q => areFriends(who, q)) : [], to = pals.length ? pals : all;
@@ -279,12 +317,13 @@ export function meetOf(realDay) {
 const ERRANDS = { bruno: ['shop_front', 'pond_s', 'plaza'], dani: ['shop_front', 'board', 'pond_s'], rosa: ['board', 'plaza'], lia: ['shop_front', 'board'], octavio: ['shop_front', 'board', 'plaza'] };
 const shelter = (id, realDay, k) => (roll(id, realDay, 40 + k) < 0.45 && PEOPLE[id].home ? tavernSpot(seatIndex(id, realDay), false) : null);
 const chairAt = id => { const h = PEOPLE[id].home; return chairOf(h, residents(h).indexOf(id), null); };
-function resolve(id, token, realDay, i) {
+// (wet: it rains or snows then, and they do not like it)
+function resolve(id, token, realDay, i, wet = false) {
   const d = PEOPLE[id];
   // (the week's tokens, rhythms.js: @hobby:<what>:<place>, @season:<what>:<place>, @evening:<what>)
   if (token.charCodeAt(0) === 64 && token.indexOf(':') > 0) {
     const [tag, what, was] = token.split(':');
-    const sp = (tag === '@evening' && eveningOf(id, realDay, d)) || weekSpot(id, what, realDay, i);
+    const sp = (tag === '@evening' && eveningOf(id, realDay, d)) || weekSpot(id, what, realDay, i, wet);
     if (sp) return sp;
     token = tag === '@evening' ? '@evening' : was;
   }
@@ -316,7 +355,7 @@ function resolve(id, token, realDay, i) {
   if (token === d.work) return nodeSpot(id, token, { work: true });
   if (token.startsWith('door')) return nodeSpot(id, token);
   // (what is for pleasure, not with rain or snow: home, or the tavern)
-  if (wetDay(id, realDay) && d.home) return shelter(id, realDay, i) || chairAt(id);
+  if (wet && d.home) return shelter(id, realDay, i) || chairAt(id);
   return nodeSpot(id, token);
 }
 // An evening's visit, receiving one, a low day's company (S7) or a friend at the tavern (rhythms.js): their spot, or null
@@ -349,10 +388,10 @@ const gardenSpot = (id, house) => spot(`garden:${house}:${id}`, () => {
 // Out of the village down the road, to the fields or the forest, and back
 const toilSpot = what => spot(`toil:${what}`, () => ({ kind: what, goal: what, node: 'road_s', via: [], hidden: true, toil: true, hobby: what }));
 // Their hobby or the season's work as a spot, or null (the place of before): with rain or snow only reading at home
-function weekSpot(id, what, realDay, i) {
+function weekSpot(id, what, realDay, i, wet) {
   const d = PEOPLE[id];
   if (what === 'read') { if (!d.home) return null; const c = chairAt(id); return spot(`read:${c.key}`, () => ({ ...c, key: `read:${c.key}`, kind: 'read', goal: 'home', hobby: 'read' })); }
-  if (wetDay(id, realDay)) return null;
+  if (wet) return null;
   if (what === 'fish') return fishSpot(id, roll(id, realDay, 70 + i) < 0.5 ? 'pond_w' : 'pond_s');
   if (what === 'garden') return d.home && HOUSES[d.home] && houseStands(HOUSES[d.home]) ? gardenSpot(id, d.home) : null;
   if (what === 'walk') return strollSpot(id, Math.floor(roll(id, realDay, 80 + i) * STROLL_NODES.length));
@@ -390,7 +429,7 @@ export function planFor(id, realDay) {
   if (plans.size > 400) { plans.clear(); now.clear(); }
   const d = PEOPLE[id], T = template(id, realDay), out = [], bed = d.bed ?? BED_HOUR, own = d.home ? residents(d.home).indexOf(id) : -1;
   T.forEach(([h, token], i) => {
-    const sp = resolve(id, token, realDay, i), end = T[i + 1]?.[0] ?? 24;
+    const end = T[i + 1]?.[0] ?? 24, parts = wetParts(id, realDay, h, end), sp = resolve(id, token, realDay, i, parts[0][1]);
     // (a walk for pleasure starts some minutes later or earlier each day; work, meals and the call, at their hour)
     const free = !sp.work && !sp.meal && !sp.gather && h > 0 && token !== '@home' && token !== 'seat' && token !== '@away';
     const at = h + (free ? roll(id, realDay, 60 + i) * JITTER : 0);
@@ -407,9 +446,21 @@ export function planFor(id, realDay) {
     // (the round: a stop every twelve minutes)
     if (token === '@patrol') for (let q = 1; h + q * 0.2 < end - 0.1; q++) out.push({ h, at: at + q * 0.2, spot: resolve(id, token, realDay, i + q) });
     // (a walk: up and down the lane, a stop every STROLL hours)
-    if (sp.stroll) for (let q = 1; h + q * STROLL < end - 0.1; q++) out.push({ h, at: at + q * STROLL, spot: strollSpot(id, Math.floor(roll(id, realDay, 80 + i) * STROLL_NODES.length) + q) });
+    const walk = (h0, at0, to) => { for (let q = 1; h0 + q * STROLL < to - 0.1; q++) out.push({ h: h0, at: at0 + q * STROLL, spot: strollSpot(id, Math.floor(roll(id, realDay, 80 + i) * STROLL_NODES.length) + q) }); };
+    if (sp.stroll) walk(h, at, parts[1]?.[0] ?? end);
     // (round the market: from stall to stall)
     if (token === '@browse') for (let q = 1; h + q * 0.35 < end - 0.1; q++) out.push({ h, at: h + q * 0.35, spot: resolve(id, token, realDay, i + q) });
+    // (the weather changes meanwhile: under cover when the rain or the snow starts, and out again once it is over. What does
+    // not depend on it, their work or a meal, is the same place: nothing to do. h, the hour people say: to the quarter)
+    let cur = sp;
+    for (let k = 1; k < parts.length; k++) {
+      const [from, wet] = parts[k], s = resolve(id, token, realDay, i, wet);
+      if (s === cur) continue;
+      cur = s;
+      const h0 = Math.round(from * 4) / 4, at0 = from + roll(id, realDay, 60 + i) * JITTER;
+      out.push({ h: h0, at: at0, spot: s });
+      if (s.stroll) walk(from, at0, parts[k + 1]?.[0] ?? end);
+    }
   });
   plans.set(k, P = out);
   return P;
