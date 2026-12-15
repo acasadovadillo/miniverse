@@ -565,7 +565,7 @@ export class Carry {
     if (p?.mount) return { text: t('carry.tip_ride', { item }), key: 'Q' };   // (riding: Q puts it down beside the horse)
     // (rowing: Q puts it on the shore ahead only when there is one close; out on the water nothing, the bow's tip says it)
     if (p?.boat) return this.dropTile() ? { text: t('hud.tip.carry', { item }), key: 'Q' } : '';
-    if (p && !p.boat && sc?.waterDepth && [0.6, 1, 1.4].some(d => sc.waterDepth(p.x + p.face.x * d, p.y + p.face.y * d) >= SWIM_IN)) return { text: t('carry.no_swim'), key: '' };
+    if (p && !p.boat && sc?.waterDepth && [0.6, 1, 1.4].some(d => sc.waterDepth(p.x + p.face.x * d, p.y + p.face.y * d) >= SWIM_IN || (sc === g.world && p.pondDeep?.(p.x + p.face.x * d, p.y + p.face.y * d, SWIM_IN)))) return { text: t('carry.no_swim'), key: '' };
     return { text: t('hud.tip.carry', { item }), key: 'Q' };
   }
   // A click with something in the arms (or the hands on the wheelbarrow): nothing (no punches, no picking by hand), and now

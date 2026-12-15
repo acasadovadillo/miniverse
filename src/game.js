@@ -26,7 +26,7 @@ import { dropsToSave } from './groundsave.js';
 import { RoomWatch, shelterOn } from './structure.js';
 import { Crafting } from './crafting.js';
 import { STATIONS } from './recipes.js';
-import { START_KIT, ITEMS, RUG_MADE, rugId, CHESTS, UNKNOWN_NAME, knownItem, FIRE_MS, FIRE_FUEL } from './items.js';
+import { START_KIT, ITEMS, RUG_MADE, rugId, CHESTS, UNKNOWN_NAME, knownItem, FIRE_MS, FIRE_FUEL, itemNoun } from './items.js';
 import { clothesFor, dressed, wearStage } from './looks.js';
 import { WorldStore } from './worldstore.js';
 import { BuildMode } from './build.js';
@@ -109,7 +109,7 @@ import { syncLook, aimLock } from './input.js';
 import { xpTo } from './xp.js';
 import { Mobs } from './mobs.js';
 import { Experience } from './xp.js';
-import { Machines, MACHINES, machineAt, machineEmpty } from './machines.js';
+import { Machines, machineAt, machineEmpty } from './machines.js';
 import { Trades } from './trades.js';
 import { Maps } from './maps.js';
 import { Route } from './route.js';
@@ -1013,7 +1013,7 @@ export class Game {
     // upper floor too, whose tiles are the plot's)
     const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? (this.lots?.why?.(o.tile[0], o.tile[1]) || (this.rentout?.lockedAt(o.tile) ? this.rentout.why() : '')) : '';   // (or let to somebody: rentout.js)
     const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: o.placed === 'ice_box' ? t('gui.bag.open', { item: noun('item', o.placed) }) : `Abrir ${CHESTS[o.placed][1]}`, run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: itemNoun(o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
     if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
@@ -1212,9 +1212,9 @@ export class Game {
     // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
     if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : 'No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return false; }
-    if (sc === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(`Vacía ${MACHINES[o.placed]?.the || 'la máquina'} antes`, '#ffb0a0'); Audio.error(); return false; }
+    if (sc === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
     if (o.placed === SACK) { if (sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (sc.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(`Vacía ${CHESTS[o.placed][1]} antes`, '#ffb0a0'); Audio.error(); return false; }
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
     // (a compost bin with something in it is not moved; taken down, what is in it falls out: the compost, or what had not
     // rotted yet. The manure of an animal house is left on the ground)
     const spill = sc === this.world && (o.layer || 'placed') === 'placed' && o.tile ? this.ranch.spillOf(o) : null;

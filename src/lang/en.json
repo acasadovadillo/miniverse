@@ -2408,7 +2408,7 @@
  "build.salvage.none": "Thatch cannot be reused",
  "build.salvage.nothing": "Nothing of it can be reused",
  "build.carry_back": "{item}: not placed, its materials come back",
- "build.empty_first": "Empty {what} first",
+ "build.empty_first": "Empty {what, the} first",
  "build.newer": "It is from a newer version of the game: reload the page",
  "build.mat.tablas": "{n, plural, one {# plank} other {# planks}}",
  "build.mat.piedra": "{n} stone",
@@ -7213,5 +7213,12 @@
  "parts.paint.ochre": "Ochre",
  "wear.slot.quiver": "Quiver",
  "wear.slot.pouch": "Belt",
- "carry.empty_first": "What {item, the} holds has no room anywhere else: take things out first"
+ "carry.empty_first": "What {item, the} holds has no room anywhere else: take things out first",
+ "item.cofre": "Chest",
+ "item.armario": "Wardrobe",
+ "item.mesita": "Bedside table",
+ "item.comoda": "Chest of drawers",
+ "item.horno": "Furnace",
+ "item.alambique": "Still",
+ "item.noria": "Waterwheel"
 }

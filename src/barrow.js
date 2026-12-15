@@ -230,8 +230,9 @@ export class Barrow {
     const w = this.game.world, q = { x, y };
     collide(q, B, BODY);
     if (Math.hypot(q.x - x, q.y - y) > 0.03 || !inPlanet(x, y)) return false;
-    if (w.waterDepth?.(x, y) >= BARROW.DEEP) return false;
-    const p = this.game.player, feet = w.digNear?.(x, y, 1) ? w.surfaceAt(p.x, p.y) + (p.z || 0) : null;
+    const p = this.game.player;
+    if (w.waterDepth?.(x, y) >= BARROW.DEEP || p?.pondDeep?.(x, y, BARROW.DEEP)) return false;   // (nor in a dell's pond)
+    const feet = w.digNear?.(x, y, 1) ? w.surfaceAt(p.x, p.y) + (p.z || 0) : null;
     return feet === null || Math.abs(w.surfaceAt(x, y) - feet) <= 0.3;
   }
   push(o) {
@@ -526,7 +527,7 @@ export class Barrow {
   hint() {
     const g = this.game, p = g.player, sc = g.scene;
     if (!this.rec || g.build?.on || !p) return '';
-    if (sc?.waterDepth && [WHEEL_TIP, WHEEL_TIP + 0.6].some(d => sc.waterDepth(p.x + p.face.x * d, p.y + p.face.y * d) >= BARROW.DEEP)) return { text: t('barrow.no_water'), key: '' };
+    if (sc?.waterDepth && [WHEEL_TIP, WHEEL_TIP + 0.6].some(d => sc.waterDepth(p.x + p.face.x * d, p.y + p.face.y * d) >= BARROW.DEEP || (sc === g.world && p.pondDeep?.(p.x + p.face.x * d, p.y + p.face.y * d, BARROW.DEEP)))) return { text: t('barrow.no_water'), key: '' };
     return { text: t('barrow.park'), key: 'Q' };
   }
   stuckFor() { return this.rec?.stuck || 0; }

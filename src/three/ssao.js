@@ -2,7 +2,8 @@
 // baked occlusion of ao3d.js, which only the chunks' meshes have, a cheap pass that darkens creases, corners and what stands close
 // to something else, people and moving things included. No addon is vendored, so it is made here, on the lines of bloom.js:
 //   1. the scene's depth again at half the resolution (one pass, a depth-only material for all; what does not write depth, is
-//      transparent, alpha-tested, points, lines or sprites is hidden for it, so halos and leaves' quads leave no mark)
+//      transparent, alpha-tested, points, lines or sprites is hidden for it, so halos and leaves' quads leave no mark; the crowns and
+//      fronds that sway go in after it with their own depth material, moved as they are drawn: nature3d.js sway)
 //   2. 8 samples in a spiral round each pixel (in view space, from that depth), the occlusion faded out far off (the haze is there)
 //   3. a small blur, across and down, that keeps to similar depths
 //   4. multiplied over the finished canvas, before bloom (engine.js drawAo)
@@ -84,7 +85,15 @@ export class SSAO {
     this.scene.add(this.quad);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.hidden = [];   // (what step 1 hid this frame: reused, never remade)
-    this.hide = o => { if (skips(o)) { o.visible = false; this.hidden.push(o); } };
+    // (those that sway: hidden for the common depth material and drawn apart, as the children of a scene of their own, never taken
+    // out of theirs; mats: their materials meanwhile)
+    this.sway = new THREE.Scene();
+    this.sway.matrixWorldAutoUpdate = false;
+    this.mats = [];
+    this.hide = o => {
+      if (skips(o)) { o.visible = false; this.hidden.push(o); }
+      else if (o.material?.ssaoDepth && !o.children.length) { o.visible = false; this.hidden.push(o); this.sway.children.push(o); }
+    };
   }
   // The targets at half the canvas's size (in real pixels); called every frame, it only remakes them when it has changed
   fit() {
@@ -94,6 +103,21 @@ export class SSAO {
     this.w = w; this.h = h;
     const hw = Math.max(1, Math.ceil(w / DOWN)), hh = Math.max(1, Math.ceil(h / DOWN));
     this.depth.setSize(hw, hh); this.a.setSize(hw, hh); this.b.setSize(hw, hh);
+  }
+  // Over the depth just drawn, what sways (visible again for it), each with the depth material of its own
+  drawSway(r, camera) {
+    const L = this.sway.children, M = this.mats;
+    if (!L.length) return;
+    M.length = 0;
+    for (let i = 0; i < L.length; i++) { const o = L[i]; M.push(o.material); o.material = o.material.ssaoDepth(); o.visible = true; }
+    r.autoClear = false;
+    r.render(this.sway, camera);
+  }
+  // …and all as it was (also after a fault)
+  endSway() {
+    const L = this.sway.children, M = this.mats;
+    for (let i = 0; i < M.length; i++) L[i].material = M[i];
+    L.length = M.length = 0;
   }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.camera); }
   // Over what has just been drawn on the canvas, the occlusion of scene seen by camera
@@ -106,13 +130,15 @@ export class SSAO {
     const auto = r.autoClear, sm = r.shadowMap.needsUpdate, bg = scene.background, over = scene.overrideMaterial, H = this.hidden;
     try {
       // 1. the depth (no shadow map, no background: only what hides what is behind)
-      H.length = 0;
+      H.length = 0; this.sway.children.length = 0;
       scene.traverseVisible(this.hide);
       r.shadowMap.needsUpdate = false; scene.background = null; scene.overrideMaterial = this.only;
       r.autoClear = true;
       r.setRenderTarget(this.depth);
       r.render(scene, camera);
       scene.overrideMaterial = over; scene.background = bg;
+      this.drawSway(r, camera);
+      this.endSway();
       for (let i = 0; i < H.length; i++) H[i].visible = true;
       H.length = 0;
       r.autoClear = false;
@@ -130,6 +156,7 @@ export class SSAO {
       this.pass(this.mul, null);
     } finally {
       scene.overrideMaterial = over; scene.background = bg;
+      this.endSway();
       for (let i = 0; i < H.length; i++) H[i].visible = true;
       H.length = 0;
       r.shadowMap.needsUpdate = sm; r.setRenderTarget(null); r.autoClear = auto;

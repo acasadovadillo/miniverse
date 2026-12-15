@@ -272,6 +272,7 @@ export class Dells {
     this.busyF = -2;              // (the last frame a new cell was decided in: update prefetches only after one with none)
     this.pfKey = -1;              // (the player's cell when all round it were decided: update)
     this.lx = 0; this.ly = 0; this.lv = -1; this.ld = NONE;   // (the last cell asked and its dell, while v is lv: padTo asks the same cell many times)
+    this.told = []; this.toldV = 0;   // (the holes broken in the ponds' ice, by anybody: { x, y, day }, the newest last; toldV goes up with each: breakIce, heardIce)
     this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
   }
   get world() { return this.game.world; }
@@ -280,6 +281,7 @@ export class Dells {
     const own = !save.sharedWorld && !Profile.server, w = this.world, was = k => (Number.isFinite(save[k]) && save[k] >= 0 ? save[k] : this.seen);
     this.had = own ? null : { dellR: save.dellR, pondR: save.pondR, mesaR: save.mesaR };
     this.ok = true; this.seen = seenR(save);
+    this.told.length = 0; this.toldV++;
     let v = cleanRelief(save.relief);
     // (one's own world from before the radii were shared: as it had them; one that others may have played in, not a single-player
     // game, also past all that was touched in it, for nothing they built while these were off to be left over a hollow)
@@ -542,16 +544,46 @@ export function pondIceAt(game, x, y) {
 
 // Holes broken in a frozen pond's ice (needs.js: a pick or an axe, a few blows): drunk from, filled at and fished through
 // (fishing.js, fishwater.js 'hielo'), drawn as dark discs on the ice (three/ponds3d.js). Kept on the dell for the day they
-// were broken (d.holes: [x, y, …], d.holeDay; nothing saved): the next frozen day the pond has frozen over them again.
+// were broken (d.holes: [x, y, …], d.holeDay; nothing saved): the next frozen day the pond has frozen over them again. They come
+// from one list, game.dells.told, with those the others playing here break too (live.js, message { t: 'ice', d: the day, h: [x, y,
+// …] }: from who breaks one to everybody, and all of today's from the host to whoever comes in; an older game ignores it).
 // Off with the dells (?relieve=0)
 export const HOLE_R = 0.3;        // m: a hole's radius
 const HOLE_REACH = 0.55;          // m from a hole's middle where it is still the hole (aimed at, cast into)
 const HOLES_MAX = 6;              // holes in one pond's ice at most (an older one freezes again)
 // The holes in dell d's ice today, as [x, y, …], or null (none, or not frozen: the ice has gone with them)
 export function pondHoles(game, d) {
-  if (!d?.holes || !pondFrozen(game, d) || d.holeDay !== d.iceDay) return null;
+  const D = game?.dells;
+  if (!D?.told.length || !pondFrozen(game, d)) return null;
+  if (d.holesV !== D.toldV || d.holeDay !== d.iceDay) {   // (only when one has been broken somewhere, or the day changes)
+    d.holesV = D.toldV; d.holeDay = d.iceDay;
+    const h = d.holes = [];
+    for (const q of D.told) if (q.day === d.iceDay && inside(d, q.x, q.y)) h.push(q.x, q.y);
+    if (h.length > HOLES_MAX * 2) h.splice(0, h.length - HOLES_MAX * 2);
+  }
   return d.holes.length ? d.holes : null;
 }
+const TOLD_MAX = 60;              // holes known at most, in all the ponds (the oldest is forgotten)
+// A hole added to the list (one there already that day: none more)
+function tellHole(D, x, y, day) {
+  for (const q of D.told) if (q.day === day && Math.hypot(q.x - x, q.y - y) <= HOLE_REACH) return false;
+  if (D.told.length >= TOLD_MAX) D.told.shift();
+  D.told.push({ x, y, day }); D.toldV++;
+  return true;
+}
+// The holes of day (h: [x, y, …]) that another player's game tells of (live.js)
+export function heardIce(game, m) {
+  const D = game?.dells, today = game?.farm?.today, day = m?.d;
+  if (!D || !Array.isArray(m.h) || !Number.isInteger(day) || !(Math.abs(day - today) <= 1)) return;
+  for (let i = 0; i + 1 < m.h.length && i < TOLD_MAX * 2; i += 2) { const x = m.h[i], y = m.h[i + 1]; if (Number.isFinite(x) && Number.isFinite(y)) tellHole(D, x, y, day); }
+}
+// Today's holes as they are told, or null (none)
+export function iceNews(game) {
+  const D = game?.dells, day = game?.farm?.today, h = [];
+  if (D) for (const q of D.told) if (q.day === day) h.push(r2(q.x), r2(q.y));
+  return h.length ? { t: 'ice', d: day, h } : null;
+}
+const r2 = v => Math.round(v * 100) / 100;
 // The index (into pondHoles) of the hole at (x, y) in the ice, or -1
 export function iceHoleAt(game, x, y) {
   const d = game?.dells?.pondOf(x, y), h = d && pondHoles(game, d);
@@ -562,9 +594,7 @@ export function iceHoleAt(game, x, y) {
 // A hole broken through dell d's ice at (x, y) (one there already: none more)
 export function breakIce(game, d, x, y) {
   if (!pondFrozen(game, d)) return false;
-  if (d.holeDay !== d.iceDay || !d.holes) { d.holes = []; d.holeDay = d.iceDay; }
   if (iceHoleAt(game, x, y) >= 0) return true;
-  if (d.holes.length >= HOLES_MAX * 2) d.holes.splice(0, 2);
-  d.holes.push(x, y);
+  if (tellHole(game.dells, x, y, d.iceDay)) { const L = game.live; if (L?.joined) L.net?.send({ t: 'ice', d: d.iceDay, h: [r2(x), r2(y)] }); }
   return true;
 }

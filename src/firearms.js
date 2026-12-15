@@ -29,7 +29,6 @@ import { PREY, zoneOf } from './hunt.js';
 import { distOf, nearX, wrapX, WATER_Y } from './world/planet.js';
 import { aimCenter } from './camera.js';
 import { keys } from './input.js';
-import { keyLabel } from './keymap.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 
@@ -86,8 +85,9 @@ export class Firearms {
     if (!G) return { tile: null, ok: false, label: t('guns.off') };
     const n = this.loaded[G.k], a = this.ammo(G), have = a === Infinity ? '∞' : a;
     if (this.reloading) return { tile: null, ok: true, label: t('guns.reloading', { n, mag: G.mag }) };
+    // (R as written: the hint says it as the player has it, ui/hud.js hint)
     if (!n) return { tile: null, ok: !!a, label: a ? t('guns.reload', { have }) : t('guns.no_ammo') };
-    return { tile: null, ok: true, label: n < G.mag && a ? t('guns.fire_reload', { n, mag: G.mag, have, key: keyLabel('KeyR') }) : t('guns.fire', { n, mag: G.mag, have }) };
+    return { tile: null, ok: true, label: n < G.mag && a ? t('guns.fire_reload', { n, mag: G.mag, have, key: 'R' }) : t('guns.fire', { n, mag: G.mag, have }) };
   }
   // The button with a gun in the hand (gather.js use)
   press() {
