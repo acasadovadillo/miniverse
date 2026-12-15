@@ -125,6 +125,13 @@ export const GARMENTS = {
   gloves: { warm: 1, slot: 'manos' },   // (S2: the only thing that keeps the hands warm, bodytemp.js)
   leather_apron: { warm: 0, work: 0.7, slot: 'encima' },
 };
+// The cuts a garment can be bought in (the fitting, ui/shop.js): kept on the stack as fit ('close' or 'loose'; none: normal), drawn
+// by the MakeHuman bodies (three/mh/person.js cutCloth). Only those whose cloth can move in or out on its own: the tunics have
+// a belt round them, the waistcoat and the aprons lie on what is under them, and the rest fits the hand, the foot or the head
+export const FITS = ['close', 'normal', 'loose'];
+export const FITTED = new Set(['camisa', 'linen_shirt', 'pantalon', 'wool_coat', 'sheepskin_jacket']);
+// …for what is drawn (looks.js dressed): -1 close, 1 loose, 0 normal
+export const cutOf = it => (it?.fit && FITTED.has(it.id) ? (it.fit === 'loose' ? 1 : it.fit === 'close' ? -1 : 0) : 0);
 // Slots whose pieces never tear (hair accessories, the backpack, underwear)
 const NO_TEAR_SLOTS = new Set(['pelo', 'espalda', 'interiorArriba', 'interiorAbajo']);
 

@@ -101,7 +101,7 @@ import './pranks.js';   // (jokes, with a reaction by character)
 import { Predators } from './predators.js';
 import { Archery } from './archery.js';
 import { Firearms, COUNTER_ID } from './firearms.js';
-import { CLOTHES_COUNTER, clothesAction } from './clothesshop.js';
+import { CLOTHES_COUNTER, clothesAction, ClothesShop } from './clothesshop.js';
 import { BAKERY_ON, bakeryAction, ovenCold } from './bakery.js';
 import { reportFault } from './faults.js';
 import { ANIMALS } from './art/farm.js';
@@ -329,6 +329,7 @@ export class Game {
     this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
     this.boats = this.addSystem(new Boats(this));   // the sailing dinghy and the motorboat: their gait, fuel and sound (src/boats.js, ?masbarcos)
     this.neighbors = this.addSystem(new Neighbors(this));
+    this.clothes = this.addSystem(new ClothesShop(this));   // the shop assistant at each clothes counter (src/clothesshop.js)
     this.rep = this.addSystem(new Reputation(this));   // the village's reputation (after stats and neighbors: an old game is born from them)
     this.gossip = this.addSystem(new Gossip(this));   // what the village knows about you, and who has heard it (src/gossip.js)
     this.huntcode = this.addSystem(new Code(this));   // the hunter's code, Paco's respect, the deer call and the cast antlers (src/huntcode.js, Plan R3-4; before hunt: the call in the hand)
@@ -1626,7 +1627,7 @@ export class Game {
     // (body.applied); lo gastada que esté la armadura no rehace el muñeco)
     const L = this.looked, grow = this.body.applied;
     if (L && L.v === this.inv.v && L.base === this.player.look && L.hair === grow.hair && L.beard === grow.beard) return L.look;
-    const key = Object.entries(this.inv.equip).map(([k, it]) => `${k}:${it.id}:${it.color}:${wearStage(k, it)}`).sort().join('|') + `|g${grow.hair}${grow.beard}`;
+    const key = Object.entries(this.inv.equip).map(([k, it]) => `${k}:${it.id}:${it.color}:${wearStage(k, it)}${it.fit || ''}`).sort().join('|') + `|g${grow.hair}${grow.beard}`;
     if (L?.key !== key || L.base !== this.player.look) this.looked = { key, base: this.player.look, look: dressed(this.player.look, this.inv.equip, grow), hair: grow.hair, beard: grow.beard };
     this.looked.v = this.inv.v;
     return this.looked.look;

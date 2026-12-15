@@ -1,5 +1,7 @@
 // Tienda de un vecino: comprar lo que vende y venderle lo que lleves.
 import { ITEMS, TIERS, LEGACY_ITEMS, clothesText } from '../items.js';
+import { DYES } from '../looks.js';
+import { FITS, FITTED, cutOf } from '../clothing.js';
 import { STATIONS } from '../recipes.js';
 import { BUILDABLE, PLANS } from '../buildables.js';
 import { HOUSE_PLANS, WORKS_ON, housePlan, planCost, footprintIcon } from '../houseplans.js';
@@ -20,6 +22,8 @@ import { CharacterPreview } from '../three/preview.js';
 import { CLOTHES_ON } from '../clothesshop.js';
 
 const $ = id => document.getElementById(id);
+// The dyes a garment can be had in at the fitting, besides its own (indices of looks.js DYES; the rest, dyeing it oneself)
+const SHOP_DYES = [0, 3, 4, 5, 8, 10, 14, 17];
 
 export function initShopUI(game, { onClose }) {
   let shop = null, tab = 'buy', note = '';
@@ -72,12 +76,18 @@ export function initShopUI(game, { onClose }) {
     fitter?.resize(150, Math.round(Math.max(170, Math.min(260, innerHeight * 0.45))));
     return fitCanvas;
   }
-  function tryOn(id, price) {
+  // What is tried on, as a stack's own (inventory.js extraOf): its colour and, bought close or loose, its cut
+  const fitExtra = () => ({ color: fit.color, ...(fit.cut !== 'normal' && FITTED.has(fit.id) && { fit: fit.cut }) });
+  function tryOn(id, price, color = ITEMS[id]?.dye, cut = 'normal') {
     const base = game.appearance?.(), def = ITEMS[id];
     if (!base || !def?.wear) return;
-    fit = { id, price };
+    fit = { id, price, color, cut };
+    const it = { id, ...fitExtra() }, f = cutOf(it);
     fitView();
-    fitter?.setLook({ ...base, wear: { ...base.wear, [def.wear]: { id, color: def.dye } } });
+    const wear = { ...base.wear, [def.wear]: { id, color, ...(f && { f }) } };
+    // (a close or loose one is looked at with nothing over it: it would hide the cut)
+    if (f && def.wear !== 'outer') { delete wear.outer; if (def.wear === 'torso') delete wear.encima; }
+    fitter?.setLook({ ...base, wear });
     note = t('shop.fit.note', { item: def });
     if (!fitLoop) { fitLoop = true; requestAnimationFrame(fitSpin); }
   }
@@ -89,6 +99,21 @@ export function initShopUI(game, { onClose }) {
     fitter.render(ts);
     requestAnimationFrame(fitSpin);
   }
+  function choices(label, list) {
+    const row = document.createElement('div'), s = document.createElement('small');
+    row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 7px';
+    s.textContent = label; s.style.cssText = 'flex:none;min-width:48px;margin:0';
+    row.append(s);
+    for (const c of list) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = c.text; b.setAttribute('aria-label', c.text); b.setAttribute('aria-pressed', c.on);
+      if (c.swatch) b.style.cssText = `width:24px;height:24px;padding:0;border-radius:4px;cursor:pointer;background:${c.swatch};border:2px solid ${c.on ? '#fff' : 'rgba(0,0,0,.45)'}`;
+      else { b.className = 'btn'; b.textContent = c.text; b.style.opacity = c.on ? '1' : '.6'; }
+      b.onclick = () => { if (!c.on) c.run(); render(); };
+      row.append(b);
+    }
+    return row;
+  }
   function renderFit() {
     const def = ITEMS[fit.id], price = fit.price, clothes = clothesText(def), box = document.createElement('div');
     box.className = 'sh-row'; box.style.alignItems = 'flex-start';
@@ -98,12 +123,15 @@ export function initShopUI(game, { onClose }) {
     info.querySelector('b').textContent = def.name;
     info.querySelector('small').textContent = `${price} 🪙${clothes ? ` · ${clothes}` : ''}`;
     info.querySelector('p').textContent = def.desc || '';
+    // (its colour and its cut, at the same price: tried on at once, nothing else changes)
+    if (!def.noDye) info.append(choices(t('shop.fit.colour'), [def.dye, ...SHOP_DYES.map(i => DYES[i]).filter(c => c !== def.dye)].map(c => ({ swatch: c, text: DYES.includes(c) ? t('dye.' + DYES.indexOf(c)) : t('shop.fit.own_colour'), on: c === fit.color, run: () => tryOn(fit.id, price, c, fit.cut) }))));
+    if (FITTED.has(fit.id)) info.append(choices(t('shop.fit.cut'), FITS.map(c => ({ text: t('clothes.fit.' + c), on: c === fit.cut, run: () => tryOn(fit.id, price, fit.color, c) }))));
     const btns = document.createElement('div');
     btns.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
     for (const [label, fn, ok] of [
-      [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1)) fit = null; }, game.money >= price],
+      [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1, fitExtra())) fit = null; }, game.money >= price],
       // (and on at once: the new one, not a worn one of the same already in the bag)
-      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id; if (!buy(id, price, 1)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
+      [t('shop.fit.buy_wear', { price }), () => { const id = fit.id, x = fitExtra(); if (!buy(id, price, 1, x)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil && q.color === x.color && q.fit === x.fit); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, game.money >= price],
       [t('shop.fit.back'), () => { fit = null; note = ''; }, true],
     ]) {
       const b = document.createElement('button');
@@ -209,11 +237,11 @@ export function initShopUI(game, { onClose }) {
     }
   }
   // (true: bought)
-  function buy(id, price, n) {
+  function buy(id, price, n, extra) {
     if (game.money < price * n) return false;
     if (game.inv.room(id) < n) { note = t('shop.refill.no_room'); Audio.error(); return false; }
     game.addMoney(-price * n);
-    game.inv.add(id, n);
+    game.inv.add(id, n, extra);
     note = t('shop.bought', { n, item: ITEMS[id] });
     Audio.pickup();
     return true;
