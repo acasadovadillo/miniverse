@@ -45,8 +45,9 @@ function rects(reg, set) {
 
 export class MapOverlay {
   // world(), places(): those of the game now (or null)
-  constructor({ world, places = () => null }) {
-    this.world = world; this.places = places;
+  // all(): the whole map (/map show: ui/mapall.js), which has the hamlets not discovered, or null
+  constructor({ world, places = () => null, all = () => null }) {
+    this.world = world; this.places = places; this.all = all;
     this.recs = new Map();   // "cx,cy" → { sig, pic, feet: [footprint], cross }
     this.v = 0; this.budget = 0; this.pending = false;
     this.of = null;
@@ -56,9 +57,12 @@ export class MapOverlay {
     if (w !== this.of) { this.of = w; this.recs.clear(); this.v++; }
     this.budget = ms; this.pending = false;
   }
+  // Everything again (the whole map shown or hidden)
+  forget() { this.recs.clear(); this.v++; }
+  hamlet(k) { return this.places()?.builtIn?.(k) || this.all()?.builtIn(k); }
   // The pieces of a chunk by who put them: the players' (d), the village's (vb) and a discovered hamlet's (hb)
   src(cx, cy, k = `${wrapIndex(cx, CHUNK)},${cy}`) {
-    const w = this.of, d = w.deltas.get(k), vb = w.village?.built?.[k], hb = this.places()?.builtIn?.(k);
+    const w = this.of, d = w.deltas.get(k), vb = w.village?.built?.[k], hb = this.hamlet(k);
     return d || vb || hb ? { d, vb, hb } : null;
   }
   at(layer, tx, ty) {
@@ -75,7 +79,7 @@ export class MapOverlay {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if ((dx || dy) && !cross) continue;
       const k = `${wrapIndex(cx + dx, CHUNK)},${cy + dy}`;
-      s = s * 31 + (w.deltas.get(k)?.v ?? -1) + (this.places()?.builtIn?.(k) ? 7 : 0);
+      s = s * 31 + (w.deltas.get(k)?.v ?? -1) + (this.hamlet(k) ? 7 : 0);
       s %= 1e12;
     }
     return s;
@@ -87,7 +91,7 @@ export class MapOverlay {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if ((dx || dy) && !cross) continue;
       const k = `${wrapIndex(cx + dx, CHUNK)},${cy + dy}`, d = this.of.deltas.get(k);
-      mix(this.places()?.builtIn?.(k) ? `${k}+` : k);
+      mix(this.hamlet(k) ? `${k}+` : k);
       if (d) for (const layer of LAYERS) for (const t in d[layer] || {}) { const v = d[layer][t]; mix(t); mix(layer === 'crops' ? `${v?.id}${v?.grow | 0}${v?.dead ? 'x' : ''}` : typeof v === 'object' ? '' : String(v)); }
     }
     return h;

@@ -8912,5 +8912,13 @@
  "item.plaza_fountain.g": "f",
  "item.plaza_fountain.desc": "Un pilón redondo de piedra caliza con su taza y su chorro de agua. Ocupa tres casillas por tres.",
  "save.parts.broken": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto la copia completa más reciente, de {when}. No se pierde nada más.",
- "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior."
+ "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior.",
+ "cmd.map.help": "el planeta entero en tus mapas, explorado o no (solo los op): /map show | hide",
+ "cmd.map.usage": "Uso: /map show | hide",
+ "cmd.map.is_on": "El mapa se ve entero.",
+ "cmd.map.is_off": "Tus mapas solo enseñan lo que has explorado.",
+ "cmd.map.shown": "El mapa se ve entero, también lo que no has explorado. Solo lo ves tú. Con /map hide vuelve a estar como antes.",
+ "cmd.map.hidden": "Tus mapas vuelven a enseñar solo lo que has explorado.",
+ "cmd.map.server": "El servidor no tiene mapa propio: escríbelo mientras juegas.",
+ "map.card.unfound": "Sin descubrir todavía"
 }

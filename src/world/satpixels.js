@@ -189,6 +189,47 @@ export function thumbPixels(gen, cx, cy, season) {
   return d;
 }
 
+// The picture of a big square of land from its corner (x0, y0), n × n px of stride tiles each, RGBA, for the widest zooms of the whole
+// map (ui/mapall.js): from the generator's biomes and heights alone, a point per px, with no chunk worked out. Beyond the poles it is
+// see-through. A generator: it stops every few rows (the worker has other things to do), and gives the pixels at the end
+const FAR_ROWS = 4, FAR_STEEP = 2.5;        // (rows between two stops; how much steeper the land looks where a px is wide: else it would look flat)
+export function* farPixels(gen, x0, y0, stride, n, season) {
+  // (a little off the middle of the tiles: points on them, gen.biomeAt would remember one by one)
+  const at = k => (k + 0.5) * stride + 0.3, m = n + 2, h = new Float32Array(m * m), d = new Uint8ClampedArray(n * n * 4), V = village.BOUNDS;
+  const town = x0 < V.x1 && x0 + n * stride > V.x0 && y0 < V.y1 && y0 + n * stride > V.y0, steep = stride > 4 ? FAR_STEEP : 1, SEA = -2.6;
+  for (let j = 0; j < m; j++) {
+    const y = Math.max(NORTH, Math.min(SOUTH - 0.01, y0 + at(j - 1)));
+    for (let i = 0; i < m; i++) h[j * m + i] = gen.groundAt(wrapX(x0 + at(i - 1)), y);
+    if (j % FAR_ROWS === FAR_ROWS - 1) yield;
+  }
+  const up = q => Math.max(0, h[q]);
+  for (let j = 0; j < n; j++) {
+    const y = y0 + at(j);
+    if (y >= NORTH && y < SOUTH) for (let i = 0; i < n; i++) {
+      const x = wrapX(x0 + at(i)), q = (j + 1) * m + i + 1, o = (j * n + i) * 4, inside = town && village.inBounds(x, y);
+      let c0, c1, c2;
+      if (h[q] < 0 && !inside) {
+        const t = ss(-0.2, SEA, h[q]) * 0.75 + ss(SEA, SEA - 9, h[q]) * 0.25;
+        c0 = WATER_IN[0] + (WATER_OUT[0] - WATER_IN[0]) * t; c1 = WATER_IN[1] + (WATER_OUT[1] - WATER_IN[1]) * t; c2 = WATER_IN[2] + (WATER_OUT[2] - WATER_IN[2]) * t;
+      } else {
+        const b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season), k = ihash(Math.floor(x), Math.floor(y), 45) * 0.6, wood = WOOD[b] || 0;
+        c0 = pal[0][0] * (1 - k) + pal[1][0] * k; c1 = pal[0][1] * (1 - k) + pal[1][1] * k; c2 = pal[0][2] * (1 - k) + pal[1][2] * k;
+        if (wood) {
+          const crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG, a = wood * (0.7 + 0.6 * ihash(Math.floor(x), Math.floor(y), 44));
+          c0 += (crown[0] - c0) * a; c1 += (crown[1] - c1) * a; c2 += (crown[2] - c2) * a;
+        }
+        if (inside) {
+          const col = village.inOwnHouse(x, y) || village.inTavern(x, y) || village.inVillageHouse(x, y) ? ROOF : village.pondDist(x, y) < 1 ? POND : village.distToPath(x, y) < 0.8 ? PATH : null;
+          if (col) [c0, c1, c2] = col;
+        } else { const v = hillshade((up(q + 1) - up(q - 1)) / (2 * stride) * steep, (up(q + m) - up(q - m)) / (2 * stride) * steep); c0 *= v; c1 *= v; c2 *= v; }
+      }
+      d[o] = c0; d[o + 1] = c1; d[o + 2] = c2; d[o + 3] = 255;
+    }
+    if (j % FAR_ROWS === FAR_ROWS - 1) yield;
+  }
+  return d;
+}
+
 // The land of the 3D map (three/map3d.js): n × n heights, s tiles apart from (x0, y0), row by row; the water level where there is
 // water, and NONE (no height is looked at there) outside the chunks of seen (mw × mh of them from chunk (mx, my), not wrapped, 1: explored)
 export const NONE = -1;

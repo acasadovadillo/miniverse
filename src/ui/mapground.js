@@ -59,7 +59,7 @@ export class MapGround {
     while (b < (fine ? 4 : 1) && b < a * r - 1e-6) b *= 2;
     while (b > 0.5 && nx * ny * (CHUNK * b) ** 2 > MAX_PX) b /= 2;
     const px = Math.floor(cx / CHUNK), py = Math.floor(cy / CHUNK), x0 = px - (nx >> 1), y0 = py - (ny >> 1);
-    if (!B || B.gen !== gen || B.sat !== sat || B.fine !== fine || B.b !== b || B.nx !== nx || B.ny !== ny || B.explored !== explored || B.season !== gen.season) { this.remake({ gen, sat, fine, b, x0, y0, nx, ny, explored, n: -1, season: gen.season }); return; }
+    if (!B || B.gen !== gen || B.sat !== sat || B.fine !== fine || B.b !== b || B.nx !== nx || B.ny !== ny || B.explored !== explored || B.season !== gen.season) { this.remake({ gen, sat, fine, b, x0, y0, nx, ny, explored, n: -1, season: gen.season, clear: !!explored.all && sat }); return; }
     // (moved: when the screen comes to its edge; while the zoom eases, only once out of it)
     const hx = w / a / CHUNK / 2 + (resting ? 0.5 : -1), hy = h / a / CHUNK / 2 + (resting ? 0.5 : -1), mx = cx / CHUNK - B.x0, my = cy / CHUNK - B.y0;
     if (mx - hx < 0 || my - hy < 0 || mx + hx > nx || my + hy > ny) this.move(x0, y0);
@@ -192,6 +192,7 @@ export class MapGround {
     g.imageSmoothingEnabled = this.B.sat; g.imageSmoothingQuality = 'medium';
     if (pic) g.drawImage(pic, x, y, s, s);
     else if (!q.under && !q.plain) {   // (known land is never black while its picture comes)
+      if (this.B.clear) { q.plain = true; if (ov) g.drawImage(ov, x, y, s, s); return; }   // (the whole map: what is under it shows, ui/mapall.js FarTiles)
       g.fillStyle = `rgb(${BIOMES[gen.biomeAt((q.kx + 0.5) * CHUNK, (q.ky + 0.5) * CHUNK)].rgb[1]})`;
       g.fillRect(x, y, s, s);
       q.plain = true;

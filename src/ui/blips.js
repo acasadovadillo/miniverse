@@ -115,7 +115,7 @@ class Out extends Array {
     this.n++;
     b.kind = kind; b.x = x; b.y = y; b.z = undefined; b.r = 0; b.glyph = K.glyph; b.color = K.color; b.name = ''; b.sub = ''; b.track = !!K.track; b.pri = K.pri;
     b.filter = K.filter; b.legend = K.legend; b.who = ''; b.mini = K.mini; b.to = null; b.dim = false; b.pin = K.pin || ''; b.conn = undefined;
-    b.quick = b.small = b.town = false; b.mark = 0;
+    b.quick = b.small = b.town = b.unfound = false; b.mark = 0;
     this.push(b);
     return b;
   }
@@ -240,9 +240,19 @@ blips.source('places', (out, { game }) => {
 // The tall places seen from afar and not visited yet (lookout.js): a grey question mark, with what they are and no name
 blips.source('spotted', (out, { game }) => {
   for (const m of game.places?.look?.marks() || []) {
+    if (game.wholeMap?.has(m.key)) continue;   // (on the whole map, it is there with its name)
     const b = out.add('place', m.x, m.y);
     b.glyph = 'question'; b.color = '#b9bcc4'; b.pri = 58; b.legend = 'map.legend.spotted'; b.sub = say('map.card.spotted');
     b.name = say(`map.spotted.${m.kind}`); b.to = (m.to ||= { x: m.x, y: m.y, kind: 'place', id: `poi:${m.key}` });
+  }
+});
+// With /map show, the places in sight that have not been found yet (mapall.js)
+blips.source('unfound', (out, { game }) => {
+  if (game.mapAll) for (const m of game.wholeMap.places()) {
+    const b = out.add('place', m.x, m.y);
+    b.glyph = PLACE_GLYPH[m.kind] || 'place'; b.color = PLACE_COL[m.kind] || '#ffffff'; b.name = m.name; b.legend = m.row ||= 'poi:' + m.legend; b.sub = say('map.card.unfound');
+    b.to = m.to; b.town = m.kind === 'aldea'; b.unfound = true;
+    if (b.town) b.pri = 61;
   }
 });
 // Ramiro, while he is after you (or your couple): law.js
@@ -285,7 +295,7 @@ blips.source('boats', (out, { game, time, ours, partner }) => {
   }
   for (const q of boats.list) {
     const who = typeof q[4] === 'string' ? q[4] : '';
-    if (who ? !ours(who) : !game.explored.has(`${wrapIndex(Math.floor(q[0] / CHUNK), CHUNK)},${Math.floor(q[1] / CHUNK)}`)) continue;
+    if (who ? !ours(who) : !game.mapSeen.has(`${wrapIndex(Math.floor(q[0] / CHUNK), CHUNK)},${Math.floor(q[1] / CHUNK)}`)) continue;
     const b = out.add('boat', q[0], q[1]);
     b.who = who; b.name = !who ? say('map.boat.any') : partner(who) ? say('map.boat.partner') : say('map.boat.mine'); b.to = { x: q[0], y: q[1], kind: 'point' };
   }

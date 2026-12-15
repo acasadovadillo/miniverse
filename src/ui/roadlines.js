@@ -5,24 +5,44 @@
 //   lines.runs(gen, box)         the same as points: [{ cart, pts: [x, y, …], off }]
 //   lines.warm(gen, x, y, w, h)  (the big map, open) asks the ground worker for the lines of what is explored in sight, a piece at a time
 // Nothing is worked out here in the game's thread: what is not known yet comes from the ground worker (Roads.adopt).
+// With the whole map shown (/map show: ui/mapall.js) those of any land in sight are asked for, and kept apart from the game's own (far),
+// which keeps so many lines and would forget the ones round the player.
 import { CHUNK } from '../world/gen.js';
-import { wrapIndex, wrapX } from '../world/planet.js';
+import { wrapIndex, wrapX, dxOf, NORTH, SOUTH } from '../world/planet.js';
+import { Roads } from '../world/roads.js';
+import { Sites } from '../world/sites.js';
 
 export const ROAD_COL = 'rgba(226, 212, 182, .62)', ROAD_EDGE = 'rgba(52, 42, 30, .34)', CART_W = 2.2, TRACK_W = 1.1;
 const NONE = new Set();
+const FORGET = 5000;                // (m off the view from which a piece is asked for again, the whole map shown)
 const CELL = 640, REACH = 420;      // (the pieces it asks for, in tiles, and how far round their middle)
 
 export class RoadLines {
   constructor(game, terrain = () => null) {
     this.game = game; this.terrain = terrain;
     this.made = new WeakMap();      // a road's points → { n: what was explored, open, path, runs }
-    this.asked = new Set(); this.flying = false; this.of = null; this.oldV = -1;
+    this.asked = new Set(); this.flying = 0; this.far = null; this.of = null; this.oldV = -1;
     this.cells = new Set(); this.cellsN = 0; this.cellsOf = null;
   }
-  get explored() { return this.game()?.explored || NONE; }
+  get explored() { const g = this.game(); return g?.mapSeen || g?.explored || NONE; }
+  // The roads of the whole map (the same seed, so the same roads), or null
+  farOf(gen) {
+    const R = gen?.roads;
+    if (!R || !this.explored.all) return null;
+    let F = this.far;
+    if (!F || F.of !== R) { F = this.far = new Roads(R.seed); F.of = R; F.sites = new Sites(R.seed); F.landmarks = R.landmark(); this.asked.clear(); }
+    if (F.list !== R.keptList) { F.list = R.keptList; F.setKept(R.keptList); }
+    return F;
+  }
+  // The whole map, hidden: nothing of it is kept
+  drop() { this.far = null; this.asked.clear(); this.cellsOf = null; this.flying = 0; this.turn = (this.turn || 0) + 1; }
   // Goes up when there is something else to draw
-  version(gen) { const R = gen?.roads; return R ? `${R.linesV}.${R.keptV}` : ''; }
-  seen(gen, box) { const R = gen?.roads; return R ? R.mapSegments(box, true) : []; }
+  version(gen) { const R = gen?.roads; return R ? `${R.linesV}.${R.keptV}${this.far && this.explored.all ? `.${this.far.linesV}` : ''}` : ''; }
+  seen(gen, box) {
+    const R = gen?.roads, F = this.farOf(gen), out = R ? R.mapSegments(box, true) : [];
+    if (F) { const have = new Set(out.map(q => q.id)); for (const q of F.mapSegments(box, true)) if (!have.has(q.id)) out.push(q); }
+    return out;
+  }
   // The explored stretches of a road: [[x, y, x, y…]…]
   of1(q) {
     const E = this.explored, had = this.made.get(q.pts);
@@ -61,20 +81,26 @@ export class RoadLines {
   // ---------- asking ----------
   warm(gen, x, y, w, h) {
     const R = gen?.roads, T = this.terrain();
-    if (this.of !== R) { this.of = R; this.asked.clear(); this.flying = false; }
-    if (!R || this.flying || !T?.workers?.length || T.gen !== gen) return;
-    this.grow();
+    if (this.of !== R) { this.of = R; this.asked.clear(); this.flying = 0; }
+    const E = this.explored, F = this.farOf(gen), to = F || R, turn = this.turn;
+    if (!R || this.flying >= (F ? 2 : 1) || !T?.workers?.length || T.gen !== gen) return;
+    if (F) { for (const k of this.asked) { const i = k.indexOf(','); if (Math.hypot(dxOf((+k.slice(0, i) + 0.5) * CELL, x), (+k.slice(i + 1) + 0.5) * CELL - y) > FORGET) this.asked.delete(k); } } else this.grow();
     let best = null, bd = Infinity;
     for (let cy = Math.floor((y - h / 2) / CELL); cy <= Math.floor((y + h / 2) / CELL); cy++) for (let cx = Math.floor((x - w / 2) / CELL); cx <= Math.floor((x + w / 2) / CELL); cx++) {
       const kx = wrapIndex(cx, CELL), k = `${kx},${cy}`;
-      if (this.asked.has(k) || !this.cells.has(k)) continue;
+      if (this.asked.has(k) || !(E.all ? (cy + 1) * CELL > NORTH && cy * CELL < SOUTH : this.cells.has(k))) continue;
       const d = Math.hypot((cx + 0.5) * CELL - x, (cy + 0.5) * CELL - y);
       if (d < bd) { bd = d; best = [k, (kx + 0.5) * CELL, (cy + 0.5) * CELL]; }
     }
     if (!best) return;
     const [k, mx, my] = best;
     this.asked.add(k);
-    this.flying = !!T.askMap('lines', gen, Math.floor(mx / CHUNK), Math.floor(my / CHUNK), 500, { x: mx, y: my, r: REACH, have: [...R.lines.keys()] }, m => { this.flying = false; if (gen.roads === R && m?.list) R.adopt(m.list, m.cells); else this.asked.delete(k); });
+    const done = m => {
+      if (this.turn !== turn || this.of !== R) return;   // (of before it was hidden, or of another world)
+      this.flying = Math.max(0, this.flying - 1);
+      if (gen.roads === R && m?.list) to.adopt(m.list, m.cells); else this.asked.delete(k);
+    };
+    if (T.askMap('lines', gen, Math.floor(mx / CHUNK), Math.floor(my / CHUNK), F ? -800 : 500, { x: mx, y: my, r: REACH, have: [...to.lines.keys()] }, done)) this.flying++; else this.asked.delete(k);
   }
   // The pieces with anything explored (what was explored since the last time)
   grow() {

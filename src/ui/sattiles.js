@@ -29,7 +29,7 @@ export class SatTiles {
     this.v = 0;
     this.kept = { sat: new Map(), thumb: new Map() };   // "cx,cy" → { bmp, season, sig, village, chk }
     this.wanted = new Map();    // "sat:cx,cy" → { kind, cx, cy, pri, at, season, gen }
-    this.flying = new Map();
+    this.flying = new Map(); this.drop = new Set();   // (drop: those flying that are no longer wanted: keepOnly)
     this.failed = new Map();    // key → when (not asked again for FAIL_MS)
     this.village = 0;           // (goes up with each village project: the paths of its pictures)
     this.gen = null;
@@ -45,7 +45,14 @@ export class SatTiles {
   }
   clear() {
     for (const M of Object.values(this.kept)) { for (const r of M.values()) r.bmp.close?.(); M.clear(); }
-    this.wanted.clear(); this.flying.clear(); this.failed.clear();
+    this.wanted.clear(); this.flying.clear(); this.drop.clear(); this.failed.clear();
+    this.v++;
+  }
+  // Only the pictures of the chunks ok(key) says: the rest, forgotten (the whole map, hidden: ui/mapall.js)
+  keepOnly(ok) {
+    for (const M of Object.values(this.kept)) for (const [k, r] of M) if (!ok(k)) { r.bmp.close?.(); M.delete(k); }
+    for (const id of this.wanted.keys()) if (!ok(id.slice(id.indexOf(':') + 1))) this.wanted.delete(id);
+    for (const id of this.flying.keys()) if (!ok(id.slice(id.indexOf(':') + 1))) this.drop.add(id);
     this.v++;
   }
   get bytes() { return this.kept.sat.size * SAT_N * SAT_N * 4 + this.kept.thumb.size * CHUNK * CHUNK * 4; }
@@ -146,6 +153,7 @@ export class SatTiles {
       const t0 = performance.now();
       if (this.gen !== gen) { m?.bmp?.close?.(); return; }   // (of the world before: clear() already forgot it)
       this.flying.delete(id);
+      if (this.drop.delete(id)) { m?.bmp?.close?.(); this.pump(); return; }
       if (!m) this.failed.set(id, t0);
       else if (m.bmp) { const bmp = this.layered(w, gen, m.bmp); this.keep(w, this.withLayers(base, w.cx, w.cy), bmp, m.ms); }
       else this.fromPixels(w, base, m, gen);

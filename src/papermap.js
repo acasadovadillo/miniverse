@@ -110,7 +110,7 @@ export class PaperMap {
     this.el.remove(); this.el = this.land = this.ink = null; this.down = null;
   }
   // Each frame while it is open: the dells of the land explored, a few at a time (reliefmap.js)
-  update() { if (this.el) surveyRelief(this.game, this.cx, this.cy); }
+  update() { if (this.el && (!this.game.mapAll || ZOOMS[this.z] >= 2)) surveyRelief(this.game, this.cx, this.cy); }
   // (folded when it leaves the hand, the game is left or paused, or you go into a cave or a house)
   tick() {
     const g = this.game;
@@ -152,7 +152,7 @@ export class PaperMap {
   draw() {
     if (!this.el) return;
     const g = this.game, W = innerWidth, H = innerHeight, r = Math.min(2, devicePixelRatio || 1), s = ZOOMS[this.z];
-    const key = `${W}x${H}x${r}|${this.cx.toFixed(1)},${this.cy.toFixed(1)}|${this.z}|${g.explored.size}|${g.marks?.v ?? 0}|${this.places.length}|${g.map?.tiles?.v ?? 0}|${g.dells?.made ?? 0}`;
+    const key = `${W}x${H}x${r}|${this.cx.toFixed(1)},${this.cy.toFixed(1)}|${this.z}|${g.mapSeen.size}|${g.marks?.v ?? 0}|${this.places.length}|${g.map?.tiles?.v ?? 0}|${g.map?.far?.v ?? 0}|${g.wholeMap?.v ?? 0}|${g.dells?.made ?? 0}`;
     if (key === this.key && !this.missing) return;
     this.key = key;
     // (the land at one canvas px per screen px: soft ink on paper, and half the memory of a sharp one; the ink sharp)
@@ -165,9 +165,13 @@ export class PaperMap {
     const x0 = this.cx - W / 2 / s, y0 = this.cy - H / 2 / s;
     const i0 = Math.floor(x0 / CHUNK), i1 = Math.floor((x0 + W / s) / CHUNK), j0 = Math.max(Math.floor(NORTH / CHUNK), Math.floor(y0 / CHUNK)), j1 = Math.min(Math.floor(SOUTH / CHUNK), Math.floor((y0 + H / s) / CHUNK));
     let missing = false;
+    // (the whole map, /map show: the pictures of big squares of land, and held far only they; ui/mapall.js)
+    const all = g.mapAll && !!g.map.tiles.ready, far = all && s < 2;
+    if (all) { g.wholeMap.look(this.cx, this.cy, W / s, H / s); g.map.far.draw(L, gen, this.cx, this.cy, s, W, H); }
+    const E = far ? g.explored : g.mapSeen;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = `${wrapIndex(i, CHUNK)},${j}`;
-      if (!g.explored.has(k)) continue;
+      if (!E.has(k)) continue;
       const pic = g.map?.thumb(gen, k);
       if (!pic) { missing = true; continue; }
       L.drawImage(pic, Math.floor((i * CHUNK - x0) * s), Math.floor((j * CHUNK - y0) * s), Math.ceil(size) + 1, Math.ceil(size) + 1);
@@ -232,7 +236,7 @@ export class PaperMap {
     if (!D || s < 1) return;
     I.save(); I.strokeStyle = INK; I.globalAlpha = 0.55; I.lineWidth = 1;
     D.each(x0, y0, x0 + W / s, y0 + H / s, d => {
-      if (!g.explored.has(`${wrapIndex(Math.floor(d.x / CHUNK), CHUNK)},${Math.floor(d.y / CHUNK)}`)) return;
+      if (!g.mapSeen.has(`${wrapIndex(Math.floor(d.x / CHUNK), CHUNK)},${Math.floor(d.y / CHUNK)}`)) return;
       const u = (d.x - x0) * s, v = (d.y - y0) * s, a = d.R * d.e * s, b = d.R * s, c = d.c, sn = d.s;
       if (d.pond) this.pond(I, D, d, u, v, a, b);
       I.beginPath(); I.ellipse(u, v, a, b, Math.atan2(sn, c), 0, Math.PI * 2); I.stroke();

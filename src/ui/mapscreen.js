@@ -24,7 +24,7 @@ import { distText } from './compass.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined) el.textContent = text; return el; };
-const SNAP = 14, CLICK_PX = 5, CLICK_MS = 350, WHEEL = 40, WHEEL_MS = 90;   // (px the ring catches from; what is a click; px of wheel of a step of the zoom, and ms between two)
+const SNAP = 14, CLICK_PX = 5, CLICK_MS = 350, WHEEL = 40, WHEEL_MS = 90, PINCH = 1.4;   // (px the ring catches from; what is a click; px of wheel of a step of the zoom, and ms between two; how much two fingers part or close for one)
 const HOLD_MS = 500, SURE_MS = 5000, FLY_WAIT = 140;                        // (R held to take a mark away; to say yes to the eleventh; ms over a row of the index before flying there)
 // (the biomes' own names, biomes.js, are in Spanish)
 const landName = b => { if (getLang() === 'es') return BIOMES[b].name; const n = t(`nature.biome.${b}`); return n.charAt(0).toUpperCase() + n.slice(1); };
@@ -178,7 +178,7 @@ export function initMapScreen(game) {
   function under() {
     const xy = at && map.toWorld(at[0], at[1]);
     if (!xy || !inPlanet(xy[0], xy[1])) { sayArea(t('gui.map.title')); return; }
-    const [x, y] = xy, seen = game.explored.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
+    const [x, y] = xy, seen = game.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
     const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? 'Pueblo Brotes' : landName(game.world.gen.biomeAt(x, y)));
     sayArea(`${name}\n${distText(distOf(hover ? hover.x : x, hover ? hover.y : y, ...me()))}`);
   }
@@ -216,7 +216,7 @@ export function initMapScreen(game) {
     $('map-route').hidden = !R?.active;
     $('map-share').hidden = !(R?.active && R.canShare);
     $('map-home').disabled = !moved;
-    $('map-in').disabled = map.zoom === LADDER.length - 1; $('map-out').disabled = map.zoom === 0;
+    $('map-in').disabled = map.zoom === LADDER.length - 1; $('map-out').disabled = map.zoom === 0 && !map.canGlobe;
     $('map-scale').textContent !== t(`map.zoom.${ZOOM_NAMES[map.zoom]}`) && ($('map-scale').textContent = t(`map.zoom.${ZOOM_NAMES[map.zoom]}`));
     paintLegend();
     if (list && (performance.now() - list.at > INDEX_MS && blips.v !== list.v)) fillIndex(true);
@@ -437,8 +437,14 @@ export function initMapScreen(game) {
   const look = e => { mouse = [e.clientX, e.clientY]; byKey = false; };
   // (a click that hardly moved, < 5 px and < 350 ms, marks a route there or snaps to a spot: route.pickAt; dragging pans. Right click
   // on the map removes the route; in play right click is the greeting, untouched)
+  let two = null;   // (the second finger: where it is, and how far from the first at the last step of the zoom)
+  const spread = () => Math.max(20, Math.hypot(two.x - drag.x, two.y - drag.y));
   big.addEventListener('pointerdown', e => {
-    if (drag && e.isPrimary === false) { drag.far = true; return; }   // (a second finger: the first one goes on dragging, and no tap comes of it)
+    if (drag && e.isPrimary === false) {   // (a second finger: a pinch, and no tap comes of it)
+      drag.far = true;
+      if (!two) { two = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 }; two.d = spread(); try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ } }
+      return;
+    }
     look(e);
     if (e.button !== 0 && e.pointerType === 'mouse') return;   // (only the left button drags or clicks)
     if (editing) { endEdit(true); return; }
@@ -447,6 +453,13 @@ export function initMapScreen(game) {
     try { big.setPointerCapture(e.pointerId); } catch { /* a pointer no longer down */ }
   });
   big.addEventListener('pointermove', e => {
+    if (two && drag && (e.pointerId === two.id || e.pointerId === drag.id)) {
+      const q = e.pointerId === two.id ? two : drag;
+      q.x = e.clientX; q.y = e.clientY;
+      const k = spread() / two.d;
+      if (k > PINCH || k < 1 / PINCH) { two.d = spread(); zoom(k > 1 ? 1 : -1, (two.x + drag.x) / 2, (two.y + drag.y) / 2); }
+      return;
+    }
     if (drag && e.pointerId !== drag.id) return;
     look(e);
     if (!drag) return;
@@ -457,13 +470,14 @@ export function initMapScreen(game) {
   big.addEventListener('pointerleave', () => { if (!drag && !byKey) mouse = null; });
   big.addEventListener('pointerup', e => {
     const d = drag;
+    if (two?.id === e.pointerId) two = null;
     if (d && e.pointerId !== d.id) return;
-    drag = null;
+    drag = two = null;
     if (!d || d.far || performance.now() - d.at > CLICK_MS || game.mode !== 'map') return;
     point();
     pick();
   });
-  big.addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; });
+  big.addEventListener('pointercancel', e => { if (e.pointerId === two?.id) two = null; if (e.pointerId === drag?.id) drag = two = null; });
   big.addEventListener('contextmenu', e => { e.preventDefault(); if (game.mode === 'map') game.route?.clear('user'); });
   function pick() {
     const xy = at && map.toWorld(at[0], at[1]);
@@ -521,7 +535,7 @@ export function initMapScreen(game) {
     up: e => { if (!e || e.code === 'KeyR') letGo(!!e); },
     back() { if (editing) { endEdit(false); return true; } if (filters) { setFilters(false); return true; } if (list) { closeIndex(); return true; } return false; },
     enter() { open = true; frame.keys = null; byKey = !mouse; cursor.said = card.said = null; paintLegend.key = ''; sureAt = -Infinity; },
-    leave() { open = false; letGo(false); endEdit(true); clearTimeout(flyTimer); if (list) { openIndex.tab = list.tab; list = null; index.hidden = true; $('map-where').hidden = false; } filters = false; drag = null; hover = at = null; cursor.classList.remove('on'); card.hidden = true; map.close(); },
+    leave() { open = false; letGo(false); endEdit(true); clearTimeout(flyTimer); if (list) { openIndex.tab = list.tab; list = null; index.hidden = true; $('map-where').hidden = false; } filters = false; drag = two = null; hover = at = null; cursor.classList.remove('on'); card.hidden = true; map.close(); },
     legend() {
       const out = [], L = (text, ks, o) => out.push({ keys: ks, text: t(text), ...o }), R = map.route;
       if (list) { L('gui.legend.move', ['↑', '↓']); L('gui.legend.change', ['←', '→']); L('map.keys.dest', ['Enter']); L('map.keys.places', ['L'], { onClick: closeIndex }); }

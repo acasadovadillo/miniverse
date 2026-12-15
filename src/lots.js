@@ -642,7 +642,7 @@ blips.source('lots', (out, { game, ours }) => {
   if (!L?.on) return;
   for (const l of L.rec.list) {
     const d = L.deedOf(l), x = (l.x0 + l.x1) / 2, y = (l.y0 + l.y1) / 2;
-    if (d ? !ours(d.by) : !game.explored?.has(chunkKey(x, y))) continue;
+    if (d ? !ours(d.by) : !game.mapSeen?.has(chunkKey(x, y))) continue;
     // (a house: yours or your couple's, a home on the maps, by its door; for sale, a house's mark. lothouses.js)
     const H = HOUSES_ON ? l.h : null, home = !!H && !!d, b = out.add(home ? 'home' : 'lot', home ? (H.x0 + H.x1) / 2 : x, home ? (H.y0 + H.y1) / 2 : y);
     if (!home) b.r = (l.x1 - l.x0) / 2;

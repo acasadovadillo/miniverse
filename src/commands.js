@@ -518,6 +518,20 @@ export const COMMANDS = {
       say(t('cmd.time.done', { time: clockText(h) }), 'ok');
     },
   },
+  // The whole planet on your own maps, explored or not (ui/mapall.js). Only you see it, and nothing is explored by it
+  map: {
+    get help() { return t('cmd.map.help'); },
+    run(game, say, [what = '']) {
+      if (needOp(game, say, 'map')) return;
+      const on = { show: true, mostrar: true, hide: false, ocultar: false }[plain(what)];
+      if (Profile.server) { say(t('cmd.map.server'), 'err'); return; }
+      if (!what) { say(`${t(game.mapAll ? 'cmd.map.is_on' : 'cmd.map.is_off')} ${t('cmd.map.usage')}`, 'sys'); return; }
+      if (on === undefined) { say(t('cmd.map.usage'), 'err'); return; }
+      game.mapAll = on;
+      game.onSave?.();
+      say(t(on ? 'cmd.map.shown' : 'cmd.map.hidden'), 'ok');
+    },
+  },
   // Plan E §2.5: hair and beard grow with real days and the surface with work, so an op can set them to test by playing
   body: {
     get help() { return t('cmd.body.help'); },
