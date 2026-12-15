@@ -859,14 +859,14 @@ export class SmartHud {
   hungryTip() {
     const i = this.foodSlot;
     if (ITEMS[this.game.inv.held?.id]?.food) return [t('key.click'), 'eat'];
-    if (i >= 0) return [String(i + 1), 'take', { n: i + 1 }];
+    if (i >= 0) return [`Digit${i + 1}`, 'take', { n: slotWord(i + 1) }];
     return this.foodBag ? ['I', 'bag'] : [null, 'none'];
   }
   // Thirsty: the same, with the drinks (a canteen or a jug with water counts); with none, the water of the world, with E
   thirstyTip() {
     const i = this.drinkSlot;
     if (isDrink(this.game.inv.held)) return [t('key.click'), 'drink'];
-    if (i >= 0) return [String(i + 1), 'take', { n: i + 1 }];
+    if (i >= 0) return [`Digit${i + 1}`, 'take', { n: slotWord(i + 1) }];
     return this.drinkBag ? ['I', 'bag'] : ['E', 'none'];
   }
   paintTip(id) {

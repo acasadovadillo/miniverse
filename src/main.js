@@ -144,6 +144,8 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     // Seated in a vehicle (input.js seatedKey, vehicles.js): its keys first; C held looks back; + − the chase camera's distance
     seated: () => !!game.vehicles?.seat,
     talking: () => hud.dialogOpen || !!game.talk?.on,
+    // (a list open over the game: the keyboard's own arrows choose in it and its own digits pick by number, whatever the player moved them to: keymap.js)
+    listing: code => hud.dialogOpen || !!game.talk?.on || glist.open || !!document.querySelector('.fe-open') || (code.startsWith('Digit') && (quick.open || carMenu.open || !!game.tableUI?.listens)),
     lookBack: on => game.vehicles?.lookBack(on),
     chaseZoom: d => game.vehicles?.chaseStep(d),
     carKey: (c, down, now) => carKey(c, down, now),   // (the keys each batch registers: src/carkeys.js)
@@ -174,7 +176,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     if (live.joined) for (const p of live.others) if (p.playing && !p.server) rows.push([p.name, p.host, live.isOp(p.id), GM_OF[p.entity?.gm || 0]]);
     list.textContent = '';
     for (const [name, host, op, gm] of rows) {
-      const li = document.createElement('li'), b = document.createElement('b'), tags = [host && 'lleva el mundo', gm !== 'survival' && GAMEMODES[gm]].filter(Boolean);
+      const li = document.createElement('li'), b = document.createElement('b'), tags = [host && t('players.host'), gm !== 'survival' && GAMEMODES[gm]].filter(Boolean);
       b.textContent = name;
       li.append(b);
       if (op) { const o = document.createElement('small'); o.className = 'op'; o.textContent = 'op'; li.append(o); }

@@ -3,14 +3,18 @@
 // moved: the texts as written. The notes, toasts and descriptions that name a key (KEYED) are made so in i18n.js itself
 // (setKeyed). Ctrl and Shift said as a modifier (Shift+R, «with Ctrl») stay: the browser's own, never moved
 import { t, onLangChange, setKeyed, applyDom } from '../i18n.js';
-import { keyWord, onKeysChange } from '../keymap.js';
+import { keyWord, keyLabel, slotKey, onKeysChange } from '../keymap.js';
 
 // A key named in a sentence: a capital letter alone (not A, I nor O, which are words; A in «A and D»), WASD, Space, Shift, Tab
 const WORD = /(^|[^\p{L}\d'’°])(WASD|Espacio|Space|Shift|Tab|[B-HJ-NP-Z]|A(?= (?:and|y) D(?![\p{L}\d'’])))(?![\p{L}\d'’+°\u2060])/gu;
 // (a key said as the player has it is followed by a mark nobody sees: read again, it is not taken for another key)
 const MARK = '\u2060', word = k => { const s = keyWord(k); return s === k ? k : s + MARK; };
 const wasd = () => { const k = [...'WASD'].map(keyWord), one = k.every(x => x.length === 1); return k.join('') === 'WASD' ? 'WASD' : one ? k.join('') + MARK : [...'WASD'].map(word).join(' '); };
-const nameOf = k => (k === 'WASD' ? wasd() : word(k));
+// (the arrows and the hot bar's numbers, only as keys of the list: in a sentence they are the menus' own, never moved)
+const ARROW = { '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' };
+const nameOf = k => (k === 'WASD' ? wasd() : ARROW[k] ? keyLabel(ARROW[k]) : word(k));
+// The key of a slot of the hot bar inside a sentence that goes through keyProse
+export const slotWord = n => { const s = slotKey(n); return s === String(n) ? s : s + MARK; };
 export const keyProse = s => (typeof s === 'string' ? s.replace(WORD, (m, before, k) => before + nameOf(k)) : s);
 
 // The texts of the language files that name keys and are shown as they come (toasts, floating texts, notes, descriptions)
@@ -27,13 +31,13 @@ const PART = /(\{\w+(?:, *\w+)?\})/;   // ({L}, {item, lower}: what goes in late
 const say = s => s.split(PART).map((p, i) => (i % 2 ? p : keyProse(p))).join('');
 
 const MODIFIER = /^(Shift|Ctrl|Alt)$/;
-function walk(el, held) {   // (held: Ctrl and Shift named as modifiers held with another key)
+function walk(el, held, rows) {   // (held: Ctrl and Shift named as modifiers held with another key; rows: its numbers are a list's rows)
   for (const n of el.childNodes) {
     if (n.nodeType === 3) { const s = keyProse(n.data); if (s !== n.data) n.data = s; continue; }
-    if (n.nodeName !== 'KBD') { walk(n, held); continue; }
+    if (n.nodeName !== 'KBD') { walk(n, held, rows); continue; }
     const k = n.textContent;
     if (MODIFIER.test(k) && (held || n.nextSibling?.data?.startsWith('+'))) continue;
-    const s = nameOf(k);
+    const s = /^[1-9]$/.test(k) ? (rows ? k : slotKey(k)) : nameOf(k);
     if (s !== k) n.textContent = s;
   }
 }
@@ -45,7 +49,7 @@ export function paintKeyTexts(root = document.getElementById('s-controls')) {
     const html = i18nHtml ? t(i18nHtml) : (el.asWritten ??= el.innerHTML);
     el.innerHTML = html;
     if (i18nHtml) el.i18nHtml = html;   // (i18n.js applyDom: what it was made from)
-    walk(el, i18nHtml === 'controls.drop');
+    walk(el, i18nHtml === 'controls.drop', i18nHtml === 'controls.talk.keys');
   }
 }
 export function initKeyTexts() {

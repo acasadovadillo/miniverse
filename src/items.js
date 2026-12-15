@@ -85,7 +85,6 @@ export const CROPS = {
   cabbage: { seasons: [0, 2, 3], days: 7, color: '#a8c47c', leaf: '#5e8a66', food: 14, price: 45, seed: 15 },
   garlic: { seasons: [2, 3], days: 8, color: '#ebe4d8', leaf: '#86a45a', food: 3, price: 35 },
 };
-const SEASON_NAMES = ['primavera', 'verano', 'otoño', 'invierno'];
 for (const [id, c] of Object.entries(CROPS)) {
   if (!c.name) {
     const seed = { seed: id }, crop = { food: c.food };
@@ -93,8 +92,8 @@ for (const [id, c] of Object.entries(CROPS)) {
     Object.defineProperty(seed, 'desc', { get: () => t('item.seed.desc', { seasons: fmt.list(c.seasons.map(s => t('nature.season.' + s))), days: c.days }), enumerable: true });
     continue;
   }
-  ITEMS[seedOf(id)] = { name: `Semillas de ${c.name.toLowerCase()}`, desc: `Siémbralas en tierra labrada y riégalas. Crecen en ${c.seasons.map(s => SEASON_NAMES[s]).join(', ').replace(/, (?=[^,]*$)/, ' y ')} (${c.days} días).`, seed: id };
-  if (c.glass) { const seed = ITEMS[seedOf(id)], d = seed.desc; Object.defineProperty(seed, 'desc', { get: () => `${d} ${t('item.seed.glass', { seasons: fmt.list(c.glass.map(s => t('nature.season.' + s))) })}`, enumerable: true }); }
+  ITEMS[seedOf(id)] = { name: `Semillas de ${c.name.toLowerCase()}`, seed: id };
+  Object.defineProperty(ITEMS[seedOf(id)], 'desc', { get: () => { const said = l => fmt.list(l.map(s => t('nature.season.' + s))); return t('item.seed.sow', { seasons: said(c.seasons), days: c.days }) + (c.glass ? ` ${t('item.seed.glass', { seasons: said(c.glass) })}` : ''); }, enumerable: true });
   ITEMS[id] = { name: c.name, desc: c.food ? 'Recién cogido del huerto.' : 'Para hacer harina y pan.', food: c.food };
 }
 Object.assign(ITEMS, {
@@ -356,7 +355,7 @@ export const BUGS = {
   grillo: { name: 'Grillo', seasons: [2], hours: [18, 2], col: '#6a4a2a' },
   polilla: { name: 'Polilla', seasons: [1, 2, 3], hours: [20, 5], col: '#c8b898' },
 };
-for (const [id, b] of Object.entries(BUGS)) ITEMS[id] = { name: b.name, desc: 'Un insecto para tu colección (diario, J).', bug: true };
+for (const [id, b] of Object.entries(BUGS)) ITEMS[id] = { name: b.name, get desc() { return t('item.insect.desc'); }, bug: true };
 ITEMS.red = { name: 'Red de insectos', desc: 'Úsala en la hierba o junto al agua para cazar insectos.', tool: 'red', tier: 1, stack: 1, dur: 120 };
 ITEMS.vitrina = { name: 'Vitrina', desc: 'Para lucir tus colecciones en casa.', place: 'furniture' };
 
@@ -629,7 +628,7 @@ defineNames({ cofre: ITEMS.cofre, armario: ITEMS.armario, mesita: ITEMS.mesita, 
 export const ARMOR_PIECES = [['casco', 'Casco', 'cabeza', 11], ['peto', 'Peto', 'encima', 16], ['grebas', 'Grebas', 'piernas', 15], ['botas', 'Botas', 'pies', 13]];
 export const ARMOR_METALS = [['cobre', 'de cobre', '#d08a52', [2, 5, 4, 1], 12], ['hierro', 'de hierro', '#c4ccd6', [2, 6, 5, 2], 15], ['oro', 'de oro', '#f0c840', [3, 8, 6, 3], 33]];
 for (const [metal, of, dye, points, base] of ARMOR_METALS) ARMOR_PIECES.forEach(([piece, name, wear, mult], i) => {
-  ITEMS[`${piece}_${metal}`] = { name: `${name} ${of}`, desc: `Armadura: protege ${points[i]} punto${points[i] > 1 ? 's' : ''} (cada uno, un 4 % del daño). Se forja en el yunque y se repara allí.`, wear, dye, armor: points[i], dur: base * mult, metal, piece, stack: 1, noDye: true };
+  ITEMS[`${piece}_${metal}`] = { name: `${name} ${of}`, get desc() { return t('armor.desc', { n: points[i] }); }, wear, dye, armor: points[i], dur: base * mult, metal, piece, stack: 1, noDye: true };
 });
 export const isArmor = id => !!ITEMS[id]?.armor;
 // Lo que quita el hambre cada comida (en medios muslos, de 20): si no lo dice, según lo que alimenta (food)
@@ -697,9 +696,19 @@ export const RUG_KINDS = ['alfombra', 'alfombra_persa', 'alfombra_rayas', 'alfom
 export const RUG_MADE = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 4]];
 export const rugId = (kind, [w, h]) => (w === 1 && h === 1 ? kind : `${kind}_${w}x${h}`);
 for (const kind of RUG_KINDS) {
-  const base = ITEMS[kind], plain = base.name;
-  for (const size of RUG_MADE) ITEMS[rugId(kind, size)] = Object.assign(ITEMS[rugId(kind, size)] || { ...base }, { name: `${plain} ${size[0]}×${size[1]}`, rug: kind, size, plain });
+  const base = ITEMS[kind];
+  for (const size of RUG_MADE) {
+    const it = ITEMS[rugId(kind, size)] = Object.assign(ITEMS[rugId(kind, size)] || { ...base }, { rug: kind, size }), put = (f, get) => Object.defineProperty(it, f, { get, enumerable: true, configurable: true });
+    put('plain', () => t(`rug.name.${kind}`)); put('name', () => `${it.plain} ${size[0]}×${size[1]}`); put('desc', () => t(`rug.text.${kind}`));
+  }
 }
+// Every older thing's name and description too, from the language files (what is said above stays only for a key that is
+// missing; what already reads them its own way is left alone, and the backpacks' text is carry.js's)
+const texts = (table, fields) => {
+  for (const [id, it] of Object.entries(table)) for (const f of fields) if (typeof Object.getOwnPropertyDescriptor(it, f)?.value === 'string' && has(f === 'name' ? `item.${id}` : `item.${id}.${f}`) && !(f === 'desc' && /^(mochila|alforjas)/.test(id))) defineNames({ [id]: it }, 'item', [f]);
+};
+texts(ITEMS, ['name', 'desc']);
+for (const table of [CROPS, FISH, BUGS]) texts(table, ['name']);
 for (const it of Object.values(ITEMS)) if (it.wear) it.stack = 1;
 for (const it of Object.values(ITEMS)) it.stack ??= it.place ? 10 : 99;
 

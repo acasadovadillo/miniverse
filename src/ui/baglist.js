@@ -9,6 +9,7 @@
 // the backpack here, then put in the drawer (ui/chestlist.js). The weight inventory (carry.js) decides what fits: inv.move
 // refuses and says why (the pockets' 3 L, the bag's litres and kg).
 import { t, noun } from '../i18n.js';
+import { slotKey } from '../keymap.js';
 import { HOTBAR } from '../inventory.js';
 import { ITEMS, LEGACY_ITEMS } from '../items.js';
 import { bagOK, catOf, CATS } from '../carry-items.js';
@@ -91,7 +92,7 @@ function keyList(game, list, i) {
   list.show({
     title: t('bag.to_key'),
     rows: () => Array.from({ length: HOTBAR }, (_, k) => ({
-      text: t('bag.key_n', { n: k + 1 }), note: inv.slots[k] ? nameOf(inv.slots[k].id) : '', dim: k === i,
+      text: t('bag.key_n', { n: slotKey(k + 1) }), note: inv.slots[k] ? nameOf(inv.slots[k].id) : '', dim: k === i,
       run: () => { inv.move(i, k); list.close(); list.close(); return true; },   // (back to what you carry: the thing's own list is of the other key now)
     })),
   }, true);
@@ -108,7 +109,7 @@ function carriedList(game, list, i) {
       if (ITEMS[s.id]?.wear) out.push({ text: t('bag.wear', { item: nm(s.id) }), run: () => { if (!inv.wear(i)) { hud.toast(t('bag.cant_wear')); return true; } return false; } });
       if (edible(s.id)) out.push({ text: t(ITEMS[s.id]?.med ? 'bag.take_med' : ITEMS[s.id]?.drink ? 'bag.drink' : 'bag.eat', { item: nm(s.id) }), run: () => { game.gather.eat(i); return !!inv.slots[i]; } });
       if (inv.equip.espalda && bagOK(s.id)) out.push({ text: t('bag.store', { item: nm(s.id) }), run: () => !storeIn(inv, i) });
-      out.push({ text: t('bag.to_key'), note: `${i + 1} ›`, run: () => { keyList(game, list, i); } });
+      out.push({ text: t('bag.to_key'), note: `${slotKey(i + 1)} ›`, run: () => { keyList(game, list, i); } });
       out.push({ text: t('bag.drop_one'), run: () => { drop(game, i, false); return !!inv.slots[i]; } });
       // (creative: gone for good, all of it, nothing left on the ground)
       if (game.admin) out.push({ text: t('bag.delete'), note: count(s), run: () => { if (inv.slots[i]) inv.take(i, inv.slots[i].n, true); hud.toast(t('bag.deleted', { item: nm(s.id) })); return false; } });

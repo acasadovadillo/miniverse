@@ -2,8 +2,10 @@
 // hazla»). The game's code reads its own keys (input.js, carkeys.js…: 'KeyE', 'KeyF'…), the canonical ones; a player who
 // moves one to another key of the keyboard gets a translation, done once for every listener: a capture listener on window,
 // installed before any other, rewrites the event's code (the pressed key → the canonical key it now does; a canonical key
-// given away and not taken by another → 'Unbound', which nothing reads). Typing in a field is never translated.
-// Contract: BINDABLE [[code, i18n key of what it does]]; physOf(code) (the keyboard's key that does it), keyLabel(code) (its
+// given away and not taken by another → 'Unbound', which nothing reads). Typing in a field is never translated. The arrows and the
+// digits move too, but in a menu, a list or a talk (installKeymap's `listing`) the keyboard's own arrows still choose and
+// its own digits still pick the row with that number; a key let go does what it did when it went down.
+// Contract: BINDABLE [[code, i18n key of what it does, its params]]; physOf(code) (the keyboard's key that does it), keyLabel(code) (its
 // name to show: 'E', 'Tab', 'Ctrl'…), showKey(letter) (a prompt's letter, 'E' or 'F', as the player's key), bind(code, phys)
 // (a key taken by another is swapped), resetKeys(), onKeysChange(fn), capture(fn) (the next key pressed goes to fn: the
 // settings' «press a key»). Saved on this device only (localStorage 'pueblo-brotes:teclas').
@@ -17,10 +19,12 @@ export const BINDABLE = [
   ['KeyM', 'keys.do.map'], ['KeyT', 'keys.do.chat'], ['KeyN', 'keys.do.whistle'], ['KeyG', 'keys.do.pat'], ['KeyH', 'keys.do.horn'],
   ['KeyK', 'keys.do.engine_kick'], ['KeyL', 'keys.do.lights'], ['Comma', 'keys.do.left'], ['Period', 'keys.do.right'], ['KeyP', 'keys.do.pause'],
   ['KeyU', 'keys.do.architect'],
+  ['ArrowLeft', 'keys.do.cam_left'], ['ArrowRight', 'keys.do.cam_right'], ['ArrowUp', 'keys.do.cam_up'], ['ArrowDown', 'keys.do.cam_down'],
+  ...Array.from({ length: 9 }, (_, i) => [`Digit${i + 1}`, 'keys.do.slot', { n: i + 1 }]),
 ];
 const CANON = new Set(BINDABLE.map(b => b[0]));
-// (keys never given: the arrows, Esc, the digits; the browser's own: F1-F12, Meta)
-const FIXED = /^(Arrow|Escape|Digit|Numpad|F\d|Meta|OS|CapsLock|Backspace|Delete|Enter|NumLock|ContextMenu)/;
+// (keys never given: Esc, Enter, the number pad; the browser's own: F1-F12, Meta)
+const FIXED = /^(Escape|Numpad|F\d|Meta|OS|CapsLock|Backspace|Delete|Enter|NumLock|ContextMenu)/;
 export const canBind = phys => !!phys && !FIXED.test(phys);
 let user = {};        // canonical → the keyboard's key (only those moved)
 let trans = new Map();   // the keyboard's key → the canonical key it does ('Unbound': none)
@@ -56,7 +60,7 @@ export function onKeysChange(fn) { fns.add(fn); return () => fns.delete(fn); }
 export function capture(fn) { waiting = fn; }
 export const capturing = () => !!waiting;
 // A key's name to show
-const NAMES = { get Space() { return globalThis.document?.documentElement.lang === 'en' ? 'Space' : 'Espacio'; }, ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
+const NAMES = { get Space() { return globalThis.document?.documentElement.lang === 'en' ? 'Space' : 'Espacio'; }, ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt Gr', Tab: 'Tab', Comma: ',', Period: '.', Semicolon: 'Ñ', Quote: "'", ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', BracketLeft: '`', BracketRight: '+', Backslash: 'Ç', Minus: "'", Equal: '¡', Slash: '-', IntlBackslash: '<', Backquote: 'º', Unbound: '—' };
 // What the player's keyboard prints on each key, where the browser tells it (Chrome, Edge) and its letters are not QWERTY's: a
 // code is a place on the keyboard, so on an AZERTY one KeyW is the key with a Z on it, and the game moves with Z Q S D as it
 // comes. Null: QWERTY, or not known (and a keyboard without Latin letters keeps the codes' ones)
@@ -84,8 +88,11 @@ export function showKey(k) {
   if (padGlyph) { const g = padGlyph(k); if (g) return g; }
   return keyWord(k);
 }
+// (a slot of the hot bar's key, 1-9)
+export const slotKey = n => keyLabel(`Digit${n}`);
 // (the same, always the keyboard's: the written list of keys, ui/keytexts.js)
 export function keyWord(k) {
+  if (typeof k === 'string' && /^Digit\d$/.test(k)) return keyLabel(k);   // (a slot's, said by its code: a number alone may be a list's row)
   if ((!keysMoved() && !printed) || typeof k !== 'string') return k;
   const canon = /^[A-Z]$/.test(k) ? `Key${k}` : LETTER[k];
   if (!canon || !CANON.has(canon) || (physOf(canon) === canon && !printedOn(canon))) return k;   // (not moved: as it was said)
@@ -93,8 +100,17 @@ export function keyWord(k) {
 }
 
 const SIDES = { ShiftRight: 'ShiftLeft', ControlRight: 'ControlLeft', AltRight: 'AltLeft' };
+// The arrows and the digits, which keep their own place in a list: a real key only (the gamepad's and the touch buttons' are
+// sent already as the player's: physOf)
+const LISTED = /^(?:Arrow|Digit)/, NEVER = () => false;
+const down = new Map();   // (the keyboard's key held → what it did going down)
+let listing = NEVER;
+// What a key of the keyboard does now (the same code: what it says)
+export const doneBy = (phys, real = true) => (real && LISTED.test(phys) && listing(phys) ? phys : canonOf(phys));
 let installed = false;
-export function installKeymap() {
+// listing(code): are the keyboard's arrow or digit keys a list's now?
+export function installKeymap(inList = NEVER) {
+  listing = inList;
   if (installed) return;
   installed = true;
   load();
@@ -109,10 +125,17 @@ export function installKeymap() {
       return;
     }
     if (waiting) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (!trans.size || typing(e)) return;
-    const c = trans.get(SIDES[e.code] || e.code);   // (Shift, Ctrl and Alt: the right one is the left one)
-    if (c && c !== e.code) Object.defineProperty(e, 'code', { value: c, configurable: true });
+    const phys = SIDES[e.code] || e.code, was = down.get(phys);   // (Shift, Ctrl and Alt: the right one is the left one)
+    if (e.type === 'keyup') down.delete(phys);
+    if (!trans.size || (typing(e) && !(was && e.type === 'keyup'))) return;
+    const c = was && (e.repeat || e.type === 'keyup') ? was : doneBy(phys, e.isTrusted);
+    if (e.type === 'keydown') down.set(phys, c);
+    if (c === phys) return;
+    Object.defineProperty(e, 'code', { value: c, configurable: true });
+    // (a key given another thing to do does not do its sign's as well: + and − the zoom, / the chat)
+    if (!e.shiftKey && /^[-+=_/]$/.test(e.key)) Object.defineProperty(e, 'key', { value: 'Unidentified', configurable: true });
   };
   addEventListener('keydown', fix, true);
   addEventListener('keyup', fix, true);
+  addEventListener('blur', () => down.clear());
 }

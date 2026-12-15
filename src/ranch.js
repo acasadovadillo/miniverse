@@ -11,7 +11,7 @@
 // Jugando juntos todo esto es del mundo del anfitrión: lo lleva su juego y los demás lo ven y lo tocan igual.
 import { CHUNK } from './world/gen.js';
 import { ITEMS, UNKNOWN_NAME, itemNoun } from './items.js';
-import { ANIMALS, BREED_NAMES, animalSprite } from './art/farm.js';
+import { ANIMALS, animalSprite } from './art/farm.js';
 import { SPAWN, inBounds, inYard } from './world/village.js';
 import { collide } from './physics.js';
 import { sideOf, dirOf } from './world/fit.js';
@@ -282,7 +282,7 @@ export class Ranch {
     }
   }
   // (un aviso cuando llega una cría que ha nacido en otro juego: no por un callejero, que no nace, ni por uno sin cría)
-  bornNews(n) { if (!n.named && !n.stray && n.def.baby && this.game.player) hud.toast(`¡Ha nacido ${an(n.def.baby)} en la granja!`, 'good'); }
+  bornNews(n) { if (!n.named && !n.stray && n.def.baby && this.game.player) hud.toast(tr('ranch.born', { baby: an(n.def.baby) }), 'good'); }
   // (quien lleva el mundo) Uno nuevo de un invitado en una casa que ya está llena (los dos compraron a la vez para el
   // último sitio): a otra del mismo tipo con sitio, o sin casa. El cambio se reparte en la vuelta siguiente
   roomFor(n) {
@@ -349,13 +349,13 @@ export class Ranch {
     const cap = this.siloCap;
     if (!cap || this.farm.hay >= cap) return;
     this.farm.hay++;
-    this.game.gather.float(`+1 heno (silo: ${this.farm.hay})`, '#e8d890');
+    this.game.gather.float(tr('ranch.hay_in', { n: String(this.farm.hay) }), '#e8d890');
   }
 
   // Traer un animal nuevo (de la tienda). Devuelve el motivo si no se puede.
   add(type, name) {
     const def = ANIMALS[type], home = this.homes(def.home).find(h => h.free > 0);
-    if (!home) return `Necesitas ${ITEMS[def.home].name.toLowerCase()} con sitio libre`;
+    if (!home) return tr('ranch.need_home', { item: itemNoun(def.home) });
     this.animals.push(new Animal({ type, name: name || this.freeName(type), owner: me(), home: home.tile, born: this.today - GROW, outDay: this.today, breed: this.randomBreed(type) }));
     return null;
   }
@@ -536,7 +536,7 @@ export class Ranch {
     if (a.grazeDay !== today) { a.grazeDay = today; a.grazeN = 0; }
     a.grazeN++;
     this.game.horsecare?.grazedTile(a);
-    if (a.grazeN === this.needOf(a) && this.game.player && !Profile.server && Math.hypot(a.x - this.game.player.x, a.y - this.game.player.y) < 10) this.game.gather.float(`${a.name} ya ha pastado lo suyo`, '#c8f0a0');
+    if (a.grazeN === this.needOf(a) && this.game.player && !Profile.server && Math.hypot(a.x - this.game.player.x, a.y - this.game.player.y) < 10) this.game.gather.float(tr('ranch.grazed_all', { name: a.name }), '#c8f0a0');
   }
   stopGrazing(a) { a.eating = 0; a.grazing = false; a.grazeAt = null; }
   // A farm animal caught with the lasso (lasso.js), as a horse in moveHorse: led, every game moves it behind its leader
@@ -828,7 +828,7 @@ export class Ranch {
       for (const [k, c] of DIGS) { if ((r -= c) <= 0) { id = k; break; } }
       if (id === 'semillas') id = 'semilla_nabo';
       g.gather.addDrop({ id, x: a.x, y: a.y, z: 4, vz: 50, t: -1, scene: this.world });
-      if (owner === g.player) g.gather.float(`¡${a.name} ha encontrado algo!`, '#fff3c0');
+      if (owner === g.player) g.gather.float(tr('ranch.found', { name: a.name }), '#fff3c0');
     }
     const wild = g.wildlife?.near(a.x, a.y, 6);
     if (wild && (this.barked || 0) < g.time) { this.barked = g.time + 6; wild.scared = g.time + 5; wild.scareAt = [a.x, a.y]; g.wildlife.noise(a.x, a.y, EVENT.bark); if (Math.hypot(g.player.x - a.x, g.player.y - a.y) < 20) Audio.bark(); }
@@ -962,7 +962,7 @@ export class Ranch {
         if (!room) continue;
         const mate = this.animals.find(b => b !== a && b.type === a.type && String(b.home) === String(a.home) && !this.young(b));
         this.animals.push(new Animal({ type: a.type, name: def.baby, named: false, home: a.home, owner: a.owner, x: a.x, y: a.y, born: day, outDay: day, breed: pick([a.breed, mate?.breed || a.breed]), ...(def.ride && !racesOff() ? foalOf(a, mate) : null) }));
-        news.push(`¡${a.name} ha tenido ${an(def.baby)}! Ve a ponerle nombre.`);
+        news.push(tr('ranch.news.born', { name: a.name, baby: an(def.baby) }));
       }
     }
     // Parejas: dos adultos contentos de la misma especie en la misma casa, con sitio para una cría
@@ -978,7 +978,7 @@ export class Ranch {
       if (!h || this.homes(list[0].def.home).find(x => x.k === h.k)?.free <= 0 || Math.random() > 0.25) continue;
       const mom = pick(list);
       mom.expecting = day;
-      news.push(`${mom.name} va a tener ${an(mom.def.baby)} dentro de ${WAIT_BIRTH} días.`);
+      news.push(tr('ranch.news.expecting', { name: mom.name, baby: an(mom.def.baby), n: WAIT_BIRTH }));
     }
   }
   hatch(day, news) {
@@ -986,11 +986,11 @@ export class Ranch {
       const e = inc.d.incub?.[inc.k];
       if (!e || day - e.day < HATCH || !ITEMS[e.id]) continue;   // (un huevo de una versión más nueva: espera, tal cual)
       const type = e.id === 'huevo_pato' ? 'pato' : 'gallina', home = this.homes('gallinero').find(h => h.free > 0);
-      if (!home) { news.push('Hay un polluelo a punto de salir, pero no cabe en ningún gallinero.'); continue; }
+      if (!home) { news.push(tr('ranch.news.no_coop')); continue; }
       delete inc.d.incub[inc.k];
       this.world.chestTouched(...inc.tile);
       this.animals.push(new Animal({ type, name: ANIMALS[type].baby, named: false, home: home.tile, born: day, outDay: day, breed: this.randomBreed(type, true) }));
-      news.push(`¡Ha salido ${an(ANIMALS[type].baby)} de la incubadora! Ya está en el gallinero: ponle nombre.`);
+      news.push(tr('ranch.news.hatched', { baby: an(ANIMALS[type].baby) }));
     }
   }
   nightVisits(day, news) {
@@ -1001,18 +1001,18 @@ export class Ranch {
       const P = this.game.predators;
       if (!list.length || h.d.door?.[h.k] === 0 || (P?.on ? !P.foxCame(h.tile, day) : Math.random() > 0.1)) continue;
       for (const a of list) a.love = Math.max(0, a.love - 1);
-      news.push(`Esta noche un zorro ha rondado ${kind === 'establo' ? 'el establo' : kind === 'conejera' ? 'la conejera' : 'el gallinero'} con la puerta abierta y los animales están asustados. Ciérrala por la noche, o ten un perro.`);
+      news.push(tr('ranch.news.fox', { home: kind }));
     }
     if (!cat && this.farm.hay > 0 && Math.random() < 0.3) {
       const n = Math.min(this.farm.hay, 1 + Math.floor(Math.random() * 3));
       this.farm.hay -= n;
-      news.push(`Los ratones se han comido ${n} de heno del silo. Un gato los espantaría.`);
+      news.push(tr('ranch.news.mice', { n }));
     }
     // Los regalos del gato, junto a su cojín
     for (const a of this.animals) if (a.type === 'gato' && a.owner && a.love >= 3 && Math.random() < 0.25) {
       const [x, y] = a.home2 || [a.x, a.y];
       this.game.gather.addDrop({ id: pick(GIFTS), x, y: y - 0.6, z: 0, vz: 0, t: -1, scene: this.world });
-      if (a.owner === me()) news.push(`${a.name} te ha dejado un regalo junto a su cojín.`);
+      if (a.owner === me()) news.push(tr('ranch.news.gift', { name: a.name }));
     }
   }
   // Un perro o un gato callejero en la plaza, para adoptar (si no hay ya uno, y cada pocos días)
@@ -1021,7 +1021,7 @@ export class Ranch {
       const k = type === 'perro' ? 'strayDog' : 'strayCat';
       if (this.animals.some(a => a.type === type && a.stray) || (this.farm[k] ?? -STRAY_EVERY) > day - STRAY_EVERY) continue;
       this.farm[k] = day;
-      this.animals.push(new Animal({ type, stray: true, name: type === 'perro' ? 'Perro callejero' : 'Gato callejero', named: false, x: SPAWN.x + (type === 'perro' ? -3 : 3), y: SPAWN.y + 1.5, born: day - 30, breed: this.randomBreed(type) }));
+      this.animals.push(new Animal({ type, stray: true, name: tr(type === 'perro' ? 'ranch.stray.perro' : 'ranch.stray.gato'), named: false, x: SPAWN.x + (type === 'perro' ? -3 : 3), y: SPAWN.y + 1.5, born: day - 30, breed: this.randomBreed(type) }));
     }
   }
   eatFromFeeder(a) {
@@ -1084,33 +1084,33 @@ export class Ranch {
   // Por qué no salen aunque la puerta esté abierta (o nada)
   stayIn() {
     const T = this.days, h = T.hour, S = T.villageSun?.() || FIXED_SUN;
-    if (T.season === 3) return 'Puerta abierta: en invierno se quedan dentro';
-    if (T.info.rain) return 'Puerta abierta: saldrán cuando pare de llover';
-    return h >= S.set - 0.5 || h < S.rise + 0.5 ? 'Puerta abierta: saldrán por la mañana' : '';
+    if (T.season === 3) return tr('ranch.door.winter');
+    if (T.info.rain) return tr('ranch.door.rain');
+    return h >= S.set - 0.5 || h < S.rise + 0.5 ? tr('ranch.door.morning') : '';
   }
   // El menú de una casa: quién vive en ella, abrir o cerrar la puerta (las que tienen) y asignarle uno de tus animales
   async houseMenu(o) {
     const g = this.game, kind = o.placed, house = ITEMS[kind].name, list = this.livingIn(o.tile), cap = PER_HOME[kind] || 4, who = this.assignable(kind, o.tile), opts = [];
     const d = this.world.delta(Math.floor(o.tile[0] / 16), Math.floor(o.tile[1] / 16), true), k = `${o.tile[0]},${o.tile[1]}`, open = d.door?.[k] !== 0;
-    if (DOORS.has(kind)) opts.push([`${open ? 'Cerrar' : 'Abrir'} la puerta`, () => { d.door ||= {}; if (open) d.door[k] = 0; else delete d.door[k]; this.world.touch(Math.floor(o.tile[0] / 16), Math.floor(o.tile[1] / 16)); Audio.door(); g.gather.float(open ? 'Puerta cerrada: entran y se quedan dentro' : this.stayIn() || 'Puerta abierta: ya salen', '#fff3c0'); }]);
-    if (who.length && list.length < cap) opts.push(['Asignar un animal', () => this.assignMenu(o, who)]);
-    opts.push(['Nada', null]);
-    const note = list.length >= cap ? ' Está llena.' : who.length ? '' : ' No tienes más animales que puedan vivir aquí.';
+    if (DOORS.has(kind)) opts.push([tr(open ? 'act.door.close' : 'act.door.open'), () => { d.door ||= {}; if (open) d.door[k] = 0; else delete d.door[k]; this.world.touch(Math.floor(o.tile[0] / 16), Math.floor(o.tile[1] / 16)); Audio.door(); g.gather.float(open ? tr('ranch.door.closed') : this.stayIn() || tr('ranch.door.out'), '#fff3c0'); }]);
+    if (who.length && list.length < cap) opts.push([tr('ranch.house.assign'), () => this.assignMenu(o, who)]);
+    opts.push([tr('ranch.house.nothing'), null]);
+    const note = list.length >= cap ? tr('ranch.house.full') : who.length ? '' : tr('ranch.house.no_more');
     g.busy = true;
-    const i = await hud.ask(house, `${list.length ? list.map(a => a.name).join(', ') : 'No vive nadie'} (${list.length} de ${cap}).${note}`, opts.map(x => x[0]));
+    const i = await hud.ask(house, tr('ranch.house.who', { names: list.length ? list.map(a => a.name).join(', ') : tr('ranch.house.nobody'), n: String(list.length), cap: String(cap), note }), opts.map(x => x[0]));
     g.busy = false;
     opts[i]?.[1]?.();
   }
   // Elegir a quién: de MENU_PAGE en MENU_PAGE, para que la lista quepa en la pantalla
   async assignMenu(o, who) {
-    const g = this.game, house = ITEMS[o.placed].name.toLowerCase();
+    const g = this.game, house = itemNoun(o.placed);
     for (let page = 0; ;) {
       const some = who.slice(page, page + MENU_PAGE), more = who.length > MENU_PAGE;
-      const labels = some.map(a => { const h = this.homeOf(a); return `${a.name} (${a.def.name.toLowerCase()}${this.young(a) ? ', cría' : ''}, ${h ? 'en otra casa' : 'sin casa'})`; });
+      const labels = some.map(a => { const h = this.homeOf(a); return tr('ranch.house.row', { name: a.name, kind: a.def.name.toLowerCase(), young: this.young(a) ? 'yes' : 'no', home: h ? 'yes' : 'no' }); });
       g.busy = true;
-      const i = await hud.ask(`Asignar a ${house}`, '¿Quién va a vivir aquí?', [...labels, ...(more ? ['Ver más'] : []), 'Nada']);
+      const i = await hud.ask(tr('ranch.house.assign_to', { item: house }), tr('ranch.house.ask'), [...labels, ...(more ? [tr('ranch.house.more')] : []), tr('ranch.house.nothing')]);
       g.busy = false;
-      if (i < some.length) { const a = some[i]; this.assign(a, o.tile); Audio.place(); hud.toast(`${a.name} ya vive en esta casa`, 'good'); return; }
+      if (i < some.length) { const a = some[i]; this.assign(a, o.tile); Audio.place(); hud.toast(tr('ranch.house.lives', { name: a.name }), 'good'); return; }
       if (!more || i > some.length) return;
       page = page + MENU_PAGE >= who.length ? 0 : page + MENU_PAGE;
     }
@@ -1124,7 +1124,7 @@ export class Ranch {
       case 'colmena': {
         d.hive ||= {};
         d.hive[k] ??= this.today;
-        if (this.today - d.hive[k] >= HONEY_EVERY && this.days.season !== 3) return { text: 'Recoger miel', run: () => { d.hive[k] = this.today; touched(); this.game.gather.spawnDrops(o, { drops: [['miel', 1, 2]] }); Audio.pickup(); } };
+        if (this.today - d.hive[k] >= HONEY_EVERY && this.days.season !== 3) return { text: tr('ranch.honey'), run: () => { d.hive[k] = this.today; touched(); this.game.gather.spawnDrops(o, { drops: [['miel', 1, 2]] }); Audio.pickup(); } };
         return null;
       }
       case 'comedero': {
@@ -1145,27 +1145,27 @@ export class Ranch {
       case 'gallinero': case 'establo': case 'conejera': case 'cuadra': {
         const list = this.livingIn(o.tile), pile = d.manure?.[k] || 0;
         if (pile >= 1 && this.emptyShovel()) return this.muckAction(o.tile);
-        const says = `${ITEMS[o.placed].name}: ${list.length ? list.map(a => a.name).join(', ') : 'vacío'}`;
+        const says = `${ITEMS[o.placed].name}: ${list.length ? list.map(a => a.name).join(', ') : tr('ranch.house.empty')}`;
         return { text: pile >= PILE_MAX ? tr('farm.stable_dirty', { text: says }) : says, run: () => this.houseMenu(o) };
       }
       case 'caseta': case 'cojin': {   // (se usan con E; se recogen con X)
         const list = this.livingIn(o.tile);
-        return { text: `${ITEMS[o.placed].name}: ${list.length ? list[0].name : 'vacío'}`, run: () => this.houseMenu(o), alt: this.game.xTakes(o) ? { text: `Recoger ${ITEMS[o.placed].name.toLowerCase()}`, run: () => this.game.pickUp(o) } : null };   // (built: only in build mode, game.js xTakes)
+        return { text: `${ITEMS[o.placed].name}: ${list.length ? list[0].name : tr('ranch.house.empty')}`, run: () => this.houseMenu(o), alt: this.game.xTakes(o) ? { text: tr('act.pick_up', { item: itemNoun(o.placed) }), run: () => this.game.pickUp(o) } : null };   // (built: only in build mode, game.js xTakes)
       }
       case 'silo': {
         const cap = this.siloCap, hay = this.farm.hay, have = inv.count('heno');
-        if (have && hay < cap) return { text: `Guardar ${Math.min(have, cap - hay)} de heno en el silo (${hay}/${cap})`, run: () => { const n = Math.min(have, cap - hay); inv.remove('heno', n); this.farm.hay += n; Audio.place(); } };
-        if (hay) return { text: `Silo: ${hay}/${cap} de heno · Sacar heno`, run: () => { const n = Math.min(hay, 20); const left = inv.add('heno', n); this.farm.hay -= n - left; Audio.pickup(); } };
-        return { text: `Silo vacío (0/${cap}): siega con la guadaña y el heno se guarda solo`, run: () => Audio.blip() };
+        if (have && hay < cap) return { text: tr('ranch.silo.put', { n: String(Math.min(have, cap - hay)), hay: String(hay), cap: String(cap) }), run: () => { const n = Math.min(have, cap - hay); inv.remove('heno', n); this.farm.hay += n; Audio.place(); } };
+        if (hay) return { text: tr('ranch.silo.take', { hay: String(hay), cap: String(cap) }), run: () => { const n = Math.min(hay, 20); const left = inv.add('heno', n); this.farm.hay -= n - left; Audio.pickup(); } };
+        return { text: tr('ranch.silo.empty', { cap: String(cap) }), run: () => Audio.blip() };
       }
       case 'incubadora': {
         d.incub ||= {};
         const e = d.incub[k];
-        if (e && !ITEMS[e.id]) return { text: `Incubadora: ${UNKNOWN_NAME.toLowerCase()}`, run: () => Audio.error() };
-        if (e) { const left = Math.max(0, HATCH - (this.today - e.day)); return { text: `Incubadora: ${ITEMS[e.id].name.toLowerCase()}, sale en ${left || 'menos de un'} día${left === 1 ? '' : 's'}`, run: () => Audio.blip() }; }
+        if (e && !ITEMS[e.id]) return { text: tr('ranch.incub.unknown', { item: UNKNOWN_NAME.toLowerCase() }), run: () => Audio.error() };
+        if (e) { const left = Math.max(0, HATCH - (this.today - e.day)); return { text: tr('ranch.incub.left', { item: itemNoun(e.id), n: left }), run: () => Audio.blip() }; }
         const egg = ['huevo', 'huevo_pato'].find(id => inv.count(id) > 0);
-        if (!egg) return { text: 'Incubadora (trae un huevo de gallina o de pato)', run: () => Audio.error() };
-        return { text: `Poner ${ITEMS[egg].name.toLowerCase()} a incubar`, run: () => { inv.remove(egg, 1); d.incub[k] = { id: egg, day: this.today }; touched(); Audio.place(); } };
+        if (!egg) return { text: tr('ranch.incub.bring'), run: () => Audio.error() };
+        return { text: tr('ranch.incub.put', { item: itemNoun(egg) }), run: () => { inv.remove(egg, 1); d.incub[k] = { id: egg, day: this.today }; touched(); Audio.place(); } };
       }
       case 'compost_bin': return this.compostAction(o, d, k);
       case 'scarecrow': return this.scarecrowAction(o, d, k);
@@ -1312,7 +1312,7 @@ export class Ranch {
       this.animals.push(baby);
       for (const x of [a, b]) { delete x.heat; x.bredAt = now; }
       this.game.gather.chips(baby.x, baby.y, 'heart', 10);
-      if (this.game.player) hud.toast(`¡Ha nacido ${an(a.def.baby)} en la granja! Ve a ponerle nombre.`, 'good');
+      if (this.game.player) hud.toast(tr('ranch.born_name', { baby: an(a.def.baby) }), 'good');
       this.game.onSave?.();
     }
   }
@@ -1325,8 +1325,8 @@ export class Ranch {
   // Dárselo: se pone en celo un rato (salvo si ya lo está o acaba de tener una cría)
   court(a, food) {
     const g = this.game, now = Date.now();
-    if (a.heat > now) { g.gather.float(`${a.name} ya está buscando pareja`, '#ffb0c8'); return; }
-    if (a.bredAt && now - a.bredAt < REST_MS) { g.gather.float(`${a.name} acaba de tener una cría: tiene que descansar`, '#fff3c0'); return; }
+    if (a.heat > now) { g.gather.float(tr('ranch.heat', { name: a.name }), '#ffb0c8'); return; }
+    if (a.bredAt && now - a.bredAt < REST_MS) { g.gather.float(tr('ranch.rest', { name: a.name }), '#fff3c0'); return; }
     g.inv.remove(food, 1);
     a.heat = now + HEAT_MS;
     g.xp?.add(1 + Math.random() * 2);
@@ -1339,29 +1339,29 @@ export class Ranch {
   talk(a) {
     const def = a.def, mine = a.owner === me(), g = this.game;
     if (a.drove) return this.game.missions.animalAct(a);   // (a job's: missions.js)
-    if (a.stray) return { text: `Adoptar ${a.type === 'perro' ? 'al perro' : 'al gato'}`, run: () => this.adopt(a) };
-    if (!a.named && (!a.owner || mine)) return { text: `Ponerle nombre ${a.def.baby ? 'a la cría' : ''}`.trim(), run: () => this.name(a) };
-    const grass = GRAZERS.has(a.type) ? `ha pastado ${Math.min(this.needOf(a), this.grazedOn(a))}/${this.needOf(a)}` : '';   // (lo que lleva hoy)
+    if (a.stray) return { text: tr(a.type === 'perro' ? 'ranch.act.adopt_dog' : 'ranch.act.adopt_cat'), run: () => this.adopt(a) };
+    if (!a.named && (!a.owner || mine)) return { text: tr(a.def.baby ? 'ranch.act.name_baby' : 'ranch.act.name'), run: () => this.name(a) };
+    const grass = GRAZERS.has(a.type) ? tr('ranch.act.grazed', { n: String(Math.min(this.needOf(a), this.grazedOn(a))), of: String(this.needOf(a)) }) : '';   // (lo que lleva hoy)
     if (def.ride) { const h = this.horseTalk(a); if (h) return h; }
     const LD = g.horselead, cut = LD?.cutAct(a) || null;   // (tied with the lasso's rope: untied here, lasso.js; with the knife in the hand, cut)
     if (a.ready) return { text: `${def.verb} (${a.name})`, run: () => this.collect(a), alt: cut };
     if (!def.ride && a.tie && LD && !LD.off && LD.mayHold(a)) return { text: tr('horse.menu.untie_name', { name: a.name }), run: () => LD.untie(a), alt: cut };
     const food = this.loveFood(a);
-    if (food) return { text: `Darle ${ITEMS[food].name.toLowerCase()} a ${a.name} (para que tenga una cría)`, run: () => this.court(a, food), alt: cut };
-    const whose = a.owner && !mine ? `, de ${g.live.nameOf?.(a.owner) || 'otra persona'}` : '';
-    const sit = def.pet && mine ? { text: a.sit ? 'Que se levante' : 'Que se siente', run: () => this.toggleSit(a) } : cut;   // (el perro y el gato propios)
+    if (food) return { text: tr('ranch.act.feed', { item: itemNoun(food), name: a.name }), run: () => this.court(a, food), alt: cut };
+    const whose = a.owner && !mine ? tr('ranch.act.whose', { who: g.live.nameOf?.(a.owner) || tr('ranch.act.someone') }) : '';
+    const sit = def.pet && mine ? { text: tr(a.sit ? 'ranch.act.up' : 'ranch.act.sit'), run: () => this.toggleSit(a) } : cut;   // (el perro y el gato propios)
     if (mine && g.huntcode?.canSearch(a)) return { text: tr('dog.search_opt', { name: a.name }), run: () => g.huntcode.startSearch(a), alt: sit };   // (a trail locked: «Search!», huntcode.js)
-    if (a.petDay !== this.today) return { text: `Acariciar a ${a.name}${whose}${grass ? ` (${grass})` : ''}`, run: () => this.pet(a), alt: sit };
+    if (a.petDay !== this.today) return { text: `${tr('ranch.act.pet', { name: a.name })}${whose}${grass ? ` (${grass})` : ''}`, run: () => this.pet(a), alt: sit };
     // (si han comido esta mañana y, los que pastan, lo que llevan hoy, que es lo que cuenta para mañana)
-    const fed = (a.fedDay === this.today ? 'ha comido' : 'tiene hambre') + (grass ? ` · ${grass}` : '');
-    const state = def.pet ? (a.sit ? ' (sentado)' : '') : def.ride ? ` (${grass})` : ` (${a.young ? 'cría · ' : ''}${fed}${a.expecting !== undefined && a.expecting !== null ? ' · espera una cría' : ''})`;
+    const fed = tr(a.fedDay === this.today ? 'ranch.act.fed' : 'ranch.act.hungry') + (grass ? ` · ${grass}` : '');
+    const state = def.pet ? (a.sit ? tr('ranch.act.sitting') : '') : def.ride ? ` (${grass})` : ` (${a.young ? tr('ranch.act.young') : ''}${fed}${a.expecting !== undefined && a.expecting !== null ? tr('ranch.act.expecting') : ''})`;
     return { text: `${a.name} ${hearts(a.love)}${state}`, run: () => this.pet(a), alt: sit };
   }
   // Sentarse y quedarse ahí, o levantarse (y el perro, volver a seguirte), como en Minecraft
   toggleSit(a) {
     a.sit = !a.sit;
     if (a.sit) { a.fetch = null; a.vx = a.vy = 0; a.tx = a.x; a.ty = a.y; }
-    this.game.gather.float(a.sit ? `${a.name} se sienta y espera` : a.type === 'perro' ? `${a.name} vuelve a seguirte` : `${a.name} se levanta`, '#fff3c0');
+    this.game.gather.float(tr(a.sit ? 'ranch.sits' : a.type === 'perro' ? 'ranch.follows' : 'ranch.gets_up', { name: a.name }), '#fff3c0');
     if (a.type === 'perro') Audio.bark(); else Audio.meow();
     this.game.onSave?.();
   }
@@ -1389,12 +1389,12 @@ export class Ranch {
   async name(a) {
     const g = this.game;
     g.busy = true;
-    const n = await hud.askText(a.def.name, `¿Cómo se va a llamar ${a.stray ? 'tu nuevo amigo' : `${a.young ? `${an(a.def.baby)} ` : ''}${a.breed && BREED_NAMES[a.breed] ? `(${BREED_NAMES[a.breed]})` : ''}`}?`.replace(/\s+\?/, '?'), this.freeName(a.type));
+    const n = await hud.askText(a.def.name, a.stray ? tr('ranch.name.friend') : tr('ranch.name.ask', { what: `${a.young ? ` ${an(a.def.baby)}` : ''}${a.breed && has(`ranch.breed.${a.breed}`) ? ` (${tr(`ranch.breed.${a.breed}`)})` : a.breed === 'gallo' ? ` (${tr('ranch.rooster').toLowerCase()})` : ''}` }), this.freeName(a.type));
     g.busy = false;
     a.name = (n || '').trim().slice(0, 18) || this.freeName(a.type);
     a.named = true;
     Audio.unlock();
-    hud.toast(`${a.name} ya tiene nombre`, 'good');
+    hud.toast(tr('ranch.named', { name: a.name }), 'good');
   }
   // Adoptar un perro o un gato callejero: es tuyo, duerme en tu caseta o tu cojín (si tienes)
   async adopt(a) {
@@ -1402,7 +1402,7 @@ export class Ranch {
     a.stray = false; a.owner = me(); a.home = home?.tile || null;
     await this.name(a);
     this.game.stats?.add('mascotas', 1);
-    hud.toast(home ? `${a.name} ya vive contigo` : `${a.name} ya es tuyo. Hazle ${kind === 'caseta' ? 'una caseta' : 'un cojín'} en el ${kind === 'caseta' ? 'banco' : 'telar'} para que tenga su sitio.`, 'good');
+    hud.toast(tr(home ? 'ranch.lives' : kind === 'caseta' ? 'ranch.yours_dog' : 'ranch.yours_cat', { name: a.name }), 'good');
   }
   collect(a) {
     const def = a.def, g = this.game, drops = [[def.product, 1, 1]];
@@ -1645,8 +1645,8 @@ export class Ranch {
     }
     if (held?.id !== 'pelota' || this.game.scene !== this.world) return null;
     const dog = this.mine('perro').find(a => Math.hypot(a.x - p.x, a.y - p.y) < 10);
-    if (!dog) return { tile: null, ok: false, label: 'Lánzala cerca de tu perro' };
-    return { tile: null, ok: true, label: `Lanzar la pelota a ${dog.name}`, use: () => this.throwBall() };
+    if (!dog) return { tile: null, ok: false, label: tr('ranch.ball.near') };
+    return { tile: null, ok: true, label: tr('ranch.ball.throw', { name: dog.name }), use: () => this.throwBall() };
   }
   throwBall() {
     const g = this.game, p = g.player;
@@ -1661,16 +1661,16 @@ export class Ranch {
   // ---------- el palomar ----------
   dovecote() {
     const g = this.game, mail = this.farm.mail.filter(mineNow), held = g.inv.held;
-    if (mail.length) return { text: `Recoger lo que te han enviado (${mail.length})`, run: () => this.takeMail() };
-    if (!held) return { text: 'Palomar (lleva en la mano lo que quieras enviar)', run: () => Audio.blip() };
-    return { text: `Enviar con la paloma: ${held.n > 1 ? held.n + ' × ' : ''}${ITEMS[held.id].name.toLowerCase()}`, run: () => this.send() };
+    if (mail.length) return { text: tr('ranch.dove.take', { n: mail.length }), run: () => this.takeMail() };
+    if (!held) return { text: tr('ranch.dove.idle'), run: () => Audio.blip() };
+    return { text: tr('ranch.dove.send', { what: (held.n > 1 ? held.n + ' × ' : '') + ITEMS[held.id].name.toLowerCase() }), run: () => this.send() };
   }
   async send() {
     const g = this.game, held = g.inv.held, list = (Profile.players?.() || []).filter(x => x.id !== me());
     if (!held) return;
-    if (!list.length) { hud.toast('No hay nadie más a quien enviar nada', 'warn'); return; }
+    if (!list.length) { hud.toast(tr('ranch.dove.nobody'), 'warn'); return; }
     g.busy = true;
-    const i = await hud.ask('Palomar', `¿A quién le envías ${held.n > 1 ? held.n + ' × ' : ''}${ITEMS[held.id].name.toLowerCase()}?`, [...list.map(x => x.name), 'A nadie']);
+    const i = await hud.ask(tr('ranch.dove.title'), tr('ranch.dove.who', { what: (held.n > 1 ? held.n + ' × ' : '') + ITEMS[held.id].name.toLowerCase() }), [...list.map(x => x.name), tr('ranch.dove.no_one')]);
     g.busy = false;
     const to = list[i];
     if (!to || g.inv.held !== held) return;
@@ -1680,7 +1680,7 @@ export class Ranch {
     this.farm.mail = [...this.farm.mail, { mid: `${me()}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, to: to.id, from: g.player.name, id, n, extra: Object.keys(extra).length ? extra : undefined, day: this.today }];
     g.gather.chips(g.player.x, g.player.y, 'feather', 10);
     Audio.swish();
-    hud.toast(`La paloma ha salido volando hacia ${to.name}`, 'good');
+    hud.toast(tr('ranch.dove.gone', { name: to.name }), 'good');
   }
   takeMail() {
     const g = this.game, mine = this.farm.mail.filter(mineNow);
@@ -1693,7 +1693,7 @@ export class Ranch {
   // Si te ha llegado algo, se avisa (una vez por cada envío nuevo)
   notifyMail() {
     const n = this.farm.mail.filter(mineNow).length;
-    if (n > (this.mailSeen || 0) && this.game.player) hud.toast(`Te ha llegado una paloma con ${n} envío${n > 1 ? 's' : ''}: recógelo en un palomar`, 'good');
+    if (n > (this.mailSeen || 0) && this.game.player) hud.toast(tr('ranch.dove.arrived', { n }), 'good');
     this.mailSeen = n;
   }
 
@@ -1737,4 +1737,4 @@ function mailKey(m, seen) {
 }
 
 // "un cordero", "una cría"…
-function an(word) { return /^(cría)$/.test(word) ? `una ${word}` : `un ${word}`; }
+function an(word) { return tr('ranch.a_baby', { baby: word }); }

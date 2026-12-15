@@ -20,6 +20,7 @@ import { B } from './world/biomes.js';
 import { CHUNK } from './world/gen.js';
 import { inBounds, pondDist } from './world/village.js';
 import { reportFault } from './faults.js';
+const VERB = { Talar: 'fell', Cortar: 'cut', Segar: 'mow', Coger: 'pick', Picar: 'mine' };   // (items.js HARVEST's verb → its text, gather.verb.*)
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K } from './gestures.js';
@@ -168,7 +169,7 @@ export class Gathering {
     if (tool === 'guadana' && g.scene === g.world && g.world.grassAt) {
       const [tx, ty] = g.aimTile();
       const onTile = g.scene.harvestablesNear(p.x, p.y).some(o => Math.floor(o.x) === tx && Math.floor(o.y) === ty);
-      if (!onTile && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < 2.6 && g.world.grassAt(tx, ty, g.days.dayIndex)) return { tile: [tx, ty], grass: true, ok: true, label: 'Segar la hierba' };
+      if (!onTile && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < 2.6 && g.world.grassAt(tx, ty, g.days.dayIndex)) return { tile: [tx, ty], grass: true, ok: true, label: tr('gather.mow') };
     }
     // (en primera persona, lo que está en la cruceta: un tronco alto, una mata baja)
     const ray = aimCenter() && g.mouse?.in ? g.view3d.rayAt(g.mouse.x, g.mouse.y) : null;
@@ -213,11 +214,11 @@ export class Gathering {
     // (con el cursor lejos, esa casilla, en rojo: como al colocar. Sin cursor, la de delante)
     const [tx, ty] = mt || g.aimTile();
     const far = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) > DIG_REACH, key = `${tx},${ty},${up},${w.touches},${far}`;
-    if (this.digMemo?.key !== key) this.digMemo = { key, why: far ? 'Demasiado lejos' : w.digWhy(tx, ty, up) };
+    if (this.digMemo?.key !== key) this.digMemo = { key, why: far ? tr('why.place.far') : w.digWhy(tx, ty, up) };
     // (un animal o una criatura en la casilla: se quedaría dentro de la tierra o en el hoyo, chocando con sus paredes. Va
     // aparte de lo recordado porque se mueven)
-    const why = this.digMemo.why || (this.someoneOn(tx, ty) ? 'Hay alguien encima' : '');
-    return { tile: [tx, ty], ok: !why, why, mark: true, shovel: up ? 'soltar' : 'cavar', label: why || (up ? 'Soltar la tierra' : 'Cavar') };
+    const why = this.digMemo.why || (this.someoneOn(tx, ty) ? tr('gather.someone') : '');
+    return { tile: [tx, ty], ok: !why, why, mark: true, shovel: up ? 'soltar' : 'cavar', label: why || tr(up ? 'gather.drop_earth' : 'gather.dig') };
   }
 
   // ¿Hay un animal (del rancho o salvaje), una criatura o alguien del pueblo (un vecino, Nilo, tus hijos) en la casilla (o
@@ -237,18 +238,18 @@ export class Gathering {
     // (a canteen or a jug: the fresh water aimed at fills it (needs.target); anything else, a sip, or that it is empty)
     if (def?.canteen) return this.fills(t) && t.label !== undefined ? t.label : tr(held.sips > 0 ? 'needs.canteen.sip' : 'needs.canteen.empty', { item: itemNoun(held.id) });
     if (t?.free) {
-      const [w, h] = held.id === 'mesa_grande' ? TABLE_SIZES[t.rot] : [], size = w ? ` de ${w}×${h}` : '', keys = `R: girar${w ? ' · V: tamaño' : ''}`;
-      const loose = g.player.crouch && held.id === 'encimera' ? ', suelta (agachado no se une)' : '';
-      return t.ok ? `Colocar ${def.name.toLowerCase()}${size}${loose} (${keys})` : t.far ? 'Demasiado lejos' : `${t.why || 'Ahí no cabe'} (${keys})`;
+      const [w, h] = held.id === 'mesa_grande' ? TABLE_SIZES[t.rot] : [], keys = tr(w ? 'gather.keys_size' : 'gather.keys');
+      const loose = g.player.crouch && held.id === 'encimera';
+      return t.ok ? `${tr(w ? 'gather.place_size' : loose ? 'gather.place_loose' : 'gather.place', { item: itemNoun(held.id), w, h })} (${keys})` : t.far ? tr('why.place.far') : `${t.why || tr('why.place.no_room')} (${keys})`;
     }
-    if (def?.place) return t?.ok ? `Colocar ${def.name.toLowerCase()}${['fence', 'gate'].includes(PIECES[held.id]?.kind) ? '' : ' (R: girar)'}` : t?.far ? 'Demasiado lejos' : '';
+    if (def?.place) return t?.ok ? tr('gather.place', { item: itemNoun(held.id) }) + (['fence', 'gate'].includes(PIECES[held.id]?.kind) ? '' : ` (${tr('gather.keys')})`) : t?.far ? tr('why.place.far') : '';
     if (t?.label !== undefined) return t.label;
-    if (def?.tool === 'azada') return t?.ok ? 'Labrar' : '';
+    if (def?.tool === 'azada') return t?.ok ? tr('gather.till') : '';
     if (!t?.obj) return '';
     const rule = HARVEST[t.obj.kind];
-    if (def?.tool === rule.tool) return rule.verb;
-    if (!def?.tool && rule.hand) return rule.verb;
-    return `Necesitas ${rule.tool === 'guadana' ? 'la guadaña' : rule.tool === 'hacha' ? 'el hacha' : 'el pico'}`;
+    if (def?.tool === rule.tool) return tr(`gather.verb.${VERB[rule.verb] || 'pick'}`);
+    if (!def?.tool && rule.hand) return tr(`gather.verb.${VERB[rule.verb] || 'pick'}`);
+    return tr(`gather.need.${rule.tool === 'guadana' || rule.tool === 'hacha' ? rule.tool : 'pico'}`);
   }
 
   // Girar lo que se coloca libre: dejando R pulsada, gira sin parar (con Shift, al revés); cada toque lo lleva
@@ -610,7 +611,7 @@ export class Gathering {
     const g = this.game, t = this.pickTarget();
     if (auto) return;
     this.cooldown = COOLDOWN;
-    if (!t?.ok) { this.float(t?.far ? `Demasiado lejos (como mucho a ${PLACE_REACH} casillas)` : t?.why || 'Ahí no cabe', '#ffb0a0'); Audio.error(); return; }
+    if (!t?.ok) { this.float(t?.far ? tr('gather.too_far', { n: PLACE_REACH }) : t?.why || tr('why.place.no_room'), '#ffb0a0'); Audio.error(); return; }
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
     if (t.moor) g.world.moorBoat(...t.moor);   // (la barca: amarrada en el agua)
     else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
@@ -622,8 +623,8 @@ export class Gathering {
     this.chips(t.free ? t.fit.cx : t.tile[0] + 0.5, t.free ? t.fit.cy : t.tile[1] + 0.5, 'dirt', 8);
     Audio.place();
     if (ITEMS[id].place === 'station') g.stats?.add('estaciones', 1);
-    if (ITEMS[id].place === 'station') this.float(`${ITEMS[id].name}: acércate y pulsa E`, '#fff3c0');
-    if (id === 'pozo') this.float('Pozo: con la regadera, E o clic en él la llena', '#9ad0ff');
+    if (ITEMS[id].place === 'station') this.float(tr('gather.station', { item: ITEMS[id].name }), '#fff3c0');
+    if (id === 'pozo') this.float(tr('gather.well'), '#9ad0ff');
     if (watchtower(id)) { g.build.justPut(id, t.fit.anchor); this.float(tr('toast.watchtower.placed'), '#fff3c0'); }
     if (id === 'big_well') this.float(tr('toast.big_well.placed'), '#9ad0ff');
     if (id === 'shop_counter') this.float(tr('toast.shop_counter.placed'), '#fff3c0');

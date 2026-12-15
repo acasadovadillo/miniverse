@@ -2,6 +2,7 @@
 // con puzles: palanca, llave y bloque sobre placa, y el tesoro al final). Se generan con la semilla y
 // lo que cambia (vetas picadas, cofres abiertos, rejas abiertas) se guarda con el resto del mundo.
 import { ihash } from '../util.js';
+import { t } from '../i18n.js';
 import { LIGHT } from '../art/stations.js';
 import { BULKY } from '../carry-items.js';
 
@@ -154,7 +155,7 @@ export function makeCave(game, caveId, depth, snow) {
   }
   const best = sizes.indexOf(Math.max(...sizes));
   for (let i = 0; i < W * H; i++) if (!grid[i] && region[i] !== best) grid[i] = 1;
-  const sc = new GridScene(game, { id: `c${caveId}_${depth}`, w: W, h: H, grid, style: snow ? 'ice' : 'cave', name: `Cueva · nivel ${depth}` });
+  const sc = new GridScene(game, { id: `c${caveId}_${depth}`, w: W, h: H, grid, style: snow ? 'ice' : 'cave', get name() { return t('place.cave', { n: depth }); } });
   sc.depth = depth; sc.caveId = caveId;
   const free = sc.freeTiles(), cx = W / 2, cy = H / 2;
   free.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
@@ -206,7 +207,7 @@ export function makeDungeon(game, dungeonId) {
   for (let r = 0; r < rooms; r++) for (let y = 1; y <= RH; y++) for (let x = 1; x <= RW; x++) grid[y * W + r * (RW + 1) + x] = 0;
   const doorY = 1 + Math.floor(RH / 2);
   for (let r = 0; r < rooms - 1; r++) grid[doorY * W + (r + 1) * (RW + 1)] = 0;   // huecos entre salas (con reja)
-  const sc = new GridScene(game, { id: `d${dungeonId}`, w: W, h: H, grid, style: 'temple', name: 'Templo antiguo', dark: 0.7 });
+  const sc = new GridScene(game, { id: `d${dungeonId}`, w: W, h: H, grid, style: 'temple', get name() { return t('place.old_temple'); }, dark: 0.7 });
   sc.dungeonId = dungeonId;
   const x0 = r => r * (RW + 1) + 1;
   sc.entry = { x: x0(0) + 1.5, y: doorY + 0.5 };

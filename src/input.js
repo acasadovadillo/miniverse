@@ -178,7 +178,7 @@ function releaseMoves() { keys.up = keys.down = keys.left = keys.right = false; 
 
 export function initInput(h) {
   Object.assign(handlers, h);
-  installKeymap();   // (first: its capture listener translates the keys a player moved, before any of these)
+  installKeymap(code => !handlers.enabled() || !!handlers.listing?.(code));   // (first: its capture listener translates the keys a player moved, before any of these)
 
   addEventListener('keydown', e => {
     if (!isCtrl(e.code)) CTRL.other(); else if (!e.repeat) CTRL.press(evTime(e));

@@ -627,7 +627,7 @@ export class Overworld {
   // ¿Se puede cavar (up: false) o soltar tierra (up: true) en esta casilla? '' si sí; si no, por qué
   digWhy(tx, ty, up) {
     const x = tx + 0.5, y = ty + 0.5, k = `${tx},${ty}`;
-    if (!inPlanet(x, y)) return 'Ahí no se puede';
+    if (!inPlanet(x, y)) return tr('why.place.not_there');
     const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js. Somebody else's, never; yours, as your garden)
     if (lot === 'no') return tr('build.why.lot_owned');
     // En el pueblo: en tu jardín y en la hierba libre sí; no en lo de los vecinos, el camino ni la plaza (townDigWhy), ni
@@ -641,9 +641,9 @@ export class Overworld {
     if (town && !undo) {
       const why = townDigWhy(tx, ty);
       if (why && lot !== 'own') return villageWhy(why);
-      if (this.at('floor', tx, ty) || this.at('roof', tx, ty) || ['wall', 'door'].includes(this.pieceAt(tx, ty)?.kind)) return inOwnHouse(x, y) ? 'Es tu casa' : 'Hay algo encima';
-      for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (['door', 'gate'].includes(this.pieceAt(nx, ny)?.kind)) return 'Delante de la puerta no';
-      if (this.animalDoorOn(tx, ty)) return 'Delante de la puerta no';
+      if (this.at('floor', tx, ty) || this.at('roof', tx, ty) || ['wall', 'door'].includes(this.pieceAt(tx, ty)?.kind)) return inOwnHouse(x, y) ? tr('why.place.your_house') : tr('why.place.on_top');
+      for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (['door', 'gate'].includes(this.pieceAt(nx, ny)?.kind)) return tr('why.place.door');
+      if (this.animalDoorOn(tx, ty)) return tr('why.place.door');
     }
     // (la orilla: una casilla sin cavar casi toda bajo el agua, 3 o 4 esquinas, ya se ve como agua; y en una con alguna
     // esquina bajo el agua no se apila: el montón se metería en el río, y se harían diques en los ríos y los lagos. Los
@@ -653,35 +653,35 @@ export class Overworld {
     // donde toca la tierra. Ahí sí se cava: muchas veces la casilla de tierra de al lado no comparte ninguna esquina con el agua, y
     // sin cavar esta el canal no llegaba nunca al río)
     const bank = cur === null && wet < 3 && !up && this.natWater(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => DIG_BIOMES.has(this.gen.biomeAt(x + i, y + j)));
-    if (!flat && cur === null && !bank && !DIG_BIOMES.has(this.gen.biomeAt(x, y))) return this.natWater(x, y) ? 'Ahí hay agua' : 'Solo se cava en la tierra y la hierba';
+    if (!flat && cur === null && !bank && !DIG_BIOMES.has(this.gen.biomeAt(x, y))) return this.natWater(x, y) ? tr('why.place.water') : tr('why.place.only_soil');
     // (en el agua de verdad, no; junto a ella, sí: el hoyo se llena de agua, ver reflood. En el agua de lo cavado, también:
     // se cava más hondo, o se le echa tierra y, si el fondo sale del agua, se seca)
-    if (cur === null && !bank && this.natWater(x, y)) return 'Ahí hay agua';
-    if (wet >= 3 || (up && wet)) return 'Ahí hay agua';
+    if (cur === null && !bank && this.natWater(x, y)) return tr('why.place.water');
+    if (wet >= 3 || (up && wet)) return tr('why.place.water');
     // (al echar tierra junto a una barca amarrada: se quedaría en seco o metida en el montón)
-    if (up && this.boatsNear(x, y, 1.6).length) return 'Hay una barca';
+    if (up && this.boatsNear(x, y, 1.6).length) return tr('why.place.boat');
     const c = [this.cornerH(tx, ty), this.cornerH(tx + 1, ty), this.cornerH(tx, ty + 1), this.cornerH(tx + 1, ty + 1)];
-    if (cur === null && Math.max(...c) - Math.min(...c) > DIG_STEEP) return 'Ahí es roca';
+    if (cur === null && Math.max(...c) - Math.min(...c) > DIG_STEEP) return tr('why.place.rock');
     const d = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`);
-    if (this.wellAt(x, y)) return 'Ahí está el pozo';
+    if (this.wellAt(x, y)) return tr('why.place.well');
     if (this.towerOf(tx, ty)) return tr('why.watchtower.here');
     // (la tierra labrada sin nada plantado, sí: la pala la deshace, como al saltar encima; ver digTile)
     const bare = d?.tilled?.[k] !== undefined && !d.crops?.[k] && !d.cover?.[k] && !d.floor?.[k] && !d.placed?.[k] && !d.roof?.[k];
-    if ((!bare && (this.builtAt(d, k) || d?.lvl?.[k] !== undefined)) || d?.crops?.[k] || d?.trees?.[k]) return 'Hay algo encima';
-    for (const layer of ['floor', 'placed', 'roof']) if (this.at(layer, tx, ty)) return 'Hay algo encima';
-    if (this.layers.some(l => l.blocks?.(tx, ty))) return 'Ahí no se puede';
-    if (this.collidersNear(x, y).some(c => !c.dig && clashes(c, x, y, 0.42))) return 'Hay algo encima';
-    if (this.harvestablesNear(x, y).some(o => !o.flower && Math.floor(o.x) === tx && Math.floor(o.y) === ty)) return 'Hay algo encima';
+    if ((!bare && (this.builtAt(d, k) || d?.lvl?.[k] !== undefined)) || d?.crops?.[k] || d?.trees?.[k]) return tr('why.place.on_top');
+    for (const layer of ['floor', 'placed', 'roof']) if (this.at(layer, tx, ty)) return tr('why.place.on_top');
+    if (this.layers.some(l => l.blocks?.(tx, ty))) return tr('why.place.not_there');
+    if (this.collidersNear(x, y).some(c => !c.dig && clashes(c, x, y, 0.42))) return tr('why.place.on_top');
+    if (this.harvestablesNear(x, y).some(o => !o.flower && Math.floor(o.x) === tx && Math.floor(o.y) === ty)) return tr('why.place.on_top');
     const h = this.digNext(tx, ty, up ? 1 : -1), base = this.digBase(tx, ty);
-    if (h !== null && (up ? h > base + DIG_UP * DIG_H + 1e-6 : h < base - DIG_DOWN * DIG_H - 1e-6)) return up ? 'No se apila más alto' : 'No se cava más hondo';
+    if (h !== null && (up ? h > base + DIG_UP * DIG_H + 1e-6 : h < base - DIG_DOWN * DIG_H - 1e-6)) return up ? tr('why.place.no_higher') : tr('why.place.no_deeper');
     // Pegado al pozo: se rellena lo cavado para bajar a hacerlo (y se sube), pero no por encima de su losa, que enterraría el
     // brocal; y se cava, pero no por debajo de su fondo, hasta donde baja su forro de piedra (se ve desde el hoyo de al lado)
     if (h !== null) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!(i || j) || !this.wellAt(x + i, y + j)) continue;
       const wk = `${tx + i},${ty + j}`, wd = this.deltas.get(`${wrapIndex(Math.floor((tx + i) / CHUNK), CHUNK)},${Math.floor((ty + j) / CHUNK)}`);
       const top = wd?.lvl?.[wk], bottom = wd?.dig?.[wk];
-      if (up && typeof top === 'number' && h > top + 1e-6) return 'Taparía el pozo';
-      if (!up && typeof bottom === 'number' && h < bottom - 1e-6) return 'Más hondo que el pozo, no';
+      if (up && typeof top === 'number' && h > top + 1e-6) return tr('why.place.cover_well');
+      if (!up && typeof bottom === 'number' && h < bottom - 1e-6) return tr('why.place.below_well');
     }
     return '';
   }
@@ -1761,7 +1761,7 @@ export class Overworld {
     if (grid) { ox = Math.floor(ox) + 0.5; oy = Math.floor(oy) + 0.5; }
     const obstacles = this.obstaclesNear(px, py, rug), whole = () => placeBoxes([H], ox, oy, a)[0];
     const res = (ok, why) => { const w = whole(); return { ok, why, ox, oy, a, k, model, cx: w.x, cy: w.y, box: w, anchor }; };
-    if (!inPlanet(px - 1, py) || !inPlanet(px + 1, py)) return res(false, 'Aquí no: es la costura del planeta');
+    if (!inPlanet(px - 1, py) || !inPlanet(px + 1, py)) return res(false, tr('why.place.seam'));
     // Arrimar a los muros (y a las esquinas): solo se pega si está casi recto (a menos de 8°)
     const q = ((a / (Math.PI / 2)) % 1 + 1) % 1, aligned = q < 0.09 || q > 0.91, walls = joinedWalls(obstacles.filter(w => w.wall));
     for (let pass = 0; pass < 3 && !grid; pass++) for (const w of walls) {
@@ -1778,32 +1778,32 @@ export class Overworld {
       ox += worst.nx * (worst.depth + 0.004); oy += worst.ny * (worst.depth + 0.004);
     }
     // ¿Cabe?
-    for (const s of placeBoxes(local, ox, oy, a)) for (const o of obstacles) { const hit = cuts(s, o); if (hit && hit.depth > 0.012) return res(false, o.wall ? 'Choca con la pared' : 'Choca con otra cosa'); }
+    for (const s of placeBoxes(local, ox, oy, a)) for (const o of obstacles) { const hit = cuts(s, o); if (hit && hit.depth > 0.012) return res(false, o.wall ? tr('why.place.hits_wall') : tr('why.place.hits_thing')); }
     const w = whole(), b = bounds(w);
-    if (!rug && !flat && player && hitsCircle(w, player.x, player.y, 0.2)) return res(false, 'Estás tú en medio');
-    if (!rug && !flat && this.reserved) for (const t of this.reserved) { const [rx, ry] = t.split(',').map(Number); if (hitsCircle(w, rx + 0.5, ry + 0.5, 0.2) && id !== 'silla' && id !== 'taburete') return res(false, 'Ese es el sitio de alguien'); }
+    if (!rug && !flat && player && hitsCircle(w, player.x, player.y, 0.2)) return res(false, tr('why.place.you'));
+    if (!rug && !flat && this.reserved) for (const t of this.reserved) { const [rx, ry] = t.split(',').map(Number); if (hitsCircle(w, rx + 0.5, ry + 0.5, 0.2) && id !== 'silla' && id !== 'taburete') return res(false, tr('why.place.someones')); }
     // La noria, al revés que lo demás: la rueda (su eje, el origen del modelo) en el agua de un río, con la orilla cerca
     if (id === 'noria') {
-      if (!this.riverAt(ox, oy)) return res(false, 'La noria va en un río');
-      if (![...Array(8)].some((_, i) => !this.water(ox + Math.cos(i * Math.PI / 4) * 2.4, oy + Math.sin(i * Math.PI / 4) * 2.4))) return res(false, 'Ponla cerca de la orilla');
+      if (!this.riverAt(ox, oy)) return res(false, tr('why.place.river'));
+      if (![...Array(8)].some((_, i) => !this.water(ox + Math.cos(i * Math.PI / 4) * 2.4, oy + Math.sin(i * Math.PI / 4) * 2.4))) return res(false, tr('why.place.bank'));
     }
     for (const [x, y] of [[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]]) {
-      if (this.water(x, y) && id !== 'noria' && !(id === 'rod_rest' && this.levelAt(x, y) !== null)) return res(false, 'Ahí no se puede poner');
+      if (this.water(x, y) && id !== 'noria' && !(id === 'rod_rest' && this.levelAt(x, y) !== null)) return res(false, tr('why.place.cant_put'));
       if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(Math.floor(x), Math.floor(y))) && !this.buildAnywhere) return res(false, villageWhy(townDigWhy(Math.floor(x), Math.floor(y)) || 'why.dig.path'));
       if (!this.buildAnywhere && this.lotGate?.(Math.floor(x), Math.floor(y)) === 'no') return res(false, tr('build.why.lot_owned'));
     }
     // (nor inside a well's mouth, where its boxes leave room: it would float over the water, and over the hole once it goes)
-    if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.wellAt(x, y))) return res(false, 'Ahí está el pozo');
+    if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.wellAt(x, y))) return res(false, tr('why.place.well'));
     if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.towerOf(Math.floor(x), Math.floor(y)))) return res(false, tr('why.watchtower.here'));
     if (id === 'fuel_station' && this.canopyCuts(ox, oy, a)) return res(false, tr('build.why.canopy_roof'));
-    if (id === 'candelabro' && !this.roofAt(Math.floor(w.x), Math.floor(w.y))) return res(false, 'Se cuelga del techo: solo dentro de casa');
+    if (id === 'candelabro' && !this.roofAt(Math.floor(w.x), Math.floor(w.y))) return res(false, tr('why.place.ceiling'));
     const t0 = [Math.floor(w.x), Math.floor(w.y)], tilled = (x, y) => this.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK))?.tilled[`${x},${y}`] !== undefined;
-    if (tilled(...t0)) return res(false, 'Ahí no: es tierra labrada');
+    if (tilled(...t0)) return res(false, tr('why.place.tilled'));
     // La casilla donde se apunta: la suya o una de al lado libre (cada casilla guarda una cosa por capa)
     const layer = rug ? 'rug' : 'placed', tiles = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [t0[0] + dx, t0[1] + dy]);
     tiles.sort((p, r) => Math.hypot(p[0] + 0.5 - w.x, p[1] + 0.5 - w.y) - Math.hypot(r[0] + 0.5 - w.x, r[1] + 0.5 - w.y));
     anchor = tiles.find(([x, y]) => !this.at(layer, x, y) && (rug || !this.pieceAt(x, y)) && !tilled(x, y)) || null;
-    return anchor ? res(true, null) : res(false, 'Ahí no cabe');
+    return anchor ? res(true, null) : res(false, tr('why.place.no_room'));
   }
   // The other way round: would a roof on this tile cut into the canopy of a petrol station that stands there?
   underCanopy(tx, ty) {
@@ -1859,16 +1859,16 @@ export class Overworld {
     const model = !deep ? id : N > 1 ? wellModel(lvl, this.wellBottom(tx, ty, N), id) : wellModel(this.levelFor(tx, ty, 'pozo'), this.digH(tx, ty));
     const local = solidsOf(model), box = placeBoxes([hull(local)], x, y, a)[0];
     const res = (ok, why) => ({ ok, why, ox: x, oy: y, a, k: 0, model, cx: box.x, cy: box.y, box, anchor: ok ? [tx, ty] : null, lvl, square: N > 1 ? [tx, ty, N] : null });
-    if (!inPlanet(x - N, y) || !inPlanet(x + N, y)) return res(false, 'Aquí no: es la costura del planeta');
-    if (!deep) return res(false, N > 1 ? tr('why.big_well.dig', { n: WELL_DOWN }) : `Hace falta un hoyo de ${WELL_DOWN} bloques cavado con la pala`);
+    if (!inPlanet(x - N, y) || !inPlanet(x + N, y)) return res(false, tr('why.place.seam'));
+    if (!deep) return res(false, N > 1 ? tr('why.big_well.dig', { n: WELL_DOWN }) : tr('why.place.hole', { n: WELL_DOWN }));
     for (const [i, j] of tiles) {
-      if (this.water(i + 0.5, j + 0.5)) return res(false, 'Ahí hay agua: el pozo va en un hoyo seco');
-      if (this.at('placed', i, j) || this.at('floor', i, j) || this.at('roof', i, j)) return res(false, 'Ahí no cabe');
-      if (this.delta(Math.floor(i / CHUNK), Math.floor(j / CHUNK))?.lvl?.[`${i},${j}`] !== undefined) return res(false, 'Ahí no cabe');
+      if (this.water(i + 0.5, j + 0.5)) return res(false, tr('why.place.dry_hole'));
+      if (this.at('placed', i, j) || this.at('floor', i, j) || this.at('roof', i, j)) return res(false, tr('why.place.no_room'));
+      if (this.delta(Math.floor(i / CHUNK), Math.floor(j / CHUNK))?.lvl?.[`${i},${j}`] !== undefined) return res(false, tr('why.place.no_room'));
     }
     const cuts = (s, o) => o.y1 > s.y0 + 0.01 && o.y0 < s.y1 - 0.01 && sat(s, o), obstacles = this.obstaclesNear(x, y, false);
-    for (const s of placeBoxes(local, x, y, a)) for (const o of obstacles) { const hit = cuts(s, o); if (hit && hit.depth > 0.012) return res(false, o.wall ? 'Choca con la pared' : 'Choca con otra cosa'); }
-    if (player && hitsCircle(box, player.x, player.y, 0.2)) return res(false, 'Estás tú en medio');
+    for (const s of placeBoxes(local, x, y, a)) for (const o of obstacles) { const hit = cuts(s, o); if (hit && hit.depth > 0.012) return res(false, o.wall ? tr('why.place.hits_wall') : tr('why.place.hits_thing')); }
+    if (player && hitsCircle(box, player.x, player.y, 0.2)) return res(false, tr('why.place.you'));
     return res(true, null);
   }
   // ---------- the watchtowers one builds ----------
@@ -1921,13 +1921,13 @@ export class Overworld {
   }
   towerFits(id, tx, ty) {
     const W = watchtower(id), H = halfOf(W), TS = H * 2 + 1, kind = W.light ? 'lighthouse' : 'watchtower', x = tx + 0.5, y = ty + 0.5, [lvl, low, rise] = this.towerGround(tx, ty, H), no = why => ({ lvl, low, why }), WHY = { water: () => tr(`why.${kind}.water`), room: () => tr(`why.${kind}.room`), dug: () => tr(`why.${kind}.dug`), slope: () => tr(`why.${kind}.slope`) };
-    if (!inPlanet(x - H - 1, y - H - 1) || !inPlanet(x + H + 1, y + H + 1)) return no('Aquí no: es la costura del planeta');
+    if (!inPlanet(x - H - 1, y - H - 1) || !inPlanet(x + H + 1, y + H + 1)) return no(tr('why.place.seam'));
     const town = inBounds(x, y);
     for (let j = -H; j <= H; j++) for (let i = -H; i <= H; i++) {
       const qx = tx + i, qy = ty + j, cx = qx + 0.5, cy = qy + 0.5, d = this.delta(Math.floor(qx / CHUNK), Math.floor(qy / CHUNK)), t = `${qx},${qy}`;
       if (this.water(cx, cy)) return no(WHY.water());
       if (inBounds(cx, cy) !== town) return no(WHY.room());
-      if (town && !isGrass(cx, cy) && !this.buildAnywhere) return no('En el camino y en la plaza no se puede');
+      if (town && !isGrass(cx, cy) && !this.buildAnywhere) return no(tr('why.place.road'));
       if (!this.buildAnywhere && this.lotGate?.(qx, qy) === 'no') return no(tr('build.why.lot_owned'));   // (somebody else's plot: lots.js)
       if (this.digH(qx, qy) !== null) return no(WHY.dug());
       if (this.at('placed', qx, qy) || this.at('floor', qx, qy) || this.at('roof', qx, qy) || d?.tilled?.[t] !== undefined || d?.crops?.[t] || d?.trees?.[t]) return no(tr('why.watchtower.room'));
@@ -2048,13 +2048,13 @@ export class Overworld {
     }
     const D = this.deckTry.D;
     const s = Math.sin(D.yaw), c = Math.cos(D.yaw), mid = id === 'jetty' ? (D.L - 1) / 2 : 0, cx = D.x + s * mid, cy = D.y + c * mid, hx = id === 'jetty' ? 0.97 : 1.7, hz = D.L / 2, box = { ...obb(cx, cy, hx, hz, D.yaw), y0: 0, y1: 1.2 };
-    const why = this.deckTry.why || (player && hitsCircle(box, player.x, player.y, 0.2) && id !== 'jetty' ? 'Estás tú en medio' : null);
+    const why = this.deckTry.why || (player && hitsCircle(box, player.x, player.y, 0.2) && id !== 'jetty' ? tr('why.place.you') : null);
     return { ok: !why, why, ox: D.x, oy: D.y, a: r * Q, k: 0, rot: this.deckTry.q, model: `${id}:${D.L}`, cx, cy, box, anchor: why ? null : [tx, ty], reach: D.L + 2, lvl: 0 };
   }
   deckFits(id, D) {
     const s = Math.sin(D.yaw), c = Math.cos(D.yaw), at = (z, u = 0) => [D.x + s * z + c * u, D.y + c * z - s * u], wet = (z, u) => !!this.natWater(...at(z, u)), jetty = id === 'jetty';
     for (const [x, y] of deckTiles(D)) {
-      if (!inPlanet(x - 1, y) || !inPlanet(x + 2, y)) return 'Aquí no: es la costura del planeta';
+      if (!inPlanet(x - 1, y) || !inPlanet(x + 2, y)) return tr('why.place.seam');
       const d = this.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK)), t = `${x},${y}`;
       if (inBounds(x + 0.5, y + 0.5) || this.digH(x, y) !== null || d?.lvl?.[t] !== undefined || this.at('placed', x, y) || this.at('floor', x, y) || this.at('roof', x, y) || d?.tilled?.[t] !== undefined || this.deckAt(x + 0.5, y + 0.5) !== null || this.layers.some(l => l.blocks?.(x, y))) return tr('why.deck.room');
     }

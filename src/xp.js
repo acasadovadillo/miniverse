@@ -39,7 +39,7 @@ export class Experience {
     const was = this.level;
     this.set(this.points + whole);
     this.game.gather.float(`+${whole} XP`, '#e8d48a');
-    if (this.level > was) { Audio.unlock(); hud.big({ title: t('big.level', { n: this.level }), line: `¡Nivel ${this.level} de experiencia!` }); }
+    if (this.level > was) { Audio.unlock(); hud.big({ title: t('big.level', { n: this.level }), line: t('xp.level', { n: this.level }) }); }
   }
   // Gastar niveles (lo que se llevaba del nivel de ahora se conserva). En creativo no se gastan
   spend(levels) {
@@ -54,6 +54,6 @@ export class Experience {
     if (!el) return;
     el.querySelector('i').style.width = `${Math.min(100, (this.into / xpFor(this.level)) * 100)}%`;
     el.querySelector('b').textContent = this.level || '';
-    el.title = `Experiencia: nivel ${this.level} (${this.into}/${xpFor(this.level)})`;
+    el.title = t('xp.bar', { n: String(this.level), into: String(this.into), of: String(xpFor(this.level)) });
   }
 }

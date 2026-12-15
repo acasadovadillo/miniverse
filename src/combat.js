@@ -5,7 +5,7 @@
 // muerden, y golpes con la espada (o con cualquier herramienta, que pega menos); las de fuera, de noche, las lleva
 // mobs.js. La dificultad (/difficulty) cambia cuánto muerden y el hambre: en pacífico no hay criaturas ni baja el
 // hambre; en fácil el hambre no baja la vida de 5 corazones, en normal, de medio, y en difícil mata.
-import { ITEMS, isArmor } from './items.js';
+import { ITEMS, isArmor, itemNoun } from './items.js';
 import { Wounds } from './wounds.js';
 import { extraOf } from './inventory.js';
 import { Audio } from './audio.js';
@@ -36,15 +36,15 @@ const DROP_TTL = 300;            // segundos que dura en el suelo lo que se suel
 
 export const DIFFICULTIES = { peaceful: 'pacífico', easy: 'fácil', normal: 'normal', hard: 'difícil' };
 // Los efectos (de las pociones, de la comida o de /effect), por su nombre
-export const EFFECT_NAMES = { rapido: 'rapidez', fuerza: 'fuerza', resistencia: 'resistencia', regeneracion: 'regeneración', incansable: 'sin cansancio', curacion: 'curación' };
+export const EFFECT_NAMES = Object.defineProperties({}, Object.fromEntries(['rapido', 'fuerza', 'resistencia', 'regeneracion', 'incansable', 'curacion'].map(k => [k, { enumerable: true, get: () => t('effect.name.' + k) }])));
 // Por dificultad: cuántas criaturas de fuera como mucho alrededor de cada uno, cuánto muerden y hasta dónde quita
 // vida el hambre (en medios corazones)
 export const DIFF = { peaceful: { cap: 0, dmg: 0, starve: HP_MAX }, easy: { cap: 3, dmg: 0.5, starve: 10 }, normal: { cap: 6, dmg: 1, starve: 1 }, hard: { cap: 10, dmg: 1.5, starve: 0 } };
 
 export const MONSTERS = {
-  limo: { name: 'Limo', hp: 3, dmg: 1, speed: 1.1, drops: [['baba', 1, 1, 0.7]] },
-  murcielago: { name: 'Murciélago', hp: 2, dmg: 1, speed: 2.4, fly: true, drops: [['fibra', 1, 1, 0.3]] },
-  esqueleto: { name: 'Esqueleto', hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5], ['treasure_map', 1, 1, 0.04]] },
+  limo: { get name() { return t('monster.limo'); }, hp: 3, dmg: 1, speed: 1.1, drops: [['baba', 1, 1, 0.7]] },
+  murcielago: { get name() { return t('monster.murcielago'); }, hp: 2, dmg: 1, speed: 2.4, fly: true, drops: [['fibra', 1, 1, 0.3]] },
+  esqueleto: { get name() { return t('monster.esqueleto'); }, hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5], ['treasure_map', 1, 1, 0.04]] },
 };
 
 // The uses a blow takes from each piece of armour worn (hit): by its strength (ARMOR_BLOW points, one use) and what gives it:
@@ -186,7 +186,7 @@ export class Combat {
       const n = Math.floor(w + Math.random());
       if (n < 1) continue;
       it.dur = (it.dur ?? ITEMS[it.id].dur) - n;
-      if (it.dur <= 0) { delete E[s]; g.gather.float(`¡Se ha roto: ${ITEMS[it.id].name.toLowerCase()}!`, '#ffb0a0'); g.inv.changed(); }
+      if (it.dur <= 0) { delete E[s]; g.gather.float(t('combat.broke', { item: itemNoun(it.id) }), '#ffb0a0'); g.inv.changed(); }
     }
   }
   hit(dmg, from) {
@@ -216,7 +216,7 @@ export class Combat {
   // /gamerule keepInventory true)
   async faint() {
     const lost = await this.die(null);
-    await hud.say('Nilo', [`Te encontraron desmayado y te traje ${this.game.player.spawn ? 'hasta aquí' : 'a casa'}. ${lost ? `Por el camino se te cayeron ${lost} monedas.` : ''} ¡Lleva comida y antorchas la próxima vez!`]);
+    await hud.say('Nilo', [t('combat.found_you', { to: this.game.player.spawn ? 'bed' : 'home', n: lost || 0 })]);
     this.game.busy = false;
   }
   // Morir: se suelta lo que se lleva donde se cae (salvo con keepInventory) y se reaparece (en la cama, en tu punto
@@ -281,7 +281,7 @@ export class Combat {
     let m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p, k?.reach);
     if (m && k && distOf(m.x, m.y, p.x, p.y) > k.reach + 0.3) m = null;   // (the world's creatures, across the seam too)
     if (!m && !def?.weapon) return null;
-    return { tile: null, ok: true, auto: true, label: m ? `Atacar (${m.def.name.toLowerCase()})` : 'Atacar', use: () => this.attack(m, def) };
+    return { tile: null, ok: true, auto: true, label: m ? t('combat.attack_who', { name: m.def.name.toLowerCase() }) : t('combat.attack'), use: () => this.attack(m, def) };
   }
   inFront(p, reach = 1.6) {
     let best = null, bd = reach;

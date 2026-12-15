@@ -1,5 +1,6 @@
 // Animales de la granja: sus datos y su dibujo de lado (el icono de la tienda).
 import { mk, ellipse, blob, outlined } from '../util.js';
+import { t } from '../i18n.js';
 
 const cache = new Map();
 const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
@@ -9,25 +10,25 @@ const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); retur
 // y los salvajes (solo pasean por el mundo). baby: cómo se llama la cría; breeds: sus razas o pelajes.
 // w y h: el tamaño del dibujo de lado para la tienda, mirando a la derecha.
 export const ANIMALS = {
-  gallina: { name: 'Gallina', w: 16, h: 16, product: 'huevo', every: 1, verb: 'Recoger el huevo', home: 'gallinero', bird: true, special: 'huevo_oro', baby: 'pollito', breeds: ['blanca', 'parda', 'negra', 'dorada', 'gallo'], names: ['Pepa', 'Turuleta', 'Clotilde', 'Pío', 'Plumas', 'Cocó', 'Canela', 'Gertru'] },
-  pato: { name: 'Pato', w: 18, h: 16, product: 'huevo_pato', every: 2, verb: 'Recoger el huevo', home: 'gallinero', bird: true, special: 'huevo_oro', also: ['plumas', 0.5], baby: 'patito', breeds: ['blanco', 'real'], names: ['Cuac', 'Lucas', 'Patricia', 'Chapuzón', 'Remo', 'Pata'] },
-  vaca: { name: 'Vaca', w: 30, h: 24, product: 'leche', every: 1, verb: 'Ordeñar', home: 'establo', special: 'nata', baby: 'ternero', breeds: ['pinta', 'parda'], names: ['Margarita', 'Lechera', 'Manchas', 'Paca', 'Rosita', 'Lola'] },
-  oveja: { name: 'Oveja', w: 26, h: 22, product: 'lana', every: 3, verb: 'Esquilar', home: 'establo', special: 'lana_fina', baby: 'cordero', breeds: ['blanca', 'negra'], names: ['Nube', 'Algodón', 'Dolly', 'Bea', 'Copito', 'Rizos'] },
-  cabra: { name: 'Cabra', w: 24, h: 22, product: 'leche_cabra', every: 1, verb: 'Ordeñar', home: 'establo', special: 'nata', baby: 'cabrito', breeds: ['blanca', 'parda', 'negra'], names: ['Heidi', 'Barbas', 'Saltarina', 'Tozuda', 'Blanquita', 'Rumi'] },
-  cerdo: { name: 'Cerdo', w: 24, h: 18, product: 'trufa', every: 1, verb: 'Coger la trufa que ha encontrado', home: 'establo', truffle: true, baby: 'cerdito', breeds: ['rosa', 'manchado'], names: ['Bellota', 'Jamón', 'Rosita', 'Trufo', 'Barro', 'Pancho'] },
-  conejo: { name: 'Conejo', w: 16, h: 16, product: 'angora', every: 3, verb: 'Cepillar el pelo', home: 'conejera', special: 'lana_fina', baby: 'gazapo', breeds: ['blanco', 'gris', 'marron'], names: ['Tambor', 'Copo', 'Orejas', 'Saltitos', 'Bigotes', 'Lucero'] },
-  caballo: { name: 'Caballo', w: 30, h: 26, home: 'cuadra', ride: true, baby: 'potro', grow: 7, breeds: ['castano', 'negro', 'blanco', 'tordo', 'pio', 'palomino'], names: ['Rayo', 'Canela', 'Lucero', 'Trueno', 'Estrella', 'Brisa'] },
-  perro: { name: 'Perro', home: 'caseta', pet: true, breeds: ['canela', 'negro', 'manchado', 'gris'], names: ['Toby', 'Luna', 'Rocky', 'Kira', 'Coco', 'Nala'] },
-  gato: { name: 'Gato', home: 'cojin', pet: true, breeds: ['naranja', 'gris', 'negro', 'blanco', 'tricolor'], names: ['Misi', 'Tigre', 'Pelusa', 'Garfio', 'Nieve', 'Sombra'] },
-  ciervo: { name: 'Ciervo', wild: true },
-  jabali: { name: 'Jabalí', wild: true },
-  cisne: { name: 'Cisne', wild: true, swims: true },
+  gallina: { get name() { return t('animal.name.gallina'); }, w: 16, h: 16, product: 'huevo', every: 1, get verb() { return t('animal.verb.egg'); }, home: 'gallinero', bird: true, special: 'huevo_oro', get baby() { return t('ranch.baby.gallina'); }, breeds: ['blanca', 'parda', 'negra', 'dorada', 'gallo'], names: ['Pepa', 'Turuleta', 'Clotilde', 'Pío', 'Plumas', 'Cocó', 'Canela', 'Gertru'] },
+  pato: { get name() { return t('animal.name.pato'); }, w: 18, h: 16, product: 'huevo_pato', every: 2, get verb() { return t('animal.verb.egg'); }, home: 'gallinero', bird: true, special: 'huevo_oro', also: ['plumas', 0.5], get baby() { return t('ranch.baby.pato'); }, breeds: ['blanco', 'real'], names: ['Cuac', 'Lucas', 'Patricia', 'Chapuzón', 'Remo', 'Pata'] },
+  vaca: { get name() { return t('animal.name.vaca'); }, w: 30, h: 24, product: 'leche', every: 1, get verb() { return t('animal.verb.milk'); }, home: 'establo', special: 'nata', get baby() { return t('ranch.baby.vaca'); }, breeds: ['pinta', 'parda'], names: ['Margarita', 'Lechera', 'Manchas', 'Paca', 'Rosita', 'Lola'] },
+  oveja: { get name() { return t('animal.name.oveja'); }, w: 26, h: 22, product: 'lana', every: 3, get verb() { return t('animal.verb.shear'); }, home: 'establo', special: 'lana_fina', get baby() { return t('ranch.baby.oveja'); }, breeds: ['blanca', 'negra'], names: ['Nube', 'Algodón', 'Dolly', 'Bea', 'Copito', 'Rizos'] },
+  cabra: { get name() { return t('animal.name.cabra'); }, w: 24, h: 22, product: 'leche_cabra', every: 1, get verb() { return t('animal.verb.milk'); }, home: 'establo', special: 'nata', get baby() { return t('ranch.baby.cabra'); }, breeds: ['blanca', 'parda', 'negra'], names: ['Heidi', 'Barbas', 'Saltarina', 'Tozuda', 'Blanquita', 'Rumi'] },
+  cerdo: { get name() { return t('animal.name.cerdo'); }, w: 24, h: 18, product: 'trufa', every: 1, get verb() { return t('animal.verb.truffle'); }, home: 'establo', truffle: true, get baby() { return t('ranch.baby.cerdo'); }, breeds: ['rosa', 'manchado'], names: ['Bellota', 'Jamón', 'Rosita', 'Trufo', 'Barro', 'Pancho'] },
+  conejo: { get name() { return t('animal.name.conejo'); }, w: 16, h: 16, product: 'angora', every: 3, get verb() { return t('animal.verb.brush'); }, home: 'conejera', special: 'lana_fina', get baby() { return t('ranch.baby.conejo'); }, breeds: ['blanco', 'gris', 'marron'], names: ['Tambor', 'Copo', 'Orejas', 'Saltitos', 'Bigotes', 'Lucero'] },
+  caballo: { get name() { return t('animal.name.caballo'); }, w: 30, h: 26, home: 'cuadra', ride: true, get baby() { return t('ranch.baby.caballo'); }, grow: 7, breeds: ['castano', 'negro', 'blanco', 'tordo', 'pio', 'palomino'], names: ['Rayo', 'Canela', 'Lucero', 'Trueno', 'Estrella', 'Brisa'] },
+  perro: { get name() { return t('animal.name.perro'); }, home: 'caseta', pet: true, breeds: ['canela', 'negro', 'manchado', 'gris'], names: ['Toby', 'Luna', 'Rocky', 'Kira', 'Coco', 'Nala'] },
+  gato: { get name() { return t('animal.name.gato'); }, home: 'cojin', pet: true, breeds: ['naranja', 'gris', 'negro', 'blanco', 'tricolor'], names: ['Misi', 'Tigre', 'Pelusa', 'Garfio', 'Nieve', 'Sombra'] },
+  ciervo: { get name() { return t('animal.name.ciervo'); }, wild: true },
+  jabali: { get name() { return t('animal.name.jabali'); }, wild: true },
+  cisne: { get name() { return t('animal.name.cisne'); }, wild: true, swims: true },
   // (Plan R3-5, predators.js: never sold or bred; huntable, they leave their hide)
-  lobo: { name: 'Lobo', wild: true, predator: true },
-  zorro: { name: 'Zorro', wild: true, predator: true },
+  lobo: { get name() { return t('animal.name.lobo'); }, wild: true, predator: true },
+  zorro: { get name() { return t('animal.name.zorro'); }, wild: true, predator: true },
 };
 // Cómo se llama un pelaje o una raza, para enseñarlo
-export const BREED_NAMES = {
+export const BREED_NAMES = {   // (only which ones exist: the name shown is ranch.breed.*)
   blanca: 'blanca', parda: 'parda', negra: 'negra', dorada: 'dorada', gallo: 'gallo', blanco: 'blanco', real: 'real', pinta: 'pinta', rosa: 'rosa', manchado: 'manchado',
   gris: 'gris', marron: 'marrón', castano: 'castaño', negro: 'negro', tordo: 'tordo', pio: 'pío', palomino: 'palomino', canela: 'canela', naranja: 'naranja', tricolor: 'tricolor',
 };

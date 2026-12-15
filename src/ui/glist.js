@@ -63,7 +63,7 @@ export class GList {
     const c = e.code;
     const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); this.eaten.add(c); };
     if (c === 'ArrowUp' || c === 'ArrowDown') { eat(); this.step(MOVE[c]); return; }
-    if (c === 'KeyE') { eat(); if (!e.repeat) this.pick(this.i); return; }
+    if (c === 'KeyE' || c === 'Enter') { eat(); if (!e.repeat) this.pick(this.i); return; }
     if (c === 'Escape' || c === 'Backspace' || (c === 'ArrowLeft' && this.stack.length)) { eat(); if (!e.repeat) this.close(); return; }   // (back one, or shut)
     if (c === 'Tab' || c === 'KeyI') { eat(); if (!e.repeat) this.close(true); }
   }

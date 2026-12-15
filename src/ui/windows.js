@@ -3,6 +3,7 @@
 // decide qué pasa al sacar el cursor: fijada, se queda como está; sin fijar, se recoge y solo se ve el título hasta que
 // vuelve el cursor. Esc cierra la de encima. En una pantalla táctil van entre los controles, que siguen a mano; en una
 // estrecha, abajo; en las dos, no se mueven.
+import { t } from '../i18n.js';
 const $ = id => document.getElementById(id);
 const KEY = 'pueblo-brotes:ventanas', COLLAPSE_AFTER = 400, BASE_Z = 11, MARGIN = 8, EDGE = 16, GAP = 8, TITLE_H = 44;   // (EDGE: the HUD's corner margin)
 const SLIDE = new Set(['clockp', 'quest', 'body-chip', 'hud-left']);   // (what slides with the bars over it)
@@ -77,7 +78,7 @@ export function initWindows(game) {
   function setPin(w, on) {
     w.pinned = on;
     w.pin.classList.toggle('on', on);
-    w.pin.title = on ? 'Fijada: se queda abierta (clic para que se recoja al sacar el cursor)' : 'Sin fijar: se recoge al sacar el cursor (clic para fijarla)';
+    w.pin.title = t(on ? 'gui.window.pinned' : 'gui.window.unpinned');
     w.pin.setAttribute('aria-pressed', on);
     if (on) { clearTimeout(w.timer); w.el.classList.remove('collapsed'); }
     (saved[w.id] ||= {}).unpinned = !on;
@@ -89,7 +90,7 @@ export function initWindows(game) {
     let group = closer.parentElement;
     if (group === head) { group = document.createElement('span'); head.append(group); group.append(closer); }
     w.pin = document.createElement('button');
-    w.pin.type = 'button'; w.pin.className = 'sq win-pin'; w.pin.textContent = '📌'; w.pin.setAttribute('aria-label', 'Fijar');
+    w.pin.type = 'button'; w.pin.className = 'sq win-pin'; w.pin.textContent = '📌'; w.pin.setAttribute('aria-label', t('gui.window.pin'));
     closer.before(w.pin);
     w.pin.onclick = () => setPin(w, !w.pinned);
     setPin(w, !saved[id]?.unpinned);

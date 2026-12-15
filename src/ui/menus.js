@@ -501,8 +501,8 @@ export function initMenus(game) {
   // desde antes de publicar no se enteraría nunca). El botón guarda antes de recargar
   const reloadSaved = () => (game.player ? save({ upload: true }) : Promise.resolve());
   function outdatedNotice(v, published = false) {
-    const detail = `${published ? 'Se ha publicado' : 'Otro juego conectado tiene'} la versión ${v || 'nueva'}; la tuya es la ${GAME_VERSION || 'de antes'}.`
-      + (game.player ? ' Al recargar se guarda antes tu partida.' : ' Hasta que recargues, no puedes entrar en el mundo compartido.');
+    const detail = t('gui.update.detail', { how: published ? 'published' : 'peer', v: v || t('gui.update.new_v'), mine: GAME_VERSION || t('gui.update.old_v') })
+      + ` ${t(game.player ? 'gui.update.saves' : 'gui.update.locked')}`;
     showUpdateNotice({ detail, later: !!game.player, reload: reloadSaved });
   }
   live.onOutdated = v => { if (!game.player || !live.joined) outdatedNotice(v); };   // (jugando, sale antes del mundo: ver onHostLeft)
@@ -1188,7 +1188,7 @@ export function initMenus(game) {
   game.onAccount = (name, reset) => new Promise(resolve => {
     const back = game.mode;
     game.mode = 'account';
-    $('ac-title').textContent = reset ? `Token nuevo para ${name}` : `Cuenta nueva: ${name}`;
+    $('ac-title').textContent = t(reset ? 'gui.acc.new_token' : 'gui.acc.new', { name });
     $('ac-token').value = ''; $('ac-err').textContent = ''; $('ac-result').hidden = true; $('ac-form').hidden = false;
     show('s-account');
     setTimeout(() => $('ac-token').focus(), 50);
@@ -1196,8 +1196,8 @@ export function initMenus(game) {
     $('ac-cancel').onclick = () => close(null);
     $('ac-form').onsubmit = async e => {
       e.preventDefault();
-      if (!$('ac-token').value.trim()) { $('ac-err').textContent = 'Pega el token de guardado.'; return; }
-      $('ac-err').textContent = 'Guardando en GitHub…';
+      if (!$('ac-token').value.trim()) { $('ac-err').textContent = t('gui.acc.paste'); return; }
+      $('ac-err').textContent = t('gui.acc.saving');
       try {
         const r = await Profile.invite(name, $('ac-token').value, reset);
         $('ac-token').value = '';

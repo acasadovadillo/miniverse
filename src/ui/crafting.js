@@ -67,7 +67,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
     const st = near[tab];
     $('cf-pick').hidden = !st || st === true || !!st.fixed || !game.build?.on;   // (las del taller del pueblo no se recogen; las demás, solo en el modo construir: B › Quitar)
     if (st && st !== true) $('cf-pick').textContent = t('gui.crafting.pick_station', { item: { name: ITEMS[tab].name } });
-    $('cf-where').textContent = tab === 'mano' ? 'Se fabrica en cualquier sitio.' : near[tab] ? `Estás junto a: ${STATIONS[tab].name.toLowerCase()}.` : `Para esto necesitas estar junto a: ${STATIONS[tab].name.toLowerCase()}.`;
+    $('cf-where').textContent = tab === 'mano' ? t('craft.anywhere') : near[tab] ? t('craft.near', { station: STATIONS[tab].name.toLowerCase() }) : t('craft.need_near', { station: STATIONS[tab].name.toLowerCase() });
   }
 
   // ---------- El panel de la estación ----------
@@ -90,10 +90,10 @@ export function initCraftingUI(game, { onClose, onBag }) {
     if (tab === 'yunque') {
       // Arreglar (un material cada vez: devuelve un cuarto de lo que aguanta) y juntar dos iguales
       const worn = c.repairable(), pairs = c.combinable();
-      if (worn.length) head(`Reparar (1 nivel cada vez; tienes ${game.xp.level})`);
-      for (const r of worn) row(r.it.id, `${ITEMS[r.it.id].name} (${r.it.dur}/${ITEMS[r.it.id].dur})`, `1 × ${ITEMS[r.mat].name.toLowerCase()} (tienes ${game.inv.count(r.mat)})`, () => c.repair(r), !near.yunque);
-      if (pairs.length) head('Juntar dos iguales');
-      for (const p of pairs) row(p.it.id, `2 × ${ITEMS[p.it.id].name} → ${p.it.dur}/${ITEMS[p.it.id].dur}`, `${p.cost} niveles`, () => c.merge(p), !near.yunque);
+      if (worn.length) head(t('craft.repair', { n: game.xp.level }));
+      for (const r of worn) row(r.it.id, `${ITEMS[r.it.id].name} (${r.it.dur}/${ITEMS[r.it.id].dur})`, t('craft.one_have', { item: itemNoun(r.mat), n: String(game.inv.count(r.mat)) }), () => c.repair(r), !near.yunque);
+      if (pairs.length) head(t('craft.join'));
+      for (const p of pairs) row(p.it.id, `2 × ${ITEMS[p.it.id].name} → ${p.it.dur}/${ITEMS[p.it.id].dur}`, t('craft.levels', { n: p.cost }), () => c.merge(p), !near.yunque);
     } else if (tab === 'telar') {
       // Mend the torn clothes (Plan E §3.2): one cloth, wool or leather each, back as new; no experience, unlike the anvil
       const torn = c.mendable();
@@ -116,10 +116,10 @@ export function initCraftingUI(game, { onClose, onBag }) {
     else if (tab === 'banco') {
       // Los mapas que llevas: copiarlos (con un mapa en blanco) o ampliarlos al doble (con telas)
       const maps = game.maps.carried();
-      if (maps.length) head('Mapas');
+      if (maps.length) head(t('craft.maps'));
       for (const { i, m } of maps) {
-        row('mapa', `Copiar el mapa de ${game.maps.label(m)}`, `1 × mapa en blanco (tienes ${game.inv.count('mapa_vacio')})`, () => game.maps.copy(i), !near.banco);
-        if (m.s < 2) row('mapa', `Ampliarlo al doble (${game.maps.label({ s: m.s + 1 })})`, `4 × tela (tienes ${game.inv.count('tela')})`, () => game.maps.enlarge(i), !near.banco);
+        row('mapa', t('craft.map_copy', { size: game.maps.label(m) }), t('craft.one_have', { item: itemNoun('mapa_vacio'), n: String(game.inv.count('mapa_vacio')) }), () => game.maps.copy(i), !near.banco);
+        if (m.s < 2) row('mapa', t('craft.map_bigger', { size: game.maps.label({ s: m.s + 1 }) }), t('craft.four_have', { item: itemNoun('tela'), n: String(game.inv.count('tela')) }), () => game.maps.enlarge(i), !near.banco);
       }
     }
     box.hidden = !box.childElementCount;
@@ -148,8 +148,8 @@ export function initCraftingUI(game, { onClose, onBag }) {
     for (const [slot, label] of Object.entries(def.slots)) ins.append(slotBtn(slot, label, m[slot]));
     const bars = document.createElement('div');
     bars.className = 'mc-bars';
-    bars.innerHTML = (def.fuels ? `<span class="mc-fire" title="Combustible"><i style="height:${m.max ? Math.round((m.burn / m.max) * 100) : 0}%"></i></span>` : `<span class="mc-fire mc-water" title="${def.wind ? t('mill.wind') : 'La mueve el río'}"><i style="height:100%"></i></span>`) + `<span class="mc-arrow" title="Lo que lleva hecho"><i style="width:${Math.round(((m.prog || 0) / def.time) * 100)}%"></i></span>`;
-    wrap.append(ins, bars, slotBtn('out', 'Hecho', m.out));
+    bars.innerHTML = (def.fuels ? `<span class="mc-fire" title="${t('machine.horno.fuel')}"><i style="height:${m.max ? Math.round((m.burn / m.max) * 100) : 0}%"></i></span>` : `<span class="mc-fire mc-water" title="${def.wind ? t('mill.wind') : t('machine.river')}"><i style="height:100%"></i></span>`) + `<span class="mc-arrow" title="${t('machine.progress')}"><i style="width:${Math.round(((m.prog || 0) / def.time) * 100)}%"></i></span>`;
+    wrap.append(ins, bars, slotBtn('out', t('machine.done'), m.out));
     box.append(wrap);
     if (picking) {
       const opts = game.inv.slots.map((s, i) => ({ s, i })).filter(({ s }) => s && fits(def, picking, s.id));
@@ -173,7 +173,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
       $('cf-name').textContent = STATIONS[tab].name; $('cf-desc').textContent = ITEMS[tab]?.desc || '';
       for (const id of ['cf-ins', 'cf-sizes']) $(id).textContent = '';
       $('cf-sizes').hidden = true;
-      $('cf-msg').textContent = near[tab] ? '' : `Para esto necesitas estar junto a: ${STATIONS[tab].name.toLowerCase()}.`;
+      $('cf-msg').textContent = near[tab] ? '' : t('craft.need_near', { station: STATIONS[tab].name.toLowerCase() });
       $('cf-note').textContent = notice;
       return;
     }

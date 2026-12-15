@@ -22,7 +22,7 @@ export function initBuildBar(game) {
   const icons = {};
   const iconOf = id => (icons[id] ||= (BUILDABLE[id] ? itemIcon(id) : pieceIcon(pieceSprite(id))).toDataURL());
   const TOOLS = { ...(ROOM_ON ? { Room: 'room' } : {}), ...(PAINT_ON ? { Paint: 'paint' } : {}), Mover: 'mover', Quitar: 'quitar', ...(WORKS_ON ? { Copiar: 'copiar' } : {}) };
-  const PLANS_TAB = 'Planos';
+  const PLANS_TAB = 'Planos', catKey = c => 'build.cat.' + (c === 'Cocina y baño' ? 'Kitchen' : c);   // (a tab's name in the language files)
   const plansIcons = new Map();
   const plansIcon = q => { const k = q.ref + '|' + q.name + '|' + planCost(q.bp).n; if (!plansIcons.has(k)) plansIcons.set(k, footprintIcon(q.bp).toDataURL()); return plansIcons.get(k); };
   // Dónde se compra el plano de lo que lo pide (la primera tienda que lo vende)
@@ -41,7 +41,7 @@ export function initBuildBar(game) {
       if (c !== PLANS_TAB && !TOOLS[c] && !shown(c).length && !locked(c).length) continue;   // (una categoría de la que aún no se conoce nada no sale, salvo que lo suyo pida plano)
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = has('build.cat.' + c) ? t('build.cat.' + c) : c;
+      btn.textContent = has(catKey(c)) ? t(catKey(c)) : c;
       btn.className = (TOOLS[c] ? tool === c : !tool && c === cat) ? 'on' : '';
       if (c === PLANS_TAB) btn.className = b.tool === 'stamp' || (!tool && cat === PLANS_TAB) ? 'on' : '';
       btn.onclick = () => { if (c === PLANS_TAB) { const first = game.houseplans.list()[0]; if (first) b.select(first.ref); else { if (tool) b.select(b.piece); pinned = { cat: c, piece: b.piece }; render(); } } else if (TOOLS[c]) b.select(TOOLS[c]); else if (shown(c).length) { pinned = null; cat = c; b.select(shown(c)[0]); } else { if (tool) b.select(b.piece); pinned = { cat: c, piece: b.piece }; render(); } };

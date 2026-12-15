@@ -92,7 +92,7 @@ export const mendPrice = (id, factor = 1) => Math.max(1, Math.round((SHOPS.marta
 // de algo que se construye con B (buildables.js, PLANS): se compra una vez y enseña a construirlo
 export const SHOPS = {
   rosa: {
-    title: 'Puesto de Rosa', hours: [9, 18], buysAll: true,
+    get title() { return t('shop.title.rosa'); }, hours: [9, 18], buysAll: true,
     stock: [
       ...Object.keys(CROPS).map(c => ({ id: seedOf(c), seasons: CROPS[c].glass ? [...CROPS[c].seasons, ...CROPS[c].glass] : CROPS[c].seasons, price: CROPS[c].seed ?? Math.round(CROPS[c].price * 0.5) })),
       { id: 'semilla_manzano', price: 120 }, { id: 'pear_sapling', price: 140 }, { id: 'cherry_sapling', price: 160 }, { id: 'abono', price: 25 },
@@ -105,11 +105,11 @@ export const SHOPS = {
     ],
   },
   anselmo: {
-    title: 'Taberna de Anselmo', hours: [10, 26],
+    get title() { return t('shop.title.anselmo'); }, hours: [10, 26],
     stock: [{ id: 'cerveza', price: fair(45, 50) }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: fair(40, 85) }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }],
   },
   bruno: {
-    title: 'Herrería de Bruno', hours: [8, 17],
+    get title() { return t('shop.title.bruno'); }, hours: [8, 17],
     stock: [{ id: 'carbon', price: 18 }, { id: 'piedra', price: 6 }, { id: 'lingote_cobre', price: 90 }, { id: 'lingote_hierro', price: 160 }, { id: 'antorcha', price: 15 }, { id: 'espada', price: 450 }, { id: 'pico_hierro', price: 400 }, { id: 'hacha_hierro', price: 400 }, { id: 'guadana_hierro', price: 400 }, { id: 'azada_hierro', price: 400 }, { id: 'pala_hierro', price: 400 }, { id: 'hammer', price: 60 }, { id: 'herraduras', price: 350 }, { id: 'arco', price: 300 }, { id: 'flecha', price: 8 },
       // (a can of diesel for the vehicles: its price in cents in prices.js, turned into coins here; an empty one filled again:
       // no id, so that what goes by a stock's ids (bizrules.js stallPrice, talktopics.js) does not take it for one sold)
@@ -117,13 +117,13 @@ export const SHOPS = {
   },
   // (Lía's canteen is sold empty: shop stacks carry no sips)
   lia: {
-    title: 'Aparejos de Lía', hours: [6, 20],
+    get title() { return t('shop.title.lia'); }, hours: [6, 20],
     stock: [{ id: 'cana', price: 150 }, { id: 'cana_fibra', price: 1500 }, { id: 'regadera', price: 200 }, { id: 'canteen', price: 60 }, { plan: 'barca', price: 600 }, { id: 'sardina', price: 400 },
       { id: 'worm', price: 2 }, { id: 'spoon', price: 25 }, { id: 'jig', price: 30 }, { id: 'landing_net', price: 120 }, { id: 'fish_trap', price: 80 }, { id: 'salt', price: 8 }],
   },
   // Nilo, en la plaza a todas horas: los planos de los muebles de siempre (los demás, Dani, cuando venga al pueblo)
   nilo: {
-    title: 'Planos de Nilo', hours: [0, 24],
+    get title() { return t('shop.title.nilo'); }, hours: [0, 24],
     stock: [...plans({ silla: 30, mesa: 40, cofre: 60, estanteria: 50, mesita: 60, cama: 120, cama_nino: 100, cuna: 100, cama_doble: 250, chimenea: 150, pew: 80, shop_counter: 180 }),
       // (whole buildings, to lay out with B › Plans: houseplans.js; their prices are there)
       { house: 'cabin' }, { house: 'shed' }, { house: 'barn' }, { house: 'house' }],
@@ -152,7 +152,7 @@ export const SHOPS = {
   hamlet_woodcutters: { hours: [7, 21], stock: [{ id: 'madera', price: 9 }, { id: 'tablas', price: 6 }, { id: 'carbon', price: 14 }, { id: 'hacha_hierro', price: 380 }, { id: 'bellota', price: 8 }, { id: 'semilla_manzano', price: 85 }, { id: 'cuerda', price: 14 }, { id: 'antorcha', price: 12 }, { plan: 'wheelbarrow', price: 220 }] },
   hamlet_miners: { hours: [7, 21], stock: [{ id: 'antorcha', price: 10 }, { id: 'cuerda', price: 14 }, { id: 'pico_hierro', price: 380 }, { id: 'pala_hierro', price: 380 }, { id: 'carbon', price: 14 }, { id: 'piedra', price: 5 }, { id: 'lingote_cobre', price: 80 }, { id: 'lingote_hierro', price: 150 }, { id: 'pocion', price: 120 }] },
   dani: {
-    title: 'Taller de Dani', hours: [10, 19],
+    get title() { return t('shop.title.dani'); }, hours: [10, 19],
     stock: [{ id: 'maceta', price: 80 }, { id: 'alfombra', price: 140 }, { id: 'lampara', price: 200 }, { id: 'caballo', price: 3000 },
       ...plans({ mesa_baja: 60, mesa_grande: 120, sillon: 220, sofa: 300, comoda: 250, armario: 280, vitrina: 200, encimera: 90, alacena: 140, mueble_bano: 110, fregadero: 180, lavabo: 180, inodoro: 180, banera: 320, wheelbarrow: 250, cart: 600, display_shelf: 90, goods_crate: 50, desk: 180, wedding_arch: 300 })],
   },

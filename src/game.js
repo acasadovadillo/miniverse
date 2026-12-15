@@ -221,7 +221,7 @@ function defaultHouseDeltas() {
 }
 
 // Los modos de juego (/gamemode) y las reglas del mundo (/gamerule) con lo que valen al empezar
-export const GAMEMODES = { survival: 'supervivencia', creative: 'creativo', spectator: 'espectador' };
+export const GAMEMODES = { get survival() { return t('gamemode.survival'); }, get creative() { return t('gamemode.creative'); }, get spectator() { return t('gamemode.spectator'); } };
 export const RULES = { keepInventory: false, doMobSpawning: true, doWeatherCycle: true, doDaylightCycle: true, naturalRegeneration: true, announceAdvancements: true, doThirst: true, doFatigue: true, doBodyWeather: true, doGardenPests: true, doLaw: true };   // (doGardenPests: pests.js; doLaw: law.js; doThirst, doFatigue: needs.js; doBodyWeather: body.js, cold and heat on the needs; old saves get true, and they are read as !== false)
 const TAVERN_SEATS = new Set(['silla', 'taburete', 'barber_chair']);   // (en la taberna, quien quiere se sienta)
 // (no key held: what a rearing horse's rider moves with, horse.js held; frozen, never written)
@@ -510,12 +510,12 @@ export class Game {
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };
     this.scene = this.world;
     this.underRoof = this.underGlass = false;
-    if (owed.length && !Profile.server) { for (const [id, n] of owed) this.giveBack(id, n); hud.toast('La mesa de encantar ya no está en el juego: te devuelvo sus materiales', 'good'); }
-    if (owed.iron && !Profile.server) hud.toast('Ahora todas las herramientas son de hierro: también las tuyas, con el desgaste que llevaban', 'good');
-    if (owed.spell && !Profile.server) hud.toast('Los encantamientos ya no están en el juego: tus cosas siguen, pero sin ellos');
+    if (owed.length && !Profile.server) { for (const [id, n] of owed) this.giveBack(id, n); hud.toast(t('toast.old.no_enchant'), 'good'); }
+    if (owed.iron && !Profile.server) hud.toast(t('toast.old.all_iron'), 'good');
+    if (owed.spell && !Profile.server) hud.toast(t('toast.old.no_spells'));
     if (hammer) hud.toast(t('toast.hammer'), 'good');
     if (innBack.length) { for (const { id, n, from } of innBack) this.giveBack(id, n, from); hud.toast(t('toast.inn_reopened'), 'good'); }
-    if (shovel && !Profile.server) hud.toast('Nilo te ha dejado una pala: cava un bloque de tierra con ella y suéltalo donde quieras', 'good');
+    if (shovel && !Profile.server) hud.toast(t('toast.old.shovel'), 'good');
     // Lo que el jugador tenía en su habitación va primero (dentro de la casa); luego se levanta la casa con
     // sus muebles por defecto, que solo ocupan las casillas que quedan libres. Va después de crear al jugador,
     // porque lo que no quepa vuelve a la mochila a través de él.
@@ -568,7 +568,7 @@ export class Game {
     document.body.classList.toggle('spectator', this.gamemode === 'spectator');
     document.body.classList.toggle('survival', this.gamemode === 'survival');   // (con la vida y el hambre a la vista)
     this.combat?.paint();
-    document.getElementById('admin-tag').textContent = this.gamemode === 'spectator' ? 'ESPECTADOR' : 'CREATIVO';
+    document.getElementById('admin-tag').textContent = t(this.gamemode === 'spectator' ? 'hud.tag.spectator' : 'hud.tag.creative');
     if (this.gamemode === 'spectator') { this.build.toggle(false); if (this.player?.pose) this.rest.stand(); }
     this.barrow?.onMode(this.gamemode);   // (the spectator pushes nothing: parked where you are)
     this.cart?.onMode(this.gamemode);   // (nor drives a cart)
@@ -579,14 +579,14 @@ export class Game {
   // algo, matarte, ponerte dónde reaparecer o cambiarte el modo de juego. by: quién lo pide (null: tú)
   fromOp(m, by = null) {
     const said = text => { if (by) hud.toast(`${by} ${text}`, 'net'); };
-    if (m.t === 'tp') { if (m.home ? this.teleportHome(true) : this.teleport(m.x, m.y, true)) said(`te ha teletransportado${m.home ? ' a casa' : ''}`); }
+    if (m.t === 'tp') { if (m.home ? this.teleportHome(true) : this.teleport(m.x, m.y, true)) said(t('op.tp', { to: m.home ? 'home' : 'there' })); }
     else if (m.t === 'give' && ITEMS[m.id]) {
       const n = Math.max(1, Math.min(9999, m.n | 0)), left = this.inv.add(m.id, n);
       if (left) this.gather.throwOut(m.id, left);
-      said(`te ha dado ${n} × ${ITEMS[m.id].name.toLowerCase()}`);
-    } else if (m.t === 'kill') this.combat.die(by ? `${by} te ha matado (/kill)` : 'Has muerto (/kill)');
-    else if (m.t === 'spawn' && Number.isFinite(m.x) && Number.isFinite(m.y)) { this.player.spawn = [m.x, m.y]; said('te ha puesto aquí dónde reapareces'); }
-    else if (m.t === 'gamemode' && GAMEMODES[m.gm]) { this.setGamemode(m.gm); said(`te ha puesto en modo ${GAMEMODES[m.gm]}`); }
+      said(t('op.give', { n: String(n), item: itemNoun(m.id) }));
+    } else if (m.t === 'kill') this.combat.die(by ? t('op.killed', { name: by }) : t('op.died'));
+    else if (m.t === 'spawn' && Number.isFinite(m.x) && Number.isFinite(m.y)) { this.player.spawn = [m.x, m.y]; said(t('op.spawn')); }
+    else if (m.t === 'gamemode' && GAMEMODES[m.gm]) { this.setGamemode(m.gm); said(t('op.mode', { mode: GAMEMODES[m.gm] })); }
     else return this.fromOp2(m, said);
     this.onSave?.();
   }
@@ -605,27 +605,27 @@ export class Game {
       });
       if (!m.id) for (const [slot, it] of Object.entries(inv.equip)) if (ITEMS[it.id]?.armor) { delete inv.equip[slot]; n++; }
       inv.changed();
-      out = `Fuera de tu mochila: ${n} ${m.id ? `× ${ITEMS[m.id]?.name.toLowerCase() || m.id}` : 'cosas'}`;
-      said(`ha vaciado tu mochila (${n})`);
+      out = m.id ? t('op.out.items', { n: String(n), item: itemNoun(m.id) }) : t('op.out.things', { n });
+      said(t('op.cleared', { n }));
     } else if (m.t === 'effect') {
       if (m.give === 'curacion') { this.combat.heal(8); out = t('effect.healed'); }
-      else if (m.give && EFFECT_NAMES[m.give]) { this.buffs[m.give] = this.time + Math.max(1, Math.min(3600, m.secs || 30)); out = `Efecto ${EFFECT_NAMES[m.give]} durante ${m.secs || 30} s`; }
-      else if (m.clear) { if (m.clear === 'all') this.buffs = {}; else delete this.buffs[m.clear]; out = 'Efectos quitados'; }
-      if (out) said(`te ha dado: ${out.toLowerCase()}`);
+      else if (m.give && EFFECT_NAMES[m.give]) { this.buffs[m.give] = this.time + Math.max(1, Math.min(3600, m.secs || 30)); out = t('op.effect', { name: EFFECT_NAMES[m.give], n: String(m.secs || 30) }); }
+      else if (m.clear) { if (m.clear === 'all') this.buffs = {}; else delete this.buffs[m.clear]; out = t('op.no_effects'); }
+      if (out) said(t('op.gave', { what: out.toLowerCase() }));
     } else if (m.t === 'xp' && Number.isFinite(m.n)) {
       const x = this.xp;
       if (m.levels) x.set(xpTo(Math.max(0, (m.set ? 0 : x.level) + m.n)) + (m.set ? 0 : x.into));
       else if (m.set) x.set(m.n); else if (m.n > 0) x.add(m.n); else x.set(x.points + m.n);
-      out = `Tienes nivel ${x.level} de experiencia (${x.points} puntos)`;
-      said(`te ha cambiado la experiencia: nivel ${x.level}`);
+      out = t('op.xp', { n: String(x.level), p: String(x.points) });
+      said(t('op.xp_told', { n: String(x.level) }));
     } else if (m.t === 'recipe') {
       const n = m.give ? this.craft.grant(m.id) : this.craft.revoke(m.id);
-      out = `${m.give ? 'Recetas nuevas' : 'Recetas olvidadas'}: ${n}`;
-      said(`te ha ${m.give ? 'enseñado' : 'quitado'} recetas (${n})`);
+      out = t(m.give ? 'op.recipes.give' : 'op.recipes.take', { n });
+      said(t('op.recipes_told', { how: m.give ? 'give' : 'take', n }));
     } else if (m.t === 'achievement') {
       const n = m.grant ? this.achievements.grant(m.id) : this.achievements.revoke(m.id);
-      out = `${m.grant ? 'Logros dados' : 'Logros quitados'}: ${n}`;
-      said(`te ha ${m.grant ? 'dado' : 'quitado'} logros (${n})`);
+      out = t(m.grant ? 'op.adv.give' : 'op.adv.take', { n });
+      said(t('op.adv_told', { how: m.grant ? 'give' : 'take', n }));
     } else if (m.t === 'title' && m.text) { hud.title(String(m.text).slice(0, 80)); return null; }
     else return null;
     this.onSave?.();
@@ -635,12 +635,12 @@ export class Game {
   // ha pasado
   fromHost(m) {
     if (m.t === 'summon' && Number.isFinite(m.x) && Number.isFinite(m.y)) {
-      if (m.kind === 'mob' && MONSTERS[m.type]) { this.mobs.summon(m.type, m.x, m.y); return `Ha aparecido: ${MONSTERS[m.type].name.toLowerCase()}.`; }
-      if (m.kind === 'wild') { this.wildlife.summon(m.type, m.x, m.y); return `Ha aparecido: ${ANIMALS[m.type]?.name.toLowerCase() || m.type}.`; }
-      if (m.kind === 'farm') { const a = this.ranch.summon(m.type, m.x, m.y); return a ? `Ha aparecido: ${a.name}.` : null; }
+      if (m.kind === 'mob' && MONSTERS[m.type]) { this.mobs.summon(m.type, m.x, m.y); return t('op.appeared', { name: MONSTERS[m.type].name.toLowerCase() }); }
+      if (m.kind === 'wild') { this.wildlife.summon(m.type, m.x, m.y); return t('op.appeared', { name: ANIMALS[m.type]?.name.toLowerCase() || m.type }); }
+      if (m.kind === 'farm') { const a = this.ranch.summon(m.type, m.x, m.y); return a ? t('op.appeared', { name: a.name }) : null; }
       if (m.kind === 'vehicle' && SPEC[m.type]) { const id = this.vehicles.spawn(m.type, m.x, m.y, Number.isFinite(m.a) ? m.a : 0); return id ? t('vehicle.summoned', { name: this.vehicles.name(m.type) }) : null; }   // (a motor vehicle, its fuel full: vehicles.js)
     }
-    if (m.t === 'killmobs' && Number.isFinite(m.x)) return `Criaturas quitadas: ${this.mobs.clearNear(m.x, m.y, 48)}.`;
+    if (m.t === 'killmobs' && Number.isFinite(m.x)) return t('op.cleared_mobs', { n: this.mobs.clearNear(m.x, m.y, 48) });
     return null;
   }
   // Dónde se reaparece al morir: en tu cama (si sigue ahí), en tu punto (/spawnpoint) o, si no tienes, en casa
@@ -648,7 +648,7 @@ export class Game {
     const s = this.player?.spawn;
     if (s?.length === 4) {
       const v = this.world.ownAt('placed', s[2], s[3]), id = v && parsePlaced(v)[0];
-      if (!BEDS.has(id)) { this.player.spawn = null; hud.toast('Tu cama ya no está: apareces en casa', 'warn'); return this.wakeSpot(); }
+      if (!BEDS.has(id)) { this.player.spawn = null; hud.toast(t('bed.gone'), 'warn'); return this.wakeSpot(); }
       // (a bed on a plot no longer yours nor your couple's: a house sold back to Nilo, for sale again or somebody else's. lots.js)
       const h = this.lots?.holderAt?.(s[2], s[3]);
       if (h && !this.lots.mayBuildBy(h, Profile.id || 'me')) { this.player.spawn = null; hud.toast(t('homes.bed_not_yours'), 'warn'); return this.wakeSpot(); }
@@ -663,7 +663,7 @@ export class Game {
     if (s?.length === 4 && s[2] === tx && s[3] === ty) return;
     if (this.homes?.keepsSpawn(tx, ty)) return;   // (a second home's bed, while you chose to wake at your main house)
     p.spawn = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, tx, ty];
-    hud.toast('Punto de reaparición: tu cama', 'good');
+    hud.toast(t('bed.set'), 'good');
   }
   // Un nombre fijo para cada escena (el mundo, o tal nivel de tal cueva), que no cambia aunque se rehaga
   sceneKey(sc) { return !sc || sc === this.world ? 'world' : `g:${sc.id ?? `${sc.caveId}:${sc.depth}`}`; }
@@ -713,7 +713,7 @@ export class Game {
     if (p.face) p.face = { x: -p.face.x, y: -p.face.y };
     CAM.yaw += Math.PI;
     this.coverJump();   // (al otro lado del planeta: todo es nuevo)
-    hud.toast(`Has cruzado el polo ${north ? 'norte' : 'sur'}: sigues por el otro lado del planeta`);
+    hud.toast(t('toast.pole', { pole: north ? 'north' : 'south' }));
   }
   // El espectador que sigue a alguien (/spectate) va donde va él (si deja de estar, o deja de ser espectador, se acaba)
   followSpectated() {
@@ -730,7 +730,7 @@ export class Game {
   updatePlace() {
     const p = this.player;
     const sc = this.scene;
-    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : BIOMES[this.world.gen.biomeAt(p.x, p.y)].name;
+    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t('biome.' + this.world.gen.biomeAt(p.x, p.y));
     const sub = rooms ? this.roomNote(name) : '';   // (under the name: your house, if it names the room, and whether it is draughty)
     if (name !== this.placeName || sub !== this.placeSub) { hud.place(sub ? `${name} · ${sub}` : name, !!this.placeName); this.placeName = name; this.placeSub = sub; }
     hud.coords(p.inside ? null : [Math.round(p.x - CENTER.x), Math.round(p.y - CENTER.y)]);
@@ -954,7 +954,7 @@ export class Game {
   upperDoorAction(door) {
     const sc = this.world.upper, closed = sc.doorClosed(...door), p = this.player;
     if (!closed && Math.hypot(door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) return null;
-    return { text: `${closed ? 'Abrir' : 'Cerrar'} la puerta`, run: () => { sc.toggleDoor(...door); Audio.place(); this.onSave?.(); } };   // (saved as one downstairs is)
+    return { text: t(closed ? 'act.door.open' : 'act.door.close'), run: () => { sc.toggleDoor(...door); Audio.place(); this.onSave?.(); } };   // (saved as one downstairs is)
   }
   doorAction(door) {
     // (nor on a wheelbarrow in the doorway: yours or another player's, barrow.js)
@@ -962,10 +962,10 @@ export class Game {
     const gate = sc.pieceAt?.(...door)?.kind === 'gate';
     if (sc === this.world && this.law.locked(door)) return { text: t('law.locked'), run: () => Audio.error() };   // (the cell's, with somebody in it)
     if (this.rentout?.lockedAt(door)) return this.rentout.knockAction(door) || { text: t('rentout.locked'), run: () => Audio.error() };   // (closed: knock, and the tenant answers if in)   // (a house of yours let to somebody: rentout.js)
-    if (!gate && closed && !(this.knocked?.k === k && this.time < this.knocked.until) && this.knockable(door)) return { text: 'Llamar a la puerta', run: () => this.knock(door) };
+    if (!gate && closed && !(this.knocked?.k === k && this.time < this.knocked.until) && this.knockable(door)) return { text: t('act.door.knock'), run: () => this.knock(door) };
     // (la puerta de valla, como las vallas, solo se quita con Quitar en el modo construir, B)
     // (a little away, one walks up to it first and pushes or pulls it by hand: doorwalk.js; it swings when the hand gets there)
-    if (closed || !inGap) return { text: `${closed ? 'Abrir' : 'Cerrar'} la puerta${gate ? ' de valla' : ''}`, run: () => this.doorWalk.use(door, () => { if (sc.doorClosed(...door) !== closed || (!closed && this.doorBlocked(door))) return; sc.toggleDoor(...door); Audio.place(); if (sc === this.world) this.wildlife.noise(door[0] + 0.5, door[1] + 0.5, EVENT.door); this.onSave?.(); }) };
+    if (closed || !inGap) return { text: t(`act.door.${closed ? 'open' : 'close'}${gate ? '_gate' : ''}`), run: () => this.doorWalk.use(door, () => { if (sc.doorClosed(...door) !== closed || (!closed && this.doorBlocked(door))) return; sc.toggleDoor(...door); Audio.place(); if (sc === this.world) this.wildlife.noise(door[0] + 0.5, door[1] + 0.5, EVENT.door); this.onSave?.(); }) };
     return null;
   }
   // (when the hand gets there: closing it, not on somebody in the gap now, nor on a wheelbarrow)
@@ -984,18 +984,18 @@ export class Game {
     const hung = hungFirst && o.layer !== 'hang' ? [o.tile, ...extraTiles(o.placed, ...o.tile, o.rot)].map(t => [t, sc.ownAt?.('hang', ...t)]).find(([, v]) => v && ITEMS[v.split('@')[0]]) : null;
     const top = hung ? { tile: hung[0], layer: 'hang', placed: hung[1].split('@')[0] } : o;
     // (lo construido, al desmontarlo, devuelve sus materiales; and only in build mode, B › Remove: xTakes)
-    const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: `${BUILDABLE[top.placed] ? 'Desmontar' : 'Recoger'} ${ITEMS[top.placed].name.toLowerCase()}`, run: () => this.pickUp(top, false, sc) } : null;
+    const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: t(BUILDABLE[top.placed] ? 'act.dismantle' : 'act.pick_up', { item: itemNoun(top.placed) }), run: () => this.pickUp(top, false, sc) } : null;
     // (running water, pipes.js: a sink, a basin or a tub a pipe joins to a well; tap: the aim hint saying whether it has it)
     { const w = this.pipes?.fixtureAction(o, pick, sc); if (w) return w; }
     const tap = s => (this.pipes ? this.pipes.tag(o, s, sc) : s);
     if (o.placed === 'fregadero' && !pick && this.pipes?.on && !o.fixed && sc === this.world && !this.pipes.theirs(o)) { const n = ITEMS.fregadero.name; return { text: tap(n.charAt(0).toUpperCase() + n.slice(1)), run: () => Audio.blip() }; }   // (dry: only its name, as before)
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
-    if (o.placed === 'cocina') { const b = this.needs?.boilAction?.(); if (b) return { ...b, alt: { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: boil it on the range, needs.js; X still cooks)
-    if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
+    if (o.placed === 'cocina') { const b = this.needs?.boilAction?.(); if (b) return { ...b, alt: { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: boil it on the range, needs.js; X still cooks)
+    if (STATIONS[o.placed]) return { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
-    if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || 'Sentarse', run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
+    if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || t('act.sit'), run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)
     if (o.placed === 'banera' && o.fixed && this.inn?.inBath(o.x, o.y)) return { text: this.carry.dropFirst() || (this.inn.lodger ? t('body.bath') : t('inn.bath', { n: 3 })), run: () => this.inn.bath(o), alt: pick };   // (the inn's bath house: inn.js)
@@ -1070,13 +1070,13 @@ export class Game {
     const sc = this.scene, off = sc.lightOff(...hearth), mine = !!sc.ownAt?.('placed', ...hearth), save = () => this.onSave?.();
     // (lit, with a canteen of still water in hand: boil it over the fire, needs.js; X puts the fire out)
     const boil = !off && this.needs?.boilAction?.();
-    if (boil) return { ...boil, alt: { text: 'Apagar el fuego', run: () => { sc.toggleLight(...hearth); Audio.noiseHit(300, 0.25, 0.25); save(); } } };
-    return { text: off ? 'Encender el fuego' : 'Apagar el fuego', run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: 'Recoger el hogar', run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
+    if (boil) return { ...boil, alt: { text: t('act.fire.out'), run: () => { sc.toggleLight(...hearth); Audio.noiseHit(300, 0.25, 0.25); save(); } } };
+    return { text: t(off ? 'act.fire.light' : 'act.fire.out'), run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: t('act.fire.take'), run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
   }
   // Una ventana: se abre o se cierra (con contraventanas, por fuera; sin ellas, con postigos por dentro)
-  windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: closed ? 'Abrir la ventana' : 'Cerrar la ventana', run: () => { sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }
+  windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: t(closed ? 'act.window.open' : 'act.window.close'), run: () => { sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }
   // La alfombra: con X se recoge (con E no, para no llevársela sin querer)
-  rugAction(rug) { return { text: `${ITEMS[rug.placed].plain || ITEMS[rug.placed].name} de ${rug.rug.w}×${rug.rug.h}`, run: () => Audio.blip(), alt: { text: 'Recoger', run: () => { if (this.pickUp(rug)) this.onSave?.(); } } }; }
+  rugAction(rug) { return { text: t('act.rug', { item: ITEMS[rug.placed].plain || ITEMS[rug.placed].name, w: rug.rug.w, h: rug.rug.h }), run: () => Audio.blip(), alt: { text: t('act.take'), run: () => { if (this.pickUp(rug)) this.onSave?.(); } } }; }
   // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
   async bed(o) {
     if (this.carry.refuse()) return;
@@ -1121,10 +1121,10 @@ export class Game {
     if (!house) return;
     const home = this.neighbors.people.filter(n => n.def.home === house && n.atHome);
     setTimeout(() => {
-      if (!home.length) { g.gather.float('No contesta nadie…', '#d8c3a0'); return; }
+      if (!home.length) { g.gather.float(t('knock.nobody'), '#d8c3a0'); return; }
       const who = home[0].def.name;
-      if (h >= 22 || h < 7) { g.gather.float(`${who} (desde dentro): ¡Son horas de dormir! Vuelve mañana`, '#fff3c0'); g.rep.knockNight(door, h); return; }
-      g.gather.float(`${who}: ¡Voy! … ¡Pasa, pasa!`, '#fff3c0');
+      if (h >= 22 || h < 7) { g.gather.float(t('knock.late', { name: who }), '#fff3c0'); g.rep.knockNight(door, h); return; }
+      g.gather.float(t('knock.come_in', { name: who }), '#fff3c0');
       if (this.scene.doorClosed(...door)) { this.scene.toggleDoor(...door); Audio.door(); }
     }, 900);
   }
@@ -1222,7 +1222,7 @@ export class Game {
     if (o.placed === 'cart' && (this.barrow.loaded(o.tile) || this.cart.hitched(o.tile))) { this.gather.float(t(this.cart.hitched(o.tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return false; }
     // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
-    if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : 'No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return false; }
+    if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : t('craft.no_room'), '#ffb0a0'); Audio.error(); return false; }
     if (sc === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
     if (o.placed === SACK) { if (sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (sc.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
     if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
@@ -1373,7 +1373,7 @@ export class Game {
     const p = this.player, own = inOwnHouse(p.x, p.y), room = this.roomName(own);
     if (room) return room;
     if (own) return t('place.your_house');
-    for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return `Casa de ${h.name}`;
+    for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return t('place.house_of', { name: h.name });
     if (inTavern(p.x, p.y)) return t(innUp(p.x, p.y, p.z) ? 'place.inn_rooms' : 'place.inn');   // (Anselmo's inn: inn.js)
     if (this.inn?.inBath(p.x, p.y)) return t('place.inn_bath');
     if (inChapel(p.x, p.y)) return t('place.chapel');
@@ -1612,7 +1612,7 @@ export class Game {
         lost++;
       }
     }
-    hud.toast(`Tu casa ya es parte del mundo: los muebles de la habitación están dentro${lost ? ' (lo que no cabía, en la mochila o en el suelo)' : ''}`);
+    hud.toast(t('toast.old.house', { lost: lost ? 'yes' : 'no' }));
   }
   // Cambiar a otra escena (cuevas, mazmorras…) con fundido. `inside`: no se ve el mapa ni el cielo.
   async goTo(scene, x, y, { inside = true, sound = true } = {}) {

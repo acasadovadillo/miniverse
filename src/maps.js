@@ -4,7 +4,8 @@
 // banco se copia (con otro en blanco: las copias son el mismo mapa, y lo que dibuja una lo ven todas) y se amplía
 // (con telas: cubre el doble, hasta 512 × 512). Lo dibujado es del mundo: jugando juntos, lo ven todos. La brújula,
 // en la mano, apunta a tu cama o, si no tienes, a tu casa, por el camino más corto alrededor del planeta.
-import { ITEMS } from './items.js';
+import { t } from './i18n.js';
+import { ITEMS, itemNoun } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { HOUSE } from './world/village.js';
 import { wrapX, dxOf, wrapIndex, inPlanet } from './world/planet.js';
@@ -36,23 +37,23 @@ export class Maps {
   // Usar un mapa en blanco (en la casilla i): pasa a ser el de la zona donde estás
   create(i) {
     const g = this.game, p = g.player, inv = g.inv;
-    if (g.scene !== g.world) { g.gather.float('Aquí no se puede dibujar un mapa', '#ffb0a0'); Audio.error(); return; }
+    if (g.scene !== g.world) { g.gather.float(t('maps.not_here'), '#ffb0a0'); Audio.error(); return; }
     const side = sideOf(0), x0 = Math.floor(wrapX(p.x) / side) * side, y0 = Math.floor(p.y / side) * side, id = newId();
     this.data = { ...this.data, [id]: { x0, y0, s: 0, seen: '0'.repeat((side / CHUNK) ** 2 / 4) } };
     inv.take(i, 1, true);
     const left = inv.add('mapa', 1, { map: id });
     if (left) g.gather.throwOut('mapa', left, { map: id });
     this.reveal();
-    g.gather.float('¡Mapa de esta zona! Llévalo en la mano para verlo', '#fff3c0');
+    g.gather.float(t('maps.made'), '#fff3c0');
     Audio.craft();
     g.onSave?.();
   }
   // En el banco: una copia (con otro mapa en blanco) o el mismo mapa, el doble de grande (con telas)
   copy(i) {
     const g = this.game, inv = g.inv, it = inv.slots[i];
-    if (!it?.map) return 'Ese no es un mapa';
-    if (!g.craft.stationsNear().banco) return 'Tienes que estar junto al banco';
-    if (!inv.infinite && inv.count('mapa_vacio') < 1) return 'Te falta un mapa en blanco';
+    if (!it?.map) return t('maps.no_map');
+    if (!g.craft.stationsNear().banco) return t('maps.bench');
+    if (!inv.infinite && inv.count('mapa_vacio') < 1) return t('maps.need_blank');
     inv.remove('mapa_vacio', 1);
     const left = inv.add('mapa', 1, { map: it.map });
     if (left) g.gather.throwOut('mapa', left, { map: it.map });
@@ -61,11 +62,11 @@ export class Maps {
   }
   enlarge(i) {
     const g = this.game, inv = g.inv, it = inv.slots[i], m = it?.map && this.data[it.map];
-    if (!m) return 'Ese no es un mapa';
-    if (!g.craft.stationsNear().banco) return 'Tienes que estar junto al banco';
-    if (m.s >= MAX_SCALE) return 'Ya es lo más grande que puede ser';
+    if (!m) return t('maps.no_map');
+    if (!g.craft.stationsNear().banco) return t('maps.bench');
+    if (m.s >= MAX_SCALE) return t('maps.biggest');
     const miss = !inv.infinite && ENLARGE.find(([id, n]) => inv.count(id) < n);
-    if (miss) return `Te falta ${ITEMS[miss[0]].name.toLowerCase()}`;
+    if (miss) return t('craft.missing', { item: itemNoun(miss[0]) });
     for (const [id, n] of ENLARGE) inv.remove(id, n);
     // (el nuevo, de la cuadrícula de su tamaño; lo dibujado en el viejo sigue dibujado)
     const s = m.s + 1, side = sideOf(s), x0 = Math.floor(m.x0 / side) * side, y0 = Math.floor(m.y0 / side) * side, id = newId();
@@ -82,7 +83,7 @@ export class Maps {
   carried() {
     return this.game.inv.slots.map((it, i) => ({ i, it, m: it?.id === 'mapa' && this.data[it.map] })).filter(o => o.m);
   }
-  label(m) { const side = sideOf(m.s); return `${side} × ${side} casillas`; }
+  label(m) { const side = sideOf(m.s); return t('maps.size', { n: String(side) }); }
 
   // ---------- dibujarlos ----------
   // Lo de alrededor, en los mapas que llevas encima y cubren donde estás
@@ -163,12 +164,12 @@ export class Maps {
     // (de la dirección en el mundo a la de la pantalla, con el giro de la cámara: al revés que screenToWorld)
     const [ax, ay] = screenToWorld(1, 0), [bx, by] = screenToWorld(0, 1), sx = dx * ax + dy * ay, sy = dx * bx + dy * by;
     el.firstChild.style.transform = `rotate(${Math.atan2(sy, sx) + Math.PI / 2}rad)`;
-    el.title = `La brújula apunta a ${p.spawn ? 'tu cama' : 'tu casa'} · ${Math.round(Math.hypot(dx, dy))} pasos`;
+    el.title = t('maps.compass', { to: p.spawn ? 'bed' : 'home', n: String(Math.round(Math.hypot(dx, dy))) });
   }
   hint() {
     const g = this.game, p = g.player;
     if (g.inv.held?.id !== 'brujula' || g.scene !== g.world || !inPlanet(p.x, p.y)) return '';
     const [tx, ty] = this.pointsTo(), d = Math.round(Math.hypot(dxOf(tx, p.x), ty - p.y));
-    return d < 4 ? `Ya estás en ${p.spawn ? 'tu cama' : 'casa'}` : `La brújula apunta a ${p.spawn ? 'tu cama' : 'tu casa'} · ${d} pasos`;
+    return d < 4 ? t('maps.there', { to: p.spawn ? 'bed' : 'home' }) : t('maps.compass', { to: p.spawn ? 'bed' : 'home', n: String(d) });
   }
 }
