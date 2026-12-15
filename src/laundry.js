@@ -193,7 +193,7 @@ export class Laundry {
     if (water) p.crouch = true;   // (st.cr shows it to the others)
     if (at.o) g.pipes?.flow?.(at.o, WASH_T, () => this.job?.o === at.o);
     Audio.plop();
-    if (water) g.gather?.chips?.(from.x, from.y, 'water', 6);
+    if (water) g.gather?.chips?.(from.x, from.y, 'water', 6, 0.4 + (tub ? p.z || 0 : 0));   // (a tub may be upstairs)
     g.gather?.float(t('laundry.started'), '#a8f0ff');
     return true;
   }
@@ -209,7 +209,7 @@ export class Laundry {
     if (keys.up || keys.down || keys.left || keys.right || keys.space || moved || p.swim || p.pose || p.boat || p.mount || p.aboard || g.scene !== j.sc || g.carry?.held || g.busy || !this.counts) { this.stop(); return; }
     j.t += dt;
     if (!p.emote && g.time - j.emoteAt > 1.6 && emoteKinds.includes('scrub') && g.social?.canEmote?.(p)) { j.emoteAt = g.time; g.social.emote(p, 'scrub'); }
-    if (Math.floor(j.t / 2) !== Math.floor((j.t - dt) / 2)) { Audio.plop(); if (j.water) g.gather?.chips?.(j.x, j.y, 'water', 4); }
+    if (Math.floor(j.t / 2) !== Math.floor((j.t - dt) / 2)) { Audio.plop(); if (j.water) g.gather?.chips?.(j.x, j.y, 'water', 4, 0.4 + (j.o ? p.z || 0 : 0)); }
     if (j.t >= WASH_T) this.finish(j);
   }
   finish(j) {

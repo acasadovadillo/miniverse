@@ -316,9 +316,10 @@ export class HorseCare {
     const k = FW.waterType(w, x, y);
     return !!k && k !== 'mar' && k !== 'hielo';
   }
-  deltaOf([tx, ty], make = false) { return this.game.world.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), make); }
+  deltaOf([tx, ty], make = false, sc = this.game.world) { return sc.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), make); }
   get TROUGH() { return TROUGH; }   // (washtub.js: the same numbers, without importing this file from ranch.js)
-  troughAt(tile) { return Math.max(0, +this.deltaOf(tile)?.trough?.[`${tile[0]},${tile[1]}`] || 0); }
+  // (sc: the world, or its storey one floor up, for a wash tub up there: kept in up_trough)
+  troughAt(tile, sc) { return Math.max(0, +this.deltaOf(tile, false, sc)?.trough?.[`${tile[0]},${tile[1]}`] || 0); }
   // Drinking takes one drink from a trough. take: now; else only whether there is one
   useTrough(s, take) {
     if (!s?.trough) return true;
@@ -327,8 +328,8 @@ export class HorseCare {
     if (take) this.setTrough(s.trough, n - 1);
     return true;
   }
-  setTrough(tile, n) {
-    const d = this.deltaOf(tile, true), k = `${tile[0]},${tile[1]}`, was = +d.trough?.[k] || 0, w = this.game.world;
+  setTrough(tile, n, sc) {
+    const d = this.deltaOf(tile, true, sc), k = `${tile[0]},${tile[1]}`, was = +d.trough?.[k] || 0, w = this.game.world;
     n = Math.max(0, Math.min(TROUGH.MAX, r2(n)));
     if (n === was) return;
     if (n > 0) (d.trough ||= {})[k] = n; else if (d.trough) delete d.trough[k];
@@ -452,11 +453,15 @@ export class HorseCare {
   }
   // May a horse lose a heart this morning? Only if somebody of its family played yesterday (a game from before: no)
   kept(a, day) { return !(a.def?.ride) || a.ownDay >= day - 1; }
-  // Before the animals' morning: the rain of yesterday or of the night fills the troughs
+  // Before the animals' morning: the rain of yesterday or of the night fills the troughs (and the wash tubs under no roof)
   dawn(day) {
     const g = this.game, T = g.days;
     if (![day - 1, day].some(d => { const k = T.weatherFor?.(d); return k === 'lluvia' || k === 'tormenta'; })) return;
     for (const h of g.ranch.placed('trough')) this.setTrough(h.tile, TROUGH.MAX);
+    // (and the wash tubs left out in the open, on a terrace upstairs too: washtub.js)
+    const w = g.world, up = w.upper;
+    for (const h of g.ranch.placed('wash_tub')) if (!w.roofAt(...h.tile) && !w.underCanopy(...h.tile)) this.setTrough(h.tile, TROUGH.MAX);
+    if (up) for (const h of g.ranch.placed('wash_tub', 'up_placed')) if (!up.roofAt(...h.tile)) this.setTrough(h.tile, TROUGH.MAX, up);
   }
   // Its night: what it ate, drank and rested. Ridden across the dawn, its rider's game has it
   overnight(a, day) {

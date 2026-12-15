@@ -1402,6 +1402,7 @@ export class Overworld {
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
     if (layer === 'roof') this.roofNote(d, `${tx},${ty}`);
+    if (layer === 'placed') this.wallNote(d, `${tx},${ty}`, id);
     if (layer === 'placed') this.unpaint(d, `${tx},${ty}`, id);   // (what another piece left there, if this one does not take it)
     if (layer === 'placed' && d.broke) delete d.broke[`${tx},${ty}`];   // (a mark another game left: src/wreck.js)
     this.planGone(d, layer, tx, ty);
@@ -1472,16 +1473,20 @@ export class Overworld {
     if (d.broke) delete d.broke[k];   // (a new piece in a broken fence's place: whole, src/wreck.js)
     if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[k] = true;
     this.unpaint(d, k, id);   // (its paint and its trim stay if the new piece takes them: src/paint.js)
+    this.wallNote(d, k, id);
     this.touchAround(tx, ty);
     return true;
   }
   // Whose each roof is, playing together: d.roofBy[tile], whoever put it (roofWho: for whom it is put, a plan's or a crew's
   // builder: plans.js, works.js; roofer(), set by rentout.js, which asks it: this player, or null alone). Nothing noted: from
   // before, or alone
-  roofNote(d, k) {
+  roofNote(d, k) { this.noteBy(d, 'roofBy', k, true); }
+  // And each wall, window and door the same way: d.wallBy[tile] (rentout.js: most of a house's walls somebody else's, not let)
+  wallNote(d, k, id) { const kind = PIECES[id]?.kind; this.noteBy(d, 'wallBy', k, kind === 'wall' || kind === 'door'); }
+  noteBy(d, f, k, on) {
     if (this.isUp) return;
-    const mine = this.roofer?.() || null, who = mine && (this.roofWho || mine);
-    if (who) (d.roofBy ||= {})[k] = who; else if (d.roofBy) delete d.roofBy[k];
+    const mine = (on && this.roofer?.()) || null, who = mine && (this.roofWho || mine);
+    if (who) (d[f] ||= {})[k] = who; else if (d[f]) delete d[f][k];
   }
   // One roof for another in its place (build.js, swapFor with a roof chosen), in one go: as swapPiece, what came with the
   // village or an aldea is noted as gone. false: there is no roof there
@@ -1540,6 +1545,7 @@ export class Overworld {
     delete d[layer][k];
     this.wear?.gone(d, layer, k);
     if (layer === 'roof' && d.roofBy) delete d.roofBy[k];
+    if (layer === 'placed' && d.wallBy) delete d.wallBy[k];
     if (d.pos) delete d.pos[`${layer}:${k}`];
     if (layer === 'placed' && CHESTS[o.placed]) delete d.chest[k];
     if (layer === 'placed' && d.barrow) delete d.barrow[k];   // (a wheelbarrow's id and big things: who takes it has read them first, barrow.js)
@@ -1561,7 +1567,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'pumpOwn', 'cover', 'paint', 'trim', 'broke', 'rubble', 'roofBy']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'pumpOwn', 'cover', 'paint', 'trim', 'broke', 'rubble', 'roofBy', 'wallBy']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);
@@ -1575,6 +1581,7 @@ export class Overworld {
       (d[layer] ||= {})[k] = id;
       this.wear?.put(d, layer, k, id);
       if (layer === 'roof') this.roofNote(d, k);
+      if (layer === 'placed') this.wallNote(d, k, id);
       if (layer === 'placed') this.unpaint(d, k, id);
       if (layer === 'placed' && deckSpec(id)) this.setDeck(id, tx, ty, 0);
       this.planGone(d, layer, tx, ty);

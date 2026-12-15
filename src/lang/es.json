@@ -7529,7 +7529,7 @@
  "item.ice_box.desc": "Un armario de paredes gruesas rellenas de fibra: la comida dura en él el doble que en una habitación, y cuatro veces más mientras tenga hielo dentro. Guarda 18 montones.",
  "item.wash_tub": "Barreño",
  "item.wash_tub.g": "m",
- "item.wash_tub.desc": "Para lavarte y lavar la ropa en casa, sin río ni tuberías: llénalo con la regadera. Lleno, da para dos lavados.",
+ "item.wash_tub.desc": "Para lavarte y lavar la ropa en casa, sin río ni tuberías: llénalo con la regadera o déjalo al aire libre para que lo llene la lluvia. Lleno, da para dos lavados.",
  "ice.melted": "El hielo se ha derretido",
  "spoil.ice.old": "Se está derritiendo",
  "spoil.ice.rotten": "Derretido",
@@ -7663,5 +7663,13 @@
  "item.alambique": "Alambique",
  "item.alambique.g": "m",
  "item.noria": "Noria",
- "item.noria.g": "f"
+ "item.noria.g": "f",
+ "notary.sell_plot": "Devolver una parcela sin construir",
+ "notary.plot_which": "¿Qué parcela quieres dejar? Junto a cada una, lo que te darían por ella.",
+ "notary.plot_busy": "Una parcela solo se devuelve despejada: sin nada construido, plantado, cavado ni dejado encima. Despéjala y vuelve.",
+ "notary.plot_offer": "Por tu parcela de {w} × {h} te darían {n} monedas: lo que pagaste, menos un cinco por ciento y los gastos de la firma. Volvería a estar en venta. ¿Firmamos?",
+ "notary.plot_yes": "Venderla por {n} monedas",
+ "notary.plot_sent": "La venta va camino del registro: las {n} monedas serán tuyas en cuanto quede inscrita.",
+ "notary.plot_paid": "Parcela devuelta: {n} monedas para ti. Vuelve a estar en venta.",
+ "notary.plot_failed": "Al final no se ha podido devolver la parcela: sigue siendo tuya y no se ha pagado nada."
 }

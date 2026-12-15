@@ -750,7 +750,7 @@ export class Body {
     this.scrubbing = { x, y, px: p.x, py: p.y, sc: g.scene, t: 0, tub, salt, soap: !salt && this.hasSoap(), crouch: !!p.crouch, land: !p.wading, emoteAt: -Infinity };
     p.crouch = true;   // (st.cr shows it to the others)
     Audio.plop();
-    g.gather?.chips?.(x, y, 'water', 6);
+    g.gather?.chips?.(x, y, 'water', 6, 0.4 + (tub ? p.z || 0 : 0));   // (a tub may be upstairs)
     return true;
   }
   stopScrub() {
@@ -771,7 +771,7 @@ export class Body {
       if (this.wet < SCRUB_WET) this.wet = SCRUB_WET;
     }
     if (!p.emote && g.time - s.emoteAt > 1.6 && emoteKinds.includes('scrub') && g.social?.canEmote?.(p)) { s.emoteAt = g.time; g.social.emote(p, 'scrub'); }
-    if (Math.floor(s.t / 2) !== Math.floor((s.t - dt) / 2)) { Audio.plop(); g.gather?.chips?.(s.x, s.y, 'water', 4); }
+    if (Math.floor(s.t / 2) !== Math.floor((s.t - dt) / 2)) { Audio.plop(); g.gather?.chips?.(s.x, s.y, 'water', 4, 0.4 + (s.tub ? p.z || 0 : 0)); }
     if (s.t >= SCRUB_T) {
       g.combat?.hyg?.washed(!!s.soap, !s.tub);   // (hygiene.js, S5: a scrub washes half; in a tub, whole)
       if (s.soap && this.counts && this.hasSoap()) {

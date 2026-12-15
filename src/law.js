@@ -627,7 +627,8 @@ export class Law {
     const r = m.a === 'payrg' && !this.mayPay(peer, m) ? { ok: false } : m.a === 'free' ? { ok: g.live.isOp(peer.id) === true && this.jailedId(peer.id) && (this.clearRecord(peer.id), true) } : this.act(peer.id, m.a, { sur: m.sur ? 1 : 0, max: Number.isFinite(m.max) ? m.max : 0, of: m.of, rg: typeof m.rg === 'string' ? m.rg.slice(0, 24) : null, said: m.n === undefined ? null : m.n });
     if (m.a !== 'later' && m.a !== 'busy') g.live.net?.send({ t: 'lawok', a: m.a, ok: r.ok ? 1 : 0, n: r.n || 0, of: m.of, rg: m.a === 'payrg' && typeof m.rg === 'string' ? m.rg.slice(0, 24) : undefined }, conn);
   }
-  // What this player asks for; the answer comes to done()
+  // What this player asks for; the answer comes to done(). (Each one's purse is in their own save, by design: the host only
+  // forgets the debt, up to the coins they say they have (max), and it is their game that pays it in done)
   ask(a, { sur = 0, of = null, rg = null, n = null } = {}) {
     const g = this.game, L = g.live;
     if (this.decides()) { const r = this.act(me(), a, { sur, max: g.money, of, rg }); this.done({ a, ok: r.ok, n: r.n, of, rg, sur }); return; }

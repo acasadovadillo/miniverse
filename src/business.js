@@ -22,7 +22,9 @@ import { ITEMS, itemNoun } from './items.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { WALK_NODES, hasBuilding } from './world/village.js';
 import { wayRound, canWalk } from './world/walkways.js';
-import { ROUTINES, SPEED, dayKind, slotAt, roadBetween, roadOf, makeSpot, along, nodesBetween } from './routines.js';
+import { ROUTINES, SPEED, UPSTAIRS, dayKind, slotAt, roadBetween, roadOf, makeSpot, along, nodesBetween } from './routines.js';
+import { upstairsOf } from './world/upway.js';
+import { UP_H } from './world/storey.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { KINDS, HOURS, HOUR_IDS, CATCH_UP, PCT, CAP, REACH, NEAR_NODE, LEG, TRAVELLERS, sellable, unitPrice, isOpenAt, daysVisits, serve, onSale, lotIds } from './bizrules.js';
 import { areCouple } from './social.js';
@@ -561,6 +563,24 @@ export class Business {
     }
     return null;
   }
+  // The seats on a tavern's upper floor, over its own reach, that one can walk up to from its counter (world/upway.js): each with
+  // the way to it ({ pts, at, len }, as a road of routines.js). None without a stairs up
+  upSeats(C) {
+    const w = this.world, R = REACH.tavern, out = [], used = new Set();
+    if (!UPSTAIRS || !w.upper) return out;
+    let L = null;
+    try { L = upstairsOf(w, { x0: Math.floor(C.x - R), y0: Math.floor(C.y - R), x1: Math.ceil(C.x + R), y1: Math.ceil(C.y + R) }, [C.fx, C.fy], 64); } catch (e) { reportFault(e, 'Business.upSeats'); }
+    for (const q of L || []) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const tx = Math.floor(q.x) + dx, ty = Math.floor(q.y) + dy, tile = `${tx},${ty}`, raw = used.has(tile) ? null : w.upper.ownAt('placed', tx, ty), [id, rot] = raw ? parsePlaced(raw) : [];
+      if (!raw || SEATS[id] === undefined) continue;
+      used.add(tile);
+      const p = w.upper.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.pos?.[`placed:${tile}`] || [tx + 0.5, ty + 0.5, (rot || 0) % 4 * Math.PI / 2];
+      const pts = [[C.fx, C.fy, 0], ...q.pts, [p[0], p[1], UP_H]], at = [0];
+      for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      out.push({ tile, id, x: p[0], y: p[1], yaw: p[2], way: { pts, at, len: at[at.length - 1] } });
+    }
+    return out.sort((a, b) => (a.tile < b.tile ? -1 : 1));
+  }
   // Their way there and back, made once (a little before they go): e.made 1, or 2 if they are not drawn
   makeTrip(e) {
     const w = this.world, { v, key } = e, C = this.counter(key), rec = this.at(key);
@@ -577,13 +597,13 @@ export class Business {
     if (leave < start) return;
     let go = v.ms + PAY_AFTER * 1000, seat = null;
     if (rec.kind === 'tavern' && v.meal) {
-      const free = this.premises(key, rec.kind).seats.filter(s => w.reaches(C.fx, C.fy, s.x, s.y) && Math.hypot(s.x - C.fx, s.y - C.fy) < REACH.tavern);
+      const free = this.premises(key, rec.kind).seats.filter(s => w.reaches(C.fx, C.fy, s.x, s.y) && Math.hypot(s.x - C.fx, s.y - C.fy) < REACH.tavern).concat(this.upSeats(C));
       const s = free.length ? free[(Math.floor(ihash(v.day, this.hash(v.npc), 5300) * free.length) + (v.meal || 0)) % free.length] : null;
       if (s) {
-        const tSeat = Math.hypot(s.x - C.fx, s.y - C.fy) / SPEED * 1000, end = Math.min(go + SIT_MS, S.until - tOut - tSeat - 6e4);
+        const tSeat = (s.way ? s.way.len : Math.hypot(s.x - C.fx, s.y - C.fy)) / SPEED * 1000, end = Math.min(go + SIT_MS, S.until - tOut - tSeat - 6e4);
         if (end > go + tSeat + 6e4) {
-          const tx = Math.floor(s.x + Math.sin(s.yaw) * 0.8), ty = Math.floor(s.y + Math.cos(s.yaw) * 0.8), table = TABLES.has(parsePlaced(w.at('placed', tx, ty) || '')[0]);
-          seat = { tSeat, until: end, spot: makeSpot({ key: `bizseat:${s.tile}`, kind: 'shopping', goal: 'shopping', node, via: [[s.x - Math.sin(s.yaw) * 0.04, s.y - Math.cos(s.yaw) * 0.04]], yaw: s.yaw, pose: { kind: 'sit', yaw: s.yaw, h: SEATS[s.id] }, tile: xyOf(s.tile), meal: table, biz: key }) };
+          const tx = Math.floor(s.x + Math.sin(s.yaw) * 0.8), ty = Math.floor(s.y + Math.cos(s.yaw) * 0.8), table = TABLES.has(parsePlaced((s.way ? w.upper : w).at('placed', tx, ty) || '')[0]);
+          seat = { tSeat, way: s.way || null, until: end, spot: makeSpot({ key: `bizseat:${s.tile}`, kind: 'shopping', goal: 'shopping', node, via: [[s.x - Math.sin(s.yaw) * 0.04, s.y - Math.cos(s.yaw) * 0.04]], yaw: s.yaw, pose: { kind: 'sit', yaw: s.yaw, h: SEATS[s.id] }, tile: xyOf(s.tile), meal: table, biz: key, ...(s.way ? { z: UP_H, up: true } : {}) }) };
           go = end + tSeat;
         }
       }
@@ -601,6 +621,9 @@ export class Business {
     if (ms < (Q ? e.paid : e.go)) return still(e.spot);
     if (Q && ms < e.go) {
       const line = (a, b, d) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = Math.min(1, d / L); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: (b.x - a.x) / L, dy: (b.y - a.y) / L, spot: e.seat.spot, moving: true, yaw: null, trip: e }; };
+      // (up to a seat on the upper floor, and down again: upSeats)
+      if (Q.way && ms < e.paid + Q.tSeat) return walk(Q.way, (ms - e.paid) / 1000 * SPEED, Q.spot);
+      if (Q.way && ms >= Q.until) { const r = walk(Q.way, Q.way.len - (ms - Q.until) / 1000 * SPEED, Q.spot); r.dx = -r.dx; r.dy = -r.dy; return r; }
       if (ms < e.paid + Q.tSeat) return line(e.spot, Q.spot, (ms - e.paid) / 1000 * SPEED);
       if (ms < Q.until) return still(Q.spot);
       return line(Q.spot, e.spot, (ms - Q.until) / 1000 * SPEED);

@@ -16,6 +16,8 @@
 // counts too (world.upper). Its lease is keyed by the board's tile ('b<x>,<y>') and keeps the house's box (box: [x0, y0, x1, y1]);
 // take the board down while it is let and the tenant has a week's notice.
 // Playing together each roof is noted as whose it is (scenes.js roofNote): one of somebody else's (not your couple's) is not let.
+// So are its walls and doors (wallNote): with more than half of them somebody else's, it is not let either (those with no note,
+// from before or built alone, count as yours).
 // Its tenant is somebody you see (a Person, never saved, made again the same from the lease: only within TENANT_R of you, one a
 // lease): in the evening and at night at home, by the bed or the table; by day out, at the nearest road (or towards the village,
 // or a few steps out of the door). E on them, a word; a knock at the door, an answer (in, in the evening: they open and ask you
@@ -619,13 +621,26 @@ export class RentOut {
       }
     }
     const o = { k: builtKey(sx, sy), x0: x0 - 1, y0: y0 - 1, x1: x1 + 2, y1: y1 + 2, built: true, sign: [sx, sy] };
+    if (this.othersWalls(o, seen)) return no('rentout.sign_others');
     if (this.taken(o)) return no('rentout.sign_taken');
     return o;
   }
   // Was this roof put by somebody else, not your couple? (scenes.js roofNote; on a plot of yours, what stands there is yours)
-  othersRoof(x, y) {
-    const w = this.game.world, by = w.ownAt('roofBy', x, y);
+  othersRoof(x, y, f = 'roofBy') {
+    const w = this.game.world, by = w.ownAt(f, x, y);
     return typeof by === 'string' && by !== me() && !areCouple(this.game.family?.v, by, me()) && w.lotGate?.(x, y) !== 'own';
+  }
+  // Are more than half of its walls and doors (under its roof, seen, or against it) somebody else's?
+  othersWalls(o, seen) {
+    const w = this.game.world;
+    let all = 0, theirs = 0;
+    for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) {
+      const v = w.ownAt('placed', x, y), kind = v && PIECES[parsePlaced(v)[0]]?.kind;
+      if ((kind !== 'wall' && kind !== 'door') || !(seen.has(`${x},${y}`) || SIDES4.some(([a, b]) => seen.has(`${x + a},${y + b}`)))) continue;
+      all++;
+      if (this.othersRoof(x, y, 'wallBy')) theirs++;
+    }
+    return theirs * 2 > all;
   }
   // (the console, the tests) The leases
   list() { return [...this.leases.values()].map(({ who, o, sp, ...r }) => r); }

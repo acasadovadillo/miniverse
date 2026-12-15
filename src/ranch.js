@@ -326,11 +326,11 @@ export class Ranch {
 
   // ---------- casas, puertas y silos ----------
   // Lo colocado en el mundo de un tipo: [{ tile, d (su trozo), k }]
-  placed(kind) {
+  placed(kind, layer = 'placed') {   // (layer 'up_placed': those up on an upper floor)
     const out = [];
     for (const [ck, d] of this.world.deltas) {
       if (ck.startsWith('u:')) continue;
-      for (const [k, raw] of Object.entries(d.placed || {})) if (raw.split('@')[0] === kind) out.push({ tile: k.split(',').map(Number), d, k });
+      for (const [k, raw] of Object.entries(d[layer] || {})) if (raw.split('@')[0] === kind) out.push({ tile: k.split(',').map(Number), d, k });
     }
     return out;
   }

@@ -7175,7 +7175,7 @@
  "item.ice_box": "Icebox",
  "item.ice_box.desc": "A cupboard with thick walls packed with fibre: food keeps in it twice as long as in a room, and four times as long while there is ice in it. It holds 18 stacks.",
  "item.wash_tub": "Wash tub",
- "item.wash_tub.desc": "To wash yourself and your clothes at home, with no river or pipes: fill it with the watering can. A full tub is enough for two washes.",
+ "item.wash_tub.desc": "To wash yourself and your clothes at home, with no river or pipes: fill it with the watering can, or let the rain do it outdoors. A full tub is enough for two washes.",
  "ice.melted": "The ice has melted",
  "spoil.ice.old": "Melting",
  "spoil.ice.rotten": "Melted",
@@ -7302,5 +7302,13 @@
  "item.comoda": "Chest of drawers",
  "item.horno": "Furnace",
  "item.alambique": "Still",
- "item.noria": "Waterwheel"
+ "item.noria": "Waterwheel",
+ "notary.sell_plot": "Sell a bare plot back",
+ "notary.plot_which": "Which plot do you want to give up? Each comes with what you'd get for it.",
+ "notary.plot_busy": "A plot is only taken back clear: nothing built, planted, dug or left on it. Clear it and come back.",
+ "notary.plot_offer": "For your {w} × {h} plot you'd get {n} coins: what you paid, less five percent and the signing fee. It would go up for sale again. Shall we sign?",
+ "notary.plot_yes": "Sell it for {n} coins",
+ "notary.plot_sent": "The sale is on its way to the register: the {n} coins will be yours as soon as it's entered.",
+ "notary.plot_paid": "Plot sold back: {n} coins for you. It's for sale again.",
+ "notary.plot_failed": "The plot couldn't be sold back after all: it's still yours and nothing was paid."
 }
