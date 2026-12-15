@@ -7140,5 +7140,9 @@
  "shop.sold": "+{n} coins",
  "shop.rotten": "Gone off: nobody buys it",
  "needs.canteen.dirty": "unboiled, dirty water",
- "needs.drink_puddle": "Drink from the puddle"
+ "needs.drink_puddle": "Drink from the puddle",
+ "carry.butcher_knife": "Butcher it with the knife",
+ "carry.butcher_hand": "Butcher it by hand (slow, less meat)",
+ "bounty.outlaw.cut": "Cut {name}'s rope and let them go",
+ "bounty.cut": "You cut {name} loose: the bounty is lost."
 }

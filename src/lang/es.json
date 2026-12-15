@@ -7491,5 +7491,9 @@
  "shop.sold": "+{n} monedas",
  "shop.rotten": "Echado a perder: nadie lo compra",
  "needs.canteen.dirty": "agua sin hervir, sucia",
- "needs.drink_puddle": "Beber del charco"
+ "needs.drink_puddle": "Beber del charco",
+ "carry.butcher_knife": "Despiezarla con el cuchillo",
+ "carry.butcher_hand": "Despiezarla a mano (lento, menos carne)",
+ "bounty.outlaw.cut": "Cortarle la cuerda a {name} y soltarlo",
+ "bounty.cut": "Has soltado a {name}: adiós a la recompensa."
 }
