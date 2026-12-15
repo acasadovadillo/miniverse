@@ -8912,5 +8912,7 @@
  "item.plaza_fountain.g": "f",
  "item.plaza_fountain.desc": "Un pilón redondo de piedra caliza con su taza y su chorro de agua. Ocupa tres casillas por tres.",
  "save.parts.broken": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto la copia completa más reciente, de {when}. No se pierde nada más.",
- "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior."
+ "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior.",
+ "map.zoom.planet": "Planeta",
+ "map.globe.turn": "Girar el planeta"
 }

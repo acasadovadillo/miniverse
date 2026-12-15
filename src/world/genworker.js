@@ -11,6 +11,7 @@ import { blockHeights, blockNormals, blockShore, shoreBiome, blockColors, paintP
 import { openGroundCache } from './groundcache.js';
 import { rasterTile, TILE } from './contact.js';
 import { satPixels, thumbPixels, satHeights, satTrees, SAT_N } from './satpixels.js';
+import { globeStart, globeRows } from './globepixels.js';
 import { opcion, apagada } from '../opciones.js';
 
 // (?relieve=0 en la dirección del hilo: sin guardar nada; ?relieve-max=N: cuántos bloques como mucho. Ver terrain.js y
@@ -22,8 +23,8 @@ const queue = [];   // trabajos pendientes: { t: 'block' | 'paint' | …, id, pr
 // (a igual prioridad, primero la forma, luego la pintura y luego lo demás: terrain.js da a los bloques que hacen falta
 // para empezar a jugar una prioridad menor que la de cualquier pintura)
 // (the maps' pictures, sat and thumb, last of all: terrain.js askMap also gives them a pri behind any other)
-// (and what the 3D map stands on, satmesh and sattrees: satpixels.js)
-const RANK = { block: 0, paint: 1, ao: 2, lines: 2, satmesh: 3, sat: 4, thumb: 4, sattrees: 5 };
+// (and what the 3D map stands on, satmesh and sattrees: satpixels.js; and the planet's pictures, globe: globepixels.js, GLOBE_MS at a time)
+const RANK = { block: 0, paint: 1, ao: 2, lines: 2, satmesh: 3, sat: 4, thumb: 4, sattrees: 5, globe: 6 }, GLOBE_MS = 20;
 const waiting = new Map(), reading = new Set(), gone = new Set();   // bloques esperando a la caché, los que se están leyendo y los quitados mientras
 const stats = { calc: 0, msCalc: 0, hits: 0, msHit: 0 };
 let pumping = false, batching = false;
@@ -133,6 +134,11 @@ function step() {
     } else if (m.t === 'satmesh' || m.t === 'sattrees') {
       const t0 = performance.now(), data = m.t === 'satmesh' ? satHeights(gen, m) : satTrees(gen, m.cx, m.cy, m.season, { gone: m.gone && new Set(m.gone), clear: m.clear });
       postMessage({ t: m.t, id: m.id, ms: performance.now() - t0, data }, [data.buffer]);
+    } else if (m.t === 'globe') {
+      const t0 = performance.now(), done = globeRows(gen, (m.J ||= globeStart(m)), GLOBE_MS);
+      m.ms = (m.ms || 0) + performance.now() - t0;
+      if (!done) queue.push(m);
+      else postMessage({ t: 'globe', id: m.id, ms: m.ms, data: m.J.out }, [m.J.out.buffer]);
     } else if (m.t === 'lines') {
       // The roads ahead (roads.js), worked out a thing at a time, for the game not to have to
       if (gen.roads?.warm(m.x, m.y, m.r)) queue.push(m);

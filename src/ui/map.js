@@ -10,7 +10,7 @@
 // is ui/minimap.js, which uses the pictures, the overlay and the drawing of the route of this file. game.js sets map.game.
 import { CHUNK } from '../world/gen.js';
 import { BIOMES, B } from '../world/biomes.js';
-import { HALF, nearX, wrapIndex, wrapX } from '../world/planet.js';
+import { HALF, NORTH, SOUTH, nearX, wrapIndex, wrapX } from '../world/planet.js';
 import { KIND } from '../world/routegrid.js';
 import { t, getLang } from '../i18n.js';
 import { SatTiles } from './sattiles.js';
@@ -23,6 +23,7 @@ import { sprite } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { Settings } from '../settings.js';
 import { Map3D, MAP3D } from '../three/map3d.js';
+import { Globe3D, GLOBE } from '../three/globe3d.js';
 import { surveyRelief } from '../reliefmap.js';
 
 const $ = id => document.getElementById(id);
@@ -41,6 +42,7 @@ const BIG_D = 22, PERSON_D = 14, SMALL_D = 17;   // (a blip's disc, a neighbour'
 const NAMES_FROM = 2, NEAR_NAMES_FROM = 4, PEOPLE_FROM = 6, ROOFS_FROM = 8;   // (px per tile from which names show: of places, of houses and shops, of neighbours; and the roofs, drawn sharp)
 const FAR_NAMES = new Set(['home', 'route', 'partner', 'mark', 'goal']), NEAR_NAMES = new Set(['house', 'shop']);
 const SPOT_FONT = '600 14px Barlow, system-ui, sans-serif';
+const UNDER_S = 1.2, GLOBE_WAIT_S = 8;   // (s at most the flat map is painted under the globe before it shows again; waiting for the globe's first picture)
 const ARRIVE_S = 0.12, IDLE_S = 1.2;   // (s between two drawings as pictures arrive; with nothing new, what dug ground filled with water may have changed)
 const still = () => Settings.v.motion === 'reduced' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -97,6 +99,10 @@ export class MapView {
     this.yaw = 0; this.tilt = 0;   // (3D: towards where the top of the screen looks, 0: north, clockwise; 0: straight from above, 1: at a slant)
     this.turning = null; this.tilting = null;
     this.relief = null;          // (the 3D view, three/map3d.js: made the first time it is wanted)
+    this.globe = null;           // (the planet from space, three/globe3d.js: past the widest step with the whole map shown, game.mapAll; made the first time)
+    this.toGlobe = null;         // (asked to go to it: { sx, sy, t0 }, until it is ready)
+    this.landing = 0;            // (since when it is back at the flat map's scale, the flat map being painted under it; 0: it is not)
+    this.globeAt = 0;            // (its last frame)
     this.pan = { x: 0, y: 0 };   // cuánto se ha movido el mapa grande desde el jugador, en casillas
     this.labels = [];            // los nombres que se han podido poner en el último dibujo
     this.people = [];            // los vecinos que están fuera: { x, y, name }
@@ -156,6 +162,45 @@ export class MapView {
   // Is it wanted: close enough, and not turned off with V (kept in the settings)
   get wantsSolid() { return this.canSolid && this.step >= SOLID && !Settings.v.mapFlat; }
   get solid() { return !!this.relief?.on && this.game.mode === 'map'; }   // (is it what is seen now)
+  // ---------- the globe ----------
+  get canGlobe() { const G = this.game; return GLOBE && !!G?.mapAll && G.mode === 'map' && G.scene?.kind !== 'grid' && this.tiles.ready && !this.globe?.broken && !G.view3d.prep; }
+  // Is there anything nearer, or farther, than this
+  get canIn() { return !!this.globe?.on || this.step < LADDER.length - 1; }
+  get canOut() { return this.globe?.on ? this.globe.canOut : this.step > 0 || this.canGlobe; }
+  // True: the globe is what is seen, and nothing else has to be drawn. It comes from the flat map at its widest step and goes back to
+  // it, each time with the same picture (a photo of the flat map; and the flat map painted under the globe before it goes)
+  drawGlobe(gen, explored, w, h) {
+    const T = this.toGlobe, can = this.canGlobe;
+    if (!this.globe?.on) {
+      this.landing = 0;
+      if (!can || this.step > 0) { this.toGlobe = null; return false; }
+      const D = (this.globe ||= new Globe3D(this)), ready = D.prepare(gen);
+      if (!T || this.zooming || this.solid) return false;
+      if (!ready) { if (this.now - T.t0 > GLOBE_WAIT_S) this.toGlobe = null; return false; }
+      const c = this.big, me = this.me, cx = me[0] + this.pan.x, cy = me[1] + this.pan.y;
+      this.toGlobe = null; this.flying = null;
+      if (c.width > 1) this.drawFlat(c.getContext('2d'), gen, explored, cx, cy, c.width / w, w, h, true);
+      D.enter(cx, cy, this.px, c.width > 1 ? c : null);
+      D.zoomAt(-1, T.sx, T.sy);
+    }
+    const D = this.globe, dt = this.globeAt ? this.now - this.globeAt : 0;
+    this.globeAt = this.now;
+    const far = D.draw(Math.max(0, dt), w, h), at = D.leave();
+    this.pan.x = nearX(at.x, this.me[0]) - this.me[0]; this.pan.y = at.y - this.me[1];
+    this.center = [this.me[0] + this.pan.x, at.y];
+    if (!D.on) { this.globeAt = 0; this.bigKey = ''; return false; }
+    if (!can) { D.hide(); this.globeAt = 0; this.bigKey = ''; return false; }
+    if (far) {
+      this.landing = 0;
+      this.relief?.rest(this.now);
+      if (D.settled && this.big.width > 1) { this.ground.free(); this.big.width = this.big.height = 1; this.bigKey = ''; }
+      return true;
+    }
+    this.landing ||= this.now;
+    if (this.now - this.landing > UNDER_S || (this.now - this.landing > 0.15 && !this.ground.busy && !this.tiles.wanted.size && !this.tiles.flying.size)) this.land();
+    return false;
+  }
+  land() { this.globe.hide(); this.globeAt = this.landing = 0; }
   // V: with relief, or flat. Turning: a step of 45° (Z, C), or north up again (d: 0)
   setFlat(v) { if (!this.canSolid || this.step < SOLID) return false; Settings.set('mapFlat', !!v); return true; }
   turn(d) {
@@ -183,6 +228,7 @@ export class MapView {
   // Mueve el mapa grande lo que se ha arrastrado o pulsado, en píxeles de pantalla (from, to: where the pointer was and is, so that
   // in 3D what is held stays under it)
   scroll(dx, dy, from = null, to = null) {
+    if (this.globe?.on) { this.globe.drag(dx, dy, from, to); return; }
     this.flying = null;
     const held = from && this.solid ? this.relief.drag(from, to) : null, [x, y] = held || this.across(dx, dy);
     this.pan.x += x; this.pan.y += y;
@@ -190,8 +236,11 @@ export class MapView {
   }
   // Acercar o alejar dejando quieto lo que hay en el punto (sx, sy) de la pantalla (si no se dice, el centro)
   zoomAt(d, sx = innerWidth / 2, sy = innerHeight / 2) {
+    if (this.globe?.on) { if (!this.landing || d < 0) return this.globe.zoomAt(d, sx, sy); this.land(); }
     const to = clamp(this.step + Math.sign(d), 0, LADDER.length - 1);
+    if (d < 0 && to === this.step && this.canGlobe) { if (this.toGlobe) return false; this.toGlobe = { sx, sy, t0: performance.now() / 1000 }; return true; }
     if (to === this.step) return false;
+    this.toGlobe = null;
     this.flying = null;
     this.step = to;
     // (vx, vy: from the middle to what is under that point, in px: what does not move while the scale changes)
@@ -203,6 +252,7 @@ export class MapView {
   // The middle goes to (x, y), in a moment
   flyTo(x, y) {
     if (!this.me) return;
+    if (this.globe?.on) { this.globe.flyTo(x, y); return; }
     this.endZoom();
     this.flying = { x0: this.pan.x, y0: this.pan.y, x1: nearX(x, this.me[0]) - this.me[0], y1: y - this.me[1], t0: performance.now() / 1000 };
     if (still()) this.ease();
@@ -245,6 +295,7 @@ export class MapView {
     this.endZoom(); this.flying = null; this.ground.free(); this.bigKey = ''; this.hits = []; this.big.width = this.big.height = 1;
     this.yaw = this.tilt = 0; this.turning = this.tilting = null;
     this.relief?.close();
+    this.globe?.dispose(); this.toGlobe = null; this.landing = this.globeAt = 0;
   }
 
   // Lo cavado que se ha llenado de agua (las miniaturas son del mundo y no lo tienen): una casilla de agua encima, de las de
@@ -264,6 +315,7 @@ export class MapView {
   // last drawn (null before the first drawing)
   toWorld(sx, sy, w = innerWidth, h = innerHeight) {
     if (!this.center) return null;
+    if (this.globe?.on) return this.globe.pick(sx, sy);
     if (this.solid) return this.relief.pick(sx, sy);
     return [wrapX(this.center[0] + (sx - w / 2) / this.tile), this.center[1] + (sy - h / 2) / this.tile];
   }
@@ -287,6 +339,7 @@ export class MapView {
     const R = this.route, stamp = R ? `${R.version}:${R.pinsVersion}:${R.state}` : '';
     if (this.game) blips.refresh(this.game, this.now, stamp !== this.stamp || this.people !== this.seenPeople);
     this.stamp = stamp; this.seenPeople = this.people;
+    if (this.drawGlobe(gen, explored, w, h)) { this.screen?.frame(); return; }
     this.keepIn(explored, px, py);
     const cx = px + this.pan.x, cy = py + this.pan.y;
     this.center = [cx, cy];
@@ -331,6 +384,7 @@ export class MapView {
   // (el límite, contando con que lo explorado puede estar al otro lado de la costura del planeta: si el jugador queda fuera de la
   // caja, no se limita)
   keepIn(explored, px, py) {
+    if (this.game?.mapAll) { this.pan.y = clamp(this.pan.y, NORTH - py, SOUTH - 1 - py); return; }   // (the whole planet, from pole to pole and all the way round)
     const b = this.bounds(explored);
     let x0 = b.x0, x1 = b.x1, y0 = b.y0, y1 = b.y1;
     if (px < x0 - CHUNK || px > x1 + CHUNK || (x0 <= -HALF && x1 >= HALF)) { x0 = -Infinity; x1 = Infinity; }   // (explored on both sides of the seam: it goes on round the planet)
@@ -342,8 +396,8 @@ export class MapView {
       this.pan.x = x; this.pan.y = y;
     }
   }
-  // Lo explorado en plano, con cada trozo en su sitio, y encima lo que tiene nombre
-  drawFlat(g, gen, explored, cx, cy, r, w, h) {
+  // Lo explorado en plano, con cada trozo en su sitio, y encima lo que tiene nombre (bare: without the route nor the marks)
+  drawFlat(g, gen, explored, cx, cy, r, w, h, bare = false) {
     const a = this.px, Z = this.zooming, me = this.me;
     g.setTransform(r, 0, 0, r, 0, 0);
     g.fillStyle = FOG;
@@ -357,6 +411,7 @@ export class MapView {
     // The village's land washed and your plot's edge (landmask.js): what is free to build is the rest
     { const L = landPicture(); g.setTransform(r * a, 0, 0, r * a, r * (w / 2 + a * (nearX(L.x0, cx) - cx)), r * (h / 2 + a * (L.y0 - cy))); drawLand(g, explored); }
     g.setTransform(r, 0, 0, r, 0, 0);
+    if (bare) { this.bigKey = ''; return; }
     // The marked route: from where you are on it to the pin (the pin goes with the spots, for its label)
     const R = this.route;
     if (R?.dbgCells?.length) {   // (?ruta=ver: the tiles the last search expanded)
