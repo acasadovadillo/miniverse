@@ -127,6 +127,12 @@ function legs(m, a, live, walk) {
     for (let s = 1; s >= -1; s -= 2) { SH.set(s * 0.043, 0.018, 0); LE.set(-0.35 * kick, s * (0.3 - 0.2 * kick), 0); limb(m.frogLeg, 'frogLeg'); }
     return;
   }
+  if (k === 'seal' && a.sea) {   // (swimming: the fore flippers stroke in turn, a few strokes and then a glide; spread wider, to steer)
+    const amp = live ? 0.12 + 0.6 * Math.max(0, Math.sin(a.ph * 0.23)) : 0;
+    LS.set(1, 1, 1);
+    for (let s = 1; s >= -1; s -= 2) { SH.set(s * 0.2, 0.12, 0.27); LE.set(Math.sin(a.ph + (s > 0 ? 0 : Math.PI)) * amp, 0, s * 0.95); limb(m.sealFlipper, 'sealFlipper'); }
+    return;
+  }
   if (k === 'seal') {   // (both fore flippers push together at each hitch; on the dash for the water it slides, the claws pulling in turn)
     const slide = a.st === 'run' && a.wet;
     LS.set(1, 1, 1);
@@ -146,6 +152,11 @@ export function reptileDraw(m, a, x, ground, d) {
     // (a frog tips its nose up as it springs; a seal rocks fore and aft as it humps along, bunching and stretching)
     const pitch = !walk ? 0 : k === 'frog' ? -0.3 * Math.max(0, Math.sin(a.ph * 2)) : k === 'seal' && !slide ? -0.09 * Math.sin(a.ph * 2) : 0;
     P.set(x, ground + a.z + bob, a.y); EB.set(pitch, a.yaw, walk ? Math.sin(a.ph * 2) * (ROLL[k] || 0) : 0); Q.setFromEuler(EB);
+    if (k === 'seal' && a.sea) {   // (in the water, reptiles.js swim: it rocks on the top, or goes down nose first; the hind end sculls)
+      const w = live ? 1 : 0;
+      P.y += w * Math.sin(a.ph * 0.4) * 0.012;
+      EB.set(a.pitch, a.yaw + w * 0.05 * Math.sin(a.ph), w * 0.05 * Math.sin(a.ph * 0.5)); Q.setFromEuler(EB);
+    }
     S.set(1, k === 'scorpion' && a.st === 'guard' ? 1.15 : 1, k === 'seal' && walk && !slide ? 1 - 0.05 * h : 1);   // (the tail up a little more)
     if (put(m[k], k) && LEGGED[k]) legs(m, a, live, walk);
     return;

@@ -33,7 +33,7 @@ export const REPTILES = {
     fear: 1.5, creep: 0.7, walk: 0.25, run: 0.7, runTo: [0.6, 1.2], rest: [3, 9], r: 0.06, guard: true,
     tread: 0.35, harm: { p: 0.2, wound: 'puncture', dmg: 0.6, zones: ['foot_l', 'foot_r'], msg: 'reptiles.scorpion.stung' } },
   // (2026-12-14: the biomes that had none, on the same walk) roam: m of a stroll; gait: how fast its step cycles (per m/s);
-  // dive: startled near the water it makes for it and slips in (gone; snort: with a snort); call/callR/callAt: a voice now and then (audio.js
+  // dive: startled near the water it makes for it and slips in (gone, unless it has a swim; snort: with a snort); call/callR/callAt: a voice now and then (audio.js
   // VOICES: voice, else the kind), at those local hours only; hp, game, drops: as fauna2's rabbit (taken: the line shown, box:
 // [half width, height] of what an arrow hits, m); carcass: the prey (hunt.js PREY) whose carcass it leaves, carry.js hunted
   //  · Common frogs by the swamp's pools: they sit, hop a little and plop into the water when you come; they croak at night.
@@ -41,9 +41,12 @@ export const REPTILES = {
     fear: 3, creep: 1.2, walk: 0.15, run: 1.6, runTo: [1, 2.5], rest: [4, 14], r: 0.05, gait: 6, dive: true, call: [5, 15], callR: 30, callAt: [19, 7],
     hp: 1, game: true, drops: [], taken: 'reptiles.frog.taken', box: [0.1, 0.1] },
   //  · Ringed seals hauled out on the ice (or the snowy shore) beside open water: they lie still for long; startled, they
-  //    hump to the edge and slide in. A low moan or a snort now and then.
+  //    hump to the edge and slide in. A low moan or a snort now and then. swim: in the water it stays (Crawl.swim): v/dash/under,
+  //    its speeds (m/s: at the top, scared, dived); deep: how far down it dives, sink: the least worth diving, least: the water it
+  //    keeps to (m); stay/up/down: s in the water, at the top and under; fear/creep: as above, from the water; far: m from where it went in
   seal: { mode: 'crawl', biomes: [B.ICE, B.SNOW], shore: 5, hours: [0, 24], max: 3, group: [1, 3], near: [25, 50], gone: 90,
-    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true, call: [25, 70], callR: 50,
+    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true,
+    swim: { v: 0.7, dash: 2.2, under: 1.4, deep: 2.2, sink: 0.8, least: 0.45, stay: [60, 150], up: [8, 25], down: [5, 14], fear: 9, creep: 5, far: 25 }, call: [25, 70], callR: 50,
     hp: 6, game: true, drops: [['seal_meat', 1, 3], ['seal_blubber', 2, 4], ['piel', 1, 1], ['hueso', 1, 1]], taken: 'reptiles.seal.taken', box: [0.45, 0.42] },
   //  · An arctic fox, alone, on the ice and the snowy tundra: it trots about nosing the snow and lopes off if you come near.
   arctic_fox: { mode: 'crawl', biomes: [B.ICE, B.SNOW], hours: [0, 24], max: 1, group: [1, 1], near: [20, 45], gone: 80,
@@ -61,6 +64,8 @@ const within = ([a, b]) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const child = p => !!(p && (p.kid || p.child || p.look?.child || p.look?.age === 'child'));
 const ROAM = [0.5, 2.5];   // (m: a stroll, unless the kind says otherwise)
+const HAUL = [B.ICE, B.SNOW, B.BEACH, B.ROCKY];   // (where a seal hauls out)
+const clamp = (v, m) => Math.max(-m, Math.min(m, v));
 const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 
 export class Crawl {
@@ -93,7 +98,8 @@ export class Crawl {
     if (K.night && d > 25 && !this.night(K)) return true;
     if (a.cd > 0) a.cd -= dt;
     if (a.hissT > 0) a.hissT -= dt;
-    if (K.call && (a.cry -= dt) <= 0) { a.cry = within(K.call); if (!K.callAt || inHours(this.game.days?.localHour ?? 12, K.callAt)) this.call(a, p, K, false); }
+    if (K.call && (a.cry -= dt) <= 0) { a.cry = within(K.call); if (a.st !== 'dive' && (!K.callAt || inHours(this.game.days?.localHour ?? 12, K.callAt))) this.call(a, p, K, false); }
+    if (a.sea) { this.swim(a, dt, who, q, d, p, K); return false; }
     const near = !!q && d < (q.crouch ? K.creep : K.fear);
     if (a.st === 'hide') {   // (dug into the sand: it comes out when nobody is near)
       a.z = Math.max(-0.045, a.z - dt * 0.12);
@@ -127,7 +133,7 @@ export class Crawl {
     a.yaw = Math.atan2(dx, dy) + (K.sideways ? Math.PI / 2 : 0);   // (a crab goes sideways)
     const tile = Math.floor(nx) !== Math.floor(a.x) || Math.floor(ny) !== Math.floor(a.y);
     if (tile && !F.free(nx, ny, K.r)) {
-      if (run && a.wet && F.world.water(nx, ny)) { this.splash(a, p, K); return true; }   // (into the water: gone)
+      if (run && a.wet && F.world.water(nx, ny)) { this.splash(a, p, K); if (!K.swim) return true; this.enter(a, nx, ny, K); return false; }   // (into the water: gone, or swimming)
       if (run) this.stop(a, K); else { a.st = 'rest'; a.wait = within(K.rest); } return false; }
     a.x = nx; a.y = ny;
     return false;
@@ -138,7 +144,7 @@ export class Crawl {
     if (K.hide) { a.st = 'hide'; a.wait = within(K.hide); } else { a.st = 'rest'; a.wait = within(K.rest); }
   }
   // Hit but not down (fauna2.js shot): a diver makes for the water, the rest run from whoever shot it
-  hit(a, q, K) { if (!K.dive || !this.toWater(a, K)) this.flee(a, q, K); }
+  hit(a, q, K) { if (a.sea) this.bolt(a, q); else if (!K.dive || !this.toWater(a, K)) this.flee(a, q, K); }
   flee(a, q, K, slow = 0) {
     let ang = (q ? Math.atan2(a.y - q.y, dxOf(a.x, q.x)) : Math.random() * 6.28) + (Math.random() - 0.5) * 0.8;
     const r = within(K.runTo);
@@ -150,20 +156,107 @@ export class Crawl {
   }
   // A diver's dash for the water near (frogs, seals): the nearest open water within its shore, false if there is none
   toWater(a, K) {
-    const w = this.F.world;
-    for (let d = 1; d <= K.shore; d++) for (let i = 0; i < 8; i++) {
+    const w = this.F.world, R = K.shore + (K.swim ? 4 : 0);   // (a swimmer: water deep enough to swim in)
+    for (let d = 1; d <= R; d++) for (let i = 0; i < 8; i++) {
       const ang = i * Math.PI / 4, x = wrapX(a.x + Math.cos(ang) * d), y = a.y + Math.sin(ang) * d;
-      if (!w.water(x, y)) continue;
+      if (!w.water(x, y) || (K.swim && !this.sea(x, y, K.swim.least))) continue;
       a.tx = wrapX(a.x + Math.cos(ang) * (d + 1)); a.ty = a.y + Math.sin(ang) * (d + 1);
       a.st = 'run'; a.slow = 0; a.wet = 1; a.run = (d + 1) / K.run + 1;
       return true;
     }
     return false;
   }
+  // ---------- in the water (a seal) ----------
+  // The same record, marked sea: st 'swim' (at the top, only its back and head out: z 0, three/engine.js groundY being 0.3 m
+  // under the water there), 'dive' (z down to -deep) and 'out' (making for a place to haul out, tx, ty). h: where it heads,
+  // yaw following; wait: s to the next change; stay: s before it wants out; dep: the water's depth there (looked at per tile)
+  enter(a, x, y, K) {
+    a.hx = a.x; a.hy = a.y;   // (the edge it left: it keeps near, and may come back out there)
+    a.x = x; a.y = y; a.sea = 1; a.st = 'swim'; a.slow = a.wet = a.z = a.pitch = a.look = a.blow = a.wake = 0;
+    a.h = a.yaw; a.sp = K.run; a.fast = 4; a.wait = within([1.5, 4]); a.stay = within(K.swim.stay); a.dep = this.F.world.waterDepth(x, y);
+  }
+  // Whether it can swim at (x, y): open water of the world's (not dug, nothing built over it) at least so deep
+  sea(x, y, least) {
+    const w = this.F.world;
+    return !!w.natWater(x, y) && w.digH(Math.floor(x), Math.floor(y)) === null && !this.game.wildlife?.built?.(x, y, 0) && (!least || w.waterDepth(x, y) >= least);
+  }
+  // Scared or hit in the water: off away from q, fast, and under as soon as it is deep enough
+  bolt(a, q) {
+    if (q) a.h = Math.atan2(dxOf(a.x, q.x), a.y - q.y);
+    a.fast = 4; a.stay = Math.max(a.stay, 25); a.look = 0;
+    if (a.st !== 'dive') { a.st = 'swim'; a.wait = 0; } else a.wait = Math.max(a.wait, 4);
+  }
+  swim(a, dt, who, q, d, p, K) {
+    const S = K.swim, F = this.F, low = Math.max(0, Math.min(S.deep, a.dep - 0.4)), seen = p && distOf(p.x, p.y, a.x, a.y) < 45;
+    a.stay -= dt; a.wait -= dt; a.look -= dt;
+    if (a.fast > 0) a.fast -= dt;
+    if (q && a.st !== 'dive' && (a.fast <= 0 || a.st === 'out') && d < (q.crouch ? S.creep : S.fear)) this.bolt(a, q);
+    if (a.wait <= 0) {
+      if (a.st === 'dive') { a.st = 'swim'; a.wait = within(S.up); a.blow = 1; }
+      else if (a.st === 'out') { a.st = 'swim'; a.wait = 2; a.stay = 10; }   // (it did not get there: another try later)
+      else if (low >= S.sink) { a.st = 'dive'; a.wait = within(S.down); if (seen) this.ripple(a, 1.1, 0.5); }
+      else a.wait = 1;   // (too shallow to dive)
+    }
+    // (down and up, the nose first; as it comes up, its breath)
+    const vz = clamp(((a.st === 'dive' ? -low : 0) - a.z) * 1.5, 0.8);
+    a.z = Math.min(0, a.z + vz * dt);
+    a.pitch += (-0.06 - vz * 0.7 - a.pitch) * Math.min(1, dt * 3);
+    if (a.blow && a.z > -0.12) { a.blow = 0; if (seen) this.ripple(a, 1.1, 0.5); this.call(a, p, K, true); }
+    if (seen && a.z > -0.12 && (a.wake -= dt) <= 0) { a.wake = 1.6; this.ripple(a, 0.8, 0.25); }
+    // (where to: wandering about near where it went in, turning off from the land and the shallows; or out)
+    if (a.look <= 0) {
+      a.look = 0.5;
+      if (a.st === 'swim' && a.stay <= 0) this.haul(a, K, who);
+      if (a.st === 'out') a.h = Math.atan2(dxOf(a.tx, a.x), a.ty - a.y);
+      else {
+        if (a.fast <= 0) { if (distOf(a.hx, a.hy, a.x, a.y) > S.far) a.h = Math.atan2(dxOf(a.hx, a.x), a.hy - a.y); else a.h += (Math.random() - 0.5) * 0.6; }
+        this.steer(a, S);
+      }
+    }
+    let dh = a.h - a.yaw; dh -= Math.round(dh / (Math.PI * 2)) * Math.PI * 2;
+    a.yaw += clamp(dh, dt * (a.fast > 0 ? 2.5 : 1.2));
+    a.sp += ((a.fast > 0 ? S.dash : a.st === 'dive' ? S.under : S.v) - a.sp) * Math.min(1, dt * 1.5);
+    a.ph += dt * (2 + a.sp * 2);
+    const nx = wrapX(a.x + Math.sin(a.yaw) * a.sp * dt), ny = a.y + Math.cos(a.yaw) * a.sp * dt;
+    if (Math.floor(nx) !== Math.floor(a.x) || Math.floor(ny) !== Math.floor(a.y)) {
+      if (!this.sea(nx, ny, 0)) {
+        if (a.st === 'out' && F.free(nx, ny, K.r)) this.land(a, nx, ny, K, seen);
+        return;   // (against the edge: it turns, and goes on when the way is clear)
+      }
+      a.dep = Math.min(F.world.waterDepth(nx, ny), F.world.waterDepth(wrapX(nx + Math.sin(a.yaw) * 1.5), ny + Math.cos(a.yaw) * 1.5));   // (and just ahead: it rises with the bed)
+    }
+    a.x = nx; a.y = ny;
+  }
+  // Its heading, turned the least that has water to swim in ahead (a little pool: as far as it goes)
+  steer(a, S) {
+    for (let r = 2.5; r > 1; r -= 1.3) for (let i = 0; i < 8; i++) {
+      const h = a.h + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 4;
+      if (this.sea(wrapX(a.x + Math.sin(h) * r), a.y + Math.cos(h) * r, S.least)) { a.h = h; return; }
+    }
+    a.h += Math.PI / 2;
+  }
+  // Enough of the water: the nearest ice, snow, rock or beach with nobody about (else where it went in), or it waits a while
+  haul(a, K, who) {
+    const F = this.F, gap = K.fear + 3, a0 = Math.random() * 6.28;
+    a.stay = 15;
+    for (let d = 2; d <= 14; d += 1.5) for (let i = 0; i < 8; i++) {
+      const ang = a0 + i * Math.PI / 4, x = wrapX(a.x + Math.cos(ang) * d), y = a.y + Math.sin(ang) * d;
+      if (F.free(x, y, K.r + 0.2) && HAUL.includes(F.world.gen.biomeAt(x, y)) && F.far(x, y, gap, who)) { a.tx = x; a.ty = y; a.st = 'out'; a.wait = 40; return; }
+    }
+    if (F.far(a.hx, a.hy, gap, who)) { a.tx = a.hx; a.ty = a.hy; a.st = 'out'; a.wait = 60; }
+  }
+  // Up onto the edge at (x, y), and a little way in to lie down
+  land(a, x, y, K, seen) {
+    if (seen) { this.ripple(a, 1.2, 0.5); this.game.gather?.splash?.(a.x, a.y, 6); }
+    a.x = x; a.y = y; a.sea = a.z = a.pitch = 0; a.st = 'walk';
+    a.tx = wrapX(x + Math.sin(a.yaw) * 1.6); a.ty = y + Math.cos(a.yaw) * 1.6;
+  }
+  ripple(a, size, k) { this.game.view3d?.fx?.rippleAt?.(a.x, a.y, size, k); }
   // It slips into the water: a plop (a frog's) or a heavier splash (a seal's), heard near enough
   splash(a, p, K) {
     if (!p) return;
     const d = distOf(p.x, p.y, a.x, a.y);
+    if (K.swim && d < 45) { this.game.gather?.splash?.(a.x, a.y, 10, 1.2); this.ripple(a, 1.4, 0.6); }
     if (d < 20) Audio.noiseHit?.(K.r > 0.2 ? 900 : 2200, K.r > 0.2 ? 0.35 : 0.12, 0.2 * (1 - d / 20), 'lowpass');
   }
   // Its call, heard near enough (the panning as the wild ones': wildlife.js panOf)

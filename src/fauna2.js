@@ -264,7 +264,7 @@ export class Fauna2 {
     this.drop(i);
     // (an ibex leaves a wild goat's carcass, as the big game: carry.js; without the weight, its meat and hide as before)
     if (!K.carcass || !g.carry?.hunted?.(K.carcass, a.x, a.y)) g.gather?.spawnDrops({ x: a.x, y: a.y }, { drops: K.drops });
-    g.gather?.chips(a.x, a.y, 'dirt', 10);
+    if (a.sea) g.gather?.splash?.(a.x, a.y, 10, 1.2); else g.gather?.chips(a.x, a.y, 'dirt', 10);   // (a seal swimming: reptiles.js)
     g.gather?.float(t(K.taken || 'fauna2.rabbit.taken'), '#e8d8b0');
     g.skills?.gain('combate', 1);
     g.stats?.add('cazados', 1);
