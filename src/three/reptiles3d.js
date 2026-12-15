@@ -1,7 +1,9 @@
 // The crabs, snakes and scorpions of src/reptiles.js, drawn for three/fauna3d.js: instanced meshes painted by vertex (the
 // shared paint), one per shape. A snake is a chain of body segments laid along a wave behind its head, so it slithers: the
 // wave runs back along it as it goes, it is a tight S while it hisses, and it lies in loose curves at rest. Past FLAP the wave
-// stops. All composed in reused objects: no allocation per frame.
+// stops. The frog's hind legs, the seal's fore flippers and the fox's and ibex's legs are instances of their own, set on the body
+// each frame: a trot, a hop that kicks out and tucks, a hitch of both flippers (past FLAP they hold still). All composed in
+// reused objects: no allocation per frame.
 import * as THREE from 'three';
 import { mergeParts, paint } from './geo.js';
 
@@ -47,18 +49,22 @@ function frogGeo() {
   return mergeParts([ball(c, 0, 0.032, 0, -0.25, 0, 0, 0.036, 0.024, 0.055), ball('#a89c6a', 0, 0.022, 0.01, 0, 0, 0, 0.03, 0.014, 0.045),
     ball(d, 0.017, 0.05, 0.035, 0, 0, 0, 0.011), ball(d, -0.017, 0.05, 0.035, 0, 0, 0, 0.011),
     ball('#111', 0.019, 0.054, 0.039, 0, 0, 0, 0.006), ball('#111', -0.019, 0.054, 0.039, 0, 0, 0, 0.006),
-    ball(c, 0.034, 0.018, -0.03, 0, 0.3, 0, 0.016, 0.014, 0.042), ball(c, -0.034, 0.018, -0.03, 0, -0.3, 0, 0.016, 0.014, 0.042),
     stick(c, 0.005, 0.03, 0.022, 0.012, 0.035, 0, 0, 0.3), stick(c, 0.005, 0.03, -0.022, 0.012, 0.035, 0, 0, -0.3)]);
 }
+// One hind leg, folded back from the hip (0) along -z: the thigh and the long foot (drawn per frog: it tucks and kicks out)
+const frogLegGeo = () => mergeParts([ball('#6b6436', 0, 0, -0.03, 0, 0, 0, 0.016, 0.014, 0.042), ball('#4a4426', 0, -0.006, -0.068, 0, 0, 0, 0.01, 0.006, 0.02)]);
 // A ringed seal hauled out (about 1.3 m): grey, darker along the back, a round head, the flippers; facing +z, lying at 0
 function sealGeo() {
   const c = '#7d7d78', d = '#4c4c4a', fl = '#3e3e3c';
   return mergeParts([ball(c, 0, 0.19, 0, 0, 0, 0, 0.25, 0.19, 0.6), ball(d, 0, 0.26, -0.03, 0, 0, 0, 0.19, 0.1, 0.5),
     ball(c, 0, 0.27, 0.58, -0.2, 0, 0, 0.14, 0.13, 0.15), ball('#8c8a84', 0, 0.25, 0.71, 0, 0, 0, 0.075, 0.065, 0.065),
     ball('#111', 0.06, 0.31, 0.68, 0, 0, 0, 0.022), ball('#111', -0.06, 0.31, 0.68, 0, 0, 0, 0.022), ball('#222', 0, 0.26, 0.77, 0, 0, 0, 0.018),
-    ball(fl, 0.22, 0.08, 0.28, 0, 0, 0.5, 0.04, 0.025, 0.11), ball(fl, -0.22, 0.08, 0.28, 0, 0, -0.5, 0.04, 0.025, 0.11),
     ball(fl, 0.07, 0.1, -0.66, 0, 0.3, 0, 0.05, 0.02, 0.14), ball(fl, -0.07, 0.1, -0.66, 0, -0.3, 0, 0.05, 0.02, 0.14)]);
 }
+// One fore flipper, hanging from the shoulder (0): drawn per seal (it hitches the body along)
+const flipperGeo = () => paint(at(new THREE.SphereGeometry(1, 8, 6), 0, -0.04, 0.02, 0, 0, 0, 0.04, 0.025, 0.11), '#3e3e3c');
+// One leg hanging from the hip (0) down to the foot at -h: drawn per animal, it swings
+const legGeo = (c, r, h) => stick(c, r, h, 0, -h / 2, 0);
 // An arctic fox in its winter coat (about 0.55 m and a bushy tail): white, dark eyes and nose; facing +z, its feet at 0
 function arcticFoxGeo() {
   const c = '#ecebe6', d = '#d6d4cc';
@@ -67,8 +73,7 @@ function arcticFoxGeo() {
     ball('#151515', 0.032, 0.345, 0.31, 0, 0, 0, 0.009), ball('#151515', -0.032, 0.345, 0.31, 0, 0, 0, 0.009),
     ball(c, 0.04, 0.4, 0.23, 0, 0, 0.2, 0.026, 0.036, 0.012), ball(c, -0.04, 0.4, 0.23, 0, 0, -0.2, 0.026, 0.036, 0.012),
     ball(c, 0, 0.24, -0.36, -0.5, 0, 0, 0.065, 0.065, 0.19)];
-  for (const sx of [1, -1]) for (const sz of [1, -1]) parts.push(stick(d, 0.02, 0.18, sx * 0.055, 0.09, sz * 0.15));
-  return mergeParts(parts);
+  return mergeParts(parts);   // (the legs: legGeo, LEGS)
 }
 // An Iberian ibex (about 1.4 m long, 0.75 m at the shoulder): grey-brown, a paler belly, dark legs, the horns curving up and
 // back; facing +z, its feet at 0
@@ -79,33 +84,70 @@ function ibexGeo() {
     stick(c, 0.08, 0.36, 0, 0.84, 0.36, 0.6), ball(c, 0, 0.98, 0.54, 0.5, 0, 0, 0.075, 0.08, 0.15), ball(d, 0, 0.92, 0.6, 0, 0, 0, 0.03, 0.06, 0.03),
     ball('#111', 0.06, 1.0, 0.55, 0, 0, 0, 0.012), ball('#111', -0.06, 1.0, 0.55, 0, 0, 0, 0.012), ball(d, 0, 0.66, -0.43, 0.6, 0, 0, 0.03, 0.05, 0.03),
     horn(0.04), horn(-0.04)];
-  for (const sx of [1, -1]) for (const sz of [1, -1]) parts.push(stick(d, 0.035, 0.48, sx * 0.1, 0.24, sz * 0.27));
-  return mergeParts(parts);
+  return mergeParts(parts);   // (the legs: legGeo, LEGS)
 }
 
 export function reptileMeshes(mk) {
   return {
     crab: mk(crabGeo(), RCAP.crab), scorpion: mk(scorpionGeo(), RCAP.scorpion),
     frog: mk(frogGeo(), RCAP.frog), seal: mk(sealGeo(), RCAP.seal), arctic_fox: mk(arcticFoxGeo(), RCAP.arctic_fox), ibex: mk(ibexGeo(), RCAP.ibex),
+    frogLeg: mk(frogLegGeo(), RCAP.frog * 2), sealFlipper: mk(flipperGeo(), RCAP.seal * 2),
+    arctic_foxLeg: mk(legGeo('#d6d4cc', 0.02, 0.18), RCAP.arctic_fox * 4), ibexLeg: mk(legGeo('#4a3c2e', 0.035, 0.48), RCAP.ibex * 4),
     snakeSeg: mk(seg('#5c6a3a', null), RCAP.snake * SEGS), snakeHead: mk(headGeo('#5c6a3a', '#d8c24a', false), RCAP.snake),
     viperSeg: mk(seg('#8a7a64', '#2e2620'), RCAP.snake * SEGS), viperHead: mk(headGeo('#7a6a54', '#2e2620', true), RCAP.snake),
   };
 }
-const N = { crab: 0, scorpion: 0, frog: 0, seal: 0, arctic_fox: 0, ibex: 0, snakeSeg: 0, snakeHead: 0, viperSeg: 0, viperHead: 0 };
+const N = { crab: 0, scorpion: 0, frog: 0, seal: 0, arctic_fox: 0, ibex: 0, frogLeg: 0, sealFlipper: 0, arctic_foxLeg: 0, ibexLeg: 0, snakeSeg: 0, snakeHead: 0, viperSeg: 0, viperHead: 0 };
 export function reptilesBegin() { for (const k in N) N[k] = 0; }
 export function reptilesEnd(m) { if (!m.crab) return; for (const k in N) { m[k].count = N[k]; m[k].instanceMatrix.needsUpdate = true; } }
 
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
-const put = (mesh, k) => { if (N[k] < mesh.instanceMatrix.count) mesh.setMatrixAt(N[k]++, M.compose(P, Q, S)); };
+const EB = new THREE.Euler(0, 0, 0, 'YXZ'), W = new THREE.Matrix4(), SH = new THREE.Vector3(), LQ = new THREE.Quaternion(), LE = new THREE.Euler(), LS = new THREE.Vector3();
+const put = (mesh, k) => { if (N[k] >= mesh.instanceMatrix.count) return false; mesh.setMatrixAt(N[k]++, M.compose(P, Q, S)); return true; };
+// A limb of the body just put (M): from its joint SH, turned by LE, stretched along its length by LS
+const limb = (mesh, k) => { if (N[k] < mesh.instanceMatrix.count) mesh.setMatrixAt(N[k]++, W.compose(SH, LQ.setFromEuler(LE), LS).premultiply(M)); };
+// The legs drawn apart: the hips [x, y, z] (the left ones mirrored) and, for the four-legged, the trot's phases (fore left with
+// hind right, then the other pair, as three/animals.js TROT)
+const TROT = [0, Math.PI, Math.PI, 0], LEGGED = { frog: 1, seal: 1, arctic_fox: 1, ibex: 1 }, LEGK = { arctic_fox: 'arctic_foxLeg', ibex: 'ibexLeg' };
+const HIPS = { arctic_fox: [[0.055, 0.18, 0.15], [-0.055, 0.18, 0.15], [0.055, 0.18, -0.15], [-0.055, 0.18, -0.15]],
+  ibex: [[0.1, 0.48, 0.27], [-0.1, 0.48, 0.27], [0.1, 0.48, -0.27], [-0.1, 0.48, -0.27]] };
+const SWING = { arctic_fox: [0.35, 0.7], ibex: [0.3, 0.6] };   // (how far a leg swings, rad: walking, running)
+// Its legs, from the gait's phase ph (live: near enough to move, walk: going)
+function legs(m, a, live, walk) {
+  const k = a.kind;
+  if (k === 'arctic_fox' || k === 'ibex') {   // (a trot: the diagonal pairs swing together, the lower leg kept straight)
+    const amp = live && walk ? SWING[k][a.st === 'run' ? 1 : 0] : 0, H = HIPS[k], key = LEGK[k], mesh = m[key];
+    LS.set(1, 1, 1);
+    for (let i = 0; i < 4; i++) { SH.set(H[i][0], H[i][1], H[i][2]); LE.set(amp * Math.sin(a.ph + TROT[i]), 0, 0); limb(mesh, key); }
+    return;
+  }
+  if (k === 'frog') {   // (a hop: the hind legs kick out back and down as it springs, and fold under it again to land)
+    const kick = live && walk ? Math.max(0, Math.sin(a.ph * 2)) : 0;
+    LS.set(1, 1, 1 + kick * 0.9);
+    for (let s = 1; s >= -1; s -= 2) { SH.set(s * 0.043, 0.018, 0); LE.set(-0.35 * kick, s * (0.3 - 0.2 * kick), 0); limb(m.frogLeg, 'frogLeg'); }
+    return;
+  }
+  if (k === 'seal') {   // (both fore flippers push together at each hitch; on the dash for the water it slides, the claws pulling in turn)
+    const slide = a.st === 'run' && a.wet;
+    LS.set(1, 1, 1);
+    for (let s = 1; s >= -1; s -= 2) {
+      const sw = live && walk ? (slide ? Math.sin(a.ph * 2 + (s > 0 ? 0 : Math.PI)) * 0.45 : Math.sin(a.ph * 2) * 0.55) : 0;
+      SH.set(s * 0.2, 0.12, 0.27); LE.set(sw, 0, s * 0.5); limb(m.sealFlipper, 'sealFlipper');
+    }
+  }
+}
 // One of them (x: its x near the player's, ground: the ground's height there, d: how far from the player)
 export function reptileDraw(m, a, x, ground, d) {
   if (!m.crab) return;
   if (a.kind !== 'snake') {
     if (!m[a.kind]) return;
-    const walk = d < FLAP && (a.st === 'walk' || a.st === 'run'), bob = walk ? Math.abs(Math.sin(a.ph)) * BOB[a.kind] : 0;
-    P.set(x, ground + a.z + bob, a.y); E.set(0, a.yaw, walk ? Math.sin(a.ph * 2) * (ROLL[a.kind] || 0) : 0); Q.setFromEuler(E);
-    S.set(1, a.kind === 'scorpion' && a.st === 'guard' ? 1.15 : 1, 1);   // (the tail up a little more)
-    put(m[a.kind], a.kind);
+    const live = d < FLAP, walk = live && (a.st === 'walk' || a.st === 'run'), k = a.kind;
+    const slide = k === 'seal' && a.st === 'run' && a.wet, h = walk && !slide ? Math.abs(Math.sin(a.ph)) : 0, bob = h * BOB[k];
+    // (a frog tips its nose up as it springs; a seal rocks fore and aft as it humps along, bunching and stretching)
+    const pitch = !walk ? 0 : k === 'frog' ? -0.3 * Math.max(0, Math.sin(a.ph * 2)) : k === 'seal' && !slide ? -0.09 * Math.sin(a.ph * 2) : 0;
+    P.set(x, ground + a.z + bob, a.y); EB.set(pitch, a.yaw, walk ? Math.sin(a.ph * 2) * (ROLL[k] || 0) : 0); Q.setFromEuler(EB);
+    S.set(1, k === 'scorpion' && a.st === 'guard' ? 1.15 : 1, k === 'seal' && walk && !slide ? 1 - 0.05 * h : 1);   // (the tail up a little more)
+    if (put(m[k], k) && LEGGED[k]) legs(m, a, live, walk);
     return;
   }
   // (a snake: from the head back, each segment on the wave, turned along the line from the one before)
