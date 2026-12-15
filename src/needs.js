@@ -18,7 +18,9 @@
 // Dirty water (ROADMAP FASE 3, the switch enfermar): still water (a swamp, the village pond, a lake: WATER_FOUL) may make
 // you ill, the food poisoning's sickness with its own words (nutrition.js sicken(…, 'water')). Rivers, wells, taps and
 // rain are clean. A canteen or jug filled there carries it (s.foul, the chance of a full drink); boiling it at a lit
-// campfire or brazier (game.fireAction → boilAction) or topping it up with clean water clears or thins it. ?enfermar=0: as before
+// campfire or brazier (game.fireAction → boilAction), on the kitchen range or over a lit hearth (game.placedAction,
+// hearthAction) or topping it up with clean water clears or thins it. A rain puddle (puddles.js, ?charcos) can be drunk
+// from while it lies there, as dirty water (PUDDLE_FOUL). ?enfermar=0: as before (no puddle drinking either)
 import { TOOL_COST, ITEMS, pctOf } from './items.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -77,6 +79,9 @@ const AWAKE_RATE = 100 / (AWAKE_MIN * 60);
 // water (fishwater.js waterType); a canal takes its source's. Ill: the stamina refills at SICK_REGEN
 export const WATER_FOUL = { pantano: 0.35, estanque: 0.2, lago: 0.08 };
 const FOUL_FULL = 10, WATER_SEV = 0.45, SICK_REGEN = 0.75;
+// (enfermar) a rain puddle on the ground: muddy run-off, about as foul as a swamp; drunk from only this deep (puddles.js
+// puddleAt 0..1), and from where it is aimed (the mouse) or this far ahead (no mouse)
+const PUDDLE_FOUL = 0.35, PUDDLE_MIN = 0.3, PUDDLE_AHEAD = 0.8;
 
 const fin = (v, def, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : def);
 const r2 = v => Math.round(v * 100) / 100;
@@ -343,7 +348,7 @@ export class Needs {
 
   // ---------- drinking from the world (§3.1) ----------
   // Start drinking at (x, y) (river, lake, well): one press keeps drinking until full, a move, the head under, or another E
-  drinkAt(x, y) {
+  drinkAt(x, y, puddle = false) {   // (puddle: a rain puddle there, dirty water while it lasts)
     const g = this.game, p = g.player;
     if (!p) return;
     if (this.drinking) { this.stopDrinking(); return; }
@@ -351,7 +356,7 @@ export class Needs {
     if (p.headUnder) return;
     g.body?.stopScrub?.();   // (scrubbing there: it stops first, or both would put the crouch back, each its own way)
     const land = !p.swim;
-    this.drinking = { x, y, px: p.x, py: p.y, sc: g.scene, land, crouch: !!p.crouch, step: Math.floor(this.thirst / DRINK_STEP), emoteAt: -Infinity, from: this.thirst, foul: this.foulAt(x, y) };
+    this.drinking = { x, y, px: p.x, py: p.y, sc: g.scene, land, crouch: !!p.crouch, step: Math.floor(this.thirst / DRINK_STEP), emoteAt: -Infinity, from: this.thirst, foul: puddle ? PUDDLE_FOUL : this.foulAt(x, y), puddle };
     if (land) p.crouch = true;   // (st.cr shows it to the others)
     this.sip(x, y);
   }
@@ -377,7 +382,7 @@ export class Needs {
     if (this.off.sick || !(foul > 0) || !this.survival || !C?.survival || !C.nutri) return;
     if (Math.random() < foul * Math.min(1, n / FOUL_FULL)) C.nutri.sicken(WATER_SEV, 'water');
   }
-  // (enfermar) At a lit fire (game.fireAction): a canteen or jug in hand with still water in it, boil it. The act, or null
+  // (enfermar) At a lit fire (game.fireAction, hearthAction) or the kitchen range (game.placedAction): a canteen or jug in hand with still water in it, boil it. The act, or null
   boilAction() {
     const g = this.game, s = g.inv?.held, def = s && ITEMS[s.id];
     if (this.off.sick || !def?.canteen || !(s.sips > 0) || !(s.foul > 0)) return null;
@@ -394,7 +399,7 @@ export class Needs {
   drinkStep(dt, p) {
     const g = this.game, d = this.drinking;
     const moved = Math.hypot(p.x - d.px, p.y - d.py) > (d.land ? 0.6 : 1.5);
-    if (keys.up || keys.down || keys.left || keys.right || keys.space || moved || p.headUnder || g.scene !== d.sc || p.pose || p.boat || p.mount || p.aboard || p.swim !== !d.land) { this.stopDrinking(); return; }
+    if (keys.up || keys.down || keys.left || keys.right || keys.space || moved || p.headUnder || g.scene !== d.sc || p.pose || p.boat || p.mount || p.aboard || p.swim !== !d.land || (d.puddle && !(g.puddles?.puddleAt(d.x, d.y) > 0))) { this.stopDrinking(); return; }   // (a puddle dried up)
     this.thirst = Math.min(THIRST_MAX, this.thirst + DRINK_RATE * dt);
     const step = Math.floor(this.thirst / DRINK_STEP);
     if (step > d.step) { d.step = step; this.sip(d.x, d.y); }
@@ -471,7 +476,8 @@ export class Needs {
     const tool = !p.swim && this.iceTool(), thirsty = this.survival && (this.thirst <= DRINK_OFFER * THIRST_MAX || !!this.drinking);
     if (!thirsty && !tool) return null;
     const hit = this.waterAim(p);
-    if (!hit || (hit.kind === 'salt' && p.swim)) return null;
+    if (!hit) return thirsty && !p.swim ? this.puddleTargets(p) : null;   // (no pond or river there: maybe a rain puddle)
+    if (hit.kind === 'salt' && p.swim) return null;
     // (a dell's pond frozen over: neither drunk from nor scrubbed at, unless a hole is broken in it first: chipIce)
     if (hit.kind === 'ice') {
       const ice = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.02, y1: hit.lv + 0.06, abs: true };
@@ -485,6 +491,23 @@ export class Needs {
     // (alt, X: scrub yourself there, body.js washAlt, Plan E §4.2; the sea washes too)
     if (hit.kind === 'salt') return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.sea_salty'), run: () => Audio.error(), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
     return [{ kind: 'sys', box: slab, act: () => ({ text: t(this.foulAt(hit.x, hit.y) ? 'needs.drink_still' : 'needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
+  }
+  // (enfermar, charcos) A rain puddle to drink from: under the mouse (within DRINK_REACH), or PUDDLE_AHEAD ahead without one,
+  // deep enough and in the open, as [x, y], or null. Read when aimed or pressed, never stored
+  puddleSpot(p) {
+    const g = this.game, P = g.puddles;
+    if (this.off.sick || !P || P.off || g.indoors || p.swim || p.wading) return null;
+    const m = g.mouse?.in ? g.mousePoint?.() : null;
+    if (!m && !p.face) return null;
+    const x = m ? m[0] : p.x + p.face.x * PUDDLE_AHEAD, y = m ? m[1] : p.y + p.face.y * PUDDLE_AHEAD;
+    if (Math.hypot(x - p.x, y - p.y) > DRINK_REACH || P.puddleAt(x, y) < PUDDLE_MIN) return null;
+    return [x, y];
+  }
+  puddleTargets(p) {
+    const at = this.puddleSpot(p);
+    if (!at) return null;
+    const [x, y] = at, box = { ...aabb(x - 0.4, y - 0.4, x + 0.4, y + 0.4), y0: -0.03, y1: 0.05 };
+    return [{ kind: 'sys', box, act: () => ({ text: t('needs.drink_puddle'), run: () => this.drinkAt(x, y, true) }) }];
   }
   // The tool in hand that breaks ice ('pico' or 'hacha'), or null
   iceTool() {
@@ -518,8 +541,14 @@ export class Needs {
     });
   }
   // Without a mouse (game.js nearest: a touch screen): a pick or an axe in hand and a frozen pond's ice a step ahead, a blow at it
+  // (or, thirsty in survival and crouched, so a door or a chest near a puddle still gets E: a rain puddle a step ahead, a drink)
   interact(p, sc) {
-    if (sc !== this.game.world || !p || p.swim || p.boat || p.aboard || !p.face || !this.iceTool()) return null;
+    if (sc !== this.game.world || !p || p.swim || p.boat || p.aboard || !p.face) return null;
+    if (!this.iceTool()) {
+      if (this.drinking?.puddle) return { text: t('needs.drink_puddle'), run: () => this.stopDrinking() };
+      const at = this.survival && this.thirst <= DRINK_OFFER * THIRST_MAX && p.crouch && !p.mount && this.puddleSpot(p);
+      return at ? { text: t('needs.drink_puddle'), run: () => this.drinkAt(at[0], at[1], true) } : null;
+    }
     for (const r of ICE_AHEAD) {
       const x = p.x + p.face.x * r, y = p.y + p.face.y * r;
       if (this.waterKind(x, y) === 'ice') return { text: t('needs.ice_break'), run: () => this.chipIce(x, y) };

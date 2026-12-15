@@ -7138,5 +7138,7 @@
  "shop.nothing_to_sell": "You have nothing to sell.",
  "shop.bought": "You bought {n} × {item, lower}.",
  "shop.sold": "+{n} coins",
- "shop.rotten": "Gone off: nobody buys it"
+ "shop.rotten": "Gone off: nobody buys it",
+ "needs.canteen.dirty": "unboiled, dirty water",
+ "needs.drink_puddle": "Drink from the puddle"
 }

@@ -7489,5 +7489,7 @@
  "shop.nothing_to_sell": "No llevas nada que vender.",
  "shop.bought": "Has comprado {n} × {item, lower}.",
  "shop.sold": "+{n} monedas",
- "shop.rotten": "Echado a perder: nadie lo compra"
+ "shop.rotten": "Echado a perder: nadie lo compra",
+ "needs.canteen.dirty": "agua sin hervir, sucia",
+ "needs.drink_puddle": "Beber del charco"
 }

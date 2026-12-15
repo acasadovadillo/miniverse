@@ -983,6 +983,7 @@ export class Game {
     if (o.placed === 'fregadero' && !pick && this.pipes?.on && !o.fixed && sc === this.world && !this.pipes.theirs(o)) { const n = ITEMS.fregadero.name; return { text: tap(n.charAt(0).toUpperCase() + n.slice(1)), run: () => Audio.blip() }; }   // (dry: only its name, as before)
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
+    if (o.placed === 'cocina') { const b = this.needs?.boilAction?.(); if (b) return { ...b, alt: { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: boil it on the range, needs.js; X still cooks)
     if (STATIONS[o.placed]) return { text: `Usar ${name}`, run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
@@ -1054,6 +1055,9 @@ export class Game {
   // El fuego del hogar (el de los vecinos no se recoge)
   hearthAction(hearth) {
     const sc = this.scene, off = sc.lightOff(...hearth), mine = !!sc.ownAt?.('placed', ...hearth), save = () => this.onSave?.();
+    // (lit, with a canteen of still water in hand: boil it over the fire, needs.js; X puts the fire out)
+    const boil = !off && this.needs?.boilAction?.();
+    if (boil) return { ...boil, alt: { text: 'Apagar el fuego', run: () => { sc.toggleLight(...hearth); Audio.noiseHit(300, 0.25, 0.25); save(); } } };
     return { text: off ? 'Encender el fuego' : 'Apagar el fuego', run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: 'Recoger el hogar', run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
   }
   // Una ventana: se abre o se cierra (con contraventanas, por fuera; sin ellas, con postigos por dentro)
