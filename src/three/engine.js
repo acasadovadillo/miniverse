@@ -22,6 +22,7 @@ import { paneFrame } from './glass3d.js';
 import { Terrain, WATER_Y, WET, RAIN, CAUST, PUDDLE, groundDetail } from './terrain.js';
 import { PuddleFx, PUDDLES_ON } from './puddles3d.js';
 import { PondFx } from './ponds3d.js';
+import { inside as inDell } from '../dells.js';
 import { B, climate } from '../world/biomes.js';
 import { apagada } from '../opciones.js';
 import { Audio } from '../audio.js';
@@ -502,6 +503,9 @@ export class View3D {
     // (diving: the head under the water. The camera comes close and level behind the diver, and it eases back when the head
     // comes up: diveK. CAM, the saved camera, does not change)
     const dive = (this.diveCam = DIVING && !menu && !cave && headUnder(p));
+    // (the water the player swims or rows in: the world's, at WATER_Y, or a dell's still pond's, at its own level: dells.js)
+    this.camPond = !menu && !cave && (p.boat || p.aboard || (p.swim && p.pond > 0)) ? game.dells?.pondOf(p.x, p.y) || null : null;
+    const lv = (this.camLv = this.camPond ? this.camPond.pond.lv : WATER_Y);
     c.diveK = (c.diveK || 0) + ((dive ? 1 : 0) - (c.diveK || 0)) * ease(7);
     // (in a vehicle: its own cameras, behind it or from the seat: vehicles3d.js)
     const VP = !menu && !cave && !p.down ? this.vehicles3d.seatedPose(game) : null;
@@ -529,7 +533,7 @@ export class View3D {
     // there is between the diver and the surface; with little, a little below the diver, looking up at them): with the
     // camera of always (22 m, pitch 0.84), a diver 10 m down would be 13 m away, lost in the murk
     const wantDist = dive ? Math.min(CAM.dist, 6) : cave ? Math.min(CAM.dist, 18) : inside ? Math.min(CAM.dist, 19) : CAM.dist;
-    const wantPitch = dive ? Math.max(-0.25, Math.min(0.3, Math.asin(Math.max(-1, Math.min(1, (WATER_Y - 0.25 - (ty + 0.9)) / wantDist))))) : cave ? Math.max(0.95, CAM.pitch) : inside ? Math.min(PITCH.max, CAM.pitch + 0.14) : CAM.pitch;
+    const wantPitch = dive ? Math.max(-0.25, Math.min(0.3, Math.asin(Math.max(-1, Math.min(1, (lv - 0.25 - (ty + 0.9)) / wantDist))))) : cave ? Math.max(0.95, CAM.pitch) : inside ? Math.min(PITCH.max, CAM.pitch + 0.14) : CAM.pitch;
     c.target.lerp(this.from.set(tx, ty + 0.9 + (dive ? 0 : c.low * 0.5), tz), ease(8));
     // Si una casa tapa al jugador, se sube lo justo para verlo por encima del tejado (comprobado desde la cintura). Dentro de
     // un hoyo, igual con sus paredes: la cámara se levanta hasta verlo desde arriba (si no, se pegaba a él a ras del borde y
@@ -547,13 +551,13 @@ export class View3D {
     c.distNow += (reach - c.distNow) * (reach < c.distNow ? ease(14) : ease(3));
     // (diving: never above WATER_Y - 0.25, along the ray: the distance shortens, the camera does not squash down; so the
     // near plane never cuts the surface)
-    if (dive && this.ray.y > 1e-3) { const d = (WATER_Y - 0.25 - c.target.y) / this.ray.y; if (d < c.distNow) c.distNow = Math.max(1.2, d); }
+    if (dive && this.ray.y > 1e-3) { const d = (lv - 0.25 - c.target.y) / this.ray.y; if (d < c.distNow) c.distNow = Math.max(1.2, d); }
     this.camera.position.copy(c.target).addScaledVector(this.ray, c.distNow);
     if (!cave) {
       // (the floor: the bed while diving and, just after the head comes up, on its way back up to the water: no jump)
       const cp = this.camera.position, fl = (ARM_GROUND ? this.camNear(cp.x, cp.z, ARM.r * Math.min(1, c.distNow / ARM.grow)) : this.camGround(cp.x, cp.z)) + 0.35;   // (ARM: round it too)
-      cp.y = Math.max(cp.y, dive || !c.diveK ? fl : fl - Math.max(0, WATER_Y - this.terrain.heightAt(cp.x, cp.z)) * c.diveK);
-      if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
+      cp.y = Math.max(cp.y, dive || !c.diveK ? fl : fl - (this.camPond ? game.dells.pondDepth(cp.x, cp.z) : Math.max(0, WATER_Y - this.terrain.heightAt(cp.x, cp.z))) * c.diveK);
+      if (dive) cp.y = Math.min(cp.y, lv - 0.25);
     }
     this.camera.lookAt(c.target);
     setViewAngle(CAM.yaw - Math.PI / 4);   // el mapa gira con la cámara
@@ -626,7 +630,7 @@ export class View3D {
     const cp = this.camera.position.copy(c.target).addScaledVector(this.ray, c.shD);
     if (!cave) cp.y = Math.max(cp.y, (ARM_GROUND ? this.camNear(cp.x, cp.z, ARM.r * Math.min(1, c.shD / ARM.grow)) : this.camGround(cp.x, cp.z)) + 0.25);
     if (inside) cp.y = Math.min(cp.y, feet + SH.ceiling);
-    if (dive) cp.y = Math.min(cp.y, WATER_Y - 0.25);
+    if (dive) cp.y = Math.min(cp.y, this.camLv - 0.25);
     this.camera.lookAt(this.probe2.copy(cp).sub(this.ray));
     // (a blow's jolt, given or taken: moved along it and rolled, both easing back at once; jolt)
     const Jn = this.joltNow();
@@ -676,7 +680,7 @@ export class View3D {
     const eye = head ? head.getWorldPosition(this.probe) : this.probe.set(p.x, ground + 1.55, p.y);   // (sin cabeza aún: los ojos de una persona de pie)
     // (en el agua, los ojos nunca por debajo de ella, salvo buceando: con la cabeza bajo el agua, siempre bajo ella y nunca en
     // la franja de la superficie, para que el plano cercano no la corte; ?buceo=0, asomada como antes)
-    if (p.swim || p.depth > 0) eye.y = this.diveCam ? Math.min(eye.y, WATER_Y - 0.15) : Math.max(eye.y, (p.wl ?? WATER_Y) + 0.1);
+    if (p.swim || p.depth > 0) eye.y = this.diveCam ? Math.min(eye.y, this.camLv - 0.15) : Math.max(eye.y, (p.wl ?? WATER_Y) + 0.1);
     dirOf(CAM.yaw, 0, this.ray).negate();   // hacia delante, en horizontal
     c.target.set(p.x, ground + 0.9, p.y);
     c.low = 1;
@@ -939,14 +943,15 @@ export class View3D {
       if (D !== null && D !== undefined) { T.kind[i] = 1; V[o] = D < WATER_Y && S.floodAt?.(tx, tz) !== undefined ? WATER_Y : D; }
       else T.kind[i] = this.terrain.tileAt?.(tx, tz, V, o) ? 2 : 0;
     }
-    if (T.kind[i] === 1) return V[o];
+    const P = this.diveCam ? null : this.camPond, lv = P && inDell(P, x, z) ? this.camLv : -Infinity;   // (swimming in a dell's pond: its water too, unless diving)
+    if (T.kind[i] === 1) return Math.max(V[o], lv);
     let h;
     if (T.kind[i] === 2) {
       const fu = x - V[o] - (tx - V[o]), fv = z - V[o + 1] - (tz - V[o + 1]), a = V[o + 2], b = V[o + 3], c = V[o + 4], d = V[o + 5];
       h = fu + fv <= 1 ? a + (b - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
     } else h = this.terrain.heightAt(x, z);
     // (el agua, como el suelo: la cámara no se mete bajo ella; buceando, sí: el suelo es el fondo)
-    return this.diveCam ? h : Math.max(h, WATER_Y);
+    return this.diveCam ? h : Math.max(h, WATER_Y, lv);
   }
   // The bed under (x, y) as drawn (the mesh), for what goes on it: dive.js reach, seabed3d.js
   bedY(x, y) { return this.terrain.heightAt(x, y); }
@@ -966,7 +971,7 @@ export class View3D {
     if (p.swim) return (p.wl ?? WATER_Y) - SWIM_EYE - (DIVING ? (p.dive || 0) + (this.diveCam ? Math.max(0, p.sink || 0) : 0) : 0);   // (diving, that much deeper)
     if (p.depth > 0 && !p.boat && !p.aboard) return WATER_Y - Math.min(p.depth, SWIM_EYE);
     // (en barca por un canal cavado, a ras del agua como en un río: ahí groundY da su fondo, y la cámara se metía en la barca)
-    if (p.boat || p.aboard) return Math.max(this.groundY(scene, p.x, p.y), WATER_Y - 0.3);
+    if (p.boat || p.aboard) return Math.max(this.groundY(scene, p.x, p.y), (scene?.boatLv?.(p.x, p.y) ?? WATER_Y) - 0.3);
     return this.groundY(scene, p.x, p.y) + (p.floor || 0);   // (subido a algo: a una roca, a la torre)
   }
   // Altura del suelo donde pisa algo (en cuevas, el suelo es plano; but for the steep slopes of a natural cave, cavegen.js floorY)
@@ -1155,6 +1160,10 @@ export class View3D {
     let under = false;
     if (DIVING && !cave && game.player && game.scene && cp.y < WATER_Y - 0.05 && this.terrain.heightAt(cp.x, cp.z) < cp.y)
       under = !!scene.natWater?.(cp.x, cp.z) || scene.floodAt?.(Math.floor(cp.x), Math.floor(cp.z)) !== undefined;
+    // (in a dell's still pond, dells.js: only diving in it, under its own level)
+    const D = game.dells, P = DIVING && !cave && this.diveCam ? this.camPond : null, lv = P ? this.camLv : WATER_Y;
+    if (P && cp.y < lv - 0.05 && D.pondDepth(cp.x, cp.z) > lv - cp.y) under = true;
+    if (under) this.uwLv = lv;   // (kept while the view comes out of it; fx.js: the marine snow under it alone)
     if (under !== !!this.under) {
       this.under = under;
       if (under) this.uwKindAt = 0;
@@ -1168,13 +1177,13 @@ export class View3D {
       if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
       return;
     }
-    const depth = (this.uwDepth = Math.max(0, WATER_Y - cp.y)), now = performance.now();
+    const depth = (this.uwDepth = Math.max(0, (this.uwLv ?? WATER_Y) - cp.y)), now = performance.now();
     // (sea or fresh water, twice a second: a lake's water is greener and murkier)
     if (under && now > (this.uwKindAt || 0)) {
       this.uwKindAt = now + 500;
       const b = scene.gen?.biomeAt?.(cp.x, cp.z);
       // (the shallow band of the sea is sea; rivers, lake shores and ponds, fresh: by the coast value, as classify)
-      this.uwLake = b === B.LAKE || (b === B.SHALLOW && !!scene.gen && climate(cp.x, cp.z, scene.gen.seed, UW_C).C >= 0.36);
+      this.uwLake = !!P || b === B.LAKE || (b === B.SHALLOW && !!scene.gen && climate(cp.x, cp.z, scene.gen.seed, UW_C).C >= 0.36);
     }
     const night = this.night || 0, rain = this.weather?.rain ? 1 : 0, lake = !!this.uwLake;
     const light = (UW_DAY + (UW_NIGHT - UW_DAY) * night) * (rain ? 0.75 : 1) * Math.exp(-0.06 * depth);

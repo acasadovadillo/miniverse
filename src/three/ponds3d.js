@@ -8,7 +8,7 @@
 // dell is dropped (a road came onto it). One with tiles dug or filled in it is made of tiles instead (makeDug).
 // Frozen over (dells.js pondFrozen: the last two days freezing there), the same sheet takes the ice's look instead (the ice
 // land's own colour, biomes.js B.ICE, a little glossy and opaque): what is over dry ground stays under the ground's mesh.
-// The holes broken in it (dells.js pondHoles: needs.js chipIce) on it: a dark disc of open water each, in a ring of crushed
+// From under it (diving: entities.js) the ice is seen too, and its holes as pale discs. The holes broken in it (dells.js pondHoles: needs.js chipIce) on it: a dark disc of open water each, in a ring of crushed
 // ice, children of the sheet, made again only when their number changes (a geometry and a material shared by all).
 import * as THREE from 'three';
 import { BIOMES, B } from '../world/biomes.js';
@@ -58,15 +58,25 @@ export class PondFx {
     if (!on) { if (this.sheets.size && !D?.on) this.clear(); return; }
     if ((this.acc += dt) < LOOK) return;
     this.acc = 0;
+    this.dayMat?.color.setHex(0xbfe0e8).multiplyScalar(1 - 0.85 * (this.view.night || 0));
     this.D = D; this.game = game; this.made = this.more = false;
     const stamp = ++this.seen;
     D.each(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, this.visit);
     // (a pond not made yet in this look is not dropped: it was never in sheets. The next one, in the next frame)
     if (this.more) this.acc = LOOK;
     for (const [d, m] of this.sheets) if (m.userData.seen !== stamp) this.drop(d, m);
+    this.floatBoats(game);
+  }
+  // The boats moored on a pond (world3d.js boats), at its level today (or once its dell is decided: till then at the world's)
+  floatBoats(game) {
+    const C = this.view.world?.chunks;
+    if (C) for (const c of C.values()) if (c.boats) for (const b of c.boats.values()) {
+      const y = game.world.boatLv(b.position.x, b.position.z) - 0.12;
+      if (Math.abs(b.position.y - y) > 1e-4) { b.position.y = y; b.updateMatrix(); b.updateMatrixWorld(true); }
+    }
   }
   // (the ice's material, made once and shared by every frozen sheet: never disposed with a sheet)
-  ice() { return (this.iceMat ||= new THREE.MeshStandardMaterial({ color: BIOMES[B.ICE].base, roughness: 0.22, metalness: 0 })); }
+  ice() { return (this.iceMat ||= new THREE.MeshStandardMaterial({ color: BIOMES[B.ICE].base, roughness: 0.22, metalness: 0, side: THREE.DoubleSide })); }
   // The holes in a frozen sheet's ice (h: [x, y, …] in the world, n of them), as children of its mesh (at the sheet's level)
   holes(m, d, h, n) {
     for (let i = m.children.length - 1; i >= 0; i--) m.remove(m.children[i]);
@@ -77,9 +87,10 @@ export class PondFx {
       this.rimGeo = new THREE.RingGeometry(HOLE_R * 0.95, HOLE_R * 1.45, 18).rotateX(-Math.PI / 2);
       this.holeMat = new THREE.MeshStandardMaterial({ color: 0x142630, roughness: 0.08, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       this.rimMat = new THREE.MeshStandardMaterial({ color: 0xe6f0f4, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      this.dayMat = new THREE.MeshBasicMaterial({ color: 0xbfe0e8, side: THREE.BackSide });   // (seen from under the ice: the daylight through the hole; darker at night, update)
     }
     for (let i = 0; i < n * 2; i += 2) {
-      for (const [geo, mat, up] of [[this.rimGeo, this.rimMat, 0.008], [this.holeGeo, this.holeMat, 0.012]]) {
+      for (const [geo, mat, up] of [[this.rimGeo, this.rimMat, 0.008], [this.holeGeo, this.holeMat, 0.012], [this.holeGeo, this.dayMat, -0.015]]) {
         const o = new THREE.Mesh(geo, mat);
         o.position.set(h[i] - d.x, up, h[i + 1] - d.y);
         o.renderOrder = 3; o.receiveShadow = true;

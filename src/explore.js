@@ -5,7 +5,7 @@
 import { ihash } from './util.js';
 import { CHUNK } from './world/gen.js';
 import { towerColliders, lighthouseColliders, chestSpot, poiModel, TOWER, GALLERY } from './world/tower.js';
-import { wrapIndex, dxOf } from './world/planet.js';
+import { wrapIndex, wrapX, dxOf } from './world/planet.js';
 import { Lookout } from './lookout.js';
 import { houseBlueprint, houseSize, byChunk } from './world/blueprints.js';
 import { hamletPlan, campPlan, campOf, wreckPlan, templePlan, keeperPlan, landmarkPlan, liveryOf, deckHeight, deckBox, deckColliders, JETTY_Y } from './world/hamlets.js';
@@ -54,6 +54,7 @@ const HITO_R = { roble: 6, majada: 12.5, santuario: 9, puente: 6.5 };
 const NATURAL = new Set(['arbol', 'risco']);   // (they stand on the land as it is)
 export const sizeOf = p => p.size ?? SIZE[p.kind];
 const ROADS_R = 420;                     // …and the roads
+const FAR_MS = 2, FAR_N = 8;             // (ms a call of warmFar at most, and the circles far off kept as known)
 const WARM_R = 520, WARM_EVERY = 0.12;   // the sites are worked out this far ahead, a cell at a time (and how often)
 const SOLID3 = new Set(['torre', 'faro', 'cueva']);   // (the places of now that still are one model with its own ways: climbed, entered)
 const FIRE_GLOW = 1;
@@ -648,7 +649,39 @@ export class Explore {
   roadsKnown(x, y, r) {
     const R = this.world?.gen?.roads, W = this.roadsWarm;
     if (!R) return OLD || NO_ROADS || !!this.places1;
-    return !!W && W.roads === R && !!W.done && Math.hypot(dxOf(x, W.x), y - W.y) + r <= ROADS_R;
+    if (W && W.roads === R && W.done && Math.hypot(dxOf(x, W.x), y - W.y) + r <= ROADS_R) return true;
+    const F = this.roadsFar;   // (and those worked out far from the player, for an open map: warmFar)
+    if (F && F.roads === R) for (const c of F.known) if (Math.hypot(dxOf(x, c.x), y - c.y) + r <= ROADS_R) return true;
+    return false;
+  }
+  // (reliefmap.js, with a map open) The roads round (x, y), far from the player, known too: the same as warmRoads, one circle at a
+  // time, its lines from the ground worker and the rest here, FAR_MS at most in a call. true if something was worked out on this thread
+  warmFar(x, y) {
+    const R = this.world?.gen?.roads, F = (this.roadsFar ||= { roads: null, known: [], cur: null }), now = performance.now();
+    if (!R) return false;
+    if (F.roads !== R) { F.roads = R; F.known.length = 0; F.cur = null; }
+    let c = F.cur;
+    if (c && !c.got && !c.local && now - c.at > 20000) c = F.cur = null;   // (its answer lost)
+    if (!c) {
+      const T = this.game.view3d?.terrain, gen = this.world.gen;
+      c = F.cur = { x: wrapX(x), y, at: now, got: false, local: !T?.workers?.length || T.gen !== gen };
+      if (!c.local) c.local = !T.askMap('lines', gen, Math.floor(c.x / CHUNK), Math.floor(y / CHUNK), -5e5 + 1, { x: c.x, y, r: ROADS_R, have: [...R.lines.keys()] }, m => {
+        if (F.cur !== c) return;
+        if (this.world?.gen.roads !== R || !m?.list) { F.cur = null; return; }
+        R.adopt(m.list, m.cells); c.got = true;
+      });
+      return true;
+    }
+    if (!c.got && !c.local) return false;
+    do {
+      if (!(c.got ? this.sites?.warm(c.x, c.y, ROADS_R) || R.warm(c.x, c.y, ROADS_R, false) : R.warm(c.x, c.y, ROADS_R))) {
+        if (!c.got) { c.got = true; return true; }
+        F.known.push(c); F.cur = null;
+        if (F.known.length > FAR_N) F.known.shift();   // (roads.js keeps so many lines)
+        return true;
+      }
+    } while (performance.now() - now < FAR_MS);
+    return true;
   }
   // (and then the landmarks, and what the hamlets ahead are laid out like: one thing at a time) false: nothing left to do
   warmMore(p) {
@@ -1073,8 +1106,8 @@ export class Explore {
       // (ya no se lleva en la mano: construyéndola con B, dónde se amarra: en el agua, cerca, donde apunta el ratón)
       if (!g.build.on) return null;
       const mp = g.mousePoint?.(), pt = mp || [p.x + p.face.x * 1.6, p.y + p.face.y * 1.6];
-      // (en un canal cavado, solo si cabe: ver scenes.js, boatFits)
-      const wet = !!this.world.water(pt[0], pt[1]), fits = !wet || this.world.boatFits(pt[0], pt[1]), far = Math.hypot(pt[0] - p.x, pt[1] - p.y) > 5, taken = this.world.boatsNear(pt[0], pt[1], 1.8).length > 0;
+      // (en un canal cavado, solo si cabe: ver scenes.js, boatFits; in a dell's still pond too, only the rowing one: too small to sail)
+      const wet = !!(def.boat ? this.world.water(pt[0], pt[1]) : this.world.boatWater(pt[0], pt[1])), fits = !wet || this.world.boatFits(pt[0], pt[1]), far = Math.hypot(pt[0] - p.x, pt[1] - p.y) > 5, taken = this.world.boatsNear(pt[0], pt[1], 1.8).length > 0;
       return { tile: [Math.floor(pt[0]), Math.floor(pt[1])], moor: [pt[0], pt[1], g.gather.angle || 0, undefined, undefined, def.boat], place: held?.id || 'barca', ok: wet && fits && !far && !taken && !p.boat && !p.aboard, far, why: !wet ? t('place.boat.water') : !fits ? t('place.boat.fits') : taken ? t('place.boat.taken') : '' };
     }
     if (def?.vehicle === 'caballo' && !p.boat && !p.aboard) return g.ranch.whistle(p);   // (el caballo es un animal de verdad: ver la granja)

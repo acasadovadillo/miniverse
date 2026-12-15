@@ -129,7 +129,7 @@ const digSigOf = d => (d?.dig ? Object.entries(d.dig).map(([k, h]) => k + ':' + 
 // queda a medio llenar, igual en todos los juegos: ver reflood)
 const FLOOD_MIN = 0.01, FLOOD_REACH = 256, FLOOD_MAX = 4096;
 // Lo que sale el casco de la barca de su centro (actors.js, boatModel: 1,15 a proa; ver boatFits)
-const BOAT_HULL = 1.15;
+const BOAT_HULL = 1.15, STILL_BOAT = 0.3;   // (STILL_BOAT: m of a dell's pond's water it needs to float: boatWater)
 // The wheelbarrow's boxes (barrow.js): always the empty one's, whatever it carries (three/models.js gives them; until it does,
 // its footprint as one box)
 const BARROW_BOX = [[-BARROW.WIDTH / 2, 0, -BARROW.LEN / 2, BARROW.WIDTH / 2, 0.7, BARROW.LEN / 2]];
@@ -2349,11 +2349,20 @@ export class Overworld {
       front = next;
     }
   }
+  // Is there water for the rowing boat at (x, y)? The world's, or a dell's still pond's (dells.js) STILL_BOAT m deep or more and not
+  // frozen over. And the level it floats at there
+  boatWater(x, y) { return this.water(x, y) || (this.stillDepth?.(x, y) >= STILL_BOAT ? 'shallow' : null); }
+  boatLv(x, y) { const v = this.stillLv?.(x, y); return Number.isFinite(v) ? v : WATER_Y; }
   // ¿Cabe aquí la barca? En el agua de lo cavado, el casco entero (BOAT_HULL a cada lado, en 8 direcciones) tiene que caer en
   // el agua: un canal de 3 casillas de ancho o más (en uno estrecho se metía en las paredes de tierra). En el agua de verdad,
   // basta con el agua (su orilla baja poco a poco), salvo lo cavado seco de al lado (un montón junto al río)
   boatFits(x, y) {
-    if (!this.water(x, y) || this.deckAt(x, y) !== null) return false;   // (nor under a jetty or a bridge)
+    if (!this.boatWater(x, y) || this.deckAt(x, y) !== null) return false;   // (nor under a jetty or a bridge)
+    // (in a dell's still pond, all of the hull over water deep enough for it, as in a canal: the pond is small)
+    if (!this.water(x, y)) {
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (!(this.stillDepth(x + Math.cos(a) * BOAT_HULL, y + Math.sin(a) * BOAT_HULL) >= STILL_BOAT)) return false; }
+      return true;
+    }
     if (!this.digChunks.size || !this.digNear(x, y, 2)) return true;
     const inDug = this.digH(Math.floor(x), Math.floor(y)) !== null;
     for (let i = 0; i < 8; i++) {
@@ -2382,6 +2391,9 @@ export class Overworld {
     const h = fu + fv <= 1 ? (a => a + (b - a) * fu + (c - a) * fv)(this.bedH(x0, y0)) : (d => d + (c - d) * (1 - fu) + (b - d) * (1 - fv))(this.bedH(x0 + 1, y0 + 1));
     return Math.max(0, WATER_Y - h);
   }
+  // …and a dell's still pond's (dells.js stillDepth, put here by it: its own level; frozen over, 0: one is on its ice), for what
+  // is ridden, pulled or pushed
+  wetDepth(x, y) { return this.waterDepth(x, y) || this.stillDepth?.(x, y) || 0; }
   // El fondo del agua en una esquina, como la malla del suelo (groundOf, bit a bit: bajo el agua es negativo; groundRaw lo
   // deja en 0). Las esquinas de tierra de la orilla, con su altura de verdad, para que en el talud los pies no se metan en
   // él (waterDepth ya recorta a 0 donde el fondo sale del agua). Guardado: no cambia con lo construido

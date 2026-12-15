@@ -78,7 +78,15 @@ const EXERT = [0, 0.02, 0.05];
 export const HEAD_UNDER = 0.42;
 const DIVE_DOWN = 1.5, DIVE_UP = 1.8, DIVE_DRIFT = 0.15, DIVE_SPEED = 1.3, DIVE_BED = 1.0, DIVE_PITCH = 0.25;
 const diving = !apagada('buceo');
-const POND_SINK = 0.38;   // m a swimmer sinks at most in a dell's pond: less than HEAD_UNDER
+// The water's depth at (x, y) in a scene of the world, a dell's pond's (not frozen) too
+const wetAt = (scene, x, y) => (scene.wetDepth ? scene.wetDepth(x, y) : scene.waterDepth(x, y));
+// A dell's pond (dells.js) is dived in as the sea where it is POND_DIVE m deep or more (few are as they come, the rest dug deeper
+// with the spade); where it is less, a swimmer sinks POND_SINK m at most there: less than HEAD_UNDER, the head stays out
+const POND_SINK = 0.38, POND_DIVE = 1.5;
+// Frozen over, one goes under its ice and comes up only through a hole broken in it (dells.js breakIce): in by pressing crouch on the
+// hole, on foot, where there are ICE_ROOM m of water or more; off the hole the head is kept
+// ICE_HEAD m under (sink + dive), pushed down at ICE_PUSH m/s. One caught under by the first ice of a day keeps a hole open where one is
+const ICE_ROOM = 1.75, ICE_HEAD = 0.7, ICE_PUSH = 3;
 // En el agua de lo cavado (un canal: ver scenes.js, reflood), nadando se pasa por encima de todo lo que queda bajo el agua y
 // solo frena lo que asoma (sus paredes por encima del agua). Para salir, la orilla de tierra de un canal es una pared: el
 // salto desde el agua (nadando, o de pie con el agua por encima de WADE_CLIMB: se toma impulso en el fondo) llega hasta
@@ -156,7 +164,7 @@ export function barrowPen(scene, list, x, y, fx, fy, feet = null) {
     q.x = cx; q.y = cy;
     collide(q, list, r);
     pen += Math.hypot(q.x - cx, q.y - cy);
-    if (i === 0 && scene.waterDepth && scene.waterDepth(cx, cy) >= BARROW.DEEP) pen += 1;
+    if (i === 0 && scene.waterDepth && wetAt(scene, cx, cy) >= BARROW.DEEP) pen += 1;
     if (feet !== null && Math.abs(scene.surfaceAt(cx, cy) - feet) > STEP_UP) pen += 1;
   }
   if (feet !== null && scene.surfaceAt(x, y) < feet - STEP_UP) pen += 1;
@@ -178,7 +186,7 @@ export function cartPen(scene, list, x, y, yaw, dug = false) {
     q.x = cx; q.y = cy;
     collide(q, list, r);
     pen += Math.hypot(q.x - cx, q.y - cy);
-    if (i < 2 && scene.waterDepth && scene.waterDepth(cx, cy) >= CART.DEEP) pen += 1;
+    if (i < 2 && scene.waterDepth && wetAt(scene, cx, cy) >= CART.DEEP) pen += 1;
     if (i < 2 && dug && Math.abs(scene.surfaceAt(cx, cy) - base) > STEP_UP) pen += 1;
   }
   return pen;
@@ -211,6 +219,7 @@ export class Player extends Person {
     this.depth = 0;                    // lo hondo del agua donde está (0 en tierra)
     this.pond = 0;                     // m of a dell's pond's water over the feet, on foot or swimming in it (dells.js: its own level, not WATER_Y; depth stays 0). pondAt: game.js
     this.wl = WATER_Y;                 // the level of the water one is in: the world's, or that pond's (pondLv: game.js)
+    this.iceIn = false; this.wasCrouch = false;   // (swimming under a frozen pond's ice, or in a hole in it: inWater)
     this.ice = 0;                      // m of a frozen pond's ice top over the ground under it: walked on there, as a floor (pondIce: needs.js; dells.js pondFrozen)
     this.bank = null;                  // en el agua junto a la pared de un canal, la altura de su borde (para salir de un salto)
     this.pushing = null;               // the wheelbarrow pushed (its model key: barrow.js); not saved
@@ -349,22 +358,28 @@ export class Player extends Person {
     // (and with something in the arms, on foot, into nothing that would have to be swum: carry.js)
     // (and pushing the wheelbarrow, into nothing deeper than BARROW.DEEP)
     const deepH = this.driving ? CART.DEEP : HORSE_DEEP;   // (with the cart behind, the horse goes into nothing it could not pull it through)
-    const blocked = this.ghost ? null : this.boat ? (x, y) => !scene.water?.(x, y) : world ? (this.mount ? (x, y) => scene.waterDepth(x, y) >= deepH : push && !this.swim ? (x, y) => scene.waterDepth(x, y) >= BARROW.DEEP || this.pondDeep(x, y, BARROW.DEEP) : this.carrying && !this.swim ? (x, y) => scene.waterDepth(x, y) >= SWIM_IN || this.pondDeep(x, y, SWIM_IN) : null) : scene.blocked?.bind(scene);
+    const blocked = this.ghost ? null : this.boat ? (x, y) => !(scene.boatWater ? scene.boatWater(x, y) : scene.water?.(x, y)) : world ? (this.mount ? (x, y) => wetAt(scene, x, y) >= deepH : push && !this.swim ? (x, y) => scene.waterDepth(x, y) >= BARROW.DEEP || this.pondDeep(x, y, BARROW.DEEP) : this.carrying && !this.swim ? (x, y) => scene.waterDepth(x, y) >= SWIM_IN || this.pondDeep(x, y, SWIM_IN) : null) : scene.blocked?.bind(scene);
     if (blocked) {
       const wet = (x, y) => blocked(x, y) || blocked(x + RADIUS, y) || blocked(x - RADIUS, y) || blocked(x, y + RADIUS) || blocked(x, y - RADIUS);
       // (a caballo ya en lo hondo, llevado allí de otra forma: que pueda salir hacia lo menos hondo, y no se quede quieto
       // para siempre; hacia lo más hondo, no, o se cabalgaría por el fondo del mar. También deslizándose: el fondo no
       // siempre sube derecho hacia la orilla)
-      const out = (this.mount || this.carrying || push) && world && wet(this.x, this.y), here = out ? scene.waterDepth(this.x, this.y) : 0;
+      const out = (this.mount || this.carrying || push) && world && wet(this.x, this.y), here = out ? wetAt(scene, this.x, this.y) : 0;
       // (en barca, por un canal cavado solo si cabe el casco: ver scenes.js, boatFits. Si ya está donde no cabe, amarrada ahí
       // antes de que se estrechara, se rema como siempre, para poder salir)
       const fits = this.boat && scene.boatFits && scene.boatFits(this.x, this.y) ? (x, y) => scene.boatFits(x, y) : null;
-      const ok = (x, y) => (!wet(x, y) || (out && scene.waterDepth(x, y) <= here)) && (!fits || fits(x, y));
+      const ok = (x, y) => (!wet(x, y) || (out && wetAt(scene, x, y) <= here)) && (!fits || fits(x, y));
       if (!ok(p.x, p.y)) {
         if (ok(p.x, this.y)) p.y = this.y;
         else if (ok(this.x, p.y)) p.x = this.x;
         else { p.x = this.x; p.y = this.y; }
       }
+    }
+    // (under a frozen pond's ice: not where there is no room between the ice and the bed, unless it is no worse than here)
+    if (this.iceIn && this.swim) {
+      const room = (x, y) => Math.min(this.pondAt(x, y), this.pondAt(x + RADIUS, y), this.pondAt(x - RADIUS, y), this.pondAt(x, y + RADIUS), this.pondAt(x, y - RADIUS));
+      const here = Math.min(ICE_ROOM, room(this.x, this.y)), ok = (x, y) => room(x, y) >= here;
+      if (!ok(p.x, p.y)) { if (ok(p.x, this.y)) p.y = this.y; else if (ok(this.x, p.y)) p.x = this.x; else { p.x = this.x; p.y = this.y; } }
     }
     if (scene.bounds) { p.x = clamp(p.x, scene.bounds.x0, scene.bounds.x1); p.y = clamp(p.y, scene.bounds.y0, scene.bounds.y1); }
     // The wheelbarrow's box: a step that puts it further into something is not taken (sliding along x or y, if one does not)
@@ -486,7 +501,7 @@ export class Player extends Person {
     else if (this.face !== R.face) { if (R.v < 1) R.look = Math.atan2(this.face.x, this.face.y); this.face = R.face; }
     R.going = l > 0; R.tier = tier; R.mul = this.speedMul || 1; R.air = this.airborne; R.cart = !!this.driving;
     if (l > 0) { const n = Math.hypot(dx, dy) || 1; R.wx = dx / n; R.wy = dy / n; }
-    const slope = slopeStep(R, dt, scene, this.x, this.y, this.depth);
+    const slope = slopeStep(R, dt, scene, this.x, this.y, this.depth || this.pond);
     if (slope) this.onRide?.(slope);
     const brake = this.rideNear && this.rideScene === scene ? braking(R, dt, this.lookAhead) : '';
     if (brake) this.onRide?.(brake);
@@ -502,7 +517,7 @@ export class Player extends Person {
     dodging(R, this.x, this.y, this.z, this.rideNear, reach);
     if (!scene.waterDepth || this.airborne) return;
     // (the water at the end of it and half way: only if one is too deep, where it starts)
-    const far = Math.min(reach, R.obs), deep = Math.max(HORSE_DEEP, this.depth), wet = d => scene.waterDepth(this.x + f.x * d, this.y + f.y * d) >= deep;
+    const far = Math.min(reach, R.obs), deep = Math.max(HORSE_DEEP, this.depth || this.pond), wet = d => wetAt(scene, this.x + f.x * d, this.y + f.y * d) >= deep;
     if (far > 1 && (wet(far) || wet(far / 2))) for (let d = 1; d < far + 1; d++) if (wet(d)) { R.obs = Math.max(0, d - 0.5); R.obsLow = false; R.obsAt = null; break; }
     if (!scene.digChunks?.size) return;
     for (let d = 1, h = scene.surfaceAt(this.x, this.y); d < far && d < R.obs; d++) {
@@ -537,10 +552,12 @@ export class Player extends Person {
     this.depth = d;
     // (a dell's pond, on foot and out of the world's water: the feet on its bed, its water over them, its level wl)
     // (frozen over, dells.js pondFrozen: no water over the feet, its ice walked on at the water's level, as a floor: update)
-    // (a horse ridden onto it walks on its ice too, at the same level: no wading there; unfrozen, it is not waded, as before)
+    // (a horse ridden onto it walks on its ice too, at the same level; unfrozen, it wades it on its bed, as a river: never past HORSE_DEEP)
     const under = world && !d && !this.boat && !this.aboard && !this.ghost && this.pondAt ? this.pondAt(this.x, this.y) || 0 : 0;
-    this.ice = under > 0 && this.pondIce?.(this.x, this.y) ? under : 0;
-    this.pond = this.pose || this.ice || this.mount ? 0 : under;
+    const frozen = under > 0 && !!this.pondIce?.(this.x, this.y);
+    this.iceIn = frozen && this.underIce(dt, under);
+    this.ice = frozen && !this.iceIn ? under : 0;
+    this.pond = this.pose || this.ice ? 0 : under;
     const pl = this.pond > 0 ? this.pondLv?.(this.x, this.y) : NaN, deep = d || (Number.isFinite(pl) ? this.pond : 0);   // (the water one is in, whichever it is)
     this.wl = Number.isFinite(pl) ? pl : WATER_Y;
     if (!this.mount && !this.pose && deep > 0) {
@@ -560,17 +577,39 @@ export class Player extends Person {
     const top = wall ? scene.surfaceAt(ax, ay) : null;
     this.bank = top !== null && top - this.wl <= CLIMB_MAX ? top : null;
     if (!this.swim) { this.sink = 0; this.dive = 0; this.forceRise = false; this.shore = false; return; }
-    // (in a pond the head stays out: it is small, and the view under water is the world's water's alone)
-    const dd = inPond ? Math.min(deep, 0.55 + POND_SINK) : d;
+    // (in a pond too shallow to dive in, the head stays out)
+    const dd = inPond && deep < POND_DIVE && !this.iceIn ? Math.min(deep, 0.55 + POND_SINK) : deep;
     if (diving) this.diveStep(dt, keys, dd, ahead);
     else {
       // Con espacio, se asoma más; agachado, se hunde (sin tocar el fondo)
       const want = keys.space ? -0.12 : this.crouch ? Math.min(SINK, Math.max(0, dd - 0.55)) : 0;
       this.sink += (want - this.sink) * Math.min(1, dt * 3);
     }
+    const hole = this.iceIn && this.iceHole(this.x, this.y);
+    if (this.iceIn && !hole) {   // (the ice over the head)
+      const need = Math.min(ICE_HEAD - this.sink - this.dive, ICE_PUSH * dt), s = Math.max(0, Math.min(need, SINK - this.sink));
+      if (need > 0) { this.sink += s; this.dive += need - s; }
+    }
     // La orilla: delante se hace pie
-    this.shore = inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.waterDepth(ax, ay) < SWIM_OUT;
+    this.shore = this.iceIn ? hole : inPond ? !this.pondDeep(ax, ay, SWIM_OUT) : scene.waterDepth(ax, ay) < SWIM_OUT;
     this.onExert?.(Math.hypot(this.vx, this.vy) * dt * 0.04);   // (nadar cansa algo más que andar)
+  }
+  // In a frozen pond, under m deep here: is one in its water (under the ice, or in a hole in it) and not on the ice? Going in: the
+  // crouch pressed on a hole, on foot with the hands free. One who is under when it freezes over stays under, and in both cases there
+  // is a hole in that pond: none (the day's first ice, the holes of the day before closed), it opens where one is
+  underIce(dt, under) {
+    const was = this.wasCrouch;
+    this.wasCrouch = this.crouch;
+    if (!diving || !this.iceHole || this.mount || this.pose) return false;
+    if (!this.swim) {
+      if (!this.crouch || was || this.carrying || this.pushing || this.airborne || under < ICE_ROOM || !this.iceHole(this.x, this.y)) return false;
+      this.swim = true; this.sink = this.dive = 0; this.crouch = false; this.z = 0; this.vz = 0;
+      this.onSplash?.(this.x, this.y, 8, this.pondLv?.(this.x, this.y));
+      return true;
+    }
+    if (!this.iceIn && !this.headUnder) return false;
+    this.iceKeep?.(this.x, this.y);
+    return true;
   }
   // Is a dell's pond (not frozen) least m deep or more at (x, y)?
   pondDeep(x, y, least) { return !!this.pondAt && this.pondAt(x, y) >= least && !this.pondIce?.(x, y); }

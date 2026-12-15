@@ -23,6 +23,7 @@ import { sprite } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { Settings } from '../settings.js';
 import { Map3D, MAP3D } from '../three/map3d.js';
+import { surveyRelief } from '../reliefmap.js';
 
 const $ = id => document.getElementById(id);
 export const LADDER = [0.5, 1, 2, 4, 8, 16];      // (px per tile)
@@ -290,6 +291,7 @@ export class MapView {
     const cx = px + this.pan.x, cy = py + this.pan.y;
     this.center = [cx, cy];
     this.sampleBiomes(gen, explored);
+    if (this.game && gen === this.game.world?.gen) surveyRelief(this.game, cx, cy);   // (the dells and mesas of the land explored, a few at a time)
     this.roadLines.warm(gen, cx, cy, w / this.px, h / this.px);
     if (this.drawSolid(gen, explored, cx, cy, stamp, w, h)) { this.screen?.frame(); return; }
     if (c.width !== w * r || c.height !== h * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; this.bigKey = ''; }

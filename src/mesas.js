@@ -23,7 +23,7 @@ import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
-import { cellKey, overRoad, reliefAt, cellBudget, prefetch, evict, RELIEF_ON as ON } from './dells.js';
+import { cellKey, overRoad, reliefAt, cellBudget, prefetch, evict, FAR_M, RELIEF_ON as ON } from './dells.js';
 
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
 const EDGE = 24;                  // a mesa's middle stays this far into its cell, and its reach L stays 2 m inside it: never in the next one
@@ -91,11 +91,11 @@ function hilltops(x0, y0, gen) {
   }
   return n;
 }
-// The ground along RAYS rays from (x, y), every STEP m out to Lmax, into RAY_G
+// The ground along RAYS rays from (x, y), every STEP m out to Lmax, into RAY_G (the rays q0 to q1 alone)
 let rayN = 0;
-function sampleRays(x, y, Lmax, gen) {
+function sampleRays(x, y, Lmax, gen, q0 = 0, q1 = RAYS) {
   rayN = Math.min(NR, Math.floor(Lmax / STEP) + 1);
-  for (let q = 0; q < RAYS; q++) {
+  for (let q = q0; q < q1; q++) {
     const ca = RAY_C[q], sa = RAY_S[q];
     for (let n = 0; n < rayN; n++) RAY_G[q * NR + n] = gen.groundAt(x + ca * n * STEP, y + sa * n * STEP);
   }
@@ -124,6 +124,7 @@ function fits(m, Lmax) {
   return L <= Lmax ? L : 0;
 }
 const WAIT = { wait: true };      // (make: its roads or its dells are not known here yet)
+const NOFIT = {};                 // (fitted: prefit found none that fits the cell's hill)
 const RETRY = 1000;               // ms between looks at a cell that waits
 const PREFETCH = 1;               // cells each way round the player decided ahead, in the frames that decide none
 const RINGS = [0.35, 0.7, 1, 1.1];   // (make: the rings looked at for something built, made once)
@@ -166,7 +167,7 @@ export class Mesas {
     const w = this.world;
     if (ON && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
   }
-  forget() { this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.fitted.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1; this.made++; }
+  forget() { this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.fitted.clear(); this.pre = null; this.rv = -1; this.lv = -1; this.pfKey = -1; this.made++; }
   // (what the ground here is made with: a rectangle's, the changes of its cells alone, for the rest of the land not to be made again)
   sig(x0, y0, x1, y1) {
     if (!this.on) return 'm0';
@@ -221,6 +222,8 @@ export class Mesas {
     if (evict(this.cells, 2000, this.game.player, CELL)) this.lv = -1;
     return m && !m.off ? m : NONE;
   }
+  // (reliefmap.js) May this cell, not decided yet, be looked at now? (one that waits, RETRY ms after the last time)
+  ready(ix, iy, now) { const t = this.wait.get(cellKey(ix, iy)); return t === undefined || now - t >= RETRY; }
   // Each frame: in one that decided no new cell (nor did the last), the next cell round the player not decided yet
   update() {
     const p = this.game.player, f = this.game.frameNo ?? 0;
@@ -234,8 +237,12 @@ export class Mesas {
   again(key, c, ix, iy, gen) {
     const P = this.game.places, m = c.off ? c.m : c;
     if (P?.roadsKnown && !P.roadsKnown(m.x, m.y, m.L + 3)) return c;
+    // (far from the player, decided for a map (reliefmap.js): a few a frame, as the new ones; until then it stays as it is)
+    const p = this.game.player, t0 = performance.now(), far = !!p && Math.hypot(m.x - p.x, m.y - p.y) > FAR_M;
+    if (far && !cellBudget(this.bud, this.game, t0)) return c;
     this.fitted.set(key, m);
     const n = this.make(ix, iy, wrapIndex(ix, CELL), gen, key);
+    if (far) this.bud.spent += performance.now() - t0;
     if (n === WAIT) return c;
     this.fitted.delete(key);
     if (!n || !!n.off === !!c.off) { c.v = this.v; return c; }
@@ -254,7 +261,7 @@ export class Mesas {
     const x0 = ix * CELL, y0 = iy * CELL;
     if (distOf(x0 + CELL / 2, y0 + CELL / 2, CENTER.x, CENTER.y) + CELL * 0.71 < this.r) return NONE;   // (all of the cell in the land seen)
     let m = this.fitted.get(key);
-    if (m) this.fitted.delete(key);
+    if (m) { this.fitted.delete(key); if (m === NOFIT) return NONE; }
     else if (!(m = this.fit(x0, y0, wi, iy, gen, sd))) return NONE;
     const x = m.x, y = m.y, L = m.L;
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
@@ -281,26 +288,56 @@ export class Mesas {
   }
   // The mesa that fits the cell's hill (its corner x0, y0), or NONE: on its highest hills, the largest size that fits
   fit(x0, y0, wi, iy, gen, sd) {
+    const F = this.fitStart(x0, y0, wi, iy, gen, sd);
+    while (F.k < F.n) if (this.fitTop(F, gen)) return F.m;
+    return NONE;
+  }
+  // (reliefmap.js, with a map open) The same a step at a time, for no frame to take it whole: the hilltops, then a third of the rays
+  // round one of them a call; what fits is kept for make (fitted). true: it is done, make has nothing to look for
+  prefit(ix, iy) {
+    const gen = this.world?.gen, key = cellKey(ix, iy), wi = wrapIndex(ix, CELL), P = this.pre;
+    if (!gen || this.fitted.has(key)) return true;
+    if (!P || P.key !== key || P.gen !== gen) {
+      const sd = gen.seed + S, x0 = ix * CELL, y0 = iy * CELL;
+      if (ihash(wi, iy, sd) > CHANCE || distOf(x0 + CELL / 2, y0 + CELL / 2, CENTER.x, CENTER.y) + CELL * 0.71 < this.r) return true;   // (make's own first two: none, at once)
+      this.pre = { key, gen, F: this.fitStart(x0, y0, wi, iy, gen, sd) };
+      return false;
+    }
+    const F = P.F, ok = F.k < F.n && this.fitTop(F, gen, RAYS / 3);
+    if (!ok && F.k < F.n) return false;
+    this.pre = null;
+    this.waits(key, ok ? F.m : NOFIT);
+    return true;
+  }
+  // (F: the mesa being fitted, m; the cell's highest hills, tops (x, y, height) × n, and the next one to try, k)
+  fitStart(x0, y0, wi, iy, gen, sd) {
     const Rh = 6 + ihash(wi, iy, sd + 3) * 6, Hh = H_MIN + ihash(wi, iy, sd + 4) * 4;   // (its top's short half: 12 to 24 m across; its height)
     const t = ihash(wi, iy, sd + 5) * Math.PI, e = 1 + ihash(wi, iy, sd + 6) * 0.12, a = ihash(wi, iy, sd + 7) * 2 * Math.PI;   // (the oval turned any way; the ramp facing any way)
     const m = { x: 0, y: 0, R: 0, e, c: Math.cos(t), s: Math.sin(t), rc: Math.cos(a), rs: Math.sin(a), hc: 0, T: 0, H: 0, L: 0 };
     // (the cell's highest hills, then on the first that fits it the largest size that fits, down to the smallest)
     const n = hilltops(x0, y0, gen);
+    return { m, Rh, Hh, x0, y0, tops: TOPS.slice(0, 3 * n), n, k: 0, q: 0, g: null };
+  }
+  // Does a mesa fit the next of them? (then F.m is it) part: so many of its rays a call (kept in F.g; false till the last of them)
+  fitTop(F, gen, part = 0) {
+    const { m, Rh, Hh, x0, y0, tops } = F, k = F.k, x = tops[3 * k], y = tops[3 * k + 1], hc = tops[3 * k + 2];
+    const Lmax = Math.min(x - x0, x0 + CELL - x, y - y0, y0 + CELL - y) - 2;
     let L = 0;
-    for (let k = 0; k < n && !L; k++) {
-      const x = TOPS[3 * k], y = TOPS[3 * k + 1], hc = TOPS[3 * k + 2];
-      const Lmax = Math.min(x - x0, x0 + CELL - x, y - y0, y0 + CELL - y) - 2;
-      m.x = x; m.y = y; m.hc = hc;
-      sampleRays(x, y, Lmax, gen);
-      for (let z = SIZES; z >= 0 && !L; z--) {
-        const f = z / SIZES;
-        m.R = 6 + (Rh - 6) * f; m.H = H_MIN + (Hh - H_MIN) * f; m.T = hc + m.H;
-        L = fits(m, Lmax);
-      }
+    if (part) {
+      sampleRays(x, y, Lmax, gen, F.q, F.q + part);
+      (F.g ||= new Float32Array(RAY_G.length)).set(RAY_G.subarray(F.q * NR, (F.q + part) * NR), F.q * NR);
+      if ((F.q += part) < RAYS) return false;
+      F.q = 0; RAY_G.set(F.g);   // (others may have used it meanwhile)
+    } else sampleRays(x, y, Lmax, gen);
+    F.k++;
+    m.x = x; m.y = y; m.hc = hc;
+    for (let z = SIZES; z >= 0 && !L; z--) {
+      const f = z / SIZES;
+      m.R = 6 + (Rh - 6) * f; m.H = H_MIN + (Hh - H_MIN) * f; m.T = hc + m.H;
+      L = fits(m, Lmax);
     }
-    if (!L) return NONE;
     m.L = L;
-    return m;
+    return L > 0;
   }
   padTo(x, y, h) {
     if (!this.on || !(h > 0)) return h;

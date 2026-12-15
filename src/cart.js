@@ -266,7 +266,7 @@ export class Cart {
     if (p.mount && !force) return false;   // (it refused: a big thing in the arms over deep water)
     if (p.mount) { p.mount = false; g.ranch.leave?.(a, true); }
     const yaw = spot ? spot.a : pose.yaw, ox = spot ? (spot.anchor ? spot.ox : spot.tile[0] + 0.5) : pose.x, oy = spot ? (spot.anchor ? spot.oy : spot.tile[1] + 0.5) : pose.y;
-    const free = (x, y) => !w.blocked?.(x, y) && !(w.waterDepth?.(x, y) >= 0.9) && w.reaches?.(p.x, p.y, x, y) !== false;
+    const free = (x, y) => !w.blocked?.(x, y) && !((w.wetDepth?.(x, y) ?? w.waterDepth?.(x, y)) >= 0.9) && w.reaches?.(p.x, p.y, x, y) !== false;
     const at = [seatOf(ox, oy, yaw, 1, 0.95), seatOf(ox, oy, yaw, -1, 0.95), seatOf(ox, oy, yaw, 1, 1.6)].find(([x, y]) => free(x, y));
     if (this.guest()) {
       // (a guest asks for it: whoever runs the world parks it there, with its horse, and it shows in a moment)
@@ -342,7 +342,7 @@ export class Cart {
     if (bend > CART.MAXH * 0.8 && Math.abs(p.ride.v) > 0.5 && g.time - (rec.creakAt || -9) > 1.6) { rec.creakAt = g.time; Audio.creak?.(); }
     // (why it does not go on: a gap narrower than the cart, or water too deep for it ahead)
     if (p.cartHit && p.ride.going) this.say(t('cart.too_narrow'), false);
-    else if (p.ride.going && w.waterDepth) { const f = p.face, x = p.x + f.x * 1.4, y = p.y + f.y * 1.4; if (w.waterDepth(x, y) >= CART.DEEP && Math.abs(p.ride.v) < 0.3) this.say(t('cart.too_deep'), false); }
+    else if (p.ride.going && w.waterDepth) { const f = p.face, x = p.x + f.x * 1.4, y = p.y + f.y * 1.4; if ((w.wetDepth ? w.wetDepth(x, y) : w.waterDepth(x, y)) >= CART.DEEP && Math.abs(p.ride.v) < 0.3) this.say(t('cart.too_deep'), false); }
   }
   // (the first update) Still on the horse of a cart we drove when the game was closed: we go on driving it. barrow.js parkOwn
   // leaves that record for us; any other is parked by it

@@ -220,6 +220,10 @@ export class Drive {
   // Physics3D's owner: where the world is built round
   focus() { return { x: this.x, y: this.y }; }
 
+  // The water's depth at (x, y): the world's, or a dell's still pond's (dells.js), over the bed the wheels are on (frozen over too:
+  // its thin ice does not hold a car)
+  deepAt(x, y) { const g = this.game; return g.world.waterDepth?.(x, y) || g.dells?.pondDepth?.(x, y) || 0; }
+
   // ---------- each step (Physics3D: before, the world's step, after) ----------
   before(h) {
     if (!this.ok) return;
@@ -230,7 +234,7 @@ export class Drive {
     // The ground under its middle (once a tile), and water
     const gk = `${Math.floor(this.x)},${Math.floor(this.y)}`;
     if (gk !== this.groundAt) { this.groundAt = gk; this.ground = this.groundKind(this.x, this.y); }
-    const Gd = this.grounds[this.ground] ||= tyreGround(this.tu, S.ground[this.ground] || S.ground.grass, this.ground), Pz = this.game.puddles, depth = this.game.world.waterDepth?.(this.x, this.y) || 0;
+    const Gd = this.grounds[this.ground] ||= tyreGround(this.tu, S.ground[this.ground] || S.ground.grass, this.ground), Pz = this.game.puddles, depth = this.deepAt(this.x, this.y);
     let mu, crr;
     // (puddles.js: the soil's wetness after the rain, mud on soft ground and the puddles; ?charcos=0, only while it rains, as before)
     if (Pz && !Pz.off && !this.game.indoors) { mu = Gd.mu * Pz.grip(this.ground, Gd, this.x, this.y); crr = Gd.crr * Pz.crrK; }
@@ -268,7 +272,7 @@ export class Drive {
     // and holds, in gear: it does not roll on down the bed either)
     let stall = false;
     if (depth > DROWN) {
-      const s = this.gear * DEEP_LOOK, ahead = F ? this.game.world.waterDepth?.(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) || 0 : Infinity;
+      const s = this.gear * DEEP_LOOK, ahead = F ? this.deepAt(wrapX(this.x + fwd.x * s), this.y + fwd.z * s) : Infinity;
       if (ahead > depth - 0.02) { if (ahead <= depth + 0.03 && depth < DROWN + CRAWL_TO) F = av < CRAWL_V ? S.force * this.throttle * CRAWL_K : 0; else { F = 0; stall = true; } }
     }
     // (its load: the force asked over what it could give at this speed)

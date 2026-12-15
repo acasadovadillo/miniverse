@@ -12,6 +12,7 @@ import { CHUNK } from './world/gen.js';
 import { CENTER, BOUNDS } from './world/village.js';
 import { nearX, wrapIndex, NORTH, SOUTH } from './world/planet.js';
 import { blips } from './ui/blips.js';
+import { surveyRelief } from './reliefmap.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 
@@ -108,6 +109,8 @@ export class PaperMap {
     removeEventListener('keydown', this.onKey, true);
     this.el.remove(); this.el = this.land = this.ink = null; this.down = null;
   }
+  // Each frame while it is open: the dells of the land explored, a few at a time (reliefmap.js)
+  update() { if (this.el) surveyRelief(this.game, this.cx, this.cy); }
   // (folded when it leaves the hand, the game is left or paused, or you go into a cave or a house)
   tick() {
     const g = this.game;
@@ -149,7 +152,7 @@ export class PaperMap {
   draw() {
     if (!this.el) return;
     const g = this.game, W = innerWidth, H = innerHeight, r = Math.min(2, devicePixelRatio || 1), s = ZOOMS[this.z];
-    const key = `${W}x${H}x${r}|${this.cx.toFixed(1)},${this.cy.toFixed(1)}|${this.z}|${g.explored.size}|${g.marks?.v ?? 0}|${this.places.length}|${g.map?.tiles?.v ?? 0}`;
+    const key = `${W}x${H}x${r}|${this.cx.toFixed(1)},${this.cy.toFixed(1)}|${this.z}|${g.explored.size}|${g.marks?.v ?? 0}|${this.places.length}|${g.map?.tiles?.v ?? 0}|${g.dells?.made ?? 0}`;
     if (key === this.key && !this.missing) return;
     this.key = key;
     // (the land at one canvas px per screen px: soft ink on paper, and half the memory of a sharp one; the ink sharp)

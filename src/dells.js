@@ -56,6 +56,7 @@ const NEAR_KEPT = 4;              // cells each way round the player never put o
 const PAD_M = 7;                  // m round what stands at 0 where the ground goes down to it (scenes.js PAD_R)
 const RETRY = 1000;               // ms between looks at a cell that waits
 const BUDGET = 2;                 // ms of new cells decided per frame (also for the mesas, mesas.js)
+export const FAR_M = 420;         // m from the player past which a cell was decided for a map, and is looked at again a few a frame (again)
 const PREFETCH = 2;               // cells each way round the player decided ahead, in the frames that decide none
 const RINGS_MAKE = [0.5, 1, 1.35];   // (make: the rings looked at, made once)
 const POND_SINK = 0.5;            // share of the sinkholes with a pond (if the climate lets it)
@@ -218,7 +219,7 @@ class Pond {
   }
 }
 // Is (x, y) inside dell d's oval?
-function inside(d, x, y) {
+export function inside(d, x, y) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c;
   return u * u + v * v < d.R * d.R;
 }
@@ -288,6 +289,7 @@ export class Dells {
     if (!v && own) { const far = this.game.live?.local ? 0 : builtR(w); v = { r: Math.round(Math.max(far, was('dellR'))), p: Math.round(Math.max(far, was('pondR'))), m: Math.round(Math.max(far, was('mesaR'))) }; }
     this.put(v);   // (none: a shared world that came without them: update)
     if (ON && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
+    if (ON && w) { w.stillDepth = (x, y) => this.stillDepth(x, y); w.stillLv = (x, y) => pondLevel(this, x, y); }   // (scenes.js wetDepth, boatWater, boatLv)
   }
   save(out) {
     if (this.rel) out.relief = this.rel;
@@ -375,6 +377,8 @@ export class Dells {
     if (evict(this.cells, 4000, this.game.player, CELL)) this.lv = -1;
     return d && !d.off ? d : NONE;
   }
+  // (reliefmap.js) May this cell, not decided yet, be looked at now? (one that waits, RETRY ms after the last time)
+  ready(ix, iy, now) { const t = this.wait.get(cellKey(ix, iy)); return t === undefined || now - t >= RETRY; }
   // Each frame: in one that decided no new cell (nor did the last), the next cell round the player not decided yet
   update() {
     const p = this.game.player, f = this.game.frameNo ?? 0;
@@ -389,7 +393,11 @@ export class Dells {
   again(key, c, ix, iy, gen) {
     const P = this.game.places;
     if (P?.roadsKnown && !P.roadsKnown(c.x, c.y, c.R * c.e + 3)) return c;
+    // (far from the player, decided for a map (reliefmap.js): a few a frame, as the new ones; until then it stays as it is)
+    const p = this.game.player, t0 = performance.now(), far = !!p && Math.hypot(c.x - p.x, c.y - p.y) > FAR_M;
+    if (far && !cellBudget(this.bud, this.game, t0)) return c;
     const n = this.make(ix, iy, wrapIndex(ix, CELL), gen);
+    if (far) this.bud.spent += performance.now() - t0;
     if (n === WAIT) return c;
     if (!n || !!n.off === !!c.off) { c.v = this.v; return c; }
     n.v = this.v; this.cells.set(key, n); this.bump(key, n);
@@ -449,6 +457,11 @@ export class Dells {
   pondDepth(x, y) {
     const d = this.pondOf(x, y), gen = this.world?.gen;
     return d && gen ? Math.max(0, d.pond.lv - bedIn(d, gen, x, y)) : 0;
+  }
+  // …for what is ridden, pulled or pushed there (scenes.js wetDepth): 0 on its ice too
+  stillDepth(x, y) {
+    const d = this.pondOf(x, y), gen = this.world?.gen;
+    return d && gen && !pondFrozen(this.game, d) ? Math.max(0, d.pond.lv - bedIn(d, gen, x, y)) : 0;
   }
   // (three/ponds3d.js) The ground under a pond's water at (x, y), as the mesh has it: dug and filled too, or not (raw)
   groundIn(d, x, y, raw = false) { const gen = this.world?.gen; return gen ? bedIn(d, gen, x, y, raw) : 0; }

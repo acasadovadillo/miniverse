@@ -22,6 +22,7 @@ import { Petals } from './wedding3d.js';
 import { FOUNTAIN_U } from './fountain3d.js';
 import { WALL_H } from './build3d.js';
 import { WATER_Y } from './terrain.js';
+import { pondLevel } from '../dells.js';
 import { nearX, dxOf } from '../world/planet.js';
 import { climate } from '../world/biomes.js';
 import { TEMP, SEASON_C, WEATHER_C } from '../clothing.js';
@@ -299,16 +300,16 @@ export class Fx {
     for (let i = 0; i < SNOW; i++) { pos[i * 3] = rnd() * SNOW_BOX; pos[i * 3 + 1] = rnd() * SNOW_BOX; pos[i * 3 + 2] = rnd() * SNOW_BOX; size[i] = 0.015 + rnd() * 0.03; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    this.snowU = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uScale: { value: 400 }, uColor: { value: new THREE.Color('#9fb4b0') }, ...(GRADING ? GRADE : null) };
+    this.snowU = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uScale: { value: 400 }, uTop: { value: WATER_Y - 0.05 }, uColor: { value: new THREE.Color('#9fb4b0') }, ...(GRADING ? GRADE : null) };
     this.specks = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: this.snowU, transparent: true, depthWrite: false, fog: false,
-      vertexShader: `uniform vec3 uCam; uniform float uTime; uniform float uScale; attribute float aSize; varying float vA;
+      vertexShader: `uniform vec3 uCam; uniform float uTime; uniform float uScale; uniform float uTop; attribute float aSize; varying float vA;
         void main() {
           vec3 p = position + vec3(sin(uTime * 0.13 + position.y) * 0.3, -uTime * 0.05, uTime * 0.08);
           p = mod(p - uCam + ${SNOW_BOX / 2}.0, ${SNOW_BOX}.0) - ${SNOW_BOX / 2}.0 + uCam;
           vec4 mv = viewMatrix * vec4(p, 1.0);
           float d = -mv.z;
-          vA = (1.0 - smoothstep(${SNOW_R - 2}.0, ${SNOW_R}.0, distance(p, uCam))) * smoothstep(0.25, 0.7, d) * step(p.y, ${(WATER_Y - 0.05).toFixed(2)});
+          vA = (1.0 - smoothstep(${SNOW_R - 2}.0, ${SNOW_R}.0, distance(p, uCam))) * smoothstep(0.25, 0.7, d) * step(p.y, uTop);
           gl_PointSize = aSize * uScale / max(d, 0.1);
           gl_Position = projectionMatrix * mv;
         }`,
@@ -392,7 +393,7 @@ export class Fx {
         else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: la pala, también en rojo donde no se puede)
           this.showTile(tg.tile, ay, tg.ok ? pulse : '#ff7a6a');
           // (la alfombra y la mesa grande, enteras, del tamaño elegido; lo demás, arrimado al muro de detrás)
-          if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max(WATER_Y - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
+          if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max((game.world.boatLv?.(mx, my) ?? WATER_Y) - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
           else if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place) { const [sx, sy] = (tg.up ? game.world.upper : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
@@ -799,19 +800,20 @@ export class Fx {
       if (at === undefined) { this.puffAt.set(e, t + 0.3 + Math.random() * 0.5); continue; }
       if (t < at) continue;
       this.puffAt.set(e, t + BUBBLE_EVERY[0] + Math.random() * (BUBBLE_EVERY[1] - BUBBLE_EVERY[0]));
+      const pl = e.depth > 0 ? NaN : pondLevel(game.dells, e.x, e.y), lv = pl === pl ? pl : WATER_Y;   // (the level of the water they are in: a dell's pond's own, dells.js)
       const m = A?.models.get(e), head = m?.person?.head, x = me ? nearX(e.x, me.x) : e.x;
-      if (head && m.root.visible) head.getWorldPosition(v3); else v3.set(x, WATER_Y - SWIM_EYE - (e.sink || 0) - (e.dive || 0) + 0.85, e.y);
+      if (head && m.root.visible) head.getWorldPosition(v3); else v3.set(x, lv - SWIM_EYE - (e.sink || 0) - (e.dive || 0) + 0.85, e.y);
       const f = e.face || { x: 0, y: 1 }, n = 3 + Math.floor(Math.random() * 3);
       for (let i = 0; i < n; i++) {
         if (B.length >= BUBBLES) B.shift();
-        B.push({ x: v3.x + f.x * 0.12 + (Math.random() - 0.5) * 0.06, y: v3.y - 0.05 - i * 0.07, z: v3.z + f.y * 0.12 + (Math.random() - 0.5) * 0.06, vy: 0.5 + Math.random() * 0.3, r: 0.02 + Math.random() * 0.03, ph: Math.random() * 6.28 });
+        B.push({ x: v3.x + f.x * 0.12 + (Math.random() - 0.5) * 0.06, y: v3.y - 0.05 - i * 0.07, z: v3.z + f.y * 0.12 + (Math.random() - 0.5) * 0.06, vy: 0.5 + Math.random() * 0.3, r: 0.02 + Math.random() * 0.03, ph: Math.random() * 6.28, lv });
       }
     }
     let n = 0;
     for (let i = 0; i < B.length; i++) {
       const b = B[i];
       b.y += b.vy * dt; b.vy = Math.min(0.9, b.vy + dt * 0.15);
-      if (b.y >= WATER_Y - 0.04) { this.rippleAt(b.x, b.z, 0.25 + b.r * 4, 0.3); B.splice(i--, 1); continue; }
+      if (b.y >= b.lv - 0.04) { this.rippleAt(b.x, b.z, 0.25 + b.r * 4, 0.3, b.lv + 0.012); B.splice(i--, 1); continue; }
       tmp.position.set(b.x + Math.sin(t * 5 + b.ph) * 0.03, b.y, b.z + Math.cos(t * 4.3 + b.ph) * 0.03); tmp.rotation.set(0, 0, 0);
       tmp.scale.set(b.r, b.r * 0.85, b.r); tmp.updateMatrix(); this.bubbleMesh.setMatrixAt(n++, tmp.matrix);
     }
@@ -823,7 +825,7 @@ export class Fx {
     this.specks.visible = under;
     if (under) {
       const cam = view.camera, U = this.snowU, k = view.underLight ?? 1;
-      U.uCam.value.copy(cam.position); U.uTime.value = t;
+      U.uCam.value.copy(cam.position); U.uTime.value = t; U.uTop.value = (view.uwLv ?? WATER_Y) - 0.05;
       U.uScale.value = view.renderer.getDrawingBufferSize(V2).y * 0.5 / Math.tan(cam.fov * Math.PI / 360);
       U.uColor.value.setRGB(0.35 * k, 0.45 * k, 0.43 * k);
     }
