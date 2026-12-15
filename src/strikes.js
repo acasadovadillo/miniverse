@@ -18,8 +18,13 @@ export const STRIKES = {
   // (on somebody knocked out on the ground, plan B13, C7: down on a knee and the fist down onto them; reach from the hip of
   // the one kneeling to the hip of the one lying)
   pound: { dur: 0.80, hit: 0.50, arm: 0, reach: 0.45, push: 0, amp: 0.6, dmg: 1 },
+  // (the kick, K on foot: the right sole straight ahead at the belly or the thigh; it shoves more than it hurts, and needs no
+  // arm: arm null. Low, onto somebody on the ground: actors.js EMOTES kick)
+  kick: { dur: 0.75, hit: 0.42, arm: null, reach: 0.98, push: 0.45, amp: 0.8, dmg: 0.7 },
 };
-export const SOUND = { punch: [210, 0.07, 0.45], cross: [170, 0.10, 0.6], hook: [150, 0.10, 0.6], pound: [120, 0.14, 0.6] };
+// × a blow on the ground thrown with the left fist because the right arm is broken (brawl.js strikeAt)
+export const LEFT_POUND = 0.6;
+export const SOUND = { punch: [210, 0.07, 0.45], cross: [170, 0.10, 0.6], hook: [150, 0.10, 0.6], pound: [120, 0.14, 0.6], kick: [130, 0.12, 0.6] };
 // (the reaches: the plan's 0.90, 0.90 and 0.70 put on MakeHuman bodies, measured: a 1.63 m thrower's jab stopped 9-12 cm off
 // the other's face at 0.84, the cross 5 cm at 0.84, the hook 1 cm at 0.70; then the cross 9 cm short at 0.88 against a 1.86 m
 // one in guard: 0.84)

@@ -14,7 +14,7 @@ export const BINDABLE = [
   ['KeyY', 'keys.do.greet'], ['KeyV', 'keys.do.view'], ['KeyZ', 'keys.do.players'], ['KeyC', 'keys.do.craft'],
   ['KeyI', 'keys.do.bag'], ['KeyB', 'keys.do.build'], ['KeyR', 'keys.do.rotate'], ['KeyJ', 'keys.do.journal'], ['KeyO', 'keys.do.health'],
   ['KeyM', 'keys.do.map'], ['KeyT', 'keys.do.chat'], ['KeyN', 'keys.do.whistle'], ['KeyG', 'keys.do.pat'], ['KeyH', 'keys.do.horn'],
-  ['KeyK', 'keys.do.engine'], ['KeyL', 'keys.do.lights'], ['Comma', 'keys.do.left'], ['Period', 'keys.do.right'], ['KeyP', 'keys.do.pause'],
+  ['KeyK', 'keys.do.engine_kick'], ['KeyL', 'keys.do.lights'], ['Comma', 'keys.do.left'], ['Period', 'keys.do.right'], ['KeyP', 'keys.do.pause'],
   ['KeyU', 'keys.do.architect'],
 ];
 const CANON = new Set(BINDABLE.map(b => b[0]));

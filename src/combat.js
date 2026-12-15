@@ -24,6 +24,7 @@ import { knifeOf } from './knives.js';
 import { distOf } from './world/planet.js';
 import { bodyMat } from './toolwear.js';
 import { GROUND_KEEPS } from './groundsave.js';
+import { ZONAS } from './bodyzones.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
@@ -45,6 +46,15 @@ export const MONSTERS = {
   murcielago: { name: 'Murciélago', hp: 2, dmg: 1, speed: 2.4, fly: true, drops: [['fibra', 1, 1, 0.3]] },
   esqueleto: { name: 'Esqueleto', hp: 6, dmg: 2, speed: 1.4, drops: [['calavera', 1, 1, 0.3], ['moneda_antigua', 1, 1, 0.15], ['flecha', 1, 2, 0.6], ['hueso', 1, 2, 0.5], ['treasure_map', 1, 1, 0.04]] },
 };
+
+// The uses a blow takes from each piece of armour worn (hit): by its strength (ARMOR_BLOW points, one use) and what gives it:
+// blades, arrows, teeth and tusks bite into it, a slime hardly marks it. Fists and kicks: brawl.js ARMOR_FIST. ?zonas=0: one, as before
+const ARMOR_BLOW = 2, SHARP = /esqueleto|skeleton|arrow|flecha|jabali|boar|lobo|wolf|zorro|fox|perro|dog|bear|oso/, SOFT = /limo|slime/;
+export function armorWear(from, dmg) {
+  if (!ZONAS) return 1;
+  const ty = String(from?.type || from?.kind || from?.def?.id || ''), k = from?.arrow || SHARP.test(ty) ? 1.5 : SOFT.test(ty) ? 0.4 : 1;
+  return Math.max(0.1, Math.min(5, dmg / ARMOR_BLOW * k));
+}
 
 class Monster {
   constructor(type, x, y) {
@@ -166,16 +176,25 @@ export class Combat {
   // A hit that never leaves you below the floor of the difficulty (DIFF.starve: on normal it never kills): a boar's charge
   // (wildlife.js, Plan R3-4)
   hitAbove(dmg, from) { const n = Math.min(dmg, Math.max(0, this.hp - this.diff.starve)); if (n > 0) this.hit(n, from); return n; }
+  // The armour worn takes a blow: w uses of each piece (slot: only of that one), w's fraction by chance, so dur stays whole
+  wearArmor(w, slot = null) {
+    const g = this.game, E = g.inv.equip;
+    for (const s in E) {
+      const it = E[s];
+      if (!it || (slot && s !== slot) || !isArmor(it.id)) continue;
+      const n = Math.floor(w + Math.random());
+      if (n < 1) continue;
+      it.dur = (it.dur ?? ITEMS[it.id].dur) - n;
+      if (it.dur <= 0) { delete E[s]; g.gather.float(`¡Se ha roto: ${ITEMS[it.id].name.toLowerCase()}!`, '#ffb0a0'); g.inv.changed(); }
+    }
+  }
   hit(dmg, from) {
     const g = this.game, p = g.player;
-    // La armadura quita daño y cada pieza se gasta un poco con cada golpe (y se rompe al acabarse; con irrompibilidad,
-    // a veces no se gasta); la poción de resistencia, un 30 % más
+    // La armadura quita daño y cada pieza se gasta con cada golpe según lo fuerte que sea (armorWear; y se rompe al
+    // acabarse); la poción de resistencia, un 30 % más
+    const wear = armorWear(from, dmg);   // (by the blow as it comes, before the armour)
     dmg *= (1 - this.armor() * 0.04) * (g.buffs.resistencia > g.time ? 0.7 : 1);
-    for (const [slot, it] of Object.entries(g.inv.equip)) {
-      if (!isArmor(it.id)) continue;
-      it.dur = (it.dur ?? ITEMS[it.id].dur) - 1;
-      if (it.dur <= 0) { delete g.inv.equip[slot]; g.gather.float(`¡Se ha roto: ${ITEMS[it.id].name.toLowerCase()}!`, '#ffb0a0'); }
-    }
+    this.wearArmor(wear);
     g.inv.changed();
     this.exert(0.1);
     g.body?.hit();   // (a hit leaves a little dirt and tears one of the clothes on a little: Plan E §2.3, §3.2)
