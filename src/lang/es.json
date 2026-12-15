@@ -6739,7 +6739,7 @@
  "item.tool_bench": "Banco de mecánico",
  "item.tool_bench.desc": "Un banco de acero con tornillo de banco, un panel de llaves y una caja de herramientas roja. Junto a un elevador hace un taller; pulsa E en él para que Bruno arregle el vehículo del elevador.",
  "item.spare_tyre": "Rueda de repuesto",
- "item.spare_tyre.desc": "Una rueda con su neumático, lista para poner. Sujétala y pulsa E en el capó de un vehículo para cambiar una rueda pinchada (necesitas las llaves en la mochila).",
+ "item.spare_tyre.desc": "Una rueda con su neumático, lista para poner. Sujétala y pulsa E junto a la rueda pinchada de un vehículo para cambiarla (necesitas las llaves en la mochila).",
  "item.engine_parts": "Piezas de motor",
  "item.engine_parts.desc": "Juntas, correas, bujías y filtros para una revisión. Montadas en un taller (un elevador con un banco de mecánico) dejan como nuevo un motor gastado.",
  "item.lamp_unit": "Faro de repuesto",
@@ -7513,5 +7513,6 @@
  "keys.do.forward": "Andar hacia delante (toque y mantener: trotar)",
  "keys.do.back": "Andar hacia atrás y frenar",
  "keys.do.step_left": "Andar a la izquierda",
- "keys.do.step_right": "Andar a la derecha"
+ "keys.do.step_right": "Andar a la derecha",
+ "parts.fine.wheel": "Esta rueda no está pinchada"
 }

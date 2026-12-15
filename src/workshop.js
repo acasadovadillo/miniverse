@@ -1,7 +1,8 @@
 // The mechanic's workshop (ROADMAP FASE 6 «Taller mecánico»; ?averias=0, opciones.js: none, the hammer at the bonnet as before).
 // The parts' faults are carparts.js's (the engine's wear, flat tyres, broken lamps); here they are mended:
 //   - By hand: a spare part in hand (a spare tyre, a lamp unit, a set of engine parts: sold by Bruno at the smithy, or made at an
-//     anvil) and E at the vehicle's bonnet (nobody in it), with the spanners (wrench) in the bag. A tyre and a lamp are changed
+//     anvil) and E at the vehicle's bonnet, or the spare tyre at the flat wheel itself (nobody in it), with the spanners (wrench)
+//     in the bag. A tyre and a lamp are changed
 //     anywhere (at the roadside, as anybody does); the engine only overhauled at a workshop: the vehicle on a lift (car_lift,
 //     within LIFT_NEAR of its middle) with a tool bench (tool_bench) within BENCH_NEAR of the lift. The part is used up.
 //   - By the mechanic: E at the tool bench with a vehicle on the lift beside it: Bruno, the smith (the village's mechanic too),
@@ -20,7 +21,7 @@ import { specOf } from './drive.js';
 import { pointOf } from './vehicles.js';
 import { VEHICLES, validVehicleId } from './world/vehiclerec.js';
 import { nearX, dxOf } from './world/planet.js';
-import { PARTS_ON, ITEM_PART, PART_ITEM, needsFix, fixPart, fixAll, mechanicPrice, smokes } from './carparts.js';
+import { PARTS_ON, ITEM_PART, PART_ITEM, needsFix, flatAt, fixPart, fixAll, mechanicPrice, smokes } from './carparts.js';
 
 export const LIFT_ID = 'car_lift', BENCH_ID = 'tool_bench', WRENCH = 'wrench';
 const LIFT_NEAR = 2.2;     // m from the lift's middle to the vehicle's: on it
@@ -43,7 +44,7 @@ export function workshopAt(w, x, y) {
 CLAIMS.vehicle_part = (g, c, d, k, extra) => {
   const r = recIn(d, c.id), part = String(c.part);
   if (!r || !PART_ITEM[part] || (part === 'engine' && !workshopAt(g.world, r.x, r.y))) return false;
-  const ok = fixPart(r, part);
+  const ok = fixPart(r, part, c.wheel);   // (wheel: the tyre's, 0-3; none from an older game: the first flat one)
   if (ok) g.vehicles?.touched();
   return ok;
 };
@@ -64,40 +65,42 @@ export class Workshop {
     this.pool = [];
   }
   pays() { return !this.game.admin; }
-  // Why this player cannot fit that part to the vehicle e ({ id, rec }) now ('' if they can)
-  cantFit(e, part) {
+  // Why this player cannot fit that part to the vehicle e ({ id, rec }; a tyre: to that wheel) now ('' if they can)
+  cantFit(e, part, wheel = null) {
     const g = this.game, V = g.vehicles, p = g.player;
     if (V.off) return t('vehicle.off');
     if (!p || V.seat || g.gamemode === 'spectator' || g.scene !== g.world || p.mount || p.boat || p.aboard || p.swim || p.down) return t('vehicle.cant');
     if (e.rec.by || V.occupants(e.id)[0]) return t('vehicle.in_use');
     if (V.waits === e.id) return t('vehicle.cant');
     if (!needsFix(e.rec, part)) return t('parts.fine.' + part);
+    if (wheel !== null && !flatAt(e.rec, wheel)) return t('parts.fine.wheel');
     if (this.pays() && !(g.inv?.count(WRENCH) > 0)) return t('parts.need_wrench');
     if (part === 'engine' && !workshopAt(g.world, e.rec.x, e.rec.y)) return t('parts.need_workshop');
     if (g.carry?.handsBusy?.()) return t('build.why.hands');
     return '';
   }
-  // E at a vehicle's bonnet with a spare part in hand (vehicles.js frontAction)
-  partAction(id) {
+  // E at a vehicle's bonnet with a spare part in hand (vehicles.js frontAction; null with a tyre), or at one of its wheels with
+  // a spare tyre (wheel 0-3: vehicles.js wheelAction)
+  partAction(id, wheel = null) {
     const g = this.game, V = g.vehicles, e = V.find(id), part = ITEM_PART[g.inv?.held?.id];
-    if (this.off || !e || !part) return null;
-    const why = this.cantFit(e, part);
-    return { text: why || t('parts.fit.' + part, { name: V.name(e.rec.k) }), run: () => this.fit(id) };
+    if (this.off || !e || !part || (part === 'tyre') !== (wheel !== null)) return null;
+    const why = this.cantFit(e, part, wheel);
+    return { text: why || t('parts.fit.' + part, { name: V.name(e.rec.k) }), run: () => this.fit(id, wheel) };
   }
-  fit(id) {
+  fit(id, wheel = null) {
     const g = this.game, V = g.vehicles, G = g.gather, e = V.find(id), held = g.inv?.held?.id, part = ITEM_PART[held];
-    if (!e || !part) return false;
-    const why = this.cantFit(e, part);
+    if (!e || !part || (wheel !== null && part !== 'tyre')) return false;
+    const why = this.cantFit(e, part, wheel);
     if (why) { V.say(why); return false; }
     if (G && G.cooldown > 0) return false;
     const cost = [[held, 1]], pays = this.pays(), name = V.name(e.rec.k);
     if (pays && !g.build.spend(cost)) { V.say(t('build.why.lack', { what: matText(cost) })); return false; }
     if (G) G.cooldown = FIT_S;
-    const p = g.player, s = V.spot(V.shown.get(id) || V.parkedPose(id, e.rec), e.rec.k, 'fix'), dx = dxOf(s.x, p.x), dy = s.y - p.y, d = Math.hypot(dx, dy);
+    const p = g.player, P = V.shown.get(id) || V.parkedPose(id, e.rec), s = wheel === null ? V.spot(P, e.rec.k, 'fix') : V.wheelSpot(P, e.rec.k, wheel), dx = dxOf(s.x, p.x), dy = s.y - p.y, d = Math.hypot(dx, dy);
     if (d > 0.3) p.face = { x: dx / d, y: dy / d };
     Audio.hammer?.();
     const done = () => g.gather?.float(t('parts.fitted.' + part, { name }), '#c8f0b0');
-    return V.service(id, e, 'vehicle_part', { part }, r => fixPart(r, part), done, () => pays && g.build.giveBack(cost));
+    return V.service(id, e, 'vehicle_part', wheel === null ? { part } : { part, wheel }, r => fixPart(r, part, wheel), done, () => pays && g.build.giveBack(cost));
   }
   // The vehicle on a lift of this bench's workshop ({ id, key, rec }; null: none)
   carOnLift(o) {

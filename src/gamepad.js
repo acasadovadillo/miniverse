@@ -10,7 +10,7 @@
 // Prompts that show E show A instead while the pad was the last thing touched (keymap.js setPadGlyphs).
 // Playing, the D-pad's left/right are Tab: a tap goes back to the item held before (the last two swap), held opens the tool
 // wheel (ui/wheel.js). With the tool wheel or the vehicle's menu (ui/vehiclewheel.js) open, the right stick picks by its angle
-// and the D-pad's left/right step through it; in the vehicle's menu A runs the one picked. B with the pointer locked pauses, as
+// and the D-pad steps through it (up and left back, down and right on); in the vehicle's menu A runs the one picked. B with the pointer locked pauses, as
 // Start (a made-up Esc does not free the pointer, so input.js would wait for a pause that never comes).
 // Ajustes › Game › Controller (settings.js): each stick's dead zone, its own invert Y, the rumble (rumble(): game.pad.rumble).
 import { keys, padUse, padCycle, aimLock } from './input.js';
@@ -133,8 +133,9 @@ function press(i, game, kind) {
     case BACK: keyDown(i, 'KeyM'); break;
     case R3: keyDown(i, 'ControlLeft'); break;
     case L3: sprint = !sprint; break;
-    case LB: case UP: padCycle(-1); break;
-    case RB: case DOWN: padCycle(1); break;
+    case UP: case DOWN: if (ring) ring.step(i === UP ? -1 : 1); else padCycle(i === UP ? -1 : 1); break;
+    case LB: padCycle(-1); break;
+    case RB: padCycle(1); break;
   }
 }
 
