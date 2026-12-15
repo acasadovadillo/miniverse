@@ -13,20 +13,20 @@ import { t } from './i18n.js';
 // cada combustible (sin fuels, no le hace falta); the: cómo se dice; help: lo que se explica con él vacío
 export const MACHINES = {
   horno: {
-    title: 'Fundir', the: 'el horno', time: 10, slots: { in: 'Para fundir', fuel: 'Combustible' },
-    help: 'Pon mineral (cobre, hierro u oro) o madera, y combustible: cada cosa tarda 10 segundos. Sigue aunque te vayas.',
+    get title() { return t('machine.horno.title'); }, get the() { return t('machine.horno.the'); }, time: 10, slots: { get in() { return t('machine.horno.in'); }, get fuel() { return t('machine.horno.fuel'); } },
+    get help() { return t('machine.horno.help'); },
     makes: { cobre: ['lingote_cobre', 0.7], hierro: ['lingote_hierro', 0.7], oro: ['lingote_oro', 1], madera: ['carbon', 0.15] },
     fuels: { carbon: 80, madera: 15, tablas: 7.5, fibra: 2.5, heno: 4 },
   },
   alambique: {
-    title: 'Destilar', the: 'el alambique', time: 20, bottles: 3, slots: { in: 'Ingrediente', bottle: 'Frascos', fuel: 'Carbón' },
-    help: 'Pon un ingrediente (miel, bayas, calavera, plumas o amatista), hasta 3 frascos y carbón: tarda 20 segundos.',
+    get title() { return t('machine.alambique.title'); }, get the() { return t('machine.alambique.the'); }, time: 20, bottles: 3, slots: { get in() { return t('machine.alambique.in'); }, get bottle() { return t('machine.alambique.bottle'); }, get fuel() { return t('machine.alambique.fuel'); } },
+    get help() { return t('machine.alambique.help'); },
     makes: { miel: ['pocion', 0.5], bayas: ['pocion_regeneracion', 0.5], calavera: ['pocion_fuerza', 0.5], plumas: ['pocion_rapidez', 0.5], amatista: ['pocion_resistencia', 0.5] },
     fuels: { carbon: 80 },
   },
   noria: {
-    title: 'Moler', the: 'la noria', time: 6, slots: { in: 'Para moler' },
-    help: 'Pon trigo: el río la mueve y cada uno sale en harina en 6 segundos, aunque te vayas. Además, cada mañana riega sola la tierra labrada de alrededor (hasta 4 casillas a cada lado).',
+    get title() { return t('machine.noria.title'); }, get the() { return t('machine.noria.the'); }, time: 6, slots: { get in() { return t('machine.noria.in'); } },
+    get help() { return t('machine.noria.help'); },
     makes: { trigo: ['harina', 0.1] },
   },
   // (the windmill: three times as fast as the waterwheel, and anywhere. Its texts from the language files)
@@ -120,7 +120,7 @@ export class Machines {
     if (!cur || !ITEMS[cur.id]) return;   // (lo de una versión más nueva se queda: aquí no se puede usar, y no se pierde)
     const left = g.inv.add(cur.id, cur.n);
     const got = cur.n - left;
-    if (!got) { g.gather.float('No te cabe: no llevas sitio libre', '#ffb0a0'); Audio.error(); return; }
+    if (!got) { g.gather.float(t('craft.no_room'), '#ffb0a0'); Audio.error(); return; }
     if (slot === 'out') {
       const xp = (m.xp || 0) * (got / cur.n);
       m.xp = Math.max(0, (m.xp || 0) - xp);

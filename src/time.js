@@ -24,13 +24,13 @@ const CATCH_UP = 7;               // días sin jugar que se viven al volver, com
 // septiembre e invierno el 21 de diciembre
 const SEASON_START = [[2, 20], [5, 21], [8, 22], [11, 21]];
 export const WEATHER = {
-  sol: { name: 'Despejado', icon: '☀' },
-  nubes: { name: 'Nublado', icon: '⛅' },
-  lluvia: { name: 'Lluvia', icon: '🌧', rain: 1 },
-  tormenta: { name: 'Tormenta', icon: '⛈', rain: 2 },
-  niebla: { name: 'Niebla', icon: '🌫' },
-  nieve: { name: 'Nieve', icon: '❄', snow: true },
-  ventisca: { name: 'Ventisca', icon: '🌨', snow: true, fog: true },   // (cerca de los polos, siempre)
+  sol: { get name() { return tr('weather.name.sol'); }, icon: '☀' },
+  nubes: { get name() { return tr('weather.name.nubes'); }, icon: '⛅' },
+  lluvia: { get name() { return tr('weather.name.lluvia'); }, icon: '🌧', rain: 1 },
+  tormenta: { get name() { return tr('weather.name.tormenta'); }, icon: '⛈', rain: 2 },
+  niebla: { get name() { return tr('weather.name.niebla'); }, icon: '🌫' },
+  nieve: { get name() { return tr('weather.name.nieve'); }, icon: '❄', snow: true },
+  ventisca: { get name() { return tr('weather.name.ventisca'); }, icon: '🌨', snow: true, fog: true },   // (cerca de los polos, siempre)
 };
 // More weather (ROADMAP Phase 2 «Más tipos de clima», src/moreweather.js): hail (short bursts in a spring or summer storm
 // afternoon: white pellets that bounce, a rattle; harmless) and sleet (cold rain with wet snow near freezing: it wets as rain
@@ -216,9 +216,10 @@ export class TimeSystem {
       this.day = rd;
       this.weather = this.weatherFor(this.dayIndex);
       if (this.more && !this.locked) this.more.tick(0, true);
-      const first = this.dayOfSeason === 1 ? ' · ¡Empieza ' + SEASONS[this.season].toLowerCase() + '!' : '';
-      if (n > 1 && !g.live.guest) hud.toast(`Han pasado ${n} días desde la última vez · ${SEASONS[this.season]}, día ${this.dayOfSeason}${first} · ${this.info.name}`);
-      else if (n === 1) hud.big({ title: tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.season) }), sub: `${this.info.name}${first}`, kind: 'world', line: `${SEASONS[this.season]}, día ${this.dayOfSeason}${first} · ${this.info.name}` });
+      const first = this.dayOfSeason === 1 ? tr('time.begins', { season: tr('nature.season.' + this.season) }) : '';
+      const said = tr('nature.season.' + this.season), today = { season: said.charAt(0).toUpperCase() + said.slice(1), day: this.dayOfSeason, first, weather: this.info.name };
+      if (n > 1 && !g.live.guest) hud.toast(tr('time.passed', { n, ...today }));
+      else if (n === 1) hud.big({ title: tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.season) }), sub: `${this.info.name}${first}`, kind: 'world', line: tr('time.day', today) });
     }
     // El tiempo que ha puesto un op (/weather, o /gamerule doWeatherCycle false): manda mientras dure; al acabar,
     // vuelve el del día

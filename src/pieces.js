@@ -63,6 +63,7 @@ const STOREY_PIECES = { upper_floor: { cat: 'Tejados', layer: 'roof', cost: [['t
 const PIPE_PIECES = { pipe: { cat: 'Cocina y baño', layer: 'placed', kind: 'pipe', cost: [['lingote_hierro', 1], ['piedra', 1]] } };
 Object.assign(PIECES, PLACE_PIECES, GLASS_PIECES, STOREY_PIECES, PIPE_PIECES);
 defineNames({ post: PIECES.post, stone_pillar: PIECES.stone_pillar, bell_gable: PIECES.bell_gable, ...LAW_PIECES, ...PLACE_PIECES, ...GLASS_PIECES, ...STOREY_PIECES, ...PIPE_PIECES }, 'piece');
+defineNames(PIECES, 'piece', ['name']);   // (and the older ones')
 export const CATS = ['Suelos', 'Muros', 'Tejados', 'Vallas'];   // (el hogar, de la casa, se fabrica en el banco)
 
 // Capa de una cosa colocable: las piezas dicen la suya; los objetos de la mochila van en la de objetos

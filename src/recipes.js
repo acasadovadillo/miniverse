@@ -1,26 +1,27 @@
 // Recetas: qué se fabrica, dónde (a mano o en una estación) y con qué.
 // Una receta se desbloquea cuando ya has tenido todos sus ingredientes, salvo las que te enseña alguien (`teach`).
-import { ITEMS, FISH, RUG_MADE, rugId, ARMOR_PIECES, ARMOR_METALS } from './items.js';
+import { t, formatMessage } from './i18n.js';
+import { ITEMS, itemNoun, FISH, RUG_MADE, rugId, ARMOR_PIECES, ARMOR_METALS } from './items.js';
 import { small } from './catch.js';
 import { GROW, seedOf } from './cropdata.js';
 import { apagada } from './opciones.js';
 
 export const STATIONS = {
-  mano: { name: 'A mano' },
-  banco: { name: 'Banco de carpintero' },
-  cantero: { name: 'Mesa de cantero', fem: true },
-  horno: { name: 'Horno' },
-  yunque: { name: 'Yunque' },
-  telar: { name: 'Telar' },
-  cocina: { name: 'Cocina', fem: true },
-  quesera: { name: 'Quesera', fem: true },
-  alambique: { name: 'Alambique' },
-  noria: { name: 'Noria', fem: true },
+  mano: { get name() { return t('station.hand'); } },
+  banco: { get name() { return ITEMS.banco.name; } },
+  cantero: { get name() { return ITEMS.cantero.name; }, fem: true },
+  horno: { get name() { return ITEMS.horno.name; } },
+  yunque: { get name() { return ITEMS.yunque.name; } },
+  telar: { get name() { return ITEMS.telar.name; } },
+  cocina: { get name() { return ITEMS.cocina.name; }, fem: true },
+  quesera: { get name() { return ITEMS.quesera.name; }, fem: true },
+  alambique: { get name() { return ITEMS.alambique.name; } },
+  noria: { get name() { return ITEMS.noria.name; }, fem: true },
 };
 // (the bakery's brick bread oven, bakery.js; ?panaderia=0: none. Its name from the language files)
 if (!apagada('panaderia')) for (const id of ['bread_oven', 'windmill']) Object.defineProperty(STATIONS, id, { enumerable: true, value: { get name() { return ITEMS[id].name; } } });   // (and the windmill that grinds its flour: machines.js)
 // «un banco de carpintero», «una mesa de cantero»: para los avisos
-export const aStation = id => `${STATIONS[id].fem ? 'una' : 'un'} ${STATIONS[id].name.toLowerCase()}`;
+export const aStation = id => formatMessage('{s, a}', { s: itemNoun(id) });
 
 const R = (station, out, n, ins, extra = {}) => ({ id: out, station, out, n, ins, ...extra });
 // Una alfombra de cada tamaño: cuesta según lo que ocupa (la de 2×2, cuatro veces lo de la de 1×1). En la lista sale
@@ -360,9 +361,9 @@ export const unlocked = (r, seen, taught) => taught.has(r.id) || (!r.teach && !r
 
 // Pista para una receta bloqueada
 export function lockedHint(r, seen) {
-  if (r.teach) return `Pregunta a ${r.teach}`;
+  if (r.teach) return t('craft.ask_who', { name: r.teach });
   const missing = r.ins.filter(([id]) => !seen.has(id)).map(([id]) => ITEMS[id].name.toLowerCase());
-  return `Consigue antes: ${missing.join(', ')}`;
+  return t('craft.get_first', { items: missing.join(', ') });
 }
 // The pharmacy's shelf of jars (pharmacy.js; ?medico=0: none), at the bench
 if (!apagada('medico')) RECIPES.push(R('banco', 'jar_shelf', 1, [['tablas', 6], ['glass', 2]]));

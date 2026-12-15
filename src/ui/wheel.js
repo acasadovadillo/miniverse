@@ -15,6 +15,7 @@ import { wearWord } from '../worntool.js';
 import { HOTBAR } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { keys } from '../input.js';
+import { slotKey } from '../keymap.js';
 import { Profile } from '../accounts.js';
 import { hud } from './hud.js';
 
@@ -278,6 +279,7 @@ export class ToolWheel {
       img.classList.toggle('hand', !k);
       img.classList.toggle('none', !!k && !s);   // (an empty slot: nothing; the empty hand is its own, to the right)
       n.textContent = s && s.n > 1 ? String(s.n) : '';
+      if (k) this.nums[k].textContent = slotKey(k);   // (as the player has it)
     }
     // (everything unlit, the number and the icon too: the slot lit when it last closed stayed gold and big)
     for (let i = 0; i < N; i++) {

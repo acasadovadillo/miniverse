@@ -232,6 +232,8 @@ export function initTableUI(game, wins) {
   }
   let last = 0;
   return {
+    // (are the keyboard's own numbers this window's now? keymap.js)
+    get listens() { return !!T.mine && wins.isOpen('s-table'); },
     // (main.js: the number keys are this window's while it is open and you sit in a game, or before one)
     key(i) { if (!wins.isOpen('s-table') || !T.mine || document.body.classList.contains('typing')) return false; const f = keys[i + 1]; if (f) { f(); return true; } const r = T.at(T.mine.table.key); return !!r && liveRec(r); },
     frame() { const now = performance.now(); if (now - last < 120) return; last = now; try { frame(); } catch (e) { reportFault(e, 'TableUI.frame'); } },

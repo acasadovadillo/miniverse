@@ -49,8 +49,8 @@ const idNum = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31
 function fnv(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 export const lineHash = (key, li) => (fnv(key) % 1e5) * 64 + (li % 64);
 
-// A thing's name as a noun: its item key, else the talk's own (thing.<id>: the older items have no English name yet)
-export const thing = id => (!has(`item.${id}`) && has(`thing.${id}`) ? noun('thing', id) : itemNoun(id));
+// A thing's name as a noun: the talk's own (thing.<id>: "cider", not "a glass of cider"), else its item key
+export const thing = id => (has(`thing.${id}`) ? noun('thing', id) : itemNoun(id));
 // The same in general, in the plural where that is how it is said: "me gustan las manzanas" (some.<id>), else thing()
 export const someOf = id => (has(`some.${id}`) ? noun('some', id) : thing(id));
 // "3 eggs", "20 de madera": a number of things as it is said

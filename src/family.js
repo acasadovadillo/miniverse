@@ -59,7 +59,7 @@ export class Family {
   share(v) {
     const had = new Set(this.v.kids.filter(k => k.named !== false).map(k => k.id));
     this.v = structuredClone(v);
-    for (const k of this.v.kids) if (k.named !== false && !had.has(k.id) && this.game.player) hud.toast(`¡Ha nacido ${k.name}!`, 'good');
+    for (const k of this.v.kids) if (k.named !== false && !had.has(k.id) && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');
     for (const id of [...this.ents.keys()]) if (!this.v.kids.some(k => k.id === id)) this.ents.delete(id);
   }
   // Jugando juntos, hijo a hijo (ver COLLECTIONS en livesync.js): cada hijo ('kid:' y su id), el bebé que se espera
@@ -95,12 +95,12 @@ export class Family {
         const nk = { ...f, id: kid };
         if (nk.car !== undefined && !cleanCar(nk.car)) delete nk.car;
         this.v.kids.push(nk);
-        if (f.named !== false && this.game.player) hud.toast(`¡Ha nacido ${f.name}!`, 'good');
+        if (f.named !== false && this.game.player) hud.toast(t('family.born', { name: f.name }), 'good');
       } else if (!k) continue;
       else if (kind === 'drop') { this.v.kids.splice(i, 1); this.ents.delete(kid); }
       else if (kind === 'set') {
         if (f === 'id' || f === 'parents' || (f === 'car' && !cleanCar(val))) continue;
-        if (f === 'named' && val !== false && k.named === false && this.game.player) hud.toast(`¡Ha nacido ${k.name}!`, 'good');   // (ya con su nombre: va antes que named)
+        if (f === 'named' && val !== false && k.named === false && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');   // (ya con su nombre: va antes que named)
         k[f] = val;
       } else delete k[f];
     }
@@ -140,10 +140,10 @@ export class Family {
   // Lo que impide tener un bebé ahora (o null)
   why() {
     const v = this.v;
-    if (v.expecting) return `Ya estáis esperando un bebé: nacerá dentro de ${Math.max(1, WAIT - (this.today - v.expecting.since))} días.`;
-    if (v.kids.length >= MAX) return 'Ya tenéis dos hijos: la casa está completa.';
+    if (v.expecting) return t('family.expecting', { n: Math.max(1, WAIT - (this.today - v.expecting.since)) });
+    if (v.kids.length >= MAX) return t('family.full');
     const babies = v.kids.filter(k => this.baby(k)).length;
-    if (this.furniture('cuna').length <= babies) return 'Hace falta una cuna libre en casa (se construye con B; Nilo vende su plano).';
+    if (this.furniture('cuna').length <= babies) return t('family.crib');
     return null;
   }
   // Quien se ha tumbado al otro lado de tu cama doble, si es del otro sexo: { conn, peer } o null
@@ -172,7 +172,7 @@ export class Family {
     el.hidden = !pair;
     if (!pair) return;
     el.classList.toggle('waiting', pair.mine);
-    $('love-text').textContent = pair.mine ? `Esperando a ${pair.peer.name}…` : this.theirs === pair.conn ? `${pair.peer.name} quiere tener un bebé contigo` : '¿Tener un bebé?';
+    $('love-text').textContent = pair.mine ? t('family.waiting', { name: pair.peer.name }) : this.theirs === pair.conn ? t('family.wants', { name: pair.peer.name }) : t('family.ask');
   }
   // Has pulsado tu corazón
   vote() {
@@ -202,7 +202,7 @@ export class Family {
   }
   // (father: the other player's id, so the couple is known: social.js isPartner. A pregnancy from before has none)
   conceive(looks, father = null) { this.v.expecting = { eid: Math.random().toString(36).slice(2, 10), since: this.today, mother: Profile.id, ...(typeof father === 'string' ? { father } : {}), looks: looks.map(l => { const { wear, ...rest } = l || {}; return rest; }) }; this.game.onSave?.(); }
-  expectingNews() { Audio.unlock(); hud.toast(`¡Vais a tener un bebé! Nacerá dentro de ${WAIT} días.`, 'good'); }
+  expectingNews() { Audio.unlock(); hud.toast(t('family.news', { n: WAIT }), 'good'); }
   glow(on) { $('love-glow')?.classList.toggle('on', on); }
   // Los corazones suben balanceándose
   updateHearts(dt) {
@@ -229,7 +229,7 @@ export class Family {
   hint() {
     const g = this.game, p = g.player;
     if (!g.rest.twin || p?.pose?.kind !== 'lie' || this.pair || this.scene || !g.live.joined || this.why()) return '';
-    return g.live.others.some(q => q.sc === 'world' && q.entity && (q.entity.look?.sex || 'chico') !== (p.look?.sex || 'chico')) ? 'Si tu pareja se tumba al otro lado, podréis tener un bebé' : '';
+    return g.live.others.some(q => q.sc === 'world' && q.entity && (q.entity.look?.sex || 'chico') !== (p.look?.sex || 'chico')) ? t('family.lie') : '';
   }
 
   // Cada mañana (en el mundo de otro, lo hace su juego): nace el bebé o deja de serlo
@@ -246,19 +246,19 @@ export class Family {
       this.v.kids.push(kid);
       this.v.expecting = null;
       this.naming = kid.id;
-      hud.toast(`¡Ha nacido ${name}! ${sex === 'chica' ? 'Es una niña' : 'Es un niño'}.`, 'good');
+      hud.toast(t('family.born_sex', { name, sex }), 'good');
     }
-    for (const k of this.v.kids) if (day - k.born === GROW) hud.toast(`${k.name} ya no es un bebé: necesita una cama de niño.`);
+    for (const k of this.v.kids) if (day - k.born === GROW) hud.toast(t('family.grown', { name: k.name }));
   }
   // Ponerle nombre al que acaba de nacer (en cuanto se pueda, sin interrumpir nada)
   async name(kid) {
     const g = this.game;
     g.busy = true;
-    const name = await hud.askText(g.player.name, `¡Ha nacido ${kid.sex === 'chica' ? 'una niña' : 'un niño'}! ¿Cómo se llamará?`, kid.name);
+    const name = await hud.askText(g.player.name, t('family.name', { sex: kid.sex === 'chica' ? 'chica' : 'chico' }), kid.name);
     kid.name = name.slice(0, 16);
     kid.named = true;
     g.busy = false;
-    hud.toast(`Bienvenido al mundo, ${kid.name}.`, 'good');
+    hud.toast(t('family.welcome', { name: kid.name }), 'good');
     g.onSave?.();
   }
 

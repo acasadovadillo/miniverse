@@ -3,6 +3,7 @@
 // (AES-GCM), así que el servidor solo ve a quién va cada mensaje. Sin cifrar solo van los avisos que hacen
 // falta antes de tener la clave (pedírsela al admin y que diga que ya está).
 import { toB64, fromB64 } from './vault.js';
+import { t } from './i18n.js';
 
 const RETRY_MS = 3000;   // si se corta, se vuelve a intentar cada tanto
 
@@ -36,7 +37,7 @@ export class Net {
   open(timeout = 8000) {
     this.wanted = true;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.entered = null; reject(new Error('El servidor no responde.')); }, timeout);
+      const timer = setTimeout(() => { this.entered = null; reject(new Error(t('net.no_answer'))); }, timeout);
       this.entered = () => { clearTimeout(timer); resolve(); };
       this.dial();
     });

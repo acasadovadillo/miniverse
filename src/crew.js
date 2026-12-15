@@ -65,7 +65,7 @@ export class Crew {
       if (d?.boat) { this.seat(e, d); e.cartSeat = false; }
       else if (d?.driving && g.cart?.seat(e, d)) { /* on the bench of a cart: cart.js */ }
     }
-    if (mate !== this.mate) { if (mate) { hud.toast(`${mate} se sube a tu barca`); Audio.door(); } this.mate = mate; }
+    if (mate !== this.mate) { if (mate) { hud.toast(t('crew.joins', { name: mate })); Audio.door(); } this.mate = mate; }
     if (!p.aboard) { p.cartSeat = false; return; }
     const d = this.driver(p.aboard);
     if (d?.boat) { this.seat(p, d); p.cartSeat = false; }
@@ -93,7 +93,7 @@ export class Crew {
     // (which boat it was and its fuel, the driver's: boats.js, told in their state, live.js bk bf)
     if (spot && d && !d.boat && g.world.boatWater(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d), undefined, undefined, d.boatKind, d.boatFuel ?? p.boatFuel);
     if (spot) [p.x, p.y] = spot;
-    else if (g.world.boatWater(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast('Ahora remas tú'); }
+    else if (g.world.boatWater(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast(t('crew.you_row')); }
     Audio.door();
   }
   // ---------- tu barca ----------
@@ -103,9 +103,9 @@ export class Crew {
     const p = this.p, w = this.game.world, ax = p.x + p.face.x * 1.1, ay = p.y + p.face.y * 1.1;
     const free = (x, y) => !w.boatWater(x, y) && !w.blocked(x, y) && !w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3);
     const spot = free(ax, ay) ? [ax, ay] : this.land();
-    if (!spot) { const alt = this.game.boats?.refuelAlt(); return this.hasMate() ? { text: 'En la barca', run: () => hud.toast('Acércate a la orilla para bajar'), ...(alt ? { alt } : {}) } : { text: 'Tirarse al agua', run: () => this.dive(), ...(alt ? { alt } : {}) }; }
+    if (!spot) { const alt = this.game.boats?.refuelAlt(); return this.hasMate() ? { text: t('crew.in_boat'), run: () => hud.toast(t('crew.shore')), ...(alt ? { alt } : {}) } : { text: t('crew.jump_in'), run: () => this.dive(), ...(alt ? { alt } : {}) }; }
     const alt = this.game.boats?.refuelAlt();   // (a can of diesel into a motorboat's tank: boats.js)
-    return { text: 'Bajar a tierra', run: () => this.disembark(spot), ride: true, ...(alt ? { alt } : {}) };
+    return { text: t('crew.ashore'), run: () => this.disembark(spot), ride: true, ...(alt ? { alt } : {}) };
   }
   // Lejos de tierra: al agua, por la borda (a un lado), y la barca se queda amarrada donde está (se vuelve a ella nadando)
   // (rowing with a big thing in the bow: it stays in the moored boat, with its mark, d.boatLoad: carry.js toBoat)
@@ -171,7 +171,7 @@ export class Crew {
     hud.toast(t('boat.taken_first'), 'warn'); Audio.error?.();
     return true;
   }
-  mooredAction(b) { const C = this.game.carry, k = boatKind(b.kind); return { text: C?.dropFirst('boat') || C?.boatGuardText(b) || (k ? t(`boat.board.${k}`) : 'Subir a la barca'), run: () => this.embark(b), ride: true, alt: { text: k ? t(`boat.dismantle.${k}`) : 'Desmontar la barca', hold: HOLD_X, run: () => this.dismantle(b) } }; }
+  mooredAction(b) { const C = this.game.carry, k = boatKind(b.kind); return { text: C?.dropFirst('boat') || C?.boatGuardText(b) || (k ? t(`boat.board.${k}`) : t('crew.board')), run: () => this.embark(b), ride: true, alt: { text: k ? t(`boat.dismantle.${k}`) : t('crew.dismantle'), hold: HOLD_X, run: () => this.dismantle(b) } }; }
   // Dying while rowing (combat.js, before keepInventory is looked at): the boat stays moored where you are (it used to be
   // lost). Without keep, a big thing stays in it (not into the water); with keep, it stays in your arms
   onDeath(keep) {
@@ -189,14 +189,14 @@ export class Crew {
   action() {
     const d = this.driver(this.p.aboard), name = d?.name || 'otro';
     if (this.p.cartSeat) return { text: t('cart.get_down'), run: () => this.leave(), ride: true };   // (beside a cart's driver)
-    if (this.land()) return { text: 'Bajar a tierra', run: () => this.leave(), ride: true };
-    return { text: `En la barca de ${name}`, run: () => hud.toast('Acercaos a la orilla para bajar'), alt: { text: 'Tirarse al agua', run: () => this.dive() } };
+    if (this.land()) return { text: t('crew.ashore'), run: () => this.leave(), ride: true };
+    return { text: t('crew.in_boat_of', { name }), run: () => hud.toast(t('crew.shore_both')), alt: { text: t('crew.jump_in'), run: () => this.dive() } };
   }
   // Cerca de la barca de otro: subirse, si no va ya alguien
   canBoard(p, scene) { const g = this.game; return scene === g.world && g.live.joined && !p.boat && !p.mount && !p.aboard && !p.inside && !((p.dive || 0) >= DEEP_BOARD); }
   actionOn(peer) {
-    if (this.game.live.others.some(q => q.entity?.aboard === peer.id)) return { text: `La barca de ${peer.name} ya va llena`, run: () => hud.toast('En la barca caben dos', 'warn') };
-    return { text: this.game.carry?.dropFirst() || `Subir a la barca de ${peer.name}`, run: () => this.board(peer), ride: true };
+    if (this.game.live.others.some(q => q.entity?.aboard === peer.id)) return { text: t('crew.full', { name: peer.name }), run: () => hud.toast(t('crew.two'), 'warn') };
+    return { text: this.game.carry?.dropFirst() || t('crew.board_of', { name: peer.name }), run: () => this.board(peer), ride: true };
   }
   interact(p, scene) {
     if (this.canRow(p, scene)) { const b = this.game.world.boatsNear(p.x, p.y, REACH)[0]; if (b) return this.mooredAction(b); }

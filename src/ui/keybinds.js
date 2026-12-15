@@ -26,9 +26,9 @@ export function initKeyBinds() {
     const h = document.createElement('h3'); h.textContent = t('keys.title');
     const help = document.createElement('p'); help.className = 'kb-help'; help.textContent = t('keys.help');
     const grid = document.createElement('div'); grid.className = 'kb-grid';
-    for (const [code, what] of BINDABLE) {
+    for (const [code, what, params] of BINDABLE) {
       const span = document.createElement('span'), b = document.createElement('button');
-      span.textContent = t(what);
+      span.textContent = t(what, params);
       b.className = 'kb' + (physOf(code) !== code ? ' moved' : ''); b.type = 'button'; b.textContent = keyLabel(code);
       b.addEventListener('click', e => {
         e.preventDefault();

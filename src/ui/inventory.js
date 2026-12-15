@@ -12,6 +12,7 @@ import { stackKg, stackL, catOf, bagOK, onBody } from '../carry-items.js';
 import { foodDef } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
 import { t, noun } from '../i18n.js';
+import { slotKey, onKeysChange } from '../keymap.js';
 import { wearWord } from '../worntool.js';
 import { batBar } from './phone.js';   // (the phone's battery on its slot)
 
@@ -85,11 +86,14 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   const bar = $('hotbar-slots'), hb = [];
   for (let i = 0; i < HOTBAR; i++) {
     const el = slotEl(i, 'slot');
-    el.insertAdjacentHTML('beforeend', `<i>${i + 1}</i>`);
+    el.insertAdjacentHTML('beforeend', '<i></i>');
     el.addEventListener('pointerdown', e => { e.preventDefault(); game.inv.select(i); });
     bar.append(el);
     hb.push(el);
   }
+  const nameKeys = () => hb.forEach((el, i) => { el.querySelector(':scope > i').textContent = slotKey(i + 1); });   // (its key, as the player has it)
+  nameKeys();
+  onKeysChange(nameKeys);
 
   // ---------- Casillas ----------
   const grid = $('inv-grid'), quick = $('inv-quick'), cells = [];

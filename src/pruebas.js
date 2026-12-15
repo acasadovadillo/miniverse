@@ -11230,9 +11230,8 @@ async function soloTests(game) {
       let v = I.v; for (let i = 0; i < 20; i++) flushWork(60); check(I.v === v && I.equip.torso.tear > 41, `inside a stage inv.v moved ${I.v - v}`);
       I.equip.torso.tear = 74.99; v = I.v; flushWork(60); flushWork(60);
       check(I.v === v + 1 && Bo().chip()?.id === 'torn' && Bo().chip().text === t('body.chip.torn', { item: itemNoun('camisa') }) && !Bo().chip().text.includes('item.'), `at 75: inv.v +${I.v - v}, chip ${JSON.stringify(Bo().chip())}`);
-      // (an older id with no key: its Spanish name, with a guessed gender for the articles; the garments, the mending
-      // materials and the loved gifts have keys now, so they read in English too)
-      check(itemNoun('manzana').g === 'f' && itemNoun('queso').g === 'm' && (getLang() !== 'es' || itemNoun('hacha_hierro').g === 'f'), `old nouns: ${JSON.stringify(['manzana', 'queso', 'hacha_hierro'].map(itemNoun))}`);
+      // (the older ids have keys too, with their gender for the articles, so they read in English as well)
+      const oldThe = ['manzana', 'queso', 'hacha_hierro'].map(id => formatMessage('{x, the}', { x: itemNoun(id) })).join(); check(getLang() !== 'es' || oldThe === 'la manzana,el queso,el hacha de hierro', `old nouns: ${oldThe}`);
       check(['camisa', 'botas', 'tela', 'lana', 'fresa', 'miel'].every(id => itemNoun(id).noun === `item.${id}`) && t('body.chip.torn', { item: itemNoun('camisa') }).toLowerCase().includes(t('item.camisa').toLowerCase()), `keyed nouns: ${t('body.chip.torn', { item: itemNoun('camisa') })}`);
       // The stages, the warmth of a torn piece and rags still worn
       check(tearStage(39.9) === 0 && tearStage(40) === 1 && tearStage(74.9) === 1 && tearStage(75) === 2 && tearStage(100) === 2, 'the stages are not 40 and 75');

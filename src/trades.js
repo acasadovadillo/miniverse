@@ -2,7 +2,8 @@
 // (pescadora) y Dani (artesano) cambian unas cosas por otras, casi siempre por esmeraldas o a cambio de ellas. Cada
 // trato se puede hacer unas veces al día. Con cada uno el vecino gana oficio (de novato a maestro) y ofrece tratos
 // nuevos, y tú ganas experiencia. Es de cada uno, como la amistad.
-import { ITEMS } from './items.js';
+import { ITEMS, itemNoun } from './items.js';
+import { t as tr } from './i18n.js';
 import { roll } from './xp.js';
 import { RESALE_ON, ROSA_DISCOUNT, lowestBuyPrice, resaleCap, priceOf } from './economy.js';
 
@@ -74,7 +75,7 @@ export class Trades {
     const s = this.state(f), rank = rankOf(s.xp), inv = this.game.inv;
     return (TRADES[id] || []).map((t, i) => ({ i, t })).filter(o => o.t.rank <= rank).map(({ i, t }) => {
       const give = this.giveOf(t), left = t.uses - (s.uses[i] || 0), short = give.find(([gid, n]) => !inv.infinite && inv.count(gid) < n);
-      return { i, t, give, left, text: `${list(give)} → ${list(t.get)}${left > 0 ? '' : ' (agotado hoy)'}`, why: left <= 0 ? 'Por hoy ya no: vuelve mañana' : short ? `Te falta ${ITEMS[short[0]].name.toLowerCase()}` : null };
+      return { i, t, give, left, text: `${list(give)} → ${list(t.get)}${left > 0 ? '' : tr('trade.sold_out')}`, why: left <= 0 ? tr('trade.tomorrow') : short ? tr('craft.missing', { item: itemNoun(short[0]) }) : null };
     });
   }
   // Hacer un trato. Devuelve el texto que dice el vecino (o por qué no se puede)
@@ -89,7 +90,7 @@ export class Trades {
     g.xp?.add(roll(3, 6));
     g.stats?.add('tratos', 1);
     const after = rankOf(s.xp);
-    return after > before ? `¡Trato hecho! Ya soy ${RANKS[after]}: tengo cosas nuevas para ti.` : '¡Trato hecho!';
+    return after > before ? tr('trade.done_rank', { rank: String(after) }) : tr('trade.done');
   }
-  title(id, f, name) { return `${name} · ${RANKS[rankOf(this.state(f).xp)]}`; }
+  title(id, f, name) { return `${name} · ${tr('trade.rank.' + rankOf(this.state(f).xp))}`; }
 }

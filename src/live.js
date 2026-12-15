@@ -338,7 +338,7 @@ export class Live {
     if (this.status === 'error') return;
     this.setStatus('connecting');
     clearTimeout(this.lostTimer);
-    this.lostTimer = setTimeout(() => { if (this.net && !this.net.ready && this.status === 'connecting') this.setStatus('error', 'Se ha cortado la conexión con el servidor.'); }, 10000);
+    this.lostTimer = setTimeout(() => { if (this.net && !this.net.ready && this.status === 'connecting') this.setStatus('error', t('live.cut')); }, 10000);
   }
   // (a guest) Cut off: it goes on playing here; out to the menu if it is not back within GRACE ms
   cutOff() {
@@ -445,7 +445,7 @@ export class Live {
   setOps(list) {
     const was = this.amOp;
     this.ops = Array.isArray(list) ? new Set(list.map(u => String(u).toLowerCase())) : null;
-    if (this.game.player && this.amOp !== was) hud.toast(this.amOp ? 'Ahora eres op: puedes usar los comandos (/help)' : 'Ya no eres op', 'net');
+    if (this.game.player && this.amOp !== was) hud.toast(t(this.amOp ? 'live.op' : 'live.no_op'), 'net');
     this.changed();
   }
   // ¿Es op esta cuenta? (null: el servidor no lo dice)
@@ -479,7 +479,7 @@ export class Live {
     else if (m.t === 'notice') this.onNotice?.(m);
     else if (m.t === 'kicked' || m.t === 'stop') {
       if (m.outdated) this.outdated(typeof m.v === 'string' ? m.v : '');   // (el servidor tiene una versión más nueva)
-      const why = m.t === 'stop' ? 'Se ha cerrado el servidor.' : m.reason || 'Te han echado del servidor.';
+      const why = m.t === 'stop' ? t('live.closed') : m.reason || t('live.kicked');
       this.setStatus('kicked', why);
       if (this.joined) this.leave(m.t === 'stop' ? 'stop' : 'kicked', why);
       else if (Profile.server) this.net?.sendServer({ t: 'saved' });   // (el mundo del servidor sin mundo abierto: nada que guardar)
@@ -488,9 +488,9 @@ export class Live {
   serverTp(m) {
     const g = this.game;
     if (!this.joined || !g.player || Profile.server) return;
-    if (m.home) { if (g.teleportHome(true)) hud.toast('El servidor te ha llevado a casa', 'net'); return; }
+    if (m.home) { if (g.teleportHome(true)) hud.toast(t('live.home'), 'net'); return; }
     const to = String(m.to || '').toLowerCase(), peer = this.others.find(p => p.playing && p.id === to);
-    if (peer?.entity && peer.sc === 'world' && g.teleport(peer.entity.x, peer.entity.y, true)) hud.toast(`El servidor te ha llevado adonde está ${peer.name}`, 'net');
+    if (peer?.entity && peer.sc === 'world' && g.teleport(peer.entity.x, peer.entity.y, true)) hud.toast(t('live.taken', { name: peer.name }), 'net');
   }
   // Una copia del mundo (ya cifrada con la clave del mundo: el servidor no puede abrirla) para que la guarde
   // name: una copia fija con ese nombre (solo el mundo del servidor: /backup, antes de /update y de /restore), que el
@@ -520,7 +520,7 @@ export class Live {
       this.tellIce(conn, peer);
       if (peer.entity && m.look) peer.entity.look = m.look;
       if (m.ask) this.hi(conn);
-      if (this.joined && this.game.player && !peer.server && peer.playing !== !!was) hud.toast(peer.playing ? `${peer.name} ${Profile.server ? 'ha entrado en el mundo' : 'está jugando contigo'}` : `${peer.name} ha salido`, 'net');
+      if (this.joined && this.game.player && !peer.server && peer.playing !== !!was) hud.toast(t(peer.playing ? (Profile.server ? 'live.entered' : 'live.playing') : 'live.left', { name: peer.name }), 'net');
       if (peer.host) { this.hostName = peer.name; clearTimeout(this.waitTimer); }
       // Dos llevando el mundo (uno se cortó y volvió, o entraron a la vez): sigue el que llegó antes al servidor. El
       // mundo del servidor, siempre: si tu juego se lo acaba de dar, se lo pasa y sigue en él; si no, sale y vuelve
@@ -565,12 +565,12 @@ export class Live {
       case 'chat':
         if (m.say) this.say?.(`[${peer.name}] ${m.text}`, 'say');   // (/say de un op)
         else if (m.me) this.say?.(`* ${peer.name} ${m.text}`, 'me');   // (/me)
-        else if (m.adv) this.say?.(`${peer.name} ha conseguido el logro [${m.text}]`, 'say');   // (con announceAdvancements)
-        else if (m.dm) this.say?.(`${peer.name} te susurra: ${m.text}`, 'dm');   // (/msg)
+        else if (m.adv) this.say?.(t('live.adv', { name: peer.name, what: m.text }), 'say');   // (con announceAdvancements)
+        else if (m.dm) this.say?.(t('live.dm', { name: peer.name, what: m.text }), 'dm');   // (/msg)
         else this.say?.(`<${peer.name}> ${m.text}`);
         break;
       case 'bye':
-        if (this.joined && peer.playing && g.player && !peer.server) hud.toast(`${peer.name} ha salido`, 'net');
+        if (this.joined && peer.playing && g.player && !peer.server) hud.toast(t('live.left', { name: peer.name }), 'net');
         this.gone(peer);
         peer.playing = false;
         this.hide(peer);
@@ -679,7 +679,7 @@ export class Live {
       // and that neighbour keeps quiet a while. Cosmetic, nothing arbitrated; remarks.js checks the indexes
       case 'rmk': if (!Profile.server && this.joined && g.player) g.remarks?.heard?.(m, peer, conn); break;
       case 'knock':
-        if (this.joined && g.player && g.scene === g.world && Math.hypot(g.player.x - m.x, g.player.y - m.y) < 25) { Audio.knock(); if (Math.hypot(g.player.x - m.x, g.player.y - m.y) < 12) hud.toast(`${peer.name} llama a la puerta`, 'net'); }
+        if (this.joined && g.player && g.scene === g.world && Math.hypot(g.player.x - m.x, g.player.y - m.y) < 25) { Audio.knock(); if (Math.hypot(g.player.x - m.x, g.player.y - m.y) < 12) hud.toast(t('live.knock', { name: peer.name }), 'net'); }
         break;
       // Tener un bebé: quien está al otro lado de la cama ha pulsado su corazón
       case 'love':
@@ -689,7 +689,7 @@ export class Live {
       // (/spawnpoint) o te cambia el modo de juego (/gamemode). Lo hace tu juego, si lo pide un op
       case 'tp': case 'give': case 'kill': case 'spawn': case 'gamemode':
       case 'clear': case 'effect': case 'xp': case 'recipe': case 'achievement': case 'title':
-        if (this.joined && g.player && !Profile.server && this.trusted(conn, peer)) g.fromOp(m, peer.server ? 'El servidor' : peer.name);
+        if (this.joined && g.player && !Profile.server && this.trusted(conn, peer)) g.fromOp(m, peer.server ? t('live.server') : peer.name);
         break;
       // Lo que se le pide a quien lleva el mundo (/summon, /kill @e), si lo pide un op
       case 'summon': case 'killmobs':
@@ -847,7 +847,7 @@ export class Live {
     const peer = this.peers.get(conn);
     if (!peer) return;
     if (gone) {
-      if (this.joined && peer.playing && this.game.player && !peer.server) hud.toast(`${peer.name} se ha desconectado`, 'net');
+      if (this.joined && peer.playing && this.game.player && !peer.server) hud.toast(t('live.gone', { name: peer.name }), 'net');
       this.gone(peer);
       this.peers.delete(conn);
       if (peer.host) this.hostGone();
@@ -867,7 +867,7 @@ export class Live {
     else this.waitTimer = setTimeout(() => { if (this.joined && this.guest && this.hostConn === null) this.becomeHost(); }, HOST_WAIT);
   }
   becomeHost() {
-    const g = this.game, was = this.hostName || 'El anfitrión';
+    const g = this.game, was = this.hostName || t('live.host');
     this.role = 'host'; this.clockBase = null; this.hostName = g.player?.name || Profile.name;
     // (lo de todos por elementos: lo que el de antes no llegó a repartir, o lo tuyo que no llegó a aplicar, lo tienes tú y
     // no los demás, o al revés: la foto entera, ya, los deja a todos como tú)
@@ -877,7 +877,7 @@ export class Live {
     for (const a of g.ranch.animals) { delete a.netTo; a.grazing = false; }   // (los animales y los niños, ahora los mueve tu juego)
     for (const e of g.family.ents.values()) delete e.netTo;
     this.hi();
-    hud.toast(`Ahora el mundo compartido lo lleva tu juego (${was} ha salido)`, 'net');
+    hud.toast(t('live.you_host', { name: was }), 'net');
     this.onHost?.();
   }
   // Ha llegado el mundo del servidor mientras tu juego llevaba el mundo: desde ya lo lleva él (tiene el mundo tal cual:
@@ -888,7 +888,7 @@ export class Live {
     if (!this.solo) this.solo = { save: { ...g.snapshot(), worldAt: Date.now() }, deltas: new Map([...g.world.deltas].map(([k, d]) => [k, copy(d)])) };
     Object.assign(this, { role: 'guest', gaveTo: null, clockBase: { c: g.world.clock, at: g.time, run: true }, hostName: this.peers.get(conn)?.name || 'Servidor' });
     this.hi();
-    hud.toast('Ahora el mundo compartido lo lleva el servidor', 'net');
+    hud.toast(t('live.server_hosts'), 'net');
     this.onYield?.();
     if (this.pendingNewer) this.outdated(this.pendingNewer);   // (tiene una versión más nueva: ya tiene el mundo, sales)
   }
@@ -923,10 +923,10 @@ export class Live {
   // re: back from a cut (rejoin): whoever runs the world also sends again what is everybody's (resend)
   requestWorld(re = false) {
     const conn = this.hostConn;
-    if (conn === null || !this.host?.playing) return Promise.reject(new Error('El anfitrión no está jugando ahora.'));
+    if (conn === null || !this.host?.playing) return Promise.reject(new Error(t('live.not_playing')));
     if (this.wanted) { clearTimeout(this.wanted.timer); this.wanted.reject(new Error('superseded')); this.wanted = null; }   // (one left waiting, from the loading screen: menus.js enter)
     return new Promise((resolve, reject) => {
-      this.wanted = { resolve, reject, timer: setTimeout(() => { this.wanted = null; reject(new Error('El mundo compartido no llega. Prueba otra vez.')); }, WORLD_WAIT) };
+      this.wanted = { resolve, reject, timer: setTimeout(() => { this.wanted = null; reject(new Error(t('live.no_world'))); }, WORLD_WAIT) };
       this.net.send({ t: 'want', re: re ? 1 : undefined }, conn);
     });
   }

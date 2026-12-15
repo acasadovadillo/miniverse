@@ -128,13 +128,13 @@ export class Crafting {
   // ¿Se puede fabricar ahora? Devuelve el motivo si no.
   problem(r) {
     const inv = this.game.inv;
-    if (!this.known.has(r.id)) return 'Todavía no conoces esta receta';
-    if (!this.stationsNear()[r.station]) return `Tienes que estar junto a: ${STATIONS[r.station].name.toLowerCase()}`;
+    if (!this.known.has(r.id)) return t('craft.unknown');
+    if (!this.stationsNear()[r.station]) return t('craft.be_near', { station: STATIONS[r.station].name.toLowerCase() });
     const no = r.licence ? this.game.firearms?.craftWhy() : '';   // (guns and ammunition: the weapons licence, firearms.js)
     if (no) return no;
     const missing = !inv.infinite && r.ins.find(([id, n]) => this.have(id, r) < n);
-    if (missing) return `Te falta ${ITEMS[missing[0]].name.toLowerCase()}`;
-    if (inv.room(r.out) < r.n && !r.ins.some(([id, n]) => inv.count(id, r.ok || plain) === n)) return 'No te cabe: no llevas sitio libre';
+    if (missing) return t('craft.missing', { item: itemNoun(missing[0]) });
+    if (inv.room(r.out) < r.n && !r.ins.some(([id, n]) => inv.count(id, r.ok || plain) === n)) return t('craft.no_room');
     return null;
   }
   // Cuántas veces seguidas se podría fabricar con lo que hay
@@ -159,14 +159,14 @@ export class Crafting {
   }
   repair(r) {
     const g = this.game, inv = g.inv, it = typeof r.where === 'number' ? inv.slots[r.where] : inv.equip[r.where], max = it && ITEMS[it.id].dur;
-    if (!worn(it) || !this.stationsNear().yunque) return 'Tienes que estar junto al yunque';
-    if (!inv.infinite && inv.count(r.mat) < 1) return `Te falta ${ITEMS[r.mat].name.toLowerCase()}`;
-    if (!g.xp.spend(1)) return 'Te falta 1 nivel de experiencia (cada arreglo cuesta uno)';
+    if (!worn(it) || !this.stationsNear().yunque) return t('craft.anvil');
+    if (!inv.infinite && inv.count(r.mat) < 1) return t('craft.missing', { item: itemNoun(r.mat) });
+    if (!g.xp.spend(1)) return t('craft.need_level');
     inv.remove(r.mat, 1);
     it.dur = Math.min(max, (it.dur ?? max) + Math.ceil(max / 4));
     inv.changed();
     Audio.craft();
-    this.say(`${ITEMS[it.id].name}: ${it.dur}/${max} usos`, '#fff3c0');
+    this.say(t('craft.uses', { item: ITEMS[it.id].name, n: String(it.dur), max: String(max) }), '#fff3c0');
     return null;
   }
 
@@ -219,13 +219,13 @@ export class Crafting {
   }
   merge(c) {
     const g = this.game, inv = g.inv;
-    if (!this.stationsNear().yunque) return 'Tienes que estar junto al yunque';
-    if (inv.slots[c.a]?.id !== c.it.id || inv.slots[c.b]?.id !== c.it.id) return 'Ya no están en la mochila';
-    if (!g.xp.spend(c.cost)) return `Te faltan niveles de experiencia: cuesta ${c.cost}`;
+    if (!this.stationsNear().yunque) return t('craft.anvil');
+    if (inv.slots[c.a]?.id !== c.it.id || inv.slots[c.b]?.id !== c.it.id) return t('craft.gone');
+    if (!g.xp.spend(c.cost)) return t('craft.need_levels', { n: c.cost });
     inv.slots[c.a] = c.it; inv.slots[c.b] = null;
     inv.changed();
     Audio.craft();
-    this.say(`${ITEMS[c.it.id].name}: ${c.it.dur}/${ITEMS[c.it.id].dur} usos`, '#fff3c0');
+    this.say(t('craft.uses', { item: ITEMS[c.it.id].name, n: String(c.it.dur), max: String(ITEMS[c.it.id].dur) }), '#fff3c0');
     return null;
   }
 
