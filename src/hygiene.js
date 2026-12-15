@@ -50,7 +50,7 @@ export class Hygiene {
   shame(why, pts) {
     const g = this.game, p = g.player, seen = this.seers();
     if (!seen.length) return false;
-    g.reputation?.change?.(-pts, why);
+    g.rep?.change(-pts, why);
     this.say('hyg.seen');
     g.combat?.mind?.feel('seen');
     return true;

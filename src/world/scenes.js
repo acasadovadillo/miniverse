@@ -184,7 +184,7 @@ function upView(d) {
 const NO_VILLAGE = { built: {}, colliders: [] };
 // What can be put up on an upper floor: furniture and stations, not what needs the ground (wells, watchtowers, decks, the
 // waterwheel), what rolls (the wheelbarrow, the cart) nor the stairs
-const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
+const upFits = id => !!ITEMS[id] && id !== STAIRS && !wellSpec(id) && !watchtower(id) && !deckSpec(id) && !vehicleSolids(id) && id !== 'noria' && id !== 'windmill' && id !== 'plaza_fountain' && id !== 'street_lamp' && id !== SHELTER && id !== BARROW.ID && id !== CART.ID;
 function makeUpper(W) {
   const up = Object.create(W), views = new WeakMap();
   Object.assign(up, { _upper: up, isUp: true, lvlUp: false, merged: new Map(), wrapped: new Map(), layers: [], buildAnywhere: false, reserved: null });
@@ -351,7 +351,7 @@ const SNAP = 0.35, MAX_PUSH = 0.45, NUDGE = 0.12;   // (a menos de SNAP de un mu
 const STORES = { comedero: (d, t) => feedModel(d.feed?.[t], d.fodder?.[t]), compost_bin: (d, t) => compostModel(d.compost?.[t]), trough: (d, t) => troughModel(d.trough?.[t]), wash_tub: (d, t) => tubModel(d.trough?.[t]), scarecrow: (d, t) => scarecrowModel(d.garb?.[t]) };
 // (what a fire one builds looks like, lit or not)
 const FIRE_MODEL = { campfire: lit => `campfire:${lit ? 'lit' : 'laid'}`, brazier: lit => `brazier:${lit ? 'lit' : 'cold'}`, charcoal_clamp: lit => `charcoal_clamp:${lit ? 'lit' : 'cold'}` };
-const HORSE_THINGS = new Set(['trough', 'hitching_post', 'windmill', SHELTER]);   // (longer than a tile: where their boxes are, with /setblock and in the village too; the windmill and the coach stop's shelter as well)
+const HORSE_THINGS = new Set(['trough', 'hitching_post', 'windmill', SHELTER, 'market_stall', 'plaza_fountain', 'notice_board']);   // (longer than a tile: where their boxes are, with /setblock and in the village too; the windmill and the coach stop's shelter as well)
 // (a hunted carcass, gutted: quality.js, the record's second; with Settings › blood off, as the others)
 for (const id of ['carcass_deer', 'carcass_hind', 'carcass_boar']) STORES[id] = (d, t) => (d.cq?.[t]?.[1] > 0 && Gore.on ? id + ':gutted' : undefined);
 const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (con la puerta abierta o cerrada)
@@ -371,6 +371,7 @@ function mattressOf(id, x, y, a) {
   return { h: M.h, over: M.over ?? M.h, foot: placeBoxes([[x0, 0, z0, x1, 1, z1]], x, y, a)[0] };
 }
 const MILL_R = 1.46;   // (three/mill3d.js windmill, its foot)
+const FOUNT_R = 1.05;   // (a built fountain's basin, as the plaza's: world/village.js)
 function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   Object.assign(o, { x, y, yaw: a, rot, free: true, glow: GLOW[id] });
   const [ux, uy] = sideOf(a), [vx, vy] = dirOf(a);
@@ -386,6 +387,7 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   // lado, que se puede cercar o labrar pegada)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
+  else if (id === 'plaza_fountain') colliders.push({ x, y, r: FOUNT_R, free: true });
   else if (id === 'windmill') colliders.push({ x, y, r: MILL_R, free: true });   // (its round tower: the sails go over one's head)
   // (the stairs: walked up, world/storey.js)
   else if (id === STAIRS) for (const c of stairColliders(x, y, a)) colliders.push(c);
@@ -1551,6 +1553,7 @@ export class Overworld {
     if (layer === 'placed' && d.barrow) delete d.barrow[k];   // (a wheelbarrow's id and big things: who takes it has read them first, barrow.js)
     if (layer === 'placed' && d.closed) delete d.closed[k];
     if (layer === 'placed' && d.off) delete d.off[k];
+    if (layer === 'placed' && d.incub && ITEMS[d.incub[k]?.id]) delete d.incub[k];   // (an incubator's egg, that has fallen out: ranch.js spillOf; of a newer version, left)
     if (layer === 'placed' && d.broke) delete d.broke[k];   // (a broken fence taken away: src/wreck.js)
     if (layer === 'placed') this.unpaint(d, k);   // (its paint and trim: src/paint.js)
     if (layer === 'placed') for (const f of [d.manure, d.compost, d.trough, d.garb, d.fire, d.signs, d.pumpOwn]) if (f) delete f[k];   // (what was in it: who takes it has read it first, game.js pickUp)
@@ -1567,7 +1570,7 @@ export class Overworld {
       const w = this.wellOf(tx, ty) || this.towerOf(tx, ty);   // (a tile of a big well or a watchtower that is not its anchor: it goes whole, from its anchor)
       if (w && (w.tx !== tx || w.ty !== ty) && this.ownAt('placed', w.tx, w.ty)) this.setTile(w.tx, w.ty, 'air');
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) { if (d[layer]) delete d[layer][k]; if (d.pos) delete d.pos[`${layer}:${k}`]; this.wear?.gone(d, layer, k); }
-      for (const l of ['chest', 'closed', 'off', 'machine', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'pumpOwn', 'cover', 'paint', 'trim', 'broke', 'rubble', 'roofBy', 'wallBy']) if (d[l]) delete d[l][k];
+      for (const l of ['chest', 'closed', 'off', 'machine', 'incub', 'tilled', 'barrow', 'manure', 'compost', 'trough', 'garb', 'fire', 'weeds', 'signs', 'pumpOwn', 'cover', 'paint', 'trim', 'broke', 'rubble', 'roofBy', 'wallBy']) if (d[l]) delete d[l][k];
       for (const layer of ['floor', 'placed', 'roof']) this.planGone(d, layer, tx, ty);
       for (const layer of ['floor', 'placed', 'roof', 'hang', 'rug']) if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;
       this.dropLevel(tx, ty);

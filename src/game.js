@@ -111,7 +111,7 @@ import { syncLook, aimLock } from './input.js';
 import { xpTo } from './xp.js';
 import { Mobs } from './mobs.js';
 import { Experience } from './xp.js';
-import { Machines, machineAt, machineEmpty } from './machines.js';
+import { Machines, MACHINES, machineAt, machineEmpty } from './machines.js';
 import { Trades } from './trades.js';
 import { Maps } from './maps.js';
 import { Route } from './route.js';
@@ -231,7 +231,7 @@ const NO_KEYS = Object.freeze({ up: false, down: false, left: false, right: fals
 // bed can be used»), and their wells (wellSpec, in aimTargets); the rest of what is fixed there is not touched
 const REST_ANY = new Set(['cama', 'cama_nino', 'cama_doble', 'silla', 'taburete', 'sofa', 'sillon', 'pew', 'stone_bench']);
 const AIM_REACH = 2;   // lo que se apunta con el ratón se usa si está a esto como mucho (casillas)
-const LIGHTS = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'post_lantern']);
+const LIGHTS = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'post_lantern', 'street_lamp']);
 const BEDS = new Set(['cama', 'cama_nino', 'cama_doble']);   // lo colocado que se apaga y se enciende con E
 const JUMP_COVER = 24;   // casillas: un salto más largo (/tp) se hace a oscuras (ver coverJump); uno corto, de golpe
 const BLUR_MS = 50;      // sin el foco, un dibujo cada tanto (unos 20 fps; ver run)
@@ -425,6 +425,7 @@ export class Game {
   // deltas: cambios del jugador en el mundo, cargados de IndexedDB
   start(save, deltas = new Map()) {
     const owed = retireItems(save, deltas);
+    this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
     // Solo hay un mundo. Una partida de antes, de otro mundo, pasa a este: lo construido se queda donde
     // estaba, pero se olvida lo que dependía de la naturaleza de aquel (lo talado, recogido y saqueado),
     // el mapa explorado y los lugares descubiertos
@@ -538,6 +539,8 @@ export class Game {
     Audio.indoors = this.indoors;
     clearKeys();
     this.mode = 'play';
+    // (saved while moving a thing, B › Move: its materials, as on letting go of it. build.js dropCarry)
+    for (const [id, n] of (typeof save.moving === 'string' && BUILDABLE[save.moving]?.cost) || []) { const left = this.inv.add(id, n); if (left) (this.invSpill ||= []).push([id, left]); }
     for (const [id, n] of this.invSpill || []) this.gather.throwOut(id, n);
     this.invSpill = null;
     this.build.toggle(false);
@@ -556,6 +559,7 @@ export class Game {
       groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
+    if (this.build.carry) out.moving = this.build.carry.id;   // (it is neither in the world nor in the backpack: start)
     this.hook('save', out);
     return out;
   }
@@ -576,6 +580,25 @@ export class Game {
     this.vehicles?.onMode(this.gamemode);   // (nor sits in a vehicle)
     this.carry?.onMode(this.gamemode);   // (creative and the spectator carry nothing in the arms)
   }
+  // Playing, one mode for another. A spectator rides, rows and sits in nothing: the horse and the boat stay where you were
+  // (nobody sees a spectator, and E, which gets you down, does nothing). Back from it inside the rock of a cave: to its nearest floor
+  modeChanged(was) {
+    const p = this.player, sc = this.scene;
+    if (!p || was === this.gamemode) return;
+    if (this.gamemode === 'spectator') {
+      if (p.mount) this.ranch.onDeath();
+      if (p.aboard) { p.aboard = null; p.cartSeat = false; } else if (p.boat) this.crew.onDeath(true);
+      if (p.down && p.down.kind !== 'dead') this.down.getUp();
+    } else if (was === 'spectator') {
+      this.spectating = null;
+      if (sc !== this.world && sc?.blocked?.(p.x, p.y)) {
+        const tx = Math.floor(p.x), ty = Math.floor(p.y);
+        let best = null, d = Infinity;
+        for (let j = -60; j <= 60; j++) for (let i = -60; i <= 60; i++) { const q = i * i + j * j; if (q < d && !sc.blocked(tx + i + 0.5, ty + j + 0.5)) { d = q; best = [tx + i + 0.5, ty + j + 0.5]; } }
+        if (best) { [p.x, p.y] = best; this.view3d.snap(); }
+      }
+    }
+  }
   // Lo que pide un op con un comando a este jugador (desde su juego o desde otro): llevarte a un sitio, darte
   // algo, matarte, ponerte dónde reaparecer o cambiarte el modo de juego. by: quién lo pide (null: tú)
   fromOp(m, by = null) {
@@ -587,7 +610,7 @@ export class Game {
       said(t('op.give', { n: String(n), item: itemNoun(m.id) }));
     } else if (m.t === 'kill') this.combat.die(by ? t('op.killed', { name: by }) : t('op.died'));
     else if (m.t === 'spawn' && Number.isFinite(m.x) && Number.isFinite(m.y)) { this.player.spawn = [m.x, m.y]; said(t('op.spawn')); }
-    else if (m.t === 'gamemode' && GAMEMODES[m.gm]) { this.setGamemode(m.gm); said(t('op.mode', { mode: GAMEMODES[m.gm] })); }
+    else if (m.t === 'gamemode' && GAMEMODES[m.gm]) { const was = this.gamemode; this.setGamemode(m.gm); this.modeChanged(was); said(t('op.mode', { mode: GAMEMODES[m.gm] })); }
     else return this.fromOp2(m, said);
     this.onSave?.();
   }
@@ -1028,7 +1051,7 @@ export class Game {
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
     const oily = oilLamp(this, o, sc);   // (an old lamp one has put: it burns oil, lampoil.js)
     if (oily) { const a = lampAction(this, o, pick, sc); if (a) return a; }
-    if (LIGHTS.has(o.placed)) return { text: `${o.off ? 'Encender' : 'Apagar'} ${name.replace(/^lámpara/, 'la lámpara').replace(/^antorcha/, 'la antorcha').replace(/^vela/, 'la vela').replace(/^candelabro de techo/, 'el candelabro').replace(/^farol/, 'el farol')}`, run: () => { if (oily) lampSwitch(sc, ...o.tile); sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
+    if (LIGHTS.has(o.placed)) return { text: t(o.off ? 'act.lamp.on' : 'act.lamp.off', { item: itemNoun(o.placed) }), run: () => { if (oily) lampSwitch(sc, ...o.tile); sc.toggleLight(...o.tile); Audio.blip(); save(); }, alt: pick };
     return pick;
   }
   // What is built (furniture, stations, the Rancho's, the outdoor things, the pieces: BUILDABLE, or a piece that is no item) is
@@ -1225,7 +1248,7 @@ export class Game {
     // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
     if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : t('craft.no_room'), '#ffb0a0'); Audio.error(); return false; }
-    if (sc === this.world && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
+    if (MACHINES[o.placed] && o.tile && (sc === this.world || sc === this.world?._upper) && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
     if (o.placed === SACK) { if (sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('carry.sack_empty_first'), '#ffb0a0'); Audio.error(); return false; } if (sc.unplace(o) === false) return false; Audio.pickup(); return true; }   // (the sack of what did not fit: emptied, it goes)
     if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag && sc.chestAt(...o.tile)?.some(Boolean)) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
     // (a compost bin with something in it is not moved; taken down, what is in it falls out: the compost, or what had not

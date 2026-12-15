@@ -8377,5 +8377,21 @@
  "live.autosave_off": "The server has stopped saving the world (/save-off).",
  "live.server_old": "The server's world has an earlier version of the game ({v}): type /update in the server's terminal to bring it up to date (if it doesn't know it, close multijugador.py and open it again).",
  "live.no_version": "no number",
- "live.reload": "There is a new version of the game: reload the page."
+ "live.reload": "There is a new version of the game: reload the page.",
+ "shop.creative_no_sale": "In creative mode nothing is sold: what you have never runs out",
+ "rep.why.curfew": "Your child out at night",
+ "rep.why.relief": "Relieving yourself in public",
+ "rep.why.accident": "An accident in front of people",
+ "act.lamp.on": "Turn on {item, the}",
+ "act.lamp.off": "Turn off {item, the}",
+ "item.notice_board": "Notice board",
+ "item.notice_board.desc": "Two posts, a little roof and a panel with notes pinned to it, like the one in the village plaza. The village's errands stay on its own board.",
+ "item.rural_mailbox": "Rural mailbox",
+ "item.rural_mailbox.desc": "A painted sheet metal box on a wooden post, like the one by the village plaza.",
+ "item.street_lamp": "Street lamp",
+ "item.street_lamp.desc": "An iron lamp post on a stone foot that lights the path at night. E turns it on and off.",
+ "item.market_stall": "Market stall",
+ "item.market_stall.desc": "A counter with crates of fruit under a striped awning. It is only to look at: to sell, put a shop counter.",
+ "item.plaza_fountain": "Stone fountain",
+ "item.plaza_fountain.desc": "A round limestone basin with its bowl and its jet of water. It takes three tiles by three."
 }
