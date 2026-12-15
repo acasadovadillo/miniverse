@@ -7500,5 +7500,8 @@
  "npc.topic.feeling.sick_meds": ["He pillado un resfriado… Octavio me dio una caja de analgésicos en su mostrador. Ya me baja la fiebre.", "Sigo en cama, {name}, pero las pastillas de la consulta ayudan. Mañana me levanto, espero.", "Un catarro, mira tú. Al menos el médico tenía algo para la fiebre."],
  "npc.gift.cold_ease": ["¿Para mi resfriado? Qué amable, {name}. Me lo tomo ahora mismo.", "Justo lo que necesitaba con esta fiebre. Gracias, {name}.", "Te has acordado de mí estando malo… Eso me hace tanto bien como la medicina."],
  "handlamp.no_oil": "{item}: sin aceite, no se puede encender",
- "handlamp.filled": "{item}: aceite para unas {h} h"
+ "handlamp.filled": "{item}: aceite para unas {h} h",
+ "map.bounty": "Recompensa · {name}, visto por aquí",
+ "map.card.bounty": "Por esta zona, según Ramiro",
+ "map.legend.bounty": "Recompensa"
 }
