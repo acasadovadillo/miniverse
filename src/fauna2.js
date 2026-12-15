@@ -34,7 +34,8 @@ if (REPT) Object.assign(SMALL, REPTILES);
 if (!apagada('marina')) { Object.assign(SMALL, SEALIFE); Object.assign(MOVES2, MOVES3); }
 const EVERY = 3;   // (s between two tries at bringing some)
 const HOP = { wait: [1.5, 6], far: [1.2, 4], h: 0.11, runH: 0.2, runFor: [2, 3.5], clear: 2.2 };   // (a rabbit's hops)
-const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9] };   // (a flock's rhythm)
+const GULL = { flyFor: [25, 60], sitFor: [10, 30], spook: 25, up: 3.2, landR: 4, stroll: [3, 9], rockP: 0.4, rockR: 10, shore: [2.5, 5] };   // (a flock's rhythm; rockP: the share of landings on a rock by the water within rockR of the beach, shore: how near the water it must be (m))
+const PERCH = { rock: 1, boulder: 1 };   // (what a gull stands on besides the sand: its top, the collider's col.top)
 const within = ([a, b]) => a + Math.random() * (b - a);
 const NONE = [];
 const RABBIT_BOX = [0.18, 0.32];
@@ -172,6 +173,7 @@ export class Fauna2 {
     if (a.st === 'sit') {
       if (q && d < (q.crouch ? K.creep : K.fear)) { this.takeOff(a, true); return; }
       if ((a.t -= dt) <= 0) { this.takeOff(a, false); return; }
+      if (a.perch) { a.z = a.perch; a.pitch = 0; if ((a.wait -= dt) <= 0) { a.wait = within(GULL.stroll); a.yaw += (Math.random() - 0.5) * 2; } return; }   // (on a rock: it only turns about)
       if ((a.wait -= dt) <= 0) {   // (a few steps along the sand)
         a.wait = within(GULL.stroll);
         const ang = Math.random() * 6.28, x = wrapX(a.x + Math.cos(ang) * 1.2), y = a.y + Math.sin(ang) * 1.2;
@@ -185,9 +187,9 @@ export class Fauna2 {
     if (a.st === 'down') {
       const dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
       if (q && d < K.fear * 1.5) { this.takeOff(a, true); return; }
-      if (l < 0.3) { a.st = 'sit'; a.z = 0; a.t = within(GULL.sitFor); a.wait = within(GULL.stroll); a.tx = a.x; a.ty = a.y; return; }
+      if (l < 0.3) { a.st = 'sit'; a.z = a.perch || 0; a.t = within(GULL.sitFor); a.wait = within(GULL.stroll); a.tx = a.x; a.ty = a.y; return; }
       const sp = Math.max(1.2, Math.min(K.fly * 0.6, l * 0.8)), k = Math.min(1, sp * dt / l);
-      a.x = wrapX(a.x + dx * k); a.y += dy * k; a.z = Math.max(0, a.z - Math.max(0.4, a.z / Math.max(0.5, l / sp)) * dt);
+      a.x = wrapX(a.x + dx * k); a.y += dy * k; a.z = Math.max(a.perch || 0, a.z - Math.max(0.4, a.z / Math.max(0.5, l / sp)) * dt);
       a.yaw = Math.atan2(dx, dy); a.pitch = -0.15; a.glide = 1;
       return;
     }
@@ -209,13 +211,31 @@ export class Fauna2 {
       a.t = within(GULL.flyFor);
       if (a.scared > 0 || g.days?.info?.rain) return;   // (scared, or in the rain, it stays up a while longer)
       if (!this.far(f.lx, f.ly, K.fear * 2, who)) return;
+      a.perch = 0;
+      if (Math.random() < GULL.rockP) { const o = this.perchNear(f.lx, f.ly); if (o) { a.st = 'down'; a.tx = o.x; a.ty = o.y; a.perch = o.col.top; return; } }
       for (let i = 0; i < 4; i++) {
         const x = wrapX(f.lx + (Math.random() - 0.5) * 2 * GULL.landR), y = f.ly + (Math.random() - 0.5) * 2 * GULL.landR;
         if (this.world.gen.biomeAt(x, y) === B.BEACH && this.free(x, y, K.r)) { a.st = 'down'; a.tx = x; a.ty = y; return; }
       }
     }
   }
+  // A rock or boulder within GULL.rockR of (x, y) with the water near it and no gull on it (one of them, at random), or null
+  perchNear(x, y) {
+    const w = this.world;
+    let best = null, n = 0;
+    for (const o of w.harvestablesNear(x, y)) {
+      if (!PERCH[o.kind] || !o.col?.top || Math.abs(dxOf(o.x, x)) > GULL.rockR || Math.abs(o.y - y) > GULL.rockR || inBounds(o.x, o.y)) continue;
+      let wet = false;
+      for (let i = 0; i < 8 && !wet; i++) { const a = i * Math.PI / 4, r = GULL.shore[i & 1]; wet = w.water(wrapX(o.x + Math.cos(a) * r), o.y + Math.sin(a) * r); }
+      if (!wet) continue;
+      let taken = false;
+      for (const b of this.list) if (b.perch && b.kind === 'gull' && Math.abs(dxOf(b.tx, o.x)) < 0.5 && Math.abs(b.ty - o.y) < 0.5) { taken = true; break; }
+      if (!taken && Math.random() * ++n < 1) best = o;
+    }
+    return best;
+  }
   takeOff(a, scared) {
+    a.perch = 0;
     a.st = 'up'; a.alt = within(SMALL[a.kind].alt); a.t = within(GULL.flyFor); a.glide = 0; a.flapT = 2;
     if (scared) { a.scared = GULL.spook; a.cry = Math.min(a.cry, Math.random() * 0.6); }
   }

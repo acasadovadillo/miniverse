@@ -216,6 +216,18 @@ Object.assign(VOICES, {
     const f = rr(90, 130), d = rr(0.7, 1.3);
     note(out, t0, d, 'sawtooth', [[0, f], [0.4, f * 1.35], [1, f * 0.75]], 0.26, { fm: [[350, 3], [800, 5]], vib: [5, f * 0.05], atk: 0.12 });
   },
+  // A snake (src/reptiles.js): not the swan's long breath but short sharp puffs of air, each one snapping on at once, held
+  // a moment and cut short; a grass snake gives one or two, a viper standing its ground (hard) three, longer and louder
+  snake(out, t0, hard) {
+    const n = hard ? 3 : 1 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i * rr(0.42, 0.55), d = hard ? rr(0.35, 0.5) : rr(0.22, 0.32), v = hard ? 0.14 : 0.1;
+      const src = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = noise; src.loop = true; b.type = 'bandpass'; b.Q.value = 0.7; b.frequency.setValueAtTime(rr(3600, 4300), t); b.frequency.linearRampToValueAtTime(rr(3000, 3400), t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.setValueAtTime(v * 0.8, t + d * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      src.connect(b).connect(g).connect(out); src.start(t, Math.random() * 0.5, d + 0.03);
+    }
+  },
 });
 // The dolphins and monkeys of src/sealife.js (?marina=0: none)
 Object.assign(VOICES, {

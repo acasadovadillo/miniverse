@@ -194,13 +194,13 @@ export class Crawl {
     g.gather?.float(t(H.msg), '#ffb0a0');
     if (C.hp <= 0) C.die(t(H.msg));
   }
-  // A snake's hiss, heard near enough (the swan's scared hiss: a long breath of high noise)
+  // A snake's hiss, heard near enough (its own voice in audio.js: short sharp puffs; a viper's harder)
   hiss(a, p) {
     if (!p) return;
     const d = distOf(p.x, p.y, a.x, a.y);
     if (d > HISS_R) return;
     const g = this.game, pan = g.wildlife?.panOf ? g.wildlife.panOf(p, a.x, a.y) : 0;
-    Audio.animal?.('cisne', pan, 0.4 * Math.pow(1 - d / HISS_R, 1.2), true);
+    Audio.animal?.('snake', pan, 0.4 * Math.pow(1 - d / HISS_R, 1.2), !!a.viper);
   }
 
   // ---------- catching a crab by hand ----------
