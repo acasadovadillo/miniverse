@@ -25,6 +25,7 @@ import { Settings } from '../settings.js';
 import { Map3D, MAP3D } from '../three/map3d.js';
 import { Globe3D, GLOBE } from '../three/globe3d.js';
 import { surveyRelief } from '../reliefmap.js';
+import { FarTiles } from './mapall.js';
 
 const $ = id => document.getElementById(id);
 export const LADDER = [0.5, 1, 2, 4, 8, 16];      // (px per tile)
@@ -32,7 +33,8 @@ export const ZOOM_NAMES = ['world', 'wide', 'region', 'area', 'close', 'street']
 export const SOLID = 3;                            // (the step of the zoom from which it has relief: 4 px per tile)
 const TILT_S = 0.38, TURN_S = 0.35, TURN = Math.PI / 4;   // (s to tilt or flatten the view, and to turn it; a turn)
 const ZOOM_S = 0.16, FLY_S = 0.5, PAN = [300, 760];   // (s of a step of the zoom, of a flight to a place; px/s with the keys, and with Shift)
-const BIOME_SAMPLES_PER_FRAME = 200;
+const BIOME_SAMPLES_PER_FRAME = 200, PLANET_SAMPLES = [64, 32];   // (…and the whole planet's, shown by /map show: so many points along and down)
+const QUEUE_ALL = 300;                             // (thumbnails waiting to be made here, with no worker and the whole map shown)
 const rgbCss = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 // The dark edge of the route and of the pins; the pins shared by others, blue (not the neighbours' light blue); the land not explored and its grid
 export const OUTLINE = '#120a10', SHARED = '#5a8cff', FOG = '#0d1016';
@@ -116,7 +118,8 @@ export class MapView {
     this.game = null;            // (game.js; until then there are no satellite pictures and no blips)
     this.screen = null;          // (mapscreen.js: frame(), each frame the map is open)
     this.tiles = new SatTiles({ terrain: () => this.game?.view3d?.terrain || null, world: () => this.world || null, places: () => this.game?.places || null, game: () => this.game || null });
-    this.built = new MapOverlay({ world: () => this.world || null, places: () => this.game?.places || null });
+    this.built = new MapOverlay({ world: () => this.world || null, places: () => this.game?.places || null, all: () => this.game?.wholeMap || null });
+    this.far = new FarTiles(() => this.game?.view3d?.terrain || null);   // (the land of the whole map, /map show: mapall.js)
     this.ground = new MapGround(this);
     this.roadLines = new RoadLines(() => this.game, () => this.game?.view3d?.terrain || null);
     this.now = 0;                // (performance.now() of the last drawing, in s)
@@ -130,7 +133,7 @@ export class MapView {
   thumb(gen, key, pri = 0) {
     if (this.tiles.ready) { const i = key.indexOf(','); return this.tiles.thumb(gen, +key.slice(0, i), +key.slice(i + 1), gen.season, pri); }
     const id = `${gen.seed}:${key}`, t = this.thumbs.get(id);
-    if (!t && !this.queue.some(q => q.id === id)) { this.queue.push({ id, gen, key }); this.schedule(); }
+    if (!t && !(this.game?.mapAll && this.queue.length >= QUEUE_ALL) && !this.queue.some(q => q.id === id)) { this.queue.push({ id, gen, key }); this.schedule(); }
     return t;
   }
   schedule() {
@@ -191,13 +194,14 @@ export class MapView {
     if (!D.on) { this.globeAt = 0; this.bigKey = ''; return false; }
     if (!can) { D.hide(); this.globeAt = 0; this.bigKey = ''; return false; }
     if (far) {
-      this.landing = 0;
+      this.landing = 0; this.far.wanted.length = 0;   // (the flat map's pictures not begun yet would go before the globe's)
       this.relief?.rest(this.now);
       if (D.settled && this.big.width > 1) { this.ground.free(); this.big.width = this.big.height = 1; this.bigKey = ''; }
       return true;
     }
     this.landing ||= this.now;
-    if (this.now - this.landing > UNDER_S || (this.now - this.landing > 0.15 && !this.ground.busy && !this.tiles.wanted.size && !this.tiles.flying.size)) this.land();
+    if (D.flying || D.spin) return false;   // (it gets there first)
+    if (this.now - this.landing > UNDER_S || (this.now - this.landing > 0.15 && !this.ground.busy && !this.tiles.wanted.size && !this.tiles.flying.size && !this.far.wanted.length && !this.far.flying.size)) this.land();
     return false;
   }
   land() { this.globe.hide(); this.globeAt = this.landing = 0; }
@@ -248,6 +252,18 @@ export class MapView {
     this.zooming = { from: this.px, to: LADDER[to], t0: performance.now() / 1000, vx, vy, ox: this.pan.x + vx / this.px, oy: this.pan.y + vy / this.px };
     if (still()) this.ease();
     return true;
+  }
+  // The whole map was shown or hidden (mapall.js): all is drawn again, and hidden, no picture of land not explored is kept
+  allChanged(on) {
+    if (!on) {
+      this.globe?.forget(); this.toGlobe = null; this.landing = this.globeAt = 0;
+      const E = this.game.explored;
+      this.far.clear(); this.far.gen = null; this.roadLines.drop(); this.tiles.keepOnly(k => E.has(k));
+      this.queue = this.queue.filter(q => E.has(q.key));
+      for (const id of this.thumbs.keys()) if (!E.has(id.slice(id.indexOf(':') + 1))) this.thumbs.delete(id);
+    }
+    this.ground.free(); this.built.forget();
+    this.bigKey = this.roofKey = ''; this.roofList = [];
   }
   // The middle goes to (x, y), in a moment
   flyTo(x, y) {
@@ -344,7 +360,8 @@ export class MapView {
     const cx = px + this.pan.x, cy = py + this.pan.y;
     this.center = [cx, cy];
     this.sampleBiomes(gen, explored);
-    if (this.game && gen === this.game.world?.gen) surveyRelief(this.game, cx, cy);   // (the dells and mesas of the land explored, a few at a time)
+    if (explored.all) this.game?.wholeMap?.look(cx, cy, w / this.px, h / this.px);
+    if (this.game && gen === this.game.world?.gen && (!explored.all || this.px >= 2)) surveyRelief(this.game, cx, cy);   // (the dells and mesas of the land explored, a few at a time)
     this.roadLines.warm(gen, cx, cy, w / this.px, h / this.px);
     if (this.drawSolid(gen, explored, cx, cy, stamp, w, h)) { this.screen?.frame(); return; }
     if (c.width !== w * r || c.height !== h * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; this.bigKey = ''; }
@@ -353,7 +370,7 @@ export class MapView {
     // cada fotograma, con el mapa quieto, era trabajo tirado (y, mientras, el mundo de detrás ya no se dibuja: ver Game.render)
     // (pictures that arrive one after another: painted together, every ARRIVE_S)
     const key = `${w}x${h}x${r}|${this.px}|${cx.toFixed(2)},${cy.toFixed(2)}|${px.toFixed(1)},${py.toFixed(1)}|${this.face ? Math.round(Math.atan2(this.face.y, this.face.x) * 36 / Math.PI) : ''}|${explored.size}|${blips.v}|${stamp}|${accent.v}|${Settings.v.blipSize}|${getLang()}`;
-    const came = `${this.tiles.v}|${this.thumbs.size}|${this.built.v}|${this.roadLines.version(gen)}`, due = this.ground.busy || ((came !== this.cameV || this.built.pending) && Math.abs(this.now - (this.cameAt || 0)) > ARRIVE_S);
+    const came = `${this.tiles.v}|${this.thumbs.size}|${this.built.v}|${this.roadLines.version(gen)}|${this.far.v}`, due = this.ground.busy || ((came !== this.cameV || this.built.pending) && Math.abs(this.now - (this.cameAt || 0)) > ARRIVE_S);
     if (key !== this.bigKey || due || this.now - this.bigAt > IDLE_S || this.drawnGen !== gen) {
       this.cameV = came; this.cameAt = this.now; this.bigKey = key; this.bigAt = this.now; this.drawnGen = gen;
       this.drawFlat(c.getContext('2d'), gen, explored, cx, cy, r, w, h);
@@ -404,7 +421,10 @@ export class MapView {
     g.fillRect(0, 0, w, h);
     this.grid(g, cx, cy, a, r, w, h);
     const to = Z ? Z.to : a;
-    this.ground.draw(g, { gen, explored, cx, cy, a, w, h, r, to, tx: Z ? me[0] + Z.ox - Z.vx / to : cx, ty: Z ? me[1] + Z.oy - Z.vy / to : cy });
+    // (the whole map: the pictures of big squares, and over them the chunks' own; at the widest zooms, only those of what is explored)
+    const far = explored.all && this.tiles.ready;
+    if (far) this.far.draw(g, gen, cx, cy, a, w, h, r);
+    this.ground.draw(g, { gen, explored: far && to <= 1 ? this.game.explored : explored, cx, cy, a, w, h, r, to, tx: Z ? me[0] + Z.ox - Z.vx / to : cx, ty: Z ? me[1] + Z.oy - Z.vy / to : cy });
     if (a >= 1) { const x0 = Math.floor(cx - w / 2 / a), y0 = Math.floor(cy - h / 2 / a), [sx, sy] = this.toScreen(x0, y0, cx, cy, w, h); this.floodOver(g, explored, x0, y0, Math.ceil(w / a) + 2, Math.ceil(h / a) + 2, a, sx, sy); }
     if (a >= ROOFS_FROM && this.tiles.ready) this.roofs(g, explored, cx, cy, a, w, h);
     this.roadLines.flat(g, gen, [cx - w / 2 / a, cy - h / 2 / a, cx + w / 2 / a, cy + h / 2 / a], off => g.setTransform(r * a, 0, 0, r * a, r * (w / 2 + a * (off - cx)), r * (h / 2 - a * cy)), a);
@@ -537,7 +557,12 @@ export class MapView {
   }
   // Los biomas de lo explorado (para la leyenda), unos pocos trozos cada vez
   sampleBiomes(gen, explored) {
-    if (this.biomesGen !== gen) { this.biomesGen = gen; this.seenBiomes.clear(); this.biomesFrom.clear(); this.biomesN = -1; }
+    if (this.biomesGen !== gen || this.biomesAll !== !!explored.all) { this.biomesGen = gen; this.biomesAll = !!explored.all; this.biomesAt = 0; this.seenBiomes.clear(); this.biomesFrom.clear(); this.biomesN = -1; }
+    if (explored.all) {   // (the whole planet's, from points all over it)
+      const [nx, ny] = PLANET_SAMPLES, b = explored.box;
+      for (let k = 0; k < BIOME_SAMPLES_PER_FRAME && this.biomesAt < nx * ny; k++, this.biomesAt++) this.seenBiomes.add(gen.biomeAt(b.x0 + (this.biomesAt % nx + 0.4) / nx * (b.x1 - b.x0), b.y0 + (Math.floor(this.biomesAt / nx) + 0.4) / ny * (b.y1 - b.y0)));
+      return;
+    }
     if (this.biomesN === explored.size) return;
     let n = 0;
     for (const key of explored) {
@@ -551,6 +576,7 @@ export class MapView {
   }
   // Rectángulo (en casillas) de lo explorado; se recalcula solo cuando se explora algo nuevo
   bounds(explored) {
+    if (explored.all) return explored.box;
     if (this.boundsFor !== explored.size || this.boundsOf !== explored) {   // (another game's, with as many chunks)
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const key of explored) { const [cx, cy] = String(key).split(',').map(Number); if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue; x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }   // (una zona mal apuntada no estropea el mapa)

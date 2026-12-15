@@ -16,7 +16,7 @@ import { t, getLang, onLangChange } from '../i18n.js';
 import { onKeysChange } from '../keymap.js';
 import { chip, ring } from './frontend.js';
 import { mapPane, paneKeys } from './pausehub.js';
-import { ZOOM_NAMES, LADDER, SHARED, FOG, SOLID } from './map.js';
+import { ZOOM_NAMES, SHARED, FOG, SOLID } from './map.js';
 import { blips, layerOf, FIXED } from './blips.js';
 import { svg } from './mapglyphs.js';
 import { accent } from './skin.js';
@@ -178,7 +178,7 @@ export function initMapScreen(game) {
   function under() {
     const xy = at && map.toWorld(at[0], at[1]);
     if (!xy || !inPlanet(xy[0], xy[1])) { sayArea(t('gui.map.title')); return; }
-    const [x, y] = xy, seen = game.explored.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
+    const [x, y] = xy, seen = game.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
     const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? 'Pueblo Brotes' : landName(game.world.gen.biomeAt(x, y)));
     sayArea(`${name}\n${distText(distOf(hover ? hover.x : x, hover ? hover.y : y, ...me()))}`);
   }

@@ -30,6 +30,7 @@ import { t, onLangChange } from '../i18n.js';
 import { blips, blipScale, stays, keepApart } from './blips.js';
 import { sprite } from './mapglyphs.js';
 import { routeLine, pin, OUTLINE, SHARED, FOG } from './map.js';
+import { lookHere } from './mapall.js';
 import { accent } from './skin.js';
 import { Compass, distText } from './compass.js';
 
@@ -282,7 +283,7 @@ export class Minimap {
       const d = Math.hypot(cx - px, cy - py);
       if (d > far) continue;   // (the corners that never come into sight)
       const kx = wrapIndex(cx, CHUNK), key = `${kx},${cy}`;
-      if (g.explored.has(key)) fn(cx, cy, kx, d, key);
+      if (g.mapSeen.has(key)) fn(cx, cy, kx, d, key);
     }
   }
   drawGround() {
@@ -293,6 +294,7 @@ export class Minimap {
     M.built.begin(OVERLAY_MS);
     // (each chunk from and to whole device px: no joints between two)
     const at = v => Math.round(v * k) / k, over = [];
+    if (G.mapAll) lookHere(G, n / 2 / a);   // (/map show: the places and the roofs round you)
     this.inSight((cx, cy, kx, d, key) => {
       const x = at(e + cx * CHUNK * a), y = at(f + cy * CHUNK * a), w = at(e + (cx + 1) * CHUNK * a) - x, h = at(f + (cy + 1) * CHUNK * a) - y;
       const pic = sat ? M.tiles.tile(gen, kx, cy, gen.season, d, key) || M.tiles.have('thumb', kx, cy) : M.thumb(gen, key);
@@ -305,7 +307,7 @@ export class Minimap {
     this.pathLines(g, gen, e, f, a, k);
     if (gen.roads) { const R = n / 2 / a; M.roadLines.flat(g, gen, [p.x - R, p.y - R, p.x + R, p.y + R], off => g.setTransform(k * a, 0, 0, k * a, k * (e + a * off), k * f), a); g.setTransform(k, 0, 0, k, 0, 0); }
     const half = n / 2 / a, fx = Math.floor(p.x - half), fy = Math.floor(p.y - half), side = Math.ceil(half * 2) + 2;
-    M.floodOver(g, G.explored, fx, fy, side, side, a, e + fx * a, f + fy * a);
+    M.floodOver(g, G.mapSeen, fx, fy, side, side, a, e + fx * a, f + fy * a);
     const R = G.route;
     if (R?.shown) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = e + a * nearX(x, p.x); o[1] = f + a * y; }, 3.6);
   }
@@ -319,9 +321,9 @@ export class Minimap {
   pathLines(g, gen, e, f, a, k) {
     const G = this.game, p = G.player, R = this.base.side / 2 / a;
     if (nearX(BOUNDS.x0, p.x) > p.x + R || nearX(BOUNDS.x1, p.x) < p.x - R || BOUNDS.y0 > p.y + R || BOUNDS.y1 < p.y - R) return;
-    if (!this.paths || this.pathsN !== G.explored.size || this.pathsGen !== gen) {
-      this.pathsN = G.explored.size; this.pathsGen = gen;
-      const P = this.paths = new Path2D(), seen = (x, y) => G.explored.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
+    if (!this.paths || this.pathsN !== G.mapSeen.size || this.pathsGen !== gen) {
+      this.pathsN = G.mapSeen.size; this.pathsGen = gen;
+      const P = this.paths = new Path2D(), seen = (x, y) => G.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
       for (const line of villagePaths()) {
         let on = false;
         for (let i = 0; i + 1 < line.length; i++) {
@@ -333,7 +335,7 @@ export class Minimap {
     // (the village's land washed, and your plot's edge: what is free to build is the rest. landmask.js)
     const L = landPicture();
     g.setTransform(k * a, 0, 0, k * a, k * (e + a * nearX(L.x0, p.x)), k * (f + a * L.y0));
-    drawLand(g, G.explored);
+    drawLand(g, G.mapSeen);
     g.setTransform(k * a, 0, 0, k * a, k * (e + a * (nearX(BOUNDS.x0, p.x) - BOUNDS.x0)), k * f);
     g.lineJoin = g.lineCap = 'round'; g.lineWidth = PATH_W; g.strokeStyle = PATH_COL; g.stroke(this.paths);
     g.setTransform(k, 0, 0, k, 0, 0);
@@ -420,17 +422,17 @@ export class Minimap {
   }
   // The houses: each footprint with its walls (the faces toward you) and its roof shifted up the screen, as if the map leaned back.
   // The far ones first. Their list is made again only when you have moved a good stretch or something was built
-  feetDue(p) { const G = this.game, F = this.feetAt; return !F || F.w !== G.world || F.v !== G.map.built.v || F.n !== G.explored.size || F.f !== (G.places?.found?.size || 0) || F.a > this.a * 1.12 || Math.abs(nearX(p.x, F.x) - F.x) > FEET_STEP || Math.abs(p.y - F.y) > FEET_STEP; }
+  feetDue(p) { const G = this.game, F = this.feetAt; return !F || F.w !== G.world || F.v !== G.map.built.v || F.n !== G.mapSeen.size || F.f !== (G.places?.found?.size || 0) || F.a > this.a * 1.12 || Math.abs(nearX(p.x, F.x) - F.x) > FEET_STEP || Math.abs(p.y - F.y) > FEET_STEP; }
   houses(g, px, a, c, s) {
     const G = this.game, M = G.map, p = G.player;
     if (this.feetDue(p)) {
       const r = this.S * 0.72 / a * 1.12 + FEET_ROOM;   // (what is not made yet, with what the ground's drawing left of its time: once made, built.v goes up)
-      const seen = (x, y) => G.explored.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
+      const seen = (x, y) => G.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
       const F = M.tiles.ready ? M.built.footprints(p.x - r, p.y - r, p.x + r, p.y + r) : [];
       for (const q of blips.list) if (q.kind === 'place' && q.glyph === 'tower') { const x = nearX(q.x, p.x); F.push({ x0: x - TOWER.R, y0: q.y - TOWER.R, x1: x + TOWER.R, y1: q.y + TOWER.R, h: TOWER.H * 0.8, color: 'rgb(150,146,136)', flat: true }); }
       this.feet = F.filter(q => seen(q.x0 + 0.1, q.y0 + 0.1) && seen(q.x1 - 0.1, q.y0 + 0.1) && seen(q.x0 + 0.1, q.y1 - 0.1) && seen(q.x1 - 0.1, q.y1 - 0.1))
         .sort((u, v) => Math.hypot((u.x0 + u.x1) / 2 - p.x, (u.y0 + u.y1) / 2 - p.y) - Math.hypot((v.x0 + v.x1) / 2 - p.x, (v.y0 + v.y1) / 2 - p.y)).slice(0, FEET_MAX);
-      this.feetAt = { w: G.world, v: M.built.v, n: G.explored.size, f: G.places?.found?.size || 0, a, x: p.x, y: p.y };
+      this.feetAt = { w: G.world, v: M.built.v, n: G.mapSeen.size, f: G.places?.found?.size || 0, a, x: p.x, y: p.y };
     }
     const H = this.S / 2 + 14, list = this.drawList ||= [];
     list.length = 0;

@@ -230,6 +230,31 @@ export class Explore {
   known(p) { return this.found.has(p.key) && (!!p.legacy || !this.oldFound.has(p.key)); }
   // The places this player knows
   knownPlaces() { const out = []; for (const k of this.found) { const p = this.poiOf(k); if (p && this.known(p)) out.push(p); } return out; }
+  // What is at a site that the ground worker worked out, as a marker of the maps, or null: as entry() says of it, with nothing kept
+  // nor found (the whole map: ui/mapall.js)
+  siteMark(s) {
+    const L = this.places1, k = s.key;
+    if (!L || kindOf(this.marks[k])) return null;
+    const now = L.r === FORM, mark = this.marks2[k];
+    if (!(READY.has(s.kind) || (now && LATER.has(s.kind) && mark !== '-')) || nearFrozen(s, this.marks, this.legacy)) return null;
+    const hito = (now && mark !== 'o' && this.sites.hitos?.get(k)?.id) || null;
+    const p = !hito ? s : hito === 'roble' || hito === 'majada' || hito === 'santuario' ? { ...s, kind: 'hito', hito } : { ...s, hito };
+    return { x: p.x, y: p.y, kind: p.kind, key: k, name: this.title(p), legend: placeKind(p.kind), site: now && mark !== 'o' && p.kind === 'aldea' ? s : null };
+  }
+  // …and the places that are of no cell: those that stay from before, and the stone bridge
+  keptMarks() {
+    const keys = Object.keys(this.marks).filter(k => kindOf(this.marks[k]));
+    if (this.places1?.b === 1 && this.sites.hitos) for (const [k, h] of this.sites.hitos) if (h.id === 'puente') keys.push(k);
+    const out = [];
+    for (const k of keys) { const p = this.poiOf(k); if (p && (p.legacy || p.hito === 'puente')) out.push({ x: p.x, y: p.y, kind: p.kind, key: p.key, name: this.title(p), legend: placeKind(p.kind), site: null }); }
+    return out;
+  }
+  // …and the pieces of a hamlet of those, by chunk (its plan is not kept, unless it was)
+  chunksOfSite(s) {
+    const had = this.plans.has(s.key), L = this.planOf(this.formed(s));
+    if (!had) this.plans.delete(s.key);
+    return L?.chunks || {};
+  }
   // The nearest place of a kind within r that is not in skip (a Set of keys), or null: for /locate, rumours… Those that stay
   // from before count too
   nearest(x, y, kinds, r = 4000, skip = null) {

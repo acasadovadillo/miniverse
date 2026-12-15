@@ -156,7 +156,7 @@ export function openPhone(game, phone) {
     const cx0 = Math.floor(x0 / CHUNK), cy0 = Math.floor(y0 / CHUNK), cx1 = Math.floor((x0 + half * 2) / CHUNK), cy1 = Math.floor((y0 + half * 2) / CHUNK);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const key = `${wrapIndex(cx, CHUNK)},${cy}`;
-      if (!g.explored.has(key)) continue;
+      if (!g.mapSeen.has(key)) continue;
       const th = g.map.thumb(W.gen, key);
       if (th) c.drawImage(th, (cx * CHUNK - x0) * MAP_S, (cy * CHUNK - y0) * MAP_S, CHUNK * MAP_S, CHUNK * MAP_S);
     }

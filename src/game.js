@@ -172,6 +172,7 @@ import { NatureBook } from './nature.js';
 import { Physics3D } from './physics3d.js';
 import { Phone } from './phone.js';
 import { PaperMap } from './papermap.js';
+import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
@@ -259,6 +260,7 @@ export class Game {
     this.frameNo = 0;
     this.prompts = new Prompts(this);   // (what the keys do, at what is aimed at: ui/prompts.js)
     this.map = new MapView();
+    this.wholeMap = new WholeMap(this);   // (/map show: the maps with all the planet on them; ui/mapall.js)
     this.inv = new Inventory();
     this.gather = new Gathering(this);
     this.craft = new Crafting(this);
@@ -539,6 +541,7 @@ export class Game {
     this.explored = new Set((save.explored || []).filter(k => typeof k !== 'string' || !k.includes('NaN')));
     // (los iconos de lo que se lleva y de la comida, en ratos libres: ver icons.js)
     if (this.view3d !== NO_VIEW) prewarmIcons(() => this.inv.slots.filter(Boolean).map(s => s.id), itemIcon);
+    this.wholeMap.forget(); this.wholeMap.wanted = !!save.mapAll;   // (its own of each player: /map show; on at the first sync, with who is op known)
     this.lastChunk = null;
     this.placeName = this.placeSub = '';
     this.room = null;
@@ -565,6 +568,7 @@ export class Game {
       groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
     };
     if (this.ui) out.ui = this.ui;
+    if (this.wholeMap.wanted) out.mapAll = 1;
     if (this.build.carry) out.moving = this.build.carry.id;   // (it is neither in the world nor in the backpack: start)
     this.hook('save', out);
     return out;
@@ -722,6 +726,11 @@ export class Game {
     if (n > 0) this.stats?.add('ganado', n);
   }
 
+  // Is the whole map shown (/map show)? And what the maps take for explored: what is, or all of it. Only to draw: what is explored,
+  // for anything else (saving, places, achievements, routes), is this.explored
+  get mapAll() { return this.wholeMap.on; }
+  set mapAll(v) { this.wholeMap.set(v); }
+  get mapSeen() { return this.wholeMap.on ? ALL : this.explored; }
   // Marca como explorados los trozos alrededor del jugador
   explore() {
     const p = this.player, cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), key = `${cx},${cy}`;
@@ -1946,12 +1955,12 @@ export class Game {
       // (los lugares y los caballos, para smarthud.js, y los vecinos que se ven, cuatro veces por segundo. What is on the maps
       // comes from ui/blips.js, which asks for the rest by itself)
       const due = !(Math.abs(this.time - (this.markersAt ?? -1)) < 0.25);
-      if (due) { this.markersAt = this.time; this.map.markers = [...this.places.markers(), ...this.horse.marks()]; }
+      if (due) { this.markersAt = this.time; this.wholeMap.sync(); this.map.markers = [...this.places.markers(), ...this.horse.marks()]; }
       this.map.world = this.world;   // (lo cavado que tiene agua se pinta de agua)
       this.map.game = this;
       if (this.mode === 'map' && due) this.map.people = this.neighbors.people.filter(n => !n.hidden && !n.atHome).map(n => ({ x: n.x, y: n.y, name: n.def.name }));
       this.map.face = this.player.face;   // (their arrow on the big map points where they face)
-      if (this.mode === 'map') { const at = this.scene?.kind === 'grid' && this.scene.exitTo || this.player; this.map.drawBig(this.world.gen, this.explored, at.x, at.y, this.time); }   // (in a cave: where its mouth is)
+      if (this.mode === 'map') { const at = this.scene?.kind === 'grid' && this.scene.exitTo || this.player; this.map.drawBig(this.world.gen, this.mapSeen, at.x, at.y, this.time); }   // (in a cave: where its mouth is)
       else if (this.map.relief?.on) this.map.relief.close();   // (left without closing it)
       else if (this.map.globe?.on) this.map.globe.dispose();
       try { this.minimap?.frame(); } catch (e) { reportFault(e, 'Minimap.frame'); }   // (the minimap and the compass strip: src/ui/minimap.js; hidden, it draws nothing)

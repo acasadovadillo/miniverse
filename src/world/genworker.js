@@ -10,8 +10,9 @@ import { roadsFor } from './roads.js';
 import { blockHeights, blockNormals, blockShore, shoreBiome, blockColors, paintPixels, groundTag, BLOCK } from './ground.js';
 import { openGroundCache } from './groundcache.js';
 import { rasterTile, TILE } from './contact.js';
-import { satPixels, thumbPixels, satHeights, satTrees, SAT_N } from './satpixels.js';
+import { satPixels, thumbPixels, farPixels, satHeights, satTrees, SAT_N } from './satpixels.js';
 import { globeStart, globeRows } from './globepixels.js';
+import { sitesFor, TIERS } from './sites.js';
 import { opcion, apagada } from '../opciones.js';
 
 // (?relieve=0 en la dirección del hilo: sin guardar nada; ?relieve-max=N: cuántos bloques como mucho. Ver terrain.js y
@@ -23,8 +24,10 @@ const queue = [];   // trabajos pendientes: { t: 'block' | 'paint' | …, id, pr
 // (a igual prioridad, primero la forma, luego la pintura y luego lo demás: terrain.js da a los bloques que hacen falta
 // para empezar a jugar una prioridad menor que la de cualquier pintura)
 // (the maps' pictures, sat and thumb, last of all: terrain.js askMap also gives them a pri behind any other)
-// (and what the 3D map stands on, satmesh and sattrees: satpixels.js; and the planet's pictures, globe: globepixels.js, GLOBE_MS at a time)
-const RANK = { block: 0, paint: 1, ao: 2, lines: 2, satmesh: 3, sat: 4, thumb: 4, sattrees: 5, globe: 6 }, GLOBE_MS = 20;
+// (and what the 3D map stands on, satmesh and sattrees: satpixels.js; the whole map's, far and sites: ui/mapall.js; and the planet's
+// pictures, globe: globepixels.js)
+const RANK = { block: 0, paint: 1, ao: 2, lines: 2, satmesh: 3, far: 3, sites: 3, sat: 4, thumb: 4, sattrees: 5, globe: 6 };
+const PART_MS = 12, GLOBE_MS = 20;   // (ms at a time of far and sites, and of globe, so that the ground never waits long)
 const waiting = new Map(), reading = new Set(), gone = new Set();   // bloques esperando a la caché, los que se están leyendo y los quitados mientras
 const stats = { calc: 0, msCalc: 0, hits: 0, msHit: 0 };
 let pumping = false, batching = false;
@@ -143,6 +146,26 @@ function step() {
       // The roads ahead (roads.js), worked out a thing at a time, for the game not to have to
       if (gen.roads?.warm(m.x, m.y, m.r)) queue.push(m);
       else postMessage({ t: 'lines', id: m.id, list: gen.roads ? gen.roads.pack(m.x, m.y, m.r, new Set(m.have)) : [], cells: gen.roads ? gen.roads.packCells(m.x, m.y, m.r) : [] });
+    } else if (m.t === 'far') {
+      // The picture of a big square of land (satpixels.js, farPixels), a few rows at a time
+      const t0 = performance.now(), part = (m.part ||= farPixels(gen, m.x, m.y, m.stride, m.n, m.season));
+      let r;
+      do r = part.next(); while (!r.done && performance.now() - t0 < PART_MS);
+      if (!r.done) queue.push(m);
+      else {
+        const pixels = r.value, id = m.id, bare = () => postMessage({ t: 'far', id, pixels }, [pixels.buffer]);
+        if (typeof createImageBitmap !== 'function') bare();
+        else createImageBitmap(new ImageData(pixels, m.n, m.n)).then(bmp => postMessage({ t: 'far', id, bmp }, [bmp]), bare);
+      }
+    } else if (m.t === 'sites') {
+      // The places of a square of land (sites.js), a few cells at a time: for who has not been there (the whole map)
+      const t0 = performance.now(), S = sitesFor(gen.seed), half = m.size / 2, mx = m.x + half, my = m.y + half;
+      if (!m.todo) { m.todo = []; m.list = []; for (const t of TIERS) S.eachCell(t, mx, my, half, (ix, iy) => m.todo.push([t, ix, iy])); m.todo.reverse(); }
+      while (m.todo.length && performance.now() - t0 < PART_MS) {
+        const s = S.inCell(...m.todo.pop());
+        if (s && s.x >= m.x && s.x < m.x + m.size && s.y >= m.y && s.y < m.y + m.size) m.list.push(s);
+      }
+      if (m.todo.length) queue.push(m); else postMessage({ t: 'sites', id: m.id, list: m.list });
     } else if (m.t === 'sat' || m.t === 'thumb') {
       // A picture for the maps (satpixels.js): made into an ImageBitmap here, so the game only receives it
       const t0 = performance.now(), big = m.t === 'sat', n = big ? SAT_N : CHUNK, paint = big && paints.get(paintKey(m))?.slice();

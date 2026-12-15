@@ -8399,5 +8399,13 @@
  "save.parts.broken": "Part of what was saved last on this computer was damaged and could not be opened: the newest whole copy, from {when}, is the one opened. Nothing else is lost.",
  "save.parts.broken_old": "Part of what was saved last on this computer was damaged and could not be opened: an older whole copy is the one opened.",
  "map.zoom.planet": "Planet",
- "map.globe.turn": "Turn the planet"
+ "map.globe.turn": "Turn the planet",
+ "cmd.map.help": "the whole planet on your maps, explored or not (ops only): /map show | hide",
+ "cmd.map.usage": "Usage: /map show | hide",
+ "cmd.map.is_on": "The whole map is shown.",
+ "cmd.map.is_off": "Your maps show only what you have explored.",
+ "cmd.map.shown": "The whole map is shown, also what you have not explored. Only you see it. /map hide puts it back as it was.",
+ "cmd.map.hidden": "Your maps show again only what you have explored.",
+ "cmd.map.server": "The server has no map of its own: write it while playing.",
+ "map.card.unfound": "Not found yet"
 }

@@ -248,7 +248,7 @@ export class Globe3D {
     const c = $('s-pause').classList;
     c.remove('map3d'); c.add('map3d-out');
     clearTimeout(this.outTimer);
-    this.outTimer = setTimeout(() => { this.outTimer = 0; c.remove('map3d-out'); this.clear(false); if (!this.on) this.free(); }, FADE_S * 1000);
+    this.outTimer = setTimeout(() => { this.outTimer = 0; if (!this.view.relief?.on) { c.remove('map3d-out'); this.clear(false); } if (!this.on) this.free(); }, FADE_S * 1000);
     for (const el of this.pool) this.put(el, null);
   }
   // Its memory in the graphics card, back
@@ -273,6 +273,8 @@ export class Globe3D {
     if (was || this.painted) this.view3d.redraw = true;
     this.painted = false;
   }
+  // The whole map was hidden (ui/mapall.js): nor are the pictures' numbers kept, nor those still on their way
+  forget() { this.dispose(); this.kept.clear(); this.flights.clear(); this.failed.clear(); this.missing.length = 0; this.seed = null; this.v++; }
   // (the graphics card lost what it had)
   drop() { if (this.on) this.hide(); this.free(); this.asked = this.compiled = false; }
   get memory() { let n = 0; for (const q of this.kept.values()) if (q.tex) n++; return { tex: Math.round(n * N * N * 4 * 4 / 3) + (this.photo ? Math.round(this.photo.cv.width * this.photo.cv.height * 4 * 4 / 3) : 0), ram: this.kept.size * N * N * 4, geo: this.scene ? (SEG + 1) ** 2 * 12 + SEG * SEG * 12 : 0 }; }
@@ -283,8 +285,8 @@ export class Globe3D {
     if (this.flights.has(key) || now - (this.failed.get(key) ?? -1e9) < FAIL_S) return;
     const a = H / 2 ** Math.max(0, z), gen = this.gen, seed = this.seed, season = gen.season, [n, m] = z < 0 ? ROOT : [N, N];
     const job = z < 0 ? { x0: -W / 2, y0: NORTH, w: W, h: H, n, m, season } : { x0: -W / 2 + i * a, y0: NORTH + j * a, w: a, h: a, n, m, season };
-    // (cx, cy: only which of the worker threads makes it)
-    const id = T.askMap('globe', gen, (i & 1) * 4, (j & 1) * 4, 4e5, job, r => {
+    // (cx, cy: only which of the worker threads makes it. The whole planet's, which one waits for to get in, before the flat map's own)
+    const id = T.askMap('globe', gen, (i & 1) * 4, (j & 1) * 4, z < 0 ? -2000 : 4e5, job, r => {
       if (this.seed !== seed) return;
       this.flights.delete(key);
       if (!r) { this.failed.set(key, performance.now() / 1000); return; }

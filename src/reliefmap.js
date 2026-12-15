@@ -7,24 +7,29 @@
 // Off with the dells and mesas (?relieve=0).
 // Contract: surveyRelief(game, x, y), once a frame (or a look) with the middle of the open map; returns whether all is decided
 import { CHUNK } from './world/gen.js';
-import { nearX, wrapIndex } from './world/planet.js';
+import { nearX, wrapIndex, wrapX, NORTH, SOUTH } from './world/planet.js';
 import { CELL as DELL, cellKey } from './dells.js';
 import { CELL as MESA } from './mesas.js';
 
 const N = MESA / CHUNK, K = MESA / DELL;    // (chunks, and cells of dells, along a cell of mesas: 16 and 2)
 const READ = 600, LOOKS = 60;               // explored chunks read, and cells looked at, at most in a frame
 const MAX = 500;                            // mesas' cells decided at most, the nearest (2000 of dells: half of what is kept)
+const ALL_R = 800;                          // m round the middle of the map that are looked at with the whole map shown
 const MOVED = 400;                          // m the map moves for the nearest ones to be looked for again
 const S = new WeakMap();                    // game → what is being done: { gen, n, it, set, list, i, left, x, y }
 
 export function surveyRelief(game, x, y) {
-  const D = game?.dells, M = game?.mesas, w = game?.world, gen = w?.gen, E = game?.explored;
+  const D = game?.dells, M = game?.mesas, w = game?.world, gen = w?.gen, E = game?.mapSeen;
   if (!D?.on || !M || !gen || !E || !Number.isFinite(x) || !Number.isFinite(y)) return true;
   let s = S.get(game);
   const far = s && Math.hypot(nearX(x, s.x) - s.x, y - s.y) > MOVED;
   // (from the start: another world, the dells laid anew (D.rel), more explored once the last round is over, or the map gone elsewhere)
   if (!s || s.gen !== gen || s.rel !== D.rel || s.E !== E || (s.done && s.n !== E.size) || (far && s.list)) S.set(game, s = { gen, rel: D.rel, E, n: E.size, it: E.values(), set: new Set(), list: null, i: 0, left: false, done: false, x, y });
   if (s.done) return true;
+  if (!s.list && E.all) {   // (the whole map, /map show: those round what it looks at)
+    for (let ix = Math.floor((x - ALL_R) / MESA); ix <= Math.floor((x + ALL_R) / MESA); ix++) for (let iy = Math.floor((y - ALL_R) / MESA); iy <= Math.floor((y + ALL_R) / MESA); iy++) if ((iy + 1) * MESA > NORTH && iy * MESA < SOUTH) s.set.add(cellKey(Math.floor(wrapX((ix + 0.5) * MESA) / MESA), iy));
+    s.list = order(s);
+  }
   if (!s.list) {
     for (let k = 0; k < READ; k++) {
       const q = s.it.next();
