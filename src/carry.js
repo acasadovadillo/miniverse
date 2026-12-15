@@ -28,7 +28,7 @@ import { t, noun } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { keys, HOLD_X } from './input.js';
 import { EVENT } from './senses.js';
-import { bestKnife } from './knives.js';
+import { bestKnife, KNIVES_ON } from './knives.js';
 
 // The trees that leave a log when felled (cactus and bushes, as before)
 const LOG_TREES = new Set(['oak', 'pine', 'snowPine', 'fruit', 'pear', 'cherry', 'swampTree', 'palm']);
@@ -47,6 +47,7 @@ const MINE_FIRST = 3;          // seconds a felled log or a hunted carcass is on
 const OLD_WARN_AFTER = 2.5;    // seconds of play with the world in sight before the notice of an old game carrying too much
 const GUT_S = 6, GUT_AWAY = 0.35;   // s it takes to gut a carcass (with the bare hands: a knife carried, less, knives.js); moving this far from where you began leaves it
 const KNIFE_WEAR = 2;                // uses a knife wears gutting a carcass (butchering one: 1)
+const BUTCHER_HAND_S = 1.5;          // s of X held to butcher one with the bare hands (a knife carried: HOLD_X, and one more piece of meat; knives.js)
 const PICK_KEEP = 60;          // (seconds a note of who got it stays in its chunk: older ones go when another is written)
 const HANDS_SLOW = 0.85;       // the speed with a thing that goes in no bag in the hands (a lamp, a rug, a picture)
 const SACK_AFTER = 3;          // seconds of play with the world in sight before what did not fit goes down in a sack
@@ -565,7 +566,7 @@ export class Carry {
     const q = BULKY[id].prey ? this.cqAt(o.tile) : null, G = this.gutting;
     if (G && G.k === String(o.tile) && G.sc === this.game.scene) return { text: t('carry.gutting', { item }), run: () => {}, alt: { text: t('carry.gut'), hold: G.need || GUT_S, run: () => {} } };
     const text = q ? t('carry.carry_stars', { item, stars: starText(starsOf(q, this.now())), kg: kgOf(id, q) }) : t('carry.shoulder', { item });
-    return { text, run: () => this.take(o), alt: BULKY[id].sack ? { text: t('carry.sack_empty'), hold: HOLD_X, run: () => this.emptySack(o) } : !BULKY[id].prey ? null : q && !q[1] ? { text: t(bestKnife(this.game.inv) ? 'carry.gut_knife' : 'carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) } };
+    return { text, run: () => this.take(o), alt: BULKY[id].sack ? { text: t('carry.sack_empty'), hold: HOLD_X, run: () => this.emptySack(o) } : !BULKY[id].prey ? null : q && !q[1] ? { text: t(bestKnife(this.game.inv) ? 'carry.gut_knife' : 'carry.gut'), hold: HOLD_X, run: () => this.gut(o) } : this.butcherAlt(o) };
   }
   // Phase 4: an empty sack filled with SACK_N of what you have most of, at the water mill or the silo (X held; null: no)
   sackFill(o) {
@@ -700,13 +701,25 @@ export class Carry {
     return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => [tx + i, ty + j]).sort((a, b) => Math.hypot(b[0] + 0.5 - p.x, b[1] + 0.5 - p.y) - Math.hypot(a[0] + 0.5 - p.x, a[1] + 0.5 - p.y)).find(free) || [tx, ty];
   }
   // X held on a carcass on the ground (a hunted one, once gutted): butchered there, the least of each (by its stars, quality.js)
+  // With a knife carried it is quick and clean (one more piece of meat); with the bare hands slow and torn (one less, never
+  // none). ?cuchillos=0: as before, the same either way
+  butcherAlt(o) {
+    if (!KNIVES_ON) return { text: t('carry.butcher'), hold: HOLD_X, run: () => this.butcher(o) };
+    const k = bestKnife(this.game.inv);
+    return { text: t(k ? 'carry.butcher_knife' : 'carry.butcher_hand'), hold: k ? HOLD_X : BUTCHER_HAND_S, run: () => this.butcher(o) };
+  }
   butcher(o) {
     const g = this.game, B = BULKY[o.placed], wait = this.notYours(o);
     if (wait) { this.say(wait); Audio.error(); return; }
     const cq = this.cqAt(o.tile);
     if (!B?.prey || g.scene.unplace(o) === false) return;
     this.forget(o.tile);
-    g.gather.spawnDrops(o, { drops: fieldDrops(o.placed, cq, this.now()) });
+    const drops = fieldDrops(o.placed, cq, this.now());
+    if (KNIVES_ON) {   // (the meat: B.drops' first, knives.js)
+      const d = bestKnife(g.inv) ? 1 : -1, m = drops.find(e => e[0] === B.drops[0][0]);
+      if (m) { m[1] = Math.max(1, m[1] + d); m[2] = Math.max(1, m[2] + d); }
+    }
+    g.gather.spawnDrops(o, { drops });
     g.huntcode?.used(cq);   // (a clean kill, used: huntcode.js)
     g.gather.chips(o.x, o.y, 'dirt', 14);
     g.body?.butchered();

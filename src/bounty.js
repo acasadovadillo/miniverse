@@ -28,6 +28,7 @@ import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { apagada } from './opciones.js';
+import { knifeOf } from './knives.js';
 
 const OFF = apagada('cazarrecompensas');
 // After you: s of being wanted out of the village before the first one, and between one and the next; how old the trail he follows is;
@@ -246,7 +247,7 @@ export class Bounty {
       g.brawl?.step(e, e.x + ax / m * 6, e.y + ay / m * 6, O.run < TIRE_S ? RUN : TIRED, dt);
       if (e.vx || e.vy) e.gait = O.run < TIRE_S ? 2 : 1;
       O.far = d > ESCAPE_R ? O.far + dt : 0;
-      if (O.far > ESCAPE_S) { hud.toast(t('bounty.outlaw.escaped', { name: e.name }), 'warn'); this.outlawGone(); this.jobT = 120; }
+      if (O.far > ESCAPE_S) { if (!O.cut) hud.toast(t('bounty.outlaw.escaped', { name: e.name }), 'warn'); this.outlawGone(); this.jobT = 120; }
       return;
     }
     if (O.st === 'tied') {
@@ -277,7 +278,7 @@ export class Bounty {
   outlawGone() { const O = this.outlaw; if (!O) return; this.drop(O.e); this.outlaw = null; }
   tie() {
     const g = this.game, O = this.outlaw;
-    if (!O || O.st !== 'beaten' || !O.e.down) return;
+    if (!O || O.st !== 'beaten' || !O.e.down || !this.job) return;
     if ((g.inv?.count?.(ROPE) || 0) < 1) { g.gather?.float?.(t('bounty.need_rope'), '#ffb0a0'); Audio.error(); return; }
     g.inv.remove(ROPE, 1);
     const F = g.brawl?.npcs.get(O.e.id);
@@ -287,6 +288,19 @@ export class Bounty {
     g.social?.emote(this.p, 'inspect', { local: false });
     this.say(O.e, 'bounty.say.outlaw.tied');
     hud.toast(t('bounty.tied', { name: O.e.name }), 'good');
+  }
+  // A knife in the hand cuts the rope on his wrists (knives.js): he is let go, off he runs, tired, and the bounty is given up
+  // (the rope, cut, is lost)
+  cutFree() {
+    const g = this.game, O = this.outlaw;
+    if (!O || O.st !== 'tied' || !knifeOf(g.inv?.held?.id)) return;
+    O.e.tied = false;
+    Object.assign(O, { st: 'flee', run: TIRE_S, far: 0, cut: true });
+    g.social?.emote(this.p, 'inspect', { local: false });
+    Audio.noiseHit?.(420, 0.08, 0.15);
+    const J = this.job;
+    if (J) { this.job = null; hud.toast(t('bounty.cut', { name: O.e.name })); }
+    g.onSave?.();
   }
   handOver() {
     const g = this.game, J = this.job, O = this.outlaw;
@@ -366,6 +380,7 @@ export class Bounty {
     if (!O || O.e !== e || e.dead) return null;
     if (O.st === 'idle') return { text: t('bounty.outlaw.confront', { name: e.name }), run: () => this.react(O) };
     if (O.st === 'beaten' && e.down) return { text: t('bounty.outlaw.tie'), hold: 1, run: () => this.tie() };
+    if (O.st === 'tied' && knifeOf(this.game.inv?.held?.id)) return { text: t('bounty.outlaw.cut', { name: e.name }), hold: 1, run: () => this.cutFree() };
     return null;
   }
   aimables(p, sc, box) {

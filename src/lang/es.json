@@ -7483,5 +7483,9 @@
  "needs.ice_hole": "Un agujero en el hielo",
  "fish.ice_no_hole": "Hay que abrir un agujero en el hielo",
  "toolworn.broke": "¡Se ha roto: {item, lower}!",
- "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque"
+ "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque",
+ "carry.butcher_knife": "Despiezarla con el cuchillo",
+ "carry.butcher_hand": "Despiezarla a mano (lento, menos carne)",
+ "bounty.outlaw.cut": "Cortarle la cuerda a {name} y soltarlo",
+ "bounty.cut": "Has soltado a {name}: adiós a la recompensa."
 }
