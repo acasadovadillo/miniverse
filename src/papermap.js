@@ -9,7 +9,7 @@
 // Contract: PaperMap(game) on game.papermap (null with ?mapapapel=0); toggle() → whether it opened; close(); isOpen.
 import { t } from './i18n.js';
 import { CHUNK } from './world/gen.js';
-import { CENTER } from './world/village.js';
+import { CENTER, BOUNDS } from './world/village.js';
 import { nearX, wrapIndex, NORTH, SOUTH } from './world/planet.js';
 import { blips } from './ui/blips.js';
 import { Profile } from './accounts.js';
@@ -19,8 +19,11 @@ export const PAPER_MAP = 'paper_map';
 const ZOOMS = [0.5, 1, 2, 3, 4], ZOOM0 = 2;   // (screen px per tile)
 const EVERY = 250, CLICK_PX = 6, NEAR_PX = 14;  // (ms between two looks; what is a click and not a drag; how near a right click takes a mark)
 const LABELS = new Set(['home', 'tavern', 'shop', 'place']);   // (what is written on it: the places you know, never people nor animals)
+const VILLAGE_FROM = 2;                         // (px per tile from which the village's places are written one by one; farther, only its name)
+const LABEL_MAX = 160, DOT_GAP = 6;             // (names looked at in a drawing; px between two dots, at least)
 const INK = '#3a2614', PENCIL = '#46423c', WASH = '#55767c';   // (WASH: a pond's water, a thin blue-grey wash)
 const SHORE_N = 16;                             // (a pond's shore: so many points round its oval)
+const RANK = { home: 1, hamlet: 2, tavern: 3, place: 4, shop: 5 };   // (which name goes first where two do not fit: the village's, 0)
 const shores = new WeakMap();                   // dell → its pond's shore, as fractions of its oval's radius (made once)
 const HAND = '"Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", "Comic Sans MS", cursive';
 const CSS = `
@@ -116,7 +119,12 @@ export class PaperMap {
   learn() {
     const g = this.game, out = this.places;
     out.length = 0;
-    for (const b of blips.refresh(g, performance.now() / 1000)) if (LABELS.has(b.kind) && b.name && out.length < 200) out.push({ x: b.x, y: b.y, name: b.name, big: b.kind !== 'place' && b.kind !== 'shop' });
+    for (const b of blips.refresh(g, performance.now() / 1000)) if (LABELS.has(b.kind) && b.name && out.length < 200) {
+      const town = b.x > BOUNDS.x0 && b.x < BOUNDS.x1 && b.y > BOUNDS.y0 && b.y < BOUNDS.y1;
+      out.push({ x: b.x, y: b.y, name: b.name, big: b.kind !== 'place' && b.kind !== 'shop', town: town && b.kind !== 'home', rank: RANK[b.town ? 'hamlet' : b.kind] });
+    }
+    out.push({ x: CENTER.x, y: CENTER.y, name: t('map.village'), big: true, whole: true, rank: 0 });
+    out.sort((a, b) => a.rank - b.rank);
   }
 
   toWorld(sx, sy) { const s = ZOOMS[this.z]; return [this.cx + (sx - innerWidth / 2) / s, this.cy + (sy - innerHeight / 2) / s]; }
@@ -167,13 +175,7 @@ export class PaperMap {
     I.setTransform(r, 0, 0, r, 0, 0); I.clearRect(0, 0, W, H);
     this.hollows(I, x0, y0, W, H, s);
     I.textAlign = 'center'; I.textBaseline = 'bottom';
-    for (const q of this.places) {
-      const [u, v] = this.toScreen(q.x, q.y);
-      if (u < -60 || v < -30 || u > W + 60 || v > H + 30) continue;
-      I.fillStyle = INK; I.beginPath(); I.arc(u, v, q.big ? 3.2 : 2.4, 0, Math.PI * 2); I.fill();
-      I.font = `italic ${q.big ? 17 : 14}px ${HAND}`;
-      I.fillText(q.name, u, v - 5);
-    }
+    this.names(I, W, H, s);
     I.strokeStyle = PENCIL; I.fillStyle = PENCIL; I.lineWidth = 1.6; I.lineCap = 'round';
     I.font = `13px ${HAND}`;
     for (const m of g.marks?.list || []) {
@@ -185,6 +187,40 @@ export class PaperMap {
       I.textAlign = 'center'; I.textBaseline = 'bottom';
     }
     this.rose(I, W - 70, H - 90);
+  }
+  // The places' names, the more important first (RANK): each over its dot, or under it, or at a side, where it covers no other
+  // name, dot nor pencil mark; with no room, only its dot (closer, its name too). Held far, the village is one name
+  names(I, W, H, s) {
+    const taken = [], dots = [], free = (x0, y0, x1, y1, over) => !taken.some(o => x0 < o[2] && x1 > o[0] && y0 < o[3] && y1 > o[1]) && (over || !dots.some(o => x0 < o.u + 3 && x1 > o.u - 3 && y0 < o.v + 3 && y1 > o.v - 3));
+    I.font = `13px ${HAND}`;
+    for (const m of this.game.marks?.list || []) {
+      const [u, v] = this.toScreen(m.x, m.y);
+      if (u > -60 && v > -30 && u < W + 60 && v < H + 30) taken.push([u - 6, v - 8, u + 10 + I.measureText(m.n || t(`map.marker.${m.g}`)).width, v + 8]);
+    }
+    for (const q of this.places) {
+      if (dots.length >= LABEL_MAX) break;
+      if (s < VILLAGE_FROM ? q.town : q.whole) continue;
+      const [u, v] = this.toScreen(q.x, q.y);
+      if (u < -60 || v < -30 || u > W + 60 || v > H + 30) continue;
+      if (dots.some(o => Math.hypot(o.u - u, o.v - v) < DOT_GAP)) continue;   // (under another, more important: that one speaks for it)
+      dots.push({ q, u, v });
+    }
+    I.fillStyle = INK;
+    for (const { q, u, v } of dots) {
+      I.beginPath(); I.arc(u, v, q.big ? 3.2 : 2.4, 0, Math.PI * 2); I.fill();
+      const px = q.big ? 17 : 14, h = px * 1.15;
+      I.font = `italic ${px}px ${HAND}`;
+      const w = I.measureText(q.name).width, r = 7;
+      // (x: the middle of the name; y: its foot)
+      // (the village's and your home's, over another's dot if there is no other room)
+      for (let n = 0; n < (q.rank < 2 ? 8 : 4); n++) {
+        const k = n % 4, x = k < 2 ? u : k === 2 ? u + r + w / 2 : u - r - w / 2, y = k === 0 ? v - 5 : k === 1 ? v + 5 + h : v + h / 2;
+        if (!free(x - w / 2 - 2, y - h, x + w / 2 + 2, y, n > 3)) continue;
+        I.fillText(q.name, x, y);
+        taken.push([x - w / 2 - 2, y - h, x + w / 2 + 2, y]);
+        break;
+      }
+    }
   }
   // The dells and sinkholes of the land explored (dells.js), as a hand draws a hollow: its rim, and short ticks down into it
   // (not when the sheet is held far: too small to draw)

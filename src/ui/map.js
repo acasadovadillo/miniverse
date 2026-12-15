@@ -18,7 +18,7 @@ import { MapOverlay } from './mapoverlay.js';
 import { RoadLines } from './roadlines.js';
 import { MapGround } from './mapground.js';
 import { landPicture, drawLand } from './landmask.js';
-import { blips, blipScale } from './blips.js';
+import { blips, blipScale, stays, keepApart } from './blips.js';
 import { sprite } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { Settings } from '../settings.js';
@@ -420,9 +420,25 @@ export class MapView {
     g.font = SPOT_FONT;
     const near = [];
     for (const q of spots) { const at = proj(q); if (at && at[0] > -60 && at[0] < w + 60 && at[1] > -20 && at[1] < h + 20) near.push({ ...q, sx: Math.round(at[0]), sy: Math.round(at[1]) }); }
+    const put = [], P = { x: 0, y: 0, size: 0, still: true };   // (the buildings' marks that show, where they are drawn)
     // (of two that would cover each other, only the more important: closer, both)
     const shown = [], labels = [];
-    for (const q of near) if (shown.length < max && (q.dir || q.pin || !shown.some(o => !o.dir && !o.pin && Math.hypot(o.sx - q.sx, o.sy - q.sy) < (o.size + q.size) * 0.32))) shown.push(q);
+    // (and two buildings' that only touch, a little apart)
+    const hidden = q => shown.some(o => !o.dir && !o.pin && Math.hypot(o.sx - q.sx, o.sy - q.sy) < (o.size + q.size) * 0.32);
+    for (const q of near) {
+      if (shown.length >= max) break;
+      if (!q.dir && !q.pin) {
+        if (hidden(q)) continue;
+        if (stays(q)) {
+          const x = q.sx, y = q.sy;
+          P.x = x; P.y = y; P.size = q.size; keepApart(P, put);
+          q.sx = Math.round(P.x); q.sy = Math.round(P.y);
+          if (hidden(q)) { q.sx = x; q.sy = y; }
+          put.push({ x: q.sx, y: q.sy, size: q.size, still: true });
+        }
+      }
+      shown.push(q);
+    }
     for (const q of shown) { const m = q.dir ? 6 : q.size / 2 - 1; taken.push(q.pin ? [q.sx - 5, q.sy - 14, q.sx + 5, q.sy] : [q.sx - m, q.sy - m, q.sx + m, q.sy + m]); }
     if (this.widths.size > 600) this.widths.clear();
     for (const q of shown) {

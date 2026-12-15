@@ -7671,5 +7671,8 @@
  "notary.plot_yes": "Venderla por {n} monedas",
  "notary.plot_sent": "La venta va camino del registro: las {n} monedas serán tuyas en cuanto quede inscrita.",
  "notary.plot_paid": "Parcela devuelta: {n} monedas para ti. Vuelve a estar en venta.",
- "notary.plot_failed": "Al final no se ha podido devolver la parcela: sigue siendo tuya y no se ha pagado nada."
+ "notary.plot_failed": "Al final no se ha podido devolver la parcela: sigue siendo tuya y no se ha pagado nada.",
+ "place.mill": "El molino de viento",
+ "place.coach_stop": "La parada de la diligencia",
+ "map.village": "El pueblo"
 }

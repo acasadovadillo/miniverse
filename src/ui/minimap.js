@@ -27,7 +27,7 @@ import { BIOMES } from '../world/biomes.js';
 import { BOUNDS, villagePaths, onVillageChange } from '../world/village.js';
 import { landPicture, drawLand } from './landmask.js';
 import { t, onLangChange } from '../i18n.js';
-import { blips, blipScale } from './blips.js';
+import { blips, blipScale, stays, keepApart } from './blips.js';
 import { sprite } from './mapglyphs.js';
 import { routeLine, pin, OUTLINE, SHARED, FOG } from './map.js';
 import { accent } from './skin.js';
@@ -372,6 +372,7 @@ export class Minimap {
     for (const f of this.overlays) f(g, (x, y) => { px(x, y); return [this.qx, this.qy]; }, [p.x, p.y], a, this);
     // What there is (blips.js), the important on top; a tracked one is held on the rim while it is farther
     const shown = [];
+    this.spots ||= []; this.spotN = 0;
     this.heights(list);
     for (const b of list) {
       if (!b.mini || !blips.shown(b) || (b.pin === 'route' && !R?.shown) || (b.pin === 'shared' && !R?.outside)) continue;
@@ -390,7 +391,14 @@ export class Minimap {
         out = Math.atan2(y, x); x = q[0]; y = q[1];
         if (!out) out = 1e-6;
       } else if (!this.inside(x, y, -D / 2)) continue;
-      if (!b.track && !b.pin && shown.some(q => Math.hypot(q[0] - x, q[1] - y) < 10)) continue;
+      if (!b.track && !b.pin && shown.some(q => Math.hypot(q[0] - x, q[1] - y) < D * 0.6)) continue;
+      // (two buildings' marks that would overlap, a little apart: keepApart)
+      if (!out && !b.r && stays(b)) {
+        const P = this.spots[this.spotN] ||= { x: 0, y: 0, size: 0, still: true };
+        P.x = x; P.y = y; P.size = b.small ? D * 0.8 : D;
+        keepApart(P, this.spots, this.spotN++);
+        x = P.x; y = P.y;
+      }
       shown.push([x, y, b, out]);
     }
     // (the notch on the rim toward the next turn of the route, under them)

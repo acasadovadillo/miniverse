@@ -7310,5 +7310,8 @@
  "notary.plot_yes": "Sell it for {n} coins",
  "notary.plot_sent": "The sale is on its way to the register: the {n} coins will be yours as soon as it's entered.",
  "notary.plot_paid": "Plot sold back: {n} coins for you. It's for sale again.",
- "notary.plot_failed": "The plot couldn't be sold back after all: it's still yours and nothing was paid."
+ "notary.plot_failed": "The plot couldn't be sold back after all: it's still yours and nothing was paid.",
+ "place.mill": "The windmill",
+ "place.coach_stop": "The coach stop",
+ "map.village": "The village"
 }

@@ -72,6 +72,8 @@ function placeName(id, by) {
   if (id === 'clinic') return t('place.clinic');
   if (id === 'pharmacy') return t('place.pharmacy');
   if (id === 'notary') return t('place.notary');
+  if (id === 'mill') return t('place.mill');
+  if (id === 'coach_stop') return t('place.coach_stop');
   const q = id.startsWith('house:') ? HOUSES[id.slice(6)] : null;
   return q?.name ? t('gui.map.house_of', { name: q.name }) : null;
 }

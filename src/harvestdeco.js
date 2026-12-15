@@ -73,7 +73,7 @@ function staticPart(w) {
   // (what a swag hung high may not pass through: a house's, the tavern's or another village building's tiles, or a tall thing
   // of the village's)
   const poles = cols.filter(c => c.r !== undefined).map(c => [c.x, c.y, c.r + 0.3]);
-  const HIGH = ['why.dig.tavern', 'why.dig.chapel', 'why.dig.law_office', 'why.dig.clinic'];
+  const HIGH = ['why.dig.tavern', 'why.dig.chapel', 'why.dig.law_office', 'why.dig.clinic', 'why.dig.bakery', 'why.dig.pharmacy', 'why.dig.notary', 'why.dig.mill', 'why.dig.coach_stop'];
   const overOk = (x, y) => { const why = townDigWhy(Math.floor(x), Math.floor(y)); return !why.startsWith('why.dig.house') && !HIGH.includes(why) && poles.every(([cx, cy, r]) => Math.hypot(x - cx, y - cy) >= r); };
   fixed = { sig, ring, doorSpots, stallSpots, tileOk, overOk, stage: [sx, sy] };
   return fixed;

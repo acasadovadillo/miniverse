@@ -369,6 +369,11 @@ const GARDEN_BUSHES = [[17, 18], [25, 18], [12, 16], [29, 13], [27, 22], [22, 30
 export function gardenBushes() { const lot = ownLot(); return GARDEN_BUSHES.filter(([tx, ty]) => !(tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1)); }
 export const clearing = (x, y) => clamp((Math.hypot(x - CENTER.x, y - CENTER.y) - 10) / 6, 0, 1);
 
+// Does an office's lane pass along the front of the building at R (the pharmacy or the notary's beyond the bakery)?
+const lanePast = R => [...OFFICES].some(id => siteOf(id)?.ways.some(w => w.some(([x, y], i) => i && x > R.x1 && w[i - 1][0] < R.x1 && Math.abs(y - R.y1 - 0.8) < 0.8)));
+// Does the lane of a building come to its door from the east?
+const fromEast = id => { const c = siteOf(id), w = c?.ways[c.ways.length - 1]; return !!w && w.length > 2 && w[w.length - 3][0] > w[w.length - 1][0]; };
+
 // Objetos y colisiones del pueblo, más lo construido fijo (built: piezas por trozo)
 export function buildVillage() {
   const objects = [], colliders = [];
@@ -441,8 +446,8 @@ export function buildVillage() {
   add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25, zmax: UNDER });   // (el cartel de la taberna: under the inn's balcony)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
-  if (hasBuilding('bakery')) { const sx = BAKERY.x0 + 6.6, sy = BAKERY.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the bakery's sign, by its door)
-  for (const [id, R] of [['pharmacy', PHARMACY], ['notary', NOTARY]]) if (hasBuilding(id)) { const sx = R.x0 + 5.6, sy = R.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (the pharmacy's and the notary's)
+  if (hasBuilding('bakery')) { const on = lanePast(BAKERY), sx = BAKERY.x0 + 6.6, sy = BAKERY.y1 + (on ? 1.8 : 0.7); add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the bakery's sign, by its door; across the lane where an office's goes on past it)
+  for (const [id, R] of [['pharmacy', PHARMACY], ['notary', NOTARY]]) if (hasBuilding(id)) { const sx = R.x0 + (fromEast(id) ? 1.4 : 5.6), sy = R.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (the pharmacy's and the notary's, on the side their lane does not come from)
   // (the petrol station's pump, fuelpump.js; with ?gasolinera on, under its canopy: the petrol station anyone can build too)
   if (PUMP.on && !fixed.placed[`${PUMP.x},${PUMP.y}`]) fixed.placed[`${PUMP.x},${PUMP.y}`] = `${apagada('gasolinera') ? 'fuel_pump' : 'fuel_station'}@${PUMP.rot}`;
   add(12.5, 56.3, { model: 'anvil' }); colliders.push({ x: 12.5, y: 56.3, r: 0.32 });   // (Bruno's anvil, beside his forge: the strongbox's lock is broken on it, missions/strongbox.js ANVIL)

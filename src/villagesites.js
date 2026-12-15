@@ -24,6 +24,7 @@ const MOVED = new Set(['chapel', 'law_office']);
 // What a chunk keeps that is nothing of a player's: the wild (felled, picked, opened, fished, dived), the weather and the
 // grass, and the marks of what came with the world and was taken away
 const NATURAL = new Set(['v', 'removed', 'picked', 'gone', 'mown', 'moist', 'wet', 'frostYear', 'weeds', 'dived', 'shoo', 'opened', 'fished', 'pilfer', 'roofBy', 'wallBy']);   // (roofBy, wallBy: only whose a roof or a wall is; they count themselves)
+const LONG = 2.4;   // (m from the middle of a parked vehicle to its ends)
 const HOUR = 6;   // (the morning look at those still waiting, from this hour)
 
 // The tiles a candidate needs free: its rectangle with its margin (2 round, 3 before the door; the small ones 1), 1.5 tiles
@@ -68,6 +69,7 @@ export function siteBusy(world, c, skip = null) {
       for (const [k, v] of Object.entries(L)) {
         if (v === undefined || v === null || v === false) continue;
         const p = where(layer, k, v);
+        if (layer === 'vehicles' && p && Number.isFinite(v.a) && [-LONG, -LONG / 2, LONG / 2, LONG].some(z => area.has(`${Math.floor(p[0] + Math.sin(v.a) * z)},${Math.floor(p[1] + Math.cos(v.a) * z)}`))) { n++; continue; }   // (a parked one, all its length)
         // (one that cannot be placed counts if the chunk is the area's at all: better a site skipped than something built over)
         if (!p ? [...area].some(q => { const [x, y] = q.split(',').map(Number); return Math.floor(x / CHUNK) === cx && Math.floor(y / CHUNK) === cy; }) : area.has(`${Math.floor(p[0])},${Math.floor(p[1])}`)) n++;
       }
