@@ -205,27 +205,28 @@ export class Homes {
     if (this.last === l.id) this.last = null;
     if (s?.length === 4 && this.L.lotAt(s[2], s[3]) === l) g.player.spawn = null;
   }
-  async offerSell() {
+  // (who: whose window it is; Nilo, or the notary's desk: notary.js)
+  async offerSell(who = 'Nilo') {
     const g = this.game, L = this.L, list = this.sellable();
     if (!list.length) return;
-    const l = list.length === 1 ? list[0] : list[await hud.ask('Nilo', t('homes.sell_which'), list.map(x => t('homes.sell_one', { n: Math.round(x.x0), m: Math.round(x.y0), k: t(x.k === 'village' ? 'homes.in_village' : 'homes.in_country') })))] ;
+    const l = list.length === 1 ? list[0] : list[await hud.ask(who, t('homes.sell_which'), list.map(x => t('homes.sell_one', { n: Math.round(x.x0), m: Math.round(x.y0), k: t(x.k === 'village' ? 'homes.in_village' : 'homes.in_country') })))] ;
     if (!l) return;
-    if (!cottageWhole(g.world, l)) { await hud.say('Nilo', [t('homes.sell_not_whole')]); return; }
-    if (!cottageOnly(g.world, l)) { await hud.say('Nilo', [t('homes.sell_not_bare')]); return; }   // (nothing of yours, nor of your couple's, goes with it)
+    if (!cottageWhole(g.world, l)) { await hud.say(who, [t('homes.sell_not_whole')]); return; }
+    if (!cottageOnly(g.world, l)) { await hud.say(who, [t('homes.sell_not_bare')]); return; }   // (nothing of yours, nor of your couple's, goes with it)
     const d = L.deedOf(l), n = Math.floor((d?.pr || l.price) / 2);
-    const pick = await hud.ask('Nilo', t('homes.sell_offer', { n }), [t('homes.sell_yes', { n }), t('npc.nilo.not_now')]);
+    const pick = await hud.ask(who, t('homes.sell_offer', { n }), [t('homes.sell_yes', { n }), t('npc.nilo.not_now')]);
     if (pick !== 0 || !L.deedOf(l) || L.deedOf(l).by !== me() || !cottageWhole(g.world, l) || !cottageOnly(g.world, l)) return;
     // (a guest: whoever decides takes the deed away, and the coins come with its answer)
     if (RESALE_ON && !L.decides()) {
       if (!L.askSell(l, n)) { Audio.error(); return; }
-      await hud.say('Nilo', [t('homes.sell_sent', { n })]);
+      await hud.say(who, [t('homes.sell_sent', { n })]);
       return;
     }
     if (!L.sellBack(l)) { Audio.error(); return; }
     g.addMoney(n);
     this.forget(l);
     Audio.coin?.();
-    await hud.say('Nilo', [t('homes.sold_back', { n })]);
+    await hud.say(who, [t('homes.sold_back', { n })]);
     g.onSave?.();
   }
 }

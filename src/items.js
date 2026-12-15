@@ -398,6 +398,10 @@ defineNames(CLOTHIER_ITEMS, 'item');
 const BAKERY_ITEMS = { bread_roll: { food: 12 }, sponge_cake: { food: 55 }, bread_oven: { place: 'station' }, bread_shelf: { place: 'furniture' } };
 Object.assign(ITEMS, BAKERY_ITEMS);
 defineNames(BAKERY_ITEMS, 'item');
+// The pharmacy's shelf of jars (pharmacy.js; B › Business). Always known, so a save with one loads with ?medico=0 too
+const PHARMACY_ITEMS = { jar_shelf: { place: 'furniture' } };
+Object.assign(ITEMS, PHARMACY_ITEMS);
+defineNames(PHARMACY_ITEMS, 'item');
 // Ropa y mochila: se llevan puestas en un hueco del cuerpo (wear). Cada prenda lleva su color (en la casilla
 // de la mochila o en el hueco); dye es el de las que se fabrican.
 export const WEAR_SLOTS = [

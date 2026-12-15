@@ -70,6 +70,8 @@ function placeName(id, by) {
   if (id === 'chapel') return t('place.chapel');
   if (id === 'law_office') return t('place.law_office');
   if (id === 'clinic') return t('place.clinic');
+  if (id === 'pharmacy') return t('place.pharmacy');
+  if (id === 'notary') return t('place.notary');
   const q = id.startsWith('house:') ? HOUSES[id.slice(6)] : null;
   return q?.name ? t('gui.map.house_of', { name: q.name }) : null;
 }

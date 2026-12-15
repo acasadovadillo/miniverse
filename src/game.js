@@ -11,7 +11,7 @@ import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids, pruneFires } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
-import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, houseStands, setFamilyHouse } from './world/village.js';
+import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, inPharmacy, inNotary, houseStands, setFamilyHouse } from './world/village.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { BUILDABLE } from './buildables.js';
 import { Caves } from './caves.js';
@@ -150,6 +150,8 @@ import { Lots } from './lots.js';
 import { Dells } from './dells.js';
 import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
+import { pharmacyAction, pharmacyOpen } from './pharmacy.js';
+import { notaryAction, notaryOpen } from './notary.js';
 import { HamletHouses } from './hamlethouses.js';
 import { RentOut, RENT_OUT_ON, SIGN } from './rentout.js';
 import { Law } from './law.js';
@@ -829,7 +831,7 @@ export class Game {
   // and the seats, the wells; and the lamps of the places (explore.js placeTile)
   fixedUsable(o, sc) {
     if (o.fixed && (o.upper || sc?.isUp) && INN_OWN.has(o.placed) && inInn(o.x, o.y)) return false;   // (the inn's beds, chests and basins upstairs: inn.js, by the room one has)
-    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || (BAKERY_ON && o.placed === 'encimera' && inBakery(o.x, o.y)) || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
+    return !!(STATIONS[o.placed] || FIRE_MS[o.placed] || (BAKERY_ON && o.placed === 'encimera' && inBakery(o.x, o.y)) || (o.placed === 'encimera' && inPharmacy(o.x, o.y)) || (o.placed === 'desk' && inNotary(o.x, o.y)) || o.placed === 'signpost' || isPump(o.placed) || REST_ANY.has(o.placed) || wellSpec(o.placed) || ((o.placed === 'banera' || o.placed === 'lavabo') && this.inn?.inBath(o.x, o.y)) || (LIGHTS.has(o.placed) && sc === this.world && o.tile && this.places?.placeTile?.(...o.tile))); }
   aimTargets(p, sc) {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
@@ -1004,6 +1006,8 @@ export class Game {
     if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
     if (o.placed === CLOTHES_COUNTER) { const a = clothesAction(this, o, pick); if (a) return a; }   // (the clothes shop and its fitting: clothesshop.js)
     if (o.placed === 'encimera' && o.fixed) { const a = bakeryAction(this, o, pick); if (a) return a; }   // (Tomasa's counter: bakery.js)
+    if (o.placed === 'encimera' && o.fixed) { const a = pharmacyAction(this, o, pick); if (a) return a; }   // (the pharmacy's: pharmacy.js)
+    if (o.placed === 'desk' && o.fixed) { const a = notaryAction(this, o, pick); if (a) return a; }   // (the notary's: notary.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
     if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
@@ -1352,6 +1356,8 @@ export class Game {
   houseRect() { return this.house.family ? HOUSE_FAMILY : this.house.big ? HOUSE_BIG : HOUSE; }
   // ¿Está el jugador a cubierto? En una cueva o bajo un tejado del mundo
   get indoors() { return !!(this.player?.inside || this.underRoof); }
+  // Is the village's pharmacy or notary's office open now? (the maps: ui/blips.js)
+  officeOpen(id) { return id === 'pharmacy' ? pharmacyOpen(this) : notaryOpen(this); }
   // Nombre de la casa en la que está el jugador
   houseName() {
     const p = this.player, own = inOwnHouse(p.x, p.y), room = this.roomName(own);
@@ -1363,6 +1369,8 @@ export class Game {
     if (inChapel(p.x, p.y)) return t('place.chapel');
     if (inLawOffice(p.x, p.y)) return t('place.law_office');
     if (inClinic(p.x, p.y)) return t('place.clinic');
+    if (inPharmacy(p.x, p.y)) return t('place.pharmacy');
+    if (inNotary(p.x, p.y)) return t('place.notary');
     return t('place.under_roof');
   }
   // The room by what is in it (structure.js roomAt): only in your house or in one that was built (its roof came with neither

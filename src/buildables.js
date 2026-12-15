@@ -32,6 +32,8 @@ if (!apagada('garaje')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('
 if (!apagada('tiendaropa')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('fuel_pump') + 1, 0, 'clothes_counter');
 // (?panaderia=0: no bread oven among the stations nor shelf of loaves among the business pieces: bakery.js)
 if (!apagada('panaderia')) { BUILD_CATS.Estaciones.push('bread_oven'); BUILD_CATS.Business.push('bread_shelf'); }
+// (?medico=0: no shelf of jars among the business pieces: pharmacy.js)
+if (!apagada('medico')) BUILD_CATS.Business.push('jar_shelf');
 // (?alquilarnpc=0: no "To let" board for a house one built: rentout.js)
 if (!apagada('alquilarnpc')) BUILD_CATS.Exterior.splice(BUILD_CATS.Exterior.indexOf('signpost') + 1, 0, 'to_let_sign');
 // (?tale4=0: no boat on its trestles among what is built: mainstory.js epilogue, three/places3d.js boat_trestles)

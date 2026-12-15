@@ -165,8 +165,11 @@ if (!apagada('medicinas')) SHOPS.rosa.stock.push({ id: 'painkiller', price: 25 }
 if (!apagada('medico')) SHOPS.pharmacy = {
   get title() { return t('shop.title.pharmacy'); }, hours: [0, 24],
   stock: [{ id: 'bandage', price: 15 }, { id: 'disinfectant', price: 45 }, { id: 'suture_kit', price: 60 }, { id: 'splint', price: 40 },
-    ...(apagada('medicinas') ? [] : [{ id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }])],
+    ...(apagada('medicinas') ? [] : [{ id: 'painkiller', price: 18 }, { id: 'antibiotic', price: 70 }]), { plan: 'jar_shelf', price: 90 }],
 };
+// (and Nilo sells the plans of the village's pharmacy and notary's office: houseplans.js)
+if (!apagada('medico')) SHOPS.nilo.stock.push({ house: 'pharmacy' });
+if (!apagada('lots')) SHOPS.nilo.stock.push({ house: 'notary' });
 // Folk remedies (remedios): Rosa sells the dried herbs and the bark, for who has none nearby (?remedios=0: not on her stall)
 if (!apagada('remedios')) SHOPS.rosa.stock.push({ id: 'chamomile', price: 8 }, { id: 'mint', price: 8 }, { id: 'willow_bark', price: 8 });
 // Knives (knives.js): Bruno forges and sells both (?cuchillos=0: not in his window)

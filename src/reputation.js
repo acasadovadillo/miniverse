@@ -11,7 +11,7 @@
 // Days: a guest plays with the host's calendar (livesync.js dayBase), so the day caps and the days kept are only ever
 // compared with === and !== (as neighbors.js does with f.talk), and "recent" is 0 <= today - day <= n.
 import { t, tHtml } from './i18n.js';
-import { HOUSES, BAKERY, inTavern, inChapel, inLawOffice, inClinic, inBakery, houseStands } from './world/village.js';
+import { HOUSES, BAKERY, inTavern, inChapel, inLawOffice, inClinic, inBakery, inPharmacy, inNotary, houseStands } from './world/village.js';
 import { BAKER } from './bakery.js';
 import { ROUTINES } from './routines.js';
 import { PEOPLE } from './neighbors.js';
@@ -137,7 +137,7 @@ export class Reputation {
     const let_ = this.game.rentout?.homeAt(tx, ty);
     if (let_) return let_;
     for (const [id, h] of Object.entries(HOUSES)) if (houseStands(h) && tx >= h.x0 && tx < h.x1 && ty >= h.y0 && ty < h.y1) return id;
-    return inTavern(tx + 0.5, ty + 0.5) ? 'taberna' : inChapel(tx + 0.5, ty + 0.5) ? 'chapel' : inLawOffice(tx + 0.5, ty + 0.5) ? 'law_office' : inClinic(tx + 0.5, ty + 0.5) ? 'clinic' : this.inBakeryHouse(tx, ty) ? 'bakery' : null;
+    return inTavern(tx + 0.5, ty + 0.5) ? 'taberna' : inChapel(tx + 0.5, ty + 0.5) ? 'chapel' : inLawOffice(tx + 0.5, ty + 0.5) ? 'law_office' : inClinic(tx + 0.5, ty + 0.5) ? 'clinic' : this.inBakeryHouse(tx, ty) ? 'bakery' : inPharmacy(tx + 0.5, ty + 0.5) ? 'pharmacy' : inNotary(tx + 0.5, ty + 0.5) ? 'notary' : null;
   }
   // The bakery is Tomasa's house (bakery.js): its walls and her room behind the shop always; the shop's floor too while it is
   // shut (open, it is a shop as the others)

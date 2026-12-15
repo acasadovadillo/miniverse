@@ -18,10 +18,11 @@
 //   @evening  a stroll, a visit to another neighbour or receiving one; @errand, something to see to
 //   @patrol   the constable's round, from point to point; @desk, at his desk in the law office (the project 'law_office')
 //   @surgery  the surgeon at his desk in the clinic (the site 'clinic'), seeing whoever comes
+//   @pharmacy the surgeon behind the counter of the pharmacy (the site 'pharmacy'; without it, at his desk)
 //   @bake     the baker before her bread oven (the site 'bakery'); @counter, behind its counter, selling
 //   @away     out of the village (those of the tavern: they come and go down the road); seat, their place in the tavern
 // A neighbour with only `schedule` (or only `seat` and `hours`) gets a day out of it: nothing else has to be written
-import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, BAKERY, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
+import { HOUSES, TAVERN, FOUNTAIN, CHAPEL, LAW_OFFICE, CLINIC, BAKERY, PHARMACY, WALK_NODES, WALK_EDGES, hasBuilding, houseStands, onVillageChange } from './world/village.js';
 import { chapelPews, lawOfficePlan, clinicPlan, bakeryPlan } from './world/blueprints.js';
 import { SHOPS } from './economy.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
@@ -216,6 +217,8 @@ const bakeryChair = (kind = 'home') => spot(`bakery:${kind}`, () => ({ kind, goa
 // (a visitor: at the counter, on the customers' side)
 const bakeryGuest = who => spot(`visit:bakery:${who}`, () => ({ kind: 'visit', goal: 'visit', node: 'door_bakery', via: [...BK_IN.slice(0, 2), [BK.counter[0] + 0.5, BK.counter[1] + 2.4]], yaw: N, room: 'bakery', who }));
 const bakeryBed = () => spot('bed:bakery', () => ({ kind: 'asleep', goal: 'home', node: 'door_bakery', via: [...BK_IN, [BKX + 5.5, BKY + 4.5], [BKX + 5.5, BKY + 3.2], [BKX + 5.9, BKY + 2.6]], pose: { kind: 'lie', yaw: S, h: BED }, tile: BK.bed, room: 'bakery', home: 'bakery' }));
+// The pharmacy (pharmacy.js): Octavio behind its counter, past its east end
+const pharmacySpot = () => spot('pharmacy:counter', () => { const { x0, y0 } = PHARMACY; return { kind: 'pharmacy', goal: 'pharmacy', node: 'door_pharmacy', via: [[x0 + 3.5, y0 + 6.5], [x0 + 3.5, y0 + 5.3], [x0 + 4.75, y0 + 4.4], [x0 + 4.75, y0 + 2.5], [x0 + 2.5, y0 + 2.45]], yaw: S, room: 'pharmacy', work: true }; });
 const ROUNDS = ['plaza', 'board', 'p29', 'p34', 'p37', 'p41', 'p43', 'p46', 'p52', 'p55', 'p57', 'p46', 'p37', 'p29', 'easel'];
 // A stop of the round: a step aside of the point, where nobody else stands
 const roundSpot = node => spot(`round:${node}`, () => { const [x, y] = WALK_NODES[node]; return { kind: 'patrol', node, via: [[x + 0.62, y + 0.72]] }; });
@@ -340,6 +343,7 @@ function resolve(id, token, realDay, i, wet = false) {
     case '@chapel': return chapelSpot(id);
     case '@desk': return deskSpot('law_desk');
     case '@surgery': return surgerySpot('clinic');
+    case '@pharmacy': return pharmacySpot();
     case '@bake': return ovenSpot();
     case '@counter': return counterSpot();
     case '@patient': return patientSpot(id);
@@ -414,8 +418,9 @@ function template(id, realDay) {
   // (S7, folkstate.js: ill, a day at home; the first day, the surgeon at ten)
   const ill = d.home && id !== 'octavio' ? sickOf(id, realDay) : null;
   if (ill) return ill.day === 0 && PEOPLE.octavio ? [[0, '@home'], [10, '@patient'], [11, '@home']] : [[0, '@home']];
-  if (R[kind]) return weekOf(id, realDay, kind, R[kind], d);
-  if (R.work) return weekOf(id, realDay, kind, R.work, d);
+  // (the pharmacy not built in this world: the surgeon stays at his desk)
+  const L = R[kind] || R.work;
+  if (L) return weekOf(id, realDay, kind, hasBuilding('pharmacy') ? L : L.filter(e => e[1] !== '@pharmacy'), d);
   if (d.seat) {
     const [a, b] = d.hours;
     return b > 24 ? [[0, 'seat'], [b - 24, '@away'], [a, 'seat']] : [[0, '@away'], [a, 'seat'], [b, '@away']];
@@ -547,8 +552,8 @@ export function opensNext(id, shop, nowMs) {
 // When neighbour id is next at work, a service without a shop (the surgeon at his desk): { hour, day (days from now), ms } or
 // null (not within a week). For a slot still to come, the hour it starts (they set off then, from next door); for the one
 // they are in already but still walking to, the minute they get there (not a time that has gone)
-export function worksNext(id, nowMs) {
-  const step = 5 * 6e4, at = t => { const a = placeAt(id, t); return a.spot.work && !a.moving ? a : null; };
+export function worksNext(id, nowMs, room = null) {
+  const step = 5 * 6e4, at = t => { const a = placeAt(id, t); return a.spot.work && !a.moving && (!room || a.spot.room === room) ? a : null; };
   for (let t = Math.floor(nowMs / step) * step + step, n = 0; n < 7 * 288; n++, t += step) {
     const a = at(t);
     if (!a) continue;

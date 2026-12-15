@@ -26,7 +26,7 @@ import { Profile } from '../accounts.js';
 import { t, getLang } from '../i18n.js';
 import { SHOPS } from '../economy.js';
 import { ROUTINES, shopState, hhmm } from '../routines.js';
-import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands } from '../world/village.js';
+import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands } from '../world/village.js';
 import { PEOPLE } from '../neighbors.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, distOf } from '../world/planet.js';
@@ -173,6 +173,15 @@ blips.source('village', (out, { game }) => {
   if (hasBuilding('clinic')) {
     const b = out.add('place', (CLINIC.x0 + CLINIC.x1) / 2, (CLINIC.y0 + CLINIC.y1) / 2);
     b.glyph = 'clinic'; b.color = '#f0d8d4'; b.name = say('place.clinic'); b.to = toOf('clinic', CLINIC.x0 + 4.5, CLINIC.y1 + 0.9, 'clinic');
+  }
+  // (the pharmacy and the notary's office, faded while they are closed: pharmacy.js, notary.js)
+  if (hasBuilding('pharmacy')) {
+    const b = out.add('place', PHARMACY.x0 + 3.5, PHARMACY.y0 + 3.5);
+    b.glyph = 'pharmacy'; b.color = '#a8e0b4'; b.name = say('place.pharmacy'); b.dim = !game.officeOpen?.('pharmacy'); b.to = toOf('pharmacy', PHARMACY.x0 + 3.5, PHARMACY.y1 + 0.9, 'pharmacy');
+  }
+  if (hasBuilding('notary')) {
+    const b = out.add('place', NOTARY.x0 + 3.5, NOTARY.y0 + 3.5);
+    b.glyph = 'notary'; b.color = '#e6d6a8'; b.name = say('place.notary'); b.dim = !game.officeOpen?.('notary'); b.to = toOf('notary', NOTARY.x0 + 3.5, NOTARY.y1 + 0.9, 'notary');
   }
   // The shops, where their keeper works (not those inside the tavern: it has its own), faded while they are closed
   const hour = game.days?.hour ?? 12;
