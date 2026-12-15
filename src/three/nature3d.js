@@ -30,7 +30,7 @@ export const setLean = game => { if (LEAN) { const V = game.wind; WIND_LEAN.valu
 const LEAN_INST = `vec3 wl3 = transpose(mat3(instanceMatrix)) * vec3(windLean.x, 0.0, windLean.z); vec2 wl = wl3.xz / max(dot(wl3, wl3), 1e-4) * windLean.y;`;
 // hang: lo que cuelga (las ramillas del sauce): se mece más cuanto más abajo, en vez de cuanto más arriba
 function sway(material, amount, speed = 1, hang = false) {
-  material.onBeforeCompile = sh => {
+  const move = sh => {
     sh.uniforms.windTime = WIND;
     if (LEAN) sh.uniforms.windLean = WIND_LEAN;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float windTime;' + (LEAN ? '\nuniform vec3 windLean;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -40,7 +40,15 @@ function sway(material, amount, speed = 1, hang = false) {
       ${LEAN ? LEAN_INST : 'vec2 wl = vec2(0.0);'}
       transformed.xz += (vec2(s, s * 0.5) + wl) * ${amount.toFixed(3)} * max(${hang ? '-' : ''}position.y, 0.0);`);
   };
-  material.customProgramCacheKey = () => `sway${amount}:${speed}${hang ? ':cuelga' : ''}${LEAN ? ':lean' : ''}`;
+  const key = `sway${amount}:${speed}${hang ? ':cuelga' : ''}${LEAN ? ':lean' : ''}`;
+  material.onBeforeCompile = move;
+  material.customProgramCacheKey = () => key;
+  // (the same sway for the screen occlusion's depth, made the first time it is asked for: three/ssao.js)
+  let depth = null;
+  material.ssaoDepth = () => {
+    if (!depth) { depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: material.side }); depth.onBeforeCompile = move; depth.customProgramCacheKey = () => key; }
+    return depth;
+  };
   return material;
 }
 
@@ -668,6 +676,7 @@ function makeFadeSet() {
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  if (${DITHER} >= uNearFade) discard;`);
     };
     c.customProgramCacheKey = () => prevKey + ':nf';
+    if (m.ssaoDepth) c.ssaoDepth = m.ssaoDepth;   // (clone() does not copy it either)
     map.set(m, c);
   }
   return { u, mats: map };

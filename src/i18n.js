@@ -134,7 +134,15 @@ function build(key) {
   if (src === undefined && dict !== BASE) { src = own(BASE, key); if (CHECK && src !== undefined) warn(key, `no ${lang} translation for`); }
   if (src === undefined) { warn(key, 'missing key'); return () => key; }
   if (typeof src !== 'string') return () => key;   // (arrays go through tList; noun data is read by the formatters)
+  if (keyed?.test(key)) src = keyed.say(src);
   return compileOrText(src, key);
+}
+// Texts that name keys of the keyboard (test(key)): say(message) gives them as the player has those keys, before their
+// parameters go in, so no name of anybody is touched (ui/keytexts.js); called again, they are all made again
+let keyed = null;
+export function setKeyed(test, say) {
+  keyed = { test, say };
+  for (const k of [...compiled.keys()]) if (test(k)) compiled.delete(k);
 }
 function compileOrText(src, key) {
   try { return compile(src); } catch (e) { warn(key, `bad message (${e.message}) in`); return () => src; }

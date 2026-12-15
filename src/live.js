@@ -40,7 +40,7 @@ import { DROP_PHYS_ON, launch } from './dropphysics.js';
 import { boatsLost, BOATS_ON } from './crew.js';
 import { boatKind, TANK } from './boats.js';
 import { t } from './i18n.js';
-import { RELIEF_ON } from './dells.js';
+import { RELIEF_ON, heardIce, iceNews } from './dells.js';
 import { validVehicleId, SEATS_MOST } from './world/vehiclerec.js';
 
 const SEND_EVERY = 0.1, IDLE_EVERY = 1;   // segundos entre mensajes de cómo va uno: moviéndose y quieto
@@ -418,6 +418,13 @@ export class Live {
     };
     ws.onerror = () => { this.handing = null; };
   }
+  // (host) The holes there are today in the ponds' ice, to who has just come in (dells.js iceNews)
+  tellIce(conn, peer) {
+    if (this.role !== 'host' || !this.joined || !peer.playing || peer.toldIce) return;
+    peer.toldIce = true;
+    const m = iceNews(this.game);
+    if (m) this.net?.send(m, conn);
+  }
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
@@ -509,6 +516,8 @@ export class Live {
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
+      if (!was) peer.toldIce = false;
+      this.tellIce(conn, peer);
       if (peer.entity && m.look) peer.entity.look = m.look;
       if (m.ask) this.hi(conn);
       if (this.joined && this.game.player && !peer.server && peer.playing !== !!was) hud.toast(peer.playing ? `${peer.name} ${Profile.server ? 'ha entrado en el mundo' : 'está jugando contigo'}` : `${peer.name} ha salido`, 'net');
@@ -540,7 +549,7 @@ export class Live {
     const g = this.game, fromHost = peer.host && this.guest;
     switch (m.t) {
       case 'st':
-        if (!peer.playing) { peer.playing = true; this.changed(); }
+        if (!peer.playing) { peer.playing = true; this.changed(); this.tellIce(conn, peer); }
         if (!m.sc) { if (peer.sc === 'world') this.gone(peer); this.hide(peer); return; }   // (out of the world: to the menu, or into a cave)
         if (m.sc === 'world') peer.at = [m.x, m.y];   // (para saber qué puede tocar)
         if (!peer.entity && peer.look) peer.entity = new RemotePlayer(peer);
@@ -697,6 +706,7 @@ export class Live {
       // Las criaturas de fuera (mobs.js): dónde están (de quien lleva el mundo), a cuál le pega quién (a quien lo
       // lleva), a quién muerden y quién ha matado a una (de quien lo lleva)
       case 'noise': if (peer && this.joined && !this.guest) g.wildlife?.presence.heard(peer, m); break;   // (a loud thing where another player is, for the wild animals: presence.js)
+      case 'ice': if (this.joined && peer.playing) heardIce(g, m); break;   // (holes broken in a pond's ice: dells.js)
       case 'fz': if (this.joined && peer.playing) g.fauna2?.share.heard(conn, peer, m); break;   // (another player's wild rabbits and gulls: faunashare.js)
       case 'fzhit': if (this.joined && peer.playing) g.fauna2?.share.taken(m); break;   // (one of mine, shot by them)
       case 'mobs': if (fromHost && Array.isArray(m.m)) g.mobs.netList(m.m); break;

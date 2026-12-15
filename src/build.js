@@ -8,7 +8,7 @@
 // pressing on one already drawn hammers it. Furniture and stations, and everything in creative, are placed at once.
 import { STATIONS, aStation } from './recipes.js';
 import { PIECES, parsePlaced, layerOf, PIPES_ON } from './pieces.js';
-import { ITEMS, CHESTS } from './items.js';
+import { ITEMS, CHESTS, itemNoun } from './items.js';
 import { floorSprite, wallSprite, doorSprite, hearthSprite, roofSprite, fenceSprite, postSprite, bellSprite, barsSprite, pipeSprite } from './art/build.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -664,7 +664,7 @@ export class BuildMode {
     if (this.lotNo(tile) || (!own && this.lived(tile))) return;
     if (id === 'wheelbarrow' && g.barrow?.loaded(tile)) { g.gather.float(tr('barrow.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (its stacks or its big things: barrow.js)
     if (id === 'cart' && (g.barrow?.loaded(tile) || g.cart?.hitched(tile))) { g.gather.float(tr(g.cart?.hitched(tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return; }   // (and the cart: cart.js)
-    if (CHESTS[id] && sc.chestAt(...tile)?.some(Boolean)) { g.gather.float(tr('build.empty_first', { what: CHESTS[id][1] }), '#ffb0a0'); Audio.error(); return; }
+    if (CHESTS[id] && sc.chestAt(...tile)?.some(Boolean)) { g.gather.float(tr('build.empty_first', { what: itemNoun(id) }), '#ffb0a0'); Audio.error(); return; }
     if (PIECES[id] && !ITEMS[id]) {
       const back = this.backOf(hit, id);
       if (sc.unplace(o) === false) { Audio.error(); return; }

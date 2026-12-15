@@ -110,6 +110,18 @@ export function pruneFires(d, now = Date.now()) {
   }
   return gone;
 }
+// A fire lit one floor up by a game of before 2026-12-13.40 was kept with the ground's (d.fire): put with its storey's, d.up_fire,
+// so it is alight there. Only one still burning, with no fire of the ground's on its tile. Whether anything was moved
+const burns = v => typeof v === 'string' && !!FIRE_MS[v.split('@')[0]];
+export function liftFires(d, now = Date.now()) {
+  let moved = false;
+  if (!d?.fire || !d.up_placed) return false;
+  for (const k in d.fire) {
+    if (!(d.fire[k] > now) || !burns(d.up_placed[k]) || burns(d.placed?.[k]) || d.up_fire?.[k] !== undefined) continue;
+    (d.up_fire ||= {})[k] = d.fire[k]; delete d.fire[k]; moved = true;
+  }
+  return moved;
+}
 const digSigOf = d => (d?.dig ? Object.entries(d.dig).map(([k, h]) => k + ':' + h + (wellIn(d, k) ? 'p' : '')).join(';') : '');
 // El agua en lo cavado (ver reflood): un hoyo se llena si su fondo queda más de FLOOD_MIN por debajo del agua (WATER_Y) y
 // toca el agua de verdad, o lo cavado que ya tiene agua; como mucho, a FLOOD_REACH casillas de ella siguiendo lo cavado, y
@@ -468,7 +480,7 @@ export class Overworld {
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
     // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
     for (const [k, d] of deltas) if (d?.tilled && !k.startsWith('u:') && this.healBeds(d)) this.dirty.add(k);
-    { const now = Date.now(); for (const [k, d] of deltas) if (pruneFires(d, now)) this.dirty.add(k); }   // (fires long out: pruneFires)
+    { const now = Date.now(); for (const [k, d] of deltas) { const up = liftFires(d, now); if (pruneFires(d, now) || up) this.dirty.add(k); } }   // (fires long out: pruneFires)
     // Lo cavado: los trozos que tienen algo (clave → su firma; ver digNote) y una cuenta que sube con cada cambio (la vista
     // rehace con ella los hoyos del suelo). Las alturas de las esquinas, guardadas mientras no cambie nada (ver cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;
