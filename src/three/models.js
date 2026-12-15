@@ -1454,6 +1454,19 @@ Object.assign(BUILD, {
       for (let k = 0; k < 4; k++) { const x = -0.3 + k * 0.2; if (i === 1) m.ball('quiltB', x, y + 0.1, 0, 0.08, 0.06, 0.08, 8); else m.ball('pot', x, y + 0.1, -0.02, 0.09, 0.07, 0.16, 8); }
     }
   },
+  // (the pharmacy's, pharmacy.js: stoneware pots below, glass jars with their stoppers above, small bottles on the top shelf)
+  jar_shelf(m) {
+    m.box('dark', -0.46, 0, -0.22, -0.42, 1.7, 0.16).box('dark', 0.42, 0, -0.22, 0.46, 1.7, 0.16).box('wood', -0.42, 0, -0.22, 0.42, 1.7, -0.19).box('light', -0.48, 1.7, -0.22, 0.48, 1.75, 0.18);
+    for (const [i, y] of [0.08, 0.5, 0.9, 1.3].entries()) {
+      m.box('wood', -0.42, y, -0.19, 0.42, y + 0.035, 0.16);
+      for (let k = 0; k < 4; k++) {
+        const x = -0.3 + k * 0.2, b = y + 0.035;
+        if (i === 0) m.cyl('pot', x, b, -0.02, 0.085, 0.07, 0.22, 10).cyl('light', x, b + 0.22, -0.02, 0.06, 0.07, 0.03, 10);
+        else if (i === 3) m.cyl(k % 2 ? 'copper' : 'plateB', x, b, -0.02, 0.045, 0.045, 0.15, 8).cyl('wood', x, b + 0.15, -0.02, 0.02, 0.02, 0.05, 6);
+        else m.cyl('plate', x, b, -0.02, 0.07, 0.065, 0.2, 10).cyl((i + k) % 2 ? 'quiltB' : 'copper', x, b + 0.2, -0.02, 0.05, 0.06, 0.035, 10);
+      }
+    }
+  },
   cuadro_valle: m => painting(m, 'art_valle', 'dark'), cuadro_mar: m => painting(m, 'art_mar', 'light'),
   cuadro_flores: m => painting(m, 'art_flores', 'gold'), cuadro_noche: m => painting(m, 'art_noche', 'dark'),
 });

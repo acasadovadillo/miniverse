@@ -214,6 +214,29 @@ export function bakeryBlueprint({ x0, y0 }) {
 export function bakeryPlan({ x0, y0 }) {
   return { counter: [x0 + 5, y0 + 5], oven: [x0 + 1, y0 + 6], chair: [x0 + 2, y0 + 2], bed: [x0 + 6, y0 + 1], door: [x0 + 4, y0 + 8], room: { x0: x0 + 1, y0: y0 + 5, x1: x0 + 7, y1: y0 + 8 } };
 }
+// The pharmacy and the notary's office (7×7, one room each, the door in the middle of the south row; pharmacy.js, notary.js): only
+// pieces and furniture a player can build too. shell: its floor, walls, windows, door and roof
+function officeShell({ x0, y0 }, roof, floorId) {
+  const placed = {}, floor = {}, roofs = {}, k = (x, y) => `${x},${y}`, P = (dx, dy, id) => { placed[k(x0 + dx, y0 + dy)] = id; };
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) { floor[k(x0 + x, y0 + y)] = floorId; roofs[k(x0 + x, y0 + y)] = roof; if (!x || !y || x === 6 || y === 6) P(x, y, 'limewash_wall'); }
+  P(3, 6, 'puerta'); P(1, 6, 'ventana_contraventanas'); P(5, 6, 'ventana_contraventanas'); P(0, 4, 'ventana'); P(6, 4, 'ventana');
+  return { placed, floor, roofs, P };
+}
+// The pharmacy: shelves of jars along the back wall, the counter before them (the way behind it by the east end), a chair to wait
+export function pharmacyBlueprint({ x0, y0 }) {
+  const { placed, floor, roofs, P } = officeShell({ x0, y0 }, 'tejado_rojo', 'suelo_piedra');
+  P(1, 1, 'jar_shelf'); P(2, 1, 'jar_shelf'); P(3, 1, 'jar_shelf'); P(4, 1, 'jar_shelf'); P(5, 1, 'lampara');
+  P(1, 3, 'encimera'); P(2, 3, 'encimera'); P(3, 3, 'encimera'); P(1, 5, 'silla@2'); P(5, 5, 'maceta');
+  return { placed, floor, roof: roofs };
+}
+export const pharmacyPlan = ({ x0, y0 }) => ({ counter: [x0 + 2, y0 + 2], door: [x0 + 3, y0 + 6] });
+// The notary's: the filing shelves along the back wall, the desk with its chair behind it and the client's before it
+export function notaryBlueprint({ x0, y0 }) {
+  const { placed, floor, roofs, P } = officeShell({ x0, y0 }, 'tejado_gris', 'suelo_madera');
+  P(1, 1, 'estanteria'); P(2, 1, 'estanteria'); P(3, 1, 'estanteria'); P(4, 1, 'estanteria'); P(5, 1, 'lampara');
+  P(2, 3, 'desk'); P(3, 2, 'silla'); P(3, 4, 'silla@2'); P(1, 5, 'maceta'); P(5, 5, 'comoda@2');
+  return { placed, floor, roof: roofs };
+}
 // ---------- the houses of the hamlets (hamlets.js; PLAN-R7 §3.6.3) ----------
 // Three sizes (and one with a porch, 10 × 10 with it); of what they are built, by the land: thatch and timber frame in the meadows, limewash and red tile in the warm
 // south and by the sea, stone and slate in the north and the mountains, boards and thatch in the woods.

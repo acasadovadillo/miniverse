@@ -35,6 +35,7 @@ import { TalkUI, nameColor } from './ui/talkui.js';
 import { accent } from './ui/skin.js';
 import { carcassOffer, starsOf, starText } from './quality.js';
 import { t, tList, has, formatMessage, noun } from './i18n.js';
+import { octavioThere } from './pharmacy.js';
 
 export const WALK_R = 3.5, AWAY_S = 1.5;      // tiles away, or seconds going away: the talk is over
 export const SO_S = 15, IDLE_S = 25;          // s with the list and nothing picked: «So?», and the end
@@ -97,7 +98,7 @@ const paid = (c, price, done) => {
 opt('checkup', 55.2, doctor, c => t('medic.opt.checkup', { price: checkupPrice(c.game) }), c => paid(c, checkupPrice(c.game), () => checkupLines(c.game)));
 opt('cure', 55.6, c => doctor(c) && curable(c.game), c => t('medic.opt.cure', { price: curePrice(c.game) }), c => paid(c, curePrice(c.game), () => (cure(c.game) ? [t('medic.cure_done')] : [t('medic.check.fine')])));
 opt('warm', 55.7, c => doctor(c) && warmable(c.game), c => t('medic.opt.warm', { price: warmPrice(c.game) }), c => paid(c, warmPrice(c.game), () => (warm(c.game) ? [t('medic.warm_done')] : [t('medic.check.fine')])));
-opt('pharmacy', 55.8, doctor, () => t('medic.opt.pharmacy'), c => (c.N.inConsult(c.id) ? { line: 'handoff', open: () => c.game.onShop?.('pharmacy') } : c.talk.say(c.id, [c.N.serviceWhen(c.id)])));
+opt('pharmacy', 55.8, doctor, () => t('medic.opt.pharmacy'), c => (c.N.inConsult(c.id) || octavioThere(c.game) ? { line: 'handoff', open: () => c.game.onShop?.('pharmacy') } : c.talk.say(c.id, [c.N.serviceWhen(c.id)])));
 opt('trade', 56, c => c.open && !!TRADES[c.id], () => t('npc.opt.trade'), c => ({ modal: true, open: () => c.N.trade(c.id) }));
 opt('plans', 58, c => c.id === 'nilo', () => t('npc.opt.plans'), c => ({ line: 'handoff', open: () => c.game.onShop?.('nilo') }));   // (the furniture's of always: economy.js, SHOPS.nilo)
 opt('house', 60, c => c.id === 'nilo' && !c.game.house.family && Profile.admin && !c.game.live.guest, () => t('npc.opt.house'),   // (the house is the world owner's)

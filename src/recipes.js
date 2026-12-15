@@ -363,6 +363,8 @@ export function lockedHint(r, seen) {
   const missing = r.ins.filter(([id]) => !seen.has(id)).map(([id]) => ITEMS[id].name.toLowerCase());
   return `Consigue antes: ${missing.join(', ')}`;
 }
+// The pharmacy's shelf of jars (pharmacy.js; ?medico=0: none), at the bench
+if (!apagada('medico')) RECIPES.push(R('banco', 'jar_shelf', 1, [['tablas', 6], ['glass', 2]]));
 // The village bakery (bakery.js; ?panaderia=0: none): the brick bread oven, built at the mason's table, and a shelf of loaves at
 // the bench; in the oven, two loaves from three of flour, rolls and a sponge cake
 if (!apagada('panaderia')) RECIPES.push(

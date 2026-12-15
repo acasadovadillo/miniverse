@@ -13,7 +13,7 @@
 // Copy tool and Nilo sells no house plans; what was bought stays in the save.
 import { PIECES, parsePlaced, layerOf } from './pieces.js';
 import { planned, planKey, PLAN_REACH } from './plans.js';
-import { houseBlueprint, turnBlueprint } from './world/blueprints.js';
+import { houseBlueprint, turnBlueprint, pharmacyBlueprint, notaryBlueprint } from './world/blueprints.js';
 import { apagada } from './opciones.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -71,6 +71,9 @@ export const HOUSE_PLANS = {
   shed: { w: 4, h: 3, price: 120, make: shed },
   barn: { w: 8, h: 6, price: 300, make: barn },
   house: { w: 12, h: 10, price: 500, make: village },
+  // (the village's pharmacy and notary's office, as they stand, empty: pharmacy.js, notary.js)
+  pharmacy: { w: 7, h: 7, price: 250, make: () => pharmacyBlueprint({ x0: 0, y0: 0 }) },
+  notary: { w: 7, h: 7, price: 250, make: () => notaryBlueprint({ x0: 0, y0: 0 }) },
 };
 const cache = new Map();
 // A plan's maps, only with what is drawn (pieces of the palette), and its size: { w, h, placed, floor, roof }

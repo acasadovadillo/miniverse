@@ -11,7 +11,7 @@
 //   - a game from before the change (save.projects, the board's projects): what stood there stays where it was, but the
 //     chapel and the law office, which stood against the player's garden, move to their site; whatever a player put in them
 //     stays where it is. Nothing of the chunks' deltas is changed, ever.
-import { SITES, SITE_ORDER, setVillage, siteOf } from './world/village.js';
+import { SITES, SITE_ORDER, OFFICES, setVillage, siteOf } from './world/village.js';
 import { CHUNK } from './world/gen.js';
 import { PEOPLE } from './neighbors.js';
 import { hud } from './ui/hud.js';
@@ -75,6 +75,14 @@ export function siteBusy(world, c, skip = null) {
   }
   return n;
 }
+// Does one of a candidate's lanes cross one of these rectangles? (the pharmacy's and the notary's, OFFICES: the last to come, so
+// what stands or is for sale stays off their lanes too)
+const crosses = (c, rects) => c.ways.some(w => w.some((p, i) => {
+  if (!i) return false;
+  const [ax, ay] = w[i - 1], n = Math.ceil(Math.hypot(p[0] - ax, p[1] - ay) * 2) || 1;
+  for (let s = 0; s <= n; s++) { const x = ax + (p[0] - ax) * s / n, y = ay + (p[1] - ay) * s / n; if (rects.some(r => x > r.x0 - 0.25 && x < r.x1 + 0.25 && y > r.y0 - 0.25 && y < r.y1 + 0.25)) return true; }
+  return false;
+}));
 const overlaps = (a, b, gap) => a.x0 - gap < b.x1 && a.x1 + gap > b.x0 && a.y0 - gap < b.y1 && a.y1 + gap > b.y0;
 
 // The record as it is kept: { v: 2, sites: { id: index | null }, moved?: [ids] }, or null if it is not there or not valid
@@ -95,7 +103,7 @@ export function chooseSites(world, old = null, keep = null, lots = []) {
     if (id in sites) continue;
     // (what an old game had built stays where it stood, but the chapel and the law office: those move)
     if (old?.[OLD[id]] && !MOVED.has(id)) { sites[id] = 0; taken.push(SITES[id][0].rect); continue; }
-    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !onLot(c) && !siteBusy(world, c));
+    const i = SITES[id].findIndex(c => !taken.some(r => overlaps(r, c.rect, 1)) && !onLot(c) && !(OFFICES.has(id) && (crosses(c, taken) || crosses(c, lots))) && !siteBusy(world, c));
     sites[id] = i >= 0 ? i : null;
     if (i >= 0) taken.push(SITES[id][i].rect);
     if (old?.[OLD[id]] && MOVED.has(id)) moved.push(id);
@@ -110,13 +118,14 @@ export class VillageSites {
     this.v = null;     // the record of this world, or null (a shared world whose runner has not chosen yet)
     this.old = null;   // the projects of an old game, until the choice is made
     this.look = -1;    // the day of the last morning look
+    this.retryT = 0;   // (game.time) when to look again: somebody stood where one was to go up
   }
   get world() { return this.game.world; }
   decides() { return this.game.barrow?.decides?.() ?? true; }
   reset(save) {
     this.v = readVillage(save.village);
     this.old = save.projects && typeof save.projects === 'object' ? { ...save.projects } : null;
-    this.look = -1;
+    this.look = -1; this.retryT = 0;
     // (your own world, or the server's: chosen now, before the village is made. A shared world that came without one waits
     // for whoever runs it: update, if it is this game)
     const fresh = !this.v && !save.sharedWorld;
@@ -134,11 +143,17 @@ export class VillageSites {
     const lots = this.game.lots?.rects?.() || [];   // (the plots for sale: lots.js)
     if (!this.v) { this.set(chooseSites(this.world, this.old, null, lots)); this.tell(); return; }
     const D = this.game.days;
-    if (!D || (D.hour < HOUR && this.look !== -1) || this.look === D.dayIndex) return;
+    if (!D || (D.hour < HOUR && this.look !== -1) || this.look === D.dayIndex || this.game.time < this.retryT) return;
     this.look = D.dayIndex;
     if (!SITE_ORDER.some(id => this.v.sites[id] === null)) return;
     const next = chooseSites(this.world, null, this.v.sites, lots);
+    // (not with somebody standing where the pharmacy or the notary's is to go up, its walls round them: again in a while)
+    for (const id of OFFICES) if (Number.isInteger(next.sites[id]) && next.sites[id] !== this.v.sites[id] && this.standing(SITES[id][next.sites[id]].rect)) { this.look = -1; this.retryT = this.game.time + 10; return; }
     if (SITE_ORDER.some(id => next.sites[id] !== this.v.sites[id])) this.set({ ...this.v, sites: next.sites });
+  }
+  standing(r) {
+    const g = this.game;
+    return [g.player, ...(g.live?.others || []).map(q => q.entity)].some(e => e && e.x > r.x0 - 1 && e.x < r.x1 + 1 && e.y > r.y0 - 1 && e.y < r.y1 + 1);
   }
   // (a guest) The record of the world, from whoever runs it
   share(v) { const r = readVillage(v); if (r && JSON.stringify(r) !== JSON.stringify(this.v)) this.set(r); }

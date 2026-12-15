@@ -173,7 +173,7 @@ Object.assign(PEOPLE, {
     look: { sex: 'chico', skin: '#ffe0c4', hair: '#2a1e1e', eyes: '#7a7a8a', cloth: '#e8e0d0', pants: '#2e2c30', hairStyle: 'tupe', outfit: 'chaleco', beard: 'candado' },
     schedule: [[0, 'door_clinic'], [12, 'plaza'], [14, 'door_clinic'], [19, 'pond_w'], [21, 'door_clinic']], eatOut: 0.5, evening: 'pond_w',
     routine: {
-      work: [[0, '@home'], [8.5, '@surgery'], [13.5, '@lunch'], [15, '@surgery'], [19, '@errand'], [20, '@evening'], [21, '@dinner'], [23, '@home']],
+      work: [[0, '@home'], [8.5, '@surgery'], [13.5, '@lunch'], [15, '@surgery'], [17.5, '@pharmacy'], [19, '@errand'], [20, '@evening'], [21, '@dinner'], [23, '@home']],
       sat: [[0, '@home'], [9.5, '@surgery'], [13.5, '@lunch'], [15, '@browse'], [17, 'plaza'], [21, '@dinner'], [23.5, '@home']],
       sun: [[0, '@home'], [CALL, '@chapel'], [12.75, 'plaza'], [14, '@lunch_long'], [16, 'pond_w'], [20.5, '@home']],
     },
@@ -487,7 +487,7 @@ export class Neighbors {
   // When a neighbour with a service and no shop (the surgeon) sees people again, as they say it (talk.js): today at, tomorrow
   // at, on a day at (npc.<service>.when…, theirs first)
   serviceWhen(id) {
-    const def = PEOPLE[id], T = this.game.days, next = ROUTINES ? worksNext(id, T.now) : null, k = `${def?.service || 'service'}.when`;
+    const def = PEOPLE[id], T = this.game.days, next = ROUTINES ? worksNext(id, T.now, def?.service === 'surgeon' ? 'clinic' : null) : null, k = `${def?.service || 'service'}.when`;
     if (!next) return this.say(id, `${k}.never`);
     const P = { time: hhmm(next.hour), day: t(`time.weekday.long.${weekdayOf(T.realDay + next.day)}`) };
     return this.say(id, next.day > 1 ? `${k}.later` : next.day === 1 ? `${k}.tomorrow` : `${k}.today`, P);
