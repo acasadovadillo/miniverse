@@ -18,7 +18,8 @@
 //     stands on its plot (cottageOnly): the deed goes, the house is for sale again. Only whoever decides takes a deed away
 //     (lots.js CLAIMS.lot_sell): alone or as the host at once; a guest asks it (lots.js askSell, a claim) and its coins come
 //     with the answer, into its own save (or, cut off meanwhile, by the sale's receipt in the sign's chunk: lots.js sellLimbo).
-//     ?recompra=0: a guest is never offered it, as before (RESALE_ON).
+//     ?recompra=0: a guest is never offered it, as before (RESALE_ON). Taken down to the last piece, it is the notary who
+//     takes the land back (notary.js sellPlot, lots.js cleared).
 // ?casas=0: no cottage is laid and there are no homes to wake in; a house already laid is sold as a plot is, still protected as
 // the village's until then (lots.js holderOf; their record is kept as it is).
 import { CHUNK } from './world/gen.js';
@@ -193,17 +194,17 @@ export class Homes {
   }
 
   // ---------- Nilo buys a home back ----------
-  // The homes you bought yourself (not your couple's), whose cottage stands whole (and, a guest, none already asked for)
+  // The homes you bought yourself (not your couple's), with something still standing (and, a guest, none already asked for)
   sellable() {
     if (!this.on || (!RESALE_ON && this.game.live?.guest)) return [];
     const L = this.L, asked = RESALE_ON && L.sells.length ? L.sells : null;
-    return L.rec.list.filter(l => l.h && L.deedOf(l)?.by === me() && !asked?.some(e => e.id === l.id));
+    return L.rec.list.filter(l => l.h && L.deedOf(l)?.by === me() && !asked?.some(e => e.id === l.id) && !L.cleared(l));
   }
   // A home sold back: it is no longer where you wake nor where you come round
   forget(l) {
     const g = this.game, s = g.player?.spawn;
     if (this.last === l.id) this.last = null;
-    if (s?.length === 4 && this.L.lotAt(s[2], s[3]) === l) g.player.spawn = null;
+    if (s?.length === 4 && this.L.lotAt(s[2], s[3])?.id === l.id) g.player.spawn = null;
   }
   // (who: whose window it is; Nilo, or the notary's desk: notary.js)
   async offerSell(who = 'Nilo') {
@@ -211,7 +212,7 @@ export class Homes {
     if (!list.length) return;
     const l = list.length === 1 ? list[0] : list[await hud.ask(who, t('homes.sell_which'), list.map(x => t('homes.sell_one', { n: Math.round(x.x0), m: Math.round(x.y0), k: t(x.k === 'village' ? 'homes.in_village' : 'homes.in_country') })))] ;
     if (!l) return;
-    if (!cottageWhole(g.world, l)) { await hud.say(who, [t('homes.sell_not_whole')]); return; }
+    if (!cottageWhole(g.world, l)) { await hud.say(who, [t('homes.sell_not_whole'), t('homes.sell_land')]); return; }
     if (!cottageOnly(g.world, l)) { await hud.say(who, [t('homes.sell_not_bare')]); return; }   // (nothing of yours, nor of your couple's, goes with it)
     const d = L.deedOf(l), n = Math.floor((d?.pr || l.price) / 2);
     const pick = await hud.ask(who, t('homes.sell_offer', { n }), [t('homes.sell_yes', { n }), t('npc.nilo.not_now')]);

@@ -2,7 +2,8 @@
 // (world/village.js SITES.notary, world/blueprints.js notaryBlueprint): E on its desk in office hours opens the land register, a
 // second place to sign what is signed elsewhere too: the plots and houses for sale all over the world (lots.js offer, as at
 // each one's sign), selling a home back (lothouses.js offerSell, as with Nilo) or a bare plot of yours with nothing on it (lots.js
-// plotBack: what was paid less a few percent and the fee; it is for sale again), and the deeds in your name. The notary leaves the
+// plotBack: what was paid less a few percent and the fee; it is for sale again; also one whose cottage was taken down
+// completely, by half of its land's price), and the deeds in your name. The notary leaves the
 // papers stamped and one signs at the desk: nobody lives here.
 //   NOTARY_HOURS; notaryOpen(g); registerOf(g) → the plots not sold, the nearest first; openNotary(g) → Promise; notaryAction(g, o, pick)
 import { Audio } from './audio.js';
@@ -56,14 +57,15 @@ async function sellPlot(g) {
   if (list.length > 1) l = list[await hud.ask(who, t('notary.plot_which'), [...list.map(x => { const w = wayTo(g, x); return t('notary.row_plot', { w: x.x1 - x.x0, h: x.y1 - x.y0, d: Math.round(w.d), dir: t(`place.dir.${w.dir}`), n: plotBack(x, L.deedOf(x)) }); }), t('npc.nilo.not_now')])];
   if (!l) return;
   if (L.busy(l)) { await hud.say(who, [t('notary.plot_busy')]); return; }
-  const n = plotBack(l, L.deedOf(l)), pick = await hud.ask(who, t('notary.plot_offer', { w: l.x1 - l.x0, h: l.y1 - l.y0, n }), [t('notary.plot_yes', { n }), t('npc.nilo.not_now')]);
+  const n = plotBack(l, L.deedOf(l)), pick = await hud.ask(who, t(l.h ? 'notary.plot_offer_cleared' : 'notary.plot_offer', { w: l.x1 - l.x0, h: l.y1 - l.y0, n }), [t('notary.plot_yes', { n }), t('npc.nilo.not_now')]);
   if (pick !== 0 || !L.barePlots().some(x => x.id === l.id) || L.busy(l) || plotBack(l, L.deedOf(l)) !== n) return;
   if (RESALE_ON && !L.decides()) {
-    if (L.askSell(l, n)) await hud.say(who, [t('notary.plot_sent', { n })]); else Audio.error();
+    if (L.askSell(l, n, !!l.h)) await hud.say(who, [t('notary.plot_sent', { n })]); else Audio.error();
     return;
   }
-  if (!L.sellBack(l)) { Audio.error(); return; }
+  if (!L.sellBack(l, !!l.h)) { Audio.error(); return; }
   g.addMoney(n);
+  g.homes?.forget(l);
   Audio.coin?.();
   hud.toast(t('notary.plot_paid', { n }), 'good');
   g.onSave?.();

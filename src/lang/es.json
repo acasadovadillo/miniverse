@@ -8680,5 +8680,8 @@
  "gui.acc.new_token": "Token nuevo para {name}",
  "gui.acc.new": "Cuenta nueva: {name}",
  "gui.acc.paste": "Pega el token de guardado.",
- "gui.acc.saving": "Guardando en GitHub…"
+ "gui.acc.saving": "Guardando en GitHub…",
+ "notary.plot_offer_cleared": "En tu parcela de {w} × {h} ya no queda nada de la casa, así que solo cuenta el terreno: te darían {n} monedas, la mitad de lo que vale sin construir, menos un cinco por ciento y los gastos de la firma. Volvería a estar en venta como parcela sin construir. ¿Firmamos?",
+ "homes.sell_land": "Si has empezado a desmontarla, despeja el solar hasta la última pieza: en la notaría te recompran el terreno.",
+ "lots.price_less": "Mientras tanto han desmontado la casa de esta parcela, así que ahora cuesta menos. Se te devuelven las monedas."
 }

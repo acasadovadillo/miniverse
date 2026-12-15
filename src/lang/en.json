@@ -8170,5 +8170,8 @@
  "gui.acc.new_token": "New token for {name}",
  "gui.acc.new": "New account: {name}",
  "gui.acc.paste": "Paste the saving token.",
- "gui.acc.saving": "Saving on GitHub…"
+ "gui.acc.saving": "Saving on GitHub…",
+ "notary.plot_offer_cleared": "The house is gone from your {w} × {h} plot, so only the land counts: you'd get {n} coins, half of what it's worth bare, less five percent and the signing fee. It would go up for sale again as a bare plot. Shall we sign?",
+ "homes.sell_land": "If you've started taking it down, clear the plot to the last piece: the notary takes the bare land back.",
+ "lots.price_less": "The house on this plot has been taken down meanwhile, so its price is lower now. You get your coins back."
 }

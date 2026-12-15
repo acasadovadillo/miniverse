@@ -23,7 +23,8 @@
 // ?lots=0: none chosen, no signs, no marks, nothing protected; the list and the deeds are kept as they are.
 // Houses for sale (src/lothouses.js): a plot may carry a cottage, l.h (laid by whoever decides, houseStep); its price is then
 // the plot's and the house's. Until sold, the plot is the village's (holderAt: VILLAGE, nobody's to touch); a house plot is
-// never replaced in the morning (what stands on it is its house).
+// never replaced in the morning (what stands on it is its house). One whose cottage was taken down to the last piece goes back
+// at the notary's as a bare plot: it loses its l.h and its price is the plot's alone (CLAIMS.lot_sell with c.bare).
 import { CHUNK } from './world/gen.js';
 import { B } from './world/biomes.js';
 import { INN } from './world/inn.js';
@@ -105,7 +106,7 @@ CLAIMS.lot_buy = (g, c, d, k) => {
   if (!lot || keyOf(...lot.sign) !== c.key) return false;
   const was = isMap(d.lot) ? d.lot[c.key] : null;
   if (sound(was)) return !!q && was.by === c.by && was.q === q;   // (the same request again: it was done)
-  if (!Number.isFinite(c.pr) || Math.round(c.pr) < lot.price) return false;
+  if (!Number.isFinite(c.pr) || Math.round(c.pr) !== lot.price) return false;   // (nor more: it was a house's price, and the house is gone)
   if (L.busy(lot)) return false;   // (somebody has built on it meanwhile: never sold over what another player has there)
   (d.lot ||= {})[c.key] = { id: lot.id, by: c.by, nm: cleanName(c.nm), day: g.days?.dayIndex ?? 0, pr: Math.round(c.pr), ...(q ? { q } : {}) };
   L.touched();
@@ -113,11 +114,17 @@ CLAIMS.lot_buy = (g, c, d, k) => {
 };
 // What a bare plot gives sold back at the notary's (notary.js): what was paid less a few percent and the notary's fee
 const PLOT_BACK = 0.95, NOTARY_FEE = 5;
-export const plotBack = (l, deed) => Math.max(1, Math.floor(Math.min(l.price, deed?.pr || l.price) * PLOT_BACK) - NOTARY_FEE);
+// (a plot that came with a cottage, taken down: of half of its land's price, as Nilo gives half of a home's. With all of it,
+// buying the house, taking it down and selling what comes of it and the land could end in a gain)
+const HOUSE_LAND = 0.5;
+// What a plot is worth without its cottage: its price less the house's share of it (lothouses.js housePrice)
+export const landPrice = l => (l.h ? Math.max(1, l.price - housePrice(0, l.h.v)) : l.price);
+export const plotBack = (l, deed) => Math.max(1, Math.floor(Math.min(landPrice(l), deed?.pr || l.price) * (l.h ? HOUSE_LAND : 1) * PLOT_BACK) - NOTARY_FEE);
 // A house bought back by Nilo (lothouses.js Homes.offerSell): only whoever decides, for its own player (sellBack) or for a
 // guest's request (askSell, a claim: c.by is the guest's own id, barrow.js arbitrate). c: { by, key, id }. The deed goes; the
 // house is for sale again; extra.n: the coins the seller gets (half of what was paid: the guest adds them to its own save).
-// A bare plot the same way (at the notary's), with nothing of anybody on it: plotBack
+// A bare plot the same way (at the notary's), with nothing of anybody on it: plotBack. And (c.bare) one whose cottage is gone
+// to the last piece: the same, and the record's plot loses the house
 CLAIMS.lot_sell = (g, c, d, k, extra) => {
   const L = g.lots;
   // (a guest's only with ?recompra on; and only the deed's own buyer, for a cottage as it was sold, nothing else on its plot. A
@@ -125,12 +132,14 @@ CLAIMS.lot_sell = (g, c, d, k, extra) => {
   if (!ON || !L?.rec || typeof c.key !== 'string' || !/^-?\d+,-?\d+$/.test(c.key) || chunkKey(...xyOf(c.key)) !== k || typeof c.by !== 'string' || !c.by || (c.by !== me() && !RESALE_ON)) return false;
   const lot = L.byId(c.id), was = isMap(d.lot) ? d.lot[c.key] : null;
   if (!lot || keyOf(...lot.sign) !== c.key || !sound(was) || was.id !== lot.id || was.by !== c.by) return false;
-  if (!g.world || (lot.h ? !cottageWhole(g.world, lot) || !cottageOnly(g.world, lot) : L.busy(lot))) return false;
-  if (RESALE_ON && isMap(extra)) extra.n = lot.h ? Math.floor((was.pr || lot.price) / 2) : plotBack(lot, was);
+  const cleared = !!lot.h && !!c.bare;
+  if (!g.world || (cleared ? !L.cleared(lot) : lot.h ? !cottageWhole(g.world, lot) || !cottageOnly(g.world, lot) : L.busy(lot))) return false;
+  if (RESALE_ON && isMap(extra)) extra.n = lot.h && !cleared ? Math.floor((was.pr || lot.price) / 2) : plotBack(lot, was);
   delete d.lot[c.key];
   // (and its receipt, the last sale's, by the deed's own key: a guest cut off before the answer is paid by it, and only by it.
   // Nothing reads d.lot but by a sign's tile, and a guest never writes d.lot: arbitrate)
   if (RESALE_ON) d.lot[soldKey(c.key)] = { id: lot.id, by: was.by, day: was.day, ...(was.q ? { q: was.q } : {}) };
+  if (cleared) { const { h, ...land } = lot; L.set({ ...L.rec, list: L.rec.list.map(x => (x.id === lot.id ? { ...land, price: landPrice(lot) } : x)) }); }
   L.touched();
   return true;
 };
@@ -144,7 +153,7 @@ export class Lots {
     this.idx = null; this.idxV = -1;
     this.grid = null;           // (the village's tiles, for its plots: villageGrid)
     this.esc = [];              // what was paid and not answered yet: { q, key, id, pr, wk (worldTag), n }
-    this.sells = [];            // (a guest) homes asked to be sold back, not answered yet: { key, id, pay, dd, dq (the deed's day and q), wk, n }
+    this.sells = [];            // (a guest) homes asked to be sold back, not answered yet: { key, id, pay, bare? (its cottage gone), dd, dq (the deed's day and q), wk, n }
     this.hunt = null;           // the country's being looked for: { i, found }
     this.look = -1; this.limboT = LIMBO; this.ownT = 0; this.ownSig = null; this.huntOff = false;
     // (world.layers: the sign's own tile takes nothing, as the post stands there)
@@ -213,7 +222,10 @@ export class Lots {
   forSale(l) { return !!l?.h && HOUSES_ON && !this.deedOf(l); }
   // Does anything of a player stand on its land now (not its margin)? Then it is not for sale until the morning replaces it.
   // (A house for sale: what stands there is its house, and nobody may build on it)
-  busy(l) { if (l.h) return false; return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
+  busy(l) { return !l.h && this.landBusy(l); }
+  landBusy(l) { return !!this.world && siteBusy(this.world, { rect: { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 - 1 }, annex: [], ways: [], margin: 0 }, SKIP) > 0; }
+  // A plot that came with a cottage, and nothing of it nor of anybody's stands there any more?
+  cleared(l) { return !!l.h && !!this.world && !this.landBusy(l); }
   // '' if this player may take, pick, harvest, sow or push away what is on this tile of the world; if not, why (somebody
   // else's plot: carry.js, farm.js, gather.js, barrow.js, cart.js. Creative, the ops and other scenes: '')
   why(tx, ty) {
@@ -303,29 +315,31 @@ export class Lots {
     }
     if (n) this.set({ ...this.rec, list });
   }
-  // The bare plots bought by this player (not the couple's) that can be sold back (notary.js; a guest, none already asked for)
+  // The bare plots bought by this player (not the couple's) that can be sold back (notary.js; a guest, none already asked for);
+  // also the ones whose cottage was taken down completely
   barePlots() {
     if (!this.on || (!RESALE_ON && this.game.live?.guest)) return [];
-    return this.rec.list.filter(l => !l.h && this.deedOf(l)?.by === me() && !this.sells.some(e => e.id === l.id));
+    return this.rec.list.filter(l => this.deedOf(l)?.by === me() && !this.sells.some(e => e.id === l.id) && (!l.h || this.cleared(l)));
   }
-  // (Nilo buying a house back: lothouses.js; a bare plot, notary.js) Whoever decides takes the deed away. → done
-  sellBack(l) {
+  // (Nilo buying a house back: lothouses.js; a bare plot, notary.js; bare: its cottage is gone) Whoever decides takes the deed away. → done
+  sellBack(l, bare = false) {
     if (!this.decides()) return false;
     const key = keyOf(...l.sign), k = chunkKey(...l.sign), [cx, cy] = xyOf(k), d = this.world?.delta(cx, cy, true);
     let done = false;
-    try { done = !!d && !!CLAIMS.lot_sell(this.game, { by: me(), k: 'lot_sell', key, id: l.id }, d, k, {}); } catch (e) { reportFault(e, 'Lots.sell'); }
+    try { done = !!d && !!CLAIMS.lot_sell(this.game, { by: me(), k: 'lot_sell', key, id: l.id, ...(bare ? { bare: 1 } : {}) }, d, k, {}); } catch (e) { reportFault(e, 'Lots.sell'); }
     if (done) { this.world.note(cx, cy); this.game.onSave?.(); }
     return done;
   }
   // (a guest, lothouses.js Homes.offerSell) Nilo's buying back, asked of whoever decides: the deed goes there and the coins
-  // (pay, or what its answer says) come here with its answer. → asked
-  askSell(l, pay) {
+  // (pay, or what its answer says) come here with its answer. (bare: as sellBack; one that does not know it refuses, its
+  // cottage not being whole.) → asked
+  askSell(l, pay, bare = false) {
     const g = this.game, d = this.deedOf(l);
     if (!RESALE_ON || !g.barrow || !d || d.by !== me() || this.sells.some(e => e.id === l.id) || !Number.isFinite(pay)) return false;
     const key = keyOf(...l.sign), k = chunkKey(...l.sign);
-    const e = { key, id: l.id, pay: Math.max(0, Math.floor(pay)), dd: d.day, dq: d.q || null, wk: this.worldTag(), at: g.time, live: true };
+    const e = { key, id: l.id, pay: Math.max(0, Math.floor(pay)), ...(bare ? { bare: 1 } : {}), dd: d.day, dq: d.q || null, wk: this.worldTag(), at: g.time, live: true };
     this.sells.push(e);
-    e.n = g.barrow.claim('lot_sell', k, { key, id: l.id }, v => { if (v) this.sellDone(e, v); else { e.live = false; e.at = g.time; } });
+    e.n = g.barrow.claim('lot_sell', k, { key, id: l.id, ...(bare ? { bare: 1 } : {}) }, v => { if (v) this.sellDone(e, v); else { e.live = false; e.at = g.time; } });
     g.onSave?.();
     return true;
   }
@@ -340,8 +354,8 @@ export class Lots {
       if (l) g.homes?.forget(l);
       this.touched();
       Audio.coin?.();
-      hud.toast(t(l && !l.h ? 'notary.plot_paid' : 'homes.sold_back_paid', { n }), 'good');
-    } else { const l = this.byId(e.id); hud.toast(t(l && !l.h ? 'notary.plot_failed' : 'homes.sell_failed'), 'warn'); }
+      hud.toast(t(e.bare || (l && !l.h) ? 'notary.plot_paid' : 'homes.sold_back_paid', { n }), 'good');
+    } else { const l = this.byId(e.id); hud.toast(t(e.bare || (l && !l.h) ? 'notary.plot_failed' : 'homes.sell_failed'), 'warn'); }
     g.onSave?.();
   }
   // Requests to sell whose answer did not come (cut off, a reload): its answer if it is still in the chunk; if not, the sale's
@@ -574,7 +588,7 @@ export class Lots {
     const g = this.game, i = this.esc.indexOf(e);
     if (i >= 0) this.esc.splice(i, 1);
     if (v.ok) this.bought(e.id);
-    else { const l = this.byId(e.id), free = l && !this.deedOf(l); g.addMoney(e.pr); hud.toast(t(free && l.price > e.pr ? 'homes.price_back' : free && this.busy(l) ? 'lots.busy_back' : 'lots.taken'), 'warn'); g.onSave?.(); }
+    else { const l = this.byId(e.id), free = l && !this.deedOf(l); g.addMoney(e.pr); hud.toast(t(free && l.price > e.pr ? 'homes.price_back' : free && l.price < e.pr ? 'lots.price_less' : free && this.busy(l) ? 'lots.busy_back' : 'lots.taken'), 'warn'); g.onSave?.(); }
   }
   // Which world a request was made in: the shared one (playing together) or your own. Every world has the same seed, so
   // that cannot tell them apart; a request is only settled in its own (your own never refunds one the shared world sold)
