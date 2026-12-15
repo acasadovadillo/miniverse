@@ -21,9 +21,10 @@
 import { db } from './db.js';
 import { gameData } from './share.js';
 import { GAME_REPO, DATA_REPO, readAccounts, getFile, putFile, deleteFile, canWrite, fileHistory, tokenExpiry } from './github.js';
-import { dataFile, keyFile, toB64, fromB64, newSalt, deriveKey, encryptText, decryptText, seal, unseal, inviteCode, normalizeCode } from './vault.js';
+import { dataFile, keyFile, toB64, fromB64, newSalt, deriveKey, encryptText, decryptText, unseal, inviteCode, normalizeCode } from './vault.js';
 import { WorldKey, keysFile, WORLD_FILE } from './worldkey.js';
 import { makeSlots, indexFile } from './slots.js';
+import { makeLocal } from './chunksave.js';
 import { t } from './i18n.js';
 
 export const ADMIN_ID = 'alberto';
@@ -66,6 +67,10 @@ function uploaded(which, error = null) {
   if (before !== u.fails) Profile.onSync?.(Profile.syncState());
 }
 const resetUploads = () => { for (const u of Object.values(uploads)) Object.assign(u, { fails: 0, since: 0, at: 0, error: null, okAt: 0 }); };
+// The copy of this computer: the sealed blob and, beside it, its parts by chunks (chunksave.js)
+const Local = makeLocal(db);
+// (what was saved last here could not be opened, and an older copy was: it is said once)
+const tellBroken = (broken, d) => { if (broken) Profile.onLocalBroken?.(timeOf(d)); };
 // The single-player games of the account (slots.js): each one its own sealed file, apart from the account's. Their uploads count
 // as the game's (the notice when GitHub fails twice)
 const Slots = makeSlots({
@@ -74,6 +79,7 @@ const Slots = makeSlots({
   putFile: (a, path, bytes, message, sha) => putFile(a.token, DATA_REPO, path, bytes, message, sha),
   deleteFile: (a, path) => deleteFile(a.token, DATA_REPO, path),
   onUpload: e => uploaded('game', e),
+  onBroken: at => Profile.onLocalBroken?.(at),
 });
 
 // El mundo compartido va cifrado con la clave del mundo (AES-GCM): 12 bytes al azar y luego lo cifrado
@@ -111,14 +117,14 @@ async function begin(account, seed = null) {
   remoteSha = remote?.sha;
   let rData = null, rError = null;
   if (remote) { try { rData = await unseal(remote.bytes, me.key, me.salt); } catch (e) { rError = e; } }
-  const local = await db.get('vaults', me.id).catch(() => null);
-  const lData = local ? await unseal(local.bytes, me.key, me.salt).catch(() => null) : null;
+  const { data: lData, broken, at: brokenAt } = await Local.read(me, me.id);
   if (rError) {
-    damaged = { account, local: lData, seed, sha: remote.sha, found: undefined };
+    damaged = { account, local: lData, broken, seed, sha: remote.sha, found: undefined };
     me = null;
     throw Object.assign(new Error(t('account.game_damaged', { why: rError.code || 'password' })), { damaged: true });
   }
   data = [rData, lData, seed].filter(Boolean).sort((a, b) => timeOf(b) - timeOf(a))[0] || emptyData();
+  if (broken && brokenAt >= timeOf(data)) tellBroken(broken, data);   // (GitHub's may be newer than what was damaged: then nothing is lost)
   await opened(!rData || timeOf(data) > timeOf(rData));
 }
 // Lo que sigue a abrir la partida (upload: subirla ya, porque la de GitHub es más vieja o no la había)
@@ -273,7 +279,7 @@ export const Profile = {
   // Solo el admin: lo que necesita el mundo del servidor (la clave del mundo y su token), o null si aún no la tiene
   serverSecrets() { const raw = WorldKey.raw(); return me?.admin && raw ? { key: toB64(raw), token: me.token } : null; },
 
-  logout() { clearTimeout(keyRetry); Slots.close(); me = null; data = null; damaged = null; renewing = null; worldKeyError = ''; clearInterval(chores); WorldKey.forget(); worldKey = Promise.resolve(null); worldSha = undefined; worldUploaded = 0; resetUploads(); },
+  logout() { clearTimeout(keyRetry); Slots.close(); Local.forget(); me = null; data = null; damaged = null; renewing = null; worldKeyError = ''; clearInterval(chores); WorldKey.forget(); worldKey = Promise.resolve(null); worldSha = undefined; worldUploaded = 0; resetUploads(); },
 
   // ---------- La partida de GitHub que no se abre ----------
   // Busca en el historial de GitHub la versión más reciente que sí se abre (de las 30 últimas subidas). Devuelve { at } o
@@ -301,6 +307,7 @@ export const Profile = {
     if (!picked) return t('account.no_copy');
     try {
       me = d.account; data = picked; remoteSha = d.sha; damaged = null;
+      if (choice === 'local') tellBroken(d.broken, picked);
       await opened(true);
     } catch (e) { me = null; damaged = d; return e.message; }
     return null;
@@ -329,12 +336,13 @@ export const Profile = {
   },
 
   // Guarda la partida: cifrada en este ordenador siempre y en GitHub si se pide (o si hace rato de la última)
-  store(save, deltas, { upload = false } = {}) {
+  // (whole: on leaving, the whole sealed blob too, not only what changed: chunksave.js)
+  store(save, deltas, { upload = false, whole = false } = {}) {
     // (the local world of before, if there is one, stays with it: an old version still plays it; this one has it as a single-player
     // game: slots.js)
     data = { format: 'pueblo-brotes', version: 1, exportedAt: new Date().toISOString(), save: save && { ...save, savedAt: Date.now() }, deltas: [...deltas], ...(data?.local ? { local: data.local } : {}) };
     changed = true; storeN++;
-    return this.persist({ upload });
+    return this.persist({ upload, whole });
   },
   // ---------- Single-player games (SINGLE PLAYER in the main menu: slots.js) ----------
   // Each one, a character with its own world, without the server: [{ id, title, card, savedAt }], the last played first
@@ -344,19 +352,18 @@ export const Profile = {
   // Opens one: { save, deltas } (throws if it cannot)
   openSingle(id) { return Slots.load(id); },
   // Saves the one being played: on this computer always, on GitHub if asked or if it has been a while. { local, remote }
-  storeSingle(id, save, deltas, { upload = false } = {}) { return Slots.store(id, save, deltas, { upload }); },
+  storeSingle(id, save, deltas, { upload = false, whole = false } = {}) { return Slots.store(id, save, deltas, { upload, whole }); },
   renameSingle(id, title) { return Slots.rename(id, title); },
   // Removes it here and on GitHub (it cannot be undone from the game)
   removeSingle(id) { return Slots.remove(id); },
   // Devuelve { local, remote } (remote: true si se ha subido, false si falló y null si no tocaba)
   // (the upload goes on in its own queue: the next save here does not wait for it, only whoever asked for this one does)
-  persist({ upload = false } = {}) {
+  persist({ upload = false, whole = false } = {}) {
     const run = async () => {
       if (!me) return { local: false, remote: null };
-      const who = me, n = storeN, bytes = await seal(me.key, me.salt, data);
-      let local = true;
-      try { await db.put('vaults', { bytes, savedAt: timeOf(data) }, me.id); } catch { local = false; }
-      if (!upload && !(changed && !upBusy && Date.now() - lastUpload > UPLOAD_EVERY && Date.now() - uploads.game.at > RETRY_AFTER)) return { local, remote: null };
+      const who = me, n = storeN, up = upload || (changed && !upBusy && Date.now() - lastUpload > UPLOAD_EVERY && Date.now() - uploads.game.at > RETRY_AFTER);
+      const { local, bytes } = await Local.write(who, who.id, data, { whole: whole || up });   // (bytes: the whole blob, always made if it goes up)
+      if (!up) return { local, remote: null };
       return { local, remote: this.uploadGame(who, bytes, n) };   // (a promise inside an object: the queue does not wait for it)
     };
     const p = (queue = queue.then(run, run));
@@ -408,6 +415,7 @@ export const Profile = {
     await deleteFile(me.token, DATA_REPO, keyFile(id));
     await deleteFile(me.token, DATA_REPO, keysFile(id));
     await deleteFile(me.token, DATA_REPO, indexFile(id));   // (its single-player games' files cannot be listed from here: they stay, sealed)
+    await Local.dropAccount(id).catch(e => console.warn('Saving by chunks:', e));   // (and the parts it had on this computer)
     return acc.name;
   },
   async list() {
@@ -498,6 +506,9 @@ export const Profile = {
     };
     return (worldUpQueue = worldUpQueue.then(job, job));
   },
+  // (tests) How the copy of this computer goes (chunksave.js): { on, parts, last: { written, bytes, all, whole, ms } } of the account's
+  // file and of the single-player game
+  localInfo() { return { game: { ...Local.info }, single: { ...Slots.localInfo } }; },
   // (tests) Uploads still queued or on their way: { game, world }
   get uploadsBusy() { return { game: upBusy, world: worldUpBusy }; },
   // El mundo cifrado tal cual se guardaría ahora (para una copia con nombre: ver /backup y /restore en server.js), o null

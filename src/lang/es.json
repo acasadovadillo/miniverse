@@ -8887,5 +8887,7 @@
  "live.autosave_off": "El servidor ha dejado de guardar el mundo (/save-off).",
  "live.server_old": "El mundo del servidor tiene una versión anterior del juego ({v}): escribe /update en el terminal del servidor para ponerlo al día (si no lo conoce, cierra multijugador.py y vuelve a abrirlo).",
  "live.no_version": "sin número",
- "live.reload": "Hay una versión nueva del juego: recarga la página."
+ "live.reload": "Hay una versión nueva del juego: recarga la página.",
+ "save.parts.broken": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto la copia completa más reciente, de {when}. No se pierde nada más.",
+ "save.parts.broken_old": "Una parte de lo último que se guardó en este ordenador estaba dañada y no se ha podido abrir: se ha abierto una copia completa anterior."
 }

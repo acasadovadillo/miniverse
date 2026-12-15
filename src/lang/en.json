@@ -8377,5 +8377,7 @@
  "live.autosave_off": "The server has stopped saving the world (/save-off).",
  "live.server_old": "The server's world has an earlier version of the game ({v}): type /update in the server's terminal to bring it up to date (if it doesn't know it, close multijugador.py and open it again).",
  "live.no_version": "no number",
- "live.reload": "There is a new version of the game: reload the page."
+ "live.reload": "There is a new version of the game: reload the page.",
+ "save.parts.broken": "Part of what was saved last on this computer was damaged and could not be opened: the newest whole copy, from {when}, is the one opened. Nothing else is lost.",
+ "save.parts.broken_old": "Part of what was saved last on this computer was damaged and could not be opened: an older whole copy is the one opened."
 }

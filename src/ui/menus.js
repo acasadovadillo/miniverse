@@ -28,7 +28,7 @@ import { Settings } from '../settings.js';
 import { SHARED } from '../livesync.js';
 import { GAME_VERSION, checkPublished } from '../version.js';
 import { showUpdateNotice, updateNoticeOpen } from './update.js';
-import { setNotice, syncNoticeText, expiryNoticeText, showKeyCode, saveSettings } from './savesafety.js';
+import { setNotice, syncNoticeText, expiryNoticeText, brokenNoticeText, showKeyCode, saveSettings } from './savesafety.js';
 import { FE, alertBox, initMenuSounds, tabStrip, list, optionRow, legend, paneNav } from './frontend.js';
 import { initMainMenu, initCredits, dateText, versionText } from './mainmenu.js';
 import { initSingleMenu } from './singlemenu.js';
@@ -373,7 +373,7 @@ export function initMenus(game) {
     if (!w) throw new Error(t('gui.menu.enter.world_missing', { admin: ADMIN_NAME }));
     return w;
   }
-  function logOut() { live.close(); Profile.logout(); setAccountLang(null); for (const id of ['sync', 'token', 'server-token', 'key-code', 'key-lost']) setNotice(id, null); openLogin(); }
+  function logOut() { live.close(); Profile.logout(); setAccountLang(null); for (const id of ['sync', 'token', 'server-token', 'key-code', 'key-lost', 'local-broken']) setNotice(id, null); openLogin(); }
   // Settings › Account › Log out: playing, it asks, saves first and, if it could not be saved anywhere, stays
   let leaving = false;
   async function logOutFromSettings() {
@@ -400,6 +400,8 @@ export function initMenus(game) {
   // ---------- Guardado seguro ----------
   // Si subir a GitHub falla dos veces seguidas, un aviso arriba con el motivo (y qué hacer), hasta que vuelve a ir
   const who = () => ({ admin: Profile.admin, adminName: ADMIN_NAME, user: Profile.name || Profile.id || '' });
+  Profile.onLocalBroken = at => setNotice('local-broken', brokenNoticeText(at));   // (what was saved last on this computer could not be opened: chunksave.js)
+  game.saveInfo = () => Profile.localInfo();
   Profile.onSync = st => setNotice('sync', syncNoticeText(st, who()), 'err');
   // Una semana antes de que caduque el permiso de guardado, si se sabe la fecha (ver tokenExpiry en github.js); y lo que
   // diga el servidor del token del mundo del servidor, que es el del admin (multijugador.py sí puede saber la fecha)
@@ -914,14 +916,14 @@ export function initMenus(game) {
     if (r?.local || r?.remote) hub?.saved();
     return r;
   };
-  const saveNow = async ({ upload = false, world = true } = {}) => {
+  const saveNow = async ({ upload = false, world = true, whole = false } = {}) => {
     if (!game.player || !Profile.id) return { local: false, remote: null };
-    if (localMode) return Profile.storeSingle(slotId, game.snapshot(), game.world.deltas, { upload });   // (a single-player game: its own file, slots.js)
+    if (localMode) return Profile.storeSingle(slotId, game.snapshot(), game.world.deltas, { upload, whole });   // (a single-player game: its own file, slots.js)
     const snap = game.snapshot(), deltas = game.world.deltas, hosting = world && !live.guest && (live.role === 'host' || Profile.admin);
     if (hosting && game.worldSaving !== false) Profile.storeWorld(live.worldOf(snap, deltas), { upload });   // (/save-off en el terminal lo para)
     // (si el mundo lo lleva otro o vienes de fuera, en tu partida se guarda lo tuyo, con tu mundo de siempre)
-    if (live.solo) { const g = live.guestSave(snap, deltas); return Profile.store(g.save, g.deltas, { upload }); }
-    return Profile.store({ ...snap, worldAt: hosting ? Date.now() : Profile.data?.save?.worldAt }, deltas, { upload });
+    if (live.solo) { const g = live.guestSave(snap, deltas); return Profile.store(g.save, g.deltas, { upload, whole }); }
+    return Profile.store({ ...snap, worldAt: hosting ? Date.now() : Profile.data?.save?.worldAt }, deltas, { upload, whole });
   };
   game.onSave = () => save();
   // solo y role: jugando con los demás, tu partida de siempre (si no guardas el mundo en ella) y si lo llevas tú
@@ -947,7 +949,7 @@ export function initMenus(game) {
 
   setInterval(() => { if (game.mode === 'play' && game.player) save(); }, AUTOSAVE_MS);
   const savedMsg = r => (r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
-  addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host' }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
+  addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host', whole: true }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
   glRescue();
 
   // The graphics card lost the picture (the browser reset it: the screen goes white, as the user saw, 2026-11-30). engine.js
@@ -971,7 +973,7 @@ export function initMenus(game) {
       clearTimeout(timer); timer = null;
       if (!byHand && recent()) { note(t('gl.lost_again'), true); return; }
       note(t('gl.saving'));
-      try { if (game.player && game.mode !== 'menu') await Promise.race([save({ upload: false }), new Promise(r => setTimeout(r, 6000))]); } catch (e) { reportFault(e, 'glRescue.save'); }
+      try { if (game.player && game.mode !== 'menu') await Promise.race([save({ upload: false, whole: true }), new Promise(r => setTimeout(r, 6000))]); } catch (e) { reportFault(e, 'glRescue.save'); }
       try { sessionStorage.setItem(KEY, String(Date.now())); } catch { /* a private window: no guard */ }
       location.reload();
     }
