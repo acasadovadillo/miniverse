@@ -7483,5 +7483,11 @@
  "needs.ice_hole": "Un agujero en el hielo",
  "fish.ice_no_hole": "Hay que abrir un agujero en el hielo",
  "toolworn.broke": "¡Se ha roto: {item, lower}!",
- "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque"
+ "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque",
+ "shop.animal.sub": "{price} 🪙 · vive en: {home, lower}",
+ "shop.animal.home": "{name}: ya está en su casa.",
+ "shop.nothing_to_sell": "No llevas nada que vender.",
+ "shop.bought": "Has comprado {n} × {item, lower}.",
+ "shop.sold": "+{n} monedas",
+ "shop.rotten": "Echado a perder: nadie lo compra"
 }

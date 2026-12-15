@@ -7132,5 +7132,11 @@
  "needs.ice_hole": "A hole through the ice",
  "fish.ice_no_hole": "You need to break a hole in the ice",
  "toolworn.broke": "Your {item, lower} broke!",
- "toolworn.warn": "{item}: about to break. Mend it at the anvil"
+ "toolworn.warn": "{item}: about to break. Mend it at the anvil",
+ "shop.animal.sub": "{price} 🪙 · lives in: {home, lower}",
+ "shop.animal.home": "{name}: already at home.",
+ "shop.nothing_to_sell": "You have nothing to sell.",
+ "shop.bought": "You bought {n} × {item, lower}.",
+ "shop.sold": "+{n} coins",
+ "shop.rotten": "Gone off: nobody buys it"
 }

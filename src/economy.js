@@ -4,7 +4,7 @@ import { seedOf } from './cropdata.js';
 import { t } from './i18n.js';
 import { RECIPES } from './recipes.js';
 import { RACES, RACE_IDS } from './horsebreeds.js';
-import { hooks, isFish, unitG, typicalG, freshK, stateOf } from './catch.js';
+import { hooks, isFish, unitG, typicalG, freshK, stateOf, spoiled } from './catch.js';
 import { sellCoins, buyCoins, refillCoins } from './prices.js';
 import { apagada } from './opciones.js';
 
@@ -76,7 +76,7 @@ hooks.price = priceOf;
 // (val); the rest, priceOf
 export function stackPrice(s) {
   if (!s) return 0;
-  if (stateOf(s) === 'rotten') return priceOf('rotten_fish');
+  if (stateOf(s) === 'rotten') return spoiled(s) ? 0 : priceOf('rotten_fish');   // (food gone off is worth nothing to anybody; a fish gone off is bait)
   if (isFish(s.id)) return Math.max(1, Math.round(priceOf(s.id) * unitG(s) / typicalG(s.id) * freshK(s)));
   return s.val > 0 || freshK(s) !== 1 ? Math.max(1, Math.round((s.val > 0 ? s.val : priceOf(s.id)) * freshK(s))) : priceOf(s.id);
 }
@@ -249,8 +249,29 @@ export function lowestBuyPrice(id, k = 1, rosaK = ROSA_DISCOUNT) {
 // The first price no NPC pays for one of that stack (s, optional): the least it is sold for; a fish's by its weight (a stall's
 // is a typical one: catch.js stamp)
 export function resaleLine(id, s, k = 1, rosaK = ROSA_DISCOUNT) {
-  const low = lowestBuyPrice(id, k, rosaK);
+  const low = Math.min(lowestBuyPrice(id, k, rosaK), madeLow(id, k, rosaK));
   return low !== Infinity && s && isFish(id) ? Math.max(1, Math.floor(low * unitG(s) / typicalG(id))) : low;
+}
+// The least one costs made from things all bought at stalls, with those discounts, rounded up (Infinity: some of what goes into
+// every recipe of it is not sold anywhere). Under the line too: flour bought at the bakery and baked into rolls is not worth more
+// to anybody than the flour was, or three rolls sold (to a shop, or to your own business's customers: bizrules.js stallPrice)
+// would give back more than the flour cost. What is made of your own wheat, eggs or honey keeps its price
+const madeBy = new Map();   // id → the recipes that make it
+function madeLow(id, k, rosaK, depth = 0) {
+  if (depth > 3) return Infinity;   // (and no recipe goes round in a circle)
+  let L = madeBy.get(id);
+  if (!L) madeBy.set(id, L = RECIPES.filter(r => r.out === id && r.n > 0 && r.ins?.length));
+  let best = Infinity;
+  for (const r of L) {
+    let sum = 0;
+    for (const [i, n] of r.ins) {
+      const c = Math.min(lowestBuyPrice(i, k, rosaK), madeLow(i, k, rosaK, depth + 1));
+      if (c === Infinity) { sum = Infinity; break; }
+      sum += c * n;
+    }
+    if (sum / r.n < best) best = sum / r.n;
+  }
+  return best === Infinity ? best : Math.ceil(best);
 }
 // What an NPC gives for one, at most: p (what it would give else), held below that line (0: nothing)
 export function resaleCap(id, p, s, k = 1, rosaK = ROSA_DISCOUNT) {

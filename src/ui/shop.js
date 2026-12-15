@@ -4,7 +4,7 @@ import { STATIONS } from '../recipes.js';
 import { BUILDABLE, PLANS } from '../buildables.js';
 import { HOUSE_PLANS, WORKS_ON, housePlan, planCost, footprintIcon } from '../houseplans.js';
 import { SHOPS, priceOf, buyPrice, stackPrice, resaleCap, ROSA_DISCOUNT } from '../economy.js';
-import { tracked } from '../catch.js';
+import { tracked, spoiled } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
 import { itemIconUrl } from '../art/items.js';
 import { animalSprite, ANIMALS } from '../art/farm.js';
@@ -137,10 +137,11 @@ export function initShopUI(game, { onClose }) {
           continue;
         }
         if (e.animal) {
-          row(animalIcon(e.animal), e.name, `${price} 🪙 · vive en: ${ITEMS[ANIMALS[e.animal].home].name.toLowerCase()}`, [['Comprar', () => {
+          const name = has(`nature.name.${e.animal}`) ? t(`nature.name.${e.animal}`) : e.name;
+          row(animalIcon(e.animal), name, t('shop.animal.sub', { price, home: ITEMS[ANIMALS[e.animal].home] }), [[t('shop.buy'), () => {
             const why = game.ranch.add(e.animal);
             if (why) { note = why; Audio.error(); return; }
-            game.addMoney(-price); note = `${e.name}: ya está en su casa.`; Audio.unlock();
+            game.addMoney(-price); note = t('shop.animal.home', { name }); Audio.unlock();
           }, game.money >= price]]);
           continue;
         }
@@ -180,14 +181,16 @@ export function initShopUI(game, { onClose }) {
     } else {
       // (what this shop does not take for its trade: greyed, after the rest, saying so: bizrules.js shopBuys)
       const seen = new Set(), nope = [], why = PEOPLE[shop]?.name ? t('shop.no_buy', { name: PEOPLE[shop].name }) : t('shop.no_buy_here');
-      const refuse = (id, name) => {
-        const el = row(itemIconUrl(id), name, why, [[t('shop.sell_one'), () => {}, false]]);
+      const refuse = (id, name, because = why) => {
+        const el = row(itemIconUrl(id), name, because, [[t('shop.sell_one'), () => {}, false]]);
         el.classList.add('no-buy'); el.style.opacity = '.55';
         nope.push(el);
       };
       for (const s of game.inv.slots) {
         if (!s || seen.has(s.id)) continue;
         if (tracked(s.id) && !shopBuys(shop, s.id)) { seen.add(s.id); refuse(s.id, `${ITEMS[s.id].name} ×${game.inv.count(s.id)}`); continue; }
+        // (food gone off: no shop pays anything for it, economy.js stackPrice)
+        if (spoiled(s)) { seen.add('fish:' + game.inv.slots.indexOf(s)); refuse(s.id, t('shop.stack', { item: ITEMS[s.id].name, n: s.n }), t('shop.rotten')); continue; }
         if (tracked(s.id)) {   // (fish, and what is made of it: each stack has its price, by the kilo and how fresh it is)
           const p = sellPrice(s.id, s), n = s.n, i = game.inv.slots.indexOf(s), of = catchText(s);
           seen.add('fish:' + i);
@@ -202,16 +205,16 @@ export function initShopUI(game, { onClose }) {
         row(itemIconUrl(s.id), `${def.name} ×${n}`, [t('shop.each', { price: unitNow(s.id, p) }), glutNote(s.id)].filter(Boolean).join(' · '), [[t('shop.sell_one'), () => sell(s.id, 1, p), true], [t('shop.sell_all'), () => sell(s.id, n, p), n > 1]]);
       }
       $('sh-list').append(...nope);
-      if (!seen.size) note = 'No llevas nada que vender.';
+      if (!seen.size) note = t('shop.nothing_to_sell');
     }
   }
   // (true: bought)
   function buy(id, price, n) {
     if (game.money < price * n) return false;
-    if (game.inv.room(id) < n) { note = 'No te cabe: no llevas sitio libre'; Audio.error(); return false; }
+    if (game.inv.room(id) < n) { note = t('shop.refill.no_room'); Audio.error(); return false; }
     game.addMoney(-price * n);
     game.inv.add(id, n);
-    note = `Has comprado ${n} × ${ITEMS[id].name.toLowerCase()}.`;
+    note = t('shop.bought', { n, item: ITEMS[id] });
     Audio.pickup();
     return true;
   }
@@ -245,7 +248,7 @@ export function initShopUI(game, { onClose }) {
     G?.add(shop, id, n);
     game.addMoney(sum);
     game.stats?.add('ventas', sum);
-    note = `+${sum} monedas`;
+    note = t('shop.sold', { n: sum });
     Audio.pickup();
   }
   document.querySelectorAll('[data-shtab]').forEach(b => { b.onclick = () => { tab = b.dataset.shtab; note = ''; fit = null; render(); }; });
