@@ -7302,5 +7302,8 @@
  "item.comoda": "Chest of drawers",
  "item.horno": "Furnace",
  "item.alambique": "Still",
- "item.noria": "Waterwheel"
+ "item.noria": "Waterwheel",
+ "place.mill": "The windmill",
+ "place.coach_stop": "The coach stop",
+ "map.village": "The village"
 }

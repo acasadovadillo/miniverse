@@ -7663,5 +7663,8 @@
  "item.alambique": "Alambique",
  "item.alambique.g": "m",
  "item.noria": "Noria",
- "item.noria.g": "f"
+ "item.noria.g": "f",
+ "place.mill": "El molino de viento",
+ "place.coach_stop": "La parada de la diligencia",
+ "map.village": "El pueblo"
 }

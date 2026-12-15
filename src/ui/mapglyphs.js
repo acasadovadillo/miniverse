@@ -45,6 +45,9 @@ export const MAP_GLYPHS = {
   // (the pharmacy: a stoppered jar with its cross cut out; the notary's: a sheet with its lines and seal)
   pharmacy: 'M8.500 2h7v2.500h-7zM6 6h12v3.200l1 1.300V22H5V10.500l1-1.300zM10.700 11.500v2.700H8v2.600h2.700v2.700h2.600v-2.700H16v-2.600h-2.700v-2.700z',
   notary: 'M5 2h10l4 4v16H5zM7.500 7.500v1.600h7V7.500zM7.500 11v1.600h9V11zM7.500 14.500v1.600h4v-1.600zM15 15a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 1 0 0-4.600z',
+  // (the windmill: its tapering tower under four sails; the coach: its body with a window, on two wheels)
+  mill: 'M12 6.940 16.170 2.770 17.730 4.330 13.560 8.500 17.730 12.670 16.170 14.230 12 10.060 7.830 14.230 6.270 12.670 10.440 8.500 6.270 4.330 7.830 2.770zM12 12.200l1.600 1.600L16 22H8l2.400-8.200z',
+  coach: 'M4 3.500h16l-1.400 10H5.400zM7 6l.5 4.500H11V6zM13 6v4.500h3.500L17 6zM7 14.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 1 0 0-7zM17.500 14.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 1 0 0-7z',
   pin: 'M12 2a7.400 7.400 0 0 1 7.400 7.400C19.400 14.600 12 22 12 22S4.600 14.600 4.600 9.400A7.400 7.400 0 0 1 12 2zM12 6.600a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 1 0 0-5.600z',
 };
 const paths = new Map(), sprites = new Map();

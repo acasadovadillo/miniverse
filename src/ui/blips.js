@@ -26,13 +26,15 @@ import { Profile } from '../accounts.js';
 import { t, getLang } from '../i18n.js';
 import { SHOPS } from '../economy.js';
 import { ROUTINES, shopState, hhmm } from '../routines.js';
-import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands } from '../world/village.js';
+import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands, siteOf } from '../world/village.js';
 import { PEOPLE } from '../neighbors.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, distOf } from '../world/planet.js';
 import { ACCENTS, accent } from './skin.js';
 import { Settings } from '../settings.js';
 import { reportFault } from '../faults.js';
+import { signHours } from '../coachstop.js';
+import { apagada } from '../opciones.js';
 
 const PLACE_GLYPH = { cueva: 'cave', campamento: 'camp', torre: 'tower', barco: 'wreck', templo: 'temple', aldea: 'village', faro: 'lighthouse', mina: 'cave', manantial: 'spring', arbol: 'tree', risco: 'rock', salegar: 'rock', hito: 'star' };
 const PLACE_COL = { cueva: '#cfcbd6', campamento: '#ffa860', torre: '#e6dfce', barco: '#d2a273', templo: '#f0cf86', aldea: '#9db8ee', faro: '#ff8a80', mina: '#cfcbd6', manantial: '#8fc8e8', arbol: '#9ccf8a', risco: '#cfc8bc', salegar: '#e8e6e0', hito: '#f0cf86' };
@@ -67,6 +69,24 @@ export const FIXED = new Set(['route', 'goal']);
 export const layerOf = b => (b.kind === 'place' ? `place:${b.glyph}` : b.kind);
 // How big they are drawn (Settings › Interface › Icon size), on both maps
 const SIZES = { s: 0.82, l: 1.24 };
+// Two buildings' marks that would overlap are drawn a little apart (never a thing that moves, nor a mark or a pin). keepApart
+// moves the point P ({ x, y, size, still }) off those of L already put, at most SPREAD of its size: the same way round however
+// the map is turned
+const STILL = new Set(['home', 'tavern', 'shop', 'house', 'garage', 'place', 'rumour']), SPREAD = 0.45;
+export const stays = b => STILL.has(b.kind);
+export function keepApart(P, L, n = L.length) {
+  const x0 = P.x, y0 = P.y, most = P.size * SPREAD;
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+    const o = L[i];
+    if (!o.still) continue;
+    const dx = P.x - o.x, dy = P.y - o.y, d = Math.hypot(dx, dy), need = (P.size + o.size) / 2 + 1;
+    if (d >= need || d < 0.01) continue;
+    P.x += dx / d * (need - d); P.y += dy / d * (need - d);
+    const mx = P.x - x0, my = P.y - y0, m = Math.hypot(mx, my);
+    if (m > most) { P.x = x0 + mx / m * most; P.y = y0 + my / m * most; }
+  }
+  return P;
+}
 export const blipScale = () => SIZES[Settings.v.blipSize] || 1;
 // The texts, made once per language (they are asked for four times a second)
 let texts = new Map(), textsLang = '';
@@ -95,7 +115,7 @@ class Out extends Array {
     this.n++;
     b.kind = kind; b.x = x; b.y = y; b.z = undefined; b.r = 0; b.glyph = K.glyph; b.color = K.color; b.name = ''; b.sub = ''; b.track = !!K.track; b.pri = K.pri;
     b.filter = K.filter; b.legend = K.legend; b.who = ''; b.mini = K.mini; b.to = null; b.dim = false; b.pin = K.pin || ''; b.conn = undefined;
-    b.quick = b.small = false; b.mark = 0;
+    b.quick = b.small = b.town = false; b.mark = 0;
     this.push(b);
     return b;
   }
@@ -153,6 +173,7 @@ blips.source('home', out => {
 // (where the chapel and the law office stand in this world: the same object while they do not move)
 const toOf = (k, x, y, id) => { const o = toOf[k]; return o && o.x === x && o.y === y ? o : (toOf[k] = { x, y, kind: 'place', id }); };
 const HOME_TO = { ...DOOR, kind: 'place', id: 'home' }, TAVERN_TO = { x: TAVERN.x0 + 5.5, y: TAVERN.y1 + 1, kind: 'place', id: 'tavern' };
+let COACH_H = '';
 blips.source('village', (out, { game }) => {
   const T = out.add('tavern', (TAVERN.x0 + TAVERN.x1) / 2, (TAVERN.y0 + TAVERN.y1) / 2);
   T.name = say('gui.map.tavern'); T.to = TAVERN_TO;
@@ -183,6 +204,13 @@ blips.source('village', (out, { game }) => {
     const b = out.add('place', NOTARY.x0 + 3.5, NOTARY.y0 + 3.5);
     b.glyph = 'notary'; b.color = '#e6d6a8'; b.name = say('place.notary'); b.dim = !game.officeOpen?.('notary'); b.to = toOf('notary', NOTARY.x0 + 3.5, NOTARY.y1 + 0.9, 'notary');
   }
+  // (the windmill, reached from the north, and the coach stop's shelter, from the street, with its hours)
+  const M = siteOf('mill')?.rect, C = siteOf('coach_stop')?.rect;
+  if (M) { const b = out.add('place', M.x0 + 1.5, M.y0 + 1.5); b.glyph = 'mill'; b.color = '#e8dcc0'; b.name = say('place.mill'); b.to = toOf('mill', M.x0 + 1.5, M.y0 - 0.6, 'mill'); }
+  if (C) {
+    const b = out.add('place', C.x0 + 1.5, C.y0 + 1.5), h = COACH_H ||= signHours().join(' · ');
+    b.glyph = 'coach'; b.color = '#e0b890'; b.name = say('place.coach_stop'); b.sub = say(apagada('viajerapido') ? 'coach.sign.day' : 'coach.sign.times', h, { h }); b.to = toOf('coach_stop', C.x1 + 0.4, C.y0 + 1.5, 'coach_stop');
+  }
   // The shops, where their keeper works (not those inside the tavern: it has its own), faded while they are closed
   const hour = game.days?.hour ?? 12;
   for (const id in PEOPLE) {
@@ -205,7 +233,8 @@ blips.source('places', (out, { game }) => {
   for (const m of found.list) {
     const b = out.add('place', m.x, m.y);
     b.glyph = PLACE_GLYPH[m.kind] || 'place'; b.color = PLACE_COL[m.kind] || '#ffffff'; b.name = m.name; b.legend = m.row ||= 'poi:' + m.legend; b.sub = say('map.card.explored');
-    b.to = m.to;
+    b.to = m.to; b.town = m.kind === 'aldea';
+    if (b.town) b.pri = 61;   // (a hamlet, before any other place)
   }
 });
 // The tall places seen from afar and not visited yet (lookout.js): a grey question mark, with what they are and no name

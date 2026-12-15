@@ -1379,6 +1379,7 @@ export class Game {
     if (inChapel(p.x, p.y)) return t('place.chapel');
     if (inLawOffice(p.x, p.y)) return t('place.law_office');
     if (inClinic(p.x, p.y)) return t('place.clinic');
+    if (inBakery(p.x, p.y)) return t('place.bakery');
     if (inPharmacy(p.x, p.y)) return t('place.pharmacy');
     if (inNotary(p.x, p.y)) return t('place.notary');
     return t('place.under_roof');
