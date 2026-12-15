@@ -519,6 +519,18 @@ export const Audio = {
     src.connect(f).connect(g).connect(out); src.start(t, Math.random() * 0.8, dur + 0.05);
   },
   blip: () => tone([[880, 0.03, 'square', 0.03]]),
+  // A dropped thing hitting the ground (dropphysics.js impact): by what it is made of ('metal', 'wood', 'stone', 'glass' or
+  // 'soft'), k how loud (0..1), kg what it weighs (heavier, lower) and hard: on a floor or a table, where metal, stone and
+  // glass ring; on soil only the thud
+  dropped(kind, k = 1, kg = 0.5, hard = false) {
+    if (!ac || !on || !(k > 0.03)) return;
+    const f = (1.2 - 0.5 * Math.min(1, kg / 4)) * (0.9 + Math.random() * 0.2);
+    Audio.noiseHit(230 * f, 0.1, (hard ? 0.12 : 0.22) * k, 'lowpass');   // (the thud, under all of them)
+    if (kind === 'metal') { Audio.noiseHit((hard ? 2600 : 1300) * f, 0.05, (hard ? 0.16 : 0.08) * k); tone([[(hard ? 1450 : 720) * f, hard ? 0.09 : 0.04, 'triangle', (hard ? 0.035 : 0.02) * k]]); }
+    else if (kind === 'wood') { Audio.noiseHit(850 * f, 0.05, (hard ? 0.24 : 0.14) * k); tone([[250 * f, 0.045, 'triangle', (hard ? 0.07 : 0.04) * k]]); }
+    else if (kind === 'stone') { Audio.noiseHit(1700 * f, 0.04, (hard ? 0.2 : 0.1) * k); tone([[190 * f, 0.04, 'triangle', 0.045 * k]]); }
+    else if (kind === 'glass') { Audio.noiseHit(3200 * f, 0.03, (hard ? 0.12 : 0.05) * k); tone([[2100 * f, 0.05, 'sine', (hard ? 0.03 : 0.012) * k]]); }
+  },
   // Toc, toc, toc: llamar a una puerta
   knock() { for (let i = 0; i < 3; i++) setTimeout(() => { Audio.noiseHit(380, 0.07, 0.5); tone([[150, 0.05, 'triangle', 0.06]]); }, i * 170); },
   // The chapel's bell: the partials of a small bell (hum, prime, the minor third that makes it one, fifth, octave…), each

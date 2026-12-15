@@ -176,6 +176,39 @@ export function phoneModel(on) {
   }
   return g;
 }
+// The pocket compass in the hand (items.js compass_north): a round brass case with its ring at the top, the pale dial with its
+// four marks (north's, dark) and the needle, its red half to the north. Lying flat on the fingers with the forearm level
+// (actors.js hold): the dial faces +z of the hand. userData.needle: what hold turns. Made once, never released, with KIT_MAT
+let COMPASS_GEO = null, NEEDLE_GEO = null;
+export function compassModel() {
+  if (!COMPASS_GEO) {
+    const tick = (c, a, w) => box(c, -w, 0.0082, -0.0285, w, 0.0092, -0.021, 0).applyMatrix4(M4([0, 0, 0], [0, a, 0]));
+    COMPASS_GEO = mergeParts([
+      cyl(BRASS, 0.035, 0.038, 0.014, 24, M4([0, 0, 0]), 1),                    // the case
+      cyl('#8a6a2c', 0.0385, 0.0385, 0.004, 24, M4([0, 0.006, 0]), 1),          // its rim
+      cyl('#efe8d6', 0.032, 0.032, 0.0006, 24, M4([0, 0.0083, 0])),             // the dial
+      cyl(BRASS, 0.006, 0.006, 0.012, 10, M4([0, 0, -0.043], [Math.PI / 2, 0, 0]), 1),   // the stem of the ring
+      tick('#1c1e22', 0, 0.0018), tick('#6a6458', Math.PI / 2, 0.001), tick('#6a6458', Math.PI, 0.001), tick('#6a6458', -Math.PI / 2, 0.001),
+    ]);
+    const half = (c, z) => cyl(c, 0.0042, 0, 0.024, 4, new THREE.Matrix4().makeScale(1, 0.25, 1).multiply(M4([0, 0, z], [z < 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0])), 0);
+    NEEDLE_GEO = mergeParts([half('#c8281e', -0.012), half('#3c4248', 0.012), cyl(BRASS, 0.0025, 0.0025, 0.003, 8, M4([0, 0, 0]), 1)]);
+  }
+  const g = new THREE.Group(), flat = shared(COMPASS_GEO), o = new THREE.Mesh(NEEDLE_GEO, KIT_MAT);
+  flat.position.set(0, -0.05, 0.035); flat.rotation.set(Math.PI / 2, Math.PI, 0);   // (its ring away from the body)
+  o.position.y = 0.0115; o.userData.shared = true;
+  flat.add(o); g.add(flat);
+  g.userData.needle = o;
+  return g;
+}
+// Its needle turned to the world's north (-z) as the hand holds it, swinging to it as it settles (dt s)
+const NORTH = new THREE.Vector3(), INV = new THREE.Matrix4();
+export function turnNeedle(o, dt) {
+  NORTH.set(0, 0, -1).transformDirection(INV.copy(o.parent.matrixWorld).invert());
+  if (!(NORTH.x * NORTH.x + NORTH.z * NORTH.z > 0.01)) return;   // (held on its edge to the north: it stays)
+  let d = Math.atan2(-NORTH.x, -NORTH.z) - o.rotation.y;
+  d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+  o.rotation.y += d * Math.min(1, dt * 6);
+}
 function shared(geo) { const g = new THREE.Group(), o = new THREE.Mesh(geo, KIT_MAT); o.castShadow = true; o.userData.shared = true; g.add(o); return g; }
 
 // The quiver: a leather tube with its rim, and the arrows showing at the top (three feathers, or six with ten or more).
