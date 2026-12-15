@@ -7132,5 +7132,6 @@
  "needs.ice_hole": "A hole through the ice",
  "fish.ice_no_hole": "You need to break a hole in the ice",
  "toolworn.broke": "Your {item, lower} broke!",
- "toolworn.warn": "{item}: about to break. Mend it at the anvil"
+ "toolworn.warn": "{item}: about to break. Mend it at the anvil",
+ "farm.hail.hit": "Hail has damaged part of the crop"
 }

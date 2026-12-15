@@ -112,6 +112,17 @@ export class MoreWeather {
     if (P === 'tormenta' && s <= 1 && this.hail(day, sd, h, hc)) return 'granizo';
     return P;
   }
+  // Did it hail (or will it) at (x, y) on the game's day `day`? The same rolls as at: a spring or summer storm afternoon with
+  // a burst (farm.js: the young crops it hits)
+  hailedOn(day, x, y) {
+    if (day <= 0) return false;
+    const R = this.region(x, y), T = this.T, seed = T.game.world?.seed | 0, sd = R.home ? seed : (seed + R.h) | 0;
+    const { s, dos } = this.cal(day, R);
+    if (s > 1 || ihash(day, 82, sd) >= HAIL[0]) return false;
+    const am = R.home ? T.weatherFor(day) : this.roll(day, sd, s, 77);
+    const pm = ihash(day, 78, sd) < PM_SAME ? am : this.roll(day, sd, s, 79, PM_STORM[s]);
+    return this.shape(pm, R, s, dos, 15, ihash(day, 87, sd)) === 'tormenta';
+  }
   // The weather now in square R (its local hour and day)
   now(R) {
     const T = this.T, lon = lonOf(R.x) / 15, d = T.dayIndex + Math.floor((T.hour + lon) / 24);
