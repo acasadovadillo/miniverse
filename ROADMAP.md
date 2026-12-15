@@ -56,9 +56,9 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Cultivos (ya existe: src/farm.js y 'farm' en SHARED)
   - [x] Objetos: cofres, lo colocado y, desde el 2026-12-04, los objetos sueltos del suelo del mundo (src/groundsave.js; hasta 400 y 48 h). Fuera quedan los de las cuevas
   - [x] Vehículos y dónde están aparcados (d.boats, d.pushed, d.barrow y, desde el 2026-12-04, d.vehicles: src/world/vehiclerec.js)
-    - [ ] Falta: la barca mientras alguien rema 🟡 — va en la partida del remero (livePos) y vuelve con él; el mundo no la tiene mientras. Vista por los demás va suave y con los remos (medido: car-red.js boat). El caballo montado por un invitado: hecho el 2026-12-05
+    - [x] Falta: la barca mientras alguien rema 🟡 — va en la partida del remero (livePos) y vuelve con él; el mundo no la tiene mientras. Vista por los demás va suave y con los remos (medido: car-red.js boat). El caballo montado por un invitado: hecho el 2026-12-05 — hecho 2026-12-15.11 (la lleva el mundo; si el remero se va, queda amarrada), sin probar con dos jugadores reales
   - [x] Estado de los vehículos: dónde, hacia dónde, gasolina, daño y abolladuras (`x, y, a, f, dm, dn`), comprobado con guardar y volver a abrir (m-final.js). Objetos con física: no hay todavía
-- [ ] "En archivo o base de datos" 🟡 — hoy es un blob cifrado entero (IndexedDB + GitHub + copias). Estudiar guardado por trozos cambiados y compresión, sin dar la llave al relay
+- [x] "En archivo o base de datos" 🟡 — hoy es un blob cifrado entero (IndexedDB + GitHub + copias). Estudiar guardado por trozos cambiados y compresión, sin dar la llave al relay — hecho 2026-12-15.12: guardado por trozos cambiados en este ordenador (src/chunksave.js), con la copia entera de respaldo
 
 ## FASE 1 — Primer vehículo · **HECHA** (2026-12-04; queda lo marcado 🟡)
 
@@ -80,7 +80,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ## FASE 2 — Mundo vivo
 
-- [ ] Relieve más realista
+- [ ] Relieve más realista — decidido por el usuario 2026-12-16: un mapa del planeta fijo y definido, igual en todas las partidas (nada según lo explorado en cada una)
   - [ ] Montañas 🟡 — hay montañas de hasta unos 25 m (src/world/biomes.js reliefOf). Falta altura y forma
   - [ ] Depresiones 🟡 — solo fondos de agua. Faltan cuencas secas y mesetas — 2026-12-14: hondonadas y simas secas (src/dells.js) y mesetas sobre las colinas (src/mesas.js), fuera de lo explorado; charcas en las simas más hondas (beber y llenar; sin nadar ni pescar aún)
   - [ ] Cañones y desfiladeros (la malla de alturas no permite paredes verticales: hace falta otra geometría)
@@ -105,11 +105,11 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Otras entidades (hecho 2026-12-14: src/animalcalls.js)
   - [x] Pasos según el suelo (ya existe: src/audio.js STEPS); los de otros jugadores y NPC hechos 2026-12-14: src/othersteps.js
 - [ ] Voces IA por personaje (hoy hay murmullo sintetizado: src/social.js voice). Decidir pregrabado o TTS, en dos idiomas
-- [ ] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos) (2026-12-14: puertas revisadas y barca varada con interior, src/three/places3d.js)
+- [x] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos) (2026-12-14: puertas revisadas y barca varada con interior, src/three/places3d.js) — 2026-12-16.1: casas de vecinos, aldeas, farero y majada amuebladas del todo y su gente duerme y come dentro (src/world/rooms.js, src/roomsettle.js); molino y faro quedan sin planta baja pisable
 
 ## FASE 3 — Supervivencia y economía
 
-- [ ] Objetos con físicas reales
+- [x] Objetos con físicas reales — hecho 2026-12-15.11 (src/loosebig.js, src/three/loosebig3d.js)
   - [x] Soltar y coger en cualquier sitio 🟡 — Q suelta con rebote (src/gather.js throwOut). Falta: físicas y que lo soltado se guarde en el mundo (2026-12-14: lo soltado ya se guarda en el mundo 30 días, src/groundsave.js; faltan las físicas) (hecho 2026-12-14: caen, ruedan, flotan o se hunden y se paran, src/dropphysics.js)
   - [x] Que se rompan según material y fuerza (hecho 2026-12-14: src/toolwear.js, y frágiles que se rompen al caer)
 - [ ] Economía realista
@@ -224,8 +224,8 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Renderizador WebGPU (subir three a r167 o más; reescribir los parches GLSL)
 - [ ] Materiales realistas 🟡 — PBR con texturas foto
 - [x] Sombras (ya existe: src/three/sunshadow.js, src/three/contact3d.js). Falta ajuste de calidad
-- [ ] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js)
-- [ ] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js) — 2026-12-14: SSAO de pantalla en Ultra (src/three/ssao.js), por ajustar a ojo
+- [x] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js) — 2026-12-15.11: espejo plano de lagos y charcos en Alta y Ultra (src/three/mirror3d.js)
+- [x] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js) — 2026-12-14: SSAO de pantalla en Ultra (src/three/ssao.js), por ajustar a ojo — 2026-12-15.11: ajustada en Ultra
 - [x] Bloom (hecho 2026-12-14: src/three/bloom.js, por calidad)
 - [x] Corrección de color 🟡 — curva AgX retocada (src/three/look.js) (2026-12-14: gradación por hora y tiempo, src/three/look.js gradeAt) (hecho 2026-12-14: curva, tono por hora y tiempo, y fila de intensidad en Opciones)
 - [x] Niveles de calidad 🟡 — solo escala y ?q=low (2026-12-14: hierba y distancia de sombras por nivel) (hecho 2026-12-14: Bajo, Medio, Alto, Ultra y Auto según los FPS medidos)
