@@ -1421,8 +1421,8 @@ export class Game {
     const far = this.scene !== this.world || Math.hypot(dxOf(x, p.x), y - p.y) > JUMP_COVER;
     if (p.pose) this.rest.stand();
     if (this.scene !== this.world) { this.scene = this.world; p.inside = false; }
-    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.world.moorBoat(p.x, p.y, 0, undefined, undefined, p.boatKind, p.boatFuel);   // (te llevan a tierra remando: la barca se queda amarrada donde estabas)
-    Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, boat: (p.boat || !!p.aboard) && !!this.world.water(x, y), aboard: null });
+    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.crew.moor(p.x, p.y, 0);   // (te llevan a tierra remando: la barca se queda amarrada donde estabas)
+    Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, boat: (p.boat || (!!p.aboard && !this.crew.active())) && !!this.world.water(x, y), aboard: null });
     if (cover && far) this.coverJump(); else this.view3d.snap();
     this.updatePlace();
     return true;

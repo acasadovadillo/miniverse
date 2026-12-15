@@ -375,6 +375,7 @@ export class Live {
       this.synced.set(k, copy(d));
       if (ops.length) this.applyChunk(k, ops);
     }
+    if (BOATS_ON) this.game.crew?.resynced(Array.isArray(world?.deltas) ? world.deltas : []);   // (the boat rowed or moored meanwhile: crew.js)
   }
   close() {
     clearTimeout(this.cut?.timer); this.cut = null;
@@ -428,7 +429,7 @@ export class Live {
   hi(to = null, ask = false) {
     const g = this.game;
     const look = g.player ? g.appearance() : null;
-    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined, vh: 1, ve: 1, vs: 1, rl: RELIEF_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground; ve: a vehicle's engine at will, carengine.js; vs: knows the vehicles' seats, children riding included, vehicles.js)
+    this.net?.send({ t: 'hi', id: Profile.id, name: g.player?.name || Profile.name, host: this.joined && this.role === 'host' && !!g.player, admin: Profile.admin, server: !!Profile.server, playing: this.joined && !!g.player, look, ask, v: GAME_VERSION, perItem: 1, wb: 1, law: 1, pk: PICKUP_ON ? 1 : undefined, vh: 1, ve: 1, vs: 1, rl: RELIEF_ON ? 1 : undefined, bo: BOATS_ON ? 1 : undefined }, to);   // (perItem: entiende lo de todos por elementos; wb: knows the wheelbarrow, barrow.js; pk: arbitrates taking from the ground; ve: a vehicle's engine at will, carengine.js; vs: knows the vehicles' seats, children riding included, vehicles.js)
     this.lastLook = look; this.lastLookJson = JSON.stringify(look);
   }
   plain(conn, p) {
@@ -512,7 +513,7 @@ export class Live {
     let peer = this.peers.get(conn);
     if (m.t === 'hi') {
       const was = peer?.playing, wasHost = peer?.host;
-      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk, vehicles: !!m.vh, engine: !!m.ve, vseats: !!m.vs, rl: !!m.rl };   // (vh: arbitrates who drives a motor vehicle, vehicles.js; ve: writes its engine's en)
+      peer = { ...peer, id: m.id, name: m.name, host: !!m.host, admin: !!m.admin, server: !!m.server && this.serverConns.has(conn), playing: !!m.playing, look: m.look, v: typeof m.v === 'string' ? m.v : '', perItem: !!m.perItem, barrows: !!m.wb, law: !!m.law, pk: !!m.pk, vehicles: !!m.vh, engine: !!m.ve, vseats: !!m.vs, rl: !!m.rl, bo: !!m.bo };   // (vh: arbitrates who drives a motor vehicle, vehicles.js; ve: writes its engine's en)
       if (was && !peer.playing) this.gone(peer);   // (out to the menu: what they pushed is parked where they were, barrow.js)
       if (!peer.playing) this.hide(peer);
       this.peers.set(conn, peer);
@@ -587,13 +588,16 @@ export class Live {
           // (a chest another holds, and the locks: chestlock.js. First: a wheelbarrow or cart whose window another has open is
           // not taken, and its record is then refused below as a take without its tile)
           // (the motor vehicles' records first, also far from where the guest is: who drives, where it is; vehicles.js)
-          const VA = !peer.old ? g.vehicles?.arbitrate(peer, m.c, m.ops) : null, raw = VA ? VA.rest : m.ops;
-          const edit = !peer.old && this.mayEdit(peer, m.c), CL = edit ? g.chestlock?.arbitrate(peer, m.c, raw) : null, held = CL ? CL.ok : raw;
+          const VA = !peer.old ? g.vehicles?.arbitrate(peer, m.c, m.ops) : null, edit = !peer.old && this.mayEdit(peer, m.c);
+          // (the boats being rowed: who took one, who moored it; crew.js)
+          const BO = BOATS_ON && !peer.old ? g.crew?.arbitrate(peer, m.c, VA ? VA.rest : m.ops, edit) : null, raw = BO ? BO.rest : VA ? VA.rest : m.ops;
+          const CL = edit ? g.chestlock?.arbitrate(peer, m.c, raw) : null, held = CL ? CL.ok : raw;
           // (the wheelbarrow's fields are arbitrated apart, also far from where the guest is: barrow.js arbitrate)
           const B = !peer.old ? g.barrow : null, A = B ? B.arbitrate(peer, m.c, held, edit) : null;
           // (moored boats untied that were not here to untie: another took them first. The guest gets off: crew.js lost)
-          const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), m.ops, edit) : [];
-          if (BL.length) this.net.send({ t: 'boatno', c: m.c, ids: BL }, conn);
+          const BL = BOATS_ON ? boatsLost(g.world.deltas.get(m.c), raw, edit) : [];
+          if (BO) BL.push(...BO.lost);
+          if (BL.length || BO?.lostR.length) this.net.send({ t: 'boatno', c: m.c, ids: BL, r: BO ? BO.lostR : undefined }, conn);   // (r: the records not given, crew.js)
           const base = A ? A.rest : held;
           const TR = g.traps?.arbitrate(m.c, base), free = TR ? TR.ok : base;   // (the fish traps are only whoever decides': traps.js)
           const BZ = g.business?.arbitrate(peer, m.c, free), open = BZ ? BZ.ok : free;   // (the businesses, and what stands in them: business.js)
@@ -601,10 +605,11 @@ export class Live {
           const LT = g.lots?.arbitrate(peer, m.c, lawful), deeded = LT ? LT.ok : lawful;   // (the plots' deeds, and what is built on somebody else's plot: lots.js)
           const TG = g.tables?.arbitrate(m.c, deeded), tab = TG ? TG.ok : deeded;   // (the table games are only whoever decides': tablegames.js)
           const WK = g.works?.arbitrate(m.c, tab), built = WK ? WK.ok : tab;   // (the crew's sites are only whoever decides': works.js)
-          const PA = g.plans?.arbitrate(peer, m.c, built), rest = PA ? PA.ok : built, mine = [...(A ? A.ok : []), ...(VA ? VA.ok : [])];
+          const PA = g.plans?.arbitrate(peer, m.c, built), rest = PA ? PA.ok : built, mine = [...(A ? A.ok : []), ...(VA ? VA.ok : []), ...(BO ? BO.ok : [])];
           const W = edit ? g.wear?.arbitrate(m.c, rest) : null, ok = W ? W.ok : rest;   // (what they build is stamped here: wear.js)
           if (edit) { if (ok.length || mine.length) this.applyChunk(m.c, [...ok, ...mine]); if (W?.back.length) this.net.send({ t: 'w', c: m.c, ops: W.back }, conn); }
           else { if (mine.length) this.applyChunk(m.c, mine); if (rest.length) this.refuse(conn, peer, m.c, rest); }
+          if (BO) { if (BO.back.length) this.net.send({ t: 'w', c: m.c, ops: BO.back }, conn); g.crew.arbitrated(peer, BO); }
           if (CL?.back.length) this.net.send({ t: 'w', c: m.c, ops: CL.back }, conn);
           if (TR) this.net.send({ t: 'w', c: m.c, ops: TR.back }, conn);
           if (BZ?.back.length) this.net.send({ t: 'w', c: m.c, ops: BZ.back }, conn);
@@ -755,7 +760,7 @@ export class Live {
       case 'vh': if (peer.playing && peer.sc === 'world') g.vehicles?.heard(conn, peer, m); break;
       case 'vhit': if (peer.playing && peer.sc === 'world') g.vehicles?.hitBy(conn, peer, m); break;
       case 'placeno': if (fromHost && Array.isArray(m.k)) this.notYours(m.k); break;   // (what this game took away here was gone already, or not let go)
-      case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8)); break;   // (a boat untied here was taken first: crew.js)
+      case 'boatno': if (fromHost && Array.isArray(m.ids)) g.crew?.lost(m.ids.filter(i => typeof i === 'string').slice(0, 8), Array.isArray(m.r) ? m.r.slice(0, 8) : null); break;   // (a boat untied here was taken first: crew.js)
     }
   }
   // Si lo que pide alguien vale como de un op: lo es, o es el mundo del servidor (lo dice el servidor)
@@ -842,13 +847,14 @@ export class Live {
   }
   hide(peer) { peer.entity = null; peer.sc = null; }
   // A player leaves the world (bye, cut off, the menu, a cave): the wheelbarrow they pushed is parked where they were
-  gone(peer) { try { if (this.joined && peer?.id) { this.game.barrow?.peerGone(peer.id, peer.at || null); this.game.vehicles?.peerGone(peer.id); } } catch (e) { console.warn(e); } }
+  // (cut: without a word, perhaps to come back; the boat they rowed waits a moment, crew.js)
+  gone(peer, cut = false) { try { if (this.joined && peer?.id) { this.game.crew?.peerGone(peer, cut); this.game.barrow?.peerGone(peer.id, peer.at || null); this.game.vehicles?.peerGone(peer.id); } } catch (e) { console.warn(e); } }
   drop(conn, gone = false) {
     const peer = this.peers.get(conn);
     if (!peer) return;
     if (gone) {
       if (this.joined && peer.playing && this.game.player && !peer.server) hud.toast(t('live.gone', { name: peer.name }), 'net');
-      this.gone(peer);
+      this.gone(peer, true);
       this.peers.delete(conn);
       if (peer.host) this.hostGone();
       this.changed();
@@ -952,7 +958,7 @@ export class Live {
   enter(solo, world) {
     const her = solo.save;
     this.extraShared = unknownShared(world.shared);
-    const save = { ...her, places1: 0, village: 0, lots: 0, wear: null, law: null, missions: [], deaths: null, npcBones: null, groundDrops: null, glut: null, relief: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, mount: false, ...(her.livePos || {}) } };
+    const save = { ...her, places1: 0, village: 0, lots: 0, wear: null, law: null, missions: [], deaths: null, npcBones: null, groundDrops: null, glut: null, relief: null, ...world.shared, sharedWorld: true, player: { ...her.player, inside: false, boat: false, br: undefined, bw: undefined, mount: false, ...(her.livePos || {}) } };
     const deltas = new Map(world.deltas);
     for (const [k, v] of solo.deltas) if (k.startsWith('u:')) deltas.set(k, v);
     return { save, deltas };
@@ -960,9 +966,9 @@ export class Live {
   // Lo que se guarda en la partida del invitado: lo suyo de ahora, con su mundo de siempre (no el compartido)
   // y dónde se ha quedado en el compartido, para volver allí la próxima vez
   guestSave(snap, deltas) {
-    const s = this.solo.save, { x, y, boat, mount, bk, bf } = snap.player, out = { ...snap, livePos: { x, y, boat, mount, bk, bf } };
+    const s = this.solo.save, { x, y, boat, mount, bk, bf, br, bw } = snap.player, out = { ...snap, livePos: { x, y, boat, mount, bk, bf, br, bw } };
     for (const k of SHARED) { if (k in s) out[k] = s[k]; else delete out[k]; }
-    out.player = { ...snap.player, x: s.player.x, y: s.player.y, inside: s.player.inside, boat: s.player.boat, bk: s.player.bk, bf: s.player.bf, mount: s.player.mount };
+    out.player = { ...snap.player, x: s.player.x, y: s.player.y, inside: s.player.inside, boat: s.player.boat, bk: s.player.bk, bf: s.player.bf, br: s.player.br, bw: s.player.bw, mount: s.player.mount };
     const d = new Map([...this.solo.deltas].filter(([k]) => !k.startsWith('u:')));
     for (const [k, v] of deltas) if (k.startsWith('u:')) d.set(k, v);
     return { save: out, deltas: d };
@@ -1047,7 +1053,7 @@ export class Live {
     if (this.guest) { const s = this.synced.get(k) || {}; applyOps(s, ops); this.synced.set(k, s); }
     // (only a pushed wheelbarrow's record, a plan of a building, a fish trap, a business, the stock of a spot or a request: nothing new to draw, the chunks are not made again; barrow.js)
     // (and a vehicle's record, or what is kept in it: its model is its own, world/vehiclerec.js)
-    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'up_plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
+    if (ops.length && ops.every(([f]) => f === 'pushed' || f === 'rowed' || f === 'vehicles' || f === 'vehicleBox' || f === 'claim' || f === 'plan' || f === 'up_plan' || f === 'traps' || f === 'fished' || f === 'shop' || f === 'pilfer' || f === 'tg' || f === 'tgkit' || f === 'game' || f === 'site' || f === 'chestBy' || f === 'lot')) w.note(cx, cy);
     else {
       w.touch(cx, cy);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) w.merged.delete(`${cx + dx},${cy + dy}`);   // (tejados y vallas miran a sus vecinas)
@@ -1059,6 +1065,7 @@ export class Live {
     try { this.game.works?.onOps(k, ops); } catch (e) { reportFault(e, 'Works.onOps'); }   // (a crew site, a reform, an upkeep contract)
     if (this.guest) try { this.game.barrow?.onHostOps(k, ops); this.game.cart?.onHostOps(k, ops); } catch (e) { console.warn(e); }   // (is the wheelbarrow still yours? a request answered)
     if (this.guest) try { this.game.chestlock?.onHostOps(k, ops); } catch (e) { reportFault(e, 'ChestLock.onHostOps'); }   // (the lock of the chest whose window is open)
+    if (BOATS_ON && ops.some(o => o[0] === 'rowed' || o[0] === 'boats')) this.game.crew?.onOps(ops);   // (the boats being rowed)
     if (ops.some(o => o[0] === 'vehicles' || o[0] === 'vehicleBox')) try { if (this.guest) this.game.vehicles?.onHostOps(k, ops); else this.game.vehicles?.touched(); } catch (e) { reportFault(e, 'Vehicles.onHostOps'); }   // (is the wheel still yours? the glovebox's or the boot's lock: vehicles.js, carbox.js)
   }
 
@@ -1235,6 +1242,7 @@ export class Live {
     const g = this.game, p = g.player;
     for (const peer of this.peers.values()) peer.entity?.update(dt, peer.sc === 'world' ? g.world : null);
     if (!this.joined || !p) return;
+    try { g.crew?.tick(dt); } catch (e) { reportFault(e, 'Crew.tick'); }   // (the boats being rowed)
     // El invitado: la hora y los animales, como los lleva el anfitrión
     if (this.guest) {
       const b = this.clockBase;
