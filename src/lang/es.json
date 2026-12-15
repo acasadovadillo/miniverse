@@ -7483,5 +7483,7 @@
  "needs.ice_hole": "Un agujero en el hielo",
  "fish.ice_no_hole": "Hay que abrir un agujero en el hielo",
  "toolworn.broke": "¡Se ha roto: {item, lower}!",
- "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque"
+ "toolworn.warn": "{item}: a punto de romperse. Se arregla en el yunque",
+ "needs.canteen.dirty": "agua sin hervir, sucia",
+ "needs.drink_puddle": "Beber del charco"
 }

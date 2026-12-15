@@ -7,7 +7,7 @@ import { tearStage } from '../clothing.js';
 import { SLOTS, HOTBAR, extraOf } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { CharacterPreview } from '../three/preview.js';
-import { initPackList, toList } from './packlist.js';
+import { initPackList, toList, foulTag } from './packlist.js';
 import { stackKg, stackL, catOf, bagOK, onBody } from '../carry-items.js';
 import { foodDef } from '../catch.js';
 import { catchMark, catchText } from './catchmark.js';
@@ -33,7 +33,7 @@ function paint(el, s) {
     n.textContent = s.n > 1 ? s.n : '';
     const def = ITEMS[s.id];
     const clothes = (!def.dur && clothesText(def, s)) || catchText(s);   // (a garment: what it does for the body, "Warmth +1", and how worn it is; fish: its weight and how fresh)
-    el.title = def.dur ? t('gui.inventory.item_uses', { item: def.name, n: s.dur ?? def.dur, max: def.dur }) + wornTag(s) : def.canteen ? `${def.name} (${s.sips || 0}/${def.canteen})` : clothes ? `${def.name} (${clothes})` : def.name;
+    el.title = def.dur ? t('gui.inventory.item_uses', { item: def.name, n: s.dur ?? def.dur, max: def.dur }) + wornTag(s) : def.canteen ? `${def.name} (${s.sips || 0}/${def.canteen})${foulTag(s)}` : clothes ? `${def.name} (${clothes})` : def.name;
   } else {
     img.hidden = true;
     n.textContent = '';
@@ -218,7 +218,8 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     // (the weight inventory: its category, what one weighs and takes, and where it goes)
     const L = stackL(s), each = s.n || 1, r1 = v => (v >= 1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
     const spec = inv.weight ? ` ${t('gui.inventory.spec', { cat: t('item.cat.' + catOf(s.id)), kg: r1(all / each), L: r1(L / each), totalKg: Math.round(all * 10) / 10, totalL: r1(L), n: each })} ${t(!bagOK(s.id) ? 'gui.inventory.goes_hands' : onBody(s.id) ? 'gui.inventory.goes_body' : 'gui.inventory.goes_bag')}` : '';
-    say(def.desc + (wearWord(s) ? ` ${t('toolworn.state', { word: wearWord(s) })}` : '') + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') + spec);
+    const dirty = foulTag(s);   // (a canteen of unboiled water: said, needs.js)
+    say(def.desc + (dirty ? ` ${t('needs.canteen.dirty').replace(/^./, c => c.toUpperCase())}.` : '') + (wearWord(s) ? ` ${t('toolworn.state', { word: wearWord(s) })}` : '') + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') + spec);
     $('inv-wearbtn').hidden = !def.wear;
     // Teñir: las prendas (puestas o en la mochila) se cambian de color tocando uno
     $('inv-dyes').hidden = !def.wear || !!def.noDye;   // (la armadura no se tiñe)
