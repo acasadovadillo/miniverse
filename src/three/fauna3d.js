@@ -10,7 +10,7 @@ import { WATER_Y } from '../world/biomes.js';
 import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js)
 import { apagada } from '../opciones.js';
 import { RCAP, RCULL, reptileMeshes, reptilesBegin, reptileDraw, reptilesEnd } from './reptiles3d.js';
-import { Sea3D } from './sealife3d.js';   // (fish, dolphins and monkeys: src/sealife.js; ?marina=0: none)
+import { Sea3D, fishGeo } from './sealife3d.js';   // (fish, dolphins and monkeys: src/sealife.js; ?marina=0: none)
 
 const CAP = { rabbit: 24, gull: 32 };          // (the most drawn of each)
 const CULL = { rabbit: 55, gull: 130 }, FLAP = 45;
@@ -75,7 +75,7 @@ export class Fauna3D {
   build() {
     const mat = tintMats().paint, mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
     this.meshes = { rabbit: mk(rabbitGeo(), CAP.rabbit), gull: mk(gullGeo(), CAP.gull), wing: mk(wingGeo(), CAP.gull * 2) };
-    this.aves = new Aves3D(this.group, mat);
+    this.aves = new Aves3D(this.group, mat, this.meshes.rabbit.geometry, fishGeo());
     if (REPT) Object.assign(this.meshes, reptileMeshes(mk));
     if (MARINA) this.sea = new Sea3D(this.group, mat);
   }

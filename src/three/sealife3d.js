@@ -13,7 +13,7 @@ const ball = (c, ...p) => paint(at(new THREE.SphereGeometry(1, 10, 8), ...p), c)
 const stick = (c, r, h, ...p) => paint(at(new THREE.CylinderGeometry(r, r * 0.8, h, 5), ...p), c);
 
 // A small fish, its middle at 0, facing +z
-function fishGeo() {
+export function fishGeo() {
   return mergeParts([
     ball('#9aa49a', 0, 0, 0, 0, 0, 0, 0.026, 0.035, 0.085),
     ball('#3e4a44', 0, 0.014, -0.005, 0, 0, 0, 0.018, 0.02, 0.075),   // (the dark back, all that shows from above)
@@ -54,14 +54,25 @@ function monkeyGeo() {
   return mergeParts(parts);
 }
 
-const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
-const IDX = { fish: 0, dolphin: 1, monkey: 2 };
+// What a monkey snatched, whatever it is: a small wrapped bundle, some 8 cm, its middle at 0
+function bundleGeo() {
+  return mergeParts([
+    ball('#c9a468', 0, 0, 0, 0, 0, 0, 0.042, 0.036, 0.048),
+    ball('#a98448', 0, 0.034, 0, 0, 0, 0.3, 0.014, 0.022, 0.014),       // (the twist that closes it)
+    ball('#d8bc88', 0.012, 0.008, 0.02, 0, 0, 0, 0.032, 0.026, 0.03),
+  ]);
+}
+
+const M = new THREE.Matrix4(), W = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+const IDX = { fish: 0, dolphin: 1, monkey: 2 }, LOOT = 3;
+// Where it holds its bundle, on its body: sitting, in both hands before it; on the move, in one, clear of the ground
+const HELD = new THREE.Matrix4().makeTranslation(0, 0.03, 0.15), CARRIED = new THREE.Matrix4().makeTranslation(0.075, 0.055, 0.16);
 
 export class Sea3D {
   constructor(group, mat) {
     const mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; group.add(m); return m; };
-    this.m = [mk(fishGeo(), CAP.fish), mk(dolphinGeo(), CAP.dolphin), mk(monkeyGeo(), CAP.monkey)];
-    this.n = [0, 0, 0];
+    this.m = [mk(fishGeo(), CAP.fish), mk(dolphinGeo(), CAP.dolphin), mk(monkeyGeo(), CAP.monkey), mk(bundleGeo(), CAP.monkey)];
+    this.n = [0, 0, 0, 0];
   }
   has(kind) { return IDX[kind] !== undefined; }
   begin() { this.n.fill(0); }
@@ -79,7 +90,8 @@ export class Sea3D {
     }
     Q.setFromEuler(E);
     this.m[i].setMatrixAt(this.n[i]++, M.compose(P, Q, S));
+    if (a.carry) this.m[LOOT].setMatrixAt(this.n[LOOT]++, W.multiplyMatrices(M, a.st === 'sit' ? HELD : CARRIED));   // (a monkey with what it stole: sealife.js)
   }
-  end() { for (let i = 0; i < 3; i++) { this.m[i].count = this.n[i]; this.m[i].instanceMatrix.needsUpdate = true; } }
+  end() { for (let i = 0; i < this.m.length; i++) { this.m[i].count = this.n[i]; this.m[i].instanceMatrix.needsUpdate = true; } }
   clear() { for (const m of this.m) m.count = 0; }
 }

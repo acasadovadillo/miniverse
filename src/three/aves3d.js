@@ -3,6 +3,7 @@
 // about 2 m); a parrot flock is macaws (scarlet, blue and yellow wings, a long tail) or amazons (green, a red wing patch).
 // A grey heron (standing, about 0.95 m; in flight its neck drawn in and its legs trailing) and a griffon vulture (buff, a
 // white ruff, dark flight feathers, a span of about 2.6 m; on the ground its wings folded along its back).
+// What an eagle carries off (aves2.js load: a rabbit or a fish) hangs from its claws, the same shapes as the live ones'.
 // LOD: past CULL not drawn; past FLAP the wings hold still. Matrices composed in reused objects: no allocation per frame.
 import * as THREE from 'three';
 import { mergeParts, paint } from './geo.js';
@@ -106,12 +107,19 @@ function vultureWingGeo() {
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), EW = new THREE.Euler(), SH = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1), FOLD = new THREE.Vector3(0.42, 1, 0.5), EF = new THREE.Euler(0, 0, 0, 'YXZ');
 const HS = 6, HF = 7, HW = 8, VB = 9, VW = 10;   // (the heron's standing and flying bodies and its wing; the vulture's body and wing)
+// The prey in an eagle's claws: its mesh, and how it hangs under the bird (its back in the claws, limp, nose down; a fish
+// head first, a good one: twice those of the schools)
+const LOAD = { rabbit: 11, fish: 12 }, PREY_FAR = 160;
+const HANG = { rabbit: new THREE.Matrix4().compose(new THREE.Vector3(0, -0.32, -0.12), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0, 0)), new THREE.Vector3(1, 1, 1)),
+  fish: new THREE.Matrix4().compose(new THREE.Vector3(0, -0.17, -0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0, 0)), new THREE.Vector3(2.2, 2.2, 2.2)) };
 
 export class Aves3D {
-  constructor(group, mat) {
+  // rabbit, fish: those shapes (fauna3d.js, sealife3d.js)
+  constructor(group, mat, rabbit, fish) {
     const mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; group.add(m); return m; };
     this.m = [mk(eagleGeo(), CAP.eagle), mk(eagleWingGeo(), CAP.eagle * 2), mk(parrotGeo(0), CAP.parrot), mk(parrotWingGeo(0), CAP.parrot * 2), mk(parrotGeo(1), CAP.parrot), mk(parrotWingGeo(1), CAP.parrot * 2),
-      mk(heronStandGeo(), CAP.heron), mk(heronFlyGeo(), CAP.heron), mk(heronWingGeo(), CAP.heron * 2), mk(vultureGeo(), CAP.vulture), mk(vultureWingGeo(), CAP.vulture * 2)];
+      mk(heronStandGeo(), CAP.heron), mk(heronFlyGeo(), CAP.heron), mk(heronWingGeo(), CAP.heron * 2), mk(vultureGeo(), CAP.vulture), mk(vultureWingGeo(), CAP.vulture * 2),
+      mk(rabbit, CAP.eagle), mk(fish, CAP.eagle)];
     this.n = this.m.map(() => 0);
   }
   has(kind) { return kind === 'eagle' || kind === 'parrot' || kind === 'heron' || kind === 'vulture'; }
@@ -127,6 +135,8 @@ export class Aves3D {
     const h = eagle ? a.z + ground + Math.min(1, a.z / 8) * (a.base - ground) : ground + a.z;
     P.set(x, eagle ? Math.max(ground + 0.15, h) : h, a.y); E.set(-a.pitch, a.yaw, a.roll || 0); Q.setFromEuler(E);
     body.setMatrixAt(this.n[bi]++, M.compose(P, Q, ONE));
+    const li = a.load && d < PREY_FAR ? LOAD[a.load] : 0;
+    if (li) this.m[li].setMatrixAt(this.n[li]++, W.multiplyMatrices(M, HANG[a.load]));
     if (a.st === 'sit') return;   // (perched: its wings folded, part of the body)
     let beat;
     if (eagle) beat = d > FLAP || !a.flap ? 0.1 - a.sweep * 0.15 : Math.sin(a.wing) * 0.55 + 0.1;

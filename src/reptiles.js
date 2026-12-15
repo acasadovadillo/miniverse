@@ -41,11 +41,11 @@ export const REPTILES = {
     fear: 3, creep: 1.2, walk: 0.15, run: 1.6, runTo: [1, 2.5], rest: [4, 14], r: 0.05, gait: 6, dive: true, call: [5, 15], callR: 30, callAt: [19, 7],
     hp: 1, game: true, drops: [], taken: 'reptiles.frog.taken', box: [0.1, 0.1] },
   //  · Ringed seals hauled out on the ice (or the snowy shore) beside open water: they lie still for long; startled, they
-  //    hump to the edge and slide in. A low moan or a snort now and then. swim: in the water it stays (Crawl.swim): v/dash/under,
+  //    hump to the edge and slide in, and now and then go in unhurried of their own accord (dip: how often, of its rests). A low moan or a snort now and then. swim: in the water it stays (Crawl.swim): v/dash/under,
   //    its speeds (m/s: at the top, scared, dived); deep: how far down it dives, sink: the least worth diving, least: the water it
   //    keeps to (m); stay/up/down: s in the water, at the top and under; fear/creep: as above, from the water; far: m from where it went in
   seal: { mode: 'crawl', biomes: [B.ICE, B.SNOW], shore: 5, hours: [0, 24], max: 3, group: [1, 3], near: [25, 50], gone: 90,
-    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true,
+    fear: 14, creep: 8, walk: 0.2, run: 1.3, runTo: [4, 8], rest: [20, 60], roam: [0.5, 1.5], r: 0.5, gait: 5, dive: true, snort: true, dip: 0.25,
     swim: { v: 0.7, dash: 2.2, under: 1.4, deep: 2.2, sink: 0.8, least: 0.45, stay: [60, 150], up: [8, 25], down: [5, 14], fear: 9, creep: 5, far: 25 }, call: [25, 70], callR: 50,
     hp: 6, game: true, drops: [['seal_meat', 1, 3], ['seal_blubber', 2, 4], ['piel', 1, 1], ['hueso', 1, 1]], taken: 'reptiles.seal.taken', box: [0.45, 0.42] },
   //  · An arctic fox, alone, on the ice and the snowy tundra: it trots about nosing the snow and lopes off if you come near.
@@ -121,20 +121,21 @@ export class Crawl {
     }
     if (a.st === 'rest') {
       if ((a.wait -= dt) > 0) return false;
+      if (K.dip && Math.random() < K.dip && this.toWater(a, K, true)) return false;   // (a seal off for a swim, nobody about)
       const ang = Math.random() * 6.28, r = within(K.roam || ROAM), x = wrapX(a.x + Math.cos(ang) * r), y = a.y + Math.sin(ang) * r;
       if (!F.free(x, y, K.r) || (K.shore && !this.shore(x, y, K.shore))) { a.wait = 1; return false; }
       a.st = 'walk'; a.tx = x; a.ty = y;
     }
-    const run = a.st === 'run', sp = run ? (a.slow ? K.walk * 1.6 : K.run) : K.walk, dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
+    const run = a.st === 'run', sp = run ? (a.slow ? K.walk * 1.6 : K.run) : a.wet ? K.walk * 2 : K.walk, dx = dxOf(a.tx, a.x), dy = a.ty - a.y, l = Math.hypot(dx, dy);
     a.ph += dt * sp * (K.gait || 14);
     if (run && (a.run -= dt) <= 0) { this.stop(a, K); return false; }
-    if (l < 0.08) { if (run) this.stop(a, K); else { a.st = 'rest'; a.wait = within(K.rest); } return false; }
+    if (l < 0.08) { if (run) this.stop(a, K); else { a.st = 'rest'; a.wet = 0; a.wait = within(K.rest); } return false; }
     const k = Math.min(1, sp * dt / l), nx = wrapX(a.x + dx * k), ny = a.y + dy * k;
     a.yaw = Math.atan2(dx, dy) + (K.sideways ? Math.PI / 2 : 0);   // (a crab goes sideways)
     const tile = Math.floor(nx) !== Math.floor(a.x) || Math.floor(ny) !== Math.floor(a.y);
     if (tile && !F.free(nx, ny, K.r)) {
-      if (run && a.wet && F.world.water(nx, ny)) { this.splash(a, p, K); if (!K.swim) return true; this.enter(a, nx, ny, K); return false; }   // (into the water: gone, or swimming)
-      if (run) this.stop(a, K); else { a.st = 'rest'; a.wait = within(K.rest); } return false; }
+      if (a.wet && F.world.water(nx, ny)) { this.splash(a, p, K); if (!K.swim) return true; this.enter(a, nx, ny, K, !run); return false; }   // (into the water: gone, or swimming)
+      if (run) this.stop(a, K); else { a.st = 'rest'; a.wet = 0; a.wait = within(K.rest); } return false; }
     a.x = nx; a.y = ny;
     return false;
   }
@@ -154,14 +155,15 @@ export class Crawl {
     }
     a.st = 'run'; a.slow = slow; a.wet = 0; a.run = r / (slow ? K.walk * 1.6 : K.run) + 0.5;
   }
-  // A diver's dash for the water near (frogs, seals): the nearest open water within its shore, false if there is none
-  toWater(a, K) {
-    const w = this.F.world, R = K.shore + (K.swim ? 4 : 0);   // (a swimmer: water deep enough to swim in)
+  // A diver's dash for the water near (frogs, seals): the nearest open water within its shore, false if there is none.
+  // calm: at its own pace (a walk), and only to water close by
+  toWater(a, K, calm = false) {
+    const w = this.F.world, R = K.shore + (K.swim && !calm ? 4 : 0);   // (a swimmer: water deep enough to swim in)
     for (let d = 1; d <= R; d++) for (let i = 0; i < 8; i++) {
       const ang = i * Math.PI / 4, x = wrapX(a.x + Math.cos(ang) * d), y = a.y + Math.sin(ang) * d;
       if (!w.water(x, y) || (K.swim && !this.sea(x, y, K.swim.least))) continue;
       a.tx = wrapX(a.x + Math.cos(ang) * (d + 1)); a.ty = a.y + Math.sin(ang) * (d + 1);
-      a.st = 'run'; a.slow = 0; a.wet = 1; a.run = (d + 1) / K.run + 1;
+      a.st = calm ? 'walk' : 'run'; a.slow = 0; a.wet = 1; a.run = (d + 1) / K.run + 1;
       return true;
     }
     return false;
@@ -170,10 +172,11 @@ export class Crawl {
   // The same record, marked sea: st 'swim' (at the top, only its back and head out: z 0, three/engine.js groundY being 0.3 m
   // under the water there), 'dive' (z down to -deep) and 'out' (making for a place to haul out, tx, ty). h: where it heads,
   // yaw following; wait: s to the next change; stay: s before it wants out; dep: the water's depth there (looked at per tile)
-  enter(a, x, y, K) {
+  // (calm: it went in of its own accord, unhurried)
+  enter(a, x, y, K, calm = false) {
     a.hx = a.x; a.hy = a.y;   // (the edge it left: it keeps near, and may come back out there)
     a.x = x; a.y = y; a.sea = 1; a.st = 'swim'; a.slow = a.wet = a.z = a.pitch = a.look = a.blow = a.wake = 0;
-    a.h = a.yaw; a.sp = K.run; a.fast = 4; a.wait = within([1.5, 4]); a.stay = within(K.swim.stay); a.dep = this.F.world.waterDepth(x, y);
+    a.h = a.yaw; a.sp = calm ? K.swim.v : K.run; a.fast = calm ? 0 : 4; a.wait = within([1.5, 4]); a.stay = within(K.swim.stay); a.dep = this.F.world.waterDepth(x, y);
   }
   // Whether it can swim at (x, y): open water of the world's (not dug, nothing built over it) at least so deep
   sea(x, y, least) {
