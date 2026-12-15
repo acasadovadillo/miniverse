@@ -21,7 +21,7 @@ import { extraTiles, LONG, BED_BACK, HEARTH_BACK, GLOW, LIGHT, front, SIDE, rugR
 import { feedModel, compostModel } from '../soil.js';
 import { scarecrowModel } from '../pests.js';
 import { troughModel } from '../troughs.js';
-import { solidsOf, hull, placeBoxes, bounds, aabb, sat, hitsCircle, distTo, obb, dirOf, sideOf, SOLIDS } from './fit.js';
+import { solidsOf, hull, placeBoxes, bounds, aabb, sat, hitsCircle, distTo, obb, dirOf, sideOf, SOLIDS, CANOPY } from './fit.js';
 import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-items.js';
 import { Gore } from '../quality.js';
 import { wallRuns, WINDOW_Z, T } from '../art/build.js';
@@ -1757,6 +1757,7 @@ export class Overworld {
     // (nor inside a well's mouth, where its boxes leave room: it would float over the water, and over the hole once it goes)
     if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.wellAt(x, y))) return res(false, 'Ahí está el pozo');
     if ([[w.x, w.y], [b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].some(([x, y]) => this.towerOf(Math.floor(x), Math.floor(y)))) return res(false, tr('why.watchtower.here'));
+    if (id === 'fuel_station' && this.canopyCuts(ox, oy, a)) return res(false, tr('build.why.canopy_roof'));
     if (id === 'candelabro' && !this.roofAt(Math.floor(w.x), Math.floor(w.y))) return res(false, 'Se cuelga del techo: solo dentro de casa');
     const t0 = [Math.floor(w.x), Math.floor(w.y)], tilled = (x, y) => this.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK))?.tilled[`${x},${y}`] !== undefined;
     if (tilled(...t0)) return res(false, 'Ahí no: es tierra labrada');
@@ -1765,6 +1766,16 @@ export class Overworld {
     tiles.sort((p, r) => Math.hypot(p[0] + 0.5 - w.x, p[1] + 0.5 - w.y) - Math.hypot(r[0] + 0.5 - w.x, r[1] + 0.5 - w.y));
     anchor = tiles.find(([x, y]) => !this.at(layer, x, y) && (rug || !this.pieceAt(x, y)) && !tilled(x, y)) || null;
     return anchor ? res(true, null) : res(false, 'Ahí no cabe');
+  }
+  // Would a petrol station's canopy (its pump at (ox, oy), turned a) cut into a roof? Any roofed tile under it, or within EAVE of
+  // its edge (a roof hangs out over its walls)
+  canopyCuts(ox, oy, a) {
+    const EAVE = 0.5, [ux, uy] = sideOf(a), [vx, vy] = dirOf(a), x1 = CANOPY.x + EAVE, z0 = CANOPY.z0 - EAVE, z1 = CANOPY.z1 + EAVE, nx = Math.ceil(2 * x1 / 0.7), nz = Math.ceil((z1 - z0) / 0.7);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const lx = -x1 + 2 * x1 * i / nx, lz = z0 + (z1 - z0) * j / nz;
+      if (this.roofAt(Math.floor(ox + ux * lx + vx * lz), Math.floor(oy + uy * lx + vy * lz))) return true;
+    }
+    return false;
   }
   // El pozo no va libre: ocupa justo la casilla apuntada, que tiene que estar cavada con la pala WELL_DOWN bloques o más
   // (el hoyo es el pozo: su forro de piedra baja hasta el fondo y su losa lo tapa por arriba). Se gira de cuarto en

@@ -7152,5 +7152,6 @@
  "handlamp.filled": "{item} filled: about {h} h of oil",
  "map.bounty": "Bounty · {name}, last seen here",
  "map.card.bounty": "Somewhere around here, says Ramiro",
- "map.legend.bounty": "Bounty"
+ "map.legend.bounty": "Bounty",
+ "build.why.canopy_roof": "The canopy would cut into a roof: move it away from the house"
 }

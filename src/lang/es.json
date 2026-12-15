@@ -7503,5 +7503,6 @@
  "handlamp.filled": "{item}: aceite para unas {h} h",
  "map.bounty": "Recompensa · {name}, visto por aquí",
  "map.card.bounty": "Por esta zona, según Ramiro",
- "map.legend.bounty": "Recompensa"
+ "map.legend.bounty": "Recompensa",
+ "build.why.canopy_roof": "La marquesina cortaría un tejado: apártala de la casa"
 }
