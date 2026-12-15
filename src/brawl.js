@@ -40,7 +40,7 @@ import { keyLabel } from './keymap.js';
 import { t, tList, formatMessage } from './i18n.js';
 import { EVENT } from './senses.js';
 import { ZONAS, HEAD_K, DAZE, ARM_K, WEAK_S, LIMP_K, LIMP_S, BROKEN_LEG_K, NPC_MEND_S, KO_BREAK, RIGHT_ONLY, zoneOf, breakChance, woundZone } from './bodyzones.js';
-import { STRIKES, SOUND, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_AT, DOWN_MISS, SERIES, SERIES_TOOL, LEFT_POUND, landS, travel, WIND, REC, REC_HIT, AIM_COS, KB_T, KB_PER_M, KB_WALL, KB_LOOSE, kbOf, kbAt } from './strikes.js';
+import { STRIKES, SOUND, NPC_KICK, STEP_IN, UPRIGHT, LUNGE, LUNGE_V, MISS, DOWN_START, DOWN_AT, DOWN_MISS, SERIES, SERIES_TOOL, LEFT_POUND, landS, travel, WIND, REC, REC_HIT, AIM_COS, KB_T, KB_PER_M, KB_WALL, KB_LOOSE, kbOf, kbAt } from './strikes.js';
 
 // m: the farthest (centre to centre) a blow is ever begun from: a jab with the step in at somebody fleeing. Who can be hit,
 // and from how far, by the strike: strikes.js (STRIKES reach, STEP_IN, LUNGE), startOf
@@ -119,11 +119,26 @@ const groundK = n => (ZONAS ? Math.max(0.25, Math.min(1, n / GROUND_FULL)) : 1);
 const strikeOf = k => (typeof k === 'string' && own(STRIKES, k) ? k : 'punch');
 // A body zone as another game sends it (bodyzones.js; an older one sends none: null, and it is chosen here)
 const ZONE_SET = new Set(['head', 'torso', 'arm', 'leg']);
+// The broken limbs of a save or another game (Brawl.bones), whole and within their limits: id → { arm, leg, until }
+const sideIn = s => (s === 0 || s === 1 ? s : -1);
+function cleanBones(v) {
+  const out = new Map(), now = Date.now() / 1000;
+  if (!v || typeof v !== 'object') return out;
+  for (const id in v) {
+    const b = v[id];
+    if (!own(PEOPLE, id) || !Array.isArray(b) || !(b[2] > now)) continue;
+    const arm = sideIn(b[0]), leg = sideIn(b[1]);
+    if (arm >= 0 || leg >= 0) out.set(id, { arm, leg, until: Math.min(b[2], now + NPC_MEND_S) });
+  }
+  return out;
+}
+const BONE_HOLD = 20;   // s one broken here waits to be in the world's record
+const bonePose = L => ({ arm: L.arm, fore: true, leg: L.leg, lk: L.leg >= 0 ? 0.8 : 0 });   // (actors.js woundBones)
 const zoneIn = z => (ZONAS && ZONE_SET.has(z) ? z : null);
 
 export class Brawl {
   constructor(game) { this.game = game; this.reset(); }
-  reset() {
+  reset(save = null) {
     this.hp = HP; this.lastHurt = -1e9; this.gapT = 0; this.stanceUntil = -1e9; this.side = 0; this.lastAt = -1e9; this.early = 0; this.queued = null;
     this.npcs = new Map();    // id → what this game does with that neighbour: { n, st: 'fight' | 'flee' | 'ko' | 'up' | 'stand', hp, t, ... }
     this.remote = new Map();  // id → where another game says that neighbour is: { x, y, yaw, run, st, dn, until }
@@ -132,8 +147,38 @@ export class Brawl {
     this.sore = new Map();    // id → { hp, at, gave }: a fight that ended a moment ago (plan B11)
     this.watch = [];          // neighbours looking at a fight: { n, e: the one hit, until, back: they back off }
     this.slowUntil = 0;       // performance.now() ms: a knock-out's slow motion (game.js slowScale)
-    if (this.limbs) for (const L of this.limbs.values()) if (L.e.woundPose?.fore) L.e.woundPose = null;   // (nobody left held or limping)
-    this.limbs = new Map();   // id → a neighbour's broken limb while it mends: { e, arm, leg: side or -1, until: real s } (bodyzones.js)
+    if (this.limbs) for (const L of this.limbs.values()) if (L.e?.woundPose?.fore) L.e.woundPose = null;   // (nobody left held or limping)
+    this.limbs = new Map();   // id → a neighbour's broken limb while it mends: { e: null till drawn, arm, leg: side or -1, until: real s, at: game s it broke here } (bodyzones.js)
+    this.limbT = 0;
+    this.rawBones = save?.npcBones;   // (with ?zonas=0 nothing is broken: kept as it came)
+    if (ZONAS) for (const [id, B] of cleanBones(this.rawBones)) this.limbs.set(id, { e: null, ...B, at: -1e9 });
+  }
+  save(out) { const B = this.bones(); if (B) out.npcBones = B; }
+  // The neighbours' broken limbs still mending, as they are saved and shared (livesync.js npcBones): { id: [arm, leg, until] }
+  // (arm, leg: the side, 0 right, 1 left, or -1; until: real s). Only theirs: a stranger's is this game's alone
+  bones() {
+    if (!ZONAS) return this.rawBones ?? null;
+    const out = {}, now = Date.now() / 1000;
+    for (const [id, L] of this.limbs) if (own(PEOPLE, id) && L.until > now) out[id] = [L.arm, L.leg, Math.round(L.until)];
+    return out;
+  }
+  // (a guest) The world's record from whoever runs it: one broken here a moment ago, not in it yet, stays
+  shareBones(v) {
+    if (!ZONAS) { this.rawBones = v; return; }
+    const B = cleanBones(v);
+    for (const [id, L] of this.limbs) if (own(PEOPLE, id) && !B.has(id) && this.game.time - L.at > BONE_HOLD) { if (L.e?.woundPose?.fore) L.e.woundPose = null; this.limbs.delete(id); }
+    for (const [id, b] of B) this.addBone(id, b);
+  }
+  // One broken in another game ('bw' lb), or in the world's record: added to what is known of them, drawn by the next look (update)
+  addBone(id, { arm, leg, until }) {
+    const L = this.limbs.get(id);
+    if (!L) this.limbs.set(id, { e: null, arm, leg, until, at: -1e9 });
+    else {
+      if (L.arm === arm && L.leg === leg && L.until >= until - 1) return;
+      if (L.arm < 0) L.arm = arm; if (L.leg < 0) L.leg = leg;
+      L.until = Math.max(L.until, until);
+      if (L.e?.woundPose?.fore) L.e.woundPose = null;
+    }
     this.limbT = 0;
   }
   get p() { return this.game.player; }
@@ -457,14 +502,15 @@ export class Brawl {
     if (Math.random() < breakChance(zone, n, down)) this.breakNpc(F, zone);
   }
   // A neighbour's arm or leg broken: drawn held or limped on (actors.js woundBones) until it mends, NPC_MEND_S real s
-  // (this game's only, not saved)
+  // (a neighbour's saved and shared, bones; the rest, this game's only)
   breakNpc(F, limb) {
     const e = F.n, side = Math.random() < 0.5 ? 0 : 1;
     let L = this.limbs.get(F.id);
-    if (!L) { L = { e, arm: -1, leg: -1, until: 0 }; this.limbs.set(F.id, L); }
+    if (!L) { L = { e, arm: -1, leg: -1, until: 0, at: 0 }; this.limbs.set(F.id, L); }
     if (limb === 'arm') { if (L.arm >= 0) return; L.arm = side; } else { if (L.leg >= 0) return; L.leg = side; }
-    L.until = Date.now() / 1000 + NPC_MEND_S;
-    e.woundPose = { arm: L.arm, fore: true, leg: L.leg, lk: L.leg >= 0 ? 0.8 : 0 };
+    L.until = Date.now() / 1000 + NPC_MEND_S; L.at = this.game.time; L.e = e;
+    e.woundPose = bonePose(L);
+    if (own(PEOPLE, F.id)) { this.send({ a: 'lb', id: F.id, arm: L.arm, leg: L.leg, u: Math.round(L.until) }); this.game.onSave?.(); }
     Audio.noiseHit(1400, 0.05, 0.35);
     this.game.gather?.float?.(t(limb === 'arm' ? 'zones.broke_arm_them' : 'zones.broke_leg_them', { name: PEOPLE[F.id]?.name || e.name || '' }), '#ffb0a0');
   }
@@ -676,8 +722,8 @@ export class Brawl {
       if (d > near + BACK) F.punchT = Math.max(F.punchT, 0.35);
       const k = !busy && !F.kb && !(F.stun > 0) && !(F.rec > 0) && F.punchT <= 0 && !p.down && !away && sees ? this.nextOf(F, d) : null;
       if (k) {
-        F.wind = WIND; F.k = k; F.si = (F.si ?? -1) + 1; F.aim = [dx / d, dy / d]; F.punchT = rnd(NPC.every);
-        g.social?.emote(n, 'windup', { local: true }); if (n.emote?.k === 'windup') n.emote.arm = STRIKES[k].arm;
+        F.wind = WIND; F.k = k; F.kick = undefined; if (k !== 'kick') F.si = (F.si ?? -1) + 1; F.aim = [dx / d, dy / d]; F.punchT = rnd(NPC.every);
+        g.social?.emote(n, 'windup', { local: true }); if (n.emote?.k === 'windup') n.emote.arm = STRIKES[k].arm ?? undefined;
         F.emK = 'windup'; this.grunt(n, 0.7);
         this.sendNpc(F, true);
       }
@@ -709,7 +755,10 @@ export class Brawl {
   }
   // A neighbour's next strike (their series, as yours: strikes.js; a hired hand's hammer in the right hand, only the left's),
   // or null when not even the jab reaches with its step in
+  // (now and then a kick, as yours, with both legs whole and one not limping: rolled once for each blow. Nobody in a fight is a child)
   nextOf(F, d) {
+    F.kick ??= ZONAS && Math.random() < NPC_KICK;
+    if (F.kick && this.legK(F) === 1 && d < this.reachOf(F.n, 'kick') + STEP_IN) return 'kick';
     const A = this.limbs.get(F.id)?.arm ?? -1, L = A === 1 ? RIGHT_ONLY : F.n.tool || A === 0 ? SERIES_TOOL : SERIES, k = L[((F.si ?? -1) + 1) % L.length];   // (a broken arm: the other's, bodyzones.js)
     return d < this.reachOf(F.n, k) + STEP_IN ? k : d < this.reachOf(F.n, L[0]) + STEP_IN ? L[0] : null;
   }
@@ -893,12 +942,14 @@ export class Brawl {
     const yaw = Math.atan2(n.dir?.[0] ?? 0, n.dir?.[1] ?? 1), D = n.down;
     if (!own(PEOPLE, F.id)) return;   // (a stranger's fight is this game's only: the others do not have that body)
     // (dn's fifth: 1, dead; a game from before reads a knock-out)
-    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined, wa: now && F.emK === 'windup' && STRIKES[F.k] ? STRIKES[F.k].arm : undefined });
+    this.send({ a: 'npc', id: F.id, x: r2(n.x), y: r2(n.y), yaw: r2(yaw), run: n.gait > 0 ? 1 : undefined, st: end ? 'end' : F.st, dn: D ? [D.seq, r2(D.v[0]), r2(D.v[1]), r2(D.v[2]), ...(D.kind === 'dead' ? [1] : [])] : undefined, em: now && F.emK ? F.emK : undefined, wa: now && F.emK === 'windup' && STRIKES[F.k] ? STRIKES[F.k].arm ?? undefined : undefined });
     if (now) F.emK = null;
   }
   // A 'bw' from another player (live.js)
   heard(conn, peer, m) {
     const g = this.game, p = this.p;
+    // (a neighbour's limb broken in their fight: noted wherever this player is, and by the world's server, which saves it)
+    if (m.a === 'lb') { if (peer?.id && ZONAS && typeof m.id === 'string') for (const [id, b] of cleanBones({ [m.id]: [m.arm, m.leg, m.u] })) this.addBone(id, b); return; }
     if (!peer?.id || g.scene !== g.world || (!p && !Profile.server)) return;
     // (the world's server only takes where the neighbours are and how they lie: it runs the law, law.js constable)
     if (Profile.server && m.a !== 'npc') return;
@@ -912,7 +963,7 @@ export class Brawl {
       this.remote.set(m.id, { x: m.x, y: m.y, yaw: m.yaw, run: !!m.run, st: m.st, dn, until: g.time + (m.st === 'end' ? 0.05 : REMOTE_S) });
       if (m.st === 'dead') g.deaths?.expect(m.id);   // (dead here too from now, until the world's record says so: deaths.js)
       if (m.id === 'nilo') { n.down = dn; n.fight = m.st === 'fight'; }
-      if (typeof m.em === 'string' && ['punch', 'hook', 'stagger', 'cross', 'windup', 'pound', 'flinch'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
+      if (typeof m.em === 'string' && ['punch', 'hook', 'stagger', 'cross', 'windup', 'pound', 'flinch', 'kick'].includes(m.em)) g.social?.emote(n, m.em, { local: true });
       // (the warning drawn with the hand that will throw, wa: 0 right, 1 left; a game from before sends none: the right)
       if (m.em === 'windup' && (m.wa === 0 || m.wa === 1) && n.emote?.k === 'windup') n.emote.arm = m.wa;
       return;
@@ -965,7 +1016,12 @@ export class Brawl {
     if (this.limbs.size && (this.limbT -= dt) <= 0) {
       this.limbT = 2;
       const now = Date.now() / 1000;
-      for (const [id, L] of this.limbs) if (now > L.until) { if (L.e.woundPose?.fore) L.e.woundPose = null; this.limbs.delete(id); }
+      for (const [id, L] of this.limbs) {
+        if (now > L.until) { if (L.e?.woundPose?.fore) L.e.woundPose = null; this.limbs.delete(id); continue; }
+        // (from a save or another game: drawn on their body once it is here)
+        if (!L.e && own(PEOPLE, id)) L.e = (id === 'nilo' ? g.world?.nilo : g.neighbors?.people?.find(q => q.id === id)) || null;
+        if (L.e && !L.e.woundPose) L.e.woundPose = bonePose(L);
+      }
     }
     p.fight = this.stance;
     if (this.watch.length) this.look(dt);

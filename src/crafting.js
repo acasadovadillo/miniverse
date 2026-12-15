@@ -130,6 +130,8 @@ export class Crafting {
     const inv = this.game.inv;
     if (!this.known.has(r.id)) return 'Todavía no conoces esta receta';
     if (!this.stationsNear()[r.station]) return `Tienes que estar junto a: ${STATIONS[r.station].name.toLowerCase()}`;
+    const no = r.licence ? this.game.firearms?.craftWhy() : '';   // (guns and ammunition: the weapons licence, firearms.js)
+    if (no) return no;
     const missing = !inv.infinite && r.ins.find(([id, n]) => this.have(id, r) < n);
     if (missing) return `Te falta ${ITEMS[missing[0]].name.toLowerCase()}`;
     if (inv.room(r.out) < r.n && !r.ins.some(([id, n]) => inv.count(id, r.ok || plain) === n)) return 'No te cabe: no llevas sitio libre';

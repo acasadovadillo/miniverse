@@ -29,6 +29,7 @@ import { hud } from './ui/hud.js';
 import { keys, HOLD_X } from './input.js';
 import { EVENT } from './senses.js';
 import { bestKnife, KNIVES_ON } from './knives.js';
+import { workUses, harvestMat, bodyMat } from './toolwear.js';
 
 // The trees that leave a log when felled (cactus and bushes, as before)
 const LOG_TREES = new Set(['oak', 'pine', 'snowPine', 'fruit', 'pear', 'cherry', 'swampTree', 'palm']);
@@ -46,7 +47,8 @@ const SAY_RUN = 10;            // seconds between two "too loaded to run"
 const MINE_FIRST = 3;          // seconds a felled log or a hunted carcass is only for whoever got it (as the drops: live.js)
 const OLD_WARN_AFTER = 2.5;    // seconds of play with the world in sight before the notice of an old game carrying too much
 const GUT_S = 6, GUT_AWAY = 0.35;   // s it takes to gut a carcass (with the bare hands: a knife carried, less, knives.js); moving this far from where you began leaves it
-const KNIFE_WEAR = 2;                // uses a knife wears gutting a carcass (butchering one: 1)
+const KNIFE_WEAR = 2;                // uses a knife wears gutting a carcass (butchering one: 1); by its hide and size, toolwear.js workUses
+const GUT_KG = 30;                   // kg of the carcass that takes those
 const BUTCHER_HAND_S = 1.5;          // s of X held to butcher one with the bare hands (a knife carried: HOLD_X, and one more piece of meat; knives.js)
 const PICK_KEEP = 60;          // (seconds a note of who got it stays in its chunk: older ones go when another is written)
 const HANDS_SLOW = 0.85;       // the speed with a thing that goes in no bag in the hands (a lamp, a rug, a picture)
@@ -322,6 +324,7 @@ export class Carry {
     this.gutting = null;     // ({ k, tile, o, sc, x, y, t, beat, need }: gutting one, see gut)
     this.owner = null;       // (the player it belongs to: a new game does not get the last one's)
     this.splits = new Map(); // the axe blows each log on the ground has had
+    this.woods = new Map();  // tile → the tree a log came from, felled in this session (its wood: hard or soft on the axe)
     this.saidAt = -1e9; this.rotAt = 0; this.oldWarn = false; this.oldWarnIn = 0; this.level = 0; this.shownKg = 0; this.shownUntil = 0; this.runSaidAt = -1e9; this.runWas = false;
   }
   // On with the weight inventory in this game (the default; not with ?inventario=casillas)
@@ -366,7 +369,7 @@ export class Carry {
   }
   reset(save) {
     const g = this.game, inv = g.inv, saved = inv.armsSaved;
-    this.held = null; this.day = null; this.cq = null; this.gutting = null; this.owner = g.player; this.splits.clear(); this.saidAt = -1e9;
+    this.held = null; this.day = null; this.cq = null; this.gutting = null; this.owner = g.player; this.splits.clear(); this.woods.clear(); this.saidAt = -1e9;
     if (g.player) { g.player.carrying = null; g.player.armsBusy = null; g.player.pushing = null; }
     inv.armsFull = false;
     if (inv.weight) inv.armsItem = null;
@@ -688,7 +691,7 @@ export class Carry {
     if (P) P[String(at)] = now;
     if (G.sc === g.world) { const c = v => Math.floor(v / CHUNK); g.world.touch(c(G.tile[0]), c(G.tile[1])); if (c(at[0]) !== c(G.tile[0]) || c(at[1]) !== c(G.tile[1])) g.world.note(c(at[0]), c(at[1])); } else G.sc.touched?.();
     g.body?.butchered();
-    this.knifeWear(G.need < GUT_S ? KNIFE_WEAR : 0);
+    this.knifeWear(G.need < GUT_S ? KNIFE_WEAR : 0, G.o.placed);
     Audio.noiseHit(180, 0.2, 0.35);
     const s = starsOf(r, now), why = s < 3 ? whyOf(r, now) : '';
     g.gather.float(`${starText(s)} ${t(`hunt.quality.${s}`)}${why ? ` · ${t(`hunt.quality.why.${why}`)}` : ''}`, '#ffe08a');
@@ -723,13 +726,15 @@ export class Carry {
     g.huntcode?.used(cq);   // (a clean kill, used: huntcode.js)
     g.gather.chips(o.x, o.y, 'dirt', 14);
     g.body?.butchered();
-    this.knifeWear(1);
+    this.knifeWear(1, o.placed);
     Audio.noiseHit(180, 0.2, 0.35);
     g.onSave?.();
   }
   // The knife carried wears n uses with the field's work (knives.js; none carried, or ?cuchillos=0: nothing)
-  knifeWear(n) {
-    const g = this.game;
+  // (id: the carcass, its hide and its size: a cow blunts it more than a goat)
+  knifeWear(n, id) {
+    const g = this.game, B = BULKY[id];
+    if (n && B?.prey) n = workUses(n, bodyMat(B.prey), B.kg / GUT_KG);
     for (let i = 0; i < n; i++) { const k = bestKnife(g.inv); if (!k) return; g.gather.wearOut(k.slot); }
   }
   // Q (only Q: E always does what it says, never drops it): put it down in front, or on the tile the cursor points at if
@@ -807,7 +812,7 @@ export class Carry {
   }
   // A big thing gone from a tile: its day, its axe blows and who got it
   forget(tile) {
-    this.setDay(tile, null); this.setCq(tile, null); this.splits.delete(String(tile));
+    this.setDay(tile, null); this.setCq(tile, null); this.splits.delete(String(tile)); this.woods.delete(String(tile));
     const P = this.picks(tile, false);
     if (P) delete P[String(tile)];
   }
@@ -870,6 +875,7 @@ export class Carry {
     if (!tile) return false;
     this.markMine(tile);
     sc.place(...tile, 'log', Math.abs(dx) > Math.abs(dy) ? 0 : 1);
+    this.woods.set(String(tile), o.kind);
     const rest = rule.drops.filter(([id]) => id !== 'madera');
     if (rest.length) g.gather.spawnDrops(o, { ...rule, drops: rest });
     return true;
@@ -923,12 +929,12 @@ export class Carry {
   // (the log still lying there: not split or taken meanwhile)
   chop(o, slot) {
     const g = this.game, k = String(o.tile), raw = g.scene.at?.('placed', ...o.tile);
-    if (!raw || String(raw).split('@')[0] !== 'log' || !g.gather.spend('hacha', slot)) return;
+    if (!raw || String(raw).split('@')[0] !== 'log' || !g.gather.spend('hacha', slot, harvestMat(this.woods.get(k)) || 'softwood')) return;   // (oak wears the edge more than pine; not known, one use)
     const n = (this.splits.get(k) || 0) + 1;
     g.gather.chips(o.x, o.y, 'wood');
     Audio.chop();
     if (n < SPLIT_HITS) { this.splits.set(k, n); return; }
-    this.splits.delete(k);
+    this.splits.delete(k); this.woods.delete(k);
     if (g.scene.unplace(o) === false) return;
     // (the felling skill's extra, rolled here: the log does not keep it)
     g.gather.spawnDrops(o, { drops: BULKY.log.field.map(([m, q]) => [m, q, q]) }, Math.random() < (g.skills?.bonus('tala') || 0));

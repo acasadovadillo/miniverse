@@ -20,6 +20,7 @@ import { t } from './i18n.js';
 import { talkOptions } from './talk.js';
 import { dirOf8 } from './lookout.js';
 import { Lasso } from './lasso.js';
+import { bestKnife } from './knives.js';
 
 export const BAND = 320;                  // m: the grid of the bands' places
 export const WH = {
@@ -213,6 +214,24 @@ export class WildHorses {
     el.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:min(340px,70vw);padding:10px 12px;background:rgba(20,16,12,.72);border-radius:10px;color:#f4ecd8;font:600 14px system-ui;text-align:center;z-index:40;pointer-events:none';
     el.innerHTML = `<div>${t('wh.hold')}</div><div style="position:relative;height:16px;margin:8px 0 6px;border-radius:8px;background:linear-gradient(90deg,#a33 0,#a33 12%,#c9a23a 12%,#c9a23a 28%,#4a8a3a 28%,#4a8a3a 72%,#c9a23a 72%,#c9a23a 88%,#a33 88%)"><div class="m" style="position:absolute;top:-3px;width:6px;height:22px;margin-left:-3px;background:#fff;border-radius:3px;left:50%"></div></div><div style="height:5px;border-radius:3px;background:#0006"><div class="f" style="height:100%;width:0;background:#e8d8a8;border-radius:3px"></div></div>`;
     document.body.appendChild(el);
+  }
+  // The knife carried cuts the rope it is worked on (X held: game.js nearest), giving it up: off it goes with a length of it round
+  // its neck, the rope lost, and trusting you no less. The act, or null (no knife)
+  cutAct() {
+    const T = this.tame;
+    if (!T || !bestKnife(this.game.inv)) return null;
+    return (T.cut ||= { text: t('wh.hold'), run: () => {}, alt: { text: t('wh.cut'), hold: 0.6, run: () => this.cutRope() } });
+  }
+  cutRope() {
+    const g = this.game, T = this.tame, k = bestKnife(g.inv);
+    if (!T || !k) return;
+    this.stopTame();
+    if (!g.inv.infinite && g.inv.count(T.rope)) g.inv.remove(T.rope, 1);
+    g.gather.wearOut(k.slot);
+    Audio.noiseHit(420, 0.08, 0.15);
+    g.gather.float(t('wh.was_cut'), '#fff3c0');
+    for (const o of this.bands.get(T.a.band)?.list || [T.a]) this.bolt(o);
+    g.onSave?.();
   }
   stopTame() { this.el?.remove(); this.el = null; this.tame = null; }
   work(dt) {

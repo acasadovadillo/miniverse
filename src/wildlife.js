@@ -969,7 +969,7 @@ export class Wildlife {
   hurtPlayer(q, dmg, w) {
     const g = this.game;
     if (q.gm !== 'survival') return;
-    if (!q.me) { g.live?.order?.(q.conn, { t: 'hurt', dmg, x: r2(w.x), y: r2(w.y), fl: 1 }); return; }
+    if (!q.me) { g.live?.order?.(q.conn, { t: 'hurt', dmg, x: r2(w.x), y: r2(w.y), fl: 1, k: w.type }); return; }
     const C = g.combat;
     if (!C || C.invuln > 0) return;
     C.hitAbove(dmg, w);

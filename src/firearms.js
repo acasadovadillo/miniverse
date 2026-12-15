@@ -17,7 +17,7 @@
 // (three/gunshop3d.js), is Bruno's gun shop (economy.js SHOPS.gunsmith): it sells only to who holds the weapons licence (once
 // the law office issues them, law.js counts) and never to a child. Per player: what is loaded is kept in save.firearms
 // ({ rifle: n, shotgun: n }); nothing of the world changes.
-//   firearms.press() (gather.js use), firearms.reload(), firearms.target(p, held, def), firearms.counterAction(o, pick) (game.js)
+//   firearms.press() (gather.js use), firearms.reload(), firearms.reloadKey() (R: main.js rotate), firearms.craftWhy() (crafting.js), firearms.target(p, held, def), firearms.counterAction(o, pick) (game.js)
 // What is seen of a shot (?armas=0: none of it): shots counts them (three/fx.js: the muzzle flash, a borrowed light and a puff
 // of smoke at the gun's tip), camKick the camera's kick up (three/engine.js, easing back; off with the camera shake setting)
 // and aimK the gun raised to the shoulder (three/actors.js hold) while the button is held and a moment after a shot
@@ -29,6 +29,7 @@ import { PREY, zoneOf } from './hunt.js';
 import { distOf, nearX, wrapX, WATER_Y } from './world/planet.js';
 import { aimCenter } from './camera.js';
 import { keys } from './input.js';
+import { keyLabel } from './keymap.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 
@@ -86,7 +87,7 @@ export class Firearms {
     const n = this.loaded[G.k], a = this.ammo(G), have = a === Infinity ? '∞' : a;
     if (this.reloading) return { tile: null, ok: true, label: t('guns.reloading', { n, mag: G.mag }) };
     if (!n) return { tile: null, ok: !!a, label: a ? t('guns.reload', { have }) : t('guns.no_ammo') };
-    return { tile: null, ok: true, label: t('guns.fire', { n, mag: G.mag, have }) };
+    return { tile: null, ok: true, label: n < G.mag && a ? t('guns.fire_reload', { n, mag: G.mag, have, key: keyLabel('KeyR') }) : t('guns.fire', { n, mag: G.mag, have }) };
   }
   // The button with a gun in the hand (gather.js use)
   press() {
@@ -104,6 +105,21 @@ export class Firearms {
     this.reloading = { k: G.k, t: 0 };
     Audio.clink();
     return true;
+  }
+  // R with a gun in the hand (main.js rotate, not in build mode): load it now, also half empty. Whether the key was the gun's
+  reloadKey() {
+    const g = this.game, p = g.player, G = this.gun();
+    if (!G || !p) return false;
+    if (g.mode !== 'play' || g.busy || hud.dialogOpen || p.pose || p.swim || this.reloading || this.loaded[G.k] >= G.mag) return true;
+    if (this.isChild()) { g.gather.float(t('guns.child'), '#ffb0a0'); Audio.error(); return true; }
+    if (!this.reload()) { Audio.tick?.(); g.gather.float(t('guns.no_ammo'), '#ffb0a0'); }
+    return true;
+  }
+  // Why a gun or its ammunition cannot be made at the anvil ('': it can; recipes.js licence): as at Bruno's counter
+  craftWhy() {
+    if (this.isChild()) return t('guns.child');
+    const g = this.game, L = g.licences;
+    return L?.counts && !L.has('weapons') && !g.admin && g.gamemode !== 'creative' ? t('guns.craft_licence') : '';
   }
   update(dt) {
     if (!this.on) return;

@@ -759,6 +759,7 @@ export class Game {
     const sc = this.scene;
     if (this.vehicles?.seat) return this.vehicles.seatAction();   // (in a vehicle: E gets out, vehicles.js)
     if (p.pose) return { text: t('pose.stand_up'), run: () => this.rest.stand() };
+    const cut = this.wildhorses?.tame && this.wildhorses.cutAct(); if (cut) return cut;   // (a wild horse on the rope: X held, cut it)
     if (this.fuelPump.run) return this.fuelPump.action(null, null);   // (pumping: E stops it, whatever is aimed at: fuelpump.js)
     if (this.barrow.pushing) return this.barrow.pushAction();   // (the hands on the wheelbarrow: barrow.js)
     if (this.cart.rec) return this.cart.driveAction();   // (on a cart's bench: a door, a neighbour, or getting down; cart.js)

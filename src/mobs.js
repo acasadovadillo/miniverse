@@ -161,7 +161,7 @@ export class Mobs {
       m.cool = 1.5;
       const dmg = Math.max(0.5, def.dmg * diff.dmg * 1.5);
       if (t.me) { if (g.combat.invuln <= 0) g.combat.hit(dmg, m); }
-      else g.live.order(t.conn, { t: 'hurt', dmg, x: r2(m.x), y: r2(m.y) });
+      else g.live.order(t.conn, { t: 'hurt', dmg, x: r2(m.x), y: r2(m.y), k: m.type });
     }
   }
   // (guards) Wakes one up; and the lures sounding now: thrown rattles on the ground, for LURE_S from when this game saw them land

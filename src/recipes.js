@@ -316,6 +316,15 @@ RECIPES.push(R('yunque', 'hammer', 1, [['lingote_hierro', 1], ['tablas', 1]]));
 if (!apagada('cuchillos')) RECIPES.push(R('yunque', 'hunting_knife', 1, [['lingote_hierro', 1], ['tablas', 1]]), R('yunque', 'kitchen_knife', 1, [['lingote_hierro', 1], ['tablas', 1]]));
 // The gun counter (firearms.js), at the workbench: a glass case on an oak counter, an iron rack behind (?armas=0: not listed)
 if (!apagada('armas')) RECIPES.push(R('banco', 'gun_counter', 1, [['tablas', 10], ['lingote_hierro', 2], ['glass', 2]]));
+// The guns and their ammunition (firearms.js), at the anvil: barrels and a lock of iron with copper fittings on an oak stock
+// (the rifle, a leather sling), a little under the shop's price in metal; the cases of copper, the powder of charcoal and
+// salts, the shells wadded with fibre. licence: only with the weapons licence (crafting.js problem), as at Bruno's counter
+if (!apagada('armas')) RECIPES.push(
+  R('yunque', 'hunting_rifle', 1, [['lingote_hierro', 8], ['lingote_cobre', 2], ['tablas', 3], ['cuero', 1]], { licence: 'weapons' }),
+  R('yunque', 'shotgun', 1, [['lingote_hierro', 6], ['lingote_cobre', 2], ['tablas', 3]], { licence: 'weapons' }),
+  R('yunque', 'rifle_cartridge', 20, [['lingote_cobre', 1], ['carbon', 2], ['salt', 1]], { licence: 'weapons' }),
+  R('yunque', 'shotgun_shell', 20, [['lingote_cobre', 1], ['carbon', 1], ['salt', 1], ['fibra', 4]], { licence: 'weapons' }),
+);
 // The clothes counter (clothesshop.js), at the workbench: an oak counter, an iron rail for the hanging clothes and cloth for the
 // dress form (?tiendaropa=0: not listed)
 if (!apagada('tiendaropa')) RECIPES.push(R('banco', 'clothes_counter', 1, [['tablas', 10], ['lingote_hierro', 1], ['tela', 2]]));

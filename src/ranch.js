@@ -1341,13 +1341,13 @@ export class Ranch {
     if (!a.named && (!a.owner || mine)) return { text: `Ponerle nombre ${a.def.baby ? 'a la cría' : ''}`.trim(), run: () => this.name(a) };
     const grass = GRAZERS.has(a.type) ? `ha pastado ${Math.min(this.needOf(a), this.grazedOn(a))}/${this.needOf(a)}` : '';   // (lo que lleva hoy)
     if (def.ride) { const h = this.horseTalk(a); if (h) return h; }
-    if (a.ready) return { text: `${def.verb} (${a.name})`, run: () => this.collect(a) };
-    const LD = g.horselead;   // (tied with the lasso's rope: untied here, lasso.js)
-    if (!def.ride && a.tie && LD && !LD.off && LD.mayHold(a)) return { text: tr('horse.menu.untie_name', { name: a.name }), run: () => LD.untie(a) };
+    const LD = g.horselead, cut = LD?.cutAct(a) || null;   // (tied with the lasso's rope: untied here, lasso.js; with the knife in the hand, cut)
+    if (a.ready) return { text: `${def.verb} (${a.name})`, run: () => this.collect(a), alt: cut };
+    if (!def.ride && a.tie && LD && !LD.off && LD.mayHold(a)) return { text: tr('horse.menu.untie_name', { name: a.name }), run: () => LD.untie(a), alt: cut };
     const food = this.loveFood(a);
-    if (food) return { text: `Darle ${ITEMS[food].name.toLowerCase()} a ${a.name} (para que tenga una cría)`, run: () => this.court(a, food) };
+    if (food) return { text: `Darle ${ITEMS[food].name.toLowerCase()} a ${a.name} (para que tenga una cría)`, run: () => this.court(a, food), alt: cut };
     const whose = a.owner && !mine ? `, de ${g.live.nameOf?.(a.owner) || 'otra persona'}` : '';
-    const sit = def.pet && mine ? { text: a.sit ? 'Que se levante' : 'Que se siente', run: () => this.toggleSit(a) } : null;   // (el perro y el gato propios)
+    const sit = def.pet && mine ? { text: a.sit ? 'Que se levante' : 'Que se siente', run: () => this.toggleSit(a) } : cut;   // (el perro y el gato propios)
     if (mine && g.huntcode?.canSearch(a)) return { text: tr('dog.search_opt', { name: a.name }), run: () => g.huntcode.startSearch(a), alt: sit };   // (a trail locked: «Search!», huntcode.js)
     if (a.petDay !== this.today) return { text: `Acariciar a ${a.name}${whose}${grass ? ` (${grass})` : ''}`, run: () => this.pet(a), alt: sit };
     // (si han comido esta mañana y, los que pastan, lo que llevan hoy, que es lo que cuenta para mañana)
@@ -1422,7 +1422,7 @@ export class Ranch {
     const H = this.game.horse, g = this.game;
     if (H?.ours(a)) {
       const bits = [a.young && tr('horse.foal'), GRAZERS.has(a.type) && tr('horse.grazed', { g: Math.min(this.needOf(a), this.grazedOn(a)), max: this.needOf(a) }), a.tie && !this.game.horselead?.off && tr('horse.tied_short')].filter(Boolean).join(' · ');
-      const alt = a.bags ? { text: tr('horse.alt_bags'), run: () => g.saddlebags?.open(a) } : null;
+      const alt = g.horselead?.cutAct(a) || (a.bags ? { text: tr('horse.alt_bags'), run: () => g.saddlebags?.open(a) } : null);   // (the knife in the hand: its rope cut, horselead.js)
       return { text: `${tr('horse.prompt', { name: a.name, hearts: horseHearts(a.love) })}${bits ? ` (${bits})` : ''}`, run: () => this.horseMenu(a), alt, rideRun: this.young(a) ? null : () => this.mount(a), rideText: tr('horse.ride') };
     }
     if (!H || H.off) return null;

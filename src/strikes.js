@@ -22,6 +22,8 @@ export const STRIKES = {
   // arm: arm null. Low, onto somebody on the ground: actors.js EMOTES kick)
   kick: { dur: 0.75, hit: 0.42, arm: null, reach: 0.98, push: 0.45, amp: 0.8, dmg: 0.7 },
 };
+// The chance a neighbour's blow is a kick (brawl.js nextOf)
+export const NPC_KICK = 0.12;
 // × a blow on the ground thrown with the left fist because the right arm is broken (brawl.js strikeAt)
 export const LEFT_POUND = 0.6;
 export const SOUND = { punch: [210, 0.07, 0.45], cross: [170, 0.10, 0.6], hook: [150, 0.10, 0.6], pound: [120, 0.14, 0.6], kick: [130, 0.12, 0.6] };
