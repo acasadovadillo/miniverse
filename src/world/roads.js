@@ -132,7 +132,7 @@ export function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track, vi
         if (st[kk] & 4) continue;
         const sl = Math.abs(h[kk] - hk) / len;
         if (sl > limit) continue;
-        const v = 1 + (track ? 5 : 11) * sl * sl + (sl > 0.2 ? (sl - 0.2) * (track ? 5 : 14) : 0), m = biomeK(b[kk]) * (0.82 + 0.36 * vnoise(X(a) * 0.017, Y(c) * 0.017, S.seed + 8801)) + (u[kk] > -0.9 ? 1.1 : 0), cost = len * v * m;
+        const v = 1 + (track ? 5 : 11) * sl * sl + (sl > 0.2 ? (sl - 0.2) * (track ? 5 : 14) : 0) + (via && sl > 0.28 ? (sl - 0.28) * 45 : 0), m = biomeK(b[kk]) * (0.82 + 0.36 * vnoise(X(a) * 0.017, Y(c) * 0.017, S.seed + 8801)) + (u[kk] > -0.9 ? 1.1 : 0), cost = len * v * m;
         if (g[k] + cost >= g[kk] - 1e-6) continue;
         // (near water, also between the two: a stream may be narrower than the lattice)
         // (mid: the four ways of a point that have been looked at, by their lower end: 1 dry, 2 wet)
@@ -175,6 +175,8 @@ export function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track, vi
   const q = goalAt.get(end); out.push([q[0], q[1], true]);
   return { pts: out, bridges };
 }
+// Is the bank at (x, y) a step up or down from a bridge whose deck stands by the water's level up? (a river falls along its way: the bank's own water may stand higher or lower)
+const offDeck = (S, x, y, up) => { const h = S.height(x, y) - up; return h > 0.45 || h < -0.3; };
 // Across the water from (x, y) along a direction of the lattice: { n: lattice steps to the far side, c: where the middle of the bridge
 // goes (tiles from here), L: how long it is, w: how wide the water }, or null
 function span(S, x, y, di, dj) {
@@ -188,8 +190,9 @@ function span(S, x, y, di, dj) {
   if (t0 < 0 || t1 < 0 || t1 - t0 > BRIDGE_MAX) return null;
   const w = t1 - t0, L = w <= 2 ? 5 : w <= 4 ? 7 : w <= 6 ? 9 : 11, c = Math.round((t0 + t1 - 1) / 2), e = L / 2 + 0.3, n = Math.max(2, Math.ceil((c + e + 1.2) / G - 1e-6));
   if (c - e < 1.2 - 1e-6 || n > 3) return null;
+  const up = Math.max(0, waterLift(x + di * c, y + dj * c));
   // (its banks: dry and low, at the middle and at both sides, and nothing else to cross on the way)
-  for (const z of [c - e, c - e - 1.2, c + e, c + e + 1.2]) for (const s of [-1.3, 0, 1.3]) { const px = x + di * z - dj * s, py = y + dj * z + di * s; if (S.wet(px, py) || S.height(px, py) - Math.max(0, waterLift(px, py)) > 0.45) return null; }
+  for (const z of [c - e, c - e - 1.2, c + e, c + e + 1.2]) for (const s of [-1.3, 0, 1.3]) { const px = x + di * z - dj * s, py = y + dj * z + di * s; if (S.wet(px, py) || offDeck(S, px, py, up)) return null; }
   for (let t = Math.ceil(c + e); t < n * G; t++) if (at(t)) return null;
   for (const s of [-1.4, 1.4]) { let k = 0; for (let t = t0 - 2; t < t1 + 2; t++) if (S.wet(x + di * t - dj * s, y + dj * t + di * s)) k++; if (!k || k > BRIDGE_MAX) return null; }
   return { n, c, L, w, di, dj };
@@ -658,8 +661,9 @@ export class Roads {
     for (const side of [0, 1, -1, 2, -2]) for (const along of [0, 1, -1, 2, -2]) for (const L of [5, 7]) {
       const bx = cx + sx * along - sy * side, by = cy + sy * along + sx * side, e = L / 2 + 0.3;
       if (!S.wet(bx, by) || (x ? Math.abs(by - (P[a][1] + P[z][1]) / 2) > 4 : Math.abs(bx - (P[a][0] + P[z][0]) / 2) > 4)) continue;
+      const up = Math.max(0, waterLift(bx, by));
       let ok = true, n = 0;
-      for (const m of [e, e + 1, -e, -e - 1]) for (const s of [-1.3, 0, 1.3]) { const px = bx + sx * m - sy * s, py = by + sy * m + sx * s; if (ok && (S.wet(px, py) || S.height(px, py) - Math.max(0, waterLift(px, py)) > 0.45)) ok = false; }
+      for (const m of [e, e + 1, -e, -e - 1]) for (const s of [-1.3, 0, 1.3]) { const px = bx + sx * m - sy * s, py = by + sy * m + sx * s; if (ok && (S.wet(px, py) || offDeck(S, px, py, up))) ok = false; }
       if (!ok) continue;
       for (let m = -Math.floor(L / 2); m <= L / 2; m++) if (S.wet(bx + sx * m, by + sy * m)) n++;
       const r = L / 2 + 1, from = [bx - sx * r, by - sy * r], to = [bx + sx * r, by + sy * r];

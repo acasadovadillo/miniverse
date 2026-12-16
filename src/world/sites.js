@@ -15,7 +15,7 @@ import { CENTER } from './village.js';
 import { wrapIndex, wrapX, dxOf, distOf, inPlanet, W as PLANET_W } from './planet.js';
 import { houseSize } from './blueprints.js';
 import { TOWER_HEIGHTS } from './tower.js';
-import { hamletIn, HAMLET_CELL, HOME_WORLD } from './placed.js';
+import { hamletIn, HAMLET_CELL, HOME_WORLD, CRAG } from './placed.js';
 import { offTowns } from './towns.js';
 import { waterLift } from './rivers.js';
 import { keptLand, keptTag } from './keptland.js';
@@ -63,8 +63,9 @@ const minorOf = b => (MINOR ||= {
   [B.BEACH]: [['manantial', 0.1]],
 })[b] || [];
 // On the real coast by the village, long and straight, nothing would put a great place: its lighthouse and its coast tower, by hand (a
-// cell of the great ones → its kind and its tile)
-const BY_HAND = { '0,0': ['faro', 635.5, 740.5], '1,-1': ['torre', 1046.5, -153.5] };
+// cell of the great ones → its kind and its tile). And a mine where the plain starts to rise, as the next one is 8 km off in the hills;
+// and one old temple, as this land has no desert, where the rest of them would be
+const BY_HAND = { '0,0': ['faro', 635.5, 740.5], '1,-1': ['torre', 1046.5, -153.5], '-2,-2': ['mina', -1703.5, -1079.5], '-3,-1': ['templo', -2535.5, -423.5] };
 // Its landmarks (hunt finds these same ones, in some seconds of the idle time: tools/places.mjs says so if it is no longer true)
 export const HOME_HITOS = { '-14,5': 'majada', '13,22': 'roble', '-146,-57': 'santuario', '39,46': 'faro', '-295,-99': 'atalaya', '-32,14': { kind: 'hito', x: -508.5, y: 229.5, key: '-32,14', id: 716434, z: 0, snow: false, yaw: 1.5707963267948966, len: 9, biome: 1 } };
 const DIR8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
@@ -350,6 +351,8 @@ export class Sites {
 
   // A cave: at the foot of a slope of rock or snow that rises behind it (to the north: its mouth looks south)
   cave(T, ix, iy, force) {
+    // (the nearest to the village, in an outcrop of its own: placed.js CRAG)
+    if (this.seed === HOME_WORLD && Math.floor(CRAG.x / CHUNK / T.cell) === ix && Math.floor(CRAG.y / CHUNK / T.cell) === iy) return this.site('cave', ix, iy, 'cueva', CRAG.x, CRAG.y);
     if (!force && this.roll(ix, iy, 9201) >= T.chance) return null;
     let best = null, br = 3;
     for (let j = T.margin; j < T.cell - T.margin; j++) for (let i = T.margin; i < T.cell - T.margin; i++) for (let k = 0; k < 3; k++) {
@@ -397,7 +400,7 @@ export class Sites {
   minorSpot(kind, list) {
     const by = (f, ok) => list.filter(ok).sort((a, b) => f(b) - f(a) || a.y - b.y || a.x - b.x);
     const flat = (p, d, r = 4) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([i, j]) => { const h = this.height(p.x + i, p.y + j); return h > -0.1 && Math.abs(h - p.h) < d; });
-    if (kind === 'barco') return by(p => p.r, p => p.b === B.BEACH).slice(0, 5).find(p => this.sea(p.x, p.y, 12) > 0 && flat(p, 1.2, 3) && this.dryRound(p.x, p.y, 3)) || null;
+    if (kind === 'barco') return by(p => p.r, p => p.b === B.BEACH).slice(0, 5).find(p => this.sea(p.x, p.y, this.seed === HOME_WORLD ? 26 : 12) > 0 && flat(p, 1.2, 3) && this.dryRound(p.x, p.y, 3)) || null;
     if (kind === 'campamento') return by(p => p.water + p.r * 0.2, p => GREEN(p.b) && (p.water > 0 || this.seed === HOME_WORLD) && p.u < -0.5).slice(0, 8).find(p => flat(p, 0.7) && this.dryRound(p.x, p.y, 5) && (p.water <= 0 || this.wetWithin(p.x, p.y, 30))) || null;   // (by the water if there is any: it is a dry land)
     if (kind === 'manantial') return by(p => p.water - p.h * 0.2, p => p.b !== B.BEACH && p.u > -6)[0] || null;
     if (kind === 'arbol') return by(p => p.r, p => p.b === B.MEADOW || p.b === B.FOREST || p.b === B.PINES || p.b === B.SWAMP)[0] || null;

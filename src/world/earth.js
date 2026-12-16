@@ -14,7 +14,7 @@ import { CENTER } from './village.js';
 import { B } from './biomes.js';
 import { GRID, COAST } from './earthdata.js';
 import { riverRaw, valley, hillsBy } from './rivers.js';
-import { terrace } from './placed.js';
+import { terrace, cragAt, CRAG } from './placed.js';
 
 // The real height at (x, y), metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
@@ -138,6 +138,7 @@ export function climate(x, y, seed, out = {}) {
   // (rock: the limestone that shows on the high ground, in patches)
   out.K = (blur(x, y, 0.0062, seed + 600) * (0.55 + 0.35 * g) + 0.13 * smoothstep(90, 300, H)) * f;
   if (out.G > 0) out.K = Math.max(out.K, out.G * 0.95);
+  { const k = cragAt(x, y, true); if (k > 0) out.K = Math.max(out.K, k * 0.95); }
   if (isle) out.K = Math.max(out.K, 0.66 + 0.1 * vnoise(x * 0.02, y * 0.02, seed + 1553));
   out.P = 0.5;
   out.f = f;
@@ -159,7 +160,7 @@ export function reliefOf(c, u, x, y, seed) {
   // (the land comes out of the sea slowly, with the beach's low bank; and it is level at the village, whose streets stand at 0)
   h = Math.max(0, h) * smoothstep(0, 320, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
   h *= smoothstep(0, 0.6, c.f) * smoothstep(40, 420, Math.hypot(x - CENTER.x, y - CENTER.y));
-  return terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y);
+  return terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y) + cragAt(x, y) * CRAG.h;
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));
@@ -214,10 +215,11 @@ export function treeAt(tx, ty, b, seed) {
   const { d, H, r: river, isle } = look(tx + 0.5, ty + 0.5, seed), r = ihash(tx, ty, seed + 1531), r2 = ihash(tx, ty, seed + 1533);
   if (isle) return b === B.ROCKY && r < 0.05 ? 'boulder' : '';
   if (b === B.ROCKY) return r < 0.05 ? 'boulder' : r < 0.085 && (!river || river.d > river.bed) && H < 1600 ? 'pine' : '';
+  if (river && river.hw > 0.5 && river.d < river.hw + 1.4) return '';   // (by the water, not in it)
   if (river && river.hw > 0.5 && river.d < river.bed + 16) return r < 0.15 ? (r2 < 0.6 ? 'swampTree' : 'oak') : '';
   // (the woods, open as dry ones are, with denser and barer patches)
   if (b === B.PINES || b === B.FOREST) {
-    if (r >= 0.21 * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)) * (1 - 0.85 * smoothstep(1400, 1650, H))) return '';
+    if (r >= 0.165 * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)) * (1 - 0.85 * smoothstep(1400, 1650, H))) return '';
     const holm = vnoise(tx * 0.0065, ty * 0.0065, seed + 1534) > 0.6;
     return r2 < (H > 1000 ? 0.94 : holm ? 0.16 : d < 2500 ? 0.86 : 0.74) ? 'pine' : 'oak';
   }

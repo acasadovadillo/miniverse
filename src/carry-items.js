@@ -302,7 +302,7 @@ export const randomId = () => { let s = ''; for (let i = 0; i < 8; i++) s += 'ab
 //   turn from the shafts (rad: they hold it, so the turns are wide); DEEP: the water it does not go into; UP and DOWN: the
 //   steepest grade it is pulled up and let down; FREE_KG / DRAFT_KG: what it carries before it slows down (8 % each 100 kg)
 export const CART = {
-  ID: 'cart', STACKS: 24, LOADS: 4, DEEP: 0.6, UP: 0.35, DOWN: 0.45, FREE_KG: 150, DRAFT_KG: 300, SLOW_100: 0.08,
+  ID: 'cart', STACKS: 24, LOADS: 4, DEEP: 0.6, UP: 0.35, DOWN: 0.45, ROAD: 0.65, FREE_KG: 150, DRAFT_KG: 300, SLOW_100: 0.08,
   HITCH: 2.15, MAXH: 0.44,
   WHEEL_R: 0.46, TRACK: 0.62,      // the wheels' radius and their middles (±x)
   HUB: 0.73,                       // the outer end of the hubs (±x): the cart's half width
