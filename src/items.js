@@ -209,6 +209,8 @@ Object.assign(ITEMS, {
   stagecoach: { place: 'furniture' },
   // (the barber's chair: tavern furniture, a seat like any other; Eusebio cuts hair in the tavern's, neighbors.js)
   barber_chair: { place: 'furniture' },
+  // (the tattooist's: a seat too; with a kit and ink, E on it tattoos yourself, tattooist.js)
+  tattoo_chair: { place: 'furniture' },
   // (the chapel's pew, for two: three/chapel3d.js)
   pew: { place: 'furniture' },
   // (a player's business, business.js: the counter, two tiles; the shelf, against a wall; the crate)
@@ -233,7 +235,7 @@ Object.assign(ITEMS, {
 defineNames({ cana: ITEMS.cana, cana_fibra: ITEMS.cana_fibra }, 'item', ['desc']);
 defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item');
 defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item', ['desc']);
-defineNames({ big_well: ITEMS.big_well, wheelbarrow: ITEMS.wheelbarrow, cart: ITEMS.cart, stagecoach: ITEMS.stagecoach,barber_chair: ITEMS.barber_chair, pew: ITEMS.pew, watchtower: ITEMS.watchtower, watchtower_tall: ITEMS.watchtower_tall, shop_counter: ITEMS.shop_counter, display_shelf: ITEMS.display_shelf, goods_crate: ITEMS.goods_crate, desk: ITEMS.desk, game_table: ITEMS.game_table, dice: ITEMS.dice, tile_box: ITEMS.tile_box, map_half_a: ITEMS.map_half_a, map_half_b: ITEMS.map_half_b, rattle: ITEMS.rattle, strongbox_open: ITEMS.strongbox_open }, 'item');
+defineNames({ big_well: ITEMS.big_well, wheelbarrow: ITEMS.wheelbarrow, cart: ITEMS.cart, stagecoach: ITEMS.stagecoach,barber_chair: ITEMS.barber_chair, tattoo_chair: ITEMS.tattoo_chair, pew: ITEMS.pew, watchtower: ITEMS.watchtower, watchtower_tall: ITEMS.watchtower_tall, shop_counter: ITEMS.shop_counter, display_shelf: ITEMS.display_shelf, goods_crate: ITEMS.goods_crate, desk: ITEMS.desk, game_table: ITEMS.game_table, dice: ITEMS.dice, tile_box: ITEMS.tile_box, map_half_a: ITEMS.map_half_a, map_half_b: ITEMS.map_half_b, rattle: ITEMS.rattle, strongbox_open: ITEMS.strongbox_open }, 'item');
 // (the saddlebags hold 12 stacks since Plan F, saddlebags.js: their description comes from the language files; with
 // ?alforjas=0 they keep 9, and the old text)
 if (!apagada('alforjas')) defineNames({ alforjas: ITEMS.alforjas }, 'item', ['desc']);
@@ -416,8 +418,12 @@ export const WEAR_SLOTS = [
 // The coats' slot (Plan E §3.1), over everything else, right after `encima`. Its label comes from the language files
 // (read when it is shown: wearSlotLabel); an older game does not know it and keeps what is worn there (keptEquip)
 WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'encima') + 1, 0, ['outer', 'Outer']);
+// (a scarf's, round the neck: after the head's two)
+WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'pelo') + 1, 0, ['cuello', 'Neck']);
 // Hung from the body, not clothes: the leather quiver across the back and the pouch on the belt (carry-items.js LEATHER)
 WEAR_SLOTS.push(['quiver', 'Quiver'], ['pouch', 'Belt pouch']);
+// A feast's costume, over all the clothes (costumes.js): one piece, with its mask or its hat
+WEAR_SLOTS.push(['costume', 'Costume']);
 export const wearSlotLabel = slot => (has(`wear.slot.${slot}`) ? t(`wear.slot.${slot}`) : WEAR_SLOTS.find(([k]) => k === slot)?.[1] ?? slot);
 Object.assign(ITEMS, {
   camisa: { name: 'Camisa', desc: 'De manga larga. Encima puede ir un chaleco o un delantal.', wear: 'torso', dye: '#3a5ab8' },
@@ -459,12 +465,35 @@ const GARMENT_ITEMS = {
   gloves: { wear: 'manos', dye: '#7a5434' },   // (S2: warm hands, bodytemp.js; drawn: mh/looks.js 'guantes')
   leather_apron: { wear: 'encima', dye: '#7a5232' },
   wolf_lined_coat: { wear: 'outer', dye: '#4e4a42' },   // (Plan R3-5: the wool coat lined with a wolf's hide)
+  // (cut by code from the others: three/mh/wardrobe.js)
+  rolled_shirt: { wear: 'torso', dye: '#7d93a6' },
+  wool_jumper: { wear: 'torso', dye: '#7a3b34' },
+  dress: { wear: 'torso', dye: '#5d7357' },
+  jeans: { wear: 'piernas', dye: '#3d536f' },
+  cargo_trousers: { wear: 'piernas', dye: '#6b6a4c' },
+  shorts: { wear: 'piernas', dye: '#a39270' },
+  long_skirt: { wear: 'piernas', dye: '#6a4236' },
+  dungarees: { wear: 'piernas', dye: '#46597a' },
+  denim_jacket: { wear: 'outer', dye: '#4a6488' },
+  leather_jacket: { wear: 'outer', dye: '#3a2a20' },
+  raincoat: { wear: 'outer', dye: '#b8922e' },
+  long_coat: { wear: 'outer', dye: '#4a443e' },
+  trainers: { wear: 'pies', dye: '#4f5d66' },
+  cap: { wear: 'cabeza', dye: '#44505c' },
+  scarf: { wear: 'cuello', dye: '#8c3f38' },
 };
 Object.assign(ITEMS, GARMENT_ITEMS);
 // (phase 4 of the weight inventory: an empty sack; filled with 40 at the water mill or the silo it is a big thing, carry-items.js)
 ITEMS.grain_sack = { stack: 16 };
 defineNames({ grain_sack: ITEMS.grain_sack }, 'item');
 defineNames(GARMENT_ITEMS, 'item');
+// The costumes of the calendar's feasts (costumes.js; drawn: three/mh/costume.js). They neither warm nor tear
+const COSTUME_ITEMS = {
+  costume_ghost: { wear: 'costume', dye: '#e6e1d4' }, costume_scarecrow: { wear: 'costume', dye: '#8a5a3c' }, costume_witch: { wear: 'costume', dye: '#2c2636' }, costume_vampire: { wear: 'costume', dye: '#5e1c22' },
+  costume_pirate: { wear: 'costume', dye: '#8c2c28' }, costume_skeleton: { wear: 'costume', dye: '#e4dcc6' }, costume_animal: { wear: 'costume', dye: '#a8592c' }, costume_pumpkin: { wear: 'costume', dye: '#c8691e' },
+};
+Object.assign(ITEMS, COSTUME_ITEMS);
+defineNames(COSTUME_ITEMS, 'item');
 // What each garment does for the body (docs/planes/gta/PLAN-E-cuerpo-aspecto.md §3.1): warm (insulation points), rain
 // (0..1 rainproof share), shade (sun shade) and work (the share of the torso's dirt it takes). One source of truth, the
 // GARMENTS table of clothing.js (what body.js computes with); copied here only so the windows can say it (clothesText).
@@ -480,6 +509,8 @@ for (const [id, g] of Object.entries(GARMENTS)) {
 // ---------- The body (Plan E §2.3): soap. A bath or a scrub at the water with soap in the bag uses one (body.js). Its name
 // and description come from the language files ----------
 const BODY_ITEMS = { soap: {} };
+// The tattooist's kit, kept, and the pots of ink, one or two for each tattoo (tattooist.js)
+Object.assign(BODY_ITEMS, { tattoo_kit: { stack: 1 }, tattoo_ink: { stack: 10 } });
 // The health kit (plan S1, wounds.js): used from the health panel (key O) on a wound. Names from the language files
 Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
 Object.assign(ITEMS, BODY_ITEMS);

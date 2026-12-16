@@ -78,6 +78,7 @@ import { Hats } from './hats.js';
 import { Races } from './races.js';
 import { Shows } from './shows.js';
 import { StrangerJob } from './strangerjob.js';
+import { Tattooist, openOwnChair, canTattoo, hasKit } from './tattooist.js';
 import { Groups } from './groups.js';
 import { Legends } from './legends.js';
 import { Coach } from './coach.js';
@@ -146,6 +147,7 @@ import { Body } from './body.js';
 import { Pipes } from './pipes.js';
 import { Laundry } from './laundry.js';
 import { Remarks } from './remarks.js';
+import { Costumes } from './costumes.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
 import { CarReact } from './carreact.js';
@@ -328,6 +330,7 @@ export class Game {
     this.hats = this.addSystem(new Hats(this));   // (the hat comes off: src/hats.js)
     this.races = this.addSystem(new Races(this));   // (time trials from the board: src/races.js)
     this.shows = this.addSystem(new Shows(this));   // (shows in the plaza some nights: src/shows.js)
+    this.tattoo = this.addSystem(new Tattooist(this));       // (tattoos: the session, how they heal and the small trade: src/tattooist.js)
     this.stranger = this.addSystem(new StrangerJob(this));   // (a stranger's errand in parts: src/strangerjob.js)
     this.groups = this.addSystem(new Groups(this));   // (the village's groups and their liking: src/groups.js)
     this.legends = this.addSystem(new Legends(this));   // (Paco's word on the legendary animals: src/legends.js)
@@ -375,6 +378,7 @@ export class Game {
     this.live = this.addSystem(new Live(this));   // jugar juntos en directo
     this.social = this.addSystem(new Social(this));   // greeting and provoking people (Y or right click on someone)
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
+    this.costumes = this.addSystem(new Costumes(this));   // the neighbours dressed up on a feast's day (src/costumes.js)
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)
     this.law = this.addSystem(new Law(this));   // the law: crimes, bounties, the constable and the cell (src/law.js; after neighbors and barrow)
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
@@ -1035,6 +1039,7 @@ export class Game {
     if (STATIONS[o.placed]) return { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
+    if (o.placed === 'tattoo_chair') return { text: this.carry.dropFirst() || t(canTattoo(this) && hasKit(this) ? 'tattoo.act.self' : 'act.sit'), run: () => openOwnChair(this, o), alt: o.fixed ? null : pick };   // (your own, with a kit and ink: tattooist.js)
     if (o.placed === 'silla' || o.placed === 'taburete' || o.placed === 'sofa' || o.placed === 'sillon' || o.placed === 'barber_chair' || o.placed === 'pew' || o.placed === 'stone_bench') return { text: this.carry.dropFirst() || t('act.sit'), run: () => this.rest.sit(o), alt: o.fixed ? null : pick };
     // (the bathroom, Plan E §4.1: E on the tub takes a bath, body.js; E on the basin asks: wash, or the mirror as before,
     // ui/menus.js onBasin)

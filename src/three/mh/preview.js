@@ -105,6 +105,8 @@ export class MhPreview {
       body: [[0, h * 0.72, 4.9], [0, h * 0.52, 0]],
       face: [[0, eye + 0.02, 1.2], [0, eye - 0.05, 0]],
       close: [[0, eye + 0.01, 0.62], [0, eye - 0.04, 0]],
+      // (the tattooist's, ui/tattoorows.js viewOf: the upper body, the hands and forearms, the neck and the calves)
+      torso: [[0, h * 0.75, 1.75], [0, h * 0.74, 0]], hands: [[0, h * 0.6, 1.5], [0, h * 0.56, 0]], nape: [[0, eye - 0.04, 1.0], [0, eye - 0.1, 0]], legs: [[0, h * 0.3, 1.8], [0, h * 0.2, 0]],
     };
   }
   setKit() {}
@@ -140,7 +142,7 @@ export class MhPreview {
   // Straight to a shot and an angle, without easing (for pictures)
   snap(shot, angle = this.want) { this.shot = shot; this.want = this.angle = angle; this.frame(); const [p, a] = this.shots[shot], o = this.faceOff(); this.cam[0].set(...p).add(o); this.cam[1].set(...a).add(o); }
   // (near the head, the camera follows the face as the person turns: the face is a hand in front of the turning axis)
-  faceOff() { return this.shot === 'body' ? new THREE.Vector3() : new THREE.Vector3(Math.sin(this.angle) * 0.085, 0, (Math.cos(this.angle) - 1) * 0.085); }
+  faceOff() { return this.shot !== 'face' && this.shot !== 'close' ? new THREE.Vector3() : new THREE.Vector3(Math.sin(this.angle) * 0.085, 0, (Math.cos(this.angle) - 1) * 0.085); }
   // A portrait of a look (for the grid of heads): drawn in a corner of this canvas just before a frame, which then paints
   // over it, and copied out at once. done(canvas) gets it; a newer request for the same canvas replaces an older one
   portrait(look, done, w = 84, h = 100) {

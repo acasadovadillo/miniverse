@@ -41,6 +41,7 @@ export const KINDS = {
   fracture: { bleed: 0,   clot: 0,    heal: 14, slow: 0.5, floor: 0.3, pain: 0.9, load: 0.9, germ: 0,    treat: ['splint'] },
   frostbite: { bleed: 0,  clot: 0,    heal: 8,  slow: 0.7, floor: 0,   pain: 0.5, load: 0.6, germ: 0.2,  treat: ['bandage', 'disinfect'] },
   burn:     { bleed: 0,   clot: 0,    heal: 5,  slow: 0.6, floor: 0,   pain: 0.7, load: 0.8, germ: 0.3,  treat: ['bandage', 'disinfect'] },
+  tattoo:   { bleed: 0,   clot: 0,    heal: 2,  slow: 1,   floor: 0,   pain: 0.11, load: 0.1, germ: 0,   treat: [] },   // (a new tattoo, tattooist.js: sore, not a wound to hold)
 };
 // What each treatment uses
 export const TREAT_ITEM = { bandage: 'bandage', disinfect: 'disinfectant', stitch: 'suture_kit', splint: 'splint', poultice: 'poultice' };
@@ -238,7 +239,7 @@ export class Wounds {
   // ---- treating ----
   // The surgeon (talk.js 'treat'): what he would charge, and everything done at once: stitched, splinted, disinfected (an
   // infection cured), bandaged, and the blood helped back a little
-  surgeonCost() { return Math.round(this.list.reduce((t, w) => t + 10 + 40 * w.s * KINDS[w.k].load + 60 * (w.i || 0), 0)); }
+  surgeonCost() { return Math.round(this.list.reduce((t, w) => (w.k === 'tattoo' ? t : t + 10 + 40 * w.s * KINDS[w.k].load + 60 * (w.i || 0)), 0)); }
   surgeon() {
     const t = now();
     for (const w of this.list) {

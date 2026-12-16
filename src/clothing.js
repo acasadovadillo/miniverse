@@ -124,12 +124,29 @@ export const GARMENTS = {
   lined_boots: { warm: 1.5, slot: 'pies' },
   gloves: { warm: 1, slot: 'manos' },   // (S2: the only thing that keeps the hands warm, bodytemp.js)
   leather_apron: { warm: 0, work: 0.7, slot: 'encima' },
+  // more clothes (three/mh/wardrobe.js): the waxed raincoat keeps nearly all the rain off and little of the cold; a scarf warms
+  // the neck (slot cuello, bodytemp.js)
+  rolled_shirt: { warm: 0.7, slot: 'torso' },
+  wool_jumper: { warm: 2, slot: 'torso' },
+  dress: { warm: 1.5, slot: 'torso' },
+  jeans: { warm: 1, slot: 'piernas' },
+  cargo_trousers: { warm: 1, slot: 'piernas' },
+  shorts: { warm: 0.3, slot: 'piernas' },
+  long_skirt: { warm: 0.8, slot: 'piernas' },
+  dungarees: { warm: 1.2, work: 0.4, slot: 'piernas' },
+  denim_jacket: { warm: 1.5, slot: 'outer' },
+  leather_jacket: { warm: 2, rain: 0.5, slot: 'outer' },
+  raincoat: { warm: 1, rain: 0.9, slot: 'outer' },
+  long_coat: { warm: 3.5, rain: 0.35, slot: 'outer' },
+  trainers: { warm: 0.4, slot: 'pies' },
+  cap: { warm: 0.2, shade: 0.7, slot: 'cabeza' },
+  scarf: { warm: 1, slot: 'cuello' },
 };
 // The cuts a garment can be bought in (the fitting, ui/shop.js): kept on the stack as fit ('close' or 'loose'; none: normal), drawn
 // by the MakeHuman bodies (three/mh/person.js cutCloth). Only those whose cloth can move in or out on its own: the tunics have
 // a belt round them, the waistcoat and the aprons lie on what is under them, and the rest fits the hand, the foot or the head
 export const FITS = ['close', 'normal', 'loose'];
-export const FITTED = new Set(['camisa', 'linen_shirt', 'pantalon', 'wool_coat', 'sheepskin_jacket']);
+export const FITTED = new Set(['camisa', 'linen_shirt', 'pantalon', 'wool_coat', 'sheepskin_jacket', 'jeans', 'cargo_trousers']);
 // …for what is drawn (looks.js dressed): -1 close, 1 loose, 0 normal
 export const cutOf = it => (it?.fit && FITTED.has(it.id) ? (it.fit === 'loose' ? 1 : it.fit === 'close' ? -1 : 0) : 0);
 // Slots whose pieces never tear (hair accessories, the backpack, underwear)
@@ -150,7 +167,7 @@ export const TEAR_RATE = {
   hit: 0.6,                        // one random worn piece, once per hit taken
 };
 // Leather wears slower than cloth (× this on every source): the leather apron takes the work's wear and lasts
-export const TEAR_TOUGH = { leather_apron: 0.5, sheepskin_jacket: 0.6, wolf_lined_coat: 0.7, lined_boots: 0.6, botas: 0.6, gloves: 0.6 };
+export const TEAR_TOUGH = { leather_apron: 0.5, sheepskin_jacket: 0.6, wolf_lined_coat: 0.7, lined_boots: 0.6, botas: 0.6, gloves: 0.6, leather_jacket: 0.6, jeans: 0.7, dungarees: 0.6, cargo_trousers: 0.8, denim_jacket: 0.7 };
 export const tearStage = t => (!(t >= TEAR.worn) ? 0 : t < TEAR.torn ? 1 : 2);
 export const tearMul = t => (t >= TEAR.rags ? TEAR.ragsWarm : t >= TEAR.torn ? TEAR.tornWarm : 1);
 

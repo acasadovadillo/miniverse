@@ -156,7 +156,7 @@ if (vEyeR.w != 0.0) {
   sky = hemisphereLights[0].skyColor;
 #endif
   float far = smoothstep(3.5, 9.0, length(vViewPosition));
-  reflectedLight.directSpecular += sky * (1.5 - 0.9 * far) * pow(max(dot(normal, Hf), 0.0), ex) * open * mix(0.5, 1.0, eyeIris);
+  reflectedLight.directSpecular += sky * (1.15 - 0.6 * far) * pow(max(dot(normal, Hf), 0.0), ex) * open * mix(0.5, 1.0, eyeIris);
 #endif
 }`;
 
@@ -168,6 +168,8 @@ float lidWet = 0.0;
   float wr = length((wP - wE) / vec2(0.15, 0.062));
   lidWet = exp(-pow((wr - 0.86) / 0.1, 2.0)) * step(0.5, vZone.w);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94, 0.74, 0.72), lidWet * 0.45);
+  // (the photo's own shade round the eye, over the light's, read as dark rings: half of it)
+  diffuseColor.rgb /= mix(1.0, clamp(dl, 0.45, 1.0), 0.55 * (1.0 - smoothstep(1.3, 3.2, wr)) * step(0.5, vZone.w));
 }`;
 export const LID_ROUGH = `
 roughnessFactor = mix(roughnessFactor, 0.14, lidWet * 0.8);`;

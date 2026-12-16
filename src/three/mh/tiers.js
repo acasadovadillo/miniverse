@@ -8,15 +8,16 @@
 //   the near (light): the next biggest, and you from behind. The same body, but its sun shadow is cast by its low body (a
 //     stand-in on a layer only the shadow pass sees: some 25 thousand triangles and 5 draws less a person) and its
 //     hair's fur in fewer copies
-// Whoever is out of the camera's view takes no place (they stay at the middle level: they only cast a shadow).
+// Whoever is out of the camera's view takes no place (they stay at the middle level: they only cast a shadow), but it is
+// known who of them would be near (backPeople): turning round, they are from the first frame they come into view.
 // Not done, and why: the teeth are already left out while a mouth is shut and the game's eyes already have their glint
 // (batch 4, eyes.js), so no cornea; a close-up's own skin program (the pores' map and a second, sharp shine on the T) hung
 // the graphics card 4 times out of 4 as the camera swung round to a face on the owner's Iris Plus, and 0 of 6 without it, and
 // showed little; no fade between levels (a discard turns the early depth test off in every frame).
 // The hair's soft pass the plan took from the lighter ones is already gone for everybody in the game (batch 3, ingame.js
 // WORLD_DROP). Measured 2026-12-12 (headless, 1000x553, noon, best of 4 rounds): 5 near 15.7 ms before, balanced 14.4,
-// performance 13.4, quality 15.4; 20 people 18.8, 16.3, 15.4, 19.0; no hang in 7 runs. From your own eyes (fov 70) the
-// near level now ends at about 5 m (it was 8): the same size on the screen as at 7 m on the shoulder camera.
+// performance 13.4, quality 15.4; 20 people 18.8, 16.3, 15.4, 19.0; no hang in 7 runs. From your own eyes (fov 70) people
+// count bigger (FIRST_K): the near level reaches as far as on the shoulder camera, not 5 m; no more people for it.
 import * as THREE from 'three';
 import { apagada } from '../../opciones.js';
 
@@ -34,11 +35,12 @@ export const QUALITY = {
 };
 export const qualityOf = v => QUALITY[v] || QUALITY.balanced;
 // (CSS pixels of a PERSON_M tall person, [to come in, to stay]; in a small window counted as in one LOD_H tall. At 900 with the shoulder
-// camera, fov 55: near under 7 m and until 9, far from 28 to 32; from their own eyes, fov 70, near under 5.2)
+// camera, fov 55: near under 7 m and until 9, far from 28 to 32; from their own eyes, fov 70, FIRST_K: the same)
 const PERSON_M = 1.7, LOD_H = 900, NEAR_PX = [210, 163], FAR_PX = [52, 46], CLOSE_PX = [270, 240];
 const KEEP = 1.15;            // a near one counts this much bigger: two of a size do not swap places
 const FACE = [0.3, 0.15];     // the player's face to the camera: the cosine [to come in, to stay]
 export const levelScale = (pxK, h) => pxK * Math.max(1, LOD_H / Math.max(1, h)) * PERSON_M;   // (px of a person a metre away)
+export const FIRST_K = 1.35;
 export const CLOSE_RELIEF = 0.5;
 export const isNear = (px, now) => px > NEAR_PX[now === 0 ? 1 : 0];
 export const isMiddle = (px, now) => px > FAR_PX[now <= 1 && now >= 0 ? 1 : 0];
@@ -55,6 +57,15 @@ export function rankPeople(list, q, { partner = null, me = null, face = false } 
   const all = q.hero + q.near;
   if (has(me) && !out.has(me)) out.set(me, 1);   // (you are always whole)
   for (const [m] of L) { if (out.size >= all) break; if (!out.has(m)) out.set(m, 1); }
+  return out;
+}
+
+// Those out of view this frame who would be near if it turned to them: list, [model, px]. Returns a set (the biggest, as
+// many as may be near at once)
+export function backPeople(list, q, out = new Set()) {
+  out.clear();
+  list.sort((a, b) => b[1] - a[1]);
+  for (const [m, px] of list) { if (out.size >= q.hero + q.near || !isNear(px, 1)) break; out.add(m); }
   return out;
 }
 

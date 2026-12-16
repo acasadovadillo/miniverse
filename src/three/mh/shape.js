@@ -199,9 +199,9 @@ export function expressions(D, mh, ids = D.head.expr || []) {
 // A garment's vertices on the blended base: the point on its skin triangle (barycentric) plus its offset in that
 // triangle's own frame (its first edge, across it, its normal), so it follows and turns with the skin as the body changes
 export function fitGarment(D, v, name) {
-  const G = D.garments.get(name), d = garment(D, name);
+  const d = garment(D, name);
   if (!d) return null;
-  const n = G.nv, out = new Float32Array(n * 3);
+  const n = D.garments.get(name).nv, out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3;
     const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], vx = v[c] - v[a], vy = v[c + 1] - v[a + 1], vz = v[c + 2] - v[a + 2];

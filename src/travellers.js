@@ -327,6 +327,7 @@ export class Travellers {
       else if (k === 'catch') await this.sellCatch(T, e);
       else if (k === 'news') await this.news(T, e);
       else if (k === 'cargo') { const c = e.cargo; if (c) await talk.say(id, [this.pick(e, c.late ? 'traveller.cargo.late' : 'traveller.cargo', c)]); }
+      else if (k === 'tattoo') { const ok = g.tattoo.poke(e); await talk.say(id, [this.pick(e, ok ? 'traveller.tattoo.done' : 'traveller.cut')]); }
       else if (k === 'errand') await this.game.stranger.offer(T, e);
       if (talk.auto && ++T.rounds > 8) { talk.bye(T); return; }
     }
@@ -339,6 +340,7 @@ export class Travellers {
     if (e.type === 'fisher' && !this.bought.has(`${e.tid}:catch`)) { const c = this.catchOf(e); rows.push({ id: 'catch', text: t('traveller.opt.catch', { what: c.text, price: c.price }) }); }
     if (e.type === 'pilgrim') rows.push({ id: 'news', text: t('traveller.opt.news') });
     if ((e.type === 'pilgrim' || e.type === 'pedlar') && this.game.stranger?.canOffer()) rows.push({ id: 'errand', text: t('traveller.opt.errand') });   // (strangerjob.js)
+    { const o = this.game.tattoo?.offer(e); if (o) rows.push({ id: 'tattoo', text: t('traveller.opt.tattoo', { what: t(`tattoo.design.${o.x.design}`), price: o.price }) }); }   // (with a kit and ink on you: tattooist.js)
     rows.push({ id: 'road', text: t('traveller.opt.road') }, { id: 'bye', text: t('npc.opt.bye') });
     return rows;
   }

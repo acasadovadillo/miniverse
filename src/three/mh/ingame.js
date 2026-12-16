@@ -12,6 +12,7 @@
 // part, with the weights of what it is bound to (or, if not known, of the head).
 import * as THREE from 'three';
 import { loadMh, proxy, garment } from './data.js';
+import { isTailored } from './wardrobe.js';
 import { MhPerson, limitTextures } from './person.js';
 import { restPose, BONES, hasRig, baseSkin } from './rig.js';
 import { MH_ON } from './folk.js';
@@ -21,10 +22,12 @@ import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime, clothAt } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { skinOn, skinKey, fleshTone, lowSkin } from '../skinlook.js';
+import { inkAt } from './ink.js';
 import { fingersOf, chains, bend } from './fingers.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { IDLE } from '../idle.js';
 import { warmVariant } from '../warmup.js';
+import { DRAPE, paintAt } from './costume.js';
 import { HERO, heroOn, standIn, thinFur, CLOSE_RELIEF } from './tiers.js';
 
 // (batch 4: the teeth are left out while a still mouth is shut, so their program could first be wanted when a mouth opens,
@@ -62,6 +65,7 @@ const DROP = n => n === 'cornea' || n.startsWith('tongue') || n.startsWith('ownb
 // (P4's fur shells, ownshell:hair and ownshell:beard, near only: on the head bone like the cards, and their colour and
 // volume painted on the middle level, never their copies)
 const kindOf = n => (/^(garment|cloth):/.test(n) ? 'cloth' : /^((own)?hair(soft)?|ownshell):hair/.test(n) || /^(own)?hair(soft)?:/.test(n) ? 'hair' : /^own(beard(soft)?|shell):beard/.test(n) || /^ownbeard(soft)?:/.test(n) ? 'beard' : n.split(':')[0]);
+const isDrape = n => n.startsWith('garment:') && DRAPE.test(n.slice(8));
 const isShell = n => n.startsWith('ownshell:');
 const softPass = n => /soft:/.test(n);
 const FULL_FUR = new Set(['rizado', 'afro', 'rapado']);   // (the fur is the hair's whole shape: never in fewer copies, tiers.js)
@@ -187,6 +191,7 @@ function shapeFor(look, mh) {
 // ---- The middle distance's one material: the skin photo (young, of the sex) for the face's detail, times a colour per
 // vertex: the skin's tone, or a garment's or the hair's colour (lc.a: how much photo shows). Shared by everybody
 const LOW = new Map();
+const SHAVED_SKIN = 0.3;   // (how much of the skin shows through a head just shaved)
 const LOW_SKIN = 0.02;   // (the least lc.a of a vertex of skin: so little photo is none. 0, a garment's or the hair's)
 function lowMaterial(skinMat) {
   const key = skinMat.map?.uuid || 'none';
@@ -208,7 +213,7 @@ if (((vLc.a < -0.5 && vLc.a > -1.5) || vLc.a < -2.5) && !gl_FrontFacing) diffuse
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)
 #endif`);
     lowHairShader(sh);   // (the hair's strands and band of light, batch 3)
-    lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
+    lightPeople(sh, r, { occ: false, skin: [`clamp(vLc.a * ${(4 / LOW_SKIN).toFixed(1)}, 0.0, 1.0)`, 'material.diffuseColor'] });   // (the sky and the place; its occlusion is in lc: lowGeometry)
     if (heroOn() && skinOn()) lowSkin(sh, r, `smoothstep(0.0, ${LOW_SKIN}, vLc.a)`);   // (batch 6: no jump of colour from the near one)
   };
   m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey() + (heroOn() ? '-h' : '');
@@ -247,7 +252,7 @@ function grid(C) {
 
 // (as person.js: wide skirts and a heavy or strong body hold the arms out)
 function spreadOf(look, mh, fitted) {
-  const mc = mh?.macro || {}, skirt = fitted.some(f => f.name === 'tunica_larga' || f.name === 'abrigo') ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
+  const mc = mh?.macro || {}, skirt = fitted.some(f => /^(tunica_larga|abrigo|dress|long_skirt|raincoat|long_coat)$/.test(f.name)) ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
   return Math.max(0, Math.min(1.6, skirt + Math.max(0, (mc.weight || 0) + 0.6 * (mc.muscle || 0)) / 140));
 }
 // What a look builds once: the MakeHuman person in the rest pose, its parts' geometries with their skin weights (bone
@@ -267,7 +272,7 @@ class MhShape {
   }
   *build(look, mh) {
     const sex = (this.sex = look.sex === 'chico' ? 'chico' : 'chica');
-    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]); this.fullFur = FULL_FUR.has(HAIR_STYLE[look.hairStyle]);
+    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]); this.fullFur = FULL_FUR.has(HAIR_STYLE[look.hairStyle]); this.shaved = HAIR_STYLE[look.hairStyle] === 'rapado' ? SHAVED_SKIN * (1 - Math.min(3, Math.max(0, look.hairGrow | 0)) / 3) : 0;
     // (an old look's beard: true, a full one; only the expressions the game moves)
     const L = { ...look, mh, beard: look.beard === true ? 'completa' : look.beard };
     const mp = (this.mp = new MhPerson(D, L, { defer: true, expr: KEEP, restPose: (p, d, v, f, lt) => restPose(p, d, v, f, sex, spreadOf(look, mh, f), lt) }));
@@ -296,10 +301,12 @@ class MhShape {
       if (EYES && o.name === 'eyes') { const mid = gameEyes(g); if (mid) { this.eyeMid = mid; for (const m of [].concat(o.material)) gameEyeMaterial(m); } }
       const n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Float32Array(n * 4);
       const pname = o.name === 'body' ? null : o.name === 'eyes' ? 'high-poly' : o.name.slice(o.name.indexOf(':') + 1);
+      const ownSkin = g.userData.skin;   // (a costume's piece, with its own bones: costume.js)
       const pd = pname && rig.parts.get(pname), rm = pname && (proxy(D, pname) || garment(D, pname))?.rmap;
       for (let i = 0; i < n; i++) {
         if ((i & 2047) === 0 && late()) yield;
-        if (o.name === 'body') baseSkin(D, D.body.rmap[i], si, sw, i);
+        if (ownSkin) for (let k = 0; k < 4; k++) { si[i * 4 + k] = ownSkin.idx[i * 4 + k]; sw[i * 4 + k] = ownSkin.w[i * 4 + k]; }
+        else if (o.name === 'body') baseSkin(D, D.body.rmap[i], si, sw, i);
         else if (pd && rm && (rm.length === n || (o.name.startsWith('teeth') && i < rm.length))) { const j = rm[i]; for (let k = 0; k < 4; k++) { si[i * 4 + k] = pd.idx[j * 4 + k]; sw[i * 4 + k] = pd.w[j * 4 + k]; } }   // (what was added after them, the mouth's wall: on the head)
         else { si[i * 4] = BONES.indexOf('head'); sw[i * 4] = 1; }   // (a part not known: on the head)
       }
@@ -353,13 +360,13 @@ class MhShape {
   *underClothes(body, reach = 0.018) {
     const G = grid(0.02);
     // (not the headscarf: round the face it lies close to the skin that shows, which must stay)
-    for (const p of this.parts) if (kindOf(p.name) === 'cloth' && !/:hijab$/.test(p.name)) {
+    for (const p of this.parts) if (kindOf(p.name) === 'cloth' && !/:(hijab$|drape_)/.test(p.name)) {
       const a = p.g.attributes.position, nr = p.g.attributes.normal, att = p.g.attributes.att;
       for (let i = 0; i < a.count; i++) {
         // (not by its hem: where a piece ends on bare skin (underwear, socks, a waistband) the skin there shows, or its
         // inside and a hole would)
         if (!att || att.getZ(i) * 255 > 20) G.add(a.getX(i), a.getY(i), a.getZ(i), 1);
-        if (!/shoes|botas/.test(p.name)) a.setXYZ(i, a.getX(i) + nr.getX(i) * 0.003, a.getY(i) + nr.getY(i) * 0.003, a.getZ(i) + nr.getZ(i) * 0.003);
+        if (!/shoes|botas|trainers/.test(p.name)) a.setXYZ(i, a.getX(i) + nr.getX(i) * 0.003, a.getY(i) + nr.getY(i) * 0.003, a.getZ(i) + nr.getZ(i) * 0.003);
       }
       a.needsUpdate = true;
     }
@@ -437,16 +444,16 @@ class MhShape {
       const kind = kindOf(p.name), mat = p.mat, pos = p.g.attributes.position, idx = p.g.index.array;
       if (softPass(p.name)) continue;
       if (kind === 'hair' && !hairC) hairC = tint(mat, 0.8);
-      if (kind !== 'cloth' && kind !== 'brows' && kind !== 'hair' && kind !== 'beard') continue;
-      const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
+      if ((kind !== 'cloth' && kind !== 'brows' && kind !== 'hair' && kind !== 'beard') || isDrape(p.name)) continue;
+      const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra|rolled_shirt|jumper|denim_jacket|leather_jacket)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
       // (P3's garment: its two colours by the part of each vertex; MakeHuman's provisional one: by its groups)
       const two = att && U(mat).c1 ? [dyed(U(mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(mat).c2.value.clone()).multiplyScalar(0.75)] : null;   // (the dye as the near shader shows it)
-      const wide = kind === 'cloth' && /:(tunica|tunica_larga|abrigo|falda)$/.test(p.name);
+      const wide = kind === 'cloth' && WIDE.test(p.name), trim = kind === 'cloth' && isTailored(p.name.split(':')[1]);   // (trim: wardrobe.js's second colour is its buttons and seams; on this mesh each button painted a hand's breadth)
       const put = (i, c) => {
         if (seen[i]) return;
         seen[i] = 1;
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        into.add(x, y, z, two ? two[att.getX(i) > 0.5 ? 1 : 0] : c);
+        into.add(x, y, z, two ? paintAt(mat, p.g.attributes.puv, i, two[att.getX(i) > 0.5 && !trim ? 1 : 0]) : c);
         if (wide) { const k = Math.floor(y / SK), r = Math.hypot(x, z - this.J.body.z), o = skirt.get(k); if (!o) skirt.set(k, { r, c: two ? two[0] : c }); else o.r = Math.max(o.r, r); }
       };
       const colourOf = k => tint(Array.isArray(mat) ? mat[k] : mat, kind === 'brows' ? 0.55 : kind === 'beard' ? 0.7 : 0.85);
@@ -465,7 +472,8 @@ class MhShape {
     // (curly hair and the afro: a hull round the head, instead of their cards)
     const hull = this.curly ? yield* this.hairHull(new THREE.Vector3(0, this.eyeY + 0.02, ez - 0.085), Math.max(0, toSkel[BONES.indexOf('head')])) : null;
     const sheets = [robe, panel, hull].filter(Boolean);
-    const cov = robe ? new Uint8Array(nv) : null;
+    const inSheet = this.mp.covers;   // (a ghost's sheet: what is under it is not drawn)
+    const cov = robe || inSheet ? new Uint8Array(nv) : null;
     // (below the hips only, and never the arms: a hand hangs by the skirt, outside it)
     const hipY = this.J.body.y + 0.05, armB = new Set(['handL', 'handR', 'foreL', 'foreR', 'armL', 'armR'].map(b => BONES.indexOf(b)));
     const isArm = i => { let w = 0; for (let k = 0; k < 4; k++) if (armB.has(lod.skin.idx[i * 4 + k])) w += lod.skin.w[i * 4 + k]; return w > 0.3; };
@@ -476,6 +484,7 @@ class MhShape {
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
     const tone = t0n.clone().multiply(HERO && skinOn() ? LOW_TONE6 : LOW_TONE).multiplyScalar(1 - (HERO && skinOn() ? 0.2 : 0.42) * Math.min(1, lum));   // (the lighter, the more; less since lowSkin lights it as the near one's)
+    if (this.shaved && hairC) hairC.lerp(tone, this.shaved);   // (the scalp through it, as the near one's)
     const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)
@@ -484,17 +493,20 @@ class MhShape {
     // ears, lips, knuckles and knees, a yellower forehead, a grown man's shave)
     const fl = skinOn() && body.g.attributes.flesh, bz = fl && body.g.attributes.beardZone, k5 = U(this.skinMat).sk5?.value, zoned = new THREE.Color();
     const hs = HAIR2 ? body.g.attributes.hairShade : null, shadeAt = hs ? new Float32Array(nv) : null;
+    const inks = this.mp?.ink;
     for (let i = 0; i < nv; i++) {
       if ((i & 63) === 0 && late()) yield;
       const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], b = B.near(x, y, z, 0.03);
       // (the head and the neck: their plain tone, no photo; on this low head it read as a white mask on a pale skin)
       let c = tone, a = y > this.eyeY - 0.32 ? (HERO ? LOW_SKIN : 0) : 1;   // (LOW_SKIN: skin all the same, lowSkin)
       if (fl && k5 && b) { const j = b.d; c = fleshTone(zoned.copy(tone), fl.getX(j), fl.getY(j), k5.x * Math.max(bz.getX(j), bz.getY(j), bz.getZ(j)), k5.z); }
+      const tat = inks && inkAt(inks, x, y, z, nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]);
+      if (tat) { c = c.clone(); c.r *= tat[0]; c.g *= tat[1]; c.b *= tat[2]; }   // (a tattoo, from afar: its mean shade; what is worn over it paints over)
       const f = y > this.eyeY + 0.01 ? face.near(x, y, z, 0.009) : null, along = p => (p.x - x) * nn[i * 3] + (p.y - y) * nn[i * 3 + 1] + (p.z - z) * nn[i * 3 + 2], out_ = (p, cap) => Math.max(0, Math.min(cap, along(p)));
       let g = null, gl = null;
       // (a hand is never a garment's, nor an arm the apron's, which hangs by it; the apron only just over the body)
       const arm = isArm(i), hand = isHand(i);
-      if (cov && !arm && robe.covers(x, y, z)) cov[i] = 1;
+      if (cov && !arm && (robe?.covers(x, y, z) || inSheet?.(x, y, z))) cov[i] = 1;
       if (!f && !hand) for (let L = layers.length - 1; L >= 0 && !g; L--) {
         // (not under a garment's hem, nor a shirt between the legs)
         // (nor the chin and the jaw: a collar's colour reached up to them, a beard of cloth that made the face from afar a
@@ -539,7 +551,8 @@ class MhShape {
       if (keep.length) cards.push({ p, keep });
     }
     // (a hat, whole, in the same mesh: its two colours as a garment's; the hair accessories are left out here)
-    for (const p of this.parts) if (kindOf(p.name) === 'hat') cards.push({ p, keep: p.g.index.array, hat: true });
+    // (and what a costume hangs on the body, on its own bones)
+    for (const p of this.parts) if (kindOf(p.name) === 'hat' || isDrape(p.name)) cards.push({ p, keep: p.g.index.array, hat: true });
     const nc = cards.reduce((k, c) => k + c.p.g.attributes.position.count, 0), np = plugs.pts.length, N = n + np + nc + sheets.reduce((k, S) => k + S.n, 0);
     const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), lc = new Float32Array(N * 4), uv = new Float32Array(N * 2);
     const si = new Uint8Array(N * 4), sw = new Float32Array(N * 4), head = Math.max(0, toSkel[BONES.indexOf('head')]);
@@ -562,12 +575,14 @@ class MhShape {
       if (late()) yield;
       const a = p.g.attributes.position, nr = p.g.attributes.normal, c = hat ? null : tint(p.mat, 0.8), att = p.g.attributes.att;
       const two = hat && [dyed(U(p.mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(p.mat).c2.value.clone()).multiplyScalar(0.75)];
+      const puv = hat && p.g.attributes.puv, sk = isDrape(p.name) && p.g.attributes;
       for (let i = 0; i < a.count; i++) {
-        const r = at + i, ci = hat ? two[att.getX(i) > 0.5 ? 1 : 0] : c;
+        const r = at + i, ci = hat ? paintAt(p.mat, puv, i, two[att.getX(i) > 0.5 ? 1 : 0]) : c;
         pos[r * 3] = a.getX(i); pos[r * 3 + 1] = a.getY(i); pos[r * 3 + 2] = a.getZ(i);
         nor[r * 3] = nr.getX(i); nor[r * 3 + 1] = nr.getY(i); nor[r * 3 + 2] = nr.getZ(i);
         lc[r * 4] = ci.r; lc[r * 4 + 1] = ci.g; lc[r * 4 + 2] = ci.b; lc[r * 4 + 3] = HAIR2 && !hat ? LOW_HAIR : 0;
-        si[r * 4] = head; sw[r * 4] = 1;
+        if (sk) for (let k = 0; k < 4; k++) { si[r * 4 + k] = sk.skinIndex.array[i * 4 + k]; sw[r * 4 + k] = sk.skinWeight.array[i * 4 + k]; }
+        else { si[r * 4] = head; sw[r * 4] = 1; }
       }
       for (let t = 0; t < ix.length; t++) index.push(at + ix[t]);
       at += a.count;
@@ -986,7 +1001,7 @@ const ORDER = ['body', 'spine', 'torso', 'neck', 'head', ...['L', 'R'].flatMap(S
 const LOW_TONE = new THREE.Color(1, 0.93, 0.88);
 const LOW_TONE6 = new THREE.Color(1, 0.95, 0.91);   // (batch 6: less, with the near skin's light on it)
 // (the garments that hang free below the hips: the robe; how many vertices round it)
-const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
+const WIDE = /:(tunica|tunica_larga|abrigo|falda|dress|long_skirt|raincoat|long_coat)$/, ROBE_COLS = 18;
 // (curly hair's hull: directions round, rows from HULL_TOP down to HULL_LOW, radians of elevation)
 const HULL_COLS = 30, HULL_ROWS = 14, HULL_TOP = 1.4, HULL_LOW = -1.2;
 const HULL_CELLS = 18 * 9 / (HULL_COLS * HULL_ROWS);   // (how much a cell holds against the first hull's, 18 x 9: its threshold)

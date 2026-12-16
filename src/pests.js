@@ -52,7 +52,7 @@ export const weedStage = age => (age >= WEEDS.stages[1] ? 3 : age >= WEEDS.stage
 export const weedKind = (tx, ty) => Math.floor(ihash(tx, ty, 73) * 3);
 export const weedYaw = (tx, ty) => ihash(tx, ty, 79) * Math.PI * 2;
 // The scarecrow's model: what kind of garment (s shirt, l long, v sleeveless), its colour and whether it is torn
-const KIND = { tunica_larga: 'l', tunica: 'l', wool_coat: 'l', chaleco: 'v', delantal: 'v', leather_apron: 'v' };
+const KIND = { tunica_larga: 'l', tunica: 'l', wool_coat: 'l', chaleco: 'v', delantal: 'v', leather_apron: 'v', dress: 'l', raincoat: 'l', long_coat: 'l' };
 export const scarecrowModel = g => (g?.id ? `scarecrow:${KIND[g.id] || 's'}:${/^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color : '#8a7b5c'}:${g.tear >= 40 ? 1 : 0}` : 'scarecrow:0');
 
 // Which tiles are closed in: the walk of a rabbit, from a bed outwards, over tiles with no fence, wall, closed gate, closed

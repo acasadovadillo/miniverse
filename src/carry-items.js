@@ -22,7 +22,7 @@ export const WEIGHT = {
   hueso: 0.3, manteca: 0.3, seal_blubber: 0.4, seal_meat: 0.5, plumas: 0.02, asta: 1, colmillo: 0.2, frasco: 0.2, glass: 1, cloche: 1.5, baba: 0.1, calavera: 1, abono: 1, manure: 1,
   huevo: 0.06, huevo_pato: 0.08, huevo_oro: 0.1, manzana: 0.2, coco: 1, pan: 0.5, leche: 1, leche_cabra: 1, nata: 0.5, queso: 0.5, queso_cabra: 0.5,
   mantequilla: 0.25, miel: 0.5, carne_ave: 0.3, carne_conejo: 0.4, estofado: 1, calabaza: 4, sidra: 0.5, cerveza: 0.6, hidromiel: 0.5,
-  bandage: 0.05, disinfectant: 0.3, suture_kit: 0.05, splint: 0.4, painkiller: 0.02, antibiotic: 0.03,
+  bandage: 0.05, disinfectant: 0.3, tattoo_kit: 0.4, tattoo_ink: 0.08, suture_kit: 0.05, splint: 0.4, painkiller: 0.02, antibiotic: 0.03,
   ice_block: 4,
   chamomile: 0.02, mint: 0.02, willow_bark: 0.08, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.08,
   vela: 0.2, oil_lamp: 0.4, lamp_oil: 0.2, antorcha: 0.5, lampara: 3, candelabro: 4, maceta: 3, mochila: 1.5, alforjas: 2, caballo: 0.05, barca: 0.5,
@@ -37,6 +37,9 @@ export const WEIGHT = {
   worm: 0.005, cut_bait: 0.05, spoon: 0.02, jig: 0.02, landing_net: 0.8, deer_call: 0.2, hunting_horn: 1.2, fish_trap: 3, rod_rest: 0.7, salt: 0.3, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
   // (Plan E §3.1: the coats and the heavier new garments; the rest are clothes, 0.4)
   wool_coat: 1.5, sheepskin_jacket: 2, wolf_lined_coat: 2.5, wolf_hide: 3, wolf_rug: 3, lined_boots: 1.2, gloves: 0.3, leather_apron: 0.8,
+  jeans: 0.7, cargo_trousers: 0.7, dungarees: 0.9, denim_jacket: 0.9, leather_jacket: 1.6, raincoat: 0.9, long_coat: 1.9, trainers: 0.7, cap: 0.1, scarf: 0.2, shorts: 0.3, wool_jumper: 0.6,
+  // (the feasts' costumes: the cape and the dress of heavy cloth, the pumpkin hollowed out)
+  costume_vampire: 1.2, costume_witch: 1, costume_scarecrow: 0.8, costume_pumpkin: 3,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
   // (the vehicles' spare parts and the spanners in their roll: workshop.js)
@@ -147,7 +150,7 @@ export const VOLUME = {
   leather_quiver: 2, belt_pouch: 0.4, leather_bag: 10,
   ice_block: 4.4,
   willow_bark: 0.2, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.1,   // (remedios)
-  caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, suture_kit: 0.05, splint: 1.2, painkiller: 0.03, antibiotic: 0.05, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
+  caballo: 0.05, barca: 400, pelota: 2, cepillo: 0.4, herraduras: 0.4, soap: 0.2, bandage: 0.1, disinfectant: 0.3, tattoo_kit: 0.6, tattoo_ink: 0.06, suture_kit: 0.05, splint: 1.2, painkiller: 0.03, antibiotic: 0.05, dice: 0.05, tile_box: 0.5, ring: 0.005, rattle: 0.3, deer_call: 0.2,
   hunting_horn: 2, fish_trap: 30, rod_rest: 1, canteen: 1.2, water_jug: 12, fuel_can: 12, fuel_can_empty: 12, aspersor: 4, spare_tyre: 45, engine_parts: 6, lamp_unit: 3, wrench: 2, phone: 0.1,
   spoon: 0.01, jig: 0.01, worm: 0.002, cut_bait: 0.05, seaweed: 0.3, mussel: 0.05, seashell: 0.05, pearl: 0.001, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
   pear_sapling: 4, cherry_sapling: 4,
@@ -161,7 +164,7 @@ export const CATEGORY = {
   flecha: 'ammo', vela: 'light', oil_lamp: 'light', lamp_oil: 'container', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
   leather_quiver: 'bag', belt_pouch: 'bag', leather_bag: 'bag',
   alforjas: 'bag', caballo: 'small', brujula: 'small', mapa: 'small', mapa_vacio: 'small', treasure_map: 'small', paper_map: 'small', compass_north: 'small', oar: 'tool', sealed_letter: 'small', small_parcel: 'small', lasso: 'tool', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
-  cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', suture_kit: 'small', splint: 'small', painkiller: 'small', antibiotic: 'small', phone: 'small', poultice: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
+  cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', tattoo_kit: 'small', tattoo_ink: 'small', suture_kit: 'small', splint: 'small', painkiller: 'small', antibiotic: 'small', phone: 'small', poultice: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',
   worm: 'tackle', cut_bait: 'tackle', spoon: 'tackle', jig: 'tackle', landing_net: 'tackle', fish_trap: 'tackle', canteen: 'container',
   water_jug: 'container', fuel_can: 'container', fuel_can_empty: 'container', frasco: 'container', calavera: 'valuable', huevo_oro: 'valuable',
   // (the legends' heads, loose or mounted, go wrapped in a bag as the hunting horn does: never drawn in the hands)
@@ -200,7 +203,7 @@ export function volOf(id) {
   if (d.fish) return typicalG(id) / 1000 * 1.1;
   if (d.armor) return ARMOR_L[d.piece] ?? 6;
   if (d.rug) return RUG_L[(d.size || [1, 1]).join('x')] ?? 15;
-  if (d.wear) return d.wear === 'outer' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
+  if (d.wear) return id === 'costume_pumpkin' ? 12 : d.wear === 'outer' || d.wear === 'costume' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
   if (d.seed || d.sapling) return 0.02;
   if (d.bug || d.flower) return 0.05;
   if (d.gem) return 0.005;

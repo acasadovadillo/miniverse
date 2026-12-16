@@ -45,12 +45,15 @@ const hash = s => { let h = 7; for (const ch of s) h = (Math.imul(h, 31) + ch.ch
 // carries `rota`. (Only the fields a garment needs are set, so the looks of before keep their prototype keys.)
 const FLEECE = '#d9cbae';      // the sheepskin's fleece, undyed
 const COAT_HEM = 0.42;         // m from the ground: the hem of a knee-length coat
+// (the clothes cut by code, mh/wardrobe.js, as the nearest this person has)
+const LIKE = { rolled_shirt: 'camisa', wool_jumper: 'camisa', dress: 'tunica', jeans: 'pantalon', cargo_trousers: 'pantalon', dungarees: 'pantalon', shorts: 'pantalon', long_skirt: 'falda', raincoat: 'wool_coat', long_coat: 'wool_coat', cap: 'gorro' }, JACKETS = new Set(['denim_jacket', 'leather_jacket']);
+const like = it => LIKE[it?.id] || it?.id;
 // El look del juego, en el de la persona realista: sexo, piel, pelo, cara y la ropa que lleva puesta
 export function toReal(look, kid = false) {
   const L = fullLook(look), W = look.wear || clothesFor(L), girl = L.sex === 'chica', g = [];
   const col = it => it && it.color, torn = (o, it) => { if (it && it.r > 0) o.rota = Math.min(2, it.r | 0); return o; };
-  const torso = W.torso?.id, top = W.encima?.id, legs = W.piernas?.id, outer = W.outer?.id;
-  const tunic = torso === 'tunica' || torso === 'tunica_larga', coat = outer === 'wool_coat' || outer === 'wolf_lined_coat', jacket = outer === 'sheepskin_jacket';
+  const torso = like(W.torso), top = W.encima?.id, legs = like(W.piernas), outer = like(W.outer);
+  const tunic = torso === 'tunica' || torso === 'tunica_larga', coat = outer === 'wool_coat' || outer === 'wolf_lined_coat', jacket = outer === 'sheepskin_jacket' || JACKETS.has(outer);
   if (tunic) g.push(torn({ id: 'tunica', color: col(W.torso) }, W.torso));
   else if (torso) {
     const shirt = torso === 'linen_shirt' ? { id: 'camisa', color: col(W.torso), fino: true, manga: 'corta' } : { id: 'camisa', color: col(W.torso) };
@@ -65,7 +68,7 @@ export function toReal(look, kid = false) {
   }
   if (legs === 'pantalon') g.push(torn({ id: 'pantalon', color: col(W.piernas) }, W.piernas));
   else if (legs?.startsWith('grebas_')) g.push({ id: 'pantalon', color: col(W.piernas) });
-  if (jacket) g.push({ id: 'zamarra', color: col(W.outer), vellon: FLEECE });
+  if (jacket) g.push({ id: 'zamarra', color: col(W.outer), vellon: JACKETS.has(outer) ? col(W.outer) || FLEECE : FLEECE });
   else if (top === 'chaleco' && !coat) g.push({ id: 'chaleco', color: col(W.encima) });   // (the coat and the jacket cover it)
   // (an apron goes under the wool coat, which covers it to the knee)
   if (coat) { /* covered */ }
@@ -78,7 +81,7 @@ export function toReal(look, kid = false) {
   // (and without the growth steps, hairGrow and beardGrow, that game.appearance() adds, nor the tear stage of a piece,
   // wear[slot].r, nor its cut, f: hair that grows and a shirt that tears keep the face and the posture; a look without them hashes as it
   // always did). Nor the new creator's shapes (look.mh, plan CR): this person does not draw them yet
-  const hat = W.cabeza?.id, lw = look.wear, grown = look.hairGrow !== undefined || look.beardGrow !== undefined || look.mh !== undefined;
+  const hat = like(W.cabeza), lw = look.wear, grown = look.hairGrow !== undefined || look.beardGrow !== undefined || look.mh !== undefined;
   const bare = grown ? { ...look, hairGrow: undefined, beardGrow: undefined, mh: undefined } : look, tears = lw && Object.values(lw).some(it => it && (it.r !== undefined || it.f !== undefined));
   let wearH = null;
   if (lw?.espalda || lw?.outer || tears) {
