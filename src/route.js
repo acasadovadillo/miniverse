@@ -37,7 +37,7 @@
 import { Profile } from './accounts.js';
 import { inPlanet, nearX, wrapIndex } from './world/planet.js';
 import { CHUNK } from './world/gen.js';
-import { apagada, opcion } from './opciones.js';
+import { apagada, opcion, EARTH } from './opciones.js';
 import { KIND, LIMITS, maskWanted, chunkMask } from './world/routegrid.js';
 import { roadList } from './world/roads.js';
 import { getVillage, familyHouse, onVillageChange, HOUSES } from './world/village.js';
@@ -425,7 +425,7 @@ export class Route {
     }
     if (this.noWorker) return null;
     try {
-      const url = new URL('./world/routeworker.js?v=' + encodeURIComponent(GAME_VERSION) + (this.dbg ? '&ruta=ver' : ''), import.meta.url);
+      const url = new URL((EARTH ? './world/earthworker.js?tierra=1&job=route&v=' : './world/routeworker.js?v=') + encodeURIComponent(GAME_VERSION) + (this.dbg ? '&ruta=ver' : ''), import.meta.url);
       const w = new Worker(url, { type: 'module' });
       w.onmessage = e => { try { this.onWorker(e.data); } catch (err) { reportFault(err, 'Route.onWorker'); } };
       w.onerror = e => { console.warn('Route: the worker failed; straight lines meanwhile', e?.message || ''); e?.preventDefault?.(); this.workerFailed(); };

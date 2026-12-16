@@ -9,7 +9,7 @@ import { tattooRows, tattooState, shownInk, viewOf } from './tattoorows.js';
 import { inkOf, withInk, spotOf } from '../tattoos.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
-import { opcion, CREADOR_NUEVO } from '../opciones.js';
+import { opcion, CREADOR_NUEVO, EARTH } from '../opciones.js';
 import { SPAWN } from '../world/village.js';
 import { hud } from './hud.js';
 import { Audio } from '../audio.js';
@@ -995,7 +995,7 @@ export function initMenus(game) {
   }
 
   setInterval(() => { if (game.mode === 'play' && game.player) save(); }, AUTOSAVE_MS);
-  const savedMsg = r => (r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
+  const savedMsg = r => (EARTH ? t('earth.not_saved') : r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
   addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host', whole: true }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
   glRescue();
 
@@ -1084,6 +1084,8 @@ export function initMenus(game) {
   // Pause › Game › Save and quit to menu: after asking
   async function quitToMenu() {
     const g = game.player;
+    // (the trial Earth ends here: to the address without it, where the menu is)
+    if (EARTH) { if (await alertBox({ title: t('gui.game.quit_title'), text: t('earth.quit'), yes: t('earth.quit_yes') })) location.href = location.pathname; return; }
     if (!await alertBox({ title: t('gui.game.quit_title'), text: t('gui.game.quit_text'), yes: t('gui.pause.save_quit') }) || !hub.isOpen || game.player !== g) return;
     const r = await save({ upload: true });
     if (game.player !== g) return;   // (it ended meanwhile: the connection was lost)
@@ -1262,5 +1264,10 @@ export function initMenus(game) {
   }
   // (the Esc that let go of the captured pointer has already opened the pause: not the one that closes it)
   const frontKey = e => (e.code === 'Escape' && FE.active() && performance.now() - aimLock.exitAt < 400 ? true : FE.key(e));
-  return { boot, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, invOpen: () => wins.isOpen('s-inv'), toggleCraft, toggleJournal };
+  // The trial walk on the Earth (earthtrial.js): a new game alone, with no file of its own anywhere (saveNow: without an account, none)
+  function walk(save, then) {
+    live.local = true;
+    loading.show(save).then(() => { play(save, new Map(), null, null); then?.(); });
+  }
+  return { boot, walk, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, invOpen: () => wins.isOpen('s-inv'), toggleCraft, toggleJournal };
 }

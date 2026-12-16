@@ -314,6 +314,9 @@ export const enUrl = k => URL_RAW.has(k);
 export const opcion = k => RAW.get(k);
 // ¿Está esta parte como antes?
 export const apagada = parte => { const v = RAW.get(parte); return v !== null && (v === '0' || v === PARTES[parte]); };
+// The trial walk on the real Earth (?tierra=1 or ?earth=1: src/earthtrial.js), apart from the games, which are never saved nor read with
+// it. Not a part: without it in the address nothing of it is loaded. (In a worker, its own address brings tierra=1)
+export const EARTH = (RAW.get('tierra') === '1' || RAW.get('earth') === '1') && !RAW.has('modo') && !RAW.has('banco');
 // Plan CR P6: the new creator and its people (?creador=viejo: those of before)
 export const CREADOR_NUEVO = !apagada('creador');
 // Las que están como antes (para F3 y el banco)

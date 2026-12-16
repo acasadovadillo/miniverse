@@ -39,7 +39,7 @@ const warmth = lat => 0.15 + 0.75 * Math.cos((lat * Math.PI) / 180);
 const HOME_WARMTH = warmth(PLANET.homeLat);   // (la del pueblo)
 
 // Valores del clima en (x, y). Se escriben en `out` para no crear objetos en los bucles grandes.
-export function climate(x, y, seed, out = {}) {
+function climate(x, y, seed, out = {}) {
   // Distorsión: los bordes entre biomas no son líneas rectas
   const wx = x + (N[0.02](x, y, seed + 11) - 0.5) * 26;
   const wy = y + (N[0.02](x, y, seed + 12) - 0.5) * 26;
@@ -109,7 +109,7 @@ export function wetness(c) {
 // o hace frío, con crestas. Los ríos, los lagos, el mar y los pantanos van por el fondo de los valles: el relieve baja a
 // 0 en sus orillas. Junto al pueblo (f = 0) todo es llano. Lo construido y los lugares, también: ver scenes.js (padK)
 const NR = { hill: wrapNoise(0.028), hill2: wrapNoise(0.075), ridge: wrapNoise(0.013), peak: wrapNoise(0.045), mnt: wrapNoise(0.0045) };
-export function reliefOf(c, u, x, y, seed) {
+function reliefOf(c, u, x, y, seed) {
   if (c.f <= 0 || u > 0 || c.Q > 0.5) return 0;
   const valley = smoothstep(0.008, 0.2, Math.abs(c.R - 0.5)) * smoothstep(0.37, 0.56, c.C) * smoothstep(0.82, 0.56, c.L) * (1 - smoothstep(0.56, 0.66, c.M)) * smoothstep(0, 4, -u);   // (anchos: laderas, no paredes)
   if (valley <= 0) return 0;
@@ -127,7 +127,7 @@ export function reliefOf(c, u, x, y, seed) {
 // seed for the noise (wrapNoise: no seam at the planet's edge). 0 where nothing is added
 export const SEA_DEEP = 10, LAKE_DEEP = 5;
 const NB = wrapNoise(0.06);
-export function deepOf(c, x, y, seed) {
+function deepOf(c, x, y, seed) {
   const uS = (0.36 - c.C) / 0.02;
   let e = uS > 2.5 ? SEA_DEEP * smoothstep(2.5, 9, uS) : 0;
   if (c.T >= 0.32) { const uL = (c.L - 0.82) / 0.03; if (uL > 2.5) e = Math.max(e, LAKE_DEEP * smoothstep(2.5, 6, uL)); }
@@ -135,14 +135,23 @@ export function deepOf(c, x, y, seed) {
   return Math.max(0, e);
 }
 // (c, x, y, seed: the climate and the point, for deepOf; without c, the depth of before, down to 2.2 m)
-export const depthOfWet = (u, c, x, y, seed) => (u <= 0 ? 0 : -0.27 - 0.3 * smoothstep(0, 0.6, u) - 0.75 * smoothstep(0.35, 0.8, u) - 0.9 * smoothstep(1, 2.5, u) - (c ? deepOf(c, x, y, seed) : 0));
+const depthOfWet = (u, c, x, y, seed) => (u <= 0 ? 0 : -0.27 - 0.3 * smoothstep(0, 0.6, u) - 0.75 * smoothstep(0.35, 0.8, u) - 0.9 * smoothstep(1, 2.5, u) - (c ? deepOf(c, x, y, seed) : 0));
 // Qué orilla tiene: arena (costa y desierto), barro (lo normal) o lodo oscuro (pantano)
 export const shoreOf = (T, M, C) => (C < 0.41 || (T > 0.62 && M < 0.46) ? 0 : M > 0.64 ? 2 : 1);
 
 const tmp = {};
-export function biomeAt(x, y, seed) {
+function biomeAt(x, y, seed) {
   const c = climate(x, y, seed, tmp);
   return classify(c.T, c.M, c.C, c.R, c.L, c.K, c.P, c.f, 0, c.Q, c.Tl, c.Ml);
+}
+// The land everybody asks for (they import these names): the generator's own, above, or the one of the trial walk on the Earth, which
+// takes its place before anything is made (earth.js; only with ?tierra=1). landTree and landShrubs: what grows there (gen.js), or null
+let climateNow = climate, reliefNow = reliefOf, deepNow = deepOf, biomeNow = biomeAt, depthNow = depthOfWet, landTree = null, landShrubs = null;
+export { climateNow as climate, reliefNow as reliefOf, deepNow as deepOf, biomeNow as biomeAt, depthNow as depthOfWet, landTree, landShrubs };
+export function setLand(L) {
+  climateNow = L.climate; reliefNow = L.reliefOf; deepNow = L.deepOf; landTree = L.treeAt; landShrubs = L.shrubsAt;
+  biomeNow = (x, y, seed) => { const c = L.climate(x, y, seed, tmp); return classify(c.T, c.M, c.C, c.R, c.L, c.K, c.P, c.f, 0, c.Q, c.Tl, c.Ml); };
+  depthNow = (u, c, x, y, seed) => (u <= 0 ? 0 : depthOfWet(u) - (c ? L.deepOf(c, x, y, seed) : 0));
 }
 // The stone of each land's towers (tower.js, three/models.js): granite, slate or limestone
 export const stoneOf = b => (b === B.ROCKY || b === B.SNOW || b === B.ICE ? 'granite' : b === B.FOREST || b === B.PINES || b === B.SWAMP ? 'slate' : 'limestone');

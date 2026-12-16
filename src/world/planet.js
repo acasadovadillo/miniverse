@@ -24,8 +24,12 @@ export const nearX = (x, ref) => ref + wrapX(x - ref);
 export const wrapIndex = (i, size) => { const n = W / size; return i - n * Math.floor((i + n / 2) / n); };
 export const inPlanet = (x, y) => x >= -HALF && x < HALF && y >= NORTH && y < SOUTH;
 // Latitud (90 en el polo norte, -90 en el sur) y longitud (-180 a 180, 0 en el pueblo)
-export const latOf = y => 90 - ((y - NORTH) / H) * 180;
-export const lonOf = x => (wrapX(x) / W) * 360;
+const ownLat = y => 90 - ((y - NORTH) / H) * 180;
+const ownLon = x => (wrapX(x) / W) * 360;
+// (the trial walk on the Earth has the real ones: earth.js, only with ?tierra=1)
+let latNow = ownLat, lonNow = ownLon;
+export { latNow as latOf, lonNow as lonOf };
+export function setCoords(lat, lon) { latNow = lat; lonNow = lon; }
 
 // Ruido que da la vuelta al planeta sin costura: el de siempre (con su frecuencia f, por casilla) en casi todo el
 // planeta y, en los últimos BLEND de cada lado de la costura, mezclado poco a poco con el del otro lado, hasta mitad
