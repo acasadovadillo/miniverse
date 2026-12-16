@@ -58,6 +58,9 @@ export class FarEarth {
     const out = !!p && game.scene === w && !V.fogNow, wet = V.weather?.rain || 0;
     if (out && !V.weather.in) { const f = V.scene.fog, k = 1 - Math.min(1, wet); f.near += (HAZE[0] - f.near) * k; f.far += (HAZE[1] - f.far) * k; }
     M.visible = out && !!this.at;
+    // (the flat sheet of water under what is not made yet, terrain.js: here the far land and the far sea are there, and it would cover the
+    // land past the near ground)
+    const sheet = V.terrain?.water?.mesh; if (sheet) sheet.visible = !M.visible;
     if (!out) return;
     this.U.sunDir.value.copy(V.sun.position).sub(V.sun.target.position).normalize();
     this.U.sun.value.copy(V.sun.color).multiplyScalar(V.sun.intensity);

@@ -7,7 +7,7 @@ import { LIMIT, inPlanet } from '../src/world/planet.js';
 import { ihash, smoothstep, lerp } from '../src/util.js';
 import { WORLD_SEED } from '../src/world/gen.js';
 import { B, BIOMES } from '../src/world/biomes.js';
-import { Sites } from '../src/world/sites.js';
+import { Sites, HOME_HITOS } from '../src/world/sites.js';
 import { Roads } from '../src/world/roads.js';
 import { hamletPlan } from '../src/world/hamlets.js';
 import { HAMLET_LIST, HAMLET_CELL, packPoints } from '../src/world/placed.js';
@@ -169,6 +169,14 @@ function keep(r) {
   return [r.a.id, r.b.id, x, y, packPoints(pts, x, y), r.bridges.map(b => [b.x, b.y, b.yaw ? 1 : 0, b.L, b.w]), gaps];
 }
 
+// (are the landmarks of sites.js still what the land gives?)
+function landmarks() {
+  const L = new Sites(WORLD_SEED); L.anyway = true;
+  while (!L.hunt());
+  const is = JSON.stringify(Object.fromEntries([...L.hitos].map(([k, v]) => [k, v.site || v.id]).sort())), was = JSON.stringify(Object.fromEntries(Object.entries(HOME_HITOS).sort()));
+  if (is !== was) say(`THE LANDMARKS HAVE CHANGED: put these in sites.js (HOME_HITOS) and run it again: ${is}`);
+}
+
 const head = '// Made by tools/places.sh: do not edit. The hamlets of the Earth (chunk, chunk, height in quarters of a metre) and the roads between\n// them, looked for on the land of earthdata.js and riverdata.js (their sources, there); what each thing is: placed.js\n';
 if (arguments[0] === 'hamlets') print(`${head}export const HAMLETS = '${hamlets()}';\nexport const ROADS = [];`);
-else print(`${head}export const HAMLETS = '${HAMLETS}';\nexport const ROADS = ${roads()};`);
+else { landmarks(); print(`${head}export const HAMLETS = '${HAMLETS}';\nexport const ROADS = ${roads()};`); }

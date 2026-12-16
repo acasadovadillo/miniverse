@@ -18,7 +18,7 @@
 import { vnoise } from '../util.js';
 import { CHUNK } from './gen.js';
 import { B, BIOMES } from './biomes.js';
-import { sitesFor, hamletSlots, SITE_TIERS } from './sites.js';
+import { sitesFor, hamletSlots, SITE_TIERS, HOME_HITOS } from './sites.js';
 import { hamletPlan } from './hamlets.js';
 // (BASE_BOUNDS: the village land of before, which never changes, so the roads of every world stay where they were; the sites
 // of the village keep off the roads: village.js SITES)
@@ -43,7 +43,7 @@ const STEP = 4;                          // and how far apart its points are
 const HAMLET_HALF = 27;
 const SLOPE = { cart: 0.45, track: 0.72 };
 // The landmarks of the one world (sites.js, hunt, finds them: src/pruebas.js compares them). Another seed has none here
-const LANDMARKS = { [HOME_WORLD]: { '-14,5': 'majada', '13,22': 'roble', '-146,-57': 'santuario', '-32,14': { kind: 'hito', x: -508.5, y: 229.5, key: '-32,14', id: 716434, z: 0, snow: false, yaw: 1.5707963267948966, len: 9, biome: 1 } } };
+const LANDMARKS = { [HOME_WORLD]: Object.fromEntries(Object.entries(HOME_HITOS).filter(([, v]) => v !== 'faro' && v !== 'atalaya')) };   // (those two have their tracks, as the rest of their kind)
 export const landmarksOf = seed => LANDMARKS[seed] || {};
 // How much room the places want (a road goes round them)
 const ROOM = { campamento: 6.5, barco: 6, manantial: 4, arbol: 5, risco: 4.5, salegar: 4, cueva: 5, templo: 12, torre: 6, faro: 7, mina: 7 };
@@ -309,6 +309,46 @@ export class Roads {
     e = a && b ? { id: r.id, a, b, len: hyp(a.x - b.x, a.y - b.y), wide: 0, rec: r } : null;
     C.set(r.id, e);
     return e;
+  }
+  // The way by road from one point to another, however far (the marked route past what is searched tile by tile: route.js): its points
+  // [x, y…] from the road nearest to the one to that nearest to the other, or null. A few ms: the net has some hundreds of roads
+  trip(ax, ay, bx, by) {
+    if (!this.baked) return null;
+    const A = this.atlas(), lenOf = r => { if (!r.at) { r.at = [0]; for (let i = 2; i < r.p.length; i += 2) r.at.push(r.at[r.at.length - 1] + hyp(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])); } return r.at[r.at.length - 1]; };
+    // (the roads near a point, with where on them one gets on: [road, the number of its point, how far it is])
+    const on = (x, y) => {
+      for (const reach of [400, 1500, 5000]) {
+        const l = this.edgesBy(x, y, reach).map(([e]) => { const p = e.rec.p; let k = 0, d = Infinity; for (let i = 0; i < p.length; i += 2) { const q = hyp(p[i] - x, p[i + 1] - y); if (q < d) { d = q; k = i / 2; } } return [e.rec, k, d]; }).sort((p, q) => p[2] - q[2] || (p[0].id < q[0].id ? -1 : 1));
+        if (l.length) return l.slice(0, 4);
+      }
+      return [];
+    };
+    const from = on(ax, ay), to = on(bx, by), best = new Map(), open = [];
+    if (!from.length || !to.length) return null;
+    const put = (id, d, back) => { const q = best.get(id); if (q && q.d <= d) return; const n = { id, d, back, done: false }; best.set(id, n); open.push(n); };
+    let end = null;
+    const finish = (d, how) => { if (!end || d < end.d) end = { d, ...how }; };
+    for (const f of from) { const [r, k, d] = f, L = lenOf(r); put(r.ia, d * 2 + r.at[k], { f }); put(r.ib, d * 2 + L - r.at[k], { f }); for (const g of to) if (g[0] === r) finish((d + g[2]) * 2 + Math.abs(r.at[k] - r.at[g[1]]), { f, g, one: true }); }
+    const goals = new Map(); for (const g of to) for (const id of [g[0].ia, g[0].ib]) { const l = goals.get(id); if (l) l.push(g); else goals.set(id, [g]); }
+    while (open.length) {
+      let i = 0; for (let k = 1; k < open.length; k++) if (open[k].d < open[i].d) i = k;
+      const n = open[i]; open[i] = open[open.length - 1]; open.pop();
+      if (n.done || best.get(n.id) !== n) continue;
+      n.done = true;
+      if (end && n.d >= end.d) break;
+      for (const g of goals.get(n.id) || []) { const L = lenOf(g[0]); finish(n.d + (g[0].ia === n.id ? g[0].at[g[1]] : L - g[0].at[g[1]]) + g[2] * 2, { g, n }); }
+      for (const r of A.byNode.get(n.id) || []) { const L = lenOf(r); put(r.ia === n.id ? r.ib : r.ia, n.d + L, { r, n }); }
+    }
+    if (!end) return null;
+    const out = [], run = (r, i, j) => { for (let k = i; i <= j ? k <= j : k >= j; k += i <= j ? 1 : -1) out.push(r.p[k * 2], r.p[k * 2 + 1]); }, last = r => r.p.length / 2 - 1;
+    if (end.one) { run(end.f[0], end.f[1], end.g[1]); return out; }
+    const legs = []; let n = end.n;
+    while (n.back.r) { legs.push([n.back.r, n.id]); n = n.back.n; }
+    const f = n.back.f;
+    run(f[0], f[1], f[0].ia === n.id ? 0 : last(f[0]));
+    for (const [r, id] of legs.reverse()) r.ib === id ? run(r, 0, last(r)) : run(r, last(r), 0);
+    run(end.g[0], end.g[0].ia === end.n.id ? 0 : last(end.g[0]), end.g[1]);
+    return out;
   }
   // The road of a record: a point every STEP or so along its line, its corners softened
   lineFrom(e) {

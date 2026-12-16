@@ -291,6 +291,19 @@ export class Route {
 
   // ---------- the path ----------
   modeNow() { const p = this.game.player; return p?.boat || p?.aboard ? 'row' : p?.mount ? 'ride' : 'walk'; }
+  // A pin farther than is searched: by the roads of the world (world/roads.js trip), on foot or riding, straight to the first of them and
+  // from the last one; dashed where the land is unexplored. Nearer, it is searched tile by tile as ever. → is there a way?
+  byRoad(fx, fy, tx, ty) {
+    const g = this.game, R = this.modeNow() === 'row' ? null : g.world?.gen?.roads;
+    let l = null;
+    try { l = R?.trip?.(fx, fy, tx, ty); } catch (e) { reportFault(e, 'Route.byRoad'); }
+    if (!l) return false;
+    const n = l.length / 2 + 2, pts = new Float32Array(n * 2), kinds = new Uint8Array(n).fill(KIND.unknown), E = g.explored;
+    pts[0] = fx; pts[1] = fy; pts.set(l, 2); pts[n * 2 - 2] = tx; pts[n * 2 - 1] = ty;
+    for (let i = 1; i < n - 1; i++) if (E?.has?.(`${wrapIndex(Math.floor(pts[i * 2] / CHUNK), CHUNK)},${Math.floor(pts[i * 2 + 1] / CHUNK)}`)) kinds[i] = KIND.road;
+    this.setPath(pts, kinds, 'ready');
+    return true;
+  }
   // The fallback, and what is shown while the way is searched: a straight line from the player to the pin, drawn dashed
   // on the maps, no ribbon
   straight() {
@@ -371,6 +384,7 @@ export class Route {
     const fx = Math.floor(p.x), fy = Math.floor(p.y), tx = Math.floor(nearX(tg.x, p.x)), ty = Math.floor(tg.y);
     this.tooFar = Math.hypot(tx - fx, ty - fy) > LIMITS.maxTiles;
     const w = this.tooFar ? null : this.ensureWorker();
+    if (this.tooFar && this.byRoad(fx, fy, tx, tg.y)) { this.pending = 0; return; }
     if (!w) { this.pending = 0; if (this.state !== 'ready' || this.tooFar) this.straight(); return; }
     const id = ++this.reqId;
     this.pending = id;

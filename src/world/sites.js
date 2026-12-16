@@ -64,6 +64,8 @@ const minorOf = b => (MINOR ||= {
 // On the real coast by the village, long and straight, nothing would put a great place: its lighthouse and its coast tower, by hand (a
 // cell of the great ones → its kind and its tile)
 const BY_HAND = { '0,0': ['faro', 635.5, 740.5], '1,-1': ['torre', 1046.5, -153.5] };
+// Its landmarks (hunt finds these same ones, in some seconds of the idle time: tools/places.mjs says so if it is no longer true)
+export const HOME_HITOS = { '-14,5': 'majada', '13,22': 'roble', '-146,-57': 'santuario', '39,46': 'faro', '-295,-99': 'atalaya', '-32,14': { kind: 'hito', x: -508.5, y: 229.5, key: '-32,14', id: 716434, z: 0, snow: false, yaw: 1.5707963267948966, len: 9, biome: 1 } };
 const DIR8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
 const DIR16 = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239], [0, 1], [-0.3827, 0.9239], [-0.7071, 0.7071], [-0.9239, 0.3827], [-1, 0], [-0.9239, -0.3827], [-0.7071, -0.7071], [-0.3827, -0.9239], [0, -1], [0.3827, -0.9239], [0.7071, -0.7071], [0.9239, -0.3827]];   // (written out: the same in every engine)
 const GREEN = b => b === B.MEADOW || b === B.FOREST || b === B.PINES;
@@ -460,6 +462,7 @@ export class Sites {
 // Looked for little by little, in the idle time (hunt: false while it goes on), always with the same result
 Sites.prototype.hunt = function () {
   if (this.hitos) return true;
+  if (this.seed === HOME_WORLD && !this.anyway) { this.hitos = new Map(Object.entries(HOME_HITOS).map(([k, v]) => [k, typeof v === 'string' ? { id: v } : { id: 'puente', site: { ...v } }])); return true; }
   this.hunting ||= this.search();
   const r = this.hunting.next();
   if (r.done) { this.hitos = r.value; this.hunting = null; }

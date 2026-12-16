@@ -1,6 +1,6 @@
 // Depressions in the relief (ROADMAP «Relieve», Depresiones): dry hollows, dells and small sinkholes in the hills and the
 // mountains, where the land already rises (biomes.js reliefOf). The relief itself is untouched (the sites, the caves and the
-// roads are still sited on it, and homeroads.js stays good): a dell lowers what the ground looks like and what is walked on,
+// roads are still sited on it, and placed.js stays good): a dell lowers what the ground looks like and what is walked on,
 // as the flattening round what is built does (scenes.js padH, through a world layer's padTo), so it is in the mesh
 // (terrain.js padded), in terrain.heightAt and in groundSmooth.
 // Where: at most one per cell of CELL m (by the world's seed: the same dells in every game of the world), only where the hill
