@@ -225,6 +225,20 @@ function bring(save, deltas, land) {
   };
   settle(save.player, true); settle(save.livePos);
 
+  // ---------- a house bought in a hamlet of the shared world ----------
+  // (that world was brought here without knowing of it: if its hamlet is not on the land it keeps, the house cannot be there and its price comes back)
+  if (isMap(land) && isMap(save.hamletHouses) && Array.isArray(save.hamletHouses.list)) {
+    const H = save.hamletHouses, there = h => { const x = (h.x0 + h.x1) / 2, y = (h.y0 + h.y1) / 2; return Math.hypot(x - CENTER.x, y - CENTER.y) < WHOLE || (land.list || []).some(q => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]); };
+    const lost = H.list.filter(h => isMap(h) && !there(h));
+    if (lost.length) {
+      H.list = H.list.filter(h => !lost.includes(h));
+      if (lost.some(h => h.k === H.wake)) H.wake = null;
+      report.refund = lost.reduce((n, h) => n + (num(h.pr) && h.pr > 0 ? Math.round(h.pr) : 0), 0);
+      report.houses = lost.length;
+      save.money = (num(save.money) ? save.money : 0) + report.refund;
+    }
+  }
+
   // ---------- what was known of the old land ----------
   const centre = k => { const [cx, cy] = String(k).split(',').map(Number); return num(cx) && num(cy) && ownAt((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK); };
   save.explored = (Array.isArray(save.explored) ? save.explored : []).filter(centre);

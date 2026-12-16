@@ -8,7 +8,7 @@ import { readyKept, loadKept } from './world/keptland.js';
 
 export const BEFORE = 'miniverse-1';   // the world before the Earth (its generator, frozen: world/oldland.js)
 export const worldOfSave = save => save?.world || BEFORE;
-export const worldOfShared = world => world?.planet?.world || BEFORE;
+export const worldOfShared = world => world?.planet?.world || world?.shared?.world || BEFORE;
 export const oursSave = save => worldOfSave(save) === WORLD;
 export const oursShared = world => worldOfShared(world) === WORLD;
 // A shared world with nothing in it yet is of no world: it can be begun
@@ -57,7 +57,9 @@ function check(a, b) {
   const p = countOf(a.deltas), q = countOf(b.deltas);
   if (b.report?.rowed) p.boats = (p.boats || 0) + b.report.rowed;   // (the one its player was rowing, moored now)
   for (const f of COUNT) if ((p[f] || 0) !== (q[f] || 0)) throw new Error(`${f}: ${p[f] || 0} → ${q[f] || 0}`);
-  for (const f of SAME) if (said(a.save[f]) !== said(b.save[f])) throw new Error(f);
+  const back = b.report?.houses ? { money: (a.save.money || 0) + b.report.refund, hamletHouses: b.save.hamletHouses } : {};   // (houses of hamlets that are no more, paid back)
+  if (b.report?.houses && b.save.hamletHouses.list.length + b.report.houses !== a.save.hamletHouses.list.length) throw new Error('hamletHouses');
+  for (const f of SAME) if (said(f in back ? back[f] : a.save[f]) !== said(b.save[f])) throw new Error(f);
   if ((a.save.animals || []).length !== (b.save.animals || []).length) throw new Error('animals');
   if ((a.save.groundDrops || []).length !== (b.save.groundDrops || []).length) throw new Error('groundDrops');
 }

@@ -957,7 +957,8 @@ export class Live {
   }
   // El mundo compartido tal como está (lo que se manda a quien entra y lo que guarda el anfitrión para todos), con
   // la ficha de su planeta (cada planeta, su archivo)
-  worldOf(snap, deltas) { return { planet: PLANET, deltas: [...deltas].filter(([k]) => !k.startsWith('u:')), shared: { ...this.extraShared, ...Object.fromEntries(SHARED.map(k => [k, snap[k]])) } }; }
+  // (shared.world: said twice, because a game of before the Earth that saves it again writes its own planet, but keeps what it does not know)
+  worldOf(snap, deltas) { return { planet: PLANET, deltas: [...deltas].filter(([k]) => !k.startsWith('u:')), shared: { ...this.extraShared, ...Object.fromEntries(SHARED.map(k => [k, snap[k]])), world: WORLD } }; }
   // La partida con la que empieza quien entra en el mundo compartido: la suya, con ese mundo (y sus propias cuevas)
   enter(solo, world) {
     const her = solo.save;

@@ -1091,7 +1091,7 @@ export function initMenus(game) {
       if (game.busy || hud.dialogOpen) { if (tries < 60) tellEarth(tries + 1); return; }
       const v = O.news, n = ['boats', 'vehicles', 'animals', 'things'].reduce((q, k) => q + (Number(v[k]) || 0), 0);
       game.busy = true;
-      try { await hud.ask(t('world.news.title'), [t('world.news.text'), v.player && t('world.news.player'), n && t('world.news.moved', { n }), t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
+      try { await hud.ask(t('world.news.title'), [t('world.news.text'), v.player && t('world.news.player'), n && t('world.news.moved', { n }), v.houses && t('world.news.refund', { n: v.refund || 0 }), t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
       finally { game.busy = false; }
       O.news = null;
       save();
