@@ -28,7 +28,7 @@ export const hexOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? 
 // (the garments cut by code, wardrobe.js: their cloth and their second colour: buttons, buckles, a zip's teeth)
 const LEG_PIECES = { jeans: { fabric: 'denim', colour2: '#b0723a' }, cargo_trousers: { fabric: 'twill', colour2: '#4a4438' }, shorts: { fabric: 'twill', colour2: '#8a7a5c' }, long_skirt: { colour2: '#6a5238' }, dungarees: { fabric: 'denim', colour2: '#b08a48' } };
 const OUTER_PIECES = { denim_jacket: { fabric: 'denim', colour2: '#b0723a' }, leather_jacket: { leather: true, colour2: '#a8a59c' }, raincoat: { leather: true, fabric: 'wax', colour2: '#4a4a48' }, long_coat: { fabric: 'twill', colour2: '#2e2620' } };
-const BOOT_TOP = -5.3;   // (dm on the base body: their legs go into the boots, and what is in them is not drawn)
+const BOOT_UNDER = -6.6;   // (dm on the base body: their legs fall over the boots, and the boots' tops under them are not drawn)
 export function garmentsOf(look) {
   const W = look.wear || clothesFor(fullLook(look)), out = [];
   const put = (name, it, o = {}) => { const c = hexOf(it?.color) || o.colour || '#8a7a6a'; out.push({ name, colour: c, colour2: o.colour2 || shade(c, 0.72), tear: it?.r || 0, leather: !!o.leather, fleece: !!o.fleece, from: o.from || 0, upto: o.upto || 0, cut: o.cut && (it?.f === 1 || it?.f === -1) ? it.f : 0, fabric: o.fabric || null, tuck: !!o.tuck, above: o.above || 0, below: o.below || 0, low: !!it?.low }); };
@@ -37,29 +37,29 @@ export function garmentsOf(look) {
   // but parts as one walks: the whole trousers)
   const dress = torso === 'dress', tunic = torso === 'tunica' || torso === 'tunica_larga' || dress, long = torso === 'tunica_larga' || dress, coat = outer === 'wool_coat' || outer === 'wolf_lined_coat' || outer === 'long_coat';
   // (wardrobe.js: a shirt goes tucked into these, or into any trousers if it is the one with its sleeves rolled)
-  const cutLegs = LEG_PIECES[legs], inBoots = (feet && feet !== 'trainers' && legs !== 'shorts' && legs !== 'long_skirt') ? BOOT_TOP : 0, tuck = !!cutLegs || (torso === 'rolled_shirt' && legs === 'pantalon');
+  const cutLegs = LEG_PIECES[legs], overBoots = cutLegs && !tunic && legs !== 'shorts' && legs !== 'long_skirt' ? BOOT_UNDER : 0, tuck = !!cutLegs || (torso === 'rolled_shirt' && legs === 'pantalon');
   const trousers = (cutLegs && legs !== 'shorts' && legs !== 'long_skirt') || legs === 'pantalon' || !!legs?.startsWith('grebas_');
   // (what is not seen is not drawn: the underwear under trousers, a skirt, a tunic or a coat, the socks in boots under trousers)
   if (W.interiorAbajo && !legs && !tunic && !coat) put(W.interiorAbajo.id === 'bragas' ? 'bragas' : 'calzoncillos', W.interiorAbajo);
   // (in boots, only what shows over them: the foot inside would poke through the boot)
   if (socks && feet === 'trainers') put(socks === 'wool_socks' ? 'medias' : 'calcetines', W.calcetines, { above: -7.3, below: trousers && !long ? -7.05 : 0 });
   else if (socks && (!feet || (!trousers && !long))) put(socks === 'wool_socks' ? 'medias' : 'calcetines', W.calcetines, { upto: feet ? SOCKS_IN[feet === 'lined_boots' ? 1 : 0] : 0 });
-  if (cutLegs && !tunic && legs !== 'dungarees') put(legs, W.piernas, { ...cutLegs, cut: !coat, above: inBoots });
-  else if (trousers && (tunic || !cutLegs)) put(tunic ? 'calzas' : 'pantalon', W.piernas, { cut: !tunic && !coat });
+  if (cutLegs && !tunic && legs !== 'dungarees') put(legs, W.piernas, { ...cutLegs, cut: !coat, ...(look.costumeOf === 'costume_vampire' ? { fabric: 'twill', colour2: '#3a3632' } : null) });   // (the vampire's: of the same cut, in plain cloth)
+  else if (trousers && (tunic || !cutLegs)) put(tunic ? 'calzas' : 'pantalon', W.piernas, { cut: !tunic && !coat, below: look.costumeOf === 'costume_ghost' ? -2.5 : 0 });   // (under a ghost's sheet, only what shows at its hem)
   else if (legs === 'long_skirt' && torso === 'tunica') put(legs, W.piernas, { ...cutLegs, below: -0.6 });
-  if (feet === 'lined_boots') put('botas_forro', W.pies, { leather: true, fleece: true, colour2: FLEECE });
+  if (feet === 'lined_boots') put('botas_forro', W.pies, { leather: true, fleece: true, colour2: FLEECE, below: overBoots });
   else if (feet === 'trainers') put('trainers', W.pies, { fabric: 'canvas', colour2: '#e6e2d8' });
-  else if (feet) put('botas', W.pies, { leather: true, colour2: '#2e2018' });
+  else if (feet) put('botas', W.pies, { leather: true, colour2: '#2e2018', below: overBoots });
   // (the headscarf goes under a collar: tucked in)
   if (W.cabeza?.id === 'hijab') put('hijab', W.cabeza);
   if (dress) put('dress', W.torso);
   else if (tunic) { put(torso, W.torso); if (look.costumeOf !== 'costume_witch') put('cinturon', null, { colour: '#4a3020', colour2: '#b8964a', leather: true }); }
   else if (torso === 'linen_shirt') put('camisa_corta', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck });
   else if (torso === 'rolled_shirt') put('rolled_shirt', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck, colour2: '#e2d9c4' });
-  else if (torso === 'wool_jumper') put('jumper', W.torso, { fabric: 'knit', colour2: shade(hexOf(W.torso.color) || '#8a7a6a', 0.86) });
+  else if (torso === 'wool_jumper') put('jumper', W.torso, { fabric: 'knit', tuck: legs === 'dungarees', colour2: shade(hexOf(W.torso.color) || '#8a7a6a', 0.86) });
   else if (torso) put('camisa', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck });
   else if (W.interiorArriba) put('camiseta', W.interiorArriba, { tuck });
-  if (legs === 'dungarees' && !tunic) put(legs, W.piernas, { ...cutLegs, above: inBoots });
+  if (legs === 'dungarees' && !tunic) put(legs, W.piernas, cutLegs);
   // (a skirt over the shirt, tucked in; under a tunic only what shows below it; a coat or a long tunic hides it all)
   if (legs === 'falda' && !long && !coat) {
     if (torso === 'tunica') out.splice(out.findIndex(g => g.name === 'tunica'), 0, { ...skirt(W.piernas), from: SKIRT_UNDER_TUNIC });

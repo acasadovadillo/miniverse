@@ -614,6 +614,7 @@ export function initMenus(game) {
     const near = id === 'cara' || id === 'pelo' || !!mirror?.barber || (newMode() && id !== 'cuerpo');
     preview.focus(newMode() ? NEW_SHOTS[id] : near ? 'face' : 'body');
     $('cr-stage').classList.toggle('near', near);
+    $('cr-stage').classList.toggle('part', !!mirror?.tattoo);   // (a part of the body, cut at every side: its edges fade, creatornew.js)
   }
   // Back to the first of its pages
   function firstPage(id) { tabs.pick(id, { silent: true }); showPage(id); }

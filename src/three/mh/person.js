@@ -667,23 +667,40 @@ function sewn(D, f) {
   follow(d, f.v, rest, (d.n0 ||= normals(rest, f.P.nv, d.idx, d.rmap)), normals(f.v, f.P.nv, d.idx, d.rmap));
 }
 // A shirt tucked into the trousers: drawn in to the skin towards the waistband, not drawn under it (f.hide); a garment seen
-// only over or under a height (wear.above, wear.below); trousers drawn in too as they go into the boots. By its place on the base body (decimetres)
+// only over or under a height (wear.above, wear.below). By its place on the base body (decimetres)
 const TUCK_Y = 1.585;
 function tuckIn(D, f, body) {
   const { tuck, above, below } = f.wear, rest = restCloth.get(f.name) || fitGarment(D, D.pos, f.name), d = f.d, v = f.v, n = f.P.nv;
   for (let i = 0; i < n; i++) {
     const y = rest[i * 3 + 1];
     if ((above && y < above) || (below && y > below)) { (f.hide ||= new Uint8Array(n))[i] = 1; continue; }
-    const boot = !tuck && above > -6 && y < above + 1;
-    if (!boot && (!tuck || y > TUCK_Y + 0.85 || Math.abs(rest[i * 3]) > 1.9)) continue;
-    if (tuck && y < TUCK_Y + 0.09) (f.hide ||= new Uint8Array(n))[i] = 1;
-    const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3, k = boot ? 1 - ramp(above + 0.35, above + 1, y) : 1 - ramp(TUCK_Y + 0.22, TUCK_Y + 0.85, y);
+    if (!tuck || y > TUCK_Y + 0.85 || Math.abs(rest[i * 3]) > 1.9) continue;
+    if (y < TUCK_Y - 0.02) (f.hide ||= new Uint8Array(n))[i] = 1;
+    const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3, k = 1 - ramp(TUCK_Y + 0.22, TUCK_Y + 0.85, y);
     const ux = body[b] - body[a], uy = body[b + 1] - body[a + 1], uz = body[b + 2] - body[a + 2], wx = body[c] - body[a], wy = body[c + 1] - body[a + 1], wz = body[c + 2] - body[a + 2];
     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, ln = Math.hypot(nx, ny, nz) || 1;
     let out = 0;
     for (let j = 0; j < 3; j++) out += (v[i * 3 + j] - d.w[i * 3] * body[a + j] - d.w[i * 3 + 1] * body[b + j] - d.w[i * 3 + 2] * body[c + j]) * [nx, ny, nz][j] / ln;
-    const take = Math.max(0, out - (boot ? 0.03 : 0.01)) * k;
+    const take = Math.max(0, out - 0.01) * k;
     v[i * 3] -= (nx / ln) * take; v[i * 3 + 1] -= (ny / ln) * take; v[i * 3 + 2] -= (nz / ln) * take;
+  }
+}
+// And inside their waistband all round, on any body (the hollow of the back, a belly): by angle, no farther out than its nearest
+// cloth less 4 mm, less and less up to 3.5 cm over it
+function intoWaist(D, legs, shirt) {
+  const A = 36, R = new Float32Array(A).fill(Infinity), lr = restCloth.get(legs.name) || fitGarment(D, D.pos, legs.name), sr = restCloth.get(shirt.name) || fitGarment(D, D.pos, shirt.name), lv = legs.v, v = shirt.v;
+  let cz = 0, n = 0;
+  for (let i = 0; i < (legs.d.base || legs.P.nv) * 3; i += 3) if (lr[i + 1] > TUCK_Y - 0.4 && lr[i + 1] < TUCK_Y + 0.2) { cz += lv[i + 2]; n++; }
+  if (!n) return;
+  cz /= n;
+  const turn = (x, z) => (Math.atan2(x, z) / (2 * Math.PI) + 1) * A;
+  for (let i = 0; i < (legs.d.base || legs.P.nv) * 3; i += 3) if (lr[i + 1] > TUCK_Y - 0.4 && lr[i + 1] < TUCK_Y + 0.2) { const b = Math.round(turn(lv[i], lv[i + 2] - cz)) % A; R[b] = Math.min(R[b], Math.hypot(lv[i], lv[i + 2] - cz)); }
+  for (let pass = 0; pass < 3; pass++) for (let b = 0; b < A; b++) if (R[b] === Infinity) { const p = R[(b + A - 1) % A], q = R[(b + 1) % A]; if (p < Infinity || q < Infinity) R[b] = p === Infinity ? q : q === Infinity ? p : (p + q) / 2; }
+  for (let i = 0; i < v.length; i += 3) {
+    const w = 1 - ramp(TUCK_Y + 0.2, TUCK_Y + 0.55, sr[i + 1]);
+    if (w <= 0 || Math.abs(sr[i]) > 1.9) continue;
+    const x = v[i], z = v[i + 2] - cz, r = Math.hypot(x, z), a = turn(x, z), b = Math.floor(a), f = a - b, most = R[b % A] + (R[(b + 1) % A] - R[b % A]) * f - 0.04;
+    if (r > most && most > 0.3) { const k = 1 + (most / r - 1) * w; v[i] = x * k; v[i + 2] = cz + z * k; }
   }
 }
 const BEARD = { bigote: [1, 0, 0], perilla: [0, 1, 0], candado: [1, 1, 0], completa: [1, 1, 1], larga: [1, 1, 1] };
@@ -818,13 +835,20 @@ export class MhPerson {
     for (const c of garmentsOf(look)) {
       if (late()) yield;
       const d = garment(D, c.name);
+      if (late()) yield;   // (the first time one is worn it is cut and sewn here: wardrobe.js, a few hundredths of a second)
       if (d) fitted.push({ kind: 'garment', name: c.name, wear: c, P: D.garments.get(c.name), d, v: looseCloth(D, c.name, fitGarment(D, v, c.name), v, c.cut) });
     }
     if (late()) yield;
-    for (const f of fitted) if (f.kind === 'garment') { if (f.wear.tuck || f.wear.above || f.wear.below) tuckIn(D, f, v); sewn(D, f); }
+    for (const f of fitted) if (f.kind === 'garment' && (f.wear.tuck || f.wear.above || f.wear.below)) tuckIn(D, f, v);
+    const waist = fitted.find(f => /^(pantalon|jeans|cargo_trousers|shorts|long_skirt|dungarees)$/.test(f.name));
+    if (waist) for (const f of fitted) if (f.kind === 'garment' && f.wear.tuck) intoWaist(D, waist, f);
+    for (const f of fitted) if (f.kind === 'garment') sewn(D, f);
     // (a skirt over the shirt tucked in it, on any belly; an apron over a flared skirt lies on it)
     const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta|rolled_shirt)$/.test(f.name)), long = fitted.find(f => /^(long_skirt|dress)$/.test(f.name));
     if (skirt && shirt) layOver(skirt.v, shirt.v, 0.6);
+    // (a bib over what is worn under it, on a child's round chest too; not its straps, up over the shoulders)
+    const bib = fitted.find(f => f.name === 'dungarees'), worn = bib && (shirt || fitted.find(f => f.name === 'jumper'));
+    if (worn) { const hip = joint(D, v, 'joint-l-upper-leg')[1], sh = joint(D, v, 'joint-l-shoulder')[1]; layOver(bib.v, worn.v, 0.6, { lo: hip + 0.35 * (sh - hip), hi: sh - 0.45, turn: 0.75 }); }
     if ((skirt || long) && apron) layOver(apron.v, (skirt || long).v, 1.2);
     // (a costume's shirt, worn alone over the trousers: their waistband stood through it on a child's belly)
     const trousers = look.costumeOf && shirt && fitted.find(f => f.name === 'pantalon');
@@ -1115,8 +1139,8 @@ export class MhPerson {
 
 // An outer garment pushed out to lie over an inner one (decimetres, both on the base as fitted): per band of height and of
 // angle round the body's axis, the inner one's farthest point, and the outer one at least 7 mm beyond it there (never
-// pushed more than most: what is much farther out is not under it, a sleeve)
-function layOver(outer, inner, most) {
+// pushed more than most: what is much farther out is not under it, a sleeve). only: just between two heights, and no farther round from the front than turn)
+function layOver(outer, inner, most, only = null) {
   const H = 0.15, A = 40, bins = new Map();
   let cz = 0;
   for (let i = 0; i < inner.length; i += 3) cz += inner[i + 2];
@@ -1128,6 +1152,7 @@ function layOver(outer, inner, most) {
   }
   for (let i = 0; i < outer.length; i += 3) {
     const x = outer[i], z = outer[i + 2] - cz, a = Math.atan2(x, z), r = Math.hypot(x, z);
+    if (only && (outer[i + 1] > only.hi || outer[i + 1] < only.lo || Math.abs(a) > only.turn)) continue;
     let need = 0;
     for (const da of [-1, 0, 1]) for (const dy of [-1, 0, 1]) need = Math.max(need, bins.get(key(outer[i + 1] + dy * H, a + da * 2 * Math.PI / A)) || 0);
     if (need && r < need + 0.07 && need + 0.07 - r < most) { const k = (need + 0.07) / Math.max(r, 1e-6); outer[i] = x * k; outer[i + 2] = cz + z * k; }

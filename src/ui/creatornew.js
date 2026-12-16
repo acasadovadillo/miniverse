@@ -249,6 +249,7 @@ export function newStyles() {
   #cr-rows .cr-heads button.on { border-color: var(--accent, #e8c050); }
   #cr-rows .cr-heads canvas { display: block; width: 100%; height: auto; }
   #cr-rows .cr-heads span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font: 500 12px/1.2 var(--font-ui); background: linear-gradient(transparent, rgba(0, 0, 0, .7)); color: #fff; text-align: center; }
-  #cr-canvas-mh, #cr-canvas-old { display: block; touch-action: none; cursor: grab; }`;
+  #cr-canvas-mh, #cr-canvas-old { display: block; touch-action: none; cursor: grab; }
+  .cr-stage.part #cr-canvas { -webkit-mask: radial-gradient(closest-side, #000 72%, transparent); mask: radial-gradient(closest-side, #000 72%, transparent); }`;
   document.head.append(s);
 }

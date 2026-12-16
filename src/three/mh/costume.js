@@ -33,7 +33,7 @@ const KIT = {
   costume_ghost: () => ({ bare: true, wear: W => ({ piernas: { id: 'pantalon', color: '#4a4640' }, calcetines: W.calcetines, pies: boots(W) }) }),
   costume_scarecrow: c => ({ paint: 'patches', hat: 'sombrero', hatColour: '#c9a95c', wear: W => ({ torso: { id: 'camisa', color: c }, piernas: { id: 'pantalon', color: '#564632' }, calcetines: W.calcetines, pies: boots(W), manos: null }) }),
   costume_witch: c => ({ hat: 'witch', hatColour: '#221f27', wear: W => ({ torso: { id: 'tunica_larga', color: c }, calcetines: W.calcetines, pies: boots(W) }) }),
-  costume_vampire: c => ({ wear: W => ({ torso: { id: 'camisa', color: '#e6e0d4' }, encima: { id: 'chaleco', color: c }, piernas: { id: 'pantalon', color: DARK }, calcetines: W.calcetines, pies: { id: 'botas', color: '#1e1a1a' }, pelo: W.pelo }) }),
+  costume_vampire: c => ({ wear: W => ({ torso: { id: 'camisa', color: '#e6e0d4' }, encima: { id: 'chaleco', color: c }, piernas: { id: 'jeans', color: DARK }, calcetines: W.calcetines, pies: { id: 'botas', color: '#1e1a1a' }, pelo: W.pelo }) }),
   costume_pirate: () => ({ paint: 'stripes', hat: 'bandana', hatColour: '#8c2c28', wear: W => ({ torso: { id: 'camisa', color: '#e2dac8' }, piernas: { id: 'pantalon', color: '#4a3c30' }, calcetines: W.calcetines, pies: boots(W) }) }),
   costume_skeleton: () => ({ paint: 'bones', wear: W => ({ torso: { id: 'camisa', color: DARK }, piernas: { id: 'pantalon', color: DARK }, calcetines: W.calcetines, pies: { id: 'botas', color: '#1e1a1a' }, pelo: null }) }),
   costume_animal: () => ({ wear: W => ({ ...W, cabeza: null, outer: null, encima: W.encima?.id === 'chaleco' ? W.encima : null }) }),
@@ -598,6 +598,9 @@ export function costumePieces(D, v, fitted, look, joints) {
     const U = a => { const q = Math.abs(a), u = q < 2 * eyeA ? q / eyeA * 0.05 : 0.1 + (q - 2 * eyeA) / (Math.PI - 2 * eyeA) * 0.4; return 0.5 + Math.sign(a) * u; };
     const V = y => { const e = (y - F.eyeY) / k; return 1 - (e > 0 ? SHEET_EYE * (1 - Math.min(1, e / 1.2)) : e > -1.6 ? SHEET_EYE + -e / 1.6 * 0.4 : 0.7 + 0.3 * clamp((F.eyeY - 1.6 * k - y) / Math.max(0.1, F.eyeY - 1.6 * k - hem0), 0, 1)); };
     const S = drape(D, H, round(52), { top: () => topY, hem: a => hem0 + 0.22 * wave(a, 2, 0.4) + 0.1 * wave(a, 5, 1), ease: 0.09 * k, flare: 0.05, fold: 0.3 * k, foldK: 8, rows: 38, closed: true, neckY: F.neckY, puv: (a, y) => [U(a), V(y)], taut: 0.5, crown: true });
+    // (over the skull, round: the hull's rows there, seen from the neck's line, made steps and corners)
+    { const p = S.B.p, cy = F.eyeY + 0.2 * k, ex = F.rx + 0.16 * k, ey = topY + 0.06 * k - cy, zc = (F.zf + F.zb) / 2, ez = (F.zf - F.zb) / 2 + 0.16 * k;
+      for (let i = 0; i < p.length; i += 3) { const w = ss(0, 0.45 * k, p[i + 1] - cy); if (w <= 0) continue; const x = p[i], y = p[i + 1] - cy, z = p[i + 2] - zc, q = 1 / Math.hypot(x / ex, y / ey, z / ez); p[i] = lerp(x, x * q, w); p[i + 1] = cy + lerp(y, y * q, w); p[i + 2] = zc + lerp(z, z * q, w); } }
     put(S.B, 'drape_sheet', 'drape', { paint: kid ? 'ghost_kid' : 'ghost', mode: 2, c1: dye, c2: dye });
     under(S, H, round(52), fitted, 0.08);
     const col = a => ((Math.round((a + Math.PI) / TAU * 52) % 52) + 52) % 52;
@@ -612,7 +615,7 @@ export function costumePieces(D, v, fitted, look, joints) {
     if (!kid) {
       const M = mask(F, 'sack', { A: 1.45, y0: -1.22, y1: 0.78, gap: 0.09, soft: 7, strap: null, rim: (a, t) => (t > 0.95 ? 0.05 * Math.sin(a * 9) : 0) });
       tuck(F, fitted, 1.45, -1.2, 0.8, 0.05);
-      put(M.B, 'sack', 'hat', { paint: 'sack', mode: 2, c1: '#a98a5a', c2: '#7c6440' });
+      put(M.B, 'sack', 'hat', { paint: 'sack', mode: 2, c1: '#c4a878', c2: '#8c7450' });
     }
     // (straw under the hat's brim, round the sides and behind, a little on the forehead)
     const B = new Piece(), list = [];
@@ -651,7 +654,7 @@ export function costumePieces(D, v, fitted, look, joints) {
     put(C.B, 'drape_cord', 'drape', { c1: '#8a7450', c2: '#8a7450' });
   } else if (id === 'costume_vampire') {
     // (a cape to the calves, with a stiff collar up by the ears, black outside and lined in the waistcoat's red)
-    const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.5), A = arc(40, 1.02, TAU - 1.02), up = a => 0.5 + 0.5 * ss(3.0, 1.2, Math.abs(Math.PI - a) < 0.5 ? 2.2 : Math.min(a, TAU - a));
+    const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.5), A = arc(40, 1.75, TAU - 1.75), up = a => 0.5 + 0.5 * ss(3.0, 1.9, Math.abs(Math.PI - a) < 0.5 ? 2.5 : Math.min(a, TAU - a));   // (behind the arms: from beside them its edge cut the sleeves in teeth)
     const o = { top: a => F.neckY + (0.08 - 0.28 * Math.cos(a)) * k, hem: a => hem0 + 0.08 * wave(a, 3, 0), ease: 0.14 * k, flare: 0.06, fold: 0.34 * k, foldK: 8, rows: 26, neckY: F.neckY, headY: F.neckY, taut: 0.25, seed: 1.2, rise: [[0.1 * k, 0.28 * k, up], [0.24 * k, 0.62 * k, up], [0.46 * k, 0.95 * k, up]] };
     const S = drape(D, H, A, o);
     put(S.B, 'drape_cape', 'drape', { c1: '#17151a', c2: dye });

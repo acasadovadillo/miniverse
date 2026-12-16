@@ -24,6 +24,14 @@ function armD(p) {
   return u < UPPER ? u : UPPER + Math.max(0, dot(sub(q, EL), ARM_F));
 }
 
+// Round the neck at height y, room dm off its skin (it leans forward as it goes up): angle 0 in front
+const neckRim = (a, room, y) => [Math.sin(a) * (0.55 + room), y, 0.21 + (y - NECK) * 0.2 + Math.cos(a) * (0.5 + room)];
+
+// The cloth cut in a clean round about the neck, room dm off it, to sew a collar on: the pack's necklines go in and out
+const neckHole = room => p => { if (isArm(p) || p[1] < 5.1) return 9; const z = p[2] - 0.21 - (p[1] - NECK) * 0.2, a = Math.atan2(p[0], z), q = room - 0.17 * ss(-0.2, -0.95, Math.cos(a)); return Math.hypot(p[0], z) - 1 / Math.hypot(Math.sin(a) / (0.55 + q), Math.cos(a) / (0.5 + q)); };   // (less behind: the back falls straight down there)
+// (the sheepskin jacket's own stiff neck pressed down to its shoulders)
+const level = p => (isArm(p) || p[1] < 5.79 ? p : [p[0], 5.79, p[2]]);
+
 // ---------- A piece of sewing ----------
 class Piece {
   // (from: the parent garment's name; its vertices on the base body)
@@ -262,24 +270,36 @@ class Piece {
       return { p, n: unit(n), lead };
     };
   }
+  // What is laid by the neck, at least lift dm over the cloth, seen from inside the chest
+  clear(p, lift) {
+    const O = [0, NECK - 1.5, 0.02], d = sub(p, O), l = Math.hypot(...d), h = this.ray(O, d, { only: this.S.top }), k = h ? Math.hypot(...sub(h.p, O)) + lift : 0;
+    return l < k ? add(O, d, k / l) : p;
+  }
   // A collar that stands and folds over, open in front by gap radians each side; leaf(k): its fall (dm) from back (0) to front (1)
-  collar({ gap = 0.35, stand = 0.26, leaf = k => 0.45 + 0.2 * k, lift = 0.06, part = 0, seg = 30, drop = 0.12, lean = 0.05 } = {}) {
+  // (its upper edge keeps room dm off the neck: the pack's necklines are wider than it and uneven, and a collar that only stood
+  // on one showed every dent of it)
+  collar({ gap = 0.35, stand = 0.26, leaf = k => 0.45 + 0.2 * k, lift = 0.06, part = 0, seg = 30, drop = 0.12, room = 0.1 } = {}) {
     const at = this.neckline(), cols = [];
     for (let j = 0; j <= seg; j++) {
       const a = gap + (2 * Math.PI - 2 * gap) * j / seg, k = Math.max(0, Math.cos(a) * 0.5 + 0.5) ** 2, out = [Math.sin(a), 0, Math.cos(a)], h0 = at(a, 0), L = leaf(k), up = stand - drop * k, col = [];
       if (!h0) return this;
       const put = (p, h, v, e, ao) => col.push(this.vert(p, h.lead, a * 0.75 * M, v * M, part, e, ao));
+      const top = neckRim(a, room, NECK + stand - drop * k), keep = 0.75 * ss(gap + 0.9, gap, Math.PI - Math.abs(Math.PI - a)), rim = [lerp(top[0], h0.p[0], keep), lerp(top[1], h0.p[1] + up, keep * 0.6), lerp(top[2], h0.p[2], keep)], over = add([rim[0], rim[1] - 0.01, rim[2]], out, 0.07);
       put(add(h0.p, out, -0.01), h0, 0, 30, 0.6);
-      put(add([h0.p[0], h0.p[1] + up * 0.6, h0.p[2]], out, lean * 0.4), h0, up * 0.6, 60, 0.8);
-      put(add([h0.p[0], h0.p[1] + up, h0.p[2]], out, lean), h0, up, 60, 1);
-      put(add([h0.p[0], h0.p[1] + up * 0.97, h0.p[2]], out, lean + 0.06), h0, up + 0.06, 60, 1);
+      put([0, 1, 2].map(c => lerp(h0.p[c], rim[c], 0.6)), h0, up * 0.6, 60, 0.8);
+      put(rim, h0, up, 60, 1);
+      put(over, h0, up + 0.06, 60, 1);
       for (const t of [0.2, 0.45, 0.72, 1]) {
-        const h = at(a, L * t), air = lift + 0.05 * (1 - t) + (up * 0.75) * Math.max(0, 1 - t * 2.6);
-        put(add(h.p, h.n, air), h, up + 0.1 + L * t, (1 - t) * L * 100 + 1, 1);
+        // (from the fold down onto the shoulder: a soft arch over the cloth)
+        const h = at(a, L * t), q = add(h.p, h.n, lift + 0.03 * (1 - t)), w = (1 - t) ** 1.6;
+        put([0, 1, 2].map(c => lerp(q[c], Math.max(c === 1 ? over[1] - 0.16 * t : -9, c === 1 ? q[1] : over[c]), c === 1 ? w : w)), h, up + 0.1 + L * t, (1 - t) * L * 100 + 1, 1);
         if (t === 1) put(add(h.p, h.n, 0.012), h, up + 0.12 + L, 0, 0.6);
       }
       cols.push(col);
     }
+    // (evened along it: no kink of the cloth under it shows in its edge)
+    for (let n = 0; n < 4; n++) for (let r = 1; r < cols[0].length; r++) { const Q = cols.map(c => this.P[this.rv[c[r]][0]]); cols.forEach((c, j) => { if (j && j < seg) this.P[this.rv[c[r]][0]] = Q[j].map((x, i) => (2 * x + Q[j - 1][i] + Q[j + 1][i]) / 4); }); }
+    for (const c of cols) for (let r = 4; r < c.length; r++) { const i = this.rv[c[r]][0]; this.P[i] = this.clear(this.P[i], r === c.length - 1 ? 0.012 : lift * 0.8 + 0.02); }
     const rows = cols[0].map((_, r) => cols.map(c => c[r])), t0 = this.tri.length;
     this.grid(rows);
     // (the leaf looks out of the cloth: judged by its last rows)
@@ -304,6 +324,26 @@ class Piece {
     let votes = 0;
     for (let k = t0; k < t0 + sides * 2; k++) { const q = this.tri[k].map(x => this.P[this.rv[x][0]]); votes += dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), sub(q[0], mid)); }
     if (votes < 0) for (let k = t0; k < this.tri.length; k++) this.tri[k] = [this.tri[k][0], this.tri[k][2], this.tri[k][1]];
+    return this;
+  }
+  // A jumper's ribbed neck: from the cloth round the neckline in and up to the neck itself, its edge turned over inside
+  crew({ part = 1, seg = 36, room = 0.07, wide = 0.2, up = 0.1, dip = 0.16 } = {}) {
+    const at = this.neckline(), rows = [];
+    for (let j = 0; j <= seg; j++) {
+      const a = 2 * Math.PI * j / seg, f = Math.max(0, Math.cos(a)), h = at(a, wide), e = at(a, 0), y = NECK + up - dip * f * f + 0.06 * (f - Math.cos(a)), T = neckRim(a, room, y), I = neckRim(a, room - 0.045, y - 0.02), B = neckRim(a, room - 0.03, y - 0.2);
+      if (!h || !e) return this;
+      const foot = add(h.p, h.n, 0.006), low = add(h.p, h.n, 0.04), mid = [0, 1, 2].map(c => lerp(lerp(low[c], T[c], 0.5), add(e.p, e.n, 0.05)[c], 0.35)), row = [foot, low, mid, [0, 1, 2].map(c => lerp(mid[c], T[c], 0.6) + (c === 1 ? 0.02 : 0)), T, I, B];
+      rows.push(row.map((p, k) => ({ p, lead: (k < 2 ? h : e).lead, k })));
+    }
+    for (let n = 0; n < 5; n++) for (let k = 0; k < 7; k++) { const Q = rows.map(r => r[k].p); for (let j = 0; j < seg; j++) rows[j][k].p = Q[j].map((x, i) => (2 * x + Q[(j + seg - 1) % seg][i] + Q[(j + 1) % seg][i]) / 4); rows[seg][k].p = rows[0][k].p; }
+    for (const r of rows) for (let k = 1; k < 4; k++) r[k].p = this.clear(r[k].p, 0.07);
+    const R = rows[0].map((_, k) => rows.map((r, j) => this.vert(r[k].p, r[k].lead, j / seg * 0.36, k * 0.011, part, k ? 60 : 0, [0.7, 0.95, 1, 1, 1, 0.8, 0.55][k])));
+    for (const r of R) this.rv[r[seg]][0] = this.rv[r[0]][0];   // (its two ends, one cloth)
+    const t0 = this.tri.length;
+    this.grid(R);
+    let votes = 0;
+    for (let t = t0; t < t0 + seg * 4; t++) { const [p, q, o] = this.tri[t].map(x => this.P[this.rv[x][0]]); votes += dot(cross(sub(q, p), sub(o, p)), sub(p, [0, NECK - 0.6, 0.2])); }
+    if (votes < 0) for (let t = t0; t < this.tri.length; t++) this.tri[t] = [this.tri[t][0], this.tri[t][2], this.tri[t][1]];
     return this;
   }
   // A cuff round each sleeve (or a leg), between two distances along the limb, raised; prof: rows of [distance, lift]
@@ -345,11 +385,12 @@ class Piece {
   }
 }
 // What is sewn on goes where the cloth under it went: its own place on the base body (R) from its lead's, turned with the
-// cloth's normal there (N0 on the base body, N now). v: the garment's vertices now; in place
+// cloth's normal there (N0 on the base body, N now), by no more than 15 mm of what it stands out: a collar's edge, far over its
+// cloth, swung to and fro with each bit of it. v: the garment's vertices now; in place
 export function follow(d, v, R, N0, N) {
   const { lead, base } = d;
   for (let i = base; i < lead.length; i++) {
-    const a = i * 3, b = lead[i] * 3, x = R[a] - R[b], y = R[a + 1] - R[b + 1], z = R[a + 2] - R[b + 2], h = x * N0[b] + y * N0[b + 1] + z * N0[b + 2];
+    const a = i * 3, b = lead[i] * 3, x = R[a] - R[b], y = R[a + 1] - R[b + 1], z = R[a + 2] - R[b + 2], h = Math.max(-0.15, Math.min(0.15, x * N0[b] + y * N0[b + 1] + z * N0[b + 2]));
     v[a] = v[b] + x + (N[b] - N0[b]) * h; v[a + 1] = v[b + 1] + y + (N[b + 1] - N0[b + 1]) * h; v[a + 2] = v[b + 2] + z + (N[b + 2] - N0[b + 2]) * h;
   }
 }
@@ -392,40 +433,101 @@ function trouserTop(g, { loops = true, fly = true, mouths = true, y = WAIST - 0.
   g.band(y, tall, 0.035, { zc: 0.1 });
   if (loops) for (const a of [0.55, 1.5, 2.6, -2.6, -1.5, -0.55]) g.ribbon((t, s) => { const h = g.ray([0, y + 0.22 - t * 0.44, 0.1], [Math.sin(a + s * 0.035), 0, Math.cos(a + s * 0.035)]); return h && { ...h, p: add(h.p, h.n, 0.03) }; }, 3, 0.035, { width: 0.1, length: 0.44 });
   if (fly) {
-    g.ribbon((t, s) => g.front(0.07 + s * 0.16 * (t > 0.75 ? 1 - (t - 0.75) * 2 : 1), lerp(y - 0.18, CROTCH + 0.35, t)), 8, 0.016, { width: 0.3, length: 1.3, edge: 9 });
+    g.ribbon((t, s) => g.front(0.07 + s * 0.16 * (t > 0.75 ? 1 - (t - 0.75) * 2 : 1), lerp(y - 0.18, CROTCH + 0.68, t)), 8, 0.016, { width: 0.3, length: 1, edge: 9 });
     g.button(g.front(0.04, y), 0.085, { over: 0.035 });
   }
   if (mouths) for (const sg of [1, -1]) g.ribbon((t, s) => { const u = t * Math.PI / 2, x = lerp(0.62, 1.22, Math.sin(u)), yy = lerp(y - 0.2, y - 0.95, 1 - Math.cos(u)), a = Math.atan2(x, 0.95); return g.ray([0, yy + s * 0.05, 0.1], [sg * Math.sin(a + (1 - t) * 0 + t * 0.35), 0, Math.cos(a + t * 0.35)]); }, 8, 0.018, { width: 0.1, length: 1, across: 1 });
   return g;
 }
 const noParts = g => g.parts(() => 0);
-// The pack's trousers, made to be seen without a shirt over them: their seat, a ring round both legs that ends at the
-// crotch over them as a short skirt, goes into the legs and leaves no edge; the legs down to the ankle bone; no skin at the waist
-function trousers(D, low = ANKLE + 0.42) {
-  const g = noParts(new Piece(D, 'pantalon')), up = g.P.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (const t of g.tri) { const [a, b, c] = t.map(r => g.rv[r][0]); up[root(a)] = root(b); up[root(b)] = root(c); }
-  const top = g.P.reduce((m, p, i) => (p[1] > g.P[m][1] ? i : m), 0), seat = root(top), isSeat = g.P.map((_, i) => root(i) === seat);
-  const legs = new Piece(D, 'pantalon');
-  legs.tri = legs.tri.filter(t => !isSeat[legs.rv[t[0]][0]]); legs.sew();
-  // (their hem slants, higher in front: the line it makes, levelled over the last 15 cm)
-  let last = 0, sz = 0, sy = 0, szz = 0, szy = 0, n = 0;
-  for (const r of g.rv) if (!isSeat[r[0]]) last = Math.max(last, r[2]);
-  for (const r of g.rv) if (!isSeat[r[0]] && r[2] > last - 1e-3) { const [, y, z] = g.P[r[0]]; n++; sz += z; sy += y; szz += z * z; szy += z * y; }
-  const slope = (n * szy - sz * sy) / (n * szz - sz * sz || 1), at0 = (sy - slope * sz) / n;
-  g.P = g.P.map((p, i) => {
-    if (!isSeat[i]) { const h = at0 + slope * p[2], y = p[1] + ss(h + 1.6, h, p[1]) * (ANKLE + 0.36 - h), [a] = legAt(p[1]), [b] = legAt(y), sg = Math.sign(p[0]); return [p[0] + sg * (b[0] - a[0]), y, p[2] + b[2] - a[2]]; }
-    const k = ss(CROTCH + 0.75, CROTCH + 0.05, p[1]);
-    if (k <= 0) return p;
-    const sg = p[0] < 0 ? -1 : 1, y = Math.min(p[1], 0.2), c = legAt(y)[0], o = [sg * c[0], p[1], c[2]], v = sub(p, o), h = legs.ray(o, [v[0], 0, v[2]], { side: sg, far: 1.4 }), m = k * ss(0.1, 0.45, Math.abs(p[0]));
-    const q = h ? add(h.p, unit([v[0], 0, v[2]]), -0.05) : p;
-    return [lerp(p[0], q[0], m), p[1] + 0.3 * k * (1 - m), lerp(lerp(p[2], 0.1 + (p[2] - 0.1) * 0.6, k * (1 - m)), q[2], m)];
+// The skin from the waist down, to cut a pair of trousers round it: the body's own triangles there (kept for the next pair)
+function legSkin(D) {
+  if (D.legSkin) return D.legSkin;
+  const g = new Piece(D), bi = D.body.idx, rm = D.body.rmap, v = D.pos, at = new Map();
+  const put = i => { if (!at.has(i)) { at.set(i, g.P.length); g.P.push([v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]); g.refs.push([i, i, i]); g.w.push([1, 0, 0]); g.rv.push([g.P.length - 1, 0, 0, 0, 255, 255, 1]); } return at.get(i); };
+  for (let t = 0; t < bi.length; t += 3) { const V = [rm[bi[t]], rm[bi[t + 1]], rm[bi[t + 2]]]; if (V.every(i => v[i * 3 + 1] < WAIST + 0.7 && Math.abs(v[i * 3]) < 3.1)) g.tri.push(V.map(put)); }
+  return (D.legSkin = g.sew());
+}
+// A radius all round (r: by angle, n of them from 0 to 2 pi) as cloth pulled taut round it: its convex outline
+function taut(r) {
+  const n = r.length, p = r.map((q, j) => [Math.sin(2 * Math.PI * j / n) * q, Math.cos(2 * Math.PI * j / n) * q]);
+  return r.map((q, j) => {
+    const a = 2 * Math.PI * j / n, sx = Math.sin(a), sz = Math.cos(a);
+    let m = q;
+    // (the farthest any straight bit between two points round it crosses this angle)
+    for (let i = 1; i < n / 2; i++) for (let k = 1; k < n / 2 - i; k++) { const A = p[(j - i + n) % n], B = p[(j + k) % n], ex = B[0] - A[0], ez = B[1] - A[1], den = sx * ez - sz * ex; if (Math.abs(den) > 1e-9) m = Math.max(m, (A[0] * ez - A[1] * ex) / den); }
+    return m;
   });
-  for (const r of g.rv) { const y = g.P[r[0]][1]; if (y < 1 && y > -1.2) r[5] = 255; }
-  g.ease(p => (low < KNEE ? 0.11 * ss(ANKLE + 1.3, ANKLE + 0.5, p[1]) : 0)).clip(hem(low), false, 0.04);
+}
+// A pair of trousers cut as a tailor does, in one cloth from the waistband to the hem: round the hips, down to the line from
+// the front to the back under the crotch, and each leg round from there. (The pack's pantalon is worn under a tunic: its seat
+// is a short skirt over two separate legs, and without the tunic the join was a jagged step across the groin.)
+// low: the hem's height; ease: how loose in the leg; wide: the leg's radius at the hem, at least. Dm
+const OUT = 14, INN = 8, COLS = OUT + INN, SIDE = 7, INSEAM = OUT + INN / 2, HIP_Y = CROTCH + 0.62, EVEN_Y = -1.15;
+function trousers(D, low = ANKLE + 0.42, { ease = 0.05, wide = 0.58 } = {}) {
+  const g = new Piece(D), S = legSkin(D), ZC = 0.1, long = low < KNEE, del = Array.from(garment(D, 'pantalon').del).filter(i => D.pos[i * 3 + 1] > low + 0.04);
+  const put = (p, h) => { const V = S.S.V[h.tri]; g.P.push(p); g.refs.push(V.map(x => S.refs[x][0])); g.w.push(h.w); g.lead.push(g.P.length - 1); return g.P.length - 1; };
+  const other = h => h && (S.ray([-h.o[0], h.o[1], h.o[2]], [-h.d[0], h.d[1], h.d[2]], { side: h.side ? -1 : 0, far: h.far }) || h);   // (the same on the other leg's skin)
+  const cast = (o, d, side, far) => { const h = S.ray(o, d, { side, far }); return h && Object.assign(h, { o, d, side, far }); };
+  // (the hips: rows round the body, half of each, the other its mirror)
+  const N = OUT * 2, rows = [WAIST + 0.16, WAIST - 0.12, 1.2, 0.95, 0.72, 0.53, HIP_Y], hips = rows.map(y => {
+    const H = Array.from({ length: OUT + 1 }, (_, j) => cast([0, y, ZC], [Math.sin(Math.PI * j / OUT), 0, Math.cos(Math.PI * j / OUT)], 0, 2.4)), r = H.map(h => (h ? Math.hypot(h.p[0], h.p[2] - ZC) : 1));
+    const R = taut(Array.from({ length: N }, (_, j) => r[j <= OUT ? j : N - j])), e = lerp(0.075, 0.06, ss(0.9, WAIST, y));
+    return H.map((h, j) => { const a = Math.PI * j / OUT; return { h: h || H[j - 1] || H[j + 1], p: [Math.sin(a) * (R[j] + e), y, ZC + Math.cos(a) * (R[j] + e)] }; });
+  });
+  const last = hips[hips.length - 1], zf = last[0].p[2], zb = last[OUT].p[2], zm = (zf + zb) / 2, depth = HIP_Y - (CROTCH - 0.1);
+  // (the line under the crotch, from behind to the front)
+  const under = Array.from({ length: INN - 1 }, (_, k) => {
+    const t = Math.PI * (k + 1) / INN, d = [0, -Math.sin(t), -Math.cos(t)], o = [0, HIP_Y - 0.05, zm], h = cast([1e-3, o[1], o[2]], d, 0, 2), r = h ? Math.hypot(h.p[1] - o[1], h.p[2] - o[2]) + 0.05 : 0;
+    const q = [0, HIP_Y - depth * Math.sin(t) ** 0.85, zm - (zf - zb) / 2 * Math.cos(t)], l = Math.hypot(q[1] - o[1], q[2] - o[2]);
+    return { h, p: l >= r ? q : [0, o[1] + d[1] * r, o[2] + d[2] * r] };
+  });
+  // (a leg: its rows, the first one the hips' last and that line; by angle round its bone, 0 in front, the side seam at a right one)
+  const ring0 = [...last, ...under], heights = [];
+  for (let y = EVEN_Y; y > low + 0.05;) { heights.push(y); y -= !long ? 0.3 : Math.abs(y - KNEE - 0.1) < 0.75 ? 0.22 : y < low + 1.5 ? 0.19 : 0.42; }
+  heights.push(low);
+  const TOP = 4, nr = TOP + heights.length, ANG = 2 * Math.PI / COLS, A0 = -SIDE * ANG + Math.PI / 2, Y = [], TH = [], R = [], HI = [], fix = [];
+  for (let k = 0; k < nr; k++) for (let j = 0; j < COLS; j++) {
+    const q = ring0[j], y = k < TOP ? lerp(q.p[1], EVEN_Y, k / TOP) : heights[k - TOP], [c] = legAt(y), [c0] = legAt(q.p[1]);
+    let a0 = Math.atan2(q.p[0] - c0[0], q.p[2] - c0[2]); while (a0 < A0 + j * ANG - Math.PI) a0 += 2 * Math.PI;
+    const a = lerp(a0, A0 + j * ANG, ss(0, TOP + 2, k)), h = k ? cast(c, [Math.sin(a), 0, Math.cos(a)], 1, 1.5) : q.h;
+    Y.push(y); TH.push(a); HI.push(h); fix.push(!k);
+    R.push(k ? (h ? Math.hypot(h.p[0] - c[0], h.p[2] - c[2]) : 0.5) + ease : Math.hypot(q.p[0] - c0[0], q.p[2] - c0[2]));
+  }
+  const at = (k, j) => k * COLS + ((j + COLS) % COLS);
+  // (from the knee down it falls straight, to its hem's width)
+  if (long) for (let i = 0; i < R.length; i++) R[i] = Math.max(R[i], lerp(0.5, wide, ss(KNEE + 1, KNEE - 1, Y[i])));
+  const least = R.slice();
+  for (let pass = 0; pass < 5; pass++) { const Q = R.slice(); for (let k = 1; k < nr; k++) for (let j = 0; j < COLS; j++) { const i = at(k, j), b = k + 1 < nr ? Q[at(k + 1, j)] : Q[i]; R[i] = Math.max(least[i] - 0.02, (2 * Q[i] + Q[at(k - 1, j)] + b + Q[at(k, j - 1)] + Q[at(k, j + 1)]) / 6); } }
+  for (let k = 0; k < nr; k++) for (let j = 0; j < COLS; j++) HI[at(k, j)] ||= HI[at(k, j + 1)] || HI[at(k, j - 1)] || HI[at(k - 1, j)];
+  const hipMid = hips.map(H => [put(H[0].p.map((x, c) => (c ? x : 0)), H[0].h), put(H[OUT].p.map((x, c) => (c ? x : 0)), H[OUT].h)]), line = under.map(q => put(q.p, q.h || HI[at(1, OUT)]));
+  const sides = [1, -1].map(sg => {
+    const G = hips.map((H, r) => H.map((q, j) => (j === 0 ? hipMid[r][0] : j === OUT ? hipMid[r][1] : put([sg * q.p[0], q.p[1], q.p[2]], sg > 0 ? q.h : other(q.h))))), L = [[...G[G.length - 1], ...line]], ph = sg > 0 ? 0 : 1.7;
+    // (the folds: across the back of the knee, round the shin where the cloth rests on the shoe, pulled slantwise from the crotch)
+    for (let k = 1; k < nr; k++) L.push(Array.from({ length: COLS }, (_, j) => {
+      const i = at(k, j), y = Y[i], a = TH[i], [c] = legAt(y);
+      let r = R[i] + 0.022 * ss(EVEN_Y - 1.2, EVEN_Y, y) * ss(0.3, -0.5, y) * Math.sin(y * 5 + (a - Math.PI / 2) ** 2 * 1.6 + ph);
+      if (long) r += 0.03 * Math.exp(-(((y - KNEE) / 0.45) ** 2)) * Math.sin(y * 8 + a * 1.2 + ph) * (0.35 - 0.65 * Math.cos(a)) + 0.045 * ss(low + 1.5, low + 0.5, y) * ss(low, low + 0.35, y) * Math.sin((y - low) * 9 + Math.sin(a + ph) * 1.4);
+      return put([sg * Math.max(0.012, c[0] + Math.sin(a) * r), y, c[2] + Math.cos(a) * r], sg > 0 ? HI[i] : other(HI[i]));
+    }));
+    return { G, L, sg };
+  });
+  // (its seams: down the outside, down the inside, and the one between the legs, from the front to the back)
+  const seams = [], P = g.P, run = l => { for (let k = 0; k + 1 < l.length; k++) seams.push([l[k], l[k + 1]]); };
+  run(hipMid.map(m => m[0])); run([...hipMid.map(m => m[1]), ...line, hipMid[hipMid.length - 1][0]]);
+  for (const { G, L } of sides) { run([...G.map(r => r[SIDE]), ...L.slice(1).map(r => r[SIDE])]); run(L.map(r => r[INSEAM])); }
+  const seamD = P.map(p => { let m = 2.5; for (const [a, b] of seams) { const A = P[a]; if (Math.abs(A[1] - p[1]) > m + 0.5) continue; const d = sub(P[b], A), q = sub(p, A), t = Math.max(0, Math.min(1, dot(q, d) / (dot(d, d) || 1))); m = Math.min(m, Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t)); } return m * 100; });
+  for (const { G, L, sg } of sides) {
+    // (uv in metres from the side seam)
+    const row = (I, off = 0) => { const u = [0]; for (let j = 1; j < I.length; j++) u.push(u[j - 1] + Math.hypot(...sub(P[I[j]], P[I[j - 1]]))); return I.map((i, j) => { g.rv.push([i, (u[j] - u[SIDE]) * M, -P[i][1] * M + off, 0, seamD[i], Math.min(255, (P[i][1] - low) * 100), 1 - 0.14 * Math.exp(-((Math.hypot(P[i][0], P[i][1] - CROTCH - 0.05) / 0.42) ** 2))]); return g.rv.length - 1; }); };
+    g.grid(G.map(I => row(I)), false, sg < 0);
+    g.grid(L.map(I => row([...I, I[0]])), false, sg < 0);
+  }
+  g.del = del;
   return bareWaist(g);
 }
 // (the skin from the crotch to the waistband, under the cloth: not drawn)
-function bareWaist(g, top = WAIST + 0.12) {
+function bareWaist(g, top = WAIST - 0.2) {
   const v = g.D.pos, on = new Set(g.del);
   for (let i = 0; i < g.D.head.nbody; i++) if (v[i * 3 + 1] < top && v[i * 3 + 1] > CROTCH - 0.3 && Math.abs(v[i * 3]) < 2.2) on.add(i);
   g.del = [...on];
@@ -435,7 +537,7 @@ function bareWaist(g, top = WAIST + 0.12) {
 const MAKE = {
   // A shirt with its sleeves turned up to just over the elbow (all the roll on the upper arm: on the joint it folded into the sleeve), a collar with points, a placket and a chest pocket
   rolled_shirt(D) {
-    const d = UPPER - 0.12, g = noParts(new Piece(D, 'camisa')).clip(sleeves(d)).sew();
+    const d = UPPER - 0.12, g = noParts(new Piece(D, 'camisa')).clip(neckHole(0.17), true).clip(sleeves(d)).sew();
     g.limbBand(sleeveAt, [[d - 0.02, 0.0], [d + 0.0, 0.1], [d - 0.12, 0.15], [d - 0.28, 0.15], [d - 0.31, 0.12], [d - 0.33, 0.13], [d - 0.46, 0.12], [d - 0.5, 0.0]]);
     placket(g, NECK - 0.62, WAIST - 1.52, { n: 7, from: NECK - 0.75, to: WAIST - 1.2 });
     pockets(g, 0.42, 1.02, 3.35, 4.1, { lift: 0.02, only: 1 });
@@ -443,9 +545,9 @@ const MAKE = {
   },
   // A jumper knitted in one: the sheepskin jacket's cut taken in, ribbed at the neck, the cuffs and the hem
   jumper(D) {
-    const g = new Piece(D, 'zamarra').ease(p => (isArm(p) ? -0.1 : -0.13));
+    const g = new Piece(D, 'zamarra').ease(p => (isArm(p) ? -0.1 : -0.13)).shape(level).clip(neckHole(0.34), true);
     g.parts(p => (isArm(p) ? ss(3.95, 4.05, armD(p)) : 1 - ss(WAIST - 0.64, WAIST - 0.56, p[1]))).sew();
-    return g.neckRoll(() => 0.095, a => 0.04 - 0.05 * Math.max(0, Math.cos(a)), () => 0.03, { part: 1, flat: 0.62 });
+    return g.crew();
   },
   // A dress to under the knee: short sleeves, a round neck, a sash at the waist and its bow behind, the skirt in folds
   dress(D) {
@@ -462,7 +564,7 @@ const MAKE = {
   },
   // Work dungarees: loose trousers with a bib in front and two straps crossed behind, worn over the shirt
   dungarees(D) {
-    const g = trousers(D).ease(p => 0.05 + 0.03 * ss(WAIST - 1, CROTCH, p[1])).clip(p => WAIST + 0.12 - p[1]);
+    const g = trousers(D, undefined, { ease: 0.08, wide: 0.64 }).ease(p => 0.05 * ss(CROTCH - 0.6, WAIST - 1, p[1])).clip(p => WAIST + 0.12 - p[1]);
     // (the bib and the straps lie on the shirt: its cloth, as a piece of its own)
     const s = new Piece(D, 'camisa').ease(0.07), bib = p => Math.min(1.02 - Math.max(0, p[1] - 2.5) * 0.18 - Math.abs(p[0]), 4.12 - p[1]);
     s.sew();
@@ -506,7 +608,7 @@ const MAKE = {
   },
   // Jeans: close in the leg, five pockets, rivets, a turn-up that shows the inside of the denim
   jeans(D) {
-    const g = trousers(D).ease(p => -0.02 * ss(CROTCH, KNEE + 1, p[1])).sew();
+    const g = trousers(D).sew();
     trouserTop(g);
     pockets(g, 0.32, 1.08, -0.15, 0.8, { side: back, point: 0.14, lift: 0.022 });
     for (const sg of [1, -1]) for (const [x, y] of [[0.64, 1.28], [1.15, 0.72]]) g.button(g.ray([0, y, 0.1], [sg * x, 0, 0.9]), 0.032, { over: 0.02, sides: 6 });
@@ -514,7 +616,7 @@ const MAKE = {
   },
   // Cargo trousers: loose, a big pocket with its flap on the side of each thigh, knees doubled, gathered at the ankle
   cargo_trousers(D) {
-    const g = trousers(D).ease(p => 0.11 * ss(1.2, 0.2, p[1]) * ss(ANKLE + 0.5, ANKLE + 2, p[1]) + 0.02).sew();
+    const g = trousers(D, undefined, { ease: 0.13, wide: 0.56 }).sew();
     trouserTop(g);
     const out = p => { const [c] = legAt(Math.max(ANKLE, p[1])); return Math.abs(p[0]) - c[0] - 0.12; };
     const wide = z => p => { const [c] = legAt(p[1]); return z - Math.abs(p[2] - c[2] + 0.05); };
@@ -526,7 +628,7 @@ const MAKE = {
   },
   // Shorts to over the knee, with a turned hem
   shorts(D) {
-    const y = KNEE + 0.95, g = trousers(D, y).ease(p => 0.03 + 0.13 * ss(CROTCH + 0.4, y + 0.3, p[1])).sew();
+    const y = KNEE + 0.95, g = trousers(D, y, { ease: 0.15 }).sew();
     trouserTop(g);
     pockets(g, 0.35, 1.1, -0.1, 0.78, { side: back, point: 0.05 });
     return g.limbBand(legAt, [[y + 0.01, 0], [y + 0.01, 0.035], [y + 0.28, 0.035], [y + 0.31, 0]]);
@@ -541,7 +643,7 @@ const MAKE = {
   },
   // A denim jacket to the waist: copper buttons, two chest pockets with pointed flaps, the yoke's seam, a band at the hem
   denim_jacket(D) {
-    const g = noParts(new Piece(D, 'zamarra')).ease(-0.1).clip(hem(WAIST - 0.5)).clip(vee(4.95, 0.42)).sew();
+    const g = noParts(new Piece(D, 'zamarra')).ease(-0.1).shape(level).clip(neckHole(0.32), true).clip(hem(WAIST - 0.5)).clip(vee(4.95, 0.42)).sew();
     g.band(WAIST - 0.3, 0.38, 0.035);
     placket(g, 4.95, WAIST - 0.48, { w: 0.2, lift: 0.028, n: 6, r: 0.085, from: 4.75, to: WAIST - 0.3 });
     pockets(g, 0.42, 1.12, 3.2, 4.02, { lift: 0.02, flap: 0.34, point: 0.13, btn: 0.07 });
@@ -551,7 +653,7 @@ const MAKE = {
   },
   // A leather jacket worn open: wide lapels, the zip's teeth down both edges, a belt at the hem, slanted pockets
   leather_jacket(D) {
-    const y0 = WAIST - 0.72, g = noParts(new Piece(D, 'zamarra')).ease(-0.08).clip(hem(y0)).clip(vee(y0 - 0.2, 0.62, 0.24)).sew();
+    const y0 = WAIST - 0.72, g = noParts(new Piece(D, 'zamarra')).ease(-0.08).shape(level).clip(neckHole(0.32), true).clip(hem(y0)).clip(vee(y0 - 0.2, 0.62, 0.24)).sew();
     const edge = y => lerp(0.24, 0.62, (y - y0 + 0.2) / (NECK - y0 + 0.2));
     for (const sg of [1, -1]) g.ribbon((t, s) => { const y = lerp(y0 + 0.02, 3.5, t); return g.front(sg * (edge(y) + 0.05 + s * 0.035), y); }, 14, 0.022, { part: 1, width: 0.07, length: 2.6, across: 1 });
     // (the lapels: turned back from the edge, wide at the chest, a notch under the collar)
@@ -578,9 +680,9 @@ const MAKE = {
   },
   // A long coat to the shins: double-breasted, notched lapels, a belt of its cloth, flapped pockets, a tab on each cuff
   long_coat(D) {
-    const y0 = KNEE - 1.8, g = noParts(new Piece(D, 'tunica_larga')).clip(hem(y0));
+    const y0 = KNEE - 1.5, g = noParts(new Piece(D, 'tunica_larga')).clip(hem(y0));
     g.ease(p => (isArm(p) ? 0.13 : 0.2)).shape(p => { if (isArm(p) || p[1] > 0.4) return p; const k = 1 - 0.1 * ss(0.4, y0, p[1]); return [p[0] * k, p[1], (p[2] - 0.1) * k + 0.1]; });
-    g.clip(vee(3.35, 0.6)).sew();
+    g.clip(neckHole(0.28), true).clip(vee(3.35, 0.6)).sew();
     const edge = y => 0.6 * Math.max(0, (y - 3.35) / (NECK - 3.35));
     g.patch([p => p[1] - 3.35, p => (4.98 - 0.22 * Math.abs(p[0]) - p[1]) * 0.95, front, p => (edge(p[1]) + 0.06 + 0.72 * ss(3.35, 4.7, p[1]) - Math.abs(p[0])) * 0.9], 0.07);
     // (the overlap's edge down one side, and its two rows of buttons)

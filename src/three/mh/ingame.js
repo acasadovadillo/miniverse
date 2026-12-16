@@ -12,6 +12,7 @@
 // part, with the weights of what it is bound to (or, if not known, of the head).
 import * as THREE from 'three';
 import { loadMh, proxy, garment } from './data.js';
+import { isTailored } from './wardrobe.js';
 import { MhPerson, limitTextures } from './person.js';
 import { restPose, BONES, hasRig, baseSkin } from './rig.js';
 import { MH_ON } from './folk.js';
@@ -447,12 +448,12 @@ class MhShape {
       const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra|rolled_shirt|jumper|denim_jacket|leather_jacket)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
       // (P3's garment: its two colours by the part of each vertex; MakeHuman's provisional one: by its groups)
       const two = att && U(mat).c1 ? [dyed(U(mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(mat).c2.value.clone()).multiplyScalar(0.75)] : null;   // (the dye as the near shader shows it)
-      const wide = kind === 'cloth' && WIDE.test(p.name);
+      const wide = kind === 'cloth' && WIDE.test(p.name), trim = kind === 'cloth' && isTailored(p.name.split(':')[1]);   // (trim: wardrobe.js's second colour is its buttons and seams; on this mesh each button painted a hand's breadth)
       const put = (i, c) => {
         if (seen[i]) return;
         seen[i] = 1;
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        into.add(x, y, z, two ? paintAt(mat, p.g.attributes.puv, i, two[att.getX(i) > 0.5 ? 1 : 0]) : c);
+        into.add(x, y, z, two ? paintAt(mat, p.g.attributes.puv, i, two[att.getX(i) > 0.5 && !trim ? 1 : 0]) : c);
         if (wide) { const k = Math.floor(y / SK), r = Math.hypot(x, z - this.J.body.z), o = skirt.get(k); if (!o) skirt.set(k, { r, c: two ? two[0] : c }); else o.r = Math.max(o.r, r); }
       };
       const colourOf = k => tint(Array.isArray(mat) ? mat[k] : mat, kind === 'brows' ? 0.55 : kind === 'beard' ? 0.7 : 0.85);
