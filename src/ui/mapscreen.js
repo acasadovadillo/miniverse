@@ -176,6 +176,8 @@ export function initMapScreen(game) {
   }
   const sayArea = say('map-area', (v, el) => { const [a, b] = v.split('\n'); el.replaceChildren(make('span', '', a), make('em', '', b || '')); });
   function under() {
+    const told = !hover && at && map.globe?.on && map.globe.tell?.(at[0], at[1]);   // (the real Earth's: its own words, three/earthglobe.js)
+    if (told) { sayArea(told); return; }
     const xy = at && map.toWorld(at[0], at[1]);
     if (!xy || !inPlanet(xy[0], xy[1])) { sayArea(t('gui.map.title')); return; }
     const [x, y] = xy, seen = game.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
@@ -188,7 +190,7 @@ export function initMapScreen(game) {
     const R = map.route, box = $('map-info'), c = map.center, moved = map.moved;
     if (!box.firstChild) box.append(make('span'), make('span', 'mi-route'));
     const main = t('gui.map.position', { x: Math.round(me()[0] - CENTER.x), y: Math.round(me()[1] - CENTER.y) }) + ' · ' +
-      (moved && c ? t('gui.map.looking', { x: Math.round(c[0] - CENTER.x), y: Math.round(c[1] - CENTER.y) }) : t('gui.map.explored', { n: game.explored.size }));
+      (map.globe?.on && map.globe.looking ? map.globe.looking() : moved && c ? t('gui.map.looking', { x: Math.round(c[0] - CENTER.x), y: Math.round(c[1] - CENTER.y) }) : t('gui.map.explored', { n: game.explored.size }));
     let route = '', help = false;
     if (R?.active) {
       const name = R.target.name;

@@ -421,4 +421,15 @@ El planeta del juego es una réplica de la Tierra hecha con datos de dominio pú
 | Vegetación natural | `NE2_HR_LC.zip` 2.0.0 (Natural Earth II) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/ | Dominio público |
 | Poblaciones | `ne_10m_populated_places.zip` 5.1.2 | Natural Earth. https://www.naturalearthdata.com/downloads/10m-cultural-vectors/ | Dominio público |
 
+Lo que se usa ya, solo en la prueba (`?tierra=1`):
+
+| Archivo del juego | Qué es | Capas |
+|---|---|---|
+| `assets/earth/globe.*.jpg` | el planeta entero, para el globo del mapa | ETOPO 2022; `ne_10m_land`, `ne_10m_minor_islands`, `ne_10m_lakes`, `ne_10m_lakes_europe`, `ne_10m_glaciated_areas`, `ne_10m_antarctic_ice_shelves_polys`; `NE2_HR_LC.tif` |
+| `assets/earth/globe-spain.*.jpg`, `assets/earth/globe-coast.*.jpg` | lo mismo, más cerca: España y la costa de Castellón | las mismas |
+| `src/world/earthnames.js` | los nombres del globo | `ne_10m_populated_places` (ciudades: sitio, `name_en`, `name_es`), `ne_10m_geography_regions_polys` y `ne_10m_geography_marine_polys` (nombres de continentes, océanos y mares); los países y el sitio de cada rótulo, a mano |
+| `src/world/earthdata.js` | alturas, fondo del mar y costa alrededor del pueblo | ETOPO 2022; `ne_10m_coastline` |
+
+Los colores y las luces del relieve son nuestros.
+
 Condiciones de Natural Earth: https://www.naturalearthdata.com/about/terms-of-use/

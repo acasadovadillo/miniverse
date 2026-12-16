@@ -14,6 +14,7 @@
 //   globe.draw(dt, w, h)         each frame; false: it is back at the flat map's scale (leave() says where, hide() ends it)
 //   globe.zoomAt(d, sx, sy), pinch(k, sx, sy), drag(dx, dy, from, to), release(), settle(), flyTo(x, y), pick(sx, sy), dispose()
 // When the map closes all that it has in the graphics card goes back; the pictures' numbers stay (KEEP of them) while the land is the same.
+// What changes with another planet is in methods (per, lonR, latR, at, pieces...): the trial walk's real Earth, three/earthglobe.js
 // (?globo=0, or no worker, a cave, a graphics card that cannot: the flat map and no more, ui/map.js canGlobe)
 import * as THREE from 'three';
 import { W, H, NORTH, wrapX } from '../world/planet.js';
@@ -31,7 +32,7 @@ import { isMobile } from '../mobile.js';
 import { Map3D } from './map3d.js';
 
 export const GLOBE = SAT && !apagada('globo');
-const LOW = opcion('q') === 'low' || isMobile();
+export const LOW = opcion('q') === 'low' || isMobile();
 const TAU = Math.PI * 2, HALF_PI = Math.PI / 2, PER = TAU / W;      // (PER: radians per tile)
 const FOV = 32, TAN = Math.tan(FOV * Math.PI / 360);
 const N = 256, ROOT = [256, 129], SEG = LOW ? 16 : 24;             // (px of a tile; of the picture of the whole planet; divisions of a patch)
@@ -41,9 +42,9 @@ const ROUND = 0.4, ZOOM_S = 0.42, FLY_S = 0.8, FADE_S = 0.24, SPIN_S = 0.5;   //
 const LAT_MAX = HALF_PI - 0.002, BLIPS_MAX = 40;
 const GONE = new Set(['house', 'shop', 'tavern', 'home', 'neighbor', 'lot', 'garage', 'dog', 'cat', 'trap', 'constable', 'rumour', 'horse', 'boat', 'goal', 'bounty']);   // (too small to tell from the village, from up there)
 const $ = id => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-const wrapPi = a => a - TAU * Math.floor((a + Math.PI) / TAU);
-const still = () => Settings.v.motion === 'reduced' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+export const wrapPi = a => a - TAU * Math.floor((a + Math.PI) / TAU);
+export const still = () => Settings.v.motion === 'reduced' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const latR = y => HALF_PI - ((y - NORTH) / H) * Math.PI, yOf = lat => NORTH + ((HALF_PI - lat) / Math.PI) * H;
 const keyOf = (z, i, j) => z * 1e8 + j * 1e4 + i;
 
@@ -62,13 +63,14 @@ const NOISE = `float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 3
   float noise(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
 // (uFar: 0 as the flat map, 1 from space: the light of the day, the shine, the air; the clouds only where they cost little)
-const PATCH_FS = `uniform sampler2D map; uniform vec3 uSun; uniform float uFar, uCam; varying vec2 vU, vG; varying vec3 vN, vD;
+// (head, pic: where its colour comes from, the water in a; cloud: how much the clouds cover)
+export const patchFS = (head, pic, cloud) => `${head} uniform vec3 uSun; uniform float uFar, uCam; varying vec2 vU, vG; varying vec3 vN, vD;
   #ifdef PHOTO
     uniform float uPhoto, uBend;
   #endif
   ${LOW ? '' : NOISE}
   void main() {
-    vec4 t = texture2D(map, vU); vec3 n = normalize(vN), v = normalize(vec3(0.0, 0.0, uCam) - n), c = t.rgb; float wet = t.a, a = 1.0;
+    vec4 t = ${pic}; vec3 n = normalize(vN), v = normalize(vec3(0.0, 0.0, uCam) - n), c = t.rgb; float wet = t.a, a = 1.0;
     #ifdef PHOTO
       // (the photo of the flat map: what it had not painted lets the picture under it through, and its edges fade)
       vec2 e = min(vG, 1.0 - vG);
@@ -79,13 +81,14 @@ const PATCH_FS = `uniform sampler2D map; uniform vec3 uSun; uniform float uFar, 
     float s = dot(n, uSun), day = smoothstep(-0.14, 0.22, s), rim = pow(1.0 - max(0.0, dot(n, v)), 3.0);
     vec3 d = c;
     ${LOW ? '' : `float w = noise(vD * vec3(5.0, 9.0, 5.0) + 3.0) * 0.55 + noise(vD * vec3(13.0, 21.0, 13.0)) * 0.3 + noise(vD * 41.0) * 0.15;
-    d = mix(d, vec3(0.93, 0.95, 0.97), smoothstep(0.56, 0.8, w) * 0.5);`}
+    d = mix(d, vec3(0.93, 0.95, 0.97), smoothstep(0.56, 0.8, w) * ${cloud});`}
     vec3 h = normalize(uSun + v);
     d = mix(d * vec3(0.4, 0.47, 0.64) + vec3(0.01, 0.016, 0.035), d * (0.86 + 0.2 * smoothstep(0.1, 0.9, s)), day);
     d += (vec3(1.0, 0.93, 0.78) * pow(max(0.0, dot(n, h)), 42.0) * 0.42 + vec3(0.16, 0.24, 0.3) * pow(max(0.0, dot(n, h)), 6.0) * 0.3) * wet * day;
     d = mix(d, vec3(0.42, 0.66, 0.95), rim * (0.12 + 0.6 * day));
     gl_FragColor = vec4(mix(c, d, uFar), a);
   }`;
+export const PIC = ['uniform sampler2D map;', 'texture2D(map, vU)', '0.5'];
 const SKY_VS = 'uniform vec2 uSize; varying vec2 vR; void main() { vR = position.xy * uSize; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const SKY_FS = `uniform vec3 uFog, uSun; uniform mat3 uTurn; uniform float uCam, uBend, uFar; varying vec2 vR;
   float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -104,6 +107,7 @@ export class Globe3D {
     this.view = view;
     this.view3d = view.game.view3d;
     this.on = false; this.broken = false; this.compiled = this.asked = false;
+    this.per = PER; this.lat0 = 0;          // (radians per tile; the latitude its pieces are placed from)
     this.lon = 0; this.lat = 0;             // the point looked at, in radians
     this.px = this.entry = 1; this.min = 0.01;   // px per tile at it; the flat map's; with the whole planet in sight
     this.w = this.h = 1;
@@ -125,6 +129,12 @@ export class Globe3D {
     this.gl = this.view3d.renderer.getContext();
     this.view3d.renderer.domElement.addEventListener('webglcontextlost', () => this.drop());
   }
+  // Where a tile is on the planet, in radians, and back; how much of a turn a px of the flat map is there (a photo of it is so wide)
+  lonR(x) { return wrapPi(x * PER); }
+  latR(y) { return latR(y); }
+  xOf(lon) { return wrapX(lon / PER); }
+  yOf(lat) { return yOf(lat); }
+  wide() { return this.per; }
   get shownFor() { return this.view.now - this.shownAt; }
   get settled() { return this.on && this.shownFor > FADE_S; }
   get ready() { return this.compiled && this.kept.has(-1); }
@@ -142,7 +152,7 @@ export class Globe3D {
     });
   }
   patchMaterial(photo) {
-    const U = this.U, o = { uniforms: { uLat: U.uLat, uLon: U.uLon, uBend: U.uBend, uFar: U.uFar, uCam: U.uCam, uSun: U.uSun, map: { value: null }, uRect: { value: new THREE.Vector4() }, uPic: { value: new THREE.Vector4() } }, vertexShader: PATCH_VS, fragmentShader: PATCH_FS };
+    const U = this.U, o = { uniforms: { uLat: U.uLat, uLon: U.uLon, uBend: U.uBend, uFar: U.uFar, uCam: U.uCam, uSun: U.uSun, map: { value: null }, uRect: { value: new THREE.Vector4() }, uPic: { value: new THREE.Vector4() } }, vertexShader: PATCH_VS, fragmentShader: patchFS(...PIC) };
     if (photo) { o.defines = { PHOTO: 1 }; o.transparent = true; o.depthTest = o.depthWrite = false; o.uniforms.uPhoto = U.uPhoto; }
     return new THREE.ShaderMaterial(o);
   }
@@ -206,7 +216,7 @@ export class Globe3D {
     return this.ready;
   }
   enter(x, y, px, photo = null) {
-    this.lon = wrapPi(x * PER); this.lat = clamp(latR(y), -LAT_MAX, LAT_MAX);
+    this.lon = this.lonR(x); this.lat = clamp(this.latR(y), -LAT_MAX, LAT_MAX);
     this.px = this.entry = px;
     this.zooming = this.flying = null; this.spin = false;
     this.make();
@@ -229,7 +239,7 @@ export class Globe3D {
     g.drawImage(canvas, 0, 0, cv.width, cv.height);
     const T = new THREE.CanvasTexture(cv);
     T.flipY = false; T.generateMipmaps = true; T.minFilter = THREE.LinearMipmapLinearFilter;
-    this.photo = { tex: T, cv, lon: this.lon, lat: this.lat, w: w / px * PER, h: h / px * PER };
+    this.photo = { tex: T, cv, lon: this.lon, lat: this.lat, w: w / px * this.wide(), h: h / px * this.per };
     this.mats.photo.uniforms.map.value = T;
   }
   dropPhoto() {
@@ -241,7 +251,7 @@ export class Globe3D {
     this.mats.photo.uniforms.map.value = null;
   }
   // Where the flat map goes on from: the point looked at, in tiles
-  leave() { return { x: wrapX(this.lon / PER), y: yOf(this.lat) }; }
+  leave() { return { x: this.xOf(this.lon), y: this.yOf(this.lat) }; }
   hide() {
     if (!this.on) return;
     this.on = false;
@@ -323,9 +333,9 @@ export class Globe3D {
 
   // ---------- where things are ----------
   // How far the eye is, in radii, for px per tile at the point looked at
-  distOf(px, h = this.h) { return h / 2 / TAN / (px / PER); }
+  distOf(px, h = this.h) { return h / 2 / TAN / (px / this.per); }
   // The scale at which the whole planet is in sight (seen from a distance its rim is nearer than its half)
-  fitPx(w, h) { const F = h / 2 / TAN, a = Math.atan(Math.min(w, h) * ROUND / F); return F / (1 / Math.sin(a) - 1) * PER; }
+  fitPx(w, h) { const F = h / 2 / TAN, a = Math.atan(Math.min(w, h) * ROUND / F); return F / (1 / Math.sin(a) - 1) * this.per; }
   fit(w, h) {
     const whole = this.px <= this.min * 1.01;
     this.w = w; this.h = h;
@@ -345,7 +355,7 @@ export class Globe3D {
     return seen;
   }
   // (as map3d.js's, for the marks: x, y in tiles)
-  project(x, y) { return this.at(x * PER, latR(y)) && this.sx === this.sx ? [this.sx, this.sy] : null; }
+  project(x, y) { return this.at(this.lonR(x), this.latR(y)) && this.sx === this.sx ? [this.sx, this.sy] : null; }
   // The point of the planet under one of the screen: true, in this.pLon and this.pLat; false: the sky
   under(sx, sy) {
     const X = (sx - this.w / 2) / this.F, Y = (this.h / 2 - sy) / this.F, D = this.D, a = X * X + Y * Y + 1, b = 1 + D, d = b * b - a * (b * b - 1), flat = this.bend < 1;
@@ -371,7 +381,7 @@ export class Globe3D {
     }
     return false;
   }
-  pick(sx, sy) { return this.under(sx, sy) ? [wrapX(this.pLon / PER), yOf(clamp(this.pLat, -HALF_PI, HALF_PI))] : null; }
+  pick(sx, sy) { return this.under(sx, sy) ? [this.xOf(this.pLon), this.yOf(clamp(this.pLat, -HALF_PI, HALF_PI))] : null; }
   // What the rest works with: the scale, the shape and the eye
   look() {
     this.F = this.h / 2 / TAN; this.D = this.distOf(this.px); this.bend = this.bendOf(this.px);
@@ -435,10 +445,10 @@ export class Globe3D {
   }
   // (near the rim a px is a lot of land: there it is turned by how much it moved)
   facing(lon, lat) { this.place(lon, lat); return this.bend < 1 || this.p[2] > -0.75; }
-  roll(dx, dy) { const k = PER / this.px; this.turnTo(this.lon + dx * k / Math.max(0.3, this.cosL), this.lat - dy * k); }
+  roll(dx, dy) { const k = this.per / this.px; this.turnTo(this.lon + dx * k / Math.max(0.3, this.cosL), this.lat - dy * k); }
   // Let go: it goes on turning, less and less
   release() {
-    const v = Math.hypot(this.vLon * this.cosL, this.vLat) * this.px / PER;
+    const v = Math.hypot(this.vLon * this.cosL, this.vLat) * this.px / this.per;
     this.spin = !still() && !this.zooming && performance.now() / 1000 - this.heldAt < 0.09 && v > 60;
     this.settle();
   }
@@ -447,7 +457,7 @@ export class Globe3D {
   }
   flyTo(x, y) {
     this.spin = false; this.zooming = null;
-    this.flying = { lon: this.lon, lat: this.lat, dl: wrapPi(x * PER - this.lon), df: clamp(latR(y), -LAT_MAX, LAT_MAX) - this.lat, t0: this.view.now };
+    this.flying = { lon: this.lon, lat: this.lat, dl: wrapPi(this.lonR(x) - this.lon), df: clamp(this.latR(y), -LAT_MAX, LAT_MAX) - this.lat, t0: this.view.now };
     if (still()) this.ease(0);
   }
   ease(dt) {
@@ -468,7 +478,7 @@ export class Globe3D {
       this.turnTo(this.lon + this.vLon * dt, this.lat + this.vLat * dt);
       const e = Math.exp(-dt / SPIN_S);
       this.vLon *= e; this.vLat *= e;
-      if (Math.hypot(this.vLon * this.cosL, this.vLat) * this.px / PER < 4) this.spin = false;
+      if (Math.hypot(this.vLon * this.cosL, this.vLat) * this.px / this.per < 4) this.spin = false;
     }
   }
 
@@ -483,18 +493,20 @@ export class Globe3D {
       this.ease(Math.min(0.1, dt));
       this.look();
       this.sunAt();
-      const cam = `${this.lon.toFixed(6)},${this.lat.toFixed(6)}|${this.px.toFixed(6)}|${w}x${h}`, key = `${cam}|${c.width}x${c.height}|${this.v}|${this.view3d.drawn}|${gen.season}|${this.sunKey}`;
+      const cam = `${this.where()}|${w}x${h}`, key = `${cam}|${c.width}x${c.height}|${this.v}|${this.view3d.drawn}|${gen.season}|${this.sunKey}`;
       if (key !== this.key || this.again) { this.key = key; this.again = false; this.paint(gen); }
       else if (this.missing.length && this.flights.size < FLYING) this.pump();
       this.spots(cam);
     } catch (e) { this.broken = true; reportFault(e, 'Globe3D.draw'); this.hide(); return true; }
     return this.zooming !== null || this.px < this.entry * 0.9999;
   }
+  where() { return `${this.lon.toFixed(6)},${this.lat.toFixed(6)}|${this.px.toFixed(6)}`; }
+  farOf() { return ss(Math.log2(this.entry / this.px) / 2.2); }   // (0: as the flat map; 1: from space)
   // Where the sun is over the planet: by the village's hour (its longitude is 0), and as high as it is there today at noon (time.js)
   sunAt() {
     const D = this.view.game.days, hour = D?.hour ?? 12, S = D?.villageSun?.();
     this.sunLon = wrapPi(((S?.noon ?? 13) - hour) * Math.PI / 12);
-    this.sunLat = Number.isFinite(S?.south) ? clamp(latR(CENTER.y) - S.south * Math.PI / 180, -0.42, 0.42) : 0;
+    this.sunLat = Number.isFinite(S?.south) ? clamp(this.latR(CENTER.y) - S.south * Math.PI / 180, -0.42, 0.42) : 0;
     this.sunKey = `${Math.round(this.sunLon * 200)},${Math.round(this.sunLat * 100)}`;
     const l = this.sunLon - this.lon, c = Math.cos(this.sunLat), s = Math.sin(this.sunLat), k = c * Math.cos(l);
     this.sun.set(c * Math.sin(l), this.cosL * s - this.sinL * k, this.sinL * s + this.cosL * k);
@@ -510,7 +522,7 @@ export class Globe3D {
     if (Math.abs(p[0]) * F - depth * w > m * this.lenW || Math.abs(p[1]) * F - depth * h > m * this.lenH || depth < -m) return;
     // (as fine as its px on the screen: fewer towards the rim, seen aslant, and towards the poles, where a tile is narrow)
     const n = p[2] + 1, dist = Math.hypot(p[0], p[1], depth) || 1, face = b < 1 ? 1 : clamp((n * (1 + this.D) - 1) / dist, 0.12, 1);
-    const fine = z < Z_MIN ? Z_MAX : clamp(Math.ceil(Math.log2(128 * PER * this.dpr * F / Math.max(0.05, depth) * Math.sqrt(face * c)) - 0.5), Z_MIN, Z_MAX);
+    const fine = z < Z_MIN ? Z_MAX : clamp(Math.ceil(Math.log2(128 * this.per * this.dpr * F / Math.max(0.05, depth) * Math.sqrt(face * c)) - 0.5), Z_MIN, Z_MAX);
     if (z < fine) { for (let k = 0; k < 4; k++) this.visit(z + 1, i * 2 + (k & 1), j * 2 + (k >> 1)); return; }
     this.leaves.push(z, i, j, Math.hypot(p[0], p[1]));
   }
@@ -518,13 +530,36 @@ export class Globe3D {
     const U = this.U, r = this.view3d.renderer, dpr = Math.min(LOW ? 1 : 1.35, r.domElement.width / this.w || 1), D = this.D;
     this.turn++; this.uploads = UPLOADS;
     this.dpr = dpr;
-    const less = Math.max(0, Math.round(Math.log2(this.px / this.target)));   // (zooming out: what is asked for is what will be needed there)
     this.horizon = Math.acos(1 / (1 + D)); this.lenW = Math.hypot(this.F, this.w / 2); this.lenH = Math.hypot(this.F, this.h / 2);
-    this.leaves.length = 0;
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) this.visit(1, i, j);
-    const far = ss(Math.log2(this.entry / this.px) / 2.2), L = this.leaves, M = this.missing;
-    U.uLat.value.set(this.sinL, this.cosL, this.lat); U.uLon.value = this.lon; U.uBend.value = this.bend; U.uFar.value = far; U.uCam.value = 1 + D; U.uSize.value.set(this.w / 2 / this.F, this.h / 2 / this.F);
+    U.uLat.value.set(this.sinL, this.cosL, this.lat); U.uLon.value = this.lon; U.uBend.value = this.bend; U.uFar.value = this.farOf(); U.uCam.value = 1 + D; U.uSize.value.set(this.w / 2 / this.F, this.h / 2 / this.F);
     { const s = Math.sin(this.lon), c = Math.cos(this.lon); U.uTurn.value.set(c, -this.sinL * s, this.cosL * s, 0, this.cosL, this.sinL, -s, -this.sinL * c, this.cosL * c); }
+    this.pieces(gen);
+    // The flat map's photo, until it is too small to matter
+    const P = this.photo;
+    if (P) {
+      const k = this.entry / this.px, a = 1 - ss((k - 3) / 4);
+      if (a <= 0) this.dropPhoto();
+      else { const u = this.mats.photo.uniforms; this.photoMesh.visible = true; U.uPhoto.value = a; u.uRect.value.set(wrapPi(P.lon - this.lon) - P.w / 2, P.lat + P.h / 2 - this.lat0, P.w, P.h); u.uPic.value.set(0, 0, 1, 1); }
+    }
+    const c = this.camera;
+    c.aspect = this.w / this.h; c.near = Math.max(1e-4, D * 0.2); c.far = D + 2.5;
+    c.position.set(0, 0, D);
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
+    r.setRenderTarget(null);
+    r.setClearColor(FOG);
+    r.autoClear = true;
+    r.info.reset();
+    r.render(this.scene, c);
+    this.info = { calls: r.info.render.calls, triangles: r.info.render.triangles };
+    r.info.reset();
+    this.frames++;
+    this.painted = true;
+  }
+  // The pieces in sight, with their pictures
+  pieces(gen) {
+    const L = this.leaves, M = this.missing, less = Math.max(0, Math.round(Math.log2(this.px / this.target)));   // (zooming out: what is asked for is what will be needed there)
+    L.length = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) this.visit(1, i, j);
     let n = 0, lv = 0;
     M.length = 0;
     for (let o = 0; o < L.length; o += 4, n++) {
@@ -552,26 +587,6 @@ export class Globe3D {
     this.stats.tiles = n; this.stats.level = lv;
     M.sort(this.byPri ||= (a, b) => a.pri - b.pri);
     this.pump();
-    // The flat map's photo, until it is too small to matter
-    const P = this.photo;
-    if (P) {
-      const k = this.entry / this.px, a = 1 - ss((k - 3) / 4);
-      if (a <= 0) this.dropPhoto();
-      else { const u = this.mats.photo.uniforms; this.photoMesh.visible = true; U.uPhoto.value = a; u.uRect.value.set(wrapPi(P.lon - this.lon) - P.w / 2, P.lat + P.h / 2, P.w, P.h); u.uPic.value.set(0, 0, 1, 1); }
-    }
-    const c = this.camera;
-    c.aspect = this.w / this.h; c.near = Math.max(1e-4, D * 0.2); c.far = D + 2.5;
-    c.position.set(0, 0, D);
-    c.updateProjectionMatrix(); c.updateMatrixWorld();
-    r.setRenderTarget(null);
-    r.setClearColor(FOG);
-    r.autoClear = true;
-    r.info.reset();
-    r.render(this.scene, c);
-    this.info = { calls: r.info.render.calls, triangles: r.info.render.triangles };
-    r.info.reset();
-    this.frames++;
-    this.painted = true;
   }
   want(z, i, j, pri) {
     const key = keyOf(z, i, j);
@@ -595,6 +610,7 @@ export class Globe3D {
     const list = all.filter(q => !GONE.has(q.kind) && (q.kind !== 'place' || (near && q.glyph === 'village')));
     list.splice(1, 0, { x: CENTER.x, y: CENTER.y, name: 'Pueblo Brotes', col: '#ffcf87', size: Math.round(22 * K), kind: 'home', glyph: 'village', mark: 0, to: home?.to });
     const { shown, labels } = V.layout(list, this.toPx ||= q => this.project(q.x, q.y), 2, this.w, this.h, BLIPS_MAX), name = new Map(labels.map(l => [l.q, l]));
+    this.laid = { shown, labels };
     shown.forEach((q, i) => this.put(this.pool[i] || this.blip(), q, name.get(q), K, shown.length - i));
     for (let i = shown.length; i < this.pool.length; i++) this.put(this.pool[i], null);
   }

@@ -15,6 +15,7 @@ import { CENTER } from './world/village.js';
 import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { FarEarth } from './three/earthfar.js';
+import { EarthGlobe } from './three/earthglobe.js';
 
 const nothing = () => Promise.resolve({ local: false, remote: null });
 
@@ -24,6 +25,7 @@ export function prepareTrial() {
   setLand(LAND); setCoords(latAt, lonAt); PLANET.homeLat = HOME.lat;
   try { for (const k of ['setItem', 'removeItem', 'clear']) Storage.prototype[k] = () => {}; } catch { /* (no storage at all) */ }
   try { IDBFactory.prototype.open = IDBFactory.prototype.deleteDatabase = () => { throw new Error('trial Earth: no data base'); }; } catch { /* (none) */ }
+  for (const el of document.querySelectorAll('[data-earth]')) el.hidden = false;   // (the credits of its data, index.html: only here until the game uses them)
   for (const k of ['store', 'storeSingle', 'storeWorld']) Profile[k] = nothing;
 }
 
@@ -37,8 +39,8 @@ export function startTrial(game, menus) {
   if (first) first.before(tag); else document.body.append(tag);
   // (no snow on this coast: the winter looks as the end of the autumn. The sun keeps its own hours)
   Object.defineProperty(game.days, 'season', { get() { return Math.min(2, seasonOf(this.realDay).season); }, configurable: true });
-  // (no globe past the map's widest step: it would wrap these 9 km round a ball)
-  Object.defineProperty(game.map, 'canGlobe', { get: () => false });
+  game.map.game = game;   // (game.js says so in its first frame)
+  game.map.globe = new EarthGlobe(game.map);   // (past the map's widest step, the real Earth from space)
   game.farEarth = new FarEarth(game.view3d);   // (the hills and the sea far off)
   // As far as the land goes: there one stops (a vehicle is left where it is)
   const around = game.aroundPlanet.bind(game);
