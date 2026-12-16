@@ -2,11 +2,36 @@
 // with the game's small hills); moisture, rock, ponds and the small detail, from noise with the seed. From them, the biome.
 import { smoothstep, rgbOf } from '../util.js';
 import { WATER_Y } from './planet.js';
-import { climate, deepOf, reliefOf } from './earth.js';
+import * as earth from './earth.js';
+import { keptLand } from './keptland.js';
+import { riverRaw, valley } from './rivers.js';
 import { tonos, tonosSuelo, SUELO_V2 } from '../arte.js';
 
-export { climate, reliefOf, deepOf, realHeight, lookSeason, bareSeason, snowRound, yearCode, SNOW_LINE, treeAt, shrubsAt } from './earth.js';
+export { realHeight, lookSeason, bareSeason, snowRound, yearCode, SNOW_LINE } from './earth.js';
 export { waterY, riverAt, COURSES } from './rivers.js';
+// The land: the Earth's (earth.js); and, in a game brought from the world before, the land it keeps of then (keptland.js) and the mix
+// of both at its rim. k: how much of the ground there is of then
+export function climate(x, y, seed, out = {}) {
+  const K = keptLand(), k = K ? K.weight(x, y) : 0;
+  if (k === 1) return K.climate(x, y, out);
+  earth.climate(x, y, seed, out);
+  return k > 0 ? K.blend(x, y, k, out) : out;
+}
+export function reliefOf(c, u, x, y, seed) {
+  const K = keptLand(), k = K ? K.weight(x, y) : 0;
+  if (k === 1) return K.relief(c, u, x, y);
+  const h = earth.reliefOf(c, u, x, y, seed);
+  return k > 0 ? K.blendRelief(h, u, x, y, k, c.W || 0) : h;
+}
+export function deepOf(c, x, y, seed) {
+  const K = keptLand(), k = K ? K.weight(x, y) : 0;
+  if (k === 1) return K.deep(c, x, y);
+  const e = earth.deepOf(c, x, y, seed);
+  return k > 0 ? K.blendDeep(e, x, y, k) : e;
+}
+export const treeAt = (tx, ty, b, seed) => (keptLand()?.own(tx, ty) ? undefined : earth.treeAt(tx, ty, b, seed));   // (undefined: the generator's own choice, as then)
+export const shrubsAt = (x, y, seed) => (keptLand()?.own(x, y) ? 0.014 : earth.shrubsAt(x, y, seed));
+export const landCode = [earth.climate, earth.reliefOf, earth.deepOf, riverRaw, valley];   // (for ground.js groundTag)
 export { WATER_Y };   // (la altura del agua: ver planet.js)
 
 export const B = { OCEAN: 0, SHALLOW: 1, BEACH: 2, MEADOW: 3, FOREST: 4, PINES: 5, SWAMP: 6, DESERT: 7, SNOW: 8, ROCKY: 9, ICE: 10, LAKE: 11 };

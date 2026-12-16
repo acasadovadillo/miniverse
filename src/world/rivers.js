@@ -9,6 +9,7 @@
 import { vnoise, smoothstep } from '../util.js';
 import { STREAMS } from './riverdata.js';
 import { WATER_Y } from './planet.js';
+import { keptLand } from './keptland.js';
 
 const PIECES = 6, REACH = 420, BEND = 70, CELL = 512;
 const ax = [], ay = [], dx = [], dy = [], ll = [], la = [], drop = [], steps = [], part = [], sa = [], sd = [], of = [];
@@ -48,7 +49,7 @@ const waterOf = s => smoothstep(5.5, 8, s) * (0.7 + 0.1 * s), bedOf = s => 2 + 0
 // The river near (x, y), or null: d (m to the middle of it), lv (its water's level over WATER_Y, m), hw and bed (half the width of the water
 // and of the gravel there), fast (0 a pool … the m it falls in a rapid), of (which stream). The same object every time: it is not to be kept
 const out = { x: NaN, y: NaN, hit: false, d: 0, lv: 0, hw: 0, bed: 0, fast: 0, of: 0 };
-export function riverAt(x, y) {
+export function riverRaw(x, y) {
   if (out.x === x && out.y === y) return out.hit ? out : null;
   out.x = x; out.y = y; out.hit = false;
   const list = cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
@@ -67,6 +68,18 @@ export function riverAt(x, y) {
   const s = sz / W;
   out.hit = true; out.d = Math.sqrt(best); out.lv = lv / W; out.hw = waterOf(s); out.bed = bedOf(s); out.fast = fast / W; out.of = who;
   return out;
+}
+
+// The same, as it is in this game: one brought from the world before the Earth keeps land of then (keptland.js), and a river goes down to the
+// level of that land's waters over its rim, and ends where it begins (as oldland.js blend has it in the ground)
+const mine = { ...out };
+export function riverAt(x, y) {
+  const r = riverRaw(x, y), K = r && keptLand(), k = K ? K.weight(x, y) : 0;
+  if (!(k > 0)) return r;
+  const gone = K.ends(k);
+  if (gone >= 1) return null;
+  Object.assign(mine, r); mine.lv *= K.falls(k); mine.hw *= 1 - gone; mine.bed *= 1 - gone; mine.fast *= K.falls(k);
+  return mine;
 }
 
 // The ground h that is there without the river, with its bed and its valley in it: the gravel, a low bank at its edges, and from there

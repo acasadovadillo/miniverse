@@ -13,7 +13,7 @@ import { vnoise, smoothstep, ihash, lerp } from '../util.js';
 import { CENTER } from './village.js';
 import { B } from './biomes.js';
 import { GRID, COAST } from './earthdata.js';
-import { riverAt, valley, hillsBy } from './rivers.js';
+import { riverRaw, valley, hillsBy } from './rivers.js';
 import { terrace } from './placed.js';
 
 // The real height at (x, y), metres (below 0: the sea bed): the cubic B-spline of earthdata.js
@@ -75,7 +75,7 @@ export function toCoast(x, y, seed) {
 // What the land is at a point, worked out once: climate asks first, and reliefOf or deepOf right after for the same one
 const at = { x: NaN, y: NaN, seed: 0, d: 0, H: 0, r: null, isle: false };
 function look(x, y, seed) {
-  at.r = riverAt(x, y);   // (one object for everybody: asked again each time, which costs nothing for the same point)
+  at.r = riverRaw(x, y);   // (one object for everybody: asked again each time, which costs nothing for the same point)
   if (at.x === x && at.y === y && at.seed === seed) return at;
   at.x = x; at.y = y; at.seed = seed; at.d = toCoast(x, y, seed); at.H = realHeight(x, y);
   const i = isleAt(x, y); at.isle = i > -FAR;

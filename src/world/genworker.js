@@ -14,11 +14,12 @@ import { satPixels, thumbPixels, farPixels, satHeights, satTrees, SAT_N } from '
 import { globeStart, globeRows } from './globepixels.js';
 import { sitesFor, TIERS } from './sites.js';
 import { opcion, apagada } from '../opciones.js';
+import { readyKept, useKept, keptTag } from './keptland.js';
 
 // (?relieve=0 en la dirección del hilo: sin guardar nada; ?relieve-max=N: cuántos bloques como mucho. Ver terrain.js y
 // opciones.js)
 const CACHE = !apagada('relieve'), MAX = +opcion('relieve-max') || 1024;
-let gen = null, tag = '';
+let gen = null, tag = '', genKept = '';
 let cache = null, cacheDb = null, cacheTag = '', cleaned = false;   // (cache: la promesa de abrir la base; cacheDb: ya abierta)
 const queue = [];   // trabajos pendientes: { t: 'block' | 'paint' | …, id, pri, … }
 // (a igual prioridad, primero la forma, luego la pintura y luego lo demás: terrain.js da a los bloques que hacen falta
@@ -40,9 +41,19 @@ function keepPaint(m, pixels) { const k = paintKey(m); paints.delete(k); paints.
 // está empezando la partida; así, cuando llegan los primeros bloques, lo guardado se lee sin esperar a nada
 useSeed(WORLD_SEED);
 
+// (a game of before the Earth: its old generator is loaded first, and what is asked meanwhile waits its turn)
+let hold = null;
 onmessage = e => {
   const m = e.data;
+  if (hold) { hold.push(e); return; }
+  if (m.t === 'init' && m.kept && !m.ready) {
+    hold = [];
+    const go = ready => { const q = hold; hold = null; onmessage({ data: { ...m, kept: ready ? m.kept : null, ready: true } }); for (const x of q) onmessage(x); };
+    readyKept(m.kept).then(() => go(true), err => { console.warn('Suelo: la tierra de antes no se ha cargado', err); setTimeout(() => { throw err; }, 0); });
+    return;
+  }
   if (m.t === 'init') {
+    useKept(m.kept || null);
     setVillage(m.village); setFamilyHouse(m.family);
     useSeed(m.seed); useRoads(m.roads);
     // (el primer hilo limpia lo guardado de otras versiones del relieve, una vez y pasados unos segundos: ver cleanLater)
@@ -69,8 +80,8 @@ function useRoads(kept) {
 // El generador y la huella del relieve para una semilla, y su base abierta (una por huella: el menú y la partida tienen
 // el mismo mundo y la comparten)
 function useSeed(seed) {
-  if (gen?.seed === (seed | 0)) return;
-  gen = new WorldGen(seed); tag = groundTag(gen); paints.clear();
+  if (gen?.seed === (seed | 0) && genKept === keptTag()) return;
+  genKept = keptTag(); gen = new WorldGen(seed); tag = groundTag(gen); paints.clear();
   if (!CACHE || cacheTag === tag) return;
   cache?.then(c => c?.close());
   cacheTag = tag; cacheDb = null;

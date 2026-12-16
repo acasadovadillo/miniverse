@@ -13,6 +13,7 @@
 // path), onUpload(error or null), onBroken(time of the copy opened)? }: the tests give their own (no GitHub). The account: { id, key, salt, name, token }
 import { seal, unseal } from './vault.js';
 import { makeLocal } from './chunksave.js';
+import { oursSave } from './worldversion.js';
 
 export const slotFile = (acc, id) => `${acc}-slot-${id}.enc`;
 export const indexFile = acc => `${acc}-slots.enc`;
@@ -20,7 +21,9 @@ const slotKey = (acc, id) => `${acc}#slot:${id}`;
 const indexKey = acc => `${acc}#slots`;
 const UPLOAD_EVERY = 3 * 60 * 1000;   // at most one automatic upload of a game every 3 minutes (as the account's file)
 const RETRY_AFTER = 60 * 1000;        // after a failed upload, what is waited before trying again by itself
-const FORMAT = 'miniverse-partida', INDEX_FORMAT = 'miniverse-partidas';
+// (FORMAT: a game on the Earth. A game from before it has FORMAT_BEFORE, and a version of the game from then, which only opens those, says
+// that this one is not there instead of opening it on the wrong ground and saving it)
+const FORMAT_BEFORE = 'miniverse-partida', FORMAT = 'miniverse-partida-2', INDEX_FORMAT = 'miniverse-partidas';
 const emptyIndex = () => ({ format: INDEX_FORMAT, version: 1, slots: {}, removed: {}, migrated: null });
 export const newSlotId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -116,14 +119,14 @@ export function makeSlots(io) {
     get(id) { return index.slots[id] || null; },
     // A new game: the save of a character just made, in a world from scratch. Its id. upload: false, only here for now (it goes
     // up with its first save)
-    create(save, { upload = true } = {}) {
+    create(save, { upload = true, deltas = [], title = '' } = {}) {
       const a = acc, id = newSlotId();
       return run(async () => {
         if (!a || acc !== a) throw new Error('no account');
         const s = { ...save, savedAt: Date.now() };
-        index.slots[id] = entry(id, s);
+        index.slots[id] = entry(id, s, title);
         if (!upload) uploadedAt.set(id, Date.now());
-        await writeSlot(a, id, { format: FORMAT, version: 1, id, save: s, deltas: [] }, upload);
+        await writeSlot(a, id, { format: oursSave(s) ? FORMAT : FORMAT_BEFORE, version: 1, id, save: s, deltas: [...deltas] }, upload);
         return id;
       });
     },
@@ -136,10 +139,13 @@ export function makeSlots(io) {
         // (if GitHub cannot be asked, it throws: this browser's copy may be older than another computer's, and would go up over it)
         const r = await readRemote(a, slotFile(a.id, id)), there = r.data, why = r.broken ? 'broken' : null;
         sha.set(id, r.sha);
-        const best = [here, there].filter(d => d?.format === FORMAT && d.save).sort((x, y) => (y.save.savedAt || 0) - (x.save.savedAt || 0))[0];
+        // (one already on the Earth wins over one of before, even if an older version of the game went on with that one meanwhile elsewhere:
+        // that one is given back too, stray, for a copy of it to be kept)
+        const all = [here, there].filter(d => (d?.format === FORMAT || d?.format === FORMAT_BEFORE) && d.save).sort((x, y) => oursSave(y.save) - oursSave(x.save) || (y.save.savedAt || 0) - (x.save.savedAt || 0)), best = all[0];
+        const stray = best && all[1] && oursSave(best.save) && !oursSave(all[1].save) && (all[1].save.savedAt || 0) > (best.save.fromBefore?.savedAt || 0) ? all[1] : null;
         if (!best) throw new Error(why === 'broken' ? 'damaged' : 'missing');
         if (broken && at >= (best.save.savedAt || 0)) io.onBroken?.(best.save.savedAt || 0);
-        return { save: best.save, deltas: new Map(best.deltas || []) };
+        return { save: best.save, deltas: new Map(best.deltas || []), ...(stray && { stray: { save: stray.save, deltas: new Map(stray.deltas || []) } }) };
       });
     },
     // Saves the game being played (savedAt: now)
@@ -149,7 +155,7 @@ export function makeSlots(io) {
         if (!a || acc !== a || !index.slots[id]) return { local: false, remote: null };   // (logged out meanwhile: it was saved on quitting)
         const s = { ...save, savedAt: Date.now() };
         index.slots[id] = entry(id, s, index.slots[id].title);
-        return writeSlot(a, id, { format: FORMAT, version: 1, id, save: s, deltas: [...deltas] }, upload, whole);
+        return writeSlot(a, id, { format: oursSave(s) ? FORMAT : FORMAT_BEFORE, version: 1, id, save: s, deltas: [...deltas] }, upload, whole);
       });
     },
     // Its name in the list ('' : the character's)
@@ -204,7 +210,7 @@ export function makeSlots(io) {
         const s = { ...local.save };
         index.slots[id] = entry(id, s, before?.title);
         index.migrated = { from, slot: id };
-        await writeSlot(a, id, { format: FORMAT, version: 1, id, save: s, deltas: local.deltas || [] }, true);
+        await writeSlot(a, id, { format: oursSave(s) ? FORMAT : FORMAT_BEFORE, version: 1, id, save: s, deltas: local.deltas || [] }, true);
         return id;
       });
     },

@@ -18,6 +18,7 @@ import { TOWER_HEIGHTS } from './tower.js';
 import { hamletIn, HAMLET_CELL, HOME_WORLD } from './placed.js';
 import { offTowns } from './towns.js';
 import { waterLift } from './rivers.js';
+import { keptLand, keptTag } from './keptland.js';
 
 // The tiers, from the rarest: the side of a cell (chunks), the chunks left free along its border (two sites of a tier are
 // never nearer than twice that), and how likely a cell is to have one (major: by kind). Tunable: all in one table
@@ -139,8 +140,21 @@ export class Sites {
     if (hit !== undefined) { C.delete(k); C.set(k, hit); return hit; }
     let s = this.natural(tier, ix, iy);
     if (!s && this.inRing(tier, ix, iy)) { const f = this.ringCell(tier); if (f && f.ix === ix && f.iy === iy) s = f.site; }
+    { const K = keptLand(); if (K) s = this.keptIn(K, tier, ix, iy, s); }
     C.set(k, s);
     if (C.size > CELLS) C.delete(C.keys().next().value);
+    return s;
+  }
+  // (a game brought from the world before the Earth, keptland.js: the old places it keeps stand where they did, and none of now
+  // comes near them nor on the land round what its player built)
+  keptIn(K, tier, ix, iy, s) {
+    const n = SITE_TIERS[tier].cell * CHUNK;
+    for (const o of K.sites.values()) if ((o.tier === tier || (!SITE_TIERS[o.tier] && tier === 'minor')) && Math.floor(o.x / n) === ix && Math.floor(o.y / n) === iy) return o;
+    if (!s) return s;
+    for (const o of K.sites.values()) if (distOf(o.x, o.y, s.x, s.y) < 60) return null;
+    // (a hamlet stands on ground made level for it, placed.js: none where any of that ground is of then)
+    if (tier === 'hamlet') { for (let j = -64; j <= 64; j += 32) for (let i = -64; i <= 64; i += 32) if (K.weight(s.x + i, s.y + j) > 0) return null; return s; }
+    for (const [i, j] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) if (K.weight(s.x + i, s.y + j) > 0.97) return null;
     return s;
   }
   // What a cell has by itself
@@ -421,7 +435,7 @@ export class Sites {
   mineNear(x, y, r) {
     const T = SITE_TIERS.major, salt = 9100 + T.kinds.indexOf('mina');
     let yes = false;
-    this.eachCell('major', x, y, r, (ix, iy) => { if (yes || (!this.cells.has(`major:${ix},${iy}`) && !this.inRing('major', ix, iy) && this.roll(ix, iy, salt) >= T.chance.mina)) return; const s = this.inCell('major', ix, iy); if (s?.kind === 'mina' && distOf(s.x, s.y, x, y) <= r) yes = true; });
+    this.eachCell('major', x, y, r, (ix, iy) => { if (yes || (!keptLand() && !this.cells.has(`major:${ix},${iy}`) && !this.inRing('major', ix, iy) && this.roll(ix, iy, salt) >= T.chance.mina)) return; const s = this.inCell('major', ix, iy); if (s?.kind === 'mina' && distOf(s.x, s.y, x, y) <= r) yes = true; });
     return yes;
   }
   // The nearest site of these kinds within maxR that is not in skip (a Set of keys) and passes ok(site), or null: its
@@ -462,6 +476,7 @@ export class Sites {
 // Looked for little by little, in the idle time (hunt: false while it goes on), always with the same result
 Sites.prototype.hunt = function () {
   if (this.hitos) return true;
+  { const K = keptLand(); if (K?.hitos.size) { this.hitos = K.hitos; return true; } }   // (the landmarks of then: the stories go by them)
   if (this.seed === HOME_WORLD && !this.anyway) { this.hitos = new Map(Object.entries(HOME_HITOS).map(([k, v]) => [k, typeof v === 'string' ? { id: v } : { id: 'puente', site: { ...v } }])); return true; }
   this.hunting ||= this.search();
   const r = this.hunting.next();
@@ -516,7 +531,7 @@ Sites.prototype.search = function* () {
 };
 const made = new Map();
 // The sites of a seed (one for all who ask)
-export function sitesFor(seed) { let s = made.get(seed | 0); if (!s) { s = new Sites(seed); made.set(seed | 0, s); } return s; }
+export function sitesFor(seed) { const k = `${seed | 0}${keptTag()}`; let s = made.get(k); if (!s) { made.clear(); s = new Sites(seed); made.set(k, s); } return s; }
 
 // ---------- the places of before ----------
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];

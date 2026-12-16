@@ -38,6 +38,7 @@ import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
 import { climate } from './world/biomes.js';
+import { keptLand } from './world/keptland.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 import { offRivers } from './world/rivers.js';
@@ -414,6 +415,7 @@ export class Dells {
     const k = sink ? 0.8 + ihash(wi, iy, sd + 5) * 0.12 : 0.45 + ihash(wi, iy, sd + 5) * 0.3;
     const t = ihash(wi, iy, sd + 6) * Math.PI, e = 1 + ihash(wi, iy, sd + 7) * 0.5, L = R * e;   // (a little oval, turned any way; L: its long half)
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
+    if (keptLand()?.weight(x, y) > 0) return NONE;   // (the land of before the Earth stays as it was: world/keptland.js)
     if (!(gen.groundAt(x, y) >= RISE) || !offRivers(x, y, L)) return NONE;
     // (no road under it or by it: once they are known here, for none to be worked out on this thread)
     const Rr = L + 3, P = this.game.places, M = L + CHUNK;

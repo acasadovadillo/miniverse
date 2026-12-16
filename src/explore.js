@@ -20,6 +20,7 @@ import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote, villageItemBuyK, v
 import { tradeWith, TRADE_ON, LINK_R } from './hamlettrade.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
+import { keptLand } from './world/keptland.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
 import { nameOf, stateOf, storyOf } from './world/names.js';
 import { roadsFor } from './world/roads.js';
@@ -101,7 +102,7 @@ export class Explore {
   reset(save) {
     this.sites = sitesFor(this.world.seed);
     const gen = this.world.gen;
-    this.legacy = new LegacyPlaces(this.world.seed, (x, y) => gen.biomeAt(x, y));
+    this.legacy = new LegacyPlaces(keptLand()?.seed ?? this.world.seed, (x, y) => gen.biomeAt(x, y));
     this.found = new Set(save.found || []);
     this.oldFound = new Set(Array.isArray(save.oldFound) ? save.oldFound : save.placesV === 2 ? [] : save.found || []);
     this.foundAt = save.foundAt && typeof save.foundAt === 'object' ? { ...save.foundAt } : {};
