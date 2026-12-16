@@ -8,7 +8,7 @@
 //   INK_GLSL                  the shader's part: vec3 inked(vec3 colour)
 //   inkUniforms()             its uniforms, with none on
 //   setInk(U, geometry, D, list, scale)   puts a look's tattoos on them (frames worked out once per geometry)
-//   inkAt(frames, x, y, z)    for the middle distance (ingame.js): the mean ink there, [r, g, b] to multiply by, or null
+//   inkAt(frames, x, y, z, nx, ny, nz)    for the middle distance (ingame.js): the mean ink there, [r, g, b] to multiply by, or null
 //   drawInk(g, design, size, colour)      one design on a flat canvas (the menu's little picture and the test sheets)
 import * as THREE from 'three';
 import { DESIGNS, PLACES, INKS, BANDS, MAX_INKS } from '../../tattoos.js';
@@ -62,11 +62,17 @@ const DRAW = {
     dot(S, 0, 0, 0.56, 0.22);
   },
   rose(L, S) {
-    line(L, 'M.02 .1 C.08 .4 .02 .7 -.1 .96', 0.045); leaf(L, S, 0.05, 0.5, 1.15, 0.42); leaf(L, S, 0.02, 0.66, -1.2, 0.4);
-    const petals = ['M-.06 .16 C-.5 .16 -.66 -.16 -.52 -.46 C-.3 -.44 -.1 -.22 -.06 .16 Z', 'M.06 .16 C.5 .16 .66 -.16 .52 -.46 C.3 -.44 .1 -.22 .06 .16 Z', 'M-.46 -.46 C-.36 -.8 .36 -.8 .46 -.46 C.3 -.28 .12 -.24 0 -.24 C-.12 -.24 -.3 -.28 -.46 -.46 Z', 'M-.34 -.02 C-.26 .24 .26 .24 .34 -.02 C.16 .1 -.16 .1 -.34 -.02 Z'];
-    for (const p of petals) { fill(S, p, 0.45); line(L, p, 0.036); }
-    line(L, 'M0 -.3 C-.16 -.34 -.14 -.52 .02 -.5 C.16 -.48 .14 -.3 .02 -.24 C-.16 -.2 -.28 -.34 -.22 -.5 C-.16 -.66 .12 -.68 .22 -.52 C.28 -.4 .24 -.24 .12 -.16'); fill(S, 'M-.2 -.4 C-.1 -.2 .16 -.2 .2 -.4 C.12 -.56 -.1 -.56 -.2 -.4 Z', 0.75);
-    line(L, 'M.04 .34 L.12 .3 M-.02 .78 L-.12 .74', 0.04);
+    // (the petals one over another, from the back: each rubs out what it covers)
+    const petal = (d, a) => { for (const g of [L, S]) { g.save(); g.globalCompositeOperation = 'destination-out'; fill(g, d); g.restore(); } fill(S, d, a); line(L, d, 0.034); };
+    line(L, 'M0 .06 C.08 .4 .02 .7 -.1 .96', 0.042); leaf(L, S, 0.05, 0.5, 1.15, 0.44); leaf(L, S, 0.02, 0.66, -1.2, 0.42);
+    const side = 'M0 .1 C-.42 .22 -.76 0 -.7 -.34 C-.68 -.5 -.54 -.6 -.4 -.56 C-.3 -.3 -.2 -.1 0 .1 Z';
+    both(L, () => line(L, side, 0.034)); both(S, () => fill(S, side, 0.55));
+    petal('M-.42 -.5 C-.42 -.84 -.12 -.98 .04 -.88 C.28 -.98 .5 -.76 .42 -.48 C.2 -.3 -.2 -.3 -.42 -.5 Z', 0.4);
+    petal('M-.27 -.44 C-.28 -.72 .26 -.74 .27 -.44 C.26 -.22 .08 -.12 -.02 -.12 C-.14 -.14 -.27 -.26 -.27 -.44 Z', 0.75);
+    line(L, 'M-.15 -.46 C-.13 -.62 .15 -.63 .15 -.46 C.14 -.34 -.04 -.33 -.05 -.43 C-.04 -.51 .05 -.52 .07 -.45', 0.032);
+    petal('M0 .12 C-.3 .12 -.48 -.12 -.43 -.42 C-.28 -.46 -.14 -.34 -.05 -.2 C.02 -.08 .04 .02 0 .12 Z', 0.3);
+    petal('M0 .12 C.3 .14 .5 -.12 .43 -.42 C.24 -.46 .04 -.32 -.1 -.12 C-.1 0 -.06 .08 0 .12 Z', 0.35);
+    line(L, 'M.34 -.3 C.3 -.12 .2 0 .08 .05 M-.34 -.3 C-.32 -.16 -.24 -.04 -.14 .02', 0.02); line(L, 'M.05 .34 L.13 .3 M-.02 .78 L-.12 .74', 0.036);
   },
   sprig(L, S) {
     line(L, 'M-.1 .96 C.04 .5 .06 0 0 -.56', 0.04);
@@ -197,7 +203,8 @@ export const INK_GLSL = !INK_DRAWN ? 'vec3 inked(vec3 col) { return col; }' : `
 uniform sampler2D inkMap; uniform float inkN; uniform vec4 inkA[${MAX_INKS}], inkB[${MAX_INKS}], inkC[${MAX_INKS}], inkD[${MAX_INKS}], inkE[${MAX_INKS}];
 vec3 inked(vec3 col) {
   if (inkN < 0.5) return col;
-  float px = max(length(dFdx(vObj)), length(dFdy(vObj)));
+  vec3 ax = dFdx(vObj), ay = dFdy(vObj), face = normalize(cross(ax, ay)) * (gl_FrontFacing ? 1.0 : -1.0);   // (which way this bit of skin looks, at rest)
+  float px = max(length(ax), length(ay));
   for (int i = 0; i < ${MAX_INKS}; i++) {
     if (float(i) + 0.5 > inkN) break;
     vec3 q = vObj - inkA[i].xyz, up = inkB[i].xyz, n = inkC[i].xyz;
@@ -205,6 +212,7 @@ vec3 inked(vec3 col) {
     if (abs(h) > hs * 1.45) continue;
     float x = dot(q, cross(up, n)), z = dot(q, n);
     if (abs(length(vec2(x, z)) - inkA[i].w) > inkE[i].z) continue;
+    if (dot(face, q - up * h) < 0.0) continue;   // (skin that looks at the limb and not out from it: the side that the arm hangs by)
     float th = atan(x, z), cell = inkC[i].w;
     vec2 p = vec2(th * inkA[i].w, -h) / hs;
     if (cell > 99.5) { cell -= 100.0; p.x = fract(th * 0.15915494 * inkE[i].w + 0.5) * 2.0 - 1.0; }
@@ -326,16 +334,16 @@ export function setInk(U, D, geo, list, scale) {
   return frames;
 }
 // From the middle distance the low body has a vertex every few centimetres: the drawing's mean, a soft patch of shade
-export function inkAt(frames, x, y, z) {
+export function inkAt(frames, x, y, z, nx, ny, nz) {
   let out = null;
   for (const f of frames) {
     const q = [x - f.C[0], y - f.C[1], z - f.C[2]], h = dot3(q, f.up);
-    if (Math.abs(h) > f.half) continue;
+    if (Math.abs(h) > f.half || q[0] * nx + q[1] * ny + q[2] * nz - h * (f.up[0] * nx + f.up[1] * ny + f.up[2] * nz) < 0) continue;
     const a = dot3(q, [f.up[1] * f.n[2] - f.up[2] * f.n[1], f.up[2] * f.n[0] - f.up[0] * f.n[2], f.up[0] * f.n[1] - f.up[1] * f.n[0]]), b = dot3(q, f.n), band = BANDS.has(f.x.design);
     if (Math.abs(Math.hypot(a, b) - f.rho) > f.deep + 0.01) continue;
     const u = band ? 0 : Math.abs(Math.atan2(a, b) * f.rho) / f.half;
     if (u > 1) continue;
-    const k = 0.42 * (1 - u * u * 0.6) * (1 - (h / f.half) ** 2 * 0.5), c = INKS[f.x.ink];
+    const k = 0.6 * (1 - u * u * 0.6) * (1 - (h / f.half) ** 2 * 0.5), c = INKS[f.x.ink];
     out ||= [1, 1, 1];
     for (let j = 0; j < 3; j++) out[j] *= 1 - k * (1 - c[j]);
   }

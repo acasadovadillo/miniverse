@@ -492,7 +492,7 @@ class MhShape {
       // (the head and the neck: their plain tone, no photo; on this low head it read as a white mask on a pale skin)
       let c = tone, a = y > this.eyeY - 0.32 ? (HERO ? LOW_SKIN : 0) : 1;   // (LOW_SKIN: skin all the same, lowSkin)
       if (fl && k5 && b) { const j = b.d; c = fleshTone(zoned.copy(tone), fl.getX(j), fl.getY(j), k5.x * Math.max(bz.getX(j), bz.getY(j), bz.getZ(j)), k5.z); }
-      const tat = inks && inkAt(inks, x, y, z);
+      const tat = inks && inkAt(inks, x, y, z, nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]);
       if (tat) { c = c.clone(); c.r *= tat[0]; c.g *= tat[1]; c.b *= tat[2]; }   // (a tattoo, from afar: its mean shade; what is worn over it paints over)
       const f = y > this.eyeY + 0.01 ? face.near(x, y, z, 0.009) : null, along = p => (p.x - x) * nn[i * 3] + (p.y - y) * nn[i * 3 + 1] + (p.z - z) * nn[i * 3 + 2], out_ = (p, cap) => Math.max(0, Math.min(cap, along(p)));
       let g = null, gl = null;
