@@ -7,6 +7,7 @@
 // Los números (alturas, biomas y píxeles: ground.js) los calcula un hilo aparte (genworker.js), lo más cercano
 // primero; aquí solo se hacen las mallas (unas pocas por fotograma) y se suben las texturas. Sin hilos aparte, se calcula
 // aquí poco a poco. El relieve calculado se guarda en el navegador (groundcache.js) y al volver sale de ahí al momento.
+import { keptRaw } from '../world/keptland.js';
 import { roadList } from '../world/roads.js';
 import * as THREE from 'three';
 import { CHUNK } from '../world/gen.js';
@@ -131,7 +132,7 @@ export class Terrain {
     this.gen = gen;
     this.season = gen.season; this.roadsV = gen.roadsV;
     // (owner: el primer hilo es el que limpia lo guardado de otras versiones del relieve)
-    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), owner: i === 0 }));
+    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), kept: keptRaw(), owner: i === 0 }));
   }
   dispose(b) { this.group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.tex.dispose(); if (b.waterMesh) { this.water.group.remove(b.waterMesh); b.waterMesh.geometry.dispose(); } this.dropPit(b); }
   dropAll() {

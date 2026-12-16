@@ -21,6 +21,7 @@ import { hamletPlan } from './hamlets.js';
 // of the village keep off the roads: village.js SITES)
 import { inBounds, BASE_BOUNDS as BOUNDS } from './village.js';
 import { HOME_SEED, HOME_ROADS } from './homeroads.js';
+import { keptTag } from './keptland.js';
 import { wrapIndex, wrapX, dxOf, nearX, inPlanet } from './planet.js';
 
 export const CART = 1.2, TRACK = 0.62;   // (half the width of a cart road, and of a track)
@@ -198,7 +199,7 @@ export class Roads {
     this.masks = new Map();    // …and its tiles
     this.lists = new Map();
     this.stats = { lines: 0, ms: 0, worst: 0, plans: 0, msPlans: 0 };
-    this.homeLeft = home && this.seed === HOME_SEED ? HOME_ROADS : null;
+    this.homeLeft = home && this.seed === HOME_SEED && !keptTag() ? HOME_ROADS : null;
     this.hit = { d: 0, side: 0, half: 0, cart: false, s: 0, road: null };
     this.landmarks = null;
   }
@@ -824,6 +825,6 @@ function offsetFor(r, x) { const m = (r.box[0] + r.box[2]) / 2; return nearX(m, 
 
 const made = new Map();
 // The roads of a seed (one for all who ask in this thread)
-export function roadsFor(seed) { let r = made.get(seed | 0); if (!r) { r = new Roads(seed); made.set(seed | 0, r); } return r; }
+export function roadsFor(seed) { const k = `${seed | 0}${keptTag()}`; let r = made.get(k); if (!r) { made.clear(); r = new Roads(seed); made.set(k, r); } return r; }
 // What a worker has to know of the roads of a generator (what is kept clear of them), or null: it has none
 export const roadList = gen => (gen?.roads ? gen.roads.keptList : null);

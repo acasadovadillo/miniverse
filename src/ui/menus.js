@@ -9,7 +9,7 @@ import { tattooRows, tattooState, shownInk, viewOf } from './tattoorows.js';
 import { inkOf, withInk, spotOf } from '../tattoos.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
-import { openSave, openShared } from '../worldversion.js';
+import { openSave, openShared, oursSave, oursShared } from '../worldversion.js';
 import { WORLD } from '../world/planet.js';
 import { opcion, CREADOR_NUEVO } from '../opciones.js';
 import { SPAWN } from '../world/village.js';
@@ -274,7 +274,7 @@ export function initMenus(game) {
   const MENU = {
     'm-single': () => openSingle(),
     // (with your character there, in; the first time, the creator. There is no other way to the creator for the shared world)
-    'm-multi': () => { currentSave = Profile.data?.save || null; if (currentSave && !openSave(currentSave)) $('menu-msg').textContent = t('world.before'); else if (currentSave) enter(); else openCreator('multi'); },
+    'm-multi': () => { currentSave = Profile.data?.save || null; if (currentSave) enter(); else openCreator('multi'); },
     'm-settings': () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); show('s-settings'); settingsUI.openScreen(); },
     'm-credits': () => { show('s-credits'); credits.open(); },
     'm-session': () => logOut(),
@@ -291,6 +291,7 @@ export function initMenus(game) {
     onRemove: id => Profile.removeSingle(id),
     onRename: (id, title) => Profile.renameSingle(id, title),
     onClose: () => backToMenu('m-single'),
+    copies: () => Profile.beforeCopies(), onCopy: (key, title) => backFromCopy(key, title),
   });
   opened['s-single'] = () => single.open();
   function openSingle(at = null) { show('s-single'); single.open(at); }
@@ -304,8 +305,17 @@ export function initMenus(game) {
       return;
     }
     if (mine !== entering) return;
-    g = openSave(g.save, g.deltas);
-    if (!g) { single.say(t('world.before')); return; }   // (a game of the world before the Earth: left as it is)
+    // (a game of the world before the Earth: a copy of it is kept, it is brought here and kept as it is now, once; if anything of it
+    // fails, it stays as it was: worldversion.js)
+    try {
+      if (g.stray) await Profile.keepBefore(id, g.stray.save, g.stray.deltas);
+      const old = oursSave(g.save) ? null : g;
+      if (old) { single.say(t('world.bringing')); await sleep(40); }
+      g = await openSave(g.save, g.deltas, { keep: () => Profile.keepBefore(id, old.save, old.deltas) });
+      if (old && !(await Profile.storeSingle(id, g.save, g.deltas))?.local) throw Object.assign(new Error(t('save.done.failed')), { toEarth: 'convert' });
+    } catch (e) { console.error(e); if (mine === entering) single.say(notBrought(e)); return; }
+    if (mine !== entering) return;
+    single.say('');
     live.close();   // (out of the server while playing alone; back in the menu it is looked for again)
     localMode = true; slotId = id; live.local = true;
     loading.show(g.save).then(() => { if (mine === entering) play(g.save, g.deltas, null, null); });
@@ -313,8 +323,22 @@ export function initMenus(game) {
   // Entrar en el mundo: si alguien lo lleva, en el suyo; si no, lo lleva tu juego (con el servidor abierto, los
   // demás entran contigo). Sin servidor solo puede jugar el admin. En tu partida se guarda lo tuyo; el mundo, quien
   // lo lleva lo guarda para todos.
+  // (why a game of before the Earth could not be brought here, in plain words)
+  const notBrought = e => (e.toEarth ? t(`world.failed.${e.toEarth}`, { why: e.message }) : e.message);
+  // Your own game as it has to be opened (land: the old land the world you enter keeps). The copy of the old one first
+  async function bringMine(solo, land) {
+    if (!oursSave(solo.save)) { $('menu-msg').textContent = t('world.bringing'); loading.say(() => t('world.bringing')); await sleep(40); }
+    const r = await openSave(solo.save, solo.deltas, { land, keep: () => Profile.keepBefore('account', solo.save, solo.deltas) });
+    return { save: r.save, deltas: r.deltas };
+  }
+  // A copy of a game of before the Earth, brought back as another game of LOAD GAME: nothing is written over
+  async function backFromCopy(key, title) {
+    const c = await Profile.openBefore(key);
+    try { const r = await openSave(c.save, c.deltas, { keep: async () => {} }); return await Profile.newSingle(r.save, { deltas: r.deltas, title }); }
+    catch (e) { throw new Error(notBrought(e)); }
+  }
   async function enter() {
-    const solo = { save: currentSave, deltas: new Map(Profile.data.deltas) };
+    let solo = { save: currentSave, deltas: new Map(Profile.data.deltas) };
     // (con una versión vieja no se entra a tocar el mundo de todos: ver version.js. Se mira también tras cada espera: el
     // saludo de un juego más nuevo puede llegar mientras)
     // (and one that was left, with Esc from the loading screen, is not gone on with)
@@ -350,7 +374,10 @@ export function initMenus(game) {
         if (live.host.server) doing('entering'); else doing('entering_with', { name: live.host.name });
         const world = await live.requestWorld();
         if (stale()) return;
-        if (!openShared(world)) throw new Error(t('world.before_shared'));
+        if (!oursShared(world)) throw new Error(t('world.before_shared'));
+        await openShared(world);
+        solo = await bringMine(solo, world.shared?.oldLand);
+        if (stale()) return;
         const { save, deltas } = live.enter(solo, world);
         play(save, deltas, solo, 'guest');
         return;
@@ -358,11 +385,13 @@ export function initMenus(game) {
       doing('opening');
       const world = await sharedWorld(solo);
       if (left()) return;
+      solo = await bringMine(solo, world?.shared?.oldLand);
+      if (left()) return;
       if (on && live.status !== 'on') throw new Error(live.error || t('gui.menu.enter.lost'));
       if (stale()) return;
       if (world) { loading.since(world.by, world.savedAt); const { save, deltas } = live.enter(solo, world); play(save, deltas, Profile.admin ? null : solo, on ? 'host' : null); }
-      else { live.extraShared = {}; play(currentSave, solo.deltas, null, on ? 'host' : null); }   // (el admin, con el mundo de su partida)
-    } catch (e) { if (!left()) { live.unclaim(); loading.abort(); menu.busy(false); $('menu-msg').textContent = e.message; } } finally { if (!game.player && !left()) { loading.abort(); menu.busy(false); paintLive(); } }
+      else { live.extraShared = {}; play(solo.save, solo.deltas, null, on ? 'host' : null); }   // (el admin, con el mundo de su partida)
+    } catch (e) { if (!left()) { live.unclaim(); loading.abort(); menu.busy(false); $('menu-msg').textContent = notBrought(e); } } finally { if (!game.player && !left()) { loading.abort(); menu.busy(false); paintLive(); } }
   }
   // Esc in the loading screen, when the network takes long: back in the menu, and what was being waited for is forgotten
   function leaveEntering() {
@@ -377,10 +406,11 @@ export function initMenus(game) {
   async function sharedWorld(solo) {
     let w;
     try { w = await Profile.loadWorld(); } catch (e) { throw new Error(t('gui.menu.enter.world_failed', { why: e.message })); }
-    if (w && !openShared(w)) throw new Error(t('world.before_shared'));   // (nor is it ever saved over)
     if (Profile.admin && (!w || (w.savedAt || 0) <= (solo.save.worldAt || 0))) return null;
     if (!w) throw new Error(t('gui.menu.enter.world_missing', { admin: ADMIN_NAME }));
-    return w;
+    // (one of before the Earth: whoever runs it brings it here, its copy first)
+    if (!oursShared(w)) { loading.say(() => t('world.bringing')); await sleep(40); }
+    return openShared(w, { keep: () => Profile.keepWorldBefore(w) });
   }
   function logOut() { live.close(); Profile.logout(); setAccountLang(null); for (const id of ['sync', 'token', 'server-token', 'key-code', 'key-lost', 'local-broken']) setNotice(id, null); openLogin(); }
   // Settings › Account › Log out: playing, it asks, saves first and, if it could not be saved anywhere, stays
@@ -995,7 +1025,7 @@ export function initMenus(game) {
     // entonces destapa él; ver Game.coverJump)
     const mine = game.covers;
     // (what it waits for always ends; and if it went wrong, uncovered all the same)
-    (async () => game.view3d.whenReady?.(2000))().catch(e => reportFault(e, 'menus.whenReady')).then(() => loading.ready(ticket, () => { if (game.covers === mine) hud.fade(false); offerRetouch(); }));
+    (async () => game.view3d.whenReady?.(2000))().catch(e => reportFault(e, 'menus.whenReady')).then(() => loading.ready(ticket, () => { if (game.covers === mine) hud.fade(false); offerRetouch(); tellEarth(); }));
     if (role && live.net) live.join(solo, role);
     if (role === 'host' || (!role && Profile.admin) || localMode) save({ upload: true });   // (que el mundo quede guardado para los demás cuanto antes)
   }
@@ -1051,6 +1081,21 @@ export function initMenus(game) {
   function resume() { game.mode = 'play'; show(null); wins?.placeAll(); }
   // Plan CR P6: a character of before has its new face and body (game.js); once, as it comes in, it may retouch them (not in the
   // automatic tests). Whatever the answer, it is not asked again
+  // (the first time a game of before the Earth is played here: what has happened to its world. Once, and after any other question)
+  function tellEarth(tries = 0) {
+    const O = game.oldLandGame;
+    if (!O?.news || Profile.server) return;
+    setTimeout(async () => {
+      if (O.news === null || game.mode !== 'play' || !game.player) return;
+      if (game.busy || hud.dialogOpen) { if (tries < 60) tellEarth(tries + 1); return; }
+      const v = O.news, moved = ['player', 'boats', 'vehicles', 'animals', 'things'].filter(k => v[k]).map(k => t(`world.news.${k}`, { n: Number(v[k]) })).join(' ');
+      game.busy = true;
+      try { await hud.ask(t('world.news.title'), [t('world.news.text'), moved, t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
+      finally { game.busy = false; }
+      O.news = null;
+      save();
+    }, tries ? 2000 : 2500);
+  }
   function offerRetouch() {
     if (!game.retouchOffer || !NEW || opcion('modo') === 'pruebas') return;
     setTimeout(async () => {
@@ -1166,7 +1211,7 @@ export function initMenus(game) {
     if (!Profile.id) return;
     if (game.player) return save();
     const s = Profile.data?.save;
-    if (!s || !openSave(s)) return;
+    if (!s || !oursSave(s)) return;   // (one of before the Earth is written by nobody but toearth.js, and its copy first)
     const done = Profile.store({ ...s, volumes: Settings.volumes() }, new Map(Profile.data.deltas), { upload: true });
     currentSave = Profile.data?.save || null;   // (what Continue opens: with the colour just chosen)
     return done;

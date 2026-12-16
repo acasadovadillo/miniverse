@@ -3,7 +3,8 @@
 // generador, sin nada de dibujo ni de documento: así se calculan igual en el hilo principal (si no hay otro) y en el
 // hilo aparte (genworker.js), que es donde van normalmente para que el juego no dé tirones al estrenar terreno.
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, lookSeason, snowRound } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, lookSeason, snowRound, landCode } from './biomes.js';
+import { keptTag } from './keptland.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -219,7 +220,7 @@ export function groundTag(gen) {
   let h = 2166136261;
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), mix = v => { h = Math.imul(h ^ v, 16777619); };
   const text = fn => { const t = String(fn); for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); };
-  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf]) text(fn);
+  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf, ...landCode]) text(fn);
   // (puntos de prueba: por todo el planeta, alrededor del pueblo y su estanque, y unos cuantos al azar cerca)
   const P = [];
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);
@@ -227,7 +228,7 @@ export function groundTag(gen) {
   for (let k = 0; k < 64; k++) P.push([((k * 2654435761) % 4001) - 2000 + 0.25, ((k * 40503) % 3001) - 1500 + 0.75]);
   for (const [x, z] of P) { f[0] = groundOf(gen, x, z); mix(u[0]); mix(biomeAt(x, z, gen.seed)); }
   mix(BLOCK);
-  return `s${gen.seed}.v${RELIEF_V}.${(h >>> 0).toString(36)}`;
+  return `s${gen.seed}.v${RELIEF_V}.${(h >>> 0).toString(36)}${keptTag() && `.${keptTag()}`}`;
 }
 
 // The colour of the deep bed at (x, y), e metres below the shelf (deepOf); lake: a lake's (its mud, mud). The sea: sand

@@ -156,6 +156,8 @@ import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Dells, pondLevel } from './dells.js';
+import { OldLandGame } from './oldlandgame.js';
+import { useKept } from './world/keptland.js';
 import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { pharmacyAction, pharmacyOpen } from './pharmacy.js';
@@ -386,6 +388,7 @@ export class Game {
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
+    this.oldLandGame = this.addSystem(new OldLandGame(this));   // the land a game of before the Earth keeps (src/oldlandgame.js)
     this.dells = this.addSystem(new Dells(this));   // dry hollows and sinkholes in the hills, past the land already seen (src/dells.js; after places and lots)
     this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
@@ -437,6 +440,7 @@ export class Game {
   // ---------- partida ----------
   // deltas: cambios del jugador en el mundo, cargados de IndexedDB
   start(save, deltas = new Map()) {
+    useKept(save.oldLand || null);   // (the land of before the Earth it keeps, before its world is made: world/keptland.js; readyKept was waited for)
     save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
     const owed = retireItems(save, deltas);
     this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
