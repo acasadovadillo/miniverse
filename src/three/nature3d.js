@@ -12,7 +12,7 @@ import { tonos, SUELO_V2, HOJAS, SAUCE } from '../arte.js';
 import { macroOf, MAC_K, grassKeep } from '../world/ground.js';
 import { climate, wetness } from '../world/biomes.js';
 import { FLOWER_GEO, FLOWER_COLORS } from './flowers3d.js';
-import { ageOf, broadDims, pineDims, palmDims, cactusK, torParts } from '../world/treedims.js';
+import { ageOf, broadDims, pineDims, pineLook, palmDims, cactusK, torParts } from '../world/treedims.js';
 import { injectContact, contactKey, LITTER } from './contact3d.js';
 import { underOf, UNDER, FERN, BRAMBLE, SAPLING, HERB, REED, STICK, LEAVES } from '../world/undergrowth.js';
 import { opcion, apagada } from '../opciones.js';
@@ -278,6 +278,27 @@ function firAtlas() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+// The needles of the Mediterranean pines (pines.js): a spray of twigs, each ending in its brush of long thin needles, open and
+// with air between one brush and the next; the inner ones in shade. Drawn here, like the rest
+function needleAtlas() {
+  const W = 256, c = document.createElement('canvas'); c.width = c.height = W;
+  const x = c.getContext('2d'); let seed = 47; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, C = W / 2, R = W * 0.47, tufts = [];
+  const grey = v => { const k = Math.max(0, Math.min(255, Math.round(v))); return `rgb(${k},${k},${k})`; };
+  const veil = x.createRadialGradient(C, C, 0, C, C, R); veil.addColorStop(0, 'rgba(104,104,104,0.46)'); veil.addColorStop(0.72, 'rgba(104,104,104,0.4)'); veil.addColorStop(1, 'rgba(104,104,104,0)');
+  x.fillStyle = veil; x.fillRect(0, 0, W, W); x.lineCap = 'round';   // (as in twigAtlas: the far mipmaps stay whole)
+  for (let i = 0; i < 40; i++) {
+    const f = Math.sqrt((i + 0.5) / 40), a = i * 2.39996 + (rnd() - 0.5) * 0.5, d = R * 0.8 * f, px = C + Math.cos(a) * d, py = C + Math.sin(a) * d;
+    x.strokeStyle = 'rgb(92,80,66)'; x.lineWidth = 2; x.beginPath(); x.moveTo(C + Math.cos(a + 0.4) * d * 0.35, C + Math.sin(a + 0.4) * d * 0.35); x.lineTo(px, py); x.stroke();
+    tufts.push([f, px, py, a + (rnd() - 0.5) * 0.7]);
+  }
+  for (const [f, px, py, a] of tufts) for (let i = 0; i < 48; i++) {
+    const b = a + (rnd() + rnd() - 1) * 1.75, L = Math.min(W * (0.09 + rnd() * 0.075), C - 3 - Math.hypot(px - C, py - C) * 0.72), q = rnd() * 5;
+    x.strokeStyle = grey((118 + 112 * f) * (0.74 + rnd() * 0.42)); x.lineWidth = 1.15;
+    x.beginPath(); x.moveTo(px + Math.cos(a) * q, py + Math.sin(a) * q); x.lineTo(px + Math.cos(a) * q + Math.cos(b) * L, py + Math.sin(a) * q + Math.sin(b) * L); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
 let MATS;
 const mats = () => (MATS ||= {
   // (the bark's photo is a reddish pine's: turned here to a grey-brown, each tree with its own tone on it, barkTone)
@@ -291,6 +312,7 @@ const mats = () => (MATS ||= {
   cardS: oneSided(sway(mat({ map: leafAtlas('fina'), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8)),
   strand: oneSided(sway(mat({ map: leafAtlas('sauce'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true)),
   bough: VEG ? oneSided(sway(mat({ map: firAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true)) : null,   // (the same program as the willow's strand)
+  needle: VEG ? oneSided(sway(mat({ map: needleAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8)) : null,   // (the same program as cardS)
   strandB: oneSided(sway(mat({ map: leafAtlas('ramillas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, vertexColors: true }), 0.035, 0.6, true)),
   tier: sway(mat({ roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.BackSide, flatShading: true }), 0.02, 0.6),
   rock2: matSurf({ map: rockFace(), flatShading: true, roughness: 0.92 }),
@@ -339,7 +361,7 @@ const leafC = (c, f, tint) => col.set(c).multiplyScalar(f).multiply(tint).getHex
 // naranjas o rojizas, y más apagado, grises, como piedras)
 const coreC = (c, f, tint) => { col.set(c).multiplyScalar(f).multiply(tint); const l = (col.r + col.g + col.b) / 3; return col.lerp(TINT2.setRGB(l, l, l), 0.25).getHex(); };
 const TINT2 = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
-const PINE = tonos('#3f5240');
+const PINE = tonos('#3f5240'), ALEPPO = ['#75834d', '#6a7a48', '#808c56', '#62734a'], STONE_PINE = ['#566b40', '#4c6039', '#607546', '#475a3a'];
 // The blossom: how much of the crown's leaves it covers and its colours (the apple's, white with its pink buds; the pear's,
 // white; the cherry's, before the leaves and pale pink). BURNT: after a frost
 const BLOSSOM = {
@@ -394,7 +416,7 @@ function pieces(o, season, out, owner, y = 0) {
   const kind = o.kind;
   if (kind === 'swampTree') willow2(o, season, push, x, z, y, r, rot);
   else if (kind === 'oak' || isFruit(kind)) broadleaf2(o, season, push, x, z, y, r, rot);
-  else if (kind === 'pine' || kind === 'snowPine') (VEG ? fir : pine2)(o, season, push, x, z, y, r, rot);
+  else if (kind === 'pine' || kind === 'snowPine') (!VEG ? pine2 : pineLook(o) === 'fir' ? fir : medPine)(o, season, push, x, z, y, r, rot);
   else if (kind === 'palm') palm2(o, season, push, x, z, y, r, rot);
   else if (kind === 'cactus') cactus2(o, season, push, x, z, y, r, rot);
   else if (kind === 'margarita' || kind === 'diente_leon') flower2(o, season, push, x, z, y, r);
@@ -408,7 +430,10 @@ function pieces(o, season, out, owner, y = 0) {
     const tree = o.tree || 'oak';
     if (isFruit(tree)) return whip(tree, season, push, x, z, y, r, rot);
     push('twig', { p: [x, y + 0.25, z], s: [1.2, 0.5, 1.2] });
-    if (tree === 'pine') push('cone', { p: [x, y + 0.55, z], s: [0.22, 0.32, 0.22], c: PINE[0] });
+    const look = tree === 'pine' && VEG ? pineLook({ kind: tree, x, y: z }) : 'fir';
+    if (look !== 'fir') {   // (a seedling of the Mediterranean ones: a few tufts of young needles on their stem, bluish)
+      for (let i = 0; i < 6; i++) { dv.set(Math.cos(rot + i * 2.4), 0.5, Math.sin(rot + i * 2.4)).normalize(); euler.setFromQuaternion(qa.setFromUnitVectors(ZV, dv)); push('cardNeedle', { p: [x + dv.x * 0.07, y + 0.22 + i * 0.07, z + dv.z * 0.07], s: 0.32 - i * 0.025, r: [euler.x, euler.y, euler.z], c: darker(look === 'stone' ? '#6d8468' : '#7d8e5c', 1.4) }); }
+    } else if (tree === 'pine') push('cone', { p: [x, y + 0.55, z], s: [0.22, 0.32, 0.22], c: PINE[0] });
     else for (let i = 0; i < 3; i++) push('lump', { p: [x + (i - 1) * 0.08, y + 0.5 + (i % 2) * 0.08, z], s: 0.12, c: HOJAS[season === 3 ? 1 : season].c[i] });
   }
 }
@@ -553,6 +578,51 @@ function fir(o, season, push, x, z, y, r, rot) {
     push('cardBough', { ...it, c: darker(PINE[Math.floor(r(1800 + s) * PINE.length)], (1.35 + 0.35 * t) * (0.78 + r(1900 + s) * 0.44)) });
     if (snowy) push('cardBough', { ...it, p: [it.p[0], it.p[1] + 0.05 * k, it.p[2]], s: [W * 0.86, L, L * 0.94], c: SNOW_C });
   }
+}
+// The two Mediterranean pines (pines.js says where). The Aleppo pine: a trunk that bends and leans, limbs that leave it at uneven
+// heights and a loose round crown of separate clumps, with light between them. The stone pine: a straight bare trunk that opens
+// high up into ribs, like those of an umbrella, under a wide low dome of clumps, flat below. The leaves are cards of needles
+// (two triangles each); they cost as much as the fir or less
+function medPine(o, season, push, x, z, y, r, rot) {
+  const { k, H, th, R, trunk, look } = pineDims(o), stone = look === 'stone', snowy = season === 3, pal = stone ? STONE_PINE : ALEPPO, clumps = [], nA = 12;
+  const lean = stone ? 0.16 * k : (0.4 + r(191) * 0.35) * k, la = r(192) * 6.283, at = t => {   // (where the trunk's middle is, t of the way up)
+    const s = stone ? t * t : Math.sin(t * 2.4) * 1.1 - t * 0.35, w = stone ? 0 : Math.sin(t * 5.2) * 0.09 * k;
+    return [x + Math.cos(la) * lean * s - Math.sin(la) * w, y + trunk * t, z + Math.sin(la) * lean * s + Math.cos(la) * w];
+  };
+  roots(push, 'trunk', x, z, y, r, rot, (stone ? 0.95 : 0.88) * k, 4);
+  const knots = stone ? [0, 1] : [0, 0.34, 0.68, 1];
+  for (let i = 1; i < knots.length; i++) { const a = at(knots[i - 1]), b = at(knots[i]); const q = i === 1 ? 0.04 : 0.05; branch(push, a.map((v, j) => v - (b[j] - v) * q), b, (stone ? 0.95 : [0.95, 0.74, 0.58][i - 1]) * k); }   // (each piece about as thick as the one below ends)
+  const top = at(1), n = stone ? 7 : 5, G = 2.39996;
+  if (stone) {
+    const base = y + th + 0.45 * k;
+    clumps.push([top[0], y + H - 0.62 * k, top[2], 0.82 * k]);
+    for (let i = 0; i < 12; i++) { const out = i >= 5, a = rot + (out ? (i - 5) * 0.8976 : i * 1.2566 + 0.4) + (r(110 + i) - 0.5) * 0.4, d = R * (out ? 0.68 + r(120 + i) * 0.1 : 0.36); clumps.push([top[0] + Math.cos(a) * d, base + (out ? 0.02 + r(130 + i) * 0.14 : 0.48 + r(130 + i) * 0.12) * k, top[2] + Math.sin(a) * d, (out ? 0.66 : 0.74) * k]); }
+    for (let i = 0; i < n; i++) { const c = clumps[6 + i], f = at(0.84 + r(140 + i) * 0.14); branch(push, f, [c[0] + (f[0] - c[0]) * 0.1, c[1] - 0.04 * k, c[2] + (f[2] - c[2]) * 0.1], (0.3 + r(150 + i) * 0.12) * k); }
+    branch(push, at(0.96), [top[0], y + H - 0.8 * k, top[2]], 0.6 * k);
+  } else {
+    const cy = y + (H + th) / 2 + 0.05 * k, Ry = (H - th) / 2;   // (an oval of clumps, each on its own, big ones and small ones)
+    for (let i = 0; i < nA; i++) {
+      const t = (i + 0.5) / nA, up = 0.94 - 1.66 * t, rr = Math.sqrt(Math.max(0.1, 1 - up * up)), a = rot + i * G + (r(110 + i) - 0.5) * 0.5, d = R * 0.7 * rr * (0.78 + r(120 + i) * 0.4);
+      clumps.push([top[0] * 0.6 + x * 0.4 + Math.cos(a) * d, cy + Ry * 0.74 * up + (r(130 + i) - 0.5) * 0.4 * k, top[2] * 0.6 + z * 0.4 + Math.sin(a) * d, R * (0.29 + r(140 + i) * 0.15)]);
+    }
+    for (let i = 0; i < n; i++) { const c = clumps[nA - 1 - i * 2], f = at(0.6 + i * 0.09 + r(150 + i) * 0.05); branch(push, f, [c[0], c[1] - 0.1 * k, c[2]], (0.4 - i * 0.03) * k); }
+    branch(push, at(0.97), [clumps[0][0], clumps[0][1], clumps[0][2]], 0.6 * k);
+  }
+  const per = Math.round(9 * Math.min(1, ageOf(o) + 0.1)), cx0 = top[0], cz0 = top[2], lo = y + th, hi = y + H;
+  clumps.forEach(([cx, cY, cz, cr], ci) => {
+    const tone = pal[Math.floor(r(700 + ci) * pal.length)];
+    for (let j = 0; j < per; j++) {
+      const s = ci * 17 + j, u = stone ? r(1200 + s) * 1.25 - 0.25 : r(1200 + s) * 1.6 - 0.6, f = (j + r(1400 + s)) * G, sq = Math.sqrt(1 - u * u), depth = r(1600 + s), d = cr * (0.42 + depth * 0.4), flat = stone ? 0.55 : 0.82;
+      dv.set(sq * Math.cos(f), u, sq * Math.sin(f));
+      const p = [cx + dv.x * d, cY + dv.y * d * flat, cz + dv.z * d];
+      // (each card faces out of its clump and out of the whole crown, half and half, and up: the light goes round the tree)
+      out3.set((p[0] - cx0) / R, stone ? 0.9 : (p[1] - (lo + hi) / 2) / (hi - lo) + 0.35, (p[2] - cz0) / R).normalize().lerp(dv, 0.5).normalize();
+      qa.setFromUnitVectors(ZV, out3); qb.setFromAxisAngle(ZV, r(1800 + s) * 6.28); qa.multiply(qb); euler.setFromQuaternion(qa);
+      const sz = cr * (1.12 + r(2000 + s) * 0.5), light = (0.78 + 0.34 * depth) * (0.8 + 0.28 * Math.max(0, Math.min(1, (p[1] - lo) / (hi - lo)))) * (0.9 + 0.2 * r(2200 + s)), it = { p, s: [sz, sz, sz], r: [euler.x, euler.y, euler.z] };
+      const white = snowy && u > 0.45 && j % 2;
+      push('cardNeedle', { ...it, c: white ? SNOW_C : darker(r(2400 + s) < 0.75 ? tone : pal[Math.floor(r(2600 + s) * pal.length)], light * 1.45) });
+    }
+  });
 }
 const SNOW_C = new THREE.Color('#dfe4e6').multiplyScalar(1.45);   // (brighter than white: the picture is grey)
 
@@ -777,7 +847,7 @@ export function buildNatureChunk(objs, season, groundY, shadows = true) {
     trunk: [GEO.trunk, M.bark], trunkC: [GEO.trunk, M.barkC], pear: [GEO.pear, M.solid], cherry: [GEO.cherry, M.solid], lump: [GEO.lump, M.leaf], cone: [GEO.cone, M.leaf], snow: [GEO.lump, M.snow],
     apple: [GEO.ball, M.solid], bloom: [GEO.gem, M.solid], coconut: [GEO.ball, M.solid], gem: [GEO.gem, M.solid],
     cactusTop: [GEO.ball, M.cactus], twig: [GEO.twig, M.dry],
-    card: [GEO.card, M.card], cardS: [GEO.card, M.cardS], cardStrand: [GEO.strand, M.strand], cardBough: [GEO.bough, M.bough], cardStrandB: [GEO.strand, M.strandB], tier: [GEO.tier, M.tier], snowTier: [GEO.tier, M.snow],
+    card: [GEO.card, M.card], cardS: [GEO.card, M.cardS], cardStrand: [GEO.strand, M.strand], cardBough: [GEO.bough, M.bough], cardNeedle: [GEO.card, M.needle], cardStrandB: [GEO.strand, M.strandB], tier: [GEO.tier, M.tier], snowTier: [GEO.tier, M.snow],
     palmSeg: [GEO.palmSeg, M.palmTrunk], frond2: [GEO.frond2, M.frond2], rib: [GEO.rib, M.cactus2], ribTop: [GEO.ribTop, M.cactus2],
     rock0: [GEO.rock0, M.rock2], rock1: [GEO.rock1, M.rock2], rock2: [GEO.rock2, M.rock2],
     ...Object.fromEntries([...FLOWER_PART].map(k => [k, [FLOWER_GEO()[k], k === 'puff' ? M.puff : M.petal]])),
@@ -1370,7 +1440,12 @@ export function buildFarNature(objs, season, groundY) {
         lumps.push({ p: [x + Math.cos(rot) * R * 0.45, cy - Ry * 0.1, z + Math.sin(rot) * R * 0.45], s: R * 0.6, c: pal[(Math.floor(h * 9)) % pal.length] });
       }
     } else if (o.kind === 'pine' || o.kind === 'snowPine') {
-      const { k, H } = pineDims(o, y);
+      const { k, H, R, look } = pineDims(o);
+      if (look !== 'fir') {
+        trunks.push({ p: [x, y + H * 0.4, z], s: [k, H * 0.8, k] });
+        lumps.push({ p: [x, y + H - (look === 'stone' ? 0.7 : 1.45) * k, z], s: [R * 0.9, (look === 'stone' ? 0.62 : 1.35) * k, R * 0.9], r: [0, rot, 0], c: (look === 'stone' ? STONE_PINE : ALEPPO)[0] });
+        continue;
+      }
       trunks.push({ p: [x, y + H * 0.3, z], s: [k, H * 0.6, k] });
       for (let i = 0; i < 3; i++) cones.push({ p: [x, y + (0.25 + i * 0.25) * H, z], s: [(1.35 - i * 0.4) * k, H * 0.32, (1.35 - i * 0.4) * k], r: [0, rot, 0], c: PINE[i % PINE.length] });
       if (o.kind === 'snowPine' || season === 3) snow.push({ p: [x, y + H * 0.85, z], s: [0.35 * k, 0.5 * k, 0.35 * k] });

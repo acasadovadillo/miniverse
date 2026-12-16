@@ -153,7 +153,7 @@ function treeNear(F, x, y, r) {
 function perchOn(a, o) {
   const k = o.kind, R = canopyOf(o) * 0.55;
   let z;
-  if (k === 'pine') z = pineDims(o).H * 0.72;
+  if (k === 'pine') { const d = pineDims(o); z = d.H * (d.look === 'fir' ? 0.72 : 0.84); }
   else if (k === 'palm') z = palmDims(o).H - 0.25;
   else { const d = broadDims(o, 0); z = d.cy + d.Ry * 0.55; }
   const rr = k === 'palm' ? 0.5 : R * (0.6 + Math.random() * 0.4);

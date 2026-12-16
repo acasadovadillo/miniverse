@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { buildNatureChunk, WIND, WIND_LEAN, DITHER, leafTint, LEAF_LIGHT } from './nature3d.js';
 import { UNDER } from '../world/undergrowth.js';
-import { treeK, ageOf, BROAD } from '../world/treedims.js';
+import { treeK, ageOf, BROAD, pineLook } from '../world/treedims.js';
 import { CHUNK } from '../world/gen.js';
 import { ihash } from '../util.js';
 import { opcion, apagada } from '../opciones.js';
@@ -31,8 +31,9 @@ export const IMPOSTORS_ON = !apagada('impostores');
 const SETS = [
   { id: 'roble joven', kind: 'oak', age: 0.75 }, { id: 'roble A', kind: 'oak', age: 1, variant: 0 }, { id: 'roble B', kind: 'oak', age: 1, variant: 1 },
   { id: 'frutal', kind: 'fruit', age: 1 }, { id: 'sauce', kind: 'swampTree', age: 1 },
-  { id: 'pino A', kind: 'pine', age: 1, yaw: -1 }, { id: 'pino B', kind: 'pine', age: 1, yaw: -1 }, { id: 'pino C', kind: 'snowPine', age: 1, yaw: -1 },
+  { id: 'pino A', kind: 'pine', pine: 'fir', age: 1, yaw: -1 }, { id: 'pino B', kind: 'pine', pine: 'fir', age: 1, yaw: -1 }, { id: 'pino C', kind: 'snowPine', age: 1, yaw: -1 },
   { id: 'palmera', kind: 'palm', age: 1 }, { id: 'cactus', kind: 'cactus', age: 1 },
+  { id: 'aleppo', kind: 'pine', pine: 'aleppo', age: 1 }, { id: 'stone', kind: 'pine', pine: 'stone', age: 1 },
 ];
 const AZ = 8, ELEV = [5, 40].map(d => d * Math.PI / 180), COLS = AZ * ELEV.length, ROWS = SETS.length;
 // Celdas de CELL píxeles (las normales, de la mitad): con la cámara baja, en el borde de lo cercano (unos 50 m) un árbol
@@ -54,7 +55,7 @@ function sample(def, i, season) {
   for (let n = 0; n < 400; n++) {
     const x = 9000.5 + i * 37 + n * 3, y = 9000.5 + n * 5;
     if (Math.abs(ihash(Math.floor(x * 7), Math.floor(y * 7), 11) - 0.5) < 0.04 || n === 399)
-      return { kind: def.kind === 'snowPine' && season === 3 ? 'pine' : def.kind, x, y, key: 'impostor:' + i, age: def.age, variant: def.variant, neutral: true };
+      return { kind: def.kind === 'snowPine' && season === 3 ? 'pine' : def.kind, x, y, key: 'impostor:' + i, age: def.age, variant: def.variant, pine: def.pine || 'fir', neutral: true };
   }
 }
 // El giro de un árbol de cerca (nature3d.js, pieces: rot)
@@ -276,7 +277,8 @@ export class ImpostorAtlas {
       // blossom: those that are not, farm.js farLook, with the young oak's)
       case 'fruit': case 'pear': case 'cherry': return S.get(this.season === 0 && o.look !== 'b' && o.look !== undefined ? 'roble joven' : 'frutal');
       case 'swampTree': return S.get('sauce');
-      case 'pine': return S.get(this.season === 3 ? ['pino A', 'pino B', 'pino C'][Math.floor(h * 3)] : h < 0.5 ? 'pino A' : 'pino B');
+      case 'pine': if (pineLook(o) !== 'fir') return S.get(o.pine);
+        return S.get(this.season === 3 ? ['pino A', 'pino B', 'pino C'][Math.floor(h * 3)] : h < 0.5 ? 'pino A' : 'pino B');
       case 'snowPine': return S.get(this.season === 3 ? ['pino A', 'pino B', 'pino C'][Math.floor(h * 3)] : 'pino C');
       case 'palm': return S.get('palmera');
       case 'cactus': return S.get('cactus');
