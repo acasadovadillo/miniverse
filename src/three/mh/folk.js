@@ -20,7 +20,7 @@ const NAMED = {
   'chico|#c98a5a|#e86aa0|rizado|larga': ['ca_m7', { age: 5, weight: -10, muscle: 10, as: 30 }],             // Dani
   'chico|#e8b07a|#7a4a2a|calvo|delantal': ['ca_m3', { age: 50, weight: 70, height: 0, chest: 30 }],          // Anselmo, the innkeeper
   'chico|#f6c9a0|#a8a4ac|corto|chaleco': ['ca_m5', { age: 75, weight: -10, height: -20, muscle: -20 }],      // Eusebio, the barber
-  'chica|#a86a42|#2a1e1e|trenza|tunica': ['af_f2', { age: 15, weight: -20, height: 10 }],                     // Inés
+  'chica|#a86a42|#2a1e1e|trenza|tunica': ['af_f2', { age: 15, weight: -20, height: 10 }, { ink: 'compass.hand.l.110.0.0.k.2:sprig.hand.r.100.0.0.k.2' }],   // Inés, who tattoos (tattooist.js): her own hands, what her sleeves leave in sight
   'chica|#ffe0c4|#a8442a|melena|tunica': ['ca_f6', { age: 35, weight: 10, chest: 10 }],                       // Marta, the tailor
   'chico|#c98a5a|#2a1e1e|rizado|tunica': ['ca_m4', { age: 65, weight: 20, muscle: 20, height: -10 }],        // Paco, older
   'chico|#d9a074|#4a4038|corto|larga': ['ca_m1', { age: 40, muscle: 40, weight: 15, height: 25 }],           // Ramiro, the constable
@@ -50,7 +50,7 @@ export function mhOf(look) {
     return mh.face ? mh : { ...mh, face: { ...(p?.face || {}) }, macro: { ...(p ? fromPreset(p).macro : {}), ...(mh.macro || {}) } };
   }
   const named = NAMED[keyOf(look)];
-  if (named) { const p = presetOf(named[0]), base = fromPreset(p); return { ...base, macro: { ...base.macro, ...named[1] } }; }
+  if (named) { const p = presetOf(named[0]), base = fromPreset(p); return { ...base, macro: { ...base.macro, ...named[1] }, ...(named[2] && { skin: named[2] }) }; }
   // Anyone else: the origin from the skin (the darkest, African; the middle ones, Asian or Caucasian), a head of the sex and
   // origin, older with grey hair, and a body within ordinary ranges
   const h = hash(keyOf(look) + '|' + (look.cloth || '') + '|' + (look.pants || '') + '|' + (look.beard || '')), r = k => ((h >>> (k * 3)) % 97) / 96;

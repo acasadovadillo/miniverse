@@ -742,6 +742,18 @@ const BUILD = {
     }
     m.box('dark', -0.2, 0.13, 0.36, 0.2, 0.155, 0.48).box('iron', -0.18, 0.155, 0.38, 0.18, 0.16, 0.395).box('iron', -0.18, 0.155, 0.43, 0.18, 0.16, 0.445);
   },
+  // The tattooist's: the barber's foot and column, a longer leather seat, a lower back and one broad padded arm to lay yours on,
+  // with the tray of the needles and the ink under it. The seat's top at 0.53 too
+  tattoo_chair(m) {
+    m.cyl('iron', 0, 0, 0, 0.27, 0.25, 0.035, 14).cyl('iron', 0, 0.035, 0, 0.1, 0.055, 0.06, 10).cyl('iron', 0, 0.09, 0, 0.045, 0.045, 0.28, 8);
+    m.box('dark', -0.24, 0.37, -0.25, 0.24, 0.44, 0.28).box('leather', -0.22, 0.44, -0.22, 0.22, 0.53, 0.28, 0.6);
+    m.geo('dark', new THREE.BoxGeometry(0.44, 0.56, 0.04), 0, 0.75, -0.285, [-0.2, 0, 0]).geo('leather', new THREE.BoxGeometry(0.38, 0.46, 0.07), 0, 0.77, -0.235, [-0.2, 0, 0]);
+    m.box('iron', 0.28, 0.42, -0.02, 0.31, 0.7, 0.01).box('dark', 0.23, 0.7, -0.22, 0.39, 0.725, 0.34).box('leatherD', 0.24, 0.725, -0.21, 0.38, 0.765, 0.33);   // (the broad arm)
+    m.box('iron', -0.295, 0.42, -0.015, -0.265, 0.68, 0.015).box('wood', -0.31, 0.68, -0.22, -0.25, 0.71, 0.2);
+    m.box('wood', 0.27, 0.46, 0.06, 0.42, 0.475, 0.3).cyl('soot', 0.31, 0.475, 0.12, 0.018, 0.02, 0.04, 8).cyl('soot', 0.31, 0.475, 0.18, 0.018, 0.02, 0.04, 8).box('iron', 0.35, 0.475, 0.1, 0.36, 0.483, 0.26).box('iron', 0.375, 0.475, 0.1, 0.385, 0.483, 0.26);
+    for (const s of [-1, 1]) m.geo('iron', new THREE.BoxGeometry(0.025, 0.025, 0.36), s * 0.15, 0.275, 0.38, [0.82, 0, 0]);
+    m.box('dark', -0.2, 0.13, 0.4, 0.2, 0.155, 0.52);
+  },
   pew(m) { pew(m); },   // (chapel3d.js)
   desk(m) { desk(m); },   // (law3d.js)
   game_table(m) { gameTable(m); }, dice(m) { diceModel(m); }, tile_box(m) { tileBox(m); }, tg_cup(m) { cupModel(m); },   // (the table games: tgmodels.js)

@@ -45,7 +45,7 @@ const HOUR = 36e5, DAY = 864e5;
 export const COUNTER = 'shop_counter', SHELF = 'display_shelf', CRATE = 'goods_crate';
 const ON = !apagada('shops');   // (?shops=0: nothing of it is seen or used here; the sales go on, if this game runs the world)
 export const BIZ_THINGS = new Set([COUNTER, SHELF, CRATE]);
-const SEATS = { silla: 0.14, taburete: 0.27, barber_chair: 0.14 }, TABLES = new Set(['mesa', 'mesa_grande', 'barra', 'mesa_baja']);
+const SEATS = { silla: 0.14, taburete: 0.27, barber_chair: 0.14, tattoo_chair: 0.14 }, TABLES = new Set(['mesa', 'mesa_grande', 'barra', 'mesa_baja']);
 const LOG = 20, ACKS = 24, HIST = 7, BEST = 24, LOTS = 60, MAX_N = 999;
 const SCAN = 20, RESCUE = 15, LIMBO = 2, LIMBO_WAIT = 10;   // s: the whole world looked through; an owner's lost counter; answers looked for; the least to wait for one
 const FLOAT_R = 40, SAY_R = 12;                              // tiles

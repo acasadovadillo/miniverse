@@ -12,6 +12,8 @@ import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
 import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
 import { skinLayers, layerUniforms } from './skin.js';
+import { INK_GLSL, inkUniforms, setInk } from './ink.js';
+import { inkOf } from '../../tattoos.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf, HAIR2, hairShadeSteps, hairShadeShader } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
 import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
@@ -116,6 +118,7 @@ function skinMaterial(sex) {
     blushC: { value: new THREE.Color('#c85a5a') }, kohlC: { value: new THREE.Color('#1c1612') }, tatC: { value: new THREE.Color('#2a3a4a') },
     moles: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, eyesF: { value: new THREE.Vector2(0.3, 0.45) },
     sk5: { value: new THREE.Vector4(0, 0.35, 0, 0) },   // (batch 5, skinlook.js: colour())
+    ...inkUniforms(),   // (the body's tattoos, ink.js: in this same program, with none on they cost one comparison)
   };
   const young = tex(`skin-${s}-young.jpg`, { onLoad: img => U.meanY.value.copy(meanLinear(img)) });
   tex(`skin-${s}-old.jpg`, { onLoad: img => U.meanO.value.copy(meanLinear(img)) });
@@ -132,13 +135,14 @@ uniform sampler2D mapOld, poreMap; uniform float age, poreK; uniform vec3 tone, 
 uniform vec4 beard, lay1, lay2, lay3; uniform vec3 moles[6]; uniform vec2 eyesF;
 varying float vScalp; varying vec3 vBeard; varying vec4 vZone; varying vec3 vFace; varying vec3 vObj;
 ${sk ? SK.FRAG_PARS : ''}
+${INK_GLSL}
 ${skinLayers}`)
       .replace('#include <map_fragment>', `
 vec3 ty = age < 0.97 ? texture2D(map, vMapUv).rgb / meanY : vec3(1.0), to = age > 0.03 ? texture2D(mapOld, vMapUv).rgb / meanO : vec3(1.0);
 vec3 dt = mix(ty, to, age);
 float dl = dot(dt, vec3(0.2126, 0.7152, 0.0722));
 ${sk ? SK.COLOUR : 'diffuseColor.rgb *= tone * mix(vec3(dl), dt, 0.35);'}
-diffuseColor.rgb = layers(diffuseColor.rgb, dl);
+diffuseColor.rgb = inked(layers(diffuseColor.rgb, dl));
 ${sk ? SK.SHAVE_GLSL : ''}
 // (the scalp under the hair: the roots' shade of the hair's colour, fading softly at the hairline, made of fine dots there)
 float sn = fract(sin(dot(floor(vMapUv * vec2(3200.0, 1300.0)), vec2(12.9898, 78.233))) * 43758.5453);
@@ -740,7 +744,7 @@ export class MhPerson {
   }
   // The shape key: what needs the geometry made again (colours and the skin's layers only touch the materials)
   static shapeKey(look) {
-    return JSON.stringify([look.sex, look.mh?.macro || null, look.mh?.face || null, look.hairStyle, look.brows, look.outfit, look.outer || null, look.hairAcc || null, look.wear ? Object.values(look.wear).map(w => (w?.f ? `${w.id}:${w.f}` : w?.id)).join() : null, hairKey(look)]);
+    return JSON.stringify([look.sex, look.mh?.macro || null, look.mh?.face || null, look.hairStyle, look.brows, look.outfit, look.outer || null, look.hairAcc || null, look.wear ? Object.values(look.wear).map(w => (w?.low ? `${w.id}:low` : w?.f ? `${w.id}:${w.f}` : w?.id)).join() : null, hairKey(look)]);
   }
   build(look) { const it = this.steps(look); while (!it.next().done); }
   // The build, giving way (yield) when late() says so (the game's frames: ingame.js), at once otherwise
@@ -841,8 +845,15 @@ export class MhPerson {
     if (hw.hat) { hatF = hatFrame(D, v, fitted, hw.hat, fur); pressHair(hatF, fitted); fitted.push(hatFit(hatF)); }
     else if (hw.acc) fitted.push(accFit(surfaceOf(D, v, fitted, look, fur), hw.acc));
     // The skin under the clothes is not drawn (no poking through, fewer triangles)
-    const hide = new Uint8Array(D.nv);
-    for (const f of fitted) if (f.d?.del) for (const i of f.d.del) hide[i] = 1;
+    const hide = new Uint8Array(D.nv), lowY = joint(D, v, 'joint-spine-1')[1] + 0.12 * ky;
+    for (const f of fitted) if (f.d?.del) for (const i of f.d.del) if (!f.wear?.low || v[i * 3 + 1] < lowY - 0.12) hide[i] = 1;
+    // (an undershirt let down, looks.js low: cut level under the arms)
+    for (const f of fitted) if (f.wear?.low) {
+      const k = [], rm = f.d.rmap, ix = f.d.idx, y = i => f.v[rm[i] * 3 + 1];
+      for (let t = 0; t < ix.length; t += 3) if (Math.min(y(ix[t]), y(ix[t + 1]), y(ix[t + 2])) < lowY) k.push(ix[t], ix[t + 1], ix[t + 2]);
+      for (let i = 1; i < f.v.length; i += 3) f.v[i] = Math.min(f.v[i], lowY);
+      f.lowIdx = Uint16Array.from(k);
+    }
     // (but a baby's throat and the top of its chest stay, from under the chin (below the mouth's inside) down: its short
     // neck under the big head would leave the shirt's slit open to what is behind. ingame.js keeps it too)
     if (look.mh?.baby) {
@@ -873,7 +884,7 @@ export class MhPerson {
     if (SK.SKIN5) bodyGeo.setAttribute('flesh', yield* SK.fleshSteps(D, rm, late));   // (skinlook.js: 0 without it)
     if (peopleKey()) bodyGeo.setAttribute('occ', occAttribute(bakedLight(D, 'body'), rm));   // (peoplelight.js: 0 without the bake)
     morphs(bodyGeo, rm, squeezed ? ex.map(e => dense(e, D.nv)) : this.exDense);
-    this.eyesF = fm.eyes;
+    this.eyesF = fm.eyes; this.bodyGeo = bodyGeo;
     lap('body');
     if (late()) yield;
     // (a child's skin is the young woman's photo, for either sex: the young man's has the shadow of a beard)
@@ -898,7 +909,7 @@ export class MhPerson {
         continue;
       }
       // (a garment drawn only from some way down: a skirt under a tunic)
-      let idx = f.d.idx;
+      let idx = f.lowIdx || f.d.idx;
       if (f.wear?.from || f.wear?.upto) {
         const uv = f.d.uv, k = [], at = i => uv[idx[i] * 2 + 1], lo = f.wear.from || -Infinity, hi = f.wear.upto || Infinity;
         for (let t = 0; t < idx.length; t += 3) if (Math.max(at(t), at(t + 1), at(t + 2)) > lo && Math.min(at(t), at(t + 1), at(t + 2)) < hi) k.push(idx[t], idx[t + 1], idx[t + 2]);
@@ -1010,6 +1021,7 @@ export class MhPerson {
       SK.skinUniform(S.sk5.value, S.tone.value, hairC, look.sex === 'chico' && !look.mh?.kid && !look.mh?.baby, S.age.value);
       S.eyesF.value.set(...(this.eyesF || [0.3, 0.45]));
       setLayers(S, look);
+      this.ink = setInk(S, this.D, this.bodyGeo, inkOf(look), (this.height || 1.7) / 1.7);
     }
     this.mats['eye:l']?.userData.U.iris.value.set(look.eyes || '#3a2a1e');
     this.mats['eye:r']?.userData.U.iris.value.set(look.mh?.eye2 || look.eyes || '#3a2a1e');

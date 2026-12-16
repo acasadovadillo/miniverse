@@ -209,6 +209,8 @@ Object.assign(ITEMS, {
   stagecoach: { place: 'furniture' },
   // (the barber's chair: tavern furniture, a seat like any other; Eusebio cuts hair in the tavern's, neighbors.js)
   barber_chair: { place: 'furniture' },
+  // (the tattooist's: a seat too; with a kit and ink, E on it tattoos yourself, tattooist.js)
+  tattoo_chair: { place: 'furniture' },
   // (the chapel's pew, for two: three/chapel3d.js)
   pew: { place: 'furniture' },
   // (a player's business, business.js: the counter, two tiles; the shelf, against a wall; the crate)
@@ -233,7 +235,7 @@ Object.assign(ITEMS, {
 defineNames({ cana: ITEMS.cana, cana_fibra: ITEMS.cana_fibra }, 'item', ['desc']);
 defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item');
 defineNames({ treasure_map: ITEMS.treasure_map, sealed_letter: ITEMS.sealed_letter, small_parcel: ITEMS.small_parcel, lasso: ITEMS.lasso }, 'item', ['desc']);
-defineNames({ big_well: ITEMS.big_well, wheelbarrow: ITEMS.wheelbarrow, cart: ITEMS.cart, stagecoach: ITEMS.stagecoach,barber_chair: ITEMS.barber_chair, pew: ITEMS.pew, watchtower: ITEMS.watchtower, watchtower_tall: ITEMS.watchtower_tall, shop_counter: ITEMS.shop_counter, display_shelf: ITEMS.display_shelf, goods_crate: ITEMS.goods_crate, desk: ITEMS.desk, game_table: ITEMS.game_table, dice: ITEMS.dice, tile_box: ITEMS.tile_box, map_half_a: ITEMS.map_half_a, map_half_b: ITEMS.map_half_b, rattle: ITEMS.rattle, strongbox_open: ITEMS.strongbox_open }, 'item');
+defineNames({ big_well: ITEMS.big_well, wheelbarrow: ITEMS.wheelbarrow, cart: ITEMS.cart, stagecoach: ITEMS.stagecoach,barber_chair: ITEMS.barber_chair, tattoo_chair: ITEMS.tattoo_chair, pew: ITEMS.pew, watchtower: ITEMS.watchtower, watchtower_tall: ITEMS.watchtower_tall, shop_counter: ITEMS.shop_counter, display_shelf: ITEMS.display_shelf, goods_crate: ITEMS.goods_crate, desk: ITEMS.desk, game_table: ITEMS.game_table, dice: ITEMS.dice, tile_box: ITEMS.tile_box, map_half_a: ITEMS.map_half_a, map_half_b: ITEMS.map_half_b, rattle: ITEMS.rattle, strongbox_open: ITEMS.strongbox_open }, 'item');
 // (the saddlebags hold 12 stacks since Plan F, saddlebags.js: their description comes from the language files; with
 // ?alforjas=0 they keep 9, and the old text)
 if (!apagada('alforjas')) defineNames({ alforjas: ITEMS.alforjas }, 'item', ['desc']);
@@ -480,6 +482,8 @@ for (const [id, g] of Object.entries(GARMENTS)) {
 // ---------- The body (Plan E §2.3): soap. A bath or a scrub at the water with soap in the bag uses one (body.js). Its name
 // and description come from the language files ----------
 const BODY_ITEMS = { soap: {} };
+// The tattooist's kit, kept, and the pots of ink, one or two for each tattoo (tattooist.js)
+Object.assign(BODY_ITEMS, { tattoo_kit: { stack: 1 }, tattoo_ink: { stack: 10 } });
 // The health kit (plan S1, wounds.js): used from the health panel (key O) on a wound. Names from the language files
 Object.assign(BODY_ITEMS, { bandage: { stack: 10 }, disinfectant: { stack: 5 }, suture_kit: { stack: 5 }, splint: { stack: 4 } });
 Object.assign(ITEMS, BODY_ITEMS);

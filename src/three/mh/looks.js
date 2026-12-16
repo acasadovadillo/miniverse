@@ -15,7 +15,8 @@ export const lashesOf = look => (look.sex === 'chico' ? 'eyelashes01' : 'eyelash
 // the worn slots (look.wear, as the game builds it) or, for a look being made, the creator's outfit (looks.js clothesFor).
 // Order is inside out: each garment sits over the ones before. from: metres down from its top where it starts to be drawn
 // (a skirt under a tunic: only below the tunic's hem); upto: metres down where it stops (socks in boots). cut: bought close (-1) or loose (1), clothing.js;
-// drawn only where nothing is worn over it, which would press it or be pierced
+// drawn only where nothing is worn over it, which would press it or be pierced. low: an undershirt let down to under the arms, a
+// straight edge round the chest: in the tattooist's window only (ui/menus.js), to see a woman's shoulders and upper back
 const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 const FLEECE = '#d9cbae', WOLF = '#8c8276';
 // (the tunic's hem, measured down the skirt from its waistband on MakeHuman's base body: tools/mh_garments.py)
@@ -26,7 +27,7 @@ const SOCKS_IN = [0.565, 0.54];
 export const hexOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null);
 export function garmentsOf(look) {
   const W = look.wear || clothesFor(fullLook(look)), out = [];
-  const put = (name, it, o = {}) => { const c = hexOf(it?.color) || o.colour || '#8a7a6a'; out.push({ name, colour: c, colour2: o.colour2 || shade(c, 0.72), tear: it?.r || 0, leather: !!o.leather, fleece: !!o.fleece, from: o.from || 0, upto: o.upto || 0, cut: o.cut && (it?.f === 1 || it?.f === -1) ? it.f : 0 }); };
+  const put = (name, it, o = {}) => { const c = hexOf(it?.color) || o.colour || '#8a7a6a'; out.push({ name, colour: c, colour2: o.colour2 || shade(c, 0.72), tear: it?.r || 0, leather: !!o.leather, fleece: !!o.fleece, from: o.from || 0, upto: o.upto || 0, cut: o.cut && (it?.f === 1 || it?.f === -1) ? it.f : 0, low: !!it?.low }); };
   const torso = W.torso?.id, top = W.encima?.id, legs = W.piernas?.id, outer = W.outer?.id, feet = W.pies?.id, socks = W.calcetines?.id;
   // (under a tunic, only the trousers' legs: their seat is hidden and would cross the skirt. A coat is closed down to the knee
   // but parts as one walks: the whole trousers)

@@ -25,6 +25,7 @@ import { TRADES } from './trades.js';
 import { FISH, ITEMS, itemNoun } from './items.js';
 import { openBarber } from './barber.js';
 import { openSurgeon, surgeryFactor } from './surgeon.js';
+import { openTattooist, canTattoo } from './tattooist.js';
 import { MEDICO_ON, checkupPrice, checkupLines, curable, curePrice, cure, warmable, warmPrice, warm } from './medic.js';
 import { ROUTINES, slotAt, hhmm } from './routines.js';
 import { talkContext, pickTopic, topicLines, forecastBy, moodOf, someOf, countOf, tierOf } from './talktopics.js';
@@ -52,7 +53,7 @@ const WET = ['lluvia', 'tormenta', 'nieve', 'granizo', 'aguanieve'];
 export const lineTime = text => Math.max(2.2, Math.min(6, 1.8 + text.length / 18));   // s a line stays
 // Their gesture is as big as their character
 const AMP = { cheerful: 1, kind: 0.8, wry: 0.6, gruff: 0.4, shy: 0.3 };
-const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'surgery', 'treat', 'trade', 'checkup', 'cure', 'warm', 'pharmacy']);   // (what a hunted player is refused; never Nilo's plans)
+const TRADING = new Set(['shop', 'carcass', 'mend', 'shoe', 'haircut', 'tattoo', 'surgery', 'treat', 'trade', 'checkup', 'cure', 'warm', 'pharmacy']);   // (what a hunted player is refused; never Nilo's plans)
 const AGAIN = '\u0000again', BACK = '\u0000back', NEXT = '\u0000next';   // (rows of its own)
 
 const registry = () => ({
@@ -74,10 +75,12 @@ opt('mend', 52, c => c.def.mends && (c.open || !c.shop), () => t('npc.opt.mend')
 opt('shoe', 53, c => c.id === 'bruno' && c.open && !!c.game.horsecare?.toShoe(c.npc), c => t('shop.bruno.shoe', { name: c.game.horsecare.toShoe(c.npc)?.name || '', price: c.game.horsecare.shoePrice() }), c => { const said = c.game.horsecare.farrier(c.npc); return said ? c.talk.say(c.id, [t('shop.bruno.shoe_done')]) : null; });
 opt('when', 51, c => !!c.npc && !!c.shop && !c.open && !c.cold, () => t('talk.opt.when'), c => c.talk.say(c.id, [c.N.whenText(c.id)]));
 opt('haircut', 54, c => c.def.service === 'barber' && c.N.inSeat(c.id), () => t('npc.opt.haircut'), c => ({ line: 'handoff', open: () => openBarber(c.game) }));
+// (Inés, at her place in the tavern: a tattoo, or one taken off, tattooist.js)
+opt('tattoo', 54.5, c => c.def.service === 'tattoo' && !c.cold && c.N.inSeat(c.id) && canTattoo(c.game), () => t('npc.opt.tattoo'), c => ({ line: 'handoff', open: () => openTattooist(c.game) }));
 // (the surgeon, at his desk in the clinic: the creator on your character, priced, surgeon.js; anywhere else, when to come)
 opt('surgery', 55, c => c.def.service === 'surgeon' && !!c.npc, () => t('npc.opt.surgery'), c => (c.N.inConsult(c.id) ? { line: 'handoff', open: () => openSurgeon(c.game) } : c.talk.say(c.id, [c.N.serviceWhen(c.id)])));
 // (and your wounds, at his desk: everything treated at once, priced by how bad they are; wounds.js surgeon)
-opt('treat', 55.5, c => c.def.service === 'surgeon' && !!c.npc && !c.game.combat?.wounds?.off && c.game.combat?.wounds?.list.length > 0, c => t('npc.opt.treat', { price: woundPrice(c.game) }), c => {
+opt('treat', 55.5, c => c.def.service === 'surgeon' && !!c.npc && !c.game.combat?.wounds?.off && c.game.combat?.wounds?.list.some(w => w.k !== 'tattoo'), c => t('npc.opt.treat', { price: woundPrice(c.game) }), c => {
   if (!c.N.inConsult(c.id)) return c.talk.say(c.id, [c.N.serviceWhen(c.id)]);
   const price = woundPrice(c.game), g = c.game;
   if (g.money < price) return c.talk.say(c.id, [t('surgeon.wounds_money', { price })]);

@@ -4,6 +4,9 @@ import { Profile } from '../accounts.js';
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '../looks.js';
 import { barberStyles, barberBill, payBarber, applyMirror, applyRetouch, MIRROR_HIDES, RETOUCH_HIDES } from '../barber.js';
 import { surgeryBill, surgeryFactor, paySurgery, ownHead, SURGEON_HIDES, SURGEON_OLD_HIDES } from '../surgeon.js';
+import { tattooPrice, removePrice, tattooFactor, secondsOf, inkUses, INK as TATTOO_INK } from '../tattooist.js';
+import { tattooRows, tattooState, shownInk, viewOf } from './tattoorows.js';
+import { inkOf, withInk, spotOf } from '../tattoos.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
 import { opcion, CREADOR_NUEVO } from '../opciones.js';
@@ -588,6 +591,7 @@ export function initMenus(game) {
       opt.el.classList.add('mark');
       add('pelo', id, opt, { win, mark: m, hide: () => m.gone });
     }
+    if (mirror?.tattoo) tattooRows({ add, M: mirror.tattoo, rebuild, look: aimTattoo });
     L = list($('cr-rows'), rows.map(x => ({ id: x.id, el: x.el })), { hover: 'move', start: -1, onFocus: row => { if (row.id !== 'name' && document.activeElement === nameIn) nameIn.blur(); $('cr-desc').textContent = rowOf(row.id).desc ? t(rowOf(row.id).desc) : ''; } });
     extra?.place(id => rowOf(id)?.el);
   }
@@ -596,8 +600,8 @@ export function initMenus(game) {
   function paintRows() {
     for (const x of rows) {
       const here = mirror?.barber ? x.page !== 'cuerpo' : x.page === page;
-      x.el.hidden = !here || (x.win && x.win !== (mirror ? (mirror.barber ? 'barber' : mirror.retouch ? 'retouch' : mirror.surgeon ? 'surgeon' : 'mirror') : null)) || !!(x.key && mirror?.hides.includes(x.key))
-        || !!(mirror?.retouch && RETOUCH_HIDES.includes(x.id)) || !!(mirror?.surgeon && SURGEON_HIDES.includes(x.id)) || !!x.hide?.();
+      x.el.hidden = !here || (x.win && x.win !== (mirror ? (mirror.barber ? 'barber' : mirror.retouch ? 'retouch' : mirror.surgeon ? 'surgeon' : mirror.tattoo ? 'tattoo' : 'mirror') : null)) || !!(x.key && mirror?.hides.includes(x.key))
+        || !!(mirror?.tattoo && x.win !== 'tattoo') || !!(mirror?.retouch && RETOUCH_HIDES.includes(x.id)) || !!(mirror?.surgeon && SURGEON_HIDES.includes(x.id)) || !!x.hide?.();
     }
     extra?.paint();
     L.settle();
@@ -721,6 +725,7 @@ export function initMenus(game) {
     if (!b && mirror.act === 'shave') out.beard = 'no';
     if (mirror.surgeon && look.sex === 'chica') out.beard = 'no';   // (what the surgeon leaves: surgeon.js paySurgery)
     if (hair) out.hairGrow = hair;
+    if (mirror.tattoo) { out.wear = tattooWear(); return NEW && out.mh ? withInk(out, shownInk(mirror.tattoo)) : out; }
     if (beard && look.sex === 'chico') out.beardGrow = beard;
     if (NEW) ensureMh(out);   // (the new person: a look of before gets its first head, only in the picture)
     return out;
@@ -729,7 +734,13 @@ export function initMenus(game) {
   function paintMirror() {
     const mark = (id, on, text, price = '') => { const x = rowOf(id); x.mark.on = !!on; x.mark.price.textContent = price; x.el.firstChild.textContent = text; }, gone = (id, v) => { rowOf(id).mark.gone = v; };
     const grown = game.body?.applied, male = look.sex === 'chico', bearded = (look.beard || 'no') !== 'no';
-    if (mirror.surgeon) {
+    if (mirror.tattoo) {
+      const b = tattooBill(), T = mirror.tattoo;
+      billEl.textContent = !b.x ? t('tattoo.no_place') : [T.self ? t('tattoo.bill.ink', { n: b.ink }) : b.price ? t('barber.total', { n: b.price }) : t('surgeon.free'), t('tattoo.bill.time', { n: b.secs }), t('tattoo.bill.sore')].join('  ·  ');
+      billEl.classList.toggle('poor', !!b.why);
+      $('cr-err').textContent = b.why ? t(b.why) : '';
+      setStartLabel(T.drop ? 'tattoo.go.off' : 'tattoo.go');
+    } else if (mirror.surgeon) {
       // (the surgeon's bill: what each changed group costs, the total before paying, and whether you can afford it)
       const b = surgeonBill(), poor = b.total > game.money, free = surgeryFactor(game) === 0;
       billEl.textContent = b.lines.length ? [...b.lines.map(l => `${t('surgeon.line.' + l.id)}: ${free ? t('surgeon.free') : t('barber.price', { n: l.n })}`), free ? t('surgeon.free') : t('barber.total', { n: b.total })].join('  ·  ') : t('surgeon.nothing');
@@ -761,32 +772,53 @@ export function initMenus(game) {
     if (game.mode !== 'play' || !game.player) return false;
     // (retouch: the one of a character of before, its new face and body; the hair stays the barber's)
     // (surgeon: the surgeon's, surgeon.js: the same pages as the retouch, and the sex, priced)
+    const self = mode === 'tattoo-self', tattoo = self || mode === 'tattoo';
+    if (tattoo && (!NEW || !game.player.look?.mh)) return false;
     const barber = mode === 'barber', retouch = mode === 'retouch' && NEW, surgeon = mode === 'surgeon', hides = retouch || (surgeon && NEW) ? [] : surgeon ? SURGEON_OLD_HIDES : MIRROR_HIDES[barber ? 'barber' : 'mirror'];
     game.body?.applyGrowth();
     game.mode = 'mirror';
     const wear = { ...game.appearance().wear };
     if (barber && wear.cabeza?.id !== 'hijab') delete wear.cabeza;   // (the hat off, to see the hair; a hijab stays on)
     mirror = { wear, hides, barber, retouch, surgeon, cut: false, trim: false, act: null, grow: game.body?.beardGrows !== false, styles: barber ? barberStyles(game.player.look.hairStyle, game.player.look) : null };
+    if (tattoo) mirror.tattoo = tattooState(inkOf(game.player.look), self);   // (a new tattoo, or one taken off: tattooist.js)
     Object.assign(look, DEFAULT_LOOK, game.player.look);
     if (look.mh) look.mh = JSON.parse(JSON.stringify(look.mh));   // (its own copy: the player's changes only when it is done)
     // (what the surgeon's bill is measured from: the look as the window shows it at first)
     if (surgeon) { if (NEW) ensureMh(look); mirror.base = JSON.parse(JSON.stringify(look)); }
     if (NEW) { preview.use('new'); for (const id of ['cabeza', 'ajuste', 'piel']) tabOf(id).hidden = !(retouch || surgeon); }   // (P4: the new person, its hair and beard)
     tabOf('pelo').hidden = retouch || surgeon;
-    tabOf('cuerpo').hidden = !barber && !retouch && !surgeon;   // (the mirror: nothing on the body page is its own, only the name)
+    tabOf('cuerpo').hidden = !barber && !retouch && !surgeon && !tattoo;   // (the mirror: nothing on the body page is its own, only the name)
     if (typeof look.beard !== 'string') look.beard = look.beard ? 'completa' : 'no';   // (an old look's true)
     nameIn.value = game.player.name; nameIn.disabled = true;
-    $('cr-random').hidden = barber || retouch || surgeon;
-    setTitle(barber ? 'barber.title' : retouch ? 'retouch.title' : surgeon ? 'surgeon.title' : 'mirror.title');
+    $('cr-random').hidden = barber || retouch || surgeon || tattoo;
+    setTitle(tattoo ? (self ? 'tattoo.title.self' : 'tattoo.title') : barber ? 'barber.title' : retouch ? 'retouch.title' : surgeon ? 'surgeon.title' : 'mirror.title');
     setStartLabel('gui.creator.done');
-    billEl.hidden = !barber && !surgeon;
-    tabs.el.hidden = barber; tabLabel('mirror.beard');
+    billEl.hidden = !barber && !surgeon && !tattoo;
+    tabs.el.hidden = barber || tattoo; tabLabel('mirror.beard');
     $('cr-err').textContent = '';
     spin = 0; turnTo(0); buildRows(); rebuild();
-    firstPage(retouch || surgeon ? 'cuerpo' : 'cara');
+    firstPage(retouch || surgeon || tattoo ? 'cuerpo' : 'cara');
+    if (tattoo) aimTattoo();
     show('s-creator');
     return true;
   };
+  // The tattooist's window: what is taken off to see the skin there (the shirt, and the trousers for a calf; a woman keeps her
+  // undershirt, let down to under the arms), the place brought to the front, and what it costs, or takes, and why not
+  function tattooWear() {
+    const { bare } = viewOf(mirror.tattoo), out = { ...mirror.wear }, girl = look.sex === 'chica';
+    for (const k of ['torso', 'encima', 'outer', 'manos', 'espalda', 'cabeza']) if (out[k]?.id !== 'hijab') delete out[k];   // (a hijab stays on, as at the barber's)
+    if (girl) out.interiorArriba = { id: 'camiseta_interior', color: '#d8cfbe', low: true };   // (let down to under the arms: looks.js)
+    if (bare === 'legs' || girl) { for (const k of ['piernas', 'pies', 'calcetines']) delete out[k]; out.interiorAbajo = { id: 'calzoncillos', color: '#5a5248' }; }   // (and for her too: trousers would cut into its tail)
+    else out.piernas ||= { id: 'pantalon', color: look.pants || '#4a3a2a' };
+    return out;
+  }
+  function aimTattoo() { const v = viewOf(mirror.tattoo); preview.focus(v.shot); turnTo(v.angle); }
+  function tattooBill() {
+    const T = mirror.tattoo, x = T.drop ? T.list.find(q => spotOf(q) === T.drop) : T.draft, f = tattooFactor(game);
+    if (!x) return { x: null, price: 0, secs: 0, ink: 0, why: '' };
+    const price = T.self ? 0 : T.drop ? removePrice(x, f) : tattooPrice(x, f), ink = T.self && game.gamemode !== 'creative' ? inkUses(x) : 0;
+    return { x, price, ink, secs: secondsOf(x), why: price > game.money ? 'tattoo.poor' : ink > (game.inv?.count(TATTOO_INK) || 0) ? 'tattoo.no_ink' : '' };
+  }
   const surgeonBill = () => surgeryBill(mirror.base, look, surgeryFactor(game));
   function setTitle(key) { const h = document.querySelector('#s-creator h2'); h.dataset.i18n = key; applyDom(h); }
   function tabLabel(key) { tabOf('pelo').dataset.i18n = key; applyDom(tabOf('pelo')); }
@@ -826,7 +858,21 @@ export function initMenus(game) {
   function setStartLabel(key) { const b = $('cr-start'); b.dataset.i18n = key; applyDom(b); if (creatorOpen()) paintCreatorKeys(); }
   const closeMirror = async apply => {
     const p = game.player, barber = mirror.barber, surgeon = mirror.surgeon;
-    if (apply && surgeon) {
+    if (apply && mirror.tattoo) {
+      // (asked before she starts, since it stays; it begins as the window shuts, and you keep your seat)
+      const m = mirror, T = m.tattoo, b = tattooBill();
+      if (b.x) {
+        if (b.why) { Audio.error(); $('cr-err').textContent = t(b.why); return; }
+        if (!(await alertBox({ title: t(T.drop ? 'tattoo.ask_off' : 'tattoo.ask'), text: t(T.drop ? 'tattoo.ask_off_text' : 'tattoo.ask_text', { n: b.secs }), yes: t(T.drop ? 'tattoo.go.off' : 'tattoo.go') }))) return;
+        if (mirror !== m || !game.player) return;   // (the window or the game went meanwhile)
+        leaveMirror(); resume();
+        const why = game.tattoo.begin(T.drop ? { drop: T.drop } : { add: T.draft, self: T.self });
+        if (why) { Audio.error(); if (p.pose?.kind === 'sit') game.rest.stand(); }
+        return;
+      }
+    }
+    const tattoo = !!mirror.tattoo;
+    if (tattoo) { /* nothing chosen, or left: nothing changes */ } else if (apply && surgeon) {
       // (the total, asked before anything is taken; not enough coins: said, and the window stays; nothing changed: it just closes)
       const m = mirror, b = surgeonBill();
       if (b.lines.length) {
@@ -847,7 +893,7 @@ export function initMenus(game) {
       applyMirror(game, look, mirror); save();
     }
     leaveMirror();
-    if ((barber || surgeon) && p?.pose?.kind === 'sit') game.rest.stand();   // (up from the chair)
+    if ((barber || surgeon || tattoo) && p?.pose?.kind === 'sit') game.rest.stand();   // (up from the chair)
     resume();
   };
   const leaveCreator = () => { if (mirror) closeMirror(false); else if (creatorFor === 'single') openSingle('sg-new'); else { openMenu(); menu.focus('m-multi'); } };

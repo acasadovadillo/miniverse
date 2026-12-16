@@ -108,7 +108,7 @@ export class DualPreview {
   setAngle(a) { this.state.angle = a; this.old.setAngle(a); this.mh?.setAngle(a); }
   focus(shot) {
     this.state.shot = shot;
-    this.old.focus(shot === 'close' ? 'face' : shot);
+    this.old.focus(shot === 'close' ? 'face' : shot === 'face' ? shot : 'body');   // (the old one knows only these two)
     this.mh?.focus(shot);
   }
   setLight(id) { this.state.light = id; this.mh?.setLight(id); }

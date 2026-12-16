@@ -2837,7 +2837,7 @@ function foodInHand(id) {
   const g = new THREE.Group(); f.scale.setScalar(1.25); f.position.set(0, -0.03, 0.03); g.add(f);
   return g;
 }
-const SEATS = new Set(['silla', 'taburete', 'sofa', 'sillon', 'barber_chair', 'pew']);
+const SEATS = new Set(['silla', 'taburete', 'sofa', 'sillon', 'barber_chair', 'tattoo_chair', 'pew']);
 // Is the screen dark (a door, a jump, sleeping)?
 let FADE = null;
 const covered = () => typeof document !== 'undefined' && !!(FADE ||= document.getElementById('fade'))?.classList.contains('on');

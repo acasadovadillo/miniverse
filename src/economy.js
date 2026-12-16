@@ -29,6 +29,7 @@ const BASE = {
   soap: 10,
   ice_block: 1,
   bandage: 5, disinfectant: 15, suture_kit: 20, splint: 12,
+  tattoo_kit: 70, tattoo_ink: 10,   // (tattooist.js)
   painkiller: 8, antibiotic: 25,   // (medicine.js)
   phone: 120,   // (phone.js: second hand, well below Rosa's price)
   // Folk remedies (remedios): the herbs, the infusions and the honey poultice
@@ -106,7 +107,7 @@ export const SHOPS = {
   },
   anselmo: {
     get title() { return t('shop.title.anselmo'); }, hours: [10, 26],
-    stock: [{ id: 'cerveza', price: fair(45, 50) }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: fair(40, 85) }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }],
+    stock: [{ id: 'cerveza', price: fair(45, 50) }, { id: 'sidra', price: 40 }, { id: 'apple_juice', price: 35 }, { id: 'hidromiel', price: 90 }, { id: 'pan', price: 70 }, { id: 'pollo_asado', price: 90 }, { id: 'estofado', price: 150 }, { id: 'filete', price: 130 }, { id: 'venado_asado', price: 160 }, { plan: 'taburete', price: 40 }, { plan: 'barra', price: 90 }, { plan: 'barril', price: 160 }, { id: 'dice', price: fair(40, 85) }, { id: 'tile_box', price: 60 }, { plan: 'game_table', price: 200 }, { plan: 'barber_chair', price: 220 }, { plan: 'tattoo_chair', price: 240 }, { id: 'tattoo_kit', price: 180 }, { id: 'tattoo_ink', price: 35 }],
   },
   bruno: {
     get title() { return t('shop.title.bruno'); }, hours: [8, 17],

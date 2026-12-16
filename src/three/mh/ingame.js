@@ -21,6 +21,7 @@ import { dyed } from './cloth.js';
 import { injectGrime, grimeMaterial, writeGrime, clearGrime, clothAt } from '../grime.js';
 import { lightPeople, peopleKey, proxyOcclusion } from '../peoplelight.js';
 import { skinOn, skinKey, fleshTone, lowSkin } from '../skinlook.js';
+import { inkAt } from './ink.js';
 import { fingersOf, chains, bend } from './fingers.js';
 import { EYES, gameEyes, gameEyeMaterial, mouthShut, Gaze } from './eyes.js';
 import { IDLE } from '../idle.js';
@@ -484,12 +485,15 @@ class MhShape {
     // ears, lips, knuckles and knees, a yellower forehead, a grown man's shave)
     const fl = skinOn() && body.g.attributes.flesh, bz = fl && body.g.attributes.beardZone, k5 = U(this.skinMat).sk5?.value, zoned = new THREE.Color();
     const hs = HAIR2 ? body.g.attributes.hairShade : null, shadeAt = hs ? new Float32Array(nv) : null;
+    const inks = this.mp?.ink;
     for (let i = 0; i < nv; i++) {
       if ((i & 63) === 0 && late()) yield;
       const x = pv[i * 3], y = pv[i * 3 + 1], z = pv[i * 3 + 2], b = B.near(x, y, z, 0.03);
       // (the head and the neck: their plain tone, no photo; on this low head it read as a white mask on a pale skin)
       let c = tone, a = y > this.eyeY - 0.32 ? (HERO ? LOW_SKIN : 0) : 1;   // (LOW_SKIN: skin all the same, lowSkin)
       if (fl && k5 && b) { const j = b.d; c = fleshTone(zoned.copy(tone), fl.getX(j), fl.getY(j), k5.x * Math.max(bz.getX(j), bz.getY(j), bz.getZ(j)), k5.z); }
+      const tat = inks && inkAt(inks, x, y, z);
+      if (tat) { c = c.clone(); c.r *= tat[0]; c.g *= tat[1]; c.b *= tat[2]; }   // (a tattoo, from afar: its mean shade; what is worn over it paints over)
       const f = y > this.eyeY + 0.01 ? face.near(x, y, z, 0.009) : null, along = p => (p.x - x) * nn[i * 3] + (p.y - y) * nn[i * 3 + 1] + (p.z - z) * nn[i * 3 + 2], out_ = (p, cap) => Math.max(0, Math.min(cap, along(p)));
       let g = null, gl = null;
       // (a hand is never a garment's, nor an arm the apron's, which hangs by it; the apron only just over the body)

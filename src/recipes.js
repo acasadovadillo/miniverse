@@ -283,6 +283,10 @@ export const RECIPES = [
   R('banco', 'wedding_arch', 1, [['tablas', 6], ['madera', 4], ['margarita', 8]]),
   R('cocina', 'wedding_cake', 1, [['harina', 2], ['huevo', 2], ['leche', 1], ['miel', 1]]),
   R('banco', 'barber_chair', 1, [['tablas', 4], ['cuero', 2], ['lingote_hierro', 1]]),
+  // (tattoos, tattooist.js: the chair, the needles in their roll of leather, and ink of soot in a little spirit)
+  R('banco', 'tattoo_chair', 1, [['tablas', 4], ['cuero', 3], ['lingote_hierro', 1]]),
+  R('yunque', 'tattoo_kit', 1, [['lingote_hierro', 1], ['cuero', 1], ['cuerda', 1]]),
+  R('mano', 'tattoo_ink', 2, [['carbon', 1], ['frasco', 1], ['disinfectant', 1]]),
   R('cocina', 'sidra', 2, [['manzana', 3]]),
   R('cocina', 'cerveza', 2, [['trigo', 2], ['miel', 1]]),
   R('cocina', 'hidromiel', 1, [['miel', 2]]),

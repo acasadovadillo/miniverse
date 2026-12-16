@@ -126,7 +126,7 @@ Object.assign(PEOPLE, {
     events: { 3: { gift: [['manzana', 4]] } },
   },
   ines: {
-    name: 'Inés', temper: 'shy', weather: { likes: ['sol'], hates: ['niebla'] }, seat: [7.5, 35.5, TO_N], sits: STOOL_H, hours: [12, 22],
+    name: 'Inés', temper: 'shy', weather: { likes: ['sol'], hates: ['niebla'] }, seat: [7.5, 35.5, TO_N], sits: STOOL_H, hours: [12, 22], service: 'tattoo',   // (she draws on skin too: tattooist.js)
     routine: { sat: [[0, '@away'], [10.25, '@browse'], [12, 'seat'], [22, '@away']], sun: [[0, '@away'], [11.5, '@chapel'], [12.75, 'seat'], [22, '@away']] },
     look: { sex: 'chica', skin: '#a86a42', hair: '#2a1e1e', eyes: '#3a2a1e', cloth: '#3a6ab8', pants: '#3a2c22', hairStyle: 'trenza', outfit: 'tunica' },
     loves: ['amatista', 'mapa_vacio'], likes: ['sidra', 'manzana'], hates: ['baba'],
