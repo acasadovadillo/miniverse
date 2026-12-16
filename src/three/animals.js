@@ -29,8 +29,11 @@ import { sobrio } from '../arte.js';
 import { apagada } from '../opciones.js';
 import { bridle } from './tack3d.js';
 import { raceKey, buildOfKey, sizeOfBuild } from '../horsebreeds.js';
+import { skinOf, stepHorse, headOf, faceOf, earGeo, tackOn, coatOfHorse, HEAD_POSE, HORSE_Q, strideOf } from './horse3d.js';
 // (ROADMAP FASE 5, horselife.js: the horse breathes at rest and its ears move; ?caballovivo=0, as before)
 const LIFE = !apagada('caballovivo');
+// (ROADMAP FASE 5 «Mejor modelo», horse3d.js: the horse of one skin, with its muscles, joints, mane and tail; ?caballoreal=0, as before)
+const REAL = !apagada('caballoreal');
 
 // (menos de dibujos animados: pelaje apagado y con variación de tono, ojos pequeños sin punto de brillo, patas más finas
 // por debajo de la rodilla y, en los cabezones, la cabeza algo más pequeña)
@@ -57,7 +60,7 @@ export const animalKey = (e, fill = 1) => `${e.type}:${e.breed || ''}:${e.bags ?
 // Old One of the Hill, a dark boar gone silver along his back, his mane and his muzzle, with longer tusks. '' any other
 // (?legendtrophy=0: every one as before)
 const LEGEND_LOOK = !apagada('legendtrophy');
-export const lookOf = e => (LEGEND_LOOK && (e?.legend === 'stag' || e?.legend === 'boar') ? e.legend : '');
+export const lookOf = e => (LEGEND_LOOK && (e?.legend === 'stag' || e?.legend === 'boar') ? e.legend : REAL && e?.type === 'caballo' && e.young ? 'foal' : '');
 function coatOf(type, breed) { const c = COATS[type]; return c ? c[breed] || Object.values(c)[0] : []; }
 
 // ---------- herramientas ----------
@@ -247,7 +250,7 @@ const TROT = [0, Math.PI, Math.PI, 0];   // patas: delante izquierda y detrás d
 // ---------- los animales ----------
 // (legend: a legend's coat, lookOf; only the stag and the male boar have one)
 export function animalModel(type, breed, bags, fill = 1, shod = false, race = '', legend = '') {
-  if (type === 'caballo') return horseModel(breed, bags, true, fill, shod, race);
+  if (type === 'caballo') return horseModel(breed, bags, true, fill, shod, race, legend === 'foal');
   const root = new THREE.Group(), body = new THREE.Group(), legs = [], u = { body, legs, type, seed: Math.random() * 10 };
   root.add(body);
   const [cb, cd, cl] = coatOf(type, breed), k = `${type}:${breed}${legend ? ':L' + legend : ''}`;
@@ -816,17 +819,18 @@ function tailGeo(P, race) {
 // The bridle (tack3d.js), on the head; u.bits (its rings, the horse's left first) and u.chin (where the lead rope goes), in the head,
 // and u.neckR, how thick the neck is half way: what the reins and the rope need (reins3d.js)
 const NO_REINS = apagada('riendas'), HEAD_AT = new THREE.Matrix4().makeRotationX(0.6).setPosition(0, -0.06, 0.12);
-function bridleOn(head, u, shape, race, P) {
-  const B = bridle(shape, race);
-  for (const [g, c] of B.parts) mesh(g, M(c, { roughness: 0.7 }), { p: [0, -0.06, 0.12], r: [0.6, 0, 0] }, head);
-  u.bits = B.bits.map(q => q.clone().applyMatrix4(HEAD_AT)); u.chin = B.chin.clone().applyMatrix4(HEAD_AT);
+function bridleOn(head, u, shape, race, P, at = null) {
+  const B = bridle(shape, race), HEAD = at ? new THREE.Matrix4().makeRotationX(at.r[0]).setPosition(...at.p) : HEAD_AT;
+  for (const [g, c] of B.parts) mesh(g, M(c, { roughness: 0.7 }), at || { p: [0, -0.06, 0.12], r: [0.6, 0, 0] }, head);
+  u.bits = B.bits.map(q => q.clone().applyMatrix4(HEAD)); u.chin = B.chin.clone().applyMatrix4(HEAD);
   u.neckR = (P.r0 + P.r1) / 2;
 }
 // También el del jinete: con su pelaje, la silla con su manta y los estribos y, si las tiene, las alforjas
 // (fill: how full the saddlebags look, 0 flat, 1 half, 2 bulging; see saddlebags. shod: with its shoes on, iron under the hooves.
 // race: its breed's key, horsebreeds.js raceKey). u.size: how big the whole is by an Español's (whoever shows it scales it); u.dy and
 // u.wk: how much higher its back is, and how much wider it is (the rider, the bags and the load)
-export function horseModel(breed = 'castano', bags = false, alone = false, fill = 1, shod = false, race = '') {
+export function horseModel(breed = 'castano', bags = false, alone = false, fill = 1, shod = false, race = '', foal = false) {
+  if (REAL) return realHorse(breed, bags, alone, fill, shod, race, foal);
   const P = horseShape(race);
   const root = new THREE.Group(), body = new THREE.Group(), legs = [], u = { body, legs, type: 'caballo', horse: alone, seed: Math.random() * 10, size: P.size, dy: P.dy, wk: P.wk, tailUp: 0.3 * Math.max(0, P.dock) };
   root.add(body);
@@ -875,6 +879,89 @@ export function horseModel(breed = 'castano', bags = false, alone = false, fill 
   dirtify(root, u);
   return root;
 }
+// The horse of one skin (horse3d.js), on the same pivots: the hips, the knees, the neck, the head and the tail are empty groups that say
+// the pose; the skin is bent to them and its hooves planted (stepHorse). foal: its own proportions (long legs, a short deep head, little
+// trunk, a stub of a mane and tail) and no saddle
+const FOAL = { H: 0.8, W: 0.74, L: 0.8, r0: 0.82, r1: 0.86, head: 0.88, bone: 1.04, muscle: 0.8, legX: 0.88, ear: 1.15, eye: 1.25, muzzle: 0.86, tail: 0.75, tlen: 0.52 };
+const FOALS = new Map();
+function foalShape(race) {
+  if (!FOALS.has(race)) {
+    const A = horseShape(race), P = { ...A, foal: true };
+    for (const k in FOAL) P[k] = A[k] * FOAL[k];
+    P.by = A.by + 0.035; P.n0y = A.n0y + 0.03; P.n0z = A.n0z - 0.02; P.n1y = A.n1y - 0.06; P.n1z = A.n1z - 0.1; P.belly = -0.02;
+    FOALS.set(race, P);
+  }
+  return FOALS.get(race);
+}
+const tackColor = h => new THREE.Color(tone(h));
+function realHorse(breed, bags, alone, fill, shod, race, foal) {
+  const P = foal ? foalShape(race) : horseShape(race), { dy, wk } = P;
+  const root = new THREE.Group(), body = new THREE.Group(), legs = [], u = { body, legs, type: 'caballo', horse: alone, seed: Math.random() * 10, size: P.size, dy, wk, tailUp: 0.3 * Math.max(0, P.dock) };
+  root.add(body);
+  const K = coatOfHorse(breed, coatOf('caballo', breed), tone), group = (parent, ...p) => { const g = new THREE.Group(); g.position.set(...p); parent.add(g); return g; };
+  const head = u.head = group(body, 0, P.n1y, P.n1z);
+  u.neckAt = { y0: P.n0y, z0: P.n0z, y1: P.n1y, z1: P.n1z, r: P.r0 * 1.18, w: P.W, fit: { x: 0.64 * P.W, y: 0.157 + 0.44 * P.r0, up: 0.03 } };   // (fit: half its width and its height where the collar goes, measured on the skin: cart3d.js)
+  const ny = P.n1y - P.n0y, nz = P.n1z - P.n0z, a0 = Math.atan2(nz, ny);
+  u.neck = group(body, 0, P.n0y, P.n0z); u.neck.rotation.x = a0;
+  u.rig = { by: P.n0y, bz: P.n0z, L: Math.hypot(ny, nz), a0, beta: 0.95, S: [-0.26, 0.345] };
+  u.neckR = (P.r0 + P.r1) / 2;
+  // The head: the skull and what is seen from far first (u.headLo: how much of it is drawn then)
+  const shape = faceOf(P), gloss = [], add = (g, m, o, k) => { const q = mesh(g, m, o, head); gloss.push((g.index ? g.index.count : g.attributes.position.count), k); return q; };
+  const at = new THREE.Group(); at.position.set(...HEAD_POSE.p); at.rotation.set(...HEAD_POSE.r); at.updateMatrix();
+  const hk = breed + ':' + race + (foal ? ':f' : ''), parts = HEADS.get(hk) || headOf(P, K, shape), q = new THREE.Object3D(), M4 = new THREE.Matrix4();
+  const place = ([g, c, k, , o = {}]) => {
+    q.position.set(...(o.p || [0, 0, 0])); q.scale.set(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s || [1, 1, 1])); q.rotation.set(...(o.r || [0, 0, 0]), 'YXZ'); q.updateMatrix();
+    const e = add(g, HEADMAT(c), {}, k); M4.multiplyMatrices(at.matrix, q.matrix).decompose(e.position, e.quaternion, e.scale);
+  };
+  if (!HEADS.has(hk)) { if (HEADS.size > 24) HEADS.clear(); HEADS.set(hk, parts); }   // (made once: each head merges its copy)
+  for (const p of parts) if (p[3]) place(p);
+  if (!NO_REINS && !foal) { const n0 = head.children.length; bridleOn(head, u, shape, race + ':r', P, HEAD_POSE); for (const o of head.children.slice(n0)) gloss.push(o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count, 0.45); }
+  let lo = 0; for (let i = 0; i < gloss.length; i += 2) lo += gloss[i];
+  u.headLo = lo;
+  for (const p of parts) if (!p[3]) place(p);
+  for (const s of [-1, 1]) {
+    const g = group(head, s * 0.036, 0.078, 0.018), h = 0.104 * P.ear, rx = -0.1, rz = -s * 0.2;
+    g.rotation.set(rx, 0, rz);
+    g.add(new THREE.Mesh(earGeo(K, s, h), EARMAT));
+    (u.ears ||= []).push({ g, s, rx, rz });
+  }
+  if (P.head !== 1) head.scale.setScalar(P.head);
+  // The legs' pivots, those of before
+  [[-1, 0.38], [1, 0.38], [-1, -0.38], [1, -0.38]].forEach(([x, z], i) => { const hip = group(body, x * P.legX, 0.72, z), knee = group(hip, 0, -0.36, z < 0 ? -0.0864 : 0.018); legs.push({ hip, knee, phase: TROT[i] }); });
+  u.tail = group(body, 0, P.by + P.H * 0.6, -P.L * 1.05);
+  settleNeck(u);
+  u.hipRest = legs.map(l => l.hip.position.y);
+  // The saddle, the bags and the shoes, merged with the skin
+  const tack = (G, F) => {
+    const one = new THREE.Matrix4(), m4 = new THREE.Matrix4();
+    if (!foal) {
+      tackOn(G, F, tackColor);
+      const tmp = new THREE.Group(), steel = M('#b8c0c8');
+      mesh(blob('silla2', 20, (v, n) => v.set(n.x * (0.15 - 0.035 * sm(0, 0.9, n.z)), n.y * 0.034 - 0.12 * n.x * n.x * 0.35 + 0.058 * sm(0.45, 0.95, -n.z) + 0.048 * sm(0.5, 0.95, n.z), n.z * 0.225), n => C.set('#ffffff').multiplyScalar(1 - 0.28 * sm(0.5, 0.95, Math.abs(n.z)) + 0.12 * noise(n.x * 6, 1, n.z * 6))), M('#6a2a1e'), { p: [0, 1.152 + dy, -0.02], s: [(1 + wk) / 2, 1, 1] }, tmp);
+      for (const s of [-1, 1]) {
+        const x = s * P.W * 0.87, y = 0.86 + dy;
+        mesh(new THREE.BoxGeometry(0.006, 0.22, 0.026), M('#4a2a1a'), { p: [x * 0.98, y + 0.11, 0.04], r: [0, 0, s * 0.04] }, tmp);
+        mesh(new THREE.TorusGeometry(0.037, 0.007, 5, 12, Math.PI * 1.1).rotateZ(-Math.PI * 0.05), steel, { p: [x, y - 0.035, 0.04], r: [0, Math.PI / 2, 0] }, tmp);
+        mesh(G1.box, steel, { p: [x, y - 0.04, 0.04], s: [0.04, 0.007, 0.076] }, tmp);
+      }
+      if (bags) saddlebags(tmp, fill, 0.2 * (wk - 1), dy + 0.012);
+      for (const o of tmp.children) { o.updateMatrix(); G.piece(o.geometry, o.material.color, o.matrix, o.material === steel ? 0.3 : 0.6, true); }
+    }
+    if (shod) for (let i = 0; i < 4; i++) G.shoe(i, shoeGeo(0.0335), M('#767c83').color, m4.makeScale(P.bone, 1, P.bone).setPosition(0, 0, 0), P);
+    if (P.feather > 0.05) for (let i = 0; i < 4; i++) G.shoe(i, featherGeo(P.feather, 0.028 * P.bone), hairOf(breed), one.makeScale(0.82, 1, 0.86).setPosition(0, 0.066, -0.01), P, 0.6, K.socks[i] ? K.white : K.points || K.base);
+  };
+  const o = skinOf(u, `${breed}:${race}:${foal ? 'f' : bags ? 1 + fill : 0}:${shod ? 's' : ''}`, P, K, EARMAT, tack);
+  o.name = 'skin';
+  finish(root, u);
+  u.geos.push(o.geometry);
+  for (const E of u.ears) u.geos.push(E.g.children[0].geometry);
+  u.headMesh = head.children.find(c => c.isMesh);
+  dirtify(root, u, o, gloss);
+  return root;
+}
+// (each piece's colour as it is merged: mergeInto reads the material's; and one of plain vertex colours, which dirtify swaps)
+const HEADS = new Map(), HEADMAT = M, EARMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), G1 = G;
+const hairOf = breed => new THREE.Color(mixc(coatOf('caballo', breed)[0], '#e2d4b8', breed === 'negro' ? 0.16 : 0.42));
 // An ear (side s, k: how long, its breed's) where the old cone was, but on a pivot at its base, so animateHorse can turn it
 // towards a sound and pin it back (st.earP, st.earN, st.pin: horselife.js ears); a darker hollow in front shows which way
 // it faces. u.ears: [{ g, s, rx, rz }]
@@ -983,11 +1070,13 @@ function saddlebags(body, fill, dx = 0, dy = 0) {
 // How it is looked after shows the same way (Plan R4-2, horsecare.js looks): uThin, hungry (the flanks hollow, the belly drawn
 // up and the ribs marked, by aThin: how far each vertex of the trunk moves in and up, and how much of a rib it is; a duller
 // coat), and uShine, clean, fed and brushed (a glossy coat)
-const DIRT_VERT_DECL = 'attribute float aDirt;\nattribute vec3 aThin;\nuniform float uThin;\nvarying float vDirt;\nvarying vec3 vDirtP;\nvarying vec2 vThin;';
-const DIRT_VERT = 'float dSeed = floor(aDirt * 0.5); vDirt = aDirt - 2.0 * dSeed; vDirtP = position + dSeed * vec3(3.7, 1.9, 5.3); vThin = vec2(abs(aThin.x) * 22.0, aThin.z); transformed.xy += aThin.xy * uThin;';
+const DIRT_VERT_DECL = 'attribute float aDirt;\nattribute vec3 aThin;\nattribute vec4 aRest;\nuniform float uThin;\nvarying float vGloss;\nvarying float vDirt;\nvarying vec3 vDirtP;\nvarying vec2 vThin;';
+const DIRT_VERT = 'float dSeed = floor(aDirt * 0.5); vDirt = aDirt - 2.0 * dSeed; vGloss = aRest.w; vDirtP = aRest.xyz + dSeed * vec3(3.7, 1.9, 5.3); vThin = vec2(abs(aThin.x) * 22.0, aThin.z); transformed.xy += aThin.xy * uThin;';
 const DIRT_FRAG_DECL = `uniform float uDirt;
 uniform float uThin;
 uniform float uShine;
+uniform float uLie;
+varying float vGloss;
 varying vec2 vThin;
 varying float vDirt;
 varying vec3 vDirtP;
@@ -1000,14 +1089,20 @@ float hdNoise(vec3 x) {
 // (a film that climbs with the mud, its edge broken into splashes, and spots above it; the colours are LINEAR, as
 // diffuseColor is: dark wet earth where it is thickest, dry grey-brown dust around it, so it reads on a bay or black coat
 // too, not only on a white one. Every smoothstep has edge0 < edge1)
-const CARE_FRAG = `if (uShine > 0.0) diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 + 0.16 * uShine)) * (1.0 - 0.06 * uShine);
+// (uLie, High and Ultra: the lie of the hair on the coat, up close; vGloss, how rough each part is: coat, hoof, leather, eye, 0 as before)
+const CARE_FRAG = `if (uLie > 0.0 && vGloss > 0.48 && vGloss < 0.56) {
+  float near = uLie * (1.0 - smoothstep(3.0, 8.0, length(vViewPosition)));
+  if (near > 0.0) diffuseColor.rgb *= 1.0 + near * 0.3 * (hdNoise(vDirtP * vec3(190.0, 150.0, 42.0)) - 0.5);
+}
+if (uShine > 0.0) diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 + 0.16 * uShine)) * (1.0 - 0.06 * uShine);
 if (uThin > 0.0) {
   float rib = vThin.y * (0.5 + 0.5 * sin(vDirtP.z * 74.0 + vDirtP.y * 9.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.22 * uThin) * (1.0 - uThin * (0.26 * vThin.x + 0.34 * rib));
 }
 `;
 // (the gloss is broken up by the lie of the hair)
-const CARE_ROUGH = `if (uShine > 0.0) roughnessFactor *= 1.0 - uShine * (0.16 + 0.26 * hdNoise(vDirtP * vec3(22.0, 60.0, 22.0)));
+const CARE_ROUGH = `if (vGloss > 0.0) roughnessFactor = vGloss;
+if (uShine > 0.0) roughnessFactor *= 1.0 - uShine * (0.16 + 0.26 * hdNoise(vDirtP * vec3(22.0, 60.0, 22.0)));
 roughnessFactor = min(1.0, roughnessFactor + 0.2 * uThin);`;
 const DIRT_FRAG = `if (uDirt > 0.0 && vDirt > 0.002) {
   float n = hdNoise(vDirtP * 34.0), m = vDirt * uDirt;
@@ -1017,13 +1112,14 @@ const DIRT_FRAG = `if (uDirt > 0.0 && vDirt > 0.002) {
   vec3 dry = vec3(0.2, 0.158, 0.108) * (0.85 + 0.3 * n), wet = vec3(0.062, 0.045, 0.028) * (0.8 + 0.4 * n);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(dry, wet, smoothstep(0.45, 0.85, n + 0.35 * m)), k);
 }`;
+const LIE = { value: 0 };
 const DIRT_KEY = () => 'horse-dirt';
 let dirtWarned = false;
 // The horse's copy of base (its merged material), reading U.value as uDirt and care (thin, shine) as how it is looked after
 function dirtMaterial(base, U, care = { thin: { value: 0 }, shine: { value: 0 } }) {
   const m = base.clone();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uDirt = U; sh.uniforms.uThin = care.thin; sh.uniforms.uShine = care.shine;
+    sh.uniforms.uDirt = U; sh.uniforms.uThin = care.thin; sh.uniforms.uShine = care.shine; sh.uniforms.uLie = LIE;
     const v = sh.vertexShader.replace('#include <common>', `#include <common>\n${DIRT_VERT_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${DIRT_VERT}`);
     const f = sh.fragmentShader.replace('#include <common>', `#include <common>\n${DIRT_FRAG_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CARE_FRAG}${DIRT_FRAG}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${CARE_ROUGH}`);
     // (all or nothing: a half-patched shader would not compile)
@@ -1047,27 +1143,33 @@ function thinOf(x, y, z, out, i) {
   out[i + 2] = side * Gs(z - 0.02, 0.17) * sm(0.7, 0.8, y) * (1 - sm(0.94, 1.04, y));
 }
 const DV = new THREE.Vector3(), DN = new THREE.Vector3(), DM3 = new THREE.Matrix3();
-function dirtify(root, u) {
+// (skin: the mesh of one skin, whose sides go in when it is thin; gloss: the head's pieces, [vertices, gloss]…: horse3d.js)
+function dirtify(root, u, skin = null, gloss = null) {
   root.updateMatrixWorld(true);
   let base = null, seed = 0;
   root.traverse(o => {
     if (!o.isMesh || !o.material.vertexColors || o.material.map || !u.geos.includes(o.geometry)) return;
     base ||= o.material;
-    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, a = new Float32Array(P.count), s = 2 * (seed++ % 16), thin = new Float32Array(P.count * 3), trunk = o.parent === u.body;
+    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, a = new Float32Array(P.count), s = 2 * (seed++ % 16), thin = new Float32Array(P.count * 3), trunk = o.parent === u.body, rest = new Float32Array(P.count * 4), G = o === skin ? u.skin.D.gloss : null;
+    let part = 0, left = gloss && o === u.headMesh ? gloss[0] : Infinity;
     DM3.getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < P.count; i++) {
       DV.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); DN.fromBufferAttribute(N, i).applyMatrix3(DM3).normalize();
       a[i] = s + Math.min(1, dirtMask(DV.x, DV.y, DV.z, DN.y));
+      rest[i * 4] = P.getX(i); rest[i * 4 + 1] = P.getY(i); rest[i * 4 + 2] = P.getZ(i);
+      while (left <= 0 && part + 2 < gloss.length) { part += 2; left += gloss[part]; }
+      rest[i * 4 + 3] = G ? G[i] : left !== Infinity ? gloss[part + 1] : skin ? 0.6 : 0; left--;
       if (trunk) thinOf(DV.x, DV.y, DV.z, thin, i * 3);
     }
     g.setAttribute('aDirt', new THREE.BufferAttribute(a, 1));
     g.setAttribute('aThin', new THREE.BufferAttribute(thin, 3));
+    g.setAttribute('aRest', new THREE.BufferAttribute(rest, 4));
   });
   if (!base) return;
   u.dirtU = { value: 0 };
   u.careU = { thin: { value: 0 }, shine: { value: 0 } };
   u.dirtMat = dirtMaterial(base, u.dirtU, u.careU);
-  root.traverse(o => { if (o.isMesh && o.material === base) o.material = u.dirtMat; });
+  root.traverse(o => { if (o.isMesh && (o.material === base || o.geometry.attributes.aDirt)) o.material = u.dirtMat; });   // (every part made ready above: the head, the ears and the skin come with different materials)
 }
 // How muddy the horse looks now (0..1): a uniform, never a rebuild
 export function setHorseDirt(root, v) {
@@ -1096,6 +1198,7 @@ export function prewarmHorse(renderer, camera, scene) {
   g.setAttribute('aDirt', new THREE.Float32BufferAttribute([0, 1, 0], 1));
   g.setAttribute('aThin', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
   DIRT_PROTO ||= dirtMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), { value: 0 });
+  g.setAttribute('aRest', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 4));
   const o = new THREE.Mesh(g, DIRT_PROTO);
   o.frustumCulled = false; o.castShadow = true;
   renderer.compileAsync(o, camera, scene).catch(() => {}).finally(() => g.dispose());
@@ -1154,7 +1257,7 @@ const WINDED = { hz: 1.6, flank: 0.035, low: 0.4, head: 0.28 };
 // down over `settle` s) up to some 66 a minute and deeper, with a nod. The ears: pinned back and splayed while scared)
 const BREATH = { hz: 0.22, hzRun: 0.88, flank: 0.008, flankRun: 0.022, rise: 0.15, settle: 50, nod: 0.03 };
 const EARS = { pin: 1.1, back: 0.5, splay: 0.35 };
-export const horseCadence = (gait, speed) => speed / HORSE_GAITS[gait].stride;   // (cycles a second)
+export const horseCadence = (gait, speed) => speed / (REAL ? strideOf(gait, speed) : HORSE_GAITS[gait].stride);   // (cycles a second)
 // A hoof lands when its leg is furthest forward (the hip's swing at its lowest, sin = -1): did the phase a0 → a1 pass it?
 const FOOT = Math.PI * 1.5, wrapT = a => a - TAU * Math.floor(a / TAU);
 const struck = (a0, a1) => { const d = wrapT(a1 - a0); return d > 0 && d < Math.PI && wrapT(a1 - FOOT) < d; };
@@ -1179,7 +1282,7 @@ export function animateHorse(h, speed, t, e, dt = 1 / 60, gait, st = null) {
     for (let i = 0; i < 4; i++) { let d = G.legs[i] - u.lp[i]; d = Math.atan2(Math.sin(d), Math.cos(d)); u.lp[i] += d * ease; }
     u.amp[0] += (G.hip - u.amp[0]) * ease; u.amp[1] += (G.knee - u.amp[1]) * ease; u.amp[2] += (G.pitch - u.amp[2]) * ease; u.amp[3] += (G.bob - u.amp[3]) * ease; u.amp[4] += (G.stride - u.amp[4]) * ease;
     const prev = u.gaitPhase;
-    u.gaitPhase = (u.gaitPhase + dt * TAU * speed / u.amp[4]) % TAU;
+    u.gaitPhase = (u.gaitPhase + dt * TAU * speed / (u.skin?.stride || u.amp[4])) % TAU;   // (the horse of one skin takes shorter strides when it goes slowly: its planted hooves go at the ground's speed)
     const ph = u.phase = u.gaitPhase;
     // (the gallop rocks the body, nose down as the front legs land; the trot bounces twice a cycle, the gallop and the canter once)
     const pitch = u.body.rotation.x = Math.sin(ph + 0.9) * u.amp[2] * k;
@@ -1242,6 +1345,7 @@ export function animateHorse(h, speed, t, e, dt = 1 / 60, gait, st = null) {
     }
   } else u.body.scale.set(1 + WINDED.flank * w * breath, 1, 1 + 0.01 * w * breath);
   posedAct(u, rear, shake, ak, t, st?.fp ? REAR_FP.pitch : 1, slide, stumble, bow, shy);
+  if (u.skin) { LIE.value = HORSE_Q.rich; stepHorse(u, speed, t, dt, ridden ? gait : undefined, Math.max(rear, slide, stumble, bow)); }
 }
 // The rear and the shake over the gait (rear, shake: their weights; ak: how far through it is). The channels nothing else
 // writes (the trunk's sideways and forward offsets, its roll, the legs' roll) are put back when it ends
