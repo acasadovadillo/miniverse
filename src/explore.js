@@ -475,7 +475,7 @@ export class Explore {
     if (!p?.form || (p.kind !== 'arbol' && p.hito !== 'roble')) return null;
     const o = this.planOf(p)?.nature[0];
     if (!o) return null;
-    return o.far ||= { kind: o.wild === 'greatPine' ? 'pine' : 'oak', x: o.x, y: o.y, age: 1, key: `pf:${p.key}`, farK: (o.wild === 'greatPine' ? 1.5 : 1.75) * o.k, farW: o.wild === 'greatPine' ? 1.8 : 1.35 };
+    return o.far ||= { kind: o.wild === 'greatPine' ? 'pine' : 'oak', x: o.x, y: o.y, age: 1, pine: 'stone', key: `pf:${p.key}`, farK: (o.wild === 'greatPine' ? 1.45 : 1.75) * o.k, farW: o.wild === 'greatPine' ? 1.5 : 1.35 };
   }
   hides(o) {
     if (!o.kind) return false;

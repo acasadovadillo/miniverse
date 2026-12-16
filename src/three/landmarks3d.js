@@ -12,6 +12,7 @@ import { TOWER, GALLERY } from '../world/tower.js';
 import { stoneOf } from '../world/biomes.js';
 import { houseSize } from '../world/blueprints.js';
 import { ROOF_COLORS } from './build3d.js';
+import { modelMats } from './models.js';
 import { apagado } from '../arte.js';
 import { apagada } from '../opciones.js';
 
@@ -24,12 +25,13 @@ const ROOFS = ['tejado_azul', 'tejado_gris', 'tejado_verde'];
 // ---------- the shapes ----------
 // Into a list of positions, normals and colours (aTall: how tall the vertex is over the place's foot, for the haze)
 class Shapes {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.tall = []; this.c = new THREE.Color(); }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.tall = []; this.stone = []; this.uv = null; this.c = new THREE.Color(); }
   at(x, y, z, tint) { this.x = x; this.y = y; this.z = z; this.color(tint); }
   color(tint) { this.c.set(tint); }
-  v(p, n) { this.pos.push(this.x + p[0], this.y + p[1], this.z + p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(this.c.r, this.c.g, this.c.b); this.tall.push(p[1]); }
-  tri(a, b, c, n) { this.v(a, n); this.v(b, n); this.v(c, n); }
-  quad(a, b, c, d, n) { this.tri(a, b, c, n); this.tri(a, c, d, n); }
+  // (stone: where its point is in the towers' stone texture, and 1; or nothing. uv: those of the four corners of the next quad)
+  v(p, n, uv) { this.stone.push(uv ? uv[0] : 0, uv ? uv[1] : 0, uv ? 1 : 0); this.pos.push(this.x + p[0], this.y + p[1], this.z + p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(this.c.r, this.c.g, this.c.b); this.tall.push(p[1]); }
+  tri(a, b, c, n, p, q, r) { this.v(a, n, p); this.v(b, n, q); this.v(c, n, r); }
+  quad(a, b, c, d, n) { const t = this.uv; this.tri(a, b, c, n, t?.[0], t?.[1], t?.[2]); this.tri(a, c, d, n, t?.[0], t?.[2], t?.[3]); }
   // A ring of wall, from (r0, y0) to (r1, y1), in n faces
   ring(r0, y0, r1, y1, n, from = 0, step = 1) {
     for (let i = from; i < n; i += step) {
@@ -59,10 +61,32 @@ class Shapes {
     this.tri([x0, y, z1], [x1, y, z1], [m, y + h, z1], [0, 0, 1]); this.tri([x1, y, z0], [x0, y, z0], [m, y + h, z0], [0, 0, -1]);
   }
 }
-function tower(S, h) {
-  const R = TOWER.R, n = 14, top = h + 0.5;
-  S.ring(R, -1, R, top, n); S.disc(R - 0.5, h, n); S.ring(R - 0.45, h, R - 0.45, top, n);
-  S.ring(R, top, R, h + TOWER.parapet, n, 0, 2); S.ring(R - 0.45, top, R - 0.45, h + TOWER.parapet, n, 0, 2);
+// A watchtower, as models.js bigTower seen from far: the same wall of stones (its texture, turned into the same tone by STONE_T), the
+// thick wall round the terrace with a merlon of every two, the dark of the door and of the arrow slits where they are, and the
+// snow on top. Some 500 triangles instead of 1400, in the mesh of all the rest
+const STONE_T = { limestone: '#ffffff', granite: '#ccd2d8', slate: '#c2cad0' }, N = 28, M = 56;
+function tower(S, { h = TOWER.H, yaw = 0, stone, snow }) {
+  const R = TOWER.R, Ri = TOWER.inner, top = h + 0.5, hi = h + TOWER.parapet, TAU = Math.PI * 2, wall = STONE_T[stone] || STONE_T.limestone, P = (a, r, y) => [Math.sin(a + yaw) * r, y, Math.cos(a + yaw) * r];
+  // (a piece of wall from a to b: s, 1 looking out and -1 in)
+  const side = (a, b, r, y0, y1, s = 1) => { const m = (a + b) / 2 + yaw, p = s > 0 ? a : b, q = s > 0 ? b : a; S.uv = [[p * R / 2, y0 / 2], [q * R / 2, y0 / 2], [q * R / 2, y1 / 2], [p * R / 2, y1 / 2]]; S.quad(P(p, r, y0), P(q, r, y0), P(q, r, y1), P(p, r, y1), [s * Math.sin(m), 0, s * Math.cos(m)]); };
+  const lid = (a, b, y) => { S.uv = snow ? null : [[a * R / 2, 0], [a * R / 2, 0.25], [b * R / 2, 0.25], [b * R / 2, 0]]; S.quad(P(a, R, y), P(b, R, y), P(b, Ri, y), P(a, Ri, y), [0, 1, 0]); };
+  S.color(wall);
+  for (let i = 0; i < N; i++) { const a = (i / N) * TAU, b = ((i + 1) / N) * TAU; side(a, b, R, -1, top); side(a, b, Ri, h, top, -1); }
+  for (let i = 0; i < M; i += 2) {
+    const a = (i / M) * TAU + 0.015, b = ((i + 1) / M) * TAU - 0.015;
+    side(a, b, R, top, hi); side(a, b, Ri, top, hi, -1);
+    for (const [c, s] of [[a, -1], [b, 1]]) { const p = s > 0 ? R : Ri, q = s > 0 ? Ri : R; S.uv = [[0, 0], [0.25, 0], [0.25, 0.3], [0, 0.3]]; S.quad(P(c, p, top), P(c, q, top), P(c, q, hi), P(c, p, hi), [s * Math.cos(c + yaw), 0, -s * Math.sin(c + yaw)]); }
+  }
+  if (snow) S.color('#dfe4e6');
+  for (let i = 0; i < N; i++) lid((i / N) * TAU, ((i + 1) / N) * TAU, top);
+  for (let i = 0; i < M; i += 2) lid((i / M) * TAU + 0.015, ((i + 1) / M) * TAU - 0.015, hi);
+  S.uv = null;
+  if (!snow) S.color(apagado(STONE[stone] || STONE.limestone));
+  S.disc(Ri, h, N);
+  S.color('#1c1714');
+  const dark = (a, b, y0, y1) => { const m = (a + b) / 2 + yaw; S.quad(P(a, R + 0.03, y0), P(b, R + 0.03, y0), P(b, R + 0.03, y1), P(a, R + 0.03, y1), [Math.sin(m), 0, Math.cos(m)]); };
+  for (let i = 0; i < 3; i++) { const w = (TOWER.door[1] - TOWER.door[0]) / 3; dark(TOWER.door[0] + i * w, TOWER.door[0] + (i + 1) * w, 0, 2.2); }
+  for (let k = 0, y; (y = 3 + k * 1.3) < h - 1; k++) { const a = 1.2 + k * 0.85; dark(a - 0.024, a + 0.024, y - 0.45, y + 0.45); }
 }
 const LIVERY = { red: ['#8e3a34', '#cfcbc0', '#8e3a34', [1, 3, 5]], black: ['#3a3d40', '#cfcbc0', '#3a3d40', [1, 4, 5]], stone: ['#b3aa98', '#b3aa98', '#5d6165', []] };
 function lighthouse(S, livery = 'red') {
@@ -112,12 +136,13 @@ export class Landmarks {
     this.stats = { places: 0, tris: 0, made: 0, ms: 0 };
     this.key = ''; this.at = -1; this.builtAt = -1;
     if (OFF) return;
-    const U = this.U = { lmFar: { value: 150 }, lmKeep: { value: 0.13 } };
+    const U = this.U = { lmFar: { value: 150 }, lmKeep: { value: 0.13 }, lmStone: { value: null } };
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = sh => {
+      U.lmStone.value = modelMats().towerWall.map;
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTall;\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = smoothstep(0.5, 6.0, aTall);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmFar;\nuniform float lmKeep;\nvarying float vTall;').replace('#include <fog_fragment>', `
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTall;\nattribute vec3 aStone;\nvarying vec3 vStone;\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = aStone;\nvTall = smoothstep(0.5, 6.0, aTall);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float lmFar;\nuniform float lmKeep;\nuniform sampler2D lmStone;\nvarying vec3 vStone;\nvarying float vTall;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), texture2D(lmStone, vStone.xy).rgb, vStone.z);').replace('#include <fog_fragment>', `
         float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
         fogFactor = min(fogFactor, 1.0 - lmKeep * vTall * (1.0 - smoothstep(lmFar * 1.5, lmFar * 2.1, vFogDepth)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);`);
@@ -125,7 +150,7 @@ export class Landmarks {
     m.customProgramCacheKey = () => 'landmarks';
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m);
     this.mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); this.mesh.geometry.setAttribute('normal', new THREE.Float32BufferAttribute([], 3));
-    this.mesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute([], 3)); this.mesh.geometry.setAttribute('aTall', new THREE.Float32BufferAttribute([], 1));
+    this.mesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute([], 3)); this.mesh.geometry.setAttribute('aTall', new THREE.Float32BufferAttribute([], 1)); this.mesh.geometry.setAttribute('aStone', new THREE.Float32BufferAttribute([], 3));
     this.mesh.castShadow = this.mesh.receiveShadow = false;
     // The smoke (soft grey, it fades in the fog) and the lights (they shine through it). A bit nearer than they are: out of the
     // lantern's own shape
@@ -221,7 +246,7 @@ export class Landmarks {
     for (const q of this.list) {
       const x = nearX(q.x, px);
       S.at(x, q.kind === 'aldea' ? 0 : q.z || 0, q.y, apagado(STONE[q.stone] || STONE.limestone));
-      if (q.kind === 'torre') tower(S, q.h || TOWER.H);
+      if (q.kind === 'torre') tower(S, q);
       else if (q.kind === 'faro') lighthouse(S, q.livery);
       else if (q.kind === 'templo' && q.form) templeNow(S, null, places.planOf(q).columns);
       else if (q.kind === 'templo') temple(S);
@@ -230,7 +255,7 @@ export class Landmarks {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(S.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(S.col, 3)); g.setAttribute('aTall', new THREE.Float32BufferAttribute(S.tall, 1));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(S.col, 3)); g.setAttribute('aTall', new THREE.Float32BufferAttribute(S.tall, 1)); g.setAttribute('aStone', new THREE.Float32BufferAttribute(S.stone, 3));
     if (S.pos.length) g.computeBoundingSphere();
     this.mesh.geometry.dispose();
     this.mesh.geometry = g;

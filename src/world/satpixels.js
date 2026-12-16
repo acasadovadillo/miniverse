@@ -13,7 +13,7 @@ import { CHUNK, RES } from './gen.js';
 import { B, BIOMES, lookSeason } from './biomes.js';
 import * as village from './village.js';
 import { PX, paintPixels } from './ground.js';
-import { canopyOf } from './treedims.js';
+import { canopyOf, pineLook } from './treedims.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, rgbOf } from '../util.js';
 import { PAL, HOJAS, SAUCE } from '../arte.js';
@@ -33,7 +33,7 @@ const soft = c => { const m = (c[0] + c[1] + c[2]) / 3; return c.map(v => (v + (
 const same = (...c) => Array(4).fill(c.map(rgbOf)), leaves = [0, 1, 2].map(i => HOJAS[i].c.map(c => soft(rgbOf(c))));
 const CROWN = {
   oak: [...leaves, null], fruit: [...leaves, null], pear: [...leaves, null], cherry: [...leaves, null], bush: [...leaves, [rgbOf('#858c84')]], swampTree: [0, 1, 2].map(i => SAUCE[i].c.map(c => soft(rgbOf(c)))).concat([null]),
-  pine: same(PAL.follaje.pino, '#475a45', '#3a4c3d'), snowPine: [same('#5d6f5f')[0], same('#4f6250')[0], same('#5d6f5f')[0], same('#a9b5b4', '#97a5a3')[0]],
+  pine: same(PAL.follaje.pino, '#475a45', '#3a4c3d'), aleppo: same('#66744a', '#5d6c45', '#6d794e'), stone: same('#4f6140', '#566846', '#49593c'), snowPine: [same('#5d6f5f')[0], same('#4f6250')[0], same('#5d6f5f')[0], same('#a9b5b4', '#97a5a3')[0]],
   palm: same('#6f7f49', '#78884f'), cactus: same('#5f7350'), boulder: same('#8d8a82', '#7f7c74'), snowBoulder: same('#c9cfd1'),
 };
 const TWIG = rgbOf('#6a5c4c'), SMALL = { bush: 0.5, cactus: 0.5, boulder: 0.75, snowBoulder: 0.65 };
@@ -108,7 +108,7 @@ function treesOf(gen, cx, cy) {
   const T = (gen.satTrees ||= new Map()), k = `${cx},${cy}`, hit = T.get(k);
   if (hit) return hit;
   const out = [];
-  for (const o of gen.content(cx, cy, false).objects) { const r = canopyOf(o) || SMALL[o.kind]; if (r && CROWN[o.kind]) out.push([o.x - cx * CHUNK, o.y - cy * CHUNK, r, o.kind, o.key, ihash(Math.floor(o.x), Math.floor(o.y), 41)]); }
+  for (const o of gen.content(cx, cy, false).objects) { const r = canopyOf(o) || SMALL[o.kind]; const kind = o.kind === 'pine' && pineLook(o) !== 'fir' ? o.pine : o.kind; if (r && CROWN[kind]) out.push([o.x - cx * CHUNK, o.y - cy * CHUNK, r, kind, o.key, ihash(Math.floor(o.x), Math.floor(o.y), 41)]); }
   T.set(k, out);
   if (T.size > TREES_MAX) T.delete(T.keys().next().value);
   return out;
