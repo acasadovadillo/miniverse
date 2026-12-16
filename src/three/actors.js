@@ -2921,10 +2921,10 @@ export function toolModel(id) {
   if (def.gun) return gunModel(def.gun);
   const tier = def.tier || 4, base = def.weapon ? (def.weapon > 3 ? '#f0c840' : '#c8d0d8') : TIERS[tier]?.head || '#b8c2ce';
   const metal = def.weapon || tier >= 3, flat = !metal;
-  const head = mat({ color: base, metalness: metal ? 0.65 : 0, roughness: metal ? 0.32 : 0.85, flatShading: flat });
+  const head = mat({ color: base, metalness: metal ? 0.65 : 0, roughness: metal ? 0.32 : 0.85, flatShading: flat, surf: metal ? 'metal' : 'plain' });
   const edge = mat({ color: '#' + new THREE.Color(base).lerp(new THREE.Color('#ffffff'), metal ? 0.45 : 0.25).getHexString(), metalness: metal ? 0.8 : 0, roughness: metal ? 0.2 : 0.7, flatShading: flat });
   if (metal) { reflective(head, 0.5); reflective(edge, 0.6); }   // (what is near, shining in the iron: reflect3d.js)
-  const wood = M('#7a4e2c'), grip = M('#4a2e1c'), g = new THREE.Group();
+  const wood = M('#7a4e2c', { surf: 'plain' }), grip = M('#4a2e1c', { surf: 'plain' }), g = new THREE.Group();
   const at = (geo, m, p, r = [0, 0, 0], s = [1, 1, 1]) => mesh(geo, m, { p, r, s }, g);
   // Mango: algo más grueso abajo, con la empuñadura forrada y un remate
   const haft = (len, r = 0.022) => {

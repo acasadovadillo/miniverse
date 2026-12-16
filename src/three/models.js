@@ -27,7 +27,7 @@ import { desk } from './law3d.js';
 import { shopCounter, displayShelf, goodsCrate } from './shop3d.js';
 import { cupModel, diceModel, tileBox, gameTable } from './tgmodels.js';
 import { archModel, ringModel } from './wedding3d.js';
-import { tintOf } from './tints.js';
+import { tintOf, grainOf } from './tints.js';
 import { trough, hitchingPost } from './stable3d.js';
 import { iceBox, washTub } from './washday3d.js';
 import { rodRest } from './rest3d.js';
@@ -60,7 +60,7 @@ let MATS;
 export function modelMats() {
   if (MATS) return MATS;
   // (todos los colores apagados, para que no chillen sobre el mundo sobrio: ver apagado() en arte.js; lo que brilla, no)
-  const c = (color, o = {}) => mat({ color: apagado(color), ...o }), wood = b => wood0(apagado(b)), stone = (b, photo) => stone0(apagado(b), photo);
+  const c = (color, o = {}) => mat({ color: apagado(color), surf: o.emissive || o.transparent || o.metalness === 1 ? 'off' : o.metalness > 0.3 ? 'metal' : o.roughness >= 0.95 ? 'cloth' : 'plain', ...o }), wood = b => wood0(apagado(b)), stone = (b, photo) => stone0(apagado(b), photo);
   MATS = {
     wood: mat({ map: wood('#8a5a34'), roughness: 0.7 }), dark: mat({ map: wood('#5e3b22'), roughness: 0.7 }), light: mat({ map: wood('#b88454'), roughness: 0.7 }),
     plank: mat({ map: planks(), roughness: 0.75, color: '#d2c6b6' }), stone: mat({ map: stone('#9a948a') }), brick: mat({ map: stone('#b0705a') }), soot: c('#2a2220', { roughness: 1 }),
@@ -125,7 +125,7 @@ function towerCut(m) {
 // (cada pieza apunta también su caja en solids: lo que ocupa el modelo, para no ponerlo cortando otra cosa)
 class Model {
   constructor() { this.parts = new Map(); this.extras = []; this.lights = []; this.fires = []; this.smoke = []; this.solids = []; }
-  B(key) { let b = this.parts.get(key); if (!b) this.parts.set(key, (b = new Builder())); return b; }
+  B(key) { let b = this.parts.get(key); if (!b) { this.parts.set(key, (b = new Builder())); b.grain = grainOf(key); } return b; }
   box(key, x0, y0, z0, x1, y1, z1, s = 0.5) {
     const b = [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)];
     const r = BEVEL[key];

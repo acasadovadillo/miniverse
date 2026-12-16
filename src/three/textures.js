@@ -3,6 +3,7 @@
 // foto comparten una sola textura por foto (ver photoTex).
 import * as THREE from 'three';
 import { PHOTOS, photo, photoNow } from './photos.js';
+import { SURF_ON } from './surface3d.js';
 
 // Azar con semilla (siempre igual)
 export function rng(seed) {
@@ -171,13 +172,35 @@ export function meanOf(t) {
   return m;
 }
 
+// What it is a picture of, for the surface its material is given (surface3d.js, KINDS). Those whose rows are moved about only
+// with their photo: the painted canvas, if it never comes, has other rows
+const ROWED = new Set(['stone', 'flag', 'tile', 'floor', 'boards']);
+function kindOf(kind, t) { t.userData.surf = ROWED.has(kind) && !t.userData.photoTint ? 'gravel' : kind; return t; }
+
 // Ruido de motas: n puntos de tamaño s con colores alrededor de base
 function speckle(g, w, h, r, base, n, s, spread) {
   for (let i = 0; i < n; i++) { g.fillStyle = hex(base, (r() - 0.5) * spread); g.fillRect(r() * w, r() * h, s, s); }
 }
 
-// Yeso claro con manchas suaves
-export const plaster = () => once('plaster', () => make(256, 256, (g, w, h) => {
+// Lime plaster: the sweeps of the float, a few pits and its sand, 1.6 m wide. With nothing in it that the eye can find again: the
+// broad patches, the dirt and the rain's runs are the surface's, by the place in the world (surface3d.js)
+const limePlaster = () => once('plaster', () => {
+  const t = make(512, 512, (g, w, h) => {
+    const r = rng(1), both = (x, y, f) => { for (const ox of [0, x < 150 ? w : -w]) for (const oy of [0, y < 150 ? h : -h]) { g.save(); g.translate(x + ox, y + oy); f(); g.restore(); } };   // (it goes on at the other side: no seam)
+    g.fillStyle = '#f3ebdd'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * w, y = r() * h, R = 50 + r() * 70, a = r() * 6.3, l = 0.5 + r() * 0.9, up = r() < 0.5, lw = 6 + r() * 22, k = 0.035 + r() * 0.03;
+      both(x, y, () => { g.strokeStyle = up ? `rgba(255,252,243,${k * 1.7})` : `rgba(176,160,134,${k})`; g.lineCap = 'round'; for (const n of [1, 0.6, 0.3]) { g.lineWidth = lw * n; g.beginPath(); g.arc(0, 0, R, a, a + l); g.stroke(); } });   // (three strokes, one in another: a soft edge)
+    }
+    for (let i = 0; i < 150; i++) { const x = r() * w, y = r() * h, s = 0.6 + r() * 1.3, k = 0.15 + r() * 0.2; both(x, y, () => { g.fillStyle = `rgba(128,112,90,${k})`; g.beginPath(); g.ellipse(0, 0, s * 1.4, s, 0, 0, 7); g.fill(); }); }
+    speckle(g, w, h, r, '#efe6d6', 9000, 1, 0.09);
+  });
+  t.repeat.set(1 / 1.6, 1 / 1.6);
+  return t;
+});
+// Yeso claro con manchas suaves (?materiales=0: as before)
+export const plaster = () => kindOf('plaster', SURF_ON ? limePlaster() : oldPlaster());
+const oldPlaster = () => once('plaster', () => make(256, 256, (g, w, h) => {
   const r = rng(1);
   g.fillStyle = '#f6efe2'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 50; i++) { const x = r() * w, y = r() * h, s = 14 + r() * 40, gr = g.createRadialGradient(x, y, 0, x, y, s); gr.addColorStop(0, `rgba(${r() < 0.5 ? '228,214,190' : '255,252,244'},0.18)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - s, y - s, s * 2, s * 2); }
@@ -185,7 +208,7 @@ export const plaster = () => once('plaster', () => make(256, 256, (g, w, h) => {
 }));
 
 // Suelo de tablas: el lienzo son 2 × 2 m, con doce hileras de tablas de largo variado, vetas, nudos y juntas
-export const planks = () => photoTex('planks', 'entarimado', { meters: 2 }, 512, 512, (g, w, h) => {
+export const planks = () => kindOf('floor', photoTex('planks', 'entarimado', { meters: 2 }, 512, 512, (g, w, h) => {
   const r = rng(2), rows = 12, ph = h / rows, cols = ['#b8875c', '#b08056', '#bc8c62', '#ad7d52', '#b5845a'];
   for (let k = 0; k < rows; k++) {
     const y = k * ph;
@@ -205,10 +228,10 @@ export const planks = () => photoTex('planks', 'entarimado', { meters: 2 }, 512,
     g.fillStyle = 'rgba(60,34,18,.6)'; g.fillRect(0, y, w, 2);
     g.fillStyle = 'rgba(255,232,196,.10)'; g.fillRect(0, y + 2, w, 2);
   }
-});
+}));
 
 // Tejas de barro en filas (una fila cada 25 cm), cada una con su borde redondeado y su sombra
-export const roofTiles = (color, photoKey = 'teja') => photoTex(`roof|${color}|${photoKey}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
+export const roofTiles = (color, photoKey = 'teja') => kindOf(photoKey === 'pizarra' ? 'slate' : 'tile', photoTex(`roof|${color}|${photoKey}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(3), rows = 4, cols = 6;
   g.fillStyle = hex(color, -0.35); g.fillRect(0, 0, w, h);
   for (let j = 0; j < rows; j++) {
@@ -224,10 +247,10 @@ export const roofTiles = (color, photoKey = 'teja') => photoTex(`roof|${color}|$
     g.fillStyle = 'rgba(40,10,5,.35)'; g.fillRect(0, y0 + rh - 3, w, 3);
   }
   speckle(g, w, h, r, color, 900, 1, 0.3);
-});
+}));
 
 // Piedra: sillares irregulares con mortero
-export const stone = (base = '#a59e92', photoKey = 'piedra') => photoTex(`stone|${base}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
+export const stone = (base = '#a59e92', photoKey = 'piedra') => kindOf(photoKey === 'roca' ? 'rock' : 'stone', photoTex(`stone|${base}`, photoKey, { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(4);
   g.fillStyle = '#6e685f'; g.fillRect(0, 0, w, h);
   const rowH = 32;
@@ -242,10 +265,10 @@ export const stone = (base = '#a59e92', photoKey = 'piedra') => photoTex(`stone|
     }
   }
   speckle(g, w, h, r, base, 1800, 1, 0.35);
-});
+}));
 
 // Brick: courses of fired bricks, 25 × 8.3 cm with their joint, each a little different (one metre of wall)
-export const bricks = (base = '#9a5a44') => once(`bricks|${base}`, () => make(256, 256, (g, w, h) => {
+export const bricks = (base = '#9a5a44') => kindOf('brick', once(`bricks|${base}`, () => make(256, 256, (g, w, h) => {
   const r = rng(17), rows = 12, cols = 4, bh = h / rows, bw = w / cols;
   g.fillStyle = '#8f877a'; g.fillRect(0, 0, w, h);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -257,24 +280,24 @@ export const bricks = (base = '#9a5a44') => once(`bricks|${base}`, () => make(25
     }
   }
   speckle(g, w, h, r, base, 900, 1, 0.3);
-}, { scale: 2 }));
+}, { scale: 2 })));
 
 // La cara de una roca suelta (sin sillares): manchas y motas, con la foto de la roca encima cuando llega
-export const rockFace = (base = '#d8d4cc') => photoTex(`rock|${base}`, 'roca', { meters: 1 }, 256, 256, (g, w, h) => {
+export const rockFace = (base = '#d8d4cc') => kindOf('rock', photoTex(`rock|${base}`, 'roca', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(9);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 90; i++) { g.fillStyle = hex(base, (r() - 0.5) * 0.14); g.beginPath(); g.ellipse(r() * w, r() * h, 8 + r() * 30, 6 + r() * 20, r() * 3, 0, Math.PI * 2); g.fill(); }
   g.strokeStyle = hex(base, -0.35); g.lineWidth = 1.2;
   for (let i = 0; i < 10; i++) { g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (r() - 0.5) * 50; y += (r() - 0.3) * 30; g.lineTo(x, y); } g.stroke(); }
   speckle(g, w, h, r, base, 2500, 1, 0.4);
-});
+}));
 
 // Madera para vigas, marcos y muebles: vetas a lo largo
-export const wood = (base = '#6a4428') => photoTex(`wood|${base}`, 'madera', { meters: 1 }, 128, 128, (g, w, h) => {
+export const wood = (base = '#6a4428') => kindOf('wood', photoTex(`wood|${base}`, 'madera', { meters: 1 }, 128, 128, (g, w, h) => {
   const r = rng(5);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,220,170'},${0.05 + r() * 0.1})`; g.beginPath(); const y = r() * h; g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 8, w * 0.7, y + (r() - 0.5) * 8, w, y); g.stroke(); }
-});
+}));
 
 // Corteza: vetas verticales oscuras
 export const bark = () => photoTex('bark', 'corteza', { meters: 1 }, 64, 128, (g, w, h) => {
@@ -390,7 +413,7 @@ export const rockDetail = () => { const t = photoTex('rockD', 'roca', { grey: 0.
 }, { color: false }); t.anisotropy = 4; return t; };
 
 // Tablas horizontales de una pared de madera (cinco por metro), con juntas y vetas
-export const siding = () => photoTex('siding', 'tablas', { meters: 1 }, 256, 256, (g, w, h) => {
+export const siding = () => kindOf('boards', photoTex('siding', 'tablas', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(12), rows = 5, rh = h / rows;
   for (let k = 0; k < rows; k++) {
     const y = k * rh;
@@ -400,10 +423,10 @@ export const siding = () => photoTex('siding', 'tablas', { meters: 1 }, 256, 256
     g.fillStyle = 'rgba(255,225,180,.14)'; g.fillRect(0, y, w, 2);
     if (r() < 0.6) { g.fillStyle = 'rgba(40,22,10,.6)'; g.fillRect(Math.floor(r() * w), y, 2, rh); }
   }
-});
+}));
 
 // Losas de piedra para el suelo (cuatro por metro, a tresbolillo)
-export const flagstone = () => photoTex('flag', 'losa', { meters: 1 }, 256, 256, (g, w, h) => {
+export const flagstone = () => kindOf('flag', photoTex('flag', 'losa', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(13), n = 4, s = w / n;
   g.fillStyle = '#5e5850'; g.fillRect(0, 0, w, h);
   for (let j = 0; j < n; j++) for (let i = -1; i < n; i++) {
@@ -412,10 +435,10 @@ export const flagstone = () => photoTex('flag', 'losa', { meters: 1 }, 256, 256,
     g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 4, y + 4, s - 10, 3);
   }
   speckle(g, w, h, r, '#9a958a', 1200, 1, 0.3);
-});
+}));
 
 // Grava del camino: piedrecitas sobre tierra
-export const gravel = () => photoTex('gravel', 'grava', { meters: 1 }, 256, 256, (g, w, h) => {
+export const gravel = () => kindOf('gravel', photoTex('gravel', 'grava', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(14);
   g.fillStyle = '#b8a07a'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 900; i++) {
@@ -424,10 +447,10 @@ export const gravel = () => photoTex('gravel', 'grava', { meters: 1 }, 256, 256,
     g.beginPath(); g.ellipse(x, y, s, s * 0.7, r() * 3, 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(40,30,20,.25)'; g.beginPath(); g.ellipse(x + 1, y + 1.5, s, s * 0.5, 0, 0, Math.PI); g.fill();
   }
-});
+}));
 
 // Paja de un tejado: manojos en filas, cuesta abajo
-export const thatch = () => photoTex('thatch', 'paja', { meters: 1 }, 256, 256, (g, w, h) => {
+export const thatch = () => kindOf('thatch', photoTex('thatch', 'paja', { meters: 1 }, 256, 256, (g, w, h) => {
   const r = rng(15);
   g.fillStyle = '#b8903e'; g.fillRect(0, 0, w, h);
   for (let row = 0; row < 4; row++) {
@@ -435,7 +458,7 @@ export const thatch = () => photoTex('thatch', 'paja', { meters: 1 }, 256, 256, 
     for (let i = 0; i < 500; i++) { const x = r() * w, y = y0 + r() * (h / 4); g.strokeStyle = hex(['#d8b060', '#c49a48', '#e8c878', '#a88438'][Math.floor(r() * 4)], (r() - 0.5) * 0.2); g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y + 10 + r() * 14); g.stroke(); }
     g.fillStyle = 'rgba(60,40,10,.35)'; g.fillRect(0, y0 + h / 4 - 4, w, 4);
   }
-});
+}));
 
 // Tierra labrada: surcos oscuros y húmedos
 export const furrows = () => once('furrows', () => make(128, 128, (g, w, h) => {

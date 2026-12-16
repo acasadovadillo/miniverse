@@ -36,9 +36,10 @@ let BOAT = null;   // (el modelo de la barca, para las amarradas)
 // copy them through JSON)
 const BOATS = {}, boatOf = k => (!k ? (BOAT ||= boatModel()) : (BOATS[k] ||= (() => { const b = boatRig(boatModel(), k); delete b.userData.rigs; return b; })()));
 const UNLIT = { shade: 'cloth', lamp: 'white', ember: 'soot', glow: 'soot', crystal: 'crystal' };
-import { tintMats, tintOf } from './tints.js';
+import { tintMats, tintOf, grainOf } from './tints.js';
 import { wearKind, wearTwin, LOOK, WORN } from './wear3d.js';
 import { AO_ON, bakeFoot, bakeCover } from './ao3d.js';
+import { SURF_ON } from './surface3d.js';
 import { Seabed } from './seabed3d.js';
 import { TrapsView } from './traps3d.js';
 import { Site3D } from './site3d.js';
@@ -288,7 +289,7 @@ export class World3D {
     const emitFor = region => (key, side) => {
       const tint = tintOf(key), bucket = tint ? tint[0] : key, k = `${region && side && side !== 'free' && side !== 'floor' ? region + '|' + side : ''}#${bucket}`;
       let b = sinks.get(k);
-      if (!b) sinks.set(k, (b = new Builder()));
+      if (!b) { sinks.set(k, (b = new Builder())); b.grain = grainOf(bucket); }
       if (b.liftNow !== LIFT) { (b.marks ||= []).push([b.pos.length, LIFT]); b.liftNow = LIFT; }
       return b.tint(tint ? tint[1] : null).wear(WEAR && wearKind(bucket) !== undefined ? WEAR : 0);
     };
@@ -352,9 +353,10 @@ export class World3D {
       if (kind === 'post') B.box(tx + 0.36, g0, ty + 0.36, tx + 0.64, L, ty + 0.64, { s: 0.6 }); else B.box(tx, g0, ty, tx + 1, L, ty + 1, { s: 0.6 });
     }
     this.flowers(extras, '', group);
+    const roofed = SURF_ON && scene.roofAt ? (x, y) => !!scene.roofAt(x, y) : null;   // (what the rain does not reach: surface3d.js)
     for (const [k, B] of sinks) {
       if (B.empty) continue;
-      if (AO_ON) bakeFoot(k.slice(k.indexOf('#') + 1), B);   // (baked occlusion, its height over its own floor first: ao3d.js)
+      if (AO_ON) bakeFoot(k.slice(k.indexOf('#') + 1), B, roofed);   // (baked occlusion, its height over its own floor first: ao3d.js)
       if (B.marks) for (let m = 0; m < B.marks.length; m++) {   // (cada casilla, a su altura)
         const [from, lift] = B.marks[m], to = m + 1 < B.marks.length ? B.marks[m + 1][0] : B.pos.length;
         if (lift) for (let i = from + 1; i < to; i += 3) B.pos[i] += lift;

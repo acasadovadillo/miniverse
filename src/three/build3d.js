@@ -8,7 +8,7 @@
 // zócalo de piedra y, en los de entramado, postes, vigas y riostras. Cada tramo va en el grupo de su lado de
 // fuera (n, s, e, o w), para poder quitar las paredes que tapan la vista cuando el jugador está dentro.
 import * as THREE from 'three';
-import { Builder, mat, sameClamp } from './geo.js';
+import { Builder, mat, sameClamp, grainShift } from './geo.js';
 import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, thatch, artwork } from './textures.js';
 import { PIECES, parsePlaced, fenceReach, fenceJoins, fenceRailJoins, gatePair, POST_HALF, pipeSides, PIPE, PIPE_SIDES } from '../pieces.js';
 import { front } from '../art/stations.js';
@@ -22,6 +22,7 @@ import { paneMaterial, ironMaterial, glassWall, glassDoorway, glassLeaf, GlassRo
 import { UP_H, UP_SLAB, RAIL_H } from '../world/storey.js';
 import { puddleFloor } from './terrain.js';
 import { apagada } from '../opciones.js';
+import { SURF_ON } from './surface3d.js';
 
 // The puddles (src/puddles.js, switch ?charcos=0): a gravel path out in the open ('camino' with no roof over it: the villages'
 // streets and plots) shows them as the open ground does, with its own material, floor_camino_wet; with the switch off, none
@@ -365,12 +366,14 @@ export function beamGeo(B, p0, p1, b, n, w, d) {
   const a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...a), h = w / 2;
   if (L < 1e-4) return;
   const an = a.map(v => v / L);
+  const o = B.grain ? grainShift(p0[0] + n[0], p0[1], p0[2] + n[2], an[0], an[1], an[2]) : [0, 0], at = B.uv.length;   // (each beam its own part of the wood)
   const A0 = V(p0, -h, d), A1 = V(p0, h, d), B0 = V(p1, -h, d), B1 = V(p1, h, d), C0 = V(p0, -h, 0), C1 = V(p0, h, 0), D0 = V(p1, -h, 0), D1 = V(p1, h, 0);
   B.quadN(A0, B0, B1, A1, n, [[0, 0], [L, 0], [L, w], [0, w]]);
   B.quadN(C1, A1, B1, D1, b, [[0, 0], [0, d], [L, d], [L, 0]]);
   B.quadN(D0, B0, A0, C0, b.map(v => -v), [[L, 0], [L, d], [0, d], [0, 0]]);
   B.quadN(D1, B1, B0, D0, an, [[0, 0], [0, d], [w, d], [w, 0]]);
   B.quadN(C0, A0, A1, C1, an.map(v => -v), [[0, 0], [0, d], [w, d], [w, 0]]);
+  if (B.grain) for (let i = at; i < B.uv.length; i += 2) { B.uv[i] += o[0]; B.uv[i + 1] += o[1]; }
 }
 
 // ---------- puertas ----------
@@ -423,6 +426,7 @@ export function doorTile(scene, tx, ty, emit, extras) {
 export function doorLeaf(d, mats) {
   if (d.bars) return cellDoorLeaf(d, mats);
   const lw = d.width, leaf = new Builder().wear(d.wear || 0), bars = new Builder().wear(d.wear || 0);
+  leaf.grain = bars.grain = SURF_ON;
   if (d.glass) {
     const g = glassLeaf(d, mats, DOOR.y1 - 0.04), along = d.X ? [1, 0] : [0, 1], out = d.X ? [0, d.swing] : [d.swing, 0], beta = 1.95;
     g.position.set(...d.hinge);

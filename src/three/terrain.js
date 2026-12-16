@@ -13,7 +13,7 @@ import { CHUNK } from '../world/gen.js';
 import * as village from '../world/village.js';
 import { BLOCK, PX, groundSmooth, blockHeights, blockNormals, edgeAt, blockColors, paintPixels } from '../world/ground.js';
 import { grassDetail, soilDetail, rockDetail, meanOf } from './textures.js';
-import { mat } from './geo.js';
+import { matBare as mat } from './geo.js';
 import { PAL, SUELO_V2 } from '../arte.js';
 import { ContactField, injectContact, contactKey, contactIn, CONTACT_UV, LITTER } from './contact3d.js';
 import { UNDER } from '../world/undergrowth.js';

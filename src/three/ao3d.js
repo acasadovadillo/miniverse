@@ -20,6 +20,7 @@ const FOOT = 0.7, FOOT_H = 1.1, DOWN_K = 0.72, COVER_MIN = 0.58, COVER_NEAR = 0.
 // overhangs it); reused for every chunk
 const CELL = 0.25, GRID = 160, NO = 1e9;
 const COVER = new Float32Array(GRID * GRID);
+let TX = NaN, TZ = NaN, TOPEN = true;   // (the last tile asked about: is it out in the open?)
 // (materials whose look must not change: glass and panes are see-through)
 const SKIP = new Set(['glass', 'pane']);
 
@@ -28,7 +29,7 @@ const SKIP = new Set(['glass', 'pane']);
 if (AO_ON) {
   const C = THREE.ShaderChunk;
   C.color_pars_vertex += '\nattribute vec2 aBakeAO;\nvarying float vBakeAO;';
-  C.color_vertex += '\nvBakeAO = aBakeAO.y > 0.5 ? aBakeAO.x : 1.0;';
+  C.color_vertex += '\nvBakeAO = abs(aBakeAO.y) > 0.5 ? aBakeAO.x : 1.0;';
   C.color_pars_fragment += '\nvarying float vBakeAO;';
   C.aomap_fragment += `
   reflectedLight.indirectDiffuse *= vBakeAO;
@@ -39,8 +40,10 @@ if (AO_ON) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // First step, before each piece is lifted to its floor (its y is then its height over that floor): the foot and what
-// looks down. B.ao gets two values per vertex (how lit, and 1: it is there)
-export function bakeFoot(key, B) {
+// looks down. B.ao gets two values per vertex: how lit, and where it is (surface3d.js): 1 and its height over that floor,
+// below zero if it is under a roof (roofed: (tx, ty) → is there one; asked just in front of each triangle, so the outside
+// of a wall, which has a roof over it, is out in the open). It never reads between -1 and 1: that is, it is not there
+export function bakeFoot(key, B, roofed = null) {
   if (!AO_ON || B.empty || SKIP.has(key)) return;
   const P = B.pos, N = B.nor, n = P.length / 3, ao = new Array(n * 2);
   for (let i = 0; i < n; i++) {
@@ -48,7 +51,17 @@ export function bakeFoot(key, B) {
     let k = 1;
     if (ny < -0.4) k = DOWN_K;
     else if (ny < 0.7) { const y = P[i * 3 + 1]; if (y > -0.05 && y < FOOT_H) k = FOOT + (1 - FOOT) * smooth(0, FOOT_H, y); }
-    ao[i * 2] = k; ao[i * 2 + 1] = 1;
+    ao[i * 2] = k; ao[i * 2 + 1] = 1 + Math.max(0, P[i * 3 + 1]);
+  }
+  if (roofed) {
+    const I = B.idx;
+    TX = NaN;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const tx = Math.floor((P[a] + P[b] + P[c]) / 3 + N[a] * 0.45), tz = Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 + N[a + 2] * 0.45);
+      if (tx !== TX || tz !== TZ) { TX = tx; TZ = tz; TOPEN = !roofed(tx, tz); }
+      if (!TOPEN) for (let k = 0; k < 3; k++) { const v = I[t + k] * 2 + 1; if (ao[v] > 0) ao[v] = -ao[v]; }
+    }
   }
   B.ao = ao;
 }
