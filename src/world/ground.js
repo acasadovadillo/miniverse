@@ -224,7 +224,7 @@ export function blockNormals(H, edge, n, out = new Float32Array(n * n * 3)) {
 // (2: the deep sea and the big lakes for diving, deepOf; its noise is a constant outside any function text)
 // (4: the rivers, each with the level of its water: rivers.js)
 // (3: the village built from day one, its land with the annexes of its sites: village.js inBounds)
-export const RELIEF_V = 4;
+export const RELIEF_V = 5;
 export function groundTag(gen) {
   let h = 2166136261;
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), mix = v => { h = Math.imul(h ^ v, 16777619); };
