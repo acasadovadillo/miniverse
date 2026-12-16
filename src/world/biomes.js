@@ -1,7 +1,5 @@
-// Clima y biomas. Cada punto del mundo tiene temperatura, humedad, "continentalidad" (tierra o mar),
-// ríos, lagos, roca y charcas, todos a partir de ruido con la semilla (que da vueltas enteras al planeta). Con eso
-// se decide el bioma. Lejos del pueblo, la latitud: más calor hacia el ecuador, más frío hacia los polos y, cerca
-// de ellos, casquetes de hielo (sobre la tierra y sobre el mar).
+// Biomes. Temperature, sea or land, and the height of the ground come from the real Earth (earth.js: ETOPO 2022 and Natural Earth,
+// with the game's small hills); moisture, rock, ponds and the small detail, from noise with the seed. From them, the biome.
 import { smoothstep, rgbOf } from '../util.js';
 import { WATER_Y } from './planet.js';
 import { climate, deepOf } from './earth.js';
