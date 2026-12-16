@@ -277,8 +277,9 @@ export class Actors {
       let m = this.models.get(e);
       // (el jugador y los demás jugadores, con la ropa que llevan: si se ponen o se quitan algo, se rehace su persona; si solo
       // cambia la mochila, no: se pone o se quita en la que hay, ver pose)
+      // (and a neighbour or a child dressed up for a feast: e.feast, costumes.js)
       const look = e === p ? game.appearance() : e.look;
-      if (m && (e === p || e.remote) && m.look !== look) { if (m.kind === 'person' && look && m.look && bodyKey(m.look) === bodyKey(look)) { m.look = look; m.nextLook = null; } else if (this.mhKeep(m, e, look, e === p)) { /* (its new MakeHuman shape is being made: the one there is stays) */ } else if (this.later(m, e, look)) { /* (the one there is stays meanwhile) */ } else { this.drop(e, m); m = null; } }
+      if (m && (e === p || e.remote || e.feast !== undefined) && m.look !== look) { if (m.kind === 'person' && look && m.look && bodyKey(m.look) === bodyKey(look)) { m.look = look; m.nextLook = null; } else if (this.mhKeep(m, e, look, e === p)) { /* (its new MakeHuman shape is being made: the one there is stays) */ } else if (this.later(m, e, look)) { /* (the one there is stays meanwhile) */ } else { this.drop(e, m); m = null; } }
       else if (m?.nextLook) m.nextLook = null;
       if (m?.kind === 'animal' && !this.sameAnimal(m, e)) { this.drop(e, m); m = null; }
       if (!m) {
@@ -531,7 +532,7 @@ export class Actors {
   // the body there is stays until the new shape is made, a few ms a frame (runJobs), with no stumble
   mhKeep(m, e, look, mine) {
     if (m.kind !== 'person' || !m.person?.mhb || !look) return false;
-    const mh = mhOfLook(look, false);
+    const mh = mhOfLook(look, false, !!e.kid);
     if (!mh || requestShape(look, mh, 0)) return false;
     if (mine && this.rushing > 0) return false;   // (a hidden moment: at once)
     return true;

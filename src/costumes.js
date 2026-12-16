@@ -38,6 +38,7 @@ const WEARER = {
 // (the colours of the same few when another costume is worn than one's own)
 const DYE = { costume_animal: ['#a8592c', '#6e665c', '#5a4030'], costume_scarecrow: ['#8a5a3c', '#5e6a4a', '#6a5a78'], costume_pumpkin: ['#c8691e', '#b8741e'] };
 const KIDS = ['costume_ghost', 'costume_animal', 'costume_pumpkin', 'costume_pirate', 'costume_skeleton', 'costume_witch', 'costume_scarecrow', 'costume_vampire'];
+const HIDDEN = new Set(['torn', 'underwear', 'barefoot', 'new_clothes']);   // (remarks.js: of the clothes under a costume)
 const hash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
 // The feast everybody is dressed up for now (an id of festivals.js), or null
@@ -89,7 +90,10 @@ export class Costumes {
   // What a neighbour may say of how you are dressed up (REMARKS ids, remarks.js)
   conditions(out) {
     const id = this.game.inv?.equip?.costume?.id;
-    if (id && COSTUMES.includes(id)) out.push(this.day ? id : 'costume_late');
+    if (!id || !COSTUMES.includes(id)) return;
+    // (what it covers is not seen; the animal's mask goes with one's own clothes)
+    if (id !== 'costume_animal') for (let i = out.length - 1; i >= 0; i--) if (HIDDEN.has(out[i])) out.splice(i, 1);
+    out.push(this.day ? id : 'costume_late');
   }
   // A neighbour of their own costume, now and then, as you start to talk (neighbors.js greeting): a line, or null
   lineOf(id) {

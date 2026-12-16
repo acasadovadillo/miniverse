@@ -350,10 +350,11 @@ function drape(D, H, A, { top, hem, ease = 0.1, flare = 0, fold = 0.1, foldK = 7
     let r = crown ? 0.02 : 0;
     for (let y = t; y > h; y -= ST) {
       // (a fold's mouth, a little above: the widest of what is near under it)
-      const body = y > H.hi ? 0 : H.at(a, y) + ease;
+      // (and a centimetre lower: on a shoulder or the crown, which lie almost flat, the measure of one height falls short)
+      const body = y - 0.1 > H.hi ? 0 : Math.max(H.at(a, Math.min(y, H.hi)), H.at(a, y - 0.1)) + ease;
       const drop = clamp((t - y) / (t - h), 0, 1);
       r = Math.max(body, Math.min(r, body + 2.6)) + ST * flare * drop;
-      if (crown) { const d = t - y; if (d < 0.55) r = Math.min(r, 0.02 + 1.3 * Math.sqrt(1.8 * d)); }   // (round over the crown)
+      if (crown) { const d = t - y; if (d < 0.55) r = Math.min(r, Math.max(body, 0.02 + 1.3 * Math.sqrt(1.8 * d))); if (!d) r = 0.02; }   // (round over the crown)
       pts.push([r, y]);
     }
     pts.push([r, h]);
@@ -416,6 +417,11 @@ function drape(D, H, A, { top, hem, ease = 0.1, flare = 0, fold = 0.1, foldK = 7
   }
   return { B, rings, cols, at };
 }
+// (two lots of bones, one after the other)
+function joinSkin(a, W) {
+  const b = top4(W), j = (p, q, T) => { const r = new T(p.length + q.length); r.set(p); r.set(q, p.length); return r; };
+  return { idx: j(a.idx, b.idx, Uint8Array), w: j(a.w, b.w, Float32Array) };
+}
 function top4(W) {
   const idx = new Uint8Array(W.length * 4), w = new Float32Array(W.length * 4);
   W.forEach((o, i) => {
@@ -425,6 +431,19 @@ function top4(W) {
     for (let j = 0; j < 4; j++) w[i * 4 + j] /= sum;
   });
   return { idx, w };
+}
+// The clothes under a drape, where they stand through it (a seam on a shoulder): in under it. A: its columns; room: dm
+function under(S, H, A, fitted, room) {
+  const a0 = A[0], a1 = A[A.length - 1], st = (a1 - a0) / (A.length - 1);
+  for (const f of fitted) if (f.kind === 'garment') for (let i = 0; i < f.v.length; i += 3) {
+    const x = f.v[i], y = f.v[i + 1], z = f.v[i + 2] - H.cz, r = Math.hypot(x, z);
+    let a = Math.atan2(x, z); if (a < a0) a += TAU;
+    if (a < a0 || a > a1) continue;
+    const c = Math.round((a - a0) / st), p = S.cols[c];
+    if (y > p[0][1] + 0.1 || y < p[p.length - 1][1] + 0.1) continue;
+    const most = S.at(c, y) - room;
+    if (r > most && r - most < 0.7 && most > 0.3) { f.v[i] = x * most / r; f.v[i + 2] = H.cz + z * most / r; }
+  }
 }
 const round = (n, a0 = -Math.PI, a1 = Math.PI) => Array.from({ length: n }, (_, k) => a0 + (a1 - a0) * k / n);
 const arc = (n, a0, a1) => Array.from({ length: n + 1 }, (_, k) => a0 + (a1 - a0) * k / n);
@@ -615,14 +634,28 @@ export function costumePieces(D, v, fitted, look, joints) {
   } else if (id === 'costume_witch') {
     // (an old shawl over the shoulders, its ends crossed in front, ragged at its edge)
     const H = hull(D, v, fitted, cz, true), elbow = J ? J('foreL')[1] : lerp(hips[1], F.neckY, 0.35);
-    const S = drape(D, H, arc(44, -2.98, 2.98).map(a => a + Math.PI), { top: a => F.neckY + (-0.05 - 0.25 * Math.cos(a)) * k, hem: a => elbow + (0.9 - 0.55 * Math.cos(a + Math.PI) ** 2 * (Math.cos(a) < 0 ? 1 : -0.4) + 0.14 * wave(a, 17, 0) + 0.1 * wave(a, 29, 2)) * k, ease: 0.1 * k, fold: 0.14 * k, foldK: 9, rows: 13, neckY: F.neckY, headY: F.neckY, flare: 0.05, taut: 0.2 });
+    const A = arc(44, -2.98, 2.98).map(a => a + Math.PI), S = drape(D, H, A, { top: a => F.neckY + (-0.05 - 0.25 * Math.cos(a)) * k, hem: a => elbow + (0.9 - 0.55 * Math.cos(a + Math.PI) ** 2 * (Math.cos(a) < 0 ? 1 : -0.4) + 0.14 * wave(a, 17, 0) + 0.1 * wave(a, 29, 2)) * k, ease: 0.1 * k, fold: 0.14 * k, foldK: 9, rows: 13, neckY: F.neckY, headY: F.neckY, flare: 0.05, taut: 0.2 });
     put(S.B, 'drape_shawl', 'drape', { c1: '#4b3a5c', c2: '#2e2438' });
+    under(S, H, A, fitted, 0.06);
+    // (a cord for a belt, tied in front: the tunic's leather one is left out, looks.js)
+    const T = hull(D, v, fitted, cz, false), y0 = hips[1] + 1.1 * k, C = drape(D, T, round(40), { top: () => y0 + 0.09 * k, hem: a => y0 - 0.09 * k - 0.05 * Math.cos(a) * k, ease: 0.1 * k, fold: 0, rows: 4, closed: true, neckY: 99, taut: 0.3 });
+    const R = T.at(0, y0) + 0.12 * k, n0 = C.B.p.length / 3;
+    for (const [x, l] of [[-0.12, 2.3], [0.1, 1.9]]) {
+      const e = [];
+      for (let q = 0; q <= 8; q++) { const t = q / 8, w = (q === 7 ? 0.085 : 0.045) * k, y = y0 - l * k * t, z = cz + Math.max(R, T.at(0, y) + 0.12 * k); e.push([[-w, 0], [0, w], [w, 0]].map(([dx, dz]) => C.B.vert([x * k * (0.3 + t) + dx, y, z + dz], dx * 0.1, t * 0.2, 0))); }
+      for (let q = 0; q < 8; q++) for (let j = 0; j < 2; j++) C.B.ix.push(e[q][j], e[q + 1][j], e[q][j + 1], e[q][j + 1], e[q + 1][j], e[q + 1][j + 1]);
+    }
+    C.B.blob([0, y0, cz + R + 0.04 * k], [0.13 * k, 0, 0], [0, 0.1 * k, 0], [0, 0, 0.1 * k], 0, 6, 10);
+    C.B.sk = joinSkin(C.B.sk, Array.from({ length: C.B.p.length / 3 - n0 }, () => { const o = new Float32Array(BONES.length); o[0] = 1; return o; }));
+    put(C.B, 'drape_cord', 'drape', { c1: '#8a7450', c2: '#8a7450' });
   } else if (id === 'costume_vampire') {
     // (a cape to the calves, with a stiff collar up by the ears, black outside and lined in the waistcoat's red)
     const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.5), A = arc(40, 1.02, TAU - 1.02), up = a => 0.5 + 0.5 * ss(3.0, 1.2, Math.abs(Math.PI - a) < 0.5 ? 2.2 : Math.min(a, TAU - a));
     const o = { top: a => F.neckY + (0.08 - 0.28 * Math.cos(a)) * k, hem: a => hem0 + 0.08 * wave(a, 3, 0), ease: 0.14 * k, flare: 0.06, fold: 0.34 * k, foldK: 8, rows: 26, neckY: F.neckY, headY: F.neckY, taut: 0.25, seed: 1.2, rise: [[0.1 * k, 0.28 * k, up], [0.24 * k, 0.62 * k, up], [0.46 * k, 0.95 * k, up]] };
-    put(drape(D, H, A, o).B, 'drape_cape', 'drape', { c1: '#17151a', c2: dye });
+    const S = drape(D, H, A, o);
+    put(S.B, 'drape_cape', 'drape', { c1: '#17151a', c2: dye });
     put(drape(D, H, A, { ...o, inset: 0.07, part: 1 }).B, 'drape_lining', 'drape', { c1: dye, c2: dye });
+    under(S, H, A, fitted, 0.14);
   } else if (id === 'costume_pirate') {
     const H = hull(D, v, fitted, cz, false), y0 = hips[1] + 0.95 * k, rnd = seeded(4);
     // (a sash wound twice round the waist, its ends on the left hip)
@@ -634,8 +667,7 @@ export function costumePieces(D, v, fitted, look, joints) {
       for (let q = 0; q <= 8; q++) { const t = q / 8, y = y0 - 0.1 * k - l * k * t, R = Math.max(H.at(a, y), H.at(a, y0)) + 0.26 * k + 0.05 * Math.sin(t * 5); e.push([-1, 0, 1].map(s => { const b = a + s * w * (0.35 + 0.65 * Math.min(1, t * 2.5)) / 2.2; return S.B.vert([Math.sin(b) * (R + (s ? 0 : 0.06)), y + 0.05 * s * t, cz + Math.cos(b) * (R + (s ? 0 : 0.06))], s * 0.015, t * 0.2, 0, Math.min((1 - Math.abs(s)) * 30, (1 - t) * 100)); })); for (let s = 0; s < 3; s++) { const o = new Float32Array(BONES.length), m = 0.45 * t; o[0] = 1 - m; o[BONES.indexOf('legL')] = m; W.push(o); } }
       for (let q = 0; q < 8; q++) for (let s = 0; s < 2; s++) S.B.ix.push(e[q][s], e[q + 1][s], e[q][s + 1], e[q][s + 1], e[q + 1][s], e[q + 1][s + 1]);
     }
-    const more = top4(W), j = (a, b, T) => { const r = new T(a.length + b.length); r.set(a); r.set(b, a.length); return r; };
-    S.B.sk = { idx: j(old.idx, more.idx, Uint8Array), w: j(old.w, more.w, Float32Array) };
+    S.B.sk = joinSkin(old, W);
     put(S.B, 'drape_sash', 'drape', { c1: dye, c2: dye });
     // (the patch over the left eye, of black cloth, and its cord)
     const B = new Piece(), a0 = F.eyeA * 1.06, R0 = Math.max(F.at(a0, F.eyeY), F.at(a0, F.eyeY + 0.25 * k) - 0.02) + 0.06, rings = [];

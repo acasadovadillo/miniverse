@@ -11399,6 +11399,22 @@ async function soloTests(game) {
       B.heat = 0.05; check(!has('overdressed'), 'a coat at heat 0.05 is overdressed');
     } finally { backWear(k); bodyBase(); }
   });
+  // The feasts' costumes (costumes.js): worn over the clothes, drawn, remarked; the neighbours' by the day, taken off after
+  await test('costumes (english): the day, yours and theirs', async () => {
+    const k = keepWear(), M = await import('./costumes.js'), C = game.costumes, F = await import('./festivals.js'), at = (m, d, h) => Date.UTC(2026, m - 1, d, h);
+    try {
+      F.forceFestival(null);
+      for (const [ms, want] of [[at(10, 31, 9), null], [at(10, 31, 12), 'costume'], [at(11, 1, 3), 'costume'], [at(11, 1, 6), null], [at(9, 30, 20), 'harvest'], [at(1, 5, 20), 'lights'], [at(7, 1, 20), null]]) check(M.dressingUp(ms) === want, `${new Date(ms).toISOString()}: ${M.dressingUp(ms)}`);
+      for (const id of M.COSTUMES) check(ITEMS[id]?.wear === 'costume' && RECIPES.some(r => r.out === id || r.id === id) && t(`item.${id}`) !== `item.${id}`, `${id} cannot be made`);
+      check(M.costumeOf('ramiro', 'costume') === null && M.costumeOf('lia', 'costume').id === 'costume_ghost', 'who wears what');
+      const I = inv(); I.equip = { torso: { id: 'camisa', color: '#3a5ab8', tear: 90 }, costume: { id: 'costume_pirate', color: '#8c2c28' } }; I.changed();
+      check(game.appearance().wear.costume?.id === 'costume_pirate', 'the costume is not in the look');
+      const e = { id: 'lia', x: 0, y: 0, hidden: true, look: game.neighbors.people.find(n => n.id === 'lia')?.look || {} }, was = e.look;
+      C.dress(e, 'lia', 'costume', false); check(e.look.wear.costume.id === 'costume_ghost', 'not dressed up');
+      C.dress(e, 'lia', null, false); check(e.look === was && e.plainLook === null, 'not taken off');
+      const out = ['torn']; C.conditions(out); check(out.length === 1 && out[0].startsWith('costume_'), `remarks: ${out}`);
+    } finally { F.forceFestival(null); backWear(k); }
+  });
   await test('clothes (english): outer slot backward', async () => {
     const k = keepWear();
     try {
