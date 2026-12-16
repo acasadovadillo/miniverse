@@ -16,6 +16,7 @@ import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { FarEarth } from './three/earthfar.js';
 import { EarthGlobe } from './three/earthglobe.js';
+import { ensureMh } from './ui/creatornew.js';
 
 const nothing = () => Promise.resolve({ local: false, remote: null });
 
@@ -39,6 +40,10 @@ export function startTrial(game, menus) {
   if (first) first.before(tag); else document.body.append(tag);
   // (no snow on this coast: the winter looks as the end of the autumn. The sun keeps its own hours)
   Object.defineProperty(game.days, 'season', { get() { return Math.min(2, seasonOf(this.realDay).season); }, configurable: true });
+  // (nor out of the sky: the snow and the sleet of the calendar's winter, and of the hills in late autumn, are rain)
+  const days = game.days, M = days.more, rain = f => (...a) => { const w = f(...a); return w === 'nieve' || w === 'aguanieve' ? 'lluvia' : w; };
+  days.weatherFor = rain(days.weatherFor.bind(days));
+  if (M) M.shape = rain(M.shape.bind(M));
   game.map.game = game;   // (game.js says so in its first frame)
   game.map.globe = new EarthGlobe(game.map);   // (past the map's widest step, the real Earth from space)
   game.farEarth = new FarEarth(game.view3d);   // (the hills and the sea far off)
@@ -55,5 +60,8 @@ export function startTrial(game, menus) {
     }
     around();
   };
-  menus.walk({ player: { name: t('earth.walker'), look: { ...LOOK } }, mapAll: 1, retouch: 1 }, () => hud.toast(t('earth.welcome')));
+  // (a face and an age of her own, as the creator gives them: without them she was given a grey-haired one)
+  const look = { ...LOOK };
+  ensureMh(look).macro.years = 30; ensureMh(look);
+  menus.walk({ player: { name: t('earth.walker'), look }, mapAll: 1, retouch: 1 }, () => hud.toast(t('earth.welcome')));
 }

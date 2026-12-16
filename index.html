@@ -1668,7 +1668,8 @@
       const fresh = last === V ? [] : files.filter(f => f.startsWith(base)).map(f => fetch(f, { cache: 'reload' }).catch(() => null));
       Promise.all(fresh).then(() => import('./src/main.js')).then(() => {
         const code = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(base) && /\.js$/.test(u));
-        try { localStorage.setItem(K, V); localStorage.setItem(K + ':files', JSON.stringify([...new Set(code)])); } catch {}
+        // (not with the trial walk on the Earth, ?tierra=1, src/earthtrial.js: it writes nothing of the game's, and its list of files is another)
+        if (!/[?&](tierra|earth)=1(&|$)/.test(location.search)) try { localStorage.setItem(K, V); localStorage.setItem(K + ':files', JSON.stringify([...new Set(code)])); } catch {}
         try { sessionStorage.removeItem(RETRY); } catch {}
       }, e => {
         console.error(e);
