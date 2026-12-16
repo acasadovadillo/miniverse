@@ -24,5 +24,5 @@ export function pineFor({ lat, lon, T, M, h, shore, g = 0, r = 0.5 }) {
 }
 export function pineAt(x, y) {
   const c = climate(x, y, WORLD_SEED, tmp), u = wetness(c), h = u > 0 ? 0 : reliefOf(c, u, x, y, WORLD_SEED);
-  return pineFor({ lat: latOf(y), lon: lonOf(x), T: c.Tl, M: c.Ml, h, shore: c.C < 0.6, g: grove(x, y, WORLD_SEED + 1601), r: ihash(Math.floor(x * 3), Math.floor(y * 3), 1602) });
+  return pineFor({ lat: latOf(x, y), lon: lonOf(x, y), T: c.Tl, M: c.Ml, h, shore: c.C < 0.6, g: grove(x, y, WORLD_SEED + 1601), r: ihash(Math.floor(x * 3), Math.floor(y * 3), 1602) });
 }

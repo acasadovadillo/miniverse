@@ -189,7 +189,7 @@ import { RodRest, cleanRr, LEASH, BITE_S, IDLE_S } from './rodrest.js';
 import { seasonOf, madridMs } from './time.js';
 import { seasonC, fieldDay } from './fieldclimate.js';
 import { GROW, seedOf, rateAt, dryingAt } from './cropdata.js';
-import { NORTH, HALF as PHALF, H as PH, nearX, W as PW, distOf, dxOf, lonOf } from './world/planet.js';
+import { NORTH, nearX, distOf, dxOf } from './world/planet.js';
 import * as TV from './world/travel.js';
 import { TravelPlan, hoursAt, along as tvAlong } from './world/travel.js';
 import { MAX as TV_MAX, EVAL as TV_EVAL } from './travellers.js';
@@ -5170,11 +5170,11 @@ async function soloTests(game) {
   }));
   await test('fish (english): local clock', async () => {
     const T = game.days, here = Object.getOwnPropertyDescriptor(T, 'here');
-    Object.defineProperty(T, 'here', { configurable: true, get: () => ({ x: PW / 4, y: NORTH + PH * 0.75 }) });
+    Object.defineProperty(T, 'here', { configurable: true, get: () => ({ x: -20000, y: 5000 }) });
     try {
       const c = FW.here(game, POND.x, POND.y);
-      check(c.season === (T.season + 2) % 4 && c.season === T.localSeason, `south of the equator: ${c.season}, the village's ${T.season}`);
-      check(Math.abs(c.hour - T.localHour) < 0.01 && Math.abs(c.hour - T.hour) > 1, `local hour ${c.hour}, Madrid's ${T.hour}`);
+      check(c.season === T.season && c.season === T.localSeason, `the season there: ${c.season}, the village's ${T.season}`);
+      check(Math.abs(c.hour - T.localHour) < 0.01 && Math.abs(c.hour - T.hour) < 0.01, `local hour ${c.hour}, Madrid's ${T.hour}`);
       check(c.weather === T.weatherHere && c.water === 'estanque' && c.depth > 0.5 && c.tempC >= 1 && c.tempC <= 28 && c.spot >= 0.6 && c.spot <= 1.6, JSON.stringify(c));
     } finally { if (here) Object.defineProperty(T, 'here', here); else delete T.here; }
   });
@@ -6060,7 +6060,7 @@ async function soloTests(game) {
     // (siting in the idle time: 1.5 ms a cell on average)
     check(S.stats.ms / S.stats.cells < 3, `${(S.stats.ms / S.stats.cells).toFixed(2)} ms a cell`);
   });
-  await test('sites (english): deterministic and pure: two instances, any order and a worker agree; at() and the keys; across the seam', async () => {
+  await test('sites (english): deterministic and pure: two instances, any order and a worker agree; at() and the keys', async () => {
     const A = new Sites(WORLD_SEED), B2 = new Sites(WORLD_SEED), id = s => `${s.kind}@${s.x},${s.y},${s.z},${s.key},${s.id}`, say = l => l.map(id).sort().join('|');
     const a = A.near(400, -300, 900); B2.near(-3000, 800, 500); const b = [...B2.near(700, -100, 300), ...B2.near(400, -300, 900)].filter((s, i, l) => l.findIndex(q => q.key === s.key && q.tier === s.tier) === i && far(s, { x: 400, y: -300 }) <= 900);
     check(a.length > 20 && say(a) === say(b), 'two instances do not agree');
@@ -6069,9 +6069,6 @@ async function soloTests(game) {
     const url = URL.createObjectURL(new Blob([`import { Sites } from '${new URL('./world/sites.js', import.meta.url).href}'; onmessage = e => postMessage(new Sites(e.data).near(400, -300, 900).map(s => s.kind + '@' + s.x + ',' + s.y + ',' + s.z + ',' + s.key + ',' + s.id).sort().join('|'));`], { type: 'text/javascript' }));
     const wk = new Worker(url, { type: 'module' });
     try { const said = await new Promise((res, rej) => { wk.onmessage = e => res(e.data); wk.onerror = e => rej(new Error(e.message)); wk.postMessage(WORLD_SEED); setTimeout(() => rej(new Error('the worker does not answer')), 30000); }); check(said === say(a), 'the worker gives others'); } finally { wk.terminate(); URL.revokeObjectURL(url); }
-    // Across the seam (the antipodes): the same sites from both sides, and at() of a chunk by either number
-    const e = A.near(PHALF - 40, 900, 700), f = A.near(-PHALF + 5, 900, 745).filter(s => e.includes(s)); check(e.some(s => s.x < 0) || e.length < 5, 'nothing beyond the seam'); check(e.filter(s => Math.hypot(nearX(s.x, PHALF - 40) - PHALF + 40, s.y - 900) < 650).every(s => f.includes(s)), 'the seam splits them');
-    const q = e[0]; if (q) { const [cx, cy] = q.key.split(',').map(Number); check(A.at(cx + PW / CHUNK, cy)?.key === A.at(cx, cy)?.key, 'another number of the same chunk'); }
   });
   await test('sites (english): terrain fit: towers on high points, lighthouses to the sea, caves under a slope, hamlets low and dry, camps by water, wrecks on a beach', async () => {
     const S = sitesFor(WORLD_SEED), list = [...S.near(...V4, 2500), ...S.near(6000, -2500, 2000)], of = k => list.filter(s => s.kind === k);
@@ -6354,7 +6351,7 @@ async function soloTests(game) {
     check(tiles > 60 && flagged / tiles > 0.97, `${flagged} of ${tiles} tiles with the flag`);
     console.log(`roads: ${carts.length} roads and ${list.length - carts.length} tracks, ${(all / 1000).toFixed(1)} km, ${list.reduce((n, r) => n + r.bridges.length, 0)} bridges (the widest water ${long}), ${fords} fords; lines ${(R.stats.ms / Math.max(1, R.stats.lines)).toFixed(1)} ms each, the worst ${R.stats.worst.toFixed(0)}`);
   });
-  await test('roads (english): pure: two instances, whatever is asked first, and a worker agree to the bit; what the worker hands over is what would be worked out here; across the seam', async () => {
+  await test('roads (english): pure: two instances, whatever is asked first, and a worker agree to the bit; what the worker hands over is what would be worked out here', async () => {
     const say = R => { const o = []; for (let cy = 2; cy <= 24; cy += 2) for (let cx = -4; cx <= 22; cx += 2) { const C = R.inChunk(cx, cy), m = R.mask(cx, cy); o.push(`${cx},${cy}:${C ? [...C.a].join(',') : ''}:${m ? m.join('') : ''}`); } return o.join('|'); };
     const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED), C = new Roads(WORLD_SEED); B2.roadsIn(52, 12); B2.roadsIn(-30, 20); for (const s of B2.sites.near(560, 100, 500, ['torre', 'mina'])) B2.track(s);
     const a = say(A); check(a.length > 2000 && a === say(B2), 'two instances do not agree');
@@ -6365,9 +6362,6 @@ async function soloTests(game) {
       check(list.length > 5 && list.every(([id]) => C.lines.has(id) && seg(C.lines.get(id)) === seg(A.lines.get(id) ?? (id[0] === 't' ? A.track(A.sites.at(...id.slice(1).split(',').map(Number))) : A.line(A.edgesOf(A.node(id.split('>')[0])).find(e => e.id === id))))), 'what it hands over');
       C.mask(8, 10); check(say(C) === a, 'with what came from the worker'); void n0;
     } finally { wk.terminate(); URL.revokeObjectURL(url); }
-    // (the planet's seam: a chunk is the same by either number, and a road that crosses it goes on)
-    const E = new Roads(WORLD_SEED), list = E.mapSegments([PHALF - 900, -400, PHALF + 900, 900]); check(list.length > 0, 'no roads by the seam');
-    for (const q of list) { const r = E.lines.get(q.id); for (let i = 0; i + 1 < r.n; i += 5) { const x = r.pts[i * 2], cx = Math.floor(x / CHUNK), cy = Math.floor(r.pts[i * 2 + 1] / CHUNK), m = E.mask(cx, cy), m2 = E.mask(cx + PW / CHUNK, cy); check(m === m2, 'another number of the same chunk'); if (r.dry[i]) check(E.near(x, r.pts[i * 2 + 1])?.d < 0.6, `the road is not where it is at ${x.toFixed(0)}`); } }
     for (const [id, v] of Object.entries(landmarksOf(WORLD_SEED))) { const S = A.sites; while (!S.hunt()); const h = S.hitos.get(id); check(h && h.id === (typeof v === 'string' ? v : 'puente') && (typeof v === 'string' || JSON.stringify(h.site) === JSON.stringify(v)), `the landmark ${id}: ${JSON.stringify(h)}`); }
   });
   await test('roads (english): those of home, worked out beforehand (homeroads.js), are what would be worked out (else: sh tools/homeroads.sh)', async () => {
@@ -6467,7 +6461,7 @@ async function soloTests(game) {
   // ---------- the travellers of the roads (R7-6: world/travel.js, travellers.js) ----------
   // (the clock of the world at hour h of a road's own day D; with run, it goes on from there as the real one does)
   const tvClock = (ms, run = false) => { const t0 = game.time; Object.defineProperty(game.days, 'now', { configurable: true, get: () => (run ? ms + (game.time - t0) * 1000 : ms) }); };   // (run: with the game's steps, frames)
-  const tvMs = (r, T) => (T - lonOf(r.pts[0]) / 15) * 36e5;
+  const tvMs = (r, T) => T * 36e5;
   const tvFree = () => { delete game.days.now; game.travellers.clear(); game.travellers.camps.clear(); };
   // A traveller of a trade on a road near home, on a stretch of road (k: WALK…), at f of it: { s (slot), q, T (his hour), ms }
   const tvFind = (P, type, { k = TV.WALK, f = 0.5, even = null, long = 60 } = {}) => {
@@ -6552,7 +6546,7 @@ async function soloTests(game) {
       let camp = null;
       for (const s of P0.sites.near(16, 200, 1000, ['campamento'], 'minor')) { const poi = game.places.poiOf(s.key); if (poi?.kind === 'campamento' && !game.places.deserted(poi)) { const D0 = Math.floor(hoursAt(Date.now(), s.x) / 24); for (let d = 0; d < 20 && !camp; d++) if (P0.campNight(s, D0 + d).length) camp = { s, poi, D: D0 + d }; } if (camp) break; }
       check(camp, 'no camp with anybody near home');
-      const { s, poi } = camp, q = P0.campNight(s, camp.D)[0], r = q.slot.r, lon = lonOf(r.pts[0]) / 15, msAt = T0 => (T0 - lon) * 36e5;
+      const { s, poi } = camp, q = P0.campNight(s, camp.D)[0], r = q.slot.r, msAt = T0 => T0 * 36e5;
       // Exactly those nights: for twelve days, someone there at 23:30 if and only if somebody's day ends there
       for (let d = camp.D - 3; d < camp.D + 9; d++) { const n = P0.campNight(s, d), st = P0.campState(s, msAt(d * 24 + 23.5)); check((n.length > 0) === (st === 1), `day ${d}: ${n.length} sleeping, state ${st}`); }
       const look = async (T0, what) => {
@@ -9253,7 +9247,7 @@ async function soloTests(game) {
     } finally { releasePool(); }
   });
 
-  await test('route (english): explored only, seam, poles', async () => {
+  await test('route (english): explored only, the world\'s edge', async () => {
     const wk = routeWorker();
     try {
       // A lake near the village (the same gen for everyone): seen, the way goes round it; not seen, straight across
@@ -9278,13 +9272,10 @@ async function soloTests(game) {
       // Over LIMITS.maxTiles: straight and 'far' at once
       const far = await wk.ask({ from: { x: 21, y: 26 }, to: { x: 21 + RLIMITS.maxTiles + 50, y: 26 } });
       check(!far.ok && far.why === 'far' && far.pts.length === 4, `far: ${far.why}`);
-      // Across the seam: a short way (to.x is brought next to from.x)
-      const seam = await wk.ask({ from: { x: PHALF - 20.5, y: 26 }, to: { x: nearX(-PHALF + 20.5, PHALF - 20.5), y: 26 } });
-      check(seam.len < 60 && seam.pts.every(Number.isFinite), `across the seam: ${seam.len}`);
-      // Next to the north pole: nothing goes beyond it
+      // Next to the edge of the numbers: nothing goes beyond it
       const pole = await wk.ask({ from: { x: 100.5, y: NORTH + 3.5 }, to: { x: 300.5, y: NORTH + 2.5 } });
       let north = Infinity; for (let i = 1; i < pole.pts.length; i += 2) north = Math.min(north, pole.pts[i]);
-      check(north >= NORTH, `beyond the pole: y ${north} < ${NORTH}`);
+      check(north >= NORTH, `beyond the edge: y ${north} < ${NORTH}`);
     } finally { wk.end(); }
     // Masks drawn by a rule (x, y → OVR bits) for the chunks that have any
     const maskBy = f => key => {
@@ -14579,8 +14570,6 @@ async function soloTests(game) {
           p().inside = true; const c2 = own2.call; check(!HS().whistle(own2) && own2.call === c2 && spy.out.includes(t('horse.whistle.inside', { name: own2.name })), 'indoors sends'); p().inside = false;
           // Ridden by someone else
           own2.rider = 'prueba_b'; const c3 = own2.call; check(!HS().whistle(own2) && own2.call === c3, 'a ridden horse is called'); delete own2.rider;
-          // Across the planet seam (level 1, 60 m): 30 m the short way round
-          own2.x = p().x + PW - 30; own2.calling = false; const c4 = own2.call || 0; check(HS().whistle(own2) && own2.call === c4 + 1, 'across the seam it does not hear');
           // The partner's horse comes to the partner (this game), not to its owner
           bea.x = p().x - 20; check(HS().whistle(bea) && bea.callBy === myId() && bea.calling, 'the partner\'s horse is not called');
           unstub(); delete bea.callAt; RN().updateHorse(bea, 0.1, true);
@@ -14935,8 +14924,6 @@ async function soloTests(game) {
         unstub();
         // Someone gets on: the call and the bolt are over
         at(10, 0); a.bolt = [x0 + 5, y0]; a.rider = myId(); RNh.updateHorse(a, 0.1, true); check(!a.calling && !a.bolt && a.callBy === undefined, 'a call goes on under its rider'); a.rider = null;
-        // Across the seam, its x comes back to the planet
-        a.x = PHALF + 2; a.tx = PHALF + 2; a.wait = 5; a.y = y0; RNh.updateHorse(a, 0.1, false); check(a.x < 0 && Math.abs(a.x - (2 - PHALF)) < 1, `x beyond the seam: ${a.x}`);
       });
     } finally { unstub(); }
   });
