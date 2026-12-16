@@ -329,6 +329,7 @@ export function initMenus(game) {
   async function bringMine(solo, land) {
     if (!oursSave(solo.save)) { $('menu-msg').textContent = t('world.bringing'); loading.say(() => t('world.bringing')); await sleep(40); }
     const r = await openSave(solo.save, solo.deltas, { land, keep: () => Profile.keepBefore('account', solo.save, solo.deltas) });
+    $('menu-msg').textContent = '';
     return { save: r.save, deltas: r.deltas };
   }
   // A copy of a game of before the Earth, brought back as another game of LOAD GAME: nothing is written over
@@ -1088,9 +1089,9 @@ export function initMenus(game) {
     setTimeout(async () => {
       if (O.news === null || game.mode !== 'play' || !game.player) return;
       if (game.busy || hud.dialogOpen) { if (tries < 60) tellEarth(tries + 1); return; }
-      const v = O.news, moved = ['player', 'boats', 'vehicles', 'animals', 'things'].filter(k => v[k]).map(k => t(`world.news.${k}`, { n: Number(v[k]) })).join(' ');
+      const v = O.news, n = ['boats', 'vehicles', 'animals', 'things'].reduce((q, k) => q + (Number(v[k]) || 0), 0);
       game.busy = true;
-      try { await hud.ask(t('world.news.title'), [t('world.news.text'), moved, t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
+      try { await hud.ask(t('world.news.title'), [t('world.news.text'), v.player && t('world.news.player'), n && t('world.news.moved', { n }), t('world.news.copy')].filter(Boolean).join(' '), [t('world.news.ok')]); }
       finally { game.busy = false; }
       O.news = null;
       save();

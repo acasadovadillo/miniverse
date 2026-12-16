@@ -23,7 +23,7 @@ import { readPlaces, freeze, extend, kindOf, boxOf, newBox, nearFrozen, gap, FOR
 
 const MARGIN = 10, RIM = 64, RIM_SEA = 96, RIM_K = 3, RIM_MOST = 3000;   // m of old land past what is built; of blending; … by the sea; × the height to climb
 const COVER = 9;                // m from something built to a place for that place to stay
-const PADS_MOST = 6000, PLACES_MOST = 400, SETTLED = 0.97;
+const PADS_MOST = 6000, PLACES_MOST = 3000, SETTLED = 0.97;
 // A chunk's fields that are not somebody's work: what nature had there, and what passes by itself
 const NATURE = ['removed', 'picked', 'frostYear', 'mown', 'opened', 'dived', 'fished', 'firstPick', 'wet', 'moist', 'reaped', 'game', 'cq', 'gut', 'wolf', 'shoo', 'pkt', 'pilfer', 'carcass', 'fed', 'claim', 'idx'];
 const LOOSE = ['boats', 'boatLoad', 'vehicles', 'vehicleBox'];
