@@ -594,11 +594,12 @@ export function costumePieces(D, v, fitted, look, joints) {
   let covers = null;
   if (id === 'costume_ghost') {
     // (a bed sheet over the head, down to the shins; its middle is a little back so that it falls by the face)
-    const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.42), eyeA = Math.atan2(0.31 * k, F.zf - cz), topY = F.top + 0.05;
+    const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.42), eyeA = Math.atan2(0.31 * k, F.zf - cz), topY = F.top + 0.14 * k;
     const U = a => { const q = Math.abs(a), u = q < 2 * eyeA ? q / eyeA * 0.05 : 0.1 + (q - 2 * eyeA) / (Math.PI - 2 * eyeA) * 0.4; return 0.5 + Math.sign(a) * u; };
     const V = y => { const e = (y - F.eyeY) / k; return 1 - (e > 0 ? SHEET_EYE * (1 - Math.min(1, e / 1.2)) : e > -1.6 ? SHEET_EYE + -e / 1.6 * 0.4 : 0.7 + 0.3 * clamp((F.eyeY - 1.6 * k - y) / Math.max(0.1, F.eyeY - 1.6 * k - hem0), 0, 1)); };
     const S = drape(D, H, round(52), { top: () => topY, hem: a => hem0 + 0.22 * wave(a, 2, 0.4) + 0.1 * wave(a, 5, 1), ease: 0.09 * k, flare: 0.05, fold: 0.3 * k, foldK: 8, rows: 38, closed: true, neckY: F.neckY, puv: (a, y) => [U(a), V(y)], taut: 0.5, crown: true });
     put(S.B, 'drape_sheet', 'drape', { paint: kid ? 'ghost_kid' : 'ghost', mode: 2, c1: dye, c2: dye });
+    under(S, H, round(52), fitted, 0.08);
     const col = a => ((Math.round((a + Math.PI) / TAU * 52) % 52) + 52) % 52;
     covers = (x, y, z) => {
       if (y < hem0 + 0.5) return false;
@@ -638,8 +639,8 @@ export function costumePieces(D, v, fitted, look, joints) {
     put(S.B, 'drape_shawl', 'drape', { c1: '#4b3a5c', c2: '#2e2438' });
     under(S, H, A, fitted, 0.06);
     // (a cord for a belt, tied in front: the tunic's leather one is left out, looks.js)
-    const T = hull(D, v, fitted, cz, false), y0 = hips[1] + 1.1 * k, C = drape(D, T, round(40), { top: () => y0 + 0.09 * k, hem: a => y0 - 0.09 * k - 0.05 * Math.cos(a) * k, ease: 0.1 * k, fold: 0, rows: 4, closed: true, neckY: 99, taut: 0.3 });
-    const R = T.at(0, y0) + 0.12 * k, n0 = C.B.p.length / 3;
+    const T = hull(D, v, fitted, cz, false), y0 = hips[1] + 1.1 * k, C = drape(D, T, round(40), { top: () => y0 + 0.09 * k, hem: a => y0 - 0.09 * k - 0.05 * Math.cos(a) * k, ease: 0.19 * k, fold: 0, rows: 4, closed: true, neckY: 99, taut: 0.3 });
+    const R = T.at(0, y0) + 0.2 * k, n0 = C.B.p.length / 3;
     for (const [x, l] of [[-0.12, 2.3], [0.1, 1.9]]) {
       const e = [];
       for (let q = 0; q <= 8; q++) { const t = q / 8, w = (q === 7 ? 0.085 : 0.045) * k, y = y0 - l * k * t, z = cz + Math.max(R, T.at(0, y) + 0.12 * k); e.push([[-w, 0], [0, w], [w, 0]].map(([dx, dz]) => C.B.vert([x * k * (0.3 + t) + dx, y, z + dz], dx * 0.1, t * 0.2, 0))); }
