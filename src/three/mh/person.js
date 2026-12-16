@@ -669,15 +669,15 @@ function tuckIn(D, f, body) {
   for (let i = 0; i < n; i++) {
     const y = rest[i * 3 + 1];
     if ((above && y < above) || (below && y > below)) { (f.hide ||= new Uint8Array(n))[i] = 1; continue; }
-    const boot = !tuck && above > -6 && y < above + 0.9;
+    const boot = !tuck && above > -6 && y < above + 1;
     if (!boot && (!tuck || y > TUCK_Y + 0.85 || Math.abs(rest[i * 3]) > 1.9)) continue;
     if (tuck && y < TUCK_Y + 0.09) (f.hide ||= new Uint8Array(n))[i] = 1;
-    const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3, k = boot ? 1 - ramp(above + 0.1, above + 0.9, y) : 1 - ramp(TUCK_Y + 0.22, TUCK_Y + 0.85, y);
+    const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3, k = boot ? 1 - ramp(above + 0.35, above + 1, y) : 1 - ramp(TUCK_Y + 0.22, TUCK_Y + 0.85, y);
     const ux = body[b] - body[a], uy = body[b + 1] - body[a + 1], uz = body[b + 2] - body[a + 2], wx = body[c] - body[a], wy = body[c + 1] - body[a + 1], wz = body[c + 2] - body[a + 2];
     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, ln = Math.hypot(nx, ny, nz) || 1;
     let out = 0;
     for (let j = 0; j < 3; j++) out += (v[i * 3 + j] - d.w[i * 3] * body[a + j] - d.w[i * 3 + 1] * body[b + j] - d.w[i * 3 + 2] * body[c + j]) * [nx, ny, nz][j] / ln;
-    const take = Math.max(0, out - (boot ? 0.06 : 0.01)) * k;
+    const take = Math.max(0, out - (boot ? 0.03 : 0.01)) * k;
     v[i * 3] -= (nx / ln) * take; v[i * 3 + 1] -= (ny / ln) * take; v[i * 3 + 2] -= (nz / ln) * take;
   }
 }

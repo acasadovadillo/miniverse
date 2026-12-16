@@ -27,7 +27,7 @@ export const hexOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? 
 // (the garments cut by code, wardrobe.js: their cloth and their second colour: buttons, buckles, a zip's teeth)
 const LEG_PIECES = { jeans: { fabric: 'denim', colour2: '#b0723a' }, cargo_trousers: { fabric: 'twill', colour2: '#4a4438' }, shorts: { fabric: 'twill', colour2: '#8a7a5c' }, long_skirt: { colour2: '#6a5238' }, dungarees: { fabric: 'denim', colour2: '#b08a48' } };
 const OUTER_PIECES = { denim_jacket: { fabric: 'denim', colour2: '#b0723a' }, leather_jacket: { leather: true, colour2: '#a8a59c' }, raincoat: { leather: true, fabric: 'wax', colour2: '#4a4a48' }, long_coat: { fabric: 'twill', colour2: '#2e2620' } };
-const BOOT_TOP = -5.45;   // (dm on the base body: their legs go into the boots, and what is in them is not drawn)
+const BOOT_TOP = -5.3;   // (dm on the base body: their legs go into the boots, and what is in them is not drawn)
 export function garmentsOf(look) {
   const W = look.wear || clothesFor(fullLook(look)), out = [];
   const put = (name, it, o = {}) => { const c = hexOf(it?.color) || o.colour || '#8a7a6a'; out.push({ name, colour: c, colour2: o.colour2 || shade(c, 0.72), tear: it?.r || 0, leather: !!o.leather, fleece: !!o.fleece, from: o.from || 0, upto: o.upto || 0, cut: o.cut && (it?.f === 1 || it?.f === -1) ? it.f : 0, fabric: o.fabric || null, tuck: !!o.tuck, above: o.above || 0, below: o.below || 0 }); };

@@ -100,14 +100,17 @@ class Piece {
       if (arm) F[t * 13 + 12] *= -1;
       for (let y = Math.floor(Math.min(a[1], b[1], c[1]) * 4); y <= Math.floor(Math.max(a[1], b[1], c[1]) * 4); y++) { if (!bins.has(y)) bins.set(y, []); bins.get(y).push(t); }
     });
+    // (and for the others, the sleeves' and those about the neck)
     this.S.all = this.S.V.map((_, t) => t);
+    this.S.sleeves = this.S.all.filter(t => F[t * 13 + 12] < 0);
+    this.S.top = this.S.all.filter(t => F[t * 13 + 12] > 0 && F[t * 13 + 10] > 3.6);
     return this;
   }
   // Where the ray from o along d leaves the cloth (the farthest hit, up to far): { p, n, lead }; arms: the sleeves too; side:
   // only the cloth of that side (1 or -1)
-  ray(o, d0, { arms = false, far = 1e9, side = 0 } = {}) {
+  ray(o, d0, { arms = false, far = 1e9, side = 0, only = null } = {}) {
     const d = unit(d0);
-    const { F, bins, all, V: TV, N } = this.S, list = Math.abs(d[1]) < 1e-9 ? bins.get(Math.floor(o[1] * 4)) || [] : all;
+    const { F, bins, all, V: TV, N } = this.S, list = Math.abs(d[1]) < 1e-9 ? bins.get(Math.floor(o[1] * 4)) || [] : only || all;
     let bt = 0, bi = -1, bu = 0, bv = 0;
     for (const i of list) {
       const k = i * 13, r2 = F[k + 12];
@@ -231,7 +234,7 @@ class Piece {
       const key = Math.round(a * 1e4);
       if (cache.has(key)) return cache.get(key);
       const L = [];
-      const cast = e => this.ray(O, [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]), put = h => { h.s = L.length ? L[L.length - 1].s + Math.hypot(...sub(h.p, L[L.length - 1].p)) : 0; L.push(h); };
+      const cast = e => this.ray(O, [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], { only: this.S.top }), put = h => { h.s = L.length ? L[L.length - 1].s + Math.hypot(...sub(h.p, L[L.length - 1].p)) : 0; L.push(h); };
       for (let e = 1.5; e >= 0.25; e -= 0.09) {
         const h = cast(e);
         if (!h) continue;
@@ -310,7 +313,7 @@ class Piece {
       for (const [d, lift, pt] of prof) {
         const [c, ax] = limb(d), o = [c[0] * sg, c[1], c[2]], x = [ax[0] * sg, ax[1], ax[2]], e1 = unit(cross(x, [0, 0, 1])), e2 = cross(x, e1), row = [];
         for (let j = 0; j <= seg; j++) {
-          const a = 2 * Math.PI * j / seg, dir = unit(add(e1.map(q => q * Math.cos(a)), e2, Math.sin(a))), h = this.ray(o, dir, { arms: true, far: 1.25, side: sg });
+          const a = 2 * Math.PI * j / seg, dir = unit(add(e1.map(q => q * Math.cos(a)), e2, Math.sin(a))), h = this.ray(o, dir, { arms: true, far: 1.25, side: sg, only: limb === sleeveAt ? this.S.sleeves : null });
           // (near the limb: not the other leg nor the body past the armpit)
           if (!h) { if (row.length) row.push(row[row.length - 1]); continue; }
           row.push(this.vert(add(h.p, dir, lift), h.lead, a * 0.5 * M, d * M, pt ?? part, lift < 0.02 ? 0 : 30, lift < 0.02 ? 0.7 : 1));
@@ -334,6 +337,8 @@ class Piece {
     // (base: the cloth's own vertices; from there on, sewn on)
     // (the legs under a skirt stay from over the knee down: seen under its hem as one walks)
     if (/^(dress|long_skirt|long_coat)$/.test(name)) this.del = this.del.filter(i => v[i * 3 + 1] > KNEE + 1);
+    // (the long skirt's, hidden down to the middle of the calf: astride a horse the thigh and the knee came through it)
+    if (name === 'long_skirt') for (let i = 0; i < D.head.nbody; i++) if (v[i * 3 + 1] < CROTCH + 0.5 && v[i * 3 + 1] > KNEE - 1.4 && Math.abs(v[i * 3]) < 2.2) this.del.push(i);
     const data = { refs, w, off, uv, rmap, idx: Uint16Array.from(this.tri.flat()), att, del: this.del.length ? Uint16Array.from(this.del) : null, lead, base: this.base };
     D.garments.set(name, { name, nv, nr, ntri: this.tri.length, data });
     return data;
@@ -428,10 +433,10 @@ function bareWaist(g, top = WAIST + 0.12) {
 }
 
 const MAKE = {
-  // A shirt with its sleeves turned up over the elbow, a collar with points, a placket and a chest pocket
+  // A shirt with its sleeves turned up to just over the elbow (all the roll on the upper arm: on the joint it folded into the sleeve), a collar with points, a placket and a chest pocket
   rolled_shirt(D) {
-    const d = UPPER + 0.3, g = noParts(new Piece(D, 'camisa')).clip(sleeves(d)).sew();
-    g.limbBand(sleeveAt, [[d - 0.02, 0.0], [d + 0.0, 0.07], [d - 0.12, 0.1], [d - 0.28, 0.095], [d - 0.31, 0.06], [d - 0.33, 0.07], [d - 0.46, 0.055], [d - 0.5, 0.0]]);
+    const d = UPPER - 0.12, g = noParts(new Piece(D, 'camisa')).clip(sleeves(d)).sew();
+    g.limbBand(sleeveAt, [[d - 0.02, 0.0], [d + 0.0, 0.1], [d - 0.12, 0.15], [d - 0.28, 0.15], [d - 0.31, 0.12], [d - 0.33, 0.13], [d - 0.46, 0.12], [d - 0.5, 0.0]]);
     placket(g, NECK - 0.62, WAIST - 1.52, { n: 7, from: NECK - 0.75, to: WAIST - 1.2 });
     pockets(g, 0.42, 1.02, 3.35, 4.1, { lift: 0.02, only: 1 });
     return g.collar({ gap: 0.3, leaf: k => 0.36 + 0.3 * k ** 3, stand: 0.24 });
@@ -472,7 +477,12 @@ const MAKE = {
     pockets(g, 0.42, 1.2, 0.1, 0.95, { side: back, point: 0.12 });
     for (const sg of [1, -1]) {
       // (a strap: over the shoulder in the plane that goes from the bib's corner to the middle of the back)
-      const O = [0.55, 4.3, 0.05], path = (t, w) => { const a = lerp(-0.28, Math.PI + 1.36, t), x = lerp(0.64, t > 0.55 ? lerp(0.78, 0.22, (t - 0.55) / 0.45) : 0.78, Math.min(1, t * 2)) + w * 0.14, h = s.ray([sg * x, O[1], O[2]], [0, Math.sin(a), Math.cos(a)]); return h && { p: h.p, n: h.n, lead: 0, from: h.lead }; };
+      const O = [0.55, 4.3, 0.05], path = (t, w) => {
+        // (round the shoulder from the chest by the angle, then straight down the back to the waist's panel)
+        const a = lerp(-0.28, Math.PI, Math.min(1, t / 0.6)), k = Math.max(0, (t - 0.6) / 0.4), x = lerp(0.64, 0.78, Math.min(1, t * 2)) - 0.56 * k + w * 0.14;
+        const h = k ? s.ray([sg * x, lerp(O[1], WAIST + 0.62, k), O[2]], [0, 0, -1]) : s.ray([sg * x, O[1], O[2]], [0, Math.sin(a), Math.cos(a)]);
+        return h && { p: h.p, n: h.n, from: h.lead };
+      };
       const rows = [];
       for (let k = 0; k <= 24; k++) {
         const row = [];
@@ -603,7 +613,7 @@ const MAKE = {
           const i = at(k, j), a = 2 * Math.PI * j / NC, h = H[i], q = [c[0] + Math.sin(a) * (Q[i] + 0.12), y, c[2] + Math.cos(a) * (Q[i] + 0.12)];
           let V = h && skin.S.V[h.tri];
           // (where the foot is not round there, under the arch: the nearest skin)
-          if (!h) { let b = Infinity; for (const T of skin.S.V) { const m = add(add(skin.P[T[0]], skin.P[T[1]]), skin.P[T[2]]).map(x => x / 3), d = Math.hypot(...sub(m, q)); if (d < b) { b = d; V = T; } } }
+          if (!h) { let b = Infinity; const F = skin.S.F; skin.S.V.forEach((T, t) => { const d = (F[t * 13 + 9] - q[0]) ** 2 + (F[t * 13 + 10] - q[1]) ** 2 + (F[t * 13 + 11] - q[2]) ** 2; if (d < b) { b = d; V = T; } }); }
           g.P.push(q); g.refs.push(V.map(x => skin.refs[x][0])); g.w.push(h ? h.w : [1 / 3, 1 / 3, 1 / 3]); g.lead.push(g.P.length - 1);
           g.rv.push([g.P.length - 1, a * 0.6 * M, y * M, 0, 255, Math.min(255, (top - y) * 100), 1]); row.push(g.rv.length - 1);
         }
