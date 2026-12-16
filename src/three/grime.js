@@ -43,7 +43,8 @@ import { apagada } from '../opciones.js';
 export const GRIME_UNIFORMS = ['uGrime', 'uGrime2', 'uTall', 'uCloth'];
 const CLOTH = !apagada('ropasucia');
 // Which of s.cloths each near garment of the MakeHuman bodies is (mh/looks.js names; laundry.js Z): its material says it
-const CLOTH_AT = { botas: 0, botas_forro: 0, medias: 0, calcetines: 0, falda: 1, pantalon: 1, calzas: 1, bragas: 1, calzoncillos: 1, camisa: 4, camisa_corta: 4, camiseta: 4, tunica: 4, cinturon: 4, chaleco: 5, delantal: 5, zamarra: 6, abrigo: 6, cuello_lobo: 6, guantes: 7, hijab: 3 };
+const CLOTH_AT = { botas: 0, botas_forro: 0, medias: 0, calcetines: 0, falda: 1, pantalon: 1, calzas: 1, bragas: 1, calzoncillos: 1, camisa: 4, camisa_corta: 4, camiseta: 4, tunica: 4, cinturon: 4, chaleco: 5, delantal: 5, zamarra: 6, abrigo: 6, cuello_lobo: 6, guantes: 7, hijab: 3,
+  trainers: 0, jeans: 1, cargo_trousers: 1, shorts: 1, long_skirt: 1, dungarees: 1, rolled_shirt: 4, jumper: 4, dress: 4, scarf: 4, scarf_over: 6, denim_jacket: 6, leather_jacket: 6, raincoat: 6, long_coat: 6 };
 export const clothAt = name => CLOTH_AT[name.split(':')[1]];
 const EPS = 0.01;   // (less than this on every channel: drawn clean, and the person goes back to the shared material)
 

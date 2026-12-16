@@ -11,6 +11,7 @@ import { blend, blendSteps, fit, fitGarment, joint, armPose, poseInPlace, yearsO
 import { garment } from './data.js';
 import { hairOf, browsOf, lashesOf, garmentsOf } from './looks.js';
 import { clothMaterial, sheenOf, CLOTH2 } from './cloth.js';
+import { follow } from './wardrobe.js';
 import { skinLayers, layerUniforms } from './skin.js';
 import { INK_GLSL, inkUniforms, setInk } from './ink.js';
 import { inkOf } from '../../tattoos.js';
@@ -468,14 +469,14 @@ function* smoothFoldsSteps(g, late = () => false) {
 // edge went in steps, triangle by triangle, and a lone pair of them could be left over the arm: as the shirt's sleeve
 // showed between the steps, dark notches with straight edges. Islands of a few triangles are not drawn (f.hide); each
 // vertex of an edge goes half way to its two neighbours' middle along it, on the cloth (not out of it, nor in), four times
-const TIDY = /^(chaleco|zamarra|abrigo|camisa|camisa_corta|camiseta|tunica|tunica_larga|delantal)$/;
+const TIDY = /^(chaleco|zamarra|abrigo|camisa|camisa_corta|camiseta|tunica|tunica_larga|delantal|rolled_shirt|jumper|dress|denim_jacket|leather_jacket|raincoat|long_coat)$/;
 const SEW = 0.15;   // (decimetres: how near another edge an edge vertex is sewn to it)
 function* tidyEdgesSteps(f, late = () => false) {
   const nv = f.P.nv, P = f.v, d = f.d, up = new Int32Array(nv).map((_, i) => i), T = [];
   const root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   for (let t = 0; t < d.idx.length; t += 3) {
     const a = d.rmap[d.idx[t]], b = d.rmap[d.idx[t + 1]], c = d.rmap[d.idx[t + 2]];
-    if (a === b || b === c || a === c) continue;
+    if (a === b || b === c || a === c || (d.lead && Math.max(a, b, c) >= d.base)) continue;   // (what is sewn on is no stray bit: wardrobe.js)
     T.push(a, b, c); up[root(a)] = root(b); up[root(b)] = root(c);
   }
   // (the islands)
@@ -539,12 +540,15 @@ function* tidyEdgesSteps(f, late = () => false) {
 // 4 mm out over what is left of it close under it, or through it. What faces the other way is another sheet (the underside
 // of a sleeve by the armpit, out past a sleeveless waistcoat's side): left as it is, since the body under the shirt is not
 // drawn and a hole there showed as the arm went up. Decimetres, on the base still in its A pose
-const TOPS = /^(chaleco|zamarra|abrigo)$/, UNDER = /^(camisa|camisa_corta|camiseta|tunica|tunica_larga|chaleco)$/;
+const TOPS = /^(chaleco|zamarra|abrigo|jumper|dungarees|denim_jacket|leather_jacket|raincoat|long_coat)$/, UNDER = /^(camisa|camisa_corta|camiseta|tunica|tunica_larga|chaleco|rolled_shirt|jumper|dress|dungarees)$/;
+// (wardrobe.js: a jumper or one of its coats over any trousers, and its trousers under any coat: their top, not the legs)
+const OVER_LEGS = /^(jumper|denim_jacket|leather_jacket|raincoat|long_coat)$/, LEGS = /^(jeans|cargo_trousers|shorts|long_skirt)$/;
+const under = (O, I) => UNDER.test(I) || LEGS.test(I) || (I === 'pantalon' && OVER_LEGS.test(O));
 const LAY_C = 0.2, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_HIDE = 0.06, LAY_M = 0.03, LAY_EDGE = 20;   // (the grid's cell; how far under and over a triangle it looks, and over it hides; its slab's margin; mm in from its edges to hide)
-function* layerTopsSteps(fitted, late = () => false) {
+function* layerTopsSteps(fitted, hipY, late = () => false) {
   const gs = fitted.filter(f => f.kind === 'garment');
   for (let o = 0; o < gs.length; o++) {
-    const O = gs[o], inner = TOPS.test(O.name) ? gs.slice(0, o).filter(f => UNDER.test(f.name)) : [];
+    const O = gs[o], inner = TOPS.test(O.name) ? gs.slice(0, o).filter(f => under(O.name, f.name)) : [];
     if (!inner.length) continue;
     if (late()) yield;
     const nv = O.P.nv, P = O.v, d = O.d, edge = new Uint8Array(nv).fill(255), T = [];
@@ -617,12 +621,14 @@ function* layerTopsSteps(fitted, late = () => false) {
         if (!over(iv[i * 3], iv[i * 3 + 1], iv[i * 3 + 2])) continue;
         const f = (hit.t / 3) * 13;
         if (IN[i * 3] * F[f] + IN[i * 3 + 1] * F[f + 1] + IN[i * 3 + 2] * F[f + 2] <= 0) continue;   // (another sheet)
-        if (hit.edge >= LAY_EDGE && hit.along <= LAY_HIDE) { hide[i] = 1; O.over = true; continue; }
+        if (hit.edge >= LAY_EDGE && hit.along <= LAY_HIDE && (iv[i * 3 + 1] > hipY || UNDER.test(I.name))) { hide[i] = 1; O.over = true; continue; }
         // (left, by an edge, and close under it or through it: the outer's corners out over it)
         const need = Math.min(0.25, hit.along + 0.04);
         if (need > 0) for (const [j, s] of [[T[hit.t], hit.u], [T[hit.t + 1], hit.v], [T[hit.t + 2], hit.w]]) push[j] = Math.max(push[j], need * Math.min(1, s * 1.5));
       }
     }
+    // (what is sewn on goes with the cloth under it, whole: no half a button)
+    for (const I of inner) if (I.d.lead) for (let i = I.d.base; i < I.P.nv; i++) if (I.d.lead[i] !== i) I.hide[i] = I.hide[I.d.lead[i]];
     // (spread softly round, never less than each one's own, as looseCloth does; along the outer's own normals)
     const N = normals(P, nv, d.idx, d.rmap), nb = Array.from({ length: nv }, () => []);
     for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const a = T[t + k], b = T[t + (k + 1) % 3]; nb[a].push(b); nb[b].push(a); }
@@ -652,6 +658,33 @@ function rubZones(D, v, pos, rmap) {
   }
   return new THREE.BufferAttribute(out, 1);
 }
+// What is sewn on a garment of wardrobe.js put back on its cloth, wherever the fitting took it
+function sewn(D, f) {
+  const d = f.d;
+  if (!d.lead || d.base >= d.lead.length) return;
+  const rest = restCloth.get(f.name) || fitGarment(D, D.pos, f.name);
+  follow(d, f.v, rest, (d.n0 ||= normals(rest, f.P.nv, d.idx, d.rmap)), normals(f.v, f.P.nv, d.idx, d.rmap));
+}
+// A shirt tucked into the trousers: drawn in to the skin towards the waistband, not drawn under it (f.hide); a garment seen
+// only over or under a height (wear.above, wear.below); trousers drawn in too as they go into the boots. By its place on the base body (decimetres)
+const TUCK_Y = 1.585;
+function tuckIn(D, f, body) {
+  const { tuck, above, below } = f.wear, rest = restCloth.get(f.name) || fitGarment(D, D.pos, f.name), d = f.d, v = f.v, n = f.P.nv;
+  for (let i = 0; i < n; i++) {
+    const y = rest[i * 3 + 1];
+    if ((above && y < above) || (below && y > below)) { (f.hide ||= new Uint8Array(n))[i] = 1; continue; }
+    const boot = !tuck && above > -6 && y < above + 1;
+    if (!boot && (!tuck || y > TUCK_Y + 0.85 || Math.abs(rest[i * 3]) > 1.9)) continue;
+    if (tuck && y < TUCK_Y + 0.09) (f.hide ||= new Uint8Array(n))[i] = 1;
+    const a = d.refs[i * 3] * 3, b = d.refs[i * 3 + 1] * 3, c = d.refs[i * 3 + 2] * 3, k = boot ? 1 - ramp(above + 0.35, above + 1, y) : 1 - ramp(TUCK_Y + 0.22, TUCK_Y + 0.85, y);
+    const ux = body[b] - body[a], uy = body[b + 1] - body[a + 1], uz = body[b + 2] - body[a + 2], wx = body[c] - body[a], wy = body[c + 1] - body[a + 1], wz = body[c + 2] - body[a + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, ln = Math.hypot(nx, ny, nz) || 1;
+    let out = 0;
+    for (let j = 0; j < 3; j++) out += (v[i * 3 + j] - d.w[i * 3] * body[a + j] - d.w[i * 3 + 1] * body[b + j] - d.w[i * 3 + 2] * body[c + j]) * [nx, ny, nz][j] / ln;
+    const take = Math.max(0, out - (boot ? 0.03 : 0.01)) * k;
+    v[i * 3] -= (nx / ln) * take; v[i * 3 + 1] -= (ny / ln) * take; v[i * 3 + 2] -= (nz / ln) * take;
+  }
+}
 const BEARD = { bigote: [1, 0, 0], perilla: [0, 1, 0], candado: [1, 1, 0], completa: [1, 1, 1], larga: [1, 1, 1] };
 
 // Cloth does not follow every bump of the skin: how far each garment vertex moved from where it sits on the base body is
@@ -661,7 +694,7 @@ const restCloth = new Map(), clothNb = new Map();
 // But never into the skin: where the smoothing took a vertex in by more than its own ease over its skin triangle (less
 // 2 mm), as over a very strong body's trapezius under the collar, it goes back out by the rest, softly round it
 function looseCloth(D, name, v, body, cut = 0) {
-  if (name === 'botas' || name === 'botas_forro' || name === 'cinturon' || name === 'guantes') return v;
+  if (name === 'botas' || name === 'botas_forro' || name === 'cinturon' || name === 'guantes' || name === 'trainers') return v;
   let rest = restCloth.get(name), nb = clothNb.get(name);
   if (!rest) {
     restCloth.set(name, (rest = fitGarment(D, D.pos, name)));
@@ -672,7 +705,7 @@ function looseCloth(D, name, v, body, cut = 0) {
   let dv = new Float32Array(v.length);
   for (let i = 0; i < v.length; i++) dv[i] = v[i] - rest[i];
   // (what hangs, bound far from the skin to the coarse skirt helper, more: its rows would show as ridges)
-  const passes = name === 'delantal' || name === 'tunica_larga' || name === 'abrigo' || name === 'tunica' || name === 'falda' ? 9 : 3;
+  const passes = /^(delantal|tunica_larga|abrigo|tunica|falda|dress|long_skirt|raincoat|long_coat)$/.test(name) ? 9 : 3;
   for (let pass = 0; pass < passes; pass++) {
     const next = new Float32Array(dv.length);
     for (let i = 0; i < nb.length; i++) {
@@ -715,12 +748,12 @@ function looseCloth(D, name, v, body, cut = 0) {
 // skin than 3 mm. Not where it meets another piece or its openings: the collar and the cuffs (the arms are still out, in the A
 // pose); of a close shirt, the hem over the trousers; the trousers only from the hips to the knee (the shirt over the waist,
 // the boots over the shins). Decimetres
-const CUT_OUT = { pantalon: 0.11, abrigo: 0.14, zamarra: 0.12 }, CUT_SHIRT = 0.1, CUT_IN = 0.05, CUT_EASE = 0.03;
+const CUT_OUT = { pantalon: 0.11, jeans: 0.09, cargo_trousers: 0.12, abrigo: 0.14, zamarra: 0.12 }, CUT_SHIRT = 0.1, CUT_IN = 0.05, CUT_EASE = 0.03;
 const ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 function cutCloth(name, v, N, off, cut) {
   let top = -Infinity, low = Infinity, wide = 0.01;
   for (let i = 0; i < v.length; i += 3) { top = Math.max(top, v[i + 1]); low = Math.min(low, v[i + 1]); wide = Math.max(wide, Math.abs(v[i])); }
-  const legs = name === 'pantalon', shirt = name === 'camisa' || name === 'camisa_corta', out = CUT_OUT[name] || CUT_SHIRT, tall = top - low || 1;
+  const legs = name === 'pantalon' || name === 'jeans' || name === 'cargo_trousers', shirt = name === 'camisa' || name === 'camisa_corta' || name === 'rolled_shirt', out = CUT_OUT[name] || CUT_SHIRT, tall = top - low || 1;
   for (let i = 0; i < v.length; i += 3) {
     const t = (top - v[i + 1]) / tall, w = legs ? ramp(0.2, 0.36, t) * (1 - ramp(0.5, 0.64, t)) : ramp(0.02, 0.14, t) * (1 - ramp(0.72, 0.9, Math.abs(v[i]) / wide)) * (shirt && cut < 0 ? 1 - ramp(0.5, 0.68, t) : 1);
     const k = w * (cut > 0 ? out : -Math.min(CUT_IN, Math.max(0, off[i + 2] - CUT_EASE)));
@@ -786,11 +819,12 @@ export class MhPerson {
       if (d) fitted.push({ kind: 'garment', name: c.name, wear: c, P: D.garments.get(c.name), d, v: looseCloth(D, c.name, fitGarment(D, v, c.name), v, c.cut) });
     }
     if (late()) yield;
+    for (const f of fitted) if (f.kind === 'garment') { if (f.wear.tuck || f.wear.above || f.wear.below) tuckIn(D, f, v); sewn(D, f); }
     // (a skirt over the shirt tucked in it, on any belly; an apron over a flared skirt lies on it)
-    const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta)$/.test(f.name));
+    const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta|rolled_shirt)$/.test(f.name)), long = fitted.find(f => /^(long_skirt|dress)$/.test(f.name));
     if (skirt && shirt) layOver(skirt.v, shirt.v, 0.6);
-    if (skirt && apron) layOver(apron.v, skirt.v, 1.2);
-    if (CLOTH2) { lap('prefit'); for (const f of fitted) if (f.kind === 'garment' && TIDY.test(f.name)) { if (late()) yield; yield* tidyEdgesSteps(f, late); } lap('tidy'); yield* layerTopsSteps(fitted, late); lap('layer'); }   // (the stages timed apart: F3's longest step says which)
+    if ((skirt || long) && apron) layOver(apron.v, (skirt || long).v, 1.2);
+    if (CLOTH2) { lap('prefit'); for (const f of fitted) if (f.kind === 'garment' && TIDY.test(f.name)) { if (late()) yield; yield* tidyEdgesSteps(f, late); } lap('tidy'); yield* layerTopsSteps(fitted, joint(D, v, 'joint-l-upper-leg')[1] - 0.2, late); for (const f of fitted) if (f.kind === 'garment') sewn(D, f); lap('layer'); }   // (the stages timed apart: F3's longest step says which)
     fitted.push(...hairFits(D, v, look));
     const facial = fitted.filter(f => ['brows', 'lashes', 'teeth', 'tongue', 'ownbeard'].includes(f.kind));
     for (const f of facial) f.morphs = [];
@@ -808,7 +842,7 @@ export class MhPerson {
     // its own rest pose instead: rig.js)
     if (this.opts.restPose) { const r = this.opts.restPose(this, D, v, fitted, late); if (r?.next) yield* r; }
     else {
-      const mc = look.mh?.macro || {}, skirt = fitted.some(f => f.name === 'tunica_larga' || f.name === 'abrigo') ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
+      const mc = look.mh?.macro || {}, skirt = fitted.some(f => /^(tunica_larga|abrigo|dress|long_skirt|raincoat|long_coat)$/.test(f.name)) ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
       const pose = armPose(D, v, skirt + Math.max(0, (mc.weight || 0) + 0.6 * (mc.muscle || 0)) / 140), arm = D.body.arm;
       const wU = i => arm[i * 2] / 255, wL = i => arm[i * 2 + 1] / 255;
       for (const f of fitted) {
@@ -951,8 +985,13 @@ export class MhPerson {
         this.root.add(soft);
       } else if (f.kind === 'garment') {
         g.setAttribute('att', new THREE.BufferAttribute(f.d.att, 4, true));
-        if (f.rub) { g.setAttribute('clothZ', f.rub); yield* smoothFoldsSteps(g, late); }
-        mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, inside: f.name === 'delantal' ? 0.22 : 0.8, sheen: sheenOf(f.name, f.wear.leather) })));
+        if (f.rub) {
+          g.setAttribute('clothZ', f.rub);
+          const N = g.attributes.normal.array, own = f.d.lead ? N.slice() : null;
+          yield* smoothFoldsSteps(g, late);
+          if (own) for (let r = 0; r < f.d.rmap.length; r++) if (f.d.rmap[r] >= f.d.base) for (let k = r * 3; k < r * 3 + 3; k++) N[k] = own[k];   // (a button, a collar, a pocket's edge: crisp)
+        }
+        mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, fabric: f.wear.fabric, inside: f.name === 'delantal' ? 0.22 : 0.8, sheen: sheenOf(f.name, f.wear.leather) })));
         mesh.material.userData.U.hemCut.value = f.over ? 19 : 99;   // (its ragged hem not into what it hides, layerTops)
       }
       mesh.name = f.kind + ':' + f.name;

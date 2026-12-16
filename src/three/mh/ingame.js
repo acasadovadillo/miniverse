@@ -248,7 +248,7 @@ function grid(C) {
 
 // (as person.js: wide skirts and a heavy or strong body hold the arms out)
 function spreadOf(look, mh, fitted) {
-  const mc = mh?.macro || {}, skirt = fitted.some(f => f.name === 'tunica_larga' || f.name === 'abrigo') ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
+  const mc = mh?.macro || {}, skirt = fitted.some(f => /^(tunica_larga|abrigo|dress|long_skirt|raincoat|long_coat)$/.test(f.name)) ? 1.5 : fitted.some(f => f.name === 'falda') ? 0.9 : fitted.some(f => f.name === 'tunica') ? 0.5 : 0;
   return Math.max(0, Math.min(1.6, skirt + Math.max(0, (mc.weight || 0) + 0.6 * (mc.muscle || 0)) / 140));
 }
 // What a look builds once: the MakeHuman person in the rest pose, its parts' geometries with their skin weights (bone
@@ -360,7 +360,7 @@ class MhShape {
         // (not by its hem: where a piece ends on bare skin (underwear, socks, a waistband) the skin there shows, or its
         // inside and a hole would)
         if (!att || att.getZ(i) * 255 > 20) G.add(a.getX(i), a.getY(i), a.getZ(i), 1);
-        if (!/shoes|botas/.test(p.name)) a.setXYZ(i, a.getX(i) + nr.getX(i) * 0.003, a.getY(i) + nr.getY(i) * 0.003, a.getZ(i) + nr.getZ(i) * 0.003);
+        if (!/shoes|botas|trainers/.test(p.name)) a.setXYZ(i, a.getX(i) + nr.getX(i) * 0.003, a.getY(i) + nr.getY(i) * 0.003, a.getZ(i) + nr.getZ(i) * 0.003);
       }
       a.needsUpdate = true;
     }
@@ -439,10 +439,10 @@ class MhShape {
       if (softPass(p.name)) continue;
       if (kind === 'hair' && !hairC) hairC = tint(mat, 0.8);
       if (kind !== 'cloth' && kind !== 'brows' && kind !== 'hair' && kind !== 'beard') continue;
-      const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
+      const into = kind === 'cloth' ? (layers[layers.length] = Object.assign(grid(0.12), { apron: /delantal/.test(p.name), upper: /:(camisa|camisa_corta|camiseta|chaleco|zamarra|rolled_shirt|jumper|denim_jacket|leather_jacket)$/.test(p.name), scarf: /:hijab$/.test(p.name), tear: Array.isArray(mat) ? 0 : U(mat).tear?.value || 0 })) : kind === 'hair' ? hair : kind === 'beard' ? beard : face, seen = new Uint8Array(pos.count), att = p.g.attributes.att;
       // (P3's garment: its two colours by the part of each vertex; MakeHuman's provisional one: by its groups)
       const two = att && U(mat).c1 ? [dyed(U(mat).c1.value.clone()).multiplyScalar(0.75), dyed(U(mat).c2.value.clone()).multiplyScalar(0.75)] : null;   // (the dye as the near shader shows it)
-      const wide = kind === 'cloth' && /:(tunica|tunica_larga|abrigo|falda)$/.test(p.name);
+      const wide = kind === 'cloth' && WIDE.test(p.name);
       const put = (i, c) => {
         if (seen[i]) return;
         seen[i] = 1;
@@ -990,7 +990,7 @@ const ORDER = ['body', 'spine', 'torso', 'neck', 'head', ...['L', 'R'].flatMap(S
 const LOW_TONE = new THREE.Color(1, 0.93, 0.88);
 const LOW_TONE6 = new THREE.Color(1, 0.95, 0.91);   // (batch 6: less, with the near skin's light on it)
 // (the garments that hang free below the hips: the robe; how many vertices round it)
-const WIDE = /:(tunica|tunica_larga|abrigo|falda)$/, ROBE_COLS = 18;
+const WIDE = /:(tunica|tunica_larga|abrigo|falda|dress|long_skirt|raincoat|long_coat)$/, ROBE_COLS = 18;
 // (curly hair's hull: directions round, rows from HULL_TOP down to HULL_LOW, radians of elevation)
 const HULL_COLS = 30, HULL_ROWS = 14, HULL_TOP = 1.4, HULL_LOW = -1.2;
 const HULL_CELLS = 18 * 9 / (HULL_COLS * HULL_ROWS);   // (how much a cell holds against the first hull's, 18 x 9: its threshold)

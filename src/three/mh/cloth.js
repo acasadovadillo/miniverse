@@ -13,7 +13,7 @@ import { apagada } from '../../opciones.js';
 // gloss by its grain, the creases' noise made once, and a dye a little less pure, faded by seams, hems, elbows and knees
 export const CLOTH2 = !apagada('cloth');
 // (how much each garment shows the sheen of its fibres: wool, the hairy ones, 1; linen and cotton, half; leather none)
-const WOOL = /^(tunica|tunica_larga|abrigo|chaleco|medias|calzas|falda|cuello_lobo|gorro)$/, LEATHERY = /^(botas|botas_forro|cinturon|casco|guantes)$/;
+const WOOL = /^(tunica|tunica_larga|abrigo|chaleco|medias|calzas|falda|cuello_lobo|gorro|jumper|long_coat|scarf|scarf_over)$/, LEATHERY = /^(botas|botas_forro|cinturon|casco|guantes)$/;
 export const sheenOf = (name, leather) => (leather || LEATHERY.test(name) ? 0 : WOOL.test(name) ? 1 : name === 'sombrero' ? 0.3 : 0.55);
 // The dye as the shader shows it (the middle distance paints its vertices with it too, ingame.js): a little less saturated
 export const DYE_SAT = 0.8;
@@ -32,7 +32,22 @@ function heightTex(N, f) {
   t.needsUpdate = true;
   return t;
 }
-let weave = null, grain = null;
+let weave = null, grain = null, knit = null, twill = null;
+// Stocking stitch: columns of small V's, four across and four down a tile; and twill, its ribs on the slant (denim)
+const knitTex = () => knit || (knit = heightTex(64, (x, y) => {
+  const u = (x * 4) % 1, side = u < 0.5 ? 1 : -1, c = Math.abs(u < 0.5 ? u - 0.25 : u - 0.75) / 0.25, r = ((y * 4 + side * (u < 0.5 ? u : u - 1) * 1.2) % 1 + 1) % 1;
+  return 0.1 + 0.85 * Math.sqrt(Math.max(0, 1 - c * c)) * (0.45 + 0.55 * Math.sin(Math.PI * r));
+}));
+const twillTex = () => twill || (twill = heightTex(64, (x, y) => 0.2 + 0.6 * Math.abs(Math.sin(Math.PI * (x + y) * 8)) * (0.8 + 0.2 * Math.sin(2 * Math.PI * x * 16))));
+// The cloths of wardrobe.js, over the plain weave: their relief, threads a metre, how strong, how much it shows in the colour, and
+// the thread of their seams. The same two programs as ever: all by uniforms
+const FABRIC = {
+  denim: { map: twillTex, rep: 130, bump: 5, show: 0.45, thread: '#b07a36', k: 0.9 },
+  twill: { map: twillTex, rep: 110, bump: 5, show: 0.22 },
+  knit: { map: knitTex, rep: 34, bump: 22, show: 0.55, k: 0 },
+  wax: { map: weaveTex, rep: 170, bump: 1.2, show: 0 },
+  canvas: { map: weaveTex, rep: 120, bump: 7, show: 0.2, thread: '#e8e2d4', k: 0.7 },
+};
 // Plain weave: threads over and under, eight each way per tile, a little uneven
 function weaveTex() {
   if (weave) return weave;
@@ -66,13 +81,15 @@ function grainTex() {
 // fleece: the second colour is sheepskin's wool (the zamarra's collar, cuffs, hem and front), fluffy in relief
 // straw: a coarser plait in stronger relief (the straw hat, P6); the same program as the cloth
 // sheen: how much the fibres catch the light at grazing angles (sheenOf)
-export function clothMaterial({ leather = false, fleece = false, inside = 0.8, straw = false, sheen = 0.55 } = {}) {
+export function clothMaterial({ leather = false, fleece = false, inside = 0.8, straw = false, sheen = 0.55, fabric = null } = {}) {
+  const K = FABRIC[fabric];
   const U = {
     c1: { value: new THREE.Color('#8a7a6a') }, c2: { value: new THREE.Color('#5a4a3a') }, tear: { value: 0 },
     rep: { value: leather ? 60 : straw ? 95 : 210 }, bumpK: { value: leather ? 4.0 : straw ? 10.0 : 6.0 }, skin: { value: new THREE.Color('#c99d7b') }, fleece: { value: fleece ? 1 : 0 }, inside: { value: inside },
-    sheenK: { value: sheen }, hemCut: { value: 99 },   // (hemCut: mm a ragged hem may reach in, person.js: 19 over a garment hidden under it)
+    sheenK: { value: sheen }, showK: { value: K?.show || 0 }, thread: { value: new THREE.Color(K?.thread || '#000000') }, threadK: { value: K?.thread ? 1 : 0 }, stitchK: { value: K?.k ?? 0.8 }, hemCut: { value: 99 },   // (hemCut: mm a ragged hem may reach in, person.js: 19 over a garment hidden under it)
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
+  if (K) { m.bumpMap = K.map(); U.rep.value = K.rep; U.bumpK.value = K.bump; }
   m.defines = { ...(CLOTH2 ? { CLOTH2: '' } : {}), ...(leather ? { LEATHER: '' } : {}) };
   m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
@@ -81,7 +98,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 c1, c2, skin; uniform float tear, rep, bumpK, fleece, inside; varying vec4 vAtt; varying vec2 vCloth;
 #ifdef CLOTH2
-uniform float sheenK, hemCut; varying float vZ;
+uniform float sheenK, hemCut, showK, threadK, stitchK; uniform vec3 thread; varying float vZ;
 float clothFace = 1.0, clothWr = 0.0, clothFl = 0.0;   // (the side it is lit as; the creases and the fleece's tufts, made once)
 #endif
 float hashC(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -115,7 +132,12 @@ col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * 1.2 + 0.015, 0.32 * rub);
 // (a seam: the cloth folds into it, a little darker; and the stitches over it, of a lighter thread)
 float seamD = vAtt.y * 255.0;
 col *= mix(0.72, 1.0, smoothstep(0.0, 2.0, seamD));
+#ifdef CLOTH2
+col *= 1.0 + showK * (texture2D(bumpMap, vCloth * rep).x - 0.5);
+col = mix(col, mix(col * 1.35 + 0.04, thread, threadK), stitches() * stitchK);
+#else
 col = mix(col, col * 1.35 + 0.04, stitches() * 0.8);
+#endif
 // (the folds' shadows, the creases, and slow variation of the dye, a little warmer and cooler)
 col *= vAtt.w * (0.9 + 0.2 * noiseC(vCloth * 9.0)) * (0.9 + 0.16 * wr);
 col *= vec3(1.0 + 0.04 * (noiseC(vCloth * 4.0 + 7.0) - 0.5), 1.0, 1.0 - 0.04 * (noiseC(vCloth * 4.0 + 7.0) - 0.5));
@@ -198,7 +220,7 @@ roughnessFactor = mix(0.65, 0.45, texture2D(bumpMap, vCloth * rep).x);
 #endif`);
     lightPeople(sh, r, PLACE);   // (where it stands: under a roof or a tree, less sky; peoplelight.js)
   };
-  m.customProgramCacheKey = () => 'mh-cloth4' + leather + peopleKey();
+  m.customProgramCacheKey = () => 'mh-cloth5' + leather + peopleKey();
   m.userData.U = U;
   return m;
 }

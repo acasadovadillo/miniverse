@@ -485,7 +485,7 @@ export class Body {
     if (g.combat?.hyg?.smelly()) out.push('smelly');
     if (g.combat?.cold?.state() === 'sick') out.push('coughing');
     // (a piece that can be seen: socks inside boots and what the wool coat covers do not count; realperson.js toReal)
-    const coat = eq.outer?.id === 'wool_coat';
+    const coat = eq.outer?.id === 'wool_coat' || eq.outer?.id === 'long_coat' || eq.outer?.id === 'raincoat';
     for (const k in eq) {
       if (!canTear(k, eq[k]) || tearStage(eq[k].tear || 0) < 2) continue;
       if ((k === 'calcetines' && eq.pies) || (coat && (k === 'torso' || k === 'encima'))) continue;
@@ -566,7 +566,7 @@ export class Body {
     if (a.ground > 0) crossed = this.tearSlots(eq, GROUND_LAYER, R.ground * a.ground) || crossed;
     if (a.crawl > 0 || a.sprint > 0) {
       // (the legs: trousers or a skirt; with neither, a long tunic takes it)
-      const legs = eq.piernas ? 'piernas' : eq.torso?.id === 'tunica_larga' ? 'torso' : null, it = legs && eq[legs];
+      const legs = eq.piernas ? 'piernas' : eq.torso?.id === 'tunica_larga' || eq.torso?.id === 'dress' ? 'torso' : null, it = legs && eq[legs];
       if (canTear(legs, it)) crossed = this.addTear(it, R.ground * a.crawl + R.sprint * a.sprint) || crossed;
     }
     if (a.swim > 0) { const n = R.swim * a.swim; for (const k in eq) if (canTear(k, eq[k])) crossed = this.addTear(eq[k], n) || crossed; }

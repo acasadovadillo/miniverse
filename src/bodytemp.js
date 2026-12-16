@@ -21,7 +21,7 @@ const GROUP_OF = {};
 for (const g in GROUPS) for (const z of GROUPS[g]) GROUP_OF[z] = g;
 // How fully a garment in that slot covers each group (its warmth counts that much there)
 const COVER = {
-  cabeza: { head: 1 }, pelo: {}, espalda: {},
+  cabeza: { head: 1 }, cuello: { head: 0.6, torso: 0.6 }, pelo: {}, espalda: {},
   torso: { torso: 1, arms: 0.8 }, interiorArriba: { torso: 1, arms: 0.4 }, encima: { torso: 1 },
   outer: { torso: 1, arms: 1, legs: 0.4 },
   piernas: { legs: 1, torso: 0.2 }, interiorAbajo: { torso: 0.3, legs: 0.2 },

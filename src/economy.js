@@ -138,6 +138,7 @@ export const SHOPS = {
       { id: 'wool_coat', price: 450, seasons: [2, 3] }, { id: 'sheepskin_jacket', price: 600, seasons: [3] },
       { id: 'wool_socks', price: 90, seasons: [2, 3] }, { id: 'lined_boots', price: 280, seasons: [3] }, { id: 'gloves', price: 140, seasons: [2, 3] }, { id: 'gorro', price: 120, seasons: [2, 3] },
       { id: 'linen_shirt', price: 120, seasons: [0, 1] }, { id: 'sombrero', seasons: [0, 1] },
+      { id: 'wool_jumper', price: 260, seasons: [2, 3] }, { id: 'scarf', price: 130, seasons: [2, 3] }, { id: 'long_skirt', price: 150 },
       // (her wool at a knitter's price, not buyPrice's 113: the socks are made of one and must cost more than it)
       { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },
       // (the backpacks too, also made by hand / at the telar: the small one at Rosa's as well)
@@ -203,7 +204,12 @@ if (!apagada('tiendaropa')) SHOPS.clothier = {
     { id: 'gloves', price: 150, seasons: [2, 3] }, { id: 'gorro', price: 130, seasons: [2, 3] }, { id: 'wool_socks', price: 95, seasons: [2, 3] },
     // the warm ones
     { id: 'linen_shirt', price: 125, seasons: [0, 1] }, { id: 'sombrero', price: 70, seasons: [0, 1] }, { id: 'falda', price: 95, seasons: [0, 1] },
+    { id: 'shorts', price: 80, seasons: [0, 1] }, { id: 'cap', price: 55, seasons: [0, 1, 2] }, { id: 'dress', price: 170, seasons: [0, 1, 2] },
+    // (more for the cold and the rain)
+    { id: 'wool_jumper', price: 275, seasons: [2, 3] }, { id: 'scarf', price: 135, seasons: [2, 3] }, { id: 'long_coat', price: 560, seasons: [2, 3] }, { id: 'raincoat', price: 320, seasons: [0, 2, 3] },
     // all year
+    { id: 'rolled_shirt', price: 110 }, { id: 'jeans', price: 160 }, { id: 'cargo_trousers', price: 170 }, { id: 'dungarees', price: 210 }, { id: 'long_skirt', price: 150 },
+    { id: 'denim_jacket', price: 240 }, { id: 'leather_jacket', price: 520 }, { id: 'trainers', price: 190 },
     { id: 'camisa', price: 100 }, { id: 'pantalon', price: 110 }, { id: 'tunica', price: 130 }, { id: 'tunica_larga', price: 170 },
     { id: 'chaleco', price: 90 }, { id: 'delantal', price: 60 }, { id: 'botas', price: 220 }, { id: 'calcetines', price: 25 }, { id: 'hijab', price: 60 },
     { id: 'camiseta_interior', price: 30 }, { id: 'calzoncillos', price: 20 }, { id: 'bragas', price: 20 },
