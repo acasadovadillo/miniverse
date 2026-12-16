@@ -16,7 +16,7 @@
 //   plan.campState(s, nowMs)         1: someone sleeps there now; 2: the morning after (cold ashes); 0: nothing
 // Hours are local (the road's longitude, as time.js hourAt, at its first point) and absolute: day D starts at D × 24.
 import { ihash } from '../util.js';
-import { wrapX, nearX, dxOf, lonOf } from './planet.js';
+import { wrapX, nearX, dxOf, zoneOf } from './planet.js';
 import { stateOf } from './names.js';
 import { MAX_EDGE } from './roads.js';
 
@@ -44,7 +44,7 @@ export const WALK = 0, PAUSE_AT = 1, OFF = 2, SLEEP = 3;   // what a stretch of 
 export function idHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h | 0; }
 const lerp = ([a, b], k) => a + (b - a) * k;
 // The local hour now at the longitude of x, from the world clock (ms), as a count from day 0
-export const hoursAt = (nowMs, x) => nowMs / HOUR + lonOf(x) / 15;
+export const hoursAt = (nowMs, x, y = 0) => nowMs / HOUR + zoneOf(x, y);
 function lruSet(m, k, v, max) { m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); return v; }
 
 // The point s metres along a road (its pts and at), into o: x (not wrapped, as the road's), y and the way it goes (ux, uy)
@@ -177,7 +177,7 @@ export class TravelPlan {
   // walks to: 0 a, 1 b; -1 the camp), q (the stretch) }. Off the road (to and from the camp): along the straight line to the camp's
   // middle (what is drawn may follow its track instead: travellers.js)
   where(slot, nowMs, o) {
-    const r = slot.r, T = hoursAt(nowMs, r.pts[0]), q = this.legAt(slot, T);
+    const r = slot.r, T = hoursAt(nowMs, r.pts[0], r.pts[1]), q = this.legAt(slot, T);
     o.q = q; o.vis = !!q && q.k !== SLEEP; o.k = q ? q.k : -1; o.moving = false;
     if (!o.vis) return o;
     const f = (T - q.t0) / (q.t1 - q.t0);
@@ -209,7 +209,7 @@ export class TravelPlan {
       if (!r || r.n < 2) continue;
       const off = nearX((r.box[0] + r.box[2]) / 2, px) - (r.box[0] + r.box[2]) / 2;
       if (r.box[0] + off > px + R || r.box[2] + off < px - R || r.box[1] > y + R || r.box[3] < y - R) continue;
-      const D = Math.floor(hoursAt(nowMs, r.pts[0]) / 24);
+      const D = Math.floor(hoursAt(nowMs, r.pts[0], r.pts[1]) / 24);
       for (let day = D - 1; day <= D; day++) for (const slot of this.slots(e, r, day)) {
         const o = out[n] || (out[n] = {});
         this.where(slot, nowMs, o);
@@ -241,10 +241,10 @@ export class TravelPlan {
   // 1: someone sleeps there now (from when he gets there), 2: the morning after (until MORNING), 0: neither. Each by his road's
   // own hour, as where() has it
   campState(s, nowMs) {
-    const D = Math.floor(hoursAt(nowMs, s.x) / 24);
+    const D = Math.floor(hoursAt(nowMs, s.x, s.y) / 24);
     let st = 0;
     for (let day = D - 2; day <= D; day++) for (const q of this.campNight(s, day)) {
-      const T = hoursAt(nowMs, q.slot.r.pts[0]);
+      const T = hoursAt(nowMs, q.slot.r.pts[0], q.slot.r.pts[1]);
       if (T >= q.t0 && T < q.t1) return 1;
       if (T >= q.t1 && T < Math.floor(q.t1 / 24) * 24 + MORNING) st = 2;
     }

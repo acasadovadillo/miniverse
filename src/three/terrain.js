@@ -23,7 +23,7 @@ import { digGeometry, digMaterial, digShadowMaterial, poolGeometry, SD_OPEN, POO
 // cargarse)
 import '../world/groundcache.js';
 import '../world/satpixels.js';   // (the same: the maps' pictures)
-import { opcion, apagada, paraHilo, EARTH } from '../opciones.js';
+import { opcion, apagada, paraHilo } from '../opciones.js';
 import { WATER_Y } from '../world/biomes.js';
 import { VIEW_RINGS, viewRings, viewReach2, MIRROR_ON } from '../settings.js';
 import { MIRROR_PARS, MIRROR_MIX, PUDDLE_MIRROR, mirrorUniforms } from './mirror3d.js';
@@ -107,7 +107,7 @@ export class Terrain {
         // carga solo el hilo; uno viejo en caché con lo de ahora podría no arrancar)
         // (y lo del relieve guardado, que el hilo necesita al arrancar: abre la base antes de que se le pida nada)
         const extra = paraHilo(['relieve', 'suelo', 'fondo', 'caminos']) + (CACHE_MAX !== 1024 ? `&relieve-max=${CACHE_MAX}` : '');   // (y el suelo de antes: ver arte.js)
-        const w = new Worker(new URL((EARTH ? '../world/earthworker.js?tierra=1&relieve=0&v=' : '../world/genworker.js?v=') + encodeURIComponent(VERSION) + extra, import.meta.url), { type: 'module' });   // (the trial Earth keeps no relief: world/earthworker.js)
+        const w = new Worker(new URL('../world/genworker.js?v=' + encodeURIComponent(VERSION) + extra, import.meta.url), { type: 'module' });
         w.onmessage = e => this.onResult(e.data, i);
         w.onerror = e => { console.warn('Suelo: el hilo aparte ha fallado; se calcula aquí', e.message); this.workers = []; this.dropAll(); };
         list.push(w);

@@ -17,7 +17,6 @@ import { CAM, aimCenter, closeView, PITCH, DIST, LOOK, ARCH } from '../camera.js
 import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
-import { latOf } from '../world/planet.js';
 import { Settings, GFX, BLOOM_K } from '../settings.js';
 import { paneFrame } from './glass3d.js';
 import { Terrain, WATER_Y, WET, RAIN, CAUST, PUDDLE, groundDetail } from './terrain.js';
@@ -1135,9 +1134,9 @@ export class View3D {
     let season = 0;
     try {
       // (la del sitio: con jugador, la de donde está; en el menú, la de donde está la partida guardada; si no, la del pueblo)
-      const d = game.days, y = game.player ? null : game.savedY?.();
+      const d = game.days, at = game.player ? null : game.savedAt?.();
       season = d.season;
-      season = y != null ? (latOf(y) < 0 ? (season + 2) % 4 : season) : d.localSeason;
+      season = d.lookAt(...(at || [d.here.x, d.here.y]));
     } catch {}
     this.world.prebake(season, game);
   }

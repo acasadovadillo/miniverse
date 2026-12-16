@@ -37,7 +37,7 @@ import { apagada } from './opciones.js';
 import { t } from './i18n.js';
 import { Audio } from './audio.js';
 import { trailKey } from './wildlife.js';
-import { B, BIOMES } from './world/biomes.js';
+import { B, BIOMES, lookSeason } from './world/biomes.js';
 import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { inBounds, distToPath } from './world/village.js';
 import { wrapX, dxOf, distOf, wrapIndex } from './world/planet.js';
@@ -436,7 +436,7 @@ export class Tracks {
     const L = w.levelAt(x, y);
     if (L !== null && L !== undefined && L > 0.01) return S.none;   // (a lift: a stone foundation, a raised floor)
     const b = w.gen.biomeAt(x, y);
-    if (snowy(b, w.gen.season)) return S.snow;
+    if (snowy(b, lookSeason(w.gen.season, x, y))) return S.snow;
     if (b === B.ROCKY) return S.none;
     if (b === B.SWAMP || this.nearWater(x, y)) return S.mud;
     if (b === B.BEACH || b === B.DESERT) return S.sand;

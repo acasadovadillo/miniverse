@@ -20,7 +20,7 @@
 import { BULKY, BULKY_PARTS } from './carry-items.js';
 import { feelOf, TEMP } from './clothing.js';
 import { climate } from './world/biomes.js';
-import { latOf } from './world/planet.js';
+import { southOf } from './world/planet.js';
 import { AGE, dayOfYear, rutOn } from './herds.js';
 import { apagada } from './opciones.js';
 import { legendOf, legendize, LEGEND_PRICE_K } from './legendtrophy.js';
@@ -44,14 +44,14 @@ const clim = {}, feel = {}, ENV = { Tl: TEMP.tlRef, season: 0, hour: 12, weather
 export function warmAt(g, x, y) {
   const D = g.days, w = g.world;
   ENV.Tl = w?.gen ? climate(x, y, w.gen.seed, clim).Tl : TEMP.tlRef;
-  ENV.season = latOf(y) < 0 ? (D.season + 2) % 4 : D.season;
+  ENV.season = southOf(x, y) ? (D.season + 2) % 4 : D.season;
   ENV.hour = D.hourAt(x); ENV.weather = D.weatherHere || 'sol';
   return feelOf(ENV, feel).airC >= WARM_C;
 }
 
 // (host) The record of a wild animal that has just died: e.shot = { n: arrows that hit it, gut, melee: blows }
 export function recordOf(e, g) {
-  const ms = Math.round(g.days.now), md = dayOfYear(ms, e.y), s = e.shot || {}, n = s.n || 0, melee = s.melee || 0;
+  const ms = Math.round(g.days.now), md = dayOfYear(ms, e.y, e.x), s = e.shot || {}, n = s.n || 0, melee = s.melee || 0;
   const size = e.traits ? e.size || 1 : 1, age = e.young ? AGE.young : e.traits ? e.age ?? AGE.adult : AGE.adult;
   const stag = e.type === 'ciervo' && !e.female && !e.young, antlers = stag && antlersOn(md), thin = md >= 201 && md <= 331, warm = warmAt(g, e.x, e.y);
   const Q = BASE_Q[age] + Q_SIZE * (size - 1) + (antlers && rutOn(md) ? Q_RUT : 0)

@@ -3,7 +3,7 @@
 // generador, sin nada de dibujo ni de documento: así se calculan igual en el hilo principal (si no hay otro) y en el
 // hilo aparte (genworker.js), que es donde van normalmente para que el juego no dé tirones al estrenar terreno.
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, lookSeason, snowRound } from './biomes.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -246,10 +246,10 @@ function deepBed(x, y, S, e, lake, mud) {
 
 // El color medio de cada trozo de un bloque (16 trozos: el bioma del centro con su paleta de la estación), para
 // pintar la textura de entrada mientras se pinta de verdad
-export function blockColors(gen, bx, bz, season) {
+export function blockColors(gen, bx, bz, year) {
   const out = new Uint8Array(16 * 3);
   for (let cj = 0; cj < 4; cj++) for (let ci = 0; ci < 4; ci++) {
-    const b = gen.biomeAt((bx * 4 + ci + 0.5) * CHUNK, (bz * 4 + cj + 0.5) * CHUNK), pal = seasonalPalette(b, BIOMES[b], season);
+    const x = (bx * 4 + ci + 0.5) * CHUNK, y = (bz * 4 + cj + 0.5) * CHUNK, season = lookSeason(year, x, y), b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season);
     out.set(pal[0], (cj * 4 + ci) * 3);
   }
   return out;
@@ -287,13 +287,16 @@ function biomeBlend(gen, cx, cy, f) {
 // de biomas del trozo), mezclando suave los cuatro tonos de su paleta y, en los bordes, con los biomas de alrededor; junto al agua, la orilla (arena, barro o lodo,
 // mojada al borde) y, debajo, el fondo, que se oscurece con la profundidad; y el camino y la orilla del estanque del
 // pueblo con el borde irregular. field: gen.field(cx, cy) (se pasa para poder guardarlo en caché aparte)
-export function paintPixels(gen, cx, cy, season, field = gen.field(cx, cy)) {
+export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
   const N = CHUNK * PX, step = RES / PX, S = gen.seed, f = field, near = gen.nearVillage(cx, cy), blend = biomeBlend(gen, cx, cy, f), way = gen.roads?.inChunk(cx, cy) || null, tiles = way && gen.roads.mask(cx, cy);
   const d = new Uint8ClampedArray(N * N * 4), tone = (pal, k) => mix3(mix3(pal[3], pal[0], ss(0.18, 0.42, k)), mix3(pal[1], pal[2], ss(0.6, 0.85, k)), ss(0.45, 0.62, k));
-  const pals = blend && blend.list.map(b => seasonalPalette(b, BIOMES[b], season));
+  // (the winter's snow, tile by tile where its edge passes: earth.js)
+  const snow = year === 3 ? snowRound((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK) : 1, palsOf = season => blend && blend.list.map(b => seasonalPalette(b, BIOMES[b], season)), PA = { [snow < 0 ? 2 : year]: palsOf(snow < 0 ? 2 : year) };
+  if (!snow) PA[2] = palsOf(2);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const si = Math.min(f.n - 1, Math.round(i * step)), sj = Math.min(f.n - 1, Math.round(j * step)), s = sj * f.n + si;
     const gx = cx * CHUNK + (i + 0.5) / PX, gy = cy * CHUNK + (j + 0.5) / PX, h = ihash(Math.floor(gx * PX), Math.floor(gy * PX), 77);
+    const season = snow < 0 ? 2 : snow ? year : lookSeason(year, gx, gy), pals = PA[season];
     const biome = f.biome[s], info = BIOMES[biome], pal = seasonalPalette(biome, info, season);
     const k = f.patch[s] + (vnoise(gx * 0.9, gy * 0.9, S + 12) - 0.5) * 0.25;
     let col = tone(pal, k), own = 1;

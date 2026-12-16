@@ -2,14 +2,13 @@
 // Todo es determinista: la misma semilla y la misma casilla dan siempre lo mismo.
 import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, shoreOf, reliefOf, WATER_Y, landTree, landShrubs } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, shoreOf, reliefOf, WATER_Y, treeAt, shrubsAt } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
-import { EARTH } from '../opciones.js';
 
 export const CHUNK = 16;
 // Solo hay un mundo, el mismo para todas las partidas: esta es su semilla
-// (the trial walk on the Earth is another: what was worked out beforehand for this one, homeroads.js and roads.js LANDMARKS, is not its)
-export const WORLD_SEED = EARTH ? 20261216 : 20261030;
+// (20261030 was the world before the Earth: homeroads.js and roads.js LANDMARKS are still that one's)
+export const WORLD_SEED = 20261216;
 export const RES = 4;   // muestras de clima por casilla (el clima cambia despacio: no hace falta calcularlo por píxel)
 const ROOF = '#c95a3c', PATH = '#c99e66', POND = '#3f8fd0';
 const PATCH = wrapNoise(0.45), THICK = wrapNoise(0.05), PINE_MIX = wrapNoise(0.04);
@@ -250,7 +249,7 @@ export class WorldGen {
         const x = px + 0.5, y = py + 0.5;
         if (village.keepClear(x, y)) continue;
         const b = this.biomeAt(x, y), roll = ihash(tx, ty, s + 52) / village.clearing(x, y);
-        if (landTree) { const k = landTree(tx, ty, b, s); if (k !== undefined) { if (k) add(k, px, py, 0.35); continue; } }   // (the trial walk on the Earth: earth.js)
+        { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) add(k, px, py, 0.35); continue; } }   // (earth.js)
         const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // claros dentro de los bosques
         const pineMix = PINE_MIX(x, y, s + 60) > 0.58;
         if (b === B.MEADOW && roll < 0.06) add(ihash(tx, ty, s + 53) < 0.06 ? 'fruit' : pineMix ? 'pine' : 'oak', px, py, 0.35);
@@ -265,7 +264,7 @@ export class WorldGen {
       }
     }
     // Arbustos, matojos y rocas sueltas, solo en casillas que han quedado libres
-    const few = landShrubs ? landShrubs(cx * CHUNK + 8, cy * CHUNK + 8, s) : 0.014;   // (cuántas: ver también earth.js)
+    const few = shrubsAt(cx * CHUNK + 8, cy * CHUNK + 8, s);   // (cuántas: ver también earth.js)
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty++) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx++) {
         const r = ihash(tx, ty, s + 70);

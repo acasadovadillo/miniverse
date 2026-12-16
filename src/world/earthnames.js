@@ -1,4 +1,4 @@
-// The names written on the globe of the real Earth (three/earthglobe.js; only with ?tierra=1). Baked by docs/planes/mapa/tierra/esfera/
+// The names written on the globe of the real Earth (three/earthglobe.js). Baked by docs/planes/mapa/tierra/esfera/
 // bake-names.py: do not edit by hand. Their texts: src/lang, earth.geo.<id>.
 // Towns and their places: Natural Earth 10 m, ne_10m_populated_places (naturalearthdata.com), public domain. Continents, oceans and
 // seas: names from Natural Earth 10 m, ne_10m_geography_regions_polys and ne_10m_geography_marine_polys, public domain; where they

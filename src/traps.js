@@ -16,7 +16,7 @@
 import { ITEMS, FISH, itemNoun } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { WATER_Y } from './world/biomes.js';
-import { wrapIndex, wrapX, nearX, latOf, lonOf } from './world/planet.js';
+import { wrapIndex, wrapX, nearX, southOf, zoneOf } from './world/planet.js';
 import { seasonOf, madridMs } from './time.js';
 import { ihash } from './util.js';
 import { CLAIMS } from './claims.js';
@@ -59,7 +59,7 @@ export function waterAt(w, tx, ty) {
 // The season and the local hour at a tile, at a moment of the world's clock (T: time.js; its shift goes along)
 function moment(T, tx, ty, ms) {
   const now = T.now - Date.now() + ms, season = seasonOf(Math.floor(now / DAY)).season;
-  return { season: latOf(ty) < 0 ? (season + 2) % 4 : season, hour: ((((now % DAY) / HOUR + lonOf(tx) / 15) % 24) + 24) % 24 };
+  return { season: southOf(tx, ty) ? (season + 2) % 4 : season, hour: ((((now % DAY) / HOUR + zoneOf(tx, ty)) % 24) + 24) % 24 };
 }
 // How readily a species goes into a trap with that bait, at its best hour and season
 const pull = (f, id, W, bait) => (f.water.includes(W.water) ? f.base * TRAP_FISH[id][0] * FW.depthK(f.depth, W.depth) * FW.baitK(f, bait) : 0);

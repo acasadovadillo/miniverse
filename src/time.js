@@ -8,7 +8,8 @@ import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
 import { Settings } from './settings.js';
 import { hud } from './ui/hud.js';
-import { lonOf, latOf, PLANET } from './world/planet.js';
+import { realHeight, SNOW_LINE } from './world/biomes.js';
+import { latOf, southOf, zoneOf, PLANET } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
 import { apagada } from './opciones.js';
@@ -142,11 +143,11 @@ export class TimeSystem {
   get hour() { return (this.now % DAY_MS) / HOUR_MS; }
   // En el planeta, cada longitud tiene su hora (la del pueblo es la de Madrid: una hora más por cada 15° al este) y
   // en el hemisferio sur las estaciones van al revés. «Aquí» es donde está el jugador
-  hourAt(x) { return (((this.hour + lonOf(x) / 15) % 24) + 24) % 24; }
+  hourAt(x, y = this.here.y) { return (((this.hour + zoneOf(x, y)) % 24) + 24) % 24; }
   get here() { const p = this.game.player; return p && this.game.scene === this.game.world ? p : { x: 0, y: 30 }; }
   get localHour() { return this.hourAt(this.here.x); }
-  get localSeason() { return latOf(this.here.y) < 0 ? (this.season + 2) % 4 : this.season; }
-  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
+  get localSeason() { return southOf(this.here.x, this.here.y) ? (this.season + 2) % 4 : this.season; }
+  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.x, this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
   get t() { return this.dayIndex + this.hour / 24; }                // (con decimales)
   get season() { return seasonOf(this.realDay).season; }
   get year() { return new Date(this.realDay * DAY_MS).getUTCFullYear(); }
@@ -161,7 +162,7 @@ export class TimeSystem {
   }
   // Today's sunrise and sunset ({ rise, set, len, noon, peak: the sun's height at noon, degrees }, local hours) at the
   // latitude of y (by default where the player is); with the switch off, always 6:00 and 20:00
-  sunTimes(y = this.here.y) { return DAY_LENGTH ? sunTimesFor(this.realDay, latOf(y), Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
+  sunTimes(y = this.here.y, x = this.here.x) { return DAY_LENGTH ? sunTimesFor(this.realDay, latOf(x, y), Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
   // The village's (the village hour, days.hour, goes with it)
   villageSun() { return DAY_LENGTH ? sunTimesFor(this.realDay, PLANET.homeLat, Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
   // The moon's phase, 0..1 (0 new, 0.5 full), the same for everybody (with the switch off, always full: 0.5)
@@ -182,7 +183,7 @@ export class TimeSystem {
     if (day === 0) return 'sol';
     const season = seasonOf(day + this.base).season;
     let r = ihash(day, 77, this.game.world.seed);
-    for (const [w, p] of CHANCES[season]) { if (r < p) return w; r -= p; }
+    for (const [w, p] of CHANCES[season]) { if (r < p) return w === 'nieve' ? 'lluvia' : w; r -= p; }   // (it never snows on this coast: what would be snow is rain)
     return 'sol';
   }
 
@@ -203,12 +204,18 @@ export class TimeSystem {
   save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); }
 
   // Cambia el aspecto del mundo según la estación (la vista rehace el suelo y las plantas al verlo)
-  applySeason() { this.game.world.gen.season = this.localSeason; }
+  // (in winter there is snow on the high ground only, earth.js lookSeason: down here the land looks as at the end of the autumn)
+  applySeason() { this.game.world.gen.season = this.lookAt(this.here.x, this.here.y); }
+  lookAt(x, y) {
+    if (this.season !== 3) return southOf(x, y) ? (this.season + 2) % 4 : this.season;
+    const H = realHeight(x, y);
+    return (this.highUp = H > (this.highUp ? SNOW_LINE - 100 : SNOW_LINE - 30)) ? 3 : 2;
+  }
 
   update(dt) {
     const g = this.game, rd = this.realDay;
     if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); if (this.more && !this.locked) this.more.tick(0, true); }
-    if (g.world.gen.season !== this.localSeason) this.applySeason();   // (al cruzar el ecuador)
+    if (g.world.gen.season !== this.lookAt(this.here.x, this.here.y)) this.applySeason();   // (up to the snow, or down from it)
     // Amanece (ya jugando): un día nuevo, o los que han pasado sin jugar, cada uno con su tiempo
     if (rd > this.day && dt > 0) {
       const n = rd - this.day;

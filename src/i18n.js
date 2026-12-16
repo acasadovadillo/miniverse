@@ -67,7 +67,6 @@ async function initialSetting() {
   if ('lang' in s) return norm(s.lang);
   if (FIXED_MODE) return 'auto';   // (the server and the tests neither decide nor save it)
   const v = await firstSetting();
-  if (query.get('tierra') === '1' || query.get('earth') === '1') return v;   // (the trial walk on the Earth saves nothing: earthtrial.js)
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...readSettings(), lang: v })); } catch { /* (it is decided again next time) */ }
   return v;
 }

@@ -14,9 +14,10 @@
 // Cost: the wetness is worked out once every EVERY s (some 100 steps of arithmetic); grip() reads one noise when P > 0.
 // Console: pueblo.puddles.force = 0..1 (a wetness to try, local; null to go back), pueblo.puddles.state()
 import { apagada } from './opciones.js';
-import { lonOf, latOf } from './world/planet.js';
+import { latOf, zoneOf } from './world/planet.js';
 import { smoothstep, clamp } from './util.js';
 import { snowy } from './tracks.js';
+import { lookSeason } from './world/biomes.js';
 
 export const PUDDLES_OFF = apagada('charcos');
 const EVERY = 2;                         // s between two looks at the wetness
@@ -74,7 +75,7 @@ export class Puddles {
     const T = this.game.days, step = this.acc;
     this.acc = 0;
     if (!T || !this.game.world) return;
-    const y = T.here.y, x = T.here.x, polar = Math.abs(latOf(y)) > POLAR;
+    const y = T.here.y, x = T.here.x, polar = Math.abs(latOf(x, y)) > POLAR;
     let W;
     if (this.force !== null && Number.isFinite(+this.force)) W = clamp(+this.force, 0, 1);
     else if (polar) W = 0;
@@ -84,7 +85,7 @@ export class Puddles {
     // (winter snow lying where you are, the ground painter's own test: the puddles are not drawn there, three/terrain.js and
     // puddles3d.js FLOOR_SNOW, so none is felt or splashed either; sleet can wet a snowy land)
     const gen = this.game.world.gen;
-    this.snowy = !!gen?.biomeAt && snowy(gen.biomeAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5), gen.season);
+    this.snowy = !!gen?.biomeAt && snowy(gen.biomeAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5), lookSeason(gen.season, x, y));
     const raining = !!T.info?.rain && !polar;
     const old = this.W;
     this.W = W; this.P = smoothstep(PUD_FROM, PUD_FULL, W); this.slick = raining ? 1 : clamp((W - 0.2) / 0.6, 0, 1); this.ready = true;
@@ -100,7 +101,7 @@ export class Puddles {
   // The wetness now at longitude x: the last BACK days and today up to now, an hour at a time, each day with its weather
   // (more weather, time.js: hour by hour the weather of the place, its afternoon, its biome; y: where, then)
   wetness(T, x, y = T.here.y) {
-    const today = T.dayIndex, hourNow = T.hour, lon = lonOf(x) / 15, s = T.localSeason, M = T.more;
+    const today = T.dayIndex, hourNow = T.hour, lon = zoneOf(x, y), s = T.localSeason, M = T.more;
     let W = 0;
     for (let d = today - BACK; d <= today; d++) {
       const day = d <= 0 ? 'sol' : T.weatherFor(d), end = d === today ? hourNow : 24;

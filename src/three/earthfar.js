@@ -1,4 +1,4 @@
-// The land and the sea far off, for the trial walk on the Earth (earthtrial.js; the normal game never loads it). The world is made and
+// The land and the sea far off (main.js puts it in the game's view). The world is made and
 // drawn some 150 m round the player and the haze closes there: with real hills and a real sea, the hills behind the village would
 // never be seen, nor the sea from them. So here, all round: one mesh of the same land (gen.groundAt and biomeAt, as everybody's), in
 // rings that get wider up to FAR, with the light, the colours and the sky's haze of the hour.
@@ -6,10 +6,10 @@
 // it needs no depth of its own nor a farther camera. It is worked out again some way behind the player, a little each frame.
 import * as THREE from 'three';
 import { seasonalPalette } from '../art/seasons.js';
-import { B, BIOMES } from '../world/biomes.js';
+import { B, BIOMES, lookSeason } from '../world/biomes.js';
 import { rgbOf } from '../util.js';
 
-const R0 = 50, FAR = 15000, RINGS = 84, SECTORS = 360, STEP = Math.pow(FAR / R0, 1 / (RINGS - 1));   // (metres; a ring every 7 %)
+const R0 = 50, FAR = 40000, RINGS = 98, SECTORS = 360, STEP = Math.pow(FAR / R0, 1 / (RINGS - 1));   // (metres; a ring every 7 %)
 const MOVE = 90, SLICE_MS = 1.2, EARTH_R = 6371000;   // (metres walked before it is made again, ms a frame for it, and the planet's radius: the far sea sinks)
 // (the colour of each biome from far: its ground, and over it the crowns of its trees)
 const CROWNS = rgbOf('#4c5a35'), COVER = { [B.FOREST]: 0.6, [B.PINES]: 0.6, [B.MEADOW]: 0.14, [B.ROCKY]: 0.12 }, seen = new Map();
@@ -63,7 +63,7 @@ export class FarEarth {
     this.U.sun.value.copy(V.sun.color).multiplyScalar(V.sun.intensity);
     this.U.hemiC.value.copy(V.hemi.color).multiplyScalar(V.hemi.intensity); this.U.hemiS.value.copy(V.hemi.groundColor).multiplyScalar(V.hemi.intensity);
     this.U.clear.value = CLEAR * (1 - 0.93 * Math.min(1, wet));
-    if (!this.job && (!this.at || Math.hypot(p.x - this.at.x, p.y - this.at.y) > MOVE || this.at.season !== gen.season)) this.job = { x: p.x, y: p.y, season: gen.season, k: 0, h: new Float32Array(RINGS * SECTORS), P: new Float32Array(RINGS * SECTORS * 3), C: new Float32Array(RINGS * SECTORS * 3), S: new Float32Array(RINGS * SECTORS), O: new Float32Array(RINGS * SECTORS * 2) };
+    if (!this.job && (!this.at || Math.hypot(p.x - this.at.x, p.y - this.at.y) > MOVE || this.at.season !== game.days.season)) this.job = { x: p.x, y: p.y, season: game.days.season, k: 0, h: new Float32Array(RINGS * SECTORS), P: new Float32Array(RINGS * SECTORS * 3), C: new Float32Array(RINGS * SECTORS * 3), S: new Float32Array(RINGS * SECTORS), O: new Float32Array(RINGS * SECTORS * 2) };
     if (this.job) this.work(gen, this.at ? SLICE_MS : 12);
   }
   work(gen, ms) {
@@ -71,7 +71,7 @@ export class FarEarth {
     while (J.k < n) {
       if (!(J.k & 31) && performance.now() - t0 > ms) return;
       const k = J.k++, r = Math.floor(k / SECTORS), d = R0 * Math.pow(STEP, r), a = ((k % SECTORS) / SECTORS) * Math.PI * 2, x = J.x + Math.sin(a) * d, y = J.y + Math.cos(a) * d;
-      const g = gen.groundAt(x, y), wet = g < 0, b = wet ? 0 : gen.biomeAt(x, y), c = wet ? null : farLand(b, J.season);
+      const g = gen.groundAt(x, y), wet = g < 0, b = wet ? 0 : gen.biomeAt(x, y), c = wet ? null : farLand(b, lookSeason(J.season, x, y));
       // (a little lower close by, where the world itself is drawn; and the far one under the curve of the Earth)
       J.O[k * 2] = x - Math.floor(J.x / 4096) * 4096; J.O[k * 2 + 1] = y - Math.floor(J.y / 4096) * 4096;   // (small numbers, for the graphics card's noise)
       J.P[k * 3] = x; J.P[k * 3 + 2] = y; J.P[k * 3 + 1] = (wet ? -0.12 : g + (WOODS[b] || 0) * Math.min(1, d / 400)) - (d < 300 ? 1.6 * (1 - d / 300) : 0) - d * d / (2 * EARTH_R);

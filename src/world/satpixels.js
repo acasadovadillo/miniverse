@@ -10,7 +10,7 @@
 // opts: gone (the keys of what was felled or cut there: not drawn), clear ([[x0, y0, x1, y1]…]: no trees inside), paint (the
 // chunk's paint, already made: it is drawn over)
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES } from './biomes.js';
+import { B, BIOMES, lookSeason } from './biomes.js';
 import * as village from './village.js';
 import { PX, paintPixels } from './ground.js';
 import { canopyOf } from './treedims.js';
@@ -162,10 +162,10 @@ function disc(d, N, x, y, r, fn) {
   }
 }
 
-export function thumbPixels(gen, cx, cy, season) {
+export function thumbPixels(gen, cx, cy, year) {
   const N = CHUNK, f = gen.field(cx, cy), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), road = gen.roads?.mask(cx, cy) || null, d = new Uint8ClampedArray(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const s = (j * RES + RES / 2) * f.n + i * RES + RES / 2, b = f.biome[s], info = BIOMES[b], pal = seasonalPalette(b, info, season), k = ss(0.3, 0.75, f.patch[s]), wood = WOOD[b] || 0;
+    const season = lookSeason(year, cx * CHUNK + i, cy * CHUNK + j), s = (j * RES + RES / 2) * f.n + i * RES + RES / 2, b = f.biome[s], info = BIOMES[b], pal = seasonalPalette(b, info, season), k = ss(0.3, 0.75, f.patch[s]), wood = WOOD[b] || 0;
     const w = f.wet[s], o = (j * N + i) * 4, x = cx * CHUNK + i + 0.5, y = cy * CHUNK + j + 0.5, crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG;
     let c0 = pal[0][0] * (1 - k) + pal[1][0] * k, c1 = pal[0][1] * (1 - k) + pal[1][1] * k, c2 = pal[0][2] * (1 - k) + pal[1][2] * k;
     if (w > 0) {
@@ -193,7 +193,7 @@ export function thumbPixels(gen, cx, cy, season) {
 // map (ui/mapall.js): from the generator's biomes and heights alone, a point per px, with no chunk worked out. Beyond the poles it is
 // see-through. A generator: it stops every few rows (the worker has other things to do), and gives the pixels at the end
 const FAR_ROWS = 4, FAR_STEEP = 2.5;        // (rows between two stops; how much steeper the land looks where a px is wide: else it would look flat)
-export function* farPixels(gen, x0, y0, stride, n, season) {
+export function* farPixels(gen, x0, y0, stride, n, year) {
   // (a little off the middle of the tiles: points on them, gen.biomeAt would remember one by one)
   const at = k => (k + 0.5) * stride + 0.3, m = n + 2, h = new Float32Array(m * m), d = new Uint8ClampedArray(n * n * 4), V = village.BOUNDS;
   const town = x0 < V.x1 && x0 + n * stride > V.x0 && y0 < V.y1 && y0 + n * stride > V.y0, steep = stride > 4 ? FAR_STEEP : 1, SEA = -2.6;
@@ -212,7 +212,7 @@ export function* farPixels(gen, x0, y0, stride, n, season) {
         const t = ss(-0.2, SEA, h[q]) * 0.75 + ss(SEA, SEA - 9, h[q]) * 0.25;
         c0 = WATER_IN[0] + (WATER_OUT[0] - WATER_IN[0]) * t; c1 = WATER_IN[1] + (WATER_OUT[1] - WATER_IN[1]) * t; c2 = WATER_IN[2] + (WATER_OUT[2] - WATER_IN[2]) * t;
       } else {
-        const b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season), k = ihash(Math.floor(x), Math.floor(y), 45) * 0.6, wood = WOOD[b] || 0;
+        const season = lookSeason(year, x, y), b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season), k = ihash(Math.floor(x), Math.floor(y), 45) * 0.6, wood = WOOD[b] || 0;
         c0 = pal[0][0] * (1 - k) + pal[1][0] * k; c1 = pal[0][1] * (1 - k) + pal[1][1] * k; c2 = pal[0][2] * (1 - k) + pal[1][2] * k;
         if (wood) {
           const crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG, a = wood * (0.7 + 0.6 * ihash(Math.floor(x), Math.floor(y), 44));

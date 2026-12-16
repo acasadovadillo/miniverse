@@ -126,6 +126,8 @@ export function initMapScreen(game) {
   const say = (id, fn) => { const el = $(id); return v => { if (el.said !== v) { el.said = v; (fn || (x => { el.textContent = x; }))(v, el); } }; };
   const me = () => map.me || [game.player.x, game.player.y];   // (in a cave, its mouth: game.js)
   const far = q => distOf(q.x, q.y, ...me());
+  // The tile under the ring where a route or a marker can go, or null (the rest of the Earth, on the globe, is only to be looked at)
+  const spot = () => { const xy = at && map.toWorld(at[0], at[1]); return xy && inPlanet(xy[0], xy[1]) ? xy : null; };
 
   // ---------- the cursor, its card and what is under it ----------
   function point() {
@@ -201,7 +203,7 @@ export function initMapScreen(game) {
         if (R.unknownPart) route += ' · ' + t('map.route.straight');
       }
       if (R.debugText) route += ' · ' + R.debugText;
-    } else if (R && !R.off) { route = t('map.route.help'); help = true; }
+    } else if (R && !R.off && spot()) { route = t('map.route.help'); help = true; }
     const s = `${main}|${route}`;
     if (box.said === s) return;
     box.said = s;
@@ -225,7 +227,7 @@ export function initMapScreen(game) {
     if (list && (performance.now() - list.at > INDEX_MS && blips.v !== list.v)) fillIndex(true);
     const rose = `rotate(${(-map.yaw * 180 / Math.PI).toFixed(1)}deg)`, svg0 = $('map-north').firstChild;
     if (rose !== frame.rose) { frame.rose = rose; svg0.style.transform = rose; $('map-north').classList.toggle('turned', Math.abs(map.yaw) > 1e-3); }
-    const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}${!!map.globe?.on}`;
+    const s = `${!!R?.active}${moved}${!!list}${filters}${!!R?.off}${getLang()}${map.step >= SOLID}${map.canSolid}${map.solid}${!!Settings.v.mapFlat}${!!map.globe?.on}${!spot()}`;
     if (s !== frame.keys) { frame.keys = s; game.pauseHub?.keys?.(); }
     game.marks?.update();
   }
@@ -389,8 +391,8 @@ export function initMapScreen(game) {
   // ---------- your marks ----------
   const ownAt = () => (hover?.mark ? game.marks.byId(hover.mark) : null);
   function dropMark() {
-    const M = game.marks, xy = at && map.toWorld(at[0], at[1]);
-    if (!M || !xy || !inPlanet(xy[0], xy[1])) { Audio.ui('deny'); return; }
+    const M = game.marks, xy = spot();
+    if (!M || !xy) { Audio.ui('deny'); return; }
     if (M.full && performance.now() - sureAt > SURE_MS) { sureAt = performance.now(); Audio.ui('deny'); return; }
     sureAt = -Infinity;
     const q = hover && !hover.pin ? hover : null;   // (over a thing, on it; on a place, with its name)
@@ -486,8 +488,9 @@ export function initMapScreen(game) {
   big.addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; else if (drag?.two?.id === e.pointerId) drag.two = null; });
   big.addEventListener('contextmenu', e => { e.preventDefault(); if (game.mode === 'map') game.route?.clear('user'); });
   function pick() {
-    const xy = at && map.toWorld(at[0], at[1]);
-    if (xy && game.route && !game.route.off) { game.route.pickAt(xy[0], xy[1], at[0], at[1]); Audio.ui('select'); }
+    const xy = spot();
+    if (!xy) { Audio.ui('deny'); return; }
+    if (game.route && !game.route.off) { game.route.pickAt(xy[0], xy[1], at[0], at[1]); Audio.ui('select'); }
   }
   // La rueda acerca hacia donde está el ratón (lo que se mueve poco a poco, como un trackpad, se va sumando)
   let wheel = 0, wheelAt = 0;
@@ -547,8 +550,9 @@ export function initMapScreen(game) {
       if (list) { L('gui.legend.move', ['↑', '↓']); L('gui.legend.change', ['←', '→']); L('map.keys.dest', ['Enter']); L('map.keys.places', ['L'], { onClick: closeIndex }); }
       else if (filters) { L('gui.legend.move', ['↑', '↓']); L('map.keys.toggle', ['Enter']); L('map.keys.filters', ['F'], { onClick: () => setFilters(false) }); }
       else {
-        if (!R?.off) { L('map.keys.dest', ['mouse:l']); if (R?.active && innerWidth > 1360) L('map.keys.clear', ['mouse:r']); }   // (in a narrow window, its button says it)
-        L('map.keys.marker', ['R']);
+        const here = !!spot();   // (nothing is offered where it would do nothing)
+        if (!R?.off) { if (here) L('map.keys.dest', ['mouse:l']); if (R?.active && innerWidth > 1360) L('map.keys.clear', ['mouse:r']); }   // (in a narrow window, its button says it)
+        if (here) L('map.keys.marker', ['R']);
         L('map.keys.places', ['L'], { onClick: openIndex });
         L('map.keys.filters', ['F'], { onClick: () => setFilters(true) });
         if (map.globe?.on) L('map.globe.turn', ['mouse:l', '←', '→']);

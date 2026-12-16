@@ -12,7 +12,7 @@ export const WIND_S = { sol: 0.4, nubes: 0.5, niebla: 0.15, lluvia: 0.6, torment
 const POLAR = 86;   // (beyond this latitude, always a blizzard: time.js)
 
 // The weather where y is: the same for everyone but at the poles (an op's weather holds there too). T: the TimeSystem
-export const weatherAt = (T, y) => (!T.locked && Math.abs(latOf(y)) > POLAR ? 'ventisca' : T.weather);
+export const weatherAt = (T, y, x = 0) => (!T.locked && Math.abs(latOf(x, y)) > POLAR ? 'ventisca' : T.weather);
 
 // { dir, gust }: the way it blows TO (radians: x = cos, y = sin, in tiles) and what the gusts leave of its strength
 // (0.7..1). Pure: the seed and the real time. The day's own direction turns slowly into the next day's (never a jump at

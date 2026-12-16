@@ -23,7 +23,8 @@ import { sprite } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { Settings } from '../settings.js';
 import { Map3D, MAP3D } from '../three/map3d.js';
-import { Globe3D, GLOBE } from '../three/globe3d.js';
+import { GLOBE } from '../three/globe3d.js';
+import { EarthGlobe } from '../three/earthglobe.js';
 import { surveyRelief } from '../reliefmap.js';
 import { FarTiles } from './mapall.js';
 
@@ -101,7 +102,7 @@ export class MapView {
     this.yaw = 0; this.tilt = 0;   // (3D: towards where the top of the screen looks, 0: north, clockwise; 0: straight from above, 1: at a slant)
     this.turning = null; this.tilting = null;
     this.relief = null;          // (the 3D view, three/map3d.js: made the first time it is wanted)
-    this.globe = null;           // (the planet from space, three/globe3d.js: past the widest step with the whole map shown, game.mapAll; made the first time)
+    this.globe = null;           // (the planet from space, three/earthglobe.js: past the widest step; made the first time)
     this.toGlobe = null;         // (asked to go to it: { sx, sy, t0 }, until it is ready)
     this.landing = 0;            // (since when it is back at the flat map's scale, the flat map being painted under it; 0: it is not)
     this.globeAt = 0;            // (its last frame)
@@ -166,7 +167,7 @@ export class MapView {
   get wantsSolid() { return this.canSolid && this.step >= SOLID && !Settings.v.mapFlat; }
   get solid() { return !!this.relief?.on && this.game.mode === 'map'; }   // (is it what is seen now)
   // ---------- the globe ----------
-  get canGlobe() { const G = this.game; return GLOBE && !!G?.mapAll && G.mode === 'map' && G.scene?.kind !== 'grid' && this.tiles.ready && !this.globe?.broken && !G.view3d.prep; }
+  get canGlobe() { const G = this.game; return GLOBE && G?.mode === 'map' && G.scene?.kind !== 'grid' && this.tiles.ready && !this.globe?.broken && !G.view3d.prep; }
   // Is there anything nearer, or farther, than this
   get canIn() { return !!this.globe?.on || this.step < LADDER.length - 1; }
   get canOut() { return this.globe?.on ? this.globe.canOut : this.step > 0 || this.canGlobe; }
@@ -177,7 +178,7 @@ export class MapView {
     if (!this.globe?.on) {
       this.landing = 0;
       if (!can || this.step > 0) { this.toGlobe = null; return false; }
-      const D = (this.globe ||= new Globe3D(this)), ready = D.prepare(gen);
+      const D = (this.globe ||= new EarthGlobe(this)), ready = D.prepare(gen);
       if (!T || this.zooming || this.solid) return false;
       if (!ready) { if (this.now - T.t0 > GLOBE_WAIT_S) this.toGlobe = null; return false; }
       const c = this.big, me = this.me, cx = me[0] + this.pan.x, cy = me[1] + this.pan.y;

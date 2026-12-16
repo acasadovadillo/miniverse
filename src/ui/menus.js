@@ -9,7 +9,9 @@ import { tattooRows, tattooState, shownInk, viewOf } from './tattoorows.js';
 import { inkOf, withInk, spotOf } from '../tattoos.js';
 import { CharacterPreview } from '../three/preview.js';
 import { DualPreview, NEW_PAGES, NEW_SHOTS, newRows, newStyles, ensureMh, packMh, randomNew } from './creatornew.js';
-import { opcion, CREADOR_NUEVO, EARTH } from '../opciones.js';
+import { openSave, openShared } from '../worldversion.js';
+import { WORLD } from '../world/planet.js';
+import { opcion, CREADOR_NUEVO } from '../opciones.js';
 import { SPAWN } from '../world/village.js';
 import { hud } from './hud.js';
 import { Audio } from '../audio.js';
@@ -272,7 +274,7 @@ export function initMenus(game) {
   const MENU = {
     'm-single': () => openSingle(),
     // (with your character there, in; the first time, the creator. There is no other way to the creator for the shared world)
-    'm-multi': () => { currentSave = Profile.data?.save || null; if (currentSave) enter(); else openCreator('multi'); },
+    'm-multi': () => { currentSave = Profile.data?.save || null; if (currentSave && !openSave(currentSave)) $('menu-msg').textContent = t('world.before'); else if (currentSave) enter(); else openCreator('multi'); },
     'm-settings': () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); show('s-settings'); settingsUI.openScreen(); },
     'm-credits': () => { show('s-credits'); credits.open(); },
     'm-session': () => logOut(),
@@ -302,6 +304,8 @@ export function initMenus(game) {
       return;
     }
     if (mine !== entering) return;
+    g = openSave(g.save, g.deltas);
+    if (!g) { single.say(t('world.before')); return; }   // (a game of the world before the Earth: left as it is)
     live.close();   // (out of the server while playing alone; back in the menu it is looked for again)
     localMode = true; slotId = id; live.local = true;
     loading.show(g.save).then(() => { if (mine === entering) play(g.save, g.deltas, null, null); });
@@ -346,6 +350,7 @@ export function initMenus(game) {
         if (live.host.server) doing('entering'); else doing('entering_with', { name: live.host.name });
         const world = await live.requestWorld();
         if (stale()) return;
+        if (!openShared(world)) throw new Error(t('world.before_shared'));
         const { save, deltas } = live.enter(solo, world);
         play(save, deltas, solo, 'guest');
         return;
@@ -372,6 +377,7 @@ export function initMenus(game) {
   async function sharedWorld(solo) {
     let w;
     try { w = await Profile.loadWorld(); } catch (e) { throw new Error(t('gui.menu.enter.world_failed', { why: e.message })); }
+    if (w && !openShared(w)) throw new Error(t('world.before_shared'));   // (nor is it ever saved over)
     if (Profile.admin && (!w || (w.savedAt || 0) <= (solo.save.worldAt || 0))) return null;
     if (!w) throw new Error(t('gui.menu.enter.world_missing', { admin: ADMIN_NAME }));
     return w;
@@ -904,7 +910,7 @@ export function initMenus(game) {
     const name = nameIn.value.trim();
     if (!name) { $('cr-err').textContent = t('gui.creator.need_name'); return; }
     // A new character starts from scratch
-    const save = { player: { name, look: { ...look, ...(NEW && look.mh && { mh: packMh(look.mh) }) }, x: SPAWN.x, y: SPAWN.y, inside: false, view: 'back' }, lang: savedLang(), ...(colour !== null && { ui: { accent: colour } }) };
+    const save = { world: WORLD, player: { name, look: { ...look, ...(NEW && look.mh && { mh: packMh(look.mh) }) }, x: SPAWN.x, y: SPAWN.y, inside: false, view: 'back' }, lang: savedLang(), ...(colour !== null && { ui: { accent: colour } }) };
     // SINGLE PLAYER: a new game, with its world from scratch (the same map: nothing of any other game), and into it
     if (creatorFor === 'single') {
       if (creating) return;
@@ -995,7 +1001,7 @@ export function initMenus(game) {
   }
 
   setInterval(() => { if (game.mode === 'play' && game.player) save(); }, AUTOSAVE_MS);
-  const savedMsg = r => (EARTH ? t('earth.not_saved') : r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
+  const savedMsg = r => (r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
   addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host', whole: true }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
   glRescue();
 
@@ -1084,8 +1090,6 @@ export function initMenus(game) {
   // Pause › Game › Save and quit to menu: after asking
   async function quitToMenu() {
     const g = game.player;
-    // (the trial Earth ends here: to the address without it, where the menu is)
-    if (EARTH) { if (await alertBox({ title: t('gui.game.quit_title'), text: t('earth.quit'), yes: t('earth.quit_yes') })) location.href = location.pathname; return; }
     if (!await alertBox({ title: t('gui.game.quit_title'), text: t('gui.game.quit_text'), yes: t('gui.pause.save_quit') }) || !hub.isOpen || game.player !== g) return;
     const r = await save({ upload: true });
     if (game.player !== g) return;   // (it ended meanwhile: the connection was lost)
@@ -1162,7 +1166,7 @@ export function initMenus(game) {
     if (!Profile.id) return;
     if (game.player) return save();
     const s = Profile.data?.save;
-    if (!s) return;
+    if (!s || !openSave(s)) return;
     const done = Profile.store({ ...s, volumes: Settings.volumes() }, new Map(Profile.data.deltas), { upload: true });
     currentSave = Profile.data?.save || null;   // (what Continue opens: with the colour just chosen)
     return done;
@@ -1264,10 +1268,5 @@ export function initMenus(game) {
   }
   // (the Esc that let go of the captured pointer has already opened the pause: not the one that closes it)
   const frontKey = e => (e.code === 'Escape' && FE.active() && performance.now() - aimLock.exitAt < 400 ? true : FE.key(e));
-  // The trial walk on the Earth (earthtrial.js): a new game alone, with no file of its own anywhere (saveNow: without an account, none)
-  function walk(save, then) {
-    live.local = true;
-    loading.show(save).then(() => { play(save, new Map(), null, null); then?.(); });
-  }
-  return { boot, walk, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, invOpen: () => wins.isOpen('s-inv'), toggleCraft, toggleJournal };
+  return { boot, frontKey, togglePause, toggleMap, zoomMap: mapScreen.zoom, toggleInventory, invOpen: () => wins.isOpen('s-inv'), toggleCraft, toggleJournal };
 }

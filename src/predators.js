@@ -322,7 +322,7 @@ export class Predators {
     }
     const lead = G.list[0], K = SENSES[lead.type], P = g.wildlife.presence;
     let sure = 0, heard = 0, best = 0, by = null, torch = null;
-    ENV.light = lightAt(h, K.night, g.days.sunTimes?.(T.den[1])); ENV.diff = DIFF_K[g.difficulty] ?? 1;
+    ENV.light = lightAt(h, K.night, g.days.sunTimes?.(T.den[1], T.den[0])); ENV.diff = DIFF_K[g.difficulty] ?? 1;
     const V = g.wind; ENV.wx = V?.x ?? 1; ENV.wy = V?.y ?? 0;
     for (const w of G.list) {
       const f = w.dir, fl = f ? Math.hypot(f[0], f[1]) || 1 : 1;
@@ -344,7 +344,7 @@ export class Predators {
     G.aw = advance(G.aw, sure / G.list.length, heard / G.list.length, G.quiet, sdt);
     if (torch) { this.flee(G, torch.x, torch.y); return; }
     // (hard, winter, night: a pack after somebody with meat or blood on them)
-    if (!fox && !G.nip && T.nipDay !== Math.floor(ms / DAY) && mayNip(g.difficulty, dayOfYear(ms, T.den[1]), h)) {
+    if (!fox && !G.nip && T.nipDay !== Math.floor(ms / DAY) && mayNip(g.difficulty, dayOfYear(ms, T.den[1], T.den[0]), h)) {
       const q = walkers.find(q => q.gm === 'survival' && this.meatOn(q) && G.list.some(w => distOf(w.x, w.y, q.x, q.y) < PRED.NIP.R));
       if (q) {
         if (G.mode !== 'follow') { G.mode = 'follow'; G.bold = G.list[G.list.length - 1]; G.followTill = now + PRED.NIP.FOR; }

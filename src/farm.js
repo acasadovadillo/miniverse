@@ -40,7 +40,7 @@ import { FRUIT, ORCHARD, TREE_DAYS, FIRST_FRUIT, FRUIT_EVERY, BLOSSOM_FROST, FRU
 import { GROW, WATER, DRY, SNOW_WATER, MULCH_DAYS, MULCH_FROST, SEED_WAIT, GRACE, OLD_RIPE, OLD_RATE, FROST_LOOK, BOLT_SEEDS, seedOf, rateAt, waterAt, dryingAt, yieldAt, qualityOf } from './cropdata.js';
 import { GreenRooms, GLASS, BELL, CLOCHE, bellSize, GLASS_ROOF, NONE, OPEN, AIRED, SHUT, glassDay } from './greenhouse.js';
 import { SOIL, FOOD, OLD_FERT, OLD_FERT_RATE, FAMILY_TIRED, TIRED_HEALTH, RICH_MORE, BEES, SOIL_MAX, soilStart, fertAt, takesFrom, clampSoil, soilWord, soilTone } from './soil.js';
-import { dxOf, latOf } from './world/planet.js';
+import { dxOf, southOf } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { ihash } from './util.js';
@@ -139,7 +139,7 @@ export class Farm {
   // The day of a field (fieldclimate.js): its mean, its maximum, and the minimum of the night after it
   fieldAt(day, tx, ty, out = this.day_) {
     const cal = seasonOf(day + this.game.days.base);
-    return fieldDay(cal.season, day + this.game.days.base - cal.start + 1, ty, this.land(tx, ty).Tl, this.weatherOn(day), out);
+    return fieldDay(cal.season, day + this.game.days.base - cal.start + 1, ty, this.land(tx, ty).Tl, this.weatherOn(day), out, tx);
   }
   // How well a tile is under glass (greenhouse.js: NONE, OPEN, AIRED, SHUT)
   glassAt(tx, ty) { if (this.rooms?.w !== this.world) this.rooms = new GreenRooms(this.world); return this.rooms.at(tx, ty); }
@@ -193,7 +193,7 @@ export class Farm {
     let grow = 0, idle = 0;
     for (let i = 0; i < 100; i++) {
       const cal = seasonOf(this.today + base + i);
-      fieldDay(cal.season, this.today + base + i - cal.start + 1, ty, Tl, i % 2 ? 'nubes' : 'sol', out);
+      fieldDay(cal.season, this.today + base + i - cal.start + 1, ty, Tl, i % 2 ? 'nubes' : 'sol', out, tx);
       if (level > OPEN) glassDay(out, level, out);
       const r = rateAt(id, out.mean);
       idle = r > 0 ? 0 : idle + 1;
@@ -928,21 +928,21 @@ export class Farm {
 
   // ---------- the orchard ----------
   orchardFrom(none) { const o = this.game.ranch?.farm?.orchard; return Number.isFinite(o) ? o : none; }
-  // The calendar of a row of tiles on a day: { season, dos (there), spring (the calendar day its last spring began), year }
-  calAt(day, ty) {
-    const base = this.game.days.base, i = latOf(ty) < 0 ? 1 : 0, m = this.cals[i];
+  // The calendar of a place on a day: { season, dos (there), spring (the calendar day its last spring began), year }
+  calAt(day, ty, tx = 0) {
+    const base = this.game.days.base, i = southOf(tx, ty) ? 1 : 0, m = this.cals[i];
     if (m && m.day === day && m.base === base) return m;
     const cal = seasonOf(day + base);
     let s = cal;
-    while (seasonAt(s.season, ty) !== 0) s = seasonOf(s.start - 1);
-    return (this.cals[i] = { day, base, season: seasonAt(cal.season, ty), dos: day + base - cal.start + 1, spring: s.start, year: new Date(s.start * 864e5).getUTCFullYear() });
+    while (seasonAt(s.season, ty, tx) !== 0) s = seasonOf(s.start - 1);
+    return (this.cals[i] = { day, base, season: seasonAt(cal.season, ty, tx), dos: day + base - cal.start + 1, spring: s.start, year: new Date(s.start * 864e5).getUTCFullYear() });
   }
   // Planted under the calendar and not old enough to bear yet
   youngFor(t) { return !!t?.from && this.today - t.day < t.from; }
   plantedOf(d, o) { return o.key.startsWith('tree:') ? d?.trees?.[o.key.slice(5)] : null; }
   // How a fruit tree stands today: as phaseAt, or 'young' (no fruit yet) or 'frost' (its blossom burnt: no fruit this year)
   phaseOf(d, o) {
-    const cal = this.calAt(this.today, o.y), p = phaseAt(o.kind, cal.season, cal.dos);
+    const cal = this.calAt(this.today, o.y, o.x), p = phaseAt(o.kind, cal.season, cal.dos);
     if (p === 'bare' || FRUIT[o.kind].always) return p;
     if (this.youngFor(this.plantedOf(d, o))) return 'young';
     return p !== 'leaf' && this.frosted(d, o, cal) ? 'frost' : p;
@@ -1001,7 +1001,7 @@ export class Farm {
     const fruit = this.hasFruit(d, o);
     o.bare = !fruit;
     if (!FRUIT[o.kind].bloom) return;
-    const p = fruit ? 'ripe' : this.phaseOf(d, o), cal = this.calAt(this.today, o.y);
+    const p = fruit ? 'ripe' : this.phaseOf(d, o), cal = this.calAt(this.today, o.y, o.x);
     o.look = p === 'ripe' ? (fruit ? 'r' : '') : p === 'bloom' ? 'b' : p === 'green' ? 'g' : p === 'frost' && phaseAt(o.kind, cal.season, cal.dos) === 'bloom' ? 'f' : '';
   }
   // (a tree that nobody picks, in the village: only by the calendar)
@@ -1044,7 +1044,7 @@ export class Farm {
     if (o.kind === 'palm') return '';
     const tx = Math.floor(o.x), ty = Math.floor(o.y);
     if (this.fresh('tree', o.key, tx, ty)) return this.said.tree.text;
-    const d = this.d(tx, ty), p = this.phaseOf(d, o), cal = this.calAt(this.today, o.y), tr = this.plantedOf(d, o), picked = d?.picked?.[o.key] ?? -99;
+    const d = this.d(tx, ty), p = this.phaseOf(d, o), cal = this.calAt(this.today, o.y, o.x), tr = this.plantedOf(d, o), picked = d?.picked?.[o.key] ?? -99;
     if (this.hasFruit(d, o)) return this.say('tree', o.key, tx, ty, '');   // (E says it)
     const state = p === 'young' ? t('farm.tree.young', { d: tr.day + tr.from - this.today })
       : p === 'frost' ? t('farm.tree.frost_blossom')

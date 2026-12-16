@@ -17,7 +17,7 @@ import { ToolWheel } from './ui/wheel.js';
 import { carKey, forgetCarKeys } from './carkeys.js';
 import { VehicleWheel } from './ui/vehiclewheel.js';
 import { mountCarSeats } from './carseats.js';
-import { apagada, EARTH } from './opciones.js';
+import { apagada } from './opciones.js';
 import { FieldHud } from './ui/fieldhud.js';
 import { FishCard } from './ui/fishcard.js';
 import { Minimap } from './ui/minimap.js';
@@ -31,6 +31,7 @@ import { GList } from './ui/glist.js';
 import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
 import { initKeyBinds } from './ui/keybinds.js';
+import { FarEarth } from './three/earthfar.js';
 import { initKeyTexts } from './ui/keytexts.js';
 
 // Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
@@ -43,15 +44,13 @@ if (MODE !== 'servidor') await waitLandscape();
 if (MODE === 'servidor') import('./server.js').then(m => m.runServer());
 else if (new URLSearchParams(location.search).has('banco')) import('./banco.js').then(m => m.runBench(play(false)));
 else if (MODE === 'pruebas' && ['127.0.0.1', 'localhost'].includes(location.hostname)) import('./pruebas.js').then(m => m.runTests(play()));   // (solo en este ordenador)
-// (?tierra=1: the trial walk on the real Earth, apart from the games: earthtrial.js)
-else if (EARTH) import('./earthtrial.js').then(m => { m.prepareTrial(); const game = play(false); m.startTrial(game, game.menus); });
 else play();
 
 function play(login = true) {   // (login: abrir la pantalla de entrar)
   Settings.load();
   const game = new Game(document.getElementById('c'));
   const menus = initMenus(game);
-  if (EARTH) game.menus = menus;
+  game.farEarth = new FarEarth(game.view3d);   // (the land and the sea far off)
   initBuildBar(game);
   const chat = game.chat = initChat(game);
   chat.onLine = () => game.pauseHub?.onChat();   // (the pause's Brief tab, if it is in sight)

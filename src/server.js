@@ -22,6 +22,7 @@ import { runCommand } from './commands.js';
 import { setFaultSink } from './faults.js';
 import { unknownShared } from './livesync.js';
 import { fromB64 } from './vault.js';
+import { openShared, emptyShared } from './worldversion.js';
 
 const SAVE_EVERY = 60000;   // cada cuánto se guarda el mundo (en este navegador; en GitHub, como mucho cada 3 minutos)
 const HOST_WAIT = 3000;     // al llegar, lo que se espera a saber si alguien ya llevaba el mundo
@@ -129,6 +130,7 @@ async function stored(log, live) {
       const remote = await Profile.loadWorld();
       const w = [local, remote].filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0];
       if (!w) log('Todavía no hay mundo guardado: empieza uno nuevo.');
+      else if (!emptyShared(w) && !openShared(w)) { log('El mundo guardado es el de antes de la Tierra: este juego todavía no lo puede abrir. No se abre ni se guarda nada encima.'); return null; }
       return w || { deltas: [], shared: {} };
     } catch (e) {
       if (e.wrongKey && restored) return useRestored(e.message.replace(/\.$/, ''));
@@ -158,6 +160,7 @@ async function restore(m, { game, live, log, running, stop }) {
   let w;
   try { w = await Profile.openWorldCopy(fromB64(String(m.d || ''))); }
   catch (e) { answer(false, `✗ No se puede restaurar ${name}: ${e.message}. El mundo sigue como estaba.`); return; }
+  if (!openShared(w)) { answer(false, `✗ No se puede restaurar ${name}: es del mundo de antes de la Tierra. El mundo sigue como estaba.`); return; }
   stop();
   // (lo de ahora, para poder deshacerlo: el mundo en marcha o, si no ha llegado a abrirse, la copia de este navegador, que
   // puede ser más nueva que cualquiera de backups/ y se va a sustituir)

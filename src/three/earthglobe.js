@@ -1,24 +1,22 @@
-// The real Earth as the map's globe, in the trial walk only (?tierra=1 or ?earth=1: earthtrial.js puts it in MapView.globe). It is
-// the globe of globe3d.js, turned and zoomed the same way, with what is different in a planet of true size:
-//   its size      a radius of 6371 km for 9 km of land: some 13 doublings of the scale from the flat map to the whole planet instead
+// The real Earth as the map's globe (ui/map.js), past the widest step of the flat map. It is the globe of globe3d.js, turned and zoomed the same way, with what is different in a planet of true size:
+//   its size      a radius of 6371 km: some 13 doublings of the scale from the flat map to the whole planet instead
 //                 of 4, so a step of the zoom is more of them. It is always round: so near, round and flat are the same image
 //   its picture   baked ones (docs/planes/mapa/tierra/esfera/bake-globe.py), each finer and of less land, one over another: the
-//                 planet, Spain, the coast of Castellón; and round the village the trial's own land, from its generator in the ground
-//                 worker (world/globepixels.js). One gets as near as they allow: down to the flat map, only at the village
+//                 planet, Spain, the coast of Castellón; and round what one looks at, where the world is open, its own land, from its generator in
+//                 the ground worker (world/globepixels.js). One gets as near as they allow: down to the flat map, only there
 //   its names     continents, oceans, seas, countries and towns (world/earthnames.js)
 // The pictures: heights and sea bed, ETOPO 2022 v1, 60 arc seconds (NOAA NCEI 2022, https://doi.org/10.25921/fd45-gt74), CC0 1.0;
 // coasts, lakes, ice and plant cover, Natural Earth 10 m and Natural Earth II (naturalearthdata.com), public domain. The colours ours.
 import * as THREE from 'three';
 import { Globe3D, patchFS, PIC, clamp, wrapPi, LOW } from './globe3d.js';
-import { HOME } from '../world/earthdata.js';
+import { R as RE, HOME, lonLatOf, fromLonLat } from '../world/sheets.js';
 import { NAMES } from '../world/earthnames.js';
-import { REACH } from '../world/earth.js';
-import { CENTER } from '../world/village.js';
+import { LIMIT } from '../world/planet.js';
 import { t, getLang, fmt } from '../i18n.js';
 import { distText } from '../ui/compass.js';
 import { hud } from '../ui/hud.js';
 
-const RAD = Math.PI / 180, HALF_PI = Math.PI / 2, R = HOME.ky / RAD;   // (R: metres in a radian, the planet's radius)
+const RAD = Math.PI / 180, HALF_PI = Math.PI / 2, R = RE * 0.9963;   // (R: tiles in a radian round here, sheets.js: so that round and flat are the same image)
 const LON = HOME.lon * RAD, LAT = HOME.lat * RAD;
 // The pictures, the coarsest first: their corner, size (degrees); near: the px of the planet's radius up to which they are good enough
 const PICS = [
@@ -26,8 +24,7 @@ const PICS = [
   { src: 'assets/earth/globe-spain.09b843ea.jpg', west: -11, north: 47, w: 16, h: 12, near: 36000 },
   { src: 'assets/earth/globe-coast.3d1ea8e3.jpg', west: -0.6185, north: 40.7535, w: 1.6, h: 1.2, near: 240000 },
 ];
-const OWN = LOW ? 256 : 512;               // (px of the trial's own land, 2 × REACH wide)
-const OWN_BOX = { west: HOME.lon - REACH / HOME.kx, north: HOME.lat + REACH / HOME.ky + (HOME.y - CENTER.y) / HOME.ky, w: 2 * REACH / HOME.kx, h: 2 * REACH / HOME.ky };
+const OWN = LOW ? 256 : 512, OWN_R = 8800, OWN_MOVE = 3500;   // (px of the world's own land, 2 × OWN_R wide; looking so far from its middle, another is made)
 const STEP = 2.2, SNAP = 0.36;             // (doublings in a step of the zoom; the village so near the pointer, of the screen's lesser side, is what one goes to)
 const SEG = LOW ? 16 : 24, RELAX_S = 0.35;
 
@@ -48,7 +45,7 @@ const HEAD = `varying vec4 vA, vB;
       vec3 c = texture2D(uM0, vA.xy).rgb;
       c = mix(c, texture2D(uM1, vA.zw).rgb, within(vA.zw) * uHave.y);
       c = mix(c, texture2D(uM2, vB.xy).rgb, within(vB.xy) * uHave.z);
-      // (the trial's own: its sea gives way sooner, for its edge not to be seen on an even blue)
+      // (the world's own: its sea gives way sooner, for its edge not to be seen on an even blue)
       vec4 o = texture2D(uM3, vB.zw); float r = length(vB.zw * 2.0 - 1.0);
       c = mix(c, o.rgb, smoothstep(1.0, 0.75, r) * mix(1.0, smoothstep(0.75, 0.05, r), o.a) * uHave.w);
       return vec4(c, smoothstep(0.03, 0.12, c.b - c.r) * step(c.r, 0.45));
@@ -82,23 +79,23 @@ export class EarthGlobe extends Globe3D {
   }
 
   // ---------- where things are ----------
-  lonR(x) { return LON + (x - HOME.x) / HOME.kx * RAD; }
-  latR(y) { return LAT - (y - HOME.y) / R; }
-  xOf(lon) { return HOME.x + wrapPi(lon - LON) / RAD * HOME.kx; }
-  yOf(lat) { return HOME.y + (LAT - lat) * R; }
-  wide() { return RAD / HOME.kx; }
+  lonLatR(x, y) { const [lon, lat] = lonLatOf(x, y); return [lon * RAD, lat * RAD]; }
+  tileOf(lon, lat) { return fromLonLat(lon / RAD, lat / RAD); }
+  wide() { return this.per / this.cosL; }
   bendOf() { return 1; }
   where() { return `${this.lon.toFixed(9)},${this.lat.toFixed(9)}|${this.px.toPrecision(7)}`; }
   look() { super.look(); this.lat0 = this.lat; }
   turnTo(lon, lat) { super.turnTo(lon, lat); this.lat0 = this.lat; }
-  // Metres from the village
-  away(lon, lat) { const a = Math.sin((lat - LAT) / 2), b = Math.sin(wrapPi(lon - LON) / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(a * a + Math.cos(lat) * Math.cos(LAT) * b * b))); }
-  // (the flat map has only the trial's land: farther, the point of its edge that way)
+  // Metres from the village (or from another place)
+  away(lon, lat, lon0 = LON, lat0 = LAT) { const a = Math.sin((lat - lat0) / 2), b = Math.sin(wrapPi(lon - lon0) / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(a * a + Math.cos(lat) * Math.cos(lat0) * b * b))); }
+  // (the flat map has only the land one can go to: farther, the point of its edge that way)
   leave() {
-    const x = this.xOf(this.lon), y = this.yOf(this.lat), dx = x - CENTER.x, dy = y - CENTER.y, k = REACH / Math.max(REACH, Math.hypot(dx, dy));
-    return { x: CENTER.x + dx * k, y: CENTER.y + dy * k };
+    const d = this.away(this.lon, this.lat);
+    if (d > HALF_PI * R) return this.edge ||= { x: HOME.x, y: HOME.y };
+    const [x, y] = this.tileOf(this.lon, this.lat), dx = x - HOME.x, dy = y - HOME.y, k = LIMIT * 0.999 / Math.max(LIMIT * 0.999, Math.hypot(dx, dy));
+    return this.edge = { x: HOME.x + dx * k, y: HOME.y + dy * k };
   }
-  pick(sx, sy) { return this.under(sx, sy) && this.away(this.pLon, this.pLat) < REACH ? [this.xOf(this.pLon), this.yOf(this.pLat)] : null; }
+  pick(sx, sy) { return this.under(sx, sy) && this.away(this.pLon, this.pLat) < LIMIT ? this.tileOf(this.pLon, this.pLat) : null; }
   // What the map says of the point under the pointer, and of the one looked at (ui/mapscreen.js)
   coords(lon, lat) { const n = v => fmt.num(Math.abs(v) / RAD, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); lon = wrapPi(lon); return t('earth.globe.coords', { lat: n(lat), ns: lat < 0 ? 'south' : 'north', lon: n(lon), ew: lon < 0 ? 'west' : 'east' }); }
   tell(sx, sy) { return this.under(sx, sy) ? `${this.coords(this.pLon, this.pLat)}\n${distText(this.away(this.pLon, this.pLat))}` : t('earth.globe.name'); }
@@ -121,22 +118,26 @@ export class EarthGlobe extends Globe3D {
     return this.ready;
   }
   get ready() { return this.compiled && !!this.pics?.[0].img; }
-  // (only one is made by the worker: the trial's own land)
+  // (only one is made by the worker: the world's own land, round what is looked at)
   ask(z) {
     const now = performance.now() / 1000, gen = this.gen, seed = this.seed, season = gen.season;
     if (z >= 0 || this.flights.has(-1) || now - (this.failed.get(-1) ?? -1e9) < 4) return;
-    const job = { x0: CENTER.x - REACH, y0: CENTER.y - REACH, w: 2 * REACH, h: 2 * REACH, n: OWN, m: OWN, season };
+    const w = OWN_R / R / RAD, h = w, lon = this.lon / RAD, lat = this.lat / RAD, k = Math.cos(this.lat), box = { west: lon - w / k, north: lat + h, w: 2 * w / k, h: 2 * h };
+    const job = { geo: box, w: 2 * OWN_R, h: 2 * OWN_R, n: OWN, m: OWN, season };
     const id = this.view3d.terrain.askMap('globe', gen, 0, 0, 4e5, job, r => {
       if (this.seed !== seed) return;
       this.flights.delete(-1);
       if (!r) { this.failed.set(-1, performance.now() / 1000); return; }
       this.kept.get(-1)?.tex?.dispose();
-      this.kept.set(-1, { key: -1, z: -1, i: 0, j: 0, data: r.data, n: OWN, m: OWN, tex: null, season, used: this.turn });
+      this.kept.set(-1, { key: -1, z: -1, i: 0, j: 0, data: r.data, n: OWN, m: OWN, tex: null, season, box, lon: lon * RAD, lat: lat * RAD, used: this.turn });
       this.stats.made++; this.stats.ms += r.ms; this.v++;
     });
     if (id) this.flights.set(-1, id); else this.failed.set(-1, now);
   }
-  pump() { if (this.kept.get(-1)?.season !== this.gen.season) this.ask(-1); }
+  pump() {
+    const q = this.kept.get(-1);
+    if (this.away(this.lon, this.lat) < LIMIT + OWN_R && this.px * R > 2 ** 15 && (!q || q.season !== this.gen.season || this.away(this.lon, this.lat, q.lon, q.lat) > OWN_MOVE)) this.ask(-1);
+  }
   patchMaterial(photo) {
     const m = super.patchMaterial(photo), u = m.uniforms, E = (this.E ||= { uM0: { value: null }, uM1: { value: null }, uM2: { value: null }, uM3: { value: null }, uHave: { value: new THREE.Vector4() }, uCloud: { value: 0 } });
     m.vertexShader = VS; m.fragmentShader = photo ? patchFS(PIC[0], PIC[1], '0.0') : patchFS(HEAD, 'land()', '0.42 * uCloud');
@@ -197,12 +198,13 @@ export class EarthGlobe extends Globe3D {
     for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) this.visit(1, i, j);
     let n = 0;
     const put = (v, box, west, north, d, e = 0) => v.set(e / 2 + (west - box.west) / box.w * (1 - e), e / 2 + (box.north - north) / box.h * (1 - e), d / box.w * (1 - e), d / box.h * (1 - e));
+    const own = this.kept.get(-1)?.box;
     for (let o = 0; o < L.length; o += 3, n++) {
       const m = this.patch(n), u = m.material.uniforms, a = Math.PI / 2 ** L[o], d = a / RAD, west = -180 + L[o + 1] * d, north = 90 - L[o + 2] * d;
       m.visible = true;
       u.uRect.value.set(wrapPi((west + d / 2) * RAD - this.lon) - a / 2, north * RAD - this.lat, a, a);
       for (let i = 0; i < 3; i++) put(u[`uP${i}`].value, this.pics[i], west, north, d);
-      put(u.uP3.value, OWN_BOX, west, north, d, 1 / OWN);   // (its first and last pixels are on its very edges)
+      if (own) put(u.uP3.value, own, west, north, d, 1 / OWN);   // (its first and last pixels are on its very edges)
     }
     for (let i = n; i < this.patches.length; i++) this.patches[i].visible = false;
     this.stats.tiles = n; this.stats.level = this.fine;
@@ -217,7 +219,7 @@ export class EarthGlobe extends Globe3D {
   // ---------- moving it ----------
   // The px per metre up to which what there is at a point is good enough to be looked at
   limit(lon, lat, slack = 1) {
-    if (this.away(lon, lat) < REACH * slack) return this.entry;
+    if (this.away(lon, lat) < LIMIT * (slack > 1 ? 1.02 : 1)) return this.entry;
     let near = 0;
     const x = wrapPi(lon) / RAD, y = lat / RAD;
     for (const p of this.pics) { const u = (x - p.west) / p.w, v = (p.north - y) / p.h; if (p.w === 360 || Math.min(u, v, 1 - u, 1 - v) > 0.08) near = p.near; }

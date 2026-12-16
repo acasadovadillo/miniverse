@@ -14,7 +14,7 @@
 //   globe.draw(dt, w, h)         each frame; false: it is back at the flat map's scale (leave() says where, hide() ends it)
 //   globe.zoomAt(d, sx, sy), pinch(k, sx, sy), drag(dx, dy, from, to), release(), settle(), flyTo(x, y), pick(sx, sy), dispose()
 // When the map closes all that it has in the graphics card goes back; the pictures' numbers stay (KEEP of them) while the land is the same.
-// What changes with another planet is in methods (per, lonR, latR, at, pieces...): the trial walk's real Earth, three/earthglobe.js
+// What changes with another planet is in methods (per, lonR, latR, at, pieces...): the real Earth, three/earthglobe.js
 // (?globo=0, or no worker, a cave, a graphics card that cannot: the flat map and no more, ui/map.js canGlobe)
 import * as THREE from 'three';
 import { W, H, NORTH, wrapX } from '../world/planet.js';
@@ -130,10 +130,8 @@ export class Globe3D {
     this.view3d.renderer.domElement.addEventListener('webglcontextlost', () => this.drop());
   }
   // Where a tile is on the planet, in radians, and back; how much of a turn a px of the flat map is there (a photo of it is so wide)
-  lonR(x) { return wrapPi(x * PER); }
-  latR(y) { return latR(y); }
-  xOf(lon) { return wrapX(lon / PER); }
-  yOf(lat) { return yOf(lat); }
+  lonLatR(x, y) { return [wrapPi(x * PER), latR(y)]; }
+  tileOf(lon, lat) { return [wrapX(lon / PER), yOf(lat)]; }
   wide() { return this.per; }
   get shownFor() { return this.view.now - this.shownAt; }
   get settled() { return this.on && this.shownFor > FADE_S; }
@@ -216,7 +214,8 @@ export class Globe3D {
     return this.ready;
   }
   enter(x, y, px, photo = null) {
-    this.lon = this.lonR(x); this.lat = clamp(this.latR(y), -LAT_MAX, LAT_MAX);
+    const [lon, lat] = this.lonLatR(x, y);
+    this.lon = lon; this.lat = clamp(lat, -LAT_MAX, LAT_MAX);
     this.px = this.entry = px;
     this.zooming = this.flying = null; this.spin = false;
     this.make();
@@ -251,7 +250,7 @@ export class Globe3D {
     this.mats.photo.uniforms.map.value = null;
   }
   // Where the flat map goes on from: the point looked at, in tiles
-  leave() { return { x: this.xOf(this.lon), y: this.yOf(this.lat) }; }
+  leave() { const [x, y] = this.tileOf(this.lon, this.lat); return { x, y }; }
   hide() {
     if (!this.on) return;
     this.on = false;
@@ -355,7 +354,7 @@ export class Globe3D {
     return seen;
   }
   // (as map3d.js's, for the marks: x, y in tiles)
-  project(x, y) { return this.at(this.lonR(x), this.latR(y)) && this.sx === this.sx ? [this.sx, this.sy] : null; }
+  project(x, y) { return this.at(...this.lonLatR(x, y)) && this.sx === this.sx ? [this.sx, this.sy] : null; }
   // The point of the planet under one of the screen: true, in this.pLon and this.pLat; false: the sky
   under(sx, sy) {
     const X = (sx - this.w / 2) / this.F, Y = (this.h / 2 - sy) / this.F, D = this.D, a = X * X + Y * Y + 1, b = 1 + D, d = b * b - a * (b * b - 1), flat = this.bend < 1;
@@ -381,7 +380,7 @@ export class Globe3D {
     }
     return false;
   }
-  pick(sx, sy) { return this.under(sx, sy) ? [this.xOf(this.pLon), this.yOf(clamp(this.pLat, -HALF_PI, HALF_PI))] : null; }
+  pick(sx, sy) { return this.under(sx, sy) ? this.tileOf(this.pLon, clamp(this.pLat, -HALF_PI, HALF_PI)) : null; }
   // What the rest works with: the scale, the shape and the eye
   look() {
     this.F = this.h / 2 / TAN; this.D = this.distOf(this.px); this.bend = this.bendOf(this.px);
@@ -457,7 +456,8 @@ export class Globe3D {
   }
   flyTo(x, y) {
     this.spin = false; this.zooming = null;
-    this.flying = { lon: this.lon, lat: this.lat, dl: wrapPi(this.lonR(x) - this.lon), df: clamp(this.latR(y), -LAT_MAX, LAT_MAX) - this.lat, t0: this.view.now };
+    const [lon, lat] = this.lonLatR(x, y);
+    this.flying = { lon: this.lon, lat: this.lat, dl: wrapPi(lon - this.lon), df: clamp(lat, -LAT_MAX, LAT_MAX) - this.lat, t0: this.view.now };
     if (still()) this.ease(0);
   }
   ease(dt) {
@@ -506,7 +506,7 @@ export class Globe3D {
   sunAt() {
     const D = this.view.game.days, hour = D?.hour ?? 12, S = D?.villageSun?.();
     this.sunLon = wrapPi(((S?.noon ?? 13) - hour) * Math.PI / 12);
-    this.sunLat = Number.isFinite(S?.south) ? clamp(this.latR(CENTER.y) - S.south * Math.PI / 180, -0.42, 0.42) : 0;
+    this.sunLat = Number.isFinite(S?.south) ? clamp(this.lonLatR(CENTER.x, CENTER.y)[1] - S.south * Math.PI / 180, -0.42, 0.42) : 0;
     this.sunKey = `${Math.round(this.sunLon * 200)},${Math.round(this.sunLat * 100)}`;
     const l = this.sunLon - this.lon, c = Math.cos(this.sunLat), s = Math.sin(this.sunLat), k = c * Math.cos(l);
     this.sun.set(c * Math.sin(l), this.cosL * s - this.sinL * k, this.sinL * s + this.cosL * k);

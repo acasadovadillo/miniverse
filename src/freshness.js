@@ -122,7 +122,7 @@ export class Freshness {
   rateAt(x, y, place = PLACE_GROUND, back = 0) {
     const g = this.game, w = g.world, T = g.days, e = this._env;
     e.Tl = w?.gen ? climate(x, y, w.gen.seed, this._clim).Tl : TEMP.tlRef;
-    e.season = seasonAt(T.season ?? 0, Math.floor(y));
+    e.season = seasonAt(T.season ?? 0, Math.floor(y), Math.floor(x));
     e.weather = this.skyAt(x, y, back);
     e.indoors = place === PLACE_UP || (place === PLACE_GROUND && !!w?.roofAt?.(Math.floor(x), Math.floor(y)));
     let c = feelOf(e, this._feel).airC;
@@ -131,7 +131,7 @@ export class Freshness {
   }
   // The weather at (x, y) now, or some days back at five in the afternoon there (more weather: moreweather.js, by regions)
   skyAt(x, y, back = 0) {
-    const T = this.game.days, polar = weatherAt(T, y);
+    const T = this.game.days, polar = weatherAt(T, y, x);
     if (T.locked || polar !== T.weather) return polar || 'sol';
     if (T.more) return (back ? T.more.weatherAt(T.dayIndex - back, 17, x, y) : T.more.now(T.more.region(x, y))) || 'sol';
     return (back ? T.weatherFor(T.dayIndex - back) : T.weather) || 'sol';
