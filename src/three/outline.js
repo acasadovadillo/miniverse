@@ -120,7 +120,7 @@ function instMat(line, card) {
     colorWrite: line, depthWrite: false, depthTest: line, side: THREE.DoubleSide, toneMapped: false, ...(line ? STENCIL_LINE : STENCIL_MARK),
   });
 }
-const CARDS = new Set(['card', 'cardS', 'cardStrand', 'cardStrandB', 'frond2']);
+const CARDS = new Set(['card', 'cardS', 'cardStrand', 'cardStrandB', 'cardBough', 'frond2']);
 // The wind of a nature material (its program key says it: see nature3d.js sway), as [amount, speed, ±1]
 const SWAY = new WeakMap();
 function swayOf(mat) {

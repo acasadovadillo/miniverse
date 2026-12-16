@@ -35,6 +35,10 @@ let DATA = null, atlas = null;
 // k: x, cuánto quita el contacto al sol; y, cuánto quita la copa al sol fuera de la zona de sombras; z, ver solo la
 // oclusión; w, encendida (solo mientras se dibuja el mundo: ver engine.js, draw). off: hacia dónde se corre la copa lejana
 export const CONTACT = { map: { value: null }, k: { value: new THREE.Vector4(K_DIRECT, K_CANOPY_SUN, SEE, 0) }, off: { value: new THREE.Vector2() } };
+// The floor of the woods (terrain.js, litter: what the ground is like under the crowns, from this same texture): its colour by
+// season, fallen leaves, set by whoever draws the ground cover (nature3d.js buildGround). And whether a renderer has the texture
+export const LITTER = { value: new THREE.Color('#5d5138') };
+export const contactIn = r => AO_ON && r === MAIN;
 let MAIN = null;
 export function setRenderer(r) {
   if (!AO_ON || MAIN) return;
@@ -63,6 +67,7 @@ export function contactRestored() { if (MAIN) atlas.needsUpdate = true; }
 // para eso), 'vert' o 'vertInst' (la hierba: se lee en el vértice, y no en cada píxel de las hojas; con instancias, en el pie
 // de cada hoja, que da su atributo blade)
 const INV = (1 / WORLD).toFixed(8);
+export const CONTACT_UV = INV;
 const PARS = 'uniform sampler2D uContact;\nuniform vec4 uCK;\nuniform vec2 uCOff;\n';
 // (lo que falta de la zona de sombras: 0 dentro, 1 fuera, con la misma rampa con la que look.js apaga la sombra hacia su
 // borde. Así, donde la sombra de verdad se va, entra la de la copa, sin que se sumen ni quede un hueco)

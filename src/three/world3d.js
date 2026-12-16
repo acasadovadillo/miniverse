@@ -13,6 +13,7 @@ import { loadModel, placeLoad } from './carry3d.js';
 import { BULKY } from '../carry-items.js';
 import * as THREE from 'three';
 import { CHUNK, GRASS_REGROW } from '../world/gen.js';
+import { UNDER, underCut } from '../world/undergrowth.js';
 import { bellGable, bellMesh } from './chapel3d.js';
 import * as village from '../world/village.js';
 import { PIECES } from '../pieces.js';
@@ -432,7 +433,7 @@ export class World3D {
         const natSig = nat.map(o => o.key + (o.bare ? '-' : '') + (o.look || '') + (o.age !== undefined ? o.age.toFixed(2) : '')).join(',') + '|' + pad(bx * NB, by * NB, NB);
         // (las firmas de la hierba, por trozo: lo que hay en él, el allanado de su suelo y sus casillas ocupadas, segadas
         // incluidas, aunque lo que las ocupa sea de otro trozo; la de la cubierta, sin lo segado)
-        const occ = occupied(scene, datas, this.today()), sigs = datas.map(([cx, cy, d]) => this.signature(scene, cx, cy, d) + '|p' + pad(cx, cy, 1)), coverSig = sigs.join('|');
+        const occ = occupied(scene, datas, this.today()), sigs = datas.map(([cx, cy, d]) => this.signature(scene, cx, cy, d) + '|p' + pad(cx, cy, 1)), coverSig = sigs.join('|') + (UNDER ? '|u' + datas.map(([cx, cy]) => underCut(scene.gen, cx, cy, occ.stub)).join('') : '');   // (and the plants of the undergrowth that are mown)
         const oh = occHashes(occ, datas);
         for (let i = 0; i < sigs.length; i++) sigs[i] += '|o' + oh[i];
         const fresh = !b;
@@ -506,6 +507,7 @@ export class World3D {
     const kf = Math.max(0.8, Math.min(1, GFX.viewK));   // (the view distance on Near: the circle of grass, a little smaller; its edge thins out as always)
     const cam = this.view.camera, k = Math.tan(cam.fov * Math.PI / 360) / Math.tan(Math.PI / 12) * GFX.grassLod;   // (grassLod: the grass setting, settings.js; 1 as made)
     GRASS.lodK.value = k; GRASS.center.value.set(target.x, target.z); GRASS.fade.value.set(FADE[0] * kf, FADE[1] * kf);
+    if (UNDER) { const e = GFX.grass > 1 ? FADE[1] : COVER_R * CHUNK - 1; GRASS.under.value.set(e - 12, e); }   // (the undergrowth is gone before the cover's blocks end: none of them is seen to come or go)
     cam.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const p = cam.position, lods = tuftLods(), R2 = (FADE[1] * kf) ** 2;
@@ -522,7 +524,7 @@ export class World3D {
   // Lo que depende de lo cerca que está: las matas (por trozo, los de anillo ≤ GROUND_R), la cubierta (por bloque, ≤
   // COVER_R) y si da sombra. Lo que falta o ha cambiado se pide en un trabajo (buildGround); lo que queda lejos se suelta
   natureRing(scene, b, ring, rings) {
-    const shadow = ring <= SHADOW_R, wantCover = ring <= COVER_R;
+    const shadow = ring <= SHADOW_R, wantCover = ring <= COVER_R + (UNDER && GFX.grass > 1 ? 1 : 0);   // (a chunk further with lots of grass, High and Ultra)
     b.ring = ring; b.rings = rings;
     for (let i = 0; i < rings.length; i++) if (rings[i] > GROUND_R && b.tufts.has(i)) this.dropTufts(b, i);
     if (!wantCover && b.cover) this.dropCover(b);
