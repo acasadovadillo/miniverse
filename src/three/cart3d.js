@@ -21,12 +21,13 @@ export function cartDriven(key) {
 // The wheels, turned by roll (rad: + forwards)
 export function rollCart(g, roll) { for (const w of g.userData.wheels) w.rotation.x = roll; }
 
+const SNUG = 0.2;   // (the pad's thickness on the horse of one skin)
 const COLLAR = { at: 0.23, r: 1.0, tube: 0.32, tall: 1.4 };   // (tube: the pad's thickness, of the ring's radius)
 let GEO = null;
 function geos() {
   if (GEO) return GEO;
   const pad = new THREE.TorusGeometry(1, COLLAR.tube, 6, 18), hame = new THREE.TorusGeometry(1.24, 0.11, 5, 10, Math.PI * 0.8), knob = new THREE.SphereGeometry(0.022, 6, 4);
-  return (GEO = { pad, hame, knob });
+  return (GEO = { pad, hame, knob, snug: new THREE.TorusGeometry(1, SNUG, 7, 22) });
 }
 let MATS = null;
 const mats = () => (MATS ||= { leather: M('#3f2618', { roughness: 0.8 }), wood: M('#a07a48', { roughness: 0.6 }), brass: M('#b8913e', { metalness: 0.6, roughness: 0.4 }) });
@@ -40,9 +41,10 @@ export function setCollar(root, on) {
     const dy = N.y1 - N.y0, dz = N.z1 - N.z0, L = Math.hypot(dy, dz), axis = new THREE.Vector3(0, dy / L, dz / L);
     c.position.set(0, N.y0 + dy * COLLAR.at, N.z0 + dz * COLLAR.at);
     c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
-    const R = N.r * COLLAR.r, ring = new THREE.Group();
-    ring.scale.set(R * Math.max(1, N.w / 0.26), R * COLLAR.tall, R);
-    const pad = new THREE.Mesh(G.pad, T.leather); ring.add(pad);
+    const R = N.r * COLLAR.r, ring = new THREE.Group(), F = N.fit;
+    // (fit: the horse of one skin, whose neck has its own width, height and middle there: a pad that lies on it, not on a cone)
+    if (F) { const k = 0.97 / (1 - SNUG); ring.scale.set(F.x * k, F.y * k, F.x * k * 1.25); ring.position.y = F.up; } else ring.scale.set(R * Math.max(1, N.w / 0.26), R * COLLAR.tall, R);
+    const pad = new THREE.Mesh(F ? G.snug : G.pad, T.leather); ring.add(pad);
     c.add(ring);
     // (the hames: a curved bar down each side of it, in the ring's frame, and the knob at the top where they meet)
     for (const sd of [-1, 1]) {
@@ -51,7 +53,7 @@ export function setCollar(root, on) {
       h.position.z = 0.15;
       ring.add(h);
     }
-    const k = new THREE.Mesh(G.knob, T.brass); k.position.set(0, R * COLLAR.tall * 1.3, 0.03); c.add(k);
+    const k = new THREE.Mesh(G.knob, T.brass); k.position.set(0, F ? F.up + F.y * 1.24 / (1 - SNUG) : R * COLLAR.tall * 1.3, 0.03); c.add(k);
     c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.shared = true; } });
     u.body.add(c);
     u.collar = c;

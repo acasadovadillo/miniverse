@@ -15199,6 +15199,24 @@ async function soloTests(game) {
     } finally { L.peers.delete('g1'); }
     // The setting, and the keys of the texts in both languages
   });
+  await test('caballo real (the horse of one skin): its hooves planted at every gait, no joint pulled apart, its own detail by distance, and a foal of its own', () => {
+    const h = horseModel('castano', false, true, 1, true), u = h.userData, S = u.skin;
+    if (!S) return;   // (?caballoreal=0)
+    for (const [g, v] of [[0, 1.2], [0, 3.4], [1, 5.6], [3, 7.6], [2, 10.4], [undefined, 1.5], [undefined, 4], [undefined, 8]]) {
+      const was = []; let slip = 0, high = 0;
+      for (let f = 0; f < 300; f++) {
+        animateHorse(h, v, f / 60, null, 1 / 60, g);
+        if (f < 150) continue;
+        for (let i = 0; i < 4; i++) { const L = S.legs[i]; if (L.down && was[i] !== undefined) slip = Math.max(slip, Math.abs(L.z - was[i] + v / 60)); was[i] = L.down ? L.z : undefined; }
+        for (const i of S.D.list) { const y = S.pos.array[i * 3 + 1], y0 = S.D.pos[i * 3 + 1]; if (y0 < 0.9) high = Math.max(high, y - y0); if (!Number.isFinite(y)) high = 9; }
+      }
+      check(slip < 0.008, `gait ${g} at ${v}: a planted hoof slips ${slip.toFixed(3)} m a frame`); check(high < 0.6, `gait ${g} at ${v}: a leg goes up ${high.toFixed(2)} m`);
+    }
+    h.traverse(o => { if (o.isMesh) check(o.material === u.dirtMat, 'a part of the horse without its material (its mud, its gloss)'); });
+    check(S.D.lo < S.D.hi / 3 && u.headLo > 0, `far: ${S.D.lo} of ${S.D.hi}`);
+    const F = ANIMALS3D.animalModel('caballo', 'castano', null, 1, false, '', 'foal'); check(F.userData.skin && F.userData.skin.D.pos.length < S.D.pos.length && animalKey({ type: 'caballo', young: true }) !== animalKey({ type: 'caballo' }), 'the foal is the grown horse');
+    disposeAnimal(F); disposeAnimal(h);
+  });
   await riding('montar arte (riding art): the slide sits the horse back, the stumble drops its front; both put everything back; the rider leans with them', async () => {
     const h = horseModel('castano'), u = h.userData, play = (act, at) => { animateHorse(h, 0, 0, null, 1 / 60, 0, act ? { act, at } : null); };
     for (let i = 0; i < 30; i++) play(null); const y0 = u.body.position.y;

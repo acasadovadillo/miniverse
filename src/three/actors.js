@@ -27,7 +27,7 @@ import { RealPerson, realBaby, mhBaby, babyMh, prebuildReal, prebuildBody, prebu
 import { LEVEL_M, NEAR_MAX, buildNext, requestShape, setUploader } from './mh/ingame.js';
 import { heroOn, qualityOf, levelScale, isNear, isMiddle, isClose, faces, rankPeople } from './mh/tiers.js';
 import { mhOfLook } from './mh/folk.js';
-import { Settings } from '../settings.js';
+import { Settings, GFX } from '../settings.js';
 import { armband } from './law3d.js';
 import { IDLE, PLAIN, idleBones, idleFace } from './idle.js';
 import { apagada } from '../opciones.js';
@@ -38,6 +38,7 @@ import { vaultBones, plantedArm } from './vault3d.js';
 import { Audio } from '../audio.js';
 import { wearStage } from '../worntool.js';
 import { boatRig, sailTrim } from './boats3d.js';
+import { HORSE_Q } from './horse3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
 import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel, phoneModel, compassModel, turnNeedle } from './kit3d.js';
@@ -64,6 +65,7 @@ const CROUCH = { hip: 1.5, knee: 2.5, drop: 0.11, lean: 0.4 };
 // (asientos, camas y barca se calibraron con los muñecos de antes: la persona realista se ajusta a esas medidas. La
 // cadera de aquel muñeco sentado, lo que medía tumbado y la escala de sus niños; no cambiarlas sin recolocar muebles)
 const VAULT_WRIST = 0.07;   // (m: the wrist over the top rail, the palm on it: a vault's hand, vaultPose)
+const CROUP_UP = 0.085;   // (how much fuller the croup of the horse of one skin is, under what it carries: horse3d.js)
 const SIT_IN = 0.24;   // (how far under the saddle's seat the rider's feet are, with the hips at SEAT_HIP)
 const SEAT_HIP = 0.36;
 const HELM_AFT = 0.35;   // m: how far aft of the boat's middle the helm of a dinghy or a motorboat sits (boats3d.js)   // (LIE_LEN, KID_REF: posemotion.js)
@@ -265,6 +267,7 @@ export class Actors {
     this.prepView(scene);
     this.mhRank();
     this.prewarm(game);
+    HORSE_Q.rich = GFX.mirror ? 1 : 0; HORSE_Q.near = GFX.mirror ? 22 : GFX.shadowK < 1 ? 9 : 15;   // (how fine a horse is drawn, and how far: horse3d.js)
     if (!this.horseWarm && this.view.drawn) { this.horseWarm = true; prewarmHorse(this.view.renderer, this.view.camera, this.view.scene); }   // (the horse's mud program: animals.js)
     const list = [...(scene.entities || [])];
     if (game.player && game.scene === scene) for (const s of game.systems) { let more; try { more = s.entities?.(scene); } catch (e) { reportFault(e, `${s.constructor.name}.entities`); } if (more) list.push(...more); }   // (aislado: ver game.js, hook)
@@ -1357,7 +1360,7 @@ export class Actors {
     else if (where === 'arms') { o = carriedModel(id); placeCarried(o, id, P.bagFit()); P.torso.add(o); }
     else {
       o = loadModel(id, where); placeLoad(o, id, where);
-      if (where === 'horse') { const U = m.horse.userData; o.position.y += U.dy || 0; o.scale.divideScalar(U.size || 1); }   // (on its breed's back, and its own size)
+      if (where === 'horse') { const U = m.horse.userData; o.position.y += (U.dy || 0) + (U.skin ? CROUP_UP : 0); o.scale.divideScalar(U.size || 1); }   // (on its breed's back, and its own size)
       (where === 'horse' ? m.horse.userData.body || m.horse : m.boat).add(o);
     }
     if (m === this.player) o.traverse(q => { if (q.isMesh) ownMesh(q, m, where === 'arms' || where === 'push'); });
@@ -1380,7 +1383,7 @@ export class Actors {
   // Does an animal's model still fit it (type, breed, and a horse's saddlebags with how full they look)? Compared field by
   // field: no key string made for every animal in every frame
   sameAnimal(m, e) {
-    return m.aType === e.type && m.aBreed === (e.breed || '') && m.aBags === (e.bags ? 1 + this.bagFill(m, e) : 0) && (e.type !== 'caballo' || (m.aShod === !!e.shod && m.aRace === raceKey(e))) && (m.aLook || '') === (e.legend ? lookOf(e) : '');
+    return m.aType === e.type && m.aBreed === (e.breed || '') && m.aBags === (e.bags ? 1 + this.bagFill(m, e) : 0) && (e.type !== 'caballo' || (m.aShod === !!e.shod && m.aRace === raceKey(e))) && (m.aLook || '') === (e.legend || e.young ? lookOf(e) : '');
   }
   // The Animal a player rides, looked for at most twice a second (its shoes and how it is looked after: those travel with it)
   riddenBy(m, e) {
