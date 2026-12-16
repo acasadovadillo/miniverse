@@ -11,7 +11,8 @@
 // los árboles sencillos de antes (buildFarNature). Sin pantalla (el servidor, ?modo=servidor) no hay View3D ni World3D:
 // esto ni se carga.
 import * as THREE from 'three';
-import { buildNatureChunk, WIND, WIND_LEAN, DITHER, leafTint } from './nature3d.js';
+import { buildNatureChunk, WIND, WIND_LEAN, DITHER, leafTint, LEAF_LIGHT } from './nature3d.js';
+import { UNDER } from '../world/undergrowth.js';
 import { treeK, ageOf, BROAD } from '../world/treedims.js';
 import { CHUNK } from '../world/gen.js';
 import { ihash } from '../util.js';
@@ -386,6 +387,8 @@ function impostorMaterial(U) {
       vec3 normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
       float faceDirection = 1.0;
       vec3 nonPerturbedNormal = normal;`)
+      // (the sun through the leaves, as in the near trees: nature3d.js)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (UNDER ? '\n' + LEAF_LIGHT : ''))
       // (con OPAQUE, Three pondría el alfa a 1 y la cobertura no haría nada)
       .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);');
   };

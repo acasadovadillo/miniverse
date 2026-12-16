@@ -15,7 +15,8 @@ import { BLOCK, PX, groundSmooth, blockHeights, blockNormals, edgeAt, blockColor
 import { grassDetail, soilDetail, rockDetail, meanOf } from './textures.js';
 import { mat } from './geo.js';
 import { PAL, SUELO_V2 } from '../arte.js';
-import { ContactField, injectContact, contactKey } from './contact3d.js';
+import { ContactField, injectContact, contactKey, contactIn, CONTACT_UV, LITTER } from './contact3d.js';
+import { UNDER } from '../world/undergrowth.js';
 import { digGeometry, digMaterial, digShadowMaterial, poolGeometry, SD_OPEN, POOL_R } from './dig3d.js';
 // (solo lo usa el hilo aparte, pero se carga también aquí para que index.html lo cuente entre lo que vuelve a pedir sin
 // caché al publicar otra versión: lo que carga un hilo no sale en la lista de lo cargado por la página. No hace nada al
@@ -614,6 +615,8 @@ function groundMaterial(map) {
         .replace('#include <normal_fragment_begin>', 'roughnessFactor = mix(roughnessFactor, 0.05, pudK);   // (a puddle: a mirror of the sky)\n#include <normal_fragment_begin>');
       if (MIR) puddleMirror(sh, 'vGP');
     }
+    const lit = UNDER && contactIn(r);
+    if (lit) { sh.uniforms.uLitter = LITTER; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLitter;'); }
     // (la media de cada detalle, de su lienzo o de su foto, cuando llega: ver meanOf. Se lee al subir los uniformes, así
     // sigue a la foto sin que cada píxel lea el último mipmap)
     sh.uniforms.uMean = (D.mean ||= { get value() { return (this.v ||= new THREE.Vector3()).set(meanOf(D.grass.value), meanOf(D.soil.value), meanOf(D.rock.value)); } });
@@ -656,6 +659,7 @@ function groundMaterial(map) {
         float dG = (1.0 + 0.8 * (g1 - 1.0)) * (1.0 + 0.45 * (g2 - 1.0)), dS = (1.0 + 0.75 * (s1 - 1.0)) * (1.0 + 0.3 * (s2 - 1.0));
         diffuseColor.rgb = base * mix(dS, dG, green * (1.0 - 0.55 * mid)) * uGain;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.93, 0.80) * 0.9, mid * green * 0.5);
+${lit ? LITTER_GLSL : ''}
         // (los cambios del sitio entre píxeles, dPx y dPy, van fuera del if: dentro, con unos píxeles sí y otros no, la gráfica
         // no los sabe)
         if (rockK > 0.002) {
@@ -685,6 +689,20 @@ function groundMaterial(map) {
   };
   return m;
 }
+// The floor of the woods: under the crowns (the canopy of the contact shadow's texture, with its edge broken by a noise) the green
+// gives way to fallen leaves, rotten ones and bare earth, in flecks; and round the foot of each trunk or rock (its contact), earth.
+// At any distance the same, so the near and the far woods match. One read of a small texture; no new program
+const LITTER_GLSL = `
+        {
+          vec2 lG = texture2D(uContact, P * ${CONTACT_UV}).rg;
+          if (lG.r + lG.g < 1.98) {   // (nothing to work out in the open)
+          float lN = gNoise(P * 0.7 + 11.0), lF = smoothstep(0.35, 0.75, (s1 - 1.0) * 0.9 + gNoise(P * 3.1) * 0.6 + 0.25 * g1 - 0.05);
+          float lK = smoothstep(0.04, 0.24, (1.0 - lG.g) * uCK.w + (lN - 0.5) * 0.22 * smoothstep(0.0, 0.08, 1.0 - lG.g)) * (1.0 - rockK) * (1.0 - snowy) * smoothstep(0.0, 0.25, vGP.y);
+          float lT = smoothstep(0.12, 0.5, (1.0 - lG.r) * uCK.w) * green * (1.0 - snowy) * (1.0 - rockK);
+          vec3 lC = uLitter * (0.55 + 0.75 * lF) * (0.75 + 0.5 * lN) * mix(1.0, dS, 0.7);
+          diffuseColor.rgb = mix(diffuseColor.rgb, lC, max(lK * green * (0.54 + 0.36 * lF), lT * 0.75));
+          }
+        }`;
 // The puddles (PUDDLE, uPud > 0: a uniform, one branch for every pixel; dry, they cost nothing): the noise of puddles.js
 // puddleNoise over its threshold, on flat ground only (the normal nearly up), not on rock or snow, above the water's edge and
 // nearer than some 200 m; a soaked rim round each, and the water dark and glossy (its roughness, at normal_fragment_begin)
