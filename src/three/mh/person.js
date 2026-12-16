@@ -788,6 +788,9 @@ export class MhPerson {
     const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta)$/.test(f.name));
     if (skirt && shirt) layOver(skirt.v, shirt.v, 0.6);
     if (skirt && apron) layOver(apron.v, skirt.v, 1.2);
+    // (a costume's shirt, worn alone over the trousers: their waistband stood through it on a child's belly)
+    const trousers = look.costumeOf && shirt && fitted.find(f => f.name === 'pantalon');
+    if (trousers) layOver(shirt.v, trousers.v, 0.6);
     if (CLOTH2) { lap('prefit'); for (const f of fitted) if (f.kind === 'garment' && TIDY.test(f.name)) { if (late()) yield; yield* tidyEdgesSteps(f, late); } lap('tidy'); yield* layerTopsSteps(fitted, late); lap('layer'); }   // (the stages timed apart: F3's longest step says which)
     fitted.push(...hairFits(D, v, look));
     const facial = fitted.filter(f => ['brows', 'lashes', 'teeth', 'tongue', 'ownbeard'].includes(f.kind));

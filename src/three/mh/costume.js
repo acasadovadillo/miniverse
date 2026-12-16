@@ -157,7 +157,7 @@ function stripes(g) {
   const rnd = seeded(5);
   g.fillStyle = '#2a3348';
   // (across the body, and across each arm: the arm's line runs down the picture too)
-  for (let y = 0.16; y < 0.66; y += 0.031) for (let x = 0; x < 1; x += 0.02) { g.globalAlpha = 0.9 + 0.1 * rnd(); g.fillRect(x, y + (rnd() - 0.5) * 0.0012, 0.0205, 0.0145); }
+  for (let y = 0.16; y < 0.66; y += 0.031) for (let x = 0; x < 1; x += 0.02) { g.globalAlpha = 0.97 + 0.03 * rnd(); g.fillRect(x, y + 0.0012 * Math.sin(x * 40 + y * 90), 0.0215, 0.0145); }
   g.globalAlpha = 1;
 }
 function patches(g) {
@@ -220,9 +220,9 @@ function skullPic(g) {
   g.globalAlpha = 1;
   for (const s of [-1, 1]) {
     // (the sockets, painted black with a soft edge, wider than the holes)
-    for (let k = 6; k >= 0; k--) { g.globalAlpha = k ? 0.22 : 1; g.fillStyle = k > 2 ? '#5a4a38' : '#1a1512'; g.beginPath(); g.ellipse(X(s), Y + 0.012, 0.088 + k * 0.005, 0.083 + k * 0.005, s * -0.25, 0, TAU); g.fill(); }
+    for (let k = 6; k >= 0; k--) { g.globalAlpha = k ? 0.22 : 1; g.fillStyle = k > 2 ? '#5a4a38' : '#1a1512'; g.beginPath(); g.ellipse(X(s), Y + 0.016, 0.108 + k * 0.005, 0.1 + k * 0.005, s * -0.25, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
-    g.fillStyle = '#1a1512'; g.beginPath(); g.moveTo(0.5 + s * 0.006, Y + 0.14); g.quadraticCurveTo(0.5 + s * 0.05, Y + 0.2, 0.5 + s * 0.034, Y + 0.235); g.quadraticCurveTo(0.5 + s * 0.016, Y + 0.24, 0.5 + s * 0.006, Y + 0.215); g.fill();
+    g.fillStyle = '#1a1512'; g.beginPath(); g.moveTo(0.5 + s * 0.007, Y + 0.12); g.quadraticCurveTo(0.5 + s * 0.078, Y + 0.2, 0.5 + s * 0.056, Y + 0.25); g.quadraticCurveTo(0.5 + s * 0.026, Y + 0.262, 0.5 + s * 0.007, Y + 0.222); g.fill();
     // (the hollow of the cheeks, a wash)
     g.globalAlpha = 0.1; g.fillStyle = '#4a3a2a'; for (let k = 0; k < 7; k++) { g.beginPath(); g.ellipse(0.5 + s * 0.27, Y + 0.3, 0.05 + k * 0.01, 0.09 + k * 0.012, s * 0.3, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
@@ -231,7 +231,7 @@ function skullPic(g) {
   brush(g, Array.from({ length: 15 }, (_, k) => { const t = k / 14 * 2 - 1; return [0.5 + t * 0.19, Y + 0.385 - 0.028 * t * t]; }), 0.0055, '#241c16', rnd, { dry: 0.3 });
   for (let k = -5; k <= 5; k++) { const x = 0.5 + k * 0.033, y = Y + 0.385 - 0.028 * (k / 5.7) ** 2; brush(g, [[x, y - 0.038 + Math.abs(k) * 0.002], [x + 0.001, y + 0.036 - Math.abs(k) * 0.002]], 0.0034, '#3a2e24', rnd, { dry: 0.5 }); }
   brush(g, [[0.36, 0.05], [0.4, 0.1], [0.385, 0.15], [0.42, 0.19]], 0.0022, '#6a5a44', rnd, { dry: 0.5 });
-  for (const s of [-1, 1]) hole(g, cut(X(s), Y + 0.01, 0.052, 0.042, rnd));
+  for (const s of [-1, 1]) hole(g, cut(X(s), Y + 0.006, 0.046, 0.034, rnd));
 }
 function beastPic(hare) {
   return g => {
@@ -245,7 +245,7 @@ function beastPic(hare) {
     }
     g.globalAlpha = 1;
     // (cream cheeks and muzzle's sides)
-    for (const s of [-1, 1]) for (let k = 0; k < 130; k++) { const t = rnd(), x = 0.5 + s * (0.07 + 0.36 * t), y = Y + 0.24 + 0.2 * rnd() + 0.06 * t; brush(g, [[x, y], [x + s * 0.025, y + 0.02]], 0.0075, hare ? '#d8c6a8' : '#e6d8bc', rnd, { dry: 0.6 }); }
+    for (const s of [-1, 1]) for (let k = 0; k < 420; k++) { const t = rnd(), x = 0.5 + s * (0.03 + 0.47 * t), y = lerp(Y + 0.33 - 0.1 * Math.sin(t * 2.6), 1, rnd()); brush(g, [[x, y], [x + s * 0.025, y + 0.03]], 0.011, hare ? '#d8c6a8' : '#e6d8bc', rnd, { dry: 0.6 }); }
     // (round the eyes, and up to the ears on the fox)
     for (const s of [-1, 1]) {
       brush(g, Array.from({ length: 13 }, (_, k) => [X(s) + Math.cos(k / 12 * TAU) * 0.062, Y + Math.sin(k / 12 * TAU) * 0.044 - Math.cos(k / 12 * TAU) * s * 0.012]), 0.0085, hare ? '#5a4632' : '#2a1c14', rnd, { dry: 0.4 });
@@ -284,6 +284,7 @@ function pumpkinPic(kid) {
     const carve = (f, w = 0.013) => { g.strokeStyle = '#dca858'; g.lineWidth = w * 2; g.lineJoin = 'round'; g.beginPath(); f(g); g.stroke(); hole(g, f); };
     const Y = 0.5;
     if (kid) { carve(cut(0.5, Y + 0.01, 0.235, 0.335, rnd)); return; }   // (open for the whole face)
+    g.translate(0.5, Y + 0.06); g.scale(1.28, 1.22); g.translate(-0.5, -Y - 0.06);
     for (const s of [-1, 1]) carve(q => { q.moveTo(0.5 + s * 0.062, Y + 0.035); q.lineTo(0.5 + s * 0.172, Y + 0.02); q.lineTo(0.5 + s * 0.128, Y - 0.115); q.closePath(); });
     carve(q => { q.moveTo(0.5, Y + 0.07); q.lineTo(0.53, Y + 0.145); q.lineTo(0.472, Y + 0.14); q.closePath(); });
     carve(q => { q.moveTo(0.315, Y + 0.185); q.lineTo(0.4, Y + 0.232); q.lineTo(0.418, Y + 0.202); q.lineTo(0.452, Y + 0.25); q.lineTo(0.548, Y + 0.25); q.lineTo(0.566, Y + 0.205); q.lineTo(0.604, Y + 0.232); q.lineTo(0.69, Y + 0.18); q.lineTo(0.64, Y + 0.3); q.lineTo(0.575, Y + 0.335); q.lineTo(0.552, Y + 0.298); q.lineTo(0.508, Y + 0.302); q.lineTo(0.49, Y + 0.345); q.lineTo(0.41, Y + 0.33); q.lineTo(0.355, Y + 0.285); q.closePath(); });
@@ -352,6 +353,7 @@ function drape(D, H, A, { top, hem, ease = 0.1, flare = 0, fold = 0.1, foldK = 7
       const body = y > H.hi ? 0 : H.at(a, y) + ease;
       const drop = clamp((t - y) / (t - h), 0, 1);
       r = Math.max(body, Math.min(r, body + 2.6)) + ST * flare * drop;
+      if (crown) { const d = t - y; if (d < 0.55) r = Math.min(r, 0.02 + 1.3 * Math.sqrt(1.8 * d)); }   // (round over the crown)
       pts.push([r, y]);
     }
     pts.push([r, h]);
@@ -363,6 +365,7 @@ function drape(D, H, A, { top, hem, ease = 0.1, flare = 0, fold = 0.1, foldK = 7
     const next = cols.map((p, c) => p.map(([r, y], k) => {
       const l = closed ? (c + nc - 1) % nc : Math.max(0, c - 1), q = closed ? (c + 1) % nc : Math.min(nc - 1, c + 1);
       const m = (at(l, y) + at(q, y)) / 2, up = p[Math.max(0, k - 3)][0], dn = p[Math.min(p.length - 1, k + 3)][0];
+      if (crown && !k) return r;   // (its middle, on the crown: no hole)
       return Math.max(crown && k < 3 ? r : r * 0.995, lerp(r, m, 0.6), lerp(r, (up + dn) / 2, taut));
     }));
     cols.forEach((p, c) => p.forEach((q, k) => { q[0] = next[c][k]; }));
@@ -380,13 +383,15 @@ function drape(D, H, A, { top, hem, ease = 0.1, flare = 0, fold = 0.1, foldK = 7
       const s = L * r / rows;
       while (k < p.length - 2 && len[k + 1] < s) k++;
       const f = clamp((s - len[k]) / (len[k + 1] - len[k] || 1), 0, 1);
-      lines.push([lerp(p[k][0], p[k + 1][0], f), lerp(p[k][1], p[k + 1][1], f), s, r / rows]);
+      // (where it lies on the shoulders, ease is height: up by how flat it lies there)
+      const i0 = Math.max(0, k - 3), i1 = Math.min(p.length - 1, k + 4), dr = p[i1][0] - p[i0][0], flat = dr > 0 ? dr / Math.hypot(dr, p[i1][1] - p[i0][1]) : 0;
+      lines.push([lerp(p[k][0], p[k + 1][0], f), lerp(p[k][1], p[k + 1][1], f) + (crown ? 0 : (ease + 0.1) * flat), s, r / rows, flat]);
     }
-    lines.forEach(([r0, y, s, t], ring) => {
+    lines.forEach(([r0, y, s, t, flat = 0], ring) => {
       // (the folds: from where it leaves the shoulders)
-      const g = fold * ss(0.12, 1, t), n = 0.5 + 0.5 * Math.sin(a * foldK + seed + 0.7 * wave(a, 2, seed)) * 0.7 + 0.3 * 0.5 * wave(a, Math.round(foldK * 1.7), 2.1 + seed + t), r = Math.max(0.02, r0 + g * n - inset);
+      const g = fold * ss(0.12, 1, t), n = 0.5 + 0.5 * Math.sin(a * foldK + seed + 0.7 * wave(a, 2, seed)) * 0.7 + 0.3 * 0.5 * wave(a, Math.round(foldK * 1.7), 2.1 + seed + t), r = Math.max(0.02, r0 + g * n - inset * (1 - flat * 0.6));
       const edge = ring < rise.length ? 255 : Math.min((L - s) * 100, closed ? 255 : Math.min(Math.abs(a - A[0]), Math.abs(A[nc - 1] - a)) * r * 100);
-      const P = [Math.sin(a) * r, y, H.cz + Math.cos(a) * r], pu = puv ? puv(a, y) : null;
+      const P = [Math.sin(a) * r, y - inset * flat, H.cz + Math.cos(a) * r], pu = puv ? puv(a, y) : null;
       rings[ring].push(B.vert(P, a * Math.max(1.2, r0) * 0.1, (s + 1) * 0.1, part, edge, lerp(1, 0.68 + 0.32 * n, ss(0.1, 0.8, t)), pu ? pu[0] : undefined, pu ? pu[1] : undefined));
       const o = new Float32Array(nb), hk = ss(neckY + 0.1, neckY + 0.6, Math.min(y, headY));
       if (hk > 0) o[BONES.indexOf('head')] += hk;
@@ -512,18 +517,18 @@ function straws(B, list, rnd, r = 0.022) {
 // ---- The hats of headwear.js's frame: a witch's of felt, a pirate's headscarf (F: hatFrame) ----
 const ell = (rx, rz, a) => 1 / Math.sqrt((Math.sin(a) / rx) ** 2 + (Math.cos(a) / rz) ** 2);
 export function costumeHatFit(F) {
-  const B = new Piece(), rx = F.rx + F.room + 0.04, rz = F.rz + F.room + 0.04, mr = (rx + rz) / 2, SEG = 36;
+  const B = new Piece(), more = F.kind === 'bandana' ? 0.08 : 0.04, rx = F.rx + F.room + more, rz = F.rz + F.room + more, mr = (rx + rz) / 2, SEG = 36;
   const at = (a, r, h, ox = 0, oz = 0) => world(F, [Math.sin(a) * r + ox, h, F.cz + Math.cos(a) * r + oz]);
   const quads = rings => { for (let k = 0; k + 1 < rings.length; k++) for (let j = 0; j < rings[k].length; j++) { const j2 = (j + 1) % rings[k].length, a = rings[k][j], b = rings[k][j2], d = rings[k + 1][j], e = rings[k + 1][j2]; B.ix.push(a, d, b, b, d, e); } };
   if (F.kind === 'witch') {
     // (the crown, from its tip down: creased where it once folded, its tip fallen back and to a side)
-    const H = F.ry + 2.0, rings = [], N = 15;
+    const H = F.ry + 2.7, rings = [], N = 15;
     for (let k = 0; k <= N; k++) {
-      const t = 1 - k / N, h = H * t, bend = Math.max(0, t - 0.45) ** 1.7, ring = [], f = Math.max(0.012, (1 - t) ** 0.85 * (1 + 0.05 * Math.sin(t * 17)) * 0.94 + 0.06 * (1 - t));
+      const t = 1 - k / N, h = H * t, bend = Math.max(0, t - 0.45) ** 1.7, ring = [], f = Math.max(0.012, (1 - t) ** 0.95 * (1 + 0.05 * Math.sin(t * 17)) * 0.94 + 0.06 * (1 - t));
       const keep = h < F.ry + F.room ? Math.sqrt(Math.max(0, 1 - (h / (F.ry + F.room + 0.06)) ** 2)) : 0;   // (never inside the skull)
       for (let j = 0; j < SEG; j++) {
         const a = -TAU * 0.5 + TAU * j / SEG, r = ell(rx, rz, a) * Math.max(f, keep) * (1 + 0.022 * Math.sin(a * 3 + t * 9));
-        ring.push(B.vert(at(a, r, h - 0.02 - 1.5 * bend, 1.1 * bend, -1.9 * bend), a * mr * 0.1, (H - h) * 0.1, h < 0.42 ? 1 : 0, 255, 0.85 + 0.15 * Math.sin(t * 17 + 1.6)));
+        ring.push(B.vert(at(a, r, h - 0.02 - 1.7 * bend, 2.0 * bend, -1.7 * bend), a * mr * 0.1, (H - h) * 0.1, h < 0.42 ? 1 : 0, 255, 0.85 + 0.15 * Math.sin(t * 17 + 1.6)));
       }
       rings.push(ring);
     }
@@ -537,11 +542,11 @@ export function costumeHatFit(F) {
     return B.piece('witch', 'hat');
   }
   // (the headscarf: close on the skull, wrinkled towards the knot behind; two ends hanging)
-  const ry = F.ry + F.room + 0.02, rings = [], N = 11;
+  const ry = F.ry + F.room + 0.08, rings = [], N = 11;
   for (let k = 0; k <= N; k++) {
     const ph = (Math.PI / 2) * (1 - k / N), ring = [];
     for (let j = 0; j < SEG * 2; j++) {
-      const a = -TAU * 0.5 + TAU * j / (SEG * 2), back = ss(-0.2, 1, -Math.cos(a)), r = ell(rx, rz, a) * Math.cos(ph) * (1 + 0.012 * Math.sin(a * 21 + ph * 5) * back) + (k === N ? 0.0 : 0.01), h = ry * Math.sin(ph) - 0.04 - 0.1 * back * (k / N);
+      const a = -TAU * 0.5 + TAU * j / (SEG * 2), back = ss(-0.2, 1, -Math.cos(a)), r = ell(rx, rz, a) * Math.cos(ph) * (1 + 0.012 * Math.sin(a * 21 + ph * 5) * back) + (k === N ? 0.0 : 0.01), h = ry * Math.sin(ph) - 0.14 * back * (k / N) ** 6;
       ring.push(B.vert(at(a, Math.max(0.01, r), h), a * mr * 0.1, ph * mr * 0.1, 0, k === N ? 0 : 255, 1, a * mr * 2.2, ph * mr * 2.2));
     }
     rings.push(ring);
@@ -617,7 +622,7 @@ export function costumePieces(D, v, fitted, look, joints) {
     const H = hull(D, v, fitted, cz, true), hem0 = lerp(ankle, knee, 0.5), A = arc(40, 1.02, TAU - 1.02), up = a => 0.5 + 0.5 * ss(3.0, 1.2, Math.abs(Math.PI - a) < 0.5 ? 2.2 : Math.min(a, TAU - a));
     const o = { top: a => F.neckY + (0.08 - 0.28 * Math.cos(a)) * k, hem: a => hem0 + 0.08 * wave(a, 3, 0), ease: 0.14 * k, flare: 0.06, fold: 0.34 * k, foldK: 8, rows: 26, neckY: F.neckY, headY: F.neckY, taut: 0.25, seed: 1.2, rise: [[0.1 * k, 0.28 * k, up], [0.24 * k, 0.62 * k, up], [0.46 * k, 0.95 * k, up]] };
     put(drape(D, H, A, o).B, 'drape_cape', 'drape', { c1: '#17151a', c2: dye });
-    put(drape(D, H, A, { ...o, inset: 0.055, part: 1 }).B, 'drape_lining', 'drape', { c1: dye, c2: dye });
+    put(drape(D, H, A, { ...o, inset: 0.07, part: 1 }).B, 'drape_lining', 'drape', { c1: dye, c2: dye });
   } else if (id === 'costume_pirate') {
     const H = hull(D, v, fitted, cz, false), y0 = hips[1] + 0.95 * k, rnd = seeded(4);
     // (a sash wound twice round the waist, its ends on the left hip)
@@ -642,7 +647,7 @@ export function costumePieces(D, v, fitted, look, joints) {
   } else if (id === 'costume_skeleton') {
     // (a skull of papier-mâché: hollow temples, cheekbones and a jaw; a child wears it pushed up, its face in sight)
     const form = (e, y) => { const q = Math.abs(e); return 0.07 * bell(q - 1.75, 0.5) * bell(y + 0.32, 0.22) + 0.06 * bell(y - 0.2, 0.13) * bell(q - 0.8, 0.9) - 0.07 * bell(q - 1, 0.5) * bell(y, 0.17) - 0.05 * bell(q - 2.2, 0.6) * bell(y + 0.75, 0.3) + 0.05 * bell(q, 1) * bell(y + 0.8, 0.22) - 0.12 * bell(q, 0.4) * bell(y + 0.4, 0.16); };
-    const M = mask(F, 'skull', { A: 1.22, y0: -1.2, y1: 0.95, gap: 0.12, form, soft: 5, tilt: kid ? 1.02 : 0, rim: (a, t) => (t > 0.8 ? 0.22 * (t - 0.8) / 0.2 * (a / 1.22) ** 2 : t < 0.2 ? -0.2 * (0.2 - t) / 0.2 * (a / 1.22) ** 2 : 0), strap: kid ? 0.1 : 0.35, over: () => 0.12 });
+    const M = mask(F, 'skull', { A: 1.22, y0: -1.2, y1: 0.95, gap: 0.12, form, soft: 5, tilt: kid ? 1.02 : 0, rim: (a, t) => (t > 0.8 ? 0.22 * (t - 0.8) / 0.2 * (a / 1.22) ** 2 : t < 0.45 ? -0.62 * ((0.45 - t) / 0.45) ** 1.5 * (a / 1.22) ** 2 : 0), strap: kid ? 0.1 : 0.35, over: () => 0.12 });
     if (!kid) tuck(F, fitted, 1.22, -1.2, 0.95, 0.05);
     put(M.B, 'skull', 'hat', { paint: 'skull', mode: 2, c1: dye, c2: '#b8a880' });
   } else if (id === 'costume_animal') {
