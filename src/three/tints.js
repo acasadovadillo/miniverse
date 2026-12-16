@@ -5,14 +5,15 @@ import * as THREE from 'three';
 import { mat } from './geo.js';
 import { wood, stone, plaster, siding } from './textures.js';
 import { sobrio } from '../arte.js';
+import { SURF_ON } from './surface3d.js';
 
 let MATS;
 export function tintMats() {
   return (MATS ||= {
-    paint: mat({ vertexColors: true, roughness: 0.8 }),
-    paintFlat: mat({ vertexColors: true, roughness: 0.9, flatShading: true }),
+    paint: mat({ vertexColors: true, roughness: 0.8, surf: 'plain' }),
+    paintFlat: mat({ vertexColors: true, roughness: 0.9, flatShading: true, surf: 'plain' }),
     paintDouble: mat({ vertexColors: true, roughness: 0.85, flatShading: true, side: THREE.DoubleSide }),
-    metal: mat({ vertexColors: true, metalness: 0.6, roughness: 0.4 }),
+    metal: mat({ vertexColors: true, metalness: 0.6, roughness: 0.4, surf: 'metal' }),
     woodT: mat({ vertexColors: true, map: wood('#d4d4d4'), roughness: 0.75 }),
     stoneT: mat({ vertexColors: true, map: stone('#d0d0d0'), roughness: 0.9 }),
     // (painted walls, src/paint.js: their plaster or their boards, the colour per vertex; 'wallp:<hex>', 'sidep:<hex>')
@@ -46,6 +47,9 @@ const TINT = {
   iron: METAL('#4f5254'), brass: METAL('#a08850'), gold: METAL('#f0c840'), copper: METAL('#a8704a'), steel: METAL('#8a929a'),
 };
 const BOOKS = ['#a83a32', '#3a5aa0', '#3f8a44', '#d8a83a', '#7a4aa0', '#e0e0d0'];
+// Is it wood, whose grain runs along each piece (geo.js Builder.grain)? (a bucket's or a material's key; ?materiales=0: none, as before)
+const GRAINED = new Set(['woodT', 'plank', 'wood', 'dark', 'light', 'hull', 'timber', 'frame', 'door', 'shutter', 'fence', 'sbOak', 'sbOak2']);
+export const grainOf = key => SURF_ON && (GRAINED.has(key) || tintOf(key)?.[0] === 'woodT' || /^paint\d$/.test(key));
 // [material compartido, color] de una clave, o null si va con su propio material
 export function tintOf(key) {
   if (key in TINT) return TINT[key];

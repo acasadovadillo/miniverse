@@ -2,9 +2,16 @@
 // textura en metros del mundo, para que las texturas sigan de una pieza a la siguiente sin cortes.
 import * as THREE from 'three';
 import { photoScaleOf } from './textures.js';
+import { SURF_ON, surfaceOf } from './surface3d.js';
 
+// Which part of the photo of the wood a piece shows: by where it is across its length (ax: 1 along it), so the next piece in the
+// same line goes on with the same boards and the one beside it does not repeat it
+export function grainShift(x, y, z, ax, ay, az) {
+  const a = x * (1 - Math.abs(ax)) * 12.9898 + y * (1 - Math.abs(ay)) * 78.233 + z * (1 - Math.abs(az)) * 37.719, f = v => v - Math.floor(v);
+  return [f(Math.sin(Math.round(a * 50) / 50) * 437.585), f(Math.sin(Math.round(a * 50) / 50 + 1.7) * 951.135)];
+}
 export class Builder {
-  constructor() { this.pos = []; this.nor = []; this.uv = []; this.idx = []; this.col = null; this.color = null; this.wr = null; this.wearNow = 0; }
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.idx = []; this.col = null; this.color = null; this.wr = null; this.wearNow = 0; this.grain = false; }
   get empty() { return !this.idx.length; }
   // Color de lo que se añada a partir de ahora (para materiales con color por vértice); null: sin color
   tint(c) { this.color = c ? new THREE.Color(c) : null; if (c && !this.col) this.col = new Array((this.pos.length / 3) * 3).fill(1); return this; }
@@ -37,21 +44,36 @@ export class Builder {
     this.idx.push(i, i + 1, i + 2);
     if (this.wr) this.pushWear();
   }
+  // Wood (grain, tints.js grainOf): what has just been added (from vertex `at`) is a box from a to b, and its texture is laid along
+  // its length instead of always level, each piece on its own part of the photo
+  lay(at, x0, y0, z0, x1, y1, z1) {
+    const d = [x1 - x0, y1 - y0, z1 - z0], L = d[0] >= d[1] && d[0] >= d[2] ? 0 : d[1] >= d[2] ? 1 : 2, o = grainShift(x0, y0, z0, L === 0 ? 1 : 0, L === 1 ? 1 : 0, L === 2 ? 1 : 0);
+    if (d[L] < 1.15 * Math.max(d[(L + 1) % 3], d[(L + 2) % 3])) return;   // (a cube has no length)
+    for (let i = at; i < this.pos.length / 3; i++) {
+      const k = i * 3, nx = Math.abs(this.nor[k]), ny = Math.abs(this.nor[k + 1]), nz = Math.abs(this.nor[k + 2]);
+      // (which way u goes on this face: x on the top and the front, z on the sides)
+      const u = nx > ny && nx > nz ? 2 : 0, v = ny >= nx && ny >= nz ? 2 : 1;
+      let U = this.uv[i * 2], W = this.uv[i * 2 + 1];
+      if (L === v && L !== u) { const t = U; U = W; W = t; }
+      this.uv[i * 2] = U + o[0]; this.uv[i * 2 + 1] = W + o[1];
+    }
+  }
   // Caja alineada con los ejes. s: metros por repetición de la textura. skip: caras que no van ('px nx py ny pz nz')
   box(x0, y0, z0, x1, y1, z1, { s = 1, skip = '' } = {}) {
-    const U = v => v / s;
+    const U = v => v / s, at = this.pos.length / 3;
     if (!skip.includes('px')) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [[U(-z1), U(y0)], [U(-z0), U(y0)], [U(-z0), U(y1)], [U(-z1), U(y1)]]);
     if (!skip.includes('nx')) this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [[U(z0), U(y0)], [U(z1), U(y0)], [U(z1), U(y1)], [U(z0), U(y1)]]);
     if (!skip.includes('py')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [[U(x0), U(-z1)], [U(x1), U(-z1)], [U(x1), U(-z0)], [U(x0), U(-z0)]]);
     if (!skip.includes('ny')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], [[U(x0), U(z0)], [U(x1), U(z0)], [U(x1), U(z1)], [U(x0), U(z1)]]);
     if (!skip.includes('pz')) this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [[U(x0), U(y0)], [U(x1), U(y0)], [U(x1), U(y1)], [U(x0), U(y1)]]);
     if (!skip.includes('nz')) this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [[U(-x1), U(y0)], [U(-x0), U(y0)], [U(-x0), U(y1)], [U(-x1), U(y1)]]);
+    if (this.grain) this.lay(at, x0, y0, z0, x1, y1, z1);
   }
   // Caja con los cantos biselados (r: lo que se come el bisel). Cada cara del bisel lleva en sus vértices las normales
   // de las dos caras que une (y las esquinas, las de las tres), así que la luz pasa suave de una a otra: con r pequeño
   // parece un canto gastado; con r grande, algo blando y redondeado (una manta, un cojín). Sin sitio, una caja normal
   roundBox(x0, y0, z0, x1, y1, z1, r, { s = 1 } = {}) {
-    const lo = [x0, y0, z0], hi = [x1, y1, z1];
+    const lo = [x0, y0, z0], hi = [x1, y1, z1], at = this.pos.length / 3;
     r = Math.min(r, ...[0, 1, 2].map(k => (hi[k] - lo[k]) * 0.45));
     if (r < 0.003) return this.box(x0, y0, z0, x1, y1, z1, { s });
     const inLo = lo.map(v => v + r), inHi = hi.map(v => v - r);
@@ -90,6 +112,7 @@ export class Builder {
       const g = [sx, sy, sz];
       poly([pt(0, g), pt(1, g), pt(2, g)], [nrm(0, g), nrm(1, g), nrm(2, g)]);
     }
+    if (this.grain) this.lay(at, ...lo, ...hi);
     return this;
   }
   // Caja girada en el plano (yaw, en radianes, alrededor de su centro), para piezas en diagonal
@@ -188,7 +211,13 @@ export function mergeParts(list) {
 // recorta igual, en su color de antes del tinte (PHOTO_CLAMP): sin eso, las piedras claras saldrían más brillantes
 // (el recorte va en un uniforme, photoClamp, y no en el valor de la define: Three mete las defines en la clave del programa,
 // y cada color recortado sería un programa más que compilar)
-export const mat = (opts = {}) => {
+// surf: the kind of its surface (surface3d.js: patches, wear, relief); without it, its picture's own, or none. Every material made
+// here carries that code, on or off, so that they go on sharing their programs (matBare: without it, what grows and the ground)
+export const mat = ({ surf, ...opts } = {}) => {
+  const m = matBare(opts);
+  return SURF_ON ? surfaceOf(m, surf || opts.map?.userData.surf || 'off') : m;
+};
+export const matBare = (opts = {}) => {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, ...opts }), K = opts.map?.userData.photoTint;
   photoScaleOf(opts.map);   // (el tamaño de la foto, ya: ver textures.js, photoTex)
   if (K) {

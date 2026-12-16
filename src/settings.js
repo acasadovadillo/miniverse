@@ -117,7 +117,7 @@ export const VIEW_RINGS = 3;   // (the most there can be)
 export const viewRings = () => (GFX.viewK > 1.001 ? VIEW_RINGS : 2);
 export const viewReach2 = made => (Math.abs(GFX.viewK - 1) < 0.001 ? Infinity : (CLEAR * GFX.viewK + SPARE + (made ? KEEP : 0)) ** 2);
 // What the drawing reads each frame, set in apply (three/engine.js viewK, game.js frameMs)
-export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, mirror: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false };
+export const GFX = { viewK: 1, frameMs: 0, bloom: 0, refl: 0, mirror: 0, grass: 1, grassLod: 1, shadowK: 1, grade: 1, ao: false, surf: 0 };
 export const MUSIC_MODES = ['dynamic', 'calm'];
 // What each one is worth until it is chosen (Ajustes › R puts it back)
 export const DEFAULTS = Object.freeze({ master: 0.7, music: 0.5, sfx: 1, scale: 'auto', bigText: false, noFlash: false, musicOn: true, musicMode: 'dynamic', hud: 'minimal', skin: 'glass', menuSfx: true, motion: 'full', blood: true,
@@ -211,6 +211,7 @@ export const Settings = {
     GFX.mirror = !MIRROR_ON ? 0 : reflOf(v) === 'ultra' ? 2 : reflOf(v) === 'high' ? 1 : 0;
     { const q = QUALITY && MENU, g = q ? GRASS_Q[grassOf(v)] : GRASS_Q.normal; GFX.grass = g.dens; GFX.grassLod = g.lod; GFX.shadowK = q ? SHADOW_K[shadowOf(v)] : 1; GFX.grade = q ? GRADE_K[gradingOf(v)] : 1; }
     GFX.ao = aoModeOf(v) === 'screen';
+    GFX.surf = v.people === 'performance' ? -1 : v.people === 'quality' && !PHONE ? 1 : 0;   // (what is built, close up: three/surface3d.js; 1, with relief)
     GFX.frameMs = MENU && FPS_CAPS.includes(+v.fpsCap) && +v.fpsCap > 0 ? 1000 / +v.fpsCap : 0;
     // (voices off: as loud as the effects, as before; amb and ui are only heard with optionsplus: audio.js)
     Audio.setVolumes({ master: v.master, music: v.musicOn ? v.music : 0, sfx: v.sfx, voices: MENU && voices >= 0 && voices <= 1 ? voices : v.sfx,

@@ -7,6 +7,7 @@
 import { TOWER_CUT, modelMats } from './models.js';
 import { baseMaterials } from './build3d.js';
 import { tintMats } from './tints.js';
+import { SURF } from './surface3d.js';
 import { photoBases } from './textures.js';
 import * as THREE from 'three';
 import { Outline } from './outline.js';
@@ -1081,7 +1082,7 @@ export class View3D {
     this.updateWater(t);
     paneFrame(this, game, dt, t);   // (the glass: glass3d.js)
     // El suelo se moja con la lluvia (en un minuto) y se seca despacio (unos cinco); el agua, con sus gotas
-    { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; }
+    { const r = game.days?.info?.rain || 0, k = r ? 1 : 0; this.wetNow = (this.wetNow || 0) + (k - (this.wetNow || 0)) * Math.min(1, dt * (k > (this.wetNow || 0) ? 0.05 : 0.01)); WET.value = this.wetNow; RAIN.value = r ? (r === 2 ? 1 : 0.6) : 0; SURF.wet.value = cave ? 0 : this.wetNow; SURF.q.value = LOW_Q || GFX.surf < 0 ? -1 : GFX.surf; }   // (the surface of what is built: surface3d.js)
     try { (this.ponds ||= new PondFx(this)).update(game, scene, dt); } catch (e) { reportFault(e, 'PondFx.update'); }   // (the ponds in the deepest dells: ponds3d.js, dells.js)
     if (PUDDLES_ON) try { (this.puddleFx ||= new PuddleFx(this)).update(game, scene, cave, dt, WET, PUDDLE); } catch (e) { reportFault(e, 'PuddleFx.update'); }   // (the soil's wetness and the puddles: puddles3d.js)
     this.skyU.time.value = t;

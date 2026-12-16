@@ -300,6 +300,8 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // ROADMAP «Reflejos»: reflejos (?reflejos=0, or ?q=low: only the fixed grey sky in glass and metal and the painted sky on the water, as before; with it, a small cube of what is near, three/reflect3d.js)
 // Graphics: ao (?ao=0: no baked ambient occlusion, as before; with it, the feet of walls and furniture, eaves, undersides and what has
 // something close over it are a little darker, worked out once per chunk into its vertices: three/ao3d.js)
+// ROADMAP «Materiales realistas»: materiales (?materiales=0: each material shows its photo as it comes, its rows repeating, and the grain of wood always
+// level, as before; with it, rows moved about, patches, dirt at the foot, worn edges, wetness with rain and, on High, relief: three/surface3d.js)
 // ROADMAP «Corrección de color», «Niveles de calidad»: gradacion (?gradacion=0: the tone curve alone and the presets as before; with it, a colour grade by hour and weather in three/look.js, and grass density and shadow reach per preset: settings.js)
 // The village bakery (src/bakery.js): panaderia (?panaderia=0: no bakery, no baker, no bread oven to build, as before)
 // ROADMAP FASE 6 «Comercio entre ellos»: comercioaldeas (?comercioaldeas=0: hamlet prices are hamletlife.js's fixed factors, as before; with it, each hamlet's stock moves with a daily trader to and from the village and its prices follow it: src/hamlettrade.js)

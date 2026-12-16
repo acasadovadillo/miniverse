@@ -5,7 +5,7 @@
 // temblar cuando se golpea. También las matas de hierba, flores, setas, juncos y piedrecitas del suelo, y
 // los árboles lejanos (más sencillos y sin sombra) para el horizonte.
 import * as THREE from 'three';
-import { mat, rockGeo, snowCap } from './geo.js';
+import { matBare as mat, mat as matSurf, rockGeo, snowCap } from './geo.js';   // (what grows carries no surface code, surface3d.js; the big rocks do)
 import { bark, rockFace } from './textures.js';
 import { ihash, vnoise } from '../util.js';
 import { tonos, SUELO_V2, HOJAS, SAUCE } from '../arte.js';
@@ -190,7 +190,7 @@ const mats = () => (MATS ||= {
   strand: oneSided(sway(mat({ map: leafAtlas('sauce'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true)),
   strandB: oneSided(sway(mat({ map: leafAtlas('ramillas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, vertexColors: true }), 0.035, 0.6, true)),
   tier: sway(mat({ roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.BackSide, flatShading: true }), 0.02, 0.6),
-  rock2: mat({ map: rockFace(), flatShading: true, roughness: 0.92 }),
+  rock2: matSurf({ map: rockFace(), flatShading: true, roughness: 0.92 }),
   frond2: sway(mat({ color: '#ffffff', side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85 }), 0.05, 1.2),
   cactus2: mat({ color: '#ffffff', roughness: 0.75 }), snowRock: snowCap({ flatShading: true }),
   petal: mat({ roughness: 0.8, side: THREE.DoubleSide }), puff: mat({ roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),

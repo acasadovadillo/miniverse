@@ -87,6 +87,7 @@ vec3 wearColor(vec3 c) {
 // The noise all of them read (64 KB, made once): value noise of 8, 32, 128 and 64 cells, that tiles
 const N = 128;
 let NOISE = null;
+export { noise as wearNoise };   // (surface3d.js reads the same picture)
 function noise() {
   if (NOISE) return NOISE;
   const px = new Uint8Array(N * N * 4), smooth = t => t * t * (3 - 2 * t);
