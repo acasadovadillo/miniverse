@@ -197,7 +197,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 - [ ] Más ropa 🟡 — hay 22 prendas (src/clothing.js)
 - [x] Tiendas de ropa 🟡 — solo Marta y el telar (hecho 2026-12-14: mostrador de ropa construible con probador, src/clothesshop.js)
 - [x] Peinados y barbero (ya existe: src/barber.js, Eusebio)
-- [ ] Tatuajes 🟡 — uno facial en el creador o el cirujano (src/three/mh/skin.js). Faltan tatuador y tatuajes en el cuerpo
+- [x] Tatuajes 🟡 — uno facial en el creador o el cirujano (src/three/mh/skin.js). Faltan tatuador y tatuajes en el cuerpo *(2026-12-16.5)*
 - [ ] Mercado inmobiliario
   - [ ] Terrenos (decidir qué pasa con construir gratis fuera del pueblo)
   - [x] Casas en otros pueblos (hecho 2026-12-14: una casa en venta por aldea, src/hamlethouses.js)
