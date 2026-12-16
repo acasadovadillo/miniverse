@@ -183,7 +183,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] El pescado se come y se vende (ya existe: src/catch.js, src/economy.js)
 - [ ] Caballos
   - [x] Sonidos (ya existe: src/audio.js)
-  - [ ] Mejor modelo 🟡 — procedural con razas y pelajes (src/three/animals.js)
+  - [x] Mejor modelo 🟡 — procedural con razas y pelajes (src/three/animals.js) *(2026-12-16.4)*
   - [x] Respiración 🟡 — solo agotado. Falta en reposo y vaho con frío (hecho 2026-12-14: también en reposo, src/three/animals.js)
   - [x] Cabeza y orejas 🟡 — la cabeza se mueve; las orejas son fijas (hecho 2026-12-14: orejas que giran hacia los ruidos)
   - [x] Se asustan con ruidos y vehículos 🟡 — con monstruos, jabalí, lobo y rayos (src/horse.js spookCheck). Faltan otros ruidos y vehículos (hecho 2026-12-14: bocinas, ladridos y vehículos, src/horselife.js)
