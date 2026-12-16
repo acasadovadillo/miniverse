@@ -7,7 +7,7 @@ import { wrapNoise, wrapIndex } from './planet.js';
 
 export const CHUNK = 16;
 // Solo hay un mundo, el mismo para todas las partidas: esta es su semilla
-// (20261030 was the world before the Earth: homeroads.js and roads.js LANDMARKS are still that one's)
+// (20261030 was the world before the Earth)
 export const WORLD_SEED = 20261216;
 export const RES = 4;   // muestras de clima por casilla (el clima cambia despacio: no hace falta calcularlo por píxel)
 const ROOF = '#c95a3c', PATH = '#c99e66', POND = '#3f8fd0';
@@ -254,7 +254,7 @@ export class WorldGen {
         const x = px + 0.5, y = py + 0.5;
         if (village.keepClear(x, y)) continue;
         const b = this.biomeAt(x, y), roll = ihash(tx, ty, s + 52) / village.clearing(x, y);
-        { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) add(k, px, py, 0.35); continue; } }   // (earth.js)
+        { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) k[0] === '=' ? add(k.slice(1), tx, ty, 0.35) : add(k, px, py, 0.35); continue; } }   // (earth.js; = in its row)
         const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // claros dentro de los bosques
         const pineMix = PINE_MIX(x, y, s + 60) > 0.58;
         if (b === B.MEADOW && roll < 0.06) add(ihash(tx, ty, s + 53) < 0.06 ? 'fruit' : pineMix ? 'pine' : 'oak', px, py, 0.35);

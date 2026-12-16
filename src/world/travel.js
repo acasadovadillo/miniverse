@@ -92,6 +92,7 @@ export class TravelPlan {
   // Is the roads' graph round (x, y) known, so that asking for it works nothing out? (explore.js warms it ahead of the player.)
   // Nothing is computed here
   known(x, y, r) {
+    if (this.roads.baked) return true;   // (the Earth's: there from the start)
     const S = this.sites;
     let ok = true;
     S.eachCell('hamlet', x, y, r + GRAPH, (ix, iy) => { if (ok && !S.cells.has(`hamlet:${ix},${iy}`)) ok = false; });

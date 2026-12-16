@@ -14,6 +14,7 @@ import { CENTER } from './village.js';
 import { B } from './biomes.js';
 import { GRID, COAST } from './earthdata.js';
 import { riverAt, valley, hillsBy } from './rivers.js';
+import { terrace } from './placed.js';
 
 // The real height at (x, y), metres (below 0: the sea bed): the cubic B-spline of earthdata.js
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
@@ -158,7 +159,7 @@ export function reliefOf(c, u, x, y, seed) {
   // (the land comes out of the sea slowly, with the beach's low bank; and it is level at the village, whose streets stand at 0)
   h = Math.max(0, h) * smoothstep(0, 320, d) + 1.1 * smoothstep(0, 30, d) * (1 - 0.6 * smoothstep(45, 150, d));
   h *= smoothstep(0, 0.6, c.f) * smoothstep(40, 420, Math.hypot(x - CENTER.x, y - CENTER.y));
-  return r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h;
+  return terrace(r ? lerp(h, valley(r, h, x, y), smoothstep(0, 40, d)) : h, x, y);
 }
 // (a rim of lava: steep from the water, its back uneven)
 const isleH = (x, y, d, seed) => (isleAt(x, y), d <= 0 ? 0 : peak * smoothstep(-8, 75, d) * (0.8 + 0.4 * vnoise(x * 0.018, y * 0.018, seed + 1554)) + 1.5 * vnoise(x * 0.2, y * 0.2, seed + 1555) * smoothstep(0, 6, d));
@@ -185,21 +186,46 @@ export const lookSeason = (code, x, y) => { const L = lineOf(code); return L && 
 // (for the paint of a whole chunk: 1 all of it is over the line, -1 all under, 0 it is there)
 export const snowRound = (code, x, y) => { const L = lineOf(code); if (!L) return -1; const d = realHeight(x, y) - L, k = 15 + 110 * Math.min(1, L / 300); return d > k ? 1 : d < -k ? -1 : 0; };
 
-// What grows (gen.js content): the tree of a 2 × 2 m square there ('' none; undefined: the generator's own choice). On the plain,
-// orchards in fields of 80 × 60 m, in rows; scrub and loose pines on the slopes; no palms along the beach
-const FIELD = [80, 60], GAP = 6;
+// What grows (gen.js content): the tree of a 2 × 2 m square there ('' none; undefined: the generator's own choice; with a = before it,
+// one of an orchard, which stands in its row). As that land is, by its height and its distance to the sea, from what is known of the
+// Castellón of today in round figures (no data of any map): orange groves on the plain, olive, carob and almond fields on the gentle
+// ground of the low hills, Aleppo and stone pines on their slopes with holm oaks in patches, black pines from some 800 m up, and the
+// last heights bare. With the trees the game has: the orange is its round fruit tree, the olive, the carob and the holm oak its round
+// dark crown, the almond (and the cherry of inland) its cherry tree; which pine each one is, pines.js says; willows along the water
+const FIELD = [80, 60], fields = new Map(), FLAT = { f: 1 };
+// The orchard of a field, worked out once: 0 none, 1 oranges, 2 olives, 3 carobs, 4 almonds
+function orchardOf(i, j, seed) {
+  const k = i * 65536 + j, had = fields.get(k);
+  if (had !== undefined) return had;
+  const x = (i + 0.5) * FIELD[0], y = (j + 0.5) * FIELD[1], d = toCoast(x, y, seed), H = realHeight(x, y), q = ihash(i, j, seed + 1530), w = ihash(i, j, seed + 1535);
+  let o = 0;
+  if (d > 300 && q < (H < 30 ? 0.74 : H < 80 ? 0.6 : H < 450 ? 0.44 : H < 750 ? 0.12 : 0) && Math.hypot(x - CENTER.x, y - CENTER.y) > 170) {
+    // (no terraces are built: only where the ground is gentle)
+    const h = (a, b) => reliefOf(FLAT, 0, x + a, y + b, seed), steep = H < 30 ? 0 : Math.max(Math.abs(h(26, 0) - h(-26, 0)), Math.abs(h(0, 22) - h(0, -22))) / 48;
+    if (steep < 0.2) o = H < 45 ? (w < 0.84 ? 1 : w < 0.94 ? 2 : 3) : H < 130 ? (w < 0.3 ? 1 : w < 0.62 ? 2 : w < 0.82 ? 3 : 4) : w < 0.5 ? 2 : w < (H < 300 ? 0.66 : 0.5) ? 3 : 4;
+  }
+  if (fields.size > 6000) fields.clear();
+  fields.set(k, o);
+  return o;
+}
+const ROWS = [null, ['=fruit', 6, 4], ['=oak', 8, 8], ['=oak', 10, 10], ['=cherry', 6, 8]];   // (how far apart its trees are)
 export function treeAt(tx, ty, b, seed) {
   if (b === B.BEACH) return '';
-  if (b === B.ROCKY) return ihash(tx, ty, seed + 1531) < 0.05 ? 'boulder' : '';
-  const { d, H } = look(tx + 0.5, ty + 0.5, seed), r = ihash(tx, ty, seed + 1531);
-  // (open woods, as dry ones are: round dark crowns above all, for the holm oak, the carob and the Aleppo pine; the game's own
-  // pine is a tall fir, so only some, and more of them the higher up)
-  if (b === B.PINES || b === B.FOREST) { const k = (b === B.PINES ? 0.17 : 0.2) * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)); return r >= k ? '' : ihash(tx, ty, seed + 1533) < (b === B.PINES ? 0.55 : 0.08 + 0.3 * smoothstep(150, 700, H)) ? 'pine' : 'oak'; }
+  const { d, H, r: river, isle } = look(tx + 0.5, ty + 0.5, seed), r = ihash(tx, ty, seed + 1531), r2 = ihash(tx, ty, seed + 1533);
+  if (isle) return b === B.ROCKY && r < 0.05 ? 'boulder' : '';
+  if (b === B.ROCKY) return r < 0.05 ? 'boulder' : r < 0.085 && (!river || river.d > river.bed) && H < 1600 ? 'pine' : '';
+  if (river && river.hw > 0.5 && river.d < river.bed + 16) return r < 0.15 ? (r2 < 0.6 ? 'swampTree' : 'oak') : '';
+  // (the woods, open as dry ones are, with denser and barer patches)
+  if (b === B.PINES || b === B.FOREST) {
+    if (r >= 0.21 * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)) * (1 - 0.85 * smoothstep(1400, 1650, H))) return '';
+    const holm = vnoise(tx * 0.0065, ty * 0.0065, seed + 1534) > 0.6;
+    return r2 < (H > 1000 ? 0.94 : holm ? 0.16 : d < 2500 ? 0.86 : 0.74) ? 'pine' : 'oak';
+  }
   if (b !== B.MEADOW) return undefined;
-  if (H > 70) return r < 0.004 ? 'pine' : r < 0.05 ? 'oak' : '';
-  const i = Math.floor(tx / FIELD[0]), j = Math.floor(ty / FIELD[1]), ex = tx - i * FIELD[0], ey = ty - j * FIELD[1];
-  if (d < 260 || Math.hypot(tx - CENTER.x, ty - CENTER.y) < 130 || ihash(i, j, seed + 1530) > 0.5) return r < 0.003 ? 'pine' : r < 0.014 ? 'oak' : '';
-  return ex >= 6 && ey >= 6 && ex < FIELD[0] - 4 && ey < FIELD[1] - 4 && ex % GAP === 0 && ey % GAP === 0 && r > 0.06 ? 'fruit' : '';
+  const i = Math.floor(tx / FIELD[0]), j = Math.floor(ty / FIELD[1]), o = ROWS[orchardOf(i, j, seed)];
+  if (!o) return H > 70 ? (r < 0.022 ? 'pine' : r < 0.045 ? 'oak' : '') : r < 0.006 ? 'pine' : r < 0.014 ? 'oak' : '';
+  const ex = tx - i * FIELD[0], ey = ty - j * FIELD[1];
+  return ex >= 6 && ey >= 4 && ex < FIELD[0] - 4 && ey < FIELD[1] - 4 && ex % o[1] === 0 && ey % o[2] === 0 && r > 0.05 ? o[0] : '';
 }
 // How many of the tiles left have a bush or a stone
 export const shrubsAt = (x, y, seed) => 0.012 + 0.034 * smoothstep(40, 140, look(x, y, seed).H);

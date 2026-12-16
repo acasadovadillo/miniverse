@@ -245,7 +245,7 @@ export class Landmarks {
     this.homes = [];
     for (const q of this.list) {
       const x = nearX(q.x, px);
-      S.at(x, q.kind === 'aldea' ? 0 : q.z || 0, q.y, apagado(STONE[q.stone] || STONE.limestone));
+      S.at(x, q.z || 0, q.y, apagado(STONE[q.stone] || STONE.limestone));
       if (q.kind === 'torre') tower(S, q);
       else if (q.kind === 'faro') lighthouse(S, q.livery);
       else if (q.kind === 'templo' && q.form) templeNow(S, null, places.planOf(q).columns);

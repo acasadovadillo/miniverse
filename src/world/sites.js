@@ -15,14 +15,18 @@ import { CENTER } from './village.js';
 import { wrapIndex, wrapX, dxOf, distOf, inPlanet, W as PLANET_W } from './planet.js';
 import { houseSize } from './blueprints.js';
 import { TOWER_HEIGHTS } from './tower.js';
+import { hamletIn, HAMLET_CELL, HOME_WORLD } from './placed.js';
+import { offTowns } from './towns.js';
+import { waterLift } from './rivers.js';
 
 // The tiers, from the rarest: the side of a cell (chunks), the chunks left free along its border (two sites of a tier are
 // never nearer than twice that), and how likely a cell is to have one (major: by kind). Tunable: all in one table
 export const SITE_TIERS = {
-  hamlet: { cell: 40, margin: 4, chance: 0.65, kinds: ['aldea'] },
-  major: { cell: 24, margin: 2, chance: { faro: 0.55, templo: 0.5, torre: 0.45, mina: 0.3 }, kinds: ['faro', 'templo', 'torre', 'mina'] },
+  hamlet: { cell: HAMLET_CELL, margin: 4, chance: 0.65, kinds: ['aldea'] },
+  // (real hills have a high point everywhere: the great ones are some 1.5 km apart)
+  major: { cell: 64, margin: 2, chance: { faro: 0.55, templo: 0.5, torre: 0.4, mina: 0.35 }, kinds: ['faro', 'templo', 'torre', 'mina'] },
   cave: { cell: 6, margin: 1, chance: 0.5, kinds: ['cueva'] },
-  minor: { cell: 8, margin: 1, chance: 0.8, kinds: ['campamento', 'barco', 'manantial', 'arbol', 'risco', 'salegar'] },
+  minor: { cell: 16, margin: 1, chance: 0.8, kinds: ['campamento', 'barco', 'manantial', 'arbol', 'risco', 'salegar'] },
 };
 export const TIERS = Object.keys(SITE_TIERS);
 export const TIER_OF = Object.fromEntries(TIERS.flatMap(t => SITE_TIERS[t].kinds.map(k => [k, t])));
@@ -57,6 +61,9 @@ const minorOf = b => (MINOR ||= {
   [B.SWAMP]: [['arbol', 0.4]],
   [B.BEACH]: [['manantial', 0.1]],
 })[b] || [];
+// On the real coast by the village, long and straight, nothing would put a great place: its lighthouse and its coast tower, by hand (a
+// cell of the great ones → its kind and its tile)
+const BY_HAND = { '0,0': ['faro', 635.5, 740.5], '1,-1': ['torre', 1046.5, -153.5] };
 const DIR8 = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
 const DIR16 = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239], [0, 1], [-0.3827, 0.9239], [-0.7071, 0.7071], [-0.9239, 0.3827], [-1, 0], [-0.9239, -0.3827], [-0.7071, -0.7071], [-0.3827, -0.9239], [0, -1], [0.3827, -0.9239], [0.7071, -0.7071], [0.9239, -0.3827]];   // (written out: the same in every engine)
 const GREEN = b => b === B.MEADOW || b === B.FOREST || b === B.PINES;
@@ -188,7 +195,9 @@ export class Sites {
   }
 
   // A hamlet: low, flat, dry land (its houses stand at height 0), better by the water and in the open
+  // (those of the Earth were looked for once, all of them: placed.js)
   hamlet(T, ix, iy, force) {
+    if (this.seed === HOME_WORLD) { const q = hamletIn(ix, iy); return q ? { ...this.site('hamlet', ix, iy, 'aldea', q.cx * CHUNK + 8.5, q.cy * CHUNK + 8.5), z: q.z } : null; }
     if (!force && this.roll(ix, iy, 9001) >= T.chance) return null;
     const x0 = ix * T.cell + T.margin, y0 = iy * T.cell + T.margin, n = T.cell - T.margin * 2, STEP = 4, list = [];
     for (let j = 0; j < n; j += STEP) for (let i = 0; i < n; i += STEP) {
@@ -221,6 +230,8 @@ export class Sites {
 
   // The great places, one per cell: a lighthouse, a temple or a watchtower (or the spot of a mine), in this order
   major(T, ix, iy, force) {
+    const hand = this.seed === HOME_WORLD && BY_HAND[`${ix},${iy}`];
+    if (hand) return this.great(T, ix, iy, ...hand);
     const on = k => force || this.roll(ix, iy, 9100 + T.kinds.indexOf(k)) < T.chance[k];
     if (!T.kinds.some(on)) return null;
     // (the cell every two chunks, and two more steps round it, which are the 64 m of a tower's outlook)
@@ -246,6 +257,7 @@ export class Sites {
     return null;
   }
   great(T, ix, iy, kind, x, y) {
+    if (!offTowns(x, y)) return null;
     let owner = null, od = OWN;
     for (const q of this.near(x, y, OWN, null, 'hamlet')) { const d = distOf(q.x, q.y, x, y); if (d < KEEP_OFF + 24) return null; if (d < od) { od = d; owner = q.key; } }
     const s = this.site('major', ix, iy, kind, x, y, owner ? { owner } : null);
@@ -370,7 +382,7 @@ export class Sites {
     const by = (f, ok) => list.filter(ok).sort((a, b) => f(b) - f(a) || a.y - b.y || a.x - b.x);
     const flat = (p, d, r = 4) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([i, j]) => { const h = this.height(p.x + i, p.y + j); return h > -0.1 && Math.abs(h - p.h) < d; });
     if (kind === 'barco') return by(p => p.r, p => p.b === B.BEACH).slice(0, 5).find(p => this.sea(p.x, p.y, 12) > 0 && flat(p, 1.2, 3) && this.dryRound(p.x, p.y, 3)) || null;
-    if (kind === 'campamento') return by(p => p.water + p.r * 0.2, p => GREEN(p.b) && p.water > 0 && p.u < -0.5).slice(0, 8).find(p => flat(p, 0.7) && this.dryRound(p.x, p.y, 5) && this.wetWithin(p.x, p.y, 30)) || null;
+    if (kind === 'campamento') return by(p => p.water + p.r * 0.2, p => GREEN(p.b) && (p.water > 0 || this.seed === HOME_WORLD) && p.u < -0.5).slice(0, 8).find(p => flat(p, 0.7) && this.dryRound(p.x, p.y, 5) && (p.water <= 0 || this.wetWithin(p.x, p.y, 30))) || null;   // (by the water if there is any: it is a dry land)
     if (kind === 'manantial') return by(p => p.water - p.h * 0.2, p => p.b !== B.BEACH && p.u > -6)[0] || null;
     if (kind === 'arbol') return by(p => p.r, p => p.b === B.MEADOW || p.b === B.FOREST || p.b === B.PINES || p.b === B.SWAMP)[0] || null;
     if (kind === 'risco') return by(p => p.h, p => p.b !== B.BEACH && p.b !== B.SWAMP && p.h > 1)[0] || null;
@@ -459,14 +471,15 @@ Sites.prototype.search = function* () {
   const list = (tier, R) => { const n = SITE_TIERS[tier].cell * CHUNK, cells = []; this.eachCell(tier, C.x, C.y, R, (ix, iy) => cells.push([Math.hypot((ix + 0.5) * n - C.x, (iy + 0.5) * n - C.y), ix, iy])); return cells.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]); };
   const flat = (s, r, d) => { for (let i = 0; i < 16; i++) for (const k of [0.5, 1]) { const x = s.x + DIR16[i][0] * r * k, y = s.y + DIR16[i][1] * r * k; if (this.wet(x, y) || Math.abs(Math.max(0, this.height(x, y)) - s.z) > d) return false; } return true; };
   const want = { roble: s => s.kind === 'arbol' && s.biome === B.MEADOW && this.dryRound(s.x, s.y, 5), majada: s => (s.kind === 'manantial' || s.kind === 'salegar') && (s.biome === B.PINES || s.biome === B.MEADOW) && flat(s, 11, 1.6), santuario: s => (s.kind === 'salegar' || s.kind === 'manantial' || s.kind === 'arbol') && (s.biome === B.PINES || s.biome === B.FOREST) && flat(s, 8, 1.3) };
-  for (const [tier, R] of [['minor', 1300], ['major', 1500]]) {
+  for (const [tier, R] of this.seed === HOME_WORLD ? [['minor', 2800], ['major', 6000]] : [['minor', 1300], ['major', 1500]]) {
     const ids = tier === 'minor' ? ['roble', 'majada', 'santuario'] : ['atalaya', 'faro'];
     const left = new Set(ids);
     for (const [, ix, iy] of list(tier, R)) {
       if (!left.size) break;
       const s = this.inCell(tier, ix, iy);
       if (s) for (const id of left) {
-        const ok = id === 'atalaya' ? s.kind === 'torre' : id === 'faro' ? s.kind === 'faro' : want[id](s);
+        const ok = id === 'atalaya' ? s.kind === 'torre' && (this.seed !== HOME_WORLD || s.z > 60) :   // (that of a pass: the Earth's first hills are 4 km away)
+          id === 'faro' ? s.kind === 'faro' : want[id](s);
         if (ok && !out.has(s.key)) { out.set(s.key, { id }); left.delete(id); break; }
       }
       yield;
@@ -484,7 +497,7 @@ Sites.prototype.search = function* () {
         if (w < 3 || w > 7 || Math.abs(p - q) > 1) continue;
         // (a river: it goes on to both sides; and its banks dry, low and not a spit)
         if (![4, 8, 12].every(u => this.wet(x + j * u, y + i * u) || this.wet(x + j * u + i, y + i * u + j) || this.wet(x + j * u - i, y + i * u - j)) || ![4, 8, 12].every(u => this.wet(x - j * u, y - i * u) || this.wet(x - j * u + i, y - i * u + j) || this.wet(x - j * u - i, y - i * u - j))) continue;
-        const bank = e => { const bx = x + i * e, by = y + j * e; return !this.wet(bx, by) && this.height(bx, by) < 0.8; };
+        const bank = e => { const bx = x + i * e, by = y + j * e; return !this.wet(bx, by) && this.height(bx, by) - Math.max(0, waterLift(bx, by)) < 0.8; };
         if (![4.8, 6.5, 8.5, -4.8, -6.5, -8.5].every(bank)) continue;
         const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), key = `${wrapIndex(cx, CHUNK)},${cy}`;
         if (this.at(cx, cy) || out.has(key)) continue;

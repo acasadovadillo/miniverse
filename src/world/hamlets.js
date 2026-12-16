@@ -15,7 +15,7 @@ import { waterLift } from './rivers.js';
 
 export const SPECIALTIES = ['fishing', 'shepherds', 'woodcutters', 'miners', 'farmers'];
 export const HALF = 24;          // a hamlet is all within this of its middle (so that it reaches the chunks next to its own, no more)
-const LOW = 2.4;                 // no house on ground higher than this (it stands at 0)
+const LOW = 2.4;                 // no house on ground higher than this over the hamlet's own (which is level: placed.js)
 const DRY = { fishing: 'south', shepherds: 'north', woodcutters: 'woods', miners: 'north', farmers: 'meadow' };
 // Of what it is built: by the land it stands in, and by its trade
 export const styleOf = (specialty, biome) => (specialty === 'fishing' ? (biome === B.PINES ? 'north' : 'south') : specialty === 'farmers' && biome === B.FOREST ? 'woods' : specialty === 'miners' || biome === B.PINES ? 'north' : DRY[specialty] || 'meadow');
@@ -259,7 +259,9 @@ function shoreOf(cx, cy, q, land) {
 export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
   const cx = Math.floor(p.x), cy = Math.floor(p.y), salt = Math.floor(ihash(p.id, 31, 7177) * 4);
   // (the land, every three tiles: the four turns are compared on it; the one chosen, tile by tile)
-  const N = 17, G = 3, high = new Float32Array(N * N), probe = land.probe || ((x, y) => (land.wet(x, y) ? -1 : land.height(x, y)));
+  const N = 17, G = 3, high = new Float32Array(N * N), raw = land.probe || ((x, y) => (land.wet(x, y) ? -1 : land.height(x, y)));
+  // (heights from that of its own ground, p.z: level there, and the houses stand at it)
+  const z = p.z || 0, probe = (x, y) => { const h = raw(x, y); return h < 0 ? h : Math.abs(h - z); };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) high[j * N + i] = probe(cx - HALF + i * G + 0.5, cy - HALF + j * G + 0.5);
   const at = (x, y) => { const i = Math.max(0, Math.min(N - 1, Math.round((x - 0.5 - cx + HALF) / G))), j = Math.max(0, Math.min(N - 1, Math.round((y - 0.5 - cy + HALF) / G))); return j * N + i; };
   const rough = { wet: (x, y) => high[at(x, y)] < 0, height: (x, y) => high[at(x, y)] }, wets = new Map();
@@ -283,6 +285,7 @@ export function hamletPlan(p, land, { mine = false, scattered = [] } = {}) {
     P.put('signpost:90-270-200', 3.6, -1.9).put('stone_bench', -2.2, 2.9, Math.PI).put('firewood', 0, 4.8).work(0.5, 4, 0);
     L = lay(P, cx, cy, 0, { wet: land.wet, height: () => 0 });
   }
+  L.lvl = z || null;
   L.specialty = best.sp;
   L.style = styleOf(best.sp, p.biome);
   // (one house in five is empty: nothing in it, and it can be taken apart; never all of them)

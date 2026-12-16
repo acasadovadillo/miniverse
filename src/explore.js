@@ -332,7 +332,7 @@ export class Explore {
   stateOfCamp(p) { return stateOf(p, this.hamletFar(p, 1500)); }
   // The plan in its chunks: its pieces, and its things as objects of the world with what one bumps into. z: the ground they stand on
   finish(p, L) {
-    const z = p.kind === 'aldea' ? 0 : L.lvl ?? p.z ?? 0, objs = (L.objs = new Map()), clear = (L.clear = new Clear(L.box, p));
+    const z = L.lvl ?? p.z ?? 0, objs = (L.objs = new Map()), clear = (L.clear = new Clear(L.box, p));
     const put = o => { const k = `${wrapIndex(Math.floor(o.x / CHUNK), CHUNK)},${Math.floor(o.y / CHUNK)}`; let l = objs.get(k); if (!l) objs.set(k, (l = [])); l.push(o); };
     const tiles = (x0, y0, x1, y1, m = 1.5) => clear.add(x0 - m, y0 - m, x1 + m, y1 + m);
     L.z = z;
@@ -455,7 +455,7 @@ export class Explore {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const p = this.entry(cx + dx, cy + dy);
       if (!p) continue;
-      if (p.kind === 'aldea') { const [x0, y0, x1, y1] = this.aldea(p).box, ex = Math.max(0, x0 - x, x - x1), ey = Math.max(0, y0 - y, y - y1); best = Math.min(best, Math.hypot(ex, ey)); }
+      if (p.kind === 'aldea') { if (p.z) continue; const [x0, y0, x1, y1] = this.aldea(p).box, ex = Math.max(0, x0 - x, x - x1), ey = Math.max(0, y0 - y, y - y1); best = Math.min(best, Math.hypot(ex, ey)); }
       else if (!p.z && !NATURAL.has(p.kind) && p.hito !== 'puente') best = Math.min(best, Math.max(0, Math.hypot(x - p.x, y - p.y) - (sizeOf(p) || 2)));
     }
     return best;
