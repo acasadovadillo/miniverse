@@ -53,6 +53,9 @@ const BASE = {
 // fishing earns about 70 % of what it did and a good dusk more than that (measured: pruebas.js, «fish (english): income»)
 export const FISH_PRICE_K = 5;
 const cache = new Map();
+// (the feasts' costumes, costumes.js: on sale in autumn and winter, k times the price)
+const COSTUME_PRICE = { costume_ghost: 45, costume_scarecrow: 70, costume_witch: 110, costume_vampire: 130, costume_pirate: 95, costume_skeleton: 90, costume_animal: 85, costume_pumpkin: 60 };
+const costumes = k => Object.entries(COSTUME_PRICE).map(([id, price]) => ({ id, price: Math.round(price * k), seasons: [2, 3] }));
 const plans = list => Object.entries(list).map(([plan, price]) => ({ plan, price }));
 
 // Precio de venta de un objeto (0 si no se vende; of fish, a typical one, fresh: stackPrice for a stack of them)
@@ -143,6 +146,7 @@ export const SHOPS = {
       { id: 'leather_apron', price: 220 }, { id: 'lana', price: 60 }, { id: 'tela' },
       // (the backpacks too, also made by hand / at the telar: the small one at Rosa's as well)
       { id: 'mochila', price: 180 }, { id: 'mochila_grande', price: 650 },
+      ...costumes(1),
       // (ROADMAP F5: the leather ones sewn from a hide; ?cuero=0: not sold)
       ...(apagada('cuero') ? [] : [{ id: 'belt_pouch', price: 70 }, { id: 'leather_quiver', price: 120 }, { id: 'leather_bag', price: 380 }]),
     ],
@@ -214,6 +218,7 @@ if (!apagada('tiendaropa')) SHOPS.clothier = {
     { id: 'chaleco', price: 90 }, { id: 'delantal', price: 60 }, { id: 'botas', price: 220 }, { id: 'calcetines', price: 25 }, { id: 'hijab', price: 60 },
     { id: 'camiseta_interior', price: 30 }, { id: 'calzoncillos', price: 20 }, { id: 'bragas', price: 20 },
     { id: 'lazo', price: 15 }, { id: 'diadema', price: 20 }, { id: 'horquillas', price: 10 },
+    ...costumes(1.1),
   ],
 };
 

@@ -17,6 +17,7 @@ import { INK_GLSL, inkUniforms, setInk } from './ink.js';
 import { inkOf } from '../../tattoos.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf, HAIR2, hairShadeSteps, hairShadeShader } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
+import { costumed, costumeHat, costumePieces, costumeHatFit, costumeColour, paintUV } from './costume.js';
 import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
 import * as SK from '../skinlook.js';
 import { EYES, eyeOffsets, patchEyeVertex, EYE_PARS, EYE_UV, EYE_COLOUR, EYE_ROUGH, EYE_LIGHT, LID_COLOUR, LID_ROUGH, mouthBack, teethMaterial as teeth4 } from './eyes.js';
@@ -782,6 +783,7 @@ export class MhPerson {
   build(look) { const it = this.steps(look); while (!it.next().done); }
   // The build, giving way (yield) when late() says so (the game's frames: ingame.js), at once otherwise
   *steps(look, late = () => false) {
+    look = costumed(look);   // (a feast's costume: the clothes it changes, costume.js)
     const t0 = performance.now(), D = this.D, sex = look.sex === 'chico' ? 'chico' : 'chica';
     this.clear();
     const prof = this.prof = {}, lap = k => { prof[k] = performance.now(); };
@@ -824,6 +826,9 @@ export class MhPerson {
     const skirt = fitted.find(f => f.name === 'falda'), apron = fitted.find(f => f.name === 'delantal'), shirt = fitted.find(f => /^(camisa|camisa_corta|camiseta|rolled_shirt)$/.test(f.name)), long = fitted.find(f => /^(long_skirt|dress)$/.test(f.name));
     if (skirt && shirt) layOver(skirt.v, shirt.v, 0.6);
     if ((skirt || long) && apron) layOver(apron.v, (skirt || long).v, 1.2);
+    // (a costume's shirt, worn alone over the trousers: their waistband stood through it on a child's belly)
+    const trousers = look.costumeOf && shirt && fitted.find(f => f.name === 'pantalon');
+    if (trousers) layOver(shirt.v, trousers.v, 0.6);
     if (CLOTH2) { lap('prefit'); for (const f of fitted) if (f.kind === 'garment' && TIDY.test(f.name)) { if (late()) yield; yield* tidyEdgesSteps(f, late); } lap('tidy'); yield* layerTopsSteps(fitted, joint(D, v, 'joint-l-upper-leg')[1] - 0.2, late); for (const f of fitted) if (f.kind === 'garment') sewn(D, f); lap('layer'); }   // (the stages timed apart: F3's longest step says which)
     fitted.push(...hairFits(D, v, look));
     const facial = fitted.filter(f => ['brows', 'lashes', 'teeth', 'tongue', 'ownbeard'].includes(f.kind));
@@ -874,10 +879,15 @@ export class MhPerson {
     this.ground = ground;
     // What is worn on the head (P6, headwear.js): a hat measured on this head, the hair pressed into its crown; or an
     // accessory sat on this hair. Rigid pieces, made on the body as it now stands (the head does not move in the rest pose)
-    const hw = headwearOf(look), fur = furOf(look) / M;
+    const hw = costumeHat(look) || headwearOf(look), fur = furOf(look) / M;
     let hatF = null;
-    if (hw.hat) { hatF = hatFrame(D, v, fitted, hw.hat, fur); pressHair(hatF, fitted); fitted.push(hatFit(hatF)); }
+    if (hw.hat) { hatF = hatFrame(D, v, fitted, hw.hat, fur); pressHair(hatF, fitted); fitted.push(hatF.kind === 'witch' || hatF.kind === 'bandana' ? costumeHatFit(hatF) : hatFit(hatF)); }
     else if (hw.acc) fitted.push(accFit(surfaceOf(D, v, fitted, look, fur), hw.acc));
+    // (a costume's pieces: a sheet, a mask, a cape)
+    const before = fitted.length, covers = look.costumeOf ? costumePieces(D, v, fitted, look, this.rig?.joints) : null;
+    this.pieces = look.costumeOf ? new Map(fitted.filter((f, i) => i >= before || f.kind === 'hat').map(f => [f.name, f])) : null;
+    if (covers) this.covers = (x, y, z) => covers(x / M, y / M + ground, z / M); else this.covers = null;
+    if (late()) yield;
     // The skin under the clothes is not drawn (no poking through, fewer triangles)
     const hide = new Uint8Array(D.nv), lowY = joint(D, v, 'joint-spine-1')[1] + 0.12 * ky;
     for (const f of fitted) if (f.d?.del) for (const i of f.d.del) if (!f.wear?.low || v[i * 3 + 1] < lowY - 0.12) hide[i] = 1;
@@ -901,6 +911,7 @@ export class MhPerson {
       const [, ny, nz] = joint(D, v, 'joint-neck'), my = joint(D, v, 'joint-mouth')[1] - BABY_MOUTH;
       for (let i = 0; i < D.nv; i++) if (hide[i] && v[i * 3 + 1] > ny - BABY_THROAT && v[i * 3 + 1] < my && v[i * 3 + 2] > nz) hide[i] = 0;
     }
+    if (covers) { const hand = armsOf(D); for (let i = 0; i < nb; i++) if (!hand[i] && covers(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])) hide[i] = 1; }
     const bi = D.body.idx, rm = D.body.rmap, keep = [];
     // (a skin triangle goes when all of it is under cloth: the garments cover with a margin from their openings)
     for (let t = 0; t < bi.length; t += 3) if (!(hide[rm[bi[t]]] && hide[rm[bi[t + 1]]] && hide[rm[bi[t + 2]]])) keep.push(bi[t], bi[t + 1], bi[t + 2]);
@@ -939,12 +950,14 @@ export class MhPerson {
     for (const f of fitted) {
       if (late()) yield;
       if (f.s) { this.root.add(...hairMeshes(f, ground, (k, make) => this.mat(k, make))); continue; }
-      if (f.kind === 'hat' || f.kind === 'acc') {
-        const g = geometry(f.v, f.nv, f.idx, f.rmap, f.uv, ground), key = `${f.kind}:${f.name}`;
+      if (f.kind === 'hat' || f.kind === 'acc' || f.kind === 'drape') {
+        const g = geometry(f.v, f.nv, f.idx, f.rmap, f.uv, ground), key = `${f.kind === 'drape' ? 'garment' : f.kind}:${f.name}`;
+        if (f.puv) g.setAttribute('puv', new THREE.BufferAttribute(f.puv, 3));
+        if (f.skin) g.userData.skin = f.skin;   // (its own bones: ingame.js)
         g.setAttribute('att', new THREE.BufferAttribute(f.att, 4, true));
         // (unworn: a zero of its own, not whatever value an attribute missing from the buffers happens to read)
         if (CLOTH2) g.setAttribute('clothZ', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero', fleece: f.name === 'gorro', leather: f.name === 'casco', sheen: sheenOf(f.name, f.name === 'casco') })));
+        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero', fleece: f.name === 'gorro' || !!f.fleece, leather: f.name === 'casco' || !!f.leather, sheen: sheenOf(f.name, f.name === 'casco' || !!f.leather) })));
         mesh.name = key;
         this.root.add(mesh);
         continue;
@@ -991,6 +1004,8 @@ export class MhPerson {
           yield* smoothFoldsSteps(g, late);
           if (own) for (let r = 0; r < f.d.rmap.length; r++) if (f.d.rmap[r] >= f.d.base) for (let k = r * 3; k < r * 3 + 3; k++) N[k] = own[k];   // (a button, a collar, a pocket's edge: crisp)
         }
+        const pu = look.costumeOf && paintUV(D, v, f, look, this.rig?.joints, this.rig?.parts);   // (painted clothes, costume.js)
+        if (pu) { const N = g.attributes.normal; for (let i = 0; i < N.count; i++) pu[i * 3 + 2] = N.getZ(i); g.setAttribute('puv', new THREE.BufferAttribute(pu, 3)); }
         mesh = new THREE.Mesh(g, this.mat(garmentKey(f.wear), () => clothMaterial({ leather: f.wear.leather, fleece: f.wear.fleece, fabric: f.wear.fabric, inside: f.name === 'delantal' ? 0.22 : 0.8, sheen: sheenOf(f.name, f.wear.leather) })));
         mesh.material.userData.U.hemCut.value = f.over ? 19 : 99;   // (its ragged hem not into what it hides, layerTops)
       }
@@ -1058,6 +1073,7 @@ export class MhPerson {
   setGaze(yaw, pitch) { for (const e of this.eyes || []) e.rotation.set(-pitch, yaw, 0, 'YXZ'); }
   // The colours (no new geometry): skin tone, age and layers, eyes, hair and brows, clothes
   colour(look) {
+    look = costumed(look);
     const skinMat = this.mats[`skin:${look.sex === 'chico' ? 'chico' : 'chica'}`], S = skinMat?.userData.U, hairC = new THREE.Color(look.hair || '#4a2c1c');
     const bw = look.sex === 'chico' ? BEARD[look.beard] : null;
     if (skinMat) skinMat.sheenColor.set(look.skin || '#e8b07a').multiplyScalar(0.55);   // (the soft light at the edges, of the skin's own colour)
@@ -1080,9 +1096,10 @@ export class MhPerson {
       if (U) { U.c1.value.set(c.colour); U.c2.value.set(c.colour2); U.tear.value = c.tear; U.fleece.value = c.fleece ? 1 : 0; U.skin.value.set(look.skin || '#c99d7b'); }
     }
     // (the hat's and the accessory's colours: their own and their second)
-    const hw = headwearOf(look), H = hw.hat && this.mats['hat:' + hw.hat]?.userData.U, A = hw.acc && this.mats['acc:' + hw.acc]?.userData.U;
+    const hw = costumeHat(look) || headwearOf(look), H = hw.hat && this.mats['hat:' + hw.hat]?.userData.U, A = hw.acc && this.mats['acc:' + hw.acc]?.userData.U;
     if (H) { H.c1.value.set(hw.hatColour); H.c2.value.set(HAT_COLOUR2[hw.hat] || hw.hatColour); }
     if (A) { A.c1.value.set(hw.accColour); A.c2.value.set(ACC_COLOUR2[hw.acc] || hw.accColour).multiplyScalar(ACC_COLOUR2[hw.acc] ? 1 : 0.8); }
+    costumeColour(this.mats, look, this.pieces);
     hairColour(this.mats, look);
   }
   mat(key, make) { return (this.mats[key] ||= make()); }
@@ -1115,6 +1132,14 @@ function layOver(outer, inner, most) {
     for (const da of [-1, 0, 1]) for (const dy of [-1, 0, 1]) need = Math.max(need, bins.get(key(outer[i + 1] + dy * H, a + da * 2 * Math.PI / A)) || 0);
     if (need && r < need + 0.07 && need + 0.07 - r < most) { const k = (need + 0.07) / Math.max(r, 1e-6); outer[i] = x * k; outer[i + 2] = cz + z * k; }
   }
+}
+// The skin's vertices of the hands and forearms (never under a sheet: they hold things, and the sheet lifts with the arm)
+let ARMS = null;
+function armsOf(D) {
+  if (ARMS) return ARMS;
+  const a = D.body.arm; ARMS = new Uint8Array(D.head.nbody);
+  for (let i = 0; i < ARMS.length; i++) ARMS[i] = a[i * 2 + 1] > 200 ? 1 : 0;
+  return ARMS;
 }
 // A garment's material: by its name, and leather apart (the apron is cloth or leather)
 const garmentKey = c => 'garment:' + c.name + (c.leather && c.name === 'delantal' ? ':leather' : '');

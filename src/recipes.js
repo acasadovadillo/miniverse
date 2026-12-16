@@ -270,6 +270,15 @@ export const RECIPES = [
   // (Plan R3-5: the wolf's hide, as a rug or as the lining of a winter coat)
   R('telar', 'wolf_rug', 1, [['wolf_hide', 1], ['tela', 1]]),
   R('telar', 'wolf_lined_coat', 1, [['wool_coat', 1], ['wolf_hide', 1]]),
+  // The feasts' costumes (costumes.js), of what is at home: old sheets, sacking, flour paste, straw, a pumpkin of the garden
+  R('telar', 'costume_ghost', 1, [['tela', 3]]),
+  R('telar', 'costume_scarecrow', 1, [['tela', 2], ['straw', 4]]),
+  R('telar', 'costume_witch', 1, [['tela', 4], ['lana', 1]]),
+  R('telar', 'costume_vampire', 1, [['tela', 5]]),
+  R('telar', 'costume_pirate', 1, [['tela', 3], ['cuero', 1]]),
+  R('telar', 'costume_skeleton', 1, [['tela', 3], ['harina', 1], ['carbon', 1]]),
+  R('telar', 'costume_animal', 1, [['tela', 1], ['harina', 1], ['lana', 2]]),
+  R('telar', 'costume_pumpkin', 1, [['calabaza', 1], ['tela', 2]]),
   R('mano', 'flor_pelo', 1, [['fibra', 2], ['bayas', 1]]),
   R('yunque', 'horquillas', 2, [['lingote_cobre', 1]]),
   R('mano', 'corona_flores', 1, [['fibra', 4], ['bayas', 2]]),

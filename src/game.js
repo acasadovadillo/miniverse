@@ -147,6 +147,7 @@ import { Body } from './body.js';
 import { Pipes } from './pipes.js';
 import { Laundry } from './laundry.js';
 import { Remarks } from './remarks.js';
+import { Costumes } from './costumes.js';
 import { Gossip } from './gossip.js';
 import { Chatter } from './chatter.js';
 import { CarReact } from './carreact.js';
@@ -377,6 +378,7 @@ export class Game {
     this.live = this.addSystem(new Live(this));   // jugar juntos en directo
     this.social = this.addSystem(new Social(this));   // greeting and provoking people (Y or right click on someone)
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
+    this.costumes = this.addSystem(new Costumes(this));   // the neighbours dressed up on a feast's day (src/costumes.js)
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)
     this.law = this.addSystem(new Law(this));   // the law: crimes, bounties, the constable and the cell (src/law.js; after neighbors and barrow)
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)

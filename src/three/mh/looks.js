@@ -53,7 +53,7 @@ export function garmentsOf(look) {
   // (the headscarf goes under a collar: tucked in)
   if (W.cabeza?.id === 'hijab') put('hijab', W.cabeza);
   if (dress) put('dress', W.torso);
-  else if (tunic) { put(torso, W.torso); put('cinturon', null, { colour: '#4a3020', colour2: '#b8964a', leather: true }); }
+  else if (tunic) { put(torso, W.torso); if (look.costumeOf !== 'costume_witch') put('cinturon', null, { colour: '#4a3020', colour2: '#b8964a', leather: true }); }
   else if (torso === 'linen_shirt') put('camisa_corta', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck });
   else if (torso === 'rolled_shirt') put('rolled_shirt', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck, colour2: '#e2d9c4' });
   else if (torso === 'wool_jumper') put('jumper', W.torso, { fabric: 'knit', colour2: shade(hexOf(W.torso.color) || '#8a7a6a', 0.86) });
@@ -71,6 +71,8 @@ export function garmentsOf(look) {
   else if (outer === 'wolf_lined_coat') { put('abrigo', W.outer, { fleece: true, colour2: WOLF }); put('cuello_lobo', null, { colour: WOLF, colour2: WOLF, fleece: true }); }
   else if (OUTER_PIECES[outer]) put(outer, W.outer, OUTER_PIECES[outer]);
   else if (outer) put('abrigo', W.outer, { cut: true });
+  // (the animal costume's collar of fur, costume.js)
+  if (W.costume?.id === 'costume_animal') { const c = look.mh?.kid ? '#97805f' : hexOf(W.costume.color) || '#a8592c'; put('cuello_lobo', null, { colour: c, colour2: c, fleece: true }); }
   // (gloves, over the cuffs: leather, the wool lining turned out at the top; tools/mh_garments.py guantes)
   if (W.manos?.id === 'gloves') put('guantes', W.manos, { leather: true, fleece: true, colour2: FLEECE });
   // (a scarf: over the coat or the jacket if there is one)

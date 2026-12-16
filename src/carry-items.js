@@ -38,6 +38,8 @@ export const WEIGHT = {
   // (Plan E §3.1: the coats and the heavier new garments; the rest are clothes, 0.4)
   wool_coat: 1.5, sheepskin_jacket: 2, wolf_lined_coat: 2.5, wolf_hide: 3, wolf_rug: 3, lined_boots: 1.2, gloves: 0.3, leather_apron: 0.8,
   jeans: 0.7, cargo_trousers: 0.7, dungarees: 0.9, denim_jacket: 0.9, leather_jacket: 1.6, raincoat: 0.9, long_coat: 1.9, trainers: 0.7, cap: 0.1, scarf: 0.2, shorts: 0.3, wool_jumper: 0.6,
+  // (the feasts' costumes: the cape and the dress of heavy cloth, the pumpkin hollowed out)
+  costume_vampire: 1.2, costume_witch: 1, costume_scarecrow: 0.8, costume_pumpkin: 3,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
   // (the vehicles' spare parts and the spanners in their roll: workshop.js)
@@ -201,7 +203,7 @@ export function volOf(id) {
   if (d.fish) return typicalG(id) / 1000 * 1.1;
   if (d.armor) return ARMOR_L[d.piece] ?? 6;
   if (d.rug) return RUG_L[(d.size || [1, 1]).join('x')] ?? 15;
-  if (d.wear) return d.wear === 'outer' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
+  if (d.wear) return id === 'costume_pumpkin' ? 12 : d.wear === 'outer' || d.wear === 'costume' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
   if (d.seed || d.sapling) return 0.02;
   if (d.bug || d.flower) return 0.05;
   if (d.gem) return 0.005;

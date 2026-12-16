@@ -22,13 +22,13 @@ const ACC = { lazo: 1, diadema: 1, flor_pelo: 1, horquillas: 1, corona_flores: 1
 const METAL = { cobre: '#b87333', hierro: '#8e8e94', oro: '#d4af37' };
 // The second colour of each piece: the straw hat's ribbon, the cap's pompom (its own wool), the flower's heart, the crown's
 // green, the pins' beads
-export const HAT_COLOUR2 = { sombrero: '#5a3a24', casco: '#4a4038' };
+export const HAT_COLOUR2 = { sombrero: '#5a3a24', casco: '#4a4038', witch: '#574668' };
 export const ACC_COLOUR2 = { flor_pelo: '#f0c030', corona_flores: '#4a7a34', horquillas: '#3a2a20', lazo: null, diadema: null };
 
 // ---- The head, measured (decimetres, the body as built) ----
 // A hat's frame: the brim's plane (through the forehead in front and lower behind for the cap), the skull's ellipse over
 // it and its height, scaled until every skin point above the plane is inside; and how far out the hair goes at the brim
-const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1], cap: [0.6, 0.05, 0.1] };   // (front and back over the eyes, the crown's room)
+const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1], cap: [0.6, 0.05, 0.1], witch: [0.7, 0.4, 0.16], bandana: [0.62, -0.1, 0.1] };   // (front and back over the eyes, the crown's room)
 function headPoints(D, v) {
   const nb = D.head.nbody, neck = joint(D, v, 'joint-neck')[1], out = [];
   for (let i = 0; i < nb; i++) if (v[i * 3 + 1] > neck + 0.55) out.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
@@ -85,7 +85,7 @@ function local(F, x, y, z) {
   const dy = y - F.o[1], dz = z - F.o[2];
   return [x, dy * F.c - dz * F.s, dy * F.s + dz * F.c];
 }
-function world(F, q) { return [q[0], F.o[1] + q[1] * F.c + q[2] * F.s, F.o[2] - q[1] * F.s + q[2] * F.c]; }
+export function world(F, q) { return [q[0], F.o[1] + q[1] * F.c + q[2] * F.s, F.o[2] - q[1] * F.s + q[2] * F.c]; }
 // (how far out of the skull's ellipsoid, grown by room: 1 on it)
 function ell(F, q, room) {
   const a = q[0] / (F.rx + room), b = (q[2] - F.cz) / (F.rz + room), c = Math.max(0, q[1]) / (F.ry + room);
@@ -118,7 +118,7 @@ export const capFur = (F, ground) => (P) => {
 // ---- Building the pieces: rings of vertices joined in quads ----
 // Each vertex: position (dm), the cloth's uv (metres), its part (0 or 1), distance to its border (mm, for the hem's
 // stitches) and occlusion. Returns the arrays person.js draws ({ v, nv, idx, rmap, uv, att })
-class Build {
+export class Build {
   constructor() { this.p = []; this.uv = []; this.at = []; this.ix = []; }
   vert(p, u, w, part = 0, edge = 255, ao = 1) {
     this.p.push(p[0], p[1], p[2]); this.uv.push(u, w);

@@ -422,6 +422,8 @@ WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'encima') + 1, 0, ['outer'
 WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'pelo') + 1, 0, ['cuello', 'Neck']);
 // Hung from the body, not clothes: the leather quiver across the back and the pouch on the belt (carry-items.js LEATHER)
 WEAR_SLOTS.push(['quiver', 'Quiver'], ['pouch', 'Belt pouch']);
+// A feast's costume, over all the clothes (costumes.js): one piece, with its mask or its hat
+WEAR_SLOTS.push(['costume', 'Costume']);
 export const wearSlotLabel = slot => (has(`wear.slot.${slot}`) ? t(`wear.slot.${slot}`) : WEAR_SLOTS.find(([k]) => k === slot)?.[1] ?? slot);
 Object.assign(ITEMS, {
   camisa: { name: 'Camisa', desc: 'De manga larga. Encima puede ir un chaleco o un delantal.', wear: 'torso', dye: '#3a5ab8' },
@@ -485,6 +487,13 @@ Object.assign(ITEMS, GARMENT_ITEMS);
 ITEMS.grain_sack = { stack: 16 };
 defineNames({ grain_sack: ITEMS.grain_sack }, 'item');
 defineNames(GARMENT_ITEMS, 'item');
+// The costumes of the calendar's feasts (costumes.js; drawn: three/mh/costume.js). They neither warm nor tear
+const COSTUME_ITEMS = {
+  costume_ghost: { wear: 'costume', dye: '#e6e1d4' }, costume_scarecrow: { wear: 'costume', dye: '#8a5a3c' }, costume_witch: { wear: 'costume', dye: '#2c2636' }, costume_vampire: { wear: 'costume', dye: '#5e1c22' },
+  costume_pirate: { wear: 'costume', dye: '#8c2c28' }, costume_skeleton: { wear: 'costume', dye: '#e4dcc6' }, costume_animal: { wear: 'costume', dye: '#a8592c' }, costume_pumpkin: { wear: 'costume', dye: '#c8691e' },
+};
+Object.assign(ITEMS, COSTUME_ITEMS);
+defineNames(COSTUME_ITEMS, 'item');
 // What each garment does for the body (docs/planes/gta/PLAN-E-cuerpo-aspecto.md §3.1): warm (insulation points), rain
 // (0..1 rainproof share), shade (sun shade) and work (the share of the torso's dirt it takes). One source of truth, the
 // GARMENTS table of clothing.js (what body.js computes with); copied here only so the windows can say it (clothesText).

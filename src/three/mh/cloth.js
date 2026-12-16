@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { lightPeople, peopleKey, PLACE } from '../peoplelight.js';
 import { apagada } from '../../opciones.js';
 
+// (no picture: one clear texel, shared)
+let blank = null;
+export const noPaint = () => { if (!blank) { blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1); blank.needsUpdate = true; } return blank; };
+
 // Plan «personajes realistas», tanda 2 (?cloth=0: the cloth of before). A face is lit as the side its smooth normal shows:
 // a triangle the fitting turned over showed its inside on the outside, dark as night (the patches of triangles on the
 // shoulders and the chest); a sheen at grazing angles, by the weave (wool most, linen some, leather none), the leather's
@@ -86,6 +90,7 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
   const U = {
     c1: { value: new THREE.Color('#8a7a6a') }, c2: { value: new THREE.Color('#5a4a3a') }, tear: { value: 0 },
     rep: { value: leather ? 60 : straw ? 95 : 210 }, bumpK: { value: leather ? 4.0 : straw ? 10.0 : 6.0 }, skin: { value: new THREE.Color('#c99d7b') }, fleece: { value: fleece ? 1 : 0 }, inside: { value: inside },
+    paint: { value: noPaint() }, paintK: { value: 0 },   // (a picture on it, costume.js: 1 painted on clothes, 2 a mask's or a sheet's, with its holes; 0 none, and nothing is read)
     sheenK: { value: sheen }, showK: { value: K?.show || 0 }, thread: { value: new THREE.Color(K?.thread || '#000000') }, threadK: { value: K?.thread ? 1 : 0 }, stitchK: { value: K?.k ?? 0.8 }, hemCut: { value: 99 },   // (hemCut: mm a ragged hem may reach in, person.js: 19 over a garment hidden under it)
   };
   const m = new THREE.MeshStandardMaterial({ roughness: leather ? 0.55 : straw ? 0.8 : 0.93, side: THREE.DoubleSide, bumpMap: leather ? grainTex() : weaveTex(), bumpScale: 1 });
@@ -93,10 +98,11 @@ export function clothMaterial({ leather = false, fleece = false, inside = 0.8, s
   m.defines = { ...(CLOTH2 ? { CLOTH2: '' } : {}), ...(leather ? { LEATHER: '' } : {}) };
   m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth;\n#ifdef CLOTH2\nattribute float clothZ; varying float vZ;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv;\n#ifdef CLOTH2\nvZ = clothZ;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 att; varying vec4 vAtt; varying vec2 vCloth; attribute vec3 puv; varying vec3 vPuv;\n#ifdef CLOTH2\nattribute float clothZ; varying float vZ;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAtt = att; vCloth = uv; vPuv = puv;\n#ifdef CLOTH2\nvZ = clothZ;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 c1, c2, skin; uniform float tear, rep, bumpK, fleece, inside; varying vec4 vAtt; varying vec2 vCloth;
+uniform vec3 c1, c2, skin; uniform float tear, rep, bumpK, fleece, inside, paintK; uniform sampler2D paint; varying vec4 vAtt; varying vec2 vCloth; varying vec3 vPuv;
+float paintHole = 0.0;
 #ifdef CLOTH2
 uniform float sheenK, hemCut, showK, threadK, stitchK; uniform vec3 thread; varying float vZ;
 float clothFace = 1.0, clothWr = 0.0, clothFl = 0.0;   // (the side it is lit as; the creases and the fleece's tufts, made once)
@@ -118,6 +124,15 @@ float part = step(0.5, vAtt.x);   // (a fraction: the border of a part falls bet
 // bend. In the colour too: a little darker in their hollows)
 float wr = noiseC(vec2(vCloth.x * 16.0, vCloth.y * 3.2)) * 0.65 + noiseC(vec2(vCloth.x * 38.0 + 3.0, vCloth.y * 9.0)) * 0.35;
 vec3 col = mix(c1, c2, part);
+// (a costume's picture, costume.js: on clothes, its left half on what faces forward and its right one behind, the paint where
+// it is not clear; on a mask or a sheet, its own place, half clear the piece's colour, all clear a hole)
+if (paintK > 0.5) {
+  bool worn = paintK < 1.5;
+  vec2 pu = worn ? vec2(clamp(vPuv.x, 0.0, 1.0) * 0.5 + (vPuv.z > 0.0 ? 0.0 : 0.5), vPuv.y) : vPuv.xy, pk = vec2(worn ? 0.5 : 1.0, 1.0);
+  vec4 pc = textureGrad(paint, pu, dFdx(vPuv.xy) * pk, dFdy(vPuv.xy) * pk);
+  if (!worn && pc.a < 0.25) paintHole = 1.0;
+  col = mix(col, pc.rgb, worn ? pc.a : clamp(pc.a * 2.0 - 1.0, 0.0, 1.0));
+}
 #ifdef CLOTH2
 // (a face turned over by the fitting, whose smooth normal still looks this way, is the outside: only a real inside, seen
 // through an opening, is lit from within. Not by a hem, the cloth's edge as it folds round: lit as the outside, no dark
@@ -169,6 +184,7 @@ if (!gl_FrontFacing)
   diffuseColor.rgb *= mix(1.0, inside, inside < 0.6 ? 1.0 : smoothstep(10.0, 40.0, vAtt.z * 255.0));   // (by a hem, as light as the outside; an apron's all in shade)`)
       // (a worn hem frays; a torn one is ragged, up to 2 cm in)
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+if (paintHole > 0.5) discard;
 if (tear > 0.0) {
   float edge = vAtt.z * 255.0, rag = tear > 1.5 ? 22.0 : 5.0;
   float cut = rag * noiseC(vec2(vCloth.x * 90.0, 0.5)) * noiseC(vec2(vCloth.x * 23.0, 7.0)) * 1.6;
