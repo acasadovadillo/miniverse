@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Globe3D, patchFS, PIC, clamp, wrapPi, LOW } from './globe3d.js';
 import { R as RE, HOME, lonLatOf, fromLonLat } from '../world/sheets.js';
 import { NAMES } from '../world/earthnames.js';
+import { TOWNS } from '../world/towns.js';
 import { LIMIT } from '../world/planet.js';
 import { t, getLang, fmt } from '../i18n.js';
 import { distText } from '../ui/compass.js';
@@ -73,6 +74,7 @@ export class EarthGlobe extends Globe3D {
     this.ownTex = null; this.reach = 0; this.movedAt = 0; this.toldAt = -99;
     this.labels = []; this.spans = []; this.namesKey = '';
     for (const kind of ORDER) for (const [id, lon, lat, r] of NAMES[kind]) this.labels.push({ id, kind, lon: lon * RAD, lat: lat * RAD, from: FROM[kind][r], upto: UPTO[kind], r });
+    for (const q of TOWNS) if (q.name !== 'Castelló de la Plana') { const [lon, lat] = lonLatOf(q.x, q.y); this.labels.push({ id: '', name: q.name, kind: 'city', lon: lon * RAD, lat: lat * RAD, from: [0, 40000, 110000, 220000][q.rank], upto: Infinity, r: 4 + q.rank }); }   // (Castelló is in NAMES)
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
@@ -286,7 +288,7 @@ export class EarthGlobe extends Globe3D {
     for (const l of this.labels) {
       if (r < l.from || r > l.upto || n >= MOST) continue;
       if (!this.at(l.lon, l.lat) || this.p[2] < -0.6) continue;   // (near the rim there is no room for it)
-      if (l.lang !== lang) { l.lang = lang; l.text = t(`earth.geo.${l.id}`); l.wide = this.widthOf(l); }
+      if (l.lang !== lang) { l.lang = lang; l.text = l.name || t(`earth.geo.${l.id}`); l.wide = this.widthOf(l); }
       const city = l.kind === 'city', x = Math.round(city ? this.sx + 9 : this.sx - l.wide / 2), y = Math.round(this.sy - 9), b = [x - (city ? 12 : 2), y, x + l.wide + 2, y + 18];
       if (b[0] < 4 || b[2] > w - 4 || b[1] < top || b[3] > h - 4 || Math.max(w / 2 - b[0], b[2] - w / 2) ** 2 + (this.sy - h / 2) ** 2 > rim * rim || taken.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
       taken.push(b);
