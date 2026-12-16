@@ -313,7 +313,7 @@ export class Tracks3D {
     this.tr = tr; this.X0 = target.x; this.Z0 = target.z; this.cx = cp.x; this.cy = cp.y; this.cz = cp.z;
     // (bent grass stands over the tufts only where they are whole: beyond the grass LOD or its fade it lies flat as soil)
     this.near2 = Math.min(TUFT_LOD.G0 / Math.max(GRASS.lodK.value, 1e-3), 1e9) ** 2; this.fade2 = GRASS.fade.value.x ** 2;
-    this.bentTint = BENT_TINTS[tr.game.world?.gen?.season ?? 1] || BENT_TINTS[1];
+    this.bentTint = BENT_TINTS[tr.game.world?.gen?.here ?? 1] || BENT_TINTS[1];
     if (!this.top) this.top = tuftLods()[0].userData.top || 0.5;
     this.nf = 0; this.nk = 0;
     tr.each(target.x, target.z, REACH, this.putFn);

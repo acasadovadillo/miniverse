@@ -14,7 +14,7 @@ import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVi
 export const villageWhy = why => { const [k, name] = why.split('|'); return tr('why.village_land', { why: tr(k, { name }) }); };
 // (the village's land, but your house and the inside of the village's: tile tx, ty)
 const townLand = (tx, ty) => villageLand(tx, ty) && !inOwnHouse(tx + 0.5, ty + 0.5) && !inVillageHouse(tx + 0.5, ty + 0.5);
-import { B, BIOMES, WATER_Y, stoneOf } from './biomes.js';
+import { B, BIOMES, WATER_Y, stoneOf, lookSeason } from './biomes.js';
 import { ITEMS, CHESTS, FIRE_MS, modernSlots } from '../items.js';
 import '../buildables.js';   // (LEGACY_ITEMS con los muebles: también en el servidor)
 import { extraTiles, LONG, BED_BACK, HEARTH_BACK, GLOW, LIGHT, front, SIDE, rugRect, RUG_SIZES, TABLE_SIZES, TABLES, TUCK } from '../art/stations.js';
@@ -41,6 +41,7 @@ import { BUILDABLE } from '../buildables.js';
 import { paintable, trimmable } from '../paint.js';
 import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
 import { boatKind } from '../boats.js';
+import { waterY } from './rivers.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 const GROUND_RECTS = 8;   // (the ground rectangles kept: groundChanged, groundMoved)
@@ -650,7 +651,7 @@ export class Overworld {
     // (la orilla: una casilla sin cavar casi toda bajo el agua, 3 o 4 esquinas, ya se ve como agua; y en una con alguna
     // esquina bajo el agua no se apila: el montón se metería en el río, y se harían diques en los ríos y los lagos. Los
     // canales se cierran soltando tierra en lo cavado, que sí se puede)
-    const wet = cur === null ? [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]].filter(([i, j]) => this.bedH(i, j) < WATER_Y).length : 0;
+    const wet = cur === null ? [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]].filter(([i, j]) => this.bedH(i, j) < waterY(i, j)).length : 0;
     // (la del agua con 2 esquinas o menos bajo ella, junto a la tierra o la hierba: medio talud de tierra, se ve seca por
     // donde toca la tierra. Ahí sí se cava: muchas veces la casilla de tierra de al lado no comparte ninguna esquina con el agua, y
     // sin cavar esta el canal no llegaba nunca al río)
@@ -1299,7 +1300,7 @@ export class Overworld {
 
   // Las flores silvestres salen según la estación (gen.js, flowerShows) y no donde se ha construido, labrado o sembrado
   flowerHere(o, d) {
-    if (!flowerShows(o, this.gen.season)) return false;
+    if (!flowerShows(o, lookSeason(this.gen.season, o.x, o.y))) return false;
     const tx = Math.floor(o.x), ty = Math.floor(o.y), k = `${tx},${ty}`;
     if (d && (d.tilled[k] !== undefined || d.crops?.[k] || d.dig?.[k] !== undefined)) return false;
     return !this.at('floor', tx, ty) && !this.at('placed', tx, ty) && !this.towerOf(tx, ty);
@@ -2300,7 +2301,7 @@ export class Overworld {
     const nx = tx + i, ny = ty + j;
     if (inBounds(nx + 0.5, ny + 0.5) || this.digH(nx, ny) !== null) return false;
     const ax = i > 0 ? tx + 1 : tx, ay = j > 0 ? ty + 1 : ty, bx = i ? ax : tx + 1, by = j ? ay : ty + 1;
-    return Math.min(this.bedH(ax, ay), this.bedH(bx, by)) < WATER_Y;
+    return Math.min(this.bedH(ax, ay), this.bedH(bx, by)) < waterY(tx + 0.5, ty + 0.5);
   }
   reflood() {
     this.floodV = this.digV;
@@ -2314,8 +2315,9 @@ export class Overworld {
       if (c?.sg !== sg) {
         const d = this.deltas.get(k), list = [], cover = [];
         for (const [t, h] of Object.entries(d?.dig || {})) {
-          if (typeof h !== 'number' || h >= WATER_Y - FLOOD_MIN || wellIn(d, t)) continue;
-          const i = t.indexOf(','); list.push(+t.slice(0, i), +t.slice(i + 1));
+          const i = t.indexOf(',');
+          if (typeof h !== 'number' || h >= waterY(+t.slice(0, i) + 0.5, +t.slice(i + 1) + 0.5) - FLOOD_MIN || wellIn(d, t)) continue;
+          list.push(+t.slice(0, i), +t.slice(i + 1));
         }
         // (a big well, kept in its anchor tile, also takes the three next to it, maybe in another chunk: left out below)
         for (const [t, h] of Object.entries(d?.dig || {})) {
@@ -2355,7 +2357,7 @@ export class Overworld {
   // Is there water for the rowing boat at (x, y)? The world's, or a dell's still pond's (dells.js) STILL_BOAT m deep or more and not
   // frozen over. And the level it floats at there
   boatWater(x, y) { return this.water(x, y) || (this.stillDepth?.(x, y) >= STILL_BOAT ? 'shallow' : null); }
-  boatLv(x, y) { const v = this.stillLv?.(x, y); return Number.isFinite(v) ? v : WATER_Y; }
+  boatLv(x, y) { const v = this.stillLv?.(x, y); return Number.isFinite(v) ? v : waterY(x, y); }
   // ¿Cabe aquí la barca? En el agua de lo cavado, el casco entero (BOAT_HULL a cada lado, en 8 direcciones) tiene que caer en
   // el agua: un canal de 3 casillas de ancho o más (en uno estrecho se metía en las paredes de tierra). En el agua de verdad,
   // basta con el agua (su orilla baja poco a poco), salvo lo cavado seco de al lado (un montón junto al río)
@@ -2386,13 +2388,13 @@ export class Overworld {
   waterDepth(x, y) {
     if (this.digChunks.size) {
       const tx = Math.floor(x), ty = Math.floor(y), D = this.digH(tx, ty);
-      if (D !== null) return this.floodAt(tx, ty) !== undefined ? WATER_Y - D : 0;
+      if (D !== null) return this.floodAt(tx, ty) !== undefined ? waterY(tx + 0.5, ty + 0.5) - D : 0;
     }
     // (the village pond too: it is not natWater, so it is never mooring or digging water, but you wade through it)
     if (!(this.natWater(x, y) || (inBounds(x, y) && pondDist(x, y) < 1)) || this.levelAt(x, y) !== null) return 0;
     const x0 = Math.floor(x), y0 = Math.floor(y), fu = x - x0, fv = y - y0, b = this.bedH(x0 + 1, y0), c = this.bedH(x0, y0 + 1);
     const h = fu + fv <= 1 ? (a => a + (b - a) * fu + (c - a) * fv)(this.bedH(x0, y0)) : (d => d + (c - d) * (1 - fu) + (b - d) * (1 - fv))(this.bedH(x0 + 1, y0 + 1));
-    return Math.max(0, WATER_Y - h);
+    return Math.max(0, waterY(x, y) - h);
   }
   // …and a dell's still pond's (dells.js stillDepth, put here by it: its own level; frozen over, 0: one is on its ice), for what
   // is ridden, pulled or pushed

@@ -10,6 +10,7 @@
 //   globeRows(gen, J, ms)    works for ms more; true once it is done: J.out is n × m RGBA, with the water in A (255: water)
 import { farLand, farWater, hillshade } from './satpixels.js';
 import { lookSeason } from './biomes.js';
+import { riverShows } from './rivers.js';
 import { NORTH, SOUTH } from './planet.js';
 import { fromLonLat } from './sheets.js';
 
@@ -30,7 +31,7 @@ export function globeRows(gen, J, ms = Infinity) {
     for (let i = 0, q = J.row * N; i < N; i++, q++) {
       let x = J.x0 + (i - 1) * sx + 0.25, y = row;
       if (J.geo) [x, y] = fromLonLat(J.geo.west + J.geo.w * (i - 1) / (n - 1), J.geo.north - J.geo.h * (J.row - 1) / (m - 1));
-      const g = gen.groundAt(x, y), c = g < 0 ? farWater(g, J.water) : farLand(gen.biomeAt(x, y), lookSeason(J.season, x, y));
+      const g = gen.groundAt(x, y), c = g < 0 || riverShows(x, y, Math.abs(sy)) ? farWater(Math.min(g, -1), J.water) : farLand(gen.biomeAt(x, y), lookSeason(J.season, x, y));
       H[q] = g > 0 ? g : 0; A[q] = g < 0 ? 255 : 0;
       C[q * 3] = c[0]; C[q * 3 + 1] = c[1]; C[q * 3 + 2] = c[2];
     }

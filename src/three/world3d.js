@@ -47,6 +47,7 @@ import { Works3D } from './works3d.js';
 import { FRUIT } from '../orchard.js';
 import { weedYaw } from '../pests.js';
 import { PAINT_ON, wallHex, trimIndex } from '../paint.js';
+import { waterY } from '../world/rivers.js';
 // A tile's own paint (src/paint.js; ?pintura=0, none): its wall's outside as a hex, and the key of its leaf's or shutters'
 // paint (with none of its own, the house's, by its region)
 const wallPaint = (S, tx, ty) => (PAINT_ON ? wallHex(S.paintAt?.(tx, ty)) : null);
@@ -129,7 +130,7 @@ export class World3D {
   // snap: un salto (todo de golpe, sin fundidos). fill: tapado (al entrar o en un salto), ms por fotograma para hacer lo que
   // falte, como en un salto pero por tandas (ver engine.js, render); behind dice si aún queda
   update(game, scene, target, dt, snap = false, fill = 0) {
-    if (scene !== this.scene || scene.gen.season !== this.season) this.reset(scene);
+    if (scene !== this.scene || scene.gen.here !== this.season) this.reset(scene);
     this.game = game;
     WIND.value = game.time; setLean(game);
     const ccx = Math.floor(target.x / CHUNK), ccy = Math.floor(target.z / CHUNK);
@@ -235,7 +236,7 @@ export class World3D {
     this.far.clear(); this.farPend.clear();
     for (const r of this.regions.values()) this.dropRegion(r);
     this.regions.clear(); this.regionOf.clear(); this.regionsV++;
-    this.scene = scene; this.season = scene.gen.season;
+    this.scene = scene; this.season = scene.gen.here;
     if (this.villageGroup) this.group.remove(this.villageGroup);
     for (const o of this.villageLights?.spin || []) this.spin.remove(o);
     this.villageGroup = null; this.villageRef = null; this.villageLights = null;
@@ -329,7 +330,7 @@ export class World3D {
       else if (o.heap) this.placeModel(o.model, o.x, o.y, o.yaw || 0, plain, c, group, false, LIFT);
       else if (o.crop && this.farm(scene)) this.placeModel(this.farm(scene).model(o.crop), o.x, o.y, 0, plain, c, group, false, LIFT);
       else if (o.boat) {   // (una barca amarrada; with a big thing in its bow, inside its clone: the outline takes it too)
-        const b = boatOf(o.kind).clone(true); b.position.set(o.x, (scene.boatLv?.(o.x, o.y) ?? WATER_Y) - 0.12, o.y); b.rotation.y = o.yaw;   // (on a dell's pond, at its level: ponds3d.js keeps it there)
+        const b = boatOf(o.kind).clone(true); b.position.set(o.x, (scene.boatLv?.(o.x, o.y) ?? waterY(o.x, o.y)) - 0.12, o.y); b.rotation.y = o.yaw;   // (on a dell's pond, at its level: ponds3d.js keeps it there)
         if (o.load && BULKY[o.load]) { const l = loadModel(o.load, 'bow'); placeLoad(l, o.load, 'bow'); b.add(l); }
         b.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); group.add(b); (c.boats ||= new Map()).set(o.key, b);
       }
@@ -446,7 +447,7 @@ export class World3D {
         if (natSig !== b.natSig) {
           if (b.nat) { b.group.remove(b.nat.group); b.nat.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
           else b.born = instant || this.freshNature ? -Infinity : now;   // (la primera vez, aparece fundiéndose con lo lejano; de golpe, si se salta o justo después de reset)
-          b.nat = buildNatureChunk(nat, scene.gen.season, gy, true);
+          b.nat = buildNatureChunk(nat, scene.gen.here, gy, true);
           b.group.add(b.nat.group);
           b.natSig = natSig; b.shadow = null;
           this.stale(false, blockBox(b));
@@ -539,7 +540,7 @@ export class World3D {
         // (con la cubierta se recorren los cuatro trozos; si no, solo los que cambian)
         b.datas.forEach(([cx, cy], i) => { if (cover || want.has(i)) list.push([cx, cy, i, want.has(i)]); });
         b.groundJob = {
-          gen: buildGround(list, CHUNK, scene.gen, scene.gen.season, (x, y) => !occ.has(`${Math.floor(x)},${Math.floor(y)}`) && village.isGrass(x, y), (x, y) => T.heightAt(x, y), cover,
+          gen: buildGround(list, CHUNK, scene.gen, scene.gen.here, (x, y) => !occ.has(`${Math.floor(x)},${Math.floor(y)}`) && village.isGrass(x, y), (x, y) => T.heightAt(x, y), cover,
             (x, y) => occ.stub.has(`${Math.floor(x)},${Math.floor(y)}`) && village.isGrass(x, y)),
           want, cover, sigs: b.sigs.slice(), coverSig: b.coverSig0,
         };
@@ -675,7 +676,7 @@ export class World3D {
   updateFar(scene, ccx, ccy, t0, budget, instant = false) {
     const bx = Math.floor(ccx / FAR_BLOCK), by = Math.floor(ccy / FAR_BLOCK), keep = new Set(), all = instant || budget >= 1e9;
     let rows = 0;
-    const A = this.useImpostors && this.impostors?.ready && this.impostors.season === scene.gen.season ? this.impostors : null, mode = A ? 'imp' + A.gen : 'old';
+    const A = this.useImpostors && this.impostors?.ready && this.impostors.season === scene.gen.here ? this.impostors : null, mode = A ? 'imp' + A.gen : 'old';
     const gy = (x, y) => this.view.groundY(scene, x, y);
     // (las firmas, solo cuando ha cambiado algún trozo del mundo desde la última vez: si no, las de antes)
     if (scene !== this.farSigScene || scene.touches === undefined || scene.touches !== this.farTouches || this.farDay !== this.today() || this.farSigs.size > 128) {
@@ -705,8 +706,8 @@ export class World3D {
         const trees = buildFarImpostors(objs, gy, A);
         if (trees) g.add(trees);
         const rocks = objs.filter(o => o.kind === 'boulder' || o.kind === 'snowBoulder');
-        if (rocks.length) g.add(buildFarNature(rocks, scene.gen.season, gy));
-      } else g.add(buildFarNature(objs, scene.gen.season, gy));
+        if (rocks.length) g.add(buildFarNature(rocks, scene.gen.here, gy));
+      } else g.add(buildFarNature(objs, scene.gen.here, gy));
       g.traverse(o => { if (o.material && o.material !== A?.material) this.hideNear(o.material); });
       g.userData.mode = mode; g.userData.sig = sig;
       if (old) this.dropFar(old);
@@ -787,7 +788,7 @@ export class World3D {
   }
   // El atlas de los impostores: se hornea la estación del mundo que se ve, por pasos (nunca en un fotograma de salto),
   // más deprisa en el menú. Con él listo, se precompila lo que se usará al jugar (el impostor y el fundido)
-  updateImpostors(scene, game, snap) { this.prebake(scene.gen.season, game, snap); }
+  updateImpostors(scene, game, snap) { this.prebake(scene.gen.here, game, snap); }
   prebake(season, game, snap = false) {
     if (!this.useImpostors || !this.view.renderer) return;
     const A = (this.impostors ||= new ImpostorAtlas(this.view.renderer, this.maskU));
@@ -867,7 +868,7 @@ export class World3D {
       const name = 'village:' + o.model;
       this.placeModel(name, x, z, 0, emit, c, g);
     }
-    this.villageNat = buildNatureChunk(nat, scene.gen.season, () => 0, true);
+    this.villageNat = buildNatureChunk(nat, scene.gen.here, () => 0, true);
     g.add(this.villageNat.group);
     for (const [k, B] of sinks) { const m = B.mesh(this.mat(k)); m.castShadow = m.receiveShadow = true; g.add(m); }
     g.add(pondDecor());

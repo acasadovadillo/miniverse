@@ -27,6 +27,7 @@ import { opcion, apagada, paraHilo } from '../opciones.js';
 import { WATER_Y } from '../world/biomes.js';
 import { VIEW_RINGS, viewRings, viewReach2, MIRROR_ON } from '../settings.js';
 import { MIRROR_PARS, MIRROR_MIX, PUDDLE_MIRROR, mirrorUniforms } from './mirror3d.js';
+import { waterY } from '../world/rivers.js';
 
 export { BLOCK };
 const RADIUS = VIEW_RINGS;              // blocks round the camera's at most (as made 2, 5 × 5; by the view distance: settings.js viewRings)
@@ -168,7 +169,7 @@ export class Terrain {
     // Cambió la estación: se repinta todo (poco a poco, empezando por lo cercano)
     if (gen.roadsV !== this.roadsV) { this.roadsV = gen.roadsV; for (const wk of this.workers) wk.postMessage({ t: 'roads', roads: roadList(gen) }); for (const b of this.blocks.values()) b.stale = true; }
     if (gen.season !== this.season) { this.season = gen.season; for (const b of this.blocks.values()) b.stale = true; }
-    DIG_SNOW.value = this.season === 3 ? 0.55 : 0;
+    DIG_SNOW.value = gen.here === 3 ? 0.55 : 0;
     // (lo cavado: si ha cambiado algo, aquí o por la red, o es otro mundo, se rehacen los hoyos de los bloques que lo tocan)
     const w = this.world;
     if (w?.digList && (w !== this.digWorld || w.digV !== this.digV)) { this.digWorld = w; this.digV = w.digV; for (const b of this.blocks.values()) this.applyDigs(b); }
@@ -256,7 +257,7 @@ export class Terrain {
       this.farDepthAt = now + 1000;
       const r = (viewRings() + 0.5) * BLOCK;
       let sum = 0, n = 0;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; if (h < WATER_Y) { sum += WATER_Y - h; n++; } }
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; const lv = waterY(px, pz); if (h < lv) { sum += lv - h; n++; } }
       this.farDepthGoal = n ? Math.max(1, Math.min(8, sum / n)) : 1;
     }
     U.uFarDepth.value += ((this.farDepthGoal ?? 1) - U.uFarDepth.value) * 0.05;
@@ -427,7 +428,7 @@ export class Terrain {
     // río junto a la boca del canal quedaba cortada en cuña, de su espuma a nada en una arista recta)
     for (const [x, y] of flooded) for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
       const i = cx - b.x0, j = cy - b.z0, v = j * n + i;
-      if (i >= 0 && i < n && j >= 0 && j < n && b.heights[v] < WATER_Y && a[v * 4] < SD_OPEN) a[v * 4] = SD_OPEN;
+      if (i >= 0 && i < n && j >= 0 && j < n && b.heights[v] < waterY(cx, cy) && a[v * 4] < SD_OPEN) a[v * 4] = SD_OPEN;
     }
     sh.needsUpdate = true;
     if (!flooded.length) b.shore0 = null;
@@ -478,7 +479,7 @@ export class Terrain {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
-    const waterMesh = water ? this.buildWater(pos, raw, n, shore) : null;
+    const waterMesh = water ? this.buildWater(pos, raw, n, shore, bx * BLOCK, bz * BLOCK) : null;
     // (normals0: las de sin allanar, para cuando se quita lo construido; aparte de las de la malla, que remesh cambia)
     const blk = { mesh, tex, ctx: g, heights, raw, edge, normals0: nor === normals ? normals.slice() : normals, padSig: this.padSigOf(bx, bz), x0, z0, n, bx, bz, season: this.season, todo: allChunks(), painted: 0, waterMesh };
     this.contact.added(blk);   // (su hueco de la sombra de contacto, en blanco, y sus 16 trozos por pintar)
@@ -519,9 +520,9 @@ export class Terrain {
   // agua. Sin la orilla (no debería: un hilo aparte de otra versión), una que se le parece, sacada de la profundidad: sin
   // ella el sombreador lee 0 y el agua no se vería
   // (cells: las casillas con agua, para quitar luego las cavadas: ver applyDigs)
-  buildWater(pos, heights, n, shore) {
+  buildWater(pos, heights, n, shore, x0 = 0, z0 = 0) {
     const wpos = new Float32Array(n * n * 3), depth = new Float32Array(n * n), nor = new Float32Array(n * n * 3), cells = [];
-    for (let v = 0; v < n * n; v++) { wpos[v * 3] = pos[v * 3]; wpos[v * 3 + 1] = WATER_Y; wpos[v * 3 + 2] = pos[v * 3 + 2]; depth[v] = WATER_Y - heights[v]; nor[v * 3 + 1] = 1; }
+    for (let v = 0; v < n * n; v++) { wpos[v * 3] = pos[v * 3]; const lv = waterY(x0 + v % n, z0 + Math.floor(v / n)); wpos[v * 3 + 1] = lv; wpos[v * 3 + 2] = pos[v * 3 + 2]; depth[v] = lv - heights[v]; nor[v * 3 + 1] = 1; }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
       const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
       if (depth[a] > 0 || depth[b] > 0 || depth[c] > 0 || depth[d] > 0) cells.push(j * (n - 1) + i);
@@ -899,11 +900,13 @@ function waterMaterial(uniforms, kind) {
     if (MIR) mirrorUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vW;\nvarying float vDepth;\nvarying vec4 vShore;${block ? '\nattribute float depth;\nattribute vec4 shore;' : '\nuniform float uFarDepth;'}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xz;\nvDepth = ${block ? 'depth' : 'uFarDepth'};\nvShore = ${block ? 'shore' : 'vec4(50.0, 0.0, 0.0, 0.0)'};`);
+      // (vW from a corner near the camera, not from the village: tens of km away from it, the card's numbers are too coarse for the
+      // waves, and each triangle showed)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xz - floor(cameraPosition.xz / 2048.0) * 2048.0;\nvDepth = ${block ? 'depth' : 'uFarDepth'};\nvShore = ${block ? 'shore' : 'vec4(50.0, 0.0, 0.0, 0.0)'};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${WATER_PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        ${block ? '' : `vec2 bq = floor((vW - origin) / ${BLOCK}.0);
+        ${block ? '' : `vec2 bq = floor((vW + floor(cameraPosition.xz / 2048.0) * 2048.0 - origin) / ${BLOCK}.0);
         if (bq.x >= 0.0 && bq.x < ${2 * RADIUS + 1}.0 && bq.y >= 0.0 && bq.y < ${2 * RADIUS + 1}.0 ){ int bi = int(bq.y) * ${2 * RADIUS + 1} + int(bq.x); if (built[bi / 4][bi % 4] > 0.5) discard; }`}
         if (vDepth <= 0.0) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>

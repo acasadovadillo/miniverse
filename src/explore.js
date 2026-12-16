@@ -33,6 +33,7 @@ import { apagada } from './opciones.js';
 import { ITEMS, PLACE_ITEMS, FIRE_MS, FIRE_FUEL } from './items.js';
 import { hud } from './ui/hud.js';
 import { t, fmt, getLang } from './i18n.js';
+import { waterY } from './world/rivers.js';
 const DRINK_DECOR = /^(spring:|stone_trough|trough|abrevadero|fountain)/;   // (the things of a place that hold water to drink: formedAct)
 const REGROW = 6;   // days a place's crop takes to grow again once taken (reap)
 // What else of a place one takes (the user, 2026-11-29: «the settlements are inert: one has to be able to use their things»): the
@@ -349,7 +350,7 @@ export class Explore {
       L.props[i].boxes = low ? null : local;
     });
     L.crops.forEach(([x, y, id, st]) => { put({ x: x + 0.5, y: y + 0.5, z, yaw: 0, decor: 'tilled:0', key: `pt:${x},${y}`, fx: [x, x + 1], fy: [y, y + 1], walk: true }); put({ x: x + 0.5, y: y + 0.5, z, yaw: ((x * 7 + y * 3) % 4) * 1.57, decor: `crop:${id}:${st}`, key: `pc:${x},${y}`, fx: [x, x + 1], fy: [y, y + 1], walk: true }); tiles(x, y, x, y); });
-    for (const [i, [x, y, a]] of (L.boats || []).entries()) put({ x, y, yaw: a, z: WATER_Y - 0.12, decor: 'row_boat', key: `pb:${p.key}:${i}`, fx: [x - 1, x + 1], fy: [y - 1, y + 1], walk: true });
+    for (const [i, [x, y, a]] of (L.boats || []).entries()) put({ x, y, yaw: a, z: waterY(x, y) - 0.12, decor: 'row_boat', key: `pb:${p.key}:${i}`, fx: [x - 1, x + 1], fy: [y - 1, y + 1], walk: true });
     for (const [i, o] of L.nature.entries()) put({ x: o.x, y: o.y, wild: o.wild, k: o.k, key: `pn:${p.key}:${i}` });
     if (L.chest) { const [x, y, a] = L.chest; put({ x, y, yaw: a, z, treasure: p, tile: [Math.floor(x), Math.floor(y)], key: `pch:${p.key}` }); tiles(x, y, x, y, 1); }
     if (p.kind === 'aldea') { L.all = { placed: L.placed, floor: L.floor, roof: L.roof }; }

@@ -19,6 +19,7 @@ import { AVES2, MOVES2 } from './aves2.js';   // (eagles and parrots: their tabl
 import { REPTILES, Crawl } from './reptiles.js';
 import { FaunaShare } from './faunashare.js';
 import { SEALIFE, MOVES3 } from './sealife.js';   // (fish, dolphins and monkeys: their table and their 'swim' and 'climb' modes)
+import { waterY } from './world/rivers.js';
 
 // mode: how it moves; biomes: where it is found; hours: when (local); max: the most near one player; group: how many come
 // together; near: how far from the player they appear (m); gone: past this from everybody they go; fear: how near a
@@ -292,7 +293,7 @@ export class Fauna2 {
     return best;
   }
   // How far what is under (x, y) stands over the water (a gull over it is as high over the water as a.z says: a.overW)
-  rise(x, y) { return Math.max(0, this.world.surfaceAt(x, y) - WATER_Y); }
+  rise(x, y) { return Math.max(0, this.world.surfaceAt(x, y) - waterY(x, y)); }
   // Sets where a gull goes to perch over the water near (x, y), a moored boat or a jetty (a.tx, a.ty, a.perch, over the water;
   // a.boat: which, or null); false if there is none, or only with people by it. Rare: when it comes down
   overWater(a, x, y) {
@@ -308,8 +309,8 @@ export class Fauna2 {
       const r = Math.sqrt(Math.random()) * PIER.r, ang = Math.random() * 6.28, px = wrapX(x + Math.cos(ang) * r), py = y + Math.sin(ang) * r;
       if (!w.water(px, py)) continue;
       const L = w.levelAt(px, py);
-      if (L === null || L <= WATER_Y || w.roofAt(Math.floor(px), Math.floor(py)) || this.perched(px, py) || !this.far(px, py, K.fear * 1.5, this.who) || this.post(px, py)) continue;
-      a.tx = px; a.ty = py; a.perch = L - WATER_Y; a.boat = null;
+      if (L === null || L <= waterY(px, py) || w.roofAt(Math.floor(px), Math.floor(py)) || this.perched(px, py) || !this.far(px, py, K.fear * 1.5, this.who) || this.post(px, py)) continue;
+      a.tx = px; a.ty = py; a.perch = L - waterY(px, py); a.boat = null;
       return true;
     }
     return n > 0;
@@ -328,7 +329,7 @@ export class Fauna2 {
   holds(a) {
     if (a.boat) return !!this.world.delta(a.bcx, a.bcy)?.boats?.[a.boat];
     const L = this.world.levelAt(a.tx, a.ty);
-    return L !== null && Math.abs(L - WATER_Y - a.perch) < 0.3;
+    return L !== null && Math.abs(L - waterY(a.tx, a.ty) - a.perch) < 0.3;
   }
   takeOff(a, scared) {
     a.perch = 0;

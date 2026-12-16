@@ -63,7 +63,7 @@ export class FarEarth {
     this.U.sun.value.copy(V.sun.color).multiplyScalar(V.sun.intensity);
     this.U.hemiC.value.copy(V.hemi.color).multiplyScalar(V.hemi.intensity); this.U.hemiS.value.copy(V.hemi.groundColor).multiplyScalar(V.hemi.intensity);
     this.U.clear.value = CLEAR * (1 - 0.93 * Math.min(1, wet));
-    if (!this.job && (!this.at || Math.hypot(p.x - this.at.x, p.y - this.at.y) > MOVE || this.at.season !== game.days.season)) this.job = { x: p.x, y: p.y, season: game.days.season, k: 0, h: new Float32Array(RINGS * SECTORS), P: new Float32Array(RINGS * SECTORS * 3), C: new Float32Array(RINGS * SECTORS * 3), S: new Float32Array(RINGS * SECTORS), O: new Float32Array(RINGS * SECTORS * 2) };
+    if (!this.job && (!this.at || Math.hypot(p.x - this.at.x, p.y - this.at.y) > MOVE || this.at.season !== gen.season)) this.job = { x: p.x, y: p.y, season: gen.season, k: 0, h: new Float32Array(RINGS * SECTORS), P: new Float32Array(RINGS * SECTORS * 3), C: new Float32Array(RINGS * SECTORS * 3), S: new Float32Array(RINGS * SECTORS), O: new Float32Array(RINGS * SECTORS * 2) };
     if (this.job) this.work(gen, this.at ? SLICE_MS : 12);
   }
   work(gen, ms) {

@@ -14,6 +14,7 @@ import { apagada } from './opciones.js';
 import { gaitOf } from './input.js';
 import { planVault, VAULT } from './speedvault.js';
 import { makeRide, startRide, rideStep, slopeStep, braking, probeAhead, dodging, jumpK, CLEAR_V, GT, STUMBLE_V, SLIP_V, ROCK_TOP, cartStep, clampToCart, cartFollow } from './horseride.js';
+import { waterY } from './world/rivers.js';
 
 export class Person {
   constructor({ x, y, look, view = 'front', flip = false }) {
@@ -545,7 +546,7 @@ export class Player extends Person {
     // (en el aire, z va sobre el fondo de donde se está: al pasar sobre otro más alto o más bajo, se sigue a la misma altura
     // de verdad. Así se cae al agua desde la orilla y se sale de un salto, en vez de subir y bajar con el fondo)
     if (world && !this.swim && !pit && (this.vz !== 0 || this.z > this.floor + 0.01) && d !== this.depth) {
-      const base = h => (h > 0 ? WATER_Y - h : 0);   // (el fondo; en tierra, a ras)
+      const base = h => (h > 0 ? WATER_Y - h : 0);   // (el fondo; en tierra, a ras: both from the level of the water there, whatever it is)
       this.z += base(this.depth) - base(d);
       if (this.z < this.floor) { this.z = this.floor; if (this.vz < 0) this.vz = 0; }
     }
@@ -559,7 +560,7 @@ export class Player extends Person {
     this.ice = frozen && !this.iceIn ? under : 0;
     this.pond = this.pose || this.ice ? 0 : under;
     const pl = this.pond > 0 ? this.pondLv?.(this.x, this.y) : NaN, deep = d || (Number.isFinite(pl) ? this.pond : 0);   // (the water one is in, whichever it is)
-    this.wl = Number.isFinite(pl) ? pl : WATER_Y;
+    this.wl = Number.isFinite(pl) ? pl : world ? waterY(this.x, this.y) : WATER_Y;
     if (!this.mount && !this.pose && deep > 0) {
       // Se empieza a nadar al entrar en lo hondo con los pies abajo (cayendo de un salto, al llegar a donde se flota)
       if (!this.swim && deep >= SWIM_IN && this.z - this.floor <= Math.max(0.01, deep - SWIM_ROOT) && this.vz <= 0) {

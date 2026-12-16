@@ -32,6 +32,7 @@ import { WATER_Y } from './world/planet.js';
 import { aabb } from './world/fit.js';
 import { SPOILS, ICE } from './catch.js';
 import { pondFrozen, pondIceAt, iceHoleAt, breakIce, pondHoles } from './dells.js';
+import { waterY, rayWater } from './world/rivers.js';
 
 // ---------- constants (§2.1) ----------
 export const THIRST_MAX = 20, DRY = 4, DRY_IDLE = 120;        // half-units like hunger; idle: 1 unit per 120 s (empty in 40 min)
@@ -448,7 +449,9 @@ export class Needs {
     let hit = null;
     const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);   // (the same cast as game.aimed's, this frame)
     // (standing in a dell with a pond, its own level, over WATER_Y: the ray against that plane; dells.js)
-    let pd = ray && g.dells?.pondOf(p.x, p.y), lv = pd ? pd.pond.lv : WATER_Y;
+    let pd = ray && g.dells?.pondOf(p.x, p.y);
+    const at = ray && !pd ? rayWater(ray, p.x, p.y) : null;   // (a river's own level where it is looked at: rivers.js)
+    let lv = pd ? pd.pond.lv : at ? at.lv : waterY(p.x, p.y);
     if (ray && ray.d[1] < -1e-3 && ray.o[1] > lv) {
       let s = (lv - ray.o[1]) / ray.d[1], x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s;
       // (from just outside a pond's dell, the ray down to WATER_Y may end in it: no sea or river there, so that pond's own

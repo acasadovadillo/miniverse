@@ -13,6 +13,7 @@ import { pondLevel } from '../dells.js';
 let LV = WATER_Y;   // the level of the water the line being drawn is in: a dell's pond's own (fishing.js s.lv), or the world's
 import { foodModel } from './food3d.js';
 import { BITES, BITE_IDS, RIGS } from '../fishing.js';
+import { waterY } from '../world/rivers.js';
 
 const POINTS = 20, PEERS = 2, PEER_R = 60;            // how many of the others' lines, and how near (m)
 const SETTLE = 0.02, SLIDE = 0.4;                     // m: the float's own bob, and how far a run takes it
@@ -106,7 +107,7 @@ export class FishingView {
   own(rig, game, s, t) {
     const A = this.view.actors.player, host = CAM.first && this.view.viewmodel?.visible ? this.view.viewmodel : A?.hand;
     const L = Math.hypot(s.bx - s.px, s.by - s.py) || 1, fight = s.phase === 'fight', o = OUT;
-    LV = Number.isFinite(s.lv) ? s.lv : WATER_Y;
+    LV = Number.isFinite(s.lv) ? s.lv : waterY(s.bx, s.by);
     let x = s.bx, z = s.by, sag = Math.min(0.5, L * 0.07), bend = 0.03;
     o.x = o.z = o.tilt = 0; o.y = Math.sin(t * 3) * SETTLE * 0.7; o.sunk = false;
     if (fight) { x = s.ex; z = s.ey; o.y = -0.1; o.sunk = true; sag = s.tug ? slackOf(s.ten) : 0; bend = (s.tug ? 0.1 + 0.18 * Math.min(1, s.ten * 2) : 0.28) + s.load * (0.4 + 0.4 * s.run) + 0.03 * Math.sin(t * 23); }
@@ -128,7 +129,7 @@ export class FishingView {
     }
   }
   // The level of the water another player's line is in: a dell's pond's own (dells.js), or the world's
-  peerLv(x, y) { const v = pondLevel(this.game?.dells, x, y); return Number.isFinite(v) ? v : WATER_Y; }
+  peerLv(x, y) { const v = pondLevel(this.game?.dells, x, y); return Number.isFinite(v) ? v : waterY(x, y); }
   // Another player's, from what they send: the times of the bite are counted here
   peer(rig, e, off, t) {
     const m = this.view.actors.models.get(e), fb = e.fb, S = rig.seen;
@@ -151,7 +152,7 @@ export class FishingView {
     if (e.fg) { const q = this.other(e.fg, phase === 3 ? 'fight' : phase === 2 ? 'bite' : 'wait', BITE_IDS[fb[3]], sag, bend, 0, t); sag = q.sag; bend = q.bend; }
     const dx = (S.x - px) / L, dz = (S.y - pz) / L, x = S.x - dz * o.x, z = S.y + dx * o.x, tip = this.rodOf(rig, m.hand);
     this.tipOf(m.hand, tip, px, pz);
-    if (rig.rod) { this.point(rig.rod, dir.set(x, WATER_Y, z).sub(from), bend); this.tipOf(m.hand, tip, px, pz); }
+    if (rig.rod) { this.point(rig.rod, dir.set(x, waterY(x, z), z).sub(from), bend); this.tipOf(m.hand, tip, px, pz); }
     this.draw(rig, x, z, o, sag, phase === 0 ? Math.min(0.95, b / 0.4) : 1, Math.atan2(-dz, dx), e.fg || 0, phase === 3, t);
     return true;
   }
@@ -279,7 +280,7 @@ export class FishingView {
     const k = (this.view.clock.elapsedTime - J.t) / LEAP_S, o = this.jumper;
     if (k >= 1 || !on) { J.t = -1; o.visible = false; if (on) this.fx.rippleAt(J.x + Math.sin(J.a) * 0.5, J.y + Math.cos(J.a) * 0.5, 0.9, 0.5); return; }
     o.visible = true;
-    o.position.set(J.x + Math.sin(J.a) * 0.5 * k, WATER_Y - 0.1 + Math.sin(k * Math.PI) * 0.55, J.y + Math.cos(J.a) * 0.5 * k);
+    o.position.set(J.x + Math.sin(J.a) * 0.5 * k, waterY(J.x, J.y) - 0.1 + Math.sin(k * Math.PI) * 0.55, J.y + Math.cos(J.a) * 0.5 * k);
     o.rotation.set((k - 0.5) * 2.2, J.a, 0, 'YXZ');
   }
 }

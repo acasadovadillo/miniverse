@@ -46,7 +46,7 @@ export class Ambience {
     if (!p || g.mode !== 'play' || !g.scene) { Audio.beds({}); return; }
     const w = g.world, inside = !!(g.indoors || p.inside || g.underRoof || p.pose?.shelter?.shut), cave = g.scene !== w;   // (in a vehicle with its windows up: carcabin.js)
     const D = g.days, night = !!D?.isNight?.(), wx = D?.weatherHere || 'sol', rain = /lluvia|tormenta|ventisca|nieve|granizo|aguanieve/.test(wx);
-    const season = w?.gen?.season ?? 0, wind = WIND_S[wx] ?? 0.4;
+    const season = w?.gen?.here ?? 0, wind = WIND_S[wx] ?? 0.4;
     Audio.quietBirds = night || rain || inside || cave || season === 3;
     if (cave) { Audio.beds({ wind: 0.12 }, true); return; }
     const biome = w.gen.biomeAt?.(p.x, p.y), wood = biome === B.FOREST || biome === B.PINES || biome === B.SWAMP, snow = biome === B.SNOW || biome === B.ICE;

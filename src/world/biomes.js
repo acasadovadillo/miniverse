@@ -2,10 +2,11 @@
 // with the game's small hills); moisture, rock, ponds and the small detail, from noise with the seed. From them, the biome.
 import { smoothstep, rgbOf } from '../util.js';
 import { WATER_Y } from './planet.js';
-import { climate, deepOf } from './earth.js';
+import { climate, deepOf, reliefOf } from './earth.js';
 import { tonos, tonosSuelo, SUELO_V2 } from '../arte.js';
 
-export { climate, reliefOf, deepOf, realHeight, lookSeason, snowRound, SNOW_LINE, treeAt, shrubsAt } from './earth.js';
+export { climate, reliefOf, deepOf, realHeight, lookSeason, bareSeason, snowRound, yearCode, SNOW_LINE, treeAt, shrubsAt } from './earth.js';
+export { waterY, riverAt, COURSES } from './rivers.js';
 export { WATER_Y };   // (la altura del agua: ver planet.js)
 
 export const B = { OCEAN: 0, SHALLOW: 1, BEACH: 2, MEADOW: 3, FOREST: 4, PINES: 5, SWAMP: 6, DESERT: 7, SNOW: 8, ROCKY: 9, ICE: 10, LAKE: 11 };
@@ -39,7 +40,7 @@ export function classify(T, M, C, R, L, K, P, f, j = 0, Q = 0, Tl = T, Ml = M) {
   if (c < 0.34) return B.OCEAN;
   if (c < 0.36) return B.SHALLOW;
   const cold = t < 0.32;   // (el agua: con T, igual que wetness)
-  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c > 0.4) return cold ? B.ICE : B.SHALLOW;      // ríos
+  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c >= 0.36) return cold ? B.ICE : B.SHALLOW;      // ríos
   if (L + j > 0.82) return cold ? B.ICE : L > 0.85 ? B.LAKE : B.SHALLOW;                        // lagos
   if (m > 0.64 && !cold && P + j > 0.73) return B.SHALLOW;                                        // charcas del pantano (agua: con M)
   // La tierra, con el clima de gran escala (Tl, Ml)
@@ -61,7 +62,7 @@ export function wetness(c) {
   if (c.Q > 0.5) return -1;
   let u = (0.36 - c.C) / 0.02;                                                                 // el mar
   if (c.T >= 0.32) {
-    if (c.C > 0.4 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // los ríos
+    if (c.C > 0.35 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // los ríos
     u = Math.max(u, (c.L - 0.82) / 0.03);                                                     // los lagos
     if (c.M > 0.64) u = Math.max(u, (c.P - 0.73) / 0.02);                                     // las charcas del pantano
   }
@@ -72,9 +73,11 @@ export function wetness(c) {
 // hacia el centro de un río, cubre más que la cintura (1,2 m: ahí se nada, ver entities.js); el mar y los lagos, mar
 // adentro, pasan de 2 m
 // (c, x, y, seed: the climate and the point, for deepOf; without c, the depth of before, down to 2.2 m)
-export const depthOfWet = (u, c, x, y, seed) => (u <= 0 ? 0 : -0.27 - 0.3 * smoothstep(0, 0.6, u) - 0.75 * smoothstep(0.35, 0.8, u) - 0.9 * smoothstep(1, 2.5, u) - (c ? deepOf(c, x, y, seed) : 0));
-// Qué orilla tiene: arena (costa y desierto), barro (lo normal) o lodo oscuro (pantano)
-export const shoreOf = (T, M, C) => (C < 0.41 || (T > 0.62 && M < 0.46) ? 0 : M > 0.64 ? 2 : 1);
+export const depthOfWet = (u, c, x, y, seed) => (u <= 0 ? 0 : -0.27 - (0.3 * smoothstep(0, 0.6, u) + 0.75 * smoothstep(0.35, 0.8, u)) * (c?.z ?? 1) - 0.9 * smoothstep(1, 2.5, u) - (c ? deepOf(c, x, y, seed) : 0));
+// The ground's height at a point from its climate: under the water, the bed, from that water's own level (c.W); on land, the relief
+export const heightOf = (c, u, x, y, seed) => (u > 0 ? (c.W || 0) + depthOfWet(u, c, x, y, seed) : reliefOf(c, u, x, y, seed));
+// Qué orilla tiene: arena (costa y desierto), barro (lo normal), lodo oscuro (pantano) o grava (los ríos: G)
+export const shoreOf = (T, M, C, G = 0) => (G > 0.3 && C >= 0.36 ? 3 : C < 0.41 || (T > 0.62 && M < 0.46) ? 0 : M > 0.64 ? 2 : 1);
 
 const tmp = {};
 export function biomeAt(x, y, seed) {

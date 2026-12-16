@@ -8,7 +8,7 @@ import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
 import { Settings } from './settings.js';
 import { hud } from './ui/hud.js';
-import { realHeight, SNOW_LINE } from './world/biomes.js';
+import { realHeight, yearCode, SNOW_LINE } from './world/biomes.js';
 import { latOf, southOf, zoneOf, PLANET } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
@@ -20,6 +20,7 @@ const OLD_DAY_LEN = 1200, OLD_START_HOUR = 7;
 const HELD_LIGHT = { antorcha: 64, lampara: 76 };   // lo que alumbra llevándolo en la mano, y cuánto
 export const DAY_MS = 864e5;
 const HOUR_MS = 36e5;
+const MELT = 250;   // m the line of the fallen snow goes back up each day without more (snowFalls)
 const CATCH_UP = 7;               // días sin jugar que se viven al volver, como mucho
 // Cuándo empieza cada estación (mes, día): primavera el 20 de marzo, verano el 21 de junio, otoño el 22 de
 // septiembre e invierno el 21 de diciembre
@@ -205,17 +206,30 @@ export class TimeSystem {
 
   // Cambia el aspecto del mundo según la estación (la vista rehace el suelo y las plantas al verlo)
   // (in winter there is snow on the high ground only, earth.js lookSeason: down here the land looks as at the end of the autumn)
-  applySeason() { this.game.world.gen.season = this.lookAt(this.here.x, this.here.y); }
+  applySeason() { const gen = this.game.world.gen; gen.season = yearCode(this.localSeason, this.snowL || 0); gen.here = this.lookAt(this.here.x, this.here.y); }
+  // (near the line it does not change at every step: 70 m between going up into the snow and out of it)
   lookAt(x, y) {
-    if (this.season !== 3) return southOf(x, y) ? (this.season + 2) % 4 : this.season;
-    const H = realHeight(x, y);
-    return (this.highUp = H > (this.highUp ? SNOW_LINE - 100 : SNOW_LINE - 30)) ? 3 : 2;
+    const s = this.localSeason, L = this.snowL || (s === 3 ? SNOW_LINE : 0), H = L ? realHeight(x, y) : 0, k = Math.min(1, L / 300);
+    if (L && (this.highUp = H > L - (this.highUp ? 100 : 30) * k)) return 3;
+    return s === 3 ? 2 : s;
+  }
+  // The snow that falls where the player is lies: from a bit under there up, all the land is white (it is colder higher up); each day
+  // without more, the line goes back up MELT m, till the winter's own one, or till there is none
+  snowFalls() {
+    if (this.weatherHere === 'nieve' || this.weatherHere === 'ventisca') {
+      const H = Math.max(0, realHeight(this.here.x, this.here.y)), L = Math.max(1, Math.floor((H - 40) / 50) * 50), top = this.localSeason === 3 ? SNOW_LINE : 9999;
+      if (L < top && !(this.snowL && this.snowL <= L)) { this.snowL = L; this.snowD = this.realDay; this.applySeason(); } else if (this.snowL) this.snowD = this.realDay;
+    } else if (this.snowL && this.realDay > this.snowD) {
+      const L = this.snowL + MELT * (this.realDay - this.snowD); this.snowD = this.realDay;
+      this.snowL = L >= (this.localSeason === 3 ? SNOW_LINE : 1800) ? 0 : L; this.applySeason();
+    }
   }
 
   update(dt) {
     const g = this.game, rd = this.realDay;
     if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); if (this.more && !this.locked) this.more.tick(0, true); }
-    if (g.world.gen.season !== this.lookAt(this.here.x, this.here.y)) this.applySeason();   // (up to the snow, or down from it)
+    this.snowFalls();
+    if (g.world.gen.here !== this.lookAt(this.here.x, this.here.y)) this.applySeason();   // (up to the snow, or down from it)
     // Amanece (ya jugando): un día nuevo, o los que han pasado sin jugar, cada uno con su tiempo
     if (rd > this.day && dt > 0) {
       const n = rd - this.day;

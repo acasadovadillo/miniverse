@@ -51,6 +51,7 @@ import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY, holdOf } from '../carry-items.js';
 import { handLight, HAND_LIGHT } from '../handlamp.js';
 import { inBounds, distToPath } from '../world/village.js';
+import { waterY } from '../world/rivers.js';
 const HAND_AT = new THREE.Vector3();   // (where the hand's light is: handLight)
 // (saddlebags.js fillOf, read lazily as needs.js reads the gestures: a static import would pull the game's modules,
 // barrow.js and entities.js, into the drawing's)
@@ -800,9 +801,9 @@ export class Actors {
         if (e.boat || m.boat.userData.rigKind) boatRig(m.boat, e.boat ? e.boatKind : undefined);   // (a sailing dinghy or a motorboat: boats3d.js)
         const seat = SEAT_HIP * (P.kid ? KID_REF : 1) - P.hipY;   // (con la cadera en el asiento)
         if (e.aboard && e.cartSeat) P.root.position.y = cartSize().SEAT_Y + 0.02 - SEAT_HIP * (P.kid ? KID_REF : 1) + seat;   // (beside a cart's driver: on its bench, cart.js)
-        else if (e.aboard) { y = (scene?.boatLv?.(e.x, e.y) ?? WATER_Y) - 0.12 + Math.sin(t * 2.5) * 0.04; P.root.position.y = 0.3 + seat; }   // (de pasajero: la barca es la del que rema)
+        else if (e.aboard) { y = (scene?.boatLv?.(e.x, e.y) ?? waterY(e.x, e.y)) - 0.12 + Math.sin(t * 2.5) * 0.04; P.root.position.y = 0.3 + seat; }   // (de pasajero: la barca es la del que rema)
         else if (e.boat) {
-          y = (scene?.boatLv?.(e.x, e.y) ?? WATER_Y) - 0.12 + Math.sin(t * 2.5) * 0.04; m.boat.rotation.y = P.root.rotation.y; m.boat.rotation.z = Math.sin(t * 1.7) * 0.03; P.root.position.y = 0.3 + seat;
+          y = (scene?.boatLv?.(e.x, e.y) ?? waterY(e.x, e.y)) - 0.12 + Math.sin(t * 2.5) * 0.04; m.boat.rotation.y = P.root.rotation.y; m.boat.rotation.z = Math.sin(t * 1.7) * 0.03; P.root.position.y = 0.3 + seat;
           const row = Math.min(1, m.speed / 1.5);
           for (const o of m.boat.userData.oars) { const a = t * 5, sd = o.userData.side; o.rotation.y = sd * Math.sin(a) * 0.5 * row; o.rotation.z = sd * (Math.PI / 2 - OAR_DIP + Math.cos(a) * 0.15 * row); }   // (los dos a la vez; al volver, la pala sale del agua)
           // (a dinghy or a motorboat, boats3d.js: steered from the stern, so the hull goes forward and the helm sits aft by the
@@ -861,8 +862,8 @@ export class Actors {
       if (!pz && !e.mount && !e.boat && !e.aboard) {
         // (swimming in a dell's pond, dells.js: its own level and bed, m.wl; just out of its oval, another player's, the last one)
         const pl = e.swim && !(e.depth > 0) ? pondLevel(this.game?.dells, e.x, e.y) : NaN;
-        if (e.depth > 0) m.wl = WATER_Y; else if (pl === pl) m.wl = pl;
-        const bed = e.depth > 0 ? WATER_Y - e.depth : pl === pl ? pl - this.game.dells.pondDepth(e.x, e.y) : null;
+        if (e.depth > 0) m.wl = waterY(e.x, e.y); else if (pl === pl) m.wl = pl;
+        const bed = e.depth > 0 ? waterY(e.x, e.y) - e.depth : pl === pl ? pl - this.game.dells.pondDepth(e.x, e.y) : null;
         if (bed !== null) y = bed + zDraw;
         m.swimK = (m.swimK || 0) + ((e.swim ? 1 : 0) - (m.swimK || 0)) * Math.min(1, dt * 5);
         if (m.swimK < 0.003 && !e.swim) m.swimK = 0;
@@ -875,7 +876,7 @@ export class Actors {
       } else {
         m.swimK = 0;
         // (a caballo, en el agua: el caballo pisa el fondo; en lo más hondo de un río, con el agua al cuello)
-        if (e.mount && !pz && e.depth > 0) y = WATER_Y - e.depth + (e.z || 0);
+        if (e.mount && !pz && e.depth > 0) y = waterY(e.x, e.y) - e.depth + (e.z || 0);
       }
       const bath = pz?.kind === 'bath';
       // (what shows in the hand and on the body goes by the pose; on the way into it or out of it, by the end the body is
@@ -934,10 +935,10 @@ export class Actors {
         const far = Math.hypot(x - this.me.x, z - this.me.y) > HERD_SHADOW + (m.farShade ? -2 : 2);
         if (far !== !!m.farShade) { m.farShade = far; const u = m.root.userData; m.root.traverse(o => { if (o.isMesh) o.castShadow = !far || o.parent === u.body; }); }
       }
-      if (ANIMALS[e.type].swims) y = WATER_Y - 0.06 + Math.sin(t * 1.5 + x) * 0.015;
+      if (ANIMALS[e.type].swims) y = waterY(e.x, e.y) - 0.06 + Math.sin(t * 1.5 + x) * 0.015;
       // (el caballo vadea más hondo que lo que da groundY: pisa el fondo, como montado)
-      else if (e.drove && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.2) y = WATER_Y - Math.min(dd, COW_SWIM); }   // (a job's cow crossing a river: its back out of the water)
-      else if (e.type === 'caballo' && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.3) y = WATER_Y - dd; }
+      else if (e.drove && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.2) y = waterY(e.x, e.y) - Math.min(dd, COW_SWIM); }   // (a job's cow crossing a river: its back out of the water)
+      else if (e.type === 'caballo' && scene.waterDepth) { const dd = scene.waterDepth(e.x, e.y); if (dd > 0.3) y = waterY(e.x, e.y) - dd; }
       if (m.root.userData.horse) {
         // (a horse: its mud, the shake after a brushing (a.act, local) and, if it is yours or your partner's and comes at a
         // trot or a gallop, its hooves)
@@ -2113,7 +2114,7 @@ export class Actors {
   // p, de 0 a 1, y s, lo que nada de 0, quieto, a 1). La brazada sigue a lo que avanza (una cada 1,6 m) y, quieto, va
   // despacio. bed: el fondo, del que no baja. De paso, las gotas y el sonido de cada brazada
   swimY(m, e, P, dt, bed) {
-    const S = (m.swimS ||= { p: Math.random(), s: 0 }), was = S.p, wl = m.wl ?? WATER_Y, up = wl + 0.012;   // (wl: the level of the water it is in)
+    const S = (m.swimS ||= { p: Math.random(), s: 0 }), was = S.p, wl = m.wl ?? waterY(e.x, e.y), up = wl + 0.012;   // (wl: the level of the water it is in)
     S.s += (Math.min(1, m.speed / 1.0) - S.s) * Math.min(1, dt * 3);
     S.p = (S.p + dt * Math.max(0.45, m.speed / 1.6)) % 1;
     // (diving: how much of the dive pose (k), the vertical speed eased (v, + down) and the kick's phase (ph))

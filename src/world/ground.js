@@ -3,7 +3,7 @@
 // generador, sin nada de dibujo ni de documento: así se calculan igual en el hilo principal (si no hay otro) y en el
 // hilo aparte (genworker.js), que es donde van normalmente para que el juego no dé tirones al estrenar terreno.
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, lookSeason, snowRound } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, waterY, WATER_Y, lookSeason, bareSeason, snowRound } from './biomes.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -19,7 +19,7 @@ export const PX = 4;                    // píxeles de textura por metro
 // borde, así la línea de la orilla la da esta pintura, que es más fina que la malla): de clara en la orilla, con una
 // línea de espuma, a honda
 const DUNE = rgbOf('#b3a27c'), DIRT = rgbOf(PAL.suelo.camino), DIRT_D = rgbOf(PAL.suelo.tierra), SAND = rgbOf(PAL.suelo.arena), MUD = rgbOf(PAL.suelo.barro);
-const SHORE = [[SAND, rgbOf('#8f8164')], [rgbOf('#80745d'), rgbOf('#665b48')], [rgbOf('#5a5244'), rgbOf('#3f3a30')]];
+const SHORE = [[SAND, rgbOf('#8f8164')], [rgbOf('#80745d'), rgbOf('#665b48')], [rgbOf('#5a5244'), rgbOf('#3f3a30')], [rgbOf('#a39b8b'), rgbOf('#6f695d')]];
 const SHALLOW_W = rgbOf(PAL.agua.orilla), DEEP = rgbOf(PAL.agua.profunda), FOAM = rgbOf(PAL.agua.espuma);
 // The deep bed (deepOf > 0: the open sea and the middle of the big lakes, for diving), seen from under the water: in the sea,
 // rippled sand that gives way to rock further out; in a lake, its mud. Pre-darkened towards the deep water colour, so from
@@ -52,6 +52,15 @@ export function macroOf(x, y, S, u, out) {
 export const grassKeep = sl => (1 - ss(0.5, 0.72, sl)) * (1 - 0.45 * ss(0.25, 0.55, sl));
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// A river's bed (rivers.js): pale limestone gravel, in bars of finer and coarser, with the silt of the last flood and some grass on it
+const GRAVEL = ['#aca89e', '#8f8b81', '#67645d', '#9a917d'].map(rgbOf);
+function gravelOf(x, y, S) {
+  const a = vnoise(x * 0.16, y * 0.16, S + 8821), b = vnoise(x * 0.9, y * 0.9, S + 8822), c = vnoise(x * 3.7, y * 3.7, S + 8823);
+  const col = mix3(mix3(GRAVEL[0], GRAVEL[1], ss(0.3, 0.75, a * 0.6 + b * 0.4)), GRAVEL[3], ss(0.6, 0.85, vnoise(x * 0.07, y * 0.07, S + 8824)) * 0.7);
+  const cob = vnoise(x * 1.9, y * 1.9, S + 8826);   // (the pebbles, and the cobbles between them)
+  return mix3(mix3(col, GRAVEL[2], ss(0.62, 0.9, c) * 0.75), GRAVEL[0], ss(0.66, 0.85, cob) * 0.6);
+}
 
 // Suelo propio del pueblo: el camino de tierra (con el borde irregular), la entrada de tu casa y la orilla de
 // arena del estanque, con el fondo de barro
@@ -125,7 +134,7 @@ export function groundOf(gen, x, z) {
 function groundWith(gen, x, z, c) {
   if (village.inBounds(x, z)) return depthOf(gen, x, z);
   const u = wetness(c);
-  return u > 0 ? depthOfWet(u, c, x, z, gen.seed) : reliefOf(c, u, x, z, gen.seed);
+  return heightOf(c, u, x, z, gen.seed);
 }
 
 // Las alturas de un bloque, un vértice por casilla y todas exactas (el relieve casilla a casilla, hundido donde hay agua
@@ -150,7 +159,7 @@ export function blockHeights(gen, bx, bz) {
     const ii = i < 0 || i === n, jj = j < 0 || j === n;
     if (ii && jj) continue;   // (las esquinas del anillo no hacen falta)
     const h = groundWith(gen, x, z, c);
-    if (!ii && !jj) { heights[j * n + i] = h; if (h < 0) water = true; }
+    if (!ii && !jj) { heights[j * n + i] = h; if (h < 0 || wet[(j + 1) * m + i + 1] > 0) water = true; }
     else edge[ii ? (i < 0 ? 0 : n) + j : (j < 0 ? 2 * n : 3 * n) + i] = h;
   }
   for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) centers[j * BLOCK + i] = biomeAt(x0 + i + 0.5, z0 + j + 0.5, S);
@@ -213,13 +222,14 @@ export function blockNormals(H, edge, n, out = new Float32Array(n * n * 3)) {
 // de verdad en el hilo (un genworker.js viejo de la caché del navegador da otra huella). Sube RELIEF_V a mano si cambia
 // algo que esto no vea
 // (2: the deep sea and the big lakes for diving, deepOf; its noise is a constant outside any function text)
+// (4: the rivers, each with the level of its water: rivers.js)
 // (3: the village built from day one, its land with the annexes of its sites: village.js inBounds)
-export const RELIEF_V = 3;
+export const RELIEF_V = 4;
 export function groundTag(gen) {
   let h = 2166136261;
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), mix = v => { h = Math.imul(h ^ v, 16777619); };
   const text = fn => { const t = String(fn); for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); };
-  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, deepOf, reliefOf, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf]) text(fn);
+  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf]) text(fn);
   // (puntos de prueba: por todo el planeta, alrededor del pueblo y su estanque, y unos cuantos al azar cerca)
   const P = [];
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);
@@ -291,12 +301,13 @@ export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
   const N = CHUNK * PX, step = RES / PX, S = gen.seed, f = field, near = gen.nearVillage(cx, cy), blend = biomeBlend(gen, cx, cy, f), way = gen.roads?.inChunk(cx, cy) || null, tiles = way && gen.roads.mask(cx, cy);
   const d = new Uint8ClampedArray(N * N * 4), tone = (pal, k) => mix3(mix3(pal[3], pal[0], ss(0.18, 0.42, k)), mix3(pal[1], pal[2], ss(0.6, 0.85, k)), ss(0.45, 0.62, k));
   // (the winter's snow, tile by tile where its edge passes: earth.js)
-  const snow = year === 3 ? snowRound((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK) : 1, palsOf = season => blend && blend.list.map(b => seasonalPalette(b, BIOMES[b], season)), PA = { [snow < 0 ? 2 : year]: palsOf(snow < 0 ? 2 : year) };
-  if (!snow) PA[2] = palsOf(2);
+  const low = bareSeason(year), snow = snowRound(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK), palsOf = season => blend && blend.list.map(b => seasonalPalette(b, BIOMES[b], season)), PA = {};
+  if (snow >= 0) PA[3] = palsOf(3);
+  if (snow <= 0) PA[low] = palsOf(low);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const si = Math.min(f.n - 1, Math.round(i * step)), sj = Math.min(f.n - 1, Math.round(j * step)), s = sj * f.n + si;
     const gx = cx * CHUNK + (i + 0.5) / PX, gy = cy * CHUNK + (j + 0.5) / PX, h = ihash(Math.floor(gx * PX), Math.floor(gy * PX), 77);
-    const season = snow < 0 ? 2 : snow ? year : lookSeason(year, gx, gy), pals = PA[season];
+    const season = snow < 0 ? low : snow ? 3 : lookSeason(year, gx, gy), pals = PA[season];
     const biome = f.biome[s], info = BIOMES[biome], pal = seasonalPalette(biome, info, season);
     const k = f.patch[s] + (vnoise(gx * 0.9, gy * 0.9, S + 12) - 0.5) * 0.25;
     let col = tone(pal, k), own = 1;
@@ -332,6 +343,7 @@ export function paintPixels(gen, cx, cy, year, field = gen.field(cx, cy)) {
       const vv = 1 + (MAC.v - 1) * K[2];
       col = [col[0] * vv, col[1] * vv, col[2] * vv];
     }
+    if (f.gravel && f.gravel[s] > 0) { const g = ss(0.25, 0.7, f.gravel[s] + (vnoise(gx * 1.3, gy * 1.3, S + 8825) - 0.5) * 0.5); if (g > 0) col = mix3(col, gravelOf(gx, gy, S), g); }
     const u = info.water ? Math.max(f.wet[s], -0.2) : f.wet[s];   // (el tramado de los biomas de agua, como borde mojado)
     if (u > -0.45) {   // la orilla, el borde mojado y el fondo
       const [dry, wetc] = SHORE[f.shore[s]];

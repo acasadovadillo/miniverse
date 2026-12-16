@@ -10,7 +10,7 @@
 // found (explore.js, places1).
 import { ihash } from '../util.js';
 import { CHUNK } from './gen.js';
-import { B, BIOMES, climate, classify, wetness, reliefOf, depthOfWet, biomeAt as biomeOf, stoneOf } from './biomes.js';
+import { B, BIOMES, climate, classify, wetness, heightOf, biomeAt as biomeOf, stoneOf } from './biomes.js';
 import { CENTER } from './village.js';
 import { wrapIndex, wrapX, dxOf, distOf, inPlanet, W as PLANET_W } from './planet.js';
 import { houseSize } from './blueprints.js';
@@ -93,10 +93,10 @@ export class Sites {
     const c = climate(x, y, this.seed, this.c);
     this.u = wetness(c);
     this.b = classify(c.T, c.M, c.C, c.R, c.L, c.K, c.P, c.f, 0, c.Q, c.Tl, c.Ml);
-    this.h = this.u > 0 ? depthOfWet(this.u, c, x, y, this.seed) : reliefOf(c, this.u, x, y, this.seed);
+    this.h = heightOf(c, this.u, x, y, this.seed);
     return this.h;
   }
-  height(x, y) { const c = climate(x, y, this.seed, this.c), u = wetness(c); return u > 0 ? depthOfWet(u, c, x, y, this.seed) : reliefOf(c, u, x, y, this.seed); }
+  height(x, y) { const c = climate(x, y, this.seed, this.c), u = wetness(c); return heightOf(c, u, x, y, this.seed); }
   wet(x, y) { return wetness(climate(x, y, this.seed, this.c)) > 0; }
   // How near fresh water or the sea is, by the last probe's climate: 1 on the shore, 0 some 30 m away
   waterHint() { const c = this.c; return Math.max(c.C > 0.4 ? 1 - (Math.abs(c.R - 0.5) - 0.008) / 0.09 : 0, 1 - (0.82 - c.L) / 0.16, 1 - (c.C - 0.36) / 0.08); }

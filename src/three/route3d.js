@@ -37,6 +37,7 @@ import { KIND } from '../world/routegrid.js';
 import { hud } from '../ui/hud.js';
 import { accent } from '../ui/skin.js';
 import { lightAt } from './look.js';
+import { waterY } from '../world/rivers.js';
 
 export const MAX_VERTS = 320, WIDTH = 0.32, LIFT = 0.08, STEP = 0.5, BEHIND = 2, AHEAD = 70, REBUILD = 1.5, FLOW = 1.4;
 export const OFF = apagada('rutasuelo');
@@ -270,10 +271,11 @@ export class RouteView {
     const surf = (x, y) => {   // (the ground as drawn, or the water's surface over water: natural, or a flooded dig; wet says which)
       const h = v.groundY(scene, x, y);
       wet = false;
-      if (!(h < WATER_Y)) return h;
+      const lv = waterY(x, y);
+      if (!(h < lv)) return h;
       const tx = Math.floor(x), ty = Math.floor(y), D = scene.digH?.(tx, ty);
       wet = D === null || D === undefined || scene.floodAt?.(tx, ty) !== undefined;
-      return wet ? WATER_Y : h;
+      return wet ? lv : h;
     };
     let q = 0;
     for (let i = 0; i < n; i++) {

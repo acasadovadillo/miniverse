@@ -2,7 +2,7 @@
 // Todo es determinista: la misma semilla y la misma casilla dan siempre lo mismo.
 import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, shoreOf, reliefOf, WATER_Y, treeAt, shrubsAt } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
 
 export const CHUNK = 16;
@@ -35,7 +35,8 @@ export class WorldGen {
     this.cache = new Map();
     this.biomes = new Map();   // "cx,cy" → los biomas de medias casillas de un trozo ya calculados (255: aún no)
     this.fields = new Map();   // "cx,cy" → field(cx, cy)
-    this.season = 0;   // estación actual (cambia los colores del suelo y de las plantas)
+    this.season = 0;   // the year as the land is painted, the same for all of it: the season and the snow's line (earth.js yearCode); at a place, lookSeason
+    this.here = 0;     // the season as it looks where the player is (time.js), 0 to 3: the plants round them, the sounds
     this.roads = null; this.roadsV = 0;   // the world's roads (roads.js; null: none) and how many times they have changed
   }
 
@@ -58,7 +59,7 @@ export class WorldGen {
   // Lo que se hunde el suelo por el agua en (x, y), seguido (0 en tierra): ver wetness
   depthAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}); return depthOfWet(wetness(c), c, x, y, this.seed); }
   // La altura del suelo en (x, y) sin lo construido: hundido por el agua o, en tierra, el relieve (ver reliefOf)
-  groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return u > 0 ? depthOfWet(u, c, x, y, this.seed) : reliefOf(c, u, x, y, this.seed); }
+  groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return heightOf(c, u, x, y, this.seed); }
   // Apuntar biomas ya calculados en otro hilo (ground.js: blockHeights): las esquinas (m por lado desde
   // (x0 - 1, z0 - 1)) y los centros (BLOCK por lado desde el bloque)
   seedBiomes(x0, z0, corners, m, centers, w) {
@@ -79,7 +80,7 @@ export class WorldGen {
     if (!d) return 0;
     if (this.roads?.onRoad(tx, ty)) return 0;
     const s = this.seed, patch = 0.7 + vnoise(tx * 0.13, ty * 0.13, s + 11) * 0.6;
-    if (ihash(tx, ty, s + 10) > d * patch * (this.season === 3 ? 0.45 : 1)) return 0;
+    if (ihash(tx, ty, s + 10) > d * patch * (lookSeason(this.season, tx, ty) === 3 ? 0.45 : 1)) return 0;
     return 0.75 + ihash(tx, ty, s + 40) * 0.55;
   }
   nearVillage(cx, cy) {
@@ -100,7 +101,7 @@ export class WorldGen {
   }
   computeField(cx, cy) {
     const s = this.seed, nc = CHUNK + 1, c = {};
-    const K = ['T', 'M', 'C', 'R', 'L', 'K', 'P', 'f', 'Q', 'Tl', 'Ml'], coarse = K.map(() => new Float32Array(nc * nc));
+    const K = ['T', 'M', 'C', 'R', 'L', 'K', 'P', 'f', 'Q', 'Tl', 'Ml', 'G'], coarse = K.map(() => new Float32Array(nc * nc));
     for (let j = 0, i = 0; j < nc; j++) {
       for (let k = 0; k < nc; k++, i++) {
         climate(cx * CHUNK + k, cy * CHUNK + j, s, c);
@@ -111,7 +112,8 @@ export class WorldGen {
     const wet = new Float32Array(n * n), shore = new Uint8Array(n * n), cw = {};   // (el agua, seguida, y la clase de orilla)
     // (the extra depth of the deep sea and the big lakes, deepOf, for the bed paint; with lake 1 where it is a lake's. Both
     // null in a chunk with nothing deep, which is nearly all of them)
-    let deep = null, lake = null;
+    // gravel: how much of the ground is a river's gravel bed, or null where there is none
+    let deep = null, lake = null, gravel = null;
     for (let j = 0, i = 0; j < n; j++) {
       for (let k = 0; k < n; k++, i++) {
         const fx = k / RES, fy = j / RES, x0 = Math.min(nc - 2, fx | 0), y0 = Math.min(nc - 2, fy | 0), u = fx - x0, w = fy - y0, b = y0 * nc + x0;
@@ -125,7 +127,8 @@ export class WorldGen {
         patch[i] = PATCH(gk / RES, gj / RES, s);
         biome[i] = classify(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (patch[i] - 0.5) * 0.03, v[8], v[9], v[10]);
         for (let q = 0; q < K.length; q++) cw[K[q]] = v[q];
-        wet[i] = wetness(cw); shore[i] = shoreOf(v[0], v[1], v[2]);
+        wet[i] = wetness(cw); shore[i] = shoreOf(v[0], v[1], v[2], v[11]);
+        if (v[11] > 0) (gravel ||= new Float32Array(n * n))[i] = v[11];
         if (wet[i] > 2.5) {
           const e = deepOf(cw, gk / RES, gj / RES, s);
           if (e > 0) {
@@ -135,7 +138,7 @@ export class WorldGen {
         }
       }
     }
-    return { n, biome, patch, wet, shore, deep, lake };
+    return { n, biome, patch, wet, shore, deep, lake, gravel };
   }
 
   // The finds on the sea and lake beds of a chunk, apart from content() (docs/planes/gta/PLAN-D-barras-buceo.md §4.6):

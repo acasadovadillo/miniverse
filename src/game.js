@@ -20,6 +20,7 @@ import { Caves } from './caves.js';
 import { Profile } from './accounts.js';
 import { MH_ON, mhOfLook, packMh } from './three/mh/folk.js';
 import { BIOMES } from './world/biomes.js';
+import { riverKey } from './world/rivers.js';
 import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { MapView } from './ui/map.js';
 import { Inventory } from './inventory.js';
@@ -769,7 +770,7 @@ export class Game {
   updatePlace() {
     const p = this.player;
     const sc = this.scene;
-    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t('biome.' + this.world.gen.biomeAt(p.x, p.y));
+    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t(riverKey(p.x, p.y) || 'biome.' + this.world.gen.biomeAt(p.x, p.y));
     const sub = rooms ? this.roomNote(name) : '';   // (under the name: your house, if it names the room, and whether it is draughty)
     if (name !== this.placeName || sub !== this.placeSub) { hud.place(sub ? `${name} · ${sub}` : name, !!this.placeName); this.placeName = name; this.placeSub = sub; }
     hud.coords(p.inside ? null : [Math.round(p.x - CENTER.x), Math.round(p.y - CENTER.y)]);

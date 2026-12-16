@@ -18,6 +18,7 @@ import { GFX } from '../settings.js';
 import { WATER_Y } from '../world/planet.js';
 import { contactOn } from './contact3d.js';
 import { peopleOn } from './peoplelight.js';
+import { waterY } from '../world/rivers.js';
 
 // What each level is: the part of the canvas's side, how far it sees (m), and how many frames from one to the next
 const LEVELS = [null, { down: 4, far: 85, every: 2 }, { down: 2, far: 120, every: 2 }];
@@ -171,7 +172,7 @@ export class Mirror {
   // The level of the water most seen, by a grid of rays from the camera (moved a little each time, so that a small pond does not
   // slip through), the near and the grazing ones counting more (straight down, water mirrors next to nothing); null: none
   look(game, far) {
-    const v = this.v, cam = v.camera, e = cam.matrixWorld.elements, p = cam.projectionMatrix.elements, T = v.terrain, B = this.best, wy = WATER_Y, Pz = game.puddles;
+    const v = this.v, cam = v.camera, e = cam.matrixWorld.elements, p = cam.projectionMatrix.elements, T = v.terrain, B = this.best, wy = waterY(v.cam.target.x, v.cam.target.z), Pz = game.puddles;
     const cx = e[12], cy = e[13], cz = e[14], ponds = this.ponds;
     // (the dells' ponds, of water and not of ice: half the side of the square each lies in is in its dell's R)
     ponds.length = 0;

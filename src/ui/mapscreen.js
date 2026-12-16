@@ -8,6 +8,7 @@
 import { CENTER, inBounds } from '../world/village.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES } from '../world/biomes.js';
+import { riverKey } from '../world/rivers.js';
 import { distOf, nearX, wrapIndex, inPlanet } from '../world/planet.js';
 import { MARK_NAME } from '../mapmarks.js';
 import { Audio } from '../audio.js';
@@ -183,7 +184,7 @@ export function initMapScreen(game) {
     const xy = at && map.toWorld(at[0], at[1]);
     if (!xy || !inPlanet(xy[0], xy[1])) { sayArea(t('gui.map.title')); return; }
     const [x, y] = xy, seen = game.mapSeen.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`);
-    const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? 'Pueblo Brotes' : landName(game.world.gen.biomeAt(x, y)));
+    const name = hover?.name || (!seen ? t('map.unexplored') : inBounds(x, y) ? 'Pueblo Brotes' : (k => k ? t(k) : landName(game.world.gen.biomeAt(x, y)))(riverKey(x, y)));
     sayArea(`${name}\n${distText(distOf(hover ? hover.x : x, hover ? hover.y : y, ...me()))}`);
   }
   // The small line: where you are and what you look at, and the route (how far, to where, whether part of it is unexplored), or, with

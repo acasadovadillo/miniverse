@@ -167,6 +167,8 @@
  "feed.got_n": "{item} ×{n}",
  "feed.lost_n": "{item} −{n}",
  "feed.discovered": "Discovered: {place}",
+ "place.mijares": "River Mijares",
+ "place.riverbed": "Riverbed",
  "place.wild": "Wild land · {dist} from home",
  "big.day": "Day {n} · {season}",
  "big.discovered": "discovered",

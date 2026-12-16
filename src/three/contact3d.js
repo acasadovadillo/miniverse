@@ -201,7 +201,8 @@ export class ContactField {
     if (!w?.colliderShapes) return;
     if (w !== this.world) { this.chunks.clear(); this.emptied.clear(); this.world = w; this.vil = w.village; this.villageSplit = null; }
     if (w.village !== this.vil) { this.vil = w.village; this.villageSplit = null; for (const c of this.chunks.values()) c.stale = true; }
-    if (T.season !== this.season) { const was = this.season; this.season = T.season; if (was !== -1) this.seasonChanged(this.season); }
+    const now = T.gen?.here ?? 0;
+    if (now !== this.season) { const was = this.season; this.season = now; if (was !== -1) this.seasonChanged(this.season); }
     const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK), n = BLOCK / CHUNK;
     const area = [(bx - 2) * n, (bz - 2) * n, (bx + 3) * n - 1, (bz + 3) * n - 1];
     if (!this.area || area[0] !== this.area[0] || area[1] !== this.area[1]) {

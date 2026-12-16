@@ -12,6 +12,7 @@
 import { CHUNK, RES } from './gen.js';
 import { B, BIOMES, lookSeason } from './biomes.js';
 import * as village from './village.js';
+import { riverShows } from './rivers.js';
 import { PX, paintPixels } from './ground.js';
 import { canopyOf, pineLook } from './treedims.js';
 import { seasonalPalette } from '../art/seasons.js';
@@ -114,8 +115,8 @@ function treesOf(gen, cx, cy) {
   return out;
 }
 
-export function satPixels(gen, cx, cy, season, { gone = null, clear = null, paint = null } = {}) {
-  const N = SAT_N, f = gen.field(cx, cy), d = paint || paintPixels(gen, cx, cy, season, f), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), step = RES / SAT_PX;
+export function satPixels(gen, cx, cy, year, { gone = null, clear = null, paint = null } = {}) {
+  const N = SAT_N, f = gen.field(cx, cy), season = lookSeason(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK), d = paint || paintPixels(gen, cx, cy, year, f), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), step = RES / SAT_PX;
   const x0 = cx * CHUNK, y0 = cy * CHUNK;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const o = (j * N + i) * 4, s = Math.min(f.n - 1, Math.round(j * step)) * f.n + Math.min(f.n - 1, Math.round(i * step)), w = f.wet[s];
@@ -208,7 +209,7 @@ export function* farPixels(gen, x0, y0, stride, n, year) {
     if (y >= NORTH && y < SOUTH) for (let i = 0; i < n; i++) {
       const x = wrapX(x0 + at(i)), q = (j + 1) * m + i + 1, o = (j * n + i) * 4, inside = town && village.inBounds(x, y);
       let c0, c1, c2;
-      if (h[q] < 0 && !inside) {
+      if ((h[q] < 0 || riverShows(x, y, at(1) - at(0))) && !inside) {
         const t = ss(-0.2, SEA, h[q]) * 0.75 + ss(SEA, SEA - 9, h[q]) * 0.25;
         c0 = WATER_IN[0] + (WATER_OUT[0] - WATER_IN[0]) * t; c1 = WATER_IN[1] + (WATER_OUT[1] - WATER_IN[1]) * t; c2 = WATER_IN[2] + (WATER_OUT[2] - WATER_IN[2]) * t;
       } else {
@@ -251,7 +252,8 @@ export function satHeights(gen, { x0, y0, s, n, mx, my, mw, mh, seen }) {
 // and its shape (0: round, 1: a cone, 2: low). gone and clear: as in satPixels
 export const TREE = 6;
 const CONE = new Set(['pine', 'snowPine']), LOW = new Set(['bush', 'boulder', 'snowBoulder']);
-export function satTrees(gen, cx, cy, season, { gone = null, clear = null } = {}) {
+export function satTrees(gen, cx, cy, year, { gone = null, clear = null } = {}) {
+  const season = lookSeason(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK);
   const out = [], x0 = cx * CHUNK, y0 = cy * CHUNK;
   for (const [x, y, r, kind, key, h] of treesOf(gen, cx, cy)) {
     if (gone?.has(key) || clear?.some(b => x + x0 > b[0] && x + x0 < b[2] && y + y0 > b[1] && y + y0 < b[3])) continue;
