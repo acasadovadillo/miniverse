@@ -24,6 +24,7 @@ import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
 import { cellKey, overRoad, reliefAt, cellBudget, prefetch, evict, FAR_M, RELIEF_ON as ON } from './dells.js';
+import { offRivers } from './world/rivers.js';
 
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
 const EDGE = 24;                  // a mesa's middle stays this far into its cell, and its reach L stays 2 m inside it: never in the next one
@@ -264,6 +265,7 @@ export class Mesas {
     if (m) { this.fitted.delete(key); if (m === NOFIT) return NONE; }
     else if (!(m = this.fit(x0, y0, wi, iy, gen, sd))) return NONE;
     const x = m.x, y = m.y, L = m.L;
+    if (!offRivers(x, y, L)) return NONE;
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
     // (its roads known here first, for none to be worked out on this thread)
     const P = this.game.places, M = L + CHUNK;

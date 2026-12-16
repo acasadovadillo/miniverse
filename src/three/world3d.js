@@ -47,7 +47,7 @@ import { Works3D } from './works3d.js';
 import { FRUIT } from '../orchard.js';
 import { weedYaw } from '../pests.js';
 import { PAINT_ON, wallHex, trimIndex } from '../paint.js';
-import { waterY } from '../world/rivers.js';
+import { waterY, waterLift } from '../world/rivers.js';
 // A tile's own paint (src/paint.js; ?pintura=0, none): its wall's outside as a hex, and the key of its leaf's or shutters'
 // paint (with none of its own, the house's, by its region)
 const wallPaint = (S, tx, ty) => (PAINT_ON ? wallHex(S.paintAt?.(tx, ty)) : null);
@@ -311,7 +311,7 @@ export class World3D {
     const upEmit = E => (key, side) => E(key, side && side !== 'free' && side !== 'floor' ? side : 'up');
     for (const o of data.objects.concat(data.flats)) {
       if (o.upper) { this.upperObject(scene, o, c, group, lv(...o.tile) + UP_H, emitFor, upEmit, l => (LIFT = l), v => (WEAR = v)); continue; }
-      LIFT = o.decor ? o.z || 0 : o.flatY ? 0 : o.poi ? o.poi.z || 0 : o.treasure ? (o.treasure.z || 0) + (o.up || 0) : o.tile ? lv(...o.tile) : lv(Math.floor(o.x), Math.floor(o.y));
+      LIFT = o.decor ? o.z || 0 : o.flatY ? (o.deck ? waterLift(o.deck.x, o.deck.y) : 0) : o.poi ? o.poi.z || 0 : o.treasure ? (o.treasure.z || 0) + (o.up || 0) : o.tile ? lv(...o.tile) : lv(Math.floor(o.x), Math.floor(o.y));
       if (o.layer === 'placed' && this.game?.loosebig?.hides(o.key)) continue;   // (still on its way there: three/loosebig3d.js draws it)
       if (o.placed && (o.layer === 'placed' || o.layer === 'hang' || o.layer === 'rug')) {
         const [tx, ty] = o.tile, piece = PIECES[o.placed], region = this.regionAt(scene, tx, ty);

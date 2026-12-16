@@ -3,7 +3,7 @@
 // generador, sin nada de dibujo ni de documento: así se calculan igual en el hilo principal (si no hay otro) y en el
 // hilo aparte (genworker.js), que es donde van normalmente para que el juego no dé tirones al estrenar terreno.
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, waterY, WATER_Y, lookSeason, bareSeason, snowRound } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, riverAt, lookSeason, bareSeason, snowRound } from './biomes.js';
 import * as village from './village.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, vnoise, rgbOf } from '../util.js';
@@ -229,7 +229,7 @@ export function groundTag(gen) {
   let h = 2166136261;
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), mix = v => { h = Math.imul(h ^ v, 16777619); };
   const text = fn => { const t = String(fn); for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); };
-  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf]) text(fn);
+  for (const fn of [blockHeights, groundWith, groundOf, depthOf, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, reliefOf, riverAt, gen.groundAt, gen.depthAt, village.pondDist, village.inBounds, wetOf]) text(fn);
   // (puntos de prueba: por todo el planeta, alrededor del pueblo y su estanque, y unos cuantos al azar cerca)
   const P = [];
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) P.push([-32768 + i * 5461.3 + j * 97, -6000 + j * 1000 + i * 31]);

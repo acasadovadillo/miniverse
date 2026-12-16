@@ -13,7 +13,7 @@ const R0 = 50, FAR = 40000, RINGS = 98, SECTORS = 360, STEP = Math.pow(FAR / R0,
 const MOVE = 90, SLICE_MS = 1.2, EARTH_R = 6371000;   // (metres walked before it is made again, ms a frame for it, and the planet's radius: the far sea sinks)
 // (the colour of each biome from far: its ground, and over it the crowns of its trees)
 const CROWNS = rgbOf('#4c5a35'), COVER = { [B.FOREST]: 0.6, [B.PINES]: 0.6, [B.MEADOW]: 0.14, [B.ROCKY]: 0.12 }, seen = new Map();
-const farLand = (b, s) => { const k = b * 4 + s; if (!seen.has(k)) { const p = seasonalPalette(b, BIOMES[b], s), t = COVER[b] || 0; seen.set(k, [0, 1, 2].map(i => (p[0][i] + p[1][i]) / 2 * (1 - t) + CROWNS[i] * t)); } return seen.get(k); };
+const farLand = (b, s) => { const k = b * 4 + s; if (!seen.has(k)) { const p = seasonalPalette(b, BIOMES[b], s), t = (COVER[b] || 0) * (s === 3 ? 0.6 : 1); seen.set(k, [0, 1, 2].map(i => (p[0][i] + p[1][i]) / 2 * (1 - t) + CROWNS[i] * t)); } return seen.get(k); };
 const WOODS = { [B.FOREST]: 3, [B.PINES]: 3.5 };      // (the tops of the trees are what is seen of a wood)
 const HAZE = [150, 850];                              // the haze of the near ground in clear weather, m (as made: 60 and 150)
 const CLEAR = 20000;                                  // the real haze: what is this far keeps 37 % of its colour

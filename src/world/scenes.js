@@ -41,7 +41,7 @@ import { BUILDABLE } from '../buildables.js';
 import { paintable, trimmable } from '../paint.js';
 import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
 import { boatKind } from '../boats.js';
-import { waterY } from './rivers.js';
+import { waterY, waterLift } from './rivers.js';
 
 const WADE_MAX = 0.5;   // (ver blocked)
 const GROUND_RECTS = 8;   // (the ground rectangles kept: groundChanged, groundMoved)
@@ -787,7 +787,7 @@ export class Overworld {
   }
   // A bed under a glass roof: its soil stays at the height of its ground, whatever the house round it does
   bedTile(d, k) { return d?.tilled?.[k] !== undefined && d.roof?.[k] === GLASS_ROOF; }
-  groundRaw(x, y) { if (inBounds(x, y)) return 0; const h = Math.max(0, this.gen.groundAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (el suelo como se ve: allanado junto a lo de antes)
+  groundRaw(x, y) { if (inBounds(x, y)) return 0; const h = Math.max(0, this.gen.topAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (el suelo como se ve: allanado junto a lo de antes)
   // La altura que tendría id puesto en la casilla (para colocarlo y para la vista previa)
   levelFor(tx, ty, id) {
     const W = wellSpec(id);
@@ -856,7 +856,7 @@ export class Overworld {
   // (the tiles of a deck: its own anchor's too, whatever its ground is)
   setDeck(id, tx, ty, rot) {
     for (const [x, y, h] of deckTiles(deckOfId(id, tx, ty, rot))) { (this.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK), true).lvl ||= {})[`${x},${y}`] = Math.round(h * 100) / 100; this.touchAround(x, y); }
-    (this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true).lvl ||= {})[`${tx},${ty}`] = id === 'jetty' ? JETTY_Y : Math.round(deckHeight(deckOfId(id, tx, ty, rot), tx + 0.5, ty + 0.5) * 100) / 100;
+    (this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true).lvl ||= {})[`${tx},${ty}`] = id === 'jetty' ? JETTY_Y + waterLift(tx + 0.5, ty + 0.5) : Math.round(deckHeight(deckOfId(id, tx, ty, rot), tx + 0.5, ty + 0.5) * 100) / 100;
   }
   dropDeck(tx, ty, raw) {
     const [id, rot] = parsePlaced(raw);
@@ -2058,9 +2058,9 @@ export class Overworld {
       this.deckTry = { k, why: pick.why, D: pick.D, q: pick.q };
     }
     const D = this.deckTry.D;
-    const s = Math.sin(D.yaw), c = Math.cos(D.yaw), mid = id === 'jetty' ? (D.L - 1) / 2 : 0, cx = D.x + s * mid, cy = D.y + c * mid, hx = id === 'jetty' ? 0.97 : 1.7, hz = D.L / 2, box = { ...obb(cx, cy, hx, hz, D.yaw), y0: 0, y1: 1.2 };
+    const s = Math.sin(D.yaw), c = Math.cos(D.yaw), mid = id === 'jetty' ? (D.L - 1) / 2 : 0, cx = D.x + s * mid, cy = D.y + c * mid, hx = id === 'jetty' ? 0.97 : 1.7, hz = D.L / 2, up = waterLift(D.x, D.y), box = { ...obb(cx, cy, hx, hz, D.yaw), y0: up, y1: up + 1.2 };
     const why = this.deckTry.why || (player && hitsCircle(box, player.x, player.y, 0.2) && id !== 'jetty' ? tr('why.place.you') : null);
-    return { ok: !why, why, ox: D.x, oy: D.y, a: r * Q, k: 0, rot: this.deckTry.q, model: `${id}:${D.L}`, cx, cy, box, anchor: why ? null : [tx, ty], reach: D.L + 2, lvl: 0 };
+    return { ok: !why, why, ox: D.x, oy: D.y, a: r * Q, k: 0, rot: this.deckTry.q, model: `${id}:${D.L}`, cx, cy, box, anchor: why ? null : [tx, ty], reach: D.L + 2, lvl: up };
   }
   deckFits(id, D) {
     const s = Math.sin(D.yaw), c = Math.cos(D.yaw), at = (z, u = 0) => [D.x + s * z + c * u, D.y + c * z - s * u], wet = (z, u) => !!this.natWater(...at(z, u)), jetty = id === 'jetty';
@@ -2072,12 +2072,12 @@ export class Overworld {
     if (jetty) {
       if (wet(-0.6, 0)) return tr('why.jetty.shore');
       for (let z = D.L / 2; z < D.L; z++) if (!wet(z, -0.7) || !wet(z, 0.7)) return tr('why.jetty.shore');
-      if (this.groundRaw(...at(-0.4)) > 0.7) return tr('why.jetty.shore');
+      if (this.groundRaw(...at(-0.4)) - waterLift(D.x, D.y) > 0.7) return tr('why.jetty.shore');
       return null;
     }
     const e = D.L / 2 + 0.3;
     if (!wet(0, 0) || wet(e, 0) || wet(-e, 0)) return tr('why.bridge.banks');
-    for (const z of [e, -e]) { const g = this.groundRaw(...at(z)); if (g > (id === 'timber_bridge' ? 0.5 : 0.9)) return tr('why.bridge.banks'); }
+    for (const z of [e, -e]) { const g = this.groundRaw(...at(z)) - waterLift(D.x, D.y); if (g > (id === 'timber_bridge' ? 0.5 : 0.9)) return tr('why.bridge.banks'); }
     return null;
   }
   // Is the fire at this tile burning? (a campfire, a brazier, a lighthouse's lamp: lit for a while, d.fire; game.js fireAction)

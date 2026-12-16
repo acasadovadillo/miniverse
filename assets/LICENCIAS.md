@@ -429,6 +429,7 @@ Lo que se usa ya, solo en la prueba (`?tierra=1`):
 | `assets/earth/globe-spain.*.jpg`, `assets/earth/globe-coast.*.jpg` | lo mismo, más cerca: España y la costa de Castellón | las mismas |
 | `src/world/earthnames.js` | los nombres del globo | `ne_10m_populated_places` (ciudades: sitio, `name_en`, `name_es`), `ne_10m_geography_regions_polys` y `ne_10m_geography_marine_polys` (nombres de continentes, océanos y mares); los países y el sitio de cada rótulo, a mano |
 | `src/world/earthdata.js` | alturas, fondo del mar y costa alrededor del pueblo | ETOPO 2022; `ne_10m_coastline` |
+| `src/world/riverdata.js` | los ríos: el Mijares y por dónde desagua el relieve | `ne_10m_rivers_europe`; ETOPO 2022 |
 
 Los colores y las luces del relieve son nuestros.
 

@@ -197,12 +197,13 @@ export class TimeSystem {
     this.game.frozenHour = save.frozenHour ?? null;
     const last = Number.isFinite(save.seenDay) ? save.seenDay : Number.isFinite(save.seen) ? save.seen : null;
     this.day = last === null ? this.realDay : Math.min(this.realDay, Math.max(this.realDay - CATCH_UP, last));
+    this.snowL = Number.isFinite(save.snowL) && save.snowL > 0 ? save.snowL : 0; this.snowD = Number.isFinite(save.snowD) ? Math.min(this.realDay, save.snowD) : this.realDay;   // (the snow that fell: its line and the day it last did: snowFalls)
     this.wday = -1;
     this.drops = [];
     this.shown = '';
     this.update(0);
   }
-  save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); }
+  save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); if (this.snowL) { out.snowL = this.snowL; out.snowD = this.snowD; } else { delete out.snowL; delete out.snowD; } }
 
   // Cambia el aspecto del mundo según la estación (la vista rehace el suelo y las plantas al verlo)
   // (in winter there is snow on the high ground only, earth.js lookSeason: down here the land looks as at the end of the autumn)

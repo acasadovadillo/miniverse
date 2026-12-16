@@ -97,6 +97,10 @@ export function rayWater(ray, x0, y0) {
 }
 // Is there a river's water to be shown at (x, y) on a picture of px m a point? (the maps from far off: drawn at least as wide as a point, and
 // the smaller ones only from closer)
-export function riverShows(x, y, px) { if (px > REACH) return false; const r = riverAt(x, y); return !!r && r.hw > (px > 120 ? 5 : px > 40 ? 3 : 0.5) && r.d < Math.max(r.hw, px * 0.6); }
+export function riverShows(x, y, px) { if (px > REACH) return false; const r = riverAt(x, y); return !!r && r.hw > (px > 120 ? 3.8 : px > 40 ? 2.5 : 0.5) && r.d < Math.max(r.hw, px * 0.75); }
 // The language key of the river (x, y) is in, its water or its gravel, or null: the Mijares by its name (the only one the data names), the rest as a riverbed
 export const riverKey = (x, y) => { const r = riverAt(x, y); return r && r.d < r.bed ? (r.of === 0 ? 'place.mijares' : 'place.riverbed') : null; };
+// How far the water near (x, y) stands over the sea's level (0 away from the rivers): what stands by its height over the water, a bridge or a jetty, is lifted by this
+export const waterLift = (x, y) => waterY(x, y) - WATER_Y;
+// Is (x, y), and r m round it, off every river's bed and banks?
+export const offRivers = (x, y, r) => { const q = riverAt(x, y); return !q || q.d - r > q.bed + 12; };

@@ -2,7 +2,7 @@
 // Todo es determinista: la misma semilla y la misma casilla dan siempre lo mismo.
 import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, reliefOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
 
 export const CHUNK = 16;
@@ -60,6 +60,8 @@ export class WorldGen {
   depthAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}); return depthOfWet(wetness(c), c, x, y, this.seed); }
   // La altura del suelo en (x, y) sin lo construido: hundido por el agua o, en tierra, el relieve (ver reliefOf)
   groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return heightOf(c, u, x, y, this.seed); }
+  // The same, but the top of the water where there is some (its level, not its bed): what is built over it stands on that
+  topAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return u > 0 ? c.W : reliefOf(c, u, x, y, this.seed); }
   // Apuntar biomas ya calculados en otro hilo (ground.js: blockHeights): las esquinas (m por lado desde
   // (x0 - 1, z0 - 1)) y los centros (BLOCK por lado desde el bloque)
   seedBiomes(x0, z0, corners, m, centers, w) {

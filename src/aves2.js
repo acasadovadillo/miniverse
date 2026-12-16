@@ -248,7 +248,7 @@ const perch = {
 // Shallow water (a hand or two deep) of a pool, a lake or a river, its shore near; not the sea's
 function wetSpot(F, x, y) {
   const w = F.world, gen = w.gen;
-  if (w.water(x, y) !== 'shallow' || gen.groundAt(x, y) < -0.55) return false;
+  if (w.water(x, y) !== 'shallow' || gen.depthAt(x, y) < -0.55) return false;
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2, lx = wrapX(x + Math.cos(a) * 2), ly = y + Math.sin(a) * 2;
     if (!w.water(lx, ly)) return !!SHORE[gen.biomeAt(lx, ly)];

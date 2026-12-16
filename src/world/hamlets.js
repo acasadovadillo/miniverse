@@ -11,6 +11,7 @@ import { apagada } from '../opciones.js';
 import { B } from './biomes.js';
 import { homeRoom, homeWays, turnWays, ROOMS_ON } from './rooms.js';
 import { HOMES, STYLES, homeBlueprint, shedBlueprint, shopShedBlueprint, hutBlueprint, templeBlueprint, TEMPLES, sanctuaryBlueprint, turnBlueprint } from './blueprints.js';
+import { waterLift } from './rivers.js';
 
 export const SPECIALTIES = ['fishing', 'shepherds', 'woodcutters', 'miners', 'farmers'];
 export const HALF = 24;          // a hamlet is all within this of its middle (so that it reaches the chunks next to its own, no more)
@@ -136,7 +137,9 @@ export const JETTY_Y = 0.2, BRIDGE_W = 1.62, TIMBER_W = 1.42;
 export const TIMBER_L = [5, 7, 9, 11];
 export const timberY = (z, L) => { const e = L / 2 - Math.abs(z); return e >= 1 ? 0.36 : 0.06 + 0.3 * Math.max(0, e); };
 export const bridgeY = (z, L) => 0.1 + (L > 11 ? 0.75 : 1.0) * Math.max(0, Math.cos((z / (L / 2)) * Math.PI / 2)) ** 0.9;
-export function deckHeight(d, x, y) {
+// (over the water it crosses, whatever its level: rivers.js)
+export function deckHeight(d, x, y) { const h = deckOver(d, x, y); return h === null ? null : h + waterLift(d.x, d.y); }
+function deckOver(d, x, y) {
   const dx = x - d.x, dy = y - d.y, s = Math.sin(d.yaw), c = Math.cos(d.yaw), z = dx * s + dy * c, u = dx * c - dy * s;
   if (d.kind === 'jetty') return Math.abs(u) <= 0.97 && z >= -0.55 && z <= d.L - 0.36 ? JETTY_Y : null;
   if (d.kind === 'timber_bridge') return Math.abs(u) <= TIMBER_W + 0.02 && Math.abs(z) <= d.L / 2 ? timberY(z, d.L) : null;

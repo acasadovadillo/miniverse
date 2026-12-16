@@ -661,6 +661,7 @@ function groundMaterial(map) {
         diffuseColor.rgb = base * mix(dS, dG, green * (1.0 - 0.55 * mid)) * uGain;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.93, 0.80) * 0.9, mid * green * 0.5);
 ${lit ? LITTER_GLSL : ''}
+${PEBBLE_GLSL}
         // (los cambios del sitio entre píxeles, dPx y dPy, van fuera del if: dentro, con unos píxeles sí y otros no, la gráfica
         // no los sabe)
         if (rockK > 0.002) {
@@ -690,6 +691,26 @@ ${lit ? LITTER_GLSL : ''}
   };
   return m;
 }
+// The stones of the gravel (the beds of the rivers, the bare rock's scree: what is grey, without being snow), near the camera: rounded
+// pebbles of some 10 cm and, between them, cobbles of 35, each of its own tone, with the dark of the gaps. Further off, their mean
+const PEBBLE_GLSL = `
+        float gvK = (1.0 - smoothstep(0.065, 0.10, chroma)) * (1.0 - snowy) * (1.0 - rockK) * smoothstep(0.10, 0.16, lum) * (1.0 - smoothstep(22.0, 55.0, far));
+        if (gvK > 0.01) {
+          vec2 Q = P - floor(cameraPosition.xz / 2048.0) * 2048.0;
+          float st2 = 1.0;
+          for (int l = 0; l < 2; l++) {
+            vec2 q = l == 0 ? Q * 9.0 : mat2(0.8, -0.6, 0.6, 0.8) * Q * 2.9, ci = floor(q), cf = fract(q);
+            float bd = 9.0, bh = 0.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 o = vec2(float(i), float(j)), c = ci + o; float h = gHash(c);
+              vec2 d = o + 0.5 + (vec2(h, gHash(c + 17.3)) - 0.5) * 0.7 - cf; float e = dot(d, d) * (0.8 + 0.6 * fract(h * 7.0));
+              if (e < bd) { bd = e; bh = fract(h * 13.0); }
+            }
+            float in1 = 1.0 - smoothstep(0.12, 0.30, bd);
+            if (l == 0) st2 = mix(0.62, 0.78 + 0.55 * bh, in1); else if (bh > 0.62) st2 = mix(st2, mix(0.6, 0.95 + 0.5 * (bh - 0.62) / 0.38, 1.0 - smoothstep(0.10, 0.2, bd)), 1.0 - smoothstep(0.16, 0.24, bd));
+          }
+          diffuseColor.rgb *= mix(1.0, st2, gvK);
+        }`;
 // The floor of the woods: under the crowns (the canopy of the contact shadow's texture, with its edge broken by a noise) the green
 // gives way to fallen leaves, rotten ones and bare earth, in flecks; and round the foot of each trunk or rock (its contact), earth.
 // At any distance the same, so the near and the far woods match. One read of a small texture; no new program

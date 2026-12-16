@@ -33,7 +33,7 @@ import { apagada } from './opciones.js';
 import { ITEMS, PLACE_ITEMS, FIRE_MS, FIRE_FUEL } from './items.js';
 import { hud } from './ui/hud.js';
 import { t, fmt, getLang } from './i18n.js';
-import { waterY } from './world/rivers.js';
+import { waterY, waterLift } from './world/rivers.js';
 const DRINK_DECOR = /^(spring:|stone_trough|trough|abrevadero|fountain)/;   // (the things of a place that hold water to drink: formedAct)
 const REGROW = 6;   // days a place's crop takes to grow again once taken (reap)
 // What else of a place one takes (the user, 2026-11-29: «the settlements are inert: one has to be able to use their things»): the
@@ -344,7 +344,7 @@ export class Explore {
       if (apart.has(i)) { const q = bounds(placeBoxes([hull(solidsOf(o.m))], o.x, o.y, o.yaw)[0]); tiles(q.x0, q.y0, q.x1, q.y1, 2.5); return; }
       const local = solidsOf(o.m), box = placeBoxes([hull(local)], o.x, o.y, o.yaw)[0], q = bounds(box), low = local.every(b => b[4] < 0.14), fire = /^(campfire|brazier):/.test(o.m);
       // (a fire that can be lit: its place's, by its number; fireOf)
-      put({ x: o.x, y: o.y, yaw: o.yaw, z: z + (o.z || 0), decor: o.m, key: `pl:${p.key}:${i}`, fireId: fire ? `${p.key}#${i}` : null, fx: [q.x0, q.x1], fy: [q.y0, q.y1], walk: low || /^(jetty|stone_bridge|tower_dress)/.test(o.m), box });
+      put({ x: o.x, y: o.y, yaw: o.yaw, z: (/^(jetty|stone_bridge)/.test(o.m) ? waterLift(o.x, o.y) || z : z) + (o.z || 0), decor: o.m, key: `pl:${p.key}:${i}`, fireId: fire ? `${p.key}#${i}` : null, fx: [q.x0, q.x1], fy: [q.y0, q.y1], walk: low || /^(jetty|stone_bridge|tower_dress)/.test(o.m), box });
       if (!/^(jetty|stone_bridge)/.test(o.m)) tiles(q.x0, q.y0, q.x1, q.y1, o.m === 'rail' ? 1.5 : 2.5);
       if (o.m.startsWith('mine_mouth')) tiles(o.x + Math.sin(o.yaw) * 3 - 2, o.y + Math.cos(o.yaw) * 3 - 2, o.x + Math.sin(o.yaw) * 3 + 2, o.y + Math.cos(o.yaw) * 3 + 2, 1.5);
       L.props[i].boxes = low ? null : local;
@@ -893,7 +893,7 @@ export class Explore {
     }
     return best;
   }
-  edgeAct(e) { return { x: e.x, y: e.y, hx: 0.45, hy: 0.45, h: 0.5, lift: JETTY_Y, act: () => ({ text: t('place.jetty.sit'), run: () => this.game.rest.edge(e.x, e.y, e.yaw) }) }; }
+  edgeAct(e) { return { x: e.x, y: e.y, hx: 0.45, hy: 0.45, h: 0.5, lift: JETTY_Y + waterLift(e.x, e.y), act: () => ({ text: t('place.jetty.sit'), run: () => this.game.rest.edge(e.x, e.y, e.yaw) }) }; }
   // The edge of a jetty one has built, under p (game.js aim and E): its act, or null
   builtEdge(p) { const d = this.world.deckOf?.(Math.floor(p.x), Math.floor(p.y)), e = d && this.jettyEdge(p, d); return e ? this.edgeAct(e) : null; }
   // Is there a seat of a place at (x, y), a stone bench or a log? (another player seen sitting there: three/actors.js)
