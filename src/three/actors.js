@@ -25,7 +25,7 @@ import { scaleOf } from '../herds.js';
 import { raceKey } from '../horsebreeds.js';
 import { RealPerson, realBaby, mhBaby, babyMh, prebuildReal, prebuildBody, prebuildStandIn, wearsMh, realReady, realStats } from './realperson.js';
 import { LEVEL_M, NEAR_MAX, buildNext, requestShape, setUploader } from './mh/ingame.js';
-import { heroOn, qualityOf, levelScale, isNear, isMiddle, isClose, faces, rankPeople } from './mh/tiers.js';
+import { heroOn, qualityOf, levelScale, isNear, isMiddle, isClose, faces, rankPeople, backPeople, FIRST_K } from './mh/tiers.js';
 import { mhOfLook } from './mh/folk.js';
 import { Settings } from '../settings.js';
 import { armband } from './law3d.js';
@@ -233,6 +233,7 @@ export class Actors {
     this.lights = [];
     this.player = null;
     this.time = 0; this.stats = null;
+    this.mhAway = []; this.mhBack = new Set();   // (those out of view, and who of them would be near: mhGrade)
     this.mhSeen = []; this.mhNear = new Set(); this.mhWait = [];   // (the MakeHuman bodies seen last frame, the nearest, and those to make: mhRank)
     this.warm = []; this.warmKey = null;   // las personas por hacer de antemano (ver prewarm)
     this.built = new WeakSet();   // (the looks made that way: later)
@@ -381,7 +382,7 @@ export class Actors {
     // (el alto en px CSS que guarda Three al cambiar de tamaño: leer el del lienzo podría obligar a rehacer la maquetación)
     const tall = v.renderer.getSize(V2).y || innerHeight;
     this.pxK = tall / (2 * Math.tan(cam.fov * Math.PI / 360));
-    this.mhK = levelScale(this.pxK, tall);   // (the MakeHuman bodies' levels: mh/tiers.js)
+    this.mhK = levelScale(this.pxK, tall) * (v.first ? FIRST_K : 1);   // (the MakeHuman bodies' levels: mh/tiers.js)
     // (la dirección del sol con la que se pinta el mapa de sombras: si las sombras la guardan, esa. El sol más bajo tiene
     // y = 0,12: una persona da entonces unos 14 m de sombra)
     const s = v.shadows?.dir || v.sunDir, up = scene.kind !== 'grid' && s && s.y > 0.05;
@@ -413,7 +414,10 @@ export class Actors {
     // por la profundidad en la vista, no por la distancia: en los lados de la pantalla, alguien más lejos aún se ve)
     const fogged = !e.remote && V3.sub(cam.position).dot(CAMDIR) > this.fogFar + 4;
     const out = fogged || !FR.intersectsSphere(SPH);
-    if (!cerca && out) return (m.tier = 3);
+    if (!cerca && out) {
+      if (P.mhb && heroOn()) { m.mhHid = true; this.away(m, this.mhK / Math.max(0.3, d)); }   // (not drawn; whether it is near when it comes back: mhGrade)
+      return (m.tier = 3);
+    }
     const px = h * this.pxK / Math.max(0.1, d);
     const reg = this.regionOf?.get(`${Math.floor(e.x)},${Math.floor(e.y)}`);
     const tapada = !!reg && reg !== this.inRegion && !this.view.world?.regions.get(reg)?.glass;   // bajo un tejado que no es el tuyo: se ve por ventanas y puertas
@@ -437,11 +441,11 @@ export class Actors {
   // mhTier, last frame's, says who is near and how well drawn)
   mhGrade(m, P, d, seen = true) {
     if (heroOn() && !ALL) {
-      const now = P.mhLevel, px = this.mhK / Math.max(0.3, d), T = seen ? this.mhTier?.get(m) : undefined;
-      if (seen) this.mhSeen.push([m, px, now === 0]);
+      const now = P.mhLevel, px = this.mhK / Math.max(0.3, d), back = seen && !!m.mhHid, T = seen ? this.mhTier?.get(m) ?? (back && this.mhBack.has(m) ? 1 : undefined) : undefined;   // (back: just come into view, with no place of last frame's yet)
+      if (seen) this.mhSeen.push([m, px, now === 0]); else this.away(m, px);
       const want = now >= 0 && T !== undefined && isNear(px, now) ? 0 : isMiddle(px, now) ? 1 : 2;
       // (just come into view, at once: nobody saw them change)
-      if (want !== now && (now < 0 || (seen && m.mhHid) || this.time - (m.mhAt ?? -9) > LOD_GAP / 2)) { P.mhLevel = want; m.mhAt = this.time; }
+      if (want !== now && (now < 0 || back || this.time - (m.mhAt ?? -9) > LOD_GAP / 2)) { P.mhLevel = want; m.mhAt = this.time; }
       m.mhHid = !seen;
       if (P.mhLevel === 0 && T !== undefined && !m.ghosted) {   // (a ghost keeps the materials ghost gave it)
         const q = this.mhQ, hero = T === 0, close = hero && isClose(px, P.mhb.close);
@@ -456,13 +460,15 @@ export class Actors {
     if (now < 0) want = Math.max(1, want);
     if (want !== now && (now < 0 || this.time - (m.mhAt ?? -9) > LOD_GAP / 2)) { P.mhLevel = want; m.mhAt = this.time; }
   }
+  away(m, px) { if (m !== this.player && isNear(px, 1)) this.mhAway.push([m, px]); }   // (out of view but close: mhRank)
   mhRank() {
     const s = this.mhSeen || [];
     if (heroOn() && !ALL) {
       const me = this.view.first ? null : this.player, e = this.game?.talk?.cur?.e;
       this.mhQ = qualityOf(Settings.v.people);
       this.mhTier = rankPeople(s, this.mhQ, { partner: (e && this.models.get(e)) || null, me, face: this.faceSeen(me) });
-      this.mhSeen = [];
+      this.mhBack = backPeople(this.mhAway, this.mhQ, this.mhBack);
+      this.mhSeen = []; this.mhAway = [];
       return;
     }
     s.sort((a, b) => a[1] - b[1]);

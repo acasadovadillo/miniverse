@@ -434,7 +434,7 @@ export class View3D {
     // ?duraciondia=0, as before)
     this.skyU.moonPhase.value = phase; this.skyU.moonLit.value = lit; this.skyU.moonFlip.value = MOON_PHASES && DAY_LENGTH ? (1 - side) / 2 : 0;
     this.moonK = MOON_PHASES && days ? 1 + (0.7 + 0.42 * lit - 1) * this.skyU.moon.value : 1;
-    this.night = night;
+    this.night = night; this.dusk = dusk;
     this.weather = { rain: indoors ? 0 : rain, snow: !indoors && snow, hail: !indoors && !!info.hail, sleet: !indoors && !!info.sleet, in: indoors };   // (hail, sleet: time.js more weather)
     this.fogNow = fog && !indoors;
     // La luz de la tabla de look.js, mezclada según la hora y el tiempo. Dentro de casa, la luz del cielo

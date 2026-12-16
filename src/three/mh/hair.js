@@ -442,7 +442,7 @@ export function scalpOf(f, nv, rmap) {
 
 // How much of the scalp's paint a style keeps (0..1): a shaved head shows its skin between the hairs, less as it grows
 // (the pack's own mask is already lighter for it). The shells undo it for their density (shellMesh wMul)
-const paintOf = (name, k) => (name === 'rapado' ? 0.95 + 0.05 * k : 1);
+const paintOf = (name, k) => (name === 'rapado' ? 0.6 + 0.4 * k : 1);
 const growOf = look => Math.max(0, Math.min(3, look.hairGrow | 0)) / 3;
 
 // The colours of a person's hair, beard and brows (no new geometry)
@@ -479,7 +479,7 @@ export const SHELLS = (() => { try { return new URLSearchParams(location.search)
 // Per hairstyle: layers, length (metres, cut and grown), how many hairs, how thick, which way they lean
 const BASE_FUR = { n: 5, L: [0.004, 0.007], den: 1, r: 0.4, lean: 1.3, base: true };
 const SHELL_HAIR = {
-  rapado: { n: 6, L: [0.003, 0.012], den: 0.95, r: 0.38, lean: 0.4, only: true, far: 0.4, fine: 1.7 }, calvo: { n: 5, L: [0.005, 0.011], den: 0.85, r: 0.36, lean: 0.8 },
+  rapado: { n: 6, L: [0.003, 0.012], den: 0.95, r: 0.38, lean: 0.4, only: true, far: 0.5, fine: 1.7 }, calvo: { n: 5, L: [0.005, 0.011], den: 0.85, r: 0.36, lean: 0.8 },
   corto: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.9 }, tupe: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.9 },
   pinchos: { n: 5, L: [0.006, 0.012], den: 0.9, r: 0.38, lean: 0.7 }, afro: { n: 8, L: [0.042, 0.052], den: 1, r: 0.55, lean: 0.05, only: true, puff: 1 },
   rizado: { n: 6, L: [0.012, 0.016], den: 1, r: 0.48, lean: 0.3 },
@@ -556,7 +556,10 @@ float r = mix(furR * (0.55 + 0.45 * vFur.z) * (1.0 - 0.7 * vFur.x / len), 0.9, f
 #ifdef HAIR_A2C
 // (up close, the hair's own edge over a pixel's width; far off, where a hair is under a pixel, none is seen alone: what
 // covers the pixel is the zone's density, so a sparse edge (the hairline, a beard's border) is faint, not dotted)
-float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25) * (furFar < 1.0 ? 0.75 : 1.0), far);   // (a shaved head's three samples of four: cut hair's colour, no mesh of dots)
+float furCov = mix(clamp((r - sqrt(best)) / max(0.6 * length(fwidth(fu)), 1e-3) + 0.5, 0.0, 1.0), min(1.0, vFur.y * 1.25) * furFar, far);
+// (a shaved head covers only that part of each pixel, the skin shows through; and uneven by tufts, or the few samples of a
+// pixel draw its hairline in steps)
+if (furFar < 1.0) furCov += (tuft.z - 0.5) * 0.55 * far * (1.0 - smoothstep(0.5, 2.0, length(fwidth(fu)) * 0.33)) * min(1.0, furCov * 4.0);
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || furCov < 0.04) discard;
 #else
 if (vFur.x > mix(len, mix(0.4, 1.0, tuft.x) * vFur.z, far) || best > r * r) discard;
@@ -606,7 +609,7 @@ export function* shellMeshesSteps(bodyGeo, look, mat, cap = null, late = () => f
   if (!SHELLS) return [];
   const out = [], hs = hairStyleOf(look), bd = beardOf(look), grow = Math.max(0, Math.min(3, look.hairGrow | 0)) / 3;
   const H = SHELL_HAIR[hs];
-  if (H) { out.push(yield* shellMeshSteps(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ?? 1, H.fine ?? 1, late)); if (late()) yield; }
+  if (H) { out.push(yield* shellMeshSteps(bodyGeo, 'hair', bodyGeo.attributes.scalp, null, H.n, H.L[0] + (H.L[1] - H.L[0]) * grow, H.den, H.r, H.lean, [0, -0.6, -0.8], false, mat, cap, 1 / paintOf(hs, grow), H.far ? H.far + (0.95 - H.far) * grow : 1, H.fine ?? 1, late)); if (late()) yield; }
   if (bd.shape) {
     const z = ZONES[bd.shape], L = bd.shape === 'larga' ? 0.014 : 0.004 + 0.011 * bd.k;
     out.push(yield* shellMeshSteps(bodyGeo, 'beard', bodyGeo.attributes.beardZone, z, SHELL_BEARD.n, L, SHELL_BEARD.den, SHELL_BEARD.r, SHELL_BEARD.lean, [0, -1, 0.15], true, mat, null, 1, 1, 1, late));

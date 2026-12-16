@@ -13,6 +13,9 @@
 //   - where each one stands, by its own position in the world: under a tree (the contact atlas's canopy, contact3d.js) or a
 //     roof (the roof mask here, 1 m a pixel, drawn from world3d.js's roof regions) less of the sky's light. Never a value
 //     per person: the materials are shared (MhShape.parts, lowMaterial)
+//   - with the sun low, and at night, what the ground and the sky facing it send back to the side in shade (plFill, plFillD:
+//     a face against the light was flat and near black); and, on dark skin, more of that soft light (plFill.w), as eyes
+//     used to the dark see it (indoors at night too). Nothing of either by day
 //   - beyond the sun's shadows (24-30 m), the canopy also takes the sun, as it does on the ground
 // Only the game's renderer has the sky and the place (the creator, its preview and the portraits draw with their own lights
 // and other programs; peopleRenderer): there the occlusion alone. Nothing of this runs in the world server's Chrome, which
@@ -20,6 +23,7 @@
 import * as THREE from 'three';
 import { apagada } from '../opciones.js';
 import { CONTACT, AO_ON, CONTACT_INV } from './contact3d.js';
+import { joint } from './mh/shape.js';
 
 export const PEOPLE_LIGHT = !apagada('peoplelight');
 // (the tests switch it at run time, A/B in one page: the materials compiled after; the program key says which)
@@ -33,6 +37,8 @@ const SIDE = Math.round(1 / CONTACT_INV);   // (320)
 const SKY_K = 0.5;        // the sky's reflection on the people by full day (the world's is 0.08: engine.js ENV_DAY)
 const ROOF_DIM = 0.45;    // the sky's light left under a roof, seen from outside
 const CANOPY_K = 0.85;    // how much of the canopy's shade the people take (the ground's is all of it)
+const FILL = [0.12, 0.5, 0.2];   // with the sun low, what comes back to the shade: of the sun's light, the sky's over it, the horizon's
+const NIGHT_FILL = 0.35, DUSK_LIFT = 0.25;   // at night, of the sky's light; and how much of the dark skins' lift there is with the sun low
 let MAIN = null, roof = null, ROOF_PX = null;
 // The uniforms every person shares: on (x: the sky's reflection, y: the place, while the world is drawn; z: the roof's
 // dim; w: the canopy read, the contact atlas there), the sky (zenith, horizon, ground), the sun (colour and way, world)
@@ -40,6 +46,7 @@ export const PL = {
   plOn: { value: new THREE.Vector4(SKY_K, 0, ROOF_DIM, 0) },
   plTop: { value: new THREE.Color(0.3, 0.4, 0.55) }, plHor: { value: new THREE.Color(0.6, 0.62, 0.6) }, plGnd: { value: new THREE.Color(0.25, 0.22, 0.18) },
   plSunC: { value: new THREE.Color(1, 0.95, 0.85) }, plSun: { value: new THREE.Vector3(0.3, 0.8, 0.3).normalize() },
+  plFill: { value: new THREE.Vector4(0, 0, 0, 0) }, plFillD: { value: new THREE.Vector3(0, 0, 1) },
   plRoof: { value: null }, plContact: CONTACT.map, plCOff: CONTACT.off,
 };
 // The game's renderer (engine.js, once): only its programs read the sky and the place
@@ -70,6 +77,11 @@ export function peopleFrame(view, cave, indoors) {
   }
   U.plSunC.value.copy(view.sun.color).multiplyScalar(view.sun.intensity);
   if (view.sunDir) U.plSun.value.copy(view.sunDir);
+  // (the light sent back, from where the sun shines on: opposite it and a little to a side, so a cheek keeps its shape)
+  const night = view.night || 0, gold = cave || indoors ? 0 : (view.dusk || 0) * (1 - night), F = U.plFill.value, S = U.plSunC.value, T = U.plTop.value, H = U.plHor.value, soft = cave || indoors ? 0 : NIGHT_FILL * night * k;
+  F.set(gold * (FILL[0] * S.r + FILL[1] * T.r + FILL[2] * H.r) + soft * h.color.r, gold * (FILL[0] * S.g + FILL[1] * T.g + FILL[2] * H.g) + soft * h.color.g, gold * (FILL[0] * S.b + FILL[1] * T.b + FILL[2] * H.b) + soft * h.color.b, cave ? 0 : Math.max(night, DUSK_LIFT * gold));
+  const sx = U.plSun.value.x, sz = U.plSun.value.z;
+  U.plFillD.value.set(-sx * 0.8 - sz * 0.6, 0.25 * Math.hypot(sx, sz), -sz * 0.8 + sx * 0.6).normalize();
   // (indoors the whole scene's sky light is halved already: under a roof, no more on top of that)
   U.plOn.value.z = indoors ? 1 : ROOF_DIM;
   U.plOn.value.w = AO_ON && CONTACT.map.value ? 1 : 0;
@@ -119,7 +131,7 @@ const FRAG_PARS = `varying vec2 vPlSky;
 varying float vPlOcc; varying vec3 vPlBent;
 #endif
 #ifdef PL_MAIN
-uniform vec4 plOn; uniform vec3 plTop, plHor, plGnd, plSunC, plSun;
+uniform vec4 plOn, plFill; uniform vec3 plTop, plHor, plGnd, plSunC, plSun, plFillD;
 #endif
 // How much of the sky this point sees: a roof over it (the mask), the canopy (the contact atlas's G); 1 open. Only in the
 // game's renderer (PL_MAIN): another's programs do not even name these textures, or it would take its own copy of them
@@ -166,6 +178,15 @@ const SKY_MAPS = `#if defined( RE_IndirectSpecular )
 // (after everything has been lit: the sky's light and its reflection times what the point sees of the sky; a little of the
 // direct, as the light round the person would not reach into a nostril; the reflection by Lagarde's specular occlusion)
 const AO_FRAG = `{
+#ifdef PL_MAIN
+  if (plOn.y > 0.5) {
+    float plW = 0.5 + 0.5 * dot(inverseTransformDirection(geometryNormal, viewMatrix), plFillD);
+    reflectedLight.indirectDiffuse += plFill.rgb * plW * plW * BRDF_Lambert(material.diffuseColor);
+#ifdef PL_SKIN
+    reflectedLight.indirectDiffuse *= 1.0 + PL_SKIN * plFill.w * clamp(0.24 / max(dot(PL_TONE, vec3(0.2126, 0.7152, 0.0722)), 0.02) - 1.0, 0.0, 4.0);
+#endif
+  }
+#endif
 #ifdef PL_OCC
   float plV = 1.0 - vPlOcc;
 #else
@@ -180,16 +201,17 @@ let warned = false;
 const swap = (s, a, b, what) => { if (s.includes(a)) return s.replace(a, b); if (!warned) { warned = true; console.warn('People light: three has changed, no hook for ' + what); } return s; };
 // A people's material's shader (onBeforeCompile's sh, its renderer): occ, the mesh carries the `occ` attribute (the near
 // skin, eyes and teeth; not the middle level, painted); sky, the sky reflected in place of the scene's (not the clothes'
-// and the hair's, which keep their own: only where they stand, PLACE). Call it after the material's own patches. Nothing
-// when off
+// and the hair's, which keep their own: only where they stand, PLACE); skin, two GLSL
+// expressions, how much of a pixel is skin and that skin's tone (plFill.w: by the tone, not the pixel, or a tattoo would
+// fade at night). Call it after the material's own patches. Nothing when off
 export const PLACE = { occ: false, sky: false };
-export function lightPeople(sh, renderer, { occ = true, sky = true } = {}) {
+export function lightPeople(sh, renderer, { occ = true, sky = true, skin = null } = {}) {
   const main = renderer === MAIN && !!MAIN;
   // (the uniforms even when off: a material keeps the uniforms of its last compile, and when it goes back to a program it
   // had, three does not ask again; switched at run time (the tests), the samplers would be left on the unit of its map)
   if (main) Object.assign(sh.uniforms, PL);
   if (!ON || (!main && !occ)) return;
-  const def = (occ ? '#define PL_OCC\n' : '') + (main ? '#define PL_MAIN\n' : '');
+  const def = (occ ? '#define PL_OCC\n' : '') + (main ? '#define PL_MAIN\n' : '') + (skin ? `#define PL_SKIN ${skin[0]}\n#define PL_TONE ${skin[1]}\n` : '');
   let v = sh.vertexShader, f = sh.fragmentShader;
   v = def + swap(v, '#include <common>', `#include <common>\n${VERT_PARS}`, 'vert common');
   if (occ) {
@@ -220,11 +242,22 @@ export function occAttribute(light, rmap, extra = null, k = 1) {
   }
   return new THREE.BufferAttribute(a, 4, true);
 }
+// The eye sockets' shade, less (the bake's whole, over a photo with its own, read as dark rings): a copy of the body's bytes,
+// changed once for everybody
+const SOCKET = 0.5;
+function softSockets(D, L) {
+  const v = D.pos, e = joint(D, v, 'joint-l-eye');
+  for (let i = 0; i < D.head.nbody; i++) {
+    const d = Math.hypot(Math.abs(v[i * 3]) - Math.abs(e[0]), (v[i * 3 + 1] - e[1]) * 1.3);
+    if (d < 0.42 && v[i * 3 + 2] > e[2] - 0.3) L[i * 4] = Math.round(L[i * 4] * (1 - SOCKET * Math.min(1, (0.42 - d) / 0.2)));
+  }
+  return L;
+}
 // The pack's bake for a part ('body', or a proxy's name: 'high-poly', 'teeth_base'), or null
 export function bakedLight(D, part) {
   if (!ON) return null;
   const c = (D.light ||= {});
-  if (!(part in c)) c[part] = D.view(part === 'body' ? 'light.body' : 'light.p.' + part, Uint8Array);
+  if (!(part in c)) { c[part] = D.view(part === 'body' ? 'light.body' : 'light.p.' + part, Uint8Array); if (part === 'body' && c[part]) c[part] = softSockets(D, c[part].slice()); }
   return c[part];
 }
 // A bound mesh's occlusion (a proxy: its three base vertices' by their weights), per its vertex, 0..1; null without the bake

@@ -190,6 +190,7 @@ function shapeFor(look, mh) {
 // ---- The middle distance's one material: the skin photo (young, of the sex) for the face's detail, times a colour per
 // vertex: the skin's tone, or a garment's or the hair's colour (lc.a: how much photo shows). Shared by everybody
 const LOW = new Map();
+const SHAVED_SKIN = 0.3;   // (how much of the skin shows through a head just shaved)
 const LOW_SKIN = 0.02;   // (the least lc.a of a vertex of skin: so little photo is none. 0, a garment's or the hair's)
 function lowMaterial(skinMat) {
   const key = skinMat.map?.uuid || 'none';
@@ -211,7 +212,7 @@ if (((vLc.a < -0.5 && vLc.a > -1.5) || vLc.a < -2.5) && !gl_FrontFacing) diffuse
 if (vLc.a < -0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.35;   // (lc.a -1: a sheet whose inside is in shade, the robe and the hull)
 #endif`);
     lowHairShader(sh);   // (the hair's strands and band of light, batch 3)
-    lightPeople(sh, r, { occ: false });   // (the sky and the place; its occlusion is in lc: lowGeometry)
+    lightPeople(sh, r, { occ: false, skin: [`clamp(vLc.a * ${(4 / LOW_SKIN).toFixed(1)}, 0.0, 1.0)`, 'material.diffuseColor'] });   // (the sky and the place; its occlusion is in lc: lowGeometry)
     if (heroOn() && skinOn()) lowSkin(sh, r, `smoothstep(0.0, ${LOW_SKIN}, vLc.a)`);   // (batch 6: no jump of colour from the near one)
   };
   m.customProgramCacheKey = () => 'mh-low' + peopleKey() + skinKey() + (heroOn() ? '-h' : '');
@@ -270,7 +271,7 @@ class MhShape {
   }
   *build(look, mh) {
     const sex = (this.sex = look.sex === 'chico' ? 'chico' : 'chica');
-    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]); this.fullFur = FULL_FUR.has(HAIR_STYLE[look.hairStyle]);
+    this.curly = CURLY.has(HAIR_STYLE[look.hairStyle]); this.fullFur = FULL_FUR.has(HAIR_STYLE[look.hairStyle]); this.shaved = HAIR_STYLE[look.hairStyle] === 'rapado' ? SHAVED_SKIN * (1 - Math.min(3, Math.max(0, look.hairGrow | 0)) / 3) : 0;
     // (an old look's beard: true, a full one; only the expressions the game moves)
     const L = { ...look, mh, beard: look.beard === true ? 'completa' : look.beard };
     const mp = (this.mp = new MhPerson(D, L, { defer: true, expr: KEEP, restPose: (p, d, v, f, lt) => restPose(p, d, v, f, sex, spreadOf(look, mh, f), lt) }));
@@ -482,6 +483,7 @@ class MhShape {
     // plain tone of a very light skin read as a white mask)
     const t0n = U(this.skinMat).tone?.value || new THREE.Color('#c99c76'), lum = 0.2126 * t0n.r + 0.7152 * t0n.g + 0.0722 * t0n.b;
     const tone = t0n.clone().multiply(HERO && skinOn() ? LOW_TONE6 : LOW_TONE).multiplyScalar(1 - (HERO && skinOn() ? 0.2 : 0.42) * Math.min(1, lum));   // (the lighter, the more; less since lowSkin lights it as the near one's)
+    if (this.shaved && hairC) hairC.lerp(tone, this.shaved);   // (the scalp through it, as the near one's)
     const out = new Float32Array(nv * 4), push = new Float32Array(nv), ao = peopleKey() ? proxyOcclusion(D, d, nv) : null, neckTop = this.J.neck.y + 0.25 * (this.J.head.y - this.J.neck.y), neckLow = this.J.neck.y - 0.05;
     // (the eye and the brows, softened into the skin: on this low head each vertex paints a wide triangle, and their full dark
     // made two holes for eyes and a band for brows)

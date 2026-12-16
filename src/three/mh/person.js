@@ -205,7 +205,7 @@ material.sheenColor *= scalpDull;
 		+ pow( saturate( -ndlS ), 1.5 ) * vZone.z * 0.45 * directLight.color * sssTint;`}`)
         .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.directDiffuse += ( irradiance + sssIrr ) * BRDF_Lambert( material.diffuseColor );'));
     hairShadeShader(sh);   // (under the hair, darker: batch 3)
-    lightPeople(sh, r);   // (the baked occlusion, the sky and the place: peoplelight.js)
+    lightPeople(sh, r, { skin: ['1.0', 'tone'] });   // (the baked occlusion, the sky and the place: peoplelight.js)
     // (batch 5: the reddish shadow's edge, the light through the ears and the rim, in the sun's loop only; the skin's curve.
     // Off, the light through as before: shadowed, in every light's loop, above)
     if (sk) sh.fragmentShader = SK.skinTone(SK.skinSun(sh.fragmentShader), r);
