@@ -849,9 +849,16 @@ export class MhPerson {
     for (const f of fitted) if (f.d?.del) for (const i of f.d.del) if (!f.wear?.low || v[i * 3 + 1] < lowY - 0.12) hide[i] = 1;
     // (an undershirt let down, looks.js low: cut level under the arms)
     for (const f of fitted) if (f.wear?.low) {
-      const k = [], rm = f.d.rmap, ix = f.d.idx, y = i => f.v[rm[i] * 3 + 1];
-      for (let t = 0; t < ix.length; t += 3) if (Math.min(y(ix[t]), y(ix[t + 1]), y(ix[t + 2])) < lowY) k.push(ix[t], ix[t + 1], ix[t + 2]);
-      for (let i = 1; i < f.v.length; i += 3) f.v[i] = Math.min(f.v[i], lowY);
+      const k = [], rm = f.d.rmap, ix = f.d.idx, y = i => f.v[rm[i] * 3 + 1], under = fitted.find(q => q.name === 'calzoncillos');
+      // (its tail level too, a little over the shorts' waist and outside it: under them it came through)
+      let waist = -Infinity, zc = 0, zn = 0;
+      if (under) { for (let i = 0; i < under.P.nv; i++) waist = Math.max(waist, under.v[i * 3 + 1]); for (let i = 0; i < under.P.nv; i++) if (under.v[i * 3 + 1] > waist - 0.5 * ky) { zc += under.v[i * 3 + 2]; zn++; } zc /= zn; waist -= 0.35 * ky; }
+      for (let t = 0; t < ix.length; t += 3) { const ys = [y(ix[t]), y(ix[t + 1]), y(ix[t + 2])]; if (Math.min(...ys) < lowY && Math.max(...ys) > waist) k.push(ix[t], ix[t + 1], ix[t + 2]); }
+      for (let i = 0; i < f.v.length; i += 3) {
+        const out = under ? 0.05 * Math.min(1, Math.max(0, 1 - (f.v[i + 1] - waist - 0.5 * ky) / (0.5 * ky))) : 0;
+        f.v[i] *= 1 + out; f.v[i + 2] = zc + (f.v[i + 2] - zc) * (1 + out * 1.4);
+        f.v[i + 1] = Math.max(waist, Math.min(f.v[i + 1], lowY));
+      }
       f.lowIdx = Uint16Array.from(k);
     }
     // (but a baby's throat and the top of its chest stay, from under the chin (below the mouth's inside) down: its short

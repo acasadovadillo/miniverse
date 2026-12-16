@@ -28,7 +28,7 @@ export const PLACES = {
   calf: { sides: ['l', 'r'], half: 0.055, zone: 'shin', self: true, band: true, bare: 'legs' },
 };
 export const PLACE_IDS = Object.keys(PLACES);
-export const INKS = { k: [0.10, 0.125, 0.14], r: [0.42, 0.11, 0.095], b: [0.09, 0.17, 0.36], g: [0.10, 0.25, 0.13], o: [0.62, 0.33, 0.09] };
+export const INKS = { k: [0.055, 0.08, 0.10], r: [0.42, 0.11, 0.095], b: [0.09, 0.17, 0.36], g: [0.10, 0.25, 0.13], o: [0.62, 0.33, 0.09] };
 export const INK_IDS = Object.keys(INKS);
 export const INK_SWATCH = { k: '#23282b', r: '#8c3a34', b: '#34507c', g: '#3a6344', o: '#a8702e' };
 export const SIZE = [60, 140], MAX_INKS = 8;
