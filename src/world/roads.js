@@ -52,6 +52,7 @@ const landmarksThen = K => K?.hitos.size && Object.fromEntries([...K.hitos].filt
 const ROOM = { campamento: 6.5, barco: 6, manantial: 4, arbol: 5, risco: 4.5, salegar: 4, cueva: 5, templo: 12, torre: 6, faro: 7, mina: 7 };
 // Where a track comes to a place: this far from its middle
 const DOOR = { torre: 5.2, faro: 4.6, templo: 11.5, mina: 5, campamento: 5 };
+const JOIN_W = 800;                     // (how far a road joined to the village may go round: joined)
 // (nothing of a road is in the village, but for its last two metres, where its path ends)
 export const OUT_Y = 60;
 const HOME = { id: 'home', kind: 'home', x: 16, y: 60.5, ports: [[16, 60.2, 0, 1]], r: 0 };
@@ -359,8 +360,10 @@ export class Roads {
   // The road of a record that was joined to the village: what there is of it, and from there home
   joined(e) {
     const r = e.rec, far = this.lineFrom(e), [x, y] = r.join, J = { id: '', key: '', kind: 'join', x, y, r: 0, ports: [[x, y, 0, 0]] };
-    const t = this.trace({ id: r.id, a: J, b: HOME, len: r.len, wide: stray(r.len, true) });
-    if (!t) return far;
+    // (a longer way round, if there is none by the straight line; and if not even so, it ends where that land begins)
+    let t = null;
+    for (const w of [stray(r.len, true), 480, JOIN_W]) if ((t ||= this.trace({ id: r.id, a: J, b: HOME, len: r.len, wide: w }))) break;
+    if (!t) return { ...far, short: true };
     const n = far.n + t.n - 1, pts = new Float64Array(n * 2), at = new Float32Array(n), dry = new Uint8Array(n);
     pts.set(far.pts); pts.set(t.pts.subarray(2), far.n * 2);
     at.set(far.at); dry.set(far.dry.subarray(0, far.n - 1)); dry.set(t.dry, far.n - 1);
@@ -755,7 +758,7 @@ export class Roads {
       }
       if (!this.old) return out;
       for (const r of this.atlas().near) {
-        let d = Math.max(0, segDist(x, y, r.join[0], r.join[1], HOME.x, HOME.y) - stray(r.len, true));
+        let d = Math.max(0, segDist(x, y, r.join[0], r.join[1], HOME.x, HOME.y) - JOIN_W);
         for (let k = 0; k + 3 < r.p.length; k += 2) d = Math.min(d, segDist(x, y, r.p[k], r.p[k + 1], r.p[k + 2], r.p[k + 3]));
         const e = d <= reach + 4 && this.edgeFrom(r);
         if (e) out.push([e, d]);
@@ -901,7 +904,7 @@ export class Roads {
     const out = [];
     for (const e of this.edgesOf(n)) {
       const r = this.line(e);
-      if (!r || !this.whole(r, n)) continue;
+      if (!r || (r.short && n === HOME) || !this.whole(r, n)) continue;
       const first = r.a.id === n.id, far = first ? r.b : r.a, k = Math.min(17, r.n >> 1), i = first ? k : r.n - 1 - k, j = first ? 0 : r.n - 1;
       // (to where the road is some 60 m on: several may leave by the same street)
       out.push({ yaw: Math.atan2(r.pts[i * 2] - r.pts[j * 2], r.pts[i * 2 + 1] - r.pts[j * 2 + 1]), to: far.id, m: r.len, dx: r.pts[j * 2], dy: r.pts[j * 2 + 1] });

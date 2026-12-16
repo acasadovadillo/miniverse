@@ -195,6 +195,7 @@ export function makeKept(raw) {
       const o = then(x, y), v = reliefOf(o, wetness(o), x, y, OLD_SEED), s = Math.min(1, 8 * Math.min(k, 1 - k)), q = Math.min(1, k / NEAR);
       return lv + (h + (v - h) * q - lv) * (1 - s + s * smoothstep(0, 5, -u));
     },
-    blendDeep(e, x, y, k) { return e * (1 - k) ** 3 + deepOf(then(x, y), x, y, OLD_SEED) * k * k; },
+    // (u: how wet it is in the mix: what was a deep sea goes down from the mix's own shore, not all at once)
+    blendDeep(e, x, y, k, u) { return Math.min(Math.max(0, u * 2), e * (1 - k) ** 3 + deepOf(then(x, y), x, y, OLD_SEED) * k * k); },
   };
 }

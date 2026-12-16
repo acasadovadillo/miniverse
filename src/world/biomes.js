@@ -27,7 +27,7 @@ export function deepOf(c, x, y, seed) {
   const K = keptLand(), k = K ? K.weight(x, y) : 0;
   if (k === 1) return K.deep(c, x, y);
   const e = earth.deepOf(c, x, y, seed);
-  return k > 0 ? K.blendDeep(e, x, y, k) : e;
+  return k > 0 ? K.blendDeep(e, x, y, k, wetness(c)) : e;
 }
 export const treeAt = (tx, ty, b, seed) => (keptLand()?.own(tx, ty) ? undefined : earth.treeAt(tx, ty, b, seed));   // (undefined: the generator's own choice, as then)
 export const shrubsAt = (x, y, seed) => (keptLand()?.own(x, y) ? 0.014 : earth.shrubsAt(x, y, seed));
