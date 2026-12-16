@@ -215,10 +215,11 @@ export function treeAt(tx, ty, b, seed) {
   const { d, H, r: river, isle } = look(tx + 0.5, ty + 0.5, seed), r = ihash(tx, ty, seed + 1531), r2 = ihash(tx, ty, seed + 1533);
   if (isle) return b === B.ROCKY && r < 0.05 ? 'boulder' : '';
   if (b === B.ROCKY) return r < 0.05 ? 'boulder' : r < 0.085 && (!river || river.d > river.bed) && H < 1600 ? 'pine' : '';
+  if (river && river.hw > 0.5 && river.d < river.hw + 1.4) return '';   // (by the water, not in it)
   if (river && river.hw > 0.5 && river.d < river.bed + 16) return r < 0.15 ? (r2 < 0.6 ? 'swampTree' : 'oak') : '';
   // (the woods, open as dry ones are, with denser and barer patches)
   if (b === B.PINES || b === B.FOREST) {
-    if (r >= 0.21 * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)) * (1 - 0.85 * smoothstep(1400, 1650, H))) return '';
+    if (r >= 0.165 * (0.35 + 1.3 * vnoise(tx * 0.045, ty * 0.045, seed + 1532)) * (1 - 0.85 * smoothstep(1400, 1650, H))) return '';
     const holm = vnoise(tx * 0.0065, ty * 0.0065, seed + 1534) > 0.6;
     return r2 < (H > 1000 ? 0.94 : holm ? 0.16 : d < 2500 ? 0.86 : 0.74) ? 'pine' : 'oak';
   }
