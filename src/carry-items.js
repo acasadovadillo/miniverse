@@ -37,6 +37,7 @@ export const WEIGHT = {
   worm: 0.005, cut_bait: 0.05, spoon: 0.02, jig: 0.02, landing_net: 0.8, deer_call: 0.2, hunting_horn: 1.2, fish_trap: 3, rod_rest: 0.7, salt: 0.3, fillet: 0.3, salted_fish: 0.4, rotten_fish: 0.5,
   // (Plan E §3.1: the coats and the heavier new garments; the rest are clothes, 0.4)
   wool_coat: 1.5, sheepskin_jacket: 2, wolf_lined_coat: 2.5, wolf_hide: 3, wolf_rug: 3, lined_boots: 1.2, gloves: 0.3, leather_apron: 0.8,
+  jeans: 0.7, cargo_trousers: 0.7, dungarees: 0.9, denim_jacket: 0.9, leather_jacket: 1.6, raincoat: 0.9, long_coat: 1.9, trainers: 0.7, cap: 0.1, scarf: 0.2, shorts: 0.3, wool_jumper: 0.6,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
   // (the vehicles' spare parts and the spanners in their roll: workshop.js)

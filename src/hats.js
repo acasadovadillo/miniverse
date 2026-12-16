@@ -4,9 +4,9 @@
 // Not in creative or as a spectator. Contract: Hats(game) as a system; update(dt); knock(why) takes it off now.
 import { t } from './i18n.js';
 
-const LOOSE = new Set(['sombrero', 'gorro']);          // (what can come off: the hijab and the helmet are tied)
+const LOOSE = new Set(['sombrero', 'gorro', 'cap']);          // (what can come off: the hijab and the helmet are tied)
 const BRIM = new Set(['sombrero']);                    // (what the wind and a gallop take: a wide brim)
-const WIND_AT = 0.85, WIND_P = 0.03, GALLOP_P = 0.012, BLOW_P = { sombrero: 0.7, gorro: 0.35 };
+const WIND_AT = 0.85, WIND_P = 0.03, GALLOP_P = 0.012, BLOW_P = { sombrero: 0.7, gorro: 0.35, cap: 0.5 };
 
 export class Hats {
   constructor(game) { this.game = game; this.t = 0; this.nW = 0; this.wasDown = false; }

@@ -416,6 +416,8 @@ export const WEAR_SLOTS = [
 // The coats' slot (Plan E §3.1), over everything else, right after `encima`. Its label comes from the language files
 // (read when it is shown: wearSlotLabel); an older game does not know it and keeps what is worn there (keptEquip)
 WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'encima') + 1, 0, ['outer', 'Outer']);
+// (a scarf's, round the neck: after the head's two)
+WEAR_SLOTS.splice(WEAR_SLOTS.findIndex(([k]) => k === 'pelo') + 1, 0, ['cuello', 'Neck']);
 // Hung from the body, not clothes: the leather quiver across the back and the pouch on the belt (carry-items.js LEATHER)
 WEAR_SLOTS.push(['quiver', 'Quiver'], ['pouch', 'Belt pouch']);
 export const wearSlotLabel = slot => (has(`wear.slot.${slot}`) ? t(`wear.slot.${slot}`) : WEAR_SLOTS.find(([k]) => k === slot)?.[1] ?? slot);
@@ -459,6 +461,22 @@ const GARMENT_ITEMS = {
   gloves: { wear: 'manos', dye: '#7a5434' },   // (S2: warm hands, bodytemp.js; drawn: mh/looks.js 'guantes')
   leather_apron: { wear: 'encima', dye: '#7a5232' },
   wolf_lined_coat: { wear: 'outer', dye: '#4e4a42' },   // (Plan R3-5: the wool coat lined with a wolf's hide)
+  // (cut by code from the others: three/mh/wardrobe.js)
+  rolled_shirt: { wear: 'torso', dye: '#7d93a6' },
+  wool_jumper: { wear: 'torso', dye: '#7a3b34' },
+  dress: { wear: 'torso', dye: '#5d7357' },
+  jeans: { wear: 'piernas', dye: '#3d536f' },
+  cargo_trousers: { wear: 'piernas', dye: '#6b6a4c' },
+  shorts: { wear: 'piernas', dye: '#a39270' },
+  long_skirt: { wear: 'piernas', dye: '#6a4236' },
+  dungarees: { wear: 'piernas', dye: '#46597a' },
+  denim_jacket: { wear: 'outer', dye: '#4a6488' },
+  leather_jacket: { wear: 'outer', dye: '#3a2a20' },
+  raincoat: { wear: 'outer', dye: '#b8922e' },
+  long_coat: { wear: 'outer', dye: '#4a443e' },
+  trainers: { wear: 'pies', dye: '#4f5d66' },
+  cap: { wear: 'cabeza', dye: '#44505c' },
+  scarf: { wear: 'cuello', dye: '#8c3f38' },
 };
 Object.assign(ITEMS, GARMENT_ITEMS);
 // (phase 4 of the weight inventory: an empty sack; filled with 40 at the water mill or the silo it is a big thing, carry-items.js)

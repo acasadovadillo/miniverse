@@ -14,7 +14,7 @@ const M = 0.1;   // decimetres to metres
 // The look's headwear: { hat, hatColour, acc, accColour, scarf }
 export function headwearOf(look) {
   const W = look.wear || clothesFor(fullLook(look)), h = W.cabeza?.id, a = W.pelo?.id, metal = h?.startsWith('casco_') ? h.slice(6) : null;
-  const hat = h === 'sombrero' || h === 'gorro' ? h : metal ? 'casco' : null, scarf = h === 'hijab';
+  const hat = h === 'sombrero' || h === 'gorro' || h === 'cap' ? h : metal ? 'casco' : null, scarf = h === 'hijab';
   return { hat, hatColour: (metal && METAL[metal]) || hexOf(W.cabeza?.color) || (h === 'sombrero' ? '#e0c070' : '#c83a3a'), acc: hat || scarf ? null : ACC[a] ? a : null, accColour: hexOf(W.pelo?.color) || '#e86aa0', scarf };
 }
 const ACC = { lazo: 1, diadema: 1, flor_pelo: 1, horquillas: 1, corona_flores: 1 };
@@ -28,7 +28,7 @@ export const ACC_COLOUR2 = { flor_pelo: '#f0c030', corona_flores: '#4a7a34', hor
 // ---- The head, measured (decimetres, the body as built) ----
 // A hat's frame: the brim's plane (through the forehead in front and lower behind for the cap), the skull's ellipse over
 // it and its height, scaled until every skin point above the plane is inside; and how far out the hair goes at the brim
-const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1] };   // (front and back over the eyes, the crown's room)
+const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1], cap: [0.6, 0.05, 0.1] };   // (front and back over the eyes, the crown's room)
 function headPoints(D, v) {
   const nb = D.head.nbody, neck = joint(D, v, 'joint-neck')[1], out = [];
   for (let i = 0; i < nb; i++) if (v[i * 3 + 1] > neck + 0.55) out.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
@@ -261,7 +261,33 @@ function helmet(F) {
   for (let j = 0; j < capEnd.length; j++) B.ix.push(capEnd[j], capEnd[(j + 1) % capEnd.length], c);
   return B.done('casco', 'hat');
 }
-export function hatFit(F) { return F.kind === 'sombrero' ? strawHat(F) : F.kind === 'casco' ? helmet(F) : woolCap(F); }
+// The cap: six panels with their raised seams up to a button, a band round its foot, and a visor, bowed, over the brow
+function peakedCap(F) {
+  const B = new Build(), rx = F.rx + F.room + 0.02, rz = F.rz + F.room + 0.02, ry = F.ry + F.room + 0.05, mr = (rx + rz) / 2, N = 10, S = 48, rings = [];
+  const at = (a, r, h) => world(F, [Math.sin(a) * r, h, F.cz + Math.cos(a) * r]);
+  for (let i = -1; i <= N; i++) {
+    const ph = (Math.PI / 2) * (Math.max(0, i) / N) ** 0.85, ring = [];
+    for (let j = 0; j < S; j++) {
+      const a = 2 * Math.PI * j / S, seam = Math.max(0, 1 - Math.abs(Math.sin(a * 3)) * 3.2), r = ellR(rx, rz, a) * Math.cos(ph) ** 0.85 * (1 + 0.012 * seam) - (i < 0 ? 0.03 : 0);
+      const v = B.vert(at(a, r, ry * Math.sin(ph) - 0.04), a * mr * M, ph * mr * M, 0, i < 1 ? (i < 0 ? 0 : 9) : 255, i < 0 ? 0.7 : 1);
+      B.at[v * 4 + 1] = Math.min(255, Math.round(Math.abs(Math.sin(a * 3)) / 3 * mr * 100 * Math.cos(ph)));   // (mm to the nearest seam between panels)
+      ring.push(v);
+    }
+    rings.push(ring);
+  }
+  B.strip(rings);
+  const top = world(F, [0, ry - 0.02, F.cz]);
+  B.blob(top, [0.07, 0, 0], [0, 0.045, 0], [0, 0, 0.07], 0, 4, 10);
+  // (the visor: 6.5 cm deep in the middle, none by the temples, its sides falling; two faces and the edge between)
+  const V = 22, span = 1.02, rows = [[], [], [], [], [], [], [], []], prof = [[0, 0.015], [0.35, 0.02], [0.75, 0.016], [0.97, 0.012], [1, 0], [0.97, -0.012], [0.5, -0.016], [0, -0.016]];
+  for (let j = 0; j <= V; j++) {
+    const s = -1 + 2 * j / V, a = s * span, deep = 0.68 * Math.sqrt(Math.max(0, 1 - s * s * 0.98)), r0 = ellR(rx, rz, a) - 0.02;
+    prof.forEach(([k, t], i) => { const z = Math.cos(a) * r0 + deep * k, x = Math.sin(a) * r0 * (1 + 0.06 * k), h = -0.02 - 0.16 * k * k - 0.2 * (x / rx) ** 2 * k; rows[i].push(B.vert(world(F, [x, h + t, F.cz + z]), x * M, k * deep * M, 0, i > 4 ? 40 : (1 - k) * deep * 100 + 2, i > 4 ? 0.8 : 1)); });
+  }
+  B.strip(rows, false);
+  return B.done('cap', 'hat');
+}
+export function hatFit(F) { return F.kind === 'sombrero' ? strawHat(F) : F.kind === 'cap' ? peakedCap(F) : F.kind === 'casco' ? helmet(F) : woolCap(F); }
 
 // ---- Hair accessories: where the hair's outer surface is, in a direction from the head's centre ----
 // (each style may hold the bow elsewhere: on its tail, between two tails, at its bun)

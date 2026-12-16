@@ -91,9 +91,12 @@ export function proxy(D, name) {
 // A garment (P3, tools/mh_garments.py): per vertex a skin triangle (its three vertices), the barycentric point on it and
 // an offset along its normal; its render vertices (uv in metres), triangles, attributes (part, seam and border distance in
 // mm, occlusion) and the skin vertices it covers
+// (what the pack has not may be cut from it by code, wardrobe.js: made the first time it is asked for, and kept in D.garments)
+let tailor = null;
+export const setTailor = f => { tailor = f; };
 export function garment(D, name) {
   const g = D.garments.get(name);
-  if (!g) return null;
+  if (!g) return tailor?.(D, name) || null;
   if (g.data) return g.data;
   const k = `g.${name}.`, w16 = D.view(k + 'w', Int16Array), o16 = D.view(k + 'off', Int16Array), uv16 = D.view(k + 'uv', Int16Array);
   const w = new Float32Array(w16.length), off = new Float32Array(o16.length), uv = new Float32Array(uv16.length);
