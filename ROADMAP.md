@@ -222,7 +222,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 7 — Gran salto
 
 - [ ] Renderizador WebGPU (subir three a r167 o más; reescribir los parches GLSL)
-- [ ] Materiales realistas 🟡 — PBR con texturas foto
+- [ ] Materiales realistas 🟡 — PBR con texturas foto *(programado y apagado, ?materiales=1: aún cuesta demasiado y salen manchas en el yeso)*
 - [x] Sombras (ya existe: src/three/sunshadow.js, src/three/contact3d.js). Falta ajuste de calidad
 - [x] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js) — 2026-12-15.11: espejo plano de lagos y charcos en Alta y Ultra (src/three/mirror3d.js)
 - [x] AO 🟡 — solo oclusión horneada en el suelo (2026-12-14: oclusión horneada en casas y muebles, src/three/ao3d.js) — 2026-12-14: SSAO de pantalla en Ultra (src/three/ssao.js), por ajustar a ojo — 2026-12-15.11: ajustada en Ultra
