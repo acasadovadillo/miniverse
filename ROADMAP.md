@@ -81,8 +81,6 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 ## FASE 2 — Mundo vivo
 
 - [ ] Relieve más realista — decidido por el usuario 2026-12-16: un mapa del planeta fijo y definido, igual en todas las partidas (nada según lo explorado en cada una)
-  - [ ] Montañas 🟡 — hay montañas de hasta unos 25 m (src/world/biomes.js reliefOf). Falta altura y forma
-  - [ ] Depresiones 🟡 — solo fondos de agua. Faltan cuencas secas y mesetas — 2026-12-14: hondonadas y simas secas (src/dells.js) y mesetas sobre las colinas (src/mesas.js), fuera de lo explorado; charcas en las simas más hondas (beber y llenar; sin nadar ni pescar aún)
   - [ ] Cañones y desfiladeros (la malla de alturas no permite paredes verticales: hace falta otra geometría)
   - [ ] Al cambiar el relieve: regenerar homeroads.js, invalidar la caché de relieve y comprobar que las partidas viejas no pierden sus construcciones
 - [x] Clima más realista
@@ -104,7 +102,6 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Caballos (ya existe: src/audio.js neigh, snort, hooves)
   - [x] Otras entidades (hecho 2026-12-14: src/animalcalls.js)
   - [x] Pasos según el suelo (ya existe: src/audio.js STEPS); los de otros jugadores y NPC hechos 2026-12-14: src/othersteps.js
-- [ ] Voces IA por personaje (hoy hay murmullo sintetizado: src/social.js voice). Decidir pregrabado o TTS, en dos idiomas
 - [x] Entrar en todos los edificios 🟡 — casas, taberna, capilla, cuartel, clínica y casas de aldea ya se recorren sin pantalla de carga, con muebles compartidos (src/world/blueprints.js). Falta: comprobar todas las puertas, interior del barco varado, y decidir si hace falta otro sistema de interiores (choca con la construcción libre y la red por trozos) (2026-12-14: puertas revisadas y barca varada con interior, src/three/places3d.js) — 2026-12-16.1: casas de vecinos, aldeas, farero y majada amuebladas del todo y su gente duerme y come dentro (src/world/rooms.js, src/roomsettle.js); molino y faro quedan sin planta baja pisable
 
 ## FASE 3 — Supervivencia y economía
@@ -137,7 +134,6 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
   - [x] Ropa que se desgasta, abriga menos y se repara (ya existe: src/clothing.js, src/body.js)
   - [x] La ropa se lava (hecho 2026-12-14: src/laundry.js; en lavabo, río o lago)
 - [ ] Mapa de papel como objeto
-  - [ ] Sin mapa no hay mapa ni minimapa (choca con ruta, blips, HUD mínimo y pistas: decidir qué se queda)
   - [x] El mapa no marca tu posición (hecho 2026-12-14: mapa de papel, src/papermap.js)
   - [x] Brújula (ya existe: src/ui/compass.js tira de rumbo). El objeto brújula apunta a casa: falta una que apunte al norte
 
@@ -221,7 +217,6 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · 🟡 a medias (se dice qué falta).
 
 ## FASE 7 — Gran salto
 
-- [ ] Renderizador WebGPU (subir three a r167 o más; reescribir los parches GLSL)
 - [ ] Materiales realistas 🟡 — PBR con texturas foto *(programado y apagado, ?materiales=1: aún cuesta demasiado y salen manchas en el yeso)*
 - [x] Sombras (ya existe: src/three/sunshadow.js, src/three/contact3d.js). Falta ajuste de calidad
 - [x] Reflejos 🟡 — el agua refleja el cielo (2026-12-14: cubo de reflejos cerca del jugador para agua, cristales y metal, src/three/reflect3d.js) — 2026-12-15.11: espejo plano de lagos y charcos en Alta y Ultra (src/three/mirror3d.js)
