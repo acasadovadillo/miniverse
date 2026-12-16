@@ -70,6 +70,8 @@ export async function runServer() {
   }
   if (!world) world = await stored(log, live);
   if (!world || restoring) return;
+  // (wherever it came from: whoever ran it, GitHub, this computer or a restored copy. Nothing is opened, so nothing is saved over it)
+  if (!emptyShared(world) && !openShared(world)) { log('El mundo guardado es el de antes de la Tierra: este juego todavía no lo puede abrir. No se abre ni se guarda nada encima.'); return; }
   live.extraShared = unknownShared(world.shared);   // (lo de una versión más nueva: se vuelve a guardar tal cual)
   game.start({ ...(world.shared || {}), player: { name: 'Servidor', look: { ...DEFAULT_LOOK }, x: SPAWN.x, y: SPAWN.y, inside: false, view: 'back' }, gamemode: 'spectator' }, new Map(world.deltas || []));
   live.join(null, 'host');
@@ -130,7 +132,6 @@ async function stored(log, live) {
       const remote = await Profile.loadWorld();
       const w = [local, remote].filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0];
       if (!w) log('Todavía no hay mundo guardado: empieza uno nuevo.');
-      else if (!emptyShared(w) && !openShared(w)) { log('El mundo guardado es el de antes de la Tierra: este juego todavía no lo puede abrir. No se abre ni se guarda nada encima.'); return null; }
       return w || { deltas: [], shared: {} };
     } catch (e) {
       if (e.wrongKey && restored) return useRestored(e.message.replace(/\.$/, ''));
