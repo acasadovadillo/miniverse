@@ -409,3 +409,16 @@ Lista de cada archivo usado (la escribe `tools/mh_pack.py` en cada pasada; los h
 <!-- mh_pack:end -->
 
 El pelo y las barbas del creador nuevo (plan CR, P4: `assets/mh/hair.bin.gz` y `assets/mh/hair-strands.png`) son **nuestros, CC0**: las tarjetas los hace `tools/mh_hair.py` en Blender en segundo plano, sobre la malla base de MakeHuman de arriba (solo se lee su forma, para atarlas a ella), y la textura de hebras la dibuja el mismo script con números. No se usa ninguna malla ni textura de pelo de MakeHuman ni de MPFB.
+
+## Mapa de la Tierra
+
+El planeta del juego es una réplica de la Tierra hecha con datos de dominio público, descargados el 2026-12-16. Las capas de cada archivo que usa el mapa se apuntan aquí cuando se hornean las teselas.
+
+| Qué | Archivo original | Autor y enlace | Licencia |
+|---|---|---|---|
+| Alturas y fondo del mar | `ETOPO_2022_v1_60s_N90W180_surface.tif` (60 segundos de arco, superficie del hielo) | NOAA National Centers for Environmental Information, 2022: ETOPO 2022 15 Arc-Second Global Relief Model. https://doi.org/10.25921/fd45-gt74 | CC0 1.0 |
+| Costas, ríos, lagos y hielo | `10m_physical.zip` (Natural Earth, 1:10 m, física) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-physical-vectors/ | Dominio público |
+| Vegetación natural | `NE2_HR_LC.zip` 2.0.0 (Natural Earth II) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/ | Dominio público |
+| Poblaciones | `ne_10m_populated_places.zip` 5.1.2 | Natural Earth. https://www.naturalearthdata.com/downloads/10m-cultural-vectors/ | Dominio público |
+
+Condiciones de Natural Earth: https://www.naturalearthdata.com/about/terms-of-use/
