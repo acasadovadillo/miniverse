@@ -25,6 +25,18 @@ export function terrace(h, x, y) {
   return t >= 1 ? h : q.z + (h - q.z) * t * t * (3 - 2 * t);
 }
 
+// The outcrop of the cave nearest the village, put by hand: the plain is wide and the rock of the real hills starts some 6 km off. A hump
+// of limestone with a steep side to the south, where the mouth is (sites.js). How much of it there is at (x, y), from 0 to 1 (rock: the
+// bare rock round it too), and how high it is
+export const CRAG = { x: -1495.5, y: -359.5, h: 6.5 };
+export function cragAt(x, y, rock = false) {
+  const ex = Math.abs(x - CRAG.x), n = CRAG.y - y;
+  if (ex > 46 || n > 66 || n < -14) return 0;
+  const wob = 1.6 * Math.sin(x * 0.31 + 1) + 1.1 * Math.sin(x * 0.83), s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (rock) return s(-12, -5, n) * (1 - s(24, 40, Math.hypot(ex, Math.max(0, n - 16) * 0.9) + wob));
+  return s(0.2, 6.6, n + (ex > 2.5 ? wob * Math.min(1, (ex - 2.5) / 4) : 0) - ex * ex * 0.008) * (1 - s(8, 42, Math.hypot(ex, Math.max(0, n - 12) * 0.85) + wob));
+}
+
 // ---------- the roads ----------
 // Each as it is kept: [end, end, the points, the bridges, the stretches that are not there]. An end: the number of a hamlet, or the id
 // of another node (roads.js: 'home', a landmark's). Points: two letters a number (base 90, from '#' on, without the backslash), half metres from the
