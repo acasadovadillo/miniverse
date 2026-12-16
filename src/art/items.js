@@ -399,6 +399,18 @@ const ARMOR_DRAW = {
   grebas(R, g, c) { R(3, 2, 10, 3, c.b); R(3, 5, 4, 10, c.b); R(9, 5, 4, 10, c.b); R(3, 2, 10, 1, c.d); R(4, 6, 1, 7, c.l); R(10, 6, 1, 7, c.l); R(3, 9, 4, 1, c.d); R(9, 9, 4, 1, c.d); },
   botas(R, g, c) { R(3, 4, 4, 7, c.b); R(3, 10, 6, 4, c.b); R(9, 4, 4, 7, c.d); R(9, 10, 6, 4, c.d); R(4, 5, 1, 4, c.l); R(3, 13, 6, 1, '#2a2420'); R(9, 13, 6, 1, '#2a2420'); },
 };
+// The feasts' costumes (costumes.js): a sheet with two holes, a sacking face under a straw hat, a pointed hat, a cape with
+// its collar up and its lining, a headscarf and a patch, a skull, a fox's mask and a carved pumpkin
+Object.assign(WEAR_DRAW, {
+  costume_ghost(R, g, c) { poly(g, [[8, 1], [11, 3], [12, 8], [15, 15], [11, 14], [8, 15], [5, 14], [1, 15], [4, 8], [5, 3]], c.b); R(6, 5, 1, 2, '#1c1816'); R(9, 5, 1, 2, '#1c1816'); R(5, 9, 1, 5, c.d); R(10, 9, 1, 5, c.d); },
+  costume_scarecrow(R, g, c) { R(5, 5, 6, 6, '#a98a5a'); ellipse(g, 8, 5, 7, 2, '#c9a95c'); R(5, 1, 6, 4, '#c9a95c'); R(5, 3, 6, 1, '#5a3a24'); R(6, 7, 1, 1, '#1c1816'); R(9, 7, 1, 1, '#1c1816'); R(6, 9, 4, 1, '#2e2218'); poly(g, [[3, 11], [13, 11], [15, 15], [1, 15]], c.b); R(9, 12, 3, 2, '#5a6a72'); },
+  costume_witch(R, g, c) { poly(g, [[8, 9], [5, 9], [8, 2], [12, 1], [10, 4], [11, 9]], '#221f27'); R(5, 8, 6, 1, '#574668'); ellipse(g, 8, 10, 7, 2, '#221f27'); poly(g, [[4, 12], [12, 12], [14, 15], [2, 15]], c.b); },
+  costume_vampire(R, g, c) { poly(g, [[3, 1], [6, 4], [10, 4], [13, 1], [13, 5], [15, 15], [1, 15], [3, 5]], '#17151a'); poly(g, [[6, 5], [10, 5], [12, 14], [4, 14]], c.b); R(7, 5, 2, 9, '#e6e0d4'); R(6, 5, 1, 9, c.d); },
+  costume_pirate(R, g, c) { ellipse(g, 8, 6, 6, 5, c.b); R(2, 6, 12, 2, c.d); R(4, 3, 1, 1, '#e8dcc4'); R(8, 2, 1, 1, '#e8dcc4'); R(11, 4, 1, 1, '#e8dcc4'); R(13, 7, 2, 5, c.b); R(3, 10, 9, 1, '#1c191a'); ellipse(g, 9, 11, 3, 2, '#1c191a'); },
+  costume_skeleton(R, g, c) { ellipse(g, 8, 6, 6, 5, c.b); R(5, 10, 6, 4, c.b); ellipse(g, 6, 7, 1.6, 1.8, '#1a1512'); ellipse(g, 10, 7, 1.6, 1.8, '#1a1512'); R(7, 9, 2, 2, '#1a1512'); for (const x of [6, 8, 10]) R(x, 12, 1, 2, c.d); },
+  costume_animal(R, g, c) { poly(g, [[2, 1], [6, 5], [10, 5], [14, 1], [13, 9], [8, 15], [3, 9]], c.b); poly(g, [[3, 9], [7, 11], [8, 14]], '#e6d8bc'); poly(g, [[13, 9], [9, 11], [8, 14]], '#e6d8bc'); R(5, 7, 2, 1, '#1c1614'); R(9, 7, 2, 1, '#1c1614'); R(7, 13, 2, 2, '#1c1614'); },
+  costume_pumpkin(R, g, c) { ellipse(g, 8, 9, 7, 6, c.b); R(7, 1, 2, 3, '#6f6b3c'); R(5, 4, 1, 11, c.d); R(10, 4, 1, 11, c.d); poly(g, [[4, 9], [7, 9], [6, 6]], '#2a1a0c'); poly(g, [[9, 9], [12, 9], [10, 6]], '#2a1a0c'); R(4, 11, 8, 2, '#2a1a0c'); R(6, 11, 1, 1, c.b); R(9, 12, 1, 1, c.b); },
+});
 for (const [id, def] of Object.entries(ITEMS)) if (def.armor) WEAR_DRAW[id] = ARMOR_DRAW[def.piece];
 
 

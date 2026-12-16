@@ -572,6 +572,8 @@ export class Neighbors {
     if (looked) return looked;
     const rm = g.remarks?.forTalk(id);
     if (rm?.text) return rm.text;
+    const own = g.costumes?.lineOf(id);   // (a feast's day: of their own costume)
+    if (own) return own;
     const rc = this.recall(id);
     if (rc) return rc;
     const nw = g.gossip?.opener(id);

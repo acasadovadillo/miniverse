@@ -47,8 +47,10 @@ export const REMARKS = [
   'underdressed', 'overdressed', 'fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept', 'roof_worn',
   'smelly', 'accident',   // (S5, hygiene.js)
   'coughing',   // (cold.js)
+  // (dressed up, costumes.js: each costume its own lines on a feast's day; and any of them on another day)
+  'costume_ghost', 'costume_scarecrow', 'costume_witch', 'costume_vampire', 'costume_pirate', 'costume_skeleton', 'costume_animal', 'costume_pumpkin', 'costume_late',
 ];
-export const GOOD_REMARKS = new Set(['fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept']);
+export const GOOD_REMARKS = new Set(['fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept', 'costume_ghost', 'costume_scarecrow', 'costume_witch', 'costume_vampire', 'costume_pirate', 'costume_skeleton', 'costume_animal', 'costume_pumpkin']);
 export const RECALLS = ['gift_loved', 'gift_hated', 'insult', 'take_seen', 'helped', 'knock_night', 'project', 'wish_kept', 'walked_off', 'rumour_found',
   'hunt_young', 'hunt_mother', 'hunt_swan', 'hunt_waste', 'hunt_clean', 'helped_site'];   // (the hunter's code: Paco's, huntcode.js)
 
@@ -122,6 +124,7 @@ export class Remarks {
     out.length = 0;
     if (this.off || Profile.server || !g.player || !B?.counts || typeof B.conditions !== 'function') return out;
     const body = B.conditions(this._body);
+    g.costumes?.conditions(body);
     g.wear?.conditions(body);   // (the house somebody built near here: wear.js)
     for (const c of body) if (GOOD_REMARKS.has(c)) out.push(c);   // (Body already puts them first: kept in case it stops)
     for (const c of body) if (!GOOD_REMARKS.has(c)) out.push(c);
