@@ -432,7 +432,7 @@ function pieces(o, season, out, owner, y = 0) {
     push('twig', { p: [x, y + 0.25, z], s: [1.2, 0.5, 1.2] });
     const look = tree === 'pine' && VEG ? pineLook({ kind: tree, x, y: z }) : 'fir';
     if (look !== 'fir') {   // (a seedling of the Mediterranean ones: a few tufts of young needles on their stem, bluish)
-      for (let i = 0; i < 6; i++) { dv.set(Math.cos(rot + i * 2.4), 0.5, Math.sin(rot + i * 2.4)).normalize(); euler.setFromQuaternion(qa.setFromUnitVectors(ZV, dv)); push('cardNeedle', { p: [x + dv.x * 0.07, y + 0.22 + i * 0.07, z + dv.z * 0.07], s: 0.32 - i * 0.025, r: [euler.x, euler.y, euler.z], c: darker(look === 'stone' ? '#6d8468' : '#7d8e5c', 1.4) }); }
+      for (let i = 0; i < 6; i++) { dv.set(Math.cos(rot + i * 2.4), 0.5, Math.sin(rot + i * 2.4)).normalize(); euler.setFromQuaternion(qa.setFromUnitVectors(ZV, dv)); push('cardNeedle', { p: [x + dv.x * 0.07, y + 0.22 + i * 0.07, z + dv.z * 0.07], s: 0.32 - i * 0.025, r: [euler.x, euler.y, euler.z], c: darker(look === 'stone' ? '#5f7a52' : '#75874f', 1.05) }); }
     } else if (tree === 'pine') push('cone', { p: [x, y + 0.55, z], s: [0.22, 0.32, 0.22], c: PINE[0] });
     else for (let i = 0; i < 3; i++) push('lump', { p: [x + (i - 1) * 0.08, y + 0.5 + (i % 2) * 0.08, z], s: 0.12, c: HOJAS[season === 3 ? 1 : season].c[i] });
   }
