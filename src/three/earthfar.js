@@ -10,7 +10,7 @@ import { B, BIOMES, lookSeason } from '../world/biomes.js';
 import { rgbOf } from '../util.js';
 
 const R0 = 50, FAR = 40000, RINGS = 98, SECTORS = 360, STEP = Math.pow(FAR / R0, 1 / (RINGS - 1));   // (metres; a ring every 7 %)
-const MOVE = 90, SLICE_MS = 1.2, EARTH_R = 6371000;   // (metres walked before it is made again, ms a frame for it, and the planet's radius: the far sea sinks)
+const MOVE = 90, LOST = 1200, SLICE_MS = 1.2, EARTH_R = 6371000;   // (metres walked before it is made again, ms a frame for it, and the planet's radius: the far sea sinks)
 // (the colour of each biome from far: its ground, and over it the crowns of its trees)
 const CROWNS = rgbOf('#4c5a35'), COVER = { [B.FOREST]: 0.6, [B.PINES]: 0.6, [B.MEADOW]: 0.14, [B.ROCKY]: 0.12 }, seen = new Map();
 const farLand = (b, s) => { const k = b * 4 + s; if (!seen.has(k)) { const p = seasonalPalette(b, BIOMES[b], s), t = (COVER[b] || 0) * (s === 3 ? 0.6 : 1); seen.set(k, [0, 1, 2].map(i => (p[0][i] + p[1][i]) / 2 * (1 - t) + CROWNS[i] * t)); } return seen.get(k); };
@@ -66,8 +66,11 @@ export class FarEarth {
     this.U.sun.value.copy(V.sun.color).multiplyScalar(V.sun.intensity);
     this.U.hemiC.value.copy(V.hemi.color).multiplyScalar(V.hemi.intensity); this.U.hemiS.value.copy(V.hemi.groundColor).multiplyScalar(V.hemi.intensity);
     this.U.clear.value = CLEAR * (1 - 0.93 * Math.min(1, wet));
+    // (after a jump, a coach trip or a game opened far off, what there is is of somewhere else and shows gaps: made anew at once; and at a car's pace, sooner)
+    const off = this.at ? Math.hypot(p.x - this.at.x, p.y - this.at.y) : Infinity;
+    if (this.job && Math.hypot(p.x - this.job.x, p.y - this.job.y) > LOST) this.job = null;
     if (!this.job && (!this.at || Math.hypot(p.x - this.at.x, p.y - this.at.y) > MOVE || this.at.season !== gen.season)) this.job = { x: p.x, y: p.y, season: gen.season, k: 0, h: new Float32Array(RINGS * SECTORS), P: new Float32Array(RINGS * SECTORS * 3), C: new Float32Array(RINGS * SECTORS * 3), S: new Float32Array(RINGS * SECTORS), O: new Float32Array(RINGS * SECTORS * 2) };
-    if (this.job) this.work(gen, this.at ? SLICE_MS : 12);
+    if (this.job) this.work(gen, off > LOST ? 12 : off > MOVE * 3 ? SLICE_MS * 2.5 : SLICE_MS);
   }
   work(gen, ms) {
     const J = this.job, t0 = performance.now(), n = RINGS * SECTORS, sea = this.c;
