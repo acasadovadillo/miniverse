@@ -387,10 +387,14 @@ export const Profile = {
   async keepBefore(what, save, deltas) {
     const who = me;
     if (!who) throw new Error('no account');
-    const key = beforeKey(who, what, save.savedAt || 0);
-    if (await openBefore(who, key).catch(() => null)) { sendBefore(who); return key; }
-    const rec = { format: 'miniverse-before-earth', version: 1, what, save, deltas: [...deltas] };
-    await db.put('vaults', { bytes: await seal(who.key, who.salt, rec), savedAt: save.savedAt || 0, what, at: Date.now() }, key);
+    const rec = { format: 'miniverse-before-earth', version: 1, what, save, deltas: [...deltas] }, said = JSON.stringify([save, rec.deltas]);
+    // (another game saved at the very same moment, or with no date, is not this one: the next number is its)
+    let at = save.savedAt || 0, key = beforeKey(who, what, at);
+    for (let row; (row = await db.get('vaults', key).catch(() => null))?.bytes; key = beforeKey(who, what, ++at)) {
+      const had = await openBefore(who, key).catch(() => null);
+      if (had && JSON.stringify([had.save, had.deltas]) === said) { sendBefore(who); return key; }
+    }
+    await db.put('vaults', { bytes: await seal(who.key, who.salt, rec), savedAt: at, what, at: Date.now() }, key);
     const back = await openBefore(who, key);
     if (JSON.stringify(back.save) !== JSON.stringify(save) || JSON.stringify(back.deltas) !== JSON.stringify(rec.deltas)) throw new Error('the copy does not read back');
     sendBefore(who);
@@ -401,15 +405,19 @@ export const Profile = {
   async openBefore(key) { const r = await openBefore(me, key); return { save: r.save, deltas: new Map(r.deltas) }; },
   // The shared world, the same, sealed with the world's key (backup: the server's, that keeps it in backups/ too)
   async keepWorldBefore(world, backup = null) {
-    const who = me, k = await worldKey, key = beforeKey(who, 'world', world.savedAt || 0);
+    const who = me, k = await worldKey, said = JSON.stringify(world);
     if (!who || !k) throw new Error('no world key');
-    const had = await db.get('vaults', key).catch(() => null);
-    let bytes = had?.bytes && new Uint8Array(had.bytes);
-    if (!bytes || !(await openWorld(k, bytes).catch(() => null))) {
+    // (one received from whoever ran it has no date: another world already kept under this number is not this one, the next is its)
+    let at = world.savedAt || 0, key = beforeKey(who, 'world', at), bytes = null;
+    for (let row; !bytes && (row = await db.get('vaults', key).catch(() => null))?.bytes;) {
+      const had = new Uint8Array(row.bytes), w = await openWorld(k, had).catch(() => null);
+      if (w && JSON.stringify(w) === said) bytes = had; else key = beforeKey(who, 'world', ++at);
+    }
+    if (!bytes) {
       bytes = await sealWorld(k, world);
-      await db.put('vaults', { bytes, savedAt: world.savedAt || 0, what: 'world', at: Date.now() }, key);
+      await db.put('vaults', { bytes, savedAt: at, what: 'world', at: Date.now() }, key);
       const row = await db.get('vaults', key);
-      if (JSON.stringify(await openWorld(k, new Uint8Array(row.bytes))) !== JSON.stringify(world)) throw new Error('the copy does not read back');
+      if (JSON.stringify(await openWorld(k, new Uint8Array(row.bytes))) !== said) throw new Error('the copy does not read back');
     }
     backup?.(bytes);
     sendBefore(who);

@@ -8013,7 +8013,7 @@
   "world.failed.newer": "This game was saved by a newer version of Miniverse. Reload the page to get it.",
   "world.news.title": "The world is now the Earth",
   "world.news.text": "Miniverse is now the real Earth, at its real size. Your house, all you built and all you own are where they were; the land beyond is new, and so is the map.",
-  "world.news.player": "The place where you were is under the sea now, so you are back home.",
+  "world.news.player": "Where you were standing is not the same place any more, so you are back home.",
   "world.news.moved": "{n, plural, one {One thing of yours that was far away (a boat, a vehicle, an animal…) is} other {# things of yours that were far away (boats, vehicles, animals…) are}} now beside the village or on the nearest beach.",
   "world.news.copy": "A copy of your game as it was is kept in Single player › Load game.",
   "world.news.ok": "Got it",

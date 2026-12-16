@@ -45,7 +45,7 @@ export function toEarth(save0, deltas0, { land = null } = {}) {
 }
 
 function bring(save, deltas, land) {
-  const report = { boats: 0, vehicles: 0, animals: 0, things: 0, marks: 0, player: false, chunks: 0, patches: 0, places: 0 };
+  const report = { boats: 0, vehicles: 0, animals: 0, things: 0, marks: 0, rowed: 0, player: false, chunks: 0, patches: 0, places: 0 };
   const foreign = save.seed !== undefined && save.seed !== OLD_SEED;   // (a game of a world older still: its nature was another)
   const chunks = [];
   for (const [k, d] of deltas) if (KEY.test(k) && isMap(d)) { const [cx, cy] = k.split(',').map(Number); chunks.push({ k, cx, cy, d, built: built(d) }); }
@@ -66,10 +66,10 @@ function bring(save, deltas, land) {
     if (seen.has(key)) return seen.get(key);
     let out = null;
     const kind = kindOf(P.k[key]);
-    if (kind && kind !== '-') { const q = legacy.place(cx, cy, kind); out = { key, box: boxOf(q), legacy: true, x: q.x, y: q.y }; }
+    if (kind && kind !== '-') { const q = legacy.place(cx, cy, kind); out = { key, box: boxOf(q), legacy: true, x: q.x, y: q.y, id: q.id }; }
     else if (kind !== '-') {
       const s = S.at(cx, cy), h = S.hitos?.get(key);
-      if (s && (READY.has(s.kind) || (LATER.has(s.kind) && P.s[key] !== '-')) && !nearFrozen(s, P.k, legacy)) out = { key, box: newBox(s), site: s, x: s.x, y: s.y };
+      if (s && (READY.has(s.kind) || (LATER.has(s.kind) && P.s[key] !== '-')) && !nearFrozen(s, P.k, legacy)) out = { key, box: newBox(s), site: s, x: s.x, y: s.y, id: s.id };
       else if (h?.site) out = { key, box: [h.site.x - 14, h.site.y - 14, h.site.x + 14, h.site.y + 14], x: h.site.x, y: h.site.y };
     }
     seen.set(key, out);
@@ -101,6 +101,10 @@ function bring(save, deltas, land) {
     for (const [k, q] of Object.entries(v)) { if (NOT_REFS.has(k)) continue; if (PLACE.test(k)) walk(k, depth); walk(q, depth + 1); }
   };
   walk(save, 0);
+  // (a cave or a mine with something left in it, 'u:k<its id>_<level>': there is no other way back to it)
+  const caves = new Set();
+  for (const [k, d] of deltas) { const m = /^u:[km](\d+)_/.exec(k); if (m && isMap(d) && full(d.placed)) caves.add(+m[1]); }
+  if (caves.size) for (const k of Array.isArray(save.found) ? save.found : []) { const p = KEY.test(k) && placeAt(...k.split(',').map(Number)); if (p && caves.has(p.id)) keep(p); }
   if (Array.isArray(save.worldSpawn)) point(save.worldSpawn[0], save.worldSpawn[1]);
   if (Array.isArray(p0.spawn)) point(p0.spawn[0], p0.spawn[1]);
   // (the plots: the sold ones and those with a house on them keep their land; the rest out in the country are looked for again)
@@ -204,16 +208,22 @@ function bring(save, deltas, land) {
 
   // ---------- the player ----------
   const bed = Array.isArray(p0.spawn) && num(p0.spawn[0]) && num(p0.spawn[1]) && weightAt(p0.spawn[0], p0.spawn[1]) >= SETTLED ? [p0.spawn[0], p0.spawn[1]] : [SPAWN.x, SPAWN.y];
-  const settle = p => {
+  const settle = (p, own) => {
     if (!isMap(p) || p.inside || !num(p.x) || !num(p.y)) return;
     const wet = u(p.x, p.y) > 0;
     if (weightAt(p.x, p.y) >= SETTLED && (!p.boat || wet)) return;
     if (p.boat ? wet : sound(p.x, p.y)) return;
+    // (the boat being rowed is in no chunk, unless it has a record there, crew.js: it is moored with the others)
+    if (p.boat && own && ![...deltas.values()].some(d => isMap(d?.boats) && Object.values(d.boats).some(b => p.br && b?.[7] === p.br))) {
+      const q = sea.next(), kind = typeof p.bk === 'string' ? p.bk : '';
+      (chunkAt(...q).boats ||= {})[`${Math.round(q[0] * 10)}_${Math.round(q[1] * 10)}`] = [q[0], q[1], 0, ...(kind ? [0, 0, kind, ...(kind === 'motor' ? [num(p.bf) ? p.bf : 0] : [])] : [])];
+      report.boats++; report.rowed = 1;
+    }
     [p.x, p.y] = bed; p.boat = false;
     for (const f of ['br', 'bw', 'bk', 'bf']) delete p[f];
     report.player = true;
   };
-  settle(save.player); settle(save.livePos);
+  settle(save.player, true); settle(save.livePos);
 
   // ---------- what was known of the old land ----------
   const centre = k => { const [cx, cy] = String(k).split(',').map(Number); return num(cx) && num(cy) && ownAt((cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK); };

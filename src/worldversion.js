@@ -55,6 +55,7 @@ export function countOf(deltas) {
 const said = v => JSON.stringify(v, (k, q) => (q && q.id === 'treasure_map' ? { id: q.id, n: q.n } : q));
 function check(a, b) {
   const p = countOf(a.deltas), q = countOf(b.deltas);
+  if (b.report?.rowed) p.boats = (p.boats || 0) + b.report.rowed;   // (the one its player was rowing, moored now)
   for (const f of COUNT) if ((p[f] || 0) !== (q[f] || 0)) throw new Error(`${f}: ${p[f] || 0} → ${q[f] || 0}`);
   for (const f of SAME) if (said(a.save[f]) !== said(b.save[f])) throw new Error(f);
   if ((a.save.animals || []).length !== (b.save.animals || []).length) throw new Error('animals');

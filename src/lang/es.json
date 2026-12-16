@@ -8523,7 +8523,7 @@
   "world.failed.newer": "Esta partida la guardó una versión más nueva de Miniverse. Recarga la página para tenerla.",
   "world.news.title": "El mundo ahora es la Tierra",
   "world.news.text": "Miniverse es ahora la Tierra de verdad, a tamaño real. Tu casa, todo lo que has construido y todo lo tuyo sigue donde estaba; la tierra de más allá es nueva, y el mapa también.",
-  "world.news.player": "El sitio donde estabas ahora está bajo el mar, así que has vuelto a casa.",
+  "world.news.player": "El sitio donde estabas ya no es el mismo, así que has vuelto a casa.",
   "world.news.moved": "{n, plural, one {Una cosa tuya que estaba lejos (una barca, un vehículo, un animal…) está} other {# cosas tuyas que estaban lejos (barcas, vehículos, animales…) están}} ahora junto al pueblo o en la playa más cercana.",
   "world.news.copy": "Hay una copia de tu partida tal como era en Individual › Cargar partida.",
   "world.news.ok": "Entendido",
