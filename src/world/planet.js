@@ -3,6 +3,11 @@
 // planeta (180° más allá), andando hacia el sur. Mide W casillas de vuelta y H de polo a polo; el pueblo está a 40°
 // de latitud norte, en la longitud 0. Las x van de -W/2 a W/2 (la costura, en las antípodas del pueblo) y las y,
 // del polo norte (NORTH) al sur (SOUTH). Cada planeta es un mundo con su propio archivo; este es el primero.
+// Where the map of the Earth comes from (the full list, layer by layer: assets/LICENCIAS.md, «Mapa de la Tierra»):
+//   heights and sea floor: ETOPO 2022, 60 arc-seconds, ice surface. NOAA National Centers for Environmental Information,
+//     2022. https://doi.org/10.25921/fd45-gt74 (CC0 1.0)
+//   coasts, rivers, lakes, ice, plant cover (Natural Earth II) and towns: Natural Earth, https://www.naturalearthdata.com
+//     (public domain)
 import { vnoise, smoothstep } from '../util.js';
 
 export const PLANET = { id: 'miniverse', name: 'Miniverse', W: 65536, H: 32768, homeLat: 40 };
