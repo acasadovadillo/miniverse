@@ -158,10 +158,12 @@ function strandGeo() {
 }
 // The sun through the leaves: those that face away from it let some through, yellower, and more when one looks towards it. (Part of
 // the leaves' programs, not another one; the far trees, impostor.js, have it too, or they would go darker on that side.) The
-// leaves take no shadow, so there is nothing to hide here
+// leaves take no shadow, so there is nothing to hide here. Their glint, cut down: lit on both sides by the outer one's normal, a leaf
+// seen from behind shone at the sharpest angle, and against a low sun the edge of every crown went beige
 export const LEAF_LIGHT = `#if NUM_DIR_LIGHTS > 0
     { vec3 lfD = directionalLights[0].direction; float lfB = max(0.3 - dot(normal, lfD), 0.0), lfV = max(dot(-geometryViewDir, lfD), 0.0);
-      reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.12, 1.16, 0.6) * (0.34 * lfB + 0.6 * lfV * lfV * lfV * lfV) * 0.3183; }
+      reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.12, 1.16, 0.6) * (0.34 * lfB + 0.6 * lfV * lfV * lfV * lfV) * 0.3183;
+      reflectedLight.directSpecular *= 0.1; }
   #endif`;
 // Las tarjetas de hojas se ven por las dos caras con la luz de la de fuera (si no, las de espaldas salen negras)
 function oneSided(m) {
@@ -542,10 +544,10 @@ function fir(o, season, push, x, z, y, r, rot) {
   const { k, H, th } = pineDims(o, y), snowy = o.kind === 'snowPine' || season === 3, n = 62, lo = y + th * 0.9, hi = H - th * 0.9 - 0.42 * k;
   roots(push, 'trunk', x, z, y, r, rot, 0.95 * k);
   push('trunk', { p: [x, y + H * 0.41, z], s: [0.9 * k, H * 0.84, 0.9 * k], r: [0, rot, 0] });
-  for (const [a, b, w] of [[0.02, 0.5, 1.9], [0.44, 0.86, 0.95]]) push('trunk', { p: [x, lo + hi * (a + b) / 2, z], s: [w * k, hi * (b - a), w * k], r: [0, rot, 0], c: new THREE.Color().setRGB(0.5, 0.62, 0.36) });
+  for (const [a, b, w] of [[0.02, 0.5, 1.7], [0.44, 0.82, 0.62]]) push('trunk', { p: [x, lo + hi * (a + b) / 2, z], s: [w * k, hi * (b - a), w * k], r: [0, rot, 0], c: new THREE.Color().setRGB(0.72, 1.02, 0.56) });
   for (let s = 0; s < n + 3; s++) {
-    const tip = s >= n, t = tip ? 1 : 1 - (1 - s / n) ** 0.92, w = (1.1 * (1 - t) ** 0.88 + 0.22) * k;
-    const a = rot + (tip ? s * 2.094 : s * 2.4) + (r(1200 + s) - 0.5) * 0.6, L = w * (tip ? 0.95 : 0.82 + r(1300 + s) * 0.38), pitch = tip ? -1.15 : 0.3 - 0.66 * t + (r(1400 + s) - 0.5) * 0.4, W = L * (tip ? 0.6 : 0.92 + r(1500 + s) * 0.24) + 0.2 * k;
+    const tip = s >= n, t = tip ? 0.985 : 1 - (1 - s / n) ** 1.06, w = (1.1 * (1 - t) ** 0.88 + 0.22) * k;
+    const a = rot + (tip ? s * 2.094 : s * 2.4) + (r(1200 + s) - 0.5) * 0.6, L = w * (tip ? 0.95 : 0.82 + r(1300 + s) * 0.38), pitch = tip ? -1.15 : 0.34 - 0.22 * t + (r(1400 + s) - 0.5) * 0.4, W = L * (tip ? 0.6 : 0.92 + r(1500 + s) * 0.24 + 0.25 * t) + 0.2 * k;   // (towards the top they droop too and are wider: level, seen from below or from the side they were thin shelves round a dark pole)
     qa.setFromAxisAngle(UP, a); qb.setFromAxisAngle(XV, pitch); qa.multiply(qb); qb.setFromAxisAngle(ZV, (r(1600 + s) - 0.5) * 0.5); qa.multiply(qb); euler.setFromQuaternion(qa);
     const it = { p: [x, lo + hi * t + (r(1700 + s) - 0.5) * 0.14 * k, z], s: [W, L, L], r: [euler.x, euler.y, euler.z] };
     push('cardBough', { ...it, c: darker(PINE[Math.floor(r(1800 + s) * PINE.length)], (1.35 + 0.35 * t) * (0.78 + r(1900 + s) * 0.44)) });

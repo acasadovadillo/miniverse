@@ -1,5 +1,6 @@
-// The surface of what is built (ROADMAP «Materiales realistas», ?materiales=0: the photo of each material as it comes, as
-// before): what one sees at 1 to 3 m in plaster, boards, stone, tiles, thatch, floors, cloth and metal, so that a wall no
+// The surface of what is built (ROADMAP «Materiales realistas»). OFF unless ?materiales=1 (2026-12-16: side by side the gain is small
+// and, drawn by software, a frame full of walls takes 12 to 60 % longer even without relief; with it off, the photo of each material
+// as it comes, as before): what one sees at 1 to 3 m in plaster, boards, stone, tiles, thatch, floors, cloth and metal, so that a wall no
 // longer shows its picture repeating. All of it is in the shader the materials already had: the same programs, with a
 // little more in them, and each material its own numbers in uniforms (no new variant: a level of quality, the rain and the
 // kind of material are uniforms too). One small picture of noise (the wear's, wear3d.js) and no others. What it does:
@@ -14,11 +15,11 @@
 // (ao3d.js, aBakeAO.y). What carries none (doors, things in the hand, vehicles) is drawn by its own shape, so that nothing
 // slides over it as it moves. A material takes its kind from its picture (textures.js: userData.surf) or from mat({ surf }).
 import * as THREE from 'three';
-import { apagada } from '../opciones.js';
+import { opcion } from '../opciones.js';
 import { AO_ON } from './ao3d.js';
 import { wearNoise } from './wear3d.js';
 
-export const SURF_ON = !apagada('materiales');
+export const SURF_ON = opcion('materiales') === '1';
 // Set by engine.js each frame: wet, how soaked the world is (0..1); q, the quality: 1 with relief, 0 without, -1 the least
 export const SURF = { wet: { value: 0 }, q: { value: 0 } };
 
