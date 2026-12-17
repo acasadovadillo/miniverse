@@ -55,6 +55,7 @@ const trimKey = (S, tx, ty, region) => { const i = PAINT_ON ? trimIndex(S.trimAt
 const paintOf = S => (x, y) => wallPaint(S, x, y);
 
 const NEAR = 3;          // trozos alrededor del de la cámara con todo
+const FLOWER_NEAR = 9;   // (m, as seen with a 30° view: the flowers' heads whole up to here)
 const NB = 2;            // la naturaleza y la cubierta del suelo van en bloques de NB × NB trozos (menos mallas)
 const GROUND_R = 3;      // trozos alrededor con matas de hierba (cada trozo, su malla)
 const COVER_R = 2;       // … con la cubierta del suelo (juncos, piedrecitas, setas), por bloque
@@ -514,6 +515,11 @@ export class World3D {
     cam.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const p = cam.position, lods = tuftLods(), R2 = (FADE[1] * kf) ** 2;
+    // (the wild flowers, by blocks: whole near the camera, in few triangles from FLOWER_NEAR on; a little of slack, not to go to and fro)
+    for (const b of this.nature.values()) if (b.nat?.flowers.length) {
+      const w = NB * CHUNK, dx = Math.max(b.bx * w - p.x, 0, p.x - (b.bx + 1) * w), dz = Math.max(b.by * w - p.z, 0, p.z - (b.by + 1) * w), far = Math.hypot(dx, dz) * k > FLOWER_NEAR + (b.nat.far ? -1 : 1);
+      if (far !== !!b.nat.far) { b.nat.far = far; for (const [im, g, g2] of b.nat.flowers) im.geometry = far ? g2 : g; }
+    }
     for (const b of this.nature.values()) for (const pc of b.tufts.values()) {
       const B = pc.box, im = pc.tufts;
       if (!im) continue;

@@ -1284,16 +1284,28 @@ export class View3D {
     if (this.first || wet) { peopleOn(false); this.drawAo(); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
+    const back = mats.length ? this.onlyPlayer() : null;
     this.scene.overrideMaterial = SILHOUETTE;
     if (mats.length) r.render(this.scene, this.camera);
     this.scene.overrideMaterial = null;
     for (const m of mats) { m.colorWrite = true; m.depthWrite = true; }
     if (mats.length) r.render(this.scene, this.camera);
+    back?.();
     peopleOn(false);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
     this.drawAo();
     this.drawBloom();
     this.drawOutline();
+  }
+  // The two passes of the player alone go over nothing else: each one walked the whole scene (over a thousand objects in the open
+  // country), twice, for a body. The rest is out of sight for them (the lights stay: they are part of each program), and no matrix is
+  // worked out again, as the world's pass has just done it. Returns what puts it all back
+  onlyPlayer() {
+    const S = this.scene, was = [], auto = S.matrixWorldAutoUpdate, body = this.actors.player?.obj;
+    let o = body;
+    while (o && o !== S) { const up = o.parent; if (!up) break; for (const c of up.children) if (c !== o && c.visible && !c.isLight) { c.visible = false; was.push(c); } o = up; }
+    S.matrixWorldAutoUpdate = false;
+    return () => { for (const c of was) c.visible = true; S.matrixWorldAutoUpdate = auto; };
   }
   // The screen-space occlusion (three/ssao.js; Ultra's aoMode 'screen', GFX.ao), multiplied over the finished frame before the
   // bloom: made the first time it is wanted and freed when it is switched off, never with ?ao=0, ?opcionesmenu=0, ?q=low or on phones

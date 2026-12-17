@@ -11,7 +11,7 @@ import { ihash, vnoise } from '../util.js';
 import { tonos, SUELO_V2, HOJAS, SAUCE } from '../arte.js';
 import { macroOf, MAC_K, grassKeep } from '../world/ground.js';
 import { climate, wetness } from '../world/biomes.js';
-import { FLOWER_GEO, FLOWER_COLORS } from './flowers3d.js';
+import { FLOWER_GEO, FLOWER_FAR, FLOWER_COLORS } from './flowers3d.js';
 import { ageOf, broadDims, pineDims, pineLook, palmDims, cactusK, torParts } from '../world/treedims.js';
 import { injectContact, contactKey, LITTER } from './contact3d.js';
 import { underOf, UNDER, FERN, BRAMBLE, SAPLING, HERB, REED, STICK, LEAVES } from '../world/undergrowth.js';
@@ -841,7 +841,7 @@ function flower2(o, season, push, x, z, y, r) {
 const CARD_DEPTH = {};
 // Mallas de un trozo a partir de sus objetos de la naturaleza. shadows: si dan sombra (lo cercano)
 export function buildNatureChunk(objs, season, groundY, shadows = true) {
-  const M = mats(), out = {}, owners = new Map(), group = new THREE.Group();
+  const M = mats(), out = {}, owners = new Map(), group = new THREE.Group(), flowers = [];
   for (const o of objs) { const owner = o.key; pieces(o, season, out, owner, groundY(o.x, o.y)); }
   const spec = {
     trunk: [GEO.trunk, M.bark], trunkC: [GEO.trunk, M.barkC], pear: [GEO.pear, M.solid], cherry: [GEO.cherry, M.solid], lump: [GEO.lump, M.leaf], cone: [GEO.cone, M.leaf], snow: [GEO.lump, M.snow],
@@ -863,9 +863,10 @@ export function buildNatureChunk(objs, season, groundY, shadows = true) {
     im.userData.mat = m;   // (su material de siempre: el fundido lo cambia un momento por una copia, ver nearFadeSet)
     im.userData.base = list.map((it, i) => { const mm = new THREE.Matrix4(); im.getMatrixAt(i, mm); return mm; });
     list.forEach((it, i) => { if (!owners.has(it.owner)) owners.set(it.owner, []); owners.get(it.owner).push([im, i, type]); });   // (the type: the outline skips the flat leaf cards)
+    if (FLOWER_PART.has(type)) flowers.push([im, geo, FLOWER_FAR()[type]]);
     group.add(im);
   }
-  return { group, owners };
+  return { group, owners, flowers };
 }
 // El fundido entre el árbol de cerca y el lejano (World3D): mientras un bloque de naturaleza aparece o se va, sus mallas
 // usan copias de los materiales que dejan sin pintar parte de los píxeles, con un tramado fijo en la pantalla (DITHER,
@@ -1283,6 +1284,7 @@ export const TUFT_LOD = (() => {
 export const GRASS = { lodK: { value: 1 }, center: { value: new THREE.Vector2() }, fade: { value: new THREE.Vector2(38, 47) }, under: { value: new THREE.Vector2(19, 31) } };   // (under: the same for the undergrowth, round the same centre)
 // Las mallas de la mata por nivel de detalle (las tres comparten los mismos búferes)
 export const tuftLods = () => (GROUND ||= groundShapes()).tuft;
+const BLADE_V = 5, BLADE_I = [0, 1, 3, 0, 3, 2, 2, 3, 4];   // (a blade of grass: its corners, two at the foot, two in the bend and its tip, and its three triangles)
 function tuftGeometry() {
   let a = 9001;
   const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
@@ -1298,9 +1300,8 @@ function tuftGeometry() {
     const T = [0, 0.55, 1], B = { pos: [], col: [], sway: [], side: [], bx, bz, h };
     for (let k = 0; k < 2; k++) {
       const t0 = T[k], t1 = T[k + 1], a0 = at(t0, -1), b0 = at(t0, 1), a1 = at(t1, -1), b1 = at(t1, 1);
-      const tri = k === 1 ? [a0, b0, a1] : [a0, b0, b1, a0, b1, a1];
-      const ts = k === 1 ? [t0, t0, t1] : [t0, t0, t1, t0, t1, t1];
-      tri.forEach((p, j) => { B.pos.push(p[0], p[1], p[2]); const c = shade(ts[j]); B.col.push(c, c, c); B.sway.push(p[1]); B.side.push(p[3], p[4]); });
+      const put = (p, t) => { B.pos.push(p[0], p[1], p[2]); const c = shade(t); B.col.push(c, c, c); B.sway.push(p[1]); B.side.push(p[3], p[4]); };
+      if (!k) { put(a0, t0); put(b0, t0); put(a1, t1); put(b1, t1); } else put(a1, t1);   // (each corner once: BLADE_V of them, and BLADE_I says the triangles; the card works out 5 corners a blade and not 9)
     }
     blades.push(B);
   }
@@ -1317,14 +1318,16 @@ function tuftGeometry() {
     used[best] = true; order.push(best);
     for (let i = 0; i < TUFT_N; i++) dmin[i] = Math.min(dmin[i], Math.hypot(blades[i].bx - blades[best].bx, blades[i].bz - blades[best].bz));
   }
-  const pos = [], col = [], sway = [], side = [], blade = [];
+  const pos = [], col = [], sway = [], side = [], blade = [], index = [];
   order.forEach((bi, rank) => {
     const B = blades[bi];
+    for (const v of BLADE_I) index.push(rank * BLADE_V + v);
     pos.push(...B.pos); col.push(...B.col); sway.push(...B.sway); side.push(...B.side);
-    for (let v = 0; v < 9; v++) blade.push(rank, B.bx, B.bz, B.h);
+    for (let v = 0; v < BLADE_V; v++) blade.push(rank, B.bx, B.bz, B.h);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));
   g.setAttribute('blade', new THREE.Float32BufferAttribute(blade, 4));   // (su puesto en la lista y su raíz: x, z y alto)
@@ -1345,7 +1348,7 @@ function tuftGeometry() {
     if (!k) return g;
     const l = new THREE.BufferGeometry();
     for (const [name, at] of Object.entries(g.attributes)) l.setAttribute(name, at);
-    l.setDrawRange(0, n * 9);
+    l.setIndex(g.index); l.setDrawRange(0, n * BLADE_I.length);
     l.boundingSphere = g.boundingSphere; l.boundingBox = g.boundingBox;
     return l;
   });
