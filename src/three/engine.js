@@ -138,6 +138,26 @@ const ROOM_EVERY = 250;   // ms (see lightBoxes)
 // third of the frame's JavaScript in the village, most of it waiting on the graphics process. A program keeps what it was given last:
 // the same numbers are not sent to it again. Each program once, as it appears (draw; a look at the list each frame: some come as others go)
 const KEEP_ARRAYS = ['pointRooms', 'directionalShadowMatrix'], keptProgs = new WeakSet();
+// Three's own compileAsync (r160) asks each material's program, every 10 ms, whether the graphics card has made it; if the
+// material was disposed meanwhile (a game left for another while its pieces were still being made) it has no program any more,
+// the check throws outside any promise (an uncaught «reading 'isReady'») and the promise never ends, so what waits on it (the
+// warm-ups' busy marks) waits for ever. The same, with a material that has no program counted as done.
+function safeCompileAsync(renderer) {
+  if (typeof renderer.compile !== 'function' || !renderer.properties || !renderer.extensions) return;
+  const parallel = renderer.extensions.has?.('KHR_parallel_shader_compile') ?? renderer.extensions.get('KHR_parallel_shader_compile') !== null;
+  renderer.compileAsync = function (scene, camera, target = null) {
+    const left = this.compile(scene, camera, target);
+    return new Promise(done => {
+      const check = () => {
+        left.forEach(m => { const p = renderer.properties.get(m)?.currentProgram; if (!p || p.isReady()) left.delete(m); });
+        if (!left.size) return done(scene);
+        setTimeout(check, 10);
+      };
+      if (parallel) check(); else setTimeout(check, 10);
+    });
+  };
+}
+
 function keepArrays(renderer) {
   for (const p of renderer.info.programs || []) {
     if (keptProgs.has(p)) continue;
@@ -220,6 +240,7 @@ const JOLT = { back: 18, rollBack: 14, fov: 20, s: 0.6 };
 export class View3D {
   constructor(canvas) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_Q, stencil: true, powerPreference: 'high-performance' }));
+    safeCompileAsync(r);   // (a material let go while its program is still being made: done, not an error thrown every 10 ms)
     r.msaaOpaque = !LOW_Q;   // (an opaque canvas drawn with MSAA: the people's hair uses alpha-to-coverage only there, three/mh/hair.js hairA2C)
     this.pixelRatio = Math.min(devicePixelRatio, LOW_Q ? 1 : 2);
     r.setPixelRatio(this.pixelRatio);

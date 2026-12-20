@@ -421,7 +421,7 @@ El planeta del juego es una réplica de la Tierra hecha con datos de dominio pú
 | Vegetación natural | `NE2_HR_LC.zip` 2.0.0 (Natural Earth II) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/ | Dominio público |
 | Poblaciones | `ne_10m_populated_places.zip` 5.1.2 | Natural Earth. https://www.naturalearthdata.com/downloads/10m-cultural-vectors/ | Dominio público |
 
-Lo que se usa ya, solo en la prueba (`?tierra=1`):
+Lo que usa el juego:
 
 | Archivo del juego | Qué es | Capas |
 |---|---|---|
@@ -430,6 +430,9 @@ Lo que se usa ya, solo en la prueba (`?tierra=1`):
 | `src/world/earthnames.js` | los nombres del globo | `ne_10m_populated_places` (ciudades: sitio, `name_en`, `name_es`), `ne_10m_geography_regions_polys` y `ne_10m_geography_marine_polys` (nombres de continentes, océanos y mares); los países y el sitio de cada rótulo, a mano |
 | `src/world/earthdata.js` | alturas, fondo del mar y costa alrededor del pueblo | ETOPO 2022; `ne_10m_coastline` |
 | `src/world/riverdata.js` | los ríos: el Mijares y por dónde desagua el relieve | `ne_10m_rivers_europe`; ETOPO 2022 |
+| `src/world/placesdata.js` | las aldeas y los caminos entre ellas | ninguna capa de fuera: los busca `tools/places.mjs` sobre las alturas y los ríos de arriba |
+| `src/world/towns.js` | los nombres y el sitio de las ciudades y pueblos reales cercanos | a mano, con su sitio en cifras redondas; sin copiar ninguna lista ni mapa |
+| `src/world/pines.js` | qué pino crece en cada sitio (carrasco, piñonero o abeto) | ninguna capa de fuera: cifras redondas de dónde viven |
 
 Los colores y las luces del relieve son nuestros.
 
