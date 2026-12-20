@@ -136,13 +136,10 @@ const ROOM_EVERY = 250;   // ms (see lightBoxes)
 // Three sends a uniform array again each time the material changes (its single values it keeps, the arrays not): with a light near,
 // pointRooms (6 lights × LIGHT_BOXES × 2 vec4: 288 numbers) and the sun's shadow matrices went for each of some 260 draws a frame, a
 // third of the frame's JavaScript in the village, most of it waiting on the graphics process. A program keeps what it was given last:
-// the same numbers are not sent to it again. Each program once, as it appears (draw)
+// the same numbers are not sent to it again. Each program once, as it appears (draw; a look at the list each frame: some come as others go)
 const KEEP_ARRAYS = ['pointRooms', 'directionalShadowMatrix'], keptProgs = new WeakSet();
 function keepArrays(renderer) {
-  const list = renderer.info.programs;
-  if (!list || list.length === keepArrays.n) return;
-  keepArrays.n = list.length;
-  for (const p of list) {
+  for (const p of renderer.info.programs || []) {
     if (keptProgs.has(p)) continue;
     keptProgs.add(p);
     const map = p.getUniforms().map;
