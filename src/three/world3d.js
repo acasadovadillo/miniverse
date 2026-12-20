@@ -212,7 +212,7 @@ export class World3D {
   // Under the water: what is above it and far away, hidden (updateGrass shows the tufts again when the camera comes up)
   hideAbove() {
     this.farRoot.visible = false;
-    for (const b of this.nature.values()) for (const pc of b.tufts.values()) if (pc.tufts?.visible) pc.tufts.visible = false;
+    for (const b of this.nature.values()) for (const pc of b.tufts.values()) for (const q of pc.parts) q.im.visible = false;
   }
   // Ha cambiado algo que da sombra y no se mueve: el mapa de sombras repinta lo fijo (now: en este fotograma; si no,
   // cuando le toque, sin pasar de uno de cada dos)
@@ -490,20 +490,19 @@ export class World3D {
   }
   // Las matas de un trozo (i, del 0 al 3 en su bloque): la malla nueva sustituye a la vieja (o a ninguna)
   setTufts(b, piece, sig) {
-    const old = b.tufts.get(piece.i);
-    if (old?.tufts) { b.ground.remove(old.tufts); old.tufts.dispose(); }
-    const pc = { sig, tufts: piece.tufts, box: piece.box, bounds: piece.bounds, lod: 0 };
+    this.dropTufts(b, piece.i);
+    const pc = { sig, parts: piece.parts };   // (parts: its quarters, { im, box, bounds }, nature3d.js buildGround)
     b.tufts.set(piece.i, pc);
-    if (pc.tufts) b.ground.add(pc.tufts);   // (su nivel de detalle lo pone updateGrass, en este mismo fotograma)
+    for (const q of pc.parts) b.ground.add(q.im);   // (su nivel de detalle lo pone updateGrass, en este mismo fotograma)
   }
   dropTufts(b, i) {
     const pc = b.tufts.get(i);
-    if (pc?.tufts) { b.ground.remove(pc.tufts); pc.tufts.dispose(); }   // (InstancedMesh.dispose no suelta la mata: es de todas)
+    for (const q of pc?.parts || []) { b.ground.remove(q.im); q.im.dispose(); }   // (InstancedMesh.dispose no suelta la mata: es de todas)
     b.tufts.delete(i);
   }
   dropCover(b) { if (b.cover) { b.ground.remove(b.cover); b.cover.geometry.dispose(); b.cover = null; } b.coverSig = null; }
   // Cada fotograma (tras updateNature, con la cámara ya puesta): el círculo donde se acaba la hierba, cuánto más pequeño
-  // se ve todo con el FOV de ahora y, por trozo, si se dibuja (fuera del círculo o de la vista, ni se manda: la caja de
+  // se ve todo con el FOV de ahora y, por cuarto de trozo, si se dibuja (fuera del círculo o de la vista, ni se manda: la caja de
   // un trozo recorta mejor que su esfera, que con 16 × 16 casillas y casi nada de alto se sale mucho) y qué malla dibuja
   // (the first blades of each tuft, as many as the shader keeps at its nearest one: tuftBlades). Los cambios de malla no se ven: el
   // sombreador ya ha hundido las hojas que se dejan de dibujar
@@ -520,16 +519,15 @@ export class World3D {
       const w = NB * CHUNK, dx = Math.max(b.bx * w - p.x, 0, p.x - (b.bx + 1) * w), dz = Math.max(b.by * w - p.z, 0, p.z - (b.by + 1) * w), far = Math.hypot(dx, dz) * k > FLOWER_NEAR + (b.nat.far ? -1 : 1);
       if (far !== !!b.nat.far) { b.nat.far = far; for (const [im, g, g2] of b.nat.flowers) im.geometry = far ? g2 : g; }
     }
-    for (const b of this.nature.values()) for (const pc of b.tufts.values()) {
-      const B = pc.box, im = pc.tufts;
-      if (!im) continue;
+    for (const b of this.nature.values()) for (const pc of b.tufts.values()) for (const q of pc.parts) {
+      const B = q.box, im = q.im;
       const hx = Math.max(B.x0 - target.x, 0, target.x - B.x1), hz = Math.max(B.z0 - target.z, 0, target.z - B.z1);
-      if (!(im.visible = hx * hx + hz * hz < R2 && VIEW.intersectsBox(pc.bounds))) continue;
+      if (!(im.visible = hx * hx + hz * hz < R2 && VIEW.intersectsBox(q.bounds))) continue;
       const dx = Math.max(B.x0 - p.x, 0, p.x - B.x1), dy = Math.max(B.y0 - p.y, 0, p.y - B.y1), dz = Math.max(B.z0 - p.z, 0, p.z - B.z1);
-      // (as many blades as the shader leaves standing at the chunk's nearest tuft, by TUFT_STEP: the others would be drawn sunk in their root)
+      // (as many blades as the shader leaves standing at the quarter's nearest tuft, by TUFT_STEP: the others would be drawn sunk in their root)
       const de = Math.hypot(dx, dy, dz) * k * TUFT_LOD.JMIN, u = Math.min(1, Math.max(0, (Math.sqrt(hx * hx + hz * hz) - fx) / (fy - fx))) || 0;
       const n = tuftBlades(de, 1 - u * u * (3 - 2 * u)), s = Math.min(steps.length - 1, Math.max(0, Math.ceil((n + 1) / TUFT_STEP) - 1));
-      if (pc.step !== s) { pc.step = s; im.geometry = steps[s]; const m = (s + 1) * TUFT_STEP; pc.lod = m > TUFT_LOD.N[1] ? 0 : m > TUFT_LOD.N[2] ? 1 : 2; }
+      if (q.step !== s) { q.step = s; im.geometry = steps[s]; const m = (s + 1) * TUFT_STEP; q.lod = m > TUFT_LOD.N[1] ? 0 : m > TUFT_LOD.N[2] ? 1 : 2; }
     }
   }
   // Lo que depende de lo cerca que está: las matas (por trozo, los de anillo ≤ GROUND_R), la cubierta (por bloque, ≤

@@ -951,8 +951,8 @@ const EXTRA_MAX = 0.25, EXTRA_OFF = 0.3;
 const UNDER_K = 0.76;
 // chunks: [[cx, cy, i, matas]], los trozos que se recorren y si se hacen sus matas; cover: si se hace la cubierta (al
 // segar no hace falta: una casilla con hierba solo lleva su mata, así que lo segado no cambia la cubierta). Se hace por
-// pasos: un yield por trozo, con { i, tufts (la malla de sus matas o null), box y bounds (sus cajas, para el nivel de
-// detalle y para recortar) }; al acabar devuelve la cubierta (o null). stub(x, y): si la casilla está segada o comida:
+// pasos: un yield por trozo, con { i, parts: [{ im (the mesh of the tufts of a quarter of it), box and bounds (its boxes, for
+// the detail and for culling) }] }; al acabar devuelve la cubierta (o null). stub(x, y): si la casilla está segada o comida:
 // lleva rastrojo, la misma mata muy corta y más pajiza (así se ve lo segado y lo que han pastado los animales)
 export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = true, stub = null) {
   const s = gen.seed, out = VEG ? { pos: [], col: [], nor: [], uv: [], root: [], idx: [] } : { pos: [], col: [], sway: [] };
@@ -960,10 +960,10 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   const GRASS = [['#5f7a3a', '#6a8442', '#56703a'], ['#56692f', '#5f7336', '#4d6130'], ['#8f7d42', '#9c8a4a', '#86743c'], ['#a4ac9e', '#b2b8ae', '#98a094']][season];
   const A = (GROUND ||= groundShapes()), K = MAC_K[season], M = new THREE.Matrix4(), c = new THREE.Color();
   const REACH = A.tuft[0].userData.reach, TOP = A.tuft[0].userData.top, dens = GFX.grass;   // (dens: the grass setting, settings.js; 1 all)
-  const extra = Math.min(dens - 1, EXTRA_MAX), pad = extra > 0 ? EXTRA_OFF : 0;   // (above 1: the share of tiles with a second tuft)
+  const extra = Math.min(dens - 1, EXTRA_MAX);   // (above 1: the share of tiles with a second tuft)
   for (const [kx, ky, idx, want] of chunks) {
     const X0 = kx * CHUNK, Y0 = ky * CHUNK, tufts = [], U = VEG ? underOf(gen, kx, ky) : null;
-    let wet = false, y0 = Infinity, y1 = -Infinity, lo = Infinity, hi = -Infinity;
+    let wet = false;
     for (let ty = Y0; ty < Y0 + CHUNK; ty++) for (let tx = X0; tx < X0 + CHUNK; tx++) {
       const cx = tx + 0.5, cy = ty + 0.5, tall = gen.grassAt(tx, ty);
       if (tall) {
@@ -984,14 +984,6 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
         // (in the shade of the trees, shorter and paler: it gives way to the leaves and the earth there, terrain.js LITTER_GLSL)
         const dim = U ? Math.min(1, U.shade[(ty - Y0) * CHUNK + tx - X0]) : 0;
         tufts.push([cx, gy, cy, ihash(tx, ty, s + 21) * Math.PI * 2, tall * (1 - 0.45 * dim) * (season === 3 ? 0.6 : 1) * (cut ? STUB_H : 1), sx, sz, GRASS[Math.floor(ihash(tx, ty, s + 22) * 3)], 0.9 + ihash(tx, ty, s + 23) * 0.2, (mac ? mac.dry : 0) + 0.6 * dim, mac ? mac.lush : 0, mac ? mac.v : 1, cut]);
-        // (lo que ocupa: las hojas salen hasta REACH del centro, con lo que se doblan, el viento y lo que se ensanchan de
-        // lejos, y con la cuesta suben o bajan hasta su pendiente por REACH: la fila Y de la matriz de abajo es la cuesta
-        // girada, que mide lo mismo)
-        const S = Math.hypot(sx, sz) * REACH;
-        if (gy < y0) y0 = gy;
-        if (gy > y1) y1 = gy;
-        if (gy - S < lo) lo = gy - S;
-        if (gy + S + tall * TOP > hi) hi = gy + S + tall * TOP;
         // (more grass, 'lots': some tiles get a second, smaller tuft off their centre, the same every time; at most EXTRA_MAX
         // of them, and never off the tile)
         if (extra > 0 && ihash(tx, ty, s + 26) < extra) {
@@ -999,10 +991,6 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
           if (ey > -0.05) {
             const h2 = tall * (season === 3 ? 0.6 : 1) * (cut ? STUB_H : 1) * 0.75;
             tufts.push([ex, ey, ez, ihash(tx, ty, s + 28) * Math.PI * 2, h2, sx, sz, GRASS[Math.floor(ihash(tx, ty, s + 29) * 3)], 0.88 + ihash(tx, ty, s + 23) * 0.2, mac ? mac.dry : 0, mac ? mac.lush : 0, mac ? mac.v : 1, cut]);
-            if (ey < y0) y0 = ey;
-            if (ey > y1) y1 = ey;
-            if (ey - S < lo) lo = ey - S;
-            if (ey + S + tall * TOP > hi) hi = ey + S + tall * TOP;
           }
         }
         continue;
@@ -1028,10 +1016,16 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
       if (Math.hypot(groundY(p.x + 0.5, p.y) - groundY(p.x - 0.5, p.y), groundY(p.x, p.y + 0.5) - groundY(p.x, p.y - 0.5)) > 0.6) continue;
       plant(out, p, gy, season, groundY);
     }
-    let im = null;
-    if (tufts.length) {
-      im = new THREE.InstancedMesh(A.tuft[0], A.tuftMat, tufts.length);
-      tufts.forEach(([x, y, z, rot, h, sx, sz, color, light, dry, lush, v, cut], i) => {
+    // (in quarters of the chunk, each its own mesh: what is out of sight or far is drawn with fewer blades by quarter, not by
+    // chunk, World3D.updateGrass. box, the one of its tufts' centres, which is what the shader looks at for the detail; bounds, the
+    // one of all that is drawn, for culling)
+    const parts = [];
+    if (tufts.length) for (let q = 0; q < 4; q++) {
+      const list = tufts.filter(t => (t[0] - X0 >= CHUNK / 2) + 2 * (t[2] - Y0 >= CHUNK / 2) === q);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(A.tuft[0], A.tuftMat, list.length), box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity };
+      let lo = Infinity, hi = -Infinity;
+      list.forEach(([x, y, z, rot, h, sx, sz, color, light, dry, lush, v, cut], i) => {
         // girada, con su altura y su anchura, y con la cuesta: cada punto sube lo que sube el suelo bajo él (las hojas, de pie)
         const co = Math.cos(rot), sn = Math.sin(rot), w = 1;
         M.set(co * w, 0, sn * w, x, sx * co * w - sz * sn * w, h, sx * sn * w + sz * co * w, y, -sn * w, 0, co * w, z, 0, 0, 0, 1);
@@ -1040,20 +1034,20 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
         if (season < 3) c.lerp(TUFT_DRY[season], dry * K[0] * 0.7).lerp(TUFT_LUSH[season], lush * K[1] * 0.6);
         if (cut) c.lerp(STUB_C, 0.55).multiplyScalar(0.92);   // (el rastrojo, pajizo: lo cortado se seca)
         im.setColorAt(i, c.multiplyScalar(light * (1 + (v - 1) * K[2])));
+        // (lo que ocupa: las hojas salen hasta REACH del centro, con lo que se doblan, el viento y lo que se ensanchan de lejos, y con la
+        // cuesta suben o bajan hasta su pendiente por REACH: la fila Y de la matriz es la cuesta girada, que mide lo mismo)
+        const S = Math.hypot(sx, sz) * REACH;
+        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.z0 = Math.min(box.z0, z); box.z1 = Math.max(box.z1, z); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
+        lo = Math.min(lo, y - S); hi = Math.max(hi, y + S + h * TOP);
       });
       im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
       im.receiveShadow = true;
       im.computeBoundingSphere();
       im.frustumCulled = false;   // (lo recorta World3D.updateGrass con su caja, más ajustada que la esfera)
       if (REFL) im.layers.set(3);   // (seen by the main camera, which sees every layer, but not by the reflections' cube: reflect3d.js)
+      parts.push({ im, box, bounds: new THREE.Box3(new THREE.Vector3(box.x0 - REACH, lo - 0.05, box.z0 - REACH), new THREE.Vector3(box.x1 + REACH, hi + 0.05, box.z1 + REACH)) });
     }
-    // (box, la de los centros de las matas, que es lo que mira el sombreador para el nivel de detalle; bounds, la de todo
-    // lo que se dibuja, para recortar)
-    yield {
-      i: idx, tufts: im,
-      box: { x0: X0 + 0.5, x1: X0 + CHUNK - 0.5, z0: Y0 + 0.5, z1: Y0 + CHUNK - 0.5, y0: im ? y0 : 0, y1: im ? y1 : 0 },
-      bounds: im ? new THREE.Box3(new THREE.Vector3(X0 + 0.5 - REACH - pad, lo - 0.05, Y0 + 0.5 - REACH - pad), new THREE.Vector3(X0 + CHUNK - 0.5 + REACH + pad, hi + 0.05, Y0 + CHUNK - 0.5 + REACH + pad)) : null,
-    };
+    yield { i: idx, parts };
   }
   if (!cover || !out.pos.length) return null;
   const geo = new THREE.BufferGeometry();
