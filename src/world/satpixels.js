@@ -10,10 +10,11 @@
 // opts: gone (the keys of what was felled or cut there: not drawn), clear ([[x0, y0, x1, y1]…]: no trees inside), paint (the
 // chunk's paint, already made: it is drawn over)
 import { CHUNK, RES } from './gen.js';
-import { B, BIOMES } from './biomes.js';
+import { B, BIOMES, lookSeason } from './biomes.js';
 import * as village from './village.js';
+import { riverShows } from './rivers.js';
 import { PX, paintPixels } from './ground.js';
-import { canopyOf } from './treedims.js';
+import { canopyOf, pineLook } from './treedims.js';
 import { seasonalPalette } from '../art/seasons.js';
 import { ihash, rgbOf } from '../util.js';
 import { PAL, HOJAS, SAUCE } from '../arte.js';
@@ -33,7 +34,7 @@ const soft = c => { const m = (c[0] + c[1] + c[2]) / 3; return c.map(v => (v + (
 const same = (...c) => Array(4).fill(c.map(rgbOf)), leaves = [0, 1, 2].map(i => HOJAS[i].c.map(c => soft(rgbOf(c))));
 const CROWN = {
   oak: [...leaves, null], fruit: [...leaves, null], pear: [...leaves, null], cherry: [...leaves, null], bush: [...leaves, [rgbOf('#858c84')]], swampTree: [0, 1, 2].map(i => SAUCE[i].c.map(c => soft(rgbOf(c)))).concat([null]),
-  pine: same(PAL.follaje.pino, '#475a45', '#3a4c3d'), snowPine: [same('#5d6f5f')[0], same('#4f6250')[0], same('#5d6f5f')[0], same('#a9b5b4', '#97a5a3')[0]],
+  pine: same(PAL.follaje.pino, '#475a45', '#3a4c3d'), aleppo: same('#66744a', '#5d6c45', '#6d794e'), stone: same('#4f6140', '#566846', '#49593c'), snowPine: [same('#5d6f5f')[0], same('#4f6250')[0], same('#5d6f5f')[0], same('#a9b5b4', '#97a5a3')[0]],
   palm: same('#6f7f49', '#78884f'), cactus: same('#5f7350'), boulder: same('#8d8a82', '#7f7c74'), snowBoulder: same('#c9cfd1'),
 };
 const TWIG = rgbOf('#6a5c4c'), SMALL = { bush: 0.5, cactus: 0.5, boulder: 0.75, snowBoulder: 0.65 };
@@ -108,14 +109,14 @@ function treesOf(gen, cx, cy) {
   const T = (gen.satTrees ||= new Map()), k = `${cx},${cy}`, hit = T.get(k);
   if (hit) return hit;
   const out = [];
-  for (const o of gen.content(cx, cy, false).objects) { const r = canopyOf(o) || SMALL[o.kind]; if (r && CROWN[o.kind]) out.push([o.x - cx * CHUNK, o.y - cy * CHUNK, r, o.kind, o.key, ihash(Math.floor(o.x), Math.floor(o.y), 41)]); }
+  for (const o of gen.content(cx, cy, false).objects) { const r = canopyOf(o) || SMALL[o.kind]; const kind = o.kind === 'pine' && pineLook(o) !== 'fir' ? o.pine : o.kind; if (r && CROWN[kind]) out.push([o.x - cx * CHUNK, o.y - cy * CHUNK, r, kind, o.key, ihash(Math.floor(o.x), Math.floor(o.y), 41)]); }
   T.set(k, out);
   if (T.size > TREES_MAX) T.delete(T.keys().next().value);
   return out;
 }
 
-export function satPixels(gen, cx, cy, season, { gone = null, clear = null, paint = null } = {}) {
-  const N = SAT_N, f = gen.field(cx, cy), d = paint || paintPixels(gen, cx, cy, season, f), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), step = RES / SAT_PX;
+export function satPixels(gen, cx, cy, year, { gone = null, clear = null, paint = null } = {}) {
+  const N = SAT_N, f = gen.field(cx, cy), season = lookSeason(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK), d = paint || paintPixels(gen, cx, cy, year, f), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), step = RES / SAT_PX;
   const x0 = cx * CHUNK, y0 = cy * CHUNK;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const o = (j * N + i) * 4, s = Math.min(f.n - 1, Math.round(j * step)) * f.n + Math.min(f.n - 1, Math.round(i * step)), w = f.wet[s];
@@ -162,10 +163,10 @@ function disc(d, N, x, y, r, fn) {
   }
 }
 
-export function thumbPixels(gen, cx, cy, season) {
+export function thumbPixels(gen, cx, cy, year) {
   const N = CHUNK, f = gen.field(cx, cy), hill = shadeGrid(gen, cx, cy), near = gen.nearVillage(cx, cy), road = gen.roads?.mask(cx, cy) || null, d = new Uint8ClampedArray(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const s = (j * RES + RES / 2) * f.n + i * RES + RES / 2, b = f.biome[s], info = BIOMES[b], pal = seasonalPalette(b, info, season), k = ss(0.3, 0.75, f.patch[s]), wood = WOOD[b] || 0;
+    const season = lookSeason(year, cx * CHUNK + i, cy * CHUNK + j), s = (j * RES + RES / 2) * f.n + i * RES + RES / 2, b = f.biome[s], info = BIOMES[b], pal = seasonalPalette(b, info, season), k = ss(0.3, 0.75, f.patch[s]), wood = WOOD[b] || 0;
     const w = f.wet[s], o = (j * N + i) * 4, x = cx * CHUNK + i + 0.5, y = cy * CHUNK + j + 0.5, crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG;
     let c0 = pal[0][0] * (1 - k) + pal[1][0] * k, c1 = pal[0][1] * (1 - k) + pal[1][1] * k, c2 = pal[0][2] * (1 - k) + pal[1][2] * k;
     if (w > 0) {
@@ -193,7 +194,7 @@ export function thumbPixels(gen, cx, cy, season) {
 // map (ui/mapall.js): from the generator's biomes and heights alone, a point per px, with no chunk worked out. Beyond the poles it is
 // see-through. A generator: it stops every few rows (the worker has other things to do), and gives the pixels at the end
 const FAR_ROWS = 4, FAR_STEEP = 2.5;        // (rows between two stops; how much steeper the land looks where a px is wide: else it would look flat)
-export function* farPixels(gen, x0, y0, stride, n, season) {
+export function* farPixels(gen, x0, y0, stride, n, year) {
   // (a little off the middle of the tiles: points on them, gen.biomeAt would remember one by one)
   const at = k => (k + 0.5) * stride + 0.3, m = n + 2, h = new Float32Array(m * m), d = new Uint8ClampedArray(n * n * 4), V = village.BOUNDS;
   const town = x0 < V.x1 && x0 + n * stride > V.x0 && y0 < V.y1 && y0 + n * stride > V.y0, steep = stride > 4 ? FAR_STEEP : 1, SEA = -2.6;
@@ -208,11 +209,11 @@ export function* farPixels(gen, x0, y0, stride, n, season) {
     if (y >= NORTH && y < SOUTH) for (let i = 0; i < n; i++) {
       const x = wrapX(x0 + at(i)), q = (j + 1) * m + i + 1, o = (j * n + i) * 4, inside = town && village.inBounds(x, y);
       let c0, c1, c2;
-      if (h[q] < 0 && !inside) {
+      if ((h[q] < 0 || riverShows(x, y, at(1) - at(0))) && !inside) {
         const t = ss(-0.2, SEA, h[q]) * 0.75 + ss(SEA, SEA - 9, h[q]) * 0.25;
         c0 = WATER_IN[0] + (WATER_OUT[0] - WATER_IN[0]) * t; c1 = WATER_IN[1] + (WATER_OUT[1] - WATER_IN[1]) * t; c2 = WATER_IN[2] + (WATER_OUT[2] - WATER_IN[2]) * t;
       } else {
-        const b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season), k = ihash(Math.floor(x), Math.floor(y), 45) * 0.6, wood = WOOD[b] || 0;
+        const season = lookSeason(year, x, y), b = gen.biomeAt(x, y), pal = seasonalPalette(b, BIOMES[b], season), k = ihash(Math.floor(x), Math.floor(y), 45) * 0.6, wood = WOOD[b] || 0;
         c0 = pal[0][0] * (1 - k) + pal[1][0] * k; c1 = pal[0][1] * (1 - k) + pal[1][1] * k; c2 = pal[0][2] * (1 - k) + pal[1][2] * k;
         if (wood) {
           const crown = CROWN[b === B.PINES ? 'pine' : b === B.SNOW ? 'snowPine' : 'oak'][season]?.[0] || TWIG, a = wood * (0.7 + 0.6 * ihash(Math.floor(x), Math.floor(y), 44));
@@ -251,7 +252,8 @@ export function satHeights(gen, { x0, y0, s, n, mx, my, mw, mh, seen }) {
 // and its shape (0: round, 1: a cone, 2: low). gone and clear: as in satPixels
 export const TREE = 6;
 const CONE = new Set(['pine', 'snowPine']), LOW = new Set(['bush', 'boulder', 'snowBoulder']);
-export function satTrees(gen, cx, cy, season, { gone = null, clear = null } = {}) {
+export function satTrees(gen, cx, cy, year, { gone = null, clear = null } = {}) {
+  const season = lookSeason(year, (cx + 0.5) * CHUNK, (cy + 0.5) * CHUNK);
   const out = [], x0 = cx * CHUNK, y0 = cy * CHUNK;
   for (const [x, y, r, kind, key, h] of treesOf(gen, cx, cy)) {
     if (gone?.has(key) || clear?.some(b => x + x0 > b[0] && x + x0 < b[2] && y + y0 > b[1] && y + y0 < b[3])) continue;

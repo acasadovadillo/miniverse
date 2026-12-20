@@ -16,7 +16,7 @@
 import { ITEMS, FISH, itemNoun } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { WATER_Y } from './world/biomes.js';
-import { wrapIndex, wrapX, nearX, latOf, lonOf } from './world/planet.js';
+import { wrapIndex, wrapX, nearX, southOf, zoneOf } from './world/planet.js';
 import { seasonOf, madridMs } from './time.js';
 import { ihash } from './util.js';
 import { CLAIMS } from './claims.js';
@@ -28,6 +28,7 @@ import { HOLD_X } from './input.js';
 import { reportFault } from './faults.js';
 import { t, getLang } from './i18n.js';
 import * as FW from './fishwater.js';
+import { waterY, rayWater } from './world/rivers.js';
 
 export const FULL = 3, FULL_H = 8, MAX = 4;        // catches a trap holds, the real hours the best of them takes to fill, traps out per player
 export const REACH = 2.3, MIN_DEPTH = 0.3;       // tiles (as far as E reaches the buoy: game.js AIM_REACH); metres of water it needs
@@ -59,7 +60,7 @@ export function waterAt(w, tx, ty) {
 // The season and the local hour at a tile, at a moment of the world's clock (T: time.js; its shift goes along)
 function moment(T, tx, ty, ms) {
   const now = T.now - Date.now() + ms, season = seasonOf(Math.floor(now / DAY)).season;
-  return { season: latOf(ty) < 0 ? (season + 2) % 4 : season, hour: ((((now % DAY) / HOUR + lonOf(tx) / 15) % 24) + 24) % 24 };
+  return { season: southOf(tx, ty) ? (season + 2) % 4 : season, hour: ((((now % DAY) / HOUR + zoneOf(tx, ty)) % 24) + 24) % 24 };
 }
 // How readily a species goes into a trap with that bait, at its best hour and season
 const pull = (f, id, W, bait) => (f.water.includes(W.water) ? f.base * TRAP_FISH[id][0] * FW.depthK(f.depth, W.depth) * FW.baitK(f, bait) : 0);
@@ -226,8 +227,9 @@ export class Traps {
     const g = this.game, m = g.mouse;
     if (m?.in && g.view3d?.rayAt) {
       const ray = g.rayNow ? g.rayNow() : g.view3d.rayAt(m.x, m.y);
-      if (!ray || !(ray.d[1] < -1e-3) || !(ray.o[1] > WATER_Y)) return null;
-      const s = (WATER_Y - ray.o[1]) / ray.d[1], tx = Math.floor(ray.o[0] + ray.d[0] * s), ty = Math.floor(ray.o[2] + ray.d[2] * s), r = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
+      const at = ray && rayWater(ray, p.x, p.y);
+      if (!at) return null;
+      const tx = Math.floor(at.x), ty = Math.floor(at.y), r = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
       return r < 8 ? { tx, ty, far: r > REACH } : null;
     }
     const f = p.face;
@@ -293,12 +295,12 @@ export class Traps {
     if (!list.length) return null;
     const out = [], view = this.game.view3d;
     for (const e of list) {
-      const x = nearX(e.x, p.x), b = box(x, e.y, 0.32, 0.32, WATER_Y - 0.12, WATER_Y + 0.34);
+      const lv = waterY(e.x, e.y), x = nearX(e.x, p.x), b = box(x, e.y, 0.32, 0.32, lv - 0.12, lv + 0.34);
       b.abs = true;
       out.push({ kind: 'sys', trap: e.key, box: b, act: () => this.offer(e) });
       // (under water, the creel itself on the bed)
-      if (p.swim && Math.abs((this.game.dive?.diverY(p) ?? WATER_Y) - (WATER_Y - e.depth)) < 2) {
-        const bed = view?.bedY?.(x + e.cx, e.y + e.cy), y0 = Number.isFinite(bed) ? bed : WATER_Y - e.depth, c = box(x + e.cx, e.y + e.cy, 0.34, 0.34, y0, y0 + 0.42);
+      if (p.swim && Math.abs((this.game.dive?.diverY(p) ?? lv) - (lv - e.depth)) < 2) {
+        const bed = view?.bedY?.(x + e.cx, e.y + e.cy), y0 = Number.isFinite(bed) ? bed : lv - e.depth, c = box(x + e.cx, e.y + e.cy, 0.34, 0.34, y0, y0 + 0.42);
         c.abs = true;
         out.push({ kind: 'sys', trap: e.key, creel: true, box: c, act: () => this.offer(e) });
       }

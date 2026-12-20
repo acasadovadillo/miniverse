@@ -25,6 +25,7 @@ import { reliefAt } from './dells.js';
 import { ROOF_CAP } from './world/roof.js';
 import { UP_H } from './world/storey.js';
 import { TOWER } from './world/tower.js';
+import { waterY } from './world/rivers.js';
 
 // As fauna2's SMALL (mode, biomes, hours, max, group, near, gone, fear, creep, r, cry, cryR), and: soar, its speed round
 // the circle (m/s); alt, how high above the ground (m); ring, the circle's radius; reach, how far it sees a rabbit from;
@@ -63,7 +64,7 @@ function call(F, a, p, K, kind, scared, k0 = 0.5) {
   Audio.animal?.(kind, pan, k, scared);
 }
 // The ground (or the water's top) under a point, for an eagle's height (it flies far above what is built; down a dell too)
-const groundOf = (F, x, y) => Math.max((F.world.gen ? reliefAt(F.game, x, y) : 0) || 0, WATER_Y);
+const groundOf = (F, x, y) => Math.max((F.world.gen ? reliefAt(F.game, x, y) : 0) || 0, waterY(x, y));
 
 // ---------- eagles ----------
 const soar = {
@@ -153,7 +154,7 @@ function treeNear(F, x, y, r) {
 function perchOn(a, o) {
   const k = o.kind, R = canopyOf(o) * 0.55;
   let z;
-  if (k === 'pine') z = pineDims(o).H * 0.72;
+  if (k === 'pine') { const d = pineDims(o); z = d.H * (d.look === 'fir' ? 0.72 : 0.84); }
   else if (k === 'palm') z = palmDims(o).H - 0.25;
   else { const d = broadDims(o, 0); z = d.cy + d.Ry * 0.55; }
   const rr = k === 'palm' ? 0.5 : R * (0.6 + Math.random() * 0.4);
@@ -247,7 +248,7 @@ const perch = {
 // Shallow water (a hand or two deep) of a pool, a lake or a river, its shore near; not the sea's
 function wetSpot(F, x, y) {
   const w = F.world, gen = w.gen;
-  if (w.water(x, y) !== 'shallow' || gen.groundAt(x, y) < -0.55) return false;
+  if (w.water(x, y) !== 'shallow' || gen.depthAt(x, y) < -0.55) return false;
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2, lx = wrapX(x + Math.cos(a) * 2), ly = y + Math.sin(a) * 2;
     if (!w.water(lx, ly)) return !!SHORE[gen.biomeAt(lx, ly)];

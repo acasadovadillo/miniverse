@@ -29,6 +29,7 @@ import { collide } from './physics.js';
 import { floorAt } from './entities.js';
 import { Audio } from './audio.js';
 import { Profile } from './accounts.js';
+import { waterY } from './world/rivers.js';
 
 export const DROP_PHYS_ON = !apagada('soltarfisica');
 
@@ -240,7 +241,7 @@ export function adopt(d, rel = 0) {
   const sc = d.scene, z = d.z > 0 ? d.z / OLD_Z : 0, vz = d.vz ? d.vz / OLD_Z : 0;
   launch(d, 0, 0, 0, vz);
   const ph = d.ph;
-  if (z > 0 || vz) { const g = groundAt(sc, d.x, d.y); ph.h = (waterAt(sc, d.x, d.y) ? Math.max(g, WATER_Y) : g) + z; return d; }   // (over water, from its surface, not from the bottom)
+  if (z > 0 || vz) { const g = groundAt(sc, d.x, d.y); ph.h = (waterAt(sc, d.x, d.y) ? Math.max(g, waterY(d.x, d.y)) : g) + z; return d; }   // (over water, from its surface, not from the bottom)
   ph.awake = false; ph.air = false; ph.rel = rel; ph.h = NaN;   // (asleep: its height found on its first frame, step)
   ph.on = rel > 0.02 ? 1 : 0; ph.s = rel; ph.tch = sc?.touches ?? 0; ph.gv = sc?.groundV ?? 0;
   return d;
@@ -253,7 +254,7 @@ export function step(game, d, dt) {
   const ph = d.ph, sc = d.scene;
   if (!Number.isFinite(ph.h)) {   // (once: from the save, or woken from it)
     ph.h = groundAt(sc, d.x, d.y) + ph.rel;
-    if (waterAt(sc, d.x, d.y) && ph.h < WATER_Y + 0.01) ph.on = floats(d.id) && ph.h > WATER_Y - 0.1 ? 2 : 3;
+    const lv = waterY(d.x, d.y); if (waterAt(sc, d.x, d.y) && ph.h < lv + 0.01) ph.on = floats(d.id) && ph.h > lv - 0.1 ? 2 : 3;
   }
   if (!ph.awake && sc?.groundV !== undefined && ph.gv !== sc.groundV) {   // (a dell or a mesa decided round it, scenes.js groundChanged: on the ground as it is now)
     const moved = sc.groundMoved(ph.gv, d.x, d.y, 1);
@@ -293,14 +294,14 @@ export function step(game, d, dt) {
 
 function sub(game, d, ph, sc, dt) {
   ph.px = d.x; ph.py = d.y;
-  const id = d.id, wet = waterAt(sc, d.x, d.y) && ph.h < WATER_Y;
+  const id = d.id, lv = waterY(d.x, d.y), wet = waterAt(sc, d.x, d.y) && ph.h < lv;
   if (wet && !ph.wet) { ph.wet = true; if (ph.vz < -1) game.gather?.splash?.(d.x, d.y, 5, Math.min(1.4, -ph.vz / 4)); }
   if (!wet) ph.wet = false;
   // (in the air or in water: falling, the water slowing it and holding up what floats)
   if (wet) {
     const k = Math.exp(-WATER_DRAG * dt), kv = Math.exp(-WATER_DRAG_V * dt);
     ph.vx *= k; ph.vy *= k;
-    if (floats(id)) ph.vz = ph.vz * kv + ((WATER_Y - FLOAT_IN) - ph.h) * 40 * dt;
+    if (floats(id)) ph.vz = ph.vz * kv + ((lv - FLOAT_IN) - ph.h) * 40 * dt;
     else ph.vz = ph.vz * kv - G * SINK_G * dt;
   } else {
     ph.vz -= G * dt;
@@ -344,9 +345,9 @@ function sub(game, d, ph, sc, dt) {
   }
   ph.air = true;
   // (floating: drifts to a stop and sleeps there)
-  if (wet && floats(id) && Math.abs(ph.h - (WATER_Y - FLOAT_IN)) < 0.03 && Math.abs(ph.vz) < 0.1) {
+  if (wet && floats(id) && Math.abs(ph.h - (lv - FLOAT_IN)) < 0.03 && Math.abs(ph.vz) < 0.1) {
     ph.on = 2; ph.air = false;
-    if (v2 < STOP_V * STOP_V) { if ((ph.rest += dt) > REST_S * 2) { ph.vx = ph.vy = ph.vz = 0; ph.h = WATER_Y - FLOAT_IN; sleep(d, ph, sc); } return; }
+    if (v2 < STOP_V * STOP_V) { if ((ph.rest += dt) > REST_S * 2) { ph.vx = ph.vy = ph.vz = 0; ph.h = lv - FLOAT_IN; sleep(d, ph, sc); } return; }
   }
   ph.rest = 0;
   ph.spin += dt * (wet ? 1 : 7);   // (tumbling in the air)
@@ -446,8 +447,8 @@ function bodyTop(d, ph, h) {
 function settleNow(d, ph, sc, game) {
   const g = groundAt(sc, d.x, d.y);
   refreshCols(sc, ph, d, 1); neighbours(game, d, ph, 1);
-  const s = supportAt(sc, ph.cols, d.x, d.y, Math.max(0, ph.h - g)), wet = waterAt(sc, d.x, d.y) && g + s < WATER_Y;
-  ph.s = s; ph.h = wet && floats(d.id) ? WATER_Y - FLOAT_IN : Math.max(g + s, Math.min(ph.h, bodyTop(d, ph, ph.h)));
+  const s = supportAt(sc, ph.cols, d.x, d.y, Math.max(0, ph.h - g)), wet = waterAt(sc, d.x, d.y) && g + s < waterY(d.x, d.y);
+  ph.s = s; ph.h = wet && floats(d.id) ? waterY(d.x, d.y) - FLOAT_IN : Math.max(g + s, Math.min(ph.h, bodyTop(d, ph, ph.h)));
   ph.on = wet ? (floats(d.id) ? 2 : 3) : ph.h > g + 0.01 ? 1 : 0; ph.s = ph.h - g; ph.air = false;
   sleep(d, ph, sc);
 }

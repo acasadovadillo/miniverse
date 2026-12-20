@@ -2,17 +2,21 @@
 // Todo es determinista: la misma semilla y la misma casilla dan siempre lo mismo.
 import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
-import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, deepOf, shoreOf, reliefOf, WATER_Y } from './biomes.js';
+import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, reliefOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
 import { wrapNoise, wrapIndex } from './planet.js';
+import { keptLand } from './keptland.js';
 
 export const CHUNK = 16;
 // Solo hay un mundo, el mismo para todas las partidas: esta es su semilla
-export const WORLD_SEED = 20261030;
+// (20261030 was the world before the Earth)
+export const WORLD_SEED = 20261216;
 export const RES = 4;   // muestras de clima por casilla (el clima cambia despacio: no hace falta calcularlo por píxel)
 const ROOF = '#c95a3c', PATH = '#c99e66', POND = '#3f8fd0';
 const PATCH = wrapNoise(0.45), THICK = wrapNoise(0.05), PINE_MIX = wrapNoise(0.04);
 // (los trozos se cuentan siempre dentro del planeta: el de la otra punta de la costura es el mismo)
 const own = cx => wrapIndex(cx, CHUNK);
+// The seed of what grows on a tile: this world's, or that of before the Earth where the game keeps the land of then (keptland.js)
+const seedAt = (tx, ty, seed) => { const K = keptLand(); return K && K.own(tx, ty) ? K.seed : seed; };
 
 // Cuánta hierba hay en cada bioma (la parte de sus casillas que la tienen) y a los cuántos días de segarla (o de que se
 // la coman los animales que pastan: ranch.js y wildlife.js) vuelve a salir
@@ -34,7 +38,8 @@ export class WorldGen {
     this.cache = new Map();
     this.biomes = new Map();   // "cx,cy" → los biomas de medias casillas de un trozo ya calculados (255: aún no)
     this.fields = new Map();   // "cx,cy" → field(cx, cy)
-    this.season = 0;   // estación actual (cambia los colores del suelo y de las plantas)
+    this.season = 0;   // the year as the land is painted, the same for all of it: the season and the snow's line (earth.js yearCode); at a place, lookSeason
+    this.here = 0;     // the season as it looks where the player is (time.js), 0 to 3: the plants round them, the sounds
     this.roads = null; this.roadsV = 0;   // the world's roads (roads.js; null: none) and how many times they have changed
   }
 
@@ -57,7 +62,9 @@ export class WorldGen {
   // Lo que se hunde el suelo por el agua en (x, y), seguido (0 en tierra): ver wetness
   depthAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}); return depthOfWet(wetness(c), c, x, y, this.seed); }
   // La altura del suelo en (x, y) sin lo construido: hundido por el agua o, en tierra, el relieve (ver reliefOf)
-  groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return u > 0 ? depthOfWet(u, c, x, y, this.seed) : reliefOf(c, u, x, y, this.seed); }
+  groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return heightOf(c, u, x, y, this.seed); }
+  // The same, but the top of the water where there is some (its level, not its bed): what is built over it stands on that
+  topAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return u > 0 ? c.W : reliefOf(c, u, x, y, this.seed); }
   // Apuntar biomas ya calculados en otro hilo (ground.js: blockHeights): las esquinas (m por lado desde
   // (x0 - 1, z0 - 1)) y los centros (BLOCK por lado desde el bloque)
   seedBiomes(x0, z0, corners, m, centers, w) {
@@ -77,8 +84,8 @@ export class WorldGen {
     const d = GRASS_DENSITY[this.biomeAt(tx + 0.5, ty + 0.5)];
     if (!d) return 0;
     if (this.roads?.onRoad(tx, ty)) return 0;
-    const s = this.seed, patch = 0.7 + vnoise(tx * 0.13, ty * 0.13, s + 11) * 0.6;
-    if (ihash(tx, ty, s + 10) > d * patch * (this.season === 3 ? 0.45 : 1)) return 0;
+    const s = seedAt(tx, ty, this.seed), patch = 0.7 + vnoise(tx * 0.13, ty * 0.13, s + 11) * 0.6;
+    if (ihash(tx, ty, s + 10) > d * patch * (lookSeason(this.season, tx, ty) === 3 ? 0.45 : 1)) return 0;
     return 0.75 + ihash(tx, ty, s + 40) * 0.55;
   }
   nearVillage(cx, cy) {
@@ -98,8 +105,8 @@ export class WorldGen {
     return out;
   }
   computeField(cx, cy) {
-    const s = this.seed, nc = CHUNK + 1, c = {};
-    const K = ['T', 'M', 'C', 'R', 'L', 'K', 'P', 'f', 'Q', 'Tl', 'Ml'], coarse = K.map(() => new Float32Array(nc * nc));
+    const s = this.seed, nc = CHUNK + 1, c = {}, K0 = keptLand();
+    const K = ['T', 'M', 'C', 'R', 'L', 'K', 'P', 'f', 'Q', 'Tl', 'Ml', 'G'], coarse = K.map(() => new Float32Array(nc * nc));
     for (let j = 0, i = 0; j < nc; j++) {
       for (let k = 0; k < nc; k++, i++) {
         climate(cx * CHUNK + k, cy * CHUNK + j, s, c);
@@ -110,7 +117,8 @@ export class WorldGen {
     const wet = new Float32Array(n * n), shore = new Uint8Array(n * n), cw = {};   // (el agua, seguida, y la clase de orilla)
     // (the extra depth of the deep sea and the big lakes, deepOf, for the bed paint; with lake 1 where it is a lake's. Both
     // null in a chunk with nothing deep, which is nearly all of them)
-    let deep = null, lake = null;
+    // gravel: how much of the ground is a river's gravel bed, or null where there is none
+    let deep = null, lake = null, gravel = null;
     for (let j = 0, i = 0; j < n; j++) {
       for (let k = 0; k < n; k++, i++) {
         const fx = k / RES, fy = j / RES, x0 = Math.min(nc - 2, fx | 0), y0 = Math.min(nc - 2, fy | 0), u = fx - x0, w = fy - y0, b = y0 * nc + x0;
@@ -122,9 +130,11 @@ export class WorldGen {
         // bioma se mueve con él (a manchas, no a muestras sueltas: un tramado se vería como un laberinto de casillas)
         const gk = cx * CHUNK * RES + k, gj = cy * CHUNK * RES + j;
         patch[i] = PATCH(gk / RES, gj / RES, s);
+        if (K0) { const k = K0.weight(gk / RES, gj / RES); if (k > 0) patch[i] += (PATCH(gk / RES, gj / RES, K0.seed) - patch[i]) * k; }
         biome[i] = classify(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], (patch[i] - 0.5) * 0.03, v[8], v[9], v[10]);
         for (let q = 0; q < K.length; q++) cw[K[q]] = v[q];
-        wet[i] = wetness(cw); shore[i] = shoreOf(v[0], v[1], v[2]);
+        wet[i] = wetness(cw); shore[i] = shoreOf(v[0], v[1], v[2], v[11]);
+        if (v[11] > 0) (gravel ||= new Float32Array(n * n))[i] = v[11];
         if (wet[i] > 2.5) {
           const e = deepOf(cw, gk / RES, gj / RES, s);
           if (e > 0) {
@@ -134,7 +144,7 @@ export class WorldGen {
         }
       }
     }
-    return { n, biome, patch, wet, shore, deep, lake };
+    return { n, biome, patch, wet, shore, deep, lake, gravel };
   }
 
   // The finds on the sea and lake beds of a chunk, apart from content() (docs/planes/gta/PLAN-D-barras-buceo.md §4.6):
@@ -244,10 +254,12 @@ export class WorldGen {
     // casillas de la celda ocupa (la misma que antes caía el punto suelto, pero ahora centrada).
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty += 2) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx += 2) {
+        const s = seedAt(tx, ty, this.seed);
         const px = tx + (ihash(tx, ty, s + 50) < 0.5 ? 0 : 1), py = ty + (ihash(tx, ty, s + 51) < 0.5 ? 0 : 1);
         const x = px + 0.5, y = py + 0.5;
         if (village.keepClear(x, y)) continue;
         const b = this.biomeAt(x, y), roll = ihash(tx, ty, s + 52) / village.clearing(x, y);
+        { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) k[0] === '=' ? add(k.slice(1), tx, ty, 0.35) : add(k, px, py, 0.35); continue; } }   // (earth.js; = in its row)
         const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // claros dentro de los bosques
         const pineMix = PINE_MIX(x, y, s + 60) > 0.58;
         if (b === B.MEADOW && roll < 0.06) add(ihash(tx, ty, s + 53) < 0.06 ? 'fruit' : pineMix ? 'pine' : 'oak', px, py, 0.35);
@@ -262,10 +274,11 @@ export class WorldGen {
       }
     }
     // Arbustos, matojos y rocas sueltas, solo en casillas que han quedado libres
+    const mixed = !!keptLand(), few = shrubsAt(cx * CHUNK + 8, cy * CHUNK + 8, s);   // (cuántas: ver también earth.js)
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty++) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx++) {
-        const r = ihash(tx, ty, s + 70);
-        if (r > 0.014 || taken.has(`${tx},${ty}`)) continue;
+        const s = seedAt(tx, ty, this.seed), r = ihash(tx, ty, s + 70);
+        if (r > (mixed ? shrubsAt(tx, ty, s) : few) || taken.has(`${tx},${ty}`)) continue;
         const x = tx + 0.5, y = ty + 0.5;
         if (village.keepClear(x, y) || (village.clearing(x, y) < 0.3 && r > 0.006)) continue;
         const b = this.biomeAt(x, y);
@@ -282,6 +295,7 @@ export class WorldGen {
     }
     // Flores, en manchas, en las casillas que siguen libres (también en la hierba del pueblo)
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty++) for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx++) {
+      const s = seedAt(tx, ty, this.seed);
       if (taken.has(`${tx},${ty}`) || vnoise(tx * 0.21, ty * 0.21, s + 7) < 0.64) continue;
       const x = tx + 0.5, y = ty + 0.5, b = this.biomeAt(x, y);
       if ((b !== B.MEADOW && b !== B.FOREST) || ihash(tx, ty, s + 75) > (b === B.MEADOW ? 0.42 : 0.12) || village.keepClear(x, y) || !village.isGrass(x, y) || steep(x, y, 0.55)) continue;

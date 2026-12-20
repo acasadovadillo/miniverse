@@ -18,10 +18,11 @@
 // admin publica en servidor.json, en el repositorio privado, la dirección de su servidor cuando lo abre. El
 // mundo compartido va en mundo.enc, cifrado con esa clave: lo guarda el juego que lo lleva (el primero que
 // entra, sea quien sea), así que se puede jugar en él aunque el admin no esté.
+import { oursSave } from './worldversion.js';
 import { db } from './db.js';
 import { gameData } from './share.js';
 import { GAME_REPO, DATA_REPO, readAccounts, getFile, putFile, deleteFile, canWrite, fileHistory, tokenExpiry } from './github.js';
-import { dataFile, keyFile, toB64, fromB64, newSalt, deriveKey, encryptText, decryptText, unseal, inviteCode, normalizeCode } from './vault.js';
+import { dataFile, keyFile, toB64, fromB64, newSalt, deriveKey, encryptText, decryptText, seal, unseal, inviteCode, normalizeCode } from './vault.js';
 import { WorldKey, keysFile, WORLD_FILE } from './worldkey.js';
 import { makeSlots, indexFile } from './slots.js';
 import { makeLocal } from './chunksave.js';
@@ -123,7 +124,10 @@ async function begin(account, seed = null) {
     me = null;
     throw Object.assign(new Error(t('account.game_damaged', { why: rError.code || 'password' })), { damaged: true });
   }
-  data = [rData, lData, seed].filter(Boolean).sort((a, b) => timeOf(b) - timeOf(a))[0] || emptyData();
+  // (one already on the Earth wins over one of before that an older version of the game went on with elsewhere: a copy of that one is kept)
+  const all = [rData, lData, seed].filter(Boolean).sort((a, b) => (b.save ? oursSave(b.save) : 0) - (a.save ? oursSave(a.save) : 0) || timeOf(b) - timeOf(a));
+  data = all[0] || emptyData();
+  if (data.save && oursSave(data.save)) for (const d of all) if (d.save && !oursSave(d.save) && timeOf(d) > (data.save.fromBefore?.savedAt || 0)) await Profile.keepBefore('account', d.save, d.deltas || []);
   if (broken && brokenAt >= timeOf(data)) tellBroken(broken, data);   // (GitHub's may be newer than what was damaged: then nothing is lost)
   await opened(!rData || timeOf(data) > timeOf(rData));
 }
@@ -138,6 +142,7 @@ async function opened(upload) {
   // La clave del mundo compartido. El admin, además, pone al día las cuentas (pasa a accounts.json las que ya
   // tienen contraseña y da la clave del mundo a quien no la tenga) al entrar y cada pocos minutos
   worldKey = openWorldKey();
+  sendBefore(me);
   clearInterval(chores);
   if (me.admin) { const run = () => Profile.chores().catch(() => {}); run(); chores = setInterval(run, CHORES_EVERY); }
 }
@@ -157,6 +162,24 @@ const openWorldKey = () => {
     return null;
   });
 };
+
+// The copies of before the Earth (Profile.keepBefore): their key here, opening one, and sending to GitHub those not there yet
+const beforeKey = (who, what, savedAt) => `${who?.id}#before-earth:${what}:${savedAt}`;
+async function openBefore(who, key) {
+  const row = await db.get('vaults', key);
+  if (!row?.bytes) throw new Error(t('account.no_copy'));
+  return unseal(new Uint8Array(row.bytes), who.key, who.salt);
+}
+let sending = Promise.resolve();
+const sendBefore = who => (sending = sending.then(async () => {
+  if (!who?.token) return;
+  for (const [key, r] of await db.entries('vaults', `${who.id}#before-earth:`)) {
+    if (r.up || me !== who) continue;
+    const path = `${who.id}-before-earth-${r.what}-${r.savedAt || 0}.enc`;
+    if (!(await getFile(who.token, DATA_REPO, path))) await putFile(who.token, DATA_REPO, path, new Uint8Array(r.bytes), `Copia de antes de la Tierra (${who.name || who.id})`);
+    await db.put('vaults', { ...r, up: true }, key);
+  }
+}).catch(e => console.warn('Copias de antes de la Tierra:', e.message)));
 
 export const Profile = {
   get id() { return me?.id; },
@@ -348,7 +371,7 @@ export const Profile = {
   // Each one, a character with its own world, without the server: [{ id, title, card, savedAt }], the last played first
   singles() { return me && !me.server ? Slots.list() : []; },
   // A new one (a character just made, its world from scratch): its id
-  newSingle(save, { upload = true } = {}) { return Slots.create(save, { upload }); },
+  newSingle(save, o) { return Slots.create(save, o); },   // (o: { upload, deltas, title }, slots.js create)
   // Opens one: { save, deltas } (throws if it cannot)
   openSingle(id) { return Slots.load(id); },
   // Saves the one being played: on this computer always, on GitHub if asked or if it has been a while. { local, remote }
@@ -356,6 +379,49 @@ export const Profile = {
   renameSingle(id, title) { return Slots.rename(id, title); },
   // Removes it here and on GitHub (it cannot be undone from the game)
   removeSingle(id) { return Slots.remove(id); },
+  // ---------- The copies of the games of before the Earth (worldversion.js) ----------
+  // Each game is kept whole, as it was, before it is brought to the Earth: sealed as any other, in this browser ('vaults',
+  // '<account>#before-earth:<what>:<when it was saved>'; what: 'account' or a single-player game's id) and on GitHub
+  // ('<account>-before-earth-<what>-<when>.enc'). Nothing writes over one nor deletes it; LOAD GAME lists them, and one is brought back
+  // as another game (menus.js). Throws if it cannot be kept and read back here. On GitHub: now or at a later login
+  async keepBefore(what, save, deltas) {
+    const who = me;
+    if (!who) throw new Error('no account');
+    const rec = { format: 'miniverse-before-earth', version: 1, what, save, deltas: [...deltas] }, said = JSON.stringify([save, rec.deltas]);
+    // (another game saved at the very same moment, or with no date, is not this one: the next number is its)
+    let at = save.savedAt || 0, key = beforeKey(who, what, at);
+    for (let row; (row = await db.get('vaults', key).catch(() => null))?.bytes; key = beforeKey(who, what, ++at)) {
+      const had = await openBefore(who, key).catch(() => null);
+      if (had && JSON.stringify([had.save, had.deltas]) === said) { sendBefore(who); return key; }
+    }
+    await db.put('vaults', { bytes: await seal(who.key, who.salt, rec), savedAt: at, what, at: Date.now() }, key);
+    const back = await openBefore(who, key);
+    if (JSON.stringify(back.save) !== JSON.stringify(save) || JSON.stringify(back.deltas) !== JSON.stringify(rec.deltas)) throw new Error('the copy does not read back');
+    sendBefore(who);
+    return key;
+  },
+  // [{ key, what, savedAt }], the newest first
+  async beforeCopies() { return me ? (await db.entries('vaults', `${me.id}#before-earth:`)).filter(([, r]) => r?.what !== 'world').map(([key, r]) => ({ key, what: r.what, savedAt: r.savedAt || 0 })).sort((a, b) => b.savedAt - a.savedAt) : []; },
+  async openBefore(key) { const r = await openBefore(me, key); return { save: r.save, deltas: new Map(r.deltas) }; },
+  // The shared world, the same, sealed with the world's key (backup: the server's, that keeps it in backups/ too)
+  async keepWorldBefore(world, backup = null) {
+    const who = me, k = await worldKey, said = JSON.stringify(world);
+    if (!who || !k) throw new Error('no world key');
+    // (one received from whoever ran it has no date: another world already kept under this number is not this one, the next is its)
+    let at = world.savedAt || 0, key = beforeKey(who, 'world', at), bytes = null;
+    for (let row; !bytes && (row = await db.get('vaults', key).catch(() => null))?.bytes;) {
+      const had = new Uint8Array(row.bytes), w = await openWorld(k, had).catch(() => null);
+      if (w && JSON.stringify(w) === said) bytes = had; else key = beforeKey(who, 'world', ++at);
+    }
+    if (!bytes) {
+      bytes = await sealWorld(k, world);
+      await db.put('vaults', { bytes, savedAt: at, what: 'world', at: Date.now() }, key);
+      const row = await db.get('vaults', key);
+      if (JSON.stringify(await openWorld(k, new Uint8Array(row.bytes))) !== said) throw new Error('the copy does not read back');
+    }
+    backup?.(bytes);
+    sendBefore(who);
+  },
   // Devuelve { local, remote } (remote: true si se ha subido, false si falló y null si no tocaba)
   // (the upload goes on in its own queue: the next save here does not wait for it, only whoever asked for this one does)
   persist({ upload = false, whole = false } = {}) {

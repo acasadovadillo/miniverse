@@ -81,6 +81,7 @@ import { BULKY } from './carry-items.js';
 import { GLASS, SHUT, AIRED, OPEN, glassK } from './greenhouse.js';
 import { dressed } from './looks.js';
 import { clothesOf, feelOf, roomFire, TEMP, TEAR, TEAR_RATE, TEAR_TOUGH, tearStage, canTear } from './clothing.js';
+import { waterY } from './world/rivers.js';
 
 export const BODY_V = 1;
 const MAX = 100;
@@ -728,7 +729,7 @@ export class Body {
     if (n.aimFrame === g.frameNo ? n.aimGave : n.aimables(p, sc, box)) return null;
     // (one target per water tile, reused while the cursor stays on it: no garbage per frame; its act reads the point now)
     const c = (this._aim ||= { tx: NaN, ty: NaN, lv: NaN, x: 0, y: 0, out: null });
-    const lv = hit.lv ?? WATER_Y;   // (a dell's pond has its own level: needs.waterAim; the slab is made again if it changes)
+    const lv = hit.lv ?? waterY(hit.x, hit.y);   // (a dell's pond has its own level: needs.waterAim; the slab is made again if it changes)
     c.x = hit.x; c.y = hit.y;
     if (c.tx !== hit.tx || c.ty !== hit.ty || c.lv !== lv) {
       c.tx = hit.tx; c.ty = hit.ty; c.lv = lv;

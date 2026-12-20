@@ -181,7 +181,7 @@ export class Code {
       if (!H.has(cx0 + i, cy0 + j) && ++n % 3 === 0) await new Promise(ok => setTimeout(ok, 0));
       for (const G of H.cell(cx0 + i, cy0 + j)) {
         if (G.kind === 'swan') continue;
-        const md = dayOfYear(ms, G.bed[1]);
+        const md = dayOfYear(ms, G.bed[1], G.bed[0]);
         if (G.kind === 'deer' && winterOn(md) && H.pairOf(G)?.to) continue;
         const k = H.members(G, md, ms).length, P = G.kind === 'deer' && winterOn(md) ? H.winterOf(G) : G, d = distOf(P.feed[0], P.feed[1], CENTER.x, CENTER.y);
         const sc = k * (H.isWary(G, ms) ? 0.25 : 1) * (G.kind === 'deer' ? 1.2 : 1) * (rutOn(md) && G.kind === 'deer' ? 1.3 : 1) / (1 + d / 400);
@@ -278,7 +278,7 @@ export class Code {
   // ---------- the cast antlers ----------
   // (once a second: the ones of the herds round you, this spring, that you have not picked up)
   findSheds(p) {
-    const g = this.game, ms = this.now, md = dayOfYear(ms, p.y), year = new Date(ms).getUTCFullYear();
+    const g = this.game, ms = this.now, md = dayOfYear(ms, p.y, p.x), year = new Date(ms).getUTCFullYear();
     const H = g.scene === g.world && shedsOn(md) && herdsOn() ? g.wildlife?.herdsOf?.() : null, out = [];
     if (this.v.sheds.year !== year) this.v.sheds = { year, cells: [] };
     if (H) H.around(p.x, p.y, 1, G => {

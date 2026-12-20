@@ -37,7 +37,7 @@ import { apagada } from './opciones.js';
 import { t } from './i18n.js';
 import { Audio } from './audio.js';
 import { trailKey } from './wildlife.js';
-import { B, BIOMES } from './world/biomes.js';
+import { B, BIOMES, lookSeason } from './world/biomes.js';
 import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { inBounds, distToPath } from './world/village.js';
 import { wrapX, dxOf, distOf, wrapIndex } from './world/planet.js';
@@ -348,7 +348,7 @@ export class Tracks {
     const tx = Math.floor(x), ty = Math.floor(y), dg = w.digH?.(tx, ty);
     this.X[i] = x; this.Y[i] = y; this.H[i] = h; this.YAW[i] = yaw; this.NX[i] = nx; this.NZ[i] = nz;
     this.BORN[i] = born; this.TTL[i] = ttl; this.SC[i] = sc; this.DG[i] = dg ?? NaN;
-    this.GH[i] = s === S.grass ? (w.gen.grassAt(tx, ty) || 0) * (w.gen.season === 3 ? 0.6 : 1) : 0;
+    this.GH[i] = s === S.grass ? (w.gen.grassAt(tx, ty) || 0) * (lookSeason(w.gen.season, tx, ty) === 3 ? 0.6 : 1) : 0;
     this.KIND[i] = kind; this.SUB[i] = sub; this.SURF[i] = s; this.FL[i] = fl; this.HL[i] = 0;
     this.TR[i] = rec.id; this.SEQ[i] = ++this.seq;
     const ck = chunkKey(Math.floor(x / CHUNK), Math.floor(y / CHUNK));
@@ -436,7 +436,7 @@ export class Tracks {
     const L = w.levelAt(x, y);
     if (L !== null && L !== undefined && L > 0.01) return S.none;   // (a lift: a stone foundation, a raised floor)
     const b = w.gen.biomeAt(x, y);
-    if (snowy(b, w.gen.season)) return S.snow;
+    if (snowy(b, lookSeason(w.gen.season, x, y))) return S.snow;
     if (b === B.ROCKY) return S.none;
     if (b === B.SWAMP || this.nearWater(x, y)) return S.mud;
     if (b === B.BEACH || b === B.DESERT) return S.sand;

@@ -8,6 +8,7 @@
 // §2.7, §4.2; route.js sets map.route): its line and pin, the pins other players shared, toWorld for clicks and spotAt to snap one
 // to a named spot. The screen round it (filters, cursor, card, index, keys) is src/ui/mapscreen.js (map.screen), and the minimap
 // is ui/minimap.js, which uses the pictures, the overlay and the drawing of the route of this file. game.js sets map.game.
+import { TOWNS } from '../world/towns.js';
 import { CHUNK } from '../world/gen.js';
 import { BIOMES, B } from '../world/biomes.js';
 import { HALF, NORTH, SOUTH, nearX, wrapIndex, wrapX } from '../world/planet.js';
@@ -23,12 +24,14 @@ import { sprite } from './mapglyphs.js';
 import { accent } from './skin.js';
 import { Settings } from '../settings.js';
 import { Map3D, MAP3D } from '../three/map3d.js';
-import { Globe3D, GLOBE } from '../three/globe3d.js';
+import { GLOBE } from '../three/globe3d.js';
+import { EarthGlobe } from '../three/earthglobe.js';
 import { surveyRelief } from '../reliefmap.js';
 import { FarTiles } from './mapall.js';
 
 const $ = id => document.getElementById(id);
 export const LADDER = [0.5, 1, 2, 4, 8, 16];      // (px per tile)
+const TOWN_FROM = [0, 0.002, 0.012, 0.03];   // (px per tile from which the names of the real towns show, by how much they matter)
 export const ZOOM_NAMES = ['world', 'wide', 'region', 'area', 'close', 'street'];
 export const SOLID = 3;                            // (the step of the zoom from which it has relief: 4 px per tile)
 const TILT_S = 0.38, TURN_S = 0.35, TURN = Math.PI / 4;   // (s to tilt or flatten the view, and to turn it; a turn)
@@ -101,7 +104,7 @@ export class MapView {
     this.yaw = 0; this.tilt = 0;   // (3D: towards where the top of the screen looks, 0: north, clockwise; 0: straight from above, 1: at a slant)
     this.turning = null; this.tilting = null;
     this.relief = null;          // (the 3D view, three/map3d.js: made the first time it is wanted)
-    this.globe = null;           // (the planet from space, three/globe3d.js: past the widest step with the whole map shown, game.mapAll; made the first time)
+    this.globe = null;           // (the planet from space, three/earthglobe.js: past the widest step; made the first time)
     this.toGlobe = null;         // (asked to go to it: { sx, sy, t0 }, until it is ready)
     this.landing = 0;            // (since when it is back at the flat map's scale, the flat map being painted under it; 0: it is not)
     this.globeAt = 0;            // (its last frame)
@@ -166,7 +169,7 @@ export class MapView {
   get wantsSolid() { return this.canSolid && this.step >= SOLID && !Settings.v.mapFlat; }
   get solid() { return !!this.relief?.on && this.game.mode === 'map'; }   // (is it what is seen now)
   // ---------- the globe ----------
-  get canGlobe() { const G = this.game; return GLOBE && !!G?.mapAll && G.mode === 'map' && G.scene?.kind !== 'grid' && this.tiles.ready && !this.globe?.broken && !G.view3d.prep; }
+  get canGlobe() { const G = this.game; return GLOBE && G?.mode === 'map' && G.scene?.kind !== 'grid' && this.tiles.ready && !this.globe?.broken && !G.view3d.prep; }
   // Is there anything nearer, or farther, than this
   get canIn() { return !!this.globe?.on || this.step < LADDER.length - 1; }
   get canOut() { return this.globe?.on ? this.globe.canOut : this.step > 0 || this.canGlobe; }
@@ -177,7 +180,7 @@ export class MapView {
     if (!this.globe?.on) {
       this.landing = 0;
       if (!can || this.step > 0) { this.toGlobe = null; return false; }
-      const D = (this.globe ||= new Globe3D(this)), ready = D.prepare(gen);
+      const D = (this.globe ||= new EarthGlobe(this)), ready = D.prepare(gen);
       if (!T || this.zooming || this.solid) return false;
       if (!ready) { if (this.now - T.t0 > GLOBE_WAIT_S) this.toGlobe = null; return false; }
       const c = this.big, me = this.me, cx = me[0] + this.pan.x, cy = me[1] + this.pan.y;
@@ -440,6 +443,7 @@ export class MapView {
       for (let i = 0; i < c.length; i += 2) { const [sx, sy] = this.toScreen(c[i], c[i + 1], cx, cy, w, h); g.fillRect(sx, sy, Math.max(1, a), Math.max(1, a)); }
     }
     if (R?.active) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = w / 2 + a * (nearX(x, cx) - cx); o[1] = h / 2 + a * (y - cy); }, 5);
+    this.towns(g, cx, cy, a, w, h);
     this.spots(g, cx, cy, a, r, w, h);
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -531,6 +535,19 @@ export class MapView {
     this.hits = shown;
     this.labels = labels.map(l => l.q.name);
     return { shown, labels };
+  }
+  // The real towns (world/towns.js): for now only their names, where they are, explored or not
+  towns(g, cx, cy, a, w, h) {
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3;
+    for (const q of TOWNS) {
+      if (a < TOWN_FROM[q.rank]) continue;
+      const [sx, sy] = this.toScreen(q.x, q.y, cx, cy, w, h);
+      if (sx < -80 || sx > w + 80 || sy < -20 || sy > h + 20) continue;
+      g.font = `italic ${q.rank === 1 ? 14 : 12.5}px Barlow, system-ui, sans-serif`;
+      const x = sx - g.measureText(q.name).width / 2;
+      g.strokeStyle = 'rgba(10, 12, 16, .7)'; g.strokeText(q.name, x, sy);
+      g.fillStyle = '#e9e0c9'; g.fillText(q.name, x, sy);
+    }
   }
   spots(g, cx, cy, a, r, w, h) {
     const K = blipScale(), { spots, rings } = this.spotList();

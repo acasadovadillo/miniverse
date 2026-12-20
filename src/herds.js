@@ -8,7 +8,7 @@
 import { ihash } from './util.js';
 import { B, BIOMES, climate, classify, wetness } from './world/biomes.js';
 import { BOUNDS } from './world/village.js';
-import { wrapX, wrapIndex, dxOf, inPlanet, latOf } from './world/planet.js';
+import { wrapX, wrapIndex, dxOf, inPlanet, southOf } from './world/planet.js';
 import { sizeOf as raceSize } from './horsebreeds.js';
 
 export const CELL = 64;
@@ -71,8 +71,8 @@ const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k);
 const villageD = (x, y) => Math.hypot(Math.max(0, BOUNDS.x0 - wrapX(x), wrapX(x) - BOUNDS.x1), Math.max(0, BOUNDS.y0 - y, y - BOUNDS.y1));
 
 // The day of the year as month × 100 + day, where y is (south of the equator half a year on). ms: the game's clock
-export function dayOfYear(ms, y = 0) {
-  const d = new Date(ms + (latOf(y) < 0 ? 182.5 * 864e5 : 0));
+export function dayOfYear(ms, y = 0, x = 0) {
+  const d = new Date(ms + (southOf(x, y) ? 182.5 * 864e5 : 0));
   return (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 }
 export const calvesOn = md => md >= 501 || md < 301;                 // (with their mothers until the next spring's)
@@ -356,7 +356,7 @@ export class Herds {
   regrow(g, lost, now) {
     if (now < lost.step) lost.step = now;   // (the clock was put back)
     for (;;) {
-      const md = dayOfYear(lost.step, g.bed[1]), ms = HERD.BACK_DAYS * (md >= 501 && md < 901 ? 0.5 : 1) * DAY;
+      const md = dayOfYear(lost.step, g.bed[1], g.bed[0]), ms = HERD.BACK_DAYS * (md >= 501 && md < 901 ? 0.5 : 1) * DAY;
       if (!lost.size || now - lost.step <= ms) break;
       lost.delete(lost.keys().next().value); lost.step += ms;
     }
@@ -436,7 +436,7 @@ export class Herds {
   // Where a group's middle is at an hour (the one where it lives; ms: the game's clock, for its slow wander), into out:
   // x, y, act, night (0..1), water (where it drinks: waterOf). shift: where a disturbed one is (now: game seconds)
   where(g, h, ms, now, out) {
-    const P = g.kind === 'deer' && winterOn(dayOfYear(ms, g.bed[1])) ? this.winterOf(g) : g;
+    const P = g.kind === 'deer' && winterOn(dayOfYear(ms, g.bed[1], g.bed[0])) ? this.winterOf(g) : g;
     const W = g.kind === 'deer' ? this.waterOf(P) : P.water, H = hours(g.kind, h, W, this.H), a = H.from === 'water' ? W : P[H.from], b = H.to === 'water' ? W : P[H.to];
     out.act = H.act; out.night = nightK(h); out.water = W;
     out.x = lerp(a[0], b[0], H.k); out.y = lerp(a[1], b[1], H.k);

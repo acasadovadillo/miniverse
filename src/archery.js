@@ -33,6 +33,7 @@ import { Settings } from './settings.js';
 import { trailKey } from './wildlife.js';
 import { ZONE, READING, PASS, GRAZE_DMG, hasOrgans, hitBody, aimPoint, angleOf, HEAD_ON } from './anatomy.js';
 import { EVENT, ARROW_R } from './senses.js';
+import { waterY } from './world/rivers.js';
 
 export const V = 24, G = 16;                    // lo que corre la flecha a toda fuerza (casillas por segundo) y lo que la baja
 const FULL_DRAW = 1, MIN_POWER = 0.1, MAX_DMG = 6, DRAW_WALK = 0.45;
@@ -282,7 +283,7 @@ export class Archery {
       if (solid !== null) { t = solid; into = 'solid'; }
       // (al agua: se hunde. Su altura: la del suelo bajo el agua de verdad no baja de 0,3 por debajo de ella, ver engine.js
       // groundY; la de un canal cavado es su fondo, y la flecha se hunde al llegar al agua, no al fondo)
-      else if (g.scene === g.world && th - Math.max(gy(tx, ty), WATER_Y - 0.3) <= 0.25 && g.world.water(tx, ty)) { g.gather.chips(tx, ty, 'water', 6); return false; }
+      else if (g.scene === g.world && th - Math.max(gy(tx, ty), waterY(tx, ty) - 0.3) <= 0.25 && g.world.water(tx, ty)) { g.gather.chips(tx, ty, 'water', 6); return false; }
       if (t !== null && into === 'ground' && g.scene === g.world && g.world.wellMouth?.(tip[0] + d[0] * t, tip[2] + d[2] * t)) { g.gather.chips(tip[0] + d[0] * t, tip[2] + d[2] * t, 'water', 6); return false; }   // (al agua del pozo)
       if (t !== null) { this.stick(a, tip[0] + d[0] * t, tip[1] + d[1] * t, tip[2] + d[2] * t, d, SINK[into]); return true; }
       a.x = g.scene === g.world ? wrapX(nx) : nx; a.y = ny; a.h = nh;

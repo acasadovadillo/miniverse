@@ -31,6 +31,7 @@ import { aimCenter } from './camera.js';
 import { keys } from './input.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
+import { waterY } from './world/rivers.js';
 
 export const ARMS_ON = !apagada('armas');
 // mag: rounds in it; cycle: s between two shots; reload: s to load it all; range: m; pellets per shot; spread: rad (each
@@ -209,7 +210,7 @@ export class Firearms {
       if (solid !== null && solid < near) return { kind: 'stone', t: s + solid, at: [P[0] + D[0] * solid, P[1] + D[1] * solid, P[2] + D[2] * solid] };
       if (best) return { e: best, t: s + near, at: [P[0] + D[0] * near, P[1] + D[1] * near, P[2] + D[2] * near] };
       const x = P[0] + D[0] * L, h = P[1] + D[1] * L, y = P[2] + D[2] * L, ground = gy(x, y);
-      if (world && h <= WATER_Y && sc.water?.(x, y)) return { kind: 'water', t: s + L, at: [x, h, y] };
+      if (world && h <= waterY(x, y) && sc.water?.(x, y)) return { kind: 'water', t: s + L, at: [x, h, y] };
       if (h <= ground) return { kind: 'dirt', t: s + L, at: [x, ground, y] };
       P[0] = world ? wrapX(x) : x; P[1] = h; P[2] = y;
       D[1] -= DROP;

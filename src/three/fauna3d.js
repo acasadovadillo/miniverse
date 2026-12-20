@@ -11,6 +11,7 @@ import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js
 import { apagada } from '../opciones.js';
 import { RCAP, RCULL, reptileMeshes, reptilesBegin, reptileDraw, reptilesEnd } from './reptiles3d.js';
 import { Sea3D, fishGeo } from './sealife3d.js';   // (fish, dolphins and monkeys: src/sealife.js; ?marina=0: none)
+import { waterY } from '../world/rivers.js';
 
 const CAP = { rabbit: 24, gull: 32 };          // (the most drawn of each)
 const CULL = { rabbit: 55, gull: 130 }, FLAP = 45;
@@ -102,7 +103,7 @@ export class Fauna3D {
         continue;
       }
       if (ng >= CAP.gull) continue;
-      const base = a.overW ? WATER_Y : a.z > 0.05 ? Math.max(ground, WATER_Y) : ground;
+      const base = a.overW ? waterY(a.x, a.y) : a.z > 0.05 ? Math.max(ground, waterY(a.x, a.y)) : ground;
       P.set(x, base + a.z, a.y); E.set(-a.pitch, a.yaw, 0); Q.setFromEuler(E);
       gull.setMatrixAt(ng++, M.compose(P, Q, ONE));
       if (a.st === 'sit') continue;   // (on the ground, its wings are folded: part of the body)

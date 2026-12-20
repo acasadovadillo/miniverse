@@ -6,7 +6,7 @@
 // Units: tiles (1 m). Chunks are CHUNK (16) tiles a side, keyed "cx,cy" like game.explored; cx always through
 // wrapIndex(cx, CHUNK). Costs are stored × 10 in a byte (10 = open meadow); 255 = blocked.
 import { CHUNK } from './gen.js';
-import { B, BIOMES, climate, classify, wetness, depthOfWet, reliefOf } from './biomes.js';
+import { B, BIOMES, climate, classify, wetness, heightOf, waterY } from './biomes.js';
 import { depthOf } from './ground.js';
 import { WATER_Y, wrapIndex } from './planet.js';
 import { inBounds, distToPath, PLAZA, BOUNDS as VILLAGE } from './village.js';
@@ -74,7 +74,7 @@ export function chunkRecord(gen, cx, cy) {
     for (let q = 0; q < NK; q++) corner[k * NK + q] = cc[CK[q]];
     // (the bed and the relief as the ground mesh has them: ground.js groundOf, without what is built)
     if (inBounds(x, y)) heights[k] = depthOf(gen, x, y);
-    else { const u = wetness(cc); heights[k] = u > 0 ? depthOfWet(u, cc, x, y, s) : reliefOf(cc, u, x, y, s); }
+    else { const u = wetness(cc); heights[k] = heightOf(cc, u, x, y, s); }
   }
   for (let j = 0; j < CHUNK; j++) for (let i = 0; i < CHUNK; i++) {
     const t = j * CHUNK + i, a = j * NC + i, b = a + 1, c = a + NC, d = c + 1;
@@ -82,7 +82,7 @@ export function chunkRecord(gen, cx, cy) {
     for (let q = 0; q < NK; q++) ci[CK[q]] = (corner[a * NK + q] + corner[b * NK + q] + corner[c * NK + q] + corner[d * NK + q]) * 0.25;
     const biome = classify(ci.T, ci.M, ci.C, ci.R, ci.L, ci.K, ci.P, ci.f, 0, ci.Q, ci.Tl, ci.Ml);
     const ha = heights[a], hb = heights[b], hc = heights[c], hd = heights[d];
-    const depth = WATER_Y - (ha + hb + hc + hd) * 0.25;
+    const depth = waterY(x0 + i + 0.5, y0 + j + 0.5) - (ha + hb + hc + hd) * 0.25;
     const wetHere = BIOMES[biome].water || (inBounds(x0 + i + 0.5, y0 + j + 0.5) && depth > DRY);
     if (wetHere && depth > DRY) {
       flags[t] = depth < SWIM_IN ? 1 : depth < HORSE_DEEP ? 2 : 3;
@@ -163,9 +163,9 @@ export function chunkCost(gen, cx, cy, mode = 'walk', costs = null) {
     const x = x0 + 2 + i * 4, y = y0 + 2 + j * 4;
     climate(x, y, s, cc);
     const u = wetness(cc), village = inBounds(x, y);
-    const h = village ? depthOf(gen, x, y) : u > 0 ? depthOfWet(u, cc, x, y, s) : reliefOf(cc, u, x, y, s);
+    const h = village ? depthOf(gen, x, y) : heightOf(cc, u, x, y, s);
     sh[k] = Math.max(0, h);
-    const depth = WATER_Y - h, b = classify(cc.T, cc.M, cc.C, cc.R, cc.L, cc.K, cc.P, cc.f, 0, cc.Q, cc.Tl, cc.Ml);
+    const depth = waterY(x, y) - h, b = classify(cc.T, cc.M, cc.C, cc.R, cc.L, cc.K, cc.P, cc.f, 0, cc.Q, cc.Tl, cc.Ml);
     if ((BIOMES[b].water || village) && depth > DRY) {
       const deep = depth >= HORSE_DEEP;
       sum[0] += depth < SWIM_IN ? WADE : SWIM;

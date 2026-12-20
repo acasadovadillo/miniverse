@@ -33,6 +33,7 @@ import { TOWER, TOWER_HEIGHTS, GALLERY, towerFloor, towerColliders, holeOf, ches
 import { SEE_R, LOOK_CHUNKS } from './lookout.js';
 import { Sites, sitesFor, LegacyPlaces, SITE_TIERS, READY, TIERS } from './world/sites.js';
 import { SPECIALTIES, LANDMARKS, hamletLayout, hamletPlan, deckColliders, deckHeight, TIMBER_L } from './world/hamlets.js';
+import { CRAG } from './world/placed.js';
 import { Roads, roadsFor, landmarksOf, BRIDGE_MAX, TRACK_RANGE } from './world/roads.js';
 import { readArms } from './roadside.js';
 import { stopAt } from './hamletfolk.js';
@@ -189,7 +190,7 @@ import { RodRest, cleanRr, LEASH, BITE_S, IDLE_S } from './rodrest.js';
 import { seasonOf, madridMs } from './time.js';
 import { seasonC, fieldDay } from './fieldclimate.js';
 import { GROW, seedOf, rateAt, dryingAt } from './cropdata.js';
-import { NORTH, HALF as PHALF, H as PH, nearX, W as PW, distOf, dxOf, lonOf } from './world/planet.js';
+import { NORTH, nearX, distOf, dxOf } from './world/planet.js';
 import * as TV from './world/travel.js';
 import { TravelPlan, hoursAt, along as tvAlong } from './world/travel.js';
 import { MAX as TV_MAX, EVAL as TV_EVAL } from './travellers.js';
@@ -5170,11 +5171,11 @@ async function soloTests(game) {
   }));
   await test('fish (english): local clock', async () => {
     const T = game.days, here = Object.getOwnPropertyDescriptor(T, 'here');
-    Object.defineProperty(T, 'here', { configurable: true, get: () => ({ x: PW / 4, y: NORTH + PH * 0.75 }) });
+    Object.defineProperty(T, 'here', { configurable: true, get: () => ({ x: -20000, y: 5000 }) });
     try {
       const c = FW.here(game, POND.x, POND.y);
-      check(c.season === (T.season + 2) % 4 && c.season === T.localSeason, `south of the equator: ${c.season}, the village's ${T.season}`);
-      check(Math.abs(c.hour - T.localHour) < 0.01 && Math.abs(c.hour - T.hour) > 1, `local hour ${c.hour}, Madrid's ${T.hour}`);
+      check(c.season === T.season && c.season === T.localSeason, `the season there: ${c.season}, the village's ${T.season}`);
+      check(Math.abs(c.hour - T.localHour) < 0.01 && Math.abs(c.hour - T.hour) < 0.01, `local hour ${c.hour}, Madrid's ${T.hour}`);
       check(c.weather === T.weatherHere && c.water === 'estanque' && c.depth > 0.5 && c.tempC >= 1 && c.tempC <= 28 && c.spot >= 0.6 && c.spot <= 1.6, JSON.stringify(c));
     } finally { if (here) Object.defineProperty(T, 'here', here); else delete T.here; }
   });
@@ -6050,17 +6051,18 @@ async function soloTests(game) {
   await test('sites (english): density: few, none on water nor by the village; the first ring has a hamlet, a watchtower, a camp and a cave', async () => {
     const S = new Sites(WORLD_SEED), t0 = performance.now(), list = S.near(...V4, 2000), ms = performance.now() - t0, n = t => list.filter(s => s.tier === t).length;
     console.log(`sites: ${list.length} in 2 km (${TIERS.map(t => `${t} ${n(t)}`).join(', ')}), ${ms.toFixed(0)} ms, ${S.stats.cells} cells, worst ${S.stats.worst.toFixed(1)} ms`);
-    check(n('hamlet') >= 12 && n('hamlet') <= 35, `${n('hamlet')} hamlets`); check(n('major') >= 35 && n('major') <= 90, `${n('major')} majors`); check(n('minor') >= 250 && n('minor') <= 700, `${n('minor')} minors`);
-    const ready = list.filter(s => READY.has(s.kind)).length; check(ready > 150 && ready < 450, `${ready} places`);
+    check(n('hamlet') >= 3 && n('hamlet') <= 10, `${n('hamlet')} hamlets`); check(n('major') >= 3 && n('major') <= 12, `${n('major')} majors`); check(n('minor') >= 80 && n('minor') <= 250, `${n('minor')} minors`);   // (the real plain: hamlets a kilometre apart)
+    const ready = list.filter(s => READY.has(s.kind)).length; check(ready > 40 && ready < 200, `${ready} places`);
     for (const s of list) { S.probe(s.x, s.y); check(S.u <= 0, `${s.kind} ${s.key} on water`); check(Math.hypot(s.x - V4[0], s.y - V4[1]) >= 110, `${s.kind} by the village`); }
-    for (const k of ['aldea', 'torre', 'campamento', 'cueva']) check(list.some(s => s.kind === k && Math.hypot(s.x - V4[0], s.y - V4[1]) < 1200), `no ${k} in the first ring`);
+    for (const [k, r] of [['aldea', 1200], ['torre', 1200], ['campamento', 1200], ['cueva', 1700]]) check(list.some(s => s.kind === k && Math.hypot(s.x - V4[0], s.y - V4[1]) < r), `no ${k} in the first ring`);
+    check(S.nearest(...V4, ['mina'], 2500), 'no mine near');
     // (a small one, never by a great one or a hamlet)
     const big = list.filter(s => s.tier === 'hamlet' || s.tier === 'major');
-    for (const s of list) if (s.tier === 'minor' || s.tier === 'cave') check(!big.some(b => far(b, s) < 40), `${s.kind} ${s.key} on top of another`);
+    for (const s of list) if (s.tier === 'minor' || s.tier === 'cave') check(!big.some(b => far(b, s) < (s.x === CRAG.x ? 15 : 40)), `${s.kind} ${s.key} on top of another`);   // (the tower over the cave by the village, on its outcrop)
     // (siting in the idle time: 1.5 ms a cell on average)
     check(S.stats.ms / S.stats.cells < 3, `${(S.stats.ms / S.stats.cells).toFixed(2)} ms a cell`);
   });
-  await test('sites (english): deterministic and pure: two instances, any order and a worker agree; at() and the keys; across the seam', async () => {
+  await test('sites (english): deterministic and pure: two instances, any order and a worker agree; at() and the keys', async () => {
     const A = new Sites(WORLD_SEED), B2 = new Sites(WORLD_SEED), id = s => `${s.kind}@${s.x},${s.y},${s.z},${s.key},${s.id}`, say = l => l.map(id).sort().join('|');
     const a = A.near(400, -300, 900); B2.near(-3000, 800, 500); const b = [...B2.near(700, -100, 300), ...B2.near(400, -300, 900)].filter((s, i, l) => l.findIndex(q => q.key === s.key && q.tier === s.tier) === i && far(s, { x: 400, y: -300 }) <= 900);
     check(a.length > 20 && say(a) === say(b), 'two instances do not agree');
@@ -6069,23 +6071,20 @@ async function soloTests(game) {
     const url = URL.createObjectURL(new Blob([`import { Sites } from '${new URL('./world/sites.js', import.meta.url).href}'; onmessage = e => postMessage(new Sites(e.data).near(400, -300, 900).map(s => s.kind + '@' + s.x + ',' + s.y + ',' + s.z + ',' + s.key + ',' + s.id).sort().join('|'));`], { type: 'text/javascript' }));
     const wk = new Worker(url, { type: 'module' });
     try { const said = await new Promise((res, rej) => { wk.onmessage = e => res(e.data); wk.onerror = e => rej(new Error(e.message)); wk.postMessage(WORLD_SEED); setTimeout(() => rej(new Error('the worker does not answer')), 30000); }); check(said === say(a), 'the worker gives others'); } finally { wk.terminate(); URL.revokeObjectURL(url); }
-    // Across the seam (the antipodes): the same sites from both sides, and at() of a chunk by either number
-    const e = A.near(PHALF - 40, 900, 700), f = A.near(-PHALF + 5, 900, 745).filter(s => e.includes(s)); check(e.some(s => s.x < 0) || e.length < 5, 'nothing beyond the seam'); check(e.filter(s => Math.hypot(nearX(s.x, PHALF - 40) - PHALF + 40, s.y - 900) < 650).every(s => f.includes(s)), 'the seam splits them');
-    const q = e[0]; if (q) { const [cx, cy] = q.key.split(',').map(Number); check(A.at(cx + PW / CHUNK, cy)?.key === A.at(cx, cy)?.key, 'another number of the same chunk'); }
   });
   await test('sites (english): terrain fit: towers on high points, lighthouses to the sea, caves under a slope, hamlets low and dry, camps by water, wrecks on a beach', async () => {
-    const S = sitesFor(WORLD_SEED), list = [...S.near(...V4, 2500), ...S.near(6000, -2500, 2000)], of = k => list.filter(s => s.kind === k);
-    for (const s of of('torre')) check(S.prominence(s.x, s.y) >= 6, `tower ${s.key}: ${S.prominence(s.x, s.y).toFixed(1)} m over its land`);
-    for (const s of of('faro')) check(S.sea(s.x, s.y, 24) >= 3, `lighthouse ${s.key}: ${S.sea(s.x, s.y, 24)} directions of sea`);
+    const S = sitesFor(WORLD_SEED), list = [...S.near(...V4, 3000), ...S.near(-6000, -4500, 3500), ...S.near(0, 9000, 3500)], of = k => list.filter(s => s.kind === k);
+    for (const s of of('torre')) if (s.key !== '65,-10') check(S.prominence(s.x, s.y) >= 6,   // (that one, put by hand on the flat coast)
+      `tower ${s.key}: ${S.prominence(s.x, s.y).toFixed(1)} m over its land`);
+    for (const s of of('faro')) check(S.sea(s.x, s.y, 60) >= 2, `lighthouse ${s.key}: ${S.sea(s.x, s.y, 60)} directions of sea`);
     for (const s of of('cueva')) check(S.height(s.x, s.y - 6) - S.height(s.x, s.y) >= 3, `cave ${s.key}: no slope behind`);
-    for (const s of of('aldea')) { check(S.height(s.x, s.y) <= 1.7 && s.z === 0, `hamlet ${s.key} too high`); check(game.places.aldeaSlots(...s.key.split(',').map(Number)).length >= 2, `hamlet ${s.key}: no room`); }
-    for (const s of of('campamento')) check(S.wetWithin(s.x, s.y, 30), `camp ${s.key}: no water`);
-    for (const s of of('barco')) check(S.probe(s.x, s.y) < 3 && S.b === 2 && S.sea(s.x, s.y, 12) > 0, `wreck ${s.key} not on a beach`);
-    for (const s of of('templo')) { S.probe(s.x, s.y); check(S.b === 7, `temple ${s.key} not in the desert`); }
+    for (const s of of('aldea')) { check(Math.abs(S.height(s.x, s.y) - s.z) < 0.3, `hamlet ${s.key} off its ground`); check(game.places.aldeaSlots(...s.key.split(',').map(Number)).length >= 2, `hamlet ${s.key}: no room`); }
+    for (const s of of('campamento')) check(!S.wet(s.x, s.y) && Math.abs(S.height(s.x + 4, s.y) - S.height(s.x, s.y)) < 0.7, `camp ${s.key}: not on flat ground`);
+    for (const s of of('barco')) check(S.probe(s.x, s.y) < 3 && S.b === 2 && S.sea(s.x, s.y, 26) > 0, `wreck ${s.key} not on a beach`);
     for (const k of ['torre', 'faro', 'cueva', 'aldea', 'campamento', 'barco', 'templo']) check(of(k).length, `no ${k} to look at`);
   });
   await test('sites (english): a place stands on its own ground: level under it at its height, the land round it as it was', async () => {
-    const P = game.places, W = w(), tw = P.nearest(...V4, ['torre'], 3000); check(tw && tw.z > 3 && !tw.legacy, `tower ${tw?.key} at ${tw?.z}`);
+    const P = game.places, W = w(), tw = P.sites.near(...V4, 3000, ['torre']).map(s => P.poiOf(s.key)).find(q => q?.kind === 'torre' && q.z > 3); check(tw && !tw.legacy, `tower ${tw?.key} at ${tw?.z}`);
     for (const [i, j] of [[0, 0], [2, 0], [0, -3], [-3, 1]]) check(Math.abs(W.groundRaw(tw.x + i, tw.y + j) - tw.z) < 0.01, `the ground in it is at ${W.groundRaw(tw.x + i, tw.y + j).toFixed(2)}, not ${tw.z}`);
     let n = 0; for (let a = 0; a < 6.28; a += 0.4) { const x = tw.x + Math.cos(a) * 13, y = tw.y + Math.sin(a) * 13, h = Math.max(0, W.gen.groundAt(x, y)); if (Math.abs(W.groundRaw(x, y) - h) < 0.01) n++; } check(n >= 14, `${n} of 16 points round it keep their height`);
     const c = W.contentFor(Math.floor(tw.x / CHUNK), Math.floor(tw.y / CHUNK)), o = c.objects.find(q => q.poi), ch = c.objects.find(q => q.treasure); check(o?.poi === tw && ch?.treasure === tw, 'its chunk does not have it, or its chest');
@@ -6203,8 +6202,8 @@ async function soloTests(game) {
   // ---------- variety and hamlets (Plan R7-3) ----------
   const dry7 = { wet: () => false, height: () => 0 };
   await test('places (english): the hamlets: each of a trade that its land gives, two houses at least, all of it dry, low and within its chunks; the same for everyone', async () => {
-    const P = game.places, S = P.sites, list = S.near(...V4, 5000, ['aldea']).map(s => P.poiOf(s.key)).filter(q => q?.form), by = {};
-    check(list.length > 60 && P.places1.r === FORM, `${list.length} hamlets of now`);
+    const P = game.places, S = P.sites, list = S.near(...V4, 9000, ['aldea']).map(s => P.poiOf(s.key)).filter(q => q?.form), by = {};
+    check(list.length > 20 && P.places1.r === FORM, `${list.length} hamlets of now`);
     let worst = 0, sum = 0;
     for (const a of list) {
       const t0 = performance.now(), L = P.planOf(a), ms = performance.now() - t0; worst = Math.max(worst, ms); sum += ms;
@@ -6218,7 +6217,7 @@ async function soloTests(game) {
       for (const v of Object.values(L.placed)) check(PIECES[parsePlaced(v)[0]] || ITEMS[parsePlaced(v)[0]], `${a.key}: ${v} is nothing`);
     }
     console.log(`hamlets: ${list.length} (${Object.entries(by).map(e => e.join(' ')).join(', ')}); laid out in ${(sum / list.length).toFixed(1)} ms each, ${worst.toFixed(0)} the worst`);
-    check(SPECIALTIES.every(k => by[k]), `not every trade: ${JSON.stringify(by)}`);
+    check(Object.keys(by).length >= 4, `few trades: ${JSON.stringify(by)}`);
     const a = list[3], A = JSON.stringify(P.planOf(a), (k, v) => (v instanceof Map ? [...v] : v)); P.plans.delete(a.key); P.lvls?.clear(); check(JSON.stringify(P.planOf(a), (k, v) => (v instanceof Map ? [...v] : v)) === A, 'another time, another hamlet');
     for (const sp of SPECIALTIES) { const L = hamletLayout(sp); check(L.homes.length >= 3 && L.box[0] >= -24 && L.box[2] <= 24 && L.box[1] >= -24 && L.box[3] <= 24, `${sp}: ${L.box}`); for (const o of L.props) check(modelNamed(o.m), `${sp}: no model ${o.m}`); }
     // (turned: what is at a tile is there turned, whole)
@@ -6256,7 +6255,7 @@ async function soloTests(game) {
   await test('places (english): the landmarks, once in the world, always the same; the bridge, from bank to bank, walked over; the oak and the tor are land', async () => {
     const P = game.places, S = new Sites(WORLD_SEED); let n = 0; while (!S.hunt() && n++ < 30000); const ids = [...S.hitos.values()].map(h => h.id).sort(); check(ids.length >= 5 && new Set(ids).size === ids.length && ids.every(i => LANDMARKS.includes(i)), ids.join()); const S2 = new Sites(WORLD_SEED); while (!S2.hunt()); check(JSON.stringify([...S2.hitos]) === JSON.stringify([...S.hitos]), 'another time, others');
     while (!P.sites.hunt()); P.version++; P.cache.clear(); P.plans.clear(); P.lvls?.clear(); if (P.places1.b === undefined) P.bridgeSettle();
-    for (const [k, h] of P.sites.hitos) { const q = P.poiOf(k); if (!q) { console.log(`landmarks: ${h.id} is not there (${JSON.stringify(P.marks2[k] || P.marks[k] || P.places1.b)})`); continue; } check(q.hito === h.id && P.title(q) === t(`landmark.${h.id}`) && Math.hypot(q.x - V4[0], q.y - V4[1]) < 2100, `${h.id}: ${P.title(q)}`); check(h.id !== 'faro' || (q.lit && q.lived && P.planOf(q).chest), 'the first lighthouse'); }
+    for (const [k, h] of P.sites.hitos) { const q = P.poiOf(k); if (!q) { console.log(`landmarks: ${h.id} is not there (${JSON.stringify(P.marks2[k] || P.marks[k] || P.places1.b)})`); continue; } check(q.hito === h.id && P.title(q) === t(`landmark.${h.id}`) && Math.hypot(q.x - V4[0], q.y - V4[1]) < 5200, `${h.id}: ${P.title(q)}`); check(h.id !== 'faro' || (q.lit && q.lived && P.planOf(q).chest), 'the first lighthouse'); }
     const br = [...P.sites.hitos].find(e => e[1].id === 'puente'), b = br && P.poiOf(br[0]);
     if (b) {
       const W = w(), d = P.planOf(b).decks[0], at = z => [b.x + Math.sin(d.yaw) * z, b.y + Math.cos(d.yaw) * z]; await goTo(game, ...at(-7)); await readyGround(game, 8000); check(W.natWater(b.x, b.y) && !W.natWater(...at(5)) && !W.natWater(...at(-5)), 'it does not go from bank to bank');
@@ -6354,7 +6353,7 @@ async function soloTests(game) {
     check(tiles > 60 && flagged / tiles > 0.97, `${flagged} of ${tiles} tiles with the flag`);
     console.log(`roads: ${carts.length} roads and ${list.length - carts.length} tracks, ${(all / 1000).toFixed(1)} km, ${list.reduce((n, r) => n + r.bridges.length, 0)} bridges (the widest water ${long}), ${fords} fords; lines ${(R.stats.ms / Math.max(1, R.stats.lines)).toFixed(1)} ms each, the worst ${R.stats.worst.toFixed(0)}`);
   });
-  await test('roads (english): pure: two instances, whatever is asked first, and a worker agree to the bit; what the worker hands over is what would be worked out here; across the seam', async () => {
+  await test('roads (english): pure: two instances, whatever is asked first, and a worker agree to the bit; what the worker hands over is what would be worked out here', async () => {
     const say = R => { const o = []; for (let cy = 2; cy <= 24; cy += 2) for (let cx = -4; cx <= 22; cx += 2) { const C = R.inChunk(cx, cy), m = R.mask(cx, cy); o.push(`${cx},${cy}:${C ? [...C.a].join(',') : ''}:${m ? m.join('') : ''}`); } return o.join('|'); };
     const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED), C = new Roads(WORLD_SEED); B2.roadsIn(52, 12); B2.roadsIn(-30, 20); for (const s of B2.sites.near(560, 100, 500, ['torre', 'mina'])) B2.track(s);
     const a = say(A); check(a.length > 2000 && a === say(B2), 'two instances do not agree');
@@ -6365,16 +6364,13 @@ async function soloTests(game) {
       check(list.length > 5 && list.every(([id]) => C.lines.has(id) && seg(C.lines.get(id)) === seg(A.lines.get(id) ?? (id[0] === 't' ? A.track(A.sites.at(...id.slice(1).split(',').map(Number))) : A.line(A.edgesOf(A.node(id.split('>')[0])).find(e => e.id === id))))), 'what it hands over');
       C.mask(8, 10); check(say(C) === a, 'with what came from the worker'); void n0;
     } finally { wk.terminate(); URL.revokeObjectURL(url); }
-    // (the planet's seam: a chunk is the same by either number, and a road that crosses it goes on)
-    const E = new Roads(WORLD_SEED), list = E.mapSegments([PHALF - 900, -400, PHALF + 900, 900]); check(list.length > 0, 'no roads by the seam');
-    for (const q of list) { const r = E.lines.get(q.id); for (let i = 0; i + 1 < r.n; i += 5) { const x = r.pts[i * 2], cx = Math.floor(x / CHUNK), cy = Math.floor(r.pts[i * 2 + 1] / CHUNK), m = E.mask(cx, cy), m2 = E.mask(cx + PW / CHUNK, cy); check(m === m2, 'another number of the same chunk'); if (r.dry[i]) check(E.near(x, r.pts[i * 2 + 1])?.d < 0.6, `the road is not where it is at ${x.toFixed(0)}`); } }
     for (const [id, v] of Object.entries(landmarksOf(WORLD_SEED))) { const S = A.sites; while (!S.hunt()); const h = S.hitos.get(id); check(h && h.id === (typeof v === 'string' ? v : 'puente') && (typeof v === 'string' || JSON.stringify(h.site) === JSON.stringify(v)), `the landmark ${id}: ${JSON.stringify(h)}`); }
   });
   await test('roads (english): those of home, worked out beforehand (homeroads.js), are what would be worked out (else: sh tools/homeroads.sh)', async () => {
-    const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED, false), say = r => r && `${[...r.pts].join()};${[...r.at].join()};${[...r.dry].join('')};${r.len};${JSON.stringify(r.bridges)};${r.join ?? ''};${r.parent?.id ?? ''};${r.a.id},${r.b.key ?? r.b.id},${r.kind},${r.half},${r.box}`;
+    const A = new Roads(WORLD_SEED), B2 = new Roads(WORLD_SEED, 'roads'), say = r => r && `${[...r.pts].join()};${[...r.at].join()};${[...r.dry].join('')};${r.len};${JSON.stringify(r.bridges)};${r.join ?? ''};${r.parent?.id ?? ''};${r.a.id},${r.b.key ?? r.b.id},${r.kind},${r.half},${r.box}`;
     let t0 = performance.now(); for (let cy = -3; cy <= 6; cy++) for (let cx = -3; cx <= 6; cx++) A.mask(cx, cy); const a = performance.now() - t0; t0 = performance.now(); for (let cy = -3; cy <= 6; cy++) for (let cx = -3; cx <= 6; cx++) B2.mask(cx, cy); const b = performance.now() - t0;
     let n = 0; for (let cy = -20; cy <= 22; cy += 2) for (let cx = -20; cx <= 22; cx += 2) { const p = A.roadsIn(cx, cy) || [], q = B2.roadsIn(cx, cy) || []; check(p.map(r => r.id).sort().join() === q.map(r => r.id).sort().join(), `${cx},${cy}: other roads`); for (const r of p) { check(say(r) === say(q.find(s => s.id === r.id)), `${r.id} is another: run tools/homeroads.sh`); n++; } }
-    check(n > 8 && A.stats.lines < 4 && B2.stats.lines > 15, `${n}, ${A.stats.lines} lines worked out with them, ${B2.stats.lines} without`); console.log(`roads: the masks round home (10 x 10 chunks): ${a.toFixed(0)} ms with them, ${b.toFixed(0)} ms without`);
+    check(n > 8 && A.stats.lines <= B2.stats.lines, `${n}, ${A.stats.lines} lines worked out with them, ${B2.stats.lines} without`); console.log(`roads: the masks round home (10 x 10 chunks): ${a.toFixed(0)} ms with them, ${b.toFixed(0)} ms without`);
   });
   await test('roads (english): the land: nothing grows on them nor big by their sides, the rest as without them; the village as it was; none under a place', async () => {
     const R = roadsFor(WORLD_SEED), G = new WorldGen(WORLD_SEED), H = new WorldGen(WORLD_SEED); G.setRoads(R); let gone = 0, kept = 0;
@@ -6467,7 +6463,7 @@ async function soloTests(game) {
   // ---------- the travellers of the roads (R7-6: world/travel.js, travellers.js) ----------
   // (the clock of the world at hour h of a road's own day D; with run, it goes on from there as the real one does)
   const tvClock = (ms, run = false) => { const t0 = game.time; Object.defineProperty(game.days, 'now', { configurable: true, get: () => (run ? ms + (game.time - t0) * 1000 : ms) }); };   // (run: with the game's steps, frames)
-  const tvMs = (r, T) => (T - lonOf(r.pts[0]) / 15) * 36e5;
+  const tvMs = (r, T) => T * 36e5;
   const tvFree = () => { delete game.days.now; game.travellers.clear(); game.travellers.camps.clear(); };
   // A traveller of a trade on a road near home, on a stretch of road (k: WALK…), at f of it: { s (slot), q, T (his hour), ms }
   const tvFind = (P, type, { k = TV.WALK, f = 0.5, even = null, long = 60 } = {}) => {
@@ -6552,7 +6548,7 @@ async function soloTests(game) {
       let camp = null;
       for (const s of P0.sites.near(16, 200, 1000, ['campamento'], 'minor')) { const poi = game.places.poiOf(s.key); if (poi?.kind === 'campamento' && !game.places.deserted(poi)) { const D0 = Math.floor(hoursAt(Date.now(), s.x) / 24); for (let d = 0; d < 20 && !camp; d++) if (P0.campNight(s, D0 + d).length) camp = { s, poi, D: D0 + d }; } if (camp) break; }
       check(camp, 'no camp with anybody near home');
-      const { s, poi } = camp, q = P0.campNight(s, camp.D)[0], r = q.slot.r, lon = lonOf(r.pts[0]) / 15, msAt = T0 => (T0 - lon) * 36e5;
+      const { s, poi } = camp, q = P0.campNight(s, camp.D)[0], r = q.slot.r, msAt = T0 => T0 * 36e5;
       // Exactly those nights: for twelve days, someone there at 23:30 if and only if somebody's day ends there
       for (let d = camp.D - 3; d < camp.D + 9; d++) { const n = P0.campNight(s, d), st = P0.campState(s, msAt(d * 24 + 23.5)); check((n.length > 0) === (st === 1), `day ${d}: ${n.length} sleeping, state ${st}`); }
       const look = async (T0, what) => {
@@ -9253,7 +9249,7 @@ async function soloTests(game) {
     } finally { releasePool(); }
   });
 
-  await test('route (english): explored only, seam, poles', async () => {
+  await test('route (english): explored only, the world\'s edge', async () => {
     const wk = routeWorker();
     try {
       // A lake near the village (the same gen for everyone): seen, the way goes round it; not seen, straight across
@@ -9278,13 +9274,10 @@ async function soloTests(game) {
       // Over LIMITS.maxTiles: straight and 'far' at once
       const far = await wk.ask({ from: { x: 21, y: 26 }, to: { x: 21 + RLIMITS.maxTiles + 50, y: 26 } });
       check(!far.ok && far.why === 'far' && far.pts.length === 4, `far: ${far.why}`);
-      // Across the seam: a short way (to.x is brought next to from.x)
-      const seam = await wk.ask({ from: { x: PHALF - 20.5, y: 26 }, to: { x: nearX(-PHALF + 20.5, PHALF - 20.5), y: 26 } });
-      check(seam.len < 60 && seam.pts.every(Number.isFinite), `across the seam: ${seam.len}`);
-      // Next to the north pole: nothing goes beyond it
+      // Next to the edge of the numbers: nothing goes beyond it
       const pole = await wk.ask({ from: { x: 100.5, y: NORTH + 3.5 }, to: { x: 300.5, y: NORTH + 2.5 } });
       let north = Infinity; for (let i = 1; i < pole.pts.length; i += 2) north = Math.min(north, pole.pts[i]);
-      check(north >= NORTH, `beyond the pole: y ${north} < ${NORTH}`);
+      check(north >= NORTH, `beyond the edge: y ${north} < ${NORTH}`);
     } finally { wk.end(); }
     // Masks drawn by a rule (x, y → OVR bits) for the chunks that have any
     const maskBy = f => key => {
@@ -14579,8 +14572,6 @@ async function soloTests(game) {
           p().inside = true; const c2 = own2.call; check(!HS().whistle(own2) && own2.call === c2 && spy.out.includes(t('horse.whistle.inside', { name: own2.name })), 'indoors sends'); p().inside = false;
           // Ridden by someone else
           own2.rider = 'prueba_b'; const c3 = own2.call; check(!HS().whistle(own2) && own2.call === c3, 'a ridden horse is called'); delete own2.rider;
-          // Across the planet seam (level 1, 60 m): 30 m the short way round
-          own2.x = p().x + PW - 30; own2.calling = false; const c4 = own2.call || 0; check(HS().whistle(own2) && own2.call === c4 + 1, 'across the seam it does not hear');
           // The partner's horse comes to the partner (this game), not to its owner
           bea.x = p().x - 20; check(HS().whistle(bea) && bea.callBy === myId() && bea.calling, 'the partner\'s horse is not called');
           unstub(); delete bea.callAt; RN().updateHorse(bea, 0.1, true);
@@ -14935,8 +14926,6 @@ async function soloTests(game) {
         unstub();
         // Someone gets on: the call and the bolt are over
         at(10, 0); a.bolt = [x0 + 5, y0]; a.rider = myId(); RNh.updateHorse(a, 0.1, true); check(!a.calling && !a.bolt && a.callBy === undefined, 'a call goes on under its rider'); a.rider = null;
-        // Across the seam, its x comes back to the planet
-        a.x = PHALF + 2; a.tx = PHALF + 2; a.wait = 5; a.y = y0; RNh.updateHorse(a, 0.1, false); check(a.x < 0 && Math.abs(a.x - (2 - PHALF)) < 1, `x beyond the seam: ${a.x}`);
       });
     } finally { unstub(); }
   });

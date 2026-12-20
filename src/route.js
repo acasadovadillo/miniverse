@@ -34,6 +34,7 @@
 // holds), in idle slices (1 ms, 4 while a search waits for them, more while the browser is idle), sent as they are
 // built, cached by the chunk's d.v and village changes. A search that had to go on without all of them is made again,
 // quietly, once they are all there.
+import { keptRaw } from './world/keptland.js';
 import { Profile } from './accounts.js';
 import { inPlanet, nearX, wrapIndex } from './world/planet.js';
 import { CHUNK } from './world/gen.js';
@@ -126,6 +127,7 @@ export class Route {
 
   reset(save) {
     this.clear('load');
+    if (keptRaw() !== this.keptOf) { this.keptOf = keptRaw(); this.stopWorker(); }   // (another land: world/keptland.js)
     if (this.pins.size) { this.pins.clear(); this.pinsVersion++; }
     const r = save?.route;
     this.kept = this.off && r ? r : null;
@@ -291,6 +293,19 @@ export class Route {
 
   // ---------- the path ----------
   modeNow() { const p = this.game.player; return p?.boat || p?.aboard ? 'row' : p?.mount ? 'ride' : 'walk'; }
+  // A pin farther than is searched: by the roads of the world (world/roads.js trip), on foot or riding, straight to the first of them and
+  // from the last one; dashed where the land is unexplored. Nearer, it is searched tile by tile as ever. → is there a way?
+  byRoad(fx, fy, tx, ty) {
+    const g = this.game, R = this.modeNow() === 'row' ? null : g.world?.gen?.roads;
+    let l = null;
+    try { l = R?.trip?.(fx, fy, tx, ty); } catch (e) { reportFault(e, 'Route.byRoad'); }
+    if (!l) return false;
+    const n = l.length / 2 + 2, pts = new Float32Array(n * 2), kinds = new Uint8Array(n).fill(KIND.unknown), E = g.explored;
+    pts[0] = fx; pts[1] = fy; pts.set(l, 2); pts[n * 2 - 2] = tx; pts[n * 2 - 1] = ty;
+    for (let i = 1; i < n - 1; i++) if (E?.has?.(`${wrapIndex(Math.floor(pts[i * 2] / CHUNK), CHUNK)},${Math.floor(pts[i * 2 + 1] / CHUNK)}`)) kinds[i] = KIND.road;
+    this.setPath(pts, kinds, 'ready');
+    return true;
+  }
   // The fallback, and what is shown while the way is searched: a straight line from the player to the pin, drawn dashed
   // on the maps, no ribbon
   straight() {
@@ -371,6 +386,7 @@ export class Route {
     const fx = Math.floor(p.x), fy = Math.floor(p.y), tx = Math.floor(nearX(tg.x, p.x)), ty = Math.floor(tg.y);
     this.tooFar = Math.hypot(tx - fx, ty - fy) > LIMITS.maxTiles;
     const w = this.tooFar ? null : this.ensureWorker();
+    if (this.tooFar && this.byRoad(fx, fy, tx, tg.y)) { this.pending = 0; return; }
     if (!w) { this.pending = 0; if (this.state !== 'ready' || this.tooFar) this.straight(); return; }
     const id = ++this.reqId;
     this.pending = id;
@@ -429,7 +445,7 @@ export class Route {
       const w = new Worker(url, { type: 'module' });
       w.onmessage = e => { try { this.onWorker(e.data); } catch (err) { reportFault(err, 'Route.onWorker'); } };
       w.onerror = e => { console.warn('Route: the worker failed; straight lines meanwhile', e?.message || ''); e?.preventDefault?.(); this.workerFailed(); };
-      w.postMessage({ t: 'init', seed: this.game.world?.seed, village: getVillage(), family: familyHouse(), roads: roadList(this.game.world?.gen) });
+      w.postMessage({ t: 'init', seed: this.game.world?.seed, village: getVillage(), family: familyHouse(), roads: roadList(this.game.world?.gen), kept: keptRaw() });
       this.roadsV = this.game.world?.gen?.roadsV; this.linesOf = undefined;   // (a new worker knows no lines)
       this.worker = w;
     } catch (e) { console.warn('Route: no worker', e?.message || e); this.failures = 2; return null; }

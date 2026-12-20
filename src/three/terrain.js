@@ -7,6 +7,7 @@
 // Los números (alturas, biomas y píxeles: ground.js) los calcula un hilo aparte (genworker.js), lo más cercano
 // primero; aquí solo se hacen las mallas (unas pocas por fotograma) y se suben las texturas. Sin hilos aparte, se calcula
 // aquí poco a poco. El relieve calculado se guarda en el navegador (groundcache.js) y al volver sale de ahí al momento.
+import { keptRaw } from '../world/keptland.js';
 import { roadList } from '../world/roads.js';
 import * as THREE from 'three';
 import { CHUNK } from '../world/gen.js';
@@ -27,6 +28,7 @@ import { opcion, apagada, paraHilo } from '../opciones.js';
 import { WATER_Y } from '../world/biomes.js';
 import { VIEW_RINGS, viewRings, viewReach2, MIRROR_ON } from '../settings.js';
 import { MIRROR_PARS, MIRROR_MIX, PUDDLE_MIRROR, mirrorUniforms } from './mirror3d.js';
+import { waterY } from '../world/rivers.js';
 
 export { BLOCK };
 const RADIUS = VIEW_RINGS;              // blocks round the camera's at most (as made 2, 5 × 5; by the view distance: settings.js viewRings)
@@ -131,7 +133,7 @@ export class Terrain {
     this.gen = gen;
     this.season = gen.season; this.roadsV = gen.roadsV;
     // (owner: el primer hilo es el que limpia lo guardado de otras versiones del relieve)
-    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), owner: i === 0 }));
+    this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), kept: keptRaw(), owner: i === 0 }));
   }
   dispose(b) { this.group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.tex.dispose(); if (b.waterMesh) { this.water.group.remove(b.waterMesh); b.waterMesh.geometry.dispose(); } this.dropPit(b); }
   dropAll() {
@@ -168,7 +170,7 @@ export class Terrain {
     // Cambió la estación: se repinta todo (poco a poco, empezando por lo cercano)
     if (gen.roadsV !== this.roadsV) { this.roadsV = gen.roadsV; for (const wk of this.workers) wk.postMessage({ t: 'roads', roads: roadList(gen) }); for (const b of this.blocks.values()) b.stale = true; }
     if (gen.season !== this.season) { this.season = gen.season; for (const b of this.blocks.values()) b.stale = true; }
-    DIG_SNOW.value = this.season === 3 ? 0.55 : 0;
+    DIG_SNOW.value = gen.here === 3 ? 0.55 : 0;
     // (lo cavado: si ha cambiado algo, aquí o por la red, o es otro mundo, se rehacen los hoyos de los bloques que lo tocan)
     const w = this.world;
     if (w?.digList && (w !== this.digWorld || w.digV !== this.digV)) { this.digWorld = w; this.digV = w.digV; for (const b of this.blocks.values()) this.applyDigs(b); }
@@ -256,7 +258,7 @@ export class Terrain {
       this.farDepthAt = now + 1000;
       const r = (viewRings() + 0.5) * BLOCK;
       let sum = 0, n = 0;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; if (h < WATER_Y) { sum += WATER_Y - h; n++; } }
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = gen.groundAt(px, pz), h = g > 0 && this.world?.gen === gen ? this.world.padH(px, pz, g) : g; const lv = waterY(px, pz); if (h < lv) { sum += lv - h; n++; } }
       this.farDepthGoal = n ? Math.max(1, Math.min(8, sum / n)) : 1;
     }
     U.uFarDepth.value += ((this.farDepthGoal ?? 1) - U.uFarDepth.value) * 0.05;
@@ -427,7 +429,7 @@ export class Terrain {
     // río junto a la boca del canal quedaba cortada en cuña, de su espuma a nada en una arista recta)
     for (const [x, y] of flooded) for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
       const i = cx - b.x0, j = cy - b.z0, v = j * n + i;
-      if (i >= 0 && i < n && j >= 0 && j < n && b.heights[v] < WATER_Y && a[v * 4] < SD_OPEN) a[v * 4] = SD_OPEN;
+      if (i >= 0 && i < n && j >= 0 && j < n && b.heights[v] < waterY(cx, cy) && a[v * 4] < SD_OPEN) a[v * 4] = SD_OPEN;
     }
     sh.needsUpdate = true;
     if (!flooded.length) b.shore0 = null;
@@ -478,7 +480,7 @@ export class Terrain {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
-    const waterMesh = water ? this.buildWater(pos, raw, n, shore) : null;
+    const waterMesh = water ? this.buildWater(pos, raw, n, shore, bx * BLOCK, bz * BLOCK) : null;
     // (normals0: las de sin allanar, para cuando se quita lo construido; aparte de las de la malla, que remesh cambia)
     const blk = { mesh, tex, ctx: g, heights, raw, edge, normals0: nor === normals ? normals.slice() : normals, padSig: this.padSigOf(bx, bz), x0, z0, n, bx, bz, season: this.season, todo: allChunks(), painted: 0, waterMesh };
     this.contact.added(blk);   // (su hueco de la sombra de contacto, en blanco, y sus 16 trozos por pintar)
@@ -519,9 +521,9 @@ export class Terrain {
   // agua. Sin la orilla (no debería: un hilo aparte de otra versión), una que se le parece, sacada de la profundidad: sin
   // ella el sombreador lee 0 y el agua no se vería
   // (cells: las casillas con agua, para quitar luego las cavadas: ver applyDigs)
-  buildWater(pos, heights, n, shore) {
+  buildWater(pos, heights, n, shore, x0 = 0, z0 = 0) {
     const wpos = new Float32Array(n * n * 3), depth = new Float32Array(n * n), nor = new Float32Array(n * n * 3), cells = [];
-    for (let v = 0; v < n * n; v++) { wpos[v * 3] = pos[v * 3]; wpos[v * 3 + 1] = WATER_Y; wpos[v * 3 + 2] = pos[v * 3 + 2]; depth[v] = WATER_Y - heights[v]; nor[v * 3 + 1] = 1; }
+    for (let v = 0; v < n * n; v++) { wpos[v * 3] = pos[v * 3]; const lv = waterY(x0 + v % n, z0 + Math.floor(v / n)); wpos[v * 3 + 1] = lv; wpos[v * 3 + 2] = pos[v * 3 + 2]; depth[v] = lv - heights[v]; nor[v * 3 + 1] = 1; }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
       const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
       if (depth[a] > 0 || depth[b] > 0 || depth[c] > 0 || depth[d] > 0) cells.push(j * (n - 1) + i);
@@ -660,6 +662,7 @@ function groundMaterial(map) {
         diffuseColor.rgb = base * mix(dS, dG, green * (1.0 - 0.55 * mid)) * uGain;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.93, 0.80) * 0.9, mid * green * 0.5);
 ${lit ? LITTER_GLSL : ''}
+${PEBBLE_GLSL}
         // (los cambios del sitio entre píxeles, dPx y dPy, van fuera del if: dentro, con unos píxeles sí y otros no, la gráfica
         // no los sabe)
         if (rockK > 0.002) {
@@ -689,6 +692,26 @@ ${lit ? LITTER_GLSL : ''}
   };
   return m;
 }
+// The stones of the gravel (the beds of the rivers, the bare rock's scree: what is grey, without being snow), near the camera: rounded
+// pebbles of some 10 cm and, between them, cobbles of 35, each of its own tone, with the dark of the gaps. Further off, their mean
+const PEBBLE_GLSL = `
+        float gvK = (1.0 - smoothstep(0.065, 0.10, chroma)) * (1.0 - snowy) * (1.0 - rockK) * smoothstep(0.10, 0.16, lum) * (1.0 - smoothstep(22.0, 55.0, far));
+        if (gvK > 0.01) {
+          vec2 Q = P - floor(cameraPosition.xz / 2048.0) * 2048.0;
+          float st2 = 1.0;
+          for (int l = 0; l < 2; l++) {
+            vec2 q = l == 0 ? Q * 9.0 : mat2(0.8, -0.6, 0.6, 0.8) * Q * 2.9, ci = floor(q), cf = fract(q);
+            float bd = 9.0, bh = 0.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 o = vec2(float(i), float(j)), c = ci + o; float h = gHash(c);
+              vec2 d = o + 0.5 + (vec2(h, gHash(c + 17.3)) - 0.5) * 0.7 - cf; float e = dot(d, d) * (0.8 + 0.6 * fract(h * 7.0));
+              if (e < bd) { bd = e; bh = fract(h * 13.0); }
+            }
+            float in1 = 1.0 - smoothstep(0.12, 0.30, bd);
+            if (l == 0) st2 = mix(0.62, 0.78 + 0.55 * bh, in1); else if (bh > 0.62) st2 = mix(st2, mix(0.6, 0.95 + 0.5 * (bh - 0.62) / 0.38, 1.0 - smoothstep(0.10, 0.2, bd)), 1.0 - smoothstep(0.16, 0.24, bd));
+          }
+          diffuseColor.rgb *= mix(1.0, st2, gvK);
+        }`;
 // The floor of the woods: under the crowns (the canopy of the contact shadow's texture, with its edge broken by a noise) the green
 // gives way to fallen leaves, rotten ones and bare earth, in flecks; and round the foot of each trunk or rock (its contact), earth.
 // At any distance the same, so the near and the far woods match. One read of a small texture; no new program
@@ -899,11 +922,13 @@ function waterMaterial(uniforms, kind) {
     if (MIR) mirrorUniforms(sh.uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vW;\nvarying float vDepth;\nvarying vec4 vShore;${block ? '\nattribute float depth;\nattribute vec4 shore;' : '\nuniform float uFarDepth;'}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xz;\nvDepth = ${block ? 'depth' : 'uFarDepth'};\nvShore = ${block ? 'shore' : 'vec4(50.0, 0.0, 0.0, 0.0)'};`);
+      // (vW from a corner near the camera, not from the village: tens of km away from it, the card's numbers are too coarse for the
+      // waves, and each triangle showed)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xz - floor(cameraPosition.xz / 2048.0) * 2048.0;\nvDepth = ${block ? 'depth' : 'uFarDepth'};\nvShore = ${block ? 'shore' : 'vec4(50.0, 0.0, 0.0, 0.0)'};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${WATER_PARS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        ${block ? '' : `vec2 bq = floor((vW - origin) / ${BLOCK}.0);
+        ${block ? '' : `vec2 bq = floor((vW + floor(cameraPosition.xz / 2048.0) * 2048.0 - origin) / ${BLOCK}.0);
         if (bq.x >= 0.0 && bq.x < ${2 * RADIUS + 1}.0 && bq.y >= 0.0 && bq.y < ${2 * RADIUS + 1}.0 ){ int bi = int(bq.y) * ${2 * RADIUS + 1} + int(bq.x); if (built[bi / 4][bi % 4] > 0.5) discard; }`}
         if (vDepth <= 0.0) discard;`)
       .replace('#include <color_fragment>', `#include <color_fragment>

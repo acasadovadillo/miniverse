@@ -89,6 +89,30 @@ export const FLOWER_GEO = () => (G ||= {
   petals: daisyPetals(), disc: daisyDisc(), dandelion: dandelionHead(), dome: dandelionDome(), cup: dandelionCup(), puff: dandelionPuff(),
   leafD: daisyLeaf(), leafT: dandelionLeaf(), stem: stemGeo(),
 });
+// The same parts for the flowers some way off (a head is some 6 cm wide: from 9 m, a few pixels): a fraction of the triangles, as wide
+// and as full as the others. The puff, its hairs fewer and thicker. The same spots on the field, half of its triangles before
+function farPuff() {
+  const pos = [], N = 34, golden = Math.PI * (3 - Math.sqrt(5)), w = 0.0014;
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 1.7, r = Math.sqrt(Math.max(0, 1 - y * y)), f = i * golden, d = [Math.cos(f) * r, y, Math.sin(f) * r], p = Math.abs(d[1]) < 0.9 ? [-d[2], 0, d[0]] : [1, 0, 0];
+    const l = Math.hypot(...p), q = p.map(v => v / l), tip = d.map(v => v * 0.026);
+    pos.push(-q[0] * w, -q[1] * w, -q[2] * w, q[0] * w, q[1] * w, q[2] * w, ...tip);
+    pos.push(tip[0] - q[0] * 0.0062, tip[1] - q[1] * 0.0062, tip[2] - q[2] * 0.0062, tip[0] + q[0] * 0.0062, tip[1] + q[1] * 0.0062, tip[2] + q[2] * 0.0062, d[0] * 0.0295, d[1] * 0.0295, d[2] * 0.0295);
+  }
+  return geo(pos);
+}
+function farHead() {
+  const pos = [];
+  for (const [r, n, up, y0] of [[0.032, 14, 0.12, 0], [0.026, 12, 0.55, 0.002]]) { const ring = []; for (let i = 0; i < n; i++) strip(ring, (i / n) * Math.PI * 2 + up * 3, 0.001, r, up, () => 0.0062, 1); for (let k = 1; k < ring.length; k += 3) ring[k] += y0; pos.push(...ring); }
+  return geo(pos);
+}
+function farPetals() { const pos = []; for (let i = 0; i < 11; i++) strip(pos, (i / 11) * Math.PI * 2, 0.006, 0.0345, 0.08, () => 0.0078, 1, 0.003); return geo(pos); }
+function farLeaf(len, w, up, droop) { const pos = []; strip(pos, 0, 0, len, up, t => w * (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.15) * Math.PI)), 2, droop); return geo(pos); }
+let GF;
+export const FLOWER_FAR = () => (GF ||= {
+  petals: farPetals(), dandelion: farHead(), puff: farPuff(), disc: new THREE.SphereGeometry(0.0095, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), dome: new THREE.SphereGeometry(0.02, 7, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1),
+  cup: new THREE.ConeGeometry(0.0105, 0.016, 4, 1, true).rotateX(Math.PI).translate(0, -0.0085, 0), leafD: farLeaf(0.075, 0.0095, 0.18, 0.012), leafT: farLeaf(0.13, 0.0125, 0.12, 0.02), stem: new THREE.CylinderGeometry(0.5, 0.65, 1, 3, 1, true),
+});
 export const FLOWER_COLORS = { petals: '#f2efe6', disc: '#e0ad22', dandelion: '#efbd1c', dome: '#e8b41a', cup: '#4f6a2c', puff: '#f4f2ee', leafD: '#4c6a32', leafT: '#557030', stem: '#5f7c3a' };
 
 // Un ramillete de tres, de pie, para el modelo (lo que se lleva y se tira): las piezas en un Builder de models.js

@@ -9,8 +9,8 @@
 //   misty mornings.
 // TimeSystem (time.js) makes one when the switch is on (time.more) and calls tick(); it reads weatherHere from it
 import { ihash } from './util.js';
-import { B, climate, biomeAt } from './world/biomes.js';
-import { wrapX, latOf, lonOf, distOf } from './world/planet.js';
+import { B, climate, biomeAt, realHeight } from './world/biomes.js';
+import { wrapX, southOf, zoneOf, distOf } from './world/planet.js';
 
 const REGION = 128;                 // tiles: one weather over a square of this side
 const HOME = { x: 21, y: 30 }, HOME_R = 150;   // the village (world/village.js CENTER, time.js here) and its squares
@@ -26,6 +26,7 @@ const FOG = { coast: 0.3, swamp: 0.15, lift: 10.5, clear: 11.2 };   // misty mor
 const DESERT_RAIN = 0.15;           // how often a desert keeps the rain or the storm of the day
 const COLD_TL = 0.36, POLAR_TL = 0.2, HIGH_TL = 0.6;   // a land cold enough to snow instead of rain (out of summer; all year
                                                      // below POLAR_TL), and mountains that snow in the cold half of the year
+const NO_SNOW = 400, WET_SNOW = 750;   // m over the sea
 const EVERY = 1;                    // seconds between two looks
 const WET = w => w === 'lluvia' || w === 'tormenta';
 
@@ -48,7 +49,7 @@ export class MoreWeather {
     if (this.cache.size > 64) this.cache.clear();
     const cx = (rx + 0.5) * REGION, cy = (ry + 0.5) * REGION, seed = W?.seed | 0;
     const gs = W?.gen?.seed ?? seed, c = climate(cx, cy, gs, this.clim), b = biomeAt(cx, cy, gs);   // (pure: no chunk's grid kept for it)
-    R = { x: cx, y: cy, b, Tl: c.Tl, home: distOf(cx, cy, HOME.x, HOME.y) < HOME_R, h: (ihash(rx, ry, 7177) * 1e6) | 0 };
+    R = { x: cx, y: cy, b, Tl: c.Tl, H: realHeight(cx, cy), home: distOf(cx, cy, HOME.x, HOME.y) < HOME_R, h: (ihash(rx, ry, 7177) * 1e6) | 0 };
     this.cache.set(k, R);
     return R;
   }
@@ -57,7 +58,7 @@ export class MoreWeather {
     const rd = day + this.T.base;   // (the real day: a guest's day 0 is the host's, so the game's day alone is not enough)
     if (rd !== this.sKey) { this.sKey = rd; this.sVal = this.seasonOf(rd); }
     const S = this.sVal, c = this.c;
-    c.s = latOf(R.y) < 0 ? (S.season + 2) % 4 : S.season; c.dos = day + this.T.base - S.start + 1;
+    c.s = southOf(R.x, R.y) ? (S.season + 2) % 4 : S.season; c.dos = day + this.T.base - S.start + 1;
     return c;
   }
   roll(day, sd, s, salt, extraStorm = 0) {
@@ -69,6 +70,11 @@ export class MoreWeather {
   }
   // The weather of a square on a day as its biome turns it, at local hour h (u: the day's own roll for the twists)
   shape(w, R, s, dos, h, u) {
+    // (low down there is no snow nor sleet on this coast, and a bit higher up the snow is wet: by its real height)
+    const v = this.turn(w, R, s, dos, h, u);
+    return R.H < NO_SNOW ? (v === 'nieve' || v === 'aguanieve' ? 'lluvia' : v) : R.H < WET_SNOW && v === 'nieve' ? 'aguanieve' : v;
+  }
+  turn(w, R, s, dos, h, u) {
     const b = R.b, snowy = b === B.SNOW || b === B.ICE || R.Tl < COLD_TL, cold = snowy && (s !== 1 || R.Tl < POLAR_TL);
     const chill = s === 3 || (s === 2 && dos >= LATE_AUTUMN), high = (b === B.ROCKY || b === B.PINES) && R.Tl < HIGH_TL;
     if (b === B.DESERT) {
@@ -125,13 +131,13 @@ export class MoreWeather {
   }
   // The weather now in square R (its local hour and day)
   now(R) {
-    const T = this.T, lon = lonOf(R.x) / 15, d = T.dayIndex + Math.floor((T.hour + lon) / 24);
-    return this.at(d, T.hourAt(R.x), R);
+    const T = this.T, lon = zoneOf(R.x, R.y), d = T.dayIndex + Math.floor((T.hour + lon) / 24);
+    return this.at(d, T.hourAt(R.x, R.y), R);
   }
   // The village's at its hour `hour` (time.js hour, 0..24) of the game's day `day`: what tick() will give then (routines.js: the
   // neighbours take cover when the rain starts and come out when it is over)
   villageAt(day, hour) {
-    const R = this.region(HOME.x, HOME.y), h = hour + lonOf(R.x) / 15, d = Math.floor(h / 24);
+    const R = this.region(HOME.x, HOME.y), h = hour + zoneOf(R.x, R.y), d = Math.floor(h / 24);
     return this.at(day + d, h - d * 24, R);
   }
   // Once a second (or at once with force): the weather where the player is (T.hereW) and in the village (T.weather)

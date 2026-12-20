@@ -12,7 +12,6 @@
 // the fall of always (entities.js onFall → down.js fell) on foot, and thrown from the saddle (horse.js throwOff) riding; a
 // child is never hurt. Each place has a neighbour's record to beat on foot and on horseback, as the courses do.
 //   Console: pueblo.races.jumps.list(), .tp(n), .sim(n, 'foot' | 'horse' | 'car').
-import { HOME_ROADS, HOME_SEED } from './world/homeroads.js';
 import { inBounds } from './world/village.js';
 import { wrapX, dxOf, nearX } from './world/planet.js';
 import { PEOPLE } from './neighbors.js';
@@ -26,7 +25,7 @@ import { t, getLang } from './i18n.js';
 
 const G = 15, JUMP = 5.0;             // (entities.js GRAVITY and JUMP)
 const HOME = [16, 60];                 // (where the roads leave the village: roads.js HOME)
-const REACH = 1600;                    // m from the village: farther road points are not looked at
+const REACH = 6500;                    // m from the village: farther road points are not looked at (the first hills are 4 km away)
 const MAX_SPOTS = 6, SPACING = 160;    // how many, and how far apart
 const ENDS = 45;                       // m: none this near a road's ends (a hamlet, the village, a landmark)
 const DROP_MIN = 1.8;                  // m the land falls in the 6 m past the edge
@@ -62,8 +61,8 @@ export function flight(H, x, y, dx, dy, v, vz) {
 // is built (what is built over one only hides it: Jumps.clear)
 function* search(gen, roads, out) {
   const H = (x, y) => (inBounds(wrapX(x), y) ? 0 : gen.groundAt(wrapX(x), y));
-  // (the village's world: its roads as homeroads.js has them; another seed's are traced, one a step)
-  const makers = gen.seed === HOME_SEED ? Object.keys(HOME_ROADS).map(id => () => roads.lineById(id)) : roads.around(HOME[0], HOME[1], REACH, false).map(([, make]) => make);
+  // (the Earth's roads are known already, placed.js; another seed's are traced, one a step)
+  const makers = roads.around(HOME[0], HOME[1], REACH, false).map(([, make]) => make);
   const found = [];
   for (const make of makers) {
     let r = null;

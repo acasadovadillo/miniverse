@@ -25,6 +25,7 @@ import { Profile } from './accounts.js';
 import { hud } from './ui/hud.js';
 import { Audio } from './audio.js';
 import { reportFault } from './faults.js';
+import { waterY } from './world/rivers.js';
 
 // Real days until a picked find is back (sunken chests never come back: they stay open)
 export const REGROW = { seashell: 3, seaweed: 2, mussel: 5, oyster: 7 };
@@ -100,7 +101,7 @@ export class Dive {
   reset() { this.asked.clear(); }
   today() { return this.game.days?.realDay ?? 0; }
   // Where the diver is, in height (as engine.js feetY: what the reach is measured from)
-  diverY(p) { return WATER_Y - SWIM_EYE - (p.sink || 0) - (p.dive || 0); }
+  diverY(p) { return waterY(p.x, p.y) - SWIM_EYE - (p.sink || 0) - (p.dive || 0); }
   // The finds within reach of p, each { o, cx, cy, x (o.x next to p, across the planet's seam) }, untaken and in reach
   reachable(p) {
     const g = this.game, w = g.world, out = [];

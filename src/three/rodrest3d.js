@@ -5,6 +5,7 @@ import { bellModel } from './traps3d.js';
 import { BACK, FRONT } from './rest3d.js';
 import { WATER_Y } from '../world/biomes.js';
 import { nearX } from '../world/planet.js';
+import { waterY } from '../world/rivers.js';
 
 const PEERS = 2, PEER_R = 60, POINTS = 16;
 const TILT = Math.atan2(FRONT[2] - BACK[2], FRONT[1] - BACK[1]);         // (of the rod, from upright)
@@ -55,7 +56,7 @@ export class RodRestView {
     q.root.visible = q.line.visible = true;
     q.root.position.set(x, this.view.groundY(scene, x, z), z); q.root.rotation.y = yaw;
     q.root.updateMatrixWorld(true);
-    end.set(bx, WATER_Y - 0.35, bz);
+    end.set(bx, waterY(bx, bz) - 0.35, bz);
     q.parts.tip.getWorldPosition(tip);
     const bend = biting ? 0.3 + 0.16 * Math.abs(Math.sin(t * 5.3)) + 0.1 * Math.max(0, Math.sin(t * 13)) : 0.08 + 0.15 * nib + 0.006 * Math.sin(t * 2);
     this.fx.fishing.point(q.parts, pull.copy(end).sub(tip), bend);

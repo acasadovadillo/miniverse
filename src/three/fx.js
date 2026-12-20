@@ -31,6 +31,7 @@ import { LEAKS } from '../wearrules.js';
 import { ihash } from '../util.js';
 import { GRADING, GRADE } from './look.js';
 import { Audio } from '../audio.js';
+import { waterY } from '../world/rivers.js';
 const MORE_WX = !apagada('masclima');   // (more weather, time.js: hail, sleet and the rain eased in and out)
 // (the URL switches of Plan E §11: ?frio=0, no breath in the cold; ?cuerpo=0, no drops from the soaked)
 const PUFFS_ON = !apagada('frio'), DRIPS_ON = !apagada('cuerpo');
@@ -393,7 +394,7 @@ export class Fx {
         else if (tg?.tile && (tg.ok || tg.place || tg.mark)) {   // (mark: la pala, también en rojo donde no se puede)
           this.showTile(tg.tile, ay, tg.ok ? pulse : '#ff7a6a');
           // (la alfombra y la mesa grande, enteras, del tamaño elegido; lo demás, arrimado al muro de detrás)
-          if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max((game.world.boatLv?.(mx, my) ?? WATER_Y) - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
+          if (tg.moor) { const [mx, my, ma, , , kind] = tg.moor; ghost = `boat:${kind || ''}`; ghostOk = tg.ok; at = [mx, my]; yaw = ma; ghostLvl = Math.max((game.world.boatLv?.(mx, my) ?? waterY(mx, my)) - 0.12, gy(mx, my)); }   // (a boat: its own kind, afloat where it will be moored, world3d.js)
           else if (tg.place && ITEMS[tg.place].place === 'rug') { const r = rugRect(...tg.tile, tg.rot); ghost = `rug:${tg.place}:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place === 'mesa_grande') { const r = tableRect(...tg.tile, tg.rot); ghost = `mesa_grande:${r.w}x${r.h}`; ghostOk = tg.ok; at = [r.x0 + r.w / 2, r.y0 + r.h / 2]; }
           else if (tg.place) { const [sx, sy] = (tg.up ? game.world.upper : game.scene).shiftFor?.(tg.place, ...tg.tile, tg.rot) || [0, 0]; ghost = tg.place; ghostOk = tg.ok; at = [tg.tile[0] + 0.5 + sx, tg.tile[1] + 0.5 + sy]; yaw = yawOf(tg.rot); }
@@ -575,7 +576,7 @@ export class Fx {
   }
   // Una onda en el agua en (x, z): size, lo que llega a abrirse (m de radio), y a, lo que se ve al empezar
   // (y: not on the water but on a floor, at that height)
-  rippleAt(x, z, size = 1, a = 0.5, y = WATER_Y + 0.012) {
+  rippleAt(x, z, size = 1, a = 0.5, y = waterY(x, z) + 0.012) {
     if (this.ripples.length >= RIPPLES) this.ripples.shift();
     this.ripples.push({ x, z, y, t0: this.view.clock.elapsedTime, size, a });
   }
@@ -800,7 +801,7 @@ export class Fx {
       if (at === undefined) { this.puffAt.set(e, t + 0.3 + Math.random() * 0.5); continue; }
       if (t < at) continue;
       this.puffAt.set(e, t + BUBBLE_EVERY[0] + Math.random() * (BUBBLE_EVERY[1] - BUBBLE_EVERY[0]));
-      const pl = e.depth > 0 ? NaN : pondLevel(game.dells, e.x, e.y), lv = pl === pl ? pl : WATER_Y;   // (the level of the water they are in: a dell's pond's own, dells.js)
+      const pl = e.depth > 0 ? NaN : pondLevel(game.dells, e.x, e.y), lv = pl === pl ? pl : waterY(e.x, e.y);   // (the level of the water they are in: a dell's pond's own, dells.js)
       const m = A?.models.get(e), head = m?.person?.head, x = me ? nearX(e.x, me.x) : e.x;
       if (head && m.root.visible) head.getWorldPosition(v3); else v3.set(x, lv - SWIM_EYE - (e.sink || 0) - (e.dive || 0) + 0.85, e.y);
       const f = e.face || { x: 0, y: 1 }, n = 3 + Math.floor(Math.random() * 3);

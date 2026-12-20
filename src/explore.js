@@ -20,6 +20,7 @@ import { LIVELY, buyK, sellK, marketOn, shopNote as lifeNote, villageItemBuyK, v
 import { tradeWith, TRADE_ON, LINK_R } from './hamlettrade.js';
 import { makeCave, makeDungeon } from './world/underground.js';
 import { caveScene } from './world/cavegen.js';
+import { keptLand } from './world/keptland.js';
 import { sitesFor, LegacyPlaces, hamletSlots, READY, LATER, SITE_SIZE as SIZE } from './world/sites.js';
 import { nameOf, stateOf, storyOf } from './world/names.js';
 import { roadsFor } from './world/roads.js';
@@ -33,6 +34,7 @@ import { apagada } from './opciones.js';
 import { ITEMS, PLACE_ITEMS, FIRE_MS, FIRE_FUEL } from './items.js';
 import { hud } from './ui/hud.js';
 import { t, fmt, getLang } from './i18n.js';
+import { waterY, waterLift } from './world/rivers.js';
 const DRINK_DECOR = /^(spring:|stone_trough|trough|abrevadero|fountain)/;   // (the things of a place that hold water to drink: formedAct)
 const REGROW = 6;   // days a place's crop takes to grow again once taken (reap)
 // What else of a place one takes (the user, 2026-11-29: «the settlements are inert: one has to be able to use their things»): the
@@ -100,7 +102,7 @@ export class Explore {
   reset(save) {
     this.sites = sitesFor(this.world.seed);
     const gen = this.world.gen;
-    this.legacy = new LegacyPlaces(this.world.seed, (x, y) => gen.biomeAt(x, y));
+    this.legacy = new LegacyPlaces(keptLand()?.seed ?? this.world.seed, (x, y) => gen.biomeAt(x, y));
     this.found = new Set(save.found || []);
     this.oldFound = new Set(Array.isArray(save.oldFound) ? save.oldFound : save.placesV === 2 ? [] : save.found || []);
     this.foundAt = save.foundAt && typeof save.foundAt === 'object' ? { ...save.foundAt } : {};
@@ -331,7 +333,7 @@ export class Explore {
   stateOfCamp(p) { return stateOf(p, this.hamletFar(p, 1500)); }
   // The plan in its chunks: its pieces, and its things as objects of the world with what one bumps into. z: the ground they stand on
   finish(p, L) {
-    const z = p.kind === 'aldea' ? 0 : L.lvl ?? p.z ?? 0, objs = (L.objs = new Map()), clear = (L.clear = new Clear(L.box, p));
+    const z = L.lvl ?? p.z ?? 0, objs = (L.objs = new Map()), clear = (L.clear = new Clear(L.box, p));
     const put = o => { const k = `${wrapIndex(Math.floor(o.x / CHUNK), CHUNK)},${Math.floor(o.y / CHUNK)}`; let l = objs.get(k); if (!l) objs.set(k, (l = [])); l.push(o); };
     const tiles = (x0, y0, x1, y1, m = 1.5) => clear.add(x0 - m, y0 - m, x1 + m, y1 + m);
     L.z = z;
@@ -343,13 +345,13 @@ export class Explore {
       if (apart.has(i)) { const q = bounds(placeBoxes([hull(solidsOf(o.m))], o.x, o.y, o.yaw)[0]); tiles(q.x0, q.y0, q.x1, q.y1, 2.5); return; }
       const local = solidsOf(o.m), box = placeBoxes([hull(local)], o.x, o.y, o.yaw)[0], q = bounds(box), low = local.every(b => b[4] < 0.14), fire = /^(campfire|brazier):/.test(o.m);
       // (a fire that can be lit: its place's, by its number; fireOf)
-      put({ x: o.x, y: o.y, yaw: o.yaw, z: z + (o.z || 0), decor: o.m, key: `pl:${p.key}:${i}`, fireId: fire ? `${p.key}#${i}` : null, fx: [q.x0, q.x1], fy: [q.y0, q.y1], walk: low || /^(jetty|stone_bridge|tower_dress)/.test(o.m), box });
+      put({ x: o.x, y: o.y, yaw: o.yaw, z: (/^(jetty|stone_bridge)/.test(o.m) ? waterLift(o.x, o.y) || z : z) + (o.z || 0), decor: o.m, key: `pl:${p.key}:${i}`, fireId: fire ? `${p.key}#${i}` : null, fx: [q.x0, q.x1], fy: [q.y0, q.y1], walk: low || /^(jetty|stone_bridge|tower_dress)/.test(o.m), box });
       if (!/^(jetty|stone_bridge)/.test(o.m)) tiles(q.x0, q.y0, q.x1, q.y1, o.m === 'rail' ? 1.5 : 2.5);
       if (o.m.startsWith('mine_mouth')) tiles(o.x + Math.sin(o.yaw) * 3 - 2, o.y + Math.cos(o.yaw) * 3 - 2, o.x + Math.sin(o.yaw) * 3 + 2, o.y + Math.cos(o.yaw) * 3 + 2, 1.5);
       L.props[i].boxes = low ? null : local;
     });
     L.crops.forEach(([x, y, id, st]) => { put({ x: x + 0.5, y: y + 0.5, z, yaw: 0, decor: 'tilled:0', key: `pt:${x},${y}`, fx: [x, x + 1], fy: [y, y + 1], walk: true }); put({ x: x + 0.5, y: y + 0.5, z, yaw: ((x * 7 + y * 3) % 4) * 1.57, decor: `crop:${id}:${st}`, key: `pc:${x},${y}`, fx: [x, x + 1], fy: [y, y + 1], walk: true }); tiles(x, y, x, y); });
-    for (const [i, [x, y, a]] of (L.boats || []).entries()) put({ x, y, yaw: a, z: WATER_Y - 0.12, decor: 'row_boat', key: `pb:${p.key}:${i}`, fx: [x - 1, x + 1], fy: [y - 1, y + 1], walk: true });
+    for (const [i, [x, y, a]] of (L.boats || []).entries()) put({ x, y, yaw: a, z: waterY(x, y) - 0.12, decor: 'row_boat', key: `pb:${p.key}:${i}`, fx: [x - 1, x + 1], fy: [y - 1, y + 1], walk: true });
     for (const [i, o] of L.nature.entries()) put({ x: o.x, y: o.y, wild: o.wild, k: o.k, key: `pn:${p.key}:${i}` });
     if (L.chest) { const [x, y, a] = L.chest; put({ x, y, yaw: a, z, treasure: p, tile: [Math.floor(x), Math.floor(y)], key: `pch:${p.key}` }); tiles(x, y, x, y, 1); }
     if (p.kind === 'aldea') { L.all = { placed: L.placed, floor: L.floor, roof: L.roof }; }
@@ -454,7 +456,7 @@ export class Explore {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const p = this.entry(cx + dx, cy + dy);
       if (!p) continue;
-      if (p.kind === 'aldea') { const [x0, y0, x1, y1] = this.aldea(p).box, ex = Math.max(0, x0 - x, x - x1), ey = Math.max(0, y0 - y, y - y1); best = Math.min(best, Math.hypot(ex, ey)); }
+      if (p.kind === 'aldea') { if (p.z) continue; const [x0, y0, x1, y1] = this.aldea(p).box, ex = Math.max(0, x0 - x, x - x1), ey = Math.max(0, y0 - y, y - y1); best = Math.min(best, Math.hypot(ex, ey)); }
       else if (!p.z && !NATURAL.has(p.kind) && p.hito !== 'puente') best = Math.min(best, Math.max(0, Math.hypot(x - p.x, y - p.y) - (sizeOf(p) || 2)));
     }
     return best;
@@ -475,7 +477,7 @@ export class Explore {
     if (!p?.form || (p.kind !== 'arbol' && p.hito !== 'roble')) return null;
     const o = this.planOf(p)?.nature[0];
     if (!o) return null;
-    return o.far ||= { kind: o.wild === 'greatPine' ? 'pine' : 'oak', x: o.x, y: o.y, age: 1, key: `pf:${p.key}`, farK: (o.wild === 'greatPine' ? 1.5 : 1.75) * o.k, farW: o.wild === 'greatPine' ? 1.8 : 1.35 };
+    return o.far ||= { kind: o.wild === 'greatPine' ? 'pine' : 'oak', x: o.x, y: o.y, age: 1, pine: 'stone', key: `pf:${p.key}`, farK: (o.wild === 'greatPine' ? 1.45 : 1.75) * o.k, farW: o.wild === 'greatPine' ? 1.5 : 1.35 };
   }
   hides(o) {
     if (!o.kind) return false;
@@ -892,7 +894,7 @@ export class Explore {
     }
     return best;
   }
-  edgeAct(e) { return { x: e.x, y: e.y, hx: 0.45, hy: 0.45, h: 0.5, lift: JETTY_Y, act: () => ({ text: t('place.jetty.sit'), run: () => this.game.rest.edge(e.x, e.y, e.yaw) }) }; }
+  edgeAct(e) { return { x: e.x, y: e.y, hx: 0.45, hy: 0.45, h: 0.5, lift: JETTY_Y + waterLift(e.x, e.y), act: () => ({ text: t('place.jetty.sit'), run: () => this.game.rest.edge(e.x, e.y, e.yaw) }) }; }
   // The edge of a jetty one has built, under p (game.js aim and E): its act, or null
   builtEdge(p) { const d = this.world.deckOf?.(Math.floor(p.x), Math.floor(p.y)), e = d && this.jettyEdge(p, d); return e ? this.edgeAct(e) : null; }
   // Is there a seat of a place at (x, y), a stone bench or a log? (another player seen sitting there: three/actors.js)

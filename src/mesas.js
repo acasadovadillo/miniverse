@@ -19,11 +19,13 @@
 // New cells are decided a few at a time, as the dells' (dells.js cellBudget: deciding one takes a few ms), and those round the
 // player ahead (update); while one waits, the hill it found is kept (fitted), so looking at it again is cheap.
 // In a shared world, from the radii of whoever runs it, as the dells (dells.js rel, its m: this.r). Off with ?relieve=0 (opciones.js), as the dells.
+import { keptLand } from './world/keptland.js';
 import { CHUNK } from './world/gen.js';
 import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
 import { cellKey, overRoad, reliefAt, cellBudget, prefetch, evict, FAR_M, RELIEF_ON as ON } from './dells.js';
+import { offRivers } from './world/rivers.js';
 
 export const CELL = 256;          // m a side of the grid of mesas (the planet's width is a whole number of them)
 const EDGE = 24;                  // a mesa's middle stays this far into its cell, and its reach L stays 2 m inside it: never in the next one
@@ -264,7 +266,9 @@ export class Mesas {
     if (m) { this.fitted.delete(key); if (m === NOFIT) return NONE; }
     else if (!(m = this.fit(x0, y0, wi, iy, gen, sd))) return NONE;
     const x = m.x, y = m.y, L = m.L;
+    if (!offRivers(x, y, L)) return NONE;
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
+    if (keptLand()?.weight(x, y) > 0) return NONE;   // (the land of before the Earth stays as it was: world/keptland.js)
     // (its roads known here first, for none to be worked out on this thread)
     const P = this.game.places, M = L + CHUNK;
     if (P?.roadsKnown && !P.roadsKnown(x, y, L + 3)) return this.waits(key, m);

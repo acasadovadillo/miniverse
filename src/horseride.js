@@ -92,7 +92,7 @@ export const makeRide = () => ({
   k: 1, capWater: 3, grade: 0, capSlope: 3, hard: false, cliff: false, slopeT: 0, probeT: 0, obs: Infinity, obsLow: false, obsAt: null, max: Infinity, dodge: 0, dodgeAt: null,
   slide: 0, fence: false, blocked: false, target: 0, clears: false, dirt: 0,
   // pulling a cart (R4-5, cartStep): its speed factor (the load, the breed: cart.js) and whether a grade stops it now
-  cart: false, cartK: 1, steep: false, ahead: 0,
+  cart: false, cartK: 1, steep: false, ahead: 0, road: false,
 });
 // Just mounted: standing, facing as the rider did
 export function startRide(R, face) {
@@ -167,6 +167,7 @@ export function slopeStep(R, dt, scene, x, y, depth) {
   let g1 = 0;
   if (R.v > PROBE_V) { const far = r + R.v * R.v / (2 * EASE); g1 = (scene.surfaceAt(x + fx * far, y + fy * far) - ahead) / (far - r); }
   R.grade += (g0 - R.grade) * 0.6; R.ahead = g1;
+  R.road = R.cart && !!scene.gen?.roads?.bits?.(Math.floor(x), Math.floor(y));   // (on one, or at its edge)
   const was = R.cliff;
   const sure = R.breed.slope, cliff = CLIFF + sure;
   R.cliff = Math.abs(g0) >= cliff && R.going && Math.abs(headingErr(R)) < 1.2;
@@ -276,7 +277,8 @@ export const SPEED_CART = { walk: 3.0, trot: 5.0, canter: 6.5 };
 export const CART_TURN = 0.8, BACK_V = 1.0, BACK_ERR = 120, CART_ACCEL = 2.2;
 const CART_V = [SPEED_CART.walk, SPEED_CART.trot, SPEED_CART.canter], CART_GAIT_V = [4.0, 5.8];
 // (is the grade along the way it goes, g, too steep for it? back: backing up)
-export const cartSteep = (g, back = false) => { const u = back ? -g : g; return u > CART.UP || u < -CART.DOWN; };
+// (road: on one, whose ground is firm, it goes up and down what is steeper, at a walk: those of the hills have stretches of it)
+export const cartSteep = (g, back = false, road = false) => { const u = back ? -g : g; return u > (road ? CART.ROAD : CART.UP) || u < -(road ? CART.ROAD : CART.DOWN); };
 export function cartStep(R, dt) {
   let ev = '';
   const err = headingErr(R), e = Math.abs(err) / DEG, mul = R.mul * R.cartK, back = R.going && e > BACK_ERR && !R.air;
@@ -291,8 +293,9 @@ export function cartStep(R, dt) {
     else if (e > COLLECT[0]) target = Math.min(target, SPEED_CART.trot);
   }
   // (too steep along the way it would go, here or just ahead: it stops, and says so once)
-  const steep = target !== 0 && (cartSteep(R.grade, target < 0) || (target > 0 && R.v > 1 && cartSteep(R.ahead || 0)));
+  const steep = target !== 0 && (cartSteep(R.grade, target < 0, R.road) || (target > 0 && R.v > 1 && cartSteep(R.ahead || 0, false, R.road)));
   if (steep) { if (!R.steep) ev = 'steep'; target = 0; }
+  else if (R.road && (cartSteep(R.grade) || cartSteep(R.ahead || 0))) target = Math.min(target, SPEED_CART.walk);
   R.steep = steep;
   if (target > 0 && R.max < target) target = R.max;   // (something ahead: braking)
   if (R.cliff || R.blocked || R.hold || R.slide) target = 0;

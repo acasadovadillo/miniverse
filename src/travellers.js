@@ -239,7 +239,7 @@ export class Travellers {
   offPath(e, o, tx, ty) {
     const c = e.slot.camp, R = this.roads, tr = R?.lines.get(`t${c.s.key}`);
     if (!tr || tr.parent?.id !== e.slot.e.id) return [tx, ty];
-    const q = o.q, f = Math.max(0, Math.min(1, (hoursAt(this.now, e.slot.r.pts[0]) - q.t0) / (q.t1 - q.t0))), k = q.out ? f : 1 - f, p = along(tr, k * tr.len, this.p2);
+    const q = o.q, f = Math.max(0, Math.min(1, (hoursAt(this.now, e.slot.r.pts[0], e.slot.r.pts[1]) - q.t0) / (q.t1 - q.t0))), k = q.out ? f : 1 - f, p = along(tr, k * tr.len, this.p2);
     if (k >= 0.999) return [tx, ty];
     return [nearX(p.x, e.x), p.y];
   }

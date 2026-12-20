@@ -31,6 +31,7 @@ import { GList } from './ui/glist.js';
 import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
 import { initKeyBinds } from './ui/keybinds.js';
+import { FarEarth } from './three/earthfar.js';
 import { initKeyTexts } from './ui/keytexts.js';
 
 // Con ?modo=servidor, este juego es el mundo del servidor (lo abre multijugador.py): sin dibujo ni menús (server.js).
@@ -49,6 +50,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   Settings.load();
   const game = new Game(document.getElementById('c'));
   const menus = initMenus(game);
+  game.farEarth = new FarEarth(game.view3d);   // (the land and the sea far off)
   initBuildBar(game);
   const chat = game.chat = initChat(game);
   chat.onLine = () => game.pauseHub?.onChat();   // (the pause's Brief tab, if it is in sight)

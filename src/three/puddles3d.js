@@ -8,6 +8,7 @@
 //     Looked at SPRAY_EVERY s, only with puddles about, within SPRAY_R m of you.
 import { apagada } from '../opciones.js';
 import { nearX, dxOf } from '../world/planet.js';
+import { lookSeason } from '../world/biomes.js';
 import { Audio } from '../audio.js';
 import { snowy } from '../tracks.js';
 import { FLOOR_SNOW } from './terrain.js';
@@ -35,7 +36,7 @@ export class PuddleFx {
     const me0 = game.player, gen = game.world.gen;
     if (me0 && gen?.biomeAt && Number.isFinite(me0.x)) {
       const tx = Math.floor(me0.x), ty = Math.floor(me0.y);
-      if (tx !== this.snowX || ty !== this.snowY || gen.season !== this.snowS) { this.snowX = tx; this.snowY = ty; this.snowS = gen.season; this.snowT = snowy(gen.biomeAt(tx + 0.5, ty + 0.5), gen.season) ? 1 : 0; }
+      if (tx !== this.snowX || ty !== this.snowY || gen.season !== this.snowS) { this.snowX = tx; this.snowY = ty; this.snowS = gen.season; this.snowT = snowy(gen.biomeAt(tx + 0.5, ty + 0.5), lookSeason(gen.season, tx, ty)) ? 1 : 0; }
       FLOOR_SNOW.value = this.snowW === gen ? FLOOR_SNOW.value + (this.snowT - FLOOR_SNOW.value) * k : this.snowT;   // (a new world or game: at once)
       this.snowW = gen;
     }

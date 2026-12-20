@@ -409,3 +409,31 @@ Lista de cada archivo usado (la escribe `tools/mh_pack.py` en cada pasada; los h
 <!-- mh_pack:end -->
 
 El pelo y las barbas del creador nuevo (plan CR, P4: `assets/mh/hair.bin.gz` y `assets/mh/hair-strands.png`) son **nuestros, CC0**: las tarjetas los hace `tools/mh_hair.py` en Blender en segundo plano, sobre la malla base de MakeHuman de arriba (solo se lee su forma, para atarlas a ella), y la textura de hebras la dibuja el mismo script con números. No se usa ninguna malla ni textura de pelo de MakeHuman ni de MPFB.
+
+## Mapa de la Tierra
+
+El planeta del juego es una réplica de la Tierra hecha con datos de dominio público, descargados el 2026-12-16. Las capas de cada archivo que usa el mapa se apuntan aquí cuando se hornean las teselas.
+
+| Qué | Archivo original | Autor y enlace | Licencia |
+|---|---|---|---|
+| Alturas y fondo del mar | `ETOPO_2022_v1_60s_N90W180_surface.tif` (60 segundos de arco, superficie del hielo) | NOAA National Centers for Environmental Information, 2022: ETOPO 2022 15 Arc-Second Global Relief Model. https://doi.org/10.25921/fd45-gt74 | CC0 1.0 |
+| Costas, ríos, lagos y hielo | `10m_physical.zip` (Natural Earth, 1:10 m, física) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-physical-vectors/ | Dominio público |
+| Vegetación natural | `NE2_HR_LC.zip` 2.0.0 (Natural Earth II) | Natural Earth. https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/ | Dominio público |
+| Poblaciones | `ne_10m_populated_places.zip` 5.1.2 | Natural Earth. https://www.naturalearthdata.com/downloads/10m-cultural-vectors/ | Dominio público |
+
+Lo que usa el juego:
+
+| Archivo del juego | Qué es | Capas |
+|---|---|---|
+| `assets/earth/globe.*.jpg` | el planeta entero, para el globo del mapa | ETOPO 2022; `ne_10m_land`, `ne_10m_minor_islands`, `ne_10m_lakes`, `ne_10m_lakes_europe`, `ne_10m_glaciated_areas`, `ne_10m_antarctic_ice_shelves_polys`; `NE2_HR_LC.tif` |
+| `assets/earth/globe-spain.*.jpg`, `assets/earth/globe-coast.*.jpg` | lo mismo, más cerca: España y la costa de Castellón | las mismas |
+| `src/world/earthnames.js` | los nombres del globo | `ne_10m_populated_places` (ciudades: sitio, `name_en`, `name_es`), `ne_10m_geography_regions_polys` y `ne_10m_geography_marine_polys` (nombres de continentes, océanos y mares); los países y el sitio de cada rótulo, a mano |
+| `src/world/earthdata.js` | alturas, fondo del mar y costa alrededor del pueblo | ETOPO 2022; `ne_10m_coastline` |
+| `src/world/riverdata.js` | los ríos: el Mijares y por dónde desagua el relieve | `ne_10m_rivers_europe`; ETOPO 2022 |
+| `src/world/placesdata.js` | las aldeas y los caminos entre ellas | ninguna capa de fuera: los busca `tools/places.mjs` sobre las alturas y los ríos de arriba |
+| `src/world/towns.js` | los nombres y el sitio de las ciudades y pueblos reales cercanos | a mano, con su sitio en cifras redondas; sin copiar ninguna lista ni mapa |
+| `src/world/pines.js` | qué pino crece en cada sitio (carrasco, piñonero o abeto) | ninguna capa de fuera: cifras redondas de dónde viven |
+
+Los colores y las luces del relieve son nuestros.
+
+Condiciones de Natural Earth: https://www.naturalearthdata.com/about/terms-of-use/

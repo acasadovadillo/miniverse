@@ -11,6 +11,7 @@ import { Kit, tube, taper, blot, C, mixTo, dry, shiny } from './fish3d.js';
 import { foodModel } from './food3d.js';
 import { WATER_Y } from '../world/biomes.js';
 import { nearX } from '../world/planet.js';
+import { waterY } from '../world/rivers.js';
 
 const MAX = 48, BOB_R = 45, CREEL_R = 26, REST_EVERY = 1.5;   // instances; m; s between looks at the bed under them (the terrain arrives late)
 const L = 0.31, R0 = 0.165;                       // the creel: half its length, its radius
@@ -138,7 +139,7 @@ export class TrapsView {
       const e = this.list[i];
       if (Math.abs(e.x - p.x) > BOB_R || Math.abs(e.y - p.y) > BOB_R) continue;
       const q = t * 1.35 + e.ph, up = this.h?.key === e.key ? this.h.pull : 0;
-      O.position.set(e.x, (e.dry ?? WATER_Y) + (e.dry === undefined ? 0.014 * Math.sin(q) + 0.008 * Math.sin(q * 2.3) : 0.06) + 0.05 * up, e.y);
+      O.position.set(e.x, (e.dry ?? waterY(e.x, e.y)) + (e.dry === undefined ? 0.014 * Math.sin(q) + 0.008 * Math.sin(q * 2.3) : 0.06) + 0.05 * up, e.y);
       O.rotation.set(0.09 * Math.sin(q * 0.8) + 0.25 * up, e.yaw, (e.dry === undefined ? 0.07 * Math.sin(q * 1.1 + 1) : 1.2), 'YXZ');
       O.scale.setScalar(1); O.updateMatrix();
       this.buoys.setMatrixAt(i, O.matrix);
@@ -151,18 +152,18 @@ export class TrapsView {
     let c = 0;
     this.list.length = 0; this.at.clear(); this.bed.clear();
     for (let i = 0; i < n; i++) {
-      const e = near[i], x = nearX(e.x, p.x), bed = V.bedY?.(x + e.cx, e.y + e.cy), b = Number.isFinite(bed) ? Math.min(bed, WATER_Y - 0.05) : WATER_Y - e.depth, dry_ = e.wet ? undefined : V.groundY(this.view.game?.world, x, e.y);
+      const e = near[i], lv = waterY(e.x, e.y), x = nearX(e.x, p.x), bed = V.bedY?.(x + e.cx, e.y + e.cy), b = Number.isFinite(bed) ? Math.min(bed, lv - 0.05) : lv - e.depth, dry_ = e.wet ? undefined : V.groundY(this.view.game?.world, x, e.y);
       const y = dry_ ?? b;
       this.list.push({ key: e.key, x, y: e.y, ph: e.yaw * 3, yaw: e.yaw, dry: dry_ });
       this.at.set(e.key, i);
-      O.position.set(x, WATER_Y, e.y); O.rotation.set(0, e.yaw, 0); O.scale.setScalar(1); O.updateMatrix();
+      O.position.set(x, lv, e.y); O.rotation.set(0, e.yaw, 0); O.scale.setScalar(1); O.updateMatrix();
       this.buoys.setMatrixAt(i, O.matrix);
       if (Math.abs(x - p.x) > CREEL_R || Math.abs(e.y - p.y) > CREEL_R) continue;   // (the creel and its line, only near: from above, the water hides them)
       this.bed.set(e.key, c);
       O.position.set(x + e.cx, y + R0 * 0.8, e.y + e.cy); O.rotation.set(0.05, e.yaw + 0.7, 0.04); O.updateMatrix();
       this.creels.setMatrixAt(c, O.matrix);
       // (the line, from the bridle to the corks)
-      A.set(x + e.cx, y + R0 * 0.8 + 0.31, e.y + e.cy); B.set(x, (dry_ ?? WATER_Y) - 0.1, e.y).sub(A);
+      A.set(x + e.cx, y + R0 * 0.8 + 0.31, e.y + e.cy); B.set(x, (dry_ ?? lv) - 0.1, e.y).sub(A);
       const len = Math.max(0.05, B.length());
       O.position.copy(A); O.quaternion.setFromUnitVectors(Y, B.normalize()); O.scale.set(1, len, 1); O.updateMatrix();
       this.lines.setMatrixAt(c++, O.matrix);
@@ -191,7 +192,7 @@ export class TrapsView {
     const up = k < UP_S ? k / UP_S : k < UP_S + HOLD_S ? 1 : 1 - (k - UP_S - HOLD_S) / DOWN_S, s = up * up * (3 - 2 * up);
     H.pull = s;
     const p = g.player, dx = p.x - H.x, dy = p.y - H.y, l = Math.hypot(dx, dy) || 1;
-    H.o.position.set(H.x + (dx / l) * 0.35 * s, WATER_Y - 0.75 + 1.02 * s, H.y + (dy / l) * 0.35 * s);
+    H.o.position.set(H.x + (dx / l) * 0.35 * s, waterY(H.x, H.y) - 0.75 + 1.02 * s, H.y + (dy / l) * 0.35 * s);
     H.o.rotation.set(0.1 * Math.sin(k * 5) * s, Math.atan2(dx, dy) + 0.9, 0.08 * Math.sin(k * 4.1 + 1));
     if (i !== undefined) { O.position.set(0, -500, 0); O.scale.setScalar(0.0001); O.updateMatrix(); this.creels.setMatrixAt(i, O.matrix); this.creels.instanceMatrix.needsUpdate = true; O.scale.setScalar(1); }
     if (s > 0.6 && k > H.drip) { H.drip = k + 0.22; g.gather.chips(H.o.position.x, H.o.position.z, 'water', 2); if (Math.random() < 0.5) g.view3d.fx?.rippleAt?.(H.o.position.x, H.o.position.z, 0.35, 0.35); }

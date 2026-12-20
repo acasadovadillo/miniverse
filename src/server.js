@@ -22,6 +22,7 @@ import { runCommand } from './commands.js';
 import { setFaultSink } from './faults.js';
 import { unknownShared } from './livesync.js';
 import { fromB64 } from './vault.js';
+import { openShared, oursShared, emptyShared } from './worldversion.js';
 
 const SAVE_EVERY = 60000;   // cada cuánto se guarda el mundo (en este navegador; en GitHub, como mucho cada 3 minutos)
 const HOST_WAIT = 3000;     // al llegar, lo que se espera a saber si alguien ya llevaba el mundo
@@ -69,6 +70,16 @@ export async function runServer() {
   }
   if (!world) world = await stored(log, live);
   if (!world || restoring) return;
+  // (wherever it came from: whoever ran it, GitHub, this computer or a restored copy. Nothing is opened, so nothing is saved over it)
+  // (one of before the Earth: a copy of it is kept first, in this browser, in backups/ and on GitHub; what is opened is the new one)
+  if (!emptyShared(world)) {
+    const before = !oursShared(world);
+    if (before) log('El mundo guardado es el de antes de la Tierra: se guarda una copia y se pasa a la Tierra…');
+    try { world = await openShared(world, { keep: () => Profile.keepWorldBefore(world, bytes => live.backup(bytes, 'antes-de-la-tierra')) }); }
+    catch (e) { log(`✗ El mundo de antes no se ha podido pasar a la Tierra (${e.message}). Sigue guardado como estaba: no se abre ni se guarda nada encima.`); return; }
+    if (before) log(`El mundo ya es la Tierra: ${world.report.chunks} trozos con cambios, ${world.report.patches} zonas con su suelo de antes. El de antes queda en backups/fijas/ como antes-de-la-tierra.`);
+  }
+  if (restoring) return;
   live.extraShared = unknownShared(world.shared);   // (lo de una versión más nueva: se vuelve a guardar tal cual)
   game.start({ ...(world.shared || {}), player: { name: 'Servidor', look: { ...DEFAULT_LOOK }, x: SPAWN.x, y: SPAWN.y, inside: false, view: 'back' }, gamemode: 'spectator' }, new Map(world.deltas || []));
   live.join(null, 'host');
@@ -158,6 +169,7 @@ async function restore(m, { game, live, log, running, stop }) {
   let w;
   try { w = await Profile.openWorldCopy(fromB64(String(m.d || ''))); }
   catch (e) { answer(false, `✗ No se puede restaurar ${name}: ${e.message}. El mundo sigue como estaba.`); return; }
+  // (one of before the Earth is brought to it when the world starts again with it: runServer)
   stop();
   // (lo de ahora, para poder deshacerlo: el mundo en marcha o, si no ha llegado a abrirse, la copia de este navegador, que
   // puede ser más nueva que cualquiera de backups/ y se va a sustituir)

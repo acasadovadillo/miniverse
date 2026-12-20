@@ -269,7 +269,7 @@ export class Wildlife {
     let best = null, bd = HERD.NEAR + HERD.WARM;
     const ms = this.now(), now = this.game.time;
     for (const q of walkers) herds.around(q.x, q.y, 2, g => {
-      if (this.groups.has(g.id) || (g.kind === 'deer' && winterOn(dayOfYear(ms, g.bed[1])) && herds.pairOf(g)?.to)) return;   // (gone to another herd for the winter)
+      if (this.groups.has(g.id) || (g.kind === 'deer' && winterOn(dayOfYear(ms, g.bed[1], g.bed[0])) && herds.pairOf(g)?.to)) return;   // (gone to another herd for the winter)
       herds.where(g, this.game.days.hourAt(g.bed[0]), ms, now, WHERE);
       const d = distOf(q.x, q.y, WHERE.x, WHERE.y);
       if (d < bd && !(g.retry > now && g.retry < now + HERD.RETRY * 2) && !inBounds(q.x, q.y)) { bd = d; best = g; }
@@ -282,7 +282,7 @@ export class Wildlife {
   }
   // A group comes into being where its hours say (or the nearest place to it that will do). false: no room, or nowhere now
   appear(g, herds, walkers) {
-    const ms = this.now(), time = this.game.time, members = herds.members(g, dayOfYear(ms, g.bed[1]), ms);
+    const ms = this.now(), time = this.game.time, members = herds.members(g, dayOfYear(ms, g.bed[1], g.bed[0]), ms);
     if (!members.length) return false;
     herds.where(g, this.game.days.hourAt(g.bed[0]), ms, time, WHERE);
     const { x, y, act, night } = WHERE;
@@ -291,7 +291,7 @@ export class Wildlife {
     const k = KINDS[g.type], at = this.spotFor(g, x, y, k, walkers);
     if (!at) return false;
     const G = { g, id: g.id, list: [], x: at[0], y: at[1], act, night, water: WHERE.water, lead: null, run: null, runT: -9, spook: 0, wary: herds.isWary(g, ms) };
-    const md = dayOfYear(ms, g.bed[1]), uneasy = herds.spooked.has(g.id);
+    const md = dayOfYear(ms, g.bed[1], g.bed[0]), uneasy = herds.spooked.has(g.id);
     // (moved over, because of what is built there: it keeps off it a while)
     if (at[2]) herds.spook(g.id, dxOf(at[0], x), at[1] - y, time + HERD.SPOOKED);
     for (const m of members) {
@@ -414,8 +414,8 @@ export class Wildlife {
     let G = this.groups.get(g.id);
     if (!G) { this.groups.set(g.id, G = { g, id: g.id, list: [], x: w.x, y: w.y, act: 'feed', night: 0, lead: null, run: null, runT: -9, spook: 0 }); }
     if (G.list.some(o => o.mi === p.i)) { w.id = `w${++this.n}`; return; }
-    const ms = this.now(), m = herds.members(g, dayOfYear(ms, g.bed[1]), ms).find(o => o.i === p.i);
-    Object.assign(w, { herd: G, mi: p.i, mother: m ? m.mother : -1, slot: Math.random() * TAU, rut: w.type === 'ciervo' && w.traits && !w.female && !w.young && rutOn(dayOfYear(ms, g.bed[1])) });
+    const ms = this.now(), m = herds.members(g, dayOfYear(ms, g.bed[1], g.bed[0]), ms).find(o => o.i === p.i);
+    Object.assign(w, { herd: G, mi: p.i, mother: m ? m.mother : -1, slot: Math.random() * TAU, rut: w.type === 'ciervo' && w.traits && !w.female && !w.young && rutOn(dayOfYear(ms, g.bed[1], g.bed[0])) });
     G.list.push(w); G.list.sort((a, b) => a.mi - b.mi);
     this.lead(G);
   }
@@ -435,7 +435,7 @@ export class Wildlife {
   // (hunt.js, the code of the village) Was w a mother with her young by her, in their season?
   motherNow(w) {
     if (!w.female || w.young || !w.herd) return false;
-    const md = dayOfYear(this.now(), w.y);
+    const md = dayOfYear(this.now(), w.y, w.x);
     if (!(w.type === 'ciervo' ? md >= 501 && md < 901 : md >= 301 && md < 901)) return false;
     return w.herd.list.some(o => o.young && o.mom === w && distOf(o.x, o.y, w.x, w.y) < 10);
   }
@@ -688,7 +688,7 @@ export class Wildlife {
     const g = this.game, K = this.kOf(w), P = this.presence, f = w.dir, fl = f ? Math.hypot(f[0], f[1]) || 1 : 1;
     let fx = f ? f[0] / fl : 0, fy = f ? f[1] / fl : 1, sure = 0, heard = 0, best = 0, by = null, bx = 0, byY = 0;
     if (w.staring) { fx = Math.sin(w.stareYaw); fy = Math.cos(w.stareYaw); }
-    ENV.light = lightAt(g.days.hourAt(w.x), K.night, g.days.sunTimes?.(w.y));
+    ENV.light = lightAt(g.days.hourAt(w.x), K.night, g.days.sunTimes?.(w.y, w.x));
     ENV.diff = (DIFF_K[g.difficulty] ?? 1) * (w.herd?.wary ? HERD.WARY_K : 1);
     this.airAt(w.x, w.y, P.list[0]?.ws ?? 0.4, AIR, w);
     ENV.wx = AIR.x; ENV.wy = AIR.y;
@@ -860,10 +860,10 @@ export class Wildlife {
       best.roarCall = now + 1.2 + Math.random();
       return 'stag';
     }
-    if (herdsOn() && rutOn(dayOfYear(ms, y))) {   // (one of a herd nobody is near)
+    if (herdsOn() && rutOn(dayOfYear(ms, y, x))) {   // (one of a herd nobody is near)
       let vg = null, vd = ROAR.R;
       herds.around(x, y, 16, G => {
-        if (this.groups.has(G.id) || herds.roarer(G, dayOfYear(ms, G.bed[1]), ms) < 0) return;
+        if (this.groups.has(G.id) || herds.roarer(G, dayOfYear(ms, G.bed[1], G.bed[0]), ms) < 0) return;
         herds.where(G, g.days.hourAt(G.bed[0]), ms, now, WHERE);
         const d = distOf(x, y, WHERE.x, WHERE.y);
         if (d < vd && d > CALL.STAG[1]) { vd = d; vg = { G, x: WHERE.x, y: WHERE.y }; }
@@ -1076,14 +1076,14 @@ export class Wildlife {
   }
   // Once a second, in the rut: the roars of the stags of herds nobody is near (every game works them out the same way)
   farRoars(p) {
-    const g = this.game, ms = this.now(), md = dayOfYear(ms, p.y), h = g.days.hourAt(p.x);
+    const g = this.game, ms = this.now(), md = dayOfYear(ms, p.y, p.x), h = g.days.hourAt(p.x);
     if (!rutOn(md) || !(h >= 5.9 && (h < 10 || h >= 18)) || !herdsOn()) return;
     const herds = this.herdsOf();
     if (!herds) return;
     herds.around(p.x, p.y, 1, G => {
       if (G.kind !== 'deer' || this.list.some(w => typeof w.id === 'string' && w.id.startsWith(G.id + '.'))) return;
       const k = roarPhase(G.id, ms, g.days.hourAt(G.bed[0]));
-      if (k < 0 || this.roared.get(G.id) > ms - 10e3 || herds.roarer(G, dayOfYear(ms, G.bed[1]), ms) < 0) return;
+      if (k < 0 || this.roared.get(G.id) > ms - 10e3 || herds.roarer(G, dayOfYear(ms, G.bed[1], G.bed[0]), ms) < 0) return;
       herds.where(G, g.days.hourAt(G.bed[0]), ms, g.time, WHERE);
       if (distOf(p.x, p.y, WHERE.x, WHERE.y) > ROAR.R) return;
       if (this.roared.size > 60) this.roared.clear();
@@ -1295,7 +1295,7 @@ export class Wildlife {
   // last six optional: an old host sends six or eleven, and then the spawn point is where the animal was first seen, and
   // it is calm: f, senses.js)
   netList(arr) {
-    const g = this.game, old = new Map(this.list.map(w => [w.id, w])), md = dayOfYear(g.days.now, g.days.here.y);
+    const g = this.game, old = new Map(this.list.map(w => [w.id, w])), md = dayOfYear(g.days.now, g.days.here.y, g.days.here.x);
     this.list = arr.filter(e => Array.isArray(e) && KINDS[e[1]] && Number.isFinite(e[2]) && Number.isFinite(e[3])).map(([id, type, x, y, hurt, grazing, bleed, lying, sx, sy, limp, f]) => {
       const spawn = Number.isFinite(sx) && Number.isFinite(sy);
       let w = old.get(id);

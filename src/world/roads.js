@@ -3,6 +3,9 @@
 // the seed and the land, so it gives the same on the main thread, in the workers and on the server. What a world adds to it is the
 // list of what its players had built before there were roads (setKept): a road keeps clear of it, cut there.
 //
+// The roads of the Earth between hamlets, of the whole land that is open, were looked for once (tools/places.sh) and are only read here
+// (placed.js): nothing searches for them in the game. The tracks to its places are searched as always, in the workers.
+//
 // The graph: an edge joins two nodes with no third one nearer to both (a relative-neighbourhood graph), up to MAX_EDGE. Its shape is
 // searched on the land (way): it goes round the hills and the water and crosses a narrow stream square, on a timber bridge. A track
 // is searched from its place to the nearest road.
@@ -15,13 +18,16 @@
 import { vnoise } from '../util.js';
 import { CHUNK } from './gen.js';
 import { B, BIOMES } from './biomes.js';
-import { sitesFor, hamletSlots, SITE_TIERS } from './sites.js';
+import { sitesFor, hamletSlots, SITE_TIERS, HOME_HITOS } from './sites.js';
 import { hamletPlan } from './hamlets.js';
 // (BASE_BOUNDS: the village land of before, which never changes, so the roads of every world stay where they were; the sites
 // of the village keep off the roads: village.js SITES)
 import { inBounds, BASE_BOUNDS as BOUNDS } from './village.js';
 import { HOME_SEED, HOME_ROADS } from './homeroads.js';
+import { keptLand, keptTag } from './keptland.js';
 import { wrapIndex, wrapX, dxOf, nearX, inPlanet } from './planet.js';
+import { waterLift } from './rivers.js';
+import { HOME_WORLD, PACKED, unpackPoints } from './placed.js';
 
 export const CART = 1.2, TRACK = 0.62;   // (half the width of a cart road, and of a track)
 export const MARGIN = 3;                 // a chunk knows the roads this far out of it
@@ -38,12 +44,15 @@ const STEP = 4;                          // and how far apart its points are
 const HAMLET_HALF = 27;
 const SLOPE = { cart: 0.45, track: 0.72 };
 // The landmarks of the one world (sites.js, hunt, finds them: src/pruebas.js compares them). Another seed has none here
-const LANDMARKS = { 20261030: { '-26,3': 'majada', '34,12': 'santuario', '-4,62': 'roble', '21,19': { kind: 'hito', x: 336.5, y: 307.5, key: '21,19', id: 355140, z: 0, snow: false, yaw: 0, len: 9, biome: 1 } } };
-export const landmarksOf = seed => LANDMARKS[seed] || {};
+const LANDMARKS = { [HOME_WORLD]: Object.fromEntries(Object.entries(HOME_HITOS).filter(([, v]) => v !== 'faro' && v !== 'atalaya')) };   // (those two have their tracks, as the rest of their kind)
+export const landmarksOf = seed => (seed === HOME_WORLD && landmarksThen(keptLand())) || LANDMARKS[seed] || {};
+// (those of a game brought from the world before the Earth are its own: keptland.js)
+const landmarksThen = K => K?.hitos.size && Object.fromEntries([...K.hitos].filter(([, v]) => v.id !== 'faro' && v.id !== 'atalaya').map(([k, v]) => [k, v.site || v.id]));
 // How much room the places want (a road goes round them)
 const ROOM = { campamento: 6.5, barco: 6, manantial: 4, arbol: 5, risco: 4.5, salegar: 4, cueva: 5, templo: 12, torre: 6, faro: 7, mina: 7 };
 // Where a track comes to a place: this far from its middle
 const DOOR = { torre: 5.2, faro: 4.6, templo: 11.5, mina: 5, campamento: 5 };
+const JOIN_W = 800;                     // (how far a road joined to the village may go round: joined)
 // (nothing of a road is in the village, but for its last two metres, where its path ends)
 export const OUT_Y = 60;
 const HOME = { id: 'home', kind: 'home', x: 16, y: 60.5, ports: [[16, 60.2, 0, 1]], r: 0 };
@@ -71,17 +80,20 @@ function buffers(n) {
 }
 // The way from one of the starts to one of the goals ([x, y] each, x not wrapped) over the land of S (Sites), within `wide` of the
 // segment between (ax, ay) and (bx, by): { pts: [[x, y, pinned]…], bridges: [{ x, y, yaw, L, w }] } or null. blocked(x, y): not there
-function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track }) {
+// (via: within `wide` of that line, [[x, y]…], instead of the segment, for tools/places.mjs; most: how many points are gone through)
+export function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track, via = null, most = 60000 }) {
+  if (via) { ax = bx = via[0][0]; ay = by = via[0][1]; for (const [x, y] of via) { ax = Math.min(ax, x); bx = Math.max(bx, x); ay = Math.min(ay, y); by = Math.max(by, y); } }
   const mx = Math.min(ax, bx) - wide - G, my = Math.min(ay, by) - wide - G, i0 = Math.floor(mx / G), j0 = Math.floor(my / G);
   const nx = Math.ceil((Math.max(ax, bx) + wide + G) / G) - i0 + 1, ny = Math.ceil((Math.max(ay, by) + wide + G) / G) - j0 + 1, n = nx * ny;
   const { h, u, b, st, g, from, hop, heap, hf, mid } = buffers(n);
+  if (via) { st.fill(3, 0, n); const r = Math.ceil(wide / G); for (const [x, y] of via) { const i = Math.round(x / G) - i0, j = Math.round(y / G) - j0; for (let q = -r; q <= r; q++) for (let p = -r; p <= r; p++) { const a = i + p, c = j + q; if (a > 0 && c > 0 && a < nx - 1 && c < ny - 1 && p * p + q * q <= r * r) st[c * nx + a] = 0; } } }
   const X = i => (i + i0) * G + 0.5, Y = j => (j + j0) * G + 0.5, limit = track ? SLOPE.track : SLOPE.cart;
   // (st: 0 not looked at, 1 open ground, 2 water, 3 out of bounds; + 4 done)
   const look = (i, j) => {
     const k = j * nx + i;
     if (st[k]) return st[k] & 3;
     const x = X(i), y = Y(j);
-    if (i < 1 || j < 1 || i >= nx - 1 || j >= ny - 1 || segDist(x, y, ax, ay, bx, by) > wide || !inPlanet(wrapX(x), y) || blocked(x, y)) return (st[k] = 3);
+    if (i < 1 || j < 1 || i >= nx - 1 || j >= ny - 1 || (!via && segDist(x, y, ax, ay, bx, by) > wide) || !inPlanet(wrapX(x), y) || blocked(x, y)) return (st[k] = 3);
     h[k] = Math.max(0, S.probe(x, y)); u[k] = S.u; b[k] = S.b;
     return (st[k] = S.u > 0 || BIOMES[S.b].water ? 2 : 1);
   };
@@ -104,7 +116,7 @@ function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track }) {
   for (const p of starts) { const k = around(p); if (k < 0 || startAt.has(k)) continue; startAt.set(k, p); g[k] = hyp(X(k % nx) - p[0], Y((k / nx) | 0) - p[1]); from[k] = -1; push(k, g[k] + guess(k)); }
   const relax = (k, kk, cost, o) => { const v = g[k] + cost; if (v >= g[kk] - 1e-6) return; g[kk] = v; from[kk] = k; hop[kk] = o; push(kk, v + guess(kk)); };
   const hops = [null];
-  let end = -1, max = 60000;
+  let end = -1, max = most;
   while (size && max-- > 0) {
     const k = pop();
     if (st[k] & 4) continue;
@@ -120,7 +132,7 @@ function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track }) {
         if (st[kk] & 4) continue;
         const sl = Math.abs(h[kk] - hk) / len;
         if (sl > limit) continue;
-        const v = 1 + (track ? 5 : 11) * sl * sl + (sl > 0.2 ? (sl - 0.2) * (track ? 5 : 14) : 0), m = biomeK(b[kk]) * (0.82 + 0.36 * vnoise(X(a) * 0.017, Y(c) * 0.017, S.seed + 8801)) + (u[kk] > -0.9 ? 1.1 : 0), cost = len * v * m;
+        const v = 1 + (track ? 5 : 11) * sl * sl + (sl > 0.2 ? (sl - 0.2) * (track ? 5 : 14) : 0) + (via && sl > 0.28 ? (sl - 0.28) * 45 : 0), m = biomeK(b[kk]) * (0.82 + 0.36 * vnoise(X(a) * 0.017, Y(c) * 0.017, S.seed + 8801)) + (u[kk] > -0.9 ? 1.1 : 0), cost = len * v * m;
         if (g[k] + cost >= g[kk] - 1e-6) continue;
         // (near water, also between the two: a stream may be narrower than the lattice)
         // (mid: the four ways of a point that have been looked at, by their lower end: 1 dry, 2 wet)
@@ -163,6 +175,8 @@ function way(S, starts, goals, { ax, ay, bx, by, wide, blocked, track }) {
   const q = goalAt.get(end); out.push([q[0], q[1], true]);
   return { pts: out, bridges };
 }
+// Is the bank at (x, y) a step up or down from a bridge whose deck stands by the water's level up? (a river falls along its way: the bank's own water may stand higher or lower)
+const offDeck = (S, x, y, up) => { const h = S.height(x, y) - up; return h > 0.45 || h < -0.3; };
 // Across the water from (x, y) along a direction of the lattice: { n: lattice steps to the far side, c: where the middle of the bridge
 // goes (tiles from here), L: how long it is, w: how wide the water }, or null
 function span(S, x, y, di, dj) {
@@ -176,16 +190,21 @@ function span(S, x, y, di, dj) {
   if (t0 < 0 || t1 < 0 || t1 - t0 > BRIDGE_MAX) return null;
   const w = t1 - t0, L = w <= 2 ? 5 : w <= 4 ? 7 : w <= 6 ? 9 : 11, c = Math.round((t0 + t1 - 1) / 2), e = L / 2 + 0.3, n = Math.max(2, Math.ceil((c + e + 1.2) / G - 1e-6));
   if (c - e < 1.2 - 1e-6 || n > 3) return null;
+  const up = Math.max(0, waterLift(x + di * c, y + dj * c));
   // (its banks: dry and low, at the middle and at both sides, and nothing else to cross on the way)
-  for (const z of [c - e, c - e - 1.2, c + e, c + e + 1.2]) for (const s of [-1.3, 0, 1.3]) { const px = x + di * z - dj * s, py = y + dj * z + di * s; if (S.wet(px, py) || Math.max(0, S.height(px, py)) > 0.45) return null; }
+  for (const z of [c - e, c - e - 1.2, c + e, c + e + 1.2]) for (const s of [-1.3, 0, 1.3]) { const px = x + di * z - dj * s, py = y + dj * z + di * s; if (S.wet(px, py) || offDeck(S, px, py, up)) return null; }
   for (let t = Math.ceil(c + e); t < n * G; t++) if (at(t)) return null;
   for (const s of [-1.4, 1.4]) { let k = 0; for (let t = t0 - 2; t < t1 + 2; t++) if (S.wet(x + di * t - dj * s, y + dj * t + di * s)) k++; if (!k || k > BRIDGE_MAX) return null; }
   return { n, c, L, w, di, dj };
 }
 
 // ---------- the roads ----------
+// (the Earth's, opened once for the thread)
+let ATLAS = null;
+const SQUARE = 512, NONE = [], squareOf = (x, y) => Math.floor(x / SQUARE) * 4096 + Math.floor(y / SQUARE);
 export class Roads {
-  // (home: with the ones round the village, worked out beforehand: homeroads.js)
+  // (home: with what is worked out beforehand, the Earth's roads (placed.js) and the tracks round the village (homeroads.js); 'roads':
+  // without those tracks; false: with nothing)
   constructor(seed, home = true) {
     this.seed = seed | 0;
     this.sites = sitesFor(this.seed);
@@ -198,7 +217,9 @@ export class Roads {
     this.masks = new Map();    // …and its tiles
     this.lists = new Map();
     this.stats = { lines: 0, ms: 0, worst: 0, plans: 0, msPlans: 0 };
-    this.homeLeft = home && this.seed === HOME_SEED ? HOME_ROADS : null;
+    this.old = home ? keptLand() : null;   // (a game brought from the world before the Earth, and the land it keeps of then: atlas)
+    this.homeLeft = home === true && this.seed === HOME_SEED && !this.old ? HOME_ROADS : null;
+    this.baked = home && this.seed === HOME_WORLD && PACKED.length > 0;   // (the Earth: its roads are all known)
     this.hit = { d: 0, side: 0, half: 0, cart: false, s: 0, road: null };
     this.landmarks = null;
   }
@@ -270,8 +291,163 @@ export class Roads {
     for (const n of this.landmark()) if (hyp(dxOf(n.x, x), n.y - y) <= r) out.push(n);
     return out;
   }
+  // The Earth's roads as they were looked for (placed.js), opened the first time they are wanted: { byNode: a node's id → its records, cells:
+  // a square of SQUARE m → those that pass by it }. A record: { id, ia, ib, p (its line, [x, y…]), bridges, gaps ([from, to] in metres
+  // along), e (its edge) }
+  atlas() {
+    if (this.old) return (this.mixed ||= this.atlasKept(this.old));
+    if (ATLAS) return ATLAS;
+    const byNode = new Map(), cells = new Map(), byId = new Map();
+    for (const [ia, ib, x, y, s, bridges, gaps] of PACKED) {
+      const r = { id: `${ia}>${ib}`, ia, ib, p: unpackPoints(s, x, y), bridges, gaps };
+      byId.set(r.id, r);
+      for (const k of [ia, ib]) { const l = byNode.get(k); if (l) l.push(r); else byNode.set(k, [r]); }
+      let last = -1;
+      for (let i = 0; i + 3 < r.p.length; i += 2) {
+        const dx = r.p[i + 2] - r.p[i], dy = r.p[i + 3] - r.p[i + 1], n = Math.max(1, Math.ceil(hyp(dx, dy) / 100));
+        for (let k = 0; k < n; k++) { const c = squareOf(r.p[i] + dx * k / n, r.p[i + 1] + dy * k / n); if (c === last) continue; last = c; const l = cells.get(c); if (!l) cells.set(c, [r]); else if (!l.includes(r)) l.push(r); }
+      }
+    }
+    return (ATLAS = { byNode, cells, byId });
+  }
+  // …and in a game that keeps land of before the Earth (keptland.js), which wins over them: a road has a gap where that land is the
+  // ground; those that went to a hamlet that gave way to it by the village go to the village instead, the last of them looked for on that
+  // land (joined); and between the places of then, looked for too, as they were (edgesThen)
+  atlasKept(K) {
+    this.old = null; const base = this.atlas(); this.old = K;
+    const byNode = new Map(), cells = new Map(), byId = new Map(), near = [], made = new Map();
+    const there = id => id !== HOME.id && !this.landmark().some(n => n.id === id) && !K.sites.has(id) && !!this.node(id);
+    const add = r => { byId.set(r.id, r); for (const k of [r.ia, r.ib]) { const l = byNode.get(k); if (l) l.push(r); else byNode.set(k, [r]); } };
+    for (const r of base.byId.values()) {
+      const a = there(r.ia), b = there(r.ib);
+      if (a && b) {
+        // (K.weight, a point every 8 m or so: how far along it goes into that land, and out of it)
+        const gaps = r.gaps.slice(); let at = 0, from = -1;
+        for (let i = 0; i + 3 < r.p.length; i += 2) {
+          const dx = r.p[i + 2] - r.p[i], dy = r.p[i + 3] - r.p[i + 1], l = hyp(dx, dy), n = Math.max(1, Math.ceil(l / 8));
+          for (let k = 0; k < n; k++) { const on = K.weight(r.p[i] + dx * k / n, r.p[i + 1] + dy * k / n) > 0.5, d = at + l * k / n; if (on && from < 0) from = d; if (!on && from >= 0) { gaps.push([from, d]); from = -1; } }
+          at += l;
+        }
+        if (from >= 0) gaps.push([from, at]);
+        made.set(r, gaps.length > r.gaps.length ? { ...r, gaps, at: undefined } : r);
+        add(made.get(r));
+      } else if (a || b) {
+        const far = a ? r.ia : r.ib, gone = a ? r.ib : r.ia, [cx, cy] = gone.split(',').map(Number);
+        if (gone !== HOME.id && !(hyp(cx * CHUNK + 8 - HOME.x, cy * CHUNK + 8 - HOME.y) < 1400)) continue;
+        let p = []; const n = r.p.length / 2;
+        for (let i = 0; i < n; i++) { const k = a ? i : n - 1 - i, x = r.p[k * 2], y = r.p[k * 2 + 1]; if (K.weight(x, y) > 0) break; p.push(x, y); }
+        const ex = p[p.length - 2], ey = p[p.length - 1];
+        if (p.length < 4 || hyp(ex - HOME.x, ey - HOME.y) > 2400) continue;
+        const id = `${far}>${HOME.id}`, len = hyp(ex - HOME.x, ey - HOME.y), q = { id, ia: far, ib: HOME.id, p: Float64Array.from(p), bridges: r.bridges.filter(b => K.weight(b[0], b[1]) <= 0), gaps: [], join: [ex, ey], len }, had = near.findIndex(o => o.id === id);
+        if (a) for (const g of r.gaps) q.gaps.push(g);
+        if (had < 0) near.push(q); else if (near[had].len > len) near[had] = q;
+      }
+    }
+    for (const q of near) add(q);
+    for (const [c, l] of base.cells) { const o = l.map(r => made.get(r)).filter(Boolean); if (o.length) cells.set(c, o); }
+    return { byNode, cells, byId, near };
+  }
+  // Is a node of then (the village, a landmark or a hamlet of that world)? And the edges between one of them and the rest of them
+  isThen(n) { return n === HOME || n.kind === 'hito' || this.old.sites.has(n.id); }
+  edgesThen(n) {
+    if (!this.isThen(n)) return [];
+    const near = this.nodesNear(n.x, n.y, MAX_EDGE).filter(q => q.id !== n.id && this.isThen(q)), dist = (p, q) => hyp(p.x - q.x, p.y - q.y), out = [];
+    for (const q of near) {
+      const d = dist(n, q);
+      if (near.some(c => c !== q && Math.max(dist(n, c), dist(q, c)) < d)) continue;
+      const [a, b] = n.id < q.id ? [n, q] : [q, n];
+      out.push({ id: `${a.id}>${b.id}`, a, b, len: d, wide: stray(d, a === HOME || b === HOME) });
+    }
+    return out;
+  }
+  // The road of a record that was joined to the village: what there is of it, and from there home
+  joined(e) {
+    const r = e.rec, far = this.lineFrom(e), [x, y] = r.join, J = { id: '', key: '', kind: 'join', x, y, r: 0, ports: [[x, y, 0, 0]] };
+    // (a longer way round, if there is none by the straight line; and if not even so, it ends where that land begins)
+    let t = null;
+    for (const w of [stray(r.len, true), 480, JOIN_W]) if ((t ||= this.trace({ id: r.id, a: J, b: HOME, len: r.len, wide: w }))) break;
+    if (!t) return { ...far, short: true };
+    const n = far.n + t.n - 1, pts = new Float64Array(n * 2), at = new Float32Array(n), dry = new Uint8Array(n);
+    pts.set(far.pts); pts.set(t.pts.subarray(2), far.n * 2);
+    at.set(far.at); dry.set(far.dry.subarray(0, far.n - 1)); dry.set(t.dry, far.n - 1);
+    for (let i = far.n; i < n; i++) at[i] = at[i - 1] + hyp(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
+    const box = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(far.box[i], t.box[i]));
+    return { ...far, a: e.a, b: e.b, pts, n, at, len: at[n - 1], box, bridges: far.bridges.concat(t.bridges), dry };
+  }
+  // (its ends may not be known yet: a landmark, looked up; null if one is not there)
+  edgeFrom(r) {
+    const C = (this.edgeCache ||= new Map()); let e = C.get(r.id);
+    if (e !== undefined) return e;
+    const a = this.node(r.ia), b = this.node(r.ib);
+    e = a && b ? { id: r.id, a, b, len: hyp(a.x - b.x, a.y - b.y), wide: 0, rec: r } : null;
+    C.set(r.id, e);
+    return e;
+  }
+  // The way by road from one point to another, however far (the marked route past what is searched tile by tile: route.js): its points
+  // [x, y…] from the road nearest to the one to that nearest to the other, or null. A few ms: the net has some hundreds of roads
+  trip(ax, ay, bx, by) {
+    if (!this.baked) return null;
+    const A = this.atlas(), lenOf = r => { if (!r.at) { r.at = [0]; for (let i = 2; i < r.p.length; i += 2) r.at.push(r.at[r.at.length - 1] + hyp(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])); } return r.at[r.at.length - 1]; };
+    // (the roads near a point, with where on them one gets on: [road, the number of its point, how far it is])
+    const on = (x, y) => {
+      for (const reach of [400, 1500, 5000]) {
+        const l = this.edgesBy(x, y, reach).filter(([e]) => e.rec).map(([e]) => { const p = e.rec.p; let k = 0, d = Infinity; for (let i = 0; i < p.length; i += 2) { const q = hyp(p[i] - x, p[i + 1] - y); if (q < d) { d = q; k = i / 2; } } return [e.rec, k, d]; }).sort((p, q) => p[2] - q[2] || (p[0].id < q[0].id ? -1 : 1));
+        if (l.length) return l.slice(0, 4);
+      }
+      return [];
+    };
+    const from = on(ax, ay), to = on(bx, by), best = new Map(), open = [];
+    if (!from.length || !to.length) return null;
+    const put = (id, d, back) => { const q = best.get(id); if (q && q.d <= d) return; const n = { id, d, back, done: false }; best.set(id, n); open.push(n); };
+    let end = null;
+    const finish = (d, how) => { if (!end || d < end.d) end = { d, ...how }; };
+    for (const f of from) { const [r, k, d] = f, L = lenOf(r); put(r.ia, d * 2 + r.at[k], { f }); put(r.ib, d * 2 + L - r.at[k], { f }); for (const g of to) if (g[0] === r) finish((d + g[2]) * 2 + Math.abs(r.at[k] - r.at[g[1]]), { f, g, one: true }); }
+    const goals = new Map(); for (const g of to) for (const id of [g[0].ia, g[0].ib]) { const l = goals.get(id); if (l) l.push(g); else goals.set(id, [g]); }
+    while (open.length) {
+      let i = 0; for (let k = 1; k < open.length; k++) if (open[k].d < open[i].d) i = k;
+      const n = open[i]; open[i] = open[open.length - 1]; open.pop();
+      if (n.done || best.get(n.id) !== n) continue;
+      n.done = true;
+      if (end && n.d >= end.d) break;
+      for (const g of goals.get(n.id) || []) { const L = lenOf(g[0]); finish(n.d + (g[0].ia === n.id ? g[0].at[g[1]] : L - g[0].at[g[1]]) + g[2] * 2, { g, n }); }
+      for (const r of A.byNode.get(n.id) || []) { const L = lenOf(r); put(r.ia === n.id ? r.ib : r.ia, n.d + L, { r, n }); }
+    }
+    if (!end) return null;
+    const out = [], run = (r, i, j) => { for (let k = i; i <= j ? k <= j : k >= j; k += i <= j ? 1 : -1) out.push(r.p[k * 2], r.p[k * 2 + 1]); }, last = r => r.p.length / 2 - 1;
+    if (end.one) { run(end.f[0], end.f[1], end.g[1]); return out; }
+    const legs = []; let n = end.n;
+    while (n.back.r) { legs.push([n.back.r, n.id]); n = n.back.n; }
+    const f = n.back.f;
+    run(f[0], f[1], f[0].ia === n.id ? 0 : last(f[0]));
+    for (const [r, id] of legs.reverse()) r.ib === id ? run(r, 0, last(r)) : run(r, last(r), 0);
+    run(end.g[0], end.g[0].ia === end.n.id ? 0 : last(end.g[0]), end.g[1]);
+    return out;
+  }
+  // The road of a record: a point every STEP or so along its line, its corners softened
+  lineFrom(e) {
+    const r = e.rec, P = [], near = (x, y) => r.bridges.some(b => Math.abs(x - b[0]) < 10 && Math.abs(y - b[1]) < 10);
+    for (let i = 0; i + 1 < r.p.length; i += 2) {
+      const x = r.p[i], y = r.p[i + 1], end = i + 3 >= r.p.length;
+      P.push([x, y]);
+      if (end) break;
+      const dx = r.p[i + 2] - x, dy = r.p[i + 3] - y, n = Math.max(1, Math.round(hyp(dx, dy) / STEP));
+      for (let k = 1; k < n; k++) P.push([x + dx * k / n, y + dy * k / n]);
+    }
+    const N = P.length, pts = new Float64Array(N * 2), at = new Float32Array(N), dry = new Uint8Array(N).fill(1), box = [Infinity, Infinity, -Infinity, -Infinity];
+    const pin = P.map((p, i) => i === 0 || i === N - 1 || near(p[0], p[1]));
+    for (let t = 0; t < 3; t++) { let px = P[0][0], py = P[0][1]; for (let i = 1; i < N - 1; i++) { const x = P[i][0], y = P[i][1]; if (!pin[i]) { P[i][0] = x * 0.5 + (px + P[i + 1][0]) * 0.25; P[i][1] = y * 0.5 + (py + P[i + 1][1]) * 0.25; } px = x; py = y; } }
+    for (let i = 0; i < N; i++) {
+      const x = (pts[i * 2] = Math.round(P[i][0] * 64) / 64), y = (pts[i * 2 + 1] = Math.round(P[i][1] * 64) / 64);
+      if (i) at[i] = at[i - 1] + hyp(x - pts[i * 2 - 2], y - pts[i * 2 - 1]);
+      if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y;
+    }
+    for (const [from, to] of r.gaps) for (let i = 0; i < N; i++) if (at[i] >= from - 2 && at[i] <= to + 2) dry[i] = 0;
+    dry[N - 1] = 0;
+    return { id: r.id, kind: 'cart', cart: true, half: CART, a: e.a, b: e.b, pts, n: N, at, len: at[N - 1], box, bridges: r.bridges.map(b => ({ x: b[0], y: b[1], yaw: b[2] ? Math.PI / 2 : 0, L: b[3], w: b[4] })), dry, cut: null, sign: null };
+  }
   // The edges of a node: [{ id, a, b, len, wide }] (a is the one with the lower id)
   edgesOf(n) {
+    if (this.baked) { const had = this.links.get(n.id); if (had) return had; const out = (this.atlas().byNode.get(n.id) || []).map(r => this.edgeFrom(r)).filter(Boolean); if (this.old) out.push(...this.edgesThen(n)); this.links.set(n.id, out); return out; }
     const had = lruGet(this.links, n.id);
     if (had) return had;
     const near = this.nodesNear(n.x, n.y, MAX_EDGE).filter(q => q.id !== n.id), out = [];
@@ -292,9 +468,10 @@ export class Roads {
   line(e) {
     const had = lruGet(this.lines, e.id);
     if (had !== undefined) return had;
+    if (e.rec && !e.rec.join) return this.keep(e.id, this.lineFrom(e));
     const home = this.unpack(e.id);
     if (home !== undefined) return home;
-    const t0 = globalThis.performance?.now?.() ?? 0, r = this.trace(e), ms = (globalThis.performance?.now?.() ?? 0) - t0;
+    const t0 = globalThis.performance?.now?.() ?? 0, r = e.rec ? this.joined(e) : this.trace(e), ms = (globalThis.performance?.now?.() ?? 0) - t0;
     this.stats.lines++; this.stats.ms += ms; this.stats.worst = Math.max(this.stats.worst, ms);
     return this.keep(e.id, r);
   }
@@ -303,6 +480,7 @@ export class Roads {
   packed() {
     const o = [];
     for (const [id, r] of this.lines) {
+      if (this.baked && r?.cart) continue;
       if (!r) { o.push(`${JSON.stringify(id)}: 0`); continue; }
       const d = [], gone = []; let x = 0, y = 0;
       for (let i = 0; i < r.n; i++) { const a = Math.round(r.pts[i * 2] * 64), b = Math.round(r.pts[i * 2 + 1] * 64); d.push(a - x, b - y); x = a; y = b; if (!r.dry[i]) gone.push(i); }
@@ -329,7 +507,7 @@ export class Roads {
     const kind = v[0] ? 'cart' : 'track';
     return this.keep(id, { id, kind, cart: !!v[0], half: v[0] ? CART : TRACK, a, b, pts, n, at, len: at[n - 1], box: [x0, y0, x1, y1], bridges: v[3].map(q => ({ x: q[0], y: q[1], yaw: q[2] ? Math.PI / 2 : 0, L: q[3], w: q[4] })), dry, cut: null, sign: null, ...(t ? { parent, join: t[1] } : null) });
   }
-  lineById(id) { const had = lruGet(this.lines, id); return had !== undefined ? had : this.unpack(id); }
+  lineById(id) { const had = lruGet(this.lines, id), r = had === undefined && this.baked ? this.atlas().byId.get(id) : null, e = r && this.edgeFrom(r); return had !== undefined ? had : e ? this.line(e) : this.unpack(id); }
   keep(id, r) { this.linesV++; return lruSet(this.lines, id, r, 500); }
   trace(e) {
     const { a, b } = e, S = this.sites, ax = wrapX(a.x), ay = a.y, bx = nearX(b.x, ax), by = b.y;
@@ -352,7 +530,7 @@ export class Roads {
       for (const [ox, oy, r, kind] of others) if (kind === 'aldea' ? Math.abs(x - ox) < r && Math.abs(y - oy) < r : hyp(x - ox, y - oy) < r) return true;
       return false;
     };
-    const w = way(S, starts, goals, { ax, ay, bx, by, wide: e.wide, blocked, track: false });
+    const w = way(S, starts, goals, { ax, ay, bx, by, wide: e.wide, blocked, track: false, via: e.via, most: e.via ? 4e6 : undefined });
     if (!w) return null;
     const s = starts.find(q => q[0] === w.pts[0][0] && q[1] === w.pts[0][1]), z = w.pts[w.pts.length - 1], g = goals.find(q => q[0] === z[0] && q[1] === z[1]);
     const ps = s && s[2].p, pg = g && g[2].p;
@@ -483,8 +661,9 @@ export class Roads {
     for (const side of [0, 1, -1, 2, -2]) for (const along of [0, 1, -1, 2, -2]) for (const L of [5, 7]) {
       const bx = cx + sx * along - sy * side, by = cy + sy * along + sx * side, e = L / 2 + 0.3;
       if (!S.wet(bx, by) || (x ? Math.abs(by - (P[a][1] + P[z][1]) / 2) > 4 : Math.abs(bx - (P[a][0] + P[z][0]) / 2) > 4)) continue;
+      const up = Math.max(0, waterLift(bx, by));
       let ok = true, n = 0;
-      for (const m of [e, e + 1, -e, -e - 1]) for (const s of [-1.3, 0, 1.3]) { const px = bx + sx * m - sy * s, py = by + sy * m + sx * s; if (ok && (S.wet(px, py) || Math.max(0, S.height(px, py)) > 0.45)) ok = false; }
+      for (const m of [e, e + 1, -e, -e - 1]) for (const s of [-1.3, 0, 1.3]) { const px = bx + sx * m - sy * s, py = by + sy * m + sx * s; if (ok && (S.wet(px, py) || offDeck(S, px, py, up))) ok = false; }
       if (!ok) continue;
       for (let m = -Math.floor(L / 2); m <= L / 2; m++) if (S.wet(bx + sx * m, by + sy * m)) n++;
       const r = L / 2 + 1, from = [bx - sx * r, by - sy * r], to = [bx + sx * r, by + sy * r];
@@ -571,6 +750,31 @@ export class Roads {
   // The edges whose straight line passes within `reach` + what they may stray of a point: [[edge, how far the line is]…]
   edgesBy(x, y, reach) {
     const out = [], seen = new Set();
+    if (this.baked) {
+      const C = this.atlas().cells;
+      for (let j = Math.floor((y - reach) / SQUARE); j <= Math.floor((y + reach) / SQUARE); j++) for (let i = Math.floor((x - reach) / SQUARE); i <= Math.floor((x + reach) / SQUARE); i++) for (const r of C.get(i * 4096 + j) || NONE) {
+        if (seen.has(r)) continue;
+        seen.add(r);
+        let d = Infinity;
+        for (let k = 0; k + 3 < r.p.length; k += 2) d = Math.min(d, segDist(x, y, r.p[k], r.p[k + 1], r.p[k + 2], r.p[k + 3]));
+        const e = d <= reach + 4 && this.edgeFrom(r);
+        if (e) out.push([e, d]);
+      }
+      if (!this.old) return out;
+      for (const r of this.atlas().near) {
+        let d = Math.max(0, segDist(x, y, r.join[0], r.join[1], HOME.x, HOME.y) - JOIN_W);
+        for (let k = 0; k + 3 < r.p.length; k += 2) d = Math.min(d, segDist(x, y, r.p[k], r.p[k + 1], r.p[k + 2], r.p[k + 3]));
+        const e = d <= reach + 4 && this.edgeFrom(r);
+        if (e) out.push([e, d]);
+      }
+      for (const n of this.nodesNear(x, y, MAX_EDGE / 2 + 250 + reach)) for (const e of this.isThen(n) ? this.edgesOf(n) : NONE) {
+        if (e.rec || seen.has(e.id)) continue;
+        seen.add(e.id);
+        const d = segDist(x, y, e.a.x, e.a.y, e.b.x, e.b.y);
+        if (d <= reach + e.wide) out.push([e, d]);
+      }
+      return out;
+    }
     for (const n of this.nodesNear(x, y, MAX_EDGE / 2 + 250 + reach)) for (const e of this.edgesOf(n)) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
@@ -704,7 +908,7 @@ export class Roads {
     const out = [];
     for (const e of this.edgesOf(n)) {
       const r = this.line(e);
-      if (!r || !this.whole(r, n)) continue;
+      if (!r || (r.short && n === HOME) || !this.whole(r, n)) continue;
       const first = r.a.id === n.id, far = first ? r.b : r.a, k = Math.min(17, r.n >> 1), i = first ? k : r.n - 1 - k, j = first ? 0 : r.n - 1;
       // (to where the road is some 60 m on: several may leave by the same street)
       out.push({ yaw: Math.atan2(r.pts[i * 2] - r.pts[j * 2], r.pts[i * 2 + 1] - r.pts[j * 2 + 1]), to: far.id, m: r.len, dx: r.pts[j * 2], dy: r.pts[j * 2 + 1] });
@@ -758,6 +962,11 @@ export class Roads {
   // only the graph (the lines come from the ground worker: pack and adopt)
   warm(x, y, r, lines = true) {
     const R = r + CHUNK;
+    if (this.baked) {
+      if (!lines) return false;
+      for (const [id, make] of this.around(x, y, R)) if (!this.lines.has(id)) { make(); return true; }
+      return false;
+    }
     if (this.sites.warm(x, y, r + GRAPH_R, ['hamlet'])) return true;
     for (const n of this.nodesNear(x, y, MAX_EDGE / 2 + 250 + R)) if (!this.links.has(n.id)) { this.edgesOf(n); return true; }
     if (!lines) return false;
@@ -824,6 +1033,6 @@ function offsetFor(r, x) { const m = (r.box[0] + r.box[2]) / 2; return nearX(m, 
 
 const made = new Map();
 // The roads of a seed (one for all who ask in this thread)
-export function roadsFor(seed) { let r = made.get(seed | 0); if (!r) { r = new Roads(seed); made.set(seed | 0, r); } return r; }
+export function roadsFor(seed) { const k = `${seed | 0}${keptTag()}`; let r = made.get(k); if (!r) { made.clear(); r = new Roads(seed); made.set(k, r); } return r; }
 // What a worker has to know of the roads of a generator (what is kept clear of them), or null: it has none
 export const roadList = gen => (gen?.roads ? gen.roads.keptList : null);

@@ -8,6 +8,7 @@
 // programas de la comida y los iconos de lo que se lleva, para que abrir la mochila o una tienda no dé un tirón.
 import { foodModel, hasFood, foodView } from './food3d.js';
 import * as THREE from 'three';
+import { safeCompileAsync } from './safecompile.js';
 import { getModel, modelMat } from './models.js';
 import { toolModel } from './actors.js';
 import { horseModel, disposeAnimal } from './animals.js';
@@ -126,6 +127,7 @@ export function offscreenJob(scene, camera, w, h, made) {
 
 function setup() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  safeCompileAsync(renderer);   // (let go while its programs may still be made: done, not an error thrown every 10 ms)
   renderer.setPixelRatio(1);
   renderer.setSize(ICON3D * SS, ICON3D * SS, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

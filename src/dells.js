@@ -1,6 +1,6 @@
 // Depressions in the relief (ROADMAP «Relieve», Depresiones): dry hollows, dells and small sinkholes in the hills and the
 // mountains, where the land already rises (biomes.js reliefOf). The relief itself is untouched (the sites, the caves and the
-// roads are still sited on it, and homeroads.js stays good): a dell lowers what the ground looks like and what is walked on,
+// roads are still sited on it, and placed.js stays good): a dell lowers what the ground looks like and what is walked on,
 // as the flattening round what is built does (scenes.js padH, through a world layer's padTo), so it is in the mesh
 // (terrain.js padded), in terrain.heightAt and in groundSmooth.
 // Where: at most one per cell of CELL m (by the world's seed: the same dells in every game of the world), only where the hill
@@ -38,14 +38,17 @@ import { CENTER } from './world/village.js';
 import { distOf, wrapIndex } from './world/planet.js';
 import { ihash, smoothstep } from './util.js';
 import { climate } from './world/biomes.js';
+import { keptLand } from './world/keptland.js';
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
+import { offRivers } from './world/rivers.js';
 
 export const RELIEF_ON = !apagada('relieve');
 const ON = RELIEF_ON;
 export const CELL = 128;          // m a side of the grid of dells (the planet's width is a whole number of them)
 const EDGE = 28;                  // a dell's middle stays this far into its cell, so it never reaches the next one
 const CHANCE = 0.55;              // cells with a dell (if the land lets it)
+const DIP_M = 9;                  // m of the hill a dell takes away at most (its k of them)
 const RISE = 1.2;                 // m of hill at its middle, at least (lower, a dell would not show)
 const FREE_R = 160;               // m round the village with no dells in a new game
 const SEEN_M = 192;               // m past the farthest explored chunk of an old save (what was seen from there too)
@@ -88,7 +91,7 @@ function dip(d, x, y, h) {
   if (q >= 1) return h;
   // (a wide dell: a broad floor and long gentle sides; a sinkhole: a small floor and steep sides)
   const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
-  return h * (1 - d.k * p);
+  return h - Math.min(h, DIP_M) * d.k * p;   // (on the mountains, where h is hundreds of metres: a hollow, not a pit down to the sea)
 }
 // May a new cell be decided now? (o: a layer's { frame, t0, spent }) The first of a frame always; then while the cells decided
 // in it have taken less than BUDGET ms. A new frame by game.frameNo, or 100 ms on (when nothing is drawn, frameNo stays still)
@@ -412,7 +415,8 @@ export class Dells {
     const k = sink ? 0.8 + ihash(wi, iy, sd + 5) * 0.12 : 0.45 + ihash(wi, iy, sd + 5) * 0.3;
     const t = ihash(wi, iy, sd + 6) * Math.PI, e = 1 + ihash(wi, iy, sd + 7) * 0.5, L = R * e;   // (a little oval, turned any way; L: its long half)
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
-    if (!(gen.groundAt(x, y) >= RISE)) return NONE;
+    if (keptLand()?.weight(x, y) > 0) return NONE;   // (the land of before the Earth stays as it was: world/keptland.js)
+    if (!(gen.groundAt(x, y) >= RISE) || !offRivers(x, y, L)) return NONE;
     // (no road under it or by it: once they are known here, for none to be worked out on this thread)
     const Rr = L + 3, P = this.game.places, M = L + CHUNK;
     if (P?.roadsKnown && !P.roadsKnown(x, y, Rr)) return WAIT;
@@ -432,7 +436,7 @@ export class Dells {
   // A dell's pond (Pond), or null
   pondFor(d, wi, iy, sd, gen) {
     if (ihash(wi, iy, sd + 8) >= (d.soft ? POND_WIDE : POND_SINK)) return null;
-    if (d.soft && gen.groundAt(d.x, d.y) * d.k < DEEP) return null;
+    if (d.soft && Math.min(gen.groundAt(d.x, d.y), DIP_M) * d.k < DEEP) return null;
     // (not in a desert, nor where the land is frozen: classify's own lines, biomes.js)
     climate(d.x, d.y, gen.seed, CL);
     if (CL.Tl < 0.32 || CL.Q > 0.5 || (CL.Tl > 0.62 && CL.Ml < 0.46)) return null;

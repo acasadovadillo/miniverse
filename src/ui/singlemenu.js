@@ -17,7 +17,7 @@ const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 // show(id): menus.js's, puts a section in sight. games(): Profile.singles(). onNew(): the creator. onLoad(id): play it.
 // onRemove(id), onRename(id, title): promises. onClose(): SINGLE PLAYER is left (back to the main menu)
-export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename, onClose }) {
+export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename, onClose, copies = async () => [], onCopy }) {
   const soon = globalThis.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 600 }) : fn => setTimeout(fn, 60);
   let screen = null, saves = null, shutting = false, SL = null, renaming = null, faces = 0;
   const L = list($('sg-list'), SINGLE_ITEMS.map(id => ({ id, el: $(id) })), { start: -1, hover: 'over', desc: $('sg-desc'), onPick: r => (r.id === 'sg-new' ? onNew() : openSaves()) });
@@ -79,13 +79,29 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
     };
     next(0);
   }
+  // The copies of the games of before the Earth (accounts.js keepBefore): each one can be brought back, as another game
+  let old = [];
+  const copyName = c => { const g = games().find(x => x.id === c.what); return g ? g.title || g.card.player.name : t(c.what === 'account' ? 'gui.saves.copy_shared' : 'gui.saves.copy_game'); };
+  function copyRow(c) {
+    const el = make('div', 'sv-row sv-copy'), text = make('div', 'sv-text');
+    text.append(make('b', 'sv-name', t('gui.saves.copy', { name: copyName(c) })), make('span', 'sv-sub', t('gui.saves.copy_sub')), make('span', 'sv-when', t('gui.menu.card.saved', { when: whenText(c.savedAt) })));
+    el.append(text);
+    return el;
+  }
+  let bringing = false;
+  async function bring(c) {
+    if (bringing || !(await alertBox({ title: t('gui.saves.copy_title'), text: t('gui.saves.copy_text', { name: copyName(c) }), yes: t('gui.saves.copy_yes'), no: t('common.cancel') })) || !saves) return;
+    bringing = true; say(t('world.bringing'));
+    try { const id = await onCopy(c.key, t('gui.saves.copy', { name: copyName(c) }).slice(0, 40)); say(''); if (saves) build(id); } catch (e) { say(e.message); } finally { bringing = false; }
+  }
   // The list as it is now; at: the id selected (or the nearest place to it)
   function build(at = null, near = 0) {
     const all = games();
     $('sv-empty').hidden = all.length > 0;
     const rows = all.map(g => ({ id: g.id, g, el: card(g) }));
+    for (const c of old) rows.push({ id: `copy:${c.key}`, copy: c, el: copyRow(c) });
     if (!all.length) { const el = make('div', 'sv-new'); el.id = 'sv-new'; el.append(make('span', '', t('gui.single.new'))); rows.push({ id: 'sv-new', el }); }
-    SL = list($('sv-list'), rows, { start: -1, hover: 'over', onPick: r => (r.id === 'sv-new' ? onNew() : onLoad(r.id)) });
+    SL = list($('sv-list'), rows, { start: -1, hover: 'over', onPick: r => (r.id === 'sv-new' ? onNew() : r.copy ? bring(r.copy) : onLoad(r.id)) });
     const i = rows.findIndex(r => r.id === at);
     SL.focus(i >= 0 ? i : Math.max(0, Math.min(near, rows.length - 1)));
     paintFaces(rows.filter(r => r.g).map(r => ({ g: r.g, cv: r.el.querySelector('canvas') })));
@@ -110,6 +126,7 @@ export function initSingleMenu({ show, games, onNew, onLoad, onRemove, onRename,
     saves = FE.open('s-saves', { parts: [keys], back: () => { if (!renaming) return false; renaming.cancel(); return true; },
       onClose: () => { saves = null; faces++; renaming = null; if (!shutting) { show('s-single'); open('sg-load'); } } });
     build();
+    copies().then(l => { old = l; if (saves && l.length && !renaming) build(selected()); }, () => {});
   }
   // Removes one, after asking (held Enter: it cannot be undone)
   async function remove(id) {

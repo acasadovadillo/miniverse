@@ -70,7 +70,8 @@ export const SUELO_V2 = apagada('suelo');
 export const HOJAS = [
   { c: ['#7d9848', '#89a24f', '#6c8a42', '#99aa58', '#76924f'], w: [3, 2, 2, 1, 2] },
   { c: ['#4c672f', '#587136', '#63783a', '#475f35', '#6a7c3c'], w: [3, 3, 2, 2, 1] },
-  { c: ['#5f7a34', '#8a8f34', '#c39a26', '#c06a24', '#9c3c24', '#74502e'], w: [3, 2, 3, 3, 2, 2],
+  // (the autumn of a dry mild coast: no tree turns red nor loses its leaves, only darker and drier greens)
+  { c: ['#5f6f3c', '#54663a', '#6b7743', '#4b5d36', '#737a4a', '#586a3f'], w: [3, 2, 3, 3, 2, 2],
     otono: [[4, 3, 4, 2, 1, 1], [1, 1, 2, 4, 4, 2]] },
   { c: ['#858c84', '#8f968d', '#7a8279'], w: [2, 1, 1] },
 ];

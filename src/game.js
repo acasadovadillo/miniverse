@@ -8,7 +8,9 @@ import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
 import { itemIcon } from './art/items.js';
 import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
-import { wrapX, dxOf, wrapIndex, HALF, NORTH, SOUTH } from './world/planet.js';
+import { dxOf, wrapIndex, LIMIT } from './world/planet.js';
+import { WORLD } from './world/planet.js';
+import { HOME as EARTH_HOME } from './world/sheets.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids, pruneFires } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
 import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, inPharmacy, inNotary, houseStands, setFamilyHouse } from './world/village.js';
@@ -18,6 +20,7 @@ import { Caves } from './caves.js';
 import { Profile } from './accounts.js';
 import { MH_ON, mhOfLook, packMh } from './three/mh/folk.js';
 import { BIOMES } from './world/biomes.js';
+import { riverKey } from './world/rivers.js';
 import { CHUNK, WORLD_SEED } from './world/gen.js';
 import { MapView } from './ui/map.js';
 import { Inventory } from './inventory.js';
@@ -154,6 +157,8 @@ import { CarReact } from './carreact.js';
 import { Business, BIZ_THINGS } from './business.js';
 import { Lots } from './lots.js';
 import { Dells, pondLevel } from './dells.js';
+import { OldLandGame } from './oldlandgame.js';
+import { useKept } from './world/keptland.js';
 import { Mesas } from './mesas.js';
 import { Homes } from './lothouses.js';
 import { pharmacyAction, pharmacyOpen } from './pharmacy.js';
@@ -384,6 +389,7 @@ export class Game {
     this.licences = this.addSystem(new Licences(this));   // hunting, fishing, weapons, driving and boating licences, and lacking one (src/licences.js; after law)
     this.business = this.addSystem(new Business(this));   // the players' own shops and taverns (src/business.js; after neighbors, barrow and social)
     this.lots = this.addSystem(new Lots(this));   // the plots for sale and whose each one is (src/lots.js; after places, villageSites, barrow and business)
+    this.oldLandGame = this.addSystem(new OldLandGame(this));   // the land a game of before the Earth keeps (src/oldlandgame.js)
     this.dells = this.addSystem(new Dells(this));   // dry hollows and sinkholes in the hills, past the land already seen (src/dells.js; after places and lots)
     this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
@@ -435,6 +441,7 @@ export class Game {
   // ---------- partida ----------
   // deltas: cambios del jugador en el mundo, cargados de IndexedDB
   start(save, deltas = new Map()) {
+    useKept(save.oldLand || null);   // (the land of before the Earth it keeps, before its world is made: world/keptland.js; readyKept was waited for)
     save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
     const owed = retireItems(save, deltas);
     this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
@@ -566,7 +573,7 @@ export class Game {
     const player = this.player.toSave();
     if (this.scene?.kind === 'grid') Object.assign(player, { inside: false, x: this.scene.exitTo.x, y: this.scene.exitTo.y });   // en una cueva se guarda la entrada
     const out = {
-      seed: this.world.seed, player, explored: [...this.explored],
+      world: WORLD, seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
       ...this.craft.toSave(), house: { big: this.house.big, family: this.house.family, built: !this.house.lodger || !!this.house.built, v: this.house.v, ...(this.house.lodger && !this.house.built ? { lodger: true } : {}), ...(this.house.style ? { style: { ...this.house.style } } : {}) }, money: this.money,
       groundDrops: dropsToSave(this), pala: 1, innFix: this.innFix, hammer: this.hammerTold ? 2 : 1, retouch: this.retouchOffer ? 0 : 1, gamemode: this.gamemode, rules: this.rules, worldSpawn: this.worldSpawn, weatherLock: this.weatherLock, difficulty: this.difficulty, defaultGamemode: this.defaultGamemode, cam3d: camToSave(), volumes: Settings.volumes(), lang: savedLang(),
@@ -743,20 +750,14 @@ export class Game {
     const R = this.places?.look?.radius(p.x, p.y) ?? 2;   // (further from the high ground: lookout.js)
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) this.explored.add(`${wrapIndex(cx + dx, CHUNK)},${cy + dy}`);
   }
-  // Dar la vuelta al planeta (planet.js): al pasar la costura, las coordenadas siguen por el otro lado y la vista se
-  // rehace; al cruzar un polo se sale por el otro lado del planeta (180° más allá), andando hacia el sur (la cámara
-  // da media vuelta, así que en la pantalla se sigue hacia el mismo lado)
+  // As far as the world goes for now (planet.js LIMIT): there one stops, and can go on along the edge; a vehicle is left where it is
   aroundPlanet() {
-    const p = this.player;
-    if (p.x >= HALF || p.x < -HALF) { p.x = wrapX(p.x); this.view3d.snap(); }
-    if (p.y >= NORTH && p.y < SOUTH) return;
-    const north = p.y < NORTH;
-    p.y = north ? 2 * NORTH - p.y : 2 * SOUTH - p.y - 0.01;
-    p.x = wrapX(p.x + HALF);
-    if (p.face) p.face = { x: -p.face.x, y: -p.face.y };
-    CAM.yaw += Math.PI;
-    this.coverJump();   // (al otro lado del planeta: todo es nuevo)
-    hud.toast(t('toast.pole', { pole: north ? 'north' : 'south' }));
+    const p = this.player, dx = p.x - EARTH_HOME.x, dy = p.y - EARTH_HOME.y, d = Math.hypot(dx, dy);
+    if (d < LIMIT - 1) return;
+    if (this.vehicles?.seat) this.vehicles.getOut(true);
+    const k = (LIMIT - 1.01) / d;
+    p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; p.vx = p.vy = 0;
+    if (!(this.time - this.edgeTold < 8)) { this.edgeTold = this.time; hud.toast(t('earth.edge'), 'warn'); }
   }
   // El espectador que sigue a alguien (/spectate) va donde va él (si deja de estar, o deja de ser espectador, se acaba)
   followSpectated() {
@@ -773,7 +774,7 @@ export class Game {
   updatePlace() {
     const p = this.player;
     const sc = this.scene;
-    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t('biome.' + this.world.gen.biomeAt(p.x, p.y));
+    const rooms = this.underRoof && sc === this.world, name = sc?.kind === 'grid' ? sc.name : this.underRoof ? this.houseName() : inBounds(p.x, p.y) ? 'Pueblo Brotes' : t(riverKey(p.x, p.y) || 'biome.' + this.world.gen.biomeAt(p.x, p.y));
     const sub = rooms ? this.roomNote(name) : '';   // (under the name: your house, if it names the room, and whether it is draughty)
     if (name !== this.placeName || sub !== this.placeSub) { hud.place(sub ? `${name} · ${sub}` : name, !!this.placeName); this.placeName = name; this.placeSub = sub; }
     hud.coords(p.inside ? null : [Math.round(p.x - CENTER.x), Math.round(p.y - CENTER.y)]);
@@ -1483,7 +1484,7 @@ export class Game {
   teleport(x, y, cover = false) {
     const p = this.player;
     if (!p || !this.world || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-    x = wrapX(x); y = Math.max(NORTH + 1, Math.min(SOUTH - 1, y));   // (dentro del planeta)
+    { const dx = x - EARTH_HOME.x, dy = y - EARTH_HOME.y, k = (LIMIT - 2) / Math.hypot(dx, dy); if (k < 1) { x = EARTH_HOME.x + dx * k; y = EARTH_HOME.y + dy * k; } }   // (within the world)
     if (this.barrow?.pushing) this.barrow.park(true);   // (the wheelbarrow stays where you were)
     if (this.cart?.rec) this.cart.getDown(true);   // (and the cart, with its horse)
     if (cover) this.law?.freed();   // (an op takes you out of the cell)
@@ -1827,7 +1828,7 @@ export class Game {
 
   // Dónde se va a jugar, en el menú (aún sin jugador): donde se quedó la partida guardada, para hornear los árboles
   // lejanos de la estación de allí (en el otro hemisferio, la contraria). null: no se sabe
-  savedY() { const p = Profile.data?.save?.player; return p && !p.inside && Number.isFinite(p.y) ? p.y : null; }
+  savedAt() { const p = Profile.data?.save?.player; return p && !p.inside && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null; }
 
   // How fast the game goes now (1, or less while the tool wheel is open): only playing alone (live.aloneInWorld: the world
   // of everybody cannot be stopped) and with the tab in sight (the Worker's clock, with it hidden, always goes at 1). It

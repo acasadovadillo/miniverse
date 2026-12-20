@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { soilDetail, meanOf } from './textures.js';
 import { WATER_Y } from '../world/planet.js';
 import { PAL } from '../arte.js';
+import { waterY } from '../world/rivers.js';
 
 const S = 0.55;      // repeticiones de la foto por metro (como el detalle del suelo de terrain.js)
 const SKIRT = 0.35, SKIRT_IN = 0.12;   // la lámina de sombra de cada pared: lo que se alarga por cada punta y lo que se mete en la tierra (ver skirt)
@@ -149,7 +150,7 @@ export function digGeometry(list, x0, z0, n, H, digH, wetAt = () => false) {
     // tocada) a este suelo. normal: hacia dentro de esta casilla
     for (const [ax, az, bx, bz, nx, nz, ox, oz] of [[tx, ty, tx + 1, ty, 0, 1, 0, -1], [tx, ty + 1, tx + 1, ty + 1, 0, -1, 0, 1], [tx, ty, tx, ty + 1, 1, 0, -1, 0], [tx + 1, ty, tx + 1, ty + 1, -1, 0, 1, 0]]) {
       const eA = corner(ax, az), eB = corner(bx, bz), o = digH(tx + ox, ty + oz);
-      W = flooded || (o !== null ? !!wetAt(tx + ox, ty + oz) : Math.min(eA, eB) < WATER_Y) ? 1 : 0;
+      W = flooded || (o !== null ? !!wetAt(tx + ox, ty + oz) : Math.min(eA, eB) < waterY(tx + 0.5, ty + 0.5)) ? 1 : 0;
       if (o !== null) {   // (la vecina también está tocada: la pared la pone la más alta, mirando a la más baja)
         if (h > o + 0.005) { wall(ax, az, bx, bz, o, h, o, h, -nx, -nz, eA, eB); skirt(ax, az, bx, bz, o - 0.3, h - 0.03, nx, nz); }
         continue;
@@ -210,7 +211,7 @@ export function poolGeometry(cells, x0, z0, n, H, shore, w) {
     walls.get(k).push([ax, az, bx, bz, i, j, top]);
   }
   const pos = [], depth = [], sh = [], idx = [], ids = new Map();
-  const wetDepth = (tx, ty) => { const D = w.digH(tx, ty); return D !== null && w.floodAt(tx, ty) !== undefined ? WATER_Y - D : null; };
+  const wetDepth = (tx, ty) => { const D = w.digH(tx, ty); return D !== null && w.floodAt(tx, ty) !== undefined ? waterY(tx + 0.5, ty + 0.5) - D : null; };
   // Un vértice (u, v: en medios metros desde la esquina del bloque)
   const vertex = (u, v) => {
     const key = u * 1024 + v;
@@ -222,7 +223,7 @@ export function poolGeometry(cells, x0, z0, n, H, shore, w) {
     if (!(u % 2 && v % 2)) {
       const at = u % 2 ? [[(u - 1) / 2, v / 2], [(u + 1) / 2, v / 2]] : v % 2 ? [[u / 2, (v - 1) / 2], [u / 2, (v + 1) / 2]] : [[u / 2, v / 2]];
       const touches = xs.some(cx => zs.some(cz => w.digH(cx, cz) === null));
-      const d = at.reduce((s, [i, j]) => s + WATER_Y - H[j * n + i], 0) / at.length;
+      const d = at.reduce((s, [i, j]) => s + waterY(x0 + i, z0 + j) - H[j * n + i], 0) / at.length;
       if (touches && d > 0) nat = { d, s: [0, 1, 2, 3].map(c => (shore ? at.reduce((s, [i, j]) => s + shore[(j * n + i) * 4 + c], 0) / at.length : c ? 0 : SD_OPEN)) };
     }
     let d, s;
@@ -237,12 +238,12 @@ export function poolGeometry(cells, x0, z0, n, H, shore, w) {
         for (const [ax, az, bx, bz, i, j, top] of walls.get(`${cx},${cz}`) || []) {
           const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (pz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))), qx = ax + (bx - ax) * t, qz = az + (bz - az) * t;
           const dd = Math.hypot(px - qx, pz - qz);
-          if (dd < best) { best = dd; dir = dd > 1e-3 ? [(px - qx) / dd, (pz - qz) / dd] : [-i, -j]; tall = Math.max(0, top - WATER_Y + 0.3); }
+          if (dd < best) { best = dd; dir = dd > 1e-3 ? [(px - qx) / dd, (pz - qz) / dd] : [-i, -j]; tall = Math.max(0, top - waterY(px, pz) + 0.3); }
         }
       }
       s = [best, dir[0], dir[1], tall];
     }
-    pos.push(px, WATER_Y, pz); depth.push(d); sh.push(...s);
+    pos.push(px, waterY(px, pz), pz); depth.push(d); sh.push(...s);
     ids.set(key, id = pos.length / 3 - 1);
     return id;
   };

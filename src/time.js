@@ -8,7 +8,8 @@ import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
 import { Settings } from './settings.js';
 import { hud } from './ui/hud.js';
-import { lonOf, latOf, PLANET } from './world/planet.js';
+import { realHeight, yearCode, SNOW_LINE } from './world/biomes.js';
+import { latOf, southOf, zoneOf, PLANET } from './world/planet.js';
 import { t as tr, onLangChange } from './i18n.js';
 import { skyGlyph } from './ui/glyphs.js';
 import { apagada } from './opciones.js';
@@ -19,6 +20,7 @@ const OLD_DAY_LEN = 1200, OLD_START_HOUR = 7;
 const HELD_LIGHT = { antorcha: 64, lampara: 76 };   // lo que alumbra llevándolo en la mano, y cuánto
 export const DAY_MS = 864e5;
 const HOUR_MS = 36e5;
+const MELT = 250;   // m the line of the fallen snow goes back up each day without more (snowFalls)
 const CATCH_UP = 7;               // días sin jugar que se viven al volver, como mucho
 // Cuándo empieza cada estación (mes, día): primavera el 20 de marzo, verano el 21 de junio, otoño el 22 de
 // septiembre e invierno el 21 de diciembre
@@ -142,11 +144,11 @@ export class TimeSystem {
   get hour() { return (this.now % DAY_MS) / HOUR_MS; }
   // En el planeta, cada longitud tiene su hora (la del pueblo es la de Madrid: una hora más por cada 15° al este) y
   // en el hemisferio sur las estaciones van al revés. «Aquí» es donde está el jugador
-  hourAt(x) { return (((this.hour + lonOf(x) / 15) % 24) + 24) % 24; }
+  hourAt(x, y = this.here.y) { return (((this.hour + zoneOf(x, y)) % 24) + 24) % 24; }
   get here() { const p = this.game.player; return p && this.game.scene === this.game.world ? p : { x: 0, y: 30 }; }
   get localHour() { return this.hourAt(this.here.x); }
-  get localSeason() { return latOf(this.here.y) < 0 ? (this.season + 2) % 4 : this.season; }
-  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
+  get localSeason() { return southOf(this.here.x, this.here.y) ? (this.season + 2) % 4 : this.season; }
+  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.x, this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
   get t() { return this.dayIndex + this.hour / 24; }                // (con decimales)
   get season() { return seasonOf(this.realDay).season; }
   get year() { return new Date(this.realDay * DAY_MS).getUTCFullYear(); }
@@ -161,7 +163,7 @@ export class TimeSystem {
   }
   // Today's sunrise and sunset ({ rise, set, len, noon, peak: the sun's height at noon, degrees }, local hours) at the
   // latitude of y (by default where the player is); with the switch off, always 6:00 and 20:00
-  sunTimes(y = this.here.y) { return DAY_LENGTH ? sunTimesFor(this.realDay, latOf(y), Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
+  sunTimes(y = this.here.y, x = this.here.x) { return DAY_LENGTH ? sunTimesFor(this.realDay, latOf(x, y), Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
   // The village's (the village hour, days.hour, goes with it)
   villageSun() { return DAY_LENGTH ? sunTimesFor(this.realDay, PLANET.homeLat, Math.round(zone.off / HOUR_MS)) : FIXED_SUN; }
   // The moon's phase, 0..1 (0 new, 0.5 full), the same for everybody (with the switch off, always full: 0.5)
@@ -182,7 +184,7 @@ export class TimeSystem {
     if (day === 0) return 'sol';
     const season = seasonOf(day + this.base).season;
     let r = ihash(day, 77, this.game.world.seed);
-    for (const [w, p] of CHANCES[season]) { if (r < p) return w; r -= p; }
+    for (const [w, p] of CHANCES[season]) { if (r < p) return w === 'nieve' ? 'lluvia' : w; r -= p; }   // (it never snows on this coast: what would be snow is rain)
     return 'sol';
   }
 
@@ -195,20 +197,40 @@ export class TimeSystem {
     this.game.frozenHour = save.frozenHour ?? null;
     const last = Number.isFinite(save.seenDay) ? save.seenDay : Number.isFinite(save.seen) ? save.seen : null;
     this.day = last === null ? this.realDay : Math.min(this.realDay, Math.max(this.realDay - CATCH_UP, last));
+    this.snowL = Number.isFinite(save.snowL) && save.snowL > 0 ? save.snowL : 0; this.snowD = Number.isFinite(save.snowD) ? Math.min(this.realDay, save.snowD) : this.realDay;   // (the snow that fell: its line and the day it last did: snowFalls)
     this.wday = -1;
     this.drops = [];
     this.shown = '';
     this.update(0);
   }
-  save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); }
+  save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); if (this.snowL) { out.snowL = this.snowL; out.snowD = this.snowD; } else { delete out.snowL; delete out.snowD; } }
 
   // Cambia el aspecto del mundo según la estación (la vista rehace el suelo y las plantas al verlo)
-  applySeason() { this.game.world.gen.season = this.localSeason; }
+  // (in winter there is snow on the high ground only, earth.js lookSeason: down here the land looks as at the end of the autumn)
+  applySeason() { const gen = this.game.world.gen; gen.season = yearCode(this.localSeason, this.snowL || 0); gen.here = this.lookAt(this.here.x, this.here.y); }
+  // (near the line it does not change at every step: 70 m between going up into the snow and out of it)
+  lookAt(x, y) {
+    const s = this.localSeason, L = this.snowL || (s === 3 ? SNOW_LINE : 0), H = L ? realHeight(x, y) : 0, k = Math.min(1, L / 300);
+    if (L && (this.highUp = H > L - (this.highUp ? 100 : 30) * k)) return 3;
+    return s === 3 ? 2 : s;
+  }
+  // The snow that falls where the player is lies: from a bit under there up, all the land is white (it is colder higher up); each day
+  // without more, the line goes back up MELT m, till the winter's own one, or till there is none
+  snowFalls() {
+    if (this.weatherHere === 'nieve' || this.weatherHere === 'ventisca') {
+      const H = Math.max(0, realHeight(this.here.x, this.here.y)), L = Math.max(1, Math.floor((H - 40) / 50) * 50), top = this.localSeason === 3 ? SNOW_LINE : 9999;
+      if (L < top && !(this.snowL && this.snowL <= L)) { this.snowL = L; this.snowD = this.realDay; this.applySeason(); } else if (this.snowL) this.snowD = this.realDay;
+    } else if (this.snowL && this.realDay > this.snowD) {
+      const L = this.snowL + MELT * (this.realDay - this.snowD); this.snowD = this.realDay;
+      this.snowL = L >= (this.localSeason === 3 ? SNOW_LINE : 1800) ? 0 : L; this.applySeason();
+    }
+  }
 
   update(dt) {
     const g = this.game, rd = this.realDay;
     if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); if (this.more && !this.locked) this.more.tick(0, true); }
-    if (g.world.gen.season !== this.localSeason) this.applySeason();   // (al cruzar el ecuador)
+    this.snowFalls();
+    if (g.world.gen.here !== this.lookAt(this.here.x, this.here.y)) this.applySeason();   // (up to the snow, or down from it)
     // Amanece (ya jugando): un día nuevo, o los que han pasado sin jugar, cada uno con su tiempo
     if (rd > this.day && dt > 0) {
       const n = rd - this.day;

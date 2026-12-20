@@ -31,6 +31,7 @@ import * as FW from './fishwater.js';
 import { pondNear, pondLevel, pondFrozen, iceHoleAt, pondHoles } from './dells.js';
 import { HOLD_X, keys } from './input.js';
 import { apagada } from './opciones.js';
+import { waterY, rayWater } from './world/rivers.js';
 
 export const MIN_CAST = 1.2, REACH = { 1: 6, 2: 9 };      // tiles: the least, and how far each rod throws
 const LINE_KG = { 1: 5, 2: 12 }, SEDAL_KG = 2;            // kg the line holds; Lía's good line (her gift at three hearts) adds
@@ -207,9 +208,9 @@ export class Fishing {
   }
   // The level of the water at (x, y): a dell's pond's own, or the world's
   levelAt(x, y) {
-    if (FW.waterType(this.world, x, y)) return WATER_Y;
+    if (FW.waterType(this.world, x, y)) return waterY(x, y);
     const v = pondLevel(this.game.dells, x, y);
-    return Number.isFinite(v) ? v : WATER_Y;
+    return Number.isFinite(v) ? v : waterY(x, y);
   }
   // Where a cast would go: the water under the cursor (the camera's ray on the water's plane), or { far: true } if it is
   // water but out of reach; with no mouse, the water ahead, off the edge. null: nowhere
@@ -222,7 +223,7 @@ export class Fishing {
       // (on the plane of the pond of the dell here first, if there is one: it stands over the world's water; then the world's)
       const D = pondNear(g.dells, p.x, p.y);
       for (let i = D ? 0 : 1; i < 2 && !hit; i++) {
-        const lv = i ? WATER_Y : D.pond.lv;
+        const at = i && ray ? rayWater(ray, p.x, p.y) : null, lv = i ? at?.lv ?? Infinity : D.pond.lv;
         if (!ray || !(ray.d[1] < -1e-3) || !(ray.o[1] > lv)) continue;
         const s = (lv - ray.o[1]) / ray.d[1]; let x = ray.o[0] + ray.d[0] * s, y = ray.o[2] + ray.d[2] * s, r = Math.hypot(x - p.x, y - p.y);
         if (r >= 40) continue;
@@ -296,7 +297,7 @@ export class Fishing {
     const now = g.time;
     this.spooks = this.spooks.filter(q => q.until > now);
     if (this.spooks.some(q => Math.hypot(q.x - spot.x, q.y - spot.y) < SPOOK.r)) wait *= SPOOK.k;
-    const s = this.state = { phase: 'wait', rig: b.rig, bait: b.id, t: wait, rate, ctx, nib: -9, next: this.nibGap(rate), bare: !b.id, fly: 0, bx: spot.x, by: spot.y, px: p.x, py: p.y, water: spot.water, lv: spot.lv ?? WATER_Y };
+    const s = this.state = { phase: 'wait', rig: b.rig, bait: b.id, t: wait, rate, ctx, nib: -9, next: this.nibGap(rate), bare: !b.id, fly: 0, bx: spot.x, by: spot.y, px: p.x, py: p.y, water: spot.water, lv: spot.lv ?? waterY(spot.x, spot.y) };
     if (!lured(b.rig)) return;
     // (a lure: it comes back by itself, and something may take it on the way. Nothing pecks at it)
     this.wearLure(b.id);
@@ -417,7 +418,7 @@ export class Fishing {
     if (s.ft >= s.T) this.bank();
   }
   // (lv: the water's level there, a dell's pond's or the world's)
-  splashAt(x, y, k, lv = this.state?.lv ?? WATER_Y) {
+  splashAt(x, y, k, lv = this.state?.lv ?? waterY(x, y)) {
     const g = this.game;
     g.gather.chips(x, y, 'water', Math.round(4 + 8 * k));
     g.view3d?.fx?.rippleAt?.(x, y, 0.6 + 0.7 * k, 0.5, lv + 0.012);
@@ -430,7 +431,7 @@ export class Fishing {
   steep() {
     const g = this.game, p = g.player, s = this.state;
     if (p.boat || p.aboard || p.depth > 0.05 || p.pond > 0.05) return s.kg >= BOAT_KG;
-    const lv = s.lv ?? WATER_Y, up = (g.view3d?.groundY?.(this.world, p.x, p.y) ?? lv) + (p.floor || 0) - lv;
+    const lv = s.lv ?? waterY(s.bx, s.by), up = (g.view3d?.groundY?.(this.world, p.x, p.y) ?? lv) + (p.floor || 0) - lv;
     return up > 0.5 || FW.bedDepth(this.world, s.hx, s.hy) > 0.8;
   }
   bank() {
@@ -495,7 +496,7 @@ export class Fishing {
     this.tire(c, 0.3);
     g.stats?.add('soltados', 1);
     g.gather.float(tr('fish.released'), '#9ad0ff');
-    if (Number.isFinite(c.x)) this.splashAt(c.x, c.y, 0.5, c.lv ?? WATER_Y); else Audio.plop();
+    if (Number.isFinite(c.x)) this.splashAt(c.x, c.y, 0.5, c.lv ?? waterY(c.x, c.y)); else Audio.plop();
     return true;
   }
   tire(c, n) { if (c.water && Number.isFinite(c.x)) FW.takeFrom(this.world, c.x, c.y, c.water, this.game.days.realDay, n); }
@@ -536,7 +537,7 @@ export class Fishing {
     if (g.busy) return;   // (with a dialog or a scene on, the fish waits)
     if (s.fly < 1) {
       s.fly = Math.min(1, s.fly + dt / 0.4);
-      if (s.fly === 1) { Audio.plop(); g.gather.chips(s.bx, s.by, 'water', 5); g.view3d?.fx?.rippleAt?.(s.bx, s.by, 0.5, 0.4, (s.lv ?? WATER_Y) + 0.012); if (!(s.rate > 0)) g.gather.float(tr(s.ctx?.depth < 0.3 ? 'fish.too_shallow' : 'fish.no_takers'), '#ffd0a0'); }
+      if (s.fly === 1) { Audio.plop(); g.gather.chips(s.bx, s.by, 'water', 5); g.view3d?.fx?.rippleAt?.(s.bx, s.by, 0.5, 0.4, (s.lv ?? waterY(s.bx, s.by)) + 0.012); if (!(s.rate > 0)) g.gather.float(tr(s.ctx?.depth < 0.3 ? 'fish.too_shallow' : 'fish.no_takers'), '#ffd0a0'); }
       return;
     }
     if (s.phase === 'fight') return this.fight(dt);
@@ -608,7 +609,7 @@ export class Fishing {
       const ctx = s.ctx = FW.here(g, s.bx, s.by, ROD_K[this.tier], 'troll', s.bait);
       if (!ctx) { this.state = null; Audio.reel(0.5); return; }
       s.water = ctx.water; s.rate = FW.rates(ctx) * FW.TROLL_K;
-      g.view3d?.fx?.rippleAt?.(s.bx, s.by, 0.4, 0.35, (s.lv ?? WATER_Y) + 0.012);
+      g.view3d?.fx?.rippleAt?.(s.bx, s.by, 0.4, 0.35, (s.lv ?? waterY(s.bx, s.by)) + 0.012);
     }
     if (s.still === 0 && Math.random() < (dt * s.rate) / FW.W0) this.bite();
   }

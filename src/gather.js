@@ -33,6 +33,7 @@ import { LAMP, lampPut } from './lampoil.js';
 import { TWO_HANDS } from './bodyzones.js';
 import { uses as wearUses, harvestMat } from './toolwear.js';
 import { slowOf, slips, poorYield, wearStage } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
+import { waterY } from './world/rivers.js';
 
 // Lo que dice cada efecto al tomarlo (comida o poción)
 const BUFF_KINDS = new Set(['rapido', 'incansable', 'fuerza', 'resistencia', 'regeneracion']);   // (their names: buff.name.<kind> in src/lang)
@@ -374,7 +375,7 @@ export class Gathering {
   }
 
   // Gotas que salpican del agua (al nadar, al caer en ella): salen de la superficie, poco y cerca, y se hunden al caer
-  splash(x, y, n = 6, k = 1, lv = WATER_Y) {   // (lv: the water's level there, a dell's pond's own)
+  splash(x, y, n = 6, k = 1, lv = waterY(x, y)) {   // (lv: the water's level there, a dell's pond's own)
     if (this.parts.length > 200) return;
     const cols = CHIPS.water;
     for (let i = 0; i < n; i++) {
@@ -747,7 +748,7 @@ export class Gathering {
   toss(p, id, n, extra) {
     const sc = this.game.scene, k = Math.min(n, TOSS_MOST), wet = p.boat || p.aboard || p.swim;
     let h0 = groundAt(sc, p.x, p.y) + Math.max(p.z || 0, p.floor || 0) + HAND_H + (p.mount ? 0.9 : 0);   // (on horseback: from up there)
-    if (wet) h0 = Math.max(h0, WATER_Y + HAND_H * 0.6);
+    if (wet) h0 = Math.max(h0, waterY(p.x, p.y) + HAND_H * 0.6);
     for (let i = 0; i < k; i++) {
       const a = (Math.random() - 0.5) * 0.5, c = Math.cos(a), s = Math.sin(a), fx = p.face.x * c - p.face.y * s, fy = p.face.x * s + p.face.y * c, v = TOSS_V + Math.random() * 0.6;
       const m = Math.floor(n / k) + (i < n % k ? 1 : 0), d = { id, extra, x: p.x + fx * 0.25, y: p.y + fy * 0.25, z: 0, vz: 0, t: -1.5, scene: sc };
@@ -759,7 +760,7 @@ export class Gathering {
   hurl(p, id, n, extra, power) {
     const sc = this.game.scene, k = Math.min(n, TOSS_MOST), wet = p.boat || p.aboard || p.swim;
     let h0 = groundAt(sc, p.x, p.y) + Math.max(p.z || 0, p.floor || 0) + HURL_H + (p.mount ? 0.9 : 0);
-    if (wet) h0 = Math.max(h0, WATER_Y + HAND_H * 0.6);
+    if (wet) h0 = Math.max(h0, waterY(p.x, p.y) + HAND_H * 0.6);
     for (let i = 0; i < k; i++) {
       const m = Math.floor(n / k) + (i < n % k ? 1 : 0), top = HURL_V / (1 + HURL_KG * weightOf(id) * m), v = TOSS_V + Math.max(0, top - TOSS_V) * power, vh = v * Math.cos(HURL_UP * power), a = k > 1 ? (i - (k - 1) / 2) * 0.1 : 0;
       const fx = p.face.x - p.face.y * a, fy = p.face.y + p.face.x * a, d = { id, extra, x: p.x + fx * 0.3, y: p.y + fy * 0.3, z: 0, vz: 0, t: -1.5, scene: sc };

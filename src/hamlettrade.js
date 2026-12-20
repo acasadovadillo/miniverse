@@ -20,7 +20,7 @@ import { ihash } from './util.js';
 import { apagada } from './opciones.js';
 import { seasonOf } from './time.js';
 import { B, biomeAt } from './world/biomes.js';
-import { latOf, dxOf } from './world/planet.js';
+import { southOf, dxOf } from './world/planet.js';
 
 export const TRADE_ON = !apagada('comercioaldeas');
 export const STOCK_LOW = 0.8, STOCK_HIGH = 1.3;    // the price factor of a glut and of a shortage
@@ -71,7 +71,7 @@ export function dealsOf(poi) {
   return L;
 }
 // Does that pair deal on day d? (the same asked from either end: its number, the day, the road half way)
-const dealOn = (K, d) => ihash(K.h, d, L_SALT) < DEAL_P && !badDay(K.x, K.y, d, k => ihash(K.h, d * 8 + k, L_SALT + 2), false, latOf(K.y) < 0);
+const dealOn = (K, d) => ihash(K.h, d, L_SALT) < DEAL_P && !badDay(K.x, K.y, d, k => ihash(K.h, d * 8 + k, L_SALT + 2), false, southOf(K.x, K.y));
 
 // The game whose world and clock give the weather (explore.js); null: not yet, the old draws
 let game = null;
@@ -104,7 +104,7 @@ export function stockOf(poi, day) {
   let S = cache.get(id);
   if (S?.day === day && S.key === key) return S;
   if (!S) { if (cache.size > 64) cache.delete(cache.keys().next().value); S = { day: 0, key: -1, own: 0, want: 0, bad: null, late: 0, shipped: false, came: false, sold: null, got: null, ownK: 1, wantK: 1 }; cache.set(id, S); }
-  const W = key !== -1 ? game.world : null, forest = !!W && isForest(biomeAt(poi.x, poi.y, W.gen?.seed ?? W.seed)), south = latOf(poi.y) < 0;
+  const W = key !== -1 ? game.world : null, forest = !!W && isForest(biomeAt(poi.x, poi.y, W.gen?.seed ?? W.seed)), south = southOf(poi.x, poi.y);
   const near = W ? dealsOf(poi) : NONE;
   let own = MID, want = MID, late = 0, bad = null, shipped = false, came = false, sold = null, got = null;
   for (let d = day - WINDOW; d <= day; d++) {
@@ -140,7 +140,7 @@ export function villageStock(day) {
   const key = keyOf();
   if (vill.day === day && vill.key === key) return vill;
   vill.day = day; vill.key = key;
-  const n = TRADES.length, south = latOf(VILLAGE.y) < 0;
+  const n = TRADES.length, south = southOf(VILLAGE.x, VILLAGE.y);
   for (let i = 0; i < n; i++) vill.s[i] = V_MID;
   for (let d = day - WINDOW; d <= day; d++) {
     const r = k => ihash(d, k, V_SALT), bad = key !== -1 ? badDay(VILLAGE.x, VILLAGE.y, d, r, false, south) : r(0) < BAD_P ? 'storm' : null;

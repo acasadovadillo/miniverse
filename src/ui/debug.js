@@ -44,7 +44,7 @@ export function initDebug(game) {
     if (v.world) {
       // (las matas de hierba por trozo: cuántas mallas, con qué nivel de detalle, y cuántas matas se mandan a dibujar)
       let n = 0, hid = 0, matas = 0; const lod = [0, 0, 0];
-      for (const b of v.world.nature.values()) for (const pc of b.tufts?.values() || []) { if (!pc.tufts) continue; n++; if (!pc.tufts.visible) { hid++; continue; } lod[pc.lod]++; matas += pc.tufts.count; }
+      for (const b of v.world.nature.values()) for (const pc of b.tufts?.values() || []) for (const q of pc.parts || []) { n++; if (!q.im.visible) { hid++; continue; } lod[q.lod ?? 0]++; matas += q.im.count; }
       if (n) row('hierba', `${n} trozos (cerca ${lod[0]} · media ${lod[1]} · lejos ${lod[2]} · fuera ${hid}) · ${matas} matas`);
     }
     // (los árboles lejanos: si el atlas está listo o cuánto le queda, y los bloques de cerca que se están fundiendo)
@@ -81,7 +81,7 @@ export function initDebug(game) {
     if (p && sc) {
       const inWorld = sc === w, tx = Math.floor(p.x), ty = Math.floor(p.y);
       let where = `posición <b>${Math.round(dxOf(p.x, CENTER.x))}, ${Math.round(p.y - CENTER.y)}</b> (x ${n1(p.x)} y ${n1(p.y)} z ${n1(p.z || 0)}) · casilla ${tx},${ty} · trozo ${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`;
-      if (inWorld) where += ` · bioma ${BIOMES[w.gen.biomeAt(tx + 0.5, ty + 0.5)].name} · luz ${game.mobs?.lightAt(tx, ty) ?? '?'} · lat ${n1(latOf(p.y))}° lon ${n1(lonOf(p.x))}°${p.inside ? ' · dentro' : game.underRoof ? ' · bajo techo' : ''}`;
+      if (inWorld) where += ` · bioma ${BIOMES[w.gen.biomeAt(tx + 0.5, ty + 0.5)].name} · luz ${game.mobs?.lightAt(tx, ty) ?? '?'} · lat ${n1(latOf(p.x, p.y))}° lon ${n1(lonOf(p.x, p.y))}°${p.inside ? ' · dentro' : game.underRoof ? ' · bajo techo' : ''}`;
       else where += ` · ${sc.kind === 'grid' ? `${sc.name || 'cueva o mazmorra'}${/nivel/.test(sc.name || '') ? '' : ` (nivel ${sc.depth ?? '?'})`}` : sc.kind}`;
       lines.push(where);
     }

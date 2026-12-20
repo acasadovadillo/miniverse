@@ -3,6 +3,7 @@
 // lejano (three/impostor.js: lo escala con k para que mida lo mismo que el de cerca) y quien necesite saber dónde está
 // la copa. Si cada uno copiara las fórmulas, al cambiar una dejarían de cuadrar.
 import { ihash } from '../util.js';
+import { pineAt } from './pines.js';
 
 // La edad del árbol, por su sitio (igual en todas las pantallas): 15 % maduro, 55 % medio, 30 % joven
 export const ageOf = (o) => o.age ?? (h => (h < 0.15 ? 1.25 : h < 0.7 ? 1 : 0.75))(ihash(Math.floor(o.x * 5), Math.floor(o.y * 5), 77));
@@ -17,8 +18,12 @@ export function broadDims(o, y) {
   const k = treeK(o), [h, r, t, ry] = BROAD[o.kind] || BROAD.oak, H = h * k, R = r * k;
   return { k, H, R, Ry: R * ry, cy: y + H - R * ry, th: H * t };
 }
-// Las de un pino, una palmera y un cactus
-export function pineDims(o) { const k = treeK(o); return { k, H: 5.6 * k, th: 0.8 * k }; }
+// How a pine looks (pines.js: 'fir', 'aleppo' or 'stone'), worked out by its place once and kept in it; and the measures of each:
+// how tall, where its crown starts, the crown's radius and how far up the trunk goes
+export const pineLook = o => (o.kind === 'pine' ? (o.pine ||= pineAt(o.x, o.y)) : 'fir');
+const PINES = { fir: [5.6, 0.8, 1.3, 4.14], aleppo: [5.7, 2.2, 1.75, 3.5], stone: [5.8, 4.0, 2.15, 4.2] };
+export function pineDims(o) { const k = treeK(o), look = pineLook(o), [H, th, R, trunk] = PINES[look]; return { k, look, H: H * k, th: th * k, R: R * k, trunk: trunk * k }; }
+// Una palmera y un cactus
 export function palmDims(o) { const k = treeK(o); return { k, H: 4.6 * k }; }
 export const cactusK = (o) => treeK(o);
 // A tor: its boulders (how they are turned, by its spot): what nature3d.js draws and what one bumps into and climbs (explore.js).
@@ -36,5 +41,5 @@ export const greatR = o => (o.kind === 'greatPine' ? 0.55 : 0.75) * (o.k || 1);
 export function canopyOf(o) {
   const kind = o.kind || o.nature, k = treeK(o);
   return kind === 'swampTree' ? 2.1 * k : BROAD[kind] ? BROAD[kind][1] * k
-    : kind === 'pine' || kind === 'snowPine' ? 1.3 * k : kind === 'palm' ? 1.6 * k : 0;
+    : kind === 'pine' || kind === 'snowPine' ? PINES[o.kind ? pineLook(o) : 'fir'][2] * k : kind === 'palm' ? 1.6 * k : 0;
 }
