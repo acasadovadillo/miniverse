@@ -20,7 +20,7 @@ import { PIECES } from '../pieces.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
 import { GFX, viewRings, viewReach2 } from '../settings.js';
 import { Builder } from './geo.js';
-import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, tuftLods, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
+import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, TUFT_STEP, tuftLods, tuftBlades, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
@@ -505,8 +505,8 @@ export class World3D {
   // Cada fotograma (tras updateNature, con la cámara ya puesta): el círculo donde se acaba la hierba, cuánto más pequeño
   // se ve todo con el FOV de ahora y, por trozo, si se dibuja (fuera del círculo o de la vista, ni se manda: la caja de
   // un trozo recorta mejor que su esfera, que con 16 × 16 casillas y casi nada de alto se sale mucho) y qué malla dibuja
-  // (todas las hojas, las N[1] primeras o las N[2]). Los cambios de malla no se ven: el sombreador ya ha hundido las
-  // hojas que se dejan de dibujar
+  // (the first blades of each tuft, as many as the shader keeps at its nearest one: tuftBlades). Los cambios de malla no se ven: el
+  // sombreador ya ha hundido las hojas que se dejan de dibujar
   updateGrass(target) {
     const kf = Math.max(0.8, Math.min(1, GFX.viewK));   // (the view distance on Near: the circle of grass, a little smaller; its edge thins out as always)
     const cam = this.view.camera, k = Math.tan(cam.fov * Math.PI / 360) / Math.tan(Math.PI / 12) * GFX.grassLod;   // (grassLod: the grass setting, settings.js; 1 as made)
@@ -514,7 +514,7 @@ export class World3D {
     if (UNDER) { const e = GFX.grass > 1 ? FADE[1] : COVER_R * CHUNK - 1; GRASS.under.value.set(e - 12, e); }   // (the undergrowth is gone before the cover's blocks end: none of them is seen to come or go)
     cam.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const p = cam.position, lods = tuftLods(), R2 = (FADE[1] * kf) ** 2;
+    const p = cam.position, steps = tuftLods().steps, R2 = (FADE[1] * kf) ** 2, fx = FADE[0] * kf, fy = FADE[1] * kf;
     // (the wild flowers, by blocks: whole near the camera, in few triangles from FLOWER_NEAR on; a little of slack, not to go to and fro)
     for (const b of this.nature.values()) if (b.nat?.flowers.length) {
       const w = NB * CHUNK, dx = Math.max(b.bx * w - p.x, 0, p.x - (b.bx + 1) * w), dz = Math.max(b.by * w - p.z, 0, p.z - (b.by + 1) * w), far = Math.hypot(dx, dz) * k > FLOWER_NEAR + (b.nat.far ? -1 : 1);
@@ -526,8 +526,10 @@ export class World3D {
       const hx = Math.max(B.x0 - target.x, 0, target.x - B.x1), hz = Math.max(B.z0 - target.z, 0, target.z - B.z1);
       if (!(im.visible = hx * hx + hz * hz < R2 && VIEW.intersectsBox(pc.bounds))) continue;
       const dx = Math.max(B.x0 - p.x, 0, p.x - B.x1), dy = Math.max(B.y0 - p.y, 0, p.y - B.y1), dz = Math.max(B.z0 - p.z, 0, p.z - B.z1);
-      const de = Math.hypot(dx, dy, dz) * k, lod = de >= TUFT_LOD.SW[1] ? 2 : de >= TUFT_LOD.SW[0] ? 1 : 0;
-      if (pc.lod !== lod) { pc.lod = lod; im.geometry = lods[lod]; }
+      // (as many blades as the shader leaves standing at the chunk's nearest tuft, by TUFT_STEP: the others would be drawn sunk in their root)
+      const de = Math.hypot(dx, dy, dz) * k * TUFT_LOD.JMIN, u = Math.min(1, Math.max(0, (Math.sqrt(hx * hx + hz * hz) - fx) / (fy - fx))) || 0;
+      const n = tuftBlades(de, 1 - u * u * (3 - 2 * u)), s = Math.min(steps.length - 1, Math.max(0, Math.ceil((n + 1) / TUFT_STEP) - 1));
+      if (pc.step !== s) { pc.step = s; im.geometry = steps[s]; const m = (s + 1) * TUFT_STEP; pc.lod = m > TUFT_LOD.N[1] ? 0 : m > TUFT_LOD.N[2] ? 1 : 2; }
     }
   }
   // Lo que depende de lo cerca que está: las matas (por trozo, los de anillo ≤ GROUND_R), la cubierta (por bloque, ≤

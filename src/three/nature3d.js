@@ -1264,7 +1264,8 @@ function underMat() {
 // La mata de hierba de una casilla: TUFT_N hojas finas y largas repartidas por toda la casilla (algo más, para que las
 // de al lado se junten), cada una de tres tramos que se estrechan hasta la punta y se doblan hacia fuera; oscuras
 // abajo, claras arriba y cada una de un tono algo distinto. Con la normal hacia arriba, como el suelo
-const TUFT_N = 72;
+const TUFT_N = 72, TUFT_STEP = 4;   // (TUFT_STEP: what a chunk draws goes up and down by so many blades: World3D.updateGrass)
+export { TUFT_STEP };
 // Niveles de detalle de las matas. De lejos, una hoja mide menos de un píxel de ancho: parpadea y cuesta sin que se vea.
 // Por eso las hojas van ordenadas por importancia (las primeras, bien repartidas por la casilla y las más altas) y, con
 // la distancia, el sombreador hunde las últimas en su raíz y ensancha las que quedan (la misma cobertura con menos
@@ -1344,14 +1345,26 @@ function tuftGeometry() {
   g.userData.reach = far + sd * (TUFT_LOD.WMAX - 1) + 0.9 * 0.35 * Math.hypot(1, 0.5) * sw;
   g.userData.top = top;
   // (los otros niveles, con los mismos atributos: no se copia nada ni se sube otra vez a la gráfica; solo dibujan menos)
-  return TUFT_LOD.N.map((n, k) => {
-    if (!k) return g;
+  const first = n => {
+    if (n >= TUFT_N) return g;
     const l = new THREE.BufferGeometry();
     for (const [name, at] of Object.entries(g.attributes)) l.setAttribute(name, at);
     l.setIndex(g.index); l.setDrawRange(0, n * BLADE_I.length);
     l.boundingSphere = g.boundingSphere; l.boundingBox = g.boundingBox;
     return l;
-  });
+  };
+  const lods = TUFT_LOD.N.map(first);
+  // (and one for every TUFT_STEP blades more: a chunk draws only the blades the shader leaves standing at its nearest tuft, tuftBlades)
+  lods.steps = Array.from({ length: Math.ceil(TUFT_N / TUFT_STEP) }, (_, i) => first((i + 1) * TUFT_STEP));
+  return lods;
+}
+// How many blades of a tuft the shader below leaves standing (its gn, LOD): at de, the distance to the camera by lodK (the jitter, which
+// only brings them closer, already taken: × JMIN), and fo, the soft end of the grass's circle. With the values of a chunk's nearest
+// tuft, the most any of its tufts keeps: World3D.updateGrass draws that many and no more (the rest are sunk in their root, the same picture)
+export function tuftBlades(de, fo) {
+  const L = TUFT_LOD, f1 = L.N[1] / L.N[0], f2 = L.N[2] / L.N[0], cl = v => Math.min(1, Math.max(0, v)) || 0, t = cl((de - L.G0) / (L.G1 - L.G0));
+  const f = de < L.G0 ? 1 : de < L.G1 ? 1 + (f1 - 1) * t : f1 + (f2 - f1) * cl((de - L.G1) / (L.G2 - L.G1));
+  return fo * (f * L.N[0] + 2.5 * (1 - t));
 }
 function groundShapes() {
   const flat = g => { const n = g.index ? g.toNonIndexed() : g; return Array.from(n.attributes.position.array); };
