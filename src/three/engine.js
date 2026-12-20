@@ -133,6 +133,43 @@ float pointRoomK( const in int i, const in vec3 p ) {
 }
 
 const ROOM_EVERY = 250;   // ms (see lightBoxes)
+// Three sends a uniform array again each time the material changes (its single values it keeps, the arrays not): with a light near,
+// pointRooms (6 lights × LIGHT_BOXES × 2 vec4: 288 numbers) and the sun's shadow matrices went for each of some 260 draws a frame, a
+// third of the frame's JavaScript in the village, most of it waiting on the graphics process. A program keeps what it was given last:
+// the same numbers are not sent to it again. Each program once, as it appears (draw)
+const KEEP_ARRAYS = ['pointRooms', 'directionalShadowMatrix'], keptProgs = new WeakSet();
+function keepArrays(renderer) {
+  const list = renderer.info.programs;
+  if (!list || list.length === keepArrays.n) return;
+  keepArrays.n = list.length;
+  for (const p of list) {
+    if (keptProgs.has(p)) continue;
+    keptProgs.add(p);
+    const map = p.getUniforms().map;
+    for (const id of KEEP_ARRAYS) if (typeof map[id]?.setValue === 'function' && map[id].size) keepLast(map[id]);
+  }
+}
+function keepLast(u) {
+  const send = u.setValue;
+  let last = null;
+  u.setValue = function (gl, v, tex) {
+    const n = Math.min(v?.length || 0, this.size);
+    let same = !!last, i = 0;
+    last ||= new Float64Array(this.size * 16);
+    for (let k = 0; k < n; k++) {
+      const e = v[k], a = e.elements;
+      if (a) { for (let j = 0; j < 16; j++, i++) if (last[i] !== a[j]) { same = false; last[i] = a[j]; } }
+      else {
+        if (last[i] !== e.x) { same = false; last[i] = e.x; }
+        if (last[i + 1] !== e.y) { same = false; last[i + 1] = e.y; }
+        if (last[i + 2] !== e.z) { same = false; last[i + 2] = e.z; }
+        if (last[i + 3] !== e.w) { same = false; last[i + 3] = e.w; }
+        i += 4;
+      }
+    }
+    if (!same) send.call(this, gl, v, tex);
+  };
+}
 const SWIM_EYE = 0.7;   // (ver feetY)
 // How far the camera sees: 420 m as made, with Ajustes' view distance (Near 320, Far 525: always past where the haze closes and
 // the landmarks over it, landmarks3d.js lmFar × 2.1); under the water, only to the end of the fog
@@ -1272,6 +1309,7 @@ export class View3D {
     if (!wet) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
     r.shadowMap.needsUpdate = true;   // (en cada fotograma: sunshadow.js decide qué se rehace)
+    keepArrays(r);   // (the programs made since the last frame: their uniform arrays, sent only when they change)
     // (la sombra de contacto, solo en la pasada del mundo y fuera de las cuevas: fuera de draw, quien dibuje con los mismos
     // materiales no la lee)
     contactOn(!this.cave);
