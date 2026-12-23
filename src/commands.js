@@ -58,6 +58,8 @@ export const SUMMON = {
   offroad: ['vehicle', 'offroad'], '4x4': ['vehicle', 'offroad'], car: ['vehicle', 'offroad'], todoterreno: ['vehicle', 'offroad'], coche: ['vehicle', 'offroad'],
   hatch: ['vehicle', 'hatch'], hatchback: ['vehicle', 'hatch'], supermini: ['vehicle', 'hatch'], utilitario: ['vehicle', 'hatch'],
 };
+// What /tp takes for the marked route's end (route.js), in English and in Spanish
+const MARK_WORDS = new Set(['destination', 'dest', 'marker', 'route', 'waypoint', 'destino', 'marcador', 'ruta']);
 const FILL_MAX = 4096;   // casillas que puede tocar un /fill
 const num = v => (v !== undefined && v !== '' && Number.isFinite(+v) ? +v : null);
 const r2 = v => Math.round(v * 100) / 100;
@@ -439,12 +441,17 @@ export const COMMANDS = {
       else [who = '', to = ''] = args.length === 1 ? ['@s', args[0]] : args;   // (con uno solo, el que va eres tú: /tp home, /tp <jugador>)
       if (!who || (!to && !at)) { say(t('cmd.tp.usage', W), 'err'); return; }
       const live = game.live, movers = live.playersNamed(who), home = !at && to.toLowerCase() === 'home';
+      const mark = !at && !home && MARK_WORDS.has(plain(to));   // (/tp destination: where your marked route goes, the pin on the map)
       if (!movers.length) { say(t('cmd.nobody', { who }), 'err'); return; }
       let where = { home: true }, dest = { to: 'home', at: '' };
       if (at) {
         const [x, y] = coords(game, at[0], at[1]);
         if (!inPlanet(x, y)) { say(t('cmd.off_planet'), 'err'); return; }
         where = { x: r2(x), y: r2(y) }; dest = { to: 'at', at: shown(x, y) };
+      } else if (mark) {
+        const tg = game.route?.target;
+        if (!tg) { say(t('cmd.tp.no_mark'), 'err'); return; }
+        where = { x: r2(tg.x), y: r2(tg.y) }; dest = { to: 'at', at: tg.name || shown(tg.x, tg.y) };
       } else if (!home) {
         if (to === '@a') { say(t('cmd.tp.one_place'), 'err'); return; }
         const at1 = live.playersNamed(to)[0], e = at1 && (at1.me ? game.player : at1.peer.entity);
