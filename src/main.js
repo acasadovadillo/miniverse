@@ -28,7 +28,6 @@ import { reportFault } from './faults.js';
 import { waitLandscape, initJoystick } from './mobile.js';
 import { initGamepad } from './gamepad.js';
 import { GList } from './ui/glist.js';
-import { openBag } from './ui/baglist.js';
 import { Gestures } from './ui/gestures.js';
 import { initKeyBinds } from './ui/keybinds.js';
 import { FarEarth } from './three/earthfar.js';
@@ -73,7 +72,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
   const gestures = game.gestures = new Gestures(game);
   const glist = game.glist = new GList(game);   // (the GTA-style lists: ui/glist.js)
-  wheel.onWorn = () => openBag(game, glist);   // (E in the wheel: what is worn and the backpack)   // (Alt held: the gestures, src/ui/gestures.js)
+  wheel.onWorn = () => menus.toggleInventory();   // (E in the wheel: the inventory screen, your character in 3D with what is worn and carried: ui/inventory.js)   // (Alt held: the gestures, src/ui/gestures.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook
   game.huntOverlay = new HuntOverlay(game);   // (while hunting: your noise ring and the wind, on the minimap)
@@ -129,7 +128,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     quickPick: i => quick.pick(i),
     mapOpen: () => game.mode === 'map',
     mapZoom: d => menus.zoomMap(d),
-    bag: () => openBag(game, glist),   // (I: what you carry as a list, ui/baglist.js: there is no inventory screen)
+    bag: () => menus.toggleInventory(),   // (I: the inventory screen again, your character in 3D with its clothes and what it carries: ui/inventory.js. The list, ui/baglist.js, stays for chests)
     craft: () => menus.toggleCraft(),
     journal: () => menus.toggleJournal(),
     health: () => !game.combat?.wounds?.off && (game.healthPanel ||= initHealthPanel(game)).toggle(),

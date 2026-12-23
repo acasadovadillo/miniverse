@@ -19,7 +19,6 @@ import { aimLock } from '../input.js';
 import { initInventoryUI } from './inventory.js';
 import { initCraftingUI } from './crafting.js';
 import { openChestList } from './chestlist.js';
-import { openBag } from './baglist.js';
 import { initChestUI } from './chest.js';
 import { initLoadMeter } from './loadmeter.js';
 import { BodyChip } from './bodychip.js';
@@ -1154,7 +1153,7 @@ export function initMenus(game) {
     wins.closeAll = () => { if (listOn()) game.glist.close(true); return closeAll(); };
   }
   const invUI = initInventoryUI(game, { onClose: () => wins.close('s-inv'), onCraft: () => openCraft() });
-  const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => { wins.close('s-craft'); openBag(game, game.glist); } });   // (what you carry: a list, ui/baglist.js)
+  const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => { wins.close('s-craft'); wins.open('s-inv'); } });   // (what you carry: the inventory screen, ui/inventory.js)
   const chestUI = initChestUI(game, { onClose: () => wins.close('s-chest') });
   let loadMeter = null;   // (the weight inventory, the default: carry.js; made the first time a game has it)
   const bodyChip = game.bodyChip = new BodyChip(game);   // (the chip under the bars, both HUDs: src/ui/bodychip.js)

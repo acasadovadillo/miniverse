@@ -124,6 +124,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   // (as tall as the six slots of the left column: 6 × 48 px with 4 px gaps)
   if (matchMedia('(max-width: 520px)').matches) me.resize(176, 264); else me.resize(168, 308);
   me.walk = false;
+  me.lateBody = true;   // (put the MakeHuman body on here if the world has not made this look's shape yet: the stage stayed empty, as in the shop's fitting)
   game.invPreview = me;   // (for the tests)
   let meLook = null, meKit = null, meAngle = 0.3, meDrag = null;
   $('inv-me').addEventListener('pointerdown', e => { meDrag = e.clientX; $('inv-me').setPointerCapture(e.pointerId); });
