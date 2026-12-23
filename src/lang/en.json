@@ -5598,7 +5598,7 @@
   "bag.wear": "Put on {item}",
   "bag.cant_wear": "You cannot put that on",
   "bag.carried": "What you carry",
-  "wheel.worn_key": "E: clothes and backpack",
+  "wheel.worn_key": "{key}: inventory",
   "chest.list_title": "{item}",
   "chest.list_title_any": "Inside",
   "chest.take": "Take {item}",

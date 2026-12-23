@@ -15,7 +15,7 @@ import { wearWord } from '../worntool.js';
 import { HOTBAR } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { keys } from '../input.js';
-import { slotKey } from '../keymap.js';
+import { slotKey, canonOf, keyLabel } from '../keymap.js';
 import { Profile } from '../accounts.js';
 import { hud } from './hud.js';
 
@@ -125,8 +125,9 @@ export class ToolWheel {
       }],
       ['pointerdown', e => { stop(e); if (e.button !== 0 && e.button !== 2) return; this.swallowBtn = e.button; this.swallowUntil = performance.now() + SWALLOW_MAX; this.close(e.button === 0); }],
       ['wheel', e => { stop(e); if (e.ctrlKey || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); this.step(e.deltaY > 0 ? 1 : -1); }],
-      // E or the down arrow: what is worn and the backpack, as a list (ui/baglist.js); its key's letting go is the list's
-      ['keydown', e => { if ((e.code !== 'KeyE' && e.code !== 'ArrowDown') || e.repeat || !this.onWorn) return; stop(e); this.game.glist?.eaten.add(e.code); this.cancel(); this.onWorn(); }],
+      // The inventory's own key (I, or wherever the player moved it: keymap.js) or the down arrow: the inventory screen
+      // (ui/inventory.js), as I does with the wheel shut
+      ['keydown', e => { if ((canonOf(e.code) !== 'KeyI' && e.code !== 'ArrowDown') || e.repeat || !this.onWorn) return; stop(e); this.game.glist?.eaten.add(e.code); this.cancel(); this.onWorn(); }],
       ...['pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'auxclick'].map(type => [type, stop]),
     ];
     this.reset = () => { lastX = lastY = null; };
@@ -213,7 +214,7 @@ export class ToolWheel {
     box.innerHTML = '';
     const ids = Object.entries(eq).filter(([, it]) => it && ITEMS[it.id]).filter(([slot]) => !/^interior/.test(slot)).sort(([a], [b]) => (b === 'espalda') - (a === 'espalda')).map(([, it]) => it.id);
     for (const id of ids) { const img = document.createElement('img'); img.src = itemIconUrl(id); img.alt = ''; img.style.cssText = 'width:30px;height:30px;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))'; box.append(img); }
-    const s = document.createElement('span'); s.textContent = t('wheel.worn_key'); s.style.marginLeft = '6px'; box.append(s);
+    const s = document.createElement('span'); s.textContent = t('wheel.worn_key', { key: keyLabel('KeyI') }); s.style.marginLeft = '6px'; box.append(s);
   }
   // A digit with it open: that slot, and it closes
   pick(i) {

@@ -5904,7 +5904,7 @@
   "bag.wear": "Ponerse {item}",
   "bag.cant_wear": "Eso no te lo puedes poner",
   "bag.carried": "Lo que llevas",
-  "wheel.worn_key": "E: ropa y mochila",
+  "wheel.worn_key": "{key}: inventario",
   "chest.list_title": "{item}",
   "chest.list_title_any": "Dentro",
   "chest.take": "Coger {item}",
