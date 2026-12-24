@@ -72,7 +72,8 @@ export function initJoystick(enabled) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     const k = CAM.sens, ky = CAM.invY ? -k : k;   // (Ajustes' look sensitivity and invert Y: settings.js)
     CAM.yaw -= dx * 0.006 * k;
-    if (!CAM.first) CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * 0.004 * ky));
+    // (the shoulder camera, the phone's own, tilts by CAM.look: CAM.pitch is only the high one's, and moving it did nothing)
+    if (!CAM.first && CAM.view !== 'shoulder') CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * 0.004 * ky));
     else CAM.look = Math.max(-1.2, Math.min(1.2, (CAM.look || 0) - dy * 0.004 * ky));
   });
   const stop = e => { if (drag && e.pointerId === drag.id) drag = null; };

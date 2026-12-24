@@ -28,8 +28,9 @@ const SENS = 0.0024;
 export function lookBy(dx, dy) {
   const k = SENS * CAM.sens, ky = CAM.invY ? -k : k;
   CAM.yaw -= dx * k;
-  if (CAM.first) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * ky));
-  else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * ky));   // (the mouse camera: up and down tilt it)
+  // (the mouse camera: up and down tilt it; the shoulder one by its look, the high one by its pitch)
+  if (CAM.first || (CAM.view === 'shoulder' && !CAM.arch)) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look - dy * ky));
+  else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * ky));
 }
 
 // Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo
