@@ -105,6 +105,11 @@ export function initCraftingUI(game, { onClose, onBag }) {
     } else if (tab === 'cocina') {
       // Clean the big fish into fillets and bait, or salt any of them (Plan R1-3: freshness.js), one at a time of each stack
       const F = game.freshness, all = F?.stacks() || [], salt = all.length ? c.have('salt') : 0, inf = game.inv.infinite;
+      // (the canteens and jugs of still water: boiled on the range, as E there does; one of clean water, it says so. needs.js)
+      const N = game.needs, wet = N?.toBoil?.() || [], clean = !wet.length && N?.cleanNote?.();
+      if (wet.length || clean) head(t('kitchen.water'));
+      for (const s of wet) row(s.id, t('needs.canteen.boil', { item: itemNoun(s.id) }), t('kitchen.water.sips', { n: s.sips }), () => N.boil(s), !near.cocina);
+      if (clean) note(clean.text);
       if (all.length) head(t('kitchen.title'));
       for (const e of all) {
         const s = e.s, v = { item: itemNoun(s.id), kg: kgOf(unitG(s)) }, where = e.c ? ` · ${t('kitchen.in_chest')}` : s.n > 1 ? ` · ×${s.n}` : '';

@@ -223,6 +223,7 @@ Object.assign(DRAW, {
   frasco(R) { R(6, 1, 4, 2, '#a8764a'); R(7, 3, 2, 3, '#d8eef8'); R(4, 6, 8, 8, '#d8eef8'); R(5, 7, 6, 6, '#a8cce0'); R(5, 7, 2, 3, '#f4fbff'); },
   clay(R, g) { ellipse(g, 8, 10, 6, 4, '#8a5f45'); ellipse(g, 7, 9, 5, 3, '#a87558'); R(5, 7, 3, 1, '#c29274'); R(9, 10, 2, 1, '#8a5f45'); },   // (a wet lump)
   brick(R) { R(2, 8, 10, 5, '#9a5a44'); R(2, 8, 10, 1, '#b87058'); R(3, 7, 10, 1, '#b87058'); R(4, 6, 10, 1, '#c07c64'); R(12, 7, 2, 5, '#7a4434'); R(4, 10, 1, 1, '#7a4434'); R(8, 11, 1, 1, '#b87058'); },
+  tinderbox(R, g) { R(2, 9, 12, 5, '#8a8f94'); R(2, 9, 12, 1, '#b4bac0'); R(2, 13, 12, 1, '#5e6368'); R(4, 10, 5, 2, '#2a2420'); R(3, 3, 8, 2, '#3a3e44'); R(3, 5, 2, 2, '#3a3e44'); R(9, 5, 2, 2, '#3a3e44'); R(4, 3, 6, 1, '#6a7078'); blob(g, 12, 5, 2, '#d8d2c4'); R(11, 4, 1, 1, '#f4f0e8'); },   // (a tin box of char cloth, the steel striker over it and a flint)
   lamp_oil(R) { R(7, 1, 2, 2, '#8a5a32'); R(7, 3, 2, 2, '#cfe4ec'); R(5, 5, 6, 9, '#cfe4ec'); R(6, 8, 4, 5, '#d8a838'); R(6, 7, 4, 1, '#f0cc60'); R(6, 6, 1, 3, '#f4fbff'); },   // (a small glass bottle of yellow oil, corked)
   oil_lamp(R) { R(3, 9, 9, 4, '#a85a36'); R(4, 13, 7, 1, '#7a3c22'); R(11, 9, 3, 2, '#a85a36'); R(4, 9, 7, 1, '#c87848'); R(1, 9, 3, 2, '#7a3c22'); R(1, 7, 2, 2, '#3a2a1a'); R(1, 4, 2, 3, '#ffb040'); R(1, 5, 1, 1, '#fff0b0'); },   // (a clay oil lamp, its wick alight at the spout)
   // Alambique: base de piedra, el soporte con el quemador y tres frascos

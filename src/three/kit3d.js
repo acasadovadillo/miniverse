@@ -362,3 +362,96 @@ function packKit(pieces) {
   out.boundingSphere = KIT_SPHERE.clone();   // (what any kit can reach from its bone, without going through all of it)
   return out;
 }
+
+// ---------- The lights carried in the hand (handlamp.js): the torch, the clay oil lamp and the old lamp ----------
+// (the owner's play test, 2026-12-24: in the hand there was nothing to see.) Held up before the chest with the forearm level
+// (actors.js hold, as the compass): +z of the hand is then up, so each stands along +z from the grip. Its flame is a mesh of
+// its own (userData.flame), shown only while it burns and flickered by hold; two shared basic materials, which glow at night
+// as the world's flames do. Made once, never released, with KIT_MAT
+const FLAME_OUT = new THREE.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: 0.8, depthWrite: false });
+const FLAME_IN = new THREE.MeshBasicMaterial({ color: '#ffc040' });
+let FLAME_GEO = null;
+function flameOf(size) {
+  // (a tongue of flame: round at its foot and drawn out to a point, along +z from 0)
+  FLAME_GEO ||= new THREE.LatheGeometry([[0, 0], [0.5, 0.18], [0.62, 0.5], [0.5, 0.95], [0.3, 1.45], [0.1, 1.9], [0, 2.1]].map(([x, y]) => new THREE.Vector2(x, y)), 8).rotateX(Math.PI / 2);
+  const f = new THREE.Group(), o = new THREE.Mesh(FLAME_GEO, FLAME_OUT), i = new THREE.Mesh(FLAME_GEO, FLAME_IN);
+  o.scale.setScalar(size); i.scale.setScalar(size * 0.5); i.position.z = size * 0.15;
+  for (const q of [o, i]) { q.userData.shared = true; q.userData.glow = true; }
+  f.add(o, i);
+  f.userData.size = size;
+  return f;
+}
+const zUp = (p = [0, 0, 0]) => M4(p, [Math.PI / 2, 0, 0]);   // (a cylinder of THREE, along y, stood along +z)
+const HAND_GEO = {};
+const HAND_LIGHTS = {
+  // A torch: a stick of pine, the hand round its lower third, and at the top a head of tow bound with cord and soaked in
+  // pitch, blackened where it burns. About 60 cm
+  antorcha: () => mergeParts([
+    cyl('#6a4a2c', 0.017, 0.014, 0.6, 8, zUp([0, 0, 0.16])),                 // the stick, from 14 cm below the hand
+    cyl('#3a2c20', 0.034, 0.038, 0.13, 10, zUp([0, 0, 0.47])),               // the head of tow
+    cyl('#8a7350', 0.039, 0.039, 0.012, 10, zUp([0, 0, 0.43])),              // its cord, twice round
+    cyl('#8a7350', 0.039, 0.039, 0.012, 10, zUp([0, 0, 0.5])),
+    cyl('#1c1712', 0.03, 0.022, 0.03, 10, zUp([0, 0, 0.545])),               // the charred top
+  ]),
+  // The clay oil lamp (a candil): a squat bowl of fired clay, its pinched spout with the wick to the front (+y, away from the
+  // body) and the loop at the back the finger goes through; on the palm
+  oil_lamp: () => mergeParts([
+    cyl('#a85a36', 0.05, 0.065, 0.035, 14, zUp([0, 0.03, 0.035])),            // the bowl
+    cyl('#c87848', 0.065, 0.045, 0.02, 14, zUp([0, 0.03, 0.062])),            // its shoulder, round the filling hole
+    cyl('#3a2a1a', 0.018, 0.018, 0.004, 10, zUp([0, 0.03, 0.073])),           // the oil in the hole
+    box('#a85a36', -0.016, 0.07, 0.03, 0.016, 0.125, 0.058, 0.008),           // the spout
+    cyl('#2a2018', 0.005, 0.005, 0.014, 5, zUp([0, 0.118, 0.064])),           // the wick
+    box('#7a3c22', -0.006, -0.05, 0.035, 0.006, -0.025, 0.07, 0.005),         // the loop at the back
+  ]),
+  // The old copper lamp: a short lantern on a ring, its glass round the flame and a copper cap; held by the ring
+  lampara: () => mergeParts([
+    cyl('#b8733a', 0.04, 0.045, 0.025, 14, zUp([0, 0, -0.12]), 1),            // the base, the oil in it
+    cyl('#e8e4d8', 0.032, 0.032, 0.12, 14, zUp([0, 0, -0.05])),               // the glass (pale: it is not see-through here)
+    cyl('#b8733a', 0.042, 0.02, 0.04, 14, zUp([0, 0, 0.03]), 1),              // the cap
+    cyl('#8a5428', 0.004, 0.004, 0.06, 5, zUp([0.03, 0, -0.05]), 1),          // two of its wires
+    cyl('#8a5428', 0.004, 0.004, 0.06, 5, zUp([-0.03, 0, -0.05]), 1),
+    cyl('#8a5428', 0.006, 0.006, 0.04, 6, zUp([0, 0, 0.065]), 1),             // the ring's stem, in the hand
+  ]),
+};
+const FLAME_AT = { antorcha: [[0, 0, 0.55], 0.06], oil_lamp: [[0, 0.118, 0.068], 0.014], lampara: [[0, 0, -0.085], 0.016] };
+export const handLightModel = id => !!HAND_LIGHTS[id];
+export function lightModel(id) {
+  if (!HAND_LIGHTS[id]) return null;
+  HAND_GEO[id] ||= HAND_LIGHTS[id]();
+  const g = shared(HAND_GEO[id]), [p, size] = FLAME_AT[id], f = flameOf(size);
+  f.position.set(...p); f.visible = false;
+  g.add(f);
+  g.userData.flame = f;
+  return g;
+}
+
+// ---------- What lies round on the ground (three/icons.js dropModel): the ball, the pearl, a stone ----------
+// (the owner's play test, 2026-12-24: the ball lay as a flat disc, drawn from its icon.) A little bigger than life, as what
+// lies about is (a ball of 22 cm, a pearl of 3 cm, a stone of 14). Centred on the origin, as dropModel's are (fx.js dropLay). One geometry each, made once and
+// shared by every drop of it (fx.js clones the group), with KIT_MAT
+const ROUND_GEO = {};
+const ROUND = {
+  // The ball: red, with its white band round the middle (as its icon)
+  pelota: () => {
+    const ball = withMetal(paint(new THREE.SphereGeometry(0.11, 18, 12), '#d8402f'), 0);
+    const band = withMetal(paint(new THREE.CylinderGeometry(0.1112, 0.1112, 0.03, 18, 1, true), '#f4e6d4'), 0);
+    for (const g of [ball, band]) g.deleteAttribute('uv');
+    return mergeParts([ball, band]);
+  },
+  pearl: () => { const g = withMetal(paint(new THREE.SphereGeometry(0.016, 12, 8), '#f2ede4'), 0); g.deleteAttribute('uv'); return mergeParts([g]); },
+  // A stone: a lump, its faces pushed in and out a little (always the same, from where each corner is), flatter than high
+  piedra: () => {
+    const g = new THREE.IcosahedronGeometry(0.06, 1), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + 0.16 * Math.sin(x * 61 + z * 37) * Math.cos(y * 53 - x * 17);
+      P.setXYZ(i, x * k * 1.15, y * k * 0.7, z * k);
+    }
+    g.computeVertexNormals(); g.deleteAttribute('uv');
+    return mergeParts([withMetal(paint(g, '#8a867e'), 0)]);
+  },
+};
+export function roundDrop(id) {
+  if (!ROUND[id]) return null;
+  ROUND_GEO[id] ||= ROUND[id]();
+  return shared(ROUND_GEO[id]);
+}

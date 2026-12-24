@@ -20,7 +20,7 @@ import { foodDef, stateOf, perishes, freshDays, rotDays, ageOf, isFish, unitG, c
 import { rawRisk, herbalOf } from '../nutrition.js';
 import { KINDS, TREAT_ITEM } from '../wounds.js';
 import { mendMat, repairMat } from '../crafting.js';
-import { HAND_LIGHT, handLit } from '../handlamp.js';
+import { HAND_LIGHT, handLit, oilText, REFILL_BELOW, LAMPS } from '../handlamp.js';
 import { LAUNDRY_ON } from '../laundry.js';
 import { apagada } from '../opciones.js';
 import { t, fmt, has } from '../i18n.js';
@@ -30,7 +30,6 @@ import { keyLabel } from '../keymap.js';
 export const COL = { water: 'var(--inv-water)', dirt: 'var(--inv-dirt)', warn: 'var(--accent-2)', good: 'var(--good)', bad: 'var(--bad)', torn: 'var(--inv-torn)', white: '#fff' };
 const SICK_OFF = apagada('enfermar');
 const LAMP_TANK = FIRE_MS.oil_lamp, OIL = 'lamp_oil';
-const LAMPS = new Set(['oil_lamp', 'lampara']);   // (the hand lights that burn oil: handlamp.js)
 const num = (v, d = 1) => fmt.num(Math.round(v * 10 ** d) / 10 ** d, { maximumFractionDigits: d });
 const pct = k => `${Math.round(k * 100)} %`;
 const wearK = k => (k >= 0.5 ? COL.good : k >= 0.2 ? COL.warn : COL.bad);
@@ -58,7 +57,7 @@ export function tileState(s, game) {
   if (LAMPS.has(s.id)) {
     const ms = Math.max(0, s.oil || 0);
     out.bar = { k: Math.min(1, ms / LAMP_TANK), colour: COL.warn };
-    out.pill = { text: ms > 0 ? hours(ms) : t('inv.pill.no_oil'), tone: ms > 0 ? 'oil' : 'bad' };
+    out.pill = { text: ms > 0 ? oilText(ms) : t('inv.pill.no_oil'), tone: ms > 0 ? 'oil' : 'bad' };   // (the same words as the hint: handlamp.js)
     return out;
   }
   if (def.gun && GUNS[def.gun]) {
@@ -130,13 +129,17 @@ export function itemFacts(s, game, ctx = {}) {
     act('drink', sips > 0, sips > 0 ? '' : t('inv.why.empty'), 'KeyE');
     if (foul) act('boil', !!ctx.boil?.ok, ctx.boil?.why || '');
   } else if (LAMPS.has(id) || id === 'antorcha') {
+    // (the owner's play test, 2026-12-24: the oil was a mechanic nobody saw. What is left, the spare bottles, how it is lit
+    // and filled, as handlamp.js does it: nothing by itself)
     if (LAMPS.has(id)) {
       const ms = Math.max(0, s.oil || 0), spare = inv.count(OIL);
-      meter('oil', ms > 0 ? hours(ms) : t('inv.v.empty'), ms / LAMP_TANK, COL.warn);
+      meter('oil', ms > 0 ? oilText(ms) : t('inv.v.empty'), ms / LAMP_TANK, COL.warn);
       fact('spare', spare ? t('inv.t.spare', { n: spare, h: num(spare * LAMP_TANK / 36e5, 0) }) : t('inv.t.no_spare'));
-      fact('dry', t('inv.t.lamp_dry'));
-      if (!(ms > 0)) act('fill_lamp', spare > 0, spare > 0 ? '' : t('inv.why.no_oil'));
+      fact('dry', t('inv.t.lamp_fill'));
+      if (ms > 0 && ms < LAMP_TANK * 0.25) out.tags.push({ text: t('inv.tag.low_oil'), tone: 'bad' });
+      act('fill_lamp', spare > 0 && ms < REFILL_BELOW, !(spare > 0) ? t('inv.why.no_oil') : ms >= REFILL_BELOW ? t('inv.why.lamp_full') : '');
     } else fact('fuel', t('inv.t.torch'));
+    fact('lit', t('inv.t.light_how', { key: keyLabel('KeyL') }));
     if (HAND_LIGHT[id]) fact('light', t('inv.t.hand_light', { m: HAND_LIGHT[id].range }));
     if (handLit() && inv.held === s) out.tags.push({ text: t('inv.tag.lit'), tone: 'oil' });
   } else if (id === OIL) {

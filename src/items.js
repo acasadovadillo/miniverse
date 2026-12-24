@@ -310,7 +310,7 @@ defineNames(SEAL_ITEMS, 'item');
 // ---------- Lamp oil, rendered at the kitchen from a seal's blubber (a good yield) or from lard (a poor one), in a small glass
 // bottle; and the clay oil lamp it fills: lit with E it burns a bottle's worth (FIRE_MS / FIRE_FUEL below, kept in d.fire as a
 // campfire's), and E on it while it burns tops it up with another ----------
-const OIL_ITEMS = { lamp_oil: {}, oil_lamp: { place: 'furniture' } };
+const OIL_ITEMS = { lamp_oil: {}, oil_lamp: { place: 'furniture' }, tinderbox: { stack: 1, dur: 80 } };   // (the tinderbox: flint, steel and char cloth, to light a torch or a lamp in the hand with no fire near; handlamp.js)
 Object.assign(ITEMS, OIL_ITEMS);
 defineNames(OIL_ITEMS, 'item');
 // ---------- The legends' trophies (legendtrophy.js): each legend's hide and head; the head mounted on an oak shield, to hang

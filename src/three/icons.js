@@ -6,7 +6,8 @@
 // dibujados a mano. También da el modelo en miniatura de lo que se tira al suelo.
 // Se hacen cuando se piden (la primera vez que se ven); al empezar la partida, prewarmIcons adelanta en ratos libres los
 // programas de la comida y los iconos de lo que se lleva, para que abrir la mochila o una tienda no dé un tirón.
-import { foodModel, hasFood, foodView } from './food3d.js';
+import { foodModel, hasFood, foodView, seabedFind } from './food3d.js';
+import { roundDrop } from './kit3d.js';
 import * as THREE from 'three';
 import { safeCompileAsync } from './safecompile.js';
 import { getModel, modelMat } from './models.js';
@@ -236,7 +237,21 @@ function forIcon(g, view) {
 }
 
 // El modelo en miniatura de un objeto tirado al suelo (centrado, de unos 0,45 m de alto como mucho), o null
+// (what is round and has no model of its own, the ball, the pearl, a stone, and the shells, which the sea bed draws: their own,
+// at their size, not the icon made a flat piece: kit3d.js roundDrop, food3d.js seabedFind)
+const SHELL_MAT = new Map();
+function shellDrop(id) {
+  const f = seabedFind(id);
+  if (!f) return null;
+  let m = SHELL_MAT.get(id);
+  if (!m) SHELL_MAT.set(id, m = new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.6 }));
+  const g = new THREE.Group(), o = new THREE.Mesh(f.geometry, m), b = f.geometry.boundingBox || (f.geometry.computeBoundingBox(), f.geometry.boundingBox);
+  o.scale.setScalar(1.6); o.position.y = -0.8 * (b.min.y + b.max.y); o.castShadow = true; g.add(o);   // (a little bigger than life, as what lies about; centred, as the others: fx.js dropLay)
+  return g;
+}
 export function dropModel(id) {
+  const own = roundDrop(id) || (id === 'seashell' || id === 'mussel' ? shellDrop(id) : null);
+  if (own) return own;
   const kind = modelKind(id), food = kind === 'food';   // (la comida y la bebida, con su modelo de food3d.js)
   if (!kind) return null;
   const g = build(id, kind);

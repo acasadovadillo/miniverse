@@ -41,7 +41,7 @@ import { boatRig, sailTrim } from './boats3d.js';
 import { HORSE_Q } from './horse3d.js';
 import { reportFault } from '../faults.js';
 import { kindOf, placeKit, shownOf, splitKit, poseClass } from '../kit.js';
-import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel, phoneModel, compassModel, turnNeedle } from './kit3d.js';
+import { bakeStowed, buildKit, brushModel, sawModel, trowelModel, paperMapModel, phoneModel, compassModel, turnNeedle, lightModel, handLightModel, roundDrop } from './kit3d.js';
 import { carriedModel, placeCarried, holdPose, pushedModel, placePushed, pushPose, pushedReach, loadModel, placeLoad } from './carry3d.js';
 import { barrowName, barrowSize, TUB, bathFoam, cartSize, cartName } from './models.js';
 import { cartDriven, rollCart, setCollar } from './cart3d.js';
@@ -49,7 +49,7 @@ import { rowBoatGeo } from './places3d.js';
 import { unpackBd } from '../body.js';
 import { GESTURE_DUR, gestureOf, gestureDur } from '../gestures.js';
 import { BULKY, holdOf } from '../carry-items.js';
-import { handLight, HAND_LIGHT } from '../handlamp.js';
+import { handLight, handLit, HAND_LIGHT } from '../handlamp.js';
 import { inBounds, distToPath } from '../world/village.js';
 import { waterY } from '../world/rivers.js';
 const HAND_AT = new THREE.Vector3();   // (where the hand's light is: handLight)
@@ -321,7 +321,7 @@ export class Actors {
     if (p && scene.kind === 'grid') this.lights.push({ x: p.x, y: 1.8, z: p.y, intensity: 8, range: 14, color: '#ffc880', always: true, flicker: true });
     // (elsewhere, a torch or a lit lamp in the hand at night: one source, reused, at the hand; handlamp.js burns its oil)
     else if (p && this.player?.hand) {
-      const L = handLight(game, (this.view.night || 0) > 0.3, this.liveDt);
+      const L = handLight(game, (this.view.night || 0) > 0.3);
       if (L) {
         const H = this.handL ||= { x: 0, y: 0, z: 0, intensity: 0, range: 0, color: '', always: true, flicker: true, room: null, tile: -1 };
         this.player.hand.getWorldPosition(HAND_AT);
@@ -331,7 +331,7 @@ export class Actors {
         this.lights.push(H);
       }
     }
-    if (p && scene.kind !== 'grid' && game.live?.joined) this.peerLights(game, p);
+    if (p && scene.kind !== 'grid' && game.live?.joined && (this.view.night || 0) > 0.3) this.peerLights(game, p);   // (by day their flame is seen, and gives no light: as yours)
   }
   // The torch or lamp in another player's hand (handlamp.js, live.js hl): the two nearest, each a source of its own, reused
   peerLights(game, p) {
@@ -1664,7 +1664,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
-    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, homeDir: game.inv.held?.id === HOME_COMPASS ? game.maps?.homeDir() : null, brush: e.emote?.k === 'brush', emote: e.emote }, dt);   // (emote: the food in the hand to the mouth, plan U3)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, homeDir: game.inv.held?.id === HOME_COMPASS ? game.maps?.homeDir() : null, brush: e.emote?.k === 'brush', emote: e.emote, lit: handLit() }, dt);   // (emote: the food in the hand to the mouth, plan U3; lit: the torch or the lamp burns, handlamp.js)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
       if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
@@ -2202,8 +2202,11 @@ export class Actors {
     grp.clear();
     const site = !!show && Object.hasOwn(SITE_MODEL, show), paper = show === PAPER_MAP || show === PAPER_OPEN, phone = PHONE_ON && (show === PHONE || show === PHONE_OPEN), compass = COMPASS_ON && (show === COMPASS || show === HOME_COMPASS);
     const tm = !site && !paper && !phone && !compass && show && show !== BRUSH && toolModel(show);
-    const tool = site ? SITE_MODEL[show]() : paper ? paperMapModel(show === PAPER_OPEN) : phone ? phoneModel(show === PHONE_OPEN) : compass ? compassModel() : show === BRUSH ? brushModel() : tm || (show && foodInHand(show));
-    if (tool && m.mats) tool.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
+    // (a torch or a lamp, its flame shown while it burns: hold; the ball: kit3d.js)
+    const light = !site && !tm && handLightModel(show);
+    const tool = site ? SITE_MODEL[show]() : paper ? paperMapModel(show === PAPER_OPEN) : phone ? phoneModel(show === PHONE_OPEN) : compass ? compassModel() : show === BRUSH ? brushModel() : tm || (light ? lightModel(show) : show === BALL ? ballInHand() : show && foodInHand(show));
+    m.flame = light ? tool.userData.flame : null; m.lightHeld = !!light;
+    if (tool && m.mats) tool.traverse(o => { if (o.isMesh && !o.userData.glow) ownMesh(o, m, true); });   // (the flame, its own glowing material: no outline)
     if (tool) grp.add(tool);
     if (tool && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también lo de la mano)
     return site ? !!tool : !!tm;   // (a tool or a weapon: long, it would swing up into the face running)
@@ -2231,6 +2234,12 @@ export class Actors {
     m.food2 = left;
     if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; m.needle = m.hand.children[0]?.userData.needle || null; }
     if (m.needle) turnNeedle(m.needle, dt, show === HOME_COMPASS ? g.homeDir : null);
+    // (a torch or a lamp: its flame while it burns, yours from handlamp.js, another's from what they send, live.js hl; a flicker)
+    if (m.flame) {
+      const on = show === id && (g.lit ?? !!g.handLit);
+      m.flame.visible = on;
+      if (on) { m.flameT = (m.flameT || 0) + dt; const k = m.flameT; m.flame.scale.set(1 + 0.08 * Math.sin(k * 23), 1 + 0.06 * Math.sin(k * 31 + 1), 1 + 0.14 * Math.sin(k * 17) * Math.sin(k * 9)); }
+    }
     // (the player's own tool, worn: drawn so, changed only when its stage does; worntool.js. Others' tools, as new)
     const wt = m.holdTool && show === g.wearId && g.wear > 0 ? g.wear : 0;
     if (wt !== (m.wornAs || 0)) { m.wornAs = wt; wearLook(m.hand.children[0], wt, m.mats ? o => ownMesh(o, m, true) : null); }
@@ -2259,6 +2268,15 @@ export class Actors {
     if (reading && P.fore) { for (let i = 0; i < 2; i++) { const A = P.arms[i]; A.rotation.x = -0.62; A.rotation.z = (i ? 1 : -1) * 0.12; P.fore[i].rotation.x = -0.9; } m.toolIdle = false; return; }
     // (the phone open: its arm up, the forearm bent, the screen before the chest)
     if (calling && P.fore) { arm.rotation.x = -0.62; arm.rotation.z = mir * 0.12; P.fore[T].rotation.x = -0.9; m.toolIdle = false; return; }
+    // (a torch or a lamp: held up before the chest, the forearm level and the light ahead of the face, as the compass; lower
+    // running. kit3d.js: it stands along +z of the hand)
+    if (m.lightHeld && !a && !g.fishPose && P.fore && show === id) {
+      const k = 1 - 0.6 * (m.runArm || 0);
+      arm.rotation.x += (-0.42 - arm.rotation.x) * k; arm.rotation.z += (mir * 0.1 - arm.rotation.z) * k;
+      P.fore[T].rotation.x += (-1.05 - P.fore[T].rotation.x) * k;
+      m.toolIdle = false;
+      return;
+    }
     // (the compass: the forearm level before the body, the dial up; less so running)
     if (m.needle && !a && !g.fishPose && P.fore) {
       const k = 1 - 0.8 * (m.runArm || 0);
@@ -2842,6 +2860,8 @@ export function pullBow(root, k) {
 }
 
 // La comida o la bebida que se lleva en la mano: el modelo de food3d.js, en la palma y algo más grande que de verdad
+const BALL = 'pelota';
+function ballInHand() { const g = roundDrop(BALL); g.position.set(0, -0.02, 0.09); return g; }   // (in the palm, as the food)
 function foodInHand(id) {
   const f = foodModel(id);
   if (!f) return null;
