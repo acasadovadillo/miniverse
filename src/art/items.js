@@ -265,6 +265,106 @@ Object.assign(DRAW, {
     R(2, 13, 2, 1, '#5a4a3a');   // (the hinge, brown)
   },
 });
+// The guns (firearms.js), laid like the tools: the butt down at the left, the muzzle up at the right. The hunting rifle, long
+// and slim, its bolt knob behind the action; the shotgun, shorter, its two barrels one over the other. And their rounds,
+// two of each standing: brass cases with a copper point; red paper hulls on a brass head, their crimped mouths
+const GUN_PAL = { h: '#8a9098', s: '#565b62', S: '#383b41', B: '#26282c', k: '#141518', l: '#b07a44', w: '#8a5630', d: '#5e3a1e', p: '#2e2018' };
+Object.assign(DRAW, {
+  hunting_rifle(R) {
+    px(R, 0, 0, [
+      '................',
+      '..............h.',
+      '.............hB.',
+      '............hB..',
+      '...........hB...',
+      '..........hBl...',
+      '.........hBlw...',
+      '........hBlwd...',
+      '.......hBwd.....',
+      '......hsSd......',
+      '.....hsSS.......',
+      '....lwkSk.......',
+      '...lwwdk........',
+      '..lwwwd.........',
+      '.plwwdd.........',
+      '..ppdd..........'], GUN_PAL);
+  },
+  shotgun(R) {
+    px(R, 0, 0, [
+      '................',
+      '................',
+      '...........hk...',
+      '..........hskk..',
+      '.........hskSB..',
+      '........hskSB...',
+      '.......hskSBl...',
+      '......hskSBlw...',
+      '.....hskSBwd....',
+      '....hsSSSd......',
+      '...lhsSk........',
+      '..lwwSk.........',
+      '.lwwwd..........',
+      '.pwwdd..........',
+      '..ppd...........',
+      '................'], GUN_PAL);
+  },
+  rifle_cartridge(R) {
+    const one = (x, y) => px(R, x, y, ['.c..', '.cC.', '.cC.', '.cD.', 'ybbB', 'ybbB', 'ybbB', 'ybbB', 'ybbB', 'ybbB', 'ybbB', 'dddd'], { c: '#d8925a', C: '#a8622e', D: '#9a7a28', y: '#f0d888', b: '#c8a040', B: '#94741f', d: '#7a5e1a' });
+    one(9, 1); one(3, 3);
+  },
+  shotgun_shell(R) {
+    const one = (x, y) => px(R, x, y, ['.rRr.', 'lrkrR', 'lrrrR', 'lrrrR', 'lrrrR', 'lrrrR', 'lrrrR', 'lrrrR', 'yyyyB', 'ybbbB', 'ybbbB', 'ddddd'], { l: '#e2604e', r: '#b8342a', R: '#7e201a', k: '#5a1612', y: '#f0d888', b: '#c8a040', B: '#94741f', d: '#7a5e1a' });
+    one(8, 1); one(2, 4);
+  },
+  // (carparts.js: a spare wheel, a box of engine parts and a headlamp; and the spanner to fit them)
+  spare_tyre(R, g) {
+    blob(g, 8, 8, 7, '#3c3d42'); blob(g, 8, 8, 6, '#2c2d31');
+    for (let a = 0; a < 16; a++) { const k = a / 16 * Math.PI * 2; R(8 + Math.round(Math.cos(k) * 6.6), 8 + Math.round(Math.sin(k) * 6.6), 1, 1, a % 2 ? '#4c4d53' : '#1e1f22'); }   // (the tread)
+    R(3, 4, 2, 1, '#55565c'); R(4, 3, 1, 1, '#55565c');
+    blob(g, 8, 8, 4, '#8a9098'); blob(g, 8, 8, 3, '#b0b6be'); R(6, 6, 2, 1, '#dde2e6');   // (the steel rim)
+    blob(g, 8, 8, 1, '#5a6068'); for (const [x, y] of [[8, 5], [11, 8], [8, 11], [5, 8]]) R(x, y, 1, 1, '#4a5058');   // (the hub and the four nuts)
+  },
+  engine_parts(R, g) {
+    px(R, 2, 1, ['.yaaaay.', 'yaaaaaaB', 'kkkkkkkk', 'yaaaaaaB', 'kkkkkkkk', 'yaaaaaaB', 'yaaaaaaB', '.yaaaaB.'], { y: '#e0e4e8', a: '#b4bac2', B: '#7e848c', k: '#4a4e55' });   // (a piston, its ring grooves)
+    px(R, 4, 9, ['.rrr.', '..r..', '..r..', '.rrr.', 'r...r', '.rrr.'], { r: '#6a7078' });   // (its rod)
+    R(6, 10, 1, 2, '#9aa0a8');
+    px(R, 11, 4, ['.ww.', '.ww.', 'cccc', 'wccw', '.ww.', '.ww.', '.ss.', '.hh.', 'hHHh', '.hh.', '.tt.', '.t..'], { w: '#f2eee4', c: '#c8ccd2', s: '#d8d2c4', h: '#9aa0a8', H: '#6a7078', t: '#7a8088' });   // (a spark plug)
+  },
+  lamp_unit(R, g) {
+    ellipse(g, 9, 8, 6, 6, '#2c2e33'); ellipse(g, 10, 8, 5, 5, '#3a3d42');   // (the housing behind)
+    blob(g, 7, 8, 6, '#9aa2aa'); blob(g, 7, 8, 5, '#c8d0d6');   // (the chrome bezel)
+    blob(g, 7, 8, 4, '#a8c8d8'); for (const x of [5, 7, 9]) R(x, 5, 1, 7, '#bcd8e6');   // (the fluted glass)
+    blob(g, 7, 8, 1, '#fff0b0'); R(4, 5, 2, 1, '#f4fbff'); R(4, 6, 1, 1, '#f4fbff'); R(10, 3, 2, 1, '#e8eef2');
+  },
+  wrench(R) {
+    // (a combination spanner, laid like the tools: its ring end below at the left, its open jaw up at the right)
+    const S = { l: '#d4dae0', b: '#a8b0b8', d: '#6a727a' };
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const t = x - y, u = x + y, ring = Math.hypot(x - 3.5, y - 12.5), jaw = Math.hypot(x - 12, y - 4);
+      let c = null;
+      if (ring <= 3.2) c = ring < 1.6 ? null : u < 15 ? S.l : S.d;   // (the ring, its hole)
+      else if (jaw <= 3.4) c = t >= 7 && u >= 15 && u <= 16 ? null : u < 15 ? S.l : S.d;   // (the jaw, open to the upper right)
+      else if (t >= -7 && t <= 6 && u >= 15 && u <= 16) c = u === 15 ? S.l : S.b;   // (the shank)
+      if (c) R(x, y, 1, 1, c);
+    }
+  },
+  // (bakery.js: two crusty rolls, one behind the other; a round sponge cake on its plate, dusted with sugar)
+  bread_roll(R, g) {
+    for (const [x, y] of [[10, 6], [6, 10]]) {
+      if (x === 6) ellipse(g, x, y, 5, 4, '#5e3c1c');   // (the front one's edge, against the one behind)
+      ellipse(g, x, y, 4, 3, '#a06a30'); ellipse(g, x, y - 1, 4, 2, '#c8904a'); ellipse(g, x - 1, y - 2, 2, 1, '#e0b070');
+      R(x - 2, y - 1, 1, 1, '#f0d8a0'); R(x - 1, y - 2, 2, 1, '#f0d8a0'); R(x + 1, y - 3, 1, 1, '#f0d8a0');   // (the slash)
+    }
+  },
+  sponge_cake(R, g) {
+    ellipse(g, 8, 13, 7, 2, '#d8d4ca'); ellipse(g, 8, 12, 7, 1, '#f0ece4');   // (the plate)
+    R(2, 7, 13, 5, '#c08038'); ellipse(g, 8, 11, 6, 2, '#a86a2a'); R(2, 7, 13, 4, '#c88a40'); R(2, 8, 2, 3, '#d89a50');
+    ellipse(g, 8, 7, 6, 3, '#d89a4c'); ellipse(g, 8, 6, 5, 2, '#e8b064');   // (its domed top)
+    for (const [x, y] of [[5, 6], [8, 5], [11, 6], [7, 7], [10, 8], [6, 8], [9, 6]]) R(x, y, 1, 1, '#fff6e4');   // (the sugar)
+  },
+});
+// A little picture from rows of letters (pal: each letter's colour; '.' is left clear)
+function px(R, x0, y0, rows, pal) { rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (pal[row[x]]) R(x0 + x, y0 + y, 1, 1, pal[row[x]]); }); }
 DRAW.red = (R, g) => { line(g, 2, 15, 10, 7, '#8a5a30'); line(g, 3, 15, 11, 7, '#6a4422'); ellipse(g, 11, 5, 4, 4, '#e8e0d0'); ellipse(g, 11, 5, 3, 3, 'rgba(232,224,208,.35)'); for (let i = 8; i < 15; i += 2) R(i, 3, 1, 5, '#c8c0b0'); };
 function bugIcon(R, g, b, id) {
   if (id === 'mariposa' || id === 'polilla' || id === 'libelula') { const c = ramp(b.col); poly(g, [[8, 8], [2, 3], [3, 11]], c.b); poly(g, [[8, 8], [14, 3], [13, 11]], c.b); R(7, 4, 2, 10, '#2a1c22'); R(4, 6, 2, 1, c.l); R(10, 6, 2, 1, c.l); return; }

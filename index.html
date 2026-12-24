@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-23.3">
+<meta name="miniverse-version" content="2026-12-24.1">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -261,47 +261,266 @@
   #hint kbd { font-size: 14px; }
   #hint-more, #hint-more3 { margin-left: 14px; }
   /* Pesca: la barra de fuerza al lanzar y, en la pelea, la columna de agua con la red, el pez, el tesoro y la barra de captura */
-  .inv-panel { padding: 14px 16px 16px; }
-  .inv-panel h2 { margin: 0 0 10px; font-size: 22px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
-  .inv-panel h2 .sq { width: 34px; height: 30px; font-size: 17px; }
-  #inv-grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; }
-  .inv-body { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  .inv-me { flex: none; }
-  /* Lo que se lleva puesto: el personaje en el centro y los huecos del cuerpo a los dos lados */
-  #inv-wear { display: flex; gap: 10px; padding: 10px; border: 2px solid #6a4a2a; border-radius: 6px; background: radial-gradient(ellipse at 50% 44%, #7a5232, #3e2614 72%); }
-  /* (six slots fit the left column since the coat slot, `outer`: 48 px slots with a small gap, the figure centred) */
-  .inv-col { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
-  #inv-me { display: block; align-self: center; touch-action: none; cursor: grab; }
-  .slot.wear { width: 48px; height: 48px; background: rgba(24, 14, 8, .6); }
-  .slot.wear img { width: 38px; height: 38px; }
-  .slot.wear img.ph { top: 3px; width: 28px; height: 28px; transform: translateX(-50%); opacity: .2; filter: grayscale(1) brightness(1.8); }
-  .slot.wear i { left: 0; right: 0; top: auto; bottom: 2px; text-align: center; font-size: 10px; line-height: 1; opacity: .75; }
-  .slot.wear.on i, .slot.wear.on img.ph { display: none; }
-  .slot.drop-ok { border-color: var(--gold); }
-  .inv-bagbox { position: relative; }
-  .slot.locked { opacity: .28; cursor: default; }
-  #inv-lock { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 10px 18px; text-align: center; font-size: 16px; line-height: 1.4; color: var(--cream); background: rgba(20, 12, 6, .55); border-radius: 4px; pointer-events: none; }
+  /* ---------- The inventory window (ui/inventory.js, ui/itemfacts.js): what you wear round your figure, what you carry by
+     where it is (hands, hung on the body, pockets, backpack) and the card of what is chosen. Nearly the whole screen, fixed in
+     place; on a phone, the whole screen with the touch controls hidden. Plain alpha, no blur, no shadows that move */
+  #s-inv { --inv-water: #4a9fd8; --inv-dirt: #8a6a48; --inv-torn: #c47a52; }
+  #s-inv.win { left: max(12px, calc(50vw - 628px)) !important; top: max(10px, calc(50vh - 392px)) !important; width: min(1256px, calc(100vw - 24px)); height: min(784px, calc(100vh - 20px)); max-width: none; max-height: none !important; overflow: hidden; }   /* (its z-index: windows.js, so what opens later is on top) */
+  #s-inv .win-pin { display: none; }
+  #s-inv [hidden] { display: none !important; }
+  #s-inv .inv-panel { background: rgb(14, 16, 20); }   /* (opaque: a lit room behind showed through) */
+  body.playing.inv-open #toasts { top: auto; bottom: 34px; }
+  body.inv-open #chat:not(.open) { visibility: hidden; }   /* (the chat's passive lines would lie over the panel; T opens it over it) */
+  body.inv-open #prompt, body.inv-open #hint, body.inv-open #hud-coins, body.inv-open #hud-load { visibility: hidden; }   /* (the window shows the load itself) */
+  body.mobile #inv-ptabs .iv-chip { height: 24px; min-height: 0; line-height: 24px; padding: 0 10px; }
+  body.mobile .iv-acts { max-height: 48%; overflow-y: auto; }
+  body.mobile .iv-cbody { min-height: 96px; }
+  body.mobile #inv-keys { display: none; }
+  body.mobile .iv-wt { display: none; }
+  body.mobile #inv-moveto { display: block; }
+  body.mobile .inv-moveto { grid-template-columns: 1fr 1fr; }
+  body.mobile .inv-moveto .iv-b { flex: none; width: 100%; }
+  .iv-b.on { box-shadow: inset 0 0 0 2px #fff; }
+  body.mobile .iv-chip, body.mobile .iv-keys button { min-height: 0; }
+  body.mobile #inv-facts { grid-template-columns: 84px minmax(0, 1fr); }
+  .iv-keys > span { flex-basis: 100%; margin-bottom: 2px; }
+  .iv-grid .iv-t.empty { width: 80px; } .iv-grid .iv-t.empty .key { display: none; }
+  .iv-t.locked { opacity: .3; }
+  .inv-panel { height: 100%; display: grid; grid-template-rows: 40px minmax(0, 1fr) 22px; gap: 10px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--hair) !important; color: var(--ink); }
+  .inv-panel h2 { margin: 0; display: flex; align-items: center; gap: 16px; font: 600 22px var(--font-title); text-transform: uppercase; letter-spacing: .05em; color: var(--ink); cursor: default; }
+  .inv-panel h2 .sq { width: 34px; height: 32px; font-size: 17px; }
+  .inv-panel h2 > span:last-child { margin-left: 0; }
+  .iv-load { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; font: 500 13px var(--font-ui); text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+  .iv-load .pk-load { width: min(520px, 100%); font-size: 13px; }
+  .iv-load .pk-bar { height: 8px; border-radius: 4px; border: 0; background: rgba(255, 255, 255, .12); }
+  .iv-load .pk-bar i { border-radius: 4px; background: var(--good); } .iv-load .pk-bar.heavy i { background: var(--accent-2); } .iv-load .pk-bar.over i { background: var(--bad); }
+  .iv-load .pk-load b { font: 600 15px var(--font-ui); color: #fff; } .iv-load .pk-load.heavy b { color: var(--accent-2); } .iv-load .pk-load.over b { color: var(--bad); }
+  .iv-load em { font-style: normal; white-space: nowrap; }
+  .iv-load em.heavy { color: var(--accent-2); } .iv-load em.over { color: var(--bad); }
+  .iv-body { display: grid; grid-template-columns: 300px minmax(0, 1fr) 318px; gap: 12px; min-height: 0; position: relative; }
+  .iv-ft { display: flex; gap: 18px; align-items: center; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
+  .iv-ft .end { margin-left: auto; }
+  .iv-k { display: inline-block; min-width: 18px; padding: 0 5px; margin-right: 4px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .45); color: var(--ink); font: 600 11px/16px var(--font-ui); text-align: center; white-space: nowrap; }
+  /* what you wear: the figure between the two columns of slots, in body order */
+  .iv-me { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 6px; padding: 8px 6px; background: rgba(255, 255, 255, .04); border-radius: var(--r-s); min-height: 0; position: relative; }
+  .iv-col { display: flex; flex-direction: column; gap: 5px; }
+  .iv-w { position: relative; width: 50px; height: 50px; border-radius: 6px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); cursor: pointer; touch-action: pan-y; outline: none; }
+  .iv-w img { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; }
+  .iv-w img.ph { width: 30px; height: 30px; opacity: .16; filter: grayscale(1) brightness(1.8); }
+  .iv-w.on img.ph, .iv-w:not(.on) img.it { display: none; }
+  .iv-w .tb { position: absolute; left: 5px; right: 5px; bottom: 4px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .12); pointer-events: none; }
+  .iv-w .tb i { display: block; height: 100%; border-radius: 2px; }
+  .iv-w .dot { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--inv-dirt); pointer-events: none; }
+  .iv-w .tb[hidden], .iv-w .dot[hidden] { display: none; }
+  .iv-fig { position: relative; border-radius: 6px; background: radial-gradient(ellipse at 50% 92%, rgba(0, 0, 0, .35) 0 18%, transparent 19%), linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01)); overflow: hidden; min-height: 0; }
+  #inv-me { position: absolute; left: 0; top: 0; display: block; touch-action: none; cursor: grab; }
+  .iv-warm { position: absolute; left: 8px; top: 8px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); pointer-events: none; }
+  .iv-warm b { color: #fff; }
+  #inv-few, #inv-clothes, #inv-ptabs, #inv-moveto { display: none; }
+  /* what you carry */
+  .iv-carry { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+  .iv-sec { flex: none; padding: 7px 10px 9px; background: rgba(255, 255, 255, .04); border-radius: var(--r-s); }
+  .iv-sec.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .iv-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 18px; }
+  .iv-sh b { font: 600 13px var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); white-space: nowrap; }
+  .iv-sh small { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .iv-cap { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .iv-bar { position: relative; display: block; width: 110px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  .iv-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #fff; }
+  .iv-bar.heavy i { background: var(--accent-2); } .iv-bar.over i { background: var(--bad); }
+  .iv-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .iv-chips { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  .iv-chip { white-space: nowrap; padding: 2px 10px; border: 0; border-radius: 999px; font: 500 12px var(--font-ui); color: var(--ink-2); background: rgba(255, 255, 255, .06); cursor: pointer; outline: none; }
+  .iv-chip.on { background: #fff; color: #0c0e12; font-weight: 600; }
+  .iv-chip.sort { margin-left: auto; }
+  .inv-bagbox { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .iv-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, 80px); grid-auto-rows: 82px; gap: 8px; align-content: start; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .32) transparent; }
+  .iv-none { grid-column: 1 / -1; font-size: 13px; color: var(--ink-3); padding: 6px 2px; }
+  #inv-lock { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 10px 18px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--ink-2); border-radius: 6px; outline: 1px dashed rgba(255, 255, 255, .25); outline-offset: -1px; background: rgba(10, 12, 16, .6); pointer-events: none; }
   .inv-bagbox.locked #inv-lock { display: flex; }
-  .inv-sep { margin: 10px 0 5px; font-size: 14px; color: var(--dim); }
-  #inv-all { display: none; }
-  body.admin #inv-all { display: block; }
-  .inv-allhead { display: flex; align-items: center; gap: 10px; }
-  #inv-all-q { margin-left: auto; width: 190px; padding: 4px 8px; font-size: 15px; color: var(--cream); background: rgba(0, 0, 0, .35); border: 2px solid #8a6034; border-radius: 4px; outline: none; user-select: text; -webkit-user-select: text; }
-  #inv-all-q:focus { border-color: var(--gold); }
-  #inv-all-none { padding: 8px 2px; font-size: 15px; color: var(--dim); }
+  .iv-ground { flex: none; margin-top: 8px; height: 30px; border-radius: 6px; border: 1px dashed rgba(255, 255, 255, .25); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
+  /* a tile: icon, name, count, its key, a pill and a thin bar of its state */
+  .iv-t { position: relative; flex: none; width: 80px; height: 82px; border-radius: 6px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); cursor: pointer; touch-action: pan-y; outline: none; transition: background-color .08s; }
+  .iv-t:hover { background: rgba(255, 255, 255, .11); }
+  .iv-t.sel { background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 2px #fff; }
+  .iv-t.warnb { box-shadow: inset 0 0 0 1px rgba(255, 106, 90, .8); }
+  .iv-t.sel.warnb { box-shadow: inset 0 0 0 2px #fff; }
+  .iv-t img { position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 40px; height: 40px; image-rendering: pixelated; pointer-events: none; }
+  .iv-t .nm { position: absolute; left: 4px; right: 4px; bottom: 5px; font-size: 11px; line-height: 13px; color: var(--ink-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  .iv-t .n { position: absolute; right: 5px; top: 33px; font: 600 13px var(--font-title); text-shadow: 0 1px 2px #000; pointer-events: none; }
+  .iv-t .key { position: absolute; left: 5px; top: 3px; font: 600 11px var(--font-ui); color: var(--ink-3); pointer-events: none; }
+  .iv-t .pill { position: absolute; right: 3px; top: 3px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: 999px; font: 600 10px/15px var(--font-ui); background: rgba(255, 255, 255, .85); color: #0c0e12; pointer-events: none; }
+  .iv-t .sb { position: absolute; left: 7px; right: 7px; top: 52px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .14); pointer-events: none; }
+  .iv-t .sb i { display: block; height: 100%; border-radius: 2px; }
+  .iv-t .dot { position: absolute; left: 6px; top: 40px; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; }
+  .iv-t [hidden] { display: none; }
+  .pill.t-dirt { background: #8a6a48; color: #fff; } .pill.t-oil { background: #b9781e; color: #fff; } .pill.t-good { background: #2e8a3e; color: #fff; } .pill.t-bad { background: #c0392b; color: #fff; } .pill.t-torn { background: #a0522d; color: #fff; } .pill.t-water { background: #2f78b0; color: #fff; }
+  .iv-t.wide { width: 168px; }
+  .iv-t.wide img { width: 48px; height: 48px; top: 6px; }
+  .iv-t.wide .n { right: 8px; }
+  .iv-t.ghost { background: transparent; box-shadow: none; outline: 1px dashed rgba(255, 255, 255, .25); outline-offset: -1px; cursor: default; }
+  .iv-t.ghost .nm { color: var(--ink-3); }
+  .iv-t.empty { width: 44px; background: transparent; box-shadow: none; outline: 1px dashed rgba(255, 255, 255, .18); outline-offset: -1px; cursor: default; }
+  .iv-t.empty .key { left: 0; right: 0; top: 32px; text-align: center; font-size: 12px; }
+  .iv-t.lift img { opacity: .3; }
+  .iv-t .trophy { position: absolute; left: 22px; top: 2px; font: 700 13px/1 var(--font-ui); color: #ffd34d; text-shadow: 0 0 3px #000; font-style: normal; pointer-events: none; }
+  /* while dragging: where it can go */
+  #s-inv.dragging .drop-ok { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+  #s-inv.dragging .iv-sec.drop-ok, #s-inv.dragging .iv-ground.drop-ok { box-shadow: inset 0 0 0 1px var(--accent) !important; }
+  #s-inv.dragging .drop-hot { background: rgba(255, 79, 154, .16) !important; }
+  #s-inv.dragging .iv-ground.drop-ok { border-color: var(--accent); color: var(--ink); }
+  #s-inv .kfocus, #s-inv .pad-focus { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
+  /* the card */
+  .iv-card { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 14px; background: rgba(255, 255, 255, .05); border-radius: var(--r-s); }
+  .iv-cbody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .32) transparent; }
+  .iv-ch { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+  #inv-icon { width: 64px; height: 64px; image-rendering: pixelated; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 6px; }
+  #inv-name { margin: 0; font: 600 19px var(--font-title); text-transform: uppercase; letter-spacing: .03em; line-height: 1.15; overflow-wrap: anywhere; }
+  #inv-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
+  .iv-meter { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+  .iv-meter span { color: var(--ink-3); font-size: 12px; }
+  .iv-meter .iv-bar { width: auto; height: 7px; }
+  .iv-meter b { white-space: nowrap; }
+  .iv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .iv-tag { padding: 2px 10px; border-radius: 999px; font: 600 12px var(--font-ui); background: rgba(255, 255, 255, .12); color: #fff; }
+  .iv-tag.t-dirt { background: rgba(138, 106, 72, .4); color: #f0d6b4; } .iv-tag.t-water { background: rgba(74, 159, 216, .25); color: #cfe8fb; } .iv-tag.t-oil { background: rgba(255, 178, 74, .22); color: #ffd9a0; } .iv-tag.t-bad { background: rgba(255, 106, 90, .22); color: #ffc2b8; } .iv-tag.t-good { background: rgba(127, 224, 138, .2); color: #c8f5cf; }
+  #inv-facts { margin: 0; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 10px; font-size: 13px; }
+  #inv-facts dt { color: var(--ink-3); font-size: 12px; padding-top: 1px; } #inv-facts dd { margin: 0; color: var(--ink); line-height: 1.3; }
+  #inv-desc { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+  .iv-help { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+  .iv-help p { margin: 0 0 8px; }
+  #inv-dyes { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #inv-dyes[hidden] { display: none; }
+  #inv-dyes span { font-size: 12px; color: var(--ink-3); margin-right: 4px; }
+  #inv-dyes button { width: 20px; height: 20px; padding: 0; border: 1px solid rgba(0, 0, 0, .5); border-radius: 4px; cursor: pointer; }
+  #inv-dyes button.on { box-shadow: 0 0 0 2px #fff; }
+  .iv-keys { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-3); }
+  .iv-keys button { min-width: 26px; height: 24px; padding: 0 5px; border: 0; border-radius: 4px; font: 600 12px var(--font-ui); color: var(--ink); background: rgba(255, 255, 255, .08); cursor: pointer; }
+  .iv-keys button.on { background: #fff; color: #0c0e12; }
+  .iv-refuse { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 6px; background: rgba(255, 106, 90, .12); box-shadow: inset 0 0 0 1px rgba(255, 106, 90, .45); font-size: 12.5px; }
+  .iv-refuse[hidden] { display: none; }
+  .iv-refuse.note { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--hair); }
+  .iv-acts { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  .iv-b { white-space: nowrap; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); color: var(--ink); font: 600 13.5px var(--font-ui); text-align: left; cursor: pointer; outline: none; }
+  .iv-b:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+  .iv-b.p { background: #fff; color: #0c0e12; }
+  .iv-b.p .iv-k { border-color: rgba(0, 0, 0, .4); color: #0c0e12; }
+  .iv-b:disabled { opacity: .42; cursor: default; }
+  .iv-b .iv-k { margin: 0 0 0 auto; }
+  .iv-b.danger { background: rgba(168, 68, 42, .7); }
+  .iv-why { margin-top: -3px; font-size: 11.5px; color: var(--ink-3); }
+  .iv-wt { flex: none; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+  .iv-wt:empty { display: none; }
+  #inv-del { display: none; }
+  body.admin #inv-del { display: flex; }
+  /* (admin) every item of the game, over the card */
+  #inv-alltoggle { display: none; }
+  body.admin #inv-alltoggle { display: inline-block; }
+  #inv-all { display: none; position: absolute; top: 0; right: 0; bottom: 0; width: 318px; z-index: 2; padding: 12px; flex-direction: column; gap: 8px; background: rgba(14, 16, 20, .97); border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--hair); }
+  body.admin #inv-all.open { display: flex; }
+  .inv-allhead { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+  #inv-all-q { width: 100%; padding: 5px 8px; font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: var(--r-s); outline: none; user-select: text; -webkit-user-select: text; }
+  #inv-all-q:focus { border-color: var(--accent); }
+  #inv-all-none { padding: 8px 2px; font-size: 14px; color: var(--ink-3); }
   #inv-all-none[hidden] { display: none; }
-  body:not(.admin) #inv-del { display: none; }
-  .btn.danger { color: #ffe8dc; background: #a8442a; border: 0; box-shadow: inset 0 -3px 0 #6a2416, 0 3px 0 #2a180c; }
-  #inv-all-grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; max-height: 148px; overflow-y: auto; padding-right: 4px; }
-  #inv-info { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 2px solid #5a3a20; min-height: 64px; }
-  #inv-icon { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
-  #inv-info.empty #inv-icon, #inv-info.empty .inv-acts { display: none; }
-  #inv-name { color: var(--gold); font-size: 17px; }
-  #inv-desc { color: var(--dim); font-size: 15px; line-height: 1.35; max-width: 300px; }
-  .inv-acts { margin-left: auto; display: flex; flex-direction: column; gap: 4px; }
-  .btn[hidden] { display: none; }
-  .inv-acts .btn { width: auto; padding: 5px 12px; margin: 0; font-size: 15px; }
-  .inv-panel h2 span, .cf-panel h2 span { display: flex; gap: 6px; }
+  #inv-all-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, 44px); grid-auto-rows: 44px; gap: 4px; overflow-y: auto; align-content: start; }
+  .inv-confirm { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .inv-moveto { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  /* the container you opened (E): its part of the window, under the backpack (ui/nearby.js; photo 2 of the mockup). On a
+     computer your hands, body and pockets go into one row of small tiles over the backpack; on a phone it is a tab */
+  .iv-near { background: rgba(74, 159, 216, .08); box-shadow: inset 0 0 0 1px rgba(74, 159, 216, .35); }
+  .iv-near .iv-sh b { color: #bfe0f5; overflow: hidden; text-overflow: ellipsis; }
+  .iv-near .iv-bar:not(.heavy):not(.over) i { background: var(--inv-water); }
+  .iv-nbox { position: relative; flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .32) transparent; }
+  .iv-part { padding: 2px 0 6px; border-radius: 6px; }
+  .iv-ph { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font: 600 11px var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+  .iv-ph em { margin-left: auto; font-style: normal; text-transform: none; letter-spacing: 0; color: var(--ink-3); white-space: nowrap; }
+  .iv-ph em.full { color: var(--accent-2); }
+  .iv-part.one .iv-ph { display: none; }
+  .iv-pg { display: flex; flex-wrap: wrap; gap: 8px; min-height: 26px; }
+  .iv-pg:empty { border-radius: 6px; outline: 1px dashed rgba(255, 255, 255, .18); outline-offset: -1px; }
+  .iv-pg:empty::after { content: attr(data-empty); padding: 5px 10px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+  .iv-t.wait { opacity: .5; }
+  #inv-nlock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px 18px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--ink-2); border-radius: 6px; background: rgba(10, 12, 16, .72); }
+  .iv-nft { flex: none; display: flex; justify-content: center; gap: 16px; margin-top: 6px; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+  .iv-nft:empty { display: none; }
+  #s-inv.dragging .iv-part.drop-ok { box-shadow: inset 0 0 0 1px var(--accent) !important; }
+  .iv-on { display: contents; }
+  body:not(.mobile) .iv-carry.near > .iv-on { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  body:not(.mobile) .iv-carry.near > .iv-on > .iv-sec { flex: none; } body:not(.mobile) .iv-carry.near > .iv-on > [data-sec='pockets'] { flex: 1; min-width: 120px; }
+  body:not(.mobile) .iv-carry.near > [data-sec='bag'] { flex: 1 1 0; } body:not(.mobile) .iv-carry.near > [data-sec='near'] { flex: 1.25 1 0; display: flex; flex-direction: column; min-height: 0; }
+  body:not(.mobile) .iv-carry.near > .iv-ground { display: none; }
+  body:not(.mobile) .iv-carry.near .iv-sh small { display: none; }
+  body:not(.mobile) .iv-carry.near .iv-sec { padding: 6px 8px 8px; } body:not(.mobile) .iv-carry.near .iv-sh { margin-bottom: 5px; }
+  body:not(.mobile) .iv-carry.near .iv-row { gap: 6px; }
+  body:not(.mobile) .iv-carry.near [data-sec='pockets'] .iv-bar { display: none; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t, body:not(.mobile) .iv-carry.near .iv-row .iv-t.wide { width: 48px; height: 48px; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t img { top: 4px; width: 30px; height: 30px; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t .nm { display: none; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t .n { top: auto; right: 4px; bottom: 2px; font-size: 12px; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t .sb { top: auto; bottom: 5px; left: 6px; right: 6px; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t.empty { width: 26px; } body:not(.mobile) .iv-carry.near .iv-row .iv-t.empty .key { top: 16px; }
+  body:not(.mobile) .iv-carry.near .iv-row .iv-t.ghost { width: 48px; } body:not(.mobile) .iv-carry.near .iv-row .iv-t.ghost .nm { display: none; }
+  body.mobile .iv-near .iv-nbox { overflow: visible; } body.mobile .iv-pg { gap: 6px; } body.mobile .iv-nft { display: none; }
+  body.mobile .iv-carry[data-ptab='near'] .iv-sec:not([data-sec='near']), body.mobile .iv-carry[data-ptab='near'] .iv-ground { display: none; }
+  body.inv-open #hotbar { visibility: hidden; }
+  body.inv-open #touch, body.inv-open #tdrawer { display: none !important; }
+  /* the phone, sideways: the whole screen, as photo 3 of the mockup */
+  body.mobile #s-inv.win { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: auto; height: auto; border-radius: 0; }
+  body.mobile .inv-panel { grid-template-rows: 34px minmax(0, 1fr); gap: 6px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px)); border-radius: 0; }
+  body.mobile .inv-panel h2 { gap: 10px; font-size: 17px; padding-bottom: 0; background: none; }
+  body.mobile .inv-panel h2 > span:last-child { order: -1; }
+  body.mobile .inv-panel h2 .sq { width: 40px; height: 32px; }
+  body.mobile #inv-craft { display: none; }
+  body.mobile .iv-load { justify-content: flex-start; }
+  body.mobile .iv-load .pk-load { width: 300px; } body.mobile .iv-load .pk-load > span:first-child { display: none; }
+  body.mobile .iv-ft { display: none; }
+  body.mobile .iv-body { grid-template-columns: 118px minmax(0, 1fr) 256px; gap: 8px; }
+  body.mobile .iv-me { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; padding: 4px; gap: 4px; }
+  body.mobile .iv-col { display: none; }
+  body.mobile .iv-me.clothes { grid-template-columns: 40px 40px; justify-content: center; grid-template-rows: auto; align-content: start; overflow-y: auto; }
+  body.mobile .iv-me.clothes .iv-col { display: flex; gap: 4px; }
+  body.mobile .iv-me.clothes .iv-fig, body.mobile .iv-me.clothes #inv-few { display: none; }
+  body.mobile .iv-me.clothes #inv-clothes { grid-column: 1 / -1; }
+  body.mobile .iv-w { width: 40px; height: 40px; } body.mobile .iv-w img { width: 28px; height: 28px; } body.mobile .iv-w img.ph { width: 24px; height: 24px; }
+  body.mobile #inv-few { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  body.mobile #inv-few .iv-w { width: 32px; height: 32px; } body.mobile #inv-few .iv-w img { width: 22px; height: 22px; }
+  body.mobile #inv-clothes { display: block; height: 30px; margin: 0; font-size: 11.5px; border-radius: 6px; }
+  body.mobile .iv-warm { font-size: 10px; left: 5px; top: 4px; }
+  body.mobile .iv-carry { overflow-y: auto; touch-action: pan-y; gap: 6px; padding-bottom: 6px; }
+  body.mobile #inv-ptabs { display: flex; flex: none; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  body.mobile #inv-ptabs .iv-chip { font-size: 11.5px; padding: 3px 10px; }
+  body.mobile .iv-sec { padding: 4px 6px 6px; }
+  body.mobile .iv-sec.grow { flex: none; display: block; }
+  body.mobile .iv-sh { margin-bottom: 4px; min-height: 14px; } body.mobile .iv-sh b { font-size: 10.5px; } body.mobile .iv-sh small { display: none; }
+  body.mobile .iv-sec[data-sec='bag'] .iv-chips { display: none; }
+  body.mobile .iv-grid { overflow: visible; grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 56px; gap: 6px; }
+  body.mobile .inv-bagbox { min-height: 70px; }
+  body.mobile .iv-row { gap: 6px; }
+  body.mobile .iv-t, body.mobile .iv-t.wide { width: 56px; height: 56px; }
+  body.mobile .iv-t img, body.mobile .iv-t.wide img { top: 6px; width: 34px; height: 34px; }
+  body.mobile .iv-t .nm { display: none; }
+  body.mobile .iv-t .n { top: auto; right: 4px; bottom: 2px; font-size: 12px; }
+  body.mobile .iv-t .key { left: 4px; top: 2px; font-size: 10px; }
+  body.mobile .iv-t .pill { right: 2px; top: 2px; max-width: 46px; padding: 0 4px; font-size: 9px; line-height: 13px; }
+  body.mobile .iv-t .sb { left: 6px; right: 6px; top: auto; bottom: 5px; }
+  body.mobile .iv-t.empty { width: 30px; } body.mobile .iv-t.empty .key { top: 20px; }
+  body.mobile .iv-ground { height: 34px; }
+  body.mobile .iv-carry[data-ptab='hands'] .iv-sec:not([data-sec='hands']), body.mobile .iv-carry[data-ptab='body'] .iv-sec:not([data-sec='body']), body.mobile .iv-carry[data-ptab='pockets'] .iv-sec:not([data-sec='pockets']), body.mobile .iv-carry[data-ptab='bag'] .iv-sec:not([data-sec='bag']) { display: none; }
+  body.mobile .iv-card { padding: 10px 12px; gap: 8px; }
+  body.mobile .iv-ch { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+  body.mobile #inv-icon { width: 44px; height: 44px; padding: 4px; }
+  body.mobile #inv-name { font-size: 16px; } body.mobile #inv-sub { font-size: 11px; }
+  body.mobile .iv-meter { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  body.mobile #inv-facts { grid-template-columns: 70px minmax(0, 1fr); font-size: 12px; }
+  body.mobile #inv-desc { display: none; }
+  body.mobile .iv-acts { flex-direction: row; flex-wrap: wrap; }
+  body.mobile .iv-b { height: 40px; flex: 1 1 calc(50% - 3px); width: auto; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
+  body.mobile .iv-b.p { flex-basis: 100%; }
+  body.mobile .iv-b .iv-k { display: none; }
+  body.mobile .iv-why { flex-basis: 100%; }
+  body.mobile #inv-all { width: 256px; }
+  .cf-panel h2 span { display: flex; gap: 6px; }
   /* Fabricar */
   .cf-panel { padding: 14px 16px 16px; width: min(640px, calc(100vw - 24px)); }
   .cf-panel h2 { margin: 0 0 10px; font-size: 22px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
@@ -610,13 +829,9 @@
   .ch-panel h2 .sq { width: 34px; height: 30px; font-size: 17px; }
   #ch-grid, #ch-bag { display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; }
   @media (max-width: 520px) { #ch-grid, #ch-bag { grid-template-columns: repeat(9, 34px); } }
-  #inv-ghost { position: fixed; width: 40px; height: 40px; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 30; }
+  #inv-ghost { position: fixed; width: 44px; height: 44px; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 300; }
   @media (max-width: 520px) {
     .slot { width: 34px; height: 34px; } .slot img { width: 28px; height: 28px; }
-    .inv-me { margin: 0 auto; }
-    .slot.wear { width: 44px; height: 44px; } .slot.wear img { width: 34px; height: 34px; } .slot.wear img.ph { width: 24px; height: 24px; }
-    #inv-grid { grid-template-columns: repeat(9, 34px); }
-    #inv-info { flex-wrap: wrap; }
   }
 
   #touch { display: none; position: fixed; inset: auto 0 0 0; height: 0; }
@@ -714,10 +929,6 @@
   .btn:hover:not(:disabled) { border-color: var(--gold); }
   .btn.primary { color: #2a180c; background: #f0c25a; border: 0; box-shadow: inset 0 -3px 0 #b88a2a, 0 3px 0 #2a180c; }
   .btn:disabled { opacity: .45; cursor: default; }
-  #inv-dyes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 2px; }
-  #inv-dyes span { font-size: 14px; color: var(--dim); margin-right: 4px; }
-  #inv-dyes button { width: 22px; height: 22px; padding: 0; border: 2px solid #2a1c12; border-radius: 4px; cursor: pointer; }
-  #inv-dyes button.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 
   .sq { width: 40px; height: 36px; color: var(--cream); background: #4a2c18; border: 2px solid #9a6a34; border-radius: 4px; cursor: pointer; font-size: 18px; }
   .ac-code { margin: 10px 0; padding: 12px; text-align: center; font-size: 28px; letter-spacing: 3px; color: var(--gold); background: rgba(0, 0, 0, .35); border-radius: 4px; user-select: all; -webkit-user-select: all; }
@@ -1169,9 +1380,7 @@
   .slot.wear { background: rgba(255, 255, 255, .06); }
   .slot .dur, .slot .tear { background: rgba(0, 0, 0, .6); }
   .cf-r.ok { border-color: rgba(127, 224, 138, .75); } .cf-r.sel { border-color: #fff; }
-  #inv-wear { border: 0; border-radius: var(--r-s); background: radial-gradient(ellipse at 50% 44%, #3b4149, #16191e 74%); box-shadow: inset 0 0 0 1px var(--hair); }
-  #inv-lock { background: rgba(10, 12, 16, .72); }
-  #inv-info, .cf-foot { border-top: 1px solid var(--hair); }
+  .cf-foot { border-top: 1px solid var(--hair); }
   .mc-fire, .j-cell { border-color: rgba(255, 255, 255, .16); } .j-cell { border-width: 1px; background: rgba(255, 255, 255, .06); } .j-cell.done { border-color: rgba(127, 224, 138, .75); }
   .mc-arrow i { background: var(--accent); }
   /* Journal and shop */
@@ -1546,26 +1755,45 @@
   <!-- Inventario -->
   <section id="s-inv" class="win">
     <div class="inv-panel panel">
-      <h2><span data-i18n="gui.inventory.title">Inventory</span> <span><button class="sq" id="inv-craft" aria-label="Crafting" title="Crafting (C)" data-i18n-attr="aria-label:gui.rail.craft;title:gui.rail.craft_key">⚒</button><button class="sq" id="inv-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></span></h2>
-      <div class="inv-body">
-        <div class="inv-me">
-          <div class="inv-sep" data-i18n="gui.inventory.wearing">What you're wearing</div>
-          <div id="inv-wear"><div class="inv-col" id="inv-wear-l"></div><canvas id="inv-me"></canvas><div class="inv-col" id="inv-wear-r"></div></div>
+      <h2><span data-i18n="gui.inventory.title">Inventory</span><div class="iv-load"><div class="pk-load" id="inv-load"></div><em id="inv-loadword"></em></div><span><button class="sq" id="inv-alltoggle" aria-label="All items" title="All items (admin)" data-i18n-attr="aria-label:inv.all_items;title:inv.all_items">＋</button><button class="sq" id="inv-craft" aria-label="Crafting" title="Crafting (C)" data-i18n-attr="aria-label:gui.rail.craft;title:gui.rail.craft_key">⚒</button><button class="sq" id="inv-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></span></h2>
+      <div class="iv-body">
+        <div class="iv-me" id="inv-wear">
+          <div class="iv-col" id="inv-wear-l"></div>
+          <div class="iv-fig"><canvas id="inv-me"></canvas><div class="iv-warm" id="inv-warm"></div></div>
+          <div class="iv-col" id="inv-wear-r"></div>
+          <div id="inv-few"></div>
+          <button type="button" class="iv-chip" id="inv-clothes" data-i18n="inv.clothes">Clothes</button>
         </div>
-        <div class="inv-bags">
-          <div class="inv-sep" data-i18n="gui.inventory.hands">Hands and pockets (1-9)</div>
-          <div class="slots" id="inv-quick"></div>
-          <div class="inv-sep" data-i18n="gui.inventory.backpack">Backpack</div>
-          <div class="inv-bagbox"><div id="inv-grid"></div><div id="inv-lock" data-i18n="gui.inventory.no_backpack">Without a backpack you only carry what fits in your hands and pockets. Craft one (C, by hand: fiber and rope) and put it on.</div></div>
+        <div class="iv-carry" id="inv-carry">
+          <div id="inv-ptabs"></div>
+          <div class="iv-on">
+          <div class="iv-sec" data-sec="hands"><div class="iv-sh"><b data-i18n="inv.sec.hands">Hands</b><small id="inv-hands-note"></small></div><div class="iv-row" id="inv-hands"></div></div>
+          <div class="iv-sec" data-sec="body"><div class="iv-sh"><b data-i18n="inv.sec.body">Hung on the body</b><small data-i18n="inv.sec.body_note">Tools and weapons hang from the belt and the back: no room in the pockets</small></div><div class="iv-row" id="inv-body"></div></div>
+          <div class="iv-sec" data-sec="pockets"><div class="iv-sh"><b data-i18n="inv.sec.pockets">Pockets</b><span class="iv-cap" id="inv-pcap"></span></div><div class="iv-row" id="inv-pockets"></div></div>
+          </div>
+          <div class="iv-sec grow" data-sec="bag"><div class="iv-sh"><b id="inv-bagname" data-i18n="inv.sec.bag">Backpack</b><span class="iv-cap" id="inv-bcap"></span></div><div class="iv-chips" id="inv-tabs"></div><div class="inv-bagbox"><div class="iv-grid" id="inv-grid"></div><div id="inv-lock" data-i18n="gui.inventory.no_backpack">Without a backpack you only carry what fits in your hands and pockets. Craft one (C, by hand: fiber and rope) and put it on.</div></div></div>
+          <div class="iv-sec grow iv-near" data-sec="near" id="inv-near" hidden><div class="iv-sh"><b id="inv-nname"></b><span class="iv-cap" id="inv-ncap"></span></div><div class="iv-nbox"><div id="inv-nparts"></div><div id="inv-nlock" hidden></div></div><div class="iv-nft" id="inv-nft"></div></div>
+          <div class="iv-ground" id="inv-ground" data-sec="ground"><span aria-hidden="true">⤓</span><span data-i18n="inv.ground">Drop here to leave it on the ground</span></div>
         </div>
+        <div class="iv-card" id="inv-info">
+          <div class="iv-cbody">
+            <div class="iv-ch"><img id="inv-icon" alt=""><div><h3 id="inv-name"></h3><p id="inv-sub"></p></div></div>
+            <div id="inv-meters"></div>
+            <div class="iv-tags" id="inv-tags"></div>
+            <dl id="inv-facts"></dl>
+            <div id="inv-dyes" hidden></div>
+            <div class="iv-keys" id="inv-keys"></div>
+            <p id="inv-desc"></p>
+            <div class="iv-refuse" id="inv-refuse" hidden></div>
+          </div>
+          <div class="iv-acts" id="inv-acts"></div>
+          <div class="inv-moveto" id="inv-moveto"></div>
+          <button type="button" class="iv-b danger" id="inv-del" title="Admin mode: removes it for good, without dropping it" data-i18n="gui.inventory.delete" data-i18n-attr="title:gui.inventory.delete_title">Delete</button>
+          <div class="iv-wt" id="inv-wt"></div>
+        </div>
+        <div id="inv-all"><div class="inv-allhead"><span data-i18n="gui.inventory.all_items">All items (admin): click one to take it</span><input id="inv-all-q" type="search" placeholder="Search items…" data-i18n-attr="placeholder:gui.inventory.search" autocomplete="off" spellcheck="false"></div><div id="inv-all-grid"></div><div id="inv-all-none" hidden data-i18n="gui.inventory.no_match">No item has that name.</div></div>
       </div>
-      <div id="inv-info" class="empty">
-        <img id="inv-icon" alt="">
-        <div><div id="inv-name"></div><div id="inv-desc"></div></div>
-        <div id="inv-dyes" hidden></div>
-        <div class="inv-acts"><button class="btn primary" id="inv-wearbtn">Put on</button><button class="btn primary" id="inv-eat" data-i18n="gui.inventory.eat">Eat</button><button class="btn" id="inv-drop1" data-i18n="gui.inventory.drop_one">Drop one</button><button class="btn" id="inv-drop" data-i18n="gui.inventory.drop">Drop</button><button class="btn danger" id="inv-del" title="Admin mode: removes it for good, without dropping it" data-i18n="gui.inventory.delete" data-i18n-attr="title:gui.inventory.delete_title">Delete</button></div>
-      </div>
-      <div id="inv-all"><div class="inv-sep inv-allhead"><span data-i18n="gui.inventory.all_items">All items (admin): click one to take it</span><input id="inv-all-q" type="search" placeholder="Search items…" data-i18n-attr="placeholder:gui.inventory.search" autocomplete="off" spellcheck="false"></div><div id="inv-all-grid"></div><div id="inv-all-none" hidden data-i18n="gui.inventory.no_match">No item has that name.</div></div>
+      <div class="iv-ft" id="inv-ft"></div>
     </div>
     <img id="inv-ghost" alt="" hidden>
   </section>

@@ -16,8 +16,8 @@ const OIL = 'lamp_oil', TANK = FIRE_MS.oil_lamp;
 let lit = false;     // (whether it gave light the last time it was asked)
 let warned = null;   // (the stack told it has no oil: once, not every frame)
 
-// Pour a bottle into the lamp in hand; false if there is none
-function pour(game, s) {
+// Pour a bottle into the lamp s (the one in hand, or an empty one in the inventory window: ui/inventory.js); false if there is none
+export function pour(game, s) {
   const inv = game.inv;
   if (!(inv.count(OIL) > 0)) {
     if (warned !== s) { warned = s; game.gather?.float(t('handlamp.no_oil', { item: ITEMS[s.id].name }), '#ffb0a0'); }

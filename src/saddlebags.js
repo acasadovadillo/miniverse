@@ -207,6 +207,7 @@ export class Saddlebags {
     const id = a.id, d0 = p ? distOf(p.x, p.y, a.x, a.y) : 0, reach = Math.max(BAGS.NEAR, d0 + 0.5);
     this.win = null;
     g.onChest(() => (Array.isArray(a.bags) ? a.bags : null), null, () => this.changed(a), {
+      kind: 'saddlebags',   // (its two bags, the inventory window's compartments: ui/chest.js compartmentsOf)
       title: this.off ? null : () => t('gui.chest.saddlebags_kg', { kg: Math.round(this.kg(a)) }),
       may: this.off ? null : () => this.canTouch(a),
       // (it follows the horse: riding it, it stays open; on foot, it closes when you walk away from it)

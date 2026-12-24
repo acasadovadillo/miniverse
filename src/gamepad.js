@@ -117,6 +117,7 @@ function press(i, game, kind) {
   if (kind) {
     if (i === A) { if (kind === 'win') { if (focusEl?.isConnected) focusEl.click(); else moveFocus(2); } else keyDown(i, 'Enter'); }
     else if (i === B || i === START) keyDown(i, 'Escape');
+    else if (i === X && kind === 'win') game.invPad?.quick();   // (the inventory in front: X moves the chosen thing between the hands and the backpack, ui/inventory.js)
     else if (i === UP || i === DOWN || i === LEFT || i === RIGHT) { const dir = i - UP + 1; navStep(kind, dir); nav.dir = dir; nav.next = lastNow + NAV_FIRST; }
     return;
   }

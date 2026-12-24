@@ -272,6 +272,8 @@ export class CarBox {
     this.win = null;
     g.onChest(() => this.viewOf(W), null, () => this.fromView(W), {
       kind, into: { noun: part === 'gb' ? 'vehicle.glovebox_noun' : 'vehicle.boot_noun' },
+      // (the inventory window's Nearby part, ui/nearby.js: its header, "Boot · Land Cruiser", and the kg each compartment takes)
+      name: () => t('near.vehicle_part', { part: t(part === 'gb' ? 'vehicle.glovebox' : 'vehicle.boot'), name: V.name(k) }), caps: CAP[kind],
       title: () => t(part === 'gb' ? 'vehicle.glovebox_kg' : 'vehicle.boot_kg', { kg: Math.round(partKg(this.entry(id), part) * 10) / 10, most: part === 'gb' ? CAP.glovebox.glovebox : CAP.boot.all }),
       may: () => this.canTouch(id, part),
       fits: (c, s, n, comp, out) => this.fits(kind, c, s, n, comp, out),

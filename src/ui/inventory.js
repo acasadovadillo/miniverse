@@ -1,23 +1,45 @@
-// Barra rápida (las 9 primeras casillas: manos y bolsillos) y la pantalla del inventario: el personaje en 3D
-// con lo que lleva puesto, rodeado de los huecos del cuerpo (ropa y mochila), y las casillas, con arrastrar y
-// soltar. Sin mochila, sus 27 casillas están cerradas.
-import { ITEMS, WEAR_SLOTS, wearSlotLabel, restoreText, clothesText, LEGACY_ITEMS } from '../items.js';
+// The hotbar of the HUD (the first 9 slots: hands and pockets) and the inventory window (docs/pruebas-arte/inventario/
+// boceto.html): what you wear round your 3D figure, what you carry by where it is (the hands, hung on the body, the
+// pockets, the backpack) as tiles with their state, and the card of the chosen thing (ui/itemfacts.js: its facts and what
+// can be done with it). Moving things: a click chooses, a double click does its main action, a right click is the quick
+// move (hands ↔ backpack); dragging to a tile, a section, a body slot or the ground strip (Shift: half the stack); let go
+// outside the window, nothing happens. The keyboard and the controller: the arrows (the D-pad) move a ring, E or Enter (A)
+// the main action, X the quick move, Q drops one (held: all), 1-9 give it that key. On a phone, sideways: the whole screen,
+// the touch controls hidden, tabs for the sections, a long press drags. The figure is drawn only when something changes (it
+// turns by itself only above Low). Without a backpack, the backpack is closed. The old slot inventory (?inventario=casillas)
+// keeps its slots: the backpack's tiles are its 27 slots, empty ones too.
+// A container opened with E (game.onChest, ui/menus.js) is the window's Nearby part (photo 2 of the mockup; its rules in
+// ui/nearby.js): under the backpack, with its name, its kg or its places and its compartments; the hands, the body and the
+// pockets go into one row above. X or a right click passes the chosen thing to the other side, dragging works both ways
+// (Shift: half), the card's actions say "Store in…" / "Take", Esc or walking away closes that part. On a phone, its own tab.
+import { ITEMS, WEAR_SLOTS, wearSlotLabel, clothesText, LEGACY_ITEMS } from '../items.js';
 import { DYES } from '../looks.js';
-import { tearStage } from '../clothing.js';
-import { SLOTS, HOTBAR, extraOf } from '../inventory.js';
+import { tearStage, clothesOf, TEAR } from '../clothing.js';
+import { HOTBAR } from '../inventory.js';
 import { itemIconUrl } from '../art/items.js';
 import { CharacterPreview } from '../three/preview.js';
-import { initPackList, toList, foulTag } from './packlist.js';
-import { stackKg, stackL, catOf, bagOK, onBody } from '../carry-items.js';
-import { foodDef } from '../catch.js';
+import { toList, foulTag, loadLine, style as packStyle } from './packlist.js';
+import { stackKg, stackL, bagOK, onBody, catOf, BULKY, HEAVY } from '../carry-items.js';
 import { catchMark, catchText } from './catchmark.js';
-import { t, noun } from '../i18n.js';
-import { slotKey, onKeysChange } from '../keymap.js';
+import { t, fmt, noun } from '../i18n.js';
+import { slotKey, onKeysChange, keyLabel } from '../keymap.js';
 import { wearWord } from '../worntool.js';
 import { batBar } from './phone.js';   // (the phone's battery on its slot)
+import { itemFacts, tileState, tabOf } from './itemfacts.js';
+import { pour } from '../handlamp.js';
+import { Settings } from '../settings.js';
+import { Nearby } from './nearby.js';
+import { hud } from './hud.js';
 
 const $ = id => document.getElementById(id);
+const TABS = ['all', 'tools', 'food', 'clothes', 'materials', 'other'];
+const PTABS = ['all', 'hands', 'body', 'pockets', 'bag'];
+const LONG_PRESS = 350, HOLD_Q = 450;
+const r1 = v => fmt.num(Math.round(v * 10) / 10, { maximumFractionDigits: 1 });
+const lit = v => fmt.num(v >= 1 || v === 0 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100, { maximumFractionDigits: 2 });
+const low = () => Settings.v?.people === 'performance';
 
+// ---------- the HUD's hotbar slots (and the chest window's: these bars are shared) ----------
 function slotEl(i, cls) {
   const el = document.createElement('div');
   el.className = cls;
@@ -48,7 +70,7 @@ function paint(el, s) {
 }
 // A worn tool's word after its uses, ' · Worn' ('' when it does not apply: worntool.js)
 export const wornTag = s => { const w = wearWord(s); return w ? ` · ${w}` : ''; };
-// Lo gastada que está una herramienta o una armadura: una barrita abajo, de verde a rojo (solo si ya se ha usado)
+// How worn a tool or a piece of armour is: a little bar below, green to red (only once it has been used)
 export function wearBar(el, s) {
   const max = s && ITEMS[s.id].dur, left = max && s.dur !== undefined && s.dur < max ? s.dur / max : null;
   let bar = el.querySelector('.dur:not(.sips)');
@@ -67,7 +89,6 @@ export function sipsBar(el, s) {
   bar.firstChild.style.width = `${Math.min(1, (s.sips || 0) / max) * 100}%`;
   bar.firstChild.style.background = '#4a9fd8';
 }
-
 // How worn a garment is (Plan E §3.2: tear 0..100 on the piece): a muted brown bar of what is left, only once it has some
 // tear, darker once torn (index.html .slot .tear). Its own class, never .dur (the anvil's repair and wearOut read that as
 // metal wear)
@@ -81,8 +102,53 @@ export function tearBar(el, s) {
   bar.classList.toggle('torn', tearStage(tear) >= 2);
 }
 
+// ---------- a tile of the window: icon, name, count, its key, a pill and a thin bar of its state ----------
+function tileEl() {
+  const el = document.createElement('div');
+  el.className = 'iv-t';
+  el.tabIndex = 0;
+  el.innerHTML = '<img alt="" draggable="false"><span class="key"></span><span class="pill"></span><span class="sb"><i></i></span><i class="dot"></i><b class="n"></b><span class="nm"></span>';
+  return el;
+}
+// (redrawn only when what it shows changed: its signature)
+function paintTile(el, s, game, { i = -1, key = '', sel = false, wide = false, ghost = '', arms = null, kg = 0 } = {}) {
+  const st = s ? tileState(s, game) : null, def = s && ITEMS[s.id];
+  const name = arms ? `${ITEMS[arms]?.name ?? arms}` : def ? def.name : ghost;
+  const n = arms ? t('inv.kg', { kg: r1(kg) }) : s && s.n > 1 ? String(s.n) : '';
+  const sig = [s?.id, s?.color, n, key, name, wide, !!ghost, st?.pill?.text, st?.pill?.tone, st?.bar && Math.round(st.bar.k * 50), st?.bar?.colour, st?.dot, st?.warn, s?.tr, arms].join('|');
+  el.dataset.i = i;
+  el.classList.toggle('sel', sel);
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  const [img, keyEl, pill, sb, dot, nEl, nm] = el.children;
+  el.className = 'iv-t' + (wide ? ' wide' : '') + (ghost && !s && !arms ? (i >= 0 && !wide ? ' empty' : ' ghost') : '') + (st?.warn ? ' warnb' : '') + (sel ? ' sel' : '');
+  const icon = arms || s?.id;
+  if (icon) { const url = itemIconUrl(icon, s?.color); if (img.getAttribute('src') !== url) img.src = url; img.hidden = false; } else img.hidden = true;
+  keyEl.textContent = key;
+  pill.hidden = !st?.pill;
+  if (st?.pill) { pill.textContent = st.pill.text; pill.className = 'pill t-' + st.pill.tone; }
+  sb.hidden = !st?.bar;
+  if (st?.bar) { sb.firstChild.style.width = `${Math.max(3, st.bar.k * 100)}%`; sb.firstChild.style.background = st.bar.colour; }
+  dot.hidden = !st?.dot;
+  if (st?.dot) dot.style.background = st.dot;
+  nEl.textContent = n;
+  nm.textContent = name;
+  el.title = def ? def.name + (s.n > 1 ? ` ×${s.n}` : '') : arms ? name : '';
+  el.setAttribute('aria-label', el.title || name);
+  // (a trophy fish keeps its little crown: catchmark.js)
+  let tr = el.querySelector('.trophy');
+  if (s?.tr) { if (!tr) { tr = document.createElement('i'); tr.className = 'trophy'; tr.textContent = '♛'; el.append(tr); } } else tr?.remove();
+}
+// The pool of tiles of a row: as many as needed, the same elements each time
+function pool(box, n, bind) {
+  while (box.children.length > n) box.lastChild.remove();
+  while (box.children.length < n) { const el = tileEl(); bind(el); box.append(el); }
+  return box.children;
+}
+
 export function initInventoryUI(game, { onClose, onCraft }) {
-  // ---------- Barra rápida ----------
+  packStyle();   // (the load bar's look: packlist.js)
+  // ---------- the HUD's hotbar ----------
   const bar = $('hotbar-slots'), hb = [];
   for (let i = 0; i < HOTBAR; i++) {
     const el = slotEl(i, 'slot');
@@ -91,83 +157,111 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     bar.append(el);
     hb.push(el);
   }
-  const nameKeys = () => hb.forEach((el, i) => { el.querySelector(':scope > i').textContent = slotKey(i + 1); });   // (its key, as the player has it)
-  nameKeys();
+  const nameKeys = () => { hb.forEach((el, i) => { el.querySelector(':scope > i').textContent = slotKey(i + 1); }); if (isOpen()) { forget(); refresh(); } };   // (its key, as the player has it)
   onKeysChange(nameKeys);
 
-  // ---------- Casillas ----------
-  const grid = $('inv-grid'), quick = $('inv-quick'), cells = [];
-  for (let i = 0; i < SLOTS; i++) {
-    const el = slotEl(i, 'slot');
-    (i < HOTBAR ? quick : grid).append(el);
-    cells[i] = el;
-  }
-  // ---------- Lo que se lleva puesto ----------
-  // Los huecos a los dos lados del personaje, más o menos a la altura de lo que visten: a la izquierda la
-  // ropa de fuera, de la cabeza a los pies; a la derecha la mochila y lo de debajo (ropa interior y calcetines).
-  // Vacíos, muestran en gris una prenda de ejemplo y su nombre.
-  // (the coats' slot, outer, goes after encima: Plan E §3.1. The labels are read again on each refresh: wearSlotLabel)
-  const wears = {}, LABEL = Object.fromEntries(WEAR_SLOTS.map(([k]) => [k, wearSlotLabel(k)]));
+  const win = $('s-inv'), carry = $('inv-carry'), ghost = $('inv-ghost');
+  const isOpen = () => win.classList.contains('show');
+  const phone = () => document.body.classList.contains('mobile');
+  // (fixed in place: it is not dragged by its title, nor does it fold away when the mouse leaves: windows.js)
+  win.addEventListener('pointerleave', e => e.stopImmediatePropagation());
+  win.querySelector('h2').addEventListener('pointerdown', e => e.stopImmediatePropagation());
+
+  // ---------- state ----------
+  let sel = null;         // what is chosen: { i } a slot, { wear } a body slot, { arms: true } the big thing in the arms
+  let tab = 'all', sort = 'kg', ptab = 'all';
+  let refusal = null;     // { text, offer: slot } the last move refused, shown on the card
+  let confirm = null;     // { i } dropping a whole stack: asked first
+  let moveOpen = false;   // (the phone: the card's "Move to…" open)
+  const inv = () => game.inv;
+  const N = new Nearby(game);   // (the container opened with E: ui/nearby.js)
+  game.invNear = N;   // (for the tests)
+
+  // ---------- what you wear ----------
+  // The slots at both sides of the figure, about at the height of what they dress: on the left the outer clothes, head to
+  // feet; on the right the backpack, the quiver, the pouch and what goes under. Empty, a grey sample piece and its name
+  const LABEL = Object.fromEntries(WEAR_SLOTS.map(([k]) => [k, wearSlotLabel(k)]));
   const SIDES = { 'inv-wear-l': ['cabeza', 'cuello', 'torso', 'encima', 'outer', 'piernas', 'pies', 'manos'], 'inv-wear-r': ['pelo', 'espalda', 'quiver', 'pouch', 'interiorArriba', 'interiorAbajo', 'calcetines', 'costume'] };
   const SAMPLE = { costume: 'costume_ghost', manos: 'gloves', cabeza: 'sombrero', cuello: 'scarf', torso: 'camisa', encima: 'chaleco', outer: 'wool_coat', piernas: 'pantalon', pies: 'botas', interiorArriba: 'camiseta_interior', interiorAbajo: 'calzoncillos', calcetines: 'calcetines', espalda: 'mochila', quiver: 'leather_quiver', pouch: 'belt_pouch', pelo: 'lazo' };
+  const FEW = ['cabeza', 'torso', 'outer', 'piernas', 'pies', 'espalda'];   // (the phone's narrow column: these, the rest behind "Clothes")
+  const wears = {};       // slot → [its elements]
+  const wearEl = slot => {
+    const el = document.createElement('div');
+    el.className = 'iv-w';
+    el.tabIndex = 0;
+    el.dataset.wear = slot;
+    el.innerHTML = `<img class="ph" alt="" draggable="false" src="${itemIconUrl(SAMPLE[slot])}"><img class="it" alt="" draggable="false"><span class="tb" hidden><i></i></span><i class="dot" hidden></i>`;
+    bindDrag(el, () => (inv().equip[slot] ? { wear: slot } : null));
+    (wears[slot] ||= []).push(el);
+    return el;
+  };
   for (const [col, slots] of Object.entries(SIDES)) for (const slot of slots) {
     if (ITEMS[SAMPLE[slot]]?.hung && ITEMS[SAMPLE[slot]].hide) continue;   // (with ?cuero=0 they do nothing: no slot)
-    const el = slotEl(-1, 'slot wear');
-    el.dataset.wear = slot;
-    el.insertAdjacentHTML('beforeend', `<img class="ph" alt="" draggable="false" src="${itemIconUrl(SAMPLE[slot])}"><i>${LABEL[slot]}</i>`);
-    el.addEventListener('pointerdown', e => { e.preventDefault(); picked = game.inv.equip[slot] ? { wear: slot } : null; refresh(); });
-    $(col).append(el);
-    wears[slot] = el;
+    $(col).append(wearEl(slot));
   }
-  // El personaje en 3D, girando despacio (o arrastrándolo)
+  for (const slot of FEW) if (wears[slot]) $('inv-few').append(wearEl(slot));
+  $('inv-clothes').onclick = () => { $('inv-wear').classList.toggle('clothes'); };
+
+  // ---------- the figure, in 3D: drawn when something changes (and turning by itself above Low) ----------
   const me = new CharacterPreview($('inv-me'));
-  // (as tall as the six slots of the left column: 6 × 48 px with 4 px gaps)
-  if (matchMedia('(max-width: 520px)').matches) me.resize(176, 264); else me.resize(168, 308);
   me.walk = false;
   me.lateBody = true;   // (put the MakeHuman body on here if the world has not made this look's shape yet: the stage stayed empty, as in the shop's fitting)
   game.invPreview = me;   // (for the tests)
-  let meLook = null, meKit = null, meAngle = 0.3, meDrag = null;
-  $('inv-me').addEventListener('pointerdown', e => { meDrag = e.clientX; $('inv-me').setPointerCapture(e.pointerId); });
-  $('inv-me').addEventListener('pointermove', e => { if (meDrag === null) return; meAngle += (e.clientX - meDrag) * 0.012; meDrag = e.clientX; });
-  for (const ev of ['pointerup', 'pointercancel']) $('inv-me').addEventListener(ev, () => { meDrag = null; });
-  let last = 0;
-  (function spin(t) {
-    if ($('s-inv').classList.contains('show')) {
-      const look = game.appearance(), kit = game.kitIds();
-      if (look && look !== meLook) { meLook = look; me.setLook(look); }
-      if (kit !== meKit) { meKit = kit; me.setKit(kit); }   // (the tools carried, on the body: see kit.js)
-      if (meDrag === null) meAngle += Math.min(0.05, (t - last) / 1000 || 0) * 0.35;
-      me.setAngle(meAngle);
-      me.render(t);
-    }
-    last = t;
-    requestAnimationFrame(spin);
-  })(0);
+  let meLook = null, meKit = null, meAngle = 0.3, meDrag = null, rafOn = false, until = 0, last = 0, meSize = '';
+  const fig = $('inv-me');
+  fig.addEventListener('pointerdown', e => { meDrag = e.clientX; fig.setPointerCapture(e.pointerId); wake(); });
+  fig.addEventListener('pointermove', e => { if (meDrag === null) return; meAngle += (e.clientX - meDrag) * 0.012; meDrag = e.clientX; wake(); });
+  for (const ev of ['pointerup', 'pointercancel']) fig.addEventListener(ev, () => { meDrag = null; wake(); });
+  function sizeFigure() {
+    const box = fig.parentElement, w = Math.max(60, box.clientWidth), h = Math.max(80, box.clientHeight), k = `${w}x${h}|${low()}`;
+    if (k === meSize) return;
+    meSize = k;
+    me.renderer.setPixelRatio(low() ? 1 : Math.min(devicePixelRatio, 2));
+    me.resize(w, h);
+    wake();
+  }
+  function lookNow() {
+    const look = game.appearance(), kit = game.kitIds();
+    if (look && look !== meLook) { meLook = look; me.setLook(look); wake(1200); }
+    if (kit !== meKit) { meKit = kit; me.setKit(kit); wake(); }   // (the tools carried, on the body: see kit.js)
+  }
+  function wake(ms = 900) { until = Math.max(until, performance.now() + ms); if (!rafOn && isOpen()) { rafOn = true; requestAnimationFrame(frame); } }
+  function frame(now) {
+    if (!isOpen()) { rafOn = false; return; }
+    const spin = !low() && meDrag === null;
+    if (spin) meAngle += Math.min(0.05, (now - last) / 1000 || 0) * 0.35;
+    last = now;
+    me.setAngle(meAngle);
+    me.render(now);
+    const P = me.person, pending = !!P?.mhWant && !P.mhb;   // (its body still on its way: looked at again now and then)
+    if (spin || meDrag !== null || now < until) requestAnimationFrame(frame);
+    else if (pending) setTimeout(() => requestAnimationFrame(frame), 400);
+    else rafOn = false;
+  }
+  addEventListener('resize', () => { if (isOpen()) { sizeFigure(); refresh(); } });
 
-  let picked = null;   // casilla elegida (número) o hueco del cuerpo ({ wear }) para ver sus detalles
-
-  // ---------- Todos los objetos (modo admin) ----------
-  // Tocar uno da un montón entero; si no cabe, va a la casilla de la mano. El buscador filtra por el nombre
-  // (sin tildes ni mayúsculas) y Enter coge el primero que quede
+  // ---------- all the items (admin mode) ----------
+  // One gives a whole stack; if it does not fit, it goes to the hand's slot. The search filters by the name (without
+  // accents or capitals) and Enter takes the first one left
   const all = $('inv-all-grid'), found = [];
-  const plain = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const give = id => {
-    const inv = game.inv, n = ITEMS[id].stack;
+    const I = inv(), n = ITEMS[id].stack;
     // (the weight inventory: only what fits, by litres and kg, or the hands; nothing fits, it says why. The slots: in hand)
-    if (inv.add(id, n) === n) {
-      if (inv.weight) { say(t(!bagOK(id) ? 'carry.hands_full' : inv.equip.espalda ? 'carry.no_room_bag' : 'carry.no_room_pockets', { item: noun('item', id) })); return; }
-      inv.slots[inv.selected] = { id, n, ...(ITEMS[id].wear && { color: ITEMS[id].dye }) }; inv.changed();
+    if (I.add(id, n) === n) {
+      if (I.weight) { refuse(t(!bagOK(id) ? 'carry.hands_full' : I.equip.espalda ? 'carry.no_room_bag' : 'carry.no_room_pockets', { item: noun('item', id) })); return; }
+      I.slots[I.selected] = { id, n, ...(ITEMS[id].wear && { color: ITEMS[id].dye }) }; I.changed();
     }
-    picked = inv.slots.findIndex(s => s?.id === id);
-    refresh();
+    const i = I.slots.findIndex(s => s?.id === id);
+    choose(i >= 0 ? { i } : null);
   };
-  // (cada icono se dibuja cuando asoma en la lista: hacerlos todos al arrancar, con los de modelo 3D esperando a la
-  // gráfica uno a uno, retrasaba la entrada al juego decenas de segundos)
+  // (each icon is drawn when it shows in the list: all of them at the start, the 3D ones waiting for the graphics one by
+  // one, held the game back tens of seconds)
   const lazy = new IntersectionObserver(seen => {
     for (const e of seen) if (e.isIntersecting) { lazy.unobserve(e.target); paint(e.target, { id: e.target.dataset.id, n: 1 }); }
   }, { root: all, rootMargin: '96px 0px' });
   for (const id of Object.keys(ITEMS)) {
-    if (LEGACY_ITEMS[id] || ITEMS[id].hide) continue;   // (lo que se construye con B no es un objeto de la mochila; ni la pala con tierra)
+    if (LEGACY_ITEMS[id] || ITEMS[id].hide) continue;   // (what is built with B is not a thing of the backpack; nor the spade with earth)
     const el = slotEl(-1, 'slot');
     el.dataset.id = id;
     el.title = ITEMS[id].name;
@@ -189,150 +283,920 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     if (e.key === 'Enter') { const hit = found.find(([el]) => !el.hidden); if (hit) give(hit[1]); }
     if (e.key === 'Escape') search.blur();
   });
+  $('inv-alltoggle').onclick = () => { $('inv-all').classList.toggle('open'); if ($('inv-all').classList.contains('open')) search.focus(); };
 
-  const say = text => { $('inv-desc').textContent = text; };
-  // (the weight inventory: the backpack is a list, packlist.js, made the first time a game has the weight inventory; its
-  // slots past the hotbar are not drawn here)
-  let pack = null;
-  const packUI = { pick: i => { picked = i; refresh(); }, picked: () => picked, wear: i => { picked = i; wearPicked(); }, drop: (i, n) => drop(i, n), say };
-  function refresh() {
-    const inv = game.inv;
-    hb.forEach((el, i) => { paint(el, inv.slots[i]); el.classList.toggle('sel', i === inv.selected); });
-    if (!$('s-inv').classList.contains('show')) return;
-    if (inv.weight && !pack) pack = initPackList(game, packUI);
-    pack?.show(!!inv.weight);
-    if (pack && inv.weight) { cells.forEach((el, i) => { if (i < HOTBAR) { paint(el, inv.slots[i]); el.classList.toggle('sel', i === picked); } }); pack.refresh(); }
-    else cells.forEach((el, i) => { paint(el, inv.slots[i]); el.classList.toggle('sel', i === picked); el.classList.toggle('locked', !inv.usable(i)); });
-    for (const [slot, el] of Object.entries(wears)) {
-      const it = inv.equip[slot], label = wearSlotLabel(slot), tag = el.querySelector('i');
-      if (label !== LABEL[slot]) { LABEL[slot] = label; tag.textContent = label; }   // (the language may have changed)
-      paint(el, it && { ...it, n: 1 });
-      if (!it) el.title = label;
-      el.classList.toggle('on', !!it);
-      el.classList.toggle('sel', picked?.wear === slot);
+  // ---------- where each thing is ----------
+  const heldIndex = () => { const I = inv(); return I.bare || I.armsFull ? -1 : I.selected; };
+  const whereOf = i => (i >= HOTBAR ? 'bag' : i === heldIndex() ? 'hands' : onBody(inv().slots[i]?.id) ? 'body' : 'pockets');
+  const freeHot = () => inv().slots.findIndex((s, k) => k < HOTBAR && !s);
+  // The chosen thing now, with what the card needs: { s, where, slot, wear, key }, or null
+  function current() {
+    const I = inv();
+    if (sel?.arms) { const id = game.carry?.held; return id ? { s: { id, n: 1 }, where: 'arms', slot: -1 } : null; }
+    if (sel?.wear) { const it = I.equip[sel.wear]; return it ? { s: { ...it, n: 1 }, where: 'worn', slot: -1, wear: sel.wear } : null; }
+    if (sel && sel.i >= 0) { const s = I.slots[sel.i]; return s ? { s, where: whereOf(sel.i), slot: sel.i, key: sel.i < HOTBAR ? slotKey(sel.i + 1) : '' } : null; }
+    if (sel && sel.n >= 0) { const s = N.arr()?.[sel.n]; return s && ITEMS[s.id] ? { s, where: 'near', slot: -1, n: sel.n } : null; }
+    if (sel && sel.load >= 0) { const l = N.loadList()[sel.load]; return l && ITEMS[l[0]] ? { s: { id: l[0], n: 1 }, where: 'load', slot: -1, load: sel.load } : null; }
+    return null;
+  }
+  function choose(s) {
+    if (JSON.stringify(s) !== JSON.stringify(sel)) { refusal = null; confirm = null; moveOpen = false; }
+    sel = s;
+    refresh();
+  }
+
+  // ---------- doing things (each through the game's own functions) ----------
+  // What the inventory says when it refuses (carry.js why: a toast) is caught here, to show it on the card instead
+  function caught(fn) {
+    const I = inv(), own = Object.prototype.hasOwnProperty.call(I, 'why'), was = I.why;
+    let said = '';
+    I.why = text => { said = text; };
+    try { fn(); } finally { if (own) I.why = was; else delete I.why; }
+    return said;
+  }
+  function refuse(text, offer = -1) {
+    if (!text) return;
+    const s = offer >= 0 ? inv().slots[offer] : null;
+    refusal = { text, offer: s && !bagOK(s.id) ? offer : -1 };   // (a thing that goes in no bag: carry it in the hands)
+    refresh();
+  }
+  // Moving a slot to another, and the choice going with it; a refusal shown with its reason
+  function moveTo(i, j) {
+    const I = inv(), s = I.slots[i], id = s?.id;
+    if (!s || i === j) return;
+    const said = caught(() => I.move(i, j));
+    if (said) { refuse(said, i); return; }
+    if (I.slots[j]?.id === id) sel = { i: j };
+    else if (I.slots[i] === s && !I.weight) refuse(t('gui.inventory.no_free_slot'));
+    refresh();
+  }
+  function toHand(i, hold = true) {
+    const I = inv();
+    if (i < HOTBAR) { if (hold) { const said = caught(() => I.select(i, true)); if (said) refuse(said); else choose({ i }); } return; }
+    const k = freeHot();
+    if (k < 0) { refuse(t('inv.why.no_free_hot')); return; }
+    const s = I.slots[i], said = caught(() => I.move(i, k));
+    if (said) { refuse(said, i); return; }
+    if (I.slots[k]?.id === s.id) { if (hold) caught(() => I.select(k, true)); sel = { i: k }; }
+    refresh();
+  }
+  function toBag(i) {
+    const I = inv();
+    if (i >= HOTBAR) return;
+    if (I.cap <= HOTBAR) { refuse(t('inv.why.no_bag')); return; }
+    if (I.weight && !bagOK(I.slots[i]?.id)) { refuse(t('carry.hands_only', { item: noun('item', I.slots[i].id) }), i); return; }
+    if (I.weight) {
+      const j0 = I.slots.findIndex((s, k) => k >= HOTBAR && !s), j = j0 >= 0 ? j0 : I.slots.length, id = I.slots[i].id;
+      let ok = false;
+      const said = caught(() => { ok = toList(I, i); });
+      if (said || !ok) { refuse(said || t('inv.why.no_bag'), i); return; }
+      sel = I.slots[j]?.id === id ? { i: j } : sel;
+      refresh();
+      return;
     }
-    $('inv-grid').parentElement.classList.toggle('locked', inv.cap <= HOTBAR);
-    const worn = picked?.wear, s = worn ? inv.equip[worn] && { ...inv.equip[worn], n: 1 } : picked !== null && inv.slots[picked], def = s && ITEMS[s.id];
-    $('inv-info').classList.toggle('empty', !s);
-    // (lo apartado de una versión más nueva del juego no se ve: se dice que está, para que nadie crea que lo ha perdido)
-    // (y lo que sí se conoce pero no cupo al cargar: espera aparte y vuelve a la mochila al guardar, si hay sitio)
-    const newer = inv.kept.filter(e => !ITEMS[e.s.id]).length, kept = newer + Object.keys(inv.keptEquip).length, wait = inv.kept.length - newer;
-    if (!s) { $('inv-name').textContent = t('gui.inventory.pick_title'); say([t(inv.weight ? 'gui.inventory.pick_help_list' : 'gui.inventory.pick_help'), kept && t('gui.inventory.kept_newer', { n: kept }), wait && t('gui.inventory.kept_waiting', { n: wait })].filter(Boolean).join(' ')); return; }
-    $('inv-icon').src = itemIconUrl(s.id, s.color);
-    $('inv-name').textContent = worn ? t('gui.inventory.item_worn', { item: def.name }) : def.name + (s.n > 1 ? ` ×${s.n}` : '');
-    const restores = restoreText(foodDef(s)), clothes = clothesText(def, s) || catchText(s), all = stackKg(s);
-    // (the weight inventory: its category, what one weighs and takes, and where it goes)
-    const L = stackL(s), each = s.n || 1, r1 = v => (v >= 1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
-    const spec = inv.weight ? ` ${t('gui.inventory.spec', { cat: t('item.cat.' + catOf(s.id)), kg: r1(all / each), L: r1(L / each), totalKg: Math.round(all * 10) / 10, totalL: r1(L), n: each })} ${t(!bagOK(s.id) ? 'gui.inventory.goes_hands' : onBody(s.id) ? 'gui.inventory.goes_body' : 'gui.inventory.goes_bag')}` : '';
-    const dirty = foulTag(s);   // (a canteen of unboiled water: said, needs.js)
-    say(def.desc + (dirty ? ` ${t('needs.canteen.dirty').replace(/^./, c => c.toUpperCase())}.` : '') + (wearWord(s) ? ` ${t('toolworn.state', { word: wearWord(s) })}` : '') + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') + spec);
-    $('inv-wearbtn').hidden = !def.wear;
-    // Teñir: las prendas (puestas o en la mochila) se cambian de color tocando uno
-    $('inv-dyes').hidden = !def.wear || !!def.noDye;   // (la armadura no se tiñe)
-    if (def.wear) {
+    const j = I.slots.findIndex((s, k) => k >= HOTBAR && k < I.cap && !s);
+    if (j < 0) { refuse(t('gui.inventory.no_free_slot')); return; }
+    moveTo(i, j);
+  }
+  // Half the stack apart: to a hole of the same place (the backpack's list, or the hotbar)
+  function split(i) {
+    const I = inv(), s = I.slots[i];
+    if (!s || s.n < 2) return -1;
+    let j;
+    if (i >= HOTBAR) { j = I.weight ? I.slots.findIndex((x, k) => k >= HOTBAR && !x) : I.slots.findIndex((x, k) => k >= HOTBAR && k < I.cap && !x); if (j < 0 && I.weight) { I.slots.push(null); j = I.slots.length - 1; } }
+    else j = freeHot();
+    if (j < 0) { refuse(t('gui.inventory.no_free_slot')); return -1; }
+    const k = Math.floor(s.n / 2);
+    s.n -= k;
+    I.slots[j] = { ...s, n: k };
+    I.changed();
+    return j;
+  }
+  // Out of the hands onto the ground, every field kept (the phone's battery, a map's place…)
+  function dropFrom(i, n) {
+    const I = inv(), s = I.slots[i];
+    if (!s) return;
+    const k = Math.min(n, s.n), { id, n: _, ...rest } = s;
+    if (game.gather.throwOut(id, k, Object.keys(rest).length ? { ...rest } : undefined)) I.take(i, k, true);
+    else refuse(t('gui.inventory.no_drop_inside'));
+    confirm = null;
+    if (!I.slots[i]) sel = null;
+    refresh();
+  }
+  function askDrop(i) {
+    const s = inv().slots[i];
+    if (!s) return;
+    if (s.n > 1) { confirm = { i }; refresh(); $('inv-acts').querySelector('.p')?.focus({ preventScroll: true }); }
+    else dropFrom(i, 1);
+  }
+  function wearIt(i) {
+    const I = inv(), s = I.slots[i], slot = s && ITEMS[s.id].wear;
+    if (!slot) { refuse(t('gui.inventory.not_wearable')); return; }
+    let ok = false;
+    const said = caught(() => { ok = I.wear(i); });
+    if (said) { refuse(said); return; }
+    if (ok) sel = { wear: slot };
+    refresh();
+  }
+  function unwearIt(slot) {
+    const I = inv(), it = I.equip[slot];
+    if (!it) return -1;
+    const before = I.slots.slice();
+    let why = null;
+    const said = caught(() => { why = I.unwear(slot); });
+    // (a full backpack is not put away: it is left on the ground, in front, with everything in it)
+    if (why && slot === 'espalda') { why = game.dropBackpack(); if (!why) { sel = null; refuse(t('gui.inventory.bag_left')); return -1; } }
+    if (why || said) { refuse(why || said); return -1; }
+    const j = I.slots.findIndex((s, k) => s && s !== before[k]);
+    sel = j >= 0 ? { i: j } : null;
+    refresh();
+    return j;
+  }
+  function dropWorn(slot) {
+    if (slot === 'espalda') { const why = game.dropBackpack(); sel = null; refuse(why || t('gui.inventory.bag_left')); return; }
+    const j = unwearIt(slot);
+    if (j >= 0) dropFrom(j, 1);
+  }
+  function putDown() { game.carry?.drop(); sel = null; refresh(); }
+  // A canteen of still water: boiled at a lit fire, a range or a hearth near (needs.js boilAction, offered there by E). The
+  // card asks the same thing E would: with the canteen in hand, is what E does now the boiling?
+  function boilNear(i) {
+    const I = inv();
+    if (i < 0 || i >= HOTBAR || !game.needs?.boilAction) return { ok: false, why: t('inv.why.boil_hand') };
+    const was = [I.selected, I.bare];
+    I.selected = i; I.bare = false;
+    let near = null, b = null;
+    try { b = game.needs.boilAction(); near = b && game.nearest?.(); } finally { [I.selected, I.bare] = was; }
+    const ok = !!b && !!near && near.text === b.text;
+    return { ok, why: ok ? '' : t('inv.why.boil_fire'), run: ok ? () => { caught(() => I.select(i, true)); game.nearest?.()?.run?.(); } : null };
+  }
+  function bindKey(i, k) {
+    const I = inv();
+    if (i === k || !I.slots[i]) return;
+    moveTo(i, k);
+  }
+  // ---------- the container nearby (ui/nearby.js): to it and from it ----------
+  // What the container says when it refuses is shown on the card, as the inventory's own refusals
+  function storeNear(i, n = Infinity, part = null) {
+    const s = inv().slots[i];
+    if (!s) return;
+    const why = N.store(i, n, part);
+    if (why) { refuse(why, i); return; }
+    if (!inv().slots[i]) sel = null;
+    refresh();
+  }
+  function takeNear(j, n = Infinity) {
+    const why = N.take(j, n);
+    if (why) { refuse(why); return; }
+    if (!N.arr()?.[j]) sel = null;
+    refresh();
+  }
+  function partNear(j, k) {
+    const why = N.toPart(j, N.parts()[k]);
+    if (why) refuse(why); else refresh();
+  }
+  function loadNear(i) {
+    if (game.carry?.held) { refuse(t('carry.hands_full')); return; }
+    const why = N.takeLoad(i);
+    if (why) { refuse(why); return; }
+    sel = game.carry?.held ? { arms: true } : null;
+    refresh();
+  }
+  function closeNear() {
+    if (!N.on) return;
+    N.close();
+    if (sel?.n >= 0 || sel?.load >= 0) sel = null;
+    if (ptab === 'near') ptab = 'all';
+    refusal = null; confirm = null; moveOpen = false;
+    refresh();
+  }
+  // The quick move (X, a right click): the backpack ↔ the pockets; a worn piece off; the big thing down. With a container
+  // open, to the other side: yours into it, its out to you
+  function quick(c = current()) {
+    if (!c) return;
+    if (c.where === 'near') return takeNear(c.n);
+    if (c.where === 'load') return loadNear(c.load);
+    if (N.on && c.slot >= 0) return storeNear(c.slot);
+    if (c.where === 'arms') return putDown();
+    if (c.where === 'worn') return void unwearIt(c.wear);
+    if (c.slot >= HOTBAR) toHand(c.slot, false); else toBag(c.slot);
+  }
+  const RUN = {
+    drink: c => { game.gather.sip(c.slot); },
+    boil: c => boilNear(c.slot).run?.(),
+    fill_lamp: c => { if (pour(game, c.s)) inv().changed(); },
+    reload: c => { if (c.slot < HOTBAR) { caught(() => inv().select(c.slot, true)); game.firearms?.reloadKey(); } },
+    take: c => game.gather.eat(c.slot),
+    eat: c => game.gather.eat(c.slot),
+    drink_it: c => game.gather.eat(c.slot),
+    open_phone: c => { onClose(); game.phone?.open(c.slot); },
+    unfold: c => { caught(() => inv().select(c.slot, true)); onClose(); game.papermap?.toggle(); },
+    draw_map: c => game.maps?.create(c.slot),
+    bearing: () => game.gather.bearing(),
+    wear: c => wearIt(c.slot),
+    unwear: c => unwearIt(c.wear),
+    drop_worn: c => dropWorn(c.wear),
+    hold: c => toHand(c.slot),
+    to_hand: c => toHand(c.slot),
+    to_bag: c => toBag(c.slot),
+    split: c => { const j = split(c.slot); if (j >= 0) choose({ i: j }); },
+    drop1: c => dropFrom(c.slot, 1),
+    drop: c => dropFrom(c.slot, 1),
+    drop_all: c => askDrop(c.slot),
+    put_down: () => putDown(),
+    store: c => storeNear(c.slot),
+    take_near: c => takeNear(c.n),
+    take_half: c => takeNear(c.n, Math.ceil(c.s.n / 2)),
+    take_load: c => loadNear(c.load),
+  };
+  function run(aid) {
+    const c = current();
+    if (!c || !RUN[aid]) return;
+    const said = heard(() => RUN[aid](c));
+    if (said && isOpen()) refusal = { text: said, offer: -1, note: true };
+    refresh();
+  }
+  // What an action says over the player's head or in a toast (not hungry, no oil, the bearing...) is under the window:
+  // it is caught and shown on the card instead
+  function heard(fn) {
+    const G = game.gather, fl = G && Object.prototype.hasOwnProperty.call(G, 'float') ? G.float : null, toast = hud.toast;
+    let said = '';
+    if (G) G.float = text => { said = String(text); };
+    hud.toast = text => { said = String(text); };
+    try { fn(); } finally {
+      if (G) { if (fl) G.float = fl; else delete G.float; }
+      hud.toast = toast;
+    }
+    return said;
+  }
+  function primary() {
+    if (confirm) { dropFrom(confirm.i, Infinity); return; }
+    const c = current();
+    if (!c) return;
+    const a = facts(c)?.actions.find(x => x.primary && x.enabled);
+    if (a) run(a.id);
+  }
+
+  // ---------- dragging (a mouse at once; a finger after a long press) ----------
+  let drag = null, press = null, lastPointer = 'mouse';
+  // (what a thing let go over lands on: a tile with its slot, a body slot, or the section round it)
+  const targetOf = el => {
+    for (let e = el; e && e !== win; e = e.parentElement) {
+      if (e.id === 'inv-all') return null;
+      if (e.dataset?.part !== undefined) return e;   // (a compartment of the container: its tiles too)
+      if (e.dataset?.wear || e.dataset?.sec || (e.dataset?.i !== undefined && +e.dataset.i >= 0 && e.classList.contains('iv-t'))) return e;
+    }
+    return null;
+  };
+  const TARGETS = '.iv-t[data-i], .iv-w, [data-sec], .iv-part';
+  // The stack a drag carries: one of the slots, a worn piece, the big thing in the arms, the container's or its bay's
+  function srcStack(src) {
+    const I = inv();
+    if (src.arms) { const id = game.carry?.held; return id ? { s: null, id } : { s: null, id: null }; }
+    if (src.load >= 0) { const l = N.loadList()[src.load]; return { s: null, id: l?.[0] || null }; }
+    const s = src.i >= 0 ? I.slots[src.i] : src.n >= 0 ? N.arr()?.[src.n] : src.wear ? I.equip[src.wear] : null;
+    return { s: s || null, id: s && ITEMS[s.id] ? s.id : null };
+  }
+  function canDrop(src, el) {
+    const I = inv(), { id } = srcStack(src);
+    if (!el || !id) return false;
+    const part = el.dataset.part !== undefined, sec = el.dataset.sec;
+    if (src.load >= 0) return sec === 'hands' && !game.carry?.held;
+    if (src.n >= 0) {   // (out of the container: to you, or into another of its compartments)
+      if (!N.may()) return false;
+      if (part) return +el.dataset.part !== N.partOf(src.n);
+      return sec === 'bag' || sec === 'hands' || sec === 'pockets' || sec === 'body' || (el.dataset.i !== undefined && +el.dataset.i >= 0 && el.classList.contains('iv-t'));
+    }
+    if (part || sec === 'near') return src.i >= 0 && N.on && !N.storeWhy(I.slots[src.i]);
+    if (sec === 'ground') return true;
+    if (src.arms) return false;
+    if (el.dataset.wear) return !!src.wear ? el.dataset.wear === src.wear : ITEMS[id].wear === el.dataset.wear;
+    if (src.wear) return true;
+    const j = el.dataset.i !== undefined ? +el.dataset.i : -1;
+    if (j >= 0) return j !== src.i && (j < HOTBAR || !I.weight || bagOK(id)) && (j < HOTBAR || j < I.cap);
+    if (sec === 'bag') return src.i < HOTBAR && I.cap > HOTBAR && (!I.weight || bagOK(id));
+    // (from the bag: to a free hotbar place; a thing already on you shows in Body or Pockets by what it is, so only the hands take it)
+    if (sec === 'hands' || sec === 'body' || sec === 'pockets') return src.i >= HOTBAR ? freeHot() >= 0 : sec === 'hands';
+    return false;
+  }
+  function startDrag(p, x, y) {
+    const src = p.src, { s, id } = srcStack(src);
+    if (!id) return;
+    drag = { src, half: !!p.shift && (src.i >= 0 || src.n >= 0) && s.n > 1, el: p.el };
+    ghost.src = itemIconUrl(id, s?.color);
+    ghost.hidden = false;
+    moveGhost(x, y);
+    p.el.classList.add('lift');
+    win.classList.add('dragging');
+    for (const el of win.querySelectorAll(TARGETS)) el.classList.toggle('drop-ok', (el.dataset.i === undefined || +el.dataset.i >= 0) && canDrop(src, el));
+  }
+  function moveGhost(x, y) {
+    ghost.style.left = x + 'px'; ghost.style.top = y + 'px';
+    const under = targetOf(document.elementFromPoint(x, y));
+    for (const el of win.querySelectorAll('.drop-hot')) if (el !== under) el.classList.remove('drop-hot');
+    if (under?.classList.contains('drop-ok')) under.classList.add('drop-hot');
+  }
+  function endDrag(x, y) {
+    const d = drag;
+    drag = null;
+    ghost.hidden = true;
+    win.classList.remove('dragging');
+    for (const el of win.querySelectorAll('.lift, .drop-ok, .drop-hot')) el.classList.remove('lift', 'drop-ok', 'drop-hot');
+    if (!d) return;
+    const hit = document.elementFromPoint(x, y), el = targetOf(hit);
+    if (!el || !win.contains(el)) return;   // (outside the window: nothing)
+    dropOn(d, el);
+  }
+  function dropOn(d, el) {
+    const I = inv(), src = d.src, part = el.dataset.part !== undefined ? N.parts()[+el.dataset.part] : null;
+    if (src.load >= 0) { if (el.dataset.sec === 'hands') loadNear(src.load); return; }
+    if (src.n >= 0) {   // (from the container: Shift, half of it)
+      const c = N.arr()?.[src.n];
+      if (!c) return;
+      if (part) { partNear(src.n, +el.dataset.part); return; }
+      if (el.dataset.sec === 'ground' || el.dataset.sec === 'near' || el.dataset.wear) return;
+      takeNear(src.n, d.half ? Math.ceil(c.n / 2) : Infinity);
+      return;
+    }
+    if ((part || el.dataset.sec === 'near') && src.i >= 0) { const s = I.slots[src.i]; if (s) storeNear(src.i, d.half ? Math.ceil(s.n / 2) : Infinity, part); return; }
+    if (part || el.dataset.sec === 'near') return;   // (a worn piece, the arms: not into it)
+    if (src.arms) { if (el.dataset.sec === 'ground') putDown(); return; }
+    if (src.wear) {
+      if (el.dataset.sec === 'ground') return dropWorn(src.wear);
+      if (el.dataset.wear) return;
+      const j = unwearIt(src.wear), to = el.dataset.i !== undefined ? +el.dataset.i : -1;
+      if (j >= 0 && to >= 0 && to !== j) moveTo(j, to);
+      else if (j >= 0 && el.dataset.sec === 'bag' && j < HOTBAR) toBag(j);
+      return;
+    }
+    let i = src.i;
+    const s = I.slots[i];
+    if (!s) return;
+    if (el.dataset.sec === 'ground') { dropFrom(i, d.half ? Math.floor(s.n / 2) : Infinity); return; }
+    if (el.dataset.wear) { if (ITEMS[s.id].wear === el.dataset.wear) wearIt(i); else refuse(t('gui.inventory.not_wearable')); return; }
+    const to = el.dataset.i !== undefined ? +el.dataset.i : -1, sec = el.dataset.sec;
+    if (to === i) return;
+    // (Shift: half of it; if it is refused, it goes back onto its stack)
+    const from = i;
+    if (d.half) { const j = split(i); if (j < 0) return; i = j; }
+    const back = () => { if (d.half && I.slots[i] && I.slots[from]?.id === I.slots[i].id) { I.move(i, from); } };
+    const before = refusal;
+    if (to >= 0) moveTo(i, to);
+    else if (sec === 'bag') toBag(i);
+    else if (sec === 'hands') toHand(i, true);
+    else if (sec === 'body' || sec === 'pockets') { if (i >= HOTBAR) toHand(i, false); }
+    if (refusal && refusal !== before) back();
+    refresh();
+  }
+  // A tile, a body slot or the arms' tile: chosen on a press, dragged, its main action on a double click, the quick move
+  // on a right click. what(): what it is now ({ i } / { wear } / { arms }), or null (an empty place)
+  function bindDrag(el, what) {
+    el._what = what;
+    el.addEventListener('pointerdown', e => {
+      lastPointer = e.pointerType;
+      if (e.button > 0) return;
+      const src = what();
+      if (!src) { if (el.dataset.i === undefined || +el.dataset.i < 0) return; choose(null); return; }
+      choose(src);
+      const touch = e.pointerType !== 'mouse';
+      press = { el, src, x: e.clientX, y: e.clientY, shift: e.shiftKey, touch, id: e.pointerId, timer: 0 };
+      if (touch) press.timer = setTimeout(() => { if (press?.el === el) { try { el.setPointerCapture(press.id); } catch { /* gone */ } startDrag(press, press.x, press.y); navigator.vibrate?.(12); } }, LONG_PRESS);
+      else { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!press || press.el !== el) return;
+      if (drag) { moveGhost(e.clientX, e.clientY); return; }
+      const far = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+      if (press.touch) { if (far > 8) { clearTimeout(press.timer); press = null; } return; }   // (a finger moving at once scrolls)
+      if (far > 5) startDrag(press, e.clientX, e.clientY);
+    });
+    const up = e => {
+      if (!press || press.el !== el) return;
+      clearTimeout(press.timer);
+      press = null;
+      if (drag) endDrag(e.clientX, e.clientY);
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', e => { if (press?.el === el) clearTimeout(press.timer); press = null; if (drag) { drag = null; endDrag(-1, -1); } });
+    el.addEventListener('dblclick', e => { e.preventDefault(); if (what()) primary(); });
+    // (a mouse's right click only: a finger's long press also sends one, while it is starting a drag)
+    el.addEventListener('contextmenu', e => { e.preventDefault(); if (drag || press?.touch || (e.pointerType || lastPointer) !== 'mouse') return; const src = what(); if (!src) return; choose(src); quick(); });
+    el.addEventListener('click', e => { if (e.detail === 0) { const src = what(); if (!src) return; if (JSON.stringify(src) === JSON.stringify(sel)) primary(); else choose(src); } });   // (the controller's A, a click with no mouse: on the chosen one, its main action)
+    el.addEventListener('focus', () => { const src = what(); if (src && JSON.stringify(src) !== JSON.stringify(sel) && !press) { sel = src; refusal = null; confirm = null; refresh(); } });
+  }
+  // (while a finger drags, the page does not scroll)
+  document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+  for (const sec of win.querySelectorAll('[data-sec]')) sec.addEventListener('pointerdown', e => { if (e.target === sec || e.target.classList.contains('iv-row') || e.target.classList.contains('iv-grid')) { if (!drag) choose(null); } });
+
+  // ---------- the keyboard (and the controller, which sends the same keys) ----------
+  const consumed = new Set();
+  let qTimer = 0, qHeld = false;
+  const front = () => {
+    let top = null, z = -1;
+    for (const w of document.querySelectorAll('.win.show')) { const k = +getComputedStyle(w).zIndex || 0; if (k >= z) { z = k; top = w; } }
+    return top === win;
+  };
+  const typing = e => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable;
+  // (a talk or a question over it hides the window, index.html body.talking: its keys are theirs)
+  const hiddenNow = () => game.busy || hud.dialogOpen || game.talk?.on || getComputedStyle(win).visibility === 'hidden';
+  function onKey(e) {
+    if (!isOpen() || !front() || typing(e) || e.ctrlKey || e.metaKey || e.altKey || game.mode !== 'play' || hiddenNow()) return;
+    const code = e.code, k = e.key;
+    let done = true;
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') ring(k);
+    else if (code === 'KeyE' || k === 'Enter') { if (!e.repeat) { const b = document.activeElement; if (k === 'Enter' && b instanceof HTMLButtonElement && win.contains(b)) b.click(); else primary(); } }
+    else if (code === 'KeyX') { if (!e.repeat) quick(); }
+    else if (code === 'KeyR') { const c = current(); if (c && facts(c)?.actions.some(a => a.id === 'reload' && a.enabled)) { if (!e.repeat) run('reload'); } else done = false; }
+    else if (code === 'KeyQ') {
+      if (!e.repeat && !qHeld) {
+        qHeld = true;
+        clearTimeout(qTimer);
+        qTimer = setTimeout(() => { qTimer = 0; const c = current(); if (c?.slot >= 0) askDrop(c.slot); }, HOLD_Q);
+      }
+    }
+    else if (/^Digit[1-9]$/.test(code)) { const c = current(); if (c?.slot >= 0) { if (!e.repeat) bindKey(c.slot, +code.slice(5) - 1); } else done = false; }
+    else if (k === 'Escape' && confirm) { confirm = null; refresh(); }
+    else if (k === 'Escape' && N.on) { if (!e.repeat) closeNear(); }   // (the container's part first; Esc again, the window)
+    else done = false;
+    if (!done) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    consumed.add(code);
+  }
+  function onKeyUp(e) {
+    if (e.code === 'KeyQ' && qHeld) {
+      qHeld = false;
+      if (qTimer) { clearTimeout(qTimer); qTimer = 0; const c = current(); if (c?.where === 'arms') putDown(); else if (c?.where === 'worn') dropWorn(c.wear); else if (c?.slot >= 0) dropFrom(c.slot, 1); }
+    }
+    if (consumed.delete(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  // (added the first time the window opens: after keymap.js's own listener, so the keys come as the player has them)
+  let keysOn = false;
+  const listenKeys = () => { if (keysOn) return; keysOn = true; addEventListener('keydown', onKey, true); addEventListener('keyup', onKeyUp, true); };
+  // The ring: to the nearest tile, body slot or button that way
+  function ring(k) {
+    const all = [...win.querySelectorAll('.iv-t:not(.ghost):not(.empty), .iv-w, .iv-b:not(:disabled), .iv-chip, .iv-keys button')].filter(el => el.offsetParent !== null);
+    const cur = document.activeElement && win.contains(document.activeElement) && all.includes(document.activeElement) ? document.activeElement : win.querySelector('.iv-t.sel, .iv-w.sel');
+    if (!cur) { const first = all.find(el => el.classList.contains('iv-t')) || all[0]; first?.focus({ preventScroll: true }); mark(first); const src = first?._what?.(); if (src) choose(src); return; }
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bestD = Infinity;
+    for (const el of all) {
+      if (el === cur) continue;
+      const q = el.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+      const along = k === 'ArrowUp' ? -dy : k === 'ArrowDown' ? dy : k === 'ArrowLeft' ? -dx : dx, across = k === 'ArrowUp' || k === 'ArrowDown' ? Math.abs(dx) : Math.abs(dy);
+      if (along <= 2) continue;
+      const d = along + across * 2.5;
+      if (d < bestD) { bestD = d; best = el; }
+    }
+    if (!best) return;
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'nearest' });
+    mark(best);
+    const src = best._what?.();   // (what the ring is on is the chosen one: its card)
+    if (src && JSON.stringify(src) !== JSON.stringify(sel)) choose(src);
+  }
+  const mark = el => { for (const x of win.querySelectorAll('.kfocus')) x.classList.remove('kfocus'); el?.classList.add('kfocus'); };
+  win.addEventListener('pointerdown', () => mark(null), true);
+
+  // ---------- the card ----------
+  let factsMemo = null;
+  function facts(c) {
+    const I = inv(), boil = ITEMS[c.s.id]?.canteen && c.s.foul > 0 && c.s.sips > 0 ? boilNear(c.slot) : null;
+    const key = [c.where, c.slot, c.wear, c.s, I.v, game.firearms?.loaded?.rifle, game.firearms?.loaded?.shotgun, boil?.ok, (c.s.oil || 0) >> 16, c.s.bat, c.n, c.load, N.on, N.v, N.may(), c.s.n, game.carry?.held];
+    if (factsMemo && factsMemo.key.every((v, k) => v === key[k])) return factsMemo.F;
+    const near = c.where === 'near' || c.where === 'load';
+    const F = itemFacts(c.s, game, { where: c.where === 'load' ? 'arms' : c.where, slot: c.slot, wear: c.wear, key: c.key, boil, weight: !!I.weight, bag: I.cap > HOTBAR });
+    if (near) nearActs(c, F);
+    else if (N.on && c.slot >= 0) {
+      // (a container open: X stores it there, "Store in the boot", before the dropping)
+      for (const a of F.actions) if (a.key === 'KeyX') a.key = '';
+      const why = N.storeWhy(c.s), at = F.actions.findIndex(a => a.id === 'split' || a.id === 'drop1' || a.id === 'drop' || a.id === 'drop_all');
+      const a = { id: 'store', label: t('near.a.store', { chest: N.noun() }), key: 'KeyX', enabled: !why, why, primary: false };
+      if (at >= 0) F.actions.splice(at, 0, a); else F.actions.push(a);
+      // (with no E action of its own, storing it is the main one: never the dropping, itemfacts.js NOT_MAIN)
+      const p = F.actions.find(x => x.primary);
+      if (a.enabled && p?.key !== 'KeyE') { if (p) p.primary = false; a.primary = true; }
+    }
+    factsMemo = { key, F };
+    return F;
+  }
+  // The card of a thing in the container (or in its bay): where it is, and taking it
+  function nearActs(c, F) {
+    const why = N.lockText();
+    F.sub = [t('item.cat.' + catOf(c.s.id)), t('near.where', { chest: N.noun() })].join(' · ');
+    F.dye = false;   // (dyed once it is yours)
+    if (c.where === 'load') {
+      const L = N.loads(), wait = !!L?.wait(c.load), held = !!game.carry?.held;
+      F.facts = F.facts.filter(([label]) => label !== t('inv.f.carry'));
+      F.actions = [{ id: 'take_load', label: t('near.a.take_arms'), key: 'KeyE', enabled: !why && !wait && !held, why: why || (wait ? t('barrow.wait') : held ? t('carry.hands_full') : ''), primary: true }];
+      return;
+    }
+    F.actions = [{ id: 'take_near', label: t('near.a.take'), key: 'KeyX', enabled: !why, why, primary: true }];
+    if (c.s.n > 1) F.actions.push({ id: 'take_half', label: t('near.a.take_half', { n: Math.ceil(c.s.n / 2) }), key: '', enabled: !why, why: '', primary: false });
+  }
+  let cardSig = '';
+  function card() {
+    const c = current(), I = inv(), box = $('inv-info');
+    const kept = (() => { const newer = I.kept.filter(e => !ITEMS[e.s.id]).length; return [newer + Object.keys(I.keptEquip).length, I.kept.length - newer]; })();
+    const F = c ? facts(c) : null;
+    const sig = JSON.stringify([F, c?.s?.color, c?.slot, c?.wear, refusal, confirm, kept, phone(), game.admin, moveOpen]);
+    if (sig === cardSig) return;
+    cardSig = sig;
+    box.classList.toggle('empty', !c);
+    box.querySelector('.iv-ch').hidden = !c;
+    $('inv-meters').innerHTML = ''; $('inv-tags').innerHTML = ''; $('inv-facts').innerHTML = ''; $('inv-keys').innerHTML = ''; $('inv-acts').innerHTML = ''; $('inv-moveto').innerHTML = '';
+    $('inv-dyes').hidden = true;
+    $('inv-wt').textContent = '';
+    $('inv-del').hidden = !c || !game.admin || c.where === 'arms' || c.where === 'near' || c.where === 'load';
+    $('inv-del').textContent = t('gui.inventory.delete');
+    showRefusal();
+    if (!c) {
+      // (what was put aside from a newer version of the game is not seen: it is said it is there, so no one thinks it lost;
+      // and what is known but did not fit at loading: it waits apart and goes back on saving, if there is room)
+      $('inv-name').textContent = t('gui.inventory.pick_title');
+      $('inv-desc').innerHTML = '';
+      const help = document.createElement('div');
+      help.className = 'iv-help';
+      for (const line of [t(phone() ? 'inv.help.phone' : 'inv.help.pick'), phone() ? '' : t('inv.help.drag'), kept[0] && t('gui.inventory.kept_newer', { n: kept[0] }), kept[1] && t('gui.inventory.kept_waiting', { n: kept[1] })]) if (line) { const p = document.createElement('p'); p.textContent = line; help.append(p); }
+      $('inv-desc').append(help);
+      return;
+    }
+    const s = c.s;
+    $('inv-icon').src = c.where === 'arms' ? itemIconUrl(s.id) : itemIconUrl(s.id, s.color);
+    $('inv-name').textContent = F.name + (s.n > 1 ? ` ×${s.n}` : '');
+    $('inv-sub').textContent = F.sub;
+    for (const m of F.meters) {
+      const row = document.createElement('div');
+      row.className = 'iv-meter';
+      row.innerHTML = '<span></span><i class="iv-bar"><i></i></i><b></b>';
+      row.children[0].textContent = m.label;
+      row.children[1].firstChild.style.cssText = `width: ${Math.max(2, m.k * 100)}%; background: ${m.colour}`;
+      row.children[2].textContent = m.value;
+      $('inv-meters').append(row);
+    }
+    for (const g of F.tags) { const el = document.createElement('span'); el.className = 'iv-tag t-' + g.tone; el.textContent = g.text; $('inv-tags').append(el); }
+    for (const [label, text] of F.facts) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = label; dd.textContent = text; $('inv-facts').append(dt, dd); }
+    $('inv-desc').textContent = F.desc;
+    // Dyeing: a garment (worn or carried) changes colour with one touch
+    if (F.dye && c.where !== 'arms') {
       const box = $('inv-dyes');
       if (!box.children.length) {
         box.innerHTML = '<span></span>';
-        for (const c of DYES) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.dataset.c = c; b.onclick = () => dye(c); box.append(b); }
+        for (const col of DYES) { const b = document.createElement('button'); b.type = 'button'; b.style.background = col; b.dataset.c = col; b.onclick = () => dye(col); box.append(b); }
       }
       box.firstChild.textContent = t('gui.inventory.dye');   // (each time: the language may have changed)
       for (const b of box.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.c === s.color); b.title = t('gui.inventory.dye_title'); }
+      box.hidden = false;
     }
-    $('inv-wearbtn').textContent = t(worn ? 'gui.inventory.take_off' : 'gui.inventory.put_on');
-    $('inv-eat').hidden = !(def.food || def.med) || !!worn;
-    $('inv-eat').textContent = t(def.med ? 'gui.inventory.take' : 'gui.inventory.eat');   // (a medicine is taken: medicine.js)
-    $('inv-drop1').hidden = s.n < 2 || !!worn;
-    $('inv-drop').hidden = !!worn;
+    // Its key of the hotbar (1-9): what goes in a pocket or hangs from the body
+    if (c.slot >= 0 && (bagOK(s.id) || c.slot < HOTBAR)) {
+      const keys = $('inv-keys'), lab = document.createElement('span');
+      lab.textContent = t('inv.keys_label');
+      keys.append(lab);
+      for (let k = 0; k < HOTBAR; k++) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = slotKey(k + 1); b.classList.toggle('on', k === c.slot);
+        b.title = I.slots[k] && k !== c.slot ? t('inv.key_swap', { item: ITEMS[I.slots[k].id]?.name ?? '' }) : t('inv.key_set', { key: slotKey(k + 1) });
+        b.onclick = () => bindKey(c.slot, k);
+        keys.append(b);
+      }
+    }
+    // The actions: the main one white; one that cannot be done now says why under it
+    const acts = $('inv-acts');
+    if (confirm && confirm.i === c.slot) {
+      const q = document.createElement('div');
+      q.className = 'iv-why'; q.textContent = t('inv.confirm_drop', { n: s.n, item: F.name });
+      acts.append(q, button(t('inv.a.drop_yes', { n: s.n }), () => dropFrom(c.slot, Infinity), 'p', 'Enter'), button(t('common.cancel'), () => { confirm = null; refresh(); }, '', 'Escape'));
+    } else if (!(phone() && moveOpen && c.slot >= 0)) for (const a of F.actions) {
+      const b = button(a.label, () => run(a.id), a.primary ? 'p' : '', a.key);
+      b.disabled = !a.enabled;
+      if (a.id === 'drop_all' || a.id === 'drop_worn') b.classList.add('drop');
+      acts.append(b);
+      if (!a.enabled && a.why) { const w = document.createElement('div'); w.className = 'iv-why'; w.textContent = a.why; acts.append(w); }
+    }
+    // (the phone: "Move to…" the four places)
+    if (phone() && c.slot >= 0 && !confirm) acts.append(button(t('inv.move_to'), () => { moveOpen = !moveOpen; cardSig = ''; card(); }, moveOpen ? 'on' : ''));
+    if (phone() && c.slot >= 0 && moveOpen && !confirm) {
+      const mv = $('inv-moveto'), grid = document.createElement('div');
+      grid.className = 'inv-moveto';
+      grid.append(button(t('inv.sec.hands'), () => toHand(c.slot, true)), button(t('inv.sec.pockets'), () => toHand(c.slot, false)), button(t('inv.sec.bag'), () => toBag(c.slot)), button(t('inv.ground_short'), () => askDrop(c.slot)));
+      if (N.on) grid.append(button(N.short(), () => storeNear(c.slot)));   // (and the container open: refused, the card says why)
+      mv.append(grid);
+    }
+    if (I.weight && (F.kg || F.L)) $('inv-wt').innerHTML = `<span>${t('inv.wt_kg', { kg: r1(F.kg) })}</span><span>${t('inv.wt_l', { L: lit(F.L) })}</span>`;
   }
-
-  // Teñir lo elegido (en su casilla o puesto)
+  function button(label, fn, cls = '', key = '') {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'iv-b' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    if (key && !phone()) { const k = document.createElement('span'); k.className = 'iv-k'; k.textContent = key === 'Enter' ? '↵' : key === 'Escape' ? 'Esc' : keyLabel(key); b.append(k); }
+    b.onclick = fn;
+    return b;
+  }
+  function showRefusal() {
+    const box = $('inv-refuse');
+    box.hidden = !refusal;
+    box.classList.toggle('note', !!refusal?.note);   // (what an action said, not a refusal: plain)
+    box.innerHTML = '';
+    if (!refusal) return;
+    const span = document.createElement('span');
+    span.textContent = refusal.text;
+    box.append(span);
+    const I = inv(), i = refusal.offer;
+    if (i >= 0 && I.slots[i] && (i < HOTBAR || I.handsFree?.())) box.append(button(t('inv.a.carry_hands'), () => { refusal = null; toHand(i, true); }, 'p'));
+  }
+  // Dyeing the chosen thing (in its slot or worn)
   function dye(c) {
-    const inv = game.inv, it = picked?.wear ? inv.equip[picked.wear] : typeof picked === 'number' ? inv.slots[picked] : null;
+    const I = inv(), it = sel?.wear ? I.equip[sel.wear] : sel?.i >= 0 ? I.slots[sel.i] : null;
     if (!it || !ITEMS[it.id].wear) return;
     it.color = c;
-    inv.changed();
+    I.changed();
     refresh();
   }
-
-  // Ponerse o quitarse lo elegido
-  function wearPicked() {
-    const inv = game.inv;
-    if (picked?.wear) {
-      let why = inv.unwear(picked.wear);
-      // (la mochila llena no se guarda: se deja en el suelo, delante, con todo dentro)
-      if (why && picked.wear === 'espalda') { why = game.dropBackpack(); if (!why) { picked = null; say(t('gui.inventory.bag_left')); refresh(); return; } }
-      if (why) { say(why); return; }
-      picked = null;
-    } else if (picked !== null && inv.wear(picked)) picked = null;
-    refresh();
-  }
-  $('inv-wearbtn').onclick = wearPicked;
-  $('inv-eat').onclick = () => { if (typeof picked === 'number') game.gather.eat(picked); };
-  const drop = (i, n) => {
-    const s = game.inv.slots[i];
-    if (s && game.gather.throwOut(s.id, Math.min(n, s.n), extraOf(s))) game.inv.take(i, n, true);
-    else if (s) say(t('gui.inventory.no_drop_inside'));
-  };
-  $('inv-drop1').onclick = () => { if (typeof picked === 'number') drop(picked, 1); };
-  $('inv-drop').onclick = () => { if (typeof picked === 'number') drop(picked, Infinity); };
-  // Eliminar (modo admin): lo elegido desaparece entero, sin tirarlo al suelo (la mochila puesta, solo vacía)
+  // Delete (admin mode): the chosen thing is gone whole, not dropped (the worn backpack, only empty)
   $('inv-del').onclick = () => {
-    const inv = game.inv, worn = picked?.wear, s = worn ? inv.equip[worn] : typeof picked === 'number' ? inv.slots[picked] : null;
+    const I = inv(), worn = sel?.wear, s = worn ? I.equip[worn] : sel?.i >= 0 ? I.slots[sel.i] : null;
     if (!game.admin || !s) return;
-    if (worn === 'espalda' && inv.slots.slice(HOTBAR).some(Boolean)) { say(t('gui.inventory.empty_bag_delete')); return; }
-    if (worn) { delete inv.equip[worn]; if (worn === 'espalda') inv.unbag(); } else inv.slots[picked] = null;
-    inv.changed();
-    picked = null;
+    if (worn === 'espalda' && I.slots.slice(HOTBAR).some(Boolean)) { refuse(t('gui.inventory.empty_bag_delete')); return; }
+    if (worn) { delete I.equip[worn]; if (worn === 'espalda') I.unbag(); } else I.slots[sel.i] = null;
+    I.changed();
+    sel = null;
+    refusal = { text: t('gui.inventory.deleted', { item: ITEMS[s.id].name + (s.n > 1 ? ` ×${s.n}` : '') }), offer: -1 };
     refresh();
-    $('inv-name').textContent = t('gui.inventory.deleted', { item: ITEMS[s.id].name + (s.n > 1 ? ` ×${s.n}` : '') });
   };
   $('inv-close').onclick = () => onClose();
   $('inv-craft').onclick = () => onCraft();
 
-  // Arrastrar y soltar (ratón y dedo): entre casillas, al cuerpo (ponérselo) o fuera (tirarlo)
-  let drag = null;
-  const ghost = $('inv-ghost');
-  for (const el of cells) {
-    el.addEventListener('pointerdown', e => {
-      const i = +el.dataset.i;
-      if (!game.inv.slots[i]) { picked = null; refresh(); return; }
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      drag = { i, x: e.clientX, y: e.clientY, moving: false };
+  // ---------- the sections ----------
+  const tileBind = el => bindDrag(el, () => {
+    if (el.classList.contains('ghost') || el.classList.contains('empty')) return null;
+    if (el.dataset.arms) return { arms: true };
+    const i = +el.dataset.i;
+    return i >= 0 && inv().slots[i] ? { i } : null;
+  });
+  const isSel = i => sel?.i === i;
+  function paintHands() {
+    const I = inv(), h = heldIndex(), held = game.carry?.held, box = $('inv-hands');
+    const items = [];
+    if (held) items.push({ arms: held });
+    if (h >= 0 && I.slots[h]) items.push({ i: h });
+    else items.push({ ghost: t(h >= 0 ? 'inv.hands_free' : 'inv.hands_empty'), i: h >= 0 ? h : -1 });
+    const els = pool(box, items.length, tileBind);
+    items.forEach((it, k) => {
+      const el = els[k];
+      if (it.arms) { el.dataset.arms = '1'; paintTile(el, null, game, { arms: it.arms, kg: game.carry.armsKg?.() || BULKY[it.arms]?.kg || 0, wide: true, sel: !!sel?.arms, i: -1 }); }
+      else { delete el.dataset.arms; paintTile(el, it.i >= 0 ? I.slots[it.i] : null, game, { i: it.i, key: it.i >= 0 ? slotKey(it.i + 1) : '', sel: it.i >= 0 && isSel(it.i), wide: true, ghost: it.ghost || '' }); }
     });
-    el.addEventListener('pointermove', e => {
-      if (!drag) return;
-      if (!drag.moving && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) {
-        drag.moving = true;
-        const s = game.inv.slots[drag.i];
-        ghost.src = itemIconUrl(s.id, s.color);
-        ghost.hidden = false;
-        cells[drag.i].classList.add('lift');
-        const w = ITEMS[s.id].wear;
-        if (w) wears[w]?.classList.add('drop-ok');
+    const hs = I.weight ? I.handsSlot() : -1;
+    $('inv-hands-note').textContent = held ? t('inv.hands_note_arms', { key: keyLabel('KeyQ') }) : hs >= 0 ? t('inv.hands_note_only') : '';
+  }
+  function paintHot(box, want) {
+    const I = inv(), h = heldIndex(), list = [];
+    for (let k = 0; k < HOTBAR; k++) {
+      if (k === h) continue;
+      const s = I.slots[k];
+      if (s ? (onBody(s.id) ? 'body' : 'pockets') === want : want === 'pockets') list.push(k);
+    }
+    // (the free keys last, small and dashed: somewhere to drop a thing on that key)
+    list.sort((a, b) => (!I.slots[a]) - (!I.slots[b]) || a - b);
+    const els = pool(box, list.length, tileBind);
+    list.forEach((k, n) => paintTile(els[n], I.slots[k], game, { i: k, key: slotKey(k + 1), sel: isSel(k), ghost: I.slots[k] ? '' : ' ' }));
+    return list.filter(k => I.slots[k]).length;
+  }
+  function bagSlots() {
+    const I = inv();
+    if (!I.weight) { const out = []; for (let i = HOTBAR; i < Math.max(I.cap, HOTBAR + 27); i++) out.push(i); return out; }
+    let out = I.listSlots();
+    if (tab !== 'all') out = out.filter(i => tabOf(I.slots[i].id) === tab);
+    const name = i => ITEMS[I.slots[i].id]?.name || '';
+    out.sort(sort === 'kg' ? (a, b) => stackKg(I.slots[b]) - stackKg(I.slots[a]) || a - b : (a, b) => fmt.compare(name(a), name(b)) || a - b);
+    return out;
+  }
+  function paintBag() {
+    const I = inv(), list = bagSlots(), box = $('inv-grid');
+    const locked = I.cap <= HOTBAR;
+    box.parentElement.classList.toggle('locked', locked);
+    const els = pool(box, list.length, tileBind);
+    list.forEach((i, n) => { const s = I.slots[i]; paintTile(els[n], s, game, { i: !I.weight && i >= I.cap ? -1 : i, sel: isSel(i), ghost: s ? '' : ' ' }); if (!I.weight) els[n].classList.toggle('locked', i >= I.cap); });
+    let none = box.querySelector('.iv-none');
+    const empty = I.weight && !list.length && !locked;
+    if (empty && !none) { none = document.createElement('div'); none.className = 'iv-none'; box.append(none); }
+    if (none) { if (empty) { none.textContent = t(I.listSlots().length ? 'gui.inventory.none_here' : 'gui.inventory.pack_empty'); box.append(none); } else none.remove(); }
+    // the tabs and the order (the weight inventory)
+    const tabs = $('inv-tabs');
+    tabs.hidden = !I.weight || locked;
+    if (I.weight && !locked) {
+      if (!tabs.children.length) {
+        for (const k of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'iv-chip'; b.dataset.k = k; b.onclick = () => { tab = k; refresh(); }; tabs.append(b); }
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'iv-chip sort'; b.onclick = () => { sort = sort === 'kg' ? 'name' : 'kg'; refresh(); }; tabs.append(b);
       }
-      if (drag.moving) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
+      const n = {}; for (const i of I.listSlots()) { const k = tabOf(I.slots[i].id); n[k] = (n[k] || 0) + 1; }
+      for (const b of tabs.children) {
+        if (b.classList.contains('sort')) { b.textContent = t('inv.sort.' + sort); continue; }
+        const k = b.dataset.k, c = k === 'all' ? I.listSlots().length : n[k] || 0;
+        b.textContent = `${t('gui.inventory.tab.' + k)}${c ? ` ${c}` : ''}`;
+        b.classList.toggle('on', k === tab);
+      }
+    }
+  }
+  // The container nearby: its name and how full, its compartments (a header each, but for a plain chest), its stacks and
+  // its bay's big things; dimmed with why while another has it or its lock is on its way
+  const nearBind = el => bindDrag(el, () => {
+    if (el.dataset.load !== undefined) { const k = +el.dataset.load; return N.loadList()[k] ? { load: k } : null; }
+    const j = +el.dataset.n, c = N.arr()?.[j];
+    return c && ITEMS[c.id] ? { n: j } : null;
+  });
+  let nearKey = '';
+  function paintNear() {
+    const box = $('inv-nparts'), c = N.on ? N.arr() : null, on = !!c;
+    $('inv-near').hidden = !on;
+    carry.classList.toggle('near', on);
+    if (!on) { if (nearKey) { box.textContent = ''; nearKey = ''; } return; }
+    const parts = N.parts(c), L = N.loads(), loads = L ? L.list() : [], caps = N.caps();
+    const key = `${N.kind}:${c.length}:${parts.map(p => p.id).join()}:${L ? 1 : 0}`;
+    if (key !== nearKey) {   // (its shape: built once per opening, the tiles reused in between)
+      nearKey = key; box.textContent = '';
+      const mk = (k, cls) => { const el = document.createElement('div'); el.className = 'iv-part' + (cls ? ' ' + cls : ''); if (k !== null) el.dataset.part = k; el.innerHTML = '<div class="iv-ph"><span></span><em></em></div><div class="iv-pg"></div>'; box.append(el); return el; };
+      parts.forEach((p, k) => mk(k, parts.length === 1 ? 'one' : ''));
+      if (L) mk(null, 'loads');
+    }
+    const els = box.children;
+    parts.forEach((p, k) => {
+      const el = els[k], head = el.firstChild, g = el.lastChild, list = [];
+      for (let j = p.a; j < p.b; j++) if (c[j]) list.push(j);
+      head.firstChild.textContent = t('gui.chest.part.' + p.id);
+      const most = caps?.[p.id], kg = most ? list.reduce((a, j) => a + stackKg(c[j]), 0) : 0;
+      head.lastChild.textContent = t('gui.chest.part_count', { n: list.length, of: p.b - p.a }) + (most ? ` · ${t('inv.kg_of', { kg: r1(kg), cap: most })}` : '');
+      head.lastChild.classList.toggle('full', list.length >= p.b - p.a);
+      g.dataset.empty = t('chest.empty');
+      const tiles = pool(g, list.length, nearBind);
+      list.forEach((j, n) => { tiles[n].dataset.n = j; delete tiles[n].dataset.load; paintTile(tiles[n], c[j], game, { i: -1, sel: sel?.n === j }); });
     });
-    el.addEventListener('pointerup', e => {
-      if (!drag) return;
-      const d = drag;
-      drag = null;
-      ghost.hidden = true;
-      cells[d.i].classList.remove('lift');
-      for (const w of Object.values(wears)) w.classList.remove('drop-ok');
-      if (!d.moving) { picked = d.i; refresh(); return; }
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      const to = under?.closest('#inv-grid .slot, #inv-quick .slot'), onBody = under?.closest('#inv-wear, #inv-me');
-      if (pack && game.inv.weight && under?.closest('#pk-box') && toList(game.inv, d.i)) { picked = null; refresh(); }   // (a slot of the hotbar to the list)
-      else if (to) { game.inv.move(d.i, +to.dataset.i); picked = +to.dataset.i; refresh(); }
-      else if (onBody) { picked = d.i; if (ITEMS[game.inv.slots[d.i].id].wear) wearPicked(); else { refresh(); say(t('gui.inventory.not_wearable')); } }
-      else if (!under?.closest('.inv-panel, .win, #hotbar')) drop(d.i, Infinity);   // (sobre otra ventana o la barra no se tira)
-    });
-    el.addEventListener('pointercancel', () => { drag = null; ghost.hidden = true; cells.forEach(c => c.classList.remove('lift')); });
+    if (L) {
+      const el = els[parts.length], head = el.firstChild, g = el.lastChild;
+      head.firstChild.textContent = t('near.bay');
+      head.lastChild.textContent = L.most ? t('gui.chest.part_count', { n: loads.length, of: L.most }) : String(loads.length);
+      g.dataset.empty = t('chest.empty');
+      const tiles = pool(g, loads.length, nearBind);
+      loads.forEach(([id], i) => { const T = tiles[i]; T.dataset.load = i; delete T.dataset.n; paintTile(T, null, game, { arms: id, kg: BULKY[id]?.kg || 0, wide: true, sel: sel?.load === i, i: -1 }); T.classList.toggle('wait', L.wait(i)); });
+    }
+    // the header: its name, and how full (its kg against its limit, or its places)
+    $('inv-nname').textContent = N.label();
+    const used = c.filter(Boolean).length;
+    if (caps?.all) { const kg = c.reduce((a, s) => a + stackKg(s), 0); capBar($('inv-ncap'), [[t('inv.kg_of', { kg: r1(kg), cap: caps.all }), kg / caps.all]]); }
+    else capBar($('inv-ncap'), [[t('gui.chest.part_count', { n: used, of: c.length }), used / Math.max(1, c.length)]]);
+    const lock = $('inv-nlock'), why = N.lockText();
+    lock.hidden = !why;
+    if (why) lock.textContent = why;
+    const ft = $('inv-nft'), k = x => `<span class="iv-k">${x}</span>`;
+    const html = phone() ? '' : `<span>${k(keyLabel('KeyX'))}${t('near.ft.pass')}</span><span>${k(t('near.shift'))}${t('near.ft.half')}</span>`;
+    if (ft.dataset.h !== html) { ft.dataset.h = html; ft.innerHTML = html; }
+  }
+  function capBar(el, parts) {
+    // parts: [[value text, k (0..1+), over]]
+    const html = parts.map(([txt, k]) => `<span>${txt}</span><i class="iv-bar${k > 1.0001 ? ' over' : k > 0.85 ? ' heavy' : ''}"><i style="width:${Math.min(1, k) * 100}%"></i></i>`).join('');
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  }
+  function paintCaps() {
+    const I = inv(), U = I.weight ? I.use() : null, bag = I.equip.espalda;
+    if (U) capBar($('inv-pcap'), [[t('inv.litres', { L: lit(U.pocketL), cap: U.pocketsL }), U.pocketL / U.pocketsL]]);
+    else $('inv-pcap').innerHTML = '';
+    $('inv-bagname').textContent = bag ? ITEMS[bag.id]?.name ?? t('inv.sec.bag') : t('inv.sec.bag');
+    if (U && I.bag) capBar($('inv-bcap'), [[t('inv.litres', { L: lit(U.bagL), cap: I.bag.L }), U.bagL / I.bag.L], [t('inv.kg_of', { kg: r1(U.bagKg), cap: I.bag.kg }), U.bagKg / I.bag.kg]]);
+    else $('inv-bcap').innerHTML = '';
+  }
+  function paintLoad() {
+    const I = inv(), el = $('inv-load'), word = $('inv-loadword');
+    el.hidden = word.hidden = !I.weight;
+    if (!I.weight) return;
+    loadLine(el, I, game.carry?.armsKg?.() || 0);   // (riding or rowing: 0, the horse or the boat carries it)
+    const r = I.load, inf = !isFinite(I.capKg);
+    word.textContent = inf ? '' : t(r > HEAVY ? 'inv.load.over' : r > 1 ? 'inv.load.heavy' : 'inv.load.ok');
+    word.className = r > HEAVY ? 'over' : r > 1 ? 'heavy' : '';
+  }
+  function paintWear() {
+    const I = inv();
+    for (const [slot, els] of Object.entries(wears)) {
+      const it = I.equip[slot], label = wearSlotLabel(slot);
+      LABEL[slot] = label;
+      for (const el of els) {
+        el.classList.toggle('on', !!it);
+        el.classList.toggle('sel', sel?.wear === slot);
+        const img = el.querySelector('img.it');
+        if (it) { const url = itemIconUrl(it.id, it.color); if (img.getAttribute('src') !== url) img.src = url; }
+        const tear = it && !ITEMS[it.id]?.dur ? it.tear || 0 : 0, tb = el.querySelector('.tb'), dot = el.querySelector('.dot');
+        tb.hidden = !(tear >= 0.5);
+        if (!tb.hidden) { tb.firstChild.style.width = `${Math.max(4, 100 - tear)}%`; tb.firstChild.style.background = tear >= TEAR.torn ? 'var(--inv-torn)' : 'var(--good)'; }
+        dot.hidden = !(it && (it.soil || 0) >= 30);
+        el.title = it ? `${label}: ${ITEMS[it.id]?.name ?? it.id}` : label;
+      }
+    }
+    const C = clothesOf(I.equip);
+    $('inv-warm').innerHTML = `${t('inv.warmth')} <b>${C.warm > 0 ? '+' + r1(C.warm) : '0'}</b><br>${t('inv.rain')} <b>${Math.round(C.rain * 100)} %</b>`;
+  }
+  function paintPhoneTabs() {
+    const box = $('inv-ptabs');
+    if (!box.children.length) for (const k of [...PTABS, 'near']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'iv-chip'; b.dataset.k = k; b.onclick = () => { ptab = k; refresh(); }; box.append(b); }
+    if (ptab === 'near' && !N.on) ptab = 'all';
+    for (const b of box.children) {
+      const k = b.dataset.k;
+      b.hidden = k === 'near' && !N.on;   // (the container open: its own tab)
+      b.textContent = k === 'near' ? (N.on ? N.short() : '') : t(k === 'all' ? 'gui.inventory.tab.all' : k === 'body' ? 'inv.tab.body' : 'inv.sec.' + k);
+      b.classList.toggle('on', k === ptab);
+    }
+    carry.dataset.ptab = phone() ? ptab : 'all';
+  }
+  function paintFooter() {
+    const k = c => `<span class="iv-k">${keyLabel(c)}</span>`;
+    const chest = N.on ? N.noun() : null;
+    const html = chest
+      ? `<span>${k('KeyX')}${t('near.ft.quick', { chest })}</span><span><span class="iv-k">← ↑ → ↓</span>${t('inv.ft.move')}</span><span>${k('KeyE')}${t('inv.ft.use')}</span><span>${k('KeyQ')}${t('inv.ft.drop')}</span><span class="end"><span class="iv-k">Esc</span>${t('near.ft.close', { chest })}</span>`
+      : `<span><span class="iv-k">← ↑ → ↓</span>${t('inv.ft.move')}</span><span>${k('KeyE')}${t('inv.ft.use')}</span><span>${k('KeyX')}${t('inv.ft.quick')}</span><span>${k('KeyQ')}${t('inv.ft.drop')}</span><span><span class="iv-k">${slotKey(1)}–${slotKey(9)}</span>${t('inv.ft.bind')}</span><span>${k('KeyI')}${t('inv.ft.close')}</span><span class="end">${t('inv.ft.mouse')}</span>`;
+    const ft = $('inv-ft');
+    if (ft.dataset.h !== html) { ft.dataset.h = html; ft.innerHTML = html; }
+  }
+  const forget = () => { for (const el of win.querySelectorAll('.iv-t')) delete el.dataset.sig; cardSig = ''; factsMemo = null; $('inv-ft').dataset.h = ''; };
+
+  function refresh() {
+    const I = inv();
+    hb.forEach((el, i) => { paint(el, I.slots[i]); el.classList.toggle('sel', i === I.selected); });
+    if (!isOpen()) return;
+    // (what was chosen may be gone: used up, dropped, moved by the game)
+    if (sel?.i >= 0 && !I.slots[sel.i]) sel = null;
+    if (sel?.wear && !I.equip[sel.wear]) sel = null;
+    if (sel?.arms && !game.carry?.held) sel = null;
+    if (confirm && !I.slots[confirm.i]) confirm = null;
+    if (sel?.n >= 0 && !N.arr()?.[sel.n]) sel = null;
+    if (sel?.load >= 0 && !N.loadList()[sel.load]) sel = null;
+    paintLoad();
+    paintWear();
+    paintHands();
+    paintHot($('inv-body'), 'body');
+    paintHot($('inv-pockets'), 'pockets');
+    paintCaps();
+    paintBag();
+    paintNear();
+    paintPhoneTabs();
+    paintFooter();
+    card();
+    lookNow();
   }
 
+  // ---------- open and closed ----------
+  let ticker = 0, wasOpen = false;
+  // (only when it opens or closes: the classes it changes itself are mutations too)
+  new MutationObserver(() => {
+    const on = isOpen();
+    document.body.classList.toggle('inv-open', on);   // (each time: opened and shut in one go, open() added it and nothing changed)
+    if (on === wasOpen && (on || !ticker)) return;
+    wasOpen = on;
+    if (on) return;
+    clearInterval(ticker); ticker = 0;
+    drag = null; press = null; ghost.hidden = true;
+    if (win.classList.contains('dragging')) win.classList.remove('dragging');
+    clearTimeout(qTimer); qHeld = false;
+    $('inv-all').classList.remove('open');
+    if (N.on) { N.close(); if (ptab === 'near') ptab = 'all'; }   // (the window shut: the container too)
+  }).observe(win, { attributes: true, attributeFilter: ['class'] });
+  nameKeys();
+  // (the controller's X: the quick move, called straight: gamepad.js)
+  game.invPad = { quick: () => { if (isOpen() && front() && !hiddenNow()) quick(); } };
+
+  let nearTick = 0, nearSig = '';
   return {
     refresh,
-    open() { picked = null; pack?.toTop(); refresh(); },
+    // A container opened with E (game.onChest, ui/menus.js): its part of the window (the window itself is opened there)
+    near(src, tile, onChange, opts) {
+      N.open(src, tile, onChange, opts);
+      if (sel?.n >= 0 || sel?.load >= 0) sel = null;
+      refusal = null; confirm = null; moveOpen = false; nearKey = ''; nearSig = N.sig();
+      if (phone()) ptab = 'near';
+      $('inv-nparts').scrollTop = 0;
+      if (!N.arr()) { N.close(); return false; }
+      refresh();
+      return true;
+    },
+    nearOn: () => N.on,
+    closeNear,
+    nearby: N,
+    // Each frame (ui/menus.js onFrame): gone or left behind, its part closes; changed by another, drawn again
+    frame() {
+      if (!N.on) return;
+      if (!isOpen() || N.away()) { closeNear(); return; }
+      if (++nearTick % 6) return;
+      const s = N.sig();
+      if (s !== nearSig) { nearSig = s; refresh(); }
+    },
+    open() {
+      listenKeys();
+      sel = null; refusal = null; confirm = null; tab = 'all'; ptab = 'all';
+      $('inv-grid').scrollTop = 0;
+      $('inv-wear').classList.remove('clothes');
+      document.body.classList.add('inv-open');
+      forget();
+      refresh();
+      requestAnimationFrame(() => { sizeFigure(); lookNow(); wake(1500); });
+      clearInterval(ticker);
+      ticker = setInterval(() => { if (isOpen()) { factsMemo = null; refresh(); } }, 2000);   // (the lamp's oil, the food's days, the battery)
+    },
   };
 }

@@ -1144,15 +1144,18 @@ export function initMenus(game) {
 
   // ---------- Mochila ----------
   wins = game.windows = initWindows(game);
-  {   // (a container's list, ui/chestlist.js, is the chest window for whoever asks: carbox.js, saddlebags.js, the tests)
+  let invUI = null;   // (the inventory window, ui/inventory.js: made just below)
+  {   // (a container's part of the inventory window, ui/nearby.js, is the chest window for whoever asks: carbox.js,
+    // saddlebags.js, the tests; and a list, ui/chestlist.js, if one is open)
     const listOn = () => !!game.glist?.open && !!game.glist.spec?.chest;
+    const nearOn = () => !!invUI?.nearOn();
     const { isOpen, close, closeAll } = wins;
     wins.windowOpen = isOpen;   // (the window itself, not the list: onFrame checks the window's chest only)
-    wins.isOpen = id => (id === 's-chest' && listOn()) || isOpen(id);
-    wins.close = id => { if (id === 's-chest' && listOn()) game.glist.close(true); return close(id); };
-    wins.closeAll = () => { if (listOn()) game.glist.close(true); return closeAll(); };
+    wins.isOpen = id => (id === 's-chest' && (listOn() || nearOn())) || isOpen(id);
+    wins.close = id => { if (id === 's-chest') { if (listOn()) game.glist.close(true); if (nearOn()) invUI.closeNear(); } return close(id); };
+    wins.closeAll = () => { if (listOn()) game.glist.close(true); if (nearOn()) invUI.closeNear(); return closeAll(); };
   }
-  const invUI = initInventoryUI(game, { onClose: () => wins.close('s-inv'), onCraft: () => openCraft() });
+  invUI = initInventoryUI(game, { onClose: () => wins.close('s-inv'), onCraft: () => openCraft() });
   const craftUI = initCraftingUI(game, { onClose: () => wins.close('s-craft'), onBag: () => { wins.close('s-craft'); wins.open('s-inv'); } });   // (what you carry: the inventory screen, ui/inventory.js)
   const chestUI = initChestUI(game, { onClose: () => wins.close('s-chest') });
   let loadMeter = null;   // (the weight inventory, the default: carry.js; made the first time a game has it)
@@ -1160,10 +1163,10 @@ export function initMenus(game) {
   let chestAt = null, chestTick = 0;   // (dónde se abrió el cofre: si se aleja, se cierra)
   let chestOpts = null;   // (a window with its own rules: the saddlebags follow the horse, keep() says when it closes)
   const chestDone = () => { const o = chestOpts; chestOpts = null; try { o?.onClose?.(); } catch (e) { reportFault(e, 'chest.onClose'); } };
-  wins.add('s-inv', { close: 'inv-close', spot: wins.defaults.left, onOpen: () => invUI.open() });
+  wins.add('s-inv', { close: 'inv-close', spot: wins.defaults.left, onOpen: () => invUI.open(), onClose: () => invUI.closeNear() });
   wins.add('s-craft', { close: 'cf-close', spot: wins.defaults.right });
   wins.add('s-chest', { close: 'ch-close', spot: wins.defaults.right, onClose: () => { chestAt = null; chestUI.close(); chestDone(); } });
-  game.onInventory = () => { invUI.refresh(); craftUI.refresh(); if (wins.isOpen('s-chest')) chestUI.refresh(); };
+  game.onInventory = () => { invUI.refresh(); craftUI.refresh(); if (wins.windowOpen('s-chest')) chestUI.refresh(); };
   const bizUI = game.bizUI = initBizUI(game, wins);   // (a player's own business: business.js)
   const tableUI = game.tableUI = initTableUI(game, wins);   // (the table games: tablegames.js)
   game.onBiz = key => { if (key && game.mode === 'play' && !game.busy && !hud.dialogOpen) bizUI.open(key); };
@@ -1227,11 +1230,21 @@ export function initMenus(game) {
     if (!chest || game.mode !== 'play') return;
     // Every container is a list (ui/chestlist.js), not the window (plan part 6: no windows for what you carry)
     const plain = !opts || (Object.keys(opts).length === 1 && typeof opts.title === 'function');
+    // The inventory window with the container as its Nearby part (ui/nearby.js; photo 2 of the mockup). The list of before
+    // (ui/chestlist.js openChestList) only where there is no inventory window
+    if (!chestWindow && invUI?.near) {
+      if (chestOpts) chestDone();
+      game.glist?.close(true);
+      const was = wins.windowOpen('s-inv');
+      if (!was) wins.open('s-inv');
+      if (!invUI.near(chest, Array.isArray(tile) ? tile : null, onChange, opts || {})) { if (!was) wins.close('s-inv'); return; }
+      if (plain && Array.isArray(tile) && game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
+      return;
+    }
     if (game.glist && !chestWindow) {
       if (chestOpts) chestDone();
       game.glist.close(true);
-      const more = null;   // (no window any more: the list does all it did. chestWindow stays for the tests, pruebas.js)
-      openChestList(game, game.glist, chest, Array.isArray(tile) ? tile : null, more, opts || {}, onChange);
+      openChestList(game, game.glist, chest, Array.isArray(tile) ? tile : null, null, opts || {}, onChange);
       if (plain && Array.isArray(tile) && game.player && !game.player.mount && game.social?.canEmote?.(game.player)) { game.social.emote(game.player, 'chest'); Audio.creak?.(0.8); }
       return;
     }
@@ -1269,6 +1282,7 @@ export function initMenus(game) {
     const p = game.player;
     if (game.inv?.weight) loadMeter ||= initLoadMeter(game);
     loadMeter?.frame();
+    try { invUI.frame(); } catch (e) { reportFault(e, 'inventory.near'); }   // (the container's part: walked away, gone, changed)
     bizUI.frame();
     tableUI.frame();
     try { bodyChip.frame(); } catch (e) { reportFault(e, 'BodyChip.frame'); }   // (isolated: render calls onFrame bare)
