@@ -48,14 +48,15 @@ export const isClose = (px, now) => px > CLOSE_PX[now ? 1 : 0];
 export const faces = (cos, now) => cos > FACE[now ? 1 : 0];
 
 // The near people of a frame: list, [model, px, near now] of those in view; partner, the model talked with, or null; me,
-// the player's model (null in first person); face, whether their face is seen. Returns model → 0 (close-up) or 1 (near)
-export function rankPeople(list, q, { partner = null, me = null, face = false } = {}) {
+// the player's model; face, whether their face is seen; apart, from their own eyes: the player is near (their body from the
+// neck down) but takes none of the others' places. Returns model → 0 (close-up) or 1 (near)
+export function rankPeople(list, q, { partner = null, me = null, face = false, apart = false } = {}) {
   const out = new Map(), L = list.filter(x => isNear(x[1], x[2] ? 0 : 1)).sort((a, b) => b[1] * (b[2] ? KEEP : 1) - a[1] * (a[2] ? KEEP : 1));
   const has = m => m && L.some(x => x[0] === m), talk = has(partner) ? partner : null;
   const heroes = [talk, !q.talk && face && has(me) ? me : null, !q.talk && !talk ? L.find(x => x[0] !== me)?.[0] : null].filter(Boolean);
   for (const m of heroes) if (out.size < q.hero) out.set(m, 0);
-  const all = q.hero + q.near;
-  if (has(me) && !out.has(me)) out.set(me, 1);   // (you are always whole)
+  const mine = has(me), all = q.hero + q.near + (apart && mine && !out.has(me) ? 1 : 0);
+  if (mine && !out.has(me)) out.set(me, 1);   // (you are always whole)
   for (const [m] of L) { if (out.size >= all) break; if (!out.has(m)) out.set(m, 1); }
   return out;
 }

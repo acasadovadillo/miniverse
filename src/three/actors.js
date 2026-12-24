@@ -224,7 +224,7 @@ function ownMesh(o, m, body = false) {
   o.layers.set(2);
   let count = null, swap = null;
   o.onBeforeRender = (r, s, c, geo, mat) => {
-    if ((!mat.colorWrite && !mat.depthWrite) || (c === FP.cam && fpOff(o))) { count = geo.drawRange.count; geo.drawRange.count = -1; }
+    if ((!mat.colorWrite && !mat.depthWrite) || (c === FP.cam && (fpOff(o) || (o.isSkinnedMesh && fpHead(o))))) { count = geo.drawRange.count; geo.drawRange.count = -1; }
     else if (c === FP.cam && o.isSkinnedMesh) swap = fpBones(o.skeleton);
   };
   o.onAfterRender = (r, s, c, geo) => {
@@ -237,7 +237,8 @@ function ownMesh(o, m, body = false) {
 // In the canvas's passes with the game's camera (engine.js draw, fpBody), the neck, the head and all that hangs from them
 // (the eyes, the hair, a hat, the beard) are squashed to the neck's foot: in a copy of the skeleton's bone texture, those
 // bones' matrices put every point at that joint, so the collar closes there with no hole and nothing cuts into the view,
-// not even with the eyes a frame behind the body at a sprint (the camera follows the head of the frame before). What
+// not even with the eyes a frame behind the body at a sprint (the camera follows the head of the frame before); a part wholly on
+// those bones (the eyes, the brows, the hair) is not drawn at all (fpHead). What
 // the right hand holds and what the arms carry or push, which the engine draws in front of the eyes (its viewmodel), is left
 // out. The sun's shadow and the water's mirror use other cameras: they see the whole body. Nothing is made a frame: one copy
 // of a few hundred numbers per skeleton (its texture made once per body)
@@ -247,11 +248,28 @@ function fpOff(o) {
   for (let p = o; p; p = p.parent) if (p === FP.top || (off.length && off.includes(p))) return true;
   return false;
 }
+// (a part wholly on the neck's and the head's bones, the eyes, the brows, the hair: squashed to a point, so not drawn at all;
+// looked for once per part and neck)
+function fpHead(o) {
+  const u = o.userData, top = FP.top;
+  if (u.fpTop !== top.id) {
+    u.fpTop = top.id; u.fpHead = false;
+    const sk = o.skeleton, si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    if (sk && si && sw) {
+      const on = sk.bones.map(b => { for (let p = b; p; p = p.parent) if (p === top) return true; return false; });
+      let all = true;
+      for (let i = 0; i < si.count && all; i++) { let w = 0; for (let k = 0; k < 4; k++) if (on[si.getComponent(i, k)]) w += sw.getComponent(i, k); all = w > 0.999; }
+      u.fpHead = all;
+    }
+  }
+  return u.fpHead;
+}
 // (a skeleton's texture with the neck's and the head's bones squashed, this frame; null if it has none or no texture yet)
 function fpBones(sk) {
   const tex = sk?.boneTexture;
   if (!tex || !FP.top) return null;
-  let f = FP.recs.find(x => x.sk === sk);
+  let f = null;
+  for (const x of FP.recs) if (x.sk === sk) { f = x; break; }   // (a plain loop: nothing made a frame)
   if (!f) {
     const idx = [];
     sk.bones.forEach((b, i) => { for (let p = b; p; p = p.parent) if (p === FP.top) { idx.push(i); break; } });
@@ -523,8 +541,10 @@ export class Actors {
     if (heroOn() && !ALL) {
       const me = this.player, e = this.game?.talk?.cur?.e;
       this.mhQ = qualityOf(Settings.v.people);
-      // (from your own eyes your face is never seen: your body near, as from behind, never a close-up)
-      this.mhTier = rankPeople(s, this.mhQ, { partner: (e && this.models.get(e)) || null, me, face: !this.view.first && this.faceSeen(me) });
+      // (from your own eyes your face is never seen: your body near, as from behind, never a close-up, and apart: it takes no
+      // neighbour's place among the near ones)
+      const first = this.view.first;
+      this.mhTier = rankPeople(s, this.mhQ, { partner: (e && this.models.get(e)) || null, me, face: !first && this.faceSeen(me), apart: first });
       this.mhBack = backPeople(this.mhAway, this.mhQ, this.mhBack);
       this.mhSeen = []; this.mhAway = [];
       return;

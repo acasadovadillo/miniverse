@@ -6,7 +6,7 @@
 // the camera.
 import { keys } from './input.js';
 import { physOf } from './keymap.js';
-import { CAM, PITCH } from './camera.js';
+import { CAM, PITCH, LOOK } from './camera.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
@@ -73,7 +73,7 @@ export function initJoystick(enabled) {
     const k = CAM.sens, ky = CAM.invY ? -k : k;   // (Ajustes' look sensitivity and invert Y: settings.js)
     CAM.yaw -= dx * 0.006 * k;
     if (!CAM.first) CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * 0.004 * ky));
-    else CAM.look = Math.max(-1.2, Math.min(1.2, (CAM.look || 0) - dy * 0.004 * ky));
+    else CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, (CAM.look || 0) - dy * 0.004 * ky));
   });
   const stop = e => { if (drag && e.pointerId === drag.id) drag = null; };
   addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
