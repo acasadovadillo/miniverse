@@ -20,7 +20,7 @@ export const aimCenter = () => !CAM.arch && (CAM.first || CAM.mouse);
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
 export const closeView = () => !CAM.arch && (CAM.first || CAM.view === 'shoulder');
 export const PITCH = { min: 0.07, max: 1.5 };
-export const LOOK = { min: -1.2, max: 1.2 };
+export const LOOK = { min: -1.4, max: 1.2 };   // (from your own eyes: down to 80°, to see your own chest, legs and feet)
 export const DIST = { min: 7, max: 46 };
 
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)

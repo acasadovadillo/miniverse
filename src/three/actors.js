@@ -222,9 +222,53 @@ function ownMesh(o, m, body = false) {
   };
   o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   o.layers.set(2);
-  let count = null;
-  o.onBeforeRender = (r, s, c, geo, mat) => { if (!mat.colorWrite && !mat.depthWrite) { count = geo.drawRange.count; geo.drawRange.count = -1; } };
-  o.onAfterRender = (r, s, c, geo) => { if (count !== null) { geo.drawRange.count = count; count = null; } };
+  let count = null, swap = null;
+  o.onBeforeRender = (r, s, c, geo, mat) => {
+    if ((!mat.colorWrite && !mat.depthWrite) || (c === FP.cam && fpOff(o))) { count = geo.drawRange.count; geo.drawRange.count = -1; }
+    else if (c === FP.cam && o.isSkinnedMesh) swap = fpBones(o.skeleton);
+  };
+  o.onAfterRender = (r, s, c, geo) => {
+    if (count !== null) { geo.drawRange.count = count; count = null; }
+    if (swap) { o.skeleton.boneTexture = swap.keep; swap = null; }
+  };
+}
+
+// From your own eyes (31a): the body is drawn from the neck down, as you would see it looking down (chest, legs and feet).
+// In the canvas's passes with the game's camera (engine.js draw, fpBody), the neck, the head and all that hangs from them
+// (the eyes, the hair, a hat, the beard) are squashed to the neck's foot: in a copy of the skeleton's bone texture, those
+// bones' matrices put every point at that joint, so the collar closes there with no hole and nothing cuts into the view,
+// not even with the eyes a frame behind the body at a sprint (the camera follows the head of the frame before). What
+// the right hand holds and what the arms carry or push, which the engine draws in front of the eyes (its viewmodel), is left
+// out. The sun's shadow and the water's mirror use other cameras: they see the whole body. Nothing is made a frame: one copy
+// of a few hundred numbers per skeleton (its texture made once per body)
+const FP = { cam: null, top: null, off: [], frame: 0, recs: [] };
+function fpOff(o) {
+  const off = FP.off;
+  for (let p = o; p; p = p.parent) if (p === FP.top || (off.length && off.includes(p))) return true;
+  return false;
+}
+// (a skeleton's texture with the neck's and the head's bones squashed, this frame; null if it has none or no texture yet)
+function fpBones(sk) {
+  const tex = sk?.boneTexture;
+  if (!tex || !FP.top) return null;
+  let f = FP.recs.find(x => x.sk === sk);
+  if (!f) {
+    const idx = [];
+    sk.bones.forEach((b, i) => { for (let p = b; p; p = p.parent) if (p === FP.top) { idx.push(i); break; } });
+    const arr = idx.length ? new Float32Array(tex.image.data.length) : null;
+    f = { sk, idx, arr, tex: arr ? new THREE.DataTexture(arr, tex.image.width, tex.image.height, THREE.RGBAFormat, THREE.FloatType) : null, keep: null, at: -1 };
+    if (FP.recs.push(f) > 4) FP.recs.shift().tex?.dispose();   // (a body made again keeps its bones: its old skeleton's copy goes)
+  }
+  if (!f.tex || tex === f.tex) return null;
+  if (f.at !== FP.frame) {
+    f.at = FP.frame;
+    const a = f.arr, e = FP.top.matrixWorld.elements;
+    a.set(tex.image.data);
+    for (const i of f.idx) { const o = i * 16; a.fill(0, o, o + 12); a[o + 12] = e[12]; a[o + 13] = e[13]; a[o + 14] = e[14]; a[o + 15] = 1; }
+    f.tex.needsUpdate = true;
+  }
+  f.keep = tex; sk.boneTexture = f.tex;
+  return f;
 }
 
 export class Actors {
@@ -258,6 +302,15 @@ export class Actors {
     });
   }
   own(o, m) { ownMesh(o, m); }   // (something drawn with the player that is not theirs to make: reins3d.js)
+  // The canvas's passes from your own eyes (engine.js draw): cam, the game's camera, or null when they are over or in third
+  // person; held, the engine shows what the hands hold in front of the eyes (its viewmodel). See FP above
+  fpBody(cam, held = false) {
+    const m = this.player, P = m?.person, top = P?.r?.bones?.neck || P?.head || null;   // (a body with no neck bone: from the head)
+    if (FP.top !== top) { for (const f of FP.recs) f.tex?.dispose(); FP.recs.length = 0; FP.top = top; }
+    FP.cam = cam && top ? cam : null; FP.frame++;
+    FP.off.length = 0;
+    if (FP.cam && held) { if (m.hand) FP.off.push(m.hand); if (m.carriedObj && (m.carriedWhere === 'arms' || m.carriedWhere === 'push')) FP.off.push(m.carriedObj); }
+  }
   playerMaterials(body = false) { return (body ? this.player?.body : this.player?.mats) || []; }
 
   update(game, scene, dt, t) {
@@ -404,7 +457,7 @@ export class Actors {
   grade(m, e, x, y, z, lying) {
     if (m.person?.mhWant && (ALL || m === this.player)) {   // (the player's MakeHuman body, by its distance to the camera too)
       const d = this.view.camera.position.distanceTo(V3.set(x, y + 0.9, z));
-      if (m.person.mhb) this.mhGrade(m, m.person, d, !(heroOn() && m === this.player && this.view.first)); else this.mhWait.push([m.person, 0]);   // (from your own eyes, only your shadow is drawn)
+      if (m.person.mhb) this.mhGrade(m, m.person, d); else this.mhWait.push([m.person, 0]);   // (from your own eyes too: the body shows from the neck down, fpBody)
     }
     if (ALL || m === this.player || !m.person) return (m.tier = 0);
     const P = m.person, h = P.height, cy = lying ? y + 0.3 : y + h * 0.5, cam = this.view.camera, me = this.me;
@@ -468,9 +521,10 @@ export class Actors {
   mhRank() {
     const s = this.mhSeen || [];
     if (heroOn() && !ALL) {
-      const me = this.view.first ? null : this.player, e = this.game?.talk?.cur?.e;
+      const me = this.player, e = this.game?.talk?.cur?.e;
       this.mhQ = qualityOf(Settings.v.people);
-      this.mhTier = rankPeople(s, this.mhQ, { partner: (e && this.models.get(e)) || null, me, face: this.faceSeen(me) });
+      // (from your own eyes your face is never seen: your body near, as from behind, never a close-up)
+      this.mhTier = rankPeople(s, this.mhQ, { partner: (e && this.models.get(e)) || null, me, face: !this.view.first && this.faceSeen(me) });
       this.mhBack = backPeople(this.mhAway, this.mhQ, this.mhBack);
       this.mhSeen = []; this.mhAway = [];
       return;
@@ -1344,8 +1398,8 @@ export class Actors {
   // hung from the chest bone; or, riding or rowing, that big thing on the horse (in its body) or in the bow of the boat;
   // or the wheelbarrow being pushed (e.pushing, its model key), from the root of the person, which faces as it does.
   // Made again only when it changes (or the horse is made again, with another coat); the geometry is shared
-  // (carry3d.js), the player's copy takes its own materials (for the outline), and they go with it. In first person the
-  // wheelbarrow is hidden with the body (engine.js draws its own); on the horse and in the boat it shows, as they do
+  // (carry3d.js), the player's copy takes its own materials (for the outline), and they go with it. In first person what
+  // the arms carry and the wheelbarrow are left out (fpBody: engine.js draws its own); on the horse and in the boat it shows, as they do
   carried(m, e, P, scene) {
     const id = e.carrying && holdOf(e.carrying) ? e.carrying : null, big = !!(id && BULKY[id]);   // (or a thing in the hands: carry-items.js holdOf)
     const where = e.pushing ? 'push' : id ? (e.mount ? (big ? 'horse' : null) : e.boat ? (big ? 'bow' : null) : 'arms') : null;

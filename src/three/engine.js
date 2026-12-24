@@ -169,6 +169,7 @@ function keepLast(u) {
   };
 }
 const SWIM_EYE = 0.7;   // (ver feetY)
+const NECK_BEND = { fwd: 0.08, down: 0.04 };   // m the eyes go forward and down looking straight down, from your own eyes (firstPerson)
 // How far the camera sees: 420 m as made, with Ajustes' view distance (Near 320, Far 525: always past where the haze closes and
 // the landmarks over it, landmarks3d.js lmFar × 2.1); under the water, only to the end of the fog
 const farPlane = () => Math.max(320, 420 * GFX.viewK);
@@ -723,7 +724,10 @@ export class View3D {
     dirOf(CAM.yaw, 0, this.ray).negate();   // hacia delante, en horizontal
     c.target.set(p.x, ground + 0.9, p.y);
     c.low = 1;
-    this.camera.position.copy(eye).addScaledVector(this.ray, 0.14);
+    // (looking down, the head bends forward on the neck: the eyes go forward and a little down, over the chest to the feet)
+    const bend = Math.max(0, -CAM.look);
+    this.camera.position.copy(eye).addScaledVector(this.ray, 0.14 + NECK_BEND.fwd * Math.sin(bend));
+    if (!(p.swim || p.depth > 0)) this.camera.position.y -= NECK_BEND.down * (1 - Math.cos(bend));
     const look = this.from.copy(this.ray).multiplyScalar(Math.cos(CAM.look));
     look.y = Math.sin(CAM.look);
     this.camera.lookAt(look.add(this.camera.position));
@@ -1299,13 +1303,14 @@ export class View3D {
     }
   }
   // Tres pasadas: el mundo (el jugador solo deja su sombra), su silueta donde algo lo tapa y el jugador.
-  // En primera persona, solo la primera: el cuerpo no se ve, pero sigue dando sombra (y la barca o el
-  // caballo se ven con el mundo). En el agua (wet), solo la primera y con el jugador dentro: lo que queda bajo el agua se
-  // ve a través de ella, como los demás (con la silueta, el agua lo tapaba y salía blanco, como un fantasma)
+  // En primera persona, solo la primera y con el cuerpo dentro, del cuello abajo (actors.js fpBody: la cabeza no corta la
+  // vista; la sombra y el espejo del agua lo ven entero). En el agua (wet), solo la primera y con el jugador dentro: lo que
+  // queda bajo el agua se ve a través de ella, como los demás (con la silueta, el agua lo tapaba y salía blanco, como un fantasma)
   draw() {
-    const r = this.renderer, mats = this.actors.playerMaterials(this.first), wet = this.wet && !this.first;
+    const r = this.renderer, first = this.first, mats = this.actors.playerMaterials(first), wet = this.wet && !first;
     r.autoClear = true;
-    if (!wet) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
+    if (!wet && !first) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
+    this.actors.fpBody(first ? this.camera : null, first && this.viewmodel.visible);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
     r.shadowMap.needsUpdate = true;   // (en cada fotograma: sunshadow.js decide qué se rehace)
     keepArrays(r);   // (the programs made since the last frame: their uniform arrays, sent only when they change)
@@ -1317,8 +1322,7 @@ export class View3D {
     r.render(this.scene, this.camera);
     this.refl?.afterWorld();
     contactOn(false);
-    // (the occlusion before the first person's body is shown again: hidden by its colorWrite, it stays out of the AO's depth too)
-    if (this.first || wet) { peopleOn(false); this.drawAo(); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
+    if (first || wet) { peopleOn(false); this.drawAo(); this.drawBloom(); this.drawOutline(); this.actors.fpBody(null); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     const back = mats.length ? this.onlyPlayer() : null;
