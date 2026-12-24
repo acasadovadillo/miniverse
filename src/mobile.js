@@ -68,7 +68,12 @@ function idleFade() {
     if (e.pointerType === 'mouse') return;
     down.add(e.pointerId);
     clearTimeout(timer); timer = 0;
-    document.body.classList.remove('touch-idle');
+    const body = document.body;
+    if (!body.classList.contains('touch-idle')) return;
+    body.classList.remove('touch-idle');
+    // (a finger on a faded button only brings the buttons back: it does not press what it cannot see. The joystick is the
+    // exception, so that one can walk at once)
+    if (e.target.closest?.('#touch') && !e.target.closest('#joy')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   const up = e => {
     if (!down.delete(e.pointerId) || down.size) return;

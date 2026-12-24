@@ -1190,10 +1190,22 @@
   body.mobile #st-body .fe-arrow { width: 44px; height: 44px; font-size: 22px; }
   body.mobile #st-body .fe-bar, body.mobile #st-rows .fe-bar { width: 110px; height: 44px; }
   body.mobile #st-body .fe-bar::before, body.mobile #st-body .fe-bar::after { top: 20px; }
-  body.mobile #st-body .fe-sw button { width: 34px; height: 34px; }
+  body.mobile #st-body .fe-sw { flex-wrap: wrap; gap: 2px; } body.mobile #st-body .fe-sw button { width: 44px; height: 44px; }
   body.mobile #st-desc { min-height: 0; padding: 6px 12px; font-size: 13px; line-height: 1.35; }
   body.mobile #st-body .ct-list { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14px; } body.mobile #st-body .ct-list dd { margin-bottom: 6px; }
   body.mobile #st-account .btn { min-height: 44px; }
+  body.mobile #st-account input, body.mobile #st-account button { min-height: 44px; box-sizing: border-box; }
+  /* (Controls › the keys: every key button and «reset» 44 px tall, for a finger; a keyboard can be paired with the phone) */
+  body.mobile #ct-bind .kb-grid { gap: 4px 12px; } body.mobile #ct-bind button.kb, body.mobile #ct-bind .kb-reset { min-height: 44px; min-width: 88px; font-size: 15px; }
+  /* (the settings from the main menu, #s-settings: the same short bar as the pause's, its ✕ 44 px, and the notch kept clear) */
+  body.mobile #s-settings .ps-top { padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px)); }
+  body.mobile #s-settings .ps-head { height: 50px; gap: 10px; }
+  body.mobile #s-settings .ps-mark { display: none; }
+  body.mobile #s-settings h2 { font-size: 20px; }
+  body.mobile #st-close { width: 44px; height: 44px; font-size: 20px; }
+  body.mobile #s-settings .ps-pane { gap: 10px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 4px calc(10px + env(safe-area-inset-left, 0px)); }
+  body.mobile #s-settings .ps-foot { min-height: 0; gap: 10px; padding: 3px calc(10px + env(safe-area-inset-right, 0px)) max(3px, env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+  body.mobile #s-settings .ps-foot > :first-child { min-width: 0; }
   /* (the map: its panels in the corners under the bar and over the bottom line, its buttons 44 px) */
   body.mobile #map-side { top: calc(56px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); width: clamp(198px, 28vw, 240px); gap: 6px; }
   body.mobile #map-index { top: calc(56px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); width: clamp(220px, 36vw, 320px); }
