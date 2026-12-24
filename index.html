@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-24.1">
+<meta name="miniverse-version" content="2026-12-24.2">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -272,17 +272,10 @@
   body.playing.inv-open #toasts { top: auto; bottom: 34px; }
   body.inv-open #chat:not(.open) { visibility: hidden; }   /* (the chat's passive lines would lie over the panel; T opens it over it) */
   body.inv-open #prompt, body.inv-open #hint, body.inv-open #hud-coins, body.inv-open #hud-load { visibility: hidden; }   /* (the window shows the load itself) */
-  body.mobile #inv-ptabs .iv-chip { height: 24px; min-height: 0; line-height: 24px; padding: 0 10px; }
-  body.mobile .iv-acts { max-height: 48%; overflow-y: auto; }
-  body.mobile .iv-cbody { min-height: 96px; }
   body.mobile #inv-keys { display: none; }
   body.mobile .iv-wt { display: none; }
-  body.mobile #inv-moveto { display: block; }
-  body.mobile .inv-moveto { grid-template-columns: 1fr 1fr; }
-  body.mobile .inv-moveto .iv-b { flex: none; width: 100%; }
   .iv-b.on { box-shadow: inset 0 0 0 2px #fff; }
   body.mobile .iv-chip, body.mobile .iv-keys button { min-height: 0; }
-  body.mobile #inv-facts { grid-template-columns: 84px minmax(0, 1fr); }
   .iv-keys > span { flex-basis: 100%; margin-bottom: 2px; }
   .iv-grid .iv-t.empty { width: 80px; } .iv-grid .iv-t.empty .key { display: none; }
   .iv-t.locked { opacity: .3; }
@@ -316,7 +309,7 @@
   #inv-me { position: absolute; left: 0; top: 0; display: block; touch-action: none; cursor: grab; }
   .iv-warm { position: absolute; left: 8px; top: 8px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); pointer-events: none; }
   .iv-warm b { color: #fff; }
-  #inv-few, #inv-clothes, #inv-ptabs, #inv-moveto { display: none; }
+  #inv-few, #inv-clothes, #inv-ptabs, #inv-moveto, #inv-wgrid { display: none; }
   /* what you carry */
   .iv-carry { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
   .iv-sec { flex: none; padding: 7px 10px 9px; background: rgba(255, 255, 255, .04); border-radius: var(--r-s); }
@@ -461,65 +454,126 @@
   body:not(.mobile) .iv-carry.near .iv-row .iv-t .sb { top: auto; bottom: 5px; left: 6px; right: 6px; }
   body:not(.mobile) .iv-carry.near .iv-row .iv-t.empty { width: 26px; } body:not(.mobile) .iv-carry.near .iv-row .iv-t.empty .key { top: 16px; }
   body:not(.mobile) .iv-carry.near .iv-row .iv-t.ghost { width: 48px; } body:not(.mobile) .iv-carry.near .iv-row .iv-t.ghost .nm { display: none; }
-  body.mobile .iv-near .iv-nbox { overflow: visible; } body.mobile .iv-pg { gap: 6px; } body.mobile .iv-nft { display: none; }
-  body.mobile .iv-carry[data-ptab='near'] .iv-sec:not([data-sec='near']), body.mobile .iv-carry[data-ptab='near'] .iv-ground { display: none; }
   body.inv-open #hotbar { visibility: hidden; }
   body.inv-open #touch, body.inv-open #tdrawer { display: none !important; }
-  /* the phone, sideways: the whole screen, as photo 3 of the mockup */
+  /* the phone, sideways (ui/inventory.js phone()): touch first, two panes. Left the tabs (On me / Backpack / Clothes / the
+     container) over ONE list, the only thing that scrolls; right the card, its facts scrolling on their own and its moves
+     and buttons fixed below. Targets 44 px or more, no text under 11 px. A tap chooses; with something chosen, a glowing
+     section or free place takes it on a tap; a long press drags. Light: no blur, the flash is one short animation */
   body.mobile #s-inv.win { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: auto; height: auto; border-radius: 0; }
-  body.mobile .inv-panel { grid-template-rows: 34px minmax(0, 1fr); gap: 6px; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px)); border-radius: 0; }
+  body.mobile #s-inv { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body.mobile .inv-panel { grid-template-rows: 44px minmax(0, 1fr); gap: 6px; padding: max(4px, env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); border-radius: 0; }
   body.mobile .inv-panel h2 { gap: 10px; font-size: 17px; padding-bottom: 0; background: none; }
-  body.mobile .inv-panel h2 > span:last-child { order: -1; }
-  body.mobile .inv-panel h2 .sq { width: 40px; height: 32px; }
+  body.mobile .inv-panel h2 > span:last-child { order: -1; display: flex; gap: 6px; }
+  body.mobile .inv-panel h2 .sq { width: 44px; height: 44px; font-size: 18px; }
   body.mobile #inv-craft { display: none; }
   body.mobile .iv-load { justify-content: flex-start; }
   body.mobile .iv-load .pk-load { width: 300px; } body.mobile .iv-load .pk-load > span:first-child { display: none; }
   body.mobile .iv-ft { display: none; }
-  body.mobile .iv-body { grid-template-columns: 118px minmax(0, 1fr) 256px; gap: 8px; }
-  body.mobile .iv-me { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; padding: 4px; gap: 4px; }
-  body.mobile .iv-col { display: none; }
-  body.mobile .iv-me.clothes { grid-template-columns: 40px 40px; justify-content: center; grid-template-rows: auto; align-content: start; overflow-y: auto; }
-  body.mobile .iv-me.clothes .iv-col { display: flex; gap: 4px; }
-  body.mobile .iv-me.clothes .iv-fig, body.mobile .iv-me.clothes #inv-few { display: none; }
-  body.mobile .iv-me.clothes #inv-clothes { grid-column: 1 / -1; }
-  body.mobile .iv-w { width: 40px; height: 40px; } body.mobile .iv-w img { width: 28px; height: 28px; } body.mobile .iv-w img.ph { width: 24px; height: 24px; }
-  body.mobile #inv-few { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-  body.mobile #inv-few .iv-w { width: 32px; height: 32px; } body.mobile #inv-few .iv-w img { width: 22px; height: 22px; }
-  body.mobile #inv-clothes { display: block; height: 30px; margin: 0; font-size: 11.5px; border-radius: 6px; }
-  body.mobile .iv-warm { font-size: 10px; left: 5px; top: 4px; }
-  body.mobile .iv-carry { overflow-y: auto; touch-action: pan-y; gap: 6px; padding-bottom: 6px; }
-  body.mobile #inv-ptabs { display: flex; flex: none; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-  body.mobile #inv-ptabs .iv-chip { font-size: 11.5px; padding: 3px 10px; }
-  body.mobile .iv-sec { padding: 4px 6px 6px; }
+  body.mobile .iv-body { grid-template-columns: minmax(0, 1fr) clamp(280px, 40%, 360px); grid-template-rows: 40px minmax(0, 1fr); gap: 6px 8px; }
+  body.mobile #inv-ptabs { grid-column: 1; grid-row: 1; display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+  body.mobile #inv-ptabs .iv-chip { flex: 1 1 0; min-width: 0; height: 36px; padding: 0 6px; border-radius: 8px; font: 600 13px/36px var(--font-ui); text-align: center; overflow: hidden; text-overflow: ellipsis; background: transparent; color: var(--ink-2); }
+  body.mobile #inv-ptabs .iv-chip.on { background: #fff; color: #0c0e12; }
+  body.mobile #inv-carry, body.mobile #inv-wear { grid-column: 1; grid-row: 2; }
+  body.mobile .iv-card { grid-column: 2; grid-row: 1 / span 2; }
+  body.mobile .iv-body:not([data-ptab='clothes']) #inv-wear, body.mobile .iv-body[data-ptab='clothes'] #inv-carry { display: none; }
+  body.mobile .iv-body[data-ptab='on'] #inv-carry > [data-sec='bag'], body.mobile .iv-body[data-ptab='on'] #inv-carry > [data-sec='near'],
+  body.mobile .iv-body[data-ptab='bag'] #inv-carry > .iv-on, body.mobile .iv-body[data-ptab='bag'] #inv-carry > [data-sec='near'],
+  body.mobile .iv-body[data-ptab='near'] #inv-carry > .iv-on, body.mobile .iv-body[data-ptab='near'] #inv-carry > [data-sec='bag'], body.mobile .iv-body[data-ptab='near'] #inv-carry > .iv-ground { display: none; }
+  /* the list */
+  body.mobile .iv-carry { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; gap: 8px; padding-bottom: 8px; scrollbar-width: none; }
+  body.mobile .iv-sec { padding: 6px 6px 8px; }
   body.mobile .iv-sec.grow { flex: none; display: block; }
-  body.mobile .iv-sh { margin-bottom: 4px; min-height: 14px; } body.mobile .iv-sh b { font-size: 10.5px; } body.mobile .iv-sh small { display: none; }
+  body.mobile .iv-sh { flex-wrap: wrap; gap: 4px 8px; margin-bottom: 6px; min-height: 24px; }
+  body.mobile .iv-sh b { font-size: 13px; } body.mobile .iv-sh small { display: none; }
+  body.mobile .iv-cap { gap: 6px; font-size: 12px; } body.mobile .iv-cap .iv-bar { width: 56px; }
   body.mobile .iv-sec[data-sec='bag'] .iv-chips { display: none; }
-  body.mobile .iv-grid { overflow: visible; grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 56px; gap: 6px; }
-  body.mobile .inv-bagbox { min-height: 70px; }
-  body.mobile .iv-row { gap: 6px; }
-  body.mobile .iv-t, body.mobile .iv-t.wide { width: 56px; height: 56px; }
-  body.mobile .iv-t img, body.mobile .iv-t.wide img { top: 6px; width: 34px; height: 34px; }
-  body.mobile .iv-t .nm { display: none; }
-  body.mobile .iv-t .n { top: auto; right: 4px; bottom: 2px; font-size: 12px; }
-  body.mobile .iv-t .key { left: 4px; top: 2px; font-size: 10px; }
-  body.mobile .iv-t .pill { right: 2px; top: 2px; max-width: 46px; padding: 0 4px; font-size: 9px; line-height: 13px; }
-  body.mobile .iv-t .sb { left: 6px; right: 6px; top: auto; bottom: 5px; }
-  body.mobile .iv-t.empty { width: 30px; } body.mobile .iv-t.empty .key { top: 20px; }
-  body.mobile .iv-ground { height: 34px; }
-  body.mobile .iv-carry[data-ptab='hands'] .iv-sec:not([data-sec='hands']), body.mobile .iv-carry[data-ptab='body'] .iv-sec:not([data-sec='body']), body.mobile .iv-carry[data-ptab='pockets'] .iv-sec:not([data-sec='pockets']), body.mobile .iv-carry[data-ptab='bag'] .iv-sec:not([data-sec='bag']) { display: none; }
-  body.mobile .iv-card { padding: 10px 12px; gap: 8px; }
+  body.mobile .iv-grid { overflow: visible; grid-template-columns: repeat(auto-fill, 64px); grid-auto-rows: 68px; gap: 6px; }
+  body.mobile .inv-bagbox { min-height: 74px; }
+  body.mobile .iv-row, body.mobile .iv-pg { gap: 6px; }
+  body.mobile .iv-t { width: 64px; height: 68px; }
+  body.mobile .iv-t.wide { width: 140px; }
+  body.mobile .iv-t img, body.mobile .iv-t.wide img { top: 5px; width: 36px; height: 36px; }
+  body.mobile .iv-t .nm { display: block; left: 3px; right: 3px; bottom: 4px; font-size: 11px; line-height: 13px; }
+  body.mobile .iv-t .n { top: 24px; right: 4px; font-size: 16px; }
+  body.mobile .iv-t .key { display: none; }
+  body.mobile .iv-t .pill { right: 2px; top: 2px; max-width: 58px; padding: 0 4px; font-size: 11px; line-height: 14px; }
+  body.mobile .iv-t .sb { left: 6px; right: 6px; top: 45px; }
+  body.mobile .iv-t .dot { left: 5px; top: 33px; }
+  body.mobile .iv-t.empty, body.mobile .iv-grid .iv-t.empty { width: 64px; }
+  body.mobile .iv-ground { height: 44px; font-size: 13px; }
+  body.mobile #inv-lock { font-size: 13px; }
+  body.mobile .iv-near .iv-nbox { overflow: visible; } body.mobile .iv-nft { display: none; }
+  body.mobile .iv-ph { min-height: 24px; font-size: 12px; } body.mobile .iv-pg { min-height: 44px; } body.mobile .iv-pg:empty::after { font-size: 13px; line-height: 44px; }
+  /* dragging (a long press): the thing lifted above the finger, the ground strip kept in sight */
+  body.mobile #inv-ghost { width: 64px; height: 64px; padding: 8px; box-sizing: border-box; border-radius: 12px; background: rgb(24, 27, 34); box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, .55); }
+  body.mobile #s-inv.dragging #inv-ground { position: sticky; bottom: 0; z-index: 1; background: rgb(14, 16, 20); }
+  /* tap-to-place: where the chosen thing can go glows, and says so; where it went flashes once */
+  body.mobile #s-inv.placing .place-ok { box-shadow: inset 0 0 0 1px rgba(255, 79, 154, .6); }
+  body.mobile #s-inv.placing .iv-t.place-ok { box-shadow: none; outline: 1px dashed var(--accent); outline-offset: -1px; }
+  body.mobile #s-inv.placing .iv-ground.place-ok { border-color: var(--accent); color: var(--ink); }
+  body.mobile #s-inv.placing .place-ok > .iv-sh::after, body.mobile #s-inv.placing .place-ok > .iv-ph::after { content: attr(data-place); order: 1; font: 500 11px var(--font-ui); text-transform: none; letter-spacing: 0; color: #ff8fbd; }
+  body.mobile .iv-sh .iv-cap, body.mobile .iv-ph em { order: 2; }
+  @keyframes iv-flash { 0%, 40% { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 400px rgba(255, 79, 154, .22); } }
+  body.mobile #s-inv .flash { animation: iv-flash .65s ease-out; }
+  /* clothes: the figure (drawn only on this tab) and every body slot in big cells, with its name */
+  body.mobile .iv-me { display: flex; gap: 8px; padding: 6px; }
+  body.mobile .iv-me .iv-col, body.mobile #inv-few, body.mobile #inv-clothes { display: none; }
+  body.mobile .iv-fig { flex: none; width: clamp(96px, 32%, 170px); }
+  body.mobile .iv-warm { left: 6px; top: 6px; font-size: 11px; }
+  body.mobile #inv-wgrid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); grid-auto-rows: 64px; gap: 6px; align-content: start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+  body.mobile #inv-wgrid .iv-w { width: auto; height: 64px; }
+  body.mobile #inv-wgrid .iv-w img { top: 5px; transform: translateX(-50%); width: 34px; height: 34px; }
+  body.mobile #inv-wgrid .iv-w img.ph { top: 7px; width: 30px; height: 30px; }
+  body.mobile #inv-wgrid .iv-w .tb { bottom: 2px; }
+  .iv-w .wl { display: none; }
+  body.mobile #inv-wgrid .wl { display: block; position: absolute; left: 2px; right: 2px; bottom: 5px; font-size: 11px; line-height: 13px; text-align: center; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  body.mobile #inv-wgrid .iv-w.on .wl { color: var(--ink-2); }
+  body.mobile #inv-wgrid .iv-w.sel { background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 2px #fff; }
+  /* the card: its facts scroll; the moves (how many, where to) and the buttons stay below, the main one first and wide */
+  body.mobile .iv-card { padding: 8px; gap: 6px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }   /* (a last resort, a short screen: the whole card scrolls, nothing is cut) */
+  body.mobile .iv-cbody { flex: 1 1 auto; min-height: 52px; gap: 8px; overscroll-behavior: contain; touch-action: pan-y; }
   body.mobile .iv-ch { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
   body.mobile #inv-icon { width: 44px; height: 44px; padding: 4px; }
-  body.mobile #inv-name { font-size: 16px; } body.mobile #inv-sub { font-size: 11px; }
-  body.mobile .iv-meter { grid-template-columns: 56px minmax(0, 1fr) auto; }
-  body.mobile #inv-facts { grid-template-columns: 70px minmax(0, 1fr); font-size: 12px; }
-  body.mobile #inv-desc { display: none; }
-  body.mobile .iv-acts { flex-direction: row; flex-wrap: wrap; }
-  body.mobile .iv-b { height: 40px; flex: 1 1 calc(50% - 3px); width: auto; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
+  body.mobile #inv-name { font-size: 16px; } body.mobile #inv-sub { font-size: 12px; }
+  body.mobile .iv-meter { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  body.mobile #inv-facts { grid-template-columns: 84px minmax(0, 1fr); font-size: 13px; }
+  body.mobile #inv-desc { font-size: 12.5px; }
+  body.mobile .iv-hint { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  body.mobile .iv-hint p { margin: 0 0 8px; } body.mobile .iv-hint .big { font-size: 15px; color: var(--ink); }
+  body.mobile .iv-hint dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 10px 0 0; }
+  body.mobile .iv-hint dt { color: var(--ink-3); } body.mobile .iv-hint dd { margin: 0; }
+  body.mobile #inv-dyes { gap: 6px; } body.mobile #inv-dyes span { flex-basis: 100%; }
+  body.mobile #inv-dyes button { width: 40px; height: 40px; border-radius: 8px; }
+  body.mobile #inv-moveto { order: 1; flex: none; display: flex; flex-direction: column; gap: 6px; }
+  /* a refusal (or what an action said): over the facts, under the name; it moves no button from under the finger. A tap hides it */
+  body.mobile #inv-refuse { position: absolute; z-index: 2; left: 8px; right: 8px; top: 58px; background: linear-gradient(rgba(255, 106, 90, .18), rgba(255, 106, 90, .18)), rgb(24, 26, 32); box-shadow: inset 0 0 0 1px rgba(255, 106, 90, .6), 0 4px 12px rgba(0, 0, 0, .5); }
+  body.mobile #inv-refuse.note { background: rgb(34, 37, 44); box-shadow: inset 0 0 0 1px var(--hair), 0 4px 12px rgba(0, 0, 0, .5); }
+  body.mobile #inv-moveto:empty { display: none; }
+  body.mobile .iv-refuse { font-size: 13px; }
+  body.mobile .iv-mvh { font: 600 12px/16px var(--font-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
+  body.mobile .iv-dests { display: flex; flex-wrap: wrap; gap: 6px; }
+  body.mobile .iv-dests .iv-b { flex: 1 0 auto; height: 44px; padding: 0 6px; }
+  body.mobile .iv-dests .iv-b.wide { flex-basis: 100%; }
+  body.mobile .iv-dests .iv-b.off { opacity: .4; }
+  body.mobile .iv-qty { display: grid; grid-template-columns: minmax(0, 1fr) 44px 52px 44px auto; gap: 4px; align-items: center; }
+  body.mobile .iv-qty > span { font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: .02em; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.mobile .iv-qty > b { font: 600 15px var(--font-ui); text-align: center; white-space: nowrap; }
+  body.mobile .iv-qty .iv-b { height: 44px; padding: 0; font-size: 20px; }
+  body.mobile .iv-qty .iv-b.all { min-width: 44px; padding: 0 10px; font-size: 13px; }
+  body.mobile .iv-qty .iv-b.all.on { background: #fff; color: #0c0e12; }
+  body.mobile .iv-acts { order: 2; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  body.mobile .iv-acts:empty { display: none; }
+  body.mobile #inv-del { order: 3; }
+  body.mobile .iv-b { flex: 1 1 calc(50% - 3px); width: auto; min-width: 0; height: 48px; padding: 0 8px; justify-content: center; white-space: normal; text-align: center; font-size: 14px; line-height: 16px; overflow: hidden; }
   body.mobile .iv-b.p { flex-basis: 100%; }
   body.mobile .iv-b .iv-k { display: none; }
-  body.mobile .iv-why { flex-basis: 100%; }
-  body.mobile #inv-all { width: 256px; }
+  body.mobile .iv-why { flex-basis: 100%; margin-top: -2px; font-size: 12px; }
+  body.mobile #inv-all { width: clamp(280px, 40%, 360px); }
+  body.mobile #inv-all-grid { grid-template-columns: repeat(auto-fill, 48px); grid-auto-rows: 48px; }
+  body.mobile.playing.inv-open #toasts { top: calc(4px + env(safe-area-inset-top, 0px)); bottom: auto; left: 50%; transform: translateX(-50%); align-items: center; max-width: calc(100vw - 140px); }
+  body.mobile.playing.inv-open #toasts > .toast:not(:last-child) { display: none; }   /* (one line at a time, the newest: over the load bar, not the tabs) */
+  @media (max-width: 720px) { body.mobile .iv-dests .iv-b { padding: 0 4px; font-size: 13px; } }
   .cf-panel h2 span { display: flex; gap: 6px; }
   /* Fabricar */
   .cf-panel { padding: 14px 16px 16px; width: min(640px, calc(100vw - 24px)); }
@@ -1757,15 +1811,16 @@
     <div class="inv-panel panel">
       <h2><span data-i18n="gui.inventory.title">Inventory</span><div class="iv-load"><div class="pk-load" id="inv-load"></div><em id="inv-loadword"></em></div><span><button class="sq" id="inv-alltoggle" aria-label="All items" title="All items (admin)" data-i18n-attr="aria-label:inv.all_items;title:inv.all_items">＋</button><button class="sq" id="inv-craft" aria-label="Crafting" title="Crafting (C)" data-i18n-attr="aria-label:gui.rail.craft;title:gui.rail.craft_key">⚒</button><button class="sq" id="inv-close" aria-label="Close" data-i18n-attr="aria-label:common.close">✕</button></span></h2>
       <div class="iv-body">
+        <div id="inv-ptabs" role="tablist"></div>
         <div class="iv-me" id="inv-wear">
           <div class="iv-col" id="inv-wear-l"></div>
           <div class="iv-fig"><canvas id="inv-me"></canvas><div class="iv-warm" id="inv-warm"></div></div>
           <div class="iv-col" id="inv-wear-r"></div>
           <div id="inv-few"></div>
+          <div id="inv-wgrid"></div>
           <button type="button" class="iv-chip" id="inv-clothes" data-i18n="inv.clothes">Clothes</button>
         </div>
         <div class="iv-carry" id="inv-carry">
-          <div id="inv-ptabs"></div>
           <div class="iv-on">
           <div class="iv-sec" data-sec="hands"><div class="iv-sh"><b data-i18n="inv.sec.hands">Hands</b><small id="inv-hands-note"></small></div><div class="iv-row" id="inv-hands"></div></div>
           <div class="iv-sec" data-sec="body"><div class="iv-sh"><b data-i18n="inv.sec.body">Hung on the body</b><small data-i18n="inv.sec.body_note">Tools and weapons hang from the belt and the back: no room in the pockets</small></div><div class="iv-row" id="inv-body"></div></div>
@@ -1778,6 +1833,7 @@
         <div class="iv-card" id="inv-info">
           <div class="iv-cbody">
             <div class="iv-ch"><img id="inv-icon" alt=""><div><h3 id="inv-name"></h3><p id="inv-sub"></p></div></div>
+            <div class="iv-hint" id="inv-hint" hidden></div>
             <div id="inv-meters"></div>
             <div class="iv-tags" id="inv-tags"></div>
             <dl id="inv-facts"></dl>
