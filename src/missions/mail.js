@@ -11,14 +11,14 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const PAY = 90, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 2.4;
+export const PAY = 90, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 3, SPOT = [0.75, 2.3];   // (SPOT: the box the cursor aims at on a door waiting, half its side and its height)
 const DOORS = ['door_rosa', 'door_bruno', 'tavern_door', 'shop_front', 'chapel_door', 'door_law', 'door_dani', 'door_clinic'];
 const r2 = v => Math.round(v * 100) / 100;
 const placeOf = node => t(`job.mail.place.${node}`);
 const near = (p, d) => !!p && Math.hypot(dxOf(d[1], p.x), d[2] - p.y) <= POST_R;
 
 export const mail = {
-  id: 'mail', giver: 'nilo', pay: PAY, ms: WINDOW, daily: true,
+  id: 'mail', giver: 'nilo', pay: PAY, ms: WINDOW, daily: true, hearts: 0, rep: 'newcomer',   // (a one-day job: anybody not distrusted, missions.js locked)
   stages: ['deliver'],
   closed: () => false,
   params: (g, j) => ({ n: j.data.left?.length ?? LETTERS, m: LETTERS }),
@@ -42,13 +42,23 @@ export const mail = {
     return true;
   },
   reward: () => ({ coins: PAY }),
+  // The door still waiting for its letter that you stand at, or -1
+  spot(g, p) {
+    const j = g.missions.active;
+    if (j?.kind !== 'mail' || j.done || !p) return -1;
+    for (const k of j.data.left) if (near(p, j.data.doors[k])) return k;
+    return -1;
+  },
+  // (with a mouse) That door is aimed at: a box round its doorway, over the door's own, so E leaves the letter there
+  aimables(g, p, box) {
+    const i = this.spot(g, p), d = i >= 0 && g.missions.active.data.doors[i];
+    return d ? [{ kind: 'sys', e: null, box: box(d[1], d[2], SPOT[0], SPOT[0], 0, SPOT[1]), act: () => this.interact(g, p) }] : null;
+  },
   // E at a door still waiting for its letter: leave it
   interact(g, p) {
-    const j = g.missions.active;
-    if (j?.kind !== 'mail' || j.done) return null;
-    const i = j.data.left.find(k => near(p, j.data.doors[k]));
-    if (i === undefined) return null;
-    const d = j.data.doors[i];
+    const i = this.spot(g, p);
+    if (i < 0) return null;
+    const j = g.missions.active, d = j.data.doors[i];
     return { text: t('job.mail.post', { place: placeOf(d[0]) }), run: () => g.missions.event('post', { i }, ok => {
       if (!ok) { Audio.error(); return; }
       Audio.place?.();

@@ -26,7 +26,7 @@ import { Profile } from '../accounts.js';
 import { t, getLang } from '../i18n.js';
 import { SHOPS } from '../economy.js';
 import { ROUTINES, shopState, hhmm } from '../routines.js';
-import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands, siteOf } from '../world/village.js';
+import { HOUSE, HOUSES, TAVERN, CHAPEL, LAW_OFFICE, CLINIC, PHARMACY, NOTARY, DOOR, WALK_NODES, NILO, doorOf, hasBuilding, houseStands, siteOf, houseWho } from '../world/village.js';
 import { PEOPLE } from '../neighbors.js';
 import { CHUNK } from '../world/gen.js';
 import { wrapIndex, distOf } from '../world/planet.js';
@@ -181,7 +181,7 @@ blips.source('village', (out, { game }) => {
     const q = HOUSES[k];
     if (!houseStands(q)) continue;
     const b = out.add('house', (q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2), D = doorOf(q);
-    b.name = say('gui.map.house_of', q.name, q); b.to = toOf('house:' + k, D.x, D.y, 'house:' + k);
+    b.name = say('gui.map.house_of', q.name, { name: houseWho(q, t) }); b.to = toOf('house:' + k, D.x, D.y, 'house:' + k);
   }
   if (hasBuilding('chapel')) {
     const b = out.add('place', (CHAPEL.x0 + CHAPEL.x1) / 2, (CHAPEL.y0 + CHAPEL.y1) / 2);

@@ -13,7 +13,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const PAY = 35, TIP = 12, WINDOW = 12 * 6e4, FAST = 5 * 6e4, EVERY = 3 * 36e5, AT_R = 2.4, MIN_D = 12;
+export const PAY = 35, TIP = 12, WINDOW = 12 * 6e4, FAST = 5 * 6e4, EVERY = 3 * 36e5, AT_R = 3, MIN_D = 12, SPOT = [0.75, 2.3];   // (SPOT: the box the cursor aims at on the door)
 const DOORS = ['door_rosa', 'door_bruno', 'tavern_door', 'shop_front', 'chapel_door', 'door_law', 'door_dani', 'door_clinic'];
 const r2 = v => Math.round(v * 100) / 100;
 const me = () => Profile.id || 'me';
@@ -22,7 +22,7 @@ const at = (p, d) => !!p && !!d && Math.hypot(dxOf(d[1], p.x), d[2] - p.y) <= AT
 const fastLeft = j => j.data.t0 + FAST - madridMs();
 
 export const parcel = {
-  id: 'parcel', giver: 'rosa', pay: PAY, ms: WINDOW, daily: true, every: EVERY,
+  id: 'parcel', giver: 'rosa', pay: PAY, ms: WINDOW, daily: true, every: EVERY, hearts: 1, rep: 'newcomer',   // (a one-day job: missions.js locked)
   stages: ['pickup', 'deliver'],
   closed: () => false,
   payText: () => t('job.parcel.pay', { n: PAY, tip: TIP }),
@@ -59,10 +59,18 @@ export const parcel = {
   quitted(g, j, by) { if (j.data.carrier === by) { j.data = { ...j.data, carrier: null }; j.stage = 'pickup'; } },
   inHands: (j, id) => j.stage === 'deliver' && j.data.carrier === id,
   reward: j => ({ coins: PAY + (j.done?.fast ? TIP : 0) }),
-  interact(g, p) {
+  // The door you stand at where the parcel is to be picked up or left by you, or null
+  spot(g, p) {
     const j = g.missions.active;
-    if (j?.kind !== 'parcel' || j.done) return null;
+    if (j?.kind !== 'parcel' || j.done || !p) return null;
     const D = j.data;
+    return j.stage === 'pickup' && at(p, D.from) ? D.from : j.stage === 'deliver' && D.carrier === me() && at(p, D.to) ? D.to : null;
+  },
+  // (with a mouse) That door aimed at: a box round its doorway, over the door's own, so E picks it up or leaves it there
+  aimables(g, p, box) { const d = this.spot(g, p); return d ? [{ kind: 'sys', e: null, box: box(d[1], d[2], SPOT[0], SPOT[0], 0, SPOT[1]), act: () => this.interact(g, p) }] : null; },
+  interact(g, p) {
+    if (!this.spot(g, p)) return null;
+    const j = g.missions.active, D = j.data;
     if (j.stage === 'pickup' && at(p, D.from)) return { text: t('job.parcel.pick', { place: placeOf(D.from[0]) }), run: () => g.missions.event('pickup', {}, ok => {
       if (!ok) { Audio.error(); return; }
       Audio.place?.();

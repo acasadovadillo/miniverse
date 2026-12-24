@@ -14,7 +14,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const WAGE = 60, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 2.6;
+export const WAGE = 60, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 3, SPOT = [0.75, 2.3];   // (SPOT: the box the cursor aims at on the door)
 const r2 = v => Math.round(v * 100) / 100;
 const good = s => isFish(s.id) && plain(s) && stateOf(s) !== 'rotten';
 function have(g) { let n = 0; for (const s of g.inv.slots) if (s && good(s)) n += s.n; return n; }
@@ -35,7 +35,7 @@ function takeFish(g, k) {
 const hourOf = g => g.days?.hour ?? 12;
 
 export const fishday = {
-  id: 'fishday', giver: 'lia', pay: WAGE, ms: (END_H - FROM_H) * 36e5, daily: true,
+  id: 'fishday', giver: 'lia', pay: WAGE, ms: (END_H - FROM_H) * 36e5, daily: true, hearts: 1, rep: 'newcomer',   // (a one-day job: missions.js locked)
   stages: ['bring'],
   closed: () => false,
   payText: () => t('job.fishday.pay', { n: WAGE }),
@@ -60,12 +60,18 @@ export const fishday = {
     return true;
   },
   reward: () => ({ coins: WAGE }),
-  interact(g, p) {
+  // The tavern's door, if you stand at it with the day on (null)
+  spot(g, p) {
     const j = g.missions.active;
-    if (j?.kind !== 'fishday' || j.done) return null;
-    const [x, y] = j.data.door;
-    if (Math.hypot(dxOf(x, p.x), y - p.y) > GIVE_R) return null;
-    const need = j.data.n - (j.data.got | 0), n = Math.min(have(g), need);
+    if (j?.kind !== 'fishday' || j.done || !p) return null;
+    const d = j.data.door;
+    return Math.hypot(dxOf(d[0], p.x), d[1] - p.y) <= GIVE_R ? d : null;
+  },
+  // (with a mouse) The door aimed at: a box round its doorway, over the door's own, so E hands the fish over there
+  aimables(g, p, box) { const d = this.spot(g, p); return d ? [{ kind: 'sys', e: null, box: box(d[0], d[1], SPOT[0], SPOT[0], 0, SPOT[1]), act: () => this.interact(g, p) }] : null; },
+  interact(g, p) {
+    if (!this.spot(g, p)) return null;
+    const j = g.missions.active, need = j.data.n - (j.data.got | 0), n = Math.min(have(g), need);
     if (n <= 0) return { text: t('job.fishday.short', { n: need }), run: () => Audio.error() };
     return { text: t('job.fishday.give', { n }), run: () => g.missions.event('give', { n }, (ok, extra) => {
       if (!ok) { Audio.error(); return; }
