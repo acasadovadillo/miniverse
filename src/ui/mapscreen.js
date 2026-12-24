@@ -113,6 +113,10 @@ const CSS = `
 #s-pause.on-map #ps-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.big-text .ml, body.big-text #map-info, body.big-text #map-card > em, body.big-text #map-card > div { font-size: 16.5px; }
 @media (max-height: 700px) { #map-side, #map-index { top: 124px; } .ml { min-height: 23px; } }
+/* (on a phone the keys at the foot take two rows: the boxes on the map stand above them, by the foot's height, --map-foot, set
+   when it changes size; and the foot's empty width, between its keys, lets a tap through to what is under it) */
+#map-where, #map-side, #map-index { bottom: max(62px, calc(var(--map-foot, 0px) + 8px)); }
+#s-pause.on-map #ps-legend { pointer-events: none; } #s-pause.on-map #ps-legend > * { pointer-events: auto; }
 `;
 
 export function initMapScreen(game) {
@@ -527,6 +531,9 @@ export function initMapScreen(game) {
     if (list) fillIndex(true);
   };
   $('map-gohome').onclick = goHome;
+  // (the foot of the pause, its keys: how tall it is, for the boxes above it; only when it changes size, not on every frame)
+  { const foot = $('ps-legend').parentElement, root = $('s-pause'); let was = -1;
+    if (foot && root && window.ResizeObserver) new ResizeObserver(() => { const h = Math.round(foot.offsetHeight); if (h !== was && h > 0) { was = h; root.style.setProperty('--map-foot', `${h}px`); } }).observe(foot); }
   for (const el of [$('map-in'), $('map-out'), $('map-home'), $('map-route'), $('map-share'), $('map-gohome')]) el.addEventListener('click', () => el.blur());
   // (looked at twice a second, not on every frame: where home is is worked out)
   function homeButton(R) {

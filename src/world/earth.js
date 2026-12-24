@@ -182,7 +182,8 @@ const lineOf = code => { const s = Math.floor(code + 1e-7); return Math.round((c
 export const snowLine = lineOf;   // (the line of a year code, m: 0 with no snow anywhere)
 // (the height over which it lies there: the line, here a bit more and there a bit less. Little: it lies by the height, following
 // the relief, and not in round patches of its own; it was ±80 m every few hundred metres, which on the high plateaus, as at
-// Vilafranca, drew white blots that had nothing to do with the land under them)
+// Vilafranca, drew white blots that had nothing to do with the land under them. lookSeason uses it too: the snow on the ground
+// of the world is the same as on the maps, and its edge moved with this change, Dec 2026)
 const lineAt = (x, y, L, k) => Math.max(L - 130 * k, L + ((vnoise(x * 0.004, y * 0.004, 1540) - 0.5) * 60 + (vnoise(x * 0.03, y * 0.03, 1541) - 0.5) * 50) * k);
 const lies = (x, y, L) => realHeight(x, y) > lineAt(x, y, L, Math.min(1, L / 300));
 // How much of the ground at (x, y) the snow covers, 0 to 1, for the maps (satpixels.js), which paint it thinning out instead of

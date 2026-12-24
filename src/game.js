@@ -213,7 +213,7 @@ export function retireItems(save, deltas) {
   };
   const clean = list => { if (Array.isArray(list)) list.forEach((s, i) => { if (s && RETIRED[s.id]) { back(s.id, s.n || 1); list[i] = null; } else { unspell(s); reforge(s); } }); };
   clean(save.inventory?.slots);
-  for (const v of [save.inventory, save.groundDrops, save.animals, save.farm?.mail]) renameIn(v);
+  for (const v of [save.inventory, save.groundDrops, save.animals, save.farm?.mail, save.inn, save.rent]) renameIn(v);   // (inn: the room's chest; rent: the flat's chest and what was held for you)
   for (const it of Object.values(save.inventory?.equip || {})) unspell(it);
   for (const a of save.animals || []) clean(a.bags);
   if (save.farm?.mail) save.farm.mail = save.farm.mail.filter(m => { if (!RETIRED[m.id]) { unspell(m.extra); reforge(m, m.extra || {}); return true; } back(m.id, m.n || 1); return false; });
