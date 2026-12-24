@@ -17,6 +17,7 @@ import { Profile } from '../accounts.js';
 import { ihash } from '../util.js';
 import { madridMs } from '../time.js';
 import { Audio } from '../audio.js';
+import { handLit } from '../handlamp.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
@@ -225,8 +226,8 @@ export const drive = {
       // (a horse coming at them or fast is felt from 12 tiles; one that stands or walks off, as somebody on foot)
       const coming = vs > 0.3 && away < -0.3;
       S.pushers.push({ x: q.x, y: q.y, R: e.mount && (coming || !calm) ? PUSH.horse : PUSH.foot, lead });
-      const held = q.me ? g.inv?.held?.id : e.held;
-      if (held === 'antorcha' || held?.id === 'antorcha') S.torches.push({ x: q.x, y: q.y });
+      const held = q.me ? g.inv?.held?.id : e.held;   // (a torch alight: yours, handlamp.js; another's, as live.js hears it. One held out does nothing)
+      if ((held === 'antorcha' || held?.id === 'antorcha') && (q.me ? handLit() : !!e.handLit)) S.torches.push({ x: q.x, y: q.y });
     }
     if (S.dog && g.time - S.dog.at < 0.5) S.pushers.push({ x: S.dog.x, y: S.dog.y, R: PUSH.dog, lead: null });
     for (const q of g.mobs.list) if (L.some(a => Math.abs(dxOf(q.x, a.x)) + Math.abs(q.y - a.y) < 14)) S.mobs.push(q);

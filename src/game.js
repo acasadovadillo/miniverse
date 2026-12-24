@@ -1038,7 +1038,7 @@ export class Game {
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     if (o.placed === 'wash_tub' && sc?.isUp) { const a = tubAction(this, o, sc); return { ...a, alt: pick || a.alt }; }   // (upstairs; on the ground, ranch.js objectAction)
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
-    if (o.placed === 'cocina') { const b = this.needs?.boilAction?.(); if (b) return { ...b, alt: { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water, in hand or in the pack: boil it on the range, needs.js; X still cooks, and its recipes offer Boil too: ui/crafting.js)
+    if (o.placed === 'cocina' && this.needs?.unboiled?.(this.inv.held)) { const b = this.needs.boilAction(); if (b) return { ...b, alt: { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: E boils it on the range, needs.js, and X cooks. One in the pack leaves E to open the recipes, which offer Boil for it: ui/crafting.js)
     if (STATIONS[o.placed]) return { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)

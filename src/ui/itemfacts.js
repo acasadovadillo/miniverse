@@ -20,7 +20,7 @@ import { foodDef, stateOf, perishes, freshDays, rotDays, ageOf, isFish, unitG, c
 import { rawRisk, herbalOf } from '../nutrition.js';
 import { KINDS, TREAT_ITEM } from '../wounds.js';
 import { mendMat, repairMat } from '../crafting.js';
-import { HAND_LIGHT, handLit, oilText, REFILL_BELOW, LAMPS } from '../handlamp.js';
+import { HAND_LIGHT, handLit, oilText, REFILL_BELOW, LAMPS, phone } from '../handlamp.js';
 import { LAUNDRY_ON } from '../laundry.js';
 import { apagada } from '../opciones.js';
 import { t, fmt, has } from '../i18n.js';
@@ -135,11 +135,11 @@ export function itemFacts(s, game, ctx = {}) {
       const ms = Math.max(0, s.oil || 0), spare = inv.count(OIL);
       meter('oil', ms > 0 ? oilText(ms) : t('inv.v.empty'), ms / LAMP_TANK, COL.warn);
       fact('spare', spare ? t('inv.t.spare', { n: spare, h: num(spare * LAMP_TANK / 36e5, 0) }) : t('inv.t.no_spare'));
-      fact('dry', t('inv.t.lamp_fill'));
+      fact('dry', t(phone() ? 'inv.t.lamp_fill_tap' : 'inv.t.lamp_fill'));
       if (ms > 0 && ms < LAMP_TANK * 0.25) out.tags.push({ text: t('inv.tag.low_oil'), tone: 'bad' });
       act('fill_lamp', spare > 0 && ms < REFILL_BELOW, !(spare > 0) ? t('inv.why.no_oil') : ms >= REFILL_BELOW ? t('inv.why.lamp_full') : '');
     } else fact('fuel', t('inv.t.torch'));
-    fact('lit', t('inv.t.light_how', { key: keyLabel('KeyL') }));
+    fact('lit', phone() ? t('inv.t.light_how_tap') : t('inv.t.light_how', { key: keyLabel('KeyL') }));   // (on the phone: the use button, no click nor L)
     if (HAND_LIGHT[id]) fact('light', t('inv.t.hand_light', { m: HAND_LIGHT[id].range }));
     if (handLit() && inv.held === s) out.tags.push({ text: t('inv.tag.lit'), tone: 'oil' });
   } else if (id === OIL) {

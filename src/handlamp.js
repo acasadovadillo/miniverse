@@ -29,6 +29,11 @@ const OIL = 'lamp_oil', TINDER = 'tinderbox';
 export const TANK = FIRE_MS.oil_lamp, LOW_MS = 30 * 60e3;   // (a bottle's worth fills it; under half an hour left, it says so)
 export const REFILL_BELOW = TANK / 2;   // (the card's Fill: from half empty down, a bottle tops it up)
 const HOLD_S = 0.45, FLAME_R = 2.2;    // (s the click is held to set it down; m to a flame to light it at)
+// (placed lights with a real flame one can light a torch or a lamp at, while they burn: not the electric street lamp, nor
+// the lantern up on its post. An oil lamp set down is off once its oil is spent: scenes.js litFire)
+const FLAMES = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'oil_lamp']);
+// (on the phone there is no click and no L, only the use button: the words for it, as fishing.js cue)
+export const phone = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
 let litStack = null;   // (the stack in the hand that burns)
 let warned = null;     // (the stack told it has no oil: once, not every frame)
 
@@ -73,9 +78,10 @@ export class HandLamp {
     if (!s || g.mode !== 'play' || g.busy) return false;
     if (litStack === s) { this.out(s, 'handlamp.out'); return true; }
     if (g.player?.swim) { g.gather.float(t('handlamp.wet', { item: itemNoun(s.id) }), '#ffb0a0'); Audio.error(); return true; }
+    // (no flame to light it at: say so before anything is poured, so an empty lamp keeps its bottle in the pack)
+    if (!this.flame(true)) { g.gather.float(t('handlamp.no_flame', { item: itemNoun(s.id) }), '#ffb0a0'); Audio.error(); return true; }
     if (LAMPS.has(s.id) && !(s.oil > 0) && !pour(g, s)) return true;   // (empty: a bottle from the pack, or nothing)
     const how = this.flame();
-    if (!how) { g.gather.float(t('handlamp.no_flame', { item: itemNoun(s.id) }), '#ffb0a0'); Audio.error(); return true; }
     litStack = s; this.low = null;
     Audio.noiseHit(900, 0.25, 0.25);
     const left = LAMPS.has(s.id) ? t('handlamp.left', { left: oilText(s.oil) }) : '';
@@ -87,18 +93,30 @@ export class HandLamp {
     litStack = null; this.low = null;
     if (said) { g.gather?.float(t(said, { item: itemNoun(s.id) }), '#ffe0a0'); Audio.noiseHit(300, 0.2, 0.25); }
   }
-  // Where the flame comes from: a fire near ('fire'), the tinderbox ('tinder', a use of it), always in creative; or null
-  flame() {
+  // Where the flame comes from: a fire near ('fire'), the tinderbox ('tinder', a use of it), always in creative; or null.
+  // ask: only whether there is one (the tinderbox is not worn; the hint and toggle, before pouring)
+  flame(ask) {
     const g = this.game, p = g.player;
     if (g.gamemode === 'creative') return 'fire';
     if (p && this.fireNear(p, g.scene)) return 'fire';
     const i = g.inv.slots.findIndex(q => q?.id === TINDER);
     if (i < 0) return null;
-    g.gather.wearOut(i);   // (a use; the last one, and it is gone: gather.js)
+    if (!ask) g.gather.wearOut(i);   // (a use; the last one, and it is gone: gather.js)
     return 'tinder';
   }
-  // A fire, a hearth, an oven or another light burning within FLAME_R of the player (as body.js fireNear: what glows and is on)
+  // (the hint, each frame: flame(true) looked up twice a second at most, not every frame)
+  flameSoon() {
+    const now = this.game.time || 0;
+    if (!(now - (this.askAt ?? -9) < 0.5)) { this.askAt = now; this.asked = !!this.flame(true); }
+    return this.asked;
+  }
+  // A fire, a hearth, an oven or another light burning within FLAME_R of the player (as body.js fireNear: what glows and is
+  // on), a placed light with a flame that burns (FLAMES), or another player's torch or lamp alight in their hand
   fireNear(p, sc) {
+    for (const r of this.game.wildlife?.presence?.list || []) {
+      const e = r.e;
+      if (!r.me && e?.handLit && isHandLight(e.held) && Math.hypot(r.x - p.x, r.y - p.y) <= FLAME_R) return true;
+    }
     if (!sc?.contentFor) return false;
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -106,7 +124,7 @@ export class HandLamp {
       if (p.x < x0 - FLAME_R || p.x > x0 + CHUNK + FLAME_R || p.y < y0 - FLAME_R || p.y > y0 + CHUNK + FLAME_R) continue;
       const c = sc.contentFor(cx + dx, cy + dy);
       for (const list of [c.objects, c.flats]) if (list) for (const o of list) {
-        if (!o.glow || o.off || o.placed === 'street_lamp') continue;   // (an electric street lamp lights nothing)
+        if (o.off || !(o.glow || FLAMES.has(o.placed)) || o.placed === 'street_lamp') continue;   // (an electric street lamp lights nothing)
         if (Math.hypot(o.x - p.x, o.y - p.y) <= FLAME_R) return true;
       }
     }
@@ -151,7 +169,7 @@ export class HandLamp {
     L.oil = Math.max(0, (L.oil || 0) - dt * 1000);
     if (L.oil <= 0) {
       this.out(L, null);
-      hud.toast(t(g.inv.count(OIL) > 0 ? 'handlamp.dry_refill' : 'handlamp.dry', { item: itemNoun(L.id) }), 'warn');
+      hud.toast(t(g.inv.count(OIL) > 0 ? (phone() ? 'handlamp.dry_refill_tap' : 'handlamp.dry_refill') : 'handlamp.dry', { item: itemNoun(L.id) }), 'warn');
       Audio.noiseHit(300, 0.2, 0.25);
     } else if (L.oil < LOW_MS && this.low !== L) { this.low = L; hud.toast(t('handlamp.low', { item: itemNoun(L.id), left: oilText(L.oil) }), 'warn'); }
   }
@@ -165,7 +183,7 @@ export class HandLamp {
     const act = litStack === s ? (lamp ? t('handlamp.do.out_oil', { item: it, left: oilText(oil) }) : t('handlamp.do.out', { item: it }))
       : !lamp ? t('handlamp.do.light', { item: it })
       : oil > 0 ? t('handlamp.do.light_oil', { item: it, left: oilText(oil) })
-      : g.inv.count(OIL) > 0 ? t('handlamp.do.fill', { item: it }) : t('handlamp.do.empty', { item: it });
+      : g.inv.count(OIL) > 0 ? t(this.flameSoon() ? 'handlamp.do.fill' : 'handlamp.do.fill_noflame', { item: it }) : t('handlamp.do.empty', { item: it });
     return t('handlamp.do.hold', { act });
   }
 }
