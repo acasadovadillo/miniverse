@@ -73,7 +73,7 @@ export class Missions {
     this.clear();
   }
   clear() {
-    this.paid = {}; this.history = []; this.left = []; this.mine = {}; this.opened = null; this.unlockT = 3;   // (mine: job → what this game already did of it, once: { box, opened, day }; opened: the kinds told open, unlocks)
+    this.paid = {}; this.history = []; this.left = []; this.mine = {}; this.opened = null; this.shut = new Set(); this.unlockT = 3;   // (mine: job → what this game already did of it, once: { box, opened, day }; opened: the kinds told open, unlocks; shut: those seen closed to you since the game was loaded)
     this.seen = new Map();     // (here) job → its stage last told
     this.lastSeen = new Map(); // (whoever decides) player → game time they were last here
     this.sayT = -Infinity; this.lineNow = ''; this.slow = 0; this.told = new Set(); this.wait = false; this.v = 0;
@@ -223,14 +223,16 @@ export class Missions {
     g.barrow.claim('job', k, c, v => { this.wait = false; this.v++; done?.(v ? !!v.ok : false, v || {}); });
     return undefined;
   }
-  // Could you take that job now? null, or why not: 'taken', 'busy', 'week', 'hearts', 'rep'
+  // Could you take that job now? null, or why not: 'hearts', 'rep' (first: who you are is the real reason, locked), 'busy',
+  // 'taken', the kind's own, 'week'
   why(kind) {
     const g = this.game, K = KINDS[kind], at = this.list.get('@');
+    { const lk = this.locked(kind); if (lk) return lk; }
     if (this.active) return 'busy';
     if (this.running().some(j => j.kind === kind)) return 'taken';
     { const why = K.why?.(g); if (why) return why; }   // (a kind's own: the wedding's 'nopair', 'once')
     if (at?.week?.[kind] === this.period(kind) || at?.fail?.[kind] === Math.floor(now() / DAY)) return K.every ? 'soon' : K.daily ? 'today' : 'week';
-    return this.locked(kind);
+    return null;
   }
   // Is that kind still closed to you for who you are: 'hearts' (its giver does not know you well enough), 'rep' (the village
   // does not trust you yet) or null. A one-day job asks little (its own hearts, 0 or 1, and not being distrusted: rep); the big
@@ -243,18 +245,24 @@ export class Missions {
     if (g.rep?.counts && g.rep.index < levelIndex(K.rep || 'known')) return 'rep';
     return null;
   }
-  // (every few seconds) A kind that has just opened to you: its giver says so once (the kinds told, kept in the save; a game
-  // with none kept yet takes what is open now without a word)
+  // (every few seconds) A kind that has just opened to you because its giver or the village came to know you (seen locked,
+  // and now not): its giver says so once. The kinds told are kept in the save; one that opens for another reason (the wedding,
+  // once you have a partner: hidden), or was open when the game was loaded, is put down without a word. One its own why still
+  // refuses (too late in the day) waits
   unlocks() {
     const g = this.game;
     if (!ON || !g.player || !g.neighbors || g.gamemode === 'creative') return;
-    const quiet = !this.opened;
+    if (this.active) return;   // (on a job now: told when it is over)
     this.opened ||= [];
-    if (!quiet && this.active) return;   // (on a job now: told when it is over)
     for (const kind of Object.keys(KINDS)) {
-      if (this.opened.includes(kind) || KINDS[kind].hidden?.(g) || this.locked(kind)) continue;
+      if (this.opened.includes(kind)) continue;
+      const K = KINDS[kind];
+      if (this.locked(kind)) { this.shut.add(kind); continue; }
+      const hidden = !!K.hidden?.(g);
+      if (!hidden && K.why?.(g)) continue;
       this.opened = [...this.opened, kind];
-      if (!quiet) { const P = PEOPLE[KINDS[kind].giver]; hud.toast(t('job.unlocked', { name: P.name, sex: sexOf(KINDS[kind].giver), job: t(has(`job.${kind}.about`) ? `job.${kind}.about` : `job.${kind}.title`) }), 'social'); }
+      if (!hidden && this.shut.has(kind)) hud.toast(t('job.unlocked', { name: PEOPLE[K.giver].name, sex: sexOf(K.giver), job: t(has(`job.${kind}.about`) ? `job.${kind}.about` : `job.${kind}.title`) }), 'social');
+      this.shut.delete(kind);
       g.onSave?.();
     }
   }
@@ -272,7 +280,7 @@ export class Missions {
     const g = this.game;
     for (;;) {
       // (only what you may take, or may once you are known: those are one line, not a poster each)
-      const all = this.posters(), L = all.filter(p => p.join || (p.why !== 'hearts' && p.why !== 'rep')).slice(0, 8), more = all.length - L.length;
+      const all = this.posters(), open = all.filter(p => p.join || !this.locked(p.kind)), L = open.slice(0, 8), more = all.length - open.length;
       const opts = L.map(p => t(p.join ? 'job.row_join' : p.why ? 'job.row_no' : KINDS[p.kind].payText ? 'job.row_text' : 'job.row', { pay: KINDS[p.kind].payText?.() || '', job: this.title(p.kind), giver: PEOPLE[KINDS[p.kind].giver].name, n: KINDS[p.kind].pay, name: p.join?.nm || '', why: p.why ? t(`job.why.${p.why}`, { name: PEOPLE[KINDS[p.kind].giver].name }) : '' }));
       const i = await hud.ask(t('job.board'), more ? `${t('job.board.ask')}\n${t('job.board.more', { n: more })}` : t('job.board.ask'), [...opts, t('common.close')]);
       if (!(i >= 0 && i < L.length)) return;
@@ -392,14 +400,22 @@ export class Missions {
   }
   interact(p, sc) {
     if (sc !== this.world || !this.on) return null;
-    for (const K of Object.values(KINDS)) { const a = K.interact?.(this.game, p); if (a) return a; }
-    return null;
+    for (const K of Object.values(KINDS)) { if (K.spot) continue; const a = K.interact?.(this.game, p); if (a) return a; }
+    // (at a job's door: the door at hand kept, atSpot)
+    return this.atSpot(p, sc, () => { const d = sc.doorNear?.(p.x, p.y); return d ? this.game.doorAction(d) : null; });
   }
-  // (game.js, with a mouse aiming at nothing) The job's door you stand at: the mail's, the errand's, the parcel's, the fish
-  // (each kind with a spot), so E does it as without a cursor
-  atSpot(p, sc) {
-    if (sc !== this.world || !this.on || !this.list.size) return null;
-    for (const K of SPOTS) { const a = K.interact(this.game, p); if (a) return a; }
+  // The job's door you stand at, on the ground (the mail's, the errand's, the parcel's, the fish: each kind with a spot) and what
+  // E does there: game.js, with a mouse aiming at that door or at nothing, and interact without one. door () → the door's own
+  // action, or null: the door stays usable. What can be done there takes E and leaves the door on X; what cannot yet (short:
+  // the fish not caught yet) gives way to the door
+  atSpot(p, sc, door) {
+    if (sc !== this.world || !this.on || !this.list.size || sc.upstairs?.(p.x, p.y, p.z)) return null;
+    for (const K of SPOTS) {
+      const a = K.interact(this.game, p);
+      if (!a) continue;
+      const d = door?.();
+      return !d ? a : a.short ? d : a.alt ? a : { ...a, alt: d };
+    }
     return null;
   }
   // (game.js placedAction) E on a wedding arch; (live.js 'wed') a proposal and its answer; (neighbors.js) a wedding's guests

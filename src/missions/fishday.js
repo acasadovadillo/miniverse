@@ -14,7 +14,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const WAGE = 60, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 3, SPOT = [0.75, 2.3];   // (SPOT: the box the cursor aims at on the door)
+export const WAGE = 60, FISH_N = 4, FROM_H = 5, LAST_H = 17, END_H = 20, GIVE_R = 3;
 const r2 = v => Math.round(v * 100) / 100;
 const good = s => isFish(s.id) && plain(s) && stateOf(s) !== 'rotten';
 function have(g) { let n = 0; for (const s of g.inv.slots) if (s && good(s)) n += s.n; return n; }
@@ -67,12 +67,10 @@ export const fishday = {
     const d = j.data.door;
     return Math.hypot(dxOf(d[0], p.x), d[1] - p.y) <= GIVE_R ? d : null;
   },
-  // (with a mouse) The door aimed at: a box round its doorway, over the door's own, so E hands the fish over there
-  aimables(g, p, box) { const d = this.spot(g, p); return d ? [{ kind: 'sys', e: null, box: box(d[0], d[1], SPOT[0], SPOT[0], 0, SPOT[1]), act: () => this.interact(g, p) }] : null; },
   interact(g, p) {
     if (!this.spot(g, p)) return null;
     const j = g.missions.active, need = j.data.n - (j.data.got | 0), n = Math.min(have(g), need);
-    if (n <= 0) return { text: t('job.fishday.short', { n: need }), run: () => Audio.error() };
+    if (n <= 0) return { text: t('job.fishday.short', { n: need }), run: () => Audio.error(), short: true };
     return { text: t('job.fishday.give', { n }), run: () => g.missions.event('give', { n }, (ok, extra) => {
       if (!ok) { Audio.error(); return; }
       const worth = takeFish(g, Math.min(n, (extra?.took | 0) || n));

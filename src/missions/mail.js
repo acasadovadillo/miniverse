@@ -11,7 +11,7 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t } from '../i18n.js';
 
-export const PAY = 90, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 3, SPOT = [0.75, 2.3];   // (SPOT: the box the cursor aims at on a door waiting, half its side and its height)
+export const PAY = 90, LETTERS = 4, WINDOW = 20 * 6e4, POST_R = 3;
 const DOORS = ['door_rosa', 'door_bruno', 'tavern_door', 'shop_front', 'chapel_door', 'door_law', 'door_dani', 'door_clinic'];
 const r2 = v => Math.round(v * 100) / 100;
 const placeOf = node => t(`job.mail.place.${node}`);
@@ -48,11 +48,6 @@ export const mail = {
     if (j?.kind !== 'mail' || j.done || !p) return -1;
     for (const k of j.data.left) if (near(p, j.data.doors[k])) return k;
     return -1;
-  },
-  // (with a mouse) That door is aimed at: a box round its doorway, over the door's own, so E leaves the letter there
-  aimables(g, p, box) {
-    const i = this.spot(g, p), d = i >= 0 && g.missions.active.data.doors[i];
-    return d ? [{ kind: 'sys', e: null, box: box(d[1], d[2], SPOT[0], SPOT[0], 0, SPOT[1]), act: () => this.interact(g, p) }] : null;
   },
   // E at a door still waiting for its letter: leave it
   interact(g, p) {

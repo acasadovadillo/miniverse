@@ -825,9 +825,12 @@ export class Game {
     }
     // Con ratón, solo lo que se apunta con el cursor (a AIM_REACH casillas como mucho). Riding with nothing aimed: get off,
     // and X the saddlebags (horse.js action; anything aimed wins, as for every prompt)
-    // (nothing aimed, at the door of a job: what the job does there, as without a cursor; the door itself is aimed through
-    // the job's own box, missions.js aimables)
-    if (this.mouse) { const aim = this.aimed(); return aim ? this.actionFor(aim) : this.missions.atSpot(p, sc) || (p.mount ? this.horse.action() : this.horselead.action()); }
+    // (at the door of a job, aiming at that door or at nothing: what the job does there, the door kept on X; missions.js atSpot)
+    if (this.mouse) {
+      const aim = this.aimed();
+      if (!aim || aim.kind === 'door') { const j = this.missions.atSpot(p, sc, aim && (() => this.actionFor(aim))); if (j) return j; }
+      return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
+    }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
