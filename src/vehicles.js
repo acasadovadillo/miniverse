@@ -687,6 +687,7 @@ export class Vehicles {
     if (p.mount || p.boat || p.aboard || p.swim || p.down || g.barrow?.pushing || g.cart?.rec) return t('vehicle.cant');
     if (g.carry?.held) return t('carry.hands_full');
     { const why = g.garage?.lockedFor(e.rec); if (why) return why; }   // (shut in somebody else's garage: garage.js)
+    { const why = g.workshop?.lockedUp(id); if (why) return why; }   // (up on a car lift: workshop.js)
     return this.cantSit(id, seat);
   }
   // Why this player may not sit in that seat of it, getting in or moving over ('' if they may): somebody else there, or the
@@ -1066,8 +1067,10 @@ export class Vehicles {
     return e ? this.parkedPose(id, e.rec) : null;
   }
   // A parked one on its ground: its height and tilt from the ground under its four wheels (looked up once per place)
+  // (up on a car lift, workshop.js raised: level, its lift's floor and as far up as the lift has it)
   parkedPose(id, rec) {
-    const sig = `${rec.x},${rec.y},${rec.a}`, c = this.parked.get(id);
+    const sig = `${rec.x},${rec.y},${rec.a}`, c = this.parked.get(id), up = this.game.workshop?.raised(id);
+    if (up) return { x: rec.x, y: rec.y, a: rec.a, h: up.floor + up.dh, yaw: rec.a, pitch: 0, roll: 0, v: 0, steer: 0 };
     if (c?.sig === sig) return { x: rec.x, y: rec.y, a: rec.a, h: c.h, yaw: rec.a, pitch: c.pitch, roll: c.roll, v: 0, steer: 0 };
     const w = this.game.world, S = specOf(rec.k), a = rec.a || 0, fx = Math.sin(a), fy = Math.cos(a), ux = Math.cos(a), uy = -Math.sin(a);
     const H = (lx, lz) => w.surfaceAt(rec.x + ux * lx + fx * lz, rec.y + uy * lx + fy * lz);
@@ -1079,12 +1082,13 @@ export class Vehicles {
   }
   // The walls they are for whoever walks (scenes.js collidersNear): a turned box each, the ones near this player
   walls() {
-    const g = this.game, w = g.world, p = g.player, out = this.colliders;
+    const g = this.game, w = g.world, p = g.player, out = this.colliders, W = g.workshop;
     out.length = 0;
     if (!p || this.off) { w.vehicleColliders = out; return; }
     for (const { id, rec } of this.list) {
       const P = this.shown.get(id) || (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) < COLLIDE_NEAR ? this.parkedPose(id, rec) : null);
       if (!P || Math.hypot(dxOf(P.x, p.x), P.y - p.y) > COLLIDE_NEAR) continue;
+      if (W?.overHead(id)) continue;   // (up on a car lift over one's head: walked under, workshop.js)
       const S = specOf(rec.k), [x, y] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]), B = obb(nearX(x, p.x), y, S.foot[0], S.foot[1], P.yaw);
       out.push({ ...bounds(B), obb: B, vehicle: id });
     }
@@ -1326,7 +1330,9 @@ export class Vehicles {
     for (const { id, rec } of this.list) {
       if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
-      const ds = this.doors(P, rec.k), S = specOf(rec.k);
+      const ds = this.doors(P, rec.k), S = specOf(rec.k), up = this.game.workshop?.raised(id);
+      // (up on a car lift: its body where it is, and E at it the work under it, workshop.js; no door, bonnet nor boot reached)
+      if (up) { const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]); out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: up.dh + 0.15, y1: up.dh + (S.height || 1.6) }, act: () => this.game.workshop.raisedAction(id) }); continue; }
       for (const d of ds) if (this.doorSeats(rec.k, d.door).length) out.push({ kind: 'sys', e: null, box: box(nearX(d.x, p.x), d.y, 0.45, 0.45, 0.3, 1.9), act: () => this.doorAction(id, this.doorAimed(P, rec.k, d.door)) });
       // (its tailgate: the boot's lid; its bonnet: opened, or with the hammer in hand the repair; a can of diesel: its filler cap)
       const tl = ds[TAIL];
@@ -1368,12 +1374,14 @@ export class Vehicles {
     return best === null ? null : this.doorAction(id, best);
   }
   // Without a mouse: the nearest door within reach
+  // (at a car lift's controls, or by one up on it, not its doors: workshop.js interact, after this)
   interact(p, sc) {
     if (this.off || this.seat || sc !== this.game.world || !p) return null;
     let best = null, bd = DOOR_REACH;
-    const tool = this.handTool(), tyre = this.tyreInHand(tool);
+    const tool = this.handTool(), tyre = this.tyreInHand(tool), W = this.game.workshop;
+    if (W?.controlHere(p)) return null;
     for (const { id, rec } of this.list) {
-      if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8) continue;
+      if (Math.hypot(dxOf(rec.x, p.x), rec.y - p.y) > 8 || W?.raised(id)) continue;
       const P = this.shown.get(id) || this.parkedPose(id, rec);
       for (const d of this.doors(P, rec.k)) { const dd = Math.hypot(dxOf(d.x, p.x), d.y - p.y); if (dd < bd && (this.doorSeats(rec.k, d.door).length || d.door === TAIL)) { bd = dd; best = [id, d.door]; } }
       if (tyre) for (let i = 0; i < 4; i++) { if (!flatAt(rec, i)) continue; const s = this.wheelSpot(P, rec.k, i), dd = Math.hypot(dxOf(s.x, p.x), s.y - p.y); if (dd < bd) { bd = dd; best = [id, 'wheel', i]; } }
@@ -1387,6 +1395,7 @@ export class Vehicles {
     if (!S) return '';
     if (S.seat !== 0) return { text: t('vehicle.get_out'), key: 'F', key2: 'Shift', text2: t('vehicle.switch_seat'), key3: 'G', text3: t(S.seat <= 1 ? 'vehicle.glovebox' : 'vehicle.boot') };   // (G: what is in reach of this seat, carbox.js)
     if (!D?.ok) return { text: t('vehicle.starting'), key: '' };
+    { const L = this.game.workshop?.driveHint(D.cur); if (L) return { text: L, key: '', key2: 'F', text2: t('vehicle.get_out') }; }   // (driving onto a car lift: where to go, workshop.js)
     const off = !D.running && !this.ign.busy && D.fuel > 0;   // (stopped: K starts it, as the first W does)
     if (!DASH_OFF) return off ? { text: t('vehicle.get_out'), key: 'F', key2: 'K', text2: t('vehicle.start') } : { text: t('vehicle.get_out'), key: 'F', ...this.lights.hint() };   // (the speed and the fuel: on the dashboard; at night, L)
     const kmh = Math.round(Math.abs(D.v) * 3.6), l = Math.round(D.fuel / 100);

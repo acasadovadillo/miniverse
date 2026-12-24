@@ -38,6 +38,7 @@ import { GutView } from './gut3d.js';
 import { LooseBigView } from './loosebig3d.js';
 import { WreckView } from './wreck3d.js';
 import { ShedView } from './sheds3d.js';
+import { LiftView } from './lift3d.js';
 import { KillView } from './kill3d.js';
 import { LandTint } from './landtint3d.js';
 import { Tracks3D } from './tracks3d.js';
@@ -255,6 +256,7 @@ export class View3D {
     this.looseBig = new LooseBigView(this);   // (a log or a sack on its way down a slope: src/loosebig.js)
     this.wrecks = new WreckView(this);   // (rubble, and the planks off a fence a vehicle broke: src/wreck.js)
     this.sheds = new ShedView(this);   // (the cast antlers of spring: huntcode.js)
+    this.lifts = new LiftView(this);   // (the car lifts' carriages and arms, at their height: workshop.js)
     this.kills = new KillView(this);   // (the wolves' kill sites: predators.js)
     this.landTint = new LandTint(this);   // (the village's land on the ground, with B or a shovel in hand: landtint3d.js)
     this.law3d = new LawView(this);   // (the posters on the village's board)
@@ -1113,6 +1115,7 @@ export class View3D {
     this.looseBig.frame(game, scene);
     this.wrecks.update(game, scene);
     this.sheds.update(game, scene);
+    this.lifts.update(game, scene);
     this.kills.update(game, scene);
     this.landTint.update(game, scene);
     this.tracks3d.update(game, scene);

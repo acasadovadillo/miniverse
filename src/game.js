@@ -141,7 +141,7 @@ import { BULKY, BARROW, SACK, bagOK } from './carry-items.js';
 import { Barrow } from './barrow.js';
 import { Vehicles } from './vehicles.js';
 import { FuelPump, isPump } from './fuelpump.js';
-import { Workshop, BENCH_ID } from './workshop.js';
+import { Workshop, BENCH_ID, LIFT_ID } from './workshop.js';
 import { Garage } from './garage.js';
 import { SPEC } from './drive.js';
 import { Cart } from './cart.js';
@@ -1056,6 +1056,7 @@ export class Game {
     if (isPump(o.placed)) return this.fuelPump.action(o, o.fixed ? null : pick);   // (the village's one and those built: fuelpump.js)
     if (o.placed === 'carport') { const a = this.garage.action(o, pick); if (a) return a; }   // (its door, E: garage.js)
     if (o.placed === BENCH_ID && !this.workshop.off && sc === this.world) return this.workshop.benchAction(o, pick);   // (the mechanic for the car on the lift: workshop.js)
+    if (o.placed === LIFT_ID && !this.workshop.off && sc === this.world) return this.workshop.liftAction(o, pick);   // (its controls: E held up, X held down; workshop.js)
     if (o.placed === COUNTER_ID && this.firearms.on && sc === this.world) return this.firearms.counterAction(o, pick);   // (Bruno's guns, with the weapons licence: firearms.js)
     if (o.placed === CLOTHES_COUNTER) { const a = clothesAction(this, o, pick); if (a) return a; }   // (the clothes shop and its fitting: clothesshop.js)
     if (o.placed === 'encimera' && o.fixed) { const a = bakeryAction(this, o, pick); if (a) return a; }   // (Tomasa's counter: bakery.js)

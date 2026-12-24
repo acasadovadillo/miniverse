@@ -7,7 +7,8 @@ import { installKeymap } from './keymap.js';
 // dive: Shift held (swimming, it dives: entities.js diveStep; down is S, backwards, and has nothing to do with it)
 // run: W held after a second tap (jog, or sprint with sprint too). sprint: W held after a third tap. See pressW and gaitOf.
 // mapFast: on the map, Shift held (it moves faster; its own key, so it never leaves a jog behind when the map closes)
-export const keys = { up: false, down: false, left: false, right: false, run: false, sprint: false, use: false, space: false, dive: false, mapFast: false };
+// (holdE, holdX: E and X held down on foot, for what acts as long as they are, the car lift's controls: workshop.js)
+export const keys = { up: false, down: false, left: false, right: false, run: false, sprint: false, use: false, space: false, dive: false, mapFast: false, holdE: false, holdX: false };
 const handlers = { chat: () => false, use: () => {}, jump: () => {}, interact: () => {}, pause: () => {}, map: () => {}, bag: () => {}, craft: () => {}, build: () => {}, rotate: () => {}, erase: () => {}, select: () => {}, cycle: () => {}, enabled: () => false };
 // Greeting (social.js): Y, or right click on a person; a tap greets, held it provokes
 export const SOCIAL_KEY = 'KeyY', SOCIAL_BUTTON = 2;
@@ -264,6 +265,8 @@ export function initInput(h) {
     if (/^Digit[1-9]$/.test(e.code)) handlers.select(+e.code.slice(5) - 1);
     if (e.code === 'KeyR' && !e.repeat) handlers.rotate(e.shiftKey ? -1 : 1);   // (lo libre gira mientras se mantiene)
     if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); if (handlers.sizing?.()) handlers.size?.(); else if (!CAM.arch) CAM.first = !CAM.first; }   // (first or third person; a rug or a big table in the hand: its size)
+    if (e.code === 'KeyX') keys.holdX = true;
+    if (e.code === 'KeyE') keys.holdE = true;
     if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) handlers.erase();
     if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // saltar (con un diálogo abierto, seguir)
     if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.touch = !e.isTrusted; FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(!e.isTrusted); }
@@ -279,7 +282,8 @@ export function initInput(h) {
     if (e.code === 'KeyQ') handlers.dropEnd?.();   // (held: thrown, game.js tossRelease)
     if (isCtrl(e.code)) CTRL.release(evTime(e));
     if (isAlt(e.code)) handlers.gestures?.(false);
-    if (e.code === 'KeyE') { CAR_E.release(evTime(e)); FOOT_E.release(evTime(e)); }
+    if (e.code === 'KeyE') { keys.holdE = false; CAR_E.release(evTime(e)); FOOT_E.release(evTime(e)); }
+    if (e.code === 'KeyX') keys.holdX = false;
     if ((CAR_KEYS.has(e.code) || isDigit(e.code)) && handlers.seated?.()) handlers.carKey?.(e.code, false, evTime(e));
     if (e.code === 'KeyW') releaseW(evTime(e));
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
