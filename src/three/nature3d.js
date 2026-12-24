@@ -165,6 +165,22 @@ export const LEAF_LIGHT = `#if NUM_DIR_LIGHTS > 0
       reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.12, 1.16, 0.6) * (0.34 * lfB + 0.6 * lfV * lfV * lfV * lfV) * 0.3183;
       reflectedLight.directSpecular *= 0.1; }
   #endif`;
+// The leaves, the boughs and the needles round the camera melt away (the user, 2026-12-24: the camera went inside a tree):
+// what is nearer the lens than CAM_FADE[1] m is drawn on fewer and fewer pixels (DITHER, the same screen pattern as the blocks'
+// fade), none nearer than CAM_FADE[0]. Only on the cards, which already leave pixels unpainted (alphaTest): the solid ones keep
+// the graphics card's early depth test
+const CAM_FADE = [0.45, 1.4];
+function camFade(m) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    before?.(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCamD;').replace('#include <project_vertex>', '#include <project_vertex>\n  vCamD = length(mvPosition.xyz);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCamD;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n  if (vCamD < ${CAM_FADE[1].toFixed(2)} && ${DITHER} >= smoothstep(${CAM_FADE[0].toFixed(2)}, ${CAM_FADE[1].toFixed(2)}, vCamD)) discard;`);
+  };
+  const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + ':cf';
+  return m;
+}
 // Las tarjetas de hojas se ven por las dos caras con la luz de la de fuera (si no, las de espaldas salen negras)
 function oneSided(m) {
   const before = m.onBeforeCompile;
@@ -308,12 +324,12 @@ const mats = () => (MATS ||= {
   solid: mat({ roughness: 0.6 }), rock: mat({ flatShading: true, roughness: 0.9 }), cactus: mat({ color: '#56704c', roughness: 0.7, flatShading: true }),
   palmTrunk: mat({ color: '#8f7a5c', roughness: 0.9 }), dry: mat({ color: '#7f6a4c', roughness: 1 }),
   snow: mat({ color: '#dfe4e6', roughness: 0.85 }),
-  card: oneSided(sway(mat({ map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.035, 0.7)),
-  cardS: oneSided(sway(mat({ map: leafAtlas('fina'), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8)),
-  strand: oneSided(sway(mat({ map: leafAtlas('sauce'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true)),
-  bough: VEG ? oneSided(sway(mat({ map: firAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true)) : null,   // (the same program as the willow's strand)
-  needle: VEG ? oneSided(sway(mat({ map: needleAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8)) : null,   // (the same program as cardS)
-  strandB: oneSided(sway(mat({ map: leafAtlas('ramillas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, vertexColors: true }), 0.035, 0.6, true)),
+  card: camFade(oneSided(sway(mat({ map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.035, 0.7))),
+  cardS: camFade(oneSided(sway(mat({ map: leafAtlas('fina'), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8))),
+  strand: camFade(oneSided(sway(mat({ map: leafAtlas('sauce'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true))),
+  bough: VEG ? camFade(oneSided(sway(mat({ map: firAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), 0.035, 0.6, true))) : null,   // (the same program as the willow's strand)
+  needle: VEG ? camFade(oneSided(sway(mat({ map: needleAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), 0.03, 0.8))) : null,   // (the same program as cardS)
+  strandB: camFade(oneSided(sway(mat({ map: leafAtlas('ramillas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, vertexColors: true }), 0.035, 0.6, true))),
   tier: sway(mat({ roughness: 0.95, side: THREE.DoubleSide, shadowSide: THREE.BackSide, flatShading: true }), 0.02, 0.6),
   rock2: matSurf({ map: rockFace(), flatShading: true, roughness: 0.92 }),
   frond2: sway(mat({ color: '#ffffff', side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85 }), 0.05, 1.2),
@@ -795,11 +811,15 @@ function bush2(o, season, push, x, z, y, r, rot, h) {
     const ci = i % clumps.length, [cx, cY, cz, cr] = clumps[ci], u = r(200 + i) * 1.5 - 0.5, f = r(300 + i) * Math.PI * 2, sq = Math.sqrt(1 - u * u);
     dv.set(sq * Math.cos(f), u, sq * Math.sin(f)); qa.setFromUnitVectors(ZV, dv); qb.setFromAxisAngle(ZV, r(500 + i) * 6.28); qa.multiply(qb); euler.setFromQuaternion(qa);
     const depth = r(400 + i), dist = cr * (0.45 + depth * 0.5), sz = cr * (0.95 + r(600 + i) * 0.45), light = (0.92 + 0.36 * depth) * (0.9 + 0.2 * (u + 0.5) / 1.5) * (1.02 + r(800 + i) * 0.18);
-    push('cardS', { p: [cx + dv.x * dist, Math.max(y + 0.08, cY + dv.y * dist * 0.85), cz + dv.z * dist], s: [sz, sz, sz], r: [euler.x, euler.y, euler.z], c: leafC(r(700 + i) < 0.75 ? cc[ci] : pickW(P, r(750 + i)), light, tint) });
+    // (in winter the snow lies on the leaves that face up, as on the Aleppo pine's needles: most of the top of each clump white)
+    const white = season === 3 && u > 0.5 && i % 3 !== 0;
+    push('cardS', { p: [cx + dv.x * dist, Math.max(y + 0.08, cY + dv.y * dist * 0.85), cz + dv.z * dist], s: [sz, sz, sz], r: [euler.x, euler.y, euler.z], c: white ? SNOW_C : leafC(r(700 + i) < 0.75 ? cc[ci] : pickW(P, r(750 + i)), light, tint) });
   }
   if (season === 1 && h < 0.5) for (let i = 0; i < 12; i++) { const a = r(60 + i) * 6.28, d = (0.3 + r(90 + i) * 0.1) * k; push('apple', { p: [x + Math.cos(a) * d, y + (0.3 + r(80 + i) * 0.45) * k, z + Math.sin(a) * d], s: 0.03, c: '#2e2e6a' }); }
   if (season === 0 && h > 0.5) for (let i = 0; i < 14; i++) { const a = r(60 + i) * 6.28, d = (0.32 + r(90 + i) * 0.1) * k; push('bloom', { p: [x + Math.cos(a) * d, y + (0.32 + r(80 + i) * 0.5) * k, z + Math.sin(a) * d], s: 0.04, c: ['#e87aa0', '#f0d84a', '#f4f0e8', '#a888e8'][i % 4] }); }
-  if (season === 3) push('snow', { p: [x, y + 0.85 * k, z], s: [0.4 * k, 0.08, 0.4 * k] });
+  // (and a cushion of it on each clump, sunk into its leaves: the user, 2026-12-24, «discos planos de nieve flotando encima de los
+  // arbustos, separados del arbusto»: there was one flat disc over the whole bush, above its leaves)
+  if (season === 3) clumps.forEach(([cx, cY, cz, cr], i) => push('snow', { p: [cx, cY + cr * 0.48, cz], s: [cr * 0.6, cr * 0.24, cr * 0.6], r: [0, rot + i, 0] }));
 }
 // Roca y peñasco: rocas de caras irregulares, medio enterradas, con la textura de la piedra; los peñascos, con otra al lado
 // y las vetas de mineral asomando

@@ -7,7 +7,7 @@
 // at its middle is RISE m or more, never on a road, nor near something built, a place or a hamlet (their flattened ground:
 // scenes.js padDist), and only out past the land the save had already seen when dells came (r: the farthest explored
 // chunk from the village, plus SEEN_M; a new game, past FREE_R). So an old save looks the same wherever its player has been.
-// A dell scales the hill down (h × (1 - k), k up to 0.92 at its floor): it never goes under 0, so it never makes water nor
+// A dell scales the hill down (h × (1 - k), k up to 0.92 at its floor, and no deeper than its banks allow: depthCap): it never goes under 0, so it never makes water nor
 // touches a shore, a river or the sea (the world's water comes from the climate: wetness).
 // Ponds (ROADMAP «Depresiones»): half of the sinkholes, and some wide dells with a floor deep enough (DEEP m), hold a small
 // still pond at the bottom, where the climate there is neither desert nor frozen: its water stands flat a little above the
@@ -49,6 +49,12 @@ export const CELL = 128;          // m a side of the grid of dells (the planet's
 const EDGE = 28;                  // a dell's middle stays this far into its cell, so it never reaches the next one
 const CHANCE = 0.55;              // cells with a dell (if the land lets it)
 const DIP_M = 9;                  // m of the hill a dell takes away at most (its k of them)
+// Its banks: the floor (FLOOR of the radius) and the side up to the rim (a smoothstep), never steeper than SLOPE (rise per m)
+// across the oval's narrow way, so the deepest a dell goes is also bound by its size (depthCap). The user, 2026-12-24: «pozos
+// profundos en mitad de los campos, con paredes verticales»: a sinkhole of 8 m took 8 m of the hill, walls of some 75°. Now a
+// sinkhole is a bowl (a doline: 35° at most, 1.5 to 3 m deep), a wide dell a gentle hollow (24°)
+const FLOOR = { sink: 0.2, soft: 0.3 }, SLOPE = { sink: 0.7, soft: 0.45 };
+const depthCap = (R, soft) => (soft ? SLOPE.soft * (1 - FLOOR.soft) : SLOPE.sink * (1 - FLOOR.sink)) * R / 1.5;   // (a smoothstep is 1.5 times its mean slope at its steepest)
 const RISE = 1.2;                 // m of hill at its middle, at least (lower, a dell would not show)
 const FREE_R = 160;               // m round the village with no dells in a new game
 const SEEN_M = 192;               // m past the farthest explored chunk of an old save (what was seen from there too)
@@ -69,6 +75,7 @@ const PUDDLE_M = [0.35, 0.8];     // m of water over the lowest of the floor (th
 const FREEBOARD = 0.5;            // m from the water up to the lowest of the rim, at least
 const MIN_POND = 0.2;             // m of water at its deepest, at least (less: no pond)
 const WET_M = 0.15, DRY_M = 0.25; // m a pond's level rises at most over the one it was decided at, and falls at most under it
+const BANK_M = 0.15;              // m over its highest water where nothing grows yet (hides)
 const LEFT_M = 0.12;              // m of water left at its deepest in the worst drought (or it would be gone)
 const PAST = 24, EASE = 0.9;      // days of weather looked back at, and how much of their change is left a day later (springs, seepage)
 // m a day of each kind of weather brings (its slopes drain to it; half from the morning's, half from the afternoon's)
@@ -89,9 +96,9 @@ export function reliefAt(game, x, y) {
 function dip(d, x, y, h) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, q = Math.sqrt(u * u + v * v) / d.R;
   if (q >= 1) return h;
-  // (a wide dell: a broad floor and long gentle sides; a sinkhole: a small floor and steep sides)
-  const p = d.soft ? smoothstep(1, 0.3, q) : smoothstep(1, 0.6, q);
-  return h - Math.min(h, DIP_M) * d.k * p;   // (on the mountains, where h is hundreds of metres: a hollow, not a pit down to the sea)
+  // (a wide dell: a broad floor and long gentle sides; a sinkhole: a bowl with a small floor, steeper)
+  const p = smoothstep(1, d.soft ? FLOOR.soft : FLOOR.sink, q);
+  return h - Math.min(h * d.k, d.D) * p;   // (D: its depth, DIP_M × k at most and no more than its banks allow; never under the sea)
 }
 // May a new cell be decided now? (o: a layer's { frame, t0, spent }) The first of a frame always; then while the cells decided
 // in it have taken less than BUDGET ms. A new frame by game.frameNo, or 100 ms on (when nothing is drawn, frameNo stays still)
@@ -277,7 +284,7 @@ export class Dells {
     this.pfKey = -1;              // (the player's cell when all round it were decided: update)
     this.lx = 0; this.ly = 0; this.lv = -1; this.ld = NONE;   // (the last cell asked and its dell, while v is lv: padTo asks the same cell many times)
     this.told = []; this.toldV = 0;   // (the holes broken in the ponds' ice, by anybody: { x, y, day }, the newest last; toldV goes up with each: breakIce, heardIce)
-    this.layer = { add: () => {}, padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
+    this.layer = { add: () => {}, hides: o => this.hides(o), padTo: (x, y, h) => this.padTo(x, y, h), padNear: (x0, y0, x1, y1) => this.near(x0, y0, x1, y1), padSig: (x0, y0, x1, y1) => this.sig(x0, y0, x1, y1) };
   }
   get world() { return this.game.world; }
   get on() { return ON && this.ok && this.rel !== null; }
@@ -429,14 +436,14 @@ export class Dells {
       if (w.padDist(x, y) < 7) return { off: true, x, y, R, e, v: 0 };
       for (const f of RINGS_MAKE) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return { off: true, x, y, R, e, v: 0 };
     }
-    const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, pond: null };
+    const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, D: Math.min(DIP_M * k, depthCap(R, !sink)), pond: null };
     if (distOf(x, y, CENTER.x, CENTER.y) - L >= this.pr) d.pond = this.pondFor(d, wi, iy, sd, gen);
     return d;
   }
   // A dell's pond (Pond), or null
   pondFor(d, wi, iy, sd, gen) {
     if (ihash(wi, iy, sd + 8) >= (d.soft ? POND_WIDE : POND_SINK)) return null;
-    if (d.soft && Math.min(gen.groundAt(d.x, d.y), DIP_M) * d.k < DEEP) return null;
+    if (d.soft && Math.min(gen.groundAt(d.x, d.y) * d.k, d.D) < DEEP) return null;
     // (not in a desert, nor where the land is frozen: classify's own lines, biomes.js)
     climate(d.x, d.y, gen.seed, CL);
     if (CL.Tl < 0.32 || CL.Q > 0.5 || (CL.Tl > 0.62 && CL.Ml < 0.46)) return null;
@@ -473,6 +480,15 @@ export class Dells {
   dugIn(d, tx, ty) { return d.pond.digs()?.get(digKey(d, tx, ty)); }
   // (herds.js, through wildlife.js) Goes up when some pond may have changed: a cell decided, the ground dug, a new day's level
   get waterV() { const w = this.world; return (w?.groundV ?? 0) + (w?.digV ?? 0) + Math.max(0, this.game.farm?.today || 0); }
+  // (scenes.js mergeContent, three/world3d.js farObjects) Nothing grows in a pond's water nor on its wet margin (a stone may lie
+  // there): no tree standing in it, no bush under it. Only from the cells already decided (deciding them is the ground's), so a
+  // cell decided later takes its trees away when its chunks are merged again (scenes.js contentFor, a few seconds)
+  hides(o) {
+    if (!this.on || !o.kind || o.kind === 'rock' || o.kind === 'boulder' || o.kind === 'snowBoulder') return false;
+    const d = this.cells.get(cellKey(Math.floor(o.x / CELL), Math.floor(o.y / CELL))), gen = this.world?.gen;
+    if (!d?.pond || d.off || !gen || !inside(d, o.x, o.y)) return false;
+    return groundIn(d, gen, o.x, o.y) < d.pond.base + WET_M + BANK_M;
+  }
   padTo(x, y, h) {
     if (!this.on) return h;
     const d = this.cell(Math.floor(x / CELL), Math.floor(y / CELL));

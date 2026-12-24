@@ -214,6 +214,13 @@ const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
 // (m/s) or turn (rad/s)
 const AHEAD = { s: 0.8, margin: 0.4, rate: 5, min: 1.2, rise: 0.5, speed: 1.5, turn: 0.3, turnMax: 0.8, smooth: 10 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
+// The camera's own room by what stands round it (the user, 2026-12-24: «la cámara se mete en el tronco de un árbol: un plano marrón
+// enorme tapa media pantalla»): with a near plane of 0.1 m and the wide view of a phone in landscape, a trunk 0.3 m from the lens
+// filled half the screen. So the camera keeps trunk m clear of a round collider (a trunk, a post: their radius is already the
+// trunk's and a little), wall m of a box; the shoulder's pivot slides in from the shoulder towards the head when the shoulder
+// is against one (gap m: a trunk on one's right no longer puts the pivot inside it); and the high camera, which only kept
+// off the ground and the houses, comes in before a trunk too (its colliders looked for round it every colsS s, as the shoulder's)
+const CAM_ROOM = { trunk: 0.5, wall: 0.12, gap: 0.5, sideStep: 0.05, highStep: 0.15 };
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
 // after s seconds it is over (what is left then: under 1/40000 of it)
@@ -588,6 +595,7 @@ export class View3D {
     const reach = cave ? wantDist : this.armReach(c.target, this.ray, Math.min(wantDist, this.clearance(c.target, this.ray, wantDist, inside, false, 0).reach), 0.35, 1.5);   // (ARM: up to what clearance leaves, the same as the min of both)
     c.distNow ??= reach;
     c.distNow += (reach - c.distNow) * (reach < c.distNow ? ease(14) : ease(3));
+    if (!menu && !dive) c.distNow = this.trunkRoom(scene, c.target, this.ray, c.distNow, cave);   // (never inside a trunk: in at once)
     // (diving: never above WATER_Y - 0.25, along the ray: the distance shortens, the camera does not squash down; so the
     // near plane never cuts the surface)
     if (dive && this.ray.y > 1e-3) { const d = (lv - 0.25 - c.target.y) / this.ray.y; if (d < c.distNow) c.distNow = Math.max(1.2, d); }
@@ -656,8 +664,9 @@ export class View3D {
     // (the pivot: a little over the head, as the body is drawn: crouched, sitting, riding or on the ground it goes with it)
     const head = this.actors.player?.person?.head, hy = head ? head.getWorldPosition(this.probe).y : feet + 1.55;
     dirOf(CAM.yaw, 0, this.ray).negate();   // (forward, level)
-    const side = (inside || cave ? SH.sideIn : SH.side) * (1 - 0.35 * k), rx = -this.ray.z, rz = this.ray.x;
-    this.from.set(p.x + rx * side, Math.max(hy, feet + 0.5) + SH.over, p.y + rz * side);
+    const rx = -this.ray.z, rz = this.ray.x, py = Math.max(hy, feet + 0.5) + SH.over;
+    const side = this.sideRoom(scene, p.x, p.y, py, rx, rz, (inside || cave ? SH.sideIn : SH.side) * (1 - 0.35 * k), dist, inside, cave);
+    this.from.set(p.x + rx * side, py, p.y + rz * side);
     if (!c.shOn || c.target.distanceTo(this.from) > 6) { c.target.copy(this.from); c.shOn = true; c.shD = dist; }
     else c.target.lerp(this.from, ease(14));
     c.low = 1;
@@ -682,13 +691,56 @@ export class View3D {
   // How far the shoulder camera can go back from (from) along (dir) before something is in the way: the ground, a house that
   // is not the one you are in, and the scene's colliders (walls, doors, trunks, posts, rocks to their height), looked for round
   // the pivot every SH.colsS s
-  shoulderReach(scene, from, dir, max, inside, cave) {
+  // What stops the camera round (x, z), within max m and a little: the scene's colliders (walls, doors, trunks, posts, rocks to
+  // their height), looked for again every SH.colsS s or 1.5 m (the same list for the shoulder's pivot, its arm and the high camera)
+  camCols(scene, x, z, max) {
     const t = performance.now();
-    if (!this.shCols || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - from.x) > 1.5 || Math.abs(this.shColsZ - from.z) > 1.5) {
-      this.shColsT = t; this.shColsX = from.x; this.shColsZ = from.z;
-      const R = max + 1.5, all = scene.collidersNear?.(from.x, from.z) || [];
-      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - from.x, c.y - from.z) < c.r + R : c.x0 !== undefined && from.x > c.x0 - R && from.x < c.x1 + R && from.z > c.y0 - R && from.z < c.y1 + R));
+    if (!this.shCols || this.shColsS !== scene || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - x) > 1.5 || Math.abs(this.shColsZ - z) > 1.5 || max > this.shColsR) {
+      this.shColsT = t; this.shColsX = x; this.shColsZ = z; this.shColsS = scene; this.shColsR = max;
+      const R = max + 1.5, all = scene?.collidersNear?.(x, z) || [];
+      this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - x, c.y - z) < c.r + R : c.x0 !== undefined && x > c.x0 - R && x < c.x1 + R && z > c.y0 - R && z < c.y1 + R));
     }
+    return this.shCols;
+  }
+  // Is a point at height y, its ground g0 (undefined: looked up), within room m of a collider c of the camera's (to its height)?
+  camHits(c, x, y, z, g0, trunk, wall, cave) {
+    if (!(c.r !== undefined ? Math.hypot(x - c.x, z - c.y) < c.r + trunk : c.x0 !== undefined && x > c.x0 - wall && x < c.x1 + wall && z > c.y0 - wall && z < c.y1 + wall)) return false;
+    const g = cave ? 0 : g0 ?? this.camGround(x, z);
+    const top = c.top !== undefined ? g + c.top : c.mattress ? g + c.mattress.over : c.low ? g + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
+    return !(y > top + 0.1 || (c.zmax !== undefined && y > g + c.zmax + 0.1) || (c.zmin !== undefined && y < g + c.zmin));   // (zmin, zmax: a storey's, world/storey.js)
+  }
+  // How far out to the shoulder (side m along (rx, rz) from the head at (x, y, z)) the pivot may go: less where the shoulder is
+  // against a trunk or a wall (CAM_ROOM.gap clear of it), down to the head itself
+  sideRoom(scene, x, z, y, rx, rz, side, max, inside, cave) {
+    const cols = this.camCols(scene, x, z, max), G = CAM_ROOM.gap;
+    let g;
+    for (let s = side; s > 1e-6; s -= CAM_ROOM.sideStep) {
+      const qx = x + rx * s, qz = z + rz * s;
+      let hit = false;
+      for (const c of cols) if (c.r !== undefined || c.wall) { g ??= cave ? 0 : this.camGround(x, z); if (this.camHits(c, qx, y, qz, g, c.r !== undefined && c.top === undefined && !c.low ? G : CAM_ROOM.wall, CAM_ROOM.wall, cave)) { hit = true; break; } }
+      if (!hit) return s;
+    }
+    return 0;
+  }
+  // The high camera (and the shoulder's, which walks its own arm): how far along dir from from it may go keeping CAM_ROOM.trunk
+  // clear of a trunk or a post (round colliders that stand taller than the arm there). Only near the camera's end, where it
+  // matters: from d back towards from in highStep m, the first spot clear (from itself: d as it is)
+  trunkRoom(scene, from, dir, d, cave) {
+    if (cave || d <= 0.5) return d;
+    const end = this.probe3.copy(from).addScaledVector(dir, d), cols = this.camCols(scene, end.x, end.z, 1.5 + CAM_ROOM.trunk);
+    let any = false;
+    for (const c of cols) if (c.r !== undefined && Math.hypot(end.x - c.x, end.z - c.y) < c.r + CAM_ROOM.trunk + 1) { any = true; break; }
+    if (!any) return d;
+    for (let e = d; e > 0.5; e -= CAM_ROOM.highStep) {
+      const q = this.probe3.copy(from).addScaledVector(dir, e);
+      let hit = false;
+      for (const c of cols) if (c.r !== undefined && this.camHits(c, q.x, q.y, q.z, undefined, CAM_ROOM.trunk, 0, cave)) { hit = true; break; }
+      if (!hit) return e;
+    }
+    return 0.5;
+  }
+  shoulderReach(scene, from, dir, max, inside, cave) {
+    this.camCols(scene, from.x, from.z, max);
     // (the ground: from the arm's grid, shared with the armReach that comes after, and looked up at each d only where that grid
     // passes near it; armReach is the one that keeps off what falls between two of its samples)
     const boxes = cave ? null : this.world.houseBoxes(), M = SH.margin, grid = ARM_GROUND && !cave;
@@ -701,10 +753,8 @@ export class View3D {
       if (!cave && (!grid || fa < SH.watch || fb < SH.watch)) { g = this.camGround(q.x, q.z); if (q.y < g + 0.22) return Math.max(0.6, d - 0.15); }
       if (boxes) for (const h of boxes) if (h !== inside && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1 && q.y < h.top(q.x, q.z) + 0.3) return Math.max(0.5, d - M);
       for (const c of this.shCols) {
-        if (!(c.r !== undefined ? Math.hypot(q.x - c.x, q.z - c.y) < c.r + 0.12 : c.x0 !== undefined && q.x > c.x0 - 0.12 && q.x < c.x1 + 0.12 && q.z > c.y0 - 0.12 && q.z < c.y1 + 0.12)) continue;
-        const g0 = cave ? 0 : (g ??= this.camGround(q.x, q.z));
-        const top = c.top !== undefined ? g0 + c.top : c.mattress ? g0 + c.mattress.over : c.low ? g0 + 1.1 : Infinity;   // (a bed or a crib: to its height, scenes.js MATTRESS)
-        if (q.y > top + 0.1 || (c.zmax !== undefined && q.y > g0 + c.zmax + 0.1) || (c.zmin !== undefined && q.y < g0 + c.zmin)) continue;   // (zmin, zmax: a storey's, world/storey.js)
+        // (a trunk or a post: CAM_ROOM.trunk round it, so the lens never stands against one; a box, as close as before)
+        if (!this.camHits(c, q.x, q.y, q.z, cave ? 0 : g ?? undefined, c.r !== undefined && c.top === undefined && !c.low ? CAM_ROOM.trunk : CAM_ROOM.wall, CAM_ROOM.wall, cave)) continue;
         return Math.max(0.5, d - M);
       }
     }
