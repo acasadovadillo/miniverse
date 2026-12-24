@@ -26,8 +26,9 @@
 //   gainFor(a, kind, today, item) → number   pure: the bx a care action gives now (0 once its daily cap is reached)
 //
 // What the player carries for the network and the art (F2 sends it in st, F4 draws it): p.horseFill (0..2, the bags),
-// p.horseDirt (0..1), p.horseAct ({ kind: 'rear' | 'toss' | 'shake', t, seq }) and p.horseWinded. An unridden horse's
-// shake after brushing is a.act = { kind: 'shake', t } (local only: the others do not need it)
+// p.horseDirt (0..1), p.horseMudWet (0..1: how wet its mud still is, mud.js; drawn only here, not sent), p.horseAct
+// ({ kind: 'rear' | 'toss' | 'shake', t, seq }) and p.horseWinded. An unridden horse's shake after brushing is
+// a.act = { kind: 'shake', t } (local only: the others do not need it)
 import { Profile } from './accounts.js';
 import { apagada } from './opciones.js';
 import { t, getLang } from './i18n.js';
@@ -42,6 +43,7 @@ import { G_FLOOR, G_PATH, G_SOFT } from './body.js';
 import { B } from './world/biomes.js';
 import { EVENT } from './senses.js';
 import { statsOf, PLAIN } from './horsebreeds.js';
+import { mudWet, WET_SOIL } from './mud.js';
 // (which of GROUND a ground is, for puddles.js horseGround: only the soft ones turn muddy)
 const groundKey = gr => gr === GROUND.open ? 'open' : gr === GROUND.forest ? 'forest' : gr === GROUND.mud ? 'mud' : '';
 
@@ -67,6 +69,10 @@ const TREAT_GAIN = { zanahoria: 'carrot', manzana: 'apple', heno: 'hay', trigo: 
 export const RIDE_CHUNK = 20;        // s in the saddle per GAIN.ride20s
 const WADE_WASH = 0.6, WASH = 0.02;  // wading deeper than this (m) washes the legs: −0.2 per 10 s
 const DIRT_KM = 0.1, DIRT_WET_KM = 0.15, DIRT_WRITE = 10, DIRT_STEP = 0.05;   // §1.7; a.dirt at most every 10 s, by 0.05
+// (more per km on soft ground: grass and forest soil when the soil is wet, puddles.js; churned mud always, and the mud it
+// throws up is wet. a.mudAt: when its mud was last wet, mud.js, written with a.dirt; WET_WRITE ms apart at most)
+const DIRT_SOFT_KM = 0.25, DIRT_MUD_KM = 0.6, WET_WRITE = 60e3;
+const SOFT = new Set(['open', 'forest', 'mud']);
 const SPOOK_TICK = 0.25, MOB_R = 5, BOAR_R = 4, WOLF_R = 15, THUNDER_K = 0.25, CALM_WINDOW = 3, CALM_FOR = 60;
 const SLIDE_S = 0.85, SAY_EVERY = 4;   // s: the sliding stop's pose; between two texts about the same refusal
 const REAR_S = 1.2, TOSS_S = 0.6, FALL_S = 1.1, PAT_S = 1.3, THROWN_S = 2.2;   // (PAT_S: the gesture's length, between two pats in the saddle)
@@ -225,7 +231,8 @@ export class Horse {
     this.stam = Math.min(this.stam, this.stamMax(a));
     this.lastId = a.id;
     this.dirt = clamp01(+a.dirt || 0);
-    p.horseDirt = this.dirt;
+    this.mudAt = +a.mudAt || 0;
+    p.horseDirt = this.dirt; p.horseMudWet = mudWet(this.mudAt);
     this.lx = p.x; this.ly = p.y;
     this.bagsLook(a, p);
   }
@@ -289,6 +296,7 @@ export class Horse {
     if (tx === this.tileX && ty === this.tileY && sc === this.tileScene && R.on && wv === this.wetV) return;
     this.tileX = tx; this.tileY = ty; this.tileScene = sc; this.wetV = wv;
     R.ground = this.groundAt(p, sc, tx, ty);
+    this.groundK = sc === this.game.world && !this.game.indoors ? groundKey(R.ground) : '';   // (for its mud: dirtBy)
     // (wet soft ground, puddles.js: a little slower and less sure in the turns, more in mud; indoors or ?charcos=0, as it is)
     if (wv && sc === this.game.world && !this.game.indoors) R.ground = Pz.horseGround(R.ground, groundKey(R.ground), this.wetGround ||= {});
   }
@@ -381,8 +389,8 @@ export class Horse {
     const c = careOf(a, today), gain = gainFor(a, kind, today, item);
     if (kind === 'brush') {
       if (!gain) { g.gather.float(t('horse.brush_tomorrow'), '#fff3c0'); return false; }
-      c.b++; a.brushDay = today; a.dirt = 0;
-      if (a === this.ridden) { this.dirt = 0; g.player.horseDirt = 0; }
+      c.b++; a.brushDay = today; a.dirt = 0; delete a.mudAt;
+      if (a === this.ridden) { this.dirt = 0; this.mudAt = 0; g.player.horseDirt = 0; g.player.horseMudWet = 0; }
       a.act = { kind: 'shake', t: g.time + 2 };   // (the shake once the strokes are done: three/animals.js)
       g.gather.float(t('horse.brushed'), '#ff9ac8');
       g.social?.emote(g.player, 'brush');
@@ -565,24 +573,29 @@ export class Horse {
   }
 
   // ---------- dirt (§1.7) ----------
-  // Counted by the rider: by distance (more in rain or snow, or wading), washed wading deep. a.dirt written at most every
-  // DIRT_WRITE s, and only when it moved by DIRT_STEP
+  // Counted by the rider: by distance (more in rain or snow, or wading; more on soft ground when the soil is wet, most in mud),
+  // washed wading deep. What it splashes on soft wet ground, in the rain or wading is wet mud (this.mudAt now: mud.js); on dry
+  // ground it is dust, and what it has dries. a.dirt written at most every DIRT_WRITE s, and only when it moved by DIRT_STEP
   dirtBy(dt, a, p) {
     const g = this.game, d = this.lx === null ? 0 : distOf(p.x, p.y, this.lx, this.ly);
     this.lx = p.x; this.ly = p.y;
+    const T = g.days, out = !g.indoors, rain = out && !!(T?.info?.rain || T?.info?.snow), Pz = g.puddles, soil = out ? Math.max(rain ? 1 : 0, Pz && !Pz.off ? Pz.W || 0 : 0) : 0;
+    const gk = this.groundK || '', soft = SOFT.has(gk) && soil >= WET_SOIL, wade = p.depth > 0.05;
     if (d > 0 && d < 5) {   // (not a teleport)
-      const T = g.days, wet = (!g.indoors && !!(T?.info?.rain || T?.info?.snow)) || p.depth > 0.05;
-      this.dirt += d / 1000 * (DIRT_KM + (wet ? DIRT_WET_KM : 0));
+      this.dirt += d / 1000 * (DIRT_KM + (rain || wade ? DIRT_WET_KM : 0) + (gk === 'mud' ? DIRT_MUD_KM : soft ? DIRT_SOFT_KM * soil : 0));
+      if (this.dirt > 0.005 && (soft || gk === 'mud' || wade)) this.mudAt = Date.now();
     }
+    if ((rain || wade) && this.dirt > 0.005) this.mudAt = Date.now();   // (standing in the rain or the river: its mud stays wet)
     if (p.depth > WADE_WASH) this.dirt -= WASH * dt;
     this.dirt = clamp01(this.dirt);
-    p.horseDirt = this.dirt;
+    p.horseDirt = this.dirt; p.horseMudWet = this.dirt > 0 ? mudWet(this.mudAt) : 0;
     if ((this.dirtT += dt) >= DIRT_WRITE) { this.dirtT = 0; this.writeDirt(a); }
   }
   writeDirt(a, force = false) {
     if (this.off || !a || this.dirt === undefined) return;
     const now = clamp01(+a.dirt || 0);
     if (Math.abs(this.dirt - now) >= DIRT_STEP || (force && Math.abs(this.dirt - now) >= 0.01)) a.dirt = round2(this.dirt);
+    if (this.mudAt > 0 && (force || !(this.mudAt - (+a.mudAt || 0) < WET_WRITE))) a.mudAt = this.mudAt;
   }
   // The bags seen from the saddle: whether there are any, and how full (the model and st.hb)
   bagsLook(a, p) {

@@ -5,8 +5,8 @@
 // facing +Z, the origin on the ground halfway between the axles; the wheels roll round their local X and the front ones steer
 // round Y.
 //   - Baked once per kind when it loads (bake): each node's opaque parts become ONE mesh with its colours per vertex and a
-//     'metal' attribute, drawn with kit3d.js's shared material (KIT_MAT: no program of its own; the outer parts with CAR_MAT,
-//     its glossy paint, while there are reflections); its glass stays as it is (the
+//     'metal' attribute, drawn with kit3d.js's shared material (KIT_MAT: no program of its own) inside, and the outer parts with
+//     CAR_MAT (its glossy paint while there are reflections, matte as KIT_MAT without; and its mud); its glass stays as it is (the
 //     game's glass); the body's cabin (seats, dash, dials) is a mesh apart that casts no shadow; every lamp is one mesh (lights)
 //     with its function per vertex (FN), drawn with LIGHTS_MAT: each copy has its own clone of it whose only difference is a
 //     mask of the lamps lit (setLights: a uniform, no new program; the program is compiled when the file loads, warmVehicle).
@@ -16,8 +16,13 @@
 //   - The moving parts (MOVES: doors, tailgate, bonnet, windows, glovebox, wipers, needles) open with setOpen(g, name, 0..1),
 //     each round its pivot in the model's frame; dents are pushed into each part once in its resting pose (dentVehicle), so
 //     they stay on a door as it opens and opening recomputes nothing.
-//   - Copies share geometry and materials (userData.shared: nobody disposes them), except each copy's lights material
-//     (disposeVehicle).
+//   - Mud and dust (setVehicleMud: the record's mu and mw, vehicles.js): how muddy each vertex of the outer parts can get is baked
+//     with them (the attribute 'mud', mudMask: the sills, the bumpers, the lower doors, the underside, the back it throws up and
+//     the whole of the wheels); how muddy it is now and how wet that mud still is (mud.js) are two uniforms of the copy's own
+//     clone of the paint's material (no new program: the same key). Its colours by the paint under it: pale dust and a lighter
+//     brown on a dark car, darker earth on a pale one; wet, glossy; dry, matte. Clean, the branch is skipped.
+//   - Copies share geometry and materials (userData.shared: nobody disposes them), except each copy's lights material and its
+//     paint's (disposeVehicle).
 // ?vehicles=0 (opciones.js PARTES): no model is ever loaded (vehicleNear gives null).
 import * as THREE from 'three';
 import { reflective, REFL_ON } from './reflect3d.js';
@@ -53,24 +58,64 @@ const KIND_COLORS = { hatch: { paint: '#2d5d9f', roof: '#151517', rim: '#b4b6b8'
 const kindColor = {};
 const colorOf = (kind, n) => { const c = KIND_COLORS[kind]?.[n]; return c ? (kindColor[kind + n] ||= M(c).color) : (mats()[n] || mats().paint).color; };
 const METAL = { chrome: 1, rim: 0.6 };
-// The body's paint (ROADMAP «Reflejos»; ?reflejos=0 or ?q=low: none, everything outside drawn with KIT_MAT, matte, as before):
-// the outer parts drawn with CAR_MAT, KIT_MAT's shader and one more mark, a negative 'metal' (-1) on the vertices of the paint
-// and the roof, a waxed coat (roughness PAINT_R, no metalness) that shows a little of what is near (reflect3d.js) and the sky.
-// One shared material for every car (no program per copy, a plain MeshStandardMaterial: no clearcoat pass)
+// The body's paint (ROADMAP «Reflejos»; ?reflejos=0 or ?q=low: none, matte as KIT_MAT, as before): the outer parts drawn with
+// CAR_MAT, KIT_MAT's shader and one more mark, a negative 'metal' (-1) on the vertices of the paint and the roof, a waxed coat
+// (roughness PAINT_R, no metalness) that shows a little of what is near (reflect3d.js) and the sky. One program for every car
+// (each copy a clone of it for its own mud: paintMat; a plain MeshStandardMaterial: no clearcoat pass)
 const GLOSSY = new Set(['paint', 'roof']), PAINT_R = 0.32;
-const CAR_MAT = REFL_ON ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }) : KIT_MAT;
-if (CAR_MAT !== KIT_MAT) {
-  CAR_MAT.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float metal;\nvarying float vMetal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetal = metal;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vMetal;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.7, max(vMetal, 0.0));')
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.3, max(vMetal, 0.0)), ${PAINT_R.toFixed(2)}, max(-vMetal, 0.0));`);
-  };
-  CAR_MAT.customProgramCacheKey = () => 'car-paint';
-  reflective(CAR_MAT, 0.4);
+// (on Low, matte as KIT_MAT, but a material of the cars' own all the same: it carries their mud)
+const GLOSS_ON = REFL_ON;
+// The mud (above): its uniforms per material (a WeakMap: clone() copies userData by JSON), the GLSL
+const MUD_U = new WeakMap();
+const mudOf = m => { let u = MUD_U.get(m); if (!u) MUD_U.set(m, (u = { uMud: { value: 0 }, uMudWet: { value: 0 } })); return u; };
+const MUD_FRAG_DECL = `uniform float uMud;
+uniform float uMudWet;
+varying float vMud;
+varying vec3 vMudP;
+float cdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float cdNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(cdHash(i), cdHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(cdHash(i + vec3(0.0, 1.0, 0.0)), cdHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(cdHash(i + vec3(0.0, 0.0, 1.0)), cdHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(cdHash(i + vec3(0.0, 1.0, 1.0)), cdHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}`;
+// (a film that climbs with the mud, its edge broken, and splashes above it; LINEAR colours, as diffuseColor is; every smoothstep
+// with edge0 < edge1. cdK and cdW go on to the roughness and the metal: dry dust matte, wet mud glossy, neither shines as metal)
+const MUD_FRAG = `float cdK = 0.0, cdW = 0.0;
+if (uMud > 0.0 && vMud > 0.002) {
+  float n = 0.6 * cdNoise(vMudP * 7.0) + 0.4 * cdNoise(vMudP * 19.0 + 1.7), m = vMud * uMud;
+  float film = smoothstep(0.1, 0.5, m * (0.45 + n));
+  float sp = 0.0;
+  if (m > 0.02) sp = smoothstep(0.62, 0.76, cdNoise(vMudP * 33.0 + 3.0) * (0.45 + 0.7 * n)) * smoothstep(0.02, 0.2, m);
+  cdK = clamp(max(film * (0.75 + 0.2 * n), sp * 0.8), 0.0, 0.92);
+  cdW = clamp(uMudWet * (0.6 + 0.5 * vMud), 0.0, 1.0);
+  float dark = 1.0 - smoothstep(0.03, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+  vec3 dry = mix(vec3(0.24, 0.19, 0.13), vec3(0.36, 0.3, 0.22), dark) * (0.85 + 0.3 * n);
+  vec3 wet = mix(vec3(0.085, 0.06, 0.035), vec3(0.13, 0.09, 0.05), dark) * (0.8 + 0.4 * n);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(dry, wet, cdW), cdK);
+}`;
+const CAR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+CAR_MAT.onBeforeCompile = function (sh) {
+  const U = mudOf(this);
+  sh.uniforms.uMud = U.uMud; sh.uniforms.uMudWet = U.uMudWet;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float metal;\nattribute float mud;\nvarying float vMetal;\nvarying float vMud;\nvarying vec3 vMudP;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetal = metal; vMud = mud; vMudP = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vMetal;\n' + MUD_FRAG_DECL)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n' + MUD_FRAG)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.7, max(vMetal, 0.0)) * (1.0 - cdK);')
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor, 0.3, max(vMetal, 0.0)), ${PAINT_R.toFixed(2)}, max(-vMetal, 0.0)), mix(1.0, 0.25, cdW), cdK);`);
+};
+CAR_MAT.customProgramCacheKey = () => 'car-paint';
+if (GLOSS_ON) reflective(CAR_MAT, 0.4);
+// A copy's own paint: the same program, its own mud (and, with reflections, marked again: reflect3d.js puts the cube on it)
+function paintMat() {
+  const m = CAR_MAT.clone();
+  m.onBeforeCompile = CAR_MAT.onBeforeCompile; m.customProgramCacheKey = CAR_MAT.customProgramCacheKey;
+  m.envMap = null; delete m.userData.env; delete m.userData.reflK;
+  mudOf(m);
+  if (GLOSS_ON) reflective(m, 0.4);
+  return m;
 }
 const INSIDE = new Set(['seat', 'cabin', 'dial']);   // (the body's cabin: a mesh apart, never dented, no shadow)
 
@@ -231,7 +276,7 @@ function bake(root, nodes, kind) {
     const groups = { out: [], in: [], glass: [], dial: [] };
     for (const o of own) { const n = o.material?.name; groups[n === 'glass' && !lights ? 'glass' : body && n === 'dial' ? 'dial' : body && INSIDE.has(n) ? 'in' : 'out'].push(o); }
     const key = k => k + ':' + groups[k].map(o => o.geometry.uuid).join(',');
-    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o, kind, CAR_MAT !== KIT_MAT && k === 'out' && !lights)), lights || k === 'dial')); return cache.get(id); };
+    const geoOf = k => { const id = key(k); if (!cache.has(id)) cache.set(id, merge(groups[k].map(o => entry(o, kind, GLOSS_ON && k === 'out' && !lights)), lights || k === 'dial')); return cache.get(id); };
     const parts = [];
     if (groups.out.length) parts.push(made(geoOf('out'), lights ? LIGHTS_MAT : CAR_MAT, lights ? 'lights' : 'paint', !lights && !inner, N.name + '#out'));
     if (groups.in.length) parts.push(made(geoOf('in'), KIT_MAT, 'cabin', false, N.name + '#in'));
@@ -249,6 +294,7 @@ function bake(root, nodes, kind) {
     }
   }
   root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  mudMask(root, root.getObjectByName(kind) || root);
   // The far shape: everything but the wheels and what is inside, in its resting pose, in the model's frame
   root.updateMatrixWorld(true);
   const base = root.getObjectByName(kind) || root, inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), F = { out: [], glass: [], lights: [] };
@@ -288,17 +334,52 @@ function lampSpots(root) {
   });
   return out.map(({ fn, s, n }) => { const p = s.map(v => +(v / n).toFixed(3)); return { fn, p, d: Math.abs(p[2]) > 1.5 ? [0, 0, Math.sign(p[2])] : [Math.sign(p[0]), 0, 0] }; });
 }
-// As merge, keeping each source's own colours, metal and functions (already baked) when it has them
+// As merge, keeping each source's own colours, metal, mud and functions (already baked) when it has them
 function mergeKeep(list, withFn = false) {
   const g = merge(list.map(e => ({ ...e, c: e.c || new THREE.Color(1, 1, 1) })), withFn);
   let v = 0;
-  const col = g.attributes.color.array, met = g.attributes.metal.array;
+  const col = g.attributes.color.array, met = g.attributes.metal.array, mud = list.some(e => e.geo.attributes.mud) ? new Float32Array(g.attributes.position.count) : null;
   for (const e of list) {
-    const n = e.geo.attributes.position.count, C = e.geo.attributes.color, Mt = e.geo.attributes.metal;
+    const n = e.geo.attributes.position.count, C = e.geo.attributes.color, Mt = e.geo.attributes.metal, Md = e.geo.attributes.mud;
     if (C) for (let k = 0; k < n; k++) { col[(v + k) * 3] = C.getX(k); col[(v + k) * 3 + 1] = C.getY(k); col[(v + k) * 3 + 2] = C.getZ(k); if (Mt) met[v + k] = Mt.getX(k); }
+    if (mud && Md) for (let k = 0; k < n; k++) mud[v + k] = Md.getX(k);
     v += n;
   }
+  if (mud) g.setAttribute('mud', new THREE.BufferAttribute(mud, 1));
   return g;
+}
+// How muddy each vertex of the outer parts can get (the attribute 'mud', 0..1), from where it is on the model at rest (its frame:
+// y up from the ground, z forwards) and where it faces: the lower body up to about the door handles, more at the very bottom,
+// all that faces down, the back it throws its mud on, and the whole of each wheel. Once per kind, when it loads
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function mudMask(root, base) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), list = [], M = new THREE.Matrix4(), NM = new THREE.Matrix3();
+  base.traverse(o => { if (o.isMesh && o.userData.part === 'paint' && o.geometry.attributes.metal && !o.geometry.attributes.mud) list.push(o); });
+  let z0 = Infinity, z1 = -Infinity;
+  for (const o of list) {
+    M.multiplyMatrices(inv, o.matrixWorld);
+    const P = o.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) { const z = V3.fromBufferAttribute(P, i).applyMatrix4(M).z; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  }
+  for (const o of list) {
+    const g = o.geometry;
+    if (g.attributes.mud) continue;   // (shared by two nodes: the first one's)
+    let wheel = false;
+    for (let a = o; a && a !== base; a = a.parent) if (/^wheel_|^spare_wheel/.test(a.name)) wheel = /^wheel_/.test(a.name);
+    M.multiplyMatrices(inv, o.matrixWorld); NM.getNormalMatrix(M);
+    const P = g.attributes.position, N = g.attributes.normal, out = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) {
+      if (wheel) { out[i] = 1; continue; }
+      V3.fromBufferAttribute(P, i).applyMatrix4(M);
+      const ny = N ? N3.fromBufferAttribute(N, i).applyMatrix3(NM).normalize().y : 0, y = V3.y;
+      let k = 1 - smooth(0.3, 0.85, y);
+      k = Math.max(k, 0.9 * smooth(-0.3, -0.7, ny) * (1 - smooth(0.6, 0.9, y)));                  // (what faces down)
+      if (V3.z < z0 + 0.45) k = Math.max(k, 0.7 * (1 - smooth(0.55, 1.15, y)));                    // (the back)
+      out[i] = Math.min(1, k);
+    }
+    g.setAttribute('mud', new THREE.BufferAttribute(out, 1));
+  }
 }
 // The programs a kind's model needs that the game may not have made yet (its lamps' and the baked parts'), compiled now while
 // it loads: off the frame it first shows. Without a view (tests of the logic, the world server) nothing
@@ -309,7 +390,7 @@ async function warmVehicle(root) {
   root.traverse(o => { if (o.isMesh && !ms.includes(o.material)) ms.push(o.material); });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3)); g.setAttribute('metal', new THREE.Float32BufferAttribute([0, 0, 0], 1)); g.setAttribute('lfn', new THREE.Float32BufferAttribute([0, 0, 0], 1));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3)); g.setAttribute('metal', new THREE.Float32BufferAttribute([0, 0, 0], 1)); g.setAttribute('lfn', new THREE.Float32BufferAttribute([0, 0, 0], 1)); g.setAttribute('mud', new THREE.Float32BufferAttribute([0, 0, 0], 1));
   for (const m of ms) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; tmp.add(o); }
   const t0 = performance.now();
   let p = null;
@@ -340,7 +421,8 @@ export function vehicleModel(id) {
   u.empties = {};
   for (const n of [...SEAT_NODES, ...EMPTIES]) { const o = by(n); if (o) u.empties[n] = o; }
   u.lights = lightsMat();
-  g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; });
+  u.paint = paintMat();
+  g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; else if (o.isMesh && o.material === CAR_MAT) o.material = u.paint; });
   const base = by(id) || g, wheels = new Set(Object.values(u.wheels));
   u.far = by('lod_far');
   u.near = base.children.filter(o => o !== u.far && !wheels.has(o));
@@ -351,7 +433,15 @@ export function vehicleModel(id) {
   return g;
 }
 // The copy's own material gone with it (the rest is shared)
-export function disposeVehicle(g) { g.userData.lights?.dispose(); }
+export function disposeVehicle(g) { g.userData.lights?.dispose(); g.userData.paint?.dispose(); }
+// How muddy it looks now (0..1) and how wet that mud still is (0 dry dust … 1 fresh: mud.js): two uniforms of the copy's paint
+export function setVehicleMud(g, mud, wet = 0) {
+  const m = g.userData.paint, U = m && MUD_U.get(m);
+  if (!U) return;
+  mud = mud > 0 ? (mud < 1 ? mud : 1) : 0; wet = wet > 0 ? (wet < 1 ? wet : 1) : 0;
+  if (Math.abs(U.uMud.value - mud) > 0.004 || (!mud && U.uMud.value)) U.uMud.value = mud;
+  if (Math.abs(U.uMudWet.value - wet) > 0.004 || (!wet && U.uMudWet.value)) U.uMudWet.value = wet;
+}
 
 // A moving part opened k (0 shut … 1 fully open); false if the model has no such part
 const QA = new THREE.Quaternion(), VA = new THREE.Vector3();

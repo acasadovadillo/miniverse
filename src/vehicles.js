@@ -74,6 +74,8 @@ import { CarBox } from './carbox.js';
 import { CarCabin } from './carcabin.js';
 import { Ignition, engineKeys, startTries, crankFor, idleBurn, idleVoices } from './carengine.js';
 import { GESTURE_DUR } from './gestures.js';
+import { CAN_MAX } from './farm.js';
+import { wetMinute, minuteMs } from './mud.js';
 import { KID_REF } from './posemotion.js';
 import { CarDoors, REACH as DOOR_REACH, TAIL, BONNET } from './cardoors.js';
 import { PARTS_ON, ITEM_PART, flatAt, seized } from './carparts.js';
@@ -120,6 +122,7 @@ const CTL_NEAR = 6;              // m from it: a player not seated in it may cha
 const CTL_FRESH = 2;             // s (whoever decides): a field a claim changed is not undone by the driver's older copy
 const POUR = [2, 4];             // s pouring a can: a few litres, the shortest; a whole can, the longest
 const POUR_MOVE = 0.35;          // m: moving farther from where the pouring began stops it (nothing poured, the can kept)
+const WASH_CAN = 4, WASH_MU = 40;  // the watering can's water a wash takes (farm.js CAN_MAX: 20), and the mud (of 100) it takes off
 // Seats (PLAN-coche-interior T2): changing seat only slower than SWITCH_V m/s, taking the wheel slower than WHEEL_V; a vehicle let
 // go of rolls on with its brake at LOOSE_BRAKE (drive.js auto) and is parked once slower than LOOSE_V. A seat given by the
 // vehicle_seat claim stays held for SEAT_HOLD s (whoever decides, in memory), the time the player's st takes to say it
@@ -191,6 +194,8 @@ export function ctlAllowed(r, f, v, { by, seat = -1, near = false, ours = () => 
     case 'lt': return !r.by || r.by === by;
     case 'en': return r.by ? r.by === by : ours(r.o, by);
     case 'rd': return seat >= 0;
+    case 'mu': return v < cur;   // (washed: only less; the driver's mud comes with the record)
+    case 'mw': return true;
   }
   return false;
 }
@@ -214,6 +219,8 @@ function stamp(r, D, more = {}) {
   if (D.dents.length) o.dn = D.dents.map(q => q.slice()); else delete o.dn;
   if (D.running !== false && D.fuel > 0) o.en = 1; else delete o.en;
   if (PARTS_ON) for (const f of ['pe', 'ty', 'lb']) if (D[f]) o[f] = D[f]; else delete o[f];   // (its parts' faults: carparts.js)
+  const mu = Math.round(D.mud * 100);   // (its mud: drive.js mudStep)
+  if (mu > 0) { o.mu = mu; if (D.mudAt > 0) o.mw = wetMinute(D.mudAt); else delete o.mw; } else { delete o.mu; delete o.mw; }
   return o;
 }
 
@@ -1038,7 +1045,7 @@ export class Vehicles {
       const was = shown.get(id);
       P.spin = ((was?.spin || 0) + (P.v || 0) / specOf(rec.k).r * Math.min(dt, 0.1)) % (Math.PI * 2);
       shown.set(id, P);
-      out.push({ id, k: rec.k, P, dist: d2, dn: own ? this.drive.dents : rec.dn, pc: rec.pc || 0 });
+      out.push({ id, k: rec.k, P, dist: d2, dn: own ? this.drive.dents : rec.dn, pc: rec.pc || 0, mud: own ? this.drive.mud : (this.ctlWait.size ? this.ctlOf(id, 'mu') : rec.mu || 0) / 100, mudAt: own ? this.drive.mudAt : minuteMs(this.ctlWait.size ? this.ctlOf(id, 'mw') : rec.mw) });
     }
     for (const id of shown.keys()) if (!out.some(o => o.id === id)) shown.delete(id);
     // The seated: this player, and the others whose st says a seat (their place each frame from the vehicle drawn here)
@@ -1171,7 +1178,7 @@ export class Vehicles {
   // ---------- fuel and repairs, from outside ----------
   // What is in hand for one: 'fuel' (a can of diesel), 'fix' (the hammer), or null
   // 'part': a spare part (carparts.js ITEM_PART: fitted at its bonnet, a tyre at its wheel, workshop.js)
-  handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : PARTS_ON && ITEM_PART[id] && this.game.workshop ? 'part' : null; }
+  handTool() { const id = this.game.inv?.held?.id; return id === 'fuel_can' ? 'fuel' : id && ITEMS[id]?.tool === 'hammer' ? 'fix' : PARTS_ON && ITEM_PART[id] && this.game.workshop ? 'part' : id === 'regadera' && this.game.farm ? 'wash' : null; }
   // Where the filler cap is (behind the passenger's door, on the right) or the bonnet, for a pose: { x, y, h }
   spot(P, k, tool) {
     const S = specOf(k), [x, y, h] = tool === 'fuel' ? pointOf(P, -(S.foot[0] + 0.2), 0, S.foot[2] - S.foot[1] * 0.78) : pointOf(P, 0, 0, S.foot[2] + S.foot[1] + 0.35);
@@ -1212,12 +1219,38 @@ export class Vehicles {
   }
   // E at its filler cap (a can in hand) or its bonnet (the hammer)
   serviceAction(id, tool) {
+    if (tool === 'wash') return this.washAction(id);
     const e = this.find(id);
     if (!e) return null;
     const why = this.cantService(id, tool), name = this.name(e.rec.k), S = specOf(e.rec.k), l = cl => Math.round(cl / 100);
     const text = tool === 'fuel' ? t('vehicle.refuel', { name, fuel: l(e.rec.f ?? S.tank), tank: l(S.tank) })
       : t(this.game.admin ? 'vehicle.repair_free' : 'vehicle.repair', { name, cond: Math.round(100 - (e.rec.dm || 0) / 10), cost: matText(FIX_COST) });
     return { text: why || text, run: () => (tool === 'fuel' ? this.refuel(id) : this.repair(id)) };
+  }
+  // With the watering can in hand, at its body: washed, WASH_CAN of the can's water a go, each taking WASH_MU of its mud off and
+  // leaving the rest wet (mud.js). As any of its switches (ctl: whoever decides writes it, a guest asks; locked, only its owners)
+  washAction(id) {
+    const e = this.find(id), F = this.game.farm;
+    if (!e || !F) return null;
+    const name = this.name(e.rec.k);
+    if (!(this.ctlOf(id, 'mu') > 0)) return { text: t('vehicle.wash_clean', { name }), run: () => Audio.blip() };
+    return { text: t('vehicle.wash', { name, n: Math.floor(F.can), max: CAN_MAX }), run: () => this.wash(id) };
+  }
+  wash(id) {
+    const g = this.game, F = g.farm, e = this.find(id), p = g.player;
+    if (!e || !F) return false;
+    if (!(F.can >= WASH_CAN)) { g.gather.float(t('farm.can.empty'), '#ffb0a0'); Audio.error(); return false; }
+    const mu = this.ctlOf(id, 'mu'), next = Math.max(0, mu - WASH_MU);
+    if (!this.ctl(id, 'mu', next)) { this.say(e.rec.lk ? t('vehicle.locked') : t('vehicle.cant')); return false; }
+    if (next) this.ctl(id, 'mw', wetMinute(Date.now()));
+    F.can -= WASH_CAN;
+    const G = g.gather, P = this.shown.get(id) || this.parkedPose(id, e.rec), dx = dxOf(P.x, p.x), dy = P.y - p.y, d = Math.hypot(dx, dy);
+    if (d > 0.3) p.face = { x: dx / d, y: dy / d };
+    G.cooldown = GESTURE_DUR.regar; G.swing = 0.25; G.swingItem = 'regadera'; G.swingKind = 'regar'; G.swingDur = GESTURE_DUR.regar;
+    G.chips(p.x + dx * 0.5, p.y + dy * 0.5, 'water', 12);
+    Audio.noiseHit(700, 0.35, 0.18);
+    if (!next) G.float(t('vehicle.washed', { name: this.name(e.rec.k) }), '#a8f0ff');
+    return true;
   }
   // A can poured in: all of it that fits (the rest of the can is spilt), for POUR s with the watering can's gesture; then the
   // can is left empty (fuel_can_empty: the smithy fills it again). Moving away, or the can out of the hand, stops it first and
@@ -1335,6 +1368,8 @@ export class Vehicles {
       out.push({ kind: 'sys', e: null, box: box(nearX(bn.x, p.x), bn.y, 0.6, 0.6, 0.4, 1.45), act: () => this.frontAction(id, tool) });
       if (tyre) for (let i = 0; i < 4; i++) { const s = this.wheelSpot(P, rec.k, i); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.42, 0.42, 0.02, S.r * 2 + 0.1), act: () => this.wheelAction(id, i) }); }
       if (tool === 'fuel') { const s = this.spot(P, rec.k, tool); out.push({ kind: 'sys', e: null, box: box(nearX(s.x, p.x), s.y, 0.35, 0.35, 0.7, 1.4), act: () => this.serviceAction(id, tool) }); }
+      // (the watering can: its whole body, to wash it)
+      if (tool === 'wash') { const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]); out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0] + 0.05, S.foot[1] + 0.05, P.yaw), y0: 0, y1: S.height || 1.6 }, act: () => this.washAction(id) }); }
       // (the rest of its body: its nearest door, within DOOR_REACH of the player; none so near, the aim goes through to what is beyond)
       const [cx, cy] = pointOf({ ...P, pitch: 0, roll: 0, q: null }, 0, 0, S.foot[2]);
       if (ds.some(d => this.doorSeats(rec.k, d.door).length && Math.hypot(dxOf(d.x, p.x), d.y - p.y) < DOOR_REACH)) out.push({ kind: 'sys', e: null, box: { ...obb(nearX(cx, p.x), cy, S.foot[0], S.foot[1], P.yaw), y0: 0.2, y1: S.height || 1.6 }, act: () => this.nearestDoor(id, p) });

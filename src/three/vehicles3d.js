@@ -11,9 +11,11 @@
 //     vehicle. C held looks back, in both (vehicles.js lookingBack).
 //   - Its doors, tailgate and bonnet as cardoors.js shows them (the record's dr, and the swings of whoever gets in or out):
 //     each eased open or shut (DOOR_OPEN_S, DOOR_SHUT_S), a slam where one shuts; one open, or dents, keep the near model at
-//     any distance. And who sits in it, posed by it (hands on the wheel, the pedal, looking back: three/carpose3d.js)
+//     any distance. Its mud and dust (the record's mu and mw; the one driven here, its physics' own) as two uniforms each frame.
+//     And who sits in it, posed by it (hands on the wheel, the pedal, looking back: three/carpose3d.js)
 import * as THREE from 'three';
-import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, paintVehicle, setVehicleView, detailVehicle, disposeVehicle, setOpen } from './vehicle3d.js';
+import { vehicleNear, poseVehicle, dentVehicle, undentVehicle, dentSig, paintVehicle, setVehicleView, detailVehicle, disposeVehicle, setOpen, setVehicleMud } from './vehicle3d.js';
+import { mudWet } from '../mud.js';
 import { loadModel } from './carry3d.js';
 import { nearX } from '../world/planet.js';
 import { CAM, LOOK } from '../camera.js';
@@ -61,7 +63,8 @@ export class VehiclesView {
     const V = game.vehicles, p = game.player, list = V && p && scene === game.world ? V.frame(dt) : [];
     const seen = new Set(), own = V?.drive?.ok ? V.driveId : null;   // (the one this game simulates: at its wheel, or let go of)
     this.lamps.begin(); this.cabin.begin(dt, game.time);
-    for (const { id, k, P, dist, dn, pc } of list) {
+    const rain = !!game.days?.info?.rain && !game.indoors, now = Date.now();   // (its mud wet in the rain: mud.js)
+    for (const { id, k, P, dist, dn, pc, mud, mudAt } of list) {
       let m = this.models.get(id);
       if (m && m.userData.id !== k) { this.drop(id, m); m = null; }
       if (!m) {
@@ -76,6 +79,7 @@ export class VehiclesView {
       { const c = this.view.camera.position; detailVehicle(m, id === V.seat?.id ? 0 : Math.hypot(nearX(P.x, p.x) - c.x, P.h - c.y, P.y - c.z), open || !!sig); }
       { const c = PARTS_ON ? paintOf(pc) : null; if ((m.userData.paint || null) !== c) { m.userData.paint = c; undentVehicle(m); m.userData.dents = ''; paintVehicle(m, c); } }   // (painted at a workshop)
       if (m.userData.dents !== sig) { m.userData.dents = sig; if (sig) dentVehicle(m, dn); else undentVehicle(m); }
+      setVehicleMud(m, mud, mud > 0 ? (rain ? 1 : mudWet(mudAt, now)) : 0);   // (its mud and dust: vehicle3d.js)
       m.position.set(nearX(P.x, p.x), P.h, P.y);
       if (P.q) m.quaternion.set(P.q.x, P.q.y, P.q.z, P.q.w); else m.rotation.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ');
       poseVehicle(m, P.spin || 0, P.steer || 0);

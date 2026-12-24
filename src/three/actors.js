@@ -19,6 +19,7 @@ import { CAM, screenToWorld, screenDirOf } from '../camera.js';
 import { ITEMS, TIERS } from '../items.js';
 import { WATER_Y } from './terrain.js';
 import { pondLevel } from '../dells.js';
+import { mudWet } from '../mud.js';
 import { animalModel, animalKey, lookOf, animateAnimal, horseModel, animateHorse, SEAT, setHorseDirt, setHorseCare, disposeAnimal, prewarmHorse, HORSE_ACTS } from './animals.js';
 import { nearX } from '../world/planet.js';
 import { scaleOf } from '../herds.js';
@@ -946,7 +947,7 @@ export class Actors {
         // (the mud comes off over the strokes of the brush, not at once)
         const dirt = e.dirt || 0;
         m.dirtK = m.dirtK > dirt ? Math.max(dirt, m.dirtK - dt * 0.55) : dirt;
-        setHorseDirt(m.root, m.dirtK);
+        setHorseDirt(m.root, m.dirtK, this.horseWet(e.mudAt > 0 ? mudWet(e.mudAt) : 0));
         this.careLook(m, m.root, e, dirt);
         if (e.cart || m.root.userData.collar) setCollar(m.root, !!e.cart);   // (standing in a parked cart's shafts: cart.js)
         animateAnimal(m, dt, t, e, this.horseState(m, e, e.act, false, dt, vol, m.root));
@@ -1436,6 +1437,12 @@ export class Actors {
     disposeAnimal(old);
     if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
   }
+  // How wet a horse's mud looks (mud.js): its own (w: an unridden one's from its mudAt, the rider's p.horseMudWet), but all
+  // wet out in the rain; another player's, of which only how muddy travels (st.hd), half dry
+  horseWet(w) {
+    const T = this.game?.days;
+    return T?.info?.rain && !this.game.indoors ? 1 : w >= 0 ? w : 0.5;
+  }
   // The ridden horse under a player (pose, every frame): its mud, its gait with the trick or start it plays and how winded
   // it is (from horse.js for yours, from their messages for another player's: e.horseDirt, horseAct, horseWinded), the
   // rider on its seat (rising a little at the gallop, carried up and back while it rears) and its sounds
@@ -1443,7 +1450,7 @@ export class Actors {
     const H = m.horse.userData, vol = this.hearing(m, x, z);
     const yaw = (m.horse.rotation.y = P.root.rotation.y);
     this.bank(m, yaw, dt);
-    setHorseDirt(m.horse, e.horseDirt || 0);
+    setHorseDirt(m.horse, e.horseDirt || 0, this.horseWet(e.horseMudWet));
     this.careLook(m, m.horse, this.riddenBy(m, e), e.horseDirt || 0);
     animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol, m.horse));
     m.gallopK = (m.gallopK || 0) + ((m.speed > 3 ? (e.gait === 2 ? 1 : e.gait === 3 ? 0.35 : 0) : 0) - (m.gallopK || 0)) * Math.min(1, dt * 4);
@@ -1482,7 +1489,7 @@ export class Actors {
     m.horse.rotation.z = 0; m.bankK = 0; m.bankYaw = undefined;
     if (m.reared) this.unrear(m, P);
     P.root.rotation.z = 0;
-    setHorseDirt(m.horse, e.horseDirt || 0);
+    setHorseDirt(m.horse, e.horseDirt || 0, this.horseWet(e.horseMudWet));
     this.careLook(m, m.horse, this.riddenBy(m, e), e.horseDirt || 0);
     animateHorse(m.horse, m.speed, t, null, dt, e.gait, this.horseState(m, e, e.horseAct, !!e.horseWinded, dt, vol, m.horse));
     m.gallopK = 0;
