@@ -3,8 +3,7 @@
 // LOD by distance from the player: past CULL they are not drawn at all; past FLAP a gull holds its wings out (no beat) and
 // a rabbit does not bounce. Matrices are composed in reused objects: no allocation per frame.
 import * as THREE from 'three';
-import { tintMats } from './tints.js';
-import { mergeParts, paint } from './geo.js';
+import { mergeParts, paint, mat as makeMat } from './geo.js';
 import { nearX } from '../world/planet.js';
 import { WATER_Y } from '../world/biomes.js';
 import { Aves3D } from './aves3d.js';   // (the eagles and parrots: src/aves2.js)
@@ -73,8 +72,11 @@ export class Fauna3D {
     this.view = view; this.group = new THREE.Group(); view.scene.add(this.group); this.meshes = null;
   }
   // (made the first time one is seen)
+  // (their own copy of the shared paint, the same look: with the one the built things use too, Three worked the program out
+  // again at each switch between a plain mesh and these instanced ones, some 30 times a frame. And one with none to draw is
+  // hidden, not drawn with nothing: see shown)
   build() {
-    const mat = tintMats().paint, mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
+    const mat = makeMat({ vertexColors: true, roughness: 0.8, surf: 'plain' }), mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.userData.shared = true; this.group.add(m); return m; };
     this.meshes = { rabbit: mk(rabbitGeo(), CAP.rabbit), gull: mk(gullGeo(), CAP.gull), wing: mk(wingGeo(), CAP.gull * 2) };
     this.aves = new Aves3D(this.group, mat, this.meshes.rabbit.geometry, fishGeo());
     if (REPT) Object.assign(this.meshes, reptileMeshes(mk));
@@ -82,7 +84,7 @@ export class Fauna3D {
   }
   update(game, scene) {
     const F = game.fauna2, list = F && scene === game.world && game.player ? F.all() : null;
-    if (!list?.length) { if (this.meshes) for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); this.sea?.clear(); return; }
+    if (!list?.length) { if (this.meshes) { for (const k in this.meshes) this.meshes[k].count = 0; this.aves?.clear(); this.sea?.clear(); this.shown(); } return; }
     if (!this.meshes) this.build();
     const { rabbit, gull, wing } = this.meshes, p = game.player, view = this.view;
     let nr = 0, ng = 0, nw = 0;
@@ -118,5 +120,11 @@ export class Fauna3D {
     rabbit.count = nr; gull.count = ng; wing.count = nw;
     reptilesEnd(this.meshes);
     rabbit.instanceMatrix.needsUpdate = gull.instanceMatrix.needsUpdate = wing.instanceMatrix.needsUpdate = true;
+    this.shown();
+  }
+  // Each instanced mesh, the rabbits', the birds', the fish's, the reptiles', shown only with something to draw
+  shown() {
+    const C = this.group.children;
+    for (let i = 0; i < C.length; i++) { const m = C[i]; if (m.isInstancedMesh) m.visible = m.count > 0; }
   }
 }

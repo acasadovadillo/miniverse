@@ -20,7 +20,7 @@ import { PIECES } from '../pieces.js';
 import { CAM, aimCenter, closeView } from '../camera.js';
 import { GFX, viewRings, viewReach2 } from '../settings.js';
 import { Builder } from './geo.js';
-import { buildNatureChunk, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, TUFT_STEP, tuftLods, tuftBlades, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
+import { buildNatureChunk, buildNatureSteps, buildGround, buildFarNature, shake, WIND, setLean, GRASS, TUFT_LOD, TUFT_STEP, tuftLods, tuftBlades, DITHER, nearFadeSet, releaseFadeSet, fadeMeshes } from './nature3d.js';
 import { ImpostorAtlas, buildFarImpostors, IMPOSTORS_ON, MASK, MASK_GLSL } from './impostor.js';
 import { wrapIndex } from '../world/planet.js';
 import { roofShape, roofPitch } from '../world/roof.js';
@@ -186,7 +186,7 @@ export class World3D {
     }
     this.updateRegions(scene);
     // Lo que se golpea tiembla
-    for (const b of this.nature.values()) for (const [key, o] of b.shakers) {
+    for (const b of this.nature.values()) if (b.nat) for (const [key, o] of b.shakers) {
       const on = o.shakeUntil > game.time;
       // (la sombra no tiembla: el temblor es de unos centímetros y repintar lo fijo cada dos fotogramas mientras dura, a
       // cada golpe del hacha, saldría caro. Al acabar sí, por si lo fijo se repintó a medio temblor)
@@ -445,15 +445,9 @@ export class World3D {
           b = { group: new THREE.Group(), nat: null, ground: new THREE.Group(), tufts: new Map(), cover: null, coverSig: null, bx, by };
           b.group.add(b.ground); this.group.add(b.group); this.nature.set(k, b);
         }
-        if (natSig !== b.natSig) {
-          if (b.nat) { b.group.remove(b.nat.group); b.nat.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
-          else b.born = instant || this.freshNature ? -Infinity : now;   // (la primera vez, aparece fundiéndose con lo lejano; de golpe, si se salta o justo después de reset)
-          b.nat = buildNatureChunk(nat, scene.gen.here, gy, true);
-          b.group.add(b.nat.group);
-          b.natSig = natSig; b.shadow = null;
-          this.stale(false, blockBox(b));
-          if (fresh) this.view.gate?.(b.group, null, blockBox(b));   // (un bloque nuevo, con un árbol que aún no tiene programa: ver engine.js, gate)
-        }
+        // (made by steps, natureSteps: what there was stays until the new one is whole; a job for what changed again is dropped)
+        if (natSig !== b.natSig && natSig !== b.natJob?.sig) b.natJob = { sig: natSig, gen: buildNatureSteps(nat, scene.gen.here, gy, true), fresh: fresh || !!b.natJob?.fresh };
+        else if (natSig === b.natSig) b.natJob = null;
         b.shakers = shakers;
         // (si cambia algo, el trabajo a medias se deja y se vuelve a pedir; lo hecho se queda hasta que llega lo nuevo: sin huecos)
         if (b.sigs && (coverSig !== b.coverSig0 || sigs.some((g, i) => g !== b.sigs[i]))) b.groundJob = null;
@@ -461,6 +455,7 @@ export class World3D {
       }
       this.natureRing(scene, b, ring, rings);
     }
+    this.natureSteps(instant, t0, budget, now);
     // (en cuanto están todos los de alrededor, lo que llegue ya se funde)
     if (this.freshNature && [...keep].every(k => this.nature.get(k)?.nat)) this.freshNature = false;
     // Lo que queda lejos se va fundiéndose con lo lejano (updateFades lo suelta al acabar); su hierba y su cubierta, en el
@@ -468,7 +463,7 @@ export class World3D {
     for (const [k, b] of this.nature) if (!keep.has(k)) {
       if (instant || !b.nat || !(b.fadeNow > 0)) { this.dropNature(b); this.nature.delete(k); continue; }
       if (b.leaving != null) continue;
-      b.leaving = now - (1 - b.fadeNow) * FADE_MS;
+      b.leaving = now - (1 - b.fadeNow) * FADE_MS; b.natJob = null;
       for (const i of [...b.tufts.keys()]) this.dropTufts(b, i);
       this.dropCover(b); b.groundJob = null;
     }
@@ -487,6 +482,30 @@ export class World3D {
       if (performance.now() - t0 > budget) break;
     }
     if (jobs.some(b => b.groundJob)) this.behind = true;
+  }
+  // The trees and rocks of the blocks that wait for theirs (b.natJob), the nearest first, within the frame's time (all of them
+  // at once in a jump or covered): a block of trees was one piece of 20-40 ms on the Air, riding. Each step is one object's
+  // pieces or one kind's mesh (nature3d.js buildNatureSteps); when it is done it takes the place of what was there
+  natureSteps(instant, t0, budget, now) {
+    let jobs = null;
+    for (const b of this.nature.values()) if (b.natJob) (jobs ||= []).push(b);
+    if (!jobs) return;
+    if (jobs.length > 1) jobs.sort((a, b) => a.ring - b.ring);
+    for (const b of jobs) {
+      const job = b.natJob;
+      let r = job.gen.next();
+      while (!r.done && (instant || performance.now() - t0 <= budget)) r = job.gen.next();
+      if (!r.done) { this.behind = true; break; }
+      b.natJob = null;
+      if (b.nat) { b.group.remove(b.nat.group); b.nat.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); if (b.fadeOn) b.fadeOn = null; }
+      else b.born = instant || this.freshNature ? -Infinity : now;   // (la primera vez, aparece fundiéndose con lo lejano; de golpe, si se salta o justo después de reset)
+      b.nat = r.value;
+      b.group.add(b.nat.group);
+      b.natSig = job.sig; b.shadow = null;
+      this.stale(false, blockBox(b));
+      if (job.fresh) this.view.gate?.(b.group, null, blockBox(b));   // (un bloque nuevo, con un árbol que aún no tiene programa: ver engine.js, gate)
+      this.natureRing(this.scene, b, b.ring, b.rings);   // (its shadows by its ring, now that it has trees)
+    }
   }
   // Las matas de un trozo (i, del 0 al 3 en su bloque): la malla nueva sustituye a la vieja (o a ninguna)
   setTufts(b, piece, sig) {
@@ -552,7 +571,7 @@ export class World3D {
         };
       }
     }
-    if (b.shadow !== shadow) { b.shadow = shadow; b.nat.group.traverse(o => { if (o.isMesh && o.userData.base) o.castShadow = shadow && o.userData.cast !== false; }); this.stale(false, blockBox(b)); }
+    if (b.nat && b.shadow !== shadow) { b.shadow = shadow; b.nat.group.traverse(o => { if (o.isMesh && o.userData.base) o.castShadow = shadow && o.userData.cast !== false; }); this.stale(false, blockBox(b)); }
   }
   dropNature(b) {
     this.group.remove(b.group);
@@ -561,7 +580,7 @@ export class World3D {
     if (b.fadeSet) { releaseFadeSet(b.fadeSet); b.fadeSet = null; b.fadeOn = null; }
     for (const i of [...b.tufts.keys()]) this.dropTufts(b, i);
     this.dropCover(b);
-    b.groundJob = null;
+    b.groundJob = null; b.natJob = null;
   }
   // Cada fotograma: cuánto se ve cada bloque de naturaleza (fadeNow, de 0 a 1 en FADE_MS al llegar; de vuelta a 0 al irse)
   // y, mientras no está del todo, sus mallas con el juego de materiales de fundido (nature3d.js, nearFadeSet). Los que

@@ -24,13 +24,29 @@ export function mesh(geo, m, { p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0] } = {
 // dibujo de tela se junta aparte, una malla por tela y color, con sus coordenadas de textura. A todo, un poco
 // de sombra en lo que mira hacia abajo (como la luz que rebota del suelo)
 const SKIN = mat({ vertexColors: true, roughness: 0.7 }), SHADED = new Map(), WHITE_C = new THREE.Color(1, 1, 1);
-export function mergeInto(group) {
+// made: an array the merged geometries are pushed to, in order. reuse ({ geos, i, miss }): those of a model built the same
+// way before (animals.js finish), taken in the same order instead of merging again, when their vertices are as many as the
+// pieces' (if not, merged as always and reuse.miss set)
+export function mergeInto(group, made = null, reuse = null) {
   const parts = group.children.filter(o => o.isMesh && !o.userData.keep);   // (keep: se queda aparte, con su propio material)
   if (parts.length < 2) return;
   const sets = new Map();
   for (const o of parts) { const k = o.material.map ? o.material : SKIN; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(o); }
   for (const [m, list] of sets) {
-    const pos = [], nor = [], col = [], uv = [], tex = m !== SKIN;
+    const tex = m !== SKIN, had = reuse ? reuse.geos[reuse.i++] : null;
+    if (had) {
+      let n = 0;
+      for (const o of list) n += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+      if (n === had.attributes.position.count && !!had.attributes.uv === tex) {
+        for (const o of list) group.remove(o);
+        if (tex && !SHADED.has(m)) { const c = m.clone(); c.vertexColors = true; SHADED.set(m, c); }
+        made?.push(had);
+        group.add(new THREE.Mesh(had, tex ? SHADED.get(m) : SKIN));
+        continue;
+      }
+      reuse.miss = true;
+    }
+    const pos = [], nor = [], col = [], uv = [];
     for (const o of list) {
       o.updateMatrix();
       const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix), c = tex ? WHITE_C : o.material.color;
@@ -47,6 +63,7 @@ export function mergeInto(group) {
     if (tex) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.computeBoundingSphere();
     if (tex && !SHADED.has(m)) { const c = m.clone(); c.vertexColors = true; SHADED.set(m, c); }
+    made?.push(geo);
     group.add(new THREE.Mesh(geo, tex ? SHADED.get(m) : SKIN));
   }
 }

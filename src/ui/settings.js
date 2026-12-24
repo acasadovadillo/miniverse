@@ -7,7 +7,7 @@
 // change sub-tab from anywhere (in the main menu, Q, E and 1-6 too). The mouse selects what it moves over.
 // Every change applies at once and saves itself (Settings.set).
 // Rows of other systems: settingsRows.<tab>.push({ id, group, ... }) before the settings are first shown; see ROWS.
-import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf, AO_SCREEN, MIRROR_ON, AO_MODES, aoModeOf } from '../settings.js';
+import { Settings, DEFAULTS, PRESETS, AUTO_Q, VIEW_K, FPS_CAPS, BLOOM_K, PAD_DEAD, padDead, REFL_SIZE, reflOf, GRASS_Q, grassOf, SHADOW_K, shadowOf, GRADE_K, gradingOf, AO_SCREEN, MIRROR_ON, MIRROR_PACE, GFX, AO_MODES, aoModeOf } from '../settings.js';
 import { t, LANGS, autoLang, getLang, getLangSetting, onLangChange } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { apagada, opcion, enUrl } from '../opciones.js';
@@ -70,8 +70,11 @@ export const settingsRows = {
     // The near things in glass, metal, car paint and water (three/reflect3d.js: a cube of 64 or 128 px; ?reflejos=0 or ?q=low:
     // no row, none; High and Ultra also mirror what stands behind still water: three/mirror3d.js, not on phones). R: back to what
     // the people's quality brings (the presets set it too)
+    // (on High and Ultra, the mirror steps itself down when the frames are slow, mirror3d.js pace: the row says so while it is,
+    // in its name and its text, so that one knows why there is none, and what rate it wants)
     { id: 'refl', group: G + 'graphics', key: 'refl', values: vals('refl', ...Object.keys(REFL_SIZE)), get: () => reflOf(Settings.v),
-      desc: () => (MIRROR_ON ? `${t('gui.settings.desc.refl')} ${t('gui.settings.desc.refl_mirror')}` : t('gui.settings.desc.refl')),
+      label: () => t(mirrorSlow() > 1 ? R + 'refl_slow' : mirrorSlow() ? R + 'refl_half' : R + 'refl'),
+      desc: () => (MIRROR_ON ? `${t('gui.settings.desc.refl')} ${t('gui.settings.desc.refl_mirror')}${mirrorSlow() ? ' ' + t(mirrorSlow() > 1 ? 'gui.settings.desc.refl_slow' : 'gui.settings.desc.refl_half', { fps: MIRROR_PACE.fps }) : ''}` : t('gui.settings.desc.refl')),
       onReset: () => { delete Settings.v.refl; Settings.store(); Settings.apply(); }, show: () => MENU() && !apagada('reflejos') && opcion('q') !== 'low' },
     // Quality levels (?gradacion=0: no rows, as before): how much grass (new chunks take it as they are built) and how far the
     // sun's shadows reach. R: back to what the people's quality brings (the presets set them too)
@@ -149,6 +152,8 @@ export const settingsRows = {
   ],
 };
 const say = x => (typeof x === 'function' ? x() : t(x));
+// How much the water's mirror has stepped itself down now (0 none, 1 half as often, 2 left out), only while it is meant to be on
+function mirrorSlow() { return MIRROR_ON && GFX.mirror > 0 ? MIRROR_PACE.step : 0; }
 
 // onClose(): its screen of the main menu was closed; extra(page, head): writes the Account page (menus.js, savesafety.js); accent:
 // { who(): the character's save or null, set(n or null: the one of the name) }

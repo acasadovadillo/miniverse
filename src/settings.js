@@ -98,6 +98,9 @@ export const AO_SCREEN = AO_ON && !PHONE;
 // (what stands behind still water and puddles, mirrored in them: three/mirror3d.js, GFX.mirror, 1 with refl 'high', 2 with 'ultra'; not
 // on phones, which keep the cube alone)
 export const MIRROR_ON = REFL && MENU && !PHONE;
+// How the mirror is pacing itself now (mirror3d.js pace, each frame it is on): step 0 as made, 1 drawn half as often, 2 left out
+// for a while because the frames were too slow; wait, the seconds before it tries again. Settings › Reflections says it (ui/settings.js)
+export const MIRROR_PACE = { step: 0, wait: 0, fps: 42 };   // (fps: the frame rate under which it steps down)
 export const aoModeOf = v => (AO_SCREEN && v.aoMode === 'screen' ? 'screen' : 'baked');
 const AUTO_TOP = PHONE ? AUTO_LEVELS.indexOf('high') : AUTO_LEVELS.length - 1;
 const AUTO_WARM = 3, AUTO_DOWN_S = 5, AUTO_UP_S = 20, AUTO_GAP_S = 20, AUTO_UP_BLOCK_S = 60;

@@ -9051,5 +9051,9 @@
  "near.sack_only": "Only these go in {chest, the}: {list}",
  "near.saddlebags": "saddlebags",
  "near.saddlebags.plural": true,
- "near.vehicle_part": "{part} · {name}"
+ "near.vehicle_part": "{part} · {name}",
+ "gui.settings.row.refl_half": "Reflections (water: half as often, game slow)",
+ "gui.settings.row.refl_slow": "Reflections (water: off, game slow)",
+ "gui.settings.desc.refl_half": "Now the water's mirror is drawn half as often: the game was going under {fps} fps with it.",
+ "gui.settings.desc.refl_slow": "Now the water's mirror is off for a while because the game was going slow (under {fps} fps); it comes back by itself when it runs smoothly again."
 }

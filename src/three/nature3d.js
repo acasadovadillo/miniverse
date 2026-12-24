@@ -841,8 +841,17 @@ function flower2(o, season, push, x, z, y, r) {
 const CARD_DEPTH = {};
 // Mallas de un trozo a partir de sus objetos de la naturaleza. shadows: si dan sombra (lo cercano)
 export function buildNatureChunk(objs, season, groundY, shadows = true) {
+  const steps = buildNatureSteps(objs, season, groundY, shadows);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+// The same by steps (World3D.updateNature, with its time a frame): a yield after each object's pieces and after each kind's
+// instanced mesh, and at the end the same { group, owners, flowers }. A block of trees came in some 20-40 ms at once on the Air,
+// riding; so it goes over a few frames, and nothing of it is shown until it is all made
+export function* buildNatureSteps(objs, season, groundY, shadows = true) {
   const M = mats(), out = {}, owners = new Map(), group = new THREE.Group(), flowers = [];
-  for (const o of objs) { const owner = o.key; pieces(o, season, out, owner, groundY(o.x, o.y)); }
+  for (const o of objs) { const owner = o.key; pieces(o, season, out, owner, groundY(o.x, o.y)); yield; }
   const spec = {
     trunk: [GEO.trunk, M.bark], trunkC: [GEO.trunk, M.barkC], pear: [GEO.pear, M.solid], cherry: [GEO.cherry, M.solid], lump: [GEO.lump, M.leaf], cone: [GEO.cone, M.leaf], snow: [GEO.lump, M.snow],
     apple: [GEO.ball, M.solid], bloom: [GEO.gem, M.solid], coconut: [GEO.ball, M.solid], gem: [GEO.gem, M.solid],
@@ -861,10 +870,11 @@ export function buildNatureChunk(objs, season, groundY, shadows = true) {
     if (card) im.customDepthMaterial = (CARD_DEPTH[type] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: 0.5 }));
     im.userData.cast = !small || card;
     im.userData.mat = m;   // (su material de siempre: el fundido lo cambia un momento por una copia, ver nearFadeSet)
-    im.userData.base = list.map((it, i) => { const mm = new THREE.Matrix4(); im.getMatrixAt(i, mm); return mm; });
+    im.userData.base = im.instanceMatrix.array.slice(0, list.length * 16);   // (where each piece stands, for shake: one array, not a Matrix4 a piece; fewer objects for the collector)
     list.forEach((it, i) => { if (!owners.has(it.owner)) owners.set(it.owner, []); owners.get(it.owner).push([im, i, type]); });   // (the type: the outline skips the flat leaf cards)
     if (FLOWER_PART.has(type)) flowers.push([im, geo, FLOWER_FAR()[type]]);
     group.add(im);
+    yield;
   }
   return { group, owners, flowers };
 }
@@ -909,10 +919,10 @@ export function fadeMeshes(group, set, on) {
 }
 
 // Sacude lo que se está golpeando (un poco de lado a lado) y deja quieto lo demás
-const shakeM = new THREE.Matrix4();
+const shakeM = new THREE.Matrix4(), baseM = new THREE.Matrix4();
 export function shake(chunk, key, amount) {
   for (const [im, i] of chunk.owners.get(key) || []) {
-    const base = im.userData.base[i];
+    const base = baseM.fromArray(im.userData.base, i * 16);
     if (!amount) im.setMatrixAt(i, base);
     else { shakeM.makeTranslation(amount, 0, amount * 0.5).multiply(base); im.setMatrixAt(i, shakeM); }
     im.instanceMatrix.needsUpdate = true;
@@ -961,10 +971,14 @@ export function* buildGround(chunks, CHUNK, gen, season, free, groundY, cover = 
   const A = (GROUND ||= groundShapes()), K = MAC_K[season], M = new THREE.Matrix4(), c = new THREE.Color();
   const REACH = A.tuft[0].userData.reach, TOP = A.tuft[0].userData.top, dens = GFX.grass;   // (dens: the grass setting, settings.js; 1 all)
   const extra = Math.min(dens - 1, EXTRA_MAX);   // (above 1: the share of tiles with a second tuft)
+  // (besides the yield of each chunk's tufts, an empty one after what grows in it, undergrowth.js underOf, which works out its
+  // land when it is new, and every 4 rows of tiles: steps of a few ms, not one of 10-25 ms, World3D.updateNature's time)
   for (const [kx, ky, idx, want] of chunks) {
     const X0 = kx * CHUNK, Y0 = ky * CHUNK, tufts = [], U = VEG ? underOf(gen, kx, ky) : null;
+    if (VEG) yield null;
     let wet = false;
     for (let ty = Y0; ty < Y0 + CHUNK; ty++) for (let tx = X0; tx < X0 + CHUNK; tx++) {
+      if (tx === X0 && ty > Y0 && !((ty - Y0) & 3)) yield null;
       const cx = tx + 0.5, cy = ty + 0.5, tall = gen.grassAt(tx, ty);
       if (tall) {
         // (una casilla con hierba solo lleva su mata: nada de la cubierta)
