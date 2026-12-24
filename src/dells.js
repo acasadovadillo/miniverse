@@ -19,7 +19,7 @@
 // Its level follows the weather there (pondShift: up to WET_M over what it was decided at after rainy days, down to DRY_M under
 // it in a dry, hot spell, its edges dry), from the date and the past days' weather alone (nothing saved), once a game day per
 // pond; and its bed is the ground as dug or filled with the spade (Pond.digs). Everything reads them here: d.pond.lv, groundIn.
-// In a shared world whoever runs it says those radii (rel: { r, p, m }, the mesas' too; livesync.js 'relief', saved with the
+// In a shared world whoever runs it says those radii (rel: { r, p, m }, the mesas' too, and c, o: depthCap and the old dells kept, oldCells; livesync.js 'relief', saved with the
 // world), worked out the first time past all that was explored or touched in it (builtR); a guest waits for them, and has no dells
 // nor mesas till they come, nor with a host that does not lay them (an older game, or ?relieve=0: no rl in its 'hi', live.js).
 // Everything else a cell is decided from is the same in every game of the world: the seed, the roads and the places (places1 is
@@ -54,6 +54,9 @@ const DIP_M = 9;                  // m of the hill a dell takes away at most (it
 // profundos en mitad de los campos, con paredes verticales»: a sinkhole of 8 m took 8 m of the hill, walls of some 75°. Now a
 // sinkhole is a bowl (a doline: 35° at most, 1.5 to 3 m deep), a wide dell a gentle hollow (24°)
 const FLOOR = { sink: 0.2, soft: 0.3 }, SLOPE = { sink: 0.7, soft: 0.45 };
+// An old save's dells (from before depthCap) with ground dug, filled or built at its own height inside them keep their old
+// depth and sides (rel.o: oldCells), so what was done there stays on the ground; at most OLD_MAX of them
+const OLD_MAX = 4096;
 const depthCap = (R, soft) => (soft ? SLOPE.soft * (1 - FLOOR.soft) : SLOPE.sink * (1 - FLOOR.sink)) * R / 1.5;   // (a smoothstep is 1.5 times its mean slope at its steepest)
 const RISE = 1.2;                 // m of hill at its middle, at least (lower, a dell would not show)
 const FREE_R = 160;               // m round the village with no dells in a new game
@@ -97,7 +100,7 @@ function dip(d, x, y, h) {
   const dx = x - d.x, dy = y - d.y, u = (dx * d.c + dy * d.s) / d.e, v = -dx * d.s + dy * d.c, q = Math.sqrt(u * u + v * v) / d.R;
   if (q >= 1) return h;
   // (a wide dell: a broad floor and long gentle sides; a sinkhole: a bowl with a small floor, steeper)
-  const p = smoothstep(1, d.soft ? FLOOR.soft : FLOOR.sink, q);
+  const p = d.old ? smoothstep(1, d.soft ? 0.3 : 0.6, q) : smoothstep(1, d.soft ? FLOOR.soft : FLOOR.sink, q);   // (old: as it was before depthCap)
   return h - Math.min(h * d.k, d.D) * p;   // (D: its depth, DIP_M × k at most and no more than its banks allow; never under the sea)
 }
 // May a new cell be decided now? (o: a layer's { frame, t0, spent }) The first of a frame always; then while the cells decided
@@ -138,9 +141,43 @@ export function evict(cells, max, p, CELL_M) {
   return false;
 }
 // The radii as they are sent and saved, { r, p, m } (m from the village: dells, ponds, mesas), or null if they are not that
+// (c: 1 once its dells keep to their banks, depthCap; o: the cells whose dell keeps its old depth, oldCells)
 function cleanRelief(v) {
   const ok = n => Number.isFinite(n) && n >= 0;
-  return v && typeof v === 'object' && ok(v.r) && ok(v.p) && ok(v.m) ? { r: v.r, p: v.p, m: v.m } : null;
+  if (!(v && typeof v === 'object' && ok(v.r) && ok(v.p) && ok(v.m))) return null;
+  const out = { r: v.r, p: v.p, m: v.m };
+  if (v.c === 1) out.c = 1;
+  if (Array.isArray(v.o)) { const o = v.o.filter(Number.isFinite).slice(0, OLD_MAX); if (o.length) out.o = o; }
+  return out;
+}
+// The shape of the dell of cell (ix, iy) (wi: ix on the planet), by the seed alone: its middle, its radius R, its oval e and turn
+// (c, s), how much of the hill it takes (k) and whether it is a sinkhole (or a wide dell)
+function shapeOf(ix, iy, wi, sd) {
+  const span = CELL - 2 * EDGE, x = ix * CELL + EDGE + ihash(wi, iy, sd + 1) * span, y = iy * CELL + EDGE + ihash(wi, iy, sd + 2) * span;
+  const sink = ihash(wi, iy, sd + 3) < 0.3;   // (a small sinkhole, steep, or a wide dell, soft)
+  const R = sink ? 4 + ihash(wi, iy, sd + 4) * 4 : 10 + ihash(wi, iy, sd + 4) * 8;   // (× e at most EDGE - 1: inside its cell)
+  const k = sink ? 0.8 + ihash(wi, iy, sd + 5) * 0.12 : 0.45 + ihash(wi, iy, sd + 5) * 0.3;
+  const t = ihash(wi, iy, sd + 6) * Math.PI, e = 1 + ihash(wi, iy, sd + 7) * 0.5;   // (a little oval, turned any way)
+  return { x, y, R, k, t, c: Math.cos(t), s: Math.sin(t), e, sink };
+}
+// (once, an old save's: reset) The cells of world w whose dell has a tile dug, filled or built at its own height in it (or by its
+// rim): those keep the dell as it was (dip, d.old), for the heights saved there (scenes.js digH, d.lvl: absolute) not to be left
+// as a shaft with straight walls or a floor in the air when the ground round them came up
+function oldCells(w, seed) {
+  const sd = seed + S, out = new Set(), q = { x: 0, y: 0, R: 0, c: 1, s: 0, e: 1 };
+  for (const [k, d] of w.deltas || []) {
+    if (typeof k !== 'string' || !/^-?\d+,-?\d+$/.test(k)) continue;
+    for (const src of [d?.dig, d?.lvl]) for (const t of Object.keys(src || {})) {
+      const c = t.indexOf(','), x = +t.slice(0, c) + 0.5, y = +t.slice(c + 1) + 0.5;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const ix = Math.floor(x / CELL), iy = Math.floor(y / CELL), wi = wrapIndex(ix, CELL), key = cellKey(wi, iy);
+      if (out.has(key) || ihash(wi, iy, sd) > CHANCE) continue;
+      const f = shapeOf(ix, iy, wi, sd);
+      q.x = f.x; q.y = f.y; q.R = f.R + 1.5; q.c = f.c; q.s = f.s; q.e = f.e;
+      if (inside(q, x, y)) { out.add(key); if (out.size >= OLD_MAX) return [...out]; }
+    }
+  }
+  return [...out];
 }
 // The ground in dell d at (x, y) (as padTo lays it; the dell alone: nothing else is let onto it)
 const groundIn = (d, gen, x, y) => dip(d, x, y, gen.groundAt(x, y));
@@ -267,7 +304,8 @@ export function overRoad(roads, x, y, L) {
 export class Dells {
   constructor(game) {
     this.game = game;
-    this.rel = null;              // (saved, shared) { r, p, m }: the radii of the dells, the ponds and the mesas; null: not known (all off)
+    this.deep = null;             // (the cells whose dell keeps its old depth: rel.o, oldCells)
+    this.rel = null;              // (saved, shared) { r, p, m, c, o }: the radii of the dells, the ponds and the mesas; null: not known (all off)
     this.r = Infinity;            // no dell nearer the village than this: the land seen before them
     this.pr = Infinity;           // no pond nearer the village than this: the land seen before ponds came
     this.ok = true;               // (false: a guest of a host that does not lay them)
@@ -297,6 +335,8 @@ export class Dells {
     // (one's own world from before the radii were shared: as it had them; one that others may have played in, not a single-player
     // game, also past all that was touched in it, for nothing they built while these were off to be left over a hollow)
     if (!v && own) { const far = this.game.live?.local ? 0 : builtR(w); v = { r: Math.round(Math.max(far, was('dellR'))), p: Math.round(Math.max(far, was('pondR'))), m: Math.round(Math.max(far, was('mesaR'))) }; }
+    // (a save from before the dells kept to their banks: the dells with something dug or built in them stay as they were, once)
+    if (v && !v.c && !save.sharedWorld && w?.gen) { const o = oldCells(w, w.gen.seed); v = { ...v, c: 1 }; if (o.length) v.o = o; }
     this.put(v);   // (none: a shared world that came without them: update)
     if (ON && w && !w.layers.includes(this.layer)) w.layers.push(this.layer);
     if (ON && w) { w.stillDepth = (x, y) => this.stillDepth(x, y); w.stillLv = (x, y) => pondLevel(this, x, y); }   // (scenes.js wetDepth, boatWater, boatLv)
@@ -308,7 +348,7 @@ export class Dells {
   }
   // The radii, and every cell forgotten (the mesas' too)
   put(v) {
-    this.rel = v; this.r = v ? v.r : Infinity; this.pr = v ? v.p : Infinity;
+    this.rel = v; this.r = v ? v.r : Infinity; this.pr = v ? v.p : Infinity; this.deep = v?.o ? new Set(v.o) : null;
     this.forget(); this.game.mesas?.forget?.();
   }
   forget() { this.cells.clear(); this.wait.clear(); this.bumps.clear(); this.rv = -1; this.lv = -1; this.pfKey = -1; this.made++; }
@@ -317,7 +357,7 @@ export class Dells {
   // (a guest) The world's radii, from its host (livesync.js)
   share(v) {
     const c = cleanRelief(v), o = this.rel;
-    if (!c || (o && o.r === c.r && o.p === c.p && o.m === c.m)) return;
+    if (!c || (o && o.r === c.r && o.p === c.p && o.m === c.m && (o.o || []).join() === (c.o || []).join())) return;
     this.put(c); this.changed();
   }
   // (each frame, on one of every 16) Whoever runs a shared world that has no radii yet works them out, once; a guest looks whether
@@ -326,7 +366,7 @@ export class Dells {
     const L = this.game.live;
     let ok = true;
     if (L?.joined && L.guest) { for (const p of L.peers.values()) if (p.host) ok = !!p.rl; }
-    else if (!this.rel) { const r = Math.round(Math.max(this.seen, builtR(this.world))); this.put({ r, p: r, m: r }); this.changed(); }
+    else if (!this.rel) { const r = Math.round(Math.max(this.seen, builtR(this.world))); this.put({ r, p: r, m: r, c: 1 }); this.changed(); }
     if (ok !== this.ok) { this.ok = ok; this.made++; this.changed(); }
   }
   // (what the ground here is made with: a rectangle's, the changes of its cells alone, for the rest of the land not to be made again)
@@ -416,11 +456,7 @@ export class Dells {
   make(ix, iy, wi, gen) {
     const sd = gen.seed + S;
     if (ihash(wi, iy, sd) > CHANCE) return NONE;
-    const span = CELL - 2 * EDGE, x = ix * CELL + EDGE + ihash(wi, iy, sd + 1) * span, y = iy * CELL + EDGE + ihash(wi, iy, sd + 2) * span;
-    const sink = ihash(wi, iy, sd + 3) < 0.3;   // (a small sinkhole, steep, or a wide dell, soft)
-    const R = sink ? 4 + ihash(wi, iy, sd + 4) * 4 : 10 + ihash(wi, iy, sd + 4) * 8;   // (× e at most EDGE - 1: inside its cell)
-    const k = sink ? 0.8 + ihash(wi, iy, sd + 5) * 0.12 : 0.45 + ihash(wi, iy, sd + 5) * 0.3;
-    const t = ihash(wi, iy, sd + 6) * Math.PI, e = 1 + ihash(wi, iy, sd + 7) * 0.5, L = R * e;   // (a little oval, turned any way; L: its long half)
+    const { x, y, R, k, t, e, sink } = shapeOf(ix, iy, wi, sd), L = R * e;   // (L: its long half)
     if (distOf(x, y, CENTER.x, CENTER.y) - L < this.r) return NONE;
     if (keptLand()?.weight(x, y) > 0) return NONE;   // (the land of before the Earth stays as it was: world/keptland.js)
     if (!(gen.groundAt(x, y) >= RISE) || !offRivers(x, y, L)) return NONE;
@@ -436,7 +472,8 @@ export class Dells {
       if (w.padDist(x, y) < 7) return { off: true, x, y, R, e, v: 0 };
       for (const f of RINGS_MAKE) for (let a = 0; a < 8; a++) if (w.padDist(x + Math.cos(a * Math.PI / 4) * L * f, y + Math.sin(a * Math.PI / 4) * L * f) < 7) return { off: true, x, y, R, e, v: 0 };
     }
-    const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, D: Math.min(DIP_M * k, depthCap(R, !sink)), pond: null };
+    const old = !!this.deep?.has(cellKey(wi, iy));   // (an old save's, with something done in it: oldCells)
+    const d = { x, y, R, k, c: Math.cos(t), s: Math.sin(t), e, soft: !sink, D: old ? DIP_M * k : Math.min(DIP_M * k, depthCap(R, !sink)), old, pond: null };
     if (distOf(x, y, CENTER.x, CENTER.y) - L >= this.pr) d.pond = this.pondFor(d, wi, iy, sd, gen);
     return d;
   }
