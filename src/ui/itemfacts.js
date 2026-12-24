@@ -258,7 +258,7 @@ export function itemFacts(s, game, ctx = {}) {
   if (id === 'flecha' && inv.quiverCap?.()) fact('quiver', t('inv.t.in_quiver', { n: inv.use().quiver, max: inv.quiverCap() }));
 
   // ---- where it goes, and the common actions ----
-  if (ctx.weight !== false && !worn) fact('carried', t(!bagOK(id) ? 'inv.t.goes_hands' : onBody(id) ? 'inv.t.goes_body' : 'inv.t.goes_bag'));
+  if (ctx.weight !== false && !worn) fact('carried', t(s.inHands ? 'inv.t.folded_hands' : !bagOK(id) ? 'inv.t.goes_hands' : onBody(id) ? 'inv.t.goes_body' : 'inv.t.goes_bag'));   // (inHands: a garment bought with no room, carry.js toHands)
   if (worn) {
     act('unwear', true, '', 'KeyE');
     act('drop_worn', true, '', 'KeyQ');

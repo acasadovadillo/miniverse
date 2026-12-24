@@ -101,6 +101,8 @@ export class WeightInventory extends Inventory {
   // With a backpack there is always one more slot for a stack (the list: what limits it is its litres and kg, not its
   // stacks); without one, the hotbar
   get cap() { return this.equip.espalda ? this.slots.length + 1 : HOTBAR; }
+  // (the garment folded in the hands can be moved out of its slot with no backpack too: toHands)
+  usable(i) { return i < this.cap || !!this.slots[i]?.inHands; }
   // The backpack worn ({ L, kg, comfort }), or null
   get bag() { return bagOf(this.equip.espalda?.id); }
   // What all of it weighs (kg, one decimal): the slots and the armour worn (the clothes and the backpack on, nothing).
@@ -270,7 +272,7 @@ export class WeightInventory extends Inventory {
   wear(i) {
     const bagBefore = this.equip.espalda?.id || null, before = { ...this.use() }, was = this.slots.map(s => (s ? { ...s } : null)), eq = { ...this.equip };
     if (!super.wear(i)) return false;
-    if (was[i]?.inHands && this.slots[i]) { this.slots[i].inHands = 1; this.selected = i; this.bare = false; }   // (worn from the hands: what it replaces stays in them)
+    if (was[i]?.inHands && this.slots[i]) { this.slots[i].inHands = 1; this.selected = i; this.bare = false; this.changed(); }   // (worn from the hands: what it replaces stays in them; changed: use() may have been counted, by a window redrawn, with it in the bag)
     const strict = (this.equip.espalda?.id || null) !== bagBefore, bad = this.fitsNow(strict ? null : before, strict);
     if (!bad) return true;
     this.slots.length = 0; this.slots.push(...was); this.equip = eq; this.changed();
@@ -336,7 +338,8 @@ export class WeightInventory extends Inventory {
     return t('carry.empty_first', { item: noun('item', it.id) });
   }
   // The rows of the list: the slot of each stack after the hotbar (holes skipped)
-  listSlots() { const out = []; for (let i = HOTBAR; i < this.slots.length; i++) if (this.slots[i]) out.push(i); return out; }
+  // (a garment folded in the hands is past the hotbar too, but not in the backpack: toHands)
+  listSlots() { const out = []; for (let i = HOTBAR; i < this.slots.length; i++) if (this.slots[i] && !this.slots[i].inHands) out.push(i); return out; }
   toSave() {
     const S = this.slots, hot = Array.from({ length: HOTBAR }, (_, i) => (S[i] ? { ...S[i] } : null));
     const list = S.slice(HOTBAR).filter(Boolean).map(s => ({ ...s }));

@@ -299,7 +299,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
 
   // ---------- where each thing is ----------
   const heldIndex = () => { const I = inv(); return I.bare || I.armsFull ? -1 : I.selected; };
-  const whereOf = i => (i >= HOTBAR ? 'bag' : i === heldIndex() ? 'hands' : onBody(inv().slots[i]?.id) ? 'body' : 'pockets');
+  const whereOf = i => (inv().slots[i]?.inHands ? 'hands' : i >= HOTBAR ? 'bag' : i === heldIndex() ? 'hands' : onBody(inv().slots[i]?.id) ? 'body' : 'pockets');
   const freeHot = () => inv().slots.findIndex((s, k) => k < HOTBAR && !s);
   // The chosen thing now, with what the card needs: { s, where, slot, wear, key }, or null
   function current() {
@@ -363,8 +363,18 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   }
   function toBag(i) {
     const I = inv();
-    if (i >= HOTBAR) return;
+    if (i >= HOTBAR && !I.slots[i]?.inHands) return;
     if (I.cap <= HOTBAR) { refuse(t('inv.why.no_bag')); return; }
+    if (i >= HOTBAR) {   // (the garment folded in the hands: into a hole of the list, by move, if it fits: carry.js toHands)
+      let j = I.slots.findIndex((s, k) => k >= HOTBAR && k !== i && !s);
+      if (j < 0) { I.slots.push(null); j = I.slots.length - 1; }
+      const id = I.slots[i].id, said = caught(() => I.move(i, j));
+      if (!I.slots[j] && j === I.slots.length - 1) I.slots.pop();
+      if (said) { refuse(said); return; }
+      if (I.slots[j]?.id === id) sel = { i: j };
+      refresh();
+      return;
+    }
     if (I.weight && !bagOK(I.slots[i]?.id)) { refuse(t('carry.hands_only', { item: noun('item', I.slots[i].id) }), i); return; }
     if (I.weight) {
       const j0 = I.slots.findIndex((s, k) => k >= HOTBAR && !s), j = j0 >= 0 ? j0 : I.slots.length, id = I.slots[i].id;
@@ -397,7 +407,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   function dropFrom(i, n) {
     const I = inv(), s = I.slots[i];
     if (!s) return;
-    const k = Math.min(n, s.n), { id, n: _, ...rest } = s;
+    const k = Math.min(n, s.n), { id, n: _, inHands: _h, ...rest } = s;
     if (game.gather.throwOut(id, k, Object.keys(rest).length ? { ...rest } : undefined)) I.take(i, k, true);
     else refuse(t('gui.inventory.no_drop_inside'));
     confirm = null;
@@ -532,7 +542,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
       if (!held) return t('inv.why.already_here');
       return I.weight && !bagOK(id) ? t('carry.hands_only', { item }) : '';
     }
-    if (dest === 'bag') return i >= HOTBAR ? t('inv.why.already_here') : I.cap <= HOTBAR ? t('inv.why.no_bag') : I.weight && !bagOK(id) ? t('carry.hands_only', { item }) : '';
+    if (dest === 'bag') return i >= HOTBAR && !c.s.inHands ? t('inv.why.already_here') : I.cap <= HOTBAR ? t('inv.why.no_bag') : I.weight && !bagOK(id) ? t('carry.hands_only', { item }) : '';
     if (dest === 'near') return N.storeWhy(c.s);
     return '';
   }
@@ -578,7 +588,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   }
   // (the phone: a worn piece that a move would leave on the ground, asked first. The ground itself, or a backpack with
   // things in it, which cannot be taken off and goes down whole, full)
-  const fullBag = c => c?.wear === 'espalda' && inv().slots.slice(HOTBAR).some(Boolean);
+  const fullBag = c => c?.wear === 'espalda' && inv().slots.slice(HOTBAR).some(s => s && !s.inHands);
   const wornRisk = (c, el) => c?.where === 'worn' && !el.dataset.wear && (el.dataset.sec === 'ground' || fullBag(c));
   function askWorn(c, go) {
     const item = noun('item', c.s.id);
@@ -618,7 +628,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     if (N.on && c.slot >= 0) return storeNear(c.slot);
     if (c.where === 'arms') return putDown();
     if (c.where === 'worn') return void unwearIt(c.wear);
-    if (c.slot >= HOTBAR) toHand(c.slot, false); else toBag(c.slot);
+    if (c.slot >= HOTBAR && !c.s.inHands) toHand(c.slot, false); else toBag(c.slot);
   }
   const RUN = {
     drink: c => { game.gather.sip(c.slot); },
@@ -714,7 +724,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     if (src.wear) return true;
     const j = el.dataset.i !== undefined ? +el.dataset.i : -1;
     if (j >= 0) return j !== src.i && (j < HOTBAR || !I.weight || bagOK(id)) && (j < HOTBAR || j < I.cap);
-    if (sec === 'bag') return src.i < HOTBAR && I.cap > HOTBAR && (!I.weight || bagOK(id));
+    if (sec === 'bag') return (src.i < HOTBAR || !!I.slots[src.i]?.inHands) && I.cap > HOTBAR && (!I.weight || bagOK(id));
     // (from the bag: to a free hotbar place; a thing already on you shows in Body or Pockets by what it is, so only the hands take it)
     if (sec === 'hands' || sec === 'body' || sec === 'pockets') return src.i >= HOTBAR ? freeHot() >= 0 : sec === 'hands';
     return false;
@@ -1199,7 +1209,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
   $('inv-del').onclick = () => {
     const I = inv(), worn = sel?.wear, s = worn ? I.equip[worn] : sel?.i >= 0 ? I.slots[sel.i] : null;
     if (!game.admin || !s) return;
-    if (worn === 'espalda' && I.slots.slice(HOTBAR).some(Boolean)) { refuse(t('gui.inventory.empty_bag_delete')); return; }
+    if (worn === 'espalda' && I.slots.slice(HOTBAR).some(s => s && !s.inHands)) { refuse(t('gui.inventory.empty_bag_delete')); return; }
     if (worn) { delete I.equip[worn]; if (worn === 'espalda') I.unbag(); } else I.slots[sel.i] = null;
     I.changed();
     sel = null;
@@ -1227,10 +1237,10 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     items.forEach((it, k) => {
       const el = els[k];
       if (it.arms) { el.dataset.arms = '1'; paintTile(el, null, game, { arms: it.arms, kg: game.carry.armsKg?.() || BULKY[it.arms]?.kg || 0, wide: true, sel: !!sel?.arms, i: -1 }); }
-      else { delete el.dataset.arms; paintTile(el, it.i >= 0 ? I.slots[it.i] : null, game, { i: it.i, key: it.i >= 0 ? slotKey(it.i + 1) : '', sel: it.i >= 0 && isSel(it.i), wide: true, ghost: it.ghost || '' }); }
+      else { delete el.dataset.arms; paintTile(el, it.i >= 0 ? I.slots[it.i] : null, game, { i: it.i, key: it.i >= 0 && it.i < HOTBAR ? slotKey(it.i + 1) : '', sel: it.i >= 0 && isSel(it.i), wide: true, ghost: it.ghost || '' }); }
     });
     const hs = I.weight ? I.handsSlot() : -1;
-    $('inv-hands-note').textContent = held ? t('inv.hands_note_arms', { key: keyLabel('KeyQ') }) : hs >= 0 ? t('inv.hands_note_only') : '';
+    $('inv-hands-note').textContent = held ? t('inv.hands_note_arms', { key: keyLabel('KeyQ') }) : hs >= HOTBAR ? t('inv.hands_note_folded', { key: keyLabel('KeyQ') }) : hs >= 0 ? t('inv.hands_note_only') : '';
   }
   function paintHot(box, want) {
     const I = inv(), h = heldIndex(), list = [];
@@ -1258,6 +1268,7 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     const I = inv(), list = bagSlots(), box = $('inv-grid');
     const locked = I.cap <= HOTBAR;
     box.parentElement.classList.toggle('locked', locked);
+    if (list.length) box.querySelector('.iv-none')?.remove();   // (the "nothing here" line is not a tile: pool would paint it as one)
     const els = pool(box, list.length, tileBind);
     list.forEach((i, n) => { const s = I.slots[i]; paintTile(els[n], s, game, { i: !I.weight && i >= I.cap ? -1 : i, sel: isSel(i), ghost: s ? '' : ' ' }); if (!I.weight) els[n].classList.toggle('locked', i >= I.cap); });
     let none = box.querySelector('.iv-none');
