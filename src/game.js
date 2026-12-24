@@ -558,7 +558,8 @@ export class Game {
       prewarmIcons(() => this.inv.slots.filter(Boolean).map(s => s.id), itemIcon, () => {
         const p = this.player, now = performance.now();
         if (!p) return true;
-        if (Math.hypot(p.x - calm.x, p.y - calm.y) > 0.5) { calm.x = p.x; calm.y = p.y; calm.t = now; }
+        // (written as !(d <= 0.5) so the first look, with no anchor yet (NaN), counts as moving and sets it)
+        if (!(Math.hypot(p.x - calm.x, p.y - calm.y) <= 0.5)) { calm.x = p.x; calm.y = p.y; calm.t = now; }
         return now - calm.t > 2000;
       });
     }
