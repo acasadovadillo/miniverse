@@ -713,7 +713,7 @@ export function initMenus(game) {
   }
   function paintCreatorKeys() {
     const I = (k, keys, o) => ({ keys, text: t(`gui.legend.${k}`), ...o }), out = [I('move', ['↑', '↓']), I('change', ['←', '→'])];
-    if (!tabs.el.hidden) out.push(I('category', ['Q', 'E']));
+    if (!tabs.el.hidden) out.push(I('category', ['Q', 'E'], { touch: false }));   // (tapped on a phone: frontend.js legend)
     out.push(I('turn', ['Z', 'C']));
     if (!$('cr-random').hidden) out.push(I('random', ['R'], { onClick: () => $('cr-random').click() }));
     out.push({ keys: ['Enter'], text: $('cr-start').textContent, onClick: () => $('cr-start').click() }, I('back', ['Esc'], { onClick: () => FE.back() }));

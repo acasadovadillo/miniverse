@@ -20,6 +20,11 @@ export const aimCenter = () => !CAM.arch && (CAM.first || CAM.mouse);
 // The camera is close, inside what is round the player: no roof lifted, no wall cut away (first person and the shoulder)
 export const closeView = () => !CAM.arch && (CAM.first || CAM.view === 'shoulder');
 export const PITCH = { min: 0.07, max: 1.5 };
+// The shoulder camera's tilt and reach (engine.js shoulder): its pitch is pitch0 - CAM.look × 0.85 (never under -0.55 nor over
+// pitchMax), CAM.look kept within lookMin…lookMax, and on foot or riding it stands far × as far back. As made for the desktop
+// (the arrows tilt it); a phone (mobile.js phoneCamera; the user, 2026-12-24: «at ground level, and a finger cannot tilt it»)
+// puts it higher and a little farther back, and lets a finger tilt it from a little under the head to nearly straight down
+export const SHOULDER = { pitch0: 0.12, pitchMax: 1.1, lookMin: -1.05, lookMax: 0.95, far: 1 };
 export const LOOK = { min: -1.2, max: 1.2 };
 export const DIST = { min: 7, max: 46 };
 
