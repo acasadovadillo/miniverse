@@ -1283,6 +1283,8 @@ export class Game {
     if ((sc === this.world || sc === this.world?.upper) && o.tile && this.build.lotNo(o.tile)) return false;   // (on somebody else's plot: lots.js)
     const held = this.business?.protects(o) || this.tables?.protects(o);   // (what a business uses: business.js; a table with a game on it: tablegames.js)
     if (held) { this.gather.float(held, '#ffb0a0'); Audio.error(); return false; }
+    const lifted = sc === this.world && o.placed === 'car_lift' ? this.workshop?.liftUpWhy(o) : '';   // (a car lift that is up: lowered first, workshop.js)
+    if (lifted) { this.gather.float(lifted, '#ffb0a0'); Audio.error(); return false; }
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
     if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
@@ -1314,6 +1316,7 @@ export class Game {
     // (nothing comes back from what is no longer there in this game's copy of the world: a second press on what was aimed
     // a moment ago would give one more each time. Another player's take that has not reached this game yet is not caught)
     if (sc.unplace(o) === false) return false;
+    if (sc === this.world && o.placed === 'car_lift') this.workshop?.forget(o.tile);   // (what its chunk kept of it goes with it)
     if (spill) this.gather.throwOut(...spill);
     const given = [];   // (what this take gave, kept a moment: if whoever runs the world says it was not there to take, it goes back, live.js notYours)
     if (!B) { if (!this.inv.add(id, 1, oil)) given.push([id, 1]); }

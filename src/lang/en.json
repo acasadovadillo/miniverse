@@ -7242,6 +7242,8 @@
  "workshop.off.back": "Back {m} m",
  "workshop.hint.between": "Drive the car between the posts of the lift",
  "workshop.hint.centred": "Centred on the lift: stop, get out and raise it at the control box",
+ "workshop.lower_before_remove": "Lower the lift before taking it down",
+ "workshop.need_bench": "Overhauling the engine or fitting upgrades needs a tool bench near the lift",
  "parts.bench_menu": "Bruno's workshop: the {name}",
  "wear.slot.quiver": "Quiver",
  "wear.slot.pouch": "Belt",

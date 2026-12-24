@@ -7596,6 +7596,8 @@
  "workshop.off.back": "Retrocede {m} m",
  "workshop.hint.between": "Mete el coche entre las columnas del elevador",
  "workshop.hint.centred": "Centrado en el elevador: para, bájate y súbelo con la caja de mandos",
+ "workshop.lower_before_remove": "Baja el elevador antes de desmontarlo",
+ "workshop.need_bench": "Para revisar el motor o montar mejoras hace falta un banco de mecánico cerca del elevador",
  "parts.bench_menu": "Taller de Bruno: {name}",
  "wear.slot.quiver": "Carcaj",
  "wear.slot.pouch": "Cinturón",
