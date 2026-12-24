@@ -9051,5 +9051,8 @@
  "near.sack_only": "Only these go in {chest, the}: {list}",
  "near.saddlebags": "saddlebags",
  "near.saddlebags.plural": true,
- "near.vehicle_part": "{part} · {name}"
+ "near.vehicle_part": "{part} · {name}",
+ "guns.aim_tip": "Right click held: aim",
+ "guns.aim_tip_touch": "⊕: aim",
+ "touch.aim": "Aim"
 }

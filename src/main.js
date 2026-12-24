@@ -102,6 +102,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
     release: () => b.release(),
     social: (press, src, x, y) => (press ? (down() ? null : game.social.press(src, x, y)) : game.social.release(src)),   // (Y or right click on someone: social.js)
     socialCancel: () => game.social.cancel(),
+    aim: (on, src) => (on && (down() || game.mode !== 'play' || hud.dialogOpen) ? false : game.firearms.aimHold(src, on)),   // (the right button held with a gun: firearms.js)
     whistle: () => game.horse.whistle(),   // (N: Plan F, src/horse.js)
     ride: k => (game.player?.mount && !game.busy && !hud.dialogOpen ? (k === 'pat' ? game.horse.pat() : game.horse.trick('rear')) : false),   // (G and H riding)
     secondary: (x, y) => { if (game.mode === 'play' && !game.busy) game.ranch.sitAt(game.tileAtScreen(x, y)); },

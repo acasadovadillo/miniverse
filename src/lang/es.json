@@ -9583,5 +9583,8 @@
  "near.saddlebags": "alforjas",
  "near.saddlebags.g": "f",
  "near.saddlebags.plural": true,
- "near.vehicle_part": "{part} · {name}"
+ "near.vehicle_part": "{part} · {name}",
+ "guns.aim_tip": "Clic derecho mantenido: apuntar",
+ "guns.aim_tip_touch": "⊕: apuntar",
+ "touch.aim": "Apuntar"
 }

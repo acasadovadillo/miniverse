@@ -237,7 +237,7 @@ export class Fx {
     if (F && F.shots !== this.shotsSeen) {
       const fresh = this.shotsSeen !== undefined;
       this.shotsSeen = F.shots;
-      const tip = fresh && playing ? this.view.actors.player?.hand?.children[0]?.userData.muzzle : null;
+      const tip = fresh && playing ? (this.view.first && this.view.viewmodel?.visible && this.view.vmTool?.userData.muzzle) || this.view.actors.player?.hand?.children[0]?.userData.muzzle : null;   // (from your own eyes, the gun you see: engine.js gunView)
       if (tip) {
         const f = this.flash ||= this.makeFlash();
         tip.getWorldPosition(v3); V3B.setFromMatrixColumn(tip.parent.matrixWorld, 1).normalize();
