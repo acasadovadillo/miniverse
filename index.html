@@ -873,9 +873,7 @@
   #title-msg.out { opacity: 0; }
   /* El mapa en la mano (con el norte arriba) y la aguja de la brújula */
   #held-map { position: fixed; right: 16px; bottom: 96px; width: 216px; height: 216px; image-rendering: pixelated; border: 6px solid #8a5a34; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); background: #e8d8b0; z-index: 9; pointer-events: none; }
-  #compass { position: fixed; left: 50%; bottom: 118px; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%; background: radial-gradient(#f4ecd8 58%, #c8a030 60%, #8a6a20 72%); box-shadow: 0 3px 10px rgba(0, 0, 0, .45); z-index: 9; pointer-events: none; }
-  #compass i { position: absolute; left: 50%; top: 50%; width: 6px; height: 40px; margin: -20px 0 0 -3px; background: linear-gradient(#e83a3a 50%, #4a4a54 50%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-  #held-map[hidden], #compass[hidden], body:not(.playing) #held-map, body:not(.playing) #compass { display: none; }
+  #held-map[hidden], body:not(.playing) #held-map { display: none; }
   /* Cofre */
   #ch-hint.no { color: #ff9a7a; }
   .ch-panel { padding: 14px 16px 16px; }
@@ -1499,7 +1497,6 @@
   <div id="players" class="panel" aria-live="polite"><h3 data-i18n="gui.players.title">Players</h3><ul id="players-list"></ul></div>
   <div id="title-msg" hidden></div>
   <canvas id="held-map" hidden></canvas>
-  <div id="compass" hidden><i></i></div>
   <div id="chat"><div id="chat-log"></div><input id="chat-input" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"></div>
   <div id="toasts"></div>
 
@@ -1667,7 +1664,7 @@
       <canvas id="bigmap"></canvas>
       <div id="map-cursor" aria-hidden="true"></div>
       <div id="map-card" hidden></div>
-      <div id="map-where"><div id="map-area"></div><div id="map-info"></div><div class="mw-btns"><button id="map-route" hidden></button><button id="map-share" hidden></button></div></div>
+      <div id="map-where"><div id="map-area"></div><div id="map-info"></div><div class="mw-btns"><button id="map-route" hidden></button><button id="map-share" hidden></button><button id="map-gohome" hidden></button></div></div>
       <aside id="map-index" hidden data-i18n-attr="aria-label:map.keys.places"><div id="mx-tabs"></div><div id="mx-rows"></div></aside>
       <aside id="map-side">
         <div id="map-legend" data-i18n-attr="aria-label:gui.map.legend"></div>

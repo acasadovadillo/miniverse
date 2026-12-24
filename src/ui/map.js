@@ -55,12 +55,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // through water, dashed where the land is unexplored (a straight line that reveals nothing)
 const DOTS = [2, 3], DASH = [7, 5];
 export const styleOf = (a, b) => (a === KIND.unknown || b === KIND.unknown ? 2 : a === KIND.wade || a === KIND.swim || b === KIND.wade || b === KIND.swim ? 1 : 0);
-// The route from point i0 on, through proj(x, y, out) (world → canvas pixels), in runs of one style, outline first, in its colour
-export function routeLine(g, pts, kinds, i0, proj, width) {
-  const n = pts.length >> 1, a = [0, 0];
+// The route from point i0 on, through proj(x, y, out) (world → canvas pixels), in runs of one style, outline first, in its colour.
+// u0: the part of the segment i0 already walked (route.js headU), not drawn: only the way ahead of you shows
+const RL = [0, 0];
+export function routeLine(g, pts, kinds, i0, proj, width, u0 = 0) {
+  const n = pts.length >> 1, a = RL, i1 = Math.max(0, i0);
   if (n - i0 < 2) return;
   g.lineJoin = 'round'; g.lineCap = 'round';
-  let i = Math.max(0, i0);
+  let i = i1;
   while (i < n - 1) {
     const st = styleOf(kinds[i], kinds[i + 1]);
     let j = i + 1;
@@ -68,7 +70,11 @@ export function routeLine(g, pts, kinds, i0, proj, width) {
     const dash = st === 2 ? DASH : st === 1 ? DOTS : [];
     for (const [col, w] of [[OUTLINE, width + 2], [accent.route, width]]) {
       g.beginPath();
-      for (let k = i; k <= j; k++) { proj(pts[k * 2], pts[k * 2 + 1], a); if (k === i) g.moveTo(a[0], a[1]); else g.lineTo(a[0], a[1]); }
+      for (let k = i; k <= j; k++) {
+        if (k === i1 && u0 > 0) proj(pts[k * 2] + (pts[k * 2 + 2] - pts[k * 2]) * u0, pts[k * 2 + 1] + (pts[k * 2 + 3] - pts[k * 2 + 1]) * u0, a);
+        else proj(pts[k * 2], pts[k * 2 + 1], a);
+        if (k === i) g.moveTo(a[0], a[1]); else g.lineTo(a[0], a[1]);
+      }
       g.setLineDash(dash.map(d => d * width / 3)); g.lineWidth = w; g.strokeStyle = col; g.stroke();
     }
     i = j;
@@ -442,7 +448,7 @@ export class MapView {
       const c = R.dbgCells;
       for (let i = 0; i < c.length; i += 2) { const [sx, sy] = this.toScreen(c[i], c[i + 1], cx, cy, w, h); g.fillRect(sx, sy, Math.max(1, a), Math.max(1, a)); }
     }
-    if (R?.active) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = w / 2 + a * (nearX(x, cx) - cx); o[1] = h / 2 + a * (y - cy); }, 5);
+    if (R?.active) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = w / 2 + a * (nearX(x, cx) - cx); o[1] = h / 2 + a * (y - cy); }, 5, me && R.outside ? R.headU(me[0], me[1]) : 0);
     this.towns(g, cx, cy, a, w, h);
     this.spots(g, cx, cy, a, r, w, h);
     g.setTransform(1, 0, 0, 1, 0, 0);

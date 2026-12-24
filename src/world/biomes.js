@@ -7,7 +7,7 @@ import { keptLand } from './keptland.js';
 import { riverRaw, valley } from './rivers.js';
 import { tonos, tonosSuelo, SUELO_V2 } from '../arte.js';
 
-export { realHeight, lookSeason, bareSeason, snowRound, yearCode, SNOW_LINE } from './earth.js';
+export { realHeight, lookSeason, bareSeason, snowRound, snowCover, snowLine, yearCode, SNOW_LINE } from './earth.js';
 export { waterY, riverAt, COURSES } from './rivers.js';
 // The land: the Earth's (earth.js); and, in a game brought from the world before, the land it keeps of then (keptland.js) and the mix
 // of both at its rim. k: how much of the ground there is of then

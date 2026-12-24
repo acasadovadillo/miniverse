@@ -309,7 +309,7 @@ export class Minimap {
     const half = n / 2 / a, fx = Math.floor(p.x - half), fy = Math.floor(p.y - half), side = Math.ceil(half * 2) + 2;
     M.floodOver(g, G.mapSeen, fx, fy, side, side, a, e + fx * a, f + fy * a);
     const R = G.route;
-    if (R?.shown) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = e + a * nearX(x, p.x); o[1] = f + a * y; }, 3.6);
+    if (R?.shown) routeLine(g, R.pts, R.kinds, R.seg, (x, y, o) => { o[0] = e + a * nearX(x, p.x); o[1] = f + a * y; }, 3.6, R.headU(p.x, p.y));   // (from you on: what you walked of it is gone)
   }
   plainOf(gen, cx, cy, key) {
     if (this.plainGen !== gen) { this.plainGen = gen; this.plain.clear(); }

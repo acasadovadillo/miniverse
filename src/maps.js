@@ -1,15 +1,14 @@
-// Mapas y brújula, como objetos. Un mapa en blanco, al usarlo, pasa a ser el mapa de la zona donde estás: un cuadro
+// Mapas, como objetos. Un mapa en blanco, al usarlo, pasa a ser el mapa de la zona donde estás: un cuadro
 // de 128 × 128 casillas encajado en la cuadrícula del planeta, que se va dibujando (por trozos) mientras lo llevas
 // encima dentro de su zona. Con él en la mano se ve, con el norte arriba, dónde estás tú, los demás y tu casa. En el
 // banco se copia (con otro en blanco: las copias son el mismo mapa, y lo que dibuja una lo ven todas) y se amplía
-// (con telas: cubre el doble, hasta 512 × 512). Lo dibujado es del mundo: jugando juntos, lo ven todos. La brújula,
-// en la mano, apunta a tu cama o, si no tienes, a tu casa, por el camino más corto alrededor del planeta.
+// (con telas: cubre el doble, hasta 512 × 512). Lo dibujado es del mundo: jugando juntos, lo ven todos. (The home compass that
+// pointed to your bed or home is gone: the big map marks the way home, route.js home; an old one is the pocket compass, items.js)
 import { t } from './i18n.js';
 import { ITEMS, itemNoun } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { HOUSE } from './world/village.js';
-import { wrapX, dxOf, wrapIndex, inPlanet } from './world/planet.js';
-import { screenToWorld } from './camera.js';
+import { wrapX, dxOf, wrapIndex } from './world/planet.js';
 import { Profile } from './accounts.js';
 import { Audio } from './audio.js';
 import { holdMap, drawTreasure } from './treasure.js';
@@ -114,14 +113,12 @@ export class Maps {
     this.reveal();
     this.paint();
   }
-  // Lo que se tiene en la mano: el mapa (se ve) o la brújula (su aguja)
+  // Lo que se tiene en la mano: el mapa (se ve)
   paint() {
     const g = this.game, held = g.inv.held, m = held?.id === 'mapa' && this.data[held.map], old = held?.id === 'treasure_map';
     const show = (!!m || old) && g.mode === 'play' && g.scene === g.world;
     const c = $('held-map');
     if (c) { c.hidden = !show; if (show) { if (old) drawTreasure(g, c, holdMap(g, g.inv.selected) || held); else this.drawMap(c, m); } }
-    const k = $('compass'), on = held?.id === 'brujula' && g.mode === 'play' && g.scene === g.world;
-    if (k) { k.hidden = !on; if (on) this.drawNeedle(k); }
   }
   drawMap(c, m) {
     const g = this.game, p = g.player, side = sideOf(m.s), n = side / CHUNK;
@@ -144,32 +141,5 @@ export class Maps {
     else dot((HOUSE.x0 + HOUSE.x1) / 2, (HOUSE.y0 + HOUSE.y1) / 2, '#c95a3c', 2 + m.s);
     if (g.live.joined) for (const peer of g.live.others) if (peer.playing && !peer.server && peer.entity && peer.sc === 'world') dot(peer.entity.x, peer.entity.y, '#4a8ad8', 2 + m.s);
     dot(p.x, p.y, Math.sin(g.time * 6) > 0 ? '#ffd77a' : '#ff4a3a', 2 + m.s);
-  }
-  // Adónde apunta la brújula: tu cama (o el punto donde reapareces) o, si no, la puerta de tu casa. (No se llama
-  // target: ese nombre es el de lo que propone cada sistema con lo que se lleva en la mano, y taparía las herramientas)
-  pointsTo() { const s = this.game.player.spawn; return s ? [s[0], s[1]] : this.game.wakeSpot?.() || this.game.homeSpot(); }   // (the home you wake in: lothouses.js)
-  // The same way on the ground, for the needle of the one in the hand (three/actors.js): [x, y] of length 1 (the same array each
-  // time), or null out of the world (it settles to the north) or standing on it
-  homeDir() {
-    const g = this.game, p = g.player;
-    if (!p || g.scene !== g.world) return null;
-    if (!this.aim || Math.abs(g.time - this.aimAt) > 0.5) { this.aim = this.pointsTo(); this.aimAt = g.time; }   // (where home is, twice a second)
-    const dx = dxOf(this.aim[0], p.x), dy = this.aim[1] - p.y, d = Math.hypot(dx, dy), q = (this.dirNow ||= [0, 0]);
-    if (!(d > 0.3)) return null;
-    q[0] = dx / d; q[1] = dy / d;
-    return q;
-  }
-  drawNeedle(el) {
-    const p = this.game.player, [tx, ty] = this.pointsTo(), dx = dxOf(tx, p.x), dy = ty - p.y;
-    // (de la dirección en el mundo a la de la pantalla, con el giro de la cámara: al revés que screenToWorld)
-    const [ax, ay] = screenToWorld(1, 0), [bx, by] = screenToWorld(0, 1), sx = dx * ax + dy * ay, sy = dx * bx + dy * by;
-    el.firstChild.style.transform = `rotate(${Math.atan2(sy, sx) + Math.PI / 2}rad)`;
-    el.title = t('maps.compass', { to: p.spawn ? 'bed' : 'home', n: String(Math.round(Math.hypot(dx, dy))) });
-  }
-  hint() {
-    const g = this.game, p = g.player;
-    if (g.inv.held?.id !== 'brujula' || g.scene !== g.world || !inPlanet(p.x, p.y)) return '';
-    const [tx, ty] = this.pointsTo(), d = Math.round(Math.hypot(dxOf(tx, p.x), ty - p.y));
-    return d < 4 ? t('maps.there', { to: p.spawn ? 'bed' : 'home' }) : t('maps.compass', { to: p.spawn ? 'bed' : 'home', n: String(d) });
   }
 }

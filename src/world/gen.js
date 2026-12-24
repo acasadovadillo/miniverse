@@ -13,6 +13,8 @@ export const WORLD_SEED = 20261216;
 export const RES = 4;   // muestras de clima por casilla (el clima cambia despacio: no hace falta calcularlo por píxel)
 const ROOF = '#c95a3c', PATH = '#c99e66', POND = '#3f8fd0';
 const PATCH = wrapNoise(0.45), THICK = wrapNoise(0.05), PINE_MIX = wrapNoise(0.04);
+// (the patches of the ground's tones at a point, as a chunk's field has them: for the far pictures of the maps, satpixels.js farPixels)
+export const patchAt = (x, y, seed) => PATCH(x, y, seed);
 // (los trozos se cuentan siempre dentro del planeta: el de la otra punta de la costura es el mismo)
 const own = cx => wrapIndex(cx, CHUNK);
 // The seed of what grows on a tile: this world's, or that of before the Earth where the game keeps the land of then (keptland.js)

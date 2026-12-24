@@ -14,10 +14,15 @@ const M = 40, TOP = 60, BOTTOM = 110;   // (px: how far from the sides, the top 
 export function markAt(el, at, p, view, scene, cache, v3) {
   const dx = nearX(at.x, p.x) - p.x, dist = Math.hypot(dx, at.y - p.y);
   const W = innerWidth, H = innerHeight;
-  v3.set(p.x + dx, (view.groundY?.(scene, at.x, at.y) || 0) + (at.h ?? 1.6), at.y).project(view.camera);
-  let x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H;
-  const behind = v3.z > 1;
-  if (behind) { x = W - x; y = H - y; }
+  // (behind the camera is told from where the point is before the camera's depth range: a point ahead of you farther than the
+  // camera sees, a far home or pin, also comes out past its far plane, and taken for behind it was held on the wrong edge of the
+  // screen, at the bottom, and seemed to go as you turned to face it. Far off, its ground is not looked up: it is not loaded)
+  const cam = view.camera, far = dist > (cam.far || 400) * 0.8;
+  v3.set(p.x + dx, (far ? view.groundY?.(scene, p.x, p.y) || 0 : view.groundY?.(scene, at.x, at.y) || 0) + (at.h ?? 1.6), at.y).applyMatrix4(cam.matrixWorldInverse);
+  const behind = v3.z > -(cam.near || 0.1);
+  let x, y;
+  if (behind) { const vx = v3.x, vy = v3.y, L = Math.hypot(vx, vy) || 1; x = W / 2 + vx / L * W; y = H / 2 + Math.max(0.35, -vy / L) * H; }   // (low on its side: turn round)
+  else { v3.applyMatrix4(cam.projectionMatrix); x = (v3.x + 1) / 2 * W; y = (1 - v3.y) / 2 * H; }
   const edge = behind || x < M || x > W - M || y < TOP || y > H - BOTTOM;
   let angle = 0;
   if (edge) {   // (on the edge of the screen, toward it)

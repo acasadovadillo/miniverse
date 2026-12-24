@@ -38,7 +38,7 @@ const BLOCK_A = 1.3, BLOCK_B = 0.7, WAIT = 0.9;   // (you in their way: so far a
 const AHEAD = [[0.45, 0], [0.9, 0], [0.6, 0.3], [0.6, -0.3]];   // (where in front of him he looks for what is built: ahead, to the side)
 const WARM_MS = 2;                          // ms an evaluation may spend on the land along a road (travel.js warm)
 const KEEP_DAYS = 2;                        // what you bought of them, kept so many days
-const POOL = ['cuerda', 'tela', 'vela', 'salt', 'soap', 'lazo', 'horquillas', 'brujula', 'mapa_vacio', 'cepillo', 'antorcha'];
+const POOL = ['cuerda', 'tela', 'vela', 'salt', 'soap', 'lazo', 'horquillas', 'mapa_vacio', 'cepillo', 'antorcha'];
 const RIVER = ['trucha', 'barbel', 'tench', 'carpa', 'perca', 'lucio', 'anguila'];
 const TEMPERS = ['kind', 'cheerful', 'wry', 'gruff', 'shy'];
 const NAMES = {

@@ -2972,6 +2972,7 @@
  "map.legend.route": "Your route",
  "map.legend.pins": "Marked by others",
  "map.pin.share": "Share the mark",
+ "map.go_home": "Mark my home as destination",
  "route.arrived": "You've arrived",
  "route.shared_in": "{name} marked a point on your map",
  "route.shared_out": "Mark shared",
