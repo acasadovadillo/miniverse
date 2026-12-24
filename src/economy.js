@@ -7,6 +7,7 @@ import { RACES, RACE_IDS } from './horsebreeds.js';
 import { hooks, isFish, unitG, typicalG, freshK, stateOf, spoiled } from './catch.js';
 import { sellCoins, buyCoins, refillCoins } from './prices.js';
 import { apagada } from './opciones.js';
+import { feastsOfCostume } from './festivals.js';
 
 // No resale for profit (ROADMAP FASE 3 «Economía realista»; ?reventa=0: the old prices, below): what an NPC gives for a thing
 // is always below the least it can be bought for at any stall, so nothing bought is worth selling again (resaleCap). A few stall
@@ -53,9 +54,11 @@ const BASE = {
 // fishing earns about 70 % of what it did and a good dusk more than that (measured: pruebas.js, «fish (english): income»)
 export const FISH_PRICE_K = 5;
 const cache = new Map();
-// (the feasts' costumes, costumes.js: on sale in autumn and winter, k times the price)
-const COSTUME_PRICE = { costume_ghost: 45, costume_scarecrow: 70, costume_witch: 110, costume_vampire: 130, costume_pirate: 95, costume_skeleton: 90, costume_animal: 85, costume_pumpkin: 60 };
-const costumes = k => Object.entries(COSTUME_PRICE).map(([id, price]) => ({ id, price: Math.round(price * k), seasons: [2, 3] }));
+// (the feasts' costumes, costumes.js: each on sale only while its festival lasts, festivals.js (feasts: their ids; the shop
+// shows it on those days, ui/shop.js), k times the price)
+const COSTUME_PRICE = { costume_ghost: 45, costume_scarecrow: 70, costume_witch: 110, costume_vampire: 130, costume_pirate: 95, costume_skeleton: 90, costume_animal: 85, costume_pumpkin: 60,
+  costume_shepherd: 70, costume_king: 140, costume_angel: 100, costume_snowman: 110, costume_reindeer: 80, costume_farmer: 65, costume_grape_picker: 75 };
+const costumes = k => Object.entries(COSTUME_PRICE).map(([id, price]) => ({ id, price: Math.round(price * k), feasts: feastsOfCostume(id) }));
 const plans = list => Object.entries(list).map(([plan, price]) => ({ plan, price }));
 
 // Precio de venta de un objeto (0 si no se vende; of fish, a typical one, fresh: stackPrice for a stack of them)

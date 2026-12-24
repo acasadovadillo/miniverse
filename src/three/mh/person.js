@@ -17,7 +17,7 @@ import { INK_GLSL, inkUniforms, setInk } from './ink.js';
 import { inkOf } from '../../tattoos.js';
 import { hairFits, hairKey, hairMeshes, scalpOf, hairColour, stubbleOf, shellMeshesSteps, shellOnly, furOf, HAIR2, hairShadeSteps, hairShadeShader } from './hair.js';
 import { headwearOf, hatFrame, pressHair, capFur, hatFit, surfaceOf, accFit, HAT_COLOUR2, ACC_COLOUR2 } from './headwear.js';
-import { costumed, costumeHat, costumePieces, costumeHatFit, costumeColour, paintUV } from './costume.js';
+import { costumed, costumeHat, costumePieces, costumeHatFit, costumeColour, paintUV, COSTUME_HATS } from './costume.js';
 import { lightPeople, occAttribute, bakedLight, peopleKey } from '../peoplelight.js';
 import * as SK from '../skinlook.js';
 import { EYES, eyeOffsets, patchEyeVertex, EYE_PARS, EYE_UV, EYE_COLOUR, EYE_ROUGH, EYE_LIGHT, LID_COLOUR, LID_ROUGH, mouthBack, teethMaterial as teeth4 } from './eyes.js';
@@ -905,7 +905,7 @@ export class MhPerson {
     // accessory sat on this hair. Rigid pieces, made on the body as it now stands (the head does not move in the rest pose)
     const hw = costumeHat(look) || headwearOf(look), fur = furOf(look) / M;
     let hatF = null;
-    if (hw.hat) { hatF = hatFrame(D, v, fitted, hw.hat, fur); pressHair(hatF, fitted); fitted.push(hatF.kind === 'witch' || hatF.kind === 'bandana' ? costumeHatFit(hatF) : hatFit(hatF)); }
+    if (hw.hat) { hatF = hatFrame(D, v, fitted, hw.hat, fur); pressHair(hatF, fitted); fitted.push(COSTUME_HATS.has(hatF.kind) ? costumeHatFit(hatF) : hatFit(hatF)); }
     else if (hw.acc) fitted.push(accFit(surfaceOf(D, v, fitted, look, fur), hw.acc));
     // (a costume's pieces: a sheet, a mask, a cape)
     const before = fitted.length, covers = look.costumeOf ? costumePieces(D, v, fitted, look, this.rig?.joints) : null;
@@ -981,7 +981,7 @@ export class MhPerson {
         g.setAttribute('att', new THREE.BufferAttribute(f.att, 4, true));
         // (unworn: a zero of its own, not whatever value an attribute missing from the buffers happens to read)
         if (CLOTH2) g.setAttribute('clothZ', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero', fleece: f.name === 'gorro' || !!f.fleece, leather: f.name === 'casco' || !!f.leather, sheen: sheenOf(f.name, f.name === 'casco' || !!f.leather) })));
+        const mesh = new THREE.Mesh(g, this.mat(key, () => clothMaterial({ straw: f.name === 'sombrero' || !!f.straw, fleece: f.name === 'gorro' || !!f.fleece, leather: f.name === 'casco' || !!f.leather, sheen: sheenOf(f.name, f.name === 'casco' || !!f.leather) })));
         mesh.name = key;
         this.root.add(mesh);
         continue;

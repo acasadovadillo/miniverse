@@ -13,6 +13,8 @@
 //   remarks.heard(msg, peer, conn) a received { t: 'rmk', npc, rc, li } (live.js routes it): the same bubble over that
 //                      neighbour, and that neighbour's own remarks wait NPC_GAP s
 //   remarks.holding()  the REMARKS ids that hold now, good news first (reused array: read it, do not keep it)
+//   remarks.forCostume(id, cond) the remark of the costume you wear, in the first talk of a dressing-up day (costumes.js
+//                      firstLine): always, marked as any other ({ key, cond, text } or null)
 //   remarks.holds(id)  one of them holds
 //   remarkKey(cond, temper) the language key of a remark: npc.remark.<cond>.<temper> when that list exists, else
 //                      npc.remark.<cond> (both games build the same key from the condition and the neighbour's temper)
@@ -21,8 +23,9 @@
 //   remarkLife(text)   how long a remark's bubble stays: longer lines stay longer (it was not asked for: it must be read)
 //
 // Where the conditions come from: Body alone (body.conditions: surface, carried things, clothes, temperature, the bath,
-// the haircut, new clothes and your partner near), good news first, and what is built near here (wear.js). In creative, as a spectator and on the world server
-// nothing is remarked (Body's conditions are survival only).
+// the haircut, new clothes and your partner near), good news first, and what is built near here (wear.js). In creative only
+// how you look (Body.looks: the haircut, new clothes, your partner; and a costume, costumes.js): what the body goes through
+// (blood, cold, mud, a smell…) is survival only. As a spectator and on the world server nothing is remarked.
 // Caps (plan §4.5, §14.4): one remark per neighbour per condition per day (friends[id].rem[cond] = day), GAP s between
 // two passing remarks anywhere, PER_HOUR an hour, never in a dialogue or with a window open, never while that
 // neighbour's bubble is on, never within NPC_GAP s of that neighbour remarking another player, OWN_GAP s between two
@@ -49,8 +52,11 @@ export const REMARKS = [
   'coughing',   // (cold.js)
   // (dressed up, costumes.js: each costume its own lines on a feast's day; and any of them on another day)
   'costume_ghost', 'costume_scarecrow', 'costume_witch', 'costume_vampire', 'costume_pirate', 'costume_skeleton', 'costume_animal', 'costume_pumpkin', 'costume_late',
+  // (the winter lights' and the harvest's costumes)
+  'costume_shepherd', 'costume_king', 'costume_angel', 'costume_snowman', 'costume_reindeer', 'costume_farmer', 'costume_grape_picker',
 ];
-export const GOOD_REMARKS = new Set(['fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept', 'costume_ghost', 'costume_scarecrow', 'costume_witch', 'costume_vampire', 'costume_pirate', 'costume_skeleton', 'costume_animal', 'costume_pumpkin']);
+export const GOOD_REMARKS = new Set(['fresh', 'haircut', 'new_clothes', 'couple', 'wrapped_up', 'house_kept', 'costume_ghost', 'costume_scarecrow', 'costume_witch', 'costume_vampire', 'costume_pirate', 'costume_skeleton', 'costume_animal', 'costume_pumpkin',
+  'costume_shepherd', 'costume_king', 'costume_angel', 'costume_snowman', 'costume_reindeer', 'costume_farmer', 'costume_grape_picker']);
 export const RECALLS = ['gift_loved', 'gift_hated', 'insult', 'take_seen', 'helped', 'knock_night', 'project', 'wish_kept', 'walked_off', 'rumour_found',
   'hunt_young', 'hunt_mother', 'hunt_swan', 'hunt_waste', 'hunt_clean', 'helped_site'];   // (the hunter's code: Paco's, huntcode.js)
 
@@ -122,10 +128,10 @@ export class Remarks {
   holding() {
     const out = this._held, g = this.game, B = g.body;
     out.length = 0;
-    if (this.off || Profile.server || !g.player || !B?.counts || typeof B.conditions !== 'function') return out;
-    const body = B.conditions(this._body);
+    if (this.off || Profile.server || !g.player || !B || typeof B.conditions !== 'function' || g.gamemode === 'spectator') return out;
+    const body = B.counts ? B.conditions(this._body) : B.looks ? B.looks(this._body) : (this._body.length = 0, this._body);   // (creative: how you look, only)
     g.costumes?.conditions(body);
-    g.wear?.conditions(body);   // (the house somebody built near here: wear.js)
+    if (B.counts) g.wear?.conditions(body);   // (the house somebody built near here: wear.js)
     for (const c of body) if (GOOD_REMARKS.has(c)) out.push(c);   // (Body already puts them first: kept in case it stops)
     for (const c of body) if (!GOOD_REMARKS.has(c)) out.push(c);
     return out;
@@ -227,6 +233,14 @@ export class Remarks {
     this.mark(f, cond);
     if (cond === 'new_clothes' || cond === 'haircut') g.neighbors.addPoints(id, 3);   // (a compliment, once: they noticed)
     const { key, text } = this.line(id, cond, g.player.name);
+    return text ? { key, cond, text } : null;
+  }
+  // The remark of the costume you wear, at once (no chance): the first talk of a dressing-up day (costumes.js firstLine)
+  forCostume(id, cond) {
+    const g = this.game;
+    if (this.off || !Object.prototype.hasOwnProperty.call(PEOPLE, id) || !REMARKS.includes(cond)) return null;
+    this.mark(g.neighbors.friend(id), cond);
+    const { key, text } = this.line(id, cond, g.player?.name || '');
     return text ? { key, cond, text } : null;
   }
   // The answer to a Y-greet as a remark (rel: social.relation; a cold neighbour does not pay compliments)

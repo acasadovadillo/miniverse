@@ -40,6 +40,7 @@ export const WEIGHT = {
   jeans: 0.7, cargo_trousers: 0.7, dungarees: 0.9, denim_jacket: 0.9, leather_jacket: 1.6, raincoat: 0.9, long_coat: 1.9, trainers: 0.7, cap: 0.1, scarf: 0.2, shorts: 0.3, wool_jumper: 0.6,
   // (the feasts' costumes: the cape and the dress of heavy cloth, the pumpkin hollowed out)
   costume_vampire: 1.2, costume_witch: 1, costume_scarecrow: 0.8, costume_pumpkin: 3,
+  costume_shepherd: 1.6, costume_king: 1.4, costume_angel: 0.9, costume_snowman: 1.5, costume_reindeer: 0.7, costume_farmer: 1.2, costume_grape_picker: 1.4,
   // (a 10-litre can of diesel, full: 8.4 kg of it and the steel can, Phase 1)
   fuel_can: 10.5, fuel_can_empty: 1.2,
   // (the vehicles' spare parts and the spanners in their roll: workshop.js)
@@ -203,7 +204,7 @@ export function volOf(id) {
   if (d.fish) return typicalG(id) / 1000 * 1.1;
   if (d.armor) return ARMOR_L[d.piece] ?? 6;
   if (d.rug) return RUG_L[(d.size || [1, 1]).join('x')] ?? 15;
-  if (d.wear) return id === 'costume_pumpkin' ? 12 : d.wear === 'outer' || d.wear === 'costume' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
+  if (d.wear) return id === 'costume_pumpkin' ? 12 : id === 'costume_snowman' || id === 'costume_angel' ? 8 : id === 'costume_grape_picker' ? 10 : d.wear === 'outer' || d.wear === 'costume' ? 4 : d.wear === 'pies' ? 3 : d.wear === 'cabeza' ? 2 : 1.2;
   if (d.seed || d.sapling) return 0.02;
   if (d.bug || d.flower) return 0.05;
   if (d.gem) return 0.005;
@@ -227,7 +228,8 @@ export const onBody = id => !!CATS[catOf(id)]?.body;
 // (PARCEL_BOX: the delivery's parcel, shown in both hands while the errand lasts; no item, only what is drawn and sent as st.ca, which
 // an older game does not know and draws nothing for: carry.js parcel)
 export const PARCEL_BOX = 'delivery_box';
-export const holdOf = id => id === PARCEL_BOX ? 'front' : BULKY[id]?.hold || (ITEMS[id] && !bagOK(id) ? 'front' : null);
+// (a garment is only ever in the arms folded, bought with the bag full: carry.js toHands)
+export const holdOf = id => id === PARCEL_BOX ? 'front' : BULKY[id]?.hold || (ITEMS[id] && (!bagOK(id) || ITEMS[id].wear) ? 'front' : null);
 // The bag worn (its litres and kg; null without one)
 export const bagOf = id => (id && BAGS[id]) || (id && ITEMS[id]?.bag ? BAGS.mochila : null);
 
