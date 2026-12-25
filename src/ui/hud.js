@@ -15,6 +15,8 @@ import { glyph } from './glyphs.js';
 import { HudLog } from './hudlog.js';
 import { accent } from './skin.js';
 import { tkStyle, tkRow, nameColor } from './talkui.js';
+import { safeEdges } from './routemark.js';
+const PHONE_KEY = { E: 'touch.e', X: 'touch.x' };   // (a prompt's key, on a phone: the name of its button)
 
 const $ = id => document.getElementById(id);
 let shownCoords = null, shownHint = null, shownHintKey, shownHint2, shownHint3, shownClock = null, dialog = null;
@@ -116,6 +118,13 @@ export const hud = {
   // head: whose rows they are, over them (a neighbour: talk.js focus), { name, tier, hearts, doing, mood }
   // (its chips drawn again at the next prompt(): the keys' names changed, ?mando's pad glyphs)
   promptRefresh() { prompt.sig = ''; },
+  // (a row's key as a chip; on a phone the keys that have a button of their own on the screen say the button's name, as
+  // «Action» for E: mobile.js MAIN)
+  keyChip(key, hold = false) {
+    const el = chip(key, hold), w = PHONE_KEY[key];
+    if (w && document.body.classList.contains('mobile') && el.firstChild?.nodeType === 3) { el.firstChild.nodeValue = t(w); el.classList.add('word'); }
+    return el;
+  },
   prompt(rows, at = null, key = 'E', head = null) {
     if (typeof rows === 'string' || rows === null || rows === undefined) { one.key = key; one.text = rows || ''; rows = rows ? single : none; }
     const P = prompt, el = P.el ||= $('prompt');
@@ -132,7 +141,17 @@ export const hud = {
     if (!follow) return;
     if (!P.w) { P.w = el.offsetWidth; P.h = el.offsetHeight; }   // (measured once per content, not per frame)
     const safe = 24 * Math.max(0.85, Math.min(1.3, innerHeight / 1080));
-    const x = Math.round(Math.max(safe, Math.min(innerWidth - P.w - safe, at[0]))), y = Math.round(Math.max(safe, Math.min(innerHeight - P.h - safe, at[1])));
+    let lo = safe, hi = innerWidth - P.w - safe;
+    const y = Math.round(Math.max(safe, Math.min(innerHeight - P.h - safe, at[1])));
+    // (a phone: out of the notches, and off the joystick at the bottom left and the arc of buttons at the bottom right,
+    // mobile.js; the safe areas are read once per resize, routemark.js)
+    const E = safeEdges();
+    if (E.phone) {
+      const low = innerHeight - E.b - y - P.h;   // (px from the bottom of the box to the safe bottom)
+      lo = Math.max(lo, E.l + 12 + (low < 140 ? 150 : 0));
+      hi = Math.min(hi, innerWidth - E.r - 12 - P.w - (low < 215 ? 215 : 0));
+    }
+    const x = Math.round(Math.max(lo, Math.min(hi, at[0])));
     if (x !== P.x || y !== P.y) { P.x = x; P.y = y; el.style.transform = `translate3d(${x}px, ${y}px, 0)`; }
   },
   paintPrompt(rows, head = null) {
@@ -147,7 +166,7 @@ export const hud = {
       box.append(el);
     }
     P.chips = rows.map(r => {
-      const row = document.createElement('div'), k = chip(r.key, !!r.hold), text = document.createElement('span');
+      const row = document.createElement('div'), k = this.keyChip(r.key, !!r.hold), text = document.createElement('span');
       row.className = r.dim ? 'pr dim' : 'pr';
       text.textContent = r.text;
       row.append(k, text);
@@ -166,7 +185,7 @@ export const hud = {
     P.held = c && k >= 0 && !done ? key : null; P.heldK = k;
     if (!c) return false;
     const n = k < 0 ? 0 : Math.round(Math.min(1, k) * 100);
-    if (n && !c.el.querySelector('.ring')) { const full = chip(key, true); full.className = c.el.className + ' hold'; c.el.replaceWith(full); c.el = full; }   // (a tap key that can also be held: its ring comes with the hold)
+    if (n && !c.el.querySelector('.ring')) { const full = this.keyChip(key, true); full.className = c.el.className + ' hold'; c.el.replaceWith(full); c.el = full; }   // (a tap key that can also be held: its ring comes with the hold)
     if (c.n !== n || done) {
       c.n = n;
       c.el.classList.toggle('filling', k >= 0 && !done);   // (no transition while it fills; emptying, 0.15 s)

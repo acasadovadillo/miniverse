@@ -38,7 +38,8 @@ const $ = id => document.getElementById(id);
 export const MODES = ['fade', 'always', 'compass', 'off'];
 export const miniMode = () => (MODES.includes(Settings.v.mini) ? Settings.v.mini : 'fade');
 const SIZES = { s: 0.85, m: 1, l: 1.2 };
-const S_MIN = 168, S_VW = 0.115, S_MAX = 232, S_VH = 0.26, S_LOW = 140, S_REF = 208;   // (the side, px: a share of the window's width, less in a low window; the scales are those of S_REF)
+const S_MIN = 168, S_VW = 0.115, S_MAX = 232, S_VH = 0.26, S_LOW = 140, S_REF = 208;
+const S_PHONE = 104, S_PHONE_SHORT = 88, S_SHORT = 360;   // (px: on a phone, and on one in a window under S_SHORT high)   // (the side, px: a share of the window's width, less in a low window; the scales are those of S_REF)
 const PAD = 8;                 // px round the upright canvas (it turns a little between two drawings)
 const BASE_K = 1.5, BASE_HZ = 8, BASE_MOVE = 4, ROUTE_MOVE = 2, BASE_ZOOM = 0.04, BASE_AGE = 1;   // (the ground's canvas, in sides; tiles moved, fewer with a route on it, change of scale and s before it is drawn again)
 const OVER_HZ = 10, LIVE_HZ = 10, OVER_TURN = 2, OVER_MOVE = 0.4;                  // (and the upright one: degrees and tiles)
@@ -142,7 +143,10 @@ export class Minimap {
   kick() { this.force = true; }
   // How big it is, for this window (and the size setting, once there is one)
   measure() {
-    const S = Math.round(Math.max(S_LOW, Math.min(S_MAX, Math.max(S_MIN, innerWidth * S_VW), innerHeight * S_VH)) * (SIZES[Settings.v.miniSize] || 1) / 2) * 2, k = Math.max(1, Math.min(K_MAX, devicePixelRatio || 1));
+    // (a phone held sideways: a small map in the top right corner, smaller still in a short window, Safari's bars in sight;
+    // index.html body.mobile, mobile.js SHORT)
+    const phone = document.body.classList.contains('mobile'), side = phone ? (innerHeight < S_SHORT ? S_PHONE_SHORT : S_PHONE) : Math.max(S_LOW, Math.min(S_MAX, Math.max(S_MIN, innerWidth * S_VW), innerHeight * S_VH));
+    const S = Math.round(side * (SIZES[Settings.v.miniSize] || 1) / 2) * 2, k = Math.max(1, Math.min(K_MAX, devicePixelRatio || 1));
     this.S = S; this.k = k; this.sizeKey = Settings.v.miniSize; this.blipKey = Settings.v.blipSize;
     document.documentElement.style.setProperty('--mm', `${S}px`);
     this.base.size(Math.round(S * BASE_K / 2) * 2, S, k);

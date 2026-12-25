@@ -35,7 +35,9 @@ export const STEPS = [
 const V = 2, NEW_AT = STEPS.findIndex(s => s.id === 'obra');
 // (inn: lodged at the inn, with no house: the bed is the room's, inn.js)
 export const STEP_CTX = { inn: false };
-for (const st of STEPS) Object.defineProperties(st, { text: { get: () => t(`steps.${st.id}`), enumerable: true }, hint: { get: () => t(`steps.${st.id}.hint${STEP_CTX.inn && st.id === 'dormir' ? '_inn' : ''}`), enumerable: true } });
+// (a hint's _touch version, where there is one, on a phone: the buttons by their names instead of the keys and the cursor)
+const touchText = k => { if (typeof document === 'undefined' || !document.body?.classList.contains('mobile')) return t(k); const v = t(k + '_touch'); return v === k + '_touch' ? t(k) : v; };
+for (const st of STEPS) Object.defineProperties(st, { text: { get: () => t(`steps.${st.id}`), enumerable: true }, hint: { get: () => touchText(`steps.${st.id}.hint${STEP_CTX.inn && st.id === 'dormir' ? '_inn' : ''}`), enumerable: true } });
 
 export class Steps {
   constructor(game) {

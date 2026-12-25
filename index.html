@@ -1544,6 +1544,147 @@
   .floater { text-shadow: 1px 0 #0c0e12, -1px 0 #0c0e12, 0 1px #0c0e12, 0 -1px #0c0e12, 0 2px 3px rgba(0, 0, 0, .4); }
   .tb { background: rgba(10, 12, 16, .62); border-color: rgba(255, 255, 255, .3); color: #fff; }
 </style>
+<style id="phone-fit">
+  /* ---------- A phone held sideways, full screen (the user, 2026-12-25, on an iPhone 12 Pro: «make everything fit»: 844 x 390
+     CSS px, 47 px of notch on each side and a 21 px home bar; 844 x 340 with Safari's bars). Only under body.mobile (mobile.js),
+     so a computer is as it was. Everything kept out of the safe areas (env(), 0 on phones without them), nothing over
+     anything else, the on-foot HUD in the corners so the world shows in the middle and on the right:
+       top left: the bars (narrower, no names) and under them the objective; top right: a small minimap (minimap.js S_PHONE)
+       and left of it one line with the time and the money; under that line, in the middle: the notices and the name of a
+       place; bottom left: the joystick and the row of squares; bottom right: the arc round the big button (mobile.js MAIN).
+     html body.mobile: over the rules that smarthud.js, dashboard.js, talkui.js and social.js put in the page after these */
+  html body.mobile { --nd-x: calc(12px + env(safe-area-inset-left, 0px)); --nd-w: 150px; --ph-r: calc(10px + env(safe-area-inset-right, 0px)); --ph-l: calc(12px + env(safe-area-inset-left, 0px)); --ph-b: env(safe-area-inset-bottom, 0px); --ph-mid: calc(var(--nd-x) + 256px); }
+  html body.mobile #nd-legend, html body.mobile #nd-tag { display: none; }
+  /* (the joystick: 120 px, 14 px in from the safe corner) */
+  html body.mobile #joy { left: 14px; bottom: 12px; width: 120px; height: 120px; }
+  html body.mobile #joy i { left: 30px; top: 30px; }
+  /* (the minimap: in the corner, the distance and the heading inside it) */
+  html body.mobile #minimap { top: 8px; right: var(--ph-r); margin-right: 0; height: var(--mm); }
+  html body.mobile #minimap .mm-dist { left: 6px; top: 5px; bottom: auto; padding: 1px 6px 1px 4px; border-radius: 6px; background: rgba(0, 0, 0, .5); font-size: 13px; }
+  html body.mobile #minimap .mm-dist::before { margin-right: 4px; }
+  html body.mobile #minimap .mm-head { bottom: 3px; font-size: 11px; line-height: 13px; }
+  /* (the time and the money: one line left of the minimap; what is not in sight takes no room) */
+  html body.mobile.hud-min #hud-right { top: 8px; right: calc(var(--ph-r) + var(--mm) + 10px); flex-direction: row; align-items: center; gap: 10px; max-width: calc(100vw - var(--ph-mid) - var(--ph-r) - var(--mm) - 20px); }
+  html body.mobile.hud-min #hud-right > * { height: 24px; }
+  html body.mobile.hud-min:not(.hud-all) #hud-right > :not(.hm-on), html body.mobile.hud-min.hud-all #hud-right > .hmt:not(.hm-on) { display: none; }
+  html body.mobile.hud-min #clockp { order: -1; margin: 0; font-size: 13px; line-height: 24px; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; }
+  html body.mobile.hud-min #money { font-size: 19px; line-height: 24px; }
+  html body.mobile #hud-delta { font-size: 15px; }
+  /* (the objective under the bars, narrower, never down to the joystick) */
+  html body.mobile #hud-left { left: var(--nd-x); margin-left: 0; max-width: 250px; max-height: calc(100vh - var(--hud-top) - 140px - var(--ph-b)); overflow: hidden; }
+  html body.mobile #quest { width: 250px; max-width: 250px; box-sizing: border-box; padding-right: 44px; }
+  html body.mobile.hud-min #hud-left #quest { top: auto !important; margin-left: 0; }   /* (in the column, where it is: not the full interface's place) */
+  html body.mobile.hud-min #quest.hm-compact:not(:hover) { max-width: 250px; }
+  html body.mobile #hud-tip, html body.mobile .hud-keys, html body.mobile #hud-build { display: none !important; }   /* (the keyboard's cards: no keys on a phone) */
+  html body.mobile #quest-x { right: 0; top: 0; width: 44px; height: 44px; }   /* (a finger's size, in the card's top right corner) */
+  /* (the name of a place, for a moment, in the middle under the notices) */
+  html body.mobile #hud-place, html body.mobile.dash-on #hud-place { left: 50%; right: auto; top: 104px; bottom: auto; transform: translateX(-50%); align-items: center; text-align: center; max-width: 50vw; }
+  html body.mobile #hud-place b { font-size: 18px; }
+  html body.mobile #hud-place > span { font-size: 13px; }
+  html body.mobile #hud-place #coords { font-size: 12px; }
+  html body.mobile.hud-min #hud-place.hm-on { animation: none; }
+  /* (the notices: two at most, in the middle column under the line of the time) */
+  html body.mobile.playing #toasts { left: var(--ph-mid); right: calc(var(--ph-r) + var(--mm) + 10px); top: 40px; bottom: auto; transform: none; align-items: flex-start; }
+  html body.mobile #toasts > .toast { max-width: 100%; box-sizing: border-box; }
+  html body.mobile #toasts > .toast span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  html body.mobile #toasts > .toast:nth-last-child(n + 3) { display: none; }
+  html body.mobile.playing.win-open:not(.inv-open) #toasts { left: 50%; right: auto; top: 8px; transform: translateX(-50%); align-items: center; }
+  /* (the hotbar's pieces, the load and the item's name: over the row in the middle, not off the top of the screen) */
+  html body.mobile.hud-min #hotbar { top: auto; bottom: calc(64px + var(--ph-b)); }
+  html body.mobile.hud-min #hud-status { right: auto; left: 0; transform: translateX(-50%); }
+  html body.mobile.hud-min #hud-item { bottom: 0; }
+  /* (the hint and the prompt: wrapped, clear of the arc; the prompt with no thing to sit by goes under the hint) */
+  html body.mobile #hint, html body.mobile.hud-min #hint, html body.mobile.survival #hint, html body.mobile.underground #hint, html body.mobile.indoors #hint, html body.mobile.building #hint { top: 150px; bottom: auto; max-width: calc(100vw - 2 * (env(safe-area-inset-right, 0px) + 170px)); box-sizing: border-box; white-space: normal; text-align: center; }
+  html body.mobile.hud-all #hint { visibility: hidden; }
+  html body.mobile #prompt { max-width: min(44vw, calc(100vw - 2 * (env(safe-area-inset-right, 0px) + 216px))); white-space: normal; }
+  html body.mobile #prompt:not(.follow) { top: 196px; bottom: auto; }
+  html body.mobile #prompt .pr { min-height: 26px; }
+  html body.mobile #prompt .chip.word { padding: 0 7px; font-size: 12px; letter-spacing: .02em; }
+  html body.mobile.short #hint { top: 120px; }
+  html body.mobile.short #prompt:not(.follow) { top: 160px; }
+  html body.mobile.short #hud-place { top: 40px; }
+  /* (the full interface, Settings › Interface › Full: the hotbar at the top in the middle, the place under it, the time
+     under the minimap and the notices under the place) */
+  html body.mobile:not(.hud-min) #clockp { top: calc(var(--mm) + 16px); bottom: auto; right: var(--ph-r); left: auto; margin-right: 0; padding: 4px 10px; font-size: 13px; }
+  html body.mobile:not(.hud-min) #place { top: 84px; bottom: auto; left: 50%; right: auto; margin-right: 0; transform: translateX(-50%); padding: 4px 10px; font-size: 14px; white-space: nowrap; }
+  html body.mobile:not(.hud-min) #quest { left: var(--nd-x); margin-left: 0; top: var(--hud-top) !important; width: 240px; max-width: 240px; max-height: calc(100vh - var(--hud-top) - 140px - var(--ph-b)); overflow: hidden; }
+  html body.mobile.playing:not(.hud-min) #toasts { left: 50%; right: auto; top: 154px; transform: translateX(-50%); align-items: center; max-width: min(340px, 40vw); }
+  html body.mobile:not(.hud-min) #hint { top: 222px; }
+  html body.mobile:not(.hud-min) #prompt:not(.follow) { top: 260px; }
+  /* (the car: the dashboard left of the big button, in the room of crouch, the tools and remove, mobile.js) */
+  html body.mobile #dash { right: calc(env(safe-area-inset-right, 0px) + 156px); bottom: calc(8px + var(--ph-b)); }
+  /* (build mode: its bar at the top, the full width between the notches, a row of tabs and a row of pieces that scroll
+     sideways; the bars, the objective and the time make room for it, the notices go under it) */
+  html body.mobile #buildbar { top: 6px; bottom: auto; left: var(--ph-l); right: var(--ph-r); width: auto; transform: none; padding: 4px 6px 6px; box-sizing: border-box; }
+  html body.mobile .bb-top { flex-wrap: nowrap; margin-bottom: 4px; }
+  html body.mobile .bb-top b { display: none; }
+  html body.mobile #bb-cats { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; min-width: 0; }
+  html body.mobile #bb-cats::-webkit-scrollbar, html body.mobile #bb-pieces::-webkit-scrollbar { display: none; }
+  html body.mobile #bb-cats button { flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
+  html body.mobile #bb-close { flex: none; width: 44px; height: 44px; }
+  html body.mobile #bb-pieces { touch-action: pan-x; overscroll-behavior-x: contain; scrollbar-width: none; }
+  html body.mobile .bb-piece { min-height: 44px; }
+  html body.mobile.building #needs, html body.mobile.building #hud-left, html body.mobile.building #hud-right, html body.mobile.building #quest, html body.mobile.building #clockp, html body.mobile.building #place { display: none; }
+  html body.mobile.playing.building #toasts { top: 124px; }
+  html body.mobile.building #hint { top: 186px; }
+  html body.mobile.building #prompt:not(.follow) { top: 226px; }
+  /* (a talk: the answers on the right from the top to over the row, as tall as a finger, no keys; the subtitle bottom left) */
+  html body.mobile .tk-list { right: var(--ph-r); top: 8px; bottom: calc(64px + var(--ph-b)); max-width: 42vw; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  html body.mobile .tk-list .tk { min-height: 44px; flex: none; }
+  html body.mobile .tk-list > :first-child { margin-top: auto; }   /* (from the bottom up, and still scrolled to the first when they do not fit) */
+  html body.mobile .tk-list .tk .chip { display: none; }
+  html body.mobile.tk-on #hud-goal, html body.mobile.tk-on #hud-wp { visibility: hidden; }
+  html body.mobile #social-sub { left: var(--ph-l); right: auto; transform: none; max-width: calc(54vw - 24px); bottom: calc(150px + var(--ph-b)); }
+  /* (a window open: the bars beside it go) */
+  html body.mobile.win-open #needs { display: none; }
+  /* (crafting: the whole screen, as the inventory: the stations in a row that scrolls, the recipes on the left, the card on the
+     right; the buttons of the game go while it is open) */
+  html body.mobile #s-craft.win { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: auto; height: auto; max-width: none; max-height: none; border-radius: 0; overflow: hidden; z-index: 30; }
+  html body.mobile #s-craft .cf-panel { box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 4px calc(10px + env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); border-radius: 0; }
+  html body.mobile #s-craft h2 { flex: none; margin: 0; height: 44px; font-size: 17px; }
+  html body.mobile #s-craft h2 .sq { width: 44px; height: 44px; font-size: 18px; }
+  html body.mobile #cf-tabs { flex: none; flex-wrap: nowrap; margin: 0; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+  html body.mobile #cf-tabs::-webkit-scrollbar { display: none; }
+  html body.mobile .cf-tab { flex: none; min-height: 44px; white-space: nowrap; }
+  html body.mobile #s-craft .cf-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 40%, 340px); gap: 10px; align-items: stretch; }
+  html body.mobile #s-craft .cf-left { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+  html body.mobile #cf-list { grid-template-columns: repeat(auto-fill, 48px); gap: 6px; }
+  html body.mobile #cf-list .cf-r { width: 48px; height: 48px; }
+  html body.mobile #s-craft .cf-info { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+  html body.mobile #s-craft .cf-acts .btn, html body.mobile #cf-pick, html body.mobile .cf-size, html body.mobile .cf-fix { min-height: 44px; }
+  html body.mobile #s-craft .cf-foot { flex: none; margin: 0; padding-top: 4px; }
+  html body.mobile #s-craft .cf-foot:not(:has(#cf-pick:not([hidden]))) #cf-where:empty { display: none; }
+  html body.mobile #s-craft .cf-panel { background: rgb(14, 16, 20); box-shadow: none; }
+  html body.mobile #cf-pick { min-width: 44px; } html body.mobile #cf-pick[hidden] { display: none; }
+  html body.mobile:has(#s-craft.show) #touch, html body.mobile:has(#s-craft.show) #needs { display: none !important; }
+  html body.mobile:has(#s-craft.show) #prompt, html body.mobile:has(#s-craft.show) #hint, html body.mobile:has(#s-craft.show) #hotbar { visibility: hidden; }
+  /* (the shop: buttons a finger's size, each thing's line in two) */
+  html body.mobile #s-shop.screen { padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
+  html body.mobile #s-shop .btn, html body.mobile #s-shop .sq, html body.mobile #sh-close, html body.mobile .sh-tabs button { min-height: 44px; min-width: 44px; }
+  html body.mobile .sh-row small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* (the inventory: the long names in two lines) */
+  html body.mobile .iv-t .nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 10.5px; line-height: 12px; bottom: 3px; }
+  html body.mobile .iv-t img, html body.mobile .iv-t.wide img { top: 2px; }
+  /* (the map: the card of what is picked at the top left, under the tabs, and the box of where you are out of its way) */
+  html body.mobile #map-card { left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(56px + env(safe-area-inset-top, 0px)); transform: none !important; }
+  html body.mobile #map-card:not([hidden]) ~ #map-where { display: none; }
+  /* (the menus: out of the notch and over the home bar) */
+  html body.mobile .front .fe-foot { padding: 0 calc(16px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
+  html body.mobile .mm-left { top: min(max(112px, 27vh), calc(100vh - 250px - env(safe-area-inset-bottom, 0px))); }
+  html body.mobile #sg-close { right: calc(16px + env(safe-area-inset-right, 0px)); top: 20px; }
+  html body.mobile #sg-close, html body.mobile #sv-close, html body.mobile #cd-close { width: 44px; height: 44px; }
+  html body.mobile #s-saves .ps-head, html body.mobile #s-credits .ps-head, html body.mobile #s-creator .ps-head { margin-left: calc(16px + env(safe-area-inset-left, 0px)); margin-right: calc(16px + env(safe-area-inset-right, 0px)); }
+  html body.mobile #s-creator .cr { grid-template-columns: minmax(0, 1fr) clamp(180px, 26vw, 240px); gap: 12px; padding: 4px calc(16px + env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
+  html body.mobile #s-creator .fe-tab, html body.mobile #s-creator .sq, html body.mobile #s-creator .btn { min-height: 44px; }
+  html body.mobile #s-creator .sq { min-width: 44px; }
+  html body.mobile #cr-tabs .fe-tab { padding: 0 8px; white-space: nowrap; }
+  html body.mobile .cr-name input { min-height: 44px; box-sizing: border-box; }
+  html body.mobile #s-creator .chip { display: none; }
+  html body.mobile #s-login input, html body.mobile #s-login button { min-height: 44px; min-width: 44px; box-sizing: border-box; }
+  html body.mobile #s-login .lang-pick { right: calc(16px + env(safe-area-inset-right, 0px)); top: 12px; }
+  /* (a gun in the hands: the hint over the row, off the crosshair; crosshair.js) */
+  html body.mobile.gun-held.gun-held #hint { top: 106px; bottom: auto; }
+</style>
 </head>
 <body class="still">
   <!-- The emblem: a roof line under a sun's arc -->
