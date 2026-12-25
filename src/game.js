@@ -13,7 +13,7 @@ import { WORLD } from './world/planet.js';
 import { HOME as EARTH_HOME } from './world/sheets.js';
 import { Overworld, NILO_LOOK, wellSpec, vehicleSolids, pruneFires } from './world/scenes.js';
 import { houseBlueprint, familyBlueprint, byChunk, doorTile, houseSize } from './world/blueprints.js';
-import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, inPharmacy, inNotary, houseStands, setFamilyHouse } from './world/village.js';
+import { HOUSE, HOUSE_BIG, HOUSE_FAMILY, HOUSES, CENTER, SPAWN, inBounds, inOwnHouse, inTavern, inChapel, inLawOffice, inClinic, inBakery, inPharmacy, inNotary, houseStands, setFamilyHouse, houseWho } from './world/village.js';
 import { PIECES, parsePlaced } from './pieces.js';
 import { BUILDABLE } from './buildables.js';
 import { Caves } from './caves.js';
@@ -847,7 +847,12 @@ export class Game {
     }
     // Con ratón, solo lo que se apunta con el cursor (a AIM_REACH casillas como mucho). Riding with nothing aimed: get off,
     // and X the saddlebags (horse.js action; anything aimed wins, as for every prompt)
-    if (this.mouse) { const aim = this.aimed(); return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action(); }
+    // (at the door of a job, aiming at that door or at nothing: what the job does there, the door kept on X; missions.js atSpot)
+    if (this.mouse) {
+      const aim = this.aimed();
+      if (!aim || aim.kind === 'door') { const j = this.missions.atSpot(p, sc, aim && (() => this.actionFor(aim))); if (j) return j; }
+      return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
+    }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
@@ -1467,7 +1472,7 @@ export class Game {
     const p = this.player, own = inOwnHouse(p.x, p.y), room = this.roomName(own);
     if (room) return room;
     if (own) return t('place.your_house');
-    for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return t('place.house_of', { name: h.name });
+    for (const h of Object.values(HOUSES)) if (houseStands(h) && p.x > h.x0 && p.x < h.x1 && p.y > h.y0 && p.y < h.y1) return t('place.house_of', { name: houseWho(h, t) });
     if (inTavern(p.x, p.y)) return t(innUp(p.x, p.y, p.z) ? 'place.inn_rooms' : 'place.inn');   // (Anselmo's inn: inn.js)
     if (this.inn?.inBath(p.x, p.y)) return t('place.inn_bath');
     if (inChapel(p.x, p.y)) return t('place.chapel');

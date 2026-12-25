@@ -9,9 +9,9 @@ import { apagada } from '../opciones.js';
 const DOOR_RAIL = !apagada('planta2');   // (a doorway up on an upper floor with nothing outside: a railing across it, world/storey.js)
 import { groundSmooth, grassKeep, groundOf } from './ground.js';
 import { WorldGen, CHUNK, GRASS_REGROW, flowerShows } from './gen.js';
-import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist } from './village.js';
+import { TAVERN, inYard, buildVillage, NILO, inBounds, isGrass, inOwnHouse, inVillageHouse, townDigWhy, villageLand, pondDist, HOUSES, houseWho } from './village.js';
 // Why the village says no there, said: «Es terreno del pueblo: …» (townDigWhy's key, with '|name' when it has one)
-export const villageWhy = why => { const [k, name] = why.split('|'); return tr('why.village_land', { why: tr(k, { name }) }); };
+export const villageWhy = why => { const [k, name] = why.split('|'), h = k === 'why.dig.house' && Object.values(HOUSES).find(q => q.name === name); return tr('why.village_land', { why: tr(k, { name: h ? houseWho(h, tr) : name }) }); };
 // (the village's land, but your house and the inside of the village's: tile tx, ty)
 const townLand = (tx, ty) => villageLand(tx, ty) && !inOwnHouse(tx + 0.5, ty + 0.5) && !inVillageHouse(tx + 0.5, ty + 0.5);
 import { B, BIOMES, WATER_Y, stoneOf, lookSeason } from './biomes.js';

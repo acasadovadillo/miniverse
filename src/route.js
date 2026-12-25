@@ -44,7 +44,7 @@ import { CHUNK } from './world/gen.js';
 import { apagada, opcion } from './opciones.js';
 import { KIND, LIMITS, maskWanted, chunkMask } from './world/routegrid.js';
 import { roadList } from './world/roads.js';
-import { getVillage, familyHouse, onVillageChange, HOUSES, HOUSE, TAVERN } from './world/village.js';
+import { getVillage, familyHouse, onVillageChange, HOUSES, HOUSE, TAVERN, houseWho } from './world/village.js';
 import { doorTile } from './world/blueprints.js';
 import { GAME_VERSION } from './version.js';
 import { Music } from './music.js';
@@ -80,7 +80,7 @@ function placeName(id, by) {
   if (id === 'mill') return t('place.mill');
   if (id === 'coach_stop') return t('place.coach_stop');
   const q = id.startsWith('house:') ? HOUSES[id.slice(6)] : null;
-  return q?.name ? t('gui.map.house_of', { name: q.name }) : null;
+  return q?.name ? t('gui.map.house_of', { name: houseWho(q, t) }) : null;
 }
 const okXY = (x, y) => Number.isFinite(x) && Number.isFinite(y) && inPlanet(x, y);
 const now = () => performance.now() / 1000;

@@ -22,7 +22,7 @@ const KEYED = new Set(`gui.rail.craft_key gui.build.exit_key prompt.take_down_in
   carry.hands_full carry.hands_busy barrow.hands_full toast.big_well.placed toast.wheelbarrow.placed toast.cart.placed toast.shop_counter.placed toast.hammer
   shop.plan.has shop.plan.offer shop.plan.offer_station shop.plan.learned shop.house.offer shop.house.learned build.bar.carrying build.bar.plans_turn plans.copy.saved crew.none
   trap.unbaited rest.bottom farm.almanac.pests_help farm.almanac.help farm.almanac.glass_help craft.new.build_one craft.new.build_many craft.new.recipes craft.new.recipes_build
-  horse.learnt.3 horse.new.home horse.new.no_home nature.new nature.new_more nature.fact.opened job.join_toast job.strongbox.stage.join job.wed.need.arch job.wed.stage.vow
+  horse.learnt.3 horse.new.home horse.new.no_home nature.new nature.new_more nature.fact.opened job.join_toast job.strongbox.stage.join job.wed.need.arch job.wed.stage.vow job.mail.text job.mail.offer job.mail.stage.deliver
   gui.settings.desc.camera vehicle.keys.engine vehicle.autoLightsOn glist.hint glist.hint_back wheel.worn_key fair.how.shoot fair.how.shoes fair.how.hammer wreck.knocked phone.route.no_marks`.split(/\s+/));
 // (the steps' and the things' too, but the X on the treasure map and the litres of the bags, which are no keys)
 const DESC = /^(?:steps\..+|item\.(?!treasure_map|mochila|leather_bag).+\.desc)$/;

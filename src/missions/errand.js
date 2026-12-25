@@ -13,13 +13,13 @@ import { Audio } from '../audio.js';
 import { hud } from '../ui/hud.js';
 import { t, noun } from '../i18n.js';
 
-export const PAY = 70, WINDOW = 10 * 6e4, GIVE_R = 2.6;
+export const PAY = 70, WINDOW = 10 * 6e4, GIVE_R = 3;
 const POOL = [['pan', 3], ['manzana', 6], ['huevo', 4], ['leche', 2], ['madera', 10], ['carbon', 4], ['miel', 1], ['sardina', 3]];
 const r2 = v => Math.round(v * 100) / 100;
 const nm = id => (t('item.' + id) !== 'item.' + id ? noun('item', id) : { name: ITEMS[id]?.name || id });
 
 export const errand = {
-  id: 'errand', giver: 'anselmo', pay: PAY, ms: WINDOW, daily: true,
+  id: 'errand', giver: 'anselmo', pay: PAY, ms: WINDOW, daily: true, hearts: 1, rep: 'newcomer',   // (a one-day job: missions.js locked)
   stages: ['bring'],
   closed: () => false,
   params: (g, j) => ({ n: j.data.n, item: nm(j.data.item) }),
@@ -37,13 +37,17 @@ export const errand = {
     return true;
   },
   reward: () => ({ coins: PAY }),
-  interact(g, p) {
+  // The tavern's door, if you stand at it with the errand on (null)
+  spot(g, p) {
     const j = g.missions.active;
-    if (j?.kind !== 'errand' || j.done) return null;
-    const [x, y] = j.data.door;
-    if (Math.hypot(dxOf(x, p.x), y - p.y) > GIVE_R) return null;
-    const { item, n } = j.data, have = g.inv.count(item);
-    if (have < n) return { text: t('job.errand.short', { item: nm(item), n: n - have }), run: () => Audio.error() };
+    if (j?.kind !== 'errand' || j.done || !p) return null;
+    const d = j.data.door;
+    return Math.hypot(dxOf(d[0], p.x), d[1] - p.y) <= GIVE_R ? d : null;
+  },
+  interact(g, p) {
+    if (!this.spot(g, p)) return null;
+    const j = g.missions.active, { item, n } = j.data, have = g.inv.count(item);
+    if (have < n) return { text: t('job.errand.short', { item: nm(item), n: n - have }), run: () => Audio.error(), short: true };
     return { text: t('job.errand.give', { item: nm(item), n }), run: () => g.missions.event('give', {}, ok => {
       if (!ok) { Audio.error(); return; }
       g.inv.remove(item, n);

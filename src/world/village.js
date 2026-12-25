@@ -24,10 +24,13 @@ export const NILO = { x: 22.4, y: 24.2 };
 // Casas de los vecinos (12×10 casillas, como la tuya). Dani's is a sited building (SITES.dani): it stands where its site was
 // chosen (its rectangle is set by setVillage), or not yet if none was free
 export const HOUSES = {
-  rosa: { x0: 22, y0: 32, x1: 34, y1: 42, roof: 'tejado_azul', name: 'Rosa', beds: 2 },   // (and Lía's)
+  rosa: { x0: 22, y0: 32, x1: 34, y1: 42, roof: 'tejado_azul', name: 'Rosa', who: 'house.who.rosa', beds: 2 },   // (and Lía's: who, the key of «Rosa and Lía», houseWho)
   bruno: { x0: 2, y0: 44, x1: 14, y1: 54, roof: 'tejado_gris', name: 'Bruno' },
   dani: { x0: 21, y0: 46, x1: 33, y1: 56, roof: 'tejado_verde', name: 'Dani', site: 'dani' },
 };
+// Whose a house of the village is said to be, in the language of tr (i18n.js t: this file goes in the workers too): «Rosa and
+// Lía» for theirs, the name for the rest
+export const houseWho = (h, tr) => (h.who ? tr(h.who) : h.name);
 // Casilla de delante de la puerta de una casa de vecino (la puerta está en x0+6, en la fila de abajo)
 export const doorOf = h => ({ x: h.x0 + 6.5, y: h.y1 + 0.5 });
 // La taberna del pueblo (10×8), al oeste del camino: de Anselmo, con su barra, sus mesas y sus clientes

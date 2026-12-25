@@ -49,6 +49,7 @@ const cleanName = s => String(typeof s === 'string' ? s : '').replace(/[\u0000-\
 const sound = j => isMap(j) && typeof j.id === 'string' && own(KINDS, j.kind) && Array.isArray(j.crew) && isMap(j.site) && isMap(j.data);
 const KEY = () => `${wrapIndex(Math.floor(BOARD.x / CHUNK), CHUNK)},${Math.floor(BOARD.y / CHUNK)}`;
 const now = () => madridMs();
+const sexOf = id => (PEOPLE[id]?.look?.sex === 'chica' ? 'girl' : 'boy');   // (a giver's, for the texts that say «him» or «her»)
 
 CLAIMS.job = (g, c, d, k, extra) => {
   const M = g.missions;
@@ -72,7 +73,7 @@ export class Missions {
     this.clear();
   }
   clear() {
-    this.paid = {}; this.history = []; this.left = []; this.mine = {};   // (mine: job → what this game already did of it, once: { box, opened, day })
+    this.paid = {}; this.history = []; this.left = []; this.mine = {}; this.opened = null; this.shut = new Set(); this.unlockT = 3;   // (mine: job → what this game already did of it, once: { box, opened, day }; opened: the kinds told open, unlocks; shut: those seen closed to you since the game was loaded)
     this.seen = new Map();     // (here) job → its stage last told
     this.lastSeen = new Map(); // (whoever decides) player → game time they were last here
     this.sayT = -Infinity; this.lineNow = ''; this.slow = 0; this.told = new Set(); this.wait = false; this.v = 0;
@@ -88,11 +89,12 @@ export class Missions {
     if (Array.isArray(S.history)) this.history = S.history.filter(Array.isArray).slice(-HIST);
     if (Array.isArray(S.left)) this.left = S.left.filter(x => typeof x === 'string').slice(-HIST);
     if (isMap(S.mine)) for (const [id, v] of Object.entries(S.mine)) if (isMap(v)) this.mine[id] = v;
+    if (Array.isArray(S.opened)) this.opened = S.opened.filter(k => typeof k === 'string');
     for (const j of this.jobs()) { this.seen.set(j.id, j.stage); KINDS[j.kind].load?.(this.game, j); }
   }
   save(out) {
     out.missions = [...this.list.values()].map(clone);
-    if (Object.keys(this.paid).length || this.history.length || this.left.length || Object.keys(this.mine).length) out.jobs = { paid: this.paid, history: this.history, left: this.left, ...(Object.keys(this.mine).length && { mine: this.mine }) };
+    if (Object.keys(this.paid).length || this.history.length || this.left.length || Object.keys(this.mine).length || this.opened) out.jobs = { paid: this.paid, history: this.history, left: this.left, ...(Object.keys(this.mine).length && { mine: this.mine }), ...(this.opened && { opened: this.opened }) };
   }
 
   // ---------- everybody's ----------
@@ -221,17 +223,48 @@ export class Missions {
     g.barrow.claim('job', k, c, v => { this.wait = false; this.v++; done?.(v ? !!v.ok : false, v || {}); });
     return undefined;
   }
-  // Could you take that job now? null, or why not: 'taken', 'busy', 'week', 'hearts', 'rep'
+  // Could you take that job now? null, or why not: 'hearts', 'rep' (first: who you are is the real reason, locked), 'busy',
+  // 'taken', the kind's own, 'week'
   why(kind) {
     const g = this.game, K = KINDS[kind], at = this.list.get('@');
+    { const lk = this.locked(kind); if (lk) return lk; }
     if (this.active) return 'busy';
     if (this.running().some(j => j.kind === kind)) return 'taken';
     { const why = K.why?.(g); if (why) return why; }   // (a kind's own: the wedding's 'nopair', 'once')
     if (at?.week?.[kind] === this.period(kind) || at?.fail?.[kind] === Math.floor(now() / DAY)) return K.every ? 'soon' : K.daily ? 'today' : 'week';
-    const lodged = K.giver === 'anselmo' && !!g.inn?.lodger;   // (his lodger runs his errands from the first day: inn.js)
-    if (!lodged && g.neighbors.hearts(K.giver) < GIVER_HEARTS) return 'hearts';
-    if (!lodged && g.rep?.counts && g.rep.index < levelIndex('known')) return 'rep';
     return null;
+  }
+  // Is that kind still closed to you for who you are: 'hearts' (its giver does not know you well enough), 'rep' (the village
+  // does not trust you yet) or null. A one-day job asks little (its own hearts, 0 or 1, and not being distrusted: rep); the big
+  // ones, GIVER_HEARTS and being known. In creative nothing is asked (reputation does not move there)
+  locked(kind) {
+    const g = this.game, K = KINDS[kind];
+    if (!K || g.gamemode === 'creative') return null;
+    if (K.giver === 'anselmo' && g.inn?.lodger) return null;   // (his lodger runs his errands from the first day: inn.js)
+    if (g.neighbors.hearts(K.giver) < (K.hearts ?? GIVER_HEARTS)) return 'hearts';
+    if (g.rep?.counts && g.rep.index < levelIndex(K.rep || 'known')) return 'rep';
+    return null;
+  }
+  // (every few seconds) A kind that has just opened to you because its giver or the village came to know you (seen locked,
+  // and now not): its giver says so once. The kinds told are kept in the save; one that opens for another reason (the wedding,
+  // once you have a partner: hidden), or was open when the game was loaded, is put down without a word. One its own why still
+  // refuses (too late in the day) waits
+  unlocks() {
+    const g = this.game;
+    if (!ON || !g.player || !g.neighbors || g.gamemode === 'creative') return;
+    if (this.active) return;   // (on a job now: told when it is over)
+    this.opened ||= [];
+    for (const kind of Object.keys(KINDS)) {
+      if (this.opened.includes(kind)) continue;
+      const K = KINDS[kind];
+      if (this.locked(kind)) { this.shut.add(kind); continue; }
+      const hidden = !!K.hidden?.(g);
+      if (!hidden && K.why?.(g)) continue;
+      this.opened = [...this.opened, kind];
+      if (!hidden && this.shut.has(kind)) hud.toast(t('job.unlocked', { name: PEOPLE[K.giver].name, sex: sexOf(K.giver), job: t(has(`job.${kind}.about`) ? `job.${kind}.about` : `job.${kind}.title`) }), 'social');
+      this.shut.delete(kind);
+      g.onSave?.();
+    }
   }
   accept(kind) {
     this.ask({ ev: 'accept', kind, ...(KINDS[kind].propose?.(this.game) || {}) }, ok => { if (ok) Audio.unlock(); else { Audio.error(); hud.toast(t('job.no'), 'warn'); } });
@@ -241,13 +274,15 @@ export class Missions {
   event(ev, data, done) { const j = this.active; if (j) this.ask({ ev, jid: j.id, ...data }, done); else done?.(false, {}); }
   title(kind) { return t(`job.${kind}.title`); }
   // (the board's second page) The posters: [{ kind, why, join }]
-  posters() { return ON ? Object.keys(KINDS).filter(k => !KINDS[k].hidden?.(this.game)).slice(0, 8).map(kind => ({ kind, why: this.why(kind), join: this.running().find(j => j.kind === kind && !j.crew.includes(me()) && !KINDS[j.kind].closed(j)) || null })) : []; }
+  posters() { return ON ? Object.keys(KINDS).filter(k => !KINDS[k].hidden?.(this.game)).map(kind => ({ kind, why: this.why(kind), join: this.running().find(j => j.kind === kind && !j.crew.includes(me()) && !KINDS[j.kind].closed(j)) || null })) : []; }
   poster(kind) { const K = KINDS[kind]; return [t(`job.${kind}.text`), [K.payText ? K.payText() : t('job.reward', { n: K.pay }), t('job.window', { t: K.windowText ? K.windowText() : K.ms < 36e5 ? t('job.minutes', { n: Math.round(K.ms / 6e4) }) : t('job.hours', { n: Math.round(K.ms / 36e5) }) }), t('job.best_two')].join(' · ')]; }
   async board() {
     const g = this.game;
     for (;;) {
-      const L = this.posters(), opts = L.map(p => t(p.join ? 'job.row_join' : p.why ? 'job.row_no' : KINDS[p.kind].payText ? 'job.row_text' : 'job.row', { pay: KINDS[p.kind].payText?.() || '', job: this.title(p.kind), giver: PEOPLE[KINDS[p.kind].giver].name, n: KINDS[p.kind].pay, name: p.join?.nm || '', why: p.why ? t(`job.why.${p.why}`, { name: PEOPLE[KINDS[p.kind].giver].name }) : '' }));
-      const i = await hud.ask(t('job.board'), t('job.board.ask'), [...opts, t('common.close')]);
+      // (only what you may take, or may once you are known: those are one line, not a poster each)
+      const all = this.posters(), open = all.filter(p => p.join || !this.locked(p.kind)), L = open.slice(0, 8), more = all.length - open.length;
+      const opts = L.map(p => t(p.join ? 'job.row_join' : p.why ? 'job.row_no' : KINDS[p.kind].payText ? 'job.row_text' : 'job.row', { pay: KINDS[p.kind].payText?.() || '', job: this.title(p.kind), giver: PEOPLE[KINDS[p.kind].giver].name, n: KINDS[p.kind].pay, name: p.join?.nm || '', why: p.why ? t(`job.why.${p.why}`, { name: PEOPLE[KINDS[p.kind].giver].name }) : '' }));
+      const i = await hud.ask(t('job.board'), more ? `${t('job.board.ask')}\n${t('job.board.more', { n: more })}` : t('job.board.ask'), [...opts, t('common.close')]);
       if (!(i >= 0 && i < L.length)) return;
       const p = L[i];
       if (p.join) { if (this.active) { Audio.error(); await hud.say(t('board.name'), [t('job.why.busy')]); continue; } this.join(p.join.id); return; }
@@ -261,7 +296,7 @@ export class Missions {
     const K = KINDS[kind], name = PEOPLE[K.giver].name, j = this.running().find(q => q.kind === kind && !q.crew.includes(me()));
     if (j && !KINDS[kind].closed(j)) { const k = await hud.ask(name, t('job.offer_join', { name: j.nm || '?', job: this.title(kind) }), [t('job.join'), t('job.not_now')]); if (k === 0) this.join(j.id); return; }
     const why = this.why(kind);
-    if (why) { await hud.say(name, [t(has(`job.${kind}.no.${why}`) ? `job.${kind}.no.${why}` : `job.${kind}.no.${why === 'busy' ? 'busy' : 'later'}`)]); return; }
+    if (why) { await hud.say(name, [t(has(`job.${kind}.no.${why}`) ? `job.${kind}.no.${why}` : why === 'hearts' || why === 'rep' ? `job.no_${why}` : `job.${kind}.no.${why === 'busy' ? 'busy' : 'later'}`, { sex: sexOf(K.giver) })]); return; }
     const k = await hud.ask(name, [t(`job.${kind}.offer`), this.poster(kind)[1]].join('\n'), [t('job.take'), t('job.not_now')]);
     if (k === 0) this.accept(kind);
   }
@@ -313,6 +348,7 @@ export class Missions {
     if (!this.world) return;
     // (an animal of a job that is no more, after a copy of the world put back: it goes)
     if ((this.strayT = (this.strayT ?? 5) - dt) <= 0) { this.strayT = 30; if (this.decides() && (!g.live?.joined || g.live.role === 'host')) for (const a of [...g.ranch.animals]) if (a.drove && !this.list.has(a.drove)) g.ranch.remove(a); }
+    if ((this.unlockT -= dt) <= 0) { this.unlockT = 3; try { this.unlocks(); } catch (e) { reportFault(e, 'Missions.unlocks'); } }   // (a job that has just opened to you: unlocks)
     // (with no job in the world, only now and then: a map half or a box left from one that is no more)
     if (!this.list.size) { if ((this.idleT = (this.idleT ?? 0) - dt) <= 0 && !Profile.server && g.player) this.idleT = this.client() ? 0.5 : 2; return; }
     if (this.decides()) this.run(dt);
@@ -364,7 +400,22 @@ export class Missions {
   }
   interact(p, sc) {
     if (sc !== this.world || !this.on) return null;
-    for (const K of Object.values(KINDS)) { const a = K.interact?.(this.game, p); if (a) return a; }
+    for (const K of Object.values(KINDS)) { if (K.spot) continue; const a = K.interact?.(this.game, p); if (a) return a; }
+    // (at a job's door: the door at hand kept, atSpot)
+    return this.atSpot(p, sc, () => { const d = sc.doorNear?.(p.x, p.y); return d ? this.game.doorAction(d) : null; });
+  }
+  // The job's door you stand at, on the ground (the mail's, the errand's, the parcel's, the fish: each kind with a spot) and what
+  // E does there: game.js, with a mouse aiming at that door or at nothing, and interact without one. door () → the door's own
+  // action, or null: the door stays usable. What can be done there takes E and leaves the door on X; what cannot yet (short:
+  // the fish not caught yet) gives way to the door
+  atSpot(p, sc, door) {
+    if (sc !== this.world || !this.on || !this.list.size || sc.upstairs?.(p.x, p.y, p.z)) return null;
+    for (const K of SPOTS) {
+      const a = K.interact(this.game, p);
+      if (!a) continue;
+      const d = door?.();
+      return !d ? a : a.short ? d : a.alt ? a : { ...a, alt: d };
+    }
     return null;
   }
   // (game.js placedAction) E on a wedding arch; (live.js 'wed') a proposal and its answer; (neighbors.js) a wedding's guests
@@ -410,4 +461,5 @@ export class Missions {
 JOURNAL_PAGES.push({ id: 'jobs', label: 'job.tab', when: g => !!g.missions?.on, html: g => g.missions.journal(), bind: (el, g) => g.missions.bind(el) });
 // Their giver, in a talk: "Any work for me?"
 const FRAME = Object.values(KINDS).filter(K => K.frame);
+const SPOTS = Object.values(KINDS).filter(K => K.spot && K.interact);
 for (const [kind, K] of Object.entries(KINDS)) talkOptions.add({ id: `job_${kind}`, order: 45, when: c => ON && !c.cold && c.id === K.giver && c.game.neighbors.introduced(c.id) && !K.hidden?.(c.game), label: () => (K.daily ? t('job.ask_odd', { job: t(`job.${kind}.title`) }) : t('job.ask')), run: c => ({ modal: true, open: () => c.game.missions.offer(kind) }) });
