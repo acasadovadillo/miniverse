@@ -25,7 +25,8 @@ body:not(.playing) #gun-cross, body.quick-open #gun-cross, body.inv-open #gun-cr
 body.gun-cursor #c { cursor: none; }
 #touch #gun-aim { display: none; right: 188px; bottom: 222px; width: 56px; height: 56px; font-size: 22px; }
 body.gun-held #touch #gun-aim { display: flex; }
-body.gun-aimed #touch #gun-aim { background: rgba(242, 201, 76, .55); border-color: #f2c94c; }`;
+body.gun-aimed #touch #gun-aim { background: rgba(242, 201, 76, .55); border-color: #f2c94c; }
+body.mobile.gun-held #hint { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }`;   /* (a phone's hint sits near the middle, index.html: with a gun, over the crosshair; down above the bottom row instead) */
 const TICK = 8, MIN_GAP = 3, MAX_GAP = 90, AHEAD = 18, CHEST = 1.3, EDGE = 0.85;   // (EDGE: project's margin, of the half screen)
 const SCR = [0, 0];   // (project's result: reused)
 // The world point (x, h up, y) on the screen, CSS px, into SCR; false behind the camera or off the screen (or in its margin)

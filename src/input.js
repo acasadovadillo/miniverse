@@ -37,10 +37,11 @@ export const aimLock = { want: false, locked: false, asked: false, freed: false,
 const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; try { c.requestPointerLock?.()?.catch?.(() => {}); } catch { /* (sin puntero que capturar) */ } };
 export function syncLook(can) {
   const want = aimLock.want = !!(aimCenter() && can && !(document.activeElement instanceof HTMLInputElement));
+  const touch = document.body.classList.contains('mobile');   // (a phone looks round with a finger, mobile.js: no mouse to lock, nothing to ask)
   document.body.classList.toggle('aiming', want);
-  document.body.classList.toggle('aim-free', want && !aimLock.locked);
+  document.body.classList.toggle('aim-free', want && !aimLock.locked && !touch);
   if (!want) { aimLock.asked = false; if (aimLock.locked) { aimLock.freed = true; document.exitPointerLock?.(); } }
-  else if (!aimLock.locked && !aimLock.asked) askLock();
+  else if (!aimLock.locked && !aimLock.asked && !touch) askLock();
 }
 const held = new Map();   // tecla → [eje, sentido]
 function camAxes() {

@@ -934,7 +934,7 @@
     #hotbar { bottom: auto; top: 8px; }
     #quest, body.admin #quest, body.spectator #quest { top: 112px; }
     #place { top: auto; bottom: 214px; right: 12px; }
-    #hint, body.underground #hint, body.survival #hint { bottom: auto; top: 184px; }
+    #hint, body.underground #hint, body.survival #hint, body.building #hint { bottom: auto; top: 184px; }   /* (bottom: auto, or a later bottom stretches the box from 184 px down to it) */
     body.indoors #hint { top: 96px; }
     #clockp { top: auto; bottom: 256px; right: 12px; left: auto; font-size: 14px; }
   }
@@ -1107,6 +1107,7 @@
   #ps-note { font: 500 15px/1.3 var(--font-ui); color: var(--fe-dim); text-shadow: var(--shadow-text); }
   #ps-note:empty { visibility: hidden; }
   body.in-pause:not(.playing) #toasts { top: 190px; }
+  body.mobile.in-pause:not(.playing) #toasts { display: none; }   /* (a phone's pause fills the screen: the lines would sit on the map and the rows; new ones wait, main.js feed.busy) */
   body.big-text .ps-page { font-size: 17.9px; }
   /* (the journal's pages, without their old window) */
   #s-pause #j-body { height: auto; max-height: none; font-size: 16px; }
@@ -1210,6 +1211,7 @@
   body.mobile #map-where { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); max-width: min(360px, 42vw); padding: 6px 10px 7px; }
   body.mobile #map-area { font-size: 16px; } body.mobile #map-info { font-size: 12.5px; }
   body.mobile #map-where .mw-btns button { min-height: 44px; font-size: 14px; }
+  body.mobile #map-where .mw-btns .chip { display: none; }   /* (a phone has no X, G or H key: the buttons are tapped) */
   body.mobile .ml { min-height: 44px; font-size: 14px; } body.mobile #mx-rows .ml { min-height: 44px; font-size: 14px; }
   body.mobile #mx-tabs button { min-height: 44px; font-size: 13px; }
   body.mobile #map-legend { padding: 4px; touch-action: pan-y; overscroll-behavior: contain; }

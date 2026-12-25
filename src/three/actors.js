@@ -334,6 +334,10 @@ export class Actors {
     FP.off.length = 0;
     if (FP.cam && held) { if (m.hand) FP.off.push(m.hand); if (m.carriedObj && (m.carriedWhere === 'arms' || m.carriedWhere === 'push')) FP.off.push(m.carriedObj); }
   }
+  // From your own eyes with a long gun shown in front of them (engine.js gunView draws its own, aimed on the sights): the body
+  // does not hold the gun that is not drawn in its hands (no two-hand hold, gunPlan; no arm up to the shoulder, hold), or its
+  // hands would show gripping nothing under and beside the gun in view
+  fpGun(m) { return m === this.player && !!this.view.first && !!this.view.viewmodel?.visible; }
   playerMaterials(body = false) { return (body ? this.player?.body : this.player?.mats) || []; }
 
   update(game, scene, dt, t) {
@@ -1087,7 +1091,7 @@ export class Actors {
   // ground, climbing, vaulting, with the arms full or a gesture on. q: the arms' requests (armPass). False: not now
   gunPlan(m, e, P, q) {
     const Q = m.gunQ, gun = m.hand?.children[0];
-    if (!gun?.userData.grip || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || m.rag || (e.emote?.k && e.emote.k !== 'bite') || m.guardK > 0.3 || !P.r?.bones?.handL) return false;
+    if (!gun?.userData.grip || this.fpGun(m) || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || m.rag || (e.emote?.k && e.emote.k !== 'bite') || m.guardK > 0.3 || !P.r?.bones?.handL) return false;
     const W = GW, k = Q.aim * (1 - Q.rk), rk = Q.rk, kick = Q.kick, pitch = Q.pitch * k;
     P.root.updateWorldMatrix(true, false);
     const E = P.root.matrixWorld.elements, f = W.f.set(E[8], 0, E[10]).normalize(), l = W.l.set(E[0], 0, E[2]).normalize(), up = W.u.set(0, 1, 0);
@@ -2498,7 +2502,7 @@ export class Actors {
     if (g.bowPull > 0 && !a) { arm.rotation.x = -1.5; m.hand.rotation.x = 1.5; if (P.fore) P.fore[T].rotation.x = -0.1; return; }
     // (a gun raised to the shoulder, aiming or just fired: firearms.js aimK. The arm forward, the elbow bent, the barrel level
     // ahead and the butt back against the shoulder; eased from the arm's own swing)
-    if (g.gunAim > 0 && !a && ITEMS[id]?.gun) {
+    if (g.gunAim > 0 && !a && ITEMS[id]?.gun && !this.fpGun(m)) {
       const k = g.gunAim, ax = arm.rotation.x + (GUN_AIM.arm - arm.rotation.x) * k;
       arm.rotation.x = ax; arm.rotation.z *= 1 - k;
       const fx = P.fore ? (P.fore[T].rotation.x += (GUN_AIM.fore - P.fore[T].rotation.x) * k) : 0;

@@ -208,7 +208,7 @@ export function initMapScreen(game) {
         if (R.unknownPart) route += ' · ' + t('map.route.straight');
       }
       if (R.debugText) route += ' · ' + R.debugText;
-    } else if (R && !R.off && spot()) { route = t('map.route.help'); help = true; }
+    } else if (R && !R.off && spot()) { route = t(document.body.classList.contains('mobile') ? 'map.route.help_touch' : 'map.route.help'); help = true; }   // (a phone: a tap marks it, its button clears it)
     const s = `${main}|${route}`;
     if (box.said === s) return;
     box.said = s;

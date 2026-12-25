@@ -209,6 +209,7 @@ body.hud-min.building #hud-place { display: none; }
 body.hud-min #hint { bottom: 106px; }
 body.hud-min.building #hint { bottom: 156px; }   /* (above the build bar, which is taller than the hotbar) */
 body.hud-min #hint.hm-quiet { opacity: 0; transition: opacity .5s; }
+@media (pointer: coarse) { body.hud-min #hint, body.hud-min.building #hint { bottom: auto; } }   /* (a touch screen's hint is placed from the top, index.html: a bottom too would stretch it) */
 body.hud-min #quest.hm-compact:not(:hover) { padding: 5px 12px; width: auto; max-width: min(300px, calc(100vw - 24px)); }
 body.hud-min #quest.hm-compact:not(:hover) > :not(b) { display: none; }
 body.hud-min #quest.hm-compact:not(:hover) b { font-size: 16px; }

@@ -215,6 +215,8 @@ export const hud = {
     let own = $('hint-key');
     if (key !== undefined && !own) { own = document.createElement('kbd'); own.id = 'hint-key'; click?.after(own); }
     if (click) click.style.display = key !== undefined ? 'none' : '';   // (kbd is inline-block: hidden would not hide it)
+    const word = document.body.classList.contains('mobile') ? 'key.tap' : 'key.click';   // (a phone has no mouse: a tap does it)
+    if (click && click.dataset.i18n !== word) { click.dataset.i18n = word; click.textContent = t(word); }
     if (own) { own.style.display = key ? '' : 'none'; own.textContent = key || ''; }
   },
   coords(xy) {

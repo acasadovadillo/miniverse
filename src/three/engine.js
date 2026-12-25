@@ -227,8 +227,11 @@ const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
 const AHEAD = { s: 0.8, margin: 0.4, rate: 5, min: 1.2, rise: 0.5, speed: 1.5, turn: 0.3, turnMax: 0.8, smooth: 10 };
 // A long gun from your own eyes (gunView): where its grip is in the camera's frame [right, up, back (+) or ahead (-)] and its
 // turn [up, left, roll] low at the hip, aimed (the front sight on the middle of the view: its height, adsRifle or adsShot)
-// and loading; the kick's push back (m) and lift (rad)
-const VM_GUN = { hip: [0.2, -0.2, -0.32, -0.16, 0.1, 0], ads: [0, 0, -0.36, 0, 0, 0], adsShot: -0.026, adsRifle: -0.037, load: [0.08, -0.22, -0.42, 0.12, 0.2, 0.5], kickBack: 0.07, kickUp: 0.14 };
+// and loading; the kick's push back (m) and lift (rad). Aimed, the muzzle is tipped up adsTilt rad about the front sight (post:
+// how far ahead of the grip the rifle's post and the shotgun's bead are, actors.js gunModel), so the sight stays on the middle
+// of the view and the dark action drops under it with the barrel seen running up to the sight, not the action's back end
+// filling the middle of the screen
+const VM_GUN = { hip: [0.2, -0.2, -0.32, -0.16, 0.1, 0], ads: [0, 0, -0.36, 0, 0, 0], adsShot: -0.026, adsRifle: -0.037, adsTilt: 0.04, postShot: 0.79, postRifle: 0.87, load: [0.08, -0.22, -0.42, 0.12, 0.2, 0.5], kickBack: 0.07, kickUp: 0.14 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
 // The camera's own room by what stands round it (the user, 2026-12-24: «la cámara se mete en el tronco de un árbol: un plano marrón
 // enorme tapa media pantalla»): with a near plane of 0.1 m and the wide view of a phone in landscape, a trunk 0.3 m from the lens
@@ -247,6 +250,10 @@ const nearTrunk = (c, x, z, n) => isTrunk(c) && !c.up && c.npc === undefined && 
 // and looked down at a little more (pitch, rad; never lower than low), nearly behind the middle (side), and the view no wider across than hfov°
 // (55° up and down on a phone held sideways is 97° across: the horse small and stretched at the edges). Eased in and out (in, /s)
 const PHONE_RIDE = { dist: 6.4, drop: 1.05, pitch: 0.14, low: 0.02, side: 0.18, hfov: 78, in: 3 };
+// A gun aimed over the shoulder (firearms.js zoomK): the shot goes through the middle of the screen, so the tilt eases to the
+// one the guns were tuned on (the desktop's SHOULDER.pitch0 as made). A phone's own tilt (mobile.js PHONE_CAM, 0.36 rad down)
+// or its riding one would put the middle of the screen, and the shot, on the ground a few metres ahead
+const AIM_PITCH0 = 0.12;
 const onPhone = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
@@ -704,8 +711,11 @@ export class View3D {
     // (to the camera: behind, and lower when looking up, higher when looking down)
     // (riding on a phone, never from under the horse's belly looking up through the grass: at least level with the pivot; and its
     // own tilt, PR.pitch over the desktop's 0.12, in place of the phone's on-foot SHOULDER.pitch0)
-    const p0 = SHOULDER.pitch0 + (0.12 + PR.pitch - SHOULDER.pitch0) * ph;
-    const pitch = Math.max(-0.55 + (PR.low + 0.55) * ph, Math.min(SHOULDER.pitchMax, p0 - CAM.look * 0.85));
+    const p0 = SHOULDER.pitch0 + (0.12 + PR.pitch - SHOULDER.pitch0) * ph, floor = -0.55 + (PR.low + 0.55) * ph;
+    // (riding on a phone, the finger tilts no further than that floor: a look past it would be a stretch of the drag that does
+    // nothing, and the same stretch to undo before the camera moves back up)
+    if (ph) { const top = Math.min(SHOULDER.lookMax, (p0 - floor) / 0.85); if (CAM.look > top) { CAM.look = top; if (c.pvel > 0) c.pvel = 0; } }
+    const pitch = Math.max(floor, Math.min(SHOULDER.pitchMax, p0 + (AIM_PITCH0 - p0) * gk - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
     const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : this.armReach(c.target, this.ray, Math.min(dist, this.shoulderReach(scene, c.target, this.ray, dist, inside, cave)), 0.25, 0.6);
     c.shD = this.armEase(c.shD ?? reach, reach, !cave && !inside && !dive && (ride || p.boat || p.aboard) ? this.armAhead(c.target, CAM.yaw, pitch, dist, dt) : dist, ease);
@@ -730,9 +740,11 @@ export class View3D {
   // their height), looked for again every SH.colsS s or 1.5 m (the same list for the shoulder's pivot and its arm)
   camCols(scene, x, z, max) {
     const t = performance.now();
+    // (kept for a reach 1 m over the one asked: a camera that eases out, riding on a phone or after an aim, asks a little more
+    // each frame and would make the list again every frame)
     if (!this.shCols || this.shColsS !== scene || t - this.shColsT > SH.colsS * 1000 || Math.abs(this.shColsX - x) > 1.5 || Math.abs(this.shColsZ - z) > 1.5 || max > this.shColsR) {
-      this.shColsT = t; this.shColsX = x; this.shColsZ = z; this.shColsS = scene; this.shColsR = max;
-      const R = max + 1.5, all = scene?.collidersNear?.(x, z) || [];
+      this.shColsT = t; this.shColsX = x; this.shColsZ = z; this.shColsS = scene; this.shColsR = max + 1;
+      const R = max + 2.5, all = scene?.collidersNear?.(x, z) || [];
       this.shCols = all.filter(c => c.npc === undefined && !c.vehicle && !c.stair && (!c.up || (this.upCam && c.wall)) && !c.dig && !c.pond && !c.player && (c.r !== undefined ? Math.hypot(c.x - x, c.y - z) < c.r + R : c.x0 !== undefined && x > c.x0 - R && x < c.x1 + R && z > c.y0 - R && z < c.y1 + R));
     }
     return this.shCols;
@@ -924,9 +936,9 @@ export class View3D {
   // shotgun broken open (actors.js gunParts). In m of the camera's frame and rad (VM_GUN)
   gunView(game, hold, walk) {
     const Q = game.firearms.pose, z = Q.zoom * (1 - Q.rk), rk = Q.rk, kick = Q.kick, H = VM_GUN.hip, A = VM_GUN.ads, L = VM_GUN.load;
-    const ay = Q.k === 'shotgun' ? VM_GUN.adsShot : VM_GUN.adsRifle;   // (the eye over the rifle's sights, or along the shotgun's rib to its bead)
+    const shot = Q.k === 'shotgun', ay = (shot ? VM_GUN.adsShot : VM_GUN.adsRifle) - VM_GUN.adsTilt * (shot ? VM_GUN.postShot : VM_GUN.postRifle);   // (the eye over the rifle's sights, or along the shotgun's rib to its bead; lowered as much as the tilt lifts the sight)
     const w = walk * (1 - 0.85 * z), t = game.time * 4.5;
-    const lerp3 = i => (H[i] + ((i === 1 ? ay : A[i]) - H[i]) * z) * (1 - rk) + L[i] * rk;
+    const lerp3 = i => (H[i] + ((i === 1 ? ay : i === 3 ? VM_GUN.adsTilt : A[i]) - H[i]) * z) * (1 - rk) + L[i] * rk;
     const dip = Q.phase > 0 ? Math.sin(Q.phase * Math.PI) * 0.02 : 0;
     hold.position.set(lerp3(0) + Math.cos(t) * 0.01 * w, lerp3(1) + Math.abs(Math.sin(t)) * 0.012 * w - dip - 0.02 * Q.bolt * (1 - rk) - 0.012 * kick, lerp3(2) + VM_GUN.kickBack * kick);
     hold.rotation.set(lerp3(3) + VM_GUN.kickUp * kick * (1 - 0.4 * z), lerp3(4), lerp3(5) + 0.14 * Q.bolt * (1 - rk));

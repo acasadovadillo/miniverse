@@ -66,7 +66,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   Settings.onHud = v => useSmartHud(game, v !== 'full');
   Settings.hudNow = () => (game.smartHud ? 'minimal' : 'full');   // (what the setting lights: the one in sight)
   game.live.say = (text, kind) => chat.say(text, kind);
-  hud.feed.busy = () => hud.dialogOpen || !!game.loading?.on || !!game.wheel?.open || !!game.quick?.open || !!game.carMenu?.open;   // (meanwhile its lines wait: ui/feed.js)
+  hud.feed.busy = () => hud.dialogOpen || !!game.loading?.on || !!game.wheel?.open || !!game.quick?.open || !!game.carMenu?.open || (!!game.pauseHub?.isOpen && document.body.classList.contains('mobile'));   // (meanwhile its lines wait: ui/feed.js; a phone's pause hides them, index.html)
   const wheel = game.wheel = new ToolWheel(game);   // (F held: the tool wheel, src/ui/wheel.js)
   const carMenu = game.carMenu = new VehicleWheel(game);   // (E held seated in a vehicle: its menu, src/ui/vehiclewheel.js)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
