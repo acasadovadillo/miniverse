@@ -982,8 +982,12 @@ function waterMaterial(uniforms, kind) {
         } else {
         vec3 Nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
         vec3 Rw = reflect(-Vw, Nw);
+        // (seen at a grazing angle, the back of a wave reflects down, into the water: that ray meets the face of the next wave,
+        // not the sky. With it clamped up to the bright horizon at full Fresnel, every such slope of one long wave lit up as a
+        // thin light streak across the river (the user, 2026-12-24): it gives back much less instead)
+        float rDown = 1.0 - smoothstep(-0.12, 0.02, Rw.y);
         Rw.y = max(Rw.y, 0.02);
-        float F = mix(0.04, 1.0, pow(1.0 - clamp(dot(Vw, Nw), 0.0, 1.0), 5.0));
+        float F = mix(0.04, 1.0, pow(1.0 - clamp(dot(Vw, Nw), 0.0, 1.0), 5.0)) * (1.0 - 0.6 * rDown);
         vec3 refl = mix(sky, skyTop, pow(Rw.y, 0.55));
         float sr = max(dot(Rw, sunDir), 0.0);
         refl += vec3(1.0, 0.85, 0.6) * pow(sr, 24.0) * 0.35 * glow;

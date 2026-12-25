@@ -192,7 +192,12 @@ export function cartPen(scene, list, x, y, yaw, dug = false) {
   }
   return pen;
 }
-const NEXT = { x: 0, y: 0, yaw: 0, roll: 0 };
+const NEXT = { x: 0, y: 0, yaw: 0, roll: 0 }, SWUNG = { x: 0, y: 0, yaw: 0, roll: 0 };
+// When a step is stopped only by the cart's body (one wheel or a corner on the end of a bridge rail, the post of a gate,
+// coming at it crooked), its back is eased a little to one side, about the hitch, as a carter does by hand or the wheel
+// skids on the timber: up to CART_SWING (rad), the smaller first. Before, it stuck there and the horse could not go on (the
+// user, 2026-12-24). A wall straight ahead or a gap narrower than the cart still stops it: no swing that small clears them
+const CART_SWING = [0.04, -0.04, 0.08, -0.08, 0.13, -0.13];
 
 export class Player extends Person {
   constructor(data) {
@@ -398,8 +403,15 @@ export class Player extends Person {
     this.cartHit = false;
     if (CV) {
       const C = barrowColliders(near, CV.x, CV.y), cdug = !!scene.digNear?.(CV.x, CV.y), was = cartPen(scene, C, CV.x, CV.y, CV.yaw, cdug);
-      const pen = (x, y) => { const n = cartFollow(CV, x, y, NEXT); return cartPen(scene, C, n.x, n.y, n.yaw, cdug); };
-      if (!penOk(pen(p.x, p.y), was)) {
+      const pen = (x, y, from = CV) => { const n = cartFollow(from, x, y, NEXT); return cartPen(scene, C, n.x, n.y, n.yaw, cdug); };
+      const blocked = !penOk(pen(p.x, p.y), was);
+      let swung = false;
+      if (blocked) for (const a of CART_SWING) {
+        const ox = CV.x - this.x, oy = CV.y - this.y, ca = Math.cos(a), sa = Math.sin(a);
+        SWUNG.x = this.x + ox * ca - oy * sa; SWUNG.y = this.y + ox * sa + oy * ca; SWUNG.yaw = CV.yaw - a; SWUNG.roll = CV.roll;
+        if (penOk(cartPen(scene, C, SWUNG.x, SWUNG.y, SWUNG.yaw, cdug), was) && penOk(pen(p.x, p.y, SWUNG), was)) { CV.x = SWUNG.x; CV.y = SWUNG.y; CV.yaw = SWUNG.yaw; swung = true; break; }
+      }
+      if (blocked && !swung) {
         if (penOk(pen(p.x, this.y), was)) p.y = this.y;
         else if (penOk(pen(this.x, p.y), was)) p.x = this.x;
         else { p.x = this.x; p.y = this.y; }

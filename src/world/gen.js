@@ -241,6 +241,7 @@ export class WorldGen {
       if (r) o.col = { x, y, r };
       // (las rocas tienen altura, top: se sube uno encima andando, y la colisión del suelo no las cuenta; ver entities.js)
       if (r && (kind === 'rock' || kind === 'boulder' || kind === 'snowBoulder')) o.col.top = kind === 'rock' ? 0.3 : 0.85;
+      if (r && kind === 'bush') o.col.shrub = true;   // (a shrub, not a trunk: the camera keeps less room from it, three/engine.js CAM_ROOM)
       if (FLOWER_KINDS.has(kind)) o.flower = true;
       objects.push(o);
     };
