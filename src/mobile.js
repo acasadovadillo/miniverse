@@ -144,14 +144,14 @@ const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physO
 const TAP = new Set(['KeyT']);
 // [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
 // iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
-// (the gun's aim, crosshair.js, and the car's radio), under them the big use button. #tcol shares its height out: the
-// buttons are pills up to TK_H px high that grow thinner when more of them show (a gun in the hands), the use button a
-// pill USE px high (the user, 2026-12-25: «the same rectangular look for the tool button»), and the hidden
+// (the gun's aim, crosshair.js, and the car's radio), under them the use button. #tcol shares its height out: the
+// buttons are pills up to TK_H px high that grow thinner when more of them show (a gun in the hands), the use button
+// one more of them, the same size (the user, 2026-12-25: «all the buttons on the right the same size»), and the hidden
 // ones (seated, building, a talk) take no room
 const MAIN = [
   ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], ['Space', '⤒', 'touch.jump'],
 ];
-const TK_W = 90, TK_H = 40, USE = 46;   // (TK_W: routemark.js PHONE_R keeps the route's mark clear of it)
+const TK_W = 90, TK_H = 40;   // (TK_W: routemark.js PHONE_R keeps the route's mark clear of it)
 // the bottom row, ROW_X px right of the safe left edge (past the joystick), ROW_STEP apart (the old pause button last),
 // and the drawer behind ⋯
 const ROW_X = 158, ROW_STEP = 52;
@@ -178,9 +178,9 @@ function initKeys(box) {
   #touch #tcol .tk { flex: 0 1 ${TK_H}px; width: ${TK_W}px; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; font-size: 16px; box-sizing: border-box; }
   #touch #tcol .tk > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol .tk small { margin: 0; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #touch #tcol [data-k='use'] { flex: none; width: ${TK_W}px; height: ${USE}px; border-radius: 12px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 18px; line-height: 1; margin-top: 2px !important; }
+  #touch #tcol [data-k='use'] { flex: 0 1 ${TK_H}px; width: ${TK_W}px; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 16px; line-height: 1; }
   #touch #tcol [data-k='use'] > span { flex: none; width: 18px; text-align: center; }
-  #touch #tcol [data-k='use'] small { font: 600 11.5px var(--font-ui, sans-serif); opacity: .9; white-space: nowrap; }
+  #touch #tcol [data-k='use'] small { margin: 0; font: 600 10.5px var(--font-ui, sans-serif); opacity: .85; white-space: nowrap; }
   /* (the drawer behind the dots: six columns of 54 x 50 over the row, scrolled if a short window cannot hold it) */
   #tdrawer { position: fixed; left: calc(${ROW_X}px + env(safe-area-inset-left, 0px)); bottom: 64px; display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 50px; gap: 6px; padding: 10px; box-sizing: border-box; max-height: calc(100vh - 72px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: rgba(12, 14, 18, .82); border: 1px solid rgba(255, 255, 255, .15); margin-bottom: env(safe-area-inset-bottom, 0px); }
   #tdrawer[hidden] { display: none; }
@@ -213,7 +213,7 @@ function initKeys(box) {
     col.append(b);
   }
   const use = box.querySelector("[data-k='use']");
-  if (use) { use.innerHTML = `<span>${use.textContent.trim() || '⚒'}</span><small>${label('gui.touch.use')}</small>`; col.append(use); }   // (a pill like the others, a little taller)
+  if (use) { use.innerHTML = `<span>${use.textContent.trim() || '⚒'}</span><small>${label('gui.touch.use')}</small>`; col.append(use); }   // (a pill like the others, the same size)
   ROW.forEach(([code, glyph, lk], i) => { const b = mk(code, glyph, lk, 'tr'); b.style.left = `calc(${ROW_X + i * ROW_STEP}px + env(safe-area-inset-left, 0px))`; box.append(b); });
   const drawer = document.createElement('div'); drawer.id = 'tdrawer'; drawer.hidden = true;
   for (const [code, glyph, lk] of DRAWER) { const b = mk(code, glyph, lk, 'td'); b.dataset.tap = '1'; b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`); drawer.append(b); }
