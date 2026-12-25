@@ -342,7 +342,6 @@ Object.assign(ITEMS, {
   espada_oro: { name: 'Espada de oro', desc: 'Pega el doble de fuerte.', weapon: 6, stack: 1, dur: 500 },
   barca: { name: 'Barca', desc: 'Úsala mirando al agua para navegar por ríos, lagos y el mar.', vehicle: 'barca', stack: 1 },
   caballo: { name: 'Silbato del caballo', desc: 'Con él tienes caballo: úsalo para llamarlo, montar y bajar. Cepíllalo y dale zanahorias: cuanto más te quiere, más corre.', vehicle: 'caballo', stack: 1 },
-  brujula: { name: 'Brújula', desc: 'Llévala en la mano: su aguja apunta a tu cama o, si no tienes, a tu casa, por el camino más corto alrededor del planeta.', stack: 1 },
   mapa_vacio: { name: 'Mapa en blanco', desc: 'Úsalo y se convierte en el mapa de la zona donde estás (128 × 128 casillas), que se va dibujando mientras lo llevas encima.' },
   mapa: { name: 'Mapa', desc: 'Llévalo en la mano para verlo. Se dibuja mientras lo llevas encima en su zona. En el banco se copia y se amplía.', stack: 1 },
 });
@@ -810,7 +809,9 @@ export const UNKNOWN_NAME = 'Algo de una versión más nueva del juego (recarga 
 // Lo que fue un objeto de la mochila y ya no lo es (ahora se construye con B: ver pieces.js y buildables.js, que añade
 // aquí los muebles y las estaciones): al cargar una partida o abrir un cofre, lo que quede guardado se cambia por los
 // materiales que costaba, para que nadie pierda nada. id → [[material, n]…]
-export const LEGACY_ITEMS = { valla: [['tablas', 1]], puerta_valla: [['tablas', 3]] };
+// (the home compass, whose needle pointed to your bed or home, is no more: the big map marks the way home instead, route.js home.
+// One kept is the pocket compass, which points north; game.js retireItems renames it wherever else things are kept)
+export const LEGACY_ITEMS = { valla: [['tablas', 1]], puerta_valla: [['tablas', 3]], brujula: [['compass_north', 1]] };
 // Pone al día una lista de casillas ({ id, n } o null), en el sitio: lo de LEGACY_ITEMS, por sus materiales (el primero
 // en su casilla; los demás, con los montones que haya o en los huecos). Lo que este juego no conoce se queda como está
 // (es de una versión más nueva: ver knownItem). Devuelve lo que no ha cabido: [[material, n]…]

@@ -180,7 +180,26 @@ export function deepOf(c, x, y, seed) {
 export const SNOW_LINE = 1050;
 export const yearCode = (season, line) => (line ? season + Math.max(1, Math.min(9999, Math.round(line))) / 1e4 : season);
 const lineOf = code => { const s = Math.floor(code + 1e-7); return Math.round((code - s) * 1e4) || (s === 3 ? SNOW_LINE : 0); };
-const lies = (x, y, L) => { const H = realHeight(x, y), k = Math.min(1, L / 300); return H > L - 130 * k && H > L + ((vnoise(x * 0.004, y * 0.004, 1540) - 0.5) * 160 + (vnoise(x * 0.03, y * 0.03, 1541) - 0.5) * 60) * k; };
+export const snowLine = lineOf;   // (the line of a year code, m: 0 with no snow anywhere)
+// (the height over which it lies there: the line, here a bit more and there a bit less. Little: it lies by the height, following
+// the relief, and not in round patches of its own; it was ±80 m every few hundred metres, which on the high plateaus, as at
+// Vilafranca, drew white blots that had nothing to do with the land under them. lookSeason uses it too: the snow on the ground
+// of the world is the same as on the maps, and its edge moved with this change, Dec 2026)
+const lineAt = (x, y, L, k) => Math.max(L - 130 * k, L + ((vnoise(x * 0.004, y * 0.004, 1540) - 0.5) * 60 + (vnoise(x * 0.03, y * 0.03, 1541) - 0.5) * 50) * k);
+const lies = (x, y, L) => realHeight(x, y) > lineAt(x, y, L, Math.min(1, L / 300));
+// How much of the ground at (x, y) the snow covers, 0 to 1, for the maps (satpixels.js), which paint it thinning out instead of
+// as a hard edge: the same line as lies, against the height of the ground itself there (h: with its spurs and ravines, which the
+// real height smooths over, so the snow follows the relief the maps shade), over a band of some 55 m of height either side, and
+// thicker the higher it is over it (SNOW_DEEP m: just over the line the rock and the scrub still show through, and the woods keep
+// their dark crowns); lower on the slopes that face north (ny: how much the ground rises to the south, m per m) and thinner on the
+// steep ones (st: m per m), where it does not hold. 0 with no snow line (lookSeason gives no 3 anywhere)
+const SNOW_BAND = [10, 45], SNOW_NORTH = 45, SNOW_DEEP = 400;
+export function snowCover(code, x, y, h, ny = 0, st = 0) {
+  const L = lineOf(code);
+  if (!L) return 0;
+  const k = Math.min(1, L / 300), b = SNOW_BAND[0] + SNOW_BAND[1] * k, d = h - lineAt(x, y, L, k) + Math.max(-1, Math.min(1, ny)) * SNOW_NORTH * k;
+  return smoothstep(-b, b, d) * (0.5 + 0.5 * smoothstep(0, SNOW_DEEP * k + 1, d)) * (1 - 0.65 * smoothstep(0.7, 1.4, st));
+}
 // (the low land's winter, without snow, looks as the end of the autumn)
 export const bareSeason = code => { const s = Math.floor(code + 1e-7); return s === 3 ? 2 : s; };
 // The season the land at (x, y) is painted as: 3 where there is snow

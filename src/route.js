@@ -16,6 +16,9 @@
 //   route.share()             sends the pin to everyone playing with you (the map's "Share the mark")
 //   route.heard(conn, peer, m) a shared pin { t: 'wp', x, y, name, id? } from another player (live.js); checked here
 //   route.left()              tiles from the player's nearest point of the path to its end (0 without a route)
+//   route.headU(x, y)         how far along the segment seg the point (x, y) is, 0 to 1: the maps draw the path from there, so
+//                             what is behind you is gone (ui/map.js routeLine)
+//   route.home()              a route to the home you wake in (the big map's "Mark my home as destination"): see homeTarget
 // Read-only state (map.js and route3d.js redraw when version changes):
 //   active (a target is set), state 'idle' | 'finding' | 'ready' | 'straight', target, pts (Float32Array
 //   [x0,y0,x1,y1,…] world tiles, x unwrapped from the start with nearX), kinds (Uint8Array, routegrid.js KIND per point),
@@ -41,7 +44,8 @@ import { CHUNK } from './world/gen.js';
 import { apagada, opcion } from './opciones.js';
 import { KIND, LIMITS, maskWanted, chunkMask } from './world/routegrid.js';
 import { roadList } from './world/roads.js';
-import { getVillage, familyHouse, onVillageChange, HOUSES } from './world/village.js';
+import { getVillage, familyHouse, onVillageChange, HOUSES, HOUSE, TAVERN } from './world/village.js';
+import { doorTile } from './world/blueprints.js';
 import { GAME_VERSION } from './version.js';
 import { Music } from './music.js';
 import { RouteMark } from './ui/routemark.js';
@@ -238,6 +242,25 @@ export class Route {
     this.mark.hide();
     if (had) this.version++;
   }
+  headU(x, y) {
+    const P = this.pts, i = this.seg;
+    if (P.length < (i + 2) * 2) return 0;
+    const ax = P[i * 2], ay = P[i * 2 + 1], dx = P[i * 2 + 2] - ax, dy = P[i * 2 + 3] - ay, L2 = dx * dx + dy * dy;
+    return L2 > 1e-9 ? Math.max(0, Math.min(1, ((nearX(x, ax) - ax) * dx + (y - ay) * dy) / L2)) : 0;
+  }
+  // The home you wake in, as a target (game.js wakeSpot): a house of yours in a hamlet or on a plot of land (hamlethouses.js,
+  // lothouses.js: where you come round in it), else the inn while you lodge there with no house (inn.js: its door), else the door
+  // of your house, as the map's home has it (ui/blips.js). id 'home': shared, it is "<name>'s house" to the others
+  homeTarget() {
+    const g = this.game, own = g.hamletHouses?.spot?.() || g.homes?.spot?.();
+    if (own) return { x: own[0], y: own[1], kind: 'place', id: 'home', name: t('gui.map.home') };
+    if (g.house?.lodger && !g.house.built) return { x: TAVERN.x0 + 5.5, y: TAVERN.y1 + 1, kind: 'place', id: 'tavern', name: t('place.inn') };
+    const H = g.houseRect?.() || HOUSE, [dx, dy] = doorTile(H.x0, H.y0, g.houseSize);
+    return { x: dx + 0.5, y: dy + 1.5, kind: 'place', id: 'home', name: t('gui.map.home') };
+  }
+  // (is the route marked already the one home?)
+  get toHome() { const tg = this.target, h = tg && this.homeTarget(); return !!h && Math.hypot(nearX(h.x, tg.x) - tg.x, h.y - tg.y) < 1; }
+  home() { return !this.toHome && this.set(this.homeTarget()); }
   left() {
     const g = this.game, p = g.scene?.kind === 'grid' && g.scene.exitTo || g.player, tg = this.target;
     if (!tg || !p) return 0;

@@ -3067,6 +3067,7 @@
  "map.legend.route": "Tu ruta",
  "map.legend.pins": "Marcado por otros",
  "map.pin.share": "Compartir la marca",
+ "map.go_home": "Marcar mi casa como destino",
  "route.arrived": "Has llegado",
  "route.shared_in": "{name} ha marcado un punto en tu mapa",
  "route.shared_out": "Marca compartida",

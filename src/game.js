@@ -192,6 +192,15 @@ for (const tool of ['hacha', 'pico', 'guadana', 'azada']) for (const [suffix, du
 // (NORMA: todo id que se quite del juego va aquí o en LEGACY_ITEMS; lo que no se conoce se guarda como de una versión más
 // nueva: ver knownItem en items.js)
 const RETIRED = { mesa_encantar: [['amatista', 4], ['tablas', 6], ['lingote_hierro', 2]] };
+// What is now another thing, the same in kind, wherever it is kept: the home compass (its needle to your bed or home) is the pocket
+// compass, which points north (items.js LEGACY_ITEMS changes it too, in the backpack and in a chest opened later)
+const RENAMED = { brujula: 'compass_north' };
+// (a thing { id, n… } anywhere in v, a few levels deep: the ground's drops, a vehicle's glovebox and boot, a wheelbarrow's load…)
+function renameIn(v, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 5) return;
+  if (typeof v.id === 'string' && RENAMED[v.id]) { v.id = RENAMED[v.id]; return; }
+  for (const q of Array.isArray(v) ? v : Object.values(v)) if (q && typeof q === 'object') renameIn(q, depth + 1);
+}
 export function retireItems(save, deltas) {
   const owed = [], back = (id, n = 1) => { for (const [m, k] of RETIRED[id]) owed.push([m, k * n]); };
   // (los encantamientos tampoco están ya: lo encantado se queda como cualquier otro; owed.spell: si había alguno)
@@ -204,12 +213,14 @@ export function retireItems(save, deltas) {
   };
   const clean = list => { if (Array.isArray(list)) list.forEach((s, i) => { if (s && RETIRED[s.id]) { back(s.id, s.n || 1); list[i] = null; } else { unspell(s); reforge(s); } }); };
   clean(save.inventory?.slots);
+  for (const v of [save.inventory, save.groundDrops, save.animals, save.farm?.mail, save.inn, save.rent]) renameIn(v);   // (inn: the room's chest; rent: the flat's chest and what was held for you)
   for (const it of Object.values(save.inventory?.equip || {})) unspell(it);
   for (const a of save.animals || []) clean(a.bags);
   if (save.farm?.mail) save.farm.mail = save.farm.mail.filter(m => { if (!RETIRED[m.id]) { unspell(m.extra); reforge(m, m.extra || {}); return true; } back(m.id, m.n || 1); return false; });
   for (const [k, d] of deltas) {
     if (k.startsWith('u:')) continue;
     for (const list of Object.values(d.chest || {})) clean(list);
+    for (const f of ['chest', 'up_chest', 'pushed', 'vehicleBox', 'barrow']) renameIn(d[f]);
     for (const [t, raw] of Object.entries(d.placed || {})) {
       const id = parsePlaced(raw)[0];
       if (!RETIRED[id]) continue;

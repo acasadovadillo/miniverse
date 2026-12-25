@@ -94,7 +94,7 @@ const kgOf = d => Math.max(0.02, weightOf(d.id) * (d.count > 1 ? d.count : 1));
 
 // What it is made of, for the sound of its fall (Audio.dropped)
 const WOODEN = /^(madera|tablas|oar|arco|flecha|cana|cana_fibra|red|landing_net|rod_rest|antorcha|barca|splint|cepillo|dice|tile_box|coco|fish_trap)$|madera|wood|plank|_log$/;
-const METAL = /hierro|_oro$|^oro$|lingote|cobre|espada|hammer|wrench|knife|rifle|shotgun|cartridge|shotgun_shell|herraduras|engine|regadera|brujula|compass|ring$|yunque|anvil|fuel_can|canteen|horquillas|^spoon$|^jig$|^moneda|(^|_)key$/;
+const METAL = /hierro|_oro$|^oro$|lingote|cobre|espada|hammer|wrench|knife|rifle|shotgun|cartridge|shotgun_shell|herraduras|engine|regadera|compass|ring$|yunque|anvil|fuel_can|canteen|horquillas|^spoon$|^jig$|^moneda|(^|_)key$/;
 const STONY = /piedra|stone|carbon$|fosil|calavera|hueso|^asta$|brick|seashell|mussel/;
 const GLASSY = /glass|frasco|pocion|disinfectant|cloche|pearl|lamp_unit/;
 const madeMemo = new Map();

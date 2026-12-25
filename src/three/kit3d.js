@@ -216,7 +216,7 @@ export function compassModel() {
   return g;
 }
 // Its needle turned to the world's north (-z) as the hand holds it, swinging to it as it settles (dt s). dir: another way to
-// point, on the ground, [x, y] of length 1 (the home compass: maps.js homeDir)
+// point, on the ground, [x, y] of length 1
 const NORTH = new THREE.Vector3(), INV = new THREE.Matrix4();
 export function turnNeedle(o, dt, dir = null) {
   NORTH.set(dir ? dir[0] : 0, 0, dir ? dir[1] : -1).transformDirection(INV.copy(o.parent.matrixWorld).invert());

@@ -4260,11 +4260,11 @@ async function soloTests(game) {
       check(fade.classList.contains('on'), 'un salto viejo destapa lo que tapó otro');
     } finally { game.mode = 'play'; fade.classList.remove('on'); game.jumping = false; v.hold = false; }
   });
-  await test('mapas y brújula: un mapa de la zona y la aguja hacia casa', async () => {
+  await test('maps: a map of the zone, and the way home on the big map', async () => {
     await goTo(game, 30, 30);
     inv().add('mapa_vacio', 1); const i = inv().slots.findIndex(s => s?.id === 'mapa_vacio'); game.maps.create(i);
     const it = inv().slots.find(s => s?.id === 'mapa'); check(it && game.maps.data[it.map], 'no hay mapa de la zona');
-    const [tx, ty] = game.maps.pointsTo(); check(Number.isFinite(tx) && Number.isFinite(ty), 'la brújula no apunta');
+    const h = game.route.homeTarget(); check(Number.isFinite(h.x) && Number.isFinite(h.y) && h.id, `no way home: ${JSON.stringify(h)}`);
     check(w().gen.thumbnail(1, 1).width === CHUNK, 'sin miniatura del mapa');
   });
   await test('cocos: sacudir una palmera con E y talarla', async () => {

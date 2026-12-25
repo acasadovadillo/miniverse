@@ -113,6 +113,10 @@ const CSS = `
 #s-pause.on-map #ps-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.big-text .ml, body.big-text #map-info, body.big-text #map-card > em, body.big-text #map-card > div { font-size: 16.5px; }
 @media (max-height: 700px) { #map-side, #map-index { top: 124px; } .ml { min-height: 23px; } }
+/* (on a phone the keys at the foot take two rows: the boxes on the map stand above them, by the foot's height, --map-foot, set
+   when it changes size; and the foot's empty width, between its keys, lets a tap through to what is under it) */
+#map-where, #map-side, #map-index { bottom: max(62px, calc(var(--map-foot, 0px) + 8px)); }
+#s-pause.on-map #ps-legend { pointer-events: none; } #s-pause.on-map #ps-legend > * { pointer-events: auto; }
 `;
 
 export function initMapScreen(game) {
@@ -220,6 +224,7 @@ export function initMapScreen(game) {
     under(); info();
     $('map-route').hidden = !R?.active;
     $('map-share').hidden = !(R?.active && R.canShare);
+    homeButton(R);
     $('map-home').disabled = !moved;
     $('map-in').disabled = !map.canIn; $('map-out').disabled = !map.canOut;
     const scale = t(map.globe?.on ? 'map.zoom.planet' : `map.zoom.${ZOOM_NAMES[map.zoom]}`);
@@ -512,12 +517,32 @@ export function initMapScreen(game) {
   const solid = () => { if (map.setFlat(!Settings.v.mapFlat)) Audio.ui('select'); else Audio.ui('deny'); };
   const turn = d => { if (map.turn(d)) Audio.ui('tick'); else if (d) Audio.ui('deny'); };
   $('map-north').onclick = () => turn(0);
-  // The marked route (Plan J §4.2, route.js): remove it, or share its pin with everyone playing with you
-  const routeKeys = () => { for (const [id, k, key] of [['map-route', 'X', 'gui.map.route_clear'], ['map-share', 'G', 'map.pin.share']]) { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); $(id).replaceChildren(chip(k), s); } };
+  // The marked route (Plan J §4.2, route.js): remove it, or share its pin with everyone playing with you; or mark the way home
+  // (route.js home: where the home compass used to point), shown while the route is not that one already and home is not here
+  const routeKeys = () => { for (const [id, k, key] of [['map-route', 'X', 'gui.map.route_clear'], ['map-share', 'G', 'map.pin.share'], ['map-gohome', 'H', 'map.go_home']]) { const s = make('span'); s.dataset.i18n = key; s.textContent = t(key); $(id).replaceChildren(chip(k), s); } };
   routeKeys(); onKeysChange(routeKeys);   // (their keys, as the player has them)
   $('map-route').onclick = () => game.route?.clear('user');
   $('map-share').onclick = () => game.route?.share();
-  for (const el of [$('map-in'), $('map-out'), $('map-home'), $('map-route'), $('map-share')]) el.addEventListener('click', () => el.blur());
+  const goHome = () => {
+    const R = game.route;
+    if (!R || R.off || !R.home()) { Audio.ui('deny'); return; }
+    Audio.ui('select');
+    homeButton.at = -Infinity;
+    if (list) fillIndex(true);
+  };
+  $('map-gohome').onclick = goHome;
+  // (the foot of the pause, its keys: how tall it is, for the boxes above it; only when it changes size, not on every frame)
+  { const foot = $('ps-legend').parentElement, root = $('s-pause'); let was = -1;
+    if (foot && root && window.ResizeObserver) new ResizeObserver(() => { const h = Math.round(foot.offsetHeight); if (h !== was && h > 0) { was = h; root.style.setProperty('--map-foot', `${h}px`); } }).observe(foot); }
+  for (const el of [$('map-in'), $('map-out'), $('map-home'), $('map-route'), $('map-share'), $('map-gohome')]) el.addEventListener('click', () => el.blur());
+  // (looked at twice a second, not on every frame: where home is is worked out)
+  function homeButton(R) {
+    const T = performance.now();
+    if (T - (homeButton.at ?? -Infinity) < 500) return;
+    homeButton.at = T;
+    const p = game.player, h = R && !R.off && p && game.scene === game.world && !R.toHome ? R.homeTarget() : null;
+    $('map-gohome').hidden = !h || Math.hypot(nearX(h.x, p.x) - p.x, h.y - p.y) < 8;
+  }
 
   // ---------- the keys (the pause gives them: pausehub.js) ----------
   // (not Q and E, 1-7, M, J, P nor Esc, the pause's own)
@@ -535,7 +560,7 @@ export function initMapScreen(game) {
       if (yes || c === 'Space') { if (!e.repeat && rows[fsel]) toggle(rows[fsel]); return true; }
     }
     if (yes) { if (!e.repeat) pick(); return true; }
-    const on = { KeyL: () => (list ? closeIndex() : openIndex()), KeyF: () => setFilters(!filters), Space: () => map.recenter(true), KeyX: () => game.route?.active && game.route.clear('user'), KeyG: () => { if (!$('map-share').hidden) game.route.share(); }, KeyN: () => rename(), KeyR: () => pressR(e), KeyV: solid, KeyZ: () => turn(-1), KeyC: () => turn(1) }[c];
+    const on = { KeyL: () => (list ? closeIndex() : openIndex()), KeyF: () => setFilters(!filters), Space: () => map.recenter(true), KeyX: () => game.route?.active && game.route.clear('user'), KeyG: () => { if (!$('map-share').hidden) game.route.share(); }, KeyH: () => { if (!$('map-gohome').hidden) goHome(); }, KeyN: () => rename(), KeyR: () => pressR(e), KeyV: solid, KeyZ: () => turn(-1), KeyC: () => turn(1) }[c];
     if (!on) return false;
     if (!e.repeat) on();
     return true;
@@ -544,7 +569,7 @@ export function initMapScreen(game) {
     wants: e => (list || filters) && /^Arrow/.test(e.code),
     up: e => { if (!e || e.code === 'KeyR') letGo(!!e); },
     back() { if (editing) { endEdit(false); return true; } if (filters) { setFilters(false); return true; } if (list) { closeIndex(); return true; } return false; },
-    enter() { open = true; frame.keys = null; byKey = !mouse; cursor.said = card.said = null; paintLegend.key = ''; sureAt = -Infinity; },
+    enter() { open = true; homeButton.at = -Infinity; frame.keys = null; byKey = !mouse; cursor.said = card.said = null; paintLegend.key = ''; sureAt = -Infinity; },
     leave() { open = false; letGo(false); endEdit(true); clearTimeout(flyTimer); if (list) { openIndex.tab = list.tab; list = null; index.hidden = true; $('map-where').hidden = false; } filters = false; drag = null; hover = at = null; cursor.classList.remove('on'); card.hidden = true; map.close(); },
     legend() {
       const out = [], L = (text, ks, o) => out.push({ keys: ks, text: t(text), ...o }), R = map.route;

@@ -234,7 +234,6 @@ Object.assign(DRAW, {
   caballo(R) { R(6, 2, 4, 12, '#c8a030'); R(6, 2, 4, 2, '#e8c050'); R(4, 12, 8, 2, '#a88020'); R(7, 5, 2, 1, '#6a4a10'); R(10, 3, 3, 1, '#e83a3a'); },
   compass_north(R, g) { blob(g, 8, 8, 6, '#9aa2aa'); blob(g, 8, 8, 5, '#eef0ec'); R(7, 3, 2, 5, '#d83a32'); R(7, 8, 2, 5, '#3a3e46'); R(7, 1, 2, 1, '#2a2c30'); R(7, 7, 2, 2, '#c8a030'); },   // (silver; red half to the north)
   oar(R, g) { line(g, 2, 14, 10, 6, '#9a6a3a'); line(g, 3, 14, 11, 6, '#6a4422'); R(10, 3, 3, 3, '#b07a44'); R(11, 2, 3, 3, '#c89058'); R(12, 1, 3, 2, '#c89058'); R(1, 14, 2, 2, '#5a3a20'); },   // (a spare oar: mainstory.js)
-  brujula(R, g) { blob(g, 8, 8, 6, '#c8a030'); blob(g, 8, 8, 5, '#f4ecd8'); line(g, 8, 8, 11, 4, '#e83a3a'); line(g, 8, 8, 5, 12, '#4a4a54'); R(7, 7, 2, 2, '#2a1c22'); },
 });
 // What the sea bed and the bottom of lakes give (dive.js): a scallop shell, a pearl in its open oyster, a frond of
 // seaweed and a mussel. Pale against the dark slot, the way they are found against the sand

@@ -36,7 +36,7 @@ import { reportFault } from '../faults.js';
 import { signHours } from '../coachstop.js';
 import { apagada } from '../opciones.js';
 
-const PLACE_GLYPH = { cueva: 'cave', campamento: 'camp', torre: 'tower', barco: 'wreck', templo: 'temple', aldea: 'village', faro: 'lighthouse', mina: 'cave', manantial: 'spring', arbol: 'tree', risco: 'rock', salegar: 'rock', hito: 'star' };
+const PLACE_GLYPH = { cueva: 'cave', campamento: 'camp', torre: 'tower', barco: 'wreck', templo: 'temple', aldea: 'village', faro: 'lighthouse', mina: 'mine', manantial: 'spring', arbol: 'tree', risco: 'rock', salegar: 'rock', hito: 'star' };
 const PLACE_COL = { cueva: '#cfcbd6', campamento: '#ffa860', torre: '#e6dfce', barco: '#d2a273', templo: '#f0cf86', aldea: '#9db8ee', faro: '#ff8a80', mina: '#cfcbd6', manantial: '#8fc8e8', arbol: '#9ccf8a', risco: '#cfc8bc', salegar: '#e8e6e0', hito: '#f0cf86' };
 export const KINDS = {
   home: { glyph: 'home', color: '#ff9a72', filter: 'places', legend: 'gui.map.home', pri: 90, mini: true },
@@ -66,7 +66,10 @@ const OTHER = { glyph: 'place', color: '#ffffff', filter: 'markers', legend: nul
 const EVERY = 0.25, BOATS_S = 2;
 // What a filter of the big map hides together: a kind, or a kind of place
 export const FIXED = new Set(['route', 'goal']);
-export const layerOf = b => (b.kind === 'place' ? `place:${b.glyph}` : b.kind);
+// (the dog and the cat are one row of the legend, "Pets", and one filter; a saved filter of either is that one: oldLayer)
+const LAYER = { dog: 'pets', cat: 'pets' };
+export const layerOf = b => (b.kind === 'place' ? `place:${b.glyph}` : LAYER[b.kind] || b.kind);
+export const oldLayer = k => LAYER[k] || k;
 // How big they are drawn (Settings › Interface › Icon size), on both maps
 const SIZES = { s: 0.82, l: 1.24 };
 // Two buildings' marks that would overlap are drawn a little apart (never a thing that moves, nor a mark or a pin). keepApart
@@ -159,7 +162,7 @@ export class Blips {
     return L;
   }
   shown(b) { const H = this.hide; return !H.size || FIXED.has(b.kind) || !(H.has(layerOf(b)) || H.has('g:' + b.filter)); }
-  setHide(list) { this.hide = new Set(list); this.v++; this.at = -Infinity; }
+  setHide(list) { this.hide = new Set([...list].map(oldLayer)); this.v++; this.at = -Infinity; }
 }
 export const blips = new Blips();
 

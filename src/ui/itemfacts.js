@@ -253,7 +253,6 @@ export function itemFacts(s, game, ctx = {}) {
   if (id === 'paper_map') { fact('use', t('inv.t.paper_map')); if (game.papermap) act('unfold', where !== 'bag', where === 'bag' ? t('inv.why.to_hand') : '', 'KeyE'); }
   if (id === 'mapa_vacio' && game.maps) act('draw_map', true, '', 'KeyE');
   if (id === 'treasure_map') fact('use', t('inv.t.treasure_map'));
-  if (id === 'brujula') fact('use', t('inv.t.brujula'));
   if (id === 'compass_north') { fact('use', t('inv.t.compass')); if (!apagada('mapapapel')) act('bearing', true, '', 'KeyE'); }
   if (id === 'flecha' && inv.quiverCap?.()) fact('quiver', t('inv.t.in_quiver', { n: inv.use().quiver, max: inv.quiverCap() }));
 
