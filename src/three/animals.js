@@ -846,6 +846,12 @@ function bridleOn(head, u, shape, race, P, at = null) {
 // (fill: how full the saddlebags look, 0 flat, 1 half, 2 bulging; see saddlebags. shod: with its shoes on, iron under the hooves.
 // race: its breed's key, horsebreeds.js raceKey). u.size: how big the whole is by an Español's (whoever shows it scales it); u.dy and
 // u.wk: how much higher its back is, and how much wider it is (the rider, the bags and the load)
+// The stirrups: where each tread hangs on the horse's body (x, y, z; s -1 its right side, +1 its left), down by the bottom of the
+// barrel and out from it, as long as a grown rider's leg wants them with the knee bent (the user, 2026-12-24: the rider sat
+// cross-legged). The rider's feet are put on them (actors.js seatBones); the leathers hang from the bars under the skirt
+// (bar: how far out, of the saddle's width; barY: how high), and the iron's eye is hang over its tread
+export const IRON = { y: 0.6, out: 0.95, add: 0.02, z: 0.04, hang: 0.04, bar: 0.19, barY: 1.1 };
+export const ironAt = (P, s) => [s * (P.W * IRON.out + IRON.add), IRON.y + (P.dy || 0), IRON.z];
 export function horseModel(breed = 'castano', bags = false, alone = false, fill = 1, shod = false, race = '', foal = false) {
   if (REAL) return realHorse(breed, bags, alone, fill, shod, race, foal);
   const P = horseShape(race);
@@ -878,7 +884,8 @@ export function horseModel(breed = 'castano', bags = false, alone = false, fill 
   const saddle = M('#6a2a1e'), blanket = M('#3a5a8a'), steel = M('#b8c0c8', { metalness: 0.6, roughness: 0.35 });
   mesh(G.cyl, blanket, { p: [0, 1.13 + dy, -0.02], s: [0.3 * wk, 0.025, 0.34] }, body);
   mesh(blob('silla', 20, (v, n) => v.set(n.x * 0.2, n.y * 0.05 + (Math.abs(n.z) > 0.6 && n.y > 0 ? 0.04 * (Math.abs(n.z) - 0.6) * 4 : 0), n.z * 0.24), () => C.set('#ffffff')), saddle, { p: [0, 1.16 + dy, -0.02], s: [(1 + wk) / 2, 1, 1] }, body);
-  for (const s of [-1, 1]) { const x = race ? s * (P.W * 1.06 + 0.02) : s * 0.26; tube(M('#4a2a1a'), [s * 0.2 * wk, 1.15 + dy, 0.02], [x, 0.86 + dy, 0.04], 0.008, 0.008, body, 4); mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10), steel, { p: [x, 0.84 + dy, 0.04], r: [0, Math.PI / 2, 0] }, body); }
+  for (const s of [-1, 1]) { const [x, y, z] = ironAt(P, s); tube(M('#4a2a1a'), [s * 0.2 * wk, 1.15 + dy, 0.02], [x, y + IRON.hang, z], 0.008, 0.008, body, 4); mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10), steel, { p: [x, y + 0.02, z], r: [0, Math.PI / 2, 0] }, body); }
+  u.irons = [ironAt(P, -1), ironAt(P, 1)];
   if (bags) saddlebags(body, fill, 0.2 * (wk - 1), dy);
   // La cola, larga (carried high, its breed's: it rises before it falls)
   const tail = new THREE.Group(); if (race) tail.position.set(0, P.by + P.H * 0.44, -P.L * 0.89); else tail.position.set(0, 1.04, -0.56); body.add(tail); u.tail = tail;
@@ -956,10 +963,11 @@ function realHorse(breed, bags, alone, fill, shod, race, foal) {
       const tmp = new THREE.Group(), steel = M('#b8c0c8');
       mesh(blob('silla2', 20, (v, n) => v.set(n.x * (0.15 - 0.035 * sm(0, 0.9, n.z)), n.y * 0.034 - 0.12 * n.x * n.x * 0.35 + 0.058 * sm(0.45, 0.95, -n.z) + 0.048 * sm(0.5, 0.95, n.z), n.z * 0.225), n => C.set('#ffffff').multiplyScalar(1 - 0.28 * sm(0.5, 0.95, Math.abs(n.z)) + 0.12 * noise(n.x * 6, 1, n.z * 6))), M('#6a2a1e'), { p: [0, 1.152 + dy, -0.02], s: [(1 + wk) / 2, 1, 1] }, tmp);
       for (const s of [-1, 1]) {
-        const x = s * P.W * 0.87, y = 0.86 + dy;
-        mesh(new THREE.BoxGeometry(0.006, 0.22, 0.026), M('#4a2a1a'), { p: [x * 0.98, y + 0.11, 0.04], r: [0, 0, s * 0.04] }, tmp);
-        mesh(new THREE.TorusGeometry(0.037, 0.007, 5, 12, Math.PI * 1.1).rotateZ(-Math.PI * 0.05), steel, { p: [x, y - 0.035, 0.04], r: [0, Math.PI / 2, 0] }, tmp);
-        mesh(G1.box, steel, { p: [x, y - 0.04, 0.04], s: [0.04, 0.007, 0.076] }, tmp);
+        // (the leather from under the saddle's skirt down the horse's side to the iron, the tread where the rider's foot goes)
+        const [x, y0, z] = ironAt(P, s), y = y0 + IRON.hang, tx = s * IRON.bar * (1 + wk) / 2, ty = IRON.barY + dy, len = Math.hypot(x - tx, ty - y);
+        mesh(new THREE.BoxGeometry(0.006, len, 0.026), M('#4a2a1a'), { p: [(x + tx) / 2, (y + ty) / 2, z], r: [0, 0, Math.atan2(x - tx, ty - y)] }, tmp);
+        mesh(new THREE.TorusGeometry(0.037, 0.007, 5, 12, Math.PI * 1.1).rotateZ(-Math.PI * 0.05), steel, { p: [x, y - 0.035, z], r: [0, Math.PI / 2, 0] }, tmp);
+        mesh(G1.box, steel, { p: [x, y0, z], s: [0.04, 0.007, 0.076] }, tmp);
       }
       if (bags) saddlebags(tmp, fill, 0.2 * (wk - 1), dy + 0.012);
       for (const o of tmp.children) { o.updateMatrix(); G.piece(o.geometry, o.material.color, o.matrix, o.material === steel ? 0.3 : 0.6, true); }
@@ -967,6 +975,7 @@ function realHorse(breed, bags, alone, fill, shod, race, foal) {
     if (shod) for (let i = 0; i < 4; i++) G.shoe(i, shoeGeo(0.0335), M('#767c83').color, m4.makeScale(P.bone, 1, P.bone).setPosition(0, 0, 0), P);
     if (P.feather > 0.05) for (let i = 0; i < 4; i++) G.shoe(i, featherGeo(P.feather, 0.028 * P.bone), hairOf(breed), one.makeScale(0.82, 1, 0.86).setPosition(0, 0.066, -0.01), P, 0.6, K.socks[i] ? K.white : K.points || K.base);
   };
+  if (!foal) u.irons = [ironAt(P, -1), ironAt(P, 1)];   // (where a rider's feet go: actors.js seatBones)
   const o = skinOf(u, `${breed}:${race}:${foal ? 'f' : bags ? 1 + fill : 0}:${shod ? 's' : ''}`, P, K, EARMAT, tack);
   o.name = 'skin';
   finish(root, u);

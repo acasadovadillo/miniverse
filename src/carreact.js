@@ -3,6 +3,7 @@
 //     aside: a visual offset only (e.vox, e.voy: three/actors.js adds it where the person is drawn), eased in quickly and
 //     back slowly. Their x and y, their routine, their schedule and where every game has them are never touched, so the
 //     routines stay the same in every game. They look at it meanwhile (lookTarget, as chatter.js: only if nobody else's).
+//     The stagecoach (coach.js) asks the same of anybody in its way, further: off the road (coachStep).
 //   - Children step further (KID_STEP) and always to the side away from its path. Nothing here hurts anybody: a vehicle
 //     only ever knocks players (vehicles.js 'vhit'); neighbours and children are obstacles to its physics (drive.js movers).
 //   - A vehicle passing fast (> FAST m/s within SHOUT m) now and then makes a neighbour say a line by their character
@@ -82,20 +83,36 @@ export class CarReact {
       if (Math.abs(dx) > 14 || Math.abs(dy) > 14) continue;
       const along = dx * c.fx + dy * c.fy, side = dx * c.fy - dy * c.fx, d = Math.hypot(dx, dy);
       // (in its way: in front of it, within AHEAD of its bonnet, and not clear of its sides)
-      if (along > 0 && along < HALF_L + AHEAD && Math.abs(side) < HALF_W + CLEAR) {
-        const most = kid ? KID_STEP : STEP, way = side >= 0 ? 1 : -1;
-        const want = Math.min(most, Math.max(0.35, HALF_W + CLEAR - Math.abs(side) + (kid ? 0.4 : 0)));
-        // (the side of its path they are on: (fy, -fx) is its right)
-        const T = (e.carStep ||= { x: 0, y: 0, until: 0, to: { x: 0, y: 0 } });
-        T.x = c.fy * way * want; T.y = -c.fx * way * want;
-        T.until = g.time + HOLD;
-        T.to.x = c.x; T.to.y = c.y;
-        if (!e.lookTarget) { e.lookTarget = T.to; }
-        this.moved.add(e);
-      }
+      if (along > 0 && along < HALF_L + AHEAD && Math.abs(side) < HALF_W + CLEAR) this.aside(e, c, side, kid ? KID_STEP : STEP, HALF_W + CLEAR, kid);
       if (!kid && c.v > FAST && d < SHOUT) this.shout(e);
     }
   }
+  // A step aside of e from the way of c ({ x, y, fx, fy }: where it is and where it goes), on the side of it they are on
+  // (side: how far off its middle line, + to its right), as far as clear (m from that line) or most m; and they look at it
+  aside(e, c, side, most, clear, kid = false) {
+    const way = side >= 0 ? 1 : -1, want = Math.min(most, Math.max(0.35, clear - Math.abs(side) + (kid ? 0.4 : 0)));
+    // (the side of its path they are on: (fy, -fx) is its right)
+    const T = (e.carStep ||= { x: 0, y: 0, until: 0, to: { x: 0, y: 0 } });
+    T.x = c.fy * way * want; T.y = -c.fx * way * want;
+    T.until = this.game.time + HOLD;
+    T.to.x = c.x; T.to.y = c.y;
+    if (!e.lookTarget) { e.lookTarget = T.to; }
+    this.moved.add(e);
+  }
+  // The stagecoach (coach.js makeWay) coming at somebody standing or walking in its way: off the road by (ox, oy), worked out
+  // there (to the side they are on, clear of its whole way); c: where it is, which they look at. A neighbour chatting steps
+  // aside too (a vehicle's look leaves them); one sitting, asleep or down, no. false: nobody this moves
+  coachStep(e, ox, oy, c) {
+    if (this.off || e.pose || e.asleep || e.down || e.dead || e.sleeping || e.fight || e.remote) return false;
+    const T = (e.carStep ||= { x: 0, y: 0, until: 0, to: { x: 0, y: 0 } });
+    T.x = ox; T.y = oy;
+    T.until = this.game.time + HOLD;
+    T.to.x = c.x; T.to.y = c.y;
+    if (!e.lookTarget) { e.lookTarget = T.to; }
+    this.moved.add(e);
+    return true;
+  }
+
 
   // The step aside eased in, held while the vehicle threatens them, then eased back to nothing
   ease(dt) {

@@ -230,6 +230,12 @@ const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, si
 const CAM_ROOM = { trunk: 0.5, wall: 0.12, gap: 0.5, sideStep: 0.05, highStep: 0.15, trunkH: 8, near: 3.5 };
 const isTrunk = c => c.r !== undefined && c.top === undefined && !c.low && !c.shrub;   // (a trunk, a post: round, as tall as the camera)
 const nearTrunk = (c, x, z, n) => isTrunk(c) && !c.up && c.npc === undefined && !c.vehicle && !c.player && Math.abs(c.x - x) < n && Math.abs(c.y - z) < n;
+// Riding on a phone (body.mobile; the user, 2026-12-24: «the view is odd»): a short wide screen with the joystick, the buttons
+// and the hotbar along its bottom. Farther back (dist), the pivot dropped from over the head to the rider's middle (drop, m)
+// and looked down at a little more (pitch, rad; never lower than low), nearly behind the middle (side), and the view no wider across than hfov°
+// (55° up and down on a phone held sideways is 97° across: the horse small and stretched at the edges). Eased in and out (in, /s)
+const PHONE_RIDE = { dist: 6.4, drop: 1.05, pitch: 0.14, low: 0.02, side: 0.18, hfov: 78, in: 3 };
+const onPhone = () => typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
 
 // The jolt's way back: how fast its move (back) and its roll (rollBack) fade, /s; how much the view narrows per m of it (fov°);
 // after s seconds it is over (what is left then: under 1/40000 of it)
@@ -668,19 +674,24 @@ export class View3D {
     const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
     let dist = ride ? SH.ride * SHOULDER.far : cave ? SH.cave : inside ? SH.inside : SH.dist * SHOULDER.far;   // (far: farther on a phone, camera.js)
     if (fast) dist += 0.4;
+    const PR = PHONE_RIDE, ph = (c.phK = (c.phK || 0) + ((ride && !cave && !inside && !dive && onPhone() ? 1 : 0) - (c.phK || 0)) * ease(PR.in)) > 1e-3 ? c.phK : (c.phK = 0);
+    if (ph) dist += (PR.dist - dist) * ph;
     dist -= (dist - SH.aim) * k;
     if (dive) dist = Math.min(dist, SH.dive);
     // (the pivot: a little over the head, as the body is drawn: crouched, sitting, riding or on the ground it goes with it)
     const head = this.actors.player?.person?.head, hy = head ? head.getWorldPosition(this.probe).y : feet + 1.55;
     dirOf(CAM.yaw, 0, this.ray).negate();   // (forward, level)
-    const rx = -this.ray.z, rz = this.ray.x, py = Math.max(hy, feet + 0.5) + SH.over;
-    const side = this.sideRoom(scene, p.x, p.y, py, rx, rz, (inside || cave ? SH.sideIn : SH.side) * (1 - 0.35 * k), dist, inside, cave);
+    const rx = -this.ray.z, rz = this.ray.x, py = Math.max(hy - PR.drop * ph, feet + 0.5) + SH.over;
+    const side = this.sideRoom(scene, p.x, p.y, py, rx, rz, ((inside || cave ? SH.sideIn : SH.side) + (PR.side - SH.side) * ph) * (1 - 0.35 * k), dist, inside, cave);
     this.from.set(p.x + rx * side, py, p.y + rz * side);
     if (!c.shOn || c.target.distanceTo(this.from) > 6) { c.target.copy(this.from); c.shOn = true; c.shD = dist; }
     else c.target.lerp(this.from, ease(14));
     c.low = 1;
     // (to the camera: behind, and lower when looking up, higher when looking down)
-    const pitch = Math.max(-0.55, Math.min(SHOULDER.pitchMax, SHOULDER.pitch0 - CAM.look * 0.85));
+    // (riding on a phone, never from under the horse's belly looking up through the grass: at least level with the pivot; and its
+    // own tilt, PR.pitch over the desktop's 0.12, in place of the phone's on-foot SHOULDER.pitch0)
+    const p0 = SHOULDER.pitch0 + (0.12 + PR.pitch - SHOULDER.pitch0) * ph;
+    const pitch = Math.max(-0.55 + (PR.low + 0.55) * ph, Math.min(SHOULDER.pitchMax, p0 - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
     const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : this.armReach(c.target, this.ray, Math.min(dist, this.shoulderReach(scene, c.target, this.ray, dist, inside, cave)), 0.25, 0.6);
     c.shD = this.armEase(c.shD ?? reach, reach, !cave && !inside && !dive && (ride || p.boat || p.aboard) ? this.armAhead(c.target, CAM.yaw, pitch, dist, dt) : dist, ease);
@@ -693,7 +704,8 @@ export class View3D {
     const Jn = this.joltNow();
     let jd = 0;
     if (Jn) { jd = this.joltS.v.length() * Jn[0]; cp.addScaledVector(this.joltS.v, Jn[0]); this.camera.rotateZ(Jn[1]); }
-    const fov = SH.fov - 12 * k + (game.places?.look?.breath || 0) - JOLT.fov * jd;
+    const fw = ph ? Math.min(SH.fov, 2 * Math.atan(Math.tan(PR.hfov * Math.PI / 360) / (this.camera.aspect || 1)) * 180 / Math.PI) : SH.fov;
+    const fov = SH.fov + (fw - SH.fov) * ph - 12 * k + (game.places?.look?.breath || 0) - JOLT.fov * jd;
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
   }

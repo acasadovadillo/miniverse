@@ -384,8 +384,10 @@ export class Roads {
     return e;
   }
   // The way by road from one point to another, however far (the marked route past what is searched tile by tile: route.js): its points
-  // [x, y…] from the road nearest to the one to that nearest to the other, or null. A few ms: the net has some hundreds of roads
-  trip(ax, ay, bx, by) {
+  // [x, y…] from the road nearest to the one to that nearest to the other, or null. A few ms: the net has some hundreds of roads.
+  // joins (an array, optional): where it goes from one road onto the next, through a node (a hamlet's street, the village's end),
+  // [the node's id, the index in the list of the first point after it] each (the stagecoach drives through those: coach.js route)
+  trip(ax, ay, bx, by, joins = null) {
     if (!this.baked) return null;
     const A = this.atlas(), lenOf = r => { if (!r.at) { r.at = [0]; for (let i = 2; i < r.p.length; i += 2) r.at.push(r.at[r.at.length - 1] + hyp(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])); } return r.at[r.at.length - 1]; };
     // (the roads near a point, with where on them one gets on: [road, the number of its point, how far it is])
@@ -419,7 +421,8 @@ export class Roads {
     while (n.back.r) { legs.push([n.back.r, n.id]); n = n.back.n; }
     const f = n.back.f;
     run(f[0], f[1], f[0].ia === n.id ? 0 : last(f[0]));
-    for (const [r, id] of legs.reverse()) r.ib === id ? run(r, 0, last(r)) : run(r, last(r), 0);
+    joins?.push([n.id, out.length]);
+    for (const [r, id] of legs.reverse()) { r.ib === id ? run(r, 0, last(r)) : run(r, last(r), 0); joins?.push([id, out.length]); }
     run(end.g[0], end.g[0].ia === end.n.id ? 0 : last(end.g[0]), end.g[1]);
     return out;
   }

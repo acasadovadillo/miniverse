@@ -155,10 +155,17 @@ const TIER_PX = [[90, 81], [40, 36]];      // [para subir, para seguir]: a todo;
 // Turning at speed the horse and its rider lean into the turn (bank: by how hard they turn, at most so many rad). On the
 // sliding stop the rider sits back (back), and is thrown forward onto the neck when it stumbles (fall)
 const RIDE = { astride: 1.15, bank: 0.012, bankMax: 0.2, back: 0.42, fall: 0.6, lean: 0.25, bounce: 0.025, bouncePh: 2.2, rearTilt: 0.55, rearLean: 0.5, gripArm: -0.75, gripIn: -0.12, gripFore: -0.85 };
+// The seat on a horse (seatBones): the ankle over the iron's tread (up, and back of it: the ball of the foot on the tread), the
+// heel down (rad, legIK's pitch), the knee turned out round the barrel (rad, more on a broader back: wide per unit of breadth
+// over the plain horse's) and the toes back in by toeIn (rad); the hands over the withers in the horse's frame (x apart from the middle, oneX with one hand; y
+// over its back; z ahead of the seat), the elbows towards back, down and out. SEAT_LEGS: the fixed seat under it (rad)
+const SEAT_IK = { ankleUp: 0.075, ankleBack: 0.1, heel: 0.3, knee: 0.42, wide: 1.4, toeIn: 0.25, handX: 0.085, oneX: 0.03, handY: 1.34, handZ: 0.3, elbowOut: 0.7, elbowBack: 0.6,
+  v: new THREE.Vector3(), a: new THREE.Vector3(), ax: new THREE.Vector3(), pole: new THREE.Vector3(), q: new THREE.Quaternion() };
+const SEAT_LEGS = { x: -0.8, out: 0.42, knee: 1.15 };
 // (leading one: the arm with the rope, and how much of the walk's swing it keeps, a quarter)
 const LEAD_ARM = { x: 0.3, out: 0.2, fore: -0.5 };
-// Holding the reins in the saddle: the arms down by the ribs, the forearms forward, the hands together over the withers
-const REIN_ARM = { x: -0.3, in: 0.16, fore: -1.15 };
+// Holding the reins in the saddle: the arms down by the ribs, the forearms forward, the hands over the withers (seatBones puts them on the reins)
+const REIN_ARM = { x: -0.3, in: 0.06, fore: -1.15 };
 // Horses heard (m): the hooves, the snort and the neigh of another player's horse, or of your own nobody rides, fade out
 // to nothing at this distance; yours under you, always at full
 const HEAR_M = 20;
@@ -826,7 +833,8 @@ export class Actors {
       // (in a motor vehicle's seat, the player's (pose.vehicle) or another's (vseat): signed by the vehicle and the seat, never by
       // the heading and height, which go with the vehicle every frame: another seat is a way between, the vehicle turning is not)
       const car = pz ? (pz.vehicle ? [pz.vehicle, pz.seat ?? 0] : e.vseat || null) : null;
-      const sig = car ? `car|${car[0]}|${car[1]}` : sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
+      // (in the stagecoach, coach.js: its seat goes with it, turning and up and down the road, the whole trip: no new way each time)
+      const sig = car ? `car|${car[0]}|${car[1]}` : sp?.coach ? 'coach' : sp ? `${sp.kind}|${Math.round((sp.yaw || 0) * 20)}|${Math.round((sp.h || 0) * 50)}` : lying ? `lie|${Math.round((e.yaw || 0) * 20)}|${Math.round((e.h || 0) * 50)}` : '';
       const low = lowLie(pz);   // (in a tent: in and out through its mouth, ducking)
       // (on a jetty's edge the legs hang below the planks: no feet kept over the floor on the way, rest.js edge)
       const hang = pz?.kind === 'sit' && (pz.edge || (pz.h ?? 0) < -0.1);
@@ -1524,21 +1532,73 @@ export class Actors {
   // On a horse (poseBones, after the gestures): leaning into the gallop with the head up to look ahead; and while it rears,
   // forward against its neck with both hands on it, whatever the gesture was
   riderBones(m, P) {
-    const g = m.gallopK || 0, U = m.horse?.userData, rk = Math.max(U?.rear || 0, U?.stumble || 0), sl = U?.slide || 0;
-    if (g > 0.01) { P.torso.rotation.x += RIDE.lean * g; P.head.rotation.x -= RIDE.lean * 0.7 * g; }
-    if (sl > 0.01) { P.torso.rotation.x -= RIDE.back * sl; P.head.rotation.x += RIDE.back * 0.6 * sl; }
+    const U = m.horse?.userData, rk = Math.max(U?.rear || 0, U?.stumble || 0);
+    if (!m.leant) this.seatLean(m, P);
+    m.leant = false;
     if (rk < 0.01) return;
     const lean = U.stumble > 0.01 ? RIDE.fall : RIDE.rearLean;
     P.torso.rotation.x += lean * rk; P.head.rotation.x -= lean * 0.6 * rk;
-    // (the body turns back by only part of the horse's pitch: the legs make up the rest, astride as at rest, not inside it)
-    const legK = (m.horse.userData.seatPitch || 0) * (1 - RIDE.rearTilt);
-    P.legs[0].rotation.x += legK; P.legs[1].rotation.x += legK;
+    // (the body turns back by only part of the horse's pitch: the legs make up the rest, astride as at rest, not inside it;
+    // with the feet in the irons, seatBones has them there already)
+    if (!m.seated) { const legK = (m.horse.userData.seatPitch || 0) * (1 - RIDE.rearTilt); P.legs[0].rotation.x += legK; P.legs[1].rotation.x += legK; }
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1, A = P.arms[i], F = P.fore?.[i];
       A.rotation.x += (RIDE.gripArm - A.rotation.x) * rk;
       A.rotation.z += (s * RIDE.gripIn - A.rotation.z) * rk;
       if (F) F.rotation.x += (RIDE.gripFore - F.rotation.x) * rk;
     }
+  }
+  // (riderBones) Leaning into the gallop with the head up to look ahead; sitting back on the sliding stop
+  seatLean(m, P) {
+    const g = m.gallopK || 0, sl = m.horse?.userData?.slide || 0;
+    if (g > 0.01) { P.torso.rotation.x += RIDE.lean * g; P.head.rotation.x -= RIDE.lean * 0.7 * g; }
+    if (sl > 0.01) { P.torso.rotation.x -= RIDE.back * sl; P.head.rotation.x += RIDE.back * 0.6 * sl; }
+  }
+  // The seat (the user, 2026-12-24: the rider sat cross-legged with the hands together): each foot in its iron, the ball of the
+  // foot on the tread and the heel down (legIK to the ankle over it), the knee turned out round the barrel against the saddle
+  // (the thigh swung about the line hip-ankle: the ankle stays put); the hands a fist's width apart over the withers, on the
+  // reins, the elbows bent by the ribs (armIK), the one with a tool in it left as it holds it. All of it in the horse's own
+  // frame: the trot's and the gallop's bounce of the rider is taken by the knees and the elbows, the feet and the hands stay
+  // with the horse. After the gestures and the trunk's lean (seatLean); while the horse rears or stumbles, riderBones' grip
+  // takes the arms. false without the irons (an older horse model): the fixed seat of poseBones stays
+  seatBones(m, e, P, busy) {
+    const H = m.horse, U = H?.userData, I = U?.irons, B = P.r?.bones;
+    m.seated = false;
+    if (!I || !U.body || !B?.footR || !P.body || P.kid) return false;
+    this.seatLean(m, P); m.leant = true;
+    const body = U.body, S = SEAT_IK, v = S.v, a = S.a;
+    body.updateWorldMatrix(true, false);
+    for (let i = 0; i < 2; i++) {
+      const it = I[i], side = i === 0 ? -1 : 1;
+      v.set(it[0], it[1] + S.ankleUp, it[2] - S.ankleBack);
+      body.localToWorld(v);
+      pelvisPoint(P, v, a);
+      // (short legs: never locked straight; the foot as near the iron as the knee lets it, straight above it)
+      if (!legIK(P, i, a, S.heel)) return false;
+      const L = P.legs[i], ax = S.ax.copy(a).sub(L.position);
+      if (ax.lengthSq() < 1e-8) continue;
+      S.q.setFromAxisAngle(ax.normalize(), -side * (S.knee + S.wide * Math.max(0, (U.wk || 1) * (U.size || 1) - 1)));
+      L.quaternion.premultiply(S.q);
+      // (the swing turned the toes out with the knee: most of it back, the toes a little out, as a rider's are)
+      const F = i === 0 ? B.footR : B.footL;
+      F.rotation.y = -side * S.toeIn;
+    }
+    m.toed = true;
+    m.seated = true;
+    // (the hands: not in a gesture, a cast, the bow drawn, a fish on the line or a blow; the tool's arm keeps the tool)
+    if (!U.bits || busy || e.emote || m.fishOn || m.anim || e.bowPull > 0 || m.swimK > 0.3) return true;
+    const one = !!(m.holding || m.anim), yaw = P.root.rotation.y, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    for (let i = 0; i < 2; i++) {
+      if (i === P.toolArm && one) continue;
+      const side = i === 0 ? -1 : 1;
+      v.set(one ? side * S.oneX : side * S.handX, S.handY + (U.dy || 0), S.handZ);
+      body.localToWorld(v);
+      // (the elbow back, down and a little out: the horse's back is -z, its sides ±x, turned by its heading)
+      const px = side * S.elbowOut, pz = -S.elbowBack;
+      S.pole.set(px * cy + pz * sy, -1, -px * sy + pz * cy);
+      armIK(P, i, v, S.pole);
+    }
+    return true;
   }
   // Riding, before the gestures: the hands on the reins, the free one; the other too with nothing in it
   reinArms(m, P) {
@@ -1713,7 +1773,10 @@ export class Actors {
       P.legs[0].rotation.x = P.legs[1].rotation.x = -1.4; P.legs[0].rotation.z = 0.08; P.legs[1].rotation.z = -0.08; for (const k of P.shins || []) k.rotation.x = 1.3;
       if (casting === null && !m.fishOn) { P.arms[0].rotation.x = 0.35; if (P.fore?.[0]) P.fore[0].rotation.x = -0.25; P.arms[1].rotation.x = -0.35; }
     }
-    else if (e.mount || e.boat || e.aboard) { P.legs[0].rotation.x = P.legs[1].rotation.x = e.mount ? -1.1 : -1.4; P.legs[0].rotation.z = 0.5; P.legs[1].rotation.z = -0.5; for (const k of P.shins || []) k.rotation.x = e.mount ? 1.0 : 1.3; }
+    // (astride, before seatBones puts the feet in the irons: the thighs forward and out round the barrel, the shins down. On
+    // these bones +z of the right thigh (legs[0], at -x) is inwards: out is -z on the right, +z on the left)
+    else if (e.mount) { P.legs[0].rotation.x = P.legs[1].rotation.x = SEAT_LEGS.x; P.legs[0].rotation.z = -SEAT_LEGS.out; P.legs[1].rotation.z = SEAT_LEGS.out; for (const k of P.shins || []) k.rotation.x = SEAT_LEGS.knee; }
+    else if (e.boat || e.aboard) { P.legs[0].rotation.x = P.legs[1].rotation.x = -1.4; P.legs[0].rotation.z = 0.5; P.legs[1].rotation.z = -0.5; for (const k of P.shins || []) k.rotation.x = 1.3; }
     else P.legs[0].rotation.z = P.legs[1].rotation.z = 0;
     // (seated or in a boat, the arm with the rod is the rod's: its cast, the line out, the fish held)
     if (casting !== null && pz && !lying) P.arms[P.toolArm].rotation.x = casting;
@@ -1736,11 +1799,13 @@ export class Actors {
     if (e.vault && afoot && !busy && !(CAM.first && m === this.player)) this.vaultPose(m, e, P);
     // (riding: after the gestures, the rearing horse's grip wins over whatever the gesture did)
     if (e.mount && !e.driving) {
-      // (astride a broader back)
-      const U = m.horse?.userData, w = ((U?.wk || 1) * (U?.size || 1) - 1) * RIDE.astride;
-      if (w > 0.01) { P.legs[0].rotation.z += w; P.legs[1].rotation.z -= w; }
+      // (the feet in the irons and the hands on the reins, seatBones; without irons, astride a broader back as before)
+      const U = m.horse?.userData;
+      if (!this.seatBones(m, e, P, busy)) { const w = ((U?.wk || 1) * (U?.size || 1) - 1) * RIDE.astride; if (w > 0.01) { P.legs[0].rotation.z -= w; P.legs[1].rotation.z += w; } }
       this.riderBones(m, P);
     }
+    // (off the horse: the thighs' and the feet's turn about their length, which the walk never writes, back to none)
+    if (m.toed && !(e.mount && !e.driving && m.seated)) { const B = P.r?.bones; for (const l of P.legs) l.rotation.y = 0; if (B?.footR) B.footR.rotation.y = B.footL.rotation.y = 0; m.toed = false; }
     // 8: the stance's legs by planted feet
     if (m.stW > 0) this.stanceLegs(m, e, P, dt, m.scene);
     // 9: shivering with cold, standing still and with nothing else to do: shoulders up, arms hugging the chest, a small
