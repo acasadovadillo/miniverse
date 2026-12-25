@@ -421,8 +421,8 @@ export function vehicleModel(id) {
   u.empties = {};
   for (const n of [...SEAT_NODES, ...EMPTIES]) { const o = by(n); if (o) u.empties[n] = o; }
   u.lights = lightsMat();
-  u.paint = paintMat();
-  g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; else if (o.isMesh && o.material === CAR_MAT) o.material = u.paint; });
+  u.paintMat = paintMat();   // (not u.paint: that is the workshop's colour, vehicles3d.js)
+  g.traverse(o => { if (o.isMesh && o.userData.part === 'lights') o.material = u.lights; else if (o.isMesh && o.material === CAR_MAT) o.material = u.paintMat; });
   const base = by(id) || g, wheels = new Set(Object.values(u.wheels));
   u.far = by('lod_far');
   u.near = base.children.filter(o => o !== u.far && !wheels.has(o));
@@ -433,10 +433,10 @@ export function vehicleModel(id) {
   return g;
 }
 // The copy's own material gone with it (the rest is shared)
-export function disposeVehicle(g) { g.userData.lights?.dispose(); g.userData.paint?.dispose(); }
+export function disposeVehicle(g) { const u = g.userData; if (u.lights?.isMaterial) u.lights.dispose(); if (u.paintMat?.isMaterial) u.paintMat.dispose(); }
 // How muddy it looks now (0..1) and how wet that mud still is (0 dry dust … 1 fresh: mud.js): two uniforms of the copy's paint
 export function setVehicleMud(g, mud, wet = 0) {
-  const m = g.userData.paint, U = m && MUD_U.get(m);
+  const m = g.userData.paintMat, U = m && MUD_U.get(m);
   if (!U) return;
   mud = mud > 0 ? (mud < 1 ? mud : 1) : 0; wet = wet > 0 ? (wet < 1 ? wet : 1) : 0;
   if (Math.abs(U.uMud.value - mud) > 0.004 || (!mud && U.uMud.value)) U.uMud.value = mud;

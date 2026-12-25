@@ -1438,7 +1438,7 @@ export class Actors {
     if (m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (de espectador, también medio transparente)
   }
   // How wet a horse's mud looks (mud.js): its own (w: an unridden one's from its mudAt, the rider's p.horseMudWet), but all
-  // wet out in the rain; another player's, of which only how muddy travels (st.hd), half dry
+  // wet out in the rain; another player's from their st.mw (live.js), half dry from a game from before that sends none
   horseWet(w) {
     const T = this.game?.days;
     return T?.info?.rain && !this.game.indoors ? 1 : w >= 0 ? w : 0.5;

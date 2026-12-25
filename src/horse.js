@@ -26,7 +26,7 @@
 //   gainFor(a, kind, today, item) → number   pure: the bx a care action gives now (0 once its daily cap is reached)
 //
 // What the player carries for the network and the art (F2 sends it in st, F4 draws it): p.horseFill (0..2, the bags),
-// p.horseDirt (0..1), p.horseMudWet (0..1: how wet its mud still is, mud.js; drawn only here, not sent), p.horseAct
+// p.horseDirt (0..1), p.horseMudWet (0..1: how wet its mud still is, mud.js; sent in thirds as st.mw, live.js), p.horseAct
 // ({ kind: 'rear' | 'toss' | 'shake', t, seq }) and p.horseWinded. An unridden horse's shake after brushing is
 // a.act = { kind: 'shake', t } (local only: the others do not need it)
 import { Profile } from './accounts.js';
