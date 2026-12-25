@@ -566,6 +566,8 @@ export class Neighbors {
       const own = tList(`npc.intro.${id}`), l = own.length ? own : tList(`npc.intro.${temper}`);
       if (l.length) return formatMessage(l[Math.floor(Math.random() * l.length)], this.params({ npc: PEOPLE[id].name }));
     }
+    const dressed = g.costumes?.firstLine(id);   // (a dressing-up day's first talk: of your costume, or of theirs)
+    if (dressed) return dressed;
     const right = g.rumours?.foundLine(id);   // (you found what they told you of)
     if (right) return right;
     const looked = g.gossip?.lookedFor(id);   // (somebody told them you were asking for them)

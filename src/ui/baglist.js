@@ -58,7 +58,7 @@ function storeIn(inv, i) {
 function drop(game, i, all) {
   const inv = game.inv, s = inv.slots[i];
   if (!s) return;
-  const n = all ? s.n : 1, { id, n: _, ...extra } = s;
+  const n = all ? s.n : 1, { id, n: _, inHands: _h, ...extra } = s;
   if (game.gather.throwOut(id, n, Object.keys(extra).length ? extra : undefined)) inv.take(i, n, true);
   else hud.toast(t('gui.inventory.no_drop_inside'));
 }

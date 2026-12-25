@@ -1222,7 +1222,7 @@ export class Game {
     this.throwing = null;
     if (!T || !p || !held || this.busy || this.mode !== 'play' || p.pose || this.inv.selected !== T.i || held.id !== T.id) return;
     if (this.time - T.at < THROW_WAIT) return this.toss(T.all);
-    const n = T.all ? held.n : 1, { id, n: _, ...extra } = held;
+    const n = T.all ? held.n : 1, { id, n: _, inHands: _h, ...extra } = held;   // (folded in the hands: not on the ground, carry.js toHands)
     this.inv.take(T.i, n, true);
     this.gather.hurl(p, id, n, Object.keys(extra).length ? extra : undefined, pow);
     this.gather.swing = 0.3; this.gather.swingItem = null;
@@ -1241,7 +1241,7 @@ export class Game {
     if (this.carry.held) return this.carry.drop();   // (Q puts down what the arms carry: carry.js)
     const p = this.player, held = this.inv.held, i = this.inv.selected;
     if (!p || !held || this.busy || this.mode !== 'play' || p.pose || this.gamemode === 'spectator') return;
-    const n = all ? held.n : 1, { id, n: _, ...extra } = held;
+    const n = all ? held.n : 1, { id, n: _, inHands: _h, ...extra } = held;   // (folded in the hands: not on the ground, carry.js toHands)
     this.inv.take(i, n, true);
     for (let k = 0; k < n; k++) this.gather.addDrop({ id, extra: Object.keys(extra).length ? extra : undefined, x: p.x + p.face.x * (2 + Math.random() * 0.4), y: p.y + p.face.y * (2 + Math.random() * 0.4) + (Math.random() - 0.5) * 0.3, z: 12, vz: 45, t: -1.2, scene: this.scene });
     this.gather.swing = 0.25; this.gather.swingItem = null;
@@ -1288,7 +1288,11 @@ export class Game {
     const chest = sc.chestAt(tx, ty);
     // (it is put down whole or not at all: never one on the ground while the same one stays on the back)
     if (!Array.isArray(chest)) { sc.unplace({ tile: [tx, ty], layer: 'placed', placed: bag }); return t('gui.inventory.no_room_bag'); }
-    if (list) { list.forEach((i, j) => { chest[j] = inv.slots[i]; }); inv.slots.length = HOTBAR; }
+    if (list) {
+      const h = inv.handsSlot(), folded = h >= HOTBAR ? inv.slots[h] : null;   // (a garment folded in the hands stays in them: carry.js toHands)
+      list.forEach((i, j) => { chest[j] = inv.slots[i]; }); inv.slots.length = HOTBAR;
+      if (folded) { inv.slots.push(folded); inv.selected = HOTBAR; inv.bare = false; }
+    }
     else for (let j = 0; j < 27; j++) { chest[j] = inv.slots[HOTBAR + j] || inv.takeKept(HOTBAR + j) || null; inv.slots[HOTBAR + j] = null; }   // (lo apartado que iba en ella, también)
     delete inv.equip.espalda;
     inv.changed();

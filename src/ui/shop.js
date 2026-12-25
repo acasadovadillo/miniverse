@@ -21,6 +21,7 @@ import { stockLeft, bought } from '../pharmacystock.js';
 import { PEOPLE } from '../neighbors.js';
 import { CharacterPreview } from '../three/preview.js';
 import { CLOTHES_ON } from '../clothesshop.js';
+import { festivalOn } from '../festivals.js';
 
 const $ = id => document.getElementById(id);
 // The dyes a garment can be had in at the fitting, besides its own (indices of looks.js DYES; the rest, dyeing it oneself)
@@ -41,8 +42,9 @@ export function initShopUI(game, { onClose }) {
   const glutNote = id => (glut()?.glutted(shop, id) ? (PEOPLE[shop]?.name ? t('shop.glut', { name: PEOPLE[shop].name }) : t('shop.glut_here')) : '');
 
   function stock() {
-    const s = SHOPS[shop], season = game.days.season;
-    return s.stock.filter(e => (!e.seasons || e.seasons.includes(season)) && (e.animal || (e.refill ? !!ITEMS[e.gives] && !!ITEMS[e.refill] : e.horse ? !racesOff() : e.house ? WORKS_ON && !!HOUSE_PLANS[e.house] : e.plan ? PLANS.has(e.plan) : ITEMS[e.id] && !LEGACY_ITEMS[e.id])));   // (lo que ahora se construye no se vende, ya no es un objeto: se vende su plano)
+    // (a festival's costumes only while it lasts, and only its own: festivals.js)
+    const s = SHOPS[shop], season = game.days.season, feast = festivalOn()?.id;
+    return s.stock.filter(e => (!e.seasons || e.seasons.includes(season)) && (!e.feasts || e.feasts.includes(feast)) && (e.animal || (e.refill ? !!ITEMS[e.gives] && !!ITEMS[e.refill] : e.horse ? !racesOff() : e.house ? WORKS_ON && !!HOUSE_PLANS[e.house] : e.plan ? PLANS.has(e.plan) : ITEMS[e.id] && !LEGACY_ITEMS[e.id])));   // (lo que ahora se construye no se vende, ya no es un objeto: se vende su plano)
   }
   const animalIcon = type => animalSprite(type, 0).toDataURL();
 
@@ -119,6 +121,12 @@ export function initShopUI(game, { onClose }) {
   }
   function renderFit() {
     const def = ITEMS[fit.id], price = fit.price, clothes = clothesText(def), box = document.createElement('div');
+    // (back to the list, first: on a phone the fitting's own buttons may be below the fold)
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'btn sh-back'; back.textContent = t('shop.fit.list');
+    back.style.cssText = 'align-self:flex-start;width:auto;margin:0 0 4px;padding:4px 12px;font-size:15px';
+    back.onclick = () => { fit = null; note = ''; render(); };
+    $('sh-list').append(back);
     box.className = 'sh-row'; box.style.alignItems = 'flex-start';
     box.append(fitView());
     const info = document.createElement('div');
@@ -135,7 +143,7 @@ export function initShopUI(game, { onClose }) {
       [t('shop.fit.buy', { price }), () => { if (buy(fit.id, price, 1, fitExtra())) fit = null; }, purse() >= price],
       // (and on at once: the new one, not a worn one of the same already in the bag)
       [t('shop.fit.buy_wear', { price }), () => { const id = fit.id, x = fitExtra(); if (!buy(id, price, 1, x)) return; fit = null; const S = game.inv.slots; let i = S.findIndex(q => q?.id === id && !q.tear && !q.soil && q.color === x.color && q.fit === x.fit); if (i < 0) i = S.findIndex(q => q?.id === id); if (i >= 0 && game.inv.wear(i)) note = t('shop.fit.worn', { item: def }); }, purse() >= price],
-      [t('shop.fit.back'), () => { fit = null; note = ''; }, true],
+      [t('shop.fit.list'), () => { fit = null; note = ''; }, true],
     ]) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn'; b.textContent = label; b.disabled = !ok;
@@ -243,11 +251,13 @@ export function initShopUI(game, { onClose }) {
   // (true: bought)
   function buy(id, price, n, extra) {
     if (purse() < price * n || stockLeft(game, shop, id) < n) return false;
-    if (game.inv.room(id) < n) { note = t('shop.refill.no_room'); Audio.error(); return false; }
+    // (no room in the bag: one garment is carried in the hands if they are free, as a piece of furniture; carry.js)
+    const hands = game.inv.room(id) < n && n === 1 && !!ITEMS[id]?.wear && !!game.inv.canHand?.(id);
+    if (game.inv.room(id) < n && !hands) { note = t(n === 1 && ITEMS[id]?.wear && game.inv.weight ? 'shop.no_room_hands' : 'shop.refill.no_room'); Audio.error(); return false; }
     pay(price * n);
-    game.inv.add(id, n, extra);
+    if (hands) game.inv.toHands(id, extra); else game.inv.add(id, n, extra);
     bought(game, shop, id, n);
-    note = t('shop.bought', { n, item: ITEMS[id] });
+    note = t(hands ? 'shop.bought_hands' : 'shop.bought', { n, item: ITEMS[id] });
     Audio.pickup();
     return true;
   }

@@ -490,6 +490,9 @@ defineNames(GARMENT_ITEMS, 'item');
 const COSTUME_ITEMS = {
   costume_ghost: { wear: 'costume', dye: '#e6e1d4' }, costume_scarecrow: { wear: 'costume', dye: '#8a5a3c' }, costume_witch: { wear: 'costume', dye: '#2c2636' }, costume_vampire: { wear: 'costume', dye: '#5e1c22' },
   costume_pirate: { wear: 'costume', dye: '#8c2c28' }, costume_skeleton: { wear: 'costume', dye: '#e4dcc6' }, costume_animal: { wear: 'costume', dye: '#a8592c' }, costume_pumpkin: { wear: 'costume', dye: '#c8691e' },
+  // (the winter lights' and the harvest's: festivals.js)
+  costume_shepherd: { wear: 'costume', dye: '#7a6248' }, costume_king: { wear: 'costume', dye: '#7a2a3a' }, costume_angel: { wear: 'costume', dye: '#ece8e0' }, costume_snowman: { wear: 'costume', dye: '#eeeeea' },
+  costume_reindeer: { wear: 'costume', dye: '#7a5434' }, costume_farmer: { wear: 'costume', dye: '#a8402e' }, costume_grape_picker: { wear: 'costume', dye: '#5a3a52' },
 };
 Object.assign(ITEMS, COSTUME_ITEMS);
 defineNames(COSTUME_ITEMS, 'item');

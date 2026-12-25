@@ -33,8 +33,25 @@ function meshes(list) {
 export function carriedModel(id) { return id === PARCEL_BOX ? parcelModel() : BULKY[id] ? meshes(parts(id)) : handsModel(id); }
 const HANDS_MAX = 0.75, HANDS = new Map(), RUG_INK = { alfombra: '#a04a3a', alfombra_persa: '#2e4a86', alfombra_rayas: '#c08a3a', alfombra_rombos: '#d8cfb4', alfombra_trenzada: '#8a6a4a', wolf_rug: '#7d7a76', legend_stag_rug: '#d8d0be', legend_boar_rug: '#463c34' };
 const RUG_MAT = new Map();
+// (a garment carried in the hands, carry.js toHands: folded, a soft pile of its colour; a costume, a bigger bundle)
+const FOLD_MAT = new Map(), FOLD_GEO = new Map();
+function foldedModel(id) {
+  const d = ITEMS[id], big = d.wear === 'costume' || d.wear === 'outer', c = d.dye || '#8a7a6a';
+  let mat = FOLD_MAT.get(c);
+  if (!mat) FOLD_MAT.set(c, (mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 })));
+  const g = new THREE.Group(), w = big ? 0.36 : 0.3, dz = big ? 0.26 : 0.22, layers = big ? 4 : 2;
+  for (let i = 0; i < layers; i++) {
+    const k = `${big}:${i}`;
+    if (!FOLD_GEO.has(k)) FOLD_GEO.set(k, new THREE.BoxGeometry(w - i * 0.012, 0.03, dz - i * 0.01));
+    const o = new THREE.Mesh(FOLD_GEO.get(k), mat);
+    o.position.y = 0.015 + i * 0.03; o.rotation.y = (i % 2 ? 0.04 : -0.03); o.castShadow = true; o.userData.shared = true; o.userData.solid = false;
+    g.add(o);
+  }
+  return g;
+}
 function handsModel(id) {
   const d = ITEMS[id];
+  if (d?.wear && !d.place) return foldedModel(id);
   if (d?.place === 'rug' || d?.rug) {   // (rolled: as long as its narrow side, about a hand thick)
     const kind = d.rug || id, w = Math.min(1.2, (d.size?.[0] || 1) * 0.9), r = 0.07 + 0.012 * Math.min(6, (d.size?.[0] || 1) * (d.size?.[1] || 1));
     let mat = RUG_MAT.get(kind);

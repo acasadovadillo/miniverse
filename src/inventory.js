@@ -70,6 +70,7 @@ export class Inventory {
     if (!ITEMS[id]) return n;   // (de una versión más nueva: no cabe, y quien lo daba se lo queda)
     const max = ITEMS[id].stack, cap = this.cap;
     extra ||= ITEMS[id].wear ? { color: ITEMS[id].dye } : undefined;
+    if (extra?.inHands) { extra = { ...extra }; delete extra.inHands; }   // (a garment once carried folded in the hands, carry.js toHands: an ordinary stack here)
     const fish = tracked(id) ? (extra = stamp(id, extra)) : null, whole = fish?.tr ? 1 : max;   // (fish: with those of its day; a trophy, on its own)
     if (!extra || fish) for (let i = 0; i < cap && n > 0; i++) { const s = this.slots[i]; if (s && s.id === id && s.n < max && (fish ? joins(s, fish) : !s.color)) { const k = Math.min(n, max - s.n); blend(s, fish || s, k); n -= k; } }
     for (let i = 0; i < cap && n > 0; i++) if (!this.slots[i]) { const k = Math.min(n, whole); this.slots[i] = { id, n: k, ...extra }; n -= k; }
@@ -173,7 +174,7 @@ export class Inventory {
   unwear(slot) {
     const it = this.equip[slot];
     if (!it) return null;
-    if (slot === 'espalda' && this.slots.slice(HOTBAR).some(Boolean)) return t('gui.inventory.empty_bag_first');
+    if (slot === 'espalda' && this.slots.slice(HOTBAR).some(s => s && !s.inHands)) return t('gui.inventory.empty_bag_first');   // (a garment folded in the hands is not in it: carry.js toHands)
     const free = this.slots.findIndex((s, i) => !s && i < (slot === 'espalda' ? HOTBAR : this.cap));
     if (free < 0) return t('gui.inventory.no_free_slot');
     this.slots[free] = { id: it.id, n: 1, ...pieceOf(it, it.color) };

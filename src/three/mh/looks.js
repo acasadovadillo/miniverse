@@ -28,6 +28,8 @@ export const hexOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? 
 // (the garments cut by code, wardrobe.js: their cloth and their second colour: buttons, buckles, a zip's teeth)
 const LEG_PIECES = { jeans: { fabric: 'denim', colour2: '#b0723a' }, cargo_trousers: { fabric: 'twill', colour2: '#4a4438' }, shorts: { fabric: 'twill', colour2: '#8a7a5c' }, long_skirt: { colour2: '#6a5238' }, dungarees: { fabric: 'denim', colour2: '#b08a48' } };
 const OUTER_PIECES = { denim_jacket: { fabric: 'denim', colour2: '#b0723a' }, leather_jacket: { leather: true, colour2: '#a8a59c' }, raincoat: { leather: true, fabric: 'wax', colour2: '#4a4a48' }, long_coat: { fabric: 'twill', colour2: '#2e2620' } };
+// (a tunic's belt: leather; a costume's own, costume.js: the witch's none, a gold cord, a rope)
+const TUNIC_BELT = { own: ['#4a3020', '#b8964a'], costume_witch: null, costume_angel: ['#c9a23a', '#e8d070'], costume_king: ['#b8902e', '#e8d070'], costume_shepherd: ['#8a7450', '#8a7450'] };
 const BOOT_UNDER = -6.6;   // (dm on the base body: their legs fall over the boots, and the boots' tops under them are not drawn)
 export function garmentsOf(look) {
   const W = look.wear || clothesFor(fullLook(look)), out = [];
@@ -53,7 +55,7 @@ export function garmentsOf(look) {
   // (the headscarf goes under a collar: tucked in)
   if (W.cabeza?.id === 'hijab') put('hijab', W.cabeza);
   if (dress) put('dress', W.torso);
-  else if (tunic) { put(torso, W.torso); if (look.costumeOf !== 'costume_witch') put('cinturon', null, { colour: '#4a3020', colour2: '#b8964a', leather: true }); }
+  else if (tunic) { put(torso, W.torso); const b = TUNIC_BELT[look.costumeOf] ?? TUNIC_BELT.own; if (b) put('cinturon', null, { colour: b[0], colour2: b[1], leather: true }); }
   else if (torso === 'linen_shirt') put('camisa_corta', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck });
   else if (torso === 'rolled_shirt') put('rolled_shirt', W.torso, { cut: !tuck && !top && !outer && legs !== 'falda', tuck, colour2: '#e2d9c4' });
   else if (torso === 'wool_jumper') put('jumper', W.torso, { fabric: 'knit', tuck: legs === 'dungarees', colour2: shade(hexOf(W.torso.color) || '#8a7a6a', 0.86) });

@@ -28,7 +28,8 @@ export const ACC_COLOUR2 = { flor_pelo: '#f0c030', corona_flores: '#4a7a34', hor
 // ---- The head, measured (decimetres, the body as built) ----
 // A hat's frame: the brim's plane (through the forehead in front and lower behind for the cap), the skull's ellipse over
 // it and its height, scaled until every skin point above the plane is inside; and how far out the hair goes at the brim
-const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1], cap: [0.6, 0.05, 0.1], witch: [0.7, 0.4, 0.16], bandana: [0.62, -0.1, 0.1] };   // (front and back over the eyes, the crown's room)
+const BRIM = { sombrero: [0.62, 0.5, 0.18], gorro: [0.48, 0.02, 0.12], casco: [0.55, 0.0, 0.1], cap: [0.6, 0.05, 0.1], witch: [0.7, 0.4, 0.16], bandana: [0.62, -0.1, 0.1],
+  headcloth: [0.62, -0.1, 0.1], crown: [0.62, 0.35, 0.12], halo: [0.62, 0.3, 0.08], tophat: [0.62, 0.45, 0.14], antlers: [0.62, 0.3, 0.08] };   // (the costumes' own: costume.js)   // (front and back over the eyes, the crown's room)
 function headPoints(D, v) {
   const nb = D.head.nbody, neck = joint(D, v, 'joint-neck')[1], out = [];
   for (let i = 0; i < nb; i++) if (v[i * 3 + 1] > neck + 0.55) out.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);

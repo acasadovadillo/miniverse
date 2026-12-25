@@ -261,6 +261,7 @@ export class Body {
   // works as a pose (it ends as usual)
   idle(dt, p) {
     if (this.bath) { if (p?.pose?.kind === 'bath') this.bathStep(dt, p); else this.endBath(); }
+    if (p) this.scanWorn();   // (new clothes are remarked in creative too: remarks.js)
     this.dirt = this.mud = this.wet = this.wetLegs = this.snow = this.blood = 0;
     this.cold = 0; this.heat = 0;
     const f = this.factors; f.rest = 1; f.regen = 1; f.thirst = 1; f.hunger = 1;
@@ -462,12 +463,8 @@ export class Body {
     if (!p || !this.counts) return out;
     const eq = g.inv?.equip || {}, snowing = !!g.days?.info?.snow && g.scene === g.world && !g.indoors && !p.pose?.tent;
     // good news (in REMARKS order)
-    const today = g.days?.dayIndex;
     if (this.freshUntil - FRESH_MS + FRESH_REMARK_MS > Date.now()) out.push('fresh');
-    if (this.cutDay >= 0 && this.cutDay === today) out.push('haircut');
-    const np = this.newKey && this.newDay === today && eq[this.newSlot];
-    if (np && np.id + ':' + (np.color || '') === this.newKey && !((np.tear || 0) >= NEW_TEAR)) out.push('new_clothes');
-    if (this.partnerNear(p)) out.push('couple');
+    this.looked(out, p, eq);
     if (eq.outer && snowing) out.push('wrapped_up');
     // the rest, by priority
     const held = g.carry?.held, hk = held && BULKY[held]?.hold;
@@ -501,6 +498,20 @@ export class Body {
     return out;
   }
   condition() { return this.conditions(this._conds ||= [])[0] || null; }
+  // How you look, in any mode but spectator (creative too: remarks.js): the haircut, new clothes, your partner near. Into out
+  looks(out = []) {
+    out.length = 0;
+    const g = this.game, p = g.player;
+    if (p && g.gamemode !== 'spectator') this.looked(out, p, g.inv?.equip || {});
+    return out;
+  }
+  looked(out, p, eq) {
+    const today = this.game.days?.dayIndex;
+    if (this.cutDay >= 0 && this.cutDay === today) out.push('haircut');
+    const np = this.newKey && this.newDay === today && eq[this.newSlot];
+    if (np && np.id + ':' + (np.color || '') === this.newKey && !((np.tear || 0) >= NEW_TEAR)) out.push('new_clothes');
+    if (this.partnerNear(p)) out.push('couple');
+  }
   // Your partner (a child in common: social.isPartner) within COUPLE_R tiles, both out in the world
   partnerNear(p) {
     const g = this.game, L = g.live, S = g.social;
@@ -619,7 +630,7 @@ export class Body {
       const it = eq[k];
       if (!canTear(k, it) || it.donned) continue;
       it.donned = 1;   // (in place: saved with the equip; no inv.changed needed)
-      if (!first && this.counts && !((it.tear || 0) >= NEW_TEAR)) { this.newDay = this.game.days?.dayIndex ?? -1; this.newSlot = k; this.newKey = `${it.id}:${it.color || ''}`; }
+      if (!first && this.game.gamemode !== 'spectator' && !((it.tear || 0) >= NEW_TEAR)) { this.newDay = this.game.days?.dayIndex ?? -1; this.newSlot = k; this.newKey = `${it.id}:${it.color || ''}`; }
     }
   }
 

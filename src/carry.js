@@ -101,6 +101,8 @@ export class WeightInventory extends Inventory {
   // With a backpack there is always one more slot for a stack (the list: what limits it is its litres and kg, not its
   // stacks); without one, the hotbar
   get cap() { return this.equip.espalda ? this.slots.length + 1 : HOTBAR; }
+  // (the garment folded in the hands can be moved out of its slot with no backpack too: toHands)
+  usable(i) { return i < this.cap || !!this.slots[i]?.inHands; }
   // The backpack worn ({ L, kg, comfort }), or null
   get bag() { return bagOf(this.equip.espalda?.id); }
   // What all of it weighs (kg, one decimal): the slots and the armour worn (the clothes and the backpack on, nothing).
@@ -127,6 +129,7 @@ export class WeightInventory extends Inventory {
         if (!s || !ITEMS[s.id]) return;
         let L = stackL(s);
         if (q > 0 && s.id === ARROW && s.n > 0) { const k = Math.min(q, s.n); q -= k; quiver += k; L *= (s.n - k) / s.n; }
+        if (s.inHands) return;   // (a garment carried in the hands takes no room in the bag: toHands)
         if (i >= HOTBAR) { bagL += L; bagKg += stackKg(s); }
         else if (bagOK(s.id) && !onBody(s.id)) pocketL += L;
         else if (LEATHER_ON && s.id === POUCH) pocketsL = POCKETS_L + POUCH_L;
@@ -141,10 +144,34 @@ export class WeightInventory extends Inventory {
   // How many arrows the leather quiver holds (0 without one worn or in the hotbar, or with ?cuero=0), and how many more fit in it
   quiverCap() { if (!LEATHER_ON) return 0; if (this.equip.quiver?.id === QUIVER) return QUIVER_N; for (let i = 0; i < HOTBAR; i++) if (this.slots[i]?.id === QUIVER) return QUIVER_N; return 0; }
   quiverFree() { return Math.max(0, this.quiverCap() - this.use().quiver); }
-  // The hotbar slot of what the hands carry (a thing that goes in no bag), or -1
-  handsSlot() { for (let i = 0; i < HOTBAR; i++) { const s = this.slots[i]; if (s && ITEMS[s.id] && !bagOK(s.id)) return i; } return -1; }
+  // The slot of what the hands carry, or -1: in the hotbar, a thing that goes in no bag; past the bag's, a garment bought
+  // with no room for it (hands: toHands)
+  handsSlot() {
+    const S = this.slots;
+    for (let i = 0; i < HOTBAR; i++) { const s = S[i]; if (s && ITEMS[s.id] && !bagOK(s.id)) return i; }
+    for (let i = HOTBAR; i < S.length; i++) if (S[i]?.inHands && ITEMS[S[i].id]) return i;
+    return -1;
+  }
   // (the hands are free for one such thing: none in the hotbar, nothing big in the arms, no wheelbarrow, and a hole for it)
   handsFree() { return this.handsSlot() < 0 && !this.armsItem && !this.armsFull && this.slots.some((s, k) => k < HOTBAR && !s); }
+  // A garment with no room for it (the bag full and no hole in the hotbar: bought at a shop, ui/shop.js), carried folded in
+  // the hands as a piece of furniture is: its stack after the bag's (inHands: 1, saved; it takes none of the bag's litres or
+  // kg, use), held and selected; the hands busy until it is worn, moved into a hole that fits or put down (Q). Moved, it is
+  // an ordinary stack again (move); one worn from the hands leaves what it replaces in them (wear)
+  canHand(id) { return !!ITEMS[id]?.wear && !BULKY[id] && this.handsSlot() < 0 && !this.armsItem && !this.armsFull; }
+  toHands(id, extra) {
+    if (!this.canHand(id)) return false;
+    const S = this.slots;
+    let i = S.findIndex((s, k) => k >= HOTBAR && !s);
+    if (i < 0) { S.push(null); i = S.length - 1; }
+    S[i] = { id, n: 1, ...(extra || { color: ITEMS[id].dye }), inHands: 1 };
+    if (this.selected < HOTBAR) this.handSel = this.selected;
+    this.selected = i; this.bare = false;
+    this.changed();
+    return true;
+  }
+  // (out of the hands, the hotbar's slot it had again)
+  changed() { if (this.selected >= HOTBAR && !this.slots[this.selected]?.inHands) this.selected = this.handSel ?? 0; super.changed(); }
   why(text) { const now = performance.now(); if (now - this.saidAt > 1500) { this.saidAt = now; hud.toast(text); Audio.error(); } }
   // As Inventory.add, but by litres and kg: tools and weapons to the hotbar's holes first (they hang from the body); the
   // rest to the pockets' stacks, the backpack (its stacks, its holes, then at the end) and last the pockets' holes, as many
@@ -155,6 +182,7 @@ export class WeightInventory extends Inventory {
     if (!ITEMS[id] || BULKY[id] || !(n > 0)) return n;
     const max = ITEMS[id].stack, S = this.slots, bag = this.bag, start = n, eps = 1e-6;
     extra ||= ITEMS[id].wear ? { color: ITEMS[id].dye } : undefined;
+    if (extra?.inHands) { extra = { ...extra }; delete extra.inHands; }   // (in the hands only by toHands: picked up again, as any other)
     const fish = tracked(id) ? (extra = stamp(id, extra)) : null, whole = fish?.tr ? 1 : max;   // (as Inventory.add)
     if (!bagOK(id)) {
       if (!this.handsFree()) return n;
@@ -212,6 +240,7 @@ export class WeightInventory extends Inventory {
     if ((to >= HOTBAR && !bagOK(a.id)) || (from >= HOTBAR && b && !bagOK(b.id))) { this.why(t('carry.hands_only', { item: noun('item', !bagOK(a.id) ? a.id : b.id) })); return; }
     const was = [{ ...a }, b && { ...b }], before = { ...this.use() };
     super.move(from, to);
+    for (const i of [from, to]) if (S[i]?.inHands) delete S[i].inHands;   // (out of the hands, where it fits: an ordinary stack)
     const bad = this.fitsNow(before);
     if (!bad) return;
     S[from] = was[0]; S[to] = was[1]; this.changed();
@@ -229,18 +258,21 @@ export class WeightInventory extends Inventory {
   select(i, on = false) {
     const h = this.handsSlot();
     if (h >= 0 && (i + HOTBAR) % HOTBAR !== h) {
-      this.why(t('carry.hands_busy', { item: noun('item', this.slots[h].id) }));
+      this.why(this.busyText(h));
       if (this.selected !== h || this.bare) { this.selected = h; this.bare = false; this.changed(); }
       return;
     }
     super.select(i, on);
   }
-  hand() { const h = this.handsSlot(); if (h >= 0) { this.why(t('carry.hands_busy', { item: noun('item', this.slots[h].id) })); return; } super.hand(); }
+  hand() { const h = this.handsSlot(); if (h >= 0) { this.why(this.busyText(h)); return; } super.hand(); }
+  // (a lamp is placed or put down; a garment in the hands is worn, put in the bag or put down)
+  busyText(h) { const id = this.slots[h].id; return t(bagOK(id) ? 'carry.hands_busy_garment' : 'carry.hands_busy', { item: noun('item', id) }); }
   // Putting on a backpack (or any piece from a slot): what the list holds must fit in the new one (strict), and nothing
   // gets fuller than it was
   wear(i) {
     const bagBefore = this.equip.espalda?.id || null, before = { ...this.use() }, was = this.slots.map(s => (s ? { ...s } : null)), eq = { ...this.equip };
     if (!super.wear(i)) return false;
+    if (was[i]?.inHands && this.slots[i]) { this.slots[i].inHands = 1; this.selected = i; this.bare = false; this.changed(); }   // (worn from the hands: what it replaces stays in them; changed: use() may have been counted, by a window redrawn, with it in the bag)
     const strict = (this.equip.espalda?.id || null) !== bagBefore, bad = this.fitsNow(strict ? null : before, strict);
     if (!bad) return true;
     this.slots.length = 0; this.slots.push(...was); this.equip = eq; this.changed();
@@ -253,6 +285,8 @@ export class WeightInventory extends Inventory {
     let hands = this.armsSaved ? 1 : 0;
     for (let i = 0; i < S.length; i++) {
       const s = S[i];
+      if (s?.inHands && (i < HOTBAR || hands || this.armsSaved)) delete s.inHands;   // (one garment in the hands at most, and never with something else)
+      if (s?.inHands) { hands = 1; this.selected = i; this.bare = false; continue; }
       if (!s || !ITEMS[s.id] || bagOK(s.id)) continue;
       const j = hands ? -1 : i < HOTBAR ? i : S.findIndex((x, k) => k < HOTBAR && !x);
       if (j < 0) { out.push({ ...s }); S[i] = null; continue; }
@@ -273,16 +307,16 @@ export class WeightInventory extends Inventory {
     }
     if (!bag) {
       out.push(...pend);
-      for (let i = HOTBAR; i < S.length; i++) if (S[i]) { out.push(S[i]); S[i] = null; }
+      for (let i = HOTBAR; i < S.length; i++) if (S[i] && !S[i].inHands) { out.push(S[i]); S[i] = null; }
       this.kept = this.kept.filter(e => { if (e.i < 0 && ITEMS[e.s.id] && !LEGACY_ITEMS[e.s.id]) { out.push({ ...e.s }); return false; } return true; });   // (known, with nowhere to go)
     }
     else {
       S.push(...pend);
       let L = 0, K = 0;
-      for (let i = HOTBAR; i < S.length; i++) if (S[i] && ITEMS[S[i].id]) { const k = quivered(S[i]); L += k ? stackL(S[i]) * (S[i].n - k) / S[i].n : stackL(S[i]); K += stackKg(S[i]); }
+      for (let i = HOTBAR; i < S.length; i++) if (S[i] && ITEMS[S[i].id] && !S[i].inHands) { const k = quivered(S[i]); L += k ? stackL(S[i]) * (S[i].n - k) / S[i].n : stackL(S[i]); K += stackKg(S[i]); }
       for (let i = S.length - 1; i >= HOTBAR && (L > bag.L + eps || K > bag.kg + eps); i--) {
         const s = S[i];
-        if (!s || !ITEMS[s.id]) continue;
+        if (!s || !ITEMS[s.id] || s.inHands) continue;
         const u = stackL({ ...s, n: 1 }), w = stackKg(s) / s.n;
         const k = Math.min(s.n, Math.max(1, L > bag.L + eps && u > 0 ? Math.ceil((L - bag.L - eps) / u) : 0, K > bag.kg + eps && w > 0 ? Math.ceil((K - bag.kg - eps) / w) : 0));
         out.push({ ...s, n: k }); s.n -= k; L -= k * u; K -= k * w;
@@ -304,7 +338,8 @@ export class WeightInventory extends Inventory {
     return t('carry.empty_first', { item: noun('item', it.id) });
   }
   // The rows of the list: the slot of each stack after the hotbar (holes skipped)
-  listSlots() { const out = []; for (let i = HOTBAR; i < this.slots.length; i++) if (this.slots[i]) out.push(i); return out; }
+  // (a garment folded in the hands is past the hotbar too, but not in the backpack: toHands)
+  listSlots() { const out = []; for (let i = HOTBAR; i < this.slots.length; i++) if (this.slots[i] && !this.slots[i].inHands) out.push(i); return out; }
   toSave() {
     const S = this.slots, hot = Array.from({ length: HOTBAR }, (_, i) => (S[i] ? { ...S[i] } : null));
     const list = S.slice(HOTBAR).filter(Boolean).map(s => ({ ...s }));
@@ -362,6 +397,8 @@ export class Carry {
   handsBusy() { const g = this.game, p = g.player; return !!g.barrow?.pushing || (!!this.held && !p?.mount && !p?.boat); }
   // The id of what the hands carry in the hotbar (a thing that goes in no bag: WeightInventory.handsSlot), or null
   handsId() { const inv = this.game.inv, i = inv?.weight ? inv.handsSlot() : -1; return i >= 0 ? inv.slots[i].id : null; }
+  // (a lamp, a rug: slow and no running; a folded garment in the hands, neither)
+  handsBig() { const id = this.handsId(); return !!id && !bagOK(id); }
   // The parcel of a delivery (missions/parcel.js, the stranger's: strangerjob.js), in both hands with nothing else in them: PARCEL_BOX
   // or null. With a tool out, riding, rowing, swimming, sitting or lying it is put away. It is only seen: the hands are not
   // busy, so taking out a tool just works. Whose the job's is, looked at twice a second
@@ -427,12 +464,12 @@ export class Carry {
     const r = this.game.inv.load;
     const k = r <= 1 ? 1 : r <= HEAVY ? 1 - (1 - 0.6) * (r - 1) / (HEAVY - 1) : SLOWEST;
     const help = this.held && this.game.missions?.helpSlow?.(this.held);   // (the strongbox with the crew beside: missions.js)
-    return Math.max(FLOOR, k * (help || (this.held ? slowOf(this.held, this.cq) : this.handsId() ? HANDS_SLOW : 1))) * b;
+    return Math.max(FLOOR, k * (help || (this.held ? slowOf(this.held, this.cq) : this.handsBig() ? HANDS_SLOW : 1))) * b;
   }
   // No sprinting (the three speeds, entities.js GAIT): loaded past NO_RUN, something in the arms or the wheelbarrow
   noRun() {
     if (this.game.barrow?.pushing && this.survival) return true;
-    return !this.free() && (!!this.held || !!this.handsId() || this.game.inv.load > NO_RUN);
+    return !this.free() && (!!this.held || this.handsBig() || this.game.inv.load > NO_RUN);
   }
   // Not even jogging, only walking: pushing the wheelbarrow, or overloaded (past HEAVY). In the arms you can jog
   noJog() {
