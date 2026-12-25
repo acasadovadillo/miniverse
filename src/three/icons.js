@@ -257,8 +257,11 @@ export function dropModel(id) {
 // luego se dibujan, de uno en uno y solo en ratos libres de verdad, los de lo que se lleva (first) y los de toda la comida,
 // la bebida y los peces. draw: el que hace el icono y lo guarda (art/items.js, itemIcon). Nada se guarda en el navegador: en memoria
 // ocupan poco y así no se llena el almacenamiento, que comparte el sitio con otros juegos
+// still(): whether the player is standing still (game.js; none: always). Making this renderer is a second graphics context,
+// some 150-450 ms of the page on the Air: in the middle of a ride it was a jolt. So the steps that would make it wait till the
+// player stops (the bag's icons, when it is opened, are made then as always)
 let warmT = 0;
-export function prewarmIcons(first, draw) {
+export function prewarmIcons(first, draw, still = null) {
   if (typeof document === 'undefined') return;
   const run = ++warmT, later = f => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(() => f({ timeRemaining: () => 6, didTimeout: true }), 50));
   const food = Object.keys(ITEMS).filter(id => !ITEMS[id].bulky && modelKind(id) === 'food');   // (the big things of the weight inventory: never warmed, carry-items.js)
@@ -285,6 +288,7 @@ export function prewarmIcons(first, draw) {
   // sondeo fallaría y no se seguiría nunca)
   const compile = async () => {
     if (run !== warmT) return;
+    if (!R && still && !still()) { later(compile); return; }
     try {
       const own = R || setup(), { renderer, scene, camera } = own;
       scene.add(g);
@@ -298,6 +302,7 @@ export function prewarmIcons(first, draw) {
   // 3) Los iconos, de uno en uno por rato libre
   const step = deadline => {
     if (run !== warmT) return;
+    if (!R && still && !still()) { later(step); return; }
     const i = free(deadline) ? 0 : list.findIndex(id => mine.has(id));
     if (i >= 0 && list.length) { const [id] = list.splice(i, 1); if (!cache.has(id)) try { draw(id); } catch { /* (se hará cuando se pida) */ } }
     if (list.length) later(step);

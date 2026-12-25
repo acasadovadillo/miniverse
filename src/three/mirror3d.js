@@ -14,7 +14,7 @@
 // program twice a frame. What is read is then already as on the screen, and it is mixed in after the tone curve (MIRROR_MIX).
 // With the frames too slow it draws half as often, then not at all, and tries again later (pace). Nothing is made a frame.
 import * as THREE from 'three';
-import { GFX } from '../settings.js';
+import { GFX, MIRROR_PACE } from '../settings.js';
 import { WATER_Y } from '../world/planet.js';
 import { contactOn } from './contact3d.js';
 import { peopleOn } from './peoplelight.js';
@@ -134,7 +134,7 @@ export class Mirror {
   update(game, cave) {
     const v = this.v, q = LEVELS[GFX.mirror | 0], now = performance.now(), gap = this.last ? now - this.last : 0;
     this.last = now;
-    if (!q) { if (this.rt) this.dispose(); this.k = 0; this.step = 0; return; }
+    if (!q) { if (this.rt) this.dispose(); this.k = 0; this.step = 0; MIRROR_PACE.step = 0; return; }
     this.pace(gap);
     const out = cave || v.under || v.uwK > 0 || !game.world || v.shown !== game.world;   // (none at once; else it fades out)
     if (out || this.step > 1 || (game.indoors && !game.underGlass)) { this.want = null; this.seenAt = -1e9; }
@@ -168,6 +168,7 @@ export class Mirror {
     this.fast = this.avg < most / FAST ? this.fast + s : 0;
     if (this.slow > SLOW_S) { this.step++; this.slow = this.fast = 0; this.wait = this.wait0; this.wait0 = Math.min(WAIT_MAX, this.wait0 * 2); }
     else if (this.step && !this.wait && this.fast > FAST_S) { this.step--; this.fast = 0; }
+    MIRROR_PACE.step = this.step; MIRROR_PACE.wait = this.wait; MIRROR_PACE.fps = Math.round(SLOW * 1000 / most);   // (for Settings › Reflections: it says when it is left out, and under what rate)
   }
   // The level of the water most seen, by a grid of rays from the camera (moved a little each time, so that a small pond does not
   // slip through), the near and the grazing ones counting more (straight down, water mirrors next to nothing); null: none

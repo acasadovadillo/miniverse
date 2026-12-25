@@ -20,7 +20,8 @@ import { terrace, cragAt, CRAG } from './placed.js';
 const { w: GW, h: GH } = GRID, GC = Float64Array.from(GRID.c), WX = new Float64Array(4), WY = new Float64Array(4);
 const weights = (o, t) => { const u = 1 - t; o[0] = u * u * u / 6; o[1] = (3 * t * t * t - 6 * t * t + 4) / 6; o[2] = (3 * u * u * u - 6 * u * u + 4) / 6; o[3] = t * t * t / 6; };
 // (a polynomial in two: a row of terms for each power of x)
-const poly = ([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o], x, y) => a + y * (b + y * (c + y * (d + y * e))) + x * (f + y * (g + y * (h + y * i)) + x * (j + y * (k + y * l) + x * (m + y * n + x * o)));
+// (by index, not destructured: the pattern walks the array's iterator, an object made at each of the thousands of calls a chunk asks)
+const poly = (P, x, y) => P[0] + y * (P[1] + y * (P[2] + y * (P[3] + y * P[4]))) + x * (P[5] + y * (P[6] + y * (P[7] + y * P[8])) + x * (P[9] + y * (P[10] + y * P[11]) + x * (P[12] + y * P[13] + x * P[14])));
 export function realHeight(x, y) {
   const X = x / 1e5, Y = (y - 30) / 1e5, fx = Math.max(1, Math.min(GW - 2.001, poly(GRID.col, X, Y))), fy = Math.max(1, Math.min(GH - 2.001, poly(GRID.row, X, Y))), i = Math.floor(fx), j = Math.floor(fy);
   weights(WX, fx - i); weights(WY, fy - j);

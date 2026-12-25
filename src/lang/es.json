@@ -9583,5 +9583,9 @@
  "near.saddlebags": "alforjas",
  "near.saddlebags.g": "f",
  "near.saddlebags.plural": true,
- "near.vehicle_part": "{part} · {name}"
+ "near.vehicle_part": "{part} · {name}",
+ "gui.settings.row.refl_half": "Reflejos (agua: la mitad, por ir lento)",
+ "gui.settings.row.refl_slow": "Reflejos (agua: apagados por ir lento)",
+ "gui.settings.desc.refl_half": "Ahora el reflejo del agua se dibuja la mitad de veces: con él el juego iba por debajo de {fps} fps.",
+ "gui.settings.desc.refl_slow": "Ahora el reflejo del agua está apagado un rato porque el juego iba lento (por debajo de {fps} fps); vuelve solo cuando vuelva a ir fluido."
 }

@@ -551,7 +551,18 @@ export class Game {
     // (sin el 'NaN,NaN' que apuntaban las escaleras de las cuevas cuando subían al faro por error, hasta 2026-11-11)
     this.explored = new Set((save.explored || []).filter(k => typeof k !== 'string' || !k.includes('NaN')));
     // (los iconos de lo que se lleva y de la comida, en ratos libres: ver icons.js)
-    if (this.view3d !== NO_VIEW) prewarmIcons(() => this.inv.slots.filter(Boolean).map(s => s.id), itemIcon);
+    // (still: the player at the same spot, within half a metre, for 2 s, looked at only when a step is due: the icons' own
+    // graphics context is not made while moving)
+    if (this.view3d !== NO_VIEW) {
+      const calm = { x: NaN, y: NaN, t: 0 };
+      prewarmIcons(() => this.inv.slots.filter(Boolean).map(s => s.id), itemIcon, () => {
+        const p = this.player, now = performance.now();
+        if (!p) return true;
+        // (written as !(d <= 0.5) so the first look, with no anchor yet (NaN), counts as moving and sets it)
+        if (!(Math.hypot(p.x - calm.x, p.y - calm.y) <= 0.5)) { calm.x = p.x; calm.y = p.y; calm.t = now; }
+        return now - calm.t > 2000;
+      });
+    }
     this.wholeMap.forget(); this.wholeMap.wanted = !!save.mapAll;   // (its own of each player: /map show; on at the first sync, with who is op known)
     this.lastChunk = null;
     this.placeName = this.placeSub = '';

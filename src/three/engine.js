@@ -139,9 +139,12 @@ const ROOM_EVERY = 250;   // ms (see lightBoxes)
 // third of the frame's JavaScript in the village, most of it waiting on the graphics process. A program keeps what it was given last:
 // the same numbers are not sent to it again. Each program once, as it appears (draw; a look at the list each frame: some come as others go)
 const KEEP_ARRAYS = ['pointRooms', 'directionalShadowMatrix'], keptProgs = new WeakSet();
+// (only once the graphics card has made it: getUniforms on one still compiling waits for it there and then, so a program asked
+// ahead by gate or prepare, KHR_parallel_shader_compile, stalled this frame anyway, 50-250 ms on the Air while riding. One drawn
+// meanwhile sends its arrays as before; the next frame after it is ready keeps them)
 function keepArrays(renderer) {
   for (const p of renderer.info.programs || []) {
-    if (keptProgs.has(p)) continue;
+    if (keptProgs.has(p) || !ready(p)) continue;
     keptProgs.add(p);
     const map = p.getUniforms().map;
     for (const id of KEEP_ARRAYS) if (typeof map[id]?.setValue === 'function' && map[id].size) keepLast(map[id]);

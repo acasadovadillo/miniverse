@@ -224,26 +224,43 @@ function leg(body, legs, { x, y, z, up, low, r0, r1, r2, color, foot, footColor,
 // Juntar cada parte (cuerpo, cabeza, cola, patas) en una malla
 // (u.geos: the geometries the merge made, this model's own: disposeAnimal releases them. What was not merged, a group with
 // a single piece, keeps a shared one: the cached blobs, G.ball)
-function finish(root, u) {
+// key: what the model is made from (animalModel's arguments). The same ones always make the same pieces, so the merged
+// geometries of the first are shared by the next ones (MERGED): a deer or a boar walking into view while riding merged its
+// pieces again each time, some 40 ms and 15 MB on the Air. Counted (refs), and a few kept a while after the last goes (IDLE)
+function finish(root, u, key = null) {
   const before = new Set();
   root.traverse(o => { if (o.isMesh) before.add(o.geometry); });
-  mergeInto(u.body);
-  for (const k of ['head', 'tail', 'neck']) if (u[k]) mergeInto(u[k]);
-  if (u.ears) for (const E of u.ears) mergeInto(E.g);   // (a horse's ears, each on its own pivot: earOn)
-  for (const l of u.legs) { mergeInto(l.hip); mergeInto(l.knee); }
+  const C = key && MERGED.get(key), reuse = C ? { geos: C.geos, i: 0, miss: false } : null, made = [];
+  mergeInto(u.body, made, reuse);
+  for (const k of ['head', 'tail', 'neck']) if (u[k]) mergeInto(u[k], made, reuse);
+  if (u.ears) for (const E of u.ears) mergeInto(E.g, made, reuse);   // (a horse's ears, each on its own pivot: earOn)
+  for (const l of u.legs) { mergeInto(l.hip, made, reuse); mergeInto(l.knee, made, reuse); }
   u.geos = [];
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; if (!before.has(o.geometry)) u.geos.push(o.geometry); } });
+  if (key && !(reuse && (reuse.miss || reuse.i !== C.geos.length))) {
+    const E = C || { geos: made, refs: 0, idle: 0 };
+    if (!C) MERGED.set(key, E);
+    E.refs++; IDLE.delete(key);
+    u.shared = key; u.geos = u.geos.filter(g => !E.geos.includes(g));   // (what disposeAnimal frees: only what is this one's)
+  }
   root.userData = u;
   return root;
 }
+const MERGED = new Map(), IDLE = new Set(), IDLE_MAX = 12;
 // Release what is this model's own (actors.js, when it goes): the merged geometries and the horse's mud material. Never
-// the shared materials or geometries
+// the shared materials or geometries (the merged ones it shares, once the last that uses them goes and a few more have)
 export function disposeAnimal(root) {
   const u = root?.userData;
   if (!u?.geos) return;
   for (const g of u.geos) g.dispose();
   u.geos = [];
   u.dirtMat?.dispose(); u.dirtMat = null;
+  const E = u.shared && MERGED.get(u.shared);
+  if (E && --E.refs <= 0) {
+    IDLE.delete(u.shared); IDLE.add(u.shared);
+    for (const k of IDLE) { if (IDLE.size <= IDLE_MAX) break; const old = MERGED.get(k); IDLE.delete(k); if (old && old.refs <= 0) { MERGED.delete(k); for (const g of old.geos) g.dispose(); } }
+  }
+  u.shared = null;
 }
 const TROT = [0, Math.PI, Math.PI, 0];   // patas: delante izquierda y detrás derecha a la vez, y al revés
 
@@ -258,7 +275,7 @@ export function animalModel(type, breed, bags, fill = 1, shod = false, race = ''
   if (B) B({ root, body, legs, u, cb, cd, cl, k: 'a2:' + k, breed, bags, legend });
   if (u.head && SMALL_HEAD[type]) u.head.scale.setScalar(SMALL_HEAD[type]);
   if (u.rig) settleNeck(u);
-  return finish(root, u);
+  return finish(root, u, `${k}|${bags ? 1 : 0}`);
 }
 
 const BUILD = {

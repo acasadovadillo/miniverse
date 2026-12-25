@@ -951,7 +951,10 @@ export class Overworld {
       if (this.wrapped.size > 80) this.wrapped.delete(this.wrapped.keys().next().value);
       return data;
     }
-    const key = `${cx},${cy}`, d = this.delta(cx, cy), bucket = Math.floor(this.clock / 5);
+    // (what changes with time, a fire that goes out, a lamp's oil, a cold oven, is looked at again every 5 s of game time; each
+    // chunk at its own moment of those 5 s: all at once, the hundred or so chunks the game asks for were merged again in the
+    // same frame, a jolt of some 70 ms every 5 s on the Air)
+    const key = `${cx},${cy}`, d = this.delta(cx, cy), bucket = Math.floor(this.clock / 5 + (cx * 0.6180339 + cy * 0.4142136) % 1);
     const m = this.merged.get(key);
     // (al acertar, la clave pasa al final: la caché echa lo que menos se ha usado, no lo primero que entró)
     if (m && m.v === (d?.v ?? -1) && m.bucket === bucket) { this.merged.delete(key); this.merged.set(key, m); return m.data; }
