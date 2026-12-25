@@ -9,8 +9,10 @@
 // goes high behind it, CAM, and comes back as it was), and it drives the whole way there (the user, 2026-12-24: route), out
 // of the streets at a walk, along the roads at a trot (on the open road sped up, the clock as fast alone: drive, hint), through
 // the streets of the hamlets on the way, and into the other's, where it pulls in at its stop and you step down by its door
-// (arriveHere). It stops for anybody, any animal or vehicle in its way, the coachman calls out and people step off the road
-// (scan, makeWay). Getting up (Space, E or the touch jump) skips the rest: dark, and there. With no roads known (only the
+// (arriveHere). Its whole way is worked out a moment after you sit, the coach still at its stop (plan); it goes over the bridges
+// and through the fords (way) and round what is built on a road where it cannot pass beside it (detour). On the open road the
+// world ahead is asked for before it gets there, and the speed-up waits while it is still being made (ahead). It stops for
+// anybody, any animal or vehicle in its way, the coachman calls out and people step off the road (scan, makeWay). Getting up (Space, E or the touch jump) skips the rest: dark, and there. With no roads known (only the
 // Earth's are) or nothing to go by, as before: off along the street and the road for DRIVE seconds, then dark, and there.
 // Without a stop where it fits, as before: dark, and there.
 // Cosmetic and local: nothing of it is saved in the world or sent. In a shared game the trip is in the dark, as
@@ -82,6 +84,13 @@ const STEP_M = 3;                     // m between two points of its way along a
 const LOOP_TURN = 2.2, LOOP_R = 7, APPROACH = 6, CLEAR_M = 3.5, CLEAR_NEAR = 160, CLEAR_FALL = [0.35, 0.7, 1, 1, 0.7, 0.35];   // rad: a turn sharper than this is made round a loop beside the way, m round;
                                       // m straight in along a hamlet's street to the stop it pulls in at (arrival); m it may
                                       // keep off the middle of a road to pass what is built at its side (clear)
+const PLAN_S = 0.6;                   // s sat before its whole way is worked out (plan)
+const AHEAD_S = 0.4, AHEAD_M = 64;    // s between two pieces of the world asked for ahead of it on the open road, and m on (ahead)
+const RETRACE_M = 1.5;                // m: a road that goes out and back to within this of where it turned is cut short there (loops)
+// What clear cannot pass (a house's corner on the road, the user's build by it): round it on the ground's tiles (detour), from
+// DETOUR_PAD m before to as far past, stretches nearer than DETOUR_JOIN m taken as one, searched in a box DETOUR_BOX m round
+// them and at most DETOUR_MAX tiles a side
+const DETOUR_PAD = 6, DETOUR_JOIN = 12, DETOUR_BOX = 14, DETOUR_MAX = 160, WIDE = 0.6;
 // Nobody is driven through (the user: it went through people standing on the road): every SCAN_S s it looks LOOK_M along its
 // way at its pace (more as fast as it goes) for anybody, any animal or vehicle in it: it pulls up (BRAKE m/s²) GAP_M short of
 // them, the coachman calls out (every CALL_S s while held up) and the neighbours step off the road (makeWay, carreact.js coachStep).
@@ -356,6 +365,19 @@ export class Coach {
     if (d && (d.floor?.[k] || d.roof?.[k] || d.crops?.[k] || d.trees?.[k] || (d.tilled && d.tilled[k] !== undefined))) return true;
     return inBounds(x, y) && (solid(w, tx, ty) || !!this.game.lots?.lotAt?.(tx, ty));
   }
+  // Driving by: what it cannot go over. What the neighbours go round (walkways.js solid), deep water and water in what a player
+  // dug; a bridge's deck, and a ford's shallow water where a road crosses a brook with no bridge, it drives over (the user,
+  // 2026-12-25: it stopped at every bridge and ford)
+  // By the tile (its middle), so that the way worked out (route) and what it looks at as it goes (scan) say the same; while a
+  // way is worked out, each tile is looked at once (wayMemo)
+  way(x, y) {
+    const tx = Math.floor(x), ty = Math.floor(y), M = this.wayMemo, k = M ? tx * 67108864 + ty : 0;
+    if (M) { const v = M.get(k); if (v !== undefined) return v; }
+    const w = this.world, cx = tx + 0.5, cy = ty + 0.5, wt = w.water?.(cx, cy);
+    const v = wt && (w.deckAt?.(cx, cy) ?? null) === null && (wt !== 'shallow' || (w.digH?.(tx, ty) ?? null) !== null) ? true : solid(w, tx, ty);
+    if (M) M.set(k, v);
+    return v;
+  }
   // The village's stop: beside the street (south of the plaza), parallel to it, the first of a few places where it fits.
   // Looked for again every 20 s (something may have been built there), or null
   villageStop() {
@@ -422,10 +444,9 @@ export class Coach {
     const g = this.game, p = g.player, w = this.world, from = go.from;
     if (!from || !p || g.scene !== w || !g.view3d?.fx?.group || g.live?.joined) return false;
     if (Math.hypot(dxOf(from.x, p.x), from.y - p.y) > SHOW_R) return false;
-    // (all the way there by the roads when there is one, route; if not, as before: off along the road, and then dark)
-    let R = null;
-    if (go.to) try { R = this.route(from, go.to); } catch (e) { reportFault(e, 'Coach.route'); R = null; }
-    const path = R ? R.line : this.pathFrom(from);
+    // (all the way there by the roads when there is one, route: worked out a moment after you sit, plan; until then, and if
+    // there is none, as before: off along the road, and then dark)
+    const path = this.pathFrom(from), roads = this.world?.gen?.roads;
     if (!path) return false;
     if (p.pose) g.rest?.stand?.(false);
     const c = this.coachAt(from);
@@ -433,10 +454,10 @@ export class Coach {
     Object.assign(c, { path, s: 0, v: 0, driving: true, until: 0 });
     this.ensureModel(c);
     const cam = { view: CAM.view, dist: CAM.dist, pitch: CAM.pitch, first: CAM.first, look: CAM.look };
-    const to = R ? R.to : go.to || null, door = R ? this.doorOf(R.park) : to ? this.doorOf(to) : [x, y, 0, 1];
+    const to = go.to || null, door = to ? this.doorOf(to) : [x, y, 0, 1];
     const pose = { kind: 'sit', yaw: c.yaw, h: 0, min: Infinity, coach: true };
-    const W = R ? Math.max(1, Math.min(WARP_MAX, R.road / (VMAX * WARP_S))) : 1;
-    this.trip = { c, to, door, cam, pose, p0: p, t: 0, ending: false, full: !!R, park: R?.park || null, turned: !!R?.turned, streets: R?.streets || null, slow: R?.slow || null, W, warp: 1, block: Infinity, busy: false, scanT: 0, callT: -1e9, stuck: 0, shifted: 0, bodyS: 0, camYaw: 0, userT: -1e9, told: false };
+    const plan = to && roads?.trip && roads.baked ? { from, to } : null;
+    this.trip = { c, to, door, cam, pose, p0: p, t: 0, ending: false, plan, full: false, park: null, turned: false, streets: null, slow: null, W: 1, warp: 1, aheadT: 0, block: Infinity, busy: false, scanT: 0, callT: -1e9, stuck: 0, shifted: 0, bodyS: 0, camYaw: 0, userT: -1e9, told: false };
     CAM.first = false; CAM.view = 'high'; CAM.dist = CAM_TRIP.dist; CAM.pitch = CAM_TRIP.pitch; CAM.look = 0;
     CAM.yaw = Math.atan2(-Math.sin(c.yaw), -Math.cos(c.yaw));
     this.trip.camYaw = CAM.yaw;
@@ -446,6 +467,18 @@ export class Coach {
     Audio.door?.();
     hud.toast?.(t('coach.boarded'), 'good');
     return true;
+  }
+  // (drive) The whole way there (route), worked out once you are sat, before it moves: a moment's work, with the coach still at
+  // its stop, not while it goes. None: as before (pathFrom)
+  plan(T) {
+    const P = T.plan;
+    T.plan = null;
+    let R = null;
+    try { R = this.route(P.from, P.to); } catch (e) { reportFault(e, 'Coach.route'); R = null; }
+    if (!R || this.trip !== T) return;
+    const c = T.c;
+    c.path = R.line; c.s = 0; c.v = 0;
+    Object.assign(T, { to: R.to, door: this.doorOf(R.park), full: true, park: R.park, turned: !!R.turned, streets: R.streets, slow: R.slow, W: Math.max(1, Math.min(WARP_MAX, R.road / (VMAX * WARP_S))) });
   }
   // The way it drives from a stop, as a line ({ pts, at, n, len }: travel.js along): from the village's, back onto the street,
   // down it and out along the road; from a hamlet's, along its street and out along its road. Cut short before anything
@@ -475,7 +508,7 @@ export class Coach {
     for (let s = 2; s < line.len; s += 0.5) {
       along(line, s, this.tmp);
       const { x, y, ux, uy } = this.tmp;
-      if (this.blocked(x, y, false) || this.blocked(x - uy * 0.6, y + ux * 0.6, false) || this.blocked(x + uy * 0.6, y - ux * 0.6, false)) { line.len = Math.max(0, s - COACH.FRONT - 0.5); break; }
+      if (this.way(x, y) || this.way(x - uy * 0.6, y + ux * 0.6) || this.way(x + uy * 0.6, y - ux * 0.6)) { line.len = Math.max(0, s - COACH.FRONT - 0.5); break; }
     }
     return line.len >= 0 ? line : null;
   }
@@ -508,6 +541,10 @@ export class Coach {
   // park, road (m of it on the roads), slow ([from, to] m along it at its own pace) } or null: no roads known here (only the
   // Earth's are), no stop at either end, or something in the way in a street (then as before)
   route(from, to) {
+    this.wayMemo = new Map();
+    try { return this.routeOf(from, to); } finally { this.wayMemo = null; }
+  }
+  routeOf(from, to) {
     const R = this.world?.gen?.roads;
     this.whyNot = null;
     if (!R?.trip || !R.baked || !from || !to || from.key === to.key) return null;
@@ -553,16 +590,13 @@ export class Coach {
     const b0 = pts.findIndex(q => q.road), b1 = pts.length - 1 - [...pts].reverse().findIndex(q => q.road);
     soften(pts, Math.max(1, b0), b1 + 1);
     this.clear(pts, Math.max(1, b0), b1 + 1);
+    // (round what is still in its way, anywhere on it: detour, which looks along the whole way, its width (what scan looks at as
+    // it goes, and more): one that would stop is not taken. The stretches it puts in are of the streets, pinned)
+    if (!this.detour(pts)) return null;
     const line = lineOf(pts), sAt = i => line.at[Math.max(0, Math.min(line.n - 1, i))];
-    // (in the streets: nothing built in their way, as pathFrom looks; past them it looks as it goes, scan)
-    const s0 = sAt(b0), s1 = sAt(b1);
-    for (const [u, v] of [[0, s0 + 12], [s1 - 12, line.len]]) for (let k = Math.max(2, u); k < Math.min(line.len - 0.5, v); k += 0.5) {
-      along(line, k, this.tmp);
-      const { x, y, ux, uy } = this.tmp, wide = k < s0 || k > s1;   // (in the streets, its width; on the road, its middle)
-      if (this.blocked(x, y, false) || (wide && (this.blocked(x - uy * 0.6, y + ux * 0.6, false) || this.blocked(x + uy * 0.6, y - ux * 0.6, false)))) return this.why('blocked', [x, y]);
-    }
+    const B0 = pts.findIndex(q => q.road), B1 = pts.length - 1 - [...pts].reverse().findIndex(q => q.road), s0 = sAt(B0), s1 = sAt(B1);
     const slow = [[0, s0 + SLOW_M[0]], [s1 - SLOW_M[1], line.len]];
-    for (let i = b0; i <= b1; i++) if (pts[i].pin) { const a = line.at[i] - SLOW_M[2], b = line.at[i] + SLOW_M[2], q = slow[slow.length - 1]; if (slow.length > 2 && a <= q[1]) q[1] = b; else slow.push([a, b]); }
+    for (let i = B0; i <= B1; i++) if (pts[i].pin) { const a = line.at[i] - SLOW_M[2], b = line.at[i] + SLOW_M[2], q = slow[slow.length - 1]; if (slow.length > 2 && a <= q[1]) q[1] = b; else slow.push([a, b]); }
     // (its streets, the ends' and those of the hamlets it goes through: at a walk)
     // (by where they are: within a hamlet's ground, its own, the other end's, or one of those its roads go through, a road that
     // runs down its street too)
@@ -571,7 +605,7 @@ export class Coach {
       const q = id && this.game.places?.poiOf?.(id), L = q?.kind === 'aldea' && this.game.places.planOf?.(q), b = L?.box;
       if (b && Number.isFinite(b[0])) boxes.push([b[0] - 3, b[1] - 3, b[2] + 3, b[3] + 3]);
     }
-    for (let i = b0; i <= b1; i++) {
+    for (let i = B0; i <= B1; i++) {
       const q = pts[i];
       if (!q.pin && !boxes.some(b => q[0] > b[0] && q[0] < b[2] && q[1] > b[1] && q[1] < b[3])) continue;
       const a = line.at[i] - 4, z = streets[streets.length - 1];
@@ -612,7 +646,7 @@ export class Coach {
       const l = Math.hypot(w[0] - q[0], w[1] - q[1]);
       if (l > 0.01) for (let k = 0; k <= l; k += 0.5) {
         const x = q[0] + (w[0] - q[0]) * k / l, y = q[1] + (w[1] - q[1]) * k / l;
-        if (this.blocked(x, y, false)) return this.why('built in', [x, y]);
+        if (this.way(x, y)) return this.why('built in', [x, y]);
         if (L.props) for (const o of L.props) if (Math.hypot(o.x - x, o.y - y) < COACH.HALF + 0.4) return this.why('prop in', [x, y, o.m]);
       }
       q = w;
@@ -623,7 +657,7 @@ export class Coach {
   // village's south one, closer than a coach is wide): a point that is not, moved off to the side, up to CLEAR_M, the points
   // either side of it half as much. One that cannot be is left: it stops at it as it goes (scan)
   clear(pts, i0, i1) {
-    const H = COACH.HALF + 0.25, free = (x, y, ux, uy) => !this.blocked(x, y, false) && !this.blocked(x + uy * H, y - ux * H, false) && !this.blocked(x - uy * H, y + ux * H, false);
+    const H = COACH.HALF + 0.25, free = (x, y, ux, uy) => !this.way(x, y) && !this.way(x + uy * H, y - ux * H) && !this.way(x - uy * H, y + ux * H);
     // (only near its ends and the hamlets it goes through: out in the country nothing is built by a road but what a player put
     // there, and that it stops at)
     const near = [], add = (a, b) => near.push([a, b]);
@@ -655,6 +689,89 @@ export class Coach {
       if (!moved) break;
     }
   }
+  // (route) Round what clear could not take it past: each stretch of its way whose width is not clear (WIDE either side of its
+  // middle), from DETOUR_PAD m before it to as far past, searched again on the ground's tiles (a tile it may go over is clear,
+  // and the eight round it: its whole width), the corners of what is found cut where it can see along, and put in its place (of
+  // the streets: pinned, at a walk). false: no way round one (why)
+  detour(pts) {
+    const bad = (x, y, ux, uy) => this.way(x, y) || this.way(x - uy * WIDE, y + ux * WIDE) || this.way(x + uy * WIDE, y - ux * WIDE);
+    let i0 = 0;   // (where it looks on from: the way before it is clear already)
+    for (let guard = 0; guard < 12; guard++) {
+      const S = [0];
+      for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      // (the first stretch that is not clear: [sa, sb] m along, the ones close after it with it)
+      let sa = -1, sb = -1;
+      for (let i = i0; i + 1 < pts.length; i++) {
+        if (sb >= 0 && S[i] > sb + DETOUR_JOIN) break;
+        const a = pts[i], b = pts[i + 1], l = S[i + 1] - S[i];
+        if (l < 0.01) continue;
+        const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+        for (let k = 0; k <= l; k += 0.5) {
+          if (S[i] + k < 2 || !bad(a[0] + ux * k, a[1] + uy * k, ux, uy)) continue;
+          if (sa < 0) sa = S[i] + k;
+          sb = S[i] + k;
+        }
+      }
+      if (sa < 0) return true;
+      let ia = 0, ib = pts.length - 1;
+      for (let i = 0; i < pts.length; i++) { if (S[i] <= sa - DETOUR_PAD) ia = i; if (S[i] >= sb + DETOUR_PAD) { ib = i; break; } }
+      const way = this.search(pts, ia, ib);
+      if (!way) return !!this.why('detour', [+pts[ia][0].toFixed(1), +pts[ia][1].toFixed(1), Math.round(sa), Math.round(sb)]);
+      for (const q of way) { q.road = true; q.pin = true; }
+      pts.splice(ia + 1, ib - ia - 1, ...densify(way, pts[ia]).slice(0, -1));
+      i0 = ia;
+    }
+    return !!this.why('detour', ['many']);
+  }
+  // (detour) A way on the ground's tiles from pts[ia] to pts[ib] (A*, eight ways, in a box round the points between, its whole
+  // width clear: the tile and the eight round it), its corners cut where it can see along: the points after pts[ia] up to pts[ib]
+  // itself, or null
+  search(pts, ia, ib) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = ia; i <= ib; i++) { const q = pts[i]; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+    x0 = Math.floor(x0 - DETOUR_BOX); y0 = Math.floor(y0 - DETOUR_BOX); x1 = Math.floor(x1 + DETOUR_BOX); y1 = Math.floor(y1 + DETOUR_BOX);
+    const W = x1 - x0 + 1, H = y1 - y0 + 1;
+    if (W > DETOUR_MAX || H > DETOUR_MAX) return null;
+    const N = W * H, hit = new Int8Array(N).fill(-1), ok = new Int8Array(N).fill(-1);
+    const wayT = (i, j) => { if (i < 0 || j < 0 || i >= W || j >= H) return true; const k = j * W + i; if (hit[k] < 0) hit[k] = this.way(x0 + i + 0.5, y0 + j + 0.5) ? 1 : 0; return hit[k] === 1; };
+    const free = (i, j) => { if (i < 0 || j < 0 || i >= W || j >= H) return false; const k = j * W + i; if (ok[k] < 0) { let f = 1; for (let b = -1; b <= 1 && f; b++) for (let a = -1; a <= 1; a++) if (wayT(i + a, j + b)) { f = 0; break; } ok[k] = f; } return ok[k] === 1; };
+    const A = pts[ia], Z = pts[ib], si = Math.floor(A[0]) - x0, sj = Math.floor(A[1]) - y0, zi = Math.floor(Z[0]) - x0, zj = Math.floor(Z[1]) - y0;
+    if (!free(zi, zj) && wayT(zi, zj)) return null;
+    const g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = new Heap();
+    const h = (i, j) => { const dx = Math.abs(i - zi), dy = Math.abs(j - zj); return Math.max(dx, dy) + 0.4142 * Math.min(dx, dy); };
+    const s = sj * W + si, z = zj * W + zi;
+    g[s] = 0; heap.push(s, h(si, sj));
+    let found = false;
+    while (heap.n) {
+      const k = heap.pop();
+      if (done[k]) continue;
+      done[k] = 1;
+      if (k === z) { found = true; break; }
+      const i = k % W, j = (k - i) / W;
+      for (let d = 0; d < 8; d++) {
+        const di = DIR8[d * 2], dj = DIR8[d * 2 + 1], ni = i + di, nj = j + dj, nk = nj * W + ni;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= H || done[nk]) continue;
+        if (nk !== z && !free(ni, nj)) continue;
+        if (di && dj && (!free(i + di, j) || !free(i, j + dj))) continue;
+        const ng = g[k] + (di && dj ? 1.4142 : 1);
+        if (ng < g[nk]) { g[nk] = ng; from[nk] = k; heap.push(nk, ng + h(ni, nj)); }
+      }
+    }
+    if (!found) return null;
+    const cells = [];
+    for (let k = from[z]; k >= 0 && k !== s; k = from[k]) cells.push([x0 + (k % W) + 0.5, y0 + Math.floor(k / W) + 0.5]);
+    cells.reverse();
+    const list = [[A[0], A[1]], ...cells, [Z[0], Z[1]]], out = [];
+    // (its corners cut: from each point on to the farthest it sees along clear tiles)
+    const sees = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0.5; t < l; t += 0.5) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l; if (!free(Math.floor(x) - x0, Math.floor(y) - y0)) return false; } return true; };
+    for (let a = 0; a < list.length - 1;) {
+      let b = a + 1;
+      while (b + 1 < list.length && sees(list[a], list[b + 1])) b++;
+      out.push(b === list.length - 1 ? Z : list[b]);
+      a = b;
+    }
+    return out;
+  }
   // (route) Where its way turns right back (more than LOOP_TURN, between i0 and i1), a loop out beside it instead, LOOP_R m round
   // (or less), on ground it can go over; false: none fits
   loops(pts, i0, i1) {
@@ -665,14 +782,19 @@ export class Coach {
       if (la < 0.05 || lc < 0.05) continue;
       ax /= la; ay /= la; cx /= lc; cy /= lc;
       if (ax * cx + ay * cy > Math.cos(LOOP_TURN)) continue;
+      // (a road that goes a little way out and comes back the same way, as into a node and out of it again: that bit left out;
+      // on the roads only, never the coach's own way out of its street)
+      let m = 0;
+      while (i - m - 1 >= i0 && i + m + 1 < i1 && pts[i - m - 1].road && pts[i + m + 1].road && Math.hypot(pts[i - m - 1][0] - pts[i + m + 1][0], pts[i - m - 1][1] - pts[i + m + 1][1]) < RETRACE_M) m++;
+      if (m > 0 && i - m > i0) { pts.splice(i - m + 1, 2 * m); i1 -= 2 * m; i = Math.max(i0, i - m - 1); continue; }
       let loop = null;
-      for (const r of [LOOP_R, LOOP_R * 0.7]) for (const sd of [1, -1]) {
+      for (const r of [LOOP_R, LOOP_R * 0.7, LOOP_R * 0.55]) for (const sd of [1, -1]) {
         if (loop) break;
         // (a drop shape: on out, round, and back in to where it turned; its middle r * 1.5 out)
         const ox = b[0] + ax * r * 1.5, oy = b[1] + ay * r * 1.5, L = [], a0 = Math.atan2(-ax, -ay);
         for (let k = 1; k <= 9; k++) {
           const th = a0 + sd * (0.7 + (2 * Math.PI - 1.4) * (k - 1) / 8), x = ox + Math.sin(th) * r, y = oy + Math.cos(th) * r;
-          if (this.blocked(x, y, false) || this.blocked(x + (x - ox) / r * 1.2, y + (y - oy) / r * 1.2, false)) { L.length = 0; break; }
+          if (this.way(x, y) || this.way(x + (x - ox) / r * 1.2, y + (y - oy) / r * 1.2)) { L.length = 0; break; }
           const q = [x, y]; q.road = true; L.push(q);
         }
         if (L.length) loop = L;
@@ -729,7 +851,7 @@ export class Coach {
       const l = Math.hypot(w[0] - q[0], w[1] - q[1]);
       if (l > 0.01) for (let k = 0; k <= l; k += 0.5) {
         const x = q[0] + (w[0] - q[0]) * k / l, y = q[1] + (w[1] - q[1]) * k / l;
-        if (this.blocked(x, y, false)) return this.why('built', [x, y]);
+        if (this.way(x, y)) return this.why('built', [x, y]);
         if (L.props) for (const o of L.props) if (Math.hypot(o.x - x, o.y - y) < COACH.HALF + 0.4) return this.why('prop', [x, y, o.m]);
       }
       q = w;
@@ -744,15 +866,21 @@ export class Coach {
     if (g.scene !== this.world || (!T.ending && Math.hypot(dxOf(p.x, c.seatX ?? p.x), p.y - (c.seatY ?? p.y)) > 3)) { this.drop(); return; }
     if (!T.ending && p.pose !== T.pose) { this.finish(T); return; }
     T.t += dt;
+    if (T.plan && T.t >= PLAN_S) this.plan(T);
     const left = c.path.len - c.s;
     // (what is in its way, every SCAN_S s: scan; the warp, where it may and nothing is near)
     if ((T.scanT -= dt) <= 0 && !T.ending) { T.scanT = SCAN_S; try { this.scan(T); } catch (e) { reportFault(e, 'Coach.scan'); T.block = Infinity; } }
-    const wantW = T.full && !T.busy && !T.ending && !within(T.slow, c.s, 0) ? T.W : 1;
+    // (and while what is ahead is still being made, World3D.behind, at its own pace: the ground is never driven onto unmade.
+    // What it will come to is asked for ahead of it, a piece of the world every AHEAD_S s, AHEAD_M on: ahead)
+    const lag = !!g.view3d?.world?.behind;
+    const wantW = T.full && !T.busy && !T.ending && !lag && !within(T.slow, c.s, 0) ? T.W : 1;
+    if (T.full && T.warp > 1.05 && (T.aheadT -= dt) <= 0) { T.aheadT = AHEAD_S; this.ahead(c); }
     T.warp += Math.sign(wantW - T.warp) * Math.min(Math.abs(wantW - T.warp), WARP_EASE * dt * Math.max(1, T.warp));
     // (its pace: the trot, by the warp; never past where it pulls up for what is in its way, nor its end)
     let want = Math.min(VMAX * T.warp, Math.max(0.6, Math.sqrt(Math.max(0, 2 * 1.2 * left))));
     if (T.streets && within(T.streets, c.s, STREET_IN)) want = Math.min(want, STREET_V);   // (through the streets, at a walk)
     if (T.block < Infinity) want = Math.min(want, Math.sqrt(2 * BRAKE * Math.max(0, T.block - c.s)));
+    if (T.plan) want = 0;   // (still at its stop while its way is worked out)
     c.v = want > c.v ? Math.min(want, c.v + ACC * Math.max(1, T.warp) * dt) : Math.max(want, c.v - Math.max(BRAKE, (c.v - want) * 2) * dt);
     if (left <= 0.02 || (T.block < Infinity && T.block - c.s < 0.05)) c.v = Math.min(c.v, 0);
     const ds = Math.max(0, Math.min(c.v * dt, left, T.block - c.s));
@@ -776,6 +904,14 @@ export class Coach {
       if (T.stuck > STUCK_S) { hud.toast?.(t('coach.blocked')); this.finish(T); return; }
       if (T.full ? left <= 0.05 && c.v <= 0.01 && T.t > 2 : T.t >= DRIVE || (left <= 0.05 && T.t > 2)) T.full ? this.arriveHere(T) : this.finish(T);
     }
+  }
+  // (drive) The pieces of the world it will come to, on its way AHEAD_M on: asked for now (scenes.js contentFor: what the ground
+  // and what is on it are made from), so that they are ready by the time it is there
+  ahead(c) {
+    const w = this.world;
+    if (!w?.contentFor) return;
+    along(c.path, Math.min(c.path.len, c.s + AHEAD_M), this.tmp);
+    try { w.contentFor(Math.floor(wrapX(this.tmp.x) / CHUNK), Math.floor(this.tmp.y / CHUNK)); } catch (e) { reportFault(e, 'Coach.ahead'); }
   }
   // What is in its way now, along it ahead (SAMPLE: the points its nose will go through, LOOK_M on and more as fast as it goes):
   // the people of every system (the neighbours, the children, the hamlets', the travellers, the other players), the animals and
@@ -825,7 +961,7 @@ export class Coach {
     for (let k = 0; k < n && SAMPLE[k * 3 + 2] < COACH.FRONT + 14; k++) {
       const o = SAMPLE[k * 3 + 2];
       if (o < COACH.FRONT) continue;
-      if (this.blocked(SAMPLE[k * 3], SAMPLE[k * 3 + 1], false)) { const at = c.s + o - COACH.FRONT - GAP_M; if (at < block) { block = at; who = null; } break; }
+      if (this.way(SAMPLE[k * 3], SAMPLE[k * 3 + 1])) { const at = c.s + o - COACH.FRONT - GAP_M; if (at < block) { block = at; who = null; } break; }
     }
     T.block = block; T.busy = busy || block < Infinity; T.who = who;
     // (held up by somebody near: the coachman calls out)
@@ -1090,9 +1226,14 @@ export class Coach {
     if (!T || T.ending) return '';
     // (the key in the player's language, or as they moved it: hud.js hint; on a touch screen, no key: the jump button gets up.
     // With the road sped up, how much: the clock goes as fast, alone; a shared game's or a stopped one's, only the view)
-    const k = T.warp > 1.2 ? Math.round(T.warp) : 0, text = k > 1 ? t(this.timed() ? 'coach.skip_fast' : 'coach.skip_fast_view', { k }) : t('coach.skip');
-    const H = (this.hintO ||= { text: '', key: '' });
-    H.text = text; H.key = typeof document !== 'undefined' && document.body?.classList.contains('mobile') ? '' : t('key.space');
+    // (made again only when what it says changes: not a new text each frame)
+    const k = T.warp > 1.2 ? Math.round(T.warp) : 0, timed = k > 1 && this.timed(), mob = typeof document !== 'undefined' && !!document.body?.classList.contains('mobile');
+    const H = (this.hintO ||= { text: '', key: '', k: -1, timed: false, mob: null });
+    if (H.k !== k || H.timed !== timed || H.mob !== mob) {
+      H.k = k; H.timed = timed; H.mob = mob;
+      H.text = k > 1 ? t(timed ? 'coach.skip_fast' : 'coach.skip_fast_view', { k }) : t('coach.skip');
+      H.key = mob ? '' : t('key.space');
+    }
     return H;
   }
   // A game saved during a drive is saved where it was going, the camera as it was
@@ -1145,6 +1286,29 @@ function soften(pts, i0, i1) {
       if (!q.pin) { q[0] = x * 0.5 + (px + pts[i + 1][0]) * 0.25; q[1] = y * 0.5 + (py + pts[i + 1][1]) * 0.25; }
       px = x; py = y;
     }
+  }
+}
+// (detour) The eight ways from a tile, and the open list of its search: the least first
+const DIR8 = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, 1, -1, -1, 1, -1, -1];
+class Heap {
+  constructor() { this.k = []; this.v = []; this.n = 0; }
+  push(k, v) {
+    let i = this.n++;
+    while (i > 0) { const p = (i - 1) >> 1; if (this.v[p] <= v) break; this.k[i] = this.k[p]; this.v[i] = this.v[p]; i = p; }
+    this.k[i] = k; this.v[i] = v;
+  }
+  pop() {
+    const top = this.k[0], k = this.k[--this.n], v = this.v[this.n];
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= this.n) break;
+      if (c + 1 < this.n && this.v[c + 1] < this.v[c]) c++;
+      if (this.v[c] >= v) break;
+      this.k[i] = this.k[c]; this.v[i] = this.v[c]; i = c;
+    }
+    this.k[i] = k; this.v[i] = v;
+    return top;
   }
 }
 // A line through points [[x, y]…], as travel.js along wants it
