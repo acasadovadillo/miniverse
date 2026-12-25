@@ -181,10 +181,11 @@ function initKeys(box) {
   #tdrawer small { font: 600 8.5px var(--font-ui, sans-serif); margin-top: 3px; opacity: .85; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.building #touch [data-key='KeyE'], body.building #touch [data-key='KeyY'] { display: none; }
   #touch .tradio { display: none; } body.car-radio #touch .tradio { display: flex; }
-  /* (seated in a vehicle: crouch, the tools and remove do nothing there, and the dashboard goes where they were. In a talk its
-     list of answers takes the right side, so the arc goes, and a finger cannot press it through the list) */
+  /* (seated in a vehicle: crouch, the tools and remove do nothing there, and the dashboard goes where they were. In a talk, or a
+     question of hud.ask, its list of answers takes the right side, so the arc goes, and a finger cannot press it through the list) */
   body.dash-on #touch [data-key='ShiftLeft'], body.dash-on #touch [data-key='Tab'], body.dash-on #touch [data-key='KeyX'],
-  body.tk-on #touch .tk, body.tk-on #touch [data-k='use'], body.mobile.tk-on #touch #gun-aim { display: none; }`;
+  body.tk-on #touch .tk, body.tk-on #touch [data-k='use'], body.mobile.tk-on #touch #gun-aim,
+  body.ask-on #touch .tk, body.ask-on #touch [data-k='use'], body.mobile.ask-on #touch #gun-aim { display: none; }`;
   document.head.append(css);
   const mk = (code, glyph, lk, cls) => {
     const b = document.createElement('button');

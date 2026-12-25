@@ -1633,7 +1633,8 @@
   html body.mobile .tk-list .tk { min-height: 44px; flex: none; }
   html body.mobile .tk-list > :first-child { margin-top: auto; }   /* (from the bottom up, and still scrolled to the first when they do not fit) */
   html body.mobile .tk-list .tk .chip { display: none; }
-  html body.mobile.tk-on #hud-goal, html body.mobile.tk-on #hud-wp { visibility: hidden; }
+  html body.mobile.tk-on #hud-goal, html body.mobile.tk-on #hud-wp, html body.mobile.ask-on #hud-goal, html body.mobile.ask-on #hud-wp { visibility: hidden; }
+  html body.mobile.tk-on #quest, html body.mobile.ask-on #quest { visibility: hidden; }   /* (the full interface's objective, over the question's line) */
   html body.mobile #social-sub { left: var(--ph-l); right: auto; transform: none; max-width: calc(54vw - 24px); bottom: calc(150px + var(--ph-b)); }
   /* (a window open: the bars beside it go) */
   html body.mobile.win-open #needs { display: none; }
@@ -1682,8 +1683,24 @@
   html body.mobile #s-creator .chip { display: none; }
   html body.mobile #s-login input, html body.mobile #s-login button { min-height: 44px; min-width: 44px; box-sizing: border-box; }
   html body.mobile #s-login .lang-pick { right: calc(16px + env(safe-area-inset-right, 0px)); top: 12px; }
+  /* (log in: a tighter card that fits a window cut by Safari's bars, and the version on the empty left, off the button) */
+  html body.mobile #s-login .fe-card { top: 72px !important; padding: 14px 22px 14px; max-height: calc(100vh - 80px - env(safe-area-inset-bottom, 0px)) !important; }   /* (under the language buttons) */
+  html body.mobile #s-login .fe-card h2 { margin-bottom: 8px; font-size: 22px; }
+  html body.mobile #s-login .fe-card .field { margin-bottom: 8px; }
+  html body.mobile #s-login .fe-card .err { margin-bottom: 6px; }
+  html body.mobile #s-login .fe-card .err:empty { min-height: 0; margin: 0; }
+  html body.mobile #s-login .fe-foot > span { display: none; }
+  html body.mobile #s-login .fe-foot-r { margin-left: 0; margin-right: auto; align-items: flex-start; }
+  /* (the creator: the turn buttons inside the preview's column, the word between them shrinks) */
+  html body.mobile .cr-rot { justify-content: space-between; gap: 6px; }
+  html body.mobile .cr-rot span { width: auto; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* (a gun in the hands: the hint over the row, off the crosshair; crosshair.js) */
   html body.mobile.gun-held.gun-held #hint { top: 106px; bottom: auto; }
+  html body.mobile.gun-held:not(.hud-min) #hint { top: 116px; }   /* (the full interface: under the place, at 84) */
+  html body.mobile.gun-held #toasts > .toast:nth-last-child(n + 2) { display: none; }   /* (one notice, over the hint) */
+  /* (the full interface in a short window: the objective's hint in whole lines, not cut through the middle of one) */
+  html body.mobile.short:not(.hud-min) #quest { max-height: none; }
+  html body.mobile.short:not(.hud-min) #quest-hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 </style>
 </head>
 <body class="still">

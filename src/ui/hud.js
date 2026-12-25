@@ -141,11 +141,14 @@ export const hud = {
     if (!follow) return;
     if (!P.w) { P.w = el.offsetWidth; P.h = el.offsetHeight; }   // (measured once per content, not per frame)
     const safe = 24 * Math.max(0.85, Math.min(1.3, innerHeight / 1080));
-    let lo = safe, hi = innerWidth - P.w - safe;
-    const y = Math.round(Math.max(safe, Math.min(innerHeight - P.h - safe, at[1])));
+    let lo = safe, hi = innerWidth - P.w - safe, top = safe, bot = innerHeight - P.h - safe;
     // (a phone: out of the notches, and off the joystick at the bottom left and the arc of buttons at the bottom right,
-    // mobile.js; the safe areas are read once per resize, routemark.js)
+    // mobile.js; the safe areas are read once per resize, routemark.js. Up and down: under the minimap and the objective at
+    // the top corners, and over the row of square buttons and the home bar at the bottom: its top is 12 + 44 + 8 px over the
+    // safe bottom)
     const E = safeEdges();
+    if (E.phone) { top = Math.max(top, 120); bot = Math.min(bot, innerHeight - E.b - 64 - P.h); }
+    const y = Math.round(Math.max(top, Math.min(bot, at[1])));
     if (E.phone) {
       const low = innerHeight - E.b - y - P.h;   // (px from the bottom of the box to the safe bottom)
       lo = Math.max(lo, E.l + 12 + (low < 140 ? 150 : 0));
