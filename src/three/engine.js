@@ -173,6 +173,13 @@ function keepLast(u) {
   };
 }
 const SWIM_EYE = 0.7;   // (ver feetY)
+const NECK_BEND = { fwd: 0.08, down: 0.04 };   // m the eyes go forward and down looking straight down, from your own eyes (firstPerson)
+// How upright the trunk must be (the neck over the chest: 1 straight up, 0 flat) for the eyes to go forward along the view;
+// lying, that "forward" is over your own chest and shoulders, so the eyes stay at the head (firstPerson)
+const UPRIGHT = [0.3, 0.7];
+// ...and there they go from the head's joint to where the eyes are, in the head's own frame (m up it, m out of the face)
+const LIE_EYE = { up: 0.07, out: 0.09 };
+const UP_N = new THREE.Vector3(), UP_T = new THREE.Vector3();
 // How far the camera sees: 420 m as made, with Ajustes' view distance (Near 320, Far 525: always past where the haze closes and
 // the landmarks over it, landmarks3d.js lmFar × 2.1); under the water, only to the end of the fog
 const farPlane = () => Math.max(320, 420 * GFX.viewK);
@@ -811,7 +818,16 @@ export class View3D {
     dirOf(CAM.yaw, 0, this.ray).negate();   // hacia delante, en horizontal
     c.target.set(p.x, ground + 0.9, p.y);
     c.low = 1;
-    this.camera.position.copy(eye).addScaledVector(this.ray, 0.14);
+    // (looking down, the head bends forward on the neck: the eyes go forward and a little down, over the chest to the feet.
+    // Lying, in bed, in a tent or on the floor, that "forward" would put them inside your own chest: there, and on the way down
+    // and up, they go forward as much as the trunk is upright. Swimming, flat too, the head leads: forward is off the body)
+    const wet = p.swim || p.depth > 0, bend = Math.max(0, -CAM.look), up = wet ? 1 : THREE.MathUtils.smoothstep(this.upright(p), UPRIGHT[0], UPRIGHT[1]);
+    this.camera.position.copy(eye).addScaledVector(this.ray, (0.14 + NECK_BEND.fwd * Math.sin(bend)) * up);
+    if (!wet) this.camera.position.y -= NECK_BEND.down * (1 - Math.cos(bend)) * up;
+    if (up < 1 && head) {   // (lying: up the head and out of the face, as the head lies)
+      const M = head.matrixWorld, k = 1 - up;
+      this.camera.position.addScaledVector(UP_N.setFromMatrixColumn(M, 1).normalize(), LIE_EYE.up * k).addScaledVector(UP_T.setFromMatrixColumn(M, 2).normalize(), LIE_EYE.out * k);
+    }
     const look = this.from.copy(this.ray).multiplyScalar(Math.cos(CAM.look));
     look.y = Math.sin(CAM.look);
     this.camera.lookAt(look.add(this.camera.position));
@@ -819,6 +835,15 @@ export class View3D {
     const fov = 70 - 12 * (game.archery?.k || 0) - 18 * (game.firearms?.zoomK || 0) + (game.places?.look?.breath || 0);   // (al tensar el arco, se acerca un poco; aiming a gun, more: firearms.js zoomK)
     if (this.camera.fov !== fov || this.camera.near !== 0.05) { this.camera.fov = fov; this.camera.near = 0.05; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
+  }
+  // How upright the player's trunk is: 1 standing, sitting or riding, 0 lying flat (the neck over the chest, as drawn this
+  // frame); a body with no such bones, by its pose
+  upright(p) {
+    const b = this.actors.player?.person?.r?.bones;
+    if (!b?.neck || !b.torso) return p.pose && (p.pose.kind === 'lie' || p.pose.kind === 'floorLie') ? 0 : 1;
+    b.neck.getWorldPosition(UP_N); b.torso.getWorldPosition(UP_T);
+    const d = UP_N.distanceTo(UP_T);
+    return d > 1e-4 ? (UP_N.y - UP_T.y) / d : 1;
   }
   // Lo que se lleva en la mano, en primera persona: abajo a la derecha, con el vaivén de andar y el gesto al usarlo
   updateViewmodel(game, first) {
@@ -1412,13 +1437,14 @@ export class View3D {
     }
   }
   // Tres pasadas: el mundo (el jugador solo deja su sombra), su silueta donde algo lo tapa y el jugador.
-  // En primera persona, solo la primera: el cuerpo no se ve, pero sigue dando sombra (y la barca o el
-  // caballo se ven con el mundo). En el agua (wet), solo la primera y con el jugador dentro: lo que queda bajo el agua se
-  // ve a través de ella, como los demás (con la silueta, el agua lo tapaba y salía blanco, como un fantasma)
+  // En primera persona, solo la primera y con el cuerpo dentro, del cuello abajo (actors.js fpBody: la cabeza no corta la
+  // vista; la sombra y el espejo del agua lo ven entero). En el agua (wet), solo la primera y con el jugador dentro: lo que
+  // queda bajo el agua se ve a través de ella, como los demás (con la silueta, el agua lo tapaba y salía blanco, como un fantasma)
   draw() {
-    const r = this.renderer, mats = this.actors.playerMaterials(this.first), wet = this.wet && !this.first;
+    const r = this.renderer, first = this.first, mats = this.actors.playerMaterials(first), wet = this.wet && !first;
     r.autoClear = true;
-    if (!wet) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
+    if (!wet && !first) for (const m of mats) { m.colorWrite = false; m.depthWrite = false; }
+    this.actors.fpBody(first ? this.camera : null, first && this.viewmodel.visible);
     this.camera.layers.enableAll(); this.camera.layers.disable(1);
     r.shadowMap.needsUpdate = true;   // (en cada fotograma: sunshadow.js decide qué se rehace)
     keepArrays(r);   // (the programs made since the last frame: their uniform arrays, sent only when they change)
@@ -1430,8 +1456,7 @@ export class View3D {
     r.render(this.scene, this.camera);
     this.refl?.afterWorld();
     contactOn(false);
-    // (the occlusion before the first person's body is shown again: hidden by its colorWrite, it stays out of the AO's depth too)
-    if (this.first || wet) { peopleOn(false); this.drawAo(); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; } this.drawBloom(); this.drawOutline(); return; }
+    if (first || wet) { peopleOn(false); this.drawAo(); this.drawBloom(); this.drawOutline(); this.actors.fpBody(null); return; }
     r.autoClear = false;
     this.camera.layers.set(2);
     const back = mats.length ? this.onlyPlayer() : null;

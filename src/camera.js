@@ -25,7 +25,7 @@ export const PITCH = { min: 0.07, max: 1.5 };
 // (the arrows tilt it); a phone (mobile.js phoneCamera; the user, 2026-12-24: «at ground level, and a finger cannot tilt it»)
 // puts it higher and a little farther back, and lets a finger tilt it from a little under the head to nearly straight down
 export const SHOULDER = { pitch0: 0.12, pitchMax: 1.1, lookMin: -1.05, lookMax: 0.95, far: 1 };
-export const LOOK = { min: -1.2, max: 1.2 };
+export const LOOK = { min: -1.4, max: 1.2 };   // (from your own eyes: down to 80°, to see your own chest, legs and feet)
 export const DIST = { min: 7, max: 46 };
 
 // Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
