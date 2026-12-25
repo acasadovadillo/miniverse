@@ -981,6 +981,9 @@ export class Actors {
   // reversing, over the shoulder) and the right foot down on the pedal (ik.pedal, rad), added to this pose's bones
   armPass(m, e, P) {
     const ik = m.ik, q = ik.arm;
+    // (a long gun in both hands: its place by the body, and both wrists to it; gunPlan)
+    const gun = !!(m.gunQ && ik.due && this.gunPlan(m, e, P, q));
+    if (!gun && m.gunPlaced && (ik.due || !m.gunQ)) gunLetGo(m);
     // (a hand on a wound, woundBones: the middle of the hurt bone as it is drawn now, a little to the front)
     const R = m.woundReq;
     if (R && R.w > 0 && ik.due && !q[R.i]) {
@@ -992,9 +995,100 @@ export class Actors {
     if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
     ik.look = ik.pedal = 0;
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
+    if (gun) { this.gunHands(m, P); this.gunPlace(m); }
     if (q) q[0] = q[1] = null;
     if (R) R.w = 0;   // (asked again by the next pose)
     ik.due = undefined;
+  }
+
+  // A long gun in both hands (firearms.js pose; plan of the user's play test, 2026-12-24: «no sujeta bien el arma»): the gun
+  // is placed by the body and both wrists go to it (armIK), never the other way round. Low (aim 0): the butt under the
+  // shoulder, the muzzle down and across, ahead of the left foot, both hands on it. At the shoulder (aim 1): the butt in the
+  // pocket inside the right shoulder, the barrel along the aim (pitch), the trunk turned a little (bladed, the left shoulder
+  // forward), the head back to the line and its cheek down on the stock; a shot kicks it back and up, and the trunk with it.
+  // The rifle's bolt worked after a shot: the right hand goes up to its knob and back. Loading (rk): the gun before the
+  // chest, turned so its port faces the right hand, held by the left one, and the right one going to the pouch at the right
+  // hip and back to the port each round (phase); the shotgun broken open. Not riding, in a boat, swimming, sitting, on the
+  // ground, climbing, vaulting, with the arms full or a gesture on. q: the arms' requests (armPass). False: not now
+  gunPlan(m, e, P, q) {
+    const Q = m.gunQ, gun = m.hand?.children[0];
+    if (!gun?.userData.grip || e.mount || e.boat || e.aboard || e.swim || m.swimK > 0.5 || e.pose || e.down || e.climbing || e.pushing || e.carrying || e.armsBusy || e.vault || m.rag || (e.emote?.k && e.emote.k !== 'bite') || m.guardK > 0.3 || !P.r?.bones?.handL) return false;
+    const W = GW, k = Q.aim * (1 - Q.rk), rk = Q.rk, kick = Q.kick, pitch = Q.pitch * k;
+    P.root.updateWorldMatrix(true, false);
+    const E = P.root.matrixWorld.elements, f = W.f.set(E[8], 0, E[10]).normalize(), l = W.l.set(E[0], 0, E[2]).normalize(), up = W.u.set(0, 1, 0);
+    // (the stance: bladed and the head to the line at the shoulder; the trunk back with the kick, and with the aim up or down)
+    // (the turn shared by the spine and the chest, as bendTrunk shares a bend; the neck and the head turn back to the line)
+    const sp = P.r.bones.spine, nk = P.r.bones.neck, bl = GUN_POSE.bladeLow + (GUN_POSE.blade - GUN_POSE.bladeLow) * k;
+    if (sp) { sp.rotation.y += bl * 0.5; P.torso.rotation.y += bl * 0.5; } else P.torso.rotation.y += bl;
+    P.torso.rotation.x -= GUN_POSE.lean * pitch + GUN_POSE.kickLean * kick;
+    if (nk) nk.rotation.y -= bl * 0.5;
+    if (P.head) { P.head.rotation.y -= bl * (nk ? 0.5 : 1); P.head.rotation.z += GUN_POSE.cheek * k; P.head.rotation.x += GUN_POSE.nod * k - pitch * 0.55; }
+    const S = P.arms[0].getWorldPosition(W.s);
+    // (the gun's line: low, down and across; at the shoulder, along the aim, kicked up; loading, a little up and across)
+    const aim = W.a.copy(f).multiplyScalar(Math.cos(pitch + GUN_POSE.kickUp * kick)).addScaledVector(up, Math.sin(pitch + GUN_POSE.kickUp * kick));
+    const low = W.b.copy(f).multiplyScalar(Math.cos(GUN_POSE.lowYaw)).addScaledVector(l, Math.sin(GUN_POSE.lowYaw)).multiplyScalar(Math.cos(GUN_POSE.lowDown)).addScaledVector(up, -Math.sin(GUN_POSE.lowDown));
+    const load = W.c.copy(f).multiplyScalar(Math.cos(GUN_POSE.loadYaw)).addScaledVector(l, Math.sin(GUN_POSE.loadYaw)).multiplyScalar(Math.cos(GUN_POSE.loadUp)).addScaledVector(up, Math.sin(GUN_POSE.loadUp));
+    const kl = Q.aim, ax = W.y.copy(low).multiplyScalar(1 - kl).addScaledVector(aim, kl).multiplyScalar(1 - rk).addScaledVector(load, rk).normalize();
+    // (its top: up, square to the line; loading, rolled to the left so the port is up to the right hand)
+    const top = W.z.copy(up).addScaledVector(ax, -up.dot(ax)).normalize(), side = W.x.crossVectors(ax, top);
+    const roll = GUN_POSE.loadRoll * rk;
+    if (roll) top.multiplyScalar(Math.cos(roll)).addScaledVector(side, Math.sin(roll)).normalize();
+    // (the butt: in the shoulder's pocket at the shoulder, kicked back; low, under the shoulder; loading, before the chest)
+    const bA = W.o.copy(S).addScaledVector(l, GUN_POSE.pocket[0]).addScaledVector(f, GUN_POSE.pocket[1]).addScaledVector(up, GUN_POSE.pocket[2]).addScaledVector(ax, -GUN_POSE.kickBack * kick);
+    const bL = W.w.copy(S).addScaledVector(l, GUN_POSE.under[0]).addScaledVector(f, GUN_POSE.under[1]).addScaledVector(up, GUN_POSE.under[2]);
+    const bR = W.t.copy(S).addScaledVector(l, GUN_POSE.chest[0]).addScaledVector(f, GUN_POSE.chest[1]).addScaledVector(up, GUN_POSE.chest[2]);
+    const butt = bL.multiplyScalar(1 - kl).addScaledVector(bA, kl).multiplyScalar(1 - rk).addScaledVector(bR, rk);
+    // (the gun's frame: +y the line, -z the top, mirrored in x as the tools are, so the bolt is on the right; its origin the
+    // grip, -BUTT up the line from the butt's end)
+    const X = W.v.crossVectors(top, ax), Z = W.n.copy(top).negate(), o = butt.addScaledVector(ax, -BUTT).addScaledVector(top, PAD_Z);
+    const Mg = (m.gunM ||= new THREE.Matrix4()).makeBasis(X, ax, Z);
+    Mg.scale(GUN_MIRROR).setPosition(o);
+    gunParts(gun, Q.bolt, Q.open);
+    // (the hands: the right palm on the wrist of the stock, or at the bolt's knob while it is worked, or loading from the
+    // pouch to the port; the left under the fore-end. The wrists a hand's length back along each forearm)
+    const G = gun.userData.grip, R = (m.gunIK ||= [{ at: new THREE.Vector3(), pole: new THREE.Vector3(), palm: new THREE.Vector3(), w: 1 }, { at: new THREE.Vector3(), pole: new THREE.Vector3(), palm: new THREE.Vector3(), w: 1 }]);
+    const rp = gunPoint(gun, G.r, 0, R[0].at).applyMatrix4(Mg);
+    if (Q.bolt > 0 && rk < 1) rp.lerp(gunPoint(gun, G.bolt, 0, W.p).applyMatrix4(Mg), Q.bolt * (1 - rk));
+    if (rk > 0) {
+      const port = gunPoint(gun, G.port, Q.open, W.p).applyMatrix4(Mg), ph = Q.phase < 0 ? 0 : Q.phase, go = ph < 0.4 ? smoothstep(0, 0.4, ph) : ph < 0.55 ? 1 : 1 - smoothstep(0.55, 1, ph);
+      const pouch = W.q.copy(S).addScaledVector(l, GUN_POSE.pouch[0]).addScaledVector(f, GUN_POSE.pouch[1]).addScaledVector(up, GUN_POSE.pouch[2]);
+      port.lerp(pouch, go);
+      rp.lerp(port, rk);
+    }
+    R[0].palm.copy(rp);
+    const fr = W.p.copy(f).multiplyScalar(GUN_POSE.foreR[0]).addScaledVector(up, GUN_POSE.foreR[1]).addScaledVector(l, GUN_POSE.foreR[2]).normalize();
+    rp.addScaledVector(fr, -GUN_POSE.palm);
+    R[0].pole.copy(l).multiplyScalar(-1).addScaledVector(up, -0.7).addScaledVector(f, -0.3);
+    const lp = gunPoint(gun, G.l, Q.open, R[1].at).applyMatrix4(Mg);
+    R[1].palm.copy(lp);
+    const fl = W.p.copy(ax).multiplyScalar(GUN_POSE.foreL[0]).addScaledVector(up, GUN_POSE.foreL[1]).addScaledVector(l, GUN_POSE.foreL[2]).normalize();
+    lp.addScaledVector(fl, -GUN_POSE.palm);
+    R[1].pole.copy(l).multiplyScalar(0.25).addScaledVector(up, -1);
+    q[0] = R[0]; q[1] = R[1];
+    m.toolIdle = false;
+    return true;
+  }
+  // The hands closed on the gun (gunPlan's palms): the left one turned palm up under the fore-end, then each wrist moved by
+  // as much as its palm (where a tool sits in the hand, the hand's group) missed, and the arm solved again
+  gunHands(m, P) {
+    const B = P.r.bones, R = m.gunIK;
+    if (B.handL) B.handL.rotation.y += GUN_POSE.twistL;
+    for (let i = 0; i < 2; i++) {
+      const H = i ? B.handL : B.handR;
+      if (!H) continue;
+      H.updateWorldMatrix(true, false);
+      const miss = H.localToWorld(GW.p.copy(PALM)).sub(R[i].palm);
+      if (miss.lengthSq() < 1e-4) continue;
+      armIK(P, i, GW.q.copy(R[i].at).sub(miss), R[i].pole, 1);
+    }
+  }
+  // The gun where gunPlan put it, whatever the hand reached: the hand's group turned against the hand (m.gunM)
+  gunPlace(m) {
+    const h = m.hand, par = h.parent;
+    if (!par || !m.gunM) return;
+    par.updateWorldMatrix(true, false);
+    GW.m.copy(par.matrixWorld).invert().multiply(m.gunM).decompose(h.position, h.quaternion, h.scale);
+    m.gunPlaced = true;
   }
 
   // ---------- on the ground, the body loose (src/down.js, three/ragdoll.js) ----------
@@ -1700,7 +1794,7 @@ export class Actors {
   poseBones(m, e, P, pz, lying, dt, game) {
     m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
-    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) ? 1 : 0;   // (the hands closed in the guard and its blows: three/mh/ingame.js fistMorph)
+    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) || m.gunPlaced ? 1 : 0;   // (the hands closed in the guard and its blows, and round a gun held in both: three/mh/ingame.js fistMorph)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -1721,7 +1815,7 @@ export class Actors {
     m.runArm = (m.runArm || 0) + ((e.mount || e.boat || e.aboard || m.swimK > 0.5 ? 0 : e.gait === 2 ? 1 : e.gait === 1 ? 0.5 : 0) - (m.runArm || 0)) * Math.min(1, dt * 6);
     // 2: (después de andar: el golpe manda sobre el balanceo del brazo)
     // (seated in a vehicle, nothing in the hand: the hands are for the wheel; another player's, by their seat)
-    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, brush: e.emote?.k === 'brush', emote: e.emote, lit: handLit() }, dt);   // (emote: the food in the hand to the mouth, plan U3; lit: the torch or the lamp burns, handlamp.js)
+    if (game) this.hold(m, { held: e.pose?.vehicle ? null : (game.plans?.handId() ?? game.inv.held?.id) || null, swing: game.gather.swing, swingItem: game.gather.swingItem, swingKind: game.gather.swingKind, swingReach: game.gather.swingReach, swingDur: game.gather.swingDur, cooldown: game.gather.cooldown, wear: wearStage(game.inv.held), wearId: game.inv.held?.id, fishPose: game.fishing?.pose() || null, bowPull: game.archery?.k || 0, gunAim: game.firearms?.aimK || 0, gun: game.firearms?.pose || null, readMap: !!game.papermap?.isOpen, phoneOn: !!game.phone?.isOpen, brush: e.emote?.k === 'brush', emote: e.emote, lit: handLit() }, dt);   // (emote: the food in the hand to the mouth, plan U3; lit: the torch or the lamp burns, handlamp.js)
     else if (e.remote) this.hold(m, e, dt, !!e.vseat);
     else if (e.tool) {   // (a hired hand's hammer: works.js; a neighbour's at their trade, given after the body was made: trades3d.js)
       if (!m.hand && P.hand) { m.hand = new THREE.Group(); m.hand.position.set(0, -0.07, 0.03); m.hand.scale.x = -1; P.hand.add(m.hand); }
@@ -2314,6 +2408,11 @@ export class Actors {
     m.fishOn = !a && g.fishPose ? g.fishPose : null; m.fishHeld = !!m.fishOn?.both;   // (fishing.js pose; another's, live.js st.fb)
     m.toolIdle = !a && !g.fishPose && !(g.bowPull > 0);   // (held, not in use: poseBones may carry it otherwise, crouching)
     pullBow(m.hand, g.bowPull || 0);
+    // (a long gun in both hands, as a body holds one: placed with the arms' IK once the trunk is posed, armPass gunPlan; this
+    // pose's keyed arm, below, is what is seen where the IK does not run, far off. g.gun: firearms.js pose; another
+    // player's, held low)
+    m.gunQ = !a && !g.fishPose && ITEMS[id]?.gun && P.r?.bones?.handL ? g.gun || LOW_GUN : null;
+    if (m.gunQ) m.ik ||= { arm: [null, null] };
     // (tensando el arco: el brazo estirado y el arco de pie)
     if (g.bowPull > 0 && !a) { arm.rotation.x = -1.5; m.hand.rotation.x = 1.5; if (P.fore) P.fore[T].rotation.x = -0.1; return; }
     // (a gun raised to the shoulder, aiming or just fired: firearms.js aimK. The arm forward, the elbow bent, the barrel level
@@ -2457,6 +2556,19 @@ const arm4 = (a, b, x) => ({ ax: a.ax + (b.ax - a.ax) * x, ay: a.ay + (b.ay - a.
 const aimUp = a => { const t = a?.aim || 0, y = (t > 0 ? t * AIM_UP : t) + AIM_BASE; return Math.max(-0.7, Math.min(0.7, Math.atan2(y, y < 0 ? AIM_DOWN : AIM_LEVER))); };
 // The gun at the shoulder (hold, gunAim): the arm's swing forward and the elbow's bend, rad (the hand turns the rest)
 const GUN_AIM = { arm: -1.3, fore: -0.4 };
+// The two-hand hold (gunPlan), in m of the body's frame from the right shoulder's joint ([left, forward, up]) and rad: the
+// trunk's turn at the shoulder and low or loading (blade, bladeLow: the left shoulder forward), its lean with the aim's pitch
+// and back with the kick; the head's tilt to the stock (cheek) and down to it (nod); the kick's lift (rad) and push back (m);
+// the low line's turn across (to the left) and down; the loading line's turn and lift and its roll; where the butt is at the
+// shoulder (pocket), low (under) and loading (chest); the pouch at the right hip; the forearms' ways into the hands ([forward
+// or along the gun, up, left]) and the palm's length (the wrist that far back from where the palm holds); the left hand's
+// turn palm up under the fore-end (twistL, about its own length)
+const GUN_POSE = { blade: -0.6, bladeLow: -0.3, lean: 0.3, kickLean: 0.09, cheek: -0.18, nod: 0.2, kickUp: 0.2, kickBack: 0.045, lowYaw: 0.45, lowDown: 0.6, loadYaw: 0.35, loadUp: 0.45, loadRoll: -0.7, pocket: [0.07, 0.07, 0.07], under: [0.08, 0.08, -0.04], chest: [0, -0.02, -0.33], pouch: [-0.03, 0.12, -0.38], foreR: [0.45, 0.35, 0.6], foreL: [0.5, 0.6, -0.35], palm: 0.07, twistL: 1.2 };
+const LOW_GUN = { aim: 0, zoom: 0, kick: 0, rk: 0, phase: -1, bolt: 0, open: 0, pitch: 0, k: null };   // (another player's gun: held low)
+const GUN_MIRROR = new THREE.Vector3(-1, 1, 1), PALM = new THREE.Vector3(0, -0.07, 0.03);   // (PALM: where a tool sits in the hand, actors.js make)
+const GW = { f: new THREE.Vector3(), l: new THREE.Vector3(), u: new THREE.Vector3(), s: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), o: new THREE.Vector3(), w: new THREE.Vector3(), t: new THREE.Vector3(), v: new THREE.Vector3(), n: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), m: new THREE.Matrix4() };
+// (the gun back in the hand as a tool: its group where the body was made with it, actors.js make)
+function gunLetGo(m) { m.hand.position.set(0, -0.07, 0.03); m.hand.quaternion.identity(); m.hand.scale.set(-1, 1, 1); m.gunPlaced = false; }
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
@@ -2893,21 +3005,66 @@ function bowModel() {
   pullBow(g, 0);
   return g;
 }
-// A long gun (firearms.js), held as a tool is, along y: the walnut stock below the hand, the dark action at it, the barrel (or
-// the shotgun's two, side by side) up from there, with the rifle's scope-less iron sight and the shotgun's bead
+// A long gun (firearms.js), held as a tool is, along y: the walnut stock below the hand (its butt at y BUTT), the dark action
+// at it with the trigger's guard under it, the barrel (or the shotgun's two, side by side) up from there. The top of the gun
+// is -z. The rifle: a notch at the back and a post at the muzzle for the iron sights, and its bolt (userData.bolt: lifted
+// and drawn back by gunParts); the shotgun: a bead at the muzzle, and its barrels and fore-end on the hinge (userData.brk:
+// broken open by gunParts). userData.stock: its meshes behind the hand (from your own eyes, aimed, under the cheek: unseen,
+// engine.js gunView). userData.grip: where the hands go, in the gun's own frame (r the shooting hand's palm on the
+// wrist of the stock, l the other's under the fore-end, bolt the bolt's knob, port where a round goes in); the fore-end's
+// point is the hinge's for the shotgun (gunPoint)
+const BUTT = -0.38, PAD_Z = 0.023, SIGHT = 0.037;   // (SIGHT: how far over the bores the rifle's sights stand)   // (the butt's end, along the gun; the middle of its pad, under the bores' line: +z)
 function gunModel(kind) {
   const g = new THREE.Group(), wood = M('#5a3820'), dark = M('#26262a'), steel = mat({ color: '#3c4046', metalness: 0.75, roughness: 0.35 });
-  const shot = kind === 'shotgun', len = shot ? 0.66 : 0.74;
-  mesh(new THREE.BoxGeometry(0.04, 0.36, 0.07), wood, { p: [0, -0.2, -0.015] }, g);                 // the stock, the butt down
+  const shot = kind === 'shotgun', len = shot ? 0.66 : 0.74, top = 0.14 + len;
+  // (the stock drops from the line of the bores, its comb at the top of the barrel: the eye looks over it along the sights)
+  g.userData.stock = [
+    mesh(new THREE.BoxGeometry(0.04, 0.3, 0.07), wood, { p: [0, -0.23, PAD_Z] }, g),                    // the stock, the butt down
+    mesh(new THREE.BoxGeometry(0.032, 0.09, 0.045), wood, { p: [0, -0.04, 0.012] }, g),                // its wrist, slimmer, in the hand
+    mesh(new THREE.BoxGeometry(0.044, 0.018, 0.074), M('#2a1a10'), { p: [0, BUTT + 0.009, PAD_Z] }, g)];   // the butt pad
   mesh(new THREE.BoxGeometry(0.036, 0.16, 0.05), dark, { p: [0, 0.06, 0] }, g);                     // the action
-  mesh(new THREE.BoxGeometry(0.034, 0.24, 0.04), wood, { p: [0, 0.25, 0.012] }, g);                 // the fore-end
-  for (const x of shot ? [-0.011, 0.011] : [0]) mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 8), steel, { p: [x, 0.14 + len / 2, -0.008] }, g);
-  mesh(new THREE.BoxGeometry(0.008, 0.016, 0.008), steel, { p: [0, 0.14 + len - 0.01, -0.024] }, g);   // the sight
-  if (!shot) mesh(new THREE.BoxGeometry(0.012, 0.025, 0.012), dark, { p: [0.022, 0.08, 0] }, g);     // the bolt handle
-  const tip = new THREE.Object3D(); tip.position.set(0, 0.14 + len + 0.02, -0.008); g.add(tip);
+  mesh(new THREE.BoxGeometry(0.006, 0.05, 0.018), dark, { p: [0, 0.03, 0.034] }, g);                 // the trigger's guard
+  // (the shotgun's barrels, fore-end and bead turn on the hinge at the front of the action, under the bores)
+  const brk = shot ? new THREE.Group() : null, B = brk || g, hy = shot ? 0.13 : 0, hz = shot ? 0.02 : 0;
+  if (brk) { brk.position.set(0, hy, hz); g.add(brk); }
+  mesh(new THREE.BoxGeometry(0.034, 0.24, 0.04), wood, { p: [0, 0.25 - hy, 0.012 - hz] }, B);        // the fore-end
+  for (const x of shot ? [-0.011, 0.011] : [0]) mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 8), steel, { p: [x, 0.14 + len / 2 - hy, -0.008 - hz] }, B);
+  if (shot) {
+    mesh(new THREE.BoxGeometry(0.008, len - 0.04, 0.006), steel, { p: [0, 0.14 + len / 2 - hy, -0.019 - hz] }, B);   // the rib between the barrels
+    mesh(new THREE.SphereGeometry(0.0045, 6, 4), M('#d8d2c0'), { p: [0, top - 0.012 - hy, -0.025 - hz] }, B);        // the bead
+  } else {
+    // (the sights stand over the action's top, so the eye on the stock sees the post in the notch: SIGHT over the bore)
+    mesh(new THREE.BoxGeometry(0.005, 0.014, SIGHT - 0.008), steel, { p: [0, top - 0.012, -0.008 - (SIGHT + 0.008) / 2] }, g);   // the front post, on its ramp
+    for (const x of [-0.006, 0.006]) mesh(new THREE.BoxGeometry(0.004, 0.01, SIGHT - 0.006), steel, { p: [x, 0.44, -0.008 - (SIGHT + 0.006) / 2] }, g);   // the rear notch
+    const bolt = new THREE.Group(); bolt.position.set(0, 0.08, -0.008); g.add(bolt);
+    mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 8), steel, { p: [0, -0.01, 0] }, bolt);                    // the bolt's body
+    mesh(new THREE.BoxGeometry(0.03, 0.008, 0.008), steel, { p: [0.022, -0.04, 0.004] }, bolt);                   // its handle, out to the side
+    mesh(new THREE.SphereGeometry(0.009, 8, 6), dark, { p: [0.038, -0.04, 0.008] }, bolt);                        // and the knob
+    g.userData.bolt = bolt;
+  }
+  const tip = new THREE.Object3D(); tip.position.set(0, top + 0.02 - hy, -0.008 - hz); B.add(tip);
   g.userData.muzzle = tip;   // (where the flash and the smoke come out: three/fx.js)
+  g.userData.brk = brk;
+  g.userData.grip = { r: new THREE.Vector3(0, -0.035, 0.03), l: new THREE.Vector3(0, 0.15, 0.05), bolt: new THREE.Vector3(0.038, 0.04, 0.02), port: new THREE.Vector3(0.026, shot ? 0.13 : 0.07, -0.02), hinge: [hy, hz] };
   return g;
 }
+// The gun's moving parts (gunModel): the rifle's bolt worked (bolt 0 closed, 1 lifted and drawn back), the shotgun broken
+// open (open 0..1, the barrels down on the hinge)
+const BOLT_LIFT = 1.35, BOLT_BACK = 0.065, BREAK = 0.6;
+export function gunParts(gun, bolt, open) {
+  const u = gun?.userData;
+  if (!u) return;
+  if (u.bolt) { const lift = Math.min(1, bolt * 2), back = Math.max(0, bolt * 2 - 1); u.bolt.rotation.y = BOLT_LIFT * lift; u.bolt.position.y = 0.08 - BOLT_BACK * back; }
+  if (u.brk) u.brk.rotation.x = BREAK * open;
+}
+// A point of the gun's frame (gunModel grip) as it is with the shotgun broken by open, into out
+function gunPoint(gun, p, open, out) {
+  out.copy(p);
+  const h = gun.userData.grip.hinge;
+  if (gun.userData.brk && open > 0 && p.y > h[0]) { out.y -= h[0]; out.z -= h[1]; out.applyAxisAngle(X_AXIS, BREAK * open); out.y += h[0]; out.z += h[1]; }
+  return out;
+}
+const X_AXIS = new THREE.Vector3(1, 0, 0);
 // Tensar el arco que haya en este grupo: k de 0 (suelto) a 1
 export function pullBow(root, k) {
   let bow = null;

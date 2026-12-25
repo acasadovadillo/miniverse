@@ -30,7 +30,7 @@ import { Audio } from '../audio.js';
 import { PAL } from '../arte.js';
 import { World3D } from './world3d.js';
 import { safeCompileAsync } from './safecompile.js';
-import { Actors, toolModel, swingArm, pullBow, wearLook } from './actors.js';
+import { Actors, toolModel, swingArm, pullBow, wearLook, gunParts } from './actors.js';
 import { wearStage } from '../worntool.js';
 import { ITEMS } from '../items.js';
 import { Fx } from './fx.js';
@@ -217,6 +217,10 @@ const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
 // for ground over rise m higher than under the pivot (on the flat, looking up, nothing changes), and only from this speed
 // (m/s) or turn (rad/s)
 const AHEAD = { s: 0.8, margin: 0.4, rate: 5, min: 1.2, rise: 0.5, speed: 1.5, turn: 0.3, turnMax: 0.8, smooth: 10 };
+// A long gun from your own eyes (gunView): where its grip is in the camera's frame [right, up, back (+) or ahead (-)] and its
+// turn [up, left, roll] low at the hip, aimed (the front sight on the middle of the view: its height, adsRifle or adsShot)
+// and loading; the kick's push back (m) and lift (rad)
+const VM_GUN = { hip: [0.2, -0.2, -0.32, -0.16, 0.1, 0], ads: [0, 0, -0.36, 0, 0, 0], adsShot: -0.026, adsRifle: -0.037, load: [0.08, -0.22, -0.42, 0.12, 0.2, 0.5], kickBack: 0.07, kickUp: 0.14 };
 const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
 // The camera's own room by what stands round it (the user, 2026-12-24: «la cámara se mete en el tronco de un árbol: un plano marrón
 // enorme tapa media pantalla»): with a near plane of 0.1 m and the wide view of a phone in landscape, a trunk 0.3 m from the lens
@@ -635,7 +639,7 @@ export class View3D {
     c.handT = hand ? 0 : (c.handT ?? STEER.hand) + dt;
     const sp = Math.hypot(p.vx || 0, p.vy || 0);
     let want = 0, d = 0;
-    if (!hand && c.handT >= STEER.hand && keys.up && !keys.down && sp > STEER.minSpeed && !(game.archery?.k > 0) && !p.down && !p.aboard && !game.busy && !game.talk?.on && game.mode === 'play') {
+    if (!hand && c.handT >= STEER.hand && keys.up && !keys.down && sp > STEER.minSpeed && !(game.archery?.k > 0) && !(game.firearms?.zoomK > 0) && !p.down && !p.aboard && !game.busy && !game.talk?.on && game.mode === 'play') {
       const a = Math.atan2(-p.vx, -p.vy) - CAM.yaw;   // (the way gone as a camera yaw: forward is (-sin yaw, -cos yaw))
       d = Math.atan2(Math.sin(a), Math.cos(a));
       if (Math.abs(d) < STEER.cone) want = Math.sign(d) * Math.min(STEER.max, Math.abs(d) * STEER.gain) * Math.min(1, sp / STEER.fullSpeed);
@@ -671,7 +675,8 @@ export class View3D {
     this.camScene = cave ? null : scene;
     this.upCam = !cave && !!scene?.upstairs?.(p.x, p.y, p.z);   // (upstairs: the walls up there stop the camera too, and those below do not)
     this.steer(game, p, c, dt);
-    const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
+    // (k: drawing the bow or aiming a gun, firearms.js zoomK: in close over the shoulder)
+    const ride = !!p.mount || !!p.driving, gk = game.firearms?.zoomK || 0, k = Math.max(game.archery?.k || 0, gk), fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
     let dist = ride ? SH.ride * SHOULDER.far : cave ? SH.cave : inside ? SH.inside : SH.dist * SHOULDER.far;   // (far: farther on a phone, camera.js)
     if (fast) dist += 0.4;
     const PR = PHONE_RIDE, ph = (c.phK = (c.phK || 0) + ((ride && !cave && !inside && !dive && onPhone() ? 1 : 0) - (c.phK || 0)) * ease(PR.in)) > 1e-3 ? c.phK : (c.phK = 0);
@@ -705,7 +710,7 @@ export class View3D {
     let jd = 0;
     if (Jn) { jd = this.joltS.v.length() * Jn[0]; cp.addScaledVector(this.joltS.v, Jn[0]); this.camera.rotateZ(Jn[1]); }
     const fw = ph ? Math.min(SH.fov, 2 * Math.atan(Math.tan(PR.hfov * Math.PI / 360) / (this.camera.aspect || 1)) * 180 / Math.PI) : SH.fov;
-    const fov = SH.fov + (fw - SH.fov) * ph - 12 * k + (game.places?.look?.breath || 0) - JOLT.fov * jd;
+    const fov = SH.fov + (fw - SH.fov) * ph - 12 * k - 4 * gk + (game.places?.look?.breath || 0) - JOLT.fov * jd;
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
   }
@@ -811,7 +816,7 @@ export class View3D {
     look.y = Math.sin(CAM.look);
     this.camera.lookAt(look.add(this.camera.position));
     if (p.vault) this.camera.rotateZ(vaultTilt(p.vault));   // (over a fence: the view rolls a little to the hand's side, speedvault.js)
-    const fov = 70 - 12 * (game.archery?.k || 0) + (game.places?.look?.breath || 0);   // (al tensar el arco, se acerca un poco)
+    const fov = 70 - 12 * (game.archery?.k || 0) - 18 * (game.firearms?.zoomK || 0) + (game.places?.look?.breath || 0);   // (al tensar el arco, se acerca un poco; aiming a gun, more: firearms.js zoomK)
     if (this.camera.fov !== fov || this.camera.near !== 0.05) { this.camera.fov = fov; this.camera.near = 0.05; this.camera.updateProjectionMatrix(); }
     setViewAngle(CAM.yaw - Math.PI / 4);
   }
@@ -833,7 +838,15 @@ export class View3D {
       if (push) vm.add(pushedView(push));
       const tool = !big && id && toolModel(id);
       this.vmTool = tool || null;   // (its wear drawn below, worntool.js)
-      if (tool) {
+      if (tool && ITEMS[id]?.gun) {
+        // (a long gun: its line straight ahead, its top up and the bolt on the right (mirrored, as in the hand); the pose each
+        // frame, gunView)
+        const turn = new THREE.Group(), hold = new THREE.Group();
+        turn.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)));
+        turn.scale.set(-1, 1, 1);
+        tool.traverse(o => { if (o.isMesh) o.castShadow = false; });
+        turn.add(tool); hold.add(turn); vm.add(hold);
+      } else if (tool) {
         // (la herramienta, girada sobre su mango para que el filo del hacha o de la guadaña mire al centro de
         // la pantalla; inclinada hacia delante y hacia dentro)
         const kind = ITEMS[id]?.tool;
@@ -869,6 +882,7 @@ export class View3D {
     vm.quaternion.copy(this.camera.quaternion);
     if (big) { const walk = Math.min(1, (m?.speed || 0) / 3); vm.children[0].position.set(0, Math.abs(Math.sin(game.time * 3.6)) * 0.02 * walk, 0); return; }   // (it sways a little walking)
     const hold = vm.children[0], arm = swingArm(m), walk = Math.min(1, (m?.speed || 0) / 3);
+    if (ITEMS[this.vmItem]?.gun && game.firearms) { this.gunView(game, hold, walk); return; }
     // (el arco: al tensarlo, al centro y con la cuerda hacia atrás)
     const pull = game.archery?.k || 0;
     pullBow(vm, pull);
@@ -876,6 +890,22 @@ export class View3D {
     hold.rotation.z = 0;
     hold.position.set(0.38 + Math.cos(game.time * 4.5) * 0.01 * walk, -0.44 + Math.abs(Math.sin(game.time * 4.5)) * 0.015 * walk - Math.min(0, arm) * 0.025, -0.72);
     hold.rotation.x = -arm * 0.38;
+  }
+  // A long gun from your own eyes (firearms.js pose): low at the right, its muzzle a little down and in, swaying with the
+  // walk; aimed (zoom), up to the eye, the sights in the middle of the view; kicked back and up by a shot; the rifle's bolt
+  // worked (the gun canted and dipped a little), and loading, down before the chest and turned, a dip each round; the
+  // shotgun broken open (actors.js gunParts). In m of the camera's frame and rad (VM_GUN)
+  gunView(game, hold, walk) {
+    const Q = game.firearms.pose, z = Q.zoom * (1 - Q.rk), rk = Q.rk, kick = Q.kick, H = VM_GUN.hip, A = VM_GUN.ads, L = VM_GUN.load;
+    const ay = Q.k === 'shotgun' ? VM_GUN.adsShot : VM_GUN.adsRifle;   // (the eye over the rifle's sights, or along the shotgun's rib to its bead)
+    const w = walk * (1 - 0.85 * z), t = game.time * 4.5;
+    const lerp3 = i => (H[i] + ((i === 1 ? ay : A[i]) - H[i]) * z) * (1 - rk) + L[i] * rk;
+    const dip = Q.phase > 0 ? Math.sin(Q.phase * Math.PI) * 0.02 : 0;
+    hold.position.set(lerp3(0) + Math.cos(t) * 0.01 * w, lerp3(1) + Math.abs(Math.sin(t)) * 0.012 * w - dip - 0.02 * Q.bolt * (1 - rk) - 0.012 * kick, lerp3(2) + VM_GUN.kickBack * kick);
+    hold.rotation.set(lerp3(3) + VM_GUN.kickUp * kick * (1 - 0.4 * z), lerp3(4), lerp3(5) + 0.14 * Q.bolt * (1 - rk));
+    gunParts(this.vmTool, Q.bolt, Q.open);
+    const cheek = z < 0.6;   // (aimed, the stock is under the cheek: out of the view)
+    if (this.vmTool.userData.stock && this.vmTool.userData.stock[0].visible !== cheek) for (const o of this.vmTool.userData.stock) o.visible = cheek;
   }
   // Hasta dónde puede alejarse la cámara sin meterse en el suelo; con houses, también sin cruzar una casa
   // (ARM: the ground looked up on the arm's grid, armGm, shared with armWalk, and every step m only through the stretches where

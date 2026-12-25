@@ -34,7 +34,7 @@ const prev = new Uint8Array(N);   // a button down in the last poll
 const sent = new Array(N).fill(null);   // the key code a button's press sent (its letting go sends the same one)
 const stick = { on: false, up: false, down: false, left: false, right: false, run: false, sprint: false };
 const nav = { dir: 0, at: 0, next: 0 };   // (a direction held in a menu: 1 up, 2 down, 3 left, 4 right)
-let sprint = false, aimed = false, wasFirst = false, rtOn = false, padLast = false, lastNow = 0, focusEl = null, count = 0;
+let sprint = false, aimed = false, padAim = false, wasFirst = false, rtOn = false, padLast = false, lastNow = 0, focusEl = null, count = 0;
 let padIdx = -1, menuAim = false, aimX = 0, aimY = 0;   // (the pad in use; the right stick in a radial menu, where it was last sent)
 
 function send(type, code) {
@@ -164,6 +164,7 @@ function poll(game, now) {
   if (rt !== rtOn) { rtOn = rt; padUse(rt); }
   const lt = !!prev[LT] && playing && !CAM.arch;
   if (lt !== aimed) { aimed = lt; if (lt) { wasFirst = CAM.first; CAM.first = true; } else CAM.first = wasFirst; }
+  if (lt !== padAim) { if (lt) padAim = game.firearms?.aimHold('pad', true) === true; else { padAim = false; game.firearms?.aimHold('pad', false); } }   // (with a gun in the hand, LT aims it too: firearms.js)
   const lx = ax[0] || 0, ly = ax[1] || 0, rx = ax[2] || 0, ry = ax[3] || 0;
   if (Math.hypot(lx, ly) > deadL || Math.hypot(rx, ry) > deadR) any = true;
   if (any) setPadLast(true);
@@ -221,7 +222,7 @@ export function initGamepad(game) {
     count = Math.max(0, count - 1);
     // (everything it held is let go)
     for (let i = 0; i < N; i++) { if (prev[i]) keyUp(i); prev[i] = 0; }
-    stickOff(); if (rtOn) { rtOn = false; padUse(false); } if (aimed) { aimed = false; CAM.first = wasFirst; }
+    stickOff(); if (rtOn) { rtOn = false; padUse(false); } if (aimed) { aimed = false; CAM.first = wasFirst; } if (padAim) { padAim = false; game.firearms?.aimHold('pad', false); }
     setPadLast(false);
     hud.toast(t('pad.disconnected'), 'warn');
   });

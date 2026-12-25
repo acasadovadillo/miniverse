@@ -9683,5 +9683,8 @@
  "kitchen.water.sips": "{n, plural, one {# trago} other {# tragos}} de agua estancada",
  "item.tinderbox": "Yesquero",
  "item.tinderbox.g": "m",
- "item.tinderbox.desc": "Una cajita de lata con eslabón, pedernal y yesca. Si llevas una antorcha o un candil en la mano y no hay fuego cerca, sirve para encenderlos. Dura unas ochenta veces."
+ "item.tinderbox.desc": "Una cajita de lata con eslabón, pedernal y yesca. Si llevas una antorcha o un candil en la mano y no hay fuego cerca, sirve para encenderlos. Dura unas ochenta veces.",
+ "guns.aim_tip": "Clic derecho: mantener para apuntar, un toque para dejarlo fijo",
+ "guns.aim_tip_touch": "⊕: apuntar",
+ "touch.aim": "Apuntar"
 }

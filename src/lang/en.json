@@ -9150,5 +9150,8 @@
  "kitchen.water": "Boil water",
  "kitchen.water.sips": "{n, plural, one {# sip} other {# sips}} of still water",
  "item.tinderbox": "Tinderbox",
- "item.tinderbox.desc": "A small tin with a steel striker, a flint and char cloth. With a torch or a lamp in your hand and no fire close by, it lights it. It lasts about eighty lights."
+ "item.tinderbox.desc": "A small tin with a steel striker, a flint and char cloth. With a torch or a lamp in your hand and no fire close by, it lights it. It lasts about eighty lights.",
+ "guns.aim_tip": "Right click: hold to aim, tap to keep aiming",
+ "guns.aim_tip_touch": "⊕: aim",
+ "touch.aim": "Aim"
 }

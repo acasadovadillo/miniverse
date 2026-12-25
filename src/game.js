@@ -1894,20 +1894,21 @@ export class Game {
     if (Physics3D.live) try { Physics3D.tick(dt, this.scene); } catch (e) { reportFault(e, 'Physics3D.tick'); }
     if (keys.use && !this.busy && !this.jumping && !this.build.on && !this.vehicles?.seat && !(this.brawl.stance && this.time < this.brawl.gapT + 0.2)) this.gather.use(true);   // (not the button still held from a punch: brawl.js; seated in a vehicle, nothing)
     if (this.busy || this.jumping || hud.asking || p.pose) { p.stop(); if (p.pose?.vehicle) this.riding(p); return; }   // (a question keeps you still; a line of hud.say, a subtitle, does not)
-    p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * this.carry.speedMul() * (this.combat?.survival ? this.combat.wounds?.legSlow() ?? 1 : 1);   // (a hurt leg: wounds.js)
+    p.speedMul = (this.buffs.rapido > this.time ? 1.35 : 1) * this.archery.walk * (this.firearms?.walkMul ?? 1) * this.carry.speedMul() * (this.combat?.survival ? this.combat.wounds?.legSlow() ?? 1 : 1);   // (a hurt leg: wounds.js)
     // (the three speeds, entities.js GAIT: the load and the arms stop the sprint, carry.js; overloaded or pushing the wheelbarrow,
     // only walking; out of stamina, a sprint drops to a jog, and sprinting again needs three new taps: input.js dropSprint)
     // (riding, the sprint tier is the gallop and the horse's stamina gates it, never the rider's: a winded horse trots at most
     // until it is back at 40 %, horse.js; its speeds, its weight and the ground: horseride.js)
     const tired = p.mount ? this.horse.noGallop() : this.needs.noRun() || (this.combat?.survival && this.combat.wounds?.noRun());   // (a broken leg: wounds.js)
     if (tired && keys.sprint) dropSprint();
-    p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog() || (this.combat?.survival && this.combat.wounds?.legSlow() < 0.6); p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
+    p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog() || (this.combat?.survival && this.combat.wounds?.legSlow() < 0.6) || !!this.firearms?.aimed; p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
     p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);
     if ((this.woundPoseT = (this.woundPoseT || 0) - dt) <= 0) { this.woundPoseT = 0.25; p.woundPose = this.combat?.survival ? this.combat.wounds?.posture() || null : null; }   // (a hand on a hurt arm, a limp: wounds.js posture, actors.js woundBones)   // (something in the right hand: a vault puts the left on the rail, speedvault.js)
     if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (para /setidletimeout)
     if (p.mount) this.horse.prepRide(p, this.scene);
     if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)
     else p.update(dt, p.mount && this.horse.held() ? NO_KEYS : keys, this.scene);   // (a rearing or staggering horse: no control for a moment, horse.js)
+    if (this.firearms?.aimed && !p.aboard) this.firearms.face(p);   // (aiming a gun the body stays turned to the aim and the keys only carry it, sideways or back: firearms.js face; p.update turned it to the walk)
     if (this.spectating) this.followSpectated();
     if (this.scene === this.world) this.aroundPlanet();
     if (!p.inside) this.explore();

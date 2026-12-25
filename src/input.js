@@ -12,6 +12,19 @@ const handlers = { chat: () => false, use: () => {}, jump: () => {}, interact: (
 // Greeting (social.js): Y, or right click on a person; a tap greets, held it provokes
 export const SOCIAL_KEY = 'KeyY', SOCIAL_BUTTON = 2;
 let socialBtn = false;   // (the right button went to a greeting: its letting go ends it)
+let aimBtn = false;      // (the right button went to a gun's aim, firearms.js: its letting go lets the aim go)
+let chordL = false;      // (the left button pressed while the right one aims: a shot, and held, as a click)
+// A button pressed or let go while another is held comes as a pointermove (button 0 or 2, buttons: those down), never as a
+// pointerdown or a pointerup (Pointer Events: chorded buttons): aiming with the right one, the left one fires; held left,
+// the right one aims; either let go, as if alone
+function chord(e) {
+  if (e.pointerType !== 'mouse' || e.button < 0) return;
+  const L = !!(e.buttons & 1), Rt = !!(e.buttons & 2);
+  if (e.button === 2 && Rt && !aimBtn) { if (handlers.enabled() && handlers.aim?.(true, 'mouse') === true) aimBtn = true; }
+  else if (e.button === 2 && !Rt && aimBtn) { aimBtn = false; handlers.aim?.(false, 'mouse'); }
+  if (e.button === 0 && L && aimBtn && !chordL) { chordL = true; if (handlers.enabled() && !handlers.building?.()) { Audio.start(); if (!handlers.seated?.()) keys.use = true; handlers.use(); } }
+  else if (e.button === 0 && !L) { chordL = false; keys.use = false; handlers.release?.(); }
+}
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
 // En el juego las flechas mueven la cámara (girar e inclinar) y + y − la acercan o alejan; mientras se
 // mantienen, la cámara se mueve suave. Con el mapa abierto, las flechas mueven el mapa como WASD.
@@ -297,7 +310,7 @@ export function initInput(h) {
     if (e.code === 'KeyM') handlers.mapRelease?.();
     if (e.code === SOCIAL_KEY) handlers.social?.(false, 'key');
   });
-  addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; clearKeys(); });
+  addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; chordL = false; if (aimBtn) aimBtn = false; handlers.aim?.(false, 'mouse', true); clearKeys(); });
 
   // Ratón sobre el juego: clic para usar (mantener para seguir), rueda para cambiar de objeto.
   // En modo construcción, el ratón (o el dedo) apunta a la casilla: clic pone, clic derecho quita, arrastrar pinta.
@@ -314,6 +327,7 @@ export function initInput(h) {
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !aimLock.locked) handlers.mouse?.(e.clientX, e.clientY, false); });
   // (with the tool wheel open the mouse is its own: wheel.js stops these on window before they get here; just in case)
   canvas.addEventListener('pointermove', e => {
+    chord(e);
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
     if (aimLock.locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) lookBy(e.movementX, e.movementY); return; }   // (a veces da saltos enormes: se ignoran)
     if (e.pointerType === 'mouse') { handlers.mouse?.(e.clientX, e.clientY, true); handlers.hover?.(e.clientX, e.clientY); }   // la casilla bajo el ratón (para colocar)
@@ -334,6 +348,9 @@ export function initInput(h) {
       if (e.button === 2) handlers.unpaint(e.clientX, e.clientY); else handlers.paint(e.clientX, e.clientY, false);
       return;
     }
+    // (right click with a gun in the hand: held, it aims, as in shooting games; tapped, it keeps aiming until tapped again, for
+    // a trackpad, whose one button cannot hold the secondary click and fire; firearms.js aimHold)
+    if (e.pointerType === 'mouse' && e.button === 2 && handlers.aim?.(true, 'mouse') === true) { aimBtn = true; return; }
     // (right click: on a person, greet them, held, provoke them, social.js; on nobody, sit the dog down)
     if (e.pointerType === 'mouse' && e.button === SOCIAL_BUTTON) {
       const x = aimLock.locked ? innerWidth / 2 : e.clientX, y = aimLock.locked ? innerHeight / 2 : e.clientY;
@@ -345,7 +362,7 @@ export function initInput(h) {
     if (!handlers.seated?.()) keys.use = true;   // (seated in a vehicle the button held uses nothing: only a dialogue's click, handlers.use)
     handlers.use();
   });
-  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') keys.use = false; if (socialBtn && e.button === SOCIAL_BUTTON) { socialBtn = false; handlers.social?.(false, 'mouse'); } handlers.release?.(); });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') keys.use = false; if (aimBtn && e.button === 2) { aimBtn = false; handlers.aim?.(false, 'mouse'); } if (e.pointerType === 'mouse') chordL = false; if (socialBtn && e.button === SOCIAL_BUTTON) { socialBtn = false; handlers.social?.(false, 'mouse'); } handlers.release?.(); });
   let wheelAt = 0;
   canvas.addEventListener('wheel', e => {
     e.preventDefault();

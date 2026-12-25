@@ -20,18 +20,28 @@
 //   firearms.press() (gather.js use), firearms.reload(), firearms.reloadKey() (R: main.js rotate), firearms.craftWhy() (crafting.js), firearms.target(p, held, def), firearms.counterAction(o, pick) (game.js)
 // What is seen of a shot (?armas=0: none of it): shots counts them (three/fx.js: the muzzle flash, a borrowed light and a puff
 // of smoke at the gun's tip), camKick the camera's kick up (three/engine.js, easing back; off with the camera shake setting)
-// and aimK the gun raised to the shoulder (three/actors.js hold) while the button is held and a moment after a shot
+// and aimK the gun raised to the shoulder (three/actors.js hold) while aiming and a moment after a shot
+// Aiming, as in shooting games (the user's play test, 2026-12-24: «apuntar manteniendo el clic no funciona»): the RIGHT
+// button held (input.js aim), the phone's aim button (ui/crosshair.js: a tap keeps it, a hold aims while held) or the
+// gamepad's LT (gamepad.js). Aimed (aimed; zoomK eases with it): the camera in close over the shoulder and narrower
+// (three/engine.js), the walk slower and never a jog (game.js walkMul, noJog), the gun at the shoulder and the shot
+// steadier; the LEFT button fires, aimed or from the hip (HIP: wider, narrowing as the aim comes up, zoomK).
+// With no cursor (a phone, the gamepad) the shot goes to the middle of the screen in the close views (first person and the
+// shoulder), and the body turns to it; with the cursor free (third person on a computer), to the cursor, as the bow's.
+// The crosshair (ui/crosshair.js) shows where and how wide (spread()). pose: what three/actors.js and engine.js draw of
+// the gun in the hands (the shoulder, the kick, the bolt worked after a rifle's shot, the reload's hand going to the pouch
+// and back, the shotgun broken open), written in place each step
 import { ITEMS } from './items.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 import { hud } from './ui/hud.js';
 import { PREY, zoneOf } from './hunt.js';
 import { distOf, nearX, wrapX, WATER_Y } from './world/planet.js';
-import { aimCenter } from './camera.js';
-import { keys } from './input.js';
+import { CAM, aimCenter, closeView } from './camera.js';
 import { apagada } from './opciones.js';
 import { PEOPLE } from './neighbors.js';   // (a cycle, read only inside functions)
 import { waterY } from './world/rivers.js';
+import { Crosshair } from './ui/crosshair.js';
 
 export const ARMS_ON = !apagada('armas');
 // mag: rounds in it; cycle: s between two shots; reload: s to load it all; range: m; pellets per shot; spread: rad (each
@@ -49,6 +59,12 @@ const MOVE_SPREAD = 0.025, CROUCH_K = 0.6, KICK_BACK = 0.12, KICK_MAX = 0.12, TO
 // and out at AIM_EASE /s)
 const CAM_MAX = 0.1, CAM_BACK = 9, AIM_HOLD = 1.6, AIM_EASE = 10;
 const HEAR_PEOPLE = 45, AIMED_NEAR = 1.6, CRIME_GAP = 10, SAY_GAP = 20;
+// (aiming: the zoom's ease /s; the walk while aimed (× the speed); from the hip, rad of spread added (all of it unaimed, none
+// fully aimed); aimed, the rifle's own error × STEADY; the kick's look (s up, /s back); the rifle's bolt worked after a shot
+// (from BOLT[0] s, over BOLT[1] s); the reload's look eased /s)
+const ZOOM_EASE = 7, AIM_WALK = 0.5, HIP = 0.035, STEADY = 0.5, KICK_UP = 0.035, KICK_EASE = 11, BOLT = [0.18, 0.75], RELOAD_EASE = 6;
+const PITCH_MAX = 1.1;
+export const AIM_TAP_MS = 350;   // (a press of the aim let go sooner is a tap: it keeps aiming; aimHold)
 export const GUNFIRE = { village: 60, aimed: 300 };   // the fines (law.js crime 'gunfire': lawrules.js)
 export const COUNTER_ID = 'gun_counter';
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -56,8 +72,16 @@ const childP = p => !!(p && (p.kid || p.child || p.look?.child || p.look?.age ==
 const P = [0, 0, 0], D = [0, 0, 0];             // (the march's point and direction: reused)
 
 export class Firearms {
-  constructor(game) { this.game = game; this.on = ARMS_ON; this.raw = undefined; this.hits = new Map(); this.start = [0, 0, 0]; this.shots = 0; this.clear(); }
-  clear() { this.loaded = { rifle: 0, shotgun: 0 }; this.cool = 0; this.kick = 0; this.last = -Infinity; this.reloading = null; this.crimeAt = -Infinity; this.sayAt = -Infinity; this.camKick = 0; this.aimK = 0; }
+  constructor(game) { this.game = game; this.on = ARMS_ON; this.cross = new Crosshair(game); this.raw = undefined; this.hits = new Map(); this.start = [0, 0, 0]; this.shots = 0; this.clear(); }
+  clear() {
+    this.loaded = { rifle: 0, shotgun: 0 }; this.cool = 0; this.kick = 0; this.last = -Infinity; this.reloading = null; this.crimeAt = -Infinity; this.sayAt = -Infinity; this.camKick = 0; this.aimK = 0;
+    this.aimBy = { mouse: false, touch: false, pad: false }; this.aimed = false; this.zoomK = 0;
+    this.aimAt = { mouse: 0, touch: 0 }; this.aimWas = { mouse: false, touch: false };   // (a press's time and whether it was already aimed: aimHold's tap)
+    // (what is drawn of the gun in the hands: aim 0 low, 1 at the shoulder; zoom the deliberate aim; kick 0..1; rk the reload's
+    // look, 0..1; phase the round being loaded, 0..1, or -1; bolt the rifle's bolt worked, 0..1 (0 closed); open the
+    // shotgun broken, 0..1; pitch the aim up (+) or down, rad; k the gun's kind)
+    this.pose = { aim: 0, zoom: 0, kick: 0, rk: 0, phase: -1, bolt: 0, open: 0, pitch: 0, k: null };
+  }
   reset(save) {
     this.clear();
     const s = save?.firearms;
@@ -78,6 +102,38 @@ export class Firearms {
   }
   ammo(G) { const inv = this.game.inv; return inv.infinite ? Infinity : inv.count(G.ammo); }
   isChild() { const g = this.game; return childP(g.player) || !!g.view3d?.actors?.player?.person?.kid; }
+  // Aim held or let go by one of its ways (src: 'mouse', the right button; 'touch', the phone's button; 'pad', LT). Pressed,
+  // whether it was the gun's (false with no gun in the hand: the right button greets or sits the dog down, as ever). The right
+  // button and the phone's button, tapped (let go within AIM_TAP_MS), keep aiming until tapped again: on a trackpad's single
+  // button the secondary click cannot be held while the primary one fires (the review, 2026-12-25); held, they aim while
+  // held. force: let go for good (the window lost, the button cancelled)
+  aimHold(src, on, force = false) {
+    const tap = src === 'mouse' || src === 'touch', now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!on) {
+      if (!this.aimBy[src]) return false;
+      if (force || !tap || this.aimWas[src] || now - this.aimAt[src] >= AIM_TAP_MS) this.aimBy[src] = false;
+      return false;
+    }
+    if (!this.gun() || !this.game.player) return false;
+    if (tap) { this.aimWas[src] = this.aimBy[src]; this.aimAt[src] = now; }
+    this.aimBy[src] = true;
+    return true;
+  }
+  // (the walk while aimed: game.js speedMul)
+  get walkMul() { return 1 - (1 - AIM_WALK) * this.zoomK; }
+  // The shot goes to the middle of the screen: first person and the mouse camera (aimCenter), or no cursor (a phone, the
+  // gamepad) in a close view (closeView: first person, the shoulder); from the high camera with no cursor, ahead
+  centerAim() { return aimCenter() || (!this.game.mouse?.in && closeView()); }
+  // How wide the next shot goes now, rad (the crosshair's gap: ui/crosshair.js): the rifle's own error or the shotgun's cone,
+  // and what moving, the kick, the hip and a hurt arm add
+  spread(G = this.gun()) {
+    if (!G) return 0;
+    const g = this.game, p = g.player;
+    if (!p) return 0;
+    const sh = g.combat?.survival ? g.combat.wounds?.aimShake?.() || 0 : 0;
+    const moving = Math.hypot(p.vx || 0, p.vy || 0) > 0.5, own = G.pellets > 1 ? 0 : G.spread * (1 - (1 - STEADY) * this.zoomK);
+    return (own * (p.crouch ? CROUCH_K : 1) + (moving ? MOVE_SPREAD * (1 - 0.4 * this.zoomK) : 0) + this.kick + sh * 0.5 + HIP * (1 - this.zoomK)) + (G.pellets > 1 ? G.spread : 0);
+  }
 
   // What the hint says with a gun in the hand
   target(p, held, def) {
@@ -88,7 +144,9 @@ export class Firearms {
     if (this.reloading) return { tile: null, ok: true, label: t('guns.reloading', { n, mag: G.mag }) };
     // (R as written: the hint says it as the player has it, ui/hud.js hint)
     if (!n) return { tile: null, ok: !!a, label: a ? t('guns.reload', { have }) : t('guns.no_ammo') };
-    return { tile: null, ok: true, label: n < G.mag && a ? t('guns.fire_reload', { n, mag: G.mag, have, key: 'R' }) : t('guns.fire', { n, mag: G.mag, have }) };
+    const fire = n < G.mag && a ? t('guns.fire_reload', { n, mag: G.mag, have, key: 'R' }) : t('guns.fire', { n, mag: G.mag, have });
+    // (how to aim, until aiming: the right button, or the phone's button)
+    return { tile: null, ok: true, label: this.aimed ? fire : fire + ' · ' + t(typeof document !== 'undefined' && document.body.classList.contains('mobile') ? 'guns.aim_tip_touch' : 'guns.aim_tip') };
   }
   // The button with a gun in the hand (gather.js use)
   press() {
@@ -128,8 +186,17 @@ export class Firearms {
     if (this.cool > 0) this.cool -= dt;
     if (this.kick > 0) this.kick = Math.max(0, this.kick - KICK_BACK * dt);
     if (this.camKick > 0) this.camKick = this.camKick < 1e-4 ? 0 : this.camKick * Math.exp(-CAM_BACK * dt);
-    const p = g.player, aim = !!(G && p && g.mode === 'play' && !this.reloading && !p.swim && !p.mount && !g.vehicles?.seat && (keys.use || g.time - this.last < AIM_HOLD));
+    const p = g.player, B = this.aimBy, able = !!(G && p && g.mode === 'play' && !g.busy && !p.swim && !p.mount && !p.boat && !p.aboard && !p.pose && !p.down && !g.vehicles?.seat && !g.build?.on && !this.isChild());
+    if (!able) B.mouse = B.touch = B.pad = false;   // (the gun put away, or swimming, riding, seated, busy, building: the aim goes with it, and coming back out it stays off)
+    const aimed = able && (B.mouse || B.touch || B.pad);
+    this.aimed = aimed;
+    const aim = able && !this.reloading && (aimed || g.time - this.last < AIM_HOLD);
     if (aim || this.aimK > 0) this.aimK = aim ? Math.min(1, this.aimK + AIM_EASE * dt) : Math.max(0, this.aimK - AIM_EASE * dt);
+    const zoom = aimed && !this.reloading;
+    if (zoom || this.zoomK > 0) this.zoomK = zoom ? Math.min(1, this.zoomK + ZOOM_EASE * dt) : Math.max(0, this.zoomK - ZOOM_EASE * dt);
+    if (aimed) this.face(p);
+    this.posed(G, p, dt);
+    this.cross.frame(G, p);
     if (!G || !p) { this.reloading = null; return; }
     const R = this.reloading;
     if (R) {
@@ -143,7 +210,54 @@ export class Firearms {
         Audio.clink();
       }
       if (this.loaded[G.k] >= G.mag || !this.ammo(G)) { this.reloading = null; g.onSave?.(); }
-    } else if (this.loaded[G.k] < G.mag && g.time - this.last > TOP_UP_S && this.cool <= 0 && this.ammo(G)) this.reload();   // (a quiet moment: topped up)
+    } else if (!this.aimed && this.loaded[G.k] < G.mag && g.time - this.last > TOP_UP_S && this.cool <= 0 && this.ammo(G)) this.reload();   // (a quiet moment, not aiming: topped up)
+  }
+  // Aimed, the body turns to where the shot goes: the way the camera looks (centerAim), or the point under the cursor
+  face(p) {
+    const g = this.game;
+    let dx, dy;
+    if (this.centerAim()) { dx = -Math.sin(CAM.yaw); dy = -Math.cos(CAM.yaw); }
+    else {
+      const at = g.mousePoint?.();
+      if (!at) return;
+      dx = at[0] - p.x; dy = at[1] - p.y;
+    }
+    const l = Math.hypot(dx, dy);
+    if (l < 0.3) return;
+    dx /= l; dy /= l;
+    if (p.face && Math.abs(p.face.x - dx) < 1e-3 && Math.abs(p.face.y - dy) < 1e-3) return;
+    // (one direction of its own, reused: walking aimed, p.update turns the body to the keys each step and this back)
+    const F = this.faceV || (this.faceV = { x: 0, y: 0 }), Dr = this.dirV || (this.dirV = [0, 0]);
+    F.x = dx; F.y = dy; Dr[0] = dx; Dr[1] = dy;
+    p.face = F; p.dir = Dr;
+  }
+  // What is drawn of the gun in the hands (pose), in place
+  posed(G, p, dt) {
+    const g = this.game, Q = this.pose, ago = g.time - this.last, R = this.reloading;
+    Q.k = G ? G.k : null; Q.aim = this.aimK; Q.zoom = this.zoomK;
+    Q.kick = ago < 0 ? 0 : ago < KICK_UP ? ago / KICK_UP : Math.exp(-(ago - KICK_UP) * KICK_EASE);
+    if (Q.kick < 1e-3) Q.kick = 0;
+    Q.rk += ((R ? 1 : 0) - Q.rk) * Math.min(1, dt * RELOAD_EASE);
+    if (Q.rk < 1e-3) Q.rk = 0;
+    Q.phase = R && G ? Math.min(1, R.t / (G.reload / G.mag)) : -1;
+    // (the rifle's bolt: worked after each shot, up, back, forward and down; held open while loading)
+    const b = G?.k === 'rifle' ? (ago - BOLT[0]) / BOLT[1] : -1;
+    Q.bolt = G?.k === 'rifle' ? Math.max(b > 0 && b < 1 ? Math.sin(b * Math.PI) : 0, Q.rk) : 0;
+    Q.open = G?.k === 'shotgun' ? Q.rk : 0;
+    // (the aim's pitch: the camera's look in the middle of the screen; to the cursor, the point under it from the shoulder)
+    let pitch = 0;
+    if (G && p && Q.aim > 0) {
+      const cam = g.view3d?.camera;
+      if (this.centerAim() && cam) { const e = cam.matrixWorld.elements; pitch = Math.asin(Math.max(-1, Math.min(1, -e[9] / (Math.hypot(e[8], e[9], e[10]) || 1)))); }
+      else {
+        const at = g.mousePoint?.();
+        if (at) {
+          const gy = g.view3d.groundY?.(g.scene, at[0], at[1]) || 0, h = (g.view3d.groundY?.(g.scene, p.x, p.y) || 0) + (p.crouch ? 1.05 : 1.45) + (p.z || 0);
+          pitch = Math.atan2(gy + 0.4 - h, Math.max(0.5, Math.hypot(at[0] - p.x, at[1] - p.y)));
+        }
+      }
+    }
+    Q.pitch += (Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch)) - Q.pitch) * Math.min(1, dt * 14);
   }
 
   // ---------- the shot ----------
@@ -152,17 +266,17 @@ export class Firearms {
     if (!sc || !A) return;
     this.loaded[G.k]--; this.cool = G.cycle; this.last = g.time;
     g.pad?.rumble?.(G.k === 'shotgun' ? 0.5 : 0.4, 0.35, 90);   // (?mando: the kick, short and weak)
-    const { d, from } = A.aim(p, BV), start = this.start;
+    const cRay = this.centerAim() && !aimCenter() ? g.view3d.rayAt?.(innerWidth / 2, innerHeight / 2) : null;
+    if (cRay) this.face(p);   // (no cursor, a close view: to the middle of the screen, and the body turns to it)
+    const { d, from } = cRay ? { d: cRay.d, from: cRay.o } : A.aim(p, BV), start = this.start;
     // (with no crosshair and no cursor the bow lobs a little upwards: a gun is held level)
-    if (!aimCenter() && !g.mouse?.in) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }
+    if (!cRay && !aimCenter() && !g.mouse?.in) { const l = Math.hypot(d[0], d[2]) || 1; d[0] /= l; d[1] = 0; d[2] /= l; }
     // (from the point of the aiming ray beside the shooter: in first person, the eye; over the shoulder, past the camera, so
     // nothing between the camera and the shooter is hit)
     const ph = (g.view3d.groundY?.(sc, p.x, p.y) || 0) + (p.crouch ? 0.75 : 1.15) + (p.z || 0);
     const s0 = Math.max(0, (p.x - from[0]) * d[0] + (ph - from[1]) * d[1] + (p.y - from[2]) * d[2]);
     for (let i = 0; i < 3; i++) start[i] = from[i] + d[i] * s0;
-    const sh = g.combat?.survival ? g.combat.wounds?.aimShake() || 0 : 0;
-    const moving = Math.hypot(p.vx || 0, p.vy || 0) > 0.5;
-    const err = (G.k === 'rifle' ? G.spread : 0) * (p.crouch ? CROUCH_K : 1) + (moving ? MOVE_SPREAD : 0) + this.kick + sh * 0.5;
+    const err = this.spread(G) - (G.pellets > 1 ? G.spread : 0);   // (the rifle's own error, the move, the kick, the hip, a hurt arm: spread)
     const targets = A.targets(), gy = (x, y) => A.ground(x, y), hits = this.hits;
     hits.clear();
     let reach = 0;
