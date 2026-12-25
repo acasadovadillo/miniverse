@@ -9052,7 +9052,7 @@
  "near.saddlebags": "saddlebags",
  "near.saddlebags.plural": true,
  "near.vehicle_part": "{part} · {name}",
- "guns.aim_tip": "Right click held: aim",
+ "guns.aim_tip": "Right click: hold to aim, tap to keep aiming",
  "guns.aim_tip_touch": "⊕: aim",
  "touch.aim": "Aim"
 }

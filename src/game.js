@@ -1875,6 +1875,7 @@ export class Game {
     if (p.mount) this.horse.prepRide(p, this.scene);
     if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)
     else p.update(dt, p.mount && this.horse.held() ? NO_KEYS : keys, this.scene);   // (a rearing or staggering horse: no control for a moment, horse.js)
+    if (this.firearms?.aimed && !p.aboard) this.firearms.face(p);   // (aiming a gun the body stays turned to the aim and the keys only carry it, sideways or back: firearms.js face; p.update turned it to the walk)
     if (this.spectating) this.followSpectated();
     if (this.scene === this.world) this.aroundPlanet();
     if (!p.inside) this.explore();

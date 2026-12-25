@@ -64,6 +64,7 @@ const HEAR_PEOPLE = 45, AIMED_NEAR = 1.6, CRIME_GAP = 10, SAY_GAP = 20;
 // (from BOLT[0] s, over BOLT[1] s); the reload's look eased /s)
 const ZOOM_EASE = 7, AIM_WALK = 0.5, HIP = 0.035, STEADY = 0.5, KICK_UP = 0.035, KICK_EASE = 11, BOLT = [0.18, 0.75], RELOAD_EASE = 6;
 const PITCH_MAX = 1.1;
+export const AIM_TAP_MS = 350;   // (a press of the aim let go sooner is a tap: it keeps aiming; aimHold)
 export const GUNFIRE = { village: 60, aimed: 300 };   // the fines (law.js crime 'gunfire': lawrules.js)
 export const COUNTER_ID = 'gun_counter';
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -75,6 +76,7 @@ export class Firearms {
   clear() {
     this.loaded = { rifle: 0, shotgun: 0 }; this.cool = 0; this.kick = 0; this.last = -Infinity; this.reloading = null; this.crimeAt = -Infinity; this.sayAt = -Infinity; this.camKick = 0; this.aimK = 0;
     this.aimBy = { mouse: false, touch: false, pad: false }; this.aimed = false; this.zoomK = 0;
+    this.aimAt = { mouse: 0, touch: 0 }; this.aimWas = { mouse: false, touch: false };   // (a press's time and whether it was already aimed: aimHold's tap)
     // (what is drawn of the gun in the hands: aim 0 low, 1 at the shoulder; zoom the deliberate aim; kick 0..1; rk the reload's
     // look, 0..1; phase the round being loaded, 0..1, or -1; bolt the rifle's bolt worked, 0..1 (0 closed); open the
     // shotgun broken, 0..1; pitch the aim up (+) or down, rad; k the gun's kind)
@@ -101,10 +103,19 @@ export class Firearms {
   ammo(G) { const inv = this.game.inv; return inv.infinite ? Infinity : inv.count(G.ammo); }
   isChild() { const g = this.game; return childP(g.player) || !!g.view3d?.actors?.player?.person?.kid; }
   // Aim held or let go by one of its ways (src: 'mouse', the right button; 'touch', the phone's button; 'pad', LT). Pressed,
-  // whether it was the gun's (false with no gun in the hand: the right button greets or sits the dog down, as ever)
-  aimHold(src, on) {
-    if (!on) { if (this.aimBy[src]) this.aimBy[src] = false; return false; }
+  // whether it was the gun's (false with no gun in the hand: the right button greets or sits the dog down, as ever). The right
+  // button and the phone's button, tapped (let go within AIM_TAP_MS), keep aiming until tapped again: on a trackpad's single
+  // button the secondary click cannot be held while the primary one fires (the review, 2026-12-25); held, they aim while
+  // held. force: let go for good (the window lost, the button cancelled)
+  aimHold(src, on, force = false) {
+    const tap = src === 'mouse' || src === 'touch', now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!on) {
+      if (!this.aimBy[src]) return false;
+      if (force || !tap || this.aimWas[src] || now - this.aimAt[src] >= AIM_TAP_MS) this.aimBy[src] = false;
+      return false;
+    }
     if (!this.gun() || !this.game.player) return false;
+    if (tap) { this.aimWas[src] = this.aimBy[src]; this.aimAt[src] = now; }
     this.aimBy[src] = true;
     return true;
   }
@@ -176,7 +187,7 @@ export class Firearms {
     if (this.kick > 0) this.kick = Math.max(0, this.kick - KICK_BACK * dt);
     if (this.camKick > 0) this.camKick = this.camKick < 1e-4 ? 0 : this.camKick * Math.exp(-CAM_BACK * dt);
     const p = g.player, B = this.aimBy, able = !!(G && p && g.mode === 'play' && !g.busy && !p.swim && !p.mount && !p.boat && !p.aboard && !p.pose && !p.down && !g.vehicles?.seat && !g.build?.on && !this.isChild());
-    if (!G) B.mouse = B.touch = B.pad = false;   // (the gun put away: the aim with it)
+    if (!able) B.mouse = B.touch = B.pad = false;   // (the gun put away, or swimming, riding, seated, busy, building: the aim goes with it, and coming back out it stays off)
     const aimed = able && (B.mouse || B.touch || B.pad);
     this.aimed = aimed;
     const aim = able && !this.reloading && (aimed || g.time - this.last < AIM_HOLD);
@@ -215,7 +226,10 @@ export class Firearms {
     if (l < 0.3) return;
     dx /= l; dy /= l;
     if (p.face && Math.abs(p.face.x - dx) < 1e-3 && Math.abs(p.face.y - dy) < 1e-3) return;
-    p.face = { x: dx, y: dy }; p.dir = [dx, dy];
+    // (one direction of its own, reused: walking aimed, p.update turns the body to the keys each step and this back)
+    const F = this.faceV || (this.faceV = { x: 0, y: 0 }), Dr = this.dirV || (this.dirV = [0, 0]);
+    F.x = dx; F.y = dy; Dr[0] = dx; Dr[1] = dy;
+    p.face = F; p.dir = Dr;
   }
   // What is drawn of the gun in the hands (pose), in place
   posed(G, p, dt) {

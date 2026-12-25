@@ -309,7 +309,7 @@ export function initInput(h) {
     if (e.code === 'KeyM') handlers.mapRelease?.();
     if (e.code === SOCIAL_KEY) handlers.social?.(false, 'key');
   });
-  addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; chordL = false; if (aimBtn) { aimBtn = false; handlers.aim?.(false, 'mouse'); } clearKeys(); });
+  addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; chordL = false; if (aimBtn) aimBtn = false; handlers.aim?.(false, 'mouse', true); clearKeys(); });
 
   // Ratón sobre el juego: clic para usar (mantener para seguir), rueda para cambiar de objeto.
   // En modo construcción, el ratón (o el dedo) apunta a la casilla: clic pone, clic derecho quita, arrastrar pinta.
@@ -347,7 +347,8 @@ export function initInput(h) {
       if (e.button === 2) handlers.unpaint(e.clientX, e.clientY); else handlers.paint(e.clientX, e.clientY, false);
       return;
     }
-    // (right click with a gun in the hand: held, it aims, as in shooting games; firearms.js aimHold)
+    // (right click with a gun in the hand: held, it aims, as in shooting games; tapped, it keeps aiming until tapped again, for
+    // a trackpad, whose one button cannot hold the secondary click and fire; firearms.js aimHold)
     if (e.pointerType === 'mouse' && e.button === 2 && handlers.aim?.(true, 'mouse') === true) { aimBtn = true; return; }
     // (right click: on a person, greet them, held, provoke them, social.js; on nobody, sit the dog down)
     if (e.pointerType === 'mouse' && e.button === SOCIAL_BUTTON) {

@@ -9584,7 +9584,7 @@
  "near.saddlebags.g": "f",
  "near.saddlebags.plural": true,
  "near.vehicle_part": "{part} · {name}",
- "guns.aim_tip": "Clic derecho mantenido: apuntar",
+ "guns.aim_tip": "Clic derecho: mantener para apuntar, un toque para dejarlo fijo",
  "guns.aim_tip_touch": "⊕: apuntar",
  "touch.aim": "Apuntar"
 }

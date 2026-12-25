@@ -3,7 +3,10 @@
 // person, with the mouse camera or with no cursor in a close view; else at the cursor, which it stands in for: the arrow is
 // hidden over the game). The ticks stand as far apart as the next shot may go (firearms.js spread, at the camera's field of
 // view): tight aimed and still, wide from the hip, moving or just after a shot. Dimmed while loading. ?armas=0: never made.
-// The phone's button (body.mobile): a tap aims and keeps aiming until tapped again; held, it aims while held (TAP_MS)
+// The phone's button (body.mobile): a tap aims and keeps aiming until tapped again; held, it aims while held (firearms.js
+// aimHold, AIM_TAP_MS). It stands above the ✋ button, clear of the minimap in the top right corner down to 340 px high.
+// From the high camera with no cursor (a phone), the crosshair stands where the shot goes: straight ahead of the body, AHEAD
+// m off at chest height (nearer if that is off the screen), put on the screen through the camera's matrices (no allocation)
 import { t } from '../i18n.js';
 
 const STYLE = `
@@ -20,11 +23,22 @@ const STYLE = `
 #gun-cross.load { opacity: .35; }
 body:not(.playing) #gun-cross, body.quick-open #gun-cross, body.inv-open #gun-cross, body.building #gun-cross { display: none !important; }
 body.gun-cursor #c { cursor: none; }
-#touch #gun-aim { display: none; right: 30px; bottom: 222px; width: 56px; height: 56px; font-size: 22px; }
+#touch #gun-aim { display: none; right: 188px; bottom: 222px; width: 56px; height: 56px; font-size: 22px; }
 body.gun-held #touch #gun-aim { display: flex; }
 body.gun-aimed #touch #gun-aim { background: rgba(242, 201, 76, .55); border-color: #f2c94c; }`;
-const TAP_MS = 350;      // (a press of the phone's button let go sooner is a tap: it keeps aiming)
-const TICK = 8, MIN_GAP = 3, MAX_GAP = 90;
+const TICK = 8, MIN_GAP = 3, MAX_GAP = 90, AHEAD = 18, CHEST = 1.3, EDGE = 0.85;   // (EDGE: project's margin, of the half screen)
+const SCR = [0, 0];   // (project's result: reused)
+// The world point (x, h up, y) on the screen, CSS px, into SCR; false behind the camera or off the screen (or in its margin)
+function project(cam, x, h, y) {
+  const v = cam.matrixWorldInverse.elements, q = cam.projectionMatrix.elements;
+  const ex = v[0] * x + v[4] * h + v[8] * y + v[12], ey = v[1] * x + v[5] * h + v[9] * y + v[13], ez = v[2] * x + v[6] * h + v[10] * y + v[14], ew = v[3] * x + v[7] * h + v[11] * y + v[15];
+  const cx = q[0] * ex + q[4] * ey + q[8] * ez + q[12] * ew, cy = q[1] * ex + q[5] * ey + q[9] * ez + q[13] * ew, cw = q[3] * ex + q[7] * ey + q[11] * ez + q[15] * ew;
+  if (cw <= 1e-6) return false;
+  const nx = cx / cw, ny = cy / cw;
+  if (nx < -EDGE || nx > EDGE || ny < -EDGE || ny > EDGE) return false;
+  SCR[0] = (nx + 1) / 2 * innerWidth; SCR[1] = (1 - ny) / 2 * innerHeight;
+  return true;
+}
 
 export class Crosshair {
   constructor(game) { this.game = game; this.el = null; this.x = NaN; this.y = NaN; this.gap = -1; this.cls = ''; this.held = false; this.aimedCls = false; this.cursor = false; this.btn = null; }
@@ -42,19 +56,17 @@ export class Crosshair {
     const b = this.btn = document.createElement('button'), F = this.game.firearms;
     b.id = 'gun-aim'; b.className = 'tb tk'; b.setAttribute('aria-label', t('touch.aim'));
     b.innerHTML = `<span>⊕</span><small>${t('touch.aim')}</small>`;
-    let down = -1, was = false;
+    let down = false;
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
-      if (down >= 0) return;
-      down = e.timeStamp; was = !!F.aimBy.touch;
-      if (!was) F.aimHold('touch', true);
+      if (down) return;
+      down = true; F.aimHold('touch', true);
       b.classList.add('on');
     });
     const up = e => {
-      if (down < 0) return;
-      const held = e.timeStamp - down >= TAP_MS;
-      down = -1; b.classList.remove('on');
-      if (was || held || e.type === 'pointercancel') F.aimHold('touch', false);   // (a tap on it aimed: off; held: off when let go)
+      if (!down) return;
+      down = false; b.classList.remove('on');
+      F.aimHold('touch', false, e.type === 'pointercancel');   // (a tap aims and stays; a tap while aimed, or held: off when let go)
     };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     box.append(b);
@@ -64,14 +76,21 @@ export class Crosshair {
     const g = this.game, F = g.firearms;
     if (!this.el) { if (!G) return; this.make(); }
     this.button();
-    const held = !!(G && p && g.mode === 'play' && !p.swim && !p.mount && !p.boat && !p.aboard && !p.pose && !p.down && !g.vehicles?.seat);
+    const held = !!(G && p && g.mode === 'play' && !p.swim && !p.mount && !p.boat && !p.aboard && !p.pose && !p.down && !g.vehicles?.seat && !g.build?.on);
     if (held !== this.held) { this.held = held; document.body.classList.toggle('gun-held', held); }
     const aimedNow = held && F.aimed;
     if (aimedNow !== this.aimedCls) { this.aimedCls = aimedNow; document.body.classList.toggle('gun-aimed', aimedNow); }
     let x = NaN, y = NaN, cursor = false;
-    if (held) {
+    // (shown: not under the quick menu or the inventory, which hide it, so the arrow comes back over them)
+    const B = document.body.classList, shown = held && !B.contains('quick-open') && !B.contains('inv-open');
+    if (shown) {
+      const cam = g.view3d?.camera;
       if (F.centerAim()) { x = innerWidth / 2; y = innerHeight / 2; }
       else if (g.mouse?.in) { x = g.mouse.x; y = g.mouse.y; cursor = true; }
+      else if (cam && p.face) {   // (the high camera, no cursor: the shot goes ahead, level, firearms.js fire)
+        const gy = g.view3d.groundY?.(g.scene, p.x, p.y) || 0;
+        for (let d = AHEAD; d >= 2; d *= 0.7) if (project(cam, p.x + p.face.x * d, gy + (p.z || 0) + CHEST, p.y + p.face.y * d)) { x = SCR[0]; y = SCR[1]; break; }   // (nearer, if that far is off the screen)
+      }
     }
     if (cursor !== this.cursor) { this.cursor = cursor; document.body.classList.toggle('gun-cursor', cursor); }
     const on = Number.isFinite(x);
