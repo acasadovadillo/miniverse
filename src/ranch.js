@@ -86,7 +86,8 @@ const KEEP = ['id', 'type', 'name', 'home', 'love', 'ready', 'days', 'petDay', '
   // saddlebags open. callBy, callAt and bagsBy never survive a reload: see reset)
   // halt: until when (world clock) it stands still because its menu is open or it is being looked after
   // (Plan R4-2, horsecare.js: what it has eaten and drunk, its shoes, sore, the last day somebody of its family played)
-  'bx', 'care', 'dirt', 'stay', 'callBy', 'callAt', 'bagsBy', 'halt', 'fed', 'water', 'shoe', 'sore', 'ownDay',
+  // (mudAt: when its mud was last wet, mud.js)
+  'bx', 'care', 'dirt', 'mudAt', 'stay', 'callBy', 'callAt', 'bagsBy', 'halt', 'fed', 'water', 'shoe', 'sore', 'ownDay',
   // (its breed and what it is like, Plan R4-3: horsebreeds.js; breed is its coat)
   'race', 'gene', 'mix',
   // (Plan R4-4, horselead.js: who has its reins, never kept; and the knot it is tied with, kept)

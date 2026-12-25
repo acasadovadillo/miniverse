@@ -20,7 +20,10 @@ import { RECALLS } from './remarks.js';   // (a cycle, read only inside function
 import { spoiled } from './catch.js';
 import { apagada } from './opciones.js';
 import { sickOf } from './folkstate.js';   // (S7: a cold; a cycle, read only inside functions)
+import { stepFolkGrime } from './folkgrime.js';
+import { WET_SOIL } from './mud.js';
 
+const GRIME_S = 1, GRIME_OFF = apagada('cuerpo');   // (s between two looks at what is on them; ?cuerpo=0: no overlay at all)
 // Puntos del pueblo por los que se camina (sobre el camino, para no chocar con nada) y cómo se unen: village.js
 const NODES = WALK_NODES, EDGES = WALK_EDGES;
 const LINKS = {};
@@ -456,6 +459,12 @@ export class Neighbors {
       n.update(dt, now);
       // (si le han quitado la silla o el taburete, de pie; si vuelve a haberlo, sentado)
       if (!ROUTINES && n.def.sits) { const has = !!this.world.at('placed', Math.floor(n.x), Math.floor(n.y)); if (has !== !!n.pose) n.pose = has ? { kind: 'sit', yaw: n.def.seat[2], h: n.def.sits } : null; }
+    }
+    // (what the day leaves on them, mud on the boots in wet weather and their trade's own: folkgrime.js; only looks, every GRIME_S)
+    if ((this.grimeT = (this.grimeT || 0) + dt) >= GRIME_S && !GRIME_OFF) {
+      const T = this.game.days, Pz = this.game.puddles, soaked = !!T?.info?.rain || (!!Pz && !Pz.off && (Pz.W || 0) >= WET_SOIL), now = Date.now();
+      for (const n of this.people) stepFolkGrime(n, this.grimeT, soaked, now);
+      this.grimeT = 0;
     }
     // (upstairs or on the stairs, they stop only whoever is on that floor: zmin, zmax, entities.js)
     this.world.extraColliders = this.people.filter(n => !n.hidden && !n.asleep && !n.down).map(n => (UPSTAIRS ? (n.z > 0.05 ? { x: n.x, y: n.y, r: 0.3, npc: n.id, zmin: n.z - 1, zmax: n.z + 1.6 } : { x: n.x, y: n.y, r: 0.3, npc: n.id, zmax: UNDER }) : { x: n.x, y: n.y, r: 0.3, npc: n.id }));

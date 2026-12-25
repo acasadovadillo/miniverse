@@ -25,6 +25,9 @@
 //     en  1: its engine runs (put to 0 when the world loads)
 //     rd  the radio's station (1..RADIO_MOST); absent: off
 //     ab  1: nobody at the wheel, though by still simulates it (let go of while moving: it rolls on to a stop)
+//     mu  how muddy or dusty it is (1..100; drive.js, by the ground it is driven on; less in the rain or a ford, and washed with
+//         a watering can: vehicles.js wash, only ever less from outside); mw the minute (Date.now() / 60000) its mud was last
+//         wet (mud.js: fresh, dark and glossy; drying, pale dust). Only looks: three/vehicle3d.js setVehicleMud
 //   Its parts' faults (carparts.js, ROADMAP FASE 6; whole numbers, absent is 0: as new): pe the engine's wear (0..1000), ty its
 //   flat tyres (bits by wheel), lb its broken lamps (1 front, 2 rear). The driver writes them with the record (only more, from a
 //   guest: vehicles.js arbitrateVehicles); mended by whoever decides (workshop.js)
@@ -57,7 +60,7 @@ export const DOOR = { FL: 1, FR: 2, RL: 4, RR: 8, TAIL: 16, BONNET: 32, GLOVEBOX
 export const WINDOW = { FL: 1, FR: 2, RL: 4, RR: 8 };
 export const WINDOW_OF_SEAT = [WINDOW.FL, WINDOW.FR, WINDOW.RL, WINDOW.RR, 0];   // (the rear middle seat has none)
 export const RADIO_MOST = 15;
-export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST, ab: 1 };
+export const CTL = { dr: 127, wn: 255, lk: 1, lt: 0xffff, en: 1, rd: RADIO_MOST, ab: 1, mu: 100, mw: 0x7fffffff };
 export const CTL_FIELDS = Object.keys(CTL);
 // The parts' faults (above; carparts.js PART_FIELDS): each one's highest value
 export const PARTS = { pe: 1000, ty: 15, lb: 3 };

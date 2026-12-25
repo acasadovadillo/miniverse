@@ -11,6 +11,8 @@
 // There is no second program variant: the one persona program carries the overlay, compiled with it wherever the
 // people's program is compiled (engine.js compileFor and gate), so nothing new needs warming up.
 //
+// Every colour of the overlay is picked by the colour under it (its luminance): on dark cloth, boots or a dark skin the dust
+// and dry mud are paler than it and wet mud a lighter brown, so they read; on a pale shirt or light skin they are darker.
 // Contract (plan §10; keep the names):
 //   GRIME_VERT          GLSL after `#include <begin_vertex>`: the REST-pose position and normal (the attributes, before
 //                       skinning: the persona is built in metres at rest, feet at 0) as the varyings vRest and vRestN
@@ -20,6 +22,8 @@
 //                         uGrime  vec4 (dirt, mud, wet, snow)          0..1 (body.surface())
 //                         uGrime2 vec4 (blood, wetLegs, sweat, shiver) 0..1; wetLegs also sets the water line on the legs
 //                                                                      (0.08 + 0.5 × wetLegs of the height)
+//                         uGrime3 vec4 (mudWet, 0, 0, 0) 0..1: how wet the mud still is (mud.js: fresh, dark and glossy;
+//                                 drying, pale and matte); the water's wet and wetLegs wet it too. Missing: 0
 //                         uTall   float: the prototype's standing height in metres, as its rest-pose geometry is built
 //                                 (a child is built at adult size and scaled at its root: its d.alto is the right one)
 //                         uCloth  vec4 0..1: the worn clothes' own dirt, at the feet, the legs, the upper body and
@@ -40,7 +44,7 @@ import * as THREE from 'three';
 import { Gore } from '../quality.js';
 import { apagada } from '../opciones.js';
 
-export const GRIME_UNIFORMS = ['uGrime', 'uGrime2', 'uTall', 'uCloth'];
+export const GRIME_UNIFORMS = ['uGrime', 'uGrime2', 'uGrime3', 'uTall', 'uCloth'];
 const CLOTH = !apagada('ropasucia');
 // Which of s.cloths each near garment of the MakeHuman bodies is (mh/looks.js names; laundry.js Z): its material says it
 const CLOTH_AT = { botas: 0, botas_forro: 0, medias: 0, calcetines: 0, falda: 1, pantalon: 1, calzas: 1, bragas: 1, calzoncillos: 1, camisa: 4, camisa_corta: 4, camiseta: 4, tunica: 4, cinturon: 4, chaleco: 5, delantal: 5, zamarra: 6, abrigo: 6, cuello_lobo: 6, guantes: 7, hijab: 3,
@@ -54,6 +58,7 @@ const FRAG_DECL = `varying vec3 vRest;
 varying vec3 vRestN;
 uniform vec4 uGrime;
 uniform vec4 uGrime2;
+uniform vec4 uGrime3;
 uniform float uTall;
 uniform vec4 uCloth;
 // 3-D value noise (about 40 ALU an octave): the patches of dirt and blood and the broken edges of mud and snow. Inside
@@ -72,6 +77,8 @@ export const GRIME_FRAG = `float grR = 1.0;
 if (uGrime.x + uGrime.y + uGrime.z + uGrime.w + uGrime2.x + uGrime2.y + uGrime2.z + uGrime2.w${CLOTH ? ' + uCloth.x + uCloth.y + uCloth.z + uCloth.w' : ''} > 0.0) {
   float h = vRest.y / max(uTall, 0.3), ax = abs(vRest.x), n = grNoise(vRest * 11.0), n2 = grNoise(vRest * 3.3 + 5.0), sk = GR_SKIN, hr = GR_HAIR;
   vec3 c = diffuseColor.rgb;
+  // (how dark what is under it is: 1 on black cloth, 0 from a mid grey up; every colour below is picked by it)
+  float dark = 1.0 - smoothstep(0.02, 0.25, dot(c, vec3(0.3, 0.59, 0.11)));
 ${CLOTH ? `  // the clothes' own dirt (laundry.js): the cloth only, a duller, darker and browner cast all over, deeper in broad
   // stains (the dirt's two octaves); the body's dirt and mud go on top of it as before
   // (each garment's own: by the height of the body at rest, the shoes, the trousers, the upper body with its sleeves, a hat)
@@ -81,6 +88,8 @@ ${CLOTH ? `  // the clothes' own dirt (laundry.js): the cloth only, a duller, da
     own = mix(own, uCloth.w, smoothstep(0.87, 0.9, h));
     float cl = own * (1.0 - sk) * (1.0 - hr) * (0.55 + 0.45 * smoothstep(0.35, 0.7, 0.5 * n2 + 0.5 * n));
     vec3 cg = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.45) * vec3(0.72, 0.64, 0.52);
+    // (on dark cloth, darkening shows nothing: a greyish dusty cast instead, as worn black cloth goes)
+    cg = mix(cg, vec3(0.13, 0.105, 0.075) * (0.85 + 0.3 * n2), 0.55 * dark);
     c = mix(c, cg, clamp(cl, 0.0, 0.9));
   }
 ` : ''}  // (every colour here is LINEAR, as diffuseColor is: an sRGB 0.46 would be 0.18 here, and a value picked by eye in sRGB
@@ -96,10 +105,10 @@ ${CLOTH ? `  // the clothes' own dirt (laundry.js): the cloth only, a duller, da
   vec3 dull = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.7);
   // (the target is mostly an absolute dusty earth: on dark trousers dirt reads lighter, on skin and a pale shirt darker.
   // Darkening the cloth's own colour alone was lost on the dark clothes of most looks)
-  c = mix(c, mix(dull * vec3(0.62, 0.5, 0.36), vec3(0.17, 0.12, 0.07) * (0.8 + 0.4 * n2), 0.62), clamp(dk, 0.0, 0.9));
+  c = mix(c, mix(dull * vec3(0.62, 0.5, 0.36), mix(vec3(0.17, 0.12, 0.07), vec3(0.25, 0.2, 0.14), dark) * (0.8 + 0.4 * n2), 0.62 + 0.2 * dark), clamp(dk, 0.0, 0.9));
   // mud: feet and shins, up to 0.10 + 0.25 × mud of the height, the edge broken by the noise and thicker towards the feet;
   // dark and glossy when wet, pale and dusty when dry
-  float wetK = max(uGrime.z, uGrime2.y), mline = 0.10 + 0.25 * uGrime.y + (n - 0.5) * 0.08;
+  float wetK = max(max(uGrime.z, uGrime2.y), uGrime3.x), mline = 0.10 + 0.25 * uGrime.y + (n - 0.5) * 0.08;
   float md = (1.0 - smoothstep(mline - 0.03, mline + 0.03, h)) * smoothstep(0.0, 0.2, uGrime.y) * (0.6 + 0.4 * (1.0 - smoothstep(0.0, mline, h)));
   // (splashes: a few spots up to a hand above the line)
   // (below 0.2 of mud the last factor is 0: the noise is not even looked up)
@@ -107,10 +116,13 @@ ${CLOTH ? `  // the clothes' own dirt (laundry.js): the cloth only, a duller, da
     float sp = (1.0 - smoothstep(mline, mline + 0.09, h)) * step(mline, h) * smoothstep(0.55, 0.62, grNoise(vRest * 47.0 + 3.0) * (0.55 + 0.6 * n)) * smoothstep(0.2, 0.5, uGrime.y);
     md = max(md, sp);
   }
-  // (dry: a pale caked earth that stands out on dark trousers and boots; wet: a mid brown, dark but not black, with the
-  // gloss doing the rest. The vertex colours' contact shading multiplies this afterwards, so both are lighter than they read)
-  c = mix(c, mix(vec3(0.3, 0.22, 0.13), vec3(0.1, 0.064, 0.032), wetK) * (0.75 + 0.5 * n), md * 0.95);
-  grR = mix(grR, mix(1.15, 0.38, wetK), md);
+  // (dry: a pale caked earth that stands out on dark trousers and boots, a darker one on pale cloth; wet: a mid brown, dark
+  // but not black (lighter on black boots), with the gloss doing the rest; its thickest parts, by the feet, dry last. The
+  // vertex colours' contact shading multiplies this afterwards, so all are lighter than they read)
+  float mw = clamp(wetK * (0.75 + 0.5 * (1.0 - smoothstep(0.0, mline, h))), 0.0, 1.0);
+  vec3 mdry = mix(vec3(0.21, 0.155, 0.095), vec3(0.32, 0.24, 0.15), dark), mwet = mix(vec3(0.085, 0.055, 0.03), vec3(0.13, 0.085, 0.046), dark);
+  c = mix(c, mix(mdry, mwet, mw) * (0.75 + 0.5 * n), md * 0.95);
+  grR = mix(grR, mix(1.15, 0.32, mw), md);
   // blood: shoulders and upper chest, front and back, in blotches
   // (without blood the smoothstep's argument is -0.2: 0, so the whole block is skipped)
   if (uGrime2.x > 0.0) {
@@ -150,7 +162,7 @@ const UNI = new WeakMap();
 function uniformsOf(mat) {
   let u = UNI.get(mat);
   // (all four components 0: THREE.Vector4() starts at w = 1, which would draw snow and a shiver on everyone never written)
-  if (!u) UNI.set(mat, (u = { uGrime: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrime2: { value: new THREE.Vector4(0, 0, 0, 0) }, uTall: { value: 1.7 }, uCloth: { value: new THREE.Vector4(0, 0, 0, 0) } }));
+  if (!u) UNI.set(mat, (u = { uGrime: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrime2: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrime3: { value: new THREE.Vector4(0, 0, 0, 0) }, uTall: { value: 1.7 }, uCloth: { value: new THREE.Vector4(0, 0, 0, 0) } }));
   return u;
 }
 
@@ -177,11 +189,12 @@ export function hasGrime(s) {
   return !!s && (s.dirt > EPS || s.mud > EPS || s.wet > EPS || s.snow > EPS || s.blood > EPS || s.wetLegs > EPS || s.sweat > EPS || s.shiver > EPS || (CLOTH && s.cloth > EPS));
 }
 const c01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
-// The values of one material (s: { dirt, mud, wet, wetLegs, snow, blood, shiver, sweat, cloth }, 0..1; missing ones read 0)
+// The values of one material (s: { dirt, mud, mudWet, wet, wetLegs, snow, blood, shiver, sweat, cloth }, 0..1; missing ones read 0)
 export function writeGrime(mat, s, tall = 1.7) {
   const u = uniformsOf(mat);
   u.uGrime.value.set(c01(s.dirt), c01(s.mud), c01(s.wet), c01(s.snow));
   u.uGrime2.value.set(Gore.on ? c01(s.blood) : 0, c01(s.wetLegs), c01(s.sweat), c01(s.shiver));   // (Settings › blood off: none is seen)
+  u.uGrime3.value.set(c01(s.mudWet), 0, 0, 0);
   u.uTall.value = tall;
   const C = u.uCloth.value, Q = s.cloths, i = mat.userData.clothAt;
   if (!CLOTH) C.set(0, 0, 0, 0);
@@ -190,7 +203,7 @@ export function writeGrime(mat, s, tall = 1.7) {
 }
 export function clearGrime(mat) {
   const u = UNI.get(mat);
-  if (u) { u.uGrime.value.set(0, 0, 0, 0); u.uGrime2.value.set(0, 0, 0, 0); u.uCloth.value.set(0, 0, 0, 0); }
+  if (u) { u.uGrime.value.set(0, 0, 0, 0); u.uGrime2.value.set(0, 0, 0, 0); u.uGrime3.value.set(0, 0, 0, 0); u.uCloth.value.set(0, 0, 0, 0); }
 }
 // A material of its own for one person: the same map, hooks, defines and program key (clone() copies none of those three)
 export function grimeMaterial(base) {

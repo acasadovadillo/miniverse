@@ -1090,7 +1090,9 @@ function saddlebags(body, fill, dx = 0, dy = 0) {
 // legs, under the belly and in the elbows, as if splashed from below. How muddy each part can get is baked into the
 // geometry when the model is made (aDirt, from where each vertex is at rest, so it never slides on a moving leg; its
 // whole part is a seed for the speckle, so the four legs do not get the same spots); how muddy the horse is now is one
-// uniform, uDirt, on the horse's own copy of the merged vertex-colour material. One program for every horse (a fixed
+// uniform, uDirt, on the horse's own copy of the merged vertex-colour material, and how wet that mud still is another, uDirtWet
+// (mud.js: fresh, dark and glossy; drying, paler and matte, to a light dust). Its colours are picked by the coat under them: a
+// pale dust and a lighter brown on a black or dark bay coat, a darker earth on a white or grey one, so it reads on every coat. One program for every horse (a fixed
 // customProgramCacheKey; Three runs onBeforeCompile once per material, each with its own uniform). With uDirt at 0 the
 // branch is skipped: a clean horse costs a uniform test per fragment
 // How it is looked after shows the same way (Plan R4-2, horsecare.js looks): uThin, hungry (the flanks hollow, the belly drawn
@@ -1099,6 +1101,7 @@ function saddlebags(body, fill, dx = 0, dy = 0) {
 const DIRT_VERT_DECL = 'attribute float aDirt;\nattribute vec3 aThin;\nattribute vec4 aRest;\nuniform float uThin;\nvarying float vGloss;\nvarying float vDirt;\nvarying vec3 vDirtP;\nvarying vec2 vThin;';
 const DIRT_VERT = 'float dSeed = floor(aDirt * 0.5); vDirt = aDirt - 2.0 * dSeed; vGloss = aRest.w; vDirtP = aRest.xyz + dSeed * vec3(3.7, 1.9, 5.3); vThin = vec2(abs(aThin.x) * 22.0, aThin.z); transformed.xy += aThin.xy * uThin;';
 const DIRT_FRAG_DECL = `uniform float uDirt;
+uniform float uDirtWet;
 uniform float uThin;
 uniform float uShine;
 uniform float uLie;
@@ -1112,9 +1115,10 @@ float hdNoise(vec3 x) {
   return mix(mix(mix(hdHash(i), hdHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hdHash(i + vec3(0.0, 1.0, 0.0)), hdHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
              mix(mix(hdHash(i + vec3(0.0, 0.0, 1.0)), hdHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hdHash(i + vec3(0.0, 1.0, 1.0)), hdHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
 }`;
-// (a film that climbs with the mud, its edge broken into splashes, and spots above it; the colours are LINEAR, as
-// diffuseColor is: dark wet earth where it is thickest, dry grey-brown dust around it, so it reads on a bay or black coat
-// too, not only on a white one. Every smoothstep has edge0 < edge1)
+// (a film that climbs with the mud, its edge broken by the noise, and small splashes thrown above it once there is a little;
+// the colours are LINEAR, as diffuseColor is. Wet, the lowest and thickest parts (the hooves, the pasterns) stay wet longest;
+// dry, it is dust. Its strength (hdK) and wetness (hdW) go on to the roughness: dry dust matte, wet mud glossy. Every
+// smoothstep has edge0 < edge1)
 // (uLie, High and Ultra: the lie of the hair on the coat, up close; vGloss, how rough each part is: coat, hoof, leather, eye, 0 as before)
 const CARE_FRAG = `if (uLie > 0.0 && vGloss > 0.48 && vGloss < 0.56) {
   float near = uLie * (1.0 - smoothstep(3.0, 8.0, length(vViewPosition)));
@@ -1129,23 +1133,30 @@ if (uThin > 0.0) {
 // (the gloss is broken up by the lie of the hair)
 const CARE_ROUGH = `if (vGloss > 0.0) roughnessFactor = vGloss;
 if (uShine > 0.0) roughnessFactor *= 1.0 - uShine * (0.16 + 0.26 * hdNoise(vDirtP * vec3(22.0, 60.0, 22.0)));
-roughnessFactor = min(1.0, roughnessFactor + 0.2 * uThin);`;
-const DIRT_FRAG = `if (uDirt > 0.0 && vDirt > 0.002) {
+roughnessFactor = min(1.0, roughnessFactor + 0.2 * uThin);
+roughnessFactor = mix(roughnessFactor, mix(1.0, 0.22, hdW), hdK);`;
+const DIRT_FRAG = `float hdK = 0.0, hdW = 0.0;
+if (uDirt > 0.0 && vDirt > 0.002) {
   float n = hdNoise(vDirtP * 34.0), m = vDirt * uDirt;
-  float film = smoothstep(0.16, 0.5, m * (0.55 + 0.9 * n));
-  float spots = smoothstep(0.62, 0.78, n) * smoothstep(0.03, 0.25, m);
-  float k = clamp(max(film * (0.72 + 0.25 * n), spots * 0.75), 0.0, 0.9);
-  vec3 dry = vec3(0.2, 0.158, 0.108) * (0.85 + 0.3 * n), wet = vec3(0.062, 0.045, 0.028) * (0.8 + 0.4 * n);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(dry, wet, smoothstep(0.45, 0.85, n + 0.35 * m)), k);
+  float film = smoothstep(0.1, 0.45, m * (0.5 + 0.9 * n));
+  float sp = 0.0;
+  if (m > 0.02) sp = smoothstep(0.6, 0.74, hdNoise(vDirtP * 95.0 + 7.0) * (0.45 + 0.7 * n)) * smoothstep(0.02, 0.2, m);
+  hdK = clamp(max(film * (0.75 + 0.22 * n), sp * 0.85), 0.0, 0.92);
+  hdW = clamp(uDirtWet * (0.55 + 0.6 * vDirt) + 0.3 * (n - 0.5) * uDirtWet, 0.0, 1.0);
+  float dark = 1.0 - smoothstep(0.03, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+  vec3 dry = mix(vec3(0.22, 0.165, 0.1), vec3(0.37, 0.29, 0.19), dark) * (0.85 + 0.3 * n);
+  vec3 wet = mix(vec3(0.09, 0.062, 0.036), vec3(0.17, 0.11, 0.06), dark) * (0.8 + 0.4 * n);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(dry, wet, hdW), hdK);
 }`;
 const LIE = { value: 0 };
 const DIRT_KEY = () => 'horse-dirt';
 let dirtWarned = false;
-// The horse's copy of base (its merged material), reading U.value as uDirt and care (thin, shine) as how it is looked after
-function dirtMaterial(base, U, care = { thin: { value: 0 }, shine: { value: 0 } }) {
+// The horse's copy of base (its merged material), reading U.value as uDirt, Wt.value as uDirtWet and care (thin, shine) as how
+// it is looked after
+function dirtMaterial(base, U, care = { thin: { value: 0 }, shine: { value: 0 } }, Wt = { value: 0 }) {
   const m = base.clone();
   m.onBeforeCompile = sh => {
-    sh.uniforms.uDirt = U; sh.uniforms.uThin = care.thin; sh.uniforms.uShine = care.shine; sh.uniforms.uLie = LIE;
+    sh.uniforms.uDirt = U; sh.uniforms.uDirtWet = Wt; sh.uniforms.uThin = care.thin; sh.uniforms.uShine = care.shine; sh.uniforms.uLie = LIE;
     const v = sh.vertexShader.replace('#include <common>', `#include <common>\n${DIRT_VERT_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${DIRT_VERT}`);
     const f = sh.fragmentShader.replace('#include <common>', `#include <common>\n${DIRT_FRAG_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CARE_FRAG}${DIRT_FRAG}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${CARE_ROUGH}`);
     // (all or nothing: a half-patched shader would not compile)
@@ -1193,16 +1204,19 @@ function dirtify(root, u, skin = null, gloss = null) {
   });
   if (!base) return;
   u.dirtU = { value: 0 };
+  u.dirtWetU = { value: 0 };
   u.careU = { thin: { value: 0 }, shine: { value: 0 } };
-  u.dirtMat = dirtMaterial(base, u.dirtU, u.careU);
+  u.dirtMat = dirtMaterial(base, u.dirtU, u.careU, u.dirtWetU);
   root.traverse(o => { if (o.isMesh && (o.material === base || o.geometry.attributes.aDirt)) o.material = u.dirtMat; });   // (every part made ready above: the head, the ears and the skin come with different materials)
 }
-// How muddy the horse looks now (0..1): a uniform, never a rebuild
-export function setHorseDirt(root, v) {
+// How muddy the horse looks now (0..1) and how wet that mud still is (0 dry dust … 1 fresh: mud.js): uniforms, never a rebuild
+export function setHorseDirt(root, v, wet = 0) {
   const U = root?.userData?.dirtU;
   if (!U) return;
   v = v > 0 ? (v < 1 ? v : 1) : 0;
   if (Math.abs(U.value - v) > 0.004 || (v === 0 && U.value !== 0)) U.value = v;
+  const W = root.userData.dirtWetU;
+  if (W) { wet = wet > 0 ? (wet < 1 ? wet : 1) : 0; if (Math.abs(W.value - wet) > 0.004 || (wet === 0 && W.value !== 0)) W.value = wet; }
 }
 // How it is looked after, as it shows (horsecare.js looks: 0..1 each): two uniforms, eased
 export function setHorseCare(root, thin, shine) {

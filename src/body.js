@@ -22,8 +22,10 @@
 //                        hunger × the idle exertion in combat.update
 //                      all 1 in creative, spectator, peaceful, on the world server, with /gamerule doBodyWeather false
 //                      and with ?frio=0
-//   body.surface()     the reused object { dirt, mud, wet, wetLegs, snow, blood, shiver, sweat }, each 0..1 (shiver and
-//                      sweat 0 or 1): what RealPerson.setGrime draws. Channels 0 with ?cuerpo=0; shiver (cold ≥ 0.6) and
+//   body.surface()     the reused object { dirt, mud, mudWet, wet, wetLegs, snow, blood, shiver, sweat }, each 0..1 (shiver and
+//                      sweat 0 or 1): what RealPerson.setGrime draws. mudWet: how wet the mud still is (mud.js, from
+//                      body.mudAt: when it last got wet mud, in the rain, in a swamp or on soil still wet after rain; drawn
+//                      dark and glossy, drying pale and matte; not sent, as wetLegs). Channels 0 with ?cuerpo=0; shiver (cold ≥ 0.6) and
 //                      sweat (heat ≥ 0.35) 0 with ?frio=0
 //   body.bd            the packed st.bd of surface() (packBd), refreshed at 2 Hz: live.js sends it when nonzero
 //   body.bathing       true while in a tub (p.bathing too, and p.pose.kind === 'bath')
@@ -63,7 +65,7 @@
 //                      75 or 100. Never in creative, spectator, on the server, or with ?desgaste=0
 //   packBd(surface) / unpackBd(bd, out)  the network int st.bd (§6), exported below
 //
-// Save (§2.1): out.body = { v: 1, dirt, mud, wet, blood, freshUntil, cutAt, shaveAt, beardGrows }. wetLegs, snow and
+// Save (§2.1): out.body = { v: 1, dirt, mud, mudAt, wet, blood, freshUntil, cutAt, shaveAt, beardGrows } (mudAt missing: dry). wetLegs, snow and
 // the temperature are not saved. A save without `body` starts clean and dry, with cutAt and shaveAt = now (an old save
 // never wakes up with a beard). reset() must never throw (strict hook).
 import { apagada } from './opciones.js';
@@ -82,6 +84,7 @@ import { GLASS, SHUT, AIRED, OPEN, glassK } from './greenhouse.js';
 import { dressed } from './looks.js';
 import { clothesOf, feelOf, roomFire, TEMP, TEAR, TEAR_RATE, TEAR_TOUGH, tearStage, canTear } from './clothing.js';
 import { waterY } from './world/rivers.js';
+import { mudWet, WET_SOIL } from './mud.js';
 
 export const BODY_V = 1;
 const MAX = 100;
@@ -180,7 +183,7 @@ export class Body {
     // The growth steps applied to the look (not saved; appearance() reads them) and the reused answers
     this.applied = { hair: 0, beard: 0 };
     this._growth = { hairStep: 0, beardStep: 0, pending: false };
-    this._surface = { dirt: 0, mud: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0, cloth: 0, cloths: null };
+    this._surface = { dirt: 0, mud: 0, mudWet: 0, wet: 0, wetLegs: 0, snow: 0, blood: 0, shiver: 0, sweat: 0, cloth: 0, cloths: null };
     this._chip = { id: '', text: '' };
     this._chipKey = { id: '', item: null };
     this._feel = { airC: 15, feelC: 15, cold: 0, heat: 0 };
@@ -228,6 +231,7 @@ export class Body {
   reset(save = {}) {
     const b = (save && typeof save.body === 'object' && save.body) || {}, now = Date.now();
     this.dirt = fin(b.dirt, 0); this.mud = fin(b.mud, 0); this.wet = fin(b.wet, 0); this.blood = fin(b.blood, 0);
+    this.mudAt = Number.isFinite(b.mudAt) && b.mudAt <= now ? b.mudAt : 0;
     this.wetLegs = 0; this.snow = 0;
     this.freshUntil = Number.isFinite(b.freshUntil) ? Math.min(b.freshUntil, now + FRESH_MS) : 0;
     this.cutAt = Number.isFinite(b.cutAt) && b.cutAt <= now ? b.cutAt : now;
@@ -243,7 +247,7 @@ export class Body {
     this.applyGrowth();   // (the load is a hidden moment: what grew while away shows from the start)
   }
   save(out) {
-    out.body = { v: BODY_V, dirt: r1(this.dirt), mud: r1(this.mud), wet: r1(this.wet), blood: r1(this.blood), freshUntil: this.freshUntil, cutAt: this.cutAt, shaveAt: this.shaveAt, beardGrows: this.beardGrows };
+    out.body = { v: BODY_V, dirt: r1(this.dirt), mud: r1(this.mud), mudAt: this.mud > 0 && this.mudAt > 0 ? this.mudAt : undefined, wet: r1(this.wet), blood: r1(this.blood), freshUntil: this.freshUntil, cutAt: this.cutAt, shaveAt: this.shaveAt, beardGrows: this.beardGrows };
   }
 
   update(dt) {
@@ -312,10 +316,17 @@ export class Body {
       if (moved > 1) moved = 0;   // (a teleport, a respawn, a door: not walked)
     }
     if (this.last) { this.last.x = p.x; this.last.y = p.y; this.last.sc = sc; } else this.last = { x: p.x, y: p.y, sc };
+    // (wet mud, drawn dark and glossy: mud.js. A swamp, the rain, or soil still wet after it, puddles.js; what is tilled or dug
+    // in dry weather gives dry earth)
+    const Pz = out && g.puddles && !g.puddles.off ? g.puddles.W || 0 : 0, soaked = out && (rainDay || Pz >= WET_SOIL);
     if (moved > 0 && !wade) {
-      const per = kind === G_SOFT ? MUD_SOFT : kind === G_SOIL && rainDay ? MUD_RAIN : 0;
-      if (per) this.mud = Math.min(MAX, this.mud + per * moved * (this.game.inv?.equip?.pies ? 1 : BAREFOOT));
+      const per = kind === G_SOFT ? MUD_SOFT : kind === G_SOIL && soaked ? MUD_RAIN : 0;
+      if (per) {
+        this.mud = Math.min(MAX, this.mud + per * moved * (this.game.inv?.equip?.pies ? 1 : BAREFOOT));
+        if (soaked || this.tile?.biome === B.SWAMP) this.mudAt = Date.now();
+      }
     }
+    if (this.mud > 0 && (raining || wade)) this.mudAt = Date.now();
     if (this.mud > 0 && !(rainDay && out) && kind !== G_SOFT) this.mud = Math.max(0, this.mud - MUD_DRY * dt);
     // Blood: carrying a carcass across the shoulders (on a horse or in a boat it rides behind or in the bow)
     const held = g.carry?.held;
@@ -438,6 +449,7 @@ export class Body {
   surface() {
     const s = this._surface, off = this.off.surface || !this.counts;
     s.dirt = off ? 0 : this.dirt / MAX; s.mud = off ? 0 : this.mud / MAX; s.wet = off ? 0 : this.wet / MAX;
+    s.mudWet = off || !(this.mud > 0) ? 0 : mudWet(this.mudAt);
     s.wetLegs = off ? 0 : this.wetLegs / MAX; s.snow = off ? 0 : this.snow / MAX; s.blood = off ? 0 : this.blood / MAX;
     const temp = this.counts && !this.off.cold;
     s.shiver = temp && this.cold >= SHIVER ? 1 : 0;

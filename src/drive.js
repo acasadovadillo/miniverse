@@ -35,6 +35,7 @@ import { inBounds, distToPath } from './world/village.js';
 import { dxOf, wrapX } from './world/planet.js';
 import { Gearbox } from './enginesound.js';
 import { cleanDents, DENTS_MOST, DENT_DEEP } from './world/vehiclerec.js';
+import { minuteMs, WET_SOIL } from './mud.js';
 import { PARTS_ON, partsOf, engineK, pullOf, crashParts, wearParts, FLAT, pullK, tyreGround, springK } from './carparts.js';
 
 // Each kind's numbers (its id is brands.js's; the shape is its model's, tools/blender/offroad.py): mass (kg), the centre of
@@ -93,6 +94,9 @@ export const GROUNDS = {
 };
 // (each kind's own grounds: GROUNDS with its changes laid over them, once)
 for (const S of Object.values(SPEC)) S.ground = Object.fromEntries(Object.entries(GROUNDS).map(([k, g]) => [k, { ...g, ...S.grounds?.[k] }]));
+// Its mud (mudStep): per km driven in mud, on soft ground as wet as can be, on a wet road (the spray), on dry unpaved ground
+// (dust) and on a dry road; taken off per second in a ford deeper than MUD_FORD m and in the rain
+const MUD_KM = { mud: 3, soft: 1, spray: 0.1, dust: 0.1, road: 0.03 }, MUD_FORD = 0.25, MUD_FORD_WASH = 0.15, MUD_RAIN_WASH = 0.0015;
 const G = 9.81, AIR = 0.5 * 1.2 * 2.1;   // (air: ½ ρ Cd·A of a brick of a 4x4; a kind may have its own, SPEC air)
 // The keys: how fast the throttle and the brake ramp in and out (1/s), the steering in and back (rad/s), the S held at a stop
 // that turns into reverse (s), the speed under which it counts as stopped (m/s)
@@ -156,6 +160,7 @@ export class Drive {
     this.game = game; this.id = id; this.kind = kind; this.S = specOf(kind); this.input = input;
     this.x = rec.x; this.y = rec.y; this.a = rec.a || 0;
     this.fuel = Number.isFinite(rec.f) ? rec.f : this.S.tank; this.dm = Number.isFinite(rec.dm) ? rec.dm : 0; this.dents = cleanDents(rec.dn);
+    this.mud = Number.isInteger(rec.mu) ? Math.max(0, Math.min(100, rec.mu)) / 100 : 0; this.mudAt = minuteMs(rec.mw);   // (its mud: mudStep)
     const Pt = partsOf(rec); this.pe = Pt.pe; this.ty = Pt.ty; this.lb = Pt.lb; this.tu = PARTS_ON && Number.isInteger(rec.tu) ? rec.tu : 0; this.grounds = {}; this.wear = 0; this.parts = 0; this.tyAt = -1;
     this.box = new Gearbox(this.S.engine); this.rpm = 0; this.load = 0; this.F = 0;   // (the engine: its revs, 0 when it is dead; its load, its force)
     // (what it carries, kg: its boot, glovebox and big things, carbox.js; the chassis' mass is its kind's plus that: m)
@@ -220,6 +225,22 @@ export class Drive {
   // Physics3D's owner: where the world is built round
   focus() { return { x: this.x, y: this.y }; }
 
+  // Its mud and dust (the record's mu, mw: vehicles.js stamp; only looks, three/vehicle3d.js): by the metres driven on each
+  // ground (MUD_KM: per km; dust on dry dirt, wet mud on soft ground still wet after the rain, puddles.js, and in mud), washed
+  // little by little by the rain and quickly in a ford; wet mud dries to dust by the clock (mud.js)
+  mudStep(h, av, depth, Pz) {
+    const g = this.game, out = !g.indoors, rain = out && (g.days?.info?.rain || 0) > 0, W = out ? Math.max(rain ? 1 : 0, Pz && !Pz.off ? Pz.W || 0 : 0) : 0;
+    const gr = this.ground, soft = gr === 'grass' || gr === 'forest', km = av * h / 1000;
+    let add = 0, wet = false;
+    if (gr === 'mud') { add = MUD_KM.mud; wet = true; }
+    else if (soft && W >= WET_SOIL) { add = MUD_KM.soft * W; wet = true; }
+    else if (gr === 'road') { if (W >= WET_SOIL) { add = MUD_KM.spray * W; wet = true; } else add = MUD_KM.road; }   // (the dirt roads: a little dust)
+    else if (gr !== 'snow' && gr !== 'ice') add = MUD_KM.dust;
+    if (add && km > 0) this.mud = Math.min(1, this.mud + add * km);
+    if (depth > MUD_FORD && av > 0.5) { this.mud = Math.max(0, this.mud - MUD_FORD_WASH * h); wet = true; }
+    else if (rain) { this.mud = Math.max(0, this.mud - MUD_RAIN_WASH * h); wet = true; }
+    if (wet && this.mud > 0 && (add || rain || depth > MUD_FORD)) this.mudAt = Date.now();
+  }
   // The water's depth at (x, y): the world's, or a dell's still pond's (dells.js), over the bed the wheels are on (frozen over too:
   // its thin ice does not hold a car)
   deepAt(x, y) { const g = this.game; return g.world.waterDepth?.(x, y) || g.dells?.pondDepth?.(x, y) || 0; }
@@ -239,6 +260,7 @@ export class Drive {
     // (puddles.js: the soil's wetness after the rain, mud on soft ground and the puddles; ?charcos=0, only while it rains, as before)
     if (Pz && !Pz.off && !this.game.indoors) { mu = Gd.mu * Pz.grip(this.ground, Gd, this.x, this.y); crr = Gd.crr * Pz.crrK; }
     else { const wet = (this.game.days?.info?.rain || 0) > 0 && !this.game.indoors; mu = Gd.mu * (wet ? Gd.wet[0] : 1); crr = Gd.crr * (wet ? Gd.wet[1] : 1); }
+    this.mudStep(h, av, depth, Pz);
     // The keys, smoothed: forwards (gear 1) W pushes and S brakes; stopped, S held turns into reverse (gear -1), where it is the other way
     const up = !!K.up, down = !!K.down, empty = this.fuel <= 0 || !this.running;
     let wantT = 0, wantB = 0;
