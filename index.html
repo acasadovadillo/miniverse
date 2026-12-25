@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-25.2">
+<meta name="miniverse-version" content="2026-12-25.3">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1551,7 +1551,7 @@
      anything else, the on-foot HUD in the corners so the world shows in the middle and on the right:
        top left: the bars (narrower, no names) and under them the objective; top right: a small minimap (minimap.js S_PHONE)
        and left of it one line with the time and the money; under that line, in the middle: the notices and the name of a
-       place; bottom left: the joystick and the row of squares; bottom right: the arc round the big button (mobile.js MAIN).
+       place; bottom left: the joystick and the row of squares; the right edge under the minimap: one column of buttons, the big one at the bottom (mobile.js #tcol).
      html body.mobile: over the rules that smarthud.js, dashboard.js, talkui.js and social.js put in the page after these */
   html body.mobile { --nd-x: calc(12px + env(safe-area-inset-left, 0px)); --nd-w: 150px; --ph-r: calc(10px + env(safe-area-inset-right, 0px)); --ph-l: calc(12px + env(safe-area-inset-left, 0px)); --ph-b: env(safe-area-inset-bottom, 0px); --ph-mid: calc(var(--nd-x) + 256px); }
   html body.mobile #nd-legend, html body.mobile #nd-tag { display: none; }
@@ -1604,15 +1604,16 @@
   html body.mobile.short #prompt:not(.follow) { top: 160px; }
   html body.mobile.short #hud-place { top: 40px; }
   /* (the full interface, Settings › Interface › Full: the hotbar at the top in the middle, the place under it, the time
-     under the minimap and the notices under the place) */
-  html body.mobile:not(.hud-min) #clockp { top: calc(var(--mm) + 16px); bottom: auto; right: var(--ph-r); left: auto; margin-right: 0; padding: 4px 10px; font-size: 13px; }
+     at the bottom, left of the column of buttons, and the notices under the place) */
+  html body.mobile.dash-on:not(.hud-min) #clockp { display: none; }   /* (the car's dashboard is there) */
+  html body.mobile:not(.hud-min) #clockp { top: auto; bottom: calc(12px + var(--ph-b)); right: calc(var(--ph-r) + 98px); left: auto; margin-right: 0; padding: 4px 10px; font-size: 13px; }
   html body.mobile:not(.hud-min) #place { top: 84px; bottom: auto; left: 50%; right: auto; margin-right: 0; transform: translateX(-50%); padding: 4px 10px; font-size: 14px; white-space: nowrap; }
   html body.mobile:not(.hud-min) #quest { left: var(--nd-x); margin-left: 0; top: var(--hud-top) !important; width: 240px; max-width: 240px; max-height: calc(100vh - var(--hud-top) - 140px - var(--ph-b)); overflow: hidden; }
   html body.mobile.playing:not(.hud-min) #toasts { left: 50%; right: auto; top: 154px; transform: translateX(-50%); align-items: center; max-width: min(340px, 40vw); }
   html body.mobile:not(.hud-min) #hint { top: 222px; }
   html body.mobile:not(.hud-min) #prompt:not(.follow) { top: 260px; }
-  /* (the car: the dashboard left of the big button, in the room of crouch, the tools and remove, mobile.js) */
-  html body.mobile #dash { right: calc(env(safe-area-inset-right, 0px) + 156px); bottom: calc(8px + var(--ph-b)); }
+  /* (the car: the dashboard left of the column of buttons, mobile.js #tcol) */
+  html body.mobile #dash { right: calc(var(--ph-r) + 90px); bottom: calc(8px + var(--ph-b)); }
   /* (build mode: its bar at the top, the full width between the notches, a row of tabs and a row of pieces that scroll
      sideways; the bars, the objective and the time make room for it, the notices go under it) */
   html body.mobile #buildbar { top: 6px; bottom: auto; left: var(--ph-l); right: var(--ph-r); width: auto; transform: none; padding: 4px 6px 6px; box-sizing: border-box; }

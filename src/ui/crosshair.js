@@ -70,7 +70,7 @@ export class Crosshair {
       F.aimHold('touch', false, e.type === 'pointercancel');   // (a tap aims and stays; a tap while aimed, or held: off when let go)
     };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
-    box.append(b);
+    const col = document.getElementById('tcol'); if (col) col.prepend(b); else box.append(b);   // (at the top of the column, mobile.js)
   }
   // Each step (firearms.js update): G the gun in the hand or null
   frame(G, p) {

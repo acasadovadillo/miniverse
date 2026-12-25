@@ -142,15 +142,15 @@ const KEY_OF = { Space: ' ', ShiftLeft: 'Shift', Tab: 'Tab' };
 // (code: what the button does; sent as the key the player has for it, which keymap.js turns back)
 const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physOf(code), key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
 const TAP = new Set(['KeyT']);
-// [code, glyph, label key, right, bottom, size], px from the safe edges (.tk adds the insets). A compact arc round the big use
-// button in the corner (the user, 2026-12-25, on an iPhone 12 Pro: «make everything fit»; the old cluster ate the right third
-// of the screen): jump, action and remove on the inner ring, crouch and tools on the outer one, and over them the context
-// slot (CTX: the gun's aim, crosshair.js, or the car's radio). Neighbours are 61 to 88 px apart, centre to centre
+// [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
+// iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
+// (the gun's aim, crosshair.js, and the car's radio), under them the big use button. #tcol shares its height out: the
+// buttons are pills up to TK_H px high that grow thinner when more of them show (a gun in the hands), and the hidden
+// ones (seated, building, a talk) take no room
 const MAIN = [
-  ['Space', '⤒', 'touch.jump', 105, 23, 46], ['KeyE', 'E', 'touch.e', 82, 80, 46], ['KeyX', 'X', 'touch.x', 25, 103, 46],
-  ['ShiftLeft', '⤓', 'touch.shift', 164, 53, 46], ['Tab', '◎', 'touch.f', 120, 129, 46],
+  ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], ['Space', '⤒', 'touch.jump'],
 ];
-const CTX = { right: 45, bottom: 164, size: 46 };
+const TK_W = 90, TK_H = 40, USE = 58;   // (TK_W: routemark.js PHONE_R keeps the route's mark clear of it)
 // the bottom row, ROW_X px right of the safe left edge (past the joystick), ROW_STEP apart (the old pause button last),
 // and the drawer behind ⋯
 const ROW_X = 158, ROW_STEP = 52;
@@ -171,9 +171,13 @@ function initKeys(box) {
   /* (the row at the bottom, right of the joystick: 44 px squares 8 px apart, the pause last) */
   #touch .tr, body.mobile #touch [data-k='pause'] { position: fixed; right: auto; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; padding: 0; margin: 0 0 env(safe-area-inset-bottom, 0px); }
   body.mobile #touch [data-k='pause'] { left: calc(${ROW_X + ROW.length * ROW_STEP}px + env(safe-area-inset-left, 0px)); }
-  /* (the big use button in the corner, the arc round it, and the context slot over it: the gun's aim, the car's radio) */
-  body.mobile #touch [data-k='use'] { right: 16px; bottom: 14px; width: 64px; height: 64px; font-size: 26px; }
-  body.mobile #touch #gun-aim, #touch .tradio { right: ${CTX.right}px; bottom: ${CTX.bottom}px; width: ${CTX.size}px; height: ${CTX.size}px; font-size: 18px; }
+  /* (the column: from under the minimap to the bottom, filled from the bottom up; the full interface's time goes left of it, index.html) */
+  #tcol { position: fixed; right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(var(--mm, 104px) + 14px); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: ${TK_W}px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; pointer-events: none; }
+  #touch #tcol > * { position: static !important; margin: 0 !important; pointer-events: auto; }
+  #touch #tcol .tk { flex: 0 1 ${TK_H}px; width: ${TK_W}px; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; font-size: 16px; box-sizing: border-box; }
+  #touch #tcol .tk > span { flex: none; width: 18px; text-align: center; }
+  #touch #tcol .tk small { margin: 0; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #touch #tcol [data-k='use'] { flex: none; width: ${USE}px; height: ${USE}px; border-radius: 50%; font-size: 24px; margin-top: 2px !important; }
   /* (the drawer behind the dots: six columns of 54 x 50 over the row, scrolled if a short window cannot hold it) */
   #tdrawer { position: fixed; left: calc(${ROW_X}px + env(safe-area-inset-left, 0px)); bottom: 64px; display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 50px; gap: 6px; padding: 10px; box-sizing: border-box; max-height: calc(100vh - 72px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; background: rgba(12, 14, 18, .82); border: 1px solid rgba(255, 255, 255, .15); margin-bottom: env(safe-area-inset-bottom, 0px); }
   #tdrawer[hidden] { display: none; }
@@ -193,18 +197,20 @@ function initKeys(box) {
     b.innerHTML = `<span>${glyph}</span>`;
     return b;
   };
-  for (const [code, glyph, lk, r, bt, sz] of MAIN) {
-    const b = mk(code, glyph, lk, 'tk');
-    Object.assign(b.style, { right: r + 'px', bottom: bt + 'px', width: sz + 'px', height: sz + 'px', fontSize: (sz * 0.38 | 0) + 'px' });
-    b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`);
-    box.append(b);
-  }
+  const col = document.createElement('div'); col.id = 'tcol'; box.append(col);
   // (?radio) The car radio's button, only while seated (carradio.js: body.car-radio): R pressed, so a tap changes station and a hold turns it off
   if (!apagada('radio')) {
     const b = mk('KeyR', '📻', 'touch.radio', 'tk tradio');
     b.insertAdjacentHTML('beforeend', `<small>${label('touch.radio')}</small>`);
-    box.append(b);
+    col.append(b);
   }
+  for (const [code, glyph, lk] of MAIN) {
+    const b = mk(code, glyph, lk, 'tk');
+    b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`);
+    col.append(b);
+  }
+  const use = box.querySelector("[data-k='use']");
+  if (use) col.append(use);
   ROW.forEach(([code, glyph, lk], i) => { const b = mk(code, glyph, lk, 'tr'); b.style.left = `calc(${ROW_X + i * ROW_STEP}px + env(safe-area-inset-left, 0px))`; box.append(b); });
   const drawer = document.createElement('div'); drawer.id = 'tdrawer'; drawer.hidden = true;
   for (const [code, glyph, lk] of DRAWER) { const b = mk(code, glyph, lk, 'td'); b.dataset.tap = '1'; b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`); drawer.append(b); }

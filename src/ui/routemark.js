@@ -7,6 +7,8 @@ import { t } from '../i18n.js';
 import { nearX } from '../world/planet.js';
 
 const M = 40, TOP = 60, BOTTOM = 110;   // (px: how far from the sides, the top and the bottom the mark is held)
+// (a phone's right side: the column of buttons, mobile.js #tcol, 10 px from the safe edge and 90 wide, and room for the mark's text)
+const PHONE_R = 10 + 90 + 34;
 // (and from a phone's safe areas, the notch and the home bar: read with a probe once per resize, never in a frame)
 const SAFE = { l: 0, r: 0, b: 0, phone: false, ok: false };
 export function safeEdges() {
@@ -27,7 +29,7 @@ if (typeof addEventListener !== 'undefined') addEventListener('resize', () => { 
 // distance text. Returns the distance in tiles.
 export function markAt(el, at, p, view, scene, cache, v3) {
   const dx = nearX(at.x, p.x) - p.x, dist = Math.hypot(dx, at.y - p.y);
-  const W = innerWidth, H = innerHeight, E = safeEdges(), ML = M + E.l, MR = M + E.r, MB = BOTTOM + E.b;
+  const W = innerWidth, H = innerHeight, E = safeEdges(), ML = M + E.l, MR = (E.phone ? PHONE_R : M) + E.r, MB = BOTTOM + E.b;
   // (behind the camera is told from where the point is before the camera's depth range: a point ahead of you farther than the
   // camera sees, a far home or pin, also comes out past its far plane, and taken for behind it was held on the wrong edge of the
   // screen, at the bottom, and seemed to go as you turned to face it. Far off, its ground is not looked up: it is not loaded)
@@ -44,16 +46,11 @@ export function markAt(el, at, p, view, scene, cache, v3) {
     const k = Math.min(Math.abs(ex) > 1e-3 ? (cx - ML) / Math.abs(ex) : Infinity, Math.abs(ey) > 1e-3 ? (cy - TOP) / Math.abs(ey) : Infinity);
     x = cx + ex * k; y = cy + ey * k; angle = Math.atan2(ey, ex);
     // (not over the minimap: on a computer it is at the bottom left, so above it; on a phone at the top right (index.html
-    // body.mobile: 8 px from the top, 10 from the safe edge), so under it)
-    // On a phone the buttons' arc fills the bottom right corner (mobile.js MAIN: its top, X, is 149 px over the safe bottom,
-    // and the context slot, a gun's aim or the car's radio, 210), so on that side the mark stays between the two, and off
-    // the button when there is no room for both)
+    // body.mobile: 8 px from the top, 10 from the safe edge), so under it. Right of the mark on a phone, the column of buttons:
+    // kept clear by PHONE_R)
     const map = view.game?.minimap;
     if (!E.phone) { if (map?.shown && x < map.S + 60) y = Math.min(y, H - map.S - 90); }
-    else if (x > W - E.r - 220) {
-      const cl = document.body.classList, low = H - E.b - (cl.contains('gun-held') || cl.contains('car-radio') ? 210 : 160);
-      y = Math.min(low, Math.max(map?.shown ? 8 + map.S + 36 : TOP, y));
-    }
+    else if (map?.shown && x > W - E.r - 10 - map.S - 40) y = Math.max(8 + map.S + 36, y);
   }
   const n = Math.round(dist);
   if (n !== cache.n) { cache.n = n; el.lastChild.textContent = t('hud.goal.dist', { n }); }
