@@ -106,6 +106,10 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     }
   }
   const tabs = tabStrip($('ps-tabs'), PAUSE_TABS.map(id => ({ id, text: t(`gui.pause.tab.${id}`), i18n: `gui.pause.tab.${id}` })), { current: 'map', onPick: id => enter(id) });
+  // (a phone: the ✕ at the start of the bar goes back to play, there being no Esc; the tabs, scrolled sideways when they do not
+  // fit, bring the one entered into sight: index.html body.mobile #s-pause)
+  $('ps-close').onclick = () => close();
+  const tabInSight = id => { const S = $('ps-tabs'), b = S.querySelector(`[data-tab="${id}"]`); if (b && S.scrollWidth > S.clientWidth) S.scrollTo({ left: Math.max(0, b.offsetLeft - (S.clientWidth - b.offsetWidth) / 2), behavior: 'smooth' }); };
 
   // What each tab shows when it is entered
   function enterPaged(id) {
@@ -158,7 +162,10 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     // (today's sunrise and sunset where you are, time.js sunTimes; not with ?duraciondia=0, when they were always the same)
     if (DAY_LENGTH && d.sunTimes) { const S = d.sunTimes(); when.push(t('gui.pause.sun', { rise: hm(S.rise), set: hm(S.set) })); }
     if (game.body?.weatherOn) when.push(fmt.num(Math.round(game.body.feelC), { style: 'unit', unit: 'celsius' }));
-    $('ps-when').textContent = when.join(' · ');
+    // (each part its own span, the same text: a phone's short bar leaves out the sun's times, index.html .w-sun)
+    const W = $('ps-when'), sun = DAY_LENGTH && d.sunTimes ? 3 : -1;
+    W.textContent = '';
+    when.forEach((w, i) => { const el = document.createElement('span'); el.textContent = (i ? ' · ' : '') + w; if (i === sun) el.className = 'w-sun'; W.append(el); });
     $('ps-money').textContent = t('gui.pause.money', { n: game.money });
     const n = L.joined ? L.others.filter(o => o.playing && !o.server).length + 1 : 0;
     $('ps-online').hidden = !L.joined;
@@ -180,7 +187,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     if (tab === 'settings') out.push(...settings.legendItems());
     else if (tab === 'char') out.push({ keys: ['←', '→'], text: t('gui.char.turn') });
     else if (lists[tab] && level === 'list') L('select', ['Enter']);
-    L('tabs', ['Q', 'E']);
+    L('tabs', ['Q', 'E'], { touch: false });   // (on a phone the tabs are tapped: frontend.js legend)
     L('back', ['Esc'], { onClick: () => FE.back() });
     legend($('ps-legend'), out);
   }
@@ -243,6 +250,7 @@ export function initPauseHub(game, { show, resume, save, savedMsg, quit, journal
     if (bodies[id] && !PAGED[id]) bodies[id].scrollTop = 0;
     navs[id]?.enter();
     paintLegend();
+    tabInSight(id);
     try { localStorage.setItem(lastKey(), id); } catch { /* (no storage: the map next time) */ }
   }
   function leave() {

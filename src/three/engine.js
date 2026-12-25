@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Outline } from './outline.js';
 import { AimDot } from '../ui/aimdot.js';
 import { AnimalMarks } from './animalmarks.js';
-import { CAM, aimCenter, closeView, PITCH, DIST, LOOK, ARCH } from '../camera.js';
+import { CAM, aimCenter, closeView, PITCH, DIST, LOOK, ARCH, SHOULDER } from '../camera.js';
 import { keys } from '../input.js';
 import { setViewAngle } from '../iso.js';
 import { CENTER } from '../world/village.js';
@@ -217,7 +217,7 @@ const ARM_G = { nearN: Math.round(ARM.near / ARM.step), n: 64 };
 // for ground over rise m higher than under the pivot (on the flat, looking up, nothing changes), and only from this speed
 // (m/s) or turn (rad/s)
 const AHEAD = { s: 0.8, margin: 0.4, rate: 5, min: 1.2, rise: 0.5, speed: 1.5, turn: 0.3, turnMax: 0.8, smooth: 10 };
-const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, lookMin: -1.05, lookMax: 0.95, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
+const SH = { dist: 3.3, inside: 2.2, cave: 2.4, ride: 4.6, aim: 1.9, dive: 3, side: 0.55, sideIn: 0.38, over: 0.12, fov: 55, ceiling: 2.5, margin: 0.2, colsS: 0.2, watch: 0.3 };
 // The camera's own room by what stands round it (the user, 2026-12-24: «la cámara se mete en el tronco de un árbol: un plano marrón
 // enorme tapa media pantalla»): with a near plane of 0.1 m and the wide view of a phone in landscape, a trunk 0.3 m from the lens
 // filled half the screen. So the camera keeps trunk m clear of a round collider (a trunk, a post: their radius is already the
@@ -658,15 +658,15 @@ export class View3D {
     return age >= 0 && age < JOLT.s ? [Math.exp(-JOLT.back * age), J.roll * Math.exp(-JOLT.rollBack * age)] : null;
   }
   shoulder(game, scene, c, dt, ease, dive, cave) {
-    CAM.look = Math.max(SH.lookMin, Math.min(SH.lookMax, CAM.look + c.pvel * dt * 1.6));
-    if (CAM.look === SH.lookMin || CAM.look === SH.lookMax) c.pvel = 0;
+    CAM.look = Math.max(SHOULDER.lookMin, Math.min(SHOULDER.lookMax, CAM.look + c.pvel * dt * 1.6));
+    if (CAM.look === SHOULDER.lookMin || CAM.look === SHOULDER.lookMax) c.pvel = 0;
     if (this.camera.near !== 0.1) { this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
     const p = game.player, feet = this.feetY(scene, p), inside = !cave && this.world.insideHouse;
     this.camScene = cave ? null : scene;
     this.upCam = !cave && !!scene?.upstairs?.(p.x, p.y, p.z);   // (upstairs: the walls up there stop the camera too, and those below do not)
     this.steer(game, p, c, dt);
     const ride = !!p.mount || !!p.driving, k = game.archery?.k || 0, fast = (p.gait || 0) >= 2 && Math.hypot(p.vx || 0, p.vy || 0) > 3;
-    let dist = ride ? SH.ride : cave ? SH.cave : inside ? SH.inside : SH.dist;
+    let dist = ride ? SH.ride * SHOULDER.far : cave ? SH.cave : inside ? SH.inside : SH.dist * SHOULDER.far;   // (far: farther on a phone, camera.js)
     if (fast) dist += 0.4;
     dist -= (dist - SH.aim) * k;
     if (dive) dist = Math.min(dist, SH.dive);
@@ -680,7 +680,7 @@ export class View3D {
     else c.target.lerp(this.from, ease(14));
     c.low = 1;
     // (to the camera: behind, and lower when looking up, higher when looking down)
-    const pitch = Math.max(-0.55, Math.min(1.1, 0.12 - CAM.look * 0.85));
+    const pitch = Math.max(-0.55, Math.min(SHOULDER.pitchMax, SHOULDER.pitch0 - CAM.look * 0.85));
     dirOf(CAM.yaw, pitch, this.ray);
     const reach = cave ? this.shoulderReach(scene, c.target, this.ray, dist, inside, cave) : this.armReach(c.target, this.ray, Math.min(dist, this.shoulderReach(scene, c.target, this.ray, dist, inside, cave)), 0.25, 0.6);
     c.shD = this.armEase(c.shD ?? reach, reach, !cave && !inside && !dive && (ride || p.boat || p.aboard) ? this.armAhead(c.target, CAM.yaw, pitch, dist, dt) : dist, ease);

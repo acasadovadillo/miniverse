@@ -5,7 +5,7 @@
 // Used by the login, the main menu, its credits and the character creator (src/ui/menus.js, mainmenu.js), the pause
 // (src/ui/pausehub.js), the settings (src/ui/settings.js, in the pause and in the main menu), the alert band (a new game,
 // starting without a save, quitting) and the menu sounds
-import { showKey } from '../keymap.js';
+import { showKey, physOf } from '../keymap.js';
 import { t } from '../i18n.js';
 import { Audio } from '../audio.js';
 import { Settings } from '../settings.js';
@@ -138,10 +138,17 @@ export function ring(el, ms) {
 
 // The key legend: [{ keys: ['Q', 'E'], text, hold, dim (not now), onClick, onHold }] (with onClick, it can be pressed with the mouse too; with
 // onHold(down), held)
+// (a phone has no keyboard, body.mobile: there an item with no button of its own whose keys are letters, as the map's marker R
+// or its turn Z C, is a button that presses them, down and up at the finger's times as the keyboard would; with two letters,
+// each chip presses its own; touch: false, never (what a finger does otherwise, as the tabs' Q E). pressable)
+const LETTER = /^[A-Z]$/;
 export function legend(el, items) {
   el.classList.add('fe-legend');
+  const phone = document.body.classList.contains('mobile');
   el.replaceChildren(...items.map(it => {
-    const box = make(it.onClick || it.onHold ? 'button' : 'span', 'fe-key');
+    const touch = phone && it.touch !== false && !it.onClick && !it.onHold && it.keys.some(k => LETTER.test(k));
+    const box = make(it.onClick || it.onHold || touch ? 'button' : 'span', 'fe-key');
+    if (touch) pressable(box, it.keys);
     if (it.dim) box.classList.add('off');
     if (it.onClick) { box.type = 'button'; box.onclick = it.onClick; }
     if (it.onHold) {
@@ -153,6 +160,29 @@ export function legend(el, items) {
     box.append(make('span', '', it.text));
     return box;
   }));
+}
+const pressKey = (type, k) => dispatchEvent(new KeyboardEvent(type, { code: physOf('Key' + k), key: k.toLowerCase(), bubbles: true, cancelable: true }));
+function pressable(box, keys) {
+  const letters = keys.filter(k => LETTER.test(k));
+  box.type = 'button'; box.tabIndex = -1;
+  box.classList.add('press');
+  if (letters.length > 1) box.classList.add('multi');
+  let down = null;
+  box.addEventListener('pointerdown', e => {
+    if (down || e.button > 0) return;
+    const at = [...box.querySelectorAll('kbd')].indexOf(e.target.closest?.('kbd'));
+    const k = letters.length === 1 ? letters[0] : LETTER.test(keys[at] || '') ? keys[at] : null;
+    if (!k) return;
+    e.preventDefault();
+    down = k; pressKey('keydown', k);
+    // (let go wherever it is, even with the legend drawn again meanwhile and this button gone)
+    const id = e.pointerId, up = ev => {
+      if (ev.pointerId !== id) return;
+      removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); box.removeEventListener('pointerleave', up);
+      if (down) { pressKey('keyup', down); down = null; }
+    };
+    addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); box.addEventListener('pointerleave', up);
+  });
 }
 
 // ---------- Tabs ----------

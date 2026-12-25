@@ -3,10 +3,11 @@
 // the same screen covers the game again. The first touch asks for full screen and a landscape lock (where the browser
 // allows it). In play: a joystick at the bottom left (initJoystick: keys.up/down/left/right, pushed to the edge it jogs)
 // and the buttons at the bottom right (index.html #touch, input.js); one finger dragged on the rest of the screen turns
-// the camera.
+// the camera and tilts it (phoneCamera: the shoulder camera higher than on a desktop). Left alone for IDLE_MS, the joystick and
+// the buttons fade out, and any touch brings them back (idleFade).
 import { keys } from './input.js';
 import { physOf } from './keymap.js';
-import { CAM, PITCH } from './camera.js';
+import { CAM, PITCH, LOOK, SHOULDER } from './camera.js';
 import { t } from './i18n.js';
 import { apagada } from './opciones.js';
 
@@ -19,6 +20,7 @@ function show() { if (cover) cover.hidden = !portrait(); }
 export function waitLandscape() {
   if (!isMobile()) return Promise.resolve();
   document.body.classList.add('mobile');
+  phoneCamera();
   cover = document.createElement('div');
   cover.id = 'rotate';
   cover.innerHTML = `<div class="rot-phone"></div><p>${es() ? 'Gira el móvil en horizontal para jugar' : 'Turn your phone sideways to play'}</p>`;
@@ -39,12 +41,55 @@ export function waitLandscape() {
   });
 }
 
+// The shoulder camera on a phone (camera.js SHOULDER; the user, 2026-12-24: on foot it sat at ground level and a finger could
+// not tilt it): by default PHONE_CAM.pitch0 rad down (as made, 0.12: nearly level, which on a short landscape screen shows
+// little but the ground ahead) and far × farther back; a finger tilts it from low (a little under the head, looking up) to
+// high (nearly straight down). CAM.look's limits follow from the pitches (pitch = pitch0 - look × 0.85)
+const PHONE_CAM = { pitch0: 0.36, low: -0.4, high: 1.25, far: 1.25 };
+export function phoneCamera() {
+  const P = PHONE_CAM;
+  Object.assign(SHOULDER, { pitch0: P.pitch0, pitchMax: P.high, lookMin: (P.pitch0 - P.high) / 0.85, lookMax: (P.pitch0 - P.low) / 0.85, far: P.far });
+}
+
+// Left alone (the user, 2026-12-24: «too many buttons on screen»): IDLE_MS after the last finger is lifted, with the drawer
+// shut, body.touch-idle fades the joystick and the buttons out (index.html; still there to be pressed); any touch on the
+// screen brings them back at once. Only fingers and pens count: a mouse never fades them (on a desktop they are not shown)
+const IDLE_MS = 4000;
+function idleFade() {
+  const down = new Set();
+  let timer = 0;
+  const fade = () => {
+    timer = 0;
+    if (down.size) return;
+    if (document.getElementById('tdrawer')?.hidden === false) { timer = setTimeout(fade, IDLE_MS); return; }   // (the drawer open: it waits)
+    document.body.classList.add('touch-idle');
+  };
+  addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    down.add(e.pointerId);
+    clearTimeout(timer); timer = 0;
+    const body = document.body;
+    if (!body.classList.contains('touch-idle')) return;
+    body.classList.remove('touch-idle');
+    // (a finger on a faded button only brings the buttons back: it does not press what it cannot see. The joystick is the
+    // exception, so that one can walk at once)
+    if (e.target.closest?.('#touch') && !e.target.closest('#joy')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  const up = e => {
+    if (!down.delete(e.pointerId) || down.size) return;
+    clearTimeout(timer); timer = setTimeout(fade, IDLE_MS);
+  };
+  addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+}
+
 // The joystick: knob within the ring; past DEAD of the radius it moves, past RUN it jogs. The way is the camera's, as W A S D
 const DEAD = 0.25, RUN = 0.85, SLANT = 0.38;
-export function initJoystick(enabled) {
+// enabled(): the game is being played; seated(): in a vehicle (its cameras tilt with CAM.look, vehicles3d.js)
+export function initJoystick(enabled, seated = () => false) {
   const box = document.getElementById('touch');
   if (!box || document.getElementById('joy')) return;
   initKeys(box);
+  idleFade();
   const ring = document.createElement('div'); ring.id = 'joy';
   const knob = document.createElement('i'); ring.append(knob); box.append(ring);
   let id = null;
@@ -72,8 +117,11 @@ export function initJoystick(enabled) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     const k = CAM.sens, ky = CAM.invY ? -k : k;   // (Ajustes' look sensitivity and invert Y: settings.js)
     CAM.yaw -= dx * 0.006 * k;
-    if (!CAM.first) CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * 0.004 * ky));
-    else CAM.look = Math.max(-1.2, Math.min(1.2, (CAM.look || 0) - dy * 0.004 * ky));
+    // (a finger down: the view looks further down. The high camera tilts with CAM.pitch; the shoulder one, first person and the
+    // vehicles' cameras with CAM.look, which each keeps within its own limits: the shoulder's are SHOULDER's, the rest LOOK's)
+    if (CAM.first || seated()) CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, (CAM.look || 0) - dy * 0.004 * ky));
+    else if (CAM.view === 'shoulder') CAM.look = Math.max(SHOULDER.lookMin, Math.min(SHOULDER.lookMax, (CAM.look || 0) - dy * (0.004 / 0.85) * ky));
+    else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * 0.004 * ky));
   });
   const stop = e => { if (drag && e.pointerId === drag.id) drag = null; };
   addEventListener('pointerup', stop); addEventListener('pointercancel', stop);

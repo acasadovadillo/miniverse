@@ -187,7 +187,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   }
   addEventListener('blur', () => showPlayers(false));
   game.run();
-  initJoystick(() => document.body.classList.contains('playing'));   // (touch screens only: #touch shows with pointer: coarse)
+  initJoystick(() => document.body.classList.contains('playing'), () => !!game.vehicles?.seat);   // (touch screens only: #touch shows with pointer: coarse)
   initGamepad(game);   // (?mando: a controller, src/gamepad.js)
   if (login) menus.boot();
 
