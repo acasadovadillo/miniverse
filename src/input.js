@@ -259,6 +259,7 @@ export function initInput(h) {
     if (e.code === 'KeyN' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.whistle?.(); return; }
     if ((e.code === 'KeyG' || e.code === 'KeyH') && !e.metaKey && !e.ctrlKey && !e.repeat) { if (handlers.ride?.(e.code === 'KeyG' ? 'pat' : 'rear')) e.preventDefault(); return; }
     if (e.code === 'KeyK' && !e.metaKey && !e.ctrlKey) { if (!e.repeat) handlers.kick?.(); return; }   // (on foot: a kick, brawl.js; seated, the engine: seatedKey)
+    if (e.code === 'KeyL' && !e.metaKey && !e.ctrlKey) { if (!e.repeat && handlers.lamp?.()) e.preventDefault(); return; }   // (on foot: light or put out the torch or the lamp in the hand, handlamp.js; seated, the car's lights: seatedKey)
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     if (e.code === 'KeyW' && !e.repeat) pressW(evTime(e));
     if (/^Digit[1-9]$/.test(e.code)) handlers.select(+e.code.slice(5) - 1);

@@ -15,7 +15,7 @@
 //     every game lays round it). This is the payback of gutting and carrying promptly.
 //   - Danger: only on hard, in winter, at night: a pack within NIP.R of a player carrying a carcass or bloody (blood over
 //     0.5) follows them and one wolf nips once (NIP.DMG, through wildlife.hurtPlayer: never under the difficulty's floor).
-//     A torch in hand, a hit or an arrow makes them leave. On easy and normal they never come near.
+//     A torch alight in hand, a hit or an arrow makes them leave. On easy and normal they never come near.
 //   - The horse shies at a wolf within SPOOK m (horseacts.js, horse.js); your dog growls, no bark, at a wolf within GROWL m
 //     upwind of it (an early warning).
 //   - Foxes: one to a meadow territory, out at night (FOX_NIGHT), alone and quick to run; huntable (a hide). A coop or a
@@ -31,6 +31,7 @@ import { CHUNK } from './world/gen.js';
 import { wrapX, wrapIndex, dxOf, distOf, inPlanet } from './world/planet.js';
 import { apagada } from './opciones.js';
 import { Audio } from './audio.js';
+import { handLit } from './handlamp.js';
 import { Profile } from './accounts.js';
 import { t } from './i18n.js';
 import { dayOfYear, winterOn } from './herds.js';
@@ -379,7 +380,8 @@ export class Predators {
     for (const w of G.list) { w.staring = false; w.alert = A_CALM; w.bedded = false; }
   }
   flee(G, x, y) { this.leave(G, x, y, 'flee'); }
-  torchOf(r) { return (r.me ? this.game.inv?.held?.id : r.e?.held) === 'antorcha'; }
+  // (a torch alight in the hand: yours, handlamp.js; another player's, as live.js hears it, hl. One held out scares nothing)
+  torchOf(r) { return r.me ? this.game.inv?.held?.id === 'antorcha' && handLit() : r.e?.held === 'antorcha' && !!r.e.handLit; }
   // Somebody carrying a carcass (arms, or behind the saddle), or bloody
   meatOn(q) {
     const g = this.game, e = q.e || q, held = q.me ? g.carry?.held : e.carrying, s = q.me ? g.body?.surface?.() : e.grime;

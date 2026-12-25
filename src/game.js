@@ -166,6 +166,7 @@ import { notaryAction, notaryOpen } from './notary.js';
 import { HamletHouses } from './hamlethouses.js';
 import { RentOut, RENT_OUT_ON, SIGN } from './rentout.js';
 import { LampOil, oilLamp, lampAction, lampSwitch, lampTake } from './lampoil.js';
+import { HandLamp } from './handlamp.js';
 import { Law } from './law.js';
 import { Licences } from './licences.js';
 import { Deaths } from './deaths.js';
@@ -405,6 +406,7 @@ export class Game {
     this.mesas = this.addSystem(new Mesas(this));   // small table hills with steep rocky sides and a ramp, past the land already seen (src/mesas.js; after dells)
     this.hamletHouses = this.addSystem(new HamletHouses(this));   // a house bought in a hamlet, and waking there (src/hamlethouses.js)
     this.lampOil = this.addSystem(new LampOil(this));   // the oil of the old lamps one puts in a house (src/lampoil.js)
+    this.handLamp = this.addSystem(new HandLamp(this));   // the torch or the lamp in the hand: lit, put out, set down and its oil (src/handlamp.js)
     this.rentout = this.addSystem(new RentOut(this));   // a house of yours let to a tenant (src/rentout.js)
     this.homes = this.addSystem(new Homes(this));   // your houses bought on the plots, and where you wake (src/lothouses.js; after lots)
     this.tables = this.addSystem(new TableGames(this));   // dice and tiles, with bets (src/tablegames.js; after neighbors, barrow and social)
@@ -1063,7 +1065,7 @@ export class Game {
     if (o.placed === 'rod_rest') return this.rodrest.action(o, pick);
     if (o.placed === 'wash_tub' && sc?.isUp) { const a = tubAction(this, o, sc); return { ...a, alt: pick || a.alt }; }   // (upstairs; on the ground, ranch.js objectAction)
     { const q = this.tables.tableAction(o); if (q) return q; }   // (what is on a table to play with: tablegames.js)
-    if (o.placed === 'cocina') { const b = this.needs?.boilAction?.(); if (b) return { ...b, alt: { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: boil it on the range, needs.js; X still cooks)
+    if (o.placed === 'cocina' && this.needs?.unboiled?.(this.inv.held)) { const b = this.needs.boilAction(); if (b) return { ...b, alt: { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed) } }; }   // (a canteen of still water in hand: E boils it on the range, needs.js, and X cooks. One in the pack leaves E to open the recipes, which offer Boil for it: ui/crafting.js)
     if (STATIONS[o.placed]) return { text: t('act.use', { item: itemNoun(o.placed) }), run: () => this.onCraft?.(o.placed), alt: this.carry.sackFill?.(o) || (o.fixed ? null : pick) };
     if (o.placed === 'cama' || o.placed === 'cama_nino' || o.placed === 'cama_doble') return { text: this.carry.dropFirst() || t('bed.use'), run: () => this.bed(o), alt: o.fixed ? null : pick };   // (with something in the arms: put it down first, carry.js)
     if (o.placed === 'tent') return { text: this.carry.dropFirst() || t('place.tent.use'), run: () => this.bed(o), alt: pick };   // (lie or sleep in it, as in a bed: rest.js tentLie)
@@ -1127,7 +1129,7 @@ export class Game {
     }, m, n);
     if (lit && lamp && sc.fireEnd(...o.tile) - Date.now() > MS) return { text: t('oil_lamp.full', { h: Math.round((sc.fireEnd(...o.tile) - Date.now()) / 36e5) }), run: () => Audio.error(), alt: pick };   // (more than a bottle left: another would not fit)
     if (lit && lamp) return { text: t('oil_lamp.top_up', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };   // (another bottle in it: added to what is left)
-    if (lit) return { ...(this.needs?.boilAction?.() || { text: t('fire.burning'), run: () => {} }), alt: pick };   // (a canteen of still water in hand: boil it, needs.js)
+    if (lit) return { ...(this.needs?.boilAction?.() || this.needs?.cleanNote?.() || { text: t('fire.burning'), run: () => {} }), alt: pick };   // (a canteen of still water, in hand or in the pack: boil it; one of clean water: it says so. needs.js)
     return { text: t('fire.light_with', { n, item: ITEMS[m].name.toLowerCase() }), run: burn, alt: pick };
   }
   // …whatever it is: what it takes, from the bag, and it burns (done: what notes it)

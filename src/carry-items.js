@@ -25,7 +25,7 @@ export const WEIGHT = {
   bandage: 0.05, disinfectant: 0.3, tattoo_kit: 0.4, tattoo_ink: 0.08, suture_kit: 0.05, splint: 0.4, painkiller: 0.02, antibiotic: 0.03,
   ice_block: 4,
   chamomile: 0.02, mint: 0.02, willow_bark: 0.08, chamomile_tea: 0.3, mint_tea: 0.3, willow_tea: 0.3, poultice: 0.08,
-  vela: 0.2, oil_lamp: 0.4, lamp_oil: 0.2, antorcha: 0.5, lampara: 3, candelabro: 4, maceta: 3, mochila: 1.5, alforjas: 2, caballo: 0.05, barca: 0.5,
+  vela: 0.2, oil_lamp: 0.4, lamp_oil: 0.2, tinderbox: 0.15, antorcha: 0.5, lampara: 3, candelabro: 4, maceta: 3, mochila: 1.5, alforjas: 2, caballo: 0.05, barca: 0.5,
   pear: 0.2, cherry: 0.02, pear_sapling: 0.8, cherry_sapling: 0.8,
   potato: 0.2, cabbage: 1.2, garlic: 0.06, broad_bean: 0.05, seed_potato: 0.06,
   pelota: 0.2, cepillo: 0.3, herraduras: 1, trufa: 0.1,
@@ -141,7 +141,7 @@ export const CATS = {
 export const VOLUME = {
   madera: 3, tablas: 1.2, piedra: 0.4, clay: 0.6, brick: 1.1, fibra: 0.1, carbon: 0.5, cobre: 0.5, hierro: 0.5, oro: 0.4, lingote_cobre: 0.12, lingote_hierro: 0.13, lingote_oro: 0.07,
   cuerda: 0.3, tela: 0.5, cuero: 0.8, piel: 3, lana: 1, lana_fina: 1, angora: 0.6, fieltro: 0.5, heno: 3, straw: 2, harina: 0.6, salt: 0.3,
-  hueso: 0.3, manteca: 0.3, seal_blubber: 0.45, lamp_oil: 0.15, oil_lamp: 0.5, seal_meat: 0.5, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
+  hueso: 0.3, manteca: 0.3, seal_blubber: 0.45, lamp_oil: 0.15, oil_lamp: 0.5, tinderbox: 0.2, seal_meat: 0.5, plumas: 0.3, asta: 4, colmillo: 0.1, frasco: 0.3, glass: 0.5, cloche: 8, baba: 0.1, calavera: 3, abono: 1.2, manure: 1.2, wolf_hide: 8,
   huevo: 0.07, huevo_pato: 0.09, huevo_oro: 0.07, manzana: 0.25, pear: 0.25, cherry: 0.01, coco: 1.5, bayas: 0.2, pan: 1.5, leche: 1.1, leche_cabra: 1.1,
   nata: 0.5, queso: 0.6, queso_cabra: 0.6, mantequilla: 0.25, miel: 0.5, estofado: 1, calabaza: 8, cabbage: 2.5, potato: 0.2, garlic: 0.05, broad_bean: 0.02,
   trigo: 0.5, grain_sack: 0.6, sidra: 0.4, cerveza: 0.7, hidromiel: 0.5, apple_juice: 0.4, wedding_cake: 6, tarta_calabaza: 2, trufa: 0.1,
@@ -162,7 +162,7 @@ export const VOLUME = {
 };
 // The category of those the rule by kind (catOf) would get wrong
 export const CATEGORY = {
-  flecha: 'ammo', vela: 'light', oil_lamp: 'light', lamp_oil: 'container', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
+  flecha: 'ammo', vela: 'light', oil_lamp: 'light', lamp_oil: 'container', tinderbox: 'small', antorcha: 'light', rod_rest: 'tackle', hunting_horn: 'small', aspersor: 'small', mochila: 'bag', mochila_grande: 'bag',
   leather_quiver: 'bag', belt_pouch: 'bag', leather_bag: 'bag',
   alforjas: 'bag', caballo: 'small', mapa: 'small', mapa_vacio: 'small', treasure_map: 'small', paper_map: 'small', compass_north: 'small', oar: 'tool', sealed_letter: 'small', small_parcel: 'small', lasso: 'tool', map_half_a: 'small', map_half_b: 'small', pelota: 'small',
   cepillo: 'small', herraduras: 'small', soap: 'small', bandage: 'small', disinfectant: 'small', tattoo_kit: 'small', tattoo_ink: 'small', suture_kit: 'small', splint: 'small', painkiller: 'small', antibiotic: 'small', phone: 'small', poultice: 'small', dice: 'small', tile_box: 'small', ring: 'valuable', rattle: 'small', deer_call: 'tackle',

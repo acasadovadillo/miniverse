@@ -331,6 +331,7 @@ export const RECIPES = [
   R('cocina', 'lamp_oil', 1, [['manteca', 2], ['frasco', 1]], { id: 'lamp_oil_lard' }),
   ...(apagada('reptiles') ? [] : [R('cocina', 'lamp_oil', 2, [['seal_blubber', 1], ['frasco', 2]], { id: 'lamp_oil_blubber' })]),
   R('horno', 'oil_lamp', 1, [['piedra', 2], ['carbon', 1], ['cuerda', 1]]),   // (fired clay, a rope wick)
+  R('yunque', 'tinderbox', 1, [['lingote_hierro', 1], ['piedra', 1], ['tela', 1]]),   // (a steel striker, a flint and char cloth in a tin: handlamp.js)
   R('cocina', 'estofado', 1, [['pulpa', 2], ['bayas', 1]]),
   R('cocina', 'pollo_asado', 1, [['carne_ave', 1]]),
   R('cocina', 'conejo_asado', 1, [['carne_conejo', 1]]),

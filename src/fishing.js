@@ -41,8 +41,10 @@ const NIB = 0.3, NIB_GAP = [4, 10], STEAL = 0.06, SPOOK = { r: 3, s: 30, k: 1.5 
 const KEEP_S = 5, BIG = 2.5;                              // s the card stays; kg from which it can slip off at a steep bank
 const TALKED_KG = 3;   // (a record this heavy is talked about: gossip.js)
 const SLIP = 0.25, FIND = 0.03, RARE = 0.04, TAP = 0.4;
-// How each kind takes the float. pre: s of warning before it can be struck (pulling then is too soon), win: s to strike
-export const BITES = { dip: { pre: 0.6, win: 0.7 }, run: { pre: 0, win: 2 }, lift: { pre: 0.4, win: 1.5 }, slam: { pre: 0, win: 1 }, taps: { pre: 0, win: 1.2 } };
+// How each kind takes the float. pre: s of warning before it can be struck (pulling then is too soon), win: s to strike.
+// (the owner's play test, 2026-12-24: the dip's 0.7 s went by before a click could land; each window is now longer, and the
+// moment it can be struck is said on the screen: bite_click / bite_tap)
+export const BITES = { dip: { pre: 0.6, win: 1.6 }, run: { pre: 0, win: 2.6 }, lift: { pre: 0.4, win: 2 }, slam: { pre: 0, win: 1.5 }, taps: { pre: 0, win: 1.7 } };
 export const BITE_IDS = ['dip', 'run', 'lift', 'slam', 'taps'];
 const PHASES = { wait: 1, bite: 2, fight: 3 };
 // What can go on the hook, in the order of R. use: it goes on by itself when the one chosen runs out (real bait, not food or
@@ -256,8 +258,8 @@ export class Fishing {
   target(p, held, def) {
     if (def?.tool !== 'cana' || this.game.scene !== this.world || p.swim || (p.pose && !this.seated(p))) return null;
     const s = this.state;
-    // (biting or fighting, no words: the float says it. R and the bait: hint, below)
-    if (s) return { tile: null, ok: true, still: true, fish: true, label: s.phase === 'wait' && s.fly === 1 ? tr('fish.reel') : '', use: () => this.press() };
+    // (fighting, no words: the line says it. Biting, once it can be struck: «Bite! Click» (on the phone, «Tap»). R and the bait: hint, below)
+    if (s) return { tile: null, ok: true, still: true, fish: true, label: s.phase === 'wait' && s.fly === 1 ? tr('fish.reel') : s.phase === 'bite' && s.bt >= s.pre ? this.cue() : '', use: () => this.press() };
     const spot = this.aimSpot(p);
     if (!spot) return null;
     if (spot.ice) return { tile: null, ok: false, label: tr('fish.ice_no_hole') };
@@ -314,15 +316,20 @@ export class Fishing {
   }
   nibGap(rate) { return (NIB_GAP[0] + Math.random() * (NIB_GAP[1] - NIB_GAP[0])) / clamp(rate, 0.5, 2); }   // (a busy float: a good spot)
 
-  // Pulled on nothing: those round the float are scared off for a while
+  // Pulled on nothing (only a nibble): those round the float are scared off for a while
   nothing() {
     const s = this.state;
-    this.spooks.push({ x: s.bx, y: s.by, until: this.game.time + SPOOK.s });
-    if (this.spooks.length > 6) this.spooks.shift();
+    this.spook(s);
     if (Math.random() < NOTHING_LOSS) this.spendBait(s.bait);
-    this.lose(tr('fish.nothing'));
+    this.lose(tr('fish.nibble'));
     Audio.reel(0.5);
   }
+  spook(s) {
+    this.spooks.push({ x: s.bx, y: s.by, until: this.game.time + SPOOK.s });
+    if (this.spooks.length > 6) this.spooks.shift();
+  }
+  // The words when a bite can be struck: the click, or the touch button on the phone
+  cue() { return tr(typeof document !== 'undefined' && document.body?.classList.contains('mobile') ? 'fish.bite_tap' : 'fish.bite_click'); }
 
   // Which fish takes it (or a find: an old boot…), and how
   pick(ctx) {
@@ -356,7 +363,7 @@ export class Fishing {
     const s = this.state, g = this.game;
     g.gather.cooldown = 0.3;
     g.gather.swing = 0.25; g.gather.swingItem = g.inv.held?.id;
-    if (s.bt < s.pre) return this.nothing();
+    if (s.bt < s.pre) { this.spook(s); Audio.reel(0.5); return this.missed(tr('fish.early')); }   // (struck while it was still mouthing it: it lets go, and those round are wary)
     const q = clamp(1 - (s.bt - s.pre) / s.win, 0, 1);
     if (Math.random() > Math.min(0.97, 0.72 + 0.24 * q + 0.02 * this.level)) return this.missed(tr('fish.spat'));
     this.hook();
@@ -555,8 +562,9 @@ export class Fishing {
     } else if (s.phase === 'bite') {
       s.bt += dt;
       this.biteSounds(s);
+      if (!s.cued && s.bt >= s.pre && !(s.self < Infinity)) { s.cued = true; this.game.gather.float(this.cue(), '#9fe8ff'); }   // (once, the moment it can be struck)
       if (s.bt > s.self) this.hook();
-      else if (s.bt > s.pre + s.win) this.missed(tr('fish.gone'));
+      else if (s.bt > s.pre + s.win) this.missed(tr('fish.late'));
     }
   }
   // Something has had the bait: a bare hook from here on

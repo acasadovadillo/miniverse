@@ -387,18 +387,35 @@ export class Needs {
     if (this.off.sick || !(foul > 0) || !this.survival || !C?.survival || !C.nutri) return;
     if (Math.random() < foul * Math.min(1, n / FOUL_FULL)) C.nutri.sicken(WATER_SEV, 'water');
   }
-  // (enfermar) At a lit fire (game.fireAction, hearthAction) or the kitchen range (game.placedAction): a canteen or jug in hand with still water in it, boil it. The act, or null
+  // (enfermar) At a lit fire (game.fireAction, hearthAction) or the kitchen range (game.placedAction): a canteen or jug with
+  // still water in it, boil it. The one in hand first; else (the owner's play test, 2026-12-24: «offer it whenever there is
+  // water to boil») the first in the pack. The act, or null
   boilAction() {
-    const g = this.game, s = g.inv?.held, def = s && ITEMS[s.id];
-    if (this.off.sick || !def?.canteen || !(s.sips > 0) || !(s.foul > 0)) return null;
-    return { text: t('needs.canteen.boil', { item: noun('item', s.id) }), run: () => {
-      const h = g.inv.held;
-      if (h !== s || !(h.foul > 0)) return;
-      delete h.foul;
-      g.inv.changed();
-      Audio.noiseHit(500, 0.2, 0.4);
-      g.gather?.float(t('needs.canteen.boiled', { item: noun('item', h.id) }), '#9ad0ff');
-    } };
+    const g = this.game, h = g.inv?.held, s = this.unboiled(h) ? h : this.toBoil()[0];
+    if (!s) return null;
+    return { text: t('needs.canteen.boil', { item: noun('item', s.id) }), run: () => this.boil(s) };
+  }
+  // A canteen or jug whose water still needs boiling (never with ?enfermar=0: there is no dirty water)
+  unboiled(s) { return !this.off.sick && !!s && !!ITEMS[s.id]?.canteen && s.sips > 0 && s.foul > 0; }
+  // Those in the hands and the pack (ui/crafting.js shows them at the range)
+  toBoil() { return (this.game.inv?.slots || []).filter(s => this.unboiled(s)); }
+  // Boil it (it must still be there, and still foul): '' or why not
+  boil(s) {
+    const g = this.game;
+    if (!g.inv?.slots?.includes(s) || !this.unboiled(s)) return t('needs.canteen.nothing_to_boil');
+    delete s.foul;
+    g.inv.changed();
+    Audio.noiseHit(500, 0.2, 0.4);
+    g.gather?.float(t('needs.canteen.boiled', { item: noun('item', s.id) }), '#9ad0ff');
+    return '';
+  }
+  // At a fire with nothing to boil but water in a canteen or jug: say it is clean already (instead of nothing). The act, or null
+  cleanNote() {
+    const g = this.game, h = g.inv?.held, def = h && ITEMS[h.id];
+    const s = def?.canteen && h.sips > 0 ? h : (g.inv?.slots || []).find(q => q && ITEMS[q.id]?.canteen && q.sips > 0);
+    if (this.off.sick || !s || this.toBoil().length) return null;
+    const text = t('needs.canteen.already_clean', { item: noun('item', s.id) });
+    return { text, run: () => { g.gather?.float(text, '#9ad0ff'); Audio.blip?.(); } };
   }
   // One frame of drinking: thirst up, a gulp at each step; it stops at full, on a move, with the head under or elsewhere
   drinkStep(dt, p) {

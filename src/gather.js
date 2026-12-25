@@ -30,6 +30,7 @@ import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
 import { LAMP, lampPut } from './lampoil.js';
+import { isHandLight } from './handlamp.js';
 import { TWO_HANDS } from './bodyzones.js';
 import { uses as wearUses, harvestMat } from './toolwear.js';
 import { slowOf, slips, poorYield, wearStage } from './worntool.js';   // (a worn tool: slower, a blow that glances off, less yield)
@@ -131,6 +132,9 @@ export class Gathering {
     const virt = g.build.on ? g.build.heldItem() : null;
     if (g.build.on && !virt) return null;
     const held = virt || g.inv.held, def = held && ITEMS[held.id], tool = def?.tool;
+    // (a torch or a lamp in the hand is a light carried, not furniture on its way: where it would go shows only while the click
+    // is held to set it down, handlamp.js. The owner's play test, 2026-12-24)
+    if (!virt && isHandLight(held?.id) && !g.handLamp?.placing) return null;
     // Lo que se coloca libre va al punto del ratón (si se ha movido hace poco), o un paso por delante, girado como
     // diga R; se arrima a la pared que roce y no se pone si corta algo
     const sc = g.placeScene, up = sc !== g.scene;   // (up on an upper floor: there, world/storey.js)
@@ -430,6 +434,7 @@ export class Gathering {
     if (held?.id === 'compass_north') return auto || apagada('mapapapel') ? undefined : void this.bearing();   // (your bearing, read off it: north is its red needle)
     if (held?.id === 'paper_map') return auto || !g.papermap ? undefined : void g.papermap.toggle();   // (unfolded: papermap.js; ?mapapapel=0, nothing)
     if (held?.id === 'phone') return auto || !g.phone ? undefined : void g.phone.open(g.inv.selected);   // (its screen: phone.js; ?telefono=0, nothing)
+    if (isHandLight(held?.id) && g.handLamp) return auto ? undefined : void g.handLamp.down();   // (a click lights it or puts it out; held, it is set down: handlamp.js)
     if (def?.place) return this.place(held.id, auto);
     if (def?.bow) { if (!auto) g.archery.press(); return; }   // (mantener tensa; al soltar, sale)
     if (def?.gun) { if (!auto) g.firearms?.press(); return; }   // (a shot each press: firearms.js; ?armas=0, nothing)
@@ -640,6 +645,7 @@ export class Gathering {
     if (g.build.on && !g.build.canPay(id)) { this.float(tr('build.why.materials'), '#ffb0a0'); Audio.error(); return; }   // (what the chests nearby had may be gone: carry.js)
     if (t.moor) g.world.moorBoat(...t.moor);   // (la barca: amarrada en el agua)
     else if (t.free) (t.up ? g.world.upper : g.scene).placeFree(id, t.fit, !!g.player.crouch); else (t.up ? g.world.upper : g.scene).place(...t.tile, id, t.rot);
+    if (id === 'oil_lamp' && !t.moor && !g.build.on) g.handLamp?.setDown(t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.inv.slots[g.inv.selected]);   // (a clay lamp set down alight goes on burning its oil: handlamp.js)
     if (id === LAMP && !t.moor) lampPut(g, t.up ? g.world.upper : g.scene, ...(t.free ? t.fit.anchor : t.tile), g.build.on ? null : g.inv.slots[g.inv.selected]);   // (with the oil it had: lampoil.js)
     if (!t.moor && !t.up && g.scene === g.world) { const at = t.free ? t.fit.anchor : t.tile; g.rep?.placed(layerOf(id), at[0], at[1]); }   // (put back where you took it from: reputation.js)
     if (id === 'signpost' && t.free && g.build.carry?.signs && g.scene === g.world) g.places.roadside.write({ tile: t.fit.anchor }, g.build.carry.signs);

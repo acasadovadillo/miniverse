@@ -449,17 +449,17 @@ export function initInventoryUI(game, { onClose, onCraft }) {
     if (j >= 0) dropFrom(j, 1);
   }
   function putDown() { game.carry?.drop(); sel = null; refresh(); }
-  // A canteen of still water: boiled at a lit fire, a range or a hearth near (needs.js boilAction, offered there by E). The
-  // card asks the same thing E would: with the canteen in hand, is what E does now the boiling?
+  // A canteen of still water: boiled at a lit fire, a range or a hearth near (needs.js boilAction, offered there by E, for one
+  // in the hand or in the pack). The card asks the same thing E would: is what E does now the boiling? Then it boils this one
   function boilNear(i) {
-    const I = inv();
-    if (i < 0 || i >= HOTBAR || !game.needs?.boilAction) return { ok: false, why: t('inv.why.boil_hand') };
+    const I = inv(), s = I.slots[i];
+    if (!s || !game.needs?.boilAction) return { ok: false, why: t('inv.why.boil_fire') };
     const was = [I.selected, I.bare];
-    I.selected = i; I.bare = false;
+    if (i < HOTBAR) { I.selected = i; I.bare = false; }
     let near = null, b = null;
     try { b = game.needs.boilAction(); near = b && game.nearest?.(); } finally { [I.selected, I.bare] = was; }
     const ok = !!b && !!near && near.text === b.text;
-    return { ok, why: ok ? '' : t('inv.why.boil_fire'), run: ok ? () => { caught(() => I.select(i, true)); game.nearest?.()?.run?.(); } : null };
+    return { ok, why: ok ? '' : t('inv.why.boil_fire'), run: ok ? () => game.needs.boil(s) : null };
   }
   function bindKey(i, k) {
     const I = inv();
