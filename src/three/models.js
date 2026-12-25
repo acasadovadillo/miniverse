@@ -18,7 +18,7 @@ import { fountain, FOUNT_MATS } from './fountain3d.js';
 import { mailbox, MAIL_MATS } from './mailbox3d.js';
 import { fuelPump, fuelStation, PUMP_MATS } from './pump3d.js';
 import { windmill, coachShelter, breadOven, MILL_MATS } from './mill3d.js';
-import { carLift, toolBench } from './garage3d.js';
+import { carLift, toolBench, GARAGE_MATS } from './garage3d.js';
 import { carport } from './carport3d.js';
 import { gunCounter } from './gunshop3d.js';
 import { clothesCounter } from './clothesshop3d.js';
@@ -1571,7 +1571,7 @@ const OWN = {
   towerWall_granite: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#ccd2d8', roughness: 0.92 })), towerStone_granite: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#cfd5da', roughness: 0.9 })),
   towerWall_slate: () => towerCut(mat({ map: modelMats().towerWall.map, color: '#c2cad0', roughness: 0.88 })), towerStone_slate: () => towerCut(mat({ map: modelMats().towerStone.map, color: '#c0c8ce', roughness: 0.86 })),
   // (the village mailbox's paints and wood: mailbox3d.js; the fountain's stone: fountain3d.js)
-  ...MAIL_MATS, ...FOUNT_MATS, ...PUMP_MATS, ...MILL_MATS,
+  ...MAIL_MATS, ...FOUNT_MATS, ...PUMP_MATS, ...MILL_MATS, ...GARAGE_MATS,
   ...Object.fromEntries(Object.keys(PLACE_MATS).map(k => [k, () => placeMat(k)])),
   ...ROAD_MATS,
 };
