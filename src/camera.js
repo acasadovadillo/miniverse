@@ -1,8 +1,8 @@
-// Cámara del mundo en 3D: la comparten la lógica (andar según la pantalla, el mapa) y el dibujo.
-// yaw: giro alrededor del jugador (con yaw = π/4 se mira como en el juego isométrico de antes, hacia -x -y);
-// pitch: inclinación (0 a ras de suelo, π/2 desde arriba); dist: lo lejos que está, en casillas.
-// turn, tilt y zoom: lo que piden las teclas ahora mismo (-1, 0 o 1); el dibujo lo convierte en movimiento suave.
-// first: en primera persona (la Z la cambia), con look la mirada hacia arriba (+) o hacia abajo (-).
+// Camera of the 3D world: it is shared by the logic (walking relative to the screen, the map) and the drawing.
+// yaw: turn around the player (with yaw = π/4 one looks as in the old isometric game, toward -x -y);
+// pitch: tilt (0 at ground level, π/2 from above); dist: how far away it is, in tiles.
+// turn, tilt and zoom: what the keys ask for right now (-1, 0 or 1); the drawing turns it into smooth movement.
+// first: in first person (Z switches it), with look the gaze upward (+) or downward (-).
 // view: the third person's camera (Ajustes › Pantalla › Cámara; the user, 2026-12-01): 'shoulder', close behind the right
 // shoulder, or 'high', the one of before, from above; both turned with the arrows and the cursor free (the user, 2026-12-02);
 // the shoulder one also steers a little with the player who curves going forward (engine.js steer; the user, 2026-12-03)
@@ -28,7 +28,7 @@ export const SHOULDER = { pitch0: 0.12, pitchMax: 1.1, lookMin: -1.05, lookMax: 
 export const LOOK = { min: -1.4, max: 1.2 };   // (from your own eyes: down to 80°, to see your own chest, legs and feet)
 export const DIST = { min: 7, max: 46 };
 
-// Mover la mirada con el ratón, en primera persona (dx, dy: lo que se ha movido, en píxeles)
+// Moving the gaze with the mouse, in first person (dx, dy: how far it moved, in pixels)
 const SENS = 0.0024;
 export function lookBy(dx, dy) {
   const k = SENS * CAM.sens, ky = CAM.invY ? -k : k;
@@ -38,27 +38,27 @@ export function lookBy(dx, dy) {
   else CAM.pitch = Math.max(PITCH.min, Math.min(PITCH.max, CAM.pitch + dy * ky));
 }
 
-// Dirección en el mundo (x, y de la rejilla) de un movimiento en pantalla: sx a la derecha, sy hacia abajo
+// Direction in the world (x, y of the grid) of a movement on screen: sx to the right, sy downward
 export function screenToWorld(sx, sy) {
   const s = Math.sin(CAM.yaw), c = Math.cos(CAM.yaw);
   return [sx * c + sy * s, -sx * s + sy * c];
 }
-// Las personas miran hacia una de 8 vistas respecto a la pantalla: 'down' (de frente), 'front' (de frente en
-// diagonal), 'side' (de perfil), 'back' (de espaldas en diagonal) y 'up' (de espaldas), y las de la izquierda
-// son las de la derecha volteadas (flip). Sirven para saber hacia dónde mira quien no se está moviendo.
+// People face one of 8 views relative to the screen: 'down' (from the front), 'front' (from the front
+// diagonally), 'side' (in profile), 'back' (from behind diagonally) and 'up' (from behind), and those on the left
+// are those on the right flipped (flip). They serve to know where someone who is not moving faces.
 const VIEW8 = [['side', false], ['front', false], ['down', false], ['front', true], ['side', true], ['back', true], ['up', false], ['back', false]];
-// Vista y volteo según hacia dónde se mueve en pantalla (sx, sy)
+// View and flip according to where it moves on screen (sx, sy)
 export function viewFor(sx, sy) {
-  const k = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8;   // 0 derecha, 2 abajo, 4 izquierda, 6 arriba
+  const k = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8;   // 0 right, 2 down, 4 left, 6 up
   return VIEW8[k];
 }
-// Al revés: hacia dónde en pantalla (sx, sy) mira una vista
+// The other way round: where on screen (sx, sy) a view faces
 export function screenDirOf(view, flip) {
   const k = Math.max(0, VIEW8.findIndex(([v, f]) => v === view && f === !!flip)), a = (k * Math.PI) / 4;
   return [Math.cos(a), Math.sin(a)];
 }
 
-// Guardar y cargar la cámara con la partida
+// Saving and loading the camera with the saved game
 export const camToSave = () => ({ yaw: +CAM.yaw.toFixed(3), pitch: +CAM.pitch.toFixed(3), dist: +CAM.dist.toFixed(2), first: CAM.first || (CAM.arch && CAM.archFirst), look: +CAM.look.toFixed(3) });
 export function camFromSave(c) {
   if (!c || typeof c !== 'object') return;

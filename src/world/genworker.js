@@ -1,9 +1,9 @@
-// El hilo aparte que calcula el suelo (ver ground.js): las alturas de cada bloque de terreno, los biomas de sus
-// casillas y los píxeles de la textura de cada trozo. El juego le pide los trabajos (terrain.js) con una prioridad
-// (lo más cercano a la cámara, antes) y le avisa de los que ya no hacen falta; él los va haciendo de uno en uno y
-// devuelve los números, sin copiarlos (transferidos). Así el hilo del juego no se para al estrenar terreno.
-// El relieve ya calculado se guarda en el navegador (groundcache.js): un bloque guardado no pasa por la cola, sale en
-// cuanto se lee (un par de milisegundos), y solo se calcula lo que nunca se ha visto.
+// The separate thread that computes the ground (see ground.js): the heights of each terrain block, the biomes of its
+// tiles and the pixels of each chunk's texture. The game asks it for the jobs (terrain.js) with a priority
+// (what is nearest to the camera, first) and tells it about those no longer needed; it does them one by one and
+// returns the numbers, without copying them (transferred). So the game's thread does not stop on reaching new terrain.
+// The relief already computed is saved in the browser (groundcache.js): a saved block does not go through the queue, it
+// comes out as soon as it is read (a couple of milliseconds), and only what has never been seen is computed.
 import { WorldGen, WORLD_SEED, CHUNK } from './gen.js';
 import { setVillage, setFamilyHouse } from './village.js';
 import { roadsFor } from './roads.js';
@@ -16,20 +16,20 @@ import { sitesFor, TIERS } from './sites.js';
 import { opcion, apagada } from '../opciones.js';
 import { readyKept, useKept, keptTag } from './keptland.js';
 
-// (?relieve=0 en la dirección del hilo: sin guardar nada; ?relieve-max=N: cuántos bloques como mucho. Ver terrain.js y
+// (?relieve=0 in the thread's address: saving nothing; ?relieve-max=N: how many blocks at most. See terrain.js and
 // opciones.js)
 const CACHE = !apagada('relieve'), MAX = +opcion('relieve-max') || 1024;
 let gen = null, tag = '', genKept = '';
-let cache = null, cacheDb = null, cacheTag = '', cleaned = false;   // (cache: la promesa de abrir la base; cacheDb: ya abierta)
+let cache = null, cacheDb = null, cacheTag = '', cleaned = false;   // (cache: the promise of opening the database; cacheDb: already open)
 const queue = [];   // trabajos pendientes: { t: 'block' | 'paint' | …, id, pri, … }
-// (a igual prioridad, primero la forma, luego la pintura y luego lo demás: terrain.js da a los bloques que hacen falta
-// para empezar a jugar una prioridad menor que la de cualquier pintura)
+// (at equal priority, first the shape, then the painting and then the rest: terrain.js gives the blocks needed
+// to start playing a lower priority than that of any painting)
 // (the maps' pictures, sat and thumb, last of all: terrain.js askMap also gives them a pri behind any other)
 // (and what the 3D map stands on, satmesh and sattrees: satpixels.js; the whole map's, far and sites: ui/mapall.js; and the planet's
 // pictures, globe: globepixels.js)
 const RANK = { block: 0, paint: 1, ao: 2, lines: 2, satmesh: 3, far: 3, sites: 3, sat: 4, thumb: 4, sattrees: 5, globe: 6 };
 const PART_MS = 12, GLOBE_MS = 20;   // (ms at a time of far and sites, and of globe, so that the ground never waits long)
-const waiting = new Map(), reading = new Set(), gone = new Set();   // bloques esperando a la caché, los que se están leyendo y los quitados mientras
+const waiting = new Map(), reading = new Set(), gone = new Set();   // blocks waiting for the cache, those being read and those removed meanwhile
 const stats = { calc: 0, msCalc: 0, hits: 0, msHit: 0 };
 let pumping = false, batching = false;
 // The last paints of the ground made here (16 KB each), for the maps' pictures of the same chunks: painting is most of what
@@ -37,8 +37,9 @@ let pumping = false, batching = false;
 const PAINTS = 160, paints = new Map(), paintKey = m => `${m.cx},${m.cy},${m.season}`;
 function keepPaint(m, pixels) { const k = paintKey(m); paints.delete(k); paints.set(k, pixels.slice()); if (paints.size > PAINTS) paints.delete(paints.keys().next().value); }
 
-// El mundo es siempre el mismo (WORLD_SEED): se prepara al arrancar el hilo y la base se abre ya, mientras el juego aún
-// está empezando la partida; así, cuando llegan los primeros bloques, lo guardado se lee sin esperar a nada
+// The world is always the same (WORLD_SEED): it is prepared when the thread starts and the database is opened right
+// away, while the game is still starting the saved game; so, when the first blocks arrive, what is saved is read
+// without waiting for anything
 useSeed(WORLD_SEED);
 
 // (a game of before the Earth: its old generator is loaded first, and what is asked meanwhile waits its turn)
@@ -56,7 +57,7 @@ onmessage = e => {
     useKept(m.kept || null);
     setVillage(m.village); setFamilyHouse(m.family);
     useSeed(m.seed); useRoads(m.roads);
-    // (el primer hilo limpia lo guardado de otras versiones del relieve, una vez y pasados unos segundos: ver cleanLater)
+    // (the first thread cleans up what is saved from other relief versions, once and after a few seconds: see cleanLater)
     if (m.owner && !cleaned && cache) { cleaned = true; cache.then(c => c?.cleanLater()).catch(() => {}); }
   } else if (m.t === 'village') { setVillage(m.village); setFamilyHouse(m.family); gen?.fields.clear(); gen?.satTrees?.clear(); paints.clear(); }
   else if (m.t === 'roads') useRoads(m.roads);
@@ -77,8 +78,8 @@ function useRoads(kept) {
   if (gen.roads === r && !changed) return;
   gen.setRoads(r); paints.clear();
 }
-// El generador y la huella del relieve para una semilla, y su base abierta (una por huella: el menú y la partida tienen
-// el mismo mundo y la comparten)
+// The generator and the relief's fingerprint for a seed, and its open database (one per fingerprint: the menu and the
+// game have the same world and share it)
 function useSeed(seed) {
   if (gen?.seed === (seed | 0) && genKept === keptTag()) return;
   genKept = keptTag(); gen = new WorldGen(seed); tag = groundTag(gen); paints.clear();
@@ -89,8 +90,8 @@ function useSeed(seed) {
   cache = c; c.then(v => { if (cache !== c) return; if (v) cacheDb = v; else cache = null; });
 }
 
-// Los bloques pedidos en el mismo momento se leen juntos (una transacción) y cada uno se manda en cuanto está; los que
-// no están, a la cola de siempre
+// The blocks requested at the same moment are read together (one transaction) and each one is sent as soon as it is
+// ready; those not there, to the usual queue
 function readBatch() {
   batching = false;
   const list = [...waiting.values()].sort((a, b) => a.pri - b.pri), c = cache, t = tag;
@@ -105,12 +106,12 @@ function readBatch() {
     const t1 = performance.now();
     d.normals = blockNormals(d.heights, d.edge, d.n);
     d.water = d.heights.some(h => h < 0);
-    d.shore = d.water && d.wet ? blockShore(d.wet, d.n, d.corners, shoreBiome(m.bx * BLOCK, m.bz * BLOCK, gen.seed)) : null;   // (la orilla, de lo mojado guardado)
-    stats.hits++; stats.msHit += (d.ms || 0) + performance.now() - t1;   // (lo que cuesta: descomprimir y las normales)
+    d.shore = d.water && d.wet ? blockShore(d.wet, d.n, d.corners, shoreBiome(m.bx * BLOCK, m.bz * BLOCK, gen.seed)) : null;   // (the shore, from the saved wetness)
+    stats.hits++; stats.msHit += (d.ms || 0) + performance.now() - t1;   // (what it costs: decompressing and the normals)
     post(m, d, true);
   };
   c.then(db => db?.get(list, finish)).catch(() => {}).then(() => {
-    for (const m of list) finish(m, null);   // (lo que no ha salido de la base, por lo que sea: a calcular)
+    for (const m of list) finish(m, null);   // (what did not come out of the database, for whatever reason: to be computed)
   });
 }
 
@@ -121,29 +122,30 @@ function post(m, d, cached) {
     [heights.buffer, edge.buffer, normals.buffer, corners.buffer, centers.buffer, colors.buffer, ...(shore ? [shore.buffer] : [])]);
 }
 
-// Un trabajo cada vez, dejando entre uno y otro que lleguen mensajes (para quitar trabajos o cambiar prioridades). Si
-// uno falla, la cola sigue (si no, se quedaría parada para siempre y no llegaría nada más de este hilo)
+// One job at a time, letting messages arrive between one and the next (to remove jobs or change priorities). If
+// one fails, the queue goes on (otherwise, it would stay stuck forever and nothing more would arrive from this thread)
 function pump() { if (!pumping) { pumping = true; setTimeout(step, 0); } }
 function step() {
-  // (la sombra de contacto no necesita el generador: lo que no sea eso espera a que lo haya)
+  // (the contact shadow does not need the generator: what is not that waits until there is one)
   if (!queue.length || (!gen && !queue.some(q => q.t === 'ao'))) { pumping = false; return; }
   let m = null;
   try {
     queue.sort((a, b) => a.pri - b.pri || RANK[a.t] - RANK[b.t]);
     m = gen ? queue.shift() : queue.splice(queue.findIndex(q => q.t === 'ao'), 1)[0];
     if (m.t === 'ao') {
-      // La sombra de contacto de unos trozos de un bloque: las formas ya vienen juntas (contact3d.js); aquí, los píxeles
+      // The contact shadow of some chunks of a block: the shapes come already gathered (contact3d.js); here, the pixels
       const pixels = m.tiles.map(ti => rasterTile(m.shapes, m.x0 + (ti % 4) * CHUNK, m.z0 + ((ti / 4) | 0) * CHUNK, new Uint8Array(TILE * TILE * 2)));
       postMessage({ t: 'ao', id: m.id, bx: m.bx, bz: m.bz, tiles: m.tiles, seqs: m.seqs, pixels }, pixels.map(p => p.buffer));
     } else if (m.t === 'block') {
       const t0 = performance.now(), d = blockHeights(gen, m.bx, m.bz);
       stats.calc++; stats.msCalc += performance.now() - t0;
-      // (a guardar: put copia los números en el momento, porque luego se transfieren al hilo principal y aquí se quedan
-      // vacíos; si la base aún se está abriendo, se copian ya y se guardan al abrirse. Guardar nunca impide mandarlo)
+      // (to be saved: put copies the numbers at that moment, because later they are transferred to the main thread and
+      // here they are left empty; if the database is still opening, they are copied now and saved when it opens. Saving
+      // never prevents sending it)
       try {
         if (cacheDb) cacheDb.put(m.bx, m.bz, d);
         else if (cache) { const copy = { heights: d.heights.slice(), edge: d.edge.slice(), corners: d.corners.slice(), centers: d.centers.slice(), wet: d.wet && d.wet.slice() }; cache.then(c => c?.put(m.bx, m.bz, copy)).catch(() => {}); }
-      } catch { /* (sin guardar) */ }
+      } catch { /* (without saving) */ }
       post(m, d, false);
     } else if (m.t === 'satmesh' || m.t === 'sattrees') {
       const t0 = performance.now(), data = m.t === 'satmesh' ? satHeights(gen, m) : satTrees(gen, m.cx, m.cy, m.season, { gone: m.gone && new Set(m.gone), clear: m.clear });
@@ -191,7 +193,7 @@ function step() {
       postMessage({ t: 'paint', id: m.id, bx: m.bx, bz: m.bz, ci: m.ci, cj: m.cj, season: m.season, pixels }, [pixels.buffer]);
     }
   } catch (e) {
-    // (el juego lo hace él: ver terrain.js, onResult)
+    // (the game does it itself: see terrain.js, onResult)
     console.warn('Suelo (hilo aparte): un trabajo ha fallado', e);
     if (m) postMessage({ t: 'fallo', job: m.t, id: m.id, bx: m.bx, bz: m.bz, ci: m.ci, cj: m.cj, season: m.season, tiles: m.tiles });
   }

@@ -1,8 +1,8 @@
-// Cuevas y mazmorras en 3D (las escenas de rejilla del juego): el suelo según el estilo (cueva, hielo o
-// templo), paredes de roca irregular (o de sillares en los templos) en las casillas de pared que dan a un
-// suelo, y lo que hay dentro: vetas de mineral, cristales que brillan, escaleras para subir y bajar, cofres,
-// rejas, palancas, placas, bloques que se empujan y antorchas. Las paredes que quedan entre la cámara y el
-// jugador se abren (no se pintan) para que siempre se le vea.
+// Caves and dungeons in 3D (the game's grid scenes): the floor by style (cave, ice or
+// temple), walls of irregular rock (or of ashlars in the temples) on the wall tiles that face a
+// floor, and what is inside: ore veins, glowing crystals, stairs to go up and down, chests,
+// gratings, levers, plates, blocks that are pushed and torches. The walls left between the camera and the
+// player open up (are not painted) so they are always seen.
 // The natural caves and the mines of now (world/cavegen.js, plan R7-5) add: a vault as high as each tile's ceiling (with the
 // walls up to it, seen in first person), pools and lakes (their bed sunk and the water over it), steep slopes, a shaft of
 // daylight from a hole far above, the daylight at the mouth, the pit with its rope, and in mines the timber sets, the rails
@@ -30,8 +30,8 @@ export class Cave3D {
     this.group = new THREE.Group();
     view.scene.add(this.group);
     this.cut = { player: { value: new THREE.Vector3() }, toCam: { value: new THREE.Vector2(0, 1) } };
-    // (lo que se hace para esta cueva y se suelta con ella: ver dispose. Lo compartido, como los materiales de los
-    // modelos, los de las vetas y los cristales, no entra)
+    // (what is made for this cave and let go with it: see dispose. What is shared, like the models'
+    // materials, those of the veins and the crystals, does not go in)
     this.ownGeo = new Set(); this.ownMat = new Set();
     this.build();
     this.items = null; this.sig = '';
@@ -66,8 +66,8 @@ export class Cave3D {
   build() {
     const sc = this.sc, st = STYLE[sc.style] || STYLE.cave, temple = sc.style === 'temple';
     const G = g => (this.ownGeo.add(g), g), mat = o => { const m = mat0(o); this.ownMat.add(m); return m; };
-    // Suelo
-    const ftex = temple ? flagstone() : rockFace(st.floor);   // (en la cueva, roca, sin sillares)
+    // Floor
+    const ftex = temple ? flagstone() : rockFace(st.floor);   // (in the cave, rock, without ashlars)
     ftex.repeat.set(sc.w / (temple ? 1 : 2), sc.h / (temple ? 1 : 2));
     const shaped = !!(sc.pool || sc.ramps?.length);   // (water or slopes: the floor is made tile by tile, with holes and slopes)
     this.fixed = [];   // (the lights that are always there: the daylight of the mouth and of the shaft)
@@ -76,7 +76,7 @@ export class Cave3D {
       floor.position.set(sc.w / 2, 0, sc.h / 2); floor.receiveShadow = true;
       this.group.add(floor);
     } else this.shapedFloor(G, mat, ftex);
-    // Paredes: en la cueva, rocas irregulares; en el templo, bloques de sillares
+    // Walls: in the cave, irregular rocks; in the temple, ashlar blocks
     const walls = [], mouths = (sc.items || []).filter(o => o.mouth).map(o => o.tile);
     // (the edge in front of a mouth is the open air: no rocks there, the daylight is seen through it)
     const atMouth = (tx, ty) => mouths.some(([mx, my]) => (ty === sc.h - 1 && my >= sc.h - 2 && Math.abs(tx - mx) <= 1) || (tx === 0 && mx <= 1 && ty >= my - 1 && ty <= my + 2));
@@ -95,8 +95,8 @@ export class Cave3D {
       walls.forEach(([x, y], i) => { o.position.set(x + 0.5, 2.7, y + 0.5); o.updateMatrix(); cap.setMatrixAt(i, o.matrix); });
       this.group.add(cap);
     } else {
-      // Tres hileras de rocas de caras irregulares con la textura de la roca, de unos 2,6 m (a la altura de las
-      // personas); las que tapan se abren igual
+      // Three rows of rocks with irregular faces and the rock texture, about 2.6 m tall (at people's
+      // height); those that cover open up the same
       // (a cave of now: rows down to a pool's bed or a slope beside it, and, over 2.6 m, up to its vault: those only seen in
       // first person, with the vault)
       const rm = this.cutaway(mat({ map: rockFace(), flatShading: true, roughness: 0.95 })), lists = [[], [], []], high = [[], [], []], deep = !!(sc.pool || sc.ramps?.length);
@@ -124,14 +124,14 @@ export class Cave3D {
         this.group.add(snow);
       }
     }
-    // El techo: una bóveda de roca irregular sobre todo, con estalactitas colgando donde se anda (en el hielo,
-    // carámbanos; en el templo, losas lisas). Solo en primera persona: desde arriba taparía la cueva (ver update)
+    // The ceiling: a vault of irregular rock over everything, with stalactites hanging where one walks (in the ice,
+    // icicles; in the temple, smooth slabs). Only in first person: from above it would cover the cave (see update)
     const H = temple ? 2.8 : 2.5, n = 2, geo = G(new THREE.PlaneGeometry(sc.w + 2, sc.h + 2, (sc.w + 2) * n, (sc.h + 2) * n).rotateX(Math.PI / 2)), p = geo.attributes.position;
     const S = sc.shaft, hole = (x, z) => (S ? Math.max(0, 1 - Math.max(0, Math.hypot(x - S.x, z - S.y) - 0.9) / 0.7) : 0);   // (1 in the shaft's hole, 0 beyond its funnel)
     if (!temple) for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), wx = x + sc.w / 2, wz = z + sc.h / 2; p.setY(i, (rnd(Math.round(x * 4), Math.round(z * 4), 21) - 0.5) * 0.35 + Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.18 + (sc.ceil ? this.vaultY(wx, wz) - H : 0) + hole(wx, wz) * 7); }
     geo.computeVertexNormals();
     const tex = temple ? flagstone() : rockFace(sc.style === 'ice' ? '#cfe0ea' : st.wall); tex.repeat.set((sc.w + 2) / 2, (sc.h + 2) / 2);
-    const ceil = new THREE.Mesh(geo, mat({ map: tex, flatShading: !temple, roughness: 0.95, color: temple ? '#b8aa8a' : '#cfc8c0', emissive: temple ? '#2e2a22' : '#2e2820', emissiveMap: tex }));   // (un poco de luz propia: por debajo no le da el sol de la cueva)
+    const ceil = new THREE.Mesh(geo, mat({ map: tex, flatShading: !temple, roughness: 0.95, color: temple ? '#b8aa8a' : '#cfc8c0', emissive: temple ? '#2e2a22' : '#2e2820', emissiveMap: tex }));   // (a little light of its own: from below the cave's sun does not reach it)
     ceil.position.set(sc.w / 2, H, sc.h / 2); ceil.receiveShadow = true;
     const roof = new THREE.Group(); roof.add(ceil);
     if (!temple) {
@@ -262,7 +262,7 @@ export class Cave3D {
       im.receiveShadow = true; this.group.add(im);
     }
   }
-  // Las paredes entre la cámara y el jugador no se pintan (a su alrededor, hacia la cámara)
+  // The walls between the camera and the player are not painted (around them, toward the camera)
   cutaway(m) {
     const U = this.cut;
     m.onBeforeCompile = sh => {
@@ -291,10 +291,10 @@ export class Cave3D {
       }
     }
     if (p) this.cut.player.value.set(p.x, 0, p.y);
-    if (this.roof) this.roof.visible = closeView();   // (el techo, solo desde dentro: desde arriba taparía todo)
-    if (closeView()) this.cut.toCam.value.set(0, 0);   // (en primera persona no se recortan las paredes)
+    if (this.roof) this.roof.visible = closeView();   // (the ceiling, only from inside: from above it would cover everything)
+    if (closeView()) this.cut.toCam.value.set(0, 0);   // (in first person the walls are not cut)
     else this.cut.toCam.value.set(Math.sin(CAM.yaw), Math.cos(CAM.yaw));
-    // Lo de dentro se rehace cuando cambia (una veta picada, un cofre abierto, una reja, una antorcha…)
+    // What is inside is rebuilt when it changes (a mined vein, an opened chest, a grating, a torch…)
     const live = this.sc.live(), st = this.sc.state;
     let sig = st.flags?.rope ? 'R' : '';
     for (const o of live) sig += (o.key || '') + (o.chest ? (st.opened[o.key] ? 'o' : 'c') : '') + (o.open ? 'g' : '') + (o.lever !== undefined ? (st.flags['g' + o.lever] ? 'L' : 'l') : '') + (o.plate !== undefined ? (st.flags['g' + o.plate] ? 'P' : 'p') : '') + (o.tile ? o.tile.join(':') : '') + (o.placed || '') + (o.off ? '~' : '') + ',';
@@ -314,7 +314,7 @@ export class Cave3D {
       for (const f of m.fires) this.flameList.push([x + f[0], y + f[1], z + f[2], f[3]]);
     };
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
-    const own = geo => Object.assign(new THREE.Mesh(geo, null), { userData: { own: true } });   // (una malla con su geometría propia, que se suelta al rehacer)
+    const own = geo => Object.assign(new THREE.Mesh(geo, null), { userData: { own: true } });   // (a mesh with its own geometry, which is let go on rebuilding)
     this.items_ = new Map();   // (what was drawn for each tile, for the outline: see itemsAt)
     for (const o of live) {
       const x = o.x, z = o.y, from = g.children.length;
@@ -332,7 +332,7 @@ export class Cave3D {
         const lad = ladder(o.ladder === 'down'); lad.position.set(x, o.ladder === 'down' ? -0.6 : 0, z); g.add(lad);
         // (a mine's shaft: a collar of four beams round the hole)
         if (o.shaft) for (const [dx, dz, w, d] of [[0, -0.58, 1.34, 0.17], [0, 0.58, 1.34, 0.17], [-0.58, 0, 0.17, 1.0], [0.58, 0, 0.17, 1.0]]) add(own(new THREE.BoxGeometry(w, 0.16, d)), x + dx, 0.08, z + dz).material = modelMat('wood');
-        if (o.ladder === 'up' && !this.sc.mine) this.lightList.push({ x, y: 2.5, z, color: '#bcd8ff', intensity: 2, range: 6, always: true, halo: 0 });   // (la luz que baja por el agujero: sin halo, no es una lámpara; in a mine, none)
+        if (o.ladder === 'up' && !this.sc.mine) this.lightList.push({ x, y: 2.5, z, color: '#bcd8ff', intensity: 2, range: 6, always: true, halo: 0 });   // (the light coming down through the hole: without a halo, it is not a lamp; in a mine, none)
       } else if (o.pit) this.pit(g, add, own, x, z, !!st.flags?.rope);
       else if (o.rope === 'up') {
         const h = this.vaultY(x, z), r = add(own(new THREE.CylinderGeometry(0.022, 0.022, h, 6).translate(0, h / 2, 0)), x, 0, z);
@@ -341,7 +341,7 @@ export class Cave3D {
       } else if (o.chest) put(`treasure:${st.opened[o.key] ? 1 : 0}`, x, z);
       else if (o.gate !== undefined) {
         const gate = gateModel(); gate.position.set(x, o.open ? 2.3 : 0, z);
-        // La reja va a lo largo del pasillo: perpendicular al eje que une sus vecinos libres
+        // The grating goes along the corridor: perpendicular to the axis joining its free neighbours
         gate.rotation.y = this.sc.wall(o.tile[0] - 1, o.tile[1]) ? 0 : Math.PI / 2;
         g.add(gate);
       } else if (o.lever !== undefined) {
@@ -376,8 +376,8 @@ export class Cave3D {
   }
   // The meshes drawn for what is on a tile (the outline of what is aimed at: a chest, a gate, a lever, a ladder…)
   itemsAt(tile) { return this.items_?.get(`${tile[0]},${tile[1]}`) || null; }
-  // Se suelta todo lo que se hizo para esta cueva: geometrías, instancias, materiales y sus texturas (las de las fotos son
-  // copias de una compartida: soltarlas solo resta un uso). Lo compartido con el mundo no se toca
+  // Everything made for this cave is let go: geometries, instances, materials and their textures (the photo ones are
+  // copies of a shared one: letting them go only takes away one use). What is shared with the world is not touched
   dispose() {
     this.view.scene.remove(this.group);
     if (this.items) this.items.traverse(o => { if (o.userData.own) o.geometry.dispose(); });
@@ -390,7 +390,8 @@ export class Cave3D {
   flames() { return this.flameList; }
 }
 
-// (las piezas de las vetas y los cristales, de todas las cuevas; la primera vez que hacen falta: con la foto ya aquí)
+// (the pieces of the veins and the crystals, of all the caves; the first time they are needed: with the photo already
+// here)
 let VEIN;
 const vein = () => (VEIN ||= { rock: rockGeo(2), gem: new THREE.OctahedronGeometry(1, 0), prism: new THREE.CylinderGeometry(0.6, 1, 1, 6).translate(0, 0.5, 0), rockMat: mat0({ map: rockFace('#8e887e'), flatShading: true, roughness: 0.95 }) });
 const OREM = new Map(), CRYM = new Map();

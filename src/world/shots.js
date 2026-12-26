@@ -1,13 +1,14 @@
-// Contra qué choca lo que vuela (las flechas): la forma de lo que se ve, no la de los choques al andar. Una valla para al
-// que anda con una caja de lado a lado y hasta el suelo, pero una flecha pasa por encima, y entre sus barras; un árbol
-// para con su tronco, no con la copa (las hojas no frenan una flecha); un mueble, con las piezas de su modelo.
+// What flying things (the arrows) hit: the shape of what is seen, not that of the walking collisions. A fence stops
+// whoever walks with a box from side to side and down to the ground, but an arrow passes over it, and between its bars; a
+// tree stops with its trunk, not with the crown (the leaves do not stop an arrow); a piece of furniture, with the pieces
+// of its model.
 //
-// Cada trozo da sus formas (se hacen una vez por versión del trozo: ver shapesOf), todas con su altura de verdad (la del
-// suelo o la de lo construido debajo):
-//   caja:     { b: caja girada del plano (fit.js), con sus alturas y0 e y1 }
-//   cilindro: { c: [x, y], r, y0, y1 }                       (troncos y postes redondos)
-//   elipsoide: { e: [x, y, z], rx, ry }                      (rocas y arbustos, redondeados)
-// y cada una lleva su recuadro en el plano (x0, y0p, x1, y1p) para descartar deprisa lo que no está en el camino.
+// Each chunk gives its shapes (they are made once per chunk version: see shapesOf), all with their real height (that of
+// the ground or of what is built underneath):
+//   box:       { b: turned box of the plane (fit.js), with its heights y0 and y1 }
+//   cylinder:  { c: [x, y], r, y0, y1 }                       (trunks and round posts)
+//   ellipsoid: { e: [x, y, z], rx, ry }                      (rocks and bushes, rounded)
+// and each one carries its bounding rectangle in the plane (x0, y0p, x1, y1p) to quickly discard what is not in the way.
 import { PIECES } from '../pieces.js';
 import { aabb, rayHits, placeBoxes, partsOf } from './fit.js';
 import { broadDims, pineDims, palmDims, treeK, cactusK, torParts, greatR } from './treedims.js';
@@ -16,20 +17,20 @@ import { CHUNK } from './gen.js';
 import { ihash } from '../util.js';
 import { WALL_H, DOOR } from '../three/build3d.js';
 
-const CACHE = new WeakMap();   // lo de cada trozo (el objeto de contentFor: cambia con el trozo)
-const box = (b, y0, y1, out) => { b.y0 = y0; b.y1 = y1; out.push({ b, ...plan(b) }); };   // (b es siempre nueva: placeBoxes y aabb)
+const CACHE = new WeakMap();   // what belongs to each chunk (contentFor's object: it changes with the chunk)
+const box = (b, y0, y1, out) => { b.y0 = y0; b.y1 = y1; out.push({ b, ...plan(b) }); };   // (b is always new: placeBoxes and aabb)
 const plan = b => { const ex = Math.abs(b.ux) * b.hx + Math.abs(b.vx) * b.hy, ey = Math.abs(b.uy) * b.hx + Math.abs(b.vy) * b.hy; return { x0: b.x - ex, x1: b.x + ex, y0p: b.y - ey, y1p: b.y + ey }; };
 const cyl = (x, y, r, y0, y1, out) => out.push({ c: [x, y], r, y0, y1, x0: x - r, x1: x + r, y0p: y - r, y1p: y + r });
 const ell = (x, y, z, rx, ry, out) => out.push({ e: [x, y, z], rx, ry, x0: x - rx, x1: x + rx, y0p: y - rx, y1p: y + rx });
-// Una caja alineada con los ejes, de (x0, y0) a (x1, y1) en el plano
+// An axis-aligned box, from (x0, y0) to (x1, y1) in the plane
 const rect = (x0, y0, x1, y1, h0, h1, out) => box(aabb(x0, y0, x1, y1), h0, h1, out);
 
-// Las formas de un trozo (data: lo que da scene.contentFor). gy(x, y): la altura del suelo
+// The shapes of a chunk (data: what scene.contentFor gives). gy(x, y): the ground height
 export function shapesOf(scene, data, gy) {
   let out = CACHE.get(data);
   if (out) return out;
   out = [];
-  const lv = (tx, ty) => scene.levelAt?.(tx + 0.5, ty + 0.5, true) || 0;   // (lo construido, a la altura de su casilla: ver world3d.js, LIFT)
+  const lv = (tx, ty) => scene.levelAt?.(tx + 0.5, ty + 0.5, true) || 0;   // (what is built, at its tile's height: see world3d.js, LIFT)
   for (const o of data.objects) {
     if (o.placed && o.layer === 'placed') {
       const [tx, ty] = o.tile, L = lv(tx, ty), piece = PIECES[o.placed];
@@ -38,18 +39,19 @@ export function shapesOf(scene, data, gy) {
       else if (o.fence) fence(o, tx, ty, L, out);
       else if (o.post) cyl(o.x, o.y, piece.r, L - 0.3, L + WALL_H, out);
       else if (o.gate) gate(scene, o, tx, ty, L, out);
-      else if (o.door && !scene.doorClosed?.(tx, ty)) {   // (abierta: el dintel; las jambas y la cerrada van con los muros)
+      else if (o.door && !scene.doorClosed?.(tx, ty)) {   // (open: the lintel; the jambs and the closed one go with the walls)
         const X = o.door === 'x';
         rect(X ? tx : tx + 0.5 - 0.13, X ? ty + 0.5 - 0.13 : ty, X ? tx + 1 : tx + 0.5 + 0.13, X ? ty + 0.5 + 0.13 : ty + 1, L + DOOR.y1, L + WALL_H, out);
       } else if (o.tower) { tower(o.tower, L, out); rect(o.x - 3.5, o.y - 3.5, o.x + 3.5, o.y + 3.5, L - 3, L + 0.03, out); }
-      else if (!piece) for (const b of placeBoxes(partsOf(o.model || o.placed), o.x, o.y, o.yaw ?? 0)) box(b, L + b.y0, L + b.y1, out);   // los muebles, pieza a pieza
+      else if (!piece) for (const b of placeBoxes(partsOf(o.model || o.placed), o.x, o.y, o.yaw ?? 0)) box(b, L + b.y0, L + b.y1, out);   // the furniture, piece by piece
     } else if (o.kind && !o.flower) nature(o, gy(o.x, o.y), out);
     else if (o.decor) { if (!/^(crop|tilled):/.test(o.decor)) for (const b of placeBoxes(partsOf(o.decor), o.x, o.y, o.yaw || 0)) box(b, (o.z || 0) + b.y0, (o.z || 0) + b.y1, out); }   // (what a place of now has: explore.js)
     else if (o.wild) wild(o, gy(o.x, o.y), out);
     else if (o.poi) poi(o.poi, out);
     else if (o.treasure) for (const b of placeBoxes(partsOf(`treasure:${o.open ? 1 : 0}`), o.x, o.y, o.yaw || 0)) box(b, (o.treasure.z || 0) + (o.up || 0) + b.y0, (o.treasure.z || 0) + (o.up || 0) + b.y1, out);
   }
-  // Los muros, las jambas, las puertas cerradas y el hogar: lo que ocupan al andar, de su suelo hasta lo alto del muro
+  // The walls, the jambs, the closed doors and the hearth: what they take up when walking, from their floor to the top
+  // of the wall
   for (const c of data.colliders) {
     if (!c.wall && !c.piece) continue;
     const L = lv(Math.floor((c.x0 + c.x1) / 2), Math.floor((c.y0 + c.y1) / 2));
@@ -59,15 +61,15 @@ export function shapesOf(scene, data, gy) {
   return out;
 }
 
-// Bajo la valla alzada en cuesta, el dado de piedra de su poste, hasta la tierra (como three/world3d.js, sus cimientos;
-// los muros y los suelos los tienen de la casilla entera, y para la flecha esa casilla es suelo a su altura: ver
-// archery.js, ground)
+// Under the raised fence on a slope, the stone footing of its post, down to the earth (like three/world3d.js, its
+// foundations; the walls and the floors have them for the whole tile, and for the arrow that tile is ground at its
+// height: see archery.js, ground)
 function post(scene, tx, ty, L, out) {
   if (L <= 0.02 || !scene.groundRaw || scene.at?.('floor', tx, ty)) return;
   const g0 = Math.min(scene.groundRaw(tx, ty), scene.groundRaw(tx + 1, ty), scene.groundRaw(tx, ty + 1), scene.groundRaw(tx + 1, ty + 1)) - 0.25;
   if (L - g0 >= 0.28) rect(tx + 0.36, ty + 0.36, tx + 0.64, ty + 0.64, g0, L, out);
 }
-// La valla: el poste y, hacia cada vecina, sus dos barras (como three/build3d.js, fenceTile); la de piedra, maciza
+// The fence: the post and, toward each neighbour, its two bars (like three/build3d.js, fenceTile); the stone one, solid
 function fence(o, tx, ty, L, out) {
   const cx = tx + 0.5, cy = ty + 0.5, m = o.mask || 0, stone = o.placed === 'valla_piedra';
   const arms = [[1, 1, 0, 0], [2, -1, 0, 1], [4, 0, 1, 2], [8, 0, -1, 3]].filter(([bit]) => m & bit).map(([bit, dx, dy, i]) => [bit, dx * (o.reach?.[i] ?? 0.5) / 0.5, dy * (o.reach?.[i] ?? 0.5) / 0.5]);   // (towards a wall, longer: o.reach, world/scenes.js)
@@ -85,19 +87,19 @@ function fence(o, tx, ty, L, out) {
     else rect(cx - 0.09, Math.min(cy, cy + dy * 0.5), cx + 0.09, Math.max(cy, cy + dy * 0.5), L + h, L + h + 0.1, out);
   }
 }
-// La puerta de la valla: sus dos postes y, cerrada, la hoja (abierta gira: solo los postes)
+// The fence gate: its two posts and, closed, the leaf (open it turns: only the posts)
 function gate(scene, o, tx, ty, L, out) {
   const X = o.door === 'x', cx = tx + 0.5, cy = ty + 0.5;
   for (const s of [-0.5, 0.5]) { const px = X ? cx + s : cx, py = X ? cy : cy + s; rect(px - 0.08, py - 0.08, px + 0.08, py + 0.08, L, L + 1.07, out); }
   if (scene.doorClosed?.(tx, ty)) rect(X ? tx : cx - 0.045, X ? cy - 0.045 : ty, X ? tx + 1 : cx + 0.045, X ? cy + 0.045 : ty + 1, L + 0.18, L + 0.92, out);
 }
-// Árboles (el tronco), rocas y arbustos, con las medidas con que se dibujan de cerca (three/nature3d.js)
+// Trees (the trunk), rocks and bushes, with the measurements they are drawn with up close (three/nature3d.js)
 function nature(o, y, out) {
   const kind = o.kind, x = o.x, z = o.y;
   if (kind === 'oak' || kind === 'fruit' || kind === 'pear' || kind === 'cherry') { const { k, th, cy } = broadDims(o, y); cyl(x, z, 0.26 * k, y, y + th + (cy - y - th) * 0.5, out); }
   else if (kind === 'swampTree') { const k = treeK(o); cyl(x, z, 0.34 * k, y, y + 1.25 * k, out); }
   else if (kind === 'pine' || kind === 'snowPine') { const { k, trunk } = pineDims(o); cyl(x, z, 0.19 * k, y, y + trunk, out); }
-  else if (kind === 'palm') { const { k, H } = palmDims(o); cyl(x, z, 0.2 * Math.sqrt(k), y, y + H * 0.45, out); }   // (lo de abajo, casi derecho)
+  else if (kind === 'palm') { const { k, H } = palmDims(o); cyl(x, z, 0.2 * Math.sqrt(k), y, y + H * 0.45, out); }   // (the lower part, almost straight)
   else if (kind === 'cactus') { const k = cactusK(o); cyl(x, z, 0.2 * Math.sqrt(k), y, y + 2.2 * k, out); }
   else if (kind === 'rock' || kind === 'boulder' || kind === 'snowBoulder') {
     const h = ihash(Math.floor(x * 7), Math.floor(z * 7), 11), s = kind === 'rock' ? 0.3 + h * 0.14 : 0.8 + h * 0.2;
@@ -110,9 +112,9 @@ function wild(o, y, out) {
   if (o.wild === 'tor' || o.wild === 'snowTor') for (const q of torParts(o)) ell(o.x + q.x, o.y + q.y, y + q.h, (q.sx + q.sz) / 2 * 0.9, q.sy * 0.85, out);
   else cyl(o.x, o.y, greatR({ kind: o.wild, k }), y - 0.5, y + (o.wild === 'greatPine' ? 9 : 4.5) * k, out);
 }
-// Los lugares: la torre, su pared en anillo (por dentro se sube; en la puerta, de su dintel arriba); los demás, las piezas
-// de su modelo
-const DOOR_TOP = 2.2;   // (lo alto de la puerta de la torre: ver tower.js)
+// The places: the tower, its ring wall (inside one climbs; at the door, from its lintel up); the others, the pieces
+// of their model
+const DOOR_TOP = 2.2;   // (the top of the tower's door: see tower.js)
 function tower(t, z, out) {
   const T = TOWER, rw = T.R - 0.22, H = t.h || T.H, yaw = t.yaw || 0;
   for (let a = 0; a < Math.PI * 2; a += 0.13) cyl(t.x + Math.sin(a + yaw) * rw, t.y + Math.cos(a + yaw) * rw, 0.26, a > T.door[0] && a < T.door[1] ? z + DOOR_TOP : z, z + H + T.parapet, out);
@@ -124,7 +126,8 @@ function poi(p, out) {
   if (p.kind === 'aldea') return;
   for (const b of placeBoxes(partsOf(poiModel(p)), p.x, p.y, 0)) box(b, z + b.y0, z + b.y1, out);
 }
-// Lo del pueblo que no va por trozos: los dos árboles del jardín y el puesto, el tablón, la fuente, el buzón, la farola…
+// What is in the village and does not go by chunks: the two trees of the garden and the stall, the board, the fountain,
+// the mailbox, the street lamp…
 const VILLAGE = new WeakMap();
 const TALL = { stall: 2.3, stall2: 2.3, stall3: 2.3, board: 2, mailbox: 1.25, lamp: 2.6, sign: 1.6 };
 // The plaza fountain's real shape (its sizes: FOUNT in three/fountain3d.js): the plinth and the basin up to the water,
@@ -149,8 +152,9 @@ function villageShapes(village, gy) {
   return out;
 }
 
-// ¿Choca algo que va de o ([x, altura, y]) en la dirección d (de largo 1) antes de len? Devuelve la distancia o null. Lo
-// que ya tiene dentro al salir no cuenta (sale de ahí). gy(x, y): la altura del suelo
+// Does something going from o ([x, height, y]) in direction d (of length 1) hit something before len? Returns the
+// distance or null. What it already has inside on leaving does not count (it is coming out of there). gy(x, y): the
+// ground height
 export function shotHit(scene, o, d, len, gy) {
   const ex = o[0] + d[0] * len, ey = o[2] + d[2] * len;
   const bx0 = Math.min(o[0], ex), bx1 = Math.max(o[0], ex), by0 = Math.min(o[2], ey), by1 = Math.max(o[2], ey);
@@ -167,7 +171,7 @@ export function shotHit(scene, o, d, len, gy) {
   }
   return best;
 }
-// Un rayo contra un cilindro de pie (de y0 a y1): la entrada por el costado, o por arriba o por abajo
+// A ray against a standing cylinder (from y0 to y1): the entry through the side, or through the top or the bottom
 function hitCyl(o, d, s) {
   const px = o[0] - s.c[0], pz = o[2] - s.c[1], a = d[0] * d[0] + d[2] * d[2], b = px * d[0] + pz * d[2], c = px * px + pz * pz - s.r * s.r;
   let t0 = 0, t1 = Infinity;
@@ -183,7 +187,7 @@ function hitCyl(o, d, s) {
   else { let u = (s.y0 - o[1]) / d[1], v = (s.y1 - o[1]) / d[1]; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); }
   return t0 <= t1 ? t0 : null;
 }
-// Un rayo contra un elipsoide (redondo en el plano, de radio rx, y de alto ry)
+// A ray against an ellipsoid (round in the plane, of radius rx, and of height ry)
 function hitEll(o, d, s) {
   const px = (o[0] - s.e[0]) / s.rx, py = (o[1] - s.e[2]) / s.ry, pz = (o[2] - s.e[1]) / s.rx, dx = d[0] / s.rx, dy = d[1] / s.ry, dz = d[2] / s.rx;
   const a = dx * dx + dy * dy + dz * dz, b = px * dx + py * dy + pz * dz, c = px * px + py * py + pz * pz - 1, disc = b * b - a * c;

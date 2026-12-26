@@ -9,28 +9,29 @@ export const OLD_SEED = 20261030;
 // ---------- the planet of then (planet.js): 65 × 32 km, closed on itself ----------
 export const PLANET = { id: 'miniverse', name: 'Miniverse', W: 65536, H: 32768, homeLat: 40 };
 export const W = PLANET.W, H = PLANET.H, HALF = W / 2;
-const HOME_Y = 30;   // (la y del pueblo)
+const HOME_Y = 30;   // (the village's y)
 export const NORTH = Math.round(HOME_Y - ((90 - PLANET.homeLat) / 180) * H), SOUTH = NORTH + H;
 export const TILES_PER_DEGREE = H / 180;
-// La altura del agua (ríos, lagos y el mar: toda a la misma), en metros. Aquí, en un módulo que no importa nada del mundo:
-// entities.js no puede importar biomes.js (lo cargaría antes que gen.js, con el que se importa en ciclo, y no arranca)
+// The water level (rivers, lakes and the sea: all at the same one), in metres. Here, in a module that imports nothing from
+// the world: entities.js cannot import biomes.js (it would load it before gen.js, with which it is imported in a cycle,
+// and it does not start)
 
-// Una x del planeta (entre -W/2 y W/2), y la diferencia más corta entre dos (de b hasta a)
+// An x of the planet (between -W/2 and W/2), and the shortest difference between two (from b to a)
 export const wrapX = x => x - W * Math.floor((x + HALF) / W);
 export const dxOf = (a, b) => wrapX(a - b);
 export const distOf = (ax, ay, bx, by) => Math.hypot(dxOf(ax, bx), ay - by);
-// x vista desde ref: en el mismo lado de la costura (para dibujar o comparar lo que está cerca)
+// x seen from ref: on the same side of the seam (to draw or compare what is nearby)
 export const nearX = (x, ref) => ref + wrapX(x - ref);
-// Lo mismo con los trozos (de CHUNK casillas) y los bloques del suelo (de n casillas)
+// The same with the chunks (of CHUNK tiles) and the ground blocks (of n tiles)
 export const wrapIndex = (i, size) => { const n = W / size; return i - n * Math.floor((i + n / 2) / n); };
 export const inPlanet = (x, y) => x >= -HALF && x < HALF && y >= NORTH && y < SOUTH;
-// Latitud (90 en el polo norte, -90 en el sur) y longitud (-180 a 180, 0 en el pueblo)
+// Latitude (90 at the north pole, -90 at the south) and longitude (-180 to 180, 0 at the village)
 export const latOf = y => 90 - ((y - NORTH) / H) * 180;
 export const lonOf = x => (wrapX(x) / W) * 360;
 
-// Ruido que da la vuelta al planeta sin costura: el de siempre (con su frecuencia f, por casilla) en casi todo el
-// planeta y, en los últimos BLEND de cada lado de la costura, mezclado poco a poco con el del otro lado, hasta mitad
-// y mitad en la costura misma (así, a los dos lados de ella sale lo mismo). Lejos de la costura, como siempre.
+// Noise that goes round the planet without a seam: the usual one (with its frequency f, per tile) over almost all the
+// planet and, in the last BLEND on each side of the seam, mixed gradually with that of the other side, up to half
+// and half at the seam itself (so, on both sides of it the same comes out). Far from the seam, as always.
 const BLEND = 8000;
 export function wrapNoise(f) {
   return (x, y, s) => {
@@ -44,26 +45,26 @@ export function wrapNoise(f) {
 
 // ---------- its climate, biomes and relief (biomes.js) ----------
 export const B = { OCEAN: 0, SHALLOW: 1, BEACH: 2, MEADOW: 3, FOREST: 4, PINES: 5, SWAMP: 6, DESERT: 7, SNOW: 8, ROCKY: 9, ICE: 10, LAKE: 11 };
-// Los ruidos del clima, uno por frecuencia
+// The climate noises, one per frequency
 const N = Object.fromEntries([0.02, 0.07, 0.006, 0.03, 0.008, 0.035, 0.0035, 0.012, 0.011, 0.04, 0.01, 0.3].map(f => [f, wrapNoise(f)]));
-const LAT_KEEP = [2000, 4000];   // a cuántas casillas al norte o al sur del pueblo empieza a notarse la latitud (y del todo)
+const LAT_KEEP = [2000, 4000];   // how many tiles north or south of the village the latitude starts to be noticed (and fully)
 const warmth = lat => 0.15 + 0.75 * Math.cos((lat * Math.PI) / 180);
-const HOME_WARMTH = warmth(PLANET.homeLat);   // (la del pueblo)
+const HOME_WARMTH = warmth(PLANET.homeLat);   // (the village's)
 
-// Valores del clima en (x, y). Se escriben en `out` para no crear objetos en los bucles grandes.
+// Climate values at (x, y). They are written into `out` so as not to create objects in the big loops.
 export function climate(x, y, seed, out = {}) {
-  // Distorsión: los bordes entre biomas no son líneas rectas
+  // Distortion: the borders between biomes are not straight lines
   const wx = x + (N[0.02](x, y, seed + 11) - 0.5) * 26;
   const wy = y + (N[0.02](x, y, seed + 12) - 0.5) * 26;
-  // Cerca del pueblo el clima es templado y no hay ríos, mar ni lagos (f = 0 en el pueblo, 1 lejos)
+  // Near the village the climate is mild and there are no rivers, sea or lakes (f = 0 at the village, 1 far away)
   const d = Math.hypot(dxOf(x, CENTER.x), y - CENTER.y), f = smoothstep(45, 100, d);
-  const local = 0.3 + N[0.07](x, y, seed + 1) * 0.3;   // junto al pueblo: pradera o bosque, nunca pantano
+  const local = 0.3 + N[0.07](x, y, seed + 1) * 0.3;   // next to the village: meadow or forest, never swamp
   const lat = latOf(y), band = smoothstep(LAT_KEEP[0], LAT_KEEP[1], Math.abs(y - CENTER.y));
   const t0 = N[0.006](wx, wy, seed + 100), m0 = N[0.008](wx, wy, seed + 200), lw = (warmth(lat) - HOME_WARMTH) * band;
   out.T = lerp(0.52, t0 * 0.75 + N[0.03](wx, wy, seed + 101) * 0.25, f) + lw;
   out.M = lerp(local, m0 * 0.75 + N[0.035](wx, wy, seed + 201) * 0.25, f);
-  // (lo mismo sin el ruido fino, de unos 30 m: el tipo de tierra sale de esto, para que no haya islotes de nieve en el
-  // desierto ni de desierto en el bosque; el agua sigue saliendo de T y M, como siempre)
+  // (the same without the fine noise, of about 30 m: the kind of land comes from this, so there are no islets of snow
+  // in the desert nor of desert in the forest; the water still comes from T and M, as always)
   out.Tl = lerp(0.52, t0 * 0.75 + 0.125, f) + lw;
   out.Ml = lerp(local, m0 * 0.75 + 0.125, f);
   out.C = lerp(0.75, N[0.0035](wx, wy, seed + 300) * 0.7 + N[0.012](wx, wy, seed + 301) * 0.3, f);
@@ -72,22 +73,22 @@ export function climate(x, y, seed, out = {}) {
   out.K = N[0.01](wx, wy, seed + 600) * f;
   out.P = N[0.3](x, y, seed + 700);
   out.f = f;
-  out.Q = smoothstep(78, 84, Math.abs(lat));   // el casquete polar
+  out.Q = smoothstep(78, 84, Math.abs(lat));   // the polar cap
   return out;
 }
 
-// Bioma a partir del clima. j: pequeño desplazamiento aleatorio para que los bordes queden tramados. Q: lo que se
-// está dentro de un casquete polar (todo hielo, también el mar)
+// Biome from the climate. j: a small random offset so the borders end up dithered. Q: how far one
+// is inside a polar cap (all ice, also the sea)
 export function classify(T, M, C, R, L, K, P, f, j = 0, Q = 0, Tl = T, Ml = M) {
   if (Q + j * 2 > 0.5) return B.ICE;
-  const c = C + j * 0.3, t = T + j, m = M + j;   // la costa cambia despacio: poco azar, o la orilla sale muy ancha
+  const c = C + j * 0.3, t = T + j, m = M + j;   // the coast changes slowly: little randomness, or the shore comes out very wide
   if (c < 0.34) return B.OCEAN;
   if (c < 0.36) return B.SHALLOW;
-  const cold = t < 0.32;   // (el agua: con T, igual que wetness)
-  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c > 0.4) return cold ? B.ICE : B.SHALLOW;      // ríos
+  const cold = t < 0.32;   // (the water: with T, the same as wetness)
+  if (Math.abs(R - 0.5) + j * 0.3 < 0.008 * f && c > 0.4) return cold ? B.ICE : B.SHALLOW;      // rivers
   if (L + j > 0.82) return cold ? B.ICE : L > 0.85 ? B.LAKE : B.SHALLOW;                        // lagos
-  if (m > 0.64 && !cold && P + j > 0.73) return B.SHALLOW;                                        // charcas del pantano (agua: con M)
-  // La tierra, con el clima de gran escala (Tl, Ml)
+  if (m > 0.64 && !cold && P + j > 0.73) return B.SHALLOW;                                        // swamp pools (water: with M)
+  // The land, with the large-scale climate (Tl, Ml)
   const tl = Tl + j, ml = Ml + j, coldL = tl < 0.32;
   if (c < 0.41) return coldL ? B.SNOW : B.BEACH;
   if (coldL) return B.SNOW;
@@ -101,18 +102,19 @@ export function classify(T, M, C, R, L, K, P, f, j = 0, Q = 0, Tl = T, Ml = M) {
 
 export function wetness(c) {
   if (c.Q > 0.5) return -1;
-  let u = (0.36 - c.C) / 0.02;                                                                 // el mar
+  let u = (0.36 - c.C) / 0.02;                                                                 // the sea
   if (c.T >= 0.32) {
-    if (c.C > 0.4 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // los ríos
-    u = Math.max(u, (c.L - 0.82) / 0.03);                                                     // los lagos
-    if (c.M > 0.64) u = Math.max(u, (c.P - 0.73) / 0.02);                                     // las charcas del pantano
+    if (c.C > 0.4 && c.f > 0.01) u = Math.max(u, 1 - Math.abs(c.R - 0.5) / (0.008 * c.f));   // the rivers
+    u = Math.max(u, (c.L - 0.82) / 0.03);                                                     // the lakes
+    if (c.M > 0.64) u = Math.max(u, (c.P - 0.73) / 0.02);                                     // the swamp pools
   }
   return u;
 }
-// El relieve (metros sobre el agua, 0 o más) en tierra, con el clima de ese punto (c, de climate) y lo mojado (u, de
-// wetness): colinas suaves en todas partes (algo más en los bosques y dunas en el desierto) y montañas donde hay roca (K)
-// o hace frío, con crestas. Los ríos, los lagos, el mar y los pantanos van por el fondo de los valles: el relieve baja a
-// 0 en sus orillas. Junto al pueblo (f = 0) todo es llano. Lo construido y los lugares, también: ver scenes.js (padK)
+// The relief (metres above the water, 0 or more) on land, with the climate of that point (c, from climate) and the
+// wetness (u, from wetness): gentle hills everywhere (somewhat more in the forests and dunes in the desert) and mountains
+// where there is rock (K) or it is cold, with ridges. The rivers, the lakes, the sea and the swamps run along the bottom
+// of the valleys: the relief drops to 0 at their shores. Next to the village (f = 0) everything is flat. What is built
+// and the places, too: see scenes.js (padK)
 const NR = { hill: wrapNoise(0.028), hill2: wrapNoise(0.075), ridge: wrapNoise(0.013), peak: wrapNoise(0.045), mnt: wrapNoise(0.0045) };
 export function reliefOf(c, u, x, y, seed) {
   if (c.f <= 0 || u > 0 || c.Q > 0.5) return 0;
@@ -120,7 +122,7 @@ export function reliefOf(c, u, x, y, seed) {
   if (valley <= 0) return 0;
   const desert = c.T > 0.62 && c.M < 0.46 ? 1 : 0, woods = smoothstep(0.42, 0.55, c.M);
   let h = Math.max(0, NR.hill(x, y, seed + 830) * 0.75 + NR.hill2(x, y, seed + 831) * 0.25 - 0.32) * (3.2 + 1.6 * woods) * (desert ? 0.7 : 1);
-  // Las montañas: donde hay roca, donde hace frío y, de vez en cuando, una sierra suelta
+  // The mountains: where there is rock, where it is cold and, now and then, a lone range
   const mask = Math.max(smoothstep(0.52, 0.78, c.K), smoothstep(0.38, 0.27, c.T) * 0.8, smoothstep(0.62, 0.8, NR.mnt(x, y, seed + 840)) * 0.7);
   if (mask > 0) { const r = 1 - Math.abs(NR.ridge(x, y, seed + 841) * 2 - 1); h += mask * (5 + 17 * r * r * (0.65 + 0.35 * NR.peak(x, y, seed + 842))); }
   return h * valley * smoothstep(0, 0.6, c.f);

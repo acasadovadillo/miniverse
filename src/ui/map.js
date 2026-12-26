@@ -98,7 +98,7 @@ function arrow(g, x, y, dx, dy, L, col) {
   g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = OUTLINE; g.stroke();
   g.fillStyle = col; g.fill();
 }
-// (lo cavado que se ha llenado de agua, del color de las aguas poco profundas: ver floodOver)
+// (what is dug and has filled with water, the colour of shallow water: see floodOver)
 const POOL = sat => (sat ? '#5b909c' : rgbCss(BIOMES[B.SHALLOW].rgb[1]));
 
 export class MapView {
@@ -114,12 +114,12 @@ export class MapView {
     this.toGlobe = null;         // (asked to go to it: { sx, sy, t0 }, until it is ready)
     this.landing = 0;            // (since when it is back at the flat map's scale, the flat map being painted under it; 0: it is not)
     this.globeAt = 0;            // (its last frame)
-    this.pan = { x: 0, y: 0 };   // cuánto se ha movido el mapa grande desde el jugador, en casillas
-    this.labels = [];            // los nombres que se han podido poner en el último dibujo
-    this.people = [];            // los vecinos que están fuera: { x, y, name }
+    this.pan = { x: 0, y: 0 };   // how far the big map has moved from the player, in tiles
+    this.labels = [];            // the names that could be placed in the last drawing
+    this.people = [];            // the neighbours who are outside: { x, y, name }
     this.face = null;            // where the player faces ({ x, y }, from game.js): their arrow points there
-    this.seenBiomes = new Set(); // los biomas de lo explorado (para la leyenda)
-    this.biomesFrom = new Set(); // los trozos ya mirados
+    this.seenBiomes = new Set(); // the biomes of what is explored (for the legend)
+    this.biomesFrom = new Set(); // the chunks already checked
     this.queue = [];
     this.route = null;           // the marked route (route.js puts itself here)
     this.center = null;          // where the big map was centred in its last drawing ([x, y], for toWorld)
@@ -137,7 +137,7 @@ export class MapView {
     this.widths = new Map();
   }
 
-  // Las miniaturas que faltan se preparan en los ratos libres del navegador
+  // The missing thumbnails are prepared in the browser's idle moments
   // (or, with a worker, they come from it: sattiles.js)
   thumb(gen, key, pri = 0) {
     if (this.tiles.ready) { const i = key.indexOf(','); return this.tiles.thumb(gen, +key.slice(0, i), +key.slice(i + 1), gen.season, pri); }
@@ -163,7 +163,7 @@ export class MapView {
   }
 
   // ---------- the zoom and the place ----------
-  // Píxeles de pantalla por casilla en el mapa grande
+  // Screen pixels per tile on the big map
   get tile() { return this.px; }
   // The step of the zoom (0-5), at once
   get zoom() { return this.step; }
@@ -247,7 +247,7 @@ export class MapView {
     this.pan.x += x; this.pan.y += y;
     if (this.zooming) { this.zooming.ox += x; this.zooming.oy += y; }
   }
-  // Acercar o alejar dejando quieto lo que hay en el punto (sx, sy) de la pantalla (si no se dice, el centro)
+  // Zooming in or out keeping still what is at point (sx, sy) of the screen (if not given, the centre)
   zoomAt(d, sx = innerWidth / 2, sy = innerHeight / 2) {
     if (this.globe?.on) { if (!this.landing || d < 0) return this.globe.zoomAt(d, sx, sy); this.land(); }
     const to = clamp(this.step + Math.sign(d), 0, LADDER.length - 1);
@@ -307,7 +307,7 @@ export class MapView {
       if (k >= 1) { this.yaw = Math.atan2(Math.sin(U.to), Math.cos(U.to)); if (Math.abs(this.yaw) < 1e-6) this.yaw = 0; this.turning = null; }
     }
   }
-  // WASD o flechas con el mapa abierto (Shift, más rápido)
+  // WASD or arrows with the map open (Shift, faster)
   update(keys, dt) {
     const v = PAN[keys.mapFast ? 1 : 0] * dt, dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     if (dx || dy) { this.scroll(dx * v, dy * v); this.screen?.byKeys(); }
@@ -323,10 +323,10 @@ export class MapView {
     this.globe?.dispose(); this.toGlobe = null; this.landing = this.globeAt = 0;
   }
 
-  // Lo cavado que se ha llenado de agua (las miniaturas son del mundo y no lo tienen): una casilla de agua encima, de las de
-  // un rectángulo de casillas [x0, x0 + w) × [y0, y0 + h) que se dibuja desde (ox, oy) con s píxeles por casilla. Son pocas
-  // (las que se han cavado) y el mundo ya las tiene a mano (scenes.js, floodList). Solo en lo explorado (las claves de
-  // explored, como en game.js): los canales que otro haya cavado lejos no salen en lo negro
+  // What is dug and has filled with water (the thumbnails are of the world and do not have it): a water tile on top, of
+  // those of a rectangle of tiles [x0, x0 + w) × [y0, y0 + h) drawn from (ox, oy) with s pixels per tile. They are few
+  // (those that have been dug) and the world already has them at hand (scenes.js, floodList). Only in what is explored (the
+  // keys of explored, as in game.js): the channels someone else dug far away do not show in the black
   floodOver(g, explored, x0, y0, w, h, s, ox = 0, oy = 0) {
     const list = this.world?.floodList?.(x0, y0, x0 + w, y0 + h);
     if (!list?.length) return;
@@ -334,7 +334,7 @@ export class MapView {
     for (const [x, y] of list) if (explored.has(`${wrapIndex(Math.floor(x / CHUNK), CHUNK)},${Math.floor(y / CHUNK)}`)) g.fillRect(Math.round(ox + (x - x0) * s), Math.round(oy + (y - y0) * s), Math.ceil(s), Math.ceil(s));
   }
 
-  // Dónde cae en la pantalla un punto del mundo, con el mapa grande centrado en (cx, cy) y el norte arriba
+  // Where a world point falls on screen, with the big map centred on (cx, cy) and north up
   toScreen(x, y, cx, cy, w = innerWidth, h = innerHeight) { return [w / 2 + this.tile * (nearX(x, cx) - cx), h / 2 + this.tile * (y - cy)]; }
   // The other way: the world point (tiles, x inside the planet) under the screen pixel (sx, sy) of the big map as it was
   // last drawn (null before the first drawing)
@@ -374,10 +374,10 @@ export class MapView {
     this.roadLines.warm(gen, cx, cy, w / this.px, h / this.px);
     if (this.drawSolid(gen, explored, cx, cy, stamp, w, h)) { this.screen?.frame(); return; }
     if (c.width !== w * r || c.height !== h * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px'; this.bigKey = ''; }
-    // Solo si cambia algo de lo que se ve: el sitio, el zoom, el tamaño, las fotos que llegan, lo explorado, los lugares, los
-    // vecinos (por casilla); y, por si acaso (lo cavado que se llena de agua), de vez en cuando. Repintarlo a pantalla entera en
-    // cada fotograma, con el mapa quieto, era trabajo tirado (y, mientras, el mundo de detrás ya no se dibuja: ver Game.render)
-    // (pictures that arrive one after another: painted together, every ARRIVE_S)
+    // Only if something of what is seen changes: the place, the zoom, the size, the pictures that arrive, what is explored, the
+    // places, the neighbours (by tile); and, just in case (what is dug filling with water), now and then. Repainting it full
+    // screen every frame, with the map still, was wasted work (and meanwhile the world behind is no longer drawn: see
+    // Game.render) (pictures that arrive one after another: painted together, every ARRIVE_S)
     const key = `${w}x${h}x${r}|${this.px}|${cx.toFixed(2)},${cy.toFixed(2)}|${px.toFixed(1)},${py.toFixed(1)}|${this.face ? Math.round(Math.atan2(this.face.y, this.face.x) * 36 / Math.PI) : ''}|${explored.size}|${blips.v}|${stamp}|${accent.v}|${Settings.v.blipSize}|${getLang()}`;
     const came = `${this.tiles.v}|${this.thumbs.size}|${this.built.v}|${this.roadLines.version(gen)}|${this.far.v}`, due = this.ground.busy || ((came !== this.cameV || this.built.pending) && Math.abs(this.now - (this.cameAt || 0)) > ARRIVE_S);
     if (key !== this.bigKey || due || this.now - this.bigAt > IDLE_S || this.drawnGen !== gen) {
@@ -406,9 +406,9 @@ export class MapView {
     if (D.settled && this.big.width > 1) { this.ground.free(); this.big.width = this.big.height = 1; }   // (what only the flat one needs)
     return true;
   }
-  // Que no se pueda ir más allá de lo explorado (y perderse en lo negro), ni de lo que hay en el mapa
-  // (el límite, contando con que lo explorado puede estar al otro lado de la costura del planeta: si el jugador queda fuera de la
-  // caja, no se limita)
+  // So that one cannot go beyond what is explored (and get lost in the black), nor beyond what is on the map
+  // (the limit, allowing for what is explored being on the other side of the planet's seam: if the player is outside the
+  // box, it is not limited)
   keepIn(explored, px, py) {
     if (this.game?.mapAll) { this.pan.y = clamp(this.pan.y, NORTH - py, SOUTH - 1 - py); return; }   // (the whole planet, from pole to pole and all the way round)
     const b = this.bounds(explored);
@@ -422,7 +422,8 @@ export class MapView {
       this.pan.x = x; this.pan.y = y;
     }
   }
-  // Lo explorado en plano, con cada trozo en su sitio, y encima lo que tiene nombre (bare: without the route nor the marks)
+  // What is explored in plan, with each chunk in its place, and on top what has a name (bare: without the route nor the
+  // marks)
   drawFlat(g, gen, explored, cx, cy, r, w, h, bare = false) {
     const a = this.px, Z = this.zooming, me = this.me;
     g.setTransform(r, 0, 0, r, 0, 0);
@@ -485,9 +486,9 @@ export class MapView {
       g.strokeStyle = 'rgba(0, 0, 0, .45)'; g.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1);
     }
   }
-  // Lo que tiene nombre, por orden de importancia: tú y lo que haya en el mapa (blips.js, el de más pri, antes). El nombre va al
-  // lado del punto, donde quepa; si no cabe sin pisar otro, ese no sale (al acercarse, sí)
-  // (to: where a route to it goes, Plan J: a house's door, a place's centre, where a neighbour is now)
+  // What has a name, in order of importance: you and whatever is on the map (blips.js, the highest pri first). The name goes
+  // beside the point, where it fits; if it does not fit without overlapping another, that one does not show (on zooming in, it
+  // does) (to: where a route to it goes, Plan J: a house's door, a place's centre, where a neighbour is now)
   spotList() {
     const K = blipScale(), me = this.me, spots = [{ x: me[0], y: me[1], name: t('gui.map.you'), col: '#ffffff', size: 13, dir: this.face ? [this.face.x, this.face.y] : [0, -1], kind: 'you' }], rings = [];
     for (const b of this.game ? blips.list : []) {
@@ -563,7 +564,7 @@ export class MapView {
       g.globalAlpha = 0.12; g.fillStyle = b.color; g.fill(); g.globalAlpha = 0.85; g.setLineDash([7, 5]); g.lineWidth = 2; g.strokeStyle = b.color; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     const { shown, labels } = this.layout(spots, q => this.toScreen(q.x, q.y, cx, cy, w, h), a, w, h);
-    // (primero los puntos, de abajo arriba, para que los importantes queden encima)
+    // (first the points, from bottom to top, so the important ones stay on top)
     for (const q of [...shown].reverse()) {
       const n = q.size, m = n / 2;
       if (q.dir) { arrow(g, q.sx, q.sy, q.dir[0], q.dir[1], 10, q.col); continue; }   // (you: an arrow where you face; the map has north up, like the world)
@@ -578,7 +579,7 @@ export class MapView {
       g.fillStyle = '#fff'; g.fillText(l.q.name, l.x, l.y);
     }
   }
-  // Los biomas de lo explorado (para la leyenda), unos pocos trozos cada vez
+  // The biomes of what is explored (for the legend), a few chunks at a time
   sampleBiomes(gen, explored) {
     if (this.biomesGen !== gen || this.biomesAll !== !!explored.all) { this.biomesGen = gen; this.biomesAll = !!explored.all; this.biomesAt = 0; this.seenBiomes.clear(); this.biomesFrom.clear(); this.biomesN = -1; }
     if (explored.all) {   // (the whole planet's, from points all over it)
@@ -597,12 +598,12 @@ export class MapView {
     }
     this.biomesN = explored.size;
   }
-  // Rectángulo (en casillas) de lo explorado; se recalcula solo cuando se explora algo nuevo
+  // Rectangle (in tiles) of what is explored; it is only recomputed when something new is explored
   bounds(explored) {
     if (explored.all) return explored.box;
     if (this.boundsFor !== explored.size || this.boundsOf !== explored) {   // (another game's, with as many chunks)
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const key of explored) { const [cx, cy] = String(key).split(',').map(Number); if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue; x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }   // (una zona mal apuntada no estropea el mapa)
+      for (const key of explored) { const [cx, cy] = String(key).split(',').map(Number); if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue; x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }   // (a badly noted area does not spoil the map)
       this.boundsBox = Number.isFinite(x0) ? { x0: x0 * CHUNK, y0: y0 * CHUNK, x1: (x1 + 1) * CHUNK, y1: (y1 + 1) * CHUNK } : { x0: 0, y0: 0, x1: 0, y1: 0 };
       this.boundsFor = explored.size; this.boundsOf = explored;
     }
