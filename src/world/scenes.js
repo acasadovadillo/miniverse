@@ -1,7 +1,7 @@
-// Escena del mundo exterior: el planeta (ver planet.js), por trozos. Ofrece objetos, entidades y colisiones. Todo lo que hay en el mundo va en la cuadrícula de casillas: lo que construye
-// el jugador (deltas) y lo fijo del pueblo y de las aldeas (la "capa base", que no se puede quitar). Los trozos se
-// guardan con su número dentro del planeta; los de más allá de la costura (para verlos y chocar con ellos desde el
-// otro lado) son los mismos, corridos una vuelta. Fuera del planeta no se construye.
+// The scene of the outside world: the planet (see planet.js), in chunks. It offers objects, entities and collisions. Everything in the world goes on the grid of tiles: what the
+// player builds (deltas) and what is fixed in the village and the hamlets (the "base layer", which cannot be removed). The chunks are
+// stored by their number within the planet; the ones beyond the seam (to see them and collide with them from the
+// other side) are the same ones, shifted by one turn. Nothing is built off the planet.
 import { INN } from './inn.js';
 import { STAIRS, UPPER, UP_H, UP_NEAR, UNDER, stairOf, stairCovers, stairColliders, stairAt, railMask, railColliders, LADDER, SCAFFOLD, ladderColliders, scaffoldColliders } from './storey.js';
 import { clamp, ihash } from '../util.js';
@@ -16,7 +16,7 @@ export const villageWhy = why => { const [k, name] = why.split('|'), h = k === '
 const townLand = (tx, ty) => villageLand(tx, ty) && !inOwnHouse(tx + 0.5, ty + 0.5) && !inVillageHouse(tx + 0.5, ty + 0.5);
 import { B, BIOMES, WATER_Y, stoneOf, lookSeason } from './biomes.js';
 import { ITEMS, CHESTS, FIRE_MS, modernSlots } from '../items.js';
-import '../buildables.js';   // (LEGACY_ITEMS con los muebles: también en el servidor)
+import '../buildables.js';   // (LEGACY_ITEMS with the furniture: on the server too)
 import { extraTiles, LONG, BED_BACK, HEARTH_BACK, GLOW, LIGHT, front, SIDE, rugRect, RUG_SIZES, TABLE_SIZES, TABLES, TUCK } from '../art/stations.js';
 import { feedModel, compostModel } from '../soil.js';
 import { scarecrowModel } from '../pests.js';
@@ -43,21 +43,21 @@ import { WRECK_ON, WOOD_FENCES } from '../wreckrules.js';
 import { boatKind } from '../boats.js';
 import { waterY, waterLift } from './rivers.js';
 
-const WADE_MAX = 0.5;   // (ver blocked)
+const WADE_MAX = 0.5;   // (see blocked)
 const GROUND_RECTS = 8;   // (the ground rectangles kept: groundChanged, groundMoved)
 
-// Lo de un trozo visto desde el otro lado de la costura: lo mismo, corrido off casillas en x
+// A chunk's things seen from the other side of the seam: the same, shifted off tiles in x
 const X_KEYS = new Set(['x', 'x0', 'x1', 'cx']);
 const padCurve = d => (d >= PAD_R ? 1 : d <= 1.2 ? 0 : ((d - 1.2) / (PAD_R - 1.2)) ** 2 * (3 - 2 * (d - 1.2) / (PAD_R - 1.2)));
-const PAD_R = 7, NO_TILES = [];   // (el allanado alrededor de lo construido de antes: ver padK)
-// La altura de lo construido (ver levelFor): a escalones de LV_STEP; una casilla se junta a la altura de las de al lado si
-// no le sacan más de LV_JOIN (así una casa en cuesta queda a una sola altura, sobre su cimiento)
+const PAD_R = 7, NO_TILES = [];   // (the levelling around what was built before: see padK)
+// The height of what is built (see levelFor): in steps of LV_STEP; a tile joins the height of its neighbours if
+// they are no more than LV_JOIN above it (so a house on a slope stays at one height, on its foundation)
 const LV_STEP = 0.25, LV_JOIN = 1.5;
-// Lo cavado con la pala (ver digH): cada bloque mide DIG_H (dos escalones de lo construido, así lo que se ponga en un hoyo
-// cae justo en su suelo), se cava hasta DIG_DOWN bloques y se apila hasta DIG_UP por encima del suelo de ahí
+// What is dug with the shovel (see digH): each block is DIG_H (two steps of what is built, so what is put in a hole
+// lands right on its floor); one digs down to DIG_DOWN blocks and piles up to DIG_UP above the ground there
 export const DIG_H = 0.5, DIG_DOWN = 16, DIG_UP = 3;
-// El pozo va en una casilla cavada al menos WELL_DOWN bloques (ver fitWell). Su modelo, 'pozo:n', baja n escalones de
-// LV_STEP desde su brocal hasta el fondo de lo cavado (wellModel)
+// The well goes on a tile dug at least WELL_DOWN blocks (see fitWell). Its model, 'pozo:n', goes down n steps of
+// LV_STEP from its rim to the bottom of what is dug (wellModel)
 export const WELL_DOWN = 5;
 // The wells: the small one (pozo, one tile) and the big one (big_well: 2 × 2 tiles, all dug WELL_DOWN blocks or more; its
 // model is the small one twice as wide, see three/models.js, wellStretch). It is kept in its anchor tile, the one with the
@@ -89,14 +89,16 @@ function deckTiles(d) {
 // A watchtower stands on ground that rises TOWER_SLOPE at most from side to side; its base goes down this far under the lowest
 const TOWER_SLOPE = 1.25, TOWER_ROOT = 3;
 const wellModel = (lvl, dig, id = 'pozo') => (typeof lvl === 'number' && typeof dig === 'number' && lvl > dig ? `${id}:${Math.min(80, Math.round((lvl - dig) / LV_STEP))}` : id);
-// Dónde se cava: en la tierra y la hierba (no en la arena, la roca, la nieve ni el agua), y no en las cuestas de roca
-// (lo que sube la casilla de una esquina a otra: el suelo pinta roca desde una pendiente de 0,62)
+// Where one can dig: in earth and grass (not in sand, rock, snow or water), and not on rock slopes
+// (how much the tile rises from one corner to another: the ground paints rock from a slope of 0.62)
 const DIG_BIOMES = new Set([B.MEADOW, B.FOREST, B.PINES, B.SWAMP]), DIG_STEEP = 0.6;
-// Las casas de animales con puerta y de su centro a donde se entra (como FRONT y DOORS en ranch.js): delante, en el pueblo,
-// no se cava (ver animalDoorOn)
+// The animal houses with a door, and from their centre to where one goes in (as FRONT and DOORS in ranch.js): in front, in
+// the village,
+// nobody digs (see animalDoorOn)
 const ANIMAL_DOOR = { gallinero: 2.15, establo: 2.25, conejera: 1 };
-// La firma de lo cavado de un trozo (para saber si ha cambiado, venga de aquí o de la red). Con los pozos (una p): el agua
-// de lo cavado no entra en ellos (ver reflood) y, al ponerlo o quitarlo, se vuelve a mirar
+// The signature of a chunk's digging (to know whether it changed, here or from the network). With the wells (a p): the
+// water
+// of what is dug does not go into them (see reflood) and, when one is put or removed, it is looked at again
 const wellIn = (d, k) => { const v = d.placed?.[k]; return !!v && !!wellSpec(v.split('@')[0]); };   // (a big well, in its anchor tile: the other three, see reflood)
 // The fires of a chunk (d.fire, d.up_fire; a cave's state.fire) burnt out more than a day ago: forgotten, so the saves do not
 // keep every one ever lit. Whether anything went (to be saved so), when a chunk is loaded or saved: game.js flush
@@ -124,12 +126,13 @@ export function liftFires(d, now = Date.now()) {
   return moved;
 }
 const digSigOf = d => (d?.dig ? Object.entries(d.dig).map(([k, h]) => k + ':' + h + (wellIn(d, k) ? 'p' : '')).join(';') : '');
-// El agua en lo cavado (ver reflood): un hoyo se llena si su fondo queda más de FLOOD_MIN por debajo del agua (WATER_Y) y
-// toca el agua de verdad, o lo cavado que ya tiene agua; como mucho, a FLOOD_REACH casillas de ella siguiendo lo cavado, y
-// como mucho FLOOD_MAX casillas con agua en todo el mundo (un estanque enorme se
-// queda a medio llenar, igual en todos los juegos: ver reflood)
+// Water in what is dug (see reflood): a hole fills if its bottom is more than FLOOD_MIN under the water (WATER_Y) and
+// it touches real water, or dug ground that already has water; at most FLOOD_REACH tiles from it following the digging,
+// and
+// at most FLOOD_MAX tiles with water in the whole world (a huge pond
+// stays half full, the same in every game: see reflood)
 const FLOOD_MIN = 0.01, FLOOD_REACH = 256, FLOOD_MAX = 4096;
-// Lo que sale el casco de la barca de su centro (actors.js, boatModel: 1,15 a proa; ver boatFits)
+// How far the boat's hull reaches from its centre (actors.js, boatModel: 1.15 at the bow; see boatFits)
 const BOAT_HULL = 1.15, STILL_BOAT = 0.3;   // (STILL_BOAT: m of a dell's pond's water it needs to float: boatWater)
 // The wheelbarrow's boxes (barrow.js): always the empty one's, whatever it carries (three/models.js gives them; until it does,
 // its footprint as one box)
@@ -140,7 +143,7 @@ export const barrowSolids = () => SOLIDS.of?.(BARROW.ID) || BARROW_BOX;
 const CART_BOX = [[-CART.HUB, 0, CART.BED_Z0, CART.HUB, CART.BED_Y + CART.BED_H, CART.BED_Z1]];
 export const cartSolids = () => SOLIDS.of?.(CART.ID) || CART_BOX;
 export const vehicleSolids = id => (id === CART.ID ? cartSolids() : id === BARROW.ID ? barrowSolids() : null);
-// La clave de una casilla del planeta (un número: el mapa del agua se mira en cada paso de cada uno)
+// The key of a tile of the planet (a number: the water map is looked up on every step of everyone)
 const fkey = (tx, ty) => (wrapX(tx) + HALF) * PLANET_H + (ty - NORTH);
 function shifted(v, off) {
   if (Array.isArray(v)) return v.map(e => (e && typeof e === 'object' ? shifted(e, off) : e));
@@ -235,38 +238,39 @@ function makeUpper(W) {
 }
 const EMPTY_CONTENT = Object.freeze({ objects: [], colliders: [], tilled: [], flats: [], floors: [], lights: [], solids: [] });
 
-// ¿Estorba este choque a lo que se ponga en el centro de la casilla (x, y), con este margen? Lo bajo de una valla o de una
-// puerta de valla va en su casilla, y como mucho llega al borde (los postes de la puerta van justo ahí): solo se mira de cerca
+// Is this collider in the way of what is put at the centre of tile (x, y), with this margin? The low part of a fence or of a
+// gate goes in its tile, and reaches the edge at most (the gate's posts go right there): it is only checked up close
 const LOW_MARGIN = 0.3;
 function clashes(c, x, y, margin) {
-  if (c.dig || c.up) return false;   // (en lo cavado se puede poner lo que sea: va a su altura. Up: an upper floor's railing, up there)
+  if (c.dig || c.up) return false;   // (in dug ground anything can be put: it goes at its height. Up: an upper floor's railing, up there)
   const m = c.low ? LOW_MARGIN : margin;
   return c.r !== undefined ? Math.hypot(c.x - x, c.y - y) < c.r + m : !c.rx && x > c.x0 - m && x < c.x1 + m && y > c.y0 - m && y < c.y1 + m;
 }
-// Cómo se apunta en el trozo que algo de lo que venía puesto ya no está
+// How the chunk notes that something that came placed is no longer there
 export const goneKey = (layer, k) => (layer === 'placed' ? k : `${layer}:${k}`);
-const ROOF_MAX_TILES = 900;   // tope de casillas de una región de tejado (para calcular su forma)
-const ROOF_MAX_LEVEL = 4;     // altura máxima de un tejado, en niveles
+const ROOF_MAX_TILES = 900;   // most tiles in a roof region (to work out its shape)
+const ROOF_MAX_LEVEL = 4;     // the highest a roof goes, in levels
 
-// De su centro a su parte de atrás, en lo que tiene espalda: si detrás hay un muro, se arrima a él
-// (de la casilla a la parte de atrás de cada mueble, medido en su modelo: con un muro detrás, se pega a él)
+// From its centre to its back, in what has a back: if there is a wall behind, it moves up against it
+// (from the tile to the back of each piece of furniture, measured on its model: with a wall behind, it sticks to it)
 const BACK = {
   legend_stag_mount: 0.06, legend_boar_mount: 0.06,   // (the legends' heads on their shields: three/models.js MOUNT_BACK)
   cama: BED_BACK, cama_doble: BED_BACK, sofa: 0.42, pew: 0.36, display_shelf: 0.24, shop_counter: 0.34, desk: 0.36, cama_nino: 0.42, banera: 0.43, estanteria: 0.2, alacena: 0.28, ice_box: 0.28, encimera: 0.28, fregadero: 0.32, lavabo: 0.42, inodoro: 0.34, chimenea: HEARTH_BACK, lampara: 0.18,
   cocina: 0.38, horno: 0.44, bread_oven: 0.44, bread_shelf: 0.22, jar_shelf: 0.22, banco: 0.32, cantero: 0.36, yunque: 0.3, telar: 0.3, quesera: 0.24, cofre: 0.28, armario: 0.33, mueble_bano: 0.24, mesita: 0.22, comoda: 0.26, sillon: 0.42, cuadro_valle: 0.05, hunting_horn: 0.1, cuadro_mar: 0.05, cuadro_flores: 0.05, cuadro_noche: 0.05, vitrina: 0.32, cuna: 0.3, mesa: 0.42, incubadora: 0.26, maceta: 0.28, silla: 0.22,
 };
 
-// Las encimeras se unen con lo que tengan al lado (otra encimera, la alacena, el fregadero o la cocina): se alargan
-// hasta tocarlo (entre dos encimeras en fila, cada una la mitad del hueco). Lo puesto agachado no se une. En una esquina en L con el rincón vacío,
-// una sigue por él hasta el fondo de la otra (queda esquinera) y la otra llega hasta su frente.
-// list: [{ key, id, x, y, a }]; devuelve, por cada encimera, lo que se alarga por la izquierda y por la derecha
-const COUNTER = [-0.48, -0.28, 0.48, 0.22];   // el tablero de la encimera, en planta: x0, z0, x1, z1 (de lado a lado; de atrás a delante)
+// Counters join whatever is next to them (another counter, the cupboard, the sink or the stove): they stretch
+// until they touch it (between two counters in a row, each takes half the gap). What is placed crouched does not join. In an L corner with the
+// nook empty,
+// one runs through it to the back of the other (it becomes a corner piece) and the other reaches its front.
+// list: [{ key, id, x, y, a }]; returns, for each counter, how much it stretches on the left and on the right
+const COUNTER = [-0.48, -0.28, 0.48, 0.22];   // the counter's top, in plan: x0, z0, x1, z1 (side to side; back to front)
 const JOINS = new Set(['encimera', 'alacena', 'fregadero', 'cocina']);
-const JOIN = 0.4, JOIN_TOL = 0.08, JOIN_ANG = 0.07;   // (el hueco más ancho que se rellena, el margen y el giro que se perdona: 4°)
+const JOIN = 0.4, JOIN_TOL = 0.08, JOIN_ANG = 0.07;   // (the widest gap that is filled, the margin and the turn that is forgiven: 4°)
 function counterJoins(list) {
   const rect = c => (c.id === 'encimera' ? COUNTER : (h => [h[0], h[2], h[3], h[5]])(hull(solidsOf(c.id))));
-  // N visto desde A (x: a lo ancho de A, hacia su derecha; z: hacia donde mira A), si están a escuadra (si no,
-  // null): la caja de N (alargada lo que diga ext), si van en paralelo y hacia dónde mira N a lo ancho de A (±1)
+  // N seen from A (x: across A, toward its right; z: where A faces), if they are square to each other (if not,
+  // null): N's box (stretched by ext), whether they are parallel, and which way N faces across A (±1)
   const rel = (A, N, ext) => {
     const d = N.a - A.a, q = Math.round(d / (Math.PI / 2));
     if (Math.abs(d - q * Math.PI / 2) > JOIN_ANG) return null;
@@ -279,8 +283,8 @@ function counterJoins(list) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), par: q % 2 === 0, face: Math.round(nvx * ux + nvy * uy) };
   };
   const tops = list.filter(c => c.id === 'encimera').sort((a, b) => (a.key < b.key ? -1 : 1)), [, Z0, X1, Z1] = COUNTER;
-  // 1. Las esquinas con el rincón vacío: la otra mira hacia esta y empieza en su frente; esta sigue hasta el fondo
-  // de la otra (o, si la otra se mete un poco, hasta su frente). Solo una de las dos se queda el rincón
+  // 1. Corners with the nook empty: the other faces this one and starts at its front; this one runs to the back
+  // of the other (or, if the other sticks in a little, to its front). Only one of the two takes the nook
   const corner = new Map(), claimed = new Set(), none = new Map();
   for (const A of tops) for (const s of [-1, 1]) for (const N of tops) {
     if (N === A || claimed.has(`${N.key}|${A.key}`)) continue;
@@ -292,7 +296,7 @@ function counterJoins(list) {
     e[s > 0 ? 1 : 0] = Math.max(0, (n.z0 >= Z1 - 0.01 ? w1 : w0) - X1);
     corner.set(A, e); claimed.add(`${A.key}|${N.key}`);
   }
-  // 2. Hasta lo que tenga al lado, si lo cubre de atrás a delante (el hueco más corto)
+  // 2. Up to whatever is next to it, if it covers it from back to front (the shortest gap)
   const out = new Map();
   for (const A of tops) {
     const e = [...(corner.get(A) || [0, 0])];
@@ -313,8 +317,8 @@ function counterJoins(list) {
   return out;
 }
 
-// Los muros, en tramos: los trozos de cada casilla que siguen en línea, juntos (si no, al arrimar algo a un muro se
-// enganchaba en las juntas entre casillas y se corría hacia ellas)
+// Walls, in stretches: each tile's pieces that continue in line, together (otherwise, pushing something against a wall
+// caught on the joints between tiles and slid toward them)
 function joinedWalls(list) {
   const rs = list.map(w => [w.x - w.hx, w.y - w.hy, w.x + w.hx, w.y + w.hy]), same = (a, b) => Math.abs(a - b) < 1e-3;
   for (let merged = true; merged;) {
@@ -331,9 +335,9 @@ function joinedWalls(list) {
   return rs.map(([x0, y0, x1, y1]) => aabb(x0, y0, x1, y1));
 }
 
-// Completa un objeto de la mochila puesto en el mundo (estación o mueble): colisión y luz.
-// [sx, sy]: lo que se corre para arrimarse a un muro. Devuelve true si es plano (alfombra) y va en el suelo.
-// ¿Cruza el segmento (x0, y0)-(x1, y1) la caja b?
+// Completes a backpack object placed in the world (a station or furniture): collision and light.
+// [sx, sy]: how far it moves to sit against a wall. Returns true if it is flat (a rug) and goes on the floor.
+// Does the segment (x0, y0)-(x1, y1) cross box b?
 function crosses(x0, y0, x1, y1, b) {
   let t0 = 0, t1 = 1;
   for (const [p, d, lo, hi] of [[x0, x1 - x0, b.x0, b.x1], [y0, y1 - y0, b.y0, b.y1]]) {
@@ -345,9 +349,9 @@ function crosses(x0, y0, x1, y1, b) {
   }
   return true;
 }
-// Lo colocado libre: donde se puso y con su giro. Choca con la caja que envuelve su modelo (las personas) y, para
-// colocar otra cosa al lado, con cada una de sus cajas, a su altura (solids). Devuelve true si es plano
-const SNAP = 0.35, MAX_PUSH = 0.45, NUDGE = 0.12;   // (a menos de SNAP de un muro, se pega; si lo corta menos de MAX_PUSH, se saca; de un mueble, solo si lo roza: NUDGE)
+// What is placed freely: where it was put and with its turn. It collides with the box around its model (people) and, to
+// place something else next to it, with each of its boxes, at their height (solids). Returns true if it is flat
+const SNAP = 0.35, MAX_PUSH = 0.45, NUDGE = 0.12;   // (closer than SNAP to a wall, it sticks; if it cuts into it less than MAX_PUSH, it is pushed out; from furniture, only if it grazes it: NUDGE)
 // What shows what it has inside: the trough and the compost bin (soil.js)
 const STORES = { comedero: (d, t) => feedModel(d.feed?.[t], d.fodder?.[t]), compost_bin: (d, t) => compostModel(d.compost?.[t]), trough: (d, t) => troughModel(d.trough?.[t]), wash_tub: (d, t) => tubModel(d.trough?.[t]), scarecrow: (d, t) => scarecrowModel(d.garb?.[t]) };
 // (what a fire one builds looks like, lit or not)
@@ -355,7 +359,7 @@ const FIRE_MODEL = { campfire: lit => `campfire:${lit ? 'lit' : 'laid'}`, brazie
 const HORSE_THINGS = new Set(['trough', 'hitching_post', 'windmill', SHELTER, 'market_stall', 'plaza_fountain', 'notice_board']);   // (longer than a tile: where their boxes are, with /setblock and in the village too; the windmill and the coach stop's shelter as well)
 // (a hunted carcass, gutted: quality.js, the record's second; with Settings › blood off, as the others)
 for (const id of ['carcass_deer', 'carcass_hind', 'carcass_boar']) STORES[id] = (d, t) => (d.cq?.[t]?.[1] > 0 && Gore.on ? id + ':gutted' : undefined);
-const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (con la puerta abierta o cerrada)
+const BIG_HOUSE = new Set(['gallinero', 'establo']);   // (with the door open or shut)
 // The home garage (garage.js): its door shut unless the chunk's gdoor says 1 for its tile; open, one walks and drives in
 export const CARPORT_ID = 'carport', GARAGE_DOOR = 'gdoor';
 // (the wedding arch: only its two posts are solid, one walks under it; three/wedding3d.js ARCH_POSTS)
@@ -385,8 +389,8 @@ function freeObject(o, id, rot, [x, y, a], { colliders, lights, solids }) {
   // (the big wreck, too: its sides but the breach, its stern and its cargo, three/places3d.js wreckHull)
   // (the car lift: its two posts and its power unit, so a vehicle drives in between them; its beam is far over the roofs)
   if ((id === 'establo' && o.model !== 'establo:shut') || id === 'mine_front' || id === 'beached_hull' || id === CARPORT_ID || id === SHELTER || id === 'car_lift') for (const s of placeBoxes(local.filter(l => l[1] < 1), x, y, a)) colliders.push({ ...bounds(s), obb: s, free: true });
-  // (el pozo: lo bajo, la losa y el brocal; el tejadillo vuela por encima de la cabeza y no quita sitio a la casilla de al
-  // lado, que se puede cercar o labrar pegada)
+  // (the well: the low part, the slab and the rim; the little roof hangs over one's head and takes no room from the
+  // tile next to it, which can be fenced or tilled right against it)
   else if (wellSpec(id)) { const s = placeBoxes([hull(local.filter(l => l[1] < wellSpec(id).low))], x, y, a)[0]; colliders.push({ ...bounds(s), obb: s, free: true }); }
   else if (id === 'wedding_arch') archPosts(x, y, a, colliders);
   else if (id === 'plaza_fountain') colliders.push({ x, y, r: FOUNT_R, free: true });
@@ -410,8 +414,10 @@ function heightOf(name) {
   for (const b of L) h = Math.max(h, b[4]);
   return h > 0 ? h : undefined;
 }
-// Lo de una versión más nueva del juego (un id que este no conoce): una caja con «?» donde se puso, que choca y no deja
-// poner nada encima, pero no se usa ni se recoge (en los datos del trozo sigue tal cual: ver knownItem en items.js)
+// Something from a newer version of the game (an id this one does not know): a box with «?» where it was put, which
+// collides and lets
+// nothing be put on it, but cannot be used or picked up (in the chunk's data it stays as it is: see knownItem in
+// items.js)
 function unknownObject(o, id, pos, { colliders, solids }) {
   const [x, y, a] = pos || [o.x, o.y, ((parsePlaced(o.raw)[1] || 0) % 4) * Math.PI / 2];
   Object.assign(o, { x, y, yaw: a, placed: undefined, unknown: id, model: 'unknown' });
@@ -425,15 +431,15 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
   o.x += sx; o.y += sy;
   o.rot = rot; o.yaw = (rot % 4) * Math.PI / 2; o.glow = GLOW[id];
   if (LIGHT[id] && !o.off) { const [lx, ly, lz, lr] = LIGHT[id]; lights.push({ x: o.x + lx, y: o.y + ly, z: lz, r: lr }); }
-  if (ITEMS[id].place === 'flat' || ITEMS[id].place === 'rug') return true;   // (la alfombra de antes, de una casilla)
-  if (LONG[id]) {   // varias casillas: la suya y las de los pies (y, la cama doble, las de al lado)
+  if (ITEMS[id].place === 'flat' || ITEMS[id].place === 'rug') return true;   // (the old one-tile rug)
+  if (LONG[id]) {   // several tiles: its own and those at its foot (and, the double bed, those beside them)
     const ts = [[tx, ty], ...extraTiles(id, tx, ty, rot)], xs = ts.map(t => t[0]), ys = ts.map(t => t[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
     o.fx = [x0 + sx, x1 + sx]; o.fy = [y0 + sy, y1 + sy];
     if (id === 'wedding_arch') { archPosts(o.x, o.y, o.yaw, colliders); return false; }
     const M = mattressOf(id, o.x, o.y, o.yaw);   // (a bed: its own footprint, which by tiles is never turned, so a plain box)
     colliders.push(M ? { ...bounds(M.foot), mattress: M } : { x0: x0 + 0.06 + sx, y0: y0 + 0.06 + sy, x1: x1 - 0.06 + sx, y1: y1 - 0.06 + sy, tall: heightOf(LONG[id] === 'table' ? `mesa_grande:${x1 - x0}x${y1 - y0}` : id) });
-    // (la mesa grande se dibuja de su tamaño, centrada en lo que ocupa y sin girar)
+    // (the big table is drawn at its size, centred on what it takes up and not turned)
     if (LONG[id] === 'table') Object.assign(o, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, yaw: 0, model: `mesa_grande:${x1 - x0}x${y1 - y0}` });
     return false;
   }
@@ -446,8 +452,8 @@ function itemObject(o, id, rot, colliders, lights, [sx, sy] = [0, 0]) {
   return false;
 }
 
-// Distancia (en casillas, métrica del máximo) de un punto al borde de una región de tejado: así el
-// tejado sube a cuatro aguas desde el alero, con las limas a 45° y la cumbrera en medio
+// Distance (in tiles, max metric) from a point to the edge of a roof region: so the
+// roof rises as a hip roof from the eaves, with the hips at 45° and the ridge in the middle
 function roofDistance(px, py, edges) {
   let best = Infinity;
   for (const e of edges) {
@@ -461,54 +467,60 @@ export class Overworld {
   constructor(seed, deltas = new Map()) {
     this.kind = 'world';
     this.seed = seed;
-    this.clock = 0;               // segundos de juego
-    this.deltas = deltas;         // cambios del jugador por trozo: { removed: {clave: hora}, tilled: {casilla: hora}, placed: {casilla: id}, v }; lo quitado no vuelve
-    this.dirty = new Set();       // trozos con cambios sin guardar
+    this.clock = 0;               // seconds of game time
+    this.deltas = deltas;         // the player's changes per chunk: { removed: {key: time}, tilled: {tile: time}, placed: {tile: id}, v }; what is removed does not come back
+    this.dirty = new Set();       // chunks with unsaved changes
     this.merged = new Map();
-    this.wrapped = new Map();     // (los trozos de más allá de la costura, ya corridos)
+    this.wrapped = new Map();     // (the chunks beyond the seam, already shifted)
     this.village = buildVillage();
     this.gen = new WorldGen(seed);
     this.nilo = new Person({ ...NILO, look: NILO_LOOK, flip: true });
     this.entities = [this.nilo];
     this.bounds = null;
-    this.layers = [];             // otras capas de contenido por trozo (cultivos, lugares…): { add(cx, cy, delta, out), baseAt?(layer, tx, ty) }
-    this.onTouch = null;          // avisa de cada trozo que cambia (para jugar juntos en directo)
-    this.touches = 0;             // sube con cada cambio de cualquier trozo (lo lejano solo se vuelve a mirar entonces)
+    this.layers = [];             // other layers of content per chunk (crops, places…): { add(cx, cy, delta, out), baseAt?(layer, tx, ty) }
+    this.onTouch = null;          // tells of each chunk that changes (for playing together live)
+    this.touches = 0;             // goes up with each change of any chunk (what is far away is only looked at again then)
     this.groundV = 0;             // goes up when a ground layer (dells.js, mesas.js) decides or drops a cell: groundChanged
     this.groundRects = new Float64Array(GROUND_RECTS * 5);   // the last GROUND_RECTS rectangles groundChanged was told of: x0, y0, x1, y1, groundV
     this.planV = 0;               // goes up with each plan drawn, begun or gone (plans.js)
     this.wear = null;             // how what is built has worn (wear.js), in the world being played
     this.onPlanTaken = null;      // told of a plan (its key) whose tile and layer something real takes
-    // (las casas tenían un candelabro por su cuenta, que se apagaba aparte: "c:x,y" en d.off. Ya no lo hay; lo que quede
-    // de entonces se olvida y se guarda así)
+    // (houses had a candelabrum of their own, which was put out separately: "c:x,y" in d.off. It is gone now; whatever
+    // is left
+    // from then is forgotten and saved that way)
     for (const [k, d] of deltas) if (d?.off) for (const o of Object.keys(d.off)) if (o.startsWith('c:')) { delete d.off[o]; this.dirty.add(k); }
     // (a bed left under a piece by a game of before 2026-12-08: ended now, once, as endBeds would have; see healBeds)
     for (const [k, d] of deltas) if (d?.tilled && !k.startsWith('u:') && this.healBeds(d)) this.dirty.add(k);
     { const now = Date.now(); for (const [k, d] of deltas) { const up = liftFires(d, now); if (pruneFires(d, now) || up) this.dirty.add(k); } }   // (fires long out: pruneFires)
-    // Lo cavado: los trozos que tienen algo (clave → su firma; ver digNote) y una cuenta que sube con cada cambio (la vista
-    // rehace con ella los hoyos del suelo). Las alturas de las esquinas, guardadas mientras no cambie nada (ver cornerH)
+    // Digging: the chunks that have some (key → its signature; see digNote) and a count that goes up with each change (the
+    // view
+    // rebuilds the holes in the ground with it). The corner heights, kept while nothing changes (see cornerH)
     this.digChunks = new Map(); this.digV = 0; this.corners = new Map(); this.cornersT = -1;
     for (const [k, d] of deltas) { const sg = !k.startsWith('u:') && digSigOf(d); if (sg) this.digChunks.set(k, sg); }
-    // (el agua de lo cavado: casilla → la de agua de verdad de la que le llega, y lo que ya se ha mirado por trozo; ver reflood)
+    // (the water of what is dug: tile → the real-water tile it comes from, and what has already been checked per chunk; see
+    // reflood)
     this.flood = new Map(); this.floodV = -1; this.floodCand = new Map();
   }
 
-  // ---------- lo cavado con la pala ----------
-  // Como en Minecraft: la pala saca un bloque de tierra de una casilla (el suelo baja DIG_H) y lo suelta en otra (sube). Va
-  // en el trozo (d.dig: casilla → la altura de su suelo, en metros y a escalones de lo construido), así lo ven todos y se
-  // guarda, y no se mueve aunque cambie el allanado de alrededor. La casilla tocada es llana, con paredes de tierra hasta
-  // las de al lado: las dibuja la vista (three/dig3d.js). De la altura natural (digBase) se parte al tocarla por primera
-  // vez; los bloques se cuentan desde ella (digDepth)
-  // La altura de una casilla tocada, o null si está como era. Rápido: sin nada tocado en el mundo, ni mira; si no, solo los
-  // trozos que tienen algo (también los de más allá de la costura, corridos una vuelta)
+  // ---------- digging with the shovel ----------
+  // As in Minecraft: the shovel takes a block of earth out of one tile (the ground goes down DIG_H) and drops it on another
+  // (it goes up). It
+  // goes in the chunk (d.dig: tile → the height of its ground, in metres and in steps of what is built), so everyone sees
+  // it and it is
+  // saved, and it does not move even if the levelling around it changes. A touched tile is flat, with earth walls down to
+  // its neighbours: the view draws them (three/dig3d.js). The natural height (digBase) is the start the first time it is
+  // touched; blocks are counted from it (digDepth)
+  // The height of a touched tile, or null if it is as it was. Fast: with nothing touched in the world it does not even
+  // look; otherwise only the
+  // chunks that have something (also the ones beyond the seam, shifted by one turn)
   digH(tx, ty) {
     if (!this.digChunks.size) return null;
     const cx = Math.floor(tx / CHUNK), own = wrapIndex(cx, CHUNK), k = `${own},${Math.floor(ty / CHUNK)}`;
     if (!this.digChunks.has(k)) return null;
     return this.deltas.get(k)?.dig?.[`${tx - (cx - own) * CHUNK},${ty}`] ?? null;
   }
-  // La altura del suelo natural en una esquina (como la malla del suelo: el relieve allanado junto a lo de antes), guardada
-  // hasta que cambie algún trozo (el allanado depende de lo construido)
+  // The height of the natural ground at a corner (as the ground mesh: the relief levelled next to old buildings), kept
+  // until some chunk changes (the levelling depends on what is built)
   cornerH(x, y) {
     if (this.cornersT !== this.touches) { this.corners.clear(); this.cornersT = this.touches; }
     const k = `${x},${y}`;
@@ -543,53 +555,55 @@ export class Overworld {
     }
     return false;
   }
-  // La altura del suelo natural en un punto, sin lo cavado: la de la malla (cada casilla, dos triángulos entre sus esquinas),
-  // y bajo el agua, su fondo (meshH). Así los pies junto a lo cavado van a la misma altura que en el agua (ver entities.js:
-  // de un río se pasa andando a un canal cavado y al revés)
+  // The height of the natural ground at a point, without the digging: the mesh's (each tile, two triangles between its
+  // corners),
+  // and under water, its bottom (meshH). So feet next to dug ground are at the same height as in the water (see entities.js:
+  // one walks from a river into a dug canal and back)
   naturalAt(x, y) {
     const x0 = Math.floor(x), y0 = Math.floor(y), fu = x - x0, fv = y - y0, b = this.meshH(x0 + 1, y0), c = this.meshH(x0, y0 + 1);
     if (fu + fv <= 1) { const a = this.meshH(x0, y0); return a + (b - a) * fu + (c - a) * fv; }
     const d = this.meshH(x0 + 1, y0 + 1); return d + (c - d) * (1 - fu) + (b - d) * (1 - fv);
   }
-  // Una esquina de la malla del suelo: la de cornerH en tierra y el fondo bajo el agua (bedH; cornerH lo deja en 0)
+  // A corner of the ground mesh: cornerH's on land and the bottom under water (bedH; cornerH leaves it at 0)
   meshH(x, y) { const b = this.bedH(x, y); return b < 0 ? b : this.cornerH(x, y); }
-  // La altura natural de una casilla para la pala: la media de sus esquinas, a escalones de LV_STEP
+  // A tile's natural height for the shovel: the mean of its corners, in steps of LV_STEP
   digBase(tx, ty) { return Math.round((this.cornerH(tx, ty) + this.cornerH(tx + 1, ty) + this.cornerH(tx, ty + 1) + this.cornerH(tx + 1, ty + 1)) / 4 / LV_STEP) * LV_STEP; }
-  // Cuántos bloques está una casilla por debajo de su altura natural (por encima, negativo; 0 si está como era)
+  // How many blocks a tile is below its natural height (above it, negative; 0 if it is as it was)
   digDepth(tx, ty) { const h = this.digH(tx, ty); return h === null ? 0 : (this.digBase(tx, ty) - h) / DIG_H; }
-  // El suelo donde se pisa en (x, y): lo construido, lo cavado o el natural (para andar junto a los hoyos: entities.js)
+  // The ground one steps on at (x, y): what is built, what is dug, or the natural one (to walk next to holes:
+  // entities.js)
   surfaceAt(x, y) {
     const L = this.levelAt(x, y);
     if (L !== null) return L;
     return this.digH(Math.floor(x), Math.floor(y)) ?? this.naturalAt(x, y);
   }
-  // ¿Hay algo cavado a r casillas o menos de (x, y)?
+  // Is anything dug within r tiles of (x, y)?
   digNear(x, y, r = 2) {
     if (!this.digChunks.size) return false;
     const tx = Math.floor(x), ty = Math.floor(y);
     for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (this.digH(tx + i, ty + j) !== null) return true;
     return false;
   }
-  // Lo que frena al andar junto a lo cavado: las casillas de alrededor de (x, y) cuyo suelo queda más de step por encima de
-  // los pies (feet). Las naturales solo cuentan desde una casilla cavada (las paredes del hoyo); entre dos naturales, nada
-  // cambia. De cada una, la altura del punto más cercano (en cuesta, la del borde)
+  // What stops one walking next to dug ground: the tiles around (x, y) whose ground is more than step above
+  // the feet (feet). Natural ones only count from a dug tile (the hole's walls); between two natural ones nothing
+  // changes. Of each, the height of its nearest point (on a slope, the edge's)
   digWalls(x, y, feet, step) {
     const tx = Math.floor(x), ty = Math.floor(y), out = [], inPit = this.digH(tx, ty) !== null;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!i && !j) continue;
       const ax = tx + i, ay = ty + j, D = this.digH(ax, ay);
       if (D === null && !inPit) continue;
-      // (lo construido, a su altura: un suelo o una valla junto al hoyo también son pared)
+      // (what is built, at its height: a floor or a fence next to the hole are walls too)
       const h = this.levelAt(ax + 0.5, ay + 0.5) ?? D ?? this.naturalAt(Math.min(ax + 1, Math.max(ax, x)), Math.min(ay + 1, Math.max(ay, y)));
       if (h > feet + step) out.push({ x0: ax, y0: ay, x1: ax + 1, y1: ay + 1 });
     }
     return out;
   }
-  // Lo tocado en un rectángulo de casillas [x0, x1) × [y0, y1): [[tx, ty, altura]] (para la vista)
+  // What is touched in a rectangle of tiles [x0, x1) × [y0, y1): [[tx, ty, height]] (for the view)
   digList(x0, y0, x1, y1) {
     const list = [];
     if (!this.digChunks.size) return list;
-    // (si el rectángulo cae más allá de la costura, los trozos van corridos una vuelta: off)
+    // (if the rectangle falls beyond the seam, the chunks are shifted by one turn: off)
     const mid = Math.floor((x0 + x1) / 2 / CHUNK), off = (mid - wrapIndex(mid, CHUNK)) * CHUNK;
     for (const k of this.digChunks.keys()) {
       const [cx, cy] = k.split(',').map(Number);
@@ -604,7 +618,7 @@ export class Overworld {
     }
     return list;
   }
-  // Al cambiar un trozo (aquí o por la red): si ha cambiado lo cavado, se apunta
+  // When a chunk changes (here or from the network): if its digging changed, it is noted
   digNote(k) {
     if (k.startsWith('u:')) return;
     const sg = digSigOf(this.deltas.get(k)), was = this.digChunks.get(k) || '';
@@ -612,10 +626,10 @@ export class Overworld {
     if (sg) this.digChunks.set(k, sg); else this.digChunks.delete(k);
     this.digV++;
   }
-  // La altura que tendría una casilla al cavar (dn -1) o soltar tierra (dn 1), o null si vuelve a estar como era. Un bloque
-  // más abajo o más arriba de lo que tiene; si una vecina tocada queda a un escalón de lo construido (LV_STEP) o menos, a la
-  // suya: así un hoyo de varias casillas en cuesta tiene el fondo llano (y un montón, la cima). Rellenando un hoyo o
-  // quitando un montón, al llegar a un escalón de su altura natural vuelve a estar como era
+  // The height a tile would have after digging (dn -1) or dropping earth (dn 1), or null if it is back as it was. One block
+  // lower or higher than it is; if a touched neighbour is within a step of what is built (LV_STEP) or less, at its
+  // height: so a hole of several tiles on a slope has a flat bottom (and a mound, a flat top). Filling a hole or
+  // removing a mound, on reaching a step from its natural height it is back as it was
   digNext(tx, ty, dn) {
     const base = this.digBase(tx, ty), cur = this.digH(tx, ty), from = cur ?? base;
     let h = from + dn * DIG_H;
@@ -628,18 +642,20 @@ export class Overworld {
     if (best !== Infinity) h = best;
     return Math.round(h / LV_STEP) * LV_STEP;
   }
-  // ¿Se puede cavar (up: false) o soltar tierra (up: true) en esta casilla? '' si sí; si no, por qué
+  // Can one dig (up: false) or drop earth (up: true) on this tile? '' if so; if not, why
   digWhy(tx, ty, up) {
     const x = tx + 0.5, y = ty + 0.5, k = `${tx},${ty}`;
     if (!inPlanet(x, y)) return tr('why.place.not_there');
     const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js. Somebody else's, never; yours, as your garden)
     if (lot === 'no') return tr('build.why.lot_owned');
-    // En el pueblo: en tu jardín y en la hierba libre sí; no en lo de los vecinos, el camino ni la plaza (townDigWhy), ni
-    // en las casas (la tuya, de suelo a tejado) ni delante de una puerta, que se taparía la entrada. Su suelo es llano, a 0
-    // (sin el relieve ni el agua de fuera: el estanque lo mira townDigWhy); flat: la casilla entera dentro, con sus cuatro
-    // esquinas (las del borde usan el relieve de fuera: cornerH), y siguen las reglas de fuera.
-    // Lo que deja la casilla más cerca de como era (rellenar un hoyo, rebajar un montón) siempre se puede: si luego se puso
-    // una puerta al lado o el sitio pasó a ser de otro (un caminito nuevo), el hoyo no se queda ahí para siempre
+    // In the village: in your garden and on free grass yes; not on the neighbours' land, the road or the square
+    // (townDigWhy), nor
+    // in houses (yours, floor to roof) nor in front of a door, which would block the way in. Its ground is flat, at 0
+    // (without the outside relief or water: townDigWhy checks the pond); flat: the whole tile inside, with its four
+    // corners (those on the edge use the outside relief: cornerH), and the outside rules follow.
+    // Whatever leaves the tile closer to how it was (filling a hole, lowering a mound) is always allowed: if a door was
+    // later put
+    // next to it or the spot became someone else's (a new path), the hole does not stay there forever
     const town = inBounds(x, y), flat = town && inBounds(tx, ty) && inBounds(tx + 1, ty) && inBounds(tx, ty + 1) && inBounds(tx + 1, ty + 1);
     const cur = this.digH(tx, ty), undo = cur !== null && (up ? cur < this.digBase(tx, ty) : cur > this.digBase(tx, ty));
     if (town && !undo) {
@@ -649,27 +665,28 @@ export class Overworld {
       for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (['door', 'gate'].includes(this.pieceAt(nx, ny)?.kind)) return tr('why.place.door');
       if (this.animalDoorOn(tx, ty)) return tr('why.place.door');
     }
-    // (la orilla: una casilla sin cavar casi toda bajo el agua, 3 o 4 esquinas, ya se ve como agua; y en una con alguna
-    // esquina bajo el agua no se apila: el montón se metería en el río, y se harían diques en los ríos y los lagos. Los
-    // canales se cierran soltando tierra en lo cavado, que sí se puede)
+    // (the shore: an undug tile almost all under water, 3 or 4 corners, already looks like water; and on one with any
+    // corner under water nothing is piled: the mound would go into the river, and dams would be built in rivers and
+    // lakes. The
+    // canals are closed by dropping earth into the dug ground, which is allowed)
     const wet = cur === null ? [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]].filter(([i, j]) => this.bedH(i, j) < waterY(i, j)).length : 0;
-    // (la del agua con 2 esquinas o menos bajo ella, junto a la tierra o la hierba: medio talud de tierra, se ve seca por
-    // donde toca la tierra. Ahí sí se cava: muchas veces la casilla de tierra de al lado no comparte ninguna esquina con el agua, y
-    // sin cavar esta el canal no llegaba nunca al río)
+    // (water with 2 corners or fewer under it, next to earth or grass: half an earth bank, it looks dry where
+    // the earth touches. There one can dig: often the earth tile next to it shares no corner with the water, and
+    // without digging this one the canal never reached the river)
     const bank = cur === null && wet < 3 && !up && this.natWater(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => DIG_BIOMES.has(this.gen.biomeAt(x + i, y + j)));
     if (!flat && cur === null && !bank && !DIG_BIOMES.has(this.gen.biomeAt(x, y))) return this.natWater(x, y) ? tr('why.place.water') : tr('why.place.only_soil');
-    // (en el agua de verdad, no; junto a ella, sí: el hoyo se llena de agua, ver reflood. En el agua de lo cavado, también:
-    // se cava más hondo, o se le echa tierra y, si el fondo sale del agua, se seca)
+    // (in real water, no; next to it, yes: the hole fills with water, see reflood. In the water of dug ground too:
+    // one digs deeper, or throws earth in and, if the bottom comes out of the water, it dries)
     if (cur === null && !bank && this.natWater(x, y)) return tr('why.place.water');
     if (wet >= 3 || (up && wet)) return tr('why.place.water');
-    // (al echar tierra junto a una barca amarrada: se quedaría en seco o metida en el montón)
+    // (dropping earth next to a moored boat: it would be left high and dry or buried in the mound)
     if (up && this.boatsNear(x, y, 1.6).length) return tr('why.place.boat');
     const c = [this.cornerH(tx, ty), this.cornerH(tx + 1, ty), this.cornerH(tx, ty + 1), this.cornerH(tx + 1, ty + 1)];
     if (cur === null && Math.max(...c) - Math.min(...c) > DIG_STEEP) return tr('why.place.rock');
     const d = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`);
     if (this.wellAt(x, y)) return tr('why.place.well');
     if (this.towerOf(tx, ty)) return tr('why.watchtower.here');
-    // (la tierra labrada sin nada plantado, sí: la pala la deshace, como al saltar encima; ver digTile)
+    // (tilled earth with nothing planted, yes: the shovel undoes it, as jumping on it does; see digTile)
     const bare = d?.tilled?.[k] !== undefined && !d.crops?.[k] && !d.cover?.[k] && !d.floor?.[k] && !d.placed?.[k] && !d.roof?.[k];
     if ((!bare && (this.builtAt(d, k) || d?.lvl?.[k] !== undefined)) || d?.crops?.[k] || d?.trees?.[k]) return tr('why.place.on_top');
     for (const layer of ['floor', 'placed', 'roof']) if (this.at(layer, tx, ty)) return tr('why.place.on_top');
@@ -678,8 +695,9 @@ export class Overworld {
     if (this.harvestablesNear(x, y).some(o => !o.flower && Math.floor(o.x) === tx && Math.floor(o.y) === ty)) return tr('why.place.on_top');
     const h = this.digNext(tx, ty, up ? 1 : -1), base = this.digBase(tx, ty);
     if (h !== null && (up ? h > base + DIG_UP * DIG_H + 1e-6 : h < base - DIG_DOWN * DIG_H - 1e-6)) return up ? tr('why.place.no_higher') : tr('why.place.no_deeper');
-    // Pegado al pozo: se rellena lo cavado para bajar a hacerlo (y se sube), pero no por encima de su losa, que enterraría el
-    // brocal; y se cava, pero no por debajo de su fondo, hasta donde baja su forro de piedra (se ve desde el hoyo de al lado)
+    // Right next to the well: dug ground is filled to come down to build it (and climb out), but not above its slab, which
+    // would bury the
+    // rim; and one digs, but not below its bottom, as far as its stone lining goes (it shows from the hole next to it)
     if (h !== null) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!(i || j) || !this.wellAt(x + i, y + j)) continue;
       const wk = `${tx + i},${ty + j}`, wd = this.deltas.get(`${wrapIndex(Math.floor((tx + i) / CHUNK), CHUNK)},${Math.floor((ty + j) / CHUNK)}`);
@@ -689,12 +707,12 @@ export class Overworld {
     }
     return '';
   }
-  // Cavar (dn -1) o soltar tierra (dn 1) en una casilla. Se queda sin hierba ni flores (la tierra, desnuda): la hierba vuelve
-  // a salir sola, como lo segado, cuando la casilla vuelve a estar a su altura (today: el día del juego). Devuelve su altura
-  // nueva (null: como era)
+  // Dig (dn -1) or drop earth (dn 1) on a tile. It is left without grass or flowers (bare earth): the grass comes back
+  // on its own, as mown grass does, when the tile is back at its height (today: the game's day). Returns its new
+  // height (null: as it was)
   digTile(tx, ty, dn, today) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), h = this.digNext(tx, ty, dn), d = this.delta(cx, cy, true), k = `${tx},${ty}`;
-    if (d.tilled?.[k] !== undefined) { delete d.tilled[k]; for (const f of [d.wet, d.moist, d.mulch, d.weeds, d.soil, d.cover]) if (f) delete f[k]; this.dropLevel(tx, ty); }   // (lo labrado: se deshace)
+    if (d.tilled?.[k] !== undefined) { delete d.tilled[k]; for (const f of [d.wet, d.moist, d.mulch, d.weeds, d.soil, d.cover]) if (f) delete f[k]; this.dropLevel(tx, ty); }   // (tilled ground: undone)
     if (h !== null) (d.dig ||= {})[k] = h; else if (d.dig) { delete d.dig[k]; if (!Object.keys(d.dig).length) delete d.dig; }
     const m = (d.mown ||= {});
     for (const [q, v] of Object.entries(m)) if (today - v >= GRASS_REGROW) delete m[q];
@@ -703,9 +721,10 @@ export class Overworld {
     this.touchAround(tx, ty);
     return h;
   }
-  // ¿Se entra por aquí a una casa de animales (gallinero, establo, conejera)? Su entrada está delante de la puerta, a
-  // ANIMAL_DOOR de su centro y mirando hacia donde mira (como Animal.spot en ranch.js); las grandes se ponen libres, así
-  // que se miran las de alrededor
+  // Is this the way into an animal house (hen house, stable, rabbit hutch)? Its entrance is in front of the door, at
+  // ANIMAL_DOOR from its centre and facing where it faces (as Animal.spot in ranch.js); the big ones are placed freely,
+  // so
+  // those around are checked
   animalDoorOn(tx, ty) {
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
       const hx = tx + i, hy = ty + j, d = this.deltas.get(`${wrapIndex(Math.floor(hx / CHUNK), CHUNK)},${Math.floor(hy / CHUNK)}`), v = d?.placed?.[`${hx},${hy}`];
@@ -718,7 +737,7 @@ export class Overworld {
     }
     return false;
   }
-  // Deja una casilla como era, sin lo cavado ni lo apilado (al levantar tu casa en el jardín: game.js, layHouse)
+  // Leaves a tile as it was, without digging or piling (when your house goes up in the garden: game.js, layHouse)
   digReset(tx, ty) {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
     if (d?.dig?.[k] === undefined) return false;
@@ -729,9 +748,10 @@ export class Overworld {
     return true;
   }
 
-  // ---------- barcas amarradas ----------
-  // La barca se construye (B) en el agua, junto a la orilla, y se queda amarrada donde se deja al bajar a tierra: van
-  // en el trozo (d.boats: id → [x, y, giro, marca, dueño]), así las ve todo el mundo. Al subir, se quita de aquí y va con quien rema
+  // ---------- moored boats ----------
+  // The boat is built (B) in the water, next to the shore, and stays moored wherever it is left on going ashore: boats go
+  // in the chunk (d.boats: id → [x, y, turn, mark, owner]), so everybody sees them. Boarding, it is taken from here and goes with
+  // whoever rows
   // n: the mark of a big thing left in it (d.boatLoad, barrow.js and carry.js): only that one is this boat's. Its id, back
   // owner: whose it is (who moored it last; none in old saves): the maps show a boat to them and their partner (ui/blips.js).
   // It goes fifth, after the mark (0: no mark), so a game from before reads the rest as always
@@ -756,16 +776,18 @@ export class Overworld {
     return out.sort((a, b) => Math.hypot(dxOf(a.x, x), a.y - y) - Math.hypot(dxOf(b.x, x), b.y - y));
   }
 
-  // ---------- la altura de lo construido ----------
-  // Como los bloques de Minecraft: cada casilla construida tiene su altura (d.lvl, metros), la del suelo de ahí cuando se
-  // puso lo primero, y todo lo de esa casilla se dibuja ahí. Las piezas de construcción (suelos, muros, puertas, vallas,
-  // tejados) van a la altura más alta de las esquinas de la casilla, en escalones, con un cimiento de piedra debajo hasta
-  // el suelo; lo demás (muebles sin suelo, lo labrado), a la del suelo en el centro. Lo construido antes de esto no tiene
-  // altura: va a 0, y el suelo se allana a su alrededor (padK). En el pueblo todo es llano: sin altura, salvo en lo cavado
-  // (lo que se pone en un hoyo de tu jardín va a su fondo, y el pozo apunta su losa para bajar hasta él).
+  // ---------- the height of what is built ----------
+  // As with Minecraft's blocks: each built tile has its height (d.lvl, metres), that of the ground there when the
+  // first thing was put, and everything on that tile is drawn there. Building pieces (floors, walls, doors, fences,
+  // roofs) go at the highest of the tile's corners, in steps, with a stone foundation under them down to
+  // the ground; the rest (furniture with no floor, tilled ground), at the ground's height in the centre. What was built
+  // before this has no
+  // height: it goes at 0, and the ground is levelled around it (padK). In the village everything is flat: no height,
+  // except in dug ground
+  // (what is put in a hole in your garden goes to its bottom, and the well notes its slab to go down to it).
   structAt(d, k) { const v = d?.placed?.[k]; return !!(d && (d.floor?.[k] || d.roof?.[k] || (v && PIECES[parsePlaced(v)[0]]))); }
   builtAt(d, k) { return !!(d && (d.floor?.[k] || d.placed?.[k] || d.roof?.[k] || d.hang?.[k] || d.rug?.[k] || d.tilled?.[k] !== undefined)); }
-  // La altura de lo construido en (x, y), o null si ahí no hay nada construido
+  // The height of what is built at (x, y), or null if nothing is built there
   // (drawn: also that of a porch's tile, for what draws it; else null there, one walks on the ground: openTile)
   levelAt(x, y, drawn = false) {
     const tx = Math.floor(x), ty = Math.floor(y), d = this.deltas.get(`${wrapIndex(Math.floor(tx / CHUNK), CHUNK)},${Math.floor(ty / CHUNK)}`);
@@ -788,20 +810,20 @@ export class Overworld {
   }
   // A bed under a glass roof: its soil stays at the height of its ground, whatever the house round it does
   bedTile(d, k) { return d?.tilled?.[k] !== undefined && d.roof?.[k] === GLASS_ROOF; }
-  groundRaw(x, y) { if (inBounds(x, y)) return 0; const h = Math.max(0, this.gen.topAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (el suelo como se ve: allanado junto a lo de antes)
-  // La altura que tendría id puesto en la casilla (para colocarlo y para la vista previa)
+  groundRaw(x, y) { if (inBounds(x, y)) return 0; const h = Math.max(0, this.gen.topAt(x, y)); return h > 0 ? this.padH(x, y, h) : 0; }   // (the ground as it is seen: levelled next to old buildings)
+  // The height id would have if put on the tile (to place it and for the preview)
   levelFor(tx, ty, id) {
     const W = wellSpec(id);
     if (watchtower(id)) return this.towerGround(tx, ty)[0];
     // (a big well across the village's edge: its slab above the ground outside too, from its corners below)
     if (inBounds(tx + 0.5, ty + 0.5) && !(W?.n > 1)) return W ? 0 : this.digH(tx, ty) ?? 0;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`, have = d?.lvl?.[k];
-    if (have === undefined && this.builtAt(d, k)) return 0;   // (lo de antes)
-    // (el pozo: su losa, por encima de las cuatro esquinas de la casilla, como lo construido; el hoyo queda debajo. The big
+    if (have === undefined && this.builtAt(d, k)) return 0;   // (the old buildings)
+    // (the well: its slab, above the tile's four corners, like what is built; the hole stays underneath. The big
     // one, above the nine corners of its 2 × 2)
     if (W) { let top = -Infinity; for (let j = 0; j <= W.n; j++) for (let i = 0; i <= W.n; i++) top = Math.max(top, this.cornerH(tx + i, ty + j)); return Math.ceil(top / LV_STEP - 0.05) * LV_STEP; }
     const layer = layerOf(id), struct = layer === 'floor' || layer === 'roof' || !!PIECES[id];
-    const D = this.digH(tx, ty);   // (en lo cavado o en la tierra apilada, a su altura: es llano)
+    const D = this.digH(tx, ty);   // (in dug ground or on piled earth, at its height: it is flat)
     if (!struct) return (this.openTile(d, k) ? undefined : have) ?? D ?? this.groundRaw(tx + 0.5, ty + 0.5);
     let L = D ?? Math.ceil(Math.max(this.groundRaw(tx, ty), this.groundRaw(tx + 1, ty), this.groundRaw(tx, ty + 1), this.groundRaw(tx + 1, ty + 1)) / LV_STEP - 0.05) * LV_STEP;
     if (this.openTile(d, k, id) || (layer === 'roof' && d?.tilled?.[k] !== undefined)) {   // (a post, on its own ground; a roof alone, like the roof beside it)
@@ -811,7 +833,7 @@ export class Overworld {
       return (d?.tilled?.[k] !== undefined ? top : have ?? top) ?? L;
     }
     if (have !== undefined) L = Math.max(L, this.openTile(d, k) ? L : have);
-    // (en lo cavado no se junta con lo de al lado, ni lo de al lado con lo cavado: el suelo de un hoyo se queda en su fondo)
+    // (in dug ground it does not join its neighbours, nor they the dug ground: a hole's floor stays at its bottom)
     if (D !== null) return L;
     let join = L;
     for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) {
@@ -821,12 +843,12 @@ export class Overworld {
     }
     return join;
   }
-  // Apunta la altura de una casilla al poner algo; si es de construcción, sube a esa altura las de su casa que estén
-  // algo más bajas (y se rehacen)
+  // Notes a tile's height when something is put on it; if it is a building piece, the tiles of its house that are
+  // a little lower go up to that height (and are rebuilt)
   setLevel(tx, ty, id) {
     if (inBounds(tx + 0.5, ty + 0.5) && this.digH(tx, ty) === null) return;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), k = `${tx},${ty}`;
-    if (d.lvl?.[k] === undefined && this.builtAt(d, k)) return;   // (lo de antes sigue a 0)
+    if (d.lvl?.[k] === undefined && this.builtAt(d, k)) return;   // (old buildings stay at 0)
     if (layerOf(id) === 'roof' && d.tilled?.[k] !== undefined) return;   // (a glass roof over a bed: its soil stays where it is)
     const L = this.levelFor(tx, ty, id);
     (d.lvl ||= {})[k] = L;
@@ -841,14 +863,14 @@ export class Overworld {
         const nk = `${nx},${ny}`;
         if (seen.has(nk)) continue;
         seen.add(nk);
-        if (this.digH(nx, ny) !== null) continue;   // (lo de dentro de un hoyo o encima de un montón se queda a su altura)
+        if (this.digH(nx, ny) !== null) continue;   // (what is inside a hole or on top of a mound stays at its height)
         const nd = this.delta(Math.floor(nx / CHUNK), Math.floor(ny / CHUNK)), Ln = nd?.lvl?.[nk];
         if (Ln === undefined || !this.structAt(nd, nk) || this.openTile(nd, nk) || this.bedTile(nd, nk) || Ln >= L || L - Ln > LV_JOIN) continue;
         nd.lvl[nk] = L; this.touchAround(nx, ny); todo.push([nx, ny]);
       }
     }
   }
-  // Si la casilla se ha quedado vacía, sin altura
+  // If the tile was left empty, no height
   dropLevel(tx, ty) {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
     if (d?.lvl?.[k] !== undefined && !this.builtAt(d, k)) delete d.lvl[k];
@@ -866,17 +888,18 @@ export class Overworld {
   }
   dropWell(tx, ty, id) { for (const [i, j] of wideTiles(id)) { this.dropLevel(tx + i, ty + j); this.touchAround(tx + i, ty + j); } }
 
-  // ---------- el suelo, llano junto a lo construido de antes ----------
-  // El relieve (biomes.js: reliefOf) se allana donde hay algo hecho: lo colocado, los suelos y lo labrado por los
-  // jugadores, los lugares y las aldeas (las capas con pad). Lo construido se dibuja a ras de 0, así que el suelo baja a
-  // 0 a su alrededor y vuelve a su altura en PAD_R casillas. padK: de 0 (llano) a 1 (el relieve entero)
+  // ---------- the ground, flat next to old buildings ----------
+  // The relief (biomes.js: reliefOf) is levelled where something was made: what is placed, the floors and what the
+  // players tilled, the places and the hamlets (the layers with pad). What is built is drawn flush at 0, so the ground
+  // comes down to
+  // 0 around it and goes back to its height in PAD_R tiles. padK: from 0 (flat) to 1 (the whole relief)
   builtTiles(cx, cy) {
     const d = this.deltas.get(`${wrapIndex(cx, CHUNK)},${cy}`);
     if (!d) return NO_TILES;
     const cache = (this.builtCache ||= new Map()), k = `${wrapIndex(cx, CHUNK)},${cy}`, hit = cache.get(k);
     if (hit && hit.v === d.v) return hit.tiles;
     const tiles = [];
-    for (const src of [d.placed, d.floor, d.tilled]) for (const t of Object.keys(src || {})) { const [a, b] = t.split(','); const tx = parseInt(a, 10), ty = parseInt(b, 10); if (Number.isFinite(tx) && Number.isFinite(ty) && d.lvl?.[`${tx},${ty}`] === undefined) tiles.push(tx, ty); }   // (solo lo de antes de las alturas: lo nuevo va a la suya)
+    for (const src of [d.placed, d.floor, d.tilled]) for (const t of Object.keys(src || {})) { const [a, b] = t.split(','); const tx = parseInt(a, 10), ty = parseInt(b, 10); if (Number.isFinite(tx) && Number.isFinite(ty) && d.lvl?.[`${tx},${ty}`] === undefined) tiles.push(tx, ty); }   // (only what came before heights: the new goes at its own)
     cache.set(k, { v: d.v, tiles });
     return tiles;
   }
@@ -897,12 +920,12 @@ export class Overworld {
   // The ground at (x, y) as it is seen, from its own height h (over 0): level round the places that stand at theirs (the
   // layers' padTo), and down to 0 round what stands at 0 (padK)
   padH(x, y, h) { for (const l of this.layers) if (l.padTo) h = l.padTo(x, y, h, padCurve); return h * this.padK(x, y); }
-  // ¿Hay algo que allanar cerca de este rectángulo? (para no mirar casilla a casilla donde no hay nada)
+  // Is there anything to level near this rectangle? (so as not to look tile by tile where there is nothing)
   padNear(x0, y0, x1, y1) {
     for (let cy = Math.floor((y0 - PAD_R) / CHUNK); cy <= Math.floor((y1 + PAD_R) / CHUNK); cy++) for (let cx = Math.floor((x0 - PAD_R) / CHUNK); cx <= Math.floor((x1 + PAD_R) / CHUNK); cx++) if (this.builtTiles(cx, cy).length) return true;
     return this.layers.some(l => l.padNear?.(x0 - PAD_R, y0 - PAD_R, x1 + PAD_R, y1 + PAD_R));
   }
-  // Lo que cambia el allanado en un rectángulo (para rehacer el suelo y lo que va encima): las versiones de sus trozos
+  // What changes the levelling in a rectangle (to rebuild the ground and what goes on it): the versions of its chunks
   padSig(x0, y0, x1, y1) {
     let s = '';
     for (let cy = Math.floor((y0 - PAD_R) / CHUNK); cy <= Math.floor((y1 + PAD_R) / CHUNK); cy++) for (let cx = Math.floor((x0 - PAD_R) / CHUNK); cx <= Math.floor((x1 + PAD_R) / CHUNK); cx++) s += (this.builtTiles(cx, cy).length || '') + ',';
@@ -920,9 +943,9 @@ export class Overworld {
     return d;
   }
   touch(cx, cy) { cx = wrapIndex(cx, CHUNK); const d = this.delta(cx, cy), k = `${cx},${cy}`; d.v++; this.touches++; this.dirty.add(k); this.digNote(k); this.onTouch?.(k); }
-  // Lo que ha puesto el jugador en una capa de una casilla (o undefined)
+  // What the player put on one layer of a tile (or undefined)
   ownAt(layer, tx, ty) { return this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.[layer]?.[`${tx},${ty}`]; }
-  // Lo fijo del pueblo y de las aldeas en una casilla
+  // What is fixed in the village and the hamlets on a tile
   baseAt(layer, tx, ty) {
     if (this.fixedGone(tx, ty, layer)) return undefined;
     const v = this.village.built?.[`${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`]?.[layer]?.[`${tx},${ty}`];
@@ -930,21 +953,22 @@ export class Overworld {
     for (const l of this.layers) { const b = l.baseAt?.(layer, tx, ty); if (b) return b; }
     return undefined;
   }
-  // Las casas del pueblo y de las aldeas vienen puestas, pero se pueden deshacer: lo que se ha quitado se apunta en el
-  // trozo (gone). La capa de objetos, con la casilla sola (las vallas del jardín ya se guardaban así); las demás, con su capa
+  // The houses of the village and the hamlets come placed, but they can be taken apart: what was removed is noted in the
+  // chunk (gone). The objects layer, with the bare tile (the garden fences were already kept that way); the others, with
+  // their layer
   fixedGone(tx, ty, layer = 'placed') { return !!this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.gone?.[goneKey(layer, `${tx},${ty}`)]; }
   yardFenceAt(tx, ty) { return !this.ownAt('placed', tx, ty) && inYard(tx + 0.5, ty + 0.5, 0.6) && parsePlaced(this.baseAt('placed', tx, ty) || '')[0] === 'valla'; }
-  // Lo que hay en una capa de una casilla, sea del jugador o fijo (o undefined)
+  // What there is on one layer of a tile, the player's or fixed (or undefined)
   at(layer, tx, ty) { return this.ownAt(layer, tx, ty) ?? this.baseAt(layer, tx, ty); }
   pieceAt(tx, ty) { const v = this.at('placed', tx, ty); return v && PIECES[parsePlaced(v)[0]]; }
 
   // How worn what a player built in a tile is: 0 as new, 1 weathered, 2 worn (wear.js; what came with the world, always 0)
   // (the storey over an upper floor: its own pieces' wear, 'up:<layer>'; not the ground's under them)
   wearAt(layer, tx, ty) { return this.wear ? this.wear.at(this.isUp ? 'up:' + layer : layer, tx, ty) : 0; }
-  // Contenido de un trozo con los cambios del jugador aplicados
+  // A chunk's content with the player's changes applied
   contentFor(cx, cy) {
     const own = wrapIndex(cx, CHUNK);
-    if (own !== cx) {   // (más allá de la costura: el mismo trozo, una vuelta más allá)
+    if (own !== cx) {   // (beyond the seam: the same chunk, one turn further)
       const src = this.contentFor(own, cy), k = `${cx},${cy}`, w = this.wrapped.get(k);
       if (w?.src === src) return w.data;
       const data = shifted(src, (cx - own) * CHUNK);
@@ -957,31 +981,33 @@ export class Overworld {
     // same frame, a jolt of some 70 ms every 5 s on the Air)
     const key = `${cx},${cy}`, d = this.delta(cx, cy), bucket = Math.floor(this.clock / 5 + (cx * 0.6180339 + cy * 0.4142136) % 1);
     const m = this.merged.get(key);
-    // (al acertar, la clave pasa al final: la caché echa lo que menos se ha usado, no lo primero que entró)
+    // (on a hit, the key moves to the end: the cache drops the least used, not the first that came in)
     if (m && m.v === (d?.v ?? -1) && m.bucket === bucket) { this.merged.delete(key); this.merged.set(key, m); return m.data; }
     const data = this.mergeContent(cx, cy, d, this.gen.content(cx, cy).objects, true);
     this.merged.set(key, { v: d?.v ?? -1, bucket, data });
     if (this.merged.size > 300) this.merged.delete(this.merged.keys().next().value);
     return data;
   }
-  // Lo que hay en un trozo para la sombra de contacto (three/contact3d.js): lo mismo que contentFor, sin las flores y sin
-  // meterlo en ninguna caché. Pide los 400 trozos de alrededor: en la de contentFor echarían a los cercanos (y world3d
-  // rehace las firmas de un trozo cuando cambia su objeto), y en la del generador, a los que usa el resto del juego.
-  // Tampoco usa delta(), que añade campos vacíos a los trozos de las partidas antiguas y engorda el guardado
+  // What a chunk has for the contact shadow (three/contact3d.js): the same as contentFor, without the flowers and without
+  // putting it in any cache. It asks for the 400 chunks around: in contentFor's they would push out the near ones (and
+  // world3d
+  // rebuilds a chunk's signatures when its object changes), and in the generator's, those the rest of the game uses.
+  // Nor does it use delta(), which adds empty fields to the chunks of old games and bloats the save
   colliderShapes(cx, cy) {
     const own = wrapIndex(cx, CHUNK);
     if (own !== cx) return shifted(this.colliderShapes(own, cy), (cx - own) * CHUNK);
     const key = `${cx},${cy}`, d = this.deltas.get(key), m = this.merged.get(key);
-    if (m && m.v === (d?.v ?? -1)) return m.data;   // (si ya lo tiene contentFor, eso: las flores no cuentan)
+    if (m && m.v === (d?.v ?? -1)) return m.data;   // (if contentFor already has it, that: flowers do not count)
     return this.mergeContent(cx, cy, d, this.gen.content(cx, cy, false).objects, false);
   }
-  // Lo natural del generador, menos lo quitado, con lo construido, lo fijo del pueblo y lo de las capas
+  // The generator's nature, minus what was removed, with what is built, what is fixed in the village and the layers'
+  // things
   mergeContent(cx, cy, d, base, flowers) {
     const key = `${cx},${cy}`, objects = [], colliders = [], tilled = [], flats = [], floors = [], lights = [];
     for (const o of base) {
       if (o.flower && !flowers) continue;
-      if (this.layers.some(l => l.hides?.(o))) continue;   // donde hay un lugar especial no crecen árboles
-      if (d?.removed?.[o.key] !== undefined) continue;   // lo talado, picado o segado no vuelve: la casilla queda libre
+      if (this.layers.some(l => l.hides?.(o))) continue;   // no trees grow where there is a special place
+      if (d?.removed?.[o.key] !== undefined) continue;   // what was felled, mined or mown does not come back: the tile is left free
       if (o.flower && !this.flowerHere(o, d)) continue;
       objects.push(o);
       if (o.col) colliders.push(o.col);
@@ -990,8 +1016,8 @@ export class Overworld {
     const out = { objects, colliders, flats, floors, lights, solids: [], roofMemo: new Map() };
     const n0 = colliders.length;
     if (d) this.addBuilt(d, out);
-    // (lo cavado y la tierra apilada: los animales y las criaturas no entran; los jugadores van aparte, por alturas: ver
-    // digWalls. dig: no estorba al colocar nada)
+    // (dug ground and piled earth: animals and creatures do not go in; players are handled apart, by heights: see
+    // digWalls. dig: it is not in the way of placing anything)
     if (d?.dig) for (const t of Object.keys(d.dig)) { const c = t.indexOf(','), tx = +t.slice(0, c), ty = +t.slice(c + 1); colliders.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1, dig: true }); }
     // (las barcas amarradas; load: the big thing left in its bow, if its mark is this boat's: d.boatLoad, carry.js)
     if (d?.boats) for (const [id, b] of Object.entries(d.boats)) if (Array.isArray(b)) { const L = d.boatLoad?.[id], load = Array.isArray(L) && b[3] && L[5] === b[3] && BULKY[L[0]] ? L[0] : undefined; const kind = boatKind(b[5]); objects.push({ boat: true, id, x: b[0], y: b[1], yaw: b[2] || 0, load, kind, fuel: kind === 'motor' ? Math.max(0, +b[6] || 0) : 0, key: `boat:${id}:${b[2] || 0}:${load || ''}${kind ? ':' + kind : ''}` }); }
@@ -1016,8 +1042,8 @@ export class Overworld {
     return { objects, colliders, tilled, flats, floors, lights, solids: out.solids };
   }
 
-  // Una alfombra cabe donde no haya agua, muros, puertas, vallas, tierra labrada ni otra alfombra (y, en el
-  // pueblo, dentro de tu casa)
+  // A rug fits where there is no water, walls, doors, fences, tilled earth or another rug (and, in the
+  // village, inside your house)
   rugFits({ x0, y0, w, h }) {
     for (let ty = y0; ty < y0 + h; ty++) for (let tx = x0; tx < x0 + w; tx++) {
       const x = tx + 0.5, y = ty + 0.5;
@@ -1031,9 +1057,9 @@ export class Overworld {
   // The village says no to building on this tile (townLand), but on a plot of yours (lots.js: lotGate, set by the plots for
   // sale on the world, 'own' | 'no' | null; seen through the upper storey and the plans' overlay too, which inherit it)
   townNo(tx, ty) { return townLand(tx, ty) && this.lotGate?.(tx, ty) !== 'own'; }
-  // ¿Pisa esta casilla alguna alfombra? (las más grandes miden 4: se miran las de alrededor)
+  // Is any rug on this tile? (the biggest are 4 long: those around are checked)
   rugAt(tx, ty) { return !!this.rugAnchor(tx, ty); }
-  // La casilla en la que está guardada la alfombra que pisa esta casilla (o null)
+  // The tile where the rug covering this tile is stored (or null)
   rugAnchor(tx, ty) {
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
       const v = this.at('rug', tx + dx, ty + dy);
@@ -1043,23 +1069,23 @@ export class Overworld {
     }
     return null;
   }
-  // ¿Hay detrás (del lado contrario a su frente) un muro liso donde arrimar el hogar o colgar un cuadro? (en las
-  // ventanas, en el muro de cristal y en el que ya tiene cuadro, no)
+  // Is there behind it (the side opposite its front) a plain wall to set the hearth against or hang a painting? (not on
+  // windows, the glass wall or one that already has a painting)
   wallBehind(tx, ty, rot) {
     const [fx, fy] = front(rot), v = this.at('placed', tx - fx, ty - fy);
     return !!v && PIECES[parsePlaced(v)[0]]?.kind === 'wall' && !/^(ventana|muro_cuadro|glass_wall)/.test(v);
   }
-  // La silla que mira a una mesa (o a una casilla de una mesa grande) se mete debajo
+  // A chair facing a table (or a tile of a big table) is tucked under it
   tuckShift(id, tx, ty, rot) {
     if (id !== 'silla') return null;
     const [fx, fy] = front(rot), x = tx + fx, y = ty + fy, v = this.at('placed', x, y), a = v ? null : this.anchorOf(x, y);
     const table = v ? parsePlaced(v)[0] : a && parsePlaced(this.at('placed', ...a))[0];
     return TABLES.has(table) ? [fx * TUCK, fy * TUCK] : null;
   }
-  // Cuánto se corre lo que se pone: bajo la mesa o arrimado al muro de detrás
+  // How far what is placed moves: under the table or against the wall behind
   shiftFor(id, tx, ty, rot) { return this.tuckShift(id, tx, ty, rot) || this.wallShift(id, tx, ty, rot); }
-  // Lo que tiene espalda (cama, estantería, hogar) se arrima al muro que tenga detrás (el lado contrario a su frente):
-  // los muros son finos y van por el medio de su casilla, así que sin esto quedaría un hueco
+  // What has a back (bed, shelf, hearth) moves against the wall it has behind it (the side opposite its front):
+  // walls are thin and run down the middle of their tile, so without this there would be a gap
   wallShift(id, tx, ty, rot) {
     const back = BACK[id];
     const [fx, fy] = front(rot);
@@ -1068,8 +1094,8 @@ export class Overworld {
     return [fx * d, fy * d];
   }
 
-  // Bajo un muro o una puerta, el suelo solo cubre el lado que tiene suelo al lado (el de dentro de la casa),
-  // así la casa termina en la pared. Devuelve [x0, x1, y0, y1] relativo al centro, o nada si va entero.
+  // Under a wall or a door, the floor only covers the side that has floor next to it (the inside of the house),
+  // so the house ends at the wall. Returns [x0, x1, y0, y1] relative to the centre, or nothing if it goes whole.
   floorClip(tx, ty) {
     const p = this.pieceAt(tx, ty);
     if (p?.kind !== 'wall' && p?.kind !== 'door') return;
@@ -1089,20 +1115,21 @@ export class Overworld {
     if (x1 - x0 < 1 || y1 - y0 < 1) return [x0, x1, y0, y1];
   }
 
-  // Lo construido en un trozo: suelos, muros, puertas, vallas, hogares, tejados, estaciones y muebles.
-  // src: { placed, floor, roof } por casilla. fixed: es del pueblo o de una aldea (viene puesto: lo quitado se apunta en gone).
+  // What is built in a chunk: floors, walls, doors, fences, hearths, roofs, stations and furniture.
+  // src: { placed, floor, roof } per tile. fixed: it belongs to the village or a hamlet (it comes placed: what is removed is
+  // noted in gone).
   addBuilt(src, out, fixed = false) {
     const { objects, colliders, flats, floors, lights } = out;
     const base = (t, layer, id) => {
       const [tx, ty] = t.split(',').map(Number);
       const o = { x: tx + 0.5, y: ty + 0.5, key: `${layer}:${t}`, placed: id, layer, tile: [tx, ty] };
-      if (fixed) { o.fixed = true; if (layer === 'placed' && id === 'valla' && inYard(tx + 0.5, ty + 0.5, 0.6)) o.yard = true; }   // (yard: la valla de tu jardín, que sí se recoge)
+      if (fixed) { o.fixed = true; if (layer === 'placed' && id === 'valla' && inYard(tx + 0.5, ty + 0.5, 0.6)) o.yard = true; }   // (yard: your garden's fence, which can be picked up)
       return o;
     };
-    // Lo fijo no pisa lo que haya puesto el jugador en la misma casilla y capa
+    // What is fixed does not overwrite what the player put on the same tile and layer
     const taken = (layer, t) => { if (!fixed) return false; const [tx, ty] = t.split(',').map(Number); return this.ownAt(layer, tx, ty) || this.fixedGone(tx, ty, layer); };
-    // (lo de una versión más nueva que no se conoce: los objetos, como una caja con «?» (ver unknownObject); los cuadros y
-    // las alfombras, como un tablón con «?»; los suelos y los tejados, como los de madera y los rojos: ver build3d.js)
+    // (things from a newer version that are not known: objects, as a box with «?» (see unknownObject); paintings and
+    // rugs, as a plank with «?»; floors and roofs, as the wooden and the red ones: see build3d.js)
     const known = id => fixed || !!PIECES[id] || !!ITEMS[id];
     for (const [t, id] of Object.entries(src.floor || {})) {
       if (taken('floor', t)) continue;
@@ -1113,25 +1140,26 @@ export class Overworld {
       const [id, rot] = parsePlaced(raw), piece = PIECES[id], o = base(t, 'placed', id), [tx, ty] = o.tile;
       if (!known(id)) { o.raw = raw; unknownObject(o, id, src.pos?.[o.key], out); objects.push(o); continue; }
       if (piece?.kind === 'wall') {
-        // Tabique fino que se une con los muros y puertas de al lado; choca solo con su grosor
+        // A thin wall that joins the walls and doors next to it; it only collides with its thickness
         const joins = (x, y) => ['wall', 'door'].includes(this.pieceAt(x, y)?.kind);
         const mask = (joins(tx + 1, ty) ? 1 : 0) | (joins(tx - 1, ty) ? 2 : 0) | (joins(tx, ty + 1) ? 4 : 0) | (joins(tx, ty - 1) ? 8 : 0);
         o.wallId = id; o.mask = mask;
-        o.wall = true; o.window = id.startsWith('ventana') && !((mask & 3) && (mask & 12));   // (en una esquina o una T no hay hueco: es un muro)
+        o.wall = true; o.window = id.startsWith('ventana') && !((mask & 3) && (mask & 12));   // (in a corner or a T there is no opening: it is a wall)
         for (const [x0, x1, y0, y1] of wallRuns(mask)) colliders.push({ x0: o.x + x0, y0: o.y + y0, x1: o.x + x1, y1: o.y + y1, wall: true });
-        if (o.window && !this.doorClosed(tx, ty)) lights.push({ x: o.x, y: o.y, z: WINDOW_Z, r: 34, window: true });   // (cerrada, no sale luz)
+        if (o.window && !this.doorClosed(tx, ty)) lights.push({ x: o.x, y: o.y, z: WINDOW_Z, r: 34, window: true });   // (shut, no light comes out)
       } else if (piece?.kind === 'door') {
         const solid = (x, y) => { const p = this.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };   // (a pipe through the doorway does not turn it: pipes.js)
         const alongX = solid(tx - 1, ty) || solid(tx + 1, ty) || !(solid(tx, ty - 1) || solid(tx, ty + 1));
         const closed = this.doorClosed(tx, ty);
         o.wall = true; o.door = alongX ? 'x' : 'y';
-        // (shut: la hoja cerrada. La sombra de contacto la ve siempre como las dos jambas: ver world/contact.js)
+        // (shut: the leaf closed. The contact shadow always sees it as its two jambs: see world/contact.js)
         if (closed) colliders.push(alongX ? { x0: tx, y0: ty + 0.38, x1: tx + 1, y1: ty + 0.62, wall: true, shut: true } : { x0: tx + 0.38, y0: ty, x1: tx + 0.62, y1: ty + 1, wall: true, shut: true });
         else if (alongX) colliders.push({ x0: tx, y0: ty + 0.38, x1: tx + 0.14, y1: ty + 0.62, wall: true }, { x0: tx + 0.86, y0: ty + 0.38, x1: tx + 1, y1: ty + 0.62, wall: true });
         else colliders.push({ x0: tx + 0.38, y0: ty, x1: tx + 0.62, y1: ty + 0.14, wall: true }, { x0: tx + 0.38, y0: ty + 0.86, x1: tx + 0.62, y1: ty + 1, wall: true });
       } else if (piece?.kind === 'gate') {
-        // Puerta de valla: va en la línea de las vallas de los lados. Cerrada choca como una valla (a caballo se salta);
-        // abierta solo chocan sus postes
+        // Gate: it goes in line with the fences at its sides. Shut, it collides like a fence (on horseback it is
+        // jumped);
+        // open, only its posts collide
         const f = (x, y) => fenceJoins(this, x, y);
         const alongX = f(tx - 1, ty) || f(tx + 1, ty) || !(f(tx, ty - 1) || f(tx, ty + 1));
         o.door = alongX ? 'x' : 'y'; o.gate = true;
@@ -1167,12 +1195,13 @@ export class Overworld {
         // runs to (pieces.js pipeSides), for aiming at it (build.js pieceBoxes)
         o.pipe = true; o.mask = pipeMask(pipeSides(this, tx, ty));
       } else if (piece?.kind === 'hearth') {
-        // Hogar con chimenea, de espaldas al muro que tenga detrás: da luz y calor; el fuego lo dibuja el juego en la
-        // boca del hogar
+        // A hearth with a chimney, its back to the wall behind it: it gives light and heat; the game draws the fire in
+        // the
+        // hearth's mouth
         const [sx, sy] = this.wallShift(id, tx, ty, rot), [fx, fy] = front(rot), [ux, uy] = SIDE[(rot || 0) % 4];
         o.x += sx; o.y += sy; o.rot = rot;
-        const at = (a, b) => [o.x + ux * a + fx * b, o.y + uy * a + fy * b];   // (a: a lo ancho; b: hacia delante)
-        o.off = this.lightOff(tx, ty);   // (apagado: sin fuego ni luz)
+        const at = (a, b) => [o.x + ux * a + fx * b, o.y + uy * a + fy * b];   // (a: across; b: forward)
+        o.off = this.lightOff(tx, ty);   // (put out: no fire or light)
         o.glow = o.off ? null : GLOW[id]; o.fire = o.off ? null : [...at(0, 0.2), 3, 5]; o.hearth = true;
         if (LIGHT[id] && !o.off) { const [lx, ly, lz, lr] = LIGHT[id], [x, y] = at(lx, ly); lights.push({ x, y, z: lz, r: lr }); }
         const [[ax, ay], [bx, by]] = [at(-0.46, -0.44), at(0.46, 0.32)];
@@ -1189,7 +1218,7 @@ export class Overworld {
         const D = deckOfId(id, tx, ty, rot), R = deckBox(D);
         Object.assign(o, { x: D.x, y: D.y, yaw: D.yaw, rot, free: true, deck: D, model: `${id}:${D.L}`, flatY: true, fx: [R[0], R[2]], fy: [R[1], R[3]] });
         for (const c of deckColliders(D)) colliders.push(Object.assign(c, { free: true }));
-      } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (las casas grandes, aunque se pusieran por casillas antes de crecer, ocupan lo suyo; el pozo puesto con /setblock, sin sitio, va en el centro; the wheelbarrow is always free)
+      } else if (src.pos?.[o.key] || BIG_HOUSE.has(id) || id === CARPORT_ID || wellSpec(id) || id === BARROW.ID || id === CART.ID || HORSE_THINGS.has(id) || FIRE_MODEL[id]) {   // (the big houses, even if placed by tiles before they grew, take up their own room; a well put with /setblock, with no spot, goes in the centre; the wheelbarrow is always free)
         o.off = this.lightOff(tx, ty) || (id === 'bread_oven' && !!this.ovenCold?.(tx, ty)) || (id === 'oil_lamp' && !this.litFire(tx, ty)) || (id === 'lampara' && !fixed && this.lampDark(tx, ty));   // (an oil lamp: alight only while its oil lasts, items.js)   // (a bread oven, hot only while baking: bakery.js)
         // (the wheelbarrow draws what it carries: its big things and, with stacks in it, a heap. Its boxes stay the empty one's)
         if (id === BARROW.ID) { const ids = (src.barrow?.[t]?.l || []).map(e => e?.[0]).filter(i => BULKY[i]), full = !!src.chest?.[t]?.some(Boolean); if (ids.length || full) o.model = barrowKey(ids, full); }
@@ -1200,7 +1229,7 @@ export class Overworld {
         if (STORES[id]) o.model = STORES[id](src, t);
         if (id === 'encimera' && !fixed) o.model = this.counterModel(tx, ty);
         const W = wellSpec(id), half = (W?.n || 1) / 2;
-        if (id === 'pozo') o.model = wellModel(src.lvl?.[t], src.dig?.[t]);   // (hasta el fondo del hoyo)
+        if (id === 'pozo') o.model = wellModel(src.lvl?.[t], src.dig?.[t]);   // (down to the bottom of the hole)
         else if (W) o.model = wellModel(src.lvl?.[t], this.wellBottom(tx, ty, W.n), id);   // (the big one: down to its deepest tile)
         const fire = FIRE_MODEL[id], lit = !!fire && this.litFire(tx, ty), own = src.models?.[o.key];   // (own: how the one of a place is; explore.js)
         if (fire) o.model = own ? (lit ? own.replace(/:(laid|cold)/, ':lit') : own) : fire(lit); else if (own) o.model = own;
@@ -1218,8 +1247,8 @@ export class Overworld {
       }
       objects.push(o);
     }
-    // Los cuadros: colgados del muro de detrás; no chocan (debajo puede haber un mueble)
-    // (lo de una versión más nueva: un tablón con «?» colgado como un cuadro, que se apunta para decir qué es)
+    // Paintings: hung on the wall behind; they do not collide (there may be furniture underneath)
+    // (things from a newer version: a plank with «?» hung like a painting, noted so it can say what it is)
     for (const [t, raw] of Object.entries(src.hang || {})) {
       if (taken('hang', t)) continue;
       const [id, rot] = parsePlaced(raw), o = base(t, 'hang', id), [sx, sy] = this.wallShift(known(id) ? id : 'cuadro_valle', ...o.tile, rot);
@@ -1227,19 +1256,20 @@ export class Overworld {
       if (!known(id)) Object.assign(o, { placed: undefined, unknown: id, model: 'unknown_hang' });
       flats.push(o);
     }
-    // Las alfombras, del tamaño elegido (su "giro") alrededor de su casilla; tampoco chocan (encima van los muebles)
+    // Rugs, at the chosen size (their "turn") around their tile; they do not collide either (furniture goes on them)
     for (const [t, raw] of Object.entries(src.rug || {})) {
       if (taken('rug', t)) continue;
       const [id, k] = parsePlaced(raw), o = base(t, 'rug', id), r = rugRect(...o.tile, k), fp = src.pos?.[o.key];
-      // (lo de una versión más nueva: un tablón plano con «?» en medio de lo que ocupa, que se apunta para decir qué es)
+      // (things from a newer version: a flat plank with «?» in the middle of what it covers, noted so it can say what it
+      // is)
       if (!known(id)) { const [x, y, yaw] = fp || [r.x0 + r.w / 2, r.y0 + r.h / 2, 0]; Object.assign(o, { x, y, yaw, placed: undefined, unknown: id, model: 'unknown_rug', fx: [r.x0, r.x0 + r.w], fy: [r.y0, r.y0 + r.h] }); flats.push(o); continue; }
       Object.assign(o, { x: r.x0 + r.w / 2, y: r.y0 + r.h / 2, rug: r, model: `rug:${id}:${r.w}x${r.h}`, fx: [r.x0, r.x0 + r.w], fy: [r.y0, r.y0 + r.h] });
-      if (fp) { Object.assign(o, { x: fp[0], y: fp[1], yaw: fp[2], free: true, fx: null, fy: null }); o.obb = obb(fp[0], fp[1], r.w / 2 - 0.06, r.h / 2 - 0.06, fp[2]); }   // (libre: donde se puso, girada)
+      if (fp) { Object.assign(o, { x: fp[0], y: fp[1], yaw: fp[2], free: true, fx: null, fy: null }); o.obb = obb(fp[0], fp[1], r.w / 2 - 0.06, r.h / 2 - 0.06, fp[2]); }   // (free: where it was put, turned)
       flats.push(o);
     }
     for (const [t, id] of Object.entries(src.roof || {})) {
       if (taken('roof', t)) continue;
-      const o = base(t, 'roof', known(id) ? id : undefined), [tx, ty] = o.tile;   // (sin placed, lo desconocido: no se apunta)
+      const o = base(t, 'roof', known(id) ? id : undefined), [tx, ty] = o.tile;   // (without placed, the unknown: it is not noted)
       const under = this.at('placed', tx, ty), chimney = !!under && parsePlaced(under)[0] === 'chimenea';
       o.roof = true;
       if (chimney) o.chimneyTop = [o.x, o.y];
@@ -1259,13 +1289,13 @@ export class Overworld {
     }
   }
 
-  // Forma del tejado en una casilla: alturas de sus esquinas y su centro (en niveles) y por qué lados
-  // termina (aleros). Se calcula para toda la región de tejado unida a la casilla (también si sigue en
-  // otro trozo) y se recuerda en memo para no repetirlo casilla a casilla.
+  // A roof's shape on a tile: the heights of its corners and its centre (in levels) and on which sides
+  // it ends (eaves). It is worked out for the whole roof region joined to the tile (also if it goes on into
+  // another chunk) and remembered in memo so as not to repeat it tile by tile.
   roofGeometry(tx, ty, memo) {
     const key = `${tx},${ty}`;
     if (memo.has(key)) return memo.get(key);
-    // Región 4-conexa de casillas con tejado
+    // A 4-connected region of roofed tiles
     const region = new Set([key]), todo = [[tx, ty]], tiles = [];
     while (todo.length && region.size <= ROOF_MAX_TILES) {
       const [x, y] = todo.pop();
@@ -1275,7 +1305,7 @@ export class Overworld {
         if (!region.has(k) && this.roofAt(nx, ny)) { region.add(k); todo.push([nx, ny]); }
       }
     }
-    // Bordes de la región (lados de casilla sin tejado al otro lado), como segmentos [x0, y0, x1, y1]
+    // The region's edges (tile sides with no roof on the other side), as segments [x0, y0, x1, y1]
     const edges = [];
     const has = (x, y) => region.has(`${x},${y}`);
     for (const [x, y] of tiles) {
@@ -1284,7 +1314,7 @@ export class Overworld {
       if (!has(x - 1, y)) edges.push([x, y, x, y + 1]);
       if (!has(x + 1, y)) edges.push([x + 1, y, x + 1, y + 1]);
     }
-    const pitch = roofPitch(this, tiles), gable = roofShape(tiles, has, pitch);   // (las rectangulares van a dos aguas: ver roof.js)
+    const pitch = roofPitch(this, tiles), gable = roofShape(tiles, has, pitch);   // (rectangular ones get a gable roof: see roof.js)
     for (const [x, y] of tiles) {
       const D = gable.gable ? gable.H : (px, py) => roofDistance(px, py, edges) * pitch;
       const h = { nw: D(x, y), ne: D(x + 1, y), se: D(x + 1, y + 1), sw: D(x, y + 1), c: D(x + 0.5, y + 0.5) };
@@ -1294,15 +1324,15 @@ export class Overworld {
     return memo.get(key);
   }
 
-  // Quita un objeto recolectado
+  // Removes a gathered object
   remove(o) {
-    if (o.planted) return o.planted.remove(o);   // árboles plantados por el jugador
+    if (o.planted) return o.planted.remove(o);   // trees planted by the player
     const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK);
     this.delta(cx, cy, true).removed[o.key] = this.clock;
     this.touch(cx, cy);
   }
 
-  // Las flores silvestres salen según la estación (gen.js, flowerShows) y no donde se ha construido, labrado o sembrado
+  // Wild flowers come out by season (gen.js, flowerShows) and not where something was built, tilled or sown
   flowerHere(o, d) {
     if (!flowerShows(o, lookSeason(this.gen.season, o.x, o.y))) return false;
     const tx = Math.floor(o.x), ty = Math.floor(o.y), k = `${tx},${ty}`;
@@ -1310,9 +1340,9 @@ export class Overworld {
     return !this.at('floor', tx, ty) && !this.at('placed', tx, ty) && !this.towerOf(tx, ty);
   }
 
-  // ---------- La hierba de las casillas (gen.grassAt) ----------
-  // ¿Hay hierba en la casilla? La que da el mundo, si ahí no hay nada construido, labrado ni sembrado y no se ha segado
-  // hace menos de GRASS_REGROW días (today: el día del juego)
+  // ---------- the grass of the tiles (gen.grassAt) ----------
+  // Is there grass on the tile? The world's, if nothing is built, tilled or sown there and it was not mown
+  // less than GRASS_REGROW days ago (today: the game's day)
   mownAt(tx, ty, today) { const v = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.mown?.[`${tx},${ty}`]; return v !== undefined && today - v < GRASS_REGROW; }
   grassAt(tx, ty, today) {
     const x = tx + 0.5, y = ty + 0.5;
@@ -1321,16 +1351,17 @@ export class Overworld {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), k = `${tx},${ty}`;
     if (d && (d.tilled[k] !== undefined || d.crops?.[k])) return false;
     if (this.mownAt(tx, ty, today) || this.digH(tx, ty) !== null || this.towerOf(tx, ty) || this.layers.some(l => l.blocks?.(tx, ty))) return false;
-    // (ni en las cuestas donde el suelo es roca, ni en las que no se pintan: la misma cuenta que las matas, nature3d.js)
+    // (nor on slopes where the ground is rock, nor on those not painted: the same sum as the tufts, nature3d.js)
     const g = this.gen, sx = groundSmooth(g, x + 0.5, y, this) - groundSmooth(g, x - 0.5, y, this), sz = groundSmooth(g, x, y + 0.5, this) - groundSmooth(g, x, y - 0.5, this);
     return ihash(tx, ty, g.seed + 24) <= grassKeep(Math.hypot(sx, sz));
   }
-  // ¿Pueden pastar aquí los animales? Toda la hierba (la del pueblo también: los caminos, la plaza, el estanque y las casas
-  // ya no la tienen) menos la de tu jardín, salvo para los que viven en él (yard: su casa está en el jardín). Lo que se
-  // comen queda como segado (mow), para todos
+  // Can animals graze here? All the grass (the village's too: the roads, the square, the pond and the houses
+  // no longer have it) except your garden's, save for those who live in it (yard: their house is in the garden). What they
+  // eat is left as mown (mow), for everyone
   pasture(tx, ty, today, yard = false) { return (yard || !inYard(tx + 0.5, ty + 0.5, 0.5)) && this.grassAt(tx, ty, today); }
-  // Segarla (con la guadaña: ver gather.js) o comérsela un animal: queda segada hasta que vuelve a salir (y lo segado hace
-  // mucho se olvida)
+  // Mowing it (with the scythe: see gather.js) or an animal eating it: it stays mown until it grows back (and what was
+  // mown long
+  // ago is forgotten)
   mow(tx, ty, today) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), m = (this.delta(cx, cy, true).mown ||= {});
     for (const [k, v] of Object.entries(m)) if (today - v >= GRASS_REGROW) delete m[k];
@@ -1338,11 +1369,11 @@ export class Overworld {
     this.touch(cx, cy);
   }
 
-  // ¿Se puede labrar esta casilla? Tierra con hierba, sin nada encima y fuera del camino del pueblo.
+  // Can this tile be tilled? Earth with grass, with nothing on it and off the village road.
   canTill(tx, ty) {
     const x = tx + 0.5, y = ty + 0.5, b = this.gen.biomeAt(x, y);
     if (!inPlanet(x, y)) return false;
-    if (![B.MEADOW, B.FOREST, B.PINES, B.SWAMP].includes(b) || this.water(x, y)) return false;   // (ni en lo cavado que tiene agua)
+    if (![B.MEADOW, B.FOREST, B.PINES, B.SWAMP].includes(b) || this.water(x, y)) return false;   // (nor in dug ground that has water)
     const lot = this.buildAnywhere ? null : this.lotGate?.(tx, ty);   // (a plot bought: lots.js)
     if (lot === 'no' || (inBounds(x, y) && (!isGrass(x, y) || (villageLand(tx, ty) && lot !== 'own')))) return false;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
@@ -1357,34 +1388,34 @@ export class Overworld {
   }
   till(tx, ty) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
-    this.setLevel(tx, ty, 'tierra');   // (lo labrado, a la altura del suelo)
+    this.setLevel(tx, ty, 'tierra');   // (tilled ground, at the ground's height)
     const d = this.delta(cx, cy, true);
     d.tilled[`${tx},${ty}`] = this.clock;
     if (d.weeds) delete d.weeds[`${tx},${ty}`];   // (turned over: no weeds left from before)
     this.touchAround(tx, ty);   // (a tilled neighbour in the next chunk joins it: three/world3d.js, tilledMask)
   }
 
-  // ¿Se puede colocar algo en esta casilla? Tierra firme, libre y sin pisar el camino del pueblo.
-  // Cada capa tiene sus reglas: el suelo va debajo de todo y el tejado necesita un muro o un suelo debajo.
-  // Dentro de tu casa se puede construir aunque sea terreno del pueblo.
+  // Can something be placed on this tile? Firm ground, free and not on the village road.
+  // Each layer has its rules: the floor goes under everything and the roof needs a wall or a floor under it.
+  // Inside your house one can build even if it is village land.
   canPlace(tx, ty, id, player, rot = 0) {
-    if (extraTiles(id, tx, ty, rot).some(t => !this.canPlace(...t, 'silla', player))) return false;   // las otras casillas también tienen que caber
+    if (extraTiles(id, tx, ty, rot).some(t => !this.canPlace(...t, 'silla', player))) return false;   // the other tiles have to fit too
     const x = tx + 0.5, y = ty + 0.5, layer = layerOf(id), k = `${tx},${ty}`;
-    if (!inPlanet(x, y)) return false;   // (en la costura del planeta, desde el otro lado, o más allá de un polo)
+    if (!inPlanet(x, y)) return false;   // (on the planet's seam, from the other side, or beyond a pole)
     if (!this.buildAnywhere && this.lotGate?.(tx, ty) === 'no') return false;   // (somebody else's plot: lots.js)
     if (layer === 'rug') return this.rugFits(rugRect(tx, ty, rot));
     if (this.wellAt(x, y)) return false;   // (nothing on a well: not even a floor, which would cover its mouth and float when it goes)
     if (this.towerOf(tx, ty) || this.deckAt(x, y) !== null) return false;   // (nor on a watchtower's base, nor on a jetty or a bridge)
     if (this.water(x, y)) return false;
-    // (en el pueblo, en la hierba y en las casas; las vallas y sus puertas, además, en todo tu jardín, también en el hueco del camino; en modo admin, donde sea)
+    // (in the village, on grass and in houses; fences and their gates, also anywhere in your garden, the gap in the path too; in admin mode, anywhere)
     if (inBounds(x, y) && ((!isGrass(x, y) && !inOwnHouse(x, y) && !inVillageHouse(x, y)) || this.townNo(tx, ty)) && !this.buildAnywhere && !(['fence', 'gate', 'pipe'].includes(PIECES[id]?.kind) && inYard(x, y, 0.6))) return false;
-    // (en el pueblo, una puerta o una puerta de valla no se pone junto a un hoyo o un montón: delante de una puerta no se
-    // cava, ver digWhy, y la entrada quedaría tapada)
+    // (in the village, a door or a gate is not put next to a hole or a mound: nobody digs in front of a door,
+    // see digWhy, and the way in would be blocked)
     if (['door', 'gate'].includes(PIECES[id]?.kind) && this.holeBeside(tx, ty)) return false;
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (this.at(layer, tx, ty) || (d?.tilled[k] !== undefined && id !== GLASS_ROOF)) return false;   // (a glass roof goes over a bed)
     if (layer === 'placed' && WRECK_ON && d?.rubble?.[k]) return false;   // (rubble there: picked up first, src/wreck.js)
-    if (layer === 'placed' && this.reserved?.has(k) && id !== 'silla' && id !== 'taburete') return false;   // (el sitio de alguien de la taberna, aunque ahora no esté)
+    if (layer === 'placed' && this.reserved?.has(k) && id !== 'silla' && id !== 'taburete') return false;   // (the seat of someone from the tavern, even if they are not there now)
     if (layer === 'floor') return true;
     // (a roof goes where something holds it, floors do not: structure.js. Creative, anywhere)
     if (layer === 'roof' && this.underCanopy(tx, ty)) return false;
@@ -1394,18 +1425,18 @@ export class Overworld {
     // (a pipe is walked over and bumps into nothing: on any free tile, the player's own too, but not under the foot of a tub or
     // a bed laid by tiles; pipes.js)
     if (PIECES[id]?.kind === 'pipe') return !this.anchorOf(tx, ty);
-    if ((id === 'candelabro' || id === 'chimenea' || layer === 'hang') && !this.roofAt(tx, ty)) return false;   // (dentro de casa: el candelabro se cuelga del techo)
+    if ((id === 'candelabro' || id === 'chimenea' || layer === 'hang') && !this.roofAt(tx, ty)) return false;   // (indoors: the candelabrum hangs from the ceiling)
     if ((id === 'chimenea' || layer === 'hang') && !this.wallBehind(tx, ty, rot)) return false;
     if (layer === 'hang' || ITEMS[id]?.place === 'flat') return true;
     if (player && Math.abs(player.x - x) < 0.8 && Math.abs(player.y - y) < 0.8) return false;   // no encerrarse
     return !this.collidersNear(x, y).some(c => clashes(c, x, y, 0.4));
   }
-  // ¿Hay lo cavado o apilado junto a esta casilla del pueblo? (ahí no va una puerta: canPlace)
+  // Is there dug or piled ground next to this village tile? (no door goes there: canPlace)
   holeBeside(tx, ty) { return inBounds(tx + 0.5, ty + 0.5) && this.digChunks.size > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => this.digH(tx + i, ty + j) !== null); }
   place(tx, ty, id, rot = 0) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), layer = layerOf(id), d = this.delta(cx, cy, true);
     this.endBeds(tx, ty, id, rot);
-    this.setLevel(tx, ty, id);   // (antes de ponerlo: lo de antes en la casilla, sin altura, se distingue así)
+    this.setLevel(tx, ty, id);   // (before putting it: what was on the tile before, with no height, is told apart this way)
     (d[layer] ||= {})[`${tx},${ty}`] = rot ? `${id}@${rot}` : id;
     this.wear?.put(d, layer, `${tx},${ty}`, id);   // (as new: wear.js)
     if (layer === 'roof') this.roofNote(d, `${tx},${ty}`);
@@ -1414,8 +1445,8 @@ export class Overworld {
     if (layer === 'placed' && d.broke) delete d.broke[`${tx},${ty}`];   // (a mark another game left: src/wreck.js)
     this.planGone(d, layer, tx, ty);
     if (deckSpec(id)) this.setDeck(id, tx, ty, rot);
-    if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[`${tx},${ty}`] = true;   // (la puerta de valla empieza cerrada: el cercado ya guarda)
-    if (CHESTS[id]) (d.chest ||= {})[`${tx},${ty}`] = Array(CHESTS[id][0]).fill(null);   // (la mochila en el suelo es como un cofre; el armario, para la ropa)
+    if (PIECES[id]?.kind === 'gate') (d.closed ||= {})[`${tx},${ty}`] = true;   // (the gate starts shut: the pen already keeps animals in)
+    if (CHESTS[id]) (d.chest ||= {})[`${tx},${ty}`] = Array(CHESTS[id][0]).fill(null);   // (the backpack on the ground is like a chest; the wardrobe, for clothes)
     // (a wheelbarrow gets its id once, here: it keeps it while pushed and parked again, and the host arbitrates by it; barrow.js)
     if (id === BARROW.ID || id === CART.ID) (d.barrow ||= {})[`${tx},${ty}`] = { id: randomId(), l: [] };
     this.touchAround(tx, ty);
@@ -1535,7 +1566,7 @@ export class Overworld {
     if (d.paint?.[k] !== undefined && !(id && paintable(id))) delete d.paint[k];
     if (d.trim?.[k] !== undefined && !(id && trimmable(id))) delete d.trim[k];
   }
-  // Quita algo de una casilla: lo que puso alguien o, con o.fixed, lo que venía puesto (se apunta que ya no está)
+  // Removes something from a tile: what someone put or, with o.fixed, what came placed (it is noted that it is gone)
   unplace(o) {
     const [tx, ty] = o.tile, layer = o.layer || 'placed', k = `${tx},${ty}`;
     if (o.fixed) {
@@ -1567,8 +1598,8 @@ export class Overworld {
     this.touchAround(tx, ty);
     return true;
   }
-  // Lo que hacen /setblock y /fill: poner una pieza en su capa (sin mirar si cabe, como en Minecraft) o, con 'air',
-  // quitar todo lo que haya en la casilla, también lo que venía puesto
+  // What /setblock and /fill do: put a piece on its layer (without checking it fits, as in Minecraft) or, with 'air',
+  // remove everything on the tile, what came placed too
   setTile(tx, ty, id) {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), k = `${tx},${ty}`, was = d.placed?.[k];
     if (id === 'air') {
@@ -1585,7 +1616,7 @@ export class Overworld {
       if (was && layer === 'placed') { this.dropWell(tx, ty, parsePlaced(was)[0]); this.dropDeck(tx, ty, was); }   // (a big well replaced: before the new one sets its own heights)
       this.endBeds(tx, ty, id);
       this.setLevel(tx, ty, id);
-      if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;   // (lo que venía puesto ya no está: al quitar esto no vuelve)
+      if (this.baseAt(layer, tx, ty)) (d.gone ||= {})[goneKey(layer, k)] = true;   // (what came placed is gone: removing this does not bring it back)
       (d[layer] ||= {})[k] = id;
       this.wear?.put(d, layer, k, id);
       if (layer === 'roof') this.roofNote(d, k);
@@ -1611,7 +1642,7 @@ export class Overworld {
   // The rubble of a tile (its record) or undefined
   rubbleAt(tx, ty) { return WRECK_ON ? this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.rubble?.[`${tx},${ty}`] : undefined; }
   setRubble(tx, ty, rec) { return this.setTileField('rubble', tx, ty, rec || null); }
-  // Puertas: abiertas salvo que se hayan cerrado (se guarda en el trozo, también las del pueblo y las aldeas)
+  // Doors: open unless they were shut (kept in the chunk, the village's and the hamlets' too)
   doorClosed(tx, ty) { return !!this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.closed?.[`${tx},${ty}`]; }
   toggleDoor(tx, ty) {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), k = `${tx},${ty}`;
@@ -1630,8 +1661,8 @@ export class Overworld {
     }
     return !!d.closed[k];
   }
-  // Luces apagadas (lámparas, antorchas, velas, hogares y candelabros): se guarda en el trozo, por su casilla ("x,y"),
-  // como las puertas
+  // Lights put out (lamps, torches, candles, hearths and candelabra): kept in the chunk, by their tile ("x,y"),
+  // like the doors
   lightOff(tx, ty) { return !!this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.off?.[`${tx},${ty}`]; }
   toggleLight(tx, ty) {
     const d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), k = `${tx},${ty}`;
@@ -1640,13 +1671,13 @@ export class Overworld {
     this.touchAround(tx, ty);
     return !d.off[k];
   }
-  // El hogar más cercano (pieza de construcción), o null
+  // The nearest hearth (a building piece), or null
   // (ok: a test of a tile, a phone's «only what is in front», game.js ahead)
   hearthNear(x, y, r = 1.5, ok = null) {
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) < r && this.pieceAt(tx, ty)?.kind === 'hearth' && (!ok || ok(tx, ty))) return [tx, ty];
     return null;
   }
-  // La ventana más cercana a un punto (se abre y se cierra como una puerta: se guarda igual), o null
+  // The window nearest a point (it opens and shuts like a door: kept the same way), or null
   windowNear(x, y, r = 1.3, ok = null) {
     let best = null, bd = r;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
@@ -1655,7 +1686,7 @@ export class Overworld {
     }
     return best;
   }
-  // La puerta más cercana a un punto (a menos de r de su centro), o null
+  // The door nearest a point (closer than r to its centre), or null
   doorNear(x, y, r = 1.5, ok = null) {
     let best = null, bd = r;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
@@ -1664,7 +1695,7 @@ export class Overworld {
     }
     return best;
   }
-  // El modelo de la encimera de una casilla, unida a lo que tenga al lado ('encimera:izquierda:derecha'), o null
+  // The model of a tile's counter, joined to what is next to it ('encimera:left:right'), or null
   counterModel(tx, ty) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), me = `placed:${tx},${ty}`, list = [];
     let self = null;
@@ -1672,7 +1703,7 @@ export class Overworld {
       const d = this.delta(cx + dx, cy + dy);
       for (const [t, raw] of Object.entries(d?.placed || {})) {
         const [id, rot] = parsePlaced(raw), key = `placed:${t}`, p = d.pos?.[key];
-        if (!JOINS.has(id) || p?.[3]) continue;   // (lo puesto agachado va suelto)
+        if (!JOINS.has(id) || p?.[3]) continue;   // (what is placed crouched stays loose)
         const [x, y] = t.split(',').map(Number), [sx, sy] = p ? [0, 0] : this.wallShift(id, x, y, rot);
         const c = p ? { key, id, x: p[0], y: p[1], a: p[2] } : { key, id, x: x + 0.5 + sx, y: y + 0.5 + sy, a: (rot % 4) * Math.PI / 2 };
         list.push(c);
@@ -1683,7 +1714,7 @@ export class Overworld {
     const [l, r] = counterJoins(list.filter(c => Math.hypot(c.x - self.x, c.y - self.y) < 4)).get(self);
     return l || r ? `encimera:${l}:${r}` : null;
   }
-  // Las vallas, las puertas y los tejados miran a sus vecinas: si están en otro trozo, también hay que rehacerlo
+  // Fences, doors and roofs look at their neighbours: if they are in another chunk, it has to be rebuilt too
   touchAround(tx, ty) {
     const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
     this.touch(cx, cy);
@@ -1691,10 +1722,10 @@ export class Overworld {
       const nx = Math.floor(x / CHUNK), ny = Math.floor(y / CHUNK);
       if ((nx !== cx || ny !== cy) && this.delta(nx, ny)) this.touch(nx, ny);
     }
-    // Un tejado cambia la forma de toda su región: que se rehagan los trozos de alrededor
+    // A roof changes the shape of its whole region: the chunks around are rebuilt
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) this.merged.delete(`${cx + dx},${cy + dy}`);
   }
-  // ¿Están aquí los pies de una cama (o de otra cosa de dos casillas)?
+  // Is the foot of a bed (or of another two-tile thing) here?
   footAt(tx, ty) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
@@ -1703,7 +1734,7 @@ export class Overworld {
     }
     return false;
   }
-  // La casilla de lo de varias casillas que ocupa también esta (o null)
+  // The tile of the multi-tile thing that also takes up this one (or null)
   anchorOf(tx, ty) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
@@ -1712,41 +1743,42 @@ export class Overworld {
     }
     return null;
   }
-  chestAt(tx, ty) { const c = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.chest?.[`${tx},${ty}`]; if (c && !c.modern) { for (const [id, n] of modernSlots(c)) c.push({ id, n }); Object.defineProperty(c, 'modern', { value: true, enumerable: false }); } return c; }   // (lo que ya no es un objeto, por sus materiales)
+  chestAt(tx, ty) { const c = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK))?.chest?.[`${tx},${ty}`]; if (c && !c.modern) { for (const [id, n] of modernSlots(c)) c.push({ id, n }); Object.defineProperty(c, 'modern', { value: true, enumerable: false }); } return c; }   // (what is no longer an object, by its materials)
   chestTouched(tx, ty) { const k = `${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`; this.dirty.add(k); this.onTouch?.(k); }
   // A change of a chunk that draws nothing new (a pushed wheelbarrow's record, a request: barrow.js): saved and sent, as
   // chestTouched, without making the chunk again
   note(cx, cy) { cx = wrapIndex(cx, CHUNK); const k = `${cx},${cy}`; this.dirty.add(k); this.onTouch?.(k); }
-  // ¿Está esta casilla bajo un tejado? (para ocultar el tejado cuando el jugador entra en casa)
+  // Is this tile under a roof? (to hide the roof when the player goes indoors)
   roofAt(tx, ty) { return !!this.at('roof', tx, ty); }
   // … of glass? (only what players build is: greenhouse.js)
   glassRoofAt(tx, ty) { return this.ownAt('roof', tx, ty) === GLASS_ROOF; }
-  // Lo colocado cerca de un punto (para usar estaciones y recoger muebles), lo más cercano primero
+  // What is placed near a point (to use stations and pick up furniture), nearest first
   placedNear(x, y, r) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [];
     const dist = o => this.placedDist(o, x, y);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const c = this.contentFor(cx + dx, cy + dy);
-      for (const o of c.objects) if (((o.placed && !PIECES[o.placed]) || o.unknown) && !o.tower) if (dist(o) < r) out.push(o);   // (unknown: lo de una versión más nueva, para decir qué es; a watchtower is climbed, not used: B takes it down)
+      for (const o of c.objects) if (((o.placed && !PIECES[o.placed]) || o.unknown) && !o.tower) if (dist(o) < r) out.push(o);   // (unknown: things from a newer version, to say what they are; a watchtower is climbed, not used: B takes it down)
       for (const o of c.flats) if (dist(o) < r) out.push(o);
     }
     return out.sort((a, b) => dist(a) - dist(b));
   }
-  // Distancia a lo colocado; a lo de varias casillas (la cama), a la más cercana; a lo libre, a su borde (más lo que
-  // hay del borde al centro de algo pequeño)
+  // Distance to what is placed; to multi-tile things (the bed), to the nearest tile; to free things, to their edge
+  // (plus what
+  // there is from the edge to the centre of something small)
   placedDist(o, x, y) {
     if (o.obb) return distTo(o.obb, x, y) + 0.4;
     if (o.fx) return Math.hypot(x - clamp(x, o.fx[0] + 0.5, o.fx[1] - 0.5), y - clamp(y, o.fy[0] + 0.5, o.fy[1] - 0.5));
     return Math.hypot(o.x - x, o.y - y);
   }
 
-  // ---------- colocar libre ----------
-  // Con qué puede chocar lo que se coloca cerca de (x, y): cajas con su altura. wall: un muro o una puerta (también
-  // abierta: no se tapa). Las alfombras, solo con muros, vallas, el hogar y otras alfombras
+  // ---------- free placing ----------
+  // What can what is placed near (x, y) collide with: boxes with their height. wall: a wall or a door (open ones
+  // too: they are not covered). Rugs, only with walls, fences, the hearth and other rugs
   obstaclesNear(x, y, rug, r = 5) {
     const out = [], cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), near = b => Math.abs(b.x - x) < r && Math.abs(b.y - y) < r;
     for (const c of this.collidersNear(x, y)) {
-      // (lo cavado no es un obstáculo: es suelo a su altura, y lo que se pone ahí va a ella: levelFor)
+      // (dug ground is not an obstacle: it is ground at its height, and what is put there goes at it: levelFor)
       if (c.free || c.dig || c.up || (rug && !c.wall && !c.low && !c.piece)) continue;
       const b = c.r !== undefined ? aabb(c.x - c.r * 0.85, c.y - c.r * 0.85, c.x + c.r * 0.85, c.y + c.r * 0.85) : c.rx ? aabb(c.x - c.rx * 0.8, c.y - c.ry * 0.8, c.x + c.rx * 0.8, c.y + c.ry * 0.8) : aabb(c.x0, c.y0, c.x1, c.y1);
       if (near(b)) out.push({ ...b, y0: 0, y1: c.low ? 1 : 3, wall: !!c.wall });
@@ -1759,10 +1791,11 @@ export class Overworld {
     }
     return out;
   }
-  // Cómo quedaría lo que se coloca libre con el centro de lo que ocupa en (px, py) y girado a (k: su tamaño, la
-  // alfombra y la mesa grande): si roza un muro (o le falta poco, estando recto) se arrima; si apenas roza un mueble,
-  // se separa; si lo corta, no cabe (la silla sí entra bajo la mesa, mientras el respaldo no toque el tablero). Devuelve dónde (ox, oy:
-  // el origen del modelo), si cabe (ok) y, si no, por qué (why); anchor: la casilla donde se apunta
+  // How a freely placed thing would sit with the centre of what it covers at (px, py) and turned to (k: its size, the
+  // rug and the big table): if it grazes a wall (or nearly, being straight) it moves against it; if it barely grazes furniture,
+  // it moves away; if it cuts into it, it does not fit (a chair does go under a table, as long as its back does not touch the top).
+  // Returns where (ox, oy:
+  // the model's origin), whether it fits (ok) and, if not, why (why); anchor: the tile where it is noted
   fitFree(id, px, py, a, k = 0, player = null) {
     if (wellSpec(id)) return this.fitWell(px, py, a, player, id);
     if (watchtower(id)) return this.fitTower(px, py, a, player, id);
@@ -1778,14 +1811,14 @@ export class Overworld {
     const obstacles = this.obstaclesNear(px, py, rug), whole = () => placeBoxes([H], ox, oy, a)[0];
     const res = (ok, why) => { const w = whole(); return { ok, why, ox, oy, a, k, model, cx: w.x, cy: w.y, box: w, anchor }; };
     if (!inPlanet(px - 1, py) || !inPlanet(px + 1, py)) return res(false, tr('why.place.seam'));
-    // Arrimar a los muros (y a las esquinas): solo se pega si está casi recto (a menos de 8°)
+    // Moving against walls (and into corners): it only sticks if it is nearly straight (within 8°)
     const q = ((a / (Math.PI / 2)) % 1 + 1) % 1, aligned = q < 0.09 || q > 0.91, walls = joinedWalls(obstacles.filter(w => w.wall));
     for (let pass = 0; pass < 3 && !grid; pass++) for (const w of walls) {
       const m = aligned ? SNAP : 0, b = whole(), hit = sat({ ...b, hx: b.hx + m, hy: b.hy + m }, w);
       if (!hit || hit.depth - m > MAX_PUSH) continue;
       ox += hit.nx * (hit.depth - m); oy += hit.ny * (hit.depth - m);
     }
-    // Separarlo de lo que apenas roce a su misma altura
+    // Moving it off what it barely grazes at the same height
     const cuts = (s, o) => o.y1 > s.y0 + 0.01 && o.y0 < s.y1 - 0.01 && sat(s, o);
     if (!flat && !grid) for (let pass = 0; pass < 4; pass++) {
       let worst = null;
@@ -1793,12 +1826,12 @@ export class Overworld {
       if (!worst || worst.depth > NUDGE) break;
       ox += worst.nx * (worst.depth + 0.004); oy += worst.ny * (worst.depth + 0.004);
     }
-    // ¿Cabe?
+    // Does it fit?
     for (const s of placeBoxes(local, ox, oy, a)) for (const o of obstacles) { const hit = cuts(s, o); if (hit && hit.depth > 0.012) return res(false, o.wall ? tr('why.place.hits_wall') : tr('why.place.hits_thing')); }
     const w = whole(), b = bounds(w);
     if (!rug && !flat && player && hitsCircle(w, player.x, player.y, 0.2)) return res(false, tr('why.place.you'));
     if (!rug && !flat && this.reserved) for (const t of this.reserved) { const [rx, ry] = t.split(',').map(Number); if (hitsCircle(w, rx + 0.5, ry + 0.5, 0.2) && id !== 'silla' && id !== 'taburete') return res(false, tr('why.place.someones')); }
-    // La noria, al revés que lo demás: la rueda (su eje, el origen del modelo) en el agua de un río, con la orilla cerca
+    // The water wheel, unlike the rest: the wheel (its axle, the model's origin) in a river's water, with the bank near
     if (id === 'noria') {
       if (!this.riverAt(ox, oy)) return res(false, tr('why.place.river'));
       if (![...Array(8)].some((_, i) => !this.water(ox + Math.cos(i * Math.PI / 4) * 2.4, oy + Math.sin(i * Math.PI / 4) * 2.4))) return res(false, tr('why.place.bank'));
@@ -1815,7 +1848,7 @@ export class Overworld {
     if (id === 'candelabro' && !this.roofAt(Math.floor(w.x), Math.floor(w.y))) return res(false, tr('why.place.ceiling'));
     const t0 = [Math.floor(w.x), Math.floor(w.y)], tilled = (x, y) => this.delta(Math.floor(x / CHUNK), Math.floor(y / CHUNK))?.tilled[`${x},${y}`] !== undefined;
     if (tilled(...t0)) return res(false, tr('why.place.tilled'));
-    // La casilla donde se apunta: la suya o una de al lado libre (cada casilla guarda una cosa por capa)
+    // The tile where it is noted: its own or a free one next to it (each tile keeps one thing per layer)
     const layer = rug ? 'rug' : 'placed', tiles = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [t0[0] + dx, t0[1] + dy]);
     tiles.sort((p, r) => Math.hypot(p[0] + 0.5 - w.x, p[1] + 0.5 - w.y) - Math.hypot(r[0] + 0.5 - w.x, r[1] + 0.5 - w.y));
     anchor = tiles.find(([x, y]) => !this.at(layer, x, y) && (rug || !this.pieceAt(x, y)) && !tilled(x, y)) || null;
@@ -1843,9 +1876,9 @@ export class Overworld {
     }
     return false;
   }
-  // El pozo no va libre: ocupa justo la casilla apuntada, que tiene que estar cavada con la pala WELL_DOWN bloques o más
-  // (el hoyo es el pozo: su forro de piedra baja hasta el fondo y su losa lo tapa por arriba). Se gira de cuarto en
-  // cuarto (el tejadillo y la manivela), no se arrima a nada y no puede cortar lo de al lado. Lo mismo que fitFree
+  // The well is not free: it takes exactly the tile pointed at, which must be dug with the shovel WELL_DOWN blocks or more
+  // (the hole is the well: its stone lining goes down to the bottom and its slab covers it on top). It turns a quarter at a
+  // time (the little roof and the crank), does not move against anything and cannot cut into what is next to it. The same as fitFree
   // The big well (id big_well) takes, around the pointer, the 2 × 2 with most tiles dug deep enough (all four, to fit;
   // if not, it is the one marked, saying why), the nearest of them; each tile must be free like the small one's. The result also says
   // the height of its slab (lvl) and, for the big one, its 2 × 2 (square: the mark, see three/fx.js)
@@ -1864,7 +1897,7 @@ export class Overworld {
       }
       near.sort((p, q) => q[3] - p[3] || q[4] - p[4] || p[2] - q[2]);
       [tx, ty] = near[0];
-    // (el ratón sobre la pared o el borde de un hoyo hondo y estrecho cae justo en la raya: vale el hoyo de al lado)
+    // (the mouse over the wall or the edge of a deep narrow hole lands right on the line: the hole next to it counts)
     } else if (!deepAt(tx, ty)) {
       const fx = px - tx, fy = py - ty;
       for (const [e, dx, dy] of [[fx < 0.15, -1, 0], [fx > 0.85, 1, 0], [fy < 0.15, 0, -1], [fy > 0.85, 0, 1]]) if (e && deepAt(tx + dx, ty + dy)) { tx += dx; ty += dy; break; }
@@ -2138,35 +2171,35 @@ export class Overworld {
     for (const [i, j] of [[0, 0], ...wellTiles(n)]) { const h = this.digH(tx + i, ty + j); if (h !== null && (low === null || h < low)) low = h; }
     return low;
   }
-  // ¿Hay un pozo en la casilla de (x, y)? (para llenar la regadera: farm.js)
+  // Is there a well on the tile of (x, y)? (to fill the watering can: farm.js)
   wellAt(x, y) { return !!this.wellOf(Math.floor(x), Math.floor(y)); }
-  // ¿Está (x, y) en la boca de un pozo, por donde se cae al agua? (las flechas: archery.js, ground; el hueco de sus cajas en
+  // Is (x, y) in a well's mouth, where things fall into the water? (arrows: archery.js, ground; the gap in its boxes in
   // three/models.js, pozo). How far down its water is, or 0
   wellMouth(x, y) {
     const w = this.wellOf(Math.floor(x), Math.floor(y)), W = w && WELLS[w.id];
     return W && Math.abs(x - w.tx - w.n / 2) < W.mouth && Math.abs(y - w.ty - w.n / 2) < W.mouth ? W.water : 0;
   }
-  // Ponerlo donde ha dicho fitFree (en su casilla, con su sitio y su giro de verdad)
-  // loose: puesto agachado (no se une a lo de al lado)
+  // Puts it where fitFree said (on its tile, with its real spot and turn)
+  // loose: placed crouched (it does not join what is next to it)
   placeFree(id, f, loose = false) {
     const [tx, ty] = f.anchor, layer = layerOf(id), d = this.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK), true), r3 = v => Math.round(v * 1000) / 1000;
     const a = ((f.a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), sized = layer === 'rug' || id === 'mesa_grande';
     (d.pos ||= {})[`${layer}:${tx},${ty}`] = loose ? [r3(f.ox), r3(f.oy), r3(a), 1] : [r3(f.ox), r3(f.oy), r3(a)];
     this.place(tx, ty, id, f.rot ?? (sized ? f.k : Math.round(a / (Math.PI / 2)) % 4));
   }
-  // Un objeto colocado (mueble, estación o pieza) en una casilla, con sus datos, o null
+  // A placed object (furniture, station or piece) on a tile, with its data, or null
   placedObjectAt(tx, ty) {
     const c = this.contentFor(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     return c.objects.concat(c.flats).find(o => o.tile && o.tile[0] === tx && o.tile[1] === ty && o.layer === 'placed') || null;
   }
 
-  // Objetos recolectables cerca de un punto
+  // Gatherable objects near a point
   harvestablesNear(x, y) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK), out = [];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of this.contentFor(cx + dx, cy + dy).objects) if (o.kind) out.push(o);
     return out;
   }
-  // Colisiones cerca de una posición (el pueblo, Nilo y lo del trozo actual y sus vecinos)
+  // Collisions near a position (the village, Nilo and what is in the current chunk and its neighbours)
   // The storey over the upper floors (makeUpper): what is built up there is placed, taken, opened and closed through it
   get upper() { return (this._upper ||= makeUpper(this)); }
   collidersNear(x, y) {
@@ -2174,9 +2207,9 @@ export class Overworld {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const c of this.contentFor(cx + dx, cy + dy).colliders) out.push(c);
     return out;
   }
-  // ¿Se llega de un punto a otro sin un muro o una puerta cerrada por medio? (para no acariciar, hablar ni
-  // recoger nada a través de ellos). low: tampoco una valla ni una puerta de valla cerrada (andando, para los animales;
-  // sus postes, que van en círculo, no cortan: la valla de al lado sí. La que tiene uno debajo, no cuenta)
+  // Can one get from one point to another without a wall or a shut door in between? (so as not to pet, talk to or
+  // pick up anything through them). low: nor a fence or a shut gate (on foot, for animals;
+  // its posts, which go in a circle, do not cut: the fence next to it does. One with something under it does not count)
   reaches(x0, y0, x1, y1, low = false) {
     for (const c of this.collidersNear((x0 + x1) / 2, (y0 + y1) / 2)) {
       if (c.up) continue;   // (what is up on an upper floor: world/storey.js)
@@ -2246,49 +2279,53 @@ export class Overworld {
     this.merged.clear();
     return back;
   }
-  // Rehacer el pueblo (se termina un proyecto)
+  // Rebuild the village (a project is finished)
   rebuildVillage() {
     this.village = buildVillage();
-    this.gen.cache.clear();   // (los arbustos del jardín, que pone el mundo, dependen de dónde va tu casa)
+    this.gen.cache.clear();   // (the garden's bushes, which the world places, depend on where your house goes)
     this.merged.clear();
     this._upper?.merged.clear();
   }
-  // Agua: 'deep' (el mar y los lagos) o 'shallow' (ríos, charcas y la costa, y lo cavado que se ha llenado: ver reflood); lo
-  // hondo de verdad, en waterDepth. En lo cavado manda lo cavado: con agua o seco, aunque la casilla toque el agua de verdad
+  // Water: 'deep' (the sea and lakes) or 'shallow' (rivers, ponds and the coast, and dug ground that has filled: see
+  // reflood); how
+  // deep it really is, in waterDepth. In dug ground the digging rules: wet or dry, even if the tile touches real water
   water(x, y) {
     if (this.digChunks.size) { const f = this.digWater(Math.floor(x), Math.floor(y)); if (f !== null) return f ? 'shallow' : null; }
     return this.natWater(x, y);
   }
-  // El agua de verdad, la del mundo (sin lo cavado): para lo que sale del mundo (los lugares) y para no cavar en ella
+  // The real water, the world's (without the digging): for what comes from the world (the places) and so as not to dig
+  // in it
   natWater(x, y) { return inBounds(x, y) ? null : BIOMES[this.gen.biomeAt(x, y)].water || null; }
 
-  // ---------- el agua de lo cavado ----------
-  // Un hoyo junto al agua se llena: lo cavado con el fondo por debajo del agua (WATER_Y, la misma en todo el mundo) que toca
-  // el agua de verdad (una casilla de al lado, sin cavar, con el agua de su malla en el borde que comparten) o lo cavado que
-  // ya tiene agua. Así un canal de varias casillas se llena entero, un estanque cavado junto a un lago también, y soltando
-  // tierra en una casilla (su fondo sale del agua, o vuelve a estar como era) se cierra. Lo cavado que no llega al agua sigue
-  // seco, y el pozo tiene la suya (no entra en él). No se guarda: sale de lo cavado de los trozos (d.dig, que va por la red),
-  // igual en todos los juegos y en el servidor, y se vuelve a mirar cuando cambia (digV). Solo cuenta lo cavado que queda
-  // por debajo del agua (de cada trozo, guardado mientras no cambie: floodCand), y el agua llega como mucho a FLOOD_REACH
-  // casillas por lo cavado
-  // ¿Tiene agua esta casilla cavada? null si no está cavada; si no, true o false
+  // ---------- the water of dug ground ----------
+  // A hole next to water fills: dug ground with its bottom below the water (WATER_Y, the same everywhere) that touches
+  // real water (an undug tile next to it with its mesh's water on the edge they share) or dug ground that
+  // already has water. So a canal of several tiles fills whole, a pond dug next to a lake too, and dropping
+  // earth on a tile (its bottom comes out of the water, or it is back as it was) closes it. Dug ground that does not reach
+  // the water stays
+  // dry, and the well has its own (water does not go into it). It is not saved: it comes from the chunks' digging (d.dig,
+  // which goes over the network),
+  // the same in every game and on the server, and is looked at again when it changes (digV). Only dug ground that is
+  // below the water counts (per chunk, kept while it does not change: floodCand), and the water reaches at most FLOOD_REACH
+  // tiles through dug ground
+  // Does this dug tile have water? null if it is not dug; otherwise true or false
   digWater(tx, ty) {
     if (this.digH(tx, ty) === null) return null;
     return this.floodAt(tx, ty) !== undefined;
   }
-  // La casilla de agua de verdad de la que le llega el agua a una cavada (su clave: floodSrc), o undefined si está seca
+  // The real-water tile a dug one gets its water from (its key: floodSrc), or undefined if it is dry
   floodAt(tx, ty) {
     if (!this.digChunks.size) return undefined;
     if (this.floodV !== this.digV) this.reflood();
     return this.flood.size ? this.flood.get(fkey(tx, ty)) : undefined;
   }
-  // La casilla de agua de verdad de la que le llega el agua a (x, y), en lo cavado: [x, y] de su centro (la pesca pica lo
-  // de ese agua), o null
+  // The real-water tile (x, y) gets its water from, in dug ground: [x, y] of its centre (fishing catches what
+  // that water has), or null
   floodSrc(x, y) {
     const k = this.floodAt(Math.floor(x), Math.floor(y));
     return k === undefined ? null : [Math.floor(k / PLANET_H) - HALF + 0.5, (k % PLANET_H) + NORTH + 0.5];
   }
-  // Lo inundado en un rectángulo de casillas [x0, x1) × [y0, y1), como [[tx, ty]] (el mapa)
+  // What is flooded in a rectangle of tiles [x0, x1) × [y0, y1), as [[tx, ty]] (the map)
   floodList(x0, y0, x1, y1) {
     const out = [];
     if (!this.digChunks.size) return out;
@@ -2299,9 +2336,9 @@ export class Overworld {
     }
     return out;
   }
-  // ¿Toca el agua de verdad el borde de la casilla (tx, ty) hacia (i, j), con la vecina sin cavar? Su malla tiene agua en ese
-  // borde si alguna de sus dos esquinas está por debajo del agua (bajo el agua, el fondo baja de golpe 27 cm: ver biomes.js,
-  // depthOfWet; así que basta con eso). El estanque del pueblo no cuenta: no es agua del mundo (no se nada en él)
+  // Does real water touch the edge of tile (tx, ty) toward (i, j), with the neighbour undug? Its mesh has water on that
+  // edge if either of its two corners is below the water (under water the bottom drops 27 cm at once: see biomes.js,
+  // depthOfWet; so that is enough). The village pond does not count: it is not the world's water (nobody swims in it)
   wetEdge(tx, ty, i, j) {
     const nx = tx + i, ny = ty + j;
     if (inBounds(nx + 0.5, ny + 0.5) || this.digH(nx, ny) !== null) return false;
@@ -2312,7 +2349,7 @@ export class Overworld {
     this.floodV = this.digV;
     const fl = this.flood, cache = this.floodCand;
     fl.clear();
-    // Lo cavado por debajo del agua, por trozo (sin los pozos): se rehace solo el trozo cuya firma ha cambiado
+    // Dug ground below the water, per chunk (without the wells): only the chunk whose signature changed is redone
     for (const k of cache.keys()) if (!this.digChunks.has(k)) cache.delete(k);
     const cand = new Map();
     for (const [k, sg] of this.digChunks) {
@@ -2335,9 +2372,10 @@ export class Overworld {
     }
     for (const c of cache.values()) for (let i = 0; i < c.cover.length; i += 2) cand.delete(fkey(c.cover[i], c.cover[i + 1]));
     if (!cand.size) return;
-    // Las que tocan el agua de verdad, y desde ellas, por lo cavado, casilla a casilla (lo más cerca primero: cada una sabe de
-    // qué agua le llega): lo que está a FLOOD_REACH pasos o menos, y hasta FLOOD_MAX casillas. Las de partida, en orden de su
-    // clave (no del orden en que llegaron los trozos): así, con el tope, en todos los juegos se llenan las mismas
+    // Those that touch real water and, from them, through dug ground, tile by tile (nearest first: each one knows which
+    // water it comes from): what is FLOOD_REACH steps away or less, and up to FLOOD_MAX tiles. The starting ones in the order
+    // of their
+    // key (not the order the chunks came in): so, with the cap, the same ones fill in every game
     const seeds = [];
     for (const c of cache.values()) for (let i = 0; i < c.list.length; i += 2) {
       const tx = c.list[i], ty = c.list[i + 1];
@@ -2363,9 +2401,9 @@ export class Overworld {
   // frozen over. And the level it floats at there
   boatWater(x, y) { return this.water(x, y) || (this.stillDepth?.(x, y) >= STILL_BOAT ? 'shallow' : null); }
   boatLv(x, y) { const v = this.stillLv?.(x, y); return Number.isFinite(v) ? v : waterY(x, y); }
-  // ¿Cabe aquí la barca? En el agua de lo cavado, el casco entero (BOAT_HULL a cada lado, en 8 direcciones) tiene que caer en
-  // el agua: un canal de 3 casillas de ancho o más (en uno estrecho se metía en las paredes de tierra). En el agua de verdad,
-  // basta con el agua (su orilla baja poco a poco), salvo lo cavado seco de al lado (un montón junto al río)
+  // Does the boat fit here? In the water of dug ground the whole hull (BOAT_HULL on each side, in 8 directions) must fall in
+  // the water: a canal 3 tiles wide or more (in a narrow one it went into the earth walls). In real water
+  // water is enough (its shore goes down little by little), except dry dug ground next to it (a mound by the river)
   boatFits(x, y) {
     if (!this.boatWater(x, y) || this.deckAt(x, y) !== null) return false;   // (nor under a jetty or a bridge)
     // (in a dell's still pond, all of the hull over water deep enough for it, as in a canal: the pond is small)
@@ -2381,15 +2419,16 @@ export class Overworld {
     }
     return true;
   }
-  // ¿Es agua de río (poco profunda y lejos del mar)? (la orilla de un lago o una charca también vale)
+  // Is it river water (shallow and far from the sea)? (the shore of a lake or a pond counts too)
   riverAt(x, y) {
     if (inBounds(x, y) || this.gen.biomeAt(x, y) !== B.SHALLOW) return false;
     for (let r = 2; r <= 8; r += 3) for (let a = 0; a < 6; a++) if (this.gen.biomeAt(x + Math.cos(a) * r, y + Math.sin(a) * r) === B.OCEAN) return false;
     return true;
   }
-  // Lo hondo que es el agua en (x, y), en metros: del agua (WATER_Y) al fondo, el de la malla del suelo (0 en tierra y
-  // sobre lo construido). Con lo que cubre se anda, se nada (ver entities.js) o no se pasa
-  // En lo cavado con agua, del agua a su fondo (llano)
+  // How deep the water is at (x, y), in metres: from the water (WATER_Y) to the bottom, the ground mesh's (0 on land
+  // and
+  // on what is built). By how much it covers, one walks, swims (see entities.js) or cannot pass
+  // In dug ground with water, from the water to its (flat) bottom
   waterDepth(x, y) {
     if (this.digChunks.size) {
       const tx = Math.floor(x), ty = Math.floor(y), D = this.digH(tx, ty);
@@ -2404,18 +2443,19 @@ export class Overworld {
   // …and a dell's still pond's (dells.js stillDepth, put here by it: its own level; frozen over, 0: one is on its ice), for what
   // is ridden, pulled or pushed
   wetDepth(x, y) { return this.waterDepth(x, y) || this.stillDepth?.(x, y) || 0; }
-  // El fondo del agua en una esquina, como la malla del suelo (groundOf, bit a bit: bajo el agua es negativo; groundRaw lo
-  // deja en 0). Las esquinas de tierra de la orilla, con su altura de verdad, para que en el talud los pies no se metan en
-  // él (waterDepth ya recorta a 0 donde el fondo sale del agua). Guardado: no cambia con lo construido
+  // The bottom of the water at a corner, as the ground mesh (groundOf, bit for bit: under water it is negative; groundRaw
+  // leaves it at 0). The shore's land corners, at their real height, so that on the bank feet do not sink into
+  // it (waterDepth already clips to 0 where the bottom comes out of the water). Kept: it does not change with what is
+  // built
   bedH(x, y) {
     const k = `${x},${y}`, m = (this.beds ||= new Map());
     let h = m.get(k);
     if (h === undefined) { h = groundOf(this.gen, x, y); if (m.size > 4000) m.clear(); m.set(k, h); }
     return h;
   }
-  // Por donde no pasan los animales ni los monstruos (no nadan): el agua que ya les cubre las patas, WADE_MAX (lo que
-  // tenían los ríos antes de que se pudiera nadar: hasta ahí se les dibuja bien, ver engine.js groundY). Los jugadores sí
-  // nadan (ver entities.js). Tampoco lo cavado con la pala (los hoyos y los montones: ya chocan con ello al andar, y así no
-  // aparecen dentro al llegar, al bajarse del caballo o al salir de su casa; y un golpe no echa ahí al jugador)
+  // Where animals and monsters do not go (they do not swim): water that already covers their legs, WADE_MAX (what
+  // rivers had before one could swim: up to there they are drawn well, see engine.js groundY). Players do
+  // swim (see entities.js). Nor dug ground (holes and mounds: they already collide with it walking, and so they do not
+  // appear inside on arriving, getting off the horse or leaving their house; and a blow does not knock the player in there)
   blocked(x, y) { return this.waterDepth(x, y) >= WADE_MAX || (this.digChunks.size > 0 && this.digH(Math.floor(x), Math.floor(y)) !== null); }
 }
