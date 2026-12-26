@@ -88,8 +88,8 @@ export class Explore {
     this.plans = new Map();      // what each place of now is laid out like (hamlets.js), by its key
     this.marks2 = {};
     this.traders = new Map();
-    this.aldeas = new Map();     // planos de piezas de las casas de cada aldea
-    this.found = new Set();      // lugares descubiertos (para el mapa y los logros)
+    this.aldeas = new Map();     // piece plans of the houses of each hamlet
+    this.found = new Set();      // places discovered (for the map and the achievements)
     this.oldFound = new Set();   // those of them found when the places were others (a place of now in that chunk is another)
     this.foundAt = {};           // key → the real day it was found
     this.places1 = null;         // what an old world keeps (frozenplaces.js), or null: not known yet (the places of before, meanwhile)
@@ -192,7 +192,7 @@ export class Explore {
   // What there is in this chunk (the same for the same seed and the same list): the place that stays from before, or the
   // site of now. A clearing ({ pad: true }) is the flat ground where ruins were
   entry(cx, cy) {
-    cx = wrapIndex(cx, CHUNK);   // (el trozo, dentro del planeta)
+    cx = wrapIndex(cx, CHUNK);   // (the chunk, within the planet)
     const k = `${cx},${cy}`, hit = this.cache.get(k);
     if (hit !== undefined) return hit;
     let p = null;
@@ -417,8 +417,8 @@ export class Explore {
     }
     return null;
   }
-  aldeaSlots(cx, cy) { return hamletSlots(cx, cy, (x, y) => !!this.world.natWater(x, y)); }   // (la del mundo: los lugares no cambian con lo cavado)
-  // La aldea cuyas casas llegan a este trozo (la del propio trozo o la de uno de al lado)
+  aldeaSlots(cx, cy) { return hamletSlots(cx, cy, (x, y) => !!this.world.natWater(x, y)); }   // (the world's: the places do not change with what is dug)
+  // The hamlet whose houses reach this chunk (that of the chunk itself or of a neighbouring one)
   aldeasAround(cx, cy) {
     const out = [];
     for (const [dx, dy] of [[0, 0], ...AROUND]) { const p = this.poi(cx + dx, cy + dy); if (p?.kind === 'aldea') out.push(p); }
@@ -426,19 +426,19 @@ export class Explore {
   }
   // (of those of before, for which trees keep off the whole of its box)
   oldAldeasAround(x, y, m) { return this.aldeasAround(Math.floor(x / CHUNK), Math.floor(y / CHUNK)).some(p => { if (p.form) return false; const [x0, y0, x1, y1] = this.aldea(p).box; return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; }); }
-  // ¿Cae esta casilla en la zona de una aldea (sus casas y un margen)?
+  // Does this tile fall in a hamlet's area (its houses and a margin)?
   inAldea(x, y, m) {
     return this.aldeasAround(Math.floor(x / CHUNK), Math.floor(y / CHUNK)).some(p => { const [x0, y0, x1, y1] = this.aldea(p).box; return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; });
   }
-  // Lugar cerca de un punto del mundo
+  // Place near a point of the world
   poiNear(x, y, r) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const p = this.poi(cx + dx, cy + dy); if (p && Math.hypot(p.x - x, p.y - y) < r + sizeOf(p)) return p; }
     return null;
   }
-  // ¿Hay un lugar o una aldea que llegue a este rectángulo? (scenes.js ya lo agranda con lo que alcanza el allanado: aquí,
-  // si lo toca lo que ocupa el lugar, su caja o su tamaño, por cada eje para no quedarse corto). Los mismos lugares que
-  // mira padDist, los de los trozos de al lado
+  // Is there a place or a hamlet that reaches this rectangle? (scenes.js already enlarges it with what the levelling
+  // reaches: here, if what the place takes up touches it, its box or its size, per axis so as not to fall short). The same
+  // places padDist looks at, those of the neighbouring chunks
   padNear(x0, y0, x1, y1) {
     for (let cy = Math.floor(y0 / CHUNK) - 1; cy <= Math.floor(y1 / CHUNK) + 1; cy++) for (let cx = Math.floor(x0 / CHUNK) - 1; cx <= Math.floor(x1 / CHUNK) + 1; cx++) {
       const p = this.entry(cx, cy);
@@ -448,7 +448,7 @@ export class Explore {
     }
     return false;
   }
-  // Lo lejos que está (x, y) de un lugar o de las casas de una aldea (para allanar el suelo a 0: ver scenes.js, padK). Only
+  // How far (x, y) is from a place or from the houses of a hamlet (to level the ground to 0: see scenes.js, padK). Only
   // those whose ground is at 0: the hamlets and the places of before
   padDist(x, y) {
     const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
@@ -492,10 +492,10 @@ export class Explore {
   blocks(tx, ty) {
     const p = this.poi(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK));
     if (p?.form && p.kind !== 'aldea') return p.hito === 'puente' ? this.deckAt(tx + 0.5, ty + 0.5) !== null : Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < Math.min(8, sizeOf(p)) + 0.5 || !!this.planOf(p)?.clear.has(tx, ty);
-    return !!p && p.kind !== 'aldea' && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < SIZE[p.kind] + 1;   // (en las aldeas se puede construir: sus casas también se deshacen)
+    return !!p && p.kind !== 'aldea' && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < SIZE[p.kind] + 1;   // (one can build in the hamlets: their houses can also be taken apart)
   }
-  // Las casas de una aldea: dos o tres planos de piezas (como las del pueblo) alrededor de una plaza, donde está
-  // el mercader. Llegan a los trozos de al lado. box: lo que ocupan [x0, y0, x1, y1].
+  // The houses of a hamlet: two or three piece plans (like the village's) around a square, where the
+  // merchant is. They reach the neighbouring chunks. box: what they take up [x0, y0, x1, y1].
   aldea(p) {
     if (p.form) return this.planOf(p);
     let a = this.aldeas.get(p.key);
@@ -546,13 +546,13 @@ export class Explore {
   }
 
   addContent(cx, cy, d, out) {
-    // Las casas de las aldeas que llegan a este trozo; sus ventanas dan luz por sí mismas
+    // The houses of the hamlets that reach this chunk; their windows give light by themselves
     for (const q of this.aldeasAround(cx, cy)) if (!q.form) { const a = this.aldea(q).chunks[`${cx},${cy}`]; if (a) this.world.addBuilt(a, out, true); }
     for (const q of this.formedAround(cx, cy)) this.addFormed(q, cx, cy, d, out);
     const p = this.poi(cx, cy);
     if (!p || p.kind === 'aldea' || (p.form && !SOLID3.has(p.kind))) return;
     const opened = d?.opened?.[p.key];
-    // Todos los lugares ocupan 3×3 casillas enteras alrededor de la suya (el centro es una casilla)
+    // All the places take 3×3 whole tiles around their own (the centre is a tile)
     if (p.kind === 'cueva') {
       out.objects.push({ x: p.x, y: p.y, poi: p, fx: [p.x - 1.5, p.x + 1.5], fy: [p.y - 1.5, p.y + 1.5] });
       out.colliders.push({ x0: p.x - 1.5, y0: p.y - 1.5, x1: p.x + 1.5, y1: p.y + 0.5 });
@@ -564,10 +564,10 @@ export class Explore {
       if (p.lit !== false) out.lights.push({ x: p.x, y: p.y, z: 160, r: 120 });
       return;
     }
-    // Campamento, torre, barco y templo: el sitio y un cofre al lado (menos el templo, que guarda su tesoro dentro)
+    // Camp, tower, ship and temple: the site and a chest beside it (except the temple, which keeps its treasure inside)
     const half = p.kind === 'torre' ? TOWER.R : 1.5;
     out.objects.push({ x: p.x, y: p.y, poi: p, fx: [p.x - half, p.x + half], fy: [p.y - half, p.y + half] });
-    if (p.kind === 'torre') out.colliders.push(...towerColliders(p.x, p.y, { h: p.h, yaw: p.yaw, key: p.key }));   // (se entra y se sube por dentro: ver world/tower.js)
+    if (p.kind === 'torre') out.colliders.push(...towerColliders(p.x, p.y, { h: p.h, yaw: p.yaw, key: p.key }));   // (one goes in and climbs up inside: see world/tower.js)
     else if (p.kind === 'campamento') { out.colliders.push({ x0: p.x - 1.5, y0: p.y - 1.5, x1: p.x + 0.5, y1: p.y + 0.5 }); out.colliders.push({ x: p.x + 1, y: p.y + 1, r: 0.4 }); }
     else out.colliders.push({ x0: p.x - 1.4, y0: p.y - 1.4, x1: p.x + 1.4, y1: p.y + 1.4 });
     if (p.kind === 'campamento') out.lights.push({ x: p.x + 1, y: p.y + 1, z: 6, r: 60 });
@@ -577,7 +577,7 @@ export class Explore {
       out.objects.push({ x: c.x, y: c.y, yaw: c.yaw, up: c.z, treasure: p, tile: [Math.floor(c.x), Math.floor(c.y)], open: !!opened });
       out.colliders.push({ x: c.x, y: c.y, r: 0.35, zmin: c.z - 1 });
     } else if (p.kind !== 'templo') {
-      const at = [Math.floor(p.x) + (p.kind === 'torre' ? 5 : 2), Math.floor(p.y)];   // la casilla de al lado, a la derecha del lugar (de la torre, fuera)
+      const at = [Math.floor(p.x) + (p.kind === 'torre' ? 5 : 2), Math.floor(p.y)];   // the tile beside it, to the right of the place (of the tower, outside)
       out.objects.push({ x: at[0] + 0.5, y: at[1] + 0.5, treasure: p, tile: at, open: !!opened });
       out.colliders.push({ x: at[0] + 0.5, y: at[1] + 0.5, r: 0.35 });
     }
@@ -989,7 +989,7 @@ export class Explore {
     const L = this.planOf(poi), [x, y] = L?.chest || [poi.x, poi.y];
     return this.world.contentFor(Math.floor(x / CHUNK), Math.floor(y / CHUNK)).objects.find(o => o.treasure && o.treasure.key === poi.key) || this.world.contentFor(Math.floor(poi.x / CHUNK), Math.floor(poi.y / CHUNK)).objects.find(o => o.treasure);
   }
-  // Lo que se hace con algo de una cueva o de un templo (o null)
+  // What is done with something in a cave or a temple (or null)
   gridAction(scene, o, p) {
     if (o.mouth) return { text: t('cave.out'), run: () => this.climb(scene, -1) };
     if (o.pit) return this.game.caves?.pitAction(scene, o) || null;
@@ -1009,7 +1009,7 @@ export class Explore {
     }
     return null;
   }
-  // Lo que se puede apuntar con el cursor: la entrada de lo que haya cerca, y lo de dentro
+  // What can be aimed at with the cursor: the entrance of whatever is nearby, and what is inside
   aimables(p, scene, box) {
     const g = this.game, out = [];
     if (scene === this.world) {
@@ -1076,8 +1076,9 @@ export class Explore {
     this.current = poi;
     await g.goTo(sc, sc.entry.x, sc.entry.y);
   }
-  // Las escaleras de mano de una cueva (dir 1, bajar un nivel; -1, subir) y la salida del templo (su nivel es el 1).
-  // (el del faro es climbLighthouse: con el mismo nombre, el de abajo tapaba a este y no se bajaba ni se salía)
+  // The ladders of a cave (dir 1, go down a level; -1, go up) and the temple's exit (its level is 1).
+  // (the lighthouse's is climbLighthouse: with the same name, the one below shadowed this one and one could neither go
+  // down nor get out)
   async climb(scene, dir) {
     const g = this.game;
     if (g.carry?.refuse('cave')) return;
@@ -1093,7 +1094,7 @@ export class Explore {
     hud.toast(t(k === 'mina' ? 'mine.level' : 'cave.level', { title: this.current?.kind === k ? this.title(this.current) : placeKind(k), n: sc.depth }));
   }
 
-  // Botín de los cofres
+  // Chest loot
   loot(table) {
     const g = this.game, r = Math.random, out = [];
     if (table === 'templo') {
@@ -1152,19 +1153,20 @@ export class Explore {
     g.busy = false;
   }
 
-  // ---------- Vehículos ----------
+  // ---------- Vehicles ----------
   target(p, held, def) {
     const g = this.game;
     if (g.scene !== this.world) return null;
     if (def?.vehicle === 'barca') {
-      // (ya no se lleva en la mano: construyéndola con B, dónde se amarra: en el agua, cerca, donde apunta el ratón)
+      // (it is no longer carried in the hand: building it with B, where it is moored: in the water, nearby, where the
+      // mouse points)
       if (!g.build.on) return null;
       const mp = g.mousePoint?.(), pt = mp || [p.x + p.face.x * 1.6, p.y + p.face.y * 1.6];
       // (en un canal cavado, solo si cabe: ver scenes.js, boatFits; in a dell's still pond too, only the rowing one: too small to sail)
       const wet = !!(def.boat ? this.world.water(pt[0], pt[1]) : this.world.boatWater(pt[0], pt[1])), fits = !wet || this.world.boatFits(pt[0], pt[1]), far = Math.hypot(pt[0] - p.x, pt[1] - p.y) > 5, taken = this.world.boatsNear(pt[0], pt[1], 1.8).length > 0;
       return { tile: [Math.floor(pt[0]), Math.floor(pt[1])], moor: [pt[0], pt[1], g.gather.angle || 0, undefined, undefined, def.boat], place: held?.id || 'barca', ok: wet && fits && !far && !taken && !p.boat && !p.aboard, far, why: !wet ? t('place.boat.water') : !fits ? t('place.boat.fits') : taken ? t('place.boat.taken') : '' };
     }
-    if (def?.vehicle === 'caballo' && !p.boat && !p.aboard) return g.ranch.whistle(p);   // (el caballo es un animal de verdad: ver la granja)
+    if (def?.vehicle === 'caballo' && !p.boat && !p.aboard) return g.ranch.whistle(p);   // (the horse is a real animal: see the farm)
     return null;
   }
   // Is the chest c at the height of p? (that of a tower is up on its terrace)
@@ -1188,6 +1190,6 @@ export class Explore {
     await hud.fade(false);
     g.busy = false;
   }
-  // Marcas para el mapa: lugares descubiertos
+  // Marks for the map: places discovered
   markers() { return this.knownPlaces().map(p => ({ x: p.x, y: p.y, kind: p.kind, key: p.key, name: this.title(p), legend: placeKind(p.kind) })); }
 }

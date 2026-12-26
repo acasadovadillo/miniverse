@@ -1,4 +1,4 @@
-// Fabricar: qué recetas conoce el jugador, qué estaciones tiene cerca y hacer las cosas.
+// Crafting: which recipes the player knows, which stations they have nearby and making things.
 import { ITEMS, itemNoun } from './items.js';
 import { t } from './i18n.js';
 import { RECIPES, STATIONS, unlocked } from './recipes.js';
@@ -10,9 +10,9 @@ import { stackPrice } from './economy.js';
 import { plain, grilledVal } from './catch.js';
 import { bakedIn } from './bakery.js';
 
-export const STATION_REACH = 2.4;   // a cuántas casillas puede estar una estación para usarla
+export const STATION_REACH = 2.4;   // how many tiles away a station may be to use it
 const worn = it => !!it && !!ITEMS[it.id]?.dur && it.dur !== undefined && it.dur < ITEMS[it.id].dur;
-// Con qué se repara cada cosa: las herramientas, con hierro; las armaduras y las espadas, con su lingote
+// What each thing is repaired with: the tools, with iron; the armour and the swords, with their ingot
 export function repairMat(id) {
   const def = ITEMS[id];
   if (def.metal) return `lingote_${def.metal}`;
@@ -34,12 +34,12 @@ const torn = it => !!it && !!GARMENTS[it.id] && !GARMENTS[it.id].noTear && (it.t
 export class Crafting {
   constructor(game) {
     this.game = game;
-    this.seen = new Set();      // objetos que se han tenido alguna vez
-    this.taught = new Set();    // recetas que te ha enseñado alguien
-    this.forgot = new Set();    // recetas quitadas con /recipe take
+    this.seen = new Set();      // items that one has had at some point
+    this.taught = new Set();    // recipes someone has taught you
+    this.forgot = new Set();    // recipes removed with /recipe take
     this.known = new Set();     // recetas desbloqueadas
-    this.fresh = new Set();     // desbloqueadas y aún sin mirar
-    this.onNotice = null;       // la pantalla de fabricar, si está abierta, muestra los avisos ella misma
+    this.fresh = new Set();     // unlocked and not looked at yet
+    this.onNotice = null;       // the crafting screen, if it is open, shows the notices itself
   }
   say(text, color) {
     if (this.game.windows?.isOpen('s-craft') && this.onNotice) this.onNotice(text);
@@ -47,15 +47,15 @@ export class Crafting {
   }
 
   reset(save) {
-    // (las partidas guardadas mientras el reloj guardaba su día con el mismo nombre perdieron esta lista: se rehace
-    // con lo que se tiene)
+    // (the games saved while the clock kept its day under the same name lost this list: it is rebuilt
+    // with what one has)
     this.seen = new Set(Array.isArray(save.seen) ? save.seen : this.owned());
     this.taught = new Set(save.taught || []);
     this.forgot = new Set(save.forgot || []);
     this.lessons = { ...(save.lessons || {}) };   // (the day of the last lesson with each neighbour: lessons.js)
     this.known = new Set();
     this.fresh = new Set();
-    // (los planos llegaron después: quien ya podía construir esas cosas, por haber tenido sus materiales, las conserva)
+    // (the plans came later: whoever could already build those things, from having had their materials, keeps them)
     if ((save.planos | 0) < PLANS_V && Array.isArray(save.seen)) {
       for (const s of this.game.inv.slots) if (s) this.seen.add(s.id);
       for (const r of RECIPES) if (r.plan && !PLAN_BORN.has(r.out) && r.ins.every(([id]) => this.seen.has(id))) this.taught.add(r.id);
@@ -63,15 +63,15 @@ export class Crafting {
     this.check(true);
   }
   toSave() { return { seen: [...this.seen], taught: [...this.taught], forgot: [...this.forgot], planos: PLANS_V, lessons: this.lessons || {} }; }
-  // Los planos de las tiendas: ¿se sabe ya construir eso?, y aprenderlo (todas sus recetas) al comprar el suyo
+  // The shops' plans: is it already known how to build that?, and learning it (all its recipes) on buying its plan
   hasPlan(id) { return this.known.has(BUILDABLE[id]?.recipe); }
   learnPlan(id) {
     for (const r of RECIPES) if (r.out === id) { this.forgot.delete(r.id); this.taught.add(r.id); }
     this.check(true);
     this.game.build?.onChange?.();
   }
-  // /recipe give|take: una receta (por lo que se fabrica) o todas (*). Las quitadas no vuelven solas al tener sus
-  // ingredientes; sí al dárselas otra vez. Devuelven cuántas
+  // /recipe give|take: one recipe (by what is crafted) or all (*). The removed ones do not come back by themselves on
+  // having their ingredients; they do on being given again. They return how many
   grant(id) {
     let n = 0;
     for (const r of RECIPES) if (id === '*' || r.out === id) { this.forgot.delete(r.id); if (!this.known.has(r.id)) { this.taught.add(r.id); n += r.variant ? 0 : 1; } }
@@ -83,7 +83,7 @@ export class Crafting {
     for (const r of RECIPES) if (id === '*' || r.out === id) { if (this.known.delete(r.id) && !r.variant) n++; this.taught.delete(r.id); this.forgot.add(r.id); this.fresh.delete(r.id); }
     return n;
   }
-  // Lo que se tiene ahora: en la mochila, puesto, colocado en el mundo y en los cofres
+  // What one has now: in the backpack, worn, placed in the world and in the chests
   owned() {
     const g = this.game, out = new Set(), add = id => { if (ITEMS[id]) out.add(id); };
     for (const s of g.inv?.slots || []) if (s) add(s.id);
@@ -95,13 +95,13 @@ export class Crafting {
     return out;
   }
 
-  // Mira la mochila por si hay objetos nuevos y avisa de las recetas que se desbloquean
+  // Checks the backpack for new items and announces the recipes that are unlocked
   check(silent = false) {
     for (const s of this.game.inv.slots) if (s) this.seen.add(s.id);
     const news = RECIPES.filter(r => !this.known.has(r.id) && !this.forgot.has(r.id) && unlocked(r, this.seen, this.taught));
     for (const r of news) {
       this.known.add(r.id);
-      if (!silent && !r.variant && !r.build) this.fresh.add(r.id);   // (los otros tamaños de una alfombra no cuentan aparte; lo que se construye sale en la barra de construir)
+      if (!silent && !r.variant && !r.build) this.fresh.add(r.id);   // (the other sizes of a rug do not count separately; what is built shows on the build bar)
     }
     const shown = news.filter((r, i) => !r.variant && !(r.group && RECIPES.some(q => q.group === r.group && (news.indexOf(q) >= 0 ? news.indexOf(q) < i : this.known.has(q.id)))));   // (of a group, the first one only)
     if (!silent && shown.length) {
@@ -117,7 +117,7 @@ export class Crafting {
     this.check();
   }
 
-  // Estaciones colocadas al alcance del jugador ({ banco: objeto, ... }); "mano" siempre está
+  // Stations placed within the player's reach ({ banco: object, ... }); "mano" (by hand) is always there
   stationsNear() {
     const g = this.game, p = g.player, out = { mano: true };
     if (!p || p.inside) return out;
@@ -125,7 +125,7 @@ export class Crafting {
     return out;
   }
 
-  // ¿Se puede fabricar ahora? Devuelve el motivo si no.
+  // Can it be crafted now? Returns the reason if not.
   problem(r) {
     const inv = this.game.inv;
     if (!this.known.has(r.id)) return t('craft.unknown');
@@ -137,7 +137,7 @@ export class Crafting {
     if (inv.room(r.out) < r.n && !r.ins.some(([id, n]) => inv.count(id, r.ok || plain) === n)) return t('craft.no_room');
     return null;
   }
-  // Cuántas veces seguidas se podría fabricar con lo que hay
+  // How many times in a row it could be crafted with what there is
   times(r) {
     const inv = this.game.inv;
     if (inv.infinite) return 99;
@@ -147,10 +147,10 @@ export class Crafting {
   // (r: for that recipe, which may not want any of them: r.ok)
   have(id, r = null) { const g = this.game, ok = r?.ok || null; return g.carry ? g.carry.have(id, !!ok, ok) : g.inv.count(id, ok || plain); }
 
-  // ---------- Reparar en el yunque ----------
-  // Lo gastado que se lleva (en las casillas o puesto) y con qué se arregla: cada unidad del material le devuelve
-  // una cuarta parte de lo que aguanta y cuesta un nivel de experiencia, como en el yunque de Minecraft.
-  // [{ where: casilla o hueco, it, mat }]
+  // ---------- Repairing at the anvil ----------
+  // What is worn that one carries (in the slots or worn) and what it is mended with: each unit of the material gives it
+  // back a quarter of what it withstands and costs one experience level, as at Minecraft's anvil.
+  // [{ where: slot or body slot, it, mat }]
   repairable() {
     const inv = this.game.inv, out = [];
     inv.slots.forEach((it, i) => { if (worn(it)) out.push({ where: i, it, mat: repairMat(it.id) }); });
@@ -202,9 +202,9 @@ export class Crafting {
     return null;
   }
 
-  // Juntar en el yunque dos cosas iguales de la mochila, si alguna está gastada: suman lo que aguantan y un poco más, por
-  // 2 niveles. [{ a, b, it, cost }] (a y b: sus
-  // casillas; it: lo que sale; cost: los niveles que cuesta)
+  // Joining at the anvil two equal things from the backpack, if either is worn: they add up what they withstand and a
+  // little more, for 2 levels. [{ a, b, it, cost }] (a and b: their
+  // slots; it: what comes out; cost: the levels it costs)
   combinable() {
     const slots = this.game.inv.slots, out = [], used = new Set();
     slots.forEach((x, a) => {

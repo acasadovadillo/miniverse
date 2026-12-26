@@ -1,7 +1,7 @@
-// Archivos en GitHub a través de su API (funciona desde el navegador). accounts.json va en el repositorio
-// público del juego, junto a la página; las partidas cifradas de cada cuenta van en un repositorio privado
-// aparte. Para escribir hace falta un token: el de admin (Alberto) puede escribir en los dos, y el de
-// guardado de cada cuenta, solo en el privado.
+// Files on GitHub through its API (it works from the browser). accounts.json goes in the game's public
+// repository, next to the page; the encrypted saved games of each account go in a separate private
+// repository. Writing needs a token: the admin's (Alberto) can write in both, and each account's
+// saving token, only in the private one.
 import { toB64 } from './vault.js';
 import { t } from './i18n.js';
 
@@ -10,12 +10,12 @@ export const GAME_REPO = 'miniverse';
 export const DATA_REPO = 'Miniverse-data';
 const API = 'https://api.github.com';
 
-// Cuándo caduca cada token (lo dice GitHub en la cabecera github-authentication-token-expiration de cada respuesta), por
-// token. Hoy la API no deja leerla desde el navegador (no está entre las cabeceras que expone): si algún día lo hace, se
-// usa; mientras, la mira multijugador.py, que no es un navegador (ver token_expiry)
+// When each token expires (GitHub says it in the github-authentication-token-expiration header of each response), per
+// token. Today the API does not let it be read from the browser (it is not among the headers it exposes): if it ever
+// does, it is used; meanwhile, multijugador.py checks it, which is not a browser (see token_expiry)
 const expiries = new Map();
 export const tokenExpiry = token => expiries.get(token) || null;
-// '2026-12-01 09:30:00 UTC' o '2026-12-01 09:30:00 +0100' → milisegundos (NaN si no se entiende)
+// '2026-12-01 09:30:00 UTC' or '2026-12-01 09:30:00 +0100' → milliseconds (NaN if it is not understood)
 export function expiryTime(text) {
   const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d(?::\d\d)?) ?(UTC|Z|[+-]\d\d:?\d\d)?$/.exec(String(text).trim());
   if (!m) return NaN;
@@ -65,22 +65,22 @@ async function call(token, method, path, body) {
   if (Number.isFinite(at)) expiries.set(token, at);
   return res;
 }
-// Un fallo de GitHub, con su motivo (kind): 'expired' (no acepta el token: ¿ha caducado?), 'denied' (no llega a ese
-// repositorio), 'limit' (demasiadas peticiones por ahora), 'offline' (sin conexión; ver call) u 'other'
-// (el límite «secundario» de GitHub, por muchas peticiones seguidas, es un 403 con retry-after aunque queden peticiones)
+// A GitHub failure, with its reason (kind): 'expired' (it does not accept the token: has it expired?), 'denied' (it does
+// not reach that repository), 'limit' (too many requests for now), 'offline' (no connection; see call) or 'other'
+// (GitHub's «secondary» limit, for many requests in a row, is a 403 with retry-after even if requests remain)
 const failure = res => {
   const limited = (res.status === 403 || res.status === 429) && (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after'));
   const kind = res.status === 401 ? 'expired' : limited || res.status === 429 ? 'limit' : res.status === 403 || res.status === 404 ? 'denied' : 'other';
   return Object.assign(new Error(t(`github.error.${kind}`, { status: String(res.status) })), { kind, status: res.status });
 };
 
-// Un archivo: { bytes, sha } o null si no existe. ref: el commit del que se quiere (por omisión, el de ahora)
+// A file: { bytes, sha } or null if it does not exist. ref: the commit it is wanted from (by default, the current one)
 export async function getFile(token, repo, path, ref = null) {
   const res = await call(token, 'GET', `/repos/${OWNER}/${repo}/contents/${encodeURIComponent(path)}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`);
   if (res.status === 404) return null;
   if (!res.ok) throw failure(res);
   const info = await bodyOf(res, 'json');
-  // (los de más de 1 MB no traen el contenido: se pide aparte, tal cual)
+  // (those over 1 MB do not bring the content: it is requested separately, raw)
   if (!info.content && info.size) {
     const raw = await timedFetch(`${API}/repos/${OWNER}/${repo}/git/blobs/${info.sha}`, { headers: { Accept: 'application/vnd.github.raw+json', ...(token && { Authorization: `Bearer ${token}` }) }, cache: 'no-store' }, timeoutFor(info.size)).catch(e => { throw e?.timeout ? e : Object.assign(new Error(t('github.offline')), { kind: 'offline' }); });
     if (!raw.ok) throw failure(raw);
@@ -90,16 +90,16 @@ export async function getFile(token, repo, path, ref = null) {
   return { bytes: Uint8Array.from(bin, c => c.charCodeAt(0)), sha: info.sha };
 }
 
-// Las últimas versiones de un archivo, de la más nueva a la más vieja: [{ commit, at }] (at: cuándo se subió). Cada
-// subida es un commit, así que el historial de git guarda las de antes aunque se sobrescriba
+// The latest versions of a file, from newest to oldest: [{ commit, at }] (at: when it was uploaded). Each
+// upload is a commit, so git's history keeps the earlier ones even if it is overwritten
 export async function fileHistory(token, repo, path, count = 30) {
   const res = await call(token, 'GET', `/repos/${OWNER}/${repo}/commits?path=${encodeURIComponent(path)}&per_page=${count}`);
   if (!res.ok) throw failure(res);
   return (await bodyOf(res, 'json')).map(c => ({ commit: c.sha, at: Date.parse(c.commit?.committer?.date || c.commit?.author?.date || '') || 0 }));
 }
 
-// Escribe un archivo (lo crea o lo sustituye). sha: el de la versión que se sustituye; si no se sabe (o ha
-// cambiado), se pregunta. Devuelve el sha nuevo.
+// Writes a file (creates or replaces it). sha: that of the version being replaced; if it is not known (or has
+// changed), it is asked. Returns the new sha.
 export async function putFile(token, repo, path, bytes, message, sha) {
   for (let attempt = 0; attempt < 2; attempt++) {
     if (sha === undefined || attempt) sha = (await getFile(token, repo, path))?.sha;
@@ -117,7 +117,7 @@ export async function deleteFile(token, repo, path) {
   if (!res.ok && res.status !== 404) throw failure(res);
 }
 
-// ¿Puede este token escribir en el repositorio?
+// Can this token write to the repository?
 export async function canWrite(token, repo) {
   const res = await call(token, 'GET', `/repos/${OWNER}/${repo}`);
   if (!res.ok) return false;
@@ -125,9 +125,9 @@ export async function canWrite(token, repo) {
   return !!(info.permissions?.push || info.permissions?.admin);
 }
 
-// accounts.json, el más reciente: por la API (sin token o con el de admin) y, si GitHub no responde, el
-// publicado junto a la página. Devuelve { data, sha } (data null si todavía no existe); lanza un error si no
-// se puede saber.
+// accounts.json, the most recent: through the API (without a token or with the admin's) and, if GitHub does not answer,
+// the one published next to the page. Returns { data, sha } (data null if it does not exist yet); throws an error if it
+// cannot be known.
 export async function readAccounts(token = null) {
   try {
     const f = await getFile(token, GAME_REPO, 'accounts.json');

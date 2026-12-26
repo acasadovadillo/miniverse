@@ -1,15 +1,15 @@
-// La luz y el color del juego (ver src/arte.js y la sección 4.10 de docs/propuesta-arte.md). Sin posproceso: la curva de tono es la AgX de Three con algo más de contraste, y la luz sale de una tabla por momento
-// del día (mediodía, atardecer, noche y lluvia) que se mezcla de forma continua según la hora y el tiempo.
-// Los valores vienen de las pruebas de aspecto (docs/pruebas-arte/look/base.js), calibrados sobre capturas.
+// The game's light and colour (see src/arte.js and section 4.10 of docs/propuesta-arte.md). Without post-processing: the tone curve is Three's AgX with a little more contrast, and the light comes from a table
+// per moment of the day (noon, dusk, night and rain) that is blended continuously according to the hour and the weather.
+// The values come from the look tests (docs/pruebas-arte/look/base.js), calibrated on screenshots.
 import * as THREE from 'three';
 import { apagada } from '../opciones.js';
-// La curva: exposición, potencia, contraste y saturación (con poca luz el color se apaga: si no, la pintura se
-// satura en la sombra y de noche)
+// The curve: exposure, power, contrast and saturation (with little light the colour dims: otherwise, the paint
+// saturates in the shade and at night)
 export const CURVA = { exp: 2.2, pot: 1.15, con: 0.4, sat: 1.08 };
 
-// Se instala antes de que se compile ningún material (al cargar este archivo): cambia la función de tono vacía de
-// Three (CustomToneMapping) por la AgX con el ajuste, y hace que la sombra del sol se desvanezca antes del borde de
-// su zona, para que con la cámara baja no se vea el corte. Devuelve el tono que debe usar el renderer.
+// It is installed before any material is compiled (when this file loads): it replaces Three's empty tone function
+// (CustomToneMapping) with the AgX with the adjustment, and makes the sun's shadow fade before the edge of
+// its area, so that with the camera low the cut is not seen. Returns the tone the renderer must use.
 let TONE = THREE.AgXToneMapping;
 // The skin's own curve (plan "personajes realistas", batch 5; three/skinlook.js): the same, but in the shade the colour's
 // floor is 0.75, not 0.62, so the half of a face in shadow keeps its colour instead of going ash. GLSL, SkinToneMapping
@@ -53,30 +53,30 @@ vec3 lkGrade(vec3 c) {
 }
 export const TONE_MAPPING = TONE;
 
-// La luz de cada momento: cenit y horizonte del cielo (por «cielo», antes de la curva, para que el color visto se
-// acerque al de la tabla), sol (color e intensidad), hemisférica (cielo, suelo, intensidad), niebla y nubes. Las
-// intensidades son las calibradas en las pruebas (en r160 las luces se dividen por π y AgX aplana).
+// The light of each moment: the sky's zenith and horizon (by «cielo», before the curve, so that the colour seen
+// comes close to the table's), sun (colour and intensity), hemispheric (sky, ground, intensity), fog and clouds. The
+// intensities are those calibrated in the tests (in r160 the lights are divided by π and AgX flattens).
 const H = {
   dia: { cenit: '#7f9fb8', horiz: '#c9d2d0', sol: '#fff0dc', solI: 2.4, hemiC: '#b9c6cf', hemiS: '#6b5f4e', hemiI: 2.1, niebla: [60, 150], cielo: 1.3, nube: 0.82 },
   tarde: { cenit: '#6f7f9a', horiz: '#d9b08c', sol: '#ffc48f', solI: 3.2, hemiC: '#a9a7ae', hemiS: '#5e4e40', hemiI: 2.2, niebla: [50, 140], cielo: 1.15, nube: 0.75 },
-  noche: { cenit: '#111a2e', horiz: '#263450', sol: '#8aa2cc', solI: 1.4, hemiC: '#2b3a56', hemiS: '#1c1a18', hemiI: 7, niebla: [24, 90], cielo: 1, nube: 0.5 },   // (azulada: con poca luz la curva apaga el color, y con el gris de antes la noche salía sucia)
-  lluvia: { cenit: '#7c858b', horiz: '#a3a9aa', sol: '#d9dedf', solI: 0.8, hemiC: '#9aa3a8', hemiS: '#5a5247', hemiI: 2.6, niebla: [40, 120], cielo: 1.1, nube: 0.6 },   // (más gris que en las pruebas: en el juego salía casi como el mediodía)
+  noche: { cenit: '#111a2e', horiz: '#263450', sol: '#8aa2cc', solI: 1.4, hemiC: '#2b3a56', hemiS: '#1c1a18', hemiI: 7, niebla: [24, 90], cielo: 1, nube: 0.5 },   // (bluish: with little light the curve dims the colour, and with the grey of before the night came out dirty)
+  lluvia: { cenit: '#7c858b', horiz: '#a3a9aa', sol: '#d9dedf', solI: 0.8, hemiC: '#9aa3a8', hemiS: '#5a5247', hemiI: 2.6, niebla: [40, 120], cielo: 1.1, nube: 0.6 },   // (greyer than in the tests: in the game it came out almost like noon)
 };
-// (cada momento en números ya listos para mezclar: los colores en lineal y multiplicados por su intensidad). En el juego,
-// el sol va al 85 % de la tabla y la luz del cielo al 65 %: con el mismo color, el suelo salía más claro que en las
-// pruebas (V69 frente a 55) y, con tanto cielo, las sombras casi no se veían a mediodía
+// (each moment in numbers ready to blend: the colours in linear and multiplied by their intensity). In the game,
+// the sun goes at 85 % of the table and the sky light at 65 %: with the same colour, the ground came out lighter than in
+// the tests (V69 against 55) and, with so much sky, the shadows were hardly seen at noon
 const SOL = 0.85, CIELO = 0.65, lin = c => new THREE.Color(c);
 const READY = Object.fromEntries(Object.entries(H).map(([k, h]) => [k, {
   top: lin(h.cenit).multiplyScalar(h.cielo), horizon: lin(h.horiz).multiplyScalar(h.cielo), sun: lin(h.sol).multiplyScalar(h.solI * SOL),
   hemiC: lin(h.hemiC).multiplyScalar(h.hemiI * CIELO), hemiS: lin(h.hemiS).multiplyScalar(h.hemiI * CIELO), near: h.niebla[0], far: h.niebla[1], cloud: h.nube,
 }]));
-// La luz para un momento dado: night y dusk de 0 a 1 (como los calcula engine.js), wet de 0 a 1 (lluvia o niebla)
+// The light for a given moment: night and dusk from 0 to 1 (as engine.js computes them), wet from 0 to 1 (rain or fog)
 const OUT = { top: new THREE.Color(), horizon: new THREE.Color(), sun: new THREE.Color(), hemiC: new THREE.Color(), hemiS: new THREE.Color(), near: 0, far: 0, cloud: 0 };
 const WEIGHTS = {};
 export function lightAt(night, dusk, wet) {
   const d = dusk * (1 - night), w = WEIGHTS;
   w.dia = (1 - night) * (1 - d); w.tarde = (1 - night) * d; w.noche = night;
-  // (con lluvia o niebla, todo va al gris de la lluvia, que de noche también se oscurece)
+  // (with rain or fog, everything goes to the rain's grey, which also darkens at night)
   const k = wet;
   for (const n of ['dia', 'tarde', 'noche']) w[n] *= 1 - k;
   w.lluvia = k * (1 - night); w.noche += k * night;
@@ -91,8 +91,8 @@ export function lightAt(night, dusk, wet) {
   return OUT;
 }
 
-// El color con el que sale un color de la escena (lineal) tras la curva, ya en sRGB: hace falta para la niebla, que
-// Three mezcla después del tono, y así el suelo lejano casa con el horizonte del cielo
+// The colour a scene colour (linear) comes out with after the curve, already in sRGB: it is needed for the fog, which
+// Three blends after the tone, and so the far ground matches the sky's horizon
 const M3 = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
 const A_IN = [0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956];
 const A_OUT = [1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187];

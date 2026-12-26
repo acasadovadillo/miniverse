@@ -1,4 +1,4 @@
-// Teclado, ratón y controles táctiles. Guarda qué está pulsado y avisa de las acciones.
+// Keyboard, mouse and touch controls. It keeps what is pressed and announces the actions.
 import { Audio } from './audio.js';
 import { CAM, DIST, ARCH, lookBy, aimCenter } from './camera.js';
 import { installKeymap } from './keymap.js';
@@ -27,14 +27,15 @@ function chord(e) {
   else if (e.button === 0 && !L) { chordL = false; keys.use = false; handlers.release?.(); }
 }
 const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-// En el juego las flechas mueven la cámara (girar e inclinar) y + y − la acercan o alejan; mientras se
-// mantienen, la cámara se mueve suave. Con el mapa abierto, las flechas mueven el mapa como WASD.
+// In the game the arrows move the camera (turn and tilt) and + and − bring it closer or further; while they are
+// held, the camera moves smoothly. With the map open, the arrows move the map like WASD.
 const CAMKEYS = { ArrowLeft: ['turn', 1], ArrowRight: ['turn', -1], ArrowUp: ['tilt', 1], ArrowDown: ['tilt', -1] };
-// Primera persona, como en Minecraft: el ratón (o el panel táctil) mueve la cámara y se apunta con la cruceta. Para eso se
-// captura el puntero (pointer lock): al abrir un menú o un diálogo se suelta y al volver se recoge; con Esc se suelta
-// y se abre la pausa. want: se quiere capturar; locked: capturado; asked: ya se ha pedido (si falla, un clic lo pide)
+// First person, as in Minecraft: the mouse (or the touchpad) moves the camera and one aims with the crosshair. For that
+// the pointer is captured (pointer lock): on opening a menu or a dialog it is released and on returning it is taken back;
+// with Esc it is released and the pause opens. want: capture is wanted; locked: captured; asked: already requested (if it
+// fails, a click requests it)
 export const aimLock = { want: false, locked: false, asked: false, freed: false, exitAt: 0 };
-const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; try { c.requestPointerLock?.()?.catch?.(() => {}); } catch { /* (sin puntero que capturar) */ } };
+const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; try { c.requestPointerLock?.()?.catch?.(() => {}); } catch { /* (no pointer to capture) */ } };
 export function syncLook(can) {
   const want = aimLock.want = !!(aimCenter() && can && !(document.activeElement instanceof HTMLInputElement));
   const touch = document.body.classList.contains('mobile');   // (a phone looks round with a finger, mobile.js: no mouse to lock, nothing to ask)
@@ -43,7 +44,7 @@ export function syncLook(can) {
   if (!want) { aimLock.asked = false; if (aimLock.locked) { aimLock.freed = true; document.exitPointerLock?.(); } }
   else if (!aimLock.locked && !aimLock.asked && !touch) askLock();
 }
-const held = new Map();   // tecla → [eje, sentido]
+const held = new Map();   // key → [axis, direction]
 function camAxes() {
   CAM.turn = CAM.tilt = CAM.zoom = 0;
   for (const [axis, d] of held.values()) CAM[axis] = Math.max(-1, Math.min(1, CAM[axis] + d));
@@ -224,7 +225,7 @@ export function initInput(h) {
       if (!(KEYMAP[e.code] || e.code === 'Space')) { if (!e.metaKey && !e.ctrlKey) e.preventDefault(); return; }
     }
     if (e.code === 'Escape') {
-      if (aimLock.locked || performance.now() - aimLock.exitAt < 400) return;   // (Esc suelta el puntero y eso ya abre la pausa)
+      if (aimLock.locked || performance.now() - aimLock.exitAt < 400) return;   // (Esc releases the pointer and that already opens the pause)
       if (handlers.pause()) e.preventDefault();
       return;
     }
@@ -242,7 +243,7 @@ export function initInput(h) {
     if (e.code === 'KeyU' && !e.repeat) { if (handlers.architect?.()) e.preventDefault(); return; }   // (build mode: the architect's view, build.js archCam)
     if (e.code === 'KeyJ' && !e.repeat) { if (handlers.journal?.()) e.preventDefault(); return; }
     if (e.code === 'KeyO' && !e.repeat) { if (handlers.health?.()) e.preventDefault(); return; }   // (the health panel, ui/healthpanel.js)
-    // Con el mapa abierto, WASD, flechas y Shift mueven el mapa
+    // With the map open, WASD, arrows and Shift move the map
     if (handlers.mapOpen?.()) {
       if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.mapFast = true;
@@ -255,20 +256,20 @@ export function initInput(h) {
     if (isShift && !e.repeat) { pressShift(evTime(e)); SHIFT.arm(); }
     else if (!isShift && !e.repeat) shiftWithOther();   // (a held W's key repeat is not another key)
     if (isShift) keys.dive = true;   // (held: swimming, down; it never runs)
-    // La cámara: flechas para girarla e inclinarla, + y − para acercarla (Cmd/Ctrl + sigue siendo el zoom del navegador)
-    // (en primera persona la cámara va con el ratón: las flechas andan, como WASD. Al hombro también la giran: mirar atrás,
-    // un poco arriba y abajo; the user, 2026-12-01)
+    // The camera: arrows to turn and tilt it, + and − to bring it closer (Cmd/Ctrl + is still the browser's zoom)
+    // (in first person the camera goes with the mouse: the arrows walk, like WASD. Over the shoulder they also turn it:
+    // looking back, a little up and down; the user, 2026-12-01)
     if (CAMKEYS[e.code] && !(CAM.first && document.getElementById('c').requestPointerLock)) { held.set(e.code, CAMKEYS[e.code]); camAxes(); e.preventDefault(); return; }
     if (zoomOf(e) && !e.metaKey && !e.ctrlKey) { held.set(e.code, ['zoom', zoomOf(e)]); camAxes(); e.preventDefault(); return; }
-    // Chat: T lo abre; / lo abre con la barra ya escrita (sin que la tecla se escriba dos veces)
+    // Chat: T opens it; / opens it with the slash already typed (without the key being typed twice)
     if ((e.code === 'KeyT' || e.key === '/') && !e.repeat) { if (handlers.chat(e.key === '/' ? '/' : '')) e.preventDefault(); return; }
-    if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) handlers.debug?.(); return; }   // (el panel de depuración, como en Minecraft)
+    if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) handlers.debug?.(); return; }   // (the debug panel, as in Minecraft)
     // Tab held: the tool wheel; a tap, back to what you held before (the owner's controls, 2026-12-12; before, F)
     if (e.code === 'Tab') { if (!e.repeat && !handlers.seated?.()) handlers.wheelPress?.(); return; }
     // F: getting on and off (a vehicle, a horse, a boat, a cart, the wheelbarrow: game.rideAction). Not with Cmd or Ctrl
     if (e.code === 'KeyF' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.getOn?.(); return; }
     if (e.code === SOCIAL_KEY && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.social?.(true, 'key'); return; }   // (greet; held, provoke)
-    if (e.code === 'KeyQ' && !e.repeat) { handlers.drop?.(e.ctrlKey || e.metaKey || e.shiftKey); e.preventDefault(); return; }   // tirar (con Ctrl o Shift, el montón)
+    if (e.code === 'KeyQ' && !e.repeat) { handlers.drop?.(e.ctrlKey || e.metaKey || e.shiftKey); e.preventDefault(); return; }   // drop (with Ctrl or Shift, the stack)
     Audio.start();
     // (after Audio.start: the whistle is heard) The horse (Plan F): N whistles for it from anywhere; riding, G pats it and H rears (on foot G and H do nothing yet)
     if (e.code === 'KeyN' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) handlers.whistle?.(); return; }
@@ -278,12 +279,12 @@ export function initInput(h) {
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     if (e.code === 'KeyW' && !e.repeat) pressW(evTime(e));
     if (/^Digit[1-9]$/.test(e.code)) handlers.select(+e.code.slice(5) - 1);
-    if (e.code === 'KeyR' && !e.repeat) handlers.rotate(e.shiftKey ? -1 : 1);   // (lo libre gira mientras se mantiene)
+    if (e.code === 'KeyR' && !e.repeat) handlers.rotate(e.shiftKey ? -1 : 1);   // (free things turn while it is held)
     if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); if (handlers.sizing?.()) handlers.size?.(); else if (!CAM.arch) CAM.first = !CAM.first; }   // (first or third person; a rug or a big table in the hand: its size)
     if (e.code === 'KeyX') keys.holdX = true;
     if (e.code === 'KeyE') keys.holdE = true;
     if ((e.code === 'KeyX' || e.code === 'Delete' || e.code === 'Backspace') && !e.repeat) handlers.erase();
-    if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // saltar (con un diálogo abierto, seguir)
+    if (e.code === 'Space') { e.preventDefault(); keys.space = true; if (!e.repeat) handlers.jump(); }   // jump (with a dialog open, continue)
     if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); if (e.code === 'KeyE' && handlers.interactHold?.()) { FOOT_E.touch = !e.isTrusted; FOOT_E.press(evTime(e)); FOOT_E.arm(); } else handlers.interact(!e.isTrusted); }
   });
   addEventListener('keyup', e => {
@@ -303,7 +304,7 @@ export function initInput(h) {
     if (e.code === 'KeyW') releaseW(evTime(e));
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       keys.mapFast = false;
-      if (handlers.mapOpen?.()) { keys.dive = false; forgetShift(); }   // (con el mapa, Shift lo mueve más rápido)
+      if (handlers.mapOpen?.()) { keys.dive = false; forgetShift(); }   // (with the map, Shift moves it faster)
       else releaseShift(evTime(e));   // (the posture: a tap; swimming, nothing, and a fast swim goes on)
     }
     if (e.key === 'Meta') releaseMoves();
@@ -317,8 +318,8 @@ export function initInput(h) {
   });
   addEventListener('blur', () => { handlers.dropCancel?.(); handlers.wheelCancel?.(true); handlers.quickCancel?.(); handlers.carMenuCancel?.(); handlers.socialCancel?.(); handlers.eraseEnd?.(); socialBtn = false; chordL = false; if (aimBtn) aimBtn = false; handlers.aim?.(false, 'mouse', true); clearKeys(); });
 
-  // Ratón sobre el juego: clic para usar (mantener para seguir), rueda para cambiar de objeto.
-  // En modo construcción, el ratón (o el dedo) apunta a la casilla: clic pone, clic derecho quita, arrastrar pinta.
+  // Mouse over the game: click to use (hold to keep going), wheel to change item.
+  // In build mode, the mouse (or the finger) aims at the tile: click places, right click removes, dragging paints.
   const canvas = document.getElementById('c');
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => {
@@ -334,8 +335,8 @@ export function initInput(h) {
   canvas.addEventListener('pointermove', e => {
     chord(e);
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
-    if (aimLock.locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) lookBy(e.movementX, e.movementY); return; }   // (a veces da saltos enormes: se ignoran)
-    if (e.pointerType === 'mouse') { handlers.mouse?.(e.clientX, e.clientY, true); handlers.hover?.(e.clientX, e.clientY); }   // la casilla bajo el ratón (para colocar)
+    if (aimLock.locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) lookBy(e.movementX, e.movementY); return; }   // (sometimes it gives huge jumps: they are ignored)
+    if (e.pointerType === 'mouse') { handlers.mouse?.(e.clientX, e.clientY, true); handlers.hover?.(e.clientX, e.clientY); }   // the tile under the mouse (for placing)
     if (!handlers.building?.()) return;
     handlers.point(e.clientX, e.clientY);
     if (e.buttons === 1) handlers.paint(e.clientX, e.clientY, true);
@@ -346,8 +347,8 @@ export function initInput(h) {
     shiftWithOther(); CTRL.other();   // (Shift+clic no agacha ni se sienta; Ctrl+click, macOS's right click, does not crouch)
     if (!handlers.enabled()) return;
     Audio.start();
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();   // (si se escribía en un buscador, WASD vuelve a mover)
-    if (e.pointerType === 'mouse' && aimLock.want && !aimLock.locked) { askLock(); return; }   // (este clic es para capturar el puntero)
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();   // (if one was typing in a search box, WASD moves again)
+    if (e.pointerType === 'mouse' && aimLock.want && !aimLock.locked) { askLock(); return; }   // (this click is for capturing the pointer)
     if (handlers.building?.()) {
       handlers.point(e.clientX, e.clientY);
       if (e.button === 2) handlers.unpaint(e.clientX, e.clientY); else handlers.paint(e.clientX, e.clientY, false);
@@ -371,7 +372,7 @@ export function initInput(h) {
   let wheelAt = 0;
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    // Ctrl + rueda (o pellizcar el panel táctil): acercar o alejar la cámara; la rueda sola cambia de objeto
+    // Ctrl + wheel (or pinching the touchpad): bring the camera closer or further; the wheel alone changes item
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
     if (handlers.seated?.()) return;   // (seated in a vehicle: the wheel neither changes the item nor the camera on foot. A trackpad's two fingers send many)
     if (e.ctrlKey && CAM.arch) { CAM.archDist = Math.max(ARCH.min, Math.min(ARCH.max, CAM.archDist * Math.exp(e.deltaY * 0.01))); return; }
@@ -381,7 +382,7 @@ export function initInput(h) {
     handlers.cycle(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });
 
-  // Botones táctiles
+  // Touch buttons
   document.querySelectorAll('[data-k]').forEach(b => {
     const k = b.dataset.k;
     const up = () => { b.classList.remove('on'); if (k in keys) keys[k] = false; };
