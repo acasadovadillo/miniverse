@@ -8202,6 +8202,31 @@ async function soloTests(game) {
       check(N().rest === 10, `a clock from the future: rest ${N().rest}`);
     } finally { needsBase(); }
   });
+  await test('couple (english): the pink heart only by your partner, standing free; a kiss or a hug is asked and answered, face to face, and moving ends it', async () => {
+    const L = game.live, K = game.couple, F = game.family, own = { net: L.net, joined: L.joined, v: F.v, first: CAM.first }, sent = [];
+    const mate = { id: 'id-mate', name: 'Mate', look: LOOK }, say = m => L.receive('m1', m), last = () => sent[sent.length - 1];
+    try {
+      await goTo(game, 14, 44); L.net = { me: 'me', send: (m, c) => { if (m.t === 'hug') sent.push(m); } }; L.joined = true; F.v = { ...F.v, kids: [], expecting: null, weddings: [] };
+      say({ t: 'hi', ...mate, playing: true, v: GAME_VERSION }); say({ t: 'st', sc: 'world', x: p().x + 1.2, y: p().y, z: p().z, yaw: -Math.PI / 2, em: 0, ek: 0 });
+      p().face = { x: 1, y: 0 };
+      check(!K.find(), 'a heart by somebody who is not your partner');
+      F.v.weddings = [{ a: Profile.id, b: 'id-mate', at: 0 }];
+      K.target = K.find(); check(K.target?.conn === 'm1' && K.shown, `no heart by your partner (can ${K.can()})`);
+      p().face = { x: -1, y: 0 }; K.target = null; check(!K.find(), 'a heart with your back to them'); p().face = { x: 1, y: 0 }; K.target = K.find();
+      // Y let go: a kiss, asked; their yes; both to their places, face to face
+      check(game.social.press('key') === true && K.hold && !game.social.hold, 'Y greets instead'); game.social.release('key');
+      const q = last(); check(q?.q === 1 && q.k === 0 && Math.abs(q.ux - 1) < 0.01, `asked ${JSON.stringify(q)}`);
+      say({ t: 'hug', a: 1, k: 0 }); check(K.on?.k === 'kiss', 'their yes starts nothing');
+      for (let i = 0; i < 40; i++) { game.time += 1 / 60; K.update(1 / 60); }
+      check(p().emote?.k === 'kiss' && Math.abs(q.x - p().x - 0.185) < 0.02, `${p().emote?.k}, ${(q.x - p().x).toFixed(3)} from the middle`);
+      keys.up = true; K.update(1 / 60); keys.up = false; check(!K.on && last().x === 1, 'moving does not end it');
+      // They ask: yes by itself standing free, no with something to do; a stranger, never
+      say({ t: 'hug', q: 1, k: 1, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(last().a === 1 && K.on?.k === 'hug' && K.on.ux === 1, `their hug: ${JSON.stringify(last())}`);
+      say({ t: 'hug', x: 1 }); check(!K.on, 'their going does not end it here');
+      p().pose = { kind: 'sit', yaw: 0, h: 0.4 }; say({ t: 'hug', q: 1, k: 1, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(last().a === 0 && !K.on && K.wants > game.time, 'hugged sitting down'); p().pose = null;
+      const n = sent.length; F.v.weddings = []; say({ t: 'hug', q: 1, k: 0, x: p().x + 0.6, y: p().y, ux: -1, uy: 0 }); check(sent.length === n && !K.on, 'a stranger kisses you');
+    } finally { keys.up = false; p().pose = null; K.reset(); L.peers.delete('m1'); L.net = own.net; L.joined = own.joined; F.v = own.v; CAM.first = own.first; delete p().emote; }
+  });
   await test('needs (english): thirst drains in survival only', async () => {
     try {
       needsBase(); await goTo(game, 21, 26);

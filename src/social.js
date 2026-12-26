@@ -43,7 +43,7 @@ const MY_LIFE = 2.6, NPC_LIFE = 2.8, STAY = 1.8;   // s: how long the bubbles la
 // the cupped hand (needs.drinkAt plays it again while drinking; its animation is three/actors.js EMOTES.drink: an old
 // client without it shows 'wave', live.js). 'scrub': washing at a river or a lake, or at a basin (body.js, Plan E §4.2);
 // 'shiver': the cold as a gesture (actors.js EMOTES; the idle shiver itself is drawn from st.bd)
-export const EMOTE_KINDS = ['wave', 'nod', 'shrug', 'hips', 'fist', 'flinch', 'point', 'dismiss', 'drink', 'scrub', 'shiver', 'brush', 'pat', 'whistle', 'talk', 'think', 'inspect', 'pay', 'stagger', 'arrest', 'push', 'pull', 'kiss', 'punch', 'hook', 'bite', 'pickup', 'chest', 'sip', 'cross', 'windup', 'pound', 'shuffle', 'reach', 'crank', 'kick'];   // (append only: the index travels as st.ek; brush, pat and whistle: the horse, Plan F §5.3; talk and think: a talk's, never sent, talk.js; cross: the rear hand's straight blow, strikes.js; windup: a neighbour's warning before a blow, pound: a blow on somebody on the ground, brawl.js; shuffle: moving over to another seat of a motor vehicle, vehicles.js; reach: into its glovebox or the boot from a rear seat, carbox.js; crank: winding a vehicle's window, carcabin.js)
+export const EMOTE_KINDS = ['wave', 'nod', 'shrug', 'hips', 'fist', 'flinch', 'point', 'dismiss', 'drink', 'scrub', 'shiver', 'brush', 'pat', 'whistle', 'talk', 'think', 'inspect', 'pay', 'stagger', 'arrest', 'push', 'pull', 'kiss', 'punch', 'hook', 'bite', 'pickup', 'chest', 'sip', 'cross', 'windup', 'pound', 'shuffle', 'reach', 'crank', 'kick', 'hug'];   // (append only: hug: the couple's, couple.js, as kiss; the index travels as st.ek; brush, pat and whistle: the horse, Plan F §5.3; talk and think: a talk's, never sent, talk.js; cross: the rear hand's straight blow, strikes.js; windup: a neighbour's warning before a blow, pound: a blow on somebody on the ground, brawl.js; shuffle: moving over to another seat of a motor vehicle, vehicles.js; reach: into its glovebox or the boot from a rear seat, carbox.js; crank: winding a vehicle's window, carcabin.js)
 export const PLAYER_LINES = ['social.say.greet.morning', 'social.say.greet.day', 'social.say.greet.evening', 'social.say.greet.night', 'social.say.greet_player', 'social.say.greet_partner', 'social.say.insult', 'social.say.insult_player', 'social.say.air', 'social.say.greet_stranger'];   // (only added at the end: they travel by index)
 const RELS = ['friend', 'neutral', 'cold'];
 const MEM_DAYS = 2;   // (a memory of today or the 2 days before: «the last 3 days» of relation())
@@ -207,7 +207,8 @@ export class Social {
   // at); without it, for whoever is under the cursor farther away. While Y is held, what it is about to do. '' : nothing
   promptFor(aimE, near) {
     const c = this.picked;
-    if (!c || c.e.down || this.fighting(c)) return '';   // (nobody is greeted lying on the ground, nor in a fist fight or running from one: brawl.js)
+    if (!c || c.e.down || this.fighting(c) || (this.game.couple?.shown && this.game.couple.target.e === c.e)) return '';   // (your partner by you: the heart instead, couple.js)
+    if (c.e === this.game.couple?.on?.e) return '';   // (nobody is greeted lying on the ground, nor in a fist fight or running from one: brawl.js)
     if (near && !(aimE && c.e === aimE)) return '';
     return this.ringOn && c.kind !== 'kid' && this.hold?.target?.e === c.e ? t('social.hold') : c.kind === 'npc' || c.kind === 'traveller' ? t('talk.row.greet') : t('social.prompt.far', { name: c.name });
   }
@@ -226,6 +227,7 @@ export class Social {
     const g = this.game;
     if (!this.can()) return src !== 'mouse' ? true : false;
     if (this.hold || this.push) return true;
+    if (this.game.couple?.press(src)) return true;   // (your partner by you: the pink heart, couple.js)
     const m = g.pointer, cursor = !m || g.windowsOpen ? [null, null] : src === 'mouse' ? [x, y] : [m.x, m.y];   // (in third person, who is in front: no cursor)
     const target = this.pick(cursor[0], cursor[1], src !== 'mouse' || !m, m ? FRONT_R : GREET_R);   // (as far as its Y row is shown)
     if (src === 'mouse' && !target) return false;
@@ -235,6 +237,7 @@ export class Social {
   }
   // Let go before HOLD: a greeting (always)
   release(src) {
+    if (this.game.couple?.release(src)) return;
     const h = this.hold;
     if (this.push && (!src || this.push.src === src)) { this.push = null; this.showRing(-1); }
     if (!h || (src && h.src !== src)) return;
@@ -242,7 +245,7 @@ export class Social {
     this.showRing(-1);
     this.act(0, h.target);
   }
-  cancel() { this.hold = this.push = null; this.showRing(-1); }
+  cancel() { this.hold = this.push = null; this.game.couple?.cancel(); this.showRing(-1); }
 
   update(dt) {
     const g = this.game;

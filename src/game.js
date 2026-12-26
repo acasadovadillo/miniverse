@@ -100,6 +100,7 @@ import { Travellers } from './travellers.js';
 import { Neighbors } from './neighbors.js';
 import { Reputation } from './reputation.js';
 import { Social } from './social.js';
+import { Couple } from './couple.js';
 import { Talk } from './talk.js';
 import { Board } from './board.js';
 import { VillageSites } from './villagesites.js';
@@ -407,6 +408,7 @@ export class Game {
     this.recap = this.addSystem(new Recap(this));   // what was done this session, for the loading screen (after the statistics and the time played)
     this.live = this.addSystem(new Live(this));   // playing together live
     this.social = this.addSystem(new Social(this));   // greeting and provoking people (Y or right click on someone)
+    this.couple = this.addSystem(new Couple(this));   // a kiss and a hug for your partner, the pink heart (src/couple.js; after social and live)
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
     this.costumes = this.addSystem(new Costumes(this));   // the neighbours dressed up on a feast's day (src/costumes.js)
     this.remarks = this.addSystem(new Remarks(this));   // what the neighbours say about how you look (src/remarks.js; after social: it speaks through social.say)

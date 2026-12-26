@@ -689,6 +689,7 @@ export class Live {
         break;
       // Someone knocks at a door: it sounds if you are near (and, if it is yours, it tells you)
       case 'greet': if (!Profile.server && this.joined) g.social.heard(conn, peer, m); break;   // (someone greets: social.js)
+      case 'hug': if (!Profile.server && this.joined) g.couple?.heard(conn, peer, m); break;   // (your partner asks for a kiss or a hug: couple.js)
       case 'tk': if (!Profile.server && this.joined) g.talk?.heard(conn, peer, m); break;
       case 'bw': if (this.joined) g.brawl?.heard(conn, peer, m); break;   // (a fist fight: brawl.js; the server takes only where the neighbours lie)   // (someone talks with a neighbour: talk.js)
       case 'wed': if (!Profile.server && this.joined) g.missions?.heardWed(conn, peer, m); break;   // (a proposal and its answer: missions/wedding.js)

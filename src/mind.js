@@ -16,7 +16,7 @@ import { trophyNear, TROPHY_MOOD } from './legendtrophy.js';
 const PANIC = 80, THREAT_M = 30;
 const MOMENTS = {   // the default value and minutes of each moment
   bathed: [15, 120], ate_well: [10, 60], slept_well: [15, 240], slept_badly: [-12, 180], accident: [-25, 360],
-  seen: [-15, 120], hurt_bad: [-15, 120], scared: [-10, 30],
+  seen: [-15, 120], hurt_bad: [-15, 120], scared: [-10, 30], loved: [12, 90],
 };
 const now = () => Date.now();
 

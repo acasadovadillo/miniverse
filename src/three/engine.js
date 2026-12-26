@@ -1301,7 +1301,7 @@ export class View3D {
     // (how long the actors take, averaged every half second: for F3 and the bench)
     { const t0 = performance.now(); this.actors.update(game, scene, sdt, t); const ms = performance.now() - t0; this.actorsAcc = (this.actorsAcc || 0) + ms; this.actorsN = (this.actorsN || 0) + 1; this.actorsT = (this.actorsT || 0) + dt; if (this.actorsT >= 0.5) { this.actorsMs = this.actorsAcc / this.actorsN; this.actorsAcc = this.actorsN = this.actorsT = 0; } }
     this.first = CAM.first && !!game.player && !!game.scene && !game.player.down;
-    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat); }   // (seated in a vehicle too: no silhouette through its body)   // (see draw; wading with the water below the knee, nearly the whole body is out and the usual silhouette, which shows them behind the trees, will do)
+    { const p = game.player; this.wet = !!p && !!game.scene && !p.boat && !p.aboard && (p.swim || p.depth > 0.35 || !!game.vehicles?.seat || !!game.couple?.on); }   // (seated in a vehicle too: no silhouette through its body; nor through whom you embrace, couple.js)   // (see draw; wading with the water below the knee, nearly the whole body is out and the usual silhouette, which shows them behind the trees, will do)
     this.updateViewmodel(game, this.first && !game.vehicles?.seat);   // (in a vehicle, nothing in the hand shows)
     this.routine3d.update(game, scene, sdt);
     this.trades3d.update(game, scene, sdt);

@@ -1085,6 +1085,7 @@ export class Actors {
       const yaw = m.root.rotation.y; R.at.x += Math.sin(yaw) * 0.05; R.at.z += Math.cos(yaw) * 0.05;
       q[R.i] = R;
     }
+    if (ik.due && HUGS.has(e.emote?.k) && e.emote.to) this.embrace(m, e, P, q);
     if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
     ik.look = ik.pedal = 0;
     if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
@@ -1094,6 +1095,23 @@ export class Actors {
     if (q) q[0] = q[1] = null;
     if (R) R.w = 0;   // (asked again by the next pose)
     ik.due = undefined;
+  }
+
+  // Round somebody (the kiss and the hug, couple.js): both palms on the other's back as it is drawn, whatever the height of each. A hug, or
+  // a kiss between two as tall: the left arm over their shoulder, the right one round the waist, so the two of them interlock. In a kiss the
+  // shorter one's two hands go up behind the shoulders and the taller one's to the waist
+  embrace(m, e, P, q) {
+    const o = this.models.get(e.emote.to)?.person, w = m.emLast?.a === e.emote ? m.emLast.w : 0;
+    if (!o?.torso || !(w > 0)) return;
+    const yaw = m.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), c = o.torso.getWorldPosition(WOUND_V), n = (o.r?.bones?.neck || o.head).getWorldPosition(STEP_V).y, hip = o.root ? o.root.getWorldPosition(STEP_W).y + (n - o.root.getWorldPosition(STEP_W).y) * 0.77 : c.y, dh = e.emote.aim || 0, kiss = e.emote.k === 'kiss' && Math.abs(dh) > 0.05;
+    for (let i = 0; i < 2; i++) {
+      if (q[i]) continue;
+      const R = (m.hugReq ||= [0, 1].map(() => ({ at: new THREE.Vector3(), pole: new THREE.Vector3(), w: 0 })))[i], s = i === 0 ? -1 : 1, up = kiss ? dh > 0 : i === 1;   // (s: which side of this body, + its left)
+      const side = s * (kiss ? 0.09 : up ? 0.03 : 0.05), back = up ? 0.15 : 0.16;
+      R.at.set(c.x + fx * back + fz * side, up ? n - 0.15 : hip, c.z + fz * back - fx * side);
+      R.pole.set(fz * s, up ? 0.15 : -0.5, -fx * s);
+      R.w = w; q[i] = R;
+    }
   }
 
   // Are both hands free for a big tool's stroke (three/toolpose3d.js)? Not riding, afloat, seated, on the ground or with the arms full,
@@ -2167,7 +2185,8 @@ export class Actors {
     a.t += dt;
     // (a blow at somebody drawn here, a.to (brawl.js, never sent): how much higher their head is than this one's, from the
     // bones as last drawn, so it meets the chin of a tall one or a short one, guard or not)
-    if (a.to && STRIKES[a.k]) { const o = this.models.get(a.to)?.person?.r?.bones?.head, h = P.r?.bones?.head; if (o && h) a.aim = Math.max(-0.8, Math.min(0.5, o.getWorldPosition(STEP_V).y - h.getWorldPosition(STEP_W).y)); }
+    if (HUGS.has(a.k)) m.ik ||= { arm: [null, null] };   // (the palms on the other's back: armPass embrace)
+    if (a.to && (STRIKES[a.k] || HUGS.has(a.k))) { const o = this.models.get(a.to)?.person?.r?.bones?.head, h = P.r?.bones?.head; if (o && h) a.aim = Math.max(-0.8, Math.min(0.5, o.getWorldPosition(STEP_V).y - h.getWorldPosition(STEP_W).y)); }
     const k = Math.min(1, a.t / E.dur), tin = E.in ?? 0.18 * E.dur, tout = E.out ?? 0.22 * E.dur;
     const w = Math.max(0, Math.min(1, a.t / tin, (E.dur - a.t) / tout)), sm = w * w * (3 - 2 * w);
     // (tool: the hand with the tool in it, the right one, as the brush is held there: see hold. Eating with a tool in the right
@@ -2512,7 +2531,7 @@ export class Actors {
     const a = m.anim, bite = g.emote?.k === 'bite' && g.emote.item, left = !!(bite && !a && id && m.hand2 && (ITEMS[id]?.tool || ITEMS[id]?.weapon || ITEMS[id]?.bow));
     const reading = !a && !left && !bite && !!g.readMap && id === PAPER_MAP && !g.fishPose;   // (a paper map unfolded: papermap.js)
     const calling = PHONE_ON && !a && !left && !bite && !!g.phoneOn && id === PHONE && !g.fishPose;   // (the phone's screen open: phone.js)
-    const show = reading ? PAPER_OPEN : calling ? PHONE_OPEN : a ? (SITE_HAND[a.kind] ?? (a.kind === 'palear' && a.t > a.dur * HIT_K.palear && ITEMS[id]?.tool === 'pala' ? id : a.item)) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
+    const show = HUGS.has(g.emote?.k) ? null : reading ? PAPER_OPEN : calling ? PHONE_OPEN : a ? (SITE_HAND[a.kind] ?? (a.kind === 'palear' && a.t > a.dur * HIT_K.palear && ITEMS[id]?.tool === 'pala' ? id : a.item)) : left ? id : bite || ((g.brush ?? g.emote?.k === 'brush') ? BRUSH : id);
     m.food2 = left;
     if (m.holding !== show) { m.holdTool = this.inHand(m, m.hand, show); m.holding = show; m.wornAs = 0; m.needle = m.hand.children[0]?.userData.needle || null; }
     if (m.needle) turnNeedle(m.needle, dt);
@@ -2705,6 +2724,7 @@ const GUN_MIRROR = new THREE.Vector3(-1, 1, 1), PALM = new THREE.Vector3(0, -0.0
 const GW = { f: new THREE.Vector3(), l: new THREE.Vector3(), u: new THREE.Vector3(), s: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), o: new THREE.Vector3(), w: new THREE.Vector3(), t: new THREE.Vector3(), v: new THREE.Vector3(), n: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), m: new THREE.Matrix4() };
 // (the gun back in the hand as a tool: its group where the body was made with it, actors.js make)
 function gunLetGo(m) { m.hand.position.set(0, -0.07, 0.03); m.hand.quaternion.identity(); m.hand.scale.set(-1, 1, 1); m.gunPlaced = false; }
+const HUGS = new Set(['kiss', 'hug']);   // (gestures round somebody else: both hands empty, couple.js)
 const EM_FADE = 0.12;   // s: a gesture begun over another still drawn starts from how that one left the arms
 // A blow taken (reel, plan C4): the springs' stiffness (rad/s) and damping, how much a blow from the front or the back (kick)
 // and from a side (side) pushes them per unit of the strike's amp, and how far they go (rad)
@@ -2774,7 +2794,7 @@ export const EMOTES = {
   push: { dur: 0.9, pose: (k, s, ride, amp, a) => ride ? { ax: keys(PUSH.ax, k) + 0.3, az: s * 0.1, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k) + 0.28, hx: 0.12 }
     : a?.low ? { ax: keys(LOW_PUSH.ax, k), az: s * 0.06, fx: keys(LOW_PUSH.fx, k), tx: keys(LOW_PUSH.tx, k), hx: 0.16 } : { ax: keys(PUSH.ax, k), az: s * 0.08, fx: keys(PUSH.fx, k), tx: keys(PUSH.tx, k), hx: 0.06 } },
   pull: { dur: 1.0, pose: (k, s, ride, amp, a) => a?.low && !ride ? { ax: keys(LOW_PULL.ax, k), az: s * 0.08, fx: keys(LOW_PULL.fx, k), tx: keys(LOW_PULL.tx, k), hx: 0.14 } : { ax: keys(PULL.ax, k), az: s * 0.1, fx: keys(PULL.fx, k), tx: keys(PULL.tx, k), hx: 0.05 } },
-  // kiss (the wedding, missions/wedding.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
+  // kiss (the wedding, missions/wedding.js; the couple's, couple.js): facing the other, both arms round them at the waist, the trunk leaning in and the head
   // tilted, held a moment and back
   // The strikes of a fist fight (brawl.js, strikes.js: their times, reach and when they land; plan C2), from the guard (GUARD)
   // and back to it. punch, the jab: the lead (left) fist straight at the chin, a tiny feint back, an exit that whips at the
@@ -2821,7 +2841,18 @@ export const EMOTES = {
   pickup: { dur: 0.95, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * k); return { ax: -0.8 * x, az: s * 0.12 * x, fx: -0.25 * x, tx: 0.7 * x, hx: -0.28 * x, lx: -0.85 * x, kx: 1.55 * x, drop: 0.3 * x }; } },
   // (bending over a chest, lifting its lid with both hands)
   chest: { dur: 1.2, both: true, pose: (k, s) => { const x = Math.sin(Math.PI * Math.min(1, k * 1.15)), u = Math.min(1, Math.max(0, (k - 0.25) / 0.4)); return { ax: -1.05 * x - 0.55 * u * x, az: s * 0.15 * x, fx: -0.6 * x, tx: 0.75 * x, hx: -0.2 * x, lx: -0.5 * x, kx: 1.0 * x, drop: 0.18 * x }; } },
-  kiss: { dur: 2.0, both: true, pose: (k, s) => { const a = Math.min(1, k * 3.2, (1 - k) * 3), q = a * a * (3 - 2 * a); return { ax: -0.62 * q, az: -s * 0.42 * q, fx: -1.05 * q, tx: 0.16 * q, hx: 0.1 * q, hz: 0.2 * q }; } },
+  kiss: { dur: 2.8, both: true, in: 0.5, out: 0.5, pose: (k, s, r, amp, a) => {
+    // (dh: how much higher their head is than this one's, m: the short one looks up and the tall one bends to them; the arms round
+    // the waist of a tall one, round the shoulders of a short one)
+    const dh = a?.aim || 0, up = Math.max(0, dh), dn = Math.max(0, -dh), c = ease(seg(k, 0.12, 0.34)) * (1 - ease(seg(k, 0.74, 0.92)));
+    // (a short one goes up on tiptoe and a tall one gives at the knees, half the difference each, as far as that goes)
+    const lift = Math.min(0.07, up * 0.5) * c, give = Math.min(0.16, dn * 0.5) * c, kn = Math.acos(1 - give / 0.85);
+    return { ax: -0.95 - 0.5 * dn, ay: s * -0.75, az: s * 0.2, fx: -1.1, tx: 0.03 + 0.09 * c + 0.5 * dn * c, hx: (0.02 - 1.1 * up + 0.7 * dn) * c, hz: 0.26 * c, drop: give - lift, ...(give > 0.004 ? { lx: -kn, kx: 2 * kn, footAbs: -kn } : lift > 0.004 ? { footAbs: Math.asin(Math.min(0.9, lift / 0.13)) } : null) }; } },
+  // hug (couple.js): the arms round their back, one over their shoulder and the other under their arm, the head past theirs, by the
+  // same side for both, and a slow sway
+  hug: { dur: 3.4, both: true, in: 0.55, out: 0.6, pose: (k, s, r, amp, a) => {
+    const dh = a?.aim || 0, up = Math.max(0, dh), dn = Math.max(0, -dh), w = Math.sin(k * Math.PI * 4) * 0.035, over = s > 0 ? 1 : 0;
+    return { ax: (over ? -1.45 : -0.85) - 0.4 * up * over, ay: s * -0.8, az: s * 0.16, fx: -1.15, tx: 0.08 + 0.55 * dn, hx: 0.12 - 0.5 * up, hz: 0.16, tz: 0.05 + w }; } },
   // whistle: the fingers to the mouth, the head up a touch, held for about half a second
   whistle: { dur: 0.9, pose: (k, s) => ({ ax: -1.2, az: -s * 0.1, ay: -s * 0.85, fx: -2.25, hx: -0.06 }) },
   // (moving over to another seat of a motor vehicle, vehicles.js switchSeat: both hands down on the seat, leaning over, and back)

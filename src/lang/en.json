@@ -5572,7 +5572,7 @@
  "keys.do.posture": "Posture (crouch, sit, lie down)",
  "keys.do.crouch": "Quick crouch",
  "keys.do.gestures": "Gestures (held)",
- "keys.do.greet": "Greet (held: provoke)",
+ "keys.do.greet": "Greet (held: provoke; by your partner, a kiss or, held, a hug)",
  "keys.do.view": "First or third person",
  "keys.do.players": "See everything and who is playing (held)",
  "keys.do.craft": "Craft (held: look back)",
@@ -9199,5 +9199,12 @@
  "item.tinderbox.desc": "A small tin with a steel striker, a flint and char cloth. With a torch or a lamp in your hand and no fire close by, it lights it. It lasts about eighty lights.",
  "guns.aim_tip": "Right click: hold to aim, tap to keep aiming",
  "guns.aim_tip_touch": "⊕: aim",
- "touch.aim": "Aim"
+ "touch.aim": "Aim",
+ "couple.kiss": "Kiss",
+ "couple.hug_hold": "Hold: hug",
+ "couple.wants.kiss": "{name} wants to give you a kiss",
+ "couple.wants.hug": "{name} wants to give you a hug",
+ "couple.busy": "{name} cannot right now",
+ "couple.no_answer": "No answer",
+ "mind.why.loved": "your partner's affection"
 }

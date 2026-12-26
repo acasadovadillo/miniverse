@@ -5878,7 +5878,7 @@
  "keys.do.posture": "Postura (agacharse, sentarse, tumbarse)",
  "keys.do.crouch": "Agacharse rápido",
  "keys.do.gestures": "Gestos (mantenida)",
- "keys.do.greet": "Saludar (mantenida: provocar)",
+ "keys.do.greet": "Saludar (mantenida: provocar; junto a tu pareja, besar o, mantenida, abrazar)",
  "keys.do.view": "Primera o tercera persona",
  "keys.do.players": "Ver todo y quién juega (mantenida)",
  "keys.do.craft": "Fabricar (mantenida: mirar atrás)",
@@ -9732,5 +9732,12 @@
  "item.tinderbox.desc": "Una cajita de lata con eslabón, pedernal y yesca. Si llevas una antorcha o un candil en la mano y no hay fuego cerca, sirve para encenderlos. Dura unas ochenta veces.",
  "guns.aim_tip": "Clic derecho: mantener para apuntar, un toque para dejarlo fijo",
  "guns.aim_tip_touch": "⊕: apuntar",
- "touch.aim": "Apuntar"
+ "touch.aim": "Apuntar",
+ "couple.kiss": "Besar",
+ "couple.hug_hold": "Mantén: abrazar",
+ "couple.wants.kiss": "{name} quiere darte un beso",
+ "couple.wants.hug": "{name} quiere darte un abrazo",
+ "couple.busy": "{name} no puede ahora mismo",
+ "couple.no_answer": "No responde",
+ "mind.why.loved": "el cariño de tu pareja"
 }
