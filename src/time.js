@@ -1,8 +1,9 @@
-// Tiempo: hora del día, días, estaciones y clima. También la luz de la noche (farolas, ventanas,
-// antorchas), la lluvia, la nieve, la niebla y las tormentas.
-// La hora es la de Madrid (con el cambio de hora de verano e invierno) y la estación, la del calendario: si se
-// juega de noche, en el juego es de noche. El admin puede adelantarla o atrasarla (/time set) y volver a la de
-// Madrid (/time reset). Los días cuentan desde que empezó la partida; los que pasan sin jugar se viven al volver.
+// Time: hour of the day, days, seasons and weather. Also the night light (street lamps, windows,
+// torches), the rain, the snow, the fog and the storms.
+// The hour is Madrid's (with the summer and winter clock change) and the season, the calendar's: if one
+// plays at night, in the game it is night. The admin can move it forward or back (/time set) and return to
+// Madrid's (/time reset). The days count from when the game started; those that pass without playing are lived on
+// returning.
 import { mk, ihash } from './util.js';
 import { SEASONS } from './art/seasons.js';
 import { Audio } from './audio.js';
@@ -15,15 +16,16 @@ import { skyGlyph } from './ui/glyphs.js';
 import { apagada } from './opciones.js';
 import { MoreWeather } from './moreweather.js';
 
-// (antes, un día duraba 20 minutos y empezaba a las 7: con eso se sabe en qué día iban las partidas de entonces)
+// (before, a day lasted 20 minutes and started at 7: with this one knows which day the saved games of back then were
+// on)
 const OLD_DAY_LEN = 1200, OLD_START_HOUR = 7;
-const HELD_LIGHT = { antorcha: 64, lampara: 76 };   // lo que alumbra llevándolo en la mano, y cuánto
+const HELD_LIGHT = { antorcha: 64, lampara: 76 };   // what lights up when held in the hand, and how much
 export const DAY_MS = 864e5;
 const HOUR_MS = 36e5;
 const MELT = 250;   // m the line of the fallen snow goes back up each day without more (snowFalls)
-const CATCH_UP = 7;               // días sin jugar que se viven al volver, como mucho
-// Cuándo empieza cada estación (mes, día): primavera el 20 de marzo, verano el 21 de junio, otoño el 22 de
-// septiembre e invierno el 21 de diciembre
+const CATCH_UP = 7;               // days without playing that are lived on returning, at most
+// When each season starts (month, day): spring on 20 March, summer on 21 June, autumn on 22
+// September and winter on 21 December
 const SEASON_START = [[2, 20], [5, 21], [8, 22], [11, 21]];
 export const WEATHER = {
   sol: { get name() { return tr('weather.name.sol'); }, icon: '☀' },
@@ -32,7 +34,7 @@ export const WEATHER = {
   tormenta: { get name() { return tr('weather.name.tormenta'); }, icon: '⛈', rain: 2 },
   niebla: { get name() { return tr('weather.name.niebla'); }, icon: '🌫' },
   nieve: { get name() { return tr('weather.name.nieve'); }, icon: '❄', snow: true },
-  ventisca: { get name() { return tr('weather.name.ventisca'); }, icon: '🌨', snow: true, fog: true },   // (cerca de los polos, siempre)
+  ventisca: { get name() { return tr('weather.name.ventisca'); }, icon: '🌨', snow: true, fog: true },   // (near the poles, always)
 };
 // More weather (ROADMAP Phase 2 «Más tipos de clima», src/moreweather.js): hail (short bursts in a spring or summer storm
 // afternoon: white pellets that bounce, a rattle; harmless) and sleet (cold rain with wet snow near freezing: it wets as rain
@@ -48,7 +50,7 @@ if (MORE_WEATHER) Object.assign(WEATHER, {
 const OLD_KIND = { granizo: 'tormenta', aguanieve: 'lluvia' };
 export const wxKind = w => WEATHER[w]?.kind || OLD_KIND[w] || w;
 const weekdayOf = realDay => (((realDay + 4) % 7) + 7) % 7;   // (as routines.js: 0 Sunday)
-const POLAR = 86;   // a partir de esta latitud, ventisca
+const POLAR = 86;   // from this latitude on, blizzard
 // The moon's phases (ROADMAP Phase 2): the real lunar month, 29.53 days from a known new moon (6 January 2000, 18:14 UTC), on
 // the game's clock (the real one plus the admin's shift; a guest's is the host's), so every player sees the same moon.
 // ?fasesluna=0: the full moon every night, as before, and no phase on the clock
@@ -86,18 +88,18 @@ export function sunTimesFor(realDay, lat, offH) {
   sunCache.set(q, S);
   return S;
 }
-// Probabilidades de cada tiempo por estación (lo que sobra es sol)
+// Probabilities of each weather by season (what is left over is sun)
 export const CHANCES = [
   [['lluvia', 0.28], ['tormenta', 0.05], ['niebla', 0.08], ['nubes', 0.15]],
   [['lluvia', 0.1], ['tormenta', 0.12], ['niebla', 0.03], ['nubes', 0.1]],
   [['lluvia', 0.28], ['tormenta', 0.07], ['niebla', 0.2], ['nubes', 0.15]],
   [['nieve', 0.45], ['niebla', 0.15], ['nubes', 0.15]],
 ];
-// Luces fijas del pueblo: la farola (las ventanas de las casas dan luz por sí mismas, como piezas que son)
+// Fixed lights of the village: the street lamp (the windows of the houses give light by themselves, being pieces)
 const VILLAGE_LIGHTS = [{ x: 19.5, y: 20.5, z: 52, r: 64 }];
 
-// La hora de Madrid, en milisegundos como si fuera UTC (así el día y la hora salen con divisiones). La
-// diferencia con UTC se vuelve a mirar cada minuto, por el cambio de hora.
+// Madrid's time, in milliseconds as if it were UTC (so the day and the hour come out with divisions). The
+// difference with UTC is checked again every minute, because of the clock change.
 const MADRID = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
 let zone = { at: -Infinity, off: 0 };
 export function madridMs(now = Date.now()) {
@@ -107,7 +109,7 @@ export function madridMs(now = Date.now()) {
   }
   return now + zone.off;
 }
-// La estación de un día (días desde el 1 de enero de 1970) y el día en que empezó
+// The season of a day (days since 1 January 1970) and the day it began
 export function seasonOf(day) {
   const y = new Date(day * DAY_MS).getUTCFullYear();
   let best = null;
@@ -115,16 +117,16 @@ export function seasonOf(day) {
   return best;
 }
 
-export const WEATHERS = Object.keys(WEATHER);   // (para /weather)
+export const WEATHERS = Object.keys(WEATHER);   // (for /weather)
 let langV = 0;   // (how many times the language has changed)
 onLangChange(() => { langV++; });
 export class TimeSystem {
   constructor(game) {
     this.game = game;
-    this.day = -1;          // el último día (de los de verdad) que ya ha amanecido en la partida
-    this.wday = -1;         // el día del tiempo que hace ahora
-    this.dayBase = 0;       // el día de verdad en que empezó la partida (su día 0)
-    this.shift = 0;         // horas que el admin ha adelantado (o atrasado) el reloj
+    this.day = -1;          // the last day (of the real ones) that has already dawned in the game
+    this.wday = -1;         // the day of the current weather
+    this.dayBase = 0;       // the real day on which the game started (its day 0)
+    this.shift = 0;         // hours the admin has moved the clock forward (or back)
     this.weather = 'sol';
     this.light = mk(1, 1);
     this.drops = [];
@@ -135,21 +137,21 @@ export class TimeSystem {
     this.hereW = 'sol';      // (more weather: the weather where the player is, moreweather.js)
     this.more = MORE_WEATHER ? new MoreWeather(this, CHANCES, seasonOf) : null;
   }
-  // Jugando en el mundo de otro, su día 0 y su reloj (los manda su juego con la hora)
+  // Playing in someone else's world, their day 0 and their clock (their game sends them with the time)
   get remote() { return this.game.live?.guest ? this.game.live.clockBase : null; }
   get base() { return this.remote?.db ?? this.dayBase; }
   get now() { return madridMs() + (this.remote?.sh ?? this.shift) * HOUR_MS; }
   get realDay() { return Math.floor(this.now / DAY_MS); }
-  get dayIndex() { return this.realDay - this.base; }              // días desde que empezó la partida
+  get dayIndex() { return this.realDay - this.base; }              // days since the game started
   get hour() { return (this.now % DAY_MS) / HOUR_MS; }
-  // En el planeta, cada longitud tiene su hora (la del pueblo es la de Madrid: una hora más por cada 15° al este) y
-  // en el hemisferio sur las estaciones van al revés. «Aquí» es donde está el jugador
+  // On the planet, each longitude has its hour (the village's is Madrid's: one more hour for each 15° east) and
+  // in the southern hemisphere the seasons go the other way round. «Here» is where the player is
   hourAt(x, y = this.here.y) { return (((this.hour + zoneOf(x, y)) % 24) + 24) % 24; }
   get here() { const p = this.game.player; return p && this.game.scene === this.game.world ? p : { x: 0, y: 30 }; }
   get localHour() { return this.hourAt(this.here.x); }
   get localSeason() { return southOf(this.here.x, this.here.y) ? (this.season + 2) % 4 : this.season; }
-  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.x, this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (lo que manda un op, también en los polos)
-  get t() { return this.dayIndex + this.hour / 24; }                // (con decimales)
+  get weatherHere() { return !this.locked && Math.abs(latOf(this.here.x, this.here.y)) > POLAR ? 'ventisca' : this.more && !this.locked ? this.hereW : this.weather; }   // (what an op sets rules, also at the poles)
+  get t() { return this.dayIndex + this.hour / 24; }                // (with decimals)
   get season() { return seasonOf(this.realDay).season; }
   get year() { return new Date(this.realDay * DAY_MS).getUTCFullYear(); }
   get dayOfSeason() { return this.realDay - seasonOf(this.realDay).start + 1; }
@@ -188,8 +190,9 @@ export class TimeSystem {
     return 'sol';
   }
 
-  // dayBase: las partidas de antes siguen en el día en que iban. seenDay: el último día que amaneció jugando (antes se
-  // guardaba como "seen", que es también lo que ha tenido el jugador: si no es un número, es eso, y se empieza hoy)
+  // dayBase: the older saved games stay on the day they were on. seenDay: the last day that dawned while playing
+  // (before it was saved as "seen", which is also what the player had: if it is not a number, it is that, and it starts
+  // today)
   reset(save = {}) {
     const today = Math.floor(madridMs() / DAY_MS);
     this.dayBase = save.dayBase ?? today - Math.floor((save.clock || 0) / OLD_DAY_LEN + OLD_START_HOUR / 24);
@@ -205,7 +208,7 @@ export class TimeSystem {
   }
   save(out) { Object.assign(out, { dayBase: this.dayBase, timeShift: this.shift, seenDay: this.day, frozenHour: this.game.frozenHour ?? null }); if (this.snowL) { out.snowL = this.snowL; out.snowD = this.snowD; } else { delete out.snowL; delete out.snowD; } }
 
-  // Cambia el aspecto del mundo según la estación (la vista rehace el suelo y las plantas al verlo)
+  // Changes the look of the world according to the season (the view rebuilds the ground and the plants on seeing it)
   // (in winter there is snow on the high ground only, earth.js lookSeason: down here the land looks as at the end of the autumn)
   applySeason() { const gen = this.game.world.gen; gen.season = yearCode(this.localSeason, this.snowL || 0); gen.here = this.lookAt(this.here.x, this.here.y); }
   // (near the line it does not change at every step: 70 m between going up into the snow and out of it)
@@ -231,7 +234,7 @@ export class TimeSystem {
     if (rd !== this.wday) { this.wday = rd; this.weather = this.weatherFor(this.dayIndex); this.applySeason(); if (this.more && !this.locked) this.more.tick(0, true); }
     this.snowFalls();
     if (g.world.gen.here !== this.lookAt(this.here.x, this.here.y)) this.applySeason();   // (up to the snow, or down from it)
-    // Amanece (ya jugando): un día nuevo, o los que han pasado sin jugar, cada uno con su tiempo
+    // Dawn (already playing): a new day, or those that passed without playing, each with its weather
     if (rd > this.day && dt > 0) {
       const n = rd - this.day;
       for (let r = this.day + 1; r <= rd; r++) { this.weather = this.weatherFor(r - this.base); g.hook('onDay', r - this.base); }
@@ -243,8 +246,8 @@ export class TimeSystem {
       if (n > 1 && !g.live.guest) hud.toast(tr('time.passed', { n, ...today }));
       else if (n === 1) hud.big({ title: tr('big.day', { n: this.dayOfSeason, season: tr('nature.season.' + this.season) }), sub: `${this.info.name}${first}`, kind: 'world', line: tr('time.day', today) });
     }
-    // El tiempo que ha puesto un op (/weather, o /gamerule doWeatherCycle false): manda mientras dure; al acabar,
-    // vuelve el del día
+    // The weather an op has set (/weather, or /gamerule doWeatherCycle false): it rules while it lasts; when it ends,
+    // the day's comes back
     const lock = g.weatherLock;
     if (lock && lock.until !== null && Date.now() >= lock.until) g.weatherLock = null;
     if (g.weatherLock && WEATHER[g.weatherLock.w]) { this.weather = g.weatherLock.w; this.locked = true; }
@@ -256,7 +259,7 @@ export class TimeSystem {
       if (hail && !this.hailSaid && !g.indoors && g.scene === g.world && dt > 0) hud.toast(tr('weather.hail.start'));
       this.hailSaid = hail;
     }
-    // /gamerule doDaylightCycle false: el reloj se queda a la hora que era (lo lleva quien lleva el mundo)
+    // /gamerule doDaylightCycle false: the clock stays at the hour it was (whoever runs the world runs it)
     if (g.rules.doDaylightCycle === false && !g.live.guest) {
       if (g.frozenHour == null) g.frozenHour = this.hour;
       else { const d = ((g.frozenHour - this.hour + 36) % 24) - 12; if (Math.abs(d) > 1 / 240) this.shift += d; }
@@ -278,12 +281,12 @@ export class TimeSystem {
     this.flash = Math.max(0, this.flash - dt * 2.5);
   }
 
-  // Poner una hora del día de hoy (en horas, con decimales: 18.5 son las 18:30), con el comando /time set: el
-  // reloj sigue andando desde ahí. Y volver a la hora de Madrid (/time reset)
+  // Setting an hour of today (in hours, with decimals: 18.5 is 18:30), with the command /time set: the
+  // clock keeps going from there. And returning to Madrid's time (/time reset)
   setHour(hour) {
     const here = this.now - this.shift * HOUR_MS;
     this.shift = hour - (here % DAY_MS) / HOUR_MS;
-    if (this.game.frozenHour != null) this.game.frozenHour = hour;   // (con el reloj parado, se para a la nueva)
+    if (this.game.frozenHour != null) this.game.frozenHour = hour;   // (with the clock stopped, it stops at the new one)
     this.update(0);
   }
   realHour() { this.shift = 0; if (this.game.frozenHour != null) this.game.frozenHour = this.hour; this.update(0); }
@@ -291,7 +294,7 @@ export class TimeSystem {
   // real one. (Kept for old callers: o is the bed, or null)
   sleep(o = null) { return this.game.needs?.sleep(o); }
 
-  // Oscuridad (0 a 1) según la hora de aquí
+  // Darkness (0 to 1) according to the local hour
   darkness() {
     const h = this.localHour;
     let d;

@@ -1,9 +1,9 @@
-// Inventario: 36 casillas. Las 9 primeras son la barra rápida (lo que cabe en las manos y los bolsillos);
-// las otras 27 solo se pueden usar con una mochila puesta. Cada casilla es { id, n } o null (la ropa lleva
-// además su color: { id, n: 1, color }). equip: lo que se lleva puesto, por hueco del cuerpo
-// (ver WEAR_SLOTS en items.js), como { id, color }.
+// Inventory: 36 slots. The first 9 are the hotbar (what fits in the hands and the pockets);
+// the other 27 can only be used with a backpack on. Each slot is { id, n } or null (the clothes carry
+// their colour as well: { id, n: 1, color }). equip: what is being worn, by body slot
+// (see WEAR_SLOTS in items.js), as { id, color }.
 import { ITEMS, LEGACY_ITEMS, modernSlots } from './items.js';
-import './buildables.js';   // (apunta en LEGACY_ITEMS los muebles y las estaciones, que ya no son objetos)
+import './buildables.js';   // (it notes in LEGACY_ITEMS the furniture and the stations, which are no longer items)
 import { BULKY, BULKY_PARTS } from './carry-items.js';   // (the big things carried in the arms: see carry.js)
 import { tracked, stamp, joins, blend, sameStack, takeOrder, plain, FIELDS } from './catch.js';   // (the fish: each stack its weight and its day)
 import { t } from './i18n.js';
@@ -23,16 +23,16 @@ const pieceOf = (s, color) => ({ color, ...(s.dur !== undefined && { dur: s.dur 
 export class Inventory {
   constructor(data) {
     this.slots = Array.from({ length: SLOTS }, (_, i) => (data?.slots?.[i] ? { ...data.slots[i] } : null));
-    this.spill = modernSlots(this.slots);   // (lo que ya no es un objeto, por sus materiales; spill: lo que no ha cabido, que el juego deja a los pies)
+    this.spill = modernSlots(this.slots);   // (what is no longer an item, by its materials; spill: what did not fit, which the game leaves at one's feet)
     // A big thing (carry-items.js) is never in a slot or waiting in keep: the first one found goes to armsSaved (the
     // weight inventory puts it back in the arms; this one gives its parts: Carry.reset), the others become their parts.
     // (A save of the weight inventory keeps what is carried in keep, with arms: 1; an older game may have put it in a slot)
     this.armsSaved = null;
     const big = s => { if (!this.armsSaved) this.armsSaved = { id: s.id, ...(s.day !== undefined && { day: s.day }), ...(s.cq && { cq: s.cq }) }; else for (const [m, k] of BULKY_PARTS[s.id] || [[s.id, 1]]) this.spill.push([m, k]); };   // (the strongbox, its own part: itself)
     this.slots.forEach((s, i) => { if (s && BULKY[s.id]) { big(s); this.slots[i] = null; } });
-    // Lo de una versión más nueva del juego (un id que este no conoce): no se ve ni se usa, pero no se pierde. Se aparta
-    // (kept: [{ i: su casilla, s }]; keptEquip: lo puesto, por hueco del cuerpo) y al guardar vuelve a su sitio (toSave).
-    // keep: lo que la última vez no tuvo sitio donde volver
+    // What is from a newer version of the game (an id this one does not know): it is neither seen nor used, but it is not
+    // lost. It is set aside (kept: [{ i: its slot, s }]; keptEquip: what is worn, by body slot) and on saving it goes
+    // back to its place (toSave). keep: what last time had no place to go back to
     this.kept = [];
     this.slots.forEach((s, i) => { if (s && !ITEMS[s.id]) { this.kept.push({ i, s }); this.slots[i] = null; } });
     this.selected = data?.selected ?? 0;
@@ -41,7 +41,7 @@ export class Inventory {
     this.bare = !!data?.hand;
     this.equip = Object.fromEntries(Object.entries(data?.equip || {}).filter(([, v]) => v && ITEMS[v.id]));
     this.keptEquip = Object.fromEntries(Object.entries(data?.equip || {}).filter(([, v]) => v?.id && !ITEMS[v.id]));
-    // (lo de keep que ya se conoce, a una casilla que se pueda usar: sin mochila, las suyas no)
+    // (what of keep is now known, to a usable slot: without a backpack, its slots are not)
     for (const s of Array.isArray(data?.keep) ? data.keep : []) {
       if (!s?.id) continue;
       if (BULKY[s.id]) { big(s); continue; }
@@ -49,25 +49,25 @@ export class Inventory {
       if (free >= 0) this.slots[free] = { ...s }; else this.kept.push({ i: -1, s: { ...s } });
     }
     this.onChange = null;
-    this.infinite = false;   // modo admin: usar o gastar algo no lo quita (moverlo, tirarlo o guardarlo sí)
-    this.v = 0;              // sube con cada cambio (para saber si hay que rehacer el muñeco)
+    this.infinite = false;   // admin mode: using or spending something does not remove it (moving, dropping or storing it does)
+    this.v = 0;              // goes up with each change (to know whether the doll must be redone)
     // What was in hand before ({ slot, id }), for a tap of F (src/ui/wheel.js): not saved. selectedAt: when the slot changed
     this.prev = null;
     this.selectedAt = 0;
     this.armsFull = false;   // (both hands busy, pushing the wheelbarrow: nothing is in the hand. Carry.syncArms sets it, in either inventory)
   }
   get held() { return this.armsFull || this.bare ? null : this.slots[this.selected]; }
-  // Casillas que se pueden usar: la barra rápida y, con mochila, las suyas
+  // Slots that can be used: the hotbar and, with a backpack, its own
   get cap() { const b = this.equip.espalda; return HOTBAR + (b ? ITEMS[b.id].bag || 0 : 0); }
   usable(i) { return i < this.cap; }
   changed() { this.v++; this.onChange?.(); }
 
-  // Añade y devuelve lo que no haya cabido. Primero completa montones, luego usa huecos (barra rápida antes).
-  // extra: lo propio de la prenda (su color); sin él, la ropa sale del color de fábrica
+  // Adds and returns what did not fit. First it completes stacks, then uses empty slots (hotbar first).
+  // extra: what is particular to the garment (its colour); without it, the clothes come in the factory colour
   add(id, n, extra) {
     const L = LEGACY_ITEMS[id] || (!this.weight && BULKY_PARTS[id]);   // (a big thing, in this inventory: its parts)
-    if (L) { let left = 0; for (const [m, k] of L) left += this.add(m, n * k); return left; }   // (una valla o un mueble sueltos de antes: sus materiales)
-    if (!ITEMS[id]) return n;   // (de una versión más nueva: no cabe, y quien lo daba se lo queda)
+    if (L) { let left = 0; for (const [m, k] of L) left += this.add(m, n * k); return left; }   // (a loose fence or piece of furniture from before: its materials)
+    if (!ITEMS[id]) return n;   // (from a newer version: it does not fit, and whoever was giving it keeps it)
     const max = ITEMS[id].stack, cap = this.cap;
     extra ||= ITEMS[id].wear ? { color: ITEMS[id].dye } : undefined;
     if (extra?.inHands) { extra = { ...extra }; delete extra.inHands; }   // (a garment once carried folded in the hands, carry.js toHands: an ordinary stack here)
@@ -79,13 +79,13 @@ export class Inventory {
   }
   // (ok: which of its stacks count; by itself, all but the trophies)
   count(id, ok = plain) { return this.slots.reduce((t, s) => t + (s?.id === id && ok(s) ? s.n : 0), 0); }
-  // Cuántos de un objeto caben todavía
+  // How many of an item still fit
   room(id) {
     if (LEGACY_ITEMS[id]) id = LEGACY_ITEMS[id][0][0];
     const max = ITEMS[id].stack, fish = tracked(id) ? stamp(id) : null;
     return this.slots.slice(0, this.cap).reduce((t, s) => t + (!s ? max : s.id === id && (fish ? joins(s, fish) : !s.color) ? max - s.n : 0), 0);
   }
-  // Quita n de un objeto, de donde esté (primero de las casillas de la mochila, luego de la barra rápida; of fish, the
+  // Removes n of an item, from wherever it is (first from the backpack's slots, then from the hotbar; of fish, the
   // oldest first and never a trophy). ok: of which stacks; took(s, k): told each stack and how many of it
   remove(id, n, ok = plain, took = null) {
     if (this.infinite) { this.changed(); return; }
@@ -98,8 +98,8 @@ export class Inventory {
     }
     this.changed();
   }
-  // Quita n de una casilla concreta (y lo devuelve, con su color). force: también en modo admin (al tirarlo
-  // o guardarlo en un cofre)
+  // Removes n from a specific slot (and returns it, with its colour). force: also in admin mode (when dropping it
+  // or storing it in a chest)
   take(i, n = 1, force = false) {
     const s = this.slots[i];
     if (!s) return null;
@@ -111,7 +111,8 @@ export class Inventory {
     this.changed();
     return out;
   }
-  // Mover de una casilla a otra: junta montones del mismo objeto o intercambia (sin mochila, las suyas no se usan)
+  // Moving from one slot to another: it joins stacks of the same item or swaps (without a backpack, its slots are not
+  // used)
   move(from, to) {
     if (from === to || !this.usable(from) || !this.usable(to)) return;
     const a = this.slots[from], b = this.slots[to];
@@ -158,8 +159,8 @@ export class Inventory {
     return true;
   }
 
-  // ---------- Ropa ----------
-  // Ponerse lo de una casilla: lo que hubiera en ese hueco del cuerpo pasa a la casilla
+  // ---------- Clothes ----------
+  // Putting on what is in a slot: whatever was in that body slot goes to the slot
   wear(i) {
     const s = this.slots[i], slot = s && ITEMS[s.id].wear;
     if (!slot) return false;
@@ -169,8 +170,8 @@ export class Inventory {
     this.changed();
     return true;
   }
-  // Quitarse lo de un hueco y guardarlo en la primera casilla libre. Devuelve un motivo si no se puede.
-  // La mochila, solo vacía (y va a la barra rápida, que es lo que queda sin ella).
+  // Taking off what is in a body slot and storing it in the first free slot. Returns a reason if it cannot.
+  // The backpack, only empty (and it goes to the hotbar, which is what is left without it).
   unwear(slot) {
     const it = this.equip[slot];
     if (!it) return null;
@@ -184,16 +185,20 @@ export class Inventory {
     return null;
   }
 
-  // Sin mochila, lo apartado que iba en sus casillas ya no tiene casilla propia (se guardaría donde no se puede usar, y
-  // una mochila que te pongas luego lo pisaría): vuelve con lo demás, a donde quepa al guardar (toSave)
+  // Without a backpack, what was set aside in its slots no longer has a slot of its own (it would be stored where it
+  // cannot be used, and a backpack you put on later would overwrite it): it goes back with the rest, to wherever it
+  // fits on saving (toSave)
   unbag() { for (const e of this.kept) if (e.i >= HOTBAR) e.i = -1; }
-  // Algo de una versión más nueva que vuelve a ti (de un cofre que se cambia de sitio, por ejemplo): se aparta con lo demás
+  // Something from a newer version that comes back to you (from a chest that is moved, for example): it is set aside with
+  // the rest
   keepUnknown(s) { this.kept.push({ i: -1, s: { ...s } }); }
-  // Lo apartado de una versión más nueva que estaba en esa casilla (para dejarlo con los demás al soltar la mochila)
+  // What was set aside from a newer version that was in that slot (to leave it with the others on taking off the
+  // backpack)
   takeKept(i) { const k = this.kept.findIndex(e => e.i === i); return k < 0 ? null : this.kept.splice(k, 1)[0].s; }
 
-  // wardrobe: qué ropa había cuando se guardó (2: con calcetines), para dar a las partidas de antes la que falte. Lo
-  // apartado (kept) vuelve a su casilla o, si ya está ocupada, a otra libre que se pueda usar; si no hay ninguna, a keep
+  // wardrobe: which clothes there were when it was saved (2: with socks), to give the older saved games those missing.
+  // What was set aside (kept) goes back to its slot or, if it is already taken, to another free usable one; if there is
+  // none, to keep
   toSave() {
     const slots = this.slots.map(s => (s ? { ...s } : null)), equip = { ...this.equip }, keep = [], cap = this.cap;
     for (const { i, s } of this.kept) { const j = i >= 0 && i < cap && !slots[i] ? i : slots.findIndex((x, k) => !x && k < cap); if (j >= 0) slots[j] = { ...s }; else keep.push({ ...s }); }

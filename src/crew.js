@@ -1,11 +1,11 @@
-// La barca ya no es un objeto que se lleva en la mano: se construye (B, pestaña Exterior) en el agua, junto a la
-// orilla, y queda amarrada (world.moorBoat). Con E se sube uno a la que tenga cerca, y rema; con E otra vez, junto a
-// tierra, se baja y la barca se queda amarrada allí. Apuntándola, X la desmonta y devuelve sus materiales.
-// La barca es para dos: quien está cerca de la barca de otro jugador puede subirse (E). El pasajero va sentado en el
-// banco de atrás, sin remar: su sitio lo da la barca (cada juego lo calcula con lo que ve, para que no se quede
-// atrás con el retraso de la red) y baja con E si hay tierra cerca. Si quien rema baja a tierra, baja con él; si se
-// va del mundo en mitad del agua, la barca se queda para el pasajero. Lejos de tierra, uno se puede tirar al agua (la
-// barca se queda amarrada allí) y, nadando, subirse a una barca.
+// The boat is no longer an item carried in the hand: it is built (B, Outside tab) in the water, by the
+// shore, and stays moored (world.moorBoat). With E one boards the one nearby, and rows; with E again, next to
+// land, one gets off and the boat stays moored there. Aiming at it, X takes it apart and gives back its materials.
+// The boat is for two: whoever is near another player's boat can board it (E). The passenger sits on the
+// back bench, without rowing: their place is given by the boat (each game works it out with what it sees, so they are not left
+// behind with the network's delay) and they get off with E if there is land nearby. If the rower goes ashore, they get off with
+// them; if the rower leaves the world in the middle of the water, the boat stays for the passenger. Far from land, one can jump into
+// the water (the boat stays moored there) and, swimming, board a boat.
 // The boat while somebody rows it, playing together (BOATS_ON): it is not only in the rower's game. Its record stays in the world,
 // d.rowed[rid] in the chunk where it was untied: { b: the moored boat it was, by: who rows it, x, y, a: where it was last, k, f: its
 // kind and fuel (boats.js), l: the big thing in its bow, which goes with the rower }. As with the motor vehicles (vehicles.js
@@ -27,7 +27,7 @@ import { apagada } from './opciones.js';
 import { boatKind, boatItem, TANK } from './boats.js';
 import { copy } from './livesync.js';
 
-const REACH = 2.6, BEHIND = 0.7;   // desde dónde se sube y a qué distancia del que rema se va sentado
+const REACH = 2.6, BEHIND = 0.7;   // from where one boards and at what distance from the rower one sits
 const DEEP_BOARD = 0.3;   // (m of dive, entities.js: deeper than this, no boat is offered)
 // Untying a moored boat, playing together: whoever runs the world says who got it (boatsLost, live.js 'boatno'), so two
 // never row the same boat. ?boatlock=0: as before. LOST_WAIT: s after untying in which a «no» still counts
@@ -141,14 +141,15 @@ export class Crew {
     if (p.aboard) { out.player.boat = false; delete out.player.bk; delete out.player.bf; if (!p.cartSeat) out.player.bw = 1; }
     if (p.boat && this.rid) { out.player.br = this.rid; if (this.decides()) this.write(this.rid, p.x, p.y, this.turn(p), p.boatFuel, this.game.carry?.held, true); }
   }
-  // El jugador que lleva la barca, por su id (null si ya no está en el mundo)
+  // The player who has the boat, by their id (null if they are no longer in the world)
   driver(id) {
     const g = this.game;
     if (id === Profile.id) return g.player;
     for (const peer of g.live.others) if (peer.id === id && peer.sc === 'world' && peer.entity) return peer.entity;
     return null;
   }
-  // Hacia dónde apunta la barca que se ve (gira poco a poco: se usa ese giro, y así el pasajero va siempre en su banco)
+  // Where the boat in view points (it turns gradually: that turn is used, and so the passenger always sits on their
+  // bench)
   turn(d) {
     const m = this.game.view3d?.actors.models.get(d);
     return m?.person ? m.person.root.rotation.y : d.remote ? d.yaw ?? 0 : Math.atan2(d.face.x, d.face.y);
@@ -181,7 +182,7 @@ export class Crew {
     else if (BOATS_ON && !d && (g.live.cut || g.time - this.cutT < 3)) { p.stop(); return; }
     else this.leave(d);
   }
-  // Un sitio en tierra, cerca de la barca (o null)
+  // A spot on land, near the boat (or null)
   land(cx = this.p.x, cy = this.p.y) {
     const w = this.game.world;
     for (const r of [1, 1.5, 2, 2.5, 3, 3.5]) for (let i = 0; i < 12; i++) {
@@ -192,7 +193,8 @@ export class Crew {
     }
     return null;
   }
-  // Bajar: a tierra si la hay cerca (d: el que remaba, si ha bajado: a su lado). Si no, la barca se queda para ti
+  // Getting off: onto land if there is any nearby (d: the rower, if they have got off: beside them). If not, the boat
+  // stays for you
   leave(d) {
     const g = this.game, p = this.p, spot = (d && this.land(nearX(d.x, p.x), d.y)) || this.land();
     const R = !p.cartSeat && this.active() && !this.driver(p.aboard)?.boat ? this.recOf(p.aboard) : null;   // (nobody rows it any more)
@@ -210,16 +212,16 @@ export class Crew {
     }
     // (it had one, and it is over: the boat is moored already, by here)
     if (kept && this.active() && !d?.boat && (d || !spot)) { if (spot) [p.x, p.y] = spot; else this.settle(true); Audio.door(); return; }
-    // (quien remaba ha bajado a tierra y tú también: la barca se queda amarrada donde ibas; él no la amarró, yendo tú)
-    // (which boat it was and its fuel, the driver's: boats.js, told in their state, live.js bk bf)
+    // (the rower has gone ashore and you too: the boat stays moored where you were going; they did not moor it, since
+    // you were aboard) (which boat it was and its fuel, the driver's: boats.js, told in their state, live.js bk bf)
     if (spot && d && !d.boat && g.world.boatWater(p.x, p.y)) g.world.moorBoat(p.x, p.y, this.turn(d), undefined, undefined, d.boatKind, d.boatFuel ?? p.boatFuel);
     if (spot) [p.x, p.y] = spot;
     else if (g.world.boatWater(p.x, p.y)) { p.boat = true; p.boatKind = boatKind(d?.boatKind); p.boatFuel = d?.boatFuel ?? 0; hud.toast(t('crew.you_row')); }
     Audio.door();
   }
-  // ---------- tu barca ----------
+  // ---------- your boat ----------
   hasMate() { const g = this.game; return g.live.joined && g.live.others.some(q => q.entity?.aboard === Profile.id); }
-  // Remando: E baja a tierra (delante, o lo más cerca que haya) y deja la barca amarrada
+  // Rowing: E goes ashore (ahead, or the nearest there is) and leaves the boat moored
   ownAction() {
     const p = this.p, w = this.game.world, ax = p.x + p.face.x * 1.1, ay = p.y + p.face.y * 1.1;
     const free = (x, y) => !w.boatWater(x, y) && !w.blocked(x, y) && !w.collidersNear(x, y).some(c => c.r !== undefined && Math.hypot(c.x - x, c.y - y) < c.r + 0.3);
@@ -228,8 +230,8 @@ export class Crew {
     const alt = this.game.boats?.refuelAlt();   // (a can of diesel into a motorboat's tank: boats.js)
     return { text: t('crew.ashore'), run: () => this.disembark(spot), ride: true, ...(alt ? { alt } : {}) };
   }
-  // Lejos de tierra: al agua, por la borda (a un lado), y la barca se queda amarrada donde está (se vuelve a ella nadando)
-  // (rowing with a big thing in the bow: it stays in the moored boat, with its mark, d.boatLoad: carry.js toBoat)
+  // Far from land: into the water, over the side (to one side), and the boat stays moored where it is (one swims back to
+  // it) (rowing with a big thing in the bow: it stays in the moored boat, with its mark, d.boatLoad: carry.js toBoat)
   dive() {
     const g = this.game, p = this.p, yaw = this.turn(p), sx = Math.cos(yaw), sy = -Math.sin(yaw);
     if (p.aboard) p.aboard = null;
@@ -239,15 +241,16 @@ export class Crew {
       if (n) g.carry.toBoat(id, n, p.x, p.y);
       g.carry?.syncArms();
     }
-    p.x += sx * 1.6; p.y += sy * 1.6; p.vx = p.vy = 0;   // (más allá de los remos)
-    // (cae desde la borda: los pies, algo por encima del agua, y la altura va sobre el fondo; ver entities.js, inWater)
+    p.x += sx * 1.6; p.y += sy * 1.6; p.vx = p.vy = 0;   // (beyond the oars)
+    // (one falls from the side: the feet, a little above the water, and the height is over the bottom; see entities.js,
+    // inWater)
     p.depth = g.world.waterDepth(p.x, p.y); p.z = g.world.wetDepth(p.x, p.y) + 0.3; p.vz = 0.5;
     g.onSave?.();
   }
   disembark(spot) {
     const g = this.game, p = this.p, at = [p.x, p.y], yaw = this.turn(p);
     p.boat = false; [p.x, p.y] = spot; p.vx = p.vy = 0;
-    if (!this.hasMate()) this.moor(at[0], at[1], yaw);   // (con pasajero, se la queda él: ver leave)
+    if (!this.hasMate()) this.moor(at[0], at[1], yaw);   // (with a passenger, they keep it: see leave)
     g.carry?.syncArms();   // (a big thing in the bow: back to the arms)
     Audio.door();
     g.onSave?.();
@@ -258,7 +261,7 @@ export class Crew {
     const g = this.game, p = this.p;
     if (g.carry?.refuse('boat') || g.carry?.boatGuard(b)) return;
     const load = g.carry?.loadOf(b), at = [p.x, p.y], was = BOATS_ON ? copy(g.world.delta(Math.floor(b.x / CHUNK), Math.floor(b.y / CHUNK))?.boats?.[b.id]) : null;
-    if (!g.world.unmoorBoat(b)) return;   // (se la ha llevado otro)
+    if (!g.world.unmoorBoat(b)) return;   // (someone else has taken it)
     this.rid = null;
     if (was && this.active()) this.take(b, was);
     this.untied(b, 'row', at);
@@ -647,14 +650,14 @@ export class Crew {
     if (p.boat && this.rid) { if (this.rec(this.rid)?.r.by === Profile.id) { this.ok = true; return; } this.off(null, true); }
     else if (!p.boat && !p.mount) this.settle(true);
   }
-  // Lo que hace E en la barca de otro
+  // What E does in someone else's boat
   action() {
     const d = this.driver(this.p.aboard), name = d?.name || 'otro';
     if (this.p.cartSeat) return { text: t('cart.get_down'), run: () => this.leave(), ride: true };   // (beside a cart's driver)
     if (this.land()) return { text: t('crew.ashore'), run: () => this.leave(), ride: true };
     return { text: t('crew.in_boat_of', { name }), run: () => hud.toast(t('crew.shore_both')), alt: { text: t('crew.jump_in'), run: () => this.dive() } };
   }
-  // Cerca de la barca de otro: subirse, si no va ya alguien
+  // Near someone else's boat: boarding it, if no one is already on it
   canBoard(p, scene) { const g = this.game; return scene === g.world && g.live.joined && !p.boat && !p.mount && !p.aboard && !p.inside && !((p.dive || 0) >= DEEP_BOARD); }
   actionOn(peer) {
     if (this.game.live.others.some(q => q.entity?.aboard === peer.id)) return { text: t('crew.full', { name: peer.name }), run: () => hud.toast(t('crew.two'), 'warn') };
