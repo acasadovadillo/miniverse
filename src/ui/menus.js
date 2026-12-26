@@ -1,4 +1,4 @@
-// Pantallas: inicio de sesión, menú principal, creador de personaje y pausa.
+// Screens: sign-in, main menu, character creator and pause.
 import { initWindows } from './windows.js';
 import { Profile } from '../accounts.js';
 import { LOOK_OPTIONS, DEFAULT_LOOK } from '../looks.js';
@@ -47,16 +47,16 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SCREENS = ['s-login', 's-menu', 's-single', 's-saves', 's-account', 's-creator', 's-credits', 's-pause', 's-shop', 's-settings'];
 const AUTOSAVE_MS = 15000;
-const CHEST_REACH = 4;   // (lo que se puede alejar uno de un cofre abierto)
-const ADMIN_NAME = 'Alberto';   // (el dueño del mundo, que abre el servidor)
-const PUBLISHED_EVERY = 5 * 60000;   // cada cuánto se mira si hay una versión nueva publicada (jugando o en el menú)
-const PUBLISHED_FRESH = 2 * 60000;   // al entrar en el mundo, lo mirado hace menos de esto vale
-const EXPIRY_EVERY = 60 * 60000;     // cada cuánto se mira si el permiso de guardado va a caducar (si se sabe cuándo)
-const KEY_CODE_SEEN = 'pueblo-brotes:llave-codigo';   // (el número de la llave del mundo cuyo código ya ha visto el admin)
+const CHEST_REACH = 4;   // (how far one can move away from an open chest)
+const ADMIN_NAME = 'Alberto';   // (the world's owner, who opens the server)
+const PUBLISHED_EVERY = 5 * 60000;   // how often it checks whether a new version has been published (playing or in the menu)
+const PUBLISHED_FRESH = 2 * 60000;   // on entering the world, a check from less than this ago holds
+const EXPIRY_EVERY = 60 * 60000;     // how often it checks whether the save permission is going to expire (if it is known when)
+const KEY_CODE_SEEN = 'pueblo-brotes:llave-codigo';   // (the number of the world's key whose code the admin has already seen)
 
 
 export function initMenus(game) {
-  let wins = null;   // (las ventanas de la partida: se hacen más abajo)
+  let wins = null;   // (the game's windows: they are made further down)
   let hub = null;    // (the pause: src/ui/pausehub.js; made below)
   let settingsUI = null;   // (the settings: src/ui/settings.js; made below)
   let menu = null, credits = null, single = null;   // (the main menu, its credits and SINGLE PLAYER: src/ui/mainmenu.js, singlemenu.js; made below)
@@ -78,7 +78,7 @@ export function initMenus(game) {
   paintVersion();
   onLangChange(paintVersion);
 
-  // ---------- Contraseñas: un ojo para verlas u ocultarlas ----------
+  // ---------- Passwords: an eye to show or hide them ----------
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
   for (const input of document.querySelectorAll('.field input[type="password"]')) {
@@ -86,7 +86,7 @@ export function initMenus(game) {
     wrap.className = 'pw';
     eye.type = 'button'; eye.className = 'pw-eye';
     const paint = () => { const shown = input.type === 'text'; eye.innerHTML = shown ? EYE_OFF : EYE; const what = t(shown ? 'gui.login.hide' : 'gui.login.show'); eye.setAttribute('aria-label', what); eye.title = what; eye.setAttribute('aria-pressed', String(shown)); };
-    eye.addEventListener('mousedown', e => e.preventDefault());   // (sin quitarle el foco al campo)
+    eye.addEventListener('mousedown', e => e.preventDefault());   // (without taking the focus from the field)
     eye.addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; paint(); });
     input.replaceWith(wrap);
     wrap.append(input, eye);
@@ -122,11 +122,11 @@ export function initMenus(game) {
   paintPickers();
   onLangChange(paintPickers);
 
-  // ---------- Inicio de sesión ----------
-  // Según el usuario hace falta su contraseña; la primera vez, además, su código de invitación (y repetir la
-  // contraseña nueva); y para crear la cuenta de admin, su token de GitHub.
+  // ---------- Sign-in ----------
+  // Depending on the user, their password is needed; the first time, also their invitation code (and repeating the
+  // new password); and to create the admin account, their GitHub token.
   let step = null, stepUser = '';
-  // (renew: el admin cuyo token ya no acepta GitHub pega uno nuevo)
+  // (renew: the admin whose token GitHub no longer accepts pastes a new one)
   const ROWS = { login: [], invite: ['lg-code-row', 'lg-pass2-row'], setup: ['lg-pass2-row', 'lg-token-row'], renew: ['lg-token-row'] };
   function setStep(s) {
     step = s;
@@ -180,7 +180,7 @@ export function initMenus(game) {
         : step === 'renew' ? await Profile.renewToken($('lg-token').value)
         : await Profile.login(user, pass);
       if (err) {
-        if (Profile.damaged) damagedBox(true);   // (la partida de GitHub no se abre: qué hacer, abajo)
+        if (Profile.damaged) damagedBox(true);   // (the GitHub saved game does not open: what to do, below)
         else if (Profile.needsToken) { setStep('renew'); $('lg-token').value = ''; }
         return say(err);
       }
@@ -189,7 +189,7 @@ export function initMenus(game) {
     } catch (err) { say(err.message); } finally { $('lg-submit').disabled = false; }
   });
   async function loggedIn() {
-    Settings.useVolumes(Profile.data?.save?.volumes);   // (los volúmenes de tu partida)
+    Settings.useVolumes(Profile.data?.save?.volumes);   // (your saved game's volumes)
     // (on automatic, the language of the account: one from before this version stays in Spanish; see i18n.js)
     await setAccountLang(accountLangOf(Profile.data?.save));
     // (the card fades; a game left or started meanwhile, or the session closed, is not this one's any more)
@@ -202,9 +202,10 @@ export function initMenus(game) {
     expiryCheck();
     keyReminder();
   }
-  // La partida de GitHub no se puede abrir (¿dañada?): no se entra con una vacía (se subiría encima). Se ofrece la copia de
-  // este navegador, si la hay, o buscar una anterior en el historial de GitHub; si no hay ninguna, empezar sin partida
-  // (con un aviso). Lo elegido se sube encima de la dañada, que sigue en el historial de GitHub
+  // The GitHub saved game cannot be opened (damaged?): one does not enter with an empty one (it would be uploaded over it).
+  // It offers this browser's copy, if there is one, or looking for an earlier one in GitHub's history; if there is none,
+  // starting with no saved game (with a warning). What is chosen is uploaded over the damaged one, which stays in GitHub's
+  // history
   function damagedBox(open) {
     let box = $('lg-damaged');
     if (!open) { box?.remove(); return; }
@@ -234,7 +235,8 @@ export function initMenus(game) {
     if (d.found) button(t('gui.login.damaged.github', { when: dateText(d.found.at) }), () => use('older'), d.localAt === null);
     else if (d.found === undefined) button(t('gui.login.damaged.search'), async b => {
       b.textContent = t('gui.login.damaged.searching');
-      // (si falla, sin conexión o con un error de GitHub, se dice arriba y los botones vuelven a estar como antes)
+      // (if it fails, with no connection or with a GitHub error, it is said above and the buttons go back to how they
+      // were)
       try { if (!(await Profile.findOlder())) say(t('gui.login.damaged.none')); }
       finally { damagedBox(true); }
     });
@@ -250,20 +252,20 @@ export function initMenus(game) {
   let entering = 0;   // (which entering this is: one left half done, or that failed, does nothing more)
   function openMenu() {
     localMode = false; slotId = null; live.local = false;
-    // (si se sale a medias de algo a oscuras, un /tp lejos o al reaparecer, que el menú no se quede tapado: al volver a
-    // jugar, play lo vuelve a tapar, y el salto viejo ya no destapa nada: ver Game.coverJump)
+    // (if something done in the dark is left halfway, a far /tp or on reappearing, so the menu is not left covered: on
+    // playing again, play covers it again, and the old jump no longer uncovers anything: see Game.coverJump)
     $('fade').classList.remove('on');
     entering++;   // (an entering half done is this menu's no more)
     currentSave = Profile.data?.save || null;
     useAccent(currentSave);
     $('menu-msg').textContent = '';
-    menu.busy(false);   // (al volver de jugar; sin servidor, los demás no pueden: lo dice paintLive)
+    menu.busy(false);   // (on coming back from playing; with no server, the others cannot: paintLive says so)
     menu.use(currentSave, Profile.singles()[0] || null);
     show('s-menu');
     if (loading.enabled) KeyArt.preload();
     paintLive();
     findLive();
-    publishedNewer(PUBLISHED_FRESH).catch(() => {});   // (para no esperar luego al pulsar Continuar: ver enter)
+    publishedNewer(PUBLISHED_FRESH).catch(() => {});   // (so as not to wait later on pressing Continue: see enter)
   }
   menu = game.mainMenu = initMainMenu({ pick: id => MENU[id]?.() });
   credits = initCredits({ onClose: () => { if (!hub?.isOpen) backToMenu('m-credits'); } });   // (from the pause, over it: pausehub.js)
@@ -319,9 +321,9 @@ export function initMenus(game) {
     localMode = true; slotId = id; live.local = true;
     loading.show(g.save).then(() => { if (mine === entering) play(g.save, g.deltas, null, null); });
   }
-  // Entrar en el mundo: si alguien lo lleva, en el suyo; si no, lo lleva tu juego (con el servidor abierto, los
-  // demás entran contigo). Sin servidor solo puede jugar el admin. En tu partida se guarda lo tuyo; el mundo, quien
-  // lo lleva lo guarda para todos.
+  // Entering the world: if someone runs it, into theirs; if not, your game runs it (with the server open, the
+  // others come in with you). Without a server only the admin can play. Your own things are saved in your saved game;
+  // the world, whoever runs it saves it for everyone.
   // (why a game of before the Earth could not be brought here, in plain words)
   const notBrought = e => (e.toEarth ? t(`world.failed.${e.toEarth}`, { why: e.message }) : e.message);
   // Your own game as it has to be opened (land: the old land the world you enter keeps). The copy of the old one first
@@ -339,8 +341,8 @@ export function initMenus(game) {
   }
   async function enter() {
     let solo = { save: currentSave, deltas: new Map(Profile.data.deltas) };
-    // (con una versión vieja no se entra a tocar el mundo de todos: ver version.js. Se mira también tras cada espera: el
-    // saludo de un juego más nuevo puede llegar mientras)
+    // (with an old version one does not go in to touch everyone's world: see version.js. It is also checked after each
+    // wait: the greeting of a newer game may arrive meanwhile)
     // (and one that was left, with Esc from the loading screen, is not gone on with)
     const mine = ++entering, left = () => mine !== entering;
     const stale = () => { if (left()) return true; if (live.newer === null) return false; live.unclaim(); loading.abort(); $('menu-msg').textContent = ''; outdatedNotice(live.newer); return true; };
@@ -354,13 +356,13 @@ export function initMenus(game) {
       if (left()) return;
       if (pub) { $('menu-msg').textContent = ''; outdatedNotice(pub, true); return; }
       if (live.status === 'kicked') {
-        // (te echaron: se vuelve a intentar entrar, y se espera a saber si ahora te deja)
+        // (you were kicked: it tries to enter again, and waits to know whether it lets you now)
         live.close(); await findLive();
         for (let i = 0; i < 40 && live.status === 'connecting'; i++) await sleep(150);
         if (left()) return;
       }
-      // El servidor está abierto pero no te deja entrar (p. ej. mientras vuelve a una copia del mundo con /restore): no se
-      // juega sin él, tampoco el admin, que llevaría el mundo de antes y lo guardaría encima del bueno
+      // The server is open but does not let you in (e.g. while it goes back to a copy of the world with /restore): one
+      // does not play without it, not even the admin, who would run the old world and save it over the good one
       if (live.status === 'kicked') throw new Error(live.error || t('gui.menu.enter.refused'));
       const on = live.status === 'on';
       if (!on && !Profile.admin) throw new Error(t('gui.menu.live.closed', { admin: ADMIN_NAME }));
@@ -369,7 +371,7 @@ export function initMenus(game) {
       if (left()) return;
       if (on && !live.host?.playing && !(await live.claim()) && !left()) await live.waitHost();
       if (stale()) return;
-      if (on && live.status !== 'on') throw new Error(live.error || t('gui.menu.enter.lost'));   // (te han echado o vetado mientras)
+      if (on && live.status !== 'on') throw new Error(live.error || t('gui.menu.enter.lost'));   // (you were kicked or banned meanwhile)
       if (on && live.host?.playing) {
         if (live.host.server) doing('entering'); else doing('entering_with', { name: live.host.name });
         const world = await live.requestWorld();
@@ -390,7 +392,7 @@ export function initMenus(game) {
       if (on && live.status !== 'on') throw new Error(live.error || t('gui.menu.enter.lost'));
       if (stale()) return;
       if (world) { loading.since(world.by, world.savedAt); const { save, deltas } = live.enter(solo, world); play(save, deltas, Profile.admin ? null : solo, on ? 'host' : null); }
-      else { live.extraShared = {}; play(solo.save, solo.deltas, null, on ? 'host' : null); }   // (el admin, con el mundo de su partida)
+      else { live.extraShared = {}; play(solo.save, solo.deltas, null, on ? 'host' : null); }   // (the admin, with their saved game's world)
     } catch (e) { if (!left()) { live.unclaim(); loading.abort(); menu.busy(false); $('menu-msg').textContent = notBrought(e); } } finally { if (!game.player && !left()) { loading.abort(); menu.busy(false); paintLive(); } }
   }
   // Esc in the loading screen, when the network takes long: back in the menu, and what was being waited for is forgotten
@@ -401,8 +403,8 @@ export function initMenus(game) {
     $('menu-msg').textContent = '';
     menu.busy(false); menu.focus('m-multi'); paintLive();
   }
-  // El mundo compartido como lo guardó la última vez quien lo llevaba. El admin, si el de su partida es más
-  // reciente (o aún no se ha guardado aparte), juega con ese: null
+  // The shared world as whoever ran it last saved it. The admin, if the one in their saved game is more
+  // recent (or it has not been saved apart yet), plays with that one: null
   async function sharedWorld(solo) {
     let w;
     try { w = await Profile.loadWorld(); } catch (e) { throw new Error(t('gui.menu.enter.world_failed', { why: e.message })); }
@@ -436,21 +438,23 @@ export function initMenus(game) {
     } finally { leaving = false; }
   }
 
-  // ---------- Guardado seguro ----------
-  // Si subir a GitHub falla dos veces seguidas, un aviso arriba con el motivo (y qué hacer), hasta que vuelve a ir
+  // ---------- Safe saving ----------
+  // If uploading to GitHub fails twice in a row, a warning at the top with the reason (and what to do), until it works
+  // again
   const who = () => ({ admin: Profile.admin, adminName: ADMIN_NAME, user: Profile.name || Profile.id || '' });
   Profile.onLocalBroken = at => setNotice('local-broken', brokenNoticeText(at));   // (what was saved last on this computer could not be opened: chunksave.js)
   game.saveInfo = () => Profile.localInfo();
   Profile.onSync = st => setNotice('sync', syncNoticeText(st, who()), 'err');
-  // Una semana antes de que caduque el permiso de guardado, si se sabe la fecha (ver tokenExpiry en github.js); y lo que
-  // diga el servidor del token del mundo del servidor, que es el del admin (multijugador.py sí puede saber la fecha)
+  // A week before the save permission expires, if the date is known (see tokenExpiry in github.js); and whatever
+  // the server says about the server world's token, which is the admin's (multijugador.py can know the date)
   function expiryCheck() { setNotice('token', expiryNoticeText(Profile.tokenExpires, who()), 'err'); }
   setInterval(() => { if (Profile.id) expiryCheck(); }, EXPIRY_EVERY);
-  // (con el texto vacío, que ya está bien: se quita)
+  // (with an empty text, meaning it is fine again: it is removed)
   game.live.onNotice = m => { if (Profile.admin && typeof m.text === 'string') setNotice('server-token', m.text.slice(0, 400) || null, 'err'); };
-  // La llave del mundo (el admin): si no se puede abrir, se dice (y en Ajustes se recupera con el código); si se abre y
-  // todavía no ha visto su código de recuperación, se le recuerda guardarlo
-  // (al abrirse, e vacío: se quita el aviso y, si ya estaba conectado sin ella, se le da a la conexión)
+  // The world's key (the admin): if it cannot be opened, it says so (and in Settings it is recovered with the code); if
+  // it opens and they have not seen their recovery code yet, they are reminded to keep it
+  // (on opening, e empty: the warning is removed and, if they were already connected without it, the connection is
+  // given it)
   Profile.onWorldKeyError = e => {
     setNotice('key-lost', e || null, 'err');
     const net = game.live.net;
@@ -464,34 +468,34 @@ export function initMenus(game) {
     setNotice('key-code', wid && seenCode() !== wid ? t('save.key.remind') : null);
   }
   function codeSeen() {
-    try { localStorage.setItem(KEY_CODE_SEEN, Profile.worldKeyId() || ''); } catch { /* (sin almacenamiento: se le recordará otra vez) */ }
+    try { localStorage.setItem(KEY_CODE_SEEN, Profile.worldKeyId() || ''); } catch { /* (no storage: they will be reminded again) */ }
     setNotice('key-code', null);
   }
 
-  // ---------- Jugar juntos en directo ----------
-  // El admin abre su servidor con multijugador.py, que abre el juego con ?servidor=…: su juego se conecta a
-  // él como anfitrión y publica la dirección en GitHub. Los demás la buscan ahí al llegar al menú (o la traen
-  // en el enlace) y, si el admin está jugando, pueden entrar con él.
+  // ---------- Playing together live ----------
+  // The admin opens their server with multijugador.py, which opens the game with ?servidor=…: their game connects to
+  // it as host and publishes the address on GitHub. The others look for it there on reaching the menu (or bring it
+  // in the link) and, if the admin is playing, can come in with them.
   const live = game.live;
   const wsParam = name => (u => (u && /^wss?:\/\//.test(u) ? u : null))(new URLSearchParams(location.search).get(name));
   const LIVE_URL = wsParam('servidor');
-  // (local: el servidor, en este mismo ordenador, cuando la pestaña la abre multijugador.py para que el juego del
-  // admin le dé las claves al mundo del servidor; ver live.handOver)
+  // (local: the server, on this same computer, when the tab is opened by multijugador.py so the admin's
+  // game gives the keys to the server's world; see live.handOver)
   const LOCAL_URL = wsParam('local');
   let announced = null;
   async function findLive() {
-    const url = LIVE_URL || (await Profile.liveServer().catch(() => null))?.url;   // (también el admin: si alguien juega, entra con él)
+    const url = LIVE_URL || (await Profile.liveServer().catch(() => null))?.url;   // (the admin too: if someone is playing, they go in with them)
     if (LOCAL_URL && LOCAL_URL !== url && Profile.admin && await Profile.worldKey()) live.handOver(LOCAL_URL);
     if (!url) { live.close(); paintLive(); return; }
     await live.connect(url);
   }
-  // El admin publica la dirección en cuanto su juego se conecta a su servidor (por el túnel, no en local)
+  // The admin publishes the address as soon as their game connects to their server (through the tunnel, not locally)
   function announce() {
     const url = live.url;
     if (Profile.admin && live.status === 'on' && url?.startsWith('wss://') && announced !== url) { announced = url; Profile.announce(url).catch(() => { announced = null; }); }
   }
-  // Mientras se está en el menú sin conexión, se vuelve a mirar de vez en cuando si el admin ha abierto su
-  // servidor (cada vez que lo abre, la dirección es otra)
+  // While in the menu with no connection, it checks again now and then whether the admin has opened their
+  // server (each time they open it, the address is different)
   setInterval(() => { if (Profile.id && !LIVE_URL && $('s-menu').classList.contains('show') && !['on', 'nokey', 'kicked'].includes(live.status)) findLive(); }, 30000);
   function paintLive() {
     const host = live.host, s = live.status, playing = live.others.filter(p => p.playing && !p.server).map(p => p.name);
@@ -504,22 +508,23 @@ export function initMenus(game) {
       if (s === 'connecting') msg = say('connecting_admin');
       else if (s === 'error' && LIVE_URL) msg = say('error_admin', { why: live.error });
     } else {
-      // Los demás solo pueden jugar con el servidor abierto: el mundo, el de todos, solo está ahí
+      // The others can only play with the server open: the world, everyone's, is only there
       if (s === 'connecting') msg = say('connecting');
       else if (s === 'nokey') msg = say('nokey', { admin: ADMIN_NAME });
       else msg = say('closed', { admin: ADMIN_NAME });
     }
-    if (live.serverOld && s === 'on') msg += ` ${live.serverOld}`;   // (al admin y a los op: ver live.checkVersion)
-    if (Profile.admin && Profile.worldKeyError) msg = `${Profile.worldKeyError} ${msg}`.trim();   // (sin ella no se juega con los demás)
-    menu.live(s === 'on' ? playing : [], !Profile.admin && s !== 'on' && s !== 'kicked' ? msg : '');   // (echado: al pulsar, se vuelve a intentar)
+    if (live.serverOld && s === 'on') msg += ` ${live.serverOld}`;   // (to the admin and the ops: see live.checkVersion)
+    if (Profile.admin && Profile.worldKeyError) msg = `${Profile.worldKeyError} ${msg}`.trim();   // (without it one does not play with the others)
+    menu.live(s === 'on' ? playing : [], !Profile.admin && s !== 'on' && s !== 'kicked' ? msg : '');   // (kicked: on pressing, it tries again)
     const open = s === 'on';
     $('m-live').hidden = !msg;
     $('m-live').className = s === 'kicked' || (s === 'error' && Profile.admin) || (Profile.admin && Profile.worldKeyError) ? 'err' : open ? '' : 'wait';
     $('m-live-msg').textContent = msg;
   }
   live.onChange = () => { announce(); if ($('s-menu').classList.contains('show')) paintLive(); };
-  // Si hay que salir del mundo compartido (se ha cortado la conexión, u otro ya lo llevaba), se guarda lo tuyo
-  // (y, si lo llevabas y no es que otro lo llevara ya, el mundo) y se vuelve al menú
+  // If one must leave the shared world (the connection was cut, or someone else was already running it), your own
+  // things are saved (and, if you were running it and it is not that someone else already was, the world) and it goes
+  // back to the menu
   live.onHostLeft = async (why, text) => {
     const r = await save({ upload: true, world: why !== 'conflict' });
     game.end();
@@ -528,25 +533,25 @@ export function initMenus(game) {
     $('menu-msg').textContent = why === 'kicked' || why === 'stop' ? `${text} ${kept}` : `${t(why === 'outdated' || why === 'conflict' ? `gui.menu.left.${why}` : 'gui.menu.left.lost')} ${kept}`;
     if (why === 'outdated') outdatedNotice(live.newer);
   };
-  // El servidor pide guardar ya (/save-all en su terminal); y cada vez que se sube el mundo, una copia para él
+  // The server asks to save now (/save-all in its terminal); and each time the world is uploaded, a copy for it
   live.onServerSave = () => save({ upload: true });
   Profile.onWorldBytes = bytes => live.backup(bytes);
-  // Tu juego pasa a llevar el mundo (se ha ido quien lo llevaba): se guarda ya para todos. Y deja de llevarlo
-  // porque llega el mundo del servidor: se guarda lo tuyo
+  // Your game starts running the world (whoever ran it has left): it is saved now for everyone. And it stops running it
+  // because the server's world arrives: your own things are saved
   live.onHost = () => save({ upload: true });
   live.onYield = () => save({ upload: true });
 
-  // ---------- Versión nueva ----------
-  // Otro juego conectado (o el servidor) tiene una versión más nueva: se sale del mundo compartido (live.outdated) y se
-  // pide recargar. Y cada pocos minutos, y al entrar en el mundo, se mira la versión publicada (una pestaña abierta
-  // desde antes de publicar no se enteraría nunca). El botón guarda antes de recargar
+  // ---------- New version ----------
+  // Another connected game (or the server) has a newer version: it leaves the shared world (live.outdated) and
+  // asks to reload. And every few minutes, and on entering the world, it checks the published version (a tab open
+  // since before publishing would never find out). The button saves before reloading
   const reloadSaved = () => (game.player ? save({ upload: true }) : Promise.resolve());
   function outdatedNotice(v, published = false) {
     const detail = t('gui.update.detail', { how: published ? 'published' : 'peer', v: v || t('gui.update.new_v'), mine: GAME_VERSION || t('gui.update.old_v') })
       + ` ${t(game.player ? 'gui.update.saves' : 'gui.update.locked')}`;
     showUpdateNotice({ detail, later: !!game.player, reload: reloadSaved });
   }
-  live.onOutdated = v => { if (!game.player || !live.joined) outdatedNotice(v); };   // (jugando, sale antes del mundo: ver onHostLeft)
+  live.onOutdated = v => { if (!game.player || !live.joined) outdatedNotice(v); };   // (playing, it leaves the world first: see onHostLeft)
   let published = { at: -Infinity, v: null }, told = null;
   async function publishedNewer(fresh = 0) {
     if (Profile.server) return null;
@@ -556,14 +561,14 @@ export function initMenus(game) {
   setInterval(async () => {
     if (document.visibilityState !== 'visible' || !Profile.id || updateNoticeOpen()) return;
     const v = await publishedNewer();
-    if (v && v !== told) { told = v; outdatedNotice(v, true); }   // (una vez por versión: luego, al ir a entrar)
+    if (v && v !== told) { told = v; outdatedNotice(v, true); }   // (once per version: then, on going to enter)
   }, PUBLISHED_EVERY);
   initMenuSounds(['s-login', 's-account', 's-creator', 'st-account']);
   // (a button clicked with the mouse does not keep the focus: Enter is still the screen's)
   for (const id of ['s-login', 's-creator']) $(id).addEventListener('click', e => { const b = e.target instanceof Element && e.target.closest('button'); if (e.detail && b) b.blur(); });
 
-  // ---------- Creador de personaje ----------
-  // (la vista previa es el mismo modelo en 3D que en el juego)
+  // ---------- Character creator ----------
+  // (the preview is the same 3D model as in the game)
   const look = { ...DEFAULT_LOOK };
   // (the new creator of plan CR, creatornew.js, everyone's since P6; ?creador=viejo: the one of before. The mirror and the barber
   // keep their rows; the one retouch of a character of before, game.retouchOffer, has the new creator's face and body pages)
@@ -612,8 +617,8 @@ export function initMenus(game) {
     extra?.eye2();
     named('cara', 'brows');
     if (!extra) named('cara', 'nose');
-    // (orejas, mofletes, boca y accesorio del pelo eran de los muñecos de antes: la persona de ahora no los dibuja. Siguen en
-    // el look, guardado y por red, pero ya no se ofrecen)
+    // (ears, cheeks, mouth and hair accessory belonged to the old figures: the current person does not draw them. They stay
+    // in the look, saved and over the network, but are no longer offered)
     named('pelo', 'hairStyle');
     colours('pelo', 'hair');
     named('pelo', 'beard');
@@ -672,16 +677,16 @@ export function initMenus(game) {
   $('cr-random').onclick = () => {
     if (newMode()) { randomNew(look); rebuild(); return; }
     for (const [key, list] of Object.entries(LOOK_OPTIONS)) { if (mirror?.hides.includes(key)) continue; const v = pickOf(list); look[key] = Array.isArray(v) ? v[0] : v; }
-    // Barba solo a veces (y no a las chicas), y casi siempre con mofletes
+    // Beard only sometimes (and not for girls), and nearly always with cheeks
     if (!mirror) look.beard = look.sex === 'chico' && Math.random() < 0.4 ? pickOf(LOOK_OPTIONS.beard.slice(1))[0] : 'no';
     look.cheeks = Math.random() < 0.75;
     rebuild();
   };
 
-  // Girar al personaje: poco a poco mientras se mantiene pulsado un botón de giro o la Z o la C del teclado, o arrastrando
-  // sobre él. El texto dice hacia dónde mira (la más cercana de ocho direcciones).
-  const SPIN = 2.4;                     // radianes por segundo
-  let angle = 0, spin = 0;              // giro y hacia dónde gira ahora (-1, 0 o 1)
+  // Turning the character: little by little while a turn button or the keyboard's Z or C is held, or by dragging
+  // over it. The text says which way it faces (the nearest of eight directions).
+  const SPIN = 2.4;                     // radians per second
+  let angle = 0, spin = 0;              // turn and which way it turns now (-1, 0 or 1)
   const turnTo = a => {
     angle = a;
     preview.setAngle(angle);
@@ -692,7 +697,7 @@ export function initMenus(game) {
     const b = $(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); spin = d; b.setPointerCapture?.(e.pointerId); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { if (spin === d) spin = 0; });
-    b.addEventListener('contextmenu', e => e.preventDefault());   // mantener pulsado en el móvil
+    b.addEventListener('contextmenu', e => e.preventDefault());   // holding down on the phone
   }
   const TURN = { KeyZ: -1, KeyC: 1 };
   // The keys of the creator: ↑ ↓ and ← → its rows, Q and E its pages, R at random, Enter finishes (a new character, asking
@@ -953,7 +958,7 @@ export function initMenus(game) {
     }
     // MULTIPLAYER, the first time: your character in the shared world (the world is the one there is)
     await Profile.store(save, new Map(), { upload: true });
-    // Se entra en el mundo; sin servidor, los demás dejan el personaje listo para cuando esté abierto
+    // One enters the world; with no server, the others leave the character ready for when it is open
     openMenu();
     if (Profile.admin || live.status === 'on') enter();
     else $('menu-msg').textContent = t('gui.menu.ready', { admin: ADMIN_NAME });
@@ -977,7 +982,7 @@ export function initMenus(game) {
     show('s-creator');
   }
 
-  // Vista previa animada: camina en el sitio (y gira mientras se mantiene pulsado)
+  // Animated preview: it walks on the spot (and turns while held)
   let last = 0;
   (function animate(t) {
     const dt = Math.min(0.25, (t - last) / 1000 || 0);
@@ -989,11 +994,11 @@ export function initMenus(game) {
     requestAnimationFrame(animate);
   })(0);
 
-  // ---------- Partida ----------
-  // Guarda la partida (el jugador y los cambios del mundo), cifrada en este ordenador y, si se pide o hace
-  // rato de la última vez, también en GitHub. Devuelve { local, remote } (remote: null si no tocaba subirla).
-  // world: si tu juego lleva el mundo compartido, guardarlo también para todos (y, el admin, marcar en su partida
-  // cuándo, para saber luego cuál es más reciente)
+  // ---------- Saved game ----------
+  // Saves the game (the player and the world's changes), encrypted on this computer and, if asked or it has been
+  // a while since the last time, also on GitHub. Returns { local, remote } (remote: null if it was not due for upload).
+  // world: if your game runs the shared world, save it too for everyone (and, the admin, mark in their saved game
+  // when, to know later which is more recent)
   const save = async (o = {}) => {
     const r = await saveNow(o);
     if (r?.local || r?.remote) hub?.saved();
@@ -1003,17 +1008,19 @@ export function initMenus(game) {
     if (!game.player || !Profile.id) return { local: false, remote: null };
     if (localMode) return Profile.storeSingle(slotId, game.snapshot(), game.world.deltas, { upload, whole });   // (a single-player game: its own file, slots.js)
     const snap = game.snapshot(), deltas = game.world.deltas, hosting = world && !live.guest && (live.role === 'host' || Profile.admin);
-    if (hosting && game.worldSaving !== false) Profile.storeWorld(live.worldOf(snap, deltas), { upload });   // (/save-off en el terminal lo para)
-    // (si el mundo lo lleva otro o vienes de fuera, en tu partida se guarda lo tuyo, con tu mundo de siempre)
+    if (hosting && game.worldSaving !== false) Profile.storeWorld(live.worldOf(snap, deltas), { upload });   // (/save-off in the terminal stops it)
+    // (if someone else runs the world or you come from outside, your own things are saved in your saved game, with your
+    // usual world)
     if (live.solo) { const g = live.guestSave(snap, deltas); return Profile.store(g.save, g.deltas, { upload, whole }); }
     return Profile.store({ ...snap, worldAt: hosting ? Date.now() : Profile.data?.save?.worldAt }, deltas, { upload, whole });
   };
   game.onSave = () => save();
-  // solo y role: jugando con los demás, tu partida de siempre (si no guardas el mundo en ella) y si lo llevas tú
+  // solo and role: playing with the others, your usual saved game (if you do not save the world in it) and whether you
+  // run it
   function play(data, deltas, solo = null, role = null) {
     show(null);
-    // (si la partida no se puede abrir, se vuelve al menú diciendo por qué, en vez de quedarse parado)
-    $('fade').classList.add('on');   // (a oscuras hasta que el suelo de alrededor esté hecho: se calcula en otro hilo)
+    // (if the saved game cannot be opened, it goes back to the menu saying why, instead of getting stuck)
+    $('fade').classList.add('on');   // (in the dark until the ground around is made: it is worked out in another thread)
     hub?.reset();
     live.entering = role;   // (ranch.reset: in a world somebody else runs, the horses' locks are true and stay)
     useAccent(data);
@@ -1021,18 +1028,18 @@ export function initMenus(game) {
     try { game.start(data, deltas); loading.started(); }
     catch (e) { console.error(e); $('fade').classList.remove('on'); live.unclaim(); game.end(); openMenu(); $('menu-msg').textContent = t('gui.menu.enter.open_failed', { why: e.message }); return; }
     finally { live.entering = null; }
-    // (destapa esta entrada, salvo si mientras tanto otro ha tapado por su cuenta, un /tp lejos o morir, o se ha salido:
-    // entonces destapa él; ver Game.coverJump)
+    // (uncovers this entry, unless meanwhile someone else has covered on their own, a far /tp or dying, or one has left:
+    // then they uncover; see Game.coverJump)
     const mine = game.covers;
     // (what it waits for always ends; and if it went wrong, uncovered all the same)
     (async () => game.view3d.whenReady?.(2000))().catch(e => reportFault(e, 'menus.whenReady')).then(() => loading.ready(ticket, () => { if (game.covers === mine) hud.fade(false); offerRetouch(); tellEarth(); }));
     if (role && live.net) live.join(solo, role);
-    if (role === 'host' || (!role && Profile.admin) || localMode) save({ upload: true });   // (que el mundo quede guardado para los demás cuanto antes)
+    if (role === 'host' || (!role && Profile.admin) || localMode) save({ upload: true });   // (so the world is saved for the others as soon as possible)
   }
 
   setInterval(() => { if (game.mode === 'play' && game.player) save(); }, AUTOSAVE_MS);
   const savedMsg = r => (r.remote ? t('save.done.both') : r.local ? (r.remote === false ? t('save.done.not_github', { why: Profile.lastError }) : t('save.done.here')) : t('save.done.failed'));
-  addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host', whole: true }); });   // (quien lleva el mundo, lo sube ya: los demás lo necesitan)
+  addEventListener('pagehide', () => { if (game.player) save({ upload: live.role === 'host', whole: true }); });   // (whoever runs the world uploads it now: the others need it)
   glRescue();
 
   // The graphics card lost the picture (the browser reset it: the screen goes white, as the user saw, 2026-11-30). engine.js
@@ -1113,8 +1120,8 @@ export function initMenus(game) {
     if (hub.isOpen) { hub.close(); return true; }
     if (game.mode === 'shop') { resume(); return true; }
     if (game.busy || hud.asking) return false;   // (hablando, las ventanas no se ven: Esc no las toca; over a subtitle the pause opens, and its line waits)
-    if (game.mode === 'play' && $('fade').classList.contains('on')) return false;   // (a oscuras, al entrar o en un salto: la pausa no se vería)
-    if (game.mode === 'play' && wins.closeTop()) return true;   // (Esc: primero, la ventana de encima)
+    if (game.mode === 'play' && $('fade').classList.contains('on')) return false;   // (in the dark, on entering or in a jump: the pause would not be seen)
+    if (game.mode === 'play' && wins.closeTop()) return true;   // (Esc: first, the window on top)
     if (game.mode === 'play' && game.build.on) { game.build.toggle(false); return true; }
     return game.mode === 'play' ? hub.open() : false;
   }
@@ -1122,7 +1129,7 @@ export function initMenus(game) {
   function toggleTab(id) {
     if (hub.isOpen) { if (hub.tab === id) hub.close(); else hub.open(id); return true; }
     if (game.mode !== 'play' || game.busy || hud.asking) return false;
-    if ($('fade').classList.contains('on')) return false;   // (a oscuras, al entrar o en un salto: no se vería)
+    if ($('fade').classList.contains('on')) return false;   // (in the dark, on entering or in a jump: it would not be seen)
     return hub.open(id);
   }
 
@@ -1142,7 +1149,7 @@ export function initMenus(game) {
     if (r.remote === false) $('menu-msg').textContent = savedMsg(r);
   }
 
-  // ---------- Mochila ----------
+  // ---------- Backpack ----------
   wins = game.windows = initWindows(game);
   let invUI = null;   // (the inventory window, ui/inventory.js: made just below)
   {   // (a container's part of the inventory window, ui/nearby.js, is the chest window for whoever asks: carbox.js,
@@ -1160,7 +1167,7 @@ export function initMenus(game) {
   const chestUI = initChestUI(game, { onClose: () => wins.close('s-chest') });
   let loadMeter = null;   // (the weight inventory, the default: carry.js; made the first time a game has it)
   const bodyChip = game.bodyChip = new BodyChip(game);   // (the chip under the bars, both HUDs: src/ui/bodychip.js)
-  let chestAt = null, chestTick = 0;   // (dónde se abrió el cofre: si se aleja, se cierra)
+  let chestAt = null, chestTick = 0;   // (where the chest was opened: if one moves away, it closes)
   let chestOpts = null;   // (a window with its own rules: the saddlebags follow the horse, keep() says when it closes)
   const chestDone = () => { const o = chestOpts; chestOpts = null; try { o?.onClose?.(); } catch (e) { reportFault(e, 'chest.onClose'); } };
   wins.add('s-inv', { close: 'inv-close', spot: wins.defaults.left, onOpen: () => invUI.open(), onClose: () => invUI.closeNear() });
@@ -1173,7 +1180,7 @@ export function initMenus(game) {
   const shopUI = initShopUI(game, { onClose: resume });
   const journalUI = initJournalUI(game);
   const toggleJournal = () => toggleTab('journal');   // (the pause's Journal tab)
-  // Ajustes: en la pausa, su pestaña (pausehub.js); en el menú principal, su pantalla. Los dos, con lo mismo (#st-body)
+  // Settings: in the pause, its tab (pausehub.js); in the main menu, its screen. Both, with the same (#st-body)
   // (your colour: the character's, in its save. Playing, the one who plays; in the main menu, the one of the shared world)
   const accent = {
     who: () => (game.player ? { player: game.player, ui: game.ui } : Profile.data?.save || null),
@@ -1191,7 +1198,7 @@ export function initMenus(game) {
   settingsUI = initSettingsUI({
     onClose: () => { flushSave(); if (!game.player) menu.use(currentSave, Profile.singles()[0] || null, 'm-settings'); backToMenu('m-settings'); },
     accent,
-    // (Guardado en GitHub: cómo va, el token del admin y la llave del mundo; al recuperarla, se vuelve a conectar con ella)
+    // (Saving to GitHub: how it is going, the admin's token and the world's key; on recovering it, it reconnects with it)
     extra: (box, head) => {
       const line = text => { const p = document.createElement('p'); p.className = 'note'; p.textContent = text; box.append(p); };
       head(t('gui.settings.account.session'));
@@ -1204,8 +1211,8 @@ export function initMenus(game) {
       saveSettings(box, head, { onKey: () => { setNotice('key-lost', null); live.close(); findLive(); keyReminder(); settingsUI.refresh(); }, onCodeSeen: codeSeen });
     },
   });
-  // Los volúmenes se guardan también en tu partida, poco después de dejar de moverlos: jugando, con lo demás;
-  // en el menú, en tu partida tal como está (y se sube a GitHub)
+  // The volumes are also saved in your saved game, shortly after you stop moving them: playing, with the rest;
+  // in the menu, in your saved game as it is (and it is uploaded to GitHub)
   let volumeTimer = null;
   const saveSoon = () => { clearTimeout(volumeTimer); volumeTimer = setTimeout(saveVolumes, 1200); };
   Settings.onVolume = saveSoon;
@@ -1264,7 +1271,7 @@ export function initMenus(game) {
     return true;
   }
 
-  // ---------- Fabricar ----------
+  // ---------- Crafting ----------
   function openCraft(station) {
     if (game.mode !== 'play' || game.busy || hud.asking) return false;
     wins.open('s-craft');
@@ -1277,7 +1284,7 @@ export function initMenus(game) {
   }
   game.onCraft = openCraft;
 
-  // Cada fotograma: si te alejas del cofre se cierra
+  // Every frame: if you move away from the chest it closes
   game.onFrame = () => {
     const p = game.player;
     if (game.inv?.weight) loadMeter ||= initLoadMeter(game);
@@ -1293,9 +1300,9 @@ export function initMenus(game) {
     if (wins.windowOpen('s-chest') && ++chestTick % 6 === 0 && !chestUI.check()) wins.close('s-chest');
   };
 
-  // ---------- Inicio ----------
-  // ---------- Cuentas (solo el admin, con /account en el chat) ----------
-  // /account create y /account reset piden aquí el token de guardado de la cuenta y enseñan su código de invitación
+  // ---------- Start ----------
+  // ---------- Accounts (only the admin, with /account in the chat) ----------
+  // /account create and /account reset ask here for the account's save token and show its invitation code
   // (the name goes inside a translated paragraph: a language switch rebuilds it, so it is put back)
   let invitee = '';
   onLangChange(() => { const who = $('ac-who'); if (who) who.textContent = invitee; });   // (?lang=keys has no <b>)
