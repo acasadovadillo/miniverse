@@ -827,7 +827,16 @@ export class Game {
 
   // ---------- interacción ----------
   // Lo que se puede hacer con E aquí (text, run) y, a veces, algo más con X (alt: recoger un mueble)
+  // (a phone has no cursor: what E is about, found by nearness, says where it is, so its rows go over it, ui/prompts.js;
+  // { x, y, h, on }, on false when it is not known)
+  pinNear(r, x, y, h = 1.6) {
+    if (r) { const a = this.nearAt ||= { x: 0, y: 0, h: 0, on: false }; a.x = x; a.y = y; a.h = h; a.on = true; }
+    return r;
+  }
+  // (the neighbour E is about, for where they stand: neighbors.js gives { npc } and Nilo's id)
+  npcOf(r) { const id = r?.npc; return !id ? null : id === 'nilo' ? this.world?.nilo || null : this.neighbors?.people.find(q => q.id === id) || null; }
   nearest() {
+    if (this.nearAt) this.nearAt.on = false;
     const p = this.player;
     if (this.busy || this.talk.on || this.mode !== 'play' || !p || this.gamemode === 'spectator') return null;   // (el espectador no toca nada; talking, E is the talk's)
     const sc = this.scene;
@@ -856,22 +865,22 @@ export class Game {
       return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
     }
     // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
-    for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) return r; }
+    for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) { const n = this.npcOf(r); return n ? this.pinNear(r, n.x, n.y, 1.9) : r; } }
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
     const door = upHere ? sc.upper.doorNear(p.x, p.y) : sc.doorNear?.(p.x, p.y), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
-    if (da) return da;
+    if (da) return this.pinNear(da, door[0] + 0.5, door[1] + 0.5, 1.9);
     // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
     // (lo fijo de las casas de los vecinos no se toca)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
     const S = upHere ? sc.upper : sc;   // (up there: what is up there, through its storey)
     const near = (S.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!o.fixed || this.fixedUsable(o, sc)) && (!S.reaches || S.reaches(p.x, p.y, o.x, o.y)) && !o.upper).sort((a, b) => dist(a) - dist(b));
     const o = near.find(o => o.layer !== 'rug');
-    if (o) return this.inB(this.placedAction(o, true, S), o);
+    if (o) return this.pinNear(this.inB(this.placedAction(o, true, S), o), o.x, o.y, 1.1);
     if (upHere) return null;
     const hearth = sc.hearthNear?.(p.x, p.y);
-    if (hearth) return this.inB(this.hearthAction(hearth), { tile: hearth, placed: 'chimenea' });
+    if (hearth) return this.pinNear(this.inB(this.hearthAction(hearth), { tile: hearth, placed: 'chimenea' }), hearth[0] + 0.5, hearth[1] + 0.5, 1.2);
     const win = sc.windowNear?.(p.x, p.y);
-    if (win) return this.windowAction(win);
+    if (win) return this.pinNear(this.windowAction(win), win[0] + 0.5, win[1] + 0.5, 1.6);
     const rug = near.find(o => o.layer === 'rug');
     return rug ? this.placedAction(rug) : p.mount ? this.horse.action() : this.horselead.action();   // (placedAction: la alfombra, o lo de una versión más nueva)
   }
@@ -1974,12 +1983,11 @@ export class Game {
     else if (still) v.idle?.(this);   // (sin dibujar, se adelanta lo que se puede: los impostores de los árboles lejanos)
     const prey = this.gather.target?.prey;
     // (and greeting whoever is under the cursor, Y: social.js. Only added if E is about that same person; farther away, alone)
-    const social = this.player ? this.social.promptFor(this.highlight?.e || null, !!near) : '';
+    const social = this.player ? this.social.promptFor(this.highlight?.e || (this.touchCtx ? this.npcOf(near) : null), !!near) : '';   // (a phone, no cursor: the neighbour E is about)
     if (this.fishing.card) near = null;   // (the catch card says what E and X do)
     if (near?.leading && !this.horselead.promptShown()) near = null;
     if (near?.riding && !this.horse.promptShown()) near = null;   // (riding: «Get off» does not stay on the screen the whole ride)
     this.build.tick();   // (what is being taken down, holding)
-    this.prompts.frame(near, this.highlight, !!prey && this.highlight?.e === prey, social);   // (at what is aimed at: ui/prompts.js)
     let hint = '';
     if (this.player) {
       for (const s of this.systems) { try { hint = s.hint?.() || ''; } catch (e) { reportFault(e, faultName(s, 'hint')); } if (hint) break; }
@@ -1988,17 +1996,21 @@ export class Game {
     // (a hint may say its own key, { text, key }: carry.js, "Q Put down the log"; the rest, the click)
     const hk = hint && typeof hint === 'object' ? hint : null;
     if (hk) hint = hk.text;
+    // (a phone: what a tap does to the thing in front, a tree to fell, a bush to pick, goes over that thing as a row to tap, as
+    // E's do, ui/prompts.js; not when the hint only says what you hold cannot take it)
+    const objHint = this.touchCtx && !hk && hint && !this.build.on && this.gather.target?.obj && hint === this.gather.hint() && !this.smartHud?.negative?.(this) ? hint : '';
+    this.prompts.frame(near, this.highlight, !!prey && this.highlight?.e === prey, social, objHint);   // (at what is aimed at: ui/prompts.js)
     hud.hint(hint, hk ? hk.key : undefined, hk?.key2, hk?.text2, hk?.key3, hk?.text3);   // (and a second key with its own words: the bait, fishing.js; a third: a passenger's G)
     if (hk?.all) hint = hk.all;
-    // (a phone: E, X and the use button show only when they do something here, mobile.js touchContext; the user, 2026-12-26:
-    // «E, X and use do not have to be there always». E: what is near (before the rows leave out a ride's «Get off»), a catch
-    // card, or seated, riding or rowing, where E gets you out; X: what is near says what it does; use: a row or the hint says
-    // what a click does, unless it only says what you hold cannot take what you point at)
+    // (a phone: what E, X, Y… do at a thing or a person is a row over it to tap, ui/prompts.js; the user, 2026-12-26: «the buttons
+    // of the context over the thing, as in GTA VI». In the column, E only where those rows leave it out: seated, riding or
+    // rowing (getting off), a catch card, what is near but has no rows on the screen; X only for a catch card or such a thing;
+    // use when the hint says what a tap does with what you hold and no row over a thing says it. mobile.js touchContext)
     if (this.touchCtx && p) {
-      const R = this.prompts.rows, has = k => R.some(r => r.key === k) || (hk && (hk.key === k || hk.key2 === k || hk.key3 === k));
-      const seated = !!(p.aboard || p.mount || this.vehicles?.seat), card = !!this.fishing.card;
-      const click = R.some(r => r.key === 'mouse:l') || (!!hint && (!hk || !hk.key || hk.key === 'mouse:l' || hk.key2 === 'mouse:l' || hk.key3 === 'mouse:l') && !(this.smartHud?.negative?.(this) && hint === this.gather.hint()));
-      this.touchCtx(!!near0 || card || seated || has('E'), !!near0?.alt || card || has('X'), click);
+      const R = this.prompts.rows, rowKey = k => R.some(r => r.key === k), hkKey = k => !!hk && (hk.key === k || hk.key2 === k || hk.key3 === k);
+      const seated = !!(p.aboard || p.mount || this.vehicles?.seat), card = !!this.fishing.card, hidden = !!near0 && !near;
+      const click = !rowKey('mouse:l') && !!hint && (!hk || !hk.key || hkKey('mouse:l')) && !(this.smartHud?.negative?.(this) && hint === this.gather.hint());
+      this.touchCtx(seated || card || hidden || hkKey('E'), card || (hidden && !!near0.alt) || hkKey('X'), click);
     }
     try { this.wheel?.frame(); } catch (e) { reportFault(e, 'ToolWheel.frame'); }   // (the tool wheel: src/ui/wheel.js)
     try { this.quick?.frame(); } catch (e) { reportFault(e, 'QuickPlaces.frame'); }   // (the places near: src/ui/quickplaces.js)

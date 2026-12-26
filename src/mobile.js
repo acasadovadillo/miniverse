@@ -114,7 +114,7 @@ export function initJoystick(enabled, seated = () => false) {
   // One finger on the world (not on a button, a window or the joystick): the camera turns and tilts
   let drag = null;
   addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch' || drag || document.body.classList.contains('building') || e.target.closest?.('#touch, .win, .panel, button, input, textarea, #health-panel, .screen')) return;
+    if (e.pointerType !== 'touch' || drag || document.body.classList.contains('building') || e.target.closest?.('#touch, #prompt .pr, .win, .panel, button, input, textarea, #health-panel, .screen')) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   addEventListener('pointermove', e => {
@@ -164,8 +164,8 @@ const DRAWER = [
 ];
 const label = k => { const v = t(k); return v === k ? '' : v; };
 // What the column shows (the user, 2026-12-26: «jump, crouch and the tool wheel always; action, remove and use only as what
-// I come near to, and what I hold, lets me»): game.js render says, each frame, whether E, X and the use button do something
-// here. One that does shows at once; one that stops doing it goes CTX_LINGER ms later (a glance away does not take it from
+// I come near to, and what I hold, lets me»; and then: «over the thing, as in GTA VI», so E and X are mostly rows over it,
+// the prompt's): game.js render says, each frame, whether E, X and the use button are needed in the column here. One that does shows at once; one that stops doing it goes CTX_LINGER ms later (a glance away does not take it from
 // under the finger), and never while it is pressed
 const CTX_LINGER = 900, ctxUntil = { E: 0, X: 0, use: 0 };
 let ctxEls = null;
@@ -244,7 +244,29 @@ function initKeys(box) {
   const drawer = document.createElement('div'); drawer.id = 'tdrawer'; drawer.hidden = true;
   for (const [code, glyph, lk] of DRAWER) { const b = mk(code, glyph, lk, 'td'); b.dataset.tap = '1'; b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`); drawer.append(b); }
   box.append(drawer);
-  const down = new Map();   // pointerId → { code, tap }
+  const down = new Map();   // pointerId → { code, tap, b, use? }
+  // The rows over a thing or a person (hud.prompt, ui/prompts.js: «E Open the door», «Y Greet»): on a phone each is a button
+  // (the user, 2026-12-26: «the buttons of the context over the thing, as in GTA VI»): pressed, its key goes down, let go, up,
+  // so a row that is held (X to gut, Y to provoke, E for a car's menu) is held with the finger. A tap's row («mouse:l»: fell,
+  // pick, a plan's swings) presses the use button. Caught before anything, so the finger does not turn the camera too
+  const ROW_KEY = k => k === 'mouse:l' ? 'use' : /^[A-Z]$/.test(k) ? 'Key' + k : null;
+  addEventListener('pointerdown', e => {
+    const row = e.target.closest?.('#prompt.show .pr[data-key]');
+    if (!row) return;
+    e.preventDefault(); e.stopPropagation();
+    const code = ROW_KEY(row.dataset.key);
+    if (!code || down.has(e.pointerId)) return;
+    row.classList.add('on');
+    if (code === 'use') {
+      const u = box.querySelector("[data-k='use']");
+      if (!u) return;
+      u.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: 'touch', isPrimary: true }));
+      down.set(e.pointerId, { code, tap: false, b: row, use: u });
+      return;
+    }
+    down.set(e.pointerId, { code, tap: false, b: row });
+    send('keydown', code);
+  }, true);
   box.addEventListener('pointerdown', e => {
     const b = e.target.closest?.('[data-key]');
     if (!b) return;
@@ -260,6 +282,7 @@ function initKeys(box) {
     const d = down.get(e.pointerId);
     if (!d) return;
     down.delete(e.pointerId); d.b.classList.remove('on');
+    if (d.use) { d.use.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: e.pointerId, pointerType: 'touch' })); return; }
     if (d.tap) {
       if (e.type === 'pointercancel') return;
       if (d.b.closest('#tdrawer')) drawer.hidden = true;

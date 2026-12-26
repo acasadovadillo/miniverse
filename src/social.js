@@ -175,7 +175,7 @@ export class Social {
   }
   // Who a press goes to: the first person whose box the ray under (x, y) cuts, within GREET_R and in sight; with Y
   // (front), if nobody, who greeted you a moment ago, then who is in front of you. null: nobody
-  pick(x, y, front = false) {
+  pick(x, y, front = false, far = FRONT_R) {
     const g = this.game, p = g.player, w = g.world;
     if (!p || g.scene !== w) return null;
     const list = this.candidates(), sees = c => !w.reaches || w.reaches(p.x, p.y, c.e.x, c.e.y);
@@ -198,7 +198,7 @@ export class Social {
     let best = null, bd = Infinity;
     for (const c of list) {
       const dx = nearX(c.e.x, p.x) - p.x, dy = c.e.y - p.y, d = Math.hypot(dx, dy);
-      if (d > FRONT_R || d < 1e-3 || d >= bd || (dx * p.face.x + dy * p.face.y) / d < FRONT_COS || !sees(c)) continue;
+      if (d > far || d < 1e-3 || d >= bd || (dx * p.face.x + dy * p.face.y) / d < FRONT_COS || !sees(c)) continue;
       bd = d; best = c;
     }
     return best;
@@ -227,7 +227,7 @@ export class Social {
     if (!this.can()) return src !== 'mouse' ? true : false;
     if (this.hold || this.push) return true;
     const m = g.mouse, cursor = src === 'mouse' ? [x, y] : m?.in && !g.windowsOpen ? [m.x, m.y] : [null, null];
-    const target = this.pick(cursor[0], cursor[1], src !== 'mouse');
+    const target = this.pick(cursor[0], cursor[1], src !== 'mouse', !m && g.touchCtx ? GREET_R : FRONT_R);   // (a phone: as far as its Y row is shown)
     if (src === 'mouse' && !target) return false;
     if (g.time - this.lastAt < COOLDOWN) { Audio.error(); return true; }
     this.hold = { src, t: 0, target, x: cursor[0], y: cursor[1] };
@@ -272,7 +272,10 @@ export class Social {
     if ((this.pickT -= dt) <= 0) {
       this.pickT = PICK_EVERY;
       const m = g.mouse;
-      this.picked = m?.in && !g.windowsOpen && this.can() ? this.pick(m.x, m.y) : null;
+      // (a phone has no cursor: who is in front of you, as far as a greeting carries, GREET_R; the user, 2026-12-26: «greeting,
+      // talking or provoking out loud reaches farther»)
+      const phone = !m && !!g.touchCtx;
+      this.picked = (m?.in || phone) && !g.windowsOpen && this.can() ? (phone ? this.pick(null, null, true, GREET_R) : this.pick(m.x, m.y)) : null;
     }
   }
 

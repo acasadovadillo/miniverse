@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.3">
+<meta name="miniverse-version" content="2026-12-26.4">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -1596,9 +1596,15 @@
   /* (the hint and the prompt: wrapped, clear of the arc; the prompt with no thing to sit by goes under the hint) */
   html body.mobile #hint, html body.mobile.hud-min #hint, html body.mobile.survival #hint, html body.mobile.underground #hint, html body.mobile.indoors #hint, html body.mobile.building #hint { top: 150px; bottom: auto; max-width: calc(100vw - 2 * (env(safe-area-inset-right, 0px) + 170px)); box-sizing: border-box; white-space: normal; text-align: center; }
   html body.mobile.hud-all #hint { visibility: hidden; }
-  html body.mobile #prompt { max-width: min(44vw, calc(100vw - 2 * (env(safe-area-inset-right, 0px) + 216px))); white-space: normal; }
+  html body.mobile #prompt { max-width: min(44vw, calc(100vw - 2 * (env(safe-area-inset-right, 0px) + var(--mm) + 24px))); white-space: normal; }
   html body.mobile #prompt:not(.follow) { top: 196px; bottom: auto; }
-  html body.mobile #prompt .pr { min-height: 26px; }
+  /* (the rows are buttons, mobile.js: a finger's height, each its own pill; tapped or held, their key) */
+  html body.mobile #prompt .pr { min-height: 40px; padding: 0 14px 0 2px; box-sizing: border-box; border-radius: 20px; background: rgba(12, 14, 18, .66); border: 1px solid rgba(255, 255, 255, .28); color: #fff; text-shadow: none; }
+  html body.mobile #prompt .pr + .pr { margin-top: 6px; }
+  html body.mobile #prompt .pr.dim { background: rgba(12, 14, 18, .5); }
+  html body.mobile #prompt .pr.on { background: rgba(120, 80, 30, .85); }
+  html body.mobile #prompt.show .pr { pointer-events: auto; touch-action: none; }
+  html body.mobile #prompt .pr-head { pointer-events: none; }
   html body.mobile #prompt .chip.word { padding: 0 7px; font-size: 12px; letter-spacing: .02em; }
   html body.mobile.short #hint { top: 120px; }
   html body.mobile.short #prompt:not(.follow) { top: 160px; }

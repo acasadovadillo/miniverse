@@ -17,11 +17,14 @@ import { CAM } from '../camera.js';
 import { Settings } from '../settings.js';
 import { nearX } from '../world/planet.js';
 import { hud } from './hud.js';
+import { HARVEST } from '../items.js';
 
 const RIGHT = 14, OVER = 0.3;       // px to the right of the point; m over the top of the thing
 const TALL = 1.7, TALL_1P = 1.2;    // m over its foot, at most (a tree is taller: by its trunk). In first person, lower: in sight
 const WIDE = 1.2;                   // m (half): from here on, what is aimed at is ground or water, not a thing
 const HOLD_MS = 80, CURSOR = 18;
+// (how tall a thing to cut or pick is, m: a tree's row goes at head height on its trunk, a bush's over it)
+const HARVEST_TALL = o => (HARVEST[o.kind]?.tool === 'hacha' ? 3 : 0.9);
 const DOT_DX = 7, DOT_DY = 14;     // px from the white dot to the corner of the rows: the key 13 px right of it (its margin is 6), its row (28) level with it
 
 export class Prompts {
@@ -44,7 +47,8 @@ export class Prompts {
 
   // Each frame, after the world is drawn. near: what E does (game.nearest), or null; hl: what is aimed at (game.highlight); prey:
   // a click would hit it; social: greeting someone in sight (social.promptFor: its text, or '')
-  frame(near, hl, prey, social) {
+  // objHint: on a phone, what a tap does to the thing in front (game.js), a row over it
+  frame(near, hl, prey, social, objHint = '') {
     const g = this.game, rows = this.rows;
     let head = null;
     rows.length = 0; this.click = false;   // (click: the rows say what the click does, so the hint over the hotbar does not)
@@ -62,6 +66,16 @@ export class Prompts {
     const plan = g.plans?.row() || g.wreck?.row() || g.wear?.row() || null, down = plan || (g.build.on ? g.build.holdRow() : null);
     if (plan) { rows.length = 0; this.click = true; this.add('mouse:l', plan.dim ? plan.text : `${plan.text} ${t('prompt.hold')}`, plan.dim ? 0 : 1, plan.dim); }
     else if (down) { rows.length = 0; this.add('mouse:l', `${down.text} ${t('prompt.hold')}`, 1); }
+    // (a phone: what a tap does to a tree, a rock, a bush in front, over it, game.js objHint; a box of its own, reused)
+    let obj = null;
+    if (objHint && !near && !down) {
+      const o = g.gather.target?.obj;
+      if (o) {
+        obj = this.objT ||= { box: { x: 0, y: 0, y0: 0, y1: 0, hx: 0.3, hy: 0.3 } };
+        const b = obj.box; b.x = o.x; b.y = o.y; b.y1 = HARVEST_TALL(o);
+        this.add('mouse:l', objHint); this.click = true;
+      }
+    }
     if (social && !down) {
       const who = g.social.focused(), any = who || g.social.stranger();   // (a stranger, of the roads or of a hamlet: no tag, but provoked too)
       if (who && !near) head = g.talk.focus(who.id, who.n, false);   // (farther than E reaches: only the name)
@@ -69,9 +83,15 @@ export class Prompts {
       if (any) this.add('Y', any.ringing ? social : `${t('talk.row.provoke')} ${t('prompt.hold')}`, 1, true);
     }
     if (down) head = null;
-    const target = !rows.length ? null : down ? down.target : near ? hl : social ? g.social.picked : null;
+    // (a phone, no cursor, so nothing aimed at: where the thing E is about stands, game.js pinNear; a box of its own, reused)
+    let spot = null;
+    if (near && !hl && g.nearAt?.on) {
+      spot = this.spotT ||= { box: { x: 0, y: 0, y0: 0, y1: 0, hx: 0.3, hy: 0.3 } };
+      const b = spot.box, a = g.nearAt; b.x = a.x; b.y = a.y; b.y1 = a.h;
+    }
+    const target = !rows.length ? null : down ? down.target : near ? hl || spot : obj || (social ? g.social.picked : null);
     if (!target) this.id = undefined;
-    hud.prompt(rows, target ? this.place(target, down ? down.target : near ? hl : null) : null, 'E', head);
+    hud.prompt(rows, target ? this.place(target, down ? down.target : near ? hl || spot : obj) : null, 'E', head);
     if (down || this.downK) { const k = down && !down.dim ? down.k : -1; if (k !== this.downK) { this.downK = k; hud.promptHold('mouse:l', k); } if (!down) this.downK = 0; }
     this.shown = !!target;
     this.tick(near);

@@ -142,17 +142,17 @@ export const hud = {
     if (!P.w) { P.w = el.offsetWidth; P.h = el.offsetHeight; }   // (measured once per content, not per frame)
     const safe = 24 * Math.max(0.85, Math.min(1.3, innerHeight / 1080));
     let lo = safe, hi = innerWidth - P.w - safe, top = safe, bot = innerHeight - P.h - safe;
-    // (a phone: out of the notches, and off the joystick at the bottom left and the arc of buttons at the bottom right,
-    // mobile.js; the safe areas are read once per resize, routemark.js. Up and down: under the minimap and the objective at
-    // the top corners, and over the row of square buttons and the home bar at the bottom: its top is 12 + 44 + 8 px over the
-    // safe bottom)
+    // (a phone: out of the notches, and off the joystick at the bottom left and the column of buttons on the right, as wide
+    // as the minimap, mobile.js #tcol; the safe areas are read once per resize, routemark.js. Up and down: under the minimap
+    // and the objective at the top corners, and over the row of square buttons and the home bar at the bottom: its top is
+    // 12 + 44 + 8 px over the safe bottom)
     const E = safeEdges();
     if (E.phone) { top = Math.max(top, 120); bot = Math.min(bot, innerHeight - E.b - 64 - P.h); }
     const y = Math.round(Math.max(top, Math.min(bot, at[1])));
     if (E.phone) {
       const low = innerHeight - E.b - y - P.h;   // (px from the bottom of the box to the safe bottom)
       lo = Math.max(lo, E.l + 12 + (low < 140 ? 150 : 0));
-      hi = Math.min(hi, innerWidth - E.r - 12 - P.w - (low < 215 ? 215 : 0));
+      hi = Math.min(hi, innerWidth - E.r - 10 - (parseFloat(document.documentElement.style.getPropertyValue('--mm')) || 104) - 10 - P.w);
     }
     const x = Math.round(Math.max(lo, Math.min(hi, at[0])));
     if (x !== P.x || y !== P.y) { P.x = x; P.y = y; el.style.transform = `translate3d(${x}px, ${y}px, 0)`; }
@@ -169,8 +169,11 @@ export const hud = {
       box.append(el);
     }
     P.chips = rows.map(r => {
-      const row = document.createElement('div'), k = this.keyChip(r.key, !!r.hold), text = document.createElement('span');
+      // (on a phone the row is the button, mobile.js: its key as the plain letter, as a pad's glyph, not the column's word)
+      const phone = document.body.classList.contains('mobile');
+      const row = document.createElement('div'), k = phone ? chip(r.key, !!r.hold) : this.keyChip(r.key, !!r.hold), text = document.createElement('span');
       row.className = r.dim ? 'pr dim' : 'pr';
+      row.dataset.key = r.key;
       text.textContent = r.text;
       row.append(k, text);
       box.append(row);
