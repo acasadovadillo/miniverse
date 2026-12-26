@@ -1,27 +1,27 @@
-// Jugar juntos en directo: el mundo compartido. Lo lleva el juego del anfitrión (el primero que entra). Al
-// entrar, los demás reciben sus trozos con todos sus cambios y lo que es de todos (la hora y el calendario, la
-// casa, dónde está cada edificio del pueblo, los encargos y los animales). Lo de cada uno (su personaje, lo que lleva, su dinero, sus habilidades,
-// la amistad con los vecinos, lo que ha descubierto…) sigue siendo suyo y se guarda en su partida.
+// Playing together live: the shared world. The host's game runs it (the first one who comes in). On
+// coming in, the others receive its chunks with all their changes and what belongs to everyone (the time and the calendar, the
+// house, where each village building is, the commissions and the animals). What is each one's (their character, what they carry, their money,
+// their skills, the friendship with the neighbours, what they have discovered…) stays theirs and is saved in their saved game.
 //
-// Mientras se juega, cada cambio en un trozo del mundo (talar, picar, construir, el huerto, las puertas, los
-// cofres…) se manda como la diferencia entre cómo estaba la última vez que se mandó y cómo está, casilla a
-// casilla. Los invitados se lo mandan al anfitrión, que lo aplica y se lo reparte a todos (también a quien lo
-// hizo): así, si dos tocan lo mismo a la vez, todos acaban con lo que dice el anfitrión. Lo que pasa solo (la
-// hora, que crezcan los cultivos, que los animales den su producto y por dónde pasean) lo lleva el anfitrión.
+// While playing, each change in a chunk of the world (felling, mining, building, the garden, the doors, the
+// chests…) is sent as the difference between how it was the last time it was sent and how it is, tile by
+// tile. The guests send it to the host, who applies it and shares it out to everyone (also to whoever
+// did it): so, if two touch the same thing at once, everyone ends up with what the host says. What happens by itself (the
+// time, the crops growing, the animals giving their product and where they wander) is run by the host.
 
 import { setFamilyHouse } from './world/village.js';
 
-// Lo de la partida que es del mundo (y no de cada jugador)
-// (dayBase, timeShift y seenDay: el calendario del mundo y el último día que amaneció en él)
-// (rules, worldSpawn, weatherLock y difficulty: las reglas del mundo, dónde aparecen los nuevos, el tiempo que ha
-// puesto un op y la dificultad)
+// What of the saved game belongs to the world (and not to each player)
+// (dayBase, timeShift and seenDay: the world's calendar and the last day that dawned in it)
+// (rules, worldSpawn, weatherLock and difficulty: the world's rules, where new players appear, the weather an op has
+// set and the difficulty)
 // (groundDrops: what lies on the world's ground, saved with it and given to whoever comes in; it has no blob: the drops go by
 // 'drop' and 'take', live.js. See groundsave.js)
 export const SHARED = ['clock', 'house', 'projects', 'boardDone', 'animals', 'farm', 'family', 'dayBase', 'timeShift', 'seenDay', 'wear', 'rules', 'worldSpawn', 'weatherLock', 'difficulty', 'maps', 'defaultGamemode', 'frozenHour', 'places1', 'law', 'missions', 'village', 'deaths', 'npcBones', 'groundDrops', 'lots', 'glut', 'relief', 'tenants', 'oldLand'];
 
-// Lo del mundo guardado que este juego no conoce: de una versión más nueva (una clave que se añadió después). Quien lleva
-// el mundo lo vuelve a guardar tal cual (ver worldOf en live.js), para no perderlo. RETIRED: lo que se quitó del juego
-// (el museo), que no se arrastra
+// What of the saved world this game does not know: from a newer version (a key that was added later). Whoever runs
+// the world saves it again as it is (see worldOf in live.js), so as not to lose it. RETIRED: what was removed from the
+// game (the museum), which is not carried along
 const RETIRED_SHARED = new Set(['museum']);
 export const unknownShared = shared => Object.fromEntries(Object.entries(shared || {}).filter(([k]) => !SHARED.includes(k) && !RETIRED_SHARED.has(k)));
 
@@ -29,9 +29,9 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 export const copy = v => (v === undefined ? v : structuredClone(v));
 
-// Lo que ha cambiado en un trozo: una lista de [capa] (quitarla), [capa, null, valor] (ponerla entera),
-// [capa, casilla] (quitar lo de esa casilla) y [capa, casilla, valor]. Las capas son lo talado, lo labrado,
-// lo construido, los cultivos, los cofres… (v, el contador de cambios de cada ordenador, no cuenta).
+// What changed in a chunk: a list of [layer] (remove it), [layer, null, value] (set it whole),
+// [layer, tile] (remove what is on that tile) and [layer, tile, value]. The layers are what is felled, what is tilled,
+// what is built, the crops, the chests… (v, each computer's change counter, does not count).
 export function diffChunk(prev = {}, cur = {}) {
   const ops = [];
   for (const f of new Set([...Object.keys(prev), ...Object.keys(cur)])) {
@@ -43,7 +43,7 @@ export function diffChunk(prev = {}, cur = {}) {
         else if (!(k in a) || !same(a[k], b[k])) ops.push([f, k, b[k]]);
       }
     } else if (a === undefined && isMap(b) && Object.keys(b).length) {
-      // (un mapa nuevo va casilla a casilla: entero pisaría lo que otro haya hecho a la vez en él)
+      // (a new map goes tile by tile: whole it would overwrite what someone else did in it at the same time)
       for (const k of Object.keys(b)) ops.push([f, k, b[k]]);
     } else if (!same(a, b)) ops.push(b === undefined ? [f] : [f, null, b]);
   }
@@ -58,13 +58,14 @@ export function applyOps(d, ops) {
   }
 }
 
-// Lo de todos que no va en los trozos del mundo: cómo leerlo (sin lo que cambia a cada momento, como por
-// dónde va cada animal) y cómo ponerlo. NORMA: uno nuevo se llama igual que su clave de SHARED, y su valor es el que se
-// guarda en ella: así un juego más viejo que lo lleva, que no lo conoce, lo guarda tal cual (unknownBlob en live.js)
+// What belongs to everyone that does not go in the world's chunks: how to read it (without what changes all the time,
+// like where each animal is going) and how to set it. RULE: a new one is named the same as its SHARED key, and its
+// value is what is saved in it: so an older game that runs it, which does not know it, saves it as it is (unknownBlob
+// in live.js)
 export const BLOBS = {
   house: {
     get: g => g.house,
-    set: (g, v) => {   // (si ahora es la casa familiar, el jardín cambia: el pueblo se rehace)
+    set: (g, v) => {   // (if it is now the family house, the garden changes: the village is rebuilt)
       const was = !!g.house.family;
       Object.assign(g.house, v);
       if (!!v.family !== was) { setFamilyHouse(v.family); g.world.rebuildVillage(); }
@@ -72,7 +73,7 @@ export const BLOBS = {
   },
   family: { get: g => g.family.v, set: (g, v) => g.family.share(v) },
   board: { get: g => ({ done: g.board.done }), set: (g, v) => g.board.share(v) },
-  animals: { get: g => [...g.ranch.animals.map(a => { const { x, y, ...s } = a.toSave(); return s; }), ...g.ranch.unknown], set: (g, v) => g.ranch.share(v) },   // (unknown: los de una versión más nueva, tal cual)
+  animals: { get: g => [...g.ranch.animals.map(a => { const { x, y, ...s } = a.toSave(); return s; }), ...g.ranch.unknown], set: (g, v) => g.ranch.share(v) },   // (unknown: those from a newer version, as they are)
   farm: { get: g => g.ranch.farm, set: (g, v) => g.ranch.shareFarm(v) },
   rules: { get: g => g.rules, set: (g, v) => { g.rules = { ...g.rules, ...v }; } },
   worldSpawn: { get: g => g.worldSpawn, set: (g, v) => { g.worldSpawn = v; } },
@@ -102,32 +103,33 @@ export const BLOBS = {
   missions: { get: g => (g.missions ? [...g.missions.list.values()] : []), set: (g, v) => { if (g.live.role !== 'host') g.missions?.share(v); } },
   // (what each shop has bought of each thing lately, glut.js: whole only for a game from before; else element by element, below)
   glut: { get: g => g.glut?.v ?? {}, set: (g, v) => { if (g.live.role !== 'host') g.glut?.share(v); } },
-  maps: { get: g => g.maps.data, set: (g, v) => { g.maps.data = v || {}; } },   // (lo dibujado en los mapas)
+  maps: { get: g => g.maps.data, set: (g, v) => { g.maps.data = v || {}; } },   // (what is drawn on the maps)
   defaultGamemode: { get: g => g.defaultGamemode, set: (g, v) => { g.defaultGamemode = v; } },
 };
 
-// ---------- lo de todos, elemento a elemento ----------
-// Los animales, la familia y la granja (el heno del silo y el correo del palomar) no van enteros: enteros, lo de uno
-// borraba lo del otro (un ternero que nacía en el juego de quien lleva el mundo justo cuando el otro mandaba su lista,
-// sin él, desaparecía). Cada uno es una lista de elementos con un id que no cambia (cada animal, cada hijo, cada envío
-// del palomar; lo que no es de ninguno, en '@') y se manda solo lo que ha cambiado de cada elemento, campo a campo:
-//   ['put', id, todo]          uno nuevo
-//   ['set', id, campo, valor]  ['del', id, campo]  (un campo que ya no está)
-//   ['add', id, campo, n]      lo que se suma (el heno, el cariño): si dos cogen heno a la vez, cuentan los dos
-//   ['drop', id]               ya no está (y no vuelve: un cambio que llegue tarde no lo resucita)
-// Como con las casillas de los trozos, los invitados se lo mandan a quien lleva el mundo, que lo aplica en el orden en
-// que llega y se lo reparte a todos (también a quien lo hizo): gana lo que dice él. Para que algo que acabas de hacer no
-// se deshaga un momento con lo que él mandó antes de recibirlo, cada envío del invitado lleva un número (seq) y quien
-// lleva el mundo dice hasta cuál ha aplicado de cada uno (ack): lo suyo que aún no lo incluye no pisa tus campos.
-// Los juegos de antes (sin perItem en el saludo) siguen con las listas enteras de BLOBS: ver syncMode en live.js.
-// Por si algo se ha perdido por el camino (quien lo llevaba se fue sin aplicarlo o sin repartirlo), quien lleva el mundo
-// manda de vez en cuando (y al empezar a llevarlo) la foto entera ('el' con full): quien la recibe pone lo que le falta,
-// quita lo que sobra (salvo lo suyo aún sin aplicar allí) y queda igual. Y el invitado, si lo pasa a llevar otro, le
-// vuelve a mandar lo suyo que el de antes no llegó a aplicar (unsend).
-// counters: los campos que se suman, y entre qué valores quedan. guestDrops: si un invitado puede quitar elementos (los
-// animales y los hijos solo los quita quien lleva el mundo: si a un invitado le falta uno, se le devuelve). whole: los
-// elementos de la lista entera de BLOBS (la de los juegos de antes), para partir de lo último que se mandó entero.
-// Los ids no se repiten: uno quitado no vuelve (por eso cada embarazo tiene el suyo: ver Family.netItems)
+// ---------- what is everyone's, item by item ----------
+// The animals, the family and the farm (the silo's hay and the dovecote's mail) do not go whole: whole, one's
+// erased the other's (a calf born in the game of whoever runs the world just when the other sent their list,
+// without it, vanished). Each one is a list of items with an id that does not change (each animal, each child, each
+// dovecote sending; what is no one's, in '@') and only what changed of each item is sent, field by field:
+//   ['put', id, all]           a new one
+//   ['set', id, field, value]  ['del', id, field]  (a field that is no longer there)
+//   ['add', id, field, n]      what is added (the hay, the affection): if two take hay at once, both count
+//   ['drop', id]               it is gone (and does not come back: a change that arrives late does not resurrect it)
+// As with the chunks' tiles, the guests send it to whoever runs the world, who applies it in the order in
+// which it arrives and shares it out to everyone (also to whoever did it): what they say wins. So that something you
+// just did is not undone for a moment by what they sent before receiving it, each guest sending carries a number (seq)
+// and whoever runs the world says up to which one of each they have applied (ack): their own that does not include it
+// yet does not overwrite your fields.
+// The older games (without perItem in the greeting) keep to the whole BLOBS lists: see syncMode in live.js.
+// In case something got lost on the way (whoever ran it left without applying or sharing it out), whoever runs the world
+// sends now and then (and on starting to run it) the whole snapshot ('el' with full): whoever receives it adds what they
+// lack, removes what is extra (except their own not yet applied there) and ends up the same. And the guest, if someone
+// else starts running it, sends them again their own that the previous one did not get to apply (unsend).
+// counters: the fields that are added, and between which values they stay. guestDrops: whether a guest may remove items
+// (the animals and the children are only removed by whoever runs the world: if a guest lacks one, it is given back).
+// whole: the items of the whole BLOBS list (the older games'), to start from what was last sent whole.
+// Ids are not repeated: one removed does not come back (that is why each pregnancy has its own: see Family.netItems)
 export const COLLECTIONS = {
   // (bx: a horse's progress to its next heart, Plan F §3.1: added like love, so two partners brushing at once both count;
   // whoever decides the world turns it into hearts)
@@ -152,26 +154,27 @@ const BAD_FIELDS = new Set(['__proto__', 'constructor', 'prototype']);
 const valid = op => Array.isArray(op) && OPS.has(op[0]) && typeof op[1] === 'string' && op[1].length <= 400 && !BAD_FIELDS.has(op[1])
   && (op[0] === 'drop' || (op[0] === 'put' ? isMap(op[2]) : typeof op[2] === 'string' && !BAD_FIELDS.has(op[2]) && (op[0] !== 'add' || Number.isFinite(op[3]))));
 const slot = (id, f) => `${id}\u0000${f}`;
-// (en inflight, además de los campos: que el elemento es nuevo, PUT, o que lo has quitado, DROP)
+// (in inflight, besides the fields: that the item is new, PUT, or that you removed it, DROP)
 const PUT = '\u0001put', DROP = '\u0001drop';
 
-// Una colección como se repartió la última vez (base: id → su JSON), lo que se ha quitado (gone) y, en el invitado, lo
-// suyo que ha mandado y aún no ha visto aplicado por quien lleva el mundo (inflight: id + campo → el seq con que se mandó)
+// A collection as it was last shared out (base: id → its JSON), what has been removed (gone) and, in the guest, their
+// own that they sent and have not yet seen applied by whoever runs the world (inflight: id + field → the seq it was sent
+// with)
 export class ItemSync {
   constructor(name) {
     this.name = name; this.def = COLLECTIONS[name];
     this.base = new Map(); this.gone = new Set(); this.inflight = new Map(); this.redrop = new Set();
     this.resend = new Map();   // (whoever runs the world) id → fields its guard refused: the next diff sends them to all, as they are
   }
-  // Desde lo que hay ahora, sin mandar nada (al entrar en el mundo), o desde la lista entera que se acaba de mandar o de
-  // recibir (whole: jugando con un juego de antes; al volver a esto, lo cambiado desde entonces sí se manda)
+  // From what there is now, without sending anything (on entering the world), or from the whole list just sent or
+  // received (whole: playing with an older game; on coming back to this, what changed since then is sent)
   reset(g, whole) {
     this.base.clear(); this.inflight.clear(); this.redrop.clear(); this.resend.clear();
     for (const [id, o] of whole === undefined ? this.def.items(g) : this.def.whole(g, whole)) this.base.set(id, JSON.stringify(o));
   }
-  // (invitado) Lo has mandado a quien llevaba el mundo y no sabes si lo aplicó (se ha ido, o lo lleva otro): vuelve a quedar
-  // por mandar. Los campos van con lo que valen (no lo sumado: quien lo lleva ahora puede que ya lo tenga), lo nuevo
-  // otra vez entero y lo quitado otra vez quitado
+  // (guest) You sent it to whoever ran the world and do not know whether they applied it (they left, or someone else runs
+  // it): it is left to send again. The fields go with what they are worth (not what was added: whoever runs it now may
+  // already have it), what is new whole again and what was removed removed again
   unsend() {
     for (const k of this.inflight.keys()) {
       const [id, f] = k.split('\u0000'), was = this.base.get(id);
@@ -181,7 +184,7 @@ export class ItemSync {
     }
     this.inflight.clear();
   }
-  // (invitado) Si es tuyo y aún no lo han aplicado allí: lo nuevo, lo quitado o alguno de sus campos
+  // (guest) Whether it is yours and not yet applied there: what is new, what was removed or any of its fields
   mine(id) { for (const k of this.inflight.keys()) if (k.startsWith(`${id}\u0000`)) return true; return false; }
   // (a guest) That one field of it is sent and not yet applied by whoever runs the world (saddlebags.js: the lock's answer)
   pending(id, f) { return this.inflight.has(slot(id, f)); }
@@ -191,13 +194,14 @@ export class ItemSync {
     if (was === undefined) return false;
     try { return JSON.stringify(JSON.parse(was)[f]) === JSON.stringify(v); } catch { return false; }
   }
-  // (quien lleva el mundo) La foto entera: lo cambiado queda como repartido (y lo quitado, en gone) y va todo como put
+  // (whoever runs the world) The whole snapshot: what changed stays as shared out (and what was removed, in gone) and
+  // everything goes as put
   full(g) {
     this.diff(g);
     return [...this.def.items(g)].map(([id, o]) => ['put', id, o]);
   }
-  // Lo que ha cambiado desde la última vez, y queda como repartido. seq: el número del envío, si eres invitado (tus
-  // contadores van como lo que has sumado; los de quien lleva el mundo, con lo que valen)
+  // What changed since last time, and it stays as shared out. seq: the sending's number, if you are a guest (your
+  // counters go as what you added; those of whoever runs the world, with what they are worth)
   diff(g, seq = null) {
     const ops = [], seen = new Set(), counters = this.def.counters || {};
     for (const [id, o] of this.def.items(g)) {
@@ -228,12 +232,12 @@ export class ItemSync {
     this.redrop.clear(); this.resend.clear();
     return ops;
   }
-  // Llegan cambios. fromHost: de quien lleva el mundo (ack: hasta qué envío tuyo ha aplicado; full: es la foto entera);
-  // si no, de un invitado y los aplicas tú, que lo llevas: devuelve lo que no se deja, para devolvérselo como está aquí.
-  // trusted: de quien lo llevaba hasta que te lo pasó (el mundo del servidor, mientras se lo pasa): puede quitar
-  // peer: the guest who sent them ({ id, old }). With it, the collection's guard is asked for every field change (set, del,
-  // add, and each field a put changes on one that is already here); a refused one goes back as it is here. Without a peer
-  // (a caller from before) or with an old one, nothing is asked, as before
+  // Changes arrive. fromHost: from whoever runs the world (ack: up to which of your sendings they applied; full: it is the
+  // whole snapshot); if not, from a guest and you apply them, since you run it: returns what is not allowed, to give it
+  // back as it is here. trusted: from whoever ran it until they handed it to you (the server's world, while it is handed
+  // over): it may remove peer: the guest who sent them ({ id, old }). With it, the collection's guard is asked for every
+  // field change (set, del, add, and each field a put changes on one that is already here); a refused one goes back as it
+  // is here. Without a peer (a caller from before) or with an old one, nothing is asked, as before
   apply(g, ops, fromHost, ack = null, { full = false, trusted = false, peer = null } = {}) {
     const cur = this.def.items(g), out = [], back = [], counters = this.def.counters || {}, sums = new Map();
     const guard = !fromHost && !trusted && this.def.guard && typeof peer?.id === 'string' && peer.id && !peer.old ? this.def.guard : null;
@@ -255,24 +259,25 @@ export class ItemSync {
       return yes;
     };
     if (fromHost) for (const [k, seq] of this.inflight) if (ack !== null && seq <= ack) this.inflight.delete(k);
-    const held = (id, f) => fromHost && this.inflight.has(slot(id, f));   // (tuyo y aún sin aplicar allí: se queda lo tuyo)
+    const held = (id, f) => fromHost && this.inflight.has(slot(id, f));   // (yours and not yet applied there: yours stays)
     for (const op of ops) {
       if (!valid(op)) continue;
       const [kind, id, f, v] = op, have = cur.get(id);
       if (!fromHost && !trusted && (this.def.hostOnly || this.def.guestWrites === false)) { back.push(have ? ['put', id, copy(have)] : ['drop', id]); continue; }
       if (kind === 'drop') {
-        if (!fromHost && !trusted && !this.def.guestDrops) { if (have) back.push(['put', id, JSON.parse(JSON.stringify(have))]); continue; }   // (que lo vuelva a tener)
+        if (!fromHost && !trusted && !this.def.guestDrops) { if (have) back.push(['put', id, JSON.parse(JSON.stringify(have))]); continue; }   // (so they have it again)
         this.gone.add(id);
         if (fromHost) for (const k of this.inflight.keys()) if (k.startsWith(`${id}\u0000`)) this.inflight.delete(k);
         if (have) { out.push(op); cur.delete(id); }
         continue;
       }
       if (kind === 'put') {
-        if (!fromHost && this.gone.has(id)) { back.push(['drop', id]); continue; }   // (ya no está: no se resucita)
+        if (!fromHost && this.gone.has(id)) { back.push(['drop', id]); continue; }   // (it is gone: it is not resurrected)
         // (guardNew: a new element is asked of the guard too, field null: glut.js, a guest writes only keys of its own)
         if (!have && guard && this.def.guardNew) { let yes = true; try { yes = guard(g, id, null, f, peer.id, null) !== false; } catch (e) { console.warn('guard', this.name, e); } if (!yes) { back.push(['drop', id]); continue; } }
-        if (!have) { if (held(id, DROP)) continue; out.push(['put', id, f]); cur.set(id, f); if (fromHost) this.gone.delete(id); continue; }   // (lo acabas de quitar tú: no vuelve)
-        // (uno que ya está: campo a campo, como si fueran set y del; the guard sees each of them, so a put does not get past it)
+        if (!have) { if (held(id, DROP)) continue; out.push(['put', id, f]); cur.set(id, f); if (fromHost) this.gone.delete(id); continue; }   // (you just removed it: it does not come back)
+        // (one that is already here: field by field, as if they were set and del; the guard sees each of them, so a put does not
+        // get past it)
         for (const k of new Set([...Object.keys(have), ...Object.keys(f)])) {
           if (held(id, k) || BAD_FIELDS.has(k)) continue;
           if (!(k in f)) { if (allow(id, k, undefined)) out.push(['del', id, k]); }
@@ -280,7 +285,7 @@ export class ItemSync {
         }
         continue;
       }
-      if (!have) { if (!fromHost) back.push(['drop', id]); continue; }   // (de uno que ya no está)
+      if (!have) { if (!fromHost) back.push(['drop', id]); continue; }   // (of one that is gone)
       if (held(id, f)) continue;
       if (kind === 'add') {
         const range = counters[f] || [-Infinity, Infinity], k = slot(id, f), now = sums.has(k) ? sums.get(k) : Number(have[f]) || 0;
@@ -289,13 +294,13 @@ export class ItemSync {
         sums.set(k, n); out.push(['set', id, f, n]);
       } else if (allow(id, f, kind === 'set' ? v : undefined)) out.push(kind === 'set' ? ['set', id, f, v] : ['del', id, f]);
     }
-    // (la foto entera: lo que aquí sobra se quita, salvo lo tuyo que allí aún no han aplicado)
+    // (the whole snapshot: what is extra here is removed, except yours that they have not applied there yet)
     if (full) {
       const there = new Set(ops.filter(valid).map(op => op[1]));
       for (const id of cur.keys()) if (!there.has(id) && !this.mine(id)) { out.push(['drop', id]); this.gone.add(id); }
     }
     if (out.length) this.def.apply(g, out);
-    // (el invitado: lo que acaba de llegar queda como repartido, para no volver a mandarlo)
+    // (the guest: what has just arrived stays as shared out, so it is not sent again)
     if (fromHost && out.length) {
       const now = this.def.items(g);
       for (const id of new Set(out.map(op => op[1]))) { const o = now.get(id); if (o) this.base.set(id, JSON.stringify(o)); else this.base.delete(id); }

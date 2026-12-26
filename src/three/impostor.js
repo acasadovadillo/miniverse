@@ -1,15 +1,15 @@
-// Los árboles lejanos como impostores: cada especie se pinta una vez, al empezar y al cambiar de estación, desde 8
-// lados y 2 alturas (5° y 40°) en un atlas (su color y su normal), y de lejos cada árbol es una tarjeta que mira a la
-// cámara con la mezcla de las cuatro vistas más cercanas. Con la normal, la luz es la del juego (el sol o la luna, el
-// cielo, el reflejo, la niebla y la curva de tono), así que se ven de día, al atardecer, de noche, con nieve y con las
-// hojas de cada estación, y tienen la silueta del árbol de cerca (tarjetas de hojas, pisos del pino, hojas de palmera,
-// brazos del cactus, ramas peladas en invierno). Dos triángulos por árbol en vez de unos 200.
+// The far trees as impostors: each species is painted once, at the start and on changing season, from 8
+// sides and 2 heights (5° and 40°) into an atlas (its colour and its normal), and from afar each tree is a card that
+// faces the camera blending the four nearest views. With the normal, the light is the game's (the sun or the moon, the
+// sky, the reflection, the fog and the tone curve), so they are seen by day, at dusk, at night, with snow and with the
+// leaves of each season, and they have the near tree's silhouette (leaf cards, the pine's tiers, palm fronds,
+// the cactus's arms, bare branches in winter). Two triangles per tree instead of about 200.
 //
-// El horneado no congela: va por pasos (ImpostorAtlas.step, con un tope de tiempo y de vistas por fotograma) y sus
-// programas se compilan en paralelo antes de empezar. Se hace en el menú (View3D.idle, con la estación de donde se va a
-// jugar), así que al entrar a jugar ya está; y en la partida, al cambiar de estación. Mientras tanto, lo lejano sale con
-// los árboles sencillos de antes (buildFarNature). Sin pantalla (el servidor, ?modo=servidor) no hay View3D ni World3D:
-// esto ni se carga.
+// The baking does not freeze: it goes in steps (ImpostorAtlas.step, with a cap of time and of views per frame) and its
+// programs are compiled in parallel before starting. It is done in the menu (View3D.idle, with the season of where one
+// is going to play), so on entering play it is ready; and in the game, on changing season. Meanwhile, the far things
+// come out with the old simple trees (buildFarNature). Without a screen (the server, ?modo=servidor) there is no View3D
+// nor World3D: this is not even loaded.
 import * as THREE from 'three';
 import { buildNatureChunk, WIND, WIND_LEAN, DITHER, leafTint, LEAF_LIGHT } from './nature3d.js';
 import { UNDER } from '../world/undergrowth.js';
@@ -19,15 +19,15 @@ import { ihash } from '../util.js';
 import { opcion, apagada } from '../opciones.js';
 
 const LOW_Q = opcion('q') === 'low';
-// ?impostores=0: lo lejano con los árboles sencillos de antes (para comparar en el mismo código; ver opciones.js)
+// ?impostores=0: the far things with the old simple trees (to compare in the same code; see opciones.js)
 export const IMPOSTORS_ON = !apagada('impostores');
 
-// Las especies (una fila del atlas cada una): el roble en tres (joven y dos adultos distintos: en otoño, el A con más verde
-// y oro y el B con más naranja y rojizo, como los robles de cerca de su misma variant) y el pino en tres (el
-// tercero, nevado; en invierno ya nievan todos y es uno más), para que de lejos no se vean todos iguales
-// yaw: hacia dónde gira el árbol con su rot (nature3d.js, pieces). Lo que va puesto con cos/sin(rot) (las ramas del roble
-// y del sauce, la inclinación de la palmera, los brazos del cactus) gira al revés que lo que va con el ángulo rot (los
-// pisos del pino): en cada especie manda lo que más se ve de lado, y el impostor gira con eso
+// The species (one atlas row each): the oak in three (young and two different adults: in autumn, A with more green
+// and gold and B with more orange and reddish, like the near oaks of the same variant) and the pine in three (the
+// third, snowy; in winter they all get snow and it is one more), so that from afar they do not all look alike
+// yaw: which way the tree turns with its rot (nature3d.js, pieces). What is placed with cos/sin(rot) (the branches of the
+// oak and the willow, the palm's lean, the cactus's arms) turns the opposite way to what goes with the angle rot (the
+// pine's tiers): in each species what shows most from the side rules, and the impostor turns with that
 const SETS = [
   { id: 'roble joven', kind: 'oak', age: 0.75 }, { id: 'roble A', kind: 'oak', age: 1, variant: 0 }, { id: 'roble B', kind: 'oak', age: 1, variant: 1 },
   { id: 'frutal', kind: 'fruit', age: 1 }, { id: 'sauce', kind: 'swampTree', age: 1 },
@@ -36,21 +36,22 @@ const SETS = [
   { id: 'aleppo', kind: 'pine', pine: 'aleppo', age: 1 }, { id: 'stone', kind: 'pine', pine: 'stone', age: 1 },
 ];
 const AZ = 8, ELEV = [5, 40].map(d => d * Math.PI / 180), COLS = AZ * ELEV.length, ROWS = SETS.length;
-// Celdas de CELL píxeles (las normales, de la mitad): con la cámara baja, en el borde de lo cercano (unos 50 m) un árbol
-// mide unos 250 píxeles en una pantalla Retina; más lejos, menos. Cada vista se pinta al doble (SS) y se reduce: los
-// bordes de las hojas salen suaves. MARGIN: los píxeles libres alrededor del árbol, para que los mips (hasta el nivel 3)
-// no mezclen una celda con la de al lado
+// Cells of CELL pixels (the normals, half that): with the camera low, at the edge of what is near (about 50 m) a tree
+// is about 250 pixels on a Retina screen; further, less. Each view is painted at double size (SS) and shrunk: the
+// leaves' edges come out soft. MARGIN: the free pixels around the tree, so the mips (up to level 3)
+// do not mix one cell with the next
 const CELL = LOW_Q ? 128 : 256, NCELL = CELL / 2, SS = 2, SRC = CELL * SS, MARGIN = LOW_Q ? 4 : 8, INNER = (CELL - 2 * MARGIN) / CELL;
-// Lo que se hace como mucho en un paso: las vistas (cada una, dos dibujos y dos copias en la gráfica) y el tiempo
+// What is done at most in one step: the views (each one, two drawings and two copies on the graphics card) and the time
 const VIEWS_PER_STEP = { menu: 4, game: 2 };
 
 const BLOOM_TINT = { pear: [1, 1.04, 1.02], cherry: [1.04, 0.93, 0.97] };   // (beside the apple blossom of the atlas)
-const BAKE_U = { value: 0 };   // 0: el color; 1: la normal
+const BAKE_U = { value: 0 };   // 0: the colour; 1: the normal
 const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
 
-// Dónde se planta cada árbol de muestra: un sitio cualquiera en el que su tamaño por el sitio salga en medio (k = su
-// edad), lejos de todo; el giro que le toca ahí se apunta, para orientar cada impostor como su árbol de cerca. Va sin
-// tinte (neutral: cada árbol lejano lleva el suyo en el color de su tarjeta, ver buildFarImpostors) y con su variant
+// Where each sample tree is planted: any spot where its size for the spot comes out in the middle (k = its
+// age), far from everything; the turn it gets there is noted, to orient each impostor like its near tree. It goes
+// without tint (neutral: each far tree carries its own in its card's colour, see buildFarImpostors) and with its
+// variant
 function sample(def, i, season) {
   for (let n = 0; n < 400; n++) {
     const x = 9000.5 + i * 37 + n * 3, y = 9000.5 + n * 5;
@@ -58,17 +59,17 @@ function sample(def, i, season) {
       return { kind: def.kind === 'snowPine' && season === 3 ? 'pine' : def.kind, x, y, key: 'impostor:' + i, age: def.age, variant: def.variant, pine: def.pine || 'fir', neutral: true };
   }
 }
-// El giro de un árbol de cerca (nature3d.js, pieces: rot)
+// The turn of a near tree (nature3d.js, pieces: rot)
 const rotOf = o => ihash(Math.floor(o.x * 13) + 1, Math.floor(o.y * 13), 32) * Math.PI * 2;
 
-// Un trozo de sombreador: la visibilidad del árbol de cerca en el trozo del punto p (xz), de la máscara de World3D (MASK
-// × MASK trozos desde impOrigin; 0: se ve el lejano, 1: el de cerca; entre medias, fundiéndose), en vNear
+// A piece of shader: the visibility of the near tree in the chunk of point p (xz), from World3D's mask (MASK
+// × MASK chunks from impOrigin; 0: the far one is seen, 1: the near one; in between, blending), in vNear
 export const MASK = 32;
 export const MASK_GLSL = p => `{ ivec2 mt = ivec2(floor(${p} / ${CHUNK.toFixed(1)})) - ivec2(impOrigin);
         vNear = (all(greaterThanEqual(mt, ivec2(0))) && all(lessThan(mt, ivec2(${MASK})))) ? texelFetch(impMask, mt, 0).r : 0.0; }`;
 
 export class ImpostorAtlas {
-  // mask: los uniformes de la máscara de World3D ({ impMask, impOrigin, impFar })
+  // mask: World3D's mask uniforms ({ impMask, impOrigin, impFar })
   constructor(renderer, mask) {
     this.renderer = renderer;
     this.season = -1; this.ready = false; this.gen = 0; this.job = null;
@@ -80,13 +81,13 @@ export class ImpostorAtlas {
     };
     this.material = impostorMaterial(this.U);
   }
-  // Empieza a hornear la estación (lo que hubiera a medias se deja)
+  // Starts baking the season (whatever was halfway is dropped)
   start(season) {
     this.cancel();
     this.season = season; this.ready = false; this.done = 0; this.bakeMs = 0; this.maxStep = 0; this.steps = 0;
     this.job = this.bake(season);
   }
-  // Vuelve a hornear (se ha perdido el contexto de WebGL: el atlas está vacío)
+  // Bakes again (the WebGL context was lost: the atlas is empty)
   invalidate() {
     const s = this.season;
     this.dropTargets();
@@ -97,12 +98,12 @@ export class ImpostorAtlas {
     if (this.job) { this.job.return(); this.job = null; }
     this.dropWork();
   }
-  // Un paso del horneado, como mucho ms milisegundos (menu: más vistas por paso, que en el menú no se juega)
+  // A step of the baking, at most ms milliseconds (menu: more views per step, since in the menu no one is playing)
   step(ms, menu = false) {
     if (!this.job) return;
     const r = this.renderer, t0 = performance.now(), info = r.info.render;
-    // (todo lo que el horneado toca del renderer se deja como estaba: a dónde se pinta, el borrado, la sombra pendiente,
-    // las cuentas de F3 y del banco, y el viento, que si se mueve hace que las vistas no casen)
+    // (everything the baking touches in the renderer is left as it was: where it paints to, the clearing, the pending
+    // shadow, the F3 and bench counts, and the wind, which if it moves makes the views not match)
     const rt = r.getRenderTarget(), ac = r.autoClear, cc = r.getClearColor(col).clone(), ca = r.getClearAlpha(), sm = r.shadowMap.needsUpdate;
     const calls = info.calls, tris = info.triangles, pts = info.points, lines = info.lines, frame = info.frame, wind = WIND.value;
     r.shadowMap.needsUpdate = false; r.autoClear = false; WIND.value = 0; const lean = WIND_LEAN.value.y; WIND_LEAN.value.y = 0;
@@ -111,13 +112,13 @@ export class ImpostorAtlas {
       while (this.job) {
         const s = this.job.next();
         if (s.done) { this.job = null; break; }
-        if (s.value === 'compilar' || s.value === 'preparar') break;   // (esperando a los programas; o algo pesado: hasta el siguiente)
+        if (s.value === 'compilar' || s.value === 'preparar') break;   // (waiting for the programs; or something heavy: until the next one)
         if (s.value === 'vista' && ++views >= VIEWS_PER_STEP[menu ? 'menu' : 'game']) break;
         if (performance.now() - t0 > ms) break;
       }
     } catch (e) {
       console.warn('Impostores: no se han podido hornear', e);
-      this.cancel(); this.season = -2;   // (no se vuelve a intentar: lo lejano se queda con los árboles sencillos)
+      this.cancel(); this.season = -2;   // (it is not tried again: the far things stay with the simple trees)
     } finally {
       r.setRenderTarget(rt); r.autoClear = ac; r.setClearColor(cc, ca); r.shadowMap.needsUpdate = sm;
       info.calls = calls; info.triangles = tris; info.points = pts; info.lines = lines; info.frame = frame;
@@ -127,30 +128,30 @@ export class ImpostorAtlas {
     this.bakeMs += dt; this.maxStep = Math.max(this.maxStep || 0, dt); this.steps = (this.steps || 0) + 1;
   }
 
-  // El horneado, por pasos: 'arbol' (montar un árbol de muestra y pedir sus programas), 'compilar' (esperar a que estén),
-  // 'preparar' (subir a la gráfica las texturas y reservar las de destino, cada una en su paso) y 'vista'. Nada de eso
-  // pasa de unos pocos ms: en la partida (al cambiar de estación) no se nota
+  // The baking, in steps: 'arbol' (assemble a sample tree and request its programs), 'compilar' (wait until they are
+  // ready), 'preparar' (upload the textures to the graphics card and reserve the target ones, each in its step) and
+  // 'vista'. None of that goes over a few ms: in the game (on changing season) it is not noticed
   *bake(season) {
     const r = this.renderer, W = (this.work = { groups: [], mats: new Map(), scene: new THREE.Scene() });
     const cam = (W.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 100)), waiting = new Set();
-    // (cada lote de programas se compila en paralelo; compileAsync solo espera al último programa de cada material, por
-    // eso cada copia de horneado tiene un solo uso: con o sin color por pieza, ver bakeMaterial. Y con una textura de
-    // destino puesta, como al pintar: si no, salen con la curva de tono y el sRGB de la pantalla, y al pintar se
-    // compilarían otra vez, de golpe)
+    // (each batch of programs is compiled in parallel; compileAsync only waits for the last program of each material,
+    // which is why each baking copy has a single use: with or without colour per piece, see bakeMaterial. And with a
+    // target texture set, as when painting: otherwise, they come out with the screen's tone curve and sRGB, and on
+    // painting they would be compiled again, all at once)
     W.rtA = new THREE.WebGLRenderTarget(SRC, SRC, { colorSpace: THREE.SRGBColorSpace, depthBuffer: true });
     W.rtN = new THREE.WebGLRenderTarget(SRC, SRC, { depthBuffer: true });
     const compile = (obj) => { r.setRenderTarget(W.rtA); const p = r.compileAsync(obj, cam, W.scene).catch(() => {}).finally(() => waiting.delete(p)); waiting.add(p); };
     W.copy = copyPass();
     compile(W.copy.scene);
-    // 1. Los árboles de muestra, en el origen, con materiales que dan el color y la normal en vez de la luz
+    // 1. The sample trees, at the origin, with materials that give the colour and the normal instead of the light
     const sets = [], maps = new Set();
     for (let i = 0; i < SETS.length; i++) {
       const def = SETS[i], o = sample(def, i, season), g = buildNatureChunk([o], season, () => 0, false).group;
       g.position.set(-o.x, 0, -o.y);
       g.updateMatrixWorld(true);
       let y0 = Infinity, y1 = -Infinity, R = 0, cr = 0, cg = 0, cb = 0, cn = 0;
-      // (el tamaño, con los vértices de cada pieza ya colocada: con las esquinas de sus cajas, los pisos del pino y las
-      // hojas de la palmera salían bastante más anchos, y su celda del atlas se quedaba medio vacía)
+      // (the size, with the vertices of each piece already placed: with the corners of their boxes, the pine's tiers
+      // and the palm's fronds came out a good deal wider, and their atlas cell was left half empty)
       for (const im of g.children) {
         const pos = im.geometry.attributes.position;
         for (let k = 0; k < im.count; k++) {
@@ -166,10 +167,10 @@ export class ImpostorAtlas {
         im.material = this.bakeMaterial(im.material, W.mats, !!im.instanceColor);
         im.frustumCulled = false;
       }
-      y0 = Math.max(y0, -0.3);   // (lo que va bajo tierra no cuenta)
-      R += 0.12; y1 += 0.06;     // (y algo más por el vaivén, que con el viento quieto no es cero: ver nature3d.js, sway)
+      y0 = Math.max(y0, -0.3);   // (what goes underground does not count)
+      R += 0.12; y1 += 0.06;     // (and a little more for the sway, which with the wind still is not zero: see nature3d.js, sway)
       const H = y1 - y0, hw = R / INNER, hh = Math.max(...ELEV.map(e => (H / 2) * Math.cos(e) + R * Math.sin(e))) / INNER;
-      // (el color de relleno de lo transparente, por si los mips lo alcanzan: el medio de las hojas, más oscuro por la textura)
+      // (the fill colour of what is transparent, in case the mips reach it: the leaves' middle, darker through the texture)
       const fill = cn ? new THREE.Color(cr / cn, cg / cn, cb / cn).multiplyScalar(0.7) : new THREE.Color('#4a3a2c');
       g.visible = false;
       W.scene.add(g); W.groups.push(g);
@@ -177,12 +178,13 @@ export class ImpostorAtlas {
       compile(g);
       yield 'arbol';
     }
-    // 2. Las texturas de las hojas y la corteza, a la gráfica; las de destino, reservadas (y vacías); y los programas, listos
+    // 2. The textures of the leaves and the bark, to the graphics card; the target ones, reserved (and empty); and the
+    //   programs, ready
     for (const t of maps) { r.initTexture(t); yield 'preparar'; }
     this.makeTargets();
     for (const t of [W.rtA, W.rtN, this.atlasA, this.atlasN]) { t.scissorTest = false; r.setRenderTarget(t); r.setClearColor(0x000000, 0); r.clear(true, true, false); yield 'preparar'; }
     while (waiting.size) yield 'compilar';
-    // 3. Las vistas: cada una se pinta (color y normal) en W.rtA y W.rtN al doble de tamaño, y se copia a su celda
+    // 3. The views: each one is painted (colour and normal) into W.rtA and W.rtN at double size, and copied to its cell
     for (const s of sets) {
       s.g.visible = true;
       for (let e = 0; e < ELEV.length; e++) for (let a = 0; a < AZ; a++) {
@@ -196,7 +198,7 @@ export class ImpostorAtlas {
           r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(true, true, false);
           r.render(W.scene, cam);
         }
-        yield 'pintada';   // (las dos pasadas y las dos copias, en pasos distintos si va justo de tiempo)
+        yield 'pintada';   // (the two passes and the two copies, in separate steps if time is tight)
         const last = s === sets[sets.length - 1] && e === ELEV.length - 1 && a === AZ - 1, col0 = a + e * AZ;
         this.copyTo(W, this.atlasA, col0 * CELL, s.row * CELL, CELL, 0, s.fill, last);
         this.copyTo(W, this.atlasN, col0 * NCELL, s.row * NCELL, NCELL, 1, s.fill, last);
@@ -205,21 +207,21 @@ export class ImpostorAtlas {
       }
       s.g.visible = false;
     }
-    // 4. Listo: el atlas al material y fuera lo de horneado
+    // 4. Done: the atlas to the material and out with the baking things
     this.sets = sets.map(({ g, ...s }) => s);
     this.U.impAlb.value = this.atlasA.texture; this.U.impNor.value = this.atlasN.texture;
     this.dropWork();
     this.ready = true; this.gen++;
   }
-  // La copia de una vista a su celda: reduce (cada píxel, la media de SS × SS o de 2·SS × 2·SS, pesada por lo que cubre)
-  // y, donde no hay nada, pone el color del vecino con algo más cercano (dilatado): así, al alejarse, los mips no mezclan
-  // el borde de las hojas con negro ni con blanco
+  // The copy of a view to its cell: it shrinks (each pixel, the mean of SS × SS or of 2·SS × 2·SS, weighted by what it
+  // covers) and, where there is nothing, it puts the colour of the neighbour with something nearest (dilated): so, when
+  // moving away, the mips do not mix the leaves' edge with black or with white
   copyTo(W, target, x, y, size, mode, fill, last) {
     const r = this.renderer, U = W.copy.material.uniforms;
     U.srcA.value = W.rtA.texture; U.srcN.value = W.rtN.texture; U.mode.value = mode; U.S.value = SRC / size;
     U.origin.value.set(x, y); U.fill.value.copy(mode ? col.setRGB(0.5, 1, 0.5) : fill);
     target.viewport.set(x, y, size, size); target.scissor.set(x, y, size, size); target.scissorTest = true;
-    // (los mips, una sola vez al final: si no, se rehacen los de todo el atlas en cada copia)
+    // (the mips, only once at the end: otherwise those of the whole atlas are redone on each copy)
     target.texture.generateMipmaps = last;
     r.setRenderTarget(target);
     r.render(W.copy.scene, W.cam);
@@ -237,7 +239,8 @@ export class ImpostorAtlas {
     this.U.impAlb.value = this.U.impNor.value = null;
     this.ready = false;
   }
-  // Lo de horneado (los árboles de muestra, sus materiales y las texturas intermedias); GEO es de todos y no se toca
+  // The baking things (the sample trees, their materials and the intermediate textures); GEO belongs to everyone and is
+  // not touched
   dropWork() {
     const W = this.work;
     if (!W) return;
@@ -247,9 +250,9 @@ export class ImpostorAtlas {
     if (W.copy) { W.copy.material.dispose(); W.copy.geometry.dispose(); }
     this.work = null;
   }
-  // La copia de un material del árbol que, en vez de la luz, da su color (el mapa por el color de la pieza, después del
-  // corte de las tarjetas) o su normal en el mundo del horneado; con el resto de su sombreador (el vaivén, las tarjetas
-  // por las dos caras)
+  // The copy of a tree material that, instead of the light, gives its colour (the map by the piece's colour, after the
+  // cards' cutout) or its normal in the baking's world; with the rest of its shader (the sway, the cards
+  // on both faces)
   bakeMaterial(m, cache, colored) {
     const key = m.uuid + (colored ? ':c' : '');
     if (cache.has(key)) return cache.get(key);
@@ -266,7 +269,7 @@ export class ImpostorAtlas {
     cache.set(key, c);
     return c;
   }
-  // La especie de un árbol lejano (o null: lo que no tiene, como las flores)
+  // The species of a far tree (or null: what it does not have, like the flowers)
   pick(o) {
     const S = this.byId ||= new Map(), sets = this.sets;
     if (S.gen !== this.gen) { S.clear(); for (const s of sets) S.set(s.id, s); S.gen = this.gen; }
@@ -285,7 +288,7 @@ export class ImpostorAtlas {
     }
     return null;
   }
-  // Para F3
+  // For F3
   stats() {
     if (this.season === -2) return 'impostores: no se han podido hornear (lo lejano, sencillo)';
     if (!this.ready) return `impostores: horneando ${this.done}/${this.total}`;
@@ -294,12 +297,12 @@ export class ImpostorAtlas {
   }
 }
 
-// Los impostores de un bloque lejano: una tarjeta por árbol (en su sitio, a su escala y con su giro), en una sola malla
+// The impostors of a far block: one card per tree (in its place, at its scale and with its turn), in a single mesh
 export function buildFarImpostors(objs, groundY, atlas) {
   const list = [];
   for (const o of objs) { const s = atlas.pick(o); if (s) list.push([o, s]); }
   if (!list.length) return null;
-  // (la tarjeta, propia de cada bloque: al soltarlo se tira entera, con su aImp)
+  // (the card, each block's own: on letting it go it is thrown away whole, with its aImp)
   const n = list.length, aImp = new Float32Array(n * 2), geo = new THREE.PlaneGeometry(1, 1);
   geo.setAttribute('aImp', new THREE.InstancedBufferAttribute(aImp, 2));
   const im = new THREE.InstancedMesh(geo, atlas.material, n);
@@ -308,22 +311,23 @@ export function buildFarImpostors(objs, groundY, atlas) {
     const sg = (o.farK || treeK(o)) / s.k, A = o.kind !== s.kind && BROAD[o.kind], B = A && BROAD[s.kind], gx = (B ? sg * A[1] / B[1] : sg) * (o.farW || 1), gy = B ? sg * A[0] / B[0] : sg, y = groundY(o.x, o.y);
     m4.makeScale(2 * s.hw * gx, 2 * s.hh * gy, 1).setPosition(o.x, y + s.yc * gy, o.y);
     im.setMatrixAt(i, m4);
-    // (girado como su árbol de cerca: rot, en la muestra, va a parar a rot del árbol, en el sentido de su especie)
+    // (turned like its near tree: rot, in the sample, ends up as the tree's rot, in its species' direction)
     aImp[i * 2] = s.yaw * (s.rot - rotOf(o)); aImp[i * 2 + 1] = s.row;
-    // (el color: en los de hoja, el tinte de su copa, el mismo que el de cerca, nature3d.js, leafTint; cae también en el
-    // tronco, que de lejos apenas se ve y es oscuro. Los demás, como su muestra, igual que de cerca)
+    // (the colour: in the leafy ones, the tint of its crown, the same as the near one, nature3d.js, leafTint; it also
+    // falls on the trunk, which from afar is hardly seen and is dark. The others, like their sample, the same as up
+    // close)
     if (BROAD[o.kind]) im.setColorAt(i, atlas.season === 0 && o.look === 'b' ? col.setRGB(...(BLOOM_TINT[o.kind] || [1, 1, 1])) : col.copy(leafTint(o, atlas.season)));
     else im.setColorAt(i, col.setRGB(1, 1, 1));
   });
   im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
   im.castShadow = im.receiveShadow = false;
-  im.computeBoundingSphere();   // (la tarjeta gira: su esfera, la de la caja de la tarjeta, la cubre de cualquier lado)
-  im.userData.own = true;       // (su geometría es suya: se tira con el bloque)
+  im.computeBoundingSphere();   // (the card turns: its sphere, that of the card's box, covers it from any side)
+  im.userData.own = true;       // (its geometry is its own: it is thrown away with the block)
   return im;
 }
 
-// El material de los impostores (uno para todos): una tarjeta que mira a la cámara y, de las 16 vistas de su especie,
-// mezcla las cuatro más cercanas (dos giros y dos alturas), con el color y la normal horneados y la luz del juego
+// The impostors' material (one for all): a card that faces the camera and, of the 16 views of its species,
+// blends the four nearest (two turns and two heights), with the baked colour and normal and the game's light
 function impostorMaterial(U) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, alphaToCoverage: !LOW_Q });
   m.onBeforeCompile = sh => {
@@ -332,7 +336,7 @@ function impostorMaterial(U) {
       attribute vec2 aImp;
       uniform sampler2D impMask; uniform vec2 impOrigin; uniform float impFar; uniform vec2 impGrid; uniform vec2 impRows;
       varying vec4 vA; varying vec4 vB; varying vec2 vW; varying float vNear; varying float vYaw;`)
-      // (el centro y el tamaño, de la matriz de la instancia; la tarjeta, de cara a la cámara)
+      // (the centre and the size, from the instance's matrix; the card, facing the camera)
       .replace('#include <begin_vertex>', `
       vec3 iC = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
       vec2 iS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
@@ -372,8 +376,8 @@ function impostorMaterial(U) {
         cover = s.a;
         return vec4(s.a > 1e-4 ? s.rgb / s.a : a.rgb, s.a);
       }`)
-      // (el color: el del atlas; el borde, afilado con lo que cambia de un píxel al de al lado, para que la copa no adelgace
-      // de lejos con los mips; y el tramado, el contrario del de cerca: entre los dos, cada píxel una vez)
+      // (the colour: the atlas's; the edge, sharpened with what changes from one pixel to the next, so the crown does not
+      // thin from afar with the mips; and the dithering, the opposite of the near one's: between the two, each pixel once)
       .replace('#include <map_fragment>', `float impCov;
       vec4 impA = impMix(impAlb, impCov);
       diffuseColor.rgb *= impA.rgb;
@@ -381,7 +385,7 @@ function impostorMaterial(U) {
       if (impCv <= ${LOW_Q ? '0.5' : '0.0'}) discard;
       if (${DITHER} < vNear) discard;
       diffuseColor.a = clamp(impCv, 0.0, 1.0);`)
-      // (la normal: la del atlas, girada como el árbol y a la vista)
+      // (the normal: the atlas's, turned like the tree and to the view)
       .replace('#include <normal_fragment_begin>', `float impNc;
       vec3 nT = impMix(impNor, impNc).xyz * 2.0 - 1.0;
       float iyc = cos(vYaw), iys = sin(vYaw);
@@ -391,14 +395,14 @@ function impostorMaterial(U) {
       vec3 nonPerturbedNormal = normal;`)
       // (the sun through the leaves, as in the near trees: nature3d.js)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (UNDER ? '\n' + LEAF_LIGHT : ''))
-      // (con OPAQUE, Three pondría el alfa a 1 y la cobertura no haría nada)
+      // (with OPAQUE, Three would set the alpha to 1 and the coverage would do nothing)
       .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);');
   };
   m.customProgramCacheKey = () => 'impostor-v2' + (LOW_Q ? '-q' : '');
   return m;
 }
 
-// La copia de una vista a su celda del atlas (ver ImpostorAtlas.copyTo): un cuadro que cubre la celda
+// The copy of a view to its atlas cell (see ImpostorAtlas.copyTo): a quad that covers the cell
 function copyPass() {
   const material = new THREE.ShaderMaterial({
     uniforms: { srcA: { value: null }, srcN: { value: null }, mode: { value: 0 }, S: { value: 2 }, origin: { value: new THREE.Vector2() }, fill: { value: new THREE.Color() } },

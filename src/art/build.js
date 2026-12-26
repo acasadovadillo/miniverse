@@ -1,15 +1,15 @@
-// Sprites de construcción: suelos, muros, ventanas, puertas, tejados y vallas.
-// Todos ocupan una casilla. Suelos y vallas usan el lienzo de lo colocable (40×70, apoyo en 20,58);
-// muros, puertas y el hogar, uno alto (40×130, apoyo en 20,118); los tejados, otro más alto todavía
-// (40×210, apoyo en 20,198), porque van encima de los muros y suben con la pendiente.
+// Building sprites: floors, walls, windows, doors, roofs and fences.
+// They all take one tile. Floors and fences use the placeable canvas (40×70, anchor at 20,58);
+// walls, doors and the hearth, a tall one (40×130, anchor at 20,118); the roofs, an even taller one
+// (40×210, anchor at 20,198), because they go on top of the walls and rise with the slope.
 import { mk, ramp, line, outlined, mixHex } from '../util.js';
 import { iso, boxCol, SEAM } from '../iso.js';
 import { PLACE_W, PLACE_H, PLACE_AX, PLACE_AY, drawHearth } from './stations.js';
 
-// Alto de los muros: el doble de lo que mide una persona (unos 48 px), como en una casa de verdad
+// Wall height: twice a person's height (about 48 px), as in a real house
 export const WALL_H = 96;
-const DOOR_H = 62;                                // hueco de la puerta: algo más alto que una persona
-const WIN0 = 36, WIN1 = 64;                       // ventanas: del alféizar (a media altura de una persona) al dintel
+const DOOR_H = 62;                                // door opening: a little taller than a person
+const WIN0 = 36, WIN1 = 64;                       // windows: from the sill (at half a person's height) to the lintel
 export const WALL_W = 40, WALL_CH = 130, WALL_AX = 20, WALL_AY = 118;
 const OUTLINE = '#2a1c22';
 const STONE = '#a59e92';
@@ -19,12 +19,12 @@ const cached = (key, draw) => {
   if (!cache.has(key)) cache.set(key, draw());
   return cache.get(key);
 };
-// q: girado (en pasos de la cámara); now: pintar al momento aunque esté girado (lo que no se tapa a sí mismo)
-// (lo que forma superficies seguidas casilla a casilla se ensancha un poco con la cámara entre dos cuartos de vuelta)
+// q: turned (in camera steps); now: paint at once even if turned (what does not hide itself)
+// (what forms continuous surfaces tile to tile is widened a little with the camera between two quarter turns)
 const canvas = (q = 0, now = false) => { const c = mk(PLACE_W, PLACE_H), g = c.getContext('2d'); return [c, g, iso(g, PLACE_AX, PLACE_AY, 1, q, now, SEAM(q))]; };
 const tallCanvas = (q = 0) => { const c = mk(WALL_W, WALL_CH), g = c.getContext('2d'); return [c, g, iso(g, WALL_AX, WALL_AY, 1, q, false, SEAM(q))]; };
 
-// ---------- Suelos (rombo plano de 32×17) ----------
+// ---------- Floors (flat 32×17 rhombus) ----------
 const FLOOR = {
   suelo_madera(I, g) {
     const cols = ['#b4825a', '#a87650', '#bc8c62'];
@@ -47,8 +47,8 @@ const FLOOR = {
     }
   },
 };
-// clip [x0, x1, y0, y1]: solo esa parte de la casilla (bajo un muro, el suelo llega hasta el muro y no sale fuera).
-// q: girado con la cámara
+// clip [x0, x1, y0, y1]: only that part of the tile (under a wall, the floor reaches up to the wall and does not stick
+// out). q: turned with the camera
 export function floorSprite(id, clip, q = 0) {
   return cached('f:' + id + (clip ? ':' + clip : '') + ':' + q, () => {
     const [c, g, I] = canvas(q, true);
@@ -63,8 +63,8 @@ export function floorSprite(id, clip, q = 0) {
   });
 }
 
-// ---------- Muros ----------
-// window: true es la ventana sencilla; 'shutters', la de contraventanas y jardinera
+// ---------- Walls ----------
+// window: true is the simple window; 'shutters', the one with shutters and a flower box
 const WALLS = {
   muro_madera: { col: '#a8764a', kind: 'wood' },
   muro_piedra: { col: '#a09a90', kind: 'stone' },
@@ -77,24 +77,24 @@ const WALLS = {
   iron_bars: { col: '#4a4644', kind: 'plaster' },
   glass_wall: { col: '#b6d0cc', kind: 'glass' },
 };
-// Los muros son tabiques finos (T es medio grueso: el muro mide 0.24 casillas) que se unen con los muros,
-// puertas y ventanas de al lado, como las vallas. mask: 1 sigue hacia +x, 2 hacia -x, 4 hacia +y, 8 hacia -y.
+// The walls are thin partitions (T is half the thickness: the wall is 0.24 tiles) that join the walls,
+// doors and windows beside them, like the fences. mask: 1 continues toward +x, 2 toward -x, 4 toward +y, 8 toward -y.
 export const T = 0.12;
-const MID = Math.round(WALL_H / 2);   // viga del medio del entramado (como un muro de dos alturas)
-// Tramos de muro de una casilla, como cajas [x0, x1, y0, y1] relativas a su centro (también son sus colisiones).
-// Si solo sigue en un eje (o en ninguno), cruza la casilla entera; en una esquina, una T o una cruz, cada
-// tramo va del centro hacia cada vecino.
+const MID = Math.round(WALL_H / 2);   // the half-timbering's middle beam (like a two-storey wall)
+// Stretches of wall of one tile, as boxes [x0, x1, y0, y1] relative to its centre (they are also its collisions).
+// If it only continues on one axis (or none), it crosses the whole tile; at a corner, a T or a cross, each
+// stretch goes from the centre toward each neighbour.
 export function wallRuns(mask) {
   let hasX = mask & 3, hasY = mask & 12;
-  if (!hasX && !hasY) hasX = 3;   // muro suelto: a lo largo de x
+  if (!hasX && !hasY) hasX = 3;   // loose wall: along x
   const both = hasX && hasY, out = [];
   if (hasX) out.push([both && !(mask & 2) ? -T : -0.5, both && !(mask & 1) ? T : 0.5, -T, T]);
   if (hasY) out.push([-T, T, both && !(mask & 8) ? -T : -0.5, both && !(mask & 4) ? T : 0.5]);
   return out;
 }
-// Textura de una cara de muro: la cara f ('faceL', el plano y = at; 'faceR', el plano x = at; con n = -1, la de
-// atrás de ese plano) entre u0 y u1, de z0 hasta lo alto (z0 > 0: el trozo de encima de una puerta).
-// `brace`: con riostras en diagonal. Si la cara no mira a la cámara no se pinta.
+// Texture of a wall face: face f ('faceL', the plane y = at; 'faceR', the plane x = at; with n = -1, the back
+// of that plane) between u0 and u1, from z0 to the top (z0 > 0: the piece above a door).
+// `brace`: with diagonal braces. If the face does not face the camera it is not painted.
 function faceTexture(I, f, at, n, u0, u1, w, brace, z0 = 0) {
   const nv = f === 'faceL' ? [0, n] : [n, 0];
   if (!I.shows(nv)) return;
@@ -118,8 +118,8 @@ function faceTexture(I, f, at, n, u0, u1, w, brace, z0 = 0) {
     for (const z of [z0 + 6, MID, WALL_H - 3]) F(u0, u1, z, z + 2, bar);
     for (let u = Math.ceil(u0 * 2) / 2; u + 0.3 <= u1; u += 0.5) for (const z of [z0 + 14, MID + 8]) F(u + 0.1, u + 0.16, z, z + 14, L ? '#e6f4f2' : '#c4dcd8');
   } else if (w.kind === 'timber') {
-    // Yeso claro con entramado de madera oscura: zócalo de piedra, postes en los extremos, viga abajo,
-    // en medio y arriba, y una riostra en diagonal en cada mitad
+    // Light plaster with dark timber framing: a stone plinth, posts at the ends, a beam at the bottom,
+    // in the middle and at the top, and a diagonal brace in each half
     const t = ramp(TIMBER), st = ramp(STONE), tc = L ? t.b : t.d, from = Math.max(6, z0), post = Math.min(0.1, len / 2);
     if (!z0) { F(u0, u1, 0, 6, L ? st.b : st.d); F(u0, u1, 3, 4, L ? st.d : st.d2); }
     F(u0, u0 + post, from, WALL_H, tc); F(u1 - post, u1, from, WALL_H, tc);
@@ -129,7 +129,7 @@ function faceTexture(I, f, at, n, u0, u1, w, brace, z0 = 0) {
     if (brace && !z0 && len > 0.6) for (const [a, b] of [[9, MID], [MID + 3, WALL_H - 4]]) I.face([Q(u0 + 0.1, a), Q(u0 + 0.2, a), Q(u1 - 0.1, b), Q(u1 - 0.2, b)], tc);
   }
 }
-// Ventana sencilla: cristal con cruz y marco de madera, en la cara f (plano at, normal n), centrada en la casilla
+// Simple window: glass with a cross and a wooden frame, on face f (plane at, normal n), centred on the tile
 function plainWindow(I, f, at, n = 1) {
   const nv = f === 'faceL' ? [0, n] : [n, 0];
   if (!I.shows(nv)) return;
@@ -139,7 +139,7 @@ function plainWindow(I, f, at, n = 1) {
   F(-0.19, 0.19, WIN1 - 4, WIN1, '#c8ecfa');
   F(-0.02, 0.02, WIN0, WIN1, TIMBER); F(-0.19, 0.19, mid - 1, mid + 1, TIMBER);
 }
-// Ventana con cristal y cruz, contraventanas verdes a los lados y jardinera con flores debajo
+// A window with glass and a cross, green shutters at the sides and a flower box with flowers underneath
 function shutterWindow(I, face, at, n = 1) {
   const nv = face === 'faceL' ? [0, n] : [n, 0];
   if (!I.shows(nv)) return;
@@ -163,10 +163,10 @@ function shutterWindow(I, face, at, n = 1) {
     I.px(p, 0, 0, 2, 2, '#3f8a32'); I.px(p, 0, -1, 2, 1, cols[i % cols.length]);
   }
 }
-// Por dentro de casa todos los muros son de yeso blanco liso (sin entramado, zócalo ni tablas)
+// Inside the house all walls are smooth white plaster (no timber framing, plinth or boards)
 const PLASTER = { col: '#f4ecdc', kind: 'plaster' };
-// Un tramo de muro [x0, x1, y0, y1] con la textura de sus caras (las dos largas y los dos extremos: según
-// hacia dónde mire la cámara se ven unas u otras)
+// A wall stretch [x0, x1, y0, y1] with the texture of its faces (the two long ones and the two ends: depending on
+// which way the camera faces, some or others are seen)
 function wallRun(I, [x0, x1, y0, y1], w, brace, z0 = 0) {
   I.box(x0, y0, x1, y1, z0, WALL_H, boxCol(w.col));
   if (w.kind === 'plaster') return;
@@ -176,21 +176,21 @@ function wallRun(I, [x0, x1, y0, y1], w, brace, z0 = 0) {
     faceTexture(I, 'faceR', n > 0 ? x1 : x0, n, y0, y1, w, !alongX && brace, z0);
   }
 }
-// only: 'x' o 'y' dibuja solo el tramo de ese eje (dentro de casa, en una esquina se ve solo la pared de atrás).
-// inner: visto desde dentro de casa: yeso blanco liso y la ventana sin contraventanas ni jardinera.
-// q: girado con la cámara (las ventanas y el cuadro van por las dos caras: se ve la que mire a la cámara)
+// only: 'x' or 'y' draws only that axis's stretch (inside the house, at a corner only the back wall is seen).
+// inner: seen from inside the house: smooth white plaster and the window without shutters or flower box.
+// q: turned with the camera (the windows and the picture go on both faces: the one facing the camera is seen)
 export function wallSprite(id, mask = 3, only, inner = false, q = 0) {
   return cached(`w:${id}:${mask}:${only || ''}:${+inner}:${q}`, () => {
     const isX = r => r[2] === -T && r[3] === T && !(r[0] === -T && r[1] === T);
     const [c, , I] = tallCanvas(q), def = WALLS[id], w = inner ? { ...def, ...PLASTER } : def, plain = !w.window && !w.painting;
     const runs = wallRuns(mask).filter(r => !only || isX(r) === (only === 'x'));
     const [xr, yr] = [runs.find(r => r[2] === -T && r[3] === T && r[1] - r[0] > 2 * T), runs.find(r => r[0] === -T && r[1] === T && r[3] - r[2] > 2 * T)];
-    // De atrás adelante: lo del tramo en y que queda detrás del centro, el tramo en x y el resto del tramo en y
+    // From back to front: the part of the y stretch behind the centre, the x stretch and the rest of the y stretch
     if (xr && yr && yr[2] < -T) wallRun(I, [-T, T, yr[2], -T], w, false);
     if (xr) wallRun(I, xr, w, plain && !yr);
     if (yr) wallRun(I, xr ? [-T, T, -T, yr[3]] : yr, w, plain && !xr);
     if (!xr && !yr) wallRun(I, runs[0], w, false);
-    // Ventana o cuadro en la cara larga, solo en un tramo recto que cruza la casilla
+    // Window or picture on the long face, only in a straight stretch that crosses the tile
     const straight = xr && !yr && xr[0] === -0.5 && xr[1] === 0.5 ? ['faceL', T] : yr && !xr && yr[2] === -0.5 && yr[3] === 0.5 ? ['faceR', T] : null;
     if (straight) for (const n of [1, -1]) {
       const [f, at0] = straight, at = at0 * n;
@@ -202,21 +202,21 @@ export function wallSprite(id, mask = 3, only, inner = false, q = 0) {
         F(-0.21, 0.21, WIN0 + 2, WIN0 + 8, '#5aa842'); F(0.05, 0.12, WIN1 - 13, WIN1 - 10, '#ffe08a');
       }
     }
-    // Remate de lo alto, un poco más ancho que el muro
+    // The top's coping, a little wider than the wall
     const cap = boxCol(ramp(w.col).d);
     for (const [x0, x1, y0, y1] of runs) I.box(x0 - (x0 > -0.5 ? 0.02 : 0), y0 - (y0 > -0.5 ? 0.02 : 0), x1 + (x1 < 0.5 ? 0.02 : 0), y1 + (y1 < 0.5 ? 0.02 : 0), WALL_H, WALL_H + 2, cap);
     I.flush();
-    return inner ? c : outlined(c);   // por dentro sin contorno: si no, cada casilla de muro dejaría una raya
+    return inner ? c : outlined(c);   // no outline inside: otherwise, each wall tile would leave a line
   });
 }
-// Dónde brillan las ventanas de noche (relativo al apoyo de la casilla): a la altura del cristal
+// Where the windows glow at night (relative to the tile's anchor): at the glass's height
 export const WINDOW_Z = (WIN0 + WIN1) / 2;
 
-// Puerta: marco con la hoja abierta y, encima del hueco, un trozo de muro fino hasta lo alto (del mismo tipo
-// que el muro de al lado, `wall`). `alongX`: el muro sigue el eje x (se pasa en dirección y)
-// closed: la hoja cerrada dentro del marco (con tablas y tirador); abierta, echada hacia dentro de la casa.
-// bare: vista desde dentro de casa, donde la pared de delante no se dibuja: la puerta entera (marco, dintel,
-// hoja y el escalón de piedra) sin el trozo de muro de encima
+// Door: a frame with the leaf open and, above the opening, a piece of thin wall up to the top (of the same type
+// as the wall beside it, `wall`). `alongX`: the wall follows the x axis (one passes in the y direction)
+// closed: the leaf closed inside the frame (with boards and a pull); open, swung into the house.
+// bare: seen from inside the house, where the front wall is not drawn: the whole door (frame, lintel,
+// leaf and the stone step) without the piece of wall above
 export function doorSprite(alongX, wall = 'muro_madera', closed = false, bare = false, q = 0) {
   const w = WALLS[wall] || WALLS.muro_madera;
   return cached(`d:${alongX}:${wall}:${+closed}:${+bare}:${q}`, () => {
@@ -241,7 +241,7 @@ export function doorSprite(alongX, wall = 'muro_madera', closed = false, bare = 
       } else I.box(-0.1, -0.36, 0.45, -0.3, 0, DOOR_H - 6, leaf);
       I.box(-T, 0.36, T, 0.5, 0, DOOR_H, fr);
     }
-    // Muro de encima de la puerta, con el dintel de madera debajo
+    // The wall above the door, with the wooden lintel underneath
     const run = alongX ? [-0.5, 0.5, -T, T] : [-T, T, -0.5, 0.5];
     if (bare) { I.box(run[0], run[2], run[1], run[3], DOOR_H - 4, DOOR_H, fr); I.flush(); return outlined(c); }
     wallRun(I, run, w, false, DOOR_H);
@@ -253,8 +253,8 @@ export function doorSprite(alongX, wall = 'muro_madera', closed = false, bare = 
   });
 }
 
-// Hogar con chimenea: la columna de piedra sube hasta el alero (encima la sigue el tejado)
-// q: hacia dónde mira, visto desde la cámara (cuartos de vuelta)
+// Hearth with a chimney: the stone column rises up to the eave (the roof continues it above)
+// q: which way it faces, seen from the camera (quarter turns)
 export function hearthSprite(q = 0) {
   return cached(`hogar:${q}`, () => {
     const c = mk(WALL_W, WALL_CH), g = c.getContext('2d'), I = iso(g, WALL_AX, WALL_AY, 1, q);
@@ -264,31 +264,31 @@ export function hearthSprite(q = 0) {
   });
 }
 
-// ---------- Tejados: a cuatro aguas, con pendiente real ----------
-// La superficie de cada casilla es un abanico de triángulos alrededor de su centro, uno por cada par de
-// puntos seguidos del borde (esquinas y puntos medios de los lados). Dos casillas vecinas comparten los
-// puntos de su lado común con la misma altura, así que las caras encajan sin huecos. Cada triángulo se
-// pinta según hacia dónde cae, visto desde la cámara: hacia abajo a la izquierda en pantalla con el color
-// base y filas de tejas; hacia abajo a la derecha, más oscuro y también con filas; las caras que caen hacia
-// atrás, más oscuras o más claras y lisas (casi nunca se ven: quedan de canto o de espaldas).
-export const ROOF_W = 40, ROOF_H = 210, ROOF_AX = 20, ROOF_AY = 198;   // lienzo más alto: el tejado va sobre los muros y sube
-export const ROOF_RISE = 16;          // píxeles por nivel de altura
-export const ROOF_Z0 = WALL_H + 2;    // z del alero (borde del tejado)
+// ---------- Roofs: hipped, with a real slope ----------
+// Each tile's surface is a fan of triangles around its centre, one for each pair of
+// consecutive edge points (corners and the midpoints of the sides). Two neighbouring tiles share the
+// points of their common side at the same height, so the faces fit without gaps. Each triangle is
+// painted by which way it falls, seen from the camera: down to the left on screen with the base
+// colour and rows of tiles; down to the right, darker and also with rows; the faces that fall
+// backward, darker or lighter and plain (they are almost never seen: they are edge-on or facing away).
+export const ROOF_W = 40, ROOF_H = 210, ROOF_AX = 20, ROOF_AY = 198;   // a taller canvas: the roof goes on the walls and rises
+export const ROOF_RISE = 16;          // pixels per height level
+export const ROOF_Z0 = WALL_H + 2;    // z of the eave (the roof's edge)
 const ROOFS = { tejado_rojo: '#c95a3c', tejado_azul: '#4a6aa8', tejado_paja: '#d8b060', tejado_gris: '#6a6e78', tejado_verde: '#4a8a5a', slab_roof: '#a8a294', glass_roof: '#b6d0cc', upper_floor: '#9a7048' };
-const EAVE = 4;     // canto del alero, en píxeles
-const ROW = 4;      // separación entre filas de tejas, en z
-const RING = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];                      // el borde, en orden
+const EAVE = 4;     // the eave's edge, in pixels
+const ROW = 4;      // spacing between rows of tiles, in z
+const RING = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];                      // the edge, in order
 const SIDES = { n: ['nw', 'n', 'ne'], e: ['ne', 'e', 'se'], s: ['se', 's', 'sw'], w: ['sw', 'w', 'nw'] };
 
-// Nivel que se dibuja en el centro. Una casilla suelta (alero por los cuatro lados) sube a nivel 1:
-// a 0.5 quedaría casi plana. Como no tiene vecinas, no desencaja con nadie.
+// The level drawn at the centre. A lone tile (eave on all four sides) rises to level 1:
+// at 0.5 it would be almost flat. As it has no neighbours, it does not clash with anyone.
 const centerLevel = (h, eaves) => (eaves.n && eaves.e && eaves.s && eaves.w ? Math.max(h.c, 1) : h.c);
-// z de la superficie del tejado en el centro de la casilla (de ahí arranca la chimenea)
+// z of the roof surface at the tile's centre (the chimney starts from there)
 export const roofTopZ = (h, eaves) => ROOF_Z0 + centerLevel(h, eaves) * ROOF_RISE;
 
-// Puntos de la casilla [x, y, z], con la casilla centrada en el origen. h trae los niveles de las esquinas
-// (nw, ne, se, sw) y el centro (c); si también trae los puntos medios de los lados (n, e, s, w) se usan,
-// y si no, cada punto medio va a media altura entre sus dos esquinas.
+// The tile's points [x, y, z], with the tile centred on the origin. h brings the levels of the corners
+// (nw, ne, se, sw) and the centre (c); if it also brings the midpoints of the sides (n, e, s, w) they are used,
+// and if not, each midpoint goes halfway between its two corners.
 function roofPoints(h, eaves) {
   const z = lvl => ROOF_Z0 + lvl * ROOF_RISE;
   const mid = (k, a, b) => z(typeof h[k] === 'number' ? h[k] : (a + b) / 2);
@@ -298,24 +298,24 @@ function roofPoints(h, eaves) {
     se: [0.5, 0.5, z(h.se)], s: [0, 0.5, mid('s', h.se, h.sw)], sw: [-0.5, 0.5, z(h.sw)], w: [-0.5, 0, mid('w', h.sw, h.nw)],
   };
 }
-// Plano del triángulo (c, p, q): z = zc + a·x + b·y
+// The plane of triangle (c, p, q): z = zc + a·x + b·y
 function plane(c, p, q) {
   const det = p[0] * q[1] - q[0] * p[1], dp = p[2] - c[2], dq = q[2] - c[2];
   return { zc: c[2], a: (dp * q[1] - dq * p[1]) / det, b: (p[0] * dq - q[0] * dp) / det };
 }
-// Recorta el segmento AB (puntos [x, y] de la rejilla) al triángulo T. Devuelve los dos extremos o null.
+// Clips segment AB (grid points [x, y]) to triangle T. Returns the two ends or null.
 function clipToTri(A, B, T) {
   let t0 = 0, t1 = 1;
   for (let i = 0; i < 3; i++) {
     const [x1, y1] = T[i], [x2, y2] = T[(i + 1) % 3], [x3, y3] = T[(i + 2) % 3];
     let nx = y1 - y2, ny = x2 - x1;
-    if (nx * (x3 - x1) + ny * (y3 - y1) < 0) { nx = -nx; ny = -ny; }   // normal hacia dentro
+    if (nx * (x3 - x1) + ny * (y3 - y1) < 0) { nx = -nx; ny = -ny; }   // inward normal
     const fa = nx * (A[0] - x1) + ny * (A[1] - y1), fb = nx * (B[0] - x1) + ny * (B[1] - y1);
     if (fa < 0 && fb < 0) return null;
     if (fa < 0) t0 = Math.max(t0, fa / (fa - fb));
     else if (fb < 0) t1 = Math.min(t1, fa / (fa - fb));
   }
-  // Se acorta un pelo por cada extremo que toca el borde, que al redondear no asome fuera del triángulo
+  // It is shortened a hair at each end that touches the edge, so that on rounding it does not peek outside the triangle
   const e = 0.04 / Math.hypot(B[0] - A[0], B[1] - A[1]);
   if (t0 > 0) t0 += e;
   if (t1 < 1) t1 -= e;
@@ -323,14 +323,14 @@ function clipToTri(A, B, T) {
   const at = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
   return [at(t0), at(t1)];
 }
-// Filas de tejas de un triángulo: líneas de nivel del plano cada ROW píxeles de z, con el canto de cada
-// fila en sombra (y una luz debajo en la cara sur) y las juntas entre tejas a tresbolillo.
+// Rows of tiles of a triangle: contour lines of the plane every ROW pixels of z, with each row's edge
+// in shadow (and a light underneath on the south face) and the joints between tiles staggered.
 function roofRows(g, I, r, { pl, T, dir }) {
   const { zc, a, b } = pl, zs = T.map(p => p[2]), zmin = Math.min(...zs), zmax = Math.max(...zs);
-  const alongY = Math.abs(b) > Math.abs(a);   // la pendiente va sobre todo en y
+  const alongY = Math.abs(b) > Math.abs(a);   // the slope goes mostly in y
   const onLevel = (v, L) => (alongY ? [v, (L - zc - a * v) / b] : [(L - zc - b * v) / a, v]);
   const zAt = p => zc + a * p[0] + b * p[1];
-  const dark = dir === 's' ? r.d : r.d2;   // 's': cae hacia la izquierda de la vista; 'e', hacia la derecha
+  const dark = dir === 's' ? r.d : r.d2;   // 's': falls toward the left of the view; 'e', toward the right
   const seg = (A, B, col, dz = 0) => {
     const s = clipToTri(A, B, T);
     if (s) line(g, ...I.P(s[0][0], s[0][1], zAt(s[0]) + dz), ...I.P(s[1][0], s[1][1], zAt(s[1]) + dz), col);
@@ -344,10 +344,10 @@ function roofRows(g, I, r, { pl, T, dir }) {
     for (let u = -0.5 + (k % 2 ? 0.25 : 0); u <= 0.5; u += 0.5) seg(onLevel(u, L - 1), onLevel(u, L - ROW + 1), dark);
   }
 }
-// Chimenea de piedra sobre la superficie del tejado, desde z0 hasta z0 + 24, con remate oscuro (q: girada)
+// A stone chimney on the roof surface, from z0 up to z0 + 24, with a dark cap (q: turned)
 function roofChimney(g, I, z0, q) {
   const st = ramp(STONE), s = 0.15, top = Math.min(z0 + 24, ROOF_AY - 2);
-  // Un poco de sombra sobre las tejas, hacia el sur y el este
+  // A little shadow on the tiles, toward the south and the east
   I.quad([-s, s, z0], [s, s, z0], [s + 0.05, 0.4, z0 - 6], [-s + 0.05, 0.4, z0 - 6], 'rgba(30,14,14,.28)');
   I.quad([s, -s, z0], [s, s, z0], [0.4, s + 0.05, z0 - 6], [0.4, -s + 0.05, z0 - 6], 'rgba(30,14,14,.28)');
   const c = mk(ROOF_W, ROOF_H), cg = c.getContext('2d'), J = iso(cg, ROOF_AX, ROOF_AY, 1, q, true);
@@ -357,34 +357,34 @@ function roofChimney(g, I, z0, q) {
   J.quad([-0.08, -0.08, top], [0.08, -0.08, top], [0.08, 0.08, top], [-0.08, 0.08, top], '#2a2426');
   g.drawImage(outlined(c), 0, 0);
 }
-// Hacia dónde mira cada lado de la casilla, y qué lado sigue a cada extremo de su borde (para las esquinas)
+// Which way each side of the tile faces, and which side follows each end of its edge (for the corners)
 const NORMAL = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 const NEXT = { n: ['w', 'e'], e: ['n', 's'], s: ['e', 'w'], w: ['s', 'n'] };
-// h: { nw, ne, se, sw, c } niveles (múltiplos de 0.5, de 0 a 4) de las esquinas y el centro de la casilla
-//   (nw = esquina (x, y), ne = (x+1, y), se = (x+1, y+1), sw = (x, y+1)); puede traer también n, e, s, w.
-// eaves: { n, e, s, w } true donde la casilla vecina en esa dirección no tiene tejado (n = y-1, e = x+1…)
-// chimney: true si hay un hogar debajo (dibuja la chimenea en el centro)
-// Devuelve un lienzo ROOF_W×ROOF_H con apoyo (ROOF_AX, ROOF_AY) en el punto del suelo del centro de la casilla.
-// q: girado con la cámara (las alturas y los aleros siguen en el mundo)
+// h: { nw, ne, se, sw, c } levels (multiples of 0.5, from 0 to 4) of the tile's corners and centre
+//   (nw = corner (x, y), ne = (x+1, y), se = (x+1, y+1), sw = (x, y+1)); it may also bring n, e, s, w.
+// eaves: { n, e, s, w } true where the neighbouring tile in that direction has no roof (n = y-1, e = x+1…)
+// chimney: true if there is a hearth underneath (draws the chimney at the centre)
+// Returns a ROOF_W×ROOF_H canvas anchored (ROOF_AX, ROOF_AY) at the ground point of the tile's centre.
+// q: turned with the camera (the heights and the eaves stay in the world)
 export function roofSprite(id, h, eaves, chimney = false, q = 0) {
   const key = `r:${id}:${['nw', 'ne', 'se', 'sw', 'c', 'n', 'e', 's', 'w'].map(k => h[k] ?? '').join(',')}:${+!!eaves.n}${+!!eaves.e}${+!!eaves.s}${+!!eaves.w}:${+!!chimney}:${q}`;
   return cached(key, () => {
     const c = mk(ROOF_W, ROOF_H), g = c.getContext('2d'), I = iso(g, ROOF_AX, ROOF_AY, 1, q, true, SEAM(q)), r = ramp(ROOFS[id] || ROOFS.tejado_rojo);
     const pts = roofPoints(h, eaves), below = p => [p[0], p[1], p[2] - EAVE];
-    // Canto del alero: una franja vertical bajo el borde, en los lados que miran a la cámara
+    // The eave's edge: a vertical strip under the edge, on the sides facing the camera
     for (const side of ['n', 'w', 's', 'e']) if (eaves[side] && I.shows(NORMAL[side])) {
       const [p, m, q2] = SIDES[side].map(k => pts[k]);
       I.face([p, m, q2, below(q2), below(m), below(p)], I.side(NORMAL[side]) === 'left' ? r.d2 : mixHex(r.d2, '#000000', 0.18));
     }
-    // La superficie: un triángulo por cada par de puntos seguidos del borde, solo los que se ven
+    // The surface: a triangle for each pair of consecutive edge points, only those that are seen
     const rows = [], seen = {};
     for (let i = 0; i < 8; i++) {
       const p = pts[RING[i]], q = pts[RING[(i + 1) % 8]], [ax, ay] = I.P(...pts.c), [bx, by] = I.P(...p), [cx, cy] = I.P(...q);
-      const cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);   // > 0: se ve desde arriba
+      const cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);   // > 0: seen from above
       seen[RING[i] + RING[(i + 1) % 8]] = cross > -1e-6;
-      if (cross < 1e-6) continue;   // de canto o de espaldas
-      // Hacia dónde cae (cuesta abajo, -∇z), visto desde la cámara: hacia ella a la izquierda ('s') o a la
-      // derecha ('e'); de espaldas, hacia arriba a la derecha ('n') o a la izquierda ('w')
+      if (cross < 1e-6) continue;   // edge-on or facing away
+      // Which way it falls (downhill, -∇z), seen from the camera: toward it on the left ('s') or on the
+      // right ('e'); facing away, up to the right ('n') or to the left ('w')
       const pl = plane(pts.c, p, q), flat = Math.abs(pl.a) < 1e-6 && Math.abs(pl.b) < 1e-6;
       const [ux, uy] = I.P(-pl.a, -pl.b, 0).map((v, k) => v - I.P(0, 0, 0)[k]), [du, dv] = [(ux / 16 + uy / 8) / 2, (uy / 8 - ux / 16) / 2];
       const dir = flat ? 'flat' : du + dv > 1e-6 ? (dv >= du ? 's' : 'e') : dv <= du ? 'n' : 'w';
@@ -392,8 +392,8 @@ export function roofSprite(id, h, eaves, chimney = false, q = 0) {
       if (dir === 's' || dir === 'e') rows.push({ pl, T: [pts.c, p, q], dir });
     }
     for (const row of rows) roofRows(g, I, r, row);
-    // Contorno de los aleros: el borde de arriba (en los lados de atrás, solo si queda a la vista), y en los
-    // que miran a la cámara también el canto y sus extremos cuando el lado de al lado es otro alero
+    // The eaves' outline: the top edge (on the back sides, only if it is in view), and on those
+    // that face the camera also the edge and its ends when the next side is another eave
     const L = (p, q2, col = OUTLINE) => line(g, ...I.P(...p), ...I.P(...q2), col);
     for (const side of ['n', 'w', 'e', 's']) if (eaves[side]) {
       const [a, b, c2] = SIDES[side], p = pts[a], m = pts[b], q2 = pts[c2];
@@ -410,7 +410,7 @@ export function roofSprite(id, h, eaves, chimney = false, q = 0) {
   });
 }
 
-// ---------- Vallas: poste con medias barras hacia los vecinos (bits: 1 +x, 2 -x, 4 +y, 8 -y) ----------
+// ---------- Fences: a post with half bars toward the neighbours (bits: 1 +x, 2 -x, 4 +y, 8 -y) ----------
 const FENCES = { valla: '#c8925a', valla_piedra: '#a09a90' };
 export function fenceSprite(id, mask, q = 0) {
   return cached(`v:${id}:${mask}:${q}`, () => {
@@ -483,8 +483,8 @@ export function barsSprite(door = false, q = 0) {
   });
 }
 
-// Icono de una pieza de construcción para la paleta: lo dibujado en el sprite (sin el lienzo vacío),
-// reducido para que quepa entero y centrado en 36×36
+// Icon of a building piece for the palette: what is drawn in the sprite (without the empty canvas),
+// shrunk so it fits whole and centred in 36×36
 export function pieceIcon(img) {
   const c = mk(36, 36), g = c.getContext('2d'), d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
   let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1;
