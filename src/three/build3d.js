@@ -1,12 +1,12 @@
-// Piezas de construcción en 3D, casilla a casilla, igual que en el juego: suelos, muros (de madera, de
-// piedra, de entramado, con ventana, con contraventanas o con cuadro) que se unen con los de al lado, puertas
-// que se abren y cierran, vallas y muretes, y los tejados por regiones (toda la superficie de tejado unida),
-// a cuatro aguas con la forma que sale de la distancia al alero, con alero, canto y chimenea encima del hogar.
+// Building pieces in 3D, tile by tile, as in the game: floors, walls (of wood, of
+// stone, half-timbered, with a window, with shutters or with a picture) that join those beside them, doors
+// that open and close, fences and low walls, and the roofs by regions (all the roof surface joined),
+// hipped with the shape that comes from the distance to the eave, with eave, edge and a chimney over the hearth.
 //
-// Los muros van por el centro de su casilla, con 24 cm de grueso. De cada tramo se sabe qué lado da a la casa
-// (el que tiene suelo, o si no, tejado): por ahí es de yeso con rodapié; por fuera, del material del muro, con
-// zócalo de piedra y, en los de entramado, postes, vigas y riostras. Cada tramo va en el grupo de su lado de
-// fuera (n, s, e, o w), para poder quitar las paredes que tapan la vista cuando el jugador está dentro.
+// The walls run through the centre of their tile, 24 cm thick. For each stretch it is known which side faces the house
+// (the one with a floor, or if not, a roof): there it is plaster with a skirting board; outside, of the wall's
+// material, with a stone plinth and, in the half-timbered ones, posts, beams and braces. Each stretch goes in the group
+// of its outer side (n, s, e, or w), so the walls blocking the view can be removed when the player is inside.
 import * as THREE from 'three';
 import { Builder, mat, sameClamp, grainShift } from './geo.js';
 import { plaster, planks, roofTiles, stone, wood, siding, flagstone, gravel, thatch, artwork } from './textures.js';
@@ -28,10 +28,10 @@ import { SURF_ON } from './surface3d.js';
 // streets and plots) shows them as the open ground does, with its own material, floor_camino_wet; with the switch off, none
 const PUDDLES = !apagada('charcos');
 
-// Puertas y contraventanas de tablas pintadas con uno de cinco colores minerales por casa, dintel y alféizar en las
-// ventanas, cornisa, esquinas de sillería o de tablas y tapajuntas en los muros, y tejados a dos aguas (ver roof.js)
+// Plank doors and shutters painted with one of five mineral colours per house, lintel and sill on the
+// windows, cornice, ashlar or plank corners and cover strips on the walls, and gabled roofs (see roof.js)
 const PAINTS = Object.values(PAL.pintura);
-// La pintura de una casa (por su región: siempre la misma), como clave de material: paint0 … paint4
+// A house's paint (by its region: always the same), as a material key: paint0 … paint4
 export function paintKey(region) { let h = 7; for (const ch of String(region || '')) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0; return 'paint' + ((h >>> 0) % PAINTS.length); }
 
 export const WALL_H = 2.8;
@@ -46,13 +46,13 @@ export const DOOR = { half: 0.42, y1: 2.05 };
 export const JAMB = { w: 0.07, out: 0.08, bare: 0.05 };
 const BEAM = { post: 0.04, rail: 0.034, brace: 0.028 };
 export const ROOF = { level: 0.62, cap: 6, thick: 0.14, over: 0.32 };
-// Colores de la paleta sobria: cal, piedra y madera gastadas, teja de barro, pizarra y cristal oscuro (los que van sobre
-// una textura clara la tiñen: color del material). Los tejados, por su id (rojo es la teja de barro)
+// Colours from the sober palette: lime, worn stone and wood, clay tile, slate and dark glass (those over
+// a light texture tint it: the material's colour). The roofs, by their id (red is the clay tile)
 export const ROOF_COLORS = { tejado_rojo: '#7a5544', tejado_azul: '#44505c', tejado_gris: '#525558', tejado_verde: '#4c6250' };
 const C = { thatch: '#c9bea8', slab: '#b9b3a6', plaster: '#d4d1c8', stone: '#8a857a', wallStone: '#948e82', siding: '#c9c2b6', timber: '#5f4e3e', frame: '#4f4438', shutter: '#3f7f5a', door: '#7d5e46',
   glass: '#5a6870', box: '#76604a', soil: '#4f4538', leaves: '#55663f', planks: '#d2c6b6', flag: '#d6d2c8', fence: '#857058', fenceStone: '#857f75', soffit: '#b8ab98' };
 
-// Materiales base (los muros de una casa los clonan para poder desvanecerlos)
+// Base materials (a house's walls clone them so they can fade)
 let BASE;
 export function baseMaterials() {
   if (BASE) return BASE;
@@ -71,12 +71,13 @@ export function baseMaterials() {
     iron: mat({ color: PAL.detalle.hierro, metalness: 0.5, roughness: 0.55 }),
   };
   PAINTS.forEach((c, i) => { BASE['paint' + i] = mat({ map: wood(c), roughness: 0.85 }); });
-  // Los suelos de las casas, con la sombra de contacto del mundo (contact3d.js): el pie de las paredes, los rincones y lo
-  // de debajo de los muebles se asientan, sin un triángulo más. Solo en el renderer del juego (los iconos y la vista previa
-  // tienen el suyo, y ahí no hay nada que leer). Los tres, con la misma clave: el código que se añade es el mismo, así que
-  // comparten programa (uno que compilar, no tres); cada material sigue con sus uniformes, porque Three llama a
-  // onBeforeCompile para cada uno. Y con clave propia, para no compartirlo con los materiales de sin ella. (si alguno
-  // recorta su foto, los tres con el recorte: si no, el que recorta tendría otro programa; ver geo.js, sameClamp)
+  // The house floors, with the world's contact shadow (contact3d.js): the foot of the walls, the corners and what is
+  // under the furniture settle, without one triangle more. Only in the game's renderer (the icons and the preview
+  // have their own, and there is nothing to read there). All three with the same key: the code added is the same, so
+  // they share a program (one to compile, not three); each material keeps its uniforms, because Three calls
+  // onBeforeCompile for each one. And with a key of its own, so as not to share it with the materials without it. (if any
+  // clips its photo, all three with the clipping: otherwise, the one that clips would have another program; see geo.js,
+  // sameClamp)
   sameClamp([BASE.floor_madera, BASE.floor_piedra, BASE.floor_camino]);
   for (const key of ['floor_madera', 'floor_piedra', 'floor_camino']) {
     const m = BASE[key];
@@ -105,8 +106,8 @@ function porch(scene, tx, ty, dx, dy) {
   }
   return false;
 }
-// Lado de fuera de un tramo de muro en la casilla (tx, ty) que va a lo largo de x (X) o de y: n, s, e, w; 'in'
-// si hay casa a los dos lados (tabique) y 'free' si a ninguno (un muro suelto)
+// The outer side of a wall stretch in tile (tx, ty) that runs along x (X) or along y: n, s, e, w; 'in'
+// if there is house on both sides (partition) and 'free' if on neither (a loose wall)
 export function outward(scene, tx, ty, X) {
   const inside = (x, y) => !!scene.at('floor', x, y) || (scene.roofAt(x, y) && !isWall(scene.pieceAt(x, y)));
   const a = X ? inside(tx, ty - 1) : inside(tx - 1, ty), b = X ? inside(tx, ty + 1) : inside(tx + 1, ty);
@@ -118,10 +119,10 @@ export function outward(scene, tx, ty, X) {
   if (!a && !b) return 'free';
   return X ? (a ? 's' : 'n') : (a ? 'e' : 'w');
 }
-// Juntas con los vecinos: 1 +x, 2 -x, 4 +y, 8 -y
+// Joins with the neighbours: 1 +x, 2 -x, 4 +y, 8 -y
 export const wallMask = (scene, tx, ty) => (isWall(scene.pieceAt(tx + 1, ty)) ? 1 : 0) | (isWall(scene.pieceAt(tx - 1, ty)) ? 2 : 0) | (isWall(scene.pieceAt(tx, ty + 1)) ? 4 : 0) | (isWall(scene.pieceAt(tx, ty - 1)) ? 8 : 0);
 // (dressed stone, ashlar_wall, is stone inside too; a limewashed wall has neither timbers nor quoins)
-const EXTERIOR = { muro_madera: 'siding', muro_piedra: 'wallStone', bell_gable: 'wallStone', ashlar_wall: 'ashlarW', limewash_wall: 'limewash' };   // los demás son de yeso con entramado
+const EXTERIOR = { muro_madera: 'siding', muro_piedra: 'wallStone', bell_gable: 'wallStone', ashlar_wall: 'ashlarW', limewash_wall: 'limewash' };   // the others are plaster with timber framing
 const TRIM = { muro_piedra: 'stone', ashlar_wall: 'ashlarV', limewash_wall: 'limewash' }, PLINTHS = { ashlar_wall: 'ashlarD' };   // (the cornice and the quoins; the plinth)
 const INNER = { ashlar_wall: 'ashlarW' };   // (the others, plaster)
 const framed = id => !EXTERIOR[id];
@@ -131,38 +132,41 @@ const paintedExt = (ext, extras) => !extras?.wall ? ext : ext === 'plaster' || e
 
 // (the side of a wall that gives on to the house, worn, shows it less: wear3d.js)
 const inside = (B, yes) => { if (yes && B.wearNow) B.wearNow *= INSIDE; return B; };
-// emit(materialKey, side) → Builder en el que añadir esa parte
+// emit(materialKey, side) → Builder to add that part to
 export function wallTile(scene, tx, ty, id, emit, extras) {
   if (PIECES[id]?.bars) return barsTile(scene, tx, ty, emit);   // (law3d.js)
   if (isGlass(id)) return glassWall(emit, tx, ty, wallMask(scene, tx, ty), WALL_H);
   const mask = wallMask(scene, tx, ty), cx = tx + 0.5, cz = ty + 0.5;
   const xArms = [mask & 1 ? 1 : 0, mask & 2 ? -1 : 0].filter(Boolean), zArms = [mask & 4 ? 1 : 0, mask & 8 ? -1 : 0].filter(Boolean);
-  // Sin vecinos: un tramo entero a lo largo de x. Recto: un tramo entero, con su hueco si es ventana
+  // No neighbours: a whole stretch along x. Straight: a whole stretch, with its opening if it is a window
   const straightX = !zArms.length, straightZ = !xArms.length && zArms.length;
   const window = id.startsWith('ventana') && (straightX || straightZ) ? { half: WIN.half, y0: WIN.y0, y1: WIN.y1, shutters: id === 'ventana_contraventanas', closed: !!scene.doorClosed?.(tx, ty) } : null;
   if (straightX || straightZ) {
     const X = !!straightX, side = outward(scene, tx, ty, X), c = X ? cz : cx, u0 = X ? tx : ty;
     const ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
-    // (una ventana en un muro de tablas o de piedra es de ese muro, no de yeso: el primero que no sea ventana a los lados)
+    // (a window in a plank or stone wall belongs to that wall, not to plaster: the first that is not a window on the
+    // sides)
     const fam = window ? familyOf(scene, tx, ty, X) || id : id;
     run(emit, extras, { id: fam, X, c, side, a: u0, b: u0 + 1, holes: window ? [{ u: u0 + 0.5, ...window }] : [], ends, painting: id === 'muro_cuadro' ? u0 + 0.5 : null, tile: [tx, ty] });
     return;
   }
   const sideX = outward(scene, tx, ty, true), sideZ = outward(scene, tx, ty, false);
-  // En T (un tabique que llega a un muro): el muro sigue entero, con sus vigas, sus riostras y su zócalo, y el tabique sale de él
+  // T junction (a partition that reaches a wall): the wall goes on whole, with its beams, its braces and its plinth, and the
+  // partition leaves it
   if (xArms.length + zArms.length === 3) {
     const X = xArms.length === 2, s = X ? zArms[0] : xArms[0], mid = X ? cz : cx, u0 = X ? ty : tx;
-    // (el lado del muro: la casilla del tabique es de la casa si tiene tejado o suelo, aunque ella sea muro; y el tabique, de dentro)
+    // (the wall's side: the partition's tile belongs to the house if it has a roof or a floor, even if it is a wall itself; and the
+    // partition, inside)
     const room = (x, y) => !!scene.roofAt(x, y) || !!scene.at('floor', x, y), arm = X ? room(tx, ty + s) : room(tx + s, ty), far = X ? room(tx, ty - s) : room(tx - s, ty);
     const out = X ? (s > 0 ? 'n' : 's') : (s > 0 ? 'w' : 'e'), side = arm && far ? 'in' : arm ? out : far ? (X ? (s > 0 ? 's' : 'n') : (s > 0 ? 'e' : 'w')) : 'free';
     run(emit, extras, { id, X, c: X ? cz : cx, side, a: X ? tx : ty, b: (X ? tx : ty) + 1, holes: [], ends: [false, false], tile: [tx, ty] });
     run(emit, extras, { id, X: !X, c: X ? cx : cz, side: arm ? 'in' : X ? sideZ : sideX, a: s > 0 ? mid + T : u0, b: s > 0 ? u0 + 1 : mid - T, holes: [], ends: [s > 0, s < 0], tile: [tx, ty], half: true });
     return;
   }
-  // Esquina o cruce: un poste en el centro y un brazo hacia cada vecino
+  // Corner or crossing: a post in the centre and an arm toward each neighbour
   for (const s of xArms) run(emit, extras, { id, X: true, c: cz, side: sideX, a: s > 0 ? cx + T : tx, b: s > 0 ? tx + 1 : cx - T, holes: [], ends: [false, false], tile: [tx, ty], half: true });
   for (const s of zArms) run(emit, extras, { id, X: false, c: cx, side: sideZ, a: s > 0 ? cz + T : ty, b: s > 0 ? ty + 1 : cz - T, holes: [], ends: [false, false], tile: [tx, ty], half: true });
-  // El centro, con lo de cada lado según dé fuera o dentro
+  // The centre, with what goes on each side depending on whether it faces outside or inside
   const side = sideZ !== 'in' && sideZ !== 'free' ? sideZ : sideX;
   const ext = EXTERIOR[id] || 'plaster', ins = INNER[id] || 'plaster', faceIn = dir => {
     const outX = sideX === 'n' ? -1 : sideX === 's' ? 1 : 0, outZ = sideZ === 'w' ? -1 : sideZ === 'e' ? 1 : 0;
@@ -172,25 +176,25 @@ export function wallTile(scene, tx, ty, id, emit, extras) {
   const extP = paintedExt(ext, extras);   // (only the faces: the skirting below asks for the bare material)
   for (const f of ['px', 'nx', 'pz', 'nz']) inside(emit(faceIn(f) ? ins : extP, side), faceIn(f)).box(cx - T, 0, cz - T, cx + T, WALL_H, cz + T, { skip: ['px', 'nx', 'py', 'ny', 'pz', 'nz'].filter(k => k !== f).join(' ') });
   emit('frame', side).box(cx - T, WALL_H - 0.02, cz - T, cx + T, WALL_H, cz + T, { skip: 'ny px nx pz nz' });
-  // Rodapié en las caras del poste que dan a la casa sin brazo delante: el lado liso de un muro en T (si no,
-  // queda cortado) y, en un rincón saliente, las dos (la de lo largo de x tapa la esquina)
+  // A skirting board on the post's faces that face the house with no arm in front: the smooth side of a T wall
+  // (otherwise it is cut off) and, in a projecting corner, both (the one along x covers the corner)
   const open = { px: !(mask & 1), nx: !(mask & 2), pz: !(mask & 4), nz: !(mask & 8) }, R = 0.02;
   const skirt = f => open[f] && (faceIn(f) ? ins : ext) === 'plaster', sk = emit('frame', side);
   for (const [f, z0, z1] of [['pz', cz + T, cz + T + R], ['nz', cz - T - R, cz - T]]) if (skirt(f)) sk.box(cx - T - (skirt('nx') ? R : 0), 0, z0, cx + T + (skirt('px') ? R : 0), 0.12, z1);
   for (const [f, x0, x1] of [['px', cx + T, cx + T + R], ['nx', cx - T - R, cx - T]]) if (skirt(f)) sk.box(x0, 0, cz - T, x1, 0.12, cz + T);
-  // Poste de esquina y zócalo por fuera, en la esquina de fuera de un muro en L
+  // Corner post and plinth outside, at the outer corner of an L wall
   if (xArms.length === 1 && zArms.length === 1 && sideX !== 'in' && sideZ !== 'in') {
-    const ox = -xArms[0], oz = -zArms[0];   // la esquina de fuera queda hacia donde no van los brazos
+    const ox = -xArms[0], oz = -zArms[0];   // the outer corner lies where the arms do not go
     const xr = ox > 0 ? [cx - T, cx + T + 0.05] : [cx - T - 0.05, cx + T], zr = oz > 0 ? [cz - T, cz + T + 0.05] : [cz - T - 0.05, cz + T];
     if (!extras?.upper) emit(PLINTHS[id] || 'stone', side).box(xr[0], 0, zr[0], xr[1], PLINTH, zr[1]);   // (up on an upper floor, no plinth: world3d.js upperObject)
     if (!framed(id) && id !== 'limewash_wall') {
-      // Esquina de sillería (bloques que alternan el lado largo, uno en cada cara) o, en los de tablas, tablas de esquina
+      // Ashlar quoins (blocks that alternate the long side, one on each face) or, in the plank ones, corner boards
       const masonry = !!TRIM[id], B = emit(TRIM[id] || 'timber', side), P2 = masonry ? 0.025 : 0.02;
       const xo = cx + ox * T, zo = cz + oz * T, span = (a0, a1) => [Math.min(a0, a1), Math.max(a0, a1)];
       const faces = (y0, y1, lx, lz) => {
-        const [x0, x1] = span(xo + ox * P2, xo - ox * lx), [z0, z1] = span(zo, zo + oz * P2);   // la cara a lo largo de x
+        const [x0, x1] = span(xo + ox * P2, xo - ox * lx), [z0, z1] = span(zo, zo + oz * P2);   // the face along x
         B.box(x0, y0, z0, x1, y1, z1);
-        const [u0, u1] = span(xo, xo + ox * P2), [w0, w1] = span(zo + oz * P2, zo - oz * lz);   // la de a lo largo de z
+        const [u0, u1] = span(xo, xo + ox * P2), [w0, w1] = span(zo + oz * P2, zo - oz * lz);   // the one along z
         B.box(u0, y0, w0, u1, y1, w1);
       };
       if (masonry) for (let y = PLINTH, i = 0; y < WALL_H - 0.05; y += 0.3, i++) faces(y + 0.01, Math.min(WALL_H - 0.16, y + 0.29), i % 2 ? 0.36 : 0.2, i % 2 ? 0.2 : 0.36);
@@ -220,9 +224,9 @@ function familyOf(scene, tx, ty, X) {
   return null;
 }
 
-// Un tramo recto de muro dentro de una casilla, de a hasta b a lo largo de su eje, con sus huecos
+// A straight stretch of wall within a tile, from a to b along its axis, with its openings
 function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, tile }) {
-  // Punto y caja en coordenadas del tramo: u a lo largo, k hacia el lado "más" (+z si X, +x si no)
+  // Point and box in the stretch's coordinates: u along it, k toward the "plus" side (+z if X, +x if not)
   const P = (u, y, k = 0) => (X ? [u, y, c + k] : [c + k, y, u]);
   let house = false;   // (what is being added is on the side of the house: worn, less; wear3d.js)
   const box = (key, u0, u1, y0, y1, k0, k1, skip = '') => { const B = inside(emit(key, side), house), a0 = Math.min(u0, u1), a1 = Math.max(u0, u1), c0 = c + Math.min(k0, k1), c1 = c + Math.max(k0, k1); if (X) B.box(a0, y0, c0, a1, y1, c1, { skip }); else B.box(c0, y0, a0, c1, y1, a1, { skip: swapSkip(skip) }); };
@@ -230,13 +234,13 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
   const ext = paintedExt(EXTERIOR[id] || 'plaster', extras), ins = INNER[id] || 'plaster';
   const matPlus = side === 'in' ? ins : side === 'free' ? ext : outSign > 0 ? ext : ins;
   const matMinus = side === 'in' ? ins : side === 'free' ? ext : outSign < 0 ? ext : ins;
-  // El muro: tramos enteros entre huecos y encima y debajo de cada hueco. Cada cara de su material
+  // The wall: whole stretches between openings and above and below each opening. Each face of its material
   const isIn = s => side === 'in' || (side !== 'free' && s !== outSign);
   const slab = (u0, u1, y0, y1, endA, endB) => {
     house = isIn(1); box(matPlus, u0, u1, y0, y1, -T, T, 'px nx py ny nz');
     house = isIn(-1); box(matMinus, u0, u1, y0, y1, -T, T, 'px nx py ny pz');
     house = false;
-    box('frame', u0, u1, y0, y1, -T, T, 'px nx ny pz nz');                      // canto de arriba
+    box('frame', u0, u1, y0, y1, -T, T, 'px nx ny pz nz');                      // top edge
     if (endA) box(ext, u0, u1, y0, y1, -T, T, 'px py ny pz nz');
     if (endB) box(ext, u0, u1, y0, y1, -T, T, 'nx py ny pz nz');
   };
@@ -246,7 +250,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     if (h0 > u) slab(u, h0, 0, WALL_H, u === a && ends[0], false);
     if (h.y0 > 0) slab(h0, h1, 0, h.y0);
     slab(h0, h1, h.y1, WALL_H);
-    // Canto del hueco (el yeso de dentro del muro)
+    // The opening's reveal (the plaster inside the wall)
     box('plaster', h0 - 0.001, h0, h.y0, h.y1, -T, T, 'nx py ny pz nz');
     box('plaster', h1, h1 + 0.001, h.y0, h.y1, -T, T, 'px py ny pz nz');
     box('plaster', h0, h1, h.y1 - 0.001, h.y1, -T, T, 'px nx py pz nz');
@@ -254,7 +258,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     u = h1;
   }
   if (u < b) slab(u, b, 0, WALL_H, u === a && ends[0], ends[1]);
-  // Por dentro: rodapié. Por fuera: zócalo de piedra y, en los de entramado, postes, vigas y riostras
+  // Inside: skirting board. Outside: stone plinth and, in the half-timbered ones, posts, beams and braces
   const doors = holes.filter(h => h.door).map(h => ({ ...h, half: h.half + JAMB.w }));   // (both end at the door frame, not under it)
   for (const s of [1, -1]) {
     const inner = isIn(s);
@@ -264,7 +268,7 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     if (side === 'in') continue;
     if (!extras?.upper) cutRun(a, b, doors, (u0, u1) => box(PLINTHS[id] || 'stone', u0, u1, 0, PLINTH, k0, k0 + dir * 0.05));
     if (!framed(id)) {
-      // Cornisa arriba (de piedra o de madera) y, en los de tablas, tapajuntas cada 25 cm, salvo sobre los huecos
+      // Cornice on top (of stone or of wood) and, in the plank ones, cover strips every 25 cm, except over the openings
       box(TRIM[id] || 'timber', a, b, WALL_H - 0.16, WALL_H, k0, k0 + dir * 0.045);
       if (id === 'muro_madera') for (let u = Math.ceil(a * 4 - 0.01) / 4 + 0.125; u < b - 0.02; u += 0.25)
         if (!holes.some(h => u > h.u - h.half - 0.05 && u < h.u + h.half + 0.05)) box('timber', u - 0.018, u + 0.018, PLINTH, WALL_H - 0.16, k0, k0 + dir * 0.022);
@@ -273,20 +277,20 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     const beam = (p0, p1, along, w, d) => beamGeo(emit('timber', side), P(p0[0], p0[1], k0), P(p1[0], p1[1], k0), along, X ? [0, 0, dir] : [dir, 0, 0], w, d);
     const ALONG = X ? [1, 0, 0] : [0, 0, 1], UP = [0, 1, 0];
     const blocked = (u0, u1, y) => holes.some(h => u1 > h.u - h.half - 0.07 && u0 < h.u + h.half + 0.07 && y > h.y0 - 0.07 && y < h.y1 + 0.07);
-    // Postes en los bordes de casilla (el de inicio siempre; el del final si el muro acaba ahí)
+    // Posts at the tile edges (the start one always; the end one if the wall ends there)
     if (!half) {
       if (!blocked(a - 0.07, a + 0.07, 1.2)) beam([a, PLINTH], [a, WALL_H], ALONG, 0.14, BEAM.post);
       if (ends[1]) beam([b - 0.07, PLINTH], [b - 0.07, WALL_H], ALONG, 0.14, BEAM.post);
     }
     for (const y of [PLINTH + 0.06, 1.46, WALL_H - 0.07]) cutRun(a, b, holes.filter(h => y > h.y0 - 0.07 && y < h.y1 + 0.07).map(h => ({ ...h, half: h.half + 0.07 })), (u0, u1) => { if (u1 - u0 > 0.08) beam([u0, y], [u1, y], UP, 0.12, BEAM.rail); });
-    // Riostras en diagonal en las casillas lisas (alternando el sentido)
+    // Diagonal braces in the plain tiles (alternating direction)
     if (!half && !holes.length) {
       const flip = Math.floor(a) % 2 === 0, u0 = a + 0.12, u1 = b - 0.12;
       beam([flip ? u1 : u0, PLINTH + 0.12], [flip ? u0 : u1, 1.40], UP, 0.1, BEAM.brace);
       beam([flip ? u0 : u1, 1.52], [flip ? u1 : u0, WALL_H - 0.13], UP, 0.1, BEAM.brace);
     }
   }
-  // Ventanas: marco por fuera y por dentro, cristal con cruceta, alféizar y, si toca, contraventanas y jardinera
+  // Windows: frame outside and inside, glass with a cross bar, sill and, if due, shutters and a flower box
   for (const h of holes) {
     if (h.door) continue;
     const h0 = h.u - h.half, h1 = h.u + h.half;
@@ -299,23 +303,24 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
     }
     house = false;
     box('glass', h0, h1, h.y0, h.y1, -0.008, 0.008);
-    // (abierta y en una pared que da fuera: su luz de noche, pegada a la fachada; ver glow.js. Las cerradas rehacen su trozo.
-    // Un centímetro por delante del alféizar y las contraventanas abiertas, lo que más sale: en el plano del marco o detrás
-    // de algo de la fachada, parpadearía con él al mover la cámara)
+    // (open and in a wall that faces outside: its light at night, flush with the façade; see glow.js. The closed ones redo
+    // their chunk.
+    // One centimetre in front of the sill and the open shutters, what sticks out most: in the frame's plane or behind
+    // something on the façade, it would flicker with it when moving the camera)
     if (outSign && !h.closed && extras.windows && tile) {
       const k = outSign * (T + 0.1), y = (h.y0 + h.y1) / 2 + (extras.lift || 0), p = P(h.u, y, k);
-      extras.windows.push({ p, n: X ? [0, outSign] : [outSign, 0], tile, side, gy: 0 });   // (gy: el suelo de delante, lo pone world3d.js)
+      extras.windows.push({ p, n: X ? [0, outSign] : [outSign, 0], tile, side, gy: 0 });   // (gy: the ground in front, set by world3d.js)
     }
     box('frame', h.u - 0.022, h.u + 0.022, h.y0, h.y1, -0.03, 0.03);
     box('frame', h0, h1, (h.y0 + h.y1) / 2 - 0.022, (h.y0 + h.y1) / 2 + 0.022, -0.03, 0.03);
     box('frame', h0 - 0.1, h1 + 0.1, h.y0 - 0.06, h.y0, -T - 0.08, T + 0.08);
-    if (outSign) {   // dintel encima y alféizar debajo, por fuera (de piedra; en los de madera, de madera)
+    if (outSign) {   // lintel above and sill below, outside (of stone; in the wooden ones, of wood)
       const k = outSign * T, m = framed(id) || id === 'muro_madera' || id === 'limewash_wall' ? 'timber' : TRIM[id] || 'stone';
       box(m, h0 - 0.14, h1 + 0.14, h.y1 + 0.07, h.y1 + 0.21, k, k + outSign * 0.04);
       box(id === 'muro_madera' ? 'timber' : 'stone', h0 - 0.12, h1 + 0.12, h.y0 - 0.12, h.y0 - 0.05, k, k + outSign * 0.09);
     }
-    // Los postigos por dentro y, si tiene contraventanas, también por fuera: cerrada, juntos delante del cristal; abierta, cada
-    // hoja girada sobre su bisagra contra la pared (the user, 2026-12-26: «the shutters open and close as the door does»).
+    // The inner shutters and, if it has outer shutters, those outside too: closed, together in front of the glass; open, each
+    // leaf turned on its hinge against the wall (the user, 2026-12-26: «the shutters open and close as the door does»).
     // A window that was opened or closed in this session (extras.liveWin) has them apart, to swing: extras.swings, shutterLeaves
     if (outSign) {
       const leaves = windowLeaves(h, outSign, h0, h1, extras.paint || 'paint0');
@@ -344,24 +349,24 @@ function run(emit, extras, { id, X, c, side, a, b, holes, ends, painting, half, 
       }
     }
   }
-  // Cuadro colgado por dentro
+  // A picture hung inside
   if (painting != null && side !== 'free') {
     const s = side === 'in' ? 1 : -outSign, k = s * (T + 0.001);
     box('frame', painting - 0.4, painting + 0.4, 1.12, 1.78, k, k + s * 0.035);
-    // (la derecha de quien lo mira, para que el paisaje no salga del revés)
+    // (the right of whoever looks at it, so the landscape does not come out reversed)
     const nIn = X ? [0, 0, s] : [s, 0, 0], right = X ? [s > 0 ? 1 : -1, 0, 0] : [0, 0, s > 0 ? -1 : 1];
     const q = P(painting, 1.45, k + s * 0.037), at = (a2, b2) => [q[0] + right[0] * a2 * 0.33, q[1] + b2 * 0.26, q[2] + right[2] * a2 * 0.33];
     emit('painting', side).quadN(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), nIn, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
 }
 const swapSkip = skip => skip.replace(/px/g, '#A').replace(/pz/g, 'px').replace(/#A/g, 'pz').replace(/nx/g, '#B').replace(/nz/g, 'nx').replace(/#B/g, 'nz');
-// Recorre [a, b] saltándose los huecos (para el zócalo, el rodapié y las vigas)
+// Goes through [a, b] skipping the openings (for the plinth, the skirting board and the beams)
 function cutRun(a, b, holes, f) {
   let u = a;
   for (const h of [...holes].sort((p, q) => p.u - q.u)) { const h0 = h.u - h.half, h1 = h.u + h.half; if (h0 > u) f(u, Math.min(h0, b)); u = Math.max(u, h1); }
   if (u < b) f(u, b);
 }
-// Madera plana sobre una pared, de p0 a p1: w de ancho a lo largo de b, saliendo d hacia n
+// Flat wood on a wall, from p0 to p1: w wide along b, sticking out d toward n
 export function beamGeo(B, p0, p1, b, n, w, d) {
   const V = (p, k1, k2) => [p[0] + b[0] * k1 + n[0] * k2, p[1] + b[1] * k1 + n[1] * k2, p[2] + b[2] * k1 + n[2] * k2];
   const a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...a), h = w / 2;
@@ -377,9 +382,9 @@ export function beamGeo(B, p0, p1, b, n, w, d) {
   if (B.grain) for (let i = at; i < B.uv.length; i += 2) { B.uv[i] += o[0]; B.uv[i + 1] += o[1]; }
 }
 
-// ---------- puertas ----------
-// El hueco con su marco y el trozo de muro de encima (del muro de al lado), y la hoja, que se devuelve aparte
-// para animarla: { tile, hinge (posición), X, outSign (hacia fuera), swing (hacia dónde se abre), side }
+// ---------- doors ----------
+// The opening with its frame and the piece of wall above (from the wall beside it), and the leaf, which is returned
+// apart to animate it: { tile, hinge (position), X, outSign (outward), swing (which way it opens), side }
 export function doorTile(scene, tx, ty, emit, extras) {
   if (scene.pieceAt(tx, ty)?.bars) return cellDoorTile(scene, tx, ty, emit);   // (law3d.js)
   const solid = (x, y) => { const p = scene.pieceAt(x, y); return p && p.kind !== 'fence' && p.kind !== 'gate' && p.kind !== 'pipe'; };
@@ -400,7 +405,7 @@ export function doorTile(scene, tx, ty, emit, extras) {
   }
   const mask = wallMask(scene, tx, ty), ends = X ? [!(mask & 2), !(mask & 1)] : [!(mask & 8), !(mask & 4)];
   run(emit, extras, { id, X, c, side, a: u0, b: u0 + 1, holes: [{ u: u0 + 0.5, half: DOOR.half, y0: 0, y1: DOOR.y1, door: true }], ends, tile: [tx, ty] });
-  // Marco por los dos lados (saliendo más que el zócalo donde lo hay: JAMB) y escalón de piedra por fuera
+  // Frame on both sides (sticking out more than the plinth where there is one: JAMB) and a stone step outside
   const outSign = side === 's' || side === 'e' ? 1 : side === 'n' || side === 'w' ? -1 : 1;
   const jamb = o => (side === 'free' || (side !== 'in' && o === outSign) ? JAMB.out : JAMB.bare);   // (how far it stands out on the face o: run() puts the plinth outside, and on both faces of a free wall)
   const box = (key, a0, a1, y0, y1, k0, k1) => { const B = emit(key, side), lo = Math.min(k0, k1), hi = Math.max(k0, k1); if (X) B.box(a0, y0, c + lo, a1, y1, c + hi); else B.box(c + lo, y0, a0, c + hi, y1, a1); };
@@ -411,14 +416,14 @@ export function doorTile(scene, tx, ty, emit, extras) {
     box('frame', h1, h1 + JAMB.w, 0, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
     box('frame', h0, h1, DOOR.y1, DOOR.y1 + JAMB.w, k, k + o * jamb(o));
   }
-  box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // umbral (un poco más alto que el suelo: a la misma altura, los dos parpadeaban)
+  box('frame', h0, h1, 0, FLOOR_H + 0.015, -T, T);   // threshold (a little higher than the floor: at the same height, the two flickered)
   // (the stone step: outside; a free-standing wall's door opens to +, so its step goes on the other face, or the open leaf
   // went through it)
   const stepS = side === 'free' ? -outSign : outSign;
   if (side !== 'in') box('stone', h0 - 0.1, h1 + 0.1, 0, 0.1, stepS * (T + 0.05), stepS * (T + 0.5));
-  // La hoja se abre hacia dentro de la casa (las de entre dos cuartos, y las sueltas, hacia +x o +y): la bisagra va
-  // en la cara de ese lado, 1 cm por dentro del canto del marco (T + 0.04 con el de 5 cm; en un muro suelto, con zócalo
-  // por los dos lados, sale con el marco de 8 cm, y la hoja abierta libra la jamba igual)
+  // The leaf opens into the house (those between two rooms, and the loose ones, toward +x or +y): the hinge goes
+  // on that side's face, 1 cm inside the frame's edge (T + 0.04 with the 5 cm one; in a loose wall, with a plinth
+  // on both sides, it comes out with the 8 cm frame, and the open leaf clears the jamb the same)
   const swing = side === 'in' || side === 'free' ? outSign : -outSign, hk = T + jamb(swing) - 0.01;
   const hinge = X ? [h0 + 0.02, 0, c + swing * hk] : [c + swing * hk, 0, h0 + 0.02];
   return { tile: [tx, ty], X, outSign, swing, side, hinge, width: DOOR.half * 2 - 0.03 };
@@ -442,7 +447,7 @@ function leafParts(L, box, brace) {
     for (const y of [y0 + 0.08, y1 - 0.11]) box('frame', 0.02, w - 0.02, y, y + 0.03, 0, 0.015);
     return;
   }
-  // Tres tablas con su junta, dos travesaños y la riostra en Z, del color de la casa
+  // Three boards with their joint, two ledges and the Z brace, in the house's colour
   const b = w / 3;
   for (let i = 0; i < 3; i++) box(L.paint, i * b + 0.004, (i + 1) * b - 0.004, y0 - 0.02, y1 + 0.04, -0.03, 0);
   for (const y of [y0 + 0.08, y1 - 0.08]) box(L.paint, 0.03, w - 0.03, y, y + 0.08, 0, 0.02);
@@ -480,11 +485,11 @@ export function doorLeaf(d, mats) {
     return g;
   }
   if (mats.paint) {
-    // Cinco tablas con su junta, tres travesaños y dos riostras en Z, del color de la casa; pernios de hierro que
-    // cruzan la hoja desde la bisagra, y tirador de anilla
+    // Five boards with their joint, three ledges and two Z braces, in the house's colour; iron strap hinges that
+    // cross the leaf from the hinge, and a ring pull
     const iron = new Builder(), w = lw / 5, H = DOOR.y1 - 0.04;
     for (let i = 0; i < 5; i++) leaf.box(i * w + 0.004, 0.03, -0.03, (i + 1) * w - 0.004, H, 0.03);
-    // (los travesaños por la cara +z, como los refuerzos de siempre; los herrajes y el tirador, por la otra)
+    // (the ledges on the +z face, like the usual braces; the ironwork and the pull, on the other)
     for (const y of [0.22, 1.0, 1.78]) bars.box(0.05, y, 0.03, lw - 0.05, y + 0.11, 0.05);
     beamGeo(bars, [lw - 0.08, 0.33, 0.03], [0.08, 1.0, 0.03], [0, 1, 0], [0, 0, 1], 0.1, 0.018);
     beamGeo(bars, [lw - 0.08, 1.11, 0.03], [0.08, 1.78, 0.03], [0, 1, 0], [0, 0, 1], 0.1, 0.018);
@@ -508,8 +513,8 @@ export function doorLeaf(d, mats) {
   return g;
 }
 
-// ---------- vallas ----------
-// La puerta de una valla: dos postes en la línea de las vecinas y lo que necesita la hoja para animarla (la dibuja gateLeaf)
+// ---------- fences ----------
+// A fence's gate: two posts in line with the neighbouring ones and what the leaf needs to animate it (drawn by gateLeaf)
 export function gateTile(scene, tx, ty, emit) {
   const f = (x, y) => fenceJoins(scene, x, y);
   const X = f(tx - 1, ty) || f(tx + 1, ty) || !(f(tx, ty - 1) || f(tx, ty + 1)), cx = tx + 0.5, cz = ty + 0.5, B = emit('fence', 'free');
@@ -524,7 +529,7 @@ export function gateTile(scene, tx, ty, emit) {
   if (pair < 0) return { tile: [tx, ty], X, gate: true, swing: 1, hinge: X ? [tx + 0.95, 0, cz] : [cx, 0, ty + 0.95], width: 0.94, along: -1 };
   return { tile: [tx, ty], X, gate: true, swing: 1, hinge: X ? [tx + 0.05, 0, cz] : [cx, 0, ty + 0.05], width: pair ? 0.94 : 0.9 };
 }
-// La hoja: tres barras entre dos largueros, de lado a lado. Gira sobre la bisagra: a = 0 cerrada, 1 abierta
+// The leaf: three bars between two rails, from side to side. It turns on the hinge: a = 0 closed, 1 open
 export function gateLeaf(d, mats) {
   const w = d.width, B = new Builder().wear(d.wear || 0), g = new THREE.Group();
   for (const y of [0.26, 0.5, 0.74]) B.box(0, y, -0.035, w, y + 0.09, 0.035, { s: 0.5 });
@@ -673,17 +678,17 @@ export function postTile(scene, tx, ty, id, emit, more = 0) {
   if (!arms.length) B.roundBox(cx - r - 0.025, H - 0.1, cz - r - 0.025, cx + r + 0.025, H, cz + r + 0.025, 0.02, { s: 0.7 });
 }
 
-// ---------- suelos ----------
-// Bajo un muro o una puerta, el suelo solo cubre el lado de dentro (clip: [x0, x1, y0, y1] desde el centro)
-export const FLOOR_H = 0.03;   // lo que levanta el suelo de tablas o de piedra (el camino, menos)
+// ---------- floors ----------
+// Under a wall or a door, the floor only covers the inner side (clip: [x0, x1, y0, y1] from the centre)
+export const FLOOR_H = 0.03;   // how much the plank or stone floor rises (the path, less)
 export function floorTile(scene, tx, ty, id, emit) {
   const clip = scene.floorClip?.(tx, ty) || [-0.5, 0.5, -0.5, 0.5], cx = tx + 0.5, cz = ty + 0.5;
   const key = id === 'suelo_piedra' ? 'floor_piedra' : id === 'camino' ? (PUDDLES && !scene.roofAt?.(tx, ty) ? 'floor_camino_wet' : 'floor_camino') : 'floor_madera', h = id === 'camino' ? 0.02 : FLOOR_H;
   const B = emit(key, 'floor'), x0 = cx + clip[0], x1 = cx + clip[1], z0 = cz + clip[2], z1 = cz + clip[3];
-  // (el suelo de tablas se mira con su textura a 2 m: doce hileras)
+  // (the plank floor is looked at with its texture at 2 m: twelve rows)
   const u = id === 'suelo_madera' ? 0.5 : 1;
   B.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], [[x0 * u, -z1 * u], [x1 * u, -z1 * u], [x1 * u, -z0 * u], [x0 * u, -z0 * u]]);
-  // Cantos (por si se ve el borde)
+  // Edges (in case the border shows)
   const E = emit(key, 'floor');
   E.box(x0, 0, z0, x1, h, z1, { skip: 'py ny' });
 }
@@ -706,9 +711,9 @@ export function upperTile(tx, ty, mask, emit) {
   }
 }
 
-// ---------- tejados ----------
-// Una región de tejado: casillas unidas con tejado. Altura de cada esquina según su distancia (métrica del
-// máximo) al borde de la región, como en el juego: así sube a cuatro aguas desde el alero con las limas a 45°
+// ---------- roofs ----------
+// A roof region: joined tiles with a roof. The height of each corner by its distance (maximum
+// metric) to the region's edge, as in the game: so it rises hipped from the eave with the hips at 45°
 export function roofRegion(scene, tiles, regionKey) {
   const pitch = roofPitch(scene, tiles), shape = roofShape(tiles, null, pitch), LV = ROOF.level * pitch, slab = pitch < 1;
   if (shape.gable) return gableRoof(scene, tiles, regionKey, shape);
@@ -722,7 +727,7 @@ export function roofRegion(scene, tiles, regionKey) {
   }
   const dist = (px, py) => { let best = Infinity; for (const e of edges) { const d = Math.max(Math.max(e[0] - px, 0, px - e[2]), Math.max(e[1] - py, 0, py - e[3])); if (d < best) best = d; } return Math.min(best, ROOF.cap); };
   const memo = new Map(), H = (x, y) => { const k = `${x},${y}`; if (!memo.has(k)) memo.set(k, dist(x, y)); return memo.get(k); };
-  // Las esquinas del borde salen hacia fuera (alero) y bajan con la pendiente
+  // The edge corners stick outward (eave) and drop with the slope
   const off = (vx, vy) => {
     let sx = 0, sy = 0;
     for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (!has(vx + dx, vy + dy)) { sx += dx + 0.5; sy += dy + 0.5; }
@@ -744,7 +749,7 @@ export function roofRegion(scene, tiles, regionKey) {
       addRoofTri(B, tri);
       addRoofTri(soffit, tri.map(p => [p[0], p[1] - ROOF.thick, p[2]]), true);
     }
-    // Canto del alero en los lados sin vecino
+    // The eave's edge on the sides with no neighbour
     for (const [a, b, open] of [[nw, ne, !has(x, y - 1)], [ne, se, !has(x + 1, y)], [se, sw, !has(x, y + 1)], [sw, nw, !has(x - 1, y)]]) {
       if (!open) continue;
       const a2 = [a[0], a[1] - ROOF.thick, a[2]], b2 = [b[0], b[1] - ROOF.thick, b[2]], mid = [(a[0] + b[0]) / 2 - (x + 0.5), 0, (a[2] + b[2]) / 2 - (y + 0.5)], l = Math.hypot(mid[0], mid[2]) || 1;
@@ -785,12 +790,12 @@ function wornTile(scene, x, y, B, soffit, fascia) {
   B.wear(w); soffit.wear(w); fascia.wear(w);
   return w;
 }
-// Chimeneas de piedra con su remate, hacia la espalda del hogar (el muro que tiene detrás)
+// Stone chimneys with their cap, toward the back of the hearth (the wall behind it)
 function addChimneys(g, chimneys, regionKey) {
   const M = baseMaterials();
   const stacks = chimneys.map(([x, z, y, rot]) => { const [fx, fz] = front(rot); return [x - fx * 0.26, z - fz * 0.26, y, fx !== 0]; });
   for (const [x, z, y, across] of stacks) {
-    // (a lo ancho del hogar w, hacia atrás d)
+    // (across the hearth w, backward d)
     const box = (B, w, d, y0, y1) => { const [hx, hz] = across ? [d, w] : [w, d]; B.box(x - hx, y0, z - hz, x + hx, y1, z + hz, { s: 0.6 }); };
     const B = new Builder(), S = new Builder();
     box(B, 0.36, 0.3, WALL_H, y + 1.0); box(B, 0.42, 0.36, y + 1.0, y + 1.12); box(S, 0.26, 0.22, y + 1.12, y + 1.13);
@@ -801,10 +806,11 @@ function addChimneys(g, chimneys, regionKey) {
 }
 const G_EXT = { ashlarW: 'ashlarG' };   // (the gable is not tinted by vertex: the same stone, in its own material)
 // (a painted wall's gable stays bare: its triangle is drawn with the roof, in untinted materials. A known gap of §2.2, paint.js)
-// A dos aguas (regiones rectangulares: ver world/roof.js). Todo se piensa en (u, v): u a lo largo de la
-// cumbrera y v de alero a alero. Faldones con la teja en filas paralelas al alero; en los lados largos, alero que baja
-// con la pendiente y su tabla; en los cortos, vuelo con su tabla; caballete en la cumbrera; y los hastiales (el muro
-// triangular encima de cada muro corto), del material de ese muro y, en los de entramado, con su viga y su pendolón
+// Gabled (rectangular regions: see world/roof.js). Everything is thought of in (u, v): u along the
+// ridge and v from eave to eave. Roof slopes with the tiles in rows parallel to the eave; on the long sides, an eave that drops
+// with the slope and its board; on the short ones, an overhang with its board; ridge tiles on the ridge; and the gables (the
+// triangular wall above each short wall), of that wall's material and, in the half-timbered ones, with their tie beam and king
+// post
 export function gableRoof(scene, tiles, regionKey, S) {
   const M = baseMaterials(), byMat = new Map(), soffit = new Builder(), fascia = new Builder(), walls = new Map(), o = ROOF.over, pure = tiles.every(([x, y]) => GlassRoof.is(scene.at('roof', x, y))), GR = glassRoof(scene, S, pure ? -0.5 * ROOF.level * S.k : 0);
   const X = S.alongX, u0 = X ? S.x0 : S.y0, u1 = X ? S.x1 : S.y1, v0 = X ? S.y0 : S.x0, v1 = X ? S.y1 : S.x1;
@@ -830,19 +836,19 @@ export function gableRoof(scene, tiles, regionKey, S) {
     for (const va of [tv, tv + 0.5]) {
       const vb = va + 0.5, a = V(tu, va), b = V(tu + 1, va), c = V(tu + 1, vb), d = V(tu, vb);
       for (const tri of [[a, b, c], [a, c, d]]) { addRoofTri(B, tri); addRoofTri(soffit, tri.map(down), true); }
-      // Tabla del vuelo en los lados cortos
+      // The overhang's board on the short sides
       for (const [u, s] of [[u0, -1], [u1, 1]]) if ((s < 0 ? tu : tu + 1) === u) { const p = V(u, va), q = V(u, vb); fascia.quadN(down(p), down(q), q, p, N(s, 0), [[0, 0], [0.5, 0], [0.5, 0.14], [0, 0.14]]); }
     }
-    // Tabla del alero en los lados largos
+    // The eave's board on the long sides
     for (const [v, s] of [[v0, -1], [v1, 1]]) if ((s < 0 ? tv : tv + 1) === v) { const p = V(tu, v), q = V(tu + 1, v); fascia.quadN(down(p), down(q), q, p, N(0, s), [[0, 0], [1, 0], [1, 0.14], [0, 0.14]]); }
     const [under, rot] = parsePlaced(scene.at('placed', x, y) || '');
     if (under === 'chimenea') chimneys.push([x + 0.5, y + 0.5, top(tv + 0.5), rot]);
   }
-  // Caballete: una hilera de tejas a lo largo de la cumbrera (si no la corta lo plano de las casas muy anchas)
+  // Ridge: a row of tiles along the ridge (unless the flat part of very wide houses cuts it)
   const mid = (v0 + v1) / 2, main = [...count].sort((p, q) => q[1] - p[1])[0][0];
   if (lvl(mid) < ROOF_CAP && GlassRoof.is(main)) GR.bar(GA(GB[0] - (pure ? 0 : OV), mid).map((q, i) => q + (i === 1 ? 0.05 : 0)), GA(GB[1] + (pure ? 0 : OV), mid).map((q, i) => q + (i === 1 ? 0.05 : 0)), 0.1, 0.06);
   else if (lvl(mid) < ROOF_CAP) { const ridge = byMat.get(main).wear(all / tiles.length), y = top(mid), [a, b] = [P(u0 - OV, y - 0.03, mid - 0.13), P(u1 + OV, y + (slab ? 0.06 : 0.09), mid + 0.13)]; ridge.box(Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2]), Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2]), { skip: 'ny' }); }
-  // Hastiales, encima de los muros cortos (a media casilla del borde, por su centro), de alero a alero
+  // Gables, over the short walls (half a tile from the edge, through its centre), from eave to eave
   const wall = key => walls.get(key) || walls.set(key, new Builder()).get(key);
   for (const [uc, s] of [[u0 + 0.5, -1], [u1 - 0.5, 1]]) {
     let at = X ? scene.at('placed', Math.floor(uc), Math.floor(mid)) : scene.at('placed', Math.floor(mid), Math.floor(uc)), wx = Math.floor(X ? uc : mid), wy = Math.floor(X ? mid : uc);
@@ -856,10 +862,10 @@ export function gableRoof(scene, tiles, regionKey, S) {
     gables.push([wx, wy, stage]);
     const under = v => top(v) - TH, face = (key, uf, n) => { const B = wall(key); for (let v = a; v < b - 1e-6; v += 0.5) { const w = Math.min(b, v + 0.5); B.quadN(P(uf, WALL_H, v), P(uf, WALL_H, w), P(uf, under(w), w), P(uf, under(v), v), N(n, 0), [[v, WALL_H], [w, WALL_H], [w, under(w)], [v, under(v)]]); } };
     wall(ext).wear(W); face(ext, uc + s * T, s); wall(inner).wear(W * INSIDE); face(inner, uc - s * T, -s); wall(ext).wear(W);
-    // (los cantos de los extremos, junto al alero)
+    // (the end edges, by the eave)
     for (const [v, n] of [[a, -1], [b, 1]]) wall(ext).quadN(P(uc - T, WALL_H, v), P(uc + T, WALL_H, v), P(uc + T, under(v), v), P(uc - T, under(v), v), N(0, n), [[0, 0], [0.24, 0], [0.24, under(v) - WALL_H], [0, under(v) - WALL_H]]);
     if (framed(id || 'muro_entramado') && ext === 'plaster') {
-      // Viga de atado abajo y pendolón hasta la cumbrera, por fuera
+      // Tie beam below and king post up to the ridge, outside
       const k = uc + s * (T + 0.04), B = wall('timber').wear(W), lo = Math.min(uc + s * T, k), hi = Math.max(uc + s * T, k);
       const box3 = (pa, pb) => B.box(Math.min(pa[0], pb[0]), Math.min(pa[1], pb[1]), Math.min(pa[2], pb[2]), Math.max(pa[0], pb[0]), Math.max(pa[1], pb[1]), Math.max(pa[2], pb[2]));
       box3(P(lo, WALL_H, a), P(hi, WALL_H + 0.14, b));
@@ -898,15 +904,15 @@ function gableGlass(GR, at, tu, tv, U0, U1, V0, V1, ridge) {
   }
 }
 
-// Un triángulo del tejado, con las tejas en filas paralelas al alero (u a lo largo, v cuesta arriba). Por
-// encima mira hacia arriba; la cara de abajo (under), hacia abajo
+// A roof triangle, with the tiles in rows parallel to the eave (u along, v uphill). On
+// top it faces up; the underside (under), down
 export function addRoofTri(B, [a, b, c], under = false) {
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   let n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
   const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
-  // Con este orden la cara mira hacia n: si no es hacia donde toca, se da la vuelta
+  // With this order the face looks toward n: if it is not where it should, it is flipped
   if ((n[1] >= 0) === under) { [b, c] = [c, b]; n = n.map(v => -v); }
-  // Cuesta arriba: la dirección en planta en la que sube la cara de arriba
+  // Uphill: the plan direction in which the top face rises
   const up = under ? n.map(v => -v) : n;
   let gx = -up[0], gz = -up[2];
   const gl = Math.hypot(gx, gz);
@@ -916,5 +922,5 @@ export function addRoofTri(B, [a, b, c], under = false) {
   B.tri(a, b, c, n, [uv(a), uv(b), uv(c)]);
 }
 
-// Paisaje para los cuadros
+// Landscape for the pictures
 export { FLOWER };
