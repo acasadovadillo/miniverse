@@ -20,7 +20,7 @@ import { B } from './world/biomes.js';
 import { CHUNK } from './world/gen.js';
 import { inBounds, pondDist } from './world/village.js';
 import { reportFault } from './faults.js';
-const VERB = { Talar: 'fell', Cortar: 'cut', Segar: 'mow', Coger: 'pick', Picar: 'mine' };   // (items.js HARVEST's verb → its text, gather.verb.*)
+const VERB = { Talar: 'fell', Cortar: 'cut', Segar: 'mow', Coger: 'pick', Picar: 'mine', Sacar: 'stump' };   // (items.js HARVEST's verb → its text, gather.verb.*)
 import { t as tr } from './i18n.js';   // (as tr: t is the target in many places here)
 import { BULKY_PARTS, weightOf } from './carry-items.js';   // (the big things carried in the arms: never a drop, their parts)
 import { gestureOf, gestureDur, HIT_K, GESTURE_DUR } from './gestures.js';
@@ -29,6 +29,8 @@ import { DROP_PHYS_ON, adopt, step as dropStep, wake as dropWake, launch, ground
 import { knifeOf } from './knives.js';
 import { herbalOf } from './nutrition.js';
 import { apagada } from './opciones.js';
+import { blowsFor } from './felling.js';
+import { stumpKey } from './world/scenes.js';
 import { LAMP, lampPut } from './lampoil.js';
 import { isHandLight } from './handlamp.js';
 import { TWO_HANDS } from './bodyzones.js';
@@ -476,7 +478,7 @@ export class Gathering {
     // (said now, on the click: the shovel that cannot dig there, the wrong tool)
     if (tool === 'pala' && !(t?.shovel && t.ok)) return this.noDig(t);
     // (a knife in the hand cuts a bush's fibre at one go, where the bare hand pulls twice: knives.js)
-    const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? hitsFor(rule) : !tool && rule.hand ? (rule.hand > 1 && knifeOf(held?.id) && rule.drops?.some(([id]) => id === 'fibra') ? 1 : rule.hand) : 0;
+    const rule = o && HARVEST[o.kind], hits = !o ? 0 : tool === rule.tool ? (g.felling?.takes(o) ? blowsFor(o) : hitsFor(rule)) : !tool && rule.hand ? (rule.hand > 1 && knifeOf(held?.id) && rule.drops?.some(([id]) => id === 'fibra') ? 1 : rule.hand) : 0;
     if (o && !hits) { this.float(this.hint(), '#ffb0a0'); Audio.error(); return; }
     // (facing what it hits: the tree, the rock, the tile. Plan U2)
     if (o) this.faceUse(o.x, o.y); else if (t?.tile && (tool === 'azada' || tool === 'pala' || t.grass)) this.faceUse(t.tile[0] + 0.5, t.tile[1] + 0.5);
@@ -552,24 +554,29 @@ export class Gathering {
     o.hits = (o.hits || 0) + 1;
     const skill = { hacha: 'tala', pico: 'mineria', guadana: 'agricultura' }[rule.tool];
     if (skill) g.skills?.gain(skill, 0.5);
-    o.shakeUntil = g.time + 0.18;
+    // (a tree: its notch, deeper at each blow, and it shivers: felling.js, three/felling3d.js)
+    const P = g.player, tdx = dxOf(P.x, o.x), tdy = P.y - o.y, tl = Math.hypot(tdx, tdy) || 1, timber = tool === 'hacha' && g.felling?.takes(o);
+    if (timber) { if (o.hits < hits) g.felling.cut(o, o.hits / hits, tdx / tl, tdy / tl); } else o.shakeUntil = g.time + 0.18;
     // (the axe's chips fly off the trunk's face where the blade bit, at the waist: three/actors.js chopKeys)
     if (tool === 'hacha') { const p = g.player, dx = dxOf(p.x, o.x), dy = p.y - o.y, d = Math.hypot(dx, dy) || 1, r = Math.max(0, Math.hypot(dx, dy) - this.faceOf(o)) * 0.9; this.chips(o.x + dx / d * r, o.y + dy / d * r, rule.chips, 8, 0.85, 0.3); }
     else this.chips(o.x, o.y, rule.chips);
     if (rule.chips === 'stone') Audio.clink(); else if (rule.chips === 'leaf' || rule.chips === 'twig') Audio.swish(); else Audio.chop();
     if (o.hits >= hits) {
       o.hits = 0;
+      const sk = timber ? stumpKey(o) : null;
       g.scene.remove(o);
+      if (timber) { const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK), c = g.felling.cuts.get(o.key); (g.world.delta(cx, cy, true).stumps ||= {})[sk] = +Math.atan2(c?.dy ?? tdy, c?.dx ?? tdx).toFixed(2); g.world.touch(cx, cy); }
       if (g.scene === g.world) g.nature?.harvested(o.kind);   // (felled or picked: Known in the nature book)
       this.chips(o.x, o.y, rule.chips, 16);
       const fruit = o.bare && rule.fruit ? { ...rule, drops: rule.drops.filter(([id]) => id !== rule.fruit) } : rule;   // (the palm whose coconuts were just picked no longer has them)
       // (with the weight inventory, a tree leaves its log lying where it falls instead of the wood: carry.js)
-      if (!g.carry?.felled(o, fruit)) this.spawnDrops(o, fruit, skill && Math.random() < (g.skills?.bonus(skill) || 0), tool && poorYield(held));
+      const leave = way => { if (!g.carry?.felled(o, fruit, way)) this.spawnDrops(way ? { ...o, x: o.x + way[0] * 1.9, y: o.y + way[1] * 1.9 } : o, fruit, skill && Math.random() < (g.skills?.bonus(skill) || 0), tool && poorYield(held)); };
+      if (timber) g.felling.fell(o, tdx / tl, tdy / tl, leave).stump = sk; else leave();
       const ore = rule.drops.find(([id]) => XP_ORE[id]);   // (coal and gemstones give experience)
       if (ore) g.xp?.add(roll(...XP_ORE[ore[0]]));
       if (o.kind === 'bush' && tool === 'guadana') g.ranch?.mowed();   // (with a silo, the hay is stored by itself)
-      if (skill) { g.skills?.gain(skill, 3); g.stats?.add(skill === 'tala' ? 'talados' : skill === 'mineria' ? 'picados' : 'segados', 1); }
-      Audio.fell();
+      if (skill && o.kind !== 'stump') { g.skills?.gain(skill, 3); g.stats?.add(skill === 'tala' ? 'talados' : skill === 'mineria' ? 'picados' : 'segados', 1); }
+      if (!timber) Audio.fell();
     }
   }
 

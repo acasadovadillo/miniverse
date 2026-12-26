@@ -19,7 +19,7 @@ const HARD = 1.2;   // from here on a material is hard: gold and edges meant for
 const KIND_MAT = {
   oak: 'hardwood', fruit: 'hardwood', pear: 'hardwood', cherry: 'hardwood', pine: 'softwood', snowPine: 'softwood',
   swampTree: 'softwood', palm: 'fibrous', cactus: 'pulp', bush: 'brush', margarita: 'brush', diente_leon: 'brush',
-  deadBush: 'twig', rock: 'stone', boulder: 'stone', snowBoulder: 'stone', veta_piedra: 'stone', veta_fosil: 'stone',
+  deadBush: 'twig', stump: 'hardwood', rock: 'stone', boulder: 'stone', snowBoulder: 'stone', veta_piedra: 'stone', veta_fosil: 'stone',
   veta_cobre: 'ore', veta_hierro: 'ore', veta_oro: 'ore', veta_amatista: 'gem', veta_esmeralda: 'gem', veta_rubi: 'gem',
   veta_diamante: 'gem',
 };

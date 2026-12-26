@@ -86,6 +86,7 @@ import { Tattooist, openOwnChair, canTattoo, hasKit } from './tattooist.js';
 import { Groups } from './groups.js';
 import { Legends } from './legends.js';
 import { Coach } from './coach.js';
+import { Felling } from './felling.js';
 import { SHELTER } from './coachstop.js';
 import { WildHorses } from './wildhorses.js';
 import { Fair } from './fair.js';
@@ -362,6 +363,7 @@ export class Game {
     this.stranger = this.addSystem(new StrangerJob(this));   // (a stranger's errand in parts: src/strangerjob.js)
     this.groups = this.addSystem(new Groups(this));   // (the village's groups and their liking: src/groups.js)
     this.legends = this.addSystem(new Legends(this));   // (Paco's word on the legendary animals: src/legends.js)
+    this.felling = this.addSystem(new Felling(this));   // (the trees that fall: src/felling.js)
     this.coach = this.addSystem(new Coach(this));   // (the stagecoach to the hamlets: src/coach.js)
     this.wildhorses = this.addSystem(new WildHorses(this));   // (wild horses and taming them: src/wildhorses.js)
     this.fair = this.addSystem(new Fair(this));
@@ -607,6 +609,7 @@ export class Game {
   }
   snapshot() {
     if (!this.player) return null;
+    this.felling?.flush();   // (a tree on its way down: what it leaves is saved)
     const player = this.player.toSave();
     if (this.scene?.kind === 'grid') Object.assign(player, { inside: false, x: this.scene.exitTo.x, y: this.scene.exitTo.y });   // in a cave, the entrance is saved
     const out = {

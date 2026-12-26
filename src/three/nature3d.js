@@ -335,6 +335,7 @@ const mats = () => (MATS ||= {
   rock2: matSurf({ map: rockFace(), flatShading: true, roughness: 0.92 }),
   frond2: sway(mat({ color: '#ffffff', side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.85 }), 0.05, 1.2),
   cactus2: mat({ color: '#ffffff', roughness: 0.75 }), snowRock: snowCap({ flatShading: true }),
+  cutwood: mat({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }),   // (a trunk cut: its stump's top, its broken end, the notch)
   petal: mat({ roughness: 0.8, side: THREE.DoubleSide }), puff: mat({ roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, forceSinglePass: true }),
 });
 // Leaf colours by season (0 spring … 3 winter): the palette's (arte.js: HOJAS and SAUCE), by clumps.
@@ -429,13 +430,14 @@ function barkTone(o) {
 }
 function pieces(o, season, out, owner, y = 0) {
   const x = o.x, z = o.y, h = ihash(Math.floor(x * 7), Math.floor(z * 7), 11), r = (k) => ihash(Math.floor(x * 13) + k, Math.floor(z * 13), 31 + k);
-  const rot = r(1) * Math.PI * 2, tone = VEG ? barkTone(o) : null, push = (type, it) => { it.owner = owner; if (tone && type === 'trunk') it.c ||= tone; (out[type] ||= []).push(it); };
+  const rot = r(1) * Math.PI * 2, tone = VEG ? barkTone(o.of || o) : null, push = (type, it) => { it.owner = owner; if (tone && type === 'trunk') it.c ||= tone; (out[type] ||= []).push(it); };
   const kind = o.kind;
   if (kind === 'swampTree') willow2(o, season, push, x, z, y, r, rot);
   else if (kind === 'oak' || isFruit(kind)) broadleaf2(o, season, push, x, z, y, r, rot);
   else if (kind === 'pine' || kind === 'snowPine') (!VEG ? pine2 : pineLook(o) === 'fir' ? fir : medPine)(o, season, push, x, z, y, r, rot);
   else if (kind === 'palm') palm2(o, season, push, x, z, y, r, rot);
   else if (kind === 'cactus') cactus2(o, season, push, x, z, y, r, rot);
+  else if (kind === 'stump') stump(o, season, push, x, z, y);
   else if (kind === 'margarita' || kind === 'diente_leon') flower2(o, season, push, x, z, y, r);
   else if (kind === 'bush') bush2(o, season, push, x, z, y, r, rot, h);
   else if (kind === 'greatOak' || kind === 'greatChestnut' || kind === 'greatPine') greatTree(o, season, push, x, z, y, r, rot);
@@ -881,6 +883,7 @@ export function* buildNatureSteps(objs, season, groundY, shadows = true) {
     card: [GEO.card, M.card], cardS: [GEO.card, M.cardS], cardStrand: [GEO.strand, M.strand], cardBough: [GEO.bough, M.bough], cardNeedle: [GEO.card, M.needle], cardStrandB: [GEO.strand, M.strandB], tier: [GEO.tier, M.tier], snowTier: [GEO.tier, M.snow],
     palmSeg: [GEO.palmSeg, M.palmTrunk], frond2: [GEO.frond2, M.frond2], rib: [GEO.rib, M.cactus2], ribTop: [GEO.ribTop, M.cactus2],
     rock0: [GEO.rock0, M.rock2], rock1: [GEO.rock1, M.rock2], rock2: [GEO.rock2, M.rock2],
+    stumpTop: [CUT_GEO().top, M.cutwood],
     ...Object.fromEntries([...FLOWER_PART].map(k => [k, [FLOWER_GEO()[k], k === 'puff' ? M.puff : M.petal]])),
     snowrock0: [GEO.rock0, M.snowRock], snowrock1: [GEO.rock1, M.snowRock], snowrock2: [GEO.rock2, M.snowRock],
   };
@@ -938,6 +941,92 @@ export function fadeMeshes(group, set, on) {
     const c = on && set.mats.get(base);
     if (c) { c.envMapIntensity = base.envMapIntensity; im.material = c; } else im.material = base;
   }
+}
+
+// ---------- a tree felled (src/felling.js, felling3d.js) ----------
+// The notch the axe opens: how steep its upper and its lower face are (m up or down per m in)
+export const NOTCH = { up: 0.75, down: 0.35 };
+export const cutWood = () => mats().cutwood;
+const TRUNK_R = { trunk: [0.2, 0.13], trunkC: [0.2, 0.13], palmSeg: [1.04, 0.94] };   // (GEO.trunk's and palmSeg's radii, at the bottom and at the top)
+const AX = new THREE.Vector3(), EU = new THREE.Euler();
+// The trunk's pieces of a tree about its foot, as pieces() makes them: [type, it, its bottom, its axis, its length]
+function trunkPieces(o, season) {
+  const out = {}; pieces(o, season, out, '', 0);
+  const list = [];
+  for (const type in TRUNK_R) for (const it of out[type] || []) {
+    AX.set(0, 1, 0).applyEuler(EU.set(...(it.r || [0, 0, 0])));
+    const l = it.s[1], up = [AX.x, AX.y, AX.z], p = [it.p[0] - o.x, it.p[1], it.p[2] - o.y];
+    list.push([type, it, p.map((v, j) => v - up[j] * l / 2), up, l]);
+  }
+  return list;
+}
+// Its trunk h m over its foot: { x, z (from the foot), r, type, c }
+export function trunkAt(o, season, h) {
+  let best = null;
+  for (const [type, it, b, up, l] of trunkPieces(o, season)) {
+    const t = (h - b[1]) / (up[1] * l);
+    if (!(t >= 0 && t <= 1)) continue;
+    const [r0, r1] = TRUNK_R[type], r = (r0 + (r1 - r0) * t) * it.s[0];
+    if (!best || r > best.r) best = { x: b[0] + up[0] * l * t, z: b[2] + up[2] * l * t, r, type, c: it.c };
+  }
+  return best || { x: 0, z: 0, r: 0.16, type: 'trunk' };
+}
+// What stays of a tree felled: its roots and the foot of its trunk as they were, cut a little under the notch, and the cut on top,
+// facing where it was cut from (o.a)
+const STUMP_H = 0.78;
+function stump(o, season, push, x, z, y) {
+  const of = o.of, T = trunkAt(of, 1, STUMP_H), h = STUMP_H - T.r * 0.5;
+  for (const [type, it, b, up, l] of trunkPieces(of, 1)) {
+    const top = b[1] + up[1] * l;
+    if (Math.min(b[1], top) > h - 0.02 || (up[1] > 0.6 && b[1] > 0.3 && type !== 'palmSeg')) continue;
+    const n = top > h && up[1] > 0.2 ? (h - b[1]) / up[1] : l, [r0, r1] = TRUNK_R[type], w = it.s[0] * (n < l ? (r0 + r0 + (r1 - r0) * n / l) / (r0 + r1) : 1);   // (as thick halfway as it was there)
+    push(type, { ...it, p: [x + b[0] + up[0] * n / 2, y + b[1] + up[1] * n / 2, z + b[2] + up[2] * n / 2], s: [w, n, w] });
+  }
+  push('stumpTop', { p: [x + T.x, y + STUMP_H, z + T.z], s: T.r, r: [0, -(o.a || 0), 0] });
+}
+// The two ends of a trunk cut and broken, 1 of radius, the notch towards +x: the stump's top and the fallen tree's end. The cut's
+// face goes in to NOTCH_E; past it the wood tore, in splinters. Its sides, of bark, go down (or up) to where the trunk is cut
+let CUTS;
+export function CUT_GEO() {
+  if (CUTS) return CUTS;
+  const E = -0.44, N = 18, RINGS = [0, 0.3, 0.55, 0.78, 0.94, 1], one = (up) => {
+    const pos = [], col = [], idx = [], s = up ? 1 : -1, k = up ? NOTCH.up : NOTCH.down;
+    const hAt = (x, z, i, j) => (x > E ? s * (x - E) * k : 0) + (x < E + 0.12 ? (up ? 0.6 : 1) * 0.5 * Math.pow(Math.abs(Math.sin(i * 2.7 + j * 4.1)), 3) * Math.min(1, (E + 0.12 - x) * 5) : 0);
+    RINGS.forEach((q, j) => { for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2, x = Math.cos(a) * q, z = Math.sin(a) * q, tear = x < E;
+      pos.push(x, hAt(x, z, i, j), z);
+      const g = q > 0.99 ? 0.34 : (tear ? 1.04 : 0.94) * (0.9 + 0.12 * ((i * 5 + j * 3) % 4) / 3), c = q < 0.4 ? [0.56, 0.34, 0.17] : q > 0.99 ? [0.5, 0.38, 0.28] : [0.8, 0.57, 0.32];   // (the heart, the sapwood, the bark's edge)
+      col.push(c[0] * g, c[1] * g, c[2] * g);
+    } });
+    const M = RINGS.length;
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), y = hAt(x, z, i, M - 1); pos.push(x, y, z, x * (up ? 0.97 : 1.03), up ? 1.12 : -0.62, z * (up ? 0.97 : 1.03)); for (const q of [0.5, 0.42]) col.push(0.28 * q, 0.2 * q, 0.13 * q); }
+    const tri = (a, b, c) => (up ? idx.push(a, c, b) : idx.push(a, b, c));
+    for (let j = 0; j + 1 < M; j++) for (let i = 0; i < N; i++) { const n = (i + 1) % N, a = j * N + i, b = j * N + n, c = a + N, d = b + N; tri(a, d, c); tri(a, b, d); }
+    for (let i = 0; i < N; i++) { const a = M * N + i * 2, b = M * N + ((i + 1) % N) * 2; tri(a, b, b + 1); tri(a, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  return (CUTS = { top: one(false), end: one(true) });
+}
+// The pieces of a tree's trunk under h (m over its foot, the tree about its foot) taken away, and the one that goes through it cut there
+const CM = new THREE.Matrix4(), CP = new THREE.Vector3(), CQ = new THREE.Quaternion(), CS = new THREE.Vector3(), CU = new THREE.Vector3();
+export function cutTrunk(nat, key, h) {
+  for (const [im, i, type] of nat.owners.get(key) || []) {
+    const R = TRUNK_R[type];
+    if (!R) continue;
+    CM.fromArray(im.instanceMatrix.array, i * 16).decompose(CP, CQ, CS); CU.set(0, 1, 0).applyQuaternion(CQ);
+    const l = CS.y, y0 = CP.y - CU.y * l / 2, y1 = CP.y + CU.y * l / 2;
+    if (Math.max(y0, y1) <= h || (y0 < 0.3 && y1 < h + 0.15)) CS.setScalar(0);
+    else if (y0 < h && CU.y > 0.2) { const c = (h - y0) / CU.y, n = l - c, m = (R[0] + R[1]) / 2, t = (c + n / 2) / l; CP.addScaledVector(CU, c / 2); CS.set(CS.x * (R[0] + (R[1] - R[0]) * t) / m, n, CS.z * (R[0] + (R[1] - R[0]) * t) / m); }
+    else continue;
+    im.setMatrixAt(i, CM.compose(CP, CQ, CS)); im.instanceMatrix.needsUpdate = true;
+  }
+}
+// A tree's pieces in its block hidden (it is drawn apart, felling3d.js), or as they were
+export function hideTree(parts, on) {
+  for (const [im, i] of parts) { im.setMatrixAt(i, on ? CM.makeScale(0, 0, 0) : CM.fromArray(im.userData.base, i * 16)); im.instanceMatrix.needsUpdate = true; }
 }
 
 // Shakes what is being hit (a little from side to side) and leaves the rest still

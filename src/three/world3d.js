@@ -70,7 +70,7 @@ const FAR_BLOCK = 4;     // chunks per side of a far block
 const FAR_KINDS = new Set(['oak', 'fruit', 'pear', 'cherry', 'pine', 'snowPine', 'swampTree', 'cactus', 'palm', 'boulder', 'snowBoulder']);   // what is seen from afar
 const FADE_MS = 600;     // how long a block of nature takes to blend with the far things, on arriving and on leaving
 const NATURE = new Set(['oak', 'fruit', 'pear', 'cherry', 'pine', 'snowPine', 'swampTree', 'cactus', 'palm', 'boulder', 'rock', 'bush', 'deadBush', 'snowBoulder', 'margarita', 'diente_leon',
-  'greatOak', 'greatChestnut', 'greatPine', 'tor', 'snowTor']);   // (the great trees and the tors: nature3d.js)
+  'greatOak', 'greatChestnut', 'greatPine', 'tor', 'snowTor', 'stump']);   // (the great trees and the tors: nature3d.js)
 
 // Which neighbours of a tilled tile are tilled too (1 +x, 2 -x, 4 +z, 8 -z), to join them into one field
 // (models.js, tilled). With lv (the height of each tile), only those at the same height: a step between them stays

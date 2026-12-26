@@ -937,14 +937,16 @@ export class Carry {
   // fruit and the seeds as always. Tried: one tile on in that direction, the tree's own, and the two to the sides (never
   // where you stand). Playing together, the game of whoever fells it places it (a change of the chunk, as any other).
   // false: as before (no room, the slot inventory, or creative)
-  felled(o, rule) {
+  // way: [x, y], the way it fell (felling.js); the log lies along it, clear of the stump
+  felled(o, rule, way = null) {
     const g = this.game, p = g.player, sc = g.scene;
     if (!this.bigNow || sc !== g.world || !p || !LOG_TREES.has(o.kind)) return false;
     let dx = o.x - p.x, dy = o.y - p.y;
     const l = Math.hypot(dx, dy);
-    if (l < 0.05) { dx = p.face.x; dy = p.face.y; } else { dx /= l; dy /= l; }
+    if (way) [dx, dy] = way;
+    else if (l < 0.05) { dx = p.face.x; dy = p.face.y; } else { dx /= l; dy /= l; }
     const sx = Math.round(dx), sy = Math.round(dy), ox = Math.floor(o.x), oy = Math.floor(o.y);
-    const tile = [[ox + sx, oy + sy], [ox, oy], [ox - sy, oy + sx], [ox + sy, oy - sx]].find(([x, y]) => sc.canPlace(x, y, 'log', p));
+    const tile = [...(way ? [[ox + 2 * sx, oy + 2 * sy]] : []), [ox + sx, oy + sy], [ox, oy], [ox - sy, oy + sx], [ox + sy, oy - sx]].find(([x, y]) => sc.canPlace(x, y, 'log', p));
     if (!tile) return false;
     this.markMine(tile);
     sc.place(...tile, 'log', Math.abs(dx) > Math.abs(dy) ? 0 : 1);

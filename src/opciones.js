@@ -158,7 +158,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
   interp: null, pickup: null, boatlock: null, chestlock: null, reconnect: null, drops: null, placeno: null, brands: null, vehicles: null, vehiculos: null, enginesound: null, dashboard: null,
   cloth: null, hair2: null, peoplelight: null, eyes: null, skin: null, idle: null, hero: null, vault: null, climb: null,
   fases: null, gestos: null, monton: null, subir: null, cuadrilla2: null, viga: null, arquitecto: null, pintura: null, lots: null,
-  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null,
+  jumps: null, lazo: null, legendtrophy: null, harvestdeco: null, coachtrip: null, tala: null,
   romper: null, tuberias: null, planta2: null,
   // ROADMAP Phase 2: arcoiris (?arcoiris=0: no rainbow after the rain; three/rainbow3d.js). Drawing only
   arcoiris: null,
@@ -214,6 +214,7 @@ export const PARTES = { contorno: null, hierba: 'sinlod', impostores: null, reli
 // flying, as before; no cow, sheep, goat or pig is caught, led or tied with it)
 // legendtrophy: the legends' own coat and their trophies, legendtrophy.js; =0, as before
 // ?harvestdeco=0: no harvest dressing round the plaza on the festival nor its pumpkin contest; harvestdeco.js, three/harvest3d.js
+// The trees that fall when felled, their notch and their stump (src/felling.js): tala (?tala=0: they vanish at the last blow, as before)
 // The stagecoach seen (PENDIENTES.md #20, src/coach.js): coachtrip (?coachtrip=0: no coach at its stops, none to take with E, and a
 // ticket is the jump in the dark of before; prices and destinations the same). Local only: nothing of it is saved or sent
 

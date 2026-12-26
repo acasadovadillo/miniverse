@@ -483,6 +483,17 @@ export const Audio = {
   // soft thud and some clods falling behind
   dig() { Audio.noiseHit(1800, 0.07, 0.12, 'highpass'); setTimeout(() => { Audio.noiseHit(260, 0.16, 0.42); tone([[95, 0.09, 'triangle', 0.07]]); }, 70); },
   dump() { Audio.noiseHit(170, 0.2, 0.5, 'lowpass'); tone([[80, 0.1, 'sine', 0.08]]); for (let i = 0; i < 3; i++) setTimeout(() => Audio.noiseHit(700 + Math.random() * 600, 0.04, 0.09), 90 + i * 55 + Math.random() * 30); },
+  // A tree coming down (felling.js), v how loud: the wood creaking and cracking, the rush of its crown through the air, the thump
+  treeFall(k, v = 1) {
+    if (k === 'creak') {
+      for (let i = 0; i < 7; i++) setTimeout(() => { Audio.noiseHit(620 + Math.random() * 700, 0.03 + Math.random() * 0.03, (0.12 + i * 0.03) * v); tone([[150 + Math.random() * 90, 0.05, 'sawtooth', 0.018 * v], [105 + Math.random() * 40, 0.06, 'sawtooth', 0.014 * v]]); }, i * 95 + Math.random() * 60);
+      setTimeout(() => Audio.noiseHit(1500, 0.07, 0.5 * v), 640);
+    } else if (k === 'rush') { Audio.noiseHit(900, 0.7, 0.16 * v); setTimeout(() => Audio.noiseHit(1700, 0.5, 0.14 * v), 220); }
+    else {
+      Audio.noiseHit(95, 0.4, 0.95 * v, 'lowpass'); tone([[62, 0.12, 'sine', 0.16 * v], [44, 0.2, 'sine', 0.12 * v]]);
+      for (let i = 0; i < 8; i++) setTimeout(() => Audio.noiseHit(900 + Math.random() * 2200, 0.05, 0.22 * v * (1 - i / 9)), 30 + i * 55 + Math.random() * 40);
+    }
+  },
   fell: () => tone([[180, 0.08, 'triangle', 0.08], [120, 0.1, 'triangle', 0.08], [80, 0.16, 'triangle', 0.08]]),
   pickup: () => tone([[880, 0.03, 'square', 0.03], [1320, 0.04, 'square', 0.03]]),
   eat: () => tone([[300, 0.05, 'square', 0.04], [240, 0.05, 'square', 0.04], [300, 0.05, 'square', 0.04]]),

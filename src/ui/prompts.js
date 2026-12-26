@@ -25,7 +25,7 @@ const WIDE = 1.2;                   // m (half): from here on, what is aimed at 
 const HOLD_MS = 80, CURSOR = 18;
 const HAND_H = 1.05;   // m: where a phone's key goes on a thing, a door's handle
 // (how tall a thing to cut or pick is, m: a tree's row goes at head height on its trunk, a bush's over it)
-const HARVEST_TALL = o => (HARVEST[o.kind]?.tool === 'hacha' ? 3 : 0.9);
+const HARVEST_TALL = o => (o.kind === 'stump' ? 1 : HARVEST[o.kind]?.tool === 'hacha' ? 3 : 0.9);
 const DOT_DX = 7, DOT_DY = 14;     // px from the white dot to the corner of the rows: the key 13 px right of it (its margin is 6), its row (28) level with it
 
 export class Prompts {

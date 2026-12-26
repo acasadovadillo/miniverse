@@ -79,6 +79,7 @@ import { diffChunk, applyOps, ItemSync, COLLECTIONS } from './livesync.js';
 import { wallTile, roofRegion, doorTile } from './three/build3d.js';
 import { Builder } from './three/geo.js';
 import { itemIcon, itemIconUrl } from './art/items.js';
+import { FELL, blowsFor } from './felling.js';
 import { PREY, bodyBox } from './hunt.js';
 import { priceOf, buyPrice, mendPrice, MEND_SHARE } from './economy.js';
 import { openBarber, barberBill, barberStyles, payBarber, applyMirror, PRICES } from './barber.js';
@@ -530,6 +531,30 @@ async function soloTests(game) {
     const n = inv().count('madera'); await harvest(game, o, 'hacha');
     if (openBig(game, o.x, o.y)) await collectDrops(game);   // (the default: its log, split with the axe)
     check(inv().count('madera') > n, 'no ha caído madera');
+  });
+  await test('fell (english): a tree takes its blows, falls away from the axe, leaves its things when it is down and a stump that comes out; saved mid-fall, nothing is lost', async () => {
+    const F = game.felling, w = game.world, g = game.gather;
+    FELL.on = true;
+    try {
+      const o = findKind(game, ['oak', 'pine'], p().x, p().y); check(o, 'no tree near');
+      await goTo(game, o.x + 1, o.y);
+      const blow = q => { p().x = o.x + 0.9; p().y = o.y; p().vx = p().vy = 0; p().face = { x: -1, y: 0 }; g.cooldown = 0; g.target = { obj: q }; g.use(); g.flushStrike(); };
+      const at = k => w.harvestablesNear(o.x, o.y).find(q => q.key === k), stump = () => w.harvestablesNear(o.x, o.y).find(q => q.kind === 'stump' && q.x === o.x && q.y === o.y), logs = () => (w.placedNear(o.x, o.y, 4) || []).filter(q => q.placed === 'log').length + g.drops.length;
+      selectTool(game, 'hacha');
+      const n = blowsFor(o), was = logs(); check(n >= 4 && n <= 6, `blows: ${n}`);
+      for (let i = 1; i < n; i++) { blow(at(o.key)); check(at(o.key) && Math.abs(F.cuts.get(o.key).k - i / n) < 1e-6, `blow ${i}: the notch`); }
+      blow(at(o.key));
+      const f = F.falls[0]; check(f && !at(o.key) && stump(), 'it does not fall, or leaves no stump');
+      check(f.dx < -0.4 && f.done && logs() === was, 'it falls on whoever cuts it, or what it leaves is there already');
+      let lean = 0, t = 0; while (f.phase !== 'down' && t < 8) { F.update(1 / 60); t += 1 / 60; check(f.lean >= lean, 'it goes back up'); lean = f.lean; }
+      check(t > 1.2 && t < 5, `it takes ${t.toFixed(1)} s to come down`); check(!f.done && logs() > was, 'down, it leaves nothing');
+      for (let i = 0; i < 400; i++) F.update(1 / 60); check(!F.falls.length, 'it lies there for ever');
+      for (let i = 0; i < 3; i++) { check(stump(), `stump: gone after ${i}`); blow(stump()); } check(!stump() && !at(o.key), 'the stump does not come out');
+      const o2 = findKind(game, ['oak', 'pine'], p().x, p().y); await goTo(game, o2.x + 1, o2.y);
+      let given = 0; F.fell(o2, 1, 0, () => given++); game.snapshot(); check(given === 1, 'saved on its way down, what it leaves is lost'); F.update(10); check(given === 1, 'given twice'); F.reset();
+      F.heard({ k: 'oak', x: p().x + 5, y: p().y, a: 0, n: 3, key: 'z' }); F.heard({ k: 'cat', x: 0, y: 0, a: 0, n: 0 }); F.heard({ k: 'oak', x: NaN, y: 0, a: 0, n: 0 }); check(F.falls.length === 1 && !F.falls[0].done, 'another player\'s tree'); F.reset();
+    } finally { FELL.on = false; F.reset(); }
+    await collectDrops(game);
   });
   await test('picar: una roca con el pico da piedra', async () => {
     const o = findKind(game, ['rock'], p().x, p().y); check(o, 'no hay rocas cerca');
@@ -18418,6 +18443,7 @@ async function guestTests(game) {
 
 let TALK_AUTO = null;
 export async function runTests(game) {
+  FELL.on = false;   // (a tree felled leaves its things at once here; its own test turns the fall on)
   addEventListener('error', e => errors.push(e.message));
   const err = console.error.bind(console); console.error = (...a) => { errors.push(a.map(x => x?.stack || String(x)).join(' ').slice(0, 300)); err(...a); };
   addEventListener('unhandledrejection', e => errors.push(`rechazo: ${e.reason?.message || e.reason}`));

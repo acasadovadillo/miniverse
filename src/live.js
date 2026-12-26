@@ -743,6 +743,7 @@ export class Live {
       // Arrows: everyone sees them fly and the one that is gone stops being seen (if it hits someone, to: whom). One stuck
       // from the other player is asked of them in order to pick it up (arrowtake: see archery.js)
       case 'arrow': g.archery.ghost(m, conn); break;
+      case 'fell': if (this.joined) g.felling?.heard(m); break;   // (a tree another player brings down: felling.js)
       case 'gunshot': if (this.joined) g.firearms?.heard(m, peer); break;   // (another player's shot, heard: firearms.js)
       // (a fault in someone else's game: the server's world prints it in its terminal, one per minute and player)
       case 'fault': if (Profile.server && typeof m.text === 'string' && g.time - (peer.faultAt ?? -99) >= 60) { peer.faultAt = g.time; this.say?.(`Fallo en el juego de ${peer.name}: ${m.text.slice(0, 240)}`, 'sys'); } break;

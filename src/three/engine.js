@@ -29,6 +29,7 @@ import { apagada } from '../opciones.js';
 import { Audio } from '../audio.js';
 import { PAL } from '../arte.js';
 import { World3D } from './world3d.js';
+import { FellingView } from './felling3d.js';
 import { safeCompileAsync } from './safecompile.js';
 import { Actors, toolModel, swingArm, pullBow, wearLook, gunParts } from './actors.js';
 import { eyeStroke } from './toolpose3d.js';
@@ -1295,6 +1296,7 @@ export class View3D {
       this.terrain.world = scene.padK ? scene : null;   // (the ground, flat next to what is built)
       this.terrain.update(scene.gen, target.x, target.z, snap && !fill ? 1e9 : 8, fill);
       this.world.update(game, scene, target, dt, snap, fill);
+      (this.fellingView ||= new FellingView(this)).frame(game, scene, dt);
     } else this.cave.update(game, dt);
     // (how long the actors take, averaged every half second: for F3 and the bench)
     { const t0 = performance.now(); this.actors.update(game, scene, sdt, t); const ms = performance.now() - t0; this.actorsAcc = (this.actorsAcc || 0) + ms; this.actorsN = (this.actorsN || 0) + 1; this.actorsT = (this.actorsT || 0) + dt; if (this.actorsT >= 0.5) { this.actorsMs = this.actorsAcc / this.actorsN; this.actorsAcc = this.actorsN = this.actorsT = 0; } }

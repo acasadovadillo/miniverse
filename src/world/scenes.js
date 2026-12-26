@@ -21,6 +21,7 @@ import { extraTiles, LONG, BED_BACK, HEARTH_BACK, GLOW, LIGHT, front, SIDE, rugR
 import { feedModel, compostModel } from '../soil.js';
 import { scarecrowModel } from '../pests.js';
 import { troughModel, tubModel } from '../troughs.js';
+import { FELL_TREES, CUT_H } from '../felling.js';
 import { solidsOf, hull, placeBoxes, bounds, aabb, sat, hitsCircle, distTo, obb, dirOf, sideOf, SOLIDS, CANOPY } from './fit.js';
 import { SHELTER } from '../coachstop.js';
 import { BARROW, BULKY, barrowKey, randomId, CART, cartKey } from '../carry-items.js';
@@ -234,6 +235,21 @@ function makeUpper(W) {
   return up;
 }
 const EMPTY_CONTENT = Object.freeze({ objects: [], colliders: [], tilled: [], flats: [], floors: [], lights: [], solids: [] });
+
+// The stump of a tree felled (felling.js): what its chunk keeps of it, as an object of the world (the same one while it stands)
+const STUMPS = new Map();
+export const stumpKey = o => `${+o.x.toFixed(2)},${+o.y.toFixed(2)},${o.kind}${o.age !== undefined ? ',' + o.age.toFixed(2) : ''}`;
+function stumpOf(k, a) {
+  let o = STUMPS.get(k);
+  if (o === undefined) {
+    const [x, y, kind, age] = k.split(','), of = { kind, x: +x, y: +y };
+    if (age !== undefined) of.age = +age;
+    o = Number.isFinite(of.x) && Number.isFinite(of.y) && FELL_TREES.has(kind) && (age === undefined || of.age > 0) ? { kind: 'stump', of, x: of.x, y: of.y, a: Number.isFinite(a) ? a : 0, key: 'stump:' + k, col: { x: of.x, y: of.y, r: 0.24, top: CUT_H } } : null;
+    if (STUMPS.size > 2000) STUMPS.clear();
+    STUMPS.set(k, o);
+  }
+  return o;
+}
 
 // Is this collider in the way of what is put at the centre of tile (x, y), with this margin? The low part of a fence or of a
 // gate goes in its tile, and reaches the edge at most (the gate's posts go right there): it is only checked up close
@@ -994,6 +1010,8 @@ export class Overworld {
       objects.push(o);
       if (o.col) colliders.push(o.col);
     }
+    // (what is left of the trees felled: felling.js. 'x,y,kind[,age]' → the way it was cut from)
+    if (d?.stumps) for (const k of Object.keys(d.stumps)) { const o = stumpOf(k, d.stumps[k]); if (o) { objects.push(o); colliders.push(o.col); } }
     if (d?.tilled) for (const t of Object.keys(d.tilled)) tilled.push(t.split(',').map(Number));
     const out = { objects, colliders, flats, floors, lights, solids: [], roofMemo: new Map() };
     const n0 = colliders.length;
@@ -1306,6 +1324,7 @@ export class Overworld {
 
   // Removes a gathered object
   remove(o) {
+    if (o.kind === 'stump') { const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK), d = this.delta(cx, cy, true); if (d.stumps) delete d.stumps[o.key.slice(6)]; this.touch(cx, cy); return; }
     if (o.planted) return o.planted.remove(o);   // trees planted by the player
     const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK);
     this.delta(cx, cy, true).removed[o.key] = this.clock;
