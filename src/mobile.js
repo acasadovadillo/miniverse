@@ -144,12 +144,13 @@ const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physO
 const TAP = new Set(['KeyT']);
 // [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
 // iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
-// (the gun's aim, crosshair.js, and the car's radio), under them the use button. #tcol shares its height out: the
+// (the gun's aim, crosshair.js, and the car's radio). Top to bottom: remove, action and use, which show only when they do
+// something (touchContext), then the tools, crouch and jump, always there and so always in the same place. #tcol shares its height out: the
 // buttons are pills up to TK_H px high that grow thinner when more of them show (a gun in the hands), the use button
 // one more of them, the same size (the user, 2026-12-25: «all the buttons on the right the same size»), and the hidden
 // ones (seated, building, a talk) take no room
 const MAIN = [
-  ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], ['Space', '⤒', 'touch.jump'],
+  ['KeyX', 'X', 'touch.x'], ['KeyE', 'E', 'touch.e'], 'use', ['Tab', '◎', 'touch.f'], ['ShiftLeft', '⤓', 'touch.shift'], ['Space', '⤒', 'touch.jump'],
 ];
 const TK_H = 40;   // (the width: the minimap's, --mm, the user 2026-12-26: «as wide as the minimap»; routemark.js keeps the route's mark clear of it)
 // the bottom row, ROW_X px right of the safe left edge (past the joystick), ROW_STEP apart (the old pause button last),
@@ -162,6 +163,27 @@ const DRAWER = [
   ['KeyH', '⤴', 'touch.h'], ['KeyZ', '👥', 'touch.tab'], ['KeyU', '📐', 'touch.u'], ['KeyK', '🦵', 'touch.kick'], ['KeyY', '✋', 'touch.y'],
 ];
 const label = k => { const v = t(k); return v === k ? '' : v; };
+// What the column shows (the user, 2026-12-26: «jump, crouch and the tool wheel always; action, remove and use only as what
+// I come near to, and what I hold, lets me»): game.js render says, each frame, whether E, X and the use button do something
+// here. One that does shows at once; one that stops doing it goes CTX_LINGER ms later (a glance away does not take it from
+// under the finger), and never while it is pressed
+const CTX_LINGER = 900, ctxUntil = { E: 0, X: 0, use: 0 };
+let ctxEls = null;
+export function touchContext(e, x, use) {
+  if (!ctxEls) {
+    const c = document.getElementById('tcol');
+    if (!c) return;
+    ctxEls = { E: c.querySelector("[data-key='KeyE']"), X: c.querySelector("[data-key='KeyX']"), use: c.querySelector("[data-k='use']") };
+  }
+  const T = performance.now();
+  for (const [k, on] of [['E', e], ['X', x], ['use', use]]) {
+    const b = ctxEls[k];
+    if (!b) continue;
+    if (on || b.classList.contains('on')) ctxUntil[k] = T + CTX_LINGER;
+    const off = T >= ctxUntil[k];
+    if (off !== b.classList.contains('ctx-off')) b.classList.toggle('ctx-off', off);
+  }
+}
 function initKeys(box) {
   // (the old buttons that now are keys go; «use» and the pause stay as they were)
   box.querySelectorAll('[data-k]').forEach(b => { if (b.dataset.k !== 'use' && b.dataset.k !== 'pause') b.remove(); });
@@ -179,6 +201,7 @@ function initKeys(box) {
   #touch #tcol .tk > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol .tk small { margin: 0; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #touch #tcol [data-k='use'] { flex: 0 1 ${TK_H}px; width: 100%; height: auto; min-height: 0; max-height: ${TK_H}px; overflow: hidden; border-radius: 12px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 16px; line-height: 1; }
+  #touch #tcol .ctx-off { display: none !important; }   /* (E, X and use with nothing to do: touchContext) */
   #touch #tcol [data-k='use'] > span { flex: none; width: 18px; text-align: center; }
   #touch #tcol [data-k='use'] small { margin: 0; font: 600 10.5px var(--font-ui, sans-serif); opacity: .85; white-space: nowrap; }
   /* (the drawer behind the dots: six columns of 54 x 50 over the row, scrolled if a short window cannot hold it) */
@@ -207,13 +230,16 @@ function initKeys(box) {
     b.insertAdjacentHTML('beforeend', `<small>${label('touch.radio')}</small>`);
     col.append(b);
   }
-  for (const [code, glyph, lk] of MAIN) {
-    const b = mk(code, glyph, lk, 'tk');
+  for (const m of MAIN) {
+    if (m === 'use') {   // (the old use button, index.html: a pill like the others, the same size)
+      const use = box.querySelector("[data-k='use']");
+      if (use) { use.innerHTML = `<span>${use.textContent.trim() || '⚒'}</span><small>${label('gui.touch.use')}</small>`; col.append(use); }
+      continue;
+    }
+    const [code, glyph, lk] = m, b = mk(code, glyph, lk, 'tk');
     b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`);
     col.append(b);
   }
-  const use = box.querySelector("[data-k='use']");
-  if (use) { use.innerHTML = `<span>${use.textContent.trim() || '⚒'}</span><small>${label('gui.touch.use')}</small>`; col.append(use); }   // (a pill like the others, the same size)
   ROW.forEach(([code, glyph, lk], i) => { const b = mk(code, glyph, lk, 'tr'); b.style.left = `calc(${ROW_X + i * ROW_STEP}px + env(safe-area-inset-left, 0px))`; box.append(b); });
   const drawer = document.createElement('div'); drawer.id = 'tdrawer'; drawer.hidden = true;
   for (const [code, glyph, lk] of DRAWER) { const b = mk(code, glyph, lk, 'td'); b.dataset.tap = '1'; b.insertAdjacentHTML('beforeend', `<small>${label(lk)}</small>`); drawer.append(b); }

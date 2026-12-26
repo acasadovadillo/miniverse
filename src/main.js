@@ -25,7 +25,7 @@ import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
 import { FloorPlan } from './ui/floorplan.js';
 import { reportFault } from './faults.js';
-import { waitLandscape, initJoystick } from './mobile.js';
+import { waitLandscape, initJoystick, touchContext } from './mobile.js';
 import { initGamepad } from './gamepad.js';
 import { GList } from './ui/glist.js';
 import { Gestures } from './ui/gestures.js';
@@ -190,6 +190,7 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   addEventListener('blur', () => showPlayers(false));
   game.run();
   initJoystick(() => document.body.classList.contains('playing'), () => !!game.vehicles?.seat);   // (touch screens only: #touch shows with pointer: coarse)
+  if (document.body.classList.contains('mobile')) game.touchCtx = touchContext;   // (a phone: E, X and use as they apply, game.js render)
   initGamepad(game);   // (?mando: a controller, src/gamepad.js)
   if (login) menus.boot();
 

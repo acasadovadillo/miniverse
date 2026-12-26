@@ -1948,9 +1948,9 @@ export class Game {
     const p = this.player, m = this.mouse;
     // Lo apuntado con el cursor lleva un borde amarillo, y la opción sale a su lado. (Aislado: si falla lo que dice
     // una cosa apuntada, esa cosa no se usa, pero el mundo se sigue dibujando)
-    let near = null;
+    let near = null, near0 = null;
     try {
-      near = this.nearest();
+      near = near0 = this.nearest();
       this.highlight = this.build.on ? this.build.pickHighlight() : (near && m?.in && !p.pose && !p.aboard ? this.aimed() : null) || this.wreck.outline() || this.wear.outline();   // (swimming too: finds on the bed, water)
       if (p?.swim && this.highlight && this.highlight.kind !== 'sys' && !this.build.on) this.highlight = null;   // (a swimmer uses only those: nearest)
     } catch (e) { reportFault(e, 'apuntar'); near = null; this.highlight = null; }
@@ -1990,6 +1990,16 @@ export class Game {
     if (hk) hint = hk.text;
     hud.hint(hint, hk ? hk.key : undefined, hk?.key2, hk?.text2, hk?.key3, hk?.text3);   // (and a second key with its own words: the bait, fishing.js; a third: a passenger's G)
     if (hk?.all) hint = hk.all;
+    // (a phone: E, X and the use button show only when they do something here, mobile.js touchContext; the user, 2026-12-26:
+    // «E, X and use do not have to be there always». E: what is near (before the rows leave out a ride's «Get off»), a catch
+    // card, or seated, riding or rowing, where E gets you out; X: what is near says what it does; use: a row or the hint says
+    // what a click does, unless it only says what you hold cannot take what you point at)
+    if (this.touchCtx && p) {
+      const R = this.prompts.rows, has = k => R.some(r => r.key === k) || (hk && (hk.key === k || hk.key2 === k || hk.key3 === k));
+      const seated = !!(p.aboard || p.mount || this.vehicles?.seat), card = !!this.fishing.card;
+      const click = R.some(r => r.key === 'mouse:l') || (!!hint && (!hk || !hk.key || hk.key === 'mouse:l' || hk.key2 === 'mouse:l' || hk.key3 === 'mouse:l') && !(this.smartHud?.negative?.(this) && hint === this.gather.hint()));
+      this.touchCtx(!!near0 || card || seated || has('E'), !!near0?.alt || card || has('X'), click);
+    }
     try { this.wheel?.frame(); } catch (e) { reportFault(e, 'ToolWheel.frame'); }   // (the tool wheel: src/ui/wheel.js)
     try { this.quick?.frame(); } catch (e) { reportFault(e, 'QuickPlaces.frame'); }   // (the places near: src/ui/quickplaces.js)
     try { this.smartHud?.frame(hint); } catch (e) { reportFault(e, 'SmartHud.frame'); }   // (the minimal interface, unless the full one was chosen: src/ui/smarthud.js)
