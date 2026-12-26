@@ -1,5 +1,5 @@
-// Generador del mundo: a partir de una semilla decide el bioma, el suelo y la naturaleza de cualquier casilla.
-// Todo es determinista: la misma semilla y la misma casilla dan siempre lo mismo.
+// World generator: from a seed it decides the biome, the ground and the nature of any tile.
+// Everything is deterministic: the same seed and the same tile always give the same thing.
 import { mk, ihash, vnoise, rgbOf } from '../util.js';
 import * as village from './village.js';
 import { B, BIOMES, climate, classify, biomeAt, wetness, depthOfWet, heightOf, reliefOf, deepOf, shoreOf, WATER_Y, treeAt, shrubsAt, lookSeason } from './biomes.js';
@@ -7,25 +7,25 @@ import { wrapNoise, wrapIndex } from './planet.js';
 import { keptLand } from './keptland.js';
 
 export const CHUNK = 16;
-// Solo hay un mundo, el mismo para todas las partidas: esta es su semilla
+// There is only one world, the same for all saved games: this is its seed
 // (20261030 was the world before the Earth)
 export const WORLD_SEED = 20261216;
-export const RES = 4;   // muestras de clima por casilla (el clima cambia despacio: no hace falta calcularlo por píxel)
+export const RES = 4;   // climate samples per tile (the climate changes slowly: there is no need to compute it per pixel)
 const ROOF = '#c95a3c', PATH = '#c99e66', POND = '#3f8fd0';
 const PATCH = wrapNoise(0.45), THICK = wrapNoise(0.05), PINE_MIX = wrapNoise(0.04);
 // (the patches of the ground's tones at a point, as a chunk's field has them: for the far pictures of the maps, satpixels.js farPixels)
 export const patchAt = (x, y, seed) => PATCH(x, y, seed);
-// (los trozos se cuentan siempre dentro del planeta: el de la otra punta de la costura es el mismo)
+// (the chunks are always counted within the planet: the one at the other end of the seam is the same)
 const own = cx => wrapIndex(cx, CHUNK);
 // The seed of what grows on a tile: this world's, or that of before the Earth where the game keeps the land of then (keptland.js)
 const seedAt = (tx, ty, seed) => { const K = keptLand(); return K && K.own(tx, ty) ? K.seed : seed; };
 
-// Cuánta hierba hay en cada bioma (la parte de sus casillas que la tienen) y a los cuántos días de segarla (o de que se
-// la coman los animales que pastan: ranch.js y wildlife.js) vuelve a salir
+// How much grass there is in each biome (the share of its tiles that have it) and after how many days of mowing it (or
+// of the grazing animals eating it: ranch.js and wildlife.js) it grows back
 const GRASS_DENSITY = { [B.MEADOW]: 0.95, [B.FOREST]: 0.78, [B.PINES]: 0.6, [B.SWAMP]: 0.5 };
 export const GRASS_REGROW = 7;
-// Las flores silvestres que se cogen (objetos de la naturaleza, en manchas por la pradera y algo por el bosque). Salen
-// todas en primavera, casi todas en verano, menos en otoño y ninguna en invierno
+// The wild flowers that are picked (nature objects, in patches across the meadow and some in the forest). They all
+// come out in spring, almost all in summer, fewer in autumn and none in winter
 export const FLOWER_KINDS = new Set(['margarita', 'diente_leon']);
 export const flowerShows = (o, season) => ihash(Math.floor(o.x), Math.floor(o.y), 77) < [1, 0.85, 0.4, 0][season];
 
@@ -38,7 +38,7 @@ export class WorldGen {
   constructor(seed) {
     this.seed = seed | 0;
     this.cache = new Map();
-    this.biomes = new Map();   // "cx,cy" → los biomas de medias casillas de un trozo ya calculados (255: aún no)
+    this.biomes = new Map();   // "cx,cy" → the half-tile biomes of a chunk already computed (255: not yet)
     this.fields = new Map();   // "cx,cy" → field(cx, cy)
     this.season = 0;   // the year as the land is painted, the same for all of it: the season and the snow's line (earth.js yearCode); at a place, lookSeason
     this.here = 0;     // the season as it looks where the player is (time.js), 0 to 3: the plants round them, the sounds
@@ -48,27 +48,27 @@ export class WorldGen {
   // The roads of the world being played (explore.js; in the workers, what it tells them), or null: nothing grows on them
   setRoads(r) { this.roads = r; this.roadsV++; this.cache.clear(); this.satTrees?.clear(); }
 
-  // El bioma de un punto. Los puntos a medias casillas (los centros y las esquinas, que son los que piden el
-  // mundo, el suelo y el mapa) se recuerdan por trozo: el clima cuesta y se pregunta mucho
+  // The biome of a point. The points at half tiles (the centres and the corners, which are the ones the
+  // world, the ground and the map ask for) are remembered per chunk: the climate is costly and asked for a lot
   biomeAt(x, y) {
     const hx = x * 2, hy = y * 2;
     if (hx !== (hx | 0) || hy !== (hy | 0)) return biomeAt(x, y, this.seed);
     const cx = own(Math.floor(x / CHUNK)), cy = Math.floor(y / CHUNK), k = `${cx},${cy}`;
     let grid = this.biomes.get(k);
     if (!grid) { grid = new Uint8Array(CHUNK * CHUNK * 4).fill(255); this.biomes.set(k, grid); if (this.biomes.size > 3000) this.biomes.delete(this.biomes.keys().next().value); }
-    const li = (hy - cy * CHUNK * 2) * CHUNK * 2 + (((hx % (CHUNK * 2)) + CHUNK * 2) % (CHUNK * 2));   // (la media casilla dentro del trozo)
+    const li = (hy - cy * CHUNK * 2) * CHUNK * 2 + (((hx % (CHUNK * 2)) + CHUNK * 2) % (CHUNK * 2));   // (the half tile within the chunk)
     let b = grid[li];
     if (b === 255) grid[li] = b = biomeAt(x, y, this.seed);
     return b;
   }
-  // Lo que se hunde el suelo por el agua en (x, y), seguido (0 en tierra): ver wetness
+  // How far the ground sinks because of the water at (x, y), continuous (0 on land): see wetness
   depthAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}); return depthOfWet(wetness(c), c, x, y, this.seed); }
-  // La altura del suelo en (x, y) sin lo construido: hundido por el agua o, en tierra, el relieve (ver reliefOf)
+  // The ground height at (x, y) without what is built: sunk by the water or, on land, the relief (see reliefOf)
   groundAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return heightOf(c, u, x, y, this.seed); }
   // The same, but the top of the water where there is some (its level, not its bed): what is built over it stands on that
   topAt(x, y) { const c = climate(x, y, this.seed, this.tmpC ||= {}), u = wetness(c); return u > 0 ? c.W : reliefOf(c, u, x, y, this.seed); }
-  // Apuntar biomas ya calculados en otro hilo (ground.js: blockHeights): las esquinas (m por lado desde
-  // (x0 - 1, z0 - 1)) y los centros (BLOCK por lado desde el bloque)
+  // Noting biomes already computed in another thread (ground.js: blockHeights): the corners (m per side from
+  // (x0 - 1, z0 - 1)) and the centres (BLOCK per side from the block)
   seedBiomes(x0, z0, corners, m, centers, w) {
     const put = (x, y, b) => {
       const cx = own(Math.floor(x / CHUNK)), cy = Math.floor(y / CHUNK), k = `${cx},${cy}`;
@@ -79,9 +79,10 @@ export class WorldGen {
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) put(x0 - 1 + i, z0 - 1 + j, corners[j * m + i]);
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) put(x0 + i + 0.5, z0 + j + 0.5, centers[j * w + i]);
   }
-  // La hierba de una casilla, como la de Minecraft: cada casilla de pradera, bosque, pinar o pantano la tiene o no (en
-  // manchas), y la que la tiene la llena entera. Da su altura (0 si no hay). En invierno queda menos. Se siega con la
-  // guadaña y vuelve a salir a los GRASS_REGROW días (scenes.js, grassAt y mow); lo dibuja nature3d.js (buildGround)
+  // A tile's grass, like Minecraft's: each tile of meadow, forest, pine wood or swamp has it or not (in
+  // patches), and the one that has it is filled entirely. It gives its height (0 if there is none). In winter there is
+  // less. It is mown with the scythe and grows back after GRASS_REGROW days (scenes.js, grassAt and mow); nature3d.js
+  // draws it (buildGround)
   grassAt(tx, ty) {
     const d = GRASS_DENSITY[this.biomeAt(tx + 0.5, ty + 0.5)];
     if (!d) return 0;
@@ -95,8 +96,8 @@ export class WorldGen {
     return bx + CHUNK > V.x0 && bx < V.x1 && by + CHUNK > V.y0 && by < V.y1;
   }
 
-  // Bioma de un trozo en una rejilla de cuartos de casilla. El clima cambia despacio: se calcula una vez
-  // por casilla y se interpola, y con eso se decide el bioma de cada muestra.
+  // Biome of a chunk on a grid of quarter tiles. The climate changes slowly: it is computed once
+  // per tile and interpolated, and with that the biome of each sample is decided.
   field(cx, cy) {
     cx = own(cx);
     const fk = `${cx},${cy}`, had = this.fields.get(fk);
@@ -116,7 +117,7 @@ export class WorldGen {
       }
     }
     const n = CHUNK * RES + 1, biome = new Uint8Array(n * n), patch = new Float32Array(n * n), v = new Float32Array(K.length);
-    const wet = new Float32Array(n * n), shore = new Uint8Array(n * n), cw = {};   // (el agua, seguida, y la clase de orilla)
+    const wet = new Float32Array(n * n), shore = new Uint8Array(n * n), cw = {};   // (the water, continuous, and the kind of shore)
     // (the extra depth of the deep sea and the big lakes, deepOf, for the bed paint; with lake 1 where it is a lake's. Both
     // null in a chunk with nothing deep, which is nearly all of them)
     // gravel: how much of the ground is a river's gravel bed, or null where there is none
@@ -128,8 +129,8 @@ export class WorldGen {
           const a = coarse[q], p00 = a[b], p10 = a[b + 1], p01 = a[b + nc], p11 = a[b + nc + 1];
           v[q] = p00 + (p10 - p00) * u + (p01 - p00) * w + (p00 - p10 - p01 + p11) * u * w;
         }
-        // El ruido va ligado a la posición en el mundo, así coincide en el borde entre dos trozos. El borde de cada
-        // bioma se mueve con él (a manchas, no a muestras sueltas: un tramado se vería como un laberinto de casillas)
+        // The noise is tied to the position in the world, so it matches at the edge between two chunks. The edge of
+        // each biome moves with it (in patches, not loose samples: a dithering would look like a maze of tiles)
         const gk = cx * CHUNK * RES + k, gj = cy * CHUNK * RES + j;
         patch[i] = PATCH(gk / RES, gj / RES, s);
         if (K0) { const k = K0.weight(gk / RES, gj / RES); if (k > 0) patch[i] += (PATCH(gk / RES, gj / RES, K0.seed) - patch[i]) * k; }
@@ -217,20 +218,20 @@ export class WorldGen {
     return finds.length ? { finds } : NO_SEABED;
   }
 
-  // Árboles, arbustos y rocas de un trozo. Cada objeto lleva su tipo (kind), una clave única,
-  // y su colisión (col); así el mundo puede quitarlos y volver a ponerlos.
-  // Todo va en el centro de su casilla (tx + 0.5, ty + 0.5) y hay como mucho un objeto por casilla,
-  // como en Minecraft: así el jugador puede construir casilla a casilla alrededor de lo que hay,
-  // y cada casilla está libre u ocupada del todo, nunca a medias.
-  // keep: guardarlo en la caché (false: solo se mira, como la sombra de contacto, que pide muchos trozos una vez)
+  // Trees, bushes and rocks of a chunk. Each object carries its type (kind), a unique key,
+  // and its collision (col); so the world can remove them and put them back.
+  // Everything goes at the centre of its tile (tx + 0.5, ty + 0.5) and there is at most one object per tile,
+  // as in Minecraft: so the player can build tile by tile around what is there,
+  // and each tile is free or fully occupied, never half.
+  // keep: keep it in the cache (false: it is only looked at, like the contact shadow, which asks for many chunks once)
   content(cx, cy, keep = true) {
     cx = own(cx);
     const key = `${cx},${cy}`, hit = this.cache.get(key);
-    // (al acertar, la clave pasa al final: la caché echa lo que menos se ha usado, no lo primero que entró)
+    // (on a hit, the key goes to the end: the cache evicts the least used, not the first that came in)
     if (hit) { if (keep) { this.cache.delete(key); this.cache.set(key, hit); } return hit; }
     const s = this.seed;
     const objects = [];
-    const taken = new Set();   // casillas ya ocupadas ("tx,ty"): la primera que llega se la queda
+    const taken = new Set();   // tiles already occupied ("tx,ty"): the first that arrives keeps it
     // (a road: nothing grows on it, nor anything big by its sides. What would have been there keeps its tile: the rest is as without it)
     const road = this.roads?.mask(cx, cy) || null;
     const add = (kind, tx, ty, r) => {
@@ -238,23 +239,24 @@ export class WorldGen {
       if (taken.has(t)) return;
       taken.add(t);
       if (road && road[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] & (FLOWER_KINDS.has(kind) ? 1 : 2)) return;
-      const x = tx + 0.5, y = ty + 0.5;   // centro de la casilla
+      const x = tx + 0.5, y = ty + 0.5;   // centre of the tile
       const o = { kind, x, y, key: `${x.toFixed(2)},${y.toFixed(2)}` };
       if (r) o.col = { x, y, r };
-      // (las rocas tienen altura, top: se sube uno encima andando, y la colisión del suelo no las cuenta; ver entities.js)
+      // (the rocks have a height, top: one climbs on top walking, and the ground collision does not count them; see
+      // entities.js)
       if (r && (kind === 'rock' || kind === 'boulder' || kind === 'snowBoulder')) o.col.top = kind === 'rock' ? 0.3 : 0.85;
       if (r && kind === 'bush') o.col.shrub = true;   // (a shrub, not a trunk: the camera keeps less room from it, three/engine.js CAM_ROOM)
       if (FLOWER_KINDS.has(kind)) o.flower = true;
       objects.push(o);
     };
-    // (las cuestas donde el suelo es roca: ahí no crecen arbustos ni flores. Con el relieve sin allanar, que es el que se
-    // sabe aquí; sl: lo que sube por metro, con roca desde unos 0,6 (ver terrain.js y grassKeep en ground.js))
+    // (the slopes where the ground is rock: no bushes or flowers grow there. With the unlevelled relief, which is the one
+    // known here; sl: the rise per metre, with rock from about 0.6 (see terrain.js and grassKeep in ground.js))
     const steep = (x, y, sl) => !village.inBounds(x, y) && Math.hypot(this.groundAt(x + 0.5, y) - this.groundAt(x - 0.5, y), this.groundAt(x, y + 0.5) - this.groundAt(x, y - 0.5)) > sl;
-    // Los arbustos del jardín del pueblo: como los demás, se siegan (y lo segado no vuelve)
+    // The bushes of the village garden: like the others, they are mown (and what is mown does not come back)
     for (const [tx, ty] of village.gardenBushes()) if (Math.floor(tx / CHUNK) === cx && Math.floor(ty / CHUNK) === cy) add('bush', tx, ty, 0.45);
 
-    // Plantas grandes: como mucho una por celda de 2×2 casillas. El azar elige cuál de las cuatro
-    // casillas de la celda ocupa (la misma que antes caía el punto suelto, pero ahora centrada).
+    // Big plants: at most one per cell of 2×2 tiles. Chance chooses which of the four
+    // tiles of the cell it takes (the same one where the loose point used to fall, but now centred).
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty += 2) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx += 2) {
         const s = seedAt(tx, ty, this.seed);
@@ -263,7 +265,7 @@ export class WorldGen {
         if (village.keepClear(x, y)) continue;
         const b = this.biomeAt(x, y), roll = ihash(tx, ty, s + 52) / village.clearing(x, y);
         { const k = treeAt(tx, ty, b, s); if (k !== undefined) { if (k) k[0] === '=' ? add(k.slice(1), tx, ty, 0.35) : add(k, px, py, 0.35); continue; } }   // (earth.js; = in its row)
-        const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // claros dentro de los bosques
+        const thick = 0.6 + THICK(x, y, s + 9) * 0.6;   // clearings inside the forests
         const pineMix = PINE_MIX(x, y, s + 60) > 0.58;
         if (b === B.MEADOW && roll < 0.06) add(ihash(tx, ty, s + 53) < 0.06 ? 'fruit' : pineMix ? 'pine' : 'oak', px, py, 0.35);
         else if (b === B.FOREST && roll < 0.55 * thick) add(pineMix ? 'pine' : ihash(tx, ty, s + 53) < 0.03 ? 'fruit' : 'oak', px, py, 0.35);
@@ -271,13 +273,13 @@ export class WorldGen {
         else if (b === B.SNOW && roll < 0.28 * thick) add('snowPine', px, py, 0.35);
         else if (b === B.SWAMP && roll < 0.22) add('swampTree', px, py, 0.4);
         else if (b === B.DESERT && roll < 0.07) add('cactus', px, py, 0.3);
-        else if (b === B.BEACH && roll < 0.05 && climate(x, y, s).T > 0.45) add('palm', px, py, 0.3);   // palmeras solo en playas cálidas
+        else if (b === B.BEACH && roll < 0.05 && climate(x, y, s).T > 0.45) add('palm', px, py, 0.3);   // palms only on warm beaches
         else if (b === B.ROCKY && roll < 0.14) add('boulder', px, py, 0.7);
         else if (b === B.ROCKY && roll < 0.2) add('pine', px, py, 0.35);
       }
     }
-    // Arbustos, matojos y rocas sueltas, solo en casillas que han quedado libres
-    const mixed = !!keptLand(), few = shrubsAt(cx * CHUNK + 8, cy * CHUNK + 8, s);   // (cuántas: ver también earth.js)
+    // Bushes, scrub and loose rocks, only on tiles that are left free
+    const mixed = !!keptLand(), few = shrubsAt(cx * CHUNK + 8, cy * CHUNK + 8, s);   // (how many: see also earth.js)
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty++) {
       for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx++) {
         const s = seedAt(tx, ty, this.seed), r = ihash(tx, ty, s + 70);
@@ -285,18 +287,18 @@ export class WorldGen {
         const x = tx + 0.5, y = ty + 0.5;
         if (village.keepClear(x, y) || (village.clearing(x, y) < 0.3 && r > 0.006)) continue;
         const b = this.biomeAt(x, y);
-        if (BIOMES[b].water || b === B.ICE) continue;   // (sobre el agua y el hielo no crece nada)
+        if (BIOMES[b].water || b === B.ICE) continue;   // (nothing grows on the water and the ice)
         if (b === B.DESERT) { add('deadBush', tx, ty, 0); continue; }
         if (b === B.SNOW) { if (r < 0.006) add('snowBoulder', tx, ty, 0.6); continue; }
         if (r < 0.005 || b === B.ROCKY || b === B.BEACH) {
-          const i = Math.floor(ihash(tx, ty, s + 71) * 4);   // cuatro tamaños de roca
+          const i = Math.floor(ihash(tx, ty, s + 71) * 4);   // four sizes of rock
           add('rock', tx, ty, 0.25 + i * 0.05);
         } else if (!steep(x, y, 0.62)) {
           add('bush', tx, ty, 0.45);
         }
       }
     }
-    // Flores, en manchas, en las casillas que siguen libres (también en la hierba del pueblo)
+    // Flowers, in patches, on the tiles still free (also in the village grass)
     for (let ty = cy * CHUNK; ty < (cy + 1) * CHUNK; ty++) for (let tx = cx * CHUNK; tx < (cx + 1) * CHUNK; tx++) {
       const s = seedAt(tx, ty, this.seed);
       if (taken.has(`${tx},${ty}`) || vnoise(tx * 0.21, ty * 0.21, s + 7) < 0.64) continue;
@@ -311,7 +313,7 @@ export class WorldGen {
     return out;
   }
 
-  // Miniatura del trozo para el mapa: un píxel por casilla
+  // Thumbnail of the chunk for the map: one pixel per tile
   thumbnail(cx, cy) {
     cx = own(cx);
     const c = mk(CHUNK, CHUNK), g = c.getContext('2d'), img = g.createImageData(CHUNK, CHUNK);

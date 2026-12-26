@@ -1,7 +1,7 @@
-// Pueblo Brotes: la zona hecha a mano donde empieza la partida. Es igual en todos los mundos.
-// Todo va en la cuadrícula: las casas y la taberna están hechas de piezas de construcción (muros, ventanas, puerta,
-// tejado, hogar), la valla del jardín son piezas de valla, y los árboles, arbustos, farola, buzón,
-// cartel, tablón, vitrina y puestos ocupan casillas enteras.
+// Pueblo Brotes: the hand-made area where the game starts. It is the same in all worlds.
+// Everything is on the grid: the houses and the tavern are made of building pieces (walls, windows, door,
+// roof, hearth), the garden fence is fence pieces, and the trees, bushes, street lamp, mailbox,
+// sign, board, display case and stalls take whole tiles.
 import { INN } from './inn.js';
 import { UNDER } from './storey.js';
 import { clamp } from '../util.js';
@@ -11,10 +11,10 @@ import { FLAT, FLAT_ON, flatGroundBlueprint, flatUpperBlueprint } from './flat.j
 import { CHUNK } from './gen.js';
 import { houseBlueprint, tavernBlueprint, innUpperBlueprint, bathhouseBlueprint, chapelBlueprint, lawOfficeBlueprint, clinicBlueprint, bakeryBlueprint, pharmacyBlueprint, notaryBlueprint, byChunk } from './blueprints.js';
 
-export const HOUSE = { x0: 15, y0: 7, x1: 27, y1: 17 };      // huella de tu casa (12×10 casillas)
-export const HOUSE_BIG = { x0: 13, y0: 5, x1: 29, y1: 17 };   // la casa ampliada (16×12), con la puerta en el mismo sitio
-export const HOUSE_FAMILY = { x0: 12, y0: 4, x1: 30, y1: 18 }; // la casa familiar (18×14), con sus cuartos: ocupa casi todo el jardín
-export const DOOR = { x: 21.5, y: 17.5 };                      // casilla de delante de la puerta de tu casa
+export const HOUSE = { x0: 15, y0: 7, x1: 27, y1: 17 };      // footprint of your house (12×10 tiles)
+export const HOUSE_BIG = { x0: 13, y0: 5, x1: 29, y1: 17 };   // the enlarged house (16×12), with the door in the same place
+export const HOUSE_FAMILY = { x0: 12, y0: 4, x1: 30, y1: 18 }; // the family house (18×14), with its rooms: it takes almost all the garden
+export const DOOR = { x: 21.5, y: 17.5 };                      // tile in front of the door of your house
 export const POND = { x: 31.5, y: 27, rx: 3.6, ry: 2.8 };
 export const YARD = { x0: 11, y0: 3, x1: 31, y1: 20 };
 const GATE = [20, 22];
@@ -31,17 +31,17 @@ export const HOUSES = {
 // Whose a house of the village is said to be, in the language of tr (i18n.js t: this file goes in the workers too): «Rosa and
 // Lía» for theirs, the name for the rest
 export const houseWho = (h, tr) => (h.who ? tr(h.who) : h.name);
-// Casilla de delante de la puerta de una casa de vecino (la puerta está en x0+6, en la fila de abajo)
+// Tile in front of the door of a neighbour's house (the door is at x0+6, in the bottom row)
 export const doorOf = h => ({ x: h.x0 + 6.5, y: h.y1 + 0.5 });
-// La taberna del pueblo (10×8), al oeste del camino: de Anselmo, con su barra, sus mesas y sus clientes
+// The village tavern (10×8), west of the path: Anselmo's, with its bar, its tables and its customers
 export const TAVERN = { x0: 1, y0: 32, x1: 11, y1: 40 };
 export const inTavern = (x, y, m = 0) => x > TAVERN.x0 - m && x < TAVERN.x1 + m && y > TAVERN.y0 - m && y < TAVERN.y1 + m;
 // The inn's bath house behind it (world/inn.js INN.annex: its walls on tiles x0 to x1, rows y0 to y1 - 1), in tiles
 const BATHS = { x0: INN.annex.x0, y0: INN.annex.y0, x1: INN.annex.x1 + 1, y1: INN.annex.y1 };
 const inBaths = (x, y, m = 0) => x > BATHS.x0 - m && x < BATHS.x1 + m && y > BATHS.y0 - m && y < BATHS.y1 + m;
-export const STALL = { x0: 25, y0: 23, x1: 27, y1: 24 };     // puesto de Rosa (2×1 casillas)
-export const BOARD = { x: 16.5, y: 22.5 };                     // tablón de encargos
-export const FOUNTAIN = { x: 21.5, y: 28.5 };                  // fuente (3×3 casillas)
+export const STALL = { x0: 25, y0: 23, x1: 27, y1: 24 };     // Rosa's stall (2×1 tiles)
+export const BOARD = { x: 16.5, y: 22.5 };                     // commission board
+export const FOUNTAIN = { x: 21.5, y: 28.5 };                  // fountain (3×3 tiles)
 export const DOCK = { x0: 26, y0: 30, x1: 30, y1: 31 };
 // The fuel pump (fuelpump.js), a fixed piece from day one, its front (rot 1: +x) to the filler cap of the village's 4x4 parked
 // in its bay (pumpBay: vehicles.js seed parks it there in a new world when that ground is free). Where it stands follows the
@@ -187,12 +187,12 @@ let sites = FIRST();
 export const hasBuilding = id => Number.isInteger(sites[id]);
 export const siteOf = id => (hasBuilding(id) ? SITES[id][sites[id]] : null);
 export const getVillage = () => ({ sites: { ...sites } });
-// Quien quiera enterarse de que cambia lo que hay en el pueblo (los sitios o la casa familiar): el suelo en 3D, que
-// pinta el camino, lo calcula en otro hilo y tiene que contárselo
+// Whoever wants to know that what is in the village changes (the sites or the family house): the 3D ground, which
+// paints the path, computes it in another thread and has to be told
 const listeners = new Set();
 export function onVillageChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const changed = () => { for (const fn of listeners) fn(); };
-// ¿Es ya tu casa la casa familiar? (entonces ocupa más jardín: los árboles y arbustos de ahí no están)
+// Is your house the family house yet? (then it takes more garden: the trees and bushes there are gone)
 let family = false;
 export function setFamilyHouse(on) { const was = family; family = !!on; if (was !== family) changed(); }
 export const familyHouse = () => family;
@@ -201,16 +201,16 @@ const ownLot = () => (family ? HOUSE_FAMILY : HOUSE_BIG);
 const PATH = [[21.5, 17], [21.5, 20.5], [19.3, 23.5], [19, 29], [17.5, 34], [16.5, 46], [16, 60]];
 const BASE_SPURS = [
   [[16.8, 43], [28.5, 43]],
-  [[17.0, 41], [6.5, 41]],   // (a la taberna)
+  [[17.0, 41], [6.5, 41]],   // (to the tavern)
   [[16.1, 55], [8.5, 55.2]],
 ];
 const SPURS = [], WAYS = [];
 // The village's paths as lines of points, for the minimap
 export const villagePaths = () => [PATH, ...BASE_SPURS, ...WAYS];
-// Por dónde andan los vecinos (neighbors.js): puntos del pueblo y cómo se unen. Van en línea recta de uno a otro, casi
-// siempre por el camino; fuera de él (al puesto, al estanque, al caballete de Dani) cruzan la hierba, y ahí la pala
-// tampoco cava (townDigWhy): así no se meten en un hoyo ni pasan por encima de un montón. Those of a sited building are
-// there only while it stands (setVillage)
+// Where the neighbours walk (neighbors.js): points of the village and how they join. They go in a straight line from
+// one to another, almost always along the path; off it (to the stall, to the pond, to Dani's easel) they cross the
+// grass, and there the shovel does not dig either (townDigWhy): so they do not walk into a hole nor over a heap. Those
+// of a sited building are there only while it stands (setVillage)
 const BASE_NODES = {
   plaza: [20.4, 23.8], board: [17.6, 23.4], stall: [25.6, 22.1], pond_w: [26.8, 25.8], pond_s: [30.5, 30.6],
   p29: [19, 29], p34: [17.5, 34], p37: [17.3, 37], p46: [16.6, 46], p52: [16.2, 52.2],
@@ -284,7 +284,7 @@ export const inPharmacy = (x, y, m = 0) => hasBuilding('pharmacy') && x > PHARMA
 export const inNotary = (x, y, m = 0) => hasBuilding('notary') && x > NOTARY.x0 - m && x < NOTARY.x1 + m && y > NOTARY.y0 - m && y < NOTARY.y1 + m;
 // A neighbour's house stands (Dani's only where its site was chosen)
 export const houseStands = h => !h.site || hasBuilding(h.site);
-// La plaza: lo de alrededor de Nilo, del puesto de Rosa, del tablón y de la fuente
+// The square: what is around Nilo, Rosa's stall, the board and the fountain
 export const PLAZA = { x: 21.5, y: 25.5, rx: 5.5, ry: 4.5 };
 
 function distSeg(px, py, ax, ay, bx, by) {
@@ -298,7 +298,7 @@ export function distToPath(x, y) {
   for (const [a, b] of SPURS) d = Math.min(d, distSeg(x, y, a[0], a[1], b[0], b[1]));
   return d;
 }
-// Distancia de un segmento a una casilla (0 si la cruza): de las puntas a la casilla y de sus esquinas al segmento
+// Distance from a segment to a tile (0 if it crosses it): from the ends to the tile and from its corners to the segment
 function segTile(ax, ay, bx, by, tx, ty) {
   let t0 = 0, t1 = 1;
   const dx = bx - ax, dy = by - ay;
@@ -307,7 +307,7 @@ function segTile(ax, ay, bx, by, tx, ty) {
   const box = (px, py) => Math.hypot(Math.max(tx - px, 0, px - tx - 1), Math.max(ty - py, 0, py - ty - 1));
   return Math.min(box(ax, ay), box(bx, by), distSeg(tx, ty, ax, ay, bx, by), distSeg(tx + 1, ty, ax, ay, bx, by), distSeg(tx, ty + 1, ax, ay, bx, by), distSeg(tx + 1, ty + 1, ax, ay, bx, by));
 }
-// Lo más cerca que pasa de una casilla el camino (con sus caminitos) y lo que andan los vecinos (exported: the plots for
+// The closest the path (with its little paths) and the neighbours' walks pass to a tile (exported: the plots for
 // sale, lots.js, stand by a path but never on it)
 export const pathToTile = (tx, ty) => {
   let d = Infinity;
@@ -317,14 +317,15 @@ export const pathToTile = (tx, ty) => {
   return d;
 };
 export const walkToTile = (tx, ty) => { let d = Infinity; for (const [a, b] of WALK_EDGES) if (WALK_NODES[a] && WALK_NODES[b]) d = Math.min(d, segTile(...WALK_NODES[a], ...WALK_NODES[b], tx, ty)); return d; };
-// ¿Toca la casilla una elipse (la del estanque o la de la plaza) agrandada k veces? Por su centro, esquinas y lados
+// Does the tile touch an ellipse (the pond's or the square's) enlarged k times? By its centre, corners and sides
 const tileInEllipse = (tx, ty, E, k) => { for (let j = 0; j <= 2; j++) for (let i = 0; i <= 2; i++) if (Math.hypot((tx + i / 2 - E.x) / E.rx, (ty + j / 2 - E.y) / E.ry) < k) return true; return false; };
 const inRect = (tx, ty, r, m = 0, front = m) => tx >= r.x0 - m && tx < r.x1 + m && ty >= r.y0 - m && ty < r.y1 + front;
-// Dónde no cava la pala en el pueblo y por qué ('' si se puede: scenes.js, digWhy). The answer is a key of the language
-// files (this file goes in the workers too), with '|name' when it needs one. Lo de los vecinos se respeta: sus casas y su
-// jardín (dos casillas alrededor y tres delante, por donde se entra), el camino y la plaza (con que la roce el camino, la
-// casilla es suya), lo que andan los vecinos, el estanque y el muelle, la ermita, el cuartelillo y el mercado. Tu casa y lo
-// que haya construido se miran aparte (necesitan el mundo); tu jardín, tu parcela y la hierba libre, sí
+// Where the shovel does not dig in the village and why ('' if it can: scenes.js, digWhy). The answer is a key of the
+// language files (this file goes in the workers too), with '|name' when it needs one. What is the neighbours' is respected:
+// their houses and their garden (two tiles around and three in front, where one comes in), the path and the square (if the
+// path brushes it, the tile is theirs), the neighbours' walks, the pond and the pier, the hermitage, the guard post and the
+// market. Your house and what you have built are checked apart (they need the world); your garden, your plot and the free
+// grass, yes
 export function townDigWhy(tx, ty) {
   for (const h of Object.values(HOUSES)) if (houseStands(h) && inRect(tx, ty, h)) return `why.dig.house|${h.name}`;
   if (inRect(tx, ty, TAVERN) || inRect(tx, ty, BATHS)) return 'why.dig.tavern';
@@ -343,7 +344,7 @@ export function townDigWhy(tx, ty) {
 // and of their own lot never are
 export const villageLand = (tx, ty) => inBounds(tx + 0.5, ty + 0.5) && !inPlot(tx, ty) && !!townDigWhy(tx, ty);
 const inHouse = (x, y, m = 0) => inTavern(x, y, m) || inBaths(x, y, m) || inChapel(x, y, m) || inLawOffice(x, y, m) || inClinic(x, y, m) || inBakery(x, y, m) || inPharmacy(x, y, m) || inNotary(x, y, m) || Object.values(HOUSES).some(h => houseStands(h) && x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
-// ¿Está dentro del solar de tu casa (el de la casa ampliada)? Ahí se puede construir aunque sea terreno del pueblo
+// Is it inside the lot of your house (that of the enlarged house)? One can build there even though it is village land
 // The tile is of the lot of the player's house in the village, or of its eaves (the village keeps it: wear.js)
 export const onOwnLot = (tx, ty) => { const H = ownLot(); return tx >= H.x0 - 1 && tx <= H.x1 && ty >= H.y0 - 1 && ty <= H.y1; };
 export const inOwnHouse = (x, y) => { const H = ownLot(); return x > H.x0 && x < H.x1 && y > H.y0 && y < H.y1; };
@@ -354,11 +355,11 @@ export const inBounds = (x, y) => {
   for (let i = 0; i < ANNEX.length; i++) { const r = ANNEX[i]; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; }
   return false;
 };
-// ¿Dentro de una casa del pueblo o de la taberna? (ahí se puede quitar y poner de todo)
+// Inside a village house or the tavern? (there anything can be removed and placed)
 export const inVillageHouse = (x, y) => inHouse(x, y);
 export const isGrass = (x, y) => !inBounds(x, y) || (pondDist(x, y) > 1.25 && distToPath(x, y) > 1.05 && !(x > ownLot().x0 - 0.5 && x < ownLot().x1 + 0.5 && y > ownLot().y0 - 0.5 && y < ownLot().y1 + 0.5) && !inHouse(x, y, 0.5));
 
-// ¿Debe quedar libre de árboles y rocas esta casilla?
+// Must this tile stay free of trees and rocks?
 export function keepClear(x, y) {
   if (!inBounds(x, y)) return false;
   return distToPath(x, y) < 2.4 || inYard(x, y, 1.5) || pondDist(x, y) < 1.6 || Math.hypot(x - SPAWN.x, y - SPAWN.y) < 3 ||
@@ -367,8 +368,8 @@ export function keepClear(x, y) {
     [...Object.values(LOTS), ...OLD_LOTS].some(h => x > h.x0 - 1.5 && x < h.x1 + 1.5 && y > h.y0 - 1.5 && y < h.y1 + 2.5) || OLD_WAYS.some(([a, b]) => distSeg(x, y, ...a, ...b) < 1.6) ||
     Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 2.5 || (x > 23 && x < 28 && y > 21 && y < 25);
 }
-// Claro alrededor del pueblo: 0 en el centro, 1 lejos
-// Los arbustos del jardín del pueblo (menos los que caen donde va tu casa)
+// Clearing around the village: 0 at the centre, 1 far away
+// The bushes of the village garden (except those that fall where your house goes)
 const GARDEN_BUSHES = [[17, 18], [25, 18], [12, 16], [29, 13], [27, 22], [22, 30], [13, 25]];
 export function gardenBushes() { const lot = ownLot(); return GARDEN_BUSHES.filter(([tx, ty]) => !(tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1)); }
 export const clearing = (x, y) => clamp((Math.hypot(x - CENTER.x, y - CENTER.y) - 10) / 6, 0, 1);
@@ -378,14 +379,14 @@ const lanePast = R => [...OFFICES].some(id => siteOf(id)?.ways.some(w => w.some(
 // Does the lane of a building come to its door from the east?
 const fromEast = id => { const c = siteOf(id), w = c?.ways[c.ways.length - 1]; return !!w && w.length > 2 && w[w.length - 3][0] > w[w.length - 1][0]; };
 
-// Objetos y colisiones del pueblo, más lo construido fijo (built: piezas por trozo)
+// Objects and collisions of the village, plus what is built and fixed (built: pieces per chunk)
 export function buildVillage() {
   const objects = [], colliders = [];
   const add = (x, y, extra) => objects.push({ x, y, ...extra });
-  // Piezas fijas del pueblo, por casilla (las casas de los vecinos y la valla del jardín)
+  // Fixed pieces of the village, per tile (the neighbours' houses and the garden fence)
   const fixed = { placed: {}, floor: {}, roof: {}, pos: {} };
 
-  // Árboles y arbustos del jardín, cada uno en su casilla
+  // Trees and bushes of the garden, each on its tile
   const lot = ownLot(), onLot = (tx, ty) => tx >= lot.x0 && tx < lot.x1 && ty >= lot.y0 && ty < lot.y1;
   for (const [tx, ty, kind] of [[12, 12, 'fruit'], [29, 8, 'oak']]) {
     if (onLot(tx, ty)) continue;
@@ -393,16 +394,16 @@ export function buildVillage() {
     add(x, y, { nature: kind });
     colliders.push({ x, y, r: 0.35 });
   }
-  // (los arbustos del jardín los pone el mundo, como los demás, para que se puedan segar: gen.js, gardenBushes)
+  // (the garden bushes are placed by the world, like the others, so they can be mown: gen.js, gardenBushes)
 
-  // Valla del jardín: piezas de valla en el anillo de casillas del jardín, con hueco para el camino
+  // Garden fence: fence pieces in the ring of garden tiles, with a gap for the path
   for (let x = YARD.x0; x < YARD.x1; x++) for (let y = YARD.y0; y < YARD.y1; y++) {
     const edge = x === YARD.x0 || x === YARD.x1 - 1 || y === YARD.y0 || y === YARD.y1 - 1;
     if (!edge || (y === YARD.y1 - 1 && x >= GATE[0] && x < GATE[1])) continue;
     fixed.placed[`${x},${y}`] = 'valla';
   }
 
-  // Casas de los vecinos: planos de piezas (muros de entramado, ventanas, puerta, tejado y muebles)
+  // Houses of the neighbours: plans of pieces (half-timbered walls, windows, door, roof and furniture)
   for (const [id, h] of Object.entries(HOUSES)) {
     if (!houseStands(h)) continue;
     const bp = houseBlueprint({ x0: h.x0, y0: h.y0, roof: h.roof, furnish: 'npc', beds: h.beds });
@@ -411,7 +412,7 @@ export function buildVillage() {
     for (const layer of ['placed', 'floor', 'roof']) Object.assign(fixed[layer], bp[layer]);
   }
 
-  // La taberna
+  // The tavern
   const ws = tavernBlueprint({ x0: TAVERN.x0, y0: TAVERN.y0 });
   for (const layer of ['placed', 'floor', 'roof', 'pos']) Object.assign(fixed[layer], ws[layer]);
   const bh = bathhouseBlueprint(INN.annex);   // (the inn's bath house, behind it: world/inn.js)
@@ -427,8 +428,8 @@ export function buildVillage() {
   // The windmill, its sails to the village (north), and the coach stop's shelter, its front to the street (east)
   for (const [id, raw] of [['mill', 'windmill@2'], ['coach_stop', 'coach_shelter@1']]) { const R = siteOf(id)?.rect; if (R) fixed.placed[`${R.x0 + 1},${R.y0 + 1}`] = raw; }
 
-  // Puesto de Rosa, tablón de encargos, la fuente, el mercado y el muelle (todo en casillas enteras; fx, fy: la huella de
-  // lo que ocupa más de una)
+  // Rosa's stall, commission board, the fountain, the market and the pier (all on whole tiles; fx, fy: the footprint of
+  // what takes more than one)
   add(STALL.x0, STALL.y0, { fx: [STALL.x0, STALL.x1], fy: [STALL.y0, STALL.y1], model: 'stall' });
   colliders.push({ x0: STALL.x0, y0: STALL.y0, x1: STALL.x1, y1: STALL.y1 });
   add(BOARD.x, BOARD.y, { model: 'board' }); colliders.push({ x: BOARD.x, y: BOARD.y, r: 0.3 });
@@ -444,11 +445,11 @@ export function buildVillage() {
   }
   if (hasBuilding('dock')) add(DOCK.x0, DOCK.y0, { fx: [DOCK.x0, DOCK.x1], fy: [DOCK.y0, DOCK.y1], model: 'dock' });
 
-  // Buzón, farola y cartel, cada uno en su casilla
+  // Mailbox, street lamp and sign, each on its tile
   add(22.5, 20.5, { model: 'mailbox' }); colliders.push({ x: 22.5, y: 20.5, r: 0.25 });
   add(19.5, 20.5, { model: 'lamp' }); colliders.push({ x: 19.5, y: 20.5, r: 0.2 });
   add(17.5, 26.5, { model: 'sign' }); colliders.push({ x: 17.5, y: 26.5, r: 0.25 });
-  add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25, zmax: UNDER });   // (el cartel de la taberna: under the inn's balcony)
+  add(4.5, 40.6, { model: 'sign' }); colliders.push({ x: 4.5, y: 40.6, r: 0.25, zmax: UNDER });   // (the tavern's sign: under the inn's balcony)
   if (hasBuilding('law_office')) { const sx = LAW_OFFICE.x0 + 6.6, sy = LAW_OFFICE.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the law office's, by its door)
   if (hasBuilding('clinic')) { const sx = CLINIC.x0 + 6.6, sy = CLINIC.y1 + 0.7; add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the surgeon's plate, by his)
   if (hasBuilding('bakery')) { const on = lanePast(BAKERY), sx = BAKERY.x0 + 6.6, sy = BAKERY.y1 + (on ? 1.8 : 0.7); add(sx, sy, { model: 'sign' }); colliders.push({ x: sx, y: sy, r: 0.25 }); }   // (and the bakery's sign, by its door; across the lane where an office's goes on past it)

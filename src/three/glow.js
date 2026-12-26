@@ -1,24 +1,25 @@
-// La luz de noche que se ve en el aire y en el suelo, sin posproceso (ni bloom ni otra pasada de la escena):
-// - halos: un resplandor suave alrededor de cada farola, lámpara, cristal y fuego (hogares, velas, antorchas, hogueras),
-//   como se ve una luz en el aire de noche, más grande y más fuerte con lluvia o niebla (la luz se esparce en el aire húmedo);
-// - ventanas: una tarjeta de luz cálida pegada a la fachada de cada ventana abierta, que se ve de frente y desaparece de
-//   canto (y desde dentro de la casa no se ve);
-// - charcos de luz: un círculo cálido en el suelo bajo cada farola y delante de cada ventana. Las luces de verdad (las seis
-//   PointLight de engine.js) solo alcanzan a las fuentes más cercanas; con esto el pueblo entero se ve encendido.
-// Cada cosa es una sola malla instanciada (tres dibujos como mucho), aditiva, sin escribir profundidad y sin textura (la
-// forma se calcula en el sombreador). De día, sin nada que brille, no se dibuja nada. La niebla se aplica a mano (la de
-// Three le sumaría su color) y de muy cerca el halo se apaga, para no lavar la pantalla en primera persona. Solo se juntan
-// las fuentes de alrededor de lo que mira la cámara (NEAR), y las del borde se van apagando: no saltan al cruzarlo.
+// The night light seen in the air and on the ground, without post-processing (no bloom nor another pass of the scene):
+// - halos: a soft glow around each street lamp, lamp, pane and fire (hearths, candles, torches, bonfires),
+//   as a light is seen in the air at night, bigger and stronger with rain or fog (the light scatters in the damp air);
+// - windows: a card of warm light stuck to the facade of each open window, which is seen head-on and disappears
+//   edge-on (and from inside the house it is not seen);
+// - pools of light: a warm circle on the ground under each street lamp and in front of each window. The real lights (the six
+//   PointLights of engine.js) only reach the nearest sources; with this the whole village is seen lit.
+// Each thing is a single instanced mesh (three draws at most), additive, without writing depth and without a texture (the
+// shape is computed in the shader). By day, with nothing glowing, nothing is drawn. The fog is applied by hand (Three's
+// would add its colour) and very close up the halo fades, so as not to wash out the screen in first person. Only the
+// sources around what the camera looks at are gathered (NEAR), and those at the edge fade out: they do not jump when crossing
+// it.
 import * as THREE from 'three';
 import { DIG_LAMPS } from './dig3d.js';
 import { GRADING, GRADE } from './look.js';
 
 const LOW_Q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('q') === 'low';
 const MAX = { halo: 320, card: 192, pool: 128 };
-const NEAR = 60;   // (metros alrededor de lo que mira la cámara; desde 0,6 de esto se van apagando hasta el borde)
+const NEAR = 60;   // (metres around what the camera looks at; from 0.6 of this they fade out up to the edge)
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Lo que comparten los tres: el tiempo (el parpadeo) y la niebla de ahora
+// What the three share: the time (the flicker) and the current fog
 const FOG_GLSL = `uniform float time;
 uniform float fogNear;
 uniform float fogFar;
@@ -42,8 +43,9 @@ export class Glow {
     this.view = view;
     this.U = { time: { value: 0 }, fogNear: { value: 24 }, fogFar: { value: 90 }, ...(GRADING ? GRADE : null) };   // (+ look.js's colour grade: gradacion)
     this.group = new THREE.Group();
-    // Halos: un cuadrado de cara a la cámara (en el sombreador), adelantado hacia ella para no cortarse con la farola o la
-    // pared de detrás. iCol: el color ya con su fuerza y, en a, una semilla para el parpadeo; iSize: el radio y cuánto parpadea
+    // Halos: a square facing the camera (in the shader), moved toward it so as not to clip with the street lamp or the
+    // wall behind. iCol: the colour already with its strength and, in a, a seed for the flicker; iSize: the radius and how much
+    // it flickers
     this.halo = this.mesh(instanced({ iPos: 3, iCol: 4, iSize: 2 }, MAX.halo), `${FOG_GLSL}
       attribute vec3 iPos; attribute vec4 iCol; attribute vec2 iSize;
       varying vec3 vCol; varying vec2 vUv;
@@ -62,8 +64,8 @@ export class Glow {
         gl_FragColor = vec4(vCol, a);
         ${OUT_GLSL}
       }`, 4);
-    // Ventanas: la tarjeta, de 1,5 × 1,7 m en el plano de la fachada (iNrm: hacia fuera); el núcleo del tamaño del cristal y
-    // alrededor una caída suave. De canto o por detrás (desde dentro), nada
+    // Windows: the card, 1.5 × 1.7 m in the facade's plane (iNrm: outward); the core the size of the pane and
+    // around it a soft falloff. Edge-on or from behind (from inside), nothing
     this.card = this.mesh(instanced({ iPos: 3, iNrm: 2, iCol: 3 }, MAX.card), `${FOG_GLSL}
       attribute vec3 iPos; attribute vec2 iNrm; attribute vec3 iCol;
       varying vec3 vCol; varying vec2 vP;
@@ -83,9 +85,9 @@ export class Glow {
         gl_FragColor = vec4(vCol, a);
         ${OUT_GLSL}
       }`, 3, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
-    // Charcos de luz: un cuadrado tumbado en el suelo, con su caída de elipse (iAx: el eje hacia delante y los dos radios;
-    // iCol: el color con su fuerza y, en a, cuánto parpadea; iSl: la pendiente del suelo, para que en una ladera no quede
-    // medio enterrado y medio en el aire). Un poco por encima del suelo y adelantado en profundidad
+    // Pools of light: a square lying on the ground, with its elliptical falloff (iAx: the forward axis and the two radii;
+    // iCol: the colour with its strength and, in a, how much it flickers; iSl: the ground's slope, so that on a hillside
+    // it is not half buried and half in the air). A little above the ground and moved forward in depth
     this.pool = LOW_Q ? null : this.mesh(instanced({ iPos: 3, iAx: 4, iCol: 4, iSl: 2 }, MAX.pool), `${FOG_GLSL}
       attribute vec3 iPos; attribute vec4 iAx; attribute vec4 iCol; attribute vec2 iSl;
       varying vec3 vCol; varying vec2 vQ;
@@ -116,8 +118,9 @@ export class Glow {
     return m;
   }
 
-  // Los tres programas, compilados sin parar el juego la primera vez que pasa por aquí (de día no se ven: sin esto, se
-  // compilarían de golpe al anochecer, al entrar en una casa o al bajar a una cueva). Con cero instancias no se dibuja nada
+  // The three programs, compiled without stopping the game the first time it passes here (by day they are not seen: without
+  // this, they would be compiled all at once at dusk, on entering a house or on going down into a cave). With zero
+  // instances nothing is drawn
   prewarm() {
     this.warm = true;
     const r = this.view.renderer;
@@ -127,23 +130,24 @@ export class Glow {
     for (const m of this.group.children) m.visible = m.geometry.instanceCount > 0;
   }
 
-  // Cada fotograma, con las fuentes que ya ha juntado engine.js (src: las luces de cerca del mundo o de la cueva; lit: las
-  // que tienen ahora una de las seis luces de verdad; flames: los fuegos; extra: more sources with a halo or a pool and no light
+  // Every frame, with the sources engine.js has already gathered (src: the nearby lights of the world or the cave; lit: those
+  // that currently have one of the six real lights; flames: the fires; extra: more sources with a halo or a pool and no light
   // of their own, a vehicle's lamps: three/carlights3d.js)
   update(game, scene, src, lit, flames, t, extra = null) {
     if (!this.warm) this.prewarm();
     const v = this.view, cave = !!v.cave, night = v.night || 0, target = v.cam.target, fog = v.scene.fog;
     this.U.time.value = t; this.U.fogNear.value = fog.near; this.U.fogFar.value = fog.far;
     const kNight = Math.max(ss(0.25, 0.85, night), cave ? 1 : 0);
-    // Dentro de casa, de día, sus fuegos y sus lámparas se ven encendidos (la casa está en penumbra), pero solo los de esa
-    // casa: los de la calle, que se ven alrededor al quitar el tejado, siguen de día
+    // Inside the house, by day, its fires and its lamps are seen lit (the house is in half-light), but only those of that
+    // house: those of the street, which are seen around when the roof is removed, stay in daytime
     const home = !cave && game.indoors && !game.underGlass ? v.world?.insideRegion : null, regionOf = v.world?.regionOf;
     const kAt = (x, z) => home && regionOf.get(`${Math.floor(x)},${Math.floor(z)}`) === home ? Math.max(kNight, 0.5) : kNight;
-    // (con lluvia o niebla, la luz se esparce en el aire húmedo: halos más grandes y algo más fuertes)
+    // (with rain or fog, the light scatters in the damp air: bigger and somewhat stronger halos)
     const wet = !cave && (v.weather?.rain || v.fogNow) ? 1 : 0, rK = 1 + 0.35 * wet, iK = 1 + 0.2 * wet;
-    // (cuánto queda de cada cosa por su distancia a lo que mira la cámara: entera hasta 0,6 de NEAR y nada en el borde)
+    // (how much is left of each thing by its distance to what the camera looks at: whole up to 0.6 of NEAR and nothing
+    // at the edge)
     const near = (x, z) => 1 - ss(NEAR * 0.6, NEAR, Math.max(Math.abs(x - target.x), Math.abs(z - target.z)));
-    // Halos y charcos de las luces
+    // Halos and pools of the lights
     const H = this.halo.geometry.attributes, P = this.pool?.geometry.attributes;
     let n = 0, np = 0;
     const lamps = this.lamps ||= [];
@@ -151,11 +155,11 @@ export class Glow {
     for (const s of extra?.length ? src.concat(extra) : src) {
       const d = near(s.x, s.z);
       if (d <= 0) continue;
-      // (los cristales brillan siempre, más de noche; en la cueva, igual a cualquier hora, como su luz)
+      // (the panes always glow, more at night; in the cave, the same at any hour, like its light)
       const k = (s.always ? (cave ? 1 : 0.35 + 0.65 * night) : kAt(s.x, s.z)) * d;
       if (k < 0.01) continue;
       const I = s.intensity ?? 3;
-      if (!s.flicker && s.halo !== 0 && n < MAX.halo) {   // (los fuegos llevan su halo con la llama: ver abajo)
+      if (!s.flicker && s.halo !== 0 && n < MAX.halo) {   // (the fires carry their halo with the flame: see below)
         const r = (s.halo ?? Math.max(0.25, Math.min(1.6, 0.15 * Math.sqrt(I * (s.range || 8))))) * rK;
         this.col.set(s.color || '#ffb870').multiplyScalar((0.16 + 0.03 * I) * k * iK);
         H.iPos.setXYZ(n, s.x, s.y, s.z); H.iCol.setXYZW(n, this.col.r, this.col.g, this.col.b, (s.x * 0.37 + s.z * 0.61) % 7); H.iSize.setXY(n, r, 0); n++;
@@ -170,7 +174,7 @@ export class Glow {
         lamps.push([(s.x - target.x) ** 2 + (s.z - target.z) ** 2, s, 0.22 * k]);
       }
     }
-    // Los fuegos: un halo naranja algo por encima de la llama, que parpadea con ella
+    // The fires: an orange halo somewhat above the flame, which flickers with it
     for (const [x, y, z, s] of flames) {
       if (n >= MAX.halo) break;
       const kf = kAt(x, z) * near(x, z);
@@ -179,7 +183,7 @@ export class Glow {
       H.iPos.setXYZ(n, x, y + 0.12 * s, z); H.iCol.setXYZW(n, this.col.r, this.col.g, this.col.b, (x * 0.53 + z * 0.29) % 7); H.iSize.setXY(n, (0.28 + 0.5 * s) * rK, 1); n++;
     }
     this.flush(this.halo, n);
-    // (los charcos de las seis luces más cercanas, para lo cavado: ver dig3d.js)
+    // (the pools of the six nearest lights, for what is dug: see dig3d.js)
     lamps.sort((a, b) => a[0] - b[0]);
     const L = DIG_LAMPS;
     L.n.value = Math.min(6, lamps.length);
@@ -188,7 +192,7 @@ export class Glow {
       this.col.set(s.color || '#ffc070').multiplyScalar(k);
       L.p.value[i].set(s.x, s.y, s.z, s.pool); L.c.value[i].set(this.col.r, this.col.g, this.col.b, s.gy ?? v.groundY(scene, s.x, s.z));
     }
-    // Las ventanas, solo fuera (las de las cuevas no hay) y de noche: su tarjeta y su charco delante
+    // The windows, only outside (the caves have none) and at night: their card and their pool in front
     const C = this.card.geometry.attributes;
     let nc = 0;
     if (!cave && kNight > 0.01) {
@@ -199,7 +203,7 @@ export class Glow {
         const d = near(win.p[0], win.p[2]);
         if (d <= 0) continue;
         if (w.darkRegions?.size && w.darkRegions.has(w.regionOf.get(win.tk ||= `${win.tile[0]},${win.tile[1]}`))) continue;   // (nobody awake in there: routine3d.js)
-        if (w.faded(win.tile[0], win.tile[1], win.side)) continue;   // (la pared que se oculta con el jugador dentro)
+        if (w.faded(win.tile[0], win.tile[1], win.side)) continue;   // (the wall that is hidden with the player inside)
         if (nc < MAX.card) { C.iPos.setXYZ(nc, win.p[0], win.p[1], win.p[2]); C.iNrm.setXY(nc, win.n[0], win.n[1]); C.iCol.setXYZ(nc, cr * d, cg * d, cb * d); nc++; }
         if (P && np < MAX.pool) {
           const [sx, sz] = win.sl || ZERO;
@@ -220,9 +224,9 @@ export class Glow {
 }
 const ZERO = [0, 0];
 
-// El suelo bajo un charco de luz (o: una farola, una hoguera, una ventana; x, z: el centro del charco), al montar su trozo
-// (world3d.js), para que se rehaga con él si cambia el suelo: o.gy, la altura, y o.sl, la pendiente (dy/dx, dy/dz), con un
-// tope: en el borde de un suelo construido o de un escalón la diferencia no es una ladera, y el charco se queda llano
+// The ground under a pool of light (o: a street lamp, a bonfire, a window; x, z: the pool's centre), when assembling its
+// chunk (world3d.js), so that it is rebuilt with it if the ground changes: o.gy, the height, and o.sl, the slope (dy/dx,
+// dy/dz), with a cap: at the edge of a built floor or a step the difference is not a hillside, and the pool stays flat
 export function poolGround(o, x, z, gy) {
   const y = gy(x, z), D = 0.8, ax = gy(x + D, z), bx = gy(x - D, z), az = gy(x, z + D), bz = gy(x, z - D);
   o.gy = y;
