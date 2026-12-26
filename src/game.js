@@ -1,4 +1,4 @@
-// Núcleo del juego: estado, bucle de paso fijo e interacciones. El dibujo es en 3D (src/three/engine.js).
+// The game's core: state, the fixed-step loop and interactions. The drawing is in 3D (src/three/engine.js).
 import { innUp, inInn, INN } from './world/inn.js';
 import { UP_H } from './world/storey.js';
 import { Inn, INN_FOOT, LODGE } from './inn.js';
@@ -184,14 +184,14 @@ import { WholeMap, ALL } from './ui/mapall.js';
 import { checkSave } from './savecheck.js';
 const INN_OWN = new Set(['cama', 'cofre', 'lavabo']);   // (the inn's, upstairs: inn.js has them, by the room that is yours)
 
-// Lo que ya no existe en el juego y lo que costó. Al cargar una partida se quita de donde esté (la mochila, los cofres, las
-// alforjas, el correo o puesto en el mundo) y, si no, quedaría un objeto sin datos que rompe la mochila. Devuelve lo que
-// hay que devolver: [[id, n]]
-// Las herramientas son todas de hierro: las de antes pasan a serlo, con la parte de uso que les quedaba (dur: lo que aguantaban)
+// What no longer exists in the game and what it cost. On loading a game it is removed from wherever it is (the backpack, the
+// chests, the saddlebags, the mail or placed in the world); otherwise an object with no data would be left that breaks the
+// backpack. Returns what must be given back: [[id, n]]
+// The tools are all iron: the old ones become iron, with the share of use they had left (dur: what they lasted)
 const OLD_TOOLS = {};
 for (const tool of ['hacha', 'pico', 'guadana', 'azada']) for (const [suffix, dur] of [['', 60], ['_piedra', 130], ['_cobre', 190], ['_oro', 500]]) OLD_TOOLS[tool + suffix] = { id: `${tool}_hierro`, dur };
-// (NORMA: todo id que se quite del juego va aquí o en LEGACY_ITEMS; lo que no se conoce se guarda como de una versión más
-// nueva: ver knownItem en items.js)
+// (RULE: every id taken out of the game goes here or in LEGACY_ITEMS; what is not known is kept as from a newer
+// version: see knownItem in items.js)
 const RETIRED = { mesa_encantar: [['amatista', 4], ['tablas', 6], ['lingote_hierro', 2]] };
 // What is now another thing, the same in kind, wherever it is kept: the home compass (its needle to your bed or home) is the pocket
 // compass, which points north (items.js LEGACY_ITEMS changes it too, in the backpack and in a chest opened later)
@@ -204,7 +204,7 @@ function renameIn(v, depth = 0) {
 }
 export function retireItems(save, deltas) {
   const owed = [], back = (id, n = 1) => { for (const [m, k] of RETIRED[id]) owed.push([m, k * n]); };
-  // (los encantamientos tampoco están ya: lo encantado se queda como cualquier otro; owed.spell: si había alguno)
+  // (enchantments are gone too: what was enchanted stays like any other; owed.spell: if there was one)
   const unspell = s => { if (s?.ench) { delete s.ench; owed.spell = true; } };
   const reforge = (s, data = s) => {
     const old = s && OLD_TOOLS[s.id];
@@ -231,34 +231,34 @@ export function retireItems(save, deltas) {
   }
   return owed;
 }
-const STEP = 1 / 60;   // la simulación avanza siempre a 60 pasos por segundo
+const STEP = 1 / 60;   // the simulation always advances at 60 steps per second
 // The tool wheel's slow motion (src/ui/wheel.js): how fast the game goes while it is open, playing alone, and how fast it
 // gets there and back (per second of real time: about 0.12 s)
 const SLOW_MOTION = 0.3, SLOW_RATE = 25;
 const KO_SLOW = 0.3;   // the time's pace for a moment when your fists knock somebody out, playing alone (brawl.js slowUntil)
 
-// Deltas con tu casa recién hecha: para el fondo del menú, que no tiene partida
+// Deltas with your house just made: for the menu's background, which has no game
 function defaultHouseDeltas() {
   const out = new Map();
   for (const [k, c] of Object.entries(byChunk(houseBlueprint({ x0: HOUSE.x0, y0: HOUSE.y0 }), CHUNK))) out.set(k, { removed: {}, tilled: {}, chest: {}, v: 0, ...c });
   return out;
 }
 
-// Los modos de juego (/gamemode) y las reglas del mundo (/gamerule) con lo que valen al empezar
+// The game modes (/gamemode) and the world's rules (/gamerule) with their values at the start
 export const GAMEMODES = { get survival() { return t('gamemode.survival'); }, get creative() { return t('gamemode.creative'); }, get spectator() { return t('gamemode.spectator'); } };
 export const RULES = { keepInventory: false, doMobSpawning: true, doWeatherCycle: true, doDaylightCycle: true, naturalRegeneration: true, announceAdvancements: true, doThirst: true, doFatigue: true, doBodyWeather: true, doGardenPests: true, doLaw: true };   // (doGardenPests: pests.js; doLaw: law.js; doThirst, doFatigue: needs.js; doBodyWeather: body.js, cold and heat on the needs; old saves get true, and they are read as !== false)
-const TAVERN_SEATS = new Set(['silla', 'taburete', 'barber_chair']);   // (en la taberna, quien quiere se sienta)
+const TAVERN_SEATS = new Set(['silla', 'taburete', 'barber_chair']);   // (in the tavern, whoever wants to sits down)
 // (no key held: what a rearing horse's rider moves with, horse.js held; frozen, never written)
 const NO_KEYS = Object.freeze({ up: false, down: false, left: false, right: false, run: false, sprint: false, use: false, space: false, dive: false, mapFast: false });
 // The beds and the seats of anybody's house, a neighbour's or a hamlet's, are used as one's own (the user's list, 2026-11-29: «any
 // bed can be used»), and their wells (wellSpec, in aimTargets); the rest of what is fixed there is not touched
 const REST_ANY = new Set(['cama', 'cama_nino', 'cama_doble', 'silla', 'taburete', 'sofa', 'sillon', 'pew', 'stone_bench']);
-const AIM_REACH = 2;   // lo que se apunta con el ratón se usa si está a esto como mucho (casillas)
+const AIM_REACH = 2;   // what the mouse points at is used if it is this close at most (tiles)
 const LIGHTS = new Set(['lampara', 'antorcha', 'vela', 'candelabro', 'post_lantern', 'street_lamp']);
-const BEDS = new Set(['cama', 'cama_nino', 'cama_doble']);   // lo colocado que se apaga y se enciende con E
-const JUMP_COVER = 24;   // casillas: un salto más largo (/tp) se hace a oscuras (ver coverJump); uno corto, de golpe
-const BLUR_MS = 50;      // sin el foco, un dibujo cada tanto (unos 20 fps; ver run)
-// Sin dibujo (el mundo del servidor, server.js): lo que el juego le pregunta a la vista en 3D, sin vista
+const BEDS = new Set(['cama', 'cama_nino', 'cama_doble']);   // what is placed that is turned off and on with E
+const JUMP_COVER = 24;   // tiles: a longer jump (/tp) is done in the dark (see coverJump); a short one, at once
+const BLUR_MS = 50;      // without focus, a drawing every so often (about 20 fps; see run)
+// Without drawing (the server's world, server.js): what the game asks the 3D view, with no view
 const NO_VIEW = { world: null, actors: { player: null }, snap() {}, resize() {}, render() {}, tileAt: () => null, pointAt: () => null, rayAt: () => null, groundY: () => 0 };
 
 const THROW_WAIT = 0.22, THROW_FULL = 0.9;   // s (tossPress)
@@ -268,11 +268,11 @@ export class Game {
     this.canvas = canvas;
     this.view3d = headless ? NO_VIEW : new View3D(canvas);
     this.mode = 'menu';          // menu | play | pause | map | inventory | craft | chest | …
-    this.busy = false;           // hay una escena en marcha (diálogo, puerta…)
+    this.busy = false;           // a scene is running (a dialogue, a door…)
     this.player = null;
     this.world = null;
     this.menuWorld = new Overworld(WORLD_SEED, defaultHouseDeltas());
-    this.underRoof = false;      // el jugador está bajo un tejado del mundo (en una casa)
+    this.underRoof = false;      // the player is under a roof of the world (in a house)
     this.underGlass = false;     // … and it is of glass (greenhouse.js)
     this.scene = null;
     this.onSave = null;
@@ -284,21 +284,21 @@ export class Game {
     this.inv = new Inventory();
     this.gather = new Gathering(this);
     this.craft = new Crafting(this);
-    this.explored = new Set();   // trozos descubiertos (claves "cx,cy")
+    this.explored = new Set();   // chunks discovered (keys "cx,cy")
     this.lastChunk = null;
     this.placeName = '';
     this.build = new BuildMode(this);
     this.house = { big: false };
-    this.admin = false;          // lo del modo creativo: objetos infinitos y construir gratis donde sea
-    this.gamemode = 'survival';  // modo de juego (/gamemode): survival, creative o spectator
-    this.rules = { ...RULES };   // las reglas del mundo (/gamerule): de todos, como el mundo
-    this.worldSpawn = null;      // dónde aparecen los personajes nuevos (/setworldspawn); sin él, en el pueblo
-    this.weatherLock = null;     // el tiempo que ha puesto un op (/weather): { w, until } (until null: sin fin)
-    this.difficulty = 'normal';  // la dificultad del mundo (/difficulty): peaceful, easy, normal o hard
-    this.defaultGamemode = 'survival';   // el modo en que empiezan los personajes nuevos (/defaultgamemode)
-    this.worldSaving = true;     // si se guarda el mundo (/save-off en el terminal lo para)
-    this.spectating = null;      // a quién sigue el espectador (/spectate)
-    this.systems = [];           // capas de juego que se enchufan: tiempo, huerto, vecinos… (ver hook)
+    this.admin = false;          // the creative mode's: endless objects and building for free anywhere
+    this.gamemode = 'survival';  // game mode (/gamemode): survival, creative or spectator
+    this.rules = { ...RULES };   // the world's rules (/gamerule): everyone's, like the world
+    this.worldSpawn = null;      // where new characters appear (/setworldspawn); without it, in the village
+    this.weatherLock = null;     // the weather an op set (/weather): { w, until } (until null: endless)
+    this.difficulty = 'normal';  // the world's difficulty (/difficulty): peaceful, easy, normal or hard
+    this.defaultGamemode = 'survival';   // the mode new characters start in (/defaultgamemode)
+    this.worldSaving = true;     // whether the world is saved (/save-off in the terminal stops it)
+    this.spectating = null;      // whom the spectator follows (/spectate)
+    this.systems = [];           // game layers that plug in: weather, garden, neighbours… (see hook)
     this.stats = this.addSystem(new Stats());
     this.skills = this.addSystem(new Skills(this));
     this.days = this.addSystem(new TimeSystem(this));
@@ -315,7 +315,7 @@ export class Game {
     this.refit = this.addSystem(new Refit(this));   // Nilo's refit catalogue: your house's look, with a preview (src/refit.js)
     this.houseplans = this.addSystem(new HousePlans(this));   // house plans to lay out with B, and the Copy tool (src/houseplans.js)
     this.carry = this.addSystem(new Carry(this));   // weight and things in the arms (the default; ?inventario=casillas: the slots. Before the bow, so its hint wins)
-    this.archery = this.addSystem(new Archery(this));   // el arco (antes que lo que se haga con E o con la herramienta)
+    this.archery = this.addSystem(new Archery(this));   // the bow (before what is done with E or with the tool)
     this.firearms = this.addSystem(new Firearms(this));   // the hunting rifle, the shotgun and the gun counter (src/firearms.js; after the bow, whose aim and targets it uses)
     this.villageSites = this.addSystem(new VillageSites(this));   // where the village's buildings stand in this world, chosen once (src/villagesites.js)
     this.board = this.addSystem(new Board(this));
@@ -359,14 +359,14 @@ export class Game {
     this.rent = apagada('alquiler') ? (this.addSystem(new RentKeeper()), null) : this.addSystem(new Rent(this));   // (the inn's room by the week, the flat over Bruno's: src/rent.js)
     this.stealth = this.addSystem(new Stealth(this));   // (who has noticed you: src/stealth.js)   // (fist fights: src/brawl.js)
     this.doorWalk = this.addSystem(new DoorWalk(this));   // walking up to a door and pushing it (src/doorwalk.js)
-    this.crew = this.addSystem(new Crew(this));   // ir de pasajero en la barca de otro
+    this.crew = this.addSystem(new Crew(this));   // riding as a passenger in someone else's boat
     this.boats = this.addSystem(new Boats(this));   // the sailing dinghy and the motorboat: their gait, fuel and sound (src/boats.js, ?masbarcos)
     this.neighbors = this.addSystem(new Neighbors(this));
     this.clothes = this.addSystem(new ClothesShop(this));   // the shop assistant at each clothes counter (src/clothesshop.js)
     this.rep = this.addSystem(new Reputation(this));   // the village's reputation (after stats and neighbors: an old game is born from them)
     this.gossip = this.addSystem(new Gossip(this));   // what the village knows about you, and who has heard it (src/gossip.js)
     this.huntcode = this.addSystem(new Code(this));   // the hunter's code, Paco's respect, the deer call and the cast antlers (src/huntcode.js, Plan R3-4; before hunt: the call in the hand)
-    this.hunt = this.addSystem(new Hunt(this));   // pegar a los animales (antes que a las criaturas: va a lo que se apunta)
+    this.hunt = this.addSystem(new Hunt(this));   // hitting animals (before creatures: it goes for what is aimed at)
     this.tracks = this.addSystem(new Tracks(this));   // prints, blood and the locked trail (src/tracks.js, Plan G; drawn by three/tracks3d.js)
     this.combat = this.addSystem(new Combat(this));
     this.needs = this.addSystem(new Needs(this));   // thirst, stamina, rest, air and sleep (health and hunger stay in combat)
@@ -374,11 +374,11 @@ export class Game {
     this.pipes = this.addSystem(new Pipes(this));   // running water through the pipes laid with B, from a well to a sink, a basin or a tub (src/pipes.js)
     this.laundry = this.addSystem(new Laundry(this));   // the worn clothes' dirt and their wash (src/laundry.js, ?ropasucia=0: none)
     this.dive = this.addSystem(new Dive(this));   // the finds on the sea and lake beds, while swimming
-    this.mobs =this.addSystem(new Mobs(this));   // la luz y las criaturas de fuera, de noche
-    this.xp = this.addSystem(new Experience(this));   // la experiencia y los niveles
-    this.machines = new Machines(this);   // el horno y el alambique, que llevan su tiempo
-    this.trades = new Trades(this);       // los tratos con los vecinos
-    this.maps = this.addSystem(new Maps(this));   // los mapas (objetos) y la brújula
+    this.mobs =this.addSystem(new Mobs(this));   // the light and the creatures outside, at night
+    this.xp = this.addSystem(new Experience(this));   // experience and levels
+    this.machines = new Machines(this);   // the oven and the still, which take their time
+    this.trades = new Trades(this);       // the deals with the neighbours
+    this.maps = this.addSystem(new Maps(this));   // maps (objects) and the compass
     this.route = this.addSystem(new Route(this));   // the marked route: a pin on the big map and the way to it (Plan J)
     this.marks = this.addSystem(new MapMarks(this));   // your own marks on the map, and your couple's
     this.phone = apagada('telefono') ? null : this.addSystem(new Phone(this));   // the mobile phone: its battery and its screen (src/phone.js)
@@ -390,10 +390,10 @@ export class Game {
     this.achievements = this.addSystem(new Achievements(this));
     this.story = this.addSystem(new Story(this));
     this.tale = this.addSystem(new MainStory(this));   // the main story, chapter by chapter (src/mainstory.js; ?historia=0: none)
-    this.steps = this.addSystem(new Steps(this));   // los primeros pasos
+    this.steps = this.addSystem(new Steps(this));   // the first steps
     this.playTime = this.addSystem(new PlayTime());   // how long this character has been played (src/playtime.js)
     this.recap = this.addSystem(new Recap(this));   // what was done this session, for the loading screen (after the statistics and the time played)
-    this.live = this.addSystem(new Live(this));   // jugar juntos en directo
+    this.live = this.addSystem(new Live(this));   // playing together live
     this.social = this.addSystem(new Social(this));   // greeting and provoking people (Y or right click on someone)
     this.talk = this.addSystem(new Talk(this));   // talking to a neighbour: subtitles and a list of options (talk.js)
     this.costumes = this.addSystem(new Costumes(this));   // the neighbours dressed up on a feast's day (src/costumes.js)
@@ -423,7 +423,7 @@ export class Game {
     this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, slimes and bats heard near you: src/monstersounds.js)
     this.otherSteps = this.addSystem(new OtherSteps(this));   // (the footsteps of the neighbours and the other players near you: src/othersteps.js; after neighbors, family, travellers, encounters and live)
     this.money = 0;
-    this.buffs = {};             // efectos de comida: { rapido: hasta cuándo, incansable: … }
+    this.buffs = {};             // food effects: { rapido: until when, incansable: … }
     // Slow motion (see slowScale): timeScale, where it is now; timeScaleTarget, where it goes; simScale, what the last
     // steps really used (1 unless alone with the tab in sight: what the drawing uses for the bodies and the particles)
     this.timeScale = 1; this.timeScaleTarget = 1; this.simScale = 1;
@@ -435,12 +435,12 @@ export class Game {
 
   resize() { this.view3d.resize(); }
 
-  // ---------- sistemas ----------
-  // Cada sistema puede tener: reset(save), save(out), update(dt), interact(player, scene), objects(scene),
+  // ---------- systems ----------
+  // Each system may have: reset(save), save(out), update(dt), interact(player, scene), objects(scene),
   // entities(scene), hint(), onDay(day)…
-  // Cada uno va aislado: si uno falla, los de detrás siguen (en el servidor, que no se paren los cultivos y los
-  // animales de todos por un fallo de otra cosa) y se avisa (ver faults.js). Menos al cargar y al guardar: un sistema
-  // que no se carga o no se guarda entero tiene que parar, antes que guardar a medias encima de lo bueno
+  // Each one is isolated: if one fails, those after it go on (on the server, so everyone's crops and
+  // animals do not stop because of a fault in something else) and it is reported (see faults.js). Except on loading and
+  // saving: a system that does not load or save whole must stop, rather than half-save over the good data
   addSystem(sys) { this.systems.push(sys); return sys; }
   hook(name, ...args) {
     const strict = name === 'reset' || name === 'save';
@@ -452,32 +452,32 @@ export class Game {
     }
   }
 
-  // ---------- partida ----------
-  // deltas: cambios del jugador en el mundo, cargados de IndexedDB
+  // ---------- game ----------
+  // deltas: the player's changes to the world, loaded from IndexedDB
   start(save, deltas = new Map()) {
     useKept(save.oldLand || null);   // (the land of before the Earth it keeps, before its world is made: world/keptland.js; readyKept was waited for)
     save = checkSave(save);   // (what is of the wrong type counts as missing: savecheck.js)
     const owed = retireItems(save, deltas);
     this.build.carry = null;   // (what was being moved in the game before this one is not this one's)
-    // Solo hay un mundo. Una partida de antes, de otro mundo, pasa a este: lo construido se queda donde
-    // estaba, pero se olvida lo que dependía de la naturaleza de aquel (lo talado, recogido y saqueado),
-    // el mapa explorado y los lugares descubiertos
+    // There is only one world. A game from before, from another world, moves to this one: what was built stays where
+    // it was, but what depended on that world's nature is forgotten (what was felled, gathered and looted),
+    // the explored map and the places discovered
     const moved = save.seed !== undefined && save.seed !== WORLD_SEED;
     if (moved) {
       for (const [k, d] of deltas) if (!k.startsWith('u:')) Object.assign(d, { removed: {}, picked: {}, opened: {}, dived: {}, fished: {}, frostYear: {} });   // (dived: what was taken from the sea bed, dive.js)
       save = { ...save, explored: [], found: [], spotted: [], lookouts: {} };
     }
-    setFamilyHouse(save.house?.family);   // (antes de hacer el pueblo: con la casa familiar, su jardín cambia)
+    setFamilyHouse(save.house?.family);   // (before making the village: with the family house, its garden changes)
     this.world?.stopWakes?.();   // (the world played before: its fires' timers, world/scenes.js fireWake)
     this.world = new Overworld(WORLD_SEED, deltas);
     this.world.onTouch = k => this.live.touched(k);
     if (BAKERY_ON) this.world.ovenCold = (tx, ty) => ovenCold(this, tx, ty);   // (the bread ovens' fire only while they are hot: bakery.js)
-    if (moved) for (const k of deltas.keys()) this.world.dirty.add(k);   // que se guarde ya así
+    if (moved) for (const k of deltas.keys()) this.world.dirty.add(k);   // so it is saved that way at once
     this.world.clock = save.clock || 0;
     this.inv = new (weightMode() ? WeightInventory : Inventory)(save.inventory);   // (the weight one, unless ?inventario=casillas or on the world server: carry.js)
-    if (!save.inventory) for (const [id, n, extra] of START_KIT) this.inv.add(id, n, extra);   // partida nueva: equipo inicial (extra: a full canteen's sips)
-    this.invSpill = this.inv.spill;   // (materiales de muebles de antes que no han cabido: se dejan a los pies al empezar)
-    // (las partidas de antes de la pala la reciben una vez: la marca pala va en lo guardado; si no cabe, a los pies)
+    if (!save.inventory) for (const [id, n, extra] of START_KIT) this.inv.add(id, n, extra);   // new game: starting kit (extra: a full canteen's sips)
+    this.invSpill = this.inv.spill;   // (materials of old furniture that did not fit: left at one's feet at the start)
+    // (games from before the shovel get it once: the pala mark goes in the save; if it does not fit, at one's feet)
     const shovel = !!save.inventory && !save.pala;
     if (shovel && this.inv.add('pala_hierro', 1)) this.invSpill.push(['pala_hierro', 1]);
     // (and the hammer, the same way: the mark is hammer, 2 once Nilo has told what it is for)
@@ -490,10 +490,10 @@ export class Game {
     // (2: its upper storey, 2026-12-13.40, the upper floor over the tavern and its stairs)
     this.innFix = ownWorld ? 2 : save.innFix || 0;
     const innBack = ownWorld && save.inventory && (save.innFix || 0) < 2 ? this.world.reopenInn() : [];
-    // La ropa: la partida nueva empieza con la que se eligió al crear el personaje, sin mochila; las de antes
-    // de que hubiera ropa, con la suya y una mochila (así no pierden nada de lo que llevaban)
+    // Clothes: a new game starts with those chosen when making the character, with no backpack; those from before
+    // there were clothes, with their own and a backpack (so they lose nothing they carried)
     if (!save.inventory?.equip) this.inv.equip = clothesFor(save.player.look, !!save.inventory);
-    else if ((save.inventory.wardrobe || 1) < 2) this.inv.equip.calcetines ??= clothesFor(save.player.look).calcetines;   // los calcetines llegaron después
+    else if ((save.inventory.wardrobe || 1) < 2) this.inv.equip.calcetines ??= clothesFor(save.player.look).calcetines;   // socks came later
     this.inv.onChange = () => { this.craft.check(); this.onInventory?.(); };
     this.craft.reset(save);
     this.onInventory?.();
@@ -504,7 +504,7 @@ export class Game {
     this.defaultGamemode = GAMEMODES[save.defaultGamemode] ? save.defaultGamemode : 'survival';
     this.spectating = null;
     this.lastInput = this.time;
-    this.setGamemode(save.gamemode || (save.admin ? 'creative' : save.inventory ? 'survival' : this.defaultGamemode));   // (las de antes: el modo admin era el creativo; los nuevos, el del mundo)
+    this.setGamemode(save.gamemode || (save.admin ? 'creative' : save.inventory ? 'survival' : this.defaultGamemode));   // (old ones: admin mode was creative; new ones, the world's)
     camFromSave(save.cam3d);
     this.money = save.money ?? 100;
     this.addMoney(0);
@@ -524,22 +524,22 @@ export class Game {
     // (a new game: no house, a room at Anselmo's inn; the house waits for sale: inn.js, game.buyHouse)
     const fresh = !save.inventory && !save.house;
     if (fresh) this.house.lodger = true;
-    // Tu casa es parte del mundo. Si la partida aún no la tiene (es nueva, o de cuando la casa era una
-    // habitación aparte), se levanta ahora; los muebles de aquella habitación pasan dentro.
+    // Your house is part of the world. If the game does not have it yet (it is new, or from when the house was a
+    // separate room), it goes up now; the furniture of that room moves inside.
     if (p.inside) { const [hx, hy] = this.homeSpot(); Object.assign(p, { inside: false, x: hx, y: hy, view: 'front', dir: null }); }
-    const [sx, sy] = this.worldSpawn || [SPAWN.x, SPAWN.y];   // (un personaje nuevo, donde diga el mundo)
+    const [sx, sy] = this.worldSpawn || [SPAWN.x, SPAWN.y];   // (a new character, wherever the world says)
     this.player = new Player({ ...p, x: save.inventory ? p.x ?? sx : sx, y: save.inventory ? p.y ?? sy : sy });
     if (fresh && !this.worldSpawn) Object.assign(this.player, { x: 3.5, y: 37.2, z: INN.H, floor: INN.H });   // (waking up in your room upstairs)
     this.player.ghost = this.gamemode === 'spectator';
-    this.player.onExert = n => this.combat.exert(n);   // (correr y saltar dan hambre)
+    this.player.onExert = n => this.combat.exert(n);   // (running and jumping make you hungry)
     // (a jump costs stamina and delays its refill: needs.js; riding, the horse pays it, and a winded horse does not jump: horse.js)
     this.player.onJump = () => (this.player.mount ? this.horse.jumpSpend() : this.needs.spend(RATES.jump, true));
     this.player.canJump = () => !this.player.mount || this.horse.canJump();
     this.player.onRide = ev => this.horse.onRide(ev);   // (riding: a sliding stop, a refusal, a crash: horse.js)
     this.player.onFall = v => this.down.fell(v);
     this.player.stepKind = () => this.stepKind();   // (what the feet are on, for the sound of the steps)   // (a landing from high up: src/down.js)
-    this.player.onLand = () => this.farm.trample(this.player);   // (caer de un salto sobre tierra labrada la deshace)
-    this.player.onSplash = (x, y, n, lv) => { this.gather.splash(x, y, n, 1, lv); Audio.splash(); };   // (al caer al agua o saltar de ella)
+    this.player.onLand = () => this.farm.trample(this.player);   // (landing from a jump on tilled earth undoes it)
+    this.player.onSplash = (x, y, n, lv) => { this.gather.splash(x, y, n, 1, lv); Audio.splash(); };   // (on falling into the water or jumping out of it)
     this.player.pondAt = (x, y) => (this.scene === this.world && this.dells ? this.dells.pondDepth(x, y) : 0);   // (wading a dell's pond, and swimming in it, at its own level: entities.js inWater)
     this.player.pondLv = (x, y) => pondLevel(this.dells, x, y);
     hud.faces = { ...hud.faces, Nilo: NILO_LOOK, [this.player.name]: this.player.look };
@@ -551,18 +551,19 @@ export class Game {
     if (hammer) hud.toast(t('toast.hammer'), 'good');
     if (innBack.length) { for (const { id, n, from } of innBack) this.giveBack(id, n, from); hud.toast(t('toast.inn_reopened'), 'good'); }
     if (shovel && !Profile.server) hud.toast(t('toast.old.shovel'), 'good');
-    // Lo que el jugador tenía en su habitación va primero (dentro de la casa); luego se levanta la casa con
-    // sus muebles por defecto, que solo ocupan las casillas que quedan libres. Va después de crear al jugador,
-    // porque lo que no quepa vuelve a la mochila a través de él.
+    // What the player had in their room goes first (inside the house); then the house goes up with
+    // its default furniture, which only takes the tiles left free. It comes after making the player,
+    // because what does not fit goes back to the backpack through them.
     if (!this.house.built && !this.house.lodger) { this.migrateRoom(save.house); this.layHouse(this.houseSize, true); this.house.built = true; this.house.v = 4; }
-    // Partidas de cuando las casas medían la mitad: la casa crece hacia atrás y a los lados (la puerta se queda)
+    // Games from when houses were half the size: the house grows backward and to the sides (the door stays)
     if (this.house.v < 2) { this.layHouse(this.houseSize, false); this.makeRoomForBeds(); this.house.v = 2; }
-    // Al crecer, la cama y el hogar se quedaron en medio de la sala: a su sitio, contra la pared
+    // On growing, the bed and the hearth were left in the middle of the room: back to their place, against the wall
     if (this.house.v < 3) { this.tidyHouse(); this.house.v = 3; }
-    // Las casas tenían un candelabro por su cuenta, que salía también al poner tejados: ya no. En la tuya se cuelga uno de
-    // verdad (se apaga, se quita y se mueve como cualquier otro), donde va en las casas nuevas
+    // Houses had a candelabrum of their own, which also came out when roofs were put: no longer. In yours a real one is
+    // hung (it is put out, removed and moved like any other), where it goes in new houses
     if (this.house.v < 4) { this.hangHouseLamp(); this.house.v = 4; }
-    // (sin el 'NaN,NaN' que apuntaban las escaleras de las cuevas cuando subían al faro por error, hasta 2026-11-11)
+    // (without the 'NaN,NaN' that the caves' stairs noted when they went up to the lighthouse by mistake, until
+    // 2026-11-11)
     this.explored = new Set((save.explored || []).filter(k => typeof k !== 'string' || !k.includes('NaN')));
     // (los iconos de lo que se lleva y de la comida, en ratos libres: ver icons.js)
     // (still: the player at the same spot, within half a metre, for 2 s, looked at only when a step is due: the icons' own
@@ -596,7 +597,7 @@ export class Game {
   snapshot() {
     if (!this.player) return null;
     const player = this.player.toSave();
-    if (this.scene?.kind === 'grid') Object.assign(player, { inside: false, x: this.scene.exitTo.x, y: this.scene.exitTo.y });   // en una cueva se guarda la entrada
+    if (this.scene?.kind === 'grid') Object.assign(player, { inside: false, x: this.scene.exitTo.x, y: this.scene.exitTo.y });   // in a cave, the entrance is saved
     const out = {
       world: WORLD, seed: this.world.seed, player, explored: [...this.explored],
       inventory: this.inv.toSave(), clock: Math.round(this.world.clock),
@@ -609,15 +610,15 @@ export class Game {
     this.hook('save', out);
     return out;
   }
-  // Modo de juego, como en Minecraft: en supervivencia se gasta lo que se usa y hacen daño; en creativo, lo que se
-  // usa no se gasta, en la mochila están todos los objetos, construir es gratis y no hacen daño; el espectador
-  // atraviesa todo, no toca nada y los demás no lo ven (solo los otros espectadores)
+  // Game mode, as in Minecraft: in survival what is used is spent and things hurt; in creative, what is
+  // used is not spent, the backpack has every object, building is free and nothing hurts; the spectator
+  // goes through everything, touches nothing and the others do not see them (only other spectators)
   setGamemode(gm) {
     this.gamemode = GAMEMODES[gm] ? gm : 'survival';
     this.setAdmin(this.gamemode === 'creative');
     if (this.player) this.player.ghost = this.gamemode === 'spectator';
     document.body.classList.toggle('spectator', this.gamemode === 'spectator');
-    document.body.classList.toggle('survival', this.gamemode === 'survival');   // (con la vida y el hambre a la vista)
+    document.body.classList.toggle('survival', this.gamemode === 'survival');   // (with health and hunger in view)
     this.combat?.paint();
     document.getElementById('admin-tag').textContent = t(this.gamemode === 'spectator' ? 'hud.tag.spectator' : 'hud.tag.creative');
     if (this.gamemode === 'spectator') { this.build.toggle(false); if (this.player?.pose) this.rest.stand(); }
@@ -645,8 +646,8 @@ export class Game {
       }
     }
   }
-  // Lo que pide un op con un comando a este jugador (desde su juego o desde otro): llevarte a un sitio, darte
-  // algo, matarte, ponerte dónde reaparecer o cambiarte el modo de juego. by: quién lo pide (null: tú)
+  // What an op asks of this player with a command (from their game or another's): taking you somewhere, giving you
+  // something, killing you, setting where you respawn or changing your game mode. by: who asks (null: you)
   fromOp(m, by = null) {
     const said = text => { if (by) hud.toast(`${by} ${text}`, 'net'); };
     if (m.t === 'tp') { if (m.home ? this.teleportHome(true) : this.teleport(m.x, m.y, true)) said(t('op.tp', { to: m.home ? 'home' : 'there' })); }
@@ -660,8 +661,8 @@ export class Game {
     else return this.fromOp2(m, said);
     this.onSave?.();
   }
-  // (las órdenes de los comandos de la fase de comandos: /clear, /effect, /xp, /recipe, /achievement y
-  // /title). Devuelven lo que ha pasado, para quien lo pide desde su juego
+  // (the orders of the commands phase: /clear, /effect, /xp, /recipe, /achievement and
+  // /title). They return what happened, for whoever asks from their game
   fromOp2(m, said) {
     const inv = this.inv, p = this.player;
     let out = '';
@@ -701,8 +702,8 @@ export class Game {
     this.onSave?.();
     return out;
   }
-  // Lo que se le pide a quien lleva el mundo (/summon de criaturas y animales de granja, /kill @e). Devuelve lo que
-  // ha pasado
+  // What is asked of whoever runs the world (/summon of creatures and farm animals, /kill @e). Returns what
+  // happened
   fromHost(m) {
     if (m.t === 'summon' && Number.isFinite(m.x) && Number.isFinite(m.y)) {
       if (m.kind === 'mob' && MONSTERS[m.type]) { this.mobs.summon(m.type, m.x, m.y); return t('op.appeared', { name: MONSTERS[m.type].name.toLowerCase() }); }
@@ -713,7 +714,8 @@ export class Game {
     if (m.t === 'killmobs' && Number.isFinite(m.x)) return t('op.cleared_mobs', { n: this.mobs.clearNear(m.x, m.y, 48) });
     return null;
   }
-  // Dónde se reaparece al morir: en tu cama (si sigue ahí), en tu punto (/spawnpoint) o, si no tienes, en casa
+  // Where one respawns on dying: in your bed (if it is still there), at your point (/spawnpoint) or, if you have none,
+  // at home
   respawnSpot() {
     const s = this.player?.spawn;
     if (s?.length === 4) {
@@ -735,10 +737,11 @@ export class Game {
     p.spawn = [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, tx, ty];
     hud.toast(t('bed.set'), 'good');
   }
-  // Un nombre fijo para cada escena (el mundo, o tal nivel de tal cueva), que no cambia aunque se rehaga
+  // A fixed name for each scene (the world, or such a level of such a cave), which does not change even if it is
+  // rebuilt
   sceneKey(sc) { return !sc || sc === this.world ? 'world' : `g:${sc.id ?? `${sc.caveId}:${sc.depth}`}`; }
-  // Lo que se usa no se gasta, en la mochila están todos los objetos y construir es gratis (y se puede construir
-  // también sobre el terreno del pueblo): el modo creativo
+  // What is used is not spent, the backpack has every object and building is free (and one can build
+  // on village land too): creative mode
   setAdmin(on) {
     this.admin = on;
     this.inv.infinite = on;
@@ -747,7 +750,7 @@ export class Game {
     this.build.onChange?.();
     this.onInventory?.();
   }
-  // Guarda los trozos del mundo que han cambiado desde la última vez
+  // Saves the world's chunks that changed since last time
   async flush(accountId) {
     const w = this.world;
     if (!w || !w.dirty.size) return;
@@ -767,7 +770,7 @@ export class Game {
   get mapAll() { return this.wholeMap.on; }
   set mapAll(v) { this.wholeMap.set(v); }
   get mapSeen() { return this.wholeMap.on ? ALL : this.explored; }
-  // Marca como explorados los trozos alrededor del jugador
+  // Marks the chunks around the player as explored
   explore() {
     const p = this.player, cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK), key = `${cx},${cy}`;
     if (key === this.lastChunk) return;
@@ -784,18 +787,19 @@ export class Game {
     p.x = EARTH_HOME.x + dx * k; p.y = EARTH_HOME.y + dy * k; p.vx = p.vy = 0;
     if (!(this.time - this.edgeTold < 8)) { this.edgeTold = this.time; hud.toast(t('earth.edge'), 'warn'); }
   }
-  // El espectador que sigue a alguien (/spectate) va donde va él (si deja de estar, o deja de ser espectador, se acaba)
+  // The spectator following someone (/spectate) goes where they go (if they are gone, or stop being a spectator, it
+  // ends)
   followSpectated() {
     const peer = this.live.others.find(x => x.id === this.spectating && x.playing), e = peer?.entity;
     if (this.gamemode !== 'spectator' || !peer) { this.spectating = null; return; }
     if (!e || peer.sc !== 'world') return;
-    // (si el seguido salta lejos, o se empieza a seguir a alguien lejano, a oscuras como un /tp: si no, la cámara correría
-    // hasta allí haciendo de paso todo lo de en medio)
+    // (if the one followed jumps far, or one starts following someone far away, in the dark like a /tp: otherwise the
+    // camera would run there, making everything in between on the way)
     const far = Math.hypot(dxOf(e.x, this.player.x), e.y - this.player.y) > JUMP_COVER;
     this.player.x = e.x; this.player.y = e.y;
     if (far) this.coverJump();
   }
-  // Nombre del lugar (pueblo o bioma) y coordenadas, con el pueblo en (0, 0)
+  // The name of the place (village or biome) and coordinates, with the village at (0, 0)
   updatePlace() {
     const p = this.player;
     const sc = this.scene;
@@ -814,7 +818,7 @@ export class Game {
     this.live.left();
     this.world?.stopWakes?.();   // (its fires' timers: world/scenes.js fireWake)
     hud.log.clear();   // (what was said to this one)
-    this.covers = (this.covers || 0) + 1;   // (un salto a oscuras a medias ya no destapa: ver coverJump)
+    this.covers = (this.covers || 0) + 1;   // (a jump in the dark half done no longer uncovers: see coverJump)
     this.jumping = false; this.view3d.hold = false;
     this.talk.stop();
     this.player = null;
@@ -856,7 +860,7 @@ export class Game {
     if (this.barrow.pushing) return this.barrow.pushAction();   // (the hands on the wheelbarrow: barrow.js)
     if (this.cart.rec) return this.cart.driveAction();   // (on a cart's bench: a door, a neighbour, or getting down; cart.js)
     if (p.aboard) return this.traps.boatAction() || this.crew.action();   // (a buoy aimed at: traps.js)
-    if (p.boat) return this.traps.boatAction() || this.crew.ownAction();   // (remando: E baja a tierra y amarra la barca)
+    if (p.boat) return this.traps.boatAction() || this.crew.ownAction();   // (rowing: E goes ashore and moors the boat)
     // Swimming: a moored boat first (crew.js, only near the surface); then, with a mouse, only the systems' targets the
     // cursor aims at (a find on the bed, fresh water to drink, a boat: kind 'sys'; never a bed, a chair, a chest or a door
     // on the bank); without one, the find in reach (dive.js) or a drink of the water here (needs.js)
@@ -873,7 +877,7 @@ export class Game {
       if (!aim || aim.kind === 'door') { const j = this.missions.atSpot(p, sc, aim && (() => this.actionFor(aim))); if (j) return j; }
       return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
     }
-    // Sin ratón (en pantalla táctil, sin cursor): lo que haya más cerca
+    // Without a mouse (on a touch screen, no cursor): whatever is nearest
     for (const s of this.systems) { let r; try { r = s.interact?.(p, sc); } catch (e) { reportFault(e, faultName(s, 'interact')); } if (r) { const n = this.npcOf(r); if (n && this.touchCtx && !this.ahead(n.x, n.y)) continue; return n ? this.pinNear(r, n.x, n.y, 1.9) : r; } }   // (a phone: a neighbour behind one is not offered, ahead)
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: what is under it is out of reach, world/storey.js)
     // (a phone: only what is in front of the camera, as GTA VI does, the user, 2026-12-26: «I look at the gate and it offers
@@ -881,8 +885,8 @@ export class Game {
     const ok = this.touchCtx ? (tx, ty) => this.ahead(tx + 0.5, ty + 0.5) : null;
     const door = upHere ? sc.upper.doorNear(p.x, p.y, 1.5, ok) : sc.doorNear?.(p.x, p.y, 1.5, ok), da = door && (upHere ? this.upperDoorAction(door) : this.doorAction(door));
     if (da) return this.pinNear(da, door[0] + 0.5, door[1] + 0.5, (upHere ? sc.upper : sc).pieceAt?.(door[0], door[1])?.kind === 'gate' ? 1.15 : 2);   // (a field gate is as high as the fence)
-    // Lo colocado, lo más cercano primero (la alfombra, al final: lo de encima, las puertas y las ventanas antes).
-    // (lo fijo de las casas de los vecinos no se toca)
+    // What is placed, nearest first (the rug last: what is on it, doors and windows before).
+    // (what is fixed in the neighbours' houses is not touched)
     const dist = o => (sc.placedDist ? sc.placedDist(o, p.x, p.y) : Math.hypot(o.x - p.x, o.y - p.y));
     const S = upHere ? sc.upper : sc;   // (up there: what is up there, through its storey)
     const near = (S.placedNear?.(p.x, p.y, 1.3) || []).filter(o => (!ok || this.ahead(o.x, o.y)) && (!o.fixed || this.fixedUsable(o, sc)) && (!S.reaches || S.reaches(p.x, p.y, o.x, o.y)) && !o.upper).sort((a, b) => dist(a) - dist(b));
@@ -894,10 +898,10 @@ export class Game {
     const win = sc.windowNear?.(p.x, p.y, 1.3, ok);
     if (win) return this.pinNear(this.windowAction(win), win[0] + 0.5, win[1] + 0.5, 1.6);
     const rug = near.find(o => o.layer === 'rug');
-    return rug ? this.placedAction(rug) : p.mount ? this.horse.action() : this.horselead.action();   // (placedAction: la alfombra, o lo de una versión más nueva)
+    return rug ? this.placedAction(rug) : p.mount ? this.horse.action() : this.horselead.action();   // (placedAction: the rug, or something from a newer version)
   }
-  // Lo que se apunta con el ratón (a AIM_REACH casillas como mucho y, si está suelto, a la vista): lo primero que
-  // corta el rayo, { kind, …, t }; o null (sin ratón sobre el juego, o sin apuntar a nada que se use)
+  // What the mouse points at (AIM_REACH tiles at most and, if the cursor is free, in sight): the first thing
+  // the ray cuts, { kind, …, t }; or null (no mouse over the game, or not pointing at anything usable)
   aimed() {
     const p = this.player, sc = this.scene, m = this.mouse;
     if (!m?.in || !sc || !p) return null;
@@ -918,7 +922,7 @@ export class Game {
     }
     return m.aim;
   }
-  // Lo que se puede apuntar alrededor del jugador, cada cosa con su caja (girada, con alturas)
+  // What can be aimed at around the player, each thing with its box (turned, with heights)
   // The camera ray under the mouse, cast once per frame (aimed and needs.waterAim share it), or null
   rayNow() {
     const m = this.mouse;
@@ -936,11 +940,12 @@ export class Game {
     const out = [], R = AIM_REACH + 1, box = (x, y, hx, hy, y0, y1) => ({ ...aabb(x - hx, y - hy, x + hx, y + hy), y0, y1 });
     const upHere = sc === this.world && sc.upstairs?.(p.x, p.y, p.z);   // (up on an upper floor one built: nothing under it, world/storey.js)
     const sees = (x, y) => !(upHere && sc.upperAt(Math.floor(x), Math.floor(y))) && (!sc.reaches || sc.reaches(p.x, p.y, x, y));
-    // Lo colocado, a su tamaño y altura (las alfombras, a ras de suelo; los cuadros cuelgan del muro: no se miran a la vista)
+    // What is placed, at its size and height (rugs, flush with the floor; paintings hang on the wall: they are not checked
+    // for sight)
     for (const o of sc.placedNear?.(p.x, p.y, R) || []) {
       if (o.upper && !upHere) continue;   // (what is up on an upper floor: from up there only, world/storey.js)
       if ((o.fixed && !this.fixedUsable(o, sc) && !(TAVERN_SEATS.has(o.placed) && inTavern(o.x, o.y))) || (o.layer !== 'hang' && !(o.upper ? sc.upper.reaches(p.x, p.y, o.x, o.y) : sees(o.x, o.y)))) continue;
-      // (en el establo abierto se entra: sus paredes, por separado, y el tejado desde fuera)
+      // (the open stable can be entered: its walls, separately, and the roof from outside)
       if (o.placed === 'establo' && o.model !== 'establo:shut') {
         const yaw = o.yaw ?? yawOf(o.rot), walls = solidsOf('establo').filter(s => s[1] < 1), roof = this.ranch.houseAround(p) === o ? [] : [[-2, 1.95, -1.5, 2, 3, 1.5]];
         for (const s of placeBoxes([...walls, ...roof], o.x, o.y, yaw)) out.push({ kind: 'placed', o, yaw, box: s });
@@ -962,7 +967,7 @@ export class Game {
       if (o.placed === 'rod_rest') { a.exact = false; a.box = { ...a.box, hx: Math.max(0.26, a.box.hx) }; }   // (two thin sticks: its box, and wider)
       out.push(a);
     }
-    // Las puertas, las ventanas y el hogar (piezas de construcción)
+    // Doors, windows and the hearth (building pieces)
     const cx = Math.floor(p.x / CHUNK), cy = Math.floor(p.y / CHUNK);
     if (sc.contentFor) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const o of sc.contentFor(cx + dx, cy + dy).objects) {
       if (!o.tile || Math.abs(o.x - p.x) > R || Math.abs(o.y - p.y) > R) continue;
@@ -985,18 +990,18 @@ export class Game {
       // (the window with its frame, sill and lintel; with open shutters, those too)
       else if (o.window) { const w = o.placed === 'ventana_contraventanas' && !sc.doorClosed?.(tx, ty) ? 0.7 : 0.45; out.push({ kind: 'window', tile: o.tile, box: alongX ? box(tx + 0.5, ty + 0.5, w, 0.2, 0.88, 2.16) : box(tx + 0.5, ty + 0.5, 0.2, w, 0.88, 2.16) }); }
       else if (o.hearth) { const a = { kind: 'hearth', tile: o.tile, o, yaw: o.yaw ?? yawOf(o.rot), box: box(o.x, o.y, 0.5, 0.5, 0, 1.4) }, mb = this.shapeBox(a, sc); if (mb) { a.box = mb; a.exact = true; } out.push(a); }
-      // (las vallas no se apuntan: solo se quitan con Quitar en el modo construir, B)
+      // (fences are not aimed at: they are only removed with Remove in build mode, B)
     }
-    // Lo de cada sistema: el tablón, las cuevas y los templos, los árboles con fruta, la barca de otro…
+    // Each system's things: the board, caves and temples, trees with fruit, someone else's boat…
     for (const s of this.systems) {
       let more; try { more = s.aimables?.(p, sc, box); } catch (e) { reportFault(e, faultName(s, 'aimables')); }
       // (a model of its own, { name, x, y, yaw }: its box is the model's, and with exact the ray goes against it)
       if (more) for (const a of more) { a.sys = s; if (a.model) { const mb = this.shapeBox(a, sc); if (mb && !a.keepBox) a.box = mb; } out.push(a); }
     }
-    // En primera persona, también las criaturas: se les pega a las que están en la cruceta
+    // In first person, creatures too: one hits those in the crosshair
     if (aimCenter()) for (const m of this.combat.monsters || []) if (sees(m.x, m.y)) { const fly = MONSTERS[m.type].fly, tall = m.type === 'esqueleto' ? 1.4 : 0.7; out.push({ kind: 'monster', e: m, box: box(m.x, m.y, 0.4, 0.4, fly ? 0.9 : 0, fly ? 1.7 : tall) }); }
     if (sc !== this.world) return out;
-    // La gente, los animales y lo que se puede cosechar
+    // People, animals and what can be harvested
     // (a person's box is as tall as the person drawn: the head is aimed at too)
     const who = (kind, e, r, y1, more) => out.push({ kind, e, ...more, box: box(e.x, e.y, r, r, 0, y1) }), tall = (e, y1) => this.view3d?.personHeight?.(e, y1) ?? y1;
     if (!this.world.nilo.hidden && sees(this.world.nilo.x, this.world.nilo.y)) who('npc', this.world.nilo, 0.35, tall(this.world.nilo, 1.5), { n: null });
@@ -1020,7 +1025,7 @@ export class Game {
     const O = this.view3d?.outliner, m = O && O.modelOf(a, sc);
     return m ? O.modelBox(m) : null;
   }
-  // Lo que se hace con lo apuntado (o null)
+  // What is done with what is aimed at (or null)
   actionFor(a) {
     switch (a.kind) {
       case 'placed': {
@@ -1037,13 +1042,13 @@ export class Game {
       case 'wild': return { text: kindName(a.e), run: () => Audio.blip() };
       case 'monster': return { text: MONSTERS[a.e.type].name, run: () => Audio.blip() };
       case 'crop': return this.farm.cropAction(...a.tile);
-      // (lo de cada sistema, aislado como sus ganchos: si falla, no se puede usar eso, pero el resto se sigue viendo)
+      // (each system's, isolated like its hooks: if it fails, that cannot be used, but the rest is still seen)
       case 'sys': try { return a.act(); } catch (e) { reportFault(e, a.sys ? faultName(a.sys, 'act') : 'apuntar'); return null; }
     }
     return null;
   }
-  // Una puerta: se abre o se cierra (cerrarla con el jugador en el hueco lo dejaría atrapado: null). Cerrada y de
-  // otro (de un vecino, o con alguien jugando contigo cerca), primero se llama
+  // A door: it opens or shuts (shutting it with the player in the doorway would trap them: null). Shut and someone
+  // else's (a neighbour's, or with someone playing with you nearby), one knocks first
   // A door up on an upper floor (its storey's, world/scenes.js makeUpper): opened and closed by hand, there and then
   upperDoorAction(door) {
     const sc = this.world.upper, closed = sc.doorClosed(...door), p = this.player;
@@ -1064,12 +1069,13 @@ export class Game {
   }
   // (when the hand gets there: closing it, not on somebody in the gap now, nor on a wheelbarrow)
   doorBlocked(door) { const p = this.player; return (!!p && Math.hypot(this.scene === this.world ? dxOf(door[0] + 0.5, p.x) : door[0] + 0.5 - p.x, door[1] + 0.5 - p.y) < 0.55) || (this.scene === this.world && !!this.barrow?.onDoor(door)); }
-  // Lo colocado: las estaciones se usan, en la cama te tumbas o duermes, en la silla te sientas, las luces se
-  // apagan y se encienden, el cofre, el armario y la mochila se abren; lo demás se recoge (con X, lo que se usa
-  // con E). hungFirst: si encima del mueble cuelga un cuadro, se recoge antes el cuadro (sin apuntar con el ratón)
+  // What is placed: stations are used, in the bed you lie down or sleep, on the chair you sit, the lights are
+  // put out and lit, the chest, the wardrobe and the backpack open; the rest is picked up (with X, what is used
+  // with E). hungFirst: if a painting hangs over the furniture, the painting is picked up first (without aiming with
+  // the mouse)
   placedAction(o, hungFirst = false, sc = this.scene) {   // (sc: up on an upper floor, its storey, world/scenes.js makeUpper)
     const save = () => this.onSave?.();
-    if (o.unknown) return { text: UNKNOWN_NAME, run: () => Audio.error() };   // (de una versión más nueva: no se usa ni se recoge)
+    if (o.unknown) return { text: UNKNOWN_NAME, run: () => Audio.error() };   // (from a newer version: not used or picked up)
     if (o.layer === 'rug') return this.rugAction(o);
     if (o.placed === BARROW.ID) return this.barrow.parkedAction(o);   // (E pushes it, X opens it: barrow.js)
     if (o.placed === 'cart') return this.cart.parkedAction(o);   // (E: hitch, drive, unhitch; X opens it: cart.js)
@@ -1077,7 +1083,7 @@ export class Game {
     if (this.carry.held) { const c = this.carry.stationAction(o); if (c) return c; }   // (with it in the arms: saw it at the bench, butcher it at the kitchen)
     const hung = hungFirst && o.layer !== 'hang' ? [o.tile, ...extraTiles(o.placed, ...o.tile, o.rot)].map(t => [t, sc.ownAt?.('hang', ...t)]).find(([, v]) => v && ITEMS[v.split('@')[0]]) : null;
     const top = hung ? { tile: hung[0], layer: 'hang', placed: hung[1].split('@')[0] } : o;
-    // (lo construido, al desmontarlo, devuelve sus materiales; and only in build mode, B › Remove: xTakes)
+    // (what is built, taken apart, gives back its materials; and only in build mode, B › Remove: xTakes)
     const name = ITEMS[o.placed].name.toLowerCase(), pick = this.xTakes(top) ? { text: t(BUILDABLE[top.placed] ? 'act.dismantle' : 'act.pick_up', { item: itemNoun(top.placed) }), run: () => this.pickUp(top, false, sc) } : null;
     // (running water, pipes.js: a sink, a basin or a tub a pipe joins to a well; tap: the aim hint saying whether it has it)
     { const w = this.pipes?.fixtureAction(o, pick, sc); if (w) return w; }
@@ -1114,12 +1120,12 @@ export class Game {
     if (o.placed === 'desk' && o.fixed) { const a = notaryAction(this, o, pick); if (a) return a; }   // (the notary's: notary.js)
     if (o.placed === 'bell_frame') return { text: t('bell.ring'), run: () => Audio.bell?.() ?? Audio.clink(), alt: pick };
     if (BIZ_THINGS.has(o.placed)) return this.business.action(o, o.fixed ? null : pick);   // (a counter, a shelf or a crate: business.js)
-    if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: llenar la regadera; X: desmontarlo. The big well too)
+    if (wellSpec(o.placed)) return this.farm.wellAction(o, o.fixed ? null : pick);   // (E: fill the watering can; X: take it apart. The big well too)
     // (a chest or a backpack on somebody else's plot, or in a house for sale: not yours to open or take. lots.js; up on an
     // upper floor too, whose tiles are the plot's)
     const lot = (CHESTS[o.placed] || ITEMS[o.placed]?.bag) && o.tile &&(sc === this.world || sc?.isUp) ? (this.lots?.why?.(o.tile[0], o.tile[1]) || (this.rentout?.lockedAt(o.tile) ? this.rentout.why() : '')) : '';   // (or let to somebody: rentout.js)
     const refuse = () => { this.gather.float(lot, '#ffb0a0'); Audio.error(); };
-    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: itemNoun(o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (lleno no se recoge: hay que vaciarlo antes)
+    if (CHESTS[o.placed] && !ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: itemNoun(o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile), o.tile)), alt: pick };   // (full, it is not picked up: it must be emptied first)
     if (ITEMS[o.placed]?.bag) return { text: t('gui.bag.open', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.onChest?.(sc.chestAt(...o.tile) || [], o.tile)), alt: { text: t(this.inv.equip.espalda ? 'gui.bag.take' : 'gui.bag.put_on', { item: noun('item', o.placed) }), run: () => (lot ? refuse() : this.takeBackpack(o)) } };
     const oily = oilLamp(this, o, sc);   // (an old lamp one has put: it burns oil, lampoil.js)
     if (oily) { const a = lampAction(this, o, pick, sc); if (a) return a; }
@@ -1162,7 +1168,7 @@ export class Game {
     Audio.noiseHit(900, 0.25, 0.25);
     this.onSave?.();
   }
-  // El fuego del hogar (el de los vecinos no se recoge)
+  // The hearth's fire (the neighbours' is not picked up)
   hearthAction(hearth) {
     const sc = this.scene, off = sc.lightOff(...hearth), mine = !!sc.ownAt?.('placed', ...hearth), save = () => this.onSave?.();
     // (lit, with a canteen of still water in hand: boil it over the fire, needs.js; X puts the fire out)
@@ -1170,17 +1176,17 @@ export class Game {
     if (boil) return { ...boil, alt: { text: t('act.fire.out'), run: () => { sc.toggleLight(...hearth); Audio.noiseHit(300, 0.25, 0.25); save(); } } };
     return { text: t(off ? 'act.fire.light' : 'act.fire.out'), run: () => { sc.toggleLight(...hearth); Audio.noiseHit(off ? 900 : 300, 0.25, 0.25); save(); }, alt: mine && this.xTakes({ placed: 'chimenea' }) ? { text: t('act.fire.take'), run: () => { if (this.pickUp({ tile: hearth, layer: 'placed', placed: 'chimenea' })) save(); } } : null };
   }
-  // Una ventana: se abre o se cierra (con contraventanas, por fuera; sin ellas, con postigos por dentro)
+  // A window: it opens or shuts (with shutters, outside; without them, with inner shutters inside)
   windowAction(win, sc = this.scene) { const closed = sc.doorClosed(...win); return { text: t(closed ? 'act.window.open' : 'act.window.close'), run: () => { this.view3d.world?.windowSwing?.(win, sc !== this.scene && sc !== this.world, sc.doorClosed(...win)); sc.toggleDoor(...win); Audio.door(); this.onSave?.(); } }; }   // (its leaves swing: world3d.js windowSwing)
-  // La alfombra: con X se recoge (con E no, para no llevársela sin querer)
+  // The rug: X picks it up (not E, so as not to take it by mistake)
   rugAction(rug) { return { text: t('act.rug', { item: ITEMS[rug.placed].plain || ITEMS[rug.placed].name, w: rug.rug.w, h: rug.rug.h }), run: () => Audio.blip(), alt: { text: t('act.take'), run: () => { if (this.pickUp(rug)) this.onSave?.(); } } }; }
-  // La cama: tumbarse (sin dormir), dormir o, en la doble, lo de la familia
+  // The bed: lie down (without sleeping), sleep or, in the double bed, the family things
   async bed(o) {
     if (this.carry.refuse()) return;
     // (a bed on somebody else's plot, or in a house for sale: not yours to lie in. lots.js, lothouses.js)
     const lot = this.scene === this.world && o.tile ? this.lots?.why?.(o.tile[0], o.tile[1]) : '';
     if (lot) { this.gather.float(lot, '#ffb0a0'); Audio.error(); return; }
-    if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (como en Minecraft: usar la cama la hace tu punto de reaparición; not a bed of somebody else's house)
+    if (!o.fixed && !o.tent && o.placed !== 'tent') this.bedSpawn(o);   // (a tent, no: rest.js tentLie) (as in Minecraft: using the bed makes it your respawn point; not a bed of somebody else's house)
     else if (o.fixed && this.scene === this.world) this.hamletHouses?.bedHere(o);   // (the bed of a house of yours in a hamlet: where you come round, hamlethouses.js)
     if (o.placed === 'cama_doble' && !o.fixed) return this.family.bed(o);
     if ((o.tent || o.placed === 'tent') && !(await this.rest.toTent(o))) return;   // (to its mouth first, rest.js)
@@ -1204,12 +1210,12 @@ export class Game {
     const s = this.tracks?.surfaceAt?.(p.x, p.y);
     return s === 'none' || !s ? 'stone' : s;
   }
-  // Llamar a una puerta cerrada: suena para todos los de cerca; si es de un vecino y está en casa, contesta
+  // Knocking at a shut door: it sounds for everyone nearby; if it is a neighbour's and they are at home, they answer
   knockable(door) {
     if (this.vecinoAt(door)) return true;
     return [...(this.live.peers?.values() || [])].some(q => q.entity && q.sc === 'world' && Math.hypot(q.entity.x - door[0], q.entity.y - door[1]) < 10);
   }
-  vecinoAt([tx, ty]) { return Object.entries(HOUSES).find(([, h]) => houseStands(h) && tx === h.x0 + 6 && ty === h.y1 - 1)?.[0] || null; }   // (la puerta: en x0+6, en la fila de abajo)
+  vecinoAt([tx, ty]) { return Object.entries(HOUSES).find(([, h]) => houseStands(h) && tx === h.x0 + 6 && ty === h.y1 - 1)?.[0] || null; }   // (the door: at x0+6, in the bottom row)
   knock(door) {
     const g = this, house = this.vecinoAt(door), h = this.days.hour;
     this.knocked = { k: String(door), until: this.time + 8 };
@@ -1225,7 +1231,7 @@ export class Game {
       if (this.scene.doorClosed(...door)) { this.scene.toggleDoor(...door); Audio.door(); }
     }, 900);
   }
-  // X: lo segundo que se puede hacer aquí (recoger lo que se usa con E)
+  // X: the second thing that can be done here (picking up what is used with E)
   // (X: at once, or, if it has to be held, from now on: ui/prompts.js; altRelease, letting go of it)
   altAction() {
     if (this.mode === 'play' && this.fishing.holdX()) return;
@@ -1259,7 +1265,7 @@ export class Game {
     if (this.busy || this.mode !== 'play' || this.player?.pose || this.inv.selected !== T.i || this.inv.held?.id !== T.id) { this.throwing = null; return 0; }
     return Math.max(0, Math.min(1, (this.time - T.at - THROW_WAIT) / THROW_FULL));
   }
-  // Tirar al suelo lo que se lleva en la mano (uno, o el montón entero)
+  // Dropping what is held in the hand (one, or the whole stack)
   toss(all = false) {
     if (this.barrow.pushing) { if (this.mode === 'play' && !this.busy) this.barrow.park(this.barrow.stuckFor() > 2 ? 'q' : false); return; }   // (Q parks the wheelbarrow; stuck in something for 2 s, further away: barrow.js park)
     if (this.carry.held) return this.carry.drop();   // (Q puts down what the arms carry: carry.js)
@@ -1288,7 +1294,7 @@ export class Game {
       // (the weight inventory: to its list, whatever it already carried in its slots past the hotbar; what does not fit, at
       // your feet)
       if (inv.weight) inside.forEach(s => { if (s && ITEMS[s.id]) { const left = inv.add(s.id, s.n, extraOf(s)); if (left) this.gather.throwOut(s.id, left, extraOf(s)); } else if (s) inv.kept.push({ i: -1, s }); });
-      else inside.forEach((s, j) => { if (s && ITEMS[s.id]) inv.slots[HOTBAR + j] = s; else if (s) inv.kept.push({ i: HOTBAR + j, s }); });   // (lo de una versión más nueva, apartado: ver Inventory)
+      else inside.forEach((s, j) => { if (s && ITEMS[s.id]) inv.slots[HOTBAR + j] = s; else if (s) inv.kept.push({ i: HOTBAR + j, s }); });   // (things from a newer version, set aside: see Inventory)
       inv.changed();
       Audio.pickup();
       this.onSave?.();
@@ -1299,7 +1305,7 @@ export class Game {
   }
   // Is that backpack on the ground still there? (a scene without layers, the caves', has none: canPlace refuses it there)
   backpackAt(o) { const sc = this.scene; return !!o?.tile && (!sc.ownAt || !!ITEMS[parsePlaced(sc.ownAt(o.layer || 'placed', ...o.tile) || '')[0]]?.bag); }
-  // Dejar en el suelo, delante, la mochila que llevas puesta, con todo lo que lleve dentro
+  // Leaving on the ground, in front, the backpack you have on, with everything in it
   dropBackpack() {
     const p = this.player, sc = this.scene, inv = this.inv;
     if (!p || !inv.equip.espalda) return t('gui.inventory.no_bag');
@@ -1317,7 +1323,7 @@ export class Game {
       list.forEach((i, j) => { chest[j] = inv.slots[i]; }); inv.slots.length = HOTBAR;
       if (folded) { inv.slots.push(folded); inv.selected = HOTBAR; inv.bare = false; }
     }
-    else for (let j = 0; j < 27; j++) { chest[j] = inv.slots[HOTBAR + j] || inv.takeKept(HOTBAR + j) || null; inv.slots[HOTBAR + j] = null; }   // (lo apartado que iba en ella, también)
+    else for (let j = 0; j < 27; j++) { chest[j] = inv.slots[HOTBAR + j] || inv.takeKept(HOTBAR + j) || null; inv.slots[HOTBAR + j] = null; }   // (what was set aside in it, too)
     delete inv.equip.espalda;
     inv.changed();
     sc.chestTouched(tx, ty);
@@ -1342,14 +1348,14 @@ export class Game {
     const used = CHESTS[o.placed] && o.tile ? this.chestlock?.why(o.tile) : '';   // (a chest, backpack or wheelbarrow whose window another player has open: chestlock.js)
     if (used) { this.gather.float(used, '#ffb0a0'); Audio.error(); return false; }
     // (a log or a carcass, taken with B › Remove or X: its parts, as with the slot inventory; it is never moved. carry.js)
-    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || sc.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (sc === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (lo que venía puesto no se recoge sin querer: solo la valla de tu jardín y, en modo construir, todo)
-    // Lo que se construye (las piezas, como la valla, y los muebles y las estaciones) no vuelve a la mochila: devuelve
-    // sus materiales
+    if (BULKY[o.placed]) { const wait = this.carry.notYours(o); if (wait) { this.carry.say(wait); Audio.error(); return false; } if (carry || sc.unplace(o) === false) return false; this.carry.forget(o.tile); const parts = this.carry.giveParts(o.placed); if (sc === this.world && !o.fixed) this.live?.tookPlaced?.(o.layer || 'placed', o.tile, parts); Audio.pickup(); return true; }   // (what came placed is not picked up by mistake: only your garden's fence and, in build mode, everything)
+    // What is built (pieces, like the fence, and furniture and stations) does not go back to the backpack: it gives
+    // back its materials
     const B = BUILDABLE[o.placed] || (PIECES[o.placed] && !ITEMS[o.placed] ? PIECES[o.placed] : null);
     // (a wheelbarrow with stacks or big things on it is not taken down nor moved: barrow.js)
     if (o.placed === BARROW.ID && this.barrow.loaded(o.tile)) { this.gather.float(t('barrow.empty_first'), '#ffb0a0'); Audio.error(); return false; }
     if (o.placed === 'cart' && (this.barrow.loaded(o.tile) || this.cart.hitched(o.tile))) { this.gather.float(t(this.cart.hitched(o.tile) ? 'cart.unhitch_first' : 'cart.empty_first'), '#ffb0a0'); Audio.error(); return false; }
-    // (una alfombra vuelve como la del telar de su tamaño; las de antes, de cualquier tamaño, se ponían con V)
+    // (a rug comes back as the loom's of its size; old ones, of any size, were put with V)
     const r = o.layer === 'rug' && o.rug, id = r ? rugId(ITEMS[o.placed].rug || o.placed, RUG_MADE.find(([w, h]) => (w === r.w && h === r.h) || (w === r.h && h === r.w)) || [1, 1]) : o.placed;
     if (!B && o.placed !== SACK && this.inv.room(id) < 1) { this.gather.float(this.inv.weight && !bagOK(id) ? t('carry.hands_full') : t('craft.no_room'), '#ffb0a0'); Audio.error(); return false; }
     if (MACHINES[o.placed] && o.tile && (sc === this.world || sc === this.world?._upper) && !machineEmpty(machineAt(this.world, o.tile))) { this.gather.float(t('build.empty_first', { what: itemNoun(o.placed) }), '#ffb0a0'); Audio.error(); return false; }
@@ -1462,7 +1468,7 @@ export class Game {
     if (to === 'family') {
       this.house.family = true;
       setFamilyHouse(true);
-      this.world.rebuildVillage();   // (los árboles y arbustos que había donde va la casa ya no están)
+      this.world.rebuildVillage();   // (the trees and bushes where the house goes are gone)
       this.layHouse('family', false);
     } else { this.house.big = true; this.layHouse(true, false); }
     this.onSave?.();
@@ -1478,8 +1484,8 @@ export class Game {
     this.onSave?.();
     return n;
   }
-  // Nilo convierte la casa ampliada en la casa familiar: más grande, con dormitorio, cuarto de los niños, baño,
-  // cocina y salón (los muebles, de cada uno)
+  // Nilo turns the enlarged house into the family house: bigger, with a bedroom, a children's room, a bathroom,
+  // a kitchen and a living room (the furniture, each one's own)
   async offerFamily() {
     if (await this.reformBusy()) return;
     const cost = [['tablas', 80], ['piedra', 60], ['lingote_hierro', 6]], ok = cost.every(([id, n]) => this.inv.count(id) >= n);
@@ -1491,14 +1497,14 @@ export class Game {
     await hud.say('Nilo', [t('npc.nilo.family.done')]);
     this.onSave?.();
   }
-  // Tu casa: su tamaño (false, true o 'family') y su solar
+  // Your house: its size (false, true or 'family') and its plot
   get houseSize() { return this.house.family ? 'family' : !!this.house.big; }
   houseRect() { return this.house.family ? HOUSE_FAMILY : this.house.big ? HOUSE_BIG : HOUSE; }
-  // ¿Está el jugador a cubierto? En una cueva o bajo un tejado del mundo
+  // Is the player under cover? In a cave or under a roof of the world
   get indoors() { return !!(this.player?.inside || this.underRoof); }
   // Is the village's pharmacy or notary's office open now? (the maps: ui/blips.js)
   officeOpen(id) { return id === 'pharmacy' ? pharmacyOpen(this) : notaryOpen(this); }
-  // Nombre de la casa en la que está el jugador
+  // The name of the house the player is in
   houseName() {
     const p = this.player, own = inOwnHouse(p.x, p.y), room = this.roomName(own);
     if (room) return room;
@@ -1530,15 +1536,15 @@ export class Game {
     const air = this.room?.kind === 'draughty' && (mine || this.world.ownAt('roof', Math.floor(p.x), Math.floor(p.y))) ? this.draught() : '';
     return own && air ? `${own} · ${air}` : (own !== name && own) || air;
   }
-  // La casilla de dentro de tu casa, junto a la puerta (donde despiertas si te rescatan)
+  // The tile inside your house next to the door (where you wake if you are rescued)
   homeSpot() {
     if (this.house?.lodger && !this.house.built) return [...INN_FOOT];   // (no house yet: the inn, by the stairs)
     const H = this.houseRect(), [dx, dy] = doorTile(H.x0, H.y0, this.houseSize);
     return [dx + 0.5, dy - 0.5];
   }
-  // Llevar al jugador a un sitio del mundo de fuera (/tp): sale de la cueva si está en una, se levanta y, si allí
-  // no hay agua, se baja de la barca (a caballo, va con él). cover: si es lejos, a oscuras (ver coverJump); sin él, de
-  // golpe (las pruebas y el banco, que miran la vista justo después)
+  // Takes the player to a place in the outside world (/tp): they leave the cave if in one, stand up and, if there is
+  // no water there, get out of the boat (on horseback, the horse goes with them). cover: if it is far, in the dark (see
+  // coverJump); without it, at once (the tests and the bench, which look at the view right after)
   teleport(x, y, cover = false) {
     const p = this.player;
     if (!p || !this.world || !Number.isFinite(x) || !Number.isFinite(y)) return false;
@@ -1549,22 +1555,22 @@ export class Game {
     const far = this.scene !== this.world || Math.hypot(dxOf(x, p.x), y - p.y) > JUMP_COVER;
     if (p.pose) this.rest.stand();
     if (this.scene !== this.world) { this.scene = this.world; p.inside = false; }
-    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.crew.moor(p.x, p.y, 0);   // (te llevan a tierra remando: la barca se queda amarrada donde estabas)
+    if (p.boat && !this.world.water(x, y) && !this.crew.hasMate()) this.crew.moor(p.x, p.y, 0);   // (they take you ashore rowing: the boat stays moored where you were)
     Object.assign(p, { x, y, vx: 0, vy: 0, z: 0, vz: 0, boat: (p.boat || (!!p.aboard && !this.crew.active())) && !!this.world.water(x, y), aboard: null });
     if (cover && far) this.coverJump(); else this.view3d.snap();
     this.updatePlace();
     return true;
   }
   teleportHome(cover = false) { const [x, y] = this.wakeSpot(); return this.teleport(x, y, cover); }   // (/tp home: the home you wake in)
-  // Un salto lejos (/tp, lo que manda el servidor, cruzar un polo): a oscuras, como al entrar en una cueva. Lo de allí (el
-  // suelo, los trozos, los árboles, los programas de sombreado) se hace tapado y por tandas (ver engine.js, whenReady), en
-  // vez de un fotograma de más de un segundo con la imagen parada. Mientras se funde a negro, la vista se queda con la
-  // última imagen (hold): si no, la cámara iría corriendo hasta allí, haciendo de paso todo lo de en medio. El jugador ya
-  // está allí (para el juego y la red): solo espera la vista. Otro salto mientras tanto solo cambia adónde
-  // (covers: cuántas veces otro ha tapado la pantalla por su cuenta, al morir o al salir de la partida; si pasa a medias,
-  // destapa quien tapó después, no este salto). jumping: el número del salto en marcha (al salir de la partida se olvida:
-  // el de una partida vieja no estorba al primero de la nueva). Mientras, a ciegas, el jugador se queda quieto (ver update)
-  // y no se abren la pausa ni el mapa (no se verían: ver menus.js)
+  // A far jump (/tp, what the server orders, crossing a pole): in the dark, as on entering a cave. What is there (the
+  // ground, the chunks, the trees, the shader programs) is made covered and in batches (see engine.js, whenReady), instead
+  // of a frame of over a second with the picture frozen. While it fades to black, the view keeps the
+  // last picture (hold): otherwise the camera would run there, making everything in between on the way. The player is
+  // already there (for the game and the network): only the view waits. Another jump meanwhile only changes where to
+  // (covers: how many times something else covered the screen on its own, on dying or leaving the game; if it happens
+  // halfway, whoever covered later uncovers, not this jump). jumping: the number of the jump under way (on leaving the game
+  // it is forgotten: an old game's does not get in the way of the new one's first). Meanwhile, blind, the player stays
+  // still (see update) and the pause and the map do not open (they would not be seen: see menus.js)
   async coverJump() {
     const v = this.view3d;
     if (!v.whenReady || this.jumping) { v.snap(); return; }
@@ -1573,7 +1579,7 @@ export class Game {
     try {
       v.hold = true;
       await hud.fade(true);
-      if (this.jumping !== mine) return;   // (se ha salido de la partida mientras se fundía)
+      if (this.jumping !== mine) return;   // (the game was left while it faded)
       this.body?.applyGrowth();   // (hair and beard grown: only where it does not show, body.js §2.5)
       v.hold = false;
       v.snap();
@@ -1581,20 +1587,20 @@ export class Game {
     } finally { if (this.jumping === mine) { v.hold = false; this.jumping = false; } }
     if (this.covers === mine) await hud.fade(false);
   }
-  // Llevar al jugador adonde reaparece (cuando cae en combate): su punto (/spawnpoint) o su casa
+  // Takes the player to where they respawn (when they fall in combat): their point (/spawnpoint) or their house
   goHome() {
     const [x, y] = this.respawnSpot();
     Object.assign(this.player, { inside: false, x, y, view: 'front', dir: null, boat: false, aboard: null, mount: false });
     this.scene = this.world;
     this.updatePlace();
   }
-  // Devuelve algo a la mochila; si no cabe, al suelo
-  giveBack(id, n = 1, from) {   // (from: la casilla de donde sale, para que la ropa conserve su color)
-    if (!knownItem(id)) { this.inv.keepUnknown({ ...from, id, n }); return; }   // (de una versión más nueva: en el suelo se perdería; se guarda aparte, ver Inventory)
+  // Gives something back to the backpack; if it does not fit, to the ground
+  giveBack(id, n = 1, from) {   // (from: the slot it comes from, so clothes keep their colour)
+    if (!knownItem(id)) { this.inv.keepUnknown({ ...from, id, n }); return; }   // (from a newer version: on the ground it would be lost; it is kept apart, see Inventory)
     const left = this.inv.add(id, n, extraOf(from));
     if (left && this.player) this.gather.throwOut(id, left, extraOf(from));
   }
-  // Primera casilla libre de dentro de una casa (sin contar la de delante de la puerta), o null
+  // The first free tile inside a house (not counting the one in front of the door), or null
   freeTile(H, dx, dy) {
     const w = this.world;
     for (let ty = H.y0 + 1; ty < H.y1 - 1; ty++) for (let tx = H.x0 + 1; tx < H.x1 - 1; tx++) {
@@ -1603,9 +1609,9 @@ export class Game {
     }
     return null;
   }
-  // Levanta tu casa con piezas de construcción (partida nueva, partida de antes del cambio o la ampliación
-  // de Nilo). Lo que haya del jugador donde va un muro vuelve a la mochila (las piezas devuelven sus
-  // materiales); un cofre con cosas se cambia de sitio dentro de la casa. furnish: con muebles.
+  // Raises your house with building pieces (a new game, a game from before the change, or Nilo's
+  // enlargement). Whatever the player has where a wall goes goes back to the backpack (pieces give back their
+  // materials); a chest with things is moved inside the house. furnish: with furniture.
   layHouse(size, furnish) {
     const w = this.world, H = size === 'family' ? HOUSE_FAMILY : size ? HOUSE_BIG : HOUSE, [dx, dy] = doorTile(H.x0, H.y0, size);
     const style = cleanLook(this.house?.style), roof = style?.roof ? { roof: style.roof } : {};   // (its look from Nilo's catalogue: src/refit.js)
@@ -1615,8 +1621,9 @@ export class Game {
       const cur = w.ownAt('placed', tx, ty);
       if (!cur) return;
       const [cid, rot] = parsePlaced(cur), o = { tile: [tx, ty], layer: 'placed', placed: cid };
-      // (de una versión más nueva: no se sabe si es un cofre o una máquina. Se cambia de sitio tal cual, con lo que guarde
-      // dentro; sin sitio, a la mochila (apartado: ver Inventory) y lo de dentro de un cofre, a la mochila también)
+      // (from a newer version: one cannot tell whether it is a chest or a machine. It is moved as it is, with what it
+      // keeps inside; with no room, to the backpack (set aside: see Inventory), and what is inside a chest, to the
+      // backpack too)
       if (!knownItem(cid)) {
         const k0 = `${tx},${ty}`, d0 = w.delta(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)), spot = this.freeTile(H, dx, dy);
         const inside = Object.fromEntries(['chest', 'machine', 'incub'].filter(l => d0?.[l]?.[k0] !== undefined).map(l => [l, d0[l][k0]]));
@@ -1643,16 +1650,17 @@ export class Game {
         for (const it of items || []) if (it) this.giveBack(it.id, it.n, it);
         for (const [id, day, cq] of loads) this.carry.toShore([id, Profile.id || 'me', day ?? null, dx + 0.5, dy + 1.5, 0, cq], dx + 0.5, dy + 1.5);   // (on the ground in front of the door, out of where the walls go; with no room, its parts to the backpack)
       }
-      // (lo construido, como al desmontarlo: sus materiales; ver pickUp. Un pozo en un hoyo del jardín, por ejemplo)
+      // (what is built, as when taking it apart: its materials; see pickUp. A well in a hole in the garden, for
+      // instance)
       const B = BUILDABLE[cid] || (PIECES[cid] && !ITEMS[cid] ? PIECES[cid] : null);
       if (B) { for (const [m, n] of B.cost) this.giveBack(m, n); } else this.giveBack(cid, 1);
     };
-    // (lo cavado o apilado en el jardín donde va la casa, y delante de su puerta, se allana: la casa va a ras del suelo del
-    // pueblo. Lo que hubiera puesto en un hoyo vuelve a la mochila)
+    // (what is dug or piled in the garden where the house goes, and in front of its door, is levelled: the house sits flush
+    // with the village's ground. Whatever was put in a hole goes back to the backpack)
     // (a big well that takes the tile from its anchor in the next one goes too: see scenes.js, wellOf)
     for (let ty = H.y0; ty <= H.y1; ty++) for (let tx = H.x0; tx < H.x1; tx++) if ((ty < H.y1 || tx === dx) && w.digH(tx, ty) !== null) { const wa = w.wellOf(tx, ty); if (wa && (wa.tx !== tx || wa.ty !== ty)) clear(wa.tx, wa.ty); clear(tx, ty); w.digReset(tx, ty); }
-    // (en la casa familiar el hogar va en el salón: el de antes, que quedaría en un dormitorio, se cambia allí; si
-    // había más, los otros vuelven a la mochila)
+    // (in the family house the hearth goes in the living room: the old one, which would be left in a bedroom, is moved
+    // there; if there were more, the others go back to the backpack)
     if (size === 'family') {
       let n = 0;
       for (let ty = H.y0; ty < H.y1; ty++) for (let tx = H.x0; tx < H.x1; tx++) if (parsePlaced(w.ownAt('placed', tx, ty) || '')[0] === 'chimenea') { w.unplace({ tile: [tx, ty], layer: 'placed', placed: 'chimenea' }); n++; }
@@ -1662,13 +1670,13 @@ export class Game {
       const [tx, ty] = t.split(',').map(Number), [id, rot] = parsePlaced(raw);
       if (PIECES[id]) {
         if (parsePlaced(w.ownAt('placed', tx, ty) || '')[0] === id) continue;
-        const a = w.anchorOf(tx, ty);   // (lo de varias casillas que pisa un muro nuevo, por ejemplo los pies de una cama)
+        const a = w.anchorOf(tx, ty);   // (multi-tile things a new wall stands on, for instance the foot of a bed)
         if (a) clear(...a);
         clear(tx, ty); w.place(tx, ty, id, rot);
       }
-      else if (!w.ownAt('placed', tx, ty)) w.place(tx, ty, id, rot);   // muebles: solo donde no haya nada del jugador
+      else if (!w.ownAt('placed', tx, ty)) w.place(tx, ty, id, rot);   // furniture: only where the player has nothing
     }
-    // Muros de antes que al ampliar quedan dentro: fuera (menos los de los cuartos del plano)
+    // Old walls that end up inside when enlarging: out (except those of the plan's rooms)
     for (let ty = H.y0; ty < H.y1; ty++) for (let tx = H.x0; tx < H.x1; tx++) {
       if (!interior(tx, ty) || PIECES[parsePlaced(bp.placed[`${tx},${ty}`] || '')[0]]) continue;
       const cur = w.ownAt('placed', tx, ty), kind = cur && PIECES[parsePlaced(cur)[0]]?.kind;
@@ -1681,14 +1689,14 @@ export class Game {
     // (the look chosen in Nilo's catalogue, on the walls, doors, shutters and roof the house has now: a reform keeps it)
     if (style) applyLook(w, rectOf(H), style);
   }
-  // Las camas ocupan dos casillas: lo que haya puesto donde van los pies se cambia de sitio dentro de casa
+  // Beds take two tiles: whatever is placed where the foot goes is moved inside the house
   makeRoomForBeds() {
     const w = this.world, H = this.houseRect(), [dx, dy] = doorTile(H.x0, H.y0, this.houseSize);
     for (let ty = H.y0; ty < H.y1; ty++) for (let tx = H.x0; tx < H.x1; tx++) {
       const [id, rot] = parsePlaced(w.ownAt('placed', tx, ty) || '');
       if (id !== 'cama') continue;
       const [fx, fy] = footTile(tx, ty, rot), cur = w.ownAt('placed', fx, fy);
-      if (!cur || PIECES[parsePlaced(cur)[0]]) continue;   // nada, o un muro (la cama se queda como está)
+      if (!cur || PIECES[parsePlaced(cur)[0]]) continue;   // nothing, or a wall (the bed stays as it is)
       const items = w.chestAt(fx, fy), [cid, crot] = parsePlaced(cur);
       w.unplace({ tile: [fx, fy], layer: 'placed', placed: cid });
       const spot = this.freeTile(H, dx, dy);
@@ -1697,16 +1705,16 @@ export class Game {
       if (items) w.delta(Math.floor(spot[0] / CHUNK), Math.floor(spot[1] / CHUNK)).chest[`${spot[0]},${spot[1]}`] = items;
     }
   }
-  // El candelabro de tu casa, en medio, si ahí no hay nada y no tienes ya otro colgado (la casa familiar no lo trae: la
-  // amuebla el jugador)
+  // Your house's candelabrum, in the middle, if there is nothing there and you do not already have another one hung
+  // (the family house does not bring it: the player furnishes it)
   hangHouseLamp() {
     if (this.house.family) return;
     const w = this.world, big = this.house.big, H = big ? HOUSE_BIG : HOUSE, { w: W, h } = houseSize(big), tx = H.x0 + Math.floor(W / 2) - 1, ty = H.y0 + Math.floor(h / 2) - 1;
     for (let y = H.y0; y < H.y1; y++) for (let x = H.x0; x < H.x1; x++) if (parsePlaced(w.at('placed', x, y) || '')[0] === 'candelabro') return;
     if (!w.at('placed', tx, ty) && !w.footAt(tx, ty) && w.roofAt(tx, ty)) w.place(tx, ty, 'candelabro');
   }
-  // La cama y el hogar de tu casa que no estén contra un muro pasan a su sitio del plano (contra la pared
-  // de atrás), si está libre
+  // The bed and the hearth of your house that are not against a wall move to their place in the plan (against the back
+  // wall), if it is free
   tidyHouse() {
     if (this.house.family) return;
     const w = this.world, big = this.house.big, H = big ? HOUSE_BIG : HOUSE, bp = houseBlueprint({ x0: H.x0, y0: H.y0, big });
@@ -1724,13 +1732,13 @@ export class Game {
       }
     }
   }
-  // Muebles y cofres de la habitación de antes (coordenadas de la habitación): dentro de la casa nueva.
-  // Lo que no cabe va a la mochila o al suelo.
+  // Furniture and chests from the old room (room coordinates): inside the new house.
+  // What does not fit goes to the backpack or the ground.
   migrateRoom(house) {
     const entries = Object.entries(house?.placed || {});
     if (!entries.length) return;
     const w = this.world, H = this.houseRect(), [dx, dy] = doorTile(H.x0, H.y0, this.houseSize);
-    entries.sort(([a], [b]) => (house.chests?.[b] ? 1 : 0) - (house.chests?.[a] ? 1 : 0));   // los cofres primero
+    entries.sort(([a], [b]) => (house.chests?.[b] ? 1 : 0) - (house.chests?.[a] ? 1 : 0));   // chests first
     let lost = 0;
     for (const [k, raw] of entries) {
       const [id, rot] = parsePlaced(raw), spot = this.freeTile(H, dx, dy);
@@ -1745,7 +1753,7 @@ export class Game {
     }
     hud.toast(t('toast.old.house', { lost: lost ? 'yes' : 'no' }));
   }
-  // Cambiar a otra escena (cuevas, mazmorras…) con fundido. `inside`: no se ve el mapa ni el cielo.
+  // Changes to another scene (caves, dungeons…) with a fade. `inside`: neither the map nor the sky is seen.
   async goTo(scene, x, y, { inside = true, sound = true } = {}) {
     if (this.barrow?.pushing) this.barrow.park(true);   // (into a cave or out of it: the wheelbarrow stays where you were)
     if (this.cart?.rec) this.cart.getDown(true);   // (and the cart)
@@ -1756,23 +1764,23 @@ export class Game {
     this.body?.applyGrowth();
     Object.assign(this.player, { x, y, inside, view: 'front', dir: null });
     this.scene = scene;
-    // (lo que se soltó al morir en esta cueva o mazmorra sigue ahí: las cuevas se rehacen al entrar)
+    // (what was dropped on dying in this cave or dungeon is still there: caves are rebuilt on entering)
     const key = this.sceneKey(scene);
     for (const d of this.gather.drops) if (d.sceneKey === key) d.scene = scene;
     Audio.indoors = inside;
     this.build.toggle(false);
     this.updatePlace();
     this.view3d.snap();
-    await this.view3d.whenReady?.(1500);   // (el suelo se hace en otro hilo: que esté antes de destapar)
+    await this.view3d.whenReady?.(1500);   // (the ground is made on another thread: it must be ready before uncovering)
     await hud.fade(false);
     this.busy = false;
   }
-  // Casilla bajo un punto de la pantalla (ratón o dedo): el rayo desde la cámara hasta el suelo
-  // El aspecto del jugador con la ropa que lleva puesta (cambia al ponerse o quitarse algo)
+  // The tile under a point of the screen (mouse or finger): the ray from the camera to the ground
+  // The player's look with the clothes they have on (it changes on putting something on or taking it off)
   appearance() {
     if (!this.player) return null;
-    // (solo cambia con la ropa puesta y su color, con la etapa de su desgaste y con lo crecidos que estén el pelo y la barba
-    // (body.applied); lo gastada que esté la armadura no rehace el muñeco)
+    // (it only changes with the clothes worn and their colour, with the stage of their wear and with how grown the hair and
+    // the beard are (body.applied); how worn the armour is does not rebuild the figure)
     const L = this.looked, grow = this.body.applied;
     if (L && L.v === this.inv.v && L.base === this.player.look && L.hair === grow.hair && L.beard === grow.beard) return L.look;
     const key = Object.entries(this.inv.equip).map(([k, it]) => `${k}:${it.id}:${it.color}:${wearStage(k, it)}${it.fit || ''}`).sort().join('|') + `|g${grow.hair}${grow.beard}`;
@@ -1792,18 +1800,18 @@ export class Game {
     return this.kitList;
   }
   tileAtScreen(clientX, clientY) { return this.scene ? this.view3d.tileAt(clientX, clientY) : null; }
-  // La casilla con la que se trabaja la tierra: un paso por delante o, en primera persona, la que está en la cruceta (si llega)
+  // The tile the earth is worked on: a step ahead or, in first person, the one in the crosshair (if it reaches)
   aimTile() {
     const p = this.player, mt = aimCenter() ? this.mouseTile() : null;
     return mt && Math.hypot(mt[0] + 0.5 - p.x, mt[1] + 0.5 - p.y) < 2.5 ? mt : [Math.floor(p.x + p.face.x * 0.9), Math.floor(p.y + p.face.y * 0.9)];
   }
-  // La casilla bajo el ratón mientras está sobre el juego (null si no), recalculada en cada fotograma: la
-  // cámara se mueve aunque el ratón se quede quieto
+  // The tile under the mouse while it is over the game (null if not), recalculated every frame: the
+  // camera moves even if the mouse stays still
   mouseTile() {
     const p = this.mousePoint();
     return p && [Math.floor(p[0]), Math.floor(p[1])];
   }
-  // El punto exacto (con decimales) bajo el ratón: para colocar libre
+  // The exact point (with decimals) under the mouse: for free placing
   mousePoint() {
     const m = this.mouse;
     if (!m?.in || !this.scene) return null;
@@ -1811,11 +1819,11 @@ export class Game {
     return m.point;
   }
 
-  // ---------- bucle ----------
+  // ---------- loop ----------
   run() {
     let last = performance.now(), acc = 0, drawnAt = -1e9, ticks = 0, prevNow = 0;
-    const perf = this.perf = { frames: 0, steps: 0, update: 0, draw: 0, max: 0 };   // (lo que cuesta cada fotograma: para el panel de F3)
-    // Avanzar el juego (la simulación y la red) hasta ahora, a pasos fijos; cap: lo que se recupera como mucho de una vez
+    const perf = this.perf = { frames: 0, steps: 0, update: 0, draw: 0, max: 0 };   // (what each frame costs: for the F3 panel)
+    // Advances the game (the simulation and the network) to now, in fixed steps; cap: the most that is caught up at once
     const advance = (now, cap) => {
       const real = Math.min(cap, Math.max(0, (now - last) / 1000));
       acc += real;
@@ -1823,7 +1831,8 @@ export class Game {
       // (slow motion: the same 60 steps a second of real time, each one shorter. With fewer steps the drawing, which does
       // not interpolate between steps, would move everybody in jumps every 3 or 4 frames. The network, at its real pace)
       const ts = this.slowScale(real);
-      // (un fallo al avanzar tampoco: se avisa y el juego sigue respondiendo; los de cada sistema ni llegan aquí: ver hook)
+      // (a fault while advancing does not stop it either: it is reported and the game keeps responding; each system's do
+      // not even reach here: see hook)
       try { while (acc >= STEP) { this.update(STEP * ts, STEP); acc -= STEP; perf.steps++; } } catch (e) { acc = 0; reportFault(e, 'paso'); this.updateError = e.message; }
     };
     this.advance = advance;   // (for the tests)
@@ -1832,30 +1841,31 @@ export class Game {
       if (this.padPoll) try { this.padPoll(now); } catch (e) { reportFault(e, 'padPoll'); }   // (?mando: the gamepad, src/gamepad.js)
       advance(now, 0.25);
       const t1 = performance.now();
-      // Sin el foco (otra ventana delante, con esta aún a la vista), se dibuja a unos 20 fps: menos calor y batería, y la
-      // gráfica para lo que sí se está mirando. El juego y la red siguen a su paso, en cada fotograma
-      // (Ajustes' frame cap, GFX.frameMs: 0 unlimited; drawnAt steps by the gap so a 144 Hz screen still averages the cap)
+      // Without focus (another window in front, with this one still in sight), it draws at about 20 fps: less heat and
+      // battery, and the graphics card for what is really being looked at. The game and the network go on at their pace,
+      // every frame (Ajustes' frame cap, GFX.frameMs: 0 unlimited; drawnAt steps by the gap so a 144 Hz screen still
+      // averages the cap)
       const cap = GFX.frameMs;
       if (cap && !this.unfocused ? now - drawnAt >= cap - 2 : !this.unfocused || now - drawnAt >= BLUR_MS - 4) {
         drawnAt = cap && !this.unfocused ? Math.max(drawnAt + cap, now - cap) : now;
         // (Settings' Auto quality: the gap between drawn frames in the world, focused and shown; elsewhere (the menu, the pause and the
         // map, where the world is not drawn and frames cost nothing) it starts measuring again)
         if (Settings.v.autoQ) { if (this.mode === 'play' && this.player && !this.unfocused && !document.hidden && prevNow) Settings.autoFrame(now - prevNow); else Settings.autoPause(); prevNow = now; }
-        // (un fallo al dibujar no para el juego: se avisa y se sigue)
+        // (a fault while drawing does not stop the game: it is reported and it goes on)
         try { this.render(); } catch (e) { reportFault(e, 'dibujo'); this.renderError = e.message; }
       }
       const t2 = performance.now();
       perf.frames++; perf.update += t1 - t0; perf.draw += t2 - t1; perf.max = Math.max(perf.max, t2 - t0);
-      // (la música, también aislada: es lo único que queda antes de pedir el fotograma siguiente)
+      // (the music, isolated too: it is the only thing left before asking for the next frame)
       if (++ticks % 30 === 0) try { Music.update(this); } catch (e) { reportFault(e, 'Music.update'); }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
-    // Con la pestaña oculta (o la ventana tapada del todo) el navegador ya no da fotogramas: sin esto se paraba el juego
-    // entero, también la red (los demás te veían quieto y, si llevabas el mundo, el mundo de todos se paraba). Sigue
-    // avanzando con un reloj, sin dibujar. El reloj va en un hilo aparte (Worker): en la página, Chrome deja los relojes de
-    // una pestaña oculta en uno por segundo y, pasados 5 minutos, en uno por minuto (con el tope de 1 s por llamada, el
-    // juego iría 60 veces más lento); a los de un Worker no los frena. Sin Worker, el reloj de la página
+    // With the tab hidden (or the window fully covered) the browser gives no more frames: without this the whole game
+    // stopped, the network too (the others saw you standing still and, if you ran the world, everyone's world stopped). It
+    // keeps advancing with a timer, without drawing. The timer runs on a separate thread (Worker): in the page, Chrome
+    // slows the timers of a hidden tab to one per second and, after 5 minutes, to one per minute (with the 1 s cap per
+    // call, the game would run 60 times slower); a Worker's it does not slow down. Without a Worker, the page's timer
     const tick = () => { if (document.hidden) advance(performance.now(), 1); };
     let clock = null;
     try {
@@ -1863,14 +1873,14 @@ export class Game {
       clock.onmessage = tick;
       clock.onerror = () => { clock.terminate(); setInterval(tick, 250); };
     } catch { setInterval(tick, 250); }
-    // (el foco, por sus avisos: en un Chrome sin pantalla no llega ninguno y se dibuja siempre a todo)
+    // (the focus, by its events: in a Chrome with no screen none arrive, and it always draws at full speed)
     addEventListener('blur', () => { this.unfocused = true; this.view3d.capped = true; });
     addEventListener('focus', () => { this.unfocused = false; this.view3d.capped = false; });
   }
 
-  // Sin dibujar (el mundo del servidor): solo avanza, a pasos fijos, unas 20 veces por segundo. Un fallo al avanzar se
-  // avisa (en el terminal del servidor: ver faults.js) y se sigue
-  // (tps: los pasos por segundo de verdad del último segundo, y lo que tardan; para /tps en el terminal)
+  // Without drawing (the server's world): it only advances, in fixed steps, about 20 times a second. A fault while
+  // advancing is reported (in the server's terminal: see faults.js) and it goes on
+  // (tps: the real steps per second over the last second, and how long they take; for /tps in the terminal)
   runHeadless() {
     let last = performance.now(), acc = 0, steps = 0, busy = 0, t0 = last;
     this.tps = { steps: 60, ms: 0 };
@@ -1884,8 +1894,8 @@ export class Game {
     }, 50);
   }
 
-  // Dónde se va a jugar, en el menú (aún sin jugador): donde se quedó la partida guardada, para hornear los árboles
-  // lejanos de la estación de allí (en el otro hemisferio, la contraria). null: no se sabe
+  // Where one is going to play, in the menu (still without a player): where the saved game was left, to bake the far
+  // trees of the season there (in the other hemisphere, the opposite one). null: unknown
   savedAt() { const p = Profile.data?.save?.player; return p && !p.inside && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null; }
 
   // How fast the game goes now (1, or less while the tool wheel is open): only playing alone (live.aloneInWorld: the world
@@ -1907,12 +1917,12 @@ export class Game {
   // dt: the time of the game (shorter in slow motion); realDt: the real one, for the network
   update(dt, realDt = dt) {
     this.time += dt;
-    // (lo de los demás jugadores y lo de recoger, aislados como los sistemas: ver hook)
+    // (the other players' things and gathering, isolated like the systems: see hook)
     try { this.live.tick(realDt); } catch (e) { reportFault(e, 'Live.tick'); }
     const p = this.player;
     if (p && this.mode === 'map') { this.map.update(keys, dt); return; }
     if (!p || this.mode !== 'play') return;
-    if (!this.live.guest) this.world.clock += dt;   // (jugando en el mundo de otro, la hora la lleva él)
+    if (!this.live.guest) this.world.clock += dt;   // (playing in someone else's world, they keep the time)
     try { this.gather.update(dt); } catch (e) { reportFault(e, 'Gather.update'); }
     this.hook('update', dt);
     // (Rapier, only while something holds it: a vehicle driven here. Isolated like the systems)
@@ -1929,24 +1939,25 @@ export class Game {
     p.noSprint = this.carry.noRun() || tired || this.law.cell; p.noJog = this.carry.noJog() || (this.combat?.survival && this.combat.wounds?.legSlow() < 0.6) || !!this.firearms?.aimed; p.jumpMul = this.carry.jumpMul();   // (with the slot inventory, false and 1)
     p.rightBusy = !!(this.plans?.handId() ?? this.inv.held?.id);
     if ((this.woundPoseT = (this.woundPoseT || 0) - dt) <= 0) { this.woundPoseT = 0.25; p.woundPose = this.combat?.survival ? this.combat.wounds?.posture() || null : null; }   // (a hand on a hurt arm, a limp: wounds.js posture, actors.js woundBones)   // (something in the right hand: a vault puts the left on the rail, speedvault.js)
-    if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (para /setidletimeout)
+    if (Object.values(keys).some(Boolean)) this.lastInput = this.time;   // (for /setidletimeout)
     if (p.mount) this.horse.prepRide(p, this.scene);
-    if (p.aboard) p.stop();   // (de pasajero en una barca, le lleva ella)
+    if (p.aboard) p.stop();   // (a passenger in a boat: the boat carries them)
     else p.update(dt, p.mount && this.horse.held() ? NO_KEYS : keys, this.scene);   // (a rearing or staggering horse: no control for a moment, horse.js)
     if (this.firearms?.aimed && !p.aboard) this.firearms.face(p);   // (aiming a gun the body stays turned to the aim and the keys only carry it, sideways or back: firearms.js face; p.update turned it to the walk)
     if (this.spectating) this.followSpectated();
     if (this.scene === this.world) this.aroundPlanet();
     if (!p.inside) this.explore();
-    // Bajo un tejado: cambia el ambiente (sonido, lluvia, nombre del sitio) y se guarda, como al entrar en casa
+    // Under a roof: the ambience changes (sound, rain, the place's name) and it is saved, as on going indoors
     const house = this.scene === this.world && !p.aboard ? this.ranch.houseAround(p) || (this.garage.off ? null : this.garage.here(p.x, p.y)) : null;   // (or the garage one stands in: garage.js)
-    this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (dentro del establo, sin tejado: se ve lo de dentro)
+    this.view3d.world?.showInside?.(house && !closeView() ? house : null);   // (inside the stable, which has no roof: what is inside is seen)
     const under = this.scene === this.world && (underRoof(this.world, p.x, p.y, p.z) || !!house);
     // (the room, while under a roof of the world: what warms it and what it is called. In a big animal house, none)
     this.room = under && !house && shelterOn() ? (this.roomWatch ||= new RoomWatch()).get(this.world, p.x, p.y, performance.now(), this.wear.raining) : null;
     const glass = under && !house && this.world.glassRoofAt(Math.floor(p.x), Math.floor(p.y));
     if (glass !== this.underGlass) { this.underGlass = glass; this.updatePlace(); }
     if (under !== this.underRoof) { this.underRoof = under; p.underRoof = under; Audio.indoors = this.indoors; this.updatePlace(); this.onSave?.(); }
-    // (por pasos, no por dibujos: sin el foco o con la pestaña oculta se dibuja menos o nada, y frameNo se queda quieto)
+    // (by steps, not by drawings: without focus or with the tab hidden it draws less or nothing, and frameNo stands
+    // still)
     if ((this.stepNo = (this.stepNo || 0) + 1) % 10 === 0) this.updatePlace();
   }
 
@@ -1961,9 +1972,9 @@ export class Game {
 
   render() {
     this.frameNo++;
-    // En primera persona el ratón mueve la cámara y se apunta con la cruceta, en el centro de la pantalla
-    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen);   // (con una ventana abierta, el cursor es para ella)
-    document.body.classList.toggle('talking', this.busy || hud.asking);   // (hablando, las ventanas se apartan; a subtitle alone leaves them)
+    // In first person the mouse moves the camera and one aims with the crosshair, in the middle of the screen
+    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen);   // (with a window open, the cursor is the window's)
+    document.body.classList.toggle('talking', this.busy || hud.asking);   // (talking, the windows move aside; a subtitle alone leaves them)
     this.onFrame?.();
     if (aimLock.locked) { const c = this.mouse ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; }
     // (a phone in first person: the crosshair aims, as the mouse does on a computer, so only what it is on has rows; the user,
@@ -1974,8 +1985,8 @@ export class Game {
       else if (this.mouse?.virt) this.mouse = null;
     }
     const p = this.player, m = this.mouse;
-    // Lo apuntado con el cursor lleva un borde amarillo, y la opción sale a su lado. (Aislado: si falla lo que dice
-    // una cosa apuntada, esa cosa no se usa, pero el mundo se sigue dibujando)
+    // What the cursor points at gets a yellow outline, and the option shows beside it. (Isolated: if what an aimed
+    // thing says fails, that thing is not used, but the world is still drawn)
     let near = null, near0 = null;
     try {
       near = near0 = this.nearest();
@@ -1983,14 +1994,16 @@ export class Game {
       if (p?.swim && this.highlight && this.highlight.kind !== 'sys' && !this.build.on) this.highlight = null;   // (a swimmer uses only those: nearest)
     } catch (e) { reportFault(e, 'apuntar'); near = null; this.highlight = null; }
     this.view3d.game = this;
-    // (sin partida, al entrar y en el menú, el fondo es una foto fija: body.still, en index.html; el mundo no se dibuja)
+    // (with no game, on entering and in the menu, the background is a still picture: body.still, in index.html; the
+    // world is not drawn)
     const still = !this.player || !this.scene;
     if (still !== this.still) { this.still = still; document.body.classList.toggle('still', still); if (!still) this.view3d.snap?.(); else this.view3d.leaveUnder?.(); }
-    // Lo que no se ve no se dibuja: con el mapa grande delante (opaco), nada; en la pausa (el juego se ve detrás, quieto), la
-    // última imagen, que se queda en el lienzo, salvo si hay que repintarla (redraw: cambia el tamaño de la ventana o algo
-    // de los ajustes). Lo de la vista que espera (el suelo que llega, los trozos) sigue al volver. Mientras la vista se prepara a
-    // oscuras (whenReady: al entrar, en un salto), sí, aunque haya una pantalla delante: sin dibujar no avanza, y se quedaría
-    // a oscuras hasta el tope (unos 13 s). Ahí casi no pinta (ver prepare), y los fotogramas de después ya son la imagen fija
+    // What is not seen is not drawn: with the big map in front (opaque), nothing; in the pause (the game is seen behind, still),
+    // the last picture, which stays on the canvas, unless it must be repainted (redraw: the window's size changes or something
+    // in the settings). What the view is waiting for (the ground arriving, the chunks) carries on on returning. While the view
+    // gets ready in the dark (whenReady: on entering, in a jump), it does draw, even with a screen in front: without drawing it
+    // does not advance, and it would stay dark until the cap (about 13 s). There it hardly paints (see prepare), and the frames
+    // after are already the still picture
     const v = this.view3d, hidden = !v.prep && (this.mode === 'map' || (this.mode === 'pause' && !v.redraw));
     if (!still && !hidden) {
       const n = v.drawn;
@@ -1999,7 +2012,7 @@ export class Game {
       // (a copy of this very frame, for who asked: the pause, ui/pausehub.js. Right now: later the buffer may be gone)
       if (this.onShot) { if (v.drawn !== n) { const fn = this.onShot; this.onShot = null; fn(v.renderer.domElement); } else v.redraw = true; }
     }
-    else if (still) v.idle?.(this);   // (sin dibujar, se adelanta lo que se puede: los impostores de los árboles lejanos)
+    else if (still) v.idle?.(this);   // (without drawing, what can be got ahead is: the impostors of the far trees)
     const prey = this.gather.target?.prey;
     // (and greeting whoever is under the cursor, Y: social.js. Only added if E is about that same person; farther away, alone)
     const social = this.player ? this.social.promptFor(this.highlight?.e || (this.touchCtx ? this.npcOf(near) : null), !!near) : '';   // (a phone, no cursor: the neighbour E is about)
@@ -2037,11 +2050,11 @@ export class Game {
     try { this.lawHud?.frame(); } catch (e) { reportFault(e, 'LawHud.frame'); }
     try { this.needsBar?.frame(); } catch (e) { reportFault(e, 'NeedsBar.frame'); }   // (the status bars, both HUDs: src/ui/needsbar.js; after smartHud, which sets their timers)
     if (this.player && this.world) {
-      // (los lugares y los caballos, para smarthud.js, y los vecinos que se ven, cuatro veces por segundo. What is on the maps
+      // (places and horses, for smarthud.js, and the neighbours in sight, four times a second. What is on the maps
       // comes from ui/blips.js, which asks for the rest by itself)
       const due = !(Math.abs(this.time - (this.markersAt ?? -1)) < 0.25);
       if (due) { this.markersAt = this.time; this.wholeMap.sync(); this.map.markers = [...this.places.markers(), ...this.horse.marks()]; }
-      this.map.world = this.world;   // (lo cavado que tiene agua se pinta de agua)
+      this.map.world = this.world;   // (dug ground with water is painted as water)
       this.map.game = this;
       if (this.mode === 'map' && due) this.map.people = this.neighbors.people.filter(n => !n.hidden && !n.atHome).map(n => ({ x: n.x, y: n.y, name: n.def.name }));
       this.map.face = this.player.face;   // (their arrow on the big map points where they face)
@@ -2053,11 +2066,11 @@ export class Game {
   }
 }
 
-// El nombre de un sistema y de su gancho, para los avisos de fallo (p. ej. 'Ranch.update')
+// The name of a system and its hook, for fault reports (e.g. 'Ranch.update')
 function faultName(s, hook) { return `${s.constructor?.name || 'sistema'}.${hook}`; }
 
-// ¿Está este punto bajo un tejado? En la casilla de un muro o de una puerta solo cuenta el lado de dentro
-// (el que tiene suelo): delante de una puerta cerrada se está fuera, aunque el tejado llegue hasta ahí
+// Is this point under a roof? On a wall's or a door's tile only the inside counts
+// (the side with floor): in front of a shut door one is outside, even if the roof reaches there
 function underRoof(scene, x, y, z = 0) {
   const tx = Math.floor(x), ty = Math.floor(y);
   if (scene.upstairs?.(x, y, z)) scene = scene.upper;   // (up on an upper floor one built: under the roof built up there, if any. world/storey.js)
