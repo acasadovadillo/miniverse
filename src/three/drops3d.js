@@ -1,7 +1,7 @@
-// What falls to the ground when something is felled, mown, mined, hunted or dug up, each thing with its own model (the user's
-// request, 2026-12-26: the wood, the ores, the hides... were their icon made a flat piece). They are modelled and baked in
-// Blender (tools/blender/drops.py) into one small file of geometry and one picture, so all of them together are one texture and
-// four materials. Loaded once, a while after the start; until then a thing is drawn as before (icons.js dropModel, fx.js)
+// What lies on the ground, each thing with its own model (the user's request, 2026-12-26: they were their icon made a flat piece).
+// They are modelled and baked in Blender into two small files of geometry with a picture each: what is gathered, felled, mined or
+// hunted (tools/blender/drops.py) and what is made, worn or caught (gear.py and clothes.py). All that is out shares two textures
+// and a few materials. What has a model somewhere else in the game, held or placed, uses that one (icons.js dropModel)
 import * as THREE from 'three';
 
 const BASE = 'assets/drops/';

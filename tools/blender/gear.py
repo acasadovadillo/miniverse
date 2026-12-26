@@ -34,7 +34,7 @@ mat('dknit', ['#8c8c8c', '#e0e0e0', '#ffffff'], 'bands', scale=42, distort=0.5, 
 mat('ddenim', ['#a0a0a0', '#cfcfcf', '#f4f4f4', '#ffffff'], scale=130, stretch=(1, 0.3, 1), detail=12, rough=0.8, over=(7, 0.6, 0.18, ['#f0f0f0', '#ffffff']), cls=4)
 mat('dleather', ['#9a9a9a', '#c8c8c8', '#e4e4e4', '#ffffff'], scale=46, detail=12, rough=0.74, cls=4)
 mat('dfelt', ['#c0c0c0', '#dadada', '#f4f4f4'], scale=220, detail=12, rough=0.82, cls=4)
-mat('dstraw', ['#8c8c8c', '#d8d8d8', '#ffffff'], 'bands', scale=38, stretch=(1, 1, 1.6), distort=2.0, detail=4, cls=4)
+mat('dstraw', ['#a4a4a4', '#e0e0e0', '#ffffff'], 'bands', scale=44, distort=1.6, detail=5, cls=4)
 mat('dinside', ['#4c4c4c', '#626262'], scale=60, cls=4)
 mat('dmetal', ['#b8b8b8', '#dadada', '#f2f2f2', '#ffffff'], scale=16, detail=11, rough=0.7, over=(30, 0.66, 0.05, ['#a8a8a8', '#bcbcbc'], (1, 0.25, 1)), cls=5)
 mat('dmetalD', ['#6c6c6c', '#8a8a8a', '#a4a4a4'], scale=20, detail=9, cls=5)
@@ -69,9 +69,10 @@ def ring(r, n=16, z=0.0, x=0.0, y=0.0, sq=1.0): return [(x + math.cos(TAU * j / 
 # ---------- shapes ----------
 def turn(B, prof, n, m, tint=1.0, M=None, dz=None, wob=None):
     """As lathe, and dz(a, r) lifts or drops what is there (a brim that waves)."""
-    V, F, Lc = [], [], []
-    for r, z in prof:
-        for j in range(n): a = TAU * j / n; k = r * (wob(a, z) if wob else 1); V.append((math.cos(a) * k, math.sin(a) * k, z + (dz(a, r) if dz else 0))); Lc.append((a * 0.06, r, z))
+    V, F, Lc = [], [], []; d, row = 0, m in ('dstraw', 'strawh')   # (straw: its plait goes round, so along the outline is the first of its coordinates)
+    for i, (r, z) in enumerate(prof):
+        if i: d += math.dist(prof[i - 1], (r, z))
+        for j in range(n): a = TAU * j / n; k = r * (wob(a, z) if wob else 1); V.append((math.cos(a) * k, math.sin(a) * k, z + (dz(a, r) if dz else 0))); Lc.append((d, a * 0.1, 0) if row else (a * 0.06, r, z))
     for i in range(len(prof) - 1):
         for j in range(n): a, b = i * n + j, i * n + (j + 1) % n; F.append((a, b, b + n, a + n))
     F.append(list(range(n))[::-1]); F.append([(len(prof) - 1) * n + j for j in range(n)]); B.add(V, F, m, tint, M, Lc)
@@ -486,7 +487,7 @@ for k in ('alfombra', 'persa', 'rayas', 'rombos', 'trenzada'): item(k if k == 'a
 
 # ---------- the caught insects: each in a jar with a cloth over its mouth ----------
 def jar(B, hi, sprig=True):
-    B.lathe([(0.036, 0), (0.041, 0.004), (0.042, 0.075), (0.036, 0.086), (0.033, 0.09), (0.035, 0.096)], 24, 'glassy'); turn(B, [(0.043, 0.086), (0.037, 0.092), (0.0375, 0.098), (0.03, 0.1005), (0.004, 0.102)], 30, 'gauze', 0.9, dz=lambda a, r: -0.006 * abs(math.sin(a * 4)) if r > 0.04 else 0); B.tube(ring(0.0385, 20, 0.0925), 0.0024, 'ropem', 5)
+    B.lathe([(0.036, 0), (0.041, 0.004), (0.042, 0.075), (0.036, 0.086), (0.033, 0.09), (0.035, 0.096)], 24, 'glassy'); turn(B, [(0.0375, 0.09), (0.0385, 0.0915), (0.0385, 0.1005), (0.0365, 0.102), (0.031, 0.102), (0.0305, 0.1005)], 26, 'brass', 0.95); B.lathe([(0.031, 0.1), (0.031, 0.1015), (0.002, 0.1015)], 20, 'glassy'); B.tube(ring(0.0385, 20, 0.0925), 0.0024, 'ropem', 5)
     B.lathe([(0.036, 0.0035), (0.0375, 0.008), (0.02, 0.0105), (0.002, 0.011)], 16, 'soil')
     if sprig:
         B.tube([(0.012, 0.012, 0.008), (0.016, 0.014, 0.035), (0.008, 0.018, 0.062)], [0.0018, 0.0014, 0.0008], 'stem', 5)

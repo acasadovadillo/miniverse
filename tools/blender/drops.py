@@ -79,12 +79,12 @@ def mat(name, stops, kind='noise', scale=10, stretch=(1, 1, 1), detail=6, distor
 class Build:
     """The parts of one thing: vertices, faces, each with its material, its own coordinates and its tint."""
     def __init__(s, seed):
-        s.v, s.loc, s.tint, s.f, s.fm, s.flat = [], [], [], [], [], []; s.R = random.Random(seed); s.k = 0
+        s.v, s.loc, s.tint, s.f, s.fm, s.flat, s.part = [], [], [], [], [], [], []; s.R = random.Random(seed); s.k = 0
 
     def add(s, V, F, m, tint=1.0, M=None, loc=None, flat=False):
         b = len(s.v); s.k += 1; off = Vector((s.k * 3.17 % 7, s.k * 1.73 % 5, 0)); t = (tint, tint, tint) if isinstance(tint, (int, float)) else tint
         for i, p in enumerate(V):
-            p = Vector(p); s.loc.append((Vector(loc[i]) if loc else p) + off); s.v.append(M @ p if M else p); s.tint.append(t)
+            p = Vector(p); s.part.append(s.k); s.loc.append((Vector(loc[i]) if loc else p) + off); s.v.append(M @ p if M else p); s.tint.append(t)
         mm = m if callable(m) else (lambda i: m)
         for i, f in enumerate(F): s.f.append([b + j for j in f]); s.fm.append(mm(i)); s.flat.append(flat)
 
@@ -137,7 +137,7 @@ class Build:
 
     # A sheet: f(u, v) (0..1) gives the point; two skins th apart, joined at the edge
     def sheet(s, f, nx, ny, m, th=0.0, m2=None, tint=1.0, M=None, sc=(1, 1)):
-        V, F, Lc = [], [], []; W = nx + 1
+        V, F, Lc = [], [], []; W = nx + 1; f0 = f; c01 = lambda x: 0.0 if x < 0 else 1.0 if x > 1 else x; f = lambda u, v: f0(c01(u), c01(v))   # (never asked for beyond its edges)
         for k in ((0, 1) if th else (0,)):
             for j in range(ny + 1):
                 for i in range(nx + 1):
@@ -632,7 +632,7 @@ item('harina')(sack('white', 0.9, 'white')); item('grain_sack')(sack('sack', 1.2
 GLASS = 6
 def apart(B, glass):
     """The same thing with only its glass, or without it."""
-    C = Build(0); C.v, C.loc, C.tint = B.v, B.loc, B.tint
+    C = Build(0); C.v, C.loc, C.tint, C.part = B.v, B.loc, B.tint, B.part
     for f, m, fl in zip(B.f, B.fm, B.flat):
         if (MATS[m][1] == GLASS) == glass: C.f.append(f); C.fm.append(m); C.flat.append(fl)
     return C
@@ -663,9 +663,9 @@ def bake(name, fn, px):
     def shot(kind, n):
         sc.cycles.samples = n; bpy.ops.object.bake(type=kind); a = np.empty(px * px * 16, np.float32); im.pixels.foreach_get(a); return a.reshape(px * 2, px * 2, 4).copy()
     out = [shot('EMIT', 4), shot('AO', 24)]
-    if hi:   # (where the fine one was missed, or what it found is dyed and this is not, or the other way round: the coarse one's own colour)
-        r.use_selected_to_active = False; hi.select_set(False); own_c = shot('EMIT', 4); dyes(lo, B); a = shot('EMIT', 1)[..., 1]
-        r.use_selected_to_active = True; hi.select_set(True); dyes(hi, H); b = shot('EMIT', 1)[..., 1]; bad = (b < 1e-7) | ((a > 1) != (b > 1)); out[0][bad] = own_c[bad]; out[1][b < 1e-7] = 1
+    if hi:   # (where the fine one was missed, or what it found is another part of the thing, a layer under this one: the coarse one's own colour)
+        r.use_selected_to_active = False; hi.select_set(False); own_c = shot('EMIT', 4); marks(lo, B, im); a = shot('EMIT', 1)
+        r.use_selected_to_active = True; hi.select_set(True); marks(hi, H, im); b = shot('EMIT', 1); bad = np.abs(a - b)[..., :3].max(-1) > 0.012; out[0][bad] = own_c[bad]; out[1][bad] = np.maximum(out[1][bad], 0.7)
     for m, t in own: m.node_tree.nodes.remove(t)
     col, ao = out[0][..., :3], out[1][..., :1]; c = col * (0.3 + 0.7 * np.clip(ao, 0, 1) ** 0.9); c = c.reshape(px, 2, px, 2, 3).mean((1, 3))
     # the low mesh, a corner at a time
@@ -677,12 +677,15 @@ def bake(name, fn, px):
     return c, P[:, [0, 2, 1]] * [1, 1, -1], N[:, [0, 2, 1]] * [1, 1, -1], U, cls
 
 
-def dyes(o, B):
-    """Its tint turned into a mark: what is dyed in the game (classes 4 and 5) shines a thousand times and more."""
-    t = np.ones((len(B.v), 4), np.float32) * 0.01
-    for f, m in zip(B.f, B.fm):
-        if MATS[m][1] in (4, 5): t[list(f)] = 1e5
-    o.data.attributes['tint'].data.foreach_set('color', t.reshape(-1))
+def marks(o, B, im):
+    """Every part of it in a flat colour of its own (the same in the coarse one and in the fine one), to tell which is seen where."""
+    m = bpy.data.materials.get('marks')
+    if not m:
+        m = bpy.data.materials.new('marks'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); at = N.new('ShaderNodeAttribute'); at.attribute_name = 'tint'
+        em = N.new('ShaderNodeEmission'); L.new(at.outputs['Color'], em.inputs[0]); u = N.new('ShaderNodeOutputMaterial'); L.new(em.outputs[0], u.inputs[0]); N.new('ShaderNodeTexImage').name = 'to'
+    t = m.node_tree.nodes['to']; t.image = im; m.node_tree.nodes.active = t
+    p = np.array(B.part); o.data.attributes['tint'].data.foreach_set('color', np.stack([(p * 7 % 19 + 1) / 20, (p * 5 % 17 + 1) / 18, (p * 3 % 23 + 1) / 24, np.ones(len(p))], 1).astype(np.float32).reshape(-1))
+    for i in range(len(o.data.materials)): o.data.materials[i] = m
 
 
 def drop(o):

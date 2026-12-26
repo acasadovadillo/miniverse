@@ -23,13 +23,13 @@ def top(B, hi, M=None, w=0.4, h=0.56, m='dcloth', th=0.011, sleeve='long', sw=0.
     L.p(body, m, th * 1.7, tint, paint, wr, hem=0.011)
     if hemband: L.p(strip([(-s * flare + 0.006, y0 + 0.018), (0, y0 + 0.014), (s * flare - 0.006, y0 + 0.018)], 0.02), hemband[0], 0.005, hemband[1], wr=None, k=0)
     if open_:   # (open in front: its inside seen between the two sides)
-        L.p([(-open_, y0 + 0.003), (open_, y0 + 0.003), (open_ * 0.5, 0), (0.012, y1 - scoop - 0.03), (-0.012, y1 - scoop - 0.03), (-open_ * 0.5, 0)], lining or m, 0.002, DARK if not lining else 0.75, wr=None)
+        L.p([(-open_, y0 + 0.002, 0), (open_, y0 + 0.002, 0), (open_ * 0.62, 0), (0.02, y1 - scoop - 0.03, 0), (-0.02, y1 - scoop - 0.03, 0), (-open_ * 0.62, 0)], lining or m, 0.006, DARK if not lining else 0.75, wr=None)
     # its sleeves
     A = {'long': ([(s * 0.8, sh - 0.045), (s * 1.18, sh - 0.17), (s * 1.12, sh - 0.33), (s * 1.02, sh - 0.47)], [(-s * 0.8, sh - 0.045), (-s * 1.12, sh - 0.17), (-s * 0.72, sh - 0.27), (-s * 0.05, sh - 0.33)]),
          'elbow': ([(s * 0.8, sh - 0.045), (s * 1.2, sh - 0.14), (s * 1.3, sh - 0.26)], [(-s * 0.8, sh - 0.045), (-s * 1.16, sh - 0.15), (-s * 1.08, sh - 0.27)]),
          'short': ([(s * 0.8, sh - 0.045), (s * 1.12, sh - 0.1), (s * 1.3, sh - 0.165)], [(-s * 0.8, sh - 0.045), (-s * 1.1, sh - 0.11), (-s * 1.25, sh - 0.185)])}.get(sleeve, ())
     for i, P in enumerate(A):
-        P = [(x, sh + (y - sh) * sl) for x, y in P]; Q = smooth(P, 4, False); n = len(Q); W = [sw * (1 - 0.38 * j / (n - 1)) if sleeve == 'long' else sw * (1 - 0.1 * j / (n - 1)) for j in range(n)]; W[0] *= 1.12; O = strip(Q, W)
+        P = [(x, sh + (y - sh) * sl) for x, y in P]; Q = smooth(P, 4, False); n = len(Q); W = [sw * (1 - 0.38 * j / (n - 1)) if sleeve == 'long' else sw * (1 - 0.1 * j / (n - 1)) for j in range(n)]; W[0] *= 0.45; W[1] *= 0.8; O = strip(Q, W)
         L.p(O, m, th * 1.5, tint, paint, (wr[0], wr[1] * 1.15, 0.5 if i else 2.4) if wr else None, k=0)
         e, d = Vector(Q[-1]), (Vector(Q[-1]) - Vector(Q[-3])).normalized(); q = W[-1]
         if cuff: cm, ct, cl = cuff; L.p(strip([e - d * cl, e + d * 0.004], q * 1.1), cm, 0.006, ct, wr=None, k=0, edge=0.007)
@@ -201,7 +201,7 @@ def bow(B, hi, M, m='dcloth', s=1.0):
     B.lump((0.016 * s, 0.019 * s, 0.017 * s), m, hi, 2, 0.12, 2, 5, 0.86, M @ T(0, 0, 0.024 * s))
 item('lazo')(lambda B, hi: bow(B, hi, T()))
 def _(B, hi):
-    P = [(math.cos(a) * 0.075, math.sin(a) * 0.088, 0.013) for a in [math.radians(-38 + 256 * j / 24) for j in range(25)]]; B.tube(P, [0.007 + 0.006 * math.sin(math.pi * j / 24) for j in range(25)], 'dcloth', 8, 1, squash=1.0); [B.tube([P[i], tuple(a + (b - a) * 0.5 for a, b in zip(P[i], P[i + 1]))], 0.0139, 'dcloth', 9, 0.78) for i in (9, 14)]
+    P = [(math.cos(a) * 0.075, math.sin(a) * 0.088, 0.013) for a in [math.radians(-38 + 256 * j / 24) for j in range(25)]]; B.tube(P, [0.0045 + 0.004 * math.sin(math.pi * j / 24) for j in range(25)], 'dcloth', 8, 1, squash=1.5); [B.tube([P[i], tuple(a + (b - a) * 0.5 for a, b in zip(P[i], P[i + 1]))], 0.0095, 'dcloth', 9, 0.78, squash=1.5) for i in (9, 14)]
 item('diadema')(_)
 def flower(B, hi, M, r, m, tint, n=5, mid='yolk', rows=2):
     for q in range(rows):
@@ -313,8 +313,8 @@ def _(B, hi):   # (the fox: its mask on the wool collar, its tail round it)
     P = smoothed([(-0.09, -0.06, 0.02), (-0.13, 0.02, 0.026), (-0.1, 0.12, 0.034), (0.0, 0.17, 0.034), (0.09, 0.165, 0.022)]); n = len(P); B.tube(P[:-3], [0.012 + 0.024 * math.sin(math.pi * 0.62 * j / (n - 1)) for j in range(n - 3)], 'furs', 9, 1, wob=lambda a, s: 1 + 0.12 * nz(a * 2, s * 45)); B.tube(P[-4:], [0.0345, 0.028, 0.018, 0.003], 'fleece', 9)
 item('costume_animal')(_)
 def _(B, hi):
-    c = 9; W = lambda a, z: 1 + 0.055 * abs(math.cos(a * c / 2)) - 0.03; n = 54 if hi else 36; turn(B, [(0.03, 0.012), (0.09, 0.003), (0.13, 0.03), (0.143, 0.085), (0.13, 0.14), (0.09, 0.17), (0.04, 0.166), (0.012, 0.158)], n, 'pump', 1, T(z=0.012), wob=W); B.tube([(0, 0, 0.16), (0.004, 0.0, 0.195), (0.022, 0.006, 0.222)], [0.021, 0.013, 0.015], 'stem', 7, 0.75, T(z=0.012), wob=lambda a, s: 1 + 0.12 * math.cos(a * 5))
-    def sur(a, z, k=1.0): r = {0: 0}.get(z, 0) or 0.143 * math.sqrt(max(0.05, 1 - ((z - 0.088) / 0.1) ** 2)); r *= W(a, z); return (math.cos(a) * (r * k), math.sin(a) * (r * k), z + 0.012)
+    P0 = T(0, 0.02, 0.04, rx=-0.75); c = 9; W = lambda a, z: 1 + 0.055 * abs(math.cos(a * c / 2)) - 0.03; n = 54 if hi else 36; turn(B, [(0.03, 0.012), (0.09, 0.003), (0.13, 0.03), (0.143, 0.085), (0.13, 0.14), (0.09, 0.17), (0.04, 0.166), (0.012, 0.158)], n, 'pump', 1, P0, wob=W); B.tube([(0, 0, 0.16), (0.004, 0.0, 0.195), (0.022, 0.006, 0.222)], [0.021, 0.013, 0.015], 'stem', 7, 0.75, P0, wob=lambda a, s: 1 + 0.12 * math.cos(a * 5))
+    def sur(a, z, k=1.0): r = {0: 0}.get(z, 0) or 0.143 * math.sqrt(max(0.05, 1 - ((z - 0.088) / 0.1) ** 2)); r *= W(a, z); return P0 @ Vector((math.cos(a) * (r * k), math.sin(a) * (r * k), z))
     def cut(P): Q = []; [Q.extend([tuple(P[i][q] * (1 - t / 4) + P[(i + 1) % len(P)][q] * t / 4 for q in (0, 1)) for t in range(4)]) for i in range(len(P))]; m = (sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P)); V = [sur(-math.pi / 2 + a, z, 1.012) for a, z in Q] + [sur(-math.pi / 2 + (a + m[0]) / 2, (z + m[1]) / 2, 1.012) for a, z in Q] + [sur(-math.pi / 2 + m[0], m[1], 1.012)]; k = len(Q); B.add(V, [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)] + [(k + i, k + (i + 1) % k, 2 * k) for i in range(k)], 'hole'); B.tube([Vector(v) for v in V[:k] + V[:1]], 0.0028, 'honey', 4, 0.9)
     for q in (-1, 1): cut([(q * 0.2, 0.093), (q * 0.55, 0.097), (q * 0.4, 0.132)][::q])
     cut([(-0.06, 0.077), (0.06, 0.077), (0, 0.095)]); cut([(-0.6, 0.066), (-0.42, 0.04), (-0.24, 0.036), (-0.2, 0.047), (-0.08, 0.047), (-0.05, 0.034), (0.08, 0.033), (0.12, 0.045), (0.24, 0.046), (0.27, 0.036), (0.42, 0.04), (0.6, 0.066), (0.3, 0.058), (0, 0.055), (-0.3, 0.058)])
@@ -348,7 +348,7 @@ def _(B, hi):
     for q in (-1, 1): B.tube(smoothed([(q * 0.035, 0, 0.066), (q * 0.055, 0.004, 0.11), (q * 0.05, 0.01, 0.155), (q * 0.07, 0.012, 0.19)]), 0.0115, 'feltm', 8, hexs('#8a6a48'), M); B.tube([(q * 0.054, 0.004, 0.112), (q * 0.09, 0.004, 0.135), (q * 0.1, 0.004, 0.158)], [0.011, 0.0105, 0.006], 'feltm', 7, hexs('#8a6a48'), M); B.tube([(q * 0.051, 0.01, 0.155), (q * 0.03, 0.01, 0.182)], [0.0105, 0.006], 'feltm', 7, hexs('#8a6a48'), M); B.sheet(lambda u, v: (q * (0.06 + 0.055 * v), (u - 0.5) * 0.034 * math.sin(math.pi * (0.2 + 0.78 * v)), 0.045 + 0.012 * v - 0.008 * (2 * u - 1) ** 2), 5, 6, 'weave', 0.005, tint=hexs('#6a4426'), M=M)
 item('costume_reindeer')(_)
 def strawhat(B, hi, M, s=1.0, band='ribbon'): n = 40 if hi else 22; M = M @ T(s=s); turn(B, [(0.2, 0.008), (0.17, 0.007), (0.13, 0.006), (0.1, 0.008), (0.096, 0.03), (0.09, 0.075), (0.076, 0.094), (0.045, 0.102), (0.004, 0.1)], n, 'strawh', 1, M, dz=lambda a, r: 0.0 if r < 0.1 else (r - 0.1) * (0.14 * math.sin(2 * a + 0.6) + 0.12)); turn(B, [(0.101, 0.012), (0.1, 0.014), (0.0965, 0.036), (0.0955, 0.036)], n, band, 1.0, M)
-drops.mat('strawh', ['#8a6a30', '#c8a258', '#e4c880'], 'bands', scale=38, stretch=(1, 1, 1.6), distort=2.0, detail=4)
+drops.mat('strawh', ['#a07c3a', '#cda75c', '#e4c880'], 'bands', scale=44, distort=1.6, detail=5)
 def _(B, hi):
     chk = lambda x, y: mix(hexs('#a8302a'), hexs('#ecdcc4'), (0.5 if (x * 22) % 1 < 0.42 else 0) + (0.5 if (y * 22) % 1 < 0.42 else 0)); L = pile(B, hi, ['#46597a', '#46597a', '#ffffff'], w=0.35, d=0.25, paint=chk); L.p([(-0.16, -0.11), (-0.02, -0.115), (-0.03, 0.03), (-0.155, 0.04)], 'paint', 0.012, hexs('#4a6088'), None, (0.006, 10, 1), hem=0.01); L.p([(0.02, -0.12, 0), (0.17, -0.1, 0), (0.09, -0.02, 0)], 'paint', 0.01, hexs('#b02420'), lambda x, y: (1.6, 1.6, 1.6) if ((x * 60) % 1 - 0.5) ** 2 + ((y * 60) % 1 - 0.5) ** 2 < 0.05 else 1.0, (0.006, 12, 0.5)); strawhat(B, hi, T(0.02, 0.035, 0.066, rx=0.12, ry=0.06), 0.78)
 item('costume_farmer')(_)
