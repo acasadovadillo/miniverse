@@ -1,12 +1,14 @@
-// Suelo del mundo en 3D, en bloques de 4 × 4 trozos (64 casillas de lado) alrededor de la cámara. Cada bloque
-// es una malla de un vértice por casilla, hundida donde hay agua (mar, lagos, el estanque del pueblo), y una
-// textura pintada desde arriba con los mismos colores que el suelo del juego en 2D: el bioma con su paleta
-// de la estación, sus manchas, y el camino y la orilla del estanque del pueblo. Encima, un detalle de briznas
-// o de piedrecitas que no se repite a la vista. El agua es una malla por bloque a ras de WATER_Y con la profundidad
-// en cada vértice (para el color, la espuma y el borde suave) y, donde aún no hay bloque, un plano que sigue a la cámara.
-// Los números (alturas, biomas y píxeles: ground.js) los calcula un hilo aparte (genworker.js), lo más cercano
-// primero; aquí solo se hacen las mallas (unas pocas por fotograma) y se suben las texturas. Sin hilos aparte, se calcula
-// aquí poco a poco. El relieve calculado se guarda en el navegador (groundcache.js) y al volver sale de ahí al momento.
+// The world's ground in 3D, in blocks of 4 × 4 chunks (64 tiles a side) around the camera. Each block
+// is a mesh of one vertex per tile, sunk where there is water (sea, lakes, the village pond), and a
+// texture painted from above with the same colours as the game's 2D ground: the biome with its palette
+// for the season, its patches, and the path and the edge of the village pond. On top, a detail of blades of grass
+// or of pebbles that does not repeat to the eye. The water is a mesh per block level with WATER_Y with the depth
+// at each vertex (for the colour, the foam and the soft edge) and, where there is no block yet, a plane that follows the
+// camera.
+// The numbers (heights, biomes and pixels: ground.js) are worked out by a separate thread (genworker.js), nearest
+// first; here only the meshes are made (a few per frame) and the textures uploaded. Without separate threads, it is
+// worked out here little by little. The computed relief is saved in the browser (groundcache.js) and on coming back it
+// comes from there at once.
 import { keptRaw } from '../world/keptland.js';
 import { roadList } from '../world/roads.js';
 import * as THREE from 'three';
@@ -19,9 +21,9 @@ import { PAL, SUELO_V2 } from '../arte.js';
 import { ContactField, injectContact, contactKey, contactIn, CONTACT_UV, LITTER } from './contact3d.js';
 import { UNDER } from '../world/undergrowth.js';
 import { digGeometry, digMaterial, digShadowMaterial, poolGeometry, SD_OPEN, POOL_R } from './dig3d.js';
-// (solo lo usa el hilo aparte, pero se carga también aquí para que index.html lo cuente entre lo que vuelve a pedir sin
-// caché al publicar otra versión: lo que carga un hilo no sale en la lista de lo cargado por la página. No hace nada al
-// cargarse)
+// (only the separate thread uses it, but it is loaded here too so index.html counts it among what it asks for again
+// without cache when another version is published: what a thread loads does not show in the list of what the page
+// loaded. It does nothing on loading)
 import '../world/groundcache.js';
 import '../world/satpixels.js';   // (the same: the maps' pictures)
 import { opcion, apagada, paraHilo } from '../opciones.js';
@@ -32,9 +34,10 @@ import { waterY } from '../world/rivers.js';
 
 export { BLOCK };
 const RADIUS = VIEW_RINGS;              // blocks round the camera's at most (as made 2, 5 × 5; by the view distance: settings.js viewRings)
-export { WATER_Y };   // (la del mundo: planet.js)
-// El clima en el suelo y el agua: WET, de 0 a 1, cuánto ha llovido (oscurece y abrillanta el suelo, y se seca
-// despacio); RAIN, de 0 a 1, lo que llueve ahora (los círculos de las gotas en el agua). Los pone engine.js
+export { WATER_Y };   // (the world's: planet.js)
+// The weather on the ground and the water: WET, from 0 to 1, how much it has rained (it darkens the ground and makes it
+// shine, and dries slowly); RAIN, from 0 to 1, how much it is raining now (the drops' circles on the water). Set by
+// engine.js
 export const WET = { value: 0 }, RAIN = { value: 0 };
 // Reflections (three/reflect3d.js; ?reflejos=0 or ?q=low: none, and these shaders as before): how glossy the wet ground gets
 // (its roughness at full wetness, set by reflect3d.js) and, on the water, the cube of what is near over the painted sky
@@ -58,16 +61,16 @@ const CAUSTICS = !apagada('caustica');
 // (u: 1 with the camera under the water, by day and by night, else 0; the shore's paint below the waterline turns to wet
 // mud then, BED_GLSL. ?fondo=0: not done)
 const BEDFIX = !apagada('fondo');
-// La nieve en lo llano de la tierra cavada (dig3d.js), con la estación
+// The snow on the flat parts of dug earth (dig3d.js), with the season
 const DIG_SNOW = { value: 0 };
-// La versión publicada (la meta de index.html; en las páginas de prueba sin ella, ninguna)
+// The published version (index.html's meta; in the test pages without it, none)
 const VERSION = (typeof document !== 'undefined' && document.querySelector('meta[name="miniverse-version"]')?.content) || '';
 const WORKERS = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
-// El relieve guardado: ?relieve=0 lo apaga (todo se calcula, como antes) y ?relieve-max=N cambia cuántos bloques se
-// guardan como mucho (para las pruebas). Ver opciones.js
+// The saved relief: ?relieve=0 turns it off (everything is computed, as before) and ?relieve-max=N changes how many
+// blocks are saved at most (for the tests). See opciones.js
 const CACHE = !apagada('relieve'), CACHE_MAX = +opcion('relieve-max') || 1024;
-const PAD_SQ = 8;                       // (padded: el lado de los cuadrados por los que se pregunta si hay algo que allanar)
-const BUILD_MS = 3;                     // lo que se dedica como mucho a hacer mallas de bloques nuevos en cada fotograma
+const PAD_SQ = 8;                       // (padded: the side of the squares asked about whether there is anything to level)
+const BUILD_MS = 3;                     // the most spent on making meshes of new blocks each frame
 
 const allChunks = () => { const l = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) l.push([i, j]); return l; };
 
@@ -75,40 +78,41 @@ export class Terrain {
   constructor(scene) {
     this.scene = scene;
     this.blocks = new Map();      // "bx,bz" → { mesh, tex, ctx, heights, season, todo, painted }
-    this.pending = new Map();     // "bx,bz" → id del trabajo pedido al hilo aparte (y aún sin respuesta)
+    this.pending = new Map();     // "bx,bz" → id of the job asked of the separate thread (and still unanswered)
     this.jobs = new Map();        // id → { kind, key, worker }
     this.gen = null;
     this.season = -1;
     this.nextId = 1;
-    this.arrived = [];            // bloques que ya han llegado del hilo aparte, por hacer su malla (unos pocos por fotograma)
-    this.stats = { calc: 0, msCalc: 0, hits: 0, msHit: 0, built: 0, msBuild: 0, padded: 0, msPad: 0 };   // (para F3 y el banco; padded: los allanados)
+    this.arrived = [];            // blocks that have already come from the separate thread, waiting for their mesh (a few per frame)
+    this.stats = { calc: 0, msCalc: 0, hits: 0, msHit: 0, built: 0, msBuild: 0, padded: 0, msPad: 0 };   // (for F3 and the bench; padded: the levelled ones)
     this.workerStats = [];
     this.group = new THREE.Group();
     scene.add(this.group);
     this.water = makeWater();
     scene.add(this.water.group);
-    this.world = null;            // el mundo de la partida (para allanar el suelo junto a lo construido: padK); lo pone engine.js
+    this.world = null;            // the game's world (to level the ground next to what is built: padK); set by engine.js
     this.padCheck = 0;
-    this.padV = 0;                // cuántas veces se ha rehecho la forma de un bloque (remesh: lo de encima mira padStamp)
+    this.padV = 0;                // how many times a block's shape has been remade (remesh: what is on top looks at padStamp)
     this.workers = this.startWorkers();
-    // (la sombra de contacto de lo que hay encima del suelo: una textura del mundo que leen el suelo, la hierba y los suelos
-    // de las casas; se pinta en estos mismos hilos y se rehace donde algo cambia. Ver contact3d.js)
+    // (the contact shadow of what is on the ground: a world texture read by the ground, the grass and the
+    // house floors; it is painted in these same threads and redone where something changes. See contact3d.js)
     this.contact = new ContactField(this);
     village.onVillageChange(() => this.villageChanged());
-    // (lo cavado con la pala: el mundo del que son los hoyos hechos y su cuenta de cambios; ver applyDigs)
+    // (what is dug with the shovel: the world the holes made belong to and its count of changes; see applyDigs)
     this.digWorld = null; this.digV = -1; this.digMat = null;
-    this.onReshape = null;        // (avisa de un rectángulo [x0, z0, x1, z1] que ha cambiado de forma: las sombras; lo pone engine.js)
+    this.onReshape = null;        // (reports a rectangle [x0, z0, x1, z1] that changed shape: the shadows; set by engine.js)
   }
-  // Los hilos aparte (si el navegador los tiene; si no, todo se hace aquí)
+  // The separate threads (if the browser has them; if not, everything is done here)
   startWorkers() {
     if (typeof Worker === 'undefined') return [];
     try {
       const list = [];
       for (let i = 0; i < WORKERS; i++) {
-        // (con la versión en la dirección: index.html solo vuelve a pedir sin caché lo que carga la página, y este archivo lo
-        // carga solo el hilo; uno viejo en caché con lo de ahora podría no arrancar)
-        // (y lo del relieve guardado, que el hilo necesita al arrancar: abre la base antes de que se le pida nada)
-        const extra = paraHilo(['relieve', 'suelo', 'fondo', 'caminos']) + (CACHE_MAX !== 1024 ? `&relieve-max=${CACHE_MAX}` : '');   // (y el suelo de antes: ver arte.js)
+        // (with the version in the address: index.html only asks again without cache for what the page loads, and this file
+        // is loaded only by the thread; an old cached one with the current code might not start)
+        // (and the saved-relief settings, which the thread needs on starting: it opens the database before anything is asked
+        // of it)
+        const extra = paraHilo(['relieve', 'suelo', 'fondo', 'caminos']) + (CACHE_MAX !== 1024 ? `&relieve-max=${CACHE_MAX}` : '');   // (and the old ground: see arte.js)
         const w = new Worker(new URL('../world/genworker.js?v=' + encodeURIComponent(VERSION) + extra, import.meta.url), { type: 'module' });
         w.onmessage = e => this.onResult(e.data, i);
         w.onerror = e => { console.warn('Suelo: el hilo aparte ha fallado; se calcula aquí', e.message); this.workers = []; this.dropAll(); };
@@ -122,9 +126,9 @@ export class Terrain {
     for (const w of this.workers) w.postMessage(m);
     this.gen?.fields.clear();
     for (const b of this.blocks.values()) b.stale = true;
-    this.contact.villageChanged();   // (las casas del pueblo: otras formas)
+    this.contact.villageChanged();   // (the village houses: other shapes)
   }
-  // El mundo cambió (otra partida, el menú): fuera todo lo hecho
+  // The world changed (another game, the menu): out with everything made
   reset(gen) {
     for (const b of this.blocks.values()) this.dispose(b);
     this.blocks.clear();
@@ -132,7 +136,7 @@ export class Terrain {
     this.contact.reset();
     this.gen = gen;
     this.season = gen.season; this.roadsV = gen.roadsV;
-    // (owner: el primer hilo es el que limpia lo guardado de otras versiones del relieve)
+    // (owner: the first thread is the one that cleans what was saved from other versions of the relief)
     this.workers.forEach((w, i) => w.postMessage({ t: 'init', seed: gen.seed, village: village.getVillage(), family: village.familyHouse(), roads: roadList(gen), kept: keptRaw(), owner: i === 0 }));
   }
   dispose(b) { this.group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.tex.dispose(); if (b.waterMesh) { this.water.group.remove(b.waterMesh); b.waterMesh.geometry.dispose(); } this.dropPit(b); }
@@ -145,7 +149,7 @@ export class Terrain {
     for (const j of maps) j.done(null);
   }
   workerFor(bx, bz) { return this.workers[(((bx + bz) % WORKERS) + WORKERS) % WORKERS]; }
-  // (transfer: lo que se le pasa al hilo sin copiarlo)
+  // (transfer: what is handed to the thread without copying it)
   ask(kind, key, pri, m, transfer) {
     const id = this.nextId++, worker = this.workerFor(m.bx, m.bz);
     this.jobs.set(id, { kind, key, worker });
@@ -162,16 +166,17 @@ export class Terrain {
     this.jobs.get(id).done = done;
     return id;
   }
-  // Pone los bloques que tocan alrededor de (x, z) y quita los lejanos. budget: milisegundos para hacer bloques nuevos
-  // (solo cuenta sin hilo aparte)
-  // (fill: tapado, al entrar o en un salto, lo que llega se hace con ese tope por fotograma en vez de BUILD_MS; ver engine.js)
+  // Puts the blocks due around (x, z) and removes the far ones. budget: milliseconds to make new blocks
+  // (it only counts without a separate thread)
+  // (fill: covered, on entering or in a jump, what arrives is made with that cap per frame instead of BUILD_MS; see engine.js)
   update(gen, x, z, budget = 8, fill = 0) {
     if (gen !== this.gen) this.reset(gen);
-    // Cambió la estación: se repinta todo (poco a poco, empezando por lo cercano)
+    // The season changed: everything is repainted (little by little, starting with what is near)
     if (gen.roadsV !== this.roadsV) { this.roadsV = gen.roadsV; for (const wk of this.workers) wk.postMessage({ t: 'roads', roads: roadList(gen) }); for (const b of this.blocks.values()) b.stale = true; }
     if (gen.season !== this.season) { this.season = gen.season; for (const b of this.blocks.values()) b.stale = true; }
     DIG_SNOW.value = gen.here === 3 ? 0.55 : 0;
-    // (lo cavado: si ha cambiado algo, aquí o por la red, o es otro mundo, se rehacen los hoyos de los bloques que lo tocan)
+    // (what is dug: if something changed, here or over the network, or it is another world, the holes of the blocks it
+    // touches are remade)
     const w = this.world;
     if (w?.digList && (w !== this.digWorld || w.digV !== this.digV)) { this.digWorld = w; this.digV = w.digV; for (const b of this.blocks.values()) this.applyDigs(b); }
     const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK), want = [];
@@ -186,10 +191,12 @@ export class Terrain {
     want.sort((a, b) => a[2] - b[2]);
     const keep = new Set(want.map(([a, b]) => `${a},${b}`));
     for (const [k, b] of this.blocks) if (!keep.has(k)) { this.dispose(b); this.blocks.delete(k); }
-    // Las mallas de lo que ha llegado del hilo aparte, de cerca a lejos: las del 3 × 3 de la cámara, todas enseguida (sin
-    // ellas no se empieza a jugar: ver ready); las de más allá, al menos una por fotograma y hasta BUILD_MS (todas de
-    // golpe con snap). Si llegan muchas a la vez (al cargar o al volver, del relieve guardado), así no se para un fotograma.
-    // Tapado (fill), todas por tandas de fill ms, también las del 3 × 3: nadie las ve y whenReady espera a que estén
+    // The meshes of what has come from the separate thread, from near to far: those of the camera's 3 × 3, all at once
+    // (without them play does not start: see ready); those further out, at least one per frame and up to BUILD_MS (all at
+    // once with snap). If many arrive together (on loading or coming back, from the saved relief), this way a frame does not
+    // stall.
+    // Covered (fill), all in batches of fill ms, also those of the 3 × 3: nobody sees them and whenReady waits until they
+    // are there
     const tb = performance.now(), A = this.arrived, ring = m => Math.max(Math.abs(m.bx - bx), Math.abs(m.bz - bz));
     if (A.length > 1) A.sort((a, b) => ring(a) - ring(b));
     for (let n = 0; A.length && (budget > 1e8 || !n || (!fill && ring(A[0]) <= 1) || performance.now() - tb < (fill || BUILD_MS)); n++) {
@@ -200,36 +207,37 @@ export class Terrain {
       const t1 = performance.now(), blk = this.build(m.bx, m.bz, m.heights, m.water, m.colors, m.edge, m.normals, m.shore);
       this.stats.built++; this.stats.msBuild += performance.now() - t1;
       this.blocks.set(k, blk);
-      // (sus 16 trozos de textura, tras los bloques que hacen falta para empezar: ver ask)
+      // (its 16 texture chunks, after the blocks needed to start: see ask)
       this.repaint(blk, Math.hypot(m.bx * BLOCK + BLOCK / 2 - x, m.bz * BLOCK + BLOCK / 2 - z) / BLOCK);
     }
-    // (cada medio segundo: ¿se ha construido algo que allane el suelo de un bloque hecho?)
+    // (every half second: has something been built that levels the ground of a finished block?)
     if (this.world && performance.now() > this.padCheck) { this.padCheck = performance.now() + 500; for (const b of this.blocks.values()) if (b.raw && this.padSigOf(b.bx, b.bz) !== b.padSig) this.remesh(b); }
-    // (la sombra de contacto: mira qué ha cambiado, junta formas, las pide al hilo y sube lo que ha llegado)
+    // (the contact shadow: looks at what changed, gathers shapes, asks the thread for them and uploads what has
+    // arrived)
     this.contact.update(x, z);
     this.water.mesh.position.set(x, WATER_Y, z);
     this.farDepth(gen, x, z);
-    // (el plano de fondo solo donde no hay bloque: el shader descarta lo que cae en un bloque hecho)
+    // (the background plane only where there is no block: the shader discards what falls on a finished block)
     const U = this.water.uniforms; U.origin.value.set((bx - RADIUS) * BLOCK, (bz - RADIUS) * BLOCK);
     for (let dz = -RADIUS; dz <= RADIUS; dz++) for (let dx = -RADIUS; dx <= RADIUS; dx++) U.built.value[(dz + RADIUS) * (2 * RADIUS + 1) + dx + RADIUS] = this.blocks.has(`${bx + dx},${bz + dz}`) ? 1 : 0;
     if (this.workers.length) {
-      // Lo que ya no hace falta, fuera de la cola; lo que falta, pedido (lo cercano primero: pri)
+      // What is no longer needed, out of the queue; what is missing, requested (nearest first: pri)
       const drop = [];
       for (const [id, j] of this.jobs) if (!j.done && !keep.has(j.key)) { drop.push(id); this.jobs.delete(id); this.pending.delete(j.key); }
       if (drop.length) for (const w of this.workers) w.postMessage({ t: 'drop', ids: drop });
       for (const [a, b, d] of want) {
         const k = `${a},${b}`, cur = this.blocks.get(k);
         if (cur) { if (cur.stale) { cur.stale = false; this.repaint(cur, Math.sqrt(d)); } continue; }
-        // (pri: el de la cámara -1 y los de alrededor por debajo de 0,5, antes que cualquier pintura. Los del anillo de fuera,
-        // de 1,25 a 2,1: después de pintar el bloque de la cámara (sus pinturas van de 0,5 a 1,2: ver repaint) y mezclados
-        // con las del resto del 3 × 3. Sin nada guardado, con las pinturas de su misma distancia el anillo de fuera tardaba
-        // 1,7 s más en estar (mientras, ahí hay un hueco con el agua de fondo) y el 3 × 3 solo se pintaba
-        // 0,4 s antes: la forma de lejos importa más que el color plano de cerca durante un momento)
+        // (pri: the camera's -1 and those around it below 0.5, before any painting. Those of the outer ring,
+        // from 1.25 to 2.1: after painting the camera's block (its paintings go from 0.5 to 1.2: see repaint) and mixed
+        // with those of the rest of the 3 × 3. With nothing saved, with the paintings at their same distance the outer ring
+        // took 1.7 s longer to be there (meanwhile there is a gap there with the background water) and the 3 × 3 was only
+        // painted 0.4 s earlier: the shape far away matters more than the flat colour nearby for a moment)
         if (!this.pending.has(k)) this.pending.set(k, this.ask('block', k, d <= 2 ? Math.sqrt(d) - 1 : Math.sqrt(d) - 0.75, { bx: a, bz: b, season: this.season }));
       }
       return;
     }
-    // Sin hilo aparte: primero la forma (un bloque nuevo por fotograma) y luego la textura, un trozo cada vez
+    // Without a separate thread: first the shape (one new block per frame) and then the texture, one chunk at a time
     const t0 = performance.now();
     let built = 0;
     for (const [a, b] of want) {
@@ -263,13 +271,13 @@ export class Terrain {
     }
     U.uFarDepth.value += ((this.farDepthGoal ?? 1) - U.uFarDepth.value) * 0.05;
   }
-  // Pedir al hilo aparte los 16 trozos de la textura de un bloque (tras sus alturas: pri + 0.5)
+  // Asking the separate thread for the 16 chunks of a block's texture (after its heights: pri + 0.5)
   repaint(blk, pri) {
     blk.season = this.season; blk.painted = 0;
     for (const [ci, cj] of allChunks()) this.ask('paint', `${blk.bx},${blk.bz}`, pri + 0.5, { bx: blk.bx, bz: blk.bz, ci, cj, cx: blk.bx * 4 + ci, cy: blk.bz * 4 + cj, season: this.season });
   }
-  // Lo que devuelve el hilo aparte (si aún hace falta). Los bloques esperan en arrived a que update haga su malla (y siguen
-  // en pending hasta entonces: el banco y las pruebas miran pending para saber si el suelo está hecho)
+  // What the separate thread returns (if still needed). The blocks wait in arrived for update to make their mesh (and stay
+  // in pending until then: the bench and the tests look at pending to know whether the ground is made)
   onResult(m, wi = 0) {
     const j = this.jobs.get(m.id);
     if (!j) return;
@@ -288,9 +296,9 @@ export class Terrain {
       this.paste(blk, m.ci, m.cj, m.pixels);
     }
   }
-  // Un trabajo que ha fallado en el hilo aparte (no debería): se hace aquí, para que no quede un agujero en el suelo
+  // A job that failed in the separate thread (it should not): it is done here, so no hole is left in the ground
   failed(m, k) {
-    if (m.job === 'ao') { this.contact.failed(m); return; }   // (lo pinta aquí: ver contact3d.js)
+    if (m.job === 'ao') { this.contact.failed(m); return; }   // (it paints it here: see contact3d.js)
     if (!this.gen) { this.pending.delete(k); return; }
     try {
       if (m.job === 'block') {
@@ -303,27 +311,27 @@ export class Terrain {
       }
     } catch (e) { this.pending.delete(k); console.warn('Suelo: no se ha podido hacer', k, e); }
   }
-  // ¿Está hecho el suelo alrededor de (x, z)? (para no empezar a jugar sobre el vacío)
+  // Is the ground around (x, z) made? (so as not to start playing over the void)
   ready(x, z) {
     const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!this.blocks.has(`${bx + dx},${bz + dz}`)) return false;
     return true;
   }
 
-  // La malla de un bloque con sus alturas y, de entrada, cada trozo del color medio de su bioma (colors: 16 × rgb)
-  // Las alturas allanadas junto a lo construido (raw: las del mundo, con el agua y el relieve; edge: su anillo), y sus
-  // normales, que se rehacen con el anillo allanado igual (así el borde sigue sin costura). Sin nada construido cerca
-  // (lo normal), las mismas alturas y las normales que vienen del hilo aparte
-  // padK es cara (mira lo construido y los lugares de 9 trozos), así que se pregunta por cuadrados de PAD_SQ casillas
-  // (padNear) y solo se mira vértice a vértice en los que tienen algo cerca; en los demás vale 1 (el relieve entero),
-  // justo lo mismo que daría padK. Si al final no se ha allanado nada, las normales del hilo valen
+  // A block's mesh with its heights and, to begin with, each chunk the mean colour of its biome (colors: 16 × rgb)
+  // The heights levelled next to what is built (raw: the world's, with the water and the relief; edge: their ring), and
+  // their normals, which are remade with the ring levelled alike (so the edge stays seamless). With nothing built
+  // nearby (the usual case), the same heights and the normals that come from the separate thread
+  // padK is expensive (it looks at what is built and at the 9-chunk places), so it is asked per square of PAD_SQ tiles
+  // (padNear) and only checked vertex by vertex in those with something near; in the others it is 1 (the whole relief),
+  // exactly what padK would give. If in the end nothing was levelled, the thread's normals hold
   padded(bx, bz, raw, edge, normals) {
     const w = this.world, n = BLOCK + 1, x0 = bx * BLOCK, z0 = bz * BLOCK;
     const plain = () => ({ heights: raw.slice(), normals: normals || blockNormals(raw, edge, n) });
-    if (!w?.padK || (w.padNear && !w.padNear(x0, z0, x0 + BLOCK, z0 + BLOCK))) return plain();   // (nada construido ni ningún lugar cerca)
+    if (!w?.padK || (w.padNear && !w.padNear(x0, z0, x0 + BLOCK, z0 + BLOCK))) return plain();   // (nothing built nor any place nearby)
     const t0 = performance.now(), out = raw.slice(), e = edge.slice(), S = PAD_SQ;
     let any = false;
-    // (los vértices del bloque y su anillo: de -1 a n por cada lado, sin las cuatro esquinas del anillo)
+    // (the block's vertices and their ring: from -1 to n on each side, without the ring's four corners)
     for (let sj = -1; sj <= n; sj += S) for (let si = -1; si <= n; si += S) {
       const i1 = Math.min(n, si + S - 1), j1 = Math.min(n, sj + S - 1);
       if (w.padNear && !w.padNear(x0 + si, z0 + sj, x0 + i1, z0 + j1)) continue;
@@ -341,9 +349,9 @@ export class Terrain {
     return { heights: out, normals: blockNormals(out, e, n) };
   }
   padSigOf(bx, bz) { return this.world?.padSig ? this.world.padSig(bx * BLOCK, bz * BLOCK, (bx + 1) * BLOCK, (bz + 1) * BLOCK) : ''; }
-  // El allanado con el que heightAt da ahora la altura de un rectángulo: por bloque, el de su malla, o el de este momento si
-  // aún no la tiene (heightAt lo calcula al momento). Lo que va encima (la naturaleza, las matas) se rehace cuando cambia:
-  // así no se queda con las alturas de antes mientras la malla espera a padCheck, ni se queda atrás cuando por fin cambia
+  // The levelling with which heightAt now gives the height of a rectangle: per block, its mesh's, or this moment's if
+  // it does not have one yet (heightAt works it out at once). What sits on top (nature, the bushes) is remade when it
+  // changes: so it does not keep the old heights while the mesh waits for padCheck, nor lag behind when it finally changes
   padStamp(x0, z0, x1, z1) {
     let s = '';
     for (let bz = Math.floor(z0 / BLOCK); bz <= Math.floor((z1 - 1) / BLOCK); bz++) for (let bx = Math.floor(x0 / BLOCK); bx <= Math.floor((x1 - 1) / BLOCK); bx++) {
@@ -352,7 +360,7 @@ export class Terrain {
     }
     return s;
   }
-  // Rehacer la forma de un bloque (alguien ha construido cerca: el suelo se allana o vuelve a su altura)
+  // Remaking a block's shape (someone built nearby: the ground is levelled or goes back to its height)
   remesh(b) {
     const p = this.padded(b.bx, b.bz, b.raw, b.edge, b.normals0);
     b.heights = p.heights; b.padSig = this.padSigOf(b.bx, b.bz); this.padV++;
@@ -360,29 +368,29 @@ export class Terrain {
     for (let v = 0; v < pos.count; v++) pos.setY(v, b.heights[v]);
     nor.array.set(p.normals);
     pos.needsUpdate = nor.needsUpdate = true; geo.computeBoundingSphere();
-    this.applyDigs(b);   // (las paredes de los hoyos llegan a las esquinas de la malla: con ella)
+    this.applyDigs(b);   // (the holes' walls reach the mesh's corners: with it)
   }
 
-  // ---------- lo cavado con la pala ----------
-  // Los hoyos y los montones de tierra de un bloque (ver scenes.js, digH, y dig3d.js): la malla del suelo deja sin dibujar
-  // las casillas tocadas (sus dos triángulos fuera de la lista de índices; se dibuja solo lo que queda) y otra malla pone su
-  // suelo llano y sus paredes. Se rehace si cambia lo tocado del bloque o de su borde (las paredes hacia el bloque de al
-  // lado) o su allanado. Sin nada tocado cerca, ni se mira
-  // Lo cavado que se ha llenado de agua (scenes.js, reflood) lleva encima su agua (poolGeometry en dig3d.js), con el mismo
-  // material que la del bloque; el agua del bloque deja sin dibujar las casillas cavadas, como el suelo, y junto a lo que se
-  // ha llenado su orilla queda abierta (sin espuma: el agua sigue por el canal)
+  // ---------- what is dug with the shovel ----------
+  // A block's holes and heaps of earth (see scenes.js, digH, and dig3d.js): the ground mesh leaves undrawn
+  // the touched tiles (their two triangles out of the index list; only what is left is drawn) and another mesh puts their
+  // flat floor and their walls. It is remade if what is touched in the block or its edge changes (the walls toward the next
+  // block) or its levelling. With nothing touched nearby, it is not even looked at
+  // What is dug and has filled with water (scenes.js, reflood) carries its water on top (poolGeometry in dig3d.js), with the
+  // same material as the block's; the block's water leaves the dug tiles undrawn, like the ground, and next to what has
+  // filled its shore stays open (no foam: the water goes on along the channel)
   applyDigs(b) {
     const w = this.world, list = w?.digList ? w.digList(b.x0 - 1, b.z0 - 1, b.x0 + BLOCK + 1, b.z0 + BLOCK + 1) : [];
     const wet = w?.floodAt ? (x, y) => w.floodAt(x, y) !== undefined : () => false;
     let sig = list.length ? list.map(([x, y, k]) => `${x},${y},${k}${wet(x, y) ? 'w' : ''}`).join(';') + '|' + b.padSig : '';
-    // (con agua en el bloque, también lo de más allá de su borde, hasta donde poolGeometry busca las paredes: POOL_R. Si cambia
-    // ahí lo cavado o su agua, cambian la distancia a la pared y la ribera que refleja la lámina)
+    // (with water in the block, also what is beyond its edge, as far as poolGeometry looks for the walls: POOL_R. If what is
+    // dug there or its water changes, the distance to the wall and the bank the sheet reflects change)
     const R = POOL_R + 1;
     if (list.some(([x, y]) => x >= b.x0 && x < b.x0 + BLOCK && y >= b.z0 && y < b.z0 + BLOCK && wet(x, y))) sig += '|' + w.digList(b.x0 - R, b.z0 - R, b.x0 + BLOCK + R, b.z0 + BLOCK + R).map(([x, y, k]) => `${x},${y},${k}${wet(x, y) ? 'w' : ''}`).join(';');
     if (sig === (b.digSig || '')) return;
     b.digSig = sig;
     const own = list.filter(([x, y]) => x >= b.x0 && x < b.x0 + BLOCK && y >= b.z0 && y < b.z0 + BLOCK);
-    // (los índices: los de siempre, sin los de las casillas tocadas)
+    // (the indices: the usual ones, without those of the touched tiles)
     const geo = b.mesh.geometry, idx = geo.index, a = idx.array, n = b.n, holes = new Set(own.map(([x, y]) => (y - b.z0) * BLOCK + x - b.x0));
     let q = 0;
     for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
@@ -412,10 +420,10 @@ export class Terrain {
     }
     this.onReshape?.([b.x0, b.z0, b.x0 + BLOCK, b.z0 + BLOCK]);
   }
-  // El agua del bloque sin las casillas cavadas (holes: su número en el bloque) y, en las esquinas de lo que se ha llenado
-  // (flooded: [[tx, ty]], del bloque y de su borde), con la orilla abierta: sin espuma ni borde transparente, como mar
-  // adentro (SD_OPEN), para seguir sin costura con el agua de lo cavado (poolGeometry lee esta misma orilla en esas
-  // esquinas). La de antes se guarda para volver a ella (shore0)
+  // The block's water without the dug tiles (holes: their number in the block) and, at the corners of what has filled
+  // (flooded: [[tx, ty]], of the block and its edge), with the shore open: no foam nor transparent edge, like the open
+  // sea (SD_OPEN), to stay seamless with the water of what is dug (poolGeometry reads this same shore at those
+  // corners). The previous one is kept to go back to it (shore0)
   openWater(b, holes, flooded) {
     const wm = b.waterMesh;
     if (!wm) return;
@@ -425,8 +433,8 @@ export class Terrain {
     if (!flooded.length && !b.shore0) return;
     b.shore0 ||= a.slice();
     a.set(b.shore0);
-    // (solo las esquinas que están en el agua, las que poolGeometry toma de aquí: abriendo también las de tierra, la orilla del
-    // río junto a la boca del canal quedaba cortada en cuña, de su espuma a nada en una arista recta)
+    // (only the corners that are in the water, those poolGeometry takes from here: opening the land ones too, the river's
+    // shore by the channel's mouth was cut into a wedge, from its foam to nothing along a straight edge)
     for (const [x, y] of flooded) for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
       const i = cx - b.x0, j = cy - b.z0, v = j * n + i;
       if (i >= 0 && i < n && j >= 0 && j < n && b.heights[v] < waterY(cx, cy) && a[v * 4] < SD_OPEN) a[v * 4] = SD_OPEN;
@@ -439,11 +447,11 @@ export class Terrain {
   }
   digMaterial() {
     if (!this.digMat) this.digMat = digMaterial(WET, DIG_SNOW);
-    else this.digMat.userData.tone();   // (la foto de la tierra puede haber llegado después: su media)
+    else this.digMat.userData.tone();   // (the earth's photo may have arrived later: its mean)
     return this.digMat;
   }
-  // edge: el anillo de alturas de alrededor (ground.js: blockHeights) y normals: las normales sin allanar (si no vienen,
-  // se calculan); shore: la orilla de cada vértice del agua (ground.js: blockShore)
+  // edge: the ring of heights around (ground.js: blockHeights) and normals: the unlevelled normals (if they do not come,
+  // they are computed); shore: the shore of each water vertex (ground.js: blockShore)
   build(bx, bz, raw, water, colors, edge, normals, shore) {
     const x0 = bx * BLOCK, z0 = bz * BLOCK, n = BLOCK + 1, { heights, normals: nor } = this.padded(bx, bz, raw, edge, normals);
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -452,7 +460,7 @@ export class Terrain {
       pos[v * 3] = x0 + i; pos[v * 3 + 1] = heights[v]; pos[v * 3 + 2] = z0 + j;
       uv[v * 2] = i / BLOCK; uv[v * 2 + 1] = 1 - j / BLOCK;
     }
-    const idx = new Uint16Array(BLOCK * BLOCK * 6);   // (65 × 65 vértices: caben en 16 bits, y ocupa la mitad)
+    const idx = new Uint16Array(BLOCK * BLOCK * 6);   // (65 × 65 vertices: they fit in 16 bits, and it takes half the space)
     let q = 0;
     for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
       const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
@@ -481,15 +489,15 @@ export class Terrain {
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
     const waterMesh = water ? this.buildWater(pos, raw, n, shore, bx * BLOCK, bz * BLOCK) : null;
-    // (normals0: las de sin allanar, para cuando se quita lo construido; aparte de las de la malla, que remesh cambia)
+    // (normals0: the unlevelled ones, for when what is built is removed; apart from the mesh's, which remesh changes)
     const blk = { mesh, tex, ctx: g, heights, raw, edge, normals0: nor === normals ? normals.slice() : normals, padSig: this.padSigOf(bx, bz), x0, z0, n, bx, bz, season: this.season, todo: allChunks(), painted: 0, waterMesh };
-    this.contact.added(blk);   // (su hueco de la sombra de contacto, en blanco, y sus 16 trozos por pintar)
+    this.contact.added(blk);   // (its slot of the contact shadow, blank, and its 16 chunks to paint)
     this.applyDigs(blk);
     return blk;
   }
-  // Un trozo de suelo y uno de agua de mentira, con sus materiales y los mismos atributos que los de verdad: para compilar
-  // sus programas antes de que llegue el primer bloque del otro hilo (ver engine.js, prepare). No se sueltan nunca: con
-  // ellos se soltarían también los programas, si aún no los usa ningún bloque
+  // A dummy piece of ground and one of water, with their materials and the same attributes as the real ones: to compile
+  // their programs before the first block comes from the other thread (see engine.js, prepare). They are never let go:
+  // with them the programs would be let go too, if no block uses them yet
   proxies() {
     if (this.proxyGroup) return this.proxyGroup;
     const g = new THREE.Group(), geo = new THREE.BufferGeometry(), c = document.createElement('canvas');
@@ -506,7 +514,7 @@ export class Terrain {
     wgeo.setAttribute('depth', new THREE.BufferAttribute(new Float32Array(3), 1)); wgeo.setAttribute('shore', new THREE.BufferAttribute(new Float32Array(12), 4));
     const water = new THREE.Mesh(wgeo, this.water.material), pool = new THREE.Mesh(wgeo, this.water.pool);
     water.receiveShadow = pool.receiveShadow = true;
-    // (y la tierra cavada, con su color por vértice: el primer hoyo no espera a compilar)
+    // (and the dug earth, with its colour per vertex: the first hole does not wait to compile)
     const dgeo = new THREE.BufferGeometry();
     dgeo.setAttribute('position', geo.attributes.position); dgeo.setAttribute('normal', geo.attributes.normal); dgeo.setAttribute('uv', geo.attributes.uv);
     dgeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9).fill(1), 3));
@@ -516,11 +524,11 @@ export class Terrain {
     g.add(ground, water, pool, dug);
     return (this.proxyGroup = g);
   }
-  // El agua del bloque: la misma rejilla a ras de WATER_Y, con lo que hay de suelo debajo en cada vértice (depth), la
-  // orilla (shore: la distancia en metros, > 0 en el agua, hacia dónde queda lo hondo y lo alto de la orilla), y solo las casillas que tocan
-  // agua. Sin la orilla (no debería: un hilo aparte de otra versión), una que se le parece, sacada de la profundidad: sin
-  // ella el sombreador lee 0 y el agua no se vería
-  // (cells: las casillas con agua, para quitar luego las cavadas: ver applyDigs)
+  // The block's water: the same grid level with WATER_Y, with how much ground is below at each vertex (depth), the
+  // shore (shore: the distance in metres, > 0 in the water, which way the deep part and the high part of the shore lie), and only the tiles
+  // that touch water. Without the shore (it should not happen: a separate thread of another version), one that resembles it, taken from the
+  // depth: without it the shader reads 0 and the water would not be seen
+  // (cells: the tiles with water, to remove the dug ones later: see applyDigs)
   buildWater(pos, heights, n, shore, x0 = 0, z0 = 0) {
     const wpos = new Float32Array(n * n * 3), depth = new Float32Array(n * n), nor = new Float32Array(n * n * 3), cells = [];
     for (let v = 0; v < n * n; v++) { wpos[v * 3] = pos[v * 3]; const lv = waterY(x0 + v % n, z0 + Math.floor(v / n)); wpos[v * 3 + 1] = lv; wpos[v * 3 + 2] = pos[v * 3 + 2]; depth[v] = lv - heights[v]; nor[v * 3 + 1] = 1; }
@@ -547,8 +555,8 @@ export class Terrain {
     this.water.group.add(m);
     return m;
   }
-  // Pone los píxeles de un trozo en la textura de su bloque; se sube a la gráfica cuando están los 16 (y, para
-  // que lo cercano no espere, también al cuarto)
+  // Puts a chunk's pixels into its block's texture; it is uploaded to the graphics card when all 16 are there (and, so
+  // what is near does not wait, also at the fourth)
   paste(blk, ci, cj, pixels) {
     const N = CHUNK * PX;
     blk.ctx.putImageData(new ImageData(pixels, N, N), ci * N, cj * N);
@@ -556,13 +564,13 @@ export class Terrain {
     if (blk.painted === 4 || blk.painted === 16) blk.tex.needsUpdate = true;
   }
 
-  // Altura del suelo en (x, z): la de la malla si su bloque está hecho; si no, la de la profundidad sin suavizar
+  // The ground's height at (x, z): the mesh's if its block is made; if not, the unsmoothed one from the depth
   heightAt(x, z) {
     const b = this.blocks.get(`${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`);
-    if (!b) return this.gen ? groundSmooth(this.gen, x, z, this.world) : 0;   // (aún sin bloque: lo mismo, calculado aquí)
+    if (!b) return this.gen ? groundSmooth(this.gen, x, z, this.world) : 0;   // (no block yet: the same, worked out here)
     const u = x - b.x0, v = z - b.z0, i = Math.min(BLOCK - 1, Math.floor(u)), j = Math.min(BLOCK - 1, Math.floor(v)), fu = u - i, fv = v - j, H = b.heights, n = b.n;
     const a = H[j * n + i], bb = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1];
-    // (cada casilla son dos triángulos: a-c-b y b-c-d)
+    // (each tile is two triangles: a-c-b and b-c-d)
     return fu + fv <= 1 ? a + (bb - a) * fu + (c - a) * fv : d + (c - d) * (1 - fu) + (bb - d) * (1 - fv);
   }
   // The tile (tx, tz) as heightAt reads it, for whoever asks for many points of the same few tiles (engine.js camGround): its
@@ -576,8 +584,8 @@ export class Terrain {
   }
 }
 
-// Los índices del agua de un bloque: dos triángulos por casilla con agua (cells: su número en el bloque), sin las de holes
-// (las cavadas; o ninguna). Devuelve cuántos ha escrito
+// The indices of a block's water: two triangles per tile with water (cells: their number in the block), without those in
+// holes (the dug ones; or none). Returns how many it wrote
 function waterIndex(idx, cells, n, holes) {
   let q = 0;
   for (const c of cells) {
@@ -588,19 +596,21 @@ function waterIndex(idx, cells, n, holes) {
   return q;
 }
 
-// Material del suelo: la textura del bloque con el detalle de briznas (sobre lo verde) o de piedrecitas (sobre tierra,
-// arena y nieve), a dos escalas; en las cuestas fuertes, roca, y en las medias asoma la tierra. Con ?suelo=0, el de antes
+// The ground material: the block's texture with the detail of grass blades (on green) or of pebbles (on earth,
+// sand and snow), at two scales; on steep slopes, rock, and on medium ones the earth shows. With ?suelo=0, the old one
 let DETAIL;
-// (las texturas de detalle, una vez para todos los bloques; engine.js las adelanta en el menú, con las fotos ya aquí)
+// (the detail textures, once for all blocks; engine.js loads them ahead in the menu, with the photos already here)
 export const groundDetail = () => (DETAIL ||= { grass: { value: grassDetail() }, soil: { value: soilDetail() }, rock: { value: SUELO_V2 ? null : rockDetail() }, rockCol: { value: new THREE.Color(PAL.suelo.roca) } });
-// (lo que multiplica el color del suelo al final: la perilla para calibrarlo sin tocar la luz ni la curva de tono)
+// (what multiplies the ground's colour at the end: the knob to calibrate it without touching the light or the tone
+// curve)
 export const GROUND_GAIN = { value: 1.0 };
 function groundMaterial(map) {
   const m = mat({ roughness: 0.96, map }), D = groundDetail();
   m.customProgramCacheKey = () => contactKey(SUELO_V2 ? 'suelo-mojado' : PUDDLES ? 'suelo-v3-charcos' : 'suelo-v3');
   m.onBeforeCompile = (sh, r) => {
-    // (la sombra de contacto: lee el sitio en el mundo que ya declara el detalle, sin otro varying. Solo en el renderer
-    // del juego; el orden con lo de abajo da igual, cada uno deja '#include <common>' delante de lo suyo)
+    // (the contact shadow: it reads the world position the detail already declares, without another varying. Only in
+    // the game's renderer; the order with what is below does not matter, each one leaves '#include <common>' before its
+    // own)
     injectContact(sh, r, 'frag', SUELO_V2 ? 'vWorld' : 'vGP.xz');
     sh.uniforms.grassMap = D.grass; sh.uniforms.soilMap = D.soil; sh.uniforms.uWet = WET;
     if (REFL) sh.uniforms.uWetGloss = WET_GLOSS;
@@ -619,10 +629,10 @@ function groundMaterial(map) {
     }
     const lit = UNDER && contactIn(r);
     if (lit) { sh.uniforms.uLitter = LITTER; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLitter;'); }
-    // (la media de cada detalle, de su lienzo o de su foto, cuando llega: ver meanOf. Se lee al subir los uniformes, así
-    // sigue a la foto sin que cada píxel lea el último mipmap)
+    // (the mean of each detail, from its canvas or its photo, when it arrives: see meanOf. It is read when the uniforms
+    // are uploaded, so it follows the photo without each pixel reading the last mipmap)
     sh.uniforms.uMean = (D.mean ||= { get value() { return (this.v ||= new THREE.Vector3()).set(meanOf(D.grass.value), meanOf(D.soil.value), meanOf(D.rock.value)); } });
-    // (el sitio y la normal en el mundo, para el detalle y para saber cuánta cuesta hay)
+    // (the position and the normal in the world, for the detail and to know how much slope there is)
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGP;\nvarying vec3 vGN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGN = mat3(modelMatrix) * objectNormal;');
@@ -817,12 +827,12 @@ function causticMap() {
   t.needsUpdate = true;
   return t;
 }
-// Ruido de valor del borde de la roca (terrain.js, suelo-v3): el azar de cada punto de la rejilla y, entre medias, suave
+// Value noise for the rock's edge (terrain.js, suelo-v3): the randomness of each grid point and, in between, smooth
 const NOISE = `float gHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 `;
-// El detalle de antes (?suelo=0): sin cuestas, y dividido por una media fija, que aclaraba lo verde (×1,5)
+// The old detail (?suelo=0): no slopes, and divided by a fixed mean, which lightened the green (×1.5)
 function oldDetail(sh) {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vWorld;')
@@ -837,19 +847,21 @@ function oldDetail(sh) {
         diffuseColor.rgb *= mix(mix(0.72, 1.2, s1), mix(0.62, 1.25, g1) * mix(0.68, 1.24, g2), green);`);
 }
 
-// Agua: el material de las mallas por bloque (block: con la profundidad y la orilla por vértice) y el del plano de fondo
-// (sin ellas: como mar abierto, y descartado donde ya hay bloque). Sin reflejos de verdad (no se vuelve a pintar la escena):
-// - el color va por lo que cubre (Beer-Lambert): claro y verdoso donde hay poca agua, oscuro donde es honda; y donde cubre
-//   poco deja ver el fondo, que pinta el suelo (ground.js), transparente hasta la orilla, sin línea dura;
-// - la espuma va por la distancia a la orilla (no por la profundidad, que salta de golpe en la primera casilla): una franja
-//   en el borde y unas olas que llegan a ella, rotas a manchas por un ruido que se mueve;
-// - la luz del sol y de las luces de cerca, como siempre (con sus sombras y el brillo del sol o de la luna en las ondas), y
-//   encima el cielo reflejado según el ángulo (Fresnel de Schlick): el degradado del horizonte al cenit, el halo del sol,
-//   la luna y las nubes de verdad en esa dirección; cerca de la orilla, si el reflejo va hacia tierra, la ribera oscura. Va
-//   después de la luz: el cielo ya es luz, no se ilumina otra vez. Con la cámara alta se ve sobre todo el agua; a ras, el
-//   cielo, como en el agua de verdad;
-// - ondas pequeñas en la normal (cinco trenes en direcciones sin relación, que se apagan a lo lejos para que no centelleen)
-//   y los círculos de las gotas cuando llueve
+// Water: the material of the per-block meshes (block: with the depth and the shore per vertex) and that of the background
+// plane (without them: like the open sea, and discarded where there is already a block). With no real reflections (the scene
+// is not painted again):
+// - the colour goes by how much it covers (Beer-Lambert): light and greenish where there is little water, dark where it is
+//   deep; and where it covers little it lets the bottom show, which the ground paints (ground.js), transparent up to the
+//   shore, with no hard line;
+// - the foam goes by the distance to the shore (not by depth, which jumps suddenly at the first tile): a strip
+//   at the edge and some waves that reach it, broken into patches by a moving noise;
+// - the light of the sun and of nearby lights, as always (with their shadows and the glint of the sun or the moon on the
+//   ripples), and on top the sky reflected by angle (Schlick's Fresnel): the gradient from horizon to zenith, the sun's
+//   halo, the moon and the real clouds in that direction; near the shore, if the reflection points toward land, the dark
+//   bank. It goes after the light: the sky is already light, it is not lit again. With the camera high, mostly the water is
+//   seen; at water level, the sky, as in real water;
+// - small ripples in the normal (five trains in unrelated directions, which fade in the distance so they do not twinkle)
+//   and the drops' circles when it rains
 const lin = c => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
 const WATER = { color: PAL.agua.media, shallow: lin(PAL.agua.orilla), deep: lin(PAL.agua.profunda), foam: lin(PAL.agua.espuma) };
 const N_BUILT = Math.ceil((2 * RADIUS + 1) ** 2 / 4);   // (packed four to a vec4: an array of floats takes a whole one each)
@@ -902,11 +914,11 @@ vec2 wSlopeLong(vec2 p, float t) {
   d = vec2(-0.42, 0.91);  g += d * cos(dot(d, p) * 3.1 - t * 2.0 + 1.7) * 0.024;
   return g;
 }`;
-// kind: 'bloque' (el agua de cada bloque), 'fondo' (el plano que sigue a la cámara donde aún no hay bloque) o 'charca' (la de
-// lo cavado que se ha llenado: ver poolGeometry en dig3d.js). La de la charca es la misma agua, con la profundidad y la
-// orilla por vértice, pero sin espuma ni borde transparente: llega a las paredes de tierra del hoyo, que la cortan (vShore.x
-// es de verdad la distancia a la pared, para la ribera reflejada). Donde toca el agua de verdad lleva su orilla, abierta
-// (sin espuma: ver applyDigs), y casan sin costura
+// kind: 'bloque' (each block's water), 'fondo' (the plane that follows the camera where there is no block yet) or 'charca'
+// (that of what is dug and has filled: see poolGeometry in dig3d.js). The pool's is the same water, with the depth and the
+// shore per vertex, but without foam or a transparent edge: it reaches the hole's earth walls, which cut it (vShore.x
+// is truly the distance to the wall, for the reflected bank). Where it touches the real water it carries its shore, open
+// (no foam: see applyDigs), and they match without a seam
 // Seen from under the water (the back faces, since diving: docs/planes/gta/PLAN-D-barras-buceo.md §4.2), the surface is
 // the murk mirrored (total internal reflection) except in Snell's window right overhead, where the sky shows through, its
 // edge bent by the long waves; none of the foam, the short waves, the clouds or the bank. Double-sided but always in a
@@ -916,7 +928,7 @@ function waterMaterial(uniforms, kind) {
   const block = kind !== 'fondo', pool = kind === 'charca';
   const m = new THREE.MeshStandardMaterial({ color: WATER.color, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
   m.forceSinglePass = true;
-  m.customProgramCacheKey = () => (pool ? 'agua-charca-v2' : block ? 'agua-bloque-v3' : 'agua-fondo-v4');   // (si no, Three les da el mismo programa a los dos: el texto de onBeforeCompile es el mismo)
+  m.customProgramCacheKey = () => (pool ? 'agua-charca-v2' : block ? 'agua-bloque-v3' : 'agua-fondo-v4');   // (otherwise Three gives both the same program: the onBeforeCompile text is the same)
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { rainK: RAIN }, uniforms);
     if (MIR) mirrorUniforms(sh.uniforms);
@@ -966,7 +978,8 @@ function waterMaterial(uniforms, kind) {
           normal = normalize(normal + (mat3(viewMatrix) * vec3(f.x, 0.0, f.y) * ring * 2.5 * rainK));
           diffuseColor.rgb += vec3(0.05) * ring * rainK;
         }`)
-      // (sin el reflejo del entorno de Three: el cielo reflejado va aparte, abajo, y si no saldría dos veces)
+      // (without Three's environment reflection: the reflected sky goes apart, below, and otherwise it would show
+      // twice)
       .replace('#include <lights_fragment_maps>', '')
       .replace('#include <opaque_fragment>', `
         // El cielo reflejado, en el mundo: la normal y la dirección a la cámara (de la vista al mundo, con la traspuesta)
@@ -1031,8 +1044,8 @@ function waterMaterial(uniforms, kind) {
   };
   return m;
 }
-// Los números del agua que pone engine.js cada fotograma: el tiempo, el cielo (horizonte y cenit, el sol o la luna, su halo,
-// la noche y las nubes) y el color de la ribera reflejada
+// The water's numbers that engine.js sets every frame: the time, the sky (horizon and zenith, the sun or the moon, its halo,
+// the night and the clouds) and the colour of the reflected bank
 function makeWater() {
   const uniforms = {
     time: { value: 0 }, sky: { value: new THREE.Color('#cfe6f4') }, skyTop: { value: new THREE.Color('#7f9fb8') }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
