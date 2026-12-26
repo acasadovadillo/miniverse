@@ -5,7 +5,8 @@
 // side running on (three/vault3d.js, three/actors.js). Planned at the jump's first step from how it goes (planVault): only
 // when the hop clears what is ahead at this speed, by the hop's own sums, so the body never vaults what it then bumps into;
 // else the plain jump. ?vault=0: never (the plain jump, as before).
-// Slower than that (a stroll, or standing right at the fence), the vault carries the body over by itself: assistVault plans it
+// Slower than that (a stroll, or standing against the fence, touching it: from any farther a jump standing still is a jump on
+// the spot; the user, 2026-12-26: «only if I am literally up against the fence»), the vault carries the body over by itself: assistVault plans it
 // at the least speed that clears it, and entities.js holds that speed (go) until the far side (out), whatever the keys say. The
 // user, 2026-12-26: «I want the fence always jumped with the parkour animation, even at the slowest speed».
 // V = { seq, s, D, mid, hx, hy, rail, t, v, cut }:
@@ -33,7 +34,7 @@ const OFF = apagada('vault');
 // footprint, not the body's (brushing one is a jump past it, not a vault over it). goV: the speeds a carried vault is tried at,
 // m/s, the slowest first; goNear, goStill: how far ahead of the body's edge the fence may be for it, m, walking and standing;
 // goSquare: how square on to the rail the way must go for it (the cosine: along a fence, no)
-export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, goV: [2.2, 2.6, 3, 3.4, 3.8], goNear: 0.9, goStill: 0.4, goSquare: 0.5, fpDip: 0.07, fpTilt: 0.07, postPad: 0.06 };
+export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, goV: [2.2, 2.6, 3, 3.4, 3.8], goNear: 0.9, goStill: 0.08, goSquare: 0.5, fpDip: 0.07, fpTilt: 0.07, postPad: 0.06 };
 
 // Where a ray from (x, y) along (dx, dy) goes into and out of a low thing's footprint grown by radius (a circle's r, a
 // box's sides): [in, out] in m along it, or null
