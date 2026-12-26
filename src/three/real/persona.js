@@ -1,29 +1,30 @@
-/* persona.js: persona de Miniverse, plan B de la prueba 1. Malla de anillos hecha a mano, un SkinnedMesh y un lienzo por look.
+/* persona.js: a Miniverse person, plan B of test 1. A hand-made mesh of rings, a SkinnedMesh and a canvas per look.
 
-   USO
+   USE
      const P = LOOK.parts.persona(THREE, LOOK);
      const { root, update } = P.build({ sex: 'f', build: 'medio', skin: '#e3ae80', hair: '#4a2e20', hairStyle: 'trenza',
                                         garments: [{ id: 'tunica', color: '#c83a3a', ribete: '#b08a4e' }, ...] });
-     scene.add(root);  update(dt, velocidadEnMetrosPorSegundo);
+     scene.add(root);  update(dt, speedInMetresPerSecond);
 
-   build(look, { det: 1 | 2, res: 512 | 1024, lejos })   det 2 y 1024 son para el retrato y el creador, fuera del presupuesto de juego. lejos: cara con más contraste en pestañas, cuenca, cejas y boca para leerse a distancia 7 (plaza.html).
-   Devuelve { root, update, pose, mesh, bones, tris, trisL, atlas, look, d, setLod, release }. Las personas del mismo look comparten
-   malla, lienzo y material (un prototipo con su cuenta de usos): release() suelta la suya al quitarla, y setLod(1) la dibuja
-   con el índice de lejos (sin dedos, ojos ni nariz, con manoplas). prebuild(look, opts) deja hecho el prototipo; stats() cuenta.
-   look.cabezas cambia las cabezas de alto (6,8 por defecto); look.ojos, el color de ojos; look.semilla varía un poco la cara y la postura de pie;
-   look.edad 'mayor' pinta líneas blandas de edad y entradas. P.LOOKS trae los dos de la prueba y P.LOOKS.vecinos, seis personas distintas.
-   Cuerpos: look.build fino|medio|fuerte, look.panza 0..1, look.encorvado 0..1, look.escala (estatura). Tocados: look.sombrero 'paja'|'boina', hairStyle 'panuelo' con look.panuelo (color).
-   Creador: look.eyeStyle redondos|almendrados|pestanas|entornados|pequenos, look.brows finas|rectas|gruesas|arqueadas|pobladas, look.nose boton|respingona|larga|ancha|puntiaguda. Sin ellos, la cara de siempre.
-   Si parts/pelo.js está cargado, sus peinados (corto, largo, coleta, rizado, mono, tupe, pinchos, cresta; look.hairVersion para las dos versiones) sustituyen a los de aquí. build devuelve además trisPelo.
-   look.barba 'corta', look.mirada -1..1 (hacia dónde miran los iris), look.postura cesta|jarras|delante|charla|azada|cubo. P.prop('cesta'|'azada'|'cubo') y P.sujeta(persona, objeto, hueso, desplazamiento).
+   build(look, { det: 1 | 2, res: 512 | 1024, lejos })   det 2 and 1024 are for the portrait and the creator, outside the game's budget. lejos: a face with more contrast in lashes, socket, brows and mouth to read at distance 7 (plaza.html).
+   Returns { root, update, pose, mesh, bones, tris, trisL, atlas, look, d, setLod, release }. People with the same look share
+   mesh, canvas and material (a prototype with its count of uses): release() lets go of its own when it is removed, and setLod(1) draws it
+   with the far index (no fingers, eyes or nose, with mittens). prebuild(look, opts) leaves the prototype made; stats() counts.
+   look.cabezas changes the height in heads (6.8 by default); look.ojos, the eye colour; look.semilla varies the face and the standing posture a little;
+   look.edad 'mayor' paints soft age lines and a receding hairline. P.LOOKS brings the test's two and P.LOOKS.vecinos, six different people.
+   Bodies: look.build fino|medio|fuerte, look.panza 0..1, look.encorvado 0..1, look.escala (height). Headwear: look.sombrero 'paja'|'boina', hairStyle 'panuelo' with look.panuelo (colour).
+   Creator: look.eyeStyle redondos|almendrados|pestanas|entornados|pequenos, look.brows finas|rectas|gruesas|arqueadas|pobladas, look.nose boton|respingona|larga|ancha|puntiaguda. Without them, the usual face.
+   If parts/pelo.js is loaded, its hairstyles (corto, largo, coleta, rizado, mono, tupe, pinchos, cresta; look.hairVersion for the two versions) replace the ones here. build also returns trisPelo.
+   look.barba 'corta', look.mirada -1..1 (where the irises look), look.postura cesta|jarras|delante|charla|azada|cubo. P.prop('cesta'|'azada'|'cubo') and P.sujeta(person, object, bone, offset).
 
-   TOPOLOGÍA: tronco, cuello, cabeza, brazos y piernas son una sola piel sin solapes. El primer anillo del brazo es el borde de un
-   hueco quitado al tronco, y el de cada pierna es media vuelta del anillo de la pelvis más la línea de la entrepierna. Los
-   duplicados por UV llevan los mismos pesos y sus normales se sueldan por posición: no puede abrirse grieta ni verse el pliegue.
-   Las manos son la excepción: palma hasta los nudillos y cuatro dedos y un pulgar como tubos aparte, curvados en reposo. Bajo la falda no hay cuerpo.
-   Nariz, párpados y globo del ojo son piezas finas apoyadas en la malla de la cabeza, con la misma UV; nariz y párpado llevan la normal de la malla en sus bordes.
-   Material: MeshStandard con onBeforeCompile y un atributo aPiel (rugosidad por vértice, máscara de piel, máscara de pelo), un solo programa para toda la gente. En piel y pelo la sombra propia se apaga donde N·L es bajo: sin cuña dura en la mandíbula. El pelo de retrato (det 2) lleva mechones; el de juego (det 1), solo cáscara.
-   Los huesos no giran en reposo: todo se escribe en mundo con los ejes de la escena (+z delante, +x la izquierda de la persona). */
+   TOPOLOGY: trunk, neck, head, arms and legs are one single skin with no overlaps. The arm's first ring is the edge of a
+   hole cut out of the trunk, and each leg's is half a turn of the pelvis ring plus the crotch line. The
+   UV duplicates carry the same weights and their normals are welded by position: no crack can open nor the fold show.
+   The hands are the exception: a palm up to the knuckles and four fingers and a thumb as separate tubes, curled at rest. There is no body under the skirt.
+   Nose, eyelids and eyeball are thin pieces resting on the head mesh, with the same UV; nose and eyelid carry the mesh's normal at their edges.
+   Material: MeshStandard with onBeforeCompile and an aPiel attribute (roughness per vertex, skin mask, hair mask), one single program for all the people. On skin and hair the self-shadow goes out where N·L is low: no hard wedge on the jaw. The portrait hair (det 2) has locks; the game's (det 1), only a shell.
+   The bones do not turn at rest: everything is written in world space with the scene's axes (+z forward, +x the person's left).
+*/
 LOOK.parts.persona = (THREE, LOOK) => {
   let moduloPelo = null;
   const PI = Math.PI, { sin, cos, abs, max, min, sqrt, pow, exp, hypot, ceil, floor } = Math;
@@ -37,7 +38,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
   const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vlerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-  // Interpolación por tramos con tangentes limitadas (no se pasa de los valores de la tabla). rows: [x, v1, v2...], x ascendente.
+  // Piecewise interpolation with limited tangents (it does not go past the table's values). rows: [x, v1, v2...], x ascending.
   function curva(rows) {
     const n = rows.length, m = rows[0].length - 1, xs = rows.map(r => r[0]), T = [];
     for (let j = 0; j < m; j++) {
@@ -63,13 +64,14 @@ LOOK.parts.persona = (THREE, LOOK) => {
   const curva1 = rows => { const f = curva(rows); return x => f(x)[0]; };
   const dobla = (a, det) => { let r = a.slice(); for (let k = 1; k < det; k *= 2) { const o = []; for (let i = 0; i < r.length - 1; i++) o.push(r[i], (r[i] + r[i + 1]) / 2); o.push(r[r.length - 1]); r = o; } return r; };
 
-  // ---------------------------------------------------------------- tabla dims (sección 3)
+  // ---------------------------------------------------------------- the dims table (section 3)
   const DIMS = {
     m: { alto: 1.72, cab: 0.253, ojos: 1.59, hombro: 1.415, hombros: 0.46, cintura: 1.05, cadera: 0.89, caderas: 0.33, rodilla: 0.475, humero: 0.29, antebrazo: 0.25, mano: 0.18, pie: 0.26 },
     f: { alto: 1.64, cab: 0.241, ojos: 1.52, hombro: 1.35, hombros: 0.395, cintura: 1.00, cadera: 0.85, caderas: 0.35, rodilla: 0.45, humero: 0.28, antebrazo: 0.24, mano: 0.17, pie: 0.235 },
   };
 
-  // Opciones del creador, en altos de cabeza. w ancho, s e i alto sobre y bajo la línea media, rab cuánto sube el rabillo, cy altura del iris, ir radio del iris en metros, linea grueso de la línea de pestañas
+  // The creator's options, in head heights. w width, s and i height above and below the middle line, rab how much the outer corner rises, cy the iris's height, ir the iris's radius in metres, linea thickness
+  // of the lash line
   const OJOS = {
     redondos: { w: 0.13, s: 0.029, i: 0.0185, rab: 0.004, cy: 0.012, ir: 0.0057, linea: 1.05 },
     almendrados: { w: 0.146, s: 0.0235, i: 0.0115, rab: 0.028, cy: 0.0105, ir: 0.0055, linea: 1.25 },
@@ -77,7 +79,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
     entornados: { w: 0.135, s: 0.0165, i: 0.014, rab: 0.004, cy: 0.0105, ir: 0.0057, linea: 1.35, pesado: 1 },
     pequenos: { w: 0.104, s: 0.021, i: 0.0125, rab: 0.006, cy: 0.0095, ir: 0.0048, linea: 1 },
   };
-  // w grueso, arco cuánto sube en medio, cae cuánto baja la cola, n pelos, al opacidad de la mancha, tr fuerza de los pelos, irr borde irregular
+  // w thickness, arco how much it rises in the middle, cae how much the tail drops, n hairs, al the patch's opacity, tr strength of the hairs,
+  // irr irregular edge
   const CEJAS = {
     finas: { w: 0.0095, arco: 0.027, cae: 0.026, n: 24, al: 0.72, tr: 1, irr: 0, dy: 0.005, cola: 0.12 },
     rectas: { w: 0.02, arco: 0.0, cae: -0.002, n: 46, al: 0.74, tr: 1.1, irr: 0, dy: -0.007, cola: 0.36 },
@@ -85,7 +88,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
     arqueadas: { w: 0.015, arco: 0.034, cae: 0.032, n: 34, al: 0.68, tr: 1, irr: 0 },
     pobladas: { w: 0.039, arco: 0.006, cae: 0.005, n: 124, al: 0.72, tr: 1.4, irr: 1, cola: 0.3 },
   };
-  // dh sube (+) o baja (-) la punta, kw anchura de las aletas, ks cuánto sale, conc hunde el caballete, bulbo ensancha la punta
+  // dh raises (+) or lowers (-) the tip, kw width of the wings, ks how far it sticks out, conc sinks the bridge, bulbo widens
+  // the tip
   const NARICES = {
     base: { dh: 0, kw: 1, ks: 1, conc: 0, bulbo: 1 },
     boton: { dh: 0.032, kw: 0.88, ks: 0.76, conc: 0.05, bulbo: 1.2 },
@@ -95,7 +99,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     puntiaguda: { dh: -0.012, kw: 0.76, ks: 1.2, conc: 0.06, bulbo: 0.62 },
   };
 
-  // Tronco: y, medio ancho, fondo delante, fondo detrás, eje z. Son secciones reales de pie, sin ropa.
+  // Trunk: y, half width, depth in front, depth behind, z axis. They are real standing sections, without clothes.
   const TRONCO = {
     m: { filas: [0.815, 0.885, 0.95, 1.00, 1.05, 1.12, 1.20, 1.25, 1.285, 1.345, 1.40, 1.425], axila: 8, tabla: [
       [0.80, 0.156, 0.084, 0.098, 0], [0.835, 0.168, 0.090, 0.106, 0], [0.89, 0.175, 0.094, 0.114, 0], [0.95, 0.166, 0.097, 0.102, 0.002], [1.00, 0.152, 0.099, 0.094, 0.004],
@@ -106,21 +110,22 @@ LOOK.parts.persona = (THREE, LOOK) => {
       [1.00, 0.120, 0.079, 0.076, 0.005], [1.07, 0.122, 0.084, 0.075, 0.005], [1.14, 0.128, 0.094, 0.080, 0.002], [1.19, 0.134, 0.100, 0.086, 0], [1.232, 0.138, 0.100, 0.089, 0],
       [1.285, 0.150, 0.088, 0.086, -0.002], [1.338, 0.158, 0.064, 0.066, -0.005], [1.362, 0.086, 0.050, 0.056, -0.008]] },
   };
-  // Cabeza: h (0 barbilla, 1 coronilla) y, en altos de cabeza, medio ancho, fondo delante, fondo detrás, eje z.
-  // Es la masa de cara y cráneo; el cuello es otra elipse y las dos se unen con un máximo suave: de ahí sale el canto de la mandíbula.
+  // Head: h (0 chin, 1 crown) and, in head heights, half width, depth in front, depth behind, z axis.
+  // It is the mass of face and skull; the neck is another ellipse and the two are joined with a soft maximum: that gives the jaw's
+  // edge.
   const CABEZA = [
     [-0.06, 0.06, 0.10, 0.02, 0], [-0.03, 0.08, 0.13, 0.03, 0], [0.0, 0.102, 0.205, 0.05, 0], [0.03, 0.122, 0.29, 0.10, 0], [0.06, 0.145, 0.338, 0.13, 0], [0.10, 0.170, 0.364, 0.16, 0], [0.125, 0.184, 0.362, 0.18, 0],
     [0.165, 0.208, 0.370, 0.20, 0], [0.19, 0.218, 0.378, 0.215, 0], [0.225, 0.232, 0.386, 0.235, 0], [0.27, 0.246, 0.396, 0.262, 0], [0.32, 0.260, 0.402, 0.29, 0], [0.38, 0.280, 0.398, 0.315, 0],
     [0.44, 0.292, 0.392, 0.338, 0], [0.50, 0.296, 0.388, 0.36, 0], [0.56, 0.300, 0.404, 0.378, 0], [0.62, 0.305, 0.406, 0.386, -0.004], [0.72, 0.305, 0.386, 0.388, -0.008],
     [0.82, 0.284, 0.337, 0.358, -0.012], [0.90, 0.234, 0.264, 0.290, -0.014], [0.95, 0.174, 0.192, 0.214, -0.016], [0.985, 0.098, 0.106, 0.122, -0.018], [1.0, 0.005, 0.005, 0.005, -0.02],
   ];
-  // Cuello y su arranque (altos de cabeza por debajo de la barbilla): medio ancho, fondo delante, fondo detrás. Se copia al subir.
+  // Neck and its root (head heights below the chin): half width, depth in front, depth behind. It is copied going up.
   const CUELLO = { m: { w: 0.186, f: 0.128, b: 0.232 }, f: { w: 0.150, f: 0.112, b: 0.204 } };
   const FILAS_H = [-0.07, -0.03, 0, 0.03, 0.07, 0.115, 0.155, 0.19, 0.225, 0.27, 0.32, 0.38, 0.44, 0.485, 0.53, 0.58, 0.66, 0.76, 0.86, 0.93, 0.975];
-  const TH0 = [0, 17, 34, 50, 64, 90, 116, 130, 146, 163, 180];       // ángulos del tronco
-  const HT0 = [0, 8, 16, 25, 35, 47, 62, 85, 115, 148, 180];          // ángulos de la cabeza: más lados en la cara
-  const UH0 = [0, 11, 22, 33.5, 46, 60, 72, 83, 91, 96, 100];         // téxeles desde el centro del bloque de cara para cada ángulo de HT0
-  // Reparto del lienzo, en unidades de 512
+  const TH0 = [0, 17, 34, 50, 64, 90, 116, 130, 146, 163, 180];       // the trunk's angles
+  const HT0 = [0, 8, 16, 25, 35, 47, 62, 85, 115, 148, 180];          // the head's angles: more sides on the face
+  const UH0 = [0, 11, 22, 33.5, 46, 60, 72, 83, 91, 96, 100];         // texels from the centre of the face block for each angle of HT0
+  // The canvas's layout, in units of 512
   const R = {
     cara: { x: 2, y: 2, w: 200, h: 226 }, oreja: { x: 206, y: 2, w: 24, h: 36 }, dedo: { x: 206, y: 42, w: 24, h: 24 },
     tronco: { x: 234, y: 2, w: 218, h: 168 }, brazo: { x: 456, y: 2, w: 54, h: 130 }, mano: { x: 456, y: 136, w: 54, h: 36 },
@@ -139,7 +144,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     hombre: { sex: 'm', build: 'medio', skin: '#bb855e', hair: '#332821', hairStyle: 'corto', ojos: '#54462f', mirada: -0.1, garments: [
       { id: 'camisa', color: '#bdb197' }, { id: 'pantalon', color: '#665442' }, { id: 'chaleco', color: '#35536f' }, { id: 'botas', color: '#4a3526' }] },
   };
-  // Seis vecinos para ver el conjunto: ni clones ni pelotón
+  // Six neighbours to see the whole: neither clones nor a platoon
   LOOKS.vecinos = [
     { ...LOOKS.mujer, semilla: 2, postura: 'cesta' }, { ...LOOKS.hombre, semilla: 3, postura: 'azada' },
     { sex: 'f', build: 'fuerte', panza: 0.7, encorvado: 0.6, escala: 0.95, skin: '#c48d68', hair: '#8e867a', hairStyle: 'panuelo', panuelo: '#6f5f44', ojos: '#4c4634', edad: 'mayor', semilla: 4, postura: 'delante', garments: [{ id: 'tunica', color: '#5e6648', ribete: '#4a4e38' }, { id: 'delantal', color: '#b3a992' }, { id: 'medias', color: '#4c463a' }, { id: 'zapatos', color: '#46352a' }] },
@@ -147,7 +152,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     { sex: 'm', build: 'fuerte', panza: 0.9, encorvado: 0.25, escala: 0.97, skin: '#a97553', hair: '#8f897f', hairStyle: 'corto', barba: 'corta', sombrero: 'boina', ojos: '#4a3a2a', edad: 'mayor', semilla: 6, postura: 'jarras', garments: [{ id: 'camisa', color: '#b3a88f' }, { id: 'pantalon', color: '#403a33' }, { id: 'chaleco', color: '#6c4a33' }, { id: 'botas', color: '#3a2c22' }] },
     { sex: 'f', build: 'fino', escala: 1.03, skin: '#b07a57', hair: '#1f1815', hairStyle: 'mono', ojos: '#3a2a20', semilla: 7, garments: [{ id: 'tunica', color: '#3e6866', ribete: '#2f4e4c' }, { id: 'delantal', color: '#cdc3ac' }, { id: 'medias', color: '#4c463a' }, { id: 'zapatos', color: '#4a382c' }] },
   ];
-  // Posturas de brazos, en grados, para el brazo izquierdo; el derecho se refleja. arm [x, y, z] en orden ZYX, fore flexión del codo. fijo: también al andar
+  // Arm postures, in degrees, for the left arm; the right one is mirrored. arm [x, y, z] in ZYX order, fore the elbow's bend. fijo: also when walking
   const POSTURAS = {
     cesta: { fijo: true, L: { arm: [-6, -24, 7], fore: -98 } },
     jarras: { L: { arm: [12, -66, 30], fore: -84, mano: [0, 0, 10] }, R: { arm: [12, -66, 30], fore: -84, mano: [0, 0, 10] } },
@@ -157,7 +162,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
     cubo: { fijo: true, R: { arm: [0, 0, 5], fore: -6 } },
   };
 
-  // ---------------------------------------------------------------- prendas: qué hacen a la forma (lo que pintan está más abajo)
+  // ---------------------------------------------------------------- garments: what they do to the shape (what they paint is
+  // further down)
   const GARMENTS = {
     camisa: { arriba: true, color: '#d8cfba', padT: (y, th, d) => (y > d.cintura - 0.02 ? 0.007 : 0), padB: (t) => (t < 0.97 ? 0.008 + 0.006 * sin(t * PI) : 0.004), manga: 0.68, cuello: true },
     tunica: { arriba: true, color: '#a83c34', padT: (y, th, d) => 0.006 + 0.004 * G(y - d.cintura - 0.09, 0.05), padB: (t) => (t < 0.74 ? 0.007 + 0.009 * t : 0), manga: 0.74, falda: true },
@@ -173,15 +179,15 @@ LOOK.parts.persona = (THREE, LOOK) => {
     zapatos: { color: '#5a4030', padPie: 0.003 },
   };
 
-  const pieF = [ // anillos del pie, hombre, en metros desde el tobillo (z) y el suelo (y): empeine T, planta S, medio ancho
+  const pieF = [ // the foot's rings, man, in metres from the ankle (z) and the ground (y): instep T, sole S, half width
     { T: [0.040, 0.094], S: [-0.050, 0.076], a: 0.034 }, { T: [0.052, 0.082], S: [-0.066, 0.024], a: 0.036 }, { T: [0.070, 0.074], S: [-0.060, 0.0], a: 0.038 },
     { T: [0.092, 0.072], S: [-0.016, 0.0], a: 0.040 }, { T: [0.102, 0.070], S: [0.012, 0.011], a: 0.040 }, { T: [0.124, 0.066], S: [0.056, 0.002], a: 0.0475 }, { T: [0.146, 0.062], S: [0.116, 0.0], a: 0.049 }, { T: [0.166, 0.048], S: [0.156, 0.002], a: 0.045 },
   ];
 
-  // ---------------------------------------------------------------- construir
-  // Personas con prototipos compartidos por look (malla, lienzo y material), con la cuenta de cuántas personas usan cada
-  // uno. Los que no usa nadie se guardan, hasta MAX_LIBRES, por si vuelven (un vecino que entra en casa y sale): rehacer
-  // uno cuesta 100-250 ms. Los más viejos de los que sobran se liberan en la gráfica (trim)
+  // ---------------------------------------------------------------- building
+  // People with prototypes shared by look (mesh, canvas and material), with the count of how many people use each
+  // one. Those nobody uses are kept, up to MAX_LIBRES, in case they come back (a neighbour who goes into a house and
+  // comes out): remaking one costs 100-250 ms. The oldest of the spare ones are freed on the graphics card (trim)
   const PROTOS = new Map(), TEX = new Map(), MAX_LIBRES = 16;
   const claveProto = (look, opts) => JSON.stringify([look, opts.det || 1, opts.res || 512, opts.lejos || look.lejos ? 1 : 0]);
   function build(look, opts = {}) {
@@ -191,8 +197,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
     pr.refs++; pr.used = performance.now();
     return pr.instancia();
   }
-  // Solo el prototipo (sin persona y sin que cuente como usado): para tenerlo hecho antes de que haga falta. Solo procesador:
-  // la malla y el lienzo suben a la gráfica la primera vez que se dibujan
+  // Only the prototype (no person, and without counting as used): to have it made before it is needed. CPU only:
+  // the mesh and the canvas go up to the graphics card the first time they are drawn
   function prebuild(look, opts = {}) {
     const k = claveProto(look, opts);
     if (PROTOS.has(k)) return false;
@@ -205,7 +211,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     for (let i = 0; i < libres.length - MAX_LIBRES; i++) {
       const [k, p] = libres[i], tex = TEX.get(p.claveAtlas);
       PROTOS.delete(k);
-      // (las dos geometrías comparten atributos: se sueltan juntas, nunca una sola)
+      // (the two geometries share attributes: they are let go together, never just one)
       p.geo.dispose(); p.geoL.dispose(); p.mat.dispose();
       if (tex && --tex.refs <= 0) { tex.mapa.dispose(); TEX.delete(p.claveAtlas); delete cacheAtlas[p.claveAtlas]; }
     }
@@ -215,7 +221,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
   const stats = () => { let libres = 0; for (const p of PROTOS.values()) if (p.refs <= 0) libres++; return { protos: PROTOS.size, libres, lienzos: TEX.size }; };
   function construir(look, opts = {}) {
     const det = opts.det || 1, res = opts.res || 512, sx = look.sex === 'f' || look.sex === 'mujer' ? 'f' : 'm', B0 = DIMS[sx], m = sx === 'm';
-    const LJ = opts.lejos || look.lejos ? 1 : 0;   // cara para verse de lejos (cámara 7 y 18): pestañas, cuenca y cejas con más contraste; nada de ojos grandes
+    const LJ = opts.lejos || look.lejos ? 1 : 0;   // a face to be seen from afar (camera 7 and 18): lashes, socket and brows with more contrast; no big eyes
     if (!moduloPelo && LOOK.parts.pelo) moduloPelo = LOOK.parts.pelo(THREE, LOOK);
     const peinado = moduloPelo ? moduloPelo.peinado(look) : null;
     const prendas = (look.garments || []).map(g => { const o = typeof g === 'string' ? { id: g } : { ...g }, b = GARMENTS[o.id] || {}; o.color = o.color || (b.arriba && look.shirt) || b.color || '#6d5c4c'; return o; }), tiene = id => prendas.find(g => g.id === id);
@@ -239,7 +245,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const abrigo = tiene('abrigo'), zamarra = tiene('zamarra');
     d.yZam = tiene('tunica') ? d.cintura + 0.034 : d.cadera - 0.035;
 
-    // Una sola tabla de secciones, de la pelvis a la coronilla, en metros
+    // A single table of sections, from the pelvis to the crown, in metres
     const yH = h => chin + h * H;
     const zCab = 0.014;
     const panza = look.panza || 0, kPz = y => panza * G(y - B0.cintura - 0.015, 0.105);
@@ -254,45 +260,46 @@ LOOK.parts.persona = (THREE, LOOK) => {
       return [b, r[1] * H * fj, r[2] * H * ch, r[3] * H, zCab + r[4] * H];
     }));
 
-    // Rasgos de la cabeza, en altos de cabeza, empujando en la dirección radial
+    // The head's features, in head heights, pushing in the radial direction
     function rasgosCab(a, h) {
       let r = 0;
       r -= 0.037 * G(a - 19, 10) * G(h - d.hOjos, 0.042);                                  // cuencas
-      r -= (m ? 0.018 : 0.014) * G(a, 10) * G(h - 0.52, 0.028);                             // raíz de la nariz: el quiebro entre frente y nariz
-      r -= 0.009 * G(a - 11, 6) * G(h - d.hOjos - 0.04, 0.03);                              // el hundido entre nariz y ceja
-      r += 0.009 * G(a - 19, 7.5) * G(h - d.hOjos - 0.003, 0.02);                           // el globo del ojo bajo el párpado
-      r += (m ? 0.019 : 0.007) * G(a - 21, 16) * G(h - 0.57, 0.027);                        // ceja ósea
-      r += (m ? 0.005 : 0.002) * G(a, 8) * G(h - 0.565, 0.02);                              // entrecejo
-      r += 0.012 * G(a - 44, 17) * G(h - 0.40, 0.085);                                      // pómulos
-      r -= (m ? 0.006 : 0.0012) * G(a - 48, 18) * G(h - 0.225, 0.1);                         // mejilla bajo el pómulo
-      r += 0.004 * G(a, 18) * G(h - 0.205, 0.05);                                           // hocico, muy poco
+      r -= (m ? 0.018 : 0.014) * G(a, 10) * G(h - 0.52, 0.028);                             // the nose's root: the break between forehead and nose
+      r -= 0.009 * G(a - 11, 6) * G(h - d.hOjos - 0.04, 0.03);                              // the hollow between nose and brow
+      r += 0.009 * G(a - 19, 7.5) * G(h - d.hOjos - 0.003, 0.02);                           // the eyeball under the eyelid
+      r += (m ? 0.019 : 0.007) * G(a - 21, 16) * G(h - 0.57, 0.027);                        // brow ridge
+      r += (m ? 0.005 : 0.002) * G(a, 8) * G(h - 0.565, 0.02);                              // between the brows
+      r += 0.012 * G(a - 44, 17) * G(h - 0.40, 0.085);                                      // cheekbones
+      r -= (m ? 0.006 : 0.0012) * G(a - 48, 18) * G(h - 0.225, 0.1);                         // cheek under the cheekbone
+      r += 0.004 * G(a, 18) * G(h - 0.205, 0.05);                                           // muzzle, very little
       r -= 0.004 * G(a - 18, 7) * G(h - hBoca, 0.02);                                       // comisuras
-      r -= 0.006 * G(a, 12) * G(h - 0.125, 0.015);                                           // surco bajo el labio
-      r += 0.012 * G(a, 15) * G(h - 0.085, 0.026);                                          // mentón
-      r += (m ? 0.010 : 0.005) * G(a - 62, 24) * G(h - (0.045 + 0.0017 * a), 0.028);        // borde de la mandíbula, que sube hacia la oreja
-      r += (m ? 0.012 : 0.004) * G(a - 78, 18) * G(h - 0.20, 0.05);                         // ángulo de la mandíbula
+      r -= 0.006 * G(a, 12) * G(h - 0.125, 0.015);                                           // groove under the lip
+      r += 0.012 * G(a, 15) * G(h - 0.085, 0.026);                                          // chin
+      r += (m ? 0.010 : 0.005) * G(a - 62, 24) * G(h - (0.045 + 0.0017 * a), 0.028);        // the jaw's edge, rising toward the ear
+      r += (m ? 0.012 : 0.004) * G(a - 78, 18) * G(h - 0.20, 0.05);                         // the jaw's angle
       r -= 0.006 * G(a - 62, 14) * G(h - 0.63, 0.06);                                       // sienes
-      if (!m) { r += 0.0095 * G(a - 40, 21) * G(h - 0.30, 0.08); r += 0.0058 * G(a, 13) * G(h - hBoca - 0.022, 0.011); r += 0.0068 * G(a, 12) * G(h - hBoca + 0.024, 0.013); }   // labios: solo en ella, y poco
+      if (!m) { r += 0.0095 * G(a - 40, 21) * G(h - 0.30, 0.08); r += 0.0058 * G(a, 13) * G(h - hBoca - 0.022, 0.011); r += 0.0068 * G(a, 12) * G(h - hBoca + 0.024, 0.013); }   // lips: only on her, and slight
       return r;
     }
     function rasgosTronco(a, y) {
       let r = 0;
       if (m) r += 0.006 * G(a - 32, 20) * G(y - d.ya, 0.05);
-      else r += 0.012 * G(a - 32, 19) * G(y - (d.ya - 0.045), 0.05);                         // volumen discreto bajo la ropa
-      r += 0.005 * G(a - 150, 18) * G(y - d.ya, 0.06);                                       // omóplatos
-      r -= 0.004 * G(a - 180, 9) * sm(d.cadera, d.cintura, y) * sm(d.yt, d.ya, y);           // columna
-      r += 0.008 * G(a - 148, 22) * G(y - d.cadera + 0.03, 0.05);                            // glúteo
+      else r += 0.012 * G(a - 32, 19) * G(y - (d.ya - 0.045), 0.05);                         // discreet volume under the clothes
+      r += 0.005 * G(a - 150, 18) * G(y - d.ya, 0.06);                                       // shoulder blades
+      r -= 0.004 * G(a - 180, 9) * sm(d.cadera, d.cintura, y) * sm(d.yt, d.ya, y);           // spine
+      r += 0.008 * G(a - 148, 22) * G(y - d.cadera + 0.03, 0.05);                            // buttock
       r -= 0.007 * G(a - 180, 9) * sm(d.cadera + 0.04, d.cadera, y);                         // raya
       return r;
     }
     const smax = (a, b, k) => { const h = clamp(0.5 + 0.5 * (a - b) / k); return lerp(b, a, h) + k * h * (1 - h); };
     function P(th, y, pad = 0) {
       const t = rad(th), sn = sin(t), cs = cos(t), s = sec(y + (cs > 0 ? 0.03 : 0.018) * cs * sm(d.ym, d.yt + 0.012, y)), e = s[4], h = (y - chin) / H, a = abs(th);
-      if (h < -0.03) {   // tronco y arranque del cuello
+      if (h < -0.03) {   // trunk and the root of the neck
         const x = s[0] * pw(sn, e), z = (cs >= 0 ? s[1] : s[2]) * pw(cs, e), L = hypot(x, z) || 1, disp = pad + (y < d.yt + 0.01 ? rasgosTronco(a, y) : 0);
         return [x + x / L * disp, y, s[3] + z + z / L * disp];
       }
-      // Masa de cara y cráneo unida al cuello. Cada columna es un rayo fijo: así el cuello no se retuerce bajo la barbilla.
+      // The mass of face and skull joined to the neck. Each column is a fixed ray: so the neck does not twist under the
+      // chin.
       const kr = sm(-0.03, 0.1, h), rx = lerp(s[0], 0.29 * H, kr), rz = lerp(cs >= 0 ? s[1] : s[2], 0.40 * H, kr), dx = rx * sn, dz = rz * cs, dl = hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
       const f = h > -0.032 ? secF(h) : null, nU = cs >= 0 ? 2 + (m ? 0.34 : 0.2) * sm(-0.01, 0.09, h) * sm(0.52, 0.2, h) : 2, rf = f ? pow(pow(abs(ux) / f[0], nU) + pow(abs(uz) / (cs >= 0 ? f[1] : f[2]), nU), -1 / nU) : 0;
       const nZ = cs >= 0 ? s[1] : s[2], rn = 1 / sqrt((ux * ux) / (s[0] * s[0]) + (uz * uz) / (nZ * nZ));
@@ -300,7 +307,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       return [ux * (rr + disp), y, z0 + uz * (rr + disp)];
     }
     const PH = (th, h, pad = 0) => P(th, yH(min(h, 0.999)), pad);
-    const nCab = (th, h) => {   // normal numérica de la cabeza
+    const nCab = (th, h) => {   // the head's numerical normal
       const a = PH(th - 2, h), b = PH(th + 2, h), c = PH(th, h - 0.012), e = PH(th, h + 0.012), n = vnorm(vcross(vsub(b, a), vsub(e, c)));
       return n;
     };
@@ -320,9 +327,9 @@ LOOK.parts.persona = (THREE, LOOK) => {
     if (conTrenza) defs.push(mb('braid', 'torso', [0, yH(0.27) - 0.13, -0.09]));
     const iB = {}; defs.forEach((b, i) => { iB[b.nombre] = i; });
 
-    // ------------------------------------------------------------ pesos y malla
+    // ------------------------------------------------------------ weights and mesh
     const pos = [], uvs = [], sI = [], sW = [], grp = [], tag = [], fixN = {}, idx = [], oscV = {};
-    const idxM = [];   // (las manoplas: solo en el índice de lejos, ver idxL)
+    const idxM = [];   // (the mittens: only in the far index, see idxL)
     const V = (p, u, v, w, g, t, fn) => {
       const i = pos.length / 3; pos.push(p[0], p[1], p[2]); uvs.push(u / 512, 1 - v / 512); grp.push(g); tag.push(t);
       const e = Object.entries(w).filter(k => k[1] > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4); let s = 0; for (const k of e) s += k[1];
@@ -331,7 +338,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       return i;
     };
     const pv = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    const bridge = (a, b, ref) => {   // une dos anillos de vértices y elige el giro por la salida desde el centro, o por ref si se da
+    const bridge = (a, b, ref) => {   // joins two rings of vertices and picks the winding by the outward direction from the centre, or by ref if given
       let c = [0, 0, 0]; for (const i of a) c = vadd(c, pv(i)); for (const i of b) c = vadd(c, pv(i)); c = vmul(c, 1 / (a.length + b.length));
       let s = 0;
       for (let i = 0; i < a.length - 1; i++) {
@@ -348,7 +355,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     };
     const padT = (y, th) => { let p = 0; for (const g of prendas) { const f = GARMENTS[g.id] && GARMENTS[g.id].padT; if (f) p = max(p, f(y, th, d)); } return p * sm(yH(-0.07), d.yt + 0.012, y); };
 
-    // Tronco, cuello y cabeza
+    // Trunk, neck and head
     const THa = dobla(TH0, det), HTa = dobla(HT0, det), UHa = dobla(UH0, det), MM = (THa.length - 1) * 2, hc = THa.length - 1;
     const signo = c => (c >= hc ? 1 : -1), ic = c => abs(c - hc);
     const thDe = (c, y) => { const t = sm(d.yt + 0.006, chin + 0.07 * H, y), i = ic(c); return signo(c) * lerp(THa[i], HTa[i], t); };
@@ -364,7 +371,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       if (cl > 0) { w.torso *= 1 - cl; w['clav' + S] = cl * a * b; }
       return w;
     };
-    // Filas: la de la pelvis no es plana. Sube a los lados (ingle) y cae detrás (pliegue del glúteo).
+    // Rows: the pelvis's is not flat. It rises at the sides (groin) and drops behind (the buttock's fold).
     let filasT = dobla(filasY, det);
     const extras = [];
     extras.push(yH(-0.118));
@@ -375,24 +382,25 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const celdas = 2 * det;
     const riseP = th => { const t = rad(th); return 0.034 * sin(t) * sin(t) + (cos(t) < 0 ? -0.012 * cos(t) * cos(t) : 0); };
     const filasH = dobla(FILAS_H, det);
-    // Un escote es una curva sobre la persona, no sobre el lienzo: se traza en metros (x, y) y se pasa a ángulo. Así no sale hexagonal ni se deforma sobre el hombro
+    // A neckline is a curve on the person, not on the canvas: it is drawn in metres (x, y) and turned into angle. So it does not come out hexagonal nor warp over
+    // the shoulder
     const thX = (x, y) => { if (P(90, y)[0] <= x) return 90; let a = 0, b = 90; for (let i = 0; i < 14; i++) { const c = (a + b) / 2; if (P(c, y)[0] < x) a = c; else b = c; } return (a + b) / 2; };
     const tablaA = pts => { const A = pts.map(q => [thX(q[0], q[1]), q[1]]); return a => { if (a <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (a <= A[i][0]) return lerp(A[i - 1][1], A[i][1], (a - A[i - 1][0]) / ((A[i][0] - A[i - 1][0]) || 1)); return A[A.length - 1][1]; }; };
     const elipseEscote = (x0, yb, top) => { const o = []; for (let i = 0; i <= 16; i++) { const y = lerp(yb, top, 1 - pow(1 - i / 16, 1.6)); o.push([x0 * sqrt(max(0, 1 - pow((top - y) / (top - yb), 2))), y]); } return tablaA(o); };
     const topeEscote = yH(-0.112), xEsc = (m ? 0.075 : 0.068) * lerp(1, bw, 0.5), esc0 = elipseEscote(xEsc, d.yt - 0.03, topeEscote), esc1 = elipseEscote(xEsc - 0.012, d.yt - 0.0185, topeEscote + 0.006);
     const cuelloTunica = t => { const a = abs(t); return a < 118 ? esc0(a) : topeEscote + 0.004 * sm(118, 180, a); }, gruesoEscote = t => 0.0036;
-    // Camisola de lino bajo la túnica: asoma en el escote y deja poca piel
+    // A linen chemise under the tunic: it shows at the neckline and leaves little skin
     const camisola = t => { const a = abs(t); return a < 118 ? esc1(a) : topeEscote + 0.01; };
     const sisa = { rt: 31, yc: (d.yt + 0.012 + d.ya - 0.035) / 2, ry: (d.yt + 0.012 - d.ya + 0.035) / 2 };
-    // Borde del cuello de la camisa: abierto en una uve corta; detrás sube por el cuello
+    // The edge of the shirt's collar: open in a short V; behind, it rises up the neck
     const cuelloCam = t => { const a = abs(t); return a < 34 ? lerp(d.yt + 0.006, yH(-0.105), pow(a / 34, 0.8)) : yH(-0.105) + 0.017 * sm(50, 150, a); };
-    // Chaleco: uve corta, y sisa alrededor del hueco del brazo
+    // Waistcoat: a short V, and an armhole around the arm's hole
     const xVt = 0.045 * lerp(1, bw, 0.5), yVt = yH(-0.105) - 0.004, tablaV = tablaA(Array.from({ length: 13 }, (_, i) => [xVt * i / 12, lerp(d.yt - 0.062, yVt, i / 12)])), aVt = thX(xVt, yVt);
     const topeCh = t => { const a = abs(t); return a < aVt ? tablaV(a) : max(yVt, cuelloCam(a) - 0.004); };
     const conFalda = tiene('tunica') || abrigo, yOcultoT = abrigo ? d.cintura + 0.004 : d.cintura - 0.03, bajoFalda = (look.largoFalda || 0.15) * ky, yOcultoP = bajoFalda + 0.022;
-    const G2 = [];   // rejilla: G2[fila][columna] = { p, w, th, y }
+    const G2 = [];   // grid: G2[row][column] = { p, w, th, y }
     const filas = filasT.map(y => ({ y, cab: false })).concat(filasH.map(h => ({ y: yH(h), cab: true, h })));
-    const iCosturaCuello = filasT.length;   // primera fila en el bloque de cara
+    const iCosturaCuello = filasT.length;   // first row in the face block
     filas.forEach((f, r) => {
       G2[r] = [];
       for (let c = 0; c <= MM; c++) {
@@ -405,23 +413,23 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const vT = {}, vC = {};
     const vTr = (r, c) => { const k = r * 1000 + c; if (vT[k] === undefined) { const g = G2[r][c]; vT[k] = V(g.p, TX(g.th), TY(g.y), g.w, 'piel', 't'); } return vT[k]; };
     const vCb = (r, c) => { const k = r * 1000 + c; if (vC[k] === undefined) { const g = G2[r][c], h = (g.y - chin) / H; vC[k] = V(g.p, CX(g.th), CY(h), g.w, 'piel', h < -0.05 ? 't' : 'c'); } return vC[k]; };
-    const huecoL = [hc + (2 * det) * 2, hc + (2 * det) * 3], huecoR = [hc - (2 * det) * 3, hc - (2 * det) * 2];   // columnas de 64° a 116°
+    const huecoL = [hc + (2 * det) * 2, hc + (2 * det) * 3], huecoR = [hc - (2 * det) * 3, hc - (2 * det) * 2];   // columns from 64° to 116°
     const enHueco = (r, c) => r >= iAxila && r < iAxila + celdas && ((c >= huecoL[0] && c < huecoL[1]) || (c >= huecoR[0] && c < huecoR[1]));
     for (let r = 0; r < filas.length - 1; r++) {
       const enCabeza = r >= iCosturaCuello, vf = enCabeza ? vCb : vTr;
       for (let c = 0; c < MM; c++) {
         if (enHueco(r, c) || (conFalda && filas[r + 1].y < yOcultoT)) continue;
-        // La fila de cuello que cierra el tronco se vuelve a crear en la cabeza con su UV
+        // The neck row that closes the trunk is created again in the head with its UV
         const a = vf(r, c), b = vf(r, c + 1);
         const up = r + 1 === iCosturaCuello ? [vTrSeam(c), vTrSeam(c + 1)] : [vf(r + 1, c + 1 - 1), vf(r + 1, c + 1)];
         bridgeQuad(a, b, up[1], up[0], G2[r][c], G2[r][c + 1], G2[r + 1][c + 1], G2[r + 1][c]);
       }
     }
-    // Quad con salida radial: las columnas suben en θ y las filas en y, así que el giro es siempre el mismo
+    // A quad with radial outward direction: columns go up in θ and rows in y, so the winding is always the same
     function bridgeQuad(a, b, c2, d2) { idx.push(a, b, c2, a, c2, d2); }
-    // Costura cuello: una fila extra con UV de tronco en la misma posición que la primera fila de cabeza
+    // Neck seam: an extra row with trunk UV at the same position as the head's first row
     function vTrSeam(c) { const k = 'S' + c; if (vT[k] === undefined) { const g = G2[iCosturaCuello][c]; vT[k] = V(g.p, TX(g.th), R.tronco.y + 1, g.w, 'piel', 't'); } return vT[k]; }
-    // Remate de la coronilla
+    // Closing the crown
     const apice = V(PH(0, 0.9995), CX(0), CY(1), { head: 1 }, 'piel', 'c');
     { const a = []; for (let c = 0; c <= MM; c++) a.push(vCb(filas.length - 1, c)); fan(a, apice); }
 
@@ -433,7 +441,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const finManga = prendaManga ? (conManga.manga === 'corta' ? 0.38 : prendaManga.manga) : 0;
     const kA = m ? 1 : 0.87, kAr = kA * lerp(1, bw, 0.8);
     const yMap = y => d.hombro - (1.415 - y) * (m ? 1 : 0.95) * ky;
-    function ejeBrazo(y) {   // punto del eje a esa altura
+    function ejeBrazo(y) {   // the axis's point at that height
       if (y >= cod[1]) { const t = clamp((jy - y) / (jy - cod[1])); return [lerp(jx, cod[0], t), y, lerp(0, cod[2], t)]; }
       const t = clamp((cod[1] - y) / (cod[1] - mun[1])); return [lerp(cod[0], mun[0], t), y, lerp(cod[2], mun[2], t)];
     }
@@ -453,14 +461,15 @@ LOOK.parts.persona = (THREE, LOOK) => {
       const base = [[0.105, 0.044, 0.049], [0.065, 0.041, 0.044], [0.025, 0.036, 0.037], [0, 0.035, 0.037], [-0.05, 0.0405, 0.045], [-0.125, 0.034, 0.038]];
       for (const [dy, rx, rz] of base) { const y = cod[1] + dy * (m ? 1 : 0.96) * ky, pad = padB(y); anillosBrazo.push({ c: ejeBrazo(y), A: [-(rx * kAr + pad), 0, 0], B: [0, 0, -(rz * kAr + pad)], y }); }
       for (const [dy, rx, rz] of [[0.06, 0.029, 0.034], [0, 0.0215, 0.028]]) { const y = mun[1] + dy, pad = padB(y); anillosBrazo.push({ c: ejeBrazo(y), A: [-(rx * kAr + pad), 0, 0], B: [0, 0, -(rz * kAr + pad)], y }); }
-      // Borde de la manga: un escalón que da grosor a la tela
+      // The sleeve's edge: a step that gives the cloth thickness
       if (prendaManga) {
         const yb = jy - finManga * largoB;
         const inter = (y, pad) => { const i = anillosBrazo.findIndex(a => a.y < y), a = anillosBrazo[i - 1], b = anillosBrazo[i], t = (a.y - y) / (a.y - b.y); const ra = vlen(a.A), rb = vlen(b.A), za = vlen(a.B), zb = vlen(b.B); const pA = padB(a.y), pB = padB(b.y) || 0; return { c: vlerp(a.c, b.c, t), A: [-(lerp(ra - pA, rb - pB, t) + pad), 0, 0], B: [0, 0, -(lerp(za - pA, zb - pB, t) + pad)], y }; };
         const i = anillosBrazo.findIndex(a => a.y < yb - 0.002);
         if (i > 4) { const nuevos = [inter(yb + 0.030, 0.012), inter(yb + 0.002, 0.0125), inter(yb - 0.002, 0.0012)]; for (let j = anillosBrazo.length - 1; j >= 0; j--) { const yj = anillosBrazo[j].y; if (yj < yb + 0.034 && yj > yb - 0.002) anillosBrazo.splice(j, 1); } anillosBrazo.splice(anillosBrazo.findIndex(a => a.y < yb - 0.002), 0, ...nuevos); }
       }
-      // Palma: plana en el plano yz, con la cara interior hacia el muslo. Acaba en los nudillos; los dedos son piezas aparte
+      // Palm: flat in the yz plane, with the inner face toward the thigh. It ends at the knuckles; the fingers are separate
+      // pieces
       const tiras = [[-0.024, 0.0185, 0.0305, 0, 0], [-0.050, 0.0185, 0.0400, 0.001, 0.001], [-0.074, 0.0160, 0.0410, 0.002, 0.002], [-0.092, 0.0125, 0.0395, 0.0045, 0.002], [-0.102, 0.0075, 0.031, 0.007, 0.002]];
       for (const [dy, tx, tz, inX, fZ] of tiras) anillosBrazo.push({ c: palmaC(dy, inX, fZ), A: [-tx * kManoX, 0, 0], B: [0, 0, -tz * kManoX], y: mun[1] + dy * kMano, mano: true });
     }
@@ -475,7 +484,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const nB = 8 * det, cadenaW = [0.42, 0.78, 0.95, 1];
     function hazBrazo(S, sg) {
       const t = sg > 0 ? 'bL' : 'bR';
-      const col = hueco => (sg > 0 ? huecoL[0] + hueco : huecoR[1] - hueco);   // 0 delante, celdas detrás
+      const col = hueco => (sg > 0 ? huecoL[0] + hueco : huecoR[1] - hueco);   // 0 in front, cells behind
       const borde = [];
       const q = celdas, c0 = i => col(i);
       for (let i = q / 2; i <= q; i++) borde.push([iAxila, c0(i)]);
@@ -484,7 +493,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       for (let i = q - 1; i >= 0; i--) borde.push([iAxila + i, c0(0)]);
       for (let i = 1; i < q / 2; i++) borde.push([iAxila, c0(i)]);
       const vb = y => R.brazo.y + R.brazo.h * clamp((yMap(1.40) - y) / (yMap(1.40) - mun[1]));
-      // anillo 0: el borde del hueco
+      // ring 0: the hole's edge
       const r0 = [];
       borde.forEach((rc, j) => { const g = G2[rc[0]][rc[1]]; r0.push(V(g.p, R.brazo.x + R.brazo.w * j / nB, R.brazo.y + 2, g.w, 'piel', t)); });
       { const g = G2[borde[0][0]][borde[0][1]]; r0.push(V(g.p, R.brazo.x + R.brazo.w, R.brazo.y + 2, g.w, 'piel', t)); }
@@ -502,10 +511,10 @@ LOOK.parts.persona = (THREE, LOOK) => {
         }
         bridge(prev, ring); prev = ring;
       });
-      // Cierre de la palma, por dentro de los dedos
+      // Closing the palm, inside the fingers
       { const u = anillosBrazo[anillosBrazo.length - 1], tp = vadd(u.c, [-0.004, -0.005 * kMano, 0]); if (sg < 0) tp[0] = -tp[0]; fan(prev, V(tp, R.mano.x + R.mano.w / 2, R.mano.y + R.mano.h, { ['hand' + S]: 1 }, 'piel', t)); }
-      // Tubo por puntos, con radio propio: dedos y pulgar. El lado de cada dedo que toca al vecino se oscurece, y de ahí sale la raya entre dedos.
-      // kArriba: el grueso, del ancho (los dedos, casi redondos; la manopla, plana)
+      // A tube through points, with its own radius: fingers and thumb. The side of each finger that touches its neighbour is darkened, and that
+      // makes the line between fingers. kArriba: the thickness, from the width (the fingers, nearly round; the mitten, flat)
       const tubo = (pts, radios, nL, sombraLado, grupo = 'dedo', kArriba = 0.9) => {
         let P0 = pts, R0 = radios;
         if (det > 1) { P0 = []; R0 = []; pts.forEach((q, i) => { P0.push(q); R0.push(radios[i]); if (i < pts.length - 1) { P0.push(vlerp(q, pts[i + 1], 0.5)); R0.push((radios[i] + radios[i + 1]) / 2); } }); }
@@ -527,7 +536,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
         const fin = vadd(P0[nR - 1], vmul(tg, R0[nR - 1] * 0.72)); if (sg < 0) fin[0] = -fin[0];
         fan(pa, V(fin, R.dedo.x + R.dedo.w * 0.5, R.dedo.y + R.dedo.h, wM, grupo, t));
       };
-      // Dedos: z en la palma, radio, largo, dónde nacen, cuánto se cierran de más. Mano en reposo: se curvan hacia el muslo y se tocan
+      // Fingers: z on the palm, radius, length, where they start, how much more they close. Hand at rest: they curl toward the thigh
+      // and touch
       const DEDOS = [[0.0288, 0.0098, 0.076, -0.086, 0], [0.0098, 0.0102, 0.086, -0.090, 3], [-0.0098, 0.0098, 0.080, -0.088, 6], [-0.0284, 0.0086, 0.062, -0.081, 10]];
       const camDedos = [];
       DEDOS.forEach(([zd, r, L, dyB, ex], iD) => {
@@ -537,15 +547,16 @@ LOOK.parts.persona = (THREE, LOOK) => {
         camDedos.push(pts);
         tubo(pts, [r, r * 0.96, r * 0.88, r * 0.76].map(x => x * kManoX), 4 * det, [iD === 0 ? 0.08 : 0.26, iD === 3 ? 0.06 : 0.26]);
       });
-      // Pulgar: sale de la base de la palma y queda junto al índice, por el lado de dentro. No forma una V con los dedos
+      // Thumb: it leaves the base of the palm and lies next to the index finger, on the inner side. It does not make a V
+      // with the fingers
       {
         const p0 = palmaC(-0.032, 0.006, 0); p0[2] += 0.016 * kMano;
         const p1 = vadd(p0, vmul([-0.012, -0.029, 0.022], kMano)), p2 = vadd(p1, vmul([-0.012, -0.025, 0.011], kMano)), p3 = vadd(p2, vmul([-0.009, -0.021, 0.002], kMano));
         tubo([p0, p1, p2, p3], [0.0175, 0.0128, 0.0104, 0.0086].map(x => x * kManoX), 5 * det, [0.05, 0.1]);
       }
-      // La manopla, solo para verse de lejos (idxM): un tubo plano por el camino medio del corazón y el anular, tan ancho
-      // como los cuatro dedos juntos (lo que mide la palma en los nudillos) y del grueso de un dedo. Así la mano no se acorta
-      // ni se estrecha al quitar los dedos, y no hay salto al cambiar de detalle
+      // The mitten, only to be seen from afar (idxM): a flat tube along the middle path of the middle and ring fingers, as
+      // wide as the four fingers together (what the palm measures at the knuckles) and a finger thick. So the hand does not
+      // get shorter or narrower when the fingers are taken away, and there is no jump on changing detail
       {
         const camMedio = camDedos[1].map((q, i) => vlerp(q, camDedos[2][i], 0.5)), iM = idx.length;
         tubo(camMedio, [0.038, 0.035, 0.03, 0.022].map(x => x * kManoX), 6, [0.1, 0.1], 'manopla', 0.3);
@@ -577,7 +588,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       }
     }
 
-    // ------------------------------------------------------------ piernas y pies
+    // ------------------------------------------------------------ legs and feet
     const TP = {
       m: [[0.765, 0.085, 0.000, 0.077, 0.088], [0.69, 0.088, 0.004, 0.068, 0.078], [0.60, 0.088, 0.005, 0.057, 0.066], [0.52, 0.087, 0.006, 0.049, 0.055], [0.475, 0.086, 0.008, 0.047, 0.052], [0.42, 0.085, 0.002, 0.044, 0.049], [0.345, 0.084, -0.006, 0.047, 0.055], [0.25, 0.083, -0.004, 0.040, 0.046], [0.165, 0.082, 0.0, 0.031, 0.037], [0.125, 0.082, 0.002, 0.029, 0.036]],
       f: [[0.73, 0.092, 0.0, 0.082, 0.090], [0.66, 0.092, 0.004, 0.072, 0.080], [0.57, 0.090, 0.006, 0.058, 0.066], [0.495, 0.087, 0.006, 0.048, 0.053], [0.45, 0.086, 0.008, 0.045, 0.050], [0.40, 0.084, 0.0, 0.041, 0.046], [0.33, 0.083, -0.007, 0.044, 0.052], [0.24, 0.082, -0.004, 0.036, 0.042], [0.16, 0.081, 0.0, 0.028, 0.033], [0.12, 0.081, 0.002, 0.026, 0.032]],
@@ -588,7 +599,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const pantaX = curva1([[0.1, 0.054], [0.24, 0.056], [0.345, 0.057], [0.475, 0.060], [0.60, 0.070], [0.69, 0.080], [0.8, 0.09]]), pantaZ = curva1([[0.1, 0.058], [0.24, 0.060], [0.345, 0.062], [0.475, 0.066], [0.60, 0.078], [0.69, 0.089], [0.8, 0.101]]);
     function secPierna(y) {
       const s = tablaP(y); let [cx, cz, rx, rz] = s;
-      if (panta && y >= yHem) {   // pantalón ancho y recto, no malla
+      if (panta && y >= yHem) {   // wide straight trousers, not tights
         const fuelle = botaAlta ? 0.010 * G(y - yHem - 0.03, 0.035) : 0, kb = lerp(1, bw, 0.8);
         rx = pantaX(y / ky) * kb + fuelle; rz = pantaZ(y / ky) * kb + fuelle; cz += 0.002;
       } else { const ex = botaAlta ? 0.0115 * sm(0.09, 0.16, y) + 0.005 : panta ? 0.005 : padP; rx += ex; rz += ex; }
@@ -596,13 +607,13 @@ LOOK.parts.persona = (THREE, LOOK) => {
     }
     const yPierna = dobla(TP.map(r => r[0]), det).concat(panta ? [yHem + 0.002, yHem - 0.002] : []).concat(conFalda ? [bajoFalda + 0.012] : []).sort((a, b) => b - a);
     const nP = 12 * det, vP = y => R.pierna.y + R.pierna.h * clamp((d.yP + 0.02 - y) / (d.yP + 0.02 - 0.075));
-    const pasoCentro = (t) => { // línea de la entrepierna: t -1 delante, 0 centro, 1 detrás
+    const pasoCentro = (t) => { // the crotch line: t -1 in front, 0 centre, 1 behind
       const yc = d.yP - 0.016; const zf = G2[0][hc].p[2], zb = G2[0][0].p[2]; return [0, yc + 0.012 * abs(t), lerp(lerp(0, zf, max(0, -t)), zb, max(0, t))];
     };
     const yTob = tob[1];
     function hazPierna(S, sg) {
       const t = sg > 0 ? 'pL' : 'pR', legN = 'leg' + S, shinN = 'shin' + S, footN = 'foot' + S, toeN = 'toe' + S;
-      const r0 = [], ncr = 2 * det - 1;   // vértices de la línea de la entrepierna
+      const r0 = [], ncr = 2 * det - 1;   // the crotch line's vertices
       const lista = [];
       const nCr = (ncr - 1) / 2;
       for (let i = 0; i <= nCr; i++) lista.push({ p: pasoCentro(-i / (nCr + 1)), w: { body: 1 } });
@@ -628,7 +639,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         prev = ring;
       });
       prev = ultimo.map((u, j) => V(u.p, R.pie.x + R.pie.w * j / nP, R.pie.y + 0.5, u.ws, 'piel', t));
-      // Pie: los anillos giran de tumbados a de pie alrededor del talón. T empeine, S planta.
+      // Foot: the rings turn from lying to standing around the heel. T instep, S sole.
       const giro = rad(3.5) * sg, cg = cos(giro), sg2 = sin(giro), ang = (p, k) => { const dx = p[0] - tob[0] * sg, dz = p[2]; return [tob[0] * sg + lerp(dx, dx * cg + dz * sg2, k), p[1], lerp(dz, -dx * sg2 + dz * cg, k)]; };
       const anillos = [];
       pieF.forEach(a => { anillos.push({ T: [a.T[0] * kf, a.T[1] * kf], S: [a.S[0] * kf, a.S[1] * kf], a: a.a * kf }); });
@@ -668,7 +679,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       }
     }
 
-    // ------------------------------------------------------------ nariz (40-60 triángulos) y orejas
+    // ------------------------------------------------------------ nose (40-60 triangles) and ears
     const uvCara = (xm, h) => { const x = abs(xm), th = thetaDeX(x, h) * (xm < 0 ? -1 : 1); return [CX(th), CY(h)]; };
     const lutTheta = {};
     function thetaDeX(x, h) {
@@ -678,8 +689,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
       const a = L[i], b = L[i + 1]; return (i + clamp((x - a) / ((b - a) || 1))) * 2;
     }
     const zCaraX = (xm, h) => { const th = thetaDeX(abs(xm), h) * (xm < 0 ? -1 : 1); return PH(th, h); };
-    const pegados = [];   // vértices que se funden con la cara: su normal se copia de la malla al final
-    // Punto de la malla de la cabeza (no de la superficie analítica): lo que va pegado a la cara no se hunde con la malla de juego
+    const pegados = [];   // vertices that melt into the face: their normal is copied from the mesh at the end
+    // A point of the head mesh (not of the analytic surface): what is stuck to the face does not sink with the game's mesh
     const PM = (th, h) => {
       let r = 0; while (r < filasH.length - 2 && filasH[r + 1] < h) r++;
       const a = abs(th), sgn = th < 0 ? -1 : 1; let j = 0; while (j < HTa.length - 2 && HTa[j + 1] < a) j++;
@@ -687,7 +698,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       return vlerp(vlerp(g(r, j), g(r, j + 1), v), vlerp(g(r + 1, j), g(r + 1, j + 1), v), u);
     };
     {
-      // h, medio ancho en la base, salida del caballete (en altos de cabeza)
+      // h, half width at the base, how far the bridge sticks out (in head heights)
       const tabla0 = m
         ? [[0.55, 0.040, 0.000], [0.50, 0.046, 0.012], [0.445, 0.053, 0.032], [0.39, 0.061, 0.049], [0.355, 0.070, 0.061], [0.327, 0.080, 0.070], [0.306, 0.082, 0.065], [0.288, 0.073, 0.040], [0.27, 0.050, 0.0]]
         : [[0.55, 0.035, 0.000], [0.50, 0.040, 0.004], [0.445, 0.045, 0.014], [0.395, 0.051, 0.027], [0.363, 0.059, 0.04], [0.34, 0.068, 0.051], [0.322, 0.072, 0.05], [0.306, 0.064, 0.033], [0.289, 0.044, 0.0]], hPunta = (m ? 0.322 : 0.334) + NAR.dh;
@@ -697,10 +708,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
       hs.forEach((h, n) => {
         const [hw0, sal0] = f(h), hw = hw0 * kNw, sal = sal0 * kNs, ring = [];
         for (let j = 0; j <= nA; j++) {
-          const t = j / nA * 2 - 1, at = abs(t);   // -1 borde, 0 caballete, 1 borde
-          const xn = t * hw;                      // posición en la cara
+          const t = j / nA * 2 - 1, at = abs(t);   // -1 edge, 0 bridge, 1 edge
+          const xn = t * hw;                      // position on the face
           const q = PM(thetaDeX(abs(xn) * H, h) * (xn < 0 ? -1 : 1), h);
-          // Perfil de la sección: caballete en cuña blanda arriba, punta en bulbo abajo. El borde se funde con la cara
+          // The section's profile: the bridge a soft wedge at the top, the tip a bulb at the bottom. The edge melts
+          // into the face
           const kP = G(h - hPunta, 0.034), surcoA = 1 - 0.38 * G(at - 0.55, 0.11) * G(h - (hPunta - 0.016), 0.024), perf = pow(1 - pow(at, lerp(1.9, 2.2, kP)), lerp(2.2, 1.25, kP)) * surcoA, ala = 0.02 * G(at - 0.7, 0.12) * G(h - (hPunta - 0.022), 0.02);
           const z = q[2] + (sal * perf + (at < 0.99 ? ala : 0)) * H + 0.0004;
           const p = [q[0], yH(h), z];
@@ -745,7 +757,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       for (let r = 0; r < 5; r++) bridge(cols.map(c => c[r]), cols.map(c => c[r + 1]), refs[r]);
       trisBarba = (idx.length - i0) / 3;
     }
-    // Geometría del ojo, compartida por el lienzo y el párpado. t 0 lagrimal, t 1 rabillo
+    // The eye's geometry, shared by the canvas and the eyelid. t 0 inner corner, t 1 outer corner
     const OJ = OJOS[look.eyeStyle] || null, CJ = CEJAS[look.brows] || null, rabillo = OJ ? OJ.rab : 0.007;
     const ojoG = k => {
       const hE = d.hOjos, wE = OJ ? OJ.w : m ? 0.135 : 0.14, hEs = OJ ? OJ.s : m ? 0.0245 : 0.0268, hEi = OJ ? OJ.i : m ? 0.0145 : 0.0155, cx = k * 0.126;
@@ -753,7 +765,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         sup: t => hE + 0.004 + hEs * pow(sin(PI * pow(t, 0.9)), 0.85) + rabillo * (t - 0.5),
         inf: t => hE + 0.004 - hEi * pow(sin(PI * pow(t, 1.15)), 0.95) + rabillo * (t - 0.5) };
     };
-    // Párpado superior: una pieza fina con la misma UV que la cara. Su borde mira hacia abajo y da sombra real sobre el ojo
+    // Upper eyelid: a thin piece with the same UV as the face. Its edge faces down and casts a real shadow on the eye
     function hazParpado(k) {
       const o = ojoG(k), N = 6 * det, gr = 'parpado' + (k > 0 ? 'L' : 'R');
       let prev = null;
@@ -768,7 +780,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
         if (prev) bridge(prev, ring, [0, 0, 1]); prev = ring;
       }
     }
-    // El globo del ojo: una pieza convexa con la misma UV que la cara, normal de esfera y poca rugosidad. Da el brillo que se mueve con la luz
+    // The eyeball: a convex piece with the same UV as the face, a sphere's normal and little roughness. It gives the glint that moves with the
+    // light
     function hazGlobo(k) {
       const o = ojoG(k), Nx = 6 * det, Ny = 2 * det, gr = 'ojo' + (k > 0 ? 'L' : 'R'), cen = PM(thetaDeX(abs(o.cx) * H, o.hE + 0.01) * k, o.hE + 0.01), cE = [cen[0], cen[1], cen[2] - 0.0115];
       let prev = null;
@@ -785,7 +798,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     hazParpado(1); hazParpado(-1);
     function hazOreja(S, sg) {
       const c = PH(sg * 94, 0.445), nE = det > 1 ? 24 : 12, alto = (m ? 0.108 : 0.098) * H, ancho = (m ? 0.066 : 0.060) * H, inc = rad(11), fl = rad(6);
-      const punto = (a, r, salida) => {  // a 0 atrás, 90° arriba. El borde de atrás se abre hacia fuera; abajo se estrecha en un lóbulo redondo
+      const punto = (a, r, salida) => {  // a 0 behind, 90° up. The back edge opens outward; at the bottom it narrows into a round lobe
         const sa = sin(a), ca = cos(a), baj = sa < 0 ? sa * sa : 0, ar = (sa > 0 ? pw(sa, 0.78) : sa) * alto * r, at = pw(ca, 0.8) * ancho * r * lerp(1, 0.6, baj);
         return [sg * (abs(c[0]) - 0.003 + (at + ancho) * sin(fl) + salida), c[1] + ar, c[2] - 0.012 * H - at * cos(fl) - ar * sin(inc)];
       };
@@ -868,19 +881,19 @@ LOOK.parts.persona = (THREE, LOOK) => {
         }
         if (prev) bridge(prev, ring); prev = ring;
       });
-      // Por dentro se cierra con un fondo oscuro, sin material de doble cara: una llamada
+      // Inside it is closed with a dark back, with no double-sided material: one call
       const fin = []; for (let j = 0; j <= nF; j++) { const th = -180 + 360 * j / nF, q = radioFalda(th, bajo + 0.03); fin.push(V([q[0] * 0.8, bajo + 0.04, q[2] * 0.8], R.falda.x + 2, R.falda.y + R.falda.h - 1, skinF(th, bajo), 'faldaIn', 'f')); }
       { const a = prev, b = fin; for (let i = 0; i < a.length - 1; i++) idx.push(a[i], b[i + 1], a[i + 1], a[i], b[i], b[i + 1]); }
-      // Delantal: una plancha sobre la falda, sin los pliegues
+      // Apron: a sheet over the skirt, without the pleats
       if (tiene('delantal')) delantal(radioFalda, skinF, yTop, bajo);
-      // Ribete del escote: una cinta en relieve que tapa el borde pintado (the coat has its collar instead, below)
+      // The neckline's trim: a raised band that covers the painted edge (the coat has its collar instead, below)
       if (!abrigo) {
         const nR = 32 * det, grueso = gruesoEscote;
         const filaY = (fnY, off, vv) => { const o = []; for (let j = 0; j <= nR; j++) { const th = -180 + 360 * j / nR, y = fnY(th), q = PT(th, y), L = hypot(q[0], q[2] - sec(y)[3]) || 1; o.push(V([q[0] + q[0] / L * off, y + off * 0.5, q[2] + (q[2] - sec(y)[3]) / L * off], R.cuello.x + R.cuello.w * j / nR, R.cuello.y + R.cuello.h * vv, wTronco(y, th), 'cuello', 'k')); } return o; };
         const fila = (fr, off, vv) => filaY(th => cuelloTunica(th) - grueso(th) * fr, off, vv);
         const rc = filaY(camisola, 0.0052, 0), r0 = fila(-0.12, 0.0056, 0.44), r1 = fila(0.5, 0.0074, 0.72), r2 = fila(1.08, 0.0036, 1); bridge(rc, r0); bridge(r0, r1); bridge(r1, r2);
       }
-      // Cinturón: una cinta sobre la cintura (not on the coat)
+      // Belt: a band over the waist (not on the coat)
       const nC = 20 * det, yc = abrigo ? [] : [d.cintura + 0.014, d.cintura - 0.002, d.cintura - 0.014]; let pc = null;
       yc.forEach((y, n) => {
         const ring = [];
@@ -911,7 +924,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
       lazada(radio, () => ({ body: 1 }), duro ? 0.1 : 0.15, duro ? 0.007 : 0.009);
     }
     if (tiene('camisa') && !abrigo) {   // (under the coat, its collar stands round the neck instead)
-      // Cuello doblado: sigue el borde de la uve y detrás rodea el cuello. La vuelta cae sobre el hombro y el pecho (unos 100 triángulos)
+      // Turned-down collar: it follows the V's edge and goes round the neck behind. The fold falls over the shoulder and the chest (about
+      // 100 triangles)
       const angs = dobla([0, 4, 8, 12, 17, 22, 30, 42, 58, 80, 105, 130, 155, 180], det), todos = angs.slice().reverse().map(a => -a).concat(angs.slice(1));
       const anchoV = a => lerp(0.0065, 0.012, sm(10, 30, a));
       const fila = (fr, off, vv) => todos.map((th, j) => { const a = abs(th), y = cuelloCam(th) - anchoV(a) * fr, q = PT(th, y), sy = sec(y)[3], L = hypot(q[0], q[2] - sy) || 1; return V([q[0] + q[0] / L * off, y + off * 0.25, q[2] + (q[2] - sy) / L * off], R.cuello.x + R.cuello.w * j / (todos.length - 1), R.cuello.y + R.cuello.h * vv, wTronco(y, th), 'cuello', 'k'); });
@@ -939,18 +953,18 @@ LOOK.parts.persona = (THREE, LOOK) => {
     if (tiene('chaleco')) {
       const filaC = (fn, n, off, vv, gr) => { const o = []; for (let i = 0; i <= n; i++) { const [th, y] = fn(i / n), q = PT(th, y), sy = sec(y)[3], L = hypot(q[0], q[2] - sy) || 1; o.push(V([q[0] + q[0] / L * off, y + off * 0.25, q[2] + (q[2] - sy) / L * off], R.cinto.x + R.cinto.w * i / n, R.cinto.y + R.cinto.h * vv, wTronco(y, th), gr, 'k')); } return o; };
       for (const sg of [1, -1]) {
-        // Borde de la uve
+        // The V's edge
         const n = 7 * det, vee = dl => t => { const a = lerp(0.2, aVt, t); return [sg * (a + dl), topeCh(a)]; }, gr = 'cintaV' + sg;
         const a = filaC(vee(-1.6), n, 0.0012, 0, gr), b = filaC(vee(0.1), n, 0.0044, 0.5, gr), c = filaC(vee(1.8), n, 0.0022, 1, gr);
         bridge(a, b, [0, 0, 1]); bridge(b, c, [0, 0, 1]);
-        // Sisa
+        // Armhole
         const nS = 13 * det, oval = kk => t => { const f = 2 * PI * t; return [sg * (90 + sisa.rt * kk * pw(cos(f), 0.55)), sisa.yc + sisa.ry * kk * pw(sin(f), 0.55)]; }, grS = 'cintaS' + sg;
         const s0 = filaC(oval(0.97), nS, 0.0012, 0, grS), s1 = filaC(oval(1.01), nS, 0.004, 0.5, grS), s2 = filaC(oval(1.06), nS, 0.002, 1, grS);
         bridge(s0, s1, [sg, 0, 0]); bridge(s1, s2, [sg, 0, 0]);
       }
     }
 
-    // ------------------------------------------------------------ pelo: casquete que sigue el cráneo y mechones de punta irregular
+    // ------------------------------------------------------------ hair: a cap that follows the skull and locks with irregular tips
     const rngP = LOOK.rng(look.semilla || 7);
     const estilos = {
       corto: {
@@ -962,7 +976,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         hl: curva1([[0, 0.775], [14, 0.77], [30, 0.745], [48, 0.69], [64, 0.63], [78, 0.585], [90, 0.565], [100, 0.545], [115, 0.44], [135, 0.34], [160, 0.28], [180, 0.255]]),
         grosor: (a, s) => lerp(0.0175, 0.0125, sm(0.2, 0.8, s)) * (1 - 0.22 * G(a, 5) * sm(0.95, 0.3, s)) * lerp(1, 0.56, G(a - 92, 38) * sm(0.1, 0.45, s)) + 0.005 * sm(120, 170, a) * sm(0.4, 0.9, s), jag: 0,
       },
-      // Pañuelo: tapa las orejas y se ata en la nuca
+      // Headscarf: it covers the ears and is tied at the nape
       panuelo: {
         hl: curva1([[0, 0.735], [20, 0.73], [40, 0.695], [58, 0.62], [72, 0.50], [88, 0.355], [110, 0.275], [140, 0.215], [180, 0.195]]),
         grosor: (a, s) => 0.0125 + 0.004 * G(a - 90, 36) * sm(0.3, 0.8, s) + 0.003 * sm(120, 170, a), jag: 0,
@@ -977,7 +991,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     if (peinado) peinado.malla({ V, bridge, fan, pv, oscV, idx, PH, PM, P, sec, padT, dirCraneo, yH, chin, H, zCab, d, m, det, R, rng: rngP, est, look, jx, jy });
     else if (est) {
       const hairW = { head: 1 };
-      // Casquete
+      // Cap
       const nT = det > 1 ? 48 : 32, nS = 6 * det;
       const lump = (th, s) => (LOOK.fbm2((th + 180) / 36, s * 3.1 + 3.3, 2, 10, 0) - 0.5) * 0.012 * sm(0.02, 0.25, s) * sm(0.95, 0.6, s) * (m ? 1 : 0.42);
       const qApice = vadd(PH(0, 0.9995), [0, est.grosor(0, 0), 0]), nApice = dirCraneo(0, 0.995);
@@ -995,7 +1009,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         else { const tapa = []; for (let j = 0; j <= nT; j++) tapa.push(V(qApice, R.casco.x + R.casco.w * j / nT, R.casco.y + 1, hairW, 'pelo', 'h')); bridge(tapa, ring, [0, 1, 0]); }
         prev = ring;
       }
-      // Mechones: prisma plano con cresta; en el retrato, más estaciones
+      // Locks: a flat prism with a crest; in the portrait, more stations
       const mechon = (th0, h0, th1, h1, o = {}) => {
         const n = (o.n || 3) * det, w0 = o.w || 0.012, lift = o.lift === undefined ? 0.006 : o.lift, u0 = rngP() * 0.7, base = o.base === undefined ? 1 : o.base, curv = o.curv || 0, punta = o.punta || 0, hunde = o.hunde || 0;
         let pr = null;
@@ -1019,7 +1033,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         }
       };
       if (look.hairStyle === 'corto') {
-        // Corte corto de pueblo: mechones anchos y de punta roma, barridos hacia un lado. Nada de dientes de sierra ni copete en punta
+        // A short village cut: wide locks with blunt tips, swept to one side. No sawteeth nor a pointed quiff
         if (det > 1 && !look.sombrero) for (let i = 0; i < 9; i++) {
           const t = -54 + i * 13.5 + (rngP() - 0.5) * 4, hE2 = est.hlC(abs(t));
           mechon(t - 13, min(0.93, hE2 + 0.135 + rngP() * 0.03), t + 6 + rngP() * 4, hE2 + 0.004 + rngP() * 0.012, { w: 0.0145 + rngP() * 0.003, lift: 0.0012, n: 2, punta: 0.7, hunde: 0.004 });
@@ -1032,7 +1046,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
           for (let i = 0; i < 5; i++) { const t = sg * (116 + i * 13 + rngP() * 5), hE2 = est.hlC(abs(t)); mechon(t - sg * 3, hE2 + 0.09, t + sg * 3, hE2 + 0.006 + rngP() * 0.006, { w: 0.015, lift: 0.0004, n: 2, raiz: 0.005, punta: 0.8, hunde: 0.003 }); }
         }
       } else if (look.hairStyle !== 'panuelo') {
-        // Raya en medio: el pelo sale de la raya y va, tirante, hacia detrás de la oreja y la nuca. Los finales se hunden en el casquete, sin dientes
+        // Middle parting: the hair leaves the parting and goes, pulled tight, behind the ear and to the nape. The ends sink into the cap, with no
+        // teeth
         for (const sg of [1, -1]) {
           if (det > 1) { const nM = 7; for (let i = 3; i < nM; i++) { const k = i / (nM - 1); mechon(sg * 7, lerp(est.hl(0) + 0.006, 0.975, k), sg * lerp(112, 168, k), lerp(0.535, 0.36, k), { w: 0.0125, lift: 0.0014, n: det > 1 ? 4 : 2, curv: sg * lerp(-9, -3, k), hunde: 0.004, sobre: 0.068, base: 0.86 }); } }
           if (det > 1) for (let i = 0; i < 2; i++) { mechon(sg * (168 + i * 6), 0.96, sg * (175 + i * 2), 0.33 + i * 0.015, { w: 0.012, lift: 0.0006, n: 4, hunde: 0.004 }); }
@@ -1049,7 +1064,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           for (let j = 0; j <= nL; j++) { const f = 2 * PI * j / nL; ring.push(V([cx + cos(f) * rt, y + sin(f) * 0.002, z + sin(f) * rr], R.trenza.x + R.trenza.w * j / nL, R.trenza.y + R.trenza.h * k * 0.94, { neck: (1 - wN) * 0.3, head: (1 - wN) * 0.7, torso: wN * (1 - w2), braid: wN * w2 }, 'trenza', 'h')); }
           if (pr) bridge(pr, ring); pr = ring;
         }
-        // Atado y punta
+        // Tie and tip
         const yf = yn - L, zf = zEspalda(yf), pf = []; for (let j = 0; j <= nL; j++) { const f = 2 * PI * j / nL; pf.push(V([cos(f) * 0.014, yf - 0.03, zf + sin(f) * 0.011], R.trenza.x + R.trenza.w * j / nL, R.trenza.y + R.trenza.h * 0.97, { braid: 1 }, 'trenza', 'h')); }
         bridge(pr, pf); fan(pf, V([0, yf - 0.055, zf], R.trenza.x + R.trenza.w / 2, R.trenza.y + R.trenza.h - 1, { braid: 1 }, 'trenza', 'h'));
       } else if (look.hairStyle === 'mono' || look.hairStyle === 'panuelo') {
@@ -1068,7 +1083,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     if (!peinado && look.hairStyle === 'trenza' && look.crece && moduloPelo) moduloPelo.sueltosTrenza({ V, bridge, fan, pv, oscV, idx, PH, PM, P, sec, padT, dirCraneo, yH, chin, H, zCab, d, m, det, R, rng: rngP, est, look, jx, jy, capT: (th, h) => { const a = abs(th), s0 = (0.992 - h) / (0.992 - est.hlC(a)); return s0 >= 1 ? 0 : est.grosor(a, max(0, s0)) * (1 - pow(max(0, s0), 3.2)); } });
     const trisPelo = (idx.length - idxPelo0) / 3;
 
-    // ------------------------------------------------------------ sombrero de paja o boina: una silueta propia a la cámara del juego (unos 150 triángulos)
+    // ------------------------------------------------------------ straw hat or beret: a silhouette of its own to the game's camera (about 150 triangles)
     if (look.sombrero) {
       const paja = look.sombrero === 'paja', rH = look.hairStyle === 'trenza' ? R.mono : R.trenza, nS = 14 * det, y0 = yH(0.70), zC = zCab - 0.004, rx0 = 0.372 * H, rz0 = 0.465 * H, inc = rad(-6), wH = { head: 1 };
       const filasS = paja
@@ -1083,14 +1098,14 @@ LOOK.parts.persona = (THREE, LOOK) => {
       fan(anillos[anillos.length - 1], V([0, y0 + (tp[1] + 0.006), zC], rH.x + rH.w / 2, rH.y + rH.h - 1, wH, 'sombrero', 'h'), [0, 1, 0]);
     }
 
-    // ------------------------------------------------------------ normales soldadas y contacto horneado
+    // ------------------------------------------------------------ welded normals and baked contact
     const nV = pos.length / 3, nor = new Float32Array(nV * 3);
     {
       const clave = i => grp[i] + '|' + Math.round(pos[i * 3] * 5000) + '|' + Math.round(pos[i * 3 + 1] * 5000) + '|' + Math.round(pos[i * 3 + 2] * 5000);
       const suma = new Map();
       const keys = new Array(nV);
       for (let i = 0; i < nV; i++) { keys[i] = clave(i); if (!suma.has(keys[i])) suma.set(keys[i], [0, 0, 0]); }
-      for (const lista of [idx, idxM]) for (let t = 0; t < lista.length; t += 3) {   // (con la manopla, que solo está en el índice de lejos: si no, sus normales serían 0 y saldría negra)
+      for (const lista of [idx, idxM]) for (let t = 0; t < lista.length; t += 3) {   // (with the mitten, which is only in the far index: otherwise its normals would be 0 and it would come out black)
         const a = lista[t], b = lista[t + 1], c = lista[t + 2], n = vcross(vsub(pv(b), pv(a)), vsub(pv(c), pv(a)));
         for (const i of [a, b, c]) { const s = suma.get(keys[i]); s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; }
       }
@@ -1123,7 +1138,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         if (T === 'c' && e.t === 'c') { peso = 0.13 * sm(yH(0.12), yH(0.0), p[1]); if (peso <= 0) continue; }
         else if (T === 't' && e.t === 'c') peso = 0.15;
         else if (e.t === T || (T === 'k' && e.t === 't') || (T === 'h' && e.t === 'c') || ((T === 'f' || T === 'f2') && e.t !== 'bL' && e.t !== 'bR')) continue;
-        // Arranque de piernas y brazos: la pelvis y el pecho no les hacen sombra (es la misma piel)
+        // Where the legs and arms start: the pelvis and the chest do not shade them (it is the same skin)
         if (e.t === 't' && (T === 'pL' || T === 'pR') && p[1] > d.yP - 0.14) continue;
         if (T === 't' && (e.t === 'pL' || e.t === 'pR') && p[1] > d.yP - 0.02 && e.p[1] > d.rodilla + 0.1 && abs(p[0]) > 0.04) continue;
         if (e.t === 't' && (T === 'bL' || T === 'bR') && p[1] > hombroBajo) continue;
@@ -1138,18 +1153,18 @@ LOOK.parts.persona = (THREE, LOOK) => {
     for (let i = 0; i < nV; i++) {
       const c = aoV[i] * (oscV[i] || 1);
       if (grp[i] === 'faldaIn') { const k = abrigo ? 0.3 : 0.14; col[i * 3] = k; col[i * 3 + 1] = k * 0.93; col[i * 3 + 2] = k * 0.86; continue; }   // (the coat's: its lining, seen when sitting)
-      let r1 = c, g1 = c * c * 0.25 + c * 0.75, b1 = c * c * 0.4 + c * 0.6;   // el contacto tira a cálido
+      let r1 = c, g1 = c * c * 0.25 + c * 0.75, b1 = c * c * 0.4 + c * 0.6;   // the contact leans warm
       if ((grp[i] === 'piel' || grp[i] === 'nariz' || grp[i].startsWith('parpado')) && pos[i * 3 + 1] > chin - 0.17 * H) {
         const h = (pos[i * 3 + 1] - chin) / H, a = Math.atan2(abs(pos[i * 3]), pos[i * 3 + 2] - zCab) * 180 / PI;
         const rub = G(a - 37, 16) * G(h - 0.36, 0.07) * (m ? 0.85 : 1), kCu = sm(-0.17, -0.03, h), lado = sm(44, 86, a) * sm(0.75, 0.55, h) * kCu, sien = G(a - 60, 15) * G(h - 0.63, 0.09), man = sm(0.2, 0.06, h) * sm(10, 40, a) * kCu, hJ = -0.03 + 0.00217 * min(a, 95), bajoM = sm(hJ + 0.012, hJ - 0.05, h) * sm(-0.17, -0.06, h) * sm(135, 105, a);
         const barba = m ? sm(0.3, 0.2, h) * sm(-0.02, 0.06, h) * sm(96, 70, a) : 0, v = (1 - 0.2 * lado) * (1 - 0.12 * sien) * (1 - 0.05 * man) * (1 - 0.04 * bajoM);
-        const kr = m ? 1 : 1.25; const kReb = sm(0.3, 0.8, -nor[i * 3 + 1]) * sm(0.2, 0.05, h), rebR = 1 + 0.45 * kReb, rebG = 1 + 0.6 * kReb, rebB = 1 + 0.7 * kReb;   // la luz que rebota del suelo aclara el plano bajo la barbilla: sin esto se lee como suciedad
+        const kr = m ? 1 : 1.25; const kReb = sm(0.3, 0.8, -nor[i * 3 + 1]) * sm(0.2, 0.05, h), rebR = 1 + 0.45 * kReb, rebG = 1 + 0.6 * kReb, rebB = 1 + 0.7 * kReb;   // the light bouncing off the ground lightens the plane under the chin: without this it reads as dirt
         r1 *= v * rebR * (1 - 0.02 * barba); g1 *= v * rebG * 0.985 * (1 - 0.018 * kr * rub) * (1 - 0.035 * barba) * (1 - 0.015 * bajoM); b1 *= v * rebB * 0.96 * (1 - 0.026 * kr * rub) * (1 - 0.03 * barba) * (1 - 0.03 * bajoM);
       }
       col[i * 3] = r1; col[i * 3 + 1] = g1; col[i * 3 + 2] = b1;
     }
 
-    // ------------------------------------------------------------ malla y esqueleto
+    // ------------------------------------------------------------ mesh and skeleton
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -1179,10 +1194,10 @@ LOOK.parts.persona = (THREE, LOOK) => {
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.alto / 2, 0), 1.3);
 
 
-    // De lejos (LOD1): los mismos vértices con otro índice, sin dedos, globos de los ojos, párpados ni nariz y con la
-    // manopla. Lo que se quita no se ve por debajo de unos 60 px de alto (y de lejos solo daba el brillo que parpadea
-    // en los ojos y el centelleo de los dedos finos): los ojos están pintados en el lienzo y la nariz es una pieza
-    // apoyada en la cara, así que debajo queda la cara pintada. Al ser los mismos vértices, la forma no salta
+    // From afar (LOD1): the same vertices with another index, without fingers, eyeballs, eyelids or nose and with the
+    // mitten. What is removed is not seen below about 60 px tall (and from afar it only gave the glint that flickers
+    // in the eyes and the twinkle of the thin fingers): the eyes are painted on the canvas and the nose is a piece
+    // resting on the face, so the painted face is left underneath. Being the same vertices, the shape does not jump
     const QUITA = new Set(['dedo', 'ojoL', 'ojoR', 'parpadoL', 'parpadoR', 'nariz']), idxL = [];
     for (let t = 0; t < idx.length; t += 3) {
       const a = idx[t], b = idx[t + 1], c = idx[t + 2];
@@ -1190,11 +1205,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
     }
     idxL.push(...idxM);
     const geoL = new THREE.BufferGeometry();
-    for (const [n, at] of Object.entries(geo.attributes)) geoL.setAttribute(n, at);   // (los mismos búferes en la gráfica: solo se sube el índice)
+    for (const [n, at] of Object.entries(geo.attributes)) geoL.setAttribute(n, at);   // (the same buffers on the graphics card: only the index is uploaded)
     geoL.setIndex(idxL); geoL.boundingSphere = geo.boundingSphere;
 
-    // Un lienzo por look, y una sola textura por lienzo (TEX, con la cuenta de los prototipos que la usan: así no se
-    // vuelve a subir a la gráfica por cada persona, y se suelta con el último; ver trim)
+    // One canvas per look, and a single texture per canvas (TEX, with the count of prototypes that use it: so it is not
+    // uploaded to the card again for each person, and it is let go with the last; see trim)
     const t0Atlas = performance.now(), claveAtlas = JSON.stringify([look, res, det > 1, LJ]), atlas = cacheAtlas[claveAtlas] || (cacheAtlas[claveAtlas] = pintaAtlas()), msLienzo = performance.now() - t0Atlas;
     let tex = TEX.get(claveAtlas);
     if (!tex) {
@@ -1216,7 +1231,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.12, 0.99, 0.9), sk);
           reflectedLight.directDiffuse += sk * diffuseColor.rgb * vec3(0.032, 0.008, 0.001) * lkLuz * smoothstep(-0.3, 0.0, lkNL) * (1.0 - smoothstep(0.0, 0.36, lkNL)) * lkKS0;
         }`);
-      // Sombra propia de la piel: se apaga donde N·L es bajo; ahí ya oscurece Lambert y el mapa de sombra solo dibujaba una cuña dura
+      // The skin's self-shadow: it goes out where N·L is low; there Lambert already darkens and the shadow map only drew a hard wedge
       const lfb = THREE.ShaderChunk.lights_fragment_begin, nG = lfb.includes('geometryNormal') ? 'geometryNormal' : 'geometry.normal';
       const lfb2 = lfb.replace(/getDirectionalLightInfo\([^;]*\);/, m0 => m0 + ` lkNL = dot( ${nG}, directLight.direction ); lkKS = mix( 1.0, smoothstep( 0.0, mix( 0.32, 0.45, vPiel.y ), lkNL ), max( vPiel.y, vPiel.z ) ); lkLuz = dot( directLight.color, vec3( 0.3333 ) ) / 3.14159;`);
       const smp = THREE.ShaderChunk.shadowmap_pars_fragment, smp2 = smp.includes('vec2 lkB') ? smp.replace('vec2 lkB', 'lkKS0 = shadow; shadow = mix( 1.0, shadow, lkKS ); vec2 lkB') : smp.replace('return shadow;', 'lkKS0 = shadow; return mix( 1.0, shadow, lkKS );');
@@ -1230,7 +1245,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     mat.customProgramCacheKey = () => (LOOK.grime ? 'persona-piel-g1' : 'persona-piel');
     const tris = idx.length / 3, trisL = idxL.length / 3;
 
-    // ------------------------------------------------------------ andar: tablas de 8 claves, fase ligada a la distancia
+    // ------------------------------------------------------------ walking: tables of 8 keys, the phase tied to distance
     const CL = {
       //       0 pisa talón ...................................... despegue ... vuelo
       // The walk (the game's stroll, 1.4 m/s, and the neighbours' pace): a real stride, the thigh from 27° forward to 16°
@@ -1262,7 +1277,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
       out[0] = yMin; out[1] = zMin;
       return out;
     }
-    const zancada = (g, a = 0.03, b = 0.5) => {  // lo que recorre el tobillo mientras esa pierna apoya, llevado al ciclo entero
+    const zancada = (g, a = 0.03, b = 0.5) => {  // how far the ankle travels while that leg is planted, carried to the whole cycle
       const K = CL[g], zT = p => L1 * sin(rad(cyc(K.hip, p))) + L2 * sin(rad(cyc(K.hip, p) - cyc(K.knee, p)));
       return (zT(a) - zT(b)) / (b - a);
     };
@@ -1271,8 +1286,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
     const runOf = (a, b, c, r) => (r <= 1 ? lerp(a, b, r) : lerp(b, c, r - 1));
     const POST = look.postura && POSTURAS[look.postura], enc = look.encorvado || 0;
 
-    // El prototipo: lo de arriba (malla, lienzo, material y tablas de andar) se hace una vez por look y lo comparten
-    // todas sus personas. Cada una (instancia) solo lleva sus huesos, su SkinnedMesh y su estado de andar
+    // The prototype: what is above (mesh, canvas, material and walking tables) is made once per look and shared by
+    // all its people. Each one (instance) only carries its bones, its SkinnedMesh and its walking state
     const proto = { refs: 0, used: 0, geo, geoL, mat, claveAtlas, tris, trisL, instancia };
     return proto;
 
@@ -1291,7 +1306,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
       // 0.68, so its feet go 0.68 of the stride, and the cycle must go that much faster for them not to skate)
       let fase = 0, mezcla = 0, tiempo = 0, suelta = false, carrera = 0, gT = 0, pasoK = look.escala > 0.3 && look.escala < 3 ? look.escala : 1;   // (carrera: the run blend r of pose; gT: walk → trote)
       let vF = 0, quieto = 0, salido = false;   // (by the distance: the speed it shows, filtered against a remote player's jitter, how long it has been still, and whether this start's first step is set)
-      // De pie nadie está en firmes: carga el peso en una pierna, afloja la otra y gira un poco la cabeza. Cambia con la semilla
+      // Standing, nobody stands to attention: they put their weight on one leg, slacken the other and turn the head a little. It
+      // changes with the seed
       const QP = { s: vari.lado, giro: vari.giro * 26, incl: vari.incl * 9, brazo: vari.brazo, miraY: 0, miraX: 0 };
       if (POST) for (const S of ['L', 'R']) porNombre['arm' + S].rotation.order = 'ZYX';
       if (look.escala) root.scale.setScalar(look.escala);
@@ -1354,7 +1370,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
             corre = lerp(off, on, f) + (0.03 * jg + 0.025 * sp) * sin(PI * f);
           }
         }
-        // Pies hacia el centro: ligera aducción, más al apoyar. En reposo la pelvis cae hacia la pierna libre
+        // Feet toward the centre: a slight adduction, more when planted. At rest the pelvis drops toward the free leg
         const ad = rad(lerp(1.8, 1.0, g)) * w, cad = 0.04 * rs * QP.s;
         b.legL.rotation.z = -ad - cad; b.legR.rotation.z = ad - cad;
         const yaw = rad(m ? 6 : 7) * (lerp(1, 1.3, g) + 0.3 * sp) * w, list = rad(m ? 1.6 : 3) * w * (1 - 0.4 * jg), sway = (m ? 0.012 : 0.016) * w * (1 - 0.5 * g) * (1 - 0.6 * jg);
@@ -1364,7 +1380,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
         b.body.rotation.set(tilt, -yaw * cc + rad(3) * rs * QP.s, list * ss + cad);
         b.spine.rotation.set((lerp(rad(1), rad(4), g) + rad(2) * jg + rad(4) * sp) * w, yaw * cc * (0.8 + 0.3 * sp), -list * ss * 0.6 - cad * 1.1);
         b.torso.rotation.set(rad(0.5) * w, yaw * cc * 0.9 - rad(2) * rs * QP.s, -list * ss * 0.25 - cad * 0.5);
-        // La cabeza va algo alta: desde la cámara del juego se ve más cara. Quieto, mira un poco a un lado
+        // The head is held a little high: from the game's camera more face is seen. Standing still, it looks a little
+        // to one side
         b.neck.rotation.set(-tilt * 0.6 - rad(2), -yaw * cc * 0.5 + rad(QP.giro) * 0.4 * rs + rad(QP.miraY) * 0.4, rad(QP.incl) * 0.4 * rs);
         b.head.rotation.set(-lerp(rad(1), rad(4), g) * w - rad(3) + rad(QP.miraX), -yaw * cc * 0.2 + rad(QP.giro) * 0.6 * rs + rad(QP.miraY) * 0.6, list * ss * 0.2 + rad(QP.incl) * 0.6 * rs);
         // (the arms: running, they swing wider with the elbows bent more; sprinting, pumping, the hands coming up in front)
@@ -1384,7 +1401,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
             if (q.mano) Mn.rotation.set(rad(q.mano[0]) * kP, sg * rad(q.mano[1]) * kP, sg * rad(q.mano[2]) * kP);
           }
         }
-        if (enc) {   // encorvado: la espalda se dobla, la cabeza se levanta para mirar al frente y los brazos siguen colgando
+        if (enc) {   // stooped: the back bends, the head lifts to look ahead and the arms keep hanging
           b.spine.rotation.x += enc * rad(7); b.torso.rotation.x += enc * rad(10); b.neck.rotation.x -= enc * rad(8); b.head.rotation.x -= enc * rad(7);
           if (!POST) { b.armL.rotation.x -= enc * rad(15); b.armR.rotation.x -= enc * rad(15); }
         }
@@ -1444,15 +1461,15 @@ LOOK.parts.persona = (THREE, LOOK) => {
         // stride grows with them, so the cycle goes by k times the distance and the planted foot stays put)
         setStride: k => { pasoK = k > 0.3 && k < 3 ? k : 1; },
         mirar: (y = 0, x = 0) => { QP.miraY = y; QP.miraX = x; QP.giro = 0; }, mesh, bones: porNombre, tris, trisL, atlas, look, d, zancadas: [ZA, ZT, ZJ, ZS], msLienzo, trisPelo, trisBarba,
-        // El detalle: 0 de cerca, 1 de lejos (el otro índice, con los mismos vértices y el mismo esqueleto)
+        // The detail: 0 near, 1 far (the other index, with the same vertices and the same skeleton)
         setLod: n => { mesh.geometry = n ? geoL : geo; },
-        // Ya no se usa: suelta su parte del prototipo (que se libera del todo cuando sobran, ver trim). Nunca geometry.dispose
-        // a mano: la malla y el lienzo son de todas las personas con este look
+        // No longer used: lets go of its share of the prototype (which is freed altogether when there are spare ones, see
+        // trim). Never geometry.dispose by hand: the mesh and the canvas belong to every person with this look
         release: () => { if (suelta) return; suelta = true; proto.refs--; proto.used = performance.now(); trim(); },
       };
     }
 
-    // ============================================================ lienzo: piel, cara, interior, piernas, tronco, encima, pliegues, suciedad, pelo
+    // ============================================================ canvas: skin, face, inside, legs, trunk, on top, folds, dirt, hair
     function pintaAtlas() {
       const s = res / 512;
       const atlasC = LOOK.rawCanvas(res, (g) => {
@@ -1567,11 +1584,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
           });
         };
 
-        // ---- 1. piel
+        // ---- 1. skin
         for (const k of ['cara', 'oreja', 'dedo', 'tronco', 'brazo', 'mano', 'pierna', 'pie']) relleno(R[k], piel);
         trama(R.cara, 'piel', 0.17); trama(R.tronco, 'piel', 0.04); trama(R.brazo, 'piel', 0.1); trama(R.pierna, 'piel', 0.1);
 
-        // Hueco del cuello, clavículas y el arranque de los músculos del cuello: sombras blandas, sin detalle anatómico
+        // The neck's hollow, the collarbones and the start of the neck muscles: soft shadows, no anatomical detail
         suave(R.tronco, 3, 'multiply', 0.2, k2 => { for (const sg of [1, -1]) curvaT(k2, [[TX(sg * 8), TY(d.yt - 0.006)], [TX(sg * 28), TY(d.yt - 0.012)], [TX(sg * 58), TY(d.yt + 0.002)]], 2.2, pielSom); });
         suave(R.tronco, 3, 'screen', 0.12, k2 => { for (const sg of [1, -1]) curvaT(k2, [[TX(sg * 8), TY(d.yt - 0.001)], [TX(sg * 28), TY(d.yt - 0.003)], [TX(sg * 56), TY(d.yt + 0.012)]], 2, pielLuz); });
         // ---- 2. cara
@@ -1585,7 +1602,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
         const dos = fn => { fn(1); fn(-1); };
         const poli = (pts, cerr = true) => { g.beginPath(); pts.forEach((p, i) => { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); if (cerr) g.closePath(); };
         const hE = d.hOjos;
-        // Modelado de color: gente que vive al sol. Banda rojiza por nariz y mejillas, no dos círculos; luces pequeñas; los planos de sombra hacen la forma
+        // Colour modelling: people who live in the sun. A reddish band across nose and cheeks, not two circles; small lights; the planes of shade make the
+        // form
         const hNar = hNarz, hB = hBoca, kRub = m ? 1 : 0.8;
         suave(R.cara, 3, 'multiply', 0.09, k2 => { for (let i = 0; i < 16; i++) { const q = fp((rn() - 0.5) * 0.5, 0.12 + rn() * 0.6), rr = (0.045 + 0.05 * rn()) * kH; k2.fillStyle = rn() < 0.5 ? pielRoj : LOOK.mix(piel, pielSom, 0.6); k2.globalAlpha = 0.2 + rn() * 0.3; k2.beginPath(); k2.ellipse(q[0], q[1], rr, rr * 0.8, 0, 0, 7); k2.fill(); } k2.globalAlpha = 1; });
         dos(k => blob(k * 0.17, 0.375, 0.14, 0.085, pielRoj, 0.13 * kRub));
@@ -1593,17 +1611,17 @@ LOOK.parts.persona = (THREE, LOOK) => {
         blob(0, 0.69, 0.16, 0.08, pielLuz, 0.12); blob(0, 0.44, 0.014, 0.06, pielLuz, 0.06); blob(0, 0.09, 0.04, 0.02, pielLuz, 0.12);
         dos(k => blob(k * 0.155, 0.415, 0.07, 0.05, pielLuz, 0.07));
         dos(k => {
-          blob(k * 0.07, 0.535, 0.05, 0.036, pielSom, 0.24);                 // junto a la nariz, bajo la ceja
-          blob(k * 0.135, 0.545, 0.085, 0.02, pielSom, 0.19);                // bajo la ceja
-          blob(k * 0.125, hE - 0.05, 0.07, 0.016, pielSom, 0.24);            // ojera, poca
-          blob(k * 0.21, 0.50, 0.04, 0.07, pielSom, 0.22);                   // fuera del ojo
-          blob(k * 0.06, 0.445, 0.03, 0.075, pielSom, 0.09);               // lado del caballete
-          blob(k * 0.066, 0.355, 0.02, 0.04, pielSom, 0.12);                // lado de la nariz, abajo
-          blob(k * 0.16, 0.26, 0.07, 0.09, pielSom, m ? 0.1 : 0.06);        // bajo el pómulo
-          blob(k * 0.235, 0.62, 0.06, 0.1, pielSom, 0.16);                   // sien
-          blob(k * 0.225, 0.17, 0.06, 0.12, pielSom, m ? 0.2 : 0.14);        // plano de la mandíbula
+          blob(k * 0.07, 0.535, 0.05, 0.036, pielSom, 0.24);                 // next to the nose, under the brow
+          blob(k * 0.135, 0.545, 0.085, 0.02, pielSom, 0.19);                // under the brow
+          blob(k * 0.125, hE - 0.05, 0.07, 0.016, pielSom, 0.24);            // under-eye shadow, slight
+          blob(k * 0.21, 0.50, 0.04, 0.07, pielSom, 0.22);                   // outside the eye
+          blob(k * 0.06, 0.445, 0.03, 0.075, pielSom, 0.09);               // side of the bridge
+          blob(k * 0.066, 0.355, 0.02, 0.04, pielSom, 0.12);                // side of the nose, low
+          blob(k * 0.16, 0.26, 0.07, 0.09, pielSom, m ? 0.1 : 0.06);        // under the cheekbone
+          blob(k * 0.235, 0.62, 0.06, 0.1, pielSom, 0.16);                   // temple
+          blob(k * 0.225, 0.17, 0.06, 0.12, pielSom, m ? 0.2 : 0.14);        // the jaw's plane
         });
-        blob(0, hNar - 0.038, 0.012, 0.024, pielSom, 0.26); blob(0, hNar - 0.018, 0.05, 0.013, pielSom, 0.26); blob(0, hNar - 0.036, 0.065, 0.022, pielSom, 0.14); blob(0, hB - 0.062, 0.05, 0.012, pielSom, 0.36);   // surco nasal, sombra de la nariz y bajo el labio
+        blob(0, hNar - 0.038, 0.012, 0.024, pielSom, 0.26); blob(0, hNar - 0.018, 0.05, 0.013, pielSom, 0.26); blob(0, hNar - 0.036, 0.065, 0.022, pielSom, 0.14); blob(0, hB - 0.062, 0.05, 0.012, pielSom, 0.36);   // the nasolabial fold, the nose's shadow and under the lip
         // Sombra de barba: muy poca y bien repartida. Con look.barba, barba de verdad (pintaBarba: the shape and its growth)
         // (a grown beard paints its own stubble: the faint shadow of before is then left out, its random draws still taken so
         // the brows and the rest of the face stay as they were whatever the beard's step)
@@ -1757,13 +1775,13 @@ LOOK.parts.persona = (THREE, LOOK) => {
           if (cubre) suave(R.cara, 2, 'multiply', 0.18, k2 => { k2.strokeStyle = pielSom; k2.lineWidth = 1.6; k2.beginPath(); for (let i = 0; i <= 12; i++) { const t = i / 12 * 2 - 1, q = fp(t * 0.1, B0 + 0.004 - 0.006 * t * t); if (i) k2.lineTo(q[0], q[1]); else k2.moveTo(q[0], q[1]); } k2.stroke(); });
           return cubre ? 0.85 : etapaB ? 0.3 : 0;
         }
-                if (look.edad === 'mayor') suave(R.cara, 2, 'multiply', 0.3, k2 => {   // la edad, en líneas muy blandas
+                if (look.edad === 'mayor') suave(R.cara, 2, 'multiply', 0.3, k2 => {   // age, in very soft lines
           for (const [hF, ww] of [[0.655, 0.13], [0.695, 0.15]]) curvaT(k2, [fp(-ww, hF), fp(0, hF + 0.006), fp(ww, hF)], 1.1, pielSom);
           for (const sg of [1, -1]) { curvaT(k2, [fp(sg * 0.075, 0.31), fp(sg * 0.112, 0.25), fp(sg * 0.118, 0.195)], 1.5, pielSom); curvaT(k2, [fp(sg * 0.2, 0.495), fp(sg * 0.222, 0.485), fp(sg * 0.238, 0.47)], 0.9, pielSom); curvaT(k2, [fp(sg * 0.075, 0.445), fp(sg * 0.125, 0.425), fp(sg * 0.18, 0.445)], 1.2, pielSom); }
         });
         if (res > 512) for (let i = 0; i < 70; i++) { const sg = rn() < 0.5 ? -1 : 1, xn = sg * (0.02 + 0.2 * rn() * rn()), hh = 0.33 + 0.13 * rn(); blob(xn, hh, 0.0045 + rn() * 0.003, 0.004 + rn() * 0.003, pielSom, 0.025 + rn() * 0.04); }
-        if (LJ) dos(k => { blob(k * 0.125, hE + 0.006, 0.1, 0.045, pielSom, 0.42); blob(k * 0.13, 0.556, 0.095, 0.024, pielSom, 0.26); });   // cuenca: a 20 px de cabeza es lo que dice «ojos»
-        // Ojos, en altos de cabeza: 3,4 × 1,35 cm, un 5 % del alto. Nada de delineado: el párpado corta el iris arriba y la línea es oscura solo en las pestañas
+        if (LJ) dos(k => { blob(k * 0.125, hE + 0.006, 0.1, 0.045, pielSom, 0.42); blob(k * 0.13, 0.556, 0.095, 0.024, pielSom, 0.26); });   // eye socket: at 20 px a head, this is what says «eyes»
+        // Eyes, in head heights: 3.4 × 1.35 cm, 5 % of the height. No eyeliner: the eyelid cuts the iris at the top and the line is dark only at the lashes
         const ojo = (k) => {
           const { wE, hEs, hEi, cx, sup, inf, xo } = ojoG(k), borde = 22;
           const e = []; for (let i = 0; i <= borde; i++) e.push([xo(i / borde), sup(i / borde)]); for (let i = borde; i >= 0; i--) e.push([xo(i / borde), inf(i / borde)]);
@@ -1774,14 +1792,14 @@ LOOK.parts.persona = (THREE, LOOK) => {
           g.fillStyle = oscuro; g.beginPath(); g.ellipse(c0[0], c0[1], rx, ry, 0, 0, 7); g.fill();
           const ig = g.createRadialGradient(c0[0], c0[1] + ry * 0.35, 0, c0[0], c0[1], rx * 0.9); ig.addColorStop(0, claro); ig.addColorStop(0.6, iris); ig.addColorStop(1, oscuro); g.fillStyle = ig; g.beginPath(); g.ellipse(c0[0], c0[1], rx * 0.88, ry * 0.88, 0, 0, 7); g.fill();
           g.fillStyle = '#17120f'; g.beginPath(); g.ellipse(c0[0], c0[1], rx * 0.4, ry * 0.4, 0, 0, 7); g.fill();
-          // Sombra del párpado sobre el ojo, en dos pasos; rincones
+          // The eyelid's shadow on the eye, in two steps; corners
           for (const [cae, al] of [[0.012, 0.3], [0.024, 0.2]]) { g.fillStyle = `rgba(60,38,28,${al})`; poli(e.slice(0, borde + 1).map(q => fp(q[0], q[1])).concat(e.slice(0, borde + 1).reverse().map(q => fp(q[0], q[1] - cae)))); g.fill(); }
           const ci = fp(xo(0.03), hE + 0.002), cf = fp(xo(0.97), hE + 0.008);
           g.fillStyle = 'rgba(176,104,90,0.55)'; g.beginPath(); g.ellipse(ci[0], ci[1], rx * 0.5, ry * 0.45, 0, 0, 7); g.fill();
           g.fillStyle = 'rgba(96,62,50,0.3)'; g.beginPath(); g.ellipse(cf[0], cf[1], rx * 0.6, ry * 0.5, 0, 0, 7); g.fill();
           g.fillStyle = 'rgba(245,240,230,0.28)'; g.beginPath(); g.ellipse(c0[0] - rx * 0.3, c0[1] - ry * 0.12, rx * 0.12, ry * 0.12, 0, 0, 7); g.fill();
           g.restore();
-          // Pliegue y plano del párpado, y línea de pestañas de grueso variable
+          // The eyelid's fold and plane, and a lash line of varying thickness
           blob(cx + k * 0.005, hE + 0.047, 0.05, 0.010, pielLuz, 0.14); if (OJ && OJ.pesado) blob(cx + k * 0.004, sup(0.5) + 0.012, 0.06, 0.012, pielSom, 0.3);
           const pl = []; for (let i = 2; i < borde; i++) { const t = i / borde; pl.push(fp(xo(t) + k * 0.012 * (t - 0.5), sup(t) + 0.019 + 0.005 * sin(PI * t))); }
           pliegues.push(pl);
@@ -1793,7 +1811,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
         const pliegues = [];
         dos(ojo);
         suave(R.cara, 2, 'multiply', 0.3, k2 => { k2.strokeStyle = pielSom; k2.lineWidth = 1.3; for (const pl of pliegues) { k2.beginPath(); pl.forEach((q, i) => (i ? k2.lineTo(q[0], q[1]) : k2.moveTo(q[0], q[1]))); k2.stroke(); } });
-        // Cejas: una mancha blanda y pelos finos que nacen hacia arriba junto a la nariz y se tumban hacia la cola
+        // Brows: a soft patch and fine hairs that grow upward by the nose and lie down toward the tail
         const ceja = (k) => {
           const vPel = LOOK.hsv(pelo)[2], pelCeja = LOOK.mix(pelo, '#2a1e17', (vPel > 0.42 ? 0.42 : 0.14) + 0.12 * LJ), w = (CJ ? CJ.w : m ? 0.03 : 0.019) * (1 + 0.3 * LJ), cola = CJ && CJ.cola !== undefined ? CJ.cola : 0.16, tono = LOOK.mix(pelCeja, piel, CJ ? (CJ.w > 0.025 ? 0.03 : 0.08) : m ? 0.08 : 0.1), N = CJ ? CJ.n : m ? 42 : 32, base = [], irr = CJ ? CJ.irr : 0, krz = CJ ? CJ.tr : 1, arr = t => (CJ ? (m ? 0.562 : 0.571) + (CJ.dy || 0) + CJ.arco * sin(PI * pow(t, 0.72)) - CJ.cae * t * t : m ? 0.565 + 0.012 * sin(PI * pow(t, 0.75)) - 0.012 * t * t : 0.575 + 0.02 * sin(PI * pow(t, 0.7)) - 0.019 * t * t) + 0.003 * (k > 0 ? 1 : -0.5) + vari.ceja * k;
           for (let i = 0; i <= 14; i++) { const t = i / 14; base.push(fp(k * lerp(0.064, 0.2, t), arr(t) + w * lerp(0.5, cola, t) * (1 + irr * (rn() - 0.5) * 0.5))); }
@@ -1808,12 +1826,13 @@ LOOK.parts.persona = (THREE, LOOK) => {
           g.globalAlpha = 1;
         };
         dos(ceja);
-        // Nariz: orificios y aletas
+        // Nose: nostrils and wings
         dos(k => { blob(k * 0.03 * NAR.kw, hNar + 0.002, 0.0135, 0.007, '#3a2016', 0.72); blob(k * (m ? 0.076 : 0.066) * NAR.kw, hNar + 0.02, 0.011, 0.026, pielSom, 0.3); });
-        // Boca: sonríe apenas. Él: sombra y tono de piel, sin color de labios (de perfil no tiene labios). Ella: labios con forma y color
+        // Mouth: it barely smiles. Him: shadow and skin tone, with no lip colour (in profile he has no lips). Her: lips with shape and
+        // colour
         const bocaAncho = (m ? 0.09 : 0.092) * (1 + vari.boca), lineaBoca = t => hB - 0.002 * (1 - t * t) + 0.0052 * t * t * t * t + 0.0012 * t;
         suave(R.cara, 3, 'multiply', (m ? 0.05 : 0.025) * (look.edad === 'mayor' ? 4 : 1), k2 => { for (const sg of [1, -1]) curvaT(k2, [fp(sg * 0.085, hNar + 0.012), fp(sg * 0.13, hB + 0.05), fp(sg * (bocaAncho + 0.03), hB - 0.006)], 3.2, pielSom); });
-        // Surco nasal: un canal blando entre dos crestas claras, de la nariz al labio
+        // The philtrum: a soft channel between two light ridges, from the nose to the lip
         suave(R.cara, 2, 'multiply', (m ? 0.2 : 0.15) * (1 - bigoteK), k2 => curvaT(k2, [fp(0, hNar - 0.008), fp(0, (hNar + hB) / 2), fp(0, hB + 0.028)], 2.2, pielSom));
         suave(R.cara, 2, 'screen', 0.13 * (1 - bigoteK), k2 => { for (const sg of [1, -1]) curvaT(k2, [fp(sg * 0.014, hNar - 0.01), fp(sg * 0.017, (hNar + hB) / 2), fp(sg * 0.022, hB + 0.03)], 1.6, pielLuz); });
         const llena = (k2, pts, c0) => { k2.fillStyle = c0; k2.beginPath(); pts.forEach((q, i) => (i ? k2.lineTo(q[0], q[1]) : k2.moveTo(q[0], q[1]))); k2.closePath(); k2.fill(); };
@@ -1829,7 +1848,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           suave(R.cara, 1.5, 'multiply', 0.2, k2 => { k2.strokeStyle = LOOK.mix(tono, '#5a2a24', 0.4); k2.lineWidth = 0.9; k2.beginPath(); sup.forEach((q, i) => (i ? k2.lineTo(q[0], q[1]) : k2.moveTo(q[0], q[1]))); k2.stroke(); });
           blob(0, hB - 0.022, 0.045, 0.011, pielLuz, 0.4); blob(0, hB + 0.035, 0.035, 0.006, pielLuz, 0.16); blob(0, hB - 0.052, 0.05, 0.01, pielSom, 0.22);
         } else {
-          // El labio de arriba mira abajo y queda en sombra; el de abajo coge luz y deja sombra debajo
+          // The upper lip faces down and stays in shadow; the lower one catches light and leaves a shadow under it
           const { sup, inf } = labios(0.022, 0.03, 0.6);
           suave(R.cara, 2, 'multiply', 0.22, k2 => llena(k2, sup, LOOK.mix(piel, pielSom, 0.75)));
           suave(R.cara, 2, 'source-over', 0.2, k2 => llena(k2, inf, LOOK.mix(piel, pielRoj, 0.4)));
@@ -1840,9 +1859,10 @@ LOOK.parts.persona = (THREE, LOOK) => {
           g.globalAlpha = (m ? 0.55 : 0.66) + 0.18 * LJ; g.lineWidth = (m ? 0.95 : 0.9) * (1 + 0.25 * LJ); poli(pts, false); g.stroke();
           g.globalAlpha = 0.32; poli(cen, false); g.stroke(); g.globalAlpha = 1;
           dos(k => blob(k * bocaAncho * 1.04, lineaBoca(k) + 0.003, 0.016, 0.016, pielSom, 0.38)); }
-        // Oreja
+        // Ear
         { const r = R.oreja, cx = r.x + r.w / 2, cy = r.y + r.h / 2; const gr = g.createRadialGradient(cx, cy, 1, cx, cy, r.h / 2); gr.addColorStop(0, LOOK.mix(piel, pielSom, 0.8)); gr.addColorStop(0.45, LOOK.mix(piel, pielSom, 0.42)); gr.addColorStop(0.68, LOOK.mix(piel, pielRoj, 0.3)); gr.addColorStop(1, LOOK.mix(piel, pielRoj, 0.2)); g.fillStyle = gr; g.fillRect(r.x, r.y, r.w, r.h); }
-        // ---- mano y dedos: tono algo más rojizo hacia las puntas, pliegues de las falanges y uña clara, sin rayas de dibujo
+        // ---- hand and fingers: a slightly redder tone toward the tips, folds at the joints and a light nail, with no drawn
+        // lines
         { const r = R.mano, gm = g.createLinearGradient(0, r.y, 0, r.y + r.h); gm.addColorStop(0, 'rgba(0,0,0,0)'); gm.addColorStop(1, `rgba(${hexRgb(LOOK.mix(piel, pielRoj, 0.45))},0.5)`); g.fillStyle = gm; g.fillRect(r.x, r.y, r.w, r.h);
           suave(r, 1.5, 'multiply', 0.28, k2 => { k2.strokeStyle = pielSom; k2.lineWidth = 1; for (const u of [0.41, 0.5, 0.59]) { k2.beginPath(); k2.moveTo(r.x + r.w * u, r.y + r.h * 0.42); k2.lineTo(r.x + r.w * u, r.y + r.h * 0.58); k2.stroke(); } });
           suave(r, 1.5, 'screen', 0.2, k2 => { k2.fillStyle = pielLuz; for (const u of [0.36, 0.455, 0.545, 0.64]) { k2.beginPath(); k2.ellipse(r.x + r.w * u, r.y + r.h * 0.52, 1.7, 2, 0, 0, 7); k2.fill(); } }); }
@@ -1850,7 +1870,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           g.fillStyle = pielSom; g.globalAlpha = 0.2; for (const vj of [0.46, 0.76]) g.fillRect(r.x, r.y + r.h * vj, r.w, 0.8); g.globalAlpha = 1;
           g.fillStyle = LOOK.mix(piel, '#efe2d0', 0.2); g.fillRect(r.x + r.w * 0.66, r.y + r.h * 0.84, r.w * 0.18, r.h * 0.12); }
 
-        // ---- 3. calzado y medias
+        // ---- 3. footwear and stockings
         const pieR = R.pie, piernaR = R.pierna, YP = y => vP(y), UP = u => piernaR.x + piernaR.w * u;
         for (const pr of prendas) {
           const col = LOOK.sobrio(pr.color || '#6a5a4a');
@@ -1861,7 +1881,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           }
           if (pr.id === 'botas' || pr.id === 'zapatos') {
             relleno(pieR, col, 2); trama(pieR, 'cuero', 0.4);
-            // Suela, oscura; desgaste claro en puntera y talón
+            // Sole, dark; light wear on the toe and heel
             const suela = LOOK.mix(col, '#17120e', 0.6), luz = LOOK.mix(col, '#c7ab86', 0.28);
             g.fillStyle = suela; g.fillRect(pieR.x + pieR.w * 0.55, pieR.y, pieR.w * 0.45, pieR.h);
             g.fillStyle = LOOK.mix(col, '#17120e', 0.5); g.fillRect(pieR.x + pieR.w * 0.46, pieR.y, pieR.w * 0.09, pieR.h); g.fillRect(pieR.x, pieR.y, pieR.w * 0.05, pieR.h); g.fillRect(pieR.x + pieR.w * 0.97, pieR.y, pieR.w * 0.03, pieR.h);
@@ -1873,14 +1893,14 @@ LOOK.parts.persona = (THREE, LOOK) => {
             if (pr.id === 'zapatos') { const yt = pieR.y + 1; g.fillStyle = LOOK.sobrio((prendas.find(o => o.id === 'medias') || {}).color || look.skin); g.fillRect(pieR.x, pieR.y, pieR.w * 0.56, pieR.h * 0.14); g.fillRect(pieR.x + pieR.w * 0.92, pieR.y, pieR.w * 0.08, pieR.h * 0.14); }
           }
         }
-        // ---- 4. piernas: pantalón
+        // ---- 4. legs: trousers
         const pant = tiene('pantalon'), tb0 = R.tronco;
         if (pant) {
           const col = gastado(LOOK.sobrio(pant.color), pant.rota); relleno(piernaR, col, 2); trama(piernaR, 'sarga', 0.3);
           const tb = R.tronco, yw = d.cintura - 0.018; g.fillStyle = col; g.fillRect(tb.x, TY(yw), tb.w, tb.y + tb.h - TY(yw) + 3); trama({ x: tb.x, y: TY(yw), w: tb.w, h: tb.y + tb.h - TY(yw) }, 'sarga', 0.3);
           const osc = LOOK.mix(col, '#17110c', 0.5), luz = LOOK.mix(col, '#d8c6a4', 0.28);
           const r = piernaR, yH0 = YP(yBajo + 0.024), yF0 = botaAlta ? yHem + 0.012 : 0.135 * ky;
-          // Pliegues: rodilla (zeta), ingle y la caída sobre la bota
+          // Folds: knee (zigzag), groin and the drop over the boot
           suave(r, 2.8, 'multiply', 0.3, k => {
             for (const c of [0.25, 0.75]) {
               for (const [yy, dy, w] of [[d.rodilla + 0.05, 0.03, 2.2], [d.rodilla - 0.01, -0.03, 2.6]]) curvaT(k, [[UP(c - 0.16), YP(yy)], [UP(c), YP(yy - dy)], [UP(c + 0.16), YP(yy + dy * 0.6)]], w, osc);
@@ -1891,11 +1911,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
             curvaT(k, [[UP(0.03), YP(d.yP - 0.03)], [UP(0.1), YP(d.yP - 0.13)], [UP(0.14), YP(d.yP - 0.24)]], 2.5, osc);
           });
           suave(r, 2.4, 'screen', 0.26, k => { for (const c of [0.25, 0.75]) { curvaT(k, [[UP(c - 0.14), YP(d.rodilla + 0.022)], [UP(c), YP(d.rodilla + 0.05)], [UP(c + 0.14), YP(d.rodilla + 0.018)]], 2.4, luz); curvaT(k, [[UP(c - 0.12), YP(yF0 + 0.015)], [UP(c), YP(yF0 + 0.045)], [UP(c + 0.14), YP(yF0 + 0.025)]], 2, luz); } });
-          // Costura lateral, rodillas gastadas y suciedad abajo
+          // Side seam, worn knees and dirt at the bottom
           g.strokeStyle = LOOK.mix(col, '#14100c', 0.32); g.lineWidth = 0.8; g.beginPath(); g.moveTo(UP(0.5), r.y); g.lineTo(UP(0.5), r.y + r.h); g.stroke();
           suave(r, 3, 'screen', 0.07, k => { k.fillStyle = luz; k.beginPath(); k.ellipse(UP(0.25), YP(d.rodilla + 0.012), r.w * 0.11, r.h * 0.05, 0, 0, 7); k.fill(); });
           const grd = g.createLinearGradient(0, YP(0.32 * ky), 0, YP(yBajo)); grd.addColorStop(0, 'rgba(90,72,52,0)'); grd.addColorStop(1, 'rgba(96,78,58,0.34)'); g.fillStyle = grd; g.fillRect(r.x, YP(0.32 * ky), r.w, YP(yBajo) - YP(0.32 * ky) + 2);
-          // Bajo
+          // Hem
           if (botaAlta) {
             const bc = LOOK.sobrio(tiene('botas').color), yB = YP(yHem), rb = { x: r.x, y: yB, w: r.w, h: r.y + r.h - yB };
             g.fillStyle = bc; g.fillRect(r.x - 2, yB, r.w + 4, rb.h + 3); trama(rb, 'cuero', 0.42);
@@ -1916,7 +1936,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
             zona(tb0, () => remiendo(TX(-148), TY(d.cadera - 0.035), 22, 20, col, 'sarga'));
           }
         }
-        // ---- 5. tronco: camisa o túnica
+        // ---- 5. trunk: shirt or tunic
         const tb = R.tronco;
         const clipTr = () => { g.beginPath(); g.rect(tb.x, tb.y, tb.w, tb.h); g.clip(); };
         const borde = (fnY) => { const o = []; for (let t = -180; t <= 180; t += 2) o.push([TX(t), TY(fnY(t))]); return o; };
@@ -1926,7 +1946,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           g.fillStyle = col; g.fillRect(r.x - 2, r.y - 2, r.w + 4, yFin - r.y + 2); trama({ x: r.x, y: r.y, w: r.w, h: yFin - r.y }, tram, 0.4);
           const osc = LOOK.mix(col, '#2a2018', 0.5), Yc = R.brazo.y + R.brazo.h * clamp((yMap(1.40) - cod[1]) / (yMap(1.40) - mun[1]));
           suave({ x: r.x, y: r.y, w: r.w, h: yFin - r.y }, 2.6, 'multiply', 0.55, k => {
-            // Codo y tirones desde la sisa
+            // Elbow and pulls from the armhole
             for (const [dy, w, u0, u1] of [[-9, 1.5, 0.1, 0.62], [-1, 2.1, 0.0, 0.9], [8, 1.5, 0.28, 1]]) curvaT(k, [[r.x + r.w * u0, Yc + dy + 2], [r.x + r.w * (u0 + u1) / 2, Yc + dy - 2], [r.x + r.w * u1, Yc + dy + 3]], w, osc);
             curvaT(k, [[r.x + 2, r.y + 14], [r.x + r.w * 0.2, r.y + 30], [r.x + r.w * 0.1, r.y + 56]], 2.2, osc);
             curvaT(k, [[r.x + r.w - 2, r.y + 14], [r.x + r.w * 0.82, r.y + 32], [r.x + r.w * 0.9, r.y + 54]], 2.2, osc);
@@ -1935,7 +1955,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           if (ribete) { g.fillStyle = ribete; g.fillRect(r.x, yFin - 3, r.w, 3); } else { g.fillStyle = LOOK.mix(col, '#2a2018', 0.3); g.fillRect(r.x, yFin - 1, r.w, 1); }
           g.fillStyle = 'rgba(70,55,40,0.22)'; g.fillRect(r.x, yFin - 6, r.w, 3);
         };
-        // Vuelta de la manga: la tela doblada, una línea a cada lado y la sombra que deja en el antebrazo
+        // The sleeve's turn-up: the folded cloth, a line on each side and the shadow it leaves on the forearm
         const puno = (col, fin) => { const r = R.brazo, yF = R.brazo.y + R.brazo.h * clamp((yMap(1.40) - (jy - fin * largoB)) / (yMap(1.40) - mun[1])); g.fillStyle = LOOK.mix(col, '#ffffff', 0.08); g.fillRect(r.x, yF - 7, r.w, 7); g.fillStyle = LOOK.mix(col, '#2a2018', 0.42); g.fillRect(r.x, yF - 7.6, r.w, 1.1); g.fillRect(r.x, yF - 1, r.w, 1); g.fillStyle = 'rgba(60,40,28,0.3)'; g.fillRect(r.x, yF, r.w, 2.2); };
         if (camisa) {
           const col = gastado(LOOK.sobrio(camisa.color), camisa.rota), osc = LOOK.mix(col, '#3a2c20', 0.55), luz = LOOK.mix(col, '#ffffff', 0.25);
@@ -1963,7 +1983,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           }
           g.restore();
           manga(col, camisa.fin || finManga, null, 'lino'); puno(col, finManga);
-          // Tirilla
+          // Placket
           const cu = R.cuello; g.fillStyle = col; g.fillRect(cu.x, cu.y, cu.w, cu.h); trama(cu, 'lino', 0.3); g.fillStyle = LOOK.mix(col, '#3a2c20', 0.35); g.fillRect(cu.x, cu.y + cu.h - 2, cu.w, 2);
           // Wear (Plan E §5.3): the elbows (rolled long sleeves cover them), a patch on the back; torn, the elbows through, a
           // hole low on the side showing what is under it, the collar's edge frayed
@@ -1994,12 +2014,12 @@ LOOK.parts.persona = (THREE, LOOK) => {
           });
           g.restore();
           g.save(); clipTr(); g.strokeStyle = LOOK.mix(col, '#2b1612', 0.14); g.lineWidth = 0.5; g.beginPath(); g.moveTo(TX(0), TY(d.yt - 0.05)); g.lineTo(TX(0), TY(d.cintura)); g.stroke(); g.restore();
-          // Ribete de contraste del escote: la tira que lleva la cinta en relieve
+          // The neckline's contrasting trim: the strip the raised band carries
           { const cu2 = R.cuello, cL2 = LOOK.mix(LOOK.sobrio(tunica.camisola || '#d3c9b4'), LOOK.sobrio(tunica.color), 0.12), hL = cu2.h * 0.44; g.fillStyle = rib; g.fillRect(cu2.x, cu2.y, cu2.w, cu2.h); trama(cu2, 'lino', 0.35); g.fillStyle = LOOK.mix(rib, '#2b1612', 0.4); g.fillRect(cu2.x, cu2.y + cu2.h - 2.5, cu2.w, 2.5);
             g.fillStyle = cL2; g.fillRect(cu2.x, cu2.y, cu2.w, hL); g.strokeStyle = LOOK.mix(cL2, '#4a3a2a', 0.45); g.lineWidth = 0.6; for (let u = 0; u < cu2.w; u += 1.7) { g.globalAlpha = 0.12 + rn() * 0.16; g.beginPath(); g.moveTo(cu2.x + u, cu2.y); g.lineTo(cu2.x + u + (rn() - 0.5) * 1.2, cu2.y + hL); g.stroke(); } g.globalAlpha = 1;
             g.fillStyle = 'rgba(50,34,24,0.3)'; g.fillRect(cu2.x, cu2.y + hL - 1.2, cu2.w, 1.2); g.fillStyle = LOOK.mix(cL2, '#4a3a2a', 0.22); g.fillRect(cu2.x, cu2.y, cu2.w, 1); }
           manga(col, finManga, null, telaT); puno(col, finManga);
-          // Falda
+          // Skirt
           const f = R.falda; relleno(f, col, 2); trama(f, telaT, 0.36);
           const XF = t => f.x + f.w * (t + 180) / 360;
           suave(f, 4, 'multiply', 0.26, k => {
@@ -2007,11 +2027,11 @@ LOOK.parts.persona = (THREE, LOOK) => {
             for (const sg of [1, -1]) { curvaT(k, [[XF(sg * 90), f.y + 4], [XF(sg * 76), f.y + 20], [XF(sg * 52), f.y + 34]], 2.4, osc); curvaT(k, [[XF(sg * 122), f.y + 6], [XF(sg * 140), f.y + 22], [XF(sg * 158), f.y + 38]], 2.4, osc); }
           });
           suave(f, 4, 'screen', 0.12, k => { for (let i = 0; i < 8; i++) { const t = -170 + 45 * i + rn() * 20; curvaT(k, [[XF(t), f.y + 24 + rn() * 20], [XF(t + 2), f.y + f.h * 0.6], [XF(t + (rn() - 0.5) * 6), f.y + f.h]], 5, luz); } });
-          // Suciedad abajo y ribete del bajo
+          // Dirt at the bottom and the hem's trim
           const gd = g.createLinearGradient(0, f.y + f.h * 0.62, 0, f.y + f.h); gd.addColorStop(0, 'rgba(84,66,48,0)'); gd.addColorStop(1, 'rgba(84,66,48,0.42)'); g.fillStyle = gd; g.fillRect(f.x, f.y + f.h * 0.62, f.w, f.h * 0.38);
           g.fillStyle = LOOK.mix(col, '#100a08', 0.28); g.fillRect(f.x, f.y + f.h - 6, f.w, 0.8); g.fillStyle = LOOK.mix(col, '#100a08', 0.45); g.fillRect(f.x, f.y + f.h - 1.4, f.w, 1.4);
-          { const xP = XF(112), yP = f.y + f.h * 0.56, cP = LOOK.mix(col, '#4a3024', 0.34); g.fillStyle = cP; g.fillRect(xP, yP, 13, 11); trama({ x: xP, y: yP, w: 13, h: 11 }, 'lino', 0.5); g.strokeStyle = LOOK.mix(col, '#e8d8c0', 0.4); g.lineWidth = 0.5; g.setLineDash([1.2, 1.1]); g.strokeRect(xP + 0.5, yP + 0.5, 12, 10); g.setLineDash([]); }   // remiendo
-          // Interior oscuro y cinturón
+          { const xP = XF(112), yP = f.y + f.h * 0.56, cP = LOOK.mix(col, '#4a3024', 0.34); g.fillStyle = cP; g.fillRect(xP, yP, 13, 11); trama({ x: xP, y: yP, w: 13, h: 11 }, 'lino', 0.5); g.strokeStyle = LOOK.mix(col, '#e8d8c0', 0.4); g.lineWidth = 0.5; g.setLineDash([1.2, 1.1]); g.strokeRect(xP + 0.5, yP + 0.5, 12, 10); g.setLineDash([]); }   // patch
+          // Dark inside and belt
           const ci = R.cinto, deli = tiene('delantal'); g.fillStyle = deli ? LOOK.mix(LOOK.sobrio(deli.color), '#6a5a44', 0.2) : LOOK.mix(rib, '#2b2016', 0.55); g.fillRect(ci.x, ci.y, ci.w, ci.h); trama(ci, deli ? 'lino' : 'cuero', 0.3);
           // Wear (Plan E §5.3): patches on the elbows and low on the skirt; torn, the elbows through, the hem frayed (the dark
           // inside of the skirt and the trousers under it showing), a hole by the hem and threads
@@ -2025,7 +2045,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           }
         }
         if (tiene('pantalon')) {
-          // Cinturón
+          // Belt
           const col = LOOK.sobrio('#3f2f22'), yw = d.cintura - 0.02; g.fillStyle = col; g.fillRect(tb.x, TY(yw), tb.w, 5.5); g.fillStyle = 'rgba(255,230,200,0.12)'; g.fillRect(tb.x, TY(yw), tb.w, 0.9);
         }
         // A horn button: its shadow, the disc, a light on its rim and its four holes
@@ -2148,7 +2168,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           const inf = []; for (let t = 180; t >= -180; t -= 4) inf.push([TX(t), TY(baj(t))]);
           g.save(); clipTr(); poli(sup.concat(inf)); g.fillStyle = col; g.fill(); g.clip();
           trama(tb, 'sarga', 0.3);
-          // Espalda de otro paño, más mate, y pinzas
+          // A back of another cloth, more matt, and darts
           suave(tb, 2.2, 'multiply', 0.7, k => {
             for (const sg of [1, -1]) {
               curvaT(k, [[TX(sg * 58), TY(d.ya)], [TX(sg * 34), TY(d.cintura + 0.06)], [TX(sg * 26), TY(yb)]], 2.2, osc);
@@ -2158,22 +2178,22 @@ LOOK.parts.persona = (THREE, LOOK) => {
           });
           suave(tb, 2.2, 'screen', 0.28, k => { for (const sg of [1, -1]) curvaT(k, [[TX(sg * 24), TY(d.yt - 0.03)], [TX(sg * 20), TY(d.ya - 0.07)], [TX(sg * 18), TY(d.cintura)]], 3, luz); });
           g.restore();
-          // Sisa: la camisa asoma en un óvalo alrededor del brazo, y la manga sigue sin corte hasta el hombro
+          // Armhole: the shirt shows in an oval around the arm, and the sleeve goes on without a cut up to the shoulder
           const cam2 = tiene('camisa');
           if (cam2) for (const sg of [1, -1]) { g.fillStyle = LOOK.sobrio(cam2.color); const ov = []; for (let i = 0; i < 32; i++) { const f = 2 * PI * i / 32; ov.push([TX(sg * (90 + sisa.rt * pw(cos(f), 0.55))), TY(sisa.yc + sisa.ry * pw(sin(f), 0.55))]); } poli(ov); g.fill(); }
-          // La cinta en relieve de los bordes, algo más oscura que el paño
+          // The raised band along the edges, a little darker than the cloth
           { const cu3 = R.cinto, cc3 = LOOK.mix(col, '#10141c', 0.3); g.fillStyle = cc3; g.fillRect(cu3.x - 1, cu3.y - 1, cu3.w + 2, cu3.h + 2); trama(cu3, 'sarga', 0.3); g.fillStyle = LOOK.mix(col, '#d8d8c8', 0.06); g.fillRect(cu3.x, cu3.y + cu3.h * 0.46, cu3.w, 1); }
-          // Un remiendo atrás: la prenda ha vivido
+          // A patch at the back: the garment has lived
           { const xP = TX(-146), yP = TY(d.cintura + 0.09), cP = LOOK.mix(col, '#3a3428', 0.4); g.fillStyle = cP; g.fillRect(xP, yP, 11, 10); g.strokeStyle = LOOK.mix(col, '#d8d0b8', 0.35); g.lineWidth = 0.5; g.setLineDash([1.2, 1.1]); g.strokeRect(xP + 0.5, yP + 0.5, 10, 9); g.setLineDash([]); }
-          // Ribete, botones
+          // Trim, buttons
           g.save(); clipTr(); g.lineJoin = 'round'; g.strokeStyle = rib; g.lineWidth = 1.5;
                     g.lineWidth = 1.2; poli(inf.filter(p => p[0] > TX(-40) && p[0] < TX(40)), false); g.stroke();
           g.strokeStyle = LOOK.mix(col, '#10141c', 0.5); g.lineWidth = 1; g.beginPath(); g.moveTo(TX(0), TY(d.yt - 0.062)); g.lineTo(TX(0), TY(yb)); g.stroke();
           for (let i = 0; i < 6; i++) { const yy = lerp(d.yt - 0.075, yb + 0.02, i / 5); g.fillStyle = LOOK.sobrio('#46382a'); g.beginPath(); g.ellipse(TX(2.4), TY(yy), 1.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(30,20,10,0.5)'; g.beginPath(); g.ellipse(TX(2.4) + 0.3, TY(yy) + 0.4, 0.8, 0.8, 0, 0, 7); g.fill(); }
-          // Bolsillo
+          // Pocket
           for (const sg of [1, -1]) { g.strokeStyle = LOOK.mix(col, '#10141c', 0.55); g.lineWidth = 0.9; g.beginPath(); g.moveTo(TX(sg * 19), TY(d.cintura + 0.012)); g.lineTo(TX(sg * 40), TY(d.cintura + 0.020)); g.stroke(); }
           g.restore();
-          // Sombra que deja el chaleco sobre lo de abajo
+          // The shadow the waistcoat leaves on what is underneath
           g.fillStyle = 'rgba(30,24,18,0.45)'; g.fillRect(tb.x, TY(baj(90)) + 0.2, tb.w, 2);
         }
         // ---- 5c. the sheepskin jacket (Plan E §5.3): suede outside, pieced from several skins, rubbed lighter where it is worn;
@@ -2223,13 +2243,13 @@ LOOK.parts.persona = (THREE, LOOK) => {
         // The fleece's corner: the jacket's collar and cuffs, or the lined boots' cuff
         const velC = zam ? zam.vellon || '#e4d8c0' : tiene('botas') && tiene('botas').forro;
         if (velC) vellonRoll(R.vellon, LOOK.sobrio(velC));
-        // ---- 6. delantal
+        // ---- 6. apron
         const del = tiene('delantal');
         if (del) {
           const col = LOOK.sobrio(del.color), osc = LOOK.mix(col, '#4a3a2a', 0.55), r = R.delantal;
           relleno(r, col, 2); trama(r, del.cuero ? 'cuero' : 'lino', 0.55);
           suave(r, 3.5, 'multiply', del.cuero ? 0.2 : 0.42, k => { for (let i = 0; i < 6; i++) { const x = r.x + r.w * (0.1 + i * 0.16 + rn() * 0.05); curvaT(k, [[x, r.y + 1], [x + (rn() - 0.5) * 7, r.y + r.h * 0.5], [x + (rn() - 0.5) * 9, r.y + r.h]], 3.4, osc); } });
-          // Mancha de uso en el centro y al borde
+          // A stain of use in the centre and at the edge
           suave(r, 4, 'multiply', 0.14, k => { k.fillStyle = LOOK.mix(col, '#7c6a52', 0.8); k.beginPath(); k.ellipse(r.x + r.w * 0.5, r.y + r.h * 0.42, r.w * 0.22, r.h * 0.18, 0, 0, 7); k.fill(); });
           const gr = g.createLinearGradient(0, r.y + r.h * 0.7, 0, r.y + r.h); gr.addColorStop(0, 'rgba(110,90,66,0)'); gr.addColorStop(1, 'rgba(110,90,66,0.35)'); g.fillStyle = gr; g.fillRect(r.x, r.y + r.h * 0.7, r.w, r.h * 0.3);
           g.fillStyle = LOOK.mix(col, '#4a3a2a', 0.45); g.fillRect(r.x, r.y + r.h - 3.5, r.w, 0.8); g.fillRect(r.x + 1.2, r.y, 0.8, r.h); g.fillRect(r.x + r.w - 2, r.y, 0.8, r.h);
@@ -2255,16 +2275,16 @@ LOOK.parts.persona = (THREE, LOOK) => {
             suave(r, 4, 'screen', 0.16, k => { k.fillStyle = cL; k.beginPath(); k.ellipse(r.x + r.w * 0.45, r.y + r.h * 0.5, r.w * 0.24, r.h * 0.2, 0, 0, 7); k.fill(); });
           }
         }
-        // ---- 7. polvo y capa
+        // ---- 7. dust and hair layer
         const conP = look.hairStyle && estilos[look.hairStyle], esPanuelo = look.hairStyle === 'panuelo', capa = esPanuelo ? LOOK.sobrio(look.panuelo || '#6f5f44') : pelo;
         if (conP) {
           const est2 = estilos[look.hairStyle], vCapa = LOOK.hsv(capa)[2], hCapa = LOOK.hsv(capa), calido = hCapa[1] > 0.3 && (hCapa[0] < 0.11 || hCapa[0] > 0.95), claro = vCapa > 0.5 ? LOOK.mix(capa, '#f3f0ea', 0.4) : LOOK.mix(capa, calido ? '#e2b77a' : '#c9b08a', calido ? 0.3 : 0.26), oscu = vCapa > 0.5 ? LOOK.mix(capa, '#2a2622', 0.5) : LOOK.mix(capa, '#080605', 0.42);
-          // Cuero cabelludo: el capa también está pintado, con borde suave, para que el casquete no deje hueco ni corte
-          // Borde blando: una mancha difuminada, el color lleno un poco más arriba y pelos finos que salen del borde en la dirección del peinado
+          // Scalp: the hair layer is painted too, with a soft edge, so the cap leaves no gap or cut
+          // Soft edge: a blurred patch, the full colour a little higher, and fine hairs that leave the edge in the direction of the hairstyle
           const conRaya = est2.raya !== undefined ? est2.raya : look.hairStyle !== 'corto';
           const relleno2 = (k2, dhF) => { const yy = t => CY(est2.hl(abs(t)) + dhF(abs(t))); k2.beginPath(); k2.moveTo(R.cara.x - 3, yy(180)); for (let t = -180; t <= 180; t += 2) k2.lineTo(CX(t), yy(t)); k2.lineTo(R.cara.x + R.cara.w + 3, yy(180)); k2.lineTo(R.cara.x + R.cara.w + 3, R.cara.y - 3); k2.lineTo(R.cara.x - 3, R.cara.y - 3); k2.closePath(); k2.fill(); };
           suave(R.cara, 4, 'multiply', 0.15, k2 => { k2.fillStyle = pielSom; relleno2(k2, () => -0.022); });
-          if (!conRaya) suave(R.cara, 4, 'source-over', 0.3, k2 => { k2.fillStyle = capa; relleno2(k2, a => -0.012 - 0.04 * sm(50, 95, a)); });   // sienes y nuca, en degradado
+          if (!conRaya) suave(R.cara, 4, 'source-over', 0.3, k2 => { k2.fillStyle = capa; relleno2(k2, a => -0.012 - 0.04 * sm(50, 95, a)); });   // temples and nape, in a gradient
           suave(R.cara, 3, 'source-over', conRaya ? 0.36 : 0.4, k2 => { k2.fillStyle = LOOK.mix(capa, piel, 0.35); relleno2(k2, () => -0.004); });
           g.fillStyle = capa; relleno2(g, () => 0.008);
           g.save(); g.beginPath(); g.rect(R.cara.x, R.cara.y, R.cara.w, R.cara.h); g.clip(); g.lineCap = 'round';
@@ -2280,14 +2300,14 @@ LOOK.parts.persona = (THREE, LOOK) => {
             const r = R.casco, oc = LOOK.mix(capa, '#1c130c', 0.5); trama(r, 'lino', 0.45);
             suave(r, 2.5, 'multiply', 0.5, k2 => { for (let i = 0; i < 9; i++) { const u = r.x + r.w * (0.04 + i * 0.115); curvaT(k2, [[u, r.y + r.h * 0.2], [u + (rn() - 0.5) * 8, r.y + r.h * 0.55], [lerp(u, r.x + r.w * (u < r.x + r.w * 0.5 ? 0.04 : 0.96), 0.5), r.y + r.h]], 2.2, oc); } });
             g.fillStyle = LOOK.mix(capa, '#1c130c', 0.35); g.fillRect(r.x, r.y + r.h - 3, r.w, 3);
-          } else if (conRaya) {   // el casquete se pinta siguiendo el peinado: de la raya hacia atrás, no desde la coronilla
+          } else if (conRaya) {   // the cap is painted following the hairstyle: from the parting backward, not from the crown
             const r = R.casco, UU = t => r.x + r.w * (t + 180) / 360, VV = v => r.y + r.h * v; g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.lineCap = 'round';
             const volumen = (k2, c0, n0, w0) => { for (const sg of [1, -1]) for (let i = 0; i < n0; i++) { const v0 = (i + 0.5 + rn() * 0.5) / n0, fin = lerp(172, 92, v0); curvaT(k2, [[UU(sg * 1.5), VV(v0)], [UU(sg * fin * 0.42), VV(v0 * 0.72 + 0.1)], [UU(sg * fin), VV(min(1, v0 * 0.25 + 0.72))]], w0, c0); } };
             suave(r, 4, 'multiply', 0.09, k2 => volumen(k2, oscu, 7, 3.2)); suave(r, 4, 'screen', 0.06, k2 => volumen(k2, claro, 5, 3));
             for (const sg of [1, -1]) for (let i = 0; i < 700; i++) { const v0 = pow(rn(), 0.8), fin = lerp(172, 92, v0) * (0.9 + rn() * 0.12), cl = rn() < 0.4; g.strokeStyle = cl ? claro : oscu; g.globalAlpha = (cl ? 0.09 : 0.13) * (0.4 + rn() * 0.6); g.lineWidth = 0.22 + rn() * 0.34; g.beginPath(); g.moveTo(UU(sg * (0.5 + rn() * 3)), VV(v0)); g.quadraticCurveTo(UU(sg * fin * 0.42), VV(v0 * 0.72 + 0.1), UU(sg * fin), VV(min(1, v0 * 0.25 + 0.72 + rn() * 0.12))); g.stroke(); }
             g.restore(); g.globalAlpha = 1;
           } else hebras(R.casco, 420, 0.12, 0.3, 0.18);
-          // Sombra en el borde y brillo mate en la parte alta
+          // Shadow at the edge and a matt sheen on the top
           { const r = R.casco, gg = g.createLinearGradient(0, r.y, 0, r.y + r.h); gg.addColorStop(0, 'rgba(0,0,0,0.1)'); gg.addColorStop(0.3, 'rgba(255,240,215,0.1)'); gg.addColorStop(0.55, 'rgba(255,240,215,0.04)'); gg.addColorStop(1, 'rgba(0,0,0,0.06)'); g.fillStyle = gg; g.fillRect(r.x, r.y, r.w, r.h); }
           if (look.hairStyle !== 'corto' && !esPanuelo) { const r = R.casco; g.strokeStyle = LOOK.mix(piel, capa, 0.86); g.lineWidth = 0.4; g.beginPath(); g.moveTo(r.x + r.w / 2, r.y + r.h * 0.4); g.lineTo(r.x + r.w / 2, r.y + r.h); g.stroke(); }
           relleno(R.mechon, capa, 2); hebras(R.mechon, 500, 0, 0.17, 0.09);
@@ -2295,7 +2315,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
           if (look.hairStyle === 'trenza') {
             const r = R.trenza; relleno(r, capa, 2); g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
             const paso = r.h * 0.94 / 13, U = u => r.x + r.w * u; g.lineCap = 'round'; g.fillStyle = oscu; g.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
-            // Cada vuelta es un ramal ancho en diagonal que tapa al anterior: oscuro abajo, color del pelo y unas hebras claras encima
+            // Each turn is a wide diagonal strand that covers the one before: dark underneath, the hair's colour and a few light
+            // strands on top
             for (let i = -1; i < 15; i++) for (const u0 of [0.25, 0.75]) { const y = r.y + i * paso, sg = i % 2 ? 1 : -1, tray = dx => [[U(u0 - sg * 0.22 + dx), y - paso * 0.1], [U(u0 + sg * 0.02 + dx), y + paso * 0.32], [U(u0 + sg * 0.21 + dx), y + paso * 1.05]];
               const ramal = (dx, c0, al, w0) => { const q = tray(dx); g.strokeStyle = c0; g.globalAlpha = al; g.lineWidth = w0; g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.quadraticCurveTo(q[1][0], q[1][1], q[2][0], q[2][1]); g.stroke(); };
               ramal(0, oscu, 1, 9.2); ramal(0, capa, 1, 7.9); for (const [dx, cc, al, w] of [[-0.09, claro, 0.2, 0.8], [-0.05, oscu, 0.26, 0.7], [-0.015, claro, 0.3, 0.9], [0.03, oscu, 0.24, 0.7], [0.07, claro, 0.22, 0.8], [0.11, oscu, 0.3, 0.8]]) ramal(dx, cc, al, w); }
@@ -2312,7 +2333,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
           if (paja) { for (let y = r.y; y < r.y + r.h; y += 3.4) { g.fillStyle = rn() < 0.5 ? oc : lz; g.globalAlpha = 0.16 + rn() * 0.16; g.fillRect(r.x, y, r.w, 1.1); } g.globalAlpha = 1; g.fillStyle = LOOK.mix(base, '#3a2c20', 0.72); g.fillRect(r.x, r.y + r.h * 0.56, r.w, r.h * 0.11); const gg = g.createLinearGradient(0, r.y, 0, r.y + r.h * 0.34); gg.addColorStop(0, 'rgba(40,28,16,0.34)'); gg.addColorStop(1, 'rgba(40,28,16,0.06)'); g.fillStyle = gg; g.fillRect(r.x, r.y, r.w, r.h * 0.34); }
           else { g.fillStyle = LOOK.mix(base, '#000000', 0.3); g.fillRect(r.x, r.y, r.w, r.h * 0.22); }
         }
-        // Costuras: se copia el borde de cada bloque hacia fuera, para que el mipmap no traiga otro color a la costura
+        // Seams: each block's edge is copied outward, so the mipmap does not bring another colour into the seam
         g.setTransform(1, 0, 0, 1, 0, 0);
         const lienzo = g.canvas, mg = ceil(2 * s);
         for (const k of ['tronco', 'brazo', 'pierna', 'falda', 'casco', 'casco2', 'mano', 'pie', 'trenza', 'mechon', 'delantal', 'cuello', 'cinto', 'oreja', 'dedo'].concat(abrigo ? ['solapa'] : [], zamarra || (tiene('botas') && tiene('botas').forro) ? ['vellon'] : [])) {
@@ -2348,7 +2369,8 @@ LOOK.parts.persona = (THREE, LOOK) => {
   }
   function hexRgb(h) { const n = parseInt(String(h).replace('#', ''), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
 
-  // Objetos sencillos, cada uno una llamada: cesta (el origen es el asa), azada (el origen es el suelo), cubo (el origen es el asa)
+  // Simple objects, each one a call: basket (the origin is the handle), hoe (the origin is the ground), bucket (the origin is the
+  // handle)
   const cacheMimbre = {};
   function prop(tipo) {
     const T = THREE, cil = (r0, r1, h, n, col, y = 0) => { const c = new T.CylinderGeometry(r1, r0, h, n, 1, false); c.translate(0, y + h / 2, 0); return LOOK.tint(c, col); };
@@ -2370,7 +2392,7 @@ LOOK.parts.persona = (THREE, LOOK) => {
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = tipo;
     return mesh;
   }
-  // Coloca un objeto en la persona ya posada, en el sitio de un hueso, sin girar con él: para las fotos fijas de esta prueba
+  // Places an object on the person already posed, at a bone's spot, without turning with it: for this test's still pictures
   function sujeta(p, obj, hueso, off = [0, 0, 0]) {
     p.root.updateMatrixWorld(true);
     const v = new THREE.Vector3(off[0], off[1], off[2]); p.bones[hueso].localToWorld(v); p.root.worldToLocal(v);
