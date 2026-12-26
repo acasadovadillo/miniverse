@@ -14,7 +14,7 @@ export const roll = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 // What each thing gives: on mining (if it drops this), on killing and, for each one, on taking it out of the furnace or
 // the still
 export const XP_ORE = { carbon: [0, 2], amatista: [3, 7], esmeralda: [3, 7], rubi: [3, 7], diamante: [3, 7] };
-export const XP_MOB = { limo: [1, 2], murcielago: [1, 2], esqueleto: [5, 5] };
+export const XP_MOB = { zombie: [3, 5], murcielago: [1, 2], esqueleto: [5, 5] };
 
 export class Experience {
   constructor(game) {

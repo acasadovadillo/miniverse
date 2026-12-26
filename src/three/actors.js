@@ -1,5 +1,5 @@
 // Everything that moves: the player, Nilo, the neighbours and the merchants (people with their "look"), the
-// ranch animals (hens, cows and sheep), the cave monsters (slimes, bats and
+// ranch animals (hens, cows and sheep), the cave monsters (zombies, bats and
 // skeletons), the horse and the boat. Each game entity has its model, which is made when it is first
 // seen and removed when it is gone. They face where they go, walk and breathe; the player holds
 // the chosen tool in the hand and swings it when hitting. The other players (live) are like them,
@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { reflective } from './reflect3d.js';
 import { poseDur, LYING, lowLie, LIE_LEN, KID_REF } from '../posemotion.js';
 import { Ragdoll } from './ragdoll.js';
+import { creature, animate, loadMonsters, release as releaseMonster, Fallen } from './monsters3d.js';
 import { armIK, bendTrunk, legIK, ankleIn, pelvisPoint } from './ik.js';
 import { twoHanded, toolHands } from './toolpose3d.js';
 import { RISE_S } from '../down.js';
@@ -32,7 +33,8 @@ import { mhOfLook } from './mh/folk.js';
 import { Settings, GFX } from '../settings.js';
 import { armband } from './law3d.js';
 import { IDLE, PLAIN, idleBones, idleFace } from './idle.js';
-import { apagada } from '../opciones.js';
+import { apagada, opcion } from '../opciones.js';
+import { isMobile } from '../mobile.js';
 import { smoothstep } from '../util.js';
 import { STRIKES } from '../strikes.js';
 import { vaultU, vaultW, vaultZ, vaultHandW, VAULT } from '../speedvault.js';
@@ -204,6 +206,7 @@ const COMPASS = 'compass_north', COMPASS_ON = !apagada('mapapapel');
 const BONE_DT = [0, 1 / 30, 1 / 15, Infinity];   // how often the bones are posed at each level (3: out of view)
 const LOD_PX = [60, 72];                   // far below 60 px; near again above 72
 const LOD_GAP = 0.6;                       // seconds, at least, between two changes of detail of the same person
+const LOW_ART = opcion('q') === 'low' || isMobile();   // (the creatures' picture at half its size)
 // ?personas=0 (or =todas): all at full (no sleeping ones, no LOD1, animated every frame), to compare (opciones.js)
 const ALL = apagada('personas');
 // A material's copy, with its shader patch (clone() does not copy it: the realistic people carry one for the skin and hair)
@@ -298,11 +301,22 @@ function fpBones(sk) {
   return f;
 }
 
+// An arm already at its place (armPass's request r), moved on so the palm is there and not the wrist: a hand round a rim (r.grip 0..1)
+const PT = { p: new THREE.Vector3(), q: new THREE.Vector3() };
+function palmTo(P, i, r) {
+  const H = i ? P.r?.bones?.handL : P.r?.bones?.handR;
+  if (!H) return;
+  H.updateWorldMatrix(true, false);
+  const miss = H.localToWorld(PT.p.copy(PALM)).sub(r.at).multiplyScalar(r.grip);
+  armIK(P, i, PT.q.copy(r.at).sub(miss), r.pole || null, r.w ?? 1);
+}
+
 export class Actors {
   constructor(view) {
     this.view = view;
     this.group = new THREE.Group();
     view.scene.add(this.group);
+    this.dead3 = new Fallen(this.group); this.fallScene = null;   // (the night's creatures lying where they were killed: monsters3d.js)
     this.models = new Map();      // entity → { obj, kind, prev, … }
     this.lights = [];
     this.player = null;
@@ -395,7 +409,10 @@ export class Actors {
         if (m) this.place(m, e, scene, dt, t, p, game);
       }
     }
+    if (this.fallScene !== scene) { this.dead3.clear(); this.fallScene = null; }   // (another place: none of its dead here)
     for (const [e, m] of this.models) if (!seen.has(e)) this.drop(e, m);
+    this.fallScene = scene;
+    if (this.dead3.list.length) this.dead3.step(dt);
     setUploader(this.view.renderer);
     buildNext(this.mhWait, covered()); this.mhWait = [];   // (also the shapes asked for beforehand or for a new look: ingame.js runJobs)
     if (this.rushing > 0) this.rushing--;
@@ -439,11 +456,20 @@ export class Actors {
     this.lights.push(H);
   }
 
+  // How far a creature is from the nearest person it could go for (you and the other players): its arms come up (monsters3d.js)
+  preyNear(e, scene, game) {
+    const p = this.me; let d = p && !(p.gm === 3) ? Math.hypot((scene.kind === 'world' ? nearX(e.x, p.x) : e.x) - p.x, e.y - p.y) : 99;
+    if (game?.live?.joined) for (const q of game.live.peers.values()) { const o = q.entity; if (o && q.sc === (scene.kind === 'world' ? 'world' : q.sc) && !q.server) d = Math.min(d, Math.hypot(nearX(o.x, e.x) - e.x, o.y - e.y)); }
+    return d;
+  }
+
   // Removing a model: out of the scene, and it lets go of what is its own. A person's mesh and canvas belong to all
   // of its look (release, in persona.js); its own materials (the player's, the spectator's, the name) and the
   // boat are freed. Tools are not: their geometries are shared (SHAPES)
   drop(e, m) {
     this.group.remove(m.root); this.models.delete(e);
+    // (a creature gone while hurt, killed, or burnt by the sun: it falls where it was; monsters3d.js)
+    if (m.kind === 'monster') { if (!((e.hurt > 0 || e.burnt) && this.fallScene && this.dead3.fall(m.root, e.burnt || !this.me ? null : [nearX(e.from?.[0] ?? this.me.x, m.root.position.x), e.from?.[1] ?? this.me.y], (gx, gz) => this.view.groundY(this.fallScene, gx, gz), (gx, gz) => this.fallScene.collidersNear?.(gx, gz)))) releaseMonster(m.root); return; }
     if (m === this.player) this.player = null;
     try {
       m.person?.dispose?.(); m.release?.();
@@ -786,7 +812,7 @@ export class Actors {
       const look = lookOf(e);   // (a legend's coat: animals.js)
       return { kind: 'animal', root: animalModel(e.type, e.breed, e.bags, fill, e.type === 'caballo' && !!e.shod, e.type === 'caballo' ? raceKey(e) : '', look), key: animalKey(e, fill), aShod: e.type === 'caballo' && !!e.shod, aRace: e.type === 'caballo' ? raceKey(e) : '', aType: e.type, aBreed: e.breed || '', aBags: e.bags ? 1 + fill : 0, aLook: look, prev: null, speed: 0, phase: Math.random() * 6 };
     }
-    if (MONSTERS[e.type]) return { kind: 'monster', root: monsterModel(e.type), prev: null, speed: 0, phase: Math.random() * 6 };
+    if (MONSTERS[e.type]) { loadMonsters(LOW_ART); return { kind: 'monster', root: creature(e.type, e.id ?? Math.floor(e.x * 13 + e.y * 7)), prev: null, speed: 0, phase: Math.random() * 6 }; }
     return null;
   }
 
@@ -1019,7 +1045,7 @@ export class Actors {
         if (bag && m === this.player) bag.traverse(o => { if (o.isMesh) ownMesh(o, m, true); });
         if (bag && m.ghosted) { m.ghosted = false; this.ghost(m, true); }   // (as a spectator, half transparent too)
         // (in the tub, the backpack and the tools on the body are left aside: hidden while the bath lasts)
-        if (P.bag) P.bag.visible = !bath;
+        if (P.bag) P.bag.visible = !bath && !(e.pose?.vehicle || e.vseat);   // (in a vehicle's seat it is taken off: it would go through the backrest, and its straps before the driver's eyes)
         if (bath !== !!m.kitBath) { m.kitBath = bath; m.kitNear = undefined; }
         this.kit(m, e, P, pz, lying);
         this.carried(m, e, P, scene);
@@ -1054,10 +1080,9 @@ export class Actors {
       m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);   // (hurt: it blinks)
     } else if (m.kind === 'monster') {
       if (yaw !== null && (e.dir?.[0] || e.dir?.[1])) turnTo(m.root, yaw, dt);
-      animateMonster(m, e, dt, t);
+      m.phase += dt * (2.5 + m.speed * 5.5);
+      animate(m.root, m.phase, m.speed, e, dt, t, this.preyNear(e, scene, game), Math.hypot(x - this.view.camera.position.x, z - this.view.camera.position.z));
       if (MONSTERS[e.type].fly) y += 1.1 + Math.sin(t * 6 + x) * 0.15;
-      // Hurt: it blinks
-      m.root.visible = !(e.hurt > 0 && Math.floor(e.hurt * 20) % 2);
     }
     if (m.kind === 'person' && m.ikDrop) y += m.ikDrop;   // (the hips down to the lower foot: footIK)
     m.root.position.set(x, y, z);
@@ -1088,7 +1113,7 @@ export class Actors {
     if (ik.due && HUGS.has(e.emote?.k) && e.emote.to) this.embrace(m, e, P, q);
     if (ik.due && (ik.look || ik.pedal)) { if (P.head) P.head.rotation.y += ik.look * 0.65; if (P.torso) P.torso.rotation.y += ik.look * 0.35; const F = P.r?.bones?.footR; if (F) F.rotation.x += ik.pedal; }
     ik.look = ik.pedal = 0;
-    if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) armIK(P, i, r.at, r.pole || null, r.w ?? 1); }
+    if (ik.due && q) for (let i = 0; i < 2; i++) { const r = q[i]; if (r?.at && !(e.mount && i !== P.toolArm)) { armIK(P, i, r.at, r.pole || null, r.w ?? 1); if (r.grip > 0) palmTo(P, i, r); } }
     if (ik.due && e.climb && m.climbHand > 0) climbHands(P, e.climb, m.climbHand);
     if (gun) { this.gunHands(m, P); this.gunPlace(m); }
     else if (ik.due && m.twoW > 0 && m.two && this.bothFree(m, e)) m.twoPlaced = toolHands(m, P, m.two);
@@ -1917,7 +1942,7 @@ export class Actors {
   poseBones(m, e, P, pz, lying, dt, game) {
     m.emTy = 0; m.emHy = 0;   // (a gesture's trunk and head turns, this pose: emote)
     P.say = e.emote?.k === 'talk' || (e.emote?.k === 'bite' && Math.sin(e.emote.t / EMOTES.bite.dur * Math.PI * 2.2) > 0.6);   // (a MakeHuman body moves its mouth: three/mh/ingame.js; biting, at the mouth)
-    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) || m.gunPlaced || m.twoW > 0.3 ? 1 : 0;   // (the hands closed in the guard and its blows, and round a gun held in both: three/mh/ingame.js fistMorph)
+    P.fist = m.guardK > 0.3 || FIST.has(e.emote?.k) || m.gunPlaced || m.twoW > 0.3 ? 1 : ((e.pose?.vehicle || e.vseat) && m.ik?.grip) || 0;   // (the hands closed in the guard and its blows, round a gun held in both, and on the steering wheel, carpose3d.js: three/mh/ingame.js fistMorph)
     // (on foot, with weight: the user, 2026-12-01. How fast the body turns, to step round turning on the spot and to lean into
     // a turn; how fast the speed changes, to lean forward starting off and back stopping)
     const afoot = !pz && !lying && !e.mount && !e.boat && !e.aboard && !(m.swimK > 0.5) && !e.down && !e.pushing && !m.rag;
@@ -3031,62 +3056,6 @@ function turnTo(o, yaw, dt) {
   let d = yaw - o.rotation.y;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   o.rotation.y += d * Math.min(1, dt * 10);
-}
-
-// ---------- monstruos ----------
-function monsterModel(type) {
-  const root = new THREE.Group(), body = new THREE.Group();
-  root.add(body);
-  if (type === 'limo') {
-    const goo = new THREE.MeshStandardMaterial({ color: '#6ad04a', roughness: 0.2, metalness: 0, transparent: true, opacity: 0.85, emissive: '#1a5010', emissiveIntensity: 0.4 });
-    mesh(G.ball, goo, { p: [0, 0.25, 0], s: [0.36, 0.28, 0.36] }, body);
-    mesh(G.ball, M('#3a8a2a'), { p: [0, 0.18, 0], s: [0.2, 0.15, 0.2] }, body);
-    for (const s of [-1, 1]) { mesh(G.ball, M('#ffffff'), { p: [s * 0.11, 0.33, 0.27], s: 0.06 }, body); mesh(G.ball, M('#141414'), { p: [s * 0.11, 0.33, 0.32], s: 0.03 }, body); }
-  } else if (type === 'murcielago') {
-    const fur = M('#4a3a5a'), wing = new THREE.MeshStandardMaterial({ color: '#2e2438', roughness: 0.8, side: THREE.DoubleSide });
-    mesh(G.ball, fur, { p: [0, 0, 0], s: [0.13, 0.15, 0.13] }, body);
-    for (const s of [-1, 1]) { mesh(G.cone, fur, { p: [s * 0.07, 0.16, 0.02], s: [0.04, 0.1, 0.04] }, body); mesh(G.ball, M('#ff4a3a', { emissive: '#ff2010', emissiveIntensity: 0.8 }), { p: [s * 0.05, 0.04, 0.11], s: 0.025 }, body); }
-    const wings = [-1, 1].map(s => {
-      const g = new THREE.Group(); g.position.set(s * 0.1, 0.02, 0); body.add(g);
-      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0.45, 0.12); shape.lineTo(0.38, -0.05); shape.lineTo(0.28, 0.02); shape.lineTo(0.2, -0.1); shape.lineTo(0.1, 0); shape.lineTo(0, -0.08);
-      const w = new THREE.Mesh(new THREE.ShapeGeometry(shape), wing); w.scale.x = s; w.rotation.x = -Math.PI / 2; w.castShadow = true; g.add(w);
-      return g;
-    });
-    root.userData.wings = wings;
-  } else {   // skeleton
-    const bone = M('#e8e2d0'), dark = M('#2a2420');
-    mesh(G.ball, bone, { p: [0, 1.0, 0], s: [0.2, 0.22, 0.2] }, body);
-    for (const s of [-1, 1]) mesh(G.ball, dark, { p: [s * 0.07, 1.02, 0.16], s: 0.045 }, body);
-    mesh(G.cyl, bone, { p: [0, 0.68, 0], s: [0.03, 0.4, 0.03] }, body);
-    for (let i = 0; i < 4; i++) mesh(G.cyl, bone, { p: [0, 0.8 - i * 0.08, 0.02], s: [0.13 - i * 0.012, 0.025, 0.08], r: [0, 0, 0] }, body);
-    mesh(G.ball, bone, { p: [0, 0.46, 0], s: [0.13, 0.06, 0.09] }, body);
-    const legs = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.08, 0.46, 0); mesh(G.cyl, bone, { p: [0, -0.22, 0], s: [0.025, 0.44, 0.025] }, g); body.add(g); return g; });
-    const arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.17, 0.86, 0); mesh(G.cyl, bone, { p: [0, -0.2, 0], s: [0.02, 0.4, 0.02] }, g); body.add(g); return g; });
-    root.userData.limbs = { legs, arms };
-  }
-  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  root.userData.body = body;
-  return root;
-}
-function animateMonster(m, e, dt, t) {
-  const u = m.root.userData;
-  m.phase += dt * (4 + m.speed * 5);
-  // (a job's guard asleep, missions/strongbox.js: the slime flattened and breathing slowly, the skeleton sitting slumped on
-  // the ground; k eases into it and out of it)
-  const k = u.sleepK = (u.sleepK || 0) + ((e.sleep ? 1 : 0) - (u.sleepK || 0)) * Math.min(1, dt * 2.5);
-  if (k > 0.02 && e.type !== 'murcielago') {
-    const b = Math.sin(t * 1.3 + m.phase * 0.01) * 0.025;
-    if (e.type === 'limo') { u.body.scale.set(1 + 0.2 * k, 1 - 0.36 * k + b, 1 + 0.2 * k); u.body.position.y = 0; }
-    else {
-      u.body.position.y = -0.43 * k; u.body.rotation.x = 0.32 * k + b;
-      for (const L of u.limbs.legs) L.rotation.x = -1.45 * k;
-      u.limbs.arms[0].rotation.x = u.limbs.arms[1].rotation.x = -0.35 * k; u.limbs.arms[0].rotation.z = 0.15 * k; u.limbs.arms[1].rotation.z = -0.15 * k;
-    }
-    if (k > 0.5) return;
-  } else if (u.sleepK !== undefined && e.type === 'esqueleto') { u.body.position.y = 0; u.body.rotation.x = 0; u.limbs.arms[0].rotation.z = u.limbs.arms[1].rotation.z = 0; }
-  if (e.type === 'limo') { const s = Math.sin(m.phase * 1.5); u.body.scale.set(1 + s * 0.08, 1 - s * 0.12, 1 + s * 0.08); u.body.position.y = Math.max(0, s) * 0.12 * Math.min(1, m.speed); }
-  else if (e.type === 'murcielago') { const f = Math.sin(t * 22 + m.phase) * 0.9; u.wings[0].rotation.z = f; u.wings[1].rotation.z = -f; }
-  else { const k = Math.min(1, m.speed), s = Math.sin(m.phase) * 0.7 * k; u.limbs.legs[0].rotation.x = s; u.limbs.legs[1].rotation.x = -s; u.limbs.arms[0].rotation.x = -s - 0.3; u.limbs.arms[1].rotation.x = s - 0.3; }
 }
 
 // ---------- horse and boat ----------

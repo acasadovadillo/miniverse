@@ -1,6 +1,6 @@
 // ROADMAP FASE 3 "Que se rompan según material": desgaste (?desgaste=0: every use takes one use off, whatever is hit, as before).
 // - A tool or a weapon wears by what it works: a pickaxe on rock or ore more than an axe on a bush, an axe more on oak than
-//   on pine, a sword more on a skeleton's bones than on a slime. Gold is soft: on hard things it wears faster than iron.
+//   on pine, a sword more on a skeleton's bones than on a zombie. Gold is soft: on hard things it wears faster than iron.
 //   uses(id, mat) says how many uses one blow takes (0, 1, 2…): the fraction by chance, so dur stays a whole number and
 //   saves, the anvil and the bars read it as before (gather.js wearOut).
 // - Fragile things carried (eggs, glass jars and bottles, potions, jam jars, garden glass) may break in a hard fall
@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 // How hard each material is on an edge (1: one use a blow, as before)
 export const MAT_WEAR = {
   soil: 0.8, sand: 0.6, grass: 0.5, brush: 0.5, twig: 0.6, pulp: 0.6, fibrous: 0.9, softwood: 1, hardwood: 1.25,
-  stone: 1.3, ore: 1.5, gem: 1.8, slime: 0.5, soft: 0.6, flesh: 0.8, hide: 1, bone: 1.3,
+  stone: 1.3, ore: 1.5, gem: 1.8, soft: 0.6, flesh: 0.8, hide: 1, bone: 1.3,
 };
 const HARD = 1.2;   // from here on a material is hard: gold and edges meant for soft work suffer more
 // What each harvested thing is made of (items.js HARVEST)
@@ -24,7 +24,7 @@ const KIND_MAT = {
   veta_diamante: 'gem',
 };
 // Creatures (combat.js MONSTERS, hunt.js PREY): what a blade meets
-const BODY_MAT = { limo: 'slime', murcielago: 'soft', esqueleto: 'bone', gallina: 'soft', pato: 'soft', cisne: 'soft', jabali: 'hide', vaca: 'hide' };
+const BODY_MAT = { zombie: 'flesh', murcielago: 'soft', esqueleto: 'bone', gallina: 'soft', pato: 'soft', cisne: 'soft', jabali: 'hide', vaca: 'hide' };
 // Tools whose edge is not for stone (an axe, a scythe, a hoe or a knife on rock: chipped)
 const SOFT_EDGE = new Set(['guadana', 'azada', 'hacha']);
 const STONY = new Set(['stone', 'ore', 'gem']);

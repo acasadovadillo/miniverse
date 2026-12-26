@@ -42,7 +42,8 @@ const CH_ZOOM = [0.72, 1, 1.45], CH_UP = [0.85, 1, 1.25];   // (near, mid, far: 
 const DOOR_OPEN_S = 0.45, DOOR_SHUT_S = 0.28;   // s: a door (the tailgate, the bonnet) opening, shutting
 const SLAM_HEAR = 30;                          // m: a door's slam heard within this, fainter with the distance
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
-const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion();
+const E = new THREE.Euler(), Q = new THREE.Quaternion(), QV = new THREE.Quaternion(), EYE_A = new THREE.Vector3(), EYE_B = new THREE.Vector3();
+const SEAT_LOOK = -1.25;   // (seated, how far down the eyes look: to the lap)
 const dirOf = (yaw, pitch, out) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 const bayModel = id => { if (id) return loadModel(id); const g = new THREE.Group(); g.userData.noDent = true; return g; };   // (the big things in a bay, and their group, never dented: ../carbox.js draw)
 
@@ -136,6 +137,22 @@ export class VehiclesView {
     if (!this.rise && this.riseV < 0) this.riseV = 0;
   }
 
+  // Where the eyes of whoever is seated are, over (dy) and ahead (dz) of the seat's own (e), in the vehicle's frame: at the height of
+  // this body's head, in front of its face, and going forward and a little down as it looks down (bend, rad), as a head does on
+  // its neck: so the view falls on the chest, the lap and the hands on the wheel from outside the body, never from inside its neck.
+  // The head is taken from the hips, both as drawn in the last frame: how fast the vehicle goes does not matter
+  eyesOf(S, seat, e, bend, dt) {
+    const B = this.view.actors.player?.person?.r?.bones, D = (this.eyeD ||= { y: 0, z: 0, on: null });
+    let y = 0, z = 0;
+    if (B?.head && B.body && S.seats?.[seat]) {
+      B.body.getWorldPosition(EYE_A); B.head.getWorldPosition(EYE_B).sub(EYE_A).applyQuaternion(QV.copy(this.eyeQ || QV.identity()).invert());
+      y = Math.max(-0.14, Math.min(0.10, S.seats[seat][1] + EYE_B.y + 0.055 - e[1])); z = Math.max(-0.05, Math.min(0.14, S.seats[seat][2] + EYE_B.z + 0.115 - e[2]));
+    }
+    const k = D.on === this.seatOf ? 1 - Math.exp(-dt * 4) : 1;
+    D.on = this.seatOf; D.y += (y - D.y) * k; D.z += (z - D.z) * k;
+    return [D.y - 0.05 * (1 - Math.cos(bend)), D.z + 0.17 * Math.sin(bend)];
+  }
+
   // ---------- the cameras (engine.js updateCamera, seated) ----------
   camera(game, scene, c, dt, ease, P) {
     const v = this.view, cam = v.camera, p = game.player, k = game.vehicles.find(game.vehicles.seat.id)?.rec.k;
@@ -154,12 +171,13 @@ export class VehiclesView {
     const x = nearX(P.x, p.x);
     if (CAM.first) {
       this.rise = this.riseV = 0;
-      CAM.look = Math.max(LOOK.min, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
+      CAM.look = Math.max(SEAT_LOOK, Math.min(LOOK.max, CAM.look + c.pvel * dt * 1.6));
       // (looking back, the head leans to the middle, between the two front seats: from the seat itself its own back fills the view)
-      const S = specOf(k), e = S.eyes?.[game.vehicles.seat.seat] || S.eye, [ex, ey, eh] = pointOf(P, e[0] * (back ? 0.1 : 1), e[1], e[2] + (back ? 0.12 : 0));
+      const S = specOf(k), e = S.eyes?.[game.vehicles.seat.seat] || S.eye, [dy, dz] = this.eyesOf(S, game.vehicles.seat.seat, e, back ? 0 : Math.max(0, -CAM.look), dt), [ex, ey, eh] = pointOf(P, e[0] * (back ? 0.1 : 1), e[1] + dy, e[2] + (back ? 0.12 : dz));
       cam.position.set(nearX(ex, p.x), eh, ey);
       QV.set(P.q?.x ?? 0, P.q?.y ?? 0, P.q?.z ?? 0, P.q?.w ?? 1);
       if (!P.q) QV.setFromEuler(E.set(P.pitch || 0, P.yaw, P.roll || 0, 'YXZ'));
+      (this.eyeQ ||= new THREE.Quaternion()).copy(QV);   // (how the vehicle was turned in the frame about to be drawn: eyesOf)
       cam.quaternion.copy(QV).multiply(Q.setFromEuler(E.set(CAM.look, Math.PI + off + back, 0, 'YXZ')));
       c.target.set(x, P.h + 0.9, P.y);
       if (cam.fov !== 70 || cam.near !== 0.05) { cam.fov = 70; cam.near = 0.05; cam.updateProjectionMatrix(); }

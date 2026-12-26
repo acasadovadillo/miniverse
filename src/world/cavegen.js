@@ -294,7 +294,7 @@ export function makeCave2(game, site, level) {
     else continue;
     taken.add(at(x, y));
   }
-  // Bats, as before (slimes and skeletons are for mines and temples)
+  // Bats, as before (zombies and skeletons are for mines and temples)
   const dry = sc.freeTiles().filter(([x, y]) => !pool[at(x, y)] && Math.hypot(x - sx, y - sy) > 6);
   for (let k = 0; k < L && dry.length; k++) { const [x, y] = dry[Math.floor(R() * dry.length)]; (sc.spawns ||= []).push(['murcielago', x + 0.5, y + 0.5]); }
   sc.fromBelow ||= sc.entry;
@@ -348,7 +348,7 @@ export function makeMine(game, site, level) {
   const ends = [...stopes, ...cuts.flatMap(c => [[c.x, c.ya], [c.x + 1, c.yb]])].filter(([x, y]) => !grid[at(x, y)] && !taken.has(at(x, y)));
   if (ends.length && ihash(site.id, L, seed + 4) < 0.45) { const q = ends[Math.floor(R() * ends.length)]; sc.items.push({ chest: true, x: q[0] + 0.5, y: q[1] + 0.5, key: 'cofre', tile: q, solid: true, r: 0.35, loot: L }); taken.add(at(...q)); }
   // Creatures, as before by depth
-  const free = sc.freeTiles().filter(([x]) => x > 9), types = ['limo', ...(L >= 2 ? ['murcielago'] : []), ...(L >= 4 ? ['esqueleto'] : [])];
+  const free = sc.freeTiles().filter(([x]) => x > 9), types = ['zombie', ...(L >= 2 ? ['murcielago'] : []), ...(L >= 4 ? ['esqueleto'] : [])];
   for (let i = 0, n = Math.min(12, 2 + L); i < n && free.length; i++) { const [x, y] = free[Math.floor(R() * free.length)]; (sc.spawns ||= []).push([types[Math.floor(R() * types.length)], x + 0.5, y + 0.5]); }
   return dress(sc, {});
 }

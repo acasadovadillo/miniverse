@@ -4468,7 +4468,7 @@ async function soloTests(game) {
   await test('pueblo seguro: de noche ahí no aparecen, no entran ni persiguen', async () => {
     const M = game.mobs, say = () => {}, ok = (x, y) => !w().water(x, y) && !w().collidersNear(x, y).some(c => (c.r !== undefined ? Math.hypot(c.x - x, c.y - y) < c.r + 0.5 : x > c.x0 - 0.5 && x < c.x1 + 0.5 && y > c.y0 - 0.5 && y < c.y1 + 0.5));
     runCommand(game, '/time set 23:00', say);
-    for (let ty = BOUNDS.y0 + 1; ty < BOUNDS.y1 - 1; ty++) for (let tx = BOUNDS.x0 + 1; tx < BOUNDS.x1 - 1; tx++) check(!M.canSpawn(tx, ty), `puede aparecer en ${tx},${ty}`);
+    for (let ty = BOUNDS.y0 + 1; ty < BOUNDS.y1 - 1; ty++) for (let tx = BOUNDS.x0 + 1; tx < BOUNDS.x1 - 1; tx++) check(!M.canSpawn(tx, ty) || !inBounds(tx + 0.5, ty + 0.5), `puede aparecer en ${tx},${ty}`);
     let y = null;
     for (let ty = BOUNDS.y0 + 4; ty < BOUNDS.y1 - 4 && y === null; ty++) { let free = true; for (let x = BOUNDS.x0 - 8; x < BOUNDS.x0 + 3 && free; x++) free = ok(x + 0.5, ty + 0.5); if (free) y = ty + 0.5; }
     check(y !== null, 'no hay una tira libre junto al pueblo');
@@ -4478,16 +4478,34 @@ async function soloTests(game) {
     const X0 = BOUNDS.x0, hp = game.combat.hp;
     // (from inside: it stays outside and does not chase)
     p().x = X0 + 1.5; p().y = y; p().vx = p().vy = 0; await frames(2);
-    const limo = M.summon('limo', X0 - 0.5, y);
+    const limo = M.summon('zombie', X0 - 0.5, y);
     await frames(180);
     check(M.list.includes(limo) && limo.x <= X0, `ha entrado en el pueblo: ${limo.x}, ${limo.y}`);
     // (from outside: it does chase)
     M.remove(limo); p().x = X0 - 2; p().y = y; await frames(2);
-    const otro = M.summon('limo', X0 - 7, y), d0 = Math.hypot(otro.x - p().x, otro.y - p().y);
+    const otro = M.summon('zombie', X0 - 7, y), d0 = Math.hypot(otro.x - p().x, otro.y - p().y);
     await frames(60);
     check(Math.hypot(otro.x - p().x, otro.y - p().y) < d0 - 0.5, 'fuera del pueblo no persigue');
     M.remove(otro); M.clearNear(p().x, p().y, 60); game.combat.hp = hp; game.combat.invuln = 0; game.combat.paint();
     runCommand(game, '/time reset', say);
+  });
+  await test('monsters (english): no slimes; the dead and the skeletons drawn, moving and falling; an old slime comes as a zombie', async () => {
+    const M = game.mobs, A = game.view3d.actors, D = await import('./three/monsters3d.js'), hp = game.combat.hp, X = BOUNDS.x0 - 30, Y = p().y, made = [];
+    runCommand(game, '/time set 23:00', () => {}); await goTo(game, X, Y);
+    try {
+      const x = p().x, y = p().y;
+      for (const [type, d] of [['zombie', 4], ['esqueleto', 5], ['murcielago', 6]]) made.push(M.summon(type, x + d, y));
+      await until(() => D.monstersReady(), 9000, 'the creatures to load');
+      const body = m => { let b = null; A.models.get(m)?.root.traverse(o => { if (o.isSkinnedMesh) b = o; }); return b; };
+      await until(() => made.every(body), 6000, 'a body for each');
+      const leg = body(made[1]).skeleton.bones.find(b => b.name === 'legL'), q = leg.quaternion.clone();
+      await until(() => leg.quaternion.angleTo(q) > 0.05, 8000, 'the skeleton to move its leg');
+      // (an old guest's list still says slime: a zombie now)
+      const list = M.list; M.netList([[901, 'limo', x, y, 0]]); const old = M.list[0]?.type; M.list = list; check(old === 'zombie', `an old slime came as ${old}`);
+      // (killed: it stays lying where it was, out of the list)
+      const n = A.dead3.list.length; M.strike(made[0], 99); check(!M.list.includes(made[0]), 'it did not die');
+      await until(() => A.dead3.list.length === n + 1, 3000, 'it to lie where it fell');
+    } finally { for (const m of made) if (M.list.includes(m)) M.remove(m); M.clearNear(p().x, p().y, 30); game.combat.hp = hp; game.combat.invuln = 0; game.combat.paint(); runCommand(game, '/time reset', () => {}); }
   });
   await test('mapa grande: norte arriba, nombres, leyenda, y el zoom hacia el ratón', async () => {
     await goTo(game, CENTER.x, CENTER.y);
@@ -6912,7 +6930,7 @@ async function soloTests(game) {
         if (sc.shaft) { seen.shaft++; check(L === 1, 'a shaft deeper down'); }
         if (sc.items.some(o => o.chest)) seen.chest++;
         if (down) check(rampAt(down, down.x, down.y) === 0 && sc.floorY(down.x + down.dx * 3, down.y + down.dy * 3) < -1.4, `${where}: the slope does not go down`);
-        check(sc.spawns?.every(([k]) => k === 'murcielago'), `${where}: slimes or skeletons in a natural cave`);
+        check(sc.spawns?.every(([k]) => k === 'murcielago'), `${where}: zombies or skeletons in a natural cave`);
       }
       // (the same twice: every game makes the same cave)
       const a = makeCave2(game, site, 1), b = makeCave2(game, site, 1);
@@ -9038,7 +9056,7 @@ async function soloTests(game) {
       await goTo(game, bed.x + 1.2, bed.y + 1.2);
       // At night: a mob within 8 refuses; without it, rest 100, "well rested", lying, zz, and fed to 14 at least
       runCommand(game, '/time set 23:00', say0);
-      const limo = game.mobs.summon('limo', p().x + 3, p().y);
+      const limo = game.mobs.summon('zombie', p().x + 3, p().y);
       N().rest = 40; check(await N().sleep(bed) === false && spy.out.includes(t('needs.sleep.mobs')) && N().rest === 40, 'a creature nearby does not stop sleeping');
       game.mobs.remove(limo); game.mobs.clearNear(p().x, p().y, 30);
       Cb().hunger = 3;
@@ -13086,9 +13104,9 @@ async function soloTests(game) {
       m.sleep = true; const L = game.live, was = { joined: L.joined, net: L.net }, sent = []; L.joined = true; L.net = { send: o => sent.push(o) }; game.mobs.lastSent = ''; game.mobs.timers.send = 1;
       try { game.mobs.update(0.01); } finally { L.joined = was.joined; L.net = was.net; }
       const row = sent.find(o => o.t === 'mobs')?.m?.find(r => r[0] === m.id); check(row && row[5] === 1, `sent asleep: ${JSON.stringify(row)}`);
-      const keepList = game.mobs.list; game.mobs.netList([[m.id, 'esqueleto', x, y, 0, 1], [999, 'limo', x, y, 0]]); check(game.mobs.list[0].sleep && !game.mobs.list[1].sleep, 'a guest draws it asleep'); game.mobs.list = keepList;
+      const keepList = game.mobs.list; game.mobs.netList([[m.id, 'esqueleto', x, y, 0, 1], [999, 'zombie', x, y, 0]]); check(game.mobs.list[0].sleep && !game.mobs.list[1].sleep, 'a guest draws it asleep'); game.mobs.list = keepList;
       // Perf: 5 guards asleep and two players near
-      for (let i = 1; i < 5; i++) { const q = game.mobs.summon('limo', x + Math.cos(i) * 3, y + Math.sin(i) * 3); Object.assign(q, { guard: 'jl', gi: i, post: [q.x, q.y], sleep: true }); }
+      for (let i = 1; i < 5; i++) { const q = game.mobs.summon('zombie', x + Math.cos(i) * 3, y + Math.sin(i) * 3); Object.assign(q, { guard: 'jl', gi: i, post: [q.x, q.y], sleep: true }); }
       let ms = 0; const ps = [{ conn: 'a', x: x - 10, y, gm: 'survival', e: { x: x - 10, y, gait: 0, crouch: true } }, { conn: 'b', x: x + 11, y, gm: 'survival', e: { x: x + 11, y, gait: 0, crouch: false } }];
       for (let i = 0; i < 600; i++) { game.time += 1 / 60; const t0 = performance.now(); SB.hear(game, j, S, ps, 1 / 60); ms += performance.now() - t0; }
       check(ms / 600 < 0.05, `guards asleep: ${(ms / 600).toFixed(4)} ms a frame`); console.log(`strongbox perf: ${(ms / 600).toFixed(4)} ms a frame with 5 guards asleep and 2 players near`);

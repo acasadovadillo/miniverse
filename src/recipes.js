@@ -196,7 +196,7 @@ export const RECIPES = [
   R('yunque', 'espada_oro', 1, [['lingote_oro', 3], ['rubi', 1]]),
   // Armour: the same as in Minecraft (helmet 5 ingots, chestplate 8, leggings 7, boots 4)
   ...ARMOR_METALS.flatMap(([metal]) => ARMOR_PIECES.map(([piece], i) => R('yunque', `${piece}_${metal}`, 1, [[`lingote_${metal}`, [5, 8, 7, 4][i]]]))),
-  R('cocina', 'pocion', 1, [['baba', 2], ['miel', 1]]),
+  R('cocina', 'pocion', 1, [['chamomile', 2], ['miel', 1]]),
   R('banco', 'barca', 1, [['tablas', 40], ['cuerda', 6]]),
   R('banco', 'wheelbarrow', 1, [['tablas', 10], ['lingote_hierro', 1]]),
   R('banco', 'cart', 1, [['tablas', 12], ['lingote_hierro', 2], ['cuero', 2], ['cuerda', 2]]),   // (the tyres and the axle iron, the harness leather and rope: cart.js)   // (the wheel and its axle are iron, like the waterwheel's: see barrow.js)

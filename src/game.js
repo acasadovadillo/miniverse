@@ -435,7 +435,7 @@ export class Game {
     this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
-    this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, slimes and bats heard near you: src/monstersounds.js)
+    this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, zombies and bats heard near you: src/monstersounds.js)
     this.otherSteps = this.addSystem(new OtherSteps(this));   // (the footsteps of the neighbours and the other players near you: src/othersteps.js; after neighbors, family, travellers, encounters and live)
     this.money = 0;
     this.buffs = {};             // food effects: { rapido: until when, incansable: … }
