@@ -12,6 +12,7 @@ import { t, tList, getLang } from '../i18n.js';
 const $ = id => document.getElementById(id);
 // (our own crow, seen from the side)
 export const CROW = 'M3 13.5 8.2 11c.8-2.600 2.800-4.500 5.600-4.900 1.500-.2 2.800.1 3.800.9l3.900 1-3.500 1.200c-.1 3-1.700 5.700-4.500 7l-.6 3.300h-1.200l.2-2.900c-.5.1-1 .1-1.500.1l-.9 2.800H8.300l.8-3c-2.500-.3-4.400-1.200-6.100-3Z';
+// The window's look: the game cards, the stakes, the seats, the dice and crows, the tiles and the buttons
 const CSS = `
 #s-table .panel { padding: 14px 16px 14px; width: min(400px, calc(100vw - 24px)); box-sizing: border-box; }
 #s-table h2 { margin: 0 0 8px; font-size: 20px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
@@ -36,17 +37,22 @@ const CSS = `
 #tg-body .tg-acts { display: flex; gap: 6px; } #tg-body .tg-acts .btn { flex: 1; width: auto; margin: 0; padding: 8px 10px; font-size: 16px; } #tg-body .tg-acts .btn kbd { margin-left: 7px; font: 500 12px/1 var(--font-ui); opacity: .75; }
 #tg-log { min-height: 19px; font: 500 14px/1.3 var(--font-ui); color: #ffd9a0; }
 `;
+// A new element with its class and text
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+// Which cells of a 3 × 3 grid (1 to 9, row by row) carry a pip, for each number from 0 to 6
 const PIPS = [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
+// A box with n pips laid out on its 3 × 3 grid (a die face, half a tile)
 function pipBox(tag, n, cls) {
   const b = el(tag, cls);
   for (const q of PIPS[n] || []) { const u = el('u'); u.style.gridArea = `${Math.ceil(q / 3)} / ${(q - 1) % 3 + 1}`; b.append(u); }
   return b;
 }
 const svg = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CROW}"/></svg>`;
+// A die showing n (the 1 is the crow); a tile [a, b], lying or standing up
 export function dieEl(n) { const d = pipBox('div', n === 1 ? 0 : n, 'tg-die'); if (n === 1) d.innerHTML = svg(); return d; }
 export function tileEl([a, b], up = false) { const d = el('span', 'tg-tile' + (up ? ' up' : '')); d.append(pipBox('em', a), pipBox('em', b)); return d; }
 
+// Builds the window (game: the Game; wins: windows.js) and returns what main.js calls: listens, key(i), frame() and draw()
 export function initTableUI(game, wins) {
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = CSS;
@@ -54,6 +60,9 @@ export function initTableUI(game, wins) {
   sec.id = 's-table';
   sec.innerHTML = '<div class="panel"><h2><span id="tg-title"></span><span class="tg-pot" id="tg-pot"></span> <button class="sq" id="tg-close">✕</button></h2><div id="tg-body"></div><div id="tg-log"></div></div>';
   const T = game.tables;
+  // shown: what is drawn now (its signature); held: a button is being pressed; pick and stake: the game and the bet chosen;
+  // off: neighbours left out; keys: the number keys' actions; rolled: the roll already animated; shut: the table whose window
+  // you closed (it does not reopen by itself); logT: the line at the bottom
   let shown = '', held = false, pick = 'crows', stake = 0, off = new Set(), keys = [], rolled = null, shut = null, logT = '';
   // (nothing is drawn again under a button being pressed: the click would be lost)
   sec.addEventListener('pointerdown', () => { held = true; }, true);
@@ -62,6 +71,7 @@ export function initTableUI(game, wins) {
   $('tg-close').setAttribute('aria-label', t('common.close'));
   $('tg-close').addEventListener('click', () => { shut = T.mine?.table.key || null; wins.close('s-table'); });
   const body = $('tg-body'), say = (tag, cls, text) => { const e = el(tag, cls, text); body.append(e); return e; };
+  // A button in box (with its number key, if given): it plays a click, does fn and draws again
   function act(box, text, fn, ok = true, key = null) {
     const b = el('button', 'btn', text);
     b.type = 'button'; b.disabled = !ok || T.waiting;
@@ -70,7 +80,8 @@ export function initTableUI(game, wins) {
     box.append(b);
     return b;
   }
-  const me = () => Profile.id || 'me';
+  const me = () => Profile.id || 'me';   // (who you are at the table)
+  // The folding «how to play» of a game (it stays open or closed as you left it)
   function howto(game1) {
     const d = el('details');
     d.append(el('summary', '', t('tg.how')));
@@ -135,6 +146,7 @@ export function initTableUI(game, wins) {
   }
 
   // ---------- a game ----------
+  // Who plays, whose turn it is and how each one is doing (the crows' score bar, or the tiles left)
   function seats(rec) {
     rec.seats.forEach((s, i) => {
       const r = say('div', 'tg-seat' + (rec.ph === 'play' && rec.st.turn === i ? ' turn' : '') + (s.out ? ' out' : ''));
@@ -145,6 +157,7 @@ export function initTableUI(game, wins) {
       else r.append(el('small', '', t('tg.tiles.left', { n })));
     });
   }
+  // The crows game: the three dice (rolling when new), the crows down, the turn's pot and roll or bank
   function crowsTable(rec, mine) {
     const st = rec.st, box = say('div', 'tg-table'), key = `${rec.id}:${rec.n}`, L = st.last, dice = L && (L.k === 'roll' || L.k === 'bust' || L.k === 'murder') ? L.dice || st.dice : null;
     for (let i = 0; i < 3; i++) { const d = dieEl(dice ? dice[i] : 1 + (i + 1) % 6); if (!dice) d.style.opacity = '.25'; else if (rolled !== key) d.classList.add('rolling'); box.append(d); }
@@ -161,6 +174,7 @@ export function initTableUI(game, wins) {
     act(acts, T.waiting ? '…' : st.pot ? t('tg.roll_again') : t('tg.roll'), () => T.move('roll'), legal.includes('roll'), 1);
     act(acts, st.pot ? t('tg.bank_n', { n: st.pot }) : t('tg.bank'), () => T.move('bank'), legal.includes('bank'), 2);
   }
+  // The tiles game: the bridge on the table, the pile, your hand (each tile, where it fits) and draw or pass
   function tilesTable(rec, mine) {
     const st = rec.st, box = say('div', 'tg-bridge');
     st.bridge.forEach((q, i) => { const d = tileEl(q); if (i === 0 || i === st.bridge.length - 1) d.classList.add('end'); box.append(d); });
@@ -184,10 +198,12 @@ export function initTableUI(game, wins) {
     const L = my ? RULES.tiles.legal(st, mine) : [];
     if (L.includes('draw') || L.includes('pass')) { const acts = say('div', 'tg-acts'); if (L.includes('draw')) act(acts, T.waiting ? '…' : t('tg.draw'), () => T.move('draw'), true, 1); if (L.includes('pass')) act(acts, T.waiting ? '…' : t('tg.pass'), () => T.move('pass'), true, L.length > 1 ? 9 : 1); }
   }
+  // How it ended: called off, a draw, you won (what) or who won
   function ending(rec, mine) {
     const R = rec.res || {}, box = say('div', 'tg-table'), win = R.win || [];
     box.append(el('p', '', R.abort ? t('tg.aborted') : R.draw ? t('tg.draw_game') : win.includes(mine) ? (rec.pot ? t('tg.win', { n: rec.pot }) : t('tg.win.fun')) : t('tg.lose', { name: T.nameOf(rec.seats[win[0]] || {}) })));
   }
+  // A game under way (or just over): the title, the pot, the seats and its table
   function play(rec) {
     const mine = rec.seats.findIndex(s => s.who === me() && !s.npc && !s.out);
     $('tg-title').textContent = t(`tg.${rec.game}`);
@@ -198,6 +214,7 @@ export function initTableUI(game, wins) {
     if (rec.ph === 'end') ending(rec, mine);
     howto(rec.game);
   }
+  // The line at the bottom: what the last move was and whose turn it is
   function logLine(rec) {
     const L = rec?.st?.last;
     if (!L || !rec.seats[L.seat]) return '';
@@ -206,6 +223,7 @@ export function initTableUI(game, wins) {
     const line = L.k === 'roll' ? t(L.c ? 'tg.log.roll_crow' : 'tg.log.roll', { name, n: L.n, c: L.c || 0 }) : t(`tg.log.${L.k}`, { name, n: L.n || 0 });
     return line + turn;
   }
+  // Writes the whole page again (keeping where it was scrolled)
   function draw() {
     const m = T.mine;
     if (!m) return;
@@ -218,6 +236,7 @@ export function initTableUI(game, wins) {
     $('tg-log').textContent = logT;
     body.scrollTop = top;
   }
+  // Every 120 ms: opens or closes the window with your seat, and draws again only when what it shows has changed
   function frame() {
     const m = T.mine, open = wins.isOpen('s-table');
     if (!m || !T.on) { if (open) wins.close('s-table'); shut = null; return; }

@@ -1,9 +1,11 @@
 // Utilities: seeded randomness, noise, colour and pixel-by-pixel drawing (without antialiasing).
 
+// Clamping, linear blend and the smooth 0→1 step between a and b (as in GLSL)
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// A new canvas of w × h pixels
 export function mk(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -11,10 +13,12 @@ export function mk(w, h) {
   return c;
 }
 
+// A seeded random generator (a linear congruential one): each call returns a number in [0, 1)
 export function rng(seed) {
   let s = seed >>> 0;
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
+// A picker of random items from an array, with generator r
 export const pickWith = r => arr => arr[Math.floor(r() * arr.length)];
 
 // A number between 0 and 1 that depends only on (x, y, s)
@@ -23,6 +27,7 @@ export function ihash(x, y, s = 0) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// Value noise: ihash at the grid corners, blended with a smooth curve (0 to 1, continuous)
 export function vnoise(x, y, s = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
   const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
@@ -31,6 +36,7 @@ export function vnoise(x, y, s = 0) {
 }
 
 // ---------- color ----------
+// '#rrggbb' → [hue in degrees, saturation 0–1, lightness 0–1]
 export function hexToHsl(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
@@ -43,6 +49,7 @@ export function hexToHsl(hex) {
   }
   return [h, s, l];
 }
+// [hue, saturation, lightness] → '#rrggbb' (out-of-range values are wrapped or clamped)
 export function hsl(h, s, l) {
   h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); l = clamp(l, 0, 1);
   const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
@@ -54,13 +61,16 @@ export function ramp(hex) {
   const [h, s, l] = hexToHsl(hex);
   return { d2: hsl(h - 14, s + 0.06, l - 0.25), d: hsl(h - 8, s + 0.04, l - 0.12), b: hex, l: hsl(h + 6, s - 0.03, l + 0.11), l2: hsl(h + 10, s - 0.06, l + 0.2) };
 }
+// Blends two '#rrggbb' colours channel by channel (t: 0 gives a, 1 gives b)
 export function mixHex(a, b, t) {
   const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
   return '#' + [16, 8, 0].map(sh => Math.round(((A >> sh) & 255) + ((((B >> sh) & 255) - ((A >> sh) & 255)) * t)).toString(16).padStart(2, '0')).join('');
 }
+// '#rrggbb' → [r, g, b] from 0 to 255
 export const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 
 // ---------- drawing ----------
+// Fills a polygon (pts: [[x, y]…]) row by row, so its edges stay crisp pixels without antialiasing
 export function poly(g, pts, color) {
   let minY = Infinity, maxY = -Infinity;
   for (const p of pts) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
@@ -78,6 +88,7 @@ export function poly(g, pts, color) {
     }
   }
 }
+// A one-pixel line (Bresenham), without antialiasing
 export function line(g, x0, y0, x1, y1, color) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
   g.fillStyle = color;
@@ -91,6 +102,7 @@ export function line(g, x0, y0, x1, y1, color) {
     if (e2 <= dx) { err += dx; y0 += sy; }
   }
 }
+// A filled ellipse drawn row by row, without antialiasing; blob: a circle
 export function ellipse(g, cx, cy, rx, ry, color) {
   g.fillStyle = color;
   for (let y = -ry; y <= ry; y++) {
@@ -99,6 +111,7 @@ export function ellipse(g, cx, cy, rx, ry, color) {
   }
 }
 export const blob = (g, cx, cy, r, color) => ellipse(g, cx, cy, r, r, color);
+// A copy of a sprite with a one-pixel outline of colour col around it (the shape shifted four ways, tinted, under the original)
 export function outlined(src, col = '#2a1c22') {
   const c = mk(src.width, src.height), g = c.getContext('2d');
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(src, dx, dy);

@@ -12,8 +12,10 @@ import { reportFault } from '../faults.js';
 import { Vector3 } from 'three';
 import { t, fmt, getLang } from '../i18n.js';
 
+// A day and an hour in ms; FAR: how far from the counter (m) the window closes; CHIP_R: how near one must be to see the till's chip
 const DAY = 864e5, HOUR = 36e5, FAR = 5.5, CHIP_R = 6;
 const $ = id => document.getElementById(id);
+// The window's look and the till's chip over the counter
 const CSS = `
 #s-biz .panel { padding: 14px 16px 16px; width: min(500px, calc(100vw - 24px)); box-sizing: border-box; }
 #s-biz h2 { margin: 0 0 8px; font-size: 20px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
@@ -40,25 +42,30 @@ const CSS = `
 #biz-body label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-s, 4px); background: rgba(255, 255, 255, .05); font: 500 15px/1.3 var(--font-ui); cursor: pointer; } #biz-body label:hover { background: rgba(255, 255, 255, .12); }
 .biz-chip { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 999px; background: rgba(10, 12, 16, .78); color: var(--coins, #ffe08a); font: 500 14px/1.35 var(--font-title); letter-spacing: .03em; white-space: nowrap; pointer-events: none; } .biz-chip small { display: block; text-align: center; font: 500 11px/1.2 var(--font-ui); color: #d8d2c4; letter-spacing: 0; }
 `;
+// A new element with its class and text; at(ms): «weekday h:mm» of a moment of the game's clock
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const at = ms => { const d = Math.floor(ms / DAY), h = (ms - d * DAY) / HOUR; return `${t(`time.weekday.${weekdayOf(d)}`)} ${Math.floor(h)}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; };
 
+// Builds the window (game: the Game; wins: windows.js) and returns frame(), open(key) and the business it shows (key)
 export function initBizUI(game, wins) {
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = CSS;
   const sec = document.body.appendChild(el('section', 'win'));
   sec.id = 's-biz';
   sec.innerHTML = '<div class="panel"><h2><span id="biz-title"></span> <button class="sq" id="biz-close">✕</button></h2><div id="biz-tabs"></div><div id="biz-line"></div><div id="biz-body"></div><div id="biz-note"></div></div>';
+  // key: the business shown; tab: the running tab; note: the last message (5 s); shown: what is drawn now (its signature)
   let key = null, tab = 'goods', note = '', shown = '', noteAt = 0, held = false;
   // (nothing is drawn again under a button being pressed: the click would be lost)
   sec.addEventListener('pointerdown', () => { held = true; }, true);
   for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { held = false; }, true);
   const B = () => game.business, say = s => { note = s || ''; noteAt = performance.now(); };
+  // After asking business.js for something: if it was refused, a sound and why (no money, no room or its reason)
   const done = (ok, v) => { if (!ok) { Audio.error(); say(t(v?.poor ? 'biz.no.money' : v?.full ? 'biz.no.room' : v?.why || 'biz.no.refused')); } shown = ''; };
   wins.add('s-biz', { close: 'biz-close', spot: wins.defaults.right, onClose: () => { key = null; } });
   $('biz-close').setAttribute('aria-label', t('common.close'));
   $('biz-close').addEventListener('click', () => wins.close('s-biz'));
 
+  // A row of the list: the item's icon, its stack and a line under it (sub)
   function row(s, sub, cls) {
     const r = el('div', 'sh-row'), img = el('img'), d = el('div'), small = el('small', cls, sub);
     img.alt = ''; img.src = itemIconUrl(s.id, s.color);
@@ -69,11 +76,14 @@ export function initBizUI(game, wins) {
     $('biz-body').append(r);
     return r;
   }
+  // A button in `to` that does fn and draws again at once
   function btn(to, text, fn, ok = true) { const b = el('button', 'btn', text); b.type = 'button'; b.disabled = !ok; b.onclick = () => { fn(); shown = ''; frame(true); }; to.append(b); return b; }
   const head = text => $('biz-body').append(el('h3', '', text)), p = text => $('biz-body').append(el('p', '', text));
 
   // ---------- opening one ----------
+  // What each kind of business needs on its premises
   const NEEDS = { shop: ['counter'], tavern: ['counter', 'roof', 'barrel', 'seats', 'table'] };
+  // No business here yet: a shop and a tavern, each with what it needs ticked off, and the button to open it
   function drawNew() {
     $('biz-title').textContent = t('biz.new.title');
     for (const kind of ['shop', 'tavern']) {
@@ -92,6 +102,7 @@ export function initBizUI(game, wins) {
   const isMe = rec => B().mine(rec);
 
   // ---------- running it ----------
+  // Goods: what is on sale and its price (up and down), and what of your backpack can be put on sale
   function goods(rec) {
     const P = B().premises(key, rec.kind), sale = new Set(onSale(rec, P.cap)), L = lotIds(rec);
     head(t('biz.goods.on_sale', { n: L.length, max: P.cap }));
@@ -122,6 +133,7 @@ export function initBizUI(game, wins) {
     if (!any) p(t(rec.kind === 'tavern' ? 'biz.goods.no_food' : 'biz.goods.nothing'));
     else if (L.length >= P.cap) p(t(P.cap < CAP.max ? 'biz.goods.full' : 'biz.goods.full_max', { n: P.cap }));
   }
+  // Till: the coins in it, taking them out, and the last days' takings as bars
   function till(rec) {
     const b = el('div', 'biz-till', `${fmt.num(rec.till)} 🪙`);
     $('biz-body').append(b);
@@ -138,6 +150,7 @@ export function initBizUI(game, wins) {
     $('biz-body').append(box);
     p(t('biz.till.total', { n: rec.tot?.[0] || 0, coins: rec.tot?.[1] || 0 }));
   }
+  // Sales: the last ones, newest first
   function sales(rec) {
     head(t('biz.sales.last'));
     const L = [...(rec.log || [])].reverse();
@@ -146,6 +159,7 @@ export function initBizUI(game, wins) {
     const best = Object.entries(rec.best || {}).filter(([id]) => ITEMS[id]).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5);
     if (best.length) { head(t('biz.sales.best')); for (const [id, [n, coins]] of best) row({ id, n }, t('biz.sales.sum', { coins })); }
   }
+  // Hours: when it opens
   function hours(rec) {
     head(t('biz.hours.title'));
     for (const h of HOUR_IDS) {
@@ -166,6 +180,7 @@ export function initBizUI(game, wins) {
     btn($('biz-body'), t('biz.close.btn'), () => B().close(key, (ok, v) => { done(ok, v); if (ok) { Audio.door?.(); wins.close('s-biz'); } }), empty && !B().waiting()).style.width = 'auto';
   }
   // ---------- buying ----------
+  // Someone else's business: what it sells, at what price, and buying it
   function drawBuy(rec) {
     const P = B().premises(key, rec.kind), L = onSale(rec, P.cap).filter(l => rec.goods[l].n > 0 && sellable(rec.goods[l], rec.kind));
     if (!P.ok) p(t(`biz.why.${P.why}`));
@@ -178,7 +193,8 @@ export function initBizUI(game, wins) {
       if (s.n >= 5) btn(r, '×5', () => B().buy(key, lot, 5, (ok, v) => { done(ok, v); if (ok) Audio.pickup(); }), free && game.money >= c * 5);
     }
   }
-  const TABS = { goods, till, sales, hours };
+  const TABS = { goods, till, sales, hours };   // (the owner's tabs, in order)
+  // Writes the whole window again: opening one, running yours (its tabs) or buying in someone else's
   function draw() {
     const rec = B().at(key), mine = rec && isMe(rec), body = $('biz-body'), top = body.scrollTop;
     body.textContent = ''; $('biz-tabs').textContent = ''; $('biz-line').textContent = '';
@@ -196,6 +212,7 @@ export function initBizUI(game, wins) {
     $('biz-note').textContent = B().waiting() ? t('biz.wait') : note;
     body.scrollTop = top;
   }
+  // Each frame: the chip; the window closes if you walk away from the counter, and is drawn again only when something changes
   function frame(now = false) {
     chip();
     if (!key || !wins.isOpen('s-biz')) return;
@@ -210,6 +227,7 @@ export function initBizUI(game, wins) {
   // ---------- over the counters ----------
   let chipEl = null;
   const v = new Vector3();
+  // Over the counter of your nearest business: what the till holds and whether it is open, as a chip on screen
   function chip() {
     const b = B(), q = game.player;
     let best = null;
