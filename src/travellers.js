@@ -36,6 +36,7 @@ const CATCH_UP = 1.35, SNAP = 25, FAR_SNAP = 40;   // how much faster they walk 
                                                    // there, if you would not see it
 const BLOCK_A = 1.3, BLOCK_B = 0.7, WAIT = 0.9;   // (you in their way: so far ahead, so near the line; s they wait)
 const AHEAD = [[0.45, 0], [0.9, 0], [0.6, 0.3], [0.6, -0.3]];   // (where in front of him he looks for what is built: ahead, to the side)
+const LANE = [0.25, 0.4], REST_R = 1.4;     // m to their right on the road, and how much of it varies from one to another; m from their resting place
 const WARM_MS = 2;                          // ms an evaluation may spend on the land along a road (travel.js warm)
 const KEEP_DAYS = 2;                        // what you bought of them, kept so many days
 const POOL = ['cuerda', 'tela', 'vela', 'salt', 'soap', 'lazo', 'horquillas', 'mapa_vacio', 'cepillo', 'antorcha'];
@@ -176,6 +177,11 @@ export class Travellers {
     if (!o.vis) { e.hidden = true; e.vx = e.vy = 0; return; }
     let tx = nearX(o.x, e.x), ty = o.y;
     if (o.k === OFF) [tx, ty] = this.offPath(e, o, tx, ty);
+    // (each at their own side of the road, their right: those who meet, or go the same way at once, are not one inside another)
+    else if (o.k === WALK) {
+      const lane = LANE[0] + LANE[1] * ((e.slot.seed * 97) % 1), lx = tx - o.uy * lane, ly = ty + o.ux * lane;
+      if (!this.blocked(lx, ly)) { tx = lx; ty = ly; }
+    }
     e.carrying = e.type === 'woodcutter' && o.leg % 2 === 0 && o.k !== OFF && !this.bought.has(`${e.tid}:wood`) ? 'log' : null;
     this.load(e);
     const talking = g.talk?.cur?.e === e || this.after === e;
@@ -190,7 +196,9 @@ export class Travellers {
       if (o.moving) e.faceTo(o.ux, o.uy);
       return;
     }
-    if (gap < 0.05) { e.vx = e.vy = 0; e.wait = 0; if (!o.moving && o.k === PAUSE_AT) this.idleFace(e, o, p); return; }
+    // (at the end of the road they stay where they stopped, or where whoever is beside them left them: folkspace.js)
+    if (o.moving || gap > REST_R) e.rests = false; else if (gap < 0.05) e.rests = true;
+    if (gap < 0.05 || e.rests) { e.vx = e.vy = 0; e.wait = 0; if (!o.moving && o.k === PAUSE_AT) this.idleFace(e, o, p); return; }
     // (the way round what is built in front of them, point by point)
     let wx = tx, wy = ty;
     if (e.way?.length) { const q = e.way[0]; wx = nearX(q[0], e.x); wy = q[1]; if (Math.hypot(wx - e.x, wy - e.y) < 0.3) { e.way.shift(); if (!e.way.length) e.way = null; } }

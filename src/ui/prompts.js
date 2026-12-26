@@ -103,7 +103,7 @@ export class Prompts {
   place(a, aim) {
     const g = this.game, m = g.mouse, at = this.at, view = g.view3d;
     const b = aim ? a.box : null, e = a.e;
-    if (Settings.v.prompts === 'cursor' || !view?.camera || (aim && (!b || a.track !== undefined || b.hx > WIDE || b.hy > WIDE))) return this.cursor(m);
+    if (Settings.v.prompts === 'cursor' || !view?.camera || (aim && (!b || a.track !== undefined || ((b.hx > WIDE || b.hy > WIDE) && !(m?.front && view.dotAt?.(a)))))) return this.cursor(m);
     const T = performance.now(), id = e || (a.o ? `${a.o.placed}@${a.o.x},${a.o.y}` : a.tile ? `${a.kind}${a.tile[0]},${a.tile[1]}` : b ? `${Math.round(b.x * 2)},${Math.round(b.y * 2)}` : 0);
     const x = b ? b.x : e.x, y = b ? b.y : e.y;
     if (id !== this.id && !(this.shown && this.id !== undefined && T - (this.wait ||= T) < HOLD_MS)) { this.id = id; this.wait = 0; this.fresh = true; }
@@ -137,7 +137,7 @@ export class Prompts {
   }
   cursor(m) {
     this.id = undefined;
-    if (!m?.in) return null;
+    if (!m?.in || m.front) return null;   // (no cursor in third person: at the bottom, in the middle)
     this.at[0] = m.x + CURSOR; this.at[1] = m.y + CURSOR;
     return this.at;
   }

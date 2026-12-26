@@ -282,8 +282,9 @@ export const COMMANDS = {
         say(t('cmd.weather.reset'), 'ok');
         return;
       }
-      const w = WEATHER[WEATHER_NAMES[word]] ? WEATHER_NAMES[word] : null, forever = ['forever', 'inf', 'infinite', 'siempre'].includes(plain(mins)), m = forever ? null : num(mins) ?? 15;
-      if (!w || (!forever && m <= 0)) { say(t('cmd.weather.usage'), 'err'); return; }
+      // (for good, until /weather reset: the user, 2026-12-26; before, 15 minutes. With a number, those minutes)
+      const w = WEATHER[WEATHER_NAMES[word]] ? WEATHER_NAMES[word] : null, forever = !mins || ['forever', 'inf', 'infinite', 'siempre'].includes(plain(mins)), m = forever ? null : num(mins);
+      if (!w || (!forever && !(m > 0))) { say(t('cmd.weather.usage'), 'err'); return; }
       game.weatherLock = { w, until: forever ? null : Date.now() + m * 60000 };
       game.onSave?.();
       say(forever ? t('cmd.weather.set_endless', { w: weatherSaid(w) }) : t('cmd.weather.set', { w: weatherSaid(w), n: m }), 'ok');
@@ -294,9 +295,9 @@ export const COMMANDS = {
     run(game, say) {
       if (needOp(game, say, 'toggledownfall')) return;
       const info = game.days.info, w = info.rain || info.snow ? 'sol' : game.days.season === 3 ? 'nieve' : 'lluvia';
-      game.weatherLock = { w, until: Date.now() + 15 * 60000 };
+      game.weatherLock = { w, until: null };   // (for good, as /weather)
       game.onSave?.();
-      say(t('cmd.weather.rain', { w: weatherSaid(w) }), 'ok');
+      say(t('cmd.weather.set_endless', { w: weatherSaid(w) }), 'ok');
     },
   },
   seed: { get help() { return t('cmd.seed.help'); }, run(game, say) { say(t('cmd.seed.done', { seed: String(WORLD_SEED) }), 'sys'); } },

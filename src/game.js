@@ -7,6 +7,7 @@ import { Player } from './entities.js';
 import { View3D } from './three/engine.js';
 import { prewarmIcons } from './three/icons.js';
 import { itemIcon } from './art/items.js';
+import { FolkSpace } from './folkspace.js';
 import { camToSave, camFromSave, CAM, aimCenter, closeView } from './camera.js';
 import { dxOf, wrapIndex, LIMIT } from './world/planet.js';
 import { WORLD } from './world/planet.js';
@@ -262,6 +263,15 @@ const BLUR_MS = 50;      // without focus, a drawing every so often (about 20 fp
 const NO_VIEW = { world: null, actors: { player: null }, snap() {}, resize() {}, render() {}, tileAt: () => null, pointAt: () => null, rayAt: () => null, groundY: () => 0 };
 
 const THROW_WAIT = 0.22, THROW_FULL = 0.9;   // s (tossPress)
+// In third person, on a computer or a phone, there is no cursor: one uses what the character has near and in front, as in GTA
+// (the user, 2026-12-26: «the menus only appear when I am near the thing, at a natural distance to use it, and facing it»).
+// FRONT_REACH: how near, m from the middle of the body to the thing's box, by kind (sys: the systems' own; who: a person of
+// theirs; far: a boat, a buoy, a find on the bed); RIDE_REACH more on a horse or a cart. FRONT_COS: how far off the way the
+// body faces. The rest is how they are weighed, in m: facing it square, being under the middle of the screen (so the camera
+// picks between the lamp and the table it stands on), the rug and the picture last, and what was picked a moment ago
+const FRONT_REACH = { door: 1.3, window: 1.2, hearth: 1.2, placed: 1.2, npc: 2, kid: 1.7, animal: 1.4, crop: 1, sys: 1.5, who: 2, far: 2 };
+const FRONT_PLACE = [0.8, 2.4];   // m from the body, the nearest and the farthest what is put down goes (frontPoint)
+const RIDE_REACH = 0.7, FRONT_COS = Math.cos(55 * Math.PI / 180), FRONT_W = { turn: 1.5, look: 0.45, top: 0.2, rug: 1.5, hang: 0.35, same: 0.15, inside: 0.8 };
 const AHEAD = Math.cos(50 * Math.PI / 180);   // (a phone: how far off the camera's line a thing can be and still be offered)
 export class Game {
   constructor(canvas, { headless = false } = {}) {
@@ -418,6 +428,7 @@ export class Game {
     this.travellers = this.addSystem(new Travellers(this));
     this.encounters = this.addSystem(new Encounters(this));
     this.bounty = apagada('cazarrecompensas') ? null : this.addSystem(new Bounty(this));   // (bounty hunters after you, and outlaws to bring in: src/bounty.js)
+    this.folkSpace = this.addSystem(new FolkSpace(this));   // (nobody stands inside anybody else: src/folkspace.js; after all who walk)
     this.ambience = this.addSystem(new Ambience(this));   // (the sound of where you are: src/ambience.js)   // (what happens on the roads now and then: src/encounters.js)   // the travellers of the roads (src/travellers.js; after places, talk and rumours)
     this.animalCalls = this.addSystem(new AnimalCalls(this));   // (the farm's and the wild's voices near you: src/animalcalls.js)
     this.monsterSounds = this.addSystem(new MonsterSounds(this));   // (skeletons, slimes and bats heard near you: src/monstersounds.js)
@@ -866,7 +877,7 @@ export class Game {
     // on the bank); without one, the find in reach (dive.js) or a drink of the water here (needs.js)
     if (p.swim) {
       const r = this.crew.interact(p, sc); if (r) return r;
-      if (this.mouse) { const aim = this.aimed(); return aim && aim.kind === 'sys' ? this.actionFor(aim) : this.needs.swimAction(p, sc); }
+      if (this.mouse) { const aim = this.aimed(); return aim && aim.kind === 'sys' ? this.actionFor(aim) : (this.mouse.front && this.dive?.action?.(p, sc)) || this.needs.swimAction(p, sc) || null; }
       return this.dive?.action?.(p, sc) || this.needs.swimAction(p, sc) || null;
     }
     // Con ratón, solo lo que se apunta con el cursor (a AIM_REACH casillas como mucho). Riding with nothing aimed: get off,
@@ -874,7 +885,8 @@ export class Game {
     // (at the door of a job, aiming at that door or at nothing: what the job does there, the door kept on X; missions.js atSpot)
     if (this.mouse) {
       const aim = this.aimed();
-      if (!aim || aim.kind === 'door') { const j = this.missions.atSpot(p, sc, aim && (() => this.actionFor(aim))); if (j) return j; }
+      // (in third person, with a door by you that you do not face, not even its job)
+      if (aim ? aim.kind === 'door' : !this.mouse.front || !sc.doorNear?.(p.x, p.y)) { const j = this.missions.atSpot(p, sc, aim && (() => this.actionFor(aim))); if (j) return j; }
       return aim ? this.actionFor(aim) : p.mount ? this.horse.action() : this.horselead.action();
     }
     // Without a mouse (on a touch screen, no cursor): whatever is nearest
@@ -908,6 +920,7 @@ export class Game {
     // (once per frame, unless the scene has changed since: what was just taken must not stay aimed at until the next frame)
     if (m.aimFrame === this.frameNo && m.aimTouches === sc.touches) return m.aim;
     m.aimFrame = this.frameNo; m.aimTouches = sc.touches; m.aim = null;
+    if (m.front) return (m.aim = this.inFront(p, sc));
     const ray = this.rayNow();
     if (!ray) return null;
     const O = this.view3d.outliner;
@@ -921,6 +934,45 @@ export class Game {
       if (!m.aim || t < m.aim.t) m.aim = { ...c, t };
     }
     return m.aim;
+  }
+  // The mouse when it points at something: the crosshair in first person, the cursor of build mode. Null in third person, where
+  // the middle of the screen (this.mouse, front) is only the way the camera looks
+  get pointer() { const m = this.mouse; return m?.in && !m.front ? m : null; }
+  // What the character has near and in front (FRONT_REACH), of what can be used (aimTargets): an entry of it with t, how far, or
+  // null. Only what does something now, so a sign out of its reach does not hide the door beside it
+  inFront(p, sc) {
+    const fl = Math.hypot(p.face.x, p.face.y) || 1, fx = p.face.x / fl, fy = p.face.y / fl, ray = this.rayNow(), V = this.view3d, W = FRONT_W;
+    const more = p.mount || p.driving ? RIDE_REACH : 0, feet = V.groundY(sc, p.x, p.y) + (p.z || 0), last = this.frontKey, L = [];
+    const keyOf = c => c.e || c.o || (c.tile ? `${c.kind}${c.tile}` : `${c.kind}${c.box.x.toFixed(1)},${c.box.y.toFixed(1)}`);
+    for (const c of this.aimTargets(p, sc)) {
+      if (c.kind === 'wild' || c.kind === 'monster') continue;
+      const b = c.box, d = distTo(b, p.x, p.y), reach = FRONT_REACH[c.kind === 'sys' ? (c.boat || c.trap || c.find ? 'far' : c.e ? 'who' : 'sys') : c.kind] + more;
+      if (d > reach) continue;
+      // (at the body's own height: not what is on a terrace overhead, nor down a hole)
+      const g = b.abs ? 0 : V.groundY(sc, b.x, b.y), y0 = b.y0 + g, y1 = b.y1 + g;
+      if (!p.swim && !b.abs && (y0 > feet + 2.1 || y1 < feet - 0.9)) continue;
+      // (the way to its nearest point, or to its middle: whichever the body faces more; or straight ahead, a long thing)
+      let cos = W.inside;
+      if (d > 0.02) {
+        const rx = p.x - b.x, ry = p.y - b.y, u = Math.max(-b.hx, Math.min(b.hx, rx * b.ux + ry * b.uy)), v = Math.max(-b.hy, Math.min(b.hy, rx * b.vx + ry * b.vy));
+        const nx = u * b.ux + v * b.vx - rx, ny = u * b.uy + v * b.vy - ry;
+        cos = Math.max((nx * fx + ny * fy) / (Math.hypot(nx, ny) || 1), -(rx * fx + ry * fy) / (Math.hypot(rx, ry) || 1));
+        if (cos < 0.99) { const t = rayHits([p.x, 0, p.y], [fx, 0, fy], { ...b, y0: -1, y1: 1 }); if (t !== null && t <= reach) cos = 1; }
+      } else if (c.kind === 'door') continue;   // (in the doorway: gone through, it is not offered from behind)
+      if (cos < FRONT_COS) continue;
+      const key = keyOf(c), layer = c.o?.layer;
+      let s = d + (1 - cos) * W.turn;
+      if (ray && rayHits(ray.o, ray.d, { ...b, y0, y1 }) !== null) s -= W.look;
+      if (layer === 'rug') s += W.rug; else if (layer === 'hang') s += W.hang; else if (c.kind === 'placed' && y0 > feet + 0.35) s -= W.top;
+      if (key === last) s -= W.same;
+      L.push([s, c, d, key]);
+    }
+    L.sort((a, b) => a[0] - b[0]);
+    // (the wheelbarrow and the cart choose by themselves what they do with it: barrow.js, cart.js)
+    const any = !!this.barrow.pushing || !!this.cart.rec;
+    for (let i = 0; i < L.length && i < 6; i++) if (any || this.actionFor(L[i][1])) { this.frontKey = L[i][3]; return { ...L[i][1], t: L[i][2] }; }
+    this.frontKey = null;
+    return null;
   }
   // What can be aimed at around the player, each thing with its box (turned, with heights)
   // The camera ray under the mouse, cast once per frame (aimed and needs.waterAim share it), or null
@@ -999,7 +1051,7 @@ export class Game {
       if (more) for (const a of more) { a.sys = s; if (a.model) { const mb = this.shapeBox(a, sc); if (mb && !a.keepBox) a.box = mb; } out.push(a); }
     }
     // In first person, creatures too: one hits those in the crosshair
-    if (aimCenter()) for (const m of this.combat.monsters || []) if (sees(m.x, m.y)) { const fly = MONSTERS[m.type].fly, tall = m.type === 'esqueleto' ? 1.4 : 0.7; out.push({ kind: 'monster', e: m, box: box(m.x, m.y, 0.4, 0.4, fly ? 0.9 : 0, fly ? 1.7 : tall) }); }
+    if (!this.mouse?.front) for (const m of this.combat.monsters || []) if (sees(m.x, m.y)) { const fly = MONSTERS[m.type].fly, tall = m.type === 'esqueleto' ? 1.4 : 0.7; out.push({ kind: 'monster', e: m, box: box(m.x, m.y, 0.4, 0.4, fly ? 0.9 : 0, fly ? 1.7 : tall) }); }
     if (sc !== this.world) return out;
     // People, animals and what can be harvested
     // (a person's box is as tall as the person drawn: the head is aimed at too)
@@ -1802,7 +1854,7 @@ export class Game {
   tileAtScreen(clientX, clientY) { return this.scene ? this.view3d.tileAt(clientX, clientY) : null; }
   // The tile the earth is worked on: a step ahead or, in first person, the one in the crosshair (if it reaches)
   aimTile() {
-    const p = this.player, mt = aimCenter() ? this.mouseTile() : null;
+    const p = this.player, mt = CAM.first ? this.mouseTile() : null;
     return mt && Math.hypot(mt[0] + 0.5 - p.x, mt[1] + 0.5 - p.y) < 2.5 ? mt : [Math.floor(p.x + p.face.x * 0.9), Math.floor(p.y + p.face.y * 0.9)];
   }
   // The tile under the mouse while it is over the game (null if not), recalculated every frame: the
@@ -1815,8 +1867,24 @@ export class Game {
   mousePoint() {
     const m = this.mouse;
     if (!m?.in || !this.scene) return null;
-    if (m.frame !== this.frameNo) { m.frame = this.frameNo; m.point = this.view3d.pointAt(m.x, m.y); }
+    if (m.frame !== this.frameNo) { m.frame = this.frameNo; m.point = this.view3d.pointAt(m.x, m.y); if (m.front) { m.ground = m.point; m.point = this.frontPoint(m.ground); } }
     return m.point;
+  }
+  // In third person, what is put down goes the way the camera looks, at arm's length: the ground in the middle of the screen
+  // when it is that near, else that way as far as FRONT_PLACE. Null on a phone: straight ahead of the body, as before
+  frontPoint(q) {
+    const p = this.player;
+    if (!p || this.touchCtx) return null;
+    let dx = q ? q[0] - p.x : -Math.sin(CAM.yaw), dy = q ? q[1] - p.y : -Math.cos(CAM.yaw);
+    const d = Math.hypot(dx, dy) || 1, k = Math.max(FRONT_PLACE[0], Math.min(FRONT_PLACE[1], q ? d : FRONT_PLACE[1])) / d;
+    return [p.x + dx * k, p.y + dy * k];
+  }
+  // The ground under the crosshair or the cursor, or in third person under the middle of the screen if it is within r of the
+  // player (looking down at one's feet, to dig), or null
+  groundPoint(r = 2.4) {
+    const m = this.mouse, at = this.mousePoint(), p = this.player;
+    if (!m?.front) return at;
+    return m.ground && !this.touchCtx && Math.hypot(m.ground[0] - p.x, m.ground[1] - p.y) < r ? m.ground : null;
   }
 
   // ---------- loop ----------
@@ -1972,17 +2040,16 @@ export class Game {
 
   render() {
     this.frameNo++;
-    // In first person the mouse moves the camera and one aims with the crosshair, in the middle of the screen
-    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen);   // (with a window open, the cursor is the window's)
+    // The mouse turns the camera, with no cursor on the screen (input.js); the crosshair, in first person and with the bow
+    syncLook(this.mode === 'play' && !this.busy && !hud.asking && !this.build.on && !!this.player && !this.windowsOpen && !this.phone?.isOpen && !this.papermap?.isOpen && !this.glist?.open, CAM.first || (CAM.view === 'shoulder' && !!ITEMS[this.inv?.held?.id]?.bow));   // (con una ventana abierta, el cursor es para ella)
     document.body.classList.toggle('talking', this.busy || hud.asking);   // (talking, the windows move aside; a subtitle alone leaves them)
     this.onFrame?.();
-    if (aimLock.locked) { const c = this.mouse ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; }
-    // (a phone in first person: the crosshair aims, as the mouse does on a computer, so only what it is on has rows; the user,
-    // 2026-12-26: «through the gate, its row still showed from behind: if I do not look at it with the crosshair, nothing».
-    // Out of first person, no cursor: what is nearest, game.js nearest)
-    if (this.touchCtx) {
-      if (CAM.first && this.mode === 'play') { const c = this.mouse ||= { virt: true }; if (c.virt) { c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = true; } }
-      else if (this.mouse?.virt) this.mouse = null;
+    // What points: in first person the crosshair, in the middle of the screen; in third person nothing does (front: what the
+    // character has in front, inFront; the middle of the screen is only the way the camera looks), on a computer and on a phone
+    // alike; only build mode has the cursor, to lay the pieces. (freeMouse: the tests that drive a cursor of their own)
+    if (!this.freeMouse) {
+      if (this.build.on && !(this.touchCtx && CAM.first)) this.mouse = this.cursorPos || null;
+      else { const c = this.mouse = this.eye ||= {}; c.x = innerWidth / 2; c.y = innerHeight / 2; c.in = !!this.player && this.mode === 'play'; c.front = !CAM.first; }
     }
     const p = this.player, m = this.mouse;
     // What the cursor points at gets a yellow outline, and the option shows beside it. (Isolated: if what an aimed

@@ -94,7 +94,7 @@ export class Archery {
   // or the eye of the shooter, to see whether there is already something between them and the arrow: see step)
   aim(p, speed) {
     const g = this.game, ground = g.view3d.groundY?.(g.scene, p.x, p.y) || 0, h = ground + (p.crouch ? 0.75 : 1.15) + (p.z || 0);
-    const m = g.mouse;
+    const m = g.pointer;
     if (aimCenter()) {
       const ray = g.view3d.rayAt?.(innerWidth / 2, innerHeight / 2);
       if (ray) return { o: [ray.o[0] + ray.d[0] * 0.5, ray.o[1] + ray.d[1] * 0.5 - 0.1, ray.o[2] + ray.d[2] * 0.5], d: ray.d, from: [ray.o[0], ray.o[1] - 0.1, ray.o[2]] };
@@ -123,7 +123,7 @@ export class Archery {
   }
   // Looking toward where one aims while drawing (in third person: in first it already looks there)
   turnTo(p) {
-    if (aimCenter() || !this.game.mouse?.in) return;
+    if (aimCenter() || !this.game.pointer) return;
     const at = this.cursorPoint(this.game.mouse);
     if (!at) return;
     const dx = at[0] - p.x, dy = at[2] - p.y, l = Math.hypot(dx, dy);

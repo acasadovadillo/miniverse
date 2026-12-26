@@ -1,6 +1,6 @@
 // Keyboard, mouse and touch controls. It keeps what is pressed and announces the actions.
 import { Audio } from './audio.js';
-import { CAM, DIST, ARCH, lookBy, aimCenter } from './camera.js';
+import { CAM, DIST, ARCH, lookBy, mouseLook } from './camera.js';
 import { installKeymap } from './keymap.js';
 
 // use: el botón de usar se mantiene pulsado (para seguir talando sin repetir la tecla)
@@ -30,16 +30,21 @@ const KEYMAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Key
 // In the game the arrows move the camera (turn and tilt) and + and − bring it closer or further; while they are
 // held, the camera moves smoothly. With the map open, the arrows move the map like WASD.
 const CAMKEYS = { ArrowLeft: ['turn', 1], ArrowRight: ['turn', -1], ArrowUp: ['tilt', 1], ArrowDown: ['tilt', -1] };
-// First person, as in Minecraft: the mouse (or the touchpad) moves the camera and one aims with the crosshair. For that
-// the pointer is captured (pointer lock): on opening a menu or a dialog it is released and on returning it is taken back;
-// with Esc it is released and the pause opens. want: capture is wanted; locked: captured; asked: already requested (if it
-// fails, a click requests it)
-export const aimLock = { want: false, locked: false, asked: false, freed: false, exitAt: 0 };
-const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; try { c.requestPointerLock?.()?.catch?.(() => {}); } catch { /* (no pointer to capture) */ } };
-export function syncLook(can) {
-  const want = aimLock.want = !!(aimCenter() && can && !(document.activeElement instanceof HTMLInputElement));
+// Playing there is no cursor (the user, 2026-12-26: «no cursor at any moment while playing, only in the pause menu, or in menus
+// as the inventory or the crafting one»): the mouse (or the trackpad) turns the camera, in first and in third person. For
+// that the pointer is caught (pointer lock): a menu, a window, a question or build mode lets it go, and it is caught again on
+// the way back; Esc lets it go and opens the pause. want: it should be caught; locked: it is; asked: already asked for. A
+// browser may say no (just after Esc, or before any click): then a key or a click asks again, the arrow is hidden all the
+// same (body.aiming, index.html) and the mouse turns the camera as far as the window goes. denied: how many times it has said no
+export const aimLock = { want: false, locked: false, asked: false, freed: false, exitAt: 0, askAt: -1e9, denied: 0 };
+const no = () => { aimLock.denied++; };
+const askLock = () => { const c = document.getElementById('c'); aimLock.asked = true; aimLock.askAt = performance.now(); try { const r = c.requestPointerLock?.(); if (!r) { if (!c.requestPointerLock) no(); } else r.catch?.(no); } catch { no(); } };
+// can: the game is being played, with no window over it; cross: the crosshair shows (first person, or a bow in the hand)
+export function syncLook(can, cross = CAM.first) {
+  const want = aimLock.want = !!(mouseLook() && can && !(document.activeElement instanceof HTMLInputElement));
   const touch = document.body.classList.contains('mobile');   // (a phone looks round with a finger, mobile.js: no mouse to lock, nothing to ask)
   document.body.classList.toggle('aiming', want);
+  document.body.classList.toggle('cross', want && cross);
   document.body.classList.toggle('aim-free', want && !aimLock.locked && !touch);
   if (!want) { aimLock.asked = false; if (aimLock.locked) { aimLock.freed = true; document.exitPointerLock?.(); } }
   else if (!aimLock.locked && !aimLock.asked && !touch) askLock();
@@ -197,6 +202,7 @@ export function initInput(h) {
   installKeymap(code => !handlers.enabled() || !!handlers.listing?.(code));   // (first: its capture listener translates the keys a player moved, before any of these)
 
   addEventListener('keydown', e => {
+    if (aimLock.want && !aimLock.locked && !document.body.classList.contains('mobile') && performance.now() - Math.max(aimLock.askAt + 200, aimLock.exitAt + 800) > 500) askLock();   // (a key catches the pointer again, as a click does)
     if (!isCtrl(e.code)) CTRL.other(); else if (!e.repeat) CTRL.press(evTime(e));
     if (handlers.frontKey?.(e)) return;   // (a menu screen is open: ui/frontend.js)
     if (e.target instanceof HTMLInputElement) return;
@@ -325,6 +331,7 @@ export function initInput(h) {
   document.addEventListener('pointerlockchange', () => {
     const was = aimLock.locked;
     aimLock.locked = document.pointerLockElement === canvas;
+    if (aimLock.locked) aimLock.denied = 0;
     if (was && !aimLock.locked) {
       if (!aimLock.freed && aimLock.want) { handlers.wheelCancel?.(); handlers.quickCancel?.(); handlers.carMenuCancel?.(); aimLock.exitAt = performance.now(); handlers.pause(); clearKeys(); }   // (lo ha soltado Esc; the tool wheel, if open, closes first)
       aimLock.freed = false;
@@ -336,6 +343,7 @@ export function initInput(h) {
     chord(e);
     if (handlers.wheelOpen?.() || handlers.quickOpen?.()) return;
     if (aimLock.locked) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) lookBy(e.movementX, e.movementY); return; }   // (sometimes it gives huge jumps: they are ignored)
+    if (aimLock.want) { if (e.pointerType === 'mouse' && Math.abs(e.movementX) < 100 && Math.abs(e.movementY) < 100) lookBy(e.movementX, e.movementY); return; }   // (not caught yet: it turns the camera all the same)
     if (e.pointerType === 'mouse') { handlers.mouse?.(e.clientX, e.clientY, true); handlers.hover?.(e.clientX, e.clientY); }   // the tile under the mouse (for placing)
     if (!handlers.building?.()) return;
     handlers.point(e.clientX, e.clientY);
@@ -348,7 +356,7 @@ export function initInput(h) {
     if (!handlers.enabled()) return;
     Audio.start();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();   // (if one was typing in a search box, WASD moves again)
-    if (e.pointerType === 'mouse' && aimLock.want && !aimLock.locked) { askLock(); return; }   // (this click is for capturing the pointer)
+    if (e.pointerType === 'mouse' && aimLock.want && !aimLock.locked) { askLock(); if (aimLock.denied < 3) return; }   // (this click is for capturing the pointer; where the browser never lets it be caught, the click does what it says)
     if (handlers.building?.()) {
       handlers.point(e.clientX, e.clientY);
       if (e.button === 2) handlers.unpaint(e.clientX, e.clientY); else handlers.paint(e.clientX, e.clientY, false);
@@ -359,7 +367,7 @@ export function initInput(h) {
     if (e.pointerType === 'mouse' && e.button === 2 && handlers.aim?.(true, 'mouse') === true) { aimBtn = true; return; }
     // (right click: on a person, greet them, held, provoke them, social.js; on nobody, sit the dog down)
     if (e.pointerType === 'mouse' && e.button === SOCIAL_BUTTON) {
-      const x = aimLock.locked ? innerWidth / 2 : e.clientX, y = aimLock.locked ? innerHeight / 2 : e.clientY;
+      const mid = aimLock.locked || aimLock.want, x = mid ? innerWidth / 2 : e.clientX, y = mid ? innerHeight / 2 : e.clientY;
       if (handlers.social?.(true, 'mouse', x, y) === true) { socialBtn = true; return; }
       handlers.secondary?.(x, y);
       return;

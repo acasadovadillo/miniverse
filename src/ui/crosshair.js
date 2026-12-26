@@ -87,7 +87,7 @@ export class Crosshair {
     if (shown) {
       const cam = g.view3d?.camera;
       if (F.centerAim()) { x = innerWidth / 2; y = innerHeight / 2; }
-      else if (g.mouse?.in) { x = g.mouse.x; y = g.mouse.y; cursor = true; }
+      else if (g.pointer) { x = g.mouse.x; y = g.mouse.y; cursor = true; }
       else if (cam && p.face) {   // (the high camera, no cursor: the shot goes ahead, level, firearms.js fire)
         const gy = g.view3d.groundY?.(g.scene, p.x, p.y) || 0;
         for (let d = AHEAD; d >= 2; d *= 0.7) if (project(cam, p.x + p.face.x * d, gy + (p.z || 0) + CHEST, p.y + p.face.y * d)) { x = SCR[0]; y = SCR[1]; break; }   // (nearer, if that far is off the screen)

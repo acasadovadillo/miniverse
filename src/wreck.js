@@ -148,7 +148,7 @@ export class Wreck {
   look(tool) {
     const g = this.game, p = g.player, B = g.build;
     let hit = null;
-    if (g.mouse?.in) { hit = B.pick(); if (!hit || hit.plan || hit.layer !== 'placed') return null; }
+    if (g.pointer) { hit = B.pick(); if (!hit || hit.plan || hit.layer !== 'placed') return null; }
     else {
       const sc = B.scene, tx = Math.floor(p.x + p.face.x), ty = Math.floor(p.y + p.face.y);
       if (!sc?.at?.('placed', tx, ty)) return null;

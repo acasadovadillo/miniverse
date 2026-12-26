@@ -407,7 +407,7 @@ export const strongbox = {
   throwRattle(g) {
     const p = g.player, inv = g.inv, held = inv.held;
     if (!p || held?.id !== 'rattle' || g.scene !== g.world) return;
-    const mp = g.mousePoint?.();   // (null without a cursor over the game: ahead)
+    const mp = g.pointer && g.mousePoint?.();   // (null in third person: ahead)
     let dx = mp ? dxOf(mp[0], p.x) : p.face.x * 10, dy = mp ? mp[1] - p.y : p.face.y * 10;
     const d = Math.hypot(dx, dy) || 1, k = Math.max(THROW[0], Math.min(THROW[1], d)) / d;
     dx *= k; dy *= k;

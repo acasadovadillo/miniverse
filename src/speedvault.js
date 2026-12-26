@@ -5,6 +5,9 @@
 // side running on (three/vault3d.js, three/actors.js). Planned at the jump's first step from how it goes (planVault): only
 // when the hop clears what is ahead at this speed, by the hop's own sums, so the body never vaults what it then bumps into;
 // else the plain jump. ?vault=0: never (the plain jump, as before).
+// Slower than that (a stroll, or standing right at the fence), the vault carries the body over by itself: assistVault plans it
+// at the least speed that clears it, and entities.js holds that speed (go) until the far side (out), whatever the keys say. The
+// user, 2026-12-26: «I want the fence always jumped with the parkour animation, even at the slowest speed».
 // V = { seq, s, D, mid, hx, hy, rail, t, v, cut }:
 //   s      +1 the left hand on the rail (the body leans left, the legs go over on the right), -1 the right hand
 //   D      s from the jump to the feet down on the far side, as drawn (the jump itself lasts AIR: after D the body is drawn
@@ -27,8 +30,10 @@ const OFF = apagada('vault');
 // marked (scenes.js: a wooden fence 0.82, a gate's leaf 0.83, a stone wall 0.62). hipOver: m the hips go over the rail at
 // the top of the vault (three/actors.js lifts the drawn body to it). cutV: the speed falling under this share of v before
 // the rail cuts it. postPad: m, with only posts ahead (no rail, no shut leaf), the way must go this close to a post's own
-// footprint, not the body's (brushing one is a jump past it, not a vault over it)
-export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, fpDip: 0.07, fpTilt: 0.07, postPad: 0.06 };
+// footprint, not the body's (brushing one is a jump past it, not a vault over it). goV: the speeds a carried vault is tried at,
+// m/s, the slowest first; goNear, goStill: how far ahead of the body's edge the fence may be for it, m, walking and standing;
+// goSquare: how square on to the rail the way must go for it (the cosine: along a fence, no)
+export const VAULT = { minV: 1.2, hand: 0.28, land: 0.34, landK: 0.025, landMin: 0.18, landMax: 0.3, dMin: 0.45, dMax: 0.72, margin: 0.03, rail: 0.82, hipOver: 0.32, cutV: 0.5, CUT_S: 0.15, goV: [2.2, 2.6, 3, 3.4, 3.8], goNear: 0.9, goStill: 0.4, goSquare: 0.5, fpDip: 0.07, fpTilt: 0.07, postPad: 0.06 };
 
 // Where a ray from (x, y) along (dx, dy) goes into and out of a low thing's footprint grown by radius (a circle's r, a
 // box's sides): [in, out] in m along it, or null
@@ -112,7 +117,20 @@ export function planVault(x, y, vx, vy, vz, g, hop, radius, near, rightBusy = fa
   if (tx * lx * s + ty * ly * s < 0) { tx = -tx; ty = -ty; }
   const dm = (tin + tout) / 2, cx = x + dx * dm, cy = y + dy * dm;
   const rails = over.filter(o => (box ? o.c.x0 !== undefined : true) && o.c.rail > 0).map(o => o.c.rail);
-  return { s, D, mid, hx: cx + tx * VAULT.hand, hy: cy + ty * VAULT.hand, rail: rails.length ? Math.max(...rails) : VAULT.rail, t: 0, v };
+  return { s, D, mid, hx: cx + tx * VAULT.hand, hy: cy + ty * VAULT.hand, rail: rails.length ? Math.max(...rails) : VAULT.rail, t: 0, v, near: tin, out: exit, sq: Math.abs(tx * dy - ty * dx) };
+}
+// The vault that carries the body over, when the jump alone would not clear what is ahead (planVault, null): going (dx, dy), of
+// length 1, at v m/s, still: no key held. The same plan with go = { x, y } to hold V.v along until V.out, or null
+export function assistVault(x, y, dx, dy, v, still, vz, g, hop, radius, near, rightBusy = false) {
+  for (const s of VAULT.goV) {
+    if (s < v) continue;
+    const V = planVault(x, y, dx * s, dy * s, vz, g, hop, radius, near, rightBusy);
+    if (!V) continue;
+    if (V.near > (still ? VAULT.goStill : VAULT.goNear) || V.sq < VAULT.goSquare) return null;
+    V.go = { x: dx, y: dy };
+    return V;
+  }
+  return null;
 }
 
 // How far through the vault, 0 at the jump, 0.5 the hips over the rail, 1 the feet down (by time: the halves need not last

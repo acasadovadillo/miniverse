@@ -266,6 +266,7 @@ export class Barrow {
       if (a.kind === 'placed' && BULKY[a.o.placed]) return this.loadAction(a.o);
       if (a.kind === 'door') return g.doorAction(a.tile);
       if (a.kind === 'npc' || a.kind === 'kid') return g.actionFor(a);
+      if (!g.pointer) return this.parkAction();   // (in third person whatever is by it does not keep it from being parked)
       return { text: t('barrow.hands_full'), run: () => this.say(t('barrow.hands_full')) };
     }
     const o = (sc.placedNear?.(p.x, p.y, 1.7) || []).find(q => BULKY[q.placed]);

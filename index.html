@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.9">
+<meta name="miniverse-version" content="2026-12-26.12">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -107,8 +107,10 @@
 
   .panel { background: var(--wood); border: 3px solid var(--border); border-radius: 6px; box-shadow: inset 0 0 0 2px #5a3a20, 0 4px 0 rgba(0, 0, 0, .35); }
   #crosshair { display: none; position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: none; z-index: 5; mix-blend-mode: difference; background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
-  body.playing.aiming #crosshair { display: block; }
-  #aim-free { display: none; position: fixed; left: 50%; top: 58%; transform: translateX(-50%); padding: 4px 10px; font-size: 16px; pointer-events: none; z-index: 5; }
+  body.playing.aiming.cross #crosshair { display: block; }
+  /* (playing, no cursor at all: input.js syncLook) */
+  body.playing.aiming, body.playing.aiming * { cursor: none !important; }
+  #aim-free { display: none; position: fixed; left: 50%; top: 12%; transform: translateX(-50%); padding: 4px 10px; font-size: 16px; pointer-events: none; z-index: 5; }
   body.playing.aim-free #aim-free { display: block; }
   /* What the keys do (hud.prompt; ui/prompts.js puts it at the thing aimed at): a key and a text per row; what is not aimed at,
      at the bottom, in the middle (over the subtitles) */
@@ -141,6 +143,15 @@
   #chat.open .chat-line.old { opacity: 1; }
   #chat.open #chat-input { display: block; }
   body:not(.playing) #chat { display: none; }
+  /* (on a phone, the Enter button beside the field, and the open chat in what the keyboard leaves in sight, --vv-top and --vv-h,
+     chat.js: the field right over the keyboard. The user, 2026-12-26: «on a phone commands cannot be run») */
+  #chat-row { flex: none; display: flex; gap: 6px; }
+  #chat-send { display: none; }
+  body.mobile #chat.open { left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); width: auto; top: calc(var(--vv-top, 0px) + 6px); bottom: auto; height: calc(var(--vv-h, 100vh) - 12px); box-sizing: border-box; justify-content: flex-end; transition: none; }
+  body.mobile #chat.open #chat-input { flex: 1; min-width: 0; height: 44px; margin: 0; }
+  body.mobile #chat.open #chat-send { display: grid; place-items: center; flex: none; width: 60px; height: 44px; margin-top: 0; padding: 0; color: #14161a; background: var(--accent); border: 0; border-radius: var(--r-s); touch-action: none; }
+  #chat-send svg { width: 26px; height: 26px; }
+  #chat-send:active { filter: brightness(1.2); }
   #admin-tag { display: none; position: fixed; left: 16px; top: calc(var(--hud-top) + 53px); padding: 3px 10px; font-size: 15px; color: #ff9a5a; letter-spacing: 1px; }
   body.admin.playing #admin-tag, body.spectator.playing #admin-tag { display: block; }
   /* La lista de jugadores (mientras se mantiene Tab) */
@@ -897,6 +908,11 @@
   /* (left alone a few seconds, mobile.js idleFade: the joystick and every button fade out, still there under the finger; any touch
      brings them back at once) */
   body.touch-idle #touch { opacity: 0; transition: opacity .9s ease-in; }
+  /* (and with them the crosshair and the lines of text that stay on screen: the goal, the hints, the rows over a thing, the place's
+     name, the money and the clock; the user, 2026-12-26: «the crosshair and every message gone too when I touch nothing, more
+     immersive». What only comes for a moment (a toast, a big title, the speech bubbles, the chat) and the needs' warnings stay) */
+  body.touch-idle :is(#crosshair, #aim-free, #aim-dot, #hint, #prompt, #place, #hud-left, #hud-goal, #hud-tip, #hud-item, #hud-delta, #hud-place, #hud-right, #hud-bow) {
+    opacity: 0 !important; transition: opacity .9s ease-in !important; }
   .tb { position: fixed; width: 58px; height: 58px; border-radius: 14px; background: rgba(38, 26, 18, .65); border: 2px solid rgba(232, 196, 122, .8); color: #ffe7b0; font: 600 20px var(--font-ui); touch-action: none; }
   .tb.on { background: rgba(120, 80, 30, .8); }
   /* (phones and tablets, mobile.js: the joystick bottom left, the buttons bottom right, the rotate screen) */
@@ -1753,7 +1769,7 @@
   <div id="players" class="panel" aria-live="polite"><h3 data-i18n="gui.players.title">Players</h3><ul id="players-list"></ul></div>
   <div id="title-msg" hidden></div>
   <canvas id="held-map" hidden></canvas>
-  <div id="chat"><div id="chat-log"></div><input id="chat-input" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"></div>
+  <div id="chat"><div id="chat-log"></div><div id="chat-row"><input id="chat-input" maxlength="120" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="send" spellcheck="false" placeholder="Type a message or a command (/help)" data-i18n-attr="placeholder:gui.chat.placeholder"><button id="chat-send" type="button" aria-label="Send" data-i18n-attr="aria-label:gui.chat.send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v7a3 3 0 0 1-3 3H5M10 10l-5 5 5 5"/></svg></button></div></div>
   <div id="toasts"></div>
 
   <!-- Inicio de sesión -->
@@ -1951,10 +1967,10 @@
             <dt><kbd>WASD</kbd></dt><dd data-i18n="controls.walk">Walk (up is where the camera is looking)</dd>
             <dt><kbd>W</kbd> <kbd>W</kbd> · <kbd>W</kbd> <kbd>W</kbd> <kbd>W</kbd></dt><dd data-i18n="controls.run">Jog: tap W, then press it again and hold it (it uses no energy). Sprint: tap W twice and hold it on the third press (it drains the energy bar; out of breath, you drop to a jog). Let go of W and you stop; the next press walks again. Riding, one press walks, the second canters (it trots on the way up) and the third gallops; swimming, a steady crawl and a fast swim</dd>
             <dt><kbd>Shift</kbd></dt><dd data-i18n="controls.crouch">Posture. A tap: crouch, or stand up if you're crouching. Hold it: sit on the ground; sitting, hold it again to lie face up (a tap brings you up one step: lying, you sit up; sitting, you crouch). Walking gets you up. While crouching you move slowly and what you place doesn't connect to its neighbors. While swimming, Shift dives: hold it to go down, and Space to come up</dd>
-            <dt data-i18n-html="controls.social.keys"><kbd>Y</kbd> or right click</dt><dd data-i18n="controls.social">Greet the person under the cursor or in front of you (a neighbor, your child, another player); hold it to provoke them instead. The village notices: your reputation is in the journal</dd>
+            <dt data-i18n-html="controls.social.keys"><kbd>Y</kbd> or right click</dt><dd data-i18n="controls.social">Greet the person in front of you (a neighbor, your child, another player); hold it to provoke them instead. The village notices: your reputation is in the journal</dd>
             <dt data-i18n="controls.use.keys">Left click</dt><dd data-i18n="controls.use">Use what you're holding: chop, mine, water, sow, fish, attack, eat, place… Hold to keep going.</dd>
             <dt data-i18n-html="controls.jump.keys"><kbd>Space</kbd></dt><dd data-i18n="controls.jump">Jump (in a dialogue: continue). While swimming, hold it to come up; at the surface next to the shore, climb out</dd>
-            <dt data-i18n-html="controls.interact.keys"><kbd>E</kbd> or <kbd>Enter</kbd></dt><dd data-i18n="controls.interact">Interact with what you point at with the mouse (2 tiles away at most; pointing at nothing, with the nearest thing): talk, doors (a little away, you walk up and push it by hand; moving stops it), chests, stations, sleep, harvest, animals. What each key does shows at the thing; a key with a ring has to be held</dd>
+            <dt data-i18n-html="controls.interact.keys"><kbd>E</kbd> or <kbd>Enter</kbd></dt><dd data-i18n="controls.interact">Interact with what your character has near and in front (in first person, what is under the crosshair): talk, doors (a little away, you walk up and push it by hand; moving stops it), chests, stations, sleep, harvest, animals. What each key does shows at the thing; a key with a ring has to be held</dd>
             <dt><kbd>F</kbd></dt><dd data-i18n="controls.ride">Get on or off: a vehicle, your horse, a boat, a cart, the wheelbarrow</dd>
             <dt><kbd>Ctrl</kbd></dt><dd data-i18n="controls.ctrl_crouch">A tap: crouch, or stand up (Shift keeps doing every posture)</dd>
             <dt><kbd>Alt</kbd></dt><dd data-i18n="controls.gestures">Hold it: the gestures (wave, nod, point…); move the mouse and let go</dd>
@@ -1984,8 +2000,8 @@
             <dt data-i18n-html="controls.bags.keys"><kbd>X</kbd> on your horse</dt><dd data-i18n="controls.bags">Saddlebags: X on your horse, or riding (12 stacks; B and C also pay from them)</dd>
             <dt data-i18n-html="controls.select.keys"><kbd>1</kbd>–<kbd>9</kbd> or wheel</dt><dd data-i18n="controls.select">Choose an item</dd>
             <dt data-i18n-html="controls.bait.keys"><kbd>R</kbd> with the rod or the fish trap</dt><dd data-i18n="controls.bait">Change the bait (Shift+R, the other way). The bait makes the rig: the float, the bottom or a lure</dd>
-            <dt><kbd>R</kbd></dt><dd data-i18n="controls.rotate">Rotate what you're about to place (aim with the mouse: up to 4 tiles). Held, it keeps turning; tapped, in 15° steps, snapping to the tiles</dd>
-            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd data-i18n="controls.camera_turn">Turn the camera around you (hold: smooth turn)</dd>
+            <dt><kbd>R</kbd></dt><dd data-i18n="controls.rotate">Rotate what you're about to place (it goes where the camera looks, close to you). Held, it keeps turning; tapped, in 15° steps, snapping to the tiles</dd>
+            <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd data-i18n="controls.camera_turn">Turn the camera around you, as the mouse does (hold: smooth turn)</dd>
             <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd data-i18n="controls.camera_tilt">Raise the camera until you almost see from above, or lower it to ground level</dd>
             <dt data-i18n-html="controls.zoom.keys"><kbd>+</kbd> / <kbd>−</kbd> or <kbd>Ctrl</kbd>+wheel</dt><dd data-i18n="controls.zoom">Zoom the camera in and out</dd>
             <dt><kbd>V</kbd></dt><dd data-i18n-html="controls.view">First or third person (in first person, <kbd>↑</kbd> <kbd>↓</kbd> look up and down)</dd>

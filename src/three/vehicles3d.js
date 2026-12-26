@@ -139,11 +139,11 @@ export class VehiclesView {
   // ---------- the cameras (engine.js updateCamera, seated) ----------
   camera(game, scene, c, dt, ease, P) {
     const v = this.view, cam = v.camera, p = game.player, k = game.vehicles.find(game.vehicles.seat.id)?.rec.k;
-    // (the arrows turn it round the vehicle; let go, it comes back behind while it moves: the offset, eased to 0)
+    // (the mouse and the arrows turn it round the vehicle; let go, it comes back behind while it moves: the offset, eased to 0)
     // (just in: it turns round to behind by itself, unless the arrows take it first)
     const S = game.vehicles.seat;
     if (this.seatOf !== S) { this.seatOf = S; this.recenter = true; this.rise = this.riseV = 0; }
-    this.handT = CAM.turn || CAM.tilt ? 0 : this.handT + dt;
+    this.handT = CAM.turn || CAM.tilt || performance.now() - CAM.movedAt < 150 ? 0 : this.handT + dt;   // (the mouse too)
     if (!this.handT) this.recenter = false;
     let off = wrapA(CAM.yaw - (P.yaw + Math.PI));
     if (this.recenter) { off *= Math.exp(-dt * 5); if (Math.abs(off) < 0.01) this.recenter = false; }

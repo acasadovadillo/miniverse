@@ -102,8 +102,6 @@ export const settingsRows = {
     { id: 'camera', group: G + 'camera', key: 'camera', values: vals('camera', 'shoulder', 'high'), get: () => (Settings.v.camera === 'high' ? 'high' : 'shoulder') },
     // A vehicle's chase camera comes back behind it by itself a moment after the arrows, while it moves (three/vehicles3d.js)
     { id: 'car_back', group: G + 'camera', key: 'carBack' },
-    // The mouse turns the third person's camera too and the middle of the screen aims, as in GTA (off: the arrows, the cursor free)
-    { id: 'mouse_cam', group: G + 'camera', key: 'mouseCam' },
     // How fast the mouse and the finger turn the camera (10-200 %), and up and down the other way round (camera.js lookBy, mobile.js)
     { id: 'look_sens', group: G + 'camera', bar: true, min: 10, max: 200, step: 10, format: n => `${n} %`, get: () => Math.round((+Settings.v.lookSens || 1) * 100), set: v => Settings.set('lookSens', v / 100), def: 100, show: MENU },
     { id: 'invert_y', group: G + 'camera', key: 'invertY', show: MENU },

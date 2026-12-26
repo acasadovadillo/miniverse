@@ -13,7 +13,7 @@ import { talkContext, pickTopic, moodOf, learn, thing, someOf, countOf, WISH_DAY
 import { levelIndex, recent } from './reputation.js';
 import { tearStage, TEAR } from './clothing.js';
 import { ROUTINES, SPEED, placeAt, slotAt, opensNext, worksNext, leavesHome, shopHours, weekdayOf, setEnv, forget, tavernSpot, SEATS, BAR_FROM, hhmm, UPSTAIRS, setInnUp, setHouseUp } from './routines.js';   // (a cycle too, the same way)
-import { wayRound } from './world/walkways.js';
+import { wayRound, wayTo } from './world/walkways.js';
 import { upstairsOf } from './world/upway.js';
 import { FLAT, FLAT_ON } from './world/flat.js';
 import { RECALLS } from './remarks.js';   // (a cycle, read only inside functions: remarks.js reads PEOPLE the same way)
@@ -223,6 +223,7 @@ const GIFT_GESTURE = { loved: 'wave', liked: 'nod', neutral: 'nod', hated: { kin
 
 // How they follow the clock (routines.js placeAt): held up (a talk, a greeting) they fall behind (lag, s) and make up for it
 // walking faster, so a few seconds later every game has them in the same place again
+const DETOUR_FROM = 0.7, DETOUR_S = 1;   // (Neighbor.detour)
 const CATCH = 1.5, SNAP = 12, JUMP_MS = 8000;   // × their pace; tiles away, they are just put there; a clock that jumps
 // (those of the tavern eat at meal times, at their place)
 const mealHour = ms => { const h = (ms % DAY) / HOUR_MS; return (h >= 13.5 && h < 15.5) || (h >= 20.5 && h < 22.5); };
@@ -307,8 +308,21 @@ class Neighbor extends Person {
   }
   // Their height over the ground: on a stairs or upstairs (routines.js UPSTAIRS; as before, always on the ground)
   lift(z) { if (UPSTAIRS) this.z = this.floor = z || 0; }
+  // Behind where the timetable has them (after a talk, a fight, somebody in their way), what they walk to is not the straight
+  // line but the way round what stands in between: the first point of it, looked for again every DETOUR_S. Only on the ground
+  // floor, and only DETOUR_FROM m away or more: nearer they are on their way already
+  detour(x, y) {
+    const w = this.game?.world, t = this.game?.time || 0;
+    if (!w?.at || this.z > 0.05 || Math.hypot(x - this.x, y - this.y) < DETOUR_FROM) { this.round = null; return null; }
+    let r = this.round;
+    if (!r || t - r.t > DETOUR_S || t < r.t) r = this.round = { t, way: wayTo(w, [this.x, this.y], [x, y]) || [] };
+    while (r.way.length && Math.hypot(r.way[0][0] - this.x, r.way[0][1] - this.y) < 0.15) r.way.shift();
+    return r.way.length > 1 ? r.way[0] : null;   // (one point left, or no way at all: straight on, as before)
+  }
   // A step towards a point, at their pace (a little more if they are behind)
   head(x, y, dt) {
+    const q = this.detour(x, y);
+    if (q) [x, y] = q;
     const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy), go = Math.min(d, SPEED * CATCH * dt);
     if (d < 1e-4 || !(dt > 0)) { this.vx = this.vy = 0; return; }
     this.pose = null; delete this.yaw; this.still = false;

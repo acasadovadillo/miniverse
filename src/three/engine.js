@@ -654,7 +654,7 @@ export class View3D {
   // drawing the bow, on the ground, talking or carried as a passenger. Riding, the way the horse goes. It never swings round
   // behind the player (that, removed on 2026-12-02, was «un lío»)
   steer(game, p, c, dt) {
-    const hand = CAM.turn || CAM.tilt || CAM.mouse;   // (the mouse camera: the mouse steers it, never the game)
+    const hand = CAM.turn || CAM.tilt || performance.now() - CAM.movedAt < 150;   // (the mouse or the stick moving, as an arrow held)
     c.handT = hand ? 0 : (c.handT ?? STEER.hand) + dt;
     const sp = Math.hypot(p.vx || 0, p.vy || 0);
     let want = 0, d = 0;
@@ -1524,7 +1524,8 @@ export class View3D {
   // does go to its right, ui/prompts.js), or with ?contorno=0 the yellow outline of before. Not a mark on the ground
   // (tracks.js): its tag says it, and what the click would take there keeps its own mark
   drawOutline() {
-    const g = this.game, h = g?.highlight, a = g && this.shown === g.scene && ((h && h.track === undefined ? h : null) || this.gatherAim(g));
+    const g = this.game, h = g?.touchCtx && g.mouse?.front ? null : g?.highlight, a =   // (a phone in third person: the row stands on the thing itself, no dot; ui/prompts.js)
+      g && this.shown === g.scene && ((h && h.track === undefined ? h : null) || this.gatherAim(g));
     if (OUTLINE) { if (a) this.outliner.draw(this.renderer, this.camera, a, g.scene, g.player, g.time); return; }
     (this.dot ||= new AimDot()).show(a && g.player ? this.outliner.point(a, g.scene, g.player) : null, this.camera);
     this.dotFor = this.dot.at ? a : null;
