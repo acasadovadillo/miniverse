@@ -1,8 +1,8 @@
-// Las ventanas de la partida (mochila, fabricar, cofre): se abren encima del mundo sin parar el juego, así que se
-// puede seguir andando con ellas abiertas. Se arrastran por el título y recuerdan su sitio en cada navegador. La chincheta
-// decide qué pasa al sacar el cursor: fijada, se queda como está; sin fijar, se recoge y solo se ve el título hasta que
-// vuelve el cursor. Esc cierra la de encima. En una pantalla táctil van entre los controles, que siguen a mano; en una
-// estrecha, abajo; en las dos, no se mueven.
+// The game windows (backpack, crafting, chest): they open over the world without stopping the game, so one
+// can keep walking with them open. They are dragged by the title and remember their place in each browser. The pin
+// decides what happens on moving the cursor out: pinned, it stays as it is; unpinned, it folds up and only the title shows
+// until the cursor returns. Esc closes the top one. On a touch screen they go between the controls, which stay at hand; on
+// a narrow one, at the bottom; on both, they do not move.
 import { t } from '../i18n.js';
 const $ = id => document.getElementById(id);
 const KEY = 'pueblo-brotes:ventanas', COLLAPSE_AFTER = 400, BASE_Z = 11, MARGIN = 8, EDGE = 16, GAP = 8, TITLE_H = 44;   // (EDGE: the HUD's corner margin)
@@ -13,8 +13,8 @@ function loadSaved() { try { return JSON.parse(localStorage.getItem(KEY)) || {};
 
 export function initWindows(game) {
   const wins = new Map(), saved = loadSaved();
-  let order = [];   // las abiertas, la última, la de encima
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* (sin almacenamiento: se olvida al recargar) */ } };
+  let order = [];   // the open ones, the last one, the top one
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* (without storage: it is forgotten on reloading) */ } };
   const changed = () => { game.windowsOpen = order.length > 0; document.body.classList.toggle('win-open', game.windowsOpen); cover(); };
   // The clock, the first steps and the body chip at the top left (and the minimap) hide while an open window lies over them (the windows
   // are a little see-through: the clock's text would show through the title), and come back when it goes, folds or moves away
@@ -54,15 +54,15 @@ export function initWindows(game) {
     const under = floor + chip + (ch ? ch + GAP : 0);
     return [EDGE, under + h <= bottomLimit(EDGE, w) ? under : floor];
   }
-  // Ponerla donde toca, sin que se salga: siempre queda a la vista su título
+  // Putting it where it belongs, without it going off screen: its title always stays in view
   function place(w) {
     const { el, spot } = w;
     if (fixedLayout()) { el.style.left = el.style.top = el.style.maxHeight = ''; return; }
     el.style.maxHeight = '';   // (measured at its full height: a cap from an earlier place would choose another spot)
     const r = el.getBoundingClientRect();
-    if (!r.width) return;   // (oculta, en la pausa, el mapa o una tienda: se coloca al volver)
+    if (!r.width) return;   // (hidden, during the pause, the map or a shop: it is placed on returning)
     const s = saved[w.id] || {}, [dx, dy] = spot(r.width, r.height);
-    // (entera en la pantalla, si cabe; si no, con el título a la vista y lo demás con su barra)
+    // (whole on the screen, if it fits; if not, with the title in view and the rest with its scrollbar)
     const x = Math.max(MARGIN, Math.min(innerWidth - r.width - MARGIN, s.x ?? dx));
     let y = Math.max(MARGIN, Math.min(innerHeight - r.height - MARGIN, s.y ?? dy));
     // (never over the status bars: a place saved before they went to the top left, or a tall window pushed up)
@@ -72,7 +72,7 @@ export function initWindows(game) {
     fit(el, y, spot === leftSpot && s.y == null ? bottomLimit(x, r.width) : innerHeight - MARGIN);
     cover();
   }
-  // Lo que puede medir, según dónde queda: así siempre se llega a su final con la barra
+  // What it can measure, depending on where it ends up: so one can always reach its end with the scrollbar
   // (bottom: how low it may end; the left window in its own place, over the hotbar)
   const fit = (el, top, bottom = innerHeight - MARGIN) => { el.style.maxHeight = `${Math.max(TITLE_H * 3, bottom - top)}px`; };
   function setPin(w, on) {
@@ -86,7 +86,7 @@ export function initWindows(game) {
   }
   function add(id, { close, spot, onOpen, onClose }) {
     const el = $(id), head = el.querySelector('h2'), w = { id, el, head, spot, onOpen, onClose, pinned: true, timer: 0 }, closer = $(close);
-    // La chincheta, junto al botón de cerrar (en el mismo grupo)
+    // The pin, next to the close button (in the same group)
     let group = closer.parentElement;
     if (group === head) { group = document.createElement('span'); head.append(group); group.append(closer); }
     w.pin = document.createElement('button');
@@ -95,25 +95,26 @@ export function initWindows(game) {
     w.pin.onclick = () => setPin(w, !w.pinned);
     setPin(w, !saved[id]?.unpinned);
     wins.set(id, w);
-    // Encima de las demás al tocarla; y sin quedarse el foco en un botón (Espacio saltaría y lo pulsaría otra vez)
+    // On top of the others when touched; and without the focus staying on a button (Space would jump and press it
+    // again)
     el.addEventListener('pointerdown', () => { if (isOpen(id)) front(id); }, true);
     el.addEventListener('click', () => { const a = document.activeElement; if (a instanceof HTMLButtonElement && el.contains(a)) a.blur(); });
-    // Recogerse al salir el cursor, si no está fijada
+    // Folding up when the cursor leaves, if it is not pinned
     el.addEventListener('pointerleave', e => {
       if (w.pinned || e.pointerType !== 'mouse' || w.drag) return;
       clearTimeout(w.timer);
       w.timer = setTimeout(() => {
         el.classList.add('collapsed'); cover();
-        if (el.contains(document.activeElement)) document.activeElement.blur();   // (lo que se siga tecleando no va a un buscador oculto)
+        if (el.contains(document.activeElement)) document.activeElement.blur();   // (what one keeps typing does not go to a hidden search box)
       }, COLLAPSE_AFTER);
     });
     el.addEventListener('pointerenter', () => { clearTimeout(w.timer); if (el.classList.contains('collapsed')) { el.classList.remove('collapsed'); cover(); } });
-    // Arrastrarla por el título
+    // Dragging it by the title
     head.addEventListener('pointerdown', e => {
       if (e.target.closest('button, input') || fixedLayout() || e.button !== 0) return;
       const r = el.getBoundingClientRect();
       w.drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-      try { head.setPointerCapture(e.pointerId); } catch { /* (un puntero que ya no está) */ }
+      try { head.setPointerCapture(e.pointerId); } catch { /* (a pointer that is no longer there) */ }
       e.preventDefault();
     });
     head.addEventListener('pointermove', e => {
@@ -129,7 +130,7 @@ export function initWindows(game) {
       if (!w.drag) return;
       w.drag = null;
       const r = el.getBoundingClientRect();
-      if (!r.width) return;   // (se ha cerrado mientras se arrastraba: no hay sitio que recordar)
+      if (!r.width) return;   // (it was closed while being dragged: there is no place to remember)
       Object.assign(saved[id] ||= {}, { x: Math.round(r.left), y: Math.round(r.top) });
       persist();
     };

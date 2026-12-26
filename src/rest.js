@@ -1,7 +1,8 @@
-// Posturas: sentarse en una silla, tumbarse en la cama (sin dormir) y sentarse o tumbarse en el suelo (Shift held: posture).
-// Mientras tanto no se anda; moverse, saltar o E (levantarse) devuelven al jugador a donde estaba.
-// La postura va en p.pose = { kind: 'sit' | 'floorSit' | 'lie' | 'floorLie' | 'bath', yaw, h } y la ven los demás
-// jugadores (va con su estado). h: la altura del cuerpo sobre el suelo (en la cama, sobre el colchón).
+// Postures: sitting on a chair, lying on the bed (without sleeping) and sitting or lying on the ground (Shift held:
+// posture).
+// Meanwhile one does not walk; moving, jumping or E (getting up) return the player to where they were.
+// The posture goes in p.pose = { kind: 'sit' | 'floorSit' | 'lie' | 'floorLie' | 'bath', yaw, h } and the other
+// players see it (it goes with their state). h: the body's height above the floor (in the bed, above the mattress).
 // 'bath' (Plan E §4.1): sitting in a tub, p.bathing set; body.js runs the bath. On the network it goes as a sit (index 0)
 // plus st.ba, so an old client sees someone sitting in the tub (live.js)
 import { keys } from './input.js';
@@ -37,34 +38,34 @@ export class Rest {
   constructor(game) { this.game = game; }
   get p() { return this.game.player; }
   reset() { this.cancelWalk(); if (this.p) { this.p.pose = null; this.p.sleeping = false; this.p.bathing = false; } this.twin = null; this.hipAt = null; this.thudAt = 0; }
-  // Mirando hacia (dx, dy): el ángulo del modelo (z+ hacia delante)
+  // Facing (dx, dy): the model's angle (z+ forward)
   static yaw(dx, dy) { return Math.atan2(dx, dy); }
 
-  // En una silla: en su centro, mirando hacia donde mira ella (con el giro que tenga: o.yaw)
-  // En el sofá, en la plaza que quede más cerca (la suya o la de al lado), algo más hundido (y en el sillón)
+  // On a chair: at its centre, facing where it faces (with whatever turn it has: o.yaw)
+  // On the sofa, in the seat that is nearest (its own or the one beside it), sunk somewhat (and in the armchair)
   sit(o) {
     if (this.game.carry?.refuse()) return;   // (with something in the arms: carry.js)
     const yaw = o.yaw, p = this.p;
     let [x, y] = [o.x, o.y];
     if (o.placed === 'sofa' || o.placed === 'pew') { const [sx, sy] = sideOf(yaw); if (Math.hypot(x + sx - p.x, y + sy - p.y) < Math.hypot(x - p.x, y - p.y)) { x += sx; y += sy; } }
-    const soft = o.placed === 'sofa' || o.placed === 'sillon';   // (en el sofá y en el sillón, más hundido y algo más adelante)
+    const soft = o.placed === 'sofa' || o.placed === 'sillon';   // (on the sofa and in the armchair, more sunk and a little further forward)
     const barber = o.placed === 'barber_chair' || o.placed === 'tattoo_chair', pew = o.placed === 'pew', fwd = soft ? 0.05 : pew ? 0 : barber ? -0.1 : -0.04;
     this.take({ kind: 'sit', yaw, h: soft ? SOFA : o.placed === 'taburete' ? STOOL : o.placed === 'stone_bench' ? BENCH : barber ? BARBER : pew ? PEW : SEAT }, x + Math.sin(yaw) * fwd, y + Math.cos(yaw) * fwd);
   }
-  // En una cama: boca arriba, con la cabeza en la almohada (la casilla de la cabecera). En la doble, del lado
-  // que quede más cerca y esté libre (twin: dónde está el otro lado, para saber quién se tumba ahí: ver la familia)
+  // On a bed: face up, with the head on the pillow (the headboard's tile). On the double one, on the side
+  // that is nearest and free (twin: where the other side is, to know who lies there: see the family)
   lie(o) {
     if (this.game.carry?.refuse()) return;
     const p = this.p, along = dirOf(o.yaw);
-    // (como en Minecraft: con criaturas cerca no se puede descansar)
+    // (as in Minecraft: with creatures nearby one cannot rest)
     if (this.game.gamemode === 'survival' && this.game.mobs?.near(p.x, p.y, 8)) { hud.toast(t('rest.creatures_near'), 'warn'); return; }
     if (o.tent || o.placed === 'tent') return this.tentLie(o);
-    const foot = o.placed === 'cama_nino' ? 0.85 : 1.05;   // (de los pies a la cabecera)
+    const foot = o.placed === 'cama_nino' ? 0.85 : 1.05;   // (from the feet to the headboard)
     const spot = (x, y) => [x + along[0] * foot, y + along[1] * foot];
     // (a neighbour asleep in it: their house)
     if (this.game.neighbors?.people.some(n => n.asleep && !n.hidden && Math.hypot(n.x - spot(o.x, o.y)[0], n.y - spot(o.x, o.y)[1]) < 0.6)) { hud.toast(t('bed.taken'), 'warn'); return; }
     let at = spot(o.x, o.y), twin = null;
-    if (o.placed === 'cama_doble') {   // (la otra mitad, a su derecha)
+    if (o.placed === 'cama_doble') {   // (the other half, to its right)
       const [ux, uy] = sideOf(o.yaw), sides = [[o.x, o.y], [o.x + ux, o.y + uy]].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y)).map(s => spot(...s));
       const taken = s => this.game.live.others.some(q => q.sc === 'world' && q.entity?.pose?.kind === 'lie' && Math.hypot(nearX(q.entity.x, s[0]) - s[0], q.entity.y - s[1]) < 0.4);
       if (taken(sides[0]) && taken(sides[1])) { hud.toast(t('rest.bed_taken'), 'warn'); return; }
@@ -145,13 +146,13 @@ export class Rest {
     this.take({ kind: 'bath', yaw: Rest.yaw(-dx, -dy), h: BATH }, x, y);
     if (p.pose?.kind === 'bath') p.bathing = true;
   }
-  // En el suelo, donde está, mirando hacia donde miraba. True when the posture changed (sat, lay down or got up)
+  // On the ground, where it is, facing where it was facing. True when the posture changed (sat, lay down or got up)
   floor(kind) {
     if (this.game.carry?.refuse()) return false;
-    if (this.game.gamemode === 'spectator') return false;   // (el espectador no se sienta)
+    if (this.game.gamemode === 'spectator') return false;   // (the spectator does not sit)
     const p = this.p;
     if (!p || p.boat || p.aboard || p.mount || this.game.busy) return false;
-    if (p.swim || p.depth > 0.3) { hud.toast(t('rest.in_water'), 'warn'); return false; }   // (nadando, o con el agua por las rodillas)
+    if (p.swim || p.depth > 0.3) { hud.toast(t('rest.in_water'), 'warn'); return false; }   // (swimming, or with the water up to the knees)
     const was = p.pose?.kind;
     if (was === kind) { this.stand(); return true; }
     // (from another posture, from where one stands up: back. Between sitting and lying on the floor: the hip where it is,
@@ -239,7 +240,7 @@ export class Rest {
   take(pose, x, y, z = 0) {
     const p = this.p;
     if (!p || p.mount || p.boat || p.aboard) return false;
-    this.back = [p.x, p.y, p.z || 0];   // (al levantarse, vuelve aquí; and up there, standing on a bed: entities.js floorAt)
+    this.back = [p.x, p.y, p.z || 0];   // (on getting up, it comes back here; and up there, standing on a bed: entities.js floorAt)
     const W = this.game.world;   // (on an upper floor one built, its seats and beds are up there too: world/storey.js)
     if (z < UP_H - UP_NEAR && this.game.scene === W && W?.upstairs?.(p.x, p.y, p.z)) z += UP_H;
     this.hipAt = null;   // (floor sets it again after a floorSit or a floorLie)
@@ -294,11 +295,11 @@ export class Rest {
     if (near && Math.abs(floorAt(x, y, near, z) - z) > 0.05) return back;
     return [x, y, z];
   }
-  // Moverse levanta; con una postura no se usa nada (E: levantarse). pose.min: not before (thrown off a horse, horse.js)
+  // Moving gets one up; with a posture nothing is used (E: get up). pose.min: not before (thrown off a horse, horse.js)
   update(dt) {
     this.walkOn(dt);
     if (this.thudAt && performance.now() >= this.thudAt) this.thud();
     const p = this.p;
-    if (p?.pose && !this.game.family.scene && !(p.pose.min > this.game.time) && (keys.up || keys.down || keys.left || keys.right)) this.stand();   // (mientras salen los corazones, no)
+    if (p?.pose && !this.game.family.scene && !(p.pose.min > this.game.time) && (keys.up || keys.down || keys.left || keys.right)) this.stand();   // (while the hearts come out, no)
   }
 }

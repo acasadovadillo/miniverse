@@ -1,16 +1,16 @@
-// Lo que lleva su tiempo, como en Minecraft: el horno funde (cada mineral, un lingote) y hace carbón, el alambique
-// destila pociones (un ingrediente llena hasta tres frascos) y la noria muele el trigo en harina (sin combustible: la
-// mueve el río). Cada uno tiene sus casillas (lo que se funde o el ingrediente, los frascos y el combustible) y lo
-// hecho, que se recoge (y da experiencia). Sigue solo aunque no estés delante: lo que lleva hecho se calcula con el
-// tiempo que ha pasado; sin combustible o sin nada que hacer, se para.
-// Se guarda en el trozo del mundo, como los cofres: jugando juntos lo ven y lo usan todos.
+// What takes its time, as in Minecraft: the furnace smelts (each ore, an ingot) and makes charcoal, the still
+// distils potions (one ingredient fills up to three flasks) and the waterwheel grinds the wheat into flour (without
+// fuel: the river turns it). Each one has its slots (what is smelted or the ingredient, the flasks and the fuel) and
+// what is done, which is collected (and gives experience). It goes on by itself even if you are not in front: what it
+// has done is computed from the time that has passed; without fuel or with nothing to do, it stops.
+// It is saved in the world's chunk, like the chests: playing together everyone sees and uses it.
 import { ITEMS } from './items.js';
 import { CHUNK } from './world/gen.js';
 import { Audio } from './audio.js';
 import { t } from './i18n.js';
 
-// time: segundos por cada cosa; makes: lo que sale de cada cosa y la experiencia que da; fuels: los segundos que arde
-// cada combustible (sin fuels, no le hace falta); the: cómo se dice; help: lo que se explica con él vacío
+// time: seconds per thing; makes: what comes out of each thing and the experience it gives; fuels: the seconds each
+// fuel burns (without fuels, it does not need any); the: how it is called; help: what is explained when it is empty
 export const MACHINES = {
   horno: {
     get title() { return t('machine.horno.title'); }, get the() { return t('machine.horno.the'); }, time: 10, slots: { get in() { return t('machine.horno.in'); }, get fuel() { return t('machine.horno.fuel'); } },
@@ -38,14 +38,14 @@ export const MACHINES = {
 };
 const MAX_STACK = id => ITEMS[id].stack || 99;
 
-// Lo que cabe en cada casilla
+// What fits in each slot
 export function fits(def, slot, id) {
   if (slot === 'in') return !!def.makes[id];
   if (slot === 'fuel') return !!def.fuels?.[id];
   if (slot === 'bottle') return id === 'frasco';
   return false;
 }
-// ¿Qué haría ahora? { out, xp, n } o null (sin nada que hacer, sin frascos o sin sitio para lo hecho)
+// What would it make now? { out, xp, n } or null (with nothing to do, without flasks or without room for what is done)
 function job(m, def) {
   const r = m.in && def.makes[m.in.id];
   if (!r) return null;
@@ -55,7 +55,7 @@ function job(m, def) {
 }
 const take = (m, slot, n) => { m[slot].n -= n; if (m[slot].n <= 0) delete m[slot]; };
 
-// Lo que ha hecho desde la última vez que se miró, hasta ahora (now, en ms). Cambia m y lo devuelve
+// What it has done since the last time it was looked at, until now (now, in ms). It changes m and returns it
 export function settle(m, def, now = Date.now()) {
   let dt = Math.max(0, Math.min(now - (m.t || now), 7 * 864e5)) / 1000;
   m.t = now;
@@ -82,7 +82,7 @@ export function settle(m, def, now = Date.now()) {
   return m;
 }
 
-// El de una estación colocada (tile: su casilla), o null; con create, lo crea vacío si no lo hay
+// The one of a placed station (tile: its tile), or null; with create, it creates it empty if there is none
 export function machineAt(world, tile, create = false) {
   const d = world.delta(Math.floor(tile[0] / CHUNK), Math.floor(tile[1] / CHUNK), create), k = `${tile[0]},${tile[1]}`;
   if (!d) return null;
@@ -91,7 +91,7 @@ export function machineAt(world, tile, create = false) {
 }
 export const machineEmpty = m => !m || !(m.in || m.fuel || m.out || m.bottle);
 
-// Lo que se hace con él desde la pantalla de fabricar (kind: horno, alambique o noria; tile: dónde está)
+// What is done with it from the crafting screen (kind: furnace, still or waterwheel; tile: where it is)
 export class Machines {
   constructor(game) { this.game = game; }
   get(tile, kind, create = false) {
@@ -99,8 +99,8 @@ export class Machines {
     if (m) settle(m, MACHINES[kind]);
     return m;
   }
-  touched(tile) { this.game.world.chestTouched(tile[0], tile[1]); }   // (jugando juntos, que lo vean los demás)
-  // Poner en una casilla lo de una casilla de la mochila (lo que quepa)
+  touched(tile) { this.game.world.chestTouched(tile[0], tile[1]); }   // (playing together, so the others see it)
+  // Putting into a slot what is in a backpack slot (as much as fits)
   put(tile, kind, slot, i) {
     const g = this.game, def = MACHINES[kind], s = g.inv.slots[i];
     if (!s || !fits(def, slot, s.id)) return;
@@ -113,11 +113,11 @@ export class Machines {
     this.touched(tile);
     Audio.place();
   }
-  // Devolver a la mochila lo de una casilla (o recoger lo hecho, con su experiencia)
+  // Returning to the backpack what is in a slot (or collecting what is done, with its experience)
   takeBack(tile, kind, slot) {
     const g = this.game, m = this.get(tile, kind);
     const cur = m?.[slot];
-    if (!cur || !ITEMS[cur.id]) return;   // (lo de una versión más nueva se queda: aquí no se puede usar, y no se pierde)
+    if (!cur || !ITEMS[cur.id]) return;   // (what comes from a newer version stays: here it cannot be used, and it is not lost)
     const left = g.inv.add(cur.id, cur.n);
     const got = cur.n - left;
     if (!got) { g.gather.float(t('craft.no_room'), '#ffb0a0'); Audio.error(); return; }

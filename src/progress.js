@@ -1,5 +1,5 @@
-// Progreso: estadísticas, habilidades que suben con el uso, las colecciones (del diario), logros
-// y las páginas del diario de un farero, sueltas en los cofres.
+// Progress: statistics, skills that rise with use, the collections (in the journal), achievements
+// and the pages of a lighthouse keeper's journal, loose in the chests.
 import { ITEMS, FISH, BUGS, LEGACY_ITEMS, thingNoun } from './items.js';
 import { Audio } from './audio.js';
 import { hud } from './ui/hud.js';
@@ -10,7 +10,7 @@ import { trackerDone } from './tracks.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ---------- Estadísticas ----------
+// ---------- Statistics ----------
 export class Stats {
   constructor() { this.v = {}; }
   reset(save) { this.v = save.stats || {}; }
@@ -23,7 +23,7 @@ export class Stats {
 // ---------- Habilidades ----------
 // Their names and perks: skill.<id> and skill.<id>.perk in the language files (read when shown: they follow the language)
 export const SKILL_IDS = ['tala', 'mineria', 'agricultura', 'pesca', 'cocina', 'construccion', 'granja', 'combate', 'diving', 'tracking', 'explore'];
-const xpFor = lvl => 25 * lvl * (lvl + 1);   // experiencia total para llegar a un nivel
+const xpFor = lvl => 25 * lvl * (lvl + 1);   // total experience to reach a level
 export class Skills {
   constructor(game) { this.game = game; this.xp = {}; }
   reset(save) { this.xp = save.skills || {}; }
@@ -35,7 +35,7 @@ export class Skills {
     const after = this.level(k);
     if (after > before) { hud.toast(t('skill.up', { skill: t(`skill.${k}`), n: after }), 'good'); Audio.unlock(); }
   }
-  bonus(k) { return this.level(k) * 0.03; }                        // probabilidad extra de algo bueno
+  bonus(k) { return this.level(k) * 0.03; }                        // extra chance of something good
   costCut(tool) { return (tool === 'hacha' && this.level('tala') >= 5) || (tool === 'pico' && this.level('mineria') >= 5) ? 1 : 0; }
   // Each skill as the Character page shows it: pct, how far it is to the next level (100 at level 10)
   rows() {
@@ -46,10 +46,10 @@ export class Skills {
   }
 }
 
-// ---------- Colecciones (en el diario, J) ----------
-// Lo raro y lo que se colecciona: cada cosa cuenta en cuanto se tiene una vez (no hay que entregarla), y al ir
-// llenándolas hay premios. Son de cada jugador. (Antes era el museo del pueblo, donde se donaban: lo donado y lo visto
-// entonces cuenta ya como reunido, y los premios que dio no se repiten)
+// ---------- Collections (in the journal, J) ----------
+// The rare things and what is collected: each thing counts as soon as one has it once (it need not be handed in), and
+// as one fills them there are rewards. They are each player's own. (It used to be the village museum, where things were
+// donated: what was donated and seen then counts already as gathered, and the rewards it gave are not repeated)
 const MINERALS = ['cobre', 'hierro', 'oro', 'carbon', 'amatista', 'esmeralda', 'rubi', 'diamante'];
 const FOSSILS = ['fosil_concha', 'fosil_hueso', 'fosil_ambar', 'moneda_antigua', 'calavera'];
 const FLOWERS = ['margarita', 'diente_leon'];
@@ -67,11 +67,12 @@ export class Collection {
   constructor(game) { this.game = game; this.got = new Set(); this.paid = 0; this.wait = 0; }
   reset(save) {
     this.got = new Set([...(save.collected || []), ...(save.seenCollect || []), ...(save.museum || [])].filter(id => IN.has(id)));
-    // (los premios ya dados: los del museo, por lo donado)
+    // (the rewards already given: the museum's, for what was donated)
     this.paid = save.collectPaid ?? REWARDS.filter(([n]) => (save.museum || []).length >= n).length;
   }
   save(out) { out.collected = [...this.got]; out.collectPaid = this.paid; }
-  // Algo nuevo para las colecciones (lo llaman al recogerlo y al pescarlo; lo demás, update, por lo que se ha tenido)
+  // Something new for the collections (called on picking it up and on catching it; the rest, update, from what one has
+  // had)
   found(id, quiet = false) {
     if (!IN.has(id) || this.got.has(id)) return;
     this.got.add(id);
@@ -87,7 +88,7 @@ export class Collection {
     while (this.paid < REWARDS.length && this.got.size >= REWARDS[this.paid][0]) {
       const [n, money, item, k] = REWARDS[this.paid++];
       g.addMoney(money); const left = g.inv.add(item, k); if (left) g.gather.throwOut(item, left);
-      if (LEGACY_ITEMS[item]) g.craft.learnPlan(item);   // (un mueble: llegan sus materiales, y con ellos su plano)
+      if (LEGACY_ITEMS[item]) g.craft.learnPlan(item);   // (a piece of furniture: its materials arrive, and with them its plan)
       Audio.unlock();
       hud.toast(t('collections.reward', { n, money, k, item: thingNoun(item) }), 'good');
     }
@@ -101,7 +102,7 @@ export class Collection {
     }).join('')}</div>`).join('');
   }
 
-  // Red de insectos: en la hierba (y junto al agua) sale un insecto de la estación y la hora
+  // Insect net: in the grass (and by the water) an insect of the season and the hour comes out
   target(p, held, def) {
     const g = this.game;
     if (def?.tool !== 'red' || g.scene !== g.world) return null;
@@ -171,14 +172,15 @@ export const ACH = [
 ];
 export class Achievements {
   constructor(game) { this.game = game; this.got = new Set(); this.t = 0; }
-  reset(save) { this.got = new Set((save.achievements || []).filter(id => ACH.some(a => a[0] === id))); }   // (los logros que ya no existen no cuentan)
+  reset(save) { this.got = new Set((save.achievements || []).filter(id => ACH.some(a => a[0] === id))); }   // (the achievements that no longer exist do not count)
   save(out) { out.achievements = [...this.got]; }
   update(dt) {
     if ((this.t += dt) < 1) return;
     this.t = 0;
     for (const [id, name, , check] of ACH) if (!this.got.has(id) && check(this.game)) this.earn(id, name);
   }
-  // Un logro conseguido: se avisa y, jugando juntos (con /gamerule announceAdvancements), lo ven los demás en el chat
+  // An achievement earned: it is announced and, playing together (with /gamerule announceAdvancements), the others see
+  // it in the chat
   earn(id, name) {
     const g = this.game;
     this.got.add(id);
@@ -186,7 +188,7 @@ export class Achievements {
     Audio.unlock();
     if (g.rules?.announceAdvancements !== false) g.live?.chat(name, { adv: true });
   }
-  // /achievement grant|revoke: uno (por su id) o todos (*). Devuelven cuántos
+  // /achievement grant|revoke: one (by its id) or all (*). They return how many
   grant(id) { let n = 0; for (const [k, name] of ACH) if ((id === '*' || id === k) && !this.got.has(k)) { this.earn(k, name); n++; } return n; }
   revoke(id) { let n = 0; for (const [k] of ACH) if ((id === '*' || id === k) && this.got.delete(k)) n++; return n; }
   // (the ones done first: Progress › Achievements)
@@ -196,15 +198,15 @@ export class Achievements {
   }
 }
 
-// ---------- Historia: el diario del farero ----------
-// Páginas sueltas del diario de un farero en los cofres de los lugares: se leen y quedan en el diario, sin más
-// (their texts: story.page.1 to story.page.6)
+// ---------- Story: the lighthouse keeper's journal ----------
+// Loose pages of a lighthouse keeper's journal in the chests of the places: they are read and stay in the journal,
+// nothing more (their texts: story.page.1 to story.page.6)
 export const PAGES = 6;
 export class Story {
   constructor(game) { this.game = game; this.pages = 0; }
   reset(save) { this.pages = Math.max(0, save.storyPages | 0); }
   save(out) { out.storyPages = this.pages; }
-  // Al abrir un cofre de un lugar: una página más del diario
+  // On opening a chest of a place: one more page of the journal
   async found(kind) {
     const g = this.game;
     if (kind === 'templo') g.stats.add('templos', 1);

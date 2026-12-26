@@ -1,6 +1,6 @@
-// Pantalla de fabricar: pestañas por estación, recetas (las bloqueadas salen como "???") y detalle con ingredientes.
-// Algunas estaciones tienen además su panel: en el yunque, arreglar y juntar; en el horno, el alambique y la noria,
-// lo que tienen dentro (machines.js).
+// Crafting screen: tabs per station, recipes (the locked ones show as "???") and detail with ingredients.
+// Some stations also have their panel: at the anvil, repairing and joining; at the furnace, the still and the
+// waterwheel, what they have inside (machines.js).
 import { ITEMS, restoreText, clothesText, conditionText, itemNoun, UNKNOWN_NAME } from '../items.js';
 import { RECIPES, STATIONS, lockedHint } from '../recipes.js';
 import { itemIconUrl } from '../art/items.js';
@@ -22,7 +22,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
     refresh();
   };
 
-  // Pestañas
+  // Tabs
   const tabs = {};
   for (const st of Object.keys(STATIONS)) {
     const b = document.createElement('button');
@@ -47,7 +47,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
       b.classList.toggle('far', !near[st]);
       b.classList.toggle('new', RECIPES.some(r => r.station === st && !r.build && c.fresh.has(r.id)));
     }
-    // Lista de recetas de la pestaña: primero las conocidas (de las alfombras, la de 1×1: el tamaño se elige luego)
+    // List of the tab's recipes: first the known ones (of the rugs, the 1×1 one: the size is chosen later)
     const faces = {}, list = RECIPES.filter(r => r.station === tab && !r.variant && !r.build && (!r.group || r === (faces[r.group] ||= faceOf(r.group)))).sort((a, b) => c.known.has(b.id) - c.known.has(a.id));
     if (!picked || picked.station !== tab) picked = list.find(r => c.known.has(r.id)) || list[0];
     const box = $('cf-list');
@@ -63,15 +63,15 @@ export function initCraftingUI(game, { onClose, onBag }) {
     }
     showRecipe(picked, near);
     extraPanel(near);
-    // Si hay una estación de esta pestaña cerca, se puede recoger
+    // If there is a station of this tab nearby, it can be picked up
     const st = near[tab];
-    $('cf-pick').hidden = !st || st === true || !!st.fixed || !game.build?.on;   // (las del taller del pueblo no se recogen; las demás, solo en el modo construir: B › Quitar)
+    $('cf-pick').hidden = !st || st === true || !!st.fixed || !game.build?.on;   // (those of the village workshop are not picked up; the others, only in build mode: B › Remove)
     if (st && st !== true) $('cf-pick').textContent = t('gui.crafting.pick_station', { item: { name: ITEMS[tab].name } });
     $('cf-where').textContent = tab === 'mano' ? t('craft.anywhere') : near[tab] ? t('craft.near', { station: STATIONS[tab].name.toLowerCase() }) : t('craft.need_near', { station: STATIONS[tab].name.toLowerCase() });
   }
 
-  // ---------- El panel de la estación ----------
-  let picking = null;   // (horno, alambique o noria) la casilla para la que se está eligiendo qué poner
+  // ---------- The station's panel ----------
+  let picking = null;   // (furnace, still or waterwheel) the slot for which one is choosing what to put in
   function extraPanel(near) {
     const box = $('cf-repair'), c = cr(), st = near[tab];
     box.textContent = '';
@@ -88,7 +88,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
       return b;
     };
     if (tab === 'yunque') {
-      // Arreglar (un material cada vez: devuelve un cuarto de lo que aguanta) y juntar dos iguales
+      // Repairing (one material at a time: it gives back a quarter of what it withstands) and joining two equal ones
       const worn = c.repairable(), pairs = c.combinable();
       if (worn.length) head(t('craft.repair', { n: game.xp.level }));
       for (const r of worn) row(r.it.id, `${ITEMS[r.it.id].name} (${r.it.dur}/${ITEMS[r.it.id].dur})`, t('craft.one_have', { item: itemNoun(r.mat), n: String(game.inv.count(r.mat)) }), () => c.repair(r), !near.yunque);
@@ -119,7 +119,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
       }
     } else if (MACHINES[tab] && st && st !== true) machinePanel(box, st.tile, head, note);
     else if (tab === 'banco') {
-      // Los mapas que llevas: copiarlos (con un mapa en blanco) o ampliarlos al doble (con telas)
+      // The maps you carry: copying them (with a blank map) or enlarging them to double (with cloth)
       const maps = game.maps.carried();
       if (maps.length) head(t('craft.maps'));
       for (const { i, m } of maps) {
@@ -129,11 +129,11 @@ export function initCraftingUI(game, { onClose, onBag }) {
     }
     box.hidden = !box.childElementCount;
   }
-  // El horno, el alambique o la noria: sus casillas (lo de dentro; al pulsar, se saca o se elige qué poner), el fuego, lo que
-  // lleva hecho y lo hecho
+  // The furnace, the still or the waterwheel: their slots (what is inside; on pressing, it is taken out or what to put in is
+  // chosen), the fire, what it has done so far and what is done
   function machinePanel(box, tile, head, note) {
     const def = MACHINES[tab], kind = tab, M = game.machines;
-    const m = settle(structuredClone(machineAt(game.world, tile) || { burn: 0, max: 0, prog: 0, t: Date.now() }), def);   // (para verlo: lo que lleva hecho ahora)
+    const m = settle(structuredClone(machineAt(game.world, tile) || { burn: 0, max: 0, prog: 0, t: Date.now() }), def);   // (to see it: what it has done by now)
     head(def.title);
     const wrap = document.createElement('div');
     wrap.className = 'mc';
@@ -142,7 +142,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
       cell.className = 'mc-cell';
       b.type = 'button'; b.className = 'slot mc-slot' + (picking === slot ? ' sel' : '');
       b.innerHTML = it ? `<img alt="" src="${itemIconUrl(it.id)}"><b>${it.n > 1 ? it.n : ''}</b>` : '';
-      b.title = it ? `${ITEMS[it.id]?.name || UNKNOWN_NAME} ×${it.n}` : label;   // (sin ITEMS: de una versión más nueva)
+      b.title = it ? `${ITEMS[it.id]?.name || UNKNOWN_NAME} ×${it.n}` : label;   // (without ITEMS: from a newer version)
       b.onclick = () => { if (slot === 'out' || it) { picking = null; M.takeBack(tile, kind, slot); } else picking = picking === slot ? null : slot; refresh(); };
       s.textContent = label;
       cell.append(b, s);
@@ -171,7 +171,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
   }
 
   function showRecipe(r, near) {
-    // (una estación sin recetas propias, como el alambique: lo que es, y su panel debajo)
+    // (a station without recipes of its own, like the still: what it is, and its panel below)
     $('cf-make').hidden = $('cf-make5').hidden = !r;
     if (!r) {
       $('cf-icon').src = itemIconUrl(tab); $('cf-icon').classList.remove('locked');
@@ -189,7 +189,7 @@ export function initCraftingUI(game, { onClose, onBag }) {
     $('cf-name').textContent = known ? def.name + (r.n > 1 ? ` ×${r.n}` : '') : '???';
     const restores = known ? restoreText(def) : '', clothes = known ? clothesText(def) : '';
     $('cf-desc').textContent = known ? def.desc + (restores ? ` ${restores}` : '') + (clothes ? ` ${clothes}.` : '') : lockedHint(r, c.seen);
-    // Las alfombras: aquí se elige el tamaño (cada uno con su receta, que cuesta según lo que ocupa)
+    // The rugs: here the size is chosen (each one with its recipe, which costs according to what it takes up)
     const sizes = $('cf-sizes'), kind = r.variant || (ITEMS[r.out].rug && r.out), fish = r.group ? RECIPES.filter(q => q.group === r.group && c.known.has(q.id) && (q === r || c.times(q) > 0)) : [];
     sizes.textContent = '';
     sizes.hidden = !known || (!kind && fish.length < 2);
@@ -240,8 +240,8 @@ export function initCraftingUI(game, { onClose, onBag }) {
   $('cf-close').onclick = () => onClose();
   $('cf-bag').onclick = () => onBag();
 
-  // (el horno y el alambique siguen trabajando con la pantalla abierta)
-  // (y, como se puede andar con la ventana abierta, también cuando cambia qué estaciones hay cerca)
+  // (the furnace and the still keep working with the screen open)
+  // (and, as one can walk with the window open, also when which stations are nearby changes)
   let nearKey = '';
   setInterval(() => {
     if (!$('s-craft').classList.contains('show') || !game.player) return;
@@ -251,10 +251,10 @@ export function initCraftingUI(game, { onClose, onBag }) {
 
   return {
     refresh,
-    // Abre en la pestaña de una estación, o en la de la estación más cercana
+    // Opens on the tab of a station, or on that of the nearest station
     open(station) {
       const near = cr().stationsNear();
-      tab = station || Object.keys(near).find(st => st !== 'mano') || 'mano';   // la estación más cercana
+      tab = station || Object.keys(near).find(st => st !== 'mano') || 'mano';   // the nearest station
       picked = null;
       refresh();
     },
