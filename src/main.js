@@ -25,7 +25,7 @@ import { QuickPlaces } from './ui/quickplaces.js';
 import { HuntOverlay } from './ui/huntoverlay.js';
 import { FloorPlan } from './ui/floorplan.js';
 import { reportFault } from './faults.js';
-import { waitLandscape, initJoystick, touchContext, touchHooks } from './mobile.js';
+import { waitLandscape, initJoystick, touchContext } from './mobile.js';
 import { initGamepad } from './gamepad.js';
 import { GList } from './ui/glist.js';
 import { Gestures } from './ui/gestures.js';
@@ -72,7 +72,6 @@ function play(login = true) {   // (login: abrir la pantalla de entrar)
   mountCarSeats(game);   // (seated: Shift's tap moves over, the menu's seats, out with the engine running, the children: src/carseats.js)
   const gestures = game.gestures = new Gestures(game);
   const glist = game.glist = new GList(game);   // (the GTA-style lists: ui/glist.js)
-  touchHooks.wheel = () => wheel.tap();   // (a phone's round button: one tap opens the wheel and it stays open, ui/wheel.js tap)
   wheel.onWorn = () => menus.toggleInventory();   // (I in the wheel, as without it: the inventory screen, your character in 3D with what is worn and carried: ui/inventory.js)   // (Alt held: the gestures, src/ui/gestures.js)
   const quick = game.quick = new QuickPlaces(game);   // (M held: the places near, src/ui/quickplaces.js)
   // The study ring and the track tag (src/ui/fieldhud.js, Plan G), for both interfaces: drawn after menus.js's frame hook

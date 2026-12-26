@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- La versión publicada: se cambia en cada publicación (así el juego sabe que tiene que pedir el código nuevo) -->
-<meta name="miniverse-version" content="2026-12-26.9">
+<meta name="miniverse-version" content="2026-12-26.10">
 <title>Miniverse</title>
 <script>
   // The language of the page until the game's code arrives (src/i18n.js chooses the same way, then takes over): for
@@ -897,6 +897,11 @@
   /* (left alone a few seconds, mobile.js idleFade: the joystick and every button fade out, still there under the finger; any touch
      brings them back at once) */
   body.touch-idle #touch { opacity: 0; transition: opacity .9s ease-in; }
+  /* (and with them the crosshair and the lines of text that stay on screen: the goal, the hints, the rows over a thing, the place's
+     name, the money and the clock; the user, 2026-12-26: «the crosshair and every message gone too when I touch nothing, more
+     immersive». What only comes for a moment (a toast, a big title, the speech bubbles, the chat) and the needs' warnings stay) */
+  body.touch-idle :is(#crosshair, #aim-free, #aim-dot, #hint, #prompt, #place, #hud-left, #hud-goal, #hud-tip, #hud-item, #hud-delta, #hud-place, #hud-right, #hud-bow) {
+    opacity: 0 !important; transition: opacity .9s ease-in !important; }
   .tb { position: fixed; width: 58px; height: 58px; border-radius: 14px; background: rgba(38, 26, 18, .65); border: 2px solid rgba(232, 196, 122, .8); color: #ffe7b0; font: 600 20px var(--font-ui); touch-action: none; }
   .tb.on { background: rgba(120, 80, 30, .8); }
   /* (phones and tablets, mobile.js: the joystick bottom left, the buttons bottom right, the rotate screen) */

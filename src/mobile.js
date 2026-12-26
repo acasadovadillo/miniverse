@@ -58,7 +58,8 @@ export function phoneCamera() {
 
 // Left alone (the user, 2026-12-24: «too many buttons on screen»): IDLE_MS after the last finger is lifted, with the drawer
 // shut, body.touch-idle fades the joystick and the buttons out (index.html; still there to be pressed); any touch on the
-// screen brings them back at once. Only fingers and pens count: a mouse never fades them (on a desktop they are not shown)
+// screen brings them back at once. The crosshair and the text on screen fade with them (index.html, the user 2026-12-26).
+// Only fingers and pens count: a mouse never fades them (on a desktop they are not shown)
 const IDLE_MS = 4000;
 function idleFade() {
   const down = new Set();
@@ -78,7 +79,7 @@ function idleFade() {
     body.classList.remove('touch-idle');
     // (a finger on a faded button only brings the buttons back: it does not press what it cannot see. The joystick is the
     // exception, so that one can walk at once)
-    if (e.target.closest?.('#touch') && !e.target.closest('#joy')) { e.preventDefault(); e.stopPropagation(); }
+    if (e.target.closest?.('#touch, #prompt .pr') && !e.target.closest('#joy')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   const up = e => {
     if (!down.delete(e.pointerId) || down.size) return;
@@ -134,18 +135,14 @@ export function initJoystick(enabled, seated = () => false) {
 
 // ---------- the keys (the owner, 2026-12-12: the chat, X, sitting by holding crouch… had no way on a phone) ----------
 // Every button is a keyboard key: pressed, the game gets its keydown; let go, its keyup, at the real times, so that
-// tap and hold mean what they mean on a keyboard (input.js: Shift held sits down, E held…; the tool wheel's
-// round button is the exception, one tap opens it: touchHooks). The keyup is caught on window before anything (the tool wheel swallows the
+// tap and hold mean what they mean on a keyboard (input.js: Shift held sits down, F held opens the tool wheel and the same
+// finger dragged picks a tool, E held…). The keyup is caught on window before anything (the tool wheel swallows the
 // pointer while it is open). TAP keys go down and up together when the finger lifts (the chat: iOS shows the keyboard only
 // for a field focused on a lifted finger).
 const KEY_OF = { Space: ' ', ShiftLeft: 'Shift', Tab: 'Tab' };
 // (code: what the button does; sent as the key the player has for it, which keymap.js turns back)
 const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code: physOf(code), key: KEY_OF[code] || code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }));
 const TAP = new Set(['KeyT']);
-// What the game hangs here for a button that is not a key (main.js): wheel, the round button in the middle of the bottom row,
-// which opens the tool wheel with one tap and leaves it open until a slot or the outside is tapped (the user, 2026-12-26:
-// «press the button once and the wheel shows; it does not close until you pick a slot, or tap outside it»; ui/wheel.js tap)
-export const touchHooks = { wheel: null };
 // [code, glyph, label key], top to bottom. One column at the right edge under the minimap (the user, 2026-12-25, on an
 // iPhone 12 Pro: «put all these buttons in a column at the right margin, under the minimap»): over them the context slot
 // (the gun's aim, crosshair.js, and the car's radio). Jump and crouch first, right under the minimap (the user, 2026-12-26),
@@ -262,7 +259,7 @@ function initKeys(box) {
   const ROW_KEY = k => k === 'mouse:l' ? 'use' : /^[A-Z]$/.test(k) ? 'Key' + k : null;
   addEventListener('pointerdown', e => {
     const row = e.target.closest?.('#prompt.show .pr[data-key]');
-    if (!row) return;
+    if (!row || document.body.classList.contains('touch-idle')) return;   // (faded out, idleFade: the touch only brings it back)
     e.preventDefault(); e.stopPropagation();
     const code = ROW_KEY(row.dataset.key);
     if (!code || down.has(e.pointerId)) return;
@@ -283,7 +280,6 @@ function initKeys(box) {
     e.preventDefault(); e.stopPropagation();
     const code = b.dataset.key;
     if (code === 'more') { drawer.hidden = !drawer.hidden; return; }
-    if (code === 'Tab' && touchHooks.wheel) { touchHooks.wheel(); return; }   // (the tool wheel: a tap opens it, see touchHooks)
     const tap = TAP.has(code) || !!b.dataset.tap;
     down.set(e.pointerId, { code, tap, b });
     b.classList.add('on');
