@@ -8321,6 +8321,27 @@ async function soloTests(game) {
       check(stackKg(back) > weightOf('canteen'), 'the stack weight ignores the water');
     } finally { game.mouse = was; I.slots.splice(0, I.slots.length, ...kept); I.select(sel); I.changed(); needsBase(); await goTo(game, 21, 26); }
   });
+  await test('needs (english): in third person the pond you stand in or face offers a drink; hardly thirsty, only standing in it or crouched, and full it says so', async () => {
+    const was = { mouse: game.mouse, free: game.freeMouse, ctx: game.touchCtx, mode: game.mode }, spy = told();
+    const look = () => { p().crouch = crouch; draw(); return game.nearest(); }, drinks = a => [t('needs.drink_water'), t('needs.drink_still'), t('needs.drink_still_short')].includes(a?.text);
+    let crouch = false;
+    try {
+      needsBase(); game.freeMouse = false;
+      for (const [x, y, fx, wet] of [[POND.x - 1, POND.y, 1, true], [POND.x - 3.2, POND.y, -1, true], [27.4, 27, 1, false]]) {
+        const where = `at ${x} facing ${fx}`;
+        await goTo(game, x, y); p().face = { x: fx, y: 0 }; draw(); draw();
+        check(!p().swim && N().isFresh(p().x, p().y) === wet, `${where}: swim ${p().swim}, wet ${!wet}`);
+        N().thirst = 6; crouch = false; let act = look();
+        check(drinks(act), `${where} it says: ${act?.text}`);
+        act.run(); check(N().drinking, `${where}: it does not drink`);
+        await frames(20); check(N().thirst > 6.8, `${where}: a third of a second drank ${N().thirst - 6}`);
+        N().stopDrinking();
+        N().thirst = 19.5; act = look(); check(drinks(act) === wet, `${where}: hardly thirsty: ${act?.text}`);
+        crouch = true; act = look(); check(drinks(act), `${where}: crouched, hardly thirsty: ${act?.text}`);
+        N().thirst = 20; act = look(); act?.run(); check(!N().drinking, `${where}: full, it drinks`);
+      }
+    } finally { crouch = false; p().crouch = false; N().stopDrinking(); spy.undo(); game.mouse = was.mouse; game.freeMouse = was.free; game.touchCtx = was.ctx; }
+  });
   await test('needs (english): drinks quench', async () => {
     const I = inv(), kept = I.slots.slice(), sel = I.selected;
     try {

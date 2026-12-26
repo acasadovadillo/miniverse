@@ -465,10 +465,10 @@ export class Needs {
     if (!m?.in || !g.view3d?.rayAt) return null;
     if (this.aim?.frame === g.frameNo) return this.aim.hit;
     let hit = null;
-    // (in third person, the water right ahead of the body, the nearest)
+    // (in third person, the water right ahead of the body, the nearest; from where one stands, if that is water)
     if (m.front) {
       const f = p.face;
-      for (let r = p.swim ? 0 : 0.4; r <= WATER_AHEAD && !hit && f; r += 0.3) {
+      for (let r = p.swim || this.isFresh(p.x, p.y) ? 0 : 0.4; r <= WATER_AHEAD && !hit && f; r += 0.3) {
         const x = p.x + f.x * r, y = p.y + f.y * r, kind = this.waterKind(x, y);
         if (kind) hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), kind, lv: g.dells?.pondOf(x, y)?.pond.lv ?? waterY(x, y) };
       }
@@ -504,11 +504,17 @@ export class Needs {
     this.aimFrame = this.game.frameNo; this.aimGave = !!r;
     return r;
   }
+  // Hardly thirsty, the drink is offered only to who has gone for it: standing still in the water, or crouched at its edge (the
+  // user, 2026-12-27: in the pond there was no button and no word of why; pressing it full says they are not thirsty). Not
+  // while there is dirt to wash off: that goes first then (body.aimables)
+  askingWater(p) {
+    return !!this.game.mouse?.front && !p.swim && !p.mount && !p.pose && !p.moving && (!!p.crouch || this.isFresh(p.x, p.y)) && !this.game.body?.washable?.();
+  }
   waterTargets(p, sc, box) {
     const g = this.game;
     if (sc !== g.world || !p || p.headUnder || p.boat || p.aboard) return null;
     // (a pick or an axe in hand: a frozen pond's ice is offered to break, whatever the thirst and the mode)
-    const tool = !p.swim && this.iceTool(), thirsty = this.survival && (this.thirst <= DRINK_OFFER * THIRST_MAX || !!this.drinking);
+    const tool = !p.swim && this.iceTool(), thirsty = (this.survival && this.thirst <= DRINK_OFFER * THIRST_MAX) || !!this.drinking || this.askingWater(p);
     if (!thirsty && !tool) return null;
     const hit = this.waterAim(p);
     if (!hit) return thirsty && !p.swim ? this.puddleTargets(p) : null;   // (no pond or river there: maybe a rain puddle)
@@ -525,7 +531,7 @@ export class Needs {
     const slab = { ...aabb(hit.tx, hit.ty, hit.tx + 1, hit.ty + 1), y0: hit.lv - 0.06, y1: hit.lv + 0.02, abs: true };
     // (alt, X: scrub yourself there, body.js washAlt, Plan E §4.2; the sea washes too)
     if (hit.kind === 'salt') return [{ kind: 'sys', box: slab, act: () => ({ text: t('needs.sea_salty'), run: () => Audio.error(), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
-    return [{ kind: 'sys', box: slab, act: () => ({ text: t(this.foulAt(hit.x, hit.y) ? 'needs.drink_still' : 'needs.drink_water'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
+    return [{ kind: 'sys', box: slab, act: () => ({ text: t(!this.foulAt(hit.x, hit.y) ? 'needs.drink_water' : g.touchCtx ? 'needs.drink_still_short' : 'needs.drink_still'), run: () => this.drinkAt(hit.x, hit.y), alt: g.body?.washAlt(hit.x, hit.y) || null }) }];
   }
   // (enfermar, charcos) A rain puddle to drink from: under the mouse (within DRINK_REACH), or PUDDLE_AHEAD ahead without one,
   // deep enough and in the open, as [x, y], or null. Read when aimed or pressed, never stored
