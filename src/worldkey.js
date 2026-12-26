@@ -1,24 +1,24 @@
-// La clave del mundo compartido. Con ella van cifrados los mensajes del juego en directo, así que el servidor
-// (y quien diera con su dirección) solo ve datos sin sentido. La crea el admin, que es el dueño del mundo, y
-// se la da a cada cuenta sin que nadie más pueda leerla:
-// - cada cuenta tiene un par de claves ECDH (P-256) en <usuario>-claves.json, en el repositorio privado: la
-//   pública tal cual y la privada cifrada con su contraseña;
-// - el admin cifra la clave del mundo con el secreto que comparte con esa cuenta (su privada y la pública de
-//   la otra: solo ellos dos pueden sacarlo) y la deja en el archivo de esa cuenta;
-// - la suya la guarda cifrada con su propia contraseña. Si su archivo se dañara, no se hace otra (se perdería el mundo):
-//   se vuelve a poner con su código de recuperación, que el admin guarda en su gestor de contraseñas.
+// The shared world's key. The live game's messages are encrypted with it, so the server
+// (and whoever found its address) only sees meaningless data. The admin, who is the world's owner, creates it and
+// gives it to each account without anyone else being able to read it:
+// - each account has an ECDH key pair (P-256) in <user>-claves.json, in the private repository: the
+//   public one as it is and the private one encrypted with its password;
+// - the admin encrypts the world key with the secret they share with that account (their private one and the public one
+//   of the other: only the two of them can derive it) and leaves it in that account's file;
+// - their own they keep encrypted with their own password. If their file got damaged, another is not made (the world
+//   would be lost): it is put back with their recovery code, which the admin keeps in their password manager.
 import { DATA_REPO, getFile, putFile } from './github.js';
 import { toB64, fromB64, encryptText, decryptText } from './vault.js';
 import { t } from './i18n.js';
 
 export const keysFile = id => `${id}-claves.json`;
-export const WORLD_FILE = 'mundo.enc';   // (el mundo compartido, cifrado con la clave del mundo: ver accounts.js)
+export const WORLD_FILE = 'mundo.enc';   // (the shared world, encrypted with the world key: see accounts.js)
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
 const read = f => JSON.parse(new TextDecoder().decode(f.bytes));
 const bytesOf = obj => new TextEncoder().encode(JSON.stringify(obj, null, 2) + '\n');
 const newWid = () => toB64(crypto.getRandomValues(new Uint8Array(6)));
 
-// La clave AES-GCM que comparten la privada de uno y la pública del otro
+// The AES-GCM key shared by one's private key and the other's public key
 async function shared(priv, pubJwk) {
   const pub = await crypto.subtle.importKey('jwk', pubJwk, ECDH, false, []);
   return crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, priv, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -29,19 +29,20 @@ async function newPair(me) {
   const pair = await crypto.subtle.generateKey(ECDH, true, ['deriveKey']);
   return { priv: pair.privateKey, info: { pub: await crypto.subtle.exportKey('jwk', pair.publicKey), priv: await encryptText(me.key, JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey))), updated: Date.now() } };
 }
-// ¿Abre esta clave (32 bytes) el mundo guardado? (12 bytes al azar y lo cifrado, como lo guarda accounts.js)
+// Does this key (32 bytes) open the saved world? (12 random bytes and the ciphertext, as accounts.js saves it)
 async function opensWorld(raw, bytes) {
   try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, await aesKey(raw), bytes.subarray(12)); return true; } catch { return false; }
 }
-// La llave del mundo ya existía y no se puede abrir: no se hace otra (dejaría ilegibles el mundo guardado, la copia del
-// servidor y todas las de backups/). keyLost: el menú lo dice y Ajustes ofrece recuperarla con el código de recuperación
-// (si no guardó el código, el servidor tiene la llave: python3 multijugador.py --codigo-llave se lo copia al portapapeles)
+// The world key already existed and cannot be opened: another is not made (it would leave unreadable the saved world, the
+// server's copy and all those in backups/). keyLost: the menu says so and Settings offers to recover it with the recovery
+// code (if they did not keep the code, the server has the key: python3 multijugador.py --codigo-llave copies it to the
+// clipboard)
 const lost = why => Object.assign(new Error(`${t(why)} ${t('save.key.lost')}`), { keyLost: true });
 
-// ---------- El código de recuperación ----------
-// La clave del mundo (32 bytes) y 2 bytes de comprobación (del SHA-256 de la clave, para notar una errata), en base 32
-// de Crockford (sin I, L, O ni U, que se confunden): «MV1-» y 11 grupos de 5. Lo guarda el admin en su gestor de
-// contraseñas; el juego nunca lo guarda ni lo escribe en ningún registro: solo se enseña en su ventana (ver savesafety.js)
+// ---------- The recovery code ----------
+// The world key (32 bytes) and 2 check bytes (from the key's SHA-256, to notice a typo), in Crockford
+// base 32 (without I, L, O or U, which get confused): «MV1-» and 11 groups of 5. The admin keeps it in their password
+// manager; the game never stores it nor writes it in any log: it is only shown in its window (see savesafety.js)
 const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const check = async raw => new Uint8Array(await crypto.subtle.digest('SHA-256', raw)).subarray(0, 2);
 export async function recoveryCode(raw) {
@@ -52,7 +53,7 @@ export async function recoveryCode(raw) {
   if (bits) out += B32[(v << (5 - bits)) & 31];
   return 'MV1-' + out.match(/.{1,5}/g).join('-');
 }
-// El código, escrito o pegado (con o sin guiones, en minúsculas…) → la clave (32 bytes), o null si no es válido
+// The code, typed or pasted (with or without hyphens, in lower case…) → the key (32 bytes), or null if it is not valid
 export async function parseRecoveryCode(text) {
   let s = String(text || '').toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0').replace(/[^0-9A-Z]/g, '');
   if (s.length === 58 && s.startsWith('MV1')) s = s.slice(3);
@@ -69,19 +70,19 @@ export async function parseRecoveryCode(text) {
   return sum[0] === bytes[32] && sum[1] === bytes[33] ? raw : null;
 }
 
-let mine = null;   // las claves de la cuenta con la sesión iniciada: { id, priv, raw y wid (la del mundo y su número, solo el admin) }
+let mine = null;   // the keys of the signed-in account: { id, priv, raw and wid (the world's and its number, only the admin) }
 
 export const WorldKey = {
-  // Prepara las claves de la cuenta (la primera vez las crea) y abre la clave del mundo, si ya se la han dado
-  // (el admin, la crea si no la hay). me: { id, name, admin, key, token }. Devuelve la clave (AES-GCM) o null.
-  // La del mundo NUNCA se crea otra vez si ya existía (en su archivo, o porque hay un mundo guardado con ella): si no se
-  // puede abrir, falla con un error claro (keyLost) y se recupera con el código (recover)
+  // Prepares the account's keys (the first time it creates them) and opens the world key, if it has already been given
+  // (the admin creates it if there is none). me: { id, name, admin, key, token }. Returns the key (AES-GCM) or null.
+  // The world's is NEVER created again if it already existed (in its file, or because there is a world saved with it):
+  // if it cannot be opened, it fails with a clear error (keyLost) and is recovered with the code (recover)
   async open(me) {
     mine = null;
     const f = await getFile(me.token, DATA_REPO, keysFile(me.id));
     let info, sha = f?.sha ?? null, priv = null;
-    try { info = f ? read(f) : null; } catch { if (me.admin) throw lost('save.key.lost.file'); info = null; }   // (los demás: se hacen nuevas y el admin se la vuelve a dar)
-    if (info?.priv) { try { priv = await openPriv(me.key, info.priv); } catch { priv = null; } }   // (de otra contraseña o dañada: se hacen nuevas)
+    try { info = f ? read(f) : null; } catch { if (me.admin) throw lost('save.key.lost.file'); info = null; }   // (the others: new ones are made and the admin gives it to them again)
+    if (info?.priv) { try { priv = await openPriv(me.key, info.priv); } catch { priv = null; } }   // (from another password or damaged: new ones are made)
     let raw = null;
     if (me.admin) {
       if (info?.world?.self) {
@@ -91,14 +92,14 @@ export const WorldKey = {
     }
     let dirty = false, made = false;
     if (!priv) {
-      // (el admin que ya tenía la llave del mundo la conserva; con otro número, se les vuelve a dar a todos con las claves nuevas)
+      // (the admin who already had the world key keeps it; with another number, it is given again to everyone with the new keys)
       const pair = await newPair(me);
       priv = pair.priv;
       info = { ...pair.info, ...(raw && { world: { ...info.world, wid: newWid() } }) };
       dirty = true;
     }
     if (me.admin && !raw) {
-      // (la primera vez: wid, el número de esta clave; si algún día cambia, se les vuelve a dar a todos)
+      // (the first time: wid, this key's number; if it ever changes, it is given again to everyone)
       raw = crypto.getRandomValues(new Uint8Array(32));
       info.world = { self: await encryptText(me.key, toB64(raw)), wid: newWid() };
       dirty = made = true;
@@ -109,16 +110,16 @@ export const WorldKey = {
       Object.assign(mine, { raw, wid: info.world.wid });
       return aesKey(raw);
     }
-    if (!info.world?.from || info.world.keys !== info.updated) return null;   // todavía no se la han dado (o es de otras claves)
+    if (!info.world?.from || info.world.keys !== info.updated) return null;   // they have not been given it yet (or it is from other keys)
     try {
       const from = await getFile(me.token, DATA_REPO, keysFile(info.world.from));
       return aesKey(fromB64(await decryptText(await shared(priv, read(from).pub), info.world.box)));
     } catch { return null; }
   },
 
-  // Solo el admin: vuelve a poner la llave del mundo con su código de recuperación (cuando open falla con keyLost). Antes
-  // se comprueba que abre el mundo guardado. Si sus claves de cuenta tampoco se abren, se hacen nuevas (eso no toca el
-  // mundo) y se les vuelve a dar la llave a todos. Devuelve la clave (AES-GCM)
+  // Admin only: puts the world key back with its recovery code (when open fails with keyLost). First
+  // it checks that it opens the saved world. If their account keys do not open either, new ones are made (that does not
+  // touch the world) and the key is given again to everyone. Returns the key (AES-GCM)
   async recover(me, code) {
     if (!me?.admin) throw new Error(t('save.key.admin_only'));
     const raw = await parseRecoveryCode(code);
@@ -129,20 +130,20 @@ export const WorldKey = {
     let info = null, priv = null;
     try { info = f ? read(f) : null; } catch { info = null; }
     if (info?.priv) { try { priv = await openPriv(me.key, info.priv); } catch { priv = null; } }
-    const keep = !!priv && !!info.world?.wid;   // (las mismas claves: lo que tienen los demás sigue valiendo)
+    const keep = !!priv && !!info.world?.wid;   // (the same keys: what the others have stays valid)
     if (!priv) { const pair = await newPair(me); priv = pair.priv; info = pair.info; }
     info.world = { self: await encryptText(me.key, toB64(raw)), wid: keep ? info.world.wid : newWid() };
     await putFile(me.token, DATA_REPO, keysFile(me.id), bytesOf(info), `Llave del mundo recuperada (${me.name})`, f?.sha ?? null);
     mine = { id: me.id, priv, raw, wid: info.world.wid };
     return aesKey(raw);
   },
-  // Solo el admin: el código de recuperación de la llave del mundo (o null si no la tiene abierta)
+  // Admin only: the recovery code of the world key (or null if they do not have it open)
   code() { return mine?.raw ? recoveryCode(mine.raw) : Promise.resolve(null); },
-  // (su número: para recordar si el admin ya ha guardado el código de esta llave)
+  // (its number: to remember whether the admin has already kept this key's code)
   wid() { return mine?.wid || null; },
 
-  // Solo el admin: da la clave del mundo a una cuenta que ya tenga sus claves (si no la tiene ya, o es de
-  // unas claves anteriores). Devuelve true si se la ha dado ahora.
+  // Admin only: gives the world key to an account that already has its keys (if it does not have it already, or it is
+  // from earlier keys). Returns true if it has given it now.
   async grant(me, id) {
     if (!mine?.raw || id === me.id) return false;
     const f = await getFile(me.token, DATA_REPO, keysFile(id));
@@ -154,7 +155,7 @@ export const WorldKey = {
     return true;
   },
 
-  // Solo el admin: la clave del mundo tal cual (para el mundo del servidor, que la necesita para llevarlo)
+  // Admin only: the world key as it is (for the server's world, which needs it to run it)
   raw() { return mine?.raw || null; },
 
   forget() { mine = null; },

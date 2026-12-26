@@ -1,10 +1,10 @@
-// Vida y combate. La vida y el hambre cuentan siempre en supervivencia (las barras de estado: ui/needsbar.js; la sed, el
-// aguante, el descanso y el aire, en needs.js): con el hambre casi llena y sin sed se cura sola, y sin hambre o sin agua
-// duele. El hambre baja con el tiempo y con lo que se hace (usar herramientas, correr, saltar, pegar). La armadura quita
-// daño. Al morir se suelta lo que se lleva (salvo con keepInventory) y se reaparece en la cama o en casa. En cuevas y mazmorras, criaturas que persiguen y
-// muerden, y golpes con la espada (o con cualquier herramienta, que pega menos); las de fuera, de noche, las lleva
-// mobs.js. La dificultad (/difficulty) cambia cuánto muerden y el hambre: en pacífico no hay criaturas ni baja el
-// hambre; en fácil el hambre no baja la vida de 5 corazones, en normal, de medio, y en difícil mata.
+// Health and combat. Health and hunger always count in survival (the status bars: ui/needsbar.js; thirst,
+// stamina, rest and air, in needs.js): with hunger almost full and no thirst one heals by oneself, and without food or without water it
+// hurts. Hunger goes down with time and with what one does (using tools, running, jumping, hitting). Armour takes away
+// damage. On dying what is carried is dropped (except with keepInventory) and one respawns in bed or at home. In caves and dungeons, creatures that chase
+// and bite, and blows with the sword (or with any tool, which hits less); those outside, at night, are handled by
+// mobs.js. The difficulty (/difficulty) changes how hard they bite and the hunger: in peaceful there are no creatures and hunger does not
+// go down; in easy hunger does not take health below 5 hearts, in normal, below half a heart, and in hard it kills.
 import { ITEMS, isArmor, itemNoun } from './items.js';
 import { Wounds } from './wounds.js';
 import { extraOf } from './inventory.js';
@@ -28,17 +28,18 @@ import { ZONAS } from './bodyzones.js';
 
 export const HP_MAX = 20;       // health, in 20 units (the save keeps this scale; the bar shows it as a share)
 export const HUNGER_MAX = 20;   // hunger, in 20 units (idem)
-const EXHAUST = 4;               // lo que hay que cansarse para perder medio muslo (usar una herramienta: TOOL_COST, de 0,5 a 1;
-                                 // pegar: 0,1; correr, 0,05 por metro; saltar, 0,05; curarse medio corazón, 1,5; y, sin hacer nada, esto cada IDLE s)
-const IDLE = 150, TICK = 4;      // y cada TICK s se cura (con el hambre a 18 o más y la sed a la mitad o más) o duelen el hambre o la sed (a 0)
+const EXHAUST = 4;               // how much one must tire to lose half a drumstick (using a tool: TOOL_COST, from 0.5 to 1;
+                                 // hitting: 0.1; running, 0.05 per metre; jumping, 0.05; healing half a heart, 1.5; and, doing nothing, this every
+                                 // IDLE s)
+const IDLE = 150, TICK = 4;      // and every TICK s one heals (with hunger at 18 or more and thirst at half or more) or hunger or thirst hurt (at 0)
 const REGEN_FOOD = 18, REGEN_WATER = 10;   // what natural regeneration needs: hunger 18 (as before) and thirst 10 (50 %)
-const DROP_TTL = 300;            // segundos que dura en el suelo lo que se suelta al morir
+const DROP_TTL = 300;            // seconds that what is dropped on dying lasts on the ground
 
 export const DIFFICULTIES = Object.defineProperties({}, Object.fromEntries(['peaceful', 'easy', 'normal', 'hard'].map(k => [k, { enumerable: true, get: () => t('difficulty.name.' + k) }])));
-// Los efectos (de las pociones, de la comida o de /effect), por su nombre
+// The effects (of the potions, of the food or of /effect), by their name
 export const EFFECT_NAMES = Object.defineProperties({}, Object.fromEntries(['rapido', 'fuerza', 'resistencia', 'regeneracion', 'incansable', 'curacion'].map(k => [k, { enumerable: true, get: () => t('effect.name.' + k) }])));
-// Por dificultad: cuántas criaturas de fuera como mucho alrededor de cada uno, cuánto muerden y hasta dónde quita
-// vida el hambre (en medios corazones)
+// By difficulty: how many outside creatures at most around each player, how hard they bite and down to where hunger
+// takes health (in half hearts)
 export const DIFF = { peaceful: { cap: 0, dmg: 0, starve: HP_MAX }, easy: { cap: 3, dmg: 0.5, starve: 10 }, normal: { cap: 6, dmg: 1, starve: 1 }, hard: { cap: 10, dmg: 1.5, starve: 0 } };
 
 export const MONSTERS = {
@@ -96,11 +97,11 @@ export class Combat {
     if (this.hunger !== was) this.paint();   // (it runs every frame: the bars only on a change)
   }
   feed(n) { this.hunger = Math.min(HUNGER_MAX, this.hunger + n); this.paint(); }
-  // Los puntos de armadura que se llevan puestos (cada uno quita un 4 % del daño, hasta el 80 %)
+  // The armour points being worn (each one takes away 4 % of the damage, up to 80 %)
   armor() { return Math.min(20, Object.values(this.game.inv?.equip || {}).reduce((t, it) => t + (ITEMS[it.id]?.armor || 0), 0)); }
   get scene() { return this.game.scene; }
-  spawn(scene) { scene.monsters = this.game.rules.doMobSpawning && this.diff.cap ? (scene.spawns || []).map(([type, x, y]) => new Monster(type, x, y)) : []; }   // (/gamerule doMobSpawning; en pacífico, ninguna)
-  // Las criaturas de esta escena (las de fuera, de mobs.js)
+  spawn(scene) { scene.monsters = this.game.rules.doMobSpawning && this.diff.cap ? (scene.spawns || []).map(([type, x, y]) => new Monster(type, x, y)) : []; }   // (/gamerule doMobSpawning; in peaceful, none)
+  // The creatures of this scene (those outside, from mobs.js)
   get monsters() { const g = this.game; return this.scene === g.world ? g.mobs.list : this.scene?.monsters; }
   heal(n) {   // (a potion or a medicine: the non-wound damage first, then the worst wound a little)
     const W = this.wounds, k = n / HP_MAX, s0 = W.sys;
@@ -130,8 +131,8 @@ export class Combat {
   update(dt) {
     const g = this.game, p = g.player, sc = this.scene;
     this.invuln = Math.max(0, this.invuln - dt);
-    // En creativo y de espectador, ni hambre ni daño; en supervivencia, el hambre baja sola y cada poco se cura
-    // (con el hambre a 18 o más) o duele el hambre (a 0: hasta medio corazón)
+    // In creative and as a spectator, neither hunger nor damage; in survival, hunger goes down by itself and every so
+    // often one heals (with hunger at 18 or more) or hunger hurts (at 0: down to half a heart)
     if (!this.survival) {
       // (and what comes back is clean: no poisoning, cold, full bladder, stress nor pills left waiting. Weight and diet stay)
       if (!this.cleared) { this.cleared = true; this.wounds.clear(); this.nutri.poison = null; this.hyg.clear(); this.mind.clear(); this.cold.clear(); this.med.clear(); }
@@ -140,7 +141,7 @@ export class Combat {
       this.cleared = false;
       // (the cold makes you hungrier: body.factors.hunger, 1 unless it is cold, Plan E §2.4)
       this.exert(dt * EXHAUST / IDLE * (g.body?.factors.hunger ?? 1), true);
-      // (con la poción de regeneración, medio corazón cada poco)
+      // (with the regeneration potion, half a heart every so often)
       if (g.buffs.regeneracion > g.time && (this.regenPot = (this.regenPot || 0) + dt) >= 2.5) { this.regenPot = 0; this.heal(1); }
       // (the wounds bleed, infect and mend by the real clock; mending needs food and water: wounds.js. Food no longer heals)
       const water = g.needs ? g.needs.thirst : REGEN_WATER, fedOK = (this.hunger >= REGEN_FOOD * 0.6 && water >= REGEN_WATER * 0.6 && g.rules.naturalRegeneration !== false) || g.difficulty === 'peaceful';
@@ -161,7 +162,7 @@ export class Combat {
       }
     }
     if (!sc.monsters) return;
-    if (!this.diff.cap) sc.monsters.length = 0;   // (en pacífico se van)
+    if (!this.diff.cap) sc.monsters.length = 0;   // (in peaceful they go away)
     for (const m of sc.monsters) {
       m.cool = Math.max(0, m.cool - dt); m.hurt = Math.max(0, m.hurt - dt);
       const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), def = m.def;
@@ -169,13 +170,13 @@ export class Combat {
       if (d < 7 && !g.busy) { vx = dx / d; vy = dy / d; if (def.fly) { vx += Math.sin(g.time * 3 + m.x) * 0.7; vy += Math.cos(g.time * 2.6 + m.y) * 0.7; } }
       else if ((m.wander -= dt) <= 0) { m.wander = 1 + Math.random() * 2; const a = Math.random() * 6.28; m.dir = Math.random() < 0.4 ? [0, 0] : [Math.cos(a) * 0.4, Math.sin(a) * 0.4]; }
       if (!vx && !vy) [vx, vy] = m.dir;
-      if (m.hurt > 0.25) { vx = -dx / (d || 1) * 2.5; vy = -dy / (d || 1) * 2.5; }   // empujón al recibir un golpe
+      if (m.hurt > 0.25) { vx = -dx / (d || 1) * 2.5; vy = -dy / (d || 1) * 2.5; }   // push on taking a blow
       const sp = def.speed * dt, nx = m.x + vx * sp, ny = m.y + vy * sp;
       if (def.fly || !sc.blocked(nx, m.y)) m.x = nx;
       if (def.fly || !sc.blocked(m.x, ny)) m.y = ny;
       if (sc.blocked(m.x, m.y)) { m.x -= vx * sp; m.y -= vy * sp; }
       m.step += dt * (def.fly ? 10 : 5);
-      if (d < 0.55 && m.cool <= 0 && this.invuln <= 0 && !g.busy && g.gamemode === 'survival') { m.cool = 1.5; this.hit(Math.max(0.5, def.dmg * this.diff.dmg), m); }   // (en creativo y de espectador no hacen daño)
+      if (d < 0.55 && m.cool <= 0 && this.invuln <= 0 && !g.busy && g.gamemode === 'survival') { m.cool = 1.5; this.hit(Math.max(0.5, def.dmg * this.diff.dmg), m); }   // (in creative and as a spectator they do no damage)
     }
   }
   // A hit that never leaves you below the floor of the difficulty (DIFF.starve: on normal it never kills): a boar's charge
@@ -195,8 +196,8 @@ export class Combat {
   }
   hit(dmg, from) {
     const g = this.game, p = g.player;
-    // La armadura quita daño y cada pieza se gasta con cada golpe según lo fuerte que sea (armorWear; y se rompe al
-    // acabarse); la poción de resistencia, un 30 % más
+    // Armour takes away damage and each piece wears with each blow according to how hard it is (armorWear; and it
+    // breaks when used up); the resistance potion, 30 % more
     const wear = armorWear(from, dmg);   // (by the blow as it comes, before the armour)
     dmg *= (1 - this.armor() * 0.04) * (g.buffs.resistencia > g.time ? 0.7 : 1);
     this.wearArmor(wear);
@@ -216,7 +217,7 @@ export class Combat {
     g.flashHurt = g.time + 0.25;
     if (this.hp <= 0) this.faint();
   }
-  // Caer en una cueva: Nilo te lleva adonde reapareces y por el camino se pierde algo de dinero (salvo con
+  // Falling in a cave: Nilo takes you to where you respawn and on the way some money is lost (except with
   // /gamerule keepInventory true)
   async faint() {
     const p = this.game.player, lost = await this.die(null);
@@ -224,14 +225,14 @@ export class Combat {
     await hud.say('Nilo', [t('combat.found_you', { to: this.game.player.spawn ? 'bed' : 'home', n: lost || 0 })]);
     this.game.busy = false;
   }
-  // Morir: se suelta lo que se lleva donde se cae (salvo con keepInventory) y se reaparece (en la cama, en tu punto
-  // o en casa) con la vida y el hambre llenas. why: lo que se dice (null: lo dice quien llama, que sigue con el juego
-  // parado). Devuelve las monedas perdidas
+  // Dying: what is carried is dropped where one falls (except with keepInventory) and one respawns (in bed, at your
+  // point or at home) with health and hunger full. why: what is said (null: the caller says it, which carries on with
+  // the game paused). Returns the coins lost
   async die(why) {
     const g = this.game, keep = g.rules.keepInventory || !this.survival, lost = keep ? 0 : Math.floor(g.money * 0.1);
     if (!g.player || g.dying) return 0;
     g.busy = g.dying = true;
-    g.covers = (g.covers || 0) + 1;   // (si se estaba en un salto a oscuras, destapa esto: ver Game.coverJump)
+    g.covers = (g.covers || 0) + 1;   // (if one was in a jump in the dark, this uncovers it: see Game.coverJump)
     // (also with keepInventory, in creative and with /kill: the boat you row stays moored here, and the wheelbarrow you push
     // stays parked where you fell; it is the world's; and the horse you ride stays there too. goHome does none of it)
     try { g.crew?.onDeath?.(keep); g.barrow?.onDeath?.(); g.cart?.onDeath?.(); g.vehicles?.onDeath?.(); g.fuelPump?.onDeath?.(); g.ranch?.onDeath?.(); g.needs?.stopDrinking?.(); } catch (e) { reportFault(e, 'Combat.die'); }
@@ -252,8 +253,8 @@ export class Combat {
     g.down?.clear();
     this.wounds.clear(); this.hp = HP_MAX; this.paint();
     g.view3d.snap();
-    // (lo de donde se reaparece, a oscuras y por tandas, como al entrar: si no, al destapar había un parón de más de un
-    // segundo con la imagen parada mientras se hacía todo; ver engine.js, whenReady)
+    // (what is at the respawn point, in the dark and in batches, as on entering: otherwise, on uncovering there was a
+    // pause of more than a second with the image frozen while everything was done; see engine.js, whenReady)
     await g.view3d.whenReady?.(1500);
     await hud.fade(false);
     g.dying = false;
@@ -262,8 +263,8 @@ export class Combat {
     g.onSave?.();
     return lost;
   }
-  // Soltar lo que se lleva (las casillas y la armadura; la ropa y la mochila, vacía, no) alrededor de donde se
-  // está, en esa escena (las cuevas se rehacen al entrar: se guarda cuál es). Devuelve cuántas cosas
+  // Dropping what is carried (the slots and the armour; the clothes and the backpack, empty, no) around where one
+  // is, in that scene (the caves are rebuilt on entering: which one it is is saved). Returns how many things
   dropAll() {
     const g = this.game, p = g.player, inv = g.inv, out = [];
     g.carry?.onDeath(DROP_TTL);   // (what the arms carry stays where you fell: carry.js)
@@ -278,10 +279,10 @@ export class Combat {
     return out.length;
   }
 
-  // Atacar lo que haya delante
+  // Attacking whatever is in front
   target(p, held, def) {
     if (!this.monsters?.length || def?.lure) return null;   // (the rattle in the hand: the click throws it, missions/strongbox.js)
-    // (en primera persona, a la que está en la cruceta)
+    // (in first person, the one under the crosshair)
     // (a knife reaches less: knives.js; one aimed at beyond it is a stab into the air)
     const g = this.game, k = knifeOf(def && held?.id), aim = aimCenter() && g.mouse ? g.aimed() : null;
     let m = aimCenter() && g.mouse ? (aim?.kind === 'monster' ? aim.e : null) : this.inFront(p, k?.reach);
@@ -304,12 +305,12 @@ export class Combat {
     g.gather.cooldown = k ? k.cool * (g.gather.tired?.() ? 1.5 : 1) : 0.38;   // (a knife's stab, quicker; with no stamina, slower: knives.js)
     g.gather.strikeAt(def && (def.weapon || def.tool) ? h : null, () => { Audio.swish(); run?.(); });
   }
-  // Un golpe que acierta: lo que cuesta y cuánto pega (con filo, y con la poción de fuerza, más). slot: what was in the hand
-  // on the click (null: the empty hand, the wheel's included, wears nothing)
+  // A blow that lands: what it costs and how hard it hits (with an edge, and with the strength potion, more). slot: what was
+  // in the hand on the click (null: the empty hand, the wheel's included, wears nothing)
   // mat: what the blow meets (toolwear.js bodyMat): bone wears an edge more than a slime
   blow(def, slot, mat = null) {
     const g = this.game, dmg = (def?.weapon || 1) + (g.skills?.level('combate') >= 5 ? 1 : 0) + (g.buffs.fuerza > g.time ? 2 : 0);
-    g.gather.wearOut(slot, mat);   // (el arma, o la herramienta con que se pega, se gasta)
+    g.gather.wearOut(slot, mat);   // (the weapon, or the tool one hits with, wears)
     this.exert(0.1);
     g.needs?.spend(RATES.blow);   // (a blow costs a little stamina, but does not delay its refill)
     Audio.chop();
@@ -324,12 +325,12 @@ export class Combat {
     const g = this.game;
     if (!m.world && !this.monsters?.includes(m)) return;   // (killed meanwhile; the world's, its keeper judges)
     const dmg = this.blow(def, slot, bodyMat(m.type));
-    // (las de fuera son del mundo: el golpe se lo da quien lo lleva)
+    // (those outside belong to the world: the blow is dealt by whoever runs it)
     if (m.world) { g.mobs.strike(m, dmg); return; }
     m.hp -= dmg; m.hurt = 0.4;
     if (m.hp <= 0) { this.scene.monsters.splice(this.scene.monsters.indexOf(m), 1); this.reward(m); }
   }
-  // Una flecha que le da (lo decide quien la dispara)
+  // An arrow that hits it (whoever shoots it decides)
   shot(m, dmg) {
     const g = this.game;
     g.skills?.gain('combate', 1);
@@ -338,7 +339,7 @@ export class Combat {
     if (m.hp <= 0) { const l = this.scene?.monsters, i = l ? l.indexOf(m) : -1; if (i >= 0) l.splice(i, 1); this.reward(m); }
   }
   flies(m) { return !!MONSTERS[m.type]?.fly; }
-  // Una criatura muerta por ti: lo que suelta, y lo que aprendes
+  // A creature killed by you: what it drops, and what you learn
   reward(m) {
     const g = this.game;
     g.monsterSounds?.died(m);   // (its fall heard: monstersounds.js)

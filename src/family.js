@@ -1,9 +1,10 @@
-// La familia: tener hijos y que hagan vida en casa. Jugando juntos en directo, una pareja (chico y chica) se tumba
-// cada uno a un lado de la cama doble: a los dos les sale un corazón y, si los dos lo pulsan, salen corazones
-// flotando y ella se queda embarazada. La barriga le crece cada día y a los 7 días nace el bebé, si hay una cuna
-// libre, y se le pone nombre. Duerme en su cuna y, 7 días después, ya es un niño: de día pasea por casa y por el
-// jardín, de noche duerme en su cama de niño, y se puede hablar con él. Como mucho, dos. Se parecen a los dos (ver
-// childLook). Es parte del mundo: lo lleva el juego del anfitrión y los demás lo ven igual (ver livesync.js).
+// The family: having children and them living at home. Playing together live, a couple (a boy and a girl) lie down
+// each on one side of the double bed: a heart appears for both and, if both press it, hearts come out
+// floating and she becomes pregnant. Her belly grows each day and after 7 days the baby is born, if there is a free
+// cradle, and it is given a name. It sleeps in its cradle and, 7 days later, it is a child: by day it wanders the house
+// and the garden, at night it sleeps in its child's bed, and one can talk to it. At most, two. They look like both of
+// them (see childLook). It is part of the world: the host's game runs it and the others see it the same (see
+// livesync.js).
 import { dirOf } from './world/fit.js';
 import { childLook, clothesFor, dressed } from './looks.js';
 import { collide } from './physics.js';
@@ -16,12 +17,12 @@ import { nameColor, lineTime } from './talk.js';   // (a cycle, read only inside
 import { t, tList, formatMessage } from './i18n.js';
 import { childMh } from './three/mh/folk.js';
 
-const WAIT = 7, GROW = 7, MAX = 2;   // días hasta que nace, días de bebé y cuántos hijos como mucho
-const NIGHT = [21, 7];               // de qué hora a qué hora duermen los niños
+const WAIT = 7, GROW = 7, MAX = 2;   // days until it is born, days as a baby and how many children at most
+const NIGHT = [21, 7];               // from what hour to what hour the children sleep
 const NAMES = { chico: ['Omar', 'Leo', 'Adam', 'Hugo', 'Yusuf', 'Mateo', 'Ilyas', 'Nico'], chica: ['Lina', 'Sara', 'Maryam', 'Alba', 'Noor', 'Inés', 'Amira', 'Vega'] };
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const $ = id => document.getElementById(id);
-const SCENE = 4.5;   // lo que duran los corazones (segundos)
+const SCENE = 4.5;   // how long the hearts last (seconds)
 // Riding in a vehicle (PLAN-coche-interior T2, the owner's decision 1 A): a child is called from within KID_CALL m of it, walks
 // there at KID_HURRY m/s and sits in a free rear seat (at the latest after KID_WALK_MAX s, or KID_STUCK s stuck: they find the
 // way in); the call is let go if it moves faster than KID_LEFT m/s meanwhile. Out of it farther than AWAY m from home, they walk
@@ -42,13 +43,13 @@ function tidy(v) {
 export class Family {
   constructor(game) {
     this.game = game;
-    this.v = { kids: [], expecting: null };   // los hijos ({ id, name, sex, look, born }) y si se espera uno ({ since, looks, mother })
-    this.ents = new Map();                    // hijo → cómo se ve (dónde está, si está tumbado…)
-    this.naming = null;                       // (el bebé que acaba de nacer y está esperando nombre)
-    this.pair = null;                         // quien está al otro lado de la cama: { conn, peer, mine: si ya has pulsado el corazón }
-    this.theirs = null;                       // (la conexión de quien ya ha pulsado el suyo)
-    this.scene = null;                        // salen los corazones: { t, x, y, next }
-    this.hearts = [];                         // los corazones que flotan: { x, y, z, t, life, s, ph } (los dibuja fx.js)
+    this.v = { kids: [], expecting: null };   // the children ({ id, name, sex, look, born }) and whether one is expected ({ since, looks, mother })
+    this.ents = new Map();                    // child → how it looks (where it is, whether it is lying down…)
+    this.naming = null;                       // (the baby that has just been born and is waiting for a name)
+    this.pair = null;                         // who is on the other side of the bed: { conn, peer, mine: whether you have already pressed the heart }
+    this.theirs = null;                       // (the connection of whoever has already pressed theirs)
+    this.scene = null;                        // the hearts come out: { t, x, y, next }
+    this.hearts = [];                         // the floating hearts: { x, y, z, t, life, s, ph } (fx.js draws them)
     $('love-heart')?.addEventListener('click', e => { e.stopPropagation(); this.vote(); });
   }
   get world() { return this.game.world; }
@@ -63,17 +64,17 @@ export class Family {
   }
   save(out) { out.family = this.v; }
   baby(k) { return this.today - k.born < GROW; }
-  // Jugando juntos con un juego de antes (lo manda entero), como lo tiene quien lleva el mundo (con un aviso cuando ha
-  // nacido alguien y ya tiene nombre). Con los de ahora va hijo a hijo: ver netApply
+  // Playing together with an older game (it sends it whole), as whoever runs the world has it (with a notice when
+  // someone has been born and already has a name). With the current ones it goes child by child: see netApply
   share(v) {
     const had = new Set(this.v.kids.filter(k => k.named !== false).map(k => k.id));
     this.v = tidy(v);
     for (const k of this.v.kids) if (k.named !== false && !had.has(k.id) && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');
     for (const id of [...this.ents.keys()]) if (!this.v.kids.some(k => k.id === id)) this.ents.delete(id);
   }
-  // Jugando juntos, hijo a hijo (ver COLLECTIONS en livesync.js): cada hijo ('kid:' y su id), el bebé que se espera
-  // ('exp:' y el suyo: cada embarazo uno distinto, que un id quitado no vuelve y puede haber otro después) y lo
-  // demás ('@': lo de una versión más nueva). v: la familia entera que se mandó a un juego de antes
+  // Playing together, child by child (see COLLECTIONS in livesync.js): each child ('kid:' and its id), the expected
+  // baby ('exp:' and its own: each pregnancy a different one, since a removed id does not come back and there may be
+  // another later) and the rest ('@': what is from a newer version). v: the whole family that was sent to an older game
   netItems(v = this.v) {
     const { kids, expecting, ...rest } = v, out = new Map([['@', rest]]);
     if (expecting) out.set(expKey(expecting), expecting);
@@ -90,7 +91,7 @@ export class Family {
         continue;
       }
       if (id.startsWith('exp:')) {
-        const e = this.v.expecting, here = !!e && expKey(e) === id;   // (lo que llega de otro embarazo, de antes, no toca este)
+        const e = this.v.expecting, here = !!e && expKey(e) === id;   // (what comes from another, earlier pregnancy does not touch this one)
         if (kind === 'put') this.v.expecting = f;
         else if (!here) continue;
         else if (kind === 'drop') this.v.expecting = null;
@@ -110,14 +111,14 @@ export class Family {
       else if (kind === 'drop') { this.v.kids.splice(i, 1); this.ents.delete(kid); }
       else if (kind === 'set') {
         if (f === 'id' || f === 'parents' || (f === 'car' && !cleanCar(val))) continue;
-        if (f === 'named' && val !== false && k.named === false && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');   // (ya con su nombre: va antes que named)
+        if (f === 'named' && val !== false && k.named === false && this.game.player) hud.toast(t('family.born', { name: k.name }), 'good');   // (already with its name: it goes before named)
         k[f] = val;
       } else delete k[f];
     }
   }
 
-  // ---------- la casa ----------
-  // Muebles de un tipo dentro de tu casa: [{ x, y, rot, tile }] (x, y: donde está de verdad, arrimado a su pared)
+  // ---------- the house ----------
+  // Furniture of one type inside your house: [{ x, y, rot, tile }] (x, y: where it really is, against its wall)
   furniture(id) {
     const H = this.game.houseRect(), out = [];
     for (let cy = Math.floor(H.y0 / 16); cy <= Math.floor((H.y1 - 1) / 16); cy++) for (let cx = Math.floor(H.x0 / 16); cx <= Math.floor((H.x1 - 1) / 16); cx++) {
@@ -129,7 +130,7 @@ export class Family {
     }
     return out.sort((a, b) => a.tile[1] - b.tile[1] || a.tile[0] - b.tile[0]);
   }
-  // A cada bebé, una cuna; a cada niño, una cama de niño (en orden)
+  // To each baby, a cradle; to each child, a child's bed (in order)
   beds() {
     const cribs = this.furniture('cuna'), beds = this.furniture('cama_nino'), out = new Map();
     for (const k of this.v.kids) out.set(k.id, (this.baby(k) ? cribs : beds).shift() || null);
@@ -137,8 +138,8 @@ export class Family {
   }
   inHouse(x, y) { const H = this.game.houseRect(); return x > H.x0 && x < H.x1 && y > H.y0 && y < H.y1; }
 
-  // ---------- tener un bebé ----------
-  // En la cama doble: tumbarse o dormir
+  // ---------- having a baby ----------
+  // In the double bed: lying down or sleeping
   async bed(o) {
     const g = this.game;
     g.busy = true;
@@ -147,7 +148,7 @@ export class Family {
     if (pickN === 0 && o) return g.rest.lie(o);
     if (pickN === 1) return g.sleep(o);   // (needs.js: lies down in it, then sleeps)
   }
-  // Lo que impide tener un bebé ahora (o null)
+  // What prevents having a baby now (or null)
   why() {
     const v = this.v;
     if (v.expecting) return t('family.expecting', { n: Math.max(1, WAIT - (this.today - v.expecting.since)) });
@@ -156,14 +157,14 @@ export class Family {
     if (this.furniture('cuna').length <= babies) return t('family.crib');
     return null;
   }
-  // Quien se ha tumbado al otro lado de tu cama doble, si es del otro sexo: { conn, peer } o null
+  // Whoever has lain down on the other side of your double bed, if they are of the other sex: { conn, peer } or null
   couple() {
     const g = this.game, p = g.player, twin = g.rest.twin;
     if (!twin || p?.pose?.kind !== 'lie') return null;
     const there = g.live.partner(e => e.pose?.kind === 'lie' && Math.hypot(nearX(e.x, twin[0]) - twin[0], e.y - twin[1]) < 0.4);
     return there && (there.peer.entity.look?.sex || 'chico') !== (p.look?.sex || 'chico') ? there : null;
   }
-  // El corazón aparece mientras los dos sigan tumbados (levantarse lo deshace todo)
+  // The heart appears while both stay lying down (getting up undoes it all)
   watchCouple() {
     const there = this.scene ? null : this.couple(), no = there && this.why();
     if (no && this.warned !== there.conn) { this.warned = there.conn; hud.toast(no); }
@@ -184,7 +185,7 @@ export class Family {
     el.classList.toggle('waiting', pair.mine);
     $('love-text').textContent = pair.mine ? t('family.waiting', { name: pair.peer.name }) : this.theirs === pair.conn ? t('family.wants', { name: pair.peer.name }) : t('family.ask');
   }
-  // Has pulsado tu corazón
+  // You have pressed your heart
   vote() {
     const pair = this.pair;
     if (!pair || pair.mine) return;
@@ -194,10 +195,10 @@ export class Family {
     this.paintHeart();
     this.settle();
   }
-  // El otro ha pulsado el suyo
+  // The other has pressed theirs
   heard(conn) { this.theirs = conn; this.paintHeart(); this.settle(); }
   settle() { if (this.pair?.mine && this.theirs === this.pair.conn) this.begin(); }
-  // Los dos: salen los corazones, entre los dos. Quien se queda embarazada es la chica, y su juego lo apunta
+  // Both: the hearts come out, between the two. The one who becomes pregnant is the girl, and her game notes it
   begin() {
     const g = this.game, p = g.player, { peer } = this.pair, twin = g.rest.twin;
     if (!twin) return;
@@ -205,7 +206,7 @@ export class Family {
     if ((p.look?.sex || 'chico') === 'chica') this.conceive([p.look, peer.look], peer.id);
     this.pair = null; this.theirs = null;
     this.scene = { t: 0, x, y, next: 0 };
-    this.hearts.push({ x, y, z: 2.15, t: 0, life: SCENE, s: 0.36, big: true, ph: 0 });   // (uno grande, por encima de los dos)
+    this.hearts.push({ x, y, z: 2.15, t: 0, life: SCENE, s: 0.36, big: true, ph: 0 });   // (a big one, above the two)
     Audio.love();
     this.glow(true);
     this.paintHeart();
@@ -214,7 +215,7 @@ export class Family {
   conceive(looks, father = null) { this.v.expecting = { eid: Math.random().toString(36).slice(2, 10), since: this.today, mother: Profile.id, ...(typeof father === 'string' ? { father } : {}), looks: looks.map(l => { const { wear, ...rest } = l || {}; return rest; }) }; this.game.onSave?.(); }
   expectingNews() { Audio.unlock(); hud.toast(t('family.news', { n: WAIT }), 'good'); }
   glow(on) { $('love-glow')?.classList.toggle('on', on); }
-  // Los corazones suben balanceándose
+  // The hearts rise swaying
   updateHearts(dt) {
     const sc = this.scene;
     if (sc) {
@@ -229,20 +230,20 @@ export class Family {
     for (const h of this.hearts) { h.t += dt; if (!h.big) h.z += dt * 0.75; }
     if (this.hearts.some(h => h.t >= h.life)) this.hearts = this.hearts.filter(h => h.t < h.life);
   }
-  // Cuánto se le nota el embarazo a un jugador (de 0 a 1): crece cada día
+  // How much a player's pregnancy shows (from 0 to 1): it grows each day
   bellyOf(e) {
     const x = this.v.expecting;
     if (!x?.mother || x.mother !== (e.remote ? e.id : Profile.id)) return 0;
     return Math.max(0, Math.min(1, (this.today - x.since) / (WAIT - 1)));
   }
-  // Lo que se ve abajo, en la cama, cuando se puede pero aún falta alguien
+  // What is seen below, in the bed, when it is possible but someone is still missing
   hint() {
     const g = this.game, p = g.player;
     if (!g.rest.twin || p?.pose?.kind !== 'lie' || this.pair || this.scene || !g.live.joined || this.why()) return '';
     return g.live.others.some(q => q.sc === 'world' && q.entity && (q.entity.look?.sex || 'chico') !== (p.look?.sex || 'chico')) ? t('family.lie') : '';
   }
 
-  // Cada mañana (en el mundo de otro, lo hace su juego): nace el bebé o deja de serlo
+  // Every morning (in someone else's world, their game does it): the baby is born or stops being one
   onDay(day) {
     if (this.game.live.guest) return;
     const e = this.v.expecting;
@@ -269,7 +270,7 @@ export class Family {
     const [a, b] = this.parentsOf(k), me = Profile.id;
     return !!L.host?.server && !!me && (a === me || (b === me && !L.others.some(p => p.id === a && p.playing)));
   }
-  // Ponerle nombre al que acaba de nacer (en cuanto se pueda, sin interrumpir nada)
+  // Naming the one just born (as soon as possible, without interrupting anything)
   async name(kid) {
     const g = this.game;
     g.busy = true;
@@ -281,7 +282,7 @@ export class Family {
     g.onSave?.();
   }
 
-  // ---------- en casa ----------
+  // ---------- at home ----------
   update(dt) {
     const g = this.game, p = g.player;
     this.updateHearts(dt);
@@ -293,7 +294,7 @@ export class Family {
     for (const k of this.v.kids) {
       let e = this.ents.get(k.id);
       const baby = this.baby(k);
-      if (!e || e.baby !== baby) {   // (al crecer, es otro: de bebé en la cuna a niño con su ropa)
+      if (!e || e.baby !== baby) {   // (on growing up, it is another: from a baby in the cradle to a child with its clothes)
         const [hx, hy] = g.homeSpot();
         e = { kid: true, baby, look: baby ? k.look : dressed(k.look, clothesFor(k.look)), name: k.name, x: hx, y: hy - 1, vx: 0, vy: 0, yaw: 0, h: 0, lying: false, walking: false, to: null, wait: 0, stuck: 0 };
         this.ents.set(k.id, e);
@@ -305,7 +306,7 @@ export class Family {
       if (k.car?.[2] === 1 && cleanCar(k.car)) { this.seat(e, k.car); this.riding++; continue; }
       if (e.vseat) { e.vseat = null; e.pose = null; }
       this.curfew(k, e, h, baby);
-      if (g.live.guest) { this.follow(e, dt); continue; }   // (en el mundo de otro, donde diga su juego)
+      if (g.live.guest) { this.follow(e, dt); continue; }   // (in someone else's world, where their game says)
       const bed = beds.get(k.id);
       if (baby) this.lie(e, bed, 0.4, 0);
       else if (this.away(k, e, dt)) {}
@@ -446,29 +447,29 @@ export class Family {
     if (g.live?.joined) for (const peer of g.live.peers.values()) if (peer.playing && peer.sc === 'world' && peer.entity && peer.id) add(peer.id, peer.entity.x, peer.entity.y);
     return out;
   }
-  // Tumbado en su cuna o en su cama (con la cabeza en la almohada)
+  // Lying in its cradle or its bed (with the head on the pillow)
   lie(e, bed, y, along) {
     Object.assign(e, { vx: 0, vy: 0, lying: true, walking: false });
-    if (!bed) { const [hx, hy] = this.game.homeSpot(); Object.assign(e, { x: hx, y: hy - 1, h: 0.05, yaw: 0 }); return; }   // (un bebé sin cuna: en el suelo, junto a la puerta)
+    if (!bed) { const [hx, hy] = this.game.homeSpot(); Object.assign(e, { x: hx, y: hy - 1, h: 0.05, yaw: 0 }); return; }   // (a baby without a cradle: on the floor, by the door)
     const [dx, dy] = dirOf(bed.yaw);
     Object.assign(e, { x: bed.x + dx * along, y: bed.y + dy * along, h: y, yaw: bed.yaw });
   }
-  // Las puertas de tu casa (el centro de su casilla)
+  // The doors of your house (the centre of their tile)
   doors() {
     const H = this.game.houseRect(), out = [];
     for (let ty = H.y0; ty < H.y1; ty++) for (let tx = H.x0; tx < H.x1; tx++) if (this.world.pieceAt(tx, ty)?.kind === 'door') out.push([tx + 0.5, ty + 0.5]);
     return out;
   }
-  // De día: pasear por casa y por el jardín, parándose de vez en cuando. Si un muro no le deja llegar, va
-  // antes a la puerta más cercana (así pasa de un cuarto a otro y sale al jardín)
+  // By day: wandering the house and the garden, stopping now and then. If a wall does not let it get there, it goes
+  // first to the nearest door (so it passes from one room to another and goes out to the garden)
   wander(e, dt) {
     e.lying = false; e.h = 0;
     if (!e.walking) {
       e.vx = e.vy = 0;
       if ((e.wait -= dt) > 0) return;
       const H = this.game.houseRect(), r = (a, b) => a + Math.random() * (b - a);
-      // (lo cavado o apilado del jardín: ni van a un hoyo ni lo cruzan, que se quedarían empujando su pared; si no sale
-      // un sitio libre, esperan)
+      // (what is dug or piled in the garden: they neither go into a hole nor cross it, since they would stay pushing
+      // against its wall; if no free spot comes up, they wait)
       const w = this.world, pick = () => Math.random() < 0.3 ? [r(H.x0 + 1, H.x1 - 1), r(H.y1 + 0.6, H.y1 + 1.8)] : [r(H.x0 + 1.5, H.x1 - 1.5), r(H.y0 + 1.5, H.y1 - 1.5)];
       const clear = to => { const n = Math.ceil(Math.hypot(to[0] - e.x, to[1] - e.y) / 0.3); for (let i = 1; i <= n; i++) { const t = i / n; if (w.digH(Math.floor(e.x + (to[0] - e.x) * t), Math.floor(e.y + (to[1] - e.y) * t)) !== null) return false; } return true; };
       e.to = pick();
@@ -495,7 +496,7 @@ export class Family {
     e.x = q.x; e.y = q.y;
     e.yaw = Math.atan2(e.vx, e.vy);
   }
-  // (invitado) hacia donde lo pone el anfitrión
+  // (guest) toward where the host puts it
   follow(e, dt) {
     if (!e.netTo) return;
     const [x, y, lying, yaw, h] = e.netTo, k = 1 - Math.exp(-dt * 10);
@@ -534,11 +535,11 @@ export class Family {
     g.talk.show(e.name, nameColor(e.look?.cloth), text, lineTime(text));
     g.social.emote(e, 'talk', { amp: 1 });
   }
-  // Para mandar a los demás dónde está cada uno (lo lleva el anfitrión)
+  // To send the others where each one is (the host runs it)
   positions() { return [...this.ents].map(([id, e]) => [id, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, e.lying ? 1 : 0, Math.round(e.yaw * 100) / 100, e.h || 0]); }
   place(list) { for (const [id, ...pos] of list) { const e = this.ents.get(id); if (e) e.netTo = pos; } }
 }
 
-// El id de un embarazo para repartirlo jugando juntos: el suyo (eid) o, en los de antes de que lo llevaran, el día que
-// empezó y la madre
+// The id of a pregnancy to share it out when playing together: its own (eid) or, in those from before they carried one,
+// the day it began and the mother
 function expKey(e) { return typeof e.eid === 'string' ? `exp:${e.eid}` : `exp:${e.since ?? ''}:${e.mother ?? ''}`; }

@@ -1,12 +1,12 @@
-// Cazar y sacrificar. Los animales de granja y los salvajes tienen vida y un cuerpo (BODY, medido de sus modelos 3D, que
-// gira con ellos): con el cursor encima, a 2 casillas o menos, cada clic les pega con lo que se lleve en la mano. Al
-// recibir un golpe huyen y parpadean; si pasa un rato sin que les peguen, se recuperan. Al morir sueltan carne, piel y
-// lo propio de su especie (PREY); las crías, solo un trozo de carne. El perro, el gato y el caballo no se pueden matar
-// (son compañeros que andan siempre bajo el cursor), ni los animales que llevan el nombre de otra persona.
+// Hunting and slaughtering. The farm and the wild animals have health and a body (BODY, measured from their 3D models, which
+// turns with them): with the cursor over them, at 2 tiles or less, each click hits them with what is held in the hand. On
+// taking a blow they flee and flicker; if a while passes without being hit, they recover. On dying they drop meat, hide and
+// what is particular to their species (PREY); the young, only a piece of meat. The dog, the cat and the horse cannot be killed
+// (they are companions always walking under the cursor), nor the animals that carry another person's name.
 //
-// Jugando juntos, los animales (los de granja y los salvajes) los lleva quien lleva el mundo: los demás le dicen a
-// quién pegan y él les dice si lo han matado (lo que suelta es para quien lo mata); la lista sin ese animal les llega
-// a todos con los animales. En pantalla táctil, sin cursor, se pega al que esté delante y hace falta un arma.
+// Playing together, the animals (the farm and the wild ones) are run by whoever runs the world: the others tell them
+// whom they hit and they tell them whether they killed it (what it drops is for whoever kills it); the list without that animal
+// reaches everyone with the animals. On a touch screen, with no cursor, one hits whatever is in front and a weapon is needed.
 //
 // Wounds (Plan G §3.2): an arrow knows where it hit (archery.js strike → zoneOf, the organs of anatomy.js): the chest is
 // vital (×VITAL_MUL, at most VITAL_CAP), the spine kills at once, a weak arrow, the top or the rump only grazes (HIT_MUL).
@@ -48,7 +48,7 @@ export const HIT_MUL = { [ZONE.vital]: VITAL_MUL, [ZONE.liver]: 1.2, [ZONE.gut]:
 const LIE_H = 0.6;              // a lying animal's box is this share of its height
 const BLED_NEAR = 60;           // a bled-out animal whose carcass the host could not place: its drops fall only if you are this near
 
-// El cuerpo de cada uno (en su modelo, mirando hacia z+): medio ancho, hacia atrás, hacia delante y altura
+// The body of each one (in its model, facing z+): half width, backward, forward and height
 const BODY = {
   gallina: [0.2, 0.28, 0.26, 0.67], pato: [0.2, 0.32, 0.37, 0.58], conejo: [0.2, 0.23, 0.23, 0.55],
   vaca: [0.34, 0.69, 1.03, 1.26], oveja: [0.36, 0.5, 0.72, 1.01], cabra: [0.22, 0.48, 0.73, 1.19], cerdo: [0.29, 0.49, 0.68, 0.73],
@@ -56,8 +56,8 @@ const BODY = {
   ciervo: [0.24, 0.53, 0.92, 1.93], jabali: [0.27, 0.52, 0.85, 0.85], cisne: [0.22, 0.35, 0.48, 0.73],
   lobo: [0.16, 0.36, 0.46, 0.62], zorro: [0.14, 0.4, 0.42, 0.56],   // (the dog's, at their own size: herds.js PRED_SCALE)
 };
-// Lo que aguanta (en golpes de puño: la espada pega 3) y lo que suelta: [objeto, mínimo, máximo, probabilidad]. Lo
-// primero, la carne
+// What it withstands (in fist blows: the sword hits 3) and what it drops: [item, minimum, maximum, probability]. The
+// first, the meat
 export const PREY = {
   gallina: { hp: 2, chips: 'feather', drops: [['carne_ave', 1, 1], ['plumas', 1, 2]] },
   pato: { hp: 3, chips: 'feather', drops: [['carne_ave', 1, 2], ['plumas', 1, 3]] },
@@ -74,7 +74,7 @@ export const PREY = {
   zorro: { hp: 4, drops: [['piel', 1, 1]] },
 };
 
-// La caja de un animal en el mundo, girada hacia donde mira (el cisne flota: la suya llega hasta el agua)
+// An animal's box in the world, turned toward where it faces (the swan floats: its own reaches down to the water)
 export function bodyBox(e) {
   const k = scaleOf(e), [hw, back, front, h] = BODY[e.type], d = e.worldDir?.() || e.dir || [0, 1], a = Math.atan2(d[0], d[1]), mid = (front - back) / 2 * k;
   return { ...obb(e.x + Math.sin(a) * mid, e.y + Math.cos(a) * mid, hw * k, (front + back) / 2 * k, a), y0: 0, y1: h * k * (e.lying || e.bedded ? LIE_H : 1) + (ANIMALS[e.type].swims ? 0.3 : 0) };
@@ -92,9 +92,9 @@ export const kindName = e => { const k = nameKey(e); return k ? t('wild.' + k) :
 
 export class Hunt {
   constructor(game) { this.game = game; }
-  // ¿Se le puede pegar? (los de otra persona, no)
+  // Can it be hit? (those of another person, no)
   canHit(e, who = me()) { return !!PREY[e.type] && !e.drove && !(e.owner && e.owner !== who); }
-  // A quién se le pegaría ahora: al que está bajo el cursor (o, sin ratón y con un arma, al que está delante)
+  // Whom one would hit now: the one under the cursor (or, with no mouse and with a weapon, the one in front)
   // (a knife reaches less: knives.js; an animal aimed at beyond its reach is not offered)
   prey(p, def, k = null) {
     const g = this.game;
@@ -110,13 +110,13 @@ export class Hunt {
     return best;
   }
   target(p, held, def) {
-    if (def?.food || def?.heal || def?.buff || def?.lure) return null;   // (con comida en la mano, el clic es para comer; with the rattle, to throw it)
+    if (def?.food || def?.heal || def?.buff || def?.lure) return null;   // (with food in hand, the click is for eating; with the rattle, to throw it)
     const e = this.prey(p, def, knifeOf(def && held?.id));
     if (!e) return null;
     return { tile: null, ok: true, auto: true, prey: e, label: t('hunt.attack', { target: e.name || kindNoun(e) }), use: () => this.hit(e, def) };
   }
-  // Un golpe (lo da tu juego): si el mundo lo lleva otro, se lo pide. The gesture on the click, the blow when the weapon gets
-  // there (combat.js swing)
+  // A blow (your game deals it): if someone else runs the world, it asks them for it. The gesture on the click, the blow when
+  // the weapon gets there (combat.js swing)
   hit(e, def) {
     const g = this.game, slot = g.inv.held ? g.inv.selected : null;
     g.combat.swing(() => this.struck(e, def, slot));
@@ -158,7 +158,7 @@ export class Hunt {
   // peer: the profile id of whoever hit (by a guest), for the carcass of a bled-out animal; arrow: an arrow (stays: left in it)
   damage(e, dmg, from, by, { zone = ZONE.body, peer = null, arrow = false, stays = false } = {}) {
     const g = this.game, def = PREY[e.type], bleeds = this.bleeds(e);
-    const now = Date.now();   // (en tiempo de verdad, como el celo de los animales)
+    const now = Date.now();   // (in real time, like the animals' heat)
     // (while it bleeds it does not heal: a light wound heals HEAL_AFTER after it stops, wildlife.js; a heavy one, never)
     if (e.hp === undefined || (!(bleeds && e.bleed > 0) && now - e.hitAt > HEAL_AFTER)) { e.hp = def.hp; e.shot = null; }   // (healed, it is whole again)
     e.hp -= dmg; e.hitAt = now; e.hurt = HURT;
@@ -196,26 +196,26 @@ export class Hunt {
     g.wildlife.wound(e, heavy ? 2 : 1, from, zone);
     if (by === null && e.lockAsk !== undefined) { e.lockAsk = undefined; g.tracks?.lock(trailKey(e), 'blood'); }
   }
-  // Salir corriendo, lejos de quien pega
+  // Running off, away from whoever hits
   scare(e, [fx, fy]) {
     const g = this.game;
     if (ANIMALS[e.type].wild) { e.scared = g.time + SCARED; e.scareAt = [fx, fy]; g.wildlife.startle(e, fx, fy); return; }   // (wildlife.js: it flees from there)
     const dx = e.x - fx, dy = e.y - fy, d = Math.hypot(dx, dy) || 1;
     e.tx = e.x + dx / d * 6; e.ty = e.y + dy / d * 6; e.wait = 0; e.panic = g.time + PANIC;
   }
-  // (quien lleva el mundo) El golpe de otro jugador: de cerca, y no a lo que es de otra persona
+  // (whoever runs the world) Another player's blow: from close by, and not to what belongs to another person
   hitBy(conn, peer, msg) {
     const g = this.game, a = g.ranch.animals.find(a => a.id === msg.id) || g.wildlife.list.find(w => w.id === msg.id);
     if (!a || (a.inside && !g.ranch.stall(a)) || !this.canHit(a, peer.id) || !Number.isFinite(msg.dmg)) return;
-    if (peer.at && distOf(peer.at[0], peer.at[1], a.x, a.y) > (msg.far ? 60 : 5)) return;   // (con una flecha, de más lejos)
+    if (peer.at && distOf(peer.at[0], peer.at[1], a.x, a.y) > (msg.far ? 60 : 5)) return;   // (with an arrow, from further away)
     // (the zone only picks the multiplier, applied here to a clamped base: a guest cannot make a hit stronger; melee and an
     // old client's arrow are the body)
     const zone = msg.far && Number.isInteger(msg.z) && msg.z >= ZONE.vital && msg.z <= ZONE.spine ? msg.z : ZONE.body;
     const dmg = Math.min(10, Math.max(0, msg.dmg));
     this.damage(a, msg.far ? this.arrowDmg(dmg, zone, a) : dmg, [msg.x, msg.y], conn, { zone, peer: peer.id ?? null, arrow: !!msg.far, stays: !!msg.far && msg.st === 1 });
   }
-  // (invitado) Has matado a uno: ya no está y lo que suelta es para ti (bled: it bled out of your wound; placed: the host
-  // left its carcass where it lies)
+  // (guest) You have killed one: it is gone and what it drops is for you (bled: it bled out of your wound; placed: the
+  // host left its carcass where it lies)
   killed(msg) {
     if (!PREY[msg.type]) return;
     const R = this.game.ranch, W = this.game.wildlife, a = R.animals.find(a => a.id === msg.id);
