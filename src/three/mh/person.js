@@ -544,12 +544,14 @@ function* tidyEdgesSteps(f, late = () => false) {
 const TOPS = /^(chaleco|zamarra|abrigo|jumper|dungarees|denim_jacket|leather_jacket|raincoat|long_coat)$/, UNDER = /^(camisa|camisa_corta|camiseta|tunica|tunica_larga|chaleco|rolled_shirt|jumper|dress|dungarees)$/;
 // (wardrobe.js: a jumper or one of its coats over any trousers, and its trousers under any coat: their top, not the legs)
 const OVER_LEGS = /^(jumper|denim_jacket|leather_jacket|raincoat|long_coat)$/, LEGS = /^(jeans|cargo_trousers|shorts|long_skirt)$/;
-const under = (O, I) => UNDER.test(I) || LEGS.test(I) || (I === 'pantalon' && OVER_LEGS.test(O));
-const LAY_C = 0.2, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_HIDE = 0.06, LAY_M = 0.03, LAY_EDGE = 20;   // (the grid's cell; how far under and over a triangle it looks, and over it hides; its slab's margin; mm in from its edges to hide)
+// (and a shirt worn loose over the trousers, not tucked in: their waistband stood out through its back, over the hem)
+const LOOSE = /^(camisa|camisa_corta|camiseta|rolled_shirt)$/, loose = f => LOOSE.test(f.name) && !f.wear?.tuck;
+const under = (O, I) => (LOOSE.test(O) ? I === 'pantalon' || LEGS.test(I) : UNDER.test(I) || LEGS.test(I) || (I === 'pantalon' && OVER_LEGS.test(O)));
+const LAY_C = 0.2, LAY_IN = 0.5, LAY_OUT = 0.6, LAY_HIDE = 0.06, LAY_M = 0.03, LAY_EDGE = 20, LOOSE_HIDE = 0.2, LOOSE_UNDER = 0.08;   // (the grid's cell; how far under and over a triangle it looks, and over it hides; its slab's margin; mm in from its edges to hide; for a loose shirt, over which it hides, and how far under it what is hidden goes)
 function* layerTopsSteps(fitted, hipY, late = () => false) {
   const gs = fitted.filter(f => f.kind === 'garment');
   for (let o = 0; o < gs.length; o++) {
-    const O = gs[o], inner = TOPS.test(O.name) ? gs.slice(0, o).filter(f => under(O.name, f.name)) : [];
+    const O = gs[o], inner = TOPS.test(O.name) || loose(O) ? gs.slice(0, o).filter(f => under(O.name, f.name)) : [];
     if (!inner.length) continue;
     if (late()) yield;
     const nv = O.P.nv, P = O.v, d = O.d, edge = new Uint8Array(nv).fill(255), T = [];
@@ -613,7 +615,8 @@ function* layerTopsSteps(fitted, hipY, late = () => false) {
       }
       return hit.t >= 0;
     };
-    const push = new Float32Array(nv);
+    // (a loose shirt hides them farther out through it: a seat stands out more than a shirt under a coat)
+    const push = new Float32Array(nv), hideOut = loose(O) ? LOOSE_HIDE : LAY_HIDE;
     for (const I of inner) {
       const iv = I.v, n = I.P.nv, hide = I.hide || (I.hide = new Uint8Array(n)), IN = normals(iv, n, I.d.idx, I.d.rmap);
       if (late()) yield;
@@ -622,7 +625,13 @@ function* layerTopsSteps(fitted, hipY, late = () => false) {
         if (!over(iv[i * 3], iv[i * 3 + 1], iv[i * 3 + 2])) continue;
         const f = (hit.t / 3) * 13;
         if (IN[i * 3] * F[f] + IN[i * 3 + 1] * F[f + 1] + IN[i * 3 + 2] * F[f + 2] <= 0) continue;   // (another sheet)
-        if (hit.edge >= LAY_EDGE && hit.along <= LAY_HIDE && (iv[i * 3 + 1] > hipY || UNDER.test(I.name))) { hide[i] = 1; O.over = true; continue; }
+        if (hit.edge >= LAY_EDGE && hit.along <= hideOut && (iv[i * 3 + 1] > hipY || UNDER.test(I.name))) {
+          hide[i] = 1; O.over = true;
+          // (under a loose shirt, drawn in as well: the triangles half hidden, at its hem, still stood out through it)
+          const inward = loose(O) ? hit.along + LOOSE_UNDER : 0;
+          if (inward > 0) for (let j = 0; j < 3; j++) iv[i * 3 + j] -= F[f + j] * inward;
+          continue;
+        }
         // (left, by an edge, and close under it or through it: the outer's corners out over it)
         const need = Math.min(0.25, hit.along + 0.04);
         if (need > 0) for (const [j, s] of [[T[hit.t], hit.u], [T[hit.t + 1], hit.v], [T[hit.t + 2], hit.w]]) push[j] = Math.max(push[j], need * Math.min(1, s * 1.5));
