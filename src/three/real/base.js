@@ -1,63 +1,63 @@
-/* base.js: escenario común de las pruebas de aspecto de Miniverse (copia de docs/pruebas-arte/look/base.js, sin los avisos de
-   error en pantalla: el juego solo usa sus ayudas —LOOK.mix, sobrio, canvas, ruido…— para construir las personas realistas). Three.js r160, sin archivos externos.
+/* base.js: the shared stage of Miniverse's look tests (a copy of docs/pruebas-arte/look/base.js, without the on-screen
+   error notices: the game only uses its helpers —LOOK.mix, sobrio, canvas, noise…— to build the realistic people). Three.js r160, no external files.
 
-   CÓMO SE USA (se abre desde file://, así que: scripts clásicos y un solo módulo en línea)
+   HOW IT IS USED (it is opened from file://, so: classic scripts and a single inline module)
 
      <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
      <script src="base.js"></script>
-     <script src="mi-parte.js"></script>            // mi-parte.js hace: LOOK.parts.vaca = (THREE, opciones) => objeto3D
+     <script src="my-part.js"></script>             // my-part.js does: LOOK.parts.vaca = (THREE, options) => object3D
      <script type="module">
        import * as THREE from 'three';
        LOOK.start(THREE, ctx => {
          ctx.scene.add(LOOK.door(-2, 0));
-         return { update(dt, t) { ... } };          // opcional; también puede devolver una promesa
+         return { update(dt, t) { ... } };          // optional; it may also return a promise
        });
      </script>
 
-   CONSULTA (?vista=7&hora=tarde&once=1...)
-     vista  distancia de cámara: 22 (normal), 18, 7 (la más cercana); vale cualquier número
-     yaw    giro en radianes (π/4 por defecto)      pitch  inclinación en radianes (0,84 por defecto)
-     hora   dia | tarde | noche | lluvia            once=1 pinta una vez y para el bucle (para render.sh)
-     hud=0  sin panel ni rótulos (capturas limpias) t      con once, avanza update hasta t segundos antes de pintar
-     pr     pixelRatio (1 por defecto; 2 = ×2)      w, h   fija el lienzo en píxeles; para tamaño de teléfono con render.sh hay que
-                                                          usarlos, porque Chrome invisible no baja de 500 px de ancho
-     tono   agx (por defecto) | agx0 (AgX sin ajuste) | aces      exp, pot, con, sat  ajustes de la curva
-     q=low  sombra de 1024
+   QUERY (?vista=7&hora=tarde&once=1...)
+     vista  camera distance: 22 (normal), 18, 7 (the closest); any number works
+     yaw    turn in radians (π/4 by default)        pitch  tilt in radians (0.84 by default)
+     hora   dia | tarde | noche | lluvia            once=1 paints once and stops the loop (for render.sh)
+     hud=0  no panel or labels (clean captures)     t      with once, advances update up to t seconds before painting
+     pr     pixelRatio (1 by default; 2 = ×2)       w, h   fixes the canvas in pixels; for phone size with render.sh they must
+                                                          be used, because invisible Chrome does not go below 500 px wide
+     tono   agx (default) | agx0 (AgX untuned) | aces      exp, pot, con, sat  curve settings
+     q=low  1024 shadow
 
    API
-     LOOK.parts                    registro libre: cada script añade aquí sus generadores
-     LOOK.q                        la consulta ya leída (LOOK.q.raw es el URLSearchParams, para parámetros propios)
-     LOOK.PAL, LOOK.HORAS, LOOK.CURVA   paleta (sección 3), tabla de luz calibrada (sección 4.10) y ajustes de la curva
-     LOOK.start(THREE, setup)      crea todo y llama a setup(ctx); ctx = { THREE, scene, camera, renderer, sun, hemi, sky, ground, q }
-     LOOK.ctx                      ese mismo ctx, tras arrancar
+     LOOK.parts                    free registry: each script adds its generators here
+     LOOK.q                        the query already read (LOOK.q.raw is the URLSearchParams, for parameters of one's own)
+     LOOK.PAL, LOOK.HORAS, LOOK.CURVA   palette (section 3), calibrated light table (section 4.10) and curve settings
+     LOOK.start(THREE, setup)      creates everything and calls setup(ctx); ctx = { THREE, scene, camera, renderer, sun, hemi, sky, ground, q }
+     LOOK.ctx                      that same ctx, after starting
      LOOK.setHora(h), LOOK.setVista(d), LOOK.mirar(x, y, z), LOOK.setCamara({ yaw, pitch, vista })
-                                   cambian la vista; con once hay que llamar después a LOOK.frame()
-     LOOK.setGround({ hierba, seca, tierra, camino, barro }, mojado)   recolorea el suelo (estaciones, nieve)
-     LOOK.frame()                  pinta un fotograma y refresca el panel
-     LOOK.stats()                  escribe y devuelve llamadas, triángulos (principal y sombra) y programas
-     LOOK.medir([x,y,z] | {sx,sy}, radio)   color en pantalla de un punto: { hex, h, s, v } con s y v de 0 a 100
-     LOOK.canvas(size, paint, o)   CanvasTexture con paint(ctx2d, w, h). size: n o [w, h]. o: { data: true sin sRGB, clamp, aniso }
-     LOOK.rawCanvas(size, paint)   lo mismo pero devuelve el <canvas>
-     LOOK.pixels(ctx2d, w, h, fn)  pinta píxel a píxel; fn(x, y) devuelve [r, g, b] o [r, g, b, a] de 0 a 255
-     LOOK.tile(S, x, y, m, draw)   llama a draw(x, y) y a sus copias envueltas si caen a menos de m del borde de una tesela de S
-     LOOK.noise2(x, y, px, py)     ruido de gradiente de 0 a 1; px y py enteros lo hacen periódico
-     LOOK.fbm2(x, y, oct, px, py)  varias octavas del anterior, de 0 a 1
-     LOOK.hash2(x, y), LOOK.rng(seed)   azar fijo por posición, y generador con semilla (devuelve una función)
-     LOOK.sobrio(hex, tipo)        apaga un color guardado: tela y pelo por defecto, 'piel' para la piel. Devuelve '#rrggbb'
-     LOOK.hsv(hex), LOOK.mix(a, b, t), LOOK.curva(hex)   [h, s, v] de 0 a 1; mezcla; hex con la curva de tono aplicada
-     LOOK.box(w, h, d, x, y, z, hex), LOOK.tint(geo, hex), LOOK.merge([geo...])   cajas con color de vértice y unión en una sola llamada
-     LOOK.door(x, z, rotY)         regla: marco de puerta de 2,05 m libres, con marcas cada 0,5 m (1 llamada, rótulo aparte)
-     LOOK.mancha(rx, rz, fuerza)   mancha oscura de contacto bajo un actor
+                                   change the view; with once LOOK.frame() must be called afterwards
+     LOOK.setGround({ hierba, seca, tierra, camino, barro }, mojado)   recolours the ground (seasons, snow)
+     LOOK.frame()                  paints a frame and refreshes the panel
+     LOOK.stats()                  writes and returns calls, triangles (main and shadow) and programs
+     LOOK.medir([x,y,z] | {sx,sy}, radio)   on-screen colour of a point: { hex, h, s, v } with s and v from 0 to 100
+     LOOK.canvas(size, paint, o)   CanvasTexture with paint(ctx2d, w, h). size: n or [w, h]. o: { data: true without sRGB, clamp, aniso }
+     LOOK.rawCanvas(size, paint)   the same but returns the <canvas>
+     LOOK.pixels(ctx2d, w, h, fn)  paints pixel by pixel; fn(x, y) returns [r, g, b] or [r, g, b, a] from 0 to 255
+     LOOK.tile(S, x, y, m, draw)   calls draw(x, y) and its wrapped copies if they fall within m of the edge of a tile of S
+     LOOK.noise2(x, y, px, py)     gradient noise from 0 to 1; integer px and py make it periodic
+     LOOK.fbm2(x, y, oct, px, py)  several octaves of the above, from 0 to 1
+     LOOK.hash2(x, y), LOOK.rng(seed)   fixed randomness by position, and a seeded generator (returns a function)
+     LOOK.sobrio(hex, tipo)        mutes a saved colour: cloth and hair by default, 'piel' for skin. Returns '#rrggbb'
+     LOOK.hsv(hex), LOOK.mix(a, b, t), LOOK.curva(hex)   [h, s, v] from 0 to 1; blend; hex with the tone curve applied
+     LOOK.box(w, h, d, x, y, z, hex), LOOK.tint(geo, hex), LOOK.merge([geo...])   boxes with vertex colour and merging into a single call
+     LOOK.door(x, z, rotY)         ruler: a door frame with 2.05 m clear, with marks every 0.5 m (1 call, label apart)
+     LOOK.mancha(rx, rz, fuerza)   dark contact patch under an actor
 
-   Lo que crea objetos de Three (canvas, curva, box, tint, merge, door, mancha) se usa desde setup o después.
-   Con yaw π/4 el camino pasa a unos 5 m hacia la cámara y el centro es hierba: lo que se ponga en el origen queda en mitad de la toma.
-   Tono: LOOK.ctx.renderer usa CustomToneMapping con el AgX de r160 más el ajuste de CURVA; con tono=agx0 usa AgXToneMapping tal cual.
-   Cielo y suelo cuestan 2 llamadas y 82 triángulos: el panel los lleva descontados en «escena». */
+   What creates Three objects (canvas, curva, box, tint, merge, door, mancha) is used from setup or later.
+   With yaw π/4 the path passes about 5 m toward the camera and the centre is grass: what is put at the origin sits mid-shot.
+   Tone: LOOK.ctx.renderer uses CustomToneMapping with r160's AgX plus the CURVA adjustment; with tono=agx0 it uses AgXToneMapping as is.
+   Sky and ground cost 2 calls and 82 triangles: the panel has them subtracted in «escena». */
 (function () {
   'use strict';
   const LOOK = window.LOOK = { parts: {} };
 
-  // ---------------------------------------------------------------- consulta
+  // ---------------------------------------------------------------- query
   const raw = new URLSearchParams(location.search);
   const num = (k, d) => { const v = parseFloat(raw.get(k)); return Number.isFinite(v) ? v : d; };
   const q = LOOK.q = {
@@ -68,7 +68,7 @@
     tono: raw.get('tono') || 'agx',
   };
 
-  // ---------------------------------------------------------------- paleta (sección 3)
+  // ---------------------------------------------------------------- palette (section 3)
   LOOK.PAL = {
     suelo: { hierba: '#6e7a55', seca: '#8b8562', tierra: '#6b5e4b', camino: '#8d7d65', barro: '#4f4538', roca: '#77746b', arena: '#b1a27f', nieve: '#d9dcd8' },
     muro: { cal: '#cdc4b1', calSucia: '#a99f8b', piedra: '#7f7b71', piedraOscura: '#5e5b54', entramado: '#4f4438', tablaVieja: '#6d5c4c', tablaClara: '#907c64' },
@@ -79,13 +79,13 @@
     agua: { profunda: '#2f4a4f', media: '#47666a', orilla: '#7f8f83', espuma: '#c7ccc2' },
   };
 
-  // ---------------------------------------------------------------- luz (sección 4.10)
-  // Cenit, horizonte y colores de la hemisférica son los de la tabla, y también el sol salvo el de la tarde (era #ffb877,
-  // daba teja y hierba casi naranjas). Las intensidades eran de partida (van entre paréntesis) y se han calibrado sobre los
-  // renders: en r160 las dos luces se dividen por π, la sombra solo recibe la hemisférica y AgX aplana, así que con las
-  // originales las sombras salían casi negras y la noche no dejaba ver el suelo.
-  // azim, en grados, se mide en el mundo desde +z hacia +x; con yaw π/4 la luz entra por la izquierda de la cámara.
-  // cielo multiplica cenit y horizonte antes de la curva, para que el color visto se acerque al de la tabla.
+  // ---------------------------------------------------------------- light (section 4.10)
+  // Zenith, horizon and the hemisphere colours are the table's, and so is the sun except the evening one (it was #ffb877,
+  // it made tile and grass almost orange). The intensities were starting values (they go in brackets) and have been
+  // calibrated on the renders: in r160 both lights are divided by π, the shadow only receives the hemisphere and AgX
+  // flattens, so with the original ones the shadows came out almost black and the night did not let the ground be seen.
+  // azim, in degrees, is measured in the world from +z toward +x; with yaw π/4 the light comes in from the camera's left.
+  // cielo multiplies zenith and horizon before the curve, so the colour seen comes close to the table's.
   LOOK.HORAS = {
     dia: { cenit: '#7f9fb8', horiz: '#c9d2d0', sol: '#fff0dc', solI: 2.4 /* 2,6 */, hemiC: '#b9c6cf', hemiS: '#6b5f4e', hemiI: 2.1 /* 0,55 */, elev: 48, azim: 14, niebla: [60, 150], cielo: 1.3 },
     tarde: { cenit: '#6f7f9a', horiz: '#d9b08c', sol: '#ffc48f', solI: 3.2 /* 1,4 */, hemiC: '#a9a7ae', hemiS: '#5e4e40', hemiI: 2.2 /* 0,45 */, elev: 22, azim: -52, niebla: [50, 140], cielo: 1.15 },
@@ -94,12 +94,13 @@
   };
   if (!LOOK.HORAS[q.hora]) q.hora = 'dia';
 
-  // Curva: AgX de r160 con contraste, sin posproceso (sección 4.10). AgX aplana mucho: con la curva tal cual, el muro de cal
-  // al sol no pasa de V71 con la hierba en V54. Con esta potencia y contraste, la cal llega a V79 y la pintura conserva su S.
+  // Curve: r160's AgX with contrast, without post-processing (section 4.10). AgX flattens a lot: with the curve as is, the
+  // lime wall in the sun does not go past V71 with the grass at V54. With this power and contrast, the lime reaches V79 and
+  // the paint keeps its S.
   const CURVA = { exp: num('exp', q.tono === 'aces' ? 1 : q.tono === 'agx0' ? 1.4 : 2.2), pot: num('pot', 1.15), con: num('con', 0.4), sat: num('sat', 1.08) };
   LOOK.CURVA = CURVA;
 
-  // ---------------------------------------------------------------- ruido y azar
+  // ---------------------------------------------------------------- noise and randomness
   LOOK.rng = seed => {
     let a = (seed | 0) + 0x6d2b79f5;
     return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -142,15 +143,15 @@
   };
   LOOK.hsv = hex => { const c = toRGB(hex); return hsv3(c[0], c[1], c[2]); };
   LOOK.mix = (a, b, t) => { const p = toRGB(a), r = toRGB(b); return toHex(p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t, p[2] + (r[2] - p[2]) * t); };
-  // Telas y pelo: saturación ×0,85 y valor ×0,92. Piel: saturación ×0,85 y valor ×0,97.
+  // Cloth and hair: saturation ×0.85 and value ×0.92. Skin: saturation ×0.85 and value ×0.97.
   LOOK.sobrio = (hex, tipo) => {
     const c = toRGB(hex), hs = hsv3(c[0], c[1], c[2]), s = hs[1] * 0.85, v = hs[2] * (tipo === 'piel' ? 0.97 : 0.92), M = v * 255, m = M * (1 - s), h = hs[0] * 6, d = M - m;
     const x = m + d * (1 - Math.abs((h % 2) - 1)), i = Math.floor(h) % 6;
     return toHex(...[[M, x, m], [x, M, m], [m, M, x], [m, x, M], [x, m, M], [M, m, x]][i]);
   };
 
-  // Lo mismo que hace el shader con un color de escena: entra lineal, sale ya codificado en sRGB (de 0 a 1).
-  // Hace falta porque r160 mezcla la niebla después del tono, y si no el suelo lejano no casaría con el cielo.
+  // The same the shader does with a scene colour: it goes in linear, comes out already encoded in sRGB (from 0 to 1).
+  // It is needed because r160 blends the fog after the tone, and otherwise the far ground would not match the sky.
   const col = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
   const A_IN = [0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956];
   const A_OUT = [1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187];
@@ -169,7 +170,7 @@
     let v = col(AGX_I, col(A_IN, c.map(x => x * e))).map(x => Math.max(0, Math.min(1, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / (4.026069 + 12.47393)))).map(sigmoide);
     if (q.tono !== 'agx0') {
       const L = Math.pow(Math.max(0, 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]), CURVA.pot);
-      const sat = 0.62 + (CURVA.sat - 0.62) * smooth(0.12, 0.48, L);   // con poca luz el color se apaga: si no, la pintura se satura en la sombra y de noche
+      const sat = 0.62 + (CURVA.sat - 0.62) * smooth(0.12, 0.48, L);   // with little light the colour fades: otherwise, the paint saturates in shadow and at night
       v = v.map(x => { const s = Math.max(0, Math.min(1, L + sat * (Math.pow(Math.max(0, x), CURVA.pot) - L))); return s + (s * s * (3 - 2 * s) - s) * CURVA.con; });
     }
     return col(A_OUT, col(AGX_O, v).map(x => Math.pow(Math.max(0, x), 2.2)));
@@ -188,7 +189,7 @@
     const T = LOOK.THREE, t = new T.CanvasTexture(c);
     t.colorSpace = o.data ? T.NoColorSpace : T.SRGBColorSpace;
     t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping;
-    t.anisotropy = o.aniso || 8;   // three lo recorta al máximo de la GPU
+    t.anisotropy = o.aniso || 8;   // three clamps it to the GPU's maximum
     return t;
   };
   LOOK.canvas = (size, paint, o) => aTextura(rawCanvas(size, paint), o);
@@ -203,8 +204,8 @@
     for (const a of xs) for (const b of ys) draw(a, b);
   };
 
-  // ---------------------------------------------------------------- suelo
-  // Tesela de 4 m a 256 téxeles/m, gris y centrada en 128: se multiplica por el color de la paleta en el shader.
+  // ---------------------------------------------------------------- ground
+  // A 4 m tile at 256 texels/m, grey and centred on 128: it is multiplied by the palette colour in the shader.
   function medias(c) {
     const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let r = 0, v = 0, a = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; v += d[i + 1]; a += d[i + 2]; }
@@ -215,8 +216,8 @@
       const u = x / w, v = y / h, a = fbm2(u * 7, v * 7, 3, 7, 7), b = fbm2(u * 26 + 3, v * 26 + 8, 2, 26, 26), L = 124 + (a - 0.5) * 78 + (b - 0.5) * 38;
       return [L * (1 + (a - 0.5) * 0.28), L, L * (0.97 - (a - 0.5) * 0.25)];
     }));
-    // Matas: abanicos de hojas curvas que salen de una base corta, no estrellas. Se pintan una vez como sellos y luego se
-    // estampan, porque dibujarlas línea a línea en una tesela de 1024² costaba más de 20 s en este Mac.
+    // Clumps: fans of curved blades coming out of a short base, not stars. They are painted once as stamps and then
+    // stamped, because drawing them line by line on a 1024² tile took over 20 s on this Mac.
     const sello = (seca, sem) => rawCanvas(64, g => {
       const t = LOOK.rng(sem); g.lineCap = 'round';
       const capa = (color, w, n) => {
@@ -241,7 +242,7 @@
         LOOK.tile(S, cx, cy, R + 2, (x, y) => { g.setTransform(ca, sa, -sa, ca, x, y); g.drawImage(im, -32, -32); });
       }
       g.setTransform(1, 0, 0, 1, 0, 0);
-      // Los sellos tapan el fondo: se vuelve a poner encima su variación de tono, que es lo que se ve a distancia 22
+      // The stamps cover the background: its tone variation, which is what is seen at distance 22, is put back on top
       g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55; g.drawImage(lo, 0, 0, S, S);
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     });
@@ -253,14 +254,14 @@
     }));
     return rawCanvas(S, g => {
       g.imageSmoothingQuality = 'high'; g.drawImage(lo, 0, 0, S, S);
-      // Marcas de pisadas y grietas finas, muy poco contraste
+      // Footprints and fine cracks, very little contrast
       g.lineCap = 'round'; g.strokeStyle = 'rgba(60,54,46,0.22)'; g.lineWidth = 1.4; g.beginPath();
       for (let i = 0; i < 140; i++) {
         let x = r() * S, y = r() * S, a = r() * 6.28; g.moveTo(x, y);
         for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); }
       }
       g.stroke();
-      // Chinos: sombra al lado contrario del sol y cuerpo claro
+      // Pebbles: shadow on the side away from the sun and a light body
       const n = Math.round(1700 * (S / 1024) * (S / 1024));
       for (let i = 0; i < n; i++) {
         const R = 1.2 + r() * r() * 6.5, L = 120 + r() * 80, e = 0.6 + r() * 0.4, a = r() * 3.14;
@@ -271,9 +272,9 @@
       }
     });
   }
-  // Mapa grande de datos (no color): r sequedad, g vigor, b desgaste de la tierra (0 barro, 0,5 tierra, 1 camino), a hierba frente a tierra
+  // Big data map (not colour): r dryness, g vigour, b wear of the earth (0 mud, 0.5 earth, 1 path), a grass versus earth
   const MAPA_M = 96;
-  // Evalúa fn en una rejilla gruesa y devuelve un lector bilineal: el ruido de baja frecuencia no necesita cada píxel
+  // Evaluates fn on a coarse grid and returns a bilinear reader: low-frequency noise does not need every pixel
   function campo(N, paso, fn) {
     const M = Math.ceil(N / paso) + 2, a = new Float32Array(M * M);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) a[j * M + i] = fn(i * paso, j * paso);
@@ -285,10 +286,11 @@
     for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
       const x = X(i), z = X(j), u = (x - z) * 0.7071, v = (x + z) * 0.7071;
       const n1 = F1(i, j), n2 = F2(i, j), n3 = fbm2(x / 1.3 + 9, z / 1.3 + 2, 2);
-      // Calvas: hierba seca y rala, sin tierra limpia, para que no parezcan manchas recortadas
+      // Bald patches: dry, sparse grass, with no clean earth, so they do not look like cut-out patches
       const calva = smooth(0.6, 0.74, FC(i, j));
       const seco = Math.min(1, smooth(0.44, 0.72, n1 * 0.72 + n2 * 0.28) * 0.72 + calva * 0.55), vigor = (n2 * 0.65 + n3 * 0.35) * (1 - calva * 0.25);
-      // Camino de dos rodadas; cruza la parte baja de la pantalla con yaw π/4. Entre las rodadas crece algo de hierba a golpes
+      // A path of two wheel ruts; it crosses the lower part of the screen with yaw π/4. Between the ruts some grass grows in
+      // tufts
       const cv = 5.1 + 1.5 * Math.sin(u / 8.3) + 0.45 * Math.sin(u / 2.9 + 1.2) - 0.1 * u, dist = Math.abs(v - cv), anc = 0.86 + 0.14 * Math.sin(u / 4.7 + 0.5);
       const trocha = 1 - smooth(anc - 0.3, anc + 0.34, dist + (n3 - 0.5) * 0.62 + (n2 - 0.5) * 0.42);
       const rodada = Math.exp(-Math.pow((dist - 0.42) / 0.16, 2));
@@ -337,7 +339,7 @@
     return m;
   }
 
-  // ---------------------------------------------------------------- cielo
+  // ---------------------------------------------------------------- sky
   function creaCielo(T) {
     const mat = new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, fog: false,
@@ -352,12 +354,12 @@
         }`,
     });
     const m = new T.Mesh(new T.IcosahedronGeometry(320, 1), mat);
-    m.frustumCulled = false; m.renderOrder = 1000; m.name = 'cielo';   // se pinta el último de los opacos: el suelo lo tapa casi entero
+    m.frustumCulled = false; m.renderOrder = 1000; m.name = 'cielo';   // it is painted last of the opaque ones: the ground covers it almost entirely
     m.onBeforeRender = (r, s, cam) => m.position.copy(cam.position);
     return m;
   }
 
-  // ---------------------------------------------------------------- instalar en el shader: curva y borde de sombra
+  // ---------------------------------------------------------------- installing in the shader: curve and shadow edge
   function instalaCurva(T) {
     if (q.tono === 'aces') return T.ACESFilmicToneMapping;
     if (q.tono === 'agx0') return T.AgXToneMapping;
@@ -372,7 +374,7 @@
     T.ShaderChunk.tonemapping_pars_fragment = chunk.replace(hueco, '') + '\n' + m[0].replace('AgXToneMapping', 'CustomToneMapping').replace(sigmoide, ajuste);
     return T.CustomToneMapping;
   }
-  // La sombra se desvanece antes del borde de su cámara, para que en cámara baja no se vea el corte
+  // The shadow fades before the edge of its camera, so the cut is not seen with a low camera
   function instalaBordeSombra(T) {
     T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;',
       'vec2 lkB = abs(shadowCoord.xy * 2.0 - 1.0); return mix(shadow, 1.0, smoothstep(0.82, 1.0, max(lkB.x, lkB.y)));');
@@ -425,26 +427,26 @@
     return m;
   };
 
-  // ---------------------------------------------------------------- estado y arranque
+  // ---------------------------------------------------------------- state and start
   const CIELO_SUELO = { calls: 2, tris: 82 };
   let C = null, hudTexto = null, sombra = { calls: 0, tris: 0 }, api = {}, lluviaObj = null;
   const est = { yaw: q.yaw, pitch: q.pitch, vista: q.vista, hora: q.hora, target: [0, 0, 0], pr: q.pr };
 
   function colocaCamara() {
-    const T = C.THREE, cam = C.camera, low = 1 - Math.max(0, Math.min(1, (est.pitch - 0.07) / 0.75));   // igual que engine.js
+    const T = C.THREE, cam = C.camera, low = 1 - Math.max(0, Math.min(1, (est.pitch - 0.07) / 0.75));   // the same as engine.js
     const fov = 30 + low * low * 12; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const tx = est.target[0], ty = est.target[1] + 0.9 + low * 0.5, tz = est.target[2], cp = Math.cos(est.pitch);
     cam.position.set(tx + Math.sin(est.yaw) * cp * est.vista, ty + Math.sin(est.pitch) * est.vista, tz + Math.cos(est.yaw) * cp * est.vista);
     cam.position.y = Math.max(cam.position.y, 0.35);
     cam.lookAt(tx, ty, tz);
-    // Sol a 50 m, como en el juego; la cámara de sombra se ajusta a la distancia y el borde se desvanece
+    // The sun at 50 m, as in the game; the shadow camera adjusts to the distance and the edge fades
     const h = LOOK.HORAS[est.hora], el = h.elev * Math.PI / 180, az = h.azim * Math.PI / 180, half = Math.max(8, Math.min(24, est.vista * 1.1)) + 6 * low, sc = C.sun.shadow.camera;
     const dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     C.sun.target.position.set(tx, 0, tz); C.sun.position.set(tx, 0, tz).addScaledVector(dir, 50); C.sun.target.updateMatrixWorld();
     sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix();
     const texel = 2 * half / C.sun.shadow.mapSize.x;
     C.sun.shadow.radius = h.radio || Math.min(3, 0.05 / texel);
-    C.sun.shadow.normalBias = (C.sun.shadow.radius + 1) * texel;   // sin esto, rayas verticales en las caras que el sol roza
+    C.sun.shadow.normalBias = (C.sun.shadow.radius + 1) * texel;   // without this, vertical stripes on the faces the sun grazes
     C.sky.material.uniforms.uSolD.value.copy(dir);
     if (lluviaObj) lluviaObj.position.x = tx, lluviaObj.position.z = tz;
   }
@@ -461,7 +463,7 @@
     ponLluvia(nombre === 'lluvia');
     colocaCamara();
   }
-  // Lluvia: un solo volumen de trazos que cae entero y se repite; no reescribe vértices
+  // Rain: a single volume of streaks that falls whole and repeats; it does not rewrite vertices
   function ponLluvia(on) {
     const T = C.THREE;
     if (on && !lluviaObj) {
@@ -530,7 +532,7 @@
     document.head.append(estilo);
     const tono = instalaCurva(T); instalaBordeSombra(T);
 
-    // En Chrome invisible el área útil crece justo antes de la captura: con once se usa desde el principio el alto de la ventana
+    // In invisible Chrome the usable area grows just before the capture: with once the window's height is used from the start
     const usaVentana = q.once && outerHeight > innerHeight;
     const W = q.w || (usaVentana ? outerWidth : innerWidth), H = q.h || (usaVentana ? outerHeight : innerHeight);
     const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: q.once });
@@ -538,7 +540,7 @@
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = tono; renderer.toneMappingExposure = CURVA.exp;
     document.body.append(renderer.domElement);
-    // r160 pone a cero las cuentas después de la pasada de sombra: se anota aquí lo que cuesta esa pasada
+    // r160 resets the counts after the shadow pass: what that pass costs is noted here
     const sm = renderer.shadowMap, smRender = sm.render;
     sm.render = function () { const i = renderer.info.render, c = i.calls, t = i.triangles; smRender.apply(sm, arguments); sombra = { calls: i.calls - c, tris: i.triangles - t }; };
 
@@ -584,7 +586,7 @@
         if (now - marca > 500) { fps = Math.round(cuenta * 1000 / (now - marca)); cuenta = 0; marca = now; refrescaHud(leeStats(fps)); }
       };
       tick(0, 0); renderer.render(scene, camera); LOOK.stats();
-      if (raw.get('bench')) {   // bench=N: N fotogramas seguidos, esperando a la gráfica en cada uno; escribe BENCH en la consola
+      if (raw.get('bench')) {   // bench=N: N frames in a row, waiting for the graphics card on each; writes BENCH in the console
         const gl = renderer.getContext(), px = new Uint8Array(4), ext = gl.getExtension('WEBGL_debug_renderer_info');
         const uno = () => { const t = performance.now(); tick(1 / 60, 0); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
         for (let i = 0; i < 5; i++) uno();
